@@ -688,6 +688,8 @@ try{
  await p.getByRole('heading',{name:'Native browser refresh recovery'}).waitFor();
  assert.ok(recoveredRefreshRequest,'Refresh must confirm the original committed request by signed receipt');
  assert.equal((await s.listThreads({query:'Native browser refresh recovery'})).items.length,1);
+ assert.equal(await p.evaluate(({workspaceId,userId,requestId})=>localStorage.getItem('intracom.pending-command:'+workspaceId+':'+userId+':'+requestId),{workspaceId:w,userId:sales.id,requestId:refreshRequestId}),null,
+   'A confirmed receipt must clear its opaque browser recovery reference.');
  const refreshRecoveredDetail=await s.loadThread(refreshThreadId);
  assert.equal(refreshRecoveredDetail.thread.title,'Native browser refresh recovery');
  await p.locator('.ic-portal__nav-item').filter({hasText:'New Thread'}).click();
