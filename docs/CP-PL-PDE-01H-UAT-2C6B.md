@@ -1,0 +1,5 @@
+# CP-PL-PDE-01H-UAT.2C.6B
+
+Inactive B2 candidate; B1 closure ccc4195d753007eaa489b1ac577a93dddb4218b3 retained. Four original operations share a signed native write RPC. Commercial authoring, engineer note-only and viewer read behavior, lead/line versions, archival, active-slot ordering, pricing, procurement invalidation and handover lock retained. Private complete immutable snapshots reuse certified calculation body. Qualification pending; no production activation authorized.
+
+First signed API qualification reached all create/edit/archive denial/concurrent/reorder/history assertions; browser test failed locating the implicit Unit label. Corrected explicit accessible names, existing field styles and contiguous section headings. Added deterministic rollback fixtures for zero price, missing price, alias resolution, archived ordering, immutable history, procurement invalidation, completed handover, and non-exposure of the private snapshot helper; signed browser adds explicit section, reorder and Engineer note-only interaction. Full qualification remains required.

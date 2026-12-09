@@ -168,3 +168,6 @@
 .project-leads-registry .pl-client-record-secondary{display:block;color:var(--mute);font-size:12px;white-space:normal;overflow-wrap:anywhere}
 .project-leads-registry .pl-client-empty{text-align:center;padding:16px;color:var(--mute)}
 .project-leads-registry .pl-client-documents{margin-top:16px;overflow-wrap:anywhere}
+
+.project-leads-registry .pl-boq-section th {background:var(--surface-muted,var(--line));color:var(--ink);font-weight:600;text-align:left}
+.project-leads-registry .pl-detail-field input[type=checkbox] {width:auto;min-height:0;justify-self:start}
