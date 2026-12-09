@@ -1,6 +1,8 @@
 import {createElement as h,useEffect,useRef,useState} from "react";
 import {AssigneeFields,LeadFields,SelectField,TextField,cleanLeadFields,definitions,initialLeadFields} from "./LeadFields.js";
 
+import {EngineeringWorkspace} from "./EngineeringWorkspace.js";
+
 const tabs=["Overview","Engineering","BOQ","Checklist","History","Quotes","Activity","Tasks","Documents","Timeline","Handover"];
 const assigneePayload=items=>items.map(({userId,roleOnLead})=>({userId,roleOnLead}));
 
@@ -26,7 +28,8 @@ function LeadEditor({repository,config,initialLead,actor,onChanged,onClose,setBu
  const [lead,setLead]=useState(initialLead),[fields,setFields]=useState(()=>initialLeadFields(initialLead));
  const [assignees,setAssignees]=useState(initialLead?.assignees??[]),[reason,setReason]=useState("");
  const [busy,setLocalBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[duplicates,setDuplicates]=useState([]);
- const locked=useRef(false);
+ const locked=useRef(false),[section,setSection]=useState("Overview");
+ const engineeringEnabled=config.engineeringWorkspace===true&&["admin","sales_estimator","engineer"].includes(actor?.role);
  function change(key,value){setFields(previous=>({...previous,[key]:value,...(key==="clientId"?{contactId:"",siteId:""}:{})}));setDuplicates([]);}
  function changeAssignees(value){setAssignees(value);setDuplicates([]);}
  async function run(action,message,resetOverview=false){
@@ -74,8 +77,8 @@ function LeadEditor({repository,config,initialLead,actor,onChanged,onClose,setBu
   error?h("p",{role:"alert",className:"pl-detail-error"},error):null,
   notice?h("p",{role:"status"},notice):null,
   !creating?h("div",{className:"pl-detail-summary"},h("small",null,lead.leadNo+" · "+(lead.type?.label??"Lead")),h("h3",null,lead.name),h("p",null,(lead.client?.name??"No client")+" · "+(lead.source?.label??"No source")),h("span",{className:"pl-type-chip"},lead.stage.label),h("small",null,"Version "+lead.version+" · Checklist "+lead.checklistDoneCount+"/"+lead.checklistCount)):null,
-  !creating?h("nav",{className:"pl-detail-tabs","aria-label":"Lead workspace sections"},...tabs.map((tab,i)=>h("span",{key:tab,...(i===0?{"aria-current":"page"}:{"aria-disabled":"true",title:"Native integration pending"})},tab))):null,
-  h("div",{className:"pl-detail-grid"},overview,
+  !creating?h("nav",{className:"pl-detail-tabs","aria-label":"Lead workspace sections"},...tabs.map(tab=>tab==="Overview"||(tab==="Engineering"&&engineeringEnabled)?h("button",{key:tab,type:"button",disabled:busy,"aria-current":section===tab?"page":undefined,onClick:()=>{if(section===tab)return;if(section==="Overview"&&(JSON.stringify(fields)!==JSON.stringify(initialLeadFields(lead))||JSON.stringify(assignees)!==JSON.stringify(lead.assignees??[]))){setError("Save or reopen the lead before switching sections.");return;}setError("");setNotice("");setSection(tab);}},tab):h("span",{key:tab,"aria-disabled":"true",title:"Native integration pending"},tab))):null,
+  section==="Engineering"&&!creating?h(EngineeringWorkspace,{repository,leadId:lead.id,onBusy:value=>{setLocalBusy(value);setBusy(value);},onSnapshot:snapshot=>{setLead(snapshot);setFields(initialLeadFields(snapshot));setAssignees(snapshot.assignees);onChanged(snapshot);}}):h("div",{className:"pl-detail-grid"},overview,
    !creating?h("div",{className:"pl-detail-side"},
     h(StageEditor,{key:lead.stage.key,lead,config,disabled,onSave:values=>void run(()=>repository.changeLeadStage(lead.id,lead.version,values),"Stage updated.")}),
     assignments):null),
