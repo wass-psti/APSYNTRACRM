@@ -70,7 +70,7 @@ try{
  assert.equal(await page.eval(getStep),1,'empty required step must not advance');
  await page.eval(`(()=>{
   const put=(name,value)=>{const el=document.querySelector('[name="'+name+'"]');el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}))};
-  put('dateNeeded','2026-11-30');put('fundSource','Operating Fund');
+  put('companyCode','WASS');put('dateNeeded','2026-11-30');put('fundSource','Operating Fund');
   put('expenseCategory','Materials');put('expenseAmount','120.50');
  })()`);
  await page.eval("document.querySelector('[data-frt-add-expense]').click()");
@@ -85,14 +85,13 @@ try{
  await page.eval("document.querySelector('.frt-wizard-next').click()");
  assert.equal(await page.eval(getStep),2);
  await page.eval(`(()=>{
-  document.querySelector('[name=recipientName]').value='Example Supplier';
+  document.querySelector('[name=recipientName]').value='';
   document.querySelector('[name=recipientBank]').value='Example Bank';
   document.querySelector('[name=recipientAccount]').value='1234567';
   document.querySelector('.frt-wizard-next').click();})()`);
  assert.equal(await page.eval(getStep),3);
  await page.eval(`(()=>{
-  document.querySelector('[name=requestName]').value='Approved test request';
-  document.querySelector('[name=department]').value='Finance';
+  document.querySelector('[name=department]').value='Engineering';
   document.querySelector('[name=description]').value='Two verified expense categories';
   document.querySelector('[name=orderIntakeNo]').value='OI-2026-01';
   document.querySelector('button[type=submit]').click();
@@ -100,8 +99,9 @@ try{
  const result=await page.eval('window.__submitted');
  assert.ok(result,'valid form must reach submit handler');
  assert.deepEqual(result.items,[{category:'Materials',amount:'120.50'},{category:'Delivery',amount:'85.25'}]);
- assert.equal(result.recipientName,'Example Supplier');
+ assert.equal(result.recipientName,'');
  assert.equal(result.companyCode,'WASS');
+ assert.equal(result.title,'Materials, Delivery - WASS - 205.75');
  const bounds=await page.eval(`(()=>{const r=document.querySelector('.frt-wizard-modal').getBoundingClientRect();
   return {width:Math.round(r.width),height:Math.round(r.height),overflow:getComputedStyle(document.querySelector('.frt-wizard-scroll')).overflowY}})()`);
  process.stdout.write('FRT_WIZARD_BOUNDS: '+JSON.stringify(bounds)+'\n');

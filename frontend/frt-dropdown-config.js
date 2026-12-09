@@ -270,19 +270,12 @@ export const FRT_LEGACY_FUND_SOURCE_OPTIONS = Object.freeze([
 ]);
 
 export const FRT_DEPARTMENT_OPTIONS = Object.freeze([
-  "Management",
-  "Accounting / Finance",
-  "Human Resources",
-  "Operations",
-  "Technical",
-  "Sales & Marketing",
-]);
-
-export const FRT_LEGACY_DEPARTMENT_OPTIONS = Object.freeze([
   "Engineering",
-  "FINANCE",
-  "HR/Admin",
+  "Sales & Marketing",
   "Materials & Logistics",
+  "Finance & Accounting",
+  "HR/Admin",
+  "Information Technology",
 ]);
 
 export const FRT_EXPENSE_CATEGORIES = Object.freeze(

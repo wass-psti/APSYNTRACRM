@@ -27,7 +27,7 @@ const draft = {
   fundSource: 'WASS Operating Account',
   checkNo: 'CHK-100',
   requestName: 'November supplies',
-  department: 'Operations',
+  department: 'Engineering',
   description: 'Monthly operating supplies',
   orderIntakeNo: 'OI-2026-100',
   recipientName: 'Example Supplier',
@@ -95,14 +95,21 @@ test('restoration only applies a company in the signed bootstrap roster and rebu
       });
     }
   };
-  const view = {querySelector: selector =>
-    selector === '#modal-form' ? form :
-      selector === '[data-frt-expenses]' ? host : null};
+  const view = {
+    querySelector: selector => selector === '#modal-form' ? form :
+      selector === '[data-frt-expenses]' ? host :
+        selector === '[name="companyCode"]' ? controls.companyCode :
+          selector === '[name="requestName"]' ? controls.requestName : null,
+    querySelectorAll: selector => selector === '[name="expenseCategory"]' ?
+      host.children.map(row => row.querySelector('[name="expenseCategory"]')) :
+      selector === '[name="expenseAmount"]' ?
+        host.children.map(row => row.querySelector('[name="expenseAmount"]')) : []
+  };
 
   assert.equal(restoreFRTWizardDraft(view, draft, {companies}), true);
   assert.equal(controls.companyCode.value, 'WASS');
   assert.equal(controls.requestDate.value, '2026-11-17');
-  assert.equal(controls.requestName.value, 'November supplies');
+  assert.equal(controls.requestName.value, 'Office supplies, Fuel - WASS - 430.50');
   assert.equal(controls.recipientName.value, 'Example Supplier');
   assert.equal(host.children.length, 2);
   assert.equal(host.children[0].querySelector('[name="expenseCategory"]').value, 'Office supplies');

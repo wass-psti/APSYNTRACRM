@@ -1,6 +1,7 @@
 /** Signed FRT creation and atomic filing-state persistence. No privileged browser client. */
 import {ApiError} from './session.js';
 import {validFRTDate} from './frt-board-date-edit.js';
+import {generateFRTRequestName} from './frt-request-name.js';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const companyPattern=/^[A-Za-z0-9_-]{1,32}$/;
 const states=new Set(['NOT_FILED','FILED']);
@@ -31,14 +32,14 @@ async function ensureSameActor({auth,api,workspaceId,actorId}){
     ctx?.workspace_id!==workspaceId||ctx?.profile?.status!=='active')
   fail('FRT session changed before saving.',403);
 }
-function normalizeRequest(data){
+function normalizeRequest(data,companyCode){
  const trim=(v,max=250)=>typeof v==='string'&&v.trim().length<=max?v.trim():'';
- const title=trim(data?.title),department=trim(data?.department),
-  fundSource=trim(data?.fundSource),description=trim(data?.description,2500),
+ const department=trim(data?.department),fundSource=trim(data?.fundSource),
+  description=trim(data?.description,2500),
   requestDate=data?.requestDate,dateNeeded=data?.dateNeeded;
  const rawItems=Array.isArray(data?.items)?data.items:
   [{category:data?.category,amount:data?.amount}];
- if(title.length<3||department.length<2||fundSource.length<2||
+ if(department.length<2||fundSource.length<2||
    description.length<3||!validFRTDate(requestDate)||!validFRTDate(dateNeeded)||
    rawItems.length<1||rawItems.length>100)
   fail('Complete the fund request, date, and expense lines.');
@@ -55,10 +56,12 @@ function normalizeRequest(data){
  });
  if(!Number.isFinite(total)||total>999999999999.99)
   fail('The total expense amount exceeds the supported limit.');
+ const title=generateFRTRequestName({companyCode,items});
+ if(!title)fail('A request name could not be generated from the selected company, categories and amounts.');
  const recipientName=trim(data?.recipientName),recipientAccount=trim(data?.recipientAccount);
- if(recipientName.length<2||recipientName.length>180||
+ if((recipientName.length>0&&recipientName.length<2)||recipientName.length>180||
     recipientAccount.length<3||recipientAccount.length>180)
-  fail('Enter the beneficiary name and destination bank or GCash account.');
+  fail('Enter a valid destination account and, if supplied, a valid beneficiary name.');
  const optional={recipientBank:trim(data?.recipientBank),orderIntakeNo:trim(data?.orderIntakeNo),
   checkNo:trim(data?.checkNo)};
  for(const [key,value] of Object.entries(optional)){
@@ -71,7 +74,7 @@ function normalizeRequest(data){
 }
 export async function createSignedFRTRequest({auth,api,workspaceId,companyCode,role,
  data,allowPotentialDuplicate=false}={}){
- const payload=normalizeRequest(data);
+ const payload=normalizeRequest(data,companyCode);
  const actor=await context({auth,api,workspaceId,companyCode,role});
  await ensureSameActor({auth,api,workspaceId,actorId:actor});
  // A single write only. On ambiguous network failure, never reissue a create.
