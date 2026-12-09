@@ -104,6 +104,8 @@ docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres < "$ROOT/scripts/
 for file in intracom-core-persistence intracom-core-read intracom-signed-rpc intracom-directory-reconciliation intracom-directory-ga-canonical-fix intracom-command-receipt-recovery; do
  docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres < "$ROOT/supabase/migration-candidates/$file.sql"
 done
+# Apply the new feature schema only inside this disposable PostgreSQL/GoTrue stack.
+docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres < "$ROOT/supabase/migrations/20261209073500_cp_intracom_portal_06a_announcements_onboarding.sql"
 docker run -d --network "$NETWORK" --name "$AUTH" \
  -p 127.0.0.1::9999 \
  -e GOTRUE_DB_DRIVER=postgres \
