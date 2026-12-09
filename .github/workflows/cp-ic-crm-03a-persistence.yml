@@ -98,9 +98,18 @@ jobs:
           node-version: "22"
       - run: npm ci --no-audit --no-fund
       - name: Verify native repository and durable command recovery unit tests
-        run: node --test frontend/tests/intracom-native-repository.test.mjs frontend/tests/intracom-command-recovery.test.mjs
+        run: node --test frontend/tests/intracom-native-repository.test.mjs frontend/tests/intracom-command-recovery.test.mjs frontend/tests/intracom-ui-05a.test.mjs
       - name: Build self-contained production React host
         run: npm run build:intracom-react
+      - name: Upload production React host bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: intracom-06a1-react-host
+          path: |
+            frontend/apps/Intracom/ui/generated/intracom-react-host.js
+            frontend/apps/Intracom/ui/generated/intracom-react-host.css
+          if-no-files-found: error
+          retention-days: 1
       - name: Verify React host, shared components and responsive themes
         run: |
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
