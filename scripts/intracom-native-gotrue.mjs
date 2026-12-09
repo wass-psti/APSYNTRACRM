@@ -158,6 +158,64 @@ const expectedActions=['create','edit','reply','hide-reply','reply','transfer',c
 assert.deepEqual(detail.events.map(event=>event.kind),expectedActions);
 assert.equal((await e.loadToolbox()).counts.Open,1);
 const report=await e.loadParticipation({start:'2020-01-01',end:'2100-01-01'});assert.equal(report.contributors,2);
+const announcement06a=await s.submitAnnouncement({action:'create',record:{
+ title:'06A Company Announcement Fixture',body:'Cross-session announcement acknowledgement fixture.',
+ category:'Operations',priority:'Important',requiresAcknowledgement:true,status:'published'
+}});
+const announcement06aId=announcement06a.announcementId;
+const engineeringAnnouncements=await e.loadAnnouncements({status:'published'});
+const engineeringNotice=engineeringAnnouncements.items.find(item=>item.id===announcement06aId);
+assert.ok(engineeringNotice);assert.equal(engineeringNotice.readAt,null);
+const acknowledgement06a=await e.markAnnouncementRead(announcement06aId,{acknowledge:true});
+assert.ok(acknowledgement06a.acknowledgedAt);
+const salesAnnouncements=await s.loadAnnouncements({status:'published'});
+const salesNotice=salesAnnouncements.items.find(item=>item.id===announcement06aId);
+assert.equal(salesNotice.readCount,1);assert.equal(salesNotice.acknowledgementCount,1);
+assert.ok((await readOnlyRepository.loadAnnouncements({status:'published'})).items.some(item=>item.id===announcement06aId));
+const draft06a=await s.submitAnnouncement({action:'create',record:{
+ title:'06A Draft Fixture',body:'A draft remains separate from published notices.',status:'draft'
+}});
+assert.equal(draft06a.status,'draft');
+assert.equal((await s.loadAnnouncements({status:'draft'})).items.some(item=>item.id===draft06a.announcementId),true);
+assert.equal((await s.submitAnnouncement({announcementId:draft06a.announcementId,expectedVersion:1,action:'publish',record:{}})).status,'published');
+const onboardingTemplate06a=await s.submitOnboarding('template-create',{
+ title:'06A Orientation Fixture',description:'Disposable onboarding workflow.'
+});
+const onboardingTemplate06aId=onboardingTemplate06a.result.templateId;
+const requiredStep06a=(await s.submitOnboarding('step-create',{
+ templateId:onboardingTemplate06aId,title:'Meet the team',description:'Meet the immediate team.',
+ category:'People',sortOrder:10,required:true
+})).result.stepId;
+const optionalStep06a=(await s.submitOnboarding('step-create',{
+ templateId:onboardingTemplate06aId,title:'Browse optional resources',description:'Review optional material.',
+ category:'Resources',sortOrder:20,required:false
+})).result.stepId;
+const onboardingAssignment06a=(await s.submitOnboarding('assign',{
+ templateId:onboardingTemplate06aId,employeeId:eng.id,dueDate:'2026-12-20'
+})).result.assignmentId;
+assert.equal((await s.submitOnboarding('assign',{
+ templateId:onboardingTemplate06aId,employeeId:eng.id,dueDate:'2026-12-20'
+})).result.assignmentId,onboardingAssignment06a);
+const engineeringOnboarding06a=await e.loadOnboarding();
+assert.ok(engineeringOnboarding06a.assignments.some(item=>item.id===onboardingAssignment06a));
+assert.equal((await e.submitOnboarding('complete',{
+ assignmentId:onboardingAssignment06a,stepId:requiredStep06a
+})).result.status,'completed');
+assert.equal((await e.submitOnboarding('complete',{
+ assignmentId:onboardingAssignment06a,stepId:optionalStep06a
+})).result.status,'completed');
+assert.equal((await e.submitOnboarding('reopen-step',{
+ assignmentId:onboardingAssignment06a,stepId:optionalStep06a
+})).result.status,'completed','Reopening an optional step must not undo required completion.');
+assert.equal((await e.submitOnboarding('reopen-step',{
+ assignmentId:onboardingAssignment06a,stepId:requiredStep06a
+})).result.status,'active');
+assert.equal((await e.submitOnboarding('complete',{
+ assignmentId:onboardingAssignment06a,stepId:requiredStep06a
+})).result.status,'completed');
+assert.ok((await readOnlyRepository.loadOnboarding()).templates.some(item=>item.id===onboardingTemplate06aId));
+console.log('INTRACOM_06A_COMPANY_ANNOUNCEMENTS_CROSS_SESSION_PASS');
+console.log('INTRACOM_06A_GUIDED_ONBOARDING_PROGRESS_AND_IDEMPOTENT_ASSIGNMENT_PASS');
 console.log('INTRACOM_01A1_ORDINARY_POSTING_NO_MODERATION_PASS');
 console.log('INTRACOM_M6_ALL_11_LIFECYCLE_ACTIONS_PASS');
 console.log('INTRACOM_M10_IDEMPOTENCY_AND_CROSS_SESSION_CONCURRENCY_PASS');
@@ -617,7 +675,53 @@ try{
  console.log('INTRACOM_01A1_NO_POSTING_UI_AND_GROUP_REPLY_PASS');
  await readOnlyPage.close();
 
- const viewportMatrix=[
+ await p.goto(origin+'/?actor=sales');
+await p.locator('.ic-portal__nav-item').filter({hasText:'Company Announcements'}).click();
+await p.getByRole('heading',{name:'Company Announcements',exact:true}).waitFor();
+await p.getByRole('button',{name:'New announcement',exact:true}).click();
+await p.getByLabel('Title',{exact:true}).fill('Browser Company Announcement 06A');
+await p.getByLabel('Category',{exact:true}).fill('Operations');
+await p.getByLabel('Priority',{exact:true}).selectOption('Urgent');
+await p.getByLabel('Announcement',{exact:true}).fill('This notice is published through the signed INTRACOM repository.');
+await p.getByLabel('Require employees to acknowledge this announcement').check();
+await p.getByRole('button',{name:'Publish announcement',exact:true}).click();
+await p.getByRole('heading',{name:'Browser Company Announcement 06A',exact:true}).waitFor();
+await q.goto(origin+'/?actor=eng');
+await q.locator('.ic-portal__nav-item').filter({hasText:'Company Announcements'}).click();
+await q.getByRole('heading',{name:'Browser Company Announcement 06A',exact:true}).waitFor();
+await q.getByRole('button',{name:'Acknowledge',exact:true}).click();
+const browserAnnouncement=(await s.loadAnnouncements({status:'published'})).items.find(item=>item.title==='Browser Company Announcement 06A');
+assert.ok(browserAnnouncement);assert.equal(browserAnnouncement.acknowledgementCount,1);
+assert.ok((await e.loadAnnouncements({status:'published'})).items.find(item=>item.id===browserAnnouncement.id)?.acknowledgedAt);
+console.log('INTRACOM_06A_SIGNED_BROWSER_ANNOUNCEMENT_ACKNOWLEDGEMENT_PASS');
+
+await p.locator('.ic-portal__nav-item').filter({hasText:'Guided Onboarding'}).click();
+await p.getByRole('heading',{name:'Guided Onboarding',exact:true}).waitFor();
+await p.getByRole('button',{name:'New template',exact:true}).click();
+await p.getByLabel('Template title',{exact:true}).fill('Browser Onboarding 06A');
+await p.getByLabel('Description',{exact:true}).fill('First-week employee checklist.');
+await p.getByRole('button',{name:'Create template',exact:true}).click();
+await p.getByRole('heading',{name:'Browser Onboarding 06A',exact:true}).waitFor();
+const browserTemplate=(await s.loadOnboarding()).templates.find(item=>item.title==='Browser Onboarding 06A');
+assert.ok(browserTemplate);
+await p.getByRole('button',{name:'Add step',exact:true}).click();
+await p.getByLabel('Step title',{exact:true}).fill('Meet your manager');
+await p.getByLabel('Instructions',{exact:true}).fill('Review your role and first-week expectations.');
+await p.getByRole('button',{name:'Add step',exact:true}).last().click();
+await p.getByLabel('Employee').selectOption(eng.id);
+await p.locator('input[type="date"]').fill('2026-12-20');
+await p.getByRole('button',{name:'Assign template',exact:true}).click();
+const browserAssignment=(await s.loadOnboarding()).assignments.find(item=>item.templateId===browserTemplate.id&&item.employeeId===eng.id);
+assert.ok(browserAssignment);
+await q.locator('.ic-portal__nav-item').filter({hasText:'Guided Onboarding'}).click();
+await q.getByRole('heading',{name:'Guided Onboarding',exact:true}).waitFor();
+await q.getByText('Meet your manager',{exact:true}).waitFor();
+await q.getByLabel('Meet your manager').check();
+await q.getByText('completed',{exact:true}).waitFor();
+assert.equal((await e.loadOnboarding()).assignments.find(item=>item.id===browserAssignment.id)?.status,'completed');
+console.log('INTRACOM_06A_SIGNED_BROWSER_ONBOARDING_COMPLETION_PASS');
+
+const viewportMatrix=[
   {name:'desktop',page:p,width:1440,height:900},
   {name:'tablet-portrait',page:tabletPortrait,width:834,height:1112},
   {name:'tablet-landscape',page:tabletLandscape,width:1024,height:768},
@@ -639,7 +743,7 @@ try{
   assert.equal(await page.getByText(/Demo participant|synthetic data only/).count(),0,item.name+' synthetic fallback');
   const portal=page.locator('.intracom[data-ic-renderer="react-native"]');
   await portal.waitFor();
-  assert.equal(await portal.locator('.ic-portal__nav-item').count(),5,item.name+' native navigation');
+  assert.equal(await portal.locator('.ic-portal__nav-item').count(),7,item.name+' native navigation');
   for(const surface of responsiveSurfaces){
    if(surface.openThread){
     await portal.locator('.ic-portal__nav-item').filter({hasText:'Discussion Feed'}).click();
@@ -679,7 +783,7 @@ try{
     await page.getByRole('heading',{name:'Discussion Feed',exact:true}).waitFor();
    }
   }
-  assert.equal(await portal.locator('.ic-portal__nav-item').count(),5,item.name+' navigation remains mounted');
+  assert.equal(await portal.locator('.ic-portal__nav-item').count(),7,item.name+' navigation remains mounted');
  }
  console.log('INTRACOM_M11_RESPONSIVE_ALL_PAGES_PASS · 4 viewports · 6 surfaces · 2 themes');
  // Run durable recovery checks last so their Sales fixtures cannot skew the established M7/M8 counts.
