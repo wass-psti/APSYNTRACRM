@@ -1,4 +1,5 @@
 import { openBoundedXmlArchive } from "../../../board/import/import-parse.js";
+import { readRtfPreview } from "./rtf-preview.ts";
 
 export type OfficeSection = {
   title: string;
@@ -167,6 +168,7 @@ export async function readOfficePreview(
   filename: string,
 ): Promise<OfficeSection[]> {
   const extension = filename.toLowerCase().split(".").pop();
+  if (extension === "rtf") return readRtfPreview(blob);
   const archive = await openBoundedXmlArchive(blob);
   let sections: OfficeSection[] = [];
   if (extension === "docx") {
