@@ -4,7 +4,8 @@
 **Production project:** APSYNTRACRM (jtlusodorfnyzgyuewkz), PostgreSQL 17.6.1, ap-southeast-2.
 **Public repository:** wass-psti/APSYNTRACRM. Repository visibility remains PUBLIC.
 **Implementation PR:** #1244, merged as 1055b4573ad062cce205a9def64aaf1a5ad722f1.
-**Current production main:** 7985e5b1111faf7f4b7e13cc07a7f770ebf75c95.
+**Current repository main at R10 closure:** 9b3374fb165402d0dd0b5c164adc3d2f952f9a79.
+**Verified production Worker source:** 9b3374fb165402d0dd0b5c164adc3d2f952f9a79.
 
 ## Objective
 
@@ -21,15 +22,16 @@ Recover a native INTRACOM command whose database transaction committed but whose
 
 ## R1–R8 — implementation and release gates
 
-| Gate | Acceptance | Disposition |
-|---|---|---|
-| R1–R6 | Native receipt recovery design, signed RPC, repository adapter, opaque storage, recovery state machine and regression qualification | VERIFIED |
-| R7 | Public-main integration, current-head checks and release certification | VERIFIED |
-| R8 | Exact production migration activation and readback | VERIFIED |
+| Gate  | Acceptance                                                                                                                          | Disposition |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| R1–R6 | Native receipt recovery design, signed RPC, repository adapter, opaque storage, recovery state machine and regression qualification | VERIFIED    |
+| R7    | Public-main integration, current-head checks and release certification                                                              | VERIFIED    |
+| R8    | Exact production migration activation and readback                                                                                  | VERIFIED    |
 
-Production migration 20261209000000_intracom_command_receipt_recovery_cp_intracom_native_01b.sql is registered exactly once in the APSYNTRACRM migration ledger. The production ledger contains 431 entries. The migration source is the exact committed candidate; no second application was performed.
+Production migration 20261209000000_intracom_command_receipt_recovery_cp_intracom_native_01b.sql is registered exactly once in the APSYNTRACRM migration ledger. The R9 readback contained 431 entries; the subsequent independent Engineering migration 20261209051711 raised the current production ledger to 432 entries. The INTRACOM migration remains registered exactly once. The committed migration source is 2,620 bytes with SHA-256 56204213bb8da8e5728d355785dc4951ecde0e06e318046d7424aa7cf7c6cdc3; no second application was performed.
 
 The migration adds only the receipt lookup functions. The six original public RPCs remain present and unchanged:
+
 - intracom_directory_v1
 - intracom_list_v1
 - intracom_detail_v1
@@ -61,6 +63,7 @@ The database connector performed the production SQL probe with JWT claim context
 **Disposition: VERIFIED.**
 
 Current-main dedicated workflow 48234649838 completed successfully against commit 7985e5b1111faf7f4b7e13cc07a7f770ebf75c95:
+
 - PostgreSQL job: PASS.
 - GoTrue/Chromium job: PASS.
 - Signed RPC fixtures: PASS.
@@ -72,10 +75,11 @@ Current-main dedicated workflow 48234649838 completed successfully against commi
 - Missing receipt, unavailable endpoint and session-error recovery: PASS.
 - Four responsive viewports and light/dark themes: PASS.
 
-Mainline production workflow 48233135215 also completed successfully against the same commit. It deployed the validated package to the existing Cloudflare Worker and verified hosted production parity:
-- Worker version: 8eada489-d32c-4d3b-b898-de0ab369183a.
+Mainline production workflow 48233135215 completed successfully against commit 7985e5b1111faf7f4b7e13cc07a7f770ebf75c95. The subsequent current-main workflow 48235195129 also passed against 9b3374fb165402d0dd0b5c164adc3d2f952f9a79 and deployed the validated package to the existing Cloudflare Worker:
+
+- Current Worker version: 91dbec30-177f-4532-9e3c-60c012b7f566.
 - 970 exact public asset fingerprints recorded.
-- Hosted inventory parity: 19 assets matched the current main revision.
+- Hosted inventory parity: 19 assets matched current repository main.
 - Production deployment outcome: success.
 - INTRACOM browser runtime: PASS across desktop, tablet portrait, tablet landscape and mobile, with no horizontal overflow.
 
