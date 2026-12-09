@@ -108,7 +108,7 @@ try{
   await Promise.all([noCalls(pa),noCalls(pb)]);
   await pa.getByRole("textbox",{name:"Message text"}).fill("Disposable retirement text");
   await pa.getByRole("button",{name:"Send message",exact:true}).click();
-  await pb.getByText("Disposable retirement text",{exact:true}).waitFor({timeout:20000});
+  await pb.locator(".chatroom-message-row").getByText("Disposable retirement text",{exact:true}).waitFor({timeout:20000});
   const record=pa.getByRole("button",{name:"Record voice message",exact:true});
   await record.click();
   await pa.getByRole("button",{name:"Stop",exact:true}).waitFor();
