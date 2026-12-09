@@ -76,8 +76,7 @@ BEGIN
   ASSERT (listing->'items'->0->>'pinned')::boolean;
   ASSERT (listing->'items'->0->>'readCount')::integer=1;
   ASSERT (listing->'items'->0->>'acknowledgementCount')::integer=1;
-  ASSERT (SELECT count(*)=5 FROM intracom.announcement_event
-    WHERE workspace_id=w AND announcement_id=v_announcement_id);
+  ASSERT (listing->'items'->0->>'historyCount')::integer=5;
 
   result:=public.intracom_announcement_submit_v1(w,NULL,NULL,'create',
     '{"title":"Draft notice","body":"Draft only","status":"draft"}');
@@ -131,8 +130,10 @@ BEGIN
     'assignmentId',v_assignment_id,'stepId',v_step_one
   ));
   ASSERT result->'result'->>'status'='active';
-  ASSERT (SELECT count(*)=0 FROM intracom.onboarding_step_progress
-    WHERE workspace_id=w AND assignment_id=v_assignment_id AND step_id=v_step_one);
+  listing:=public.intracom_onboarding_v1(w);
+  ASSERT (SELECT count(*)=1 FROM jsonb_array_elements(listing->'assignments') a,
+    jsonb_array_elements(a->'progress') p WHERE a->>'id'=v_assignment_id::text
+      AND p->>'stepId'=v_step_one::text AND p->>'completedAt' IS NULL);
 
   result:=public.intracom_onboarding_submit_v1(w,'complete',jsonb_build_object(
     'assignmentId',v_assignment_id,'stepId',v_step_one
@@ -144,8 +145,8 @@ BEGIN
   ));
   ASSERT result->'result'->>'stepId'=v_step_two::text;
   result:=public.intracom_onboarding_submit_v1(w,'step-archive',jsonb_build_object('stepId',v_step_two));
-  ASSERT (SELECT archived_at IS NOT NULL FROM intracom.onboarding_step
-    WHERE workspace_id=w AND id=v_step_two);
+  listing:=public.intracom_onboarding_v1(w);
+  ASSERT jsonb_array_length(listing->'steps')=1;
 
   result:=public.intracom_onboarding_submit_v1(w,'template-update',jsonb_build_object(
     'templateId',v_template_id,'description','Updated orientation checklist.'
