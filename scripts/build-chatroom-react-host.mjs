@@ -77,7 +77,9 @@ const legacyPackages = [
 ];
 const legacyNotices = legacyPackages.map((name) => {
   const directory = resolve(root, "node_modules", name);
-  const pkg = JSON.parse(readFileSync(resolve(directory, "package.json"), "utf8"));
+  const pkg = JSON.parse(
+    readFileSync(resolve(directory, "package.json"), "utf8"),
+  );
   const license = readdirSync(directory).find((file) =>
     /^licen[cs]e(?:\..*)?$/i.test(file),
   );
