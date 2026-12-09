@@ -64,23 +64,41 @@ await build({
   },
 });
 const legacyPackages = [
-  "reamkit", "reamkit/node_modules/fflate", "@nodable/entities", "anynum",
-  "fast-xml-builder", "fast-xml-parser", "is-unsafe", "path-expression-matcher",
-  "strnum", "xml-naming",
+  "reamkit",
+  "reamkit/node_modules/fflate",
+  "@nodable/entities",
+  "anynum",
+  "fast-xml-builder",
+  "fast-xml-parser",
+  "is-unsafe",
+  "path-expression-matcher",
+  "strnum",
+  "xml-naming",
 ];
 const legacyNotices = legacyPackages.map((name) => {
   const directory = resolve(root, "node_modules", name);
   const pkg = JSON.parse(readFileSync(resolve(directory, "package.json"), "utf8"));
-  const license = readdirSync(directory).find((file) => /^licen[cs]e(?:\..*)?$/i.test(file));
-  const upstream = name === "@nodable/entities" && pkg.version === "3.1.0"
-    ? resolve(root, "third_party/chatroom-legacy/nodable-entities-3.1.0-LICENSE.txt")
-    : null;
+  const license = readdirSync(directory).find((file) =>
+    /^licen[cs]e(?:\..*)?$/i.test(file),
+  );
+  const upstream =
+    name === "@nodable/entities" && pkg.version === "3.1.0"
+      ? resolve(
+          root,
+          "third_party/chatroom-legacy/nodable-entities-3.1.0-LICENSE.txt",
+        )
+      : null;
   assert.ok(license || upstream, "Missing license for " + name);
   const source = license ? resolve(directory, license) : upstream;
   return pkg.name + " " + pkg.version + "\n" + readFileSync(source, "utf8");
 });
-writeFileSync(resolve(output, "chatroom-legacy-office-notices.txt"), legacyNotices.join("\n\n"));
-const legacyBytes = readFileSync(resolve(output, "chatroom-legacy-office-content.js")).length;
+writeFileSync(
+  resolve(output, "chatroom-legacy-office-notices.txt"),
+  legacyNotices.join("\n\n"),
+);
+const legacyBytes = readFileSync(
+  resolve(output, "chatroom-legacy-office-content.js"),
+).length;
 assert.ok(legacyBytes <= 25 * 1024 * 1024);
 console.log("CP_CHATROOM_LEGACY_WORKER_BYTES", legacyBytes);
 
