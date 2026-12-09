@@ -113,19 +113,19 @@ The latest verified current-main run is [48239145971](https://github.com/wass-ps
 
 ## 7. Acceptance evidence
 
-| Scope                                         | Evidence                                                                                                                                         |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| M1–M5 shared host, directory, feed and detail | [PR #1192](https://github.com/wass-psti/APSYNTRACRM/pull/1192); native browser acceptance marker in workflow 47995000382                         |
-| M6 lifecycle operations                       | [PR #1215](https://github.com/wass-psti/APSYNTRACRM/pull/1215); 11 lifecycle actions passed                                                      |
-| M7 Department Workspaces                      | [PR #1219](https://github.com/wass-psti/APSYNTRACRM/pull/1219); seven department projections and 43 directory identities observed in the signed production session              |
-| M8 Daily Toolbox and Management Reports       | [PR #1220](https://github.com/wass-psti/APSYNTRACRM/pull/1220); live count/filter/report acceptance                                              |
-| M9 persistence and synchronization            | [PR #1225](https://github.com/wass-psti/APSYNTRACRM/pull/1225); two-session read/reload parity                                                   |
-| M10 concurrency and recovery                  | [PR #1225](https://github.com/wass-psti/APSYNTRACRM/pull/1225); idempotency, stale-write and concurrent-session acceptance                       |
-| M11 responsive acceptance                     | [workflow 48008290886](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48008290886); four viewports, six surfaces, two themes              |
-| M12 release certification                     | [PR #1227](https://github.com/wass-psti/APSYNTRACRM/pull/1227); candidate, post-merge and mainline release checks                                |
-| Native production activation                  | [CP-INTRACOM-NATIVE-01A.1](CP-INTRACOM-NATIVE-01A.1.md); production deployment workflow 48091228640 and signed acceptance workflow 48091229639   |
-| Durable receipt recovery                      | [CP-INTRACOM-NATIVE-01B](CP-INTRACOM-NATIVE-01B.md); R1–R10 closed, production migration and signed receipt lookup verified                      |
-| Current-main deployment                       | [workflow 48239145971](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48239145971); 8/8 jobs, hosted parity and browser acceptance passed |
+| Scope                                         | Evidence                                                                                                                                                           |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| M1–M5 shared host, directory, feed and detail | [PR #1192](https://github.com/wass-psti/APSYNTRACRM/pull/1192); native browser acceptance marker in workflow 47995000382                                           |
+| M6 lifecycle operations                       | [PR #1215](https://github.com/wass-psti/APSYNTRACRM/pull/1215); 11 lifecycle actions passed                                                                        |
+| M7 Department Workspaces                      | [PR #1219](https://github.com/wass-psti/APSYNTRACRM/pull/1219); seven department projections and 43 directory identities observed in the signed production session |
+| M8 Daily Toolbox and Management Reports       | [PR #1220](https://github.com/wass-psti/APSYNTRACRM/pull/1220); live count/filter/report acceptance                                                                |
+| M9 persistence and synchronization            | [PR #1225](https://github.com/wass-psti/APSYNTRACRM/pull/1225); two-session read/reload parity                                                                     |
+| M10 concurrency and recovery                  | [PR #1225](https://github.com/wass-psti/APSYNTRACRM/pull/1225); idempotency, stale-write and concurrent-session acceptance                                         |
+| M11 responsive acceptance                     | [workflow 48008290886](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48008290886); four viewports, six surfaces, two themes                                |
+| M12 release certification                     | [PR #1227](https://github.com/wass-psti/APSYNTRACRM/pull/1227); candidate, post-merge and mainline release checks                                                  |
+| Native production activation                  | [CP-INTRACOM-NATIVE-01A.1](CP-INTRACOM-NATIVE-01A.1.md); production deployment workflow 48091228640 and signed acceptance workflow 48091229639                     |
+| Durable receipt recovery                      | [CP-INTRACOM-NATIVE-01B](CP-INTRACOM-NATIVE-01B.md); R1–R10 closed, production migration and signed receipt lookup verified                                        |
+| Current-main deployment                       | [workflow 48239145971](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48239145971); 8/8 jobs, hosted parity and browser acceptance passed                   |
 
 ## 8. Scope boundaries and deferred capabilities
 
@@ -156,5 +156,7 @@ Company Announcements and guided onboarding are not M9/M10 deliverables in the a
 ## 10. Engineering constraints
 
 This workstream adds no gradient descent, backpropagation, training, retraining, fine-tuning, iterative model-parameter updates or model-training dependencies. The existing inference-only architecture is unchanged.
+
+[executed on device: Mac (7dc33a38-eaac-402f-bd53-f57d7f7dc385)]
 
 [executed on device: Mac (7dc33a38-eaac-402f-bd53-f57d7f7dc385)]
