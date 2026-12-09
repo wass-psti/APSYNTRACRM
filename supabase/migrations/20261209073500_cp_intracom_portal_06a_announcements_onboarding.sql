@@ -322,6 +322,48 @@ BEGIN
   );
 END $$;
 
+CREATE FUNCTION intracom.signed_announcement_history(
+  p_workspace_id uuid,
+  p_announcement_id uuid,
+  p_limit integer DEFAULT 50
+) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $
+DECLARE
+  actor uuid := intracom.require_actor(p_workspace_id);
+  result jsonb;
+BEGIN
+  IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN
+    RAISE EXCEPTION 'Invalid announcement history page size' USING ERRCODE='22023';
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM intracom.announcement a
+    WHERE a.workspace_id=p_workspace_id AND a.id=p_announcement_id) THEN
+    RAISE EXCEPTION 'Announcement unavailable' USING ERRCODE='P0002';
+  END IF;
+
+  SELECT jsonb_build_object(
+    'contract','intracom-announcement-history-v1',
+    'workspaceId',p_workspace_id,
+    'announcementId',p_announcement_id,
+    'items',coalesce((
+      SELECT jsonb_agg(q.item ORDER BY q.version DESC)
+      FROM (
+        SELECT ev.version,jsonb_build_object(
+          'version',ev.version,'action',ev.action,
+          'actorId',ev.actor_id,'actor',ev.actor_snapshot,
+          'beforeState',ev.before_state,'afterState',ev.after_state,
+          'recordedAt',ev.recorded_at
+        ) AS item
+        FROM intracom.announcement_event ev
+        WHERE ev.workspace_id=p_workspace_id AND ev.announcement_id=p_announcement_id
+        ORDER BY ev.version DESC
+        LIMIT p_limit
+      ) q
+    ),'[]'::jsonb)
+  ) INTO result;
+
+  RETURN result;
+END $;
+
 CREATE FUNCTION intracom.signed_onboarding(p_workspace_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
@@ -594,6 +636,12 @@ CREATE FUNCTION public.intracom_announcement_read_v1(
   SELECT intracom.signed_announcement_read(p_workspace_id,p_announcement_id,p_acknowledge)
 $$;
 
+CREATE FUNCTION public.intracom_announcement_history_v1(
+  p_workspace_id uuid,p_announcement_id uuid,p_limit integer DEFAULT 50
+) RETURNS jsonb LANGUAGE sql STABLE SET search_path='' AS $
+  SELECT intracom.signed_announcement_history(p_workspace_id,p_announcement_id,p_limit)
+$;
+
 CREATE FUNCTION public.intracom_onboarding_v1(p_workspace_id uuid)
 RETURNS jsonb LANGUAGE sql STABLE SET search_path='' AS $$
   SELECT intracom.signed_onboarding(p_workspace_id)
@@ -608,11 +656,13 @@ $$;
 REVOKE ALL ON FUNCTION intracom.signed_announcements(uuid,text,integer,integer),
   intracom.signed_announcement_submit(uuid,uuid,bigint,text,jsonb),
   intracom.signed_announcement_read(uuid,uuid,boolean),
+  intracom.signed_announcement_history(uuid,uuid,integer),
   intracom.signed_onboarding(uuid),
   intracom.signed_onboarding_submit(uuid,text,jsonb),
   public.intracom_announcements_v1(uuid,text,integer,integer),
   public.intracom_announcement_submit_v1(uuid,uuid,bigint,text,jsonb),
   public.intracom_announcement_read_v1(uuid,uuid,boolean),
+  public.intracom_announcement_history_v1(uuid,uuid,integer),
   public.intracom_onboarding_v1(uuid),
   public.intracom_onboarding_submit_v1(uuid,text,jsonb)
 FROM PUBLIC,anon,authenticated,service_role;
@@ -621,11 +671,13 @@ GRANT EXECUTE ON FUNCTION
   intracom.signed_announcements(uuid,text,integer,integer),
   intracom.signed_announcement_submit(uuid,uuid,bigint,text,jsonb),
   intracom.signed_announcement_read(uuid,uuid,boolean),
+  intracom.signed_announcement_history(uuid,uuid,integer),
   intracom.signed_onboarding(uuid),
   intracom.signed_onboarding_submit(uuid,text,jsonb),
   public.intracom_announcements_v1(uuid,text,integer,integer),
   public.intracom_announcement_submit_v1(uuid,uuid,bigint,text,jsonb),
   public.intracom_announcement_read_v1(uuid,uuid,boolean),
+  public.intracom_announcement_history_v1(uuid,uuid,integer),
   public.intracom_onboarding_v1(uuid),
   public.intracom_onboarding_submit_v1(uuid,text,jsonb)
 TO authenticated;
