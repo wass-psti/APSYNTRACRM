@@ -626,6 +626,9 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
         if (!active()) return false;
 
         if (!receipt.found) {
+          if (pendingRef.current?.command?.requestId === requestId) {
+            pendingRef.current = null;
+          }
           recoveryStore.clear(requestId);
           notCommitted += 1;
           continue;
