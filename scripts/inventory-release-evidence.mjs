@@ -1,4 +1,4 @@
-/** Record the exact public asset tree and compare its inventory assets with the hosted release. */
+/** Record the exact public asset tree and compare its inventory and Chatroom assets with the hosted release. */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -37,10 +37,24 @@ export function inventoryAssets(manifest) {
     (path.startsWith(prefix + 'inventory-preview/') && /\.(?:html|js|css)$/i.test(path)));
 }
 
-export async function verifyHosted(manifest, base, request = fetch) {
+export function chatroomAssets(manifest) {
+  const directory = prefix + 'frontend/apps/Chatroom/ui/generated/';
+  const paths = [
+    prefix + 'frontend/chatroom-host.js',
+    directory + 'chatroom-react-host.js',
+    directory + 'chatroom-react-host.css',
+    directory + 'chatroom-legacy-office-content.js',
+    directory + 'chatroom-legacy-office-notices.txt',
+  ];
+  return paths.map(path => {
+    const file = manifest.files.find(entry => entry.path === path);
+    assert.ok(file, 'Missing Chatroom release asset: ' + path);
+    return file;
+  });
+}
+
+async function verifyAssets(files, base, request) {
   const origin = new URL(base).origin;
-  const files = inventoryAssets(manifest);
-  assert.ok(files.length >= 5, 'Inventory asset manifest incomplete');
   for (const file of files) {
     const url = new URL('/' + file.path.split('/').map(encodeURIComponent).join('/'), origin);
     const response = await request(url, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'APSYNTRA-release-verification/1.0' }, signal: AbortSignal.timeout(15000) });
@@ -51,6 +65,16 @@ export async function verifyHosted(manifest, base, request = fetch) {
     assert.equal(digest(bytes), file.sha256, 'Hosted SHA-256 mismatch: ' + file.path);
   }
   return files.length;
+}
+
+export async function verifyHosted(manifest, base, request = fetch) {
+  const files = inventoryAssets(manifest);
+  assert.ok(files.length >= 5, 'Inventory asset manifest incomplete');
+  return verifyAssets(files, base, request);
+}
+
+export async function verifyChatroomHosted(manifest, base, request = fetch) {
+  return verifyAssets(chatroomAssets(manifest), base, request);
 }
 
 async function main() {
@@ -70,6 +94,8 @@ async function main() {
     assert.equal(manifest.revision, revision);
     const count = await verifyHosted(manifest, second);
     console.log('Hosted inventory parity: ' + count + ' assets match ' + revision);
+    const chatroomCount = await verifyChatroomHosted(manifest, second);
+    console.log('Hosted Chatroom parity: ' + chatroomCount + ' assets match ' + revision);
   } else throw Error('Use record, check or hosted');
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) await main();
