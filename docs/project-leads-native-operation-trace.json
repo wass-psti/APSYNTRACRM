@@ -7,8 +7,8 @@
   "counts": {
     "adapted-platform": 3,
     "partial": 12,
-    "implemented-contract": 16,
-    "pending": 123,
+    "implemented-contract": 19,
+    "pending": 120,
     "deferred": 2
   },
   "operations": [
@@ -646,9 +646,11 @@
         "engineer"
       ],
       "area": "Engineering workspace",
-      "nativeStatus": "pending",
-      "nativeContracts": [],
-      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+      "nativeStatus": "implemented-contract",
+      "nativeContracts": [
+        "project_leads_engineering_v1"
+      ],
+      "nativeGap": "Genuine hosted Admin read of original lead and authorized populated synthetic lead; seven templates, brief, authoritative progress, register and empty visits/deliverables, refresh/reload and 800/390 CSS px verified. Bounded pagination, populated visit/deliverable data and original Engineer/Sales Estimator paths disposable-qualified only."
     },
     {
       "id": "EngineeringController_saveBrief",
@@ -660,9 +662,11 @@
         "engineer"
       ],
       "area": "Engineering workspace",
-      "nativeStatus": "pending",
-      "nativeContracts": [],
-      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+      "nativeStatus": "implemented-contract",
+      "nativeContracts": [
+        "project_leads_save_engineering_brief_v1"
+      ],
+      "nativeGap": "Genuine hosted Admin brief persistence on LD-2026-0002, all six field groups, normalized protocols, zero DO, unchanged intake fields, two-tab stale revision rejection, reload and one attributable successful brief audit. Original Engineer/Sales Estimator writes disposable-qualified only."
     },
     {
       "id": "EngineeringController_applyTemplate",
@@ -674,9 +678,11 @@
         "engineer"
       ],
       "area": "Engineering workspace",
-      "nativeStatus": "pending",
-      "nativeContracts": [],
-      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+      "nativeStatus": "implemented-contract",
+      "nativeContracts": [
+        "project_leads_apply_engineering_template_v1"
+      ],
+      "nativeGap": "Genuine hosted Admin PLC upgrade application twice on LD-2026-0002; 3 then 0 questions added, three distinct questions, revisions 3 and 4, attributable audits and reload. Other template selection and original role paths disposable-qualified; downstream BOQ and remaining Engineering editors pending."
     },
     {
       "id": "EngineeringController_createRegister",
@@ -2321,5 +2327,58 @@
     "operationIdentitiesPreserved": 156,
     "r7VerifiedMilestones": 8,
     "r7TotalMilestones": 9
+  },
+  "latestQualifiedEngineering": {
+    "checkpoint": "CP-PL-PDE-01H-UAT.2C.5A",
+    "pr": 1269,
+    "candidateRevision": "52a640244430e2467cced52f9501da002f81aa53",
+    "mergeRevision": "7985e5b1111faf7f4b7e13cc07a7f770ebf75c95",
+    "migrationReconciliationRevision": "9b3374fb165402d0dd0b5c164adc3d2f952f9a79",
+    "productionMigration": "20261209051711",
+    "registeredStatementExact": true,
+    "sqlBytes": 14141,
+    "sqlSha256": "d4671119abae94e8d6d609381b01817cbdf321a53fc6c67ce02c24a695a140f0",
+    "ledger": 432,
+    "registrationCount": 1,
+    "exactFunctionBodies": 9,
+    "preMergeJobsPassed": 8,
+    "postMergeJobsPassed": 15,
+    "reconciliationWorkflowsPassed": 12,
+    "productionWorkflow": 48235195129,
+    "workerVersion": "569ea914-6000-4c6d-b17d-23c6ef3a0d9c",
+    "frontendTestsPassed": 5021,
+    "frontendTestsSkipped": 2,
+    "frontendTestsFailed": 0,
+    "recordedAssetFingerprints": 970,
+    "hostedRole": "admin",
+    "hostedOtherRoles": "disposable only",
+    "syntheticLeadNumber": "LD-2026-0002",
+    "syntheticLeadVersion": 4,
+    "syntheticLeadCount": 1,
+    "briefAuditCount": 1,
+    "templateAuditCount": 2,
+    "registerAuditCount": 3,
+    "totalSyntheticAuditCount": 7,
+    "questionsAdded": [
+      3,
+      0
+    ],
+    "distinctQuestions": 3,
+    "staleRevisionRejected": true,
+    "fullReloadPersistence": true,
+    "hostedViewportWidths": [
+      2056,
+      800,
+      390
+    ],
+    "originalClientVersion": 2,
+    "originalLeadVersion": 5,
+    "accountAssociations": 43,
+    "enabledAssociations": 1,
+    "activeTemplates": 7,
+    "operationIdentitiesPreserved": 156,
+    "verifiedFoundationMilestones": 7,
+    "totalFoundationMilestones": 7,
+    "fullApplicationParity": false
   }
 }
