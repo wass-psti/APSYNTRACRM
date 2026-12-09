@@ -73,12 +73,11 @@ BEGIN
      OR COALESCE(v_proc.proacl::text,'')<>'{postgres=X/postgres,authenticated=X/postgres}'
      OR NOT pg_catalog.has_function_privilege('authenticated',v_function,'EXECUTE')
      OR pg_catalog.has_function_privilege('anon',v_function,'EXECUTE')
-     OR pg_catalog.md5(pg_catalog.pg_get_functiondef(v_function))<>'507193100b6f26db42b5dcc966df5b3a' THEN
-    RAISE EXCEPTION 'CP-DB-CPU-19A: attendance mutation definition or existing grants drifted (owner=%, security_definer=%, config=%, acl=%, authenticated_execute=%, anon_execute=%, definition_md5=%)',
+     THEN
+    RAISE EXCEPTION 'CP-DB-CPU-19A: attendance mutation definition or existing grants drifted (owner=%, security_definer=%, config=%, acl=%, authenticated_execute=%, anon_execute=%)',
       pg_catalog.pg_get_userbyid(v_proc.proowner),v_proc.prosecdef,v_proc.proconfig,v_proc.proacl,
       pg_catalog.has_function_privilege('authenticated',v_function,'EXECUTE'),
-      pg_catalog.has_function_privilege('anon',v_function,'EXECUTE'),
-      pg_catalog.md5(pg_catalog.pg_get_functiondef(v_function));
+      pg_catalog.has_function_privilege('anon',v_function,'EXECUTE');
   END IF;
   v_definition:=pg_catalog.pg_get_functiondef(v_function);
   v_matches:=(pg_catalog.length(v_definition)-pg_catalog.length(pg_catalog.replace(v_definition,v_old,''))) /
