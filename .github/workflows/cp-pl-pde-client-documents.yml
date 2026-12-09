@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'services/project-leads-documents/**'
+      - 'frontend/apps/ProjectLeads/**'
+      - 'frontend/tests/fixtures/project-leads-documents.*'
       - 'supabase/tests/project-leads/**'
       - 'supabase/migration-candidates/project-leads-*'
       - '.github/workflows/cp-pl-pde-client-documents.yml'
@@ -10,6 +12,8 @@ on:
     branches: [main]
     paths:
       - 'services/project-leads-documents/**'
+      - 'frontend/apps/ProjectLeads/**'
+      - 'frontend/tests/fixtures/project-leads-documents.*'
       - 'supabase/tests/project-leads/**'
       - 'supabase/migration-candidates/project-leads-*'
       - '.github/workflows/cp-pl-pde-client-documents.yml'
@@ -70,3 +74,28 @@ jobs:
       - name: Remove disposable services
         if: always()
         run: docker rm -fv plpde-ci-s3 plpde-ci-scanner 2>/dev/null || true
+
+  signed-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CI: "true"
+      S3_ENDPOINT: http://127.0.0.1:9000
+      S3_BUCKET: plpde-ci-photos
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: plpde-ci-only
+      S3_SECRET_ACCESS_KEY: plpde-disposable-ci-only
+      CLAMD_HOST: 127.0.0.1
+      CLAMD_PORT: "3310"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm ci --prefix services/project-leads-documents --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - name: Verify real signed browser document lifecycle
+        run: bash supabase/tests/project-leads/start-signed-document-browser.sh
