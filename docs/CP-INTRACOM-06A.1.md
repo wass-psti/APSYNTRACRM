@@ -36,16 +36,16 @@ Deliver persistent per-user follows and read/unread state for native INTRACOM di
 
 ## Measurable acceptance
 
-| Milestone | Measurable acceptance criterion |
-|---|---|
-| M1 | Follow/unfollow persist per user and discussion across reloads and signed sessions; authors auto-follow on creation and newly assigned owners auto-follow on assignment. |
-| M2 | Read/unread state persists across reloads without changing the shared discussion version. |
-| M3 | Unread counts update correctly after new replies and remain actor-specific. |
-| M4 | Realtime activity and personal-state invalidations synchronize distinct authenticated sessions through the existing private user topic. |
-| M5 | Duplicate submissions and interrupted requests recover through the existing receipt contract without duplicate follow, read-state or outbox records. |
-| M6 | Native repository, lifecycle, signed RPC, PostgreSQL 17 and shared Realtime regression tests pass. |
-| M7 | Desktop, tablet and mobile acceptance passes in light and dark themes. |
-| M8 | Production deployment and hosted acceptance are verified after the qualified migration is activated. |
+| Milestone | Measurable acceptance criterion                                                                                                                                          |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| M1        | Follow/unfollow persist per user and discussion across reloads and signed sessions; authors auto-follow on creation and newly assigned owners auto-follow on assignment. |
+| M2        | Read/unread state persists across reloads without changing the shared discussion version.                                                                                |
+| M3        | Unread counts update correctly after new replies and remain actor-specific.                                                                                              |
+| M4        | Realtime activity and personal-state invalidations synchronize distinct authenticated sessions through the existing private user topic.                                  |
+| M5        | Duplicate submissions and interrupted requests recover through the existing receipt contract without duplicate follow, read-state or outbox records.                     |
+| M6        | Native repository, lifecycle, signed RPC, PostgreSQL 17 and shared Realtime regression tests pass.                                                                       |
+| M7        | Desktop, tablet and mobile acceptance passes in light and dark themes.                                                                                                   |
+| M8        | Production deployment and hosted acceptance are verified after the qualified migration is activated.                                                                     |
 
 ## Deployment
 
