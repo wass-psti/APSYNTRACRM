@@ -3143,6 +3143,13 @@
       "file": "20261209094615_cp_frt_request_optional_payee.sql",
       "bytes": 8519,
       "sha256": "5c030a568a0afc7534006bb67cec32f12bf742520d9d8b57b5f7e6136ff1b920"
+    },
+    {
+      "version": "20261209140100",
+      "name": "cp_chatroom_01h_retire_calls",
+      "file": "20261209140100_cp_chatroom_01h_retire_calls.sql",
+      "bytes": 1734,
+      "sha256": "a6b185bcb6adca391a2b3c471006b629c947c0d2ec3855bb3b4ddd2c437d654c"
     }
   ],
   "applied_only": [
