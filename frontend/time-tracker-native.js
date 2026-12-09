@@ -39,6 +39,13 @@ export const TT_POLICY=Object.freeze({
  unpaidBreakEndMinutes:780,requiredWorkMs:9*60*60*1000
 });
 const deny=(message)=>{throw new Error(message);};
+const attendanceRevisionConflictError=(message='Attendance records changed. Refresh the Log before retrying.')=>{
+ const error=new Error(message);
+ error.name='ApiError';
+ error.status=409;
+ error.code='TT_ATTENDANCE_REVISION_CONFLICT';
+ return error;
+};
 const isRecord=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const safeTime=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
 /** Background reads cannot replace newer or more complete view snapshots. */
@@ -217,7 +224,7 @@ export function projectTimeTrackerSharedRead(response,access,internId=null){
 }
 
 export class TimeTrackerNativeClient{
- constructor({auth,api}){this.auth=auth;this.api=api;}
+ constructor({auth,api}){this.auth=auth;this.api=api;this.attendanceRevisionFloor=new Map();}
  async access(boardId,{nativeContext=null,includeDirectory=true}={}){
   const {auth,api}=this;
   // The canonical native resolver already verifies active workspace membership,
@@ -865,7 +872,22 @@ export class TimeTrackerNativeClient{
   return Object.freeze({recordId:result.recordId,revision:Number(result.revision),
    clockOutAt:result.clockOutAt,clockOutMethod:result.clockOutMethod,replayed:result.replayed});
  }
+ rememberRejectedAttendanceRevision(boardId,expectedRevision){
+  if(typeof boardId!=='string'||!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return;
+  const previous=this.attendanceRevisionFloor.get(boardId);
+  if(previous===undefined||expectedRevision>previous){
+   this.attendanceRevisionFloor.delete(boardId);
+   this.attendanceRevisionFloor.set(boardId,expectedRevision);
+  }
+  while(this.attendanceRevisionFloor.size>64){
+   const oldest=this.attendanceRevisionFloor.keys().next().value;
+   this.attendanceRevisionFloor.delete(oldest);
+  }
+ }
  async mutateAttendanceRecords(boardId,{action,recordIds,patch={},reason='',expectedRevision,manualClockout=false}={}){
+  const rejectedRevision=this.attendanceRevisionFloor.get(boardId);
+  if(Number.isSafeInteger(expectedRevision)&&expectedRevision>=1&&rejectedRevision!==undefined&&expectedRevision<=rejectedRevision)
+   throw attendanceRevisionConflictError();
   const access=await this.access(boardId);
   if(!['System Admin','IT Administrator','HR'].includes(access.moduleRole))
    deny('TimeTracker administrator attendance management required');
@@ -889,13 +911,24 @@ export class TimeTrackerNativeClient{
   if(manualClockout&&(!TT_ATTENDANCE_MANAGER_ROLES.includes(access.moduleRole)||action!=='edit'||recordIds.length!==1||
      Object.keys(patch).length!==1||!safeTime(patch.clockOutAt)||!reason.trim()))
    deny('Manual clock-out requires a verified timestamp and reason');
-  const result=manualClockout?await this.api.rpc('timetracker_attendance_admin_clock_out',{
-   p_board_id:boardId,p_record_id:recordIds[0],p_clock_out_at:patch.clockOutAt,
-   p_reason:reason,p_expected_revision:expectedRevision
-  },{retryUnauthorized:false}):await this.api.rpc('timetracker_attendance_admin_mutate',{
-   p_board_id:boardId,p_action:action,p_record_ids:recordIds,
-   p_patch:patch,p_reason:reason,p_expected_revision:expectedRevision
-  },{retryUnauthorized:false});
+  let result;
+  try{
+   result=manualClockout?await this.api.rpc('timetracker_attendance_admin_clock_out',{
+    p_board_id:boardId,p_record_id:recordIds[0],p_clock_out_at:patch.clockOutAt,
+    p_reason:reason,p_expected_revision:expectedRevision
+   },{retryUnauthorized:false}):await this.api.rpc('timetracker_attendance_admin_mutate',{
+    p_board_id:boardId,p_action:action,p_record_ids:recordIds,
+    p_patch:patch,p_reason:reason,p_expected_revision:expectedRevision
+   },{retryUnauthorized:false});
+  }catch(error){
+   if(error?.status===409&&error?.code==='TT_ATTENDANCE_REVISION_CONFLICT')
+    this.rememberRejectedAttendanceRevision(boardId,expectedRevision);
+   throw error;
+  }
+  if(isRecord(result)&&result.code==='TT_ATTENDANCE_REVISION_CONFLICT'){
+   this.rememberRejectedAttendanceRevision(boardId,expectedRevision);
+   throw attendanceRevisionConflictError(result.message);
+  }
   if(!isRecord(result)||result.mode!=='COMMITTED'||
      result.contract!=='tt-attendance-admin-1'||result.actorId!==access.userId||
      result.workspaceId!==access.workspaceId||result.boardId!==boardId||
@@ -905,6 +938,7 @@ export class TimeTrackerNativeClient{
      (action.includes('delete')?Number(result.deletedCount)!==recordIds.length:
        Number(result.changedCount)!==recordIds.length))
    deny('Attendance management receipt is unverified; refresh before retrying');
+  this.rememberRejectedAttendanceRevision(boardId,expectedRevision);
   await checkIdentity(this.auth,this.api,access,boardId);
   return Object.freeze({action,recordIds:Object.freeze([...recordIds]),
    revision:Number(result.revision),changedCount:Number(result.changedCount||0),
