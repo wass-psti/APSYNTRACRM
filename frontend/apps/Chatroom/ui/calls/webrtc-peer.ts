@@ -14,7 +14,9 @@ export class VoicePeer {
   private abort = new AbortController();
   private opening: Promise<void> | null = null;
 
-  constructor(private options: VoicePeerOptions) {}
+  private options: VoicePeerOptions;
+
+  constructor(options: VoicePeerOptions) { this.options = options; }
 
   open(): Promise<void> {
     if (this.closed) return Promise.reject(new Error("Call already closed."));
