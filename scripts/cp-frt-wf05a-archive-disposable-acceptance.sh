@@ -18,7 +18,7 @@ psql_in(){ docker exec -i -e PGPASSWORD=disposable "$NAME" psql -X -h 127.0.0.1 
 psql_in -q < sql/tests/cp-frt-wf05a-disposable-setup.sql
 psql_in -q < supabase/migrations/20261116104500_frt_wf05a_archive_recovery.sql
 psql_in -q < supabase/migrations/20261117010000_frt_wf05b_monthly_voucher_and_duplicate_guard.sql
-psql_in -q < supabase/migrations/20261209160000_cp_frt_request_optional_payee.sql
+psql_in -q < supabase/migrations/20261209094200_cp_frt_request_optional_payee.sql
 psql_in < sql/tests/cp-frt-wf05a-archive-disposable.sql
 psql_in < sql/tests/cp-frt-wf05b-voucher-disposable.sql
 echo "CP-FRT-WF-05A/05B disposable PostgreSQL acceptance passed."
