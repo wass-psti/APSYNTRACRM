@@ -111,6 +111,21 @@ export function createIntracomRepository({auth,api,workspaceId}={}){
         'INTRACOM server did not acknowledge the announcement command.');
       return value;
     },
+    async loadAnnouncementHistory(announcementId,{limit=50}={}){
+      requireValue(isWorkspaceId(announcementId)&&Number.isInteger(limit)&&limit>=1&&limit<=100,
+        'Invalid announcement history request.');
+      const value=await request('intracom_announcement_history_v1',{
+        p_announcement_id:announcementId,p_limit:limit
+      },'intracom-announcement-history-v1');
+      requireValue(value.announcementId===announcementId&&Array.isArray(value.items),
+        'Invalid INTRACOM announcement history.');
+      for(const event of value.items){
+        requireValue(Number.isSafeInteger(event.version)&&event.version>0&&
+          ['create','edit','publish','archive','restore','pin'].includes(event.action),
+          'Invalid INTRACOM announcement history event.');
+      }
+      return value;
+    },
     async markAnnouncementRead(announcementId,{acknowledge=false}={}){
       requireValue(isWorkspaceId(announcementId)&&typeof acknowledge==='boolean',
         'Invalid announcement read acknowledgement.');
