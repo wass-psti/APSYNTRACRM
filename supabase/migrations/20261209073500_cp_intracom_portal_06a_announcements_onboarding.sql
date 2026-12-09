@@ -469,7 +469,7 @@ BEGIN
     WHEN 'assign' THEN
       v_template_id:=nullif(p_record->>'templateId','')::uuid;
       v_employee_id:=nullif(p_record->>'employeeId','')::uuid;
-      IF employee_id IS NULL OR NOT EXISTS(
+      IF v_employee_id IS NULL OR NOT EXISTS(
         SELECT 1 FROM public.workspace_members m JOIN public.profiles p ON p.id=m.user_id
         WHERE m.workspace_id=p_workspace_id AND m.user_id=v_employee_id AND m.active AND p.status='active'
       ) THEN RAISE EXCEPTION 'Select an active employee in this workspace' USING ERRCODE='22023'; END IF;
@@ -529,7 +529,7 @@ BEGIN
         updated_at=at_time
       WHERE workspace_id=p_workspace_id AND id=v_assignment_id RETURNING * INTO assignment_row;
       result:=jsonb_build_object('assignmentId',v_assignment_id,'status',assignment_row.status,
-        'completedAt',assignment_row.completed_at,'requiredSteps',required_count,'completedRequiredSteps',completed_count);
+        'completedAt',assignment_row.completed_at,'requiredSteps',v_required_count,'completedRequiredSteps',v_completed_count);
     WHEN 'reopen-step' THEN
       v_assignment_id:=nullif(p_record->>'assignmentId','')::uuid;
       v_step_id:=nullif(p_record->>'stepId','')::uuid;
