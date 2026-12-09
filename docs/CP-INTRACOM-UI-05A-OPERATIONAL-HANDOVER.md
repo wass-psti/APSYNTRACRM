@@ -3,8 +3,8 @@
 **Disposition:** Technical handover complete for the CP-INTRACOM-UI-05A React-native repository integration scope (M1–M12).
 **Repository:** [wass-psti/APSYNTRACRM](https://github.com/wass-psti/APSYNTRACRM) — PUBLIC.
 **Production portal:** https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/
-**Supabase project:** APSYNTRACRM — \`jtlusodorfnyzgyuewkz\`, PostgreSQL 17.6.1, \`ap-southeast-2\`.
-**Current main at handover:** \`e333e476afcf55be715a3a6c8204814f8e520d7b\`.
+**Supabase project:** APSYNTRACRM — `jtlusodorfnyzgyuewkz`, PostgreSQL 17.6.1, `ap-southeast-2`.
+**Current main at handover:** `e333e476afcf55be715a3a6c8204814f8e520d7b`.
 **Current-main validation and production delivery:** [workflow 48239145971](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48239145971) — successful, 8/8 jobs, 19/19 hosted assets matched.
 
 ## 1. What is handed over
@@ -28,12 +28,12 @@ The React-native INTRACOM portal is integrated into the existing APSYNTRA CRM ho
 The runtime path is:
 
 1. The existing APSYNTRA CRM application host and signed Work Management session.
-2. \`frontend/intracom-host.js\` — native React mode is enabled with \`INTRACOM_NATIVE_ENABLED=true\`.
-3. \`frontend/apps/Intracom/ui/NativePortal.js\` — React-native presentation and component lifecycle.
-4. \`frontend/apps/Intracom/native-repository.js\` — adapter for the existing signed CRM RPC client.
-5. The seven installed public RPC endpoints and the \`intracom\` PostgreSQL schema.
+2. `frontend/intracom-host.js` — native React mode is enabled with `INTRACOM_NATIVE_ENABLED=true`.
+3. `frontend/apps/Intracom/ui/NativePortal.js` — React-native presentation and component lifecycle.
+4. `frontend/apps/Intracom/native-repository.js` — adapter for the existing signed CRM RPC client.
+5. The seven installed public RPC endpoints and the `intracom` PostgreSQL schema.
 
-The synthetic \`DemoPortal\` remains an isolated demonstration mode. Native mode does not read demo storage, fall back to synthetic records or present disposable fixture content as production persistence. The production browser session was observed displaying \`Native CRM data\`, \`Connected to native CRM data\` and \`Live synced\`.
+The synthetic `DemoPortal` remains an isolated demonstration mode. Native mode does not read demo storage, fall back to synthetic records or present disposable fixture content as production persistence. The production browser session was observed displaying `Native CRM data`, `Connected to native CRM data` and `Live synced`.
 
 ## 3. Installed repository contract
 
@@ -41,15 +41,15 @@ The seven production public RPCs are:
 
 | RPC | Purpose |
 |---|---|
-| \`intracom_directory_v1\` | Signed directory, department and capability projection |
-| \`intracom_list_v1\` | Filtered, cursor-paginated discussion feed |
-| \`intracom_detail_v1\` | Thread, replies, events and resolution detail |
-| \`intracom_submit_v1\` | Idempotent, versioned lifecycle commands |
-| \`intracom_toolbox_v1\` | Live status/owner counts and queues |
-| \`intracom_participation_v1\` | Participation and department reporting |
-| \`intracom_receipt_v1\` | Durable lookup of committed command acknowledgements |
+| `intracom_directory_v1` | Signed directory, department and capability projection |
+| `intracom_list_v1` | Filtered, cursor-paginated discussion feed |
+| `intracom_detail_v1` | Thread, replies, events and resolution detail |
+| `intracom_submit_v1` | Idempotent, versioned lifecycle commands |
+| `intracom_toolbox_v1` | Live status/owner counts and queues |
+| `intracom_participation_v1` | Participation and department reporting |
+| `intracom_receipt_v1` | Durable lookup of committed command acknowledgements |
 
-The six original signed RPC definitions and their contracts are preserved. The receipt endpoint is additive. Production catalog inspection confirmed all seven are executable by \`authenticated\`; anonymous execution is not granted.
+The six original signed RPC definitions and their contracts are preserved. The receipt endpoint is additive. Production catalog inspection confirmed all seven are executable by `authenticated`; anonymous execution is not granted.
 
 ## 4. Production database state
 
@@ -87,13 +87,13 @@ The production INTRACOM migration history includes:
 
 | Version | Migration |
 |---|---|
-| \`20261208021027\` | \`intracom_core_persistence_cp_intracom_native_01a\` |
-| \`20261208021107\` | \`intracom_core_read_cp_intracom_native_01a\` |
-| \`20261208024009\` | \`intracom_signed_rpc_cp_intracom_native_01a\` |
-| \`20261208024123\` | \`intracom_directory_reconciliation_cp_intracom_native_01a\` |
-| \`20261208024930\` | \`intracom_ga_canonical_identity_cp_intracom_native_01a\` |
-| \`20261208135043\` | \`cp_intracom_native_01a1_ordinary_posting_roster\` |
-| \`20261209000000\` | \`intracom_command_receipt_recovery_cp_intracom_native_01b\` |
+| `20261208021027` | `intracom_core_persistence_cp_intracom_native_01a` |
+| `20261208021107` | `intracom_core_read_cp_intracom_native_01a` |
+| `20261208024009` | `intracom_signed_rpc_cp_intracom_native_01a` |
+| `20261208024123` | `intracom_directory_reconciliation_cp_intracom_native_01a` |
+| `20261208024930` | `intracom_ga_canonical_identity_cp_intracom_native_01a` |
+| `20261208135043` | `cp_intracom_native_01a1_ordinary_posting_roster` |
+| `20261209000000` | `intracom_command_receipt_recovery_cp_intracom_native_01b` |
 
 The 01A.1 roster migration is a production-specific applied-only migration. The 01B receipt-recovery migration is registered exactly once. Do not reapply either migration as part of UI-05A maintenance.
 
@@ -101,7 +101,7 @@ The 01A.1 roster migration is a production-specific applied-only migration. The 
 
 For routine verification, use the existing mainline workflow rather than a local deployment:
 
-1. Confirm the repository remains public and the intended revision is on \`main\`.
+1. Confirm the repository remains public and the intended revision is on `main`.
 2. Run or inspect [APSYNTRA CRM Frontend Validation](https://github.com/wass-psti/APSYNTRACRM/actions/workflows/apsyntra-frontend.yml).
 3. Require all PostgreSQL and frontend jobs to pass.
 4. Require the release-intent check to pass before deployment.
