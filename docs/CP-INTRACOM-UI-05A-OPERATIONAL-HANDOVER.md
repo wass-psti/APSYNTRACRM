@@ -5,7 +5,7 @@
 **Production portal:** https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/
 **Supabase project:** APSYNTRACRM — `jtlusodorfnyzgyuewkz`, PostgreSQL 17.6.1, `ap-southeast-2`.
 **Application/migration baseline after CP-INTRACOM-NATIVE-01B.4 R1:** `21355cdc65c719da860a8e4178129a1e8ec9cedd`.
-**Production Worker delivery:** [workflow 48239145971](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48239145971) — successful, 8/8 jobs, 19/19 hosted assets matched. **Post-R1 migration replay:** [workflow 48244317686](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48244317686) passed. **Native repository acceptance:** [workflow 48244317918](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48244317918) passed 2/2 jobs.
+**Production Worker delivery:** [workflow 48244317712](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48244317712) — successful, 8/8 jobs, 5,034 frontend tests with 0 failures, 971 public asset fingerprints, 19/19 hosted assets matched; Worker version `5c268b4b-2be4-4d62-a40c-511be729c2dd`. **Post-R1 migration replay:** [workflow 48244317686](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48244317686) passed. **Native repository acceptance:** [workflow 48244317918](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48244317918) passed 2/2 jobs.
 
 ## 1. What is handed over
 
@@ -109,7 +109,7 @@ For routine verification, use the existing mainline workflow rather than a local
 6. Require the hosted browser acceptance to complete before declaring delivery successful.
 7. Use the existing workflow rollback path if post-deployment acceptance fails.
 
-The latest verified production Worker delivery is [48239145971](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48239145971). It passed all eight jobs, deployed the validated package, verified 19/19 hosted assets against the application source revision, and completed hosted browser acceptance. After CP-INTRACOM-NATIVE-01B.4 R1 merged, the PostgreSQL 17 M45 replay passed in [48244317686](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48244317686), and the native repository contract passed in [48244317918](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48244317918).
+The latest verified production Worker delivery is [48244317712](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48244317712) on main revision `21355cdc65c719da860a8e4178129a1e8ec9cedd`. It passed all eight jobs and 5,034 frontend regression tests with zero failures, recorded 971 exact public asset fingerprints, deployed Worker version `5c268b4b-2be4-4d62-a40c-511be729c2dd`, and verified 19/19 hosted assets against the exact main commit. Hosted responsive acceptance covered desktop, tablet portrait, tablet landscape and mobile. The PostgreSQL 17 M45 replay passed in [48244317686](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48244317686), and the native repository contract passed in [48244317918](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48244317918).
 
 ## 7. Acceptance evidence
 
@@ -127,7 +127,7 @@ The latest verified production Worker delivery is [48239145971](https://github.c
 | Durable receipt recovery                      | [CP-INTRACOM-NATIVE-01B](CP-INTRACOM-NATIVE-01B.md); R1–R10 closed, production migration and signed receipt lookup verified                                                              |
 | Live production discussion                    | Read-only record/event/receipt reconciliation plus refreshed signed hosted feed; `IC-0001` visible and Open count 1                                                                      |
 | Post-R1 native repository acceptance          | [workflow 48244317918](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48244317918); 2/2 jobs passed, including PostgreSQL persistence/concurrency and two-session GoTrue/Chromium |
-| Current-main deployment                       | [workflow 48239145971](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48239145971); 8/8 jobs, hosted parity and browser acceptance passed                                         |
+| Current-main deployment                       | [workflow 48244317712](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48244317712); 8/8 jobs, 5,034 frontend tests, Worker `5c268b4b-2be4-4d62-a40c-511be729c2dd`, 19/19 hosted assets |
 
 ## 8. Scope boundaries and deferred capabilities
 
