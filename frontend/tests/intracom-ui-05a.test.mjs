@@ -54,6 +54,26 @@ test("native portal is rendered by the shared React host and existing repository
   );
 });
 
+test("06A.1 exposes persistent follows, unread state and read-on-open behavior", () => {
+  assert.match(nativePortal, /repository\.setThreadFollowing/);
+  assert.match(nativePortal, /repository\.markThreadRead/);
+  assert.match(nativePortal, /repository\.loadUserState/);
+  assert.match(nativePortal, /threadStates/);
+  assert.match(nativePortal, /unreadCount/);
+  assert.match(nativePortal, /ic-thread-follow-button/);
+  assert.match(nativePortal, /ic-detail-follow/);
+  assert.match(nativePortal, /Open a discussion to mark it read/);
+  assert.match(gotrue, /INTRACOM_06A1_TWO_ACCOUNT_FOLLOW_AND_READ_STATE_PASS/);
+  assert.match(gotrue, /INTRACOM_06A1_TRANSACTIONAL_EVENT_JOURNAL_PASS/);
+  assert.match(gotrue, /INTRACOM_06A1_BROWSER_FOLLOW_RELOAD_AND_AUTO_READ_PASS/);
+  assert.match(workflow, /intracom-follow-read-state-notifications/);
+  assert.match(workflow, /intracom-follow-read-state-test\.sql/);
+  assert.match(
+    read("../../supabase/migration-candidates/intracom-follow-read-state-notifications.sql"),
+    /after insert on intracom\.thread_event/i,
+  );
+});
+
 test("all existing native lifecycle commands have matching React entry points", () => {
   const actions = [
     "create",
