@@ -85,7 +85,7 @@
         "project_leads_client_detail_v1",
         "project_leads_client_records_v1"
       ],
-      "nativeGap": "Genuine hosted six-section retrieval; exact deployed candidate original heading, four KPIs, currency indicator, edit values and linked lead drawer at version 5 verified. Nonempty commercial records and mixed currency qualified in disposable signed SQL/Chromium. Missing authoritative all-record tab counts, linked-lead assignee projection, original remaining presentation and document-library dependency; no invented production commercial records. R7.6 additive authoritative section counts, linked-lead assignees, source-aligned record formatting and scanned metadata qualified in signed disposable SQL and Chromium, merged in PR #1248 and frontend deployed at fba60e3856ead8d058b91bf20851470abbd9fc0b. Production projection is not activated; genuine new-release client detail acceptance remains outstanding. Binary document integration remains pending."
+      "nativeGap": "Genuine hosted six-section retrieval; exact deployed candidate original heading, four KPIs, currency indicator, edit values and linked lead drawer at version 5 verified. Nonempty commercial records and mixed currency qualified in disposable signed SQL/Chromium. Missing authoritative all-record tab counts, linked-lead assignee projection, original remaining presentation and document-library dependency; no invented production commercial records. R7.6 additive authoritative section counts, linked-lead assignees, source-aligned record formatting and scanned metadata qualified in signed disposable SQL and Chromium, merged in PR #1248 and frontend deployed at fba60e3856ead8d058b91bf20851470abbd9fc0b. Production projection activation independently verified (migration 20261209021002, exact registered statement and both function bodies); genuine new-release client detail acceptance remains outstanding. Binary document integration remains pending."
     },
     {
       "id": "ClientsController_update",
@@ -1920,7 +1920,7 @@
       "area": "Document libraries",
       "nativeStatus": "pending",
       "nativeContracts": [],
-      "nativeGap": "No equivalent native contract established; port original service and test before exposing. Bounded scanned metadata subset qualified through candidate existing client records RPC and compatible frontend deployed by PR #1248; not active in production. Original search and full binary service not established. Retain pending classification."
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing. Bounded scanned metadata subset qualified through candidate existing client records RPC and compatible frontend deployed by PR #1248; metadata projection activation independently verified in production; no native binary service or search RPC. Original search and full binary service not established. Retain pending classification."
     },
     {
       "id": "DocumentLibraryController_associate",
@@ -2292,5 +2292,34 @@
     "ledger": 429,
     "clientOperationsReconciled": 13,
     "fullOriginalClientParity": false
+  },
+  "latestVerifiedProjectionActivation": {
+    "checkpoint": "CP-PL-PDE-01H-UAT.2C.3B",
+    "migration": "20261209021002",
+    "registrationCount": 1,
+    "ledger": 430,
+    "sqlSha256": "83e304d5b2852eb11f80059c180499c45c5349dcc9ec681eea2d5392d2dd354e",
+    "registeredStatementExact": true,
+    "exactFunctionBodies": 2,
+    "accountAssociations": 43,
+    "enabledAssociations": 1,
+    "originalClientVersion": 2,
+    "originalLeadVersion": 5,
+    "sectionCounts": [
+      0,
+      0,
+      1,
+      0,
+      0
+    ],
+    "activeLeadAssignees": 1,
+    "nativeDocumentRpcs": 0,
+    "originalServiceWorkflow": 47971076890,
+    "originalServiceJob": 147157084432,
+    "originalServiceQualification": "historical disposable source evidence; not CRM-signed gateway",
+    "hostedClientDetailAccepted": false,
+    "operationIdentitiesPreserved": 156,
+    "r7VerifiedMilestones": 8,
+    "r7TotalMilestones": 9
   }
 }
