@@ -73,6 +73,8 @@ try{
   const boq=drawer.getByRole("region",{name:"BOQ workspace"});
   await boq.getByText("Selling total: 1026.00 PHP",{exact:true}).waitFor();
   assert.equal(await boq.getByRole("columnheader",{name:"Buying price",exact:true}).count(),commercial?1:0);
+  assert.equal(await boq.getByRole("button",{name:"Import BOQ",exact:true}).count(),commercial?1:0);
+  assert.equal(await boq.getByRole("button",{name:"Clone BOQ",exact:true}).count(),commercial?1:0);
   assert.equal(await boq.getByRole("button",{name:"Commercial configuration",exact:true}).count(),commercial?1:0);
   if(commercial){
    await boq.getByRole("button",{name:"Commercial configuration",exact:true}).click();
@@ -262,18 +264,29 @@ try{
  await imp.getByText("1 validated rows",{exact:true}).waitFor();
  for(const width of [390,768,1440]){await bulkPage.setViewportSize({width,height:844});assert.equal(await bd.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true,"Import overflow "+width);}
  await imp.getByRole("button",{name:"Import 1 BOQ lines",exact:true}).click();
- await bw.getByText("Bulk panel",{exact:true}).waitFor();
+ await imp.waitFor({state:"detached"});await bw.getByText("Bulk panel",{exact:true}).waitFor();
  assert.equal((await bulkWrite(admin,bulkVersion,"import",paste)).status,409);
  await bw.getByRole("button",{name:"Clone BOQ",exact:true}).click();
  const clone=bw.getByRole("region",{name:"BOQ clone"});
  await clone.getByLabel("Source lead",{exact:true}).selectOption(leadId);
  await clone.getByRole("button",{name:"Clone BOQ lines",exact:true}).click();
  await bw.getByText("BOQ lines · "+(bulkCount+6),{exact:true}).waitFor();
- const withPrices=await bulkWrite(sales,bulkVersion+2,"clone",{p_source_lead_id:leadId,p_include_prices:true});
- assert.equal(withPrices.status,200,JSON.stringify(withPrices.data));assert.equal(withPrices.data.lineCount,bulkCount+11);
- assert.equal(withPrices.data.bulkMutation.added,5);
- const last=await rpc(admin,"project_leads_boq_history_v1",{p_workspace_id:workspace,p_lead_id:emptyId,p_revision_id:withPrices.data.bulkMutation.revisionId});
- assert.equal(last.status,200);assert.equal(last.data.selected.snapshot.lineCount,bulkCount+11);
+ await bw.getByRole("button",{name:"Clone BOQ",exact:true}).click();
+ await clone.getByLabel("Source lead",{exact:true}).selectOption(leadId);
+ await clone.getByLabel("Include buying prices",{exact:true}).check();
+ for(const width of [390,768,1440]){await bulkPage.setViewportSize({width,height:844});assert.equal(await bd.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true,"Clone overflow "+width);}
+ await clone.getByRole("button",{name:"Clone BOQ lines",exact:true}).click();
+ await bw.getByText("BOQ lines · "+(bulkCount+11),{exact:true}).waitFor();
+ const currentBulk=await rpc(admin,"project_leads_boq_v1",{p_workspace_id:workspace,p_lead_id:emptyId});
+ assert.equal(currentBulk.data.version,bulkVersion+3);assert.equal(currentBulk.data.lineCount,bulkCount+11);
+ const sourceBulk=await rpc(admin,"project_leads_boq_v1",{p_workspace_id:workspace,p_lead_id:leadId});
+ assert.equal(currentBulk.data.lines[bulkCount+6].priceRecordedAt,sourceBulk.data.lines[0].priceRecordedAt);
+ assert.notEqual(currentBulk.data.lines[bulkCount+6].id,sourceBulk.data.lines[0].id);
+ const concurrentBulk=await Promise.all([bulkWrite(sales,bulkVersion+3,"import",paste),bulkWrite(admin,bulkVersion+3,"import",paste)]);
+ assert.deepEqual(concurrentBulk.map(x=>x.status).sort(),[200,409]);
+ const committed=concurrentBulk.find(x=>x.status===200).data;assert.equal(committed.lineCount,bulkCount+12);assert.equal(committed.version,bulkVersion+4);
+ const last=await rpc(admin,"project_leads_boq_history_v1",{p_workspace_id:workspace,p_lead_id:emptyId,p_revision_id:committed.bulkMutation.revisionId});
+ assert.equal(last.status,200);assert.equal(last.data.selected.snapshot.lineCount,bulkCount+12);
  await bulkPage.close();
  console.log("PROJECT_LEADS_BOQ_BULK_SIGNED_BROWSER_PASS");
 

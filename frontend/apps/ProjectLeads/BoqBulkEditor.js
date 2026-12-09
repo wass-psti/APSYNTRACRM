@@ -6,7 +6,9 @@ export function BoqBulkEditor({mode,snapshot,busy,onPreview,onCommit,onCancel}){
  const [text,setText]=useState(""),[header,setHeader]=useState(true),[mapping,setMapping]=useState({}),[preview,setPreview]=useState(null),[source,setSource]=useState(""),[includePrices,setIncludePrices]=useState(false);
  const {rows,parseError}=useMemo(()=>{try{return {rows:parseBoqClipboard(text),parseError:""};}catch(e){return {rows:[],parseError:e.message};}},[text]);
  const data=header?rows.slice(1):rows,columns=rows.reduce((max,row)=>Math.max(max,row.length),0);
- const valid=!parseError&&data.length>=1&&data.length<=200&&fields.filter(f=>f[2]).every(f=>Object.hasOwn(mapping,f[0]))&&new Set(Object.values(mapping)).size===Object.keys(mapping).length&&Object.values(mapping).every(i=>i<columns);
+ const mapped=Object.values(mapping);
+ const mappingError=!text?"":data.length<1||data.length>200?"Paste 1 to 200 data rows.":!fields.filter(f=>f[2]).every(f=>Object.hasOwn(mapping,f[0]))?"Map Description, Quantity and Unit.":new Set(mapped).size!==mapped.length?"Map each field to a different column.":mapped.some(i=>i>=columns)?"A mapped column is unavailable.":mapped.some(i=>data.some(row=>i>=row.length))?"A data row is missing a mapped column.":"";
+ const valid=!!text&&!parseError&&!mappingError&&data.length>=1;
  function mapField(key,value){setMapping(old=>{const next={...old};if(value==="")delete next[key];else next[key]=Number(value);return next;});setPreview(null);}
  return h("section",{className:"pl-detail-panel","aria-label":mode==="import"?"BOQ import":"BOQ clone"},
   h("h4",null,mode==="import"?"Import BOQ lines":"Clone existing BOQ"),
@@ -14,7 +16,7 @@ export function BoqBulkEditor({mode,snapshot,busy,onPreview,onCommit,onCancel}){
    h("p",null,"Paste Excel cells (1–200 data rows, up to 80 columns). Use decimal text without thousands separators. Prices require a buying currency."),
    h("label",{className:"pl-detail-field"},"Spreadsheet cells",h("textarea",{"aria-label":"Spreadsheet cells",rows:5,maxLength:500000,value:text,disabled:busy,onChange:e=>{setText(e.target.value);setPreview(null);}})),
    h("label",null,h("input",{type:"checkbox",checked:header,disabled:busy,onChange:e=>{setHeader(e.target.checked);setPreview(null);}}),"First row contains headings"),
-   parseError?h("p",{role:"alert"},parseError):null,
+   parseError?h("p",{role:"alert"},parseError):mappingError?h("p",null,mappingError):null,
    h("p",null,data.length+" data rows · "+columns+" columns"),
    h("div",{className:"pl-detail-grid"},...fields.map(([key,label,required])=>h("label",{key,className:"pl-detail-field"},label+(required?" (required)":""),h("select",{"aria-label":"Map "+label,value:mapping[key]??"",disabled:busy,onChange:e=>mapField(key,e.target.value)},h("option",{value:""},"Not mapped"),...Array.from({length:columns},(_,i)=>h("option",{key:i,value:i},"Column "+(i+1)+(header&&rows[0]?.[i]?" — "+rows[0][i].slice(0,80):""))))))),
    h("button",{type:"button",disabled:busy||!valid,onClick:()=>{setPreview(null);onPreview({text,mapping,hasHeader:header},setPreview);}},"Preview import"),
