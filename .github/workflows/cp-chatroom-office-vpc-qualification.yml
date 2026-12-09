@@ -1,0 +1,38 @@
+name: CP Chatroom private VPC adapter qualification
+on:
+  pull_request:
+    paths:
+      - 'server/chatroom-office-vpc-worker.mjs'
+      - 'server/chatroom-office-preview-transport.mjs'
+      - 'frontend/tests/chatroom-office-*-binding.test.mjs'
+      - 'frontend/tests/chatroom-office-*-transport.test.mjs'
+      - 'frontend/tests/chatroom-office-vpc-worker.test.mjs'
+      - '.github/workflows/cp-chatroom-office-vpc-qualification.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'server/chatroom-office-vpc-worker.mjs'
+      - 'server/chatroom-office-preview-transport.mjs'
+      - 'frontend/tests/chatroom-office-vpc-worker.test.mjs'
+      - '.github/workflows/cp-chatroom-office-vpc-qualification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disposable-vpc-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify signed transport and both private adapters
+        run: node --test frontend/tests/chatroom-office-preview-transport.test.mjs frontend/tests/chatroom-office-private-binding.test.mjs frontend/tests/chatroom-office-vpc-worker.test.mjs
+      - name: Validate inactive VPC binding packaging without credentials
+        run: |
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          cp server/chatroom-office-vpc-worker.mjs server/chatroom-office-preview-transport.mjs "$work/"
+          printf '%s\n' '{"name":"chatroom-office-vpc-disposable","main":"chatroom-office-vpc-worker.mjs","compatibility_date":"2026-11-03","vpc_services":[{"binding":"CHATROOM_OFFICE_VPC","service_id":"00000000-0000-4000-8000-000000000001"}]}' > "$work/wrangler.json"
+          env -u CLOUDFLARE_API_TOKEN -u CLOUDFLARE_API_KEY -u CLOUDFLARE_EMAIL -u CLOUDFLARE_ACCOUNT_ID WRANGLER_SEND_METRICS=false npx --yes wrangler@4.166.0 deploy --dry-run --config "$work/wrangler.json" --outdir "$work/out"
