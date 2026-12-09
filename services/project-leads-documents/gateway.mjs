@@ -36,14 +36,16 @@ function clientId(value) {
 // The database object MUST be bound to an independently verified existing CRM session.
 // It is supplied only by a trusted server, never constructed from a request actor header.
 // There is deliberately no production listener or client-side commit endpoint in this candidate.
-export function createClientDocumentGateway({ database, scanner, storage, extractText, reconcile }) {
+export function createClientDocumentGateway({ database, scanner, storage, extractText, reconcile, journal = null }) {
   if (typeof reconcile !== "function") throw new TypeError("A private reconciliation sink is required.");
   async function report(key, reason) {
-    await reconcile({ key, reason });
+    if (journal) await journal.report({ key, reason });
+    else await reconcile({ key, reason });
   }
   async function cleanup(key) {
     try { await storage.remove(key); }
-    catch { await report(key, "storage-cleanup-failed"); }
+    catch { await report(key, "storage-cleanup-failed"); return; }
+    if (journal) await journal.complete(key);
   }
 
   return {
@@ -58,6 +60,7 @@ export function createClientDocumentGateway({ database, scanner, storage, extrac
       await scanner.scan(document.bytes);
       const extracted = await extractText(document.bytes, document.mimeType);
       const key = "library_client/" + id + "/" + randomUUID();
+      if (journal) await journal.begin(key);
       try { await storage.put(key, document.bytes, document.mimeType); }
       catch (error) {
         // No metadata transaction was started. A timed-out PUT may still have stored the bytes.
@@ -65,8 +68,9 @@ export function createClientDocumentGateway({ database, scanner, storage, extrac
         throw error;
       }
 
+      let receipt;
       try {
-        return await database.commit({
+        receipt = await database.commit({
           owner: id, category, expectedVersion, filename: document.filename,
           mimeType: document.mimeType, sizeBytes: document.bytes.length,
           checksum: document.checksum, storageKey: key, extracted
@@ -78,6 +82,9 @@ export function createClientDocumentGateway({ database, scanner, storage, extrac
         else await report(key, "commit-outcome-unknown");
         throw error;
       }
+      // A journal failure after COMMIT must never trigger storage cleanup.
+      if (journal) await journal.complete(key);
+      return receipt;
     },
 
     async search(owner, query = "", limit = 25, cursor = null) {
