@@ -127,7 +127,7 @@ BEGIN
       ORDER BY c.created_at DESC,c.id DESC LIMIT page_size+1
   ), page AS (SELECT * FROM candidates ORDER BY created_at DESC,id DESC LIMIT page_size)
   SELECT jsonb_build_object('workspaceId',p_workspace_id,'hasMore',(SELECT count(*) FROM candidates)>page_size,
-    'calls',coalesce((SELECT jsonb_agg(private.chatroom_call_json(c) ORDER BY c.created_at DESC,c.id DESC) FROM page c),'[]'::jsonb)));
+    'calls',coalesce((SELECT jsonb_agg(private.chatroom_call_json(c) ORDER BY c.created_at DESC,c.id DESC) FROM page p JOIN private.chatroom_calls c ON c.id=p.id),'[]'::jsonb)));
 END $$;
 
 CREATE FUNCTION public.chatroom_call_action_v1(p_workspace_id uuid,p_call_id uuid,p_endpoint_id uuid,p_action text)
