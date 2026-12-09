@@ -2,6 +2,7 @@ import { createElement as h,useEffect,useState,useRef } from "react";
 import {ClientMasterEditor,ClientChildEditor,ClientMergeEditor,canWriteClient} from "./ClientForms.js";
 import {currencyAmount,clientSectionLabel,clientAssigneeLabel,clientCoordinates,clientDateLabel,clientCurrencyTotals} from "./ClientPresentation.js";
 import {ClientDocumentMetadata} from "./ClientDocumentMetadata.js";
+import {ClientDocumentLibrary} from "./ClientDocumentLibrary.js";
 
 const tabs=[["overview","Overview"],["contacts","Contacts"],["sites","Sites"],["leads","Leads"],["quotes","Quotes"],["purchase-orders","Purchase orders"]];
 const display=value=>value===null||value===undefined||value===""?"—":String(value);
@@ -81,5 +82,5 @@ export function ClientDetail({repository,clientId,onBack,onFilter,onOpenClient,o
      h("div",{className:"pl-controls"},
       h("button",{type:"button",disabled:pages.length===1,onClick:()=>setPages(previous=>previous.slice(0,-1))},"Previous client records"),
       h("button",{type:"button",disabled:!visible.result.nextCursor,onClick:()=>setPages(previous=>[...previous,visible.result.nextCursor])},"Next client records"))),
-   detail.documentLibraryMetadata===true?h(ClientDocumentMetadata,{key:clientId,repository,clientId,reload}):null));
+   repository.documents?h(ClientDocumentLibrary,{key:clientId,transport:repository.documents,clientId,actor:detail.actor,reload}):detail.documentLibraryMetadata===true?h(ClientDocumentMetadata,{key:clientId,repository,clientId,reload}):null));
 }
