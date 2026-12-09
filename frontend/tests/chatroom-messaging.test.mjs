@@ -587,7 +587,18 @@ test("preview detection preserves the existing upload MIME contract", () => {
     }).kind,
     "unsupported",
   );
-  for (const name of ["a.docx", "a.xlsx", "a.pptx", "a.odt", "a.ods", "a.odp", "a.rtf"])
+  for (const name of [
+    "a.docx",
+    "a.xlsx",
+    "a.pptx",
+    "a.odt",
+    "a.ods",
+    "a.odp",
+    "a.rtf",
+    "a.doc",
+    "a.xls",
+    "a.ppt",
+  ])
     assert.equal(
       attachmentPreviewFormat({
         name,
@@ -595,15 +606,6 @@ test("preview detection preserves the existing upload MIME contract", () => {
         kind: "file",
       }).kind,
       "office",
-    );
-  for (const name of ["a.doc", "a.xls", "a.ppt"])
-    assert.equal(
-      attachmentPreviewFormat({
-        name,
-        contentType: "application/octet-stream",
-        kind: "file",
-      }).kind,
-      "conversion",
     );
 });
 

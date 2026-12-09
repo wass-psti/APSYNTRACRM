@@ -43,3 +43,22 @@ and observe no conversion endpoint request for RTF. Genuine authenticated
 device acceptance is separate from synthetic browser tests.
 
 Reference: https://github.com/alex-krassavin/reamkit/tree/v1.36.1
+
+## Qualification and integration
+
+PR #1260 merged local RTF review after 111 focused tests and desktop/mobile
+viewport browser acceptance (run 48218654038). PR #1261 qualified genuine
+DOC/XLS/PPT content extraction (run 48218959568, artifact 16245080378):
+3/3 originals unchanged, eight expected markers, two worksheets and two
+slides, zero observed off-origin requests, 1,977,002-byte worker bundle.
+
+The integration candidate uses exactly Reamkit 1.36.1 and the qualified
+transitive dependency versions, a separately bundled on-demand worker, and
+the existing OfficeSection dialog. No native conversion request is made by
+attachment review. The native client and infrastructure work remain dormant.
+Close cancels the worker; unsupported or unreadable documents retain the
+original download. Review is deliberately text/cell/section oriented, not
+an exact Office layout, embedded-image, chart or formula rendering promise.
+No new host, subscription, CSP exception, authorization or database changes.
+Production asset packaging and real-fixture browser acceptance are merge
+gates; hosted authenticated acceptance remains a distinct gate.

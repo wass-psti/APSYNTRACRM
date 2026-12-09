@@ -19,18 +19,6 @@ const documentFormats: Record<string, string> = {
   txt: "text/plain",
   csv: "text/csv",
 };
-const officeExtensions = new Set([
-  "doc",
-  "docx",
-  "xls",
-  "xlsx",
-  "ppt",
-  "pptx",
-  "rtf",
-  "odt",
-  "ods",
-  "odp",
-]);
 const inlineUploadTypes = new Set([
   "image/jpeg",
   "image/png",
@@ -41,7 +29,7 @@ const inlineUploadTypes = new Set([
 
 export type PreviewFormat =
   | { kind: "image" | "pdf" | "text" | "csv"; mime: string }
-  | { kind: "office" | "conversion" | "unsupported" };
+  | { kind: "office" | "unsupported" };
 
 function extension(name: string) {
   return name.toLowerCase().split(".").pop() || "";
@@ -83,7 +71,7 @@ export function attachmentPreviewFormat(
       ].includes(mime))
   )
     return { kind: "csv", mime: documentFormats.csv };
-  if (ext === "rtf") return { kind: "office" };
+  if (["doc", "xls", "ppt", "rtf"].includes(ext)) return { kind: "office" };
   if (
     mime === "text/plain" ||
     (ext === "txt" && mime === "application/octet-stream")
@@ -91,7 +79,7 @@ export function attachmentPreviewFormat(
     return { kind: "text", mime: documentFormats.txt };
   if (["docx", "xlsx", "pptx", "odt", "ods", "odp"].includes(ext))
     return { kind: "office" };
-  if (officeExtensions.has(ext)) return { kind: "conversion" };
+
   return { kind: "unsupported" };
 }
 
