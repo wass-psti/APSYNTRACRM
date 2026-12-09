@@ -1283,11 +1283,8 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           ? "Stories"
           : "Messages";
 
-  if (section === "calls" && callView.available) {
-    listContent = conversations.filter(c => c.kind === "direct").length
-        ? conversations.filter(c => c.kind === "direct").map(c => h("button", {key:c.id,type:"button",className:"chatroom-conversation-row",disabled:callBusy || recording,onClick:()=>void callController.current?.start(c.id),"aria-label":"Call "+conversationTitle(c)},h(Icon,{name:"phone",size:18}),conversationTitle(c)))
-        : h(EmptyState,{icon:"phone",title:"Start a private conversation",description:"Find a contact to start a voice call.",action:h("button",{type:"button",className:"chatroom-secondary-button",onClick:()=>navigateSection("contacts")},"Find people")})
-      : section === "chats"
+  let listContent =
+    section === "chats"
       ? conversationStatus === "loading" && conversations.length === 0
         ? h(
             "div",
@@ -1386,7 +1383,12 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                 : "Stories are not part of this release",
             description:
               "CP-CHATROOM-01B delivers persistent private and group text messaging. Calls and stories remain outside this implementation.",
-          });;
+          });
+
+  if (section === "calls" && callView.available) {
+    listContent = conversations.filter(c => c.kind === "direct").length
+        ? conversations.filter(c => c.kind === "direct").map(c => h("button", {key:c.id,type:"button",className:"chatroom-conversation-row",disabled:callBusy || recording,onClick:()=>void callController.current?.start(c.id),"aria-label":"Call "+conversationTitle(c)},h(Icon,{name:"phone",size:18}),conversationTitle(c)))
+        : h(EmptyState,{icon:"phone",title:"Start a private conversation",description:"Find a contact to start a voice call.",action:h("button",{type:"button",className:"chatroom-secondary-button",onClick:()=>navigateSection("contacts")},"Find people")});
   }
 
   const threadContent = !isMessagingSection
