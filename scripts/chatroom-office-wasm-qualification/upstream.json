@@ -1,0 +1,58 @@
+{
+  "upstream": "eze-paz/libreoffice-wasm",
+  "commit": "ff4178cc8c5e599ffd05eed4d163bfb493a2bcd7",
+  "release": "build-6",
+  "source": [
+    [
+      "engine.html",
+      "02ced831ab1fbc8a3ae7dc196ff92c32c999fdca"
+    ],
+    [
+      "coop.js",
+      "cf2648a00b850273d436c43b183beb371b0c2a11"
+    ],
+    [
+      "libreoffice.js",
+      "57dd8d3a6a08677e10b25ffe4453bc6ea553e527"
+    ],
+    [
+      "LICENSE",
+      "e50a78d96052a8d6a10dfeff17c5edf4fbb9c2d4"
+    ],
+    [
+      "licenses/LibreOffice-LICENSE.txt",
+      "addb25c9475a0de3120dd4aab198f64601026f56"
+    ],
+    [
+      "licenses/LibreOffice-NOTICE.txt",
+      "ca4470b7184deea88815a50163d53816a3acce9f"
+    ]
+  ],
+  "assets": [
+    [
+      "soffice.data.gz",
+      23097992,
+      "40c7de096fc40b06427dd134792ba08c46d20bb6e389fd8e51f6ae2498f583d3"
+    ],
+    [
+      "soffice.data.js.metadata.gz",
+      2905,
+      "b6234ab3e817f53aa8898f8ba6fb19c934e5ab60b5cc93a33d8500d3cb913b77"
+    ],
+    [
+      "soffice.js.gz",
+      136277,
+      "2063bf2b2d88d3f1691a6aaa3ced2bb9cc874d99990e21da08d87915c92311f7"
+    ],
+    [
+      "soffice.lazy",
+      5531728,
+      "7c8a7520b12a36d79f6af3d9e124d6c72540f4b39b147ccd36ad8be4c7766a11"
+    ],
+    [
+      "soffice.wasm.gz",
+      51274986,
+      "39506664bfc36e4d0247bf7e455ee788ee949b995d5a451e67d8dacab519c937"
+    ]
+  ]
+}

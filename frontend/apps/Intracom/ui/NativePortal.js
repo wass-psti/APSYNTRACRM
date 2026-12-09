@@ -633,6 +633,9 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
 
         const value = await repository.loadThread(receipt.response.threadId);
         if (!active()) return false;
+        if (pendingRef.current?.command?.requestId === requestId) {
+          pendingRef.current = null;
+        }
         recoveryStore.clear(requestId);
         recovered.push(value);
       } catch (error) {
