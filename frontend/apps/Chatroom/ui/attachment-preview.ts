@@ -15,19 +15,18 @@ import { openPortablePdf, type PortablePdf } from "./portable-pdf-preview.ts";
 import { PdfPreviewPage } from "./pdf-preview-page.ts";
 import type { ChatroomMedia } from "./media-contract.ts";
 import type { AuthClientPort } from "../../../react/platform/contracts.ts";
-import { requestLegacyOfficePreview } from "./legacy-office-preview.ts";
 import { readOfficePreview, type OfficeSection } from "./office-preview.ts";
 
 type Prepared =
   | { kind: "image"; url: string }
-  | { kind: "pdf"; pdf: PortablePdf; browserUrl?: string }
+  | { kind: "pdf"; pdf: PortablePdf }
   | { kind: "text"; text: string; truncated: boolean }
   | { kind: "csv"; rows: string[][]; truncated: boolean }
   | { kind: "office"; sections: OfficeSection[] }
   | { kind: "fallback"; reason: string };
 
 const unavailable =
-  "This format requires a compatible local preview converter. Download the original file.";
+  "This format cannot be reviewed locally. Download the original file.";
 
 export function AttachmentPreview({
   media,
@@ -85,19 +84,6 @@ export function AttachmentPreview({
             return;
           }
           result = { kind: "pdf", pdf };
-        } else if (format.kind === "conversion") {
-          const converted = await requestLegacyOfficePreview(
-            auth,
-            { name, contentType, kind, objectPath, sizeBytes },
-            conversion.signal,
-          );
-          const pdf = await openPortablePdf(converted, conversion.signal);
-          if (!active) {
-            pdf.close();
-            return;
-          }
-          previewUrl = URL.createObjectURL(converted);
-          result = { kind: "pdf", pdf, browserUrl: previewUrl };
         } else if (format.kind === "text" || format.kind === "csv") {
           const content = await readPreviewText(blob);
           if (format.kind === "text") result = { kind: "text", ...content };
@@ -112,7 +98,7 @@ export function AttachmentPreview({
         } else if (format.kind === "office") {
           result = {
             kind: "office",
-            sections: await readOfficePreview(blob, name),
+            sections: await readOfficePreview(blob, name, conversion.signal),
           };
         } else result = { kind: "fallback", reason: unavailable };
         if (active) setPrepared(result);
@@ -349,7 +335,7 @@ export function AttachmentPreview({
         ? h(
             "a",
             {
-              href: prepared.browserUrl || downloadUrl,
+              href: downloadUrl,
               target: "_blank",
               rel: "noopener noreferrer",
             },
