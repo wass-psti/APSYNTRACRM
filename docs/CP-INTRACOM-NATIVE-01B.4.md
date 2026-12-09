@@ -1,9 +1,9 @@
 # CP-INTRACOM-NATIVE-01B.4 — Supabase Migration Source Compatibility and Native Persistence Acceptance
 
-**Status:** M1–M3 and M5–M6 VERIFIED on the initial candidate. Current-mainline requalification is running. M4 Preview integration and M7 formal closure remain open.
+**Status:** M1–M3 and M5 VERIFIED; the restored current-mainline migration inventory is awaiting CI confirmation. M6 responsive acceptance passed on the previous candidate. M4 Preview integration and M7 formal closure remain open.
 **Repository:** `wass-psti/APSYNTRACRM` (public)
 **Mainline base:** `7985e5b1111faf7f4b7e13cc07a7f770ebf75c95`
-**Current candidate merge:** `82aa549c62f47629f3a880810493a0352d7146ae`
+**Current candidate base:** `03b6f0ae046c7fc7daad91e2bc3d7abb5b63fe4f`
 **Production project:** Existing APSYNTRACRM Supabase project only.
 
 ## Objective
@@ -24,14 +24,15 @@ Reconcile exact production migration versions with the repository inventory, pre
 
 ## M1 — Historical migration source reconciliation
 
-Read-only production inventory returned 431 registered migration versions. The candidate repository contains 437 versioned files under `supabase/migrations/`.
+Read-only production inventory now returns 432 registered migration versions. The candidate repository contains 438 versioned files under `supabase/migrations/` after restoring one source mirror discovered during current-mainline reconciliation.
 
-- Production versions without a matching migration file: **0**.
+- Production versions without a matching migration file after this change: **0**.
 - Local migration versions not yet registered in production: **6**, all outside this INTRACOM increment.
+- Production migration `20261209051711` was registered after the previous 431-version inventory. Its exact 14,141-byte SQL source was present in `supabase/migration-candidates/project-leads-engineering-foundation.sql` but missing from the versioned migration directory. The new versioned mirror preserves the exact production-applied SQL; its SHA-256 is `d4671119abae94e8d6d609381b01817cbdf321a53fc6c67ce02c24a695a140f0`.
 - The exact-version compatibility file for `20261203031632` contains only `SELECT 1;`.
 - Its archived source remains in `supabase/applied-only/`; the canonical replayable source remains `20261203091000`.
 
-The manifest validator on workflow `48229333167` reported 222 recovered baseline and 215 forward migration files matching SHA-256, three applied-only archives matching SHA-256, three compatibility pairs, 437 unique versions, and one no-op compatibility marker.
+The manifest validator on workflow `48229333167` reported 222 recovered baseline and 215 forward migration files matching SHA-256, three applied-only archives matching SHA-256, three compatibility pairs, 437 unique versions, and one no-op compatibility marker. The restored Project Leads source mirror is included in the next current-mainline manifest validation.
 
 ## M2 — Applied-only archive preservation
 
@@ -69,7 +70,7 @@ These six migrations are outside this INTRACOM scope. A mainline merge could cau
 
 ## M5 — Authenticated native persistence
 
-Workflow `48229335169` passed against disposable PostgreSQL 17 and two independent GoTrue sessions. Evidence includes:
+Workflow `48234771632` passed against disposable PostgreSQL 17 and two independent GoTrue sessions, including the strengthened writer-session and second-session update read-back assertions. Evidence includes:
 
 - Authenticated create, read, and update round-trip.
 - Writer-session and second-session read-back after update.
