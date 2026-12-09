@@ -32,7 +32,6 @@ jobs:
           --health-retries 10
     env:
       CI: "true"
-      CONTAINER: ${{ job.services.postgres.id }}
       S3_ENDPOINT: http://127.0.0.1:9000
       S3_BUCKET: plpde-ci-photos
       S3_REGION: us-east-1
@@ -53,6 +52,8 @@ jobs:
           node -e "if(require('./node_modules/fflate/package.json').version !== '0.8.3') process.exit(1)"
           echo '238f77d146b8a4dcee7fd6d9bda38654cf41a3c837db40682bd0be4ffd69309b  supabase/migration-candidates/project-leads-foundation.sql' | sha256sum -c -
       - name: Apply candidates only in disposable PostgreSQL
+        env:
+          CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
           for file in supabase/tests/project-leads/fixture.sql supabase/migration-candidates/project-leads-foundation.sql supabase/migration-candidates/project-leads-signed-registry.sql supabase/migration-candidates/project-leads-client-detail-projection.sql supabase/migration-candidates/project-leads-client-document-gateway.sql supabase/tests/project-leads/document-fixture.sql; do
@@ -63,7 +64,9 @@ jobs:
           bash supabase/tests/project-leads/start-document-services.sh
           if ! command -v pdftotext >/dev/null; then sudo apt-get update && sudo apt-get install -y poppler-utils; fi
       - name: Qualify binary lifecycle
-        run: node --experimental-strip-types --test supabase/tests/project-leads/document-lifecycle.test.mjs
+        env:
+          CONTAINER: ${{ job.services.postgres.id }}
+        run: node --experimental-strip-types --test services/project-leads-documents/gateway.test.mjs supabase/tests/project-leads/document-lifecycle.test.mjs
       - name: Remove disposable services
         if: always()
         run: docker rm -fv plpde-ci-s3 plpde-ci-scanner 2>/dev/null || true
