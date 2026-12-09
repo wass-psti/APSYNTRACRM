@@ -37,6 +37,7 @@ export class CallController {
   private pending = false;
   private lastLease = 0;
   private closing = false;
+  private abandoned = new Set<string>();
 
   constructor(options: Options) { this.options = options; }
   private get service() { return this.options.service; }
@@ -99,12 +100,14 @@ export class CallController {
   private adopt(call: CallRecord | null) {
     const prior = this.view.call;
     if (!call || !isActiveCall(call)) {
+      if (prior) this.abandoned.delete(prior.id);
       this.release();
       this.publish({call,busy:false});
       return;
     }
     if (prior?.id !== call.id) this.release();
     this.publish({call});
+    if (this.abandoned.has(call.id)) { this.schedule(); return; }
     if (call.status !== "ringing" && !this.owns(call)) {
       // First accepting device wins; all other devices stop ringing without opening a microphone.
       this.release();
@@ -132,7 +135,7 @@ export class CallController {
       if (call?.status === "connected" && this.owns(call) && this.peer && Date.now()-this.lastLease >= 24000) {
         this.lastLease = Date.now();
         const renewed = await this.service.action(call.id,"keepalive");
-        if (this.current(generation) && !this.closing) this.adopt(renewed);
+        if (this.current(generation) && !this.closing && this.view.call?.id === call.id && this.view.call.status === "connected") this.adopt(renewed);
       }
       if (call?.status === "accepted") void this.negotiate();
     } catch (error) {
@@ -247,7 +250,7 @@ export class CallController {
     const generation = this.generation;
     try {
       const result = await this.service.action(call.id,"connect");
-      if (this.current(generation) && !this.closing) this.adopt(result);
+      if (this.current(generation) && !this.closing && this.view.call?.status === "accepted") this.adopt(result);
     } catch (error) {
       if (this.current(generation) && !this.closing) {this.error(error); void this.finish("fail");}
     }
@@ -260,11 +263,12 @@ export class CallController {
     if (call.status !== "ringing" && !this.owns(call)) return;
     if (call.status === "ringing" && this.caller(call) && !this.owns(call)) return;
     this.closing = true;
+    this.abandoned.add(call.id);
     this.release();
     this.publish({busy:true});
     try {
       const ended = await this.service.action(call.id,command);
-      if (this.current()) this.publish({call:ended});
+      if (this.current()) {this.abandoned.delete(call.id); this.publish({call:ended});}
     } catch (error) {
       if (this.current()) this.error(error);
     } finally {
