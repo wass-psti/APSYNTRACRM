@@ -163,7 +163,7 @@ console.log('INTRACOM_M6_ALL_11_LIFECYCLE_ACTIONS_PASS');
 console.log('INTRACOM_M10_IDEMPOTENCY_AND_CROSS_SESSION_CONCURRENCY_PASS');
 // Exercise the actual operational renderer with real signed RPC responses, in
 // separate browser contexts. Tokens remain server-side in this test-only proxy.
-const actors={sales,eng,readonly:readOnly};let interruptedRequest=null,replayedRequest=false,browserThreadId=null;
+const actors={sales,eng,readonly:readOnly};let interruptedRequest=null,replayedRequest=false,browserThreadId=null;let reloadRequestId=null,reloadThreadId=null,recoveredRequest=false;let receiptEndpointUnavailable=false;
 // Use Vite's module pipeline so browser imports of React and ReactDOM resolve
 // exactly as they do in the application instead of serving raw ES modules.
 const viteServer=await createViteServer({server:{middlewareMode:true},appType:'custom',logLevel:'error'});
@@ -176,13 +176,23 @@ const originServer=createServer(async(req,res)=>{
      const html='<!doctype html><html lang="en" data-aps-monday-theme="light"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><main id="host"></main><script type="module">import {createIntracomHostSync} from "/frontend/intracom-host.js"; const auth={isSignedIn:true,userId:'+JSON.stringify(actor.id)+'};const api={async rpc(name,args){const response=await fetch("/fixture-rpc/'+label+'/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)});const data=await response.json();if(!response.ok){const error=new Error(data.message);error.code=data.code;error.status=response.status;throw error;}return data;}};const sync=createIntracomHostSync({native:true});await sync({container:document.querySelector("#host"),auth,api,userId:auth.userId,workspaceId:'+JSON.stringify(w)+'});</script></body></html>';
      res.writeHead(200,{'Content-Type':'text/html'});res.end(html);return;
    }
-   const match=url.pathname.match(/^\/fixture-rpc\/(sales|eng|readonly)\/(intracom_(?:directory|list|detail|submit|toolbox|participation)_v1)$/);
+   const match=url.pathname.match(/^\/fixture-rpc\/(sales|eng|readonly)\/(intracom_(?:directory|list|detail|submit|toolbox|participation|receipt)_v1)$/);
    if(match&&req.method==='POST'){
      let body='';for await(const chunk of req)body+=chunk;
-     const args=JSON.parse(body),result=await call(restBase,'/rpc/'+match[2],{method:'POST',body:args,token:actors[match[1]].token});
+     const args=JSON.parse(body);
+     if(match[1]==='sales'&&match[2]==='intracom_receipt_v1'&&receiptEndpointUnavailable){
+       res.writeHead(404,{'Content-Type':'application/json'});
+       res.end(JSON.stringify({code:'PGRST202',message:'Could not find the function public.intracom_receipt_v1 in the schema cache'}));
+       return;
+     }
+     const result=await call(restBase,'/rpc/'+match[2],{method:'POST',body:args,token:actors[match[1]].token});
+     if(match[1]==='sales'&&match[2]==='intracom_receipt_v1'&&args.p_request_id===reloadRequestId&&result.status===200&&result.data.found===true) recoveredRequest=true;
      if(match[1]==='sales'&&match[2]==='intracom_submit_v1'&&args.p_action==='create'&&args.p_record?.title==='Native browser issue'&&result.status===200){
        if(!interruptedRequest){interruptedRequest=args.p_request_id;browserThreadId=result.data.threadId;res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({code:'NETWORK_UNAVAILABLE',message:'Fixture response interrupted after commit'}));return;}
        replayedRequest=args.p_request_id===interruptedRequest&&result.data.replayed===true;
+     }
+     if(match[1]==='sales'&&match[2]==='intracom_submit_v1'&&args.p_action==='create'&&args.p_record?.title==='Native browser reload recovery'&&result.status===200&&!reloadRequestId){
+       reloadRequestId=args.p_request_id;reloadThreadId=result.data.threadId;res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({code:'NETWORK_UNAVAILABLE',message:'Fixture response interrupted after commit'}));return;
      }
      res.writeHead(result.status,{'Content-Type':'application/json'});res.end(JSON.stringify(result.data));return;
    }
@@ -201,6 +211,7 @@ try{
    if(response.status()<400)return;
    const url=new URL(response.url());
    if(response.status()===503&&url.pathname==='/fixture-rpc/sales/intracom_submit_v1'){expectedInterruptedResponses+=1;return;}
+   if(response.status()===404&&receiptEndpointUnavailable&&url.pathname==='/fixture-rpc/sales/intracom_receipt_v1')return;
    failedResponses.push(response.status()+' '+url.pathname);
   });
   page.on('requestfailed',request=>failedRequests.push(new URL(request.url()).pathname+': '+(request.failure()?.errorText||'request failed')));
@@ -219,6 +230,7 @@ try{
  assert.equal((await s.listThreads({query:'Native browser issue'})).items.length,1);
  console.log('INTRACOM_NATIVE_AMBIGUOUS_COMMIT_RECOVERY_PASS');
  assert.equal(await p.locator('.ic-formatted strong').textContent(),'Native');
+
  await q.goto(origin+'/?actor=eng');await q.locator('.ic-portal__sidebar-footer').getByText('Fixture Engineering',{exact:true}).waitFor();
  await q.getByRole('button',{name:/IC-.*Native browser issue/}).click();
  const duplicateIds=await q.locator('#host [id]').evaluateAll(elements=>{const seen=new Set(),duplicates=new Set();for(const element of elements){if(seen.has(element.id))duplicates.add(element.id);seen.add(element.id);}return [...duplicates];});assert.deepEqual(duplicateIds,[],'Native thread detail must not render duplicate form IDs');
@@ -328,7 +340,10 @@ try{
  await q.getByText('Native browser resolution',{exact:true}).first().waitFor();
  console.log('INTRACOM_M9_RELOAD_AND_TWO_SESSION_PERSISTENCE_PASS');
  console.log('INTRACOM_M6_BROWSER_LIFECYCLE_PASS');
- await q.getByRole('button',{name:'Daily Toolbox'}).click();await q.getByRole('button',{name:'Open · 2'}).waitFor();
+ const expectedOpenCount=2;
+ assert.equal((await e.loadToolbox()).counts.Open,expectedOpenCount,'The Engineering group should see the two open Engineering threads before the isolated reload-recovery fixture runs.');
+ await q.getByRole('button',{name:'Daily Toolbox'}).click();
+ await q.getByRole('button',{name:'Open · '+expectedOpenCount}).waitFor();
  await q.getByRole('button',{name:'Management Reports'}).click();await q.getByRole('heading',{name:'Weekly activity'}).waitFor();await q.getByText(/2 distinct contributors/).waitFor();
 
  // M7: create disposable department fixtures after the M6 toolbox/report checks.
@@ -647,7 +662,42 @@ try{
   assert.equal(await portal.locator('.ic-portal__nav-item').count(),5,item.name+' navigation remains mounted');
  }
  console.log('INTRACOM_M11_RESPONSIVE_ALL_PAGES_PASS · 4 viewports · 6 surfaces · 2 themes');
- assert.equal(expectedInterruptedResponses,1,'Exactly one intentionally interrupted create response must be observed');
+ // Run reload recovery last so its additional Sales thread cannot skew the established M7/M8 fixture counts.
+ await p.goto(origin+'/?actor=sales');
+ await p.locator('.ic-portal__sidebar-footer').getByText('Fixture Sales',{exact:true}).waitFor();
+ const newThreadNavigation=p.locator('.ic-portal__nav-item').filter({hasText:'New Thread'});
+ assert.equal(await newThreadNavigation.count(),1,'The navigation must expose one New Thread destination');
+ await newThreadNavigation.click();
+ await p.getByLabel('Title',{exact:true}).fill('Native browser reload recovery');
+ await p.getByLabel('Description',{exact:true}).fill('**Reload** persistent browser recovery');
+ await p.getByRole('button',{name:'Publish thread'}).click();
+ await p.getByRole('alert').getByText('Fixture response interrupted after commit').waitFor();
+ await p.reload();
+ await p.getByRole('heading',{name:'Native browser reload recovery'}).waitFor();
+ assert.ok(recoveredRequest,'A committed command must recover by signed receipt after full page reload');
+ assert.equal((await s.listThreads({query:'Native browser reload recovery'})).items.length,1);
+ const recoveredDetail=await s.loadThread(reloadThreadId);
+ assert.equal(recoveredDetail.thread.title,'Native browser reload recovery');
+ assert.equal(recoveredDetail.thread.body,'**Reload** persistent browser recovery');
+ console.log('INTRACOM_NATIVE_DURABLE_RECEIPT_RECOVERY_PASS');
+ assert.equal(await p.locator('.ic-formatted strong').textContent(),'Reload');
+ receiptEndpointUnavailable=true;
+ const pendingReceiptId=randomUUID();
+ await p.evaluate(({workspaceId,userId,requestId})=>localStorage.setItem('intracom.pending-command:'+workspaceId+':'+userId+':'+requestId,'1'),{workspaceId:w,userId:sales.id,requestId:pendingReceiptId});
+ await p.reload();
+ await p.getByRole('heading',{name:'Discussion Feed',exact:true}).waitFor();
+ assert.equal(await p.getByRole('button',{name:'New Thread',exact:true}).count(),1,'A not-yet-deployed receipt RPC must not block ordinary portal navigation.');
+ assert.equal(await p.evaluate(({workspaceId,userId,requestId})=>localStorage.getItem('intracom.pending-command:'+workspaceId+':'+userId+':'+requestId),{workspaceId:w,userId:sales.id,requestId:pendingReceiptId}),'1','The unresolved request reference must be retained for later recovery.');
+ await p.getByRole('button',{name:'New Thread',exact:true}).click();
+ await p.getByLabel('Title',{exact:true}).fill('Blocked while receipt pending');
+ await p.getByLabel('Description',{exact:true}).fill('This command must not be sent.');
+ await p.getByRole('button',{name:'Publish thread'}).click();
+ await p.locator('.ic-form-error').filter({hasText:'A previous submission is awaiting confirmation'}).waitFor();
+ assert.equal((await s.listThreads({query:'Blocked while receipt pending'})).items.length,0,
+   'A new command must not be created while an earlier receipt is unresolved.');
+ console.log('INTRACOM_RECEIPT_UNAVAILABLE_MUTATION_GUARD_PASS');
+ console.log('INTRACOM_RECEIPT_ENDPOINT_NOT_YET_DEPLOYED_FALLBACK_PASS');
+ assert.equal(expectedInterruptedResponses,2,'Exactly two intentionally interrupted create responses must be observed');
  assert.deepEqual(failedResponses,[],'Unexpected HTTP error responses: '+failedResponses.join(', '));
  assert.deepEqual(failedRequests,[],'Unexpected failed network requests: '+failedRequests.join(', '));
  assert.deepEqual(errors,[],'Unexpected browser errors: '+errors.join(', '));

@@ -56,3 +56,63 @@ test "$(run_sql -c "select count(*) from intracom.command_receipt where request_
 grep -h '"replayed": true' "$tmp/retry1" "$tmp/retry2" >/dev/null
 grep -h '"replayed": false' "$tmp/retry1" "$tmp/retry2" >/dev/null
 printf 'INTRACOM_CONCURRENT_RETRY_PASS\n'
+# Receipt lookup must wait for the same advisory lock as the signed submit.
+receipt_key=00000000-0000-4000-8000-000000000902
+receipt_title='Concurrent receipt lookup fixture'
+: > "$tmp/receipt-writer"
+PGAPPNAME=intracom-receipt-writer run_sql > "$tmp/receipt-writer" 2>&1 <<SQL &
+begin;
+set request.jwt.claim.sub='$actor';
+set request.jwt.claim.session_id='00000000-0000-4000-8000-000000000301';
+select public.intracom_submit_v1('$w'::uuid,'$receipt_key'::uuid,null::uuid,null::bigint,'create',
+  '{"departmentId":"SALES","type":"Topic","title":"$receipt_title","body":"Receipt lock fixture"}'::jsonb);
+\echo RECEIPT_WRITER_LOCKED
+select pg_sleep(1);
+commit;
+SQL
+writer_pid=$!
+for attempt in $(seq 1 100); do
+  if grep -q '^RECEIPT_WRITER_LOCKED$' "$tmp/receipt-writer"; then break; fi
+  if ! kill -0 "$writer_pid" 2>/dev/null; then cat "$tmp/receipt-writer"; wait "$writer_pid"; exit 1; fi
+  sleep 0.05
+done
+if ! grep -q '^RECEIPT_WRITER_LOCKED$' "$tmp/receipt-writer"; then
+  cat "$tmp/receipt-writer"; wait "$writer_pid"; exit 1
+fi
+
+: > "$tmp/receipt-reader"
+PGAPPNAME=intracom-receipt-reader run_sql > "$tmp/receipt-reader" 2>&1 <<SQL &
+set request.jwt.claim.sub='$actor';
+set request.jwt.claim.session_id='00000000-0000-4000-8000-000000000301';
+select public.intracom_receipt_v1('$w'::uuid,'$receipt_key'::uuid);
+SQL
+reader_pid=$!
+receipt_wait=
+for attempt in $(seq 1 100); do
+  receipt_wait=$(run_sql -c "select coalesce(wait_event_type,'')||':'||coalesce(wait_event,'') from pg_stat_activity where application_name='intracom-receipt-reader' and query like '%intracom_receipt_v1%'")
+  if [[ "$receipt_wait" == "Lock:advisory" ]]; then break; fi
+  if ! kill -0 "$reader_pid" 2>/dev/null; then
+    cat "$tmp/receipt-reader"
+    wait "$reader_pid" || true
+    cat "$tmp/receipt-writer"
+    wait "$writer_pid" || true
+    echo "Receipt lookup returned before the submit transaction committed."
+    exit 1
+  fi
+  sleep 0.05
+done
+if [[ "$receipt_wait" != "Lock:advisory" ]]; then
+  cat "$tmp/receipt-reader"
+  cat "$tmp/receipt-writer"
+  wait "$writer_pid" || true
+  wait "$reader_pid" || true
+  echo "Receipt lookup did not wait on the signed submit advisory lock."
+  exit 1
+fi
+wait "$writer_pid"
+wait "$reader_pid"
+grep -q '"found": true' "$tmp/receipt-reader" || { cat "$tmp/receipt-reader"; exit 1; }
+grep -q '"replayed": true' "$tmp/receipt-reader" || { cat "$tmp/receipt-reader"; exit 1; }
+test "$(run_sql -c "select count(*) from intracom.thread where workspace_id='$w' and title='$receipt_title'")" = 1
+test "$(run_sql -c "select count(*) from intracom.command_receipt where workspace_id='$w' and actor_id='$actor' and request_id='$receipt_key'")" = 1
+printf 'INTRACOM_RECEIPT_LOOKUP_WAITS_FOR_SUBMIT_PASS\n'
