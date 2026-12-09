@@ -71,6 +71,14 @@ INSERT INTO project_leads.quotes(id,"leadId","quoteNo",revision,status,"currency
 SELECT ('74000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,'60000000-0000-4000-8000-000000000001',q,r,s::project_leads.quote_status,code,0,'{}','{}',0,amount,now()
 FROM (VALUES(1,'Q-1',1,'ACCEPTED','PHP',100),(2,'Q-1',2,'DRAFT','PHP',120),(3,'Q-2',1,'SENT','USD',40),(4,'Q-3',1,'SENT','PHP',50),(5,'Q-3',2,'SUPERSEDED','PHP',50)) AS v(i,q,r,s,code,amount);
 INSERT INTO project_leads.purchase_orders(id,"leadId","poNo",amount,"currencyCode","updatedAt") VALUES('75000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','PO-1',100,'PHP',now());
+INSERT INTO project_leads.stored_files(id,"storageKey","originalName","mimeType","sizeBytes",checksum,status,"scannedAt","updatedAt") VALUES
+ ('77000000-0000-4000-8000-000000000001','fixture-only/ready','Scanned fixture.pdf','application/pdf',42,'fixture-only','READY',now(),now()),
+ ('77000000-0000-4000-8000-000000000002','fixture-only/unscanned','Unscanned fixture.pdf','application/pdf',42,'fixture-only','UPLOADED',NULL,now());
+UPDATE project_leads.stored_files SET "extractedText"='Searchable fixture text' WHERE id='77000000-0000-4000-8000-000000000001';
+INSERT INTO project_leads.attachments(id,"ownerType","ownerId","fileId",kind,"fileVersion","updatedAt") VALUES
+ ('78000000-0000-4000-8000-000000000001','library_client','50000000-0000-4000-8000-000000000001','77000000-0000-4000-8000-000000000001','OTHER',1,now()),
+ ('78000000-0000-4000-8000-000000000002','library_client','50000000-0000-4000-8000-000000000001','77000000-0000-4000-8000-000000000002','OTHER',1,now()),
+ ('78000000-0000-4000-8000-000000000003','library_client','50000000-0000-4000-8000-000000000002','77000000-0000-4000-8000-000000000001','OTHER',1,now());
 SET LOCAL ROLE authenticated;
 SELECT set_config('fixture.session','active',true);
 DO $$
@@ -80,13 +88,25 @@ BEGIN
   PERFORM set_config('fixture.uid','30000000-0000-4000-8000-'||lpad(i::text,12,'0'),true);
   p:=public.project_leads_registry_filtered_v1(w,2,NULL,NULL,NULL,NULL,'{"typeKey":"project","sourceKey":"email","assigneeId":"20000000-0000-4000-8000-000000000001","inactiveDays":7}');
   IF jsonb_array_length(p->'items')<>1 OR p->'items'->0->>'leadNo'<>'L-1' OR p->'items'->0->'assignees'->0->>'name'<>'admin' THEN RAISE EXCEPTION 'Positive advanced filter mismatch'; END IF;
-  m:=public.project_leads_client_detail_v1(w,k)->'metrics';
+  p:=public.project_leads_client_detail_v1(w,k);
+  IF p->'sectionCounts' IS DISTINCT FROM '{"contacts":0,"sites":0,"leads":3,"quotes":5,"purchase-orders":1}'::jsonb OR p->'documentLibraryMetadata' IS DISTINCT FROM 'true'::jsonb THEN RAISE EXCEPTION 'Authoritative section counts'; END IF;
+  m:=p->'metrics';
+  p:=public.project_leads_client_records_v1(w,k,'leads',2);
+  IF p->'items'->0->'assignees'->0->>'userId'<>'20000000-0000-4000-8000-000000000001' OR (p->'items'->0->>'assigneeCount')::int<>1 OR p->'items'->1->'assignees' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'Linked lead assignee projection'; END IF;
   IF (m->>'quoteCount')::int<>2 OR (m->>'acceptedQuoteCount')::int<>1 OR (m->>'quoteWinRateCount')::numeric<>50 THEN RAISE EXCEPTION 'Quote count and revision parity'; END IF;
   IF m->'quotedValue'<>'null'::jsonb OR m->'wonValue'<>'null'::jsonb OR m->'quoteWinRateValue'<>'null'::jsonb OR jsonb_array_length(m->'quoteValuesByCurrency')<>2 OR m->'quoteValuesByCurrency'->0->>'currencyCode'<>'PHP' OR m->'quoteValuesByCurrency'->0->>'quotedValue'<>'100.0000' OR m->'quoteValuesByCurrency'->0->>'wonValue'<>'100.0000' OR m->'quoteValuesByCurrency'->1->>'quotedValue'<>'40.0000' OR m ? 'costTotal' OR m ? 'marginTotal' THEN RAISE EXCEPTION 'Selling-value projection mismatch'; END IF;
   p:=public.project_leads_client_records_v1(w,k,'quotes',2);
   IF jsonb_array_length(p->'items')<>2 OR NOT (p->'items'->0 ? 'grandTotal') OR p->'items'->0 ? 'costTotal' THEN RAISE EXCEPTION 'Quote records projection mismatch'; END IF;
+  p:=public.project_leads_client_records_v1(w,k,'quotes',2,(p->'nextCursor'->>'id')::uuid);
+  IF jsonb_array_length(p->'items')<>2 OR p->'items'->0->>'name'<>'Q-2' THEN RAISE EXCEPTION 'Quote revision page two'; END IF;
+  p:=public.project_leads_client_records_v1(w,k,'quotes',2,(p->'nextCursor'->>'id')::uuid);
+  IF jsonb_array_length(p->'items')<>1 OR p->'nextCursor' IS DISTINCT FROM 'null'::jsonb THEN RAISE EXCEPTION 'Quote revision last page'; END IF;
   p:=public.project_leads_client_records_v1(w,k,'purchase-orders',2);
   IF jsonb_array_length(p->'items')<>1 OR NOT (p->'items'->0 ? 'amount') THEN RAISE EXCEPTION 'PO records projection mismatch'; END IF;
+  p:=public.project_leads_client_records_v1(w,k,'documents',1);
+  IF jsonb_array_length(p->'items')<>1 OR p->'items'->0->>'name'<>'Scanned fixture.pdf' OR p->'items'->0 ? 'storageKey' OR p->'items'->0 ? 'extractedText' OR p->'items'->0->'contentIndexed' IS DISTINCT FROM 'true'::jsonb OR p->'nextCursor' IS DISTINCT FROM 'null'::jsonb THEN RAISE EXCEPTION 'Document metadata scope or scan status'; END IF;
+  p:=public.project_leads_client_records_v1(w,'50000000-0000-4000-8000-000000000003','documents',1);
+  IF jsonb_array_length(p->'items')<>0 THEN RAISE EXCEPTION 'Cross client document projection'; END IF;
  END LOOP;
 END $$;
 

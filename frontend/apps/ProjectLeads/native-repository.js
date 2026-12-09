@@ -72,13 +72,17 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
    if(!isWorkspaceId(clientId))throw Error("Invalid client identity.");
    const result=await request("project_leads_client_detail_v1",{p_client_id:clientId},"project-leads-client-detail-v1");
    if(result.client?.id!==clientId||typeof result.client.name!=="string"||!result.metrics||typeof result.metrics!=="object")throw Error("Invalid client detail response.");
+   if(result.sectionCounts!==undefined&&(!result.sectionCounts||typeof result.sectionCounts!=="object"||["contacts","sites","leads","quotes","purchase-orders"].some(key=>!Number.isSafeInteger(result.sectionCounts[key])||result.sectionCounts[key]<0)))throw Error("Invalid client section counts.");
+   if(result.documentLibraryMetadata!==undefined&&typeof result.documentLibraryMetadata!=="boolean")throw Error("Invalid client document capability.");
    return result;
   },
   async clientRecords(clientId,kind,{limit=25,cursor=null}={}){
    pageArgs(limit,"");
-   if(!isWorkspaceId(clientId)||!["contacts","sites","leads","quotes","purchase-orders"].includes(kind)||(cursor&&!isWorkspaceId(cursor.id)))throw Error("Invalid client records request.");
+   if(!isWorkspaceId(clientId)||!["contacts","sites","leads","quotes","purchase-orders","documents"].includes(kind)||(cursor&&!isWorkspaceId(cursor.id)))throw Error("Invalid client records request.");
    const result=await page("project_leads_client_records_v1",{p_client_id:clientId,p_kind:kind,p_limit:limit,p_cursor_id:cursor?.id??null},"project-leads-client-records-v1");
    if(result.clientId!==clientId||result.kind!==kind)throw Error("Invalid client records scope.");
+   if(kind==="leads"&&result.items.some(row=>row.assignees!==undefined&&(!Array.isArray(row.assignees)||row.assignees.length>100||!Number.isSafeInteger(row.assigneeCount)||row.assigneeCount<row.assignees.length||row.assignees.some(a=>!isWorkspaceId(a.userId)||typeof a.name!=="string"||typeof a.roleOnLead!=="string"))))throw Error("Invalid client lead assignments.");
+   if(kind==="documents"&&result.items.some(row=>!Number.isSafeInteger(row.sizeBytes)||row.sizeBytes<0||!Number.isSafeInteger(row.fileVersion)||row.fileVersion<1||typeof row.category!=="string"||typeof row.mimeType!=="string"||typeof row.scannedAt!=="string"||typeof row.contentIndexed!=="boolean"))throw Error("Invalid client document metadata.");
    return result;
   },
   async clientDuplicates(name,excludedClientId=null){

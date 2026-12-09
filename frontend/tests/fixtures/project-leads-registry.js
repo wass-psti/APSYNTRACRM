@@ -13,7 +13,7 @@ let actorRole="admin";
 const clients=new Map([[id,{id,name:"Fixture Client",industry:"Automation",address:"Fixture Address",notes:"Client note",preferredCurrencyCode:"PHP",preferredLanguage:"English",version:1}]]);
 const records=new Map();let sequence=10;
 const newId=()=> "20000000-0000-4000-8000-"+String(sequence++).padStart(12,"0");
-function related(client,kind){const key=client+":"+kind;if(!records.has(key))records.set(key,[{id:second,name:"Fixture "+kind,leadName:"First Lead",grandTotal:"100.0000",amount:"100.0000",currencyCode:"PHP",version:1}]);return records.get(key);}
+function related(client,kind){const key=client+":"+kind;if(!records.has(key))records.set(key,kind==="documents"?[{id:second,name:"Fixture scanned.pdf",category:"OTHER",fileVersion:2,mimeType:"application/pdf",sizeBytes:42,scannedAt:"2026-12-08T00:00:00Z",contentIndexed:true}]:[{id:second,name:"Fixture "+kind,leadName:"First Lead",grandTotal:"100.0000",amount:"100.0000",currencyCode:"PHP",version:1,...(kind==="contacts"?{isPrimary:true}:kind==="sites"?{latitude:0,longitude:123.1}:kind==="leads"?{assigneeCount:1,assignees:[{userId:second,name:"Fixture Member",roleOnLead:"contributor"}]}:kind==="quotes"?{revision:2}: {})}]);return records.get(key);}
 
 let row={userId:target,projectUserId:second,name:"Fixture Member",role:"viewer",enabled:false,revision:1};
 let hold=false,release=null;
@@ -52,9 +52,9 @@ const api={async rpc(name,args){
  }
  if(name==="project_leads_client_detail_v1"){
   const client=clients.get(args.p_client_id);if(!client)throw Error("Not found");
-  return {...base,contract:"project-leads-client-detail-v1",client:{...client},metrics:{leadCount:1,quoteCount:1,acceptedQuoteCount:1,quoteWinRateCount:100,quotedValue:"100.0000",wonValue:"100.0000",quoteWinRateValue:100,quoteValuesByCurrency:[{currencyCode:"PHP",quoteCount:1,acceptedQuoteCount:1,quotedValue:"100.0000",wonValue:"100.0000",quoteWinRateValue:100}]}};
+  return {...base,contract:"project-leads-client-detail-v1",client:{...client},sectionCounts:Object.fromEntries(["contacts","sites","leads","quotes","purchase-orders"].map(kind=>[kind,kind==="leads"&&lifecycle?[...leadRows.values()].filter(row=>row.client.id===client.id).length:related(client.id,kind).length])),documentLibraryMetadata:true,metrics:{leadCount:1,quoteCount:1,acceptedQuoteCount:1,quoteWinRateCount:100,quotedValue:"100.0000",wonValue:"100.0000",quoteWinRateValue:100,quoteValuesByCurrency:[{currencyCode:"PHP",quoteCount:1,acceptedQuoteCount:1,quotedValue:"100.0000",wonValue:"100.0000",quoteWinRateValue:100}]}};
  }
- if(name==="project_leads_client_records_v1")return {...base,contract:"project-leads-client-records-v1",clientId:args.p_client_id,kind:args.p_kind,items:lifecycle&&args.p_kind==="leads"?[...leadRows.values()].filter(row=>row.client.id===args.p_client_id).map(row=>({id:row.id,name:row.name,leadNo:row.leadNo,type:row.type.label,stage:row.stage.label,updatedAt:row.updatedAt})):related(args.p_client_id,args.p_kind).map(row=>({...row})),nextCursor:null};
+ if(name==="project_leads_client_records_v1")return {...base,contract:"project-leads-client-records-v1",clientId:args.p_client_id,kind:args.p_kind,items:lifecycle&&args.p_kind==="leads"?[...leadRows.values()].filter(row=>row.client.id===args.p_client_id).map(row=>({id:row.id,name:row.name,leadNo:row.leadNo,type:row.type.label,stage:row.stage.label,updatedAt:row.updatedAt,assigneeCount:row.assignees.length,assignees:row.assignees})):related(args.p_client_id,args.p_kind).map(row=>({...row})),nextCursor:null};
  if(name==="project_leads_clients_v1")return {...base,contract:"project-leads-clients-v1",items:[...clients.values()].filter(row=>row.name.toLowerCase().includes((args.p_query??"").toLowerCase())).map(row=>({...row})),nextCursor:null};
  if(name==="project_leads_client_duplicates_v1")return {...base,contract:"project-leads-client-duplicates-v1",duplicates:[...clients.values()].filter(row=>row.name.toLowerCase()===args.p_name.toLowerCase()).map(row=>({id:row.id,name:row.name,industry:row.industry,similarityPercent:100}))};
  if(name==="project_leads_write_client_v1"){

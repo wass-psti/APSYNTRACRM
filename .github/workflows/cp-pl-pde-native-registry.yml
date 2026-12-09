@@ -36,13 +36,13 @@ jobs:
           CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          for file in supabase/tests/project-leads/fixture.sql supabase/migration-candidates/project-leads-foundation.sql supabase/migration-candidates/project-leads-signed-registry.sql supabase/tests/project-leads/acceptance.sql supabase/migration-candidates/project-leads-access-management.sql supabase/tests/project-leads/access-acceptance.sql supabase/migration-candidates/project-leads-native-intake.sql supabase/tests/project-leads/intake-acceptance.sql supabase/migration-candidates/project-leads-native-lifecycle.sql supabase/tests/project-leads/lifecycle-acceptance.sql supabase/tests/project-leads/stage-gate-acceptance.sql; do
+          for file in supabase/tests/project-leads/fixture.sql supabase/migration-candidates/project-leads-foundation.sql supabase/migration-candidates/project-leads-signed-registry.sql supabase/migration-candidates/project-leads-client-detail-projection.sql supabase/tests/project-leads/acceptance.sql supabase/migration-candidates/project-leads-access-management.sql supabase/tests/project-leads/access-acceptance.sql supabase/migration-candidates/project-leads-native-intake.sql supabase/tests/project-leads/intake-acceptance.sql supabase/migration-candidates/project-leads-native-lifecycle.sql supabase/tests/project-leads/lifecycle-acceptance.sql supabase/tests/project-leads/stage-gate-acceptance.sql; do
             docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 < "$file"
           done
           bash supabase/tests/project-leads/concurrent-numbering.sh
       - name: Native repository tests and source syntax
         run: |
-          node --test frontend/tests/project-leads-native.test.mjs frontend/tests/project-leads-lifecycle-repository.test.mjs scripts/disposable-replay-ports.test.mjs scripts/project-leads-replay-diagnostics.test.mjs
+          node --test frontend/tests/project-leads-native.test.mjs frontend/tests/project-leads-lifecycle-repository.test.mjs frontend/tests/project-leads-client-detail.test.mjs scripts/disposable-replay-ports.test.mjs scripts/project-leads-replay-diagnostics.test.mjs
           node --check frontend/apps/ProjectLeads/Registry.js
           node --check frontend/apps/ProjectLeads/LeadFields.js
           node --check frontend/apps/ProjectLeads/LeadDrawer.js
