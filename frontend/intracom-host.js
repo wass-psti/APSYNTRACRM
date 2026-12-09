@@ -3,6 +3,9 @@ import { WORK_MANAGEMENT_WORKSPACE_ID } from "./workspace-identity.js";
 
 export const INTRACOM_NATIVE_ENABLED = true;
 
+// Enable only after the additive 06A.1 migration is explicitly activated in production.
+export const INTRACOM_FOLLOW_READ_STATE_ENABLED = false;
+
 const REACT_STYLESHEET_VERSION = "cp-intracom-native-01a1-20261208";
 const REACT_BUNDLE_VERSION = "cp-intracom-native-01a1-20261208";
 
@@ -122,6 +125,7 @@ function renderFailure(container, stage, error, onRetry) {
 
 export function createIntracomHostSync({
   native = INTRACOM_NATIVE_ENABLED,
+  followReadStateEnabled = INTRACOM_FOLLOW_READ_STATE_ENABLED,
   load = () => Promise.resolve(null),
   mount = mountReactHost,
 } = {}) {
@@ -197,7 +201,9 @@ export function createIntracomHostSync({
           container,
           module,
           mode: native ? "native" : "demo",
-          props: native ? { auth, api, workspaceId } : { accountId: userId },
+          props: native
+            ? { auth, api, workspaceId, followReadStateEnabled }
+            : { accountId: userId },
           onStage,
         });
 
