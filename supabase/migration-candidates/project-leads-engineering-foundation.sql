@@ -82,7 +82,7 @@ END $pl$;
 CREATE FUNCTION project_leads.save_engineering_brief(w uuid,k uuid,expected integer,fields jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $pl$
 DECLARE c jsonb:=project_leads.engineering_context(w); actor uuid:=(c->'actor'->>'id')::uuid;
- before_row project_leads.leads%ROWTYPE; v jsonb; key_name text; io jsonb; protocols text[];
+ before_row project_leads.leads%ROWTYPE; v jsonb; key_name text; io jsonb; normalized_protocols text[];
 BEGIN
  IF jsonb_typeof(fields) IS DISTINCT FROM 'object' OR fields-ARRAY['standards','siteConditions','ioCounts','protocols','powerRatings','environment']<>'{}'::jsonb THEN
   RAISE EXCEPTION 'Invalid engineering brief' USING ERRCODE='22023';
@@ -105,14 +105,14 @@ BEGIN
  IF jsonb_array_length(fields->'protocols')>40 OR EXISTS(SELECT 1 FROM jsonb_array_elements(fields->'protocols') x WHERE jsonb_typeof(x)<>'string' OR length(x#>>'{}')>120) THEN
   RAISE EXCEPTION 'Invalid protocols' USING ERRCODE='22023';
  END IF;
- SELECT coalesce(array_agg(p.value ORDER BY p.first_index),ARRAY[]::text[]) INTO protocols FROM
+ SELECT coalesce(array_agg(p.value ORDER BY p.first_index),ARRAY[]::text[]) INTO normalized_protocols FROM
  (SELECT btrim(x.value) value,min(x.ordinality) first_index FROM jsonb_array_elements_text(fields->'protocols') WITH ORDINALITY x(value,ordinality)
  WHERE btrim(x.value)<>'' GROUP BY btrim(x.value)) p;
  before_row:=project_leads.lock_lead(k,expected);
  UPDATE project_leads.leads SET standards=btrim(fields->>'standards'),"siteConditions"=jsonb_build_object('notes',btrim(fields->>'siteConditions')),
- "ioCounts"=io,protocols=save_engineering_brief.protocols,"powerRatings"=jsonb_build_object('notes',btrim(fields->>'powerRatings')),
+ "ioCounts"=io,protocols=normalized_protocols,"powerRatings"=jsonb_build_object('notes',btrim(fields->>'powerRatings')),
  environment=jsonb_build_object('notes',btrim(fields->>'environment')),"updatedById"=actor,"updatedAt"=clock_timestamp(),version=expected+1 WHERE id=k;
- PERFORM project_leads.client_audit(actor,'engineering.brief.updated','lead',k,jsonb_build_object('before',jsonb_build_object('standards',before_row.standards,'siteConditions',before_row."siteConditions",'ioCounts',before_row."ioCounts",'protocols',before_row.protocols,'powerRatings',before_row."powerRatings",'environment',before_row.environment),'after',fields));
+ PERFORM project_leads.client_audit(actor,'engineering.brief.updated','lead',k,jsonb_build_object('before',jsonb_build_object('standards',before_row.standards,'siteConditions',before_row."siteConditions",'ioCounts',before_row."ioCounts",'protocols',before_row.protocols,'powerRatings',before_row."powerRatings",'environment',before_row.environment),'after',jsonb_build_object('standards',btrim(fields->>'standards'),'siteConditions',jsonb_build_object('notes',btrim(fields->>'siteConditions')),'ioCounts',io,'protocols',normalized_protocols,'powerRatings',jsonb_build_object('notes',btrim(fields->>'powerRatings')),'environment',jsonb_build_object('notes',btrim(fields->>'environment')))));
  RETURN project_leads.read_engineering(w,k,25,0);
 END $pl$;
 
