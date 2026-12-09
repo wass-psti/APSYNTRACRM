@@ -1,0 +1,59 @@
+import {createClientDocumentGateway,documentLimit} from "./gateway.mjs";
+import {DocumentError} from "./errors.mjs";
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const fail=(message,status=400)=>{throw new DocumentError(message,status);};
+async function readBounded(request,limit){
+ const length=request.headers.get("content-length");
+ if(length!==null&&(!/^\d+$/.test(length)||Number(length)>limit))fail("Request exceeds document limit",413);
+ if(!request.body)fail("Request body required");
+ const reader=request.body.getReader(),chunks=[];let size=0;
+ try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel();fail("Request exceeds document limit",413);}chunks.push(Buffer.from(value));}}
+ finally{reader.releaseLock();}
+ return Buffer.concat(chunks,size);
+}
+const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer"}});
+function errorResponse(error){
+ const code=error?.sqlstate??error?.code;
+ if(code==="PT409")return json({message:"Document version changed. Refresh the library before uploading again."},409);
+ if(code==="PT404")return json({message:"Document unavailable for this client."},404);
+ if(code==="42501")return json({message:"Document access unavailable."},403);
+ if(code==="28000")return json({message:"Reauthenticate."},401);
+ if(code==="22023")return json({message:"Invalid document request."},400);
+ if(error instanceof DocumentError&&[400,401,403,404,409,413,503].includes(error.status))return json({message:error.message},error.status);
+ return json({message:"Document service unavailable. Refresh before retrying an upload."},503);
+}
+// Mounted only by an explicitly configured private runtime. No production route is installed here.
+// Identity comes exclusively from the GoTrue-verified bearer and existing signed SQL context.
+export function createDocumentRequestHandler({verifySession,databaseFor,scanner,storage,extractText,reconcile}){
+ return async request=>{
+  try{
+   if(request.method!=="POST")return json({message:"Method not allowed"},405);
+   const claims=await verifySession(request.headers.get("authorization"));
+   const params=new URL(request.url).searchParams;
+   const workspace=params.get("workspace"),client=params.get("client"),operation=params.get("operation");
+   if(!uuid.test(workspace??"")||!uuid.test(client??""))fail("Invalid document scope");
+   const database=databaseFor(claims,workspace);
+   const gateway=createClientDocumentGateway({database,scanner,storage,extractText,reconcile});
+   let result;
+   if(operation==="upload"){
+    const expected=params.get("expectedVersion"),filename=params.get("filename"),category=params.get("category");
+    if(!/^(0|[1-9]\d{0,9})$/.test(expected??"")||!filename||filename.length>1024)fail("Invalid document upload");
+    // Reject invalid signed scope before reading a potentially large request.
+    await database.scope(client,true);
+    const buffer=await readBounded(request,documentLimit);
+    result=await gateway.upload(client,category,Number(expected),{originalname:filename,mimetype:request.headers.get("content-type"),size:buffer.length,buffer});
+   }else if(operation==="search"||operation==="download"){
+    let body;
+    const bytes=await readBounded(request,4096);
+    try{body=JSON.parse(bytes.toString("utf8"));}catch{fail("Invalid document request");}
+    if(!body||typeof body!=="object"||Array.isArray(body))fail("Invalid document request");
+    if(operation==="search")result=await gateway.search(client,body.query??"",body.limit??25,body.cursor??null);
+    else {
+     const link=await gateway.download(client,body.attachmentId,body.preview??false);
+     result={contract:"project-leads-client-document-link-v1",workspaceId:workspace,clientId:client,crmUserId:claims.sub,attachmentId:body.attachmentId,preview:body.preview??false,...link};
+    }
+   }else fail("Unknown document operation");
+   return json(result);
+  }catch(error){return errorResponse(error);}
+ };
+}
