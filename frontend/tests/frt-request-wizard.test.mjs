@@ -22,6 +22,10 @@ test('reference wizard exposes 3 semantic stages and only authorized escaped com
  assert.match(html,/name="requestDate" type="date" required value="2026-11-17"/);
  assert.match(html,/name="expenseCategory" required/);
  assert.match(html,/name="expenseAmount" required/);
+ assert.match(html,/name="recipientName" type="text" maxlength="180"/);
+ assert.doesNotMatch(html,/name="recipientName"[^>]*required/);
+ assert.match(html,/name="requestName"[^>]*readonly/);
+ assert.doesNotMatch(html,/name="requestName"[^>]*required/);
  assert.doesNotMatch(html,/INVALID<script>|<script>/);
 });
 test('no false saved-account or QR upload persistence is advertised',()=>{
@@ -33,8 +37,8 @@ test('no false saved-account or QR upload persistence is advertised',()=>{
 });
 test('form payload maps every category and supported optional field, excluding unsupported controls',()=>{
  const fd=new FormData();
- for(const [key,value] of Object.entries({companyCode:'WASS',requestName:'November supplies',
-  department:'Operations',fundSource:'Company funds',requestDate:'2026-11-17',dateNeeded:'2026-11-30',
+ for(const [key,value] of Object.entries({companyCode:'WASS',requestName:'Manual title is ignored',
+  department:'Engineering',fundSource:'Company funds',requestDate:'2026-11-17',dateNeeded:'2026-11-30',
   description:'Project materials purchase',recipientName:'ABC Supplier',
   recipientBank:'Example Bank',recipientAccount:'123456789',
   checkNo:'CHK-101',orderIntakeNo:'OI-101'}))fd.set(key,value);
@@ -46,7 +50,7 @@ test('form payload maps every category and supported optional field, excluding u
   {category:'Fuel',amount:'250'}]);
  assert.equal(data.recipientAccount,'123456789');
  assert.equal(data.orderIntakeNo,'OI-101');
- assert.equal(data.title,'November supplies');
+ assert.equal(data.title,'Office supplies, Fuel - WASS - 430.50');
  assert.ok(!('recipientAccountName' in data));
 });
 test('multi-expense and recipient fields reach original RPC once and verify Not Filed readback',async()=>{
@@ -63,7 +67,7 @@ test('multi-expense and recipient fields reach original RPC once and verify Not 
    if(name==='frt_board_list_safe')return [{id,filing_status:'NOT_FILED'}];
    throw Error(name);
   }};
- const data={title:'Project expense',department:'Operations',fundSource:'Cash fund',
+ const data={title:'Manual title is ignored',department:'Engineering',fundSource:'Cash fund',
   description:'Two project categories',requestDate:'2026-11-17',dateNeeded:'2026-11-30',recipientName:'Supplier A',
   recipientBank:'Bank A',recipientAccount:'AC123',checkNo:'C001',orderIntakeNo:'OI002',
   items:[{category:'Materials',amount:'120.50'}, {category:'Freight',amount:'180.25'}]};
@@ -71,6 +75,7 @@ test('multi-expense and recipient fields reach original RPC once and verify Not 
   role:'GENERAL_MANAGER',data});
  assert.equal(result.status,'SAVED');assert.equal(createCalls,1);
  assert.deepEqual(payload.items,[{category:'Materials',amount:120.5},{category:'Freight',amount:180.25}]);
+ assert.equal(payload.title,'Materials, Freight - WASS - 300.75');
  assert.equal(payload.recipientName,'Supplier A');
  assert.equal(payload.recipientBank,'Bank A');
  assert.equal(payload.recipientAccount,'AC123');
@@ -110,19 +115,36 @@ test('server-side duplicate detection returns a warning and requires explicit re
  assert.equal(calls.filter(x=>x.name==='frt_create_request').length,2);
  assert.equal(calls.find(x=>x.name==='frt_create_request'&&x.args.p_payload.allowPotentialDuplicate).args.p_payload.allowPotentialDuplicate,true);
 });
-test('beneficiary and destination account are required before any RPC',async()=>{
- let calls=0;
+test('blank payee is accepted while the destination account remains required',async()=>{
+ let payload,createCalls=0;
  const auth={userId:user,async getVerifiedUser(){return {id:user};}};
- const api={async context(){calls++;return {};},async rpc(){calls++;}};
- const base={title:'Project expense',department:'Operations',fundSource:'Cash fund',
+ const api={async context(){return {user_id:user,workspace_id:ws,profile:{status:'active'}};},
+  async rpc(name,args){
+   if(name==='frt_bootstrap')return {membership:{workspace_id:ws,user_id:user,
+    role:'GENERAL_MANAGER',enabled:true,status:'active'},companies};
+   if(name==='frt_create_request'){
+    createCalls++;payload=args.p_payload;
+    return {id,workspace_id:ws,requestor_id:user,title:payload.title,filing_status:'NOT_FILED'};
+   }
+   if(name==='frt_board_list_safe')return [{id,filing_status:'NOT_FILED'}];
+   throw Error(name);
+  }};
+ const base={title:'Manual title is ignored',department:'Engineering',fundSource:'Cash fund',
   description:'Two project categories',requestDate:'2026-11-17',dateNeeded:'2026-11-30',
+  recipientName:'',recipientAccount:'AC123',
   items:[{category:'Materials',amount:'120.50'}]};
- for(const patch of [{recipientName:'',recipientAccount:'AC123'},
-  {recipientName:'Supplier A',recipientAccount:''}]){
-  await assert.rejects(()=>createSignedFRTRequest({auth,api,workspaceId:ws,
-   companyCode:'WASS',role:'GENERAL_MANAGER',data:{...base,...patch}}));
- }
- assert.equal(calls,0);
+ const result=await createSignedFRTRequest({auth,api,workspaceId:ws,
+  companyCode:'WASS',role:'GENERAL_MANAGER',data:base});
+ assert.equal(result.status,'SAVED');
+ assert.equal(createCalls,1);
+ assert.equal(payload.recipientName,'');
+ assert.equal(payload.recipientAccount,'AC123');
+ assert.equal(payload.title,'Materials - WASS - 120.50');
+ await assert.rejects(()=>createSignedFRTRequest({auth,api,workspaceId:ws,
+  companyCode:'WASS',role:'GENERAL_MANAGER',data:{...base,recipientAccount:''}}));
+ await assert.rejects(()=>createSignedFRTRequest({auth,api,workspaceId:ws,
+  companyCode:'WASS',role:'GENERAL_MANAGER',data:{...base,recipientName:'A'}}));
+ assert.equal(createCalls,1);
 });
 test('invalid or excessive expense rows are denied before touching RPC',async()=>{
  let called=0;
