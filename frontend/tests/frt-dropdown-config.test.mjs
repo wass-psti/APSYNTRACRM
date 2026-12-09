@@ -8,7 +8,6 @@ import {
   FRT_EXPENSE_CATEGORY_GROUPS,
   FRT_FUND_SOURCE_GROUPS,
   FRT_FUND_SOURCE_OPTIONS,
-  FRT_LEGACY_DEPARTMENT_OPTIONS,
   FRT_LEGACY_EXPENSE_CATEGORIES,
   FRT_LEGACY_FUND_SOURCE_OPTIONS,
   resolveFRTFundSourceClassification,
@@ -54,13 +53,14 @@ test("fund sources contain ten executive and three standard options", () => {
   );
 });
 
-test("canonical departments and production legacy values are retained", () => {
-  assert.equal(FRT_DEPARTMENT_OPTIONS.length, 6);
-  assert.deepEqual(FRT_LEGACY_DEPARTMENT_OPTIONS, [
+test("departments are exactly the six approved options in the required order", () => {
+  assert.deepEqual(FRT_DEPARTMENT_OPTIONS, [
     "Engineering",
-    "FINANCE",
-    "HR/Admin",
+    "Sales & Marketing",
     "Materials & Logistics",
+    "Finance & Accounting",
+    "HR/Admin",
+    "Information Technology",
   ]);
   assert.deepEqual(FRT_LEGACY_EXPENSE_CATEGORIES, ["Trainings & Seminars"]);
   assert.deepEqual(
@@ -144,15 +144,21 @@ test("new request selectors expose only canonical options and retain legacy valu
 
   assert.equal((departments.match(/<option /g) || []).length, 6);
   assert.equal((departments.match(/<optgroup /g) || []).length, 1);
-  assert.doesNotMatch(departments, /Materials &amp; Logistics/);
+  assert.deepEqual(
+    [...departments.matchAll(/<option value="([^"]+)"/g)].map((match) => match[1].replaceAll("&amp;", "&")),
+    FRT_DEPARTMENT_OPTIONS,
+  );
+  assert.match(departments, /Materials &amp; Logistics/);
+  assert.match(departments, /Finance &amp; Accounting/);
+  assert.match(departments, /Information Technology/);
 
   const savedCategory = renderFRTExpenseCategoryOptions("Trainings & Seminars");
-  const savedDepartment = renderFRTDepartmentOptions("Engineering");
+  const savedDepartment = renderFRTDepartmentOptions("Operations");
   const savedFundSource = renderFRTFundSourceOptions("PSTI PNB");
   assert.match(savedCategory, /Previously saved value/);
   assert.match(savedCategory, /Trainings &amp; Seminars/);
-  assert.match(savedDepartment, /Previously saved value/);
-  assert.match(savedDepartment, /Engineering/);
+  assert.equal((savedDepartment.match(/<option /g) || []).length, 6);
+  assert.doesNotMatch(savedDepartment, /Previously saved value|Operations/);
   assert.match(savedFundSource, /Previously saved value/);
   assert.match(savedFundSource, /PSTI PNB/);
   assert.match(renderFRTExpenseCategoryOptions("Historical category"), /Previously saved value/);

@@ -10,7 +10,7 @@ import {
   projectFRTAging,
   searchFRTRequestsReadOnly,
 } from "./frt-finance-readonly.js";
-import { createSignedFRTRequest, updateSignedFRTFiling } from "./frt-filing-workflow.js";
+import { createSignedFRTRequest, updateSignedFRTFiling } from "./frt-filing-workflow.js?v=cp-frt-request-optional-payee-20261209";
 import { updateFRTRequestDate } from "./frt-board-date-edit.js";
 import { loadFRTPayeeCorrection, saveFRTPayeeCorrection } from "./frt-payee-correction.js";
 import { loadFRTPersonAssignment, saveFRTPersonAssignment } from "./frt-board-person-assignment.js";

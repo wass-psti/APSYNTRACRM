@@ -50,6 +50,13 @@ try {
     7,
     "placeholder plus six canonical departments",
   );
+  assert.deepEqual(
+    await page.locator('[name="department"] option').evaluateAll(options =>
+      options.filter(option => option.value).map(option => option.value)),
+    ["Engineering","Sales & Marketing","Materials & Logistics","Finance & Accounting","HR/Admin","Information Technology"],
+  );
+  assert.equal(await page.locator('[name="recipientName"]').evaluate(element => element.required), false);
+  assert.equal(await page.locator('[name="requestName"]').evaluate(element => element.readOnly), true);
   assert.equal(
     await page.locator('[name="expenseCategory"] optgroup').count(),
     4,
@@ -111,14 +118,13 @@ try {
   await page.locator(".frt-wizard-next").click();
   assert.equal(await step(), "2");
 
-  await page.locator('[name="recipientName"]').fill("Example Supplier");
-  await page.locator('[name="recipientBank"]').fill("Example Bank");
   await page.locator('[name="recipientAccount"]').fill("1234567");
   await page.locator(".frt-wizard-next").click();
   assert.equal(await step(), "3");
 
-  await page.locator('[name="requestName"]').fill("Approved test request");
-  await page.locator('[name="department"]').selectOption("Operations");
+  assert.equal(await page.locator('[name="requestName"]').inputValue(),
+    "DC Supplies & Materials Expense, Freight In - WASS - 205.75");
+  await page.locator('[name="department"]').selectOption("Engineering");
   await page
     .locator('[name="description"]')
     .fill("Two verified expense categories");
@@ -129,12 +135,13 @@ try {
   assert.ok(submitted, "valid form reaches the existing submit handler");
   assert.equal(submitted.companyCode, "WASS");
   assert.equal(submitted.fundSource, "CASH IN BANK – WASS – BPI");
-  assert.equal(submitted.department, "Operations");
+  assert.equal(submitted.department, "Engineering");
+  assert.equal(submitted.title, "DC Supplies & Materials Expense, Freight In - WASS - 205.75");
   assert.deepEqual(submitted.items, [
     { category: "DC Supplies & Materials Expense", amount: "120.50" },
     { category: "Freight In", amount: "85.25" },
   ]);
-  assert.equal(submitted.recipientName, "Example Supplier");
+  assert.equal(submitted.recipientName, "");
 
   const bounds = await page.locator(".frt-wizard-modal").evaluate((element) => {
     const rect = element.getBoundingClientRect();
@@ -157,7 +164,7 @@ try {
       dateNeeded: "2026-12-15",
       fundSource: "PSTI PNB",
       requestName: "Legacy draft",
-      department: "Engineering",
+      department: "Operations",
       description: "Restored legacy values",
       items: [{ category: "Trainings & Seminars", amount: "25.00" }],
     }),
@@ -165,13 +172,14 @@ try {
   assert.equal(restored, true);
   assert.equal(await page.locator('[name="companyCode"]').inputValue(), "PSTI");
   assert.equal(await page.locator('[name="fundSource"]').inputValue(), "PSTI PNB");
-  assert.equal(await page.locator('[name="department"]').inputValue(), "Engineering");
+  assert.equal(await page.locator('[name="department"]').inputValue(), "");
+  assert.equal(await page.locator('[name="requestName"]').inputValue(), "Trainings & Seminars - PSTI - 25.00");
   assert.equal(
     await page.locator('[name="expenseCategory"]').inputValue(),
     "Trainings & Seminars",
   );
   assert.equal(await page.locator('[name="fundSource"] optgroup[label="Previously saved value"] option').count(), 1);
-  assert.equal(await page.locator('[name="department"] optgroup[label="Previously saved value"] option').count(), 1);
+  assert.equal(await page.locator('[name="department"] optgroup[label="Previously saved value"] option').count(), 0);
   assert.equal(await page.locator('[name="expenseCategory"] optgroup[label="Previously saved value"] option').count(), 1);
   assert.equal(
     await page.locator("[data-frt-fund-source-preview]").getAttribute("data-classification"),
@@ -197,7 +205,8 @@ try {
         canonicalCategories: 70,
         canonicalFundSources: 13,
         canonicalDepartments: 6,
-        legacyValues: true,
+        legacyExpenseAndFundSourceValues: true,
+        obsoleteDepartmentExcluded: true,
         companySelection: true,
         intercompanyPreview: true,
         multipleExpenseLines: 2,
