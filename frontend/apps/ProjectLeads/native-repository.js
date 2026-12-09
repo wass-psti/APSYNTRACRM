@@ -188,6 +188,19 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
     !Number.isSafeInteger(result.issuedQuotes)||result.issuedQuotes<0)throw Error("Invalid BOQ workspace response.");
    return result;
   },
+  async writeBoq(id,version,operation,{lineId=null,lineVersion=null,fields=null,lineIds=null}={}){
+   const args=leadArgs(id,version);
+   if(!["create","update","archive","reorder"].includes(operation))throw Error("Invalid BOQ operation.");
+   if(["update","archive"].includes(operation)&&(!isWorkspaceId(lineId)||!Number.isInteger(lineVersion)||lineVersion<1))throw Error("Invalid BOQ line revision.");
+   if(["create","update"].includes(operation))fieldsObject(fields);
+   if(operation==="reorder"&&(!Array.isArray(lineIds)||lineIds.length>2000||lineIds.some(x=>!isWorkspaceId(x))||new Set(lineIds).size!==lineIds.length))throw Error("Invalid BOQ order.");
+   const result=await request("project_leads_write_boq_v1",{...args,p_operation:operation,p_line_id:lineId,p_line_version:lineVersion,p_fields:fields,p_line_ids:lineIds},"project-leads-boq-v1");
+   validateBoqSnapshot(result,result.actor.commercial,25,0);
+   const m=result.mutation;
+   if(result.leadId!==id||result.version!==version+1||result.overview?.id!==id||result.overview.version!==result.version||!Array.isArray(result.overview.assignees)||m?.leadId!==id||m.version!==result.version||m.operation!==operation||!isWorkspaceId(m.revisionId)||(operation==="reorder"?m.lineId!==null:!isWorkspaceId(m.lineId))||(["update","archive"].includes(operation)&&m.lineId!==lineId))throw Error("Invalid BOQ mutation receipt. Refresh before retrying.");
+   if(!Array.isArray(result.units)||!Array.isArray(result.currencies)||!Array.isArray(result.suggestedSections)||typeof result.locked!=="boolean")throw Error("Invalid BOQ mutation workspace. Refresh before retrying.");
+   return result;
+  },
   async boqHistory(id,{limit=25,offset=0,revisionId=null}={}){
    boqPage(id,limit,offset);
    if(revisionId!==null&&!isWorkspaceId(revisionId))throw Error("Invalid BOQ revision identity.");
