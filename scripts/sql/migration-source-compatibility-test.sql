@@ -87,3 +87,41 @@ END;
 $assert$;
 
 \echo 'PASS: fresh Preview precondition, canonical application, postcondition, and production-like idempotent replay.'
+
+-- The real chronological predecessor is the multiline clause installed by
+-- 20261127110000, not the compact interval-based function from 20261203090000.
+CREATE OR REPLACE FUNCTION public.timetracker_ot_decide_duration(
+  p_owner uuid,
+  p_actor uuid,
+  p_decision text
+)
+RETURNS void
+LANGUAGE plpgsql
+AS $function$
+DECLARE
+  v_owner uuid := p_owner;
+  v_actor uuid := p_actor;
+  v_bootstrap boolean := false;
+BEGIN
+  IF NOT FOUND OR (v_owner=v_actor AND NOT v_bootstrap) THEN
+  RAISE EXCEPTION 'Request unavailable or self-approval prohibited' USING ERRCODE='42501'; END IF;
+END;
+$function$;
+
+CREATE TEMP TABLE legacy_duration_snapshot AS
+SELECT pg_catalog.pg_get_functiondef(
+  'public.timetracker_ot_decide_duration(uuid,uuid,text)'::regprocedure
+) AS definition;
+
+\ir ../../supabase/migrations/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql
+
+DO $assert$
+BEGIN
+  IF pg_catalog.pg_get_functiondef(
+    'public.timetracker_ot_decide_duration(uuid,uuid,text)'::regprocedure
+  ) IS DISTINCT FROM (SELECT definition FROM legacy_duration_snapshot) THEN
+    RAISE EXCEPTION 'Historical duration compatibility marker changed the function';
+  END IF;
+END;
+$assert$;
+\echo 'PASS: exact historical multiline predecessor remains unchanged.'

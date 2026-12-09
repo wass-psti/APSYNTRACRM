@@ -166,7 +166,14 @@ try{
       return match&&Number(match[1])*3600+Number(match[2])*60+Number(match[3])>=initial+2;
     },initialDuration[i],{timeout:10000});
   }
-  console.log("CP_CHATROOM_01G_DURATION_PASS",JSON.stringify(await Promise.all([pa,pb].map(async page=>parseDuration(await durationText(page))))));
+  const readActive=page=>page.evaluate(async workspaceId=>(await window.qa.api.rpc("chatroom_call_active_v1",{p_workspace_id:workspaceId})).call,workspaceId);
+  const liveDuration=await Promise.all([pa,pb].map(async page=>parseDuration(await durationText(page))));
+  const liveCalls=await Promise.all([pa,pb].map(readActive));
+  assert.ok(liveCalls.every(call=>call?.status==="connected"&&call.connectedAt));
+  assert.equal(liveCalls[0].id,liveCalls[1].id);
+  assert.equal(liveCalls[0].connectedAt,liveCalls[1].connectedAt);
+  assert.ok(liveCalls.every((call,i)=>Math.abs(call.durationSeconds-liveDuration[i])<=2),"Live duration disagrees with signed database");
+  console.log("CP_CHATROOM_01G_DURATION_PASS",JSON.stringify(liveDuration));
   const before=await Promise.all([stats(pa),stats(pb)]);
   let after;
   const deadline=Date.now()+10000;
@@ -184,7 +191,12 @@ try{
   await pa.getByRole("button",{name:"Send message",exact:true}).click();
   await pa.getByText("Disposable concurrent voice-call message",{exact:true}).waitFor();
   await pa.getByRole("button",{name:"End call",exact:true}).click();
-  await state(pb,"Call ended");
+  await Promise.all([state(pa,"Call ended"),state(pb,"Call ended")]);
+  const terminal=await Promise.all([pa,pb].map(page=>page.evaluate(async ({workspaceId,callId})=>(await window.qa.api.rpc("chatroom_call_get_v1",{p_workspace_id:workspaceId,p_call_id:callId})).call,{workspaceId,callId:liveCalls[0].id})));
+  assert.deepEqual(terminal[0],terminal[1]);
+  assert.ok(terminal[0].status==="ended"&&terminal[0].endedAt&&terminal[0].durationSeconds>=Math.min(...liveDuration));
+  assert.deepEqual(await Promise.all([pa,pb].map(readActive)),[null,null]);
+  console.log("CP_CHATROOM_01G_DURATION_RECONCILIATION_PASS",JSON.stringify({live:liveDuration,terminal:terminal[0].durationSeconds,active:[null,null]}));
   for(const page of [pa,pb]){
     const evidence=await page.evaluate(()=>({hints:window.qa.hints,tracks:window.qa.tracks.map(t=>t.readyState),peers:window.qa.peers.map(p=>p.connectionState),sockets:window.qa.sockets.length}));
     assert.ok(evidence.hints.includes("call-state")&&evidence.hints.includes("call-signal"));
