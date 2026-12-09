@@ -1,0 +1,26 @@
+name: CP Chatroom native voice foundation
+on:
+  pull_request:
+    paths:
+      - 'scripts/cp-chatroom-01g-webrtc-browser.mjs'
+      - '.github/workflows/cp-chatroom-voice-foundation.yml'
+      - 'frontend/apps/Chatroom/ui/calls/**'
+      - 'frontend/tests/chatroom-call*.test.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-audio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install browser
+        run: npx playwright install --with-deps chromium
+      - name: Verify bidirectional native audio and cleanup
+        run: node scripts/cp-chatroom-01g-webrtc-browser.mjs
