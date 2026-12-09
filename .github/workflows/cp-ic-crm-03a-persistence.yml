@@ -42,7 +42,7 @@ on:
     paths:
       - 'supabase/migration-source-manifest.json'
       - 'supabase/migration-candidates/intracom-follow-read-notification.sql'
-      - 'supabase/migrations/20261209140000_intracom_follow_read_notification_cp_intracom_06a1.sql'
+      - 'supabase/migrations/20261209064801_intracom_follow_read_notification_cp_intracom_06a1.sql'
       - 'scripts/sql/intracom-follow-read-notification-test.sql'
       - 'scripts/intracom-native-gotrue.sh'
       - 'scripts/intracom-native-gotrue.mjs'

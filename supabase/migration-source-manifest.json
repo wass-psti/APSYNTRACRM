@@ -3089,9 +3089,9 @@
       "sha256": "9a849255a764dba08dbcfc276f3c375a3fdead7a51f29e5f23c40b74a2f4c9bf"
     },
     {
-      "version": "20261209140000",
+      "version": "20261209064801",
       "name": "intracom_follow_read_notification_cp_intracom_06a1",
-      "file": "20261209140000_intracom_follow_read_notification_cp_intracom_06a1.sql",
+      "file": "supabase/migrations/20261209064801_intracom_follow_read_notification_cp_intracom_06a1.sql",
       "bytes": 12696,
       "sha256": "0f0eccad5713427e0c8defc82808ba945f40b1b81e694e776020da1d766eefaf"
     }
