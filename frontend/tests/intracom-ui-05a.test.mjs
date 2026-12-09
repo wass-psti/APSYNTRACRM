@@ -58,6 +58,7 @@ test("06A.1 exposes persistent follows, unread state and read-on-open behavior",
   assert.match(nativePortal, /repository\.setThreadFollowing/);
   assert.match(nativePortal, /repository\.markThreadRead/);
   assert.match(nativePortal, /repository\.loadUserState/);
+  assert.match(nativePortal, /await loadList\(\{ groupOnly: true \}\)/);
   assert.match(nativePortal, /threadStates/);
   assert.match(nativePortal, /unreadCount/);
   assert.match(nativePortal, /ic-thread-follow-button/);
