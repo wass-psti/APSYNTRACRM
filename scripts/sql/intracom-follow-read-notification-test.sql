@@ -296,7 +296,7 @@ end $$;
 
 reset role;
 
--- A new thread creates one pending outbox event and marks its author read.
+-- New threads auto-follow their author; a later assignment auto-follows the new owner.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',false);
 select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000000301',false);
@@ -304,6 +304,7 @@ select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000
 do $$
 declare
   w uuid := '00000000-0000-4000-8000-000000000001';
+  engineering uuid := '00000000-0000-4000-8000-000000000012';
   result jsonb; t uuid; detail jsonb;
 begin
   result := public.intracom_submit_v1(
@@ -316,8 +317,26 @@ begin
     raise exception 'The new thread command did not create version one';
   end if;
   detail := public.intracom_detail_v1(w,t);
+  assert (detail->'personalState'->>'isFollowing')::boolean=true;
   assert (detail->'personalState'->>'lastReadVersion')::bigint=1;
   assert (detail->'personalState'->>'isUnread')::boolean=false;
+
+  perform set_config('request.jwt.claim.sub',engineering::text,false);
+  perform set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000000302',false);
+  result := public.intracom_submit_v1(w,gen_random_uuid(),t,1,'transfer',
+    jsonb_build_object('departmentId','ENG','ownerId',engineering));
+  assert (result->>'version')::bigint=2;
+  detail := public.intracom_detail_v1(w,t);
+  assert (detail->'personalState'->>'isFollowing')::boolean=true;
+  assert (detail->'personalState'->>'lastReadVersion')::bigint=2;
+  assert (detail->'personalState'->>'isUnread')::boolean=false;
+
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',false);
+  perform set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000000301',false);
+  detail := public.intracom_detail_v1(w,t);
+  assert (detail->'personalState'->>'isFollowing')::boolean=true;
+  assert (detail->'personalState'->>'isUnread')::boolean=true;
+  assert (detail->'personalState'->>'unreadCount')::integer=1;
   perform set_config('fixture.created_thread',t::text,false);
 end $$;
 
@@ -340,7 +359,7 @@ begin
   end;
   detail := public.intracom_detail_v1(w,t);
   assert (detail->'thread'->>'version')::bigint=version_before;
-  assert jsonb_array_length(detail->'events')=1;
+  assert jsonb_array_length(detail->'events')=2;
 end $$;
 
 reset role;
@@ -359,12 +378,20 @@ begin
     select 1 from realtime.messages
     where event='intracom-change'
       and payload->>'thread_id'=t::text
-      and payload->>'event_version'='2'
+      and payload->>'event_version'='3'
       and payload->>'change_type'='activity'
   );
-  assert event_count=1;
+  assert exists (select 1 from realtime.messages where event='intracom-change'
+    and topic='chatroom:user:00000000-0000-4000-8000-000000000011'
+    and payload->>'thread_id'=t::text and payload->>'event_version'='2'
+    and payload->>'change_type'='activity');
+  assert exists (select 1 from realtime.messages where event='intracom-change'
+    and topic='chatroom:user:00000000-0000-4000-8000-000000000012'
+    and payload->>'thread_id'=t::text and payload->>'event_version'='2'
+    and payload->>'change_type'='activity');
+  assert event_count=2;
   assert outbox_count=event_count;
-  assert pending_count=1;
+  assert pending_count=2;
 end $$;
 
 \echo INTRACOM_06A1_FOLLOW_READ_NOTIFICATION_OUTBOX_PASS

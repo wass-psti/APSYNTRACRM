@@ -169,6 +169,9 @@ test("06A.1 adds persistent follow/read state and an atomic notification outbox 
     /Opening the new reply must advance the sales read cursor/,
   );
   assert.match(personalStateMigration, /create table intracom\.thread_follow/i);
+  assert.match(personalStateMigration, /if new\.event_kind='create' then/i);
+  assert.match(personalStateMigration, /new\.after_state->>'owner_id'/i);
+  assert.match(personalStateMigration, /new\.before_state->>'owner_id'/i);
   assert.match(
     personalStateMigration,
     /create table intracom\.thread_read_state/i,

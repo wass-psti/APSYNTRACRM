@@ -74,6 +74,7 @@ language plpgsql security invoker set search_path='' as $$
 declare
   recipient uuid;
   department text;
+  assigned_owner uuid;
 begin
   insert into intracom.notification_outbox
     (workspace_id, thread_id, event_version, created_at)
@@ -88,6 +89,23 @@ begin
   on conflict (workspace_id, thread_id, user_id) do update
   set last_read_version = greatest(intracom.thread_read_state.last_read_version, excluded.last_read_version),
       updated_at = greatest(intracom.thread_read_state.updated_at, excluded.updated_at);
+
+  -- Authors and newly assigned owners automatically follow their discussion.
+  -- Existing followers are retained when ownership changes; explicit unfollow remains available.
+  if new.event_kind='create' then
+    insert into intracom.thread_follow (workspace_id, thread_id, user_id, followed_at)
+    values (new.workspace_id, new.thread_id, new.actor_id, new.recorded_at)
+    on conflict (workspace_id, thread_id, user_id) do nothing;
+  end if;
+
+  assigned_owner := nullif(new.after_state->>'owner_id','')::uuid;
+  if assigned_owner is not null
+      and (new.before_state is null
+        or new.before_state->>'owner_id' is distinct from new.after_state->>'owner_id') then
+    insert into intracom.thread_follow (workspace_id, thread_id, user_id, followed_at)
+    values (new.workspace_id, new.thread_id, assigned_owner, new.recorded_at)
+    on conflict (workspace_id, thread_id, user_id) do nothing;
+  end if;
 
   -- Broadcast only a minimal invalidation hint to active members who can read this discussion.
   -- Signed list/detail RPCs remain the source of discussion content and unread state.

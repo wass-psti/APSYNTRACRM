@@ -12,6 +12,7 @@ Deliver persistent per-user follows and read/unread state for native INTRACOM di
 - Personal actions lock and verify the current thread version, remain idempotent, and do not change shared thread version, activity history, or lifecycle state.
 - Enriched existing signed list/detail responses with follow state, read watermark, unread boolean and unread event count.
 - Added a transactional outbox row for each newly committed thread event. The event trigger also advances the event author's read watermark atomically.
+- Automatically follow the discussion author on creation and the newly assigned owner whenever ownership changes; preserve existing followers and keep follow state per user.
 - Backfilled existing events as processed to prevent historical notification bursts.
 - Added feed badges, follow/unfollow controls, explicit mark-read/unread controls and automatic read acknowledgement when opening an unread discussion.
 
@@ -37,7 +38,7 @@ Deliver persistent per-user follows and read/unread state for native INTRACOM di
 
 | Milestone | Measurable acceptance criterion |
 |---|---|
-| M1 | Follow/unfollow persist per user and discussion across reloads and signed sessions. |
+| M1 | Follow/unfollow persist per user and discussion across reloads and signed sessions; authors auto-follow on creation and newly assigned owners auto-follow on assignment. |
 | M2 | Read/unread state persists across reloads without changing the shared discussion version. |
 | M3 | Unread counts update correctly after new replies and remain actor-specific. |
 | M4 | Realtime activity and personal-state invalidations synchronize distinct authenticated sessions through the existing private user topic. |
@@ -50,6 +51,6 @@ Deliver persistent per-user follows and read/unread state for native INTRACOM di
 
 The React host remains compatible with the current production RPC payload until migration `20261209064801` is explicitly activated: personal-state controls are hidden when the backend does not yet return the new fields.
 
-The M45 replay baseline intentionally retains its captured 438-migration snapshot and latest version `20261209060152`; it is not a live production ledger readback. A fresh read-only production verification on 2026-12-09 found 447 registered migrations, latest `20261209140100`; `20261209064801` remains absent. The proposed `thread_follow`, `thread_read_state` and `notification_outbox` tables, plus all three 06A.1 helper functions, are absent from production. The existing department grants remain unchanged (35 rows, 35 `can_post`, 0 `can_moderate`), and `group_grant` remains empty (0 rows). No production schema change was made.
+The M45 replay baseline intentionally retains its captured 402-migration snapshot and latest version `20261205110000`; it is not a live production ledger readback. The latest mainline read-only production ledger reconciliation records 448 registered migrations, latest `20261209152708`; `20261209064801` remains absent. The proposed `thread_follow`, `thread_read_state` and `notification_outbox` tables, plus all three 06A.1 helper functions, are absent from production. The existing department grants remain unchanged (35 rows, 35 `can_post`, 0 `can_moderate`), and `group_grant` remains empty (0 rows). No production schema change was made.
 
 The registered candidate is 14456 UTF-8 bytes with SHA-256 `76948e78214cff1d93544ca4447d4abfe918310c2e1f7deaf857bb80da3f681a`. The registered migration remains byte-for-byte identical to the candidate. Its version predates the current latest production migration. Any future activation must reconcile the exact remote version set and verify dependency/order compatibility; do not rely on the historical M45 snapshot as the current ledger. Production activation remains a separate explicit approval gate; the migration is not replayed if its version is already registered.
