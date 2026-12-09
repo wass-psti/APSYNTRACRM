@@ -3059,6 +3059,13 @@
       "file": "20261209000000_intracom_command_receipt_recovery_cp_intracom_native_01b.sql",
       "bytes": 2620,
       "sha256": "56204213bb8da8e5728d355785dc4951ecde0e06e318046d7424aa7cf7c6cdc3"
+    },
+    {
+      "version": "20261209040000",
+      "name": "cp_db_cpu_19a_attendance_revision_conflict_prelock",
+      "file": "20261209040000_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql",
+      "bytes": 4969,
+      "sha256": "87c3b2cc146c68cbd988e5977a6d4924cfe9d40e09152a6de7a8c4dd825bb421"
     }
   ],
   "applied_only": [
