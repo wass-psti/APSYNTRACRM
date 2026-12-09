@@ -1,5 +1,5 @@
 /** Local-only FRT request draft recovery and duplicate-warning support. */
-import {restoreFRTWizardDraft} from './frt-request-wizard.js?v=cp-frt-request-optional-payee-20261209';
+import {restoreFRTWizardDraft} from './frt-request-wizard.js?v=cp-ft-dropdown-01a-department-restore-20261209';
 
 export const FRT_REQUEST_DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
 export const FRT_REQUEST_DRAFT_SAVE_DELAY_MS = 10 * 1000;
