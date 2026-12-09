@@ -1,0 +1,80 @@
+name: CP-INTRACOM-NATIVE-01B.4 migration source compatibility
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql'
+      - 'supabase/migrations/20261203091000_cp_tt_ot_bootstrap_self_review_recovery.sql'
+      - 'supabase/applied-only/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql'
+      - 'supabase/migration-source-manifest.json'
+      - 'scripts/verify-migration-source-manifest.mjs'
+      - 'scripts/sql/migration-source-compatibility-*.sql'
+      - 'supabase/applied-only/README.md'
+      - 'supabase/MIGRATION-HISTORY-RECOVERY.md'
+      - '.github/workflows/cp-intracom-native-01b4-migration-compatibility.yml'
+  push:
+    branches: [main, cp-intracom-native-01b4-migration-compatibility-20261209]
+    paths:
+      - 'supabase/migrations/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql'
+      - 'supabase/migrations/20261203091000_cp_tt_ot_bootstrap_self_review_recovery.sql'
+      - 'supabase/applied-only/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql'
+      - 'supabase/migration-source-manifest.json'
+      - 'scripts/verify-migration-source-manifest.mjs'
+      - 'scripts/sql/migration-source-compatibility-*.sql'
+      - 'supabase/applied-only/README.md'
+      - 'supabase/MIGRATION-HISTORY-RECOVERY.md'
+      - '.github/workflows/cp-intracom-native-01b4-migration-compatibility.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  migration-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: migration_compatibility
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d migration_compatibility"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGDATABASE: migration_compatibility
+      PGPASSWORD: fixture-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify complete migration inventory and exact source digests
+        run: node scripts/verify-migration-source-manifest.mjs
+      - name: Verify compatibility marker is validation-only
+        run: |
+          if grep -Eiq '^[[:space:]]*(create|alter|drop|insert|update|delete|grant|revoke|truncate)[[:space:]]' supabase/migrations/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql; then
+            echo "FAIL: compatibility marker contains a schema or data mutation."
+            exit 1
+          fi
+          grep -F "pg_get_functiondef" supabase/migrations/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql
+          grep -F "Bootstrap OT compatibility source drift" supabase/migrations/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql
+      - name: Verify fresh Preview and production-like replay on PostgreSQL 17
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/migration-source-compatibility-test.sql
+      - name: Verify unexpected schema drift is rejected
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/intracom-migration-drift.log"
+          if psql -X -v ON_ERROR_STOP=1 -f scripts/sql/migration-source-compatibility-drift-test.sql >"$log" 2>&1; then
+            cat "$log"
+            echo "FAIL: compatibility marker accepted an unexpected function definition."
+            exit 1
+          fi
+          grep -F "Bootstrap OT compatibility source drift" "$log"
+          echo "PASS: unexpected source drift is rejected."
