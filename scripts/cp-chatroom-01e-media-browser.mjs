@@ -254,7 +254,6 @@ try {
       ["doc", "word"],
       ["xls", "sheet"],
       ["ppt", "slides"],
-      ["rtf", "rich"],
     ].map(([format, name]) => ({
       format,
       name: name + "." + format,
@@ -733,6 +732,14 @@ try {
         ...f,
         mimeType: "application/octet-stream",
       })),
+      {
+        name: "rich.rtf",
+        mimeType: "application/octet-stream",
+        buffer: readFileSync(new URL("./fixtures/chatroom-office/rich.rtf", import.meta.url)),
+        marker: "CP-OFFICE-RTF",
+        next: "CP-RTF-PAGE-TWO",
+        localRtf: true,
+      },
       ...legacyFixtures.map((f) => ({
         ...f,
         mimeType: "application/octet-stream",
@@ -917,7 +924,7 @@ try {
       await viewer
         .getByRole("link", { name: "Download original", exact: true })
         .waitFor();
-      if (item.mimeType === "application/pdf" || item.legacy) {
+      if (item.mimeType === "application/pdf" || item.legacy || item.localRtf) {
         const downloadPromise = page.waitForEvent("download");
         await viewer
           .getByRole("link", { name: "Download original", exact: true })
@@ -1138,7 +1145,7 @@ try {
       await viewer.waitFor({ state: "hidden" });
       console.log("CP_CHATROOM_01F2_IMAGE_PASS", item.name, width, theme);
     }
-    assert.deepEqual(conversionRequests, ["doc", "xls", "ppt", "rtf", "doc"]);
+    assert.deepEqual(conversionRequests, ["doc", "xls", "ppt", "doc"]);
     assert.equal(stored.size, 3 + documents.length + 1 + portableImages.length);
     const saved = await page.evaluate(() => window.cpMediaFixture.state());
     root = await mount(saved);

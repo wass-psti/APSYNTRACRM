@@ -3,7 +3,7 @@ name: INTRACOM disposable persistence contract
 # The shared frontend workflow also validates this workflow definition on the same candidate revision.
 on:
   push:
-    branches: [main, cp-intracom-native-01a1-ordinary-posting-activation-20261208, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc, cp-intracom-ui-01-react-foundation, cp-intracom-ui-01b-production-react-bundle, cp-intracom-ui-05a-react-native-20261208, cp-intracom-ui-05a-m9-m10-persistence-recovery-20261208, cp-intracom-ui-05a-m11-responsive-20261208]
+    branches: [main, cp-intracom-native-01b-mainline-20261208, cp-intracom-native-01a1-ordinary-posting-activation-20261208, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc, cp-intracom-ui-01-react-foundation, cp-intracom-ui-01b-production-react-bundle, cp-intracom-ui-05a-react-native-20261208, cp-intracom-ui-05a-m9-m10-persistence-recovery-20261208, cp-intracom-ui-05a-m11-responsive-20261208]
     paths:
       - 'supabase/migration-candidates/intracom-core-persistence.sql'
       - 'scripts/sql/intracom-core-persistence-test.sql'
@@ -12,6 +12,7 @@ on:
       - 'supabase/migration-candidates/intracom-signed-rpc.sql'
       - 'supabase/migration-candidates/intracom-directory-reconciliation.sql'
       - 'supabase/migration-candidates/intracom-directory-ga-canonical-fix.sql'
+      - 'supabase/migration-candidates/intracom-command-receipt-recovery.sql'
       - 'scripts/sql/intracom-directory-*.sql'
       - 'scripts/sql/intracom-signed-rpc-test.sql'
       - 'scripts/intracom-native-gotrue.sh'
@@ -75,6 +76,8 @@ jobs:
         with:
           node-version: "22"
       - run: npm ci --no-audit --no-fund
+      - name: Verify native repository and durable command recovery unit tests
+        run: node --test frontend/tests/intracom-native-repository.test.mjs frontend/tests/intracom-command-recovery.test.mjs
       - name: Build self-contained production React host
         run: npm run build:intracom-react
       - name: Verify React host, shared components and responsive themes
