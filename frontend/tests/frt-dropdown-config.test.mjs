@@ -145,7 +145,7 @@ test("new request selectors expose only canonical options and retain legacy valu
   assert.equal((departments.match(/<option /g) || []).length, 6);
   assert.equal((departments.match(/<optgroup /g) || []).length, 1);
   assert.deepEqual(
-    [...departments.matchAll(/<option value="([^"]+)"/g)].map((match) => match[1]),
+    [...departments.matchAll(/<option value="([^"]+)"/g)].map((match) => match[1].replace(/&amp;/g, "&")),
     FRT_DEPARTMENT_OPTIONS,
   );
   assert.match(departments, /Materials &amp; Logistics/);

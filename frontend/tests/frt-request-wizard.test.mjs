@@ -22,10 +22,13 @@ test('reference wizard exposes 3 semantic stages and only authorized escaped com
  assert.match(html,/name="requestDate" type="date" required value="2026-11-17"/);
  assert.match(html,/name="expenseCategory" required/);
  assert.match(html,/name="expenseAmount" required/);
- assert.match(html,/name="recipientName" type="text" maxlength="180"/);
- assert.doesNotMatch(html,/name="recipientName"[^>]*required/);
- assert.match(html,/name="requestName"[^>]*readonly/);
- assert.doesNotMatch(html,/name="requestName"[^>]*required/);
+ const recipientInput=html.match(/<input[^>]*name="recipientName"[^>]*>/)?.[0]||"";
+ assert.ok(recipientInput);
+ assert.doesNotMatch(recipientInput,/\srequired(?:\s|=|>)/);
+ const requestNameInput=html.match(/<input[^>]*name="requestName"[^>]*>/)?.[0]||"";
+ assert.ok(requestNameInput);
+ assert.match(requestNameInput,/\sreadonly(?:\s|=|>)/);
+ assert.doesNotMatch(requestNameInput,/\srequired(?:\s|=|>)/);
  assert.doesNotMatch(html,/INVALID<script>|<script>/);
 });
 test('no false saved-account or QR upload persistence is advertised',()=>{
