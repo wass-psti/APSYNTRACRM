@@ -85,7 +85,7 @@
         "project_leads_client_detail_v1",
         "project_leads_client_records_v1"
       ],
-      "nativeGap": "Genuine hosted six-section retrieval; exact deployed candidate original heading, four KPIs, currency indicator, edit values and linked lead drawer at version 5 verified. Nonempty commercial records and mixed currency qualified in disposable signed SQL/Chromium. Missing authoritative all-record tab counts, linked-lead assignee projection, original remaining presentation and document-library dependency; no invented production commercial records."
+      "nativeGap": "Genuine hosted six-section retrieval; exact deployed candidate original heading, four KPIs, currency indicator, edit values and linked lead drawer at version 5 verified. Nonempty commercial records and mixed currency qualified in disposable signed SQL/Chromium. Missing authoritative all-record tab counts, linked-lead assignee projection, original remaining presentation and document-library dependency; no invented production commercial records. R7.6 additive authoritative section counts, linked-lead assignees, source-aligned record formatting and scanned metadata qualified in signed disposable SQL and Chromium, merged in PR #1248 and frontend deployed at fba60e3856ead8d058b91bf20851470abbd9fc0b. Production projection is not activated; genuine new-release client detail acceptance remains outstanding. Binary document integration remains pending."
     },
     {
       "id": "ClientsController_update",
@@ -1920,7 +1920,7 @@
       "area": "Document libraries",
       "nativeStatus": "pending",
       "nativeContracts": [],
-      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing. Bounded scanned metadata subset qualified through candidate existing client records RPC and compatible frontend deployed by PR #1248; not active in production. Original search and full binary service not established. Retain pending classification."
     },
     {
       "id": "DocumentLibraryController_associate",
@@ -2256,5 +2256,41 @@
     "verifiedMilestones": 8,
     "totalMilestones": 9,
     "outstandingMilestone": "R7.6 complete original detail fidelity"
+  },
+  "latestQualifiedClientProjection": {
+    "checkpoint": "CP-PL-PDE-01H-UAT.2C.3A",
+    "pr": 1248,
+    "candidateRevision": "385b7791a097e01db56ee063130023c80dc07982",
+    "mergeRevision": "fba60e3856ead8d058b91bf20851470abbd9fc0b",
+    "nativeQualification": 48206148764,
+    "integratedQualification": 48206142254,
+    "integratedRetryResult": "8/8 passed, original auth continuity test passed without changes",
+    "inventoryQualification": 48206148949,
+    "m45Qualification": 48206148983,
+    "postMergeNative": 48207710789,
+    "postMergeM45": 48207710808,
+    "postMergeProduction": 48207710787,
+    "productionResult": "8/8 passed",
+    "workerVersion": "80196986-02c5-4523-b8bb-c2cf3838d59d",
+    "releaseArtifact": 16238772636,
+    "archiveAssetMatches": 964,
+    "archiveSha256": "6a06bacb0e8413ad01cfdb55e70e2460a9b9554df3a2066bf43ae4da588ee12e",
+    "hostedWorkflowInventoryAssetMatches": 19,
+    "independentHostedFingerprintComparison": "not completed; direct HTTP timed out and Desktop Commander disconnected",
+    "postMergeReplayArtifact": 16238519873,
+    "unchangedReplayBlocks": 5114,
+    "replayBeforeAfterSha256": "3e8e0abd7a7fc700907ca57e7003e3d39c86e63f38765164a5e82c6ff1aa1a68",
+    "frontendTestsPassed": 4995,
+    "frontendTestsSkipped": 2,
+    "frontendTestsFailed": 0,
+    "projectionSqlSha256": "83e304d5b2852eb11f80059c180499c45c5349dcc9ec681eea2d5392d2dd354e",
+    "productionProjectionActivated": false,
+    "accountAssociations": 43,
+    "enabledAssociations": 1,
+    "originalClientVersion": 2,
+    "originalLeadVersion": 5,
+    "ledger": 429,
+    "clientOperationsReconciled": 13,
+    "fullOriginalClientParity": false
   }
 }
