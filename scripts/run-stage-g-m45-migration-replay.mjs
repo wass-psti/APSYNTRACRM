@@ -917,8 +917,8 @@ try {
     if(engineeringFunctions!=='24') fail('Expected twenty-four Project Leads RPCs after inactive engineering candidate.');
     console.log('PROJECT_LEADS_ENGINEERING_REPLAY_INSTALLED');
     run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify engineering lifecycle candidate in disposable replay',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-engineering-lifecycle.sql'))});
-    const lifecycleFunctions=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify thirty-one candidate RPCs');
-    if(lifecycleFunctions!=='31') fail('Expected thirty-one Project Leads RPCs after inactive engineering lifecycle candidate.');
+    const engineeringLifecycleFunctions=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify thirty-one candidate RPCs');
+    if(engineeringLifecycleFunctions!=='31') fail('Expected thirty-one Project Leads RPCs after inactive engineering lifecycle candidate.');
     console.log('PROJECT_LEADS_ENGINEERING_LIFECYCLE_REPLAY_INSTALLED');
     // Compare the existing database after removing only the thirty-one candidate-created
     // public wrappers in this disposable stack. The private schema is excluded.
