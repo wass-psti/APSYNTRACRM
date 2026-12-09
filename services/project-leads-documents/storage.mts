@@ -20,10 +20,12 @@ const hmac = (key: string | Buffer, value: string) => createHmac("sha256", key).
 // AWS Signature V4, path-style S3. Sign the exact host/path used by the recipient.
 export function presign(settings: StorageConfig, method: "GET" | "PUT" | "DELETE", key: string, now: Date, expires = 300, extra: Record<string, string> = {}) {
   const url = new URL(method === "GET" ? settings.publicEndpoint : settings.endpoint);
-  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash || url.pathname !== "/") {
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash || !["/", "/storage/v1/s3", "/storage/v1/s3/"].includes(url.pathname)) {
     throw new ServiceUnavailableException("Photo storage endpoint configuration is invalid.");
   }
-  const path = "/" + [settings.bucket, ...key.split("/").filter(Boolean)].map(encode).join("/");
+  // Supabase verifies the external gateway prefix as part of the canonical URI.
+  const prefix = url.pathname.replace(/\/$/, "");
+  const path = prefix + "/" + [settings.bucket, ...key.split("/").filter(Boolean)].map(encode).join("/");
   const stamp = now.toISOString().replace(/[-:]|\.\d{3}/g, "");
   const day = stamp.slice(0, 8);
   const scope = day + "/" + settings.region + "/s3/aws4_request";
