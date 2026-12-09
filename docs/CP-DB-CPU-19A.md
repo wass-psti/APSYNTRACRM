@@ -32,3 +32,12 @@ The implementation addresses the database cost of each stale request while stren
 ## Release note
 
 The Supabase migration is a narrow replacement of the existing attendance mutation function. The Cloudflare Worker still requires the normal Wrangler production release and a fresh hosted asset comparison. Desktop Commander currently reports no connected devices, so that final MacBook-controlled deployment step remains separate from the GitHub merge and database migration.
+
+
+## Current-main integration and cache correction
+
+The implementation is integrated with the latest public `main` history, preserving the intervening Chatroom and Project Leads changes. The candidate migration is listed in `supabase/migration-source-manifest.json` and in the historical M45 replay context's `unapplied_repository_versions`; the captured production ledger and schema fingerprints are not rewritten.
+
+The attendance admin RPCs `timetracker_attendance_admin_mutate` and `timetracker_attendance_admin_clock_out` are also classified as board mutations. Failed revision conflicts therefore preserve existing board caches; successful commits invalidate only the affected board. Regression coverage verifies both paths.
+
+The normal production Worker release remains governed by the existing main-only GitHub Actions workflow, exact release-intent check, Wrangler preflight, hosted asset verification and rollback path.

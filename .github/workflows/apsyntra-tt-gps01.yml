@@ -13,6 +13,9 @@ on:
       - "scripts/cp-tt-attendance-stale-prelock.sh"
       - "frontend/time-tracker-native.js"
       - "frontend/app.js"
+      - "frontend/data.js"
+      - "frontend/tests/board-cache-channel.test.mjs"
+      - "frontend/tests/board-session-cache.test.mjs"
       - "frontend/tests/time-tracker-admin-client.test.mjs"
       - "frontend/tests/time-tracker-admin-migration.test.mjs"
       - "index.html"
@@ -33,6 +36,9 @@ on:
       - "scripts/cp-tt-attendance-stale-prelock.sh"
       - "frontend/time-tracker-native.js"
       - "frontend/app.js"
+      - "frontend/data.js"
+      - "frontend/tests/board-cache-channel.test.mjs"
+      - "frontend/tests/board-session-cache.test.mjs"
       - "frontend/tests/time-tracker-admin-client.test.mjs"
       - "frontend/tests/time-tracker-admin-migration.test.mjs"
       - "index.html"
@@ -92,5 +98,6 @@ jobs:
           bash scripts/cp-tt-attendance-stale-prelock.sh
           node --check frontend/time-tracker-native.js
           node --check frontend/app.js
-          node --test frontend/tests/time-tracker-admin-client.test.mjs frontend/tests/time-tracker-admin-migration.test.mjs
+          node --check frontend/data.js
+          node --test frontend/tests/time-tracker-admin-client.test.mjs frontend/tests/time-tracker-admin-migration.test.mjs frontend/tests/board-cache-channel.test.mjs frontend/tests/board-session-cache.test.mjs
           node scripts/verify-migration-source-manifest.mjs

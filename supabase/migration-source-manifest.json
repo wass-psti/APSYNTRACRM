@@ -3094,6 +3094,27 @@
       "file": "20261209060152_cp_pl_pde_01h_uat_2c5b_engineering_lifecycle.sql",
       "bytes": 20660,
       "sha256": "9a849255a764dba08dbcfc276f3c375a3fdead7a51f29e5f23c40b74a2f4c9bf"
+    },
+    {
+      "version": "20261209071044",
+      "name": "cp_chatroom_01g_voice_calls",
+      "file": "20261209071044_cp_chatroom_01g_voice_calls.sql",
+      "bytes": 13545,
+      "sha256": "baa5156ec205ed5ec96975a2f6a7ce72cc7996785feafb42687c03628b6e4180"
+    },
+    {
+      "version": "20261209071108",
+      "name": "cp_chatroom_01g_voice_signaling",
+      "file": "20261209071108_cp_chatroom_01g_voice_signaling.sql",
+      "bytes": 7496,
+      "sha256": "368822e2fb31827d4d9f29a9e30e82151cfb1ba2a87f43c41d060c8c3040b099"
+    },
+    {
+      "version": "20261209072939",
+      "name": "cp_pl_pde_01h_uat_2c6a_boq_read",
+      "file": "20261209072939_cp_pl_pde_01h_uat_2c6a_boq_read.sql",
+      "bytes": 16297,
+      "sha256": "34567d86baf6a8af96137d4ee48fe024ddf7d481c73435b59cdb66567c645636"
     }
   ],
   "applied_only": [
