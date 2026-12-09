@@ -138,13 +138,16 @@ test('successful scoped mutation invalidates only its board, preserving other bo
  await api.boardCached(boardId,scope);
  assert.equal(calls.filter(c=>c.path.endsWith('/wm_get_board_shell')).length,3);
 });
-test('denied known mutations do not evict authorized board cache',async()=>{
+test('denied known board mutations preserve cached snapshots, including attendance administration',async()=>{
+ const deniedNames=['wm_board_group_cas','timetracker_attendance_admin_mutate','timetracker_attendance_admin_clock_out'];
  const {api,calls}=fixture({reply:(path)=>{
-  if(path.endsWith('/wm_board_group_cas'))throw Error('permission denied');
+  if(deniedNames.some(name=>path.endsWith('/'+name)))throw Error('permission denied');
   return board;
  }});
  await api.boardCached(boardId,scope);
- await assert.rejects(()=>api.rpc('wm_board_group_cas',{p_board_id:boardId}),/denied/);
+ for(const name of deniedNames){
+  await assert.rejects(()=>api.rpc(name,{p_board_id:boardId}),/denied/);
+ }
  await api.boardCached(boardId,scope);
  assert.equal(calls.filter(c=>c.path.endsWith('/wm_get_board_shell')).length,1);
 });

@@ -123,7 +123,10 @@ test('all reviewed board and module write RPCs publish cross-window invalidation
   'wm_ws01_select','huly_sb06_transact','mrh_board_item_tasks_write','mrh_create_material_atomic',
   'mrh_sourcing_sensitive_write','fueltrack_v3_submit','fueltrack_v3_decide',
   'fueltrack_v3_mark_refueled','fueltrack_v3_complete','fueltrack_v3_attach_receipt',
-  'timetracker_attendance_commit_v2','timetracker_ot_submit','timetracker_ot_decide',
+  'timetracker_attendance_commit_v2',
+  'timetracker_attendance_admin_mutate',
+  'timetracker_attendance_admin_clock_out',
+  'timetracker_ot_submit','timetracker_ot_decide',
   'tl03_document_commit','tl03_document_decide','tl03_document_operate','tl03_document_review',
   'tl03_document_submit','tl03_document_save','tl03_document_status_update',
   'tl03_record_review_stage','tl03_attachment_finish','tl03_attachment_prepare',
@@ -241,7 +244,7 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  };
  const reads=new Set(names('BOARD_READ_RPC'));
  const writes=names('BOARD_MUTATION_RPC');
- assert.equal(writes.length,81); // Native TalkBox archive, subtask removal and attachment registration invalidate cached reads.
+ assert.equal(writes.length,83); // Native TalkBox archive, subtask removal and attachment registration invalidate cached reads.
  for(const name of ['toolbox_issues_create_issue','toolbox_issues_update_issue','toolbox_issues_add_update','toolbox_issues_create_subitem','toolbox_issues_update_subitem',
   'toolbox_issues_archive_issue','toolbox_issues_delete_subitem',
   'toolbox_issues_register_attachment',
