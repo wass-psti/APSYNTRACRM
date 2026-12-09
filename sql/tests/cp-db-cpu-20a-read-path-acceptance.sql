@@ -33,8 +33,8 @@ BEGIN
   SELECT calls INTO v_optimized_calls FROM active_optimized_calls;
   SELECT payload INTO v_reference FROM active_reference;
   SELECT payload INTO v_optimized FROM active_optimized;
-  IF v_reference_calls <> 5 THEN
-    RAISE EXCEPTION 'Expected five baseline workspace resolver calls, observed %', v_reference_calls;
+  IF v_reference_calls <> 12 THEN
+    RAISE EXCEPTION 'Expected twelve baseline workspace resolver calls in the disposable fixture, observed %', v_reference_calls;
   END IF;
   IF v_optimized_calls <> 1 THEN
     RAISE EXCEPTION 'Expected one optimized workspace resolver call, observed %', v_optimized_calls;

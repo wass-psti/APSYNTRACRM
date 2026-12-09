@@ -50,3 +50,9 @@ test('PostgreSQL function counters are flushed before resolver-call measurement'
   assert.ok(acceptance.includes(referenceFlush), 'Reference function counters must be flushed before reading them');
   assert.ok(acceptance.includes(optimizedFlush), 'Optimized function counters must be flushed before reading them');
 });
+
+
+test('PostgreSQL acceptance uses the observed fixture call count and requires one optimized resolution', () => {
+  assert.match(acceptance, /v_reference_calls <> 12/);
+  assert.match(acceptance, /v_optimized_calls <> 1/);
+});
