@@ -41,6 +41,7 @@ export class CallController {
   private disconnectedAt = 0;
 
   constructor(options: Options) { this.options = options; }
+  get endpointId() { return this.options.service.endpointId; }
   private get service() { return this.options.service; }
   private current(generation = this.generation) {
     return !this.disposed && generation === this.generation && (this.options.isCurrent?.() ?? true);
