@@ -22,8 +22,12 @@ permissions:
   contents: read
 jobs:
   document-lifecycle:
+    strategy:
+      fail-fast: false
+      matrix:
+        storage: [rustfs, supabase]
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     services:
       postgres:
         image: postgres:17.6
@@ -67,10 +71,18 @@ jobs:
         run: |
           bash supabase/tests/project-leads/start-document-services.sh
           if ! command -v pdftotext >/dev/null; then sudo apt-get update && sudo apt-get install -y poppler-utils; fi
-      - name: Qualify binary lifecycle
+      - name: Verify exact storage signatures
+        run: node --experimental-strip-types --test services/project-leads-documents/storage-prefix.test.mjs
+      - name: Qualify binary lifecycle (RustFS)
+        if: matrix.storage == 'rustfs'
         env:
           CONTAINER: ${{ job.services.postgres.id }}
         run: node --experimental-strip-types --test services/project-leads-documents/gateway.test.mjs services/project-leads-documents/journal.test.mjs supabase/tests/project-leads/document-lifecycle.test.mjs
+      - name: Qualify binary lifecycle (Supabase Storage)
+        if: matrix.storage == 'supabase'
+        env:
+          CONTAINER: ${{ job.services.postgres.id }}
+        run: bash services/project-leads-documents/qualify-supabase-storage.sh
       - name: Remove disposable services
         if: always()
         run: docker rm -fv plpde-ci-s3 plpde-ci-scanner 2>/dev/null || true
