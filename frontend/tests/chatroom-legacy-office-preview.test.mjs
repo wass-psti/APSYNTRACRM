@@ -67,7 +67,7 @@ test("network failure retains original-download fallback",async()=>{
   await assert.rejects(requestLegacyOfficePreview(auth(),media,signal(),async()=>{throw new TypeError("network");}),/compatible local/);
 });
 test("modern Office, PDF, text and image classification remains unchanged; generic RTF uses local content review",()=>{
-  for (const [name,contentType,kind] of [["sample.docx","application/octet-stream","office"],["sample.pdf","application/pdf","pdf"],["sample.txt","text/plain","text"],["sample.png","image/png","image"],["sample.rtf","text/plain","office"]]) {
+  for (const [name,contentType,kind] of [["sample.docx","application/octet-stream","office"],["sample.pdf","application/pdf","pdf"],["sample.txt","text/plain","text"],["sample.png","image/png","image"],["sample.rtf","text/plain","office"],["sample.doc","application/octet-stream","office"],["sample.xls","application/octet-stream","office"],["sample.ppt","application/octet-stream","office"]]) {
     assert.equal(attachmentPreviewFormat({name,contentType,kind:"file"}).kind,kind);
   }
 });
