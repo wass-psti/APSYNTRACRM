@@ -71,23 +71,9 @@ for (const record of records) {
 let pairedVersions = 0;
 for (const [version, group] of versionGroups) {
   const pair = pairByVersion.get(version);
+
   if (group.length === 1) {
-    if (!pair) continue;
-    // A separately timestamped applied-only duplicate must have an identical
-    // registered canonical forward source. Both file hashes were checked above.
-    const archive = group[0];
-    assert.equal(archive.kind, 'applied-only', 'Cross-version mapping must originate from an applied-only archive: ' + version);
-    const canonical = replayable.find(record => record.kind === 'forward' && record.entry.file === pair.replayable_file)?.entry;
-    assert.ok(canonical, 'Cross-version mapping requires a registered forward source: ' + version);
-    assert.notEqual(canonical.version, version);
-    assert.equal(pair.name, archive.entry.name);
-    assert.equal(pair.name, canonical.name);
-    assert.equal(pair.applied_only_file, archive.entry.file);
-    assert.equal(pair.applied_only_sha256, archive.entry.sha256);
-    assert.equal(pair.replayable_sha256, canonical.sha256);
-    assert.equal(archive.entry.sha256, canonical.sha256, 'Cross-version source must be byte-identical: ' + version);
-    assert.equal(archive.entry.bytes, canonical.bytes);
-    pairedVersions++;
+    assert.equal(pair, undefined, 'Compatibility pair requires a same-version replayable source: ' + version);
     continue;
   }
 
@@ -97,6 +83,7 @@ for (const [version, group] of versionGroups) {
   assert.ok(replayableEntry, 'Paired version must have one replayable forward source: ' + version);
   assert.ok(appliedOnlyEntry, 'Paired version must have one applied-only archive: ' + version);
   assert.ok(pair, 'Duplicate version requires explicit compatibility metadata: ' + version);
+  assert.equal(pair.version, version);
   assert.equal(pair.name, replayableEntry.name);
   assert.equal(pair.name, appliedOnlyEntry.name);
   assert.equal(pair.replayable_file, replayableEntry.file);
@@ -105,7 +92,6 @@ for (const [version, group] of versionGroups) {
   assert.equal(pair.applied_only_sha256, appliedOnlyEntry.sha256);
   pairedVersions++;
 }
-
 assert.equal(pairByVersion.size, pairedVersions, 'Every compatibility pair must correspond to one verified source mapping');
 const replayVersions = replayable.map(record => record.entry.version);
 assert.equal(new Set(replayVersions).size, replayVersions.length, 'Replayable migration versions must remain unique');
