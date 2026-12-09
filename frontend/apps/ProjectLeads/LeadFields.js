@@ -12,7 +12,7 @@ export function initialLeadFields(lead){
 }
 export function cleanLeadFields(fields){return Object.fromEntries(Object.entries(fields).map(([key,value])=>[key,value===""?null:value]));}
 export function TextField({label,value,onChange,required=false,disabled=false,type="text",maxLength}){
- const props={value:value??"",required,disabled,maxLength,onChange:event=>onChange(event.target.value)};
+ const props={"aria-label":label,value:value??"",required,disabled,maxLength,onChange:event=>onChange(event.target.value)};
  return h("label",{className:"pl-detail-field"},label,type==="textarea"?h("textarea",{...props,rows:3}):h("input",{...props,type}));
 }
 export function SelectField({label,value,onChange,options,required=false,disabled=false,placeholder="Select…"}){
