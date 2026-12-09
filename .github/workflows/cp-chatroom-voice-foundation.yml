@@ -4,6 +4,10 @@ on:
     paths:
       - 'scripts/cp-chatroom-01g-webrtc-browser.mjs'
       - 'scripts/cp-chatroom-01g-peer-browser.mjs'
+      - 'scripts/cp-chatroom-01g-signed-browser.mjs'
+      - 'frontend/apps/Chatroom/ui/ChatroomApp.ts'
+      - 'frontend/apps/Chatroom/ui/media-ui.ts'
+      - 'frontend/data.js'
       - '.github/workflows/cp-chatroom-voice-foundation.yml'
       - 'frontend/apps/Chatroom/ui/calls/**'
       - 'frontend/tests/chatroom-call*.test.mjs'
@@ -34,7 +38,7 @@ jobs:
       - name: Typecheck and qualify calling service
         run: |
           npm run typecheck
-          node --experimental-strip-types --test frontend/tests/chatroom-call-service.test.mjs
+          node --experimental-strip-types --test frontend/tests/chatroom-call*.test.mjs
       - name: Qualify actual peer adapter and cancellation
         run: node scripts/cp-chatroom-01g-peer-browser.mjs
 
@@ -91,3 +95,67 @@ jobs:
           node-version: '22'
       - name: Verify existing signed transport and call-event isolation
         run: node --test frontend/tests/platform-sync.test.mjs
+
+  signed-calling:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SUPABASE_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+        with:
+          version: '2.121.0'
+      - name: Prepare locked application assets
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build:chatroom-react
+          npm run typecheck
+          npx playwright install --with-deps chromium
+      - name: Initialize isolated Auth, PostgREST and Realtime
+        run: |
+          set -euo pipefail
+          workdir="$RUNNER_TEMP/cp-chatroom-01g-signed"
+          mkdir -p "$workdir"
+          cd "$workdir"
+          supabase init
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path("supabase/config.toml")
+          text=p.read_text()
+          text,count=re.subn(r"(?m)^enable_confirmations\s*=\s*true\s*$","enable_confirmations = false",text)
+          p.write_text(text)
+          PY
+          echo "SUPABASE_WORKDIR=$workdir" >> "$GITHUB_ENV"
+          supabase start --exclude functions,studio,mail,analytics,pooler > "$RUNNER_TEMP/chatroom-01g-start.log" 2>&1
+          supabase status -o env > "$RUNNER_TEMP/chatroom-01g.env"
+          set -a
+          source "$RUNNER_TEMP/chatroom-01g.env"
+          set +a
+          test "$API_URL" = "http://127.0.0.1:54321"
+          PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-${ANON_KEY:-}}"
+          test -n "$PUBLISHABLE_KEY"
+          echo "::add-mask::$PUBLISHABLE_KEY"
+          echo "API_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "PUBLISHABLE_KEY=$PUBLISHABLE_KEY" >> "$GITHUB_ENV"
+      - name: Replay exact inactive candidates in disposable stack
+        run: |
+          set -euo pipefail
+          db="$(docker ps --format '{{.ID}} {{.Names}}' | awk '$2 ~ /^supabase_db_/ {print $1; exit}')"
+          test -n "$db"
+          docker exec "$db" psql -X -U supabase_admin -d postgres -Atqc "SELECT current_user, rolsuper FROM pg_roles WHERE rolname=current_user" | grep -Fx 'supabase_admin|t'
+          for f in sql/tests/cp-chatroom-01g-signed-fixture.sql supabase/migrations/20261207110000_cp_chatroom_01b_persistent_messaging.sql supabase/migrations/20261207150000_cp_chatroom_01c_management.sql supabase/migration-candidates/cp-chatroom-01g-voice-calls.sql supabase/migration-candidates/cp-chatroom-01g-voice-signaling.sql; do
+            docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < "$f"
+          done
+          docker exec "$db" psql -X -U supabase_admin -d postgres -c "NOTIFY pgrst, 'reload schema';"
+      - name: Actual two-account authenticated call interface
+        run: node scripts/cp-chatroom-01g-signed-browser.mjs
+      - name: Stop disposable stack
+        if: always() && env.SUPABASE_WORKDIR != ''
+        run: supabase stop --no-backup --workdir "$SUPABASE_WORKDIR"
