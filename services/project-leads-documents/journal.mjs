@@ -3,7 +3,7 @@ import {resolve,isAbsolute,join} from "node:path";
 import {randomUUID,createHash} from "node:crypto";
 
 const keyPattern=/^library_client\/[0-9a-f-]{36}\/[0-9a-f-]{36}$/;
-const reasons=new Set(["upload-pending","storage-cleanup-failed","commit-outcome-unknown"]);
+const reasons=new Set(["upload-pending","storage-cleanup-failed","commit-outcome-unknown","put-outcome-unknown"]);
 function validate(key){if(typeof key!=="string"||!keyPattern.test(key))throw Error("Invalid document journal key.");}
 const filename=key=>createHash("sha256").update(key).digest("hex")+".json";
 async function syncDirectory(path){const handle=await open(path,"r");try{await handle.sync();}finally{await handle.close();}}
