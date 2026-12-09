@@ -101,6 +101,8 @@ jobs:
         run: node --test frontend/tests/intracom-native-repository.test.mjs frontend/tests/intracom-command-recovery.test.mjs frontend/tests/intracom-ui-05a.test.mjs
       - name: Build self-contained production React host
         run: npm run build:intracom-react
+      - name: Verify committed React host matches the source build
+        run: git diff --exit-code -- frontend/apps/Intracom/ui/generated/intracom-react-host.js frontend/apps/Intracom/ui/generated/intracom-react-host.css
       - name: Upload production React host bundle
         uses: actions/upload-artifact@v4
         with:
