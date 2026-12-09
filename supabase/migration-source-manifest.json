@@ -3101,6 +3101,13 @@
       "file": "20261209071108_cp_chatroom_01g_voice_signaling.sql",
       "bytes": 7496,
       "sha256": "368822e2fb31827d4d9f29a9e30e82151cfb1ba2a87f43c41d060c8c3040b099"
+    },
+    {
+      "version": "20261209072939",
+      "name": "cp_pl_pde_01h_uat_2c6a_boq_read",
+      "file": "20261209072939_cp_pl_pde_01h_uat_2c6a_boq_read.sql",
+      "bytes": 16297,
+      "sha256": "34567d86baf6a8af96137d4ee48fe024ddf7d481c73435b59cdb66567c645636"
     }
   ],
   "applied_only": [
