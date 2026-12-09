@@ -24,7 +24,7 @@ Recover a command whose database transaction committed but whose HTTP response d
 | M1        | Signed receipt RPC                   | Same advisory lock as submit; own-actor scope; current session and thread visibility; anon and direct table access denied                 |
 | M2        | Repository adapter                   | Validates contract, workspace, request ID, thread ID and acknowledgement                                                                  |
 | M3        | Opaque browser recovery store        | Stores only request UUIDs; workspace/user scoped; storage errors degrade safely                                                           |
-| M4        | Native portal recovery               | Reload and browser-closure recovery; committed command opens the original thread; missing receipt is safe to re-enter; unresolved receipt preserves navigation but blocks new mutations                     |
+| M4        | Native portal recovery               | Reload and browser-closure recovery; committed command opens the original thread; missing receipt is safe to re-enter; unresolved receipt preserves navigation but blocks new mutations; authentication/visibility errors retain the pending ID until definitive reconciliation                     |
 | M5        | SQL acceptance                       | Found/missing receipt, actor isolation, revoked session, revoked HR visibility, RPC grants, and receipt lookup waiting on the submit lock |
 | M6        | GoTrue/Chromium acceptance           | Two independent signed users; simulated response loss after commit; page reload recovers the same request; exactly one thread             |
 | M7        | Regression and responsive acceptance | Existing native lifecycle, desktop/tablet/mobile, light/dark, no browser errors                                                           |
@@ -38,6 +38,7 @@ Recover a command whose database transaction committed but whose HTTP response d
 - No change to the existing `INTRACOM_NATIVE_ENABLED=true` state established by CP-INTRACOM-NATIVE-01A.1.
 - No synthetic fallback is introduced in native mode.
 - An unresolved receipt never permits a new mutation with a different request ID; ordinary reads and navigation remain available.
+- Only a successful `found: false` receipt response clears an unresolved ID. Authentication, visibility and transport errors retain it for a later retry.
 - No gradient descent, model training, fine-tuning, or parameter-update process is introduced.
 
 ## Verification evidence

@@ -73,3 +73,6 @@ CP-INTRACOM-UI-05A itself was frontend-only and did not register SQL candidates,
 ## CP-INTRACOM-NATIVE-01B — unresolved command recovery
 
 The browser stores only opaque request UUIDs for commands whose outcome may be ambiguous. If the receipt RPC is unavailable, the native portal retains those identifiers and continues to allow ordinary reads and navigation, but blocks new mutations until the earlier command can be confirmed. This prevents a second request UUID from creating a duplicate command after a full page reload. Once the signed receipt lookup confirms either a committed acknowledgement or a definitive missing receipt, normal mutations resume. The command envelope and discussion content are never stored in browser storage.
+
+
+A failed receipt lookup caused by session expiry, changed workspace context, revoked visibility, or a transient transport failure is not evidence that the original command did not commit. The portal therefore retains the request UUID, keeps ordinary navigation available, and blocks new mutations until a later signed lookup returns either the committed acknowledgement or a definitive missing receipt.

@@ -641,18 +641,16 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
           receiptEndpointUnavailable = true;
           continue;
         }
+        unresolved += 1;
         if (["42501", "28000", "P0002"].includes(code)) {
-          recoveryStore.clear(requestId);
           setNotice(
-            "A previous submission is no longer available to this account.",
+            "A previous submission could not be confirmed with the current session or access. Select Refresh after restoring access before submitting another command.",
           );
-        } else {
-          unresolved += 1;
         }
       }
     }
 
-    setRecoveryPending(unresolved > 0);
+    setRecoveryPending(false);
     if (unresolved > 0) {
       setNotice(
         "A previous submission could not be confirmed. Select Refresh to retry before starting another command.",
