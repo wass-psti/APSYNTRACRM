@@ -172,6 +172,14 @@ const salesAnnouncements=await s.loadAnnouncements({status:'published'});
 const salesNotice=salesAnnouncements.items.find(item=>item.id===announcement06aId);
 assert.equal(salesNotice.readCount,1);assert.equal(salesNotice.acknowledgementCount,1);
 assert.ok((await readOnlyRepository.loadAnnouncements({status:'published'})).items.some(item=>item.id===announcement06aId));
+const readOnlyAnnouncement06a=await readOnlyRepository.submitAnnouncement({action:'create',record:{
+ title:'06A Existing member access fixture',body:'No new department role is required for the company hub.'
+}});
+assert.equal(readOnlyAnnouncement06a.status,'published');
+const readOnlyTemplate06a=await readOnlyRepository.submitOnboarding('template-create',{
+ title:'06A Existing member template fixture',description:'Feature access uses the current signed workspace session.'
+});
+assert.ok(readOnlyTemplate06a.result.templateId);
 const draft06a=await s.submitAnnouncement({action:'create',record:{
  title:'06A Draft Fixture',body:'A draft remains separate from published notices.',status:'draft'
 }});
