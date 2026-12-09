@@ -199,6 +199,10 @@ test("production Chatroom shell uses the real CRM directory and contains no prev
   );
   assert.match(appSource, /loadChatroomDirectory/);
   assert.match(markup, /Contacts/);
+  assert.match(markup, /Stories/);
+  assert.doesNotMatch(markup, /aria-label="Calls"|Start voice call|Voice call controls/);
+  assert.doesNotMatch(appSource, /CallController|RTCPeerConnection|callController|callView|voiceDisabled/);
+  assert.match(appSource, /MediaComposer/);
 });
 
 test("active directory uses exact account identities, including same-name contacts without DDA links", async () => {

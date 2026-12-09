@@ -398,7 +398,7 @@ test('Chatroom handles production v2 binary JSON message and receipt invalidatio
  x.ctl.stop();
 });
 
-test('Chatroom call hints reuse the signed user topic and never carry media or message invalidations',async()=>{
+test('Retired Chatroom call hints are ignored while messaging continues',async()=>{
  const x=fake(),received=[];
  x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1]});
  const dispose=x.ctl.subscribePrivateTopic('chatroom:user:'+uid,event=>received.push(event),{userId:uid,workspaceId:wid});
@@ -409,20 +409,19 @@ test('Chatroom call hints reuse the signed user topic and never carry media or m
  const signal={call_id:id(7),kind:'call-signal'};
  socket.emit([null,null,topic,'broadcast',{event:'chatroom-call',payload:{...state,sdp:'not trusted',conversation_id:b2}}]);
  socket.onmessage?.({data:chatroomBinaryFrame(topic,'chatroom-call',{...signal,sdp:'not trusted'})});
- assert.deepEqual(received,[state,signal]);
- assert.ok(received.every(Object.isFrozen));
+ assert.deepEqual(received,[]);
  for(const bad of [{call_id:'bad',kind:'call-state'},{call_id:id(7),kind:'message'},{conversation_id:b2,kind:'call-state'}]){
   socket.onmessage?.({data:chatroomBinaryFrame(topic,'chatroom-call',bad)});
  }
  socket.onmessage?.({data:chatroomBinaryFrame('realtime:chatroom:user:'+id(9),'chatroom-call',state)});
  socket.onmessage?.({data:chatroomBinaryFrame(topic,'chatroom-change',state)});
- assert.equal(received.length,2);
+ assert.equal(received.length,0);
  const message={conversation_id:b2,kind:'message',sequence:4};
  socket.onmessage?.({data:chatroomBinaryFrame(topic,'chatroom-change',message)});
- assert.deepEqual(received,[state,signal,message]);
+ assert.deepEqual(received,[message]);
  const n=x.invalidations.length;await x.flush(250);assert.equal(x.invalidations.length,n);
  dispose();
  socket.onmessage?.({data:chatroomBinaryFrame(topic,'chatroom-call',state)});
- assert.equal(received.length,3);
+ assert.equal(received.length,1);
  x.ctl.stop();
 });

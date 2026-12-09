@@ -1323,29 +1323,3 @@ html[data-aps-monday-theme="dark"] .chatroom-avatar {
     max-height: 94dvh;
   }
 }
-
-/* Compact non-modal call controls; messaging and attachments remain accessible. */
-.chatroom-call-panel {
-  position: absolute;
-  z-index: 5;
-  top: 76px;
-  right: 12px;
-  width: min(320px, calc(100% - 24px));
-  padding: 12px;
-  border: 1px solid var(--chatroom-line);
-  border-radius: 12px;
-  background: var(--chatroom-panel);
-  color: var(--chatroom-ink);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
-}
-.chatroom-call-panel p {
-  margin: 6px 0;
-}
-.chatroom-call-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.chatroom-call-panel audio {
-  display: none;
-}
