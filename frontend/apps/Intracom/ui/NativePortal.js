@@ -21,11 +21,15 @@ import {
   StatusBadge,
   SurfaceCard,
 } from "./components.js";
+import { CompanyAnnouncements } from "./CompanyAnnouncements.js";
+import { GuidedOnboarding } from "./GuidedOnboarding.js";
 import "./portal.css";
 import "../styles.css";
 
 const PAGE_ITEMS = [
   { id: "feed", label: "Discussion Feed", icon: "messages-square" },
+  { id: "announcements", label: "Company Announcements", icon: "bell" },
+  { id: "onboarding", label: "Guided Onboarding", icon: "users" },
   { id: "toolbox", label: "Daily Toolbox", icon: "calendar-days" },
   { id: "departments", label: "Department Workspaces", icon: "building" },
   { id: "new", label: "New Thread", icon: "file-plus" },
@@ -583,6 +587,7 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
   const [toolbox, setToolbox] = useState(null);
   const [reports, setReports] = useState(null);
   const [page, setPage] = useState("feed");
+  const [pageRefresh, setPageRefresh] = useState(0);
   const [feed, setFeed] = useState("All Departments");
   const [filter, setFilter] = useState({ groupOnly: true });
   const [department, setDepartment] = useState("");
@@ -828,6 +833,8 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
       await loadToolboxPage(scope, queue);
     } else if (page === "reports" && nextDirectory?.canReport) {
       await loadReportPage(reportFilter);
+    } else if (page === "announcements" || page === "onboarding") {
+      setPageRefresh((value) => value + 1);
     }
   }
 
@@ -1172,7 +1179,7 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
         description:
           "Find discussions, track active work and keep cross-team actions moving.",
         actions:
-          postingDepartments.length > 0
+          postingDepartments.length > 0 && ["feed", "departments", "detail"].includes(page)
             ? h(
                 Button,
                 { variant: "primary", onClick: () => navigate("new") },
@@ -2419,6 +2426,12 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
   }
 
   function renderPage() {
+    if (page === "announcements") {
+      return h(CompanyAnnouncements, { repository, refreshKey: pageRefresh, onNotice: setNotice });
+    }
+    if (page === "onboarding") {
+      return h(GuidedOnboarding, { repository, people, actor, refreshKey: pageRefresh, onNotice: setNotice });
+    }
     if (page === "feed") return renderFeed();
     if (page === "toolbox") return renderToolbox();
     if (page === "departments") return renderDepartments();
