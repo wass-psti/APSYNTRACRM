@@ -12,7 +12,7 @@ const record={id:recordId,ownerId:`cloud:${employee}`,ownerName:'Test Employee',
   department:'Information Technology',geo:{status:'captured',source:'browser-geolocation',
    latitude:10.3,longitude:123.9,accuracy:35}},clockOut:null};
 
-function setup({role='System Admin',receiptOverride={}}={}){
+function setup({role='System Admin',receiptOverride={},mutationError=null}={}){
  const calls=[];
  const auth={userId:actor,isSignedIn:true,async getVerifiedUser(){return {id:actor};}};
  const api={
@@ -38,14 +38,17 @@ function setup({role='System Admin',receiptOverride={}}={}){
     workspaceId:workspace,boardId:board,revision:4,records:[record],
     directory:[{id:actor,displayName:'Test Admin'},{id:employee,displayName:'Test Employee'}]
    };
-   if(name==='timetracker_attendance_admin_mutate')return {
+   if(name==='timetracker_attendance_admin_mutate'){
+    if(mutationError)throw mutationError;
+    return {
     mode:'COMMITTED',contract:'tt-attendance-admin-1',actorId:actor,
     workspaceId:workspace,boardId:board,action:args.p_action,
     recordIds:args.p_record_ids,changedCount:args.p_action.includes('delete')?0:args.p_record_ids.length,
     deletedCount:args.p_action.includes('delete')?args.p_record_ids.length:0,
     revision:args.p_expected_revision+1,committedAt:'2026-11-16T08:00:00.000Z',
     ...receiptOverride
-   };
+    };
+   }
    throw new Error(`Unexpected RPC ${name}`);
   }
  };
@@ -139,4 +142,42 @@ test('IT Administrator may correct one session’s timestamps but never delete, 
   }),/IT Administrator/);
  }
  assert.equal(calls.filter(x=>x.name==='timetracker_attendance_admin_mutate').length,before);
+});
+
+test('a rejected attendance revision is suppressed locally while a newer revision can proceed',async()=>{
+ const conflict=Object.assign(new Error('Attendance records changed. Refresh the Log before retrying.'),{status:409,code:'TT_ATTENDANCE_REVISION_CONFLICT'});
+ const {client,calls}=setup({mutationError:conflict});
+ const mutate=expectedRevision=>client.mutateAttendanceRecords(board,{
+  action:'edit',recordIds:[recordId],patch:{location:'Local Field Works'},
+  reason:'Verified attendance correction',expectedRevision
+ });
+ const count=()=>calls.filter(call=>call.name==='timetracker_attendance_admin_mutate').length;
+ await assert.rejects(()=>mutate(4),error=>error.status===409&&error.code==='TT_ATTENDANCE_REVISION_CONFLICT');
+ assert.equal(count(),1);
+ await assert.rejects(()=>mutate(4),error=>error.status===409&&error.code==='TT_ATTENDANCE_REVISION_CONFLICT');
+ assert.equal(count(),1,'same rejected revision must not reach another RPC');
+ await assert.rejects(()=>mutate(3),error=>error.status===409&&error.code==='TT_ATTENDANCE_REVISION_CONFLICT');
+ assert.equal(count(),1,'older rejected revision must not reach another RPC');
+ await assert.rejects(()=>mutate(5),error=>error.status===409&&error.code==='TT_ATTENDANCE_REVISION_CONFLICT');
+ assert.equal(count(),2,'newer revision remains eligible for server validation');
+});
+
+test('unrelated HTTP 409 errors do not suppress attendance revisions',async()=>{
+ const conflict=Object.assign(new Error('Board page invalidated'),{status:409,code:'BOARD_PAGE_INVALIDATED'});
+ const {client,calls}=setup({mutationError:conflict});
+ const mutate=()=>client.mutateAttendanceRecords(board,{
+  action:'edit',recordIds:[recordId],patch:{location:'Local Field Works'},
+  reason:'Verified attendance correction',expectedRevision:4
+ });
+ await assert.rejects(mutate,error=>error.code==='BOARD_PAGE_INVALIDATED');
+ await assert.rejects(mutate,error=>error.code==='BOARD_PAGE_INVALIDATED');
+ assert.equal(calls.filter(call=>call.name==='timetracker_attendance_admin_mutate').length,2);
+});
+
+test('the rejected attendance revision guard is bounded to 64 boards',()=>{
+ const {client}=setup();
+ for(let index=0;index<70;index++)client.rememberRejectedAttendanceRevision('board-'+index,index+1);
+ assert.equal(client.attendanceRevisionFloor.size,64);
+ assert.equal(client.attendanceRevisionFloor.has('board-0'),false);
+ assert.equal(client.attendanceRevisionFloor.has('board-69'),true);
 });
