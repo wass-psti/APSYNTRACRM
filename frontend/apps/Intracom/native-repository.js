@@ -3,6 +3,8 @@
 import {WORK_MANAGEMENT_WORKSPACE_ID,isWorkspaceId} from '../../workspace-identity.js';
 
 const actions=new Set(['create','edit','reply','hide-reply','update','transfer','request-close','close','request-reopen','reopen','pin']);
+const announcementActions=new Set(['create','edit','publish','archive','restore','pin']);
+const onboardingActions=new Set(['template-create','template-update','template-archive','step-create','step-update','step-archive','assign','complete','reopen-step','cancel-assignment']);
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 function requireValue(condition,message){if(!condition)throw new Error(message);}
 
@@ -75,6 +77,63 @@ export function createIntracomRepository({auth,api,workspaceId}={}){
       }else{
         requireValue(value.response===null,'Invalid missing INTRACOM command receipt response.');
       }
+      return value;
+    },
+    async loadAnnouncements({status='all',limit=50,offset=0}={}){
+      requireValue(['all','draft','published','archived'].includes(status)&&
+        Number.isInteger(limit)&&limit>=1&&limit<=100&&Number.isInteger(offset)&&offset>=0&&offset<=10000,
+        'Invalid announcement filter or page size.');
+      const value=await request('intracom_announcements_v1',{
+        p_status:status,p_limit:limit,p_offset:offset
+      },'intracom-announcements-v1');
+      requireValue(Array.isArray(value.items)&&Number.isSafeInteger(value.total)&&value.total>=0,
+        'Invalid INTRACOM announcement list.');
+      for(const item of value.items){
+        requireValue(isWorkspaceId(item.id)&&Number.isSafeInteger(item.version)&&item.version>0&&
+          typeof item.title==='string'&&typeof item.body==='string'&&
+          ['draft','published','archived'].includes(item.status),
+          'Invalid INTRACOM announcement record.');
+      }
+      return value;
+    },
+    async submitAnnouncement({announcementId=null,expectedVersion=null,action,record={}}={}){
+      requireValue(announcementActions.has(action)&&object(record),'Invalid announcement command.');
+      const creating=action==='create';
+      requireValue(creating ? announcementId===null&&expectedVersion===null :
+        isWorkspaceId(announcementId)&&Number.isSafeInteger(expectedVersion)&&expectedVersion>=1,
+        'Invalid announcement version.');
+      const value=await request('intracom_announcement_submit_v1',{
+        p_announcement_id:announcementId,p_expected_version:expectedVersion,
+        p_action:action,p_record:record
+      },'intracom-announcement-command-v1');
+      requireValue(isWorkspaceId(value.announcementId)&&Number.isSafeInteger(value.version)&&value.version>0&&
+        ['draft','published','archived'].includes(value.status)&&typeof value.replayed==='boolean',
+        'INTRACOM server did not acknowledge the announcement command.');
+      return value;
+    },
+    async markAnnouncementRead(announcementId,{acknowledge=false}={}){
+      requireValue(isWorkspaceId(announcementId)&&typeof acknowledge==='boolean',
+        'Invalid announcement read acknowledgement.');
+      const value=await request('intracom_announcement_read_v1',{
+        p_announcement_id:announcementId,p_acknowledge:acknowledge
+      },'intracom-announcement-read-v1');
+      requireValue(value.announcementId===announcementId&&typeof value.readAt==='string'&&
+        (value.acknowledgedAt===null||typeof value.acknowledgedAt==='string'),
+        'Invalid announcement read response.');
+      return value;
+    },
+    async loadOnboarding(){
+      const value=await request('intracom_onboarding_v1',{},'intracom-onboarding-v1');
+      requireValue(Array.isArray(value.templates)&&Array.isArray(value.steps)&&Array.isArray(value.assignments),
+        'Invalid INTRACOM onboarding response.');
+      return value;
+    },
+    async submitOnboarding(action,record={}){
+      requireValue(onboardingActions.has(action)&&object(record),'Invalid onboarding command.');
+      const value=await request('intracom_onboarding_submit_v1',{
+        p_action:action,p_record:record
+      },'intracom-onboarding-command-v1');
+      requireValue(object(value.result),'INTRACOM server did not acknowledge the onboarding command.');
       return value;
     },
     async loadToolbox({departmentId=null,ownerId=null}={}){
