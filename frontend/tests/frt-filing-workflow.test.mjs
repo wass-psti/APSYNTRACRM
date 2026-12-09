@@ -5,7 +5,7 @@ import {createSignedFRTRequest,updateSignedFRTFiling} from '../frt-filing-workfl
 const user='11111111-1111-4111-8111-111111111111';
 const workspace='22222222-2222-4222-8222-222222222222';
 const request='33333333-3333-4333-8333-333333333333';
-const data={title:'New signed FRT request',department:'Operations',fundSource:'Company funds',
+const data={title:'Manual title is ignored',department:'Engineering',fundSource:'Company funds',
  description:'For needed company supplies',requestDate:'2026-11-17',dateNeeded:'2026-11-20',
  recipientName:'Supplier A',recipientAccount:'123456789',category:'Supplies',amount:'1200.25'};
 function fixture({deny=false,wrongContext=false,wrongCompany=false,
@@ -23,7 +23,7 @@ function fixture({deny=false,wrongContext=false,wrongCompany=false,
    if(uncertainCreate)throw Object.assign(Error('Network timeout'),{status:503});
    created=true;
    return missingReceipt?{}:{id:request,workspace_id:workspace,requestor_id:user,
-    title:data.title,filing_status:'NOT_FILED'};
+    title:args.p_payload.title,filing_status:'NOT_FILED'};
   }
   if(name==='frt_board_list_safe'){
    if(readErrorAfterCreate)throw Object.assign(Error('Network unavailable'),{status:503});
@@ -44,7 +44,7 @@ test('new request uses existing signed domain create exactly once and verifies N
  assert.deepEqual(result,{status:'SAVED',requestId:request,filingStatus:'NOT_FILED'});
  const call=f.calls.find(x=>x.name==='frt_create_request');
  assert.deepEqual(call.args,{p_workspace_id:workspace,p_payload:{
-  company:'WASS',title:data.title,department:data.department,
+  company:'WASS',title:'Supplies - WASS - 1,200.25',department:data.department,
   fundSource:data.fundSource,description:data.description,
   requestDate:data.requestDate,dateNeeded:data.dateNeeded,
   recipientName:data.recipientName,recipientAccount:data.recipientAccount,
