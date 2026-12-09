@@ -3080,6 +3080,13 @@
       "file": "20261209051711_cp_pl_pde_01h_uat_2c5a_engineering_foundation.sql",
       "bytes": 14141,
       "sha256": "d4671119abae94e8d6d609381b01817cbdf321a53fc6c67ce02c24a695a140f0"
+    },
+    {
+      "version": "20261209060152",
+      "name": "cp_pl_pde_01h_uat_2c5b_engineering_lifecycle",
+      "file": "20261209060152_cp_pl_pde_01h_uat_2c5b_engineering_lifecycle.sql",
+      "bytes": 20660,
+      "sha256": "9a849255a764dba08dbcfc276f3c375a3fdead7a51f29e5f23c40b74a2f4c9bf"
     }
   ],
   "applied_only": [
