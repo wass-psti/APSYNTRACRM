@@ -1,0 +1,43 @@
+name: CP Chatroom subscription-free WASM qualification
+on:
+  pull_request:
+    paths:
+      - 'scripts/chatroom-office-wasm-qualification/**'
+      - '.github/workflows/cp-chatroom-office-wasm-qualification.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/chatroom-office-wasm-qualification/**'
+      - '.github/workflows/cp-chatroom-office-wasm-qualification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disposable-browser-conversion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install existing locked toolchain
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install Chromium and PDF inspection tools
+        run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y poppler-utils
+      - name: Verify pinned upstream and package assets
+        run: node scripts/chatroom-office-wasm-qualification/prepare.mjs "$RUNNER_TEMP/wasm-static"
+      - name: Validate static Cloudflare packaging without uploading
+        run: |
+          printf '%s\n' '{"name":"chatroom-wasm-disposable","compatibility_date":"2026-11-03","assets":{"directory":"./wasm-static"}}' > "$RUNNER_TEMP/wrangler.wasm.json"
+          env -u CLOUDFLARE_API_TOKEN -u CLOUDFLARE_API_KEY -u CLOUDFLARE_EMAIL -u CLOUDFLARE_ACCOUNT_ID WRANGLER_SEND_METRICS=false npx --yes wrangler@4.166.0 deploy --dry-run --config "$RUNNER_TEMP/wrangler.wasm.json" --outdir "$RUNNER_TEMP/wasm-dry-run"
+      - name: Execute actual browser-only legacy conversion
+        run: node scripts/chatroom-office-wasm-qualification/qualify.mjs "$RUNNER_TEMP/wasm-static" "$RUNNER_TEMP/wasm-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chatroom-wasm-disposable-evidence
+          path: ${{ runner.temp }}/wasm-evidence
+          if-no-files-found: ignore
