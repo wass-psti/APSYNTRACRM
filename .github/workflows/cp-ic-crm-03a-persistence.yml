@@ -66,6 +66,8 @@ jobs:
       PGPASSWORD: fixture-only
     steps:
       - uses: actions/checkout@v4
+      - name: Verify recovered and forward migration source manifest
+        run: node scripts/verify-migration-source-manifest.mjs
       - name: Verify core persistence and directory contracts
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-core-persistence-test.sql
       - name: Verify scoped discussion reads and reporting
@@ -87,8 +89,8 @@ jobs:
         with:
           node-version: "22"
       - run: npm ci --no-audit --no-fund
-      - name: Verify native repository and durable command recovery unit tests
-        run: node --test frontend/tests/intracom-native-repository.test.mjs frontend/tests/intracom-command-recovery.test.mjs
+      - name: Verify native repository, UI contract and durable command recovery unit tests
+        run: node --test frontend/tests/intracom-native-repository.test.mjs frontend/tests/intracom-command-recovery.test.mjs frontend/tests/intracom-ui-05a.test.mjs
       - name: Build self-contained production React host
         run: npm run build:intracom-react
       - name: Verify React host, shared components and responsive themes
