@@ -38,6 +38,7 @@ export class CallController {
   private lastLease = 0;
   private closing = false;
   private abandoned = new Set<string>();
+  private disconnectedAt = 0;
 
   constructor(options: Options) { this.options = options; }
   private get service() { return this.options.service; }
@@ -72,6 +73,7 @@ export class CallController {
     this.acknowledged = false;
     this.pendingConnection = false;
     this.lastLease = 0;
+    this.disconnectedAt = 0;
     this.publish({remote:null,muted:false});
   }
   private schedule() {
@@ -79,7 +81,7 @@ export class CallController {
     const call = this.view.call;
     if (!call || !isActiveCall(call) || !this.current() || this.closing) return;
     // Active calls only: recover missed hints while ringing/negotiating; renew the lease when connected.
-    const delay = call.status === "connected" ? 25000 : 2000;
+    const delay = call.status === "connected" && !this.disconnectedAt ? 25000 : 2000;
     this.timer = setTimeout(() => { this.timer = null; void this.refresh(); }, delay);
   }
 
@@ -99,6 +101,7 @@ export class CallController {
 
   private adopt(call: CallRecord | null) {
     const prior = this.view.call;
+    if (call && prior?.id === call.id && ((!isActiveCall(prior) && isActiveCall(call)) || (prior.status === "connected" && call.status === "accepted") || (prior.status === "accepted" && call.status === "ringing"))) return;
     if (!call || !isActiveCall(call)) {
       if (prior) this.abandoned.delete(prior.id);
       this.release();
@@ -132,7 +135,8 @@ export class CallController {
       const call = prior && isActiveCall(prior) ? await this.service.get(prior.id) : await this.service.active();
       if (!this.current(generation) || this.closing || this.view.busy) return;
       this.adopt(call);
-      if (call?.status === "connected" && this.owns(call) && this.peer && Date.now()-this.lastLease >= 24000) {
+      if (this.disconnectedAt && Date.now()-this.disconnectedAt >= 10000) { void this.finish("fail"); return; }
+      if (call?.status === "connected" && this.owns(call) && this.peer && !this.disconnectedAt && Date.now()-this.lastLease >= 24000) {
         this.lastLease = Date.now();
         const renewed = await this.service.action(call.id,"keepalive");
         if (this.current(generation) && !this.closing && this.view.call?.id === call.id && this.view.call.status === "connected") this.adopt(renewed);
@@ -153,7 +157,7 @@ export class CallController {
     if (!this.current() || !this.view.available || this.view.busy || this.closing ||
         (this.view.call && isActiveCall(this.view.call)) || this.options.microphoneBusy?.()) return;
     this.publish({busy:true,error:""});
-    const generation = this.generation;
+    const generation = ++this.generation;
     const requestId = crypto.randomUUID();
     try {
       const call = await this.service.start(conversationId,requestId);
@@ -170,7 +174,7 @@ export class CallController {
     if (!call || call.status !== "ringing" || this.caller(call) || this.view.busy || this.closing ||
         !this.current() || this.options.microphoneBusy?.()) return;
     this.publish({busy:true,error:""});
-    const generation = this.generation;
+    const generation = ++this.generation;
     try {
       const accepted = await this.service.action(call.id,"accept");
       if (this.current(generation)) this.adopt(accepted);
@@ -190,7 +194,8 @@ export class CallController {
       onRemote: remote => {if (this.current(generation) && !this.closing) this.publish({remote});},
       onState: state => {
         if (!this.current(generation) || this.closing) return;
-        if (state === "connected") {this.pendingConnection = true; void this.acknowledge();}
+        if (state === "connected") {this.disconnectedAt = 0;this.pendingConnection = true; void this.acknowledge();this.schedule();}
+        else if (state === "disconnected") {this.disconnectedAt ||= Date.now();this.schedule();}
         else if (state === "failed" || state === "closed") void this.finish("fail");
       },
     });
