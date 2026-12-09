@@ -3075,6 +3075,13 @@
       "sha256": "83e304d5b2852eb11f80059c180499c45c5349dcc9ec681eea2d5392d2dd354e"
     },
     {
+      "version": "20261209040000",
+      "name": "cp_db_cpu_19a_attendance_revision_conflict_prelock",
+      "file": "supabase/migrations/20261209040000_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql",
+      "bytes": 5208,
+      "sha256": "3748fee815c382163821926cfe601e559773cbea0133b2fbe8a4fa79303729ca"
+    },
+    {
       "version": "20261209051711",
       "name": "cp_pl_pde_01h_uat_2c5a_engineering_foundation",
       "file": "20261209051711_cp_pl_pde_01h_uat_2c5a_engineering_foundation.sql",
