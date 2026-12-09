@@ -183,7 +183,9 @@ BEGIN
               WHERE ar.workspace_id=a.workspace_id AND ar.announcement_id=a.id),
             'acknowledgementCount',(SELECT count(*) FROM intracom.announcement_read ar
               WHERE ar.workspace_id=a.workspace_id AND ar.announcement_id=a.id
-                AND ar.acknowledged_at IS NOT NULL)
+                AND ar.acknowledged_at IS NOT NULL),
+            'historyCount',(SELECT count(*) FROM intracom.announcement_event ev
+              WHERE ev.workspace_id=a.workspace_id AND ev.announcement_id=a.id)
           ) AS item
         FROM intracom.announcement a
         LEFT JOIN intracom.announcement_read r
