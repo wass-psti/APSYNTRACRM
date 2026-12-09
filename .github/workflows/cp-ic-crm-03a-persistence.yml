@@ -3,9 +3,13 @@ name: INTRACOM disposable persistence contract
 # The shared frontend workflow also validates this workflow definition on the same candidate revision.
 on:
   push:
-    branches: [main, cp-intracom-native-01b4-migration-compatibility-20261209, cp-intracom-native-01b-mainline-20261208, cp-intracom-native-01a1-ordinary-posting-activation-20261208, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc, cp-intracom-ui-01-react-foundation, cp-intracom-ui-01b-production-react-bundle, cp-intracom-ui-05a-react-native-20261208, cp-intracom-ui-05a-m9-m10-persistence-recovery-20261208, cp-intracom-ui-05a-m11-responsive-20261208]
+    branches: [main, cp-intracom-native-06a1-follows-read-state-20261209, cp-intracom-native-01b4-migration-compatibility-20261209, cp-intracom-native-01b-mainline-20261208, cp-intracom-native-01a1-ordinary-posting-activation-20261208, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc, cp-intracom-ui-01-react-foundation, cp-intracom-ui-01b-production-react-bundle, cp-intracom-ui-05a-react-native-20261208, cp-intracom-ui-05a-m9-m10-persistence-recovery-20261208, cp-intracom-ui-05a-m11-responsive-20261208]
     paths:
       - 'supabase/migration-source-manifest.json'
+      - 'supabase/migrations/20261209100000_intracom_follow_read_state_notifications_cp_intracom_native_06a1.sql'
+      - 'supabase/migration-candidates/intracom-follow-read-state-notifications.sql'
+      - 'scripts/sql/intracom-follow-read-state-test.sql'
+      - 'docs/CP-INTRACOM-NATIVE-06A.1.md'
       - 'supabase/migrations/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql'
       - 'supabase/applied-only/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql'
       - 'scripts/verify-migration-source-manifest.mjs'
@@ -72,6 +76,8 @@ jobs:
         run: bash scripts/intracom-core-concurrency.sh
       - name: Verify reconciled department identities and unchanged grant boundaries
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-directory-reconciliation-test.sql
+      - name: Verify per-user follows, read cursors and notification event journal
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-follow-read-state-test.sql
   gotrue-browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
