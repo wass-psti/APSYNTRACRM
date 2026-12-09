@@ -58,7 +58,7 @@ export function CallPanel({view, controller, userId, name, recording}: {
   const action = (label: string, fn:()=>void, disabled=false) => h("button",{type:"button",className:"chatroom-secondary-button",onClick:fn,disabled},label);
   return h("section",{className:"chatroom-call-panel","aria-label":"Voice call controls"},
     h("strong",null,call ? name : "Voice call"),
-    h("p",{role:"status"},call ? (incoming ? "Incoming voice call" : ringing ? (owns ? "Calling…" : "Ringing on another device") : active && !owns ? "Call on another device" : connected ? "Connected · "+duration : call.status==="accepted" ? "Connecting audio…" : "Call "+call.status) : "Starting call…"),
+    h("p",{role:"status"},call ? (incoming ? "Incoming voice call" : ringing ? (owns ? "Calling…" : "Ringing on another device") : active && !owns ? "Call on another device" : connected ? "Connected · "+duration : call.status==="accepted" ? "Connecting audio…" : "Call "+call.status) : view.busy ? "Starting call…" : "Call failed"),
     view.error ? h("p",{role:"alert",className:"chatroom-inline-error"},view.error) : null,
     recording && incoming ? h("p",null,"Finish recording your voice message before accepting.") : null,
     h("div",{className:"chatroom-call-actions"},

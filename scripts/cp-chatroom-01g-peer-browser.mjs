@@ -129,6 +129,38 @@ try {
     });
     assert.deepEqual(result, {muted:true, unmuted:true, track:"ended", peer:"closed", audio:"closed"});
   }
+
+  // Native zero-candidate reproduction: relay-only ICE without a relay server.
+  // This is confined to the disposable test page, never the production config.
+  const noCandidates = await a.evaluate(async () => {
+    const {VoicePeer} = await import("/webrtc-peer.ts");
+    const Native = window.RTCPeerConnection;
+    const audio = new AudioContext();
+    const stream = audio.createMediaStreamDestination().stream;
+    let adapter;
+    let gathered = false, message = "";
+    try {
+      window.RTCPeerConnection = class extends Native {
+        constructor(config) {
+          super({...config, iceServers:[], iceTransportPolicy:"relay"});
+          this.addEventListener("icegatheringstatechange", () => {
+            if(this.iceGatheringState==="complete") gathered=true;
+          });
+        }
+      };
+      adapter = new VoicePeer({iceServers:[],capture:async()=>stream,onRemote:()=>{},onState:()=>{}});
+      await adapter.open();
+      try {await adapter.offer();} catch(error) {message=error.message;}
+    } finally {
+      adapter?.close();
+      stream.getTracks().forEach(track=>track.stop());
+      window.RTCPeerConnection=Native;
+      await audio.close();
+    }
+    return {gathered,message,track:stream.getAudioTracks()[0].readyState};
+  });
+  assert.deepEqual(noCandidates,{gathered:true,message:"No WebRTC network candidates were gathered by this browser. Try another supported browser or network.",track:"ended"});
+  console.log("CP_CHATROOM_01G_NO_CANDIDATES_PASS");
   const cancellation = await a.evaluate(async () => {
     const {VoicePeer} = await import("/webrtc-peer.ts");
     const audio = new AudioContext();

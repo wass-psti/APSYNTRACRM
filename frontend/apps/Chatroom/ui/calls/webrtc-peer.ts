@@ -101,7 +101,12 @@ export class VoicePeer {
         if (signal.aborted) cancelled(); else changed();
       });
     }
-    return parseVoiceDescription({kind, sdp: this.requirePeer().localDescription?.sdp});
+    const sdp = this.requirePeer().localDescription?.sdp;
+    // Some browsers complete ICE gathering without exposing a usable candidate.
+    // Do not send an empty candidate set or weaken the remote SDP contract.
+    if (sdp && !sdp.includes("a=candidate:"))
+      throw new Error("No WebRTC network candidates were gathered by this browser. Try another supported browser or network.");
+    return parseVoiceDescription({kind, sdp});
   }
 
   setMuted(muted: boolean) {

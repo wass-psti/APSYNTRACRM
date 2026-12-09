@@ -11,7 +11,7 @@ const base={id:callId,conversationId:cid,callerId:a,calleeId:b,callerEndpoint:ae
 const desc=kind=>({kind,sdp:"synthetic"});
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 async function until(predicate){for(let i=0;i<30;i++){if(predicate())return;await tick();}assert.fail("controller did not settle");}
-function fixture({user=a,endpoint=ae,initial=null,missing=false,open=async()=>{},micBusy=false}={}){
+function fixture({user=a,endpoint=ae,initial=null,missing=false,open=async()=>{},offer=async()=>desc("offer"),answer=async()=>desc("answer"),micBusy=false}={}){
   let row=initial,view,peerOptions,closed=0,opens=0,muted=false;
   const actions=[],signals=[],reads=[];
   const service={
@@ -31,7 +31,7 @@ function fixture({user=a,endpoint=ae,initial=null,missing=false,open=async()=>{}
   };
   const controller=new CallController({service,onChange:value=>{view=value;},microphoneBusy:()=>micBusy,createPeer:options=>{
     peerOptions=options;opens++;
-    return {open,offer:async()=>desc("offer"),answer:async()=>desc("answer"),
+    return {open,offer,answer,
       acceptAnswer:async()=>{},setMuted:value=>{muted=value;},close:()=>{closed++;}};
   }});
   return {controller,service,actions,signals,reads,view:()=>view,opens:()=>opens,closed:()=>closed,muted:()=>muted,
@@ -69,4 +69,26 @@ test("session disposal invalidates pending media and prevents late reads or sign
     resolveOpen();await tick();x.controller.hint();await x.controller.refresh();
     assert.equal(x.closed(),1);assert.deepEqual(x.signals,[]);assert.equal(x.reads.length,reads);assert.equal(x.view(),view);
   }finally{x.controller.dispose();}
+});
+
+test("zero-candidate offer or answer fails once without signaling and preserves the actionable error",async()=>{
+  const message="No WebRTC network candidates were gathered by this browser. Try another supported browser or network.";
+  const rejected=async()=>{throw Error(message);};
+  const accepted={...base,status:"accepted",acceptedAt:date,calleeEndpoint:be};
+  for(const x of [
+    fixture({initial:accepted,offer:rejected}),
+    fixture({user:b,endpoint:be,initial:accepted,answer:rejected}),
+  ]){
+    try{
+      await x.controller.initialize();
+      await until(()=>x.view().call?.status==="failed"&&!x.view().busy);
+      await x.controller.refresh();
+      assert.deepEqual(x.actions,["fail"]);
+      assert.deepEqual(x.signals,[]);
+      assert.equal(x.closed(),1);
+      assert.equal(x.opens(),1);
+      assert.equal(x.view().remote,null);
+      assert.equal(x.view().error,message);
+    }finally{x.controller.dispose();}
+  }
 });
