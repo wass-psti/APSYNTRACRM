@@ -1,4 +1,10 @@
 \set ON_ERROR_STOP on
+-- A genuine issued quotation fixture is deliberately independent of current BOQ pricing.
+INSERT INTO project_leads.quotes(id,"leadId","quoteNo",status,"currencyCode","markupPctSnapshot","fxSnapshot","taxRuleSnapshot","taxRateSnapshot",subtotal,"taxTotal","grandTotal","sentAt","updatedAt")
+ VALUES('87000000-0000-4000-8000-000000000009','87000000-0000-4000-8000-000000000002','BOQ-COMMERCIAL-ISSUED','SENT','PHP',20,'{"USD/PHP":"54"}','{"label":"Test tax"}',12,240,28.8,268.8,now(),now());
+SELECT set_config('fixture.boq.issued_quote',(SELECT to_jsonb(q)::text FROM project_leads.quotes q WHERE id='87000000-0000-4000-8000-000000000009'),true);
+-- Make the price-age boundary independent of the runner's calendar date.
+UPDATE project_leads.audit_logs SET diff=jsonb_set(diff,'{lines,0,priceRecordedAt}',to_jsonb(now()-interval '2 days')) WHERE id='87000000-0000-4000-8000-000000000004';
 SET LOCAL ROLE authenticated;
 SELECT set_config('fixture.workspace','00000000-0000-4000-8000-000000000001',true),set_config('fixture.session','active',true),set_config('fixture.uid','30000000-0000-4000-8000-000000000001',true);
 DO $pl$
@@ -6,6 +12,7 @@ DECLARE w uuid:='00000000-0000-4000-8000-000000000001';k uuid:='87000000-0000-40
 BEGIN
  old:=public.project_leads_boq_history_v1(w,k,25,0,'87000000-0000-4000-8000-000000000004')->'selected'->'snapshot';
  recorded:=public.project_leads_boq_v1(w,k)->'lines'->0->>'priceRecordedAt';
+ IF (public.project_leads_boq_v1(w,k)->'lines'->0->>'stalePrice')::boolean THEN RAISE EXCEPTION 'Fresh before threshold change'; END IF;
  p:=public.project_leads_write_boq_commercial_v1(w,k,'currency','{"currencyCode":"USD"}',1);
  IF p->>'version'<>'2' OR p->>'currencyCode'<>'USD' OR p->'totals'->>'sellingTotal'<>'18.32' OR p->'totals'->>'missingFx'<>'1' THEN RAISE EXCEPTION 'Currency mismatch: %',p; END IF;
  currency_revision:=(p->'commercialMutation'->>'id')::uuid;
@@ -22,15 +29,28 @@ BEGIN
  p:=public.project_leads_write_boq_commercial_v1(w,k,'configuration',jsonb_build_object('key','markup_pct','value','50','effectiveDate',day));
  IF p->'totals'->>'sellingTotal'<>'24.86' OR p->>'markupPct'<>'50' THEN RAISE EXCEPTION 'Markup mismatch: %',p; END IF;
  p:=public.project_leads_write_boq_commercial_v1(w,k,'configuration',jsonb_build_object('key','boq_stale_price_days','value','1','effectiveDate',day));
- IF p->>'staleDays'<>'1' OR p->'lines'->0->>'priceRecordedAt' IS DISTINCT FROM recorded OR p->'lines'->3->>'pricingState'<>'PENDING_PRICE' OR p->'lines'->2->>'pricingState'<>'PRICED' THEN RAISE EXCEPTION 'Price state mismatch: %',p; END IF;
+ IF p->>'staleDays'<>'1' OR p->'lines'->0->>'stalePrice'<>'true' OR p->'lines'->0->>'priceRecordedAt' IS DISTINCT FROM recorded OR p->'lines'->3->>'pricingState'<>'PENDING_PRICE' OR p->'lines'->2->>'pricingState'<>'PRICED' THEN RAISE EXCEPTION 'Price state mismatch: %',p; END IF;
  BEGIN PERFORM public.project_leads_write_boq_commercial_v1(w,k,'configuration',jsonb_build_object('key','boq_stale_price_days','value','3651','effectiveDate',day)); RAISE EXCEPTION 'Invalid price age accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM public.project_leads_write_boq_commercial_v1(w,k,'configuration',jsonb_build_object('key','markup_pct','value','51','effectiveDate',day)); RAISE EXCEPTION 'Duplicate setting accepted'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+ p:=public.project_leads_write_boq_commercial_v1(w,k,'configuration',jsonb_build_object('key','markup_pct','value','100','effectiveDate',(current_date+1)::text||'T12:34:56Z'));
+ IF p->>'markupPct'<>'50' OR p->'totals'->>'sellingTotal'<>'24.86' THEN RAISE EXCEPTION 'Future setting applied early'; END IF;
+ p:=public.project_leads_write_boq_v1(w,'87000000-0000-4000-8000-000000000003',1,'create',NULL,NULL,'{"description":"Fresh price","quantity":"1","unit":"boq-fixture","buyingPrice":"100","buyingCurrencyCode":"PHP"}');
+ IF p->'lines'->0->>'stalePrice'<>'false' OR p->'totals'->>'sellingTotal'<>'150.00' THEN RAISE EXCEPTION 'Fresh price or shared markup mismatch'; END IF;
  IF public.project_leads_boq_history_v1(w,k,25,0,'87000000-0000-4000-8000-000000000004')->'selected'->'snapshot' IS DISTINCT FROM old OR public.project_leads_boq_history_v1(w,k,25,0,currency_revision)->'selected'->'snapshot'->'totals'->>'sellingTotal'<>'18.32' OR public.project_leads_boq_history_v1(w,k)->>'count'<>'2' THEN RAISE EXCEPTION 'Immutable history mismatch'; END IF;
 END $pl$;
 RESET ROLE;
 DO $pl$
 BEGIN
- IF (SELECT count(*) FROM project_leads.audit_logs WHERE action='boq.fx.created')<>3 OR (SELECT count(*) FROM project_leads.audit_logs WHERE action='boq.configuration.created')<>2 THEN RAISE EXCEPTION 'Rejected write left audit'; END IF;
+ IF (SELECT count(*) FROM project_leads.audit_logs WHERE action='boq.fx.created')<>3 OR (SELECT count(*) FROM project_leads.audit_logs WHERE action='boq.configuration.created')<>3 THEN RAISE EXCEPTION 'Rejected write left audit'; END IF;
+ IF (SELECT to_jsonb(q)::text FROM project_leads.quotes q WHERE id='87000000-0000-4000-8000-000000000009') IS DISTINCT FROM current_setting('fixture.boq.issued_quote',true) THEN RAISE EXCEPTION 'Issued quote changed'; END IF;
  IF has_function_privilege('authenticated','project_leads.boq_commercial_registry()','execute') THEN RAISE EXCEPTION 'Private registry exposed'; END IF;
 END $pl$;
+INSERT INTO project_leads.handovers(id,"leadId","completedAt","updatedAt") VALUES('87000000-0000-4000-8000-000000000010','87000000-0000-4000-8000-000000000002',now(),now());
+SET LOCAL ROLE authenticated;
+DO $pl$
+BEGIN
+ BEGIN PERFORM public.project_leads_write_boq_commercial_v1('00000000-0000-4000-8000-000000000001','87000000-0000-4000-8000-000000000002','currency','{"currencyCode":"PHP"}',2); RAISE EXCEPTION 'Completed handover currency mutation accepted'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+END $pl$;
+RESET ROLE;
 ROLLBACK;
 SELECT 'PROJECT_LEADS_BOQ_COMMERCIAL_PASS';

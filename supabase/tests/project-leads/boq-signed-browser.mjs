@@ -73,6 +73,14 @@ try{
   const boq=drawer.getByRole("region",{name:"BOQ workspace"});
   await boq.getByText("Selling total: 1026.00 PHP",{exact:true}).waitFor();
   assert.equal(await boq.getByRole("columnheader",{name:"Buying price",exact:true}).count(),commercial?1:0);
+  assert.equal(await boq.getByRole("button",{name:"Commercial configuration",exact:true}).count(),commercial?1:0);
+  if(commercial){
+   await boq.getByRole("button",{name:"Commercial configuration",exact:true}).click();
+   assert.equal(await boq.getByRole("form",{name:"BOQ currency",exact:true}).count(),1);
+   assert.equal(await boq.getByRole("form",{name:"FX rate",exact:true}).count(),role==="admin"?1:0);
+   assert.equal(await boq.getByRole("form",{name:"Pricing setting",exact:true}).count(),role==="admin"?1:0);
+   await boq.getByRole("button",{name:"Close commercial configuration",exact:true}).click();
+  }
   await boq.getByRole("button",{name:"Revision history",exact:true}).click();
   await boq.getByRole("button",{name:"View BOQ revision 1",exact:true}).click();
   await boq.getByText("Selling total: 240.00 PHP",{exact:true}).waitFor();
@@ -189,6 +197,9 @@ try{
  assert.equal((await commercialWrite(admin,"fx",rate)).status,409);
  const direct=await commercialWrite(admin,"fx",{...rate,toCurrencyCode:"USD",rate:"3"});
  assert.equal(direct.status,200,JSON.stringify(direct.data));assert.equal(direct.data.totals.sellingTotal,"22.37");
+ const futureDay=new Date(Date.now()+86400000*2).toISOString().slice(0,10);
+ const simultaneous=await Promise.all([commercialWrite(admin,"fx",{...rate,effectiveDate:futureDay}),commercialWrite(admin,"fx",{...rate,effectiveDate:futureDay})]);
+ assert.deepEqual(simultaneous.map(x=>x.status).sort(),[200,409]);
  const configPage=await browser.newPage({viewport:{width:390,height:844}});configPage.on("pageerror",e=>errors.push(e.message));
  await configPage.goto(url);await configPage.waitForFunction(()=>window.plBoqFixtureReady===true);await configPage.evaluate(a=>window.plBoqFixture.open(a),admin);
  await configPage.getByRole("button",{name:"BOQ populated",exact:true}).click();
@@ -208,9 +219,20 @@ try{
  assert.equal(beforeGlobal.status,200);assert.equal(beforeGlobal.data.selected.snapshot.totals.sellingTotal,"18.32");
  const unchanged=await rpc(admin,"project_leads_boq_history_v1",{...params,p_revision_id:"87000000-0000-4000-8000-000000000004"});
  assert.deepEqual(unchanged.data.selected.snapshot,initial.data.selected.snapshot);
+ const currencyForm=cb.getByRole("form",{name:"BOQ currency",exact:true});
+ await currencyForm.getByLabel("Quote currency",{exact:true}).selectOption("PHP");
+ await currencyForm.getByRole("button",{name:"Save BOQ currency",exact:true}).click();
+ await cb.getByText("Selling total: 1308.00 PHP",{exact:true}).waitFor();
+ const fxForm=cb.getByRole("form",{name:"FX rate",exact:true});
+ await fxForm.getByLabel("From currency",{exact:true}).selectOption("USD");
+ await fxForm.getByLabel("To currency",{exact:true}).selectOption("PHP");
+ await fxForm.getByLabel("Exchange rate",{exact:true}).fill("60");
+ await fxForm.getByLabel("Rate source",{exact:true}).fill("Signed browser fixture");
+ await fxForm.getByRole("button",{name:"Save FX rate",exact:true}).click();
+ await cb.getByText("Selling total: 1368.00 PHP",{exact:true}).waitFor();
  await cb.getByRole("button",{name:"Close commercial configuration",exact:true}).click();
  await cb.getByRole("button",{name:"Refresh BOQ",exact:true}).click();
- await cb.getByText("Selling total: 24.86 USD",{exact:true}).waitFor();
+ await cb.getByText("Selling total: 1368.00 PHP",{exact:true}).waitFor();
  await configPage.close();
  console.log("PROJECT_LEADS_BOQ_COMMERCIAL_SIGNED_BROWSER_PASS");
 
