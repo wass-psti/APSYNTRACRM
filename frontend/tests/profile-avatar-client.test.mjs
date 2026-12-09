@@ -92,3 +92,60 @@ test('ambiguous avatar reference responses preserve the uploaded object',async()
  assert.equal(calls.length,1);
  assert.equal(calls[0].options.method,'POST');
 });
+
+test('concurrent requests for the same signed avatar URL share one Storage request',async()=>{
+ const {client,calls}=harness();
+ const urls=await Promise.all(Array.from({length:20},()=>client.signedUrl(OLD,U)));
+ assert.equal(calls.length,1);
+ assert.equal(new Set(urls).size,1);
+});
+
+test('failed signed URL requests clear the in-flight entry so a later request can retry',async()=>{
+ const {client}=harness();
+ const originalFetch=client.fetchImpl;
+ let attempts=0;
+ client.fetchImpl=async(...args)=>{
+  attempts++;
+  if(attempts===1)throw new Error('temporary network failure');
+  return originalFetch(...args);
+ };
+ await assert.rejects(()=>client.signedUrl(OLD,U),/temporary network failure/);
+ const url=await client.signedUrl(OLD,U);
+ assert.match(url,/\/storage\/v1\/object\/sign\//);
+ assert.equal(attempts,2);
+});
+
+test('profile reference updates invalidate in-flight signed URL cache entries',async()=>{
+ const {client}=harness();
+ const nextPath=`${U}/33333333-3333-4333-8333-333333333333.webp`;
+ let releaseFirst;
+ let firstStarted;
+ let secondStarted;
+ const firstStartedPromise=new Promise(resolve=>{firstStarted=resolve;});
+ const secondStartedPromise=new Promise(resolve=>{secondStarted=resolve;});
+ let attempts=0;
+ client.fetchImpl=async()=>{
+  attempts++;
+  if(attempts===1){
+   firstStarted();
+   return await new Promise(resolve=>{releaseFirst=()=>resolve(response({
+    signedURL:`/object/sign/account-avatars/${OLD}?token=first`
+   }));});
+  }
+  secondStarted();
+  return response({signedURL:`/object/sign/account-avatars/${OLD}?token=second`});
+ };
+ const first=client.signedUrl(OLD,U);
+ await firstStartedPromise;
+ await client.updateReference(nextPath,OLD);
+ const second=client.signedUrl(OLD,U);
+ await secondStartedPromise;
+ releaseFirst();
+ const [firstUrl,secondUrl]=await Promise.all([first,second]);
+ assert.notEqual(firstUrl,secondUrl);
+ assert.equal(attempts,2);
+ const cached=await client.signedUrl(OLD,U);
+ assert.equal(cached,secondUrl);
+ assert.equal(attempts,2);
+});
+
