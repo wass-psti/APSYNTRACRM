@@ -4,8 +4,8 @@
 **Repository:** [wass-psti/APSYNTRACRM](https://github.com/wass-psti/APSYNTRACRM) — PUBLIC.
 **Production portal:** https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/
 **Supabase project:** APSYNTRACRM — `jtlusodorfnyzgyuewkz`, PostgreSQL 17.6.1, `ap-southeast-2`.
-**Main revision validated in the current-main delivery run:** `e333e476afcf55be715a3a6c8204814f8e520d7b`.
-**Current-main validation and production delivery:** [workflow 48239145971](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48239145971) — successful, 8/8 jobs, 19/19 hosted assets matched.
+**Application/migration baseline after CP-INTRACOM-NATIVE-01B.4 R1:** `21355cdc65c719da860a8e4178129a1e8ec9cedd`.
+**Production Worker delivery:** [workflow 48239145971](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48239145971) — successful, 8/8 jobs, 19/19 hosted assets matched. **Post-R1 migration replay:** [workflow 48244317686](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48244317686) passed. **Native repository acceptance:** [workflow 48244317918](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48244317918) passed 2/2 jobs.
 
 ## 1. What is handed over
 
@@ -53,19 +53,19 @@ The six original signed RPC definitions and their contracts are preserved. The r
 
 ## 4. Production database state
 
-The following is a read-only production snapshot taken during the 2026-12-09 certification. No production fixture records were inserted.
+The following is a read-only production snapshot taken on 2026-12-09 after the first live native discussion was created. No production fixture records were inserted.
 
 | Object                             | Production rows |
 | ---------------------------------- | --------------: |
 | Ordinary department posting grants |              35 |
 | Moderation grants                  |               0 |
 | Group grants                       |               0 |
-| Threads                            |               0 |
+| Threads                            |               1 |
 | Replies                            |               0 |
-| Thread events                      |               0 |
+| Thread events                      |               1 |
 | Resolutions                        |               0 |
 | Thread revisions                   |               0 |
-| Command receipts                   |               0 |
+| Command receipts                   |               1 |
 
 The 35 ordinary posting grants remain distributed as follows:
 
@@ -79,7 +79,7 @@ The 35 ordinary posting grants remain distributed as follows:
 | Sales and Marketing (SALES)  |                       2 |
 | **Total**                    |                  **35** |
 
-This is an integrated production portal with an empty discussion dataset, not evidence of employee adoption. Disposable records used for persistence, concurrency, lifecycle and responsive acceptance remained in isolated PostgreSQL/GoTrue test environments.
+This is an integrated production portal with one genuine live discussion. The persisted record is `IC-0001` (General Administration, Issue, Open, High), with zero replies, one create event and one durable command receipt. Read-only provenance checks confirmed the creator has an active profile, active Work Management membership and an INTRACOM directory entry; the thread author, create-event actor and receipt actor match, and the receipt response references the same thread. The refreshed signed-in production browser rendered `IC-0001` and an Open count of 1. Disposable records used for persistence, concurrency, lifecycle and responsive acceptance remained in isolated PostgreSQL/GoTrue test environments. One live record demonstrates initial operational use, not broad employee adoption.
 
 ## 5. Migration inventory
 
@@ -109,7 +109,7 @@ For routine verification, use the existing mainline workflow rather than a local
 6. Require the hosted browser acceptance to complete before declaring delivery successful.
 7. Use the existing workflow rollback path if post-deployment acceptance fails.
 
-The latest verified current-main run is [48239145971](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48239145971). It passed all eight jobs, deployed the validated package, verified 19/19 hosted assets against the exact main revision, and completed hosted browser acceptance. The hosted INTRACOM matrix covered desktop, tablet portrait, tablet landscape and mobile without horizontal overflow.
+The latest verified production Worker delivery is [48239145971](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48239145971). It passed all eight jobs, deployed the validated package, verified 19/19 hosted assets against the application source revision, and completed hosted browser acceptance. After CP-INTRACOM-NATIVE-01B.4 R1 merged, the PostgreSQL 17 M45 replay passed in [48244317686](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48244317686), and the native repository contract passed in [48244317918](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48244317918).
 
 ## 7. Acceptance evidence
 
@@ -125,6 +125,8 @@ The latest verified current-main run is [48239145971](https://github.com/wass-ps
 | M12 release certification                     | [PR #1227](https://github.com/wass-psti/APSYNTRACRM/pull/1227); candidate, post-merge and mainline release checks                                                  |
 | Native production activation                  | [CP-INTRACOM-NATIVE-01A.1](CP-INTRACOM-NATIVE-01A.1.md); production deployment workflow 48091228640 and signed acceptance workflow 48091229639                     |
 | Durable receipt recovery                      | [CP-INTRACOM-NATIVE-01B](CP-INTRACOM-NATIVE-01B.md); R1–R10 closed, production migration and signed receipt lookup verified                                        |
+| Live production discussion                     | Read-only record/event/receipt reconciliation plus refreshed signed hosted feed; `IC-0001` visible and Open count 1                                               |
+| Post-R1 native repository acceptance           | [workflow 48244317918](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48244317918); 2/2 jobs passed, including PostgreSQL persistence/concurrency and two-session GoTrue/Chromium |
 | Current-main deployment                       | [workflow 48239145971](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48239145971); 8/8 jobs, hosted parity and browser acceptance passed                   |
 
 ## 8. Scope boundaries and deferred capabilities
@@ -148,7 +150,7 @@ Company Announcements and guided onboarding are not M9/M10 deliverables in the a
 ## 9. Handover limits
 
 - Technical documentation, architecture, migrations, deployment evidence and recovery evidence are handed over by this record.
-- Production discussion activity is currently empty; operational adoption and employee usage remain unproven.
+- One genuine production discussion is present and visible in the refreshed hosted feed; broader employee adoption and sustained operational usage remain unproven.
 - No department moderators, backups or group moderators were added. Existing production assignments are preserved.
 - Formal IT and participating department-lead sign-off, and a named operational support owner, are not evidenced by the technical acceptance records. They must not be represented as signed off by this document.
 - The broader initial-release capabilities listed above require their own scoped implementation and acceptance.
