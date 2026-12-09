@@ -1,0 +1,69 @@
+name: CP-PL-PDE disposable client document gateway
+on:
+  pull_request:
+    paths:
+      - 'services/project-leads-documents/**'
+      - 'supabase/tests/project-leads/**'
+      - 'supabase/migration-candidates/project-leads-*'
+      - '.github/workflows/cp-pl-pde-client-documents.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/project-leads-documents/**'
+      - 'supabase/tests/project-leads/**'
+      - 'supabase/migration-candidates/project-leads-*'
+      - '.github/workflows/cp-pl-pde-client-documents.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  document-lifecycle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_PASSWORD: disposable-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CI: "true"
+      CONTAINER: ${{ job.services.postgres.id }}
+      S3_ENDPOINT: http://127.0.0.1:9000
+      S3_BUCKET: plpde-ci-photos
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: plpde-ci-only
+      S3_SECRET_ACCESS_KEY: plpde-disposable-ci-only
+      CLAMD_HOST: 127.0.0.1
+      CLAMD_PORT: "3310"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - name: Verify processing dependency and original foundation
+        run: |
+          node -e "if(require('./node_modules/fflate/package.json').version !== '0.8.3') process.exit(1)"
+          echo '238f77d146b8a4dcee7fd6d9bda38654cf41a3c837db40682bd0be4ffd69309b  supabase/migration-candidates/project-leads-foundation.sql' | sha256sum -c -
+      - name: Apply candidates only in disposable PostgreSQL
+        run: |
+          set -euo pipefail
+          for file in supabase/tests/project-leads/fixture.sql supabase/migration-candidates/project-leads-foundation.sql supabase/migration-candidates/project-leads-signed-registry.sql supabase/migration-candidates/project-leads-client-detail-projection.sql supabase/migration-candidates/project-leads-client-document-gateway.sql supabase/tests/project-leads/document-fixture.sql; do
+            docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 < "$file"
+          done
+      - name: Start original private storage and scanner
+        run: |
+          bash supabase/tests/project-leads/start-document-services.sh
+          if ! command -v pdftotext >/dev/null; then sudo apt-get update && sudo apt-get install -y poppler-utils; fi
+      - name: Qualify binary lifecycle
+        run: node --experimental-strip-types --test supabase/tests/project-leads/document-lifecycle.test.mjs
+      - name: Remove disposable services
+        if: always()
+        run: docker rm -fv plpde-ci-s3 plpde-ci-scanner 2>/dev/null || true
