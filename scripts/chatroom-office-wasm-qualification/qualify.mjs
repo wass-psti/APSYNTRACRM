@@ -52,7 +52,9 @@ try {
   assert.equal(classifyRequest('blob:' + origin + '/worker'), 'local-blob');
   assert.equal(classifyRequest('blob:https://example.invalid/worker'), 'outside');
   assert.equal(classifyRequest('https://example.invalid/file'), 'outside');
-  assert.equal(classifyRequest(origin + '0/file'), 'outside');
+  const otherPort = new URL(origin);
+  otherPort.port = otherPort.port === '65535' ? '65534' : '65535';
+  assert.equal(classifyRequest(otherPort.href), 'outside');
   assert.equal(classifyRequest('blob:null/worker'), 'outside');
   context.on('request', (request) => {
     const classification = classifyRequest(request.url());
