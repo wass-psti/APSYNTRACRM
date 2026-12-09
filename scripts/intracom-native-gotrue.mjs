@@ -726,9 +726,17 @@ await q.locator('.ic-portal__nav-item').filter({hasText:'Guided Onboarding'}).cl
 await q.getByRole('heading',{name:'Guided Onboarding',exact:true}).waitFor();
 const browserAssignmentCard=q.locator('.ic-hub-layout .ic-ui-card').nth(1).locator('.ic-hub-item').filter({hasText:'Browser Onboarding 06A'});
 await browserAssignmentCard.getByText('Meet your manager',{exact:true}).waitFor();
-await browserAssignmentCard.getByLabel('Meet your manager').check();
-await browserAssignmentCard.getByText('completed',{exact:true}).waitFor();
-assert.equal((await e.loadOnboarding()).assignments.find(item=>item.id===browserAssignment.id)?.status,'completed');
+const completionCheckbox=browserAssignmentCard.getByLabel('Meet your manager');
+await completionCheckbox.click();
+await q.waitForFunction(() => {
+ const card=document.querySelector('.ic-hub-layout .ic-ui-card:nth-child(2) .ic-hub-item');
+ return Boolean(document.querySelector('.ic-hub-error') || card?.querySelector('input[type="checkbox"]')?.checked);
+},{timeout:12000});
+const onboardingUiErrors=await q.locator('.ic-hub-error').allTextContents();
+const completionChecked=await completionCheckbox.isChecked();
+const browserAssignmentAfterCompletion=(await e.loadOnboarding()).assignments.find(item=>item.id===browserAssignment.id);
+assert.equal(browserAssignmentAfterCompletion?.status,'completed',onboardingUiErrors.join(' | '));
+assert.equal(completionChecked,true,onboardingUiErrors.join(' | '));
 console.log('INTRACOM_06A_SIGNED_BROWSER_ONBOARDING_COMPLETION_PASS');
 
 const viewportMatrix=[
