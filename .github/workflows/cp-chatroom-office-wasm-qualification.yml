@@ -37,6 +37,8 @@ jobs:
         run: node scripts/chatroom-office-wasm-qualification/qualify.mjs "$RUNNER_TEMP/wasm-static" "$RUNNER_TEMP/wasm-evidence"
       - name: Qualify exact CRM CSP execution boundaries
         run: node scripts/chatroom-office-wasm-qualification/qualify-csp.mjs "$RUNNER_TEMP/wasm-static" "$RUNNER_TEMP/wasm-evidence"
+      - name: Qualify pinned WASM binary in dedicated worker
+        run: node scripts/chatroom-office-wasm-qualification/qualify-worker-binary.mjs "$RUNNER_TEMP/wasm-static" "$RUNNER_TEMP/wasm-evidence"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
