@@ -12,7 +12,9 @@ on:
       - 'frontend/apps/Chatroom/ui/calls/**'
       - 'frontend/tests/chatroom-call*.test.mjs'
       - 'supabase/migration-candidates/cp-chatroom-01g-voice-calls.sql'
+      - 'supabase/migrations/20261209071044_cp_chatroom_01g_voice_calls.sql'
       - 'supabase/migration-candidates/cp-chatroom-01g-voice-signaling.sql'
+      - 'supabase/migrations/20261209071108_cp_chatroom_01g_voice_signaling.sql'
       - 'frontend/platform-sync.js'
       - 'frontend/tests/platform-sync.test.mjs'
       - 'sql/tests/cp-chatroom-01g-*.sql'
@@ -68,7 +70,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
-      - name: Replay existing Chatroom contracts and inactive calling candidate
+      - name: Verify registered sources equal qualified candidates
+        run: |
+          cmp supabase/migration-candidates/cp-chatroom-01g-voice-calls.sql supabase/migrations/20261209071044_cp_chatroom_01g_voice_calls.sql
+          cmp supabase/migration-candidates/cp-chatroom-01g-voice-signaling.sql supabase/migrations/20261209071108_cp_chatroom_01g_voice_signaling.sql
+      - name: Replay existing Chatroom contracts and registered call-state migration
         run: |
           psql -X -v ON_ERROR_STOP=1 \
             -f sql/tests/cp-chatroom-01b-setup.sql \
@@ -76,14 +82,14 @@ jobs:
             -f sql/tests/cp-chatroom-01b-acceptance.sql \
             -f supabase/migrations/20261207150000_cp_chatroom_01c_management.sql \
             -f sql/tests/cp-chatroom-01c-acceptance.sql \
-            -f supabase/migration-candidates/cp-chatroom-01g-voice-calls.sql \
+            -f supabase/migrations/20261209071044_cp_chatroom_01g_voice_calls.sql \
             -f sql/tests/cp-chatroom-01g-call-state-acceptance.sql
       - name: Verify concurrent starts in independent PostgreSQL sessions
         run: python3 scripts/cp-chatroom-01g-call-state-concurrency.py
       - name: Qualify bounded private call signaling
         run: |
           psql -X -v ON_ERROR_STOP=1 \
-            -f supabase/migration-candidates/cp-chatroom-01g-voice-signaling.sql \
+            -f supabase/migrations/20261209071108_cp_chatroom_01g_voice_signaling.sql \
             -f sql/tests/cp-chatroom-01g-call-signaling-acceptance.sql
   transport:
     runs-on: ubuntu-24.04
@@ -144,13 +150,13 @@ jobs:
           echo "::add-mask::$PUBLISHABLE_KEY"
           echo "API_URL=$API_URL" >> "$GITHUB_ENV"
           echo "PUBLISHABLE_KEY=$PUBLISHABLE_KEY" >> "$GITHUB_ENV"
-      - name: Replay exact inactive candidates in disposable stack
+      - name: Replay exact registered calling migrations in disposable stack
         run: |
           set -euo pipefail
           db="$(docker ps --format '{{.ID}} {{.Names}}' | awk '$2 ~ /^supabase_db_/ {print $1; exit}')"
           test -n "$db"
           docker exec "$db" psql -X -U supabase_admin -d postgres -Atqc "SELECT current_user, rolsuper FROM pg_roles WHERE rolname=current_user" | grep -Fx 'supabase_admin|t'
-          for f in sql/tests/cp-chatroom-01g-signed-fixture.sql supabase/migrations/20261207110000_cp_chatroom_01b_persistent_messaging.sql supabase/migrations/20261207150000_cp_chatroom_01c_management.sql supabase/migrations/20261207170000_cp_chatroom_01e_media.sql supabase/migration-candidates/cp-chatroom-01g-voice-calls.sql supabase/migration-candidates/cp-chatroom-01g-voice-signaling.sql; do
+          for f in sql/tests/cp-chatroom-01g-signed-fixture.sql supabase/migrations/20261207110000_cp_chatroom_01b_persistent_messaging.sql supabase/migrations/20261207150000_cp_chatroom_01c_management.sql supabase/migrations/20261207170000_cp_chatroom_01e_media.sql supabase/migrations/20261209071044_cp_chatroom_01g_voice_calls.sql supabase/migrations/20261209071108_cp_chatroom_01g_voice_signaling.sql; do
             docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < "$f"
           done
           docker exec "$db" psql -X -U supabase_admin -d postgres -c "NOTIFY pgrst, 'reload schema';"
