@@ -3115,6 +3115,13 @@
       "file": "20261209072939_cp_pl_pde_01h_uat_2c6a_boq_read.sql",
       "bytes": 16297,
       "sha256": "34567d86baf6a8af96137d4ee48fe024ddf7d481c73435b59cdb66567c645636"
+    },
+    {
+      "version": "20261209100000",
+      "name": "intracom_follow_read_state_notifications_cp_intracom_native_06a1",
+      "file": "20261209100000_intracom_follow_read_state_notifications_cp_intracom_native_06a1.sql",
+      "bytes": 12468,
+      "sha256": "7ad1ba5eefe1d8bf2cc6b42e7cc3928a059e2953f047002fd910fc159574993b"
     }
   ],
   "applied_only": [
