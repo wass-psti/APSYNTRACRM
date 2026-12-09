@@ -265,7 +265,15 @@ function NativeForm({
   );
 }
 
-function ThreadList({ items, people, departments, onOpen }) {
+function ThreadList({
+  items,
+  people,
+  departments,
+  onOpen,
+  threadStates = {},
+  onToggleFollow,
+  followBusyId = "",
+}) {
   if (!items.length) {
     return h(EmptyState, {
       title: "No matching discussions",
@@ -277,8 +285,12 @@ function ThreadList({ items, people, departments, onOpen }) {
   return h(
     "div",
     { className: "ic-thread-list" },
-    items.map((thread) =>
-      h(
+    items.map((thread) => {
+      const state = threadStates[thread.id] || {};
+      const following = state.following === true;
+      const unread = state.unread === true;
+
+      return h(
         "article",
         { key: thread.id, className: "ic-thread ic-thread-card" },
         h(
@@ -294,6 +306,8 @@ function ThreadList({ items, people, departments, onOpen }) {
               thread.priority,
             ),
             thread.pinned ? h(Badge, { tone: "info" }, "Pinned") : null,
+            unread ? h(Badge, { tone: "warning" }, "Unread") : null,
+            following ? h(Badge, { tone: "info" }, "Following") : null,
           ),
           h(
             Button,
@@ -344,6 +358,24 @@ function ThreadList({ items, people, departments, onOpen }) {
         h(
           "div",
           { className: "ic-thread-card__side" },
+          h(
+            "div",
+            { className: "ic-thread-card__actions" },
+            h(
+              Button,
+              {
+                variant: following ? "secondary" : "ghost",
+                className: "ic-thread-follow-button",
+                "aria-label":
+                  (following ? "Unfollow " : "Follow ") + thread.reference,
+                "aria-pressed": following,
+                disabled: followBusyId === thread.id,
+                onClick: () => onToggleFollow(thread.id),
+              },
+              h(Icon, { name: following ? "bell" : "bell-plus", size: 14 }),
+              following ? "Following" : "Follow",
+            ),
+          ),
           h(StatusBadge, { status: thread.status }),
           h(
             "div",
@@ -384,8 +416,8 @@ function ThreadList({ items, people, departments, onOpen }) {
               )
             : null,
         ),
-      ),
-    ),
+      );
+    }),
   );
 }
 
@@ -578,6 +610,9 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
   const [focusTarget, setFocusTarget] = useState("");
   const [directory, setDirectory] = useState(null);
   const [items, setItems] = useState([]);
+  const [threadStates, setThreadStates] = useState({});
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [followBusyId, setFollowBusyId] = useState("");
   const [cursor, setCursor] = useState(null);
   const [detail, setDetail] = useState(null);
   const [toolbox, setToolbox] = useState(null);
@@ -782,6 +817,19 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
       cursor: append ? cursor : null,
     });
     if (!active()) return;
+
+    const state = await repository.loadUserState(
+      result.items.map((item) => item.id),
+    );
+    if (!active()) return;
+
+    const nextStates = Object.fromEntries(
+      state.items.map((item) => [item.threadId, item]),
+    );
+    setThreadStates((current) =>
+      append ? { ...current, ...nextStates } : nextStates,
+    );
+    setUnreadCount(state.unreadCount);
     setItems((current) =>
       append
         ? [
@@ -816,8 +864,20 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
 
   async function refreshPageData(nextDirectory = directory) {
     if (page === "detail" && detail?.thread?.id) {
-      const value = await repository.loadThread(detail.thread.id);
-      if (active()) setDetail(value);
+      const threadId = detail.thread.id;
+      const value = await repository.loadThread(threadId);
+      await repository.markThreadRead(threadId);
+      const state = await repository.loadUserState([threadId]);
+      if (active()) {
+        setDetail(value);
+        setThreadStates((current) => ({
+          ...current,
+          ...Object.fromEntries(
+            state.items.map((item) => [item.threadId, item]),
+          ),
+        }));
+        setUnreadCount(state.unreadCount);
+      }
     } else if (page === "feed") {
       await loadList(filter);
     } else if (page === "departments" && department) {
@@ -909,7 +969,17 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
     setDetailLoading(true);
     try {
       const refreshed = await repository.loadThread(result.threadId);
-      if (active()) setDetail(refreshed);
+      const state = await repository.loadUserState([result.threadId]);
+      if (active()) {
+        setDetail(refreshed);
+        setThreadStates((current) => ({
+          ...current,
+          ...Object.fromEntries(
+            state.items.map((item) => [item.threadId, item]),
+          ),
+        }));
+        setUnreadCount(state.unreadCount);
+      }
     } catch {
       if (active()) {
         setPage("feed");
@@ -1128,8 +1198,56 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
         setDetail(value);
         setPage("detail");
         setFocusTarget(target || "");
+
+        try {
+          await repository.markThreadRead(id);
+          const state = await repository.loadUserState([id]);
+          if (!active()) return;
+          setThreadStates((current) => ({
+            ...current,
+            ...Object.fromEntries(
+              state.items.map((item) => [item.threadId, item]),
+            ),
+          }));
+          setUnreadCount(state.unreadCount);
+        } catch {
+          if (active()) {
+            setNotice(
+              "Discussion opened, but its read state could not be saved. Select Refresh to retry.",
+            );
+          }
+        }
       } finally {
         if (active()) setDetailLoading(false);
+      }
+    });
+  }
+
+  function toggleFollow(threadId) {
+    const current = threadStates[threadId] || {};
+    void perform(async () => {
+      setFollowBusyId(threadId);
+      try {
+        await repository.setThreadFollowing(
+          threadId,
+          current.following !== true,
+        );
+        const state = await repository.loadUserState([threadId]);
+        if (!active()) return;
+        setThreadStates((previous) => ({
+          ...previous,
+          ...Object.fromEntries(
+            state.items.map((item) => [item.threadId, item]),
+          ),
+        }));
+        setUnreadCount(state.unreadCount);
+        setNotice(
+          current.following === true
+            ? "You are no longer following this discussion."
+            : "You are now following this discussion.",
+        );
+      } finally {
+        if (active()) setFollowBusyId("");
       }
     });
   }
@@ -1155,6 +1273,9 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
       people,
       departments,
       onOpen: openThread,
+      threadStates,
+      onToggleFollow: toggleFollow,
+      followBusyId,
     });
   }
 
@@ -1181,6 +1302,22 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
               )
             : null,
       }),
+      h(
+        "div",
+        { className: "ic-user-state-summary", "aria-live": "polite" },
+        h(
+          Badge,
+          { tone: unreadCount > 0 ? "warning" : "neutral" },
+          unreadCount === 1
+            ? "1 unread discussion"
+            : unreadCount + " unread discussions",
+        ),
+        h(
+          "span",
+          null,
+          "Open a discussion to mark it read. Follow discussions to retain your follow preference.",
+        ),
+      ),
       h(
         "nav",
         {
@@ -1538,6 +1675,26 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
           "span",
           { className: "ic-detail-meta__item" },
           "Due: " + (thread.target_date || "—"),
+        ),
+        h(
+          Button,
+          {
+            variant: threadStates[thread.id]?.following ? "secondary" : "ghost",
+            className: "ic-detail-follow",
+            "aria-pressed": threadStates[thread.id]?.following === true,
+            disabled: followBusyId === thread.id,
+            onClick: () => toggleFollow(thread.id),
+          },
+          h(
+            Icon,
+            {
+              name: threadStates[thread.id]?.following ? "bell" : "bell-plus",
+              size: 14,
+            },
+          ),
+          threadStates[thread.id]?.following
+            ? "Following"
+            : "Follow discussion",
         ),
       ),
       h(
