@@ -114,6 +114,7 @@ try {
     const host = document.createElement("div");
     host.innerHTML = renderTimeTrackerOvertime({
       now: new Date("2026-11-20T04:00:00Z"),
+      filters: { status: "All" },
       modalOpen: true,
       requests: [
         {

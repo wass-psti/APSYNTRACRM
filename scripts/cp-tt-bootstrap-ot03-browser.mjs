@@ -129,12 +129,11 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   await adminPage.evaluate(()=>window.updateManualDurationPreview(document.querySelector('#tt-ot-manual-form')));
   assert.equal(await adminPage.locator('#tt-ot-manual-duration-hours').inputValue(),'4',
    'Administrative Requested overtime (hours) displays four hours across midnight');
-  await workerPage.locator('#tt-ot-placement').fill('10:00 PM');
-  await workerPage.evaluate(()=>window.updateDurationPreview(document.querySelector('#tt-ot-form')));
-  assert.match(await workerPage.locator('[data-tt-ot-placement-preview]').innerText(),/10:00 PM – 02:00 AM \(\+1 day\)/);
-  await adminPage.locator('#tt-ot-manual-placement').fill('12:00 AM');
-  await adminPage.evaluate(()=>window.updateManualDurationPreview(document.querySelector('#tt-ot-manual-form')));
-  assert.match(await adminPage.locator('[data-tt-ot-placement-preview]').innerText(),/12:00 AM – 04:00 AM/);
+  // CP-TT-OT-UI-02: no placement field; both forms show the paid (final) hours.
+  assert.equal(await workerPage.locator('#tt-ot-placement,[data-tt-ot-placement-preview]').count(),0);
+  assert.equal(await adminPage.locator('#tt-ot-manual-placement,[data-tt-ot-placement-preview]').count(),0);
+  assert.match(await workerPage.locator('#tt-ot-form [data-tt-ot-paid]').innerText(),/3 hr 30 min/);
+  assert.match(await adminPage.locator('#tt-ot-manual-form [data-tt-ot-paid]').innerText(),/3 hr 30 min/);
   console.log('REAL_CHROMIUM_SIGNED_OVERNIGHT_EMPLOYEE_AND_MANUAL_FORM_ACCEPTANCE_PASS');
 
   const original=await load(adminPage,bootstrap,'Submitted','System Admin',selfPending.id);

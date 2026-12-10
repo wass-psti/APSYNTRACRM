@@ -93,7 +93,7 @@ test('deleting opens an in-app permanent-delete warning, not a browser confirm',
  const dialog=html.match(/<section class="tt-ot-modal tt-ot-delete-dialog" role="alertdialog"[\s\S]*?<\/section>/)?.[0]||'';
  assert.ok(dialog,'dialog rendered');
  assert.match(dialog,/permanently deletes the request from the database/);
- assert.match(dialog,/3h 30m of final overtime is removed from Dale Rusiana’s attendance log/);
+ assert.match(dialog,/3h 30m of final overtime is taken off the attendance log of Dale Rusiana/);
  assert.match(dialog,/An audit entry is kept/);
  assert.match(dialog,/data-action="tt-ot-delete-confirm" data-id="old-approved" data-kind="delete"/);
  assert.match(dialog,/data-action="tt-ot-close"[^>]*>Cancel</);

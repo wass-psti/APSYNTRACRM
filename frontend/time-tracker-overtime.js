@@ -628,7 +628,7 @@ function deleteConfirmDialog(request,kind='delete',busy=false){
  const dis=busy?' disabled':'';
  const status=request.status==='Submitted'?'pending':request.status.toLowerCase();
  const effect=request.status==='Approved'?
-  '<li>The '+esc(minutesLabel(request.paidMinutes??request.durationMinutes).trim())+' of final overtime is removed from '+esc(request.name)+'’s attendance log for '+esc(fmt(request.date))+'.</li>':'';
+  '<li>The '+esc(minutesLabel(request.paidMinutes??request.durationMinutes).trim())+' of final overtime is taken off the attendance log of '+esc(request.name)+' for '+esc(fmt(request.date))+'.</li>':'';
  return '<div class="tt-ot-backdrop" data-tt-ot-backdrop><section class="tt-ot-modal tt-ot-delete-dialog" role="alertdialog" aria-modal="true" tabindex="-1" aria-labelledby="tt-ot-delete-title" aria-describedby="tt-ot-delete-body">'+
   '<header class="tt-ot-modal-header"><div><span class="tt-ot-modal-eyebrow tt-ot-danger-eyebrow">Permanent deletion</span>'+
    '<h3 id="tt-ot-delete-title">'+(kind==='withdraw'?'Remove this overtime request?':'Delete this overtime request?')+'</h3>'+
