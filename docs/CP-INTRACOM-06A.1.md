@@ -48,10 +48,32 @@ Deliver persistent per-user follows and read/unread state for native INTRACOM di
 | M7        | Desktop, tablet and mobile acceptance passes in light and dark themes.                                                                                                   |
 | M8        | Production migration activation, Cloudflare deployment and genuine hosted WebSocket delivery are verified with two distinct signed accounts after activation.             |
 
-## Deployment
 
-The React host remains compatible with the current production RPC payload until migration `20261209064801` is explicitly activated: personal-state controls are hidden when the backend does not yet return the new fields.
+## Deployment and production activation — M8 (2026-12-10)
 
-The M45 replay baseline intentionally retains its captured 402-migration snapshot and latest version `20261205110000`; it is not a live production ledger readback. The latest mainline read-only production ledger reconciliation records 448 registered migrations, latest `20261209152708`; `20261209064801` remains absent. The proposed `thread_follow`, `thread_read_state` and `notification_outbox` tables, plus all three 06A.1 helper functions, are absent from production. The existing department grants remain unchanged (35 rows, 35 `can_post`, 0 `can_moderate`), and `group_grant` remains empty (0 rows). No production schema change was made.
+The source manifest's `remote_ledger` is the historical 2026-11-15 recovery baseline (222 versions, latest `20261115132051`); it is not a live production ledger readback.
 
-The registered candidate is 15393 UTF-8 bytes with SHA-256 `832357cbe53d37a893e1b62b70103e937959b4bda713ee731caffd13533c4bbf`. The registered migration remains byte-for-byte identical to the candidate. Its version predates the current latest production migration. Any future activation must reconcile the exact remote version set and verify dependency/order compatibility; do not rely on the historical M45 snapshot as the current ledger. Production activation remains a separate explicit approval gate; the migration is not replayed if its version is already registered.
+The live production ledger was independently reconciled before activation. It recorded 449 registered migrations, latest `20261210020838`. The certified migration was applied exactly once after verifying that its version was absent. The live production ledger now records 450 registered migrations, latest `20261210023703`.
+
+- Registered production version: `20261210023703`
+- Registered migration name: `cp_intracom_06a1_follow_read_notification`
+- Canonical repository migration: `supabase/migrations/20261210023703_cp_intracom_06a1_follow_read_notification.sql`
+- Candidate source: `supabase/migration-candidates/intracom-follow-read-notification.sql`
+- The registered candidate is 15393 UTF-8 bytes (15391 JavaScript characters).
+- Candidate SHA-256: `832357cbe53d37a893e1b62b70103e937959b4bda713ee731caffd13533c4bbf`
+
+### Verified production state
+
+- All three tables exist: `intracom.thread_follow`, `intracom.thread_read_state`, and `intracom.notification_outbox`.
+- Required indexes, the enabled `thread_event` insert trigger, and the three 06A.1 helper functions are present.
+- The one historical event has one processed outbox record; zero historical notifications remain pending.
+- The seven existing public INTRACOM RPC signatures and their execution grants remain unchanged.
+- Existing department grants remain unchanged (35 rows, 35 `can_post`, 0 `can_moderate`); `group_grant` remains empty (0 rows).
+- The existing production discussion and reply records were not modified.
+
+### Remaining hosted acceptance
+
+- **M8.5 — PENDING.** Private `intracom-change` broadcasts were accepted on the two per-user topics. Edge logs confirmed an immediate list refresh for one signed account; equivalent post-broadcast refresh evidence was not established for the second account. Two-account delivery is therefore not certified.
+- **M8.6 — PENDING.** Follow/read/unread persistence across two signed accounts, reload recovery, and hosted desktop/tablet/mobile presentation still require acceptance.
+
+The Realtime experiment used ephemeral messages only. It did not create or alter discussion, reply, assignment, or lifecycle records. No new Realtime authorization policies or role restrictions were introduced.

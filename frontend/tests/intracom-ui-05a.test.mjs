@@ -15,7 +15,7 @@ const personalStateSqlTest = read(
 );
 const personalStateDocumentation = read("../../docs/CP-INTRACOM-06A.1.md");
 const registeredPersonalStateMigration = read(
-  "../../supabase/migrations/20261209064801_intracom_follow_read_notification_cp_intracom_06a1.sql",
+  "../../supabase/migrations/20261210023703_cp_intracom_06a1_follow_read_notification.sql",
 );
 const nativeEntry = read("../apps/Intracom/native-portal.js");
 const contracts = read("../apps/Intracom/contracts.js");
@@ -118,7 +118,7 @@ test("06A.1 adds persistent follow/read state and an atomic notification outbox 
     "The disposable candidate and registered migration must remain byte-for-byte identical.",
   );
   const personalStateEntry = migrationManifest.forward_migrations.find(
-    (entry) => entry.version === "20261209064801",
+    (entry) => entry.version === "20261210023703",
   );
   assert.ok(
     personalStateEntry,
@@ -131,7 +131,7 @@ test("06A.1 adds persistent follow/read state and an atomic notification outbox 
   );
   assert.match(
     personalStateDocumentation,
-    /448 registered migrations, latest `20261209152708`/,
+    /450 registered migrations, latest `20261210023703`/,
     "The implementation record must use the current read-only production migration ledger.",
   );
   assert.match(
