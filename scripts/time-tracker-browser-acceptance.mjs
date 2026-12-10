@@ -707,6 +707,7 @@ try {
     ...otFixture,
     access: {
       ...otFixture.access,
+      userId: "20000000-0000-4000-8000-000000000001",
       moduleRole: "System Admin",
       manualOtManager: true,
       bootstrapApprover: false,
