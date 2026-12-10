@@ -470,6 +470,71 @@ try{
  assert.equal((await rpc(engineer,"project_leads_rfq_reply_v1",{...staleReply,p_expected_version:signedReply.record.version})).status,403);
  assert.deepEqual((await rpc(admin,"project_leads_rfq_v1",{p_workspace_id:workspace,p_id:replySource.id})).data.record,signedReply.record);
  console.log("PROJECT_LEADS_RFQ_M4_SIGNED_REPLY_PASS");
+ // M4.2: exercise the real React editor through both signed accounts.
+ async function openReplyDetail(page,account){
+  await page.reload();await page.waitForFunction(()=>window.plBoqFixtureReady===true);await page.evaluate(a=>window.plBoqFixture.open(a),account);
+  await page.getByRole("button",{name:"Supplier RFQs",exact:true}).click();
+  const workspaceView=page.getByRole("region",{name:"Supplier RFQ workspace"});
+  await workspaceView.getByText("27 RFQs",{exact:true}).waitFor();
+  const target=workspaceView.getByRole("button",{name:replySource.rfqNo,exact:true});
+  if(!await target.count())await workspaceView.getByRole("button",{name:"Next RFQs",exact:true}).click();
+  await target.click();
+  await workspaceView.getByRole("button",{name:"Edit supplier reply",exact:true}).waitFor();
+  return workspaceView;
+ }
+ const av=await openReplyDetail(rfqPage,admin),sv=await openReplyDetail(secondPage,sales);
+ await av.getByRole("button",{name:"Edit supplier reply",exact:true}).click();
+ await sv.getByRole("button",{name:"Edit supplier reply",exact:true}).click();
+ const af=av.getByRole("form",{name:"Edit supplier reply"}),sf=sv.getByRole("form",{name:"Edit supplier reply"});
+ const priceLabel="Item 1 — Quoted unit price",noteLabel="Item 1 — Supplier note",daysLabel="Item 2 — Supplier lead time (days)";
+ await af.getByLabel(priceLabel,{exact:true}).fill("1.23456");
+ await af.getByRole("button",{name:"Save supplier reply",exact:true}).click();
+ await af.getByRole("alert").filter({hasText:"4 fractional digits"}).waitFor();
+ assert.equal((await rpc(admin,"project_leads_rfq_v1",{p_workspace_id:workspace,p_id:replySource.id})).data.record.version,signedReply.record.version);
+ await af.getByLabel(priceLabel,{exact:true}).fill("1234.5678");
+ await af.getByLabel(noteLabel,{exact:true}).fill("");
+ await af.getByLabel(daysLabel,{exact:true}).fill("15");
+ for(const width of [390,768,1440]){
+  await rfqPage.setViewportSize({width,height:844});
+  assert.ok(await af.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"Reply editor overflow "+width);
+ }
+ await af.getByRole("button",{name:"Save supplier reply",exact:true}).evaluate(el=>{el.click();el.click();});
+ await av.getByText("Supplier reply saved.",{exact:true}).waitFor();
+ const accepted=(await rpc(admin,"project_leads_rfq_v1",{p_workspace_id:workspace,p_id:replySource.id})).data.record;
+ assert.equal(accepted.version,signedReply.record.version+1);
+ assert.equal(accepted.lines[0].quotedPrice,"1234.5678");assert.equal(accepted.lines[0].supplierNote,null);
+ assert.equal(accepted.lines[1].quotedLeadTimeDays,15);
+ assert.equal(accepted.lines[0].quotedCurrencyCode,signedReply.record.lines[0].quotedCurrencyCode);
+ await av.getByRole("region",{name:"Supplier reply history"}).getByText("Quotation revision "+accepted.version,{exact:false}).click();
+ await av.getByRole("region",{name:"Supplier reply history"}).getByText(/1234.5678/).waitFor();
+ // A second editor opened at the prior revision cannot overwrite the committed reply.
+ await sf.getByLabel(noteLabel,{exact:true}).fill("stale reply");
+ await sf.getByRole("button",{name:"Save supplier reply",exact:true}).click();
+ await sf.getByText(/RFQ has changed/).waitFor();
+ assert.equal(await sf.getByRole("button",{name:"Save supplier reply",exact:true}).isDisabled(),true);
+ await sf.getByRole("button",{name:"Reload RFQ detail",exact:true}).click();
+ await sv.getByRole("button",{name:"Edit supplier reply",exact:true}).click();
+ await sf.getByLabel(noteLabel,{exact:true}).fill("Recovered response");
+ let replyLost=0;
+ await secondPage.route("**/rpc/project_leads_rfq_reply_v1",async route=>{
+  const payload=route.request().postDataJSON();
+  if(!payload.p_lines?.length)return route.continue();
+  const response=await route.fetch();assert.equal(response.status(),200);replyLost++;await route.abort();
+ });
+ await sf.getByRole("button",{name:"Save supplier reply",exact:true}).click();
+ await sf.getByText(/Save not confirmed/).waitFor();
+ assert.equal(await sf.getByRole("button",{name:"Save supplier reply",exact:true}).isDisabled(),true);
+ await secondPage.unroute("**/rpc/project_leads_rfq_reply_v1");
+ await sf.getByRole("button",{name:"Reload RFQ detail",exact:true}).click();
+ await sv.getByRole("region",{name:"Supplier quotation lines"}).getByText("Recovered response",{exact:true}).waitFor();
+ assert.equal(replyLost,1);
+ const reconciled=(await rpc(admin,"project_leads_rfq_v1",{p_workspace_id:workspace,p_id:replySource.id})).data.record;
+ assert.equal(reconciled.version,accepted.version+1);
+ await openReplyDetail(rfqPage,admin);
+ await av.getByRole("region",{name:"Supplier quotation lines"}).getByText("Recovered response",{exact:true}).waitFor();
+ assert.equal((await rpc(admin,"project_leads_rfq_v1",{p_workspace_id:workspace,p_id:replySource.id})).data.record.version,reconciled.version);
+ console.log("PROJECT_LEADS_RFQ_M4_REACT_REPLY_PASS");
+
  assert.equal(psql(fingerprintSql),rfqBefore);
  assert.equal((await rpc(engineer,"project_leads_rfq_v1",{p_workspace_id:workspace})).status,403);
  await rfqPage.close();await secondPage.close();

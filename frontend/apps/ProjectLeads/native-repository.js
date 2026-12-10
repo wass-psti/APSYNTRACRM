@@ -300,6 +300,20 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
    if(draft&&new Set(result.records.map(row=>row.supplierId)).size!==supplierIds.length)throw Error("Invalid RFQ supplier receipt. Refresh before retrying.");
    return result;
   },
+  // An empty batch is rejected before locks or writes. This detects the separately installed reply RPC without changing data.
+  async rfqReplyAvailable({leadId,id,version}={}){
+   if(!isWorkspaceId(leadId)||!isWorkspaceId(id)||!rfqVersion(version))throw Error("Invalid RFQ reply capability scope.");
+   check();
+   try{
+    await api.rpc("project_leads_rfq_reply_v1",{p_workspace_id:workspaceId,p_lead_id:leadId,p_id:id,p_expected_version:version,p_lines:[]});
+    throw Error("Unexpected RFQ reply capability response.");
+   }catch(error){
+    check();
+    if(error?.code==="PGRST202")return false;
+    if(error?.code==="22023"&&error.message==="Select 1 to 200 reply rows")return true;
+    throw error;
+   }
+  },
   async saveRfqReply({leadId,id,version,lines}={}){
    if(!isWorkspaceId(leadId)||!isWorkspaceId(id)||!rfqVersion(version)||!Array.isArray(lines)||lines.length<1||lines.length>200||new Set(lines.map(line=>line?.id)).size!==lines.length)throw Error("Invalid RFQ reply.");
    const fields=["quotedPrice","quotedCurrencyCode","quotedLeadTimeDays","supplierNote"];
