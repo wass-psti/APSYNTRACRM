@@ -405,6 +405,33 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
    const result=await request("project_leads_rfq_apply_v1",{p_lead_id:leadId,p_expected_version:leadVersion,p_operation:"apply",p_selection:selected,p_preview_fingerprint:preview.fingerprint},"project-leads-rfq-apply-v1");
    return validateRfqApplication(result,leadId,leadVersion,selected,"apply",preview);
   },
+  // Read-only recovery: matching RFQ audits must all name the same immutable revision.
+  async reconcileRfqApplication({leadId,leadVersion,selection,preview}={}){
+   leadArgs(leadId,leadVersion);
+   const selected=applicationSelection(selection);
+   check();
+   if(preview?.contract!=="project-leads-rfq-apply-v1"||preview.workspaceId!==workspaceId||preview.crmUserId!==userId||
+    preview.actor?.id!==actorId||preview.actor?.role!==role)throw Error("Review a current quotation application preview.");
+   validateRfqApplication(preview,leadId,leadVersion,selected,"preview");
+   const rfqIds=[...new Set(selected.map(row=>row.rfqId))];
+   const revisionIds=[];
+   const matchKeys=[...applicationKeys,"supplierId","quotedPrice","quotedCurrencyCode","quantity","exactNormalizedUnitPrice","exactNormalizedTotal","currentBuyingPrice","currentBuyingCurrencyCode","currentSupplierId"];
+   for(const id of rfqIds){
+    const {record}=await this.rfqs({id,leadId});
+    const expected=preview.offers.filter(row=>row.rfqId===id);
+    const events=record.history.filter(event=>event.action==="rfq.applied"&&event.actorId===preview.actor.id&&
+     isWorkspaceId(event.diff?.revisionId)&&event.diff.rfqVersion===expected[0].rfqVersion+1&&event.diff.syncCatalog===false&&
+     Array.isArray(event.diff.offers)&&event.diff.offers.length===expected.length&&
+     expected.every(offer=>event.diff.offers.some(actual=>matchKeys.every(key=>actual?.[key]===offer[key]))));
+    if(events.length!==1)return null;
+    revisionIds.push(events[0].diff.revisionId);
+   }
+   if(new Set(revisionIds).size!==1)return null;
+   const revisionId=revisionIds[0];
+   const {selected:revision}=await this.boqHistory(leadId,{revisionId});
+   if(revision.snapshot.operation!=="rfq.apply"||revision.snapshot.version!==leadVersion+1)return null;
+   return {revisionId,version:revision.snapshot.version,updatedCount:selected.length,currencyCode:revision.snapshot.currencyCode,totals:revision.snapshot.totals,recovered:true};
+  },
   async writeRfq(operation,{leadId,leadVersion=null,id=null,version=null,supplierIds=null,lineIds=null,replyDueDate=null,currency=null,notes=null,requestId=null}={}){
    const draft=["create","update"].includes(operation),create=operation==="create";
    if(!["create","update","issue","cancel"].includes(operation)||!isWorkspaceId(leadId)||
