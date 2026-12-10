@@ -57,6 +57,18 @@ const escapeHtml = (value) =>
       })[character],
   );
 
+function fm1TicketIdFromHash(hash) {
+  const route = String(hash || "").split("?")[0];
+  const match = route.match(/^#\\/fm1\\/ticket\\/([^/]+)$/);
+  if (!match) return null;
+  try {
+    const ticketId = decodeURIComponent(match[1]);
+    return /^[0-9a-f-]{36}$/i.test(ticketId) ? ticketId : null;
+  } catch {
+    return null;
+  }
+}
+
 const updateStore = (patch) => fm1Store.set({ ...fm1Store.get(), ...patch });
 
 const formatPhp = (value) =>
@@ -166,8 +178,14 @@ class Fm1Application {
     }
     this.root.addEventListener("click", this.handleClick);
     this.root.addEventListener("submit", this.handleSubmit);
-    if (this.api) void this.loadServerData();
-    else updateStore({ serverError: "FM1 server connection is unavailable." });
+    if (this.api) {
+      const initialTicketId = fm1TicketIdFromHash(window.location.hash);
+      void this.loadServerData().then(() => {
+        if (initialTicketId && this.root?.isConnected) {
+          void this.loadTicket(initialTicketId);
+        }
+      });
+    } else updateStore({ serverError: "FM1 server connection is unavailable." });
     this.unsubscribe = fm1Store.subscribe(() => this.render());
     if (!fm1Store.get().draftsLoaded) void this.hydrateDrafts();
   }
