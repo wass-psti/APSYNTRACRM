@@ -142,6 +142,8 @@ try {
       '[data-tl-react-component="document-editor"]'
     ).getAttribute("data-tl-document-type");
     assert.equal(renderedType, type);
+    assert.equal(await page.locator("#customer-name").inputValue(), type,
+      "Switching document modules must not carry unsaved fields into the next editor.");
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
