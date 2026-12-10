@@ -1323,3 +1323,51 @@ html[data-aps-monday-theme="dark"] .chatroom-avatar {
     max-height: 94dvh;
   }
 }
+
+/* Native mention suggestions share the existing composer and theme tokens. */
+.chatroom-mention-composer {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.chatroom-mention-composer .chatroom-composer-input {
+  display: block;
+  box-sizing: border-box;
+}
+.chatroom-mention-suggestions {
+  position: absolute;
+  inset: auto 0 calc(100% + 6px);
+  z-index: 5;
+  max-height: min(240px, 30dvh);
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--chatroom-line);
+  border-radius: 12px;
+  background: var(--chatroom-panel);
+  color: var(--chatroom-ink);
+}
+.chatroom-mention-suggestions button {
+  display: block;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.chatroom-mention-suggestions button[aria-selected="true"],
+.chatroom-mention-suggestions button:hover {
+  outline: 1px solid var(--chatroom-accent);
+  background: var(--chatroom-bg);
+}
+.chatroom-mention-suggestions small {
+  color: var(--chatroom-muted);
+}
+.chatroom-mentioned-name {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

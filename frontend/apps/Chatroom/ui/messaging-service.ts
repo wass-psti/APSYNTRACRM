@@ -1,4 +1,8 @@
 import {
+  parseMentionOccurrences,
+  type MentionOccurrence,
+} from "./mention-contract.ts";
+import {
   assertMediaScope,
   parseChatroomMedia,
   type ChatroomMedia,
@@ -36,6 +40,7 @@ export interface ChatroomMessage {
   senderId: string;
   senderName: string;
   body: string;
+  mentions?: MentionOccurrence[];
   media: ChatroomMedia | null;
   createdAt: string;
   editedAt: string | null;
@@ -96,6 +101,13 @@ function message(value: unknown): ChatroomMessage {
     senderId: uuid(row.senderId),
     senderName: text(row.senderName),
     body: deletedAt ? "Message deleted" : text(row.body),
+    ...(row.mentions !== undefined
+      ? {
+          mentions: deletedAt
+            ? []
+            : parseMentionOccurrences(text(row.body), row.mentions),
+        }
+      : {}),
     media: deletedAt ? null : parseChatroomMedia(row.media),
     createdAt: timestamp(row.createdAt),
     editedAt,
@@ -229,14 +241,21 @@ export async function sendChatroomMessage(
   conversationId: string,
   clientMessageId: string,
   body: string,
+  mentions: MentionOccurrence[] = [],
 ) {
   const result = record(
-    await api.rpc("chatroom_send_message_v1", {
-      p_workspace_id: uuid(workspaceId),
-      p_conversation_id: uuid(conversationId),
-      p_client_message_id: uuid(clientMessageId),
-      p_body: body,
-    }),
+    await api.rpc(
+      mentions.length ? "chatroom_send_message_v2" : "chatroom_send_message_v1",
+      {
+        p_workspace_id: uuid(workspaceId),
+        p_conversation_id: uuid(conversationId),
+        p_client_message_id: uuid(clientMessageId),
+        p_body: body,
+        ...(mentions.length
+          ? { p_mentions: parseMentionOccurrences(body, mentions) }
+          : {}),
+      },
+    ),
   );
   return parseChatroomSendResult(result);
 }
@@ -455,4 +474,29 @@ export async function addChatroomGroupMembers(
   )
     throw new Error("Invalid Chatroom batch membership confirmation.");
   return { addedParticipantIds, alreadyMemberIds };
+}
+
+/** Positive signed capability detection; legacy or unavailable servers stay off. */
+export async function supportsChatroomMentions(
+  api: ChatroomApi,
+  workspaceId: string,
+  conversationId: string,
+) {
+  try {
+    const result = scope(
+      await api.rpc("chatroom_list_mentions_v1", {
+        p_workspace_id: uuid(workspaceId),
+        p_conversation_id: uuid(conversationId),
+        p_limit: 1,
+      }),
+      workspaceId,
+    );
+    return (
+      result.conversationId === conversationId &&
+      typeof result.hasMore === "boolean" &&
+      Array.isArray(result.mentions)
+    );
+  } catch {
+    return false;
+  }
 }

@@ -48,7 +48,7 @@ async function signup(){
 async function browser(session,otherUser){
   const instance=await chromium.launch({args:["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--autoplay-policy=document-user-activation-required"]});
   browsers.push(instance);
-  const context=await instance.newContext({permissions:["microphone"],viewport:{width:1440,height:900}});
+  const context=await instance.newContext({permissions:["microphone"],hasTouch:true,viewport:{width:1440,height:900}});
   const page=await context.newPage();
   await page.route("**/*",route=>{const url=new URL(route.request().url());return [origin,apiUrl.origin].includes(url.origin)?route.continue():route.abort();});
   await page.goto(origin);
@@ -106,7 +106,47 @@ try{
   const pa=await browser(a,b.userId),pb=await browser(b,a.userId);
   await Promise.all([openChat(pa),openChat(pb)]);
   await Promise.all([noCalls(pa),noCalls(pb)]);
-  await pa.getByRole("textbox",{name:"Message text"}).fill("Disposable retirement text");
+  const mentionInput=pa.getByRole("textbox",{name:"Message text"});
+  if(process.env.CP_CHATROOM_MENTIONS==="1"){
+    await mentionInput.waitFor();
+    await pa.waitForFunction(()=>document.querySelector('textarea[aria-label="Message text"]')?.getAttribute("aria-autocomplete")==="list");
+    await mentionInput.fill("before @Disp after");
+    await mentionInput.press("Home");
+    for(let i=0;i<12;i++)await mentionInput.press("ArrowRight");
+    await pa.getByRole("option",{name:"Disposable caller",exact:true}).waitFor();
+    await mentionInput.press("Escape");
+    assert.equal(await pa.getByRole("listbox",{name:"Mention a participant"}).count(),0);
+    await mentionInput.fill("");
+    await mentionInput.fill("😀 @Disp");
+    await pa.getByRole("option",{name:"Disposable caller",exact:true}).waitFor();
+    await mentionInput.press("ArrowDown");
+    await mentionInput.press("Enter");
+    assert.equal(await mentionInput.inputValue(),"😀 @Disposable caller ");
+    assert.equal(await mentionInput.evaluate(e=>e.selectionStart),(await mentionInput.inputValue()).length);
+    await mentionInput.pressSequentially("@Disp");
+    assert.equal(await mentionInput.inputValue(),"😀 @Disposable caller @Disp");
+    await pa.getByRole("option",{name:"Disposable caller",exact:true}).waitFor();
+    await mentionInput.press("Enter");
+    await pa.getByRole("button",{name:"Send message",exact:true}).click();
+    const mentioned=pb.locator(".chatroom-message-row").filter({hasText:"😀 @Disposable caller @Disposable caller"});
+    await mentioned.waitFor({timeout:20000});
+    assert.equal(await mentioned.locator(".chatroom-mentioned-name").count(),2);
+    await pa.setViewportSize({width:390,height:844});
+    await mentionInput.fill("Mobile @Disp");
+    await pa.getByRole("option",{name:"Disposable caller",exact:true}).tap();
+    assert.equal(await mentionInput.inputValue(),"Mobile @Disposable caller ");
+    await pa.getByRole("button",{name:"Send message",exact:true}).click();
+    await pb.locator(".chatroom-message-row").filter({hasText:"Mobile @Disposable caller"}).locator(".chatroom-mentioned-name").waitFor();
+    await pa.setViewportSize({width:1440,height:900});
+    console.log("CP_CHATROOM_02A2_SIGNED_MENTION_PASS keyboard, repeat, Unicode, mobile selection, signed persistence and recipient rendering");
+  }else{
+    await mentionInput.fill("@Disp");
+    await pa.waitForFunction(()=>window.qa.rpcNames.includes("chatroom_list_mentions_v1"));
+    assert.equal(await pa.getByRole("listbox",{name:"Mention a participant"}).count(),0);
+    assert.equal(await pa.evaluate(()=>window.qa.rpcNames.filter(n=>n==="chatroom_send_message_v2").length),0);
+    console.log("CP_CHATROOM_02A2_INACTIVE_PASS legacy backend");
+  }
+  await mentionInput.fill("Disposable retirement text");
   await pa.getByRole("button",{name:"Send message",exact:true}).click();
   await pb.locator(".chatroom-message-row").getByText("Disposable retirement text",{exact:true}).waitFor({timeout:20000});
   const record=pa.getByRole("button",{name:"Record voice message",exact:true});
@@ -124,8 +164,19 @@ try{
   await preview.evaluate(audio=>audio.play());
   await pa.waitForFunction(()=>document.querySelector(".chatroom-media-draft audio")?.currentTime>0);
   await preview.evaluate(audio=>audio.pause());
+  const voiceCaption=process.env.CP_CHATROOM_MENTIONS==="1"?"Voice caption @Disposable caller":"Voice message";
+  if(process.env.CP_CHATROOM_MENTIONS==="1"){
+    await mentionInput.fill("Voice caption @Disp");
+    await pa.getByRole("option",{name:"Disposable caller",exact:true}).waitFor();
+    await mentionInput.press("Enter");
+    assert.equal(await mentionInput.inputValue(),voiceCaption+" ");
+  }
   await pa.getByRole("button",{name:"Send message",exact:true}).click();
-  const row=pb.locator(".chatroom-message-row").filter({hasText:"Voice message"});
+  const row=pb.locator(".chatroom-message-row").filter({hasText:voiceCaption});
+  if(process.env.CP_CHATROOM_MENTIONS==="1"){
+    await row.locator(".chatroom-mentioned-name").waitFor({timeout:30000});
+    assert.ok(await pa.evaluate(()=>window.qa.rpcNames.includes("chatroom_send_media_v2")));
+  }
   await row.getByRole("button",{name:"Load voice message",exact:true}).waitFor({timeout:30000});
   await row.getByRole("button",{name:"Load voice message",exact:true}).click();
   const player=row.locator("audio");
@@ -136,6 +187,29 @@ try{
   await Promise.all([noCalls(pa),noCalls(pb)]);
   await pb.setViewportSize({width:390,height:844});
   await noCalls(pb);
+  if(process.env.CP_CHATROOM_MENTIONS==="1"){
+    await pb.setViewportSize({width:1440,height:900});
+    const c=await signup();
+    const group=await pa.evaluate(({workspaceId,b,c})=>window.qa.api.rpc("chatroom_create_group_v1",{p_workspace_id:workspaceId,p_title:"Disposable mention group",p_participant_ids:[b,c]}),{workspaceId,b:b.userId,c:c.userId});
+    await pa.locator(".chatroom-conversation-row").filter({hasText:"Disposable mention group"}).click();
+    await pb.locator(".chatroom-conversation-row").filter({hasText:"Disposable mention group"}).click();
+    await mentionInput.fill("@Disp");
+    const option=pa.getByRole("option").filter({hasText:b.userId.slice(-8)});
+    await option.waitFor();
+    assert.equal(await pa.getByRole("option").count(),2);
+    await option.click();
+    assert.equal(await mentionInput.evaluate(e=>e.selectionStart),(await mentionInput.inputValue()).length);
+    await mentionInput.pressSequentially("@Disp");
+    assert.equal(await mentionInput.inputValue(),"@Disposable caller @Disp");
+    await pa.getByRole("option").filter({hasText:c.userId.slice(-8)}).click();
+    await pa.getByRole("button",{name:"Send message",exact:true}).click();
+    const groupRow=pb.locator(".chatroom-message-row").filter({hasText:"@Disposable caller @Disposable caller"});
+    await groupRow.waitFor({timeout:20000});
+    assert.equal(await groupRow.locator(".chatroom-mentioned-name").count(),2);
+    const result=await pa.evaluate(({workspaceId,id})=>window.qa.api.rpc("chatroom_list_messages_v1",{p_workspace_id:workspaceId,p_conversation_id:id}),{workspaceId,id:group.id});
+    assert.deepEqual(result.messages.at(-1).mentions.map(m=>m.userId),[b.userId,c.userId]);
+    console.log("CP_CHATROOM_02A2_GROUP_PASS duplicate names, distinct signed UUIDs, media caption playback");
+  }
   console.log("CP_CHATROOM_01H_SIGNED_VOICE_MESSAGE_PASS text, record, cancel, preview, actual private Storage, recipient playback, cleanup, desktop/mobile no calls");
 }finally{
   await Promise.allSettled(browsers.map(b=>b.close()));
