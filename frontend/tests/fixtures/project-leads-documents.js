@@ -1,6 +1,6 @@
 import {createElement as h} from "react";
 import {createRoot} from "react-dom/client";
-import {RfqQuotationDocuments} from "../../apps/ProjectLeads/RfqWorkspace.js";
+import {RfqQuotationDocuments,RfqWorkspace} from "../../apps/ProjectLeads/RfqWorkspace.js";
 import {ClientDetail} from "../../apps/ProjectLeads/ClientDetail.js";
 import {createProjectLeadsRepository} from "../../apps/ProjectLeads/native-repository.js";
 import {createClientDocumentTransport} from "../../apps/ProjectLeads/document-transport.js";
@@ -10,11 +10,15 @@ if(!fixture)throw Error("Disposable authenticated fixture required.");
 const auth={isSignedIn:true,userId:fixture.userId,token:async()=>fixture.token};
 const api={async rpc(name,args){
  const response=await fetch("/__document-detail",{method:"POST",headers:{authorization:"Bearer "+await auth.token(),"content-type":"application/json"},body:JSON.stringify({name,args})});
- if(!response.ok)throw Error("Signed detail unavailable.");
- return response.json();
+ const data=await response.json();
+ if(!response.ok)throw Object.assign(Error(data.message??"Signed detail unavailable."),{code:data.code,status:response.status});
+ return data;
 }};
 const transport=createClientDocumentTransport({auth,workspaceId,endpoint:"/__documents",storageOrigin:fixture.storageOrigin});
 const repository=createProjectLeadsRepository({auth,api,workspaceId,documentTransport:transport});
-const root=createRoot(document.querySelector("#pl-root"));
-root.render(fixture.rfqId?h(RfqQuotationDocuments,{transport,record:{id:fixture.rfqId,version:fixture.rfqRevision},actor:{role:"admin"}}):h(ClientDetail,{repository,clientId:fixture.clientId,onBack(){},onFilter(){},onOpenClient(){},onOpenLead(){}}));
+const container=document.querySelector("#pl-root");
+// Match the actual native registry styling scope for the consolidated RFQ fixture.
+if(fixture.lifecycle)container.classList.add("project-leads-registry");
+const root=createRoot(container);
+root.render(fixture.lifecycle?h(RfqWorkspace,{repository}):fixture.rfqId?h(RfqQuotationDocuments,{transport,record:{id:fixture.rfqId,version:fixture.rfqRevision},actor:{role:"admin"}}):h(ClientDetail,{repository,clientId:fixture.clientId,onBack(){},onFilter(){},onOpenClient(){},onOpenLead(){}}));
 window.disposeDocumentAcceptance=()=>{repository.close();root.unmount();};

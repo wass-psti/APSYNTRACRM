@@ -15,6 +15,7 @@ import {chromium} from "playwright";
 import {createPrivateDocumentRuntime} from "../../../services/project-leads-documents/runtime.mjs";
 import {createSessionVerifier} from "../../../services/project-leads-documents/signed-session.mjs";
 import {workspace,clientA,clientB,crmUser,projectUser} from "./document-db-fixture.mjs";
+import {qualifyRfqLifecycle} from "./rfq-consolidated-browser.mjs";
 
 const authUrl=process.env.DOCUMENT_AUTH_URL,databaseUrl=process.env.DOCUMENT_DATABASE_URL;
 assert.equal(process.env.CI,"true");
@@ -118,7 +119,21 @@ async function detail(request){
    const [row]=await tx`SELECT public.project_leads_client_records_v1(${workspace}::uuid,${args.p_client_id}::uuid,${args.p_kind}::text,${args.p_limit}::integer,${args.p_cursor_id??null}::uuid) AS receipt`;
    return row.receipt;
   }
-  throw Error("Unexpected fixture RPC");
+  // New lifecycle fixture calls only these existing native RPCs as the signed authenticated role.
+  await tx`SET LOCAL ROLE authenticated`;
+  const a=args;
+  let rows;
+  switch(name){
+   case "project_leads_registry_v1": rows=await tx`SELECT public.project_leads_registry_v1(${workspace}::uuid,${a.p_limit}::integer,${a.p_cursor_at}::timestamptz,${a.p_cursor_id}::uuid,${a.p_query}::text,${a.p_stage}::text) AS receipt`;break;
+   case "project_leads_boq_v1": rows=await tx`SELECT public.project_leads_boq_v1(${workspace}::uuid,${a.p_lead_id}::uuid,${a.p_limit}::integer,${a.p_offset}::integer) AS receipt`;break;
+   case "project_leads_catalog_v1": rows=await tx`SELECT public.project_leads_catalog_v1(${workspace}::uuid,${a.p_kind}::text,${a.p_id}::uuid,${a.p_product_id}::uuid,${a.p_query}::text,${a.p_limit}::integer,${a.p_offset}::integer) AS receipt`;break;
+   case "project_leads_rfq_v1": rows=await tx`SELECT public.project_leads_rfq_v1(${workspace}::uuid,${a.p_id}::uuid,${a.p_lead_id}::uuid,${a.p_limit}::integer,${a.p_offset}::integer) AS receipt`;break;
+   case "project_leads_rfq_write_v1": rows=await tx`SELECT public.project_leads_rfq_write_v1(${workspace}::uuid,${a.p_operation}::text,${a.p_lead_id}::uuid,${a.p_lead_version}::integer,${a.p_id}::uuid,${a.p_expected_version}::integer,${a.p_supplier_ids}::uuid[],${a.p_line_ids}::uuid[],${a.p_reply_due_date}::date,${a.p_currency}::text,${a.p_notes}::text,${a.p_request_id}::uuid) AS receipt`;break;
+   case "project_leads_rfq_reply_v1": rows=await tx`SELECT public.project_leads_rfq_reply_v1(${workspace}::uuid,${a.p_lead_id}::uuid,${a.p_id}::uuid,${a.p_expected_version}::integer,${tx.json(a.p_lines)}::jsonb) AS receipt`;break;
+   case "project_leads_rfq_finalize_v1": rows=await tx`SELECT public.project_leads_rfq_finalize_v1(${workspace}::uuid,${a.p_lead_id}::uuid,${a.p_id}::uuid,${a.p_expected_version}::integer) AS receipt`;break;
+   default: throw Error("Unexpected fixture RPC");
+  }
+  return rows[0].receipt;
  });
 }
 async function send(req,res,next){
@@ -128,7 +143,10 @@ async function send(req,res,next){
   const request=nodeRequest(req);
   const response=path==="/__documents"?await fetch("http://127.0.0.1:"+listener.address().port+documentRoute+new URL(request.url).search,{method:"POST",headers:{"authorization":request.headers.get("authorization")??"","content-type":request.headers.get("content-type")??"application/json"},body:request.body,duplex:"half",redirect:"error"}):new Response(JSON.stringify(await detail(request)),{headers:{"content-type":"application/json"}});
   res.writeHead(response.status,Object.fromEntries(response.headers));res.end(await response.text());
- }catch{res.writeHead(503,{"content-type":"application/json"});res.end('{"message":"Disposable transport failed"}');}
+ }catch(error){
+  const status=error.code==="PT409"?409:error.code==="PT404"?404:error.code==="42501"?403:typeof error.code==="string"&&error.code.startsWith("22")?400:503;
+  res.writeHead(status,{"content-type":"application/json"});res.end(JSON.stringify({code:error.code,message:error.message??"Disposable transport failed"}));
+ }
 }
 function sha(bytes){return createHash("sha256").update(bytes).digest("hex");}
 async function open(context,actor,origin){
@@ -158,7 +176,14 @@ try{
  const admin=await signIn(1),viewer=await signIn(4);
  assert.notEqual(admin.userId,viewer.userId);
  assert.notEqual(admin.token,viewer.token);
- server=await createServer({configFile:false,logLevel:"error",server:{host:"127.0.0.1",port:0},plugins:[{name:"disposable-document-gateway",configureServer(vite){vite.middlewares.use(send);}}]});
+ server=await createServer({configFile:false,logLevel:"error",server:{host:"127.0.0.1",port:0},plugins:[{name:"disposable-document-gateway",configureServer(vite){
+  // Match the deployed root-relative shared vendor asset route for source-module fixtures.
+  vite.middlewares.use((req,res,next)=>{
+   if(req.url==="/vendor/frt-pdf-engine.js")req.url="/frontend/vendor/frt-pdf-engine.js";
+   next();
+  });
+  vite.middlewares.use(send);
+ }}]});
  await server.listen();const origin="http://127.0.0.1:"+server.httpServer.address().port;
  browser=await chromium.launch({headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
  const context=await browser.newContext({acceptDownloads:true,viewport:{width:1440,height:900}});
@@ -333,6 +358,7 @@ try{
  assert.equal(audit.length,2);assert.ok(audit.every(row=>row.diff.rfqVersion===3));
  await rfqPage.close();
  console.log("PROJECT_LEADS_RFQ_M4_DOCUMENT_ASSOCIATION_PASS");
+ await qualifyRfqLifecycle({sql,context,browser,origin,admin,seller,workspace,pdf,pdfMime,sha,upload});
 
  const viewerContext=await browser.newContext();
  const viewerPage=await open(viewerContext,viewer,origin);
