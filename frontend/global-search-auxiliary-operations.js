@@ -17,7 +17,7 @@ async function signedScope(auth,api,userId,workspaceId){
 const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 async function inventoryPage(api,userId,workspaceId,afterId=null){
  const response=await api.rpc('inventory_snapshot_v1',{
-  p_workspace_id:workspaceId,p_company_code:null,p_after_id:afterId,p_limit:50,p_include_archived:false
+  p_workspace_id:workspaceId,p_company_code:'ALL',p_after_id:afterId,p_limit:50,p_include_archived:false
  });
  if(!response||response.contract!=='inventory-snapshot-v1'||response.actorId!==userId||
     response.workspaceId!==workspaceId||!Array.isArray(response.items)||response.items.length>50||
