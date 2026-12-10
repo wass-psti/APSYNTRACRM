@@ -988,7 +988,7 @@ try{
  assert.equal(compareFingerprint(),applyBefore);
  // Force the later selected row to fail, proving the earlier row is rolled back.
  const lastId=[...compareLines].sort()[1];
- psql("CREATE FUNCTION project_leads.fixture_apply_failure() RETURNS trigger LANGUAGE plpgsql AS $ BEGIN IF NEW.id='"+lastId+"'::uuid THEN RAISE EXCEPTION 'Injected second-item rollback' USING ERRCODE='23514'; END IF; RETURN NEW; END $; CREATE TRIGGER fixture_apply_failure BEFORE UPDATE ON project_leads.boq_lines FOR EACH ROW EXECUTE FUNCTION project_leads.fixture_apply_failure();");
+ psql("CREATE FUNCTION project_leads.fixture_apply_failure() RETURNS trigger LANGUAGE plpgsql AS $apply_failure$ BEGIN IF NEW.id='"+lastId+"'::uuid THEN RAISE EXCEPTION 'Injected second-item rollback' USING ERRCODE='23514'; END IF; RETURN NEW; END $apply_failure$; CREATE TRIGGER fixture_apply_failure BEFORE UPDATE ON project_leads.boq_lines FOR EACH ROW EXECUTE FUNCTION project_leads.fixture_apply_failure();");
  try{
   const failure=await signedApplication(admin,commitArgs);assert.equal(failure.status,400,JSON.stringify(failure.data));
   assert.equal(compareFingerprint(),applyBefore);
