@@ -500,8 +500,6 @@
 .tl-revision-history-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.55rem;padding:.65rem;border:1px solid var(--border,#d8dee8);border-radius:9px;background:var(--surface,#fff)}
 .tl-revision-history-item.is-selected{border-color:var(--accent,#64748b);box-shadow:inset 3px 0 0 var(--accent,#64748b)}
 .tl-revision-history-meta{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem}
-.tl-revision-approval-summary{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem}
-.tl-revision-history-review-time{color:var(--muted,#667085);font-size:.78rem}
 .tl-revision-state,.tl-revision-current{padding:.12rem .4rem;border-radius:999px;background:var(--surface-soft,#f1f4f8);font-size:.72rem;text-transform:capitalize}
 .tl-revision-state.is-approved{color:var(--success,#18794e);background:var(--success-soft,#eaf7ef)}
 .tl-revision-history-meta small{flex-basis:100%}

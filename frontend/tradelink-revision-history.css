@@ -1,0 +1,3 @@
+/* TradeLink React revision-history additions; kept separate from immutable template CSS. */
+.tl-revision-approval-summary{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem}
+.tl-revision-history-review-time{color:var(--muted,#667085);font-size:.78rem}

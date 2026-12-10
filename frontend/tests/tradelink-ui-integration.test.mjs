@@ -58,6 +58,10 @@ test('TradeLink route, sidebar module, host state and delegated data-action even
 
 test('existing scoped TradeLink CSS remains in the generated shared stylesheet bundle',()=>{
  assert.ok(STYLE_SOURCES.includes('frontend/tradelink-application.css'));
+ assert.ok(STYLE_SOURCES.includes('frontend/tradelink-revision-history.css'));
+ const revisionCss=readFileSync('frontend/tradelink-revision-history.css','utf8');
+ assert.match(revisionCss,/\.tl-revision-approval-summary/);
+ assert.match(revisionCss,/\.tl-revision-history-review-time/);
  assert.equal(STYLE_BUNDLE,'frontend/apsyntra-styles.bundle.css');
  const html=readFileSync('index.html','utf8');
  assert.match(html,/frontend\/apsyntra-styles\.bundle\.css/);
