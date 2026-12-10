@@ -3257,6 +3257,13 @@
       "sha256": "73780337d39485b3a36e04aaf250fa5f1a33ccc3fe3ae65fa6ceec66cd80db3d"
     },
     {
+      "version": "20261210133505",
+      "name": "cp_pl_pde_act_01_native_progress",
+      "file": "20261210133505_cp_pl_pde_act_01_native_progress.sql",
+      "bytes": 9577,
+      "sha256": "c223276b3b750e8c6120a063834584fa20684a88e6265540d689158e36386f85"
+    },
+    {
       "version": "20261210133613",
       "name": "cp_tl_use_time_03a_repeat_validation",
       "file": "20261210133613_cp_tl_use_time_03a_repeat_validation.sql",

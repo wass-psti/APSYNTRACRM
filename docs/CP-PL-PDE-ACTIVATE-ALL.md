@@ -14,3 +14,7 @@ Qualification: disposable SQL fixture exercises four roles, page counts, actual 
 Next: implement React Checklist/History/Timeline together, signed adapter response validation and capability handling. Retain legitimate role/state gates, stage/assignment history, Gantt with actual task dates, Manila calendar, complete ICS export with stable UIDs/escaping. Add genuine signed PostgREST Chromium test across three widths, independent account, reload, conflict and rollback. Qualify exact candidate and obtain separate production migration approval before activating. This contract candidate alone does not activate tabs.
 
 ACT-01 frontend: grouped signed Checklist, History and Timeline workspaces; optional RPC availability probe; complete/reopen and refresh; chronological history; real dated task bars, Manila calendar and authorized full ICS export. Production activation remains separate.
+
+## ACT-01 production activation
+
+PR #1361 merged aa7b4db5f7574c39d469fe72ffe3891d7b9335a8; all four post-merge workflows passed. Approved native progress migration 20261210133505 applied once; ledger 458 -> 459, public RPCs 47 -> 49, all existing Project Leads function definitions and grants preserved. Exact 9577-byte SQL and ledger SHA-256 match c223276b3b750e8c6120a063834584fa20684a88e6265540d689158e36386f85. RFQ apply remains inactive. The December 5 pinned historical baseline excludes this forward migration; native replay installs its candidate once. Hosted acceptance remains pending.
