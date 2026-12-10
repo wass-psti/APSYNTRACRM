@@ -1,4 +1,4 @@
-name: CP-TL-OPT-01 Unified Server Repository Acceptance
+name: CP-TL-OPT-01 and CP-TL-USE-TIME-01 Unified Server Repository Acceptance
 
 on:
   push:
@@ -13,6 +13,7 @@ on:
       - 'supabase/migrations/20261112091535_tradelink_for_approval_dual_review.sql'
       - 'supabase/migrations/20261127013157_cp_tl_opt_01_unified_server_document_repository.sql'
       - 'supabase/migrations/20261127024948_cp_tl_opt_01_cursor_validation_fix.sql'
+      - 'supabase/migrations/20261210041500_cp_tl_use_time_01_shared_visibility_timezone.sql'
   pull_request:
     paths:
       - '.github/workflows/cp-tl-opt-01-repository-acceptance.yml'
@@ -24,6 +25,7 @@ on:
       - 'supabase/migrations/20261112091535_tradelink_for_approval_dual_review.sql'
       - 'supabase/migrations/20261127013157_cp_tl_opt_01_unified_server_document_repository.sql'
       - 'supabase/migrations/20261127024948_cp_tl_opt_01_cursor_validation_fix.sql'
+      - 'supabase/migrations/20261210041500_cp_tl_use_time_01_shared_visibility_timezone.sql'
   workflow_dispatch:
 
 permissions:
@@ -31,7 +33,7 @@ permissions:
 
 jobs:
   repository-acceptance:
-    name: PostgreSQL 17 global search, sorting, dates, cursors and pagination
+    name: PostgreSQL 17 shared visibility, Manila dates, search, cursors and pagination
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -91,6 +93,8 @@ jobs:
 
       - name: Apply cursor-validation correction in disposable PostgreSQL only
         run: psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261127024948_cp_tl_opt_01_cursor_validation_fix.sql
+      - name: Apply CP-TL-USE-TIME-01 in disposable PostgreSQL only
+        run: psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261210041500_cp_tl_use_time_01_shared_visibility_timezone.sql
 
-      - name: Verify global search, inclusive UTC dates, all sort directions, cursor validation and 50+10 pagination
+      - name: Verify shared visibility, inclusive Asia/Manila dates, search, sorting, cursor validation and 50+10 pagination
         run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-tl-opt-01-disposable.sql
