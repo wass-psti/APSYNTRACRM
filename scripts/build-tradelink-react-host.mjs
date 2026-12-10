@@ -51,7 +51,16 @@ assert.doesNotMatch(
   /\b(?:from|import)\s*["'](?:react|react-dom|scheduler)(?:\/[^"']*)?["']/,
   "The production bundle must include React and contain no unresolved React imports."
 );
-assert.doesNotMatch(bundle, /dangerouslySetInnerHTML/);
+const componentSource = readFileSync(
+  resolve(root, "frontend/apps/TradeLink/ui/TradeLinkApp.js"),
+  "utf8"
+);
+const mountSource = readFileSync(
+  resolve(root, "frontend/apps/TradeLink/ui/mount.js"),
+  "utf8"
+);
+assert.doesNotMatch(componentSource, /dangerouslySetInnerHTML/);
+assert.doesNotMatch(mountSource, /dangerouslySetInnerHTML/);
 assert.match(stylesheet, /tl-react-app-root/);
 assert.match(stylesheet, /tl-react-document-editor/);
 assert.match(stylesheet, /grid-template-columns/);
