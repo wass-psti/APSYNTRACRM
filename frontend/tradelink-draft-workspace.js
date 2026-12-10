@@ -1352,6 +1352,7 @@ export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='
  const label=(note?'Note ':'Item ')+String(index+1);
  const req=(physical||priced)?' required':'';
  const desc=escape(item.description??'');
+ const lineId=String(item.id||('tl-'+type+'-line-'+index));
  const quantity=item.quantity??(note?'':'1'),unitPrice=item.unitPrice??'';
  return '<div class="tl-reference-line-item'+(note?' tl-reference-note-row':'')+'" data-tradelink-line-item>'+
   '<div class="tl-ref-item-handle" draggable="true" title="Drag to reorder" aria-hidden="true">⠿</div>'+
@@ -1387,7 +1388,7 @@ export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='
    '<button type="button" data-action="tradelink-draft-remove-line" aria-label="Remove item '+escape(index+1)+'" title="Remove item" class="tl-ref-item-delete">♲</button>'+
   '</div>'+
   '<input type="hidden" name="lineKind" value="'+(note?'note':'item')+'">'+
-  '<input type="hidden" name="lineId" value="'+escape(item.id||globalThis.crypto.randomUUID())+'">'+
+  '<input type="hidden" name="lineId" value="'+escape(lineId)+'">'+
   '</div>';
 }
 /** Snapshot in-memory editor rows without creating records or using storage. */
