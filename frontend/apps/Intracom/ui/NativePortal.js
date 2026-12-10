@@ -26,7 +26,7 @@ import "../styles.css";
 
 const PAGE_ITEMS = [
   { id: "feed", label: "Discussion Feed", icon: "messages-square" },
-  { id: "notifications", label: "Notifications", icon: "bell" },
+  { id: "notifications", label: "Notification Inbox", icon: "bell" },
   { id: "toolbox", label: "Daily Toolbox", icon: "calendar-days" },
   { id: "departments", label: "Department Workspaces", icon: "building" },
   { id: "new", label: "New Thread", icon: "file-plus" },

@@ -1526,7 +1526,7 @@ try {
     const badge = document.querySelector(".ic-portal__nav-count");
     return Number(badge?.textContent || 0) === expected;
   }, unreadBefore + 1);
-  await q.locator(".ic-portal__nav-item").filter({ hasText: "Notifications" }).click();
+  await q.locator(".ic-portal__nav-item").filter({ hasText: "Notification Inbox" }).click();
   await q.getByRole("heading", { name: "Notification Inbox" }).waitFor();
   await q.getByRole("button", { name: "Unread", exact: true }).click();
   const exactNotificationCard = q.locator('[data-notification-id="' + exactMention.id + '"]');
@@ -1548,7 +1548,7 @@ try {
     const badge = document.querySelector(".ic-portal__nav-count");
     return Number(badge?.textContent || 0) === expected;
   }, unreadBefore);
-  await q.locator(".ic-portal__nav-item").filter({ hasText: "Notifications" }).click();
+  await q.locator(".ic-portal__nav-item").filter({ hasText: "Notification Inbox" }).click();
   await q.getByRole("button", { name: "All", exact: true }).click();
   await q.locator('[data-notification-id="' + exactMention.id + '"]')
     .getByRole("button", { name: "Mark unread" }).click();
@@ -2392,7 +2392,7 @@ try {
     {
       name: "notification-inbox",
       heading: "Notification Inbox",
-      nav: "Notifications",
+      nav: "Notification Inbox",
     },
   ];
   for (const item of viewportMatrix) {

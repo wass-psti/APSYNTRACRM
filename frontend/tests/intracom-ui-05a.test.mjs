@@ -350,7 +350,7 @@ test("06A.2 notification inbox is additive, idempotent and keeps the seven publi
     "Candidate and registered 06A.2 migration must be byte-for-byte identical.");
   assert.equal(entry.bytes,Buffer.byteLength(registeredNotificationMigration));
   assert.equal(entry.sha256,createHash("sha256").update(registeredNotificationMigration).digest("hex"));
-  assert.match(nativePortal,/id: "notifications", label: "Notifications"/);
+  assert.match(nativePortal,/id: "notifications", label: "Notification Inbox"/);
   assert.match(nativePortal,/function renderNotifications\(\)/);
   assert.match(nativePortal,/repository\.loadNotifications/);
   assert.match(nativePortal,/notificationUnreadCount/);
