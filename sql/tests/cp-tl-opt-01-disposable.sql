@@ -49,7 +49,7 @@ END $create$;
 RESET ROLE;
 
 -- Give every row the same creation timestamp to exercise the immutable-ID
--- tie-breaker. Updated timestamps span three UTC dates for inclusive filtering.
+-- tie-breaker. Updated timestamps span three groups for calendar-date filtering.
 WITH numbered AS (
  SELECT id,pg_catalog.substr(document_number,7)::integer AS n
  FROM public.tradelink_documents
@@ -325,6 +325,53 @@ BEGIN
  RAISE NOTICE 'CP-TL-OPT-01 cursor validation PASS: exact keys, sort match, value type, UUID and sort-specific values';
 END $cursor_validation$;
 
+-- Verify exact Asia/Manila calendar-day boundaries.
+-- 16:00 UTC is midnight in the Philippines.
+RESET ROLE;
+UPDATE public.tradelink_documents
+SET updated_at=CASE document_number
+ WHEN 'Q-OPT-001' THEN timestamptz '2026-11-01 15:59:59.999+00'
+ WHEN 'Q-OPT-002' THEN timestamptz '2026-11-01 16:00:00+00'
+ WHEN 'Q-OPT-003' THEN timestamptz '2026-11-02 15:59:59.999+00'
+ WHEN 'Q-OPT-004' THEN timestamptz '2026-11-02 16:00:00+00'
+ ELSE updated_at END
+WHERE board_id='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88'::uuid
+ AND document_number IN ('Q-OPT-001','Q-OPT-002','Q-OPT-003','Q-OPT-004');
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+SELECT set_config('request.jwt.claim.session_id','11111111-1111-4111-8111-111111111111',true);
+
+DO $manila_date_boundaries$
+DECLARE
+ board uuid:='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88';
+ result jsonb;
+BEGIN
+ result:=public.tl03_documents_query(
+  board,'','all','all','active','visible',
+  DATE '2026-11-02',DATE '2026-11-02','updatedAt','asc',NULL,50
+ );
+ IF result->>'totalCount'<>'22'
+  OR pg_catalog.jsonb_array_length(result->'rows')<>22 THEN
+  RAISE EXCEPTION 'Asia/Manila inclusive date range returned unexpected rows: %',result;
+ END IF;
+ IF NOT EXISTS(
+  SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') AS entries(value)
+  WHERE value->>'documentNumber'='Q-OPT-002'
+ ) OR NOT EXISTS(
+  SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') AS entries(value)
+  WHERE value->>'documentNumber'='Q-OPT-003'
+ ) OR EXISTS(
+  SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') AS entries(value)
+  WHERE value->>'documentNumber' IN ('Q-OPT-001','Q-OPT-004')
+ ) THEN
+  RAISE EXCEPTION 'Asia/Manila midnight boundaries were not inclusive/exclusive as expected: %',result;
+ END IF;
+ RAISE NOTICE 'CP-TL-USE-TIME-01 Manila midnight boundaries PASS.';
+END
+$manila_date_boundaries$;
+
+RESET ROLE;
 -- The assignment helper is intentionally not executable by ordinary
 -- authenticated callers. Verify this disposable fixture as the database owner,
 -- then exercise the actual repository query under the authenticated role.
