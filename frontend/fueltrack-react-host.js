@@ -1,4 +1,4 @@
-const REACT_HOST_VERSION = "cp-ft-react-01a-20261210";
+const REACT_HOST_VERSION = "cp-ft-react-01b-20261210";
 const REACT_HOST_URL = new URL(
   "./apps/FuelTrack/ui/generated/fueltrack-react-host.js?v=" + REACT_HOST_VERSION,
   import.meta.url,
@@ -147,7 +147,6 @@ export function createFuelTrackReactHostSync({
         const mounted = module.mountFuelTrackReactHost(container, {
           auth,
           userId,
-          workspaceId,
           screen: entry.screen,
         });
         entry.mounted = mounted;
