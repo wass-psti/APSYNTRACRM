@@ -32,6 +32,7 @@ test('TradeLink React bundle is built for development, tests and production pack
  }
  assert.match(packageJson.scripts['build:cloudflare:production'],/npm run build:tradelink-react/);
  assert.match(packageJson.scripts.check,/node --check scripts\/build-tradelink-react-host\.mjs/);
+ assert.match(read('../../.gitignore'),/frontend\/apps\/TradeLink\/ui\/generated\//);
 });
 
 test('CP-TL-USE-TIME-01 preserves existing read gates and does not change database grants',()=>{
