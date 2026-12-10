@@ -7,6 +7,7 @@ ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS email text;
 
 -- Match the current production repository columns and retained sort indexes.
 ALTER TABLE public.tradelink_documents ADD COLUMN IF NOT EXISTS hidden_at timestamptz;
+ALTER TABLE public.tradelink_documents ADD COLUMN IF NOT EXISTS hidden_by uuid REFERENCES auth.users(id);
 ALTER TABLE public.tradelink_documents ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
 CREATE INDEX IF NOT EXISTS tl03_document_created
  ON public.tradelink_documents(board_id,created_at DESC,id DESC);
@@ -35,6 +36,29 @@ WHERE id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 UPDATE public.profiles
 SET display_name='QA TradeLink Reviewer Two',email='qa-reviewer-two@example.test'
 WHERE id='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+
+-- A signed, non-manager TradeLink user with no created or assigned documents.
+INSERT INTO auth.users(id,email,email_confirmed_at) VALUES
+ ('55555555-5555-4555-8555-555555555555','qa-shared-viewer@example.test',clock_timestamp());
+INSERT INTO public.profiles(id,status,display_name,email) VALUES
+ ('55555555-5555-4555-8555-555555555555','active','QA Shared Viewer','qa-shared-viewer@example.test');
+INSERT INTO public.workspace_members(workspace_id,user_id) VALUES
+ ('00000000-0000-4000-8000-000000000001','55555555-5555-4555-8555-555555555555');
+INSERT INTO public.module_role_assignments(user_id,module_id,role) VALUES
+ ('55555555-5555-4555-8555-555555555555','tradelink','User');
+INSERT INTO auth.sessions(id,user_id) VALUES
+ ('66666666-6666-4666-8666-666666666666','55555555-5555-4555-8555-555555555555');
+
+DO $shared_viewer_fixture$
+BEGIN
+ IF public.module_role_for('tradelink','55555555-5555-4555-8555-555555555555') IS DISTINCT FROM 'User'
+  OR public.current_workspace_id('55555555-5555-4555-8555-555555555555') IS DISTINCT FROM '00000000-0000-4000-8000-000000000001'::uuid
+  OR EXISTS(SELECT 1 FROM public.work_board_members
+    WHERE board_id='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88'::uuid
+      AND user_id='55555555-5555-4555-8555-555555555555')
+ THEN RAISE EXCEPTION 'Disposable shared viewer must be a non-manager workspace member without Board membership'; END IF;
+END
+$shared_viewer_fixture$;
 
 DO $reviewer_fixture$
 BEGIN
