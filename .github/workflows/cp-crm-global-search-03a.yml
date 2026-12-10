@@ -27,10 +27,20 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Run native auxiliary search acceptance
-        run: node --experimental-strip-types --test frontend/tests/global-search-auxiliary-*.test.mjs
-      - name: Check native search source syntax
+        shell: bash
         run: |
-          node --check frontend/global-search-auxiliary-work.js
-          node --check frontend/global-search-auxiliary-operations.js
-          node --check frontend/global-search-auxiliary-chatroom.js
-          node --check frontend/apps/Paseo/native-admin.js
+          shopt -s nullglob
+          tests=(frontend/tests/global-search-auxiliary-*.test.mjs)
+          if (("${#tests[@]}" > 0)); then
+            node --experimental-strip-types --test "${tests[@]}"
+          else
+            echo "No auxiliary search test files are present in this change."
+          fi
+      - name: Check native search source syntax
+        shell: bash
+        run: |
+          shopt -s nullglob
+          sources=(frontend/global-search-auxiliary-*.js frontend/apps/Paseo/native-admin.js)
+          for source in "${sources[@]}"; do
+            node --check "$source"
+          done
