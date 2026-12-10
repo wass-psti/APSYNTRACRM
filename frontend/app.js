@@ -2522,6 +2522,8 @@ function renderAppOjtGate(){
  ojtGateMarkup=markup;
  void syncTimeTrackerReact({container:null});
   void syncFuelTrackReact({container:null});
+  void syncTradeLinkReact({container:null});
+  tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
   disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
   root.innerHTML=markup;
 }
@@ -8198,6 +8200,8 @@ function renderBootstrapFailure(error){
  const description=startupFailureDescription(error,startupRecoveryStage);
  void syncTimeTrackerReact({container:null});
   void syncFuelTrackReact({container:null});
+  void syncTradeLinkReact({container:null});
+  tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
   disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
   root.innerHTML='<div class="access-denied" role="alert">'+
   '<div class="denied-panel">'+
@@ -10199,6 +10203,8 @@ async function action(name,button){
    if(startupBusy)break;
    void syncTimeTrackerReact({container:null});
   void syncFuelTrackReact({container:null});
+  void syncTradeLinkReact({container:null});
+  tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
     disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
     root.innerHTML='<div class="access-denied" role="status">'+
      '<div class="denied-panel"><h1>Retrying verified startup…</h1>'+
