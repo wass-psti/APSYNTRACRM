@@ -38,12 +38,12 @@ const signedStatuses = [
   { key: "rejected", label: "Rejected" },
 ] as const;
 
-function formatCurrency(value: number | null | undefined): string {
-  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+function formatCurrency(value: number | string | null | undefined): string {
+  if (value == null || !Number.isFinite(Number(value)) || Number(value) < 0) {
     return "—";
   }
 
-  return currencyFormat.format(value);
+  return currencyFormat.format(Number(value));
 }
 
 function formatRequestDate(value: string): string {
