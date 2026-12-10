@@ -6,7 +6,7 @@ on:
     branches: [main, cp-intracom-native-01b4-migration-compatibility-20261209, cp-intracom-native-01b-mainline-20261208, cp-intracom-native-01a1-ordinary-posting-activation-20261208, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc, cp-intracom-ui-01-react-foundation, cp-intracom-ui-01b-production-react-bundle, cp-intracom-ui-05a-react-native-20261208, cp-intracom-ui-05a-m9-m10-persistence-recovery-20261208, cp-intracom-ui-05a-m11-responsive-20261208, cp-intracom-06a1-follow-read-notifications-20261209, cp-intracom-06a1-mainline-reconciled-20261209, cp-intracom-06a2-notification-inbox-mainline-20261210-v2, cp-intracom-06a2-native-notification-inbox-20261210, cp-intracom-06a3-live-realtime-certification]
     paths:
       - 'supabase/migration-source-manifest.json'
-      - 'supabase/migrations/20261210140000_cp_intracom_attachments_01a.sql'
+      - 'supabase/migrations/20261210150000_cp_intracom_attachments_01a.sql'
       - 'supabase/migrations/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql'
       - 'supabase/applied-only/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql'
       - 'scripts/verify-migration-source-manifest.mjs'
@@ -59,7 +59,7 @@ on:
     branches: [main]
     paths:
       - 'supabase/migration-source-manifest.json'
-      - 'supabase/migrations/20261210140000_cp_intracom_attachments_01a.sql'
+      - 'supabase/migrations/20261210150000_cp_intracom_attachments_01a.sql'
       - 'supabase/migration-candidates/intracom-follow-read-notification.sql'
       - 'supabase/migrations/20261210023703_cp_intracom_06a1_follow_read_notification.sql'
       - 'supabase/migration-candidates/intracom-notification-inbox.sql'

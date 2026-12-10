@@ -85,7 +85,7 @@ do
   psql_in_container < "$ROOT/supabase/migration-candidates/$file.sql"
 done
 
-psql_in_container < "$ROOT/supabase/migrations/20261210140000_cp_intracom_attachments_01a.sql"
+psql_in_container < "$ROOT/supabase/migrations/20261210150000_cp_intracom_attachments_01a.sql"
 
 echo "INTRACOM_06A3_REAL_SUPABASE_STACK_READY"
 docker exec "$DB_CONTAINER" psql -X -q -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -c "NOTIFY pgrst, 'reload schema';" >/dev/null
