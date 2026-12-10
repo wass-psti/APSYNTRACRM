@@ -32,9 +32,9 @@ export function TeamWorkspace({repository,kind,onOpenLead}){
  const columns=["Name","Role","Job title","Disciplines",...(workload?["Open leads","Outstanding tasks"]:[])];
  return h("section",{"aria-label":workload?"Team workload workspace":"Team directory workspace"},
   h("form",{className:"pl-controls",onSubmit:e=>{e.preventDefault();setOffset(0);setSearch(query.trim());}},
-   h("label",null,"Search team",h("input",{value:query,maxLength:120,onChange:e=>setQuery(e.target.value)})),
+   h("label",null,"Search team",h("input",{"aria-label":"Search team",value:query,maxLength:120,onChange:e=>setQuery(e.target.value)})),
    h("button",{type:"submit"},"Search"),
-   h("label",null,"Discipline",h("select",{value:discipline,onChange:e=>{setOffset(0);setDiscipline(e.target.value);}},
+   h("label",null,"Discipline",h("select",{"aria-label":"Discipline",value:discipline,onChange:e=>{setOffset(0);setDiscipline(e.target.value);}},
     h("option",{value:""},"All disciplines"),...(data?.disciplines??(discipline?[discipline]:[])).map(tag=>h("option",{key:tag,value:tag},tag)))),
    h("button",{type:"button",disabled:loading,onClick:()=>setRefresh(v=>v+1)},"Refresh team")),
   loading?h("p",{role:"status"},"Loading team…"):null,error?h("p",{role:"alert"},"Team data unavailable. Refresh team to retry."):null,
