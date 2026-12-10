@@ -846,7 +846,8 @@ try{
  const triLine=triQuote.lines.find(line=>line.quotedCurrencyCode==="SGD");
  assert.equal(triLine.state,"READY");assert.equal(triLine.quantity,"2");assert.equal(triLine.quotedPrice,"2.5");
  assert.equal(triLine.normalizedUnitPrice,"5.00");assert.equal(triLine.normalizedTotal,"10.00");
- assert.equal(triLine.exactNormalizedUnitPrice,"5");assert.equal(triLine.exactNormalizedTotal,"10");
+ // The established 20-significant-digit inverse rate is rounded before multiplication.
+ assert.equal(triLine.exactNormalizedUnitPrice,"5.0000000000000000001");assert.equal(triLine.exactNormalizedTotal,"10");
  assert.equal(triQuote.completeTotal,null);assert.equal(triQuote.lowestComplete,false);
  console.log("PROJECT_LEADS_RFQ_M5_NONZERO_MULTIUNIT_TRIANGULATION_PASS",JSON.stringify({source:"SGD",target:"USD",quantity:triLine.quantity,unit:triLine.normalizedUnitPrice,total:triLine.normalizedTotal}));
  assert.equal(compareFingerprint(),triBefore);
