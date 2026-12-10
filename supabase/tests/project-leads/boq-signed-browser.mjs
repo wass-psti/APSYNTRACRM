@@ -944,6 +944,7 @@ try{
  assert.equal(psql(fingerprintSql),rfqBefore);
 
  // M6.1: real signed browser requests against the disposable native apply candidate.
+ {
  const applicationSource=await rpc(admin,"project_leads_rfq_compare_v1",{...compareArgs,p_rfq_ids:[partialQuote.rfqId,fxRow.id]});
  assert.equal(applicationSource.status,200,JSON.stringify(applicationSource.data));
  const pickOffer=(rfqId,boqId)=>{
@@ -981,7 +982,7 @@ try{
  assert.equal((await rpc(admin,applyRpc,{...applyArgs,p_expected_version:applyArgs.p_expected_version+1})).status,409);
  const incomplete=applicationSource.data.quotations.find(q=>q.rfqId===partialQuote.rfqId).lines.find(line=>line.boqLineId===compareLines[1]);
  assert.equal(incomplete.state,"INCOMPLETE");
- assert.equal((await rpc(admin,applyRpc,{...applyArgs,p_selection:[{...selections[0],boqLineId:compareLines[1],boqVersion:incomplete.boqVersion}]})).status,409);
+ assert.equal((await rpc(admin,applyRpc,{...applyArgs,p_selection:[pickOffer(partialQuote.rfqId,compareLines[1])]})).status,409);
  const commitArgs={...applyArgs,p_operation:"apply",p_preview_fingerprint:preview.data.fingerprint};
  assert.equal((await rpc(admin,applyRpc,{...commitArgs,p_preview_fingerprint:"0".repeat(32)})).status,409);
  assert.equal(compareFingerprint(),applyBefore);
@@ -1008,6 +1009,7 @@ try{
  assert.equal((await signedApplication(admin,commitArgs)).status,409);assert.equal(compareFingerprint(),afterCommit);
  assert.equal(psql("select count(*) from project_leads.audit_logs where id='"+committed.revisionId+"' and action='boq.revision' and diff->>'operation'='rfq.apply'"),"1");
  console.log("PROJECT_LEADS_RFQ_M6_ATOMIC_APPLICATION_PASS",JSON.stringify({items:2,suppliers:2,revision:committed.version,rollback:true,concurrent:true,catalogPreserved:true}));
+ }
  assert.equal((await rpc(engineer,"project_leads_rfq_v1",{p_workspace_id:workspace})).status,403);
  await rfqPage.close();await secondPage.close();
  console.log("PROJECT_LEADS_RFQ_M3_SIGNED_BROWSER_PASS");
