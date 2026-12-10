@@ -12,7 +12,7 @@ test("CRM host initializes the unified inbox for the active signed workspace", (
   assert.match(app, /function render\(\)\{\s*refreshNotificationScope\(\);/);
   assert.match(app, /apsyntra:notifications:reset/);
   assert.match(app, /apsyntra:notifications:refresh/);
-  assert.ok(app.includes("intracom-host.js?v=cp-crm-notifications-01a-host-20261210"));
+  assert.ok(app.includes("intracom-host.js?v=cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210"));
   assert.ok(app.includes("chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210"));
 });
 
@@ -32,7 +32,7 @@ test("IntraCom preserves the exact notification identity and existing read ackno
   const intracomHost = read("../intracom-host.js");
   const intracom = read("../apps/Intracom/ui/NativePortal.js");
   assert.match(app, /routePath!==INTRACOM_ROUTE/);
-  assert.match(intracomHost, /REACT_BUNDLE_VERSION = "cp-crm-notifications-01a-host-20261210"/);
+  assert.match(intracomHost, /REACT_BUNDLE_VERSION = "cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210"/);
   assert.match(intracom, /get\("notificationId"\)/);
   assert.match(intracom, /openNotification\(initialNotification\)/);
   assert.match(intracom, /notification\.isUnread/);
