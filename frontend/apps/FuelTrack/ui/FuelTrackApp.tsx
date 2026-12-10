@@ -73,7 +73,7 @@ export function FuelTrackApp({ screen, onReady }: Props) {
 
   return (
     <div className="ft3-react-host" data-fueltrack-react-root="">
-      <section className="ft3-app ft3-react-app" aria-label="FuelTrack+ application">
+      <section className="ft3-app ft3-react-app" aria-label="FuelTrack+ v3 application">
         <header className="ft3-app-header">
           <div className="ft3-app-brand">
             <span className="ft3-app-logo" aria-hidden="true">◈</span>
@@ -101,12 +101,10 @@ export function FuelTrackApp({ screen, onReady }: Props) {
 
         <FuelTrackNavigation tabs={screen.tabs} />
 
-        <div className="ft3-app-body">
-          {screen.backendError ? (
-            <p className="ft3-new-boundary" role="alert">{screen.backendError}</p>
-          ) : null}
-          <div dangerouslySetInnerHTML={{ __html: screen.contentHtml }} />
-        </div>
+        <div
+          className="ft3-app-body"
+          dangerouslySetInnerHTML={{ __html: screen.contentHtml }}
+        />
       </section>
     </div>
   );
