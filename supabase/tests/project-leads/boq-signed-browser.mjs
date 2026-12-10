@@ -1264,14 +1264,15 @@ try{
  const engineerInbox=await collabRead(engineer,"notifications");assert.equal(engineerInbox.status,200);
  assert.ok(engineerInbox.data.items.some(n=>n.type==="mention"&&n.entityId===createdPost.id));
  await ce.activity.getByText(/Lead notifications \(/).click();
- await ce.activity.getByRole("button",{name:"Mark read",exact:true}).first().click();
+ await ce.activity.getByRole("article").filter({hasText:"mention"}).getByRole("button",{name:"Mark read",exact:true}).click();
  await ce.activity.getByText("Notification updated.",{exact:true}).waitFor();
+ assert.ok((await collabRead(engineer,"notifications")).data.items.find(n=>n.type==="mention"&&n.entityId===createdPost.id).readAt);
  await ca.activity.getByRole("button",{name:"Refresh Activity",exact:true}).click();
  await ca.activity.getByText("ACT-02 waiting for drawing",{exact:true}).waitFor();
  await postCard.getByRole("button",{name:"Summarize thread",exact:true}).click();
  await ca.activity.getByText("Assistive extractive summary — review original discussion",{exact:true}).waitFor();
  await ca.activity.getByRole("button",{name:"Close summary",exact:true}).click();
- await ca.activity.getByLabel("Search activity",{exact:true}).fill("waiting for drawing");
+ await Promise.all([ca.page.waitForResponse(response=>response.url().includes("/rpc/project_leads_collaboration_v1")&&response.request().postDataJSON()?.p_query==="waiting for drawing"&&response.status()===200),ca.activity.getByLabel("Search activity",{exact:true}).fill("waiting for drawing")]);
  await ca.activity.getByText("ACT-02 waiting for drawing",{exact:true}).waitFor();
  await ca.activity.getByText(message+" revised",{exact:true}).waitFor();
  await ca.activity.getByLabel("Search activity",{exact:true}).fill("");
@@ -1280,7 +1281,7 @@ try{
  assert.equal((await collabWrite(sales,"convert",createdPost.id,null,{})).status,409);
  await ca.drawer.getByRole("button",{name:"Tasks",exact:true}).click();
  const taskPanel=ca.drawer.getByRole("region",{name:"Tasks workspace"});
- const converted=taskPanel.getByRole("article").filter({has:taskPanel.getByText(message+" revised",{exact:true})});
+ const converted=taskPanel.getByRole("article").filter({hasText:message+" revised"});
  await converted.getByRole("button",{name:"Edit task",exact:true}).click();
  await taskPanel.getByLabel("Task title",{exact:true}).fill("ACT-02 scheduled review");
  await taskPanel.getByLabel("Task owner",{exact:true}).selectOption("20000000-0000-4000-8000-000000000003");
@@ -1290,16 +1291,17 @@ try{
  await taskPanel.getByRole("button",{name:"Save task",exact:true}).click();
  await taskPanel.getByText("Task saved.",{exact:true}).waitFor();
  await taskPanel.getByRole("button",{name:"Board view",exact:true}).click();
- await taskPanel.getByText("ACT-02 scheduled review",{exact:true}).waitFor();
+ await taskPanel.getByRole("article").getByText("ACT-02 scheduled review",{exact:true}).waitFor();
  const taskResult=await collabRead(engineer,"tasks");assert.equal(taskResult.status,200,JSON.stringify(taskResult.data));
  const scheduled=taskResult.data.items.find(row=>row.sourcePostId===createdPost.id);
+ assert.ok((await collabRead(engineer,"notifications")).data.items.some(n=>n.type==="assignment"&&n.entityId===scheduled.id));
  assert.equal(scheduled.title,"ACT-02 scheduled review");assert.equal(scheduled.startDate,"2026-12-11");assert.equal(scheduled.dueDate,"2026-12-14");assert.equal(scheduled.status,"IN_PROGRESS");
  assert.equal((await collabWrite(sales,"task_update",scheduled.id,scheduled.version-1,{title:"stale",status:"OPEN"})).status,409);
  await taskPanel.getByRole("button",{name:"List view",exact:true}).click();
  await taskPanel.getByLabel("Task title",{exact:true}).fill("ACT-02 child review");
  await taskPanel.getByLabel("Parent task",{exact:true}).selectOption(scheduled.id);
  await taskPanel.getByRole("button",{name:"Save task",exact:true}).click();
- await taskPanel.getByText("ACT-02 child review",{exact:true}).waitFor();
+ await taskPanel.getByRole("article").getByText("ACT-02 child review",{exact:true}).waitFor();
  const children=await collabRead(admin,"tasks");
  const child=children.data.items.find(row=>row.title==="ACT-02 child review");assert.equal(child.parentTaskId,scheduled.id);
  assert.equal((await collabWrite(admin,"task_update",scheduled.id,scheduled.version,{title:scheduled.title,status:"OPEN",dependsOnTaskId:child.id})).status,400);
@@ -1325,7 +1327,7 @@ try{
   }
   if(i<3){
    await drawer.getByRole("button",{name:"Tasks",exact:true}).click();
-   await drawer.getByRole("region",{name:"Tasks workspace"}).getByText("ACT-02 scheduled review",{exact:true}).waitFor();
+   await drawer.getByRole("region",{name:"Tasks workspace"}).getByRole("article").getByText("ACT-02 scheduled review",{exact:true}).waitFor();
    for(const width of [390,768,1440]){
     await page.setViewportSize({width,height:844});
     assert.ok(await drawer.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"ACT-02 Tasks overflow "+roles[i]+" "+width);
