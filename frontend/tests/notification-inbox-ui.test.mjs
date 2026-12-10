@@ -98,3 +98,18 @@ test("renders clear empty states for each filter and initial loading", () => {
   assert.match(renderNotificationInbox(empty, { filter: "unread" }), /No unread notifications/);
   assert.match(renderNotificationInbox(empty, { filter: "action" }), /No pending actions/);
 });
+
+test("existing CRM shell publishes notification refresh, open and mark-read events", async () => {
+  const { readFileSync } = await import("node:fs");
+  const shell = readFileSync(new URL("../monday-inspired-ui.js", import.meta.url), "utf8");
+  const index = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+
+  assert.match(shell, /notification-inbox-ui\.js\?v=cp-crm-notifications-01a-ui-20261210/);
+  assert.match(shell, /apsyntra:notifications:refresh/);
+  assert.match(shell, /apsyntra:notifications:update/);
+  assert.match(shell, /apsyntra:notifications:open/);
+  assert.match(shell, /apsyntra:notifications:mark-read/);
+  assert.match(shell, /data-aps-monday-filter="unread"/);
+  assert.match(shell, /data-aps-monday-filter="action"/);
+  assert.match(index, /monday-inspired-ui\.js\?v=[^"]*cp-crm-notifications-01a-20261210/);
+});
