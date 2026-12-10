@@ -97,8 +97,8 @@ test("board-only rendering does not require a live API client or workspace proje
 
   assert.equal(ready, true);
   assert.equal(fixture.calls.mounts.length, 1);
-  assert.equal(fixture.calls.mounts[0].options.api, null);
-  assert.equal(fixture.calls.mounts[0].options.workspaceId, "");
+  assert.equal(fixture.calls.mounts[0].options.api, undefined);
+  assert.equal(fixture.calls.mounts[0].options.workspaceId, undefined);
 });
 
 test("same-route renders update the existing React root", async () => {
