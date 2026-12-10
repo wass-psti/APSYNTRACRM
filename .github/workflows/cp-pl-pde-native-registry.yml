@@ -78,6 +78,7 @@ jobs:
           node --check frontend/apps/ProjectLeads/LeadCollaborationWorkspace.js
           node --check frontend/apps/ProjectLeads/lead-quotes.js
           node --check frontend/apps/ProjectLeads/LeadQuotesWorkspace.js
+          node --check frontend/apps/ProjectLeads/QuoteConfiguration.js
           node --check frontend/apps/ProjectLeads/EngineeringWorkspace.js
           node --check frontend/apps/ProjectLeads/EngineeringRecordEditor.js
           node --check frontend/apps/ProjectLeads/BoqWorkspace.js

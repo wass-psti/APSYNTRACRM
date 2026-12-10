@@ -595,6 +595,12 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
    try{await this.quotes({leadId,limit:1});return true;}
    catch(error){check();if(error?.code==="PGRST202")return false;throw error;}
   },
+  async quoteConfiguration(id,operation="read",fields={}){
+   if(!isWorkspaceId(id)||!["read","tax","policy"].includes(operation))throw Error("Invalid quotation configuration request.");
+   const result=await request("project_leads_quote_config_v1",{p_lead_id:id,p_operation:operation,p_fields:fieldsObject(fields)},"project-leads-quote-config-v1");
+   if(result.leadId!==id||result.operation!==operation||!result.actor.commercial||!Array.isArray(result.currencies)||!Array.isArray(result.taxRules)||!Array.isArray(result.policy?.followUpDays))throw Error("Invalid quotation configuration response.");
+   return result;
+  },
   async previewQuote(id,version,fields){
    const result=await request("project_leads_quote_preview_v1",{...leadArgs(id,version),p_fields:fieldsObject(fields)},"project-leads-quote-preview-v1");
    return validateQuotePreview(result,id,version);

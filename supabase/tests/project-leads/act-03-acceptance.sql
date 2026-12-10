@@ -26,11 +26,58 @@ BEGIN
    BEGIN PERFORM public.project_leads_quote_write_v1(w,k,3,'update',q,2,f); RAISE EXCEPTION 'Ordinary write accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   END IF;
  END LOOP;
+ PERFORM set_config('fixture.uid','30000000-0000-4000-8000-000000000001',true);
+ p:=public.project_leads_quote_config_v1(w,k,'tax',jsonb_build_object('currencyCode','USD','name','Explicit zero tax','ratePct','0','effectiveFrom',(current_date-1)::text));
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p->'taxRules') x WHERE x->>'currencyCode'='USD' AND x->>'ratePct'='0') THEN RAISE EXCEPTION 'Tax configuration unavailable'; END IF;
+ PERFORM public.project_leads_quote_config_v1(w,k,'policy','{"approvalThreshold":"100","marginFloorPct":"20","followUpDays":[3,7,14]}');
+ -- A new SQL statement after the configuration writes will see the effective policy.
 END $pl$;
 RESET ROLE;
 DO $pl$ BEGIN
  IF (SELECT count(*) FROM project_leads.quote_lines x JOIN project_leads.quotes q ON q.id=x."quoteId" WHERE q."leadId"='87000000-0000-4000-8000-000000000002' AND x."archivedAt" IS NULL)<>3 THEN RAISE EXCEPTION 'Draft line preservation'; END IF;
  IF has_function_privilege('authenticated','project_leads.quote_calculate(uuid,uuid,integer,jsonb)','EXECUTE') OR has_function_privilege('anon','public.project_leads_quotes_v1(uuid,uuid,uuid,integer,integer,text)','EXECUTE') THEN RAISE EXCEPTION 'Unexpected helper grants'; END IF;
 END $pl$;
+-- Disposable policy effective timestamp is aligned to the test statement so the native
+-- quote preview observes the rule in the next signed transaction statement.
+UPDATE project_leads.settings SET "effectiveFrom"=statement_timestamp()-interval '1 second' WHERE key='quote_policy';
+SET LOCAL ROLE authenticated;
+SELECT set_config('fixture.uid','30000000-0000-4000-8000-000000000001',true);
+DO $pl$
+DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; k uuid:='87000000-0000-4000-8000-000000000002'; q uuid; r jsonb;
+BEGIN
+ r:=public.project_leads_quotes_v1(w,k);q:=(r->'items'->0->>'id')::uuid;
+ r:=public.project_leads_quote_write_v1(w,k,3,'request_approval',q,2,'{}');
+ IF r->'quote'->>'status'<>'PENDING_APPROVAL' OR r->'lead'->>'version'<>'4' THEN RAISE EXCEPTION 'Approval request not persisted'; END IF;
+ PERFORM set_config('fixture.uid','30000000-0000-4000-8000-000000000002',true);
+ BEGIN PERFORM public.project_leads_quote_write_v1(w,k,4,'approve',q,3,'{}'); RAISE EXCEPTION 'Nonadmin approval accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM public.project_leads_quote_config_v1(w,k,'policy','{"approvalThreshold":null,"marginFloorPct":"20","followUpDays":[]}'); RAISE EXCEPTION 'Nonadmin policy write accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('fixture.uid','30000000-0000-4000-8000-000000000001',true);
+ r:=public.project_leads_quote_write_v1(w,k,4,'approve',q,3,'{}');
+ IF r->'quote'->>'status'<>'DRAFT' OR r->'quote'->>'version'<>'4' THEN RAISE EXCEPTION 'Approval not recorded'; END IF;
+END $pl$;
+RESET ROLE;
+DO $pl$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM project_leads.audit_logs WHERE action='quote.approved' AND diff->>'approvedVersion'='4') THEN RAISE EXCEPTION 'Missing approval evidence'; END IF;
+END $pl$;
+-- Historical issued quotation fixture only: this does not exercise or certify issuance.
+UPDATE project_leads.quotes SET status='SENT',"sentAt"=now(),"sentById"='20000000-0000-4000-8000-000000000001' WHERE "leadId"='87000000-0000-4000-8000-000000000002';
+INSERT INTO project_leads.quote_follow_ups(id,"leadId","quoteId","scheduledAt","updatedAt")
+ SELECT gen_random_uuid(),"leadId",id,now(),now() FROM project_leads.quotes WHERE "leadId"='87000000-0000-4000-8000-000000000002';
+SET LOCAL ROLE authenticated;
+DO $pl$
+DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; k uuid:='87000000-0000-4000-8000-000000000002'; q uuid; r jsonb; f jsonb; old_content jsonb;
+BEGIN
+ r:=public.project_leads_quotes_v1(w,k);q:=(r->'items'->0->>'id')::uuid;old_content:=r->'items'->0->'customerSnapshot';f:=r->'followUps'->0;
+ PERFORM public.project_leads_quote_write_v1(w,k,5,'complete_followup',(f->>'id')::uuid,1,'{"notes":"Disposable contact outcome"}');
+ BEGIN PERFORM public.project_leads_quote_write_v1(w,k,5,'update',q,4,'{"showNotes":false}'); RAISE EXCEPTION 'Issued content editable'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+ r:=public.project_leads_quote_write_v1(w,k,5,'revise',q,4,'{"showNotes":true,"letterheadName":"Disposable quotation","paymentTerms":"60 days"}');
+ IF r->'quote'->>'revision'<>'2' OR r->'quote'->>'status'<>'DRAFT' OR r->'lead'->>'version'<>'6' THEN RAISE EXCEPTION 'Revision not persisted'; END IF;
+ r:=public.project_leads_quotes_v1(w,k,q);
+ IF r->'items'->0->>'status'<>'SENT' OR r->'items'->0->'customerSnapshot' IS DISTINCT FROM old_content THEN RAISE EXCEPTION 'Issued revision changed prematurely'; END IF;
+ r:=public.project_leads_quote_write_v1(w,k,6,'decide',q,4,'{"status":"ACCEPTED"}');
+ IF r->'quote'->>'status'<>'ACCEPTED' OR r->'lead'->'stage'->>'key'<>'po_received' OR r->'quote'->'customerSnapshot' IS DISTINCT FROM old_content THEN RAISE EXCEPTION 'Decision or original content mismatch'; END IF;
+END $pl$;
+RESET ROLE;
 ROLLBACK;
 SELECT 'PROJECT_LEADS_ACT_03_DRAFT_CONTRACT_PASS';
+SELECT 'PROJECT_LEADS_ACT_03_APPROVAL_REVISION_DECISION_PASS';

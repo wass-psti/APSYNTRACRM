@@ -90,13 +90,12 @@ BEGIN
  SELECT id,value INTO policy_id,policy FROM project_leads.settings WHERE key='quote_policy' AND "archivedAt" IS NULL AND "effectiveFrom"<=statement_timestamp() ORDER BY "effectiveFrom" DESC,id DESC LIMIT 1;
  IF money IS NOT NULL AND policy->>'approvalThreshold' IS NOT NULL THEN
   base_total:=project_leads.boq_convert((money->>'grandTotal')::numeric,quote_code,base_code,base_code,fx_day);
-  IF base_total IS NULL THEN blockers:=array_append(blockers,'Approval threshold requires an effective base-currency FX rate.');
-  ELSE approval_required:=base_total>(policy->>'approvalThreshold')::numeric; END IF;
+  IF base_total IS NOT NULL THEN approval_required:=base_total>(policy->>'approvalThreshold')::numeric; END IF;
  END IF;
  RETURN jsonb_build_object('ready',cardinality(blockers)=0,'blockers',to_jsonb(blockers),'locked',b->'locked','customerSnapshot',customer,
  'lines',lines,'taxRule',rule,'fxSnapshot',fx,'commercial',jsonb_build_object('costTotal',b->'totals'->'costTotal','marginTotal',b->'totals'->'marginTotal',
  'marginPct',b->'totals'->'marginPct','markupPct',b->'markupPct','marginFloorPct',coalesce(policy->>'marginFloorPct','20'),'marginWarning',subtotal>0 AND (b->'totals'->>'marginPct')::numeric<coalesce(policy->>'marginFloorPct','20')::numeric,
- 'approvalRequired',approval_required,'policyId',policy_id,'baseTotal',trim_scale(base_total)::text));
+ 'approvalRequired',approval_required,'approvalFxMissing',money IS NOT NULL AND policy->>'approvalThreshold' IS NOT NULL AND base_total IS NULL,'policyId',policy_id,'baseTotal',trim_scale(base_total)::text));
 END $pl$;
 CREATE FUNCTION project_leads.read_quotes(w uuid,k uuid,qid uuid,n integer,o integer,search_query text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $pl$
@@ -190,6 +189,7 @@ BEGIN
    OR (SELECT count(*) FROM project_leads.quote_lines WHERE "quoteId"=q.id AND "archivedAt" IS NULL)<>jsonb_array_length(p->'lines')
    OR EXISTS(SELECT 1 FROM jsonb_array_elements(p->'lines') x WHERE NOT EXISTS(SELECT 1 FROM project_leads.quote_lines y WHERE y."quoteId"=q.id AND y."archivedAt" IS NULL AND y."boqLineId"=(x->>'boqLineId')::uuid AND y.note IS NOT DISTINCT FROM x->>'note'))
    THEN RAISE EXCEPTION 'BOQ, client or pricing changed. Refresh the draft.' USING ERRCODE='PT409'; END IF;
+   IF internal->>'approvalFxMissing'='true' THEN RAISE EXCEPTION 'Approval threshold requires an effective base-currency FX rate' USING ERRCODE='22023'; END IF;
    IF op='request_approval' AND internal->>'approvalRequired'<>'true' THEN RAISE EXCEPTION 'Quotation below configured approval threshold' USING ERRCODE='22023'; END IF;
    policy_evidence:=jsonb_build_object('approvedVersion',q.version+1,'policyId',internal->'policyId','baseTotal',internal->'baseTotal');
   END IF;
@@ -215,4 +215,50 @@ CREATE FUNCTION public.project_leads_quote_preview_v1(p_workspace_id uuid,p_lead
 CREATE FUNCTION public.project_leads_quote_write_v1(p_workspace_id uuid,p_lead_id uuid,p_expected_version integer,p_operation text,p_quote_id uuid,p_quote_version integer,p_fields jsonb) RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $pl$ SELECT project_leads.write_quote(p_workspace_id,p_lead_id,p_expected_version,p_operation,p_quote_id,p_quote_version,p_fields) $pl$;
 REVOKE ALL ON FUNCTION project_leads.quote_customer_projection(jsonb),project_leads.quote_record(project_leads.quotes,boolean),project_leads.quote_calculate(uuid,uuid,integer,jsonb),project_leads.read_quotes(uuid,uuid,uuid,integer,integer,text),project_leads.preview_quote(uuid,uuid,integer,jsonb),project_leads.write_quote(uuid,uuid,integer,text,uuid,integer,jsonb),public.project_leads_quotes_v1(uuid,uuid,uuid,integer,integer,text),public.project_leads_quote_preview_v1(uuid,uuid,integer,jsonb),public.project_leads_quote_write_v1(uuid,uuid,integer,text,uuid,integer,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION project_leads.read_quotes(uuid,uuid,uuid,integer,integer,text),project_leads.preview_quote(uuid,uuid,integer,jsonb),project_leads.write_quote(uuid,uuid,integer,text,uuid,integer,jsonb),public.project_leads_quotes_v1(uuid,uuid,uuid,integer,integer,text),public.project_leads_quote_preview_v1(uuid,uuid,integer,jsonb),public.project_leads_quote_write_v1(uuid,uuid,integer,text,uuid,integer,jsonb) TO authenticated;
+CREATE FUNCTION project_leads.quote_configuration(w uuid,k uuid,op text,f jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $pl$
+DECLARE c jsonb:=project_leads.signed_context(w); actor uuid:=(c->'actor'->>'id')::uuid; l project_leads.leads%ROWTYPE;
+ rule_code text; rule_client uuid; rule_name text; rule_rate numeric; rule_date date; rule_key text; threshold_text text; margin_text text; days jsonb;
+ rid uuid; rule_rows jsonb; currencies jsonb; policy jsonb; stamp timestamptz:=clock_timestamp()::timestamptz(3);
+BEGIN
+ IF c->'actor'->>'commercial' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Commercial quotation capability required' USING ERRCODE='42501'; END IF;
+ SELECT * INTO l FROM project_leads.leads WHERE id=k AND "archivedAt" IS NULL;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Lead unavailable' USING ERRCODE='PT404'; END IF;
+ IF op IS NULL OR op NOT IN ('read','tax','policy') OR f IS NULL OR jsonb_typeof(f)<>'object' THEN RAISE EXCEPTION 'Invalid quotation configuration operation' USING ERRCODE='22023'; END IF;
+ IF op<>'read' AND c->'actor'->>'role'<>'admin' THEN RAISE EXCEPTION 'Existing Admin configuration capability required' USING ERRCODE='42501'; END IF;
+ IF op='read' THEN
+  IF f<>'{}'::jsonb THEN RAISE EXCEPTION 'Invalid configuration read' USING ERRCODE='22023'; END IF;
+ ELSIF op='tax' THEN
+  IF f-ARRAY['currencyCode','clientId','name','ratePct','effectiveFrom']<>'{}'::jsonb OR EXISTS(SELECT 1 FROM jsonb_each(f) x WHERE jsonb_typeof(x.value) NOT IN ('string','null')) THEN RAISE EXCEPTION 'Invalid tax fields' USING ERRCODE='22023'; END IF;
+  rule_code:=upper(btrim(f->>'currencyCode'));rule_client:=nullif(f->>'clientId','')::uuid;rule_name:=btrim(f->>'name');
+  IF rule_name IS NULL OR length(rule_name) NOT BETWEEN 1 AND 120 OR coalesce(f->>'ratePct','')!~'^\d{1,3}(\.\d{1,4})? OR coalesce(f->>'effectiveFrom','')!~'^\d{4}-\d{2}-\d{2} THEN RAISE EXCEPTION 'Enter a tax name, rate and ISO effective date' USING ERRCODE='22023'; END IF;
+  rule_rate:=(f->>'ratePct')::numeric;rule_date:=(f->>'effectiveFrom')::date;
+  IF rule_rate NOT BETWEEN 0 AND 100 OR NOT EXISTS(SELECT 1 FROM project_leads.currencies x WHERE x.code=rule_code AND "isActive" AND "archivedAt" IS NULL) OR (rule_client IS NOT NULL AND NOT EXISTS(SELECT 1 FROM project_leads.clients WHERE id=rule_client AND "archivedAt" IS NULL)) THEN RAISE EXCEPTION 'Invalid tax rule currency, client or rate' USING ERRCODE='22023'; END IF;
+  rule_key:='quote:'||rule_code||':'||coalesce(rule_client::text,'default')||':'||rule_date::text;
+  INSERT INTO project_leads.tax_rules(id,"ruleKey",name,"currencyCode","clientId","ratePct","effectiveFrom","isDefault","createdById","updatedById","updatedAt")
+  VALUES(gen_random_uuid(),rule_key,rule_name,rule_code,rule_client,rule_rate,rule_date,rule_client IS NULL,actor,actor,stamp) ON CONFLICT("ruleKey") DO NOTHING RETURNING id INTO rid;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Tax rule already exists for client, currency and date' USING ERRCODE='PT409'; END IF;
+  PERFORM project_leads.client_audit(actor,'quote.tax.created','tax_rule',rid,jsonb_build_object('ruleKey',rule_key,'ratePct',rule_rate));
+ ELSE
+  IF f-ARRAY['approvalThreshold','marginFloorPct','followUpDays']<>'{}'::jsonb OR jsonb_typeof(f->'marginFloorPct') IS DISTINCT FROM 'string' OR jsonb_typeof(f->'followUpDays') IS DISTINCT FROM 'array' OR (f ? 'approvalThreshold' AND jsonb_typeof(f->'approvalThreshold') NOT IN ('null','string')) THEN RAISE EXCEPTION 'Invalid quote policy fields' USING ERRCODE='22023'; END IF;
+  threshold_text:=nullif(btrim(f->>'approvalThreshold'),'');margin_text:=btrim(f->>'marginFloorPct');
+  IF (threshold_text IS NOT NULL AND threshold_text!~'^\d{1,18}(\.\d{1,4})?) OR margin_text!~'^\d{1,3}(\.\d{1,4})? OR margin_text::numeric>100 OR jsonb_array_length(f->'followUpDays')>12 THEN RAISE EXCEPTION 'Invalid quote policy values' USING ERRCODE='22023'; END IF;
+  IF EXISTS(SELECT 1 FROM jsonb_array_elements(f->'followUpDays') x WHERE jsonb_typeof(x)<>'number' OR x#>>'{}'!~'^\d{1,3}) THEN RAISE EXCEPTION 'Use whole follow-up days' USING ERRCODE='22023'; END IF;
+  IF EXISTS(SELECT 1 FROM jsonb_array_elements(f->'followUpDays') x WHERE (x#>>'{}')::integer NOT BETWEEN 1 AND 365) OR (SELECT count(DISTINCT x) FROM jsonb_array_elements(f->'followUpDays') x)<>jsonb_array_length(f->'followUpDays') THEN RAISE EXCEPTION 'Use distinct follow-up days from 1 to 365' USING ERRCODE='22023'; END IF;
+  SELECT coalesce(jsonb_agg((x#>>'{}')::integer ORDER BY (x#>>'{}')::integer),'[]'::jsonb) INTO days FROM jsonb_array_elements(f->'followUpDays') x;
+  policy:=jsonb_build_object('approvalThreshold',threshold_text,'marginFloorPct',margin_text,'followUpDays',days);
+  INSERT INTO project_leads.settings(id,key,value,"effectiveFrom","createdById","updatedById","updatedAt") VALUES(gen_random_uuid(),'quote_policy',policy,stamp,actor,actor,stamp) ON CONFLICT DO NOTHING RETURNING id INTO rid;
+  IF NOT FOUND THEN RAISE EXCEPTION 'A quotation policy was saved at the same instant. Retry.' USING ERRCODE='PT409'; END IF;
+  PERFORM project_leads.client_audit(actor,'quote.policy.updated','lead',k,policy);
+ END IF;
+ SELECT value||jsonb_build_object('policyId',id) INTO policy FROM project_leads.settings WHERE key='quote_policy' AND "archivedAt" IS NULL AND "effectiveFrom"<=clock_timestamp()::timestamptz(3) ORDER BY "effectiveFrom" DESC,id DESC LIMIT 1;
+ policy:=coalesce(policy,'{"approvalThreshold":null,"marginFloorPct":"20","followUpDays":[3,7,14],"policyId":null}'::jsonb);
+ SELECT coalesce(jsonb_agg(jsonb_build_object('code',x.code,'name',x.name) ORDER BY x.code),'[]'::jsonb) INTO currencies FROM project_leads.currencies x WHERE x."isActive" AND x."archivedAt" IS NULL;
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id',x.id,'currencyCode',x."currencyCode",'clientId',x."clientId",'name',x.name,'ratePct',trim_scale(x."ratePct")::text,'effectiveFrom',x."effectiveFrom",'effectiveTo',x."effectiveTo") ORDER BY x."currencyCode",x."effectiveFrom" DESC,x.id),'[]'::jsonb)
+ INTO rule_rows FROM project_leads.tax_rules x WHERE x."archivedAt" IS NULL AND (x."clientId" IS NULL OR x."clientId"=l."clientId");
+ RETURN c||jsonb_build_object('contract','project-leads-quote-config-v1','leadId',k,'operation',op,'recordId',rid,'clientId',l."clientId",'currencies',currencies,'taxRules',rule_rows,'policy',policy);
+END $pl$;
+CREATE FUNCTION public.project_leads_quote_config_v1(p_workspace_id uuid,p_lead_id uuid,p_operation text DEFAULT 'read',p_fields jsonb DEFAULT '{}'::jsonb) RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $pl$ SELECT project_leads.quote_configuration(p_workspace_id,p_lead_id,p_operation,p_fields) $pl$;
+REVOKE ALL ON FUNCTION project_leads.quote_configuration(uuid,uuid,text,jsonb),public.project_leads_quote_config_v1(uuid,uuid,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION project_leads.quote_configuration(uuid,uuid,text,jsonb),public.project_leads_quote_config_v1(uuid,uuid,text,jsonb) TO authenticated;
 COMMIT;

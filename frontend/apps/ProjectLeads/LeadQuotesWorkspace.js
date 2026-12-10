@@ -1,5 +1,6 @@
 import {createElement as h,useEffect,useRef,useState} from "react";
 import {customerQuote,quoteFields,quoteReference,createQuotePdf} from "./lead-quotes.js";
+import {QuoteConfiguration} from "./QuoteConfiguration.js";
 const button=(name,onClick,disabled=false)=>h("button",{type:"button",disabled,onClick},name);
 const field=(label,value,change,props={})=>h("label",{className:"pl-detail-field"},h("span",null,label),h(props.multiline?"textarea":"input",{...props,multiline:undefined,"aria-label":label,value,onChange:e=>change(e.target.value)}));
 function customerPanel(snapshot){
@@ -50,6 +51,7 @@ export function LeadQuotesWorkspace({repository,leadId,actor,onBusy,onSnapshot})
  return h("section",{className:"pl-detail-panel pl-collaboration","aria-label":"Quotes workspace"},
   h("h3",null,"Quotes"),button("Refresh quotations",()=>{setError("");setPreview(null);void load();},disabled),
   error?h("p",{role:"alert",className:"pl-detail-error"},error):null,notice?h("p",{role:"status"},notice):null,loading?h("p",{role:"status"},"Loading quotations…"):null,
+  data&&actor.role==="admin"?h(QuoteConfiguration,{repository,leadId,disabled,onBusy:value=>{setBusy(value);onBusy(value);},onChanged:()=>setPreview(null)}):null,
   data&&commercial?h("form",{className:"pl-collaboration-card","aria-label":"Quotation editor",onSubmit:save},
    h("h4",null,mode==="update"?"Edit draft":mode==="revise"?"Create revision":"New quotation draft"),
    h("fieldset",{disabled,className:"pl-collaboration-fields"},
@@ -60,7 +62,7 @@ export function LeadQuotesWorkspace({repository,leadId,actor,onBusy,onSnapshot})
    h("div",{className:"pl-collaboration-actions"},button("Preview quotation",showPreview,disabled),h("button",{type:"submit",disabled:disabled||!preview?.ready||preview.leadVersion!==data.lead.version},"Save draft"),editing?button("Cancel edit",reset,disabled):null),
    preview?h("div",{className:"pl-collaboration-list"},...preview.blockers.map((v,i)=>h("p",{key:i,role:"status"},v)),preview.ready?h("p",{role:"status"},"Quotation ready."):null,customerPanel(preview.customerSnapshot),
     h("p",null,"Internal cost "+preview.commercial.costTotal+" · Margin "+preview.commercial.marginPct+"% · Markup "+preview.commercial.markupPct+"%"),
-    preview.commercial.marginWarning?h("p",null,"Margin is below the configured floor."):null,preview.commercial.approvalRequired?h("p",null,"Approval required before issue."):null):null):null,
+    preview.commercial.marginWarning?h("p",null,"Margin is below the configured floor."):null,preview.commercial.approvalRequired?h("p",null,"Approval required before issue."):null,preview.commercial.approvalFxMissing?h("p",null,"Approval requires an effective base-currency FX rate."):null):null):null,
   data?h("div",{className:"pl-collaboration-list"},h("h4",null,"Quotation revisions"),data.items.length?null:h("p",null,"No quotations recorded."),
    ...data.items.map(row=>h("article",{key:row.id,className:"pl-collaboration-card"},h("strong",null,quoteReference(row)),h("p",null,row.status+" · "+row.currencyCode+" "+row.grandTotal),
     commercial?h("small",null,"Internal cost "+(row.costTotal??"—")+" · Margin "+(row.marginPct??"—")+"%"):null,
