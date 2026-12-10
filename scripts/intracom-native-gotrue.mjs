@@ -5,20 +5,31 @@ import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { createServer as createViteServer } from "vite";
 import { chromium } from "playwright";
+import { PlatformSync } from "../frontend/platform-sync.js";
 import { createIntracomRepository } from "../frontend/apps/Intracom/native-repository.js";
 import { WORK_MANAGEMENT_WORKSPACE_ID as w } from "../frontend/workspace-identity.js";
 const [authPort, restPort, dbName] = process.argv.slice(2);
 assert.match(authPort, /^\d{2,5}$/);
 assert.match(restPort, /^\d{2,5}$/);
-assert.match(dbName, /^cpic03a1-\d+-pg$/);
-const authBase = "http://127.0.0.1:" + authPort,
-  restBase = "http://127.0.0.1:" + restPort;
+assert.match(dbName, /^[A-Za-z0-9_.-]+$/);
+const authBase =
+    process.env.INTRACOM_AUTH_BASE || "http://127.0.0.1:" + authPort,
+  restBase =
+    process.env.INTRACOM_REST_BASE || "http://127.0.0.1:" + restPort;
+const apiKey = process.env.INTRACOM_API_KEY || "";
+const realtimeLive = process.env.INTRACOM_REALTIME_LIVE === "1";
+const realtimeUrl = process.env.INTRACOM_REALTIME_URL || "";
+if (realtimeLive) {
+  assert.ok(apiKey, "Live Realtime acceptance requires a disposable publishable key.");
+  assert.ok(realtimeUrl, "Live Realtime acceptance requires the local Supabase URL.");
+}
 const password = randomBytes(24).toString("base64url") + "Aa1!";
 async function call(base, path, { method = "GET", body, token } = {}) {
   const res = await fetch(base + path, {
     method,
     headers: {
       Accept: "application/json",
+      ...(apiKey ? { apikey: apiKey } : {}),
       ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       ...(token ? { Authorization: "Bearer " + token } : {}),
     },
@@ -55,6 +66,8 @@ function sql(query) {
       "-v",
       "ON_ERROR_STOP=1",
       "-U",
+      process.env.INTRACOM_DB_USER || "postgres",
+      "-d",
       "postgres",
       "-c",
       query,
@@ -100,28 +113,53 @@ async function login(label, department, company) {
   );
   return actor;
 }
-function repository(actor) {
-  const auth = { isSignedIn: true, userId: actor.id };
-  return createIntracomRepository({
-    auth,
-    workspaceId: w,
-    api: {
-      async rpc(name, args) {
-        const result = await call(restBase, "/rpc/" + name, {
-          method: "POST",
-          body: args,
-          token: actor.token,
-        });
-        if (result.status !== 200) {
-          const err = new Error(result.data?.message || "RPC failed");
-          err.code = result.data?.code;
-          err.status = result.status;
-          throw err;
-        }
-        return result.data;
-      },
+function signedContext(actor) {
+  const auth = {
+    isSignedIn: true,
+    userId: actor.id,
+    async token() {
+      return actor.token;
     },
-  });
+    async getVerifiedUser() {
+      const result = await call(authBase, "/user", { token: actor.token });
+      if (result.status !== 200 || result.data?.id !== actor.id) {
+        throw new Error("The signed Realtime identity could not be verified.");
+      }
+      return result.data;
+    },
+  };
+  const api = {
+    async rpc(name, args) {
+      const result = await call(restBase, "/rpc/" + name, {
+        method: "POST",
+        body: args,
+        token: actor.token,
+      });
+      if (result.status !== 200) {
+        const err = new Error(result.data?.message || "RPC failed");
+        err.code = result.data?.code;
+        err.status = result.status;
+        throw err;
+      }
+      return result.data;
+    },
+    async context() {
+      const result = await call(restBase, "/rpc/current_workspace_id", {
+        method: "POST",
+        body: { u: actor.id },
+        token: actor.token,
+      });
+      if (result.status !== 200 || result.data !== w) {
+        throw new Error("The signed Realtime workspace context could not be verified.");
+      }
+      return { user_id: actor.id, workspace_id: result.data };
+    },
+  };
+  return { auth, api };
+}
+function repository(actor) {
+  const { auth, api } = signedContext(actor);
+  return createIntracomRepository({ auth, workspaceId: w, api });
 }
 // The disposable database records realtime.send rows, then this harness explicitly
 // dispatches them to each signed browser subscription. This verifies the payload
@@ -145,6 +183,24 @@ async function deliverRealtimeHint(page, actor, row) {
   assert.equal(row.topic, "chatroom:user:" + actor.id);
   assert.equal(row.event, "intracom-change");
   assert.equal(row.private, true);
+  if (realtimeLive) {
+    await page.waitForFunction(
+      ({ threadId, eventVersion, changeType }) =>
+        window.__intracomRealtimeEvents?.some(
+          (event) =>
+            event.thread_id === threadId &&
+            event.event_version === eventVersion &&
+            event.change_type === changeType,
+        ),
+      {
+        threadId: row.payload.thread_id,
+        eventVersion: row.payload.event_version,
+        changeType: row.payload.change_type,
+      },
+      { timeout: 20000 },
+    );
+    return;
+  }
   await page.evaluate(
     ({ userId, payload }) => {
       const subscription = window.__intracomRealtimeHandlers?.get(userId);
@@ -829,14 +885,87 @@ const originServer = createServer(async (req, res) => {
         res.end();
         return;
       }
-      const html =
-        '<!doctype html><html lang="en" data-aps-monday-theme="light"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><main id="host"></main><script type="module">import {createIntracomHostSync} from "/frontend/intracom-host.js"; const auth={isSignedIn:true,userId:' +
-        JSON.stringify(actor.id) +
-        '};const api={async rpc(name,args){const response=await fetch("/fixture-rpc/' +
-        label +
-        '/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)});const data=await response.json();if(!response.ok){const error=new Error(data.message);error.code=data.code;error.status=response.status;throw error;}return data;}};window.__intracomRealtimeHandlers=new Map();const realtime={subscribePrivateTopic(topic,onEvent,scope){const entry={topic,onEvent,onReconnect:scope.onReconnect};window.__intracomRealtimeHandlers.set(scope.userId,entry);return()=>{if(window.__intracomRealtimeHandlers.get(scope.userId)===entry)window.__intracomRealtimeHandlers.delete(scope.userId);};}};const sync=createIntracomHostSync({native:true});await sync({container:document.querySelector("#host"),auth,api,userId:auth.userId,workspaceId:' +
-        JSON.stringify(w) +
-        ",realtime});</script></body></html>";
+      const actorPayload = JSON.stringify({
+        id: actor.id,
+        label,
+        token: realtimeLive ? actor.token : null,
+      });
+      const realtimeImport = realtimeLive
+        ? 'import {PlatformSync} from "/frontend/platform-sync.js";'
+        : "";
+      const realtimeOrigin = JSON.stringify(
+        realtimeUrl.replace(/^http:/, "https:"),
+      );
+      const realtimeKey = JSON.stringify(apiKey);
+      const realtimeSource = realtimeLive
+        ? `auth.token=async()=>actor.token;
+auth.getVerifiedUser=async()=>({id:auth.userId});
+class LocalSocket extends WebSocket {
+  constructor(url) { super(url.replace(/^wss:/, "ws:")); }
+}
+const platformSync=new PlatformSync({
+  auth,api,url:${realtimeOrigin},publishableKey:${realtimeKey},
+  WebSocketImpl:LocalSocket,locks:null,storage:null,
+  visible:()=>true,online:()=>true,onInvalidate:async()=>true
+});
+window.__intracomLiveSync=platformSync;
+platformSync.start({userId:auth.userId,workspaceId,boardIds:[]});
+const realtime={
+  subscribePrivateTopic(topic,onEvent,scope){
+    const entry={topic,onEvent,onReconnect:scope.onReconnect};
+    window.__intracomRealtimeHandlers.set(scope.userId,entry);
+    const unsubscribe=platformSync.subscribePrivateTopic(
+      topic,
+      event=>{window.__intracomRealtimeEvents.push(event);onEvent(event);},
+      {...scope,onReconnect:()=>{
+        window.__intracomRealtimeReconnects+=1;
+        scope.onReconnect?.();
+      }}
+    );
+    return ()=>{
+      if(window.__intracomRealtimeHandlers.get(scope.userId)===entry)
+        window.__intracomRealtimeHandlers.delete(scope.userId);
+      unsubscribe();
+    };
+  }
+};`
+        : `const realtime={
+  subscribePrivateTopic(topic,onEvent,scope){
+    const entry={topic,onEvent,onReconnect:scope.onReconnect};
+    window.__intracomRealtimeHandlers.set(scope.userId,entry);
+    return ()=>{
+      if(window.__intracomRealtimeHandlers.get(scope.userId)===entry)
+        window.__intracomRealtimeHandlers.delete(scope.userId);
+    };
+  }
+};`;
+      const html = `<!doctype html><html lang="en" data-aps-monday-theme="light"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><main id="host"></main><script type="module">
+import {createIntracomHostSync} from "/frontend/intracom-host.js";
+${realtimeImport}
+const actor=${actorPayload};
+const workspaceId=${JSON.stringify(w)};
+const auth={isSignedIn:true,userId:actor.id};
+const api={
+  async rpc(name,args){
+    const response=await fetch("/fixture-rpc/"+actor.label+"/"+name,{
+      method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)
+    });
+    const data=await response.json();
+    if(!response.ok){
+      const error=new Error(data.message);error.code=data.code;error.status=response.status;throw error;
+    }
+    return data;
+  },
+  async context(){return {user_id:auth.userId,workspace_id:workspaceId};}
+};
+window.__intracomRealtimeHandlers=new Map();
+window.__intracomRealtimeEvents=[];
+window.__intracomRealtimeReconnects=0;
+${realtimeSource}
+const hostSync=createIntracomHostSync({native:true});
+await hostSync({container:document.querySelector("#host"),auth,api,userId:auth.userId,workspaceId,realtime});
+</script></body></html>`;
+
       res.writeHead(200, { "Content-Type": "text/html" });
       res.end(html);
       return;
@@ -1138,6 +1267,16 @@ try {
     .locator(".ic-portal__sidebar-footer")
     .getByText("Fixture Engineering", { exact: true })
     .waitFor();
+  if (realtimeLive) {
+    await Promise.all([p, q].map((page) =>
+      page.waitForFunction(
+        () => window.__intracomLiveSync?.chatroomJoin?.joined === true,
+        null,
+        { timeout: 20000 },
+      ),
+    ));
+    console.log("INTRACOM_M7_TWO_SIGNED_PRIVATE_WEBSOCKET_JOIN_PASS");
+  }
   await q.getByRole("button", { name: /IC-.*Native browser issue/ }).click();
   const duplicateIds = await q.locator("#host [id]").evaluateAll((elements) => {
     const seen = new Set(),
@@ -2379,13 +2518,29 @@ try {
     action: "mark-read",
     record: { notificationId: exactMention.id },
   });
-  await q.evaluate((userId) => {
-    const subscription = window.__intracomRealtimeHandlers?.get(userId);
-    if (typeof subscription?.onReconnect !== "function") {
-      throw new Error("The native INTRACOM subscription did not register reconnect recovery.");
-    }
-    subscription.onReconnect();
-  }, eng.id);
+  if (realtimeLive) {
+    await q.evaluate(async () => {
+      const sync = window.__intracomLiveSync;
+      sync.closeSocket();
+      await sync.connect();
+    });
+    await q.waitForFunction(
+      () =>
+        window.__intracomLiveSync?.chatroomJoin?.joined === true &&
+        window.__intracomRealtimeReconnects >= 1,
+      null,
+      { timeout: 20000 },
+    );
+    console.log("INTRACOM_M7_LIVE_WEBSOCKET_RECONNECT_PASS");
+  } else {
+    await q.evaluate((userId) => {
+      const subscription = window.__intracomRealtimeHandlers?.get(userId);
+      if (typeof subscription?.onReconnect !== "function") {
+        throw new Error("The native INTRACOM subscription did not register reconnect recovery.");
+      }
+      subscription.onReconnect();
+    }, eng.id);
+  }
   await q.waitForFunction((expected) => {
     const badge = document.querySelector(".ic-portal__nav-count");
     return Number(badge?.textContent || 0) === expected;

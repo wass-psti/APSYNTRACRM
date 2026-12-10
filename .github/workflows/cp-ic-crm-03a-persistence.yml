@@ -141,3 +141,75 @@ jobs:
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
           CHROME_BIN="$BROWSER" bash scripts/intracom-native-gotrue.sh
+  realtime-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SUPABASE_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+        with:
+          version: '2.121.0'
+      - name: Install locked frontend dependencies and Chromium
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Initialize isolated Supabase Auth, PostgREST and Realtime
+        run: |
+          set -euo pipefail
+          workdir="$RUNNER_TEMP/intracom-realtime"
+          mkdir -p "$workdir"
+          cd "$workdir"
+          supabase init
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path("supabase/config.toml")
+          text=p.read_text()
+          text,count=re.subn(r"(?m)^enable_confirmations\\s*=\\s*true\\s*$","enable_confirmations = false",text)
+          if count != 1:
+              raise SystemExit("Could not disable disposable Auth confirmations.")
+          p.write_text(text)
+          PY
+          echo "SUPABASE_WORKDIR=$workdir" >> "$GITHUB_ENV"
+          supabase start --exclude functions,studio,mail,analytics,pooler > "$RUNNER_TEMP/intracom-realtime-start.log" 2>&1
+          supabase status -o env > "$RUNNER_TEMP/intracom-realtime.env"
+          set -a
+          source "$RUNNER_TEMP/intracom-realtime.env"
+          set +a
+          test "$API_URL" = "http://127.0.0.1:54321"
+          PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-${ANON_KEY:-}}"
+          test -n "$PUBLISHABLE_KEY"
+          echo "::add-mask::$PUBLISHABLE_KEY"
+          db="$(docker ps --format '{{.Names}}' | awk '$1 ~ /^supabase_db_/ {print $1; exit}')"
+          test -n "$db"
+          {
+            echo "INTRACOM_AUTH_BASE=$API_URL/auth/v1"
+            echo "INTRACOM_REST_BASE=$API_URL/rest/v1"
+            echo "INTRACOM_REALTIME_URL=$API_URL"
+            echo "INTRACOM_API_KEY=$PUBLISHABLE_KEY"
+            echo "INTRACOM_DB_USER=supabase_admin"
+            echo "INTRACOM_DB_CONTAINER=$db"
+            echo "INTRACOM_REALTIME_LIVE=1"
+          } >> "$GITHUB_ENV"
+      - name: Prepare native INTRACOM schema on the disposable Realtime stack
+        run: |
+          set -euo pipefail
+          db="$INTRACOM_DB_CONTAINER"
+          psql="docker exec -i $db psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres"
+          $psql < scripts/sql/intracom-native-supabase-fixture.sql
+          $psql < scripts/sql/intracom-directory-source-fixture.sql
+          for file in intracom-core-persistence intracom-core-read intracom-signed-rpc intracom-directory-reconciliation intracom-directory-ga-canonical-fix intracom-command-receipt-recovery intracom-follow-read-notification intracom-notification-inbox; do
+            $psql < "supabase/migration-candidates/$file.sql"
+          done
+          docker exec "$db" psql -X -U supabase_admin -d postgres -Atqc "select to_regprocedure('realtime.send(jsonb,text,text,boolean)') is not null" | grep -Fx t
+          docker exec "$db" psql -X -U supabase_admin -d postgres -c "NOTIFY pgrst, 'reload schema';"
+      - name: Verify two signed INTRACOM sessions over actual private Realtime WebSockets
+        run: node scripts/intracom-native-gotrue.mjs 54321 54321 "$INTRACOM_DB_CONTAINER"
+      - name: Stop disposable Supabase stack
+        if: always() && env.SUPABASE_WORKDIR != ''
+        run: supabase stop --no-backup --workdir "$SUPABASE_WORKDIR"
