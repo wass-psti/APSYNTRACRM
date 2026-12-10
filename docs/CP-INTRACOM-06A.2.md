@@ -25,9 +25,9 @@ Deliver a native, persistent notification inbox for INTRACOM using the existing 
 | M3 | Extend internal signed list and personal-state handling | Inbox listing, unread count, read/unread persistence and exact event references work through existing seven public RPCs |
 | M4 | Integrate React inbox | Filters, unread badge, open discussion, exact reply focus and responsive layout pass |
 | M5 | Disposable PostgreSQL 17 qualification | Historical boundary, deduplication, transaction rollback, RPC definition/grant parity and all event cases pass |
-| M6 | Mainline and production migration reconciliation | PR checks pass; public main contains candidate and registered migration; production migration applied exactly once |
-| M7 | Hosted Realtime acceptance | Two distinct signed accounts receive private WebSocket invalidations and reconcile the same persisted inbox state |
-| M8 | Final acceptance | Follow/read/unread, mentions, assignments, lifecycle, reconnect recovery and desktop/tablet/mobile presentation pass |
+| M6 | Mainline and production migration reconciliation | PR #1331 merged; migration `20261210040000` applied once; production Worker `a04a0606-b9d2-4042-9094-02d814db2981` deployed and hosted asset parity verified | VERIFIED |
+| M7 | Live private Realtime acceptance on an isolated Supabase Auth/PostgREST/Realtime stack | Two signed accounts receive actual private WebSocket invalidations; recipient unread badge refreshes from persisted inbox state; socket reconnect rejoins and reconciles | VERIFIED — run `48521168150` |
+| M8 | Final acceptance | Follow/read/unread, mentions, assignments, lifecycle, reconnect recovery and desktop/tablet/mobile presentation pass across four viewports, seven surfaces and two themes | VERIFIED — run `48521168150` |
 
 ## Delivery constraints
 
@@ -52,3 +52,11 @@ Deliver a native, persistent notification inbox for INTRACOM using the existing 
 - Cursor pagination returns non-overlapping pages in descending `created_at`, `id` order and rejects malformed cursors.
 - The navigation unread count increases on a second signed account's new mention and decreases when the recipient opens or marks the notification read.
 - The generated React host is built and validated in CI and rebuilt by the existing Cloudflare packaging process; generated build output is not required to be committed separately.
+
+
+## 06A.2 closure evidence
+
+- Production migration `20261210040000_cp_intracom_06a2_notification_inbox.sql` is registered byte-for-byte against its candidate and appears once in the production migration ledger.
+- Production Worker version `a04a0606-b9d2-4042-9094-02d814db2981` deployed the source-built INTRACOM React host; the release workflow verified hosted asset parity against main.
+- CI run `48521168150` passed PostgreSQL 17, two-session GoTrue/Chromium, and live private Realtime jobs. The Realtime job uses an isolated disposable Supabase stack; no synthetic discussion or notification records were created in production.
+- Live browser assertions cover the recipient's persisted unread count and navigation badge, actual private WebSocket delivery, reconnect/rejoin, and responsive desktop/tablet/mobile presentation.
