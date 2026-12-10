@@ -175,7 +175,19 @@ test("loads all five existing signed notification sources without changing their
 
 test("routes read acknowledgements through the owning application's existing API", async () => {
   const f = fixture();
-  const result = await f.sources.loadAll();
+  const result = await f.sources.loadAll({
+    timeTrackerModel: {
+      total: 1,
+      items: [{
+        id: "OT-002",
+        kind: "ot",
+        name: "Jamie Employee",
+        minutes: 30,
+        at: AT,
+        view: "ot",
+      }],
+    },
+  });
   const find = (source) => result.items.find((item) => item.source === source);
 
   await f.sources.markRead(find("order-intake"));
