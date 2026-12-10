@@ -1395,6 +1395,17 @@ export function NativePortal({
           value = await repository.loadThread(notification.threadId);
           if (!active()) return;
         }
+        if (value.personalState?.isUnread) {
+          await mutate(
+            "mark-read",
+            {},
+            value.thread,
+            { keepPage: true },
+          );
+          if (!active()) return;
+          value = await repository.loadThread(notification.threadId);
+          if (!active()) return;
+        }
         setDetail(value);
         setPage("detail");
         setFocusTarget(notificationTarget(notification));

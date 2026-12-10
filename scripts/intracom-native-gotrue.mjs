@@ -2325,6 +2325,11 @@ try {
   await q.getByRole("heading", { name: "Notification Inbox" }).waitFor();
   await q.getByRole("button", { name: "Unread", exact: true }).click();
   const exactNotificationCard = q.locator('[data-notification-id="' + exactMention.id + '"]');
+  assert.equal(
+    (await e.loadThread(exactThread.threadId)).personalState.isUnread,
+    true,
+    "The recipient's thread read watermark should still be unread before opening the notification.",
+  );
   await exactNotificationCard.getByRole("button", { name: "Open discussion" }).click();
   await q.getByRole("heading", { name: "06A.2 exact reply notification" }).waitFor();
   const exactReplyTarget = q.locator('[data-native-target="' + exactReply.replyId + '"]');
@@ -2338,6 +2343,11 @@ try {
     (await e.loadNotifications({ kind: "mention" })).notifications.find((item) => item.id === exactMention.id).isUnread,
     false,
     "Opening the notification must persist its read state.",
+  );
+  assert.equal(
+    (await e.loadThread(exactThread.threadId)).personalState.isUnread,
+    false,
+    "Opening the notification must also preserve the existing discussion read-watermark behavior.",
   );
   await q.waitForFunction((expected) => {
     const badge = document.querySelector(".ic-portal__nav-count");

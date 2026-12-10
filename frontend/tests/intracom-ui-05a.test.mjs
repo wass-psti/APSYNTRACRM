@@ -372,6 +372,7 @@ test("06A.2 notification inbox is additive, idempotent and keeps the seven publi
   assert.match(nativePortal, /repository\.loadNotifications/);
   assert.match(nativePortal, /notificationUnreadCount/);
   assert.match(nativePortal, /notificationTarget\(notification\)/);
+  assert.match(nativePortal, /if \(value\.personalState\?\.isUnread\)/);
   assert.match(nativePortal, /options\.keepPage/);
   assert.match(nativeRepository, /async loadNotifications/);
   assert.match(nativeRepository, /notificationInbox:true/);
