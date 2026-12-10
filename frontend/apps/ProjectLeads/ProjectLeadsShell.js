@@ -37,11 +37,13 @@ const groups=[
     [
       [
         "Product catalog",
-        "clipboard-list"
+        "clipboard-list",
+        "products"
       ],
       [
         "Suppliers",
-        "truck"
+        "truck",
+        "suppliers"
       ],
       [
         "Supplier RFQs",
@@ -105,8 +107,8 @@ function Icon({name}){
   ...lucideNodes(name).map(([tag,attrs],i)=>h(tag,{...attrs,key:i})));
 }
 
-export function ProjectLeadsShell({actor,active,canManageRoles,onNavigate,children}){
- const title=active==="pipeline"?"Pipeline":active==="registry"?"All leads":active==="clients"?"Clients":"Role configuration";
+export function ProjectLeadsShell({actor,active,canManageRoles,catalogEnabled=false,commercial=false,onNavigate,children}){
+ const title=active==="pipeline"?"Pipeline":active==="registry"?"All leads":active==="clients"?"Clients":active==="products"?"Product catalog":active==="suppliers"?"Suppliers":"Role configuration";
  return h("div",{className:"pl-original-shell"},
   h("aside",{className:"pl-original-sidebar","aria-label":"Project Leads application"},
    h("div",{className:"pl-sidebar-brand"},h("span",{className:"pl-brand-mark"},h(Icon,{name:"columns-3"})),
@@ -114,7 +116,9 @@ export function ProjectLeadsShell({actor,active,canManageRoles,onNavigate,childr
    h("nav",{className:"pl-sidebar-nav","aria-label":"Registry views"},
     ...groups.map(([group,items])=>h("div",{className:"pl-nav-group",key:group},
      h("div",{className:"pl-nav-label"},group),
-     ...items.filter(([, ,key])=>key!=="roles"||canManageRoles).map(([label,icon,key])=>{
+     ...items.filter(([, ,key])=>key!=="roles"||canManageRoles).map(([label,icon,entry])=>{
+      if(entry==="suppliers"&&catalogEnabled&&!commercial)return null;
+      const key=["products","suppliers"].includes(entry)&&!catalogEnabled?null:entry;
       const current=active===key;
       if(!key)return h("span",{key:label,className:"pl-nav-item pl-nav-unavailable","aria-disabled":"true",title:"Native integration pending"},h(Icon,{name:icon}),label);
       return h("button",{key:label,type:"button",className:"pl-nav-item","aria-current":current?"page":undefined,onClick:()=>onNavigate(key)},h(Icon,{name:icon}),label);
