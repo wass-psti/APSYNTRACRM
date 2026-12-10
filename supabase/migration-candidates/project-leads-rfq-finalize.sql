@@ -15,14 +15,13 @@ BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'RFQ unavailable' USING ERRCODE='PT404';END IF;
  IF r.version<>expected OR r.status<>'SENT' THEN RAISE EXCEPTION 'RFQ version or lifecycle changed' USING ERRCODE='PT409';END IF;
  -- Lock the referenced active currency rows before determining finalization readiness.
- PERFORM ccy.code FROM project_leads.currencies ccy WHERE ccy."isActive" AND ccy."archivedAt" IS NULL
- AND EXISTS(SELECT 1 FROM project_leads.rfq_lines x WHERE x."rfqId"=k AND x."archivedAt" IS NULL AND x."quotedPrice">=0 AND x."quotedCurrencyCode"=ccy.code)
+ PERFORM ccy.code FROM project_leads.currencies ccy WHERE EXISTS(SELECT 1 FROM project_leads.rfq_lines x WHERE x."rfqId"=k AND x."archivedAt" IS NULL AND x."quotedPrice">=0 AND x."quotedCurrencyCode"=ccy.code)
  ORDER BY ccy.code FOR SHARE;
  SELECT count(*) INTO total_count FROM project_leads.rfq_lines x WHERE x."rfqId"=k AND x."archivedAt" IS NULL;
  SELECT count(*) INTO valid_count FROM project_leads.rfq_lines x JOIN project_leads.currencies ccy ON ccy.code=x."quotedCurrencyCode"
  WHERE x."rfqId"=k AND x."archivedAt" IS NULL AND x."quotedPrice">=0 AND ccy."isActive" AND ccy."archivedAt" IS NULL;
  IF valid_count=0 THEN RAISE EXCEPTION 'Record at least one valid quoted price and active currency' USING ERRCODE='22023';END IF;
- stamp:=clock_timestamp();
+ stamp:=date_trunc('milliseconds',clock_timestamp());
  UPDATE project_leads.rfqs SET status='REPLIED',"replyReceivedAt"=stamp,version=version+1,"updatedAt"=stamp,"updatedById"=actor WHERE id=k;
  INSERT INTO project_leads.audit_logs(id,"actorId",action,"entityType","entityId",diff,"createdAt","updatedAt")
  VALUES(gen_random_uuid(),actor,'rfq.replied','rfq',k,jsonb_build_object('status','REPLIED','previousVersion',expected,'rfqVersion',expected+1,'quotedLineCount',valid_count,'lineCount',total_count,'replyReceivedAt',stamp),stamp,stamp);
