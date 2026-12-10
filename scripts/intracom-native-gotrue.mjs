@@ -2756,33 +2756,30 @@ try {
     "1",
     "A session error must not clear an unresolved command receipt.",
   );
-  await p.getByRole("button", { name: "New Thread", exact: true }).click();
   await p
     .locator(".ic-portal__notice")
     .filter({
-      hasText: "A previous submission is still being checked. Select Refresh to retry.",
+      hasText: "A previous submission could not be confirmed. Select Refresh to retry before starting another command.",
     })
     .waitFor();
+  await p.getByRole("button", { name: "New Thread", exact: true }).click();
+  await p.getByLabel("Title", { exact: true }).waitFor();
+  await p
+    .getByLabel("Title", { exact: true })
+    .fill("Blocked while receipt session invalid");
+  await p
+    .getByLabel("Description", { exact: true })
+    .fill("This command must not be sent.");
+  await p.getByRole("button", { name: "Publish thread" }).click();
+  await p
+    .locator(".ic-form-error")
+    .filter({ hasText: "A previous submission is awaiting confirmation" })
+    .waitFor();
   assert.equal(
-    await p.getByLabel("Title", { exact: true }).count(),
+    (await s.listThreads({ query: "Blocked while receipt session invalid" }))
+      .items.length,
     0,
-    "An unresolved receipt must keep navigation on the feed.",
-  );
-  assert.equal(
-    await p.evaluate(
-      ({ workspaceId, userId, requestId }) =>
-        localStorage.getItem(
-          "intracom.pending-command:" +
-            workspaceId +
-            ":" +
-            userId +
-            ":" +
-            requestId,
-        ),
-      { workspaceId: w, userId: sales.id, requestId: pendingReceiptId },
-    ),
-    "1",
-    "A session error must preserve the unresolved command receipt.",
+    "A session error must preserve the mutation guard.",
   );
   receiptLookupFailureCode = null;
   await p.getByRole("button", { name: "Refresh", exact: true }).click();
@@ -2798,7 +2795,6 @@ try {
       ) === null,
     { workspaceId: w, userId: sales.id, requestId: pendingReceiptId },
   );
-  await p.getByRole("button", { name: "New Thread", exact: true }).click();
   await p.getByLabel("Title", { exact: true }).waitFor();
   await p
     .getByLabel("Title", { exact: true })
