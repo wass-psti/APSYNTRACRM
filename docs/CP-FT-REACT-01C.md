@@ -17,9 +17,10 @@ Migrate the FuelTrack+ All Requests registry and New Fuel Request composer to na
 ## Technical decisions
 
 - Board-only request rows continue to use fuelTrackRequestsModel.
-- Signed request rows use fuelTrackSignedRequestsModel over the verified signed snapshot.
+- Signed request rows use fuelTrackSignedRequestsModel over the verified signed snapshot. The shared application view builds this projection and the New Fuel Request model once; the CRM adapter adds only the board-only projection and existing filter callback.
 - Signed and board-only projections remain separate; no board item is substituted for a signed request.
 - The New Fuel Request form keeps the existing element IDs and names so fuelTrackNewRequestPayload remains authoritative.
+- Cache versions are advanced through the app entrypoint, FuelTrack UI/application module chain, and React host bundle so browsers load the new request views together.
 - The existing submit handler retains the client idempotency key, performs a fresh signed read, verifies the created request, and only then reports success.
 - Receipt capture remains a later LightFuels refueling action; no receipt upload is added to initial request submission.
 - No database migration, schema/RPC change, new permission, role, authorization restriction, or dependency is introduced.
