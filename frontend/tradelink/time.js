@@ -3,8 +3,12 @@ export const TRADELINK_TIME_ZONE_LABEL='Philippine Standard Time (Asia/Manila, U
 
 const timestampFormatter=new Intl.DateTimeFormat('en-PH',{
  timeZone:TRADELINK_TIME_ZONE,
- dateStyle:'medium',
- timeStyle:'medium'
+ month:'short',
+ day:'2-digit',
+ year:'numeric',
+ hour:'numeric',
+ minute:'2-digit',
+ second:'2-digit'
 });
 const calendarDateFormatter=new Intl.DateTimeFormat('en-PH',{
  timeZone:TRADELINK_TIME_ZONE,

@@ -237,7 +237,8 @@ test('wires TradeLink to the unified shared document search and native detail ro
  const tradeLink=readFileSync('frontend/tradelink-draft-workspace.js','utf8');
  assert.match(app,/createNativeSearchRegistry\(\[tradeLinkNativeSearchAdapter,frtNativeSearchAdapter,timeTrackerAttendanceSearchAdapter,timeTrackerOvertimeSearchAdapter,fuelTrackNativeSearchAdapter,fuelTransNativeSearchAdapter,\.\.\.remainingNativeSearchAdapters\]\)/);
  assert.match(app,/tradeLinkDraftWorkspace\.searchPage\(/);
- assert.match(app,/tradeLinkDraftWorkspace\.searchPage\(\{/);\n  assert.doesNotMatch(app,/tradeLinkDraftWorkspace\.assignedDocuments\(/);
+ assert.match(app,/tradeLinkDraftWorkspace\.searchPage\(\{/);
+  assert.doesNotMatch(app,/tradeLinkDraftWorkspace\.assignedDocuments\(/);
  assert.match(app,/applicationId==='tradelink'/);
  assert.match(app,/openTradeLinkDocument\(selectedDocument\)/);
  assert.match(app,/openTradeLinkAssignedDocument\(selectedDocument\)/);

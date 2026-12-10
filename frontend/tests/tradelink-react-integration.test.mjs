@@ -52,5 +52,5 @@ test('CP-TL-USE-TIME-01 runs database and frontend acceptance on pull requests',
  assert.match(workflow,/pull_request:/);
  assert.match(workflow,/frontend\/tests\/tradelink-\*\.test\.mjs/);
  assert.match(workflow,/frontend-regression:/);
- assert.match(workflow,/run: npm test/);
+ assert.match(workflow,/run: npm run test:tradelink-react/);
 });

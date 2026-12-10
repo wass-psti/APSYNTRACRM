@@ -860,7 +860,8 @@ test('TradeLink User All Documents shows own Draft edit and assigned reviewer ac
   rows:[own,assigned],listFilters:initialTradeLinkDraftListFilters()};
  const html=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,view,
   canManage:false,canReview:true,canCreate:true,
-  actorId:'55555555-5555-4555-8555-555555555555'});
+  actorId:'55555555-5555-4555-8555-555555555555',
+  actorEmail:'reviewer@example.test'});
  assert.match(html,/All Documents <span/);
  assert.match(html,/Create New Document/);
  assert.match(html,/Q-OWN-001/);

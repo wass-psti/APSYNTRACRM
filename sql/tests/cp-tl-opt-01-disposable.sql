@@ -468,7 +468,7 @@ DECLARE
 BEGIN
  result:=public.tl03_documents_query(
   board,'','all','all','active','all',
-  NULL,NULL,'documentNumber','asc',NULL,100
+  NULL,NULL,'documentNumber','desc',NULL,50
  );
  IF result->>'totalCount'<>'59'
   OR EXISTS(
@@ -482,7 +482,7 @@ BEGIN
  PERFORM set_config('request.jwt.claim.session_id','11111111-1111-4111-8111-111111111111',true);
  result:=public.tl03_documents_query(
   board,'','all','all','active','all',
-  NULL,NULL,'documentNumber','asc',NULL,100
+  NULL,NULL,'documentNumber','desc',NULL,50
  );
  IF result->>'totalCount'<>'60'
   OR NOT EXISTS(

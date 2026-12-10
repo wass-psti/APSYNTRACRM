@@ -190,6 +190,7 @@ test('server-paged All Documents shows actionable search, previous and next with
 });
 test('manager and reviewer accounts use the standard document action menu with capability-aware controls',()=>{
  const assigned={...row,workflowState:'for-approval',assignedStage:'primary',
+  primaryEmail:'reviewer@example.test',secondaryEmail:'second@example.test',
   primaryAt:null,secondaryAt:null};
  const view={...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',rows:[assigned]};
  const manager=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,
@@ -204,7 +205,7 @@ test('manager and reviewer accounts use the standard document action menu with c
  assert.match(manager,/Save status/);
  assert.doesNotMatch(manager,/tl-reviewer-menu-actions|Sales Supervisor approval exempted|Primary: Exempted/);
  const reviewer=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,
-  view,canManage:false,canReview:true});
+  view,canManage:false,canReview:true,actorEmail:'reviewer@example.test'});
  assert.match(reviewer,/View document/);
  assert.match(reviewer,/Revision history &amp; details/);
  assert.match(reviewer,/Print PDF/);

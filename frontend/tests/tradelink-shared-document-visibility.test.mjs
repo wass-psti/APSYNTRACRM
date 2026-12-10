@@ -22,7 +22,8 @@ const row=(documentId,documentNumber,createdByName)=>({
  createdAt:'2026-11-26T01:00:00.000Z',
  updatedAt:'2026-11-26T01:00:00.000Z',
  createdByActor:false,createdBy:otherActor,createdByName,
- assignedStage:null,primaryAt:null,secondaryAt:null
+ assignedStage:null,primaryEmail:'reviewer@example.test',
+  secondaryEmail:'reviewer@example.test',primaryAt:null,secondaryAt:null
 });
 const page={
  rows:[row(firstId,'Q-SHARED-001','Original Creator One'),
