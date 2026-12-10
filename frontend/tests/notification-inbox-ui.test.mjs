@@ -50,7 +50,7 @@ test("renders source labels, timestamps, unread state and action-required state"
   assert.match(html, /Purchase order approved/);
   assert.match(html, /Order Intake/);
   assert.match(html, /TimeTracker/);
-  assert.match(html, /Needs action/);
+  assert.match(html, /<span class="tt-notify-chip">Needs action<\\/span>/);
   assert.match(html, /data-notification-read="order-intake:1"/);
   assert.doesNotMatch(html, /data-notification-read="timetracker:ot-1"/);
   assert.match(html, /aria-label="Today"/);
