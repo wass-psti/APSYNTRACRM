@@ -892,7 +892,8 @@ try{
  assert.equal(compareFingerprint(),compareBefore,"Comparison UI changed business records");
 
  // M6.2: genuine signed React selection and native read-only preview.
- const firstQuote=compareDrafts.data.records[0],secondQuote=compareDrafts.data.records[1];
+ const [firstQuote,secondQuote]=complete;
+ assert.equal(await matrix.getByRole("checkbox").count(),4);
  const firstOffer=matrix.getByLabel("Select offer "+firstQuote.rfqNo+" · "+compareLines[0],{exact:true});
  const replacement=matrix.getByLabel("Select offer "+secondQuote.rfqNo+" · "+compareLines[0],{exact:true});
  await firstOffer.check();await replacement.check();assert.equal(await firstOffer.isChecked(),false);
@@ -1020,7 +1021,27 @@ try{
   const failure=await signedApplication(admin,commitArgs);assert.equal(failure.status,400,JSON.stringify(failure.data));
   assert.equal(compareFingerprint(),applyBefore);
  }finally{psql("DROP TRIGGER fixture_apply_failure ON project_leads.boq_lines; DROP FUNCTION project_leads.fixture_apply_failure();");}
- const concurrent=await Promise.all([signedApplication(admin,commitArgs),rpc(sales,applyRpc,commitArgs)]);
+ // Exercise both qualified commit adapters with independent genuine signed sessions.
+ const input={leadId,leadVersion:applyArgs.p_expected_version,selection:selections};
+ async function prepareAdapter(page,account){
+  return page.evaluate(async({account,workspace,input})=>{
+   const {createProjectLeadsRepository}=await import("/frontend/apps/ProjectLeads/native-repository.js");
+   const repository=createProjectLeadsRepository({auth:{isSignedIn:true,userId:account.userId},workspaceId:workspace,api:{async rpc(name,args){
+    const response=await fetch(account.restUrl+"/rpc/"+name,{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+account.token},body:JSON.stringify(args)});
+    const data=await response.json();if(!response.ok)throw Object.assign(Error(data.message),{code:data.code,status:response.status});return data;
+   }}});
+   const preview=await repository.previewRfqApplication(input);
+   window.plApplyFixture=async()=>{
+    try{return {status:200,data:await repository.applyRfqPrices({...input,preview})};}
+    catch(error){return {status:error.status??0,data:{message:error.message}};}
+   };
+   return preview.fingerprint;
+  },{account,workspace,input});
+ }
+ assert.equal(await prepareAdapter(rfqPage,admin),preview.data.fingerprint);
+ assert.equal(await prepareAdapter(secondPage,sales),preview.data.fingerprint);
+ assert.equal(compareFingerprint(),applyBefore);
+ const concurrent=await Promise.all([rfqPage.evaluate(()=>window.plApplyFixture()),secondPage.evaluate(()=>window.plApplyFixture())]);
  assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
  const committed=concurrent.find(r=>r.status===200).data;
  assert.equal(committed.updatedCount,2);assert.equal(committed.version,applyArgs.p_expected_version+1);
