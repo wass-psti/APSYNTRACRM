@@ -879,6 +879,7 @@ jobs:
             -f sql/tests/cp-tl-opt-01-disposable-setup.sql \
             -f supabase/migrations/20261127013157_cp_tl_opt_01_unified_server_document_repository.sql \
             -f supabase/migrations/20261127024948_cp_tl_opt_01_cursor_validation_fix.sql \
+            -f supabase/migrations/20261210041500_cp_tl_shared_visibility_02.sql \
             -f sql/tests/cp-tl-opt-01-disposable.sql
   disposable-toolbox-postgres:
     runs-on: ubuntu-latest
