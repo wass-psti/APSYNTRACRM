@@ -46,7 +46,7 @@ test('signed board activity is deduped, HTML escaped and does not pretend to be 
  assert.match(html,/column\.created/);
  assert.match(html,/Nov 4, 2026/);
  assert.match(html,/9:00:00/);
- assert.match(html,/title="Philippine Standard Time \\(Asia\\/Manila, UTC\\+08:00\\)"/);
+ assert.match(html,/title="Philippine Standard Time \(Asia\/Manila, UTC\+08:00\)"/);
  assert.match(html,/&lt;img src=x onerror=alert\(1\)&gt;/);
  assert.match(html,/&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
  assert.doesNotMatch(html,/<img\s|<script>|should disappear/);
