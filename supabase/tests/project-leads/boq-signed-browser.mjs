@@ -859,6 +859,41 @@ try{
  assert.equal((await rpc(admin,"project_leads_rfq_compare_v1",{...compareArgs,p_line_ids:[compareLines[0],compareLines[0]]})).status,400);
  assert.equal(compareFingerprint(),compareBefore);
  console.log("PROJECT_LEADS_RFQ_M5_COMPARISON_SIGNED_PASS",JSON.stringify({suppliers:3,lines:2,complete:2,missingFx:1,incomplete:1,tied:2}));
+ // M5.2: real signed React comparison, including exact ties, missing FX, and common BOQ quantities.
+ await rfqPage.reload();await rfqPage.waitForFunction(()=>window.plBoqFixtureReady===true);await rfqPage.evaluate(a=>window.plBoqFixture.open(a),admin);
+ await rfqPage.getByRole("button",{name:"Supplier RFQs",exact:true}).click();
+ await rfqPage.getByRole("button",{name:"Compare quotations",exact:true}).click();
+ const comparisonView=rfqPage.getByRole("region",{name:"Supplier quotation comparison",exact:true});
+ await comparisonView.getByLabel("Comparison lead",{exact:true}).selectOption(leadId);
+ const runComparison=comparisonView.getByRole("button",{name:"Run quotation comparison"});
+ assert.equal(await runComparison.isDisabled(),true);
+ for(const row of compareDrafts.data.records)await comparisonView.getByLabel("Compare RFQ "+row.rfqNo,{exact:true}).check();
+ for(const id of compareLines){
+  const description=compareSource.data.lines.find(row=>row.id===id).description;
+  await comparisonView.getByLabel("Compare BOQ "+description+" · "+id,{exact:true}).check();
+ }
+ await runComparison.click();
+ const matrix=comparisonView.getByRole("table",{name:"Side-by-side supplier quotation comparison"});
+ await matrix.waitFor();
+ assert.equal(await matrix.getByText("Lowest complete total (tie)",{exact:true}).count(),2);
+ assert.equal(await matrix.getByText("Missing FX rate",{exact:true}).count(),1);
+ assert.equal(await matrix.getByText("Incomplete quotation",{exact:true}).count(),1);
+ assert.equal(await matrix.getByText("Not comparable",{exact:true}).count(),1);
+ assert.equal(await matrix.getByText("PHP 75007.40",{exact:true}).count(),2);
+ for(const width of [390,768,1440]){
+  await rfqPage.setViewportSize({width,height:844});
+  assert.ok(await comparisonView.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"Comparison overflow "+width);
+ }
+ const unchecked=compareDrafts.data.records[2];
+ await comparisonView.getByLabel("Compare RFQ "+unchecked.rfqNo,{exact:true}).uncheck();
+ assert.equal(await matrix.count(),0);
+ await comparisonView.getByLabel("Compare RFQ "+unchecked.rfqNo,{exact:true}).check();
+ await runComparison.click();await matrix.waitFor();
+ assert.equal(compareFingerprint(),compareBefore,"Comparison UI changed business records");
+ await comparisonView.getByRole("button",{name:"Back to RFQs",exact:true}).click();
+ await rfqPage.getByRole("button",{name:"New RFQ",exact:true}).waitFor();
+ console.log("PROJECT_LEADS_RFQ_M5_2_REACT_COMPARISON_PASS");
+
  // Same displayed price is not an exact tie. Check direct, same-currency, inverse and triangulated reads.
  const fxDraft=await rpc(admin,"project_leads_rfq_write_v1",{p_workspace_id:workspace,p_operation:"create",p_lead_id:leadId,p_lead_version:compareSource.data.version,p_supplier_ids:[supplierId],p_line_ids:[compareLines[1]],p_reply_due_date:futureDay,p_request_id:crypto.randomUUID()});
  assert.equal(fxDraft.status,200,JSON.stringify(fxDraft.data));

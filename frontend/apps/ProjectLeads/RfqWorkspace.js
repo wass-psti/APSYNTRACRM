@@ -1,5 +1,6 @@
 import {createElement as h,useEffect,useMemo,useRef,useState} from "react";
 import {RfqReplyEditor,RfqReplyAction,RfqReplyHistory} from "./RfqReplyEditor.js";
+import {RfqComparison} from "./RfqComparison.js";
 import {RfqImportPreview} from "./RfqImportPreview.js";
 import {RfqRequestDocument} from "./RfqRequestDocument.js";
 import {ClientDocumentLibrary} from "./ClientDocumentLibrary.js";
@@ -140,6 +141,7 @@ export function RfqWorkspace({repository}){
  const [data,setData]=useState(null),[record,setRecord]=useState(null),[editor,setEditor]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const mounted=useRef(false),locked=useRef(false);
  const [finalizationUncertain,setFinalizationUncertain]=useState(false);
+ const [comparing,setComparing]=useState(false);
  async function run(action,accept){
   if(locked.current)return;
   locked.current=true;setBusy(true);setError("");
@@ -177,12 +179,13 @@ export function RfqWorkspace({repository}){
   error?h("p",{role:"alert",className:"pl-detail-error"},error):null,
   notice?h("p",{role:"status"},notice):null,
   finalizationUncertain?h("p",{role:"status"},"Finalization outcome uncertain. Refresh RFQ detail before retrying."):null,
+  comparing?h(RfqComparison,{repository,onClose:()=>{setComparing(false);void load();}}):
   editor?.document?h(RfqRequestDocument,{key:editor.record.id+":"+editor.record.version,repository,record:editor.record,onClose:()=>open(record.id)}):
   editor?.preview?h(RfqImportPreview,{key:editor.record.id+":"+editor.record.version,repository,record:editor.record,onClose:()=>open(record.id)}):
   editor?.reply?h(RfqReplyEditor,{key:editor.record.id+":"+editor.record.version,repository,record:editor.record,onSaved:result=>{setEditor(null);setRecord(result.record);setNotice("Supplier reply saved.");},onCancel:()=>{setEditor(null);open(record.id);}}):
   editor?h(RfqEditor,{key:editor.record?.id??"new",repository,record:editor.record,onSaved:saved,onCancel:()=>{setEditor(null);if(record)open(record.id);else load();}}):
    record?h(RfqDetail,{record,repository,actor:data?.actor,busy,finalizationUncertain,onEdit:()=>setEditor({record}),onReply:()=>{setNotice("");setEditor({record,reply:true});},onPreview:()=>{setNotice("");setEditor({record,preview:true});},onDocument:()=>{setNotice("");setEditor({record,document:true});},onWrite:lifecycle,onFinalize:finalize,onBack:()=>load(),onRefresh:()=>open(record.id)}):
-   h("div",null,h("div",{className:"pl-controls"},button("New RFQ",()=>{setNotice("");setEditor({record:null});},busy||!data),button("Refresh RFQs",()=>load(data?.offset??0),busy)),
+   h("div",null,h("div",{className:"pl-controls"},button("New RFQ",()=>{setNotice("");setEditor({record:null});},busy||!data),button("Refresh RFQs",()=>load(data?.offset??0),busy),button("Compare quotations",()=>{setNotice("");setComparing(true);},busy||!data)),
     busy?h("p",{role:"status"},"Loading RFQs…"):null,
     data?h("div",null,h("p",null,data.count+" RFQs"),h(Table,{name:"RFQ registry",columns:["RFQ","Lead","Supplier","Status","Reply due","Items"],rows:data.items.map(row=>({id:row.id,cells:[button(row.rfqNo,()=>open(row.id),busy),row.lead.name,row.supplier.name,row.status+(row.overdue?" · Overdue":""),row.replyDueDate,row.lineCount]}))}),
      data.items.length?null:h("p",null,"No RFQs found."),

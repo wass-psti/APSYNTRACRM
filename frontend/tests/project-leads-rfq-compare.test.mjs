@@ -30,3 +30,37 @@ test("duplicate selection and expired session fail before read",async()=>{
  const f=fixture();await assert.rejects(f.repository.compareRfqs({...input,lineIds:[boqLineId,boqLineId]}),/Invalid/);
  f.auth.isSignedIn=false;await assert.rejects(f.repository.compareRfqs(input),/session changed/);assert.equal(f.calls.length,0);
 });
+
+test("comparison matrix preserves requested ordering, zero, null, and authoritative ties",async()=>{
+ const {comparisonMatrix}=await import("../apps/ProjectLeads/rfq-comparison.js");
+ const f=fixture(),first=f.response.quotations[0];
+ const second={...structuredClone(first),rfqId:uid(10),supplier:"Second"};
+ const third={...structuredClone(first),rfqId:uid(11),supplier:"Third",completeTotal:null,exactCompleteTotal:null,lowestComplete:false,comparableCount:0};
+ Object.assign(third.lines[0],{state:"MISSING_FX",normalizedUnitPrice:null,normalizedTotal:null,exactNormalizedUnitPrice:null,exactNormalizedTotal:null,lowest:false});
+ f.response.quotations=[first,second,third];
+ const matrix=comparisonMatrix(f.response,[third.rfqId,second.rfqId,first.rfqId]);
+ assert.deepEqual(matrix.quotations.map(q=>q.rfqId),[third.rfqId,second.rfqId,first.rfqId]);
+ assert.equal(matrix.rows[0].offers[0].stateLabel,"Missing FX rate");
+ assert.equal(matrix.rows[0].offers[0].normalizedTotal,null);
+ assert.equal(matrix.rows[0].offers[1].normalizedTotal,"0.00");
+ assert.equal(matrix.rows[0].offers[1].rank,"Lowest unit price (tie)");
+ assert.equal(matrix.quotations[1].rank,"Lowest complete total (tie)");
+ assert.equal(matrix.quotations[0].rank,"");
+});
+test("displayed equality never manufactures a tie and all exceptional states are explicit",async()=>{
+ const {comparisonMatrix}=await import("../apps/ProjectLeads/rfq-comparison.js");
+ const f=fixture(),first=f.response.quotations[0];
+ const second={...structuredClone(first),rfqId:uid(10),lowestComplete:false};
+ second.lines[0].lowest=false;
+ for(const [state,label] of [["INCOMPLETE","Incomplete quotation"],["STALE_SOURCE","Stale BOQ source"],["INACTIVE_CURRENCY","Inactive currency"]]){
+  const third={...structuredClone(first),rfqId:uid(11),completeTotal:null,lowestComplete:false};
+  Object.assign(third.lines[0],{state,lowest:false,normalizedUnitPrice:null,normalizedTotal:null});
+  f.response.quotations=[first,second,third];
+  const matrix=comparisonMatrix(f.response,[first.rfqId,second.rfqId,third.rfqId]);
+  assert.equal(matrix.quotations[0].rank,"Lowest complete total");
+  assert.equal(matrix.quotations[1].rank,"");
+  assert.equal(matrix.rows[0].offers[0].rank,"Lowest unit price");
+  assert.equal(matrix.rows[0].offers[1].rank,"");
+  assert.equal(matrix.rows[0].offers[2].stateLabel,label);
+ }
+});

@@ -181,3 +181,6 @@
 .project-leads-registry .pl-rfq-reply-item legend{max-width:100%;font-weight:600;white-space:normal}
 .project-leads-registry .pl-rfq-reply-audit{border:1px solid var(--line);border-radius:6px;padding:10px;margin:8px 0;overflow-wrap:anywhere}
 .project-leads-registry .pl-rfq-reply-audit summary{cursor:pointer}
+
+.project-leads-registry .pl-rfq-comparison-table th,.project-leads-registry .pl-rfq-comparison-table td{vertical-align:top;min-width:160px;white-space:normal;overflow-wrap:anywhere}
+.project-leads-registry .pl-rfq-comparison-table th:nth-child(2),.project-leads-registry .pl-rfq-comparison-table td:nth-child(2){min-width:70px}
