@@ -232,6 +232,7 @@ export function createTradeLinkReactSync({
 
   function handleFailure(current, version, error) {
     if (!isCurrent(current, version)) return false;
+    console.error("[TradeLink] React host failed; using the existing renderer.", error);
 
     try {
       current.mounted?.dispose?.();
@@ -315,8 +316,9 @@ export function createTradeLinkReactSync({
     container.dataset.tlReactState = "loading";
     container.textContent = "Loading TradeLink…";
 
-    current.pending = renderSnapshot(current, null, current.renderVersion)
-      .catch(error => handleFailure(current, current.renderVersion, error));
+    const version = current.renderVersion;
+    current.pending = renderSnapshot(current, null, version)
+      .catch(error => handleFailure(current, version, error));
 
     return current.pending;
   }
