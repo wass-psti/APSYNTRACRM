@@ -572,6 +572,9 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const shouldScrollToBottomRef = useRef(true);
   const initialConversationHandled = useRef(false);
   const initialConversationId = useMemo(() => {
+    if (typeof window === "undefined") {
+      return null;
+    }
     const query = window.location.hash.split("?")[1] || "";
     const value = new URLSearchParams(query).get("conversationId");
     return value && /^[0-9a-f-]{36}$/i.test(value) ? value : null;
