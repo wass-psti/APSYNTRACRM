@@ -12,6 +12,16 @@ const loadTradeLinkReactBundle = () => import(
 
 let stylesheetPromise = null;
 
+function readTradeLinkDocumentType(markup) {
+  if (!markup || typeof globalThis.DOMParser !== "function") return "";
+  const document = new globalThis.DOMParser()
+    .parseFromString(String(markup), "text/html");
+  const editor = document.querySelector(
+    ".tl-draft-panel.tl-reference-editor"
+  );
+  return editor?.querySelector('[name="documentType"]')?.value || "";
+}
+
 function loadTradeLinkReactStylesheet(container) {
   if (stylesheetPromise) return stylesheetPromise;
 
@@ -394,7 +404,8 @@ export function createTradeLinkReactSync({
 
     const props = {
       html: String(html ?? ""),
-      screen: String(screen || "drafts")
+      screen: String(screen || "drafts"),
+      documentType: readTradeLinkDocumentType(html)
     };
 
     if (active &&
@@ -402,11 +413,16 @@ export function createTradeLinkReactSync({
         active.userId === userId &&
         active.workspaceId === workspaceId) {
       if (active.props.html === props.html &&
-          active.props.screen === props.screen) {
+          active.props.screen === props.screen &&
+          active.props.documentType === props.documentType) {
         return active.pending || Promise.resolve(true);
       }
 
-      const snapshot = captureTradeLinkUiState(container);
+      const sameEditor = active.props.screen === props.screen &&
+        active.props.documentType === props.documentType;
+      const snapshot = sameEditor
+        ? captureTradeLinkUiState(container)
+        : null;
       active.props = props;
       active.renderVersion += 1;
 
