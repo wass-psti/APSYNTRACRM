@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {spawnSync} from "node:child_process";
 import {parseBoqClipboard} from "../../../frontend/apps/ProjectLeads/boq-clipboard.js";
 
 // One actual RFQ across all steps, with separate signed accounts and the existing private gateway.
@@ -62,12 +61,25 @@ export async function qualifyRfqLifecycle({sql,context,browser,origin,admin,sell
   }
   const requestPdf=await download("Download RFQ request PDF"),csv=await download("Download quotation response CSV"),tsv=await download("Download quotation response TSV");
   assert.equal(requestPdf.name,draft.rfqNo+"-r1-request.pdf");
-  const extracted=spawnSync("pdftotext",["-","-"],{input:requestPdf.bytes,encoding:"utf8"});assert.equal(extracted.status,0,extracted.stderr);
-  const text=extracted.stdout.replace(/\s+/g,"");
-  for(const value of [draft.rfqNo,"Consolidated supplier","RFQ-CONSOLIDATED","2027-01-15","USD",...draft.lines.flatMap(line=>[line.id,line.quantity])])assert.ok(text.includes(value.replace(/\s+/g,"")),"Request PDF missing "+value);
+  assert.match(requestPdf.bytes.subarray(0,8).toString(),/^%PDF-/);
+ // Use the same pinned PDF.js extraction as the existing qualified signed browser.
+ const text=await page.evaluate(async bytes=>{
+  const pdfjs=await import("/node_modules/pdfjs-dist/build/pdf.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc="/node_modules/pdfjs-dist/build/pdf.worker.mjs";
+  const task=pdfjs.getDocument({data:new Uint8Array(bytes),useWasm:false,useSystemFonts:false,disableFontFace:true});
+  try{
+   const doc=await task.promise;const chunks=[];
+   for(let page=1;page<=doc.numPages;page++){
+    const content=await (await doc.getPage(page)).getTextContent();chunks.push(content.items.map(item=>item.str??"").join(" "));
+   }
+   return chunks.join(" ").replace(/\s+/g,"");
+  }finally{await task.destroy();}
+ },Array.from(requestPdf.bytes));
+ for(const value of [draft.rfqNo,"Consolidated supplier","RFQ-CONSOLIDATED","2027-01-15","USD",...draft.lines.flatMap(line=>[line.id,line.quantity])])assert.ok(text.includes(value.replace(/\s+/g,"")),"Request PDF missing "+value);
   const rows=parseBoqClipboard(tsv.bytes.toString());assert.equal(rows.length,3);
   for(const [index,line] of draft.lines.entries()){assert.equal(rows[index+1][0],line.id);assert.equal(rows[index+1][2],line.quantity);assert.deepEqual(rows[index+1].slice(5),["","","",""]);assert.ok(csv.bytes.toString().includes(line.id));}
   assert.equal(await fingerprint(),beforeDocs);
+ console.log("PROJECT_LEADS_RFQ_M4_CONSOLIDATED_REQUEST_FILES_PASS");
   await documents.getByRole("button",{name:"Close RFQ request document",exact:true}).click();
   await view.getByRole("button",{name:"Mark manually issued",exact:true}).click();
   await view.getByText("SENT · Revision 2",{exact:true}).waitFor();
