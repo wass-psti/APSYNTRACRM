@@ -294,6 +294,10 @@ function ThreadList({ items, people, departments, onOpen }) {
               thread.priority,
             ),
             thread.pinned ? h(Badge, { tone: "info" }, "Pinned") : null,
+            thread.isUnread
+              ? h(Badge, { tone: "warning" }, "Unread · " + thread.unreadCount)
+              : null,
+            thread.isFollowing ? h(Badge, { tone: "info" }, "Following") : null,
           ),
           h(
             Button,
@@ -555,7 +559,13 @@ function Timeline({ detail, people }) {
   );
 }
 
-export function NativePortal({ auth, api, workspaceId, onReady }) {
+export function NativePortal({
+  auth,
+  api,
+  workspaceId,
+  realtime = null,
+  onReady,
+}) {
   const signedUser = auth?.userId;
   const repository = useMemo(
     () => createIntracomRepository({ auth, api, workspaceId }),
@@ -573,6 +583,12 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
   const pendingRef = useRef(null);
   const busyRef = useRef(false);
   const rootRef = useRef(null);
+  const realtimeRefreshRef = useRef(null);
+  const realtimeRefreshState = useRef({
+    running: false,
+    pending: false,
+    latestEvent: null,
+  });
 
   const [attempt, setAttempt] = useState(0);
   const [focusTarget, setFocusTarget] = useState("");
@@ -831,6 +847,98 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
     }
   }
 
+  realtimeRefreshRef.current = async (event, isCurrent) => {
+    if (!isCurrent() || !active()) return;
+
+    if (page === "detail") {
+      if (detail?.thread?.id !== event.thread_id) return;
+      const value = await repository.loadThread(event.thread_id);
+      if (!isCurrent() || !active()) return;
+      setDetail(value);
+      return;
+    }
+
+    let nextFilter = filter;
+    if (page === "departments" && department) {
+      nextFilter = { departmentId: department, groupOnly: false };
+    } else if (page === "toolbox") {
+      const value = await repository.loadToolbox(scope);
+      if (!isCurrent() || !active()) return;
+      setToolbox(value);
+      nextFilter = { ...scope, status: queue, groupOnly: true };
+    } else if (page !== "feed") {
+      return;
+    }
+
+    const result = await repository.listThreads(nextFilter);
+    if (!isCurrent() || !active()) return;
+    if (page !== "feed") setFilter(nextFilter);
+    setItems(result.items);
+    setCursor(result.nextCursor);
+  };
+
+  useEffect(() => {
+    if (typeof realtime?.subscribePrivateTopic !== "function" || !signedUser) {
+      return;
+    }
+
+    let cancelled = false;
+    const unsubscribe = realtime.subscribePrivateTopic(
+      "chatroom:user:" + signedUser,
+      (event) => {
+        if (
+          event?.kind !== "intracom" ||
+          typeof event.thread_id !== "string" ||
+          !Number.isSafeInteger(event.event_version) ||
+          event.event_version < 1 ||
+          !["activity", "personal-state"].includes(event.change_type)
+        ) {
+          return;
+        }
+        if (cancelled || !active()) return;
+
+        const state = realtimeRefreshState.current;
+        state.latestEvent = event;
+        if (state.running) {
+          state.pending = true;
+          return;
+        }
+
+        state.running = true;
+        void (async () => {
+          try {
+            do {
+              state.pending = false;
+              await realtimeRefreshRef.current?.(
+                state.latestEvent,
+                () => !cancelled && active(),
+              );
+            } while (state.pending && !cancelled && active());
+          } catch {
+            if (!cancelled && active()) {
+              setNotice(
+                "A live discussion update could not be loaded. Select Refresh to reconcile.",
+              );
+            }
+          } finally {
+            state.running = false;
+          }
+        })();
+      },
+      { userId: signedUser, workspaceId },
+    );
+
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+      realtimeRefreshState.current = {
+        running: false,
+        pending: false,
+        latestEvent: null,
+      };
+    };
+  }, [realtime, signedUser, workspaceId, active]);
+
   function recordFrom(form) {
     const record = Object.fromEntries(new FormData(form));
     if ("mentions" in record) {
@@ -845,8 +953,9 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
     return record;
   }
 
-  async function mutate(action, record) {
-    const thread = action === "create" ? null : detail?.thread;
+  async function mutate(action, record, threadOverride = null) {
+    const thread =
+      action === "create" ? null : threadOverride || detail?.thread;
     if (action !== "create" && !thread) {
       throw new Error("Open a discussion before updating it.");
     }
@@ -902,7 +1011,13 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
 
     recoveryStore.clear(pendingRef.current.command.requestId);
     pendingRef.current = null;
-    setNotice("Saved to CRM.");
+    const personalMessages = {
+      follow: "Following this discussion.",
+      unfollow: "Stopped following this discussion.",
+      "mark-read": "Discussion marked as read.",
+      "mark-unread": "Discussion marked as unread.",
+    };
+    setNotice(personalMessages[action] || "Saved to CRM.");
     setFormErrors({});
     setPage("detail");
     setDetail(null);
@@ -1128,6 +1243,9 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
         setDetail(value);
         setPage("detail");
         setFocusTarget(target || "");
+        if (value.personalState?.isUnread) {
+          await mutate("mark-read", {}, value.thread);
+        }
       } finally {
         if (active()) setDetailLoading(false);
       }
@@ -1461,6 +1579,7 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
     const thread = detail.thread;
     const actions = new Set(detail.actions || []);
     const can = (action) => actions.has(action);
+    const personalState = detail.personalState || {};
     const closed = thread.status === "Closed";
     const visibleReplies = detail.replies.filter((reply) => !reply.hidden);
     const destinationDepartments = departments.filter(
@@ -1506,18 +1625,63 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
         title: thread.title,
         description:
           "Review the original post, replies and recorded workflow activity.",
-        actions: can("pin")
-          ? h(
-              Button,
-              {
-                variant: "secondary",
-                onClick: () => perform(() => mutate("pin", {})),
-                disabled: busy,
-              },
-              h(Icon, { name: "pin", size: 15 }),
-              thread.pinned ? "Unpin thread" : "Pin thread",
-            )
-          : null,
+        actions: h(
+          "div",
+          { className: "ic-inline-actions" },
+          detail.personalState
+            ? h(
+                Button,
+                {
+                  variant: "secondary",
+                  onClick: () =>
+                    perform(() =>
+                      mutate(
+                        personalState.isFollowing ? "unfollow" : "follow",
+                        {},
+                        thread,
+                      ),
+                    ),
+                  disabled: busy,
+                },
+                h(Icon, { name: "bookmark", size: 15 }),
+                personalState.isFollowing ? "Following" : "Follow",
+              )
+            : null,
+          detail.personalState
+            ? h(
+                Button,
+                {
+                  variant: "secondary",
+                  onClick: () =>
+                    perform(() =>
+                      mutate(
+                        personalState.isUnread ? "mark-read" : "mark-unread",
+                        {},
+                        thread,
+                      ),
+                    ),
+                  disabled: busy,
+                },
+                h(Icon, {
+                  name: personalState.isUnread ? "mail-check" : "mail",
+                  size: 15,
+                }),
+                personalState.isUnread ? "Mark read" : "Mark unread",
+              )
+            : null,
+          can("pin")
+            ? h(
+                Button,
+                {
+                  variant: "secondary",
+                  onClick: () => perform(() => mutate("pin", {})),
+                  disabled: busy,
+                },
+                h(Icon, { name: "pin", size: 15 }),
+                thread.pinned ? "Unpin thread" : "Pin thread",
+              )
+            : null,
+        ),
       }),
       h(
         "div",
