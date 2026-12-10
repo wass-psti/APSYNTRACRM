@@ -33,7 +33,11 @@ function fixture({ workspaceId = WORK_MANAGEMENT_WORKSPACE_ID } = {}) {
         };
       }
       if (name === "chatroom_mark_read_v1") {
-        return { workspaceId, conversationId: args.p_conversation_id, sequence: args.p_sequence };
+        return {
+          conversationId: args.p_conversation_id,
+          lastDeliveredSequence: args.p_sequence,
+          lastReadSequence: args.p_sequence,
+        };
       }
       throw new Error("Unexpected RPC: " + name);
     },
