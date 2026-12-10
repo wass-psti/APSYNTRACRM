@@ -138,6 +138,7 @@ async function detail(request){
    case "project_leads_quote_write_v1": rows=await tx`SELECT public.project_leads_quote_write_v1(${workspace}::uuid,${a.p_lead_id}::uuid,${a.p_expected_version}::integer,${a.p_operation}::text,${a.p_quote_id}::uuid,${a.p_quote_version}::integer,${tx.json(a.p_fields)}::jsonb) AS receipt`;break;
    case "project_leads_quote_config_v1": rows=await tx`SELECT public.project_leads_quote_config_v1(${workspace}::uuid,${a.p_lead_id}::uuid,${a.p_operation}::text,${tx.json(a.p_fields)}::jsonb) AS receipt`;break;
    case "project_leads_quote_draft_document_v1": rows=await tx`SELECT public.project_leads_quote_draft_document_v1(${workspace}::uuid,${a.p_lead_id}::uuid,${a.p_quote_id}::uuid,${a.p_quote_version}::integer) AS receipt`;break;
+   case "project_leads_change_stage_v1": rows=await tx`SELECT public.project_leads_change_stage_v1(${workspace}::uuid,${a.p_lead_id}::uuid,${a.p_expected_version}::integer,${tx.json(a.p_fields)}::jsonb) AS receipt`;break;
    case "project_leads_tenders_v1": rows=await tx`SELECT public.project_leads_tenders_v1(${workspace}::uuid,${a.p_lead_id}::uuid) AS receipt`;break;
    case "project_leads_tender_write_v1": rows=await tx`SELECT public.project_leads_tender_write_v1(${workspace}::uuid,${a.p_lead_id}::uuid,${a.p_id}::uuid,${a.p_expected_version}::integer,${tx.json(a.p_fields)}::jsonb) AS receipt`;break;
    default: throw Error("Unexpected fixture RPC");

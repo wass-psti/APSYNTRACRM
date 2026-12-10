@@ -126,6 +126,47 @@ BEGIN
  IF project_leads.quote_issued_object(w,q,'pdf')->>'checksum'<>repeat('a',64) THEN RAISE EXCEPTION 'Expired issued file lost'; END IF;
  IF has_function_privilege('authenticated','project_leads.quote_commit_issue(uuid,uuid,uuid,integer,integer,uuid,jsonb,jsonb)','EXECUTE') OR has_function_privilege('authenticated','project_leads.quote_run_due(timestamptz)','EXECUTE') THEN RAISE EXCEPTION 'Private processor exposed'; END IF;
 END $pl$;
+
+-- Isolated CAD case, no collision with existing RFQ/BOQ FX fixtures.
+INSERT INTO project_leads.currencies(id,code,name,"updatedAt") VALUES(gen_random_uuid(),'CAD','Canadian dollar',now()) ON CONFLICT(code) DO NOTHING;
+INSERT INTO project_leads.leads(id,"leadNo",name,"stageId","clientId","contactId","quoteCurrencyCode","updatedAt") VALUES('a0300000-0000-4000-8000-000000000020','ACT03-CAD','CAD approval fixture','40000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','a0300000-0000-4000-8000-000000000010','CAD',now());
+INSERT INTO project_leads.boq_lines(id,"leadId",position,description,quantity,"unitId","buyingPrice","buyingCurrencyCode","priceStatus","updatedAt") VALUES(gen_random_uuid(),'a0300000-0000-4000-8000-000000000020',1,'CAD item',2,'87000000-0000-4000-8000-000000000001',100,'CAD','PRICED',now());
+SELECT set_config('fixture.uid','30000000-0000-4000-8000-000000000001',true);
+DO $pl$
+DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; k uuid:='a0300000-0000-4000-8000-000000000020'; p jsonb; f jsonb:='{"showNotes":false,"letterheadName":"CAD fixture"}';
+BEGIN
+ p:=public.project_leads_quote_preview_v1(w,k,1,f);
+ IF p->>'ready'<>'false' THEN RAISE EXCEPTION 'Missing foreign tax rule accepted'; END IF;
+ PERFORM public.project_leads_quote_config_v1(w,k,'tax',jsonb_build_object('currencyCode','CAD','name','CAD zero tax','ratePct','0','effectiveFrom',(current_date-1)::text));
+END $pl$;
+DO $pl$
+DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; k uuid:='a0300000-0000-4000-8000-000000000020'; p jsonb; f jsonb:='{"showNotes":false,"letterheadName":"CAD fixture"}';
+BEGIN
+ p:=public.project_leads_quote_preview_v1(w,k,1,f);
+ IF p->>'ready'<>'true' OR p->'customerSnapshot'->'totals'->>'taxTotal'<>'0.00' OR p->'commercial'->>'approvalFxMissing'<>'true' THEN RAISE EXCEPTION 'Zero tax or missing threshold FX: %',p; END IF;
+END $pl$;
+INSERT INTO project_leads.fx_rates(id,"fromCurrencyCode","toCurrencyCode",rate,"effectiveDate","updatedAt") VALUES(gen_random_uuid(),'CAD','PHP',40,current_date-1,now());
+INSERT INTO project_leads.settings(id,key,value,"effectiveFrom","updatedAt") VALUES(gen_random_uuid(),'quote_policy','{"approvalThreshold":"100","marginFloorPct":"90","followUpDays":[3,7,14]}',statement_timestamp()-interval '1 millisecond',now());
+DO $pl$
+DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; k uuid:='a0300000-0000-4000-8000-000000000020'; p jsonb; f jsonb:='{"showNotes":false,"letterheadName":"CAD fixture"}'; q uuid;
+BEGIN
+ p:=public.project_leads_quote_preview_v1(w,k,1,f);
+ IF p->'commercial'->>'approvalRequired'<>'true' OR p->'commercial'->>'approvalFxMissing'<>'false' OR p->'commercial'->>'marginWarning'<>'true' OR (p->'commercial'->>'baseTotal')::numeric<>10800 THEN RAISE EXCEPTION 'CAD approval/margin parity: %',p; END IF;
+ p:=public.project_leads_quote_write_v1(w,k,1,'create',NULL,NULL,f);q:=(p->'quote'->>'id')::uuid;
+ PERFORM public.project_leads_quote_write_v1(w,k,2,'request_approval',q,1,'{}');
+ PERFORM public.project_leads_quote_write_v1(w,k,3,'approve',q,2,'{}');
+ PERFORM project_leads.quote_prepare_issue(w,k,q,4,3,'a0300000-0000-4000-8000-000000000010');
+END $pl$;
+INSERT INTO project_leads.fx_rates(id,"fromCurrencyCode","toCurrencyCode",rate,"effectiveDate","updatedAt") VALUES(gen_random_uuid(),'CAD','PHP',41,current_date,now());
+DO $pl$
+DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; k uuid:='a0300000-0000-4000-8000-000000000020'; q uuid;
+BEGIN
+ SELECT id INTO q FROM project_leads.quotes WHERE "leadId"=k;
+ BEGIN PERFORM project_leads.quote_prepare_issue(w,k,q,4,3,'a0300000-0000-4000-8000-000000000010'); RAISE EXCEPTION 'Stale FX approval accepted'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+ IF (SELECT status FROM project_leads.quotes WHERE id=q)<>'DRAFT' THEN RAISE EXCEPTION 'Stale approval mutated draft'; END IF;
+END $pl$;
+SELECT 'PROJECT_LEADS_ACT_03_CAD_APPROVAL_PARITY_PASS';
+
 ROLLBACK;
 SELECT 'PROJECT_LEADS_ACT_03_PRIVATE_ISSUE_CONTRACT_PASS';
 SELECT 'PROJECT_LEADS_ACT_03_DRAFT_CONTRACT_PASS';

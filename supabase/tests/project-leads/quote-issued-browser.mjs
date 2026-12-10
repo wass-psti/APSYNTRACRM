@@ -7,10 +7,11 @@ export async function qualifyQuoteLifecycle({sql,context,browser,origin,accounts
  const roles=["admin","sales_estimator","engineer","viewer"],admin=accounts[0];
  const source=await sql.begin(async tx=>{
   const [stage]=await tx`SELECT id FROM project_leads.stage_definitions ORDER BY id LIMIT 1`;
+  await tx`INSERT INTO project_leads.stage_definitions(id,key,label,"sortOrder","updatedAt") VALUES(gen_random_uuid(),'quoted','Quoted',13,now()),(gen_random_uuid(),'po_received','PO received',14,now()) ON CONFLICT(key) DO NOTHING`;
   const [unit]=await tx`SELECT id FROM project_leads.units ORDER BY id LIMIT 1`;
   const [contact]=await tx`INSERT INTO project_leads.contacts(id,"clientId",name,email,"updatedAt") VALUES(gen_random_uuid(),${clientA}::uuid,'Quotation test contact','quotation-customer@example.test',now()) RETURNING id`;
   const [lead]=await tx`INSERT INTO project_leads.leads(id,"leadNo",name,"stageId","clientId","contactId","quoteCurrencyCode","updatedAt") VALUES(gen_random_uuid(),'ACT03-ISSUE','Issued quotation fixture',${stage.id}::uuid,${clientA}::uuid,${contact.id}::uuid,'PHP',now()) RETURNING id`;
-  await tx`INSERT INTO project_leads.boq_lines(id,"leadId",position,description,quantity,"unitId","buyingPrice","buyingCurrencyCode",note,"updatedAt") VALUES(gen_random_uuid(),${lead.id}::uuid,1,'Issued customer item',2,${unit.id}::uuid,100,'PHP','ACT03 PRIVATE NOTE',now())`;
+  await tx`INSERT INTO project_leads.boq_lines(id,"leadId",position,description,quantity,"unitId","buyingPrice","buyingCurrencyCode","priceStatus",note,"updatedAt") VALUES(gen_random_uuid(),${lead.id}::uuid,1,'Issued customer item',2,${unit.id}::uuid,100,'PHP','PRICED','ACT03 PRIVATE NOTE',now())`;
   return {leadId:lead.id,contactId:contact.id};
  });
  const call=async(account,name,args)=>{const r=await fetch(origin+"/__document-detail",{method:"POST",headers:{authorization:"Bearer "+account.token,"content-type":"application/json"},body:JSON.stringify({name,args:{p_workspace_id:workspace,...args}})});return {status:r.status,data:await r.json()};};
@@ -36,7 +37,12 @@ export async function qualifyQuoteLifecycle({sql,context,browser,origin,accounts
   const stale=await request(admin,id,"issue",payload);assert.equal(stale.status,409,JSON.stringify(stale.data));
   return result.data;
  };
+ const stage=(version,key)=>call(admin,"project_leads_change_stage_v1",{p_lead_id:source.leadId,p_expected_version:version,p_fields:{stageKey:key}});
+ assert.equal((await stage(state.lead.version,"quoted")).status,409);
+ assert.equal((await stage(state.lead.version,"po_received")).status,409);
  const first=await issue(state);
+ const quoted=await stage(first.lead.version,"quoted");assert.equal(quoted.status,200,JSON.stringify(quoted.data));assert.equal(quoted.data.lead.stage.key,"quoted");
+ assert.equal((await stage(quoted.data.lead.version,"po_received")).status,409);
  const firstMetrics=await metrics();assert.equal(firstMetrics.quoteCount,baseline.quoteCount+1);
  async function getOriginal(account,id,format){
   const result=await request(account,id,"download",{format});assert.equal(result.status,200,JSON.stringify(result.data));
