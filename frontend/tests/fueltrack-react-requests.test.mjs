@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FUELTRACK_V3_ID } from "../fueltrack-v3-application.js";
+import { FUELTRACK_V3_ID, fuelTrackV3ApplicationView } from "../fueltrack-v3-application.js";
 import { fuelTrackRequestsModel } from "../fueltrack-v3-requests.js";
 import { modelFuelTrackSignedRequests as fuelTrackSignedRequestsModel } from "../fueltrack-v3-signed-views.js";
 import {
@@ -182,6 +182,20 @@ test("signed request projection retains status, search, sorting, expansion and p
   assert.equal(page.count, 30);
   assert.equal(page.rows.length, 25);
   assert.equal(page.hasMore, true);
+});
+
+test("application view supplies the signed request model to the React host", () => {
+  const view = fuelTrackV3ApplicationView({
+    detail: boardDetail(),
+    section: "requests",
+    backend: { snapshot: signedSnapshot() },
+  });
+
+  assert.ok(view.signedSnapshot);
+  assert.ok(view.signedRequestsModel);
+  assert.equal(view.signedRequestsModel.count, 30);
+  assert.equal(view.signedRequestsModel.rows.length, 25);
+  assert.equal(view.signedRequestsModel.filters.status, "all");
 });
 
 test("signed request projection does not mutate source rows or their order", () => {
