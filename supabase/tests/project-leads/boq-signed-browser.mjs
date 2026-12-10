@@ -890,6 +890,34 @@ try{
  await comparisonView.getByLabel("Compare RFQ "+unchecked.rfqNo,{exact:true}).check();
  await runComparison.click();await matrix.waitFor();
  assert.equal(compareFingerprint(),compareBefore,"Comparison UI changed business records");
+
+ // M6.2: genuine signed React selection and native read-only preview.
+ const [firstQuote,secondQuote]=complete;
+ assert.equal(await matrix.getByRole("checkbox").count(),4);
+ const firstOffer=matrix.getByLabel("Select offer "+firstQuote.rfqNo+" · "+compareLines[0],{exact:true});
+ const replacement=matrix.getByLabel("Select offer "+secondQuote.rfqNo+" · "+compareLines[0],{exact:true});
+ await firstOffer.check();await replacement.check();assert.equal(await firstOffer.isChecked(),false);
+ await matrix.getByLabel("Select offer "+firstQuote.rfqNo+" · "+compareLines[1],{exact:true}).check();
+ const previewButton=comparisonView.getByRole("button",{name:"Preview selected BOQ prices",exact:true});
+ await previewButton.click();
+ const previewRegion=comparisonView.getByRole("region",{name:"Quotation application preview",exact:true});
+ await previewRegion.waitFor();
+ assert.equal(await previewRegion.getByRole("listitem").count(),2);
+ assert.equal(compareFingerprint(),compareBefore);
+ await replacement.uncheck();assert.equal(await previewRegion.count(),0);
+ await comparisonView.getByRole("button",{name:"Clear selected offers",exact:true}).click();
+ assert.equal(await previewButton.isDisabled(),true);
+ // Intercept only the capability response to emulate a not-yet-installed RPC.
+ const absent=async route=>{const body=route.request().postDataJSON();assert.equal(body.p_operation,"preview");assert.equal(body.p_expected_version,null);await route.fulfill({status:404,contentType:"application/json",body:JSON.stringify({code:"PGRST202",message:"RPC not installed"})});};
+ await rfqPage.route("**/rpc/project_leads_rfq_apply_v1",absent);
+ await runComparison.click();await matrix.waitFor();
+ await comparisonView.getByText("Quotation price application is not available. Comparison remains read-only.",{exact:true}).waitFor();
+ assert.equal(await matrix.getByRole("checkbox").count(),0);
+ assert.equal(await previewButton.count(),0);
+ await rfqPage.unroute("**/rpc/project_leads_rfq_apply_v1",absent);
+ assert.equal(compareFingerprint(),compareBefore);
+ console.log("PROJECT_LEADS_RFQ_M6_2_SELECTION_PREVIEW_PASS",JSON.stringify({replacement:true,selectedItems:2,previewInvalidated:true,inactiveComparison:true}));
+
  await comparisonView.getByRole("button",{name:"Back to RFQs",exact:true}).click();
  await rfqPage.getByRole("button",{name:"New RFQ",exact:true}).waitFor();
  console.log("PROJECT_LEADS_RFQ_M5_2_REACT_COMPARISON_PASS");
@@ -993,7 +1021,27 @@ try{
   const failure=await signedApplication(admin,commitArgs);assert.equal(failure.status,400,JSON.stringify(failure.data));
   assert.equal(compareFingerprint(),applyBefore);
  }finally{psql("DROP TRIGGER fixture_apply_failure ON project_leads.boq_lines; DROP FUNCTION project_leads.fixture_apply_failure();");}
- const concurrent=await Promise.all([signedApplication(admin,commitArgs),rpc(sales,applyRpc,commitArgs)]);
+ // Exercise both qualified commit adapters with independent genuine signed sessions.
+ const input={leadId,leadVersion:applyArgs.p_expected_version,selection:selections};
+ async function prepareAdapter(page,account){
+  return page.evaluate(async({account,workspace,input})=>{
+   const {createProjectLeadsRepository}=await import("/frontend/apps/ProjectLeads/native-repository.js");
+   const repository=createProjectLeadsRepository({auth:{isSignedIn:true,userId:account.userId},workspaceId:workspace,api:{async rpc(name,args){
+    const response=await fetch(account.restUrl+"/rpc/"+name,{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+account.token},body:JSON.stringify(args)});
+    const data=await response.json();if(!response.ok)throw Object.assign(Error(data.message),{code:data.code,status:response.status});return data;
+   }}});
+   const preview=await repository.previewRfqApplication(input);
+   window.plApplyFixture=async()=>{
+    try{return {status:200,data:await repository.applyRfqPrices({...input,preview})};}
+    catch(error){return {status:error.status??0,data:{message:error.message}};}
+   };
+   return preview.fingerprint;
+  },{account,workspace,input});
+ }
+ assert.equal(await prepareAdapter(rfqPage,admin),preview.data.fingerprint);
+ assert.equal(await prepareAdapter(secondPage,sales),preview.data.fingerprint);
+ assert.equal(compareFingerprint(),applyBefore);
+ const concurrent=await Promise.all([rfqPage.evaluate(()=>window.plApplyFixture()),secondPage.evaluate(()=>window.plApplyFixture())]);
  assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
  const committed=concurrent.find(r=>r.status===200).data;
  assert.equal(committed.updatedCount,2);assert.equal(committed.version,applyArgs.p_expected_version+1);

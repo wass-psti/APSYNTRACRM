@@ -14,3 +14,17 @@ export function comparisonMatrix(result,rfqIds){
   })
  };
 }
+
+// Extract the authoritative identity/revision tuple, never a client price.
+export function offerSelection(quote,line){
+ if(line.state!=="READY")return null;
+ return {rfqId:quote.rfqId,rfqVersion:quote.rfqVersion,quotationLineId:line.quotationLineId,
+  quotationLineVersion:line.quotationLineVersion,boqLineId:line.boqLineId,boqVersion:line.boqVersion};
+}
+export function selectOffer(selection,offer,checked){
+ if(!offer)return selection;
+ const previous=selection.find(row=>row.boqLineId===offer.boqLineId);
+ if(!checked&&previous?.quotationLineId!==offer.quotationLineId)return selection;
+ const rest=selection.filter(row=>row.boqLineId!==offer.boqLineId);
+ return checked?[...rest,offer]:rest;
+}

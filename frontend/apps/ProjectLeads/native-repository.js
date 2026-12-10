@@ -46,6 +46,49 @@ function validateRfqRecord(row,detail=false){
  return row;
 }
 
+// RFQ application uses identity and revision fields only, not browser prices.
+const applicationKeys=["rfqId","rfqVersion","quotationLineId","quotationLineVersion","boqLineId","boqVersion"];
+const applicationFingerprint=value=>typeof value==="string"&&/^[0-9a-f]{32}$/.test(value);
+function applicationSelection(selection){
+ if(!Array.isArray(selection)||selection.length<1||selection.length>200||
+  selection.some(row=>!row||typeof row!=="object"||Object.keys(row).length!==6||
+   !applicationKeys.every(key=>key.endsWith("Id")?isWorkspaceId(row[key]):rfqVersion(row[key])&&row[key]<=2147483647))||
+  new Set(selection.map(row=>row.boqLineId)).size!==selection.length||
+  new Set(selection.map(row=>row.quotationLineId)).size!==selection.length||
+  new Set(selection.map(row=>row.rfqId)).size>50)throw Error("Invalid RFQ application selection.");
+ return selection.map(row=>Object.fromEntries(applicationKeys.map(key=>[key,row[key]])));
+}
+function validateRfqApplication(result,leadId,leadVersion,selection,operation,preview=null){
+ const invalid=()=>{throw Error("Invalid RFQ application response. Refresh before retrying.");};
+ if(!result?.actor?.commercial||result.leadId!==leadId||result.leadVersion!==leadVersion||
+  result.operation!==operation||result.syncCatalog!==false||!applicationFingerprint(result.fingerprint)||
+  typeof result.currencyCode!=="string"||!result.currencyCode||typeof result.calculationDate!=="string"||
+  !/^\d{4}-\d{2}-\d{2}$/.test(result.calculationDate)||!Array.isArray(result.offers)||
+  result.offers.length!==selection.length||new Set(result.offers.map(row=>row?.boqLineId)).size!==selection.length)invalid();
+ for(const selected of selection){
+  const offer=result.offers.find(row=>row?.boqLineId===selected.boqLineId);
+  if(!offer||!applicationKeys.every(key=>offer[key]===selected[key])||offer.state!=="READY"||
+   offer.sourceVersion!==selected.boqVersion||!isWorkspaceId(offer.supplierId)||typeof offer.supplier!=="string"||
+   typeof offer.rfqNo!=="string"||typeof offer.description!=="string"||!decimal(offer.quantity)||
+   !["quotedPrice","normalizedUnitPrice","normalizedTotal","exactNormalizedUnitPrice","exactNormalizedTotal"].every(key=>decimal(offer[key]))||
+   typeof offer.quotedCurrencyCode!=="string"||!offer.quotedCurrencyCode||!optionalDecimal(offer.currentBuyingPrice)||
+   !(offer.currentBuyingCurrencyCode===null||typeof offer.currentBuyingCurrencyCode==="string")||
+   !(offer.currentSupplierId===null||isWorkspaceId(offer.currentSupplierId)))invalid();
+ }
+ if(operation==="apply"){
+  const totals=result.totals;
+  if(!preview||result.fingerprint!==preview.fingerprint||result.currencyCode!==preview.currencyCode||
+   result.calculationDate!==preview.calculationDate||result.version!==leadVersion+1||result.updatedCount!==selection.length||
+   !isWorkspaceId(result.revisionId)||!totals||!["costTotal","sellingTotal","marginTotal","marginPct"].every(key=>decimal(totals[key]))||
+   !["priced","pending","missingFx"].every(key=>Number.isSafeInteger(totals[key])&&totals[key]>=0)||typeof totals.ready!=="boolean")invalid();
+  for(const offer of result.offers){
+   const previous=preview.offers.find(row=>row.boqLineId===offer.boqLineId);
+   if(!previous||!["supplierId","quotedPrice","quotedCurrencyCode","exactNormalizedUnitPrice","exactNormalizedTotal","normalizedUnitPrice","normalizedTotal","currentBuyingPrice","currentBuyingCurrencyCode","currentSupplierId"].every(key=>offer[key]===previous[key]))invalid();
+  }
+ }
+ return result;
+}
+
 export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=>true,documentTransport=null}={}){
  const userId=auth?.userId;
  const roles=new Set(["admin","sales_estimator","engineer","viewer"]);
@@ -331,6 +374,36 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
     if(q.comparableCount!==count||(q.completeTotal!==null)!==(count===lineIds.length))throw Error("Invalid RFQ comparison totals.");
    }
    return result;
+  },
+  // A deliberately invalid preview probes installation without modifying data.
+  async rfqApplyAvailable({leadId}={}){
+   if(!isWorkspaceId(leadId))throw Error("Invalid RFQ application scope.");
+   check();
+   try{
+    await api.rpc("project_leads_rfq_apply_v1",{p_workspace_id:workspaceId,p_lead_id:leadId,p_expected_version:null,p_operation:"preview",p_selection:[],p_preview_fingerprint:null});
+    throw Error("Unexpected RFQ application capability response.");
+   }catch(error){
+    check();
+    if(error?.code==="PGRST202")return false;
+    if(error?.code==="22023"&&error.message==="Invalid RFQ application request")return true;
+    throw error;
+   }
+  },
+  async previewRfqApplication({leadId,leadVersion,selection}={}){
+   leadArgs(leadId,leadVersion);
+   const selected=applicationSelection(selection);
+   const result=await request("project_leads_rfq_apply_v1",{p_lead_id:leadId,p_expected_version:leadVersion,p_operation:"preview",p_selection:selected,p_preview_fingerprint:null},"project-leads-rfq-apply-v1");
+   return validateRfqApplication(result,leadId,leadVersion,selected,"preview");
+  },
+  async applyRfqPrices({leadId,leadVersion,selection,preview}={}){
+   leadArgs(leadId,leadVersion);
+   const selected=applicationSelection(selection);
+   check();
+   if(preview?.contract!=="project-leads-rfq-apply-v1"||preview.workspaceId!==workspaceId||preview.crmUserId!==userId||
+    preview.actor?.id!==actorId||preview.actor?.role!==role)throw Error("Review a current quotation application preview.");
+   validateRfqApplication(preview,leadId,leadVersion,selected,"preview");
+   const result=await request("project_leads_rfq_apply_v1",{p_lead_id:leadId,p_expected_version:leadVersion,p_operation:"apply",p_selection:selected,p_preview_fingerprint:preview.fingerprint},"project-leads-rfq-apply-v1");
+   return validateRfqApplication(result,leadId,leadVersion,selected,"apply",preview);
   },
   async writeRfq(operation,{leadId,leadVersion=null,id=null,version=null,supplierIds=null,lineIds=null,replyDueDate=null,currency=null,notes=null,requestId=null}={}){
    const draft=["create","update"].includes(operation),create=operation==="create";
