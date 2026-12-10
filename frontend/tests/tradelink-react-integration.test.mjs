@@ -18,6 +18,7 @@ test('TradeLink React revision history is mounted with a usable native fallback'
  assert.match(app,/syncTradeLinkReactHost/);
  assert.match(app,/tradeLinkPreview\.revisions/);
  assert.match(draft,/data-tradelink-react-approval-host/);
+ assert.match(draft,/tradeLinkDateInManila\(\)/);
  assert.match(draft,/data-tradelink-react-root hidden/);
  assert.match(draft,/data-tradelink-react-fallback/);
  assert.match(draft,/tradelink-document-revision-open/);
