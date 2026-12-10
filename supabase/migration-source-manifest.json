@@ -3176,8 +3176,8 @@
       "version": "20261210040000",
       "name": "cp_intracom_06a2_notification_inbox",
       "file": "20261210040000_cp_intracom_06a2_notification_inbox.sql",
-      "bytes": 15920,
-      "sha256": "0f749e8f73c87a35cdf582e89c908e591fd162813682232be1046734c3f50b8d"
+      "bytes": 15892,
+      "sha256": "5d22841fa06d2abf4988721d2555e540d5fc74d0de8a1c9737a837987fd8339e"
     }
   ],
   "applied_only": [
