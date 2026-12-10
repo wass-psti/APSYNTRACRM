@@ -3262,6 +3262,13 @@
       "file": "20261210133505_cp_pl_pde_act_01_native_progress.sql",
       "bytes": 9577,
       "sha256": "c223276b3b750e8c6120a063834584fa20684a88e6265540d689158e36386f85"
+    },
+    {
+      "version": "20261210133613",
+      "name": "cp_tl_use_time_03a_repeat_validation",
+      "file": "20261210133613_cp_tl_use_time_03a_repeat_validation.sql",
+      "bytes": 10050,
+      "sha256": "dd048e6a2ef2cacedf3ed59bf380a7c80bc7700e95fddde8b15d9db05abb97ab"
     }
   ],
   "applied_only": [
