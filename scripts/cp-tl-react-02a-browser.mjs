@@ -121,6 +121,21 @@ try {
   assert.equal(updated.termsOpen, true);
   assert.equal(updated.status, "Updated preview");
 
+  const resetMarkup = await page.evaluate(() =>
+    window.__tlBuildMarkup({ clientName: "Reset client", status: "Reset preview" })
+  );
+  await page.evaluate(async html => {
+    window.__tlLastUpdate = await window.__tlSync({
+      container: document.querySelector("#tradelink-react-host"),
+      html,
+      screen: "drafts:document-1:1",
+      userId: "test-user",
+      workspaceId: "test-workspace"
+    });
+  }, resetMarkup);
+  assert.equal(await page.locator("#customer-name").inputValue(), "Reset client",
+    "Intentional form resets must apply new React default values.");
+
   await page.locator('[data-action="tradelink-draft-submit"]').click();
   assert.equal(await page.evaluate(() => window.__tlActionCount), 1,
     "Existing delegated actions must continue to receive React-rendered events.");
