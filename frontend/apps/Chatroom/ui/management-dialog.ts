@@ -8,6 +8,8 @@ import {
   type KeyboardEvent,
 } from "react";
 import type { ChatroomContact } from "./directory-service.ts";
+import { MentionComposer } from "./mention-composer.ts";
+import type { MentionOccurrence } from "./mention-contract.ts";
 import type {
   ChatroomMessage,
   ChatroomParticipant,
@@ -24,6 +26,9 @@ export function ManagementDialog({
   action,
   availableContacts,
   batchAddSupported,
+  participants,
+  userId,
+  mentionsEnabled,
   busy,
   error,
   onConfirm,
@@ -32,14 +37,27 @@ export function ManagementDialog({
   action: ManagementAction;
   availableContacts: ChatroomContact[];
   batchAddSupported: boolean;
+  participants: ChatroomParticipant[];
+  userId: string;
+  mentionsEnabled: boolean;
   busy: boolean;
   error: string;
-  onConfirm: (value: string, participantIds: string[]) => void;
+  onConfirm: (
+    value: string,
+    participantIds: string[],
+    mentions?: MentionOccurrence[],
+  ) => void;
   onCancel: () => void;
 }) {
   const [value, setValue] = useState(
     action.kind === "edit-message" ? action.message.body : "",
   );
+  const [mentions, setMentions] = useState<MentionOccurrence[]>(
+    action.kind === "edit-message" ? (action.message.mentions ?? []) : [],
+  );
+  const mentionEditing =
+    action.kind === "edit-message" &&
+    (mentionsEnabled || action.message.mentions !== undefined);
   const dialog = useRef<HTMLElement | null>(null);
   const editing = action.kind === "edit-message";
   const adding = action.kind === "add-member";
@@ -99,6 +117,7 @@ export function ManagementDialog({
     };
   }, []);
   function keyDown(event: KeyboardEvent<HTMLElement>) {
+    if (event.defaultPrevented) return;
     if (event.key === "Escape" && !busy) {
       event.preventDefault();
       onCancel();
@@ -106,7 +125,7 @@ export function ManagementDialog({
     if (event.key !== "Tab") return;
     const focusable = Array.from(
       dialog.current?.querySelectorAll<HTMLElement>(
-        "button:not(:disabled), textarea:not(:disabled), input:not(:disabled), select:not(:disabled)",
+        "button:not(:disabled):not([tabindex="-1"]), textarea:not(:disabled), input:not(:disabled), select:not(:disabled)",
       ) ?? [],
     );
     if (!focusable.length) {
@@ -152,20 +171,31 @@ export function ManagementDialog({
         {
           onSubmit: (event: FormEvent<HTMLFormElement>) => {
             event.preventDefault();
-            if (!busy && valid) onConfirm(value, selected);
+            if (!busy && valid)
+              onConfirm(value, selected, mentionEditing ? mentions : undefined);
           },
         },
         h("p", { className: "chatroom-management-description" }, description),
         editing
-          ? h("textarea", {
-              className: "chatroom-group-name-input",
-              rows: 4,
-              maxLength: 10000,
+          ? h(MentionComposer, {
               value,
+              mentions,
+              participants,
+              userId,
+              enabled: mentionEditing,
               disabled: busy,
-              "aria-label": "Edited message text",
-              onChange: (event: ChangeEvent<HTMLTextAreaElement>) =>
-                setValue(event.target.value),
+              rows: 4,
+              ariaLabel: "Edited message text",
+              inputClassName: "chatroom-group-name-input",
+              submitOnEnter: false,
+              onChange: (body, ranges) => {
+                setValue(body);
+                setMentions(ranges);
+              },
+              onSend: () => {
+                if (!busy && valid)
+                  onConfirm(value, selected, mentionEditing ? mentions : undefined);
+              },
             })
           : null,
         batch
