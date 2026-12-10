@@ -2042,13 +2042,15 @@ export function NativePortal({
                 )
               : null,
           ),
-          h(AttachmentPanel, {
-            threadId: thread.id,
-            attachments: detail.attachments || [],
-            canUpload: Boolean(attachmentClient) && can("attach") && !closed,
-            service: attachmentClient,
-            onUpload: (file, attachmentId) => attachFile(file, attachmentId, thread),
-          }),
+          detail.attachments?.length || can("attach")
+            ? h(AttachmentPanel, {
+                threadId: thread.id,
+                attachments: detail.attachments || [],
+                canUpload: Boolean(attachmentClient) && can("attach") && !closed,
+                service: attachmentClient,
+                onUpload: (file, attachmentId) => attachFile(file, attachmentId, thread),
+              })
+            : null,
           currentResolution
             ? h(
                 SurfaceCard,

@@ -197,4 +197,5 @@ test("the native portal mounts the real attachment panel and registers uploads t
   assert.match(source, /mutate\("attach", record, commandThread/);
   assert.match(source, /typeof auth\?\.token === "function"/);
   assert.match(source, /canUpload: Boolean\(attachmentClient\) && can\("attach"\)/);
+  assert.match(source, /detail\.attachments\?\.length \|\| can\("attach"\)/);
 });
