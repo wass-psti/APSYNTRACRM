@@ -13,6 +13,7 @@ on:
       - 'supabase/migrations/20261112091535_tradelink_for_approval_dual_review.sql'
       - 'supabase/migrations/20261127013157_cp_tl_opt_01_unified_server_document_repository.sql'
       - 'supabase/migrations/20261127024948_cp_tl_opt_01_cursor_validation_fix.sql'
+      - 'supabase/migrations/20261210041500_cp_tl_shared_visibility_02.sql'
   pull_request:
     paths:
       - '.github/workflows/cp-tl-opt-01-repository-acceptance.yml'
@@ -24,6 +25,7 @@ on:
       - 'supabase/migrations/20261112091535_tradelink_for_approval_dual_review.sql'
       - 'supabase/migrations/20261127013157_cp_tl_opt_01_unified_server_document_repository.sql'
       - 'supabase/migrations/20261127024948_cp_tl_opt_01_cursor_validation_fix.sql'
+      - 'supabase/migrations/20261210041500_cp_tl_shared_visibility_02.sql'
   workflow_dispatch:
 
 permissions:
@@ -92,5 +94,8 @@ jobs:
       - name: Apply cursor-validation correction in disposable PostgreSQL only
         run: psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261127024948_cp_tl_opt_01_cursor_validation_fix.sql
 
-      - name: Verify global search, inclusive UTC dates, all sort directions, cursor validation and 50+10 pagination
+      - name: Apply shared document visibility correction in disposable PostgreSQL only
+        run: psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261210041500_cp_tl_shared_visibility_02.sql
+
+      - name: Verify shared visibility, global search, inclusive UTC dates, sorting, cursors and 50+10 pagination
         run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-tl-opt-01-disposable.sql
