@@ -262,7 +262,6 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[]
       (allowLocation?'<section class="tt-admin-field-section"><h4>Work location</h4><div class="tt-admin-grid tt-admin-grid-two">'+
        selectField('Work location','location',TT_LOCATIONS.map(value=>({value,label:value})),record.clockIn?.location||'',{required:false,emptyLabel:TT_LOCATIONS.includes(record.clockIn?.location)?null:'Unspecified'})+
        '</div></section>':'')+
-      (allowNote?workNoteField(record):'')+
       '<section class="tt-admin-field-section"><h4>Philippine Time (UTC+08:00)</h4><div class="tt-admin-grid tt-admin-grid-two">'+
        referenceDateFields('Clock-in','clockIn',record.clockIn?.timestamp)+
        (active?'':referenceDateFields('Clock-out','clockOut',record.clockOut?.timestamp))+
@@ -270,6 +269,7 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[]
       '<section class="tt-admin-field-section"><h4>Correction note (optional)</h4>'+
        '<label class="tt-admin-field"><span>Additional context, if needed</span>'+
        '<textarea name="reason" maxlength="500" rows="3" placeholder="Optional explanation for this time correction"></textarea></label></section>'+
+      (allowNote?workNoteField(record):'')+
       '</div></fieldset><footer class="tt-admin-editor-actions"><span class="tt-admin-editor-footnote">Original timestamps and corrected values remain in the audit trail.</span><div>'+
        '<button type="button" class="secondary" data-action="tt-log-admin-cancel"'+(busy?' disabled':'')+'>Cancel</button>'+
        '<button type="submit" class="primary"'+(busy?' disabled':'')+'>Save time correction</button>'+
@@ -309,13 +309,14 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[]
       '</div><div class="tt-edit-record-clocks">'+
       clockPanel('in','Clock in','clockIn',record?.clockIn?.timestamp)+
       clockPanel('out','Clock out','clockOut',record?.clockOut?.timestamp)+
-      '</div>'+workNoteField(record)+'<p class="tt-edit-record-gps-note">Times are Philippine Time (UTC+08:00). Changed GPS values are administrative corrections, not browser-captured evidence.</p>'+
+      '</div><p class="tt-edit-record-gps-note">Times are Philippine Time (UTC+08:00). Changed GPS values are administrative corrections, not browser-captured evidence.</p>'+
       '<details class="tt-edit-record-advanced"'+(durationMode==='manual'?' open':'')+'><summary>Working duration (advanced)</summary>'+
       '<div class="tt-admin-grid tt-admin-grid-two">'+
       selectField('Duration calculation','durationMode',[{value:'auto',label:'Calculate from corrected timestamps'},{value:'manual',label:'Set manual credited duration'}],durationMode)+
       inputField('Working duration (HH:MM:SS)','durationHours',hours,{placeholder:'00:00:00'})+
       '</div><p>Automatic duration applies the existing Philippine Time unpaid-break policy. Manual duration is an explicit administrative override.</p></details>'+
       '<label class="tt-admin-field"><span>Reason for change <span class="tt-edit-record-optional">(optional)</span></span><textarea name="reason" maxlength="500" rows="2" placeholder="Why is this record being edited?"></textarea></label>'+
+      workNoteField(record)+
       '</div></fieldset><footer class="tt-admin-editor-actions"><span class="tt-admin-editor-footnote">Changes are saved to the existing attendance record.</span><div>'+
       '<button type="button" class="secondary" data-action="tt-log-admin-cancel"'+(busy?' disabled':'')+'>Cancel</button>'+
       '<button type="submit" class="primary"'+(busy?' disabled':'')+'>'+(busy?'Saving changes…':'Save changes')+'</button></div></footer></form></div>';
