@@ -1214,6 +1214,7 @@ function stopAuthVisuals(){
  authVisualController=null;
 }
 function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''}={}){
+ resetNotificationScope();
  teamsController?.unmount();
  stopTimeTrackerClock();
  stopTimeTrackerPixi();
@@ -7594,10 +7595,11 @@ async function onRoute(){
  syncFuelTrans({container:null});
  if(!state.context||!auth.isSignedIn){syncToolTraceability();syncEmployeeEvaluation();}
  if(!state.context||!auth.isSignedIn){syncProjectLeads();syncDda();syncIntracom();syncInventory();syncChatroom();}
- if(!state.context)return;
+ if(!state.context){resetNotificationScope();return;}
  if(initialAccountRoleReadPending)return;
  if(isSharedOjtActor()&&!await prepareAppOjtGate())return;
  if(state.workspaceTransitionPending){
+  resetNotificationScope();
   syncProjectLeads();syncInventory();syncIntracom();syncChatroom();
   syncDda();
   syncToolTraceability();
@@ -7609,6 +7611,7 @@ async function onRoute(){
   render();
   return;
  }
+ refreshNotificationScope();
  sidebarMobileOpen=false;
  const hash=location.hash||routeHome;
  const routePath=hash.split('?')[0];
@@ -7698,7 +7701,7 @@ async function onRoute(){
   state.boardManage=false;state.edit=false;state.error='';render();return;
  }
  if(parts[0]===CHATROOM_SECTION){
-  if(hash!==CHATROOM_ROUTE)history.replaceState(null,'',location.pathname+location.search+CHATROOM_ROUTE);
+  if(routePath!==CHATROOM_ROUTE)history.replaceState(null,'',location.pathname+location.search+CHATROOM_ROUTE);
   if(state.view!==CHATROOM_SECTION){routeSerial++;stopTimeTrackerClock();}
   state.view=CHATROOM_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
   state.boardManage=false;state.edit=false;state.error='';
@@ -7712,7 +7715,7 @@ async function onRoute(){
   state.boardManage=false;state.edit=false;state.error='';render();return;
  }
  if(parts[0]===INTRACOM_SECTION){
-  if(hash!==INTRACOM_ROUTE)history.replaceState(null,'',location.pathname+location.search+INTRACOM_ROUTE);
+  if(routePath!==INTRACOM_ROUTE)history.replaceState(null,'',location.pathname+location.search+INTRACOM_ROUTE);
   if(state.view!==INTRACOM_SECTION){routeSerial++;stopTimeTrackerClock();}
   state.view=INTRACOM_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
   state.boardManage=false;state.edit=false;state.error='';
