@@ -50,11 +50,11 @@ BEGIN
  IF kind IS NULL OR kind NOT IN ('products','suppliers','supplierProducts','priceHistory') OR n IS NULL OR n NOT BETWEEN 1 AND 100 OR o IS NULL OR o<0 OR q IS NULL OR length(q)>120 THEN RAISE EXCEPTION 'Invalid catalog query' USING ERRCODE='22023';END IF;
  IF kind<>'products' AND NOT commercial THEN RAISE EXCEPTION 'Commercial context required' USING ERRCODE='42501';END IF;
  IF kind='products' THEN
-  SELECT count(*) INTO total FROM project_leads.products p WHERE p."isActive" AND p."archivedAt" IS NULL AND (q='' OR strpos(lower(concat_ws(' ',p."partNo",p.brand,p.description)),lower(q))>0);
-  SELECT coalesce(jsonb_agg(project_leads.catalog_product_projection(p,commercial) ORDER BY p.brand NULLS LAST,p."partNo",p.id),'[]') INTO items FROM (SELECT * FROM project_leads.products p WHERE p."isActive" AND p."archivedAt" IS NULL AND (q='' OR strpos(lower(concat_ws(' ',p."partNo",p.brand,p.description)),lower(q))>0) ORDER BY p.brand NULLS LAST,p."partNo",p.id LIMIT n OFFSET o) p;
+  SELECT count(*) INTO total FROM project_leads.products p WHERE p."isActive" AND p."archivedAt" IS NULL AND (k IS NULL OR p."categoryId"=k) AND (product IS NULL OR p."defaultSupplierId"=product) AND (q='' OR strpos(lower(concat_ws(' ',p."partNo",p.brand,p.description)),lower(q))>0);
+  SELECT coalesce(jsonb_agg(project_leads.catalog_product_projection(p,commercial) ORDER BY p.brand NULLS LAST,p."partNo",p.id),'[]') INTO items FROM (SELECT p.id FROM project_leads.products p WHERE p."isActive" AND p."archivedAt" IS NULL AND (k IS NULL OR p."categoryId"=k) AND (product IS NULL OR p."defaultSupplierId"=product) AND (q='' OR strpos(lower(concat_ws(' ',p."partNo",p.brand,p.description)),lower(q))>0) ORDER BY p.brand NULLS LAST,p."partNo",p.id LIMIT n OFFSET o) page JOIN project_leads.products p ON p.id=page.id;
  ELSIF kind='suppliers' THEN
-  SELECT count(*) INTO total FROM project_leads.suppliers s WHERE s."archivedAt" IS NULL AND (q='' OR strpos(lower(s.name||' '||array_to_string(s.brands,' ')),lower(q))>0);
-  SELECT coalesce(jsonb_agg(to_jsonb(s)||jsonb_build_object('contacts',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY t.name,t.id),'[]') FROM project_leads.supplier_contacts t WHERE t."supplierId"=s.id AND t."archivedAt" IS NULL)) ORDER BY s.name,s.id),'[]') INTO items FROM (SELECT * FROM project_leads.suppliers s WHERE s."archivedAt" IS NULL AND (q='' OR strpos(lower(s.name||' '||array_to_string(s.brands,' ')),lower(q))>0) ORDER BY s.name,s.id LIMIT n OFFSET o) s;
+  SELECT count(*) INTO total FROM project_leads.suppliers s WHERE s."archivedAt" IS NULL AND (k IS NULL OR s.id=k) AND (q='' OR strpos(lower(s.name||' '||array_to_string(s.brands,' ')),lower(q))>0);
+  SELECT coalesce(jsonb_agg(to_jsonb(s)||jsonb_build_object('contacts',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY t.name,t.id),'[]') FROM project_leads.supplier_contacts t WHERE t."supplierId"=s.id AND t."archivedAt" IS NULL)) ORDER BY s.name,s.id),'[]') INTO items FROM (SELECT * FROM project_leads.suppliers s WHERE s."archivedAt" IS NULL AND (k IS NULL OR s.id=k) AND (q='' OR strpos(lower(s.name||' '||array_to_string(s.brands,' ')),lower(q))>0) ORDER BY s.name,s.id LIMIT n OFFSET o) s;
  ELSIF kind='supplierProducts' THEN
   IF NOT EXISTS(SELECT 1 FROM project_leads.suppliers WHERE id=k AND "archivedAt" IS NULL) THEN RAISE EXCEPTION 'Supplier not found' USING ERRCODE='PT404';END IF;
   SELECT count(*) INTO total FROM project_leads.supplier_products s WHERE s."supplierId"=k AND s."archivedAt" IS NULL;
@@ -216,6 +216,107 @@ BEGIN
  END IF;
  RETURN c||jsonb_build_object('contract','project-leads-catalog-import-v1','count',idx,'rows',output,'committed',commit_rows);
 END $pl$;
+
+CREATE OR REPLACE FUNCTION project_leads.boq_line_projection(line jsonb,commercial boolean) RETURNS jsonb
+LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path='' AS $pl$
+ SELECT jsonb_build_object('id',line->'id','version',line->'version','position',line->'position',
+ 'section',line->'section','description',line->'description','modelPartNo',line->'modelPartNo',
+ 'quantity',line->'quantity','unit',jsonb_build_object('id',line->'unit'->'id','code',line->'unit'->'code','label',line->'unit'->'label'),
+ 'note',line->'note','noteFlag',line->'noteFlag','pricingState',line->'pricingState',
+ 'sellingUnitPrice',line->'sellingUnitPrice','sellingTotal',line->'sellingTotal')
+ || CASE WHEN line->>'catalogProductId' IS NOT NULL THEN jsonb_build_object('catalogProductId',line->'catalogProductId') ELSE '{}'::jsonb END
+ || CASE WHEN commercial AND line->>'supplierId' IS NOT NULL THEN jsonb_build_object('supplierId',line->'supplierId') ELSE '{}'::jsonb END
+ || CASE WHEN commercial THEN jsonb_build_object('buyingPrice',line->'buyingPrice','buyingCurrencyCode',line->'buyingCurrencyCode',
+ 'priceRecordedAt',line->'priceRecordedAt','stalePrice',line->'stalePrice','costTotal',line->'costTotal',
+ 'marginTotal',line->'marginTotal','marginPct',line->'marginPct') ELSE '{}'::jsonb END
+$pl$;
+
+CREATE OR REPLACE FUNCTION project_leads.boq_workspace_internal(w uuid,k uuid,n integer,o integer,force_commercial boolean,override_dates jsonb) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $pl$
+DECLARE c jsonb:=project_leads.signed_context(w); commercial boolean:=force_commercial OR (c->'actor'->>'commercial')::boolean;
+ l project_leads.leads%ROWTYPE; row_data record; latest jsonb; price_dates jsonb; price_date text;
+ base_code text; quote_code text; minor integer; markup_text text; markup numeric; stale_text text; stale_days integer;
+ as_of timestamptz:=statement_timestamp(); day date:=(as_of AT TIME ZONE 'UTC')::date;
+ price_state text; converted numeric; sell_unit numeric; cost_line numeric; sell_line numeric; margin_line numeric; margin_pct numeric;
+ cost_sum numeric:=0; sell_sum numeric:=0; margin_sum numeric; pending integer:=0; missing integer:=0; priced integer:=0;
+ count_lines integer:=0; lines jsonb:='[]'::jsonb; line jsonb; totals jsonb; sections jsonb; locked boolean;
+BEGIN
+ IF n IS NULL OR n<1 OR (NOT force_commercial AND n>100) OR o IS NULL OR o<0 THEN
+  RAISE EXCEPTION 'Invalid BOQ page' USING ERRCODE='22023'; END IF;
+ SELECT * INTO l FROM project_leads.leads WHERE id=k AND "archivedAt" IS NULL;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Lead unavailable' USING ERRCODE='PT404'; END IF;
+ SELECT value#>>'{}' INTO base_code FROM project_leads.settings WHERE key='base_currency' AND "archivedAt" IS NULL
+ AND "effectiveFrom"<=as_of ORDER BY "effectiveFrom" DESC,id DESC LIMIT 1;
+ base_code:=coalesce(base_code,'PHP'); quote_code:=coalesce(l."quoteCurrencyCode",base_code);
+ SELECT "minorUnit" INTO minor FROM project_leads.currencies WHERE code=quote_code AND "isActive" AND "archivedAt" IS NULL;
+ IF NOT FOUND OR minor NOT BETWEEN 0 AND 4 THEN RAISE EXCEPTION 'Choose an active quote currency' USING ERRCODE='22023'; END IF;
+ SELECT value#>>'{}' INTO markup_text FROM project_leads.settings WHERE key='markup_pct' AND "archivedAt" IS NULL
+ AND "effectiveFrom"<=as_of ORDER BY "effectiveFrom" DESC,id DESC LIMIT 1;
+ markup_text:=coalesce(markup_text,'35');
+ IF markup_text !~ '^[0-9]{1,3}(\.[0-9]{1,4})?$' THEN RAISE EXCEPTION 'Invalid global markup' USING ERRCODE='22023'; END IF;
+ markup:=markup_text::numeric;
+ SELECT value#>>'{}' INTO stale_text FROM project_leads.settings WHERE key='boq_stale_price_days' AND "archivedAt" IS NULL
+ AND "effectiveFrom"<=as_of ORDER BY "effectiveFrom" DESC,id DESC LIMIT 1;
+ stale_text:=coalesce(stale_text,'90');
+ IF stale_text !~ '^[0-9]{1,4}$' OR stale_text::integer NOT BETWEEN 1 AND 3650 THEN
+  RAISE EXCEPTION 'Invalid global price-age setting' USING ERRCODE='22023'; END IF;
+ stale_days:=stale_text::integer;
+ SELECT diff INTO latest FROM project_leads.audit_logs WHERE "entityId"=k AND "entityType"='boq_revision'
+ AND action='boq.revision' AND "archivedAt" IS NULL ORDER BY "createdAt" DESC,id DESC LIMIT 1;
+ SELECT coalesce(jsonb_object_agg(value->>'id',value->'priceRecordedAt'),'{}'::jsonb) INTO price_dates
+ FROM jsonb_array_elements(coalesce(latest->'lines','[]'::jsonb));
+ IF override_dates IS NOT NULL THEN price_dates:=override_dates; END IF;
+ FOR row_data IN SELECT b.*,u.code unit_code,u.label unit_label FROM project_leads.boq_lines b
+ JOIN project_leads.units u ON u.id=b."unitId"
+ WHERE b."leadId"=k AND b."archivedAt" IS NULL ORDER BY b.position,b.id LOOP
+  count_lines:=count_lines+1;
+  converted:=NULL; sell_unit:=NULL; cost_line:=NULL; sell_line:=NULL; margin_line:=NULL; margin_pct:=NULL;
+  IF row_data."buyingPrice" IS NULL OR row_data."buyingCurrencyCode" IS NULL THEN
+   price_state:='PENDING_PRICE'; pending:=pending+1;
+  ELSE
+   IF row_data.quantity<=0 OR row_data."buyingPrice"<0 THEN RAISE EXCEPTION 'Invalid BOQ quantity or price' USING ERRCODE='22023'; END IF;
+   converted:=project_leads.boq_convert(row_data."buyingPrice",row_data."buyingCurrencyCode",quote_code,base_code,day);
+   IF converted IS NULL THEN price_state:='MISSING_FX'; missing:=missing+1;
+   ELSE
+    price_state:='PRICED'; priced:=priced+1;
+    sell_unit:=project_leads.boq_decimal(converted*project_leads.boq_decimal(1+markup/100));
+    cost_line:=project_leads.boq_convert(project_leads.boq_decimal(row_data."buyingPrice"*row_data.quantity),row_data."buyingCurrencyCode",quote_code,base_code,day);
+    sell_line:=round(project_leads.boq_decimal(sell_unit*row_data.quantity),minor);
+    margin_line:=project_leads.boq_decimal(sell_line-cost_line);
+    margin_pct:=CASE WHEN sell_line=0 THEN 0 ELSE project_leads.boq_decimal(project_leads.boq_decimal(round(margin_line,80)/sell_line)*100) END;
+    cost_sum:=project_leads.boq_decimal(cost_sum+cost_line);
+    sell_sum:=project_leads.boq_decimal(sell_sum+sell_line);
+   END IF;
+  END IF;
+  IF count_lines>o AND count_lines::bigint<=o::bigint+n THEN
+   price_date:=price_dates->>row_data.id::text;
+   line:=jsonb_build_object('id',row_data.id,'version',row_data.version,'position',row_data.position,'section',row_data.section,
+    'description',row_data.description,'modelPartNo',row_data."modelPartNo",'catalogProductId',row_data."catalogProductId",'supplierId',row_data."supplierId",'quantity',trim_scale(row_data.quantity)::text,
+    'unit',jsonb_build_object('id',row_data."unitId",'code',row_data.unit_code,'label',row_data.unit_label),
+    'note',row_data.note,'noteFlag',row_data."noteFlag",'buyingPrice',trim_scale(row_data."buyingPrice")::text,
+    'buyingCurrencyCode',row_data."buyingCurrencyCode",'priceRecordedAt',price_date,
+    'stalePrice',row_data."buyingPrice" IS NOT NULL AND (price_date IS NULL OR as_of-price_date::timestamptz>stale_days*interval '1 day'),
+    'pricingState',price_state,'sellingUnitPrice',trim_scale(sell_unit)::text,'sellingTotal',sell_line::text,
+    'costTotal',trim_scale(cost_line)::text,'marginTotal',trim_scale(margin_line)::text,'marginPct',trim_scale(margin_pct)::text);
+   lines:=lines||jsonb_build_array(project_leads.boq_line_projection(line,commercial));
+  END IF;
+ END LOOP;
+ margin_sum:=project_leads.boq_decimal(sell_sum-cost_sum);
+ totals:=jsonb_build_object('sellingTotal',round(sell_sum,minor)::text,'costTotal',round(cost_sum,minor)::text,
+ 'marginTotal',round(margin_sum,minor)::text,'marginPct',CASE WHEN sell_sum=0 THEN '0.00' ELSE
+ round(project_leads.boq_decimal(project_leads.boq_decimal(round(margin_sum,80)/sell_sum)*100),2)::text END,
+ 'pending',pending,'missingFx',missing,'priced',priced,'ready',count_lines>0 AND pending=0 AND missing=0);
+ SELECT "defaultSections" INTO sections FROM project_leads.discipline_templates WHERE id=l."disciplineTemplateId";
+ SELECT EXISTS(SELECT 1 FROM project_leads.stage_definitions WHERE id=l."stageId" AND key='handed_over')
+ OR EXISTS(SELECT 1 FROM project_leads.handovers WHERE "leadId"=k AND "completedAt" IS NOT NULL AND "archivedAt" IS NULL) INTO locked;
+ RETURN c||jsonb_build_object('contract','project-leads-boq-v1','leadId',k,'version',l.version,
+ 'overview',project_leads.read_lead_overview(w,k)->'lead','commercial',commercial,'admin',c->'actor'->>'role'='admin',
+ 'locked',locked,'currencyCode',quote_code,'calculatedAt',as_of,'staleDays',stale_days,'lines',lines,'lineCount',count_lines,'offset',o,'limit',n,
+ 'totals',project_leads.boq_totals_projection(totals,commercial),'suggestedSections',coalesce(sections,'[]'::jsonb),
+ 'issuedQuotes',(SELECT count(*) FROM project_leads.quotes WHERE "leadId"=k AND "archivedAt" IS NULL AND "sentAt" IS NOT NULL))
+ ||CASE WHEN commercial THEN jsonb_build_object('markupPct',trim_scale(markup)::text) ELSE '{}'::jsonb END;
+END $pl$;
+
 
 CREATE FUNCTION project_leads.add_catalog_boq(w uuid,k uuid,expected integer,product_id uuid,include_price boolean) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $pl$

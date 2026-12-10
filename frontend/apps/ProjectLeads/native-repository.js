@@ -236,6 +236,37 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
    if(!result.actor.commercial||result.leadId!==id||result.version!==version+1||result.overview?.id!==id||result.overview.version!==result.version||!Array.isArray(result.overview.assignees)||m?.leadId!==id||m.version!==result.version||m.operation!==operation||!isWorkspaceId(m.revisionId)||!Number.isSafeInteger(m.added)||m.added<1||(operation==="import"&&m.added>200)||!Array.isArray(result.cloneSources)||!Array.isArray(result.units)||!Array.isArray(result.currencies)||!Array.isArray(result.suggestedSections)||typeof result.locked!=="boolean")throw Error("Invalid BOQ bulk receipt. Refresh before retrying.");
    return result;
   },
+  async catalog(kind,{id=null,productId=null,query="",limit=25,offset=0}={}){
+   pageArgs(limit,query);
+   if(!["products","suppliers","supplierProducts","priceHistory"].includes(kind)||(id!==null&&!isWorkspaceId(id))||(productId!==null&&!isWorkspaceId(productId))||!Number.isInteger(offset)||offset<0)throw Error("Invalid catalog query.");
+   const result=await request("project_leads_catalog_v1",{p_kind:kind,p_id:id,p_product_id:productId,p_query:query,p_limit:limit,p_offset:offset},"project-leads-catalog-v1");
+   if(result.kind!==kind||result.limit!==limit||result.offset!==offset||!Number.isSafeInteger(result.count)||result.count<0||!Array.isArray(result.items)||result.items.length!==Math.min(limit,Math.max(0,result.count-offset))||result.items.some(row=>!isWorkspaceId(row?.id)))throw Error("Invalid catalog result.");
+   if(kind==="products"&&result.items.some(row=>typeof row.partNo!=="string"||typeof row.description!=="string"||!Number.isInteger(row.version)||!row.unit||(result.actor.commercial?!optionalDecimal(row.listBuyingPrice):Object.hasOwn(row,"listBuyingPrice")||Object.hasOwn(row,"currencyCode"))))throw Error("Invalid product projection.");
+   if(["products","suppliers"].includes(kind)&&["categories","suppliers","units","currencies"].some(key=>!Array.isArray(result[key])))throw Error("Invalid catalog masters.");
+   if(kind!=="products"&&!result.actor.commercial)throw Error("Invalid commercial catalog response.");
+   return result;
+  },
+  async writeCatalog(operation,{id=null,version=null,fields={}}={}){
+   const ops=["product.create","product.update","product.archive","category.create","category.update","category.archive","supplier.create","supplier.update","supplier.archive","contact.create","contact.update","supplierProduct.save","supplier.reassign"];
+   if(!ops.includes(operation)||(["product.create","category.create","supplier.create"].includes(operation)?id!==null||version!==null:!isWorkspaceId(id)||!Number.isInteger(version)||version<1))throw Error("Invalid catalog revision.");
+   const result=await request("project_leads_catalog_write_v1",{p_operation:operation,p_id:id,p_expected_version:version,p_fields:fieldsObject(fields)},"project-leads-catalog-write-v1");
+   if(!result.actor.commercial||result.operation!==operation||!result.record||typeof result.record!=="object")throw Error("Invalid catalog receipt. Refresh before retrying.");
+   return result.record;
+  },
+  async importCatalog({text,mapping,hasHeader,commit=false}){
+   if(typeof text!=="string"||text.length>500000||typeof hasHeader!=="boolean"||typeof commit!=="boolean")throw Error("Invalid clipboard input.");
+   const result=await request("project_leads_catalog_import_v1",{p_text:text,p_mapping:fieldsObject(mapping),p_has_header:hasHeader,p_commit:commit},"project-leads-catalog-import-v1");
+   if(!result.actor.commercial||result.committed!==commit||!Number.isInteger(result.count)||result.count<1||result.count>200||!Array.isArray(result.rows)||result.rows.length!==result.count)throw Error("Invalid catalog import result.");
+   return result;
+  },
+  async addCatalogBoq(id,version,productId,includePrice){
+   if(!isWorkspaceId(productId)||typeof includePrice!=="boolean")throw Error("Choose a product.");
+   const result=await request("project_leads_boq_catalog_v1",{...leadArgs(id,version),p_product_id:productId,p_include_price:includePrice},"project-leads-boq-v1");
+   validateBoqSnapshot(result,result.actor.commercial,25,0);
+   const m=result.catalogMutation;
+   if(!result.actor.commercial||result.leadId!==id||result.version!==version+1||result.overview?.id!==id||result.overview.version!==result.version||m?.leadId!==id||m.version!==result.version||m.productId!==productId||!isWorkspaceId(m.lineId)||!isWorkspaceId(m.revisionId))throw Error("Invalid catalog BOQ receipt. Refresh before retrying.");
+   return result;
+  },
   async boqHistory(id,{limit=25,offset=0,revisionId=null}={}){
    boqPage(id,limit,offset);
    if(revisionId!==null&&!isWorkspaceId(revisionId))throw Error("Invalid BOQ revision identity.");

@@ -1,0 +1,47 @@
+\set ON_ERROR_STOP on
+SET LOCAL ROLE authenticated;
+SELECT set_config('fixture.workspace','00000000-0000-4000-8000-000000000001',true),set_config('fixture.session','active',true),set_config('fixture.uid','30000000-0000-4000-8000-000000000001',true);
+DO $pl$
+DECLARE w uuid:='00000000-0000-4000-8000-000000000001';lead_id uuid:='87000000-0000-4000-8000-000000000003';
+ category uuid;supplier uuid;target uuid;product uuid;contact uuid;p jsonb;fields jsonb;mapping jsonb:='{"partNo":0,"description":1,"unit":2}';rev uuid;
+BEGIN
+ p:=public.project_leads_catalog_write_v1(w,'category.create',p_fields=>'{"key":"test","label":"Test category"}');category:=(p->'record'->>'id')::uuid;
+ p:=public.project_leads_catalog_write_v1(w,'category.update',category,1,'{"label":"Control"}');IF p->'record'->>'version'<>'2' THEN RAISE EXCEPTION 'Category update failed';END IF;
+ p:=public.project_leads_catalog_write_v1(w,'supplier.create',p_fields=>'{"name":"Test supplier","brands":["Brand"],"status":"active"}');supplier:=(p->'record'->>'id')::uuid;
+ p:=public.project_leads_catalog_write_v1(w,'supplier.update',supplier,1,'{"name":"Revised supplier","brands":["Brand"],"status":"active","leadTimeDays":7}');
+ p:=public.project_leads_catalog_write_v1(w,'supplier.create',p_fields=>'{"name":"Replacement supplier","brands":[]}');target:=(p->'record'->>'id')::uuid;
+ p:=public.project_leads_catalog_write_v1(w,'contact.create',supplier,2,'{"name":"Contact","email":"contact@example.test","isPrimary":true}');contact:=(p->'record'->'contact'->>'id')::uuid;
+ p:=public.project_leads_catalog_write_v1(w,'contact.update',supplier,3,jsonb_build_object('contactId',contact,'contactVersion',1,'name','Revised contact','isPrimary',true));
+ fields:=jsonb_build_object('partNo','PLC-001','brand','Brand','description','Control panel','unit','boq-fixture','categoryId',category,'defaultSupplierId',supplier,'listBuyingPrice','100','currencyCode','PHP');
+ p:=public.project_leads_catalog_write_v1(w,'product.create',p_fields=>fields);product:=(p->'record'->>'id')::uuid;
+ BEGIN PERFORM public.project_leads_catalog_write_v1(w,'product.create',p_fields=>fields||'{"partNo":"plc-001","brand":" BRAND "}');RAISE EXCEPTION 'Duplicate identity accepted';EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;END;
+ p:=public.project_leads_catalog_write_v1(w,'product.update',product,1,fields||'{"description":"Revised control panel"}');
+ IF p->'record'->>'version'<>'2' THEN RAISE EXCEPTION 'Product update failed';END IF;
+ BEGIN PERFORM public.project_leads_catalog_write_v1(w,'product.update',product,1,fields);RAISE EXCEPTION 'Stale product update accepted';EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;END;
+ p:=public.project_leads_catalog_v1(w,'products',category,supplier,'PLC');IF p->>'count'<>'1' OR p->'items'->0->>'listBuyingPrice'<>'100' THEN RAISE EXCEPTION 'Product search failed: %',p;END IF;
+ p:=public.project_leads_catalog_write_v1(w,'supplierProduct.save',supplier,4,jsonb_build_object('productId',product,'lastPrice','95','currencyCode','PHP','leadTimeDays',5));
+ p:=public.project_leads_catalog_write_v1(w,'supplierProduct.save',supplier,5,jsonb_build_object('productId',product,'lastPrice','0','currencyCode','PHP','leadTimeDays',6));
+ p:=public.project_leads_catalog_v1(w,'supplierProducts',supplier);IF p->'items'->0->>'lastPrice'<>'0' THEN RAISE EXCEPTION 'Zero price lost';END IF;
+ p:=public.project_leads_catalog_v1(w,'priceHistory',supplier,product);IF p->>'count'<>'2' OR p->'items'->0->>'lastPrice'<>'0' THEN RAISE EXCEPTION 'Price history mismatch: %',p;END IF;
+ p:=public.project_leads_catalog_import_v1(w,E'Part\tDescription\tUnit\nA-1\t"Multiline\nPanel"\tboq-fixture\nA-2\tSecond\tboq-fixture',mapping,true,false);
+ IF p->>'count'<>'2' OR p->>'committed'<>'false' OR public.project_leads_catalog_v1(w,'products',p_query=>'A-1')->>'count'<>'0' THEN RAISE EXCEPTION 'Preview mismatch';END IF;
+ p:=public.project_leads_catalog_import_v1(w,E'Part\tDescription\tUnit\nA-1\t"Multiline\nPanel"\tboq-fixture\nA-2\tSecond\tboq-fixture',mapping,true,true);
+ IF p->>'count'<>'2' THEN RAISE EXCEPTION 'Import failed';END IF;
+ BEGIN PERFORM public.project_leads_catalog_import_v1(w,E'A-3\tGood\tboq-fixture\nA-1\tDuplicate\tboq-fixture',mapping,false,true);RAISE EXCEPTION 'Duplicate batch accepted';EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;END;
+ IF public.project_leads_catalog_v1(w,'products',p_query=>'A-3')->>'count'<>'0' THEN RAISE EXCEPTION 'Partial batch persisted';END IF;
+ p:=public.project_leads_boq_catalog_v1(w,lead_id,1,product,true);rev:=(p->'catalogMutation'->>'revisionId')::uuid;
+ IF p->>'version'<>'2' OR p->'totals'->>'sellingTotal'<>'135.00' OR p->'lines'->0->>'catalogProductId'<>product::text OR p->'lines'->0->>'supplierId'<>supplier::text OR p->'lines'->0->>'priceRecordedAt' IS NOT NULL OR p->'lines'->0->>'stalePrice'<>'true' THEN RAISE EXCEPTION 'Catalog BOQ mismatch: %',p;END IF;
+ p:=public.project_leads_boq_catalog_v1(w,lead_id,2,product,false);IF p->'totals'->>'pending'<>'1' OR p->>'lineCount'<>'2' THEN RAISE EXCEPTION 'Unpriced catalog BOQ failed';END IF;
+ p:=public.project_leads_catalog_write_v1(w,'supplier.reassign',supplier,6,jsonb_build_object('targetSupplierId',target,'targetVersion',1,'productIds',jsonb_build_array(product)));
+ IF p->'record'->>'updated'<>'1' THEN RAISE EXCEPTION 'Reassign failed';END IF;
+ PERFORM public.project_leads_catalog_write_v1(w,'supplier.archive',supplier,7);
+ PERFORM public.project_leads_catalog_write_v1(w,'category.archive',category,2);
+ PERFORM public.project_leads_catalog_write_v1(w,'product.archive',product,3);
+ p:=public.project_leads_boq_history_v1(w,lead_id,25,0,rev)->'selected'->'snapshot';
+ IF p->'lines'->0->>'supplierId'<>supplier::text OR p->'totals'->>'sellingTotal'<>'135.00' THEN RAISE EXCEPTION 'Historical reference changed';END IF;
+ BEGIN PERFORM public.project_leads_boq_catalog_v1(w,lead_id,3,product,true);RAISE EXCEPTION 'Archived catalog product accepted';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ IF public.project_leads_boq_v1(w,lead_id)->>'version'<>'3' THEN RAISE EXCEPTION 'Rejected write changed lead';END IF;
+END $pl$;
+RESET ROLE;
+ROLLBACK;
+SELECT 'PROJECT_LEADS_CATALOG_ACCEPTANCE_PASS';
