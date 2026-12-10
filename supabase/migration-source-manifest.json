@@ -3175,8 +3175,8 @@
     {
       "version": "20261210041500",
       "name": "cp_tl_use_time_01_shared_visibility_timezone",
-      "bytes": 8262,
-      "sha256": "82039334d7028fd99c2273c28c312577a279c46a79c89f4916d6f39943d33d28",
+      "bytes": 8306,
+      "sha256": "f733fd5d9d1e8d5b460fd849342f74571169e1200374af317e84083555794b79",
       "file": "20261210041500_cp_tl_use_time_01_shared_visibility_timezone.sql"
     }
   ],
