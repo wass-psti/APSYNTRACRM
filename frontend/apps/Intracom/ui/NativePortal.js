@@ -613,6 +613,7 @@ export function NativePortal({
   const rootRef = useRef(null);
   const realtimeRefreshRef = useRef(null);
   const realtimeReconnectRef = useRef(null);
+  const initialNotificationHandled = useRef(false);
   const realtimeRefreshState = useRef({
     running: false,
     pending: false,
@@ -655,6 +656,32 @@ export function NativePortal({
   const [loadError, setLoadError] = useState("");
   const [formErrors, setFormErrors] = useState({});
   const [recoveryPending, setRecoveryPending] = useState(false);
+  const initialNotification = useMemo(() => {
+    const query = window.location.hash.split("?")[1] || "";
+    const params = new URLSearchParams(query);
+    const id = params.get("notificationId");
+    const threadId = params.get("threadId");
+    const kind = params.get("kind");
+    const eventVersion = Number(params.get("eventVersion"));
+    const eventKind = params.get("eventKind");
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!id || !threadId || !uuid.test(id) || !uuid.test(threadId) ||
+        !["mention", "assignment", "reply", "lifecycle"].includes(kind) ||
+        !eventKind || !Number.isSafeInteger(eventVersion) || eventVersion < 1) {
+      return null;
+    }
+    const replyId = params.get("replyId");
+    if (replyId && !uuid.test(replyId)) return null;
+    return {
+      id,
+      threadId,
+      kind,
+      eventKind,
+      eventVersion,
+      replyId: replyId || null,
+      isUnread: params.get("unread") === "true",
+    };
+  }, []);
 
   const active = useCallback(
     () => auth?.isSignedIn === true && auth.userId === signedUser,
@@ -1485,6 +1512,21 @@ export function NativePortal({
       }
     });
   }
+
+  useEffect(() => {
+    if (
+      !initialNotification ||
+      initialNotificationHandled.current ||
+      loading ||
+      recoveryPending ||
+      !directory ||
+      !active()
+    ) {
+      return;
+    }
+    initialNotificationHandled.current = true;
+    openNotification(initialNotification);
+  }, [initialNotification, loading, recoveryPending, directory, active]);
 
   function loadMore() {
     if (blockPendingNavigation()) return;
