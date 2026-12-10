@@ -24,4 +24,5 @@ export type FuelTrackReactScreen = {
   preflight: FuelTrackPreflight | null;
   tabs: FuelTrackTab[];
   contentHtml: string;
+  fallbackHtml: string;
 };
