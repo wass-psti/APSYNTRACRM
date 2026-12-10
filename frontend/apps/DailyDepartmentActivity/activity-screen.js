@@ -6,7 +6,7 @@ import {matchesActivityDraft} from './activity-repository.js';
 export const APP_TITLE = 'Task Traceability';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const option = (value,label,selected) => '<option value="'+esc(value)+'"'+(value===selected?' selected':'')+'>'+esc(label)+'</option>';
-const select = (name,label,rows,selected) => '<label>'+label+'<select name="'+name+'">'+rows.map(row=>option(row.id,row.name,selected)).join('')+'</select></label>';
+const select = (name,label,rows,selected) => '<label>'+label+'<select name="'+name+'"'+(['status','ownerId'].includes(name)?' aria-label="'+esc(label)+'"':'')+'>'+rows.map(row=>option(row.id,row.name,selected)).join('')+'</select></label>';
 const nameOf = (rows,id) => rows.find(row=>row.id===id)?.name ?? 'Unavailable';
 const manilaDate = manilaCalendarDate;
 const deadlineRows = [{id:'overdue',name:'Overdue'},{id:'today',name:'Due today'},{id:'upcoming',name:'Upcoming'},{id:'completed',name:'Completed'},{id:'none',name:'No deadline'}];

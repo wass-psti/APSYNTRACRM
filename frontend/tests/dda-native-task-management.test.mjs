@@ -36,6 +36,6 @@ test('task UI exposes metadata only on activated snapshot and preserves attribut
  const snapshot={directory,categories:[],records:[row],taskManagementEnabled:true};
  const props={snapshot,records:[row],filters:{date:'',personId:'',departmentId:'',status:'',categoryId:'',query:''},editor:{activityId:row.id,personId:'a',date:row.date},fields:row,today:'2026-12-11'};
  const html=renderActivityScreen(props);
- assert.match(html,/Owner: Owner/);assert.match(html,/Overdue/);assert.match(html,/Assignment history/);assert.match(html,/name="dueDate"/);assert.match(html,/Reporting employee/);assert.match(html,/name="deadline"/);
+ assert.match(html,/Owner: Owner/);assert.match(html,/Overdue/);assert.match(html,/Assignment history/);assert.match(html,/name="dueDate"/);assert.match(html,/Reporting employee/);assert.match(html,/name="deadline"/);assert.match(html,/name="status" aria-label="Status"/);assert.match(html,/name="ownerId" aria-label="Task owner"/);
  assert.doesNotMatch(renderActivityScreen({...props,snapshot:{...snapshot,taskManagementEnabled:false}}),/name="dueDate"/);
 });
