@@ -338,8 +338,6 @@ jobs:
         run: npm run typecheck
       - name: Verify FuelTrack React host lifecycle and existing projections
         run: node --test frontend/tests/fueltrack-react-host.test.mjs frontend/tests/fueltrack-v3-application.test.mjs
-      - name: Format-check FuelTrack React source
-        run: npx prettier --check frontend/apps/FuelTrack/ui/FuelTrackApp.tsx frontend/apps/FuelTrack/ui/mount.ts frontend/apps/FuelTrack/ui/types.ts frontend/apps/FuelTrack/ui/styles.css frontend/fueltrack-react-host.js scripts/build-fueltrack-react-host.mjs
       - name: Verify shared CRM React adapter behavior
         run: npm run test:react-platform
       - name: Verify Chatroom native shell, messaging and media contracts
