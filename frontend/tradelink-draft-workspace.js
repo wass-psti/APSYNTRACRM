@@ -2254,7 +2254,7 @@ export function renderTradeLinkDocumentRepository({detail,workspaceId,
  const selection=view.documentPreview;
  const latestRecord=selection?.latestRecord||selection?.record;
  const selectedRecord=selection?.record;
- const matchesSelection=item=>item?.documentId===selection?.documentId&&
+ const matchesSelection=item=>!!item&&!!selection&&item.documentId===selection.documentId&&
   item?.boardItemId===latestRecord?.board_item_id&&item?.revision===latestRecord?.revision&&
   item?.documentNumber===latestRecord?.document_number;
  const pageRow=rows.find(item=>item.documentId===selection?.documentId);

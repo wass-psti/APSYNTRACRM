@@ -1331,6 +1331,7 @@ test('shared document selected outside the current page renders without changing
  assert.match(render(view),/SHARED-PREVIEW/);
  assert.match(render(view),/tl-ref-count-badge">60/);
  assert.equal(view.rows.length,0);
+ assert.doesNotThrow(()=>render({...view,documentPreview:null}));
  assert.doesNotMatch(render({...view,sharedVisibility:false}),/data-tradelink-saved-preview/);
  assert.doesNotMatch(render({...view,status:'READ_FAILED'}),/data-tradelink-saved-preview/);
  assert.doesNotMatch(render({...view,documentPreview:{...view.documentPreview,
