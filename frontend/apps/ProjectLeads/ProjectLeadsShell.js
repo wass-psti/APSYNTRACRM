@@ -9,7 +9,8 @@ const groups=[
     [
       [
         "Home",
-        "house"
+        "house",
+        "home"
       ],
       [
         "Pipeline",
@@ -109,7 +110,7 @@ function Icon({name}){
 }
 
 export function ProjectLeadsShell({actor,active,canManageRoles,catalogEnabled=false,rfqEnabled=false,commercial=false,onNavigate,children}){
- const title=active==="pipeline"?"Pipeline":active==="registry"?"All leads":active==="clients"?"Clients":active==="products"?"Product catalog":active==="suppliers"?"Suppliers":active==="rfqs"?"Supplier RFQs":"Role configuration";
+ const title=active==="home"?"Home":active==="pipeline"?"Pipeline":active==="registry"?"All leads":active==="clients"?"Clients":active==="products"?"Product catalog":active==="suppliers"?"Suppliers":active==="rfqs"?"Supplier RFQs":"Role configuration";
  return h("div",{className:"pl-original-shell"},
   h("aside",{className:"pl-original-sidebar","aria-label":"Project Leads application"},
    h("div",{className:"pl-sidebar-brand"},h("span",{className:"pl-brand-mark"},h(Icon,{name:"columns-3"})),

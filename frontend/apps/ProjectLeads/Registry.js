@@ -3,6 +3,7 @@ import { ProjectLeadsRoleEditor,roleLabels } from "./RoleEditor.js";
 import { ProjectLeadsShell } from "./ProjectLeadsShell.js";
 import {CatalogWorkspace} from "./CatalogWorkspace.js";
 import {RfqWorkspace} from "./RfqWorkspace.js";
+import { HomeWorkspace } from "./HomeWorkspace.js";
 import { RegistrySummary } from "./RegistrySummary.js";
 import { LeadDrawer } from "./LeadDrawer.js";
 import { RegistryViews } from "./RegistryViews.js";
@@ -48,6 +49,7 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
  const [reload,setReload]=useState(0);
  const cursor=pages[pages.length-1];
  const roleView=directory==="roles";
+ const homeView=directory==="home";
  const catalogView=["products","suppliers"].includes(directory);
  const [catalogEnabled,setCatalogEnabled]=useState(false);
  const [rfqEnabled,setRfqEnabled]=useState(false);
@@ -55,7 +57,7 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
  useEffect(()=>{setRfqEnabled(false);if(!lifecycleEnabled||!state.actor?.commercial)return;let active=true;repository.rfqAvailable().then(enabled=>{if(active)setRfqEnabled(enabled);}).catch(()=>{if(active)setRfqEnabled(false);});return()=>{active=false;};},[repository,lifecycleEnabled,state.actor?.id,state.actor?.commercial]);
  useEffect(()=>{if(!lifecycleEnabled||!state.actor)return;let active=true;repository.configuration().then(c=>{if(active)setCatalogEnabled(c.catalogLifecycle===true);}).catch(()=>{});return()=>{active=false;};},[repository,lifecycleEnabled,state.actor?.id]);
  useEffect(()=>{
-  if(roleView||catalogView||rfqView)return;
+  if(roleView||catalogView||rfqView||homeView)return;
   let active=true;
   setState(previous=>({...previous,loading:true,items:[],error:"",cursor:null}));
   async function load(){
@@ -93,7 +95,7 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
  return h("section",{"aria-label":"Project Leads registry",className:"project-leads-registry","data-pl-react-root":""},
   h(ProjectLeadsShell,{actor:state.actor?roleLabels[state.actor.role]:null,active:directory==="registry"&&view==="kanban"?"pipeline":directory,canManageRoles:state.actor?.role==="admin"&&!!accessRepository,catalogEnabled,rfqEnabled,commercial:state.actor?.commercial===true,onNavigate:navigate},
   roleView&&state.actor?.role==="admin"&&accessRepository?h(ProjectLeadsRoleEditor,{repository:accessRepository,actorUserId}):
-   roleView?null:rfqView?(rfqEnabled&&state.actor?.commercial?h(RfqWorkspace,{repository}):h("p",null,"Supplier RFQs unavailable.")):catalogView&&catalogEnabled?h(CatalogWorkspace,{key:directory,repository,kind:directory,actor:state.actor}):creatingClient?h(ClientMasterEditor,{repository,onSaved:row=>{setCreatingClient(false);setSelectedClient(row);},onCancel:()=>setCreatingClient(false),onOpenClient:row=>{setCreatingClient(false);setSelectedClient(row);}}):selectedClient?h(ClientDetail,{key:selectedClient.id,repository,clientId:selectedClient.id,onBack:()=>{setSelectedClient(null);setReload(v=>v+1);},onOpenClient:setSelectedClient,onFilter:()=>filterClient(selectedClient),onOpenLead:lifecycleEnabled?id=>setDrawer({id}):null}):h("div",null,
+   roleView?null:homeView?h(HomeWorkspace,{repository,onNavigate:navigate,onOpenLead:lifecycleEnabled?id=>setDrawer({id}):null,canCreateLead:lifecycleEnabled&&state.actor?.commercial===true,onCreateLead:()=>setDrawer({id:null})}):rfqView?(rfqEnabled&&state.actor?.commercial?h(RfqWorkspace,{repository}):h("p",null,"Supplier RFQs unavailable.")):catalogView&&catalogEnabled?h(CatalogWorkspace,{key:directory,repository,kind:directory,actor:state.actor}):creatingClient?h(ClientMasterEditor,{repository,onSaved:row=>{setCreatingClient(false);setSelectedClient(row);},onCancel:()=>setCreatingClient(false),onOpenClient:row=>{setCreatingClient(false);setSelectedClient(row);}}):selectedClient?h(ClientDetail,{key:selectedClient.id,repository,clientId:selectedClient.id,onBack:()=>{setSelectedClient(null);setReload(v=>v+1);},onOpenClient:setSelectedClient,onFilter:()=>filterClient(selectedClient),onOpenLead:lifecycleEnabled?id=>setDrawer({id}):null}):h("div",null,
     lifecycleEnabled&&directory==="registry"&&state.actor?.commercial?h("button",{type:"button",className:"pl-add-lead",onClick:()=>setDrawer({id:null})},"Add lead"):null,
     directory==="registry"?h(RegistrySummary,{items:state.items,loading:state.loading,error:state.error}):null,
     directory==="clients"?h("div",{className:"pl-client-heading"},h("p",null,"Maintain client organizations, contacts, sites and linked opportunities."),canWriteClient(state.actor)?h("button",{className:"pl-add-lead",type:"button",onClick:()=>setCreatingClient(true)},"Add client"):null):null,

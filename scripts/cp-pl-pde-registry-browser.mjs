@@ -13,6 +13,21 @@ try{
  await page.waitForFunction(()=>window.plFixtureReady===true);
  assert.equal(await page.evaluate(()=>window.plFixture.open("admin")),true);
  await page.getByText("First Lead",{exact:true}).waitFor();
+ const nav=page.getByRole("navigation",{name:"Registry views"});
+ await nav.getByRole("button",{name:"Home",exact:true}).click();
+ const home=page.getByRole("region",{name:"Project Leads home",exact:true});
+ await home.getByRole("region",{name:"Home workspace summary"}).waitFor();
+ assert.equal(await home.locator(".pl-kpi-value").first().textContent(),"1");
+ await home.getByText("More records are available in the registries.",{exact:true}).waitFor();
+ await home.getByText("First Lead",{exact:false}).waitFor();
+ for(const width of [390,768,1440]){
+  await page.setViewportSize({width,height:844});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),true,"Home overflow at "+width);
+ }
+ await home.getByRole("button",{name:"Refresh home",exact:true}).click();
+ await home.getByRole("region",{name:"Home workspace summary"}).waitFor();
+ await home.getByRole("button",{name:"Open lead registry",exact:true}).click();
+ await page.getByText("First Lead",{exact:true}).waitFor();
  const summary=page.getByRole("region",{name:"Lead registry summary"});
  assert.equal(await summary.locator(".pl-kpi-card").count(),5);
  assert.equal(await summary.locator(".pl-kpi-value").first().textContent(),"1");
