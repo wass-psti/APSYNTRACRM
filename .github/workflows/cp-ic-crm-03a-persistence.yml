@@ -174,5 +174,5 @@ jobs:
         with:
           name: intracom-06a3-live-realtime
           path: artifacts/intracom-06a3-live-realtime.json
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 30

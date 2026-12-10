@@ -615,6 +615,7 @@ writeFileSync(
   resolve("artifacts/intracom-06a3-live-realtime.json"),
   JSON.stringify(report, null, 2) + "\n",
 );
+console.log("CP_INTRACOM_06A3_ACCEPTANCE_REPORT " + JSON.stringify(report));
 console.log(
   "CP_INTRACOM_06A3_REALTIME_WEBSOCKET_PASS " +
     JSON.stringify({
