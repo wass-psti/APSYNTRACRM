@@ -2,6 +2,8 @@ import { useLayoutEffect } from "react";
 import type { FuelTrackTab, FuelTrackReactScreen } from "./types";
 import { FuelTrackDashboard } from "./components/FuelTrackDashboard";
 import { FuelTrackAnalytics } from "./components/FuelTrackAnalytics";
+import { FuelTrackRequests } from "./components/FuelTrackRequests";
+import { FuelTrackNewRequest } from "./components/FuelTrackNewRequest";
 import "./styles.css";
 
 type Props = {
@@ -77,6 +79,21 @@ function FuelTrackSectionContent({ screen }: { screen: FuelTrackReactScreen }) {
     );
   }
 
+  if (screen.section === "requests") {
+    return (
+      <FuelTrackRequests
+        boardModel={screen.boardRequestsModel ?? null}
+        signedModel={screen.signedRequestsModel ?? null}
+        snapshot={screen.signedSnapshot}
+        onFilterChange={screen.onRequestFilterChange}
+      />
+    );
+  }
+
+  if (screen.section === "new-request") {
+    return <FuelTrackNewRequest model={screen.newRequestModel ?? null} />;
+  }
+
   return <div dangerouslySetInnerHTML={{ __html: screen.contentHtml }} />;
 }
 
@@ -98,7 +115,9 @@ export function FuelTrackApp({ screen, onReady }: Props) {
     );
   }
 
-  const nativeSection = screen.section === "dashboard" || screen.section === "analytics";
+  const nativeSection = ["dashboard", "analytics", "requests", "new-request"].includes(screen.section);
+  const showBackendError = screen.backendError && screen.section !== "new-request" &&
+    ["dashboard", "analytics", "requests"].includes(screen.section);
 
   return (
     <div className="ft3-react-host" data-fueltrack-react-root="">
@@ -130,7 +149,7 @@ export function FuelTrackApp({ screen, onReady }: Props) {
 
         <FuelTrackNavigation tabs={screen.tabs} />
 
-        {screen.backendError && nativeSection ? (
+        {showBackendError ? (
           <p className="ft3-new-boundary" role="alert">{screen.backendError}</p>
         ) : null}
 
