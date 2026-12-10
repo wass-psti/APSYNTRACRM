@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createTradeLinkReactSync } from "../tradelink-react-host.js";
 import {
+  initialTradeLinkDraftView,
+  resetTradeLinkDraftForm,
   renderTradeLinkDraftLineItem,
   insertTradeLinkDraftLine,
   moveTradeLinkDraftLine,
@@ -212,29 +214,41 @@ test("TradeLink React host falls back to the existing renderer on bundle failure
 });
 
 
-test("new TradeLink line items keep stable identifiers across React refreshes", () => {
+test("new TradeLink line items receive UUIDs once and retain supplied identities", () => {
   function lineId(markup) {
     const match = markup.match(/name="lineId" value="([^"]+)"/);
     assert.ok(match, "Each line item must render its stable identifier.");
     return match[1];
   }
 
+  const draft = initialTradeLinkDraftView("quotation");
+  assert.match(draft.draftLineId, /^[0-9a-f-]{36}$/i);
+
   const first = lineId(renderTradeLinkDraftLineItem(
-    { description: "First item" }, "quotation", "PHP", 0
+    { id: draft.draftLineId, description: "First item" }, "quotation", "PHP", 0
   ));
   const repeated = lineId(renderTradeLinkDraftLineItem(
-    { description: "First item" }, "quotation", "PHP", 0
+    { id: draft.draftLineId, description: "First item" }, "quotation", "PHP", 0
   ));
   const nextRow = lineId(renderTradeLinkDraftLineItem(
-    { description: "Second item" }, "quotation", "PHP", 1
+    { id: "11111111-1111-4111-8111-111111111111", description: "Second item" },
+    "quotation", "PHP", 1
+  ));
+  const generated = lineId(renderTradeLinkDraftLineItem(
+    { id: "", description: "Generated item" }, "quotation", "PHP", 0
   ));
   const savedId = lineId(renderTradeLinkDraftLineItem(
     { id: "saved-line-42", description: "Saved item" }, "quotation", "PHP", 0
   ));
+  const reset = resetTradeLinkDraftForm(draft);
 
+  assert.equal(first, draft.draftLineId);
   assert.equal(first, repeated);
   assert.notEqual(first, nextRow);
+  assert.match(generated, /^[0-9a-f-]{36}$/i);
   assert.equal(savedId, "saved-line-42");
+  assert.match(reset.draftLineId, /^[0-9a-f-]{36}$/i);
+  assert.notEqual(reset.draftLineId, draft.draftLineId);
 });
 
 
