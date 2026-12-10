@@ -12,7 +12,6 @@ import {
 } from "../frontend/fueltrack-v3-application.js";
 import { fuelTrackRequestsModel } from "../frontend/fueltrack-v3-requests.js";
 import { fuelTrackNewRequestPayload } from "../frontend/fueltrack-v3-new-request.js";
-import { modelFuelTrackSignedRequests as fuelTrackSignedRequestsModel } from "../frontend/fueltrack-v3-signed-views.js";
 
 const root = process.cwd();
 const userId = "a1208d7e-8d27-4f77-947a-9c6fcd742ed0";
@@ -209,24 +208,11 @@ function makeScreen(section, signed, filters) {
     return {
       ...base,
       boardRequestsModel: signed ? null : fuelTrackRequestsModel(detail, filters),
-      signedRequestsModel: signed
-        ? fuelTrackSignedRequestsModel(base.signedSnapshot, filters)
-        : null,
       requestFilters: filters,
     };
   }
 
-  return {
-    ...base,
-    newRequestModel: {
-      enabled: !!base.signedSnapshot,
-      busy: false,
-      message: "",
-      receiptHref: base.signedSnapshot?.role === "Admin"
-        ? "#/fueltrack/lightfuels"
-        : null,
-    },
-  };
+  return base;
 }
 
 const boardRequests = makeScreen("requests", false, boardFilters);
