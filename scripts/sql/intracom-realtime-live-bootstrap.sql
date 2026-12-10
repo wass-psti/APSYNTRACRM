@@ -23,6 +23,7 @@ create table if not exists dda.department (
   workspace_id uuid not null,
   id text not null,
   name text not null,
+  parent_id text,
   primary key (workspace_id,id)
 );
 create table if not exists dda.person (
