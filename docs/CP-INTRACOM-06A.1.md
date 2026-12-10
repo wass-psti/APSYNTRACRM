@@ -50,8 +50,10 @@ Deliver persistent per-user follows and read/unread state for native INTRACOM di
 
 ## Deployment
 
-The React host remains compatible with the current production RPC payload until migration `20261209064801` is explicitly activated: personal-state controls are hidden when the backend does not yet return the new fields.
+The 06A.1 migration is active in production exactly once at version `20261210023703`. The exact 15,393-byte migration source is retained byte-for-byte with SHA-256 `832357cbe53d37a893e1b62b70103e937959b4bda713ee731caffd13533c4bbf`.
 
-The M45 replay baseline intentionally retains its captured 402-migration snapshot and latest version `20261205110000`; it is not a live production ledger readback. The latest mainline read-only production ledger reconciliation records 448 registered migrations, latest `20261209152708`; `20261209064801` remains absent. The proposed `thread_follow`, `thread_read_state` and `notification_outbox` tables, plus all three 06A.1 helper functions, are absent from production. The existing department grants remain unchanged (35 rows, 35 `can_post`, 0 `can_moderate`), and `group_grant` remains empty (0 rows). No production schema change was made.
+The production migration ledger contains 450 registered migrations, latest `20261210023703`. PostgreSQL confirms the three personal-state/outbox tables, their indexes, the event trigger and all three helper functions. The single pre-existing event is processed, and there are zero historical pending outbox rows.
 
-The registered candidate is 15393 UTF-8 bytes with SHA-256 `832357cbe53d37a893e1b62b70103e937959b4bda713ee731caffd13533c4bbf`. The registered migration remains byte-for-byte identical to the candidate. Its version predates the current latest production migration. Any future activation must reconcile the exact remote version set and verify dependency/order compatibility; do not rely on the historical M45 snapshot as the current ledger. Production activation remains a separate explicit approval gate; the migration is not replayed if its version is already registered.
+The existing seven public INTRACOM RPC signatures and authenticated grants remain unchanged. The migration is additive and does not add public RPCs, roles, direct table grants or Realtime authorization policies. The existing department grants remain unchanged (35 rows, 35 `can_post`, 0 `can_moderate`), and `group_grant` remains empty (0 rows).
+
+Hosted two-account private WebSocket acceptance remains a separate verification gate; database broadcast insertion alone is not treated as browser delivery proof.
