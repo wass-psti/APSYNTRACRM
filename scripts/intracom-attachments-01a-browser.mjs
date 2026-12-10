@@ -150,31 +150,15 @@ async function main() {
     token: actor.token,
   };
   const apiOrigin = new URL(apiUrl).origin;
-  const scriptNonce = randomBytes(18).toString("base64");
   const html = [
     "<!doctype html>",
     '<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
-    '<meta http-equiv="Content-Security-Policy" content="default-src &#39;self&#39;; script-src &#39;self&#39; &#39;nonce-' + scriptNonce + '&#39;; style-src &#39;self&#39; &#39;unsafe-inline&#39;; img-src &#39;self&#39; data: blob:; frame-src &#39;self&#39; blob:; connect-src &#39;self&#39; ' + apiOrigin + '; object-src &#39;none&#39;">',
+    '<meta http-equiv="Content-Security-Policy" content="default-src &#39;self&#39;; script-src &#39;self&#39;; style-src &#39;self&#39; &#39;unsafe-inline&#39;; img-src &#39;self&#39; data: blob:; frame-src &#39;self&#39; blob:; connect-src &#39;self&#39; ' + apiOrigin + '; object-src &#39;none&#39;">',
     '<link rel="stylesheet" href="/frontend/apps/Intracom/ui/portal.css">',
     "<title>INTRACOM Attachment Acceptance</title></head><body><main id=\"root\"></main>",
-    '<script type="module" nonce="' + scriptNonce + '">',
-    'import React from "react";',
-    'import { createRoot } from "react-dom/client";',
-    'import { AttachmentPanel } from "/frontend/apps/Intracom/ui/AttachmentPanel.js";',
-    'import { createIntracomAttachmentClient } from "/frontend/apps/Intracom/attachments.js";',
-    'import { createIntracomRepository } from "/frontend/apps/Intracom/native-repository.js";',
-    "const config = " + JSON.stringify(config) + ";",
-    'const auth = { isSignedIn: true, userId: config.actorId, async token() { return config.token; } };',
-    'const api = { async rpc(name,args) { const response = await fetch(config.apiUrl + "/rest/v1/rpc/" + name, { method: "POST", headers: { apikey: config.apiKey, Authorization: "Bearer " + config.token, "Content-Type": "application/json" }, body: JSON.stringify(args) }); const data = await response.json(); if (!response.ok) { const error = new Error(data.message || "RPC failed"); error.code = data.code; throw error; } return data; } };',
-    'const repository = createIntracomRepository({ auth, api, workspaceId: config.workspaceId });',
-    'const service = createIntracomAttachmentClient({ auth, workspaceId: config.workspaceId, baseUrl: config.apiUrl, apiKey: config.apiKey });',
-    'const root = createRoot(document.getElementById("root"));',
-    "let detail = null;",
-    'function render() { if (!detail) { root.render(React.createElement("p", null, "Loading…")); return; } root.render(React.createElement("div", { className: "ic-react-root" }, React.createElement(AttachmentPanel, { threadId: config.threadId, attachments: detail.attachments, canUpload: detail.actions.includes("attach"), service, onUpload: async (file, attachmentId) => { const record = await service.upload(config.threadId, file, attachmentId); const command = { requestId: crypto.randomUUID(), threadId: config.threadId, expectedVersion: detail.thread.version, action: "attach", record }; window.__lastAttachmentCommand = command; window.__lastAttachmentAcknowledgement = await repository.submit(command); detail = await repository.loadThread(config.threadId); render(); } }))); }',
-    'async function refresh() { detail = await repository.loadThread(config.threadId); render(); }',
-    "window.__refreshAttachments = refresh;",
-    "await refresh();",
-    "</script></body></html>",
+    '<script id="intracom-attachment-config" type="application/json">' + JSON.stringify(config).replace(/</g, "\\u003c") + "</script>",
+    '<script type="module" src="/scripts/intracom-attachments-01a-browser-page.js"></script>',
+    "</body></html>",
   ].join("\n");
 
   const vite = await createViteServer({
@@ -211,9 +195,30 @@ async function main() {
       viewport: { width: 1440, height: 900 },
       acceptDownloads: true,
     });
+    const consoleErrors = [];
+    const failedRequests = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));
+    page.on("console", (message) => {
+      if (message.type() === "error") consoleErrors.push(message.text());
+    });
+    page.on("requestfailed", (request) => {
+      failedRequests.push({
+        url: request.url(),
+        error: request.failure()?.errorText || "request failed",
+      });
+    });
     await page.goto(origin, { waitUntil: "domcontentloaded" });
-    await page.getByText("No attachments yet.").waitFor();
+    try {
+      await page.locator(".ic-attachment-panel").waitFor({ timeout: 30000 });
+      await page.getByText("No attachments yet.").waitFor({ timeout: 5000 });
+    } catch (error) {
+      const bodyText = await page.locator("body").innerText().catch(() => "");
+      console.error(
+        "INTRACOM_ATTACHMENT_BROWSER_BOOT_DIAGNOSTICS " +
+          JSON.stringify({ bodyText, pageErrors, consoleErrors, failedRequests }),
+      );
+      throw error;
+    }
 
     const pdfBytes = Buffer.from(
       "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n",

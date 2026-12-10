@@ -33,6 +33,7 @@ on:
       - 'scripts/intracom-native-gotrue.mjs'
       - 'scripts/intracom-native-realtime-live.mjs'
       - 'scripts/intracom-attachments-01a-browser.mjs'
+      - 'scripts/intracom-attachments-01a-browser-page.js'
       - 'scripts/intracom-native-realtime.sh'
       - 'scripts/sql/intracom-realtime-live-bootstrap.sql'
       - 'docs/CP-INTRACOM-06A.3.md'
@@ -71,6 +72,7 @@ on:
       - 'scripts/intracom-native-gotrue.mjs'
       - 'scripts/intracom-native-realtime-live.mjs'
       - 'scripts/intracom-attachments-01a-browser.mjs'
+      - 'scripts/intracom-attachments-01a-browser-page.js'
       - 'scripts/intracom-native-realtime.sh'
       - 'scripts/sql/intracom-realtime-live-bootstrap.sql'
       - 'docs/CP-INTRACOM-06A.3.md'
@@ -178,6 +180,7 @@ jobs:
         run: |
           node --check scripts/intracom-native-realtime-live.mjs
           node --check scripts/intracom-attachments-01a-browser.mjs
+          node --check scripts/intracom-attachments-01a-browser-page.js
           sh -n scripts/intracom-native-realtime.sh
       - name: Verify two signed users over real Supabase Realtime WebSockets
         run: sh scripts/intracom-native-realtime.sh
