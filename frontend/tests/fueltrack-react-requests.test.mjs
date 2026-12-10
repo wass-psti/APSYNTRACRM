@@ -207,7 +207,17 @@ test("application view supplies signed and board-only composer state to the Reac
   assert.ok(signed.newRequestModel);
   assert.equal(signed.newRequestModel.enabled, true);
   assert.equal(signed.newRequestModel.busy, false);
-  assert.equal(signed.newRequestModel.receiptHref, "#/fueltrack/lightfuels");
+  assert.equal(signed.newRequestModel.receiptHref, null);
+
+  const adminSnapshot = signedSnapshot();
+  adminSnapshot.role = "Admin";
+  const admin = fuelTrackV3ApplicationView({
+    detail: boardDetail(),
+    section: "new-request",
+    backend: { snapshot: adminSnapshot },
+  });
+  assert.equal(admin.newRequestModel.enabled, true);
+  assert.equal(admin.newRequestModel.receiptHref, "#/fueltrack/lightfuels");
 
   const boardOnly = fuelTrackV3ApplicationView({
     detail: boardDetail(),
