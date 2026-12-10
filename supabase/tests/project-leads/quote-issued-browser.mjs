@@ -3,7 +3,7 @@ import {spawnSync} from "node:child_process";
 import {readFile} from "node:fs/promises";
 
 // Actual GoTrue sessions, isolated PostgreSQL, scanner, storage and Mailpit.
-export async function qualifyQuoteLifecycle({sql,context,browser,origin,accounts,workspace,clientA,sha}){
+export async function qualifyQuoteLifecycle({sql,context,browser,origin,accounts,workspace,clientA,sha,runDue}){
  const roles=["admin","sales_estimator","engineer","viewer"],admin=accounts[0];
  const source=await sql.begin(async tx=>{
   const [stage]=await tx`SELECT id FROM project_leads.stage_definitions ORDER BY id LIMIT 1`;
@@ -17,6 +17,8 @@ export async function qualifyQuoteLifecycle({sql,context,browser,origin,accounts
  const read=async(account=admin)=>{const r=await call(account,"project_leads_quotes_v1",{p_lead_id:source.leadId,p_quote_id:null,p_limit:25,p_offset:0,p_query:""});assert.equal(r.status,200,JSON.stringify(r.data));return r.data;};
  const request=async(account,id,operation,body)=>{const r=await fetch(origin+"/__documents?"+new URLSearchParams({workspace,quote:id,operation}),{method:"POST",headers:{authorization:"Bearer "+account.token,"content-type":"application/json"},body:JSON.stringify(body)});return {status:r.status,data:await r.json()};};
  const open=async(account,i)=>{const page=await context.newPage();await page.addInitScript(v=>{window.documentAcceptanceFixture=v;},{...account,quoteLeadId:source.leadId,quoteRole:roles[i],storageOrigin:process.env.S3_ENDPOINT});await page.goto(origin+"/frontend/tests/fixtures/project-leads-documents.html");return page;};
+ const metrics=async()=>{const r=await call(admin,"project_leads_client_detail_v1",{p_client_id:clientA});assert.equal(r.status,200,JSON.stringify(r.data));return r.data.metrics;};
+ const baseline=await metrics();
  const page=await open(admin,0);
  const panel=page.getByRole("region",{name:"Quotes workspace"}),editor=panel.getByRole("form",{name:"Quotation editor"});
  await editor.getByLabel("Letterhead name",{exact:true}).fill("Issued Test Company");
@@ -35,6 +37,7 @@ export async function qualifyQuoteLifecycle({sql,context,browser,origin,accounts
   return result.data;
  };
  const first=await issue(state);
+ const firstMetrics=await metrics();assert.equal(firstMetrics.quoteCount,baseline.quoteCount+1);
  async function getOriginal(account,id,format){
   const result=await request(account,id,"download",{format});assert.equal(result.status,200,JSON.stringify(result.data));
   const response=await fetch(result.data.url);assert.equal(response.status,200);const bytes=Buffer.from(await response.arrayBuffer());
@@ -53,11 +56,16 @@ export async function qualifyQuoteLifecycle({sql,context,browser,origin,accounts
  await editor.getByRole("button",{name:"Preview quotation",exact:true}).click();await editor.getByText("Quotation ready.",{exact:true}).waitFor();
  await editor.getByRole("button",{name:"Save draft",exact:true}).click();await panel.getByText("Quotation saved.",{exact:true}).waitFor();
  state=await read();row=state.items.find(x=>x.revision===2);assert.ok(row);assert.equal(state.items.find(x=>x.id===firstId).status,"SENT");
+ assert.deepEqual((await metrics()).quoteValuesByCurrency,firstMetrics.quoteValuesByCurrency);
  // Use explicit revision selection rather than relying on list ordering.
  const second=await issue({...state,items:[row]});
  state=await read();assert.equal(state.items.find(x=>x.id===firstId).status,"SUPERSEDED");assert.equal(state.items.find(x=>x.id===row.id).status,"SENT");
  const [follow]=await sql`SELECT count(*) FILTER(WHERE "quoteId"=${firstId}::uuid AND status='CANCELLED')::int AS cancelled,count(*) FILTER(WHERE "quoteId"=${row.id}::uuid AND status='SCHEDULED')::int AS scheduled FROM project_leads.quote_follow_ups WHERE "leadId"=${source.leadId}::uuid`;
  assert.deepEqual({...follow},{cancelled:3,scheduled:3});
+ assert.equal((await metrics()).quoteCount,firstMetrics.quoteCount);
+ const dueAt=new Date(Date.parse(second.quote.sentAt)+4*86400000);
+ assert.equal((await runDue(dueAt)).reminders,1);
+ assert.equal((await runDue(dueAt)).reminders,0);
  await page.close();
  for(const [i,account] of accounts.entries()){
   const rolePage=await open(account,i),view=rolePage.getByRole("region",{name:"Quotes workspace"}),card=view.getByRole("article").filter({hasText:firstReference});
@@ -71,7 +79,13 @@ export async function qualifyQuoteLifecycle({sql,context,browser,origin,accounts
   for(const width of [390,768,1440]){await rolePage.setViewportSize({width,height:844});assert.ok(await view.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"Issued quotation overflow "+roles[i]+" "+width);}
   console.log("PROJECT_LEADS_ACT_03_ISSUED_ROLE_PASS",roles[i]);await rolePage.close();
  }
+ const expiryAt=new Date(Date.parse(second.quote.validityDate+"T16:00:00Z")+1000);
+ assert.equal((await runDue(expiryAt)).expired,1);
+ assert.equal((await runDue(expiryAt)).expired,0);
+ const expired=await read();assert.equal(expired.items.find(x=>x.id===row.id).status,"EXPIRED");
+ assert.equal((await metrics()).quoteCount,baseline.quoteCount);
+ assert.deepEqual((await getOriginal(accounts[3],firstId,"pdf")).bytes,originals.pdf.bytes);
  const mailbox=await (await fetch("http://127.0.0.1:8025/api/v1/messages?limit=100")).json();
  for(const receipt of [first,second])assert.ok(mailbox.messages.some(m=>m.ID===receipt.delivery.messageId));
- console.log("PROJECT_LEADS_ACT_03_ISSUED_BROWSER_PASS",{roles:4,viewports:12,pdf:true,docx:true,immutable:true,mailboxMessages:2,followups:true});
+ console.log("PROJECT_LEADS_ACT_03_ISSUED_BROWSER_PASS",{roles:4,viewports:12,pdf:true,docx:true,immutable:true,mailboxMessages:2,followups:true,expiry:true,reporting:true});
 }

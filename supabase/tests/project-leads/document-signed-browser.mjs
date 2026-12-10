@@ -366,7 +366,7 @@ try{
  console.log("PROJECT_LEADS_RFQ_M4_DOCUMENT_ASSOCIATION_PASS");
  await qualifyRfqLifecycle({sql,context,browser,origin,admin,seller,workspace,pdf,pdfMime,sha,upload});
  const engineer=await signIn(3);
- await qualifyQuoteLifecycle({sql,context,browser,origin,accounts:[admin,seller,engineer,viewer],workspace,clientA,sha});
+ await qualifyQuoteLifecycle({sql,context,browser,origin,accounts:[admin,seller,engineer,viewer],workspace,clientA,sha,runDue:at=>runtime.runQuoteDue(at)});
 
  const viewerContext=await browser.newContext();
  const viewerPage=await open(viewerContext,viewer,origin);
