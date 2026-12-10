@@ -51,6 +51,17 @@ function formatTime(value) {
   }).format(date);
 }
 
+function initials(source) {
+  const labels = {
+    timetracker: "TT",
+    "order-intake": "OI",
+    intracom: "IC",
+    chatroom: "CR",
+    fm1: "FM",
+  };
+  return labels[source] || "CRM";
+}
+
 function renderItem(item) {
   const sourceLabel = SOURCE_LABELS[item.source] || item.source;
   const searchText = [
@@ -59,23 +70,26 @@ function renderItem(item) {
     sourceLabel,
     item.kind,
   ].join(" ").toLocaleLowerCase();
+  const marker = item.requiresAction
+    ? '<span class="tt-notify-pending"><span class="sr-only">Needs action</span></span>'
+    : item.isUnread
+      ? '<span class="tt-notify-pending"><span class="sr-only">Unread</span></span>'
+      : "";
 
-  return '<li class="aps-notify-row" data-notify-text="' + escapeHtml(searchText) + '">' +
-    '<div class="aps-notify-item">' +
-    '<button type="button" class="aps-notify-open" data-notification-open="' + escapeHtml(item.id) + '">' +
-    '<span class="aps-notify-indicator' + (item.isUnread ? ' is-unread' : '') + '" aria-hidden="true"></span>' +
-    '<span class="aps-notify-copy"><strong>' + escapeHtml(item.title) + '</strong>' +
-    '<span class="aps-notify-message">' + escapeHtml(item.message) + '</span>' +
-    '<span class="aps-notify-source">' + escapeHtml(sourceLabel) + '</span></span>' +
-    '<span class="aps-notify-meta"><time datetime="' + escapeHtml(item.createdAt) + '">' +
-    escapeHtml(formatTime(item.createdAt)) + '</time>' +
-    (item.requiresAction ? '<span class="aps-notify-action">Needs action</span>' : '') +
-    '</span></button>' +
+  return '<li data-notify-text="' + escapeHtml(searchText) + '">' +
+    '<button type="button" class="tt-notify-item tt-notify-' + escapeHtml(item.source) +
+    '" data-notification-open="' + escapeHtml(item.id) + '">' +
+    '<span class="tt-notify-avatar" aria-hidden="true">' + initials(item.source) + '</span>' +
+    '<span class="tt-notify-text"><strong>' + escapeHtml(item.title) + '</strong>' +
+    '<span>' + escapeHtml(item.message) + '</span>' +
+    '<span class="tt-notify-source">' + escapeHtml(sourceLabel) + '</span></span>' +
+    '<span class="tt-notify-meta"><time datetime="' + escapeHtml(item.createdAt) + '">' +
+    escapeHtml(formatTime(item.createdAt)) + '</time>' + marker + '</span></button>' +
     (item.isUnread && !item.requiresAction
-      ? '<button type="button" class="aps-notify-mark-read" data-notification-read="' +
-        escapeHtml(item.id) + '" aria-label="Mark ' + escapeHtml(item.title) + ' as read">Mark read</button>'
-      : '') +
-    '</div></li>';
+      ? '<div class="tt-notify-summary"><button type="button" class="tt-notify-chip" data-notification-read="' +
+        escapeHtml(item.id) + '">Mark read</button></div>'
+      : "") +
+    '</li>';
 }
 
 /** Render only real source notifications. Pending approvals remain action items. */
@@ -90,13 +104,13 @@ export function renderNotificationInbox(snapshot, {
 
   const items = filterNotificationItems(snapshot, { filter });
   const groups = ["Today", "Yesterday", "Last 7 days", "Earlier"];
-  const summary = '<div class="aps-notify-summary">' +
-    '<span>' + snapshot.unreadCount + ' unread</span>' +
-    '<span>' + snapshot.pendingCount + ' need action</span></div>';
+  const summary = '<div class="tt-notify-summary">' +
+    '<span class="tt-notify-chip">' + snapshot.unreadCount + ' unread</span>' +
+    '<span class="tt-notify-chip">' + snapshot.pendingCount + ' need action</span></div>';
   const failures = Array.isArray(snapshot.failedSources) && snapshot.failedSources.length
-    ? '<p class="aps-notify-source-warning" role="status">Some sources could not refresh: ' +
+    ? '<div class="tt-notify-summary" role="status"><span class="tt-notify-chip">Some sources could not refresh: ' +
       escapeHtml(snapshot.failedSources.map((source) => SOURCE_LABELS[source] || source).join(", ")) +
-      '.</p>'
+      '</span></div>'
     : "";
 
   if (!items.length) {
@@ -113,9 +127,9 @@ export function renderNotificationInbox(snapshot, {
   const sections = groups.map((label) => {
     const rows = items.filter((item) => groupLabel(item.createdAt, now) === label);
     if (!rows.length) return "";
-    return '<section class="aps-notify-group" aria-label="' + label + '">' +
-      '<h3 class="aps-notify-group-title">' + label + '</h3>' +
-      '<ul class="aps-notify-list" role="list">' + rows.map(renderItem).join("") + '</ul>' +
+    return '<section class="tt-notify-group" aria-label="' + label + '">' +
+      '<h3 class="tt-notify-group-title">' + label + '</h3>' +
+      '<ul class="tt-notify-list" role="list">' + rows.map(renderItem).join("") + '</ul>' +
       '</section>';
   }).join("");
 
