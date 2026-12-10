@@ -98,8 +98,8 @@ function FuelTrackSectionContent({ screen }: { screen: FuelTrackReactScreen }) {
 }
 
 /**
- * React owns the dashboard and analytics experiences.
- * Existing operational sections remain on their compatibility renderer until
+ * React owns Dashboard, Analytics, All Requests and New Fuel Request.
+ * Remaining operational sections stay on their compatibility renderer until
  * their own migration milestones are completed.
  */
 export function FuelTrackApp({ screen, onReady }: Props) {
