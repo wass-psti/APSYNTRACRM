@@ -7,21 +7,11 @@
   display: contents;
 }
 
-.ft3-react-host > [data-fueltrack-react-root] {
-  min-width: 0;
-}
-
 #fueltrack-react-host .ft3-app {
   width: 100%;
   border-color: #dce6eb;
   border-radius: 20px;
   box-shadow: 0 16px 40px rgba(20, 44, 58, 0.08);
-}
-
-#fueltrack-react-host .ft3-app-header,
-#fueltrack-react-host .ft3-preflight,
-#fueltrack-react-host .ft3-app-tabs {
-  background: #ffffff;
 }
 
 #fueltrack-react-host .ft3-app-header {
@@ -42,12 +32,6 @@
 
 #fueltrack-react-host .ft3-app-body {
   min-width: 0;
-}
-
-#fueltrack-react-host .ft3-metric,
-#fueltrack-react-host .ft3-approval-metric,
-#fueltrack-react-host .ft3-light-metric {
-  background: #ffffff;
 }
 
 @media (max-width: 760px) {
