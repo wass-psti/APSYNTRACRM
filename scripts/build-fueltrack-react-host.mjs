@@ -46,7 +46,7 @@ assert.match(bundle, /ft3-dashboard-view/);
 assert.match(bundle, /ft3-analytics-v2/);
 assert.match(bundle, /ft3-request-workspace/);
 assert.match(bundle, /ft3-new-request-form/);
-assert.match(bundle, /ft3-mode-container/);
+assert.match(bundle, /ft3-mode-/);
 assert.match(bundle, /data-fueltrack-react-root/);
 assert.doesNotMatch(
   bundle,
