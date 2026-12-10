@@ -21,7 +21,7 @@ test("finalization preserves exact signed identity, revision and receipt",async(
 });
 test("finalization rejects stale, wrong identity, missing timestamp or audit receipts",async()=>{
  for(const patch of [{version:3},{status:"SENT"},{id:uid(9)},{replyReceivedAt:null},{history:[]}]){
-  const f=fixture();Object.assign(f.response.record,patch);await assert.rejects(f.repository.finalizeRfq(scope),/receipt/);
+  const f=fixture();Object.assign(f.response.record,patch);if(patch.id)f.response.record.lines[0].rfqId=patch.id;await assert.rejects(f.repository.finalizeRfq(scope),/receipt/);
  }
 });
 test("finalization rejects invalid input and expired session before RPC",async()=>{
