@@ -72,7 +72,6 @@ function FuelTrackSectionContent({ screen }: { screen: FuelTrackReactScreen }) {
         signedModel={screen.signedAnalyticsModel}
         snapshot={screen.signedSnapshot}
         view={screen.analyticsView}
-        range={screen.analyticsRange}
         metric={screen.analyticsMetric}
       />
     );
