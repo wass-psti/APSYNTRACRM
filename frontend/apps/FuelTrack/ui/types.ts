@@ -19,7 +19,6 @@ export type FuelTrackReactScreen = {
   actorName: string;
   modeLabel: string;
   backendBusy: boolean;
-  backendError: string;
   preflightBusy: boolean;
   preflight: FuelTrackPreflight | null;
   tabs: FuelTrackTab[];
