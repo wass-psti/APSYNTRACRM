@@ -136,9 +136,16 @@ export async function qualifyRfqLifecycle({sql,context,browser,origin,admin,sell
   const search=await fetch(origin+"/__documents?"+new URLSearchParams({workspace,rfq:id,rfqRevision:"5",operation:"search"}),{method:"POST",headers:{authorization:"Bearer "+seller.token,"content-type":"application/json"},body:"{}"});
   assert.equal(search.status,200);const versions=(await search.json()).items;
   assert.deepEqual(versions.map(row=>[row.fileVersion,row.rfqVersion,row.checksum]),[[2,4,sha(quote2)],[1,4,sha(quote)]]);
+  console.log("PROJECT_LEADS_RFQ_M4_CONSOLIDATED_COMMERCIAL_DOCUMENT_PASS",JSON.stringify({rfqRevision:final.version,documents:versions.length}));
   for(const width of [1440,768,390]){
    await sellerPage.setViewportSize({width,height:900});
-   assert.ok(await sellerPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"RFQ workspace horizontal overflow at "+width);
+   const layout=await sellerPage.evaluate(()=>{
+    const viewport=innerWidth,width=document.documentElement.scrollWidth;
+    const overflow=width>viewport+2?Array.from(document.querySelectorAll("body *")).filter(el=>el.getBoundingClientRect().right>viewport+2).slice(0,12).map(el=>({tag:el.tagName,className:String(el.className),right:Math.round(el.getBoundingClientRect().right)})):[];
+    return {viewport,width,overflow};
+   });
+   assert.ok(layout.width<=layout.viewport+2,"RFQ workspace horizontal overflow at "+width+": "+JSON.stringify(layout));
+   console.log("PROJECT_LEADS_RFQ_M4_CONSOLIDATED_VIEWPORT_PASS",width,layout.width);
   }
   assert.equal(await baseline(),original);assert.deepEqual(errors,[]);
   console.log("PROJECT_LEADS_RFQ_M4_CONSOLIDATED_LIFECYCLE_PASS",JSON.stringify({draftRevision:1,sentRevision:2,manualRevision:3,importRevision:4,finalRevision:5,lines:2,documents:2,formats:3,viewports:3}));
