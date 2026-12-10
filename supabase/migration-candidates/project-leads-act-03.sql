@@ -27,13 +27,12 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $pl$
 $pl$;
 CREATE FUNCTION project_leads.quote_calculate(w uuid,k uuid,expected integer,f jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $pl$
-DECLARE l project_leads.leads%ROWTYPE; c project_leads.clients%ROWTYPE; b jsonb; page_data jsonb; row_data jsonb;
+DECLARE l project_leads.leads%ROWTYPE; c project_leads.clients%ROWTYPE; b jsonb; row_data jsonb;
  customer jsonb; lines jsonb:='[]'; money jsonb; rule jsonb; fx jsonb; policy jsonb; policy_id uuid;
- blockers text[]:=ARRAY[]::text[]; o integer:=0; n integer; minor integer; tax_rate numeric; subtotal numeric; tax_total numeric;
+ blockers text[]:=ARRAY[]::text[]; n integer; minor integer; tax_rate numeric; subtotal numeric; tax_total numeric;
  base_total numeric; approval_required boolean:=false; base_code text; quote_code text; validity date; date_text text;
  today date:=(statement_timestamp() AT TIME ZONE 'Asia/Manila')::date; fx_day date:=(statement_timestamp() AT TIME ZONE 'UTC')::date;
- notes boolean; contact_name text; line_unit_cost numeric; buying project_leads.boq_lines%ROWTYPE;
- cost_sum numeric:=0; margin_sum numeric; margin_pct numeric; markup_text text; raw_cost numeric;
+ notes boolean; contact_name text; line_unit_cost numeric;
 BEGIN
  IF f IS NULL OR jsonb_typeof(f)<>'object' OR f-ARRAY['showNotes','validityDate','paymentTerms','deliveryTerms','exclusions','letterheadName','letterheadAddress']<>'{}'::jsonb
  OR jsonb_typeof(f->'showNotes') IS DISTINCT FROM 'boolean'
@@ -44,9 +43,8 @@ BEGIN
  SELECT * INTO l FROM project_leads.leads WHERE id=k AND "archivedAt" IS NULL;
  IF NOT FOUND THEN RAISE EXCEPTION 'Lead unavailable' USING ERRCODE='PT404'; END IF;
  IF expected IS NULL OR expected<>l.version THEN RAISE EXCEPTION 'Lead or BOQ changed. Reload before preparing quotation.' USING ERRCODE='PT409'; END IF;
- b:=project_leads.read_boq(w,k,100,0);
- -- Private computation only. Public preview and mutation retain their existing commercial capabilities.
- SELECT coalesce((SELECT value#>>'{}' FROM project_leads.settings WHERE key='markup_pct' AND "archivedAt" IS NULL AND "effectiveFrom"<=statement_timestamp() ORDER BY "effectiveFrom" DESC,id DESC LIMIT 1),'35') INTO markup_text;
+ -- Use the existing ungranted native calculation kernel. Only customer fields leave the document RPC.
+ b:=project_leads.boq_workspace_internal(w,k,2147483647,0,true,NULL);
  SELECT * INTO c FROM project_leads.clients WHERE id=l."clientId" AND "archivedAt" IS NULL;
  IF NOT FOUND THEN blockers:=array_append(blockers,'Select an active client.'); END IF;
  SELECT name INTO contact_name FROM project_leads.contacts WHERE id=l."contactId" AND "clientId"=l."clientId" AND "archivedAt" IS NULL;
@@ -70,23 +68,12 @@ BEGIN
  IF date_text IS NOT NULL AND date_text!~'^\d{4}-\d{2}-\d{2}$' THEN RAISE EXCEPTION 'Use ISO quotation validity date' USING ERRCODE='22023'; END IF;
  validity:=coalesce(date_text::date,today+30); IF validity<today THEN blockers:=array_append(blockers,'Validity date must not be in the past.'); END IF;
  notes:=(f->>'showNotes')::boolean;
- WHILE o<n LOOP
-  page_data:=CASE WHEN o=0 THEN b ELSE project_leads.read_boq(w,k,100,o) END;
-  FOR row_data IN SELECT value FROM jsonb_array_elements(page_data->'lines') LOOP
-   SELECT * INTO STRICT buying FROM project_leads.boq_lines WHERE id=(row_data->>'id')::uuid AND "leadId"=k AND "archivedAt" IS NULL;
-   line_unit_cost:=project_leads.boq_convert(buying."buyingPrice",buying."buyingCurrencyCode",quote_code,base_code,fx_day);
-   IF row_data->>'pricingState'='PRICED' THEN
-    raw_cost:=project_leads.boq_convert(project_leads.boq_decimal(buying."buyingPrice"*buying.quantity),buying."buyingCurrencyCode",quote_code,base_code,fx_day);
-    cost_sum:=project_leads.boq_decimal(cost_sum+raw_cost);
-   END IF;
+  FOR row_data IN SELECT value FROM jsonb_array_elements(b->'lines') LOOP
+   line_unit_cost:=project_leads.boq_convert((row_data->>'buyingPrice')::numeric,row_data->>'buyingCurrencyCode',quote_code,base_code,fx_day);
    lines:=lines||jsonb_build_array(jsonb_build_object('boqLineId',row_data->'id','sourceVersion',row_data->'version','position',row_data->'position',
     'section',row_data->'section','description',row_data->'description','partNo',row_data->'modelPartNo','quantity',row_data->'quantity',
     'unit',row_data->'unit'->'code','note',row_data->'note','sellingUnitPrice',row_data->'sellingUnitPrice','lineTotal',row_data->'sellingTotal','unitCost',trim_scale(line_unit_cost)::text));
   END LOOP;
-  o:=o+100;
- END LOOP;
- margin_sum:=project_leads.boq_decimal((b->'totals'->>'sellingTotal')::numeric-cost_sum);
- margin_pct:=CASE WHEN (b->'totals'->>'sellingTotal')::numeric=0 THEN 0 ELSE round(project_leads.boq_decimal(project_leads.boq_decimal(round(margin_sum,80)/(b->'totals'->>'sellingTotal')::numeric)*100),2) END;
  IF cardinality(blockers)=0 THEN
   subtotal:=(b->'totals'->>'sellingTotal')::numeric;
   tax_total:=round(project_leads.boq_decimal(project_leads.boq_decimal(subtotal*tax_rate)/100),minor);
@@ -102,8 +89,8 @@ BEGIN
   IF base_total IS NOT NULL THEN approval_required:=base_total>(policy->>'approvalThreshold')::numeric; END IF;
  END IF;
  RETURN jsonb_build_object('ready',cardinality(blockers)=0,'blockers',to_jsonb(blockers),'locked',b->'locked','customerSnapshot',customer,
- 'lines',lines,'taxRule',rule,'fxSnapshot',fx,'commercial',jsonb_build_object('costTotal',coalesce(b->'totals'->'costTotal',to_jsonb(round(cost_sum,minor)::text)),'marginTotal',coalesce(b->'totals'->'marginTotal',to_jsonb(round(margin_sum,minor)::text)),
- 'marginPct',coalesce(b->'totals'->'marginPct',to_jsonb(round(margin_pct,2)::text)),'markupPct',coalesce(b->'markupPct',to_jsonb(trim_scale(markup_text::numeric)::text)),'marginFloorPct',coalesce(policy->>'marginFloorPct','20'),'marginWarning',subtotal>0 AND coalesce((b->'totals'->>'marginPct')::numeric,margin_pct)<coalesce(policy->>'marginFloorPct','20')::numeric,
+ 'lines',lines,'taxRule',rule,'fxSnapshot',fx,'commercial',jsonb_build_object('costTotal',b->'totals'->'costTotal','marginTotal',b->'totals'->'marginTotal',
+ 'marginPct',b->'totals'->'marginPct','markupPct',b->'markupPct','marginFloorPct',coalesce(policy->>'marginFloorPct','20'),'marginWarning',subtotal>0 AND (b->'totals'->>'marginPct')::numeric<coalesce(policy->>'marginFloorPct','20')::numeric,
  'approvalRequired',approval_required,'approvalFxMissing',money IS NOT NULL AND policy->>'approvalThreshold' IS NOT NULL AND base_total IS NULL,'policyId',policy_id,'baseTotal',trim_scale(base_total)::text));
 END $pl$;
 CREATE FUNCTION project_leads.read_quotes(w uuid,k uuid,qid uuid,n integer,o integer,search_query text) RETURNS jsonb
@@ -299,4 +286,134 @@ END $pl$;
 CREATE FUNCTION public.project_leads_quote_config_v1(p_workspace_id uuid,p_lead_id uuid,p_operation text DEFAULT 'read',p_fields jsonb DEFAULT '{}'::jsonb) RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $pl$ SELECT project_leads.quote_configuration(p_workspace_id,p_lead_id,p_operation,p_fields) $pl$;
 REVOKE ALL ON FUNCTION project_leads.quote_configuration(uuid,uuid,text,jsonb),public.project_leads_quote_config_v1(uuid,uuid,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION project_leads.quote_configuration(uuid,uuid,text,jsonb),public.project_leads_quote_config_v1(uuid,uuid,text,jsonb) TO authenticated;
+
+-- Private document gateway only. No public issuance function or customer delivery is enabled.
+CREATE FUNCTION project_leads.quote_prepare_issue(w uuid,k uuid,qid uuid,expected integer,qversion integer,contact_id uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $pl$
+DECLARE c jsonb:=project_leads.require_lead_write(w); l project_leads.leads%ROWTYPE; q project_leads.quotes%ROWTYPE;
+ p jsonb; commercial_data jsonb; approval jsonb; recipient text; policy jsonb;
+BEGIN
+ l:=project_leads.lock_lead(k,expected);
+ IF EXISTS(SELECT 1 FROM project_leads.stage_definitions WHERE id=l."stageId" AND key='handed_over') OR EXISTS(SELECT 1 FROM project_leads.handovers WHERE "leadId"=k AND "completedAt" IS NOT NULL AND "archivedAt" IS NULL) THEN RAISE EXCEPTION 'Handover is completed' USING ERRCODE='PT409'; END IF;
+ SELECT * INTO q FROM project_leads.quotes WHERE id=qid AND "leadId"=k AND "archivedAt" IS NULL FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Quotation unavailable' USING ERRCODE='PT404'; END IF;
+ IF q.version IS DISTINCT FROM qversion OR q.status<>'DRAFT' OR q."sentAt" IS NOT NULL THEN RAISE EXCEPTION 'Only the current approved draft can issue' USING ERRCODE='PT409'; END IF;
+ IF EXISTS(SELECT 1 FROM project_leads.quotes x WHERE x."quoteNo"=q."quoteNo" AND x.revision>q.revision AND x."archivedAt" IS NULL) THEN RAISE EXCEPTION 'Only the latest quotation revision can issue' USING ERRCODE='PT409'; END IF;
+ p:=project_leads.quote_current_draft(w,q,expected);commercial_data:=p->'commercial';
+ IF coalesce(btrim(q."customerSnapshot"->>'letterheadName'),'')='' THEN RAISE EXCEPTION 'Configure a quotation letterhead name' USING ERRCODE='22023'; END IF;
+ SELECT email INTO recipient FROM project_leads.contacts WHERE id=contact_id AND "clientId"=l."clientId" AND "archivedAt" IS NULL FOR SHARE;
+ IF recipient IS NULL OR recipient!~'^[^[:space:]@]+@([a-zA-Z0-9-]+\.)*example\.test$' THEN RAISE EXCEPTION 'Disposable delivery requires an example.test contact belonging to the client' USING ERRCODE='22023'; END IF;
+ IF commercial_data->>'approvalFxMissing'='true' THEN RAISE EXCEPTION 'Approval threshold requires an effective base-currency FX rate' USING ERRCODE='22023'; END IF;
+ IF commercial_data->>'approvalRequired'='true' THEN
+  SELECT diff INTO approval FROM project_leads.audit_logs WHERE "entityType"='quote' AND "entityId"=qid AND action='quote.approved' AND "archivedAt" IS NULL ORDER BY "createdAt" DESC,id DESC LIMIT 1;
+  IF approval->>'approvedVersion' IS DISTINCT FROM q.version::text OR approval->'policyId' IS DISTINCT FROM commercial_data->'policyId' OR approval->>'baseTotal' IS DISTINCT FROM commercial_data->>'baseTotal' THEN RAISE EXCEPTION 'Record current quotation approval before issue' USING ERRCODE='PT409'; END IF;
+ END IF;
+ SELECT value INTO policy FROM project_leads.settings WHERE key='quote_policy' AND "archivedAt" IS NULL AND "effectiveFrom"<=statement_timestamp() ORDER BY "effectiveFrom" DESC,id DESC LIMIT 1;
+ RETURN c||jsonb_build_object('contract','project-leads-quote-issue-prepare-v1','leadId',k,'leadVersion',expected,'recipient',recipient,'quote',project_leads.quote_record(q,false),
+ 'followUpDays',coalesce(policy->'followUpDays','[3,7,14]'::jsonb),'fxSnapshot',p->'fxSnapshot');
+END $pl$;
+
+CREATE FUNCTION project_leads.quote_commit_issue(w uuid,k uuid,qid uuid,expected integer,qversion integer,contact_id uuid,files jsonb,delivery jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $pl$
+DECLARE prep jsonb:=project_leads.quote_prepare_issue(w,k,qid,expected,qversion,contact_id);
+ actor uuid:=(prep->'actor'->>'id')::uuid; q project_leads.quotes%ROWTYPE; item jsonb; file_id uuid; pdf_id uuid; pdf_checksum text; pdf_filename text; format text; reference text;
+ stamp timestamptz:=clock_timestamp(); previous project_leads.quotes%ROWTYPE; accepted_replaced boolean:=false; h project_leads.handovers%ROWTYPE; changed integer;
+BEGIN
+ SELECT * INTO q FROM project_leads.quotes WHERE id=qid;
+ reference:=q."quoteNo"||'-R'||q.revision;
+ IF files IS NULL OR jsonb_typeof(files)<>'array' OR jsonb_array_length(files)<>2 OR delivery IS NULL OR jsonb_typeof(delivery)<>'object'
+ OR delivery->>'delivery' IS DISTINCT FROM 'CAPTURED_BY_DISPOSABLE_MAILBOX' OR delivery->>'recipient' IS DISTINCT FROM prep->>'recipient'
+ OR coalesce(length(delivery->>'messageId'),0) NOT BETWEEN 1 AND 200
+ THEN RAISE EXCEPTION 'Verified disposable delivery receipt and both original documents required' USING ERRCODE='22023'; END IF;
+ IF (SELECT count(DISTINCT x->>'mimeType') FROM jsonb_array_elements(files) x)<>2 THEN RAISE EXCEPTION 'PDF and DOCX required' USING ERRCODE='22023'; END IF;
+ FOR item IN SELECT value FROM jsonb_array_elements(files) LOOP
+  format:=CASE item->>'mimeType' WHEN 'application/pdf' THEN 'pdf' WHEN 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' THEN 'docx' END;
+  IF format IS NULL OR item->>'filename' IS DISTINCT FROM reference||'.'||format OR coalesce(item->>'checksum','')!~'^[0-9a-f]{64}$'
+  OR coalesce(item->>'storageKey','')!~('^quote/'||qid::text||'/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')
+  OR coalesce(item->>'sizeBytes','')!~'^[0-9]{1,7}$' OR (item->>'sizeBytes')::bigint NOT BETWEEN 8 AND 5242880
+  THEN RAISE EXCEPTION 'Invalid original quotation document metadata' USING ERRCODE='22023'; END IF;
+  file_id:=gen_random_uuid();
+  INSERT INTO project_leads.stored_files(id,"storageKey","originalName","mimeType","sizeBytes",checksum,status,"scannedAt","uploadedById","createdById","updatedById","updatedAt")
+  VALUES(file_id,item->>'storageKey',item->>'filename',item->>'mimeType',(item->>'sizeBytes')::bigint,item->>'checksum','READY',stamp,actor,actor,actor,stamp);
+  INSERT INTO project_leads.attachments(id,"ownerType","ownerId","fileId",kind,"fileVersion","uploadedById","createdById","updatedById","updatedAt")
+  VALUES(gen_random_uuid(),'quote',qid,file_id,'QUOTATION',1,actor,actor,actor,stamp);
+  IF format='pdf' THEN pdf_id:=file_id;pdf_checksum:=item->>'checksum';pdf_filename:=item->>'filename'; END IF;
+ END LOOP;
+ IF pdf_id IS NULL OR delivery->>'checksum' IS DISTINCT FROM pdf_checksum OR delivery->>'filename' IS DISTINCT FROM pdf_filename THEN RAISE EXCEPTION 'Mailbox attachment checksum does not match the original PDF' USING ERRCODE='22023'; END IF;
+ FOR previous IN SELECT * FROM project_leads.quotes WHERE "quoteNo"=q."quoteNo" AND "leadId"=k AND revision<q.revision AND "sentAt" IS NOT NULL AND status<>'SUPERSEDED' AND "archivedAt" IS NULL ORDER BY revision FOR UPDATE LOOP
+  accepted_replaced:=accepted_replaced OR previous.status='ACCEPTED';
+  UPDATE project_leads.quotes SET status='SUPERSEDED',version=version+1,"updatedById"=actor,"updatedAt"=stamp WHERE id=previous.id;
+  UPDATE project_leads.quote_follow_ups SET status='CANCELLED',version=version+1,"updatedById"=actor,"updatedAt"=stamp WHERE "quoteId"=previous.id AND status='SCHEDULED' AND "archivedAt" IS NULL;
+  PERFORM project_leads.client_audit(actor,'quote.superseded','quote',previous.id,jsonb_build_object('replacementId',qid));
+ END LOOP;
+ IF accepted_replaced THEN
+  SELECT * INTO h FROM project_leads.handovers WHERE "leadId"=k AND "archivedAt" IS NULL AND "completedAt" IS NULL FOR UPDATE;
+  IF FOUND THEN
+   UPDATE project_leads.handover_checklist_items i SET "isComplete"=false,"completedAt"=NULL,"completedById"=NULL,"updatedAt"=stamp,"updatedById"=actor,version=i.version+1
+   FROM project_leads.checklist_item_defs d WHERE i."handoverId"=h.id AND i."definitionId"=d.id AND i."archivedAt" IS NULL AND i."isComplete" AND (d."autoCheckRule"='procurement_list_generated' OR d.key='scope_boq_approved');
+   GET DIAGNOSTICS changed=ROW_COUNT;
+   IF changed>0 OR h."procurementListGeneratedAt" IS NOT NULL THEN
+    UPDATE project_leads.handovers SET "procurementListGeneratedAt"=NULL,"updatedAt"=stamp,"updatedById"=actor,version=version+1 WHERE id=h.id;
+    PERFORM project_leads.client_audit(actor,'handover.procurement.invalidated','handover',h.id,jsonb_build_object('reason','accepted quotation superseded','scopeChanged',true,'previousGeneration',h."procurementListGeneratedAt"));
+   END IF;
+  END IF;
+ END IF;
+ UPDATE project_leads.quotes SET status='SENT',"sentAt"=stamp,"sentById"=actor,"documentFileId"=pdf_id,"fxSnapshot"=prep->'fxSnapshot',version=version+1,"updatedAt"=stamp,"updatedById"=actor WHERE id=qid RETURNING * INTO q;
+ UPDATE project_leads.leads SET version=version+1,"updatedAt"=stamp,"updatedById"=actor WHERE id=k;
+ INSERT INTO project_leads.quote_follow_ups(id,"leadId","quoteId","assignedToId","scheduledAt","createdById","updatedById","updatedAt")
+ SELECT gen_random_uuid(),k,qid,actor,stamp+((x#>>'{}')::integer*interval '24 hours'),actor,actor,stamp FROM jsonb_array_elements(prep->'followUpDays') x;
+ INSERT INTO project_leads.posts(id,"leadId","authorId",kind,body,"createdById","updatedById","updatedAt")
+ VALUES(gen_random_uuid(),k,actor,'SYSTEM','Quotation '||reference||' sent to disposable mailbox.',actor,actor,stamp);
+ PERFORM project_leads.client_audit(actor,'quote.sent.synthetic','quote',qid,jsonb_build_object('messageId',delivery->>'messageId','recipient',delivery->>'recipient','checksum',pdf_checksum,'filename',pdf_filename,'delivery','CAPTURED_BY_DISPOSABLE_MAILBOX'));
+ RETURN (prep-ARRAY['recipient','fxSnapshot','followUpDays','quote','leadVersion'])||jsonb_build_object('contract','project-leads-quote-issue-v1','quoteId',qid,'lead',project_leads.read_lead_overview(w,k)->'lead','quote',project_leads.quote_record(q,true),'delivery',delivery);
+END $pl$;
+
+CREATE FUNCTION project_leads.quote_issued_object(w uuid,qid uuid,format text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $pl$
+DECLARE c jsonb:=project_leads.signed_context(w); f record; mime text;
+BEGIN
+ mime:=CASE format WHEN 'pdf' THEN 'application/pdf' WHEN 'docx' THEN 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' END;
+ IF mime IS NULL THEN RAISE EXCEPTION 'Select PDF or DOCX' USING ERRCODE='22023'; END IF;
+ SELECT sf."storageKey",sf."originalName",sf."mimeType",sf.checksum,sf."sizeBytes",a.id AS attachment_id INTO f
+ FROM project_leads.quotes q JOIN project_leads.leads l ON l.id=q."leadId" JOIN project_leads.attachments a ON a."ownerType"='quote' AND a."ownerId"=q.id
+ JOIN project_leads.stored_files sf ON sf.id=a."fileId"
+ WHERE q.id=qid AND q."sentAt" IS NOT NULL AND q."archivedAt" IS NULL AND l."archivedAt" IS NULL AND a.kind='QUOTATION' AND a."archivedAt" IS NULL
+ AND sf.status='READY' AND sf."scannedAt" IS NOT NULL AND sf."archivedAt" IS NULL AND sf."mimeType"=mime
+ ORDER BY a."fileVersion",a."createdAt",a.id LIMIT 1;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Original issued quotation document unavailable' USING ERRCODE='PT404'; END IF;
+ RETURN c||jsonb_build_object('contract','project-leads-quote-issued-object-v1','quoteId',qid,'attachmentId',f.attachment_id,'filename',f."originalName",'mimeType',f."mimeType",'checksum',f.checksum,'sizeBytes',f."sizeBytes",'storageKey',f."storageKey");
+END $pl$;
+
+-- Callable only by the existing private processing connection, never by CRM clients.
+-- No new cron job or production scheduler is installed by this candidate.
+CREATE FUNCTION project_leads.quote_run_due(at_time timestamptz) RETURNS jsonb
+LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $pl$
+DECLARE today date:=(at_time AT TIME ZONE 'Asia/Manila')::date; item record; q project_leads.quotes%ROWTYPE; followup project_leads.quote_follow_ups%ROWTYPE; lead_row project_leads.leads%ROWTYPE; actor uuid; expired integer:=0; reminders integer:=0;
+BEGIN
+ IF at_time IS NULL THEN RAISE EXCEPTION 'Processing time required' USING ERRCODE='22023'; END IF;
+ FOR item IN SELECT DISTINCT l.id FROM project_leads.leads l JOIN project_leads.quotes x ON x."leadId"=l.id WHERE l."archivedAt" IS NULL AND x.status='SENT' AND x."archivedAt" IS NULL
+ AND (x."validityDate"<today OR EXISTS(SELECT 1 FROM project_leads.quote_follow_ups f WHERE f."quoteId"=x.id AND f.status='SCHEDULED' AND f."scheduledAt"<=at_time AND f."archivedAt" IS NULL)) ORDER BY l.id LOOP
+  SELECT * INTO lead_row FROM project_leads.leads WHERE id=item.id AND "archivedAt" IS NULL FOR UPDATE;
+  IF NOT FOUND OR EXISTS(SELECT 1 FROM project_leads.stage_definitions WHERE id=lead_row."stageId" AND key='handed_over') OR EXISTS(SELECT 1 FROM project_leads.handovers WHERE "leadId"=item.id AND "completedAt" IS NOT NULL AND "archivedAt" IS NULL) THEN CONTINUE; END IF;
+  FOR q IN SELECT * FROM project_leads.quotes WHERE "leadId"=item.id AND status='SENT' AND "validityDate"<today AND "archivedAt" IS NULL ORDER BY id FOR UPDATE LOOP
+   UPDATE project_leads.quotes SET status='EXPIRED',version=version+1,"updatedAt"=at_time WHERE id=q.id;
+   UPDATE project_leads.leads SET version=version+1,"updatedAt"=at_time WHERE id=item.id;
+   UPDATE project_leads.quote_follow_ups SET status='CANCELLED',version=version+1,"updatedAt"=at_time WHERE "quoteId"=q.id AND status='SCHEDULED' AND "archivedAt" IS NULL;
+   PERFORM project_leads.client_audit(NULL,'quote.expired','quote',q.id,jsonb_build_object('processedAt',at_time,'validityCutoff',today));
+   expired:=expired+1;
+  END LOOP;
+  FOR followup IN SELECT f.* FROM project_leads.quote_follow_ups f JOIN project_leads.quotes x ON x.id=f."quoteId" WHERE f."leadId"=item.id AND f.status='SCHEDULED' AND f."scheduledAt"<=at_time AND f."archivedAt" IS NULL AND x.status='SENT' AND x."archivedAt" IS NULL ORDER BY f.id FOR UPDATE OF f LOOP
+   IF EXISTS(SELECT 1 FROM project_leads.audit_logs WHERE "entityType"='quote_follow_up' AND "entityId"=followup.id AND action='quote.followup.reminded' AND "archivedAt" IS NULL) THEN CONTINUE; END IF;
+   SELECT * INTO q FROM project_leads.quotes WHERE id=followup."quoteId";actor:=coalesce(followup."assignedToId",q."sentById");
+   IF actor IS NULL THEN CONTINUE; END IF;
+   UPDATE project_leads.quote_follow_ups SET version=version+1,"updatedAt"=at_time WHERE id=followup.id;
+   INSERT INTO project_leads.posts(id,"leadId","authorId",kind,body,"updatedAt") VALUES(gen_random_uuid(),item.id,actor,'SYSTEM','Scheduled follow-up due for quotation '||q."quoteNo"||'-R'||q.revision||'.',at_time);
+   PERFORM project_leads.client_audit(NULL,'quote.followup.reminded','quote_follow_up',followup.id,jsonb_build_object('processedAt',at_time,'quoteId',q.id));
+   reminders:=reminders+1;
+  END LOOP;
+ END LOOP;
+ RETURN jsonb_build_object('expired',expired,'reminders',reminders);
+END $pl$;
+
+REVOKE ALL ON FUNCTION project_leads.quote_prepare_issue(uuid,uuid,uuid,integer,integer,uuid),project_leads.quote_commit_issue(uuid,uuid,uuid,integer,integer,uuid,jsonb,jsonb),project_leads.quote_issued_object(uuid,uuid,text),project_leads.quote_run_due(timestamptz) FROM PUBLIC,anon,authenticated,service_role;
 COMMIT;

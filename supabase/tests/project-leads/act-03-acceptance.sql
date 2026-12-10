@@ -97,6 +97,36 @@ BEGIN
  IF r->'quote'->>'status'<>'ACCEPTED' OR r->'lead'->'stage'->>'key'<>'po_received' OR r->'quote'->'customerSnapshot' IS DISTINCT FROM old_content THEN RAISE EXCEPTION 'Decision or original content mismatch'; END IF;
 END $pl$;
 RESET ROLE;
+-- Test the private lifecycle contract with disposable metadata. Actual storage/mailbox
+-- byte verification is separate; no email or object is created by this SQL fixture.
+INSERT INTO project_leads.contacts(id,"clientId",name,email,"updatedAt") VALUES('a0300000-0000-4000-8000-000000000010','50000000-0000-4000-8000-000000000001','Disposable Quote Contact','quotes@example.test',now());
+SELECT set_config('fixture.uid','30000000-0000-4000-8000-000000000001',true);
+DO $pl$
+DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; k uuid:='87000000-0000-4000-8000-000000000002'; contact_id uuid:='a0300000-0000-4000-8000-000000000010';
+ q uuid; old_id uuid; r jsonb; v integer; reference text; f jsonb; receipt jsonb; n jsonb; ts timestamptz;
+BEGIN
+ r:=public.project_leads_quotes_v1(w,k);q:=(r->'items'->0->>'id')::uuid;old_id:=(r->'items'->1->>'id')::uuid;
+ v:=(r->'lead'->>'version')::integer;
+ BEGIN PERFORM project_leads.quote_prepare_issue(w,k,q,v,1,contact_id); RAISE EXCEPTION 'Missing approval accepted'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+ r:=public.project_leads_quote_write_v1(w,k,v,'request_approval',q,1,'{}');
+ r:=public.project_leads_quote_write_v1(w,k,v+1,'approve',q,2,'{}');v:=v+2;
+ r:=project_leads.quote_prepare_issue(w,k,q,v,3,contact_id);reference:=r->'quote'->>'quoteNo'||'-R'||r->'quote'->>'revision';
+ f:=jsonb_build_array(jsonb_build_object('filename',reference||'.pdf','mimeType','application/pdf','storageKey','quote/'||q||'/'||gen_random_uuid(),'sizeBytes',100,'checksum',repeat('a',64)),jsonb_build_object('filename',reference||'.docx','mimeType','application/vnd.openxmlformats-officedocument.wordprocessingml.document','storageKey','quote/'||q||'/'||gen_random_uuid(),'sizeBytes',200,'checksum',repeat('b',64)));
+ receipt:=jsonb_build_object('delivery','CAPTURED_BY_DISPOSABLE_MAILBOX','recipient','quotes@example.test','messageId','disposable-sql-fixture','filename',reference||'.pdf','checksum',repeat('c',64));
+ BEGIN PERFORM project_leads.quote_commit_issue(w,k,q,v,3,contact_id,f,receipt); RAISE EXCEPTION 'Mismatched delivery checksum accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ IF EXISTS(SELECT 1 FROM project_leads.attachments WHERE "ownerType"='quote' AND "ownerId"=q) THEN RAISE EXCEPTION 'Failed issuance retained records'; END IF;
+ receipt:=receipt||jsonb_build_object('checksum',repeat('a',64));
+ r:=project_leads.quote_commit_issue(w,k,q,v,3,contact_id,f,receipt);
+ IF r->'quote'->>'status'<>'SENT' OR (SELECT status FROM project_leads.quotes WHERE id=old_id)<>'SUPERSEDED' OR (SELECT count(*) FROM project_leads.quote_follow_ups WHERE "quoteId"=q AND status='SCHEDULED')<>3 THEN RAISE EXCEPTION 'Issue lifecycle failed'; END IF;
+ IF project_leads.quote_issued_object(w,q,'pdf')->>'checksum'<>repeat('a',64) OR project_leads.quote_issued_object(w,q,'docx')->>'checksum'<>repeat('b',64) THEN RAISE EXCEPTION 'Original issued file selection failed'; END IF;
+ SELECT "sentAt" INTO ts FROM project_leads.quotes WHERE id=q;
+ n:=project_leads.quote_run_due(ts+interval '4 days');IF n->>'reminders'<>'1' THEN RAISE EXCEPTION 'Follow-up due processing: %',n; END IF;
+ n:=project_leads.quote_run_due(ts+interval '4 days');IF n->>'reminders'<>'0' THEN RAISE EXCEPTION 'Reminder duplicate'; END IF;
+ n:=project_leads.quote_run_due(ts+interval '40 days');IF n->>'expired'<>'1' OR EXISTS(SELECT 1 FROM project_leads.quote_follow_ups WHERE "quoteId"=q AND status='SCHEDULED') THEN RAISE EXCEPTION 'Expiry processing: %',n; END IF;
+ IF project_leads.quote_issued_object(w,q,'pdf')->>'checksum'<>repeat('a',64) THEN RAISE EXCEPTION 'Expired issued file lost'; END IF;
+ IF has_function_privilege('authenticated','project_leads.quote_commit_issue(uuid,uuid,uuid,integer,integer,uuid,jsonb,jsonb)','EXECUTE') OR has_function_privilege('authenticated','project_leads.quote_run_due(timestamptz)','EXECUTE') THEN RAISE EXCEPTION 'Private processor exposed'; END IF;
+END $pl$;
 ROLLBACK;
+SELECT 'PROJECT_LEADS_ACT_03_PRIVATE_ISSUE_CONTRACT_PASS';
 SELECT 'PROJECT_LEADS_ACT_03_DRAFT_CONTRACT_PASS';
 SELECT 'PROJECT_LEADS_ACT_03_APPROVAL_REVISION_DECISION_PASS';
