@@ -4,10 +4,10 @@
  * No standalone auth, browser persistence, synthetic documents or writes.
  */
 import {isTradeLinkBoard,tradeLinkSetupStatus} from './tradelink-board-items.js';
-import {renderTradeLinkActivity} from './tradelink-activity.js';
+import {renderTradeLinkActivity} from './tradelink-activity.js?v=cp-tl-use-time-01-20261210';
 import {renderTradeLinkFinancePreview} from './tradelink-finance.js';
 import {renderTradeLinkWorkflowReference} from './tradelink-workflow-reference.js';
-import {renderTradeLinkAnalytics} from './tradelink-analytics.js';
+import {renderTradeLinkAnalytics} from './tradelink-analytics.js?v=cp-tl-use-time-01-20261210';
 import {renderTradeLinkDraftWorkspace,renderTradeLinkDocumentRepository,
  initialTradeLinkDraftView,tradeLinkDraftEditHref} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-use-time-01-react-01-20261210';
 import {TL03_DOMAIN_READS_ENABLED,TL03_DOMAIN_WRITES_ENABLED} from './tradelink-domain-client.js?v=cp-tl-account-approval-01-20261202-01';
