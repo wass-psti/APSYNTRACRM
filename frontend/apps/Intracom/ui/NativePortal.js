@@ -1396,12 +1396,7 @@ export function NativePortal({
           if (!active()) return;
         }
         if (value.personalState?.isUnread) {
-          await mutate(
-            "mark-read",
-            {},
-            value.thread,
-            { keepPage: true },
-          );
+          await mutate("mark-read", {}, value.thread, { keepPage: true });
           if (!active()) return;
           value = await repository.loadThread(notification.threadId);
           if (!active()) return;
