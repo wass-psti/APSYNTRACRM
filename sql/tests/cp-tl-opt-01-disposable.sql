@@ -382,9 +382,9 @@ DECLARE
 BEGIN
  IF private.tl03_can_view_documents(board) IS DISTINCT FROM TRUE
   OR private.tl03_can_manage(board) IS DISTINCT FROM FALSE
-  OR private.tl03_can_create_draft(board) IS DISTINCT FROM FALSE
+  OR private.tl03_can_create_draft(board) IS DISTINCT FROM TRUE
   OR private.tl03_can_review(board) IS DISTINCT FROM TRUE THEN
-  RAISE EXCEPTION 'Shared viewer fixture does not represent a non-manager, non-creator TradeLink user';
+  RAISE EXCEPTION 'Shared viewer must be a non-manager TradeLink User with no owned or assigned documents';
  END IF;
 
  SELECT lower(email) INTO viewer_email FROM auth.users WHERE id=auth.uid();
@@ -393,8 +393,10 @@ BEGIN
   WHERE d.board_id=board
    AND (
     d.created_by=auth.uid()
-    OR lower(coalesce(d.content->>'verifiedByEmail',''))=viewer_email
-    OR lower(coalesce(d.content->>'approvedByEmail',''))=viewer_email
+    OR viewer_email IN (
+     private.tl03_review_assignee(d.document_type,d.content,'primary'),
+     private.tl03_review_assignee(d.document_type,d.content,'secondary')
+    )
    )
  ) THEN
   RAISE EXCEPTION 'Shared viewer unexpectedly created or received an assigned document';
