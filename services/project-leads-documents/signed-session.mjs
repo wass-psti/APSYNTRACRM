@@ -44,6 +44,11 @@ export function createSignedDocumentDatabase(sql,claims,workspace,{ownerType="li
    throw error;
   }
  }
+ if(ownerType==="pre_bid")return {
+  scope:(owner,writing)=>transaction(tx=>tx`SELECT project_leads.tender_document_context(${workspace}::uuid,${owner}::uuid,${writing}::boolean,${revision}::integer) AS receipt`),
+  commit:p=>transaction(tx=>tx`SELECT project_leads.commit_tender_document(${workspace}::uuid,${p.owner}::uuid,${p.expectedVersion}::integer,${p.filename}::text,${p.mimeType}::text,${p.sizeBytes}::bigint,${p.checksum}::text,${p.storageKey}::text,${p.extracted??null}::text) AS receipt`),
+  object:(owner,attachment,preview)=>transaction(tx=>tx`SELECT project_leads.tender_document_object(${workspace}::uuid,${owner}::uuid,${attachment}::uuid,${preview}::boolean) AS receipt`)
+ };
  if(ownerType==="quote")return {
   object:(owner,format)=>transaction(tx=>tx`SELECT project_leads.quote_issued_object(${workspace}::uuid,${owner}::uuid,${format}::text) AS receipt`),
   issue:(owner,input,stage)=>transaction(async tx=>{

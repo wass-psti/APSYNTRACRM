@@ -37,7 +37,7 @@ function clientId(value) {
 // It is supplied only by a trusted server, never constructed from a request actor header.
 // There is deliberately no production listener or client-side commit endpoint in this candidate.
 export function createClientDocumentGateway({ database, scanner, storage, extractText, reconcile, journal = null, ownerType = "library_client" }) {
-  if (!["library_client","rfq"].includes(ownerType)) throw new TypeError("Invalid document owner type.");
+  if (!["library_client","rfq","pre_bid"].includes(ownerType)) throw new TypeError("Invalid document owner type.");
   if (!journal && typeof reconcile !== "function") throw new TypeError("A private reconciliation sink is required.");
   async function report(key, reason) {
     if (journal) await journal.report({ key, reason });
@@ -58,6 +58,7 @@ export function createClientDocumentGateway({ database, scanner, storage, extrac
         throw new BadRequestException("Invalid category or document version.");
       }
       const document = validateDocument(file);
+      if(ownerType==='pre_bid'&&(category!=='OTHER'||document.bytes.length<12||!['application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'].includes(document.mimeType)))throw new BadRequestException('Select PDF, DOCX or XLSX.');
       await database.scope(id, true);
       await scanner.scan(document.bytes);
       const extracted = await extractText(document.bytes, document.mimeType);

@@ -416,4 +416,91 @@ BEGIN
 END $pl$;
 
 REVOKE ALL ON FUNCTION project_leads.quote_prepare_issue(uuid,uuid,uuid,integer,integer,uuid),project_leads.quote_commit_issue(uuid,uuid,uuid,integer,integer,uuid,jsonb,jsonb),project_leads.quote_issued_object(uuid,uuid,text),project_leads.quote_run_due(timestamptz) FROM PUBLIC,anon,authenticated,service_role;
+
+-- FR-G9: existing pre_bid_submissions and original pre_bid attachment owner.
+CREATE FUNCTION project_leads.tender_record(t project_leads.pre_bid_submissions) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $pl$
+ SELECT jsonb_build_object('id',t.id,'leadId',t."leadId",'version',t.version,'deadline',t.deadline,'status',t.status,'bidBondStatus',t."bidBondStatus",'notes',t.notes,'submittedAt',t."submittedAt",'overdue',t.status='PREPARING' AND coalesce(t.deadline<statement_timestamp(),false),
+ 'documents',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',a.id,'fileId',f.id,'filename',f."originalName",'mimeType',f."mimeType",'sizeBytes',f."sizeBytes",'checksum',f.checksum,'scannedAt',f."scannedAt",'fileVersion',a."fileVersion",'current',f.id IS NOT DISTINCT FROM t."documentFileId") ORDER BY a."fileVersion" DESC,a.id),'[]'::jsonb)
+ FROM project_leads.attachments a JOIN project_leads.stored_files f ON f.id=a."fileId" WHERE a."ownerType"='pre_bid' AND a."ownerId"=t.id AND a.kind='OTHER' AND a."archivedAt" IS NULL AND f."archivedAt" IS NULL AND f.status='READY' AND f."scannedAt" IS NOT NULL))
+$pl$;
+CREATE FUNCTION project_leads.read_tenders(w uuid,k uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $pl$
+DECLARE c jsonb:=project_leads.signed_context(w);
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM project_leads.leads WHERE id=k AND "archivedAt" IS NULL) THEN RAISE EXCEPTION 'Lead unavailable' USING ERRCODE='PT404'; END IF;
+ RETURN c||jsonb_build_object('contract','project-leads-tenders-v1','leadId',k,'items',(SELECT coalesce(jsonb_agg(project_leads.tender_record(t) ORDER BY t.deadline NULLS LAST,t."createdAt" DESC,t.id),'[]'::jsonb) FROM project_leads.pre_bid_submissions t WHERE t."leadId"=k AND t."archivedAt" IS NULL));
+END $pl$;
+CREATE FUNCTION project_leads.write_tender(w uuid,k uuid,tid uuid,expected integer,f jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $pl$
+DECLARE c jsonb:=project_leads.require_lead_write(w); actor uuid:=(c->'actor'->>'id')::uuid; t project_leads.pre_bid_submissions%ROWTYPE;
+ due timestamptz; submitted timestamptz; state project_leads.pre_bid_status; bond text; notes text; stamp timestamptz:=clock_timestamp();
+BEGIN
+ IF f IS NULL OR jsonb_typeof(f)<>'object' OR f-ARRAY['deadline','submittedAt','status','bidBondStatus','notes']<>'{}'::jsonb OR EXISTS(SELECT 1 FROM jsonb_each(f) e WHERE jsonb_typeof(e.value) NOT IN ('string','null')) OR coalesce(f->>'status','') NOT IN ('PREPARING','SUBMITTED','WON','LOST') OR length(coalesce(f->>'bidBondStatus',''))>40 OR length(coalesce(f->>'notes',''))>10000 THEN RAISE EXCEPTION 'Invalid tender fields' USING ERRCODE='22023'; END IF;
+ IF (tid IS NULL AND expected IS NOT NULL) OR (tid IS NOT NULL AND (expected IS NULL OR expected<1)) THEN RAISE EXCEPTION 'Invalid tender version' USING ERRCODE='22023'; END IF;
+ PERFORM 1 FROM project_leads.leads WHERE id=k AND "archivedAt" IS NULL FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Lead unavailable' USING ERRCODE='PT404'; END IF;
+ IF tid IS NOT NULL THEN
+  SELECT * INTO t FROM project_leads.pre_bid_submissions WHERE id=tid AND "leadId"=k AND "archivedAt" IS NULL FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Tender unavailable' USING ERRCODE='PT404'; END IF;
+  IF t.version<>expected THEN RAISE EXCEPTION 'Tender changed' USING ERRCODE='PT409'; END IF;
+ END IF;
+ due:=nullif(f->>'deadline','')::timestamptz;
+ submitted:=CASE WHEN f?'submittedAt' THEN nullif(f->>'submittedAt','')::timestamptz ELSE t."submittedAt" END;
+ state:=(f->>'status')::project_leads.pre_bid_status; bond:=nullif(btrim(f->>'bidBondStatus'),''); notes:=f->>'notes';
+ IF state<>'PREPARING' AND submitted IS NULL THEN RAISE EXCEPTION 'Record actual submission time' USING ERRCODE='22023'; END IF;
+ IF tid IS NULL THEN
+  INSERT INTO project_leads.pre_bid_submissions(id,"leadId",deadline,status,"bidBondStatus",notes,"submittedAt","createdById","updatedById","updatedAt") VALUES(gen_random_uuid(),k,due,state,bond,notes,submitted,actor,actor,stamp) RETURNING * INTO t;
+ ELSE
+  UPDATE project_leads.pre_bid_submissions SET deadline=due,status=state,"bidBondStatus"=bond,notes=write_tender.notes,"submittedAt"=submitted,version=version+1,"updatedById"=actor,"updatedAt"=stamp WHERE id=tid RETURNING * INTO t;
+ END IF;
+ PERFORM project_leads.client_audit(actor,CASE WHEN tid IS NULL THEN 'tender.created' ELSE 'tender.updated' END,'pre_bid',t.id,jsonb_build_object('leadId',k,'status',state,'deadline',due,'bidBondStatus',bond,'submittedAt',submitted));
+ RETURN c||jsonb_build_object('contract','project-leads-tender-write-v1','leadId',k,'tender',project_leads.tender_record(t));
+END $pl$;
+CREATE FUNCTION public.project_leads_tenders_v1(p_workspace_id uuid,p_lead_id uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $pl$ SELECT project_leads.read_tenders(p_workspace_id,p_lead_id) $pl$;
+CREATE FUNCTION public.project_leads_tender_write_v1(p_workspace_id uuid,p_lead_id uuid,p_id uuid,p_expected_version integer,p_fields jsonb) RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $pl$ SELECT project_leads.write_tender(p_workspace_id,p_lead_id,p_id,p_expected_version,p_fields) $pl$;
+REVOKE ALL ON FUNCTION project_leads.tender_record(project_leads.pre_bid_submissions),project_leads.read_tenders(uuid,uuid),project_leads.write_tender(uuid,uuid,uuid,integer,jsonb),public.project_leads_tenders_v1(uuid,uuid),public.project_leads_tender_write_v1(uuid,uuid,uuid,integer,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION project_leads.read_tenders(uuid,uuid),project_leads.write_tender(uuid,uuid,uuid,integer,jsonb),public.project_leads_tenders_v1(uuid,uuid),public.project_leads_tender_write_v1(uuid,uuid,uuid,integer,jsonb) TO authenticated;
+
+-- Reuse the existing trusted document processor and retain every prior version.
+CREATE FUNCTION project_leads.tender_document_context(w uuid,k uuid,writing boolean,expected integer) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $pl$
+DECLARE c jsonb:=project_leads.signed_context(w); t project_leads.pre_bid_submissions%ROWTYPE;
+BEGIN
+ IF writing THEN c:=project_leads.require_lead_write(w); END IF;
+ SELECT b.* INTO t FROM project_leads.pre_bid_submissions b JOIN project_leads.leads l ON l.id=b."leadId" WHERE b.id=k AND b."archivedAt" IS NULL AND l."archivedAt" IS NULL;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Tender unavailable' USING ERRCODE='PT404'; END IF;
+ IF writing AND expected IS DISTINCT FROM t.version THEN RAISE EXCEPTION 'Tender changed' USING ERRCODE='PT409'; END IF;
+ RETURN c;
+END $pl$;
+CREATE FUNCTION project_leads.commit_tender_document(w uuid,k uuid,expected integer,filename text,mime text,bytes bigint,checksum_value text,storage_key text,extracted text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $pl$
+DECLARE c jsonb:=project_leads.tender_document_context(w,k,true,expected); actor uuid:=(c->'actor'->>'id')::uuid; t project_leads.pre_bid_submissions%ROWTYPE;
+ file_id uuid:=gen_random_uuid(); attachment_id uuid:=gen_random_uuid(); latest integer; stamp timestamptz:=clock_timestamp();
+BEGIN
+ IF filename IS NULL OR filename<>btrim(filename) OR length(filename) NOT BETWEEN 1 AND 255 OR filename~'[[:cntrl:]]' OR strpos(filename,'/')>0 OR strpos(filename,chr(92))>0
+ OR mime IS NULL OR NOT ((mime='application/pdf' AND filename~*'\.pdf$') OR (mime='application/vnd.openxmlformats-officedocument.wordprocessingml.document' AND filename~*'\.docx$') OR (mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' AND filename~*'\.xlsx$'))
+ OR bytes IS NULL OR bytes NOT BETWEEN 12 AND 5242880 OR checksum_value IS NULL OR checksum_value!~'^[0-9a-f]{64}$' OR storage_key IS NULL OR storage_key!~('^pre_bid/'||k::text||'/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$') OR length(extracted)>200000 THEN RAISE EXCEPTION 'Invalid tender document' USING ERRCODE='22023'; END IF;
+ PERFORM 1 FROM project_leads.leads l JOIN project_leads.pre_bid_submissions b ON b."leadId"=l.id WHERE b.id=k AND l."archivedAt" IS NULL FOR SHARE OF l;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Tender lead unavailable' USING ERRCODE='PT404'; END IF;
+ SELECT * INTO t FROM project_leads.pre_bid_submissions WHERE id=k AND "archivedAt" IS NULL FOR UPDATE;
+ IF NOT FOUND OR t.version IS DISTINCT FROM expected THEN RAISE EXCEPTION 'Tender changed' USING ERRCODE='PT409'; END IF;
+ SELECT coalesce(max("fileVersion"),0)+1 INTO latest FROM project_leads.attachments WHERE "ownerType"='pre_bid' AND "ownerId"=k AND kind='OTHER';
+ INSERT INTO project_leads.stored_files(id,"storageKey","originalName","mimeType","sizeBytes",checksum,"extractedText",status,"scannedAt","uploadedById","createdById","updatedById","updatedAt") VALUES(file_id,storage_key,filename,mime,bytes,checksum_value,extracted,'READY',stamp,actor,actor,actor,stamp);
+ INSERT INTO project_leads.attachments(id,"ownerType","ownerId","fileId",kind,"fileVersion","uploadedById","createdById","updatedById","updatedAt") VALUES(attachment_id,'pre_bid',k,file_id,'OTHER',latest,actor,actor,actor,stamp);
+ UPDATE project_leads.pre_bid_submissions SET "documentFileId"=file_id,version=version+1,"updatedAt"=stamp,"updatedById"=actor WHERE id=k RETURNING * INTO t;
+ PERFORM project_leads.client_audit(actor,'tender.document.uploaded','pre_bid',k,jsonb_build_object('attachmentId',attachment_id,'fileId',file_id,'fileVersion',latest,'checksum',checksum_value));
+ RETURN c||jsonb_build_object('contract','project-leads-tender-document-commit-v1','tenderId',k,'tender',project_leads.tender_record(t));
+END $pl$;
+CREATE FUNCTION project_leads.tender_document_object(w uuid,k uuid,attachment_id uuid,preview boolean) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $pl$
+DECLARE c jsonb:=project_leads.tender_document_context(w,k,false,NULL); f record;
+BEGIN
+ SELECT sf."storageKey",sf."originalName",sf."mimeType" INTO f FROM project_leads.attachments a JOIN project_leads.stored_files sf ON sf.id=a."fileId" WHERE a.id=attachment_id AND a."ownerType"='pre_bid' AND a."ownerId"=k AND a.kind='OTHER' AND a."archivedAt" IS NULL AND sf.status='READY' AND sf."archivedAt" IS NULL AND sf."scannedAt" IS NOT NULL;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Tender document unavailable' USING ERRCODE='PT404'; END IF;
+ IF preview IS DISTINCT FROM false THEN RAISE EXCEPTION 'Select download' USING ERRCODE='22023'; END IF;
+ RETURN c||jsonb_build_object('storageKey',f."storageKey",'filename',f."originalName",'mimeType',f."mimeType");
+END $pl$;
+REVOKE ALL ON FUNCTION project_leads.tender_document_context(uuid,uuid,boolean,integer),project_leads.commit_tender_document(uuid,uuid,integer,text,text,bigint,text,text,text),project_leads.tender_document_object(uuid,uuid,uuid,boolean) FROM PUBLIC,anon,authenticated,service_role;
+
 COMMIT;
