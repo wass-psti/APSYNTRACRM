@@ -307,6 +307,19 @@ try{
  const priceResult=await catalogWrite(sales,"supplierProduct.save",{productId,lastPrice:"95",currencyCode:"PHP"},supplierId,1);assert.equal(priceResult.status,200,JSON.stringify(priceResult.data));
  const catalogPage=await browser.newPage({viewport:{width:1440,height:900}});catalogPage.on("pageerror",e=>errors.push(e.message));
  await catalogPage.goto(url);await catalogPage.waitForFunction(()=>window.plBoqFixtureReady===true);await catalogPage.evaluate(a=>window.plBoqFixture.open(a),admin);
+ const homeBefore=psql("select md5(concat((select jsonb_agg(to_jsonb(x) order by id) from project_leads.leads x),(select jsonb_agg(to_jsonb(x) order by id) from project_leads.clients x),(select jsonb_agg(to_jsonb(x) order by id) from project_leads.audit_logs x)))");
+ const homeLeads=await rpc(admin,"project_leads_registry_v1",{p_workspace_id:workspace,p_limit:25});
+ const homeClients=await rpc(admin,"project_leads_clients_v1",{p_workspace_id:workspace,p_limit:25});
+ assert.equal(homeLeads.status,200);assert.equal(homeClients.status,200);
+ await catalogPage.getByRole("navigation",{name:"Registry views"}).getByRole("button",{name:"Home",exact:true}).click();
+ const home=catalogPage.getByRole("region",{name:"Project Leads home",exact:true});
+ await home.getByRole("region",{name:"Home workspace summary"}).waitFor();
+ assert.deepEqual(await home.locator(".pl-kpi-value").allTextContents(),[homeLeads.data.items.length,homeLeads.data.items.filter(row=>row.stage?.key==="engineering").length,homeLeads.data.items.filter(row=>row.stage?.key==="quoted").length,homeLeads.data.items.filter(row=>row.stage?.key==="stuck").length,homeClients.data.items.length].map(String));
+ for(const width of [390,768,1440]){await catalogPage.setViewportSize({width,height:844});assert.ok(await home.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"Home overflow "+width);}
+ await home.getByRole("button",{name:"Refresh home",exact:true}).click();
+ await home.getByRole("region",{name:"Home workspace summary"}).waitFor();
+ assert.equal(psql("select md5(concat((select jsonb_agg(to_jsonb(x) order by id) from project_leads.leads x),(select jsonb_agg(to_jsonb(x) order by id) from project_leads.clients x),(select jsonb_agg(to_jsonb(x) order by id) from project_leads.audit_logs x)))"),homeBefore);
+ console.log("PROJECT_LEADS_HOME_SIGNED_PASS",JSON.stringify({leads:homeLeads.data.items.length,clients:homeClients.data.items.length,viewports:3}));
  await catalogPage.getByRole("button",{name:"Product catalog",exact:true}).click();
  const catalogWorkspace=catalogPage.getByRole("region",{name:"Product catalog workspace"});
  await catalogWorkspace.getByText("SIGNED-PLC",{exact:true}).waitFor();
