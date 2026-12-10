@@ -259,13 +259,17 @@ export function fuelTrackV3ApplicationView({
   }):null;
  const signedRequestsModel=view==='requests'&&signed?
   modelFuelTrackSignedRequests(signed,requestsFilters):null;
+ const newRequestModel=view==='new-request'?{
+  enabled:!!signed,busy:backend?.busy===true,message:backend?.message||'',
+  receiptHref:signed?.role==='Admin'?fuelTrackHref('lightfuels'):null
+ }:null;
  const screen={
   available:true,section:view,actorName:String(actorName||'Member'),modeLabel,
   backendBusy:backend?.busy===true,
   preflightBusy:backend?.preflightBusy===true,preflight:backend?.preflight||null,
   tabs,contentHtml,
   dashboardModel:model,signedSnapshot:signed,boardAnalyticsModel,signedAnalyticsModel,
-  signedRequestsModel,
+  signedRequestsModel,newRequestModel,
   analyticsView,analyticsRange,analyticsMetric,
   backendError:typeof backend?.error==='string'?backend.error:''
  };
