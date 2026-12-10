@@ -150,13 +150,14 @@ async function main() {
     token: actor.token,
   };
   const apiOrigin = new URL(apiUrl).origin;
+  const scriptNonce = randomBytes(18).toString("base64");
   const html = [
     "<!doctype html>",
     '<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
-    '<meta http-equiv="Content-Security-Policy" content="default-src &#39;self&#39;; script-src &#39;self&#39;; style-src &#39;self&#39; &#39;unsafe-inline&#39;; img-src &#39;self&#39; data: blob:; frame-src &#39;self&#39; blob:; connect-src &#39;self&#39; ' + apiOrigin + '; object-src &#39;none&#39;">',
+    '<meta http-equiv="Content-Security-Policy" content="default-src &#39;self&#39;; script-src &#39;self&#39; &#39;nonce-' + scriptNonce + '&#39;; style-src &#39;self&#39; &#39;unsafe-inline&#39;; img-src &#39;self&#39; data: blob:; frame-src &#39;self&#39; blob:; connect-src &#39;self&#39; ' + apiOrigin + '; object-src &#39;none&#39;">',
     '<link rel="stylesheet" href="/frontend/apps/Intracom/ui/portal.css">',
     "<title>INTRACOM Attachment Acceptance</title></head><body><main id=\"root\"></main>",
-    '<script type="module">',
+    '<script type="module" nonce="' + scriptNonce + '">',
     'import React from "react";',
     'import { createRoot } from "react-dom/client";',
     'import { AttachmentPanel } from "/frontend/apps/Intracom/ui/AttachmentPanel.js";',
