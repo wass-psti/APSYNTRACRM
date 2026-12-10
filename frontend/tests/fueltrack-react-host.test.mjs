@@ -291,7 +291,7 @@ test("the CRM route exposes all seven native React sections and preserves the co
   assert.match(app, /FUELTRACK_REACT_HOST_MARKUP/);
   assert.match(app, /syncFuelTrackReact/);
   assert.match(app, /screen:fuelTrackReactScreen/);
-  assert.match(app, /fueltrack-react-host\.js\?v=cp-ft-react-02a/);
+  assert.match(app, /fueltrack-react-host\.js\?v=cp-ft-react-03a/);
   assert.match(application, /modelFuelTrackSignedRequests/);
   assert.match(application, /signedRequestsModel/);
   assert.match(application, /newRequestModel/);

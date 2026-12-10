@@ -1,0 +1,41 @@
+name: CP-CRM Notifications 01A — Inbox presentation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "frontend/notification-inbox-ui.js"
+      - "frontend/tests/notification-inbox-ui.test.mjs"
+      - "frontend/monday-inspired-ui.js"
+      - "index.html"
+      - ".github/workflows/cp-crm-notifications-01a-ui.yml"
+  push:
+    branches:
+      - cp-crm-notifications-01a-inbox-ui-20261210b
+    paths:
+      - "frontend/notification-inbox-ui.js"
+      - "frontend/tests/notification-inbox-ui.test.mjs"
+      - "frontend/monday-inspired-ui.js"
+      - "index.html"
+      - ".github/workflows/cp-crm-notifications-01a-ui.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inbox-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check notification presentation syntax
+        run: |
+          node --check frontend/notification-inbox-ui.js
+          node --check frontend/monday-inspired-ui.js
+      - name: Test unified notification inbox presentation
+        run: node --test frontend/tests/notification-inbox-ui.test.mjs

@@ -84,6 +84,17 @@ test('approval cards show the verified request context needed for a decision',()
  assert.equal((html.match(/data-action="ft3-approve"/g)||[]).length,1);
  assert.equal((html.match(/data-action="ft3-reject"/g)||[]).length,1);
 });
+test('saving a decision shows a busy status and suppresses duplicate controls',()=>{
+ const snapshot={...base,pendingCount:1,pending:[{
+  id:'55555555-5555-4555-8555-555555555557',title:'G42 80H — Requester',
+  createdAt:'2026-11-10T16:50:14Z',revision:1
+ }]};
+ const html=renderFuelTrackApprovals({...args(snapshot),actionEnabled:false,busy:true});
+ assert.match(html,/Saving decision…/);
+ assert.doesNotMatch(html,/data-action="ft3-approve"|data-action="ft3-reject"/);
+ assert.doesNotMatch(html,/Review actions are unavailable until the signed decision contract is activated/);
+});
+
 test('malformed optional request context is rejected rather than rendered',()=>{
  const snapshot={...base,pendingCount:1,pending:[{
   id:'r1',title:'Request',createdAt:'2026-11-10T16:50:14Z',
