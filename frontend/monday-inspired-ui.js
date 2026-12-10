@@ -150,12 +150,12 @@ function updateNotificationBadge(snapshot) {
   const label = 'Notifications' + (unread ? ', ' + unread + ' unread' : '') +
     (pending ? ', ' + pending + ' need action' : '');
   for (const button of document.querySelectorAll('[data-aps-monday-notifications]')) {
-    let badge = button.querySelector('.aps-notify-badge');
+    let badge = button.querySelector('.tt-notify-badge');
     if (!unread) badge?.remove();
     else {
       if (!badge) {
         badge = document.createElement('span');
-        badge.className = 'aps-notify-badge';
+        badge.className = 'tt-notify-badge';
         badge.setAttribute('aria-hidden', 'true');
         button.append(badge);
       }
