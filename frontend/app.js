@@ -119,7 +119,7 @@ import {TRADELINK_BOARD_ID,tradeLinkSetupStatus,configureTradeLinkColumns,
  isTradeLinkBoard} from './tradelink-board-items.js';
 import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkApplicationRoute} from './tradelink-application-route.js';
 import {normalizeTradeLinkSection,renderTradeLinkApplication,filterTradeLinkRenderedRows,
- searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205';
+ searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-use-time-01-react-01-20261210';
 import {renderTradeLinkSavedDocumentOutput,mountTradeLinkSavedDocumentOutput,
  closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-account-approval-01-20261202-01';
 import {TradeLinkAttachmentClient,TL03_ATTACHMENTS_ENABLED}
@@ -132,12 +132,14 @@ import {TradeLinkDraftWorkspace,initialTradeLinkDraftView,resetTradeLinkDraftFor
  prepareTradeLinkDraftCommand,tradeLinkApprovalFreeDraftPreview,
  renderTradeLinkDraftLineItem,snapshotTradeLinkDraftLineItems,restoreTradeLinkPendingSave,updateTradeLinkDraftLocalAmounts,
  updateTradeLinkLineRowTotals,updateTradeLinkDraftInputCurrencyLabels,updateTradeLinkDraftLocalSummary,
- normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205';
+ normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-use-time-01-react-01-20261210';
 import {summarizeTradeLinkSubmitReadiness} from './tradelink-submit-readiness.js';
 import {TL03_DOMAIN_READS_ENABLED,TL03_ANALYTICS_ENABLED,TL03_WORKFLOW_SUBMIT_ENABLED,
  TL03_WORKFLOW_REVIEW_ENABLED,TL03_WORKFLOW_DECISION_ENABLED,
  TL03_WORKFLOW_OPERATIONAL_ENABLED,TL03_DUAL_REVIEW_ENABLED,
  tradeLinkBoardProjectionMatches,tradeLinkSavedDraftMatches} from './tradelink-native.js?v=cp-tl-account-approval-01-20261202-01';
+import {tradeLinkDateRangePreset} from './tradelink/time.js?v=cp-tl-use-time-01-20261210';
+import {syncTradeLinkReactHost} from './tradelink-react-host.js?v=cp-tl-use-time-01-react-01-20261210';
 import {runTradeLinkStageASignedReadOnly,renderTradeLinkStageAAcceptance,sanitizeTradeLinkStageAReport} from './tradelink-stage-a-signed-acceptance.js';
 import {runTradeLinkLocalSessionRevocation,renderTradeLinkSessionRevocation,renderTradeLinkSignedOutRevocationResult,sanitizeTradeLinkRevocationReport} from './tradelink-revoked-session-acceptance.js';
 import {runWs01B2SignedDiscovery,renderWs01B2SignedAcceptance,sanitizeWs01B2Report} from './workspace-b2-signed-acceptance.js';
@@ -338,20 +340,11 @@ const tradeLinkNativeSearchAdapter=createNativeSearchAdapter({
  id:'tradelink',name:'TradeLink',recordType:'Commercial document',
  read:async(query,{limit=20}={})=>{
   const bounded=Math.max(1,Math.min(20,Number.isInteger(limit)?limit:20));
-  try{
-   const page=await tradeLinkDraftWorkspace.searchPage({
-    filters:{query,documentType:'all',workflowState:'all',archiveMode:'active',
-     sortBy:'createdAt',sortDirection:'desc'},limit:bounded
-   });
-   return page.rows;
-  }catch(error){
-   if(error?.status!==403)throw error;
-  }
-  const rows=await tradeLinkDraftWorkspace.assignedDocuments(bounded);
-  const terms=String(query||'').toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  return rows.filter(row=>terms.every(term=>
-   [row.documentNumber,row.documentType,row.workflowState].some(value=>
-    String(value||'').toLocaleLowerCase().includes(term)))).slice(0,bounded);
+  const page=await tradeLinkDraftWorkspace.searchPage({
+   filters:{query,documentType:'all',workflowState:'all',archiveMode:'active',
+    sortBy:'createdAt',sortDirection:'desc'},limit:bounded
+  });
+  return page.rows;
  },
  getId:row=>row.documentId,
  getTitle:row=>row.documentNumber,
@@ -1247,6 +1240,7 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
  syncEmployeeEvaluation();
  const formsubmitReturn=mode==='register'&&new URLSearchParams(location.search).get('request_access')==='received';
  void syncTimeTrackerReact({container:null});
+  void syncTradeLinkReactHost({container:null});
   disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
   root.innerHTML=renderAuthMarkup({message,emailValue,notice:notice||(formsubmitReturn?
   'Returned from FormSubmit. If the provider confirmed success, the request was sent for administrator review. No account has been created.':''),mode,resetReady:mode==='reset'&&!!recoveryContext,invitationPending:pendingInvitation?.status==='ready'});
@@ -1745,6 +1739,7 @@ function shell(body){
   if(scrollPositions)restoreBoardGroupScroll(existing.querySelector('.main-content'),scrollPositions);
  }else{
   void syncTimeTrackerReact({container:null});
+  void syncTradeLinkReactHost({container:null});
    root.innerHTML=`<div class="shell">${sidebar()}<main class="main">
  <header class="topbar"><div class="breadcrumb"><span>Workspace</span><span>›</span><strong>${e(crumb)}</strong></div>
  <div class="top-actions"><button type="button" class="aps-global-search-trigger" data-global-search-open aria-haspopup="dialog" aria-expanded="false" aria-label="Search APSYNTRA CRM" hidden></button><span class="top-pill"><span class="online-dot"></span> Secure session</span><button type="button" class="aps-sync" data-action="platform-sync-verify" data-sync-state="connecting" aria-label="Checking synchronization status" title="Checking signed workspace updates"><span class="aps-sync-orbit" aria-hidden="true"></span><span class="aps-sync-caption">Connecting</span></button><a href="#/settings" class="avatar top-avatar" title="Account" aria-haspopup="menu" aria-expanded="false" data-account-menu-trigger data-account-name="${e(name())}" data-account-email="${e(state.context?.profile?.email||'')}" data-account-workspace="${e(workspaceName())}" data-account-teams="${state.adminVerified===true?'true':'false'}"><span data-avatar-initials aria-hidden="true">${e(initials(name()))}</span><img data-avatar-current alt="" hidden /></a></div></header>
@@ -1796,6 +1791,20 @@ function shell(body){
   }
  });
  const accountTrigger=shellElement?.querySelector('[data-account-menu-trigger]');
+ const tradeLinkApprovalHost=shellElement?.querySelector('[data-tradelink-react-approval-host]');
+ const tradeLinkPreview=state.tradeLinkDraft?.documentPreview;
+ void syncTradeLinkReactHost({
+  container:tradeLinkApprovalHost,auth,api:db,
+  userId:state.context?.user_id??'',workspaceId:state.context?.workspace_id??'',
+  props:{
+   documentId:tradeLinkApprovalHost?.dataset.documentId??'',
+   selectedRevision:Number(tradeLinkApprovalHost?.dataset.selectedRevision??0),
+   revisions:tradeLinkApprovalHost&&tradeLinkPreview?.documentId===tradeLinkApprovalHost.dataset.documentId?
+    tradeLinkPreview.revisions??[]:[],
+   canManage:tradeLinkApprovalHost?.dataset.canPrint==='true',
+   busy:tradeLinkApprovalHost?.dataset.busy==='true'
+  }
+ });
  if(accountTrigger){
   const organization=currentOrganizationalDepartment(state.context);
   const department=organization?(organization.name??'Unassigned'):'';
@@ -2479,6 +2488,7 @@ function renderAppOjtGate(){
  if(ojtGateMarkup===markup&&root.querySelector(':scope > .ojt-identity-gate'))return;
  ojtGateMarkup=markup;
  void syncTimeTrackerReact({container:null});
+  void syncTradeLinkReactHost({container:null});
   disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
   root.innerHTML=markup;
 }
@@ -4093,11 +4103,10 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
       render();
      }else await openTradeLinkDraft(selectedDraft);
     }else if(selectedDocument){
-     if(tradeLinkCanCreate()&&!state.tradeLinkDraft.rows.some(row=>row.documentId===selectedDocument)){
+     if(!state.tradeLinkDraft.rows.some(row=>row.documentId===selectedDocument)){
       try{
        const record=await tradeLinkDraftWorkspace.read(selectedDocument);
        if(!isCurrent()||!record||record.archived_at!==null||
-        (!state.boardManage&&record.created_by!==auth.userId)||
         record.board_item_id==null||record.document_number!==record.content?.documentNumber||
         record.document_type!==record.content?.documentType)throw new ApiError('TradeLink document is unavailable.',404);
        const recoveredRows=[...state.tradeLinkDraft.rows,{
@@ -4119,9 +4128,7 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
        throw error;
       }
      }
-     if(state.boardManage||state.tradeLinkDraft.rows.find(row=>row.documentId===selectedDocument)?.createdByActor===true)
-      await openTradeLinkDocument(selectedDocument);
-     else await openTradeLinkAssignedDocument(selectedDocument);
+     await openTradeLinkDocument(selectedDocument);
      if(pendingSelection)pendingNativeSearchSelection=null;
     }
    }
@@ -5160,8 +5167,7 @@ async function loadTradeLinkDrafts(seq=routeSerial,pageRequest=null){
    state.tradeLinkDraft={...state.tradeLinkDraft,...result,
     listFilters:filters,listPage:result.listPage??null,
     assignedOnly:false,sharedVisibility:documents,error:managementCheckError,
-    message:documents?(state.boardManage?'Showing all TradeLink documents in this workspace.':
-     'Showing documents available to the signed-in account.'):result.message,
+    message:documents?'Showing all TradeLink documents in this workspace.':result.message,
     documentPreview:null,busy:false};
    const target=state.tradeLinkDraft.editRequestId;
    if(target&&!state.tradeLinkDraft.selected&&tradeLinkDraftRoute()){
@@ -8103,6 +8109,7 @@ function renderBootstrapFailure(error){
  const denied=error?.status===403;
  const description=startupFailureDescription(error,startupRecoveryStage);
  void syncTimeTrackerReact({container:null});
+  void syncTradeLinkReactHost({container:null});
   disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
   root.innerHTML='<div class="access-denied" role="alert">'+
   '<div class="denied-panel">'+
@@ -10103,6 +10110,7 @@ async function action(name,button){
  case 'retry-startup':{
    if(startupBusy)break;
    void syncTimeTrackerReact({container:null});
+  void syncTradeLinkReactHost({container:null});
     disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
     root.innerHTML='<div class="access-denied" role="status">'+
      '<div class="denied-panel"><h1>Retrying verified startup…</h1>'+
@@ -11173,17 +11181,10 @@ async function action(name,button){
   const end=panel?.querySelector('[data-tl-updated-end]');
   if(!start||!end)break;
   if(name==='tradelink-documents-date'){
-   const today=new Date();
-   const utcToday=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate()));
-   const fmt=date=>date.toISOString().slice(0,10);
-   const range=button.dataset.range;
-   const from=new Date(utcToday);
-   if(range==='week')from.setUTCDate(utcToday.getUTCDate()-((utcToday.getUTCDay()+6)%7));
-   else if(range==='month')from.setUTCDate(1);
-   else if(range==='30')from.setUTCDate(utcToday.getUTCDate()-29);
-   else if(range!=='today'&&range!=='clear')break;
-   start.value=range==='clear'?'':fmt(from);
-   end.value=range==='clear'?'':fmt(utcToday);
+   const dates=tradeLinkDateRangePreset(button.dataset.range);
+   if(!dates)break;
+   start.value=dates.from;
+   end.value=dates.to;
    state.tradeLinkDraft.listFilters=normalizeTradeLinkDraftListFilters({
     ...state.tradeLinkDraft.listFilters,updatedFrom:start.value,updatedTo:end.value
    });

@@ -3,14 +3,12 @@
  * they need a separate authorized domain API and must never be inferred from board events.
  */
 import {normalizeBoardActivity} from './board/presentation/activity-ui.js';
+import {formatTradeLinkTimestamp,TRADELINK_TIME_ZONE_LABEL} from './tradelink/time.js?v=cp-tl-use-time-01-20261210';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const TRADELINK_ACTIVITY_LIMIT=100;
-const tradeLinkActivityTimeFormatter=new Intl.DateTimeFormat('en-PH',{
- dateStyle:'medium',timeStyle:'short'
-});
 function formatTradeLinkActivityTime(value){
  if(!value)return 'Time unavailable';
- return tradeLinkActivityTimeFormatter.format(new Date(value));
+ return formatTradeLinkTimestamp(value);
 }
 function tradeLinkActivityInitials(value){
  const parts=String(value||'Recorded user').trim().split(/\s+/).filter(Boolean);
@@ -28,7 +26,7 @@ export function renderTradeLinkActivity({events=null,busy=false,error=''}={}){
    '<article class="tl-activity-card">'+
     '<div class="tl-activity-card-header">'+
      '<strong class="tl-activity-type">'+esc(row.eventType)+'</strong>'+
-     (row.createdAt?'<time class="tl-activity-time" datetime="'+esc(row.createdAt)+'">'+
+     (row.createdAt?'<time class="tl-activity-time" datetime="'+esc(row.createdAt)+'" title="'+esc(TRADELINK_TIME_ZONE_LABEL)+'">'+
       esc(formatTradeLinkActivityTime(row.createdAt))+'</time>':
       '<span class="tl-activity-time tl-activity-time-unavailable">Time unavailable</span>')+
     '</div>'+

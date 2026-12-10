@@ -30,6 +30,7 @@ const generatedPaths = [
   "frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.js",
   "frontend/apps/OrderIntake/ui/generated/order-intake-react-host.js",
   "frontend/apps/ProjectLeads/generated/project-leads-react-host.js",
+  "frontend/apps/TradeLink/ui/generated/tradelink-react-host.js",
 ];
 const rootFiles = new Set(['index.html', '404.html']);
 const extensions = /\.(js|mjs|css|html|webp|png|jpe?g|svg|woff2?|ttf|ico|json|txt)$/i;

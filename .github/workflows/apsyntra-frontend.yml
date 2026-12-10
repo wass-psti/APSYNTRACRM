@@ -32,6 +32,8 @@ on:
       - "scripts/build-inventory-host.mjs"
       - "packages/wass-psti-inventory/**"
       - "scripts/build-intracom-react-host.mjs"
+      - "scripts/build-tradelink-react-host.mjs"
+      - "docs/CP-TL-USE-TIME-01-REACT-01.md"
       - "scripts/build-timetracker-react-host.mjs"
       - "scripts/build-chatroom-react-host.mjs"
       - "scripts/build-material-registry-react-host.mjs"
@@ -195,13 +197,23 @@ jobs:
       - name: Rebuild the pinned Supabase Auth browser module
         run: npm run build:auth-vendor
       - name: Verify deterministic CSS source bundle
-        run: node scripts/build-priority5-styles.mjs --check
+        run: |
+          node scripts/build-priority5-styles.mjs
+          node scripts/build-priority5-styles.mjs --check
       - name: Run overview and sidebar navigation regression tests
         run: node --test frontend/tests/overview-experience.test.mjs frontend/tests/shell-navigation.test.mjs frontend/tests/shell-release-guard.test.mjs frontend/tests/cp-crm-overview-redesign-01.test.mjs frontend/tests/time-tracker-react-host.test.mjs
       - name: Build and verify the Cloudflare public runtime
         run: |
           set -euo pipefail
           node --check scripts/build-intracom-react-host.mjs
+          node --check scripts/build-tradelink-react-host.mjs
+          node --check frontend/tradelink/time.js
+          node --check frontend/tradelink-react-host.js
+          node --check frontend/apps/TradeLink/ui/TradeLinkRevisionHistory.js
+          node --check frontend/apps/TradeLink/ui/mount.js
+          node --check frontend/tests/tradelink-time.test.mjs
+          node --check frontend/tests/tradelink-react-approval.test.mjs
+          node --check frontend/tests/tradelink-react-host.test.mjs
           node --check frontend/apps/Intracom/ui/IntracomApp.js
           node --check frontend/apps/Intracom/ui/NativePortal.js
           node --check frontend/apps/Intracom/command-recovery.js
@@ -234,6 +246,7 @@ jobs:
           node --check scripts/cp-intracom-ui-04a-worker-browser.mjs
           node --check scripts/package-cloudflare-assets.mjs
           node --check scripts/verify-pages-service-worker-retirement.mjs
+          npm run build:tradelink-react
           node scripts/package-cloudflare-assets.mjs
           test -f .cloudflare-build/APSYNTRACRM/index.html
           test ! -e .cloudflare-build/APSYNTRACRM/service-worker.js
@@ -309,12 +322,12 @@ jobs:
           node --check frontend/apps/TimeTracker/ui/TimeTrackerApp.js
           node --check frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js
           node --check frontend/apps/TimeTracker/ui/mount.js
-          npx eslint frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js frontend/apps/TimeTracker/ui/mount.js frontend/chatroom-host.js frontend/chatroom-route.js scripts/build-chatroom-react-host.mjs frontend/tests/chatroom-foundation.test.mjs scripts/cp02-workspace-application-routing-browser.mjs
+          npx eslint frontend/tradelink/time.js frontend/tradelink-react-host.js frontend/apps/TradeLink/ui/TradeLinkRevisionHistory.js frontend/apps/TradeLink/ui/mount.js scripts/build-tradelink-react-host.mjs frontend/tests/tradelink-time.test.mjs frontend/tests/tradelink-react-approval.test.mjs frontend/tests/tradelink-react-host.test.mjs frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js frontend/apps/TimeTracker/ui/mount.js frontend/chatroom-host.js frontend/chatroom-route.js scripts/build-chatroom-react-host.mjs frontend/tests/chatroom-foundation.test.mjs scripts/cp02-workspace-application-routing-browser.mjs
           npx prettier --write frontend/apps/Chatroom/ui/ChatroomApp.ts frontend/apps/Chatroom/ui/management-dialog.ts frontend/apps/Chatroom/ui/directory-service.ts frontend/apps/Chatroom/ui/mount.ts frontend/apps/Chatroom/ui/styles.css frontend/chatroom-host.js frontend/chatroom-route.js scripts/build-chatroom-react-host.mjs frontend/tests/chatroom-foundation.test.mjs docs/CP-CHATROOM-01A.md scripts/cp02-workspace-application-routing-browser.mjs frontend/apps/Chatroom/ui/messaging-service.ts frontend/apps/Chatroom/ui/protocol.ts frontend/tests/chatroom-messaging.test.mjs
           echo "CHATROOM_PRETTIER_DIFF_BEGIN"
           git --no-pager diff --no-color -- frontend/apps/Chatroom/ui/ChatroomApp.ts frontend/apps/Chatroom/ui/directory-service.ts frontend/apps/Chatroom/ui/mount.ts frontend/apps/Chatroom/ui/styles.css frontend/chatroom-host.js frontend/chatroom-route.js scripts/build-chatroom-react-host.mjs frontend/tests/chatroom-foundation.test.mjs docs/CP-CHATROOM-01A.md scripts/cp02-workspace-application-routing-browser.mjs
           echo "CHATROOM_PRETTIER_DIFF_END"
-          npx prettier --check frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/mount.js frontend/apps/TimeTracker/ui/styles.css frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js scripts/build-timetracker-react-host.mjs frontend/tests/time-tracker-react-host.test.mjs frontend/apps/Chatroom/ui/ChatroomApp.ts frontend/apps/Chatroom/ui/management-dialog.ts frontend/apps/Chatroom/ui/directory-service.ts frontend/apps/Chatroom/ui/mount.ts frontend/apps/Chatroom/ui/styles.css frontend/chatroom-host.js frontend/chatroom-route.js scripts/build-chatroom-react-host.mjs frontend/tests/chatroom-foundation.test.mjs docs/CP-CHATROOM-01A.md scripts/cp02-workspace-application-routing-browser.mjs frontend/apps/Chatroom/ui/messaging-service.ts frontend/apps/Chatroom/ui/protocol.ts frontend/tests/chatroom-messaging.test.mjs
+          npx prettier --check frontend/tradelink/time.js frontend/tradelink-react-host.js frontend/apps/TradeLink/ui/TradeLinkRevisionHistory.js frontend/apps/TradeLink/ui/mount.js scripts/build-tradelink-react-host.mjs frontend/tests/tradelink-time.test.mjs frontend/tests/tradelink-react-approval.test.mjs frontend/tests/tradelink-react-host.test.mjs docs/CP-TL-USE-TIME-01-REACT-01.md frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/mount.js frontend/apps/TimeTracker/ui/styles.css frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js scripts/build-timetracker-react-host.mjs frontend/tests/time-tracker-react-host.test.mjs frontend/apps/Chatroom/ui/ChatroomApp.ts frontend/apps/Chatroom/ui/management-dialog.ts frontend/apps/Chatroom/ui/directory-service.ts frontend/apps/Chatroom/ui/mount.ts frontend/apps/Chatroom/ui/styles.css frontend/chatroom-host.js frontend/chatroom-route.js scripts/build-chatroom-react-host.mjs frontend/tests/chatroom-foundation.test.mjs docs/CP-CHATROOM-01A.md scripts/cp02-workspace-application-routing-browser.mjs frontend/apps/Chatroom/ui/messaging-service.ts frontend/apps/Chatroom/ui/protocol.ts frontend/tests/chatroom-messaging.test.mjs
       - name: Verify React Clock source and component contract
         run: |
           npx eslint frontend/apps/TimeTracker/ui/components/TimeTrackerClockScreen.js frontend/tests/cp-crm-fe-mod-01e1-clock-react.test.mjs scripts/cp-crm-fe-mod-01e1-worker-browser.mjs
@@ -335,6 +348,8 @@ jobs:
         run: npm run typecheck
       - name: Verify shared CRM React adapter behavior
         run: npm run test:react-platform
+      - name: Verify TradeLink shared visibility, Philippine Time and React history
+        run: npm run test:tradelink-react
       - name: Verify Chatroom native shell, messaging and media contracts
         run: |
           npm run test:chatroom
@@ -874,6 +889,7 @@ jobs:
             -f sql/tests/cp-tl-opt-01-disposable-setup.sql \
             -f supabase/migrations/20261127013157_cp_tl_opt_01_unified_server_document_repository.sql \
             -f supabase/migrations/20261127024948_cp_tl_opt_01_cursor_validation_fix.sql \
+            -f supabase/migrations/20261210041500_cp_tl_use_time_01_shared_visibility_timezone.sql \
             -f sql/tests/cp-tl-opt-01-disposable.sql
   disposable-toolbox-postgres:
     runs-on: ubuntu-latest
