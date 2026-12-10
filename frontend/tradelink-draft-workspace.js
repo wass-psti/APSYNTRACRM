@@ -1354,6 +1354,7 @@ export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='
  const label=(note?'Note ':'Item ')+String(index+1);
  const req=(physical||priced)?' required':'';
  const desc=escape(item.description??'');
+ const lineId=String(item.id||('tl-'+type+'-line-'+index));
  const quantity=item.quantity??(note?'':'1'),unitPrice=item.unitPrice??'';
  return '<div class="tl-reference-line-item'+(note?' tl-reference-note-row':'')+'" data-tradelink-line-item>'+
   '<div class="tl-ref-item-handle" draggable="true" title="Drag to reorder" aria-hidden="true">⠿</div>'+
@@ -1389,7 +1390,7 @@ export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='
    '<button type="button" data-action="tradelink-draft-remove-line" aria-label="Remove item '+escape(index+1)+'" title="Remove item" class="tl-ref-item-delete">♲</button>'+
   '</div>'+
   '<input type="hidden" name="lineKind" value="'+(note?'note':'item')+'">'+
-  '<input type="hidden" name="lineId" value="'+escape(item.id||globalThis.crypto.randomUUID())+'">'+
+  '<input type="hidden" name="lineId" value="'+escape(lineId)+'">'+
   '</div>';
 }
 /** Snapshot in-memory editor rows without creating records or using storage. */
@@ -1401,6 +1402,41 @@ export function snapshotTradeLinkDraftLineItems(form){
    quantity:get('lineQuantity'),unitPrice:get('lineUnitPrice'),
    unit:get('lineUnit'),serialNumber:get('lineSerialNumber')};
  });
+}
+
+/** Return a new line list with an item inserted after the requested stable ID. */
+export function insertTradeLinkDraftLine(lines,item,afterId=''){
+ if(!item||typeof item.id!=='string'||!item.id)return null;
+ const next=Array.isArray(lines)?lines.slice():[];
+ if(next.some(line=>line.id===item.id))return null;
+ const index=afterId?next.findIndex(line=>line.id===afterId):-1;
+ next.splice(index>=0?index+1:next.length,0,item);
+ return next;
+}
+
+/** Return a reordered copy, or null when the requested move is not possible. */
+export function moveTradeLinkDraftLine(lines,itemId,direction){
+ if(!Array.isArray(lines)||!itemId)return null;
+ const index=lines.findIndex(line=>line.id===itemId);
+ const target=direction==='up'?index-1:direction==='down'?index+1:-1;
+ if(index<0||target<0||target>=lines.length)return null;
+ const next=lines.slice();
+ const [item]=next.splice(index,1);
+ next.splice(target,0,item);
+ return next;
+}
+
+/** Remove a line while retaining one editable blank row in the document. */
+export function removeTradeLinkDraftLine(lines,itemId,replacement){
+ if(!Array.isArray(lines)||!itemId)return null;
+ const index=lines.findIndex(line=>line.id===itemId);
+ if(index<0)return null;
+ const next=lines.slice();
+ if(next.length>1)next.splice(index,1);
+ else if(replacement&&typeof replacement.id==='string'&&replacement.id){
+  next[0]=replacement;
+ }else return null;
+ return next;
 }
 function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error='',message='',lineDrafts=null,actorName='',actorEmail='',reviewStages=null,showModuleTabs=true,canCreate=false,canEditOwnDraft=false,actorModuleRole='',moduleNavigation='',actorId='',reviewBlocked=false){
  const editing=mode==='edit'&&
