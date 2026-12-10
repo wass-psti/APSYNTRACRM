@@ -534,6 +534,48 @@ try{
  await av.getByRole("region",{name:"Supplier quotation lines"}).getByText("Recovered response",{exact:true}).waitFor();
  assert.equal((await rpc(admin,"project_leads_rfq_v1",{p_workspace_id:workspace,p_id:replySource.id})).data.record.version,reconciled.version);
  console.log("PROJECT_LEADS_RFQ_M4_REACT_REPLY_PASS");
+ // M4.3: read-only clipboard preview on the actual signed React RFQ detail.
+ await av.getByRole("button",{name:"Preview quotation import",exact:true}).click();
+ const previewForm=av.getByRole("form",{name:"Quotation import preview"});
+ const pasted=previewForm.getByLabel("Quotation spreadsheet",{exact:true});
+ const validate=previewForm.getByRole("button",{name:"Validate quotation preview",exact:true});
+ const previewRows=previewForm.getByRole("region",{name:"Quotation preview rows"});
+ const quotationFingerprint=()=>psql("select md5(concat((select jsonb_agg(to_jsonb(x) order by id)::text from project_leads.rfqs x),(select jsonb_agg(to_jsonb(x) order by id)::text from project_leads.rfq_lines x),(select jsonb_agg(to_jsonb(x) order by id)::text from project_leads.audit_logs x),(select jsonb_agg(to_jsonb(x) order by id)::text from project_leads.boq_lines x)))");
+ const previewBefore=quotationFingerprint();
+ let previewWrites=0;
+ await rfqPage.route("**/rpc/project_leads_rfq*write*",async route=>{previewWrites++;await route.abort();});
+ await rfqPage.route("**/rpc/project_leads_rfq_reply_v1",async route=>{previewWrites++;await route.abort();});
+ const [previewA,previewB]=reconciled.lines;
+ const header="id\tprice\tcurrency\tdays\tnote\n";
+ await pasted.fill(header+previewA.id+"\t99999999999999.9999\tUSD\t0\t\"New supplier note\"\n"+previewB.id+"\t0\tPHP\t\t");
+ await previewForm.getByLabel("Map Supplier lead time (days)",{exact:true}).selectOption("3");
+ await previewForm.getByLabel("Map Supplier note",{exact:true}).selectOption("4");
+ await validate.click();
+ await previewForm.getByText("2 of 2 rows valid. No quotation saved.",{exact:true}).waitFor();
+ await previewRows.getByText("99999999999999.9999",{exact:true}).waitFor();
+ assert.equal(quotationFingerprint(),previewBefore);
+ for(const width of [390,768,1440]){
+  await rfqPage.setViewportSize({width,height:844});
+  assert.ok(await previewForm.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"Quotation preview overflow "+width);
+ }
+ await pasted.fill(header+previewA.id+"\t1.23456\tZZZ\t3651\tbad\n"+previewA.id+"\t-1\t\t1.5\tbad\n"+crypto.randomUUID()+"\t2\tUSD\t1\tforeign");
+ await validate.click();
+ await previewForm.getByText("0 of 3 rows valid. No quotation saved.",{exact:true}).waitFor();
+ await previewRows.getByText(/Duplicate RFQ line.*Invalid quoted price precision.*Unknown or inactive quotation currency/).waitFor();
+ await previewRows.getByText(/Unknown or foreign RFQ line/).waitFor();
+ assert.equal(quotationFingerprint(),previewBefore);
+ // A separate signed writer advances the header; preview must not silently rebase.
+ const changedReply=await rpc(sales,"project_leads_rfq_reply_v1",{p_workspace_id:workspace,p_lead_id:leadId,p_id:replySource.id,p_expected_version:reconciled.version,p_lines:[{id:previewA.id,version:previewA.version,supplierNote:"New external revision"}]});
+ assert.equal(changedReply.status,200);
+ const changedFingerprint=quotationFingerprint();
+ await pasted.fill(header+previewA.id+"\t1.2345\tUSD\t0\tnew note");
+ await validate.click();
+ await previewForm.getByText("0 of 1 rows valid. No quotation saved.",{exact:true}).waitFor();
+ await previewForm.getByRole("alert").filter({hasText:"RFQ revision changed"}).waitFor();
+ assert.equal(quotationFingerprint(),changedFingerprint);assert.equal(previewWrites,0);
+ await rfqPage.unroute("**/rpc/project_leads_rfq*write*");await rfqPage.unroute("**/rpc/project_leads_rfq_reply_v1");
+ console.log("PROJECT_LEADS_RFQ_M4_IMPORT_PREVIEW_PASS");
+
 
  assert.equal(psql(fingerprintSql),rfqBefore);
  assert.equal((await rpc(engineer,"project_leads_rfq_v1",{p_workspace_id:workspace})).status,403);
