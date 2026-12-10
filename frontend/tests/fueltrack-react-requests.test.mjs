@@ -198,6 +198,26 @@ test("application view supplies the signed request model to the React host", () 
   assert.equal(view.signedRequestsModel.filters.status, "all");
 });
 
+test("application view supplies signed and board-only composer state to the React host", () => {
+  const signed = fuelTrackV3ApplicationView({
+    detail: boardDetail(),
+    section: "new-request",
+    backend: { snapshot: signedSnapshot() },
+  });
+  assert.ok(signed.newRequestModel);
+  assert.equal(signed.newRequestModel.enabled, true);
+  assert.equal(signed.newRequestModel.busy, false);
+  assert.equal(signed.newRequestModel.receiptHref, "#/fueltrack/lightfuels");
+
+  const boardOnly = fuelTrackV3ApplicationView({
+    detail: boardDetail(),
+    section: "new-request",
+  });
+  assert.ok(boardOnly.newRequestModel);
+  assert.equal(boardOnly.newRequestModel.enabled, false);
+  assert.equal(boardOnly.newRequestModel.receiptHref, null);
+});
+
 test("signed request projection does not mutate source rows or their order", () => {
   const snapshot = signedSnapshot();
   const originalIds = snapshot.rows.map((row) => row.id);
