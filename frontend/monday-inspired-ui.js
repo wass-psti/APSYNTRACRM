@@ -147,20 +147,20 @@ function renderUnifiedNotifications() {
 function updateNotificationBadge(snapshot) {
   const unreadCount = Number.isSafeInteger(snapshot?.unreadCount) ? snapshot.unreadCount : 0;
   const pendingCount = Number.isSafeInteger(snapshot?.pendingCount) ? snapshot.pendingCount : 0;
-  const badge = notificationBadgeCount(unreadCount + pendingCount);
+  const badgeCount = notificationBadgeCount(unreadCount + pendingCount);
   const label = 'Notifications' + (unreadCount ? ', ' + unreadCount + ' unread' : '') +
     (pendingCount ? ', ' + pendingCount + ' need action' : '');
   for (const button of document.querySelectorAll('[data-aps-monday-notifications]')) {
-    let badge = button.querySelector('.tt-notify-badge');
-    if (!unread && !pending) badge?.remove();
+    let badgeElement = button.querySelector('.tt-notify-badge');
+    if (!badgeCount) badgeElement?.remove();
     else {
-      if (!badge) {
-        badge = document.createElement('span');
-        badge.className = 'tt-notify-badge';
-        badge.setAttribute('aria-hidden', 'true');
-        button.append(badge);
+      if (!badgeElement) {
+        badgeElement = document.createElement('span');
+        badgeElement.className = 'tt-notify-badge';
+        badgeElement.setAttribute('aria-hidden', 'true');
+        button.append(badgeElement);
       }
-      badge.textContent = unread || '!';
+      badgeElement.textContent = badgeCount;
     }
     button.setAttribute('aria-label', label);
     button.title = label;
