@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
+import { FUELTRACK_REACT_HOST_MARKUP } from "../frontend/fueltrack-react-host.js";
 import {
   FUELTRACK_V3_ID,
   fuelTrackV3ApplicationView,
@@ -174,7 +175,7 @@ const html = "<!doctype html>\n"
   + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
   + "<link rel=\"stylesheet\" href=\"/application.css\">"
   + "<link rel=\"stylesheet\" href=\"/fueltrack-react.css\">"
-  + "</head><body><main id=\"app\"><div id=\"fueltrack-react-host\"></div></main>"
+  + "</head><body><main id=\"app\">" + FUELTRACK_REACT_HOST_MARKUP + "</main>"
   + "<script type=\"module\" src=\"/bootstrap.js\"></script></body></html>";
 
 const server = createServer((request, response) => {
@@ -225,9 +226,16 @@ let checks = 0;
 let page;
 
 async function mountScreen(screen) {
+  assert.equal(
+    await page.locator("[data-fueltrack-react-mount]").count(),
+    1,
+    "The production FuelTrack mount markup must be present",
+  );
   const ready = await page.evaluate(async ({ nextScreen, nextUserId }) => {
+    const container = document.querySelector("[data-fueltrack-react-mount]");
+    if (!container) throw new Error("The production FuelTrack mount element is missing.");
     const mounted = window.mountFuelTrackReactHost(
-      document.querySelector("#fueltrack-react-host"),
+      container,
       {
         auth: { isSignedIn: true, userId: nextUserId },
         userId: nextUserId,
