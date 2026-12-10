@@ -70,6 +70,13 @@ on:
       - 'frontend/fueltrack-v3-backend-projections.js'
       - 'frontend/tests/fueltrack-v3-backend-projections.test.mjs'
       - 'frontend/tests/fueltrack-v3-application.test.mjs'
+      - 'frontend/apps/FuelTrack/ui/**'
+      - 'frontend/fueltrack-react-host.js'
+      - 'frontend/tests/fueltrack-react-host.test.mjs'
+      - 'scripts/build-fueltrack-react-host.mjs'
+      - 'scripts/package-cloudflare-assets.mjs'
+      - 'package.json'
+      - 'tsconfig.json'
 permissions:
   contents: read
 jobs:
