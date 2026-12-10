@@ -10,6 +10,23 @@ export const TT_OT_MAX_RANGE_DAYS=3660;
 export const TT_OT_MIN_REQUEST_MINUTES=1;
 export const TT_OT_MAX_REQUEST_MINUTES=1200;
 export const TT_OT_MAX_REQUEST_HOURS=TT_OT_MAX_REQUEST_MINUTES/60;
+/** CP-TT-SHIFT-OT-PAY-01 (mirrors private.tt_ot_paid_minutes): requests of 4 hours or more
+ * include a 30-minute unpaid break. The paid duration is what is added to the attendance log. */
+export const TT_OT_BREAK_THRESHOLD_MINUTES=240;
+export const TT_OT_BREAK_MINUTES=30;
+export const TT_OT_PAID_POLICY='Requests of 4 hours or more include a 30-minute unpaid break: 4 hr requested = 3 hr 30 min paid overtime.';
+export function timeTrackerOtPaidMinutes(requested){
+ if(!Number.isInteger(requested)||requested<1)return null;
+ return requested>=TT_OT_BREAK_THRESHOLD_MINUTES?requested-TT_OT_BREAK_MINUTES:requested;
+}
+/** One line for the filing forms: what the log will receive for the requested minutes. */
+export function timeTrackerOtPaidText(requested){
+ const paid=timeTrackerOtPaidMinutes(requested);
+ if(paid===null)return TT_OT_PAID_POLICY;
+ return 'Paid overtime added to the log: '+timeTrackerOtDurationLabel(paid)+
+  (paid<requested?' (30-minute break deducted for 4 hours or more).':' (no break deduction under 4 hours).');
+}
+const paidLine=minutes=>'<p class="tt-ot-paid" data-tt-ot-paid aria-live="polite">'+esc(timeTrackerOtPaidText(minutes))+'</p>';
 export const TT_OT_DURATION_MESSAGE='Enter 1 minute to '+TT_OT_MAX_REQUEST_HOURS+' hours (hours and minutes).';
 export const validTimeTrackerOtMinutes=m=>Number.isInteger(m)&&m>=TT_OT_MIN_REQUEST_MINUTES&&m<=TT_OT_MAX_REQUEST_MINUTES;
 /** Read a Hours + Minutes pair (ids '<prefix>-hours' and '<prefix>-minutes'). */
@@ -455,6 +472,8 @@ export function updateTimeTrackerOvertimePreview(form,requests,ownerId){
  }
  if(message)message.textContent=minutes===null?TT_OT_DURATION_MESSAGE:
   timeTrackerOtDurationLabel(TT_OT_MAX_REQUEST_MINUTES-minutes)+' remaining within the '+TT_OT_MAX_REQUEST_HOURS+'-hour maximum.';
+ const paid=form.querySelector('[data-tt-ot-paid]');
+ if(paid)paid.textContent=timeTrackerOtPaidText(minutes);
  const reasonInput=form.querySelector('#tt-ot-reason');
  const reason=reasonInput?.value||'';
  if(reasonInput){
@@ -488,7 +507,7 @@ function requestForm({date='',reason='',durationMinutes=null,recordId='',placeme
      '<label class="tt-ot-date-field" for="tt-ot-date"><span>Overtime date</span>'+
       '<input id="tt-ot-date" name="date" type="date" required'+(busy?' disabled':'')+' min="'+esc(shiftPhtDay(phtDay(now),String(placementTime).trim()?-1:-30))+
       '" max="'+esc(shiftPhtDay(phtDay(now),7))+'" value="'+esc(selectedDate)+'" aria-describedby="tt-ot-date-help">'+
-      '<small id="tt-ot-date-help">Select the Philippine work date of the shift. You can file before, during or after your shift. Once approved, the hours are added to that day’s log: an active session clocks out automatically at 9 hours plus the approved overtime.</small></label>')+
+      '<small id="tt-ot-date-help">Select the Philippine work date of the shift. You can file before, during or after your shift. Once approved, the hours are added to that day’s log: an active session clocks out automatically at the end of the shift plus the paid overtime.</small></label>')+
     '<section class="tt-ot-schedule" aria-labelledby="tt-ot-schedule-title">'+
      '<h4 id="tt-ot-schedule-title" class="tt-ot-duration-title">Overtime duration</h4>'+
      durationInputs('tt-ot-duration',amount,busy)+
@@ -500,7 +519,7 @@ function requestForm({date='',reason='',durationMinutes=null,recordId='',placeme
        esc(amount===null?'Duration not selected':timeTrackerOtDurationLabel(amount)+' of '+TT_OT_MAX_REQUEST_HOURS+' hours')+'"></progress>'+
       '<div class="tt-ot-duration-foot"><small>Exact minutes · '+TT_OT_MAX_REQUEST_HOURS+'-hour maximum</small><small data-tt-ot-duration-message aria-live="polite">'+
        esc(amount===null?TT_OT_DURATION_MESSAGE:timeTrackerOtDurationLabel(TT_OT_MAX_REQUEST_MINUTES-amount)+' remaining within the '+TT_OT_MAX_REQUEST_HOURS+'-hour maximum.')+
-       '</small></div></div></section>'+
+       '</small></div></div>'+paidLine(amount)+'</section>'+
     (Array.isArray(internSessions)?'':existingOtNotice(requests,ownerId,selectedDate)+placementControl('tt-ot-placement',placementTime,amount,busy,false,false,exact))+
     '<label class="tt-ot-reason" for="tt-ot-reason"><span>Reason for overtime</span>'+
      '<textarea id="tt-ot-reason" name="reason" maxlength="500" rows="3" required'+(busy?' disabled':'')+' placeholder="Briefly explain the work that needs to be completed…" aria-describedby="tt-ot-reason-help tt-ot-reason-count">'+esc(reason)+'</textarea>'+
@@ -532,12 +551,13 @@ function manualRequestForm({employeeId='',date='',durationMinutes=null,reason=''
   '<label>Overtime date<input id="tt-ot-manual-date" type="date" required max="'+esc(maxDate)+'" value="'+esc(date)+'"'+(busy?' disabled':'')+'><small>Any past Philippine work date, today, or up to 7 days ahead.</small></label>'+
   '<div class="tt-ot-duration-field"><span>Requested overtime</span>'+durationInputs('tt-ot-manual-duration',amount,busy)+'</div>'+
   '<div class="tt-ot-reference-duration"><span>Total overtime</span><strong data-tt-ot-manual-duration aria-live="polite">'+esc(amount===null?'—':minutesLabel(amount).trim())+'</strong></div>'+
+  paidLine(amount)+
   existingOtNotice(requests,manualOtOwnerId(employeeId),date)+
   placementControl('tt-ot-manual-placement',intern?'':placementTime,amount,busy,true,intern,access.exactPlacementOtContractActive===true)+
   '<label>Reason<textarea id="tt-ot-manual-reason" maxlength="500" rows="3" required'+(busy?' disabled':'')+'>'+esc(reason)+'</textarea></label>'+
   '<div class="tt-ot-reason-chips">'+['Client support','Month-end reporting','Maintenance work'].map(v=>'<button type="button" data-action="tt-ot-reason" data-reason="'+esc(v)+'"'+(busy?' disabled':'')+'>'+esc(v)+'</button>').join('')+'</div>'+
   '<p class="tt-ot-gate" role="status">'+esc(filing.reason||
-    'Manual entries follow the normal approval workflow. Once approved, the hours are added to the employee’s log for that date; an active session clocks out automatically at 9 hours plus the approved overtime.')+'</p>'+
+    'Manual entries follow the normal approval workflow. Once approved, the hours are added to the employee’s log for that date; an active session clocks out automatically at the end of the shift plus the paid overtime.')+'</p>'+
    (!busy&&!enabled?'<button type="button" data-action="tt-refresh">Refresh overtime</button>':'')+'</div>'+
   '<footer class="tt-ot-modal-footer"><button type="button" data-action="tt-ot-close"'+(busy?' disabled':'')+'>Cancel</button><button type="submit"'+(enabled?'':' disabled')+'>File Overtime</button></footer></form></section></div>';
 }
@@ -547,6 +567,8 @@ export function updateTimeTrackerManualOtPreview(form,requests){
  const minutes=syncDurationValidity(form,prefix);
  const label=form.querySelector('[data-tt-ot-manual-duration]');
  if(label)label.textContent=minutes===null?'—':minutesLabel(minutes).trim();
+ const paid=form.querySelector('[data-tt-ot-paid]');
+ if(paid)paid.textContent=timeTrackerOtPaidText(minutes);
  if(form.id==='tt-ot-manual-form'){
   updatePlacementPreview(form,minutes,true);
   syncExistingOtNotice(form,requests,manualOtOwnerId(form.querySelector('#tt-ot-manual-employee')?.value),
@@ -570,6 +592,7 @@ function editRequestForm(request,{durationMinutes=null,reason=null}={},busy=fals
   '<form id="tt-ot-edit-form" data-request-id="'+esc(request.id)+'"><div class="tt-ot-form-grid">'+
   '<div class="tt-ot-duration-field"><span>Requested overtime</span>'+durationInputs('tt-ot-edit-duration',amount,busy)+'</div>'+
   '<div class="tt-ot-reference-duration"><span>Total overtime</span><strong data-tt-ot-manual-duration aria-live="polite">'+esc(validTimeTrackerOtMinutes(amount)?minutesLabel(amount).trim():'—')+'</strong></div>'+
+  paidLine(validTimeTrackerOtMinutes(amount)?amount:null)+
   '<label for="tt-ot-edit-reason"><span>Reason</span><textarea id="tt-ot-edit-reason" maxlength="500" rows="3" required'+dis+'>'+esc(text)+'</textarea></label>'+
   '<p class="tt-ot-gate" role="status">'+esc(note)+'</p></div>'+
   '<footer class="tt-ot-modal-footer"><button type="button" data-action="tt-ot-close"'+dis+'>Cancel</button><button type="submit"'+dis+'>'+(busy?'Saving…':'Save changes')+'</button></footer></form></section></div>';

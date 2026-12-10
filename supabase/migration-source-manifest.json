@@ -3192,6 +3192,13 @@
       "file": "20261210075217_cp_pl_pde_nav_01b_team.sql",
       "bytes": 4848,
       "sha256": "1fd3187c94aa7ad9279f1572c983944be713692de8a5efdb1defce8960730e09"
+    },
+    {
+      "version": "20261210080000",
+      "name": "cp_tt_shift_ot_pay_policy",
+      "file": "20261210080000_cp_tt_shift_ot_pay_policy.sql",
+      "bytes": 29332,
+      "sha256": "39b4487a683b1dec0b485a942aa75e9b4de539edd597e41d7a97cb0dbe2336ca"
     }
   ],
   "applied_only": [
