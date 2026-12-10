@@ -1484,6 +1484,68 @@ try {
     .getByText("Native browser resolution", { exact: true })
     .first()
     .waitFor();
+  const unreadBefore = (await e.loadNotifications({ kind: "all", limit: 1 })).unreadCount;
+  const exactThread = await s.submit({
+    requestId: randomUUID(),
+    action: "create",
+    record: {
+      departmentId: "SALES",
+      type: "Topic",
+      title: "06A.2 exact reply notification",
+      body: "Disposable exact-reply notification fixture",
+    },
+  });
+  const exactReply = await s.submit({
+    requestId: randomUUID(),
+    threadId: exactThread.threadId,
+    expectedVersion: 1,
+    action: "reply",
+    record: { body: "06A.2 exact reply notification target", mentions: [eng.id] },
+  });
+  const exactMention = (await e.loadNotifications({ kind: "mention" })).notifications.find(
+    (item) => item.threadId === exactThread.threadId && item.replyId === exactReply.replyId,
+  );
+  assert.ok(exactMention, "The mentioned signed recipient must receive the exact reply notification.");
+  await q.waitForFunction((expected) => {
+    const badge = document.querySelector(".ic-portal__nav-count");
+    return Number(badge?.textContent || 0) === expected;
+  }, unreadBefore + 1);
+  await q.locator(".ic-portal__nav-item").filter({ hasText: "Notifications" }).click();
+  await q.getByRole("heading", { name: "Notification Inbox" }).waitFor();
+  await q.getByRole("button", { name: "Unread", exact: true }).click();
+  const exactNotificationCard = q.locator('[data-notification-id="' + exactMention.id + '"]');
+  await exactNotificationCard.getByRole("button", { name: "Open discussion" }).click();
+  await q.getByRole("heading", { name: "06A.2 exact reply notification" }).waitFor();
+  const exactReplyTarget = q.locator('[data-native-target="' + exactReply.replyId + '"]');
+  await exactReplyTarget.waitFor();
+  assert.equal(
+    await exactReplyTarget.evaluate((element) => document.activeElement === element),
+    true,
+    "Opening a reply mention must focus the exact reply in the discussion timeline.",
+  );
+  assert.equal(
+    (await e.loadNotifications({ kind: "mention" })).notifications.find((item) => item.id === exactMention.id).isUnread,
+    false,
+    "Opening the notification must persist its read state.",
+  );
+  await q.waitForFunction((expected) => {
+    const badge = document.querySelector(".ic-portal__nav-count");
+    return Number(badge?.textContent || 0) === expected;
+  }, unreadBefore);
+  await q.locator(".ic-portal__nav-item").filter({ hasText: "Notifications" }).click();
+  await q.locator('[data-notification-id="' + exactMention.id + '"]')
+    .getByRole("button", { name: "Mark unread" }).click();
+  assert.equal(
+    (await e.loadNotifications({ kind: "mention" })).notifications.find((item) => item.id === exactMention.id).isUnread,
+    true,
+    "Mark unread must persist across the second signed session.",
+  );
+  await q.waitForFunction((expected) => {
+    const badge = document.querySelector(".ic-portal__nav-count");
+    return Number(badge?.textContent || 0) === expected;
+  }, unreadBefore + 1);
+  await q.getByRole("button", { name: "Unread", exact: true }).click();
+  await q.locator('[data-notification-id="' + exactMention.id + '"]').waitFor();
   console.log("INTRACOM_M9_RELOAD_AND_TWO_SESSION_PERSISTENCE_PASS");
   console.log("INTRACOM_M6_BROWSER_LIFECYCLE_PASS");
   const expectedOpenCount = 2;
@@ -2310,6 +2372,11 @@ try {
       heading: "Management Reports",
       nav: "Management Reports",
     },
+    {
+      name: "notification-inbox",
+      heading: "Notification Inbox",
+      nav: "Notifications",
+    },
   ];
   for (const item of viewportMatrix) {
     const page = item.page;
@@ -2325,7 +2392,7 @@ try {
     await portal.waitFor();
     assert.equal(
       await portal.locator(".ic-portal__nav-item").count(),
-      5,
+      6,
       item.name + " native navigation",
     );
     for (const surface of responsiveSurfaces) {
@@ -2363,6 +2430,9 @@ try {
         await page
           .getByRole("heading", { name: "Weekly activity", exact: true })
           .waitFor();
+      }
+      if (surface.name === "notification-inbox") {
+        await page.locator(".ic-notification").first().waitFor();
       }
       const themeColors = [];
       for (const theme of ["light", "dark"]) {
@@ -2430,12 +2500,12 @@ try {
     }
     assert.equal(
       await portal.locator(".ic-portal__nav-item").count(),
-      5,
+      6,
       item.name + " navigation remains mounted",
     );
   }
   console.log(
-    "INTRACOM_M11_RESPONSIVE_ALL_PAGES_PASS · 4 viewports · 6 surfaces · 2 themes",
+    "INTRACOM_M11_RESPONSIVE_ALL_PAGES_PASS · 4 viewports · 7 surfaces · 2 themes",
   );
   // Run durable recovery checks last so their Sales fixtures cannot skew the established M7/M8 counts.
   await p.goto(origin + "/?actor=sales");

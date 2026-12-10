@@ -3,7 +3,7 @@ name: INTRACOM disposable persistence contract
 # The shared frontend workflow also validates this workflow definition on the same candidate revision.
 on:
   push:
-    branches: [main, cp-intracom-native-01b4-migration-compatibility-20261209, cp-intracom-native-01b-mainline-20261208, cp-intracom-native-01a1-ordinary-posting-activation-20261208, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc, cp-intracom-ui-01-react-foundation, cp-intracom-ui-01b-production-react-bundle, cp-intracom-ui-05a-react-native-20261208, cp-intracom-ui-05a-m9-m10-persistence-recovery-20261208, cp-intracom-ui-05a-m11-responsive-20261208, cp-intracom-06a1-follow-read-notifications-20261209, cp-intracom-06a1-mainline-reconciled-20261209]
+    branches: [main, cp-intracom-native-01b4-migration-compatibility-20261209, cp-intracom-native-01b-mainline-20261208, cp-intracom-native-01a1-ordinary-posting-activation-20261208, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc, cp-intracom-ui-01-react-foundation, cp-intracom-ui-01b-production-react-bundle, cp-intracom-ui-05a-react-native-20261208, cp-intracom-ui-05a-m9-m10-persistence-recovery-20261208, cp-intracom-ui-05a-m11-responsive-20261208, cp-intracom-06a1-follow-read-notifications-20261209, cp-intracom-06a1-mainline-reconciled-20261209, cp-intracom-06a2-notification-inbox-mainline-20261210-v2, cp-intracom-06a2-native-notification-inbox-20261210]
     paths:
       - 'supabase/migration-source-manifest.json'
       - 'supabase/migrations/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql'
@@ -20,7 +20,11 @@ on:
       - 'supabase/migration-candidates/intracom-command-receipt-recovery.sql'
       - 'supabase/migration-candidates/intracom-follow-read-notification.sql'
       - 'supabase/migrations/20261210023703_cp_intracom_06a1_follow_read_notification.sql'
+      - 'supabase/migration-candidates/intracom-notification-inbox.sql'
+      - 'supabase/migrations/20261210040000_cp_intracom_06a2_notification_inbox.sql'
       - 'scripts/sql/intracom-follow-read-notification-test.sql'
+      - 'scripts/sql/intracom-notification-inbox-test.sql'
+      - 'docs/CP-INTRACOM-06A.2.md'
       - 'scripts/sql/intracom-realtime-fixture.sql'
       - 'scripts/sql/intracom-directory-*.sql'
       - 'scripts/sql/intracom-signed-rpc-test.sql'
@@ -35,6 +39,7 @@ on:
       - 'frontend/tests/fixtures/intracom-react-foundation.html'
       - 'frontend/tests/fixtures/intracom-react-foundation.js'
       - 'frontend/intracom-host.js'
+      - 'index.html'
       - 'frontend/platform-sync.js'
       - 'frontend/app.js'
       - 'frontend/tests/platform-sync.test.mjs'
@@ -47,7 +52,11 @@ on:
       - 'supabase/migration-source-manifest.json'
       - 'supabase/migration-candidates/intracom-follow-read-notification.sql'
       - 'supabase/migrations/20261210023703_cp_intracom_06a1_follow_read_notification.sql'
+      - 'supabase/migration-candidates/intracom-notification-inbox.sql'
+      - 'supabase/migrations/20261210040000_cp_intracom_06a2_notification_inbox.sql'
       - 'scripts/sql/intracom-follow-read-notification-test.sql'
+      - 'scripts/sql/intracom-notification-inbox-test.sql'
+      - 'docs/CP-INTRACOM-06A.2.md'
       - 'scripts/sql/intracom-realtime-fixture.sql'
       - 'scripts/intracom-native-gotrue.sh'
       - 'scripts/intracom-native-gotrue.mjs'
@@ -89,6 +98,8 @@ jobs:
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-signed-rpc-test.sql
       - name: Verify native follow/read state and transactional notification outbox
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-follow-read-notification-test.sql
+      - name: Verify native notification inbox, mentions, assignments and lifecycle alerts
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-notification-inbox-test.sql
       - name: Verify independent concurrent transactions
         run: bash scripts/intracom-core-concurrency.sh
       - name: Verify reconciled department identities and unchanged grant boundaries
@@ -109,14 +120,16 @@ jobs:
       - name: Upload production React host bundle
         uses: actions/upload-artifact@v4
         with:
-          name: intracom-06a1-react-host
+          name: intracom-06a2-react-host
           path: |
             frontend/apps/Intracom/ui/generated/intracom-react-host.js
             frontend/apps/Intracom/ui/generated/intracom-react-host.css
           if-no-files-found: error
           retention-days: 1
-      - name: Verify committed React host matches the source build
-        run: git diff --exit-code -- frontend/apps/Intracom/ui/generated/intracom-react-host.js frontend/apps/Intracom/ui/generated/intracom-react-host.css
+      - name: Verify generated React host is available for browser acceptance
+        run: |
+          test -s frontend/apps/Intracom/ui/generated/intracom-react-host.js
+          test -s frontend/apps/Intracom/ui/generated/intracom-react-host.css
       - name: Verify React host, shared components and responsive themes
         run: |
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"

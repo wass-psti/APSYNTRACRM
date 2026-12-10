@@ -20,7 +20,7 @@ test('native directory and bounded list use the existing signed RPC client witho
   assert.deepEqual(f.calls,[{name:'intracom_directory_v1',args:{p_workspace_id:workspaceId}},
     {name:'intracom_list_v1',args:{p_workspace_id:workspaceId,p_filter:{query:'fixture'},p_limit:10,p_cursor:null}}]);
 });
-test('native repository remains compatible with production payloads until 06A.1 migration activation',async()=>{
+test('native repository remains compatible with production payloads during additive inbox activation',async()=>{
   const f=fixture(name=>name==='intracom_list_v1'
     ?envelope('intracom-list-v1',{items:[{id:threadId}],nextCursor:null})
     :envelope('intracom-detail-v1',{thread:{id:threadId,version:1},replies:[],events:[],resolutions:[]}));
@@ -95,4 +95,88 @@ test('receipt recovery returns only the current actor\'s signed command acknowle
     requestId:'00000000-0000-4000-8000-000000000202',found:false,response:null
   }));
   await assert.rejects(wrong.repository.loadReceipt(requestId),/receipt response/);
+});
+
+
+test('notification inbox uses the existing signed list RPC and validates exact reply targets',async()=>{
+  const notificationId='00000000-0000-4000-8000-000000000202';
+  const replyId='00000000-0000-4000-8000-000000000203';
+  const notification={
+    id:notificationId,kind:'mention',eventKind:'reply',threadId,
+    threadReference:'IC-0001',threadTitle:'Mention fixture',departmentId:'ENG',
+    eventVersion:4,actorId:userId,actor:{id:userId,name:'Fixture Actor'},
+    replyId,createdAt:'2026-12-10T03:00:00Z',readAt:null,isUnread:true
+  };
+  const f=fixture(()=>envelope('intracom-list-v1',{
+    items:[],nextCursor:null,notifications:[notification],unreadCount:1,totalCount:1,hasMore:false
+  }));
+  const value=await f.repository.loadNotifications({kind:'mention',limit:10});
+  assert.equal(value.notifications[0].replyId,replyId);
+  assert.equal(value.unreadCount,1);
+  assert.deepEqual(f.calls,[{
+    name:'intracom_list_v1',
+    args:{p_workspace_id:workspaceId,
+      p_filter:{notificationInbox:true,notificationKind:'mention',groupOnly:true},
+      p_limit:10,p_cursor:null}
+  }]);
+  await assert.rejects(f.repository.loadNotifications({kind:'unknown'}),/filter or page size/);
+  const broken=fixture(()=>envelope('intracom-list-v1',{
+    items:[],nextCursor:null,notifications:[{...notification,replyId:'invalid'}],
+    unreadCount:1,totalCount:1,hasMore:false
+  }));
+  await assert.rejects(broken.repository.loadNotifications(),/notification inbox response/);
+});
+
+test('notification read and unread reuse the existing signed submit command without changing thread version',async()=>{
+  const notificationId='00000000-0000-4000-8000-000000000202';
+  const f=fixture(()=>envelope('intracom-command-v1',{requestId,threadId,version:4,replayed:false}));
+  for(const action of ['mark-read','mark-unread']){
+    const result=await f.repository.submit({
+      requestId,threadId,expectedVersion:4,action,record:{notificationId}
+    });
+    assert.equal(result.version,4);
+  }
+  assert.deepEqual(f.calls.map(call=>call.name),['intracom_submit_v1','intracom_submit_v1']);
+  assert.ok(f.calls.every(call=>call.args.p_record.notificationId===notificationId));
+  const wrong=fixture(()=>envelope('intracom-command-v1',{requestId,threadId,version:5,replayed:false}));
+  await assert.rejects(wrong.repository.submit({
+    requestId,threadId,expectedVersion:4,action:'mark-read',record:{notificationId}
+  }),/acknowledge/);
+  await assert.rejects(f.repository.submit({
+    requestId,threadId,expectedVersion:4,action:'mark-read',
+    record:{notificationId,extra:true}
+  }),/notification ID/);
+});
+
+test('notification inbox remains empty rather than breaking the portal before the 06A.2 migration is active',async()=>{
+  const f=fixture(()=>envelope('intracom-list-v1',{items:[],nextCursor:null}));
+  const result=await f.repository.loadNotifications();
+  assert.deepEqual(result.notifications,[]);
+  assert.equal(result.unreadCount,0);
+  assert.equal(result.totalCount,0);
+});
+
+
+test('notification inbox supports unread filtering and validated keyset pagination',async()=>{
+  const cursor={createdAt:'2026-12-10T03:00:00.000Z',id:'00000000-0000-4000-8000-000000000204'};
+  const f=fixture(()=>envelope('intracom-list-v1',{
+    items:[],nextCursor:cursor,notifications:[],unreadCount:4,totalCount:4,hasMore:true
+  }));
+  const value=await f.repository.loadNotifications({kind:'unread',limit:2,cursor});
+  assert.equal(value.hasMore,true);
+  assert.deepEqual(value.nextCursor,cursor);
+  assert.deepEqual(f.calls[0],{
+    name:'intracom_list_v1',
+    args:{p_workspace_id:workspaceId,
+      p_filter:{notificationInbox:true,notificationKind:'unread',groupOnly:true},
+      p_limit:2,p_cursor:cursor}
+  });
+  await assert.rejects(
+    f.repository.loadNotifications({kind:'unread',limit:2,cursor:{createdAt:'bad',id:cursor.id}}),
+    /cursor or page size/
+  );
+  await assert.rejects(
+    f.repository.loadNotifications({kind:'unread',limit:2,cursor:{createdAt:cursor.createdAt,id:'invalid'}}),
+    /cursor or page size/
+  );
 });

@@ -58,9 +58,12 @@ assert.match(bundle, /data-ic-renderer/);
 assert.match(bundle, /Native CRM data/);
 assert.match(bundle, /Department Workspaces/);
 assert.match(bundle, /intracom_submit_v1/);
+assert.match(bundle, /Notification Inbox/);
+assert.match(bundle, /You were mentioned/);
 assert.doesNotMatch(bundle, /mountNativeIntracom/);
 assert.match(stylesheet, /ic-thread-detail-summary/);
 assert.match(stylesheet, /ic-report-summary/);
+assert.match(stylesheet, /ic-notification--unread/);
 
 console.log(
   JSON.stringify({
