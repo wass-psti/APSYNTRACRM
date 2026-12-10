@@ -164,7 +164,7 @@ function BoardRequestDetails({
         </div>
         <div className="ft3-request-field">
           <small>Submitted</small>
-          <strong>{row.created ? formatSignedDate(row.created) : "Not available"}</strong>
+          <strong>{row.created ? formatBoardDate(row.created.slice(0, 10)) : "Not available"}</strong>
         </div>
         <div className="ft3-request-field">
           <small>Current status</small>
