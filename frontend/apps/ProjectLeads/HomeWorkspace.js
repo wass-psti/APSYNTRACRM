@@ -33,5 +33,5 @@ export function HomeWorkspace({repository,onNavigate,onOpenLead,canCreateLead,on
     h("table",{className:"board-table"},h("thead",null,h("tr",null,...["Lead","Client","Stage"].map(label=>h("th",{key:label,scope:"col"},label)))),
      h("tbody",null,...data.recent.map(row=>h("tr",{key:row.id},
       h("td",null,onOpenLead?h("button",{type:"button",className:"pl-lead-card-link",onClick:()=>onOpenLead(row.id)},row.name):row.name,h("small",null," "+(row.leadNo??""))),
-      h("td",null,row.client?.name??"—"),h("td",null,row.stage?.label??"—"))))))):h("p",null,"No lead records yet.")):null);
+      h("td",null,row.client?.name??"—"),h("td",null,row.stage?.label??"—")))))):h("p",null,"No lead records yet.")):null);
 }
