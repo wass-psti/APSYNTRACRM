@@ -32,7 +32,7 @@ test('TradeLink approval-free release uses consistent browser asset identities',
   const source=read(file);
   if(file==='index.html'){
    const version=source.match(/frontend\/app\.js\?v=([^"]+)/)?.[1];
-   for(const release of [tag,creator,repository,approval,selection,snapshotRelease,'cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210'])
+   for(const release of [tag,creator,repository,approval,selection,snapshotRelease,'cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210','cp-tl-use-time-03a-20261210'])
     assert.ok(version?.includes(release),file+' must include '+release);
   }else assert.ok(source.includes("'"+specifier+'?v='+expected+"'")||source.includes('"'+specifier+'?v='+expected+'"'),file+' must request the current '+specifier);
   assert.ok(!source.includes("'"+specifier+"'"),file+' must not request an unversioned '+specifier);

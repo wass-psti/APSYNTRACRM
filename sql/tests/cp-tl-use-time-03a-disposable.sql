@@ -20,7 +20,7 @@ BEGIN
  IF initial_receipt->>'state'<>'for-approval' THEN RAISE EXCEPTION 'Expected pending standard quotation'; END IF;
  RESET ROLE;
  PERFORM set_config('request.jwt.claim.sub',primary_actor::text,true);
- PERFORM set_config('request.jwt.claim.session_id','33333333-3333-4333-8333-333333333333',true);
+ PERFORM set_config('request.jwt.claim.session_id','55555555-5555-4555-8555-555555555555',true);
  SET LOCAL ROLE authenticated;
  initial_receipt:=public.tl03_validate_review_again(board,doc,1,'primary',key1);
  original_primary:=initial_receipt->>'recordedAt';
@@ -41,11 +41,14 @@ BEGIN
  IF initial_receipt->>'state'<>'approved' THEN RAISE EXCEPTION 'Approval workflow changed'; END IF;
  RESET ROLE;
  PERFORM set_config('request.jwt.claim.sub',primary_actor::text,true);
- PERFORM set_config('request.jwt.claim.session_id','33333333-3333-4333-8333-333333333333',true);
+ PERFORM set_config('request.jwt.claim.session_id','55555555-5555-4555-8555-555555555555',true);
  SET LOCAL ROLE authenticated;
  PERFORM pg_sleep(0.01);
  third_receipt:=public.tl03_validate_review_again(board,doc,1,'primary',key3);
  duplicate_receipt:=public.tl03_validate_review_again(board,doc,1,'primary',key3);
+ IF public.tl03_validate_review_again(board,doc,1,'primary',key2)->'latestValidation'
+  IS DISTINCT FROM second_receipt->'latestValidation'
+ THEN RAISE EXCEPTION 'Replay of earlier request did not return its original receipt'; END IF;
  stages:=public.tl03_document_review_stages(board,doc);
  bundle:=public.tl03_document_revision_bundle(board,doc,NULL);
  page:=public.tl03_documents_query(board,'Repeat validation synthetic fixture','quotation','all','active','all',NULL,NULL,'createdAt','desc',NULL,50);
