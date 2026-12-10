@@ -1387,6 +1387,14 @@ try{
  },Array.from(bytes));
  for(const expected of ["ACT03QuotationCompany","ACT03Customeritem","45days",row.grandTotal])assert.ok(pdfText.includes(expected),"Customer PDF missing "+expected);
  assert.ok(!pdfText.includes("ACT03INTERNALNOTE"),"Hidden notes leaked into PDF");
+ const [docx]=await Promise.all([page.waitForEvent("download"),card.getByRole("button",{name:"Download draft DOCX",exact:true}).click()]);
+ assert.equal(await docx.failure(),null);assert.equal(docx.suggestedFilename(),reference+".docx");
+ const docxBytes=await readFile(await docx.path());
+ const xmlCheck=spawnSync("python3",["-c","import sys,io,zipfile,xml.etree.ElementTree as E; z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())); assert z.testzip() is None; assert {'[Content_Types].xml','_rels/.rels','word/document.xml'} <= set(z.namelist()); r=E.fromstring(z.read('word/document.xml')); print(''.join(n.text or '' for n in r.iter('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t')))"],{input:docxBytes});
+ assert.equal(xmlCheck.status,0,xmlCheck.stderr.toString());
+ const docxText=xmlCheck.stdout.toString().replace(/\s+/g,"");
+ for(const expected of ["ACT03QuotationCompany","ACT03Customeritem","45days",row.grandTotal])assert.ok(docxText.includes(expected),"Customer DOCX missing "+expected);
+ assert.ok(!docxText.includes("ACT03INTERNALNOTE"),"Hidden notes leaked into DOCX");
  assert.equal((await quoteRead(admin,row.id)).data.items[0].status,"DRAFT");
  const races=await Promise.all([quoteWrite(admin,quoteLead2,1,"create",null,null,{showNotes:false}),quoteWrite(sales,quoteLead3,1,"create",null,null,{showNotes:false})]);
  assert.ok(races.every(x=>x.status===200),JSON.stringify(races));assert.notEqual(races[0].data.quote.quoteNo,races[1].data.quote.quoteNo);
@@ -1406,12 +1414,16 @@ try{
   const roleDrawer=rolePage.getByRole("dialog");await roleDrawer.getByRole("button",{name:"Quotes",exact:true}).click();
   const rolePanel=roleDrawer.getByRole("region",{name:"Quotes workspace"});await rolePanel.getByText(reference,{exact:true}).waitFor();
   assert.equal(await rolePanel.getByRole("form",{name:"Quotation editor"}).count(),i<2?1:0);
+  assert.equal(await rolePanel.getByRole("button",{name:"Download draft DOCX",exact:true}).count(),1);
+  const signedDocument=await rpc(account,"project_leads_quote_draft_document_v1",{...quoteArgs,p_quote_id:row.id,p_quote_version:row.version});
+  assert.equal(signedDocument.status,200,JSON.stringify(signedDocument.data));assert.equal(Object.hasOwn(signedDocument.data.quote,"costTotal"),false);
+  assert.equal(signedDocument.data.quote.customerSnapshot.lines[0].note,null);
   await rolePanel.getByRole("button",{name:"View customer content",exact:true}).click();await rolePanel.getByRole("region",{name:"Customer quotation content"}).getByText("ACT03 Customer item",{exact:true}).waitFor();
   assert.equal(await rolePanel.getByText("ACT03 INTERNAL NOTE",{exact:true}).count(),0);
   for(const width of [390,768,1440]){await rolePage.setViewportSize({width,height:844});assert.ok(await roleDrawer.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"Quote drawer overflow "+roles[i]+" "+width);}
   console.log("PROJECT_LEADS_ACT_03_SIGNED_DRAFT_ROLE_PASS",roles[i]);await rolePage.close();
  }
- console.log("PROJECT_LEADS_ACT_03_SIGNED_DRAFT_PASS",{roles:4,drawerViewports:12,registryViewports:3,pdf:true,concurrentNumbering:true});
+ console.log("PROJECT_LEADS_ACT_03_SIGNED_DRAFT_PASS",{roles:4,drawerViewports:12,registryViewports:3,pdf:true,docx:true,concurrentNumbering:true});
  }
 
  const account=accounts[0];

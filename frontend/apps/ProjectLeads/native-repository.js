@@ -595,6 +595,12 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
    try{await this.quotes({leadId,limit:1});return true;}
    catch(error){check();if(error?.code==="PGRST202")return false;throw error;}
   },
+  async quoteDraftDocument(id,quoteId,version){
+   if(!isWorkspaceId(id)||!isWorkspaceId(quoteId)||!Number.isSafeInteger(version)||version<1)throw Error("Invalid quotation document request.");
+   const result=await request("project_leads_quote_draft_document_v1",{p_lead_id:id,p_quote_id:quoteId,p_quote_version:version},"project-leads-quote-draft-document-v1");
+   if(result.leadId!==id||result.quote?.id!==quoteId||result.quote.leadId!==id||result.quote.version!==version||result.quote.sentAt!==null||!["DRAFT","PENDING_APPROVAL"].includes(result.quote.status)||["costTotal","markupPct","marginTotal","marginPct"].some(key=>Object.hasOwn(result.quote,key)))throw Error("Invalid quotation document response.");
+   return result.quote;
+  },
   async quoteConfiguration(id,operation="read",fields={}){
    if(!isWorkspaceId(id)||!["read","tax","policy"].includes(operation))throw Error("Invalid quotation configuration request.");
    const result=await request("project_leads_quote_config_v1",{p_lead_id:id,p_operation:operation,p_fields:fieldsObject(fields)},"project-leads-quote-config-v1");

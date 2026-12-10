@@ -73,6 +73,7 @@
   },
   "dependencies": {
     "@supabase/auth-js": "2.119.2",
+    "fflate": "0.8.3",
     "pdfmake": "0.3.14",
     "react": "19.3.1",
     "react-dom": "19.3.1",

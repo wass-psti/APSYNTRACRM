@@ -1,5 +1,5 @@
 import {createElement as h,useEffect,useRef,useState} from "react";
-import {customerQuote,quoteFields,quoteSnapshotFields,equalDecimal,quoteReference,createQuotePdf} from "./lead-quotes.js";
+import {customerQuote,quoteFields,quoteReference,createQuotePdf} from "./lead-quotes.js";
 import {QuoteConfiguration} from "./QuoteConfiguration.js";
 const button=(name,onClick,disabled=false)=>h("button",{type:"button",disabled,onClick},name);
 const field=(label,value,change,props={})=>h("label",{className:"pl-detail-field"},h("span",null,label),h(props.multiline?"textarea":"input",{...props,multiline:undefined,"aria-label":label,value,onChange:e=>change(e.target.value)}));
@@ -41,12 +41,10 @@ export function LeadQuotesWorkspace({repository,leadId,actor,onBusy,onSnapshot})
  }
  function showPreview(){void run(async()=>{setPreview(await repository.previewQuote(leadId,data.lead.version,form));});}
  function save(event){event.preventDefault();void run(()=>write(mode,editing,form));}
- function exportDraft(row){void run(async()=>{
-  const latest=await repository.quotes({leadId,quoteId:row.id,limit:1});const record=latest.items[0];
-  if(record.version!==row.version||record.sentAt||record.status!=="DRAFT")throw Error("Quotation revision changed. Refresh before exporting.");
-  const p=await repository.previewQuote(leadId,latest.lead.version,quoteSnapshotFields(record));
-  if(!p.ready||JSON.stringify(customerQuote(p.customerSnapshot))!==JSON.stringify(customerQuote(record.customerSnapshot))||!["costTotal","marginTotal","marginPct","markupPct"].every(key=>equalDecimal(p.commercial[key],record[key])))throw Error("BOQ, client or pricing changed. Refresh the draft before exporting.");
-  const blob=await createQuotePdf(record);if(mounted.current){download(blob,quoteReference(record).replace(/[^A-Za-z0-9_-]/g,"-")+".pdf");setNotice("Draft PDF downloaded.");}
+ function exportDraft(row,format){void run(async()=>{
+  const record=await repository.quoteDraftDocument(leadId,row.id,row.version);
+  const blob=format==="pdf"?await createQuotePdf(record):await (await import("./quote-docx.js")).createQuoteDocx(record);
+  if(mounted.current){download(blob,quoteReference(record).replace(/[^A-Za-z0-9_-]/g,"-")+"."+format);setNotice("Draft "+format.toUpperCase()+" downloaded.");}
  });}
  return h("section",{className:"pl-detail-panel pl-collaboration","aria-label":"Quotes workspace"},
   h("h3",null,"Quotes"),button("Refresh quotations",()=>{setError("");setPreview(null);void load();},disabled),
@@ -68,7 +66,8 @@ export function LeadQuotesWorkspace({repository,leadId,actor,onBusy,onSnapshot})
     commercial?h("small",null,"Internal cost "+(row.costTotal??"—")+" · Margin "+(row.marginPct??"—")+"%"):null,
     h("div",{className:"pl-collaboration-actions"},button(detail===row.id?"Hide customer content":"View customer content",()=>setDetail(detail===row.id?null:row.id)),
      commercial&&row.status==="DRAFT"?button("Edit draft",()=>choose(row,"update"),disabled):null,
-     commercial&&row.status==="DRAFT"&&row.customerSnapshot?button("Download draft PDF",()=>exportDraft(row),disabled):null,
+     !row.sentAt&&["DRAFT","PENDING_APPROVAL"].includes(row.status)&&row.customerSnapshot?button("Download draft PDF",()=>exportDraft(row,"pdf"),disabled):null,
+     !row.sentAt&&["DRAFT","PENDING_APPROVAL"].includes(row.status)&&row.customerSnapshot?button("Download draft DOCX",()=>exportDraft(row,"docx"),disabled):null,
      commercial&&row.status==="DRAFT"?button("Request approval",()=>void run(()=>write("request_approval",row,{})),disabled):null,
      commercial&&row.status==="PENDING_APPROVAL"?button("Return to draft",()=>void run(()=>write("return_draft",row,{})),disabled):null,
      actor.role==="admin"&&row.status==="PENDING_APPROVAL"?button("Approve quotation",()=>void run(()=>write("approve",row,{})),disabled):null,
