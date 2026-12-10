@@ -285,3 +285,16 @@ test('All Documents distinguishes an authorized empty result from pending, faile
   canManage:true,view:{...base,status:'AUTHORIZED_READ',rows:[]}});
  assert.match(managerEmpty,/No documents match the current TradeLink workspace filters/);
 });
+
+test('TradeLink repository created and updated timestamps are rendered in Philippine Time',()=>{
+ const view={...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',
+  rows:[row],sharedVisibility:true,assignedOnly:false};
+ const html=renderTradeLinkDocumentRepository({
+  detail,workspaceId:workspace,view,canManage:false,canReview:false,canCreate:false
+ });
+ assert.match(html,/Created \(PHT\)/);
+ assert.match(html,/Last updated \(PHT\)/);
+ assert.match(html,/title="Philippine Standard Time \(Asia\/Manila, UTC\+08:00\)"/);
+ assert.match(html,/Nov 8, 2026/);
+ assert.match(html,/2:23:14/);
+});

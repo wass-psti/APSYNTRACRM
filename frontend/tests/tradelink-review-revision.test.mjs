@@ -80,6 +80,10 @@ test('signed audit rows are bounded, newest-first, actor-linked and never fabric
  assert.match(html,/revision-requested/);
  assert.match(html,/Revise quantity &lt;script&gt;alert\(1\)&lt;\/script&gt;/);
  assert.doesNotMatch(html,/<script>|onerror=|eval\(/);
+ assert.match(html,/Time \(PHT\)/);
+ assert.match(html,/title="Philippine Standard Time \(Asia\/Manila, UTC\+08:00\)"/);
+ assert.match(html,/Nov 8, 2026/);
+ assert.match(html,/4:20:00/);
  assert.equal(renderTradeLinkSavedWorkflowHistory([]),'');
 });
 test('verified reviewer identity is persisted as a Draft field, not a free-text grant',()=>{
@@ -111,6 +115,9 @@ test('verified reviewer identity is persisted as a Draft field, not a free-text 
  assert.match(html,/value="aacsenagan@watchdogautomation\.com\.ph"/);
  assert.match(html,/value="asenagan@watchdogautomation\.com\.ph" selected/);
  assert.match(html,/data-action="tradelink-draft-submit"/);
+ assert.match(html,/Review Date &amp; Time \(PHT\)/);
+ assert.match(html,/Philippine Standard Time \(Asia\/Manila, UTC\+08:00\)/);
+
 });
 test('All Documents actions remain authorization-gated for signed submitted/revision states',()=>{
  const listed={documentId,boardItemId,documentType:'quotation',

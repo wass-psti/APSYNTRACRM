@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {TL03_ANALYTICS_ENABLED,TL03_AUTOMATIC_NUMBERING_ENABLED,TradeLinkDomainClient}
  from '../tradelink-domain-client.js';
+import {renderTradeLinkAnalytics} from '../tradelink-analytics.js';
 const root=new URL('../../',import.meta.url);
 const source=path=>readFile(new URL(path,root),'utf8');
 test('Analytics remains enabled only for the existing signed aggregate RPC; automatic numbering candidate is active only in staged branch',()=>{
@@ -35,4 +36,15 @@ test('Analytics displays truthful empty tax and receivables states instead of fa
  assert.match(analytics,/No approved ESI tax records in this reporting period/);
  assert.match(analytics,/No approved ESI invoices with a due date and an outstanding balance were found/);
  assert.match(analytics,/data\.aging\.available/);
+});
+
+test('Analytics generated timestamp is rendered in Philippine Time with an explicit zone label',()=>{
+ const html=renderTradeLinkAnalytics({enabled:true,summary:{
+  generatedAt:'2026-12-09T16:00:00.000Z',
+  documentCounts:[],quotationPerformance:[],quotationCommercialStatus:[],
+  taxSummary:[],aging:{available:false,reason:'No approved ESI invoices with due dates.'}
+ }});
+ assert.match(html,/Dec 10, 2026/);
+ assert.match(html,/12:00:00/);
+ assert.match(html,/title="Philippine Standard Time \(Asia\/Manila, UTC\+08:00\)"/);
 });
