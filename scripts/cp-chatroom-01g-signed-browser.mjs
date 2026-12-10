@@ -159,6 +159,18 @@ try{
   await mentionInput.fill("Disposable retirement text");
   await pa.getByRole("button",{name:"Send message",exact:true}).click();
   await pb.locator(".chatroom-message-row").getByText("Disposable retirement text",{exact:true}).waitFor({timeout:20000});
+  if(process.env.CP_CHATROOM_MENTIONS!=="1"){
+    await pa.locator(".chatroom-message-row").filter({hasText:"Disposable retirement text"}).getByRole("button",{name:"Edit message"}).click();
+    const dialog=pa.getByRole("dialog",{name:"Edit message"});
+    await dialog.getByRole("textbox",{name:"Edited message text"}).fill("Legacy edit @Disp");
+    assert.equal(await dialog.getByRole("listbox").count(),0);
+    await dialog.getByRole("button",{name:"Save edit"}).click();
+    await dialog.waitFor({state:"hidden"});
+    await pb.locator(".chatroom-message-row").getByText("Legacy edit @Disp",{exact:true}).waitFor();
+    assert.equal(await pa.evaluate(()=>window.qa.rpcNames.filter(n=>n==="chatroom_edit_message_v2").length),0);
+    assert.ok(await pa.evaluate(()=>window.qa.rpcNames.includes("chatroom_edit_message_v1")));
+    console.log("CP_CHATROOM_02A4_LEGACY_EDIT_PASS signed inactive-backend edit");
+  }
   const record=pa.getByRole("button",{name:"Record voice message",exact:true});
   await record.click();
   await pa.getByRole("button",{name:"Stop",exact:true}).waitFor();
@@ -239,15 +251,78 @@ try{
     },{workspaceId,id:group.id,target:b.userId});
     await pb.locator("#chatroom-message-"+edited.id).waitFor();
     await groupButton.locator(".chatroom-unread-count").waitFor({state:"hidden"});
-    await pa.evaluate(({workspaceId,id,message,target})=>window.qa.api.rpc("chatroom_edit_message_v2",{p_workspace_id:workspaceId,p_conversation_id:id,p_message_id:message.id,p_expected_revision:message.revision,p_body:"Edited @Disposable caller",p_mentions:[{userId:target,displayName:"Disposable caller",start:7,length:18}]}),{workspaceId,id:group.id,message:edited,target:b.userId});
+    const senderEdited=pa.locator("#chatroom-message-"+edited.id);
+    const receiverEdited=pb.locator("#chatroom-message-"+edited.id);
+    const editDialog=pa.getByRole("dialog",{name:"Edit message"});
+    const editInput=editDialog.getByRole("textbox",{name:"Edited message text"});
+    async function openEdit(){
+      await senderEdited.getByRole("button",{name:"Edit message"}).click();
+      await editInput.waitFor();
+    }
+    async function saveEdit(){
+      await editDialog.getByRole("button",{name:"Save edit"}).click();
+      await editDialog.waitFor({state:"hidden"});
+    }
+    await openEdit();
+    await editInput.fill("😀 Edited @Disp");
+    await editDialog.getByRole("option").filter({hasText:b.userId.slice(-8)}).click();
+    await saveEdit();
     await groupButton.locator(".chatroom-mention-count").getByText("@1",{exact:true}).waitFor();
     await pb.getByRole("button",{name:"View mention (1)",exact:true}).click();
     await pb.locator("#chatroom-message-"+edited.id+".is-mention-target").waitFor();
     await groupButton.locator(".chatroom-mention-count").waitFor({state:"hidden"});
     console.log("CP_CHATROOM_02A3_INDICATORS_PASS targeted count, filter, exact navigation, revision-aware acknowledgement");
+    await openEdit();
+    await editInput.press("Home");
+    await editInput.pressSequentially("Prefix ");
+    await saveEdit();
+    await receiverEdited.getByText("Prefix 😀 Edited", {exact:false}).waitFor();
+    assert.equal(await receiverEdited.locator(".chatroom-mentioned-name").count(),1);
+    const readEdited=async()=>pa.evaluate(async({workspaceId,id,messageId})=>{
+      const result=await window.qa.api.rpc("chatroom_list_messages_v1",{p_workspace_id:workspaceId,p_conversation_id:id});
+      return result.messages.find(m=>m.id===messageId);
+    },{workspaceId,id:group.id,messageId:edited.id});
+    const beforeNoop=await readEdited();
+    await openEdit();
+    await saveEdit();
+    const afterNoop=await readEdited();
+    assert.equal(afterNoop.revision,beforeNoop.revision);
+    assert.deepEqual(afterNoop.mentions,beforeNoop.mentions);
+    const acknowledged=await pb.evaluate(({workspaceId,id})=>window.qa.api.rpc("chatroom_list_mentions_v1",{p_workspace_id:workspaceId,p_conversation_id:id}),{workspaceId,id:group.id});
+    assert.equal(acknowledged.mentions.some(m=>m.messageId===edited.id),false);
     const pb2=await browser(await anotherSession(b),a.userId);
     const secondGroup=pb2.locator(".chatroom-conversation-row").filter({hasText:"Disposable mention group"});
     await secondGroup.waitFor();
+    await openEdit();
+    await editInput.fill("No mentions");
+    await saveEdit();
+    await receiverEdited.getByText("No mentions",{exact:false}).waitFor();
+    assert.equal(await receiverEdited.locator(".chatroom-mentioned-name").count(),0);
+    await openEdit();
+    await editInput.fill("@Disp");
+    await editDialog.getByRole("option").filter({hasText:c.userId.slice(-8)}).click();
+    await saveEdit();
+    await receiverEdited.locator(".chatroom-mentioned-name").waitFor();
+    await pa.setViewportSize({width:390,height:844});
+    await openEdit();
+    await editInput.fill("");
+    await editInput.fill("@Disp");
+    await editDialog.getByRole("option").filter({hasText:b.userId.slice(-8)}).tap();
+    await saveEdit();
+    await pa.setViewportSize({width:1440,height:900});
+    await groupButton.locator(".chatroom-mention-count").getByText("@1",{exact:true}).waitFor();
+    await secondGroup.locator(".chatroom-mention-count").getByText("@1",{exact:true}).waitFor();
+    const replaced=await pa.evaluate(({workspaceId,id})=>window.qa.api.rpc("chatroom_list_messages_v1",{p_workspace_id:workspaceId,p_conversation_id:id}),{workspaceId,id:group.id});
+    const replacement=replaced.messages.find(m=>m.id===edited.id);
+    assert.equal(replacement.recipientCount,edited.recipientCount);
+    assert.deepEqual(replacement.mentions.map(m=>m.userId),[b.userId]);
+    assert.ok(replacement.revision>edited.revision);
+    await senderEdited.getByRole("button",{name:"Delete message"}).click();
+    await pa.getByRole("dialog",{name:"Delete message"}).getByRole("button",{name:"Confirm deletion"}).click();
+    await receiverEdited.getByText("Message deleted",{exact:false}).waitFor();
+    await groupButton.locator(".chatroom-mention-count").waitFor({state:"hidden"});
+    await secondGroup.locator(".chatroom-mention-count").waitFor({state:"hidden"});
+    console.log("CP_CHATROOM_02A4_EDITING_PASS signed desktop/mobile edit dialog, Unicode retention, unchanged retry, removal, identity replacement and cross-session deletion indicator cleanup");
     // Navigate away so the recipient has not loaded the old mention window.
     await pb.getByRole("button",{name:"Chats",exact:true}).first().click();
     await pb.locator(".chatroom-conversation-row").filter({hasNotText:"Disposable mention group"}).first().click();

@@ -31,6 +31,10 @@ export function MentionComposer({
   disabled,
   onChange,
   onSend,
+  rows = 1,
+  ariaLabel = "Message text",
+  inputClassName = "chatroom-composer-input",
+  submitOnEnter = true,
 }: {
   value: string;
   mentions: MentionOccurrence[];
@@ -40,6 +44,10 @@ export function MentionComposer({
   disabled: boolean;
   onChange: (value: string, mentions: MentionOccurrence[]) => void;
   onSend: () => void;
+  rows?: number;
+  ariaLabel?: string;
+  inputClassName?: string;
+  submitOnEnter?: boolean;
 }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const pendingCaret = useRef<number | null>(null);
@@ -112,7 +120,7 @@ export function MentionComposer({
       setDismissed(true);
       return;
     }
-    if (event.key === "Enter" && !event.shiftKey) {
+    if (submitOnEnter && event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       onSend();
     }
@@ -155,7 +163,7 @@ export function MentionComposer({
       : null,
     h("textarea", {
       ref: input,
-      className: "chatroom-composer-input",
+      className: inputClassName,
       value,
       onChange: (event: ChangeEvent<HTMLTextAreaElement>) => {
         const next = event.target.value;
@@ -175,10 +183,10 @@ export function MentionComposer({
       onCompositionEnd: () => setComposing(false),
       onKeyDown: keyDown,
       placeholder: "Write a message…",
-      rows: 1,
+      rows,
       maxLength: 10000,
       disabled,
-      "aria-label": "Message text",
+      "aria-label": ariaLabel,
       ...(enabled
         ? {
             "aria-autocomplete": "list" as const,
