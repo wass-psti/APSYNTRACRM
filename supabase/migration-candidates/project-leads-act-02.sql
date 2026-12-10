@@ -36,7 +36,7 @@ BEGIN
    UNION ALL
    SELECT h."createdAt",'rfq:'||h.id,jsonb_build_object('id','rfq:'||h.id,'leadId',k,'kind','SYSTEM','body','RFQ '||r."rfqNo"||' · '||replace(substr(h.action,5),'.',' '),'authorName','System','createdAt',h."createdAt")
    FROM project_leads.audit_logs h JOIN project_leads.rfqs r ON r.id=h."entityId"
-   WHERE r."leadId"=k AND h."entityType"='rfq' AND h."archivedAt" IS NULL AND h.action IN ('rfq.draft.saved','rfq.sent.synthetic','rfq.replied','rfq.cancelled','rfq.applied')
+   WHERE r."leadId"=k AND h."entityType"='rfq' AND h."archivedAt" IS NULL AND h.action IN ('rfq.draft.saved','rfq.sent.synthetic','rfq.sent.manual','rfq.reply.saved','rfq.replied','rfq.cancelled','rfq.applied')
     AND (q='' OR position(q in lower(normalize('RFQ '||r."rfqNo"||' · '||replace(substr(h.action,5),'.',' '),NFC)))>0)
   ) SELECT coalesce(jsonb_agg(item ORDER BY stamp,key),'[]'::jsonb) INTO items FROM entries;
  ELSIF section_name='tasks' THEN

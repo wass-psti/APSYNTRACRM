@@ -1247,6 +1247,10 @@ try{
  await ca.activity.getByLabel("Update text",{exact:true}).fill(message+" revised");
  await ca.activity.getByRole("button",{name:"Save edit",exact:true}).click();
  await ca.activity.getByText("Update edited.",{exact:true}).waitFor();
+ const viewerFeed=await collabRead(viewer,"activity");
+ assert.equal(viewerFeed.status,200);
+ for(const action of ["sent manual","reply saved","replied"])assert.ok(viewerFeed.data.items.some(row=>row.kind==="SYSTEM"&&row.body.startsWith("RFQ ")&&row.body.endsWith(" · "+action)),"Native RFQ activity "+action);
+ assert.ok(viewerFeed.data.items.filter(row=>row.kind==="SYSTEM"&&row.body.startsWith("RFQ ")).every(row=>!Object.hasOwn(row,"diff")),"Activity must not project financial audit diffs");
  const activityData=await collabRead(sales,"activity");
  assert.equal(activityData.status,200,JSON.stringify(activityData.data));
  const createdPost=activityData.data.items.find(row=>row.body===message+" revised");
