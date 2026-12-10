@@ -181,7 +181,7 @@ begin
     for v_recipient in
       select distinct candidate.user_id
       from (
-        select nullif(new.after_state->>'author_id','')::uuid as user_id
+        select v_thread.author_id as user_id
         union all
         select v_owner
         union all
