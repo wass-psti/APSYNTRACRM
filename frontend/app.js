@@ -120,7 +120,7 @@ import {TRADELINK_BOARD_ID,tradeLinkSetupStatus,configureTradeLinkColumns,
  isTradeLinkBoard} from './tradelink-board-items.js';
 import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkApplicationRoute} from './tradelink-application-route.js';
 import {normalizeTradeLinkSection,renderTradeLinkApplication,filterTradeLinkRenderedRows,
- searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210';
+ searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-01-react-01-20261210';
 import {renderTradeLinkSavedDocumentOutput,mountTradeLinkSavedDocumentOutput,
  closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-account-approval-01-20261202-01';
 import {TradeLinkAttachmentClient,TL03_ATTACHMENTS_ENABLED}
@@ -133,9 +133,11 @@ import {TradeLinkDraftWorkspace,initialTradeLinkDraftView,resetTradeLinkDraftFor
  prepareTradeLinkDraftCommand,tradeLinkApprovalFreeDraftPreview,
  renderTradeLinkDraftLineItem,snapshotTradeLinkDraftLineItems,restoreTradeLinkPendingSave,updateTradeLinkDraftLocalAmounts,
  updateTradeLinkLineRowTotals,updateTradeLinkDraftInputCurrencyLabels,updateTradeLinkDraftLocalSummary,
- normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210';
+ normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-01-react-01-20261210';
 import {reviewStageAvailable,savedReviewRow,savedReviewMetadata,readCurrentReview,verifiedReviewOutcome} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210';
 import {summarizeTradeLinkSubmitReadiness} from './tradelink-submit-readiness.js';
+import {tradeLinkDateRangePreset} from './tradelink/time.js?v=cp-tl-use-time-01-20261210';
+import {syncTradeLinkReactHost} from './tradelink-react-host.js?v=cp-tl-use-time-01-react-01-20261210';
 import {TL03_DOMAIN_READS_ENABLED,TL03_ANALYTICS_ENABLED,TL03_WORKFLOW_SUBMIT_ENABLED,
  TL03_WORKFLOW_REVIEW_ENABLED,TL03_WORKFLOW_DECISION_ENABLED,
  TL03_WORKFLOW_OPERATIONAL_ENABLED,TL03_DUAL_REVIEW_ENABLED,
@@ -1241,6 +1243,7 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
  const formsubmitReturn=mode==='register'&&new URLSearchParams(location.search).get('request_access')==='received';
  void syncTimeTrackerReact({container:null});
   void syncFuelTrackReact({container:null});
+  void syncTradeLinkReactHost({container:null});
   disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
   root.innerHTML=renderAuthMarkup({message,emailValue,notice:notice||(formsubmitReturn?
   'Returned from FormSubmit. If the provider confirmed success, the request was sent for administrator review. No account has been created.':''),mode,resetReady:mode==='reset'&&!!recoveryContext,invitationPending:pendingInvitation?.status==='ready'});
@@ -1743,6 +1746,7 @@ function shell(body){
  }else{
   void syncTimeTrackerReact({container:null});
   void syncFuelTrackReact({container:null});
+  void syncTradeLinkReactHost({container:null});
    root.innerHTML=`<div class="shell">${sidebar()}<main class="main">
  <header class="topbar"><div class="breadcrumb"><span>Workspace</span><span>›</span><strong>${e(crumb)}</strong></div>
  <div class="top-actions"><button type="button" class="aps-global-search-trigger" data-global-search-open aria-haspopup="dialog" aria-expanded="false" aria-label="Search APSYNTRA CRM" hidden></button><span class="top-pill"><span class="online-dot"></span> Secure session</span><button type="button" class="aps-sync" data-action="platform-sync-verify" data-sync-state="connecting" aria-label="Checking synchronization status" title="Checking signed workspace updates"><span class="aps-sync-orbit" aria-hidden="true"></span><span class="aps-sync-caption">Connecting</span></button><a href="#/settings" class="avatar top-avatar" title="Account" aria-haspopup="menu" aria-expanded="false" data-account-menu-trigger data-account-name="${e(name())}" data-account-email="${e(state.context?.profile?.email||'')}" data-account-workspace="${e(workspaceName())}" data-account-teams="${state.adminVerified===true?'true':'false'}"><span data-avatar-initials aria-hidden="true">${e(initials(name()))}</span><img data-avatar-current alt="" hidden /></a></div></header>
@@ -1798,6 +1802,20 @@ function shell(body){
   container:fuelTrackReactContainer,
   auth,userId:state.context?.user_id,workspaceId:state.context?.workspace_id||'',
   screen:fuelTrackReactScreen,html:fuelTrackReactMarkup
+ });
+ const tradeLinkReactContainer=shellElement?.querySelector('[data-tradelink-react-approval-host]');
+ const tradeLinkPreview=state.tradeLinkDraft?.documentPreview;
+ void syncTradeLinkReactHost({
+  container:tradeLinkReactContainer,auth,api:db,
+  userId:state.context?.user_id??'',workspaceId:state.context?.workspace_id??'',
+  props:{
+   documentId:tradeLinkReactContainer?.dataset.documentId??'',
+   selectedRevision:Number(tradeLinkReactContainer?.dataset.selectedRevision??0),
+   revisions:tradeLinkReactContainer&&tradeLinkPreview?.documentId===tradeLinkReactContainer.dataset.documentId?
+    tradeLinkPreview.revisions??[]:[],
+   canPrint:tradeLinkReactContainer?.dataset.canPrint==='true',
+   busy:tradeLinkReactContainer?.dataset.busy==='true'
+  }
  });
  const accountTrigger=shellElement?.querySelector('[data-account-menu-trigger]');
  if(accountTrigger){
@@ -2484,6 +2502,7 @@ function renderAppOjtGate(){
  ojtGateMarkup=markup;
  void syncTimeTrackerReact({container:null});
   void syncFuelTrackReact({container:null});
+  void syncTradeLinkReactHost({container:null});
   disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
   root.innerHTML=markup;
 }
@@ -8153,6 +8172,7 @@ function renderBootstrapFailure(error){
  const description=startupFailureDescription(error,startupRecoveryStage);
  void syncTimeTrackerReact({container:null});
   void syncFuelTrackReact({container:null});
+  void syncTradeLinkReactHost({container:null});
   disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
   root.innerHTML='<div class="access-denied" role="alert">'+
   '<div class="denied-panel">'+
@@ -10154,6 +10174,7 @@ async function action(name,button){
    if(startupBusy)break;
    void syncTimeTrackerReact({container:null});
   void syncFuelTrackReact({container:null});
+  void syncTradeLinkReactHost({container:null});
     disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
     root.innerHTML='<div class="access-denied" role="status">'+
      '<div class="denied-panel"><h1>Retrying verified startup…</h1>'+
@@ -11235,17 +11256,10 @@ async function action(name,button){
   const end=panel?.querySelector('[data-tl-updated-end]');
   if(!start||!end)break;
   if(name==='tradelink-documents-date'){
-   const today=new Date();
-   const utcToday=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate()));
-   const fmt=date=>date.toISOString().slice(0,10);
-   const range=button.dataset.range;
-   const from=new Date(utcToday);
-   if(range==='week')from.setUTCDate(utcToday.getUTCDate()-((utcToday.getUTCDay()+6)%7));
-   else if(range==='month')from.setUTCDate(1);
-   else if(range==='30')from.setUTCDate(utcToday.getUTCDate()-29);
-   else if(range!=='today'&&range!=='clear')break;
-   start.value=range==='clear'?'':fmt(from);
-   end.value=range==='clear'?'':fmt(utcToday);
+   const range=tradeLinkDateRangePreset(button.dataset.range);
+   if(!range)break;
+   start.value=range.from;
+   end.value=range.to;
    state.tradeLinkDraft.listFilters=normalizeTradeLinkDraftListFilters({
     ...state.tradeLinkDraft.listFilters,updatedFrom:start.value,updatedTo:end.value
    });

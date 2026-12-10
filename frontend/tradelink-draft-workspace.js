@@ -5,6 +5,7 @@ import {ApiError} from './session.js';
 import {USE_TIME_NOW_BUTTON_MARKUP} from './tradelink/use-time-now-button-markup.js?v=cp-tl-use-time-ui-01-20261210';
 import {reviewStageAvailable,savedReviewRow} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210';
 import {TRADELINK_MAX_ITEMS} from './tradelink/limits.js';
+import {formatTradeLinkTimestamp,formatTradeLinkCalendarDate,TRADELINK_TIME_ZONE_LABEL,tradeLinkDateInManila} from './tradelink/time.js?v=cp-tl-use-time-01-20261210';
 import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEMENT_SINGLE_POLICY,tradeLinkGmApprovalPreview} from './tradelink/approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
 import {validUuid} from './data.js';
 import {calculateTradeLinkAmounts,formatTradeLinkAmount,TRADELINK_CURRENCIES,TRADELINK_VAT_CODES} from './tradelink-finance.js';
@@ -718,12 +719,12 @@ function referenceAssignedPdfStage(field,value,label,stage,{
  const message=account?'Assigned account: '+account+'.':
   'Select an account to assign responsibility for '+label+'.';
  const shown=reviewedAt&&Number.isFinite(Date.parse(reviewedAt))?
-  new Date(reviewedAt).toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short'}):'';
+  formatTradeLinkTimestamp(reviewedAt):'';
  return '<div class="tl-reference-pdf-stage" data-tl-pdf-stage="'+escape(field)+'">'+
   '<p class="tl-reference-assigned-account" data-tl-pdf-assignee aria-live="polite">'+escape(message)+'</p>'+
-  '<label for="tl-pdf-time-'+escape(field)+'">Review Date &amp; Time</label>'+
+  '<label for="tl-pdf-time-'+escape(field)+'">Review Date &amp; Time (PHT)</label>'+
   '<div class="tl-reference-approval-timestamp">'+
-  '<input id="tl-pdf-time-'+escape(field)+'" disabled value="'+escape(shown)+'" placeholder="'+
+  '<input id="tl-pdf-time-'+escape(field)+'" disabled value="'+escape(shown)+'" title="'+escape(TRADELINK_TIME_ZONE_LABEL)+'" data-utc-timestamp="'+escape(reviewedAt||'')+'" placeholder="'+
    (reviewedAt?'':documentSaved&&!reviewRow?.approvalPolicy?'Review state unavailable':'Not yet validated')+'" aria-label="'+escape(label)+' timestamp">'+
   renderUseTimeNowButton((canRecord?'':'disabled aria-disabled="true"')+
    ' data-tl-pdf-time-control data-tl-review-stage="'+escape(stage)+'" '+
@@ -1449,9 +1450,7 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
  const commonPartyLabel=type==='packing'?'Consignee':type==='delivery'?'Recipient / consignee':
   payment?'Payor':type==='po'?'Supplier':type==='esi'?'Invoice client':
   type==='quotation'?'Client Name':'Customer / supplier';
- const now=new Date();
- const localDateInput=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),
-  String(now.getDate()).padStart(2,'0')].join('-');
+ const localDateInput=tradeLinkDateInManila();
  return '<section class="tl-draft-panel tl-reference-editor" aria-labelledby="tl-draft-editor-title">'+
   referenceDocumentHeader(type,editing,live,workflowState,documentId,editing&&row.workflow_state==='approved')+
   moduleNavigation+
@@ -1717,8 +1716,7 @@ function tradeLinkTimestamp(value){
 }
 function renderTradeLinkTimestamp(value){
  if(tradeLinkTimestamp(value)===null)return '—';
- const display=new Intl.DateTimeFormat('en-PH',{year:'numeric',month:'short',day:'2-digit',
-  timeZone:'UTC'}).format(new Date(value));
+ const display=formatTradeLinkCalendarDate(value);
  return '<time datetime="'+escape(value)+'">'+escape(display)+'</time>';
 }
 /** Bounded fallback search only; the active repository path searches on the server. */
@@ -1776,7 +1774,7 @@ export function tradeLinkUpdatedDateMatches(timestamp,start='',end=''){
  if(!start&&!end)return true;
  const value=tradeLinkTimestamp(timestamp);
  if(value===null)return false;
- const day=new Date(value).toISOString().slice(0,10);
+ const day=tradeLinkDateInManila(value);
  if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return false;
  return (!start||day>=start)&&(!end||day<=end);
 }
@@ -1908,7 +1906,7 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
    draftListTypes.map(([id,label])=>'<button type="button" data-action="tradelink-documents-module" '+
     'data-module="'+escape(id)+'"'+(filters.documentType===id?' aria-current="true"':'')+
     disabledAttr+'>'+escape(label)+'</button>').join('')+'</nav>':'')+
-  '<div class="tl-draft-list-filters" role="search" aria-label="Search authorized TradeLink Draft records">'+
+  '<div class="tl-draft-list-filters" role="search" aria-label="'+(readOnly?'Search TradeLink documents':'Search authorized TradeLink Draft records')+'">'+
    '<label class="tl-draft-field"><span>Search document, client, reference or PO</span>'+
     '<input name="query" type="search" maxlength="120" autocomplete="off" '+
     'placeholder="'+(page?'Search documents, clients, references or PO numbers':'Search this authorized page')+
@@ -1916,8 +1914,8 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
     'data-tradelink-domain-filter aria-describedby="tl-draft-search-scope"'+disabledAttr+'></label>'+
    filterSelect('workflowState','Workflow state',draftListStates,filters.workflowState)+
   '</div>'+
-  (readOnly?'<div class="tl-reference-document-datebar" aria-label="Filter the repository by last updated date">'+
-   '<span class="tl-date-label">Last updated (UTC)</span>'+
+  (readOnly?'<div class="tl-reference-document-datebar" aria-label="Filter the repository by last updated date in Philippine Time">'+
+   '<span class="tl-date-label">Last updated (PHT)</span>'+
    '<label for="tl-doc-updated-start"><span class="sr-only">Updated from</span><input id="tl-doc-updated-start" name="updatedFrom" type="date" value="'+escape(filters.updatedFrom||'')+'" data-tradelink-domain-filter data-tl-updated-start'+disabledAttr+'></label>'+
    '<span>to</span>'+
    '<label for="tl-doc-updated-end"><span class="sr-only">Updated through</span><input id="tl-doc-updated-end" name="updatedTo" type="date" value="'+escape(filters.updatedTo||'')+'" data-tradelink-domain-filter data-tl-updated-end'+disabledAttr+'></label>'+
@@ -1975,12 +1973,12 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
    '</div>'+
   (records.length?
    '<div class="tl-records-scroll"><table class="tl-records-table">'+
-    '<caption>'+(canReview&&!creatorMode?'Documents assigned to the signed account':readOnly?'Authorized TradeLink documents':'Authorized TradeLink Draft records')+
+    '<caption>'+(canReview&&!creatorMode?'Documents assigned to the signed account':readOnly?'All TradeLink documents':'Authorized TradeLink Draft records')+
      (page?' · page '+(page.pageIndex+1):' · current response')+'</caption>'+
     '<thead><tr>'+(readOnly&&!canReview?'<th class="tl-ref-select-column" scope="col"><input id="tl-select-visible-documents" type="checkbox" data-tl-select-all aria-label="Select all documents on this page"'+(view.busy||selectedIds.size>=50&&displayed.some(row=>!selectedIds.has(row.documentId))?' disabled':'')+' /></th>':'')+
     '<th class="tl-ref-row-number" scope="col">No.</th><th class="tl-ref-doc-number" scope="col">Document Number</th><th class="tl-ref-client-name" scope="col">Client Name</th>'+
-    '<th class="tl-ref-created-by" scope="col">Created By</th><th class="tl-ref-module" scope="col">Module</th><th class="tl-ref-created-at" scope="col">Created</th>'+
-    '<th class="tl-ref-updated-at" scope="col">Last updated</th><th class="tl-ref-workflow-status" scope="col">Workflow Status</th>'+
+    '<th class="tl-ref-created-by" scope="col">Created By</th><th class="tl-ref-module" scope="col">Module</th><th class="tl-ref-created-at" scope="col">Created (PHT)</th>'+
+    '<th class="tl-ref-updated-at" scope="col">Last updated (PHT)</th><th class="tl-ref-workflow-status" scope="col">Workflow Status</th>'+
     '<th class="tl-ref-revision-column" scope="col">Rev. No.</th><th scope="col">Actions</th>'+
     '</tr></thead><tbody data-tradelink-domain-list-body>'+
     ordered.map((row,index)=>{
@@ -2151,10 +2149,10 @@ export function renderTradeLinkSavedWorkflowHistory(events){
   '<h3 id="tl-signed-history-title">Signed document history (latest '+items.length+')</h3>'+
   '<div class="tl-records-scroll"><table class="tl-records-table">'+
   '<thead><tr><th scope="col">Revision</th><th scope="col">Event</th>'+
-  '<th scope="col">Time</th><th scope="col">Signed actor ID</th>'+
+  '<th scope="col">Time (PHT)</th><th scope="col">Signed actor ID</th>'+
   '<th scope="col">Reason</th></tr></thead><tbody>'+
   items.map(e=>'<tr><td>'+escape(e.revision)+'</td><td>'+escape(e.operation)+
-   '</td><td><time datetime="'+escape(e.at)+'">'+escape(e.at)+'</time></td>'+
+   '</td><td><time datetime="'+escape(e.at)+'" title="'+escape(TRADELINK_TIME_ZONE_LABEL)+'">'+escape(formatTradeLinkTimestamp(e.at))+'</time></td>'+
    '<td><code>'+escape(e.actorId)+'</code></td><td>'+
    escape(typeof e.metadata?.reason==='string'?e.metadata.reason:'—')+
    '</td></tr>').join('')+
@@ -2182,11 +2180,11 @@ export function renderTradeLinkDocumentAttachments(attachments,{
   (rows.length?
    '<div class="tl-records-scroll"><table class="tl-records-table">'+
     '<thead><tr><th scope="col">File</th><th scope="col">Version</th>'+
-    '<th scope="col">Size</th><th scope="col">Uploaded</th>'+
+    '<th scope="col">Size</th><th scope="col">Uploaded (PHT)</th>'+
     '<th scope="col">Actions</th></tr></thead><tbody>'+
     rows.map(row=>'<tr><td>'+escape(row.fileName)+'</td><td>'+
      escape(row.revision)+'</td><td>'+escape(row.sizeBytes)+' bytes</td>'+
-     '<td>'+escape(row.uploadedAt)+'</td><td>'+
+     '<td><time datetime="'+escape(row.uploadedAt)+'" title="'+escape(TRADELINK_TIME_ZONE_LABEL)+'">'+escape(formatTradeLinkTimestamp(row.uploadedAt))+'</time></td><td>'+
      '<button type="button" class="secondary" data-action="tradelink-attachment-download" '+
       'data-id="'+escape(row.attachmentId)+'" data-document-id="'+escape(documentId)+'"'+
       buttons+'>Download verified file</button> '+
@@ -2214,33 +2212,39 @@ export function renderTradeLinkDocumentAttachments(attachments,{
   '</section>';
 }
 function renderTradeLinkRevisionHistory(revisions,{
- documentId,selectedRevision,canManage=false,busy=false
+ documentId,selectedRevision,canPrint=false,busy=false
 }={}){
  if(!Array.isArray(revisions)||!revisions.length)return '';
- return '<section class="tl-document-revision-history" aria-labelledby="tl-revision-history-title">'+
-  '<div class="tl-revision-history-heading"><h3 id="tl-revision-history-title">Revision history</h3>'+
+ const fallback='<section class="tl-document-revision-history" aria-labelledby="tl-revision-history-fallback-title">'+
+  '<div class="tl-revision-history-heading"><h3 id="tl-revision-history-fallback-title">Revision history</h3>'+
    '<span>'+escape(revisions.length)+' saved '+(revisions.length===1?'revision':'revisions')+'</span></div>'+
   '<ol>'+revisions.map(row=>{
    const current=row.current===true;
-   const state=row.approved===true?'Approved':row.workflowState.replaceAll('-',' ');
-   const stamp=new Date(row.revisionAt).toLocaleString('en-PH');
+   const state=row.approved===true?'Approved':String(row.workflowState??'unknown').replaceAll('-',' ');
+   const stamp=formatTradeLinkTimestamp(row.revisionAt);
    const warning=row.snapshotSource==='baseline'&&row.revision>1?
     '<p class="tl-revision-history-warning">Earlier revisions were not retained before revision history activation.</p>':'';
    return '<li class="tl-revision-history-item'+(row.revision===selectedRevision?' is-selected':'')+'">'+
     '<div class="tl-revision-history-meta"><strong>Revision '+escape(row.revision)+'</strong>'+
      '<span class="tl-revision-state'+(row.approved?' is-approved':'')+'">'+escape(state)+'</span>'+
      (current?'<span class="tl-revision-current">Current</span>':'')+
-     '<small>'+escape(stamp)+'</small></div>'+
+     '<time class="tl-revision-history-review-time" datetime="'+escape(row.revisionAt)+'" title="'+escape(TRADELINK_TIME_ZONE_LABEL)+'">'+escape(stamp)+'</time></div>'+
     '<div class="tl-revision-history-actions">'+
      '<button type="button" class="secondary" data-action="tradelink-document-revision-open"'+
       ' data-id="'+escape(documentId)+'" data-revision="'+escape(row.revision)+'"'+
       (busy||row.revision===selectedRevision?' disabled':'')+'>View</button>'+
-     (canManage&&row.approved?
+     (canPrint&&row.approved?
       '<button type="button" class="secondary" data-action="tradelink-document-revision-print"'+
        ' data-id="'+escape(documentId)+'" data-revision="'+escape(row.revision)+'"'+
        (busy?' disabled':'')+'>Print PDF</button>':'')+
     '</div>'+warning+'</li>';
   }).join('')+'</ol></section>';
+ return '<div class="tl-revision-react-host" role="group" aria-label="Revision history display"'+
+  ' data-tradelink-react-approval-host data-document-id="'+escape(documentId)+'"'+
+  ' data-selected-revision="'+escape(selectedRevision)+'" data-can-print="'+(canPrint?'true':'false')+'"'+
+  ' data-busy="'+(busy?'true':'false')+'">'+
+  '<div data-tradelink-react-root hidden></div>'+
+  '<div data-tradelink-react-fallback>'+fallback+'</div></div>';
 }
 export function renderTradeLinkChequeClearance(record,status,busy=false){
  if(record?.document_type!=='payment'||!['closed','completed'].includes(record.workflow_state)||
@@ -2248,7 +2252,7 @@ export function renderTradeLinkChequeClearance(record,status,busy=false){
  if(!status||status.documentId!==record.id||status.revision!==record.revision)
   return '<section class="tl-content-panel"><h3>Bank clearance</h3><p>Clearance status unavailable. Refresh the document to retry.</p></section>';
  return '<section class="tl-content-panel"><h3>Bank clearance</h3>'+
-  (status.clearedAt?'<p>Cleared · '+escape(new Date(status.clearedAt).toLocaleString('en-PH'))+'</p>':
+  (status.clearedAt?'<p>Cleared · <time datetime="'+escape(status.clearedAt)+'" title="'+escape(TRADELINK_TIME_ZONE_LABEL)+'">'+escape(formatTradeLinkTimestamp(status.clearedAt))+'</time></p>':
    '<p>Pending bank clearance. Confirm actual bank clearance before recording.</p>'+
    '<button type="button" class="primary" data-action="tradelink-cheque-clearance" data-id="'+escape(record.id)+'"'+(busy?' disabled':'')+'>Record Bank Clearance</button>')+'</section>';
 }
@@ -2300,7 +2304,7 @@ export function renderTradeLinkDocumentRepository({detail,workspaceId,
      '<div class="tl-document-preview-close"><button type="button" class="secondary" data-action="tradelink-document-preview-close">Close document preview</button></div>'+
      renderTradeLinkRevisionHistory(selection.revisions,{
       documentId:selection.documentId,selectedRevision:selectedRecord.revision,
-      canManage:canManage||(creatorMode&&linked?.createdByActor===true),busy:view.busy
+      canPrint:canManage||(creatorMode&&linked?.createdByActor===true),busy:view.busy
      })+selectedPreview+
      (linked&&canManage&&selectedRecord.revision===linked.revision?
       renderTradeLinkChequeClearance(selectedRecord,selection.chequeClearance,view.busy):'')+
