@@ -209,6 +209,29 @@ try{
     const result=await pa.evaluate(({workspaceId,id})=>window.qa.api.rpc("chatroom_list_messages_v1",{p_workspace_id:workspaceId,p_conversation_id:id}),{workspaceId,id:group.id});
     assert.deepEqual(result.messages.at(-1).mentions.map(m=>m.userId),[b.userId,c.userId]);
     console.log("CP_CHATROOM_02A2_GROUP_PASS duplicate names, distinct signed UUIDs, media caption playback");
+    const groupButton=pb.locator(".chatroom-conversation-row").filter({hasText:"Disposable mention group"});
+    await groupButton.locator(".chatroom-mention-count").getByText("@1",{exact:true}).waitFor({timeout:20000});
+    // Ordinary read receipts must not consume personal mention state.
+    assert.equal(await groupButton.locator(".chatroom-unread-count").count(),0);
+    await pb.getByRole("tab",{name:"@ Mentions",exact:true}).click();
+    await groupButton.waitFor();
+    await pb.getByRole("button",{name:"View mention (1)",exact:true}).click();
+    await groupRow.locator(".chatroom-mentioned-name").first().waitFor();
+    await pb.locator(".chatroom-message-row.is-mention-target").waitFor();
+    await pb.waitForFunction(()=>!document.querySelector(".chatroom-conversation-row .chatroom-mention-count"));
+    await pb.getByRole("tab",{name:"All",exact:true}).click();
+    // A new introduction on an already-read message must create a new indicator.
+    const edited=await pa.evaluate(async({workspaceId,id,target})=>{
+      const result=await window.qa.api.rpc("chatroom_send_message_v1",{p_workspace_id:workspaceId,p_conversation_id:id,p_client_message_id:crypto.randomUUID(),p_body:"Ordinary before edit"});
+      return result.message;
+    },{workspaceId,id:group.id,target:b.userId});
+    await pb.getByText("Ordinary before edit",{exact:true}).waitFor();
+    await pa.evaluate(({workspaceId,id,message,target})=>window.qa.api.rpc("chatroom_edit_message_v2",{p_workspace_id:workspaceId,p_conversation_id:id,p_message_id:message.id,p_expected_revision:message.revision,p_body:"Edited @Disposable caller",p_mentions:[{userId:target,displayName:"Disposable caller",start:7,length:18}]}),{workspaceId,id:group.id,message:edited,target:b.userId});
+    await groupButton.locator(".chatroom-mention-count").getByText("@1",{exact:true}).waitFor();
+    await pb.getByRole("button",{name:"View mention (1)",exact:true}).click();
+    await pb.locator(".chatroom-message-row.is-mention-target").getByText("Edited @Disposable caller",{exact:true}).waitFor();
+    await pb.waitForFunction(()=>!document.querySelector(".chatroom-conversation-row .chatroom-mention-count"));
+    console.log("CP_CHATROOM_02A3_INDICATORS_PASS targeted count, filter, exact navigation, revision-aware acknowledgement");
   }
   console.log("CP_CHATROOM_01H_SIGNED_VOICE_MESSAGE_PASS text, record, cancel, preview, actual private Storage, recipient playback, cleanup, desktop/mobile no calls");
 }finally{

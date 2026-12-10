@@ -25,7 +25,7 @@ export interface ChatroomRealtimePort {
   subscribePrivateTopic(
     topic: string,
     onEvent: (payload: unknown) => void,
-    scope: { userId: string; workspaceId: string },
+    scope: { userId: string; workspaceId: string; onReconnect?: () => void },
   ): () => void;
 }
 export interface ChatroomParticipant {

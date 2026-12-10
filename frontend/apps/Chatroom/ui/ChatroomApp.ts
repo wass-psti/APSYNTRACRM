@@ -28,7 +28,6 @@ import {
   markChatroomRead,
   openChatroomDirect,
   sendChatroomMessage,
-  supportsChatroomMentions,
   type ChatroomConversation,
   type ChatroomMessage,
   type ChatroomRealtimePort,
@@ -36,7 +35,9 @@ import {
 import { MediaComposer, MediaContent } from "./media-ui.ts";
 import { sendChatroomMedia, discardChatroomMedia } from "./media-service.ts";
 import type { MediaDraft } from "./media-contract.ts";
-import type { MentionOccurrence } from "./mention-contract.ts";
+import type { MentionOccurrence, UnreadMention } from "./mention-contract.ts";
+import { acknowledgeMention } from "./mention-inbox-service.ts";
+import { useMentionInbox } from "./use-mention-inbox.ts";
 import { MentionComposer } from "./mention-composer.ts";
 import { prepareMentionDraft } from "./mention-draft.ts";
 import { mentionMessageText } from "./mention-message-text.ts";
@@ -51,7 +52,7 @@ import { lucideNodes } from "../../../lucide-icons.js";
 type ChatSection = "chats" | "contacts" | "stories";
 type MobilePanel = "list" | "conversation";
 type LoadStatus = "idle" | "loading" | "ready" | "error";
-type ConversationFilter = "all" | "unread" | "groups";
+type ConversationFilter = "all" | "unread" | "mentions" | "groups";
 type LucideNodeTag =
   "circle" | "line" | "path" | "polygon" | "polyline" | "rect";
 type LucideNode = readonly [
@@ -84,6 +85,7 @@ const NAV_ITEMS: Array<{ id: ChatSection; label: string; icon: string }> = [
 const FILTER_ITEMS: Array<{ id: ConversationFilter; label: string }> = [
   { id: "all", label: "All" },
   { id: "unread", label: "Unread" },
+  { id: "mentions", label: "@ Mentions" },
   { id: "groups", label: "Groups" },
 ];
 
@@ -313,11 +315,13 @@ function ConversationRow({
   conversation,
   currentUserId,
   active,
+  mentionCount,
   onSelect,
 }: {
   conversation: ChatroomConversation;
   currentUserId: string;
   active: boolean;
+  mentionCount: number;
   onSelect: () => void;
 }) {
   const preview = conversation.lastMessage?.body || "No messages yet";
@@ -358,6 +362,12 @@ function ConversationRow({
       "span",
       { className: "chatroom-conversation-meta" },
       h("time", null, formatTime(conversation.lastMessageAt)),
+      mentionCount > 0
+        ? h("span", {
+            className: "chatroom-mention-count",
+            "aria-label": `${mentionCount} unread mentions`,
+          }, "@" + mentionCount)
+        : null,
       conversation.unreadCount > 0
         ? h(
             "span",
@@ -373,6 +383,7 @@ function MessageBubble({
   message,
   outgoing,
   group,
+  mentionTarget,
   onEdit,
   onDelete,
   media,
@@ -380,6 +391,7 @@ function MessageBubble({
   message: ChatroomMessage;
   outgoing: boolean;
   group: boolean;
+  mentionTarget: boolean;
   media?: ReactNode;
   onEdit?: () => void;
   onDelete?: () => void;
@@ -388,7 +400,8 @@ function MessageBubble({
     "article",
     {
       className:
-        "chatroom-message-row" + (outgoing ? " is-outgoing" : " is-incoming"),
+        "chatroom-message-row" + (outgoing ? " is-outgoing" : " is-incoming") + (mentionTarget ? " is-mention-target" : ""),
+      id: "chatroom-message-" + message.id,
     },
     h(
       "div",
@@ -503,10 +516,14 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const [messageReload, setMessageReload] = useState(0);
   const [composer, setComposer] = useState("");
   const [draftMentions, setDraftMentions] = useState<MentionOccurrence[]>([]);
-  const [mentionCapability, setMentionCapability] = useState<{
-    api: typeof api;
-    scope: string;
+  const mentionInbox = useMentionInbox(api, workspaceId, userId);
+  const refreshMentions = mentionInbox.refresh;
+  const [mentionTarget, setMentionTarget] = useState<{
+    conversationId: string;
+    mention: UnreadMention;
   } | null>(null);
+  const [highlightedMention, setHighlightedMention] = useState<string | null>(null);
+  const [mentionError, setMentionError] = useState("");
   const [mediaDraft, setMediaDraft] = useState<MediaDraft | null>(null);
   const [recording, setRecording] = useState(false);
   const [sending, setSending] = useState(false);
@@ -567,6 +584,9 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         setLoadingOlder(false);
         setComposer("");
         setDraftMentions([]);
+        setMentionTarget(null);
+        setHighlightedMention(null);
+        setMentionError("");
         setMediaDraft(null);
         setRecording(false);
         setSendError("");
@@ -622,7 +642,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   );
 
   const refreshConversations = useCallback(
-    async (showLoading = false) => {
+    async (showLoading = false, mentionRefresh?: string) => {
       if (!api || !workspaceId) {
         return;
       }
@@ -636,6 +656,10 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         const result = await loadChatroomConversations(api, workspaceId);
         if (request !== conversationRead.current) return;
         setConversations(result);
+        void refreshMentions(
+          result.map((row) => row.id),
+          mentionRefresh ?? (showLoading ? "all" : undefined),
+        );
         if (
           selectedConversationRef.current &&
           !result.some((row) => row.id === selectedConversationRef.current)
@@ -656,7 +680,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         }
       }
     },
-    [api, workspaceId, changeThread],
+    [api, workspaceId, changeThread, refreshMentions],
   );
 
   useEffect(() => {
@@ -701,12 +725,20 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           return;
         }
 
-        void refreshConversations();
+        void refreshConversations(false, conversationId);
         if (selectedConversationRef.current === conversationId) {
           setMessageReload((current) => current + 1);
         }
       },
-      { userId, workspaceId },
+      {
+        userId,
+        workspaceId,
+        onReconnect: () => {
+          void refreshConversations(false, "all");
+          if (selectedConversationRef.current)
+            setMessageReload((current) => current + 1);
+        },
+      },
     );
   }, [realtime, userId, workspaceId, refreshConversations]);
 
@@ -720,7 +752,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         return;
       }
 
-      void refreshConversations();
+      void refreshConversations(false, "all");
       if (selectedConversationRef.current) {
         setMessageReload((current) => current + 1);
       }
@@ -728,11 +760,13 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
 
     const interval = window.setInterval(refreshVisibleChatroom, 30000);
     window.addEventListener("focus", refreshVisibleChatroom);
+    window.addEventListener("online", refreshVisibleChatroom);
     document.addEventListener("visibilitychange", refreshVisibleChatroom);
 
     return () => {
       window.clearInterval(interval);
       window.removeEventListener("focus", refreshVisibleChatroom);
+      window.removeEventListener("online", refreshVisibleChatroom);
       document.removeEventListener("visibilitychange", refreshVisibleChatroom);
     };
   }, [api, workspaceId, refreshConversations]);
@@ -759,7 +793,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       setMessagesStatus("loading");
       setMessagesError("");
       setHasMoreMessages(false);
-      shouldScrollToBottomRef.current = true;
+      shouldScrollToBottomRef.current = oldestLoadedSequence.current === null;
     }
 
     loadChatroomMessageWindow(
@@ -835,31 +869,66 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     [conversations, selectedConversationId],
   );
 
-  const mentionScope = [workspaceId, userId, selectedConversationId].join(":");
   const mentionsEnabled =
-    mentionCapability?.api === api && mentionCapability?.scope === mentionScope;
+    mentionInbox.supported && Boolean(selectedConversationId && mentionInbox.rows[selectedConversationId]);
+  const selectedMentions = selectedConversationId
+    ? mentionInbox.rows[selectedConversationId] ?? []
+    : [];
+
+  // A mention is acknowledged only after its exact message has been opened.
+  // Ordinary conversation read receipts remain independent of mention state.
   useEffect(() => {
-    let cancelled = false;
-    setMentionCapability(null);
-    if (api && workspaceId && userId && selectedConversationId)
-      void supportsChatroomMentions(
-        api,
-        workspaceId,
-        selectedConversationId,
-      ).then((supported) => {
-        if (!cancelled && supported)
-          setMentionCapability({ api, scope: mentionScope });
+    if (
+      !mentionTarget ||
+      !api ||
+      mentionTarget.conversationId !== selectedConversationId ||
+      messagesStatus !== "ready" ||
+      section !== "chats" ||
+      mobilePanel !== "conversation" ||
+      !isDocumentVisible()
+    ) return;
+    const target = mentionTarget.mention;
+    const message = messages.find((row) => row.id === target.messageId);
+    if (!message && hasMoreMessages && messages[0]?.sequence > target.sequence)
+      return;
+    const element = document.getElementById("chatroom-message-" + target.messageId);
+    if (!message || message.deletedAt || !element ||
+        !message.mentions?.some((row) => row.userId === userId) ||
+        (message.revision ?? 0) < target.introducedRevision) {
+      setMentionTarget(null);
+      setMentionError("This mention is no longer available.");
+      void refreshConversations(false, mentionTarget.conversationId);
+      return;
+    }
+    shouldScrollToBottomRef.current = false;
+    element.scrollIntoView({ block: "center" });
+    setHighlightedMention(message.id);
+    setMentionTarget(null);
+    const generation = threadGeneration.current;
+    void acknowledgeMention(api, workspaceId, mentionTarget.conversationId, target)
+      .then(() => {
+        if (generation === threadGeneration.current)
+          void refreshConversations(false, mentionTarget.conversationId);
+      })
+      .catch(() => {
+        if (generation === threadGeneration.current)
+          setMentionError("Mention read was not confirmed. Open the mention again to retry.");
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [api, workspaceId, userId, selectedConversationId, mentionScope]);
+  }, [api, workspaceId, userId, selectedConversationId, mentionTarget, messages,
+    messagesStatus, hasMoreMessages, section, mobilePanel, refreshConversations]);
+
+  useEffect(() => {
+    if (!mentionInbox.supported && filter === "mentions") setFilter("all");
+  }, [mentionInbox.supported, filter]);
 
   const filteredConversations = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
 
     return conversations.filter((conversation) => {
       if (filter === "unread" && conversation.unreadCount === 0) {
+        return false;
+      }
+      if (filter === "mentions" && !mentionInbox.rows[conversation.id]?.length) {
         return false;
       }
       if (filter === "groups" && conversation.kind !== "group") {
@@ -880,7 +949,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
 
       return searchable.includes(normalizedQuery);
     });
-  }, [conversations, filter, query]);
+  }, [conversations, filter, query, mentionInbox.rows]);
 
   const filteredContacts = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
@@ -1263,7 +1332,27 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     setDraftMentions(mentions);
   }
 
+  function openMention(conversationId: string, mention: UnreadMention) {
+    setSection("chats");
+    changeThread(conversationId);
+    setMobilePanel("conversation");
+    setShowDetails(false);
+    setMentionError("");
+    setMentionTarget({ conversationId, mention });
+    shouldScrollToBottomRef.current = false;
+    oldestLoadedSequence.current = Math.min(
+      oldestLoadedSequence.current ?? mention.sequence,
+      mention.sequence,
+    );
+    setMessageReload((current) => current + 1);
+  }
+
   function selectConversation(conversationId: string) {
+    const unread = mentionInbox.rows[conversationId];
+    if (filter === "mentions" && unread?.length) {
+      openMention(conversationId, unread[unread.length - 1]);
+      return;
+    }
     setSection("chats");
     changeThread(conversationId);
     setMobilePanel("conversation");
@@ -1325,6 +1414,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   conversation,
                   currentUserId: userId,
                   active: conversation.id === selectedConversationId,
+                  mentionCount: mentionInbox.rows[conversation.id]?.length ?? 0,
                   onSelect: () => selectConversation(conversation.id),
                 }),
               )
@@ -1471,6 +1561,17 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                 }),
               ),
             ),
+            selectedMentions.length > 0
+              ? h("button", {
+                  type: "button",
+                  className: "chatroom-mention-jump",
+                  disabled: Boolean(mentionTarget),
+                  onClick: () => openMention(selectedConversation.id, selectedMentions[selectedMentions.length - 1]),
+                }, `View mention (${selectedMentions.length})`)
+              : null,
+            mentionError
+              ? h("p", { className: "chatroom-inline-error", role: "alert" }, mentionError)
+              : null,
             h(
               "div",
               {
@@ -1537,6 +1638,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   message,
                   outgoing: message.senderId === userId,
                   group: selectedConversation.kind === "group",
+                  mentionTarget: highlightedMention === message.id,
                   media:
                     message.media && !message.deletedAt && auth
                       ? h(MediaContent, {
@@ -1761,7 +1863,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               role: "tablist",
               "aria-label": "Conversation filters",
             },
-            FILTER_ITEMS.map((item) =>
+            FILTER_ITEMS.filter((item) => item.id !== "mentions" || mentionInbox.supported).map((item) =>
               h(
                 "button",
                 {
@@ -1778,6 +1880,9 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               ),
             ),
           )
+        : null,
+      mentionInbox.error && section === "chats"
+        ? h("p", { className: "chatroom-inline-error", role: "status" }, mentionInbox.error)
         : null,
       directoryError && section === "contacts"
         ? h(

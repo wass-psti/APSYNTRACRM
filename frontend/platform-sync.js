@@ -209,12 +209,12 @@ export class PlatformSync {
   }
  }
  /** Reuse the signed socket. Chatroom events contain invalidation hints only. */
- subscribePrivateTopic(topic,onEvent,{userId,workspaceId}={}){
+ subscribePrivateTopic(topic,onEvent,{userId,workspaceId,onReconnect}={}){
   if(!UUID.test(userId||'')||!UUID.test(workspaceId||'')||
    topic!=='chatroom:user:'+userId||typeof onEvent!=='function')return noop;
   if(this.auth?.userId!==userId)return noop;
   if(this.chatroomSubscription)this.leaveChatroom();
-  const subscription={topic,userId,workspaceId,onEvent};
+  const subscription={topic,userId,workspaceId,onEvent,onReconnect,joinedOnce:false};
   this.chatroomSubscription=subscription;
   this.joinChatroom(this.socket,this.generation);
   return ()=>{
@@ -304,7 +304,14 @@ export class PlatformSync {
    if(!join||!subscription||topic!=='realtime:'+join.topic||
       !this.sameScope(subscription.userId,subscription.workspaceId))return;
    if(event==='phx_reply'&&String(ref)===join.requestRef){
-    if(payload?.status==='ok')join.joined=true;
+    if(payload?.status==='ok'){
+     join.joined=true;
+     const rejoined=subscription.joinedOnce;
+     subscription.joinedOnce=true;
+     if(rejoined&&typeof subscription.onReconnect==='function'){
+      try{subscription.onReconnect();}catch{/* Application owns recovery state. */}
+     }
+    }
     else this.chatroomJoin=null;
     return;
    }
