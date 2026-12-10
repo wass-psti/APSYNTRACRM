@@ -50,7 +50,7 @@ export function createIntracomRepository({auth,api,workspaceId}={}){
       requireValue(kinds.has(kind)&&Number.isInteger(limit)&&limit>=1&&limit<=50&&validCursor,
         'Invalid INTRACOM notification filter, cursor or page size.');
       const value=await request('intracom_list_v1',{
-        p_filter:{notificationInbox:true,notificationKind:kind,groupOnly:true},
+        p_filter:{notificationInbox:true,notificationKind:kind},
         p_limit:limit,p_cursor:cursor
       },'intracom-list-v1');
       if(value.notifications===undefined){

@@ -168,7 +168,7 @@ test('notification inbox supports unread filtering and validated keyset paginati
   assert.deepEqual(f.calls[0],{
     name:'intracom_list_v1',
     args:{p_workspace_id:workspaceId,
-      p_filter:{notificationInbox:true,notificationKind:'unread',groupOnly:true},
+      p_filter:{notificationInbox:true,notificationKind:'unread'},
       p_limit:2,p_cursor:cursor}
   });
   await assert.rejects(

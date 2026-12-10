@@ -88,7 +88,7 @@ declare w uuid:='00000000-0000-4000-8000-000000000001';
         n uuid:=current_setting('fixture.intracom06a2_mention_notification')::uuid;
         result jsonb; inbox jsonb; detail jsonb; event_count integer;
 begin
- inbox:=public.intracom_list_v1(w,'{"notificationInbox":true,"notificationKind":"mention","groupOnly":true}',50,null);
+ inbox:=public.intracom_list_v1(w,'{"notificationInbox":true,"notificationKind":"mention"}',50,null);
  assert jsonb_array_length(inbox->'notifications')=1;
  assert (inbox->>'unreadCount')::integer=1;
  assert (inbox->'notifications'->0->>'id')=n::text;
@@ -100,13 +100,13 @@ begin
  event_count:=jsonb_array_length(detail->'events');
  result:=public.intracom_submit_v1(w,gen_random_uuid(),t,1,'mark-read',jsonb_build_object('notificationId',n));
  assert (result->>'version')::bigint=1;
- inbox:=public.intracom_list_v1(w,'{"notificationInbox":true,"notificationKind":"all","groupOnly":true}',50,null);
+ inbox:=public.intracom_list_v1(w,'{"notificationInbox":true,"notificationKind":"all"}',50,null);
  assert (inbox->>'unreadCount')::integer=0;
  assert (inbox->'notifications'->0->>'isUnread')::boolean=false;
 
  result:=public.intracom_submit_v1(w,gen_random_uuid(),t,1,'mark-unread',jsonb_build_object('notificationId',n));
  assert (result->>'version')::bigint=1;
- inbox:=public.intracom_list_v1(w,'{"notificationInbox":true,"notificationKind":"mention","groupOnly":true}',50,null);
+ inbox:=public.intracom_list_v1(w,'{"notificationInbox":true,"notificationKind":"mention"}',50,null);
  assert (inbox->>'unreadCount')::integer=1;
  assert (inbox->'notifications'->0->>'isUnread')::boolean=true;
 
@@ -146,11 +146,11 @@ declare w uuid:='00000000-0000-4000-8000-000000000001';
         followed_reply uuid:=current_setting('fixture.intracom06a2_followed_reply')::uuid;
         inbox jsonb;
 begin
- inbox:=public.intracom_list_v1(w,'{"notificationInbox":true,"notificationKind":"mention","groupOnly":true}',50,null);
+ inbox:=public.intracom_list_v1(w,'{"notificationInbox":true,"notificationKind":"mention"}',50,null);
  assert exists (select 1 from jsonb_array_elements(inbox->'notifications') as n(value)
   where n.value->>'threadId'=t::text and n.value->>'eventVersion'='2'
    and n.value->>'replyId'=mention_reply::text);
- inbox:=public.intracom_list_v1(w,'{"notificationInbox":true,"notificationKind":"reply","groupOnly":true}',50,null);
+ inbox:=public.intracom_list_v1(w,'{"notificationInbox":true,"notificationKind":"reply"}',50,null);
  assert exists (select 1 from jsonb_array_elements(inbox->'notifications') as n(value)
   where n.value->>'threadId'=t::text and n.value->>'eventVersion'='3'
    and n.value->>'replyId'=followed_reply::text);
@@ -210,7 +210,7 @@ do $$
 declare inbox jsonb; t uuid:=current_setting('fixture.intracom06a2_assignment_thread')::uuid;
 begin
  inbox:=public.intracom_list_v1('00000000-0000-4000-8000-000000000001',
-  '{"notificationInbox":true,"notificationKind":"all","groupOnly":true}',50,null);
+  '{"notificationInbox":true,"notificationKind":"all"}',50,null);
  assert exists (select 1 from jsonb_array_elements(inbox->'notifications') as n(value)
   where n.value->>'threadId'=t::text and n.value->>'kind'='assignment');
 end $$;
@@ -221,7 +221,7 @@ do $$
 declare inbox jsonb; t uuid:=current_setting('fixture.intracom06a2_assignment_thread')::uuid;
 begin
  inbox:=public.intracom_list_v1('00000000-0000-4000-8000-000000000001',
-  '{"notificationInbox":true,"notificationKind":"lifecycle","groupOnly":true}',50,null);
+  '{"notificationInbox":true,"notificationKind":"lifecycle"}',50,null);
  assert exists (select 1 from jsonb_array_elements(inbox->'notifications') as n(value)
   where n.value->>'threadId'=t::text and n.value->>'kind'='lifecycle');
 end $$;
@@ -276,7 +276,7 @@ declare
   cursor_value jsonb;
 begin
   first_page:=public.intracom_list_v1(w,
-    '{"notificationInbox":true,"notificationKind":"unread","groupOnly":true}',2,null);
+    '{"notificationInbox":true,"notificationKind":"unread"}',2,null);
   assert (first_page->>'totalCount')::integer >= 4;
   assert (first_page->>'unreadCount')::integer >= 4;
   assert jsonb_array_length(first_page->'notifications')=2;
@@ -286,7 +286,7 @@ begin
   assert cursor_value ? 'createdAt' and cursor_value ? 'id';
 
   second_page:=public.intracom_list_v1(w,
-    '{"notificationInbox":true,"notificationKind":"unread","groupOnly":true}',2,cursor_value);
+    '{"notificationInbox":true,"notificationKind":"unread"}',2,cursor_value);
   assert jsonb_array_length(second_page->'notifications')=2;
   assert (second_page->>'hasMore')::boolean=false;
   assert second_page->'nextCursor'='null'::jsonb;
@@ -299,7 +299,7 @@ begin
 
   begin
     perform public.intracom_list_v1(w,
-      '{"notificationInbox":true,"notificationKind":"all","groupOnly":true}',2,
+      '{"notificationInbox":true,"notificationKind":"all"}',2,
       '{"createdAt":"not-a-date","id":"00000000-0000-4000-8000-000000000202"}');
     raise exception 'Invalid notification cursor was accepted';
   exception when invalid_parameter_value then
