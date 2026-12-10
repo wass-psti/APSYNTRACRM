@@ -43,6 +43,39 @@ export function createIntracomRepository({auth,api,workspaceId}={}){
         'Invalid INTRACOM discussion list.');
       return value;
     },
+    async loadNotifications({kind='all',limit=50}={}){
+      const kinds=new Set(['all','mention','assignment','reply','lifecycle']);
+      requireValue(kinds.has(kind)&&Number.isInteger(limit)&&limit>=1&&limit<=50,
+        'Invalid INTRACOM notification filter or page size.');
+      const value=await request('intracom_list_v1',{
+        p_filter:{notificationInbox:true,notificationKind:kind,groupOnly:true},
+        p_limit:limit,p_cursor:null
+      },'intracom-list-v1');
+      // Keep the existing portal usable if the React bundle arrives before 06A.2.
+      if(value.notifications===undefined){
+        return {...value,notifications:[],unreadCount:0,totalCount:0,hasMore:false};
+      }
+      requireValue(Array.isArray(value.notifications)&&
+        Number.isSafeInteger(value.unreadCount)&&value.unreadCount>=0&&
+        Number.isSafeInteger(value.totalCount)&&value.totalCount>=0&&
+        typeof value.hasMore==='boolean'&&
+        value.notifications.every(item=>object(item)&&
+          isWorkspaceId(item.id)&&
+          ['mention','assignment','reply','lifecycle'].includes(item.kind)&&
+          typeof item.eventKind==='string'&&
+          isWorkspaceId(item.threadId)&&
+          typeof item.threadReference==='string'&&
+          typeof item.threadTitle==='string'&&
+          typeof item.departmentId==='string'&&
+          Number.isSafeInteger(item.eventVersion)&&item.eventVersion>0&&
+          isWorkspaceId(item.actorId)&&object(item.actor)&&
+          (item.replyId===null||isWorkspaceId(item.replyId))&&
+          typeof item.createdAt==='string'&&
+          (item.readAt===null||typeof item.readAt==='string')&&
+          typeof item.isUnread==='boolean'),
+        'Invalid INTRACOM notification inbox response.');
+      return value;
+    },
     async loadThread(threadId){
       requireValue(isWorkspaceId(threadId),'Invalid discussion identifier.');
       const value=await request('intracom_detail_v1',{p_thread_id:threadId},'intracom-detail-v1');
@@ -63,7 +96,11 @@ export function createIntracomRepository({auth,api,workspaceId}={}){
         isWorkspaceId(command.threadId)&&Number.isSafeInteger(command.expectedVersion)&&command.expectedVersion>=1,
         'Invalid INTRACOM thread version.');
       if(personalActions.has(command.action)){
-        requireValue(Object.keys(command.record).length===0,'Personal thread-state commands do not accept a record payload.');
+        const emptyRecord=Object.keys(command.record).length===0;
+        const notificationRecord=['mark-read','mark-unread'].includes(command.action)&&
+          Object.keys(command.record).length===1&&isWorkspaceId(command.record.notificationId);
+        requireValue(emptyRecord||notificationRecord,
+          'Personal thread-state commands accept only an empty record or a notification ID.');
       }
       // Caller retains the same requestId on ambiguous transport failures.
       // Never generate a fresh ID or silently retry a stale version here.
