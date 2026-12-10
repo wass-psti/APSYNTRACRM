@@ -93,11 +93,9 @@ export function createFuelTrackReactHostSync({
       !auth ||
       auth.isSignedIn !== true ||
       auth.userId !== userId ||
-      !api ||
       typeof userId !== "string" ||
       !userId ||
       typeof workspaceId !== "string" ||
-      !workspaceId ||
       !screen
     ) {
       disposeActive();
