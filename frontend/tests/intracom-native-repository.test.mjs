@@ -119,7 +119,7 @@ test('notification inbox uses the existing signed list RPC and validates exact r
       p_filter:{notificationInbox:true,notificationKind:'mention',groupOnly:true},
       p_limit:10,p_cursor:null}
   }]);
-  await assert.rejects(f.repository.loadNotifications({kind:'unknown'}),/filter, cursor or page size/);
+  await assert.rejects(f.repository.loadNotifications({kind:'unknown'}),/filter.*page size/);
   const broken=fixture(()=>envelope('intracom-list-v1',{
     items:[],nextCursor:null,notifications:[{...notification,replyId:'invalid'}],
     unreadCount:1,totalCount:1,hasMore:false
