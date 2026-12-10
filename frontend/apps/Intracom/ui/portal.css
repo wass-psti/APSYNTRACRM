@@ -1305,3 +1305,134 @@
   color: var(--ic-text-secondary);
   font-size: 0.9rem;
 }
+
+
+/* CP-INTRACOM-ATTACHMENTS-01 — thread attachment upload and retrieval */
+.ic-react-root .ic-attachment-panel {
+  display: grid;
+  min-width: 0;
+  gap: 0.75rem;
+}
+.ic-react-root .ic-attachment-toolbar,
+.ic-react-root .ic-attachment-item,
+.ic-react-root .ic-attachment-item__actions,
+.ic-react-root .ic-attachment-pending__actions {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+.ic-react-root .ic-attachment-summary {
+  display: grid;
+  min-width: 0;
+  gap: 0.2rem;
+}
+.ic-react-root .ic-attachment-summary strong,
+.ic-react-root .ic-attachment-item__main strong {
+  color: var(--ic-text);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+.ic-react-root .ic-attachment-summary span,
+.ic-react-root .ic-attachment-item__main span,
+.ic-react-root .ic-attachment-muted {
+  margin: 0;
+  color: var(--ic-muted);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+.ic-react-root .ic-attachment-add,
+.ic-react-root .ic-attachment-upload,
+.ic-react-root .ic-attachment-item__actions button,
+.ic-react-root .ic-attachment-pending__item button {
+  display: inline-flex;
+  min-height: 2.2rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--ic-border-strong);
+  border-radius: 0.6rem;
+  background: var(--ic-surface);
+  color: var(--ic-text);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.ic-react-root .ic-attachment-add,
+.ic-react-root .ic-attachment-upload {
+  border-color: var(--ic-accent);
+  background: var(--ic-accent);
+  color: var(--ic-accent-foreground, #fff);
+}
+.ic-react-root .ic-attachment-add:disabled,
+.ic-react-root .ic-attachment-upload:disabled,
+.ic-react-root .ic-attachment-item__actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.ic-react-root .ic-attachment-list,
+.ic-react-root .ic-attachment-pending {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ic-react-root .ic-attachment-item,
+.ic-react-root .ic-attachment-pending__item {
+  padding: 0.7rem 0.75rem;
+  border: 1px solid var(--ic-border);
+  border-radius: 0.65rem;
+  background: var(--ic-surface-soft);
+}
+.ic-react-root .ic-attachment-item__main {
+  display: grid;
+  min-width: 0;
+  gap: 0.2rem;
+}
+.ic-react-root .ic-attachment-item__actions {
+  flex: 0 0 auto;
+  justify-content: flex-end;
+}
+.ic-react-root .ic-attachment-pending__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  color: var(--ic-text-secondary);
+  font-size: 0.76rem;
+  overflow-wrap: anywhere;
+}
+.ic-react-root .ic-attachment-pending__actions {
+  justify-content: flex-end;
+}
+.ic-react-root .ic-attachment-success,
+.ic-react-root .ic-attachment-error {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+.ic-react-root .ic-attachment-success {
+  color: var(--ic-success);
+}
+.ic-react-root .ic-attachment-error {
+  color: var(--ic-danger);
+}
+@media (max-width: 640px) {
+  .ic-react-root .ic-attachment-toolbar,
+  .ic-react-root .ic-attachment-item {
+    align-items: flex-start;
+  }
+  .ic-react-root .ic-attachment-item {
+    flex-direction: column;
+  }
+  .ic-react-root .ic-attachment-item__actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}

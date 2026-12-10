@@ -60,10 +60,17 @@ assert.match(bundle, /Department Workspaces/);
 assert.match(bundle, /intracom_submit_v1/);
 assert.match(bundle, /Notification Inbox/);
 assert.match(bundle, /You were mentioned/);
+assert.match(bundle, /Add Attachment/);
+assert.match(bundle, /intracom_attachment_register_v1/);
+assert.match(bundle, /Upload and attach/);
+assert.match(bundle, /Download/);
+assert.match(bundle, /Preview/);
 assert.doesNotMatch(bundle, /mountNativeIntracom/);
 assert.match(stylesheet, /ic-thread-detail-summary/);
 assert.match(stylesheet, /ic-report-summary/);
 assert.match(stylesheet, /ic-notification--unread/);
+assert.match(stylesheet, /ic-attachment-panel/);
+assert.match(stylesheet, /chatroom-preview-dialog/);
 
 console.log(
   JSON.stringify({

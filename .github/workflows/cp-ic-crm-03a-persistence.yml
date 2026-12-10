@@ -3,7 +3,7 @@ name: INTRACOM disposable persistence contract
 # The shared frontend workflow also validates this workflow definition on the same candidate revision.
 on:
   push:
-    branches: [main, cp-intracom-native-01b4-migration-compatibility-20261209, cp-intracom-native-01b-mainline-20261208, cp-intracom-native-01a1-ordinary-posting-activation-20261208, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc, cp-intracom-ui-01-react-foundation, cp-intracom-ui-01b-production-react-bundle, cp-intracom-ui-05a-react-native-20261208, cp-intracom-ui-05a-m9-m10-persistence-recovery-20261208, cp-intracom-ui-05a-m11-responsive-20261208, cp-intracom-06a1-follow-read-notifications-20261209, cp-intracom-06a1-mainline-reconciled-20261209, cp-intracom-06a2-notification-inbox-mainline-20261210-v2, cp-intracom-06a2-native-notification-inbox-20261210]
+    branches: [main, cp-intracom-native-01b4-migration-compatibility-20261209, cp-intracom-native-01b-mainline-20261208, cp-intracom-native-01a1-ordinary-posting-activation-20261208, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc, cp-intracom-ui-01-react-foundation, cp-intracom-ui-01b-production-react-bundle, cp-intracom-ui-05a-react-native-20261208, cp-intracom-ui-05a-m9-m10-persistence-recovery-20261208, cp-intracom-ui-05a-m11-responsive-20261208, cp-intracom-06a1-follow-read-notifications-20261209, cp-intracom-06a1-mainline-reconciled-20261209, cp-intracom-06a2-notification-inbox-mainline-20261210-v2, cp-intracom-06a2-native-notification-inbox-20261210, cp-intracom-attachments-01]
     paths:
       - 'supabase/migration-source-manifest.json'
       - 'supabase/migrations/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql'
@@ -22,9 +22,18 @@ on:
       - 'supabase/migrations/20261210023703_cp_intracom_06a1_follow_read_notification.sql'
       - 'supabase/migration-candidates/intracom-notification-inbox.sql'
       - 'supabase/migrations/20261210040000_cp_intracom_06a2_notification_inbox.sql'
+      - 'supabase/migration-candidates/intracom-attachments.sql'
+      - 'supabase/migrations/20261210100000_cp_intracom_attachments.sql'
+      - 'scripts/sql/intracom-attachments-test.sql'
+      - 'frontend/apps/Intracom/attachments.js'
+      - 'frontend/apps/Intracom/ui/AttachmentPanel.js'
+      - 'frontend/tests/intracom-attachments.test.mjs'
+      - 'docs/CP-INTRACOM-ATTACHMENTS-01.md'
       - 'scripts/sql/intracom-follow-read-notification-test.sql'
       - 'scripts/sql/intracom-notification-inbox-test.sql'
+      - 'scripts/sql/intracom-attachments-test.sql'
       - 'docs/CP-INTRACOM-06A.2.md'
+      - 'docs/CP-INTRACOM-ATTACHMENTS-01.md'
       - 'scripts/sql/intracom-realtime-fixture.sql'
       - 'scripts/sql/intracom-directory-*.sql'
       - 'scripts/sql/intracom-signed-rpc-test.sql'
@@ -54,9 +63,16 @@ on:
       - 'supabase/migrations/20261210023703_cp_intracom_06a1_follow_read_notification.sql'
       - 'supabase/migration-candidates/intracom-notification-inbox.sql'
       - 'supabase/migrations/20261210040000_cp_intracom_06a2_notification_inbox.sql'
+      - 'supabase/migration-candidates/intracom-attachments.sql'
+      - 'supabase/migrations/20261210100000_cp_intracom_attachments.sql'
+      - 'scripts/sql/intracom-attachments-test.sql'
+      - 'scripts/build-intracom-react-host.mjs'
+      - 'docs/CP-INTRACOM-ATTACHMENTS-01.md'
       - 'scripts/sql/intracom-follow-read-notification-test.sql'
       - 'scripts/sql/intracom-notification-inbox-test.sql'
+      - 'scripts/sql/intracom-attachments-test.sql'
       - 'docs/CP-INTRACOM-06A.2.md'
+      - 'docs/CP-INTRACOM-ATTACHMENTS-01.md'
       - 'scripts/sql/intracom-realtime-fixture.sql'
       - 'scripts/intracom-native-gotrue.sh'
       - 'scripts/intracom-native-gotrue.mjs'
@@ -100,6 +116,8 @@ jobs:
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-follow-read-notification-test.sql
       - name: Verify native notification inbox, mentions, assignments and lifecycle alerts
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-notification-inbox-test.sql
+      - name: Verify private INTRACOM attachment storage, registration and retrieval contracts
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-attachments-test.sql
       - name: Verify independent concurrent transactions
         run: bash scripts/intracom-core-concurrency.sh
       - name: Verify reconciled department identities and unchanged grant boundaries
@@ -114,7 +132,7 @@ jobs:
           node-version: "22"
       - run: npm ci --no-audit --no-fund
       - name: Verify native repository and durable command recovery unit tests
-        run: node --test frontend/tests/platform-sync.test.mjs frontend/tests/intracom-native-repository.test.mjs frontend/tests/intracom-command-recovery.test.mjs frontend/tests/intracom-ui-05a.test.mjs frontend/tests/intracom-react-foundation.test.mjs
+        run: node --test frontend/tests/platform-sync.test.mjs frontend/tests/intracom-native-repository.test.mjs frontend/tests/intracom-command-recovery.test.mjs frontend/tests/intracom-attachments.test.mjs frontend/tests/intracom-ui-05a.test.mjs frontend/tests/intracom-react-foundation.test.mjs
       - name: Build self-contained production React host
         run: npm run build:intracom-react
       - name: Upload production React host bundle

@@ -1,11 +1,24 @@
-// Native RPC adapter. The signed backend contract is installed in production.
-// The React host remains in demo mode until the separate activation gate opens.
+// Native RPC adapter for the production signed INTRACOM repository contract.
 import {WORK_MANAGEMENT_WORKSPACE_ID,isWorkspaceId} from '../../workspace-identity.js';
+import {uploadIntracomAttachmentObject,downloadIntracomAttachmentObject,intracomAttachmentPath} from './attachments.js';
 
 const actions=new Set(['create','edit','reply','hide-reply','update','transfer','request-close','close','request-reopen','reopen','pin','follow','unfollow','mark-read','mark-unread']);
 const personalActions=new Set(['follow','unfollow','mark-read','mark-unread']);
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 function requireValue(condition,message){if(!condition)throw new Error(message);}
+function parseAttachment(value,threadId,workspaceId){
+  requireValue(object(value)&&isWorkspaceId(value.id)&&value.threadId===threadId&&
+    isWorkspaceId(value.uploadedBy)&&typeof value.fileName==='string'&&
+    value.fileName.length>0&&value.fileName.length<=250&&
+    typeof value.contentType==='string'&&/^[a-z0-9.+_-]+\/[a-z0-9.+_-]+$/.test(value.contentType)&&
+    Number.isSafeInteger(value.sizeBytes)&&value.sizeBytes>=1&&value.sizeBytes<=20*1024*1024&&
+    typeof value.sha256==='string'&&/^[0-9a-f]{64}$/.test(value.sha256)&&
+    typeof value.createdAt==='string'&&Number.isFinite(Date.parse(value.createdAt)),
+    'Invalid INTRACOM attachment metadata.');
+  const expected=intracomAttachmentPath(workspaceId,threadId,value.uploadedBy,value.id);
+  requireValue(value.objectPath===expected,'INTRACOM attachment storage path does not match its metadata.');
+  return value;
+}
 
 export function createIntracomRepository({auth,api,workspaceId}={}){
   const userId=auth?.userId;
@@ -23,6 +36,40 @@ export function createIntracomRepository({auth,api,workspaceId}={}){
     return value;
   }
   return {
+    async listAttachments(threadId){
+      requireValue(isWorkspaceId(threadId),'Invalid discussion identifier.');
+      const value=await request('intracom_attachment_list_v1',{p_thread_id:threadId},'intracom-attachment-list-v1');
+      requireValue(value.threadId===threadId&&Array.isArray(value.attachments),
+        'Invalid INTRACOM attachment list.');
+      return value.attachments.map(item=>parseAttachment(item,threadId,workspaceId));
+    },
+    async uploadAttachment(threadId,attachmentId,file,onProgress){
+      requireValue(isWorkspaceId(threadId)&&isWorkspaceId(attachmentId),
+        'Invalid INTRACOM attachment identifier.');
+      const uploaded=await uploadIntracomAttachmentObject(
+        auth,workspaceId,threadId,attachmentId,file,onProgress
+      );
+      checkSession();
+      const value=await request('intracom_attachment_register_v1',{
+        p_thread_id:threadId,
+        p_attachment_id:attachmentId,
+        p_file_name:uploaded.fileName,
+        p_content_type:uploaded.contentType,
+        p_size_bytes:uploaded.sizeBytes,
+        p_sha256:uploaded.sha256,
+        p_object_path:uploaded.objectPath
+      },'intracom-attachment-register-v1');
+      requireValue(object(value.attachment),
+        'INTRACOM did not confirm the uploaded attachment.');
+      return parseAttachment(value.attachment,threadId,workspaceId);
+    },
+    async downloadAttachment(value){
+      requireValue(object(value)&&isWorkspaceId(value.threadId),
+        'Invalid INTRACOM attachment.');
+      const attachment=parseAttachment(value,value.threadId,workspaceId);
+      checkSession();
+      return downloadIntracomAttachmentObject(auth,workspaceId,attachment);
+    },
     async loadDirectory(){
       const value=await request('intracom_directory_v1',{},'intracom-directory-v1');
       requireValue(value.actor?.id===userId&&Array.isArray(value.departments)&&Array.isArray(value.people)&&

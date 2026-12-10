@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { createIntracomRepository } from "../native-repository.js";
+import { AttachmentPanel } from "./AttachmentPanel.js";
 import { createBrowserCommandRecoveryStore } from "../command-recovery.js";
 import { PRIORITIES, OUTCOMES, STATUSES, TYPES } from "../contracts.js";
 import {
@@ -1732,6 +1733,11 @@ export function NativePortal({
           h(
             "p",
             { className: "ic-audience-note" },
+            "Publish the thread first, then use Add Attachment in the discussion to upload files.",
+          ),
+          h(
+            "p",
+            { className: "ic-audience-note" },
             selectedCreateDepartment === "HR"
               ? "Restricted HR workspace"
               : "Visible to APSGroup members",
@@ -1974,6 +1980,19 @@ export function NativePortal({
                   "Edited · " + detail.revisionCount + " prior revision(s)",
                 )
               : null,
+          ),
+          h(
+            SurfaceCard,
+            {
+              title: "Attachments",
+              description: "Upload files, preview supported formats, or download the original.",
+            },
+            h(AttachmentPanel, {
+              auth,
+              repository,
+              threadId: thread.id,
+              canUpload: can("reply") && !closed,
+            }),
           ),
           currentResolution
             ? h(
