@@ -694,6 +694,25 @@ export function NativePortal({
     };
   }, []);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleNotificationOpen = (event) => {
+      const notification = event.detail;
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (!notification || !uuid.test(notification.id || "") ||
+          !uuid.test(notification.threadId || "") ||
+          typeof notification.kind !== "string" ||
+          typeof notification.eventKind !== "string" ||
+          !Number.isSafeInteger(notification.eventVersion) || notification.eventVersion < 1 ||
+          (notification.replyId && !uuid.test(notification.replyId))) {
+        return;
+      }
+      setPendingNotification(notification);
+    };
+    window.addEventListener("apsyntra:intracom:open", handleNotificationOpen);
+    return () => window.removeEventListener("apsyntra:intracom:open", handleNotificationOpen);
+  }, []);
+
   const active = useCallback(
     () => auth?.isSignedIn === true && auth.userId === signedUser,
     [auth, signedUser],
@@ -1524,24 +1543,7 @@ export function NativePortal({
     });
   }
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const handleNotificationOpen = (event) => {
-      const notification = event.detail;
-      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-      if (!notification || !uuid.test(notification.id || "") ||
-          !uuid.test(notification.threadId || "") ||
-          typeof notification.kind !== "string" ||
-          typeof notification.eventKind !== "string" ||
-          !Number.isSafeInteger(notification.eventVersion) || notification.eventVersion < 1 ||
-          (notification.replyId && !uuid.test(notification.replyId))) {
-        return;
-      }
-      setPendingNotification(notification);
-    };
-    window.addEventListener("apsyntra:intracom:open", handleNotificationOpen);
-    return () => window.removeEventListener("apsyntra:intracom:open", handleNotificationOpen);
-  }, []);
+
 
   useEffect(() => {
     if (pendingNotification) {
