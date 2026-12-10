@@ -1,0 +1,43 @@
+name: Temporary INTRACOM attachment formatting
+on:
+  push:
+    branches:
+      - cp-intracom-attachments-01a-mainline-20261210
+    paths:
+      - '.github/workflows/cp-intracom-format-once.yml'
+permissions:
+  contents: write
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cp-intracom-attachments-01a-mainline-20261210
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Format only the INTRACOM attachment files
+        run: >-
+          npx prettier --write
+          frontend/apps/Intracom/ui/AttachmentPanel.js
+          frontend/apps/Intracom/ui/NativePortal.js
+          frontend/apps/Intracom/ui/portal.css
+          frontend/tests/fixtures/intracom-react-foundation.js
+          frontend/apps/Intracom/attachments.js
+          frontend/tests/intracom-attachments.test.mjs
+          scripts/intracom-attachments-01a-browser.mjs
+      - name: Commit the formatted files to the feature branch
+        run: |
+          if git diff --quiet; then
+            echo "All targeted files already formatted."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/apps/Intracom/ui/AttachmentPanel.js frontend/apps/Intracom/ui/NativePortal.js frontend/apps/Intracom/ui/portal.css frontend/tests/fixtures/intracom-react-foundation.js frontend/apps/Intracom/attachments.js frontend/tests/intracom-attachments.test.mjs scripts/intracom-attachments-01a-browser.mjs
+          git commit -m "Format INTRACOM attachment implementation"
+          git push origin HEAD:refs/heads/cp-intracom-attachments-01a-mainline-20261210
