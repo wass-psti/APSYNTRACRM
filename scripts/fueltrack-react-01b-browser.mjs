@@ -39,6 +39,10 @@ const reactBundle = readFileSync(
 const reactStyles = readFileSync(
   resolve(generatedDirectory, "fueltrack-react-host.css"),
 );
+const hostAdapter = readFileSync(
+  resolve(root, "frontend/fueltrack-react-host.js"),
+  "utf8",
+);
 const applicationStyles = readFileSync(
   resolve(root, "frontend/apsyntra-styles.bundle.css"),
 );
@@ -190,15 +194,16 @@ const server = createServer((request, response) => {
   if (path === "/bootstrap.js") {
     response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
     response.end(
-      'import { mountFuelTrackReactHost } from "/fueltrack-react-host.js";'
-      + "window.mountFuelTrackReactHost = mountFuelTrackReactHost;",
+      'import { syncFuelTrackReact } from "/fueltrack-react-adapter.js";'
+      + "window.syncFuelTrackReact = syncFuelTrackReact;",
     );
     return;
   }
 
   const assets = {
-    "/fueltrack-react-host.js": [reactBundle, "text/javascript; charset=utf-8"],
-    "/fueltrack-react.css": [reactStyles, "text/css; charset=utf-8"],
+    "/fueltrack-react-adapter.js": [hostAdapter, "text/javascript; charset=utf-8"],
+    "/apps/FuelTrack/ui/generated/fueltrack-react-host.js": [reactBundle, "text/javascript; charset=utf-8"],
+    "/apps/FuelTrack/ui/generated/fueltrack-react-host.css": [reactStyles, "text/css; charset=utf-8"],
     "/application.css": [applicationStyles, "text/css; charset=utf-8"],
   };
   const asset = assets[path];
@@ -231,20 +236,18 @@ async function mountScreen(screen) {
     1,
     "The production FuelTrack mount markup must be present",
   );
-  const ready = await page.evaluate(async ({ nextScreen, nextUserId }) => {
+  const ready = await page.evaluate(async ({ nextScreen, nextUserId, nextWorkspaceId }) => {
     const container = document.querySelector("[data-fueltrack-react-mount]");
     if (!container) throw new Error("The production FuelTrack mount element is missing.");
-    const mounted = window.mountFuelTrackReactHost(
+    return await window.syncFuelTrackReact({
       container,
-      {
-        auth: { isSignedIn: true, userId: nextUserId },
-        userId: nextUserId,
-        screen: nextScreen,
-      },
-    );
-    window.__fuelTrackMounted = mounted;
-    return await mounted.ready;
-  }, { nextScreen: screen, nextUserId: userId });
+      auth: { isSignedIn: true, userId: nextUserId },
+      userId: nextUserId,
+      workspaceId: nextWorkspaceId,
+      html: "<section>FuelTrack compatibility fallback</section>",
+      screen: nextScreen,
+    });
+  }, { nextScreen: screen, nextUserId: userId, nextWorkspaceId: workspaceId });
 
   assert.equal(ready, true, "React host must mount successfully");
   assert.equal(
@@ -256,9 +259,8 @@ async function mountScreen(screen) {
 }
 
 async function disposeScreen() {
-  await page.evaluate(() => {
-    window.__fuelTrackMounted?.dispose?.();
-    window.__fuelTrackMounted = null;
+  await page.evaluate(async () => {
+    await window.syncFuelTrackReact({});
   });
 }
 
@@ -280,7 +282,7 @@ try {
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await page.goto(origin);
   await page.waitForFunction(
-    () => typeof window.mountFuelTrackReactHost === "function",
+    () => typeof window.syncFuelTrackReact === "function",
   );
 
   await mountScreen(boardDashboard);
