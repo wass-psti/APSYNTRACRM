@@ -5,7 +5,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $pl$
 DECLARE c jsonb:=project_leads.signed_context(w); actor_id uuid:=(c->'actor'->>'id')::uuid;
  r project_leads.rfqs%ROWTYPE; old_line project_leads.rfq_lines%ROWTYPE; new_line project_leads.rfq_lines%ROWTYPE;
  patch jsonb; line_id uuid; line_version numeric; seen uuid[]:='{}'; changes jsonb:='[]';
- price numeric; price_text text; currency text; days numeric; note text; stamp timestamptz;
+ price numeric; price_text text; currency text; days numeric; reply_note text; stamp timestamptz;
 BEGIN
  IF NOT (c->'actor'->>'commercial')::boolean THEN RAISE EXCEPTION 'Commercial context required' USING ERRCODE='42501';END IF;
  IF lead_id IS NULL OR k IS NULL OR expected IS NULL OR expected<1 OR jsonb_typeof(patches) IS DISTINCT FROM 'array' THEN
@@ -31,7 +31,7 @@ BEGIN
   SELECT * INTO old_line FROM project_leads.rfq_lines WHERE id=line_id AND "rfqId"=k AND "archivedAt" IS NULL FOR UPDATE;
   IF NOT FOUND OR old_line.version<>line_version THEN RAISE EXCEPTION 'Reply row missing or changed' USING ERRCODE='PT409';END IF;
   -- Omitted fields preserve existing values; explicit null clears them.
-  price:=old_line."quotedPrice";currency:=old_line."quotedCurrencyCode";days:=old_line."quotedLeadTimeDays";note:=old_line."supplierNote";
+  price:=old_line."quotedPrice";currency:=old_line."quotedCurrencyCode";days:=old_line."quotedLeadTimeDays";reply_note:=old_line."supplierNote";
   IF patch ? 'quotedPrice' THEN
    IF jsonb_typeof(patch->'quotedPrice') NOT IN ('null','string') THEN RAISE EXCEPTION 'Quoted price must be a decimal string' USING ERRCODE='22023';END IF;
    price_text:=nullif(btrim(patch->>'quotedPrice',E' \t\r\n\f'),'');
@@ -54,11 +54,11 @@ BEGIN
   END IF;
   IF patch ? 'supplierNote' THEN
    IF jsonb_typeof(patch->'supplierNote') NOT IN ('null','string') THEN RAISE EXCEPTION 'Invalid supplier note' USING ERRCODE='22023';END IF;
-   note:=patch->>'supplierNote';
-   IF length(note)>2000 THEN RAISE EXCEPTION 'Supplier note exceeds 2000 characters' USING ERRCODE='22023';END IF;
+   reply_note:=patch->>'supplierNote';
+   IF length(reply_note)>2000 THEN RAISE EXCEPTION 'Supplier note exceeds 2000 characters' USING ERRCODE='22023';END IF;
   END IF;
   UPDATE project_leads.rfq_lines SET "quotedPrice"=price,"quotedCurrencyCode"=currency,"quotedLeadTimeDays"=days::integer,
-   "supplierNote"=note,version=version+1,"updatedAt"=stamp,"updatedById"=actor_id WHERE id=line_id RETURNING * INTO new_line;
+   "supplierNote"=reply_note,version=version+1,"updatedAt"=stamp,"updatedById"=actor_id WHERE id=line_id RETURNING * INTO new_line;
   changes:=changes||jsonb_build_array(jsonb_build_object('id',line_id,'version',new_line.version,
    'before',jsonb_build_object('version',old_line.version,'quotedPrice',trim_scale(old_line."quotedPrice")::text,'quotedCurrencyCode',old_line."quotedCurrencyCode",'quotedLeadTimeDays',old_line."quotedLeadTimeDays",'supplierNote',old_line."supplierNote"),
    'after',jsonb_build_object('version',new_line.version,'quotedPrice',trim_scale(new_line."quotedPrice")::text,'quotedCurrencyCode',new_line."quotedCurrencyCode",'quotedLeadTimeDays',new_line."quotedLeadTimeDays",'supplierNote',new_line."supplierNote")));
