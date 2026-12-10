@@ -107,16 +107,27 @@ function mapIntracom(inbox) {
     if (!object(row) || !isWorkspaceId(row.id) ||
         !isWorkspaceId(row.threadId) || !validDate(row.createdAt)) return null;
     const actor = row.actor?.displayName || row.actor?.name || "A team member";
+    const route = new URLSearchParams({
+      threadId: row.threadId,
+      notificationId: row.id,
+      kind: row.kind,
+      eventKind: row.eventKind,
+      eventVersion: String(row.eventVersion),
+      unread: String(row.isUnread === true),
+    });
+    if (row.replyId) route.set("replyId", row.replyId);
     return notification("intracom", row.id, {
       kind: row.kind,
       title: row.threadTitle || row.threadReference || "INTRACOM discussion",
       message: actor + " · " + String(row.eventKind || row.kind || "updated").replaceAll("_", " "),
       createdAt: row.createdAt,
-      href: "#/intracom?threadId=" + encodeURIComponent(row.threadId),
+      href: "#/intracom?" + route.toString(),
       isUnread: row.isUnread === true,
       metadata: {
         threadId: row.threadId,
+        eventKind: row.eventKind,
         eventVersion: row.eventVersion,
+        replyId: row.replyId,
         notificationId: row.id,
       },
     });
@@ -176,7 +187,7 @@ function mapFm1(inbox) {
       title: row.title || row.ticket_number || "FM1 ticket update",
       message: row.message || row.subject || "",
       createdAt: row.created_at,
-      href: "#/fm1/tickets/" + encodeURIComponent(row.ticket_id),
+      href: "#/fm1/ticket/" + encodeURIComponent(row.ticket_id),
       isUnread: row.read_at == null,
       metadata: {
         ticketId: row.ticket_id,
