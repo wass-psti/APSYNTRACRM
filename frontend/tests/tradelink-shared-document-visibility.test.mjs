@@ -69,7 +69,7 @@ test('ordinary TradeLink users render the shared All Documents collection withou
 
 test('ordinary assigned reviewers receive the standard document menu while retaining their validation action',()=>{
  const assigned={...row(firstId,'Q-REVIEW-001','Original Creator One'),
-  assignedStage:'secondary',primaryAt:null,secondaryAt:null,workflowState:'for-approval'};
+  assignedStage:'secondary',approvalPolicy:'standard-dual-v1',primaryAt:null,secondaryAt:null,workflowState:'for-approval'};
  const view={...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',
   rows:[assigned],sharedVisibility:true,assignedOnly:false};
  const html=renderTradeLinkDocumentRepository({

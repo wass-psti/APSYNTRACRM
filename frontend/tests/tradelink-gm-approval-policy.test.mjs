@@ -114,7 +114,7 @@ test('approval-free revision normalizes and prints without reviewer evidence',()
 test('saved approval-free quotation and PO render no reviewer controls',()=>{
  for(const type of ['quotation','po']){
   const record={...saved,document_type:type,content:{...content,documentType:type},approval_policy:GM_CREATOR_APPROVAL_FREE_POLICY};
-  const view={...initialTradeLinkDraftView(type),mode:'edit',selected:{documentId,record},reviewStages:{approvalPolicy:GM_CREATOR_APPROVAL_FREE_POLICY,primary:null,secondary:null}};
+  const view={...initialTradeLinkDraftView(type),mode:'edit',selected:{documentId,record},reviewStages:{documentId,revision:record.revision,state:record.workflow_state,approvalPolicy:GM_CREATOR_APPROVAL_FREE_POLICY,primary:null,secondary:null}};
   const html=renderTradeLinkDraftWorkspace({detail,workspaceId,view,canManage:true,actorId,actorEmail:'asenagan@watchdogautomation.com.ph',actorModuleRole:'General Manager'});
   assert.match(html,/Reviewer approval — Not Applicable/);
   assert.match(html,/Management approval — Not Applicable/);
