@@ -83,6 +83,24 @@ test("FuelTrack host mounts through the existing signed CRM runtime", async () =
   assert.equal(fixture.calls.stylesheetLoads, 1);
 });
 
+test("board-only rendering does not require a live API client or workspace projection", async () => {
+  const fixture = createFixture();
+  const ready = await fixture.sync({
+    container: fixture.container,
+    auth: fixture.auth,
+    api: null,
+    userId,
+    workspaceId: "",
+    html: "<section>Board-only fallback</section>",
+    screen,
+  });
+
+  assert.equal(ready, true);
+  assert.equal(fixture.calls.mounts.length, 1);
+  assert.equal(fixture.calls.mounts[0].options.api, null);
+  assert.equal(fixture.calls.mounts[0].options.workspaceId, "");
+});
+
 test("same-route renders update the existing React root", async () => {
   const fixture = createFixture();
   const input = {
