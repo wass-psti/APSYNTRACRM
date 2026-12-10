@@ -3,7 +3,7 @@
  */
 import {ApiError} from './session.js';
 import {TRADELINK_MAX_ITEMS} from './tradelink/limits.js';
-import {formatTradeLinkTimestamp,TRADELINK_TIME_ZONE_LABEL} from './tradelink/time.js?v=cp-tl-use-time-01-20261210';
+import {formatTradeLinkTimestamp,TRADELINK_TIME_ZONE_LABEL,tradeLinkDateInManila} from './tradelink/time.js?v=cp-tl-use-time-01-20261210';
 import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEMENT_SINGLE_POLICY,tradeLinkGmApprovalPreview} from './tradelink/approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
 import {validUuid} from './data.js';
 import {calculateTradeLinkAmounts,formatTradeLinkAmount,TRADELINK_CURRENCIES,TRADELINK_VAT_CODES} from './tradelink-finance.js';
@@ -1437,9 +1437,7 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
  const commonPartyLabel=type==='packing'?'Consignee':type==='delivery'?'Recipient / consignee':
   payment?'Payor':type==='po'?'Supplier':type==='esi'?'Invoice client':
   type==='quotation'?'Client Name':'Customer / supplier';
- const now=new Date();
- const localDateInput=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),
-  String(now.getDate()).padStart(2,'0')].join('-');
+ const localDateInput=tradeLinkDateInManila();
  return '<section class="tl-draft-panel tl-reference-editor" aria-labelledby="tl-draft-editor-title">'+
   referenceDocumentHeader(type,editing,live,workflowState,documentId,editing&&row.workflow_state==='approved')+
   moduleNavigation+
