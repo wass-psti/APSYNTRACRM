@@ -1091,7 +1091,7 @@ test('operational save and read handlers retain signed linkage, backend receipt 
  const app=readFileSync('frontend/app.js','utf8');
  const ui=readFileSync('frontend/tradelink-application.js','utf8');
  const draft=readFileSync('frontend/tradelink-draft-workspace.js','utf8');
- assert.match(app,/async function openTradeLinkDocument\(documentId,revision=null\)/);
+ assert.match(app,/async function openTradeLinkDocument\(documentId,revision=null,verifiedListRow=null\)/);
  assert.match(app,/record\.board_item_id!==listed\.boardItemId/);
  assert.match(app,/state\.tradeLinkDraft\.documentPreview=\{/);
  assert.match(app,/revisions:bundle\.revisions/);
@@ -1312,4 +1312,28 @@ test('CP-TL-OPT-01 cursor correction uses supported PostgreSQL JSONB key enumera
  assert.match(migration,/jsonb_object_keys/);
  assert.doesNotMatch(migration,/pg_catalog\.jsonb_object_length\s*\(/);
  assert.match(migration,/CREATE OR REPLACE FUNCTION private\.tl03_documents_query/);
+});
+
+test('shared document selected outside the current page renders without changing list membership or count',()=>{
+ const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+ const item='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+ const row={documentId:id,boardItemId:item,documentNumber:'Q-SHARED-107',
+  documentType:'quotation',workflowState:'submitted',revision:1,archived:false};
+ const record={id,board_id:TRADELINK_BOARD_ID,workspace_id:workspace,board_item_id:item,
+  document_type:'quotation',document_number:'Q-SHARED-107',
+  workflow_state:'submitted',revision:1,content:{
+   documentType:'quotation',documentNumber:'Q-SHARED-107',customerName:'SHARED-PREVIEW'}};
+ const view={...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',sharedVisibility:true,
+  rows:[],listPage:{server:true,totalCount:60},
+  documentPreview:{documentId:id,record,verifiedListRow:row}};
+ const render=v=>renderTradeLinkDocumentRepository({detail,workspaceId:workspace,view:v,canManage:false});
+ assert.match(render(view),/data-tradelink-saved-preview/);
+ assert.match(render(view),/SHARED-PREVIEW/);
+ assert.match(render(view),/tl-ref-count-badge">60/);
+ assert.equal(view.rows.length,0);
+ assert.doesNotThrow(()=>render({...view,documentPreview:null}));
+ assert.doesNotMatch(render({...view,sharedVisibility:false}),/data-tradelink-saved-preview/);
+ assert.doesNotMatch(render({...view,status:'READ_FAILED'}),/data-tradelink-saved-preview/);
+ assert.doesNotMatch(render({...view,documentPreview:{...view.documentPreview,
+  verifiedListRow:{...row,revision:2}}}),/data-tradelink-saved-preview/);
 });

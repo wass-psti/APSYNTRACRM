@@ -237,10 +237,11 @@ test('wires TradeLink to its existing bounded signed document search and native 
  const tradeLink=readFileSync('frontend/tradelink-draft-workspace.js','utf8');
  assert.match(app,/createNativeSearchRegistry\(\[tradeLinkNativeSearchAdapter,frtNativeSearchAdapter,timeTrackerAttendanceSearchAdapter,timeTrackerOvertimeSearchAdapter,fuelTrackNativeSearchAdapter,fuelTransNativeSearchAdapter,\.\.\.remainingNativeSearchAdapters\]\)/);
  assert.match(app,/tradeLinkDraftWorkspace\.searchPage\(/);
- assert.match(app,/tradeLinkDraftWorkspace\.assignedDocuments\(bounded\)/);
+ assert.doesNotMatch(app,/tradeLinkDraftWorkspace\.assignedDocuments\(bounded\)/);
  assert.match(app,/applicationId==='tradelink'/);
- assert.match(app,/openTradeLinkDocument\(selectedDocument\)/);
- assert.match(app,/openTradeLinkAssignedDocument\(selectedDocument\)/);
+ assert.match(app,/openSharedTradeLinkDocument\(selectedDocument\)/);
+ assert.match(app,/openSharedTradeLinkDocument\(pending\.recordId\)/);
+ assert.doesNotMatch(app,/openTradeLinkAssignedDocument\(selectedDocument\)/);
  assert.match(app,/pendingNativeSearchSelection/);
  assert.ok(app.includes("fundTracker.searchRequests(query,{limit})"));
  assert.match(app,/timeTrackerSearchSnapshot/);
