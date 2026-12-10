@@ -24,7 +24,7 @@ function ComparisonTable({result,rfqIds}){
       h("div",null,"Extended: "+money(line.normalizedTotal,result.currencyCode)),
       h("div",null,"Lead time: "+(line.leadTimeDays===null?"—":line.leadTimeDays+" days")),
       h("div",null,line.stateLabel),
-      line.rank?h("strong",null,line.rank):null)))))),
+      line.rank?h("strong",null,line.rank):null))))),
     h("tfoot",null,h("tr",null,h("th",{scope:"row",colSpan:2},"Complete-set total"),
      ...matrix.quotations.map(quote=>h("td",{key:quote.rfqId},
       h("strong",null,quote.completeTotal===null?"Not comparable":money(quote.completeTotal,result.currencyCode)),
@@ -52,7 +52,7 @@ export function RfqComparison({repository,onClose}){
  }
  useEffect(()=>{mounted.current=true;void search();return()=>{mounted.current=false;};},[repository]);
  function chooseLead(id){
-  const selected=leads.find(row=>row.id===id)??null;
+  const selected=leads.find(row=>row.id===id)??(lead?.id===id?lead:null);
   setLead(selected);setRfqs(null);setBoq(null);setRfqIds([]);setLineIds([]);setResult(null);setError("");
   if(selected)void run(()=>Promise.all([repository.rfqs({leadId:id,limit:25}),repository.boq(id,{limit:25,offset:0})]),([quotes,items])=>{setRfqs(quotes);setBoq(items);});
  }
