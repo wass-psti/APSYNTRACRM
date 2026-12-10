@@ -187,7 +187,7 @@ function mapFm1(inbox) {
       title: row.title || row.ticket_number || "FM1 ticket update",
       message: row.message || row.subject || "",
       createdAt: row.created_at,
-      href: "#/fm1/ticket/" + encodeURIComponent(row.ticket_id),
+      href: "#/fm1/ticket/" + encodeURIComponent(row.ticket_id) + "?source=notification",
       isUnread: row.read_at == null,
       metadata: {
         ticketId: row.ticket_id,
