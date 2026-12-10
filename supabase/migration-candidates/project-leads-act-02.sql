@@ -66,6 +66,7 @@ BEGIN
   RAISE EXCEPTION 'Collaboration write capability required' USING ERRCODE='42501'; END IF;
  PERFORM id FROM project_leads.leads WHERE id=k AND "archivedAt" IS NULL FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Lead unavailable' USING ERRCODE='22023'; END IF;
+ now_at:=clock_timestamp();
  IF op='notification_read' THEN
   IF jsonb_typeof(fields->'read') IS DISTINCT FROM 'boolean' THEN RAISE EXCEPTION 'Read state required' USING ERRCODE='22023'; END IF;
   UPDATE project_leads.notifications SET "readAt"=CASE WHEN (fields->>'read')::boolean THEN now_at ELSE NULL END,"updatedAt"=now_at,"updatedById"=a,version=version+1
@@ -83,7 +84,7 @@ BEGIN
     parent_id:=nullif(fields->>'parentPostId','')::uuid;
     IF parent_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM project_leads.posts WHERE id=parent_id AND "leadId"=k AND "archivedAt" IS NULL AND kind<>'SYSTEM') THEN RAISE EXCEPTION 'Reply parent unavailable' USING ERRCODE='22023'; END IF;
     rid:=gen_random_uuid();
-    INSERT INTO project_leads.posts(id,"leadId","authorId","parentPostId",kind,body,"createdById","updatedById","updatedAt") VALUES(rid,k,a,parent_id,CASE WHEN parent_id IS NULL THEN 'UPDATE'::project_leads.post_kind ELSE 'REPLY'::project_leads.post_kind END,body_text,a,a,now_at);
+    INSERT INTO project_leads.posts(id,"leadId","authorId","parentPostId",kind,body,"createdById","updatedById","createdAt","updatedAt") VALUES(rid,k,a,parent_id,CASE WHEN parent_id IS NULL THEN 'UPDATE'::project_leads.post_kind ELSE 'REPLY'::project_leads.post_kind END,body_text,a,a,now_at,now_at);
    ELSE
     IF p."authorId"<>a OR now_at-p."createdAt">interval '15 minutes' OR expected IS DISTINCT FROM p.version THEN RAISE EXCEPTION 'Post changed or author edit window expired' USING ERRCODE='PT409'; END IF;
     rid:=p.id;parent_id:=p."parentPostId";
@@ -127,6 +128,8 @@ BEGIN
    IF expected IS DISTINCT FROM t.version THEN RAISE EXCEPTION 'Task changed. Reload.' USING ERRCODE='PT409'; END IF;
   END IF;
   title_text:=btrim(fields->>'title');status_text:=fields->>'status';
+  IF fields ? 'sourcePostId' AND (op='task_create' OR nullif(fields->>'sourcePostId','')::uuid IS DISTINCT FROM t."sourcePostId") THEN RAISE EXCEPTION 'Original post association is immutable' USING ERRCODE='22023'; END IF;
+  IF (nullif(fields->>'startDate','') IS NOT NULL AND fields->>'startDate' !~ '^\d{4}-\d{2}-\d{2}$') OR (nullif(fields->>'dueDate','') IS NOT NULL AND fields->>'dueDate' !~ '^\d{4}-\d{2}-\d{2}$') THEN RAISE EXCEPTION 'Use ISO task dates' USING ERRCODE='22023'; END IF;
   owner_id:=nullif(fields->>'assignedToId','')::uuid;parent_id:=nullif(fields->>'parentTaskId','')::uuid;dependency_id:=nullif(fields->>'dependsOnTaskId','')::uuid;
   start_date:=nullif(fields->>'startDate','')::date;due_date:=nullif(fields->>'dueDate','')::date;
   IF title_text IS NULL OR length(title_text) NOT BETWEEN 1 AND 240 OR status_text IS NULL OR status_text NOT IN ('OPEN','IN_PROGRESS','BLOCKED','DONE','CANCELLED')

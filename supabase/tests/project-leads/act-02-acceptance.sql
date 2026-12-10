@@ -24,7 +24,9 @@ BEGIN
  PERFORM public.project_leads_collaboration_write_v1(w,k,'reaction',p,NULL,'{"emoji":"like","active":true}');
  PERFORM public.project_leads_collaboration_write_v1(w,k,'reaction',p,NULL,'{"emoji":"like","active":true}');
  result:=public.project_leads_collaboration_v1(w,k,'activity','needle');
- IF jsonb_array_length(result->'items')<>2 OR result->'items'->0->>'id'<>p::text OR result->'items'->1->>'id'<>reply::text OR jsonb_array_length(result->'items'->0->'reactions')<>1 THEN RAISE EXCEPTION 'Thread, ancestor search or reaction projection: %',result; END IF;
+ IF jsonb_array_length(result->'items')<>2
+ OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result->'items') x WHERE x->>'id'=p::text AND jsonb_array_length(x->'reactions')=1)
+ OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result->'items') x WHERE x->>'id'=reply::text AND x->>'parentPostId'=p::text) THEN RAISE EXCEPTION 'Thread, ancestor search or reaction projection: %',result; END IF;
  PERFORM public.project_leads_collaboration_write_v1(w,k,'reaction',p,NULL,'{"emoji":"like","active":false}');
  result:=public.project_leads_collaboration_write_v1(w,k,'convert',p,NULL,'{}');t:=(result->>'recordId')::uuid;
  BEGIN PERFORM public.project_leads_collaboration_write_v1(w,k,'convert',p,NULL,'{}'); RAISE EXCEPTION 'Duplicate conversion accepted'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;

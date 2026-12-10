@@ -1213,6 +1213,129 @@ try{
  await rfqPage.close();await secondPage.close();
  console.log("PROJECT_LEADS_RFQ_M3_SIGNED_BROWSER_PASS");
 
+
+ {
+ // ACT-02: genuine signed collaboration across the original role matrix.
+ const collabRead=(a,section,query="")=>rpc(a,"project_leads_collaboration_v1",{...params,p_section:section,p_query:query});
+ const collabWrite=(a,op,id,version,fields)=>rpc(a,"project_leads_collaboration_write_v1",{...params,p_operation:op,p_id:id,p_expected_version:version,p_fields:fields});
+ const collabPages=[];
+ for(const [index,account] of accounts.entries()){
+  const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.goto(url);await page.waitForFunction(()=>window.plBoqFixtureReady===true);
+  assert.equal(await page.evaluate(a=>window.plBoqFixture.open(a),account),true);
+  await page.getByRole("button",{name:"BOQ populated",exact:true}).click();
+  const drawer=page.getByRole("dialog");
+  await drawer.getByRole("button",{name:"Activity",exact:true}).click();
+  const activity=drawer.getByRole("region",{name:"Activity workspace"});
+  await activity.getByLabel("Search activity",{exact:true}).waitFor();
+  assert.equal(await activity.getByRole("form",{name:"Activity editor"}).count(),index<3?1:0);
+  assert.equal(await drawer.getByRole("button",{name:"Tasks",exact:true}).count(),index<3?1:0);
+  collabPages.push({page,drawer,activity});
+ }
+ const [ca,cs,ce,cv]=collabPages;
+ const message="ACT-02 pending engineering review";
+ await ca.activity.getByLabel("Update text",{exact:true}).fill(message);
+ await ca.activity.getByText("Mention team members (0)",{exact:true}).click();
+ await ca.activity.getByLabel("engineer",{exact:true}).check();
+ await ca.activity.getByRole("button",{name:"Post update",exact:true}).click();
+ await ca.activity.getByText("Update posted.",{exact:true}).waitFor();
+ const postCard=ca.activity.getByRole("article",{name:"Update by admin"}).filter({hasText:message});
+ await postCard.getByRole("button",{name:"Pin",exact:true}).click();
+ await ca.activity.getByText("Pin updated.",{exact:true}).waitFor();
+ await postCard.getByRole("button",{name:"Edit update",exact:true}).click();
+ await ca.activity.getByLabel("Update text",{exact:true}).fill(message+" revised");
+ await ca.activity.getByRole("button",{name:"Save edit",exact:true}).click();
+ await ca.activity.getByText("Update edited.",{exact:true}).waitFor();
+ const activityData=await collabRead(sales,"activity");
+ assert.equal(activityData.status,200,JSON.stringify(activityData.data));
+ const createdPost=activityData.data.items.find(row=>row.body===message+" revised");
+ assert.ok(createdPost?.pinned);assert.equal(createdPost.mentions.length,1);
+ assert.equal((await collabWrite(engineer,"edit",createdPost.id,createdPost.version,{body:"Unauthorized edit"})).status,409);
+ await ce.activity.getByRole("button",{name:"Refresh Activity",exact:true}).click();
+ await ce.activity.getByText(message+" revised",{exact:true}).waitFor();
+ const engineerCard=ce.activity.getByRole("article",{name:"Update by admin"}).filter({hasText:message});
+ await engineerCard.getByRole("button",{name:"like 0",exact:true}).click();
+ await ce.activity.getByText("Reaction updated.",{exact:true}).waitFor();
+ await engineerCard.getByRole("button",{name:"Reply",exact:true}).click();
+ await ce.activity.getByLabel("Update text",{exact:true}).fill("ACT-02 waiting for drawing");
+ await ce.activity.getByRole("button",{name:"Post reply",exact:true}).click();
+ await ce.activity.getByText("Reply posted.",{exact:true}).waitFor();
+ const engineerInbox=await collabRead(engineer,"notifications");assert.equal(engineerInbox.status,200);
+ assert.ok(engineerInbox.data.items.some(n=>n.type==="mention"&&n.entityId===createdPost.id));
+ await ce.activity.getByText(/Lead notifications \(/).click();
+ await ce.activity.getByRole("button",{name:"Mark read",exact:true}).first().click();
+ await ce.activity.getByText("Notification updated.",{exact:true}).waitFor();
+ await ca.activity.getByRole("button",{name:"Refresh Activity",exact:true}).click();
+ await ca.activity.getByText("ACT-02 waiting for drawing",{exact:true}).waitFor();
+ await postCard.getByRole("button",{name:"Summarize thread",exact:true}).click();
+ await ca.activity.getByText("Assistive extractive summary — review original discussion",{exact:true}).waitFor();
+ await ca.activity.getByRole("button",{name:"Close summary",exact:true}).click();
+ await ca.activity.getByLabel("Search activity",{exact:true}).fill("waiting for drawing");
+ await ca.activity.getByText("ACT-02 waiting for drawing",{exact:true}).waitFor();
+ await ca.activity.getByText(message+" revised",{exact:true}).waitFor();
+ await ca.activity.getByLabel("Search activity",{exact:true}).fill("");
+ await postCard.getByRole("button",{name:"Convert to task",exact:true}).click();
+ await ca.activity.getByText("Task created from update.",{exact:true}).waitFor();
+ assert.equal((await collabWrite(sales,"convert",createdPost.id,null,{})).status,409);
+ await ca.drawer.getByRole("button",{name:"Tasks",exact:true}).click();
+ const taskPanel=ca.drawer.getByRole("region",{name:"Tasks workspace"});
+ const converted=taskPanel.getByRole("article").filter({has:taskPanel.getByText(message+" revised",{exact:true})});
+ await converted.getByRole("button",{name:"Edit task",exact:true}).click();
+ await taskPanel.getByLabel("Task title",{exact:true}).fill("ACT-02 scheduled review");
+ await taskPanel.getByLabel("Task owner",{exact:true}).selectOption("20000000-0000-4000-8000-000000000003");
+ await taskPanel.getByLabel("Start date (PHT)",{exact:true}).fill("2026-12-11");
+ await taskPanel.getByLabel("Due date (PHT)",{exact:true}).fill("2026-12-14");
+ await taskPanel.getByLabel("Task status",{exact:true}).selectOption("IN_PROGRESS");
+ await taskPanel.getByRole("button",{name:"Save task",exact:true}).click();
+ await taskPanel.getByText("Task saved.",{exact:true}).waitFor();
+ await taskPanel.getByRole("button",{name:"Board view",exact:true}).click();
+ await taskPanel.getByText("ACT-02 scheduled review",{exact:true}).waitFor();
+ const taskResult=await collabRead(engineer,"tasks");assert.equal(taskResult.status,200,JSON.stringify(taskResult.data));
+ const scheduled=taskResult.data.items.find(row=>row.sourcePostId===createdPost.id);
+ assert.equal(scheduled.title,"ACT-02 scheduled review");assert.equal(scheduled.startDate,"2026-12-11");assert.equal(scheduled.dueDate,"2026-12-14");assert.equal(scheduled.status,"IN_PROGRESS");
+ assert.equal((await collabWrite(sales,"task_update",scheduled.id,scheduled.version-1,{title:"stale",status:"OPEN"})).status,409);
+ await taskPanel.getByRole("button",{name:"List view",exact:true}).click();
+ await taskPanel.getByLabel("Task title",{exact:true}).fill("ACT-02 child review");
+ await taskPanel.getByLabel("Parent task",{exact:true}).selectOption(scheduled.id);
+ await taskPanel.getByRole("button",{name:"Save task",exact:true}).click();
+ await taskPanel.getByText("ACT-02 child review",{exact:true}).waitFor();
+ const children=await collabRead(admin,"tasks");
+ const child=children.data.items.find(row=>row.title==="ACT-02 child review");assert.equal(child.parentTaskId,scheduled.id);
+ assert.equal((await collabWrite(admin,"task_update",scheduled.id,scheduled.version,{title:scheduled.title,status:"OPEN",dependsOnTaskId:child.id})).status,400);
+ await ca.drawer.getByRole("button",{name:"Timeline",exact:true}).click();
+ const timeline02=ca.drawer.getByRole("region",{name:"Timeline workspace"});
+ await timeline02.getByText("ACT-02 scheduled review",{exact:true}).first().waitFor();
+ assert.ok(await timeline02.locator(".pl-progress-bar").count()>0);
+ const [ics02]=await Promise.all([ca.page.waitForEvent("download"),timeline02.getByRole("button",{name:"Download calendar (.ics)"}).click()]);
+ assert.match(await readFile(await ics02.path(),"utf8"),/SUMMARY:ACT-02 scheduled review/);
+ await ca.drawer.getByRole("button",{name:"Checklist",exact:true}).click();
+ await ca.drawer.getByRole("checkbox",{name:"Complete ACT-02 scheduled review"}).waitFor();
+ const updatedTeam=await rpc(admin,"project_leads_team_v1",teamArgs);
+ assert.equal(updatedTeam.status,200);
+ assert.ok(updatedTeam.data.items.find(row=>row.id===teamUser).tasks.some(row=>row.id===scheduled.id));
+ assert.equal((await collabRead(viewer,"tasks")).status,403);
+ assert.equal((await collabWrite(viewer,"post",null,null,{body:"viewer denied"})).status,403);
+ for(const [i,{page,drawer,activity}] of collabPages.entries()){
+  await drawer.getByRole("button",{name:"Activity",exact:true}).click();
+  await activity.getByText(message+" revised",{exact:true}).waitFor();
+  for(const width of [390,768,1440]){
+   await page.setViewportSize({width,height:844});
+   assert.ok(await drawer.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"ACT-02 Activity overflow "+roles[i]+" "+width);
+  }
+  if(i<3){
+   await drawer.getByRole("button",{name:"Tasks",exact:true}).click();
+   await drawer.getByRole("region",{name:"Tasks workspace"}).getByText("ACT-02 scheduled review",{exact:true}).waitFor();
+   for(const width of [390,768,1440]){
+    await page.setViewportSize({width,height:844});
+    assert.ok(await drawer.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"ACT-02 Tasks overflow "+roles[i]+" "+width);
+   }
+  }
+  console.log("PROJECT_LEADS_ACT_02_SIGNED_BROWSER_ROLE_PASS",roles[i]);await page.close();
+ }
+ console.log("PROJECT_LEADS_ACT_02_SIGNED_BROWSER_PASS",{roles:4,activityViewports:12,taskViewports:9,calendar:true,team:true});
+ }
+
  const account=accounts[0];
  psql("DELETE FROM auth.sessions WHERE user_id='"+account.userId+"';");
  const revoked=await rpc(account,"project_leads_boq_v1",params);
