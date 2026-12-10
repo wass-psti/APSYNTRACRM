@@ -3255,6 +3255,13 @@
       "file": "20261210110000_cp_tt_log_offsite_note.sql",
       "bytes": 7813,
       "sha256": "73780337d39485b3a36e04aaf250fa5f1a33ccc3fe3ae65fa6ceec66cd80db3d"
+    },
+    {
+      "version": "20261210133613",
+      "name": "cp_tl_use_time_03a_repeat_validation",
+      "file": "20261210133613_cp_tl_use_time_03a_repeat_validation.sql",
+      "bytes": 10050,
+      "sha256": "dd048e6a2ef2cacedf3ed59bf380a7c80bc7700e95fddde8b15d9db05abb97ab"
     }
   ],
   "applied_only": [
