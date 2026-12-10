@@ -1779,7 +1779,7 @@ function shell(body){
   syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',fresh:!preserveLeave});
  void syncTimeTrackerReact({
   container:timeTrackerReactContainer,
-  auth,api:db,userId:state.context?.user_id,workspaceId:state.context?.workspace_id||'',
+  auth,api:db,userId:state.context?.user_id,workspaceId:state.context?.workspace_id,
   html:timeTrackerReactHtml,screen:timeTrackerReactScreen
  }).then(()=>{
   if(timeTrackerReactContainer?.isConnected&&shellElement?.isConnected&&
