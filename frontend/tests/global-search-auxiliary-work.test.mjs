@@ -90,3 +90,25 @@ test('WorkTracer results remain bounded by the requested result limit',async()=>
  assert.equal(result.length,1);
  assert.equal(result[0].id,activity);
 });
+
+test('Project Leads registry follows one bounded continuation cursor',async()=>{
+ const {auth,api}=fixture();
+ const secondLead={...leadRow,id:'30000000-0000-4000-8000-000000000008',
+  name:'Pump Controls Upgrade',leadNo:'PL-2026-002'};
+ const originalRpc=api.rpc.bind(api);
+ let pageCount=0;
+ api.rpc=async(name,args)=>{
+  if(name==='project_leads_registry_v1'){
+   pageCount++;
+   return {contract:'project-leads-registry-v1',workspaceId,crmUserId:user,
+    actor:{id:actor,role:'engineer',commercial:false},
+    items:[structuredClone(pageCount===1?leadRow:secondLead)],
+    nextCursor:pageCount===1?{id:lead,updatedAt:'2026-12-10T09:00:00.000Z'}:null};
+  }
+  return originalRpc(name,args);
+ };
+ const adapter=createWorkAndProjectSearchAdapters({auth,api})[1];
+ const result=await adapter.read('pump',{userId:user,workspaceId});
+ assert.equal(result.length,2);
+ assert.equal(pageCount,2);
+});
