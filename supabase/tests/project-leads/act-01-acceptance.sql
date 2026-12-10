@@ -1,5 +1,7 @@
 -- Disposable ACT-01 signed contract fixture. Roll back all fixture rows.
 BEGIN;
+-- Earlier disposable access tests intentionally reassign the sales fixture. Restore only within this rollback transaction.
+UPDATE project_leads.users SET "roleId"=(SELECT id FROM project_leads.roles WHERE key='sales_estimator') WHERE id='20000000-0000-4000-8000-000000000002';
 INSERT INTO project_leads.tasks(id,"leadId",title,"startDate","dueDate","createdAt","updatedAt","archivedAt") VALUES
  ('a0100000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','Planned task','2026-12-11','2026-12-14','2026-12-01',now(),NULL),
  ('a0100000-0000-4000-8000-000000000002','60000000-0000-4000-8000-000000000001','Unscheduled task',NULL,NULL,'2026-12-02',now(),NULL),

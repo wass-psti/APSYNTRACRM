@@ -1,4 +1,5 @@
 import { WORK_MANAGEMENT_WORKSPACE_ID, isWorkspaceId } from "../../workspace-identity.js";
+import {progressSections,checklistStatuses,validateProgress,validateChecklistReceipt} from "./lead-progress.js";
 
 function boqPage(id,limit,offset){
  if(!isWorkspaceId(id)||!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(offset)||offset<0||offset>2147483647)throw Error("Invalid BOQ page.");
@@ -582,6 +583,20 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
     validate(result.selected,limit,offset);
    }
    return result;
+  },
+  async leadProgress(id,section,offset=0,limit=50){
+   if(!isWorkspaceId(id)||!progressSections.includes(section)||!Number.isInteger(offset)||offset<0||offset>2147483647||!Number.isInteger(limit)||limit<1||limit>100||(section==="calendar_export"&&offset!==0))throw Error("Invalid lead progress request.");
+   const result=await request("project_leads_progress_v1",{p_lead_id:id,p_section:section,p_offset:offset,p_limit:limit},"project-leads-progress-v1");
+   return validateProgress(result,id,section,offset,limit);
+  },
+  async leadProgressAvailable(id){
+   try{await this.leadProgress(id,"checklist",0,1);return true;}
+   catch(error){check();if(error?.code==="PGRST202")return false;throw error;}
+  },
+  async updateLeadChecklist(id,taskId,version,status){
+   if(!isWorkspaceId(taskId)||!checklistStatuses.includes(status))throw Error("Invalid checklist update.");
+   const result=await request("project_leads_checklist_update_v1",{...leadArgs(id,version),p_task_id:taskId,p_status:status},"project-leads-checklist-update-v1");
+   return validateChecklistReceipt(result,id,taskId,version,status);
   },
   async leadOverview(id){
    if(!isWorkspaceId(id))throw Error("Invalid lead identity.");

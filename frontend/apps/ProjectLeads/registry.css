@@ -184,3 +184,6 @@
 
 .project-leads-registry .pl-rfq-comparison-table th,.project-leads-registry .pl-rfq-comparison-table td{vertical-align:top;min-width:160px;white-space:normal;overflow-wrap:anywhere}
 .project-leads-registry .pl-rfq-comparison-table th:nth-child(2),.project-leads-registry .pl-rfq-comparison-table td:nth-child(2){min-width:70px}
+
+/* ACT-01 native progress workspaces */
+.pl-progress{min-width:0;overflow-wrap:anywhere}.pl-progress-list{display:grid;gap:10px;margin-top:12px}.pl-progress-row{display:grid;gap:4px;padding:10px;border:1px solid var(--border,#d0d5dd);border-radius:6px;min-width:0}.pl-progress-row label{display:flex;align-items:center;gap:8px}.pl-progress-row input[type=checkbox]{width:18px;height:18px;flex:none}.pl-progress-row p{margin:0}.pl-progress-track{height:8px;background:#94a3b833;border-radius:4px;overflow:hidden}.pl-progress-bar{height:100%;background:#2563eb;border-radius:4px}.pl-progress-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;font-size:11px}.pl-progress-day{min-height:56px;border:1px solid var(--border,#d0d5dd);padding:3px;overflow-wrap:anywhere}.pl-progress-day div{font-size:10px;margin:3px 0}.pl-progress button{margin:3px 6px 3px 0}
