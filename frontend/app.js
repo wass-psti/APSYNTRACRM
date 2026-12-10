@@ -3379,6 +3379,7 @@ function mountOrderIntakePresentation(candidate,scope,snapshot,route){
  }).finally(()=>{for(const event of events)container.removeEventListener(event,retainNative,true);});
 }
 function render(){
+ refreshNotificationScope();
  if(!PROJECT_LEADS_ENABLED||!auth.isSignedIn||state.view!==PROJECT_LEADS_SECTION||state.workspaceTransitionPending||state.context?.user_id!==auth.userId||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID)syncProjectLeads();
  if(!auth.isSignedIn&&ojtIdentityGate.key)ojtIdentityGate.reset({forget:true});
  if(isSharedOjtActor()&&!initialAccountRoleReadPending&&!currentAppOjtIdentity()){
