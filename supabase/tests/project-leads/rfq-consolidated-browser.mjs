@@ -55,8 +55,10 @@ export async function qualifyRfqLifecycle({sql,context,browser,origin,admin,sell
   const documents=view.getByRole("region",{name:"RFQ request document preview"});
   await documents.getByRole("article",{name:"Supplier request snapshot"}).waitFor();
   async function download(label){
-   const pending=page.waitForEvent("download");await documents.getByRole("button",{name:label,exact:true}).click();
-   const file=await pending;assert.equal(await file.failure(),null);return {name:file.suggestedFilename(),bytes:await readFile(await file.path())};
+   const pending=page.waitForEvent("download");
+   const rejected=documents.getByRole("alert").waitFor({timeout:30000}).then(async()=>{throw Error(label+": "+await documents.getByRole("alert").innerText());});
+   await documents.getByRole("button",{name:label,exact:true}).click();
+   const file=await Promise.race([pending,rejected]);assert.equal(await file.failure(),null);return {name:file.suggestedFilename(),bytes:await readFile(await file.path())};
   }
   const requestPdf=await download("Download RFQ request PDF"),csv=await download("Download quotation response CSV"),tsv=await download("Download quotation response TSV");
   assert.equal(requestPdf.name,draft.rfqNo+"-r1-request.pdf");
