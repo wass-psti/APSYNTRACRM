@@ -121,6 +121,7 @@ function mountShell() {
   }
   updateThemeButton();
   updateLinks();
+  updateNotificationBadge(notificationSnapshot);
 }
 function setTheme(next) {
   if (!allowedThemes.has(next)) return;
