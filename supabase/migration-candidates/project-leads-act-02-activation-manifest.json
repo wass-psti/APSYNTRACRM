@@ -1,0 +1,100 @@
+{
+  "checkpoint": "CP-PL-PDE-ACT-02.1",
+  "qualified_candidate": "9a3dbc74cc420bbe853007a35888737b98bf7add",
+  "qualified_merge": "88ec74247ba206745229968ec1189f6cca78a606",
+  "qualification_workflows": [
+    48563886630,
+    48563886854,
+    48563886616,
+    48563886742
+  ],
+  "post_merge_workflows": [
+    48564736363,
+    48564735853,
+    48564735868,
+    48564736689
+  ],
+  "replay_retry": {
+    "workflow": 48564736689,
+    "reason": "Disposable Docker host port 55432 occupied",
+    "result": "passed"
+  },
+  "activation": {
+    "version": "20261210142219",
+    "name": "cp_pl_pde_act_02_native_collaboration",
+    "path": "supabase/migration-candidates/project-leads-act-02.sql",
+    "file": "20261210142219_cp_pl_pde_act_02_native_collaboration.sql",
+    "git_blob_sha": "7ebf87463d02060a8e08933aa0df3fa23adb1e00",
+    "bytes": 18583,
+    "sha256": "6dcf3689e452735f620b45d48f579ed38cd94cbb27396f4b2701d7f21fd2a46d",
+    "production_registered": true,
+    "ledger_statement_sha256": "6dcf3689e452735f620b45d48f579ed38cd94cbb27396f4b2701d7f21fd2a46d"
+  },
+  "production_readback": {
+    "ledger_before": 460,
+    "ledger_after": 461,
+    "public_rpcs_before": 49,
+    "public_rpcs_after": 51,
+    "new_functions": 5,
+    "existing_function_definitions_and_grants_md5": "7502c1732604a3c45da143264297b856",
+    "existing_functions_preserved": true,
+    "act01_registrations": 1,
+    "rfq_application_activated": false
+  },
+  "hosted_acceptance": {
+    "status": "passed",
+    "worker_version": "11d6200b-288f-412e-97b4-3d476a544b62",
+    "release_artifact": 16413504590,
+    "production_role": "admin",
+    "enabled_role_count": 1,
+    "disposable_signed_roles": 4,
+    "uat_lead": "LD-2026-0001",
+    "activity": {
+      "created_posts": 2,
+      "edit": true,
+      "pin": true,
+      "reaction": true,
+      "reply": true,
+      "self_mention": true,
+      "self_notification_suppression": true,
+      "search_ancestor": true,
+      "deterministic_summary": true,
+      "post_to_task": true
+    },
+    "tasks": {
+      "created_tasks": 2,
+      "scheduled_task_created_via_tasks": true,
+      "revision": 2,
+      "status": "IN_PROGRESS",
+      "start": "2026-12-11",
+      "due": "2026-12-14",
+      "assigned": true,
+      "parent_and_dependency": true,
+      "list_board": true,
+      "audit_count": 2
+    },
+    "integration": {
+      "checklist": true,
+      "gantt_bars": 1,
+      "calendar_days_with_task": 4,
+      "ics_bytes": 336,
+      "ics_events": 1,
+      "ics_sha256": "b0cd09c511c669cb2ceeeae70020342a9013709a8b019085a4652ea9939fc26d",
+      "ics_end_exclusive": "2026-12-15",
+      "team_workload": true
+    },
+    "viewports": [
+      1082,
+      768,
+      390
+    ],
+    "responsive_presentations": 9,
+    "horizontal_overflow": 0,
+    "application_alerts": 0,
+    "limitations": [
+      "Only Admin enabled in production; cross-account notification and other roles qualified in disposable signed browser.",
+      "Explicitly labeled UAT records retained. Calendar file appeared after initial file check; actual bytes verified. Team Workload member filter required for assigned task."
+    ]
+  },
+  "registration_qualification": "pending"
+}
