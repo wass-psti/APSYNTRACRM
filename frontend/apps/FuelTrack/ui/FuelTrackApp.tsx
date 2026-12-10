@@ -1,5 +1,7 @@
 import { useLayoutEffect } from "react";
 import type { FuelTrackTab, FuelTrackReactScreen } from "./types";
+import { FuelTrackDashboard } from "./components/FuelTrackDashboard";
+import { FuelTrackAnalytics } from "./components/FuelTrackAnalytics";
 import "./styles.css";
 
 type Props = {
@@ -53,10 +55,35 @@ function FuelTrackNavigation({ tabs }: { tabs: FuelTrackTab[] }) {
   );
 }
 
+function FuelTrackSectionContent({ screen }: { screen: FuelTrackReactScreen }) {
+  if (screen.section === "dashboard") {
+    return (
+      <FuelTrackDashboard
+        model={screen.dashboardModel}
+        snapshot={screen.signedSnapshot}
+      />
+    );
+  }
+
+  if (screen.section === "analytics") {
+    return (
+      <FuelTrackAnalytics
+        boardModel={screen.boardAnalyticsModel}
+        signedModel={screen.signedAnalyticsModel}
+        snapshot={screen.signedSnapshot}
+        view={screen.analyticsView}
+        metric={screen.analyticsMetric}
+      />
+    );
+  }
+
+  return <div dangerouslySetInnerHTML={{ __html: screen.contentHtml }} />;
+}
+
 /**
- * React owns the FuelTrack application shell and section navigation.
- * Existing page renderers remain a temporary compatibility bridge; their
- * escaped markup and delegated CRM actions are preserved during migration.
+ * React owns the dashboard and analytics experiences.
+ * Existing operational sections remain on their compatibility renderer until
+ * their own migration milestones are completed.
  */
 export function FuelTrackApp({ screen, onReady }: Props) {
   useLayoutEffect(() => {
@@ -70,6 +97,8 @@ export function FuelTrackApp({ screen, onReady }: Props) {
       </div>
     );
   }
+
+  const nativeSection = screen.section === "dashboard" || screen.section === "analytics";
 
   return (
     <div className="ft3-react-host" data-fueltrack-react-root="">
@@ -101,10 +130,16 @@ export function FuelTrackApp({ screen, onReady }: Props) {
 
         <FuelTrackNavigation tabs={screen.tabs} />
 
+        {screen.backendError && nativeSection ? (
+          <p className="ft3-new-boundary" role="alert">{screen.backendError}</p>
+        ) : null}
+
         <div
           className="ft3-app-body"
-          dangerouslySetInnerHTML={{ __html: screen.contentHtml }}
-        />
+          data-fueltrack-renderer={nativeSection ? "react" : "legacy-bridge"}
+        >
+          <FuelTrackSectionContent screen={screen} />
+        </div>
       </section>
     </div>
   );

@@ -1,0 +1,346 @@
+#!/usr/bin/env node
+/** CP-FT-REACT-01B — native React dashboard and analytics browser acceptance. */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { resolve } from "node:path";
+import { chromium } from "playwright";
+import {
+  FUELTRACK_V3_ID,
+  fuelTrackV3ApplicationView,
+} from "../frontend/fueltrack-v3-application.js";
+
+const root = process.cwd();
+const userId = "a1208d7e-8d27-4f77-947a-9c6fcd742ed0";
+const workspaceId = "00000000-0000-4000-8000-000000000001";
+const dateColumnId = "11111111-1111-4111-8111-111111111111";
+const litersColumnId = "22222222-2222-4222-8222-222222222222";
+const boardItemId = "33333333-3333-4333-8333-333333333333";
+const requestId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+
+const today = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Manila",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+}).format(new Date());
+
+const generatedDirectory = resolve(
+  root,
+  "frontend/apps/FuelTrack/ui/generated",
+);
+const reactBundle = readFileSync(
+  resolve(generatedDirectory, "fueltrack-react-host.js"),
+);
+const reactStyles = readFileSync(
+  resolve(generatedDirectory, "fueltrack-react-host.css"),
+);
+const applicationStyles = readFileSync(
+  resolve(root, "frontend/apsyntra-styles.bundle.css"),
+);
+
+const detail = {
+  board: {
+    id: FUELTRACK_V3_ID,
+    name: "FuelTrack+ v3",
+    status: "active",
+    workspace_id: workspaceId,
+    description: "[APSYNTRA:MODULE:fueltrack:v1] React acceptance fixture.",
+  },
+  items: [{
+    id: boardItemId,
+    board_id: FUELTRACK_V3_ID,
+    title: "React acceptance fuel request",
+    status: "Done",
+    archived_at: null,
+    created_at: today + "T01:00:00+08:00",
+  }],
+  columns: [
+    {
+      id: dateColumnId,
+      name: "Event Date",
+      data_type: "date",
+      system_key: null,
+      visible: true,
+    },
+    {
+      id: litersColumnId,
+      name: "Quantity Liters",
+      data_type: "number",
+      system_key: null,
+      visible: true,
+    },
+  ],
+  values: [
+    { item_id: boardItemId, column_id: dateColumnId, value: today },
+    { item_id: boardItemId, column_id: litersColumnId, value: 20 },
+  ],
+};
+
+const request = {
+  id: requestId,
+  kind: "vehicle",
+  revision: 1,
+  state: "completed",
+  requestor_name: "React Browser Acceptance",
+  details: {
+    plate: "FT-01B",
+    purpose: "Controlled frontend acceptance fixture",
+  },
+  created_at: today + "T01:00:00+08:00",
+  completed_at: today + "T02:00:00+08:00",
+  actual_amount: 500,
+  fuel_liters: 20,
+};
+
+const snapshot = {
+  status: "VERIFIED_READ",
+  boardId: FUELTRACK_V3_ID,
+  workspaceId,
+  role: "Admin",
+  rows: [request],
+  summary: {
+    total: 1,
+    submitted: 0,
+    approved: 0,
+    rejected: 0,
+    refuelingDone: 0,
+    completed: 1,
+    totalAmount: 500,
+    totalLiters: 20,
+    approvedToday: 0,
+    rejectedToday: 0,
+    decisionsToday: 0,
+    pendingCount: 0,
+    activeQueue: 0,
+    completedToday: 1,
+    overdueCount: 0,
+  },
+};
+
+const analytics = {
+  status: "VERIFIED_READ",
+  boardId: FUELTRACK_V3_ID,
+  workspaceId,
+  days: 365,
+  daily: [{
+    day: today,
+    transactions: 1,
+    amount: 500,
+    liters: 20,
+  }],
+};
+
+const boardDashboard = fuelTrackV3ApplicationView({
+  detail,
+  section: "dashboard",
+  actorName: "React Browser Acceptance",
+  backend: {},
+});
+
+const signedDashboard = fuelTrackV3ApplicationView({
+  detail,
+  section: "dashboard",
+  actorName: "React Browser Acceptance",
+  backend: { snapshot, analytics },
+});
+
+const boardAnalytics = fuelTrackV3ApplicationView({
+  detail,
+  section: "analytics",
+  actorName: "React Browser Acceptance",
+  analyticsView: "efficiency",
+  analyticsRange: "week",
+  analyticsMetric: "volume",
+  analyticsRenderer: () => "<section>Legacy analytics fallback</section>",
+  backend: {},
+});
+
+const signedAnalytics = fuelTrackV3ApplicationView({
+  detail,
+  section: "analytics",
+  actorName: "React Browser Acceptance",
+  analyticsView: "frequency",
+  analyticsRange: "all",
+  analyticsMetric: "both",
+  backend: { snapshot, analytics },
+});
+
+const html = "<!doctype html>\n"
+  + "<html lang=\"en\"><head><meta charset=\"utf-8\">"
+  + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+  + "<link rel=\"stylesheet\" href=\"/application.css\">"
+  + "<link rel=\"stylesheet\" href=\"/fueltrack-react.css\">"
+  + "</head><body><main id=\"app\"><div id=\"mount\"></div></main>"
+  + "<script type=\"module\" src=\"/bootstrap.js\"></script></body></html>";
+
+const server = createServer((request, response) => {
+  const path = new URL(request.url || "/", "http://127.0.0.1").pathname;
+
+  if (path === "/") {
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    response.end(html);
+    return;
+  }
+
+  if (path === "/bootstrap.js") {
+    response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+    response.end(
+      'import { mountFuelTrackReactHost } from "/fueltrack-react-host.js";'
+      + "window.mountFuelTrackReactHost = mountFuelTrackReactHost;",
+    );
+    return;
+  }
+
+  const assets = {
+    "/fueltrack-react-host.js": [reactBundle, "text/javascript; charset=utf-8"],
+    "/fueltrack-react.css": [reactStyles, "text/css; charset=utf-8"],
+    "/application.css": [applicationStyles, "text/css; charset=utf-8"],
+  };
+  const asset = assets[path];
+
+  if (!asset) {
+    response.writeHead(404);
+    response.end("Not found");
+    return;
+  }
+
+  response.writeHead(200, { "content-type": asset[1] });
+  response.end(asset[0]);
+});
+
+await new Promise((resolveListen) => {
+  server.listen(0, "127.0.0.1", resolveListen);
+});
+
+const address = server.address();
+assert.ok(address && typeof address === "object");
+const origin = "http://127.0.0.1:" + address.port;
+const browser = await chromium.launch({ headless: true });
+const pageErrors = [];
+let checks = 0;
+let page;
+
+async function mountScreen(screen) {
+  const ready = await page.evaluate(async ({ nextScreen, nextUserId }) => {
+    const mounted = window.mountFuelTrackReactHost(
+      document.querySelector("#fueltrack-react-host"),
+      {
+        auth: { isSignedIn: true, userId: nextUserId },
+        userId: nextUserId,
+        screen: nextScreen,
+      },
+    );
+    window.__fuelTrackMounted = mounted;
+    return await mounted.ready;
+  }, { nextScreen: screen, nextUserId: userId });
+
+  assert.equal(ready, true, "React host must mount successfully");
+  assert.equal(
+    await page.locator('[data-fueltrack-renderer="react"]').count(),
+    1,
+    "Dashboard and analytics must use the native React renderer",
+  );
+  checks += 2;
+}
+
+async function disposeScreen() {
+  await page.evaluate(() => {
+    window.__fuelTrackMounted?.dispose?.();
+    window.__fuelTrackMounted = null;
+  });
+}
+
+async function assertResponsive(label) {
+  for (const width of [1440, 768, 390, 360]) {
+    await page.setViewportSize({ width, height: 900 });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    assert.equal(overflow, false, label + " must not overflow at " + width + "px");
+    checks += 1;
+  }
+}
+
+try {
+  page = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+  });
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.goto(origin);
+  await page.waitForFunction(
+    () => typeof window.mountFuelTrackReactHost === "function",
+  );
+
+  await mountScreen(boardDashboard);
+  assert.match(await page.locator(".ft3-app-body").innerText(), /Top Vehicles/);
+  assert.match(await page.locator(".ft3-app-body").innerText(), /Status Overview/);
+  assert.equal(await page.locator(".ft3-metric").count(), 4);
+  assert.equal(await page.locator(".ft3-status-row").count(), 5);
+  assert.equal(await page.locator(".ft3-recent-table tbody tr").count(), 1);
+  await assertResponsive("Board-only dashboard");
+  checks += 5;
+  await disposeScreen();
+
+  await mountScreen(signedDashboard);
+  assert.match(await page.locator(".ft3-app-body").innerText(), /Fuel operations at a glance/);
+  assert.match(await page.locator(".ft3-app-body").innerText(), /Request pipeline/);
+  assert.equal(await page.locator(".ft3-dashboard-financial-card").count(), 2);
+  assert.equal(await page.locator(".ft3-dashboard-stage").count(), 5);
+  assert.equal(await page.locator(".ft3-dashboard-progress").count(), 1);
+  assert.equal(await page.locator(".ft3-dashboard-recent tbody tr").count(), 1);
+  await assertResponsive("Signed dashboard");
+  checks += 6;
+  await disposeScreen();
+
+  await mountScreen(boardAnalytics);
+  assert.match(await page.locator(".ft3-app-body").innerText(), /Consumption Trend/);
+  assert.equal(await page.locator(".ft3-analytics-stat").count(), 4);
+  assert.equal(await page.locator(".ft3-analytics-section-tab").count(), 5);
+  assert.equal(
+    await page.locator(
+      '.ft3-analytics-section-tab[href="#/fueltrack/analytics/efficiency/week/volume"]',
+    ).count(),
+    1,
+  );
+  assert.doesNotMatch(await page.locator(".ft3-app-body").innerText(), /Service Reminders|Receipts/);
+  await assertResponsive("Board-only analytics");
+  checks += 6;
+  await disposeScreen();
+
+  await mountScreen(signedAnalytics);
+  assert.match(await page.locator(".ft3-app-body").innerText(), /Fuel Analytics/);
+  assert.match(await page.locator(".ft3-app-body").innerText(), /Effective cost \/ L/);
+  assert.equal(await page.locator(".ft3-analytics-kpi").count(), 4);
+  assert.equal(await page.locator(".ft3-analytics-section-tab").count(), 5);
+  assert.equal(await page.locator('[data-action="ft3-analytics-export"]').count(), 1);
+  assert.equal(await page.locator('[data-action="ft3-analytics-export"]').isDisabled(), false);
+  assert.equal(
+    await page.locator(
+      '.ft3-analytics-section-tab[href="#/fueltrack/analytics/odometer/all/both"]',
+    ).count(),
+    1,
+  );
+  await assertResponsive("Signed analytics");
+  checks += 7;
+
+  assert.deepEqual(pageErrors, [], "React dashboard and analytics must not throw browser errors");
+  console.log(JSON.stringify({
+    milestone: "CP-FT-REACT-01B",
+    result: "PASS",
+    browser: "Chromium",
+    viewports: [1440, 768, 390, 360],
+    cases: [
+      "board-only dashboard",
+      "signed dashboard",
+      "board-only analytics",
+      "signed analytics",
+    ],
+    checks,
+  }));
+} finally {
+  await browser.close();
+  await new Promise((resolveClose, rejectClose) => {
+    server.close((error) => error ? rejectClose(error) : resolveClose());
+  });
+}
