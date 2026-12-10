@@ -257,7 +257,7 @@ test("failed React bundle loading preserves the existing FuelTrack renderer", as
   }
 });
 
-test("the CRM route exposes all four native React sections and preserves the compatibility bridge", () => {
+test("the CRM route exposes all seven native React sections and preserves the compatibility bridge", () => {
   const app = readFileSync("frontend/app.js", "utf8");
   const application = readFileSync("frontend/fueltrack-v3-application.js", "utf8");
   const component = readFileSync(
@@ -280,6 +280,9 @@ test("the CRM route exposes all four native React sections and preserves the com
     "frontend/apps/FuelTrack/ui/components/FuelTrackNewRequest.tsx",
     "utf8",
   );
+  const approvals = readFileSync("frontend/apps/FuelTrack/ui/components/FuelTrackApprovals.tsx", "utf8");
+  const lightFuels = readFileSync("frontend/apps/FuelTrack/ui/components/FuelTrackLightFuels.tsx", "utf8");
+  const activity = readFileSync("frontend/apps/FuelTrack/ui/components/FuelTrackActivity.tsx", "utf8");
   const mount = readFileSync(
     "frontend/apps/FuelTrack/ui/mount.ts",
     "utf8",
@@ -292,6 +295,9 @@ test("the CRM route exposes all four native React sections and preserves the com
   assert.match(application, /modelFuelTrackSignedRequests/);
   assert.match(application, /signedRequestsModel/);
   assert.match(application, /newRequestModel/);
+  assert.match(application, /approvalsModel/);
+  assert.match(application, /lightFuelsModel/);
+  assert.match(application, /activityModel/);
   assert.match(app, /onRequestFilterChange:/);
   assert.match(FUELTRACK_REACT_HOST_MARKUP, /id="fueltrack-react-host"/);
   assert.match(component, /FuelTrackNavigation/);
@@ -299,11 +305,17 @@ test("the CRM route exposes all four native React sections and preserves the com
   assert.match(component, /<FuelTrackAnalytics/);
   assert.match(component, /<FuelTrackRequests/);
   assert.match(component, /<FuelTrackNewRequest/);
+  assert.match(component, /<FuelTrackApprovals/);
+  assert.match(component, /<FuelTrackLightFuels/);
+  assert.match(component, /<FuelTrackActivity/);
   assert.match(component, /data-fueltrack-renderer/);
   assert.doesNotMatch(dashboard, /dangerouslySetInnerHTML|innerHTML/);
   assert.doesNotMatch(analytics, /dangerouslySetInnerHTML|innerHTML/);
   assert.doesNotMatch(requests, /dangerouslySetInnerHTML|innerHTML/);
   assert.doesNotMatch(newRequest, /dangerouslySetInnerHTML|innerHTML/);
+  assert.doesNotMatch(approvals, /dangerouslySetInnerHTML|innerHTML/);
+  assert.doesNotMatch(lightFuels, /dangerouslySetInnerHTML|innerHTML/);
+  assert.doesNotMatch(activity, /dangerouslySetInnerHTML|innerHTML/);
   assert.match(requests, /onFilterChange\?\.\(\{/);
   assert.match(newRequest, /ft3-new-request-form/);
   assert.doesNotMatch(mount, /workspaceId/);
