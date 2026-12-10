@@ -62,14 +62,14 @@ BEGIN
     RAISE EXCEPTION 'TradeLink public query wrapper grants changed.';
   END IF;
 
-  SELECT pg_get_functiondef(v_public_signature)
+  SELECT pg_catalog.pg_get_functiondef(v_public_signature)
   INTO v_public_definition;
 
   IF position('private.tl03_documents_query' IN v_public_definition) = 0 THEN
     RAISE EXCEPTION 'TradeLink public query wrapper no longer delegates to the private repository function.';
   END IF;
 
-  SELECT pg_get_functiondef(v_signature)
+  SELECT pg_catalog.pg_get_functiondef(v_signature)
   INTO v_definition;
 
   IF position('private.tl03_can_view_documents(p_board_id)' IN v_definition) = 0
@@ -127,14 +127,14 @@ BEGIN
     RAISE EXCEPTION 'TradeLink query security-definer posture changed unexpectedly.';
   END IF;
 
-  SELECT pg_get_functiondef(v_public_signature)
+  SELECT pg_catalog.pg_get_functiondef(v_public_signature)
   INTO v_public_definition;
 
   IF position('private.tl03_documents_query' IN v_public_definition) = 0 THEN
     RAISE EXCEPTION 'TradeLink public query wrapper changed unexpectedly.';
   END IF;
 
-  SELECT pg_get_functiondef(v_signature)
+  SELECT pg_catalog.pg_get_functiondef(v_signature)
   INTO v_definition;
 
   IF position(v_scope_clause IN v_definition) > 0
