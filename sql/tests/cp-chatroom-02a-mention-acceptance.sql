@@ -86,3 +86,61 @@ SELECT public.chatroom_test_assert(NOT has_table_privilege('authenticated','priv
 SELECT public.chatroom_test_assert(NOT has_function_privilege('anon','public.chatroom_send_message_v2(uuid,uuid,uuid,text,jsonb)','EXECUTE'),'anonymous cannot send mentions');
 SELECT public.chatroom_test_assert((SELECT count(*) FROM private.chatroom_message_mentions WHERE message_id=(:'media'::jsonb->'message'->>'id')::uuid)=1,'media recipient relationship');
 SELECT 'CP_CHATROOM_02A_MENTION_FOUNDATION_PASS' AS result;
+
+-- Same-name accounts must remain distinct and historical names survive renames.
+UPDATE public.profiles SET display_name='Bravo' WHERE id=:'c';
+INSERT INTO public.profiles VALUES ('20000000-0000-4000-8000-000000000006','Late fixture','active') ON CONFLICT DO NOTHING;
+INSERT INTO public.workspace_members VALUES (:'w','20000000-0000-4000-8000-000000000006',true) ON CONFLICT DO NOTHING;
+SET ROLE authenticated;
+SELECT jsonb_build_array(
+  jsonb_build_object('userId',:'b','displayName','Bravo','start',0,'length',6),
+  jsonb_build_object('userId',:'c','displayName','Bravo','start',7,'length',6)
+) AS twins \gset
+SELECT public.chatroom_send_message_v2(:'w',:'g',gen_random_uuid(),'@Bravo @Bravo',:'twins')->'message' AS same_name \gset
+SELECT :'same_name'::jsonb->>'id' AS same_id \gset
+SELECT set_config('app.mention_same',:'same_id',false);
+SELECT public.chatroom_test_assert(jsonb_array_length(:'same_name'::jsonb->'mentions')=2
+  AND :'same_name'::jsonb->'mentions'->0->>'userId'<>:'same_name'::jsonb->'mentions'->1->>'userId','duplicate names use distinct UUIDs');
+DO $$ BEGIN
+  BEGIN
+    PERFORM public.chatroom_edit_message_v2(current_setting('app.test_workspace')::uuid,current_setting('app.mention_group')::uuid,
+      current_setting('app.mention_same')::uuid,9,'@Bravo','[]');
+    RAISE EXCEPTION 'stale edit accepted';
+  EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+END $$;
+SELECT public.chatroom_add_group_members_v1(:'w',:'g',ARRAY['20000000-0000-4000-8000-000000000006']::uuid[]);
+DO $$ BEGIN
+  BEGIN
+    PERFORM public.chatroom_edit_message_v2(current_setting('app.test_workspace')::uuid,current_setting('app.mention_group')::uuid,
+      current_setting('app.mention_same')::uuid,0,'@Late fixture',
+      '[{"userId":"20000000-0000-4000-8000-000000000006","displayName":"Late fixture","start":0,"length":13}]');
+    RAISE EXCEPTION 'mention outside original recipient snapshot accepted';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+END $$;
+SELECT public.chatroom_test_assert((public.chatroom_list_messages_v1(:'w',:'g')->'messages'->3->>'revision')::int=0,'invalid edit rolls back revision');
+SELECT public.chatroom_change_group_member_v1(:'w',:'g',:'b',false);
+SELECT set_config('app.test_actor',:'b',false);
+DO $$ BEGIN
+  BEGIN
+    PERFORM public.chatroom_list_mentions_v1(current_setting('app.test_workspace')::uuid,current_setting('app.mention_group')::uuid);
+    RAISE EXCEPTION 'removed member could list mentions';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT set_config('app.test_actor',:'a',false);
+SELECT public.chatroom_change_group_member_v1(:'w',:'g',:'b',true);
+SELECT set_config('app.test_actor',:'b',false);
+SELECT public.chatroom_test_assert(jsonb_array_length(public.chatroom_list_mentions_v1(:'w',:'g')->'mentions')=0,'rejoining member has no old mention visibility');
+SELECT set_config('app.test_actor',:'a',false);
+SELECT public.chatroom_send_message_v2(:'w',:'g',gen_random_uuid(),'@Bravo',:'one');
+SELECT set_config('app.test_actor',:'b',false);
+SELECT public.chatroom_test_assert(jsonb_array_length(public.chatroom_list_mentions_v1(:'w',:'g')->'mentions')=1,'new mention after rejoin');
+SELECT set_config('app.test_actor',:'a',false);
+DO $$ BEGIN
+  BEGIN
+    PERFORM public.chatroom_list_mentions_v1('00000000-0000-4000-8000-000000000002',current_setting('app.mention_group')::uuid);
+    RAISE EXCEPTION 'cross-workspace access succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+SELECT public.chatroom_test_assert((SELECT count(*) FROM private.chatroom_message_mentions WHERE message_id=:'same_id')=2,'duplicate-name relationship identities preserved');
+SELECT 'CP_CHATROOM_02A_MENTION_LIFECYCLE_PASS' AS result;

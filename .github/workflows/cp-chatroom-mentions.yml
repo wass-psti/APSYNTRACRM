@@ -50,6 +50,7 @@ jobs:
             -f sql/tests/cp-chatroom-01e-storage-setup.sql \
             -f supabase/migrations/20261207170000_cp_chatroom_01e_media.sql \
             -f supabase/migration-candidates/cp-chatroom-02a-mentions.sql \
+            -f sql/tests/cp-chatroom-01e-acceptance.sql \
             -f sql/tests/cp-chatroom-02a-mention-acceptance.sql
       - name: Concurrent idempotent sends
         run: python3 scripts/cp-chatroom-02a-concurrency.py
