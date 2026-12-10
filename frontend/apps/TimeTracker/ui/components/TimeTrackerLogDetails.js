@@ -4,8 +4,8 @@ import {
   timeTrackerLogDetailModel, timeTrackerLogLocationDistribution,
   timeTrackerLogDailyOperations, timeTrackerLogShiftProgress,
   phtTime, dateTime, logRowDate, durationLabel, ratio, widthBucket,
-  timeTrackerLogHours, timeTrackerLogOtDays, timeTrackerLogOtDay, timeTrackerLogApprovedOtRecords,
-  timeTrackerLogActivity, timeTrackerLogHoursText, timeTrackerLogOtStartText, timeTrackerManualEntryBy,
+  timeTrackerLogHours, timeTrackerLogOtDays, timeTrackerLogOtDay,
+  timeTrackerLogActivity, timeTrackerLogHoursText, timeTrackerLogOtStartNote, timeTrackerManualEntryBy,
   TT_LOG_ACTIVITY_NOTE, TT_LOG_OT_POLICY_NOTE
 } from "../../../../time-tracker-log.js";
 import { LogAvatar, LogIcon } from "./TimeTrackerLogRegister.js";
@@ -63,14 +63,13 @@ function RecordMap({ row, screen, model }) {
     div("tt-map-empty", "Precise GPS maps require a privileged signed session.");
 }
 /** CP-TT-LOG-03: Regular, OT and Total hours, and when OT starts. */
-function HoursCard({ row, screen }) {
+function HoursCard({ row, otDays }) {
   if (row.isOjt) return null;
-  const approved = timeTrackerLogApprovedOtRecords(screen.records || [], screen.otRequests || [], screen.otContractActive === true);
-  const hours = timeTrackerLogHours(row, approved);
-  if (hours.otStartAt === null && hours.totalMs === null) return null;
+  const hours = timeTrackerLogHours(row, otDays);
+  if (hours.totalMs === null && hours.shiftStartAt === null) return null;
   const cell = (label, value, className = "") => h("div", { className }, h("small", null, label), h("strong", null, value));
   return h("section", { className: "tt-record-card tt-record-hours", "data-tt-log-hours": "" },
-    div("tt-record-card-head", h("h4", null, "Hours"), hours.otStartAt !== null && h("span", null, "OT starts " + timeTrackerLogOtStartText(hours.otStartAt))),
+    div("tt-record-card-head", h("h4", null, "Hours"), hours.otStartAt !== null && h("span", null, timeTrackerLogOtStartNote(hours.otStartAt))),
     div("tt-record-hours-grid", cell("Regular", timeTrackerLogHoursText(hours.regularMs)),
       cell("OT", timeTrackerLogHoursText(hours.overtimeMs), hours.overtimeMs > 0 ? "has-ot" : ""),
       cell("Total", timeTrackerLogHoursText(hours.totalMs), "is-total")));
@@ -115,14 +114,15 @@ export function LogRecordDetails({ row, screen, modal = false }) {
   const location = row.location || "Unspecified";
   const arrival = row.classification || "Unknown";
   const status = row.status || "Unknown";
-  const otDay = timeTrackerLogOtDay(row, timeTrackerLogOtDays(screen.otRequests || []));
+  const otDays = timeTrackerLogOtDays(screen.otRequests || []);
+  const otDay = timeTrackerLogOtDay(row, otDays);
   if (modal) return div("tt-record-grid tt-record-columns",
     div("tt-record-column tt-record-column-main",
       h("section", { className: "tt-record-card tt-record-shift" },
         div("tt-record-card-head", h("h4", null, "Shift"), h("span", null, logRowDate(row.clockIn))),
         div("tt-record-timeline", div("", h("small", null, "Clock in"), h("strong", null, phtTime(row.clockIn))), h("div", { className: "tt-record-track", "aria-hidden": true }), div("", h("small", null, "Clock out"), h("strong", null, active ? "Active" : phtTime(row.clockOut)))),
         div("tt-record-metrics", div("", h("small", null, duration), h("strong", null, durationLabel(elapsed))), div("tt-record-credit", h("small", null, "Credited hours"), h("strong", null, credit)))),
-      h(HoursCard, { row, screen }),
+      h(HoursCard, { row, otDays }),
       h(OvertimeCard, { day: otDay }),
       (row.location === "Offsite (Home)" || row.noteHistory?.length > 0) && row.workNote && h("section", { className: "tt-record-card tt-record-note-card" }, h("h4", null, "Offsite work note"), h("p", { className: "tt-record-note-text" }, row.workNote)),
       h(ManualEntryCard, { entry: row.manualEntry }),

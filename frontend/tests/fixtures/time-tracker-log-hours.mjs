@@ -1,5 +1,5 @@
-/** CP-TT-LOG-03 shared fixtures: Regular / OT / Total, Arrival, OT Starts, Activity. */
-import { timeTrackerLogApprovedOtRecords } from "../../time-tracker-log.js";
+/** CP-TT-LOG-04 shared fixtures: Regular / OT / Total, Arrival, shift and OT start notes, Activity. */
+import { timeTrackerLogApprovedOtRecords, timeTrackerLogOtDays } from "../../time-tracker-log.js";
 
 export const now = new Date("2026-12-10T06:00:00Z");
 export const dale = "cloud:21000000-0000-4000-8000-000000000001";
@@ -22,17 +22,31 @@ export const legacy = { id: "c", ownerId: ana, name: "Ana Cruz", department: "HR
   workDurationMs: 11 * H, creditedMs: 11 * H, overtimeMinutes: 0, clockOutMethod: "automatic", noteHistory: [] };
 export const active = { id: "d", ownerId: dale, name: "Dale Rusiana", department: "IT", location: "Office-Base Duty",
   clockIn: pht("2026-12-10T07:10:00"), clockOut: null, status: "Active", classification: "On time", noteHistory: [] };
-export const records = [withOt, late, legacy, active];
+// Reported 2026-12-10: 5:51:55 AM arrival (paid from 6:00), 3h filed and approved, but the
+// snapshot carries no OT ledger because that migration is not applied yet. The stored
+// clock-out still follows the old nine-hours-from-clock-in rule, so wall-clock time after
+// the 4 PM shift end is 2:51:55 — the Log must still show the granted 3 hours.
+export const earlyBird = { id: "e", ownerId: dale, name: "Joyce Adlawan", department: "Engineering", location: "Local Field Works",
+  clockIn: pht("2026-12-09T05:51:55"), clockOut: pht("2026-12-09T18:51:55"), status: "Completed", classification: "On time",
+  workDurationMs: 12 * H, creditedMs: 12 * H, clockOutMethod: "automatic", noteHistory: [] };
+export const records = [withOt, late, legacy, active, earlyBird];
 export const otRequests = [
   { id: "r1", ownerId: dale, date: "2026-12-02", status: "Approved", durationMinutes: 240, reviewerName: "Lucky Ampalayohan", decidedAt: pht("2026-12-02T15:00:00"), attendanceRecordId: "a" },
   { id: "r2", ownerId: ana, date: "2026-12-01", status: "Approved", durationMinutes: 120, attendanceRecordId: "c" },
-  { id: "r3", ownerId: dale, date: "2026-12-10", status: "Submitted", durationMinutes: 300 }
+  { id: "r3", ownerId: dale, date: "2026-12-10", status: "Submitted", durationMinutes: 300 },
+  { id: "r4", ownerId: dale, date: "2026-12-09", status: "Approved", durationMinutes: 180, reviewerName: "Lucky Ampalayohan", decidedAt: pht("2026-12-09T16:00:00") }
 ];
 export const base = { records, otRequests, otContractActive: true, now, filters: {}, scope: "AUTHORIZED_WORKSPACE_TEAM" };
 export const approved = timeTrackerLogApprovedOtRecords(records, otRequests, true);
+export const otDays = timeTrackerLogOtDays(otRequests);
+/** One row's cells. Regular and OT hold a value plus a note line. */
 export const cells = (markup, id) => {
   const row = markup.match(new RegExp('<tr[^>]*data-record-id="' + id + '"[\\s\\S]*?</summary>'))?.[0] || "";
-  const text = cls => row.match(new RegExp('class="tt-log-row-' + cls + '[^"]*"[^>]*>([^<]*)<'))?.[1];
-  return { row, arrival: text("arrival"), otstart: text("otstart"), regular: text("regular"), overtime: text("overtime"), total: text("duration") };
+  const cell = cls => row.match(new RegExp('class="tt-log-row-' + cls + '[^"]*"[^>]*>([\\s\\S]*?)</span>'))?.[1] ?? "";
+  const text = cls => cell(cls).replace(/<[^>]*>/g, "");
+  const note = cls => cell(cls).match(/<small>([^<]*)<\/small>/)?.[1] ?? "";
+  return { row, arrival: text("arrival"), regular: cell("regular").match(/<strong>([^<]*)<\/strong>/)?.[1] ?? "",
+    shiftNote: note("regular"), overtime: cell("overtime").match(/<strong>([^<]*)<\/strong>/)?.[1] ?? "",
+    otNote: note("overtime"), total: text("duration") };
 };
 

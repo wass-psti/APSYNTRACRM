@@ -72,9 +72,9 @@ test('Flat styling is scoped, adaptive and dark-mode aware',()=>{
  assert.doesNotMatch(css,/@keyframes|animation:.*infinite|will-change|@import|url\(https?:/);
 });
 
-test('Record list has eleven data columns plus selection, initials and a single live results count',()=>{
+test('Record list has ten data columns plus selection, initials and a single live results count',()=>{
  const html=render();
- assert.deepEqual([...html.matchAll(/<th>([^<]+)<span class="tt-log-resize"/g)].map(m=>m[1]),['Clock In','Employee','Working Location','Department','Arrival','Clock Out','OT Starts','Regular','OT','Total','Status']);
+ assert.deepEqual([...html.matchAll(/<th>([^<]+)<span class="tt-log-resize"/g)].map(m=>m[1]),['Clock In','Employee','Working Location','Department','Arrival','Clock Out','Regular','OT','Total','Status']);
  assert.match(html,/class="tt-log-avatar" aria-hidden="true">SE<\/span>/);
  assert.equal((html.match(/id="tt-log-visible-count"/g)||[]).length,1);
  assert.ok(html.indexOf('tt-log-table')<html.indexOf('tt-log-secondary-analytics'));
@@ -142,12 +142,12 @@ test('Attendance Log keeps status separate from clock-out time and defines every
  const source=readFileSync('frontend/time-tracker-log.js','utf8');
  const css=readFileSync('frontend/apps/TimeTracker/time-tracker-reference-shell.css','utf8');
  const html=render();
- assert.match(html,/<colgroup><col class="tt-log-col-check">(?:<col class="tt-log-col-[a-z]+">){11}<\/colgroup>/);
- assert.match(html,/<td colspan="11"><details class="tt-log-detail"/);
+ assert.match(html,/<colgroup><col class="tt-log-col-check">(?:<col class="tt-log-col-[a-z]+">){10}<\/colgroup>/);
+ assert.match(html,/<td colspan="10"><details class="tt-log-detail"/);
  assert.match(source,/<\/span><span class="tt-log-row-status"><span class="tt-log-badge /);
  assert.match(css,/\.tt-log-search:has\(> \.aps-search-field\) > svg \{display:none\}/);
  assert.match(css,/\.tt-log-row-clock strong \{font-size:inherit/);
- assert.match(css,/grid-template-columns:minmax\(0,9fr\) minmax\(0,16fr\) minmax\(0,10fr\) minmax\(0,10fr\) minmax\(0,7fr\) minmax\(0,9fr\) minmax\(0,8fr\) minmax\(0,7fr\) minmax\(0,7fr\) minmax\(0,7fr\) minmax\(0,7fr\)/);
+ assert.match(css,/grid-template-columns:minmax\(0,9fr\) minmax\(0,15fr\) minmax\(0,10fr\) minmax\(0,10fr\) minmax\(0,7fr\) minmax\(0,9fr\) minmax\(0,12fr\) minmax\(0,12fr\) minmax\(0,7fr\) minmax\(0,6fr\)/);
 });
 
  test('Exact Manila date intersects signed status and filters, including midnight boundary',()=>{
@@ -163,8 +163,8 @@ test('Attendance Log keeps status separate from clock-out time and defines every
  assert.doesNotMatch(html,/<script>|\[Work Plan\]/);
  assert.doesNotMatch(render({records:[{...records[0],workNote:note}]}),/class="tt-log-work-plan"/);
  });
- test('Eleven independent width-only handles use bounded static tokens',()=>{
- assert.equal((render().match(/data-tt-log-resize="/g)||[]).length,11);
+ test('Ten independent width-only handles use bounded static tokens',()=>{
+ assert.equal((render().match(/data-tt-log-resize="/g)||[]).length,10);
  assert.equal(boundTimeTrackerLogWidth(1),96);
  assert.equal(boundTimeTrackerLogWidth(99999),960);
  assert.equal(boundTimeTrackerLogWidth(207),208);
