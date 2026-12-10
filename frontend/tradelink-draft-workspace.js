@@ -1347,6 +1347,17 @@ export function updateTradeLinkLineRowTotals(form){
    formatTradeLinkAmount(amount)+' '+currency;
  }
 }
+const generatedTradeLinkLineIds=new Map();
+function stableTradeLinkDraftLineId(type,index){
+ const key=String(type||'quotation')+':'+String(index??0);
+ let id=generatedTradeLinkLineIds.get(key);
+ if(!id){
+  id=globalThis.crypto?.randomUUID?.();
+  if(!id)throw new Error('TradeLink requires browser UUID support for stable line identity.');
+  generatedTradeLinkLineIds.set(key,id);
+ }
+ return id;
+}
 /** Render one existing or newly added item; all untrusted fields are escaped. */
 export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='PHP',index=0){
  const physical=type==='packing'||type==='delivery',priced=['esi','quotation','po'].includes(type);
@@ -1354,7 +1365,7 @@ export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='
  const label=(note?'Note ':'Item ')+String(index+1);
  const req=(physical||priced)?' required':'';
  const desc=escape(item.description??'');
- const lineId=String(item.id||('tl-'+type+'-line-'+index));
+ const lineId=String(item.id||stableTradeLinkDraftLineId(type,index));
  const quantity=item.quantity??(note?'':'1'),unitPrice=item.unitPrice??'';
  return '<div class="tl-reference-line-item'+(note?' tl-reference-note-row':'')+'" data-tradelink-line-item>'+
   '<div class="tl-ref-item-handle" draggable="true" title="Drag to reorder" aria-hidden="true">⠿</div>'+
