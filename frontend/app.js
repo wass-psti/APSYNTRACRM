@@ -10979,7 +10979,8 @@ async function action(name,button){
      (state.tradeLinkDraft.selected?.record?.document_type||'quotation'));
     break;
    }
-   state.tradeLinkDraft={...state.tradeLinkDraft,mode:'create',selected:null,pendingCreateId:null,pendingCreateDraft:null,pendingSave:null,lineDrafts:null,formValues:null,error:'',message:''};
+   state.tradeLinkDraft={...state.tradeLinkDraft,mode:'create',selected:null,pendingCreateId:null,pendingCreateDraft:null,pendingSave:null,
+    draftLineId:globalThis.crypto.randomUUID(),lineDrafts:null,formValues:null,error:'',message:''};
    render();
   }
   break;
