@@ -38,8 +38,17 @@ try {
       if(args.p_expected_revision!==snapshot.revision){
         receipt={rejectedRequestId:args.p_request_id,rejectionReason:'Revision conflict'};
       }else{
-        const action=args.p_action,record=args.p_record;
-        if(action==='save-activity')snapshot.records=[...snapshot.records.filter(row=>row.id!==record.id),record];
+        // Mirror the network serialization boundary: server projections must not mutate the caller's command.
+        const action=args.p_action,record=structuredClone(args.p_record);
+        if(action==='save-activity'){
+          const previous=snapshot.records.find(row=>row.id===record.id);
+          if(snapshot.taskManagementEnabled){
+            record.ownerId=record.ownerId??null;record.dueDate=record.dueDate??null;
+            record.assignmentHistory=[...(previous?.assignmentHistory||[])];
+            if(previous&&(previous.ownerId||previous.personId)!==(record.ownerId||record.personId))record.assignmentHistory.push({fromOwnerId:previous.ownerId||previous.personId,toOwnerId:record.ownerId||record.personId,recordedAt:'2026-12-10T00:00:00Z'});
+          }
+          snapshot.records=[...snapshot.records.filter(row=>row.id!==record.id),record];
+        }
         else if(action==='delete-activity')snapshot.records=snapshot.records.filter(row=>row.id!==record.id);
         else if(action==='save-category')snapshot.categories=[...snapshot.categories.filter(row=>row.id!==record.id),record];
         else if(action==='save-department')snapshot.directory.departments=[...snapshot.directory.departments.filter(row=>row.id!==record.id),record];
@@ -55,6 +64,7 @@ try {
     const sync=createDdaHostSync({load:()=>import('/activity-runtime.js')});
     window.syncFixture=()=>sync({container:document.querySelector('#host'),auth,api,workspaceId:'fixture',userId:'fixture-user',storage:localStorage});
     window.fixture={dispose:()=>sync()};
+    window.enableTaskMetadataFixture=()=>{snapshot.taskManagementEnabled=true;};
     window.mountFixture=async()=>{await sync();await window.syncFixture();};
     await window.mountFixture();
   });
@@ -68,7 +78,13 @@ try {
     assert.equal(await page.locator('[data-dda-action="organization-view"][aria-pressed="true"]').getAttribute('data-org-view'),name);
     for(const id of ['personnel','departments','categories'])assert.equal(await page.locator('[data-dda-org-panel="'+id+'"]').isVisible(),id===name);
   };
-  const notice=text=>page.waitForFunction(value=>document.querySelector('[data-dda-notice]')?.textContent===value,text);
+  const notice=async text=>{
+    try { await page.waitForFunction(value=>document.querySelector('[data-dda-notice]')?.textContent===value,text); }
+    catch (error) {
+      const state=await page.evaluate(()=>({notice:document.querySelector('[data-dda-notice]')?.textContent,error:document.querySelector('[data-dda-error]')?.textContent,modalError:document.querySelector('.dda-modal-alert')?.textContent}));
+      throw new Error('Expected notice '+JSON.stringify(text)+'; actual '+JSON.stringify(state),{cause:error});
+    }
+  };
   assert.equal(await page.locator('.dda-metric').count(),4);
   assert.equal(await page.locator('.dda-records .dda-empty').isVisible(),true);
   assert.equal(await page.locator('.dda-quick-record').isVisible(),true);
@@ -255,6 +271,27 @@ try {
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   }
   assert.equal(await page.evaluate(()=>[...document.querySelectorAll('#host input,#host select,#host textarea')].every(el=>el.labels.length>0)),true);
+  // Activate the additive snapshot capability only after legacy workflow acceptance.
+  await page.evaluate(()=>window.enableTaskMetadataFixture());
+  await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  await notice('Tasks refreshed.');
+  await page.locator('.dda-entry').getByRole('button',{name:'Edit'}).click();
+  await form('activity').getByLabel('Task owner').selectOption('p2');
+  await form('activity').getByLabel('Due date (optional)').fill('2020-01-01');
+  await form('activity').getByLabel('Status',{exact:true}).selectOption('Pending');
+  await form('activity').getByRole('button',{name:'Save task'}).click();
+  await notice('Task saved.');
+  assert.match(await page.locator('.dda-entry').innerText(),/Owner: Unassigned fixture/);
+  assert.match(await page.locator('.dda-entry').innerText(),/Overdue/);
+  await page.getByLabel('Deadline',{exact:true}).selectOption('overdue');
+  assert.equal(await page.locator('.dda-entry').count(),1);
+  await page.locator('.dda-entry').getByText('Assignment history',{exact:true}).click();
+  assert.match(await page.locator('.dda-entry').innerText(),/Synthetic person → Unassigned fixture/);
+  await page.locator('.dda-entry').getByRole('button',{name:'Edit'}).click();
+  assert.equal(await form('activity').getByLabel('Task owner').inputValue(),'p2');
+  assert.equal(await form('activity').getByLabel('Due date (optional)').inputValue(),'2020-01-01');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.locator('.dda-entry').getByRole('button',{name:'Delete'}).click();
   await notice('Task deleted.');
   assert.equal(await page.locator('.dda-entry').count(),0);
