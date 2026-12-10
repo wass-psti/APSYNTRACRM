@@ -10916,6 +10916,8 @@ async function action(name,button){
   const itemId=item.querySelector('[name="lineId"]')?.value||'';
   captureTradeLinkDraftFields({target:item.querySelector('[name="lineDescription"]')});
   const lines=snapshotTradeLinkDraftLineItems(form);
+  const index=lines.findIndex(line=>line.id===itemId);
+  if(index<0)break;
   const module=form.querySelector('[name="documentType"]')?.value||'quotation';
   if(!['esi','packing','delivery','quotation','po'].includes(module))break;
   const replacement={
@@ -10927,8 +10929,8 @@ async function action(name,button){
   state.tradeLinkDraft={...state.tradeLinkDraft,lineDrafts:updatedLines,unsavedChanges:true};
   captureTradeLinkRecovery(state.tradeLinkDraft.formValues||{},updatedLines);
   render();
-  const nextIndex=Math.min(index,lines.length-1);
-  const remainingId=lines[nextIndex]?.id;
+  const nextIndex=Math.min(index,updatedLines.length-1);
+  const remainingId=updatedLines[nextIndex]?.id;
   const remainingRow=[...root.querySelectorAll('[data-tradelink-line-item]')]
    .find(row=>row.querySelector('[name="lineId"]')?.value===remainingId);
   remainingRow?.querySelector('[name="lineDescription"]')?.focus({preventScroll:true});
