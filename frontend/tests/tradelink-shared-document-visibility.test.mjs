@@ -238,7 +238,7 @@ test('CP-TL-USE-TIME-01 removes only the obsolete row partition and preserves th
  assert.match(migration,/v_scope_clause/);
  assert.match(migration,/v_can_create/);
  assert.match(migration,/Asia\/Manila/);
- assert.match(migration,/v_private_config_after\s*=\s*v_private_config/);
+ assert.match(migration,/v_private_config_after IS DISTINCT FROM v_private_config/);
  assert.match(migration,/EXECUTE v_definition/);
  assert.doesNotMatch(migration,/GRANT |REVOKE |CREATE POLICY|DROP POLICY|ALTER ROLE|CREATE ROLE/);
  assert.doesNotMatch(migration,/gradient descent|backpropagation|fine.?tun|training loop/i);
