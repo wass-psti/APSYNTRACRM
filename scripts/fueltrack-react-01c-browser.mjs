@@ -273,7 +273,6 @@ async function mountScreen(screen) {
     window.__fuelTrackFilterPatches = [];
     window.__fuelTrackScreen = activeScreen;
     window.__fuelTrackAuth = auth;
-    window.__fuelTrackFilterPatches = [];
     activeScreen.onRequestFilterChange = (patch) => {
       window.__fuelTrackFilterPatches.push(patch);
       const filters = { ...(activeScreen.requestFilters || {}), ...patch };
@@ -421,7 +420,9 @@ try {
   assert.equal(await page.locator("#ft3-custom-count").count(), 1);
   await page.locator("#ft3-quantity").selectOption("custom");
   assert.equal(await page.locator(".ft3-new-custom-count").isVisible(), true);
+  await page.locator("#ft3-custom-count").fill("12");
   await page.locator("#ft3-mode-vehicle").check();
+  assert.equal(await page.locator("#ft3-custom-count").inputValue(), "12");
   assert.equal(await page.locator("#ft3-plate").count(), 1);
   assert.equal(await page.locator("#ft3-plate").isVisible(), true);
   assert.equal(await page.locator("#ft3-plate").inputValue(), selectedPlate);
