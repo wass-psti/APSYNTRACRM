@@ -746,15 +746,15 @@ try {
     await manualHours.evaluate((el) => [el.type, el.min, el.max, el.step]),
     ["number", "0", "20", "1"],
   );
-  // CP-TT-OT-UI-02: the filer is listed first and selected; no "Select employee" option.
-  assert.deepEqual(
-    await page
-      .locator("#tt-ot-manual-employee option")
-      .evaluateAll((options) => options.map((o) => [o.textContent, o.selected])),
-    [
-      ["System Admin (you)", true],
-      ["Test Employee", false],
-    ],
+  // CP-TT-OT-UI-02: the filer is listed first and selected.
+  const manualOptions = page.locator("#tt-ot-manual-employee option");
+  assert.deepEqual(await manualOptions.allTextContents(), [
+    "System Admin (you)",
+    "Test Employee",
+  ]);
+  assert.equal(
+    await manualOptions.first().evaluate((option) => option.selected),
+    true,
   );
   assert.equal(
     await page.locator("#tt-ot-manual-form button[type=submit]").isDisabled(),
