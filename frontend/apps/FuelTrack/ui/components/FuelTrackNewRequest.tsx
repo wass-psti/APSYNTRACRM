@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import type { FuelTrackNewRequestModel } from "../types";
 import {
   FUELTRACK_CONTAINER_OPTIONS,
@@ -49,7 +50,7 @@ function FieldSection({
 }: {
   number: number;
   title: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <section className="ft3-new-panel">
