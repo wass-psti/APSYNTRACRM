@@ -104,7 +104,8 @@ import {boardGrid,boardGridColumns,prepareBoardGrid} from './board/presentation/
 import {boardGroupArchiveSuffix} from './board/presentation/group-counts.js';
 import {renderBoardCollapsedRollup} from './board/presentation/group-rollups.js';
 import {BoardGroupStateClient} from './board/preferences/group-state-client.js';
-import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,renderFuelTrackV3Application} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127';
+import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,fuelTrackV3ApplicationView} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210';
+import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-01a-20261210';
 import {fuelTrackAnalyticsCsv} from './fueltrack-v3-signed-views.js';
 import {FUELTRACK_V3_APPLICATION_ROUTE,parseFuelTrackApplicationRoute} from './fueltrack-v3-application-route.js';
 import {verifyFuelTrackBackendSnapshot} from './fueltrack-v3-backend-projections.js';
@@ -1247,6 +1248,7 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
  syncEmployeeEvaluation();
  const formsubmitReturn=mode==='register'&&new URLSearchParams(location.search).get('request_access')==='received';
  void syncTimeTrackerReact({container:null});
+  void syncFuelTrackReact({container:null});
   disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
   root.innerHTML=renderAuthMarkup({message,emailValue,notice:notice||(formsubmitReturn?
   'Returned from FormSubmit. If the provider confirmed success, the request was sent for administrator review. No account has been created.':''),mode,resetReady:mode==='reset'&&!!recoveryContext,invitationPending:pendingInvitation?.status==='ready'});
@@ -1710,6 +1712,9 @@ function shell(body){
  const preserveTimeTrackerReact=body===TIMETRACKER_REACT_HOST_MARKUP&&reusable&&shellRoute===route&&
   auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
   !!existing.querySelector('#timetracker-react-host');
+ const preserveFuelTrackReact=body===FUELTRACK_REACT_HOST_MARKUP&&reusable&&shellRoute===route&&
+  auth.isSignedIn===true&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
+  !!existing.querySelector('#fueltrack-react-host');
  if(!preserveInventory)syncInventory();
  const preserveIntracom=body===INTRACOM_HOST_MARKUP&&reusable&&shellRoute===route&&
   auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
@@ -1740,11 +1745,12 @@ function shell(body){
    breadcrumb:crumb,
    avatarMarkup:'<span data-avatar-initials aria-hidden="true">'+e(initials(name()))+'</span><img data-avatar-current alt="" hidden />',
    body,
-   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveChatroom||preserveLeave||preserveTeams||preserveInventory||preserveTimeTrackerReact||preserveProjectLeads
+   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveChatroom||preserveLeave||preserveTeams||preserveInventory||preserveTimeTrackerReact||preserveProjectLeads||preserveFuelTrackReact
   });
   if(scrollPositions)restoreBoardGroupScroll(existing.querySelector('.main-content'),scrollPositions);
  }else{
   void syncTimeTrackerReact({container:null});
+  void syncFuelTrackReact({container:null});
    root.innerHTML=`<div class="shell">${sidebar()}<main class="main">
  <header class="topbar"><div class="breadcrumb"><span>Workspace</span><span>›</span><strong>${e(crumb)}</strong></div>
  <div class="top-actions"><button type="button" class="aps-global-search-trigger" data-global-search-open aria-haspopup="dialog" aria-expanded="false" aria-label="Search APSYNTRA CRM" hidden></button><span class="top-pill"><span class="online-dot"></span> Secure session</span><button type="button" class="aps-sync" data-action="platform-sync-verify" data-sync-state="connecting" aria-label="Checking synchronization status" title="Checking signed workspace updates"><span class="aps-sync-orbit" aria-hidden="true"></span><span class="aps-sync-caption">Connecting</span></button><a href="#/settings" class="avatar top-avatar" title="Account" aria-haspopup="menu" aria-expanded="false" data-account-menu-trigger data-account-name="${e(name())}" data-account-email="${e(state.context?.profile?.email||'')}" data-account-workspace="${e(workspaceName())}" data-account-teams="${state.adminVerified===true?'true':'false'}"><span data-avatar-initials aria-hidden="true">${e(initials(name()))}</span><img data-avatar-current alt="" hidden /></a></div></header>
@@ -1773,7 +1779,7 @@ function shell(body){
   syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',fresh:!preserveLeave});
  void syncTimeTrackerReact({
   container:timeTrackerReactContainer,
-  auth,api:db,userId:state.context?.user_id,workspaceId:state.context?.workspace_id,
+  auth,userId:state.context?.user_id,workspaceId:state.context?.workspace_id||'',
   html:timeTrackerReactHtml,screen:timeTrackerReactScreen
  }).then(()=>{
   if(timeTrackerReactContainer?.isConnected&&shellElement?.isConnected&&
@@ -1794,6 +1800,12 @@ function shell(body){
   }else if(!timeTrackerReactContainer){
    timeTrackerReactAppliedMarkup=null;
   }
+ });
+ const fuelTrackReactContainer=root.querySelector('#fueltrack-react-host');
+ void syncFuelTrackReact({
+  container:fuelTrackReactContainer,
+  auth,api:db,userId:state.context?.user_id,workspaceId:state.context?.workspace_id,
+  screen:fuelTrackReactScreen,html:fuelTrackReactMarkup
  });
  const accountTrigger=shellElement?.querySelector('[data-account-menu-trigger]');
  if(accountTrigger){
@@ -2479,6 +2491,7 @@ function renderAppOjtGate(){
  if(ojtGateMarkup===markup&&root.querySelector(':scope > .ojt-identity-gate'))return;
  ojtGateMarkup=markup;
  void syncTimeTrackerReact({container:null});
+  void syncFuelTrackReact({container:null});
   disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
   root.innerHTML=markup;
 }
@@ -2801,15 +2814,18 @@ function mountFundTrackerPresentation(){
   for(const event of events)container.removeEventListener(event,retainNative,true);
  });
 }
- function renderFuelTrackApplication(){
+ let fuelTrackReactScreen = null;
+let fuelTrackReactMarkup = "";
+function renderFuelTrackApplication(){
  const fuelTrackScope=[auth.userId,state.context?.workspace_id,state.boardId].join('|');
  const hasCurrentData=state.fuelTrackRequestScope===fuelTrackScope&&
   !!(state.fuelTrackBackend?.snapshot||state.fuelTrackActivity);
  // Keep the current section visible while signed activity/backend reads refresh it.
  if((state.fuelTrackBackendBusy||state.nativeInitialRead==='fueltrack')&&!hasCurrentData)
   return sharedApplicationLoading();
- return renderFuelTrackV3Application({detail:state.board,section:state.fuelTrackSection,
-  actorName:name(),analyticsRenderer:renderFuelTrackAnalytics,
+ const options={
+  detail:state.board,section:state.fuelTrackSection,actorName:name(),
+  analyticsRenderer:renderFuelTrackAnalytics,
   analyticsView:state.fuelTrackAnalyticsView,analyticsRange:state.fuelTrackAnalyticsRange,
   analyticsMetric:state.fuelTrackAnalyticsMetric,requestsRenderer:renderFuelTrackRequests,
   requestsFilters:state.fuelTrackRequestFilters,
@@ -2820,7 +2836,11 @@ function mountFundTrackerPresentation(){
    analytics:state.fuelTrackBackend?.analytics||null,busy:state.fuelTrackBackendBusy,
    message:state.fuelTrackBackendError,error:state.fuelTrackBackendError,
    receiptLink:state.fuelTrackReceiptLink,refuelingDialog:state.fuelTrackRefuelingDialog,
-   preflight:state.fuelTrackPreflight,preflightBusy:state.fuelTrackPreflightBusy}});
+   preflight:state.fuelTrackPreflight,preflightBusy:state.fuelTrackPreflightBusy}
+ };
+ fuelTrackReactScreen=fuelTrackV3ApplicationView(options);
+ fuelTrackReactMarkup=fuelTrackReactScreen.fallbackHtml;
+ return FUELTRACK_REACT_HOST_MARKUP;
 }
 function renderFuelTransRouteUnavailable(message='The existing FuelTrans Support Portal board was not found in this workspace.') {
  return '<section class="ft-application-unavailable" role="alert" aria-label="FuelTrans application unavailable">'+
@@ -8103,6 +8123,7 @@ function renderBootstrapFailure(error){
  const denied=error?.status===403;
  const description=startupFailureDescription(error,startupRecoveryStage);
  void syncTimeTrackerReact({container:null});
+  void syncFuelTrackReact({container:null});
   disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
   root.innerHTML='<div class="access-denied" role="alert">'+
   '<div class="denied-panel">'+
@@ -10103,6 +10124,7 @@ async function action(name,button){
  case 'retry-startup':{
    if(startupBusy)break;
    void syncTimeTrackerReact({container:null});
+  void syncFuelTrackReact({container:null});
     disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
     root.innerHTML='<div class="access-denied" role="status">'+
      '<div class="denied-panel"><h1>Retrying verified startup…</h1>'+
