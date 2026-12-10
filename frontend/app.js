@@ -112,7 +112,7 @@ import {verifyFuelTrackBackendSnapshot} from './fueltrack-v3-backend-projections
 import {renderFuelTrackAnalytics,normalizeFuelTrackAnalyticsView,normalizeFuelTrackAnalyticsRange,normalizeFuelTrackAnalyticsMetric} from './fueltrack-v3-analytics.js';
 import {renderFuelTrackRequests,fuelTrackRequestsModel,fuelTrackRequestsSummary,fuelTrackRequestsCsv,fuelTrackRequestQuickDates,FUELTRACK_REQUEST_FILTER_DEFAULTS} from './fueltrack-v3-requests.js';
 import {FUELTRACK_ACTIVITY_FILTER_DEFAULTS,fuelTrackActivityModel,fuelTrackActivityCsv} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127';
-import {FuelTrackV3DomainClient,verifyFuelTrackSubmission} from './fueltrack-v3-native.js';
+import {FuelTrackV3DomainClient,verifyFuelTrackSubmission,verifyFuelTrackDecision} from './fueltrack-v3-native.js?v=cp-ft-ops-01a-m3-01-20261210';
 import {getFuelTrackSubmissionKey,clearFuelTrackSubmissionKey} from './fueltrack-v3-submission-key.js?v=cp-ft-ops-01a-m2-idempotency-01-20261210';
 import {runFuelTrackSignedPreflight} from './fueltrack-v3-signed-preflight.js';
 import {fuelTrackNewRequestPayload} from './fueltrack-v3-new-request.js?v=cp-ft-new-request-redesign-01-20261126';
@@ -6184,11 +6184,15 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
  if(operation==='mark'&&record.state!=='approved')return;
  if(operation==='complete'&&record.state!=='refueling_done')return;
  const client=new FuelTrackV3DomainClient({api:db,auth,boardId:FUELTRACK_V3_ID,workspaceId:ws});
+ const params={requestId,expectedRevision:Number(record.revision)};
+ let decision=null,decisionResult=null;
  state.fuelTrackBackendBusy=true;
+ render();
  try{
-  const params={requestId,expectedRevision:Number(record.revision)};
-  if(operation==='decide')await client.decide({...params,decision:reason===null?'approved':'rejected',reason});
-  else if(operation==='mark')await client.markRefueled(params);
+  if(operation==='decide'){
+   decision=reason===null?'approved':'rejected';
+   decisionResult=await client.decide({...params,decision,reason});
+  }else if(operation==='mark')await client.markRefueled(params);
   else if(operation==='complete'){
    if(receiptFile){
     validFuelTrackReceiptFile(receiptFile);
@@ -6206,6 +6210,9 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
   if(!same())return;
   const next=await client.read({limit:200});
   if(!same())return;
+  if(operation==='decide')
+   verifyFuelTrackDecision(decisionResult,next,{requestId,
+    expectedRevision:params.expectedRevision,decision});
   state.fuelTrackBackend={snapshot:next,analytics:null};
   state.fuelTrackBackendError='';
   if(operation==='mark'&&state.fuelTrackRefuelingDialog?.id===requestId)
@@ -6217,10 +6224,29 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
   return true;
  }catch(err){
   if(same()){
-   state.fuelTrackBackendError=errorMessage(err);
-   toast('FuelTrack transaction failed: '+errorMessage(err));
+   let refreshFailure='';
+   if(operation==='decide'){
+    try{
+     const refreshed=await client.read({limit:200});
+     if(!same())return;
+     state.fuelTrackBackend={snapshot:refreshed,analytics:null};
+    }catch(refreshError){
+     refreshFailure=' Approval queue refresh failed: '+errorMessage(refreshError);
+    }
+   }
+   state.fuelTrackBackendError=errorMessage(err)+refreshFailure;
+   state.fuelTrackBackendBusy=false;
+   render();
+   toast(operation==='decide'?
+    'FuelTrack decision was not confirmed. The approval queue was refreshed.':
+    'FuelTrack transaction failed: '+errorMessage(err));
   }
- }finally{if(same())state.fuelTrackBackendBusy=false;}
+ }finally{
+  if(same()&&state.fuelTrackBackendBusy){
+   state.fuelTrackBackendBusy=false;
+   render();
+  }
+ }
 }
 
 async function loadFuelTrackBackend(seq=routeSerial){

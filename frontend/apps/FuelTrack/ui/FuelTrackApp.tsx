@@ -97,7 +97,8 @@ function FuelTrackSectionContent({ screen }: { screen: FuelTrackReactScreen }) {
     return <FuelTrackNewRequest model={screen.newRequestModel ?? null} />;
   }
   if (screen.section === "approvals") {
-    return <FuelTrackApprovals model={screen.approvalsModel ?? null} actionEnabled={screen.approvalActionsEnabled === true} />;
+    return <FuelTrackApprovals model={screen.approvalsModel ?? null}
+      actionEnabled={screen.approvalActionsEnabled === true} busy={screen.backendBusy} />;
   }
   if (screen.section === "lightfuels") {
     return <FuelTrackLightFuels model={screen.lightFuelsModel ?? null}

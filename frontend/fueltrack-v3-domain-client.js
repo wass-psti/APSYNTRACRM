@@ -39,6 +39,24 @@ export function verifyFuelTrackSubmission(result,snapshot){
   throw new Error('Fuel request submission could not be reconciled. Refresh before retrying.');
  return row;
 }
+
+/** Confirm that a decision RPC and the subsequent signed read describe the same commit. */
+export function verifyFuelTrackDecision(result,snapshot,{
+ requestId,expectedRevision,decision
+}={}){
+ const nextRevision=expectedRevision+1;
+ const message='FuelTrack decision could not be reconciled. Refresh the approval queue before retrying.';
+ if(!isUuid(requestId)||!revision(expectedRevision)||expectedRevision>=Number.MAX_SAFE_INTEGER||
+    !['approved','rejected'].includes(decision)||
+    !result||result.id!==requestId||result.state!==decision||
+    Number(result.revision)!==nextRevision||
+    !snapshot||snapshot.status!=='VERIFIED_READ'||!Array.isArray(snapshot.rows))
+  throw new Error(message);
+ const row=snapshot.rows.find(item=>item.id===requestId);
+ if(!row||row.state!==decision||Number(row.revision)!==nextRevision)
+  throw new Error(message);
+ return row;
+}
 export class FuelTrackV3DomainClient {
  constructor({api,auth,workspaceId,boardId}={}){
   if(!api||typeof api.rpc!=='function'||!auth||typeof auth.isSignedIn!=='boolean')
@@ -99,11 +117,17 @@ export class FuelTrackV3DomainClient {
  }
  async decide({requestId,expectedRevision,decision,reason=null}={}){
   this.assertSigned();requireUuid(requestId,'request');
-  if(!revision(expectedRevision)||!['approved','rejected'].includes(decision))
+  const normalizedReason=typeof reason==='string'?reason.trim():null;
+  if(!revision(expectedRevision)||expectedRevision>=Number.MAX_SAFE_INTEGER||
+     !['approved','rejected'].includes(decision)||
+     (reason!==null&&reason!==undefined&&typeof reason!=='string')||
+     (typeof reason==='string'&&reason.length>1000)||
+     (decision==='rejected'&&!normalizedReason))
    throw new TypeError('Invalid decision');
   return requireWrite(await this.call('fueltrack_v3_decide',
    {p_board_id:this.boardId,p_request_id:requestId,
-    p_expected_revision:expectedRevision,p_decision:decision,p_reason:reason}));
+    p_expected_revision:expectedRevision,p_decision:decision,
+    p_reason:decision==='rejected'?normalizedReason:null}));
  }
  async markRefueled({requestId,expectedRevision}={}){
   this.assertSigned();requireUuid(requestId,'request');
