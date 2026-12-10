@@ -120,3 +120,13 @@ test("keeps Fund Tracker alerts and board activity separate from recipient unrea
   assert.match(html, /Fund Tracker alerts and board activity remain in their existing application views/);
   assert.match(html, /do not contribute to this badge/);
 });
+
+test("notification bell badge counts unread messages and action-required approvals", async () => {
+  const { readFileSync } = await import("node:fs");
+  const shell = readFileSync(new URL("../monday-inspired-ui.js", import.meta.url), "utf8");
+
+  assert.match(shell, /notificationBadgeCount\(unreadCount \+ pendingCount\)/);
+  assert.match(shell, /badgeElement\.textContent = badgeCount/);
+  assert.match(shell, /unreadCount \? .* unread/);
+  assert.match(shell, /pendingCount \? .* need action/);
+});
