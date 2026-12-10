@@ -1761,7 +1761,7 @@ export function tradeLinkUpdatedDateMatches(timestamp,start='',end=''){
  if(!start&&!end)return true;
  const value=tradeLinkTimestamp(timestamp);
  if(value===null)return false;
- const day=tradeLinkDateInManila(value);
+ const day=tradeLinkDateInManila(timestamp);
  if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return false;
  return (!start||day>=start)&&(!end||day<=end);
 }
