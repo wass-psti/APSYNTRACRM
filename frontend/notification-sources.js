@@ -212,10 +212,9 @@ export function createNotificationSources({
 
   const orderClient = orderIntakeClient ||
     new OrderIntakeOperationalClient({ auth, api, workspaceId });
-  const intracom = intracomRepository ||
-    (workspaceId === WORK_MANAGEMENT_WORKSPACE_ID
-      ? createIntracomRepository({ auth, api, workspaceId })
-      : null);
+  const intracom = workspaceId === WORK_MANAGEMENT_WORKSPACE_ID
+    ? intracomRepository || createIntracomRepository({ auth, api, workspaceId })
+    : null;
   const fm1 = fm1Client || new Fm1ApiClient(api);
 
   function current() {
