@@ -6,6 +6,7 @@ on:
     branches: [main, cp-intracom-native-01b4-migration-compatibility-20261209, cp-intracom-native-01b-mainline-20261208, cp-intracom-native-01a1-ordinary-posting-activation-20261208, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc, cp-intracom-ui-01-react-foundation, cp-intracom-ui-01b-production-react-bundle, cp-intracom-ui-05a-react-native-20261208, cp-intracom-ui-05a-m9-m10-persistence-recovery-20261208, cp-intracom-ui-05a-m11-responsive-20261208, cp-intracom-06a1-follow-read-notifications-20261209, cp-intracom-06a1-mainline-reconciled-20261209, cp-intracom-06a2-notification-inbox-mainline-20261210-v2, cp-intracom-06a2-native-notification-inbox-20261210, cp-intracom-06a3-live-realtime-certification]
     paths:
       - 'supabase/migration-source-manifest.json'
+      - 'supabase/migrations/20261210104505_cp_intracom_attachments_01a.sql'
       - 'supabase/migrations/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql'
       - 'supabase/applied-only/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql'
       - 'scripts/verify-migration-source-manifest.mjs'
@@ -31,9 +32,12 @@ on:
       - 'scripts/intracom-native-gotrue.sh'
       - 'scripts/intracom-native-gotrue.mjs'
       - 'scripts/intracom-native-realtime-live.mjs'
+      - 'scripts/intracom-attachments-01a-browser.mjs'
       - 'scripts/intracom-native-realtime.sh'
       - 'scripts/sql/intracom-realtime-live-bootstrap.sql'
       - 'docs/CP-INTRACOM-06A.3.md'
+      - 'docs/CP-INTRACOM-ATTACHMENTS-01A.md'
+      - 'package.json'
       - 'scripts/cp-intracom-ui-01-browser.mjs'
       - 'scripts/build-intracom-react-host.mjs'
       - 'scripts/package-cloudflare-assets.mjs'
@@ -54,6 +58,7 @@ on:
     branches: [main]
     paths:
       - 'supabase/migration-source-manifest.json'
+      - 'supabase/migrations/20261210104505_cp_intracom_attachments_01a.sql'
       - 'supabase/migration-candidates/intracom-follow-read-notification.sql'
       - 'supabase/migrations/20261210023703_cp_intracom_06a1_follow_read_notification.sql'
       - 'supabase/migration-candidates/intracom-notification-inbox.sql'
@@ -65,9 +70,12 @@ on:
       - 'scripts/intracom-native-gotrue.sh'
       - 'scripts/intracom-native-gotrue.mjs'
       - 'scripts/intracom-native-realtime-live.mjs'
+      - 'scripts/intracom-attachments-01a-browser.mjs'
       - 'scripts/intracom-native-realtime.sh'
       - 'scripts/sql/intracom-realtime-live-bootstrap.sql'
       - 'docs/CP-INTRACOM-06A.3.md'
+      - 'docs/CP-INTRACOM-ATTACHMENTS-01A.md'
+      - 'package.json'
       - 'frontend/apps/Intracom/**'
       - 'frontend/tests/intracom-*.test.mjs'
       - '.github/workflows/cp-ic-crm-03a-persistence.yml'
@@ -160,12 +168,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - run: npm ci --no-audit --no-fund
+      - name: Install Chromium for real attachment UI acceptance
+        run: npx playwright install --with-deps chromium
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
         with:
           version: "2.121.0"
       - name: Validate live Realtime acceptance scripts
         run: |
           node --check scripts/intracom-native-realtime-live.mjs
+          node --check scripts/intracom-attachments-01a-browser.mjs
           sh -n scripts/intracom-native-realtime.sh
       - name: Verify two signed users over real Supabase Realtime WebSockets
         run: sh scripts/intracom-native-realtime.sh
@@ -173,6 +185,8 @@ jobs:
         if: always()
         with:
           name: intracom-06a3-live-realtime
-          path: artifacts/intracom-06a3-live-realtime.json
+          path: |
+            artifacts/intracom-06a3-live-realtime.json
+            artifacts/cp-intracom-attachments-01a-browser.json
           if-no-files-found: error
           retention-days: 30
