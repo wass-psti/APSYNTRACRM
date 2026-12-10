@@ -233,6 +233,10 @@ test("native React owns Requests and New Request without HTML injection", () => 
     "utf8",
   );
   const host = readFileSync("frontend/app.js", "utf8");
+  const nativeBrowser = readFileSync(
+    "scripts/fueltrack-v3-native-browser-acceptance.mjs",
+    "utf8",
+  );
 
   assert.match(app, /<FuelTrackRequests/);
   assert.match(app, /<FuelTrackNewRequest/);
@@ -307,6 +311,9 @@ test("native React owns Requests and New Request without HTML injection", () => 
   assert.match(host, /client\.submit\(\{clientKey:key,\.\.\.payload\}\)/);
   assert.match(host, /verifyFuelTrackSubmission\(result,snapshot\)/);
   assert.match(host, /location\.hash=fuelTrackHref\('requests'\)/);
+  assert.match(nativeBrowser, /modelFuelTrackSignedRequests/);
+  assert.match(nativeBrowser, /signedRequestsModel:/);
+  assert.match(nativeBrowser, /newRequestModel:/);
 });
 
 
