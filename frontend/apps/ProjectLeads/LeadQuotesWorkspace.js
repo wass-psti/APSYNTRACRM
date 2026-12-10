@@ -6,7 +6,7 @@ const field=(label,value,change,props={})=>h("label",{className:"pl-detail-field
 function customerPanel(snapshot){
  if(!snapshot)return h("p",null,"Original customer quotation content unavailable.");
  const s=customerQuote(snapshot,true);
- return h("div",{className:"pl-collaboration-card","aria-label":"Customer quotation content"},
+ return h("div",{className:"pl-collaboration-card",role:"region","aria-label":"Customer quotation content"},
   h("strong",null,s.letterheadName||"Quotation"),h("p",null,s.clientName+" · "+s.leadName),h("p",null,"Validity: "+s.validityDate+" · "+s.currencyCode),
   h("div",{className:"pl-table-scroll",role:"region","aria-label":"Quotation lines",tabIndex:0},h("table",{className:"pl-registry-table"},
    h("thead",null,h("tr",null,...["Description","Quantity","Unit","Unit price","Total"].map(x=>h("th",{key:x,scope:"col"},x)))),

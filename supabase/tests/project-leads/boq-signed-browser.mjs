@@ -1383,7 +1383,7 @@ try{
   const task=pdfjs.getDocument({data:new Uint8Array(bytes),useWasm:false,useSystemFonts:false,disableFontFace:true});
   const doc=await task.promise;let output="";
   for(let i=1;i<=doc.numPages;i++){const p=await doc.getPage(i);const c=await p.getTextContent();output+=c.items.map(x=>x.str??"").join("");}
-  await doc.destroy();return output.replace(/\s+/g,"");
+  await task.destroy();return output.replace(/\s+/g,"");
  },Array.from(bytes));
  for(const expected of ["ACT03QuotationCompany","ACT03Customeritem","45days",row.grandTotal])assert.ok(pdfText.includes(expected),"Customer PDF missing "+expected);
  assert.ok(!pdfText.includes("ACT03INTERNALNOTE"),"Hidden notes leaked into PDF");

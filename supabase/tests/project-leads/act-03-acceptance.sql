@@ -28,7 +28,7 @@ BEGIN
  END LOOP;
  PERFORM set_config('fixture.uid','30000000-0000-4000-8000-000000000001',true);
  p:=public.project_leads_quote_config_v1(w,k,'tax',jsonb_build_object('currencyCode','USD','name','Explicit zero tax','ratePct','0','effectiveFrom',(current_date-1)::text));
- IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p->'taxRules') x WHERE x->>'currencyCode'='USD' AND x->>'ratePct'='0') THEN RAISE EXCEPTION 'Tax configuration unavailable'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p->'taxRules') AS rule_item(value) WHERE rule_item.value->>'currencyCode'='USD' AND rule_item.value->>'ratePct'='0') THEN RAISE EXCEPTION 'Tax configuration unavailable'; END IF;
  PERFORM public.project_leads_quote_config_v1(w,k,'policy','{"approvalThreshold":"100","marginFloorPct":"20","followUpDays":[3,7,14]}');
  -- A new SQL statement after the configuration writes will see the effective policy.
 END $pl$;
