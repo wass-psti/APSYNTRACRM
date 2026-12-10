@@ -23,7 +23,7 @@ test("Chatroom preserves and opens the exact conversation deep link", () => {
   assert.match(app, /routePath!==CHATROOM_ROUTE/);
   assert.ok(chatroomHost.includes("BUNDLE_VERSION") && chatroomHost.includes("cp-crm-notifications-01a-host-20261210"));
   assert.match(chatroom, /get\("conversationId"\)/);
-  assert.match(chatroom, /changeThread\(initialConversationId\)/);
+  assert.match(chatroom, /changeThread\\(requestedConversationId\\)/);
   assert.match(chatroom, /setMobilePanel\("conversation"\)/);
 });
 
