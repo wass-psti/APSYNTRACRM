@@ -175,6 +175,10 @@ try{
  assert.equal((await progressWrite(viewer,viewerTask.version,"DONE")).status,403);
  assert.equal((await progressRead(engineer,"calendar_export")).status,403);
  assert.equal(psql("select count(*) from project_leads.audit_logs where \"entityId\"='"+progressTask+"' and action='lead.checklist.updated'"),"2");
+ // This is the isolated GoTrue/PostgREST fixture database, not production.
+ // Restore the pre-ACT-01 fixture so the existing Team workload counts remain independent.
+ psql("BEGIN; DELETE FROM project_leads.audit_logs WHERE \"entityId\"='"+progressTask+"' AND action='lead.checklist.updated'; DELETE FROM project_leads.tasks WHERE id IN ('"+progressTask+"','a0100000-0000-4000-8000-000000000002') AND \"leadId\"='"+leadId+"'; DELETE FROM project_leads.stage_history WHERE \"leadId\"='"+leadId+"' AND reason='ACT-01 stage fixture'; DELETE FROM project_leads.lead_assignment_history WHERE \"leadId\"='"+leadId+"' AND reason='ACT-01 assignment fixture'; DELETE FROM project_leads.calendar_events WHERE \"leadId\"='"+leadId+"' AND title='ACT-01 field calendar'; COMMIT;");
+ assert.equal(psql("select count(*) from project_leads.tasks where id in ('"+progressTask+"','a0100000-0000-4000-8000-000000000002')"),"0");
  console.log("PROJECT_LEADS_ACT_01_SIGNED_BROWSER_PASS");
 
  const write=(a,version,op,more={})=>rpc(a,"project_leads_write_boq_v1",{p_workspace_id:workspace,p_lead_id:emptyId,p_expected_version:version,p_operation:op,...more});
