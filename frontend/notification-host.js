@@ -43,6 +43,8 @@ export function startNotificationHost({
   let snapshot = null;
   let generation = 0;
   let inFlight = null;
+  let inFlightScopeKey = "";
+  let inFlightGeneration = 0;
   let refreshQueued = false;
   let disposed = false;
 
@@ -106,7 +108,9 @@ export function startNotificationHost({
     }
 
     if (inFlight) {
-      refreshQueued = true;
+      if (inFlightScopeKey !== nextScopeKey || inFlightGeneration !== generation) {
+        refreshQueued = true;
+      }
       return inFlight;
     }
 
@@ -130,6 +134,8 @@ export function startNotificationHost({
     })();
 
     inFlight = task;
+    inFlightScopeKey = nextScopeKey;
+    inFlightGeneration = expectedGeneration;
     try {
       return await task;
     } catch (error) {
@@ -140,7 +146,11 @@ export function startNotificationHost({
       }
       return null;
     } finally {
-      if (inFlight === task) inFlight = null;
+      if (inFlight === task) {
+        inFlight = null;
+        inFlightScopeKey = "";
+        inFlightGeneration = 0;
+      }
       if (refreshQueued && !disposed) {
         refreshQueued = false;
         void refresh();
