@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createTradeLinkReactSync } from "../tradelink-react-host.js";
-import { renderTradeLinkDraftLineItem } from "../tradelink-draft-workspace.js";
+import { renderTradeLinkDraftLineItem, insertTradeLinkDraftLine, moveTradeLinkDraftLine, removeTradeLinkDraftLine } from "../tradelink-draft-workspace.js";
 import { mountTradeLinkTabMotion } from "../tradelink-application.js";
 
 function createContainer() {
@@ -288,4 +288,29 @@ test("TradeLink tab motion listeners mount only once on a persistent React root"
   assert.equal(counts.scroll, 1);
   assert.equal(counts.toggle, 1);
   assert.equal(nav.dataset.motionMounted, "true");
+});
+
+
+test("TradeLink line item updates are immutable and preserve stable identity", () => {
+  const original = [{ id: "line-a" }, { id: "line-b" }];
+  const inserted = insertTradeLinkDraftLine(original, { id: "line-c" }, "line-a");
+
+  assert.deepEqual(original.map(line => line.id), ["line-a", "line-b"]);
+  assert.deepEqual(inserted.map(line => line.id), ["line-a", "line-c", "line-b"]);
+  assert.equal(insertTradeLinkDraftLine(inserted, { id: "line-c" }), null);
+
+  const moved = moveTradeLinkDraftLine(inserted, "line-c", "down");
+  assert.deepEqual(moved.map(line => line.id), ["line-a", "line-b", "line-c"]);
+  assert.equal(moveTradeLinkDraftLine(moved, "line-a", "up"), null);
+  assert.equal(moveTradeLinkDraftLine(moved, "missing", "down"), null);
+
+  const removed = removeTradeLinkDraftLine(moved, "line-b", { id: "unused" });
+  assert.deepEqual(removed.map(line => line.id), ["line-a", "line-c"]);
+
+  const replacement = removeTradeLinkDraftLine(
+    [{ id: "only-line" }],
+    "only-line",
+    { id: "blank-line", kind: "item" }
+  );
+  assert.deepEqual(replacement, [{ id: "blank-line", kind: "item" }]);
 });
