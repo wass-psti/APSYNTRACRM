@@ -1,5 +1,6 @@
 import { WORK_MANAGEMENT_WORKSPACE_ID, isWorkspaceId } from "../../workspace-identity.js";
 import {progressSections,checklistStatuses,validateProgress,validateChecklistReceipt} from "./lead-progress.js";
+import {collaborationSections,collaborationOps,validateCollaboration,validateCollaborationReceipt} from "./lead-collaboration.js";
 
 function boqPage(id,limit,offset){
  if(!isWorkspaceId(id)||!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(offset)||offset<0||offset>2147483647)throw Error("Invalid BOQ page.");
@@ -583,6 +584,21 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
     validate(result.selected,limit,offset);
    }
    return result;
+  },
+  async leadCollaboration(id,section,query=""){
+   if(!isWorkspaceId(id)||!collaborationSections.includes(section)||typeof query!=="string"||query.length>120)throw Error("Invalid collaboration request.");
+   const result=await request("project_leads_collaboration_v1",{p_lead_id:id,p_section:section,p_query:query},"project-leads-collaboration-v1");
+   return validateCollaboration(result,id,section);
+  },
+  async leadCollaborationAvailable(id){
+   try{await this.leadCollaboration(id,"activity","");return true;}
+   catch(error){check();if(error?.code==="PGRST202")return false;throw error;}
+  },
+  async writeLeadCollaboration(id,operation,recordId,version,fields){
+   if(!isWorkspaceId(id)||!collaborationOps.includes(operation)||(["post","task_create"].includes(operation)?recordId!==null:!isWorkspaceId(recordId))||
+    (["edit","pin","task_update"].includes(operation)?(!Number.isInteger(version)||version<1):version!==null))throw Error("Invalid collaboration operation.");
+   const result=await request("project_leads_collaboration_write_v1",{p_lead_id:id,p_operation:operation,p_id:recordId,p_expected_version:version,p_fields:fieldsObject(fields)},"project-leads-collaboration-write-v1");
+   return validateCollaborationReceipt(result,id,operation,recordId);
   },
   async leadProgress(id,section,offset=0,limit=50){
    if(!isWorkspaceId(id)||!progressSections.includes(section)||!Number.isInteger(offset)||offset<0||offset>2147483647||!Number.isInteger(limit)||limit<1||limit>100||(section==="calendar_export"&&offset!==0))throw Error("Invalid lead progress request.");
