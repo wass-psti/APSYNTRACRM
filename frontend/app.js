@@ -121,6 +121,7 @@ import {TRADELINK_BOARD_ID,tradeLinkSetupStatus,configureTradeLinkColumns,
 import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkApplicationRoute} from './tradelink-application-route.js';
 import {normalizeTradeLinkSection,renderTradeLinkApplication,filterTradeLinkRenderedRows,
  searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210';
+import {syncTradeLinkReact} from './tradelink-react-host.js?v=cp-tl-react-02a-20261210';
 import {renderTradeLinkSavedDocumentOutput,mountTradeLinkSavedDocumentOutput,
  closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210';
 import {TradeLinkAttachmentClient,TL03_ATTACHMENTS_ENABLED}
@@ -682,6 +683,9 @@ const trashPermanentDelete=new BoardTrashPermanentDeleteClient(db);
 const trashBoardSelection=new Set();
 let routeSerial=0;
 let applicationRouteRead=null;
+let tradeLinkReactMarkup='';
+let tradeLinkReactAppliedMarkup=null;
+let tradeLinkReactAppliedScreen=null;
 function beginApplicationRouteRead(label){
  const token={label,hash:location.hash,userId:auth.userId,workspaceId:state.context?.workspace_id};
  applicationRouteRead=token;
@@ -1241,6 +1245,8 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
  const formsubmitReturn=mode==='register'&&new URLSearchParams(location.search).get('request_access')==='received';
  void syncTimeTrackerReact({container:null});
   void syncFuelTrackReact({container:null});
+  void syncTradeLinkReact({container:null});
+  tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
   disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
   root.innerHTML=renderAuthMarkup({message,emailValue,notice:notice||(formsubmitReturn?
   'Returned from FormSubmit. If the provider confirmed success, the request was sent for administrator review. No account has been created.':''),mode,resetReady:mode==='reset'&&!!recoveryContext,invitationPending:pendingInvitation?.status==='ready'});
@@ -1799,6 +1805,35 @@ function shell(body){
   auth,userId:state.context?.user_id,workspaceId:state.context?.workspace_id||'',
   screen:fuelTrackReactScreen,html:fuelTrackReactMarkup
  });
+ const tradeLinkReactContainer=root.querySelector('#tradelink-react-host');
+ if(tradeLinkReactContainer&&state.tlStandalone&&isTradeLinkBoard(state.board?.board)){
+  const selectedTradeLinkRecord=state.tradeLinkDraft?.selected?.record||null;
+  const tradeLinkReactScreen=[
+   state.tradeLinkSection||'drafts',
+   selectedTradeLinkRecord?.id||state.tradeLinkDraft?.editRequestId||'new',
+   selectedTradeLinkRecord?.revision||0
+  ].join(':');
+  const needsPostMount=tradeLinkReactContainer.dataset.tlReactState!=='ready'||
+   tradeLinkReactAppliedMarkup!==tradeLinkReactMarkup||
+   tradeLinkReactAppliedScreen!==tradeLinkReactScreen;
+  void syncTradeLinkReact({
+   container:tradeLinkReactContainer,html:tradeLinkReactMarkup,
+   screen:tradeLinkReactScreen,
+   userId:state.context?.user_id||'',workspaceId:state.context?.workspace_id||''
+  }).then(ready=>{
+   if(!ready||!needsPostMount||!tradeLinkReactContainer.isConnected)return;
+   mountTradeLinkTabMotion(root);
+   paintTradeLinkRecoveryStatus();
+   void refreshTradeLinkRecoveryChoices();
+  }).catch(notice);
+  tradeLinkReactAppliedMarkup=tradeLinkReactMarkup;
+  tradeLinkReactAppliedScreen=tradeLinkReactScreen;
+ }else{
+  tradeLinkReactMarkup='';
+  tradeLinkReactAppliedMarkup=null;
+  tradeLinkReactAppliedScreen=null;
+  void syncTradeLinkReact({container:null});
+ }
  const accountTrigger=shellElement?.querySelector('[data-account-menu-trigger]');
  if(accountTrigger){
   const organization=currentOrganizationalDepartment(state.context);
@@ -2964,15 +2999,18 @@ function boardPage(){
   (state.tradeLinkAnalyticsBusy&&!state.tradeLinkAnalytics)||
   (state.tradeLinkDraft.busy&&state.tradeLinkDraft.status==='LOADING')))
   return sharedApplicationLoading();
- if(state.tlStandalone&&isTradeLinkBoard(b))return renderTradeLinkApplication({
-  detail:state.board,section:state.tradeLinkSection,workspaceId:state.context?.workspace_id,
-  activity:{events:state.tradeLinkActivity,busy:state.tradeLinkActivityBusy,error:state.tradeLinkActivityError},
-  analytics:state.tradeLinkAnalytics,analyticsBusy:state.tradeLinkAnalyticsBusy,
-  analyticsError:state.tradeLinkAnalyticsError,analyticsEnabled:TL03_ANALYTICS_ENABLED,
-  draftView:state.tradeLinkDraft,canManage:state.boardManage,canReview:!state.boardManage,
-  canCreate:state.boardManage||state.tradeLinkModuleRole==='User',actorId:state.context?.user_id||'',
-  actorName:name(),actorEmail:state.context?.profile?.email||'',actorModuleRole:state.tradeLinkModuleRole
- });
+ if(state.tlStandalone&&isTradeLinkBoard(b)){
+  tradeLinkReactMarkup=renderTradeLinkApplication({
+   detail:state.board,section:state.tradeLinkSection,workspaceId:state.context?.workspace_id,
+   activity:{events:state.tradeLinkActivity,busy:state.tradeLinkActivityBusy,error:state.tradeLinkActivityError},
+   analytics:state.tradeLinkAnalytics,analyticsBusy:state.tradeLinkAnalyticsBusy,
+   analyticsError:state.tradeLinkAnalyticsError,analyticsEnabled:TL03_ANALYTICS_ENABLED,
+   draftView:state.tradeLinkDraft,canManage:state.boardManage,canReview:!state.boardManage,
+   canCreate:state.boardManage||state.tradeLinkModuleRole==='User',actorId:state.context?.user_id||'',
+   actorName:name(),actorEmail:state.context?.profile?.email||'',actorModuleRole:state.tradeLinkModuleRole
+  });
+  return '<div id="tradelink-react-host" data-tl-react-host></div>';
+ }
  if(moduleByBoardName(b.name)?.key==='timetracker')return renderTimeTrackerApplication();
   if(state.tab==='finance'&&moduleByBoardName(b.name)?.key==='frt')return renderFundTrackerApplication();
  if(state.boardItemSearchBoard!==b.id){state.boardItemSearch='';state.boardItemSearchBoard=b.id;}
@@ -3397,7 +3435,11 @@ function render(){
  }
  if(!state.context){syncIntracom();syncChatroom();applicationRouteRead=null;fm1Module?.unmountFm1Application();closeTradeLinkSavedDocumentOutput();renderLogin();return;}
  if(initialAccountRoleReadPending){disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();}
- if(initialAccountRoleReadPending){root.innerHTML=sharedApplicationLoading();return;}
+ if(initialAccountRoleReadPending){
+  void syncTradeLinkReact({container:null});
+  tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
+  root.innerHTML=sharedApplicationLoading();return;
+ }
  if(timeTrackerEntryPending&&auth.isSignedIn&&state.context.user_id===auth.userId&&
     !state.workspaceTransitionPending){
   // Keep one splash mounted through authorization, board and attendance reads.
