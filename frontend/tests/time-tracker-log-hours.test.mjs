@@ -6,7 +6,7 @@ import {
   timeTrackerLogCsv, TT_LOG_COLUMNS
 } from "../time-tracker-log.js";
 import { projectTimeTrackerLog } from "../time-tracker-history.js";
-import { timeTrackerOtStartAt, timeTrackerShiftCreditStart } from "../apps/TimeTracker/time-tracker-late-policy.js";
+import { timeTrackerOtStartAt, timeTrackerShiftCreditStart, timeTrackerArrival, projectTimeTrackerLatePolicy } from "../apps/TimeTracker/time-tracker-late-policy.js";
 import { buildTimeTrackerAdminPatch } from "../time-tracker-record-management.js";
 import { dale, pht, H, withOt, late, legacy, active, earlyBird, otRequests, otDays, base, cells } from "./fixtures/time-tracker-log-hours.mjs";
 
@@ -45,9 +45,13 @@ test("reported 2026-12-10: 3 hours filed stay 3 hours, and the 9-hour shift stay
   assert.equal(hours.totalMs, 12 * H);
   assert.equal(new Date(hours.shiftStartAt).toISOString(), pht("2026-12-09T06:00:00"));
   assert.equal(new Date(hours.otStartAt).toISOString(), pht("2026-12-09T16:00:00"));
-  // 4 hours or more is paid 30 minutes less, so the rule still applies here.
-  const fourHours = timeTrackerLogOtDays([{ ...otRequests[3], durationMinutes: 240 }]);
-  assert.equal(timeTrackerLogHours(earlyBird, fourHours).overtimeMs, 3.5 * H);
+  // The OT column is the paid overtime, never the raw requested hours: 30 minutes come off
+  // at 4 hours or more, matching private.tt_ot_paid_minutes.
+  const requested = minutes => timeTrackerLogHours(earlyBird,
+    timeTrackerLogOtDays([{ ...otRequests[3], durationMinutes: minutes }])).overtimeMs / 60000;
+  assert.deepEqual([60, 180, 239, 240, 241, 300, 600].map(requested), [60, 180, 239, 210, 211, 270, 570]);
+  // A ledger already holds paid minutes, so it is used as it stands.
+  assert.equal(timeTrackerLogHours({ ...earlyBird, overtimeMinutes: 210 }, otDays).overtimeMs, 3.5 * H);
   // OT can never exceed the day itself.
   const short = timeTrackerLogHours({ ...earlyBird, workDurationMs: 2 * H }, otDays);
   assert.deepEqual([short.regularMs, short.overtimeMs], [0, 2 * H]);
@@ -174,4 +178,25 @@ test("offsite note correction: patch, HR field list and the signed migration", (
   assert.match(sql, /noteHistory/);
   assert.match(sql, /module_role_for\(''time-tracker'',p_actor\)/);
   assert.doesNotMatch(sql, /''changedBy'',p_actor/);
+});
+
+test("reported 2026-12-10: overtime never turns a late arrival into an on-time one", () => {
+  // Standard employees who filed overtime the day before showed "On-Time" at 08:04 and 08:09
+  // while colleagues who clocked in earlier, at 08:01 and 08:06, showed "Late".
+  const ws = "10000000-0000-4000-8000-000000000001", board = "30000000-0000-4000-8000-000000000001";
+  const admin = "20000000-0000-4000-8000-000000000001", worker = "20000000-0000-4000-8000-000000000006";
+  const policy = projectTimeTrackerLatePolicy({
+    contract: "tt-late-policy-1", workspaceId: ws, boardId: board, actorId: admin, canManage: true,
+    employees: [{ userId: admin, rule: "standard", override: null, department: "Information Technology" },
+      { userId: worker, rule: "standard", override: null, department: "Engineering" }],
+    otDays: [{ userId: worker, date: "2026-12-09" }]
+  }, { userId: admin, workspaceId: ws, boardId: board });
+  for (const time of ["08:01:07", "08:04:00", "08:09:52", "08:24:33"]) {
+    assert.equal(timeTrackerArrival("cloud:" + worker, pht("2026-12-10T" + time), policy), "Late", time);
+    assert.equal(timeTrackerArrival("cloud:" + admin, pht("2026-12-10T" + time), policy), "Late", time);
+  }
+  assert.equal(timeTrackerArrival("cloud:" + worker, pht("2026-12-10T07:52:52"), policy), "On time");
+  // The grace still protects the pay: nine credited hours from the clock-in, nothing deducted.
+  assert.equal(new Date(timeTrackerOtStartAt("cloud:" + worker, pht("2026-12-10T08:04:00"), policy)).toISOString(), pht("2026-12-10T18:04:00"));
+  assert.equal(new Date(timeTrackerOtStartAt("cloud:" + admin, pht("2026-12-10T08:04:00"), policy)).toISOString(), pht("2026-12-10T18:00:00"));
 });
