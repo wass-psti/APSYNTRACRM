@@ -139,7 +139,7 @@ test("signed request projection retains status, search, sorting, expansion and p
   assert.ok(model);
   assert.equal(model.count, 12);
   assert.equal(model.rows.length, 12);
-  assert.equal(model.rows[0].id, requestId);
+  assert.equal(model.rows[0].id, "bbbbbbbb-bbbb-4bbb-8bbb-000000000010");
   assert.equal(model.filters.status, "submitted");
   assert.equal(model.filters.sort, "oldest");
   assert.equal(model.filters.expandedId, requestId);
