@@ -111,7 +111,8 @@ function nodeKey(element, path) {
       action,
       recordId || "",
       element.getAttribute("data-stage") || "",
-      element.getAttribute("data-direction") || ""
+      element.getAttribute("data-direction") || "",
+      path
     ].join("-");
   }
 
