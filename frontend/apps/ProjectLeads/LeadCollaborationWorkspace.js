@@ -7,10 +7,10 @@ const human=value=>String(value??"").replaceAll("_"," ");
 const emptyTask={title:"",description:"",status:"OPEN",assignedToId:"",startDate:"",dueDate:"",parentTaskId:"",dependsOnTaskId:""};
 function actionButton(label,callback,disabled=false,extra={}){return h("button",{type:"button",disabled,onClick:callback,...extra},label);}
 function textField(label,value,onChange,props={}){
- return h("label",{className:"pl-detail-field"},h("span",null,label),h("input",{value,onChange:event=>onChange(event.target.value),...props}));
+ return h("label",{className:"pl-detail-field"},h("span",null,label),h("input",{"aria-label":label,value,onChange:event=>onChange(event.target.value),...props}));
 }
 function selectField(label,value,onChange,options,empty=true){
- return h("label",{className:"pl-detail-field"},h("span",null,label),h("select",{value,onChange:event=>onChange(event.target.value)},empty?h("option",{value:""},"None"):null,...options.map(option=>h("option",{key:option.id,value:option.id},option.name))));
+ return h("label",{className:"pl-detail-field"},h("span",null,label),h("select",{"aria-label":label,value,onChange:event=>onChange(event.target.value)},empty?h("option",{value:""},"None"):null,...options.map(option=>h("option",{key:option.id,value:option.id},option.name))));
 }
 function Activity({data,actor,busy,mutate,repository,leadId,query,setQuery,reportError}){
  const [body,setBody]=useState(""),[mentions,setMentions]=useState([]),[everyone,setEveryone]=useState(false),[target,setTarget]=useState(null),[mode,setMode]=useState("post"),[summary,setSummary]=useState(null);
@@ -29,7 +29,7 @@ function Activity({data,actor,busy,mutate,repository,leadId,query,setQuery,repor
   textField("Search activity",query,setQuery,{type:"search",maxLength:120}),
   writable?h("form",{className:"pl-collaboration-card","aria-label":"Activity editor",onSubmit:submit},
    h("h4",null,mode==="edit"?"Edit update":mode==="reply"?"Reply to "+target.authorName:"New update"),
-   h("label",{className:"pl-detail-field"},h("span",null,"Update text"),h("textarea",{required:true,maxLength:20000,rows:4,value:body,disabled:busy,onChange:e=>setBody(e.target.value)})),
+   h("label",{className:"pl-detail-field"},h("span",null,"Update text"),h("textarea",{"aria-label":"Update text",required:true,maxLength:20000,rows:4,value:body,disabled:busy,onChange:e=>setBody(e.target.value)})),
    h("details",null,h("summary",null,"Mention team members ("+mentions.length+")"),
     h("label",{className:"pl-collaboration-check"},h("input",{type:"checkbox",checked:everyone,disabled:busy,onChange:e=>setEveryone(e.target.checked)}),"Everyone on this lead"),
     h("div",{className:"pl-rfq-options"},...data.people.map(person=>h("label",{key:person.id},h("input",{type:"checkbox",checked:mentions.includes(person.id),disabled:busy,onChange:()=>setMentions(ids=>ids.includes(person.id)?ids.filter(id=>id!==person.id):[...ids,person.id])}),person.name)))),
@@ -77,7 +77,7 @@ function Tasks({data,busy,mutate}){
     selectField("Task status",form.status,v=>field("status",v),checklistStatuses.map(id=>({id,name:human(id)})),false),
     selectField("Parent task",form.parentTaskId,v=>field("parentTaskId",v),links),
     selectField("Depends on task",form.dependsOnTaskId,v=>field("dependsOnTaskId",v),links),
-    h("label",{className:"pl-detail-field"},h("span",null,"Task description"),h("textarea",{value:form.description,maxLength:20000,onChange:e=>field("description",e.target.value)}))),
+    h("label",{className:"pl-detail-field"},h("span",null,"Task description"),h("textarea",{"aria-label":"Task description",value:form.description,maxLength:20000,onChange:e=>field("description",e.target.value)}))),
    h("div",{className:"pl-collaboration-actions"},h("button",{type:"submit",disabled:busy||!form.title.trim()},"Save task"),editing?actionButton("Cancel edit",clear,busy):null)),
   h("h4",null,"Task registry"),h("div",{className:"pl-collaboration-actions"},actionButton("List view",()=>setBoard(false),false,{"aria-pressed":!board}),actionButton("Board view",()=>setBoard(true),false,{"aria-pressed":board})),
   board?h("div",{className:"pl-task-board"},...checklistStatuses.map(status=>h("section",{key:status,className:"pl-collaboration-card"},h("h5",null,human(status)),...rows.filter(row=>row.status===status).map(card)))):h("div",{className:"pl-collaboration-list"},...rows.map(card)));

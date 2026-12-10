@@ -11,7 +11,7 @@ BEGIN
  PERFORM set_config('fixture.uid','30000000-0000-4000-8000-000000000001',true);
  result:=public.project_leads_collaboration_write_v1(w,k,'post',NULL,NULL,jsonb_build_object('body','Café project pending','mentionIds',jsonb_build_array(e)));
  p:=(result->>'recordId')::uuid;
- result:=public.project_leads_collaboration_write_v1(w,k,'edit',p,1,jsonb_build_object('body','Café project blocked','mentionIds',jsonb_build_array(e)));
+ result:=public.project_leads_collaboration_write_v1(w,k,'edit',p,1,jsonb_build_object('body','Café project blocked'));
  PERFORM public.project_leads_collaboration_write_v1(w,k,'pin',p,2,'{"pinned":true}');
  BEGIN PERFORM public.project_leads_collaboration_write_v1(w,k,'edit',p,1,'{"body":"stale"}'); RAISE EXCEPTION 'Stale edit accepted'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
  PERFORM set_config('fixture.uid','30000000-0000-4000-8000-000000000003',true);
@@ -25,7 +25,7 @@ BEGIN
  PERFORM public.project_leads_collaboration_write_v1(w,k,'reaction',p,NULL,'{"emoji":"like","active":true}');
  result:=public.project_leads_collaboration_v1(w,k,'activity','needle');
  IF jsonb_array_length(result->'items')<>2
- OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result->'items') x WHERE x->>'id'=p::text AND jsonb_array_length(x->'reactions')=1)
+ OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result->'items') x WHERE x->>'id'=p::text AND jsonb_array_length(x->'reactions')=1 AND jsonb_array_length(x->'mentions')=1)
  OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result->'items') x WHERE x->>'id'=reply::text AND x->>'parentPostId'=p::text) THEN RAISE EXCEPTION 'Thread, ancestor search or reaction projection: %',result; END IF;
  PERFORM public.project_leads_collaboration_write_v1(w,k,'reaction',p,NULL,'{"emoji":"like","active":false}');
  result:=public.project_leads_collaboration_write_v1(w,k,'convert',p,NULL,'{}');t:=(result->>'recordId')::uuid;

@@ -90,6 +90,7 @@ BEGIN
     rid:=p.id;parent_id:=p."parentPostId";
     UPDATE project_leads.posts SET body=body_text,"editedAt"=now_at,"updatedAt"=now_at,"updatedById"=a,version=version+1 WHERE id=rid;
    END IF;
+   IF op='post' OR fields ? 'mentionIds' OR fields ? 'everyone' THEN
    SELECT coalesce(array_agg(DISTINCT v),'{}'::uuid[]) INTO mentions FROM (
     SELECT value::uuid v FROM jsonb_array_elements_text(coalesce(fields->'mentionIds','[]'::jsonb))
     UNION SELECT la."userId" FROM project_leads.lead_assignees la JOIN project_leads.users u ON u.id=la."userId" WHERE coalesce((fields->>'everyone')::boolean,false) AND la."leadId"=k AND la."archivedAt" IS NULL AND u.status='ACTIVE' AND u."archivedAt" IS NULL
@@ -100,6 +101,7 @@ BEGIN
    INSERT INTO project_leads.post_mentions(id,"postId","userId","createdById","updatedById","updatedAt") SELECT gen_random_uuid(),rid,v,a,a,now_at FROM unnest(mentions) v
     ON CONFLICT("postId","userId") DO UPDATE SET "archivedAt"=NULL,"updatedById"=a,"updatedAt"=now_at;
    PERFORM project_leads.collaboration_notify(a,ARRAY(SELECT v FROM unnest(mentions) v WHERE NOT(v=ANY(prior_mentions))),'mention','post',rid,jsonb_build_object('leadId',k));
+   ELSE mentions:='{}'::uuid[]; END IF;
    IF op='post' AND parent_id IS NOT NULL THEN
     PERFORM project_leads.collaboration_notify(a,ARRAY(SELECT "authorId" FROM project_leads.posts WHERE id=parent_id AND NOT("authorId"=ANY(mentions))),'reply','post',rid,jsonb_build_object('leadId',k,'parentPostId',parent_id));
    END IF;
