@@ -952,3 +952,262 @@ html[data-aps-monday-theme="dark"] #app .tt-application .tt-page-banner > .tt-pa
 html[data-aps-monday-theme="dark"] #app .tt-native .tt-employees-board .tt-employee-late-rule.is-extended { color:#9ec2ff; }
 html[data-aps-monday-theme="dark"] #app .tt-native .tt-employees-board .tt-employee-late-rule.is-flexible { color:#7fe0bf; }
 #app#app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified .tt-employees-table th:last-child:not(:nth-child(2)) { width:136px; }
+
+/* CP-TT-LOG-03: Arrival, OT Starts, Regular, OT and Total columns; OT row colours; Hours, Overtime and Activity cards. */
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table {min-width:1500px;--tt-log-in:9;--tt-log-person:16;--tt-log-location:10;--tt-log-department:10;--tt-log-arrival:7;--tt-log-out:9;--tt-log-otstart:8;--tt-log-regular:7;--tt-log-overtime:7;--tt-log-duration:7;--tt-log-status:7}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-col-arrival {width:calc(var(--tt-log-arrival) * 1%)}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-col-otstart {width:calc(var(--tt-log-otstart) * 1%)}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-col-regular {width:calc(var(--tt-log-regular) * 1%)}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-col-overtime {width:calc(var(--tt-log-overtime) * 1%)}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-summary {grid-template-columns:minmax(0,9fr) minmax(0,16fr) minmax(0,10fr) minmax(0,10fr) minmax(0,7fr) minmax(0,9fr) minmax(0,8fr) minmax(0,7fr) minmax(0,7fr) minmax(0,7fr) minmax(0,7fr)}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-summary > :is(.tt-log-row-otstart,.tt-log-row-regular,.tt-log-row-overtime) {font-variant-numeric:tabular-nums}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table.tt-log-width-adjusted {width:calc(40px + var(--tt-log-px-in) + var(--tt-log-px-person) + var(--tt-log-px-location) + var(--tt-log-px-department) + var(--tt-log-px-arrival) + var(--tt-log-px-out) + var(--tt-log-px-otstart) + var(--tt-log-px-regular) + var(--tt-log-px-overtime) + var(--tt-log-px-duration) + var(--tt-log-px-status))}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-width-adjusted .tt-log-row-summary {grid-template-columns:minmax(0,var(--tt-log-px-in)) minmax(0,var(--tt-log-px-person)) minmax(0,var(--tt-log-px-location)) minmax(0,var(--tt-log-px-department)) minmax(0,var(--tt-log-px-arrival)) minmax(0,var(--tt-log-px-out)) minmax(0,var(--tt-log-px-otstart)) minmax(0,var(--tt-log-px-regular)) minmax(0,var(--tt-log-px-overtime)) minmax(0,var(--tt-log-px-duration)) minmax(0,var(--tt-log-px-status))}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-width-adjusted .tt-log-col-arrival {width:var(--tt-log-px-arrival)}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-width-adjusted .tt-log-col-otstart {width:var(--tt-log-px-otstart)}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-width-adjusted .tt-log-col-regular {width:var(--tt-log-px-regular)}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-width-adjusted .tt-log-col-overtime {width:var(--tt-log-px-overtime)}
+.tt-log-table[data-tt-log-width-arrival="96"] {--tt-log-px-arrival:96px}
+.tt-log-table[data-tt-log-width-arrival="112"] {--tt-log-px-arrival:112px}
+.tt-log-table[data-tt-log-width-arrival="128"] {--tt-log-px-arrival:128px}
+.tt-log-table[data-tt-log-width-arrival="144"] {--tt-log-px-arrival:144px}
+.tt-log-table[data-tt-log-width-arrival="160"] {--tt-log-px-arrival:160px}
+.tt-log-table[data-tt-log-width-arrival="176"] {--tt-log-px-arrival:176px}
+.tt-log-table[data-tt-log-width-arrival="192"] {--tt-log-px-arrival:192px}
+.tt-log-table[data-tt-log-width-arrival="208"] {--tt-log-px-arrival:208px}
+.tt-log-table[data-tt-log-width-arrival="224"] {--tt-log-px-arrival:224px}
+.tt-log-table[data-tt-log-width-arrival="240"] {--tt-log-px-arrival:240px}
+.tt-log-table[data-tt-log-width-arrival="256"] {--tt-log-px-arrival:256px}
+.tt-log-table[data-tt-log-width-arrival="272"] {--tt-log-px-arrival:272px}
+.tt-log-table[data-tt-log-width-arrival="288"] {--tt-log-px-arrival:288px}
+.tt-log-table[data-tt-log-width-arrival="304"] {--tt-log-px-arrival:304px}
+.tt-log-table[data-tt-log-width-arrival="320"] {--tt-log-px-arrival:320px}
+.tt-log-table[data-tt-log-width-arrival="336"] {--tt-log-px-arrival:336px}
+.tt-log-table[data-tt-log-width-arrival="352"] {--tt-log-px-arrival:352px}
+.tt-log-table[data-tt-log-width-arrival="368"] {--tt-log-px-arrival:368px}
+.tt-log-table[data-tt-log-width-arrival="384"] {--tt-log-px-arrival:384px}
+.tt-log-table[data-tt-log-width-arrival="400"] {--tt-log-px-arrival:400px}
+.tt-log-table[data-tt-log-width-arrival="416"] {--tt-log-px-arrival:416px}
+.tt-log-table[data-tt-log-width-arrival="432"] {--tt-log-px-arrival:432px}
+.tt-log-table[data-tt-log-width-arrival="448"] {--tt-log-px-arrival:448px}
+.tt-log-table[data-tt-log-width-arrival="464"] {--tt-log-px-arrival:464px}
+.tt-log-table[data-tt-log-width-arrival="480"] {--tt-log-px-arrival:480px}
+.tt-log-table[data-tt-log-width-arrival="496"] {--tt-log-px-arrival:496px}
+.tt-log-table[data-tt-log-width-arrival="512"] {--tt-log-px-arrival:512px}
+.tt-log-table[data-tt-log-width-arrival="528"] {--tt-log-px-arrival:528px}
+.tt-log-table[data-tt-log-width-arrival="544"] {--tt-log-px-arrival:544px}
+.tt-log-table[data-tt-log-width-arrival="560"] {--tt-log-px-arrival:560px}
+.tt-log-table[data-tt-log-width-arrival="576"] {--tt-log-px-arrival:576px}
+.tt-log-table[data-tt-log-width-arrival="592"] {--tt-log-px-arrival:592px}
+.tt-log-table[data-tt-log-width-arrival="608"] {--tt-log-px-arrival:608px}
+.tt-log-table[data-tt-log-width-arrival="624"] {--tt-log-px-arrival:624px}
+.tt-log-table[data-tt-log-width-arrival="640"] {--tt-log-px-arrival:640px}
+.tt-log-table[data-tt-log-width-arrival="656"] {--tt-log-px-arrival:656px}
+.tt-log-table[data-tt-log-width-arrival="672"] {--tt-log-px-arrival:672px}
+.tt-log-table[data-tt-log-width-arrival="688"] {--tt-log-px-arrival:688px}
+.tt-log-table[data-tt-log-width-arrival="704"] {--tt-log-px-arrival:704px}
+.tt-log-table[data-tt-log-width-arrival="720"] {--tt-log-px-arrival:720px}
+.tt-log-table[data-tt-log-width-arrival="736"] {--tt-log-px-arrival:736px}
+.tt-log-table[data-tt-log-width-arrival="752"] {--tt-log-px-arrival:752px}
+.tt-log-table[data-tt-log-width-arrival="768"] {--tt-log-px-arrival:768px}
+.tt-log-table[data-tt-log-width-arrival="784"] {--tt-log-px-arrival:784px}
+.tt-log-table[data-tt-log-width-arrival="800"] {--tt-log-px-arrival:800px}
+.tt-log-table[data-tt-log-width-arrival="816"] {--tt-log-px-arrival:816px}
+.tt-log-table[data-tt-log-width-arrival="832"] {--tt-log-px-arrival:832px}
+.tt-log-table[data-tt-log-width-arrival="848"] {--tt-log-px-arrival:848px}
+.tt-log-table[data-tt-log-width-arrival="864"] {--tt-log-px-arrival:864px}
+.tt-log-table[data-tt-log-width-arrival="880"] {--tt-log-px-arrival:880px}
+.tt-log-table[data-tt-log-width-arrival="896"] {--tt-log-px-arrival:896px}
+.tt-log-table[data-tt-log-width-arrival="912"] {--tt-log-px-arrival:912px}
+.tt-log-table[data-tt-log-width-arrival="928"] {--tt-log-px-arrival:928px}
+.tt-log-table[data-tt-log-width-arrival="944"] {--tt-log-px-arrival:944px}
+.tt-log-table[data-tt-log-width-arrival="960"] {--tt-log-px-arrival:960px}
+.tt-log-table[data-tt-log-width-otstart="96"] {--tt-log-px-otstart:96px}
+.tt-log-table[data-tt-log-width-otstart="112"] {--tt-log-px-otstart:112px}
+.tt-log-table[data-tt-log-width-otstart="128"] {--tt-log-px-otstart:128px}
+.tt-log-table[data-tt-log-width-otstart="144"] {--tt-log-px-otstart:144px}
+.tt-log-table[data-tt-log-width-otstart="160"] {--tt-log-px-otstart:160px}
+.tt-log-table[data-tt-log-width-otstart="176"] {--tt-log-px-otstart:176px}
+.tt-log-table[data-tt-log-width-otstart="192"] {--tt-log-px-otstart:192px}
+.tt-log-table[data-tt-log-width-otstart="208"] {--tt-log-px-otstart:208px}
+.tt-log-table[data-tt-log-width-otstart="224"] {--tt-log-px-otstart:224px}
+.tt-log-table[data-tt-log-width-otstart="240"] {--tt-log-px-otstart:240px}
+.tt-log-table[data-tt-log-width-otstart="256"] {--tt-log-px-otstart:256px}
+.tt-log-table[data-tt-log-width-otstart="272"] {--tt-log-px-otstart:272px}
+.tt-log-table[data-tt-log-width-otstart="288"] {--tt-log-px-otstart:288px}
+.tt-log-table[data-tt-log-width-otstart="304"] {--tt-log-px-otstart:304px}
+.tt-log-table[data-tt-log-width-otstart="320"] {--tt-log-px-otstart:320px}
+.tt-log-table[data-tt-log-width-otstart="336"] {--tt-log-px-otstart:336px}
+.tt-log-table[data-tt-log-width-otstart="352"] {--tt-log-px-otstart:352px}
+.tt-log-table[data-tt-log-width-otstart="368"] {--tt-log-px-otstart:368px}
+.tt-log-table[data-tt-log-width-otstart="384"] {--tt-log-px-otstart:384px}
+.tt-log-table[data-tt-log-width-otstart="400"] {--tt-log-px-otstart:400px}
+.tt-log-table[data-tt-log-width-otstart="416"] {--tt-log-px-otstart:416px}
+.tt-log-table[data-tt-log-width-otstart="432"] {--tt-log-px-otstart:432px}
+.tt-log-table[data-tt-log-width-otstart="448"] {--tt-log-px-otstart:448px}
+.tt-log-table[data-tt-log-width-otstart="464"] {--tt-log-px-otstart:464px}
+.tt-log-table[data-tt-log-width-otstart="480"] {--tt-log-px-otstart:480px}
+.tt-log-table[data-tt-log-width-otstart="496"] {--tt-log-px-otstart:496px}
+.tt-log-table[data-tt-log-width-otstart="512"] {--tt-log-px-otstart:512px}
+.tt-log-table[data-tt-log-width-otstart="528"] {--tt-log-px-otstart:528px}
+.tt-log-table[data-tt-log-width-otstart="544"] {--tt-log-px-otstart:544px}
+.tt-log-table[data-tt-log-width-otstart="560"] {--tt-log-px-otstart:560px}
+.tt-log-table[data-tt-log-width-otstart="576"] {--tt-log-px-otstart:576px}
+.tt-log-table[data-tt-log-width-otstart="592"] {--tt-log-px-otstart:592px}
+.tt-log-table[data-tt-log-width-otstart="608"] {--tt-log-px-otstart:608px}
+.tt-log-table[data-tt-log-width-otstart="624"] {--tt-log-px-otstart:624px}
+.tt-log-table[data-tt-log-width-otstart="640"] {--tt-log-px-otstart:640px}
+.tt-log-table[data-tt-log-width-otstart="656"] {--tt-log-px-otstart:656px}
+.tt-log-table[data-tt-log-width-otstart="672"] {--tt-log-px-otstart:672px}
+.tt-log-table[data-tt-log-width-otstart="688"] {--tt-log-px-otstart:688px}
+.tt-log-table[data-tt-log-width-otstart="704"] {--tt-log-px-otstart:704px}
+.tt-log-table[data-tt-log-width-otstart="720"] {--tt-log-px-otstart:720px}
+.tt-log-table[data-tt-log-width-otstart="736"] {--tt-log-px-otstart:736px}
+.tt-log-table[data-tt-log-width-otstart="752"] {--tt-log-px-otstart:752px}
+.tt-log-table[data-tt-log-width-otstart="768"] {--tt-log-px-otstart:768px}
+.tt-log-table[data-tt-log-width-otstart="784"] {--tt-log-px-otstart:784px}
+.tt-log-table[data-tt-log-width-otstart="800"] {--tt-log-px-otstart:800px}
+.tt-log-table[data-tt-log-width-otstart="816"] {--tt-log-px-otstart:816px}
+.tt-log-table[data-tt-log-width-otstart="832"] {--tt-log-px-otstart:832px}
+.tt-log-table[data-tt-log-width-otstart="848"] {--tt-log-px-otstart:848px}
+.tt-log-table[data-tt-log-width-otstart="864"] {--tt-log-px-otstart:864px}
+.tt-log-table[data-tt-log-width-otstart="880"] {--tt-log-px-otstart:880px}
+.tt-log-table[data-tt-log-width-otstart="896"] {--tt-log-px-otstart:896px}
+.tt-log-table[data-tt-log-width-otstart="912"] {--tt-log-px-otstart:912px}
+.tt-log-table[data-tt-log-width-otstart="928"] {--tt-log-px-otstart:928px}
+.tt-log-table[data-tt-log-width-otstart="944"] {--tt-log-px-otstart:944px}
+.tt-log-table[data-tt-log-width-otstart="960"] {--tt-log-px-otstart:960px}
+.tt-log-table[data-tt-log-width-regular="96"] {--tt-log-px-regular:96px}
+.tt-log-table[data-tt-log-width-regular="112"] {--tt-log-px-regular:112px}
+.tt-log-table[data-tt-log-width-regular="128"] {--tt-log-px-regular:128px}
+.tt-log-table[data-tt-log-width-regular="144"] {--tt-log-px-regular:144px}
+.tt-log-table[data-tt-log-width-regular="160"] {--tt-log-px-regular:160px}
+.tt-log-table[data-tt-log-width-regular="176"] {--tt-log-px-regular:176px}
+.tt-log-table[data-tt-log-width-regular="192"] {--tt-log-px-regular:192px}
+.tt-log-table[data-tt-log-width-regular="208"] {--tt-log-px-regular:208px}
+.tt-log-table[data-tt-log-width-regular="224"] {--tt-log-px-regular:224px}
+.tt-log-table[data-tt-log-width-regular="240"] {--tt-log-px-regular:240px}
+.tt-log-table[data-tt-log-width-regular="256"] {--tt-log-px-regular:256px}
+.tt-log-table[data-tt-log-width-regular="272"] {--tt-log-px-regular:272px}
+.tt-log-table[data-tt-log-width-regular="288"] {--tt-log-px-regular:288px}
+.tt-log-table[data-tt-log-width-regular="304"] {--tt-log-px-regular:304px}
+.tt-log-table[data-tt-log-width-regular="320"] {--tt-log-px-regular:320px}
+.tt-log-table[data-tt-log-width-regular="336"] {--tt-log-px-regular:336px}
+.tt-log-table[data-tt-log-width-regular="352"] {--tt-log-px-regular:352px}
+.tt-log-table[data-tt-log-width-regular="368"] {--tt-log-px-regular:368px}
+.tt-log-table[data-tt-log-width-regular="384"] {--tt-log-px-regular:384px}
+.tt-log-table[data-tt-log-width-regular="400"] {--tt-log-px-regular:400px}
+.tt-log-table[data-tt-log-width-regular="416"] {--tt-log-px-regular:416px}
+.tt-log-table[data-tt-log-width-regular="432"] {--tt-log-px-regular:432px}
+.tt-log-table[data-tt-log-width-regular="448"] {--tt-log-px-regular:448px}
+.tt-log-table[data-tt-log-width-regular="464"] {--tt-log-px-regular:464px}
+.tt-log-table[data-tt-log-width-regular="480"] {--tt-log-px-regular:480px}
+.tt-log-table[data-tt-log-width-regular="496"] {--tt-log-px-regular:496px}
+.tt-log-table[data-tt-log-width-regular="512"] {--tt-log-px-regular:512px}
+.tt-log-table[data-tt-log-width-regular="528"] {--tt-log-px-regular:528px}
+.tt-log-table[data-tt-log-width-regular="544"] {--tt-log-px-regular:544px}
+.tt-log-table[data-tt-log-width-regular="560"] {--tt-log-px-regular:560px}
+.tt-log-table[data-tt-log-width-regular="576"] {--tt-log-px-regular:576px}
+.tt-log-table[data-tt-log-width-regular="592"] {--tt-log-px-regular:592px}
+.tt-log-table[data-tt-log-width-regular="608"] {--tt-log-px-regular:608px}
+.tt-log-table[data-tt-log-width-regular="624"] {--tt-log-px-regular:624px}
+.tt-log-table[data-tt-log-width-regular="640"] {--tt-log-px-regular:640px}
+.tt-log-table[data-tt-log-width-regular="656"] {--tt-log-px-regular:656px}
+.tt-log-table[data-tt-log-width-regular="672"] {--tt-log-px-regular:672px}
+.tt-log-table[data-tt-log-width-regular="688"] {--tt-log-px-regular:688px}
+.tt-log-table[data-tt-log-width-regular="704"] {--tt-log-px-regular:704px}
+.tt-log-table[data-tt-log-width-regular="720"] {--tt-log-px-regular:720px}
+.tt-log-table[data-tt-log-width-regular="736"] {--tt-log-px-regular:736px}
+.tt-log-table[data-tt-log-width-regular="752"] {--tt-log-px-regular:752px}
+.tt-log-table[data-tt-log-width-regular="768"] {--tt-log-px-regular:768px}
+.tt-log-table[data-tt-log-width-regular="784"] {--tt-log-px-regular:784px}
+.tt-log-table[data-tt-log-width-regular="800"] {--tt-log-px-regular:800px}
+.tt-log-table[data-tt-log-width-regular="816"] {--tt-log-px-regular:816px}
+.tt-log-table[data-tt-log-width-regular="832"] {--tt-log-px-regular:832px}
+.tt-log-table[data-tt-log-width-regular="848"] {--tt-log-px-regular:848px}
+.tt-log-table[data-tt-log-width-regular="864"] {--tt-log-px-regular:864px}
+.tt-log-table[data-tt-log-width-regular="880"] {--tt-log-px-regular:880px}
+.tt-log-table[data-tt-log-width-regular="896"] {--tt-log-px-regular:896px}
+.tt-log-table[data-tt-log-width-regular="912"] {--tt-log-px-regular:912px}
+.tt-log-table[data-tt-log-width-regular="928"] {--tt-log-px-regular:928px}
+.tt-log-table[data-tt-log-width-regular="944"] {--tt-log-px-regular:944px}
+.tt-log-table[data-tt-log-width-regular="960"] {--tt-log-px-regular:960px}
+.tt-log-table[data-tt-log-width-overtime="96"] {--tt-log-px-overtime:96px}
+.tt-log-table[data-tt-log-width-overtime="112"] {--tt-log-px-overtime:112px}
+.tt-log-table[data-tt-log-width-overtime="128"] {--tt-log-px-overtime:128px}
+.tt-log-table[data-tt-log-width-overtime="144"] {--tt-log-px-overtime:144px}
+.tt-log-table[data-tt-log-width-overtime="160"] {--tt-log-px-overtime:160px}
+.tt-log-table[data-tt-log-width-overtime="176"] {--tt-log-px-overtime:176px}
+.tt-log-table[data-tt-log-width-overtime="192"] {--tt-log-px-overtime:192px}
+.tt-log-table[data-tt-log-width-overtime="208"] {--tt-log-px-overtime:208px}
+.tt-log-table[data-tt-log-width-overtime="224"] {--tt-log-px-overtime:224px}
+.tt-log-table[data-tt-log-width-overtime="240"] {--tt-log-px-overtime:240px}
+.tt-log-table[data-tt-log-width-overtime="256"] {--tt-log-px-overtime:256px}
+.tt-log-table[data-tt-log-width-overtime="272"] {--tt-log-px-overtime:272px}
+.tt-log-table[data-tt-log-width-overtime="288"] {--tt-log-px-overtime:288px}
+.tt-log-table[data-tt-log-width-overtime="304"] {--tt-log-px-overtime:304px}
+.tt-log-table[data-tt-log-width-overtime="320"] {--tt-log-px-overtime:320px}
+.tt-log-table[data-tt-log-width-overtime="336"] {--tt-log-px-overtime:336px}
+.tt-log-table[data-tt-log-width-overtime="352"] {--tt-log-px-overtime:352px}
+.tt-log-table[data-tt-log-width-overtime="368"] {--tt-log-px-overtime:368px}
+.tt-log-table[data-tt-log-width-overtime="384"] {--tt-log-px-overtime:384px}
+.tt-log-table[data-tt-log-width-overtime="400"] {--tt-log-px-overtime:400px}
+.tt-log-table[data-tt-log-width-overtime="416"] {--tt-log-px-overtime:416px}
+.tt-log-table[data-tt-log-width-overtime="432"] {--tt-log-px-overtime:432px}
+.tt-log-table[data-tt-log-width-overtime="448"] {--tt-log-px-overtime:448px}
+.tt-log-table[data-tt-log-width-overtime="464"] {--tt-log-px-overtime:464px}
+.tt-log-table[data-tt-log-width-overtime="480"] {--tt-log-px-overtime:480px}
+.tt-log-table[data-tt-log-width-overtime="496"] {--tt-log-px-overtime:496px}
+.tt-log-table[data-tt-log-width-overtime="512"] {--tt-log-px-overtime:512px}
+.tt-log-table[data-tt-log-width-overtime="528"] {--tt-log-px-overtime:528px}
+.tt-log-table[data-tt-log-width-overtime="544"] {--tt-log-px-overtime:544px}
+.tt-log-table[data-tt-log-width-overtime="560"] {--tt-log-px-overtime:560px}
+.tt-log-table[data-tt-log-width-overtime="576"] {--tt-log-px-overtime:576px}
+.tt-log-table[data-tt-log-width-overtime="592"] {--tt-log-px-overtime:592px}
+.tt-log-table[data-tt-log-width-overtime="608"] {--tt-log-px-overtime:608px}
+.tt-log-table[data-tt-log-width-overtime="624"] {--tt-log-px-overtime:624px}
+.tt-log-table[data-tt-log-width-overtime="640"] {--tt-log-px-overtime:640px}
+.tt-log-table[data-tt-log-width-overtime="656"] {--tt-log-px-overtime:656px}
+.tt-log-table[data-tt-log-width-overtime="672"] {--tt-log-px-overtime:672px}
+.tt-log-table[data-tt-log-width-overtime="688"] {--tt-log-px-overtime:688px}
+.tt-log-table[data-tt-log-width-overtime="704"] {--tt-log-px-overtime:704px}
+.tt-log-table[data-tt-log-width-overtime="720"] {--tt-log-px-overtime:720px}
+.tt-log-table[data-tt-log-width-overtime="736"] {--tt-log-px-overtime:736px}
+.tt-log-table[data-tt-log-width-overtime="752"] {--tt-log-px-overtime:752px}
+.tt-log-table[data-tt-log-width-overtime="768"] {--tt-log-px-overtime:768px}
+.tt-log-table[data-tt-log-width-overtime="784"] {--tt-log-px-overtime:784px}
+.tt-log-table[data-tt-log-width-overtime="800"] {--tt-log-px-overtime:800px}
+.tt-log-table[data-tt-log-width-overtime="816"] {--tt-log-px-overtime:816px}
+.tt-log-table[data-tt-log-width-overtime="832"] {--tt-log-px-overtime:832px}
+.tt-log-table[data-tt-log-width-overtime="848"] {--tt-log-px-overtime:848px}
+.tt-log-table[data-tt-log-width-overtime="864"] {--tt-log-px-overtime:864px}
+.tt-log-table[data-tt-log-width-overtime="880"] {--tt-log-px-overtime:880px}
+.tt-log-table[data-tt-log-width-overtime="896"] {--tt-log-px-overtime:896px}
+.tt-log-table[data-tt-log-width-overtime="912"] {--tt-log-px-overtime:912px}
+.tt-log-table[data-tt-log-width-overtime="928"] {--tt-log-px-overtime:928px}
+.tt-log-table[data-tt-log-width-overtime="944"] {--tt-log-px-overtime:944px}
+.tt-log-table[data-tt-log-width-overtime="960"] {--tt-log-px-overtime:960px}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-arrival.is-late {color:#b45309;font-weight:600}
+html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-arrival.is-late {color:#fbbf24}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-overtime.has-ot {color:#15803d;font-weight:600}
+html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-overtime.has-ot {color:#4ade80}
+/* Pending OT for the date: pale yellow. Approved OT: pale green. Hover and selection still win. */
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-filterable.tt-log-ot-pending:not(.is-selected):not(:hover) > td {background:#fff8db}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-filterable.tt-log-ot-approved:not(.is-selected):not(:hover) > td {background:#eaf8ee}
+html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-filterable.tt-log-ot-pending:not(.is-selected):not(:hover) > td {background:rgba(234,179,8,.14)}
+html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-filterable.tt-log-ot-approved:not(.is-selected):not(:hover) > td {background:rgba(34,197,94,.14)}
+#app#app .tt-native .tt-log-details-dialog .tt-record-hours-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#app#app .tt-native .tt-log-details-dialog .tt-record-hours-grid > div {display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--tt-log-line,#e4e4ea);border-radius:8px}
+#app#app .tt-native .tt-log-details-dialog .tt-record-hours-grid strong {font-variant-numeric:tabular-nums}
+#app#app .tt-native .tt-log-details-dialog .tt-record-hours-grid .has-ot strong {color:#15803d}
+#app#app .tt-native .tt-log-details-dialog .tt-record-hours-grid .is-total {background:var(--tt-log-selected,#f1efff)}
+html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log-details-dialog .tt-record-hours-grid .has-ot strong {color:#4ade80}
+#app#app .tt-native .tt-log-details-dialog :is(.tt-record-ot-list,.tt-record-activity-list) {margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+#app#app .tt-native .tt-log-details-dialog .tt-record-ot-list li {padding:6px 10px;border-radius:8px;background:#eaf8ee}
+#app#app .tt-native .tt-log-details-dialog .tt-record-ot-list.is-pending li {background:#fff8db}
+html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log-details-dialog .tt-record-ot-list li {background:rgba(34,197,94,.14)}
+html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log-details-dialog .tt-record-ot-list.is-pending li {background:rgba(234,179,8,.14)}
+#app#app .tt-native .tt-log-details-dialog :is(.tt-record-ot-label,.tt-record-ot-policy,.tt-record-activity-note) {margin:8px 0 0;font-size:12px;color:var(--tt-log-muted,#676879)}
+#app#app .tt-native .tt-log-details-dialog .tt-record-activity-list li {display:grid;gap:2px;padding-left:12px;border-left:2px solid var(--tt-log-line,#e4e4ea)}
+#app#app .tt-native .tt-log-details-dialog .tt-record-activity-time {font-size:11.5px;color:var(--tt-log-muted,#676879)}
+#app#app .tt-native .tt-log-details-dialog .tt-record-activity-list small {color:var(--tt-log-muted,#676879);overflow-wrap:anywhere}

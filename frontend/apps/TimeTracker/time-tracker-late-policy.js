@@ -7,7 +7,7 @@
  * employee a 10:00 AM late time. The signed snapshot's otDays lists exactly those days.
  * The signed policy comes from timetracker_late_policy_snapshot; without it every
  * employee uses the standard 8:00 AM rule (the previous behaviour). */
-import {manilaClockMinutes,timeTrackerManilaDay} from './time-tracker-policy.js';
+import {manilaClockMinutes,timeTrackerManilaDay,creditedAttendanceMs} from './time-tracker-policy.js';
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const isoDate=/^\d{4}-\d{2}-\d{2}$/;
@@ -77,4 +77,38 @@ export function timeTrackerLateRuleText(userId,policy=current){
  const entry=policy?.byUser.get(userId);
  if(!entry)return '';
  return TT_LATE_RULES[entry.rule].detail+(entry.override?' · set for this employee':' · '+(entry.rule==='extended'?'department default':'default'));
+}
+
+/** CP-TT-LOG-03: when the regular shift ends and overtime starts for one clock-in
+ * (mirrors private.tt_late_aware_threshold). Returns epoch ms, or null.
+ * - Nine credited hours from clock-in (lunch 12–1 PM unpaid) for Extended and
+ *   Flexible employees and for standard arrivals outside the late window.
+ * - Standard, at or before 8:00 AM: paid from 6/7/8 AM, shift ends ten hours later.
+ * - Standard and late: the shift still ends ten hours after the late time (6 PM, or
+ *   8 PM with next-day grace), or at nine credited hours if that is earlier. */
+export function timeTrackerNineCreditedHoursEnd(clockIn){
+ const start=Date.parse(clockIn);
+ if(!Number.isFinite(start))return null;
+ const target=9*3600000;
+ let end=start+target;
+ for(let i=0;i<4;i++){
+  const short=target-creditedAttendanceMs(start,end);
+  if(short<=0)break;
+  end+=short;
+ }
+ return end;
+}
+export function timeTrackerOtStartAt(ownerId,clockIn,policy=current){
+ const nine=timeTrackerNineCreditedHoursEnd(clockIn);
+ if(nine===null)return null;
+ if(timeTrackerLateRule(ownerId,policy)!=='standard')return nine;
+ const minute=manilaClockMinutes(clockIn);
+ const dayStart=Date.parse(timeTrackerManilaDay(clockIn)+'T00:00:00+08:00');
+ if(minute<=480){
+  const start=minute<=360?360:minute<=420?420:480;
+  return dayStart+(start+600)*60000;
+ }
+ const cutoff=timeTrackerLateCutoffMinutes(ownerId,clockIn,policy);
+ if(minute<=cutoff||minute>=cutoff+600)return nine;
+ return Math.min(nine,dayStart+(cutoff+600)*60000);
 }

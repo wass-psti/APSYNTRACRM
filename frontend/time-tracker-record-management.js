@@ -88,6 +88,12 @@ export function buildTimeTrackerAdminPatch(formData,{mode='single',record=null,r
     if(bulk||location!==record?.clockIn?.location||
       location!==(hasClockOut(record)?record.clockOut.location:record?.clockIn?.location))assign('location',location);
   }
+  // CP-TT-LOG-03: offsite note (HR / System Admin, one log at a time).
+  if(!bulk&&formData.has('workNote')){
+    const note=read('workNote');
+    if(note.length>500)throw Error('The offsite note can be up to 500 characters.');
+    if(note!==String(record?.clockIn?.workNote??'').trim())assign('workNote',note||null);
+  }
   const department=read('department');
   if(department){
     const currentDepartment=String(record?.clockIn?.department??'');
@@ -228,8 +234,14 @@ export function timeTrackerAdminEditorModel({editor,directory=[],departments=[]}
   return {bulk,record,currentEmployee,departmentNames,currentDepartment,departmentItems,departmentCatalogUnavailable,employeeItems,locationItems,status,durationMode,hours,reasonLabel,recordName,recordMeta};
 }
 
+/** CP-TT-LOG-03: offsite note correction; every change is listed in the log's Activity. */
+const workNoteField=record=>'<section class="tt-admin-field-section tt-admin-note-section"><h4>Offsite note</h4>'+
+  '<label class="tt-admin-field"><span>Work note shown on the log (leave empty to remove)</span>'+
+  '<textarea name="workNote" maxlength="500" rows="2" data-tt-admin-work-note>'+esc(String(record?.clockIn?.workNote??''))+'</textarea></label>'+
+  '<p>Only HR and System Admin can change this note. The previous note and who changed it appear in the log\'s Activity.</p></section>';
 export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[],busy=false,error='',timeOnly=false}={}){
   const allowLocation=Array.isArray(editor?.correctionFields)&&editor.correctionFields.includes('location');
+  const allowNote=Array.isArray(editor?.correctionFields)&&editor.correctionFields.includes('workNote');
   if(!editor)return '';
   const bulk=editor.mode==='bulk';
   const record=bulk?null:editor.records?.[0]||null;
@@ -250,6 +262,7 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[]
       (allowLocation?'<section class="tt-admin-field-section"><h4>Work location</h4><div class="tt-admin-grid tt-admin-grid-two">'+
        selectField('Work location','location',TT_LOCATIONS.map(value=>({value,label:value})),record.clockIn?.location||'',{required:false,emptyLabel:TT_LOCATIONS.includes(record.clockIn?.location)?null:'Unspecified'})+
        '</div></section>':'')+
+      (allowNote?workNoteField(record):'')+
       '<section class="tt-admin-field-section"><h4>Philippine Time (UTC+08:00)</h4><div class="tt-admin-grid tt-admin-grid-two">'+
        referenceDateFields('Clock-in','clockIn',record.clockIn?.timestamp)+
        (active?'':referenceDateFields('Clock-out','clockOut',record.clockOut?.timestamp))+
@@ -296,7 +309,7 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[]
       '</div><div class="tt-edit-record-clocks">'+
       clockPanel('in','Clock in','clockIn',record?.clockIn?.timestamp)+
       clockPanel('out','Clock out','clockOut',record?.clockOut?.timestamp)+
-      '</div><p class="tt-edit-record-gps-note">Times are Philippine Time (UTC+08:00). Changed GPS values are administrative corrections, not browser-captured evidence.</p>'+
+      '</div>'+workNoteField(record)+'<p class="tt-edit-record-gps-note">Times are Philippine Time (UTC+08:00). Changed GPS values are administrative corrections, not browser-captured evidence.</p>'+
       '<details class="tt-edit-record-advanced"'+(durationMode==='manual'?' open':'')+'><summary>Working duration (advanced)</summary>'+
       '<div class="tt-admin-grid tt-admin-grid-two">'+
       selectField('Duration calculation','durationMode',[{value:'auto',label:'Calculate from corrected timestamps'},{value:'manual',label:'Set manual credited duration'}],durationMode)+

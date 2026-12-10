@@ -3248,6 +3248,13 @@
       "file": "20261210100000_cp_tt_manual_entry_attribution_and_ot.sql",
       "bytes": 13451,
       "sha256": "b6b2373976558e4bcacd9631dea7546ad6ac8e06bca5c3e1da9a147d808979aa"
+    },
+    {
+      "version": "20261210110000",
+      "name": "cp_tt_log_offsite_note",
+      "file": "20261210110000_cp_tt_log_offsite_note.sql",
+      "bytes": 7813,
+      "sha256": "73780337d39485b3a36e04aaf250fa5f1a33ccc3fe3ae65fa6ceec66cd80db3d"
     }
   ],
   "applied_only": [

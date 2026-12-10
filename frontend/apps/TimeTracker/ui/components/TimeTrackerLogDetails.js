@@ -3,7 +3,10 @@ import { manilaDay } from "../../../../time-tracker-overview.js";
 import {
   timeTrackerLogDetailModel, timeTrackerLogLocationDistribution,
   timeTrackerLogDailyOperations, timeTrackerLogShiftProgress,
-  phtTime, dateTime, logRowDate, durationLabel, ratio, widthBucket
+  phtTime, dateTime, logRowDate, durationLabel, ratio, widthBucket,
+  timeTrackerLogHours, timeTrackerLogOtDays, timeTrackerLogOtDay, timeTrackerLogApprovedOtRecords,
+  timeTrackerLogActivity, timeTrackerLogHoursText, timeTrackerLogOtStartText, timeTrackerManualEntryBy,
+  TT_LOG_ACTIVITY_NOTE, TT_LOG_OT_POLICY_NOTE
 } from "../../../../time-tracker-log.js";
 import { LogAvatar, LogIcon } from "./TimeTrackerLogRegister.js";
 
@@ -59,6 +62,52 @@ function RecordMap({ row, screen, model }) {
     h(LogMap, { available: model.available, enabled: screen.mapEnabled, theme: screen.mapTheme || "map" }) :
     div("tt-map-empty", "Precise GPS maps require a privileged signed session.");
 }
+/** CP-TT-LOG-03: Regular, OT and Total hours, and when OT starts. */
+function HoursCard({ row, screen }) {
+  if (row.isOjt) return null;
+  const approved = timeTrackerLogApprovedOtRecords(screen.records || [], screen.otRequests || [], screen.otContractActive === true);
+  const hours = timeTrackerLogHours(row, approved);
+  if (hours.otStartAt === null && hours.totalMs === null) return null;
+  const cell = (label, value, className = "") => h("div", { className }, h("small", null, label), h("strong", null, value));
+  return h("section", { className: "tt-record-card tt-record-hours", "data-tt-log-hours": "" },
+    div("tt-record-card-head", h("h4", null, "Hours"), hours.otStartAt !== null && h("span", null, "OT starts " + timeTrackerLogOtStartText(hours.otStartAt))),
+    div("tt-record-hours-grid", cell("Regular", timeTrackerLogHoursText(hours.regularMs)),
+      cell("OT", timeTrackerLogHoursText(hours.overtimeMs), hours.overtimeMs > 0 ? "has-ot" : ""),
+      cell("Total", timeTrackerLogHoursText(hours.totalMs), "is-total")));
+}
+function OtItem({ item, approved }) {
+  return h("li", null, h("strong", null, durationLabel(item.paidMinutes * 60000) + " final"),
+    h("span", null, " · " + durationLabel(item.requestedMinutes * 60000) + " requested"),
+    approved && item.reviewerName && h("small", null, " · approved by " + item.reviewerName + (item.decidedAt ? " · " + dateTime(item.decidedAt) : "")));
+}
+/** CP-TT-LOG-03: OT filed for this employee and date. */
+function OvertimeCard({ day }) {
+  if (!day || (!day.approved.length && !day.pending.length)) return null;
+  return h("section", { className: "tt-record-card tt-record-ot", "data-tt-log-ot": "" },
+    div("tt-record-card-head", h("h4", null, "Overtime for this date"),
+      day.approved.length ? h("span", { className: "tt-record-chip tt-record-chip-green" }, "Approved OT") : h("span", { className: "tt-record-chip tt-record-chip-amber" }, "OT pending approval")),
+    day.approved.length > 0 && h("ul", { className: "tt-record-ot-list is-approved" }, day.approved.map((item, i) => h(OtItem, { key: "a" + i, item, approved: true }))),
+    day.pending.length > 0 && h(Fragment, null, h("p", { className: "tt-record-ot-label" }, "Pending approval"),
+      h("ul", { className: "tt-record-ot-list is-pending" }, day.pending.map((item, i) => h(OtItem, { key: "p" + i, item, approved: false })))),
+    h("p", { className: "tt-record-ot-policy" }, TT_LOG_OT_POLICY_NOTE));
+}
+/** CP-TT-MANUAL-ENTRY-01: who added a manual log and why. */
+function ManualEntryCard({ entry }) {
+  if (!entry) return null;
+  return h("section", { className: "tt-record-card tt-record-manual-card", "data-tt-manual-entry": "" },
+    div("tt-record-card-head", h("h4", null, "Manual attendance entry"), h("span", { className: "tt-record-chip tt-record-chip-accent" }, "Manual entry")),
+    h("p", { className: "tt-record-manual-by" }, h("strong", null, timeTrackerManualEntryBy(entry)), entry.addedAt && h("small", null, " · " + dateTime(entry.addedAt))),
+    div("tt-record-manual-reason", h("small", null, "Reason"), h("p", null, entry.reason || "No reason was recorded for this entry.")));
+}
+/** CP-TT-LOG-03: who did what to this log, oldest first. */
+function ActivityCard({ row, day }) {
+  const items = timeTrackerLogActivity(row, day);
+  return h("section", { className: "tt-record-card tt-record-activity", "data-tt-log-activity": "" }, h("h4", null, "Activity"),
+    h("ol", { className: "tt-record-activity-list" }, items.map((item, i) => h("li", { key: i },
+      h("span", { className: "tt-record-activity-time" }, item.at ? dateTime(item.at) : "—"),
+      h("strong", null, item.title), item.detail && h("small", null, item.detail)))),
+    h("p", { className: "tt-record-activity-note" }, TT_LOG_ACTIVITY_NOTE));
+}
 export function LogRecordDetails({ row, screen, modal = false }) {
   const gpsEligible = !row.isOjt && screen.gpsEligible === true;
   const model = timeTrackerLogDetailModel(row, screen.now || new Date(), { gpsEligible, gpsData: row.isOjt ? null : screen.gpsData });
@@ -66,13 +115,18 @@ export function LogRecordDetails({ row, screen, modal = false }) {
   const location = row.location || "Unspecified";
   const arrival = row.classification || "Unknown";
   const status = row.status || "Unknown";
+  const otDay = timeTrackerLogOtDay(row, timeTrackerLogOtDays(screen.otRequests || []));
   if (modal) return div("tt-record-grid tt-record-columns",
     div("tt-record-column tt-record-column-main",
       h("section", { className: "tt-record-card tt-record-shift" },
         div("tt-record-card-head", h("h4", null, "Shift"), h("span", null, logRowDate(row.clockIn))),
         div("tt-record-timeline", div("", h("small", null, "Clock in"), h("strong", null, phtTime(row.clockIn))), h("div", { className: "tt-record-track", "aria-hidden": true }), div("", h("small", null, "Clock out"), h("strong", null, active ? "Active" : phtTime(row.clockOut)))),
         div("tt-record-metrics", div("", h("small", null, duration), h("strong", null, durationLabel(elapsed))), div("tt-record-credit", h("small", null, "Credited hours"), h("strong", null, credit)))),
-      row.location === "Offsite (Home)" && row.workNote && h("section", { className: "tt-record-card tt-record-note-card" }, h("h4", null, "Offsite work note"), h("p", { className: "tt-record-note-text" }, row.workNote)),
+      h(HoursCard, { row, screen }),
+      h(OvertimeCard, { day: otDay }),
+      (row.location === "Offsite (Home)" || row.noteHistory?.length > 0) && row.workNote && h("section", { className: "tt-record-card tt-record-note-card" }, h("h4", null, "Offsite work note"), h("p", { className: "tt-record-note-text" }, row.workNote)),
+      h(ManualEntryCard, { entry: row.manualEntry }),
+      h(ActivityCard, { row, day: otDay }),
       h("section", { className: "tt-record-card tt-record-details" }, h("h4", null, "Details"),
         div("tt-record-fields", field("Department", row.department || "Unassigned"), field("Location", location), field("Arrival", arrival, arrival === "Late" ? "tt-record-tone-amber" : arrival === "On time" ? "tt-record-tone-green" : ""), field("Status", status, status === "Completed" ? "tt-record-tone-green" : active ? "tt-record-tone-accent" : ""), field("Clock-out basis", row.clockOutBasis || "Not recorded")))),
     div("tt-record-column tt-record-column-side",
@@ -85,7 +139,7 @@ export function LogRecordDetails({ row, screen, modal = false }) {
       h("section", { className: "tt-record-card tt-record-evidence" },
         div("tt-record-card-head", h("h4", null, "Evidence"), h("span", { className: "tt-record-chip tt-record-chip-amber" }, "Not independently verified")),
         div("tt-record-evidence-list", evidence("GPS", gpsStatus, available ? "green" : "neutral"), evidence("Timing", "Recorded", "green"), evidence("Edits", "Not verified", "amber"), evidence("Device", "Unavailable"), evidence("Audit score", "N/A")),
-        h("p", { className: "tt-record-disclaimer" }, "Read-only view. Edit history and independent audit are not available."))),
+        h("p", { className: "tt-record-disclaimer" }, "Read-only view. Offsite note changes are listed under Activity; time corrections stay in the private audit trail."))),
     screen.adminEligible && div("tt-record-admin", h(RecordActions, { row, screen })));
   return div("tt-log-expanded",
     div("tt-log-evidence-title", h("strong", null, "AUDIT DETAILS"), h("span", { className: "tt-log-evidence-unverified" }, "Evidence not independently verified")),
@@ -115,7 +169,7 @@ export function LogDetailDialog({ row, screen }) {
         h(LogAvatar, { row, className: "tt-record-avatar" }),
         div("tt-record-heading", h("span", { className: "tt-record-eyebrow" }, row.isOjt ? "SIGNED OJT ATTENDANCE" : "SIGNED ATTENDANCE RECORD"), h("h3", { id: "tt-log-modal-title" }, row.name || "Attendance details")),
         h("button", { type: "button", className: "tt-record-close", "data-action": "tt-log-detail-close", "aria-label": "Close attendance details" }, h(LogIcon, { name: "clear" })),
-        div("tt-record-chips", chip(status, status === "Completed" ? "green" : status === "Active" ? "accent" : "neutral"), chip(arrival === "Late" ? "Late arrival" : arrival, arrival === "Late" ? "amber" : arrival === "On time" ? "green" : "neutral"), chip(row.location || "Unspecified", "neutral"))),
+        div("tt-record-chips", chip(status, status === "Completed" ? "green" : status === "Active" ? "accent" : "neutral"), chip(arrival === "Late" ? "Late arrival" : arrival, arrival === "Late" ? "amber" : arrival === "On time" ? "green" : "neutral"), chip(row.location || "Unspecified", "neutral"), row.manualEntry && chip("Manual entry", "accent"))),
       div("tt-record-body", h(LogRecordDetails, { row, screen, modal: true })),
       h("footer", { className: "tt-record-footer" }, h("span", { className: "tt-record-footnote" }, row.isOjt ? "Shared-login OJT attendance · Admin corrections are audited" : "Signed attendance details"), div("", btn("Close details", "tt-log-detail-close", { className: "primary" })))));
 }

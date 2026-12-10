@@ -37,12 +37,12 @@ test("shared model retains authorized records, filter semantics, selection, over
   assert.doesNotMatch(timeTrackerLogCsv([person]), /Signed <work>/);
 });
 
-test("React Log retains seven resize handles, all existing control actions, native data, escaped notes and clock-only loading", () => {
+test("React Log retains eleven resize handles, all existing control actions, native data, escaped notes and clock-only loading", () => {
   for (const referenceShell of [false, true]) {
     const html = render({ referenceShell });
     for (const id of ["tt-log-search", "tt-log-date", "tt-log-period", "tt-log-status", "tt-log-location", "tt-log-department", "tt-log-sort", "tt-log-start", "tt-log-end"]) assert.ok(html.includes('id="' + id + '"'), id);
     for (const action of ["tt-log-filter-apply", "tt-log-filter-reset", "tt-log-admin-select-visible", "tt-log-admin-bulk-edit", "tt-log-admin-bulk-delete", "tt-log-admin-add", "tt-log-export", "tt-refresh", "tt-log-insights", "tt-log-open-detail"]) assert.ok(html.includes('data-action="' + action + '"'), action);
-    assert.equal((html.match(/data-tt-log-resize=/g) || []).length, 7);
+    assert.equal((html.match(/data-tt-log-resize=/g) || []).length, 11);
     assert.match(html, /Signed &lt;work&gt; plan/);
     assert.match(html, / - OT/);
     assert.equal(html.includes("data-tt-reference-shell"), referenceShell);

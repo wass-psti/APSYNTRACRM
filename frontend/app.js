@@ -6541,8 +6541,8 @@ async function openTimeTrackerAdminEditor(recordIds,mode='single',{timeOnly=fals
      state.context?.workspace_id!==workspace||state.boardId!==boardId)return;
   const role=state.ttAttendance.access.moduleRole;
   state.ttLogAdminEditor={mode,manualClockout,timeOnly:timeOnly||['IT Administrator','HR'].includes(role),
-   // HR corrects location, time-in and time-out; IT Administrators correct times only.
-   correctionFields:role==='HR'?['location','clockInAt','clockOutAt']:['clockInAt','clockOutAt'],
+   // HR corrects location, offsite note, time-in and time-out; IT Administrators correct times only.
+   correctionFields:role==='HR'?['location','workNote','clockInAt','clockOutAt']:['clockInAt','clockOutAt'],
    recordIds:ids,records:snapshot.records,
    directory:snapshot.directory,
    departments:state.ttAttendance.access.departmentCatalog?.departments||[],
@@ -6691,7 +6691,7 @@ async function saveTimeTrackerAdminEditor(form){
   if(editor.timeOnly&&!editor.manualClockout&&(
      editor.mode!=='single'||Object.keys(plan.patch).some(k=>!correctionFields.includes(k))))
    throw Error(correctionFields.includes('location')?
-    'Only the location, time-in and time-out can be corrected.':'IT Administrators can only correct recorded times.');
+    'Only the location, offsite note, time-in and time-out can be corrected.':'IT Administrators can only correct recorded times.');
  }catch(err){state.ttLogAdminError=errorMessage(err);render();return;}
  const seq=routeSerial,boardId=state.boardId;
  state.ttLogAdminBusy=true;state.ttLogAdminError='';render();

@@ -898,9 +898,9 @@ export class TimeTrackerNativeClient{
    deny('TimeTracker administrator attendance management required');
   if(access.moduleRole==='HR'&&!manualClockout&&(
      action!=='edit'||recordIds?.length!==1||
-     !isRecord(patch)||Object.keys(patch).some(k=>!['location','clockInAt','clockOutAt'].includes(k))||
+     !isRecord(patch)||Object.keys(patch).some(k=>!['location','workNote','clockInAt','clockOutAt'].includes(k))||
      !Object.keys(patch).length))
-   deny('HR may only correct one log’s location, time-in and time-out');
+   deny('HR may only correct one log’s location, offsite note, time-in and time-out');
   if(access.moduleRole==='IT Administrator'&&(
      action!=='edit'||recordIds?.length!==1||
      !isRecord(patch)||Object.keys(patch).some(k=>!['clockInAt','clockOutAt'].includes(k))||

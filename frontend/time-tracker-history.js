@@ -29,6 +29,29 @@ export function timeTrackerManualEntry(record){
  });
 }
 
+/** CP-TT-LOG-03: final (paid) overtime minutes added to this log by approved OT. */
+export function timeTrackerLogOvertimeMinutes(record){
+ const ledger=isObject(record)?record.overtimeAdjustments:null;
+ if(!isObject(ledger))return 0;
+ let total=0;
+ for(const entry of Object.values(ledger)){
+  const minutes=isObject(entry)?entry.minutes:null;
+  if(Number.isInteger(minutes)&&minutes>0&&minutes<=1200)total+=minutes;
+ }
+ return Math.min(total,2880);
+}
+/** CP-TT-LOG-03: offsite note corrections by HR / System Admin, oldest first. */
+export function timeTrackerNoteHistory(record){
+ const history=isObject(record)&&Array.isArray(record.noteHistory)?record.noteHistory:[];
+ return Object.freeze(history.slice(-20).filter(isObject).map(h=>Object.freeze({
+  previous:typeof h.previous==='string'?h.previous.slice(0,500):'',
+  note:typeof h.note==='string'?h.note.slice(0,500):'',
+  changedByName:text(h.changedByName,100).trim()||'TimeTracker administrator',
+  changedByRole:text(h.changedByRole,40).trim(),
+  changedAt:isTime(h.changedAt)?h.changedAt:null
+ })));
+}
+
 /** Project all dates, not just the current day's Overview.
  * Nonmanagement users retain self-only history unless the signed shared-read contract is supplied.
  * Personnel absent from the authorized active directory are excluded, not guessed.
@@ -92,7 +115,9 @@ export function projectTimeTrackerLog({value,directory=[],userId,moduleRole,shar
    workNote:typeof record.clockIn.workNote==='string'?record.clockIn.workNote.slice(0,500):'',
    creditedMs:outTime?creditedAttendanceRecordMs(record,inTime,outTime):null,
    workDurationMs:outTime?completedLogWorkDurationMs(inTime,outTime,record.creditedMsOverride):null,
-   manualEntry:timeTrackerManualEntry(record)
+   manualEntry:timeTrackerManualEntry(record),
+   overtimeMinutes:outTime?timeTrackerLogOvertimeMinutes(record):0,
+   noteHistory:timeTrackerNoteHistory(record)
   }));
  }
  rows.sort((a,b)=>Date.parse(b.clockIn)-Date.parse(a.clockIn));
