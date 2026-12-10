@@ -9,6 +9,7 @@ test("CRM host initializes the unified inbox for the active signed workspace", (
   assert.match(app, /startNotificationHost/);
   assert.match(app, /getTimeTrackerModel:refreshTimeTrackerNotifications/);
   assert.match(app, /refreshNotificationScope\(\)/);
+  assert.match(app, /function render\(\)\{\s*refreshNotificationScope\(\);/);
   assert.match(app, /apsyntra:notifications:reset/);
   assert.match(app, /apsyntra:notifications:refresh/);
 });
@@ -37,6 +38,7 @@ test("FM1 notification routes open ticket detail without the global-search overl
   const fm1 = read("../fm1/components.js");
   const sources = read("../notification-sources.js");
   assert.match(sources, /#\/fm1\/ticket\/.*source=notification/);
+  assert.doesNotMatch(sources, /messaging-service\.ts/);
   assert.match(app, /notificationTicketRoute/);
   assert.match(fm1, /#\/fm1\/ticket\//);
   assert.match(fm1, /loadTicket\(initialTicketId\)/);
