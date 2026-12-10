@@ -1,0 +1,36 @@
+name: CP-CRM Global Search 03A
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "frontend/global-search-auxiliary-*.js"
+      - "frontend/tests/global-search-auxiliary-*.test.mjs"
+      - "frontend/global-search-native-apps.js"
+      - "frontend/app.js"
+      - "frontend/apps/Paseo/native-admin.js"
+      - ".github/workflows/cp-crm-global-search-03a.yml"
+permissions:
+  contents: read
+jobs:
+  native-search:
+    name: Native search adapter contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run native auxiliary search acceptance
+        run: node --experimental-strip-types --test frontend/tests/global-search-auxiliary-*.test.mjs
+      - name: Check native search source syntax
+        run: |
+          node --check frontend/global-search-auxiliary-work.js
+          node --check frontend/global-search-auxiliary-operations.js
+          node --check frontend/global-search-auxiliary-chatroom.js
+          node --check frontend/apps/Paseo/native-admin.js

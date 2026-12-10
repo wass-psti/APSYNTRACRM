@@ -187,3 +187,15 @@
 
 /* ACT-01 native progress workspaces */
 .pl-progress{min-width:0;overflow-wrap:anywhere}.pl-progress-list{display:grid;gap:10px;margin-top:12px}.pl-progress-row{display:grid;gap:4px;padding:10px;border:1px solid var(--border,#d0d5dd);border-radius:6px;min-width:0}.pl-progress-row label{display:flex;align-items:center;gap:8px}.pl-progress-row input[type=checkbox]{width:18px;height:18px;flex:none}.pl-progress-row p{margin:0}.pl-progress-track{height:8px;background:#94a3b833;border-radius:4px;overflow:hidden}.pl-progress-bar{height:100%;background:#2563eb;border-radius:4px}.pl-progress-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;font-size:11px}.pl-progress-day{min-height:56px;border:1px solid var(--border,#d0d5dd);padding:3px;overflow-wrap:anywhere}.pl-progress-day div{font-size:10px;margin:3px 0}.pl-progress button{margin:3px 6px 3px 0}
+
+/* ACT-02 collaboration workspaces */
+.pl-collaboration,.pl-collaboration-card,.pl-collaboration-fields{min-width:0;overflow-wrap:anywhere}
+.pl-collaboration-list{display:grid;gap:12px;min-width:0}
+.pl-collaboration-card{display:grid;gap:8px;border:1px solid var(--line,#d0d5dd);border-radius:8px;padding:12px}
+.pl-collaboration-card p{margin:0}.pl-collaboration-text{white-space:pre-wrap}
+.pl-collaboration-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pl-collaboration-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:10px;border:0;padding:0;margin:0}
+.pl-collaboration-fields input,.pl-collaboration-fields select,.pl-collaboration-card textarea{max-width:100%;min-width:0;width:100%}
+.pl-collaboration-check{display:flex;align-items:center;gap:6px}.pl-collaboration-check input{width:auto}
+.pl-task-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:8px;min-width:0}
+.pl-task-board>section{align-content:start}.pl-collaboration button[aria-pressed=true]{outline:2px solid var(--acc,#2563eb)}
