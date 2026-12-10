@@ -161,6 +161,8 @@ test("drops stale responses when the workspace changes during a read", async () 
   });
 
   const first = host.refresh();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(typeof releaseFirst, "function");
   context.workspace_id = OTHER_WORKSPACE;
   void host.refresh();
   releaseFirst();
