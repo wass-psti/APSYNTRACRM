@@ -40,6 +40,16 @@ export function saveActivity(records, directory, categories, input, id = '', mak
   const departmentId = previous ? previous.departmentId : person.departmentId;
   if (!directory.departments.some(department => department.id === departmentId)) throw new Error('Department not found.');
   const record = {id: id || makeId(), personId: person.id, departmentId, date: input.date, title, details, status: input.status, categoryId};
+  if (Object.hasOwn(input,'ownerId') || Object.hasOwn(previous||{},'ownerId')) {
+    const ownerId = Object.hasOwn(input,'ownerId') ? input.ownerId || null : previous.ownerId;
+    if (ownerId !== null && !directory.people.some(person=>person.id===ownerId)) throw new Error('Choose a valid task owner.');
+    record.ownerId=ownerId;
+  }
+  if (Object.hasOwn(input,'dueDate') || Object.hasOwn(previous||{},'dueDate')) {
+    const dueDate = Object.hasOwn(input,'dueDate') ? input.dueDate || null : previous.dueDate;
+    if (dueDate !== null && !validDate(dueDate)) throw new Error('Choose a valid task deadline.');
+    record.dueDate=dueDate;
+  }
   if (!id && records.some(item => item.id === record.id)) throw new Error('Activity ID already exists.');
   return id ? records.map(item => item.id === id ? record : item) : [...records, record];
 }
@@ -50,8 +60,21 @@ export function deleteActivity(records, id) {
   return records.filter(record => record.id !== id);
 }
 
+export function taskDeadlineState(record,today) {
+  if (record.status==='Completed') return 'completed';
+  if (!record.dueDate) return 'none';
+  if (record.dueDate===today) return 'today';
+  return record.dueDate<today?'overdue':'upcoming';
+}
+
+export function manilaCalendarDate(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
+  const part = type => parts.find(item=>item.type===type).value;
+  return part('year')+'-'+part('month')+'-'+part('day');
+}
+
 export function filterActivities(records, filters = {}, departments = []) {
-  const {date, departmentId, personId, status, categoryId, query} = filters;
+  const {date, departmentId, personId, status, categoryId, query, ownerId, deadline, today=manilaCalendarDate()} = filters;
   const term = clean(query).toLowerCase();
   const scope = departmentScope(departments, departmentId);
   return records.filter(record =>
@@ -59,6 +82,8 @@ export function filterActivities(records, filters = {}, departments = []) {
     (!departmentId || scope.has(record.departmentId)) &&
     (!personId || record.personId === personId) &&
     (!status || record.status === status) &&
+    (!ownerId || (record.ownerId || record.personId) === ownerId) &&
+    (!deadline || taskDeadlineState(record,today) === deadline) &&
     (!categoryId || record.categoryId === categoryId) &&
     (!term || [record.title, record.details].some(value => clean(value).toLowerCase().includes(term)))
   );

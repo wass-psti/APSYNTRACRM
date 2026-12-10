@@ -1,4 +1,4 @@
-import {statuses,supervisorFor,searchPersonnel,teamMembers,departmentScope,filterActivities} from './activity-model.js';
+import {statuses,supervisorFor,searchPersonnel,teamMembers,departmentScope,filterActivities,taskDeadlineState,manilaCalendarDate} from './activity-model.js';
 import {matchesActivityDraft} from './activity-repository.js';
 
 // Task Traceability (formerly Daily Department Activity). Presentation only:
@@ -8,7 +8,8 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
 const option = (value,label,selected) => '<option value="'+esc(value)+'"'+(value===selected?' selected':'')+'>'+esc(label)+'</option>';
 const select = (name,label,rows,selected) => '<label>'+label+'<select name="'+name+'">'+rows.map(row=>option(row.id,row.name,selected)).join('')+'</select></label>';
 const nameOf = (rows,id) => rows.find(row=>row.id===id)?.name ?? 'Unavailable';
-const manilaDate = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const manilaDate = manilaCalendarDate;
+const deadlineRows = [{id:'overdue',name:'Overdue'},{id:'today',name:'Due today'},{id:'upcoming',name:'Upcoming'},{id:'completed',name:'Completed'},{id:'none',name:'No deadline'}];
 const emptyFields = () => ({title:'',details:'',status:'Pending',categoryId:''});
 const statusRows = statuses.map(name=>({id:name,name}));
 const statusKeys = {'Pending':'pending','In Progress':'progress','Completed':'completed'};
@@ -301,15 +302,17 @@ function scopePeople(directory,departmentId) {
   const scope=departmentScope(directory.departments,departmentId);
   return directory.people.filter(person=>scope.has(person.departmentId));
 }
-function taskEntry(row,people,departments,categories,disabled,{showPerson,locked}) {
+function taskEntry(row,people,departments,categories,disabled,{showPerson,locked,taskManagementEnabled,today}) {
   const sub=[showPerson?nameOf(people,row.personId):null,nameOf(departments,row.departmentId),row.date].filter(Boolean);
+  const taskMeta=taskManagementEnabled?'<p class="dda-details">Owner: '+esc(nameOf(people,row.ownerId||row.personId))+' · Deadline: '+esc(row.dueDate||'None')+' · '+esc(deadlineRows.find(item=>item.id===taskDeadlineState(row,today))?.name||'')+'</p>':'';
+  const history=taskManagementEnabled&&row.assignmentHistory?.length?'<details class="dda-details"><summary>Assignment history</summary>'+row.assignmentHistory.map(item=>'<p>'+esc(nameOf(people,item.fromOwnerId))+' → '+esc(nameOf(people,item.toOwnerId))+' · '+esc(item.recordedAt)+'</p>').join('')+'</details>':'';
   const statusControl='<label class="dda-quick-status-label"><span class="dda-sr">Status</span><select class="dda-quick-status" data-dda-quick-status data-id="'+esc(row.id)+'" data-status="'+esc(row.status)+'" aria-label="Change status of '+esc(row.title)+'"'+(disabled||locked?' disabled':'')+'>'+statusRows.map(item=>option(item.id,item.name,row.status)).join('')+'</select></label>';
   return '<article class="dda-entry" data-status="'+esc(row.status)+'"><div class="dda-entry-content"><div class="dda-entry-heading"><div><h3>'+esc(row.title)+'</h3><p>'+sub.map(esc).join(' · ')+'</p></div></div>'+
     '<div class="dda-record-meta"><span class="dda-status" data-status="'+esc(row.status)+'">'+esc(row.status)+'</span><span class="dda-entry-category">'+esc(row.categoryId?nameOf(categories,row.categoryId):'Uncategorized')+'</span></div>'+
-    (row.details?'<p class="dda-details">'+esc(row.details)+'</p>':'')+'</div>'+
+    taskMeta+history+(row.details?'<p class="dda-details">'+esc(row.details)+'</p>':'')+'</div>'+
     '<div class="dda-entry-actions">'+statusControl+'<button type="button" data-dda-action="edit" data-id="'+esc(row.id)+'"'+disabled+'>Edit</button><button type="button" class="dda-delete" data-dda-action="delete" data-id="'+esc(row.id)+'"'+disabled+'>Delete</button></div></article>';
 }
-function groupedTasks(snapshot,records,filters,editor,disabled,groupBy) {
+function groupedTasks(snapshot,records,filters,editor,disabled,groupBy,today) {
   const {directory,categories}=snapshot;
   const {departments,people}=directory;
   const lockedId=editor?.activityId||'';
@@ -317,7 +320,7 @@ function groupedTasks(snapshot,records,filters,editor,disabled,groupBy) {
     return '<div class="dda-register-list dda-board">'+statuses.map(status=>{
       const rows=records.filter(row=>row.status===status);
       return '<section class="dda-board-column" data-status="'+esc(status)+'"><header><span class="dda-status" data-status="'+esc(status)+'">'+esc(status)+'</span><span class="dda-count">'+rows.length+'</span></header>'+
-        (rows.length?rows.map(row=>taskEntry(row,people,departments,categories,disabled,{showPerson:true,locked:row.id===lockedId})).join(''):'<p class="dda-board-empty">No tasks</p>')+'</section>';
+        (rows.length?rows.map(row=>taskEntry(row,people,departments,categories,disabled,{showPerson:true,locked:row.id===lockedId,taskManagementEnabled:snapshot.taskManagementEnabled,today})).join(''):'<p class="dda-board-empty">No tasks</p>')+'</section>';
     }).join('')+'</div>';
   }
   const order=[];
@@ -336,12 +339,12 @@ function groupedTasks(snapshot,records,filters,editor,disabled,groupBy) {
     return '<section class="dda-person-group"><header class="dda-person-head"><span class="dda-avatar" aria-hidden="true">'+esc(initialsOf(person.name))+'</span><div class="dda-person-name"><strong>'+esc(person.name)+'</strong><p>'+meta.map(esc).join(' · ')+'</p></div>'+
       '<div class="dda-person-counts" aria-label="'+esc(person.name)+' task status counts">'+['pending','progress','completed'].map(key=>'<span class="is-'+key+'" title="'+key+'">'+counts[key]+'</span>').join('')+'</div>'+
       '<button type="button" class="dda-person-add" data-dda-action="new-task" data-person="'+esc(personId)+'"'+disabled+'>'+glyph('plus')+'<span>Add task</span></button></header>'+
-      rows.map(row=>taskEntry(row,people,departments,categories,disabled,{showPerson:false,locked:row.id===lockedId})).join('')+'</section>';
+      rows.map(row=>taskEntry(row,people,departments,categories,disabled,{showPerson:false,locked:row.id===lockedId,taskManagementEnabled:snapshot.taskManagementEnabled,today})).join('')+'</section>';
   }).join('')+'</div>';
 }
 // People in scope who have no task on the selected date: the traceability gap.
 function unreported(snapshot,records,filters,disabled) {
-  if(!filters.date||filters.personId||filters.status||filters.categoryId||String(filters.query||'').trim())return '';
+  if(!filters.date||filters.personId||filters.status||filters.categoryId||filters.ownerId||filters.deadline||String(filters.query||'').trim())return '';
   const reported=new Set(records.map(row=>row.personId));
   const missing=scopePeople(snapshot.directory,filters.departmentId).filter(person=>!reported.has(person.id));
   if(!missing.length)return '';
@@ -358,6 +361,10 @@ function composer(snapshot,filters,editor,fields,disabled,{error='',requiresRelo
     who=select('personId','Assigned to',choices,editor.personId)+'<label>Task date<input type="date" name="date" required value="'+esc(editor.date)+'"></label>';
   } else {
     who='<div class="dda-locked-scope"><span>Assigned to</span><strong>'+esc(nameOf(people,editor.personId))+'</strong><small>Owner and date stay fixed after a task is created.</small></div><div class="dda-locked-scope"><span>Task date</span><strong>'+esc(editor.date)+'</strong></div>';
+  }
+  if(snapshot.taskManagementEnabled){
+    who=who.replace('Assigned to','Reporting employee').replace('Owner and date stay fixed after a task is created.','Reporting employee and date stay fixed after a task is created.');
+    who+=select('ownerId','Task owner',any('Same as reporting employee',people),fields.ownerId||'')+'<label>Due date (optional)<input type="date" name="dueDate" value="'+esc(fields.dueDate||'')+'"></label>';
   }
   const alert=error?'<div class="dda-modal-alert" role="alert"><p>'+esc(error)+'</p>'+(requiresReload?'<button type="button" data-dda-action="refresh"'+(busy?' disabled':'')+'>Reload latest data</button>':'')+'</div>':'';
   // Rendered as a native modal dialog: it opens in the top layer above the task list.
@@ -382,7 +389,7 @@ export function renderActivityScreen({snapshot,records,filters,editor,fields,bus
   const selectedDepartment=departments.find(row=>row.id===filters.departmentId);
   const supervisor=selectedDepartment?people.find(person=>person.departmentId===selectedDepartment.id&&person.isHead):null;
   const scopeMeta=[plural(filterPeople.length,'employee'),selectedDepartment?.parentId?'Unit of '+nameOf(departments,selectedDepartment.parentId):null,supervisor?'Supervisor: '+supervisor.name:null].filter(Boolean);
-  const active=Boolean(filters.departmentId||filters.personId||filters.status||filters.categoryId||String(filters.query||'').trim());
+  const active=Boolean(filters.departmentId||filters.personId||filters.status||filters.categoryId||filters.ownerId||filters.deadline||String(filters.query||'').trim());
   // 1. Search: first and leftmost. 2. Departments. Everything else sits once in the toolbar.
   const search='<form class="dda-search" data-dda-form="search" role="search"><label class="dda-search-field">'+glyph('search')+'<span class="dda-sr">Search tasks</span><input type="search" name="query" value="'+esc(filters.query)+'" placeholder="Search tasks, details…" autocomplete="off"></label></form>';
   const side='<aside class="dda-side" data-dda-views="activities insights"'+viewVisibility(view,'activities insights')+'>'+search+departmentRail(snapshot,filters,busy)+'</aside>';
@@ -397,6 +404,7 @@ export function renderActivityScreen({snapshot,records,filters,editor,fields,bus
     '<div class="dda-toolbar-row">'+stats+'<div class="dda-toolbar-fields">'+
     '<label class="dda-inline-field"><span class="dda-sr">Employee</span><select name="personId" aria-label="Employee">'+any('All employees',filterPeople).map(row=>option(row.id,row.name,filters.personId)).join('')+'</select></label>'+
     '<label class="dda-inline-field"><span class="dda-sr">Category</span><select name="categoryId" aria-label="Category">'+any('All categories',categories).map(row=>option(row.id,row.name,filters.categoryId)).join('')+'</select></label>'+
+    (snapshot.taskManagementEnabled?'<label class="dda-inline-field"><span class="dda-sr">Task owner</span><select name="ownerId" aria-label="Task owner">'+any('All owners',people).map(row=>option(row.id,row.name,filters.ownerId||'')).join('')+'</select></label><label class="dda-inline-field"><span class="dda-sr">Deadline</span><select name="deadline" aria-label="Deadline">'+any('All deadlines',deadlineRows).map(row=>option(row.id,row.name,filters.deadline||'')).join('')+'</select></label>':'')+
     (active?'<button type="button" class="dda-link-button dda-clear-filters" data-dda-action="clear-filters"'+off+'>Clear filters</button>':'')+
     '</div></div></form>';
   const scopeBar='<div class="dda-scope" data-dda-views="activities insights"'+viewVisibility(view,'activities insights')+'><div class="dda-scope-text"><span class="dda-eyebrow">'+esc(friendlyDate(filters.date,today))+'</span><h2>'+esc(scopeName)+'</h2><p>'+scopeMeta.map(esc).join(' · ')+'</p></div>'+dateNav+'</div>';
@@ -408,7 +416,7 @@ export function renderActivityScreen({snapshot,records,filters,editor,fields,bus
     '<h3>No matching tasks.</h3><p>Create a task with <strong>New task</strong>'+(active?', or clear filters to broaden your results.':'.')+'</p>';
   const list = '<section class="dda-panel dda-records"><div class="dda-list-heading"><div class="dda-list-title"><h2>Tasks</h2><span class="dda-count">'+records.length+'</span></div><div class="dda-list-tools">'+groupToggle+quickRecord+'</div></div>'+
     (editor?composer(snapshot,filters,editor,fields,disabled,{error,requiresReload,busy}):'')+
-    (records.length?groupedTasks(snapshot,records,filters,editor,disabled,groupBy):'<div class="dda-empty dda-activity-empty"><span class="dda-empty-icon">'+glyph('activities')+'</span>'+emptyCopy+'</div>')+
+    (records.length?groupedTasks(snapshot,records,filters,editor,disabled,groupBy,today):'<div class="dda-empty dda-activity-empty"><span class="dda-empty-icon">'+glyph('activities')+'</span>'+emptyCopy+'</div>')+
     unreported(snapshot,records,filters,disabled)+'</section>';
   return '<section class="dda-app" data-view="'+esc(view)+'">'+top+messages+'<div class="dda-body">'+side+setupSide(snapshot,directoryFilters,organizationView,busy,viewVisibility(view,'organization'))+'<div class="dda-main">'+scopeBar+toolbar+
     '<div class="dda-layout" data-dda-views="activities"'+viewVisibility(view,'activities')+'>'+list+'</div>'+
@@ -420,7 +428,7 @@ export function renderActivityScreen({snapshot,records,filters,editor,fields,bus
 // The CRM host owns the controller and must call dispose on route exit.
 export function mountDailyDepartmentActivity(host,controller,{today=manilaDate(),confirmDelete=()=>window.confirm('Delete this task?')}={}) {
   let snapshot=null,editor=null,fields=emptyFields(),notice='',error='',busy=false,disposed=false;
-  let filters={date:today,departmentId:'',personId:'',status:'',categoryId:'',query:''};
+  let filters={date:today,departmentId:'',personId:'',status:'',categoryId:'',query:'',ownerId:'',deadline:'',today};
   let directoryFilters={query:'',departmentId:''};
   let view='activities',organizationView='personnel',groupBy='person',setupEditor=null;
   function switchOrganizationView(next) {
@@ -495,7 +503,7 @@ export function mountDailyDepartmentActivity(host,controller,{today=manilaDate()
   }
   function openEditor(scope,initial) {
     editor=scope;fields=initial;
-    try {const recovered=controller.recoverDraft(scope);if(recovered){fields=recovered;notice='Unsaved draft restored.';}}
+    try {const recovered=controller.recoverDraft(scope);if(recovered){fields={...initial,...recovered};notice='Unsaved draft restored.';}}
     catch {error='The local draft could not be recovered.';}
     paint();
     host.querySelector('form[data-dda-form="activity"] [name="title"]')?.focus();
@@ -514,7 +522,9 @@ export function mountDailyDepartmentActivity(host,controller,{today=manilaDate()
   }
   function readFields(form) {
     const data=Object.fromEntries(new FormData(form));
-    return {title:data.title??'',details:data.details??'',status:data.status??'Pending',categoryId:data.categoryId??''};
+    const values={title:data.title??'',details:data.details??'',status:data.status??'Pending',categoryId:data.categoryId??''};
+    if(snapshot.taskManagementEnabled){values.ownerId=data.ownerId||'';values.dueDate=data.dueDate||'';}
+    return values;
   }
   function captureDraft(form) {
     fields=readFields(form);
@@ -531,13 +541,13 @@ export function mountDailyDepartmentActivity(host,controller,{today=manilaDate()
     editor=next;
     let restored=null;
     try {restored=controller.recoverDraft(next);} catch {restored=null;}
-    if(restored&&!fields.title.trim()&&!fields.details.trim()){fields=restored;notice='Unsaved draft restored.';paint();return;}
+    if(restored&&!fields.title.trim()&&!fields.details.trim()){fields={...fields,...restored};notice='Unsaved draft restored.';paint();return;}
     try {controller.discardDraft(previous);controller.storeDraft(editor,fields);} catch {/* draft storage is best effort while composing */}
   }
   // Each control owns one filter; changes merge into the current filter state.
   function applyFilters(data) {
     const next={...filters};
-    for(const key of ['date','departmentId','personId','status','categoryId','query'])if(key in data)next[key]=String(data[key]??'');
+    for(const key of ['date','departmentId','personId','status','categoryId','query','ownerId','deadline'])if(key in data)next[key]=String(data[key]??'');
     if(next.personId&&!scopePeople(snapshot.directory,next.departmentId).some(person=>person.id===next.personId))next.personId='';
     filters=next;
     paint();
@@ -619,7 +629,7 @@ export function mountDailyDepartmentActivity(host,controller,{today=manilaDate()
     if(action==='setup-edit'&&snapshot&&['person','department','category'].includes(button.dataset.kind)){editor=null;setupEditor={kind:button.dataset.kind,id:button.dataset.id||''};error='';paint();host.querySelector('dialog[data-dda-modal] input:not([type=hidden]):not([readonly])')?.focus();return;}
     if(action==='clear-filters'){
       clearTimeout(searchTimer);
-      filters={...filters,departmentId:'',personId:'',status:'',categoryId:'',query:''};
+      filters={...filters,departmentId:'',personId:'',status:'',categoryId:'',query:'',ownerId:'',deadline:''};
       paint();return;
     }
     if(action==='refresh')void run(async()=>{notice='Tasks refreshed.';acceptLoaded(await controller.load());});
@@ -631,7 +641,7 @@ export function mountDailyDepartmentActivity(host,controller,{today=manilaDate()
     else if(action==='new-task')openNewTask(button.dataset.person||'');
     else if(action==='team'&&snapshot?.directory.departments.some(row=>row.id===button.dataset.id)){filters={...filters,departmentId:button.dataset.id,personId:''};paint();}
     else if(action==='open-tasks'&&snapshot?.directory.departments.some(row=>row.id===button.dataset.id)){filters={...filters,departmentId:button.dataset.id,personId:''};view='activities';paint();}
-    else if(action==='edit'&&record)openEditor({personId:record.personId,date:record.date,activityId:record.id},{title:record.title,details:record.details,status:record.status,categoryId:record.categoryId||''});
+    else if(action==='edit'&&record)openEditor({personId:record.personId,date:record.date,activityId:record.id},{title:record.title,details:record.details,status:record.status,categoryId:record.categoryId||'',...(snapshot.taskManagementEnabled?{ownerId:record.ownerId||'',dueDate:record.dueDate||''}:{})});
     else if(action==='close-editor')closeEditor();
     else if(action==='discard'&&editor){try{controller.discardDraft(editor);editor=null;fields=emptyFields();notice='Draft discarded.';}catch{error='Draft could not be discarded.';}paint();}
     else if(action==='delete'&&record&&confirmDelete(record))void run(async()=>{const result=await controller.remove(record.id);snapshot=result.snapshot;if(editor?.activityId===record.id){editor=null;fields=emptyFields();}notice='Task deleted.';});

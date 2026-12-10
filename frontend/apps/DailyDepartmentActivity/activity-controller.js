@@ -24,6 +24,7 @@ export function validateSnapshot(value, workspaceId) {
       directory.people.some(row => typeof row.name !== 'string' || !departmentIds.has(row.departmentId)) ||
       categories.some(row => typeof row.name !== 'string' || !row.name.trim()) ||
       records.some(row => !personIds.has(row.personId) || !departmentIds.has(row.departmentId) ||
+        (row.ownerId != null && !personIds.has(row.ownerId)) || (row.dueDate != null && !validDate(row.dueDate)) ||
         !validDate(row.date) || !statuses.includes(row.status) || typeof row.title !== 'string' ||
         typeof row.details !== 'string' || (row.categoryId != null && !categoryIds.has(row.categoryId)))) {
     throw new Error('Invalid DDA snapshot relationships');
@@ -103,6 +104,7 @@ export function createActivityController({repository, workspaceId, userId, draft
     return run(async () => {
       const {records, directory, categories} = current();
       const recordId = id || makeId();
+      if (!current().taskManagementEnabled && (Object.hasOwn(input,'ownerId') || Object.hasOwn(input,'dueDate'))) throw new Error('Task metadata service is not yet available.');
       const next = saveActivity(records, directory, categories, input, id, () => recordId);
       const record = next.find(item => item.id === recordId);
       return commit('save-activity', record, value => value.records.some(item =>

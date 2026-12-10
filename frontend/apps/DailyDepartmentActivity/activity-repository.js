@@ -6,7 +6,7 @@ const actions = ['save-activity','delete-activity','save-category','save-departm
 const text = value => String(value ?? '').trim();
 
 export function matchesActivityDraft(fields,record) {
-  return ['title','details','status','categoryId'].every(key=>text(fields?.[key])===text(record?.[key]));
+  return ['title','details','status','categoryId','ownerId','dueDate'].every(key=>text(fields?.[key])===text(record?.[key]));
 }
 
 // These RPC names are the proposed host contract. The SQL candidate remains

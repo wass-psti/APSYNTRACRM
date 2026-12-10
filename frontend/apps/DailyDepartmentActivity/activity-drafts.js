@@ -17,6 +17,12 @@ function normalizeDraft(input) {
     if (input[key] != null && typeof input[key] !== 'string') throw new Error('Invalid activity draft.');
     fields[key] = input[key] ?? '';
   }
+  for (const key of ['ownerId','dueDate']) {
+    if (Object.hasOwn(input,key)) {
+      if (input[key] != null && typeof input[key] !== 'string') throw new Error('Invalid activity draft.');
+      fields[key]=input[key] ?? '';
+    }
+  }
   return fields;
 }
 
