@@ -99,7 +99,7 @@ export function createOperationalSearchAdapters({auth,api,readPaseoManagement=re
   read:async(query,context={})=>{
    await signedScope(auth,api,context.userId,context.workspaceId);
    const token=await auth.token();
-   const result=await readPaseoManagement(token,{query:clean(query)});
+   const result=await readPaseoManagement(token,{query:clean(query).slice(0,120)});
    if(result?.status==='DENIED')return [];
    if(result?.status!=='VERIFIED'||!Array.isArray(result.reservations))
     throw new Error('Paseo reservation search is unavailable.');
