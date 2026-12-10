@@ -325,6 +325,138 @@ BEGIN
  RAISE NOTICE 'CP-TL-OPT-01 cursor validation PASS: exact keys, sort match, value type, UUID and sort-specific values';
 END $cursor_validation$;
 
+-- The assignment helper is intentionally not executable by ordinary
+-- authenticated callers. Verify this disposable fixture as the database owner,
+-- then exercise the actual repository query under the authenticated role.
+RESET ROLE;
+DO $shared_viewer_assignment_fixture$
+DECLARE
+ board uuid:='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88';
+ viewer uuid:='55555555-5555-4555-8555-555555555555';
+ viewer_email text:='qa-shared-viewer@example.test';
+BEGIN
+ IF EXISTS(
+  SELECT 1 FROM public.tradelink_documents d
+  WHERE d.board_id=board
+   AND (
+    d.created_by=viewer
+    OR viewer_email IN (
+     private.tl03_review_assignee(d.document_type,d.content,'primary'),
+     private.tl03_review_assignee(d.document_type,d.content,'secondary')
+    )
+   )
+ ) THEN
+  RAISE EXCEPTION 'Shared viewer unexpectedly created or received an assigned document';
+ END IF;
+END
+$shared_viewer_assignment_fixture$;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',true);
+SELECT set_config('request.jwt.claim.session_id','66666666-6666-4666-8666-666666666666',true);
+SELECT set_config('request.jwt.claim.email','qa-shared-viewer@example.test',true);
+
+-- A normal signed TradeLink User has workspace-wide read access even when
+-- none of the records were created by or assigned to that account.
+DO $shared_visibility$
+DECLARE
+ board uuid:='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88';
+ result jsonb;
+ next_page jsonb;
+ viewer_email text;
+BEGIN
+ IF private.tl03_can_view_documents(board) IS DISTINCT FROM TRUE
+  OR private.tl03_can_manage(board) IS DISTINCT FROM FALSE THEN
+  RAISE EXCEPTION 'Shared viewer must be a non-manager TradeLink User with no owned or assigned documents';
+ END IF;
+
+ viewer_email:=pg_catalog.lower(pg_catalog.current_setting('request.jwt.claim.email',true));
+ IF viewer_email IS DISTINCT FROM 'qa-shared-viewer@example.test' THEN
+  RAISE EXCEPTION 'Disposable shared viewer email claim was not set';
+ END IF;
+ result:=public.tl03_documents_query(
+  board,'','all','all','active','visible',
+  NULL,NULL,'documentNumber','asc',NULL,50
+ );
+ IF result->>'totalCount'<>'60'
+  OR pg_catalog.jsonb_array_length(result->'rows')<>50
+  OR result->>'hasMore'<>'true'
+  OR result->'rows'->0->>'documentNumber'<>'Q-OPT-001'
+  OR result->'rows'->49->>'documentNumber'<>'Q-OPT-050'
+  OR EXISTS(
+   SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') AS entries(value)
+   WHERE coalesce((value->>'createdByActor')::boolean,false)
+    OR value->>'assignedStage' IS NOT NULL
+  ) THEN
+  RAISE EXCEPTION 'Non-manager shared repository page did not return the full workspace document set: %',result;
+ END IF;
+
+ next_page:=public.tl03_documents_query(
+  board,'','all','all','active','visible',
+  NULL,NULL,'documentNumber','asc',result->'nextCursor',50
+ );
+ IF next_page->>'totalCount'<>'60'
+  OR pg_catalog.jsonb_array_length(next_page->'rows')<>10
+  OR next_page->>'hasMore'<>'false'
+  OR next_page->'rows'->0->>'documentNumber'<>'Q-OPT-051' THEN
+  RAISE EXCEPTION 'Non-manager shared repository cursor page was incomplete: %',next_page;
+ END IF;
+ IF (SELECT count(DISTINCT value->>'documentId') FROM
+      pg_catalog.jsonb_array_elements((result->'rows')||(next_page->'rows')) AS entries(value))<>60
+  OR EXISTS(SELECT 1 FROM pg_catalog.jsonb_array_elements((result->'rows')||(next_page->'rows')) AS entries(value)
+      WHERE value->>'documentId' IS DISTINCT FROM
+       ('00000000-0000-4000-8000-'||pg_catalog.lpad((pg_catalog.substr(value->>'documentNumber',7)::integer)::text,12,'0')))
+ THEN RAISE EXCEPTION 'Shared repository document ID parity failed'; END IF;
+ RAISE NOTICE 'CP-TL-SHARED-VISIBILITY-02: 60/60 exact document IDs across two pages for non-manager';
+END
+$shared_visibility$;
+
+-- Preserve the existing manager-only hidden-document behavior. Ordinary users
+-- can still see all active visible records but not records explicitly hidden
+-- by a manager, even when requesting visibilityMode=all.
+RESET ROLE;
+UPDATE public.tradelink_documents
+SET hidden_at=timestamptz '2026-11-04 00:00:00+00'
+WHERE board_id='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88'::uuid
+ AND document_number='Q-OPT-060';
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',true);
+SELECT set_config('request.jwt.claim.session_id','66666666-6666-4666-8666-666666666666',true);
+
+DO $hidden_visibility$
+DECLARE
+ board uuid:='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88';
+ result jsonb;
+BEGIN
+ result:=public.tl03_documents_query(
+  board,'','all','all','active','all',
+  NULL,NULL,'documentNumber','desc',NULL,50
+ );
+ IF result->>'totalCount'<>'59'
+  OR EXISTS(
+   SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') AS entries(value)
+   WHERE value->>'documentNumber'='Q-OPT-060'
+  ) THEN
+  RAISE EXCEPTION 'Ordinary shared viewer received a manager-hidden document: %',result;
+ END IF;
+
+ PERFORM set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+ PERFORM set_config('request.jwt.claim.session_id','11111111-1111-4111-8111-111111111111',true);
+ result:=public.tl03_documents_query(
+  board,'','all','all','active','all',
+  NULL,NULL,'documentNumber','desc',NULL,50
+ );
+ IF result->>'totalCount'<>'60'
+  OR NOT EXISTS(
+   SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') AS entries(value)
+   WHERE value->>'documentNumber'='Q-OPT-060'
+  ) THEN
+  RAISE EXCEPTION 'Manager hidden-document visibility changed unexpectedly: %',result;
+ END IF;
+END
+$hidden_visibility$;
+
 DO $compatibility$
 DECLARE
  old_page_present boolean;
