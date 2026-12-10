@@ -1342,14 +1342,22 @@ export function NativePortal({
     void perform(async () => {
       setDetailLoading(true);
       try {
-        const value = await repository.loadThread(notification.threadId);
+        let value = await repository.loadThread(notification.threadId);
         if (!active()) return;
+        if (notification.isUnread) {
+          await mutate(
+            "mark-read",
+            { notificationId: notification.id },
+            value.thread,
+            { keepPage: true },
+          );
+          if (!active()) return;
+          value = await repository.loadThread(notification.threadId);
+          if (!active()) return;
+        }
         setDetail(value);
         setPage("detail");
         setFocusTarget(notificationTarget(notification));
-        if (notification.isUnread) {
-          await mutate("mark-read", { notificationId: notification.id }, value.thread);
-        }
       } finally {
         if (active()) setDetailLoading(false);
       }
