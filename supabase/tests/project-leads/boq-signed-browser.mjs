@@ -352,7 +352,7 @@ try{
  await editor.getByLabel("Requested currency",{exact:true}).selectOption("USD");
  await editor.getByLabel("RFQ notes",{exact:true}).fill("Browser RFQ");
  for(const width of [390,768,1440]){await rfqPage.setViewportSize({width,height:844});assert.ok(await rw.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"RFQ editor overflow "+width);}
- await editor.getByRole("button",{name:"Create RFQs",exact:true}).click();
+ await editor.getByRole("button",{name:"Create RFQs",exact:true}).evaluate(button=>{button.click();button.click();});
  await rw.getByText("2 RFQ draft(s) saved.",{exact:true}).waitFor();
  const rfqList=await rpc(admin,"project_leads_rfq_v1",{p_workspace_id:workspace,p_lead_id:leadId});
  assert.equal(rfqList.status,200);assert.equal(rfqList.data.count,2);
@@ -380,12 +380,39 @@ try{
  secondPage.once("dialog",dialog=>dialog.accept());
  await otherDetail.getByRole("button",{name:"Cancel RFQ",exact:true}).click();
  await otherDetail.getByText("CANCELLED · Revision 4",{exact:true}).waitFor();
+ // The first signed session still holds the previous revision. A stale mutation must fail.
+ rfqPage.once("dialog",dialog=>dialog.accept());
+ await detail.getByRole("button",{name:"Cancel RFQ",exact:true}).click();
+ await rw.getByRole("alert").filter({hasText:"RFQ version or lifecycle changed"}).waitFor();
+ await detail.getByRole("button",{name:"Refresh RFQ detail",exact:true}).click();
+ await detail.getByText("CANCELLED · Revision 4",{exact:true}).waitFor();
  await rfqPage.reload();await rfqPage.waitForFunction(()=>window.plBoqFixtureReady===true);await rfqPage.evaluate(a=>window.plBoqFixture.open(a),admin);
  await rfqPage.getByRole("button",{name:"Supplier RFQs",exact:true}).click();await rfqPage.getByRole("button",{name:first.rfqNo,exact:true}).click();
  await detail.getByText("CANCELLED · Revision 4",{exact:true}).waitFor();
  assert.equal(await detail.getByText("Draft saved",{exact:true}).count(),2);
  assert.equal(await detail.getByRole("region",{name:"RFQ source items"}).getByRole("row").count(),2);
  for(const width of [390,768,1440]){await rfqPage.setViewportSize({width,height:844});assert.ok(await rw.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"RFQ detail overflow "+width);}
+ // Simulate a lost response after the real transaction commits; reconcile by reloading.
+ await detail.getByRole("button",{name:"Back to RFQs",exact:true}).click();
+ await rw.getByRole("button",{name:"New RFQ",exact:true}).click();
+ await editor.getByLabel("RFQ lead",{exact:true}).selectOption(leadId);
+ await editor.getByLabel("Signed supplier",{exact:true}).check();
+ await editor.getByRole("checkbox",{name:/^Local ·/}).check();
+ await editor.getByLabel("RFQ notes",{exact:true}).fill("Lost response fixture");
+ let lost=0;
+ await rfqPage.route("**/rpc/project_leads_rfq_write_v1",async route=>{
+  if(route.request().method()!=="POST")return route.continue();
+  const response=await route.fetch();assert.equal(response.status(),200);lost++;await route.abort();
+ });
+ await editor.getByRole("button",{name:"Create RFQs",exact:true}).click();
+ await editor.getByText(/Save not confirmed/).waitFor();
+ assert.equal(await editor.getByRole("button",{name:"Create RFQs",exact:true}).isDisabled(),true);
+ await rfqPage.unroute("**/rpc/project_leads_rfq_write_v1");
+ await editor.getByRole("button",{name:"Close RFQ editor",exact:true}).click();
+ await rw.getByText("3 RFQs",{exact:true}).waitFor();
+ assert.equal(lost,1);
+ const recovered=await rpc(admin,"project_leads_rfq_v1",{p_workspace_id:workspace,p_lead_id:leadId});
+ assert.equal(recovered.data.count,3);
  assert.equal(psql(fingerprintSql),rfqBefore);
  assert.equal((await rpc(engineer,"project_leads_rfq_v1",{p_workspace_id:workspace})).status,403);
  await rfqPage.close();await secondPage.close();
