@@ -6,9 +6,9 @@ import {renderFuelTrackNewRequest} from './fueltrack-v3-new-request.js?v=cp-ft-n
 import {WORK_MANAGEMENT_BOARD_IDS} from './workspace-application-ownership.js';
 import {FUELTRACK_V3_APPLICATION_ROUTE,fuelTrackApplicationHref} from './fueltrack-v3-application-route.js';
 export {FUELTRACK_V3_APPLICATION_ROUTE} from './fueltrack-v3-application-route.js';
-import {renderFuelTrackApprovals} from './fueltrack-v3-approvals.js?v=cp-ft-approvals-context-02-20261127';
-import {renderFuelTrackLightFuels,renderFuelTrackRefuelingDialog} from './fueltrack-v3-lightfuels.js';
-import {renderFuelTrackActivity} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127';
+import {renderFuelTrackApprovals,fuelTrackApprovalModel} from './fueltrack-v3-approvals.js?v=cp-ft-approvals-context-02-20261127';
+import {renderFuelTrackLightFuels,renderFuelTrackRefuelingDialog,fuelTrackLightFuelsModel} from './fueltrack-v3-lightfuels.js';
+import {renderFuelTrackActivity,fuelTrackActivityModel} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127';
 import {renderFuelTrackSignedDashboardRich,renderFuelTrackSignedRequestsRich,renderFuelTrackSignedAnalyticsRich,fuelTrackSignedAnalyticsModel,modelFuelTrackSignedRequests} from './fueltrack-v3-signed-views.js?v=cp-ft-all-requests-redesign-02-20261126';
 import {fuelTrackAnalyticsModel} from './fueltrack-v3-analytics.js';
 import {verifyFuelTrackBackendSnapshot,projectFuelTrackApprovals,projectFuelTrackLightFuels,renderFuelTrackSignedDashboard,renderFuelTrackSignedRequests,renderFuelTrackSignedAnalytics} from './fueltrack-v3-backend-projections.js';
@@ -263,6 +263,11 @@ export function fuelTrackV3ApplicationView({
   enabled:!!signed,busy:backend?.busy===true,message:backend?.message||'',
   receiptHref:signed?.role==='Admin'?fuelTrackHref('lightfuels'):null
  }:null;
+ const approvalsModel=view==='approvals'?fuelTrackApprovalModel({snapshot:approvals,boardId:detail.board.id,workspaceId:detail.board.workspace_id}):null;
+ const lightFuelsModel=view==='lightfuels'?fuelTrackLightFuelsModel({snapshot:light,boardId:detail.board.id,workspaceId:detail.board.workspace_id}):null;
+ const activityModel=view==='activity'?fuelTrackActivityModel({snapshot:activity?.snapshot,boardId:activity?.boardId,workspaceId:activity?.workspaceId,filters:activity?.filters}):null;
+ const approvalActionsEnabled=!!approvalsModel&&signed?.role==='Admin'&&!backend?.busy;
+ const lightFuelsActionsEnabled=!!lightFuelsModel&&signed?.role==='Admin'&&!backend?.busy;
  const screen={
   available:true,section:view,actorName:String(actorName||'Member'),modeLabel,
   backendBusy:backend?.busy===true,
@@ -270,6 +275,10 @@ export function fuelTrackV3ApplicationView({
   tabs,contentHtml,
   dashboardModel:model,signedSnapshot:signed,boardAnalyticsModel,signedAnalyticsModel,
   signedRequestsModel,newRequestModel,
+  approvalsModel,approvalActionsEnabled,lightFuelsModel,lightFuelsActionsEnabled,
+  receiptLink:backend?.receiptLink||null,refuelingDialog:backend?.refuelingDialog||null,
+  activityModel,activityBusy:activity?.busy===true,
+  activityError:typeof activity?.error==='string'?activity.error:'',
   analyticsView,analyticsRange,analyticsMetric,
   backendError:typeof backend?.error==='string'?backend.error:''
  };

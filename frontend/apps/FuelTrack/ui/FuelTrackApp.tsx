@@ -4,6 +4,9 @@ import { FuelTrackDashboard } from "./components/FuelTrackDashboard";
 import { FuelTrackAnalytics } from "./components/FuelTrackAnalytics";
 import { FuelTrackRequests } from "./components/FuelTrackRequests";
 import { FuelTrackNewRequest } from "./components/FuelTrackNewRequest";
+import { FuelTrackApprovals } from "./components/FuelTrackApprovals";
+import { FuelTrackLightFuels } from "./components/FuelTrackLightFuels";
+import { FuelTrackActivity } from "./components/FuelTrackActivity";
 import "./styles.css";
 
 type Props = {
@@ -93,14 +96,25 @@ function FuelTrackSectionContent({ screen }: { screen: FuelTrackReactScreen }) {
   if (screen.section === "new-request") {
     return <FuelTrackNewRequest model={screen.newRequestModel ?? null} />;
   }
-
+  if (screen.section === "approvals") {
+    return <FuelTrackApprovals model={screen.approvalsModel ?? null} actionEnabled={screen.approvalActionsEnabled === true} />;
+  }
+  if (screen.section === "lightfuels") {
+    return <FuelTrackLightFuels model={screen.lightFuelsModel ?? null}
+      actionEnabled={screen.lightFuelsActionsEnabled === true}
+      receiptLink={screen.receiptLink ?? null} dialog={screen.refuelingDialog ?? null}
+      busy={screen.backendBusy} />;
+  }
+  if (screen.section === "activity") {
+    return <FuelTrackActivity model={screen.activityModel ?? null}
+      busy={screen.activityBusy === true} error={screen.activityError ?? ""} />;
+  }
   return <div dangerouslySetInnerHTML={{ __html: screen.contentHtml }} />;
 }
 
 /**
- * React owns Dashboard, Analytics, All Requests and New Fuel Request.
- * Remaining operational sections stay on their compatibility renderer until
- * their own migration milestones are completed.
+ * React owns all seven FuelTrack+ workspaces. Legacy markup remains only as
+ * the host's mount-failure compatibility fallback.
  */
 export function FuelTrackApp({ screen, onReady }: Props) {
   useLayoutEffect(() => {
@@ -115,9 +129,8 @@ export function FuelTrackApp({ screen, onReady }: Props) {
     );
   }
 
-  const nativeSection = ["dashboard", "analytics", "requests", "new-request"].includes(screen.section);
-  const showBackendError = screen.backendError && screen.section !== "new-request" &&
-    ["dashboard", "analytics", "requests"].includes(screen.section);
+  const nativeSection = ["dashboard", "analytics", "requests", "new-request", "approvals", "lightfuels", "activity"].includes(screen.section);
+  const showBackendError = screen.backendError && screen.section !== "new-request";
 
   return (
     <div className="ft3-react-host" data-fueltrack-react-root="">

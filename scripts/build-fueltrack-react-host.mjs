@@ -47,6 +47,11 @@ assert.match(bundle, /ft3-analytics-v2/);
 assert.match(bundle, /ft3-request-workspace/);
 assert.match(bundle, /ft3-new-request-form/);
 assert.match(bundle, /ft3-mode-/);
+assert.match(bundle, /ft3-approval-card/);
+assert.match(bundle, /ft3-light-card/);
+assert.match(bundle, /ft3-activity-command/);
+assert.match(bundle, /ft3-activity-hour-bars/);
+assert.match(bundle, /data-ft3-receipt/);
 assert.match(bundle, /data-fueltrack-react-root/);
 assert.doesNotMatch(
   bundle,
@@ -59,6 +64,8 @@ assert.doesNotMatch(
   "The production bundle must not contain unresolved React imports.",
 );
 assert.match(stylesheet, /ft3-react-host/);
+assert.match(stylesheet, /ft3-react-app/);
+assert.match(stylesheet, /ft3-activity-layout/);
 
 console.log(
   JSON.stringify({

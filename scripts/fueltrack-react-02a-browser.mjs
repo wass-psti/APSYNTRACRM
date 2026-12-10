@@ -1,0 +1,42 @@
+#!/usr/bin/env node
+/** CP-FT-REACT-02A — seven-section React and responsive browser acceptance. */
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {createServer} from "node:http";
+import {resolve} from "node:path";
+import {chromium} from "playwright";
+import {FUELTRACK_REACT_HOST_MARKUP} from "../frontend/fueltrack-react-host.js";
+import {FUELTRACK_V3_ID,fuelTrackV3ApplicationView} from "../frontend/fueltrack-v3-application.js";
+const root=process.cwd(),userId="a1208d7e-8d27-4f77-947a-9c6fcd742ed0",workspaceId="11111111-1111-4111-8111-111111111111";
+const ids=["55555555-5555-4555-8555-555555555551","55555555-5555-4555-8555-555555555552","55555555-5555-4555-8555-555555555553","55555555-5555-4555-8555-555555555554"];
+const detail={board:{id:FUELTRACK_V3_ID,name:"FuelTrack+ v3",status:"active",workspace_id:workspaceId,description:"[APSYNTRA:MODULE:fueltrack:v1] React browser acceptance."},items:[],columns:[],values:[]};
+const rows=[
+ {id:ids[0],kind:"vehicle",revision:1,state:"submitted",requestor_name:"Approval Requestor",created_at:"2026-12-10T09:00:00Z",details:{plate:"G42 80H",purpose:"Site delivery",owner:"Vehicle Owner",origin:"Cebu City",destination:"Mandaue",odometer:12000,distance:18.5}},
+ {id:ids[1],kind:"vehicle",revision:2,state:"approved",requestor_name:"Fuel Attendant",created_at:"2026-12-10T09:10:00Z",details:{plate:"G42 80H",purpose:"Site delivery"}},
+ {id:ids[2],kind:"container",revision:3,state:"refueling_done",requestor_name:"Container Requestor",created_at:"2026-12-10T09:20:00Z",details:{containerCount:3,responsiblePerson:"Fuel Attendant"}},
+ {id:ids[3],kind:"vehicle",revision:4,state:"completed",requestor_name:"Completed Requestor",created_at:"2026-12-10T09:30:00Z",completed_at:"2026-12-10T10:00:00Z",details:{plate:"G42 80H"}}
+];
+const snapshot={status:"VERIFIED_READ",boardId:FUELTRACK_V3_ID,workspaceId,role:"Admin",rows,summary:{total:4,submitted:1,approved:1,rejected:0,refuelingDone:1,completed:1,totalAmount:1200,totalLiters:25,approvedToday:2,rejectedToday:0,decisionsToday:2,pendingCount:1,activeQueue:2,completedToday:1,overdueCount:0}};
+const activity={snapshot:{status:"VERIFIED_READ",boardId:FUELTRACK_V3_ID,workspaceId,events:[{event_id:"event-02a-1",event_type:"request_approved",occurred_at:"2026-12-10T10:00:00Z",actor_name:"Fuel Manager",title:"Request approved",message:"Vehicle G42 80H",request_id:ids[1]}]},boardId:FUELTRACK_V3_ID,workspaceId,filters:{query:"",type:"all",expandedId:null},busy:false,error:""};
+function makeScreen(section){return fuelTrackV3ApplicationView({detail,section,actorName:"React browser acceptance",backend:{snapshot,busy:false,refuelingDialog:section==="lightfuels"?{id:ids[2],stage:"details"}:null},activity});}
+const generated=resolve(root,"frontend/apps/FuelTrack/ui/generated");
+const bundle=readFileSync(resolve(generated,"fueltrack-react-host.js")),reactCss=readFileSync(resolve(generated,"fueltrack-react-host.css")),adapter=readFileSync(resolve(root,"frontend/fueltrack-react-host.js"),"utf8"),appCss=readFileSync(resolve(root,"frontend/apsyntra-styles.bundle.css"));
+const html="<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><link rel=\"stylesheet\" href=\"/application.css\"></head><body><main id=\"app\">"+FUELTRACK_REACT_HOST_MARKUP+"</main><script type=\"module\" src=\"/bootstrap.js\"></script></body></html>";
+const server=createServer((req,res)=>{const path=new URL(req.url||"/","http://127.0.0.1").pathname;if(path==="/"){res.writeHead(200,{"content-type":"text/html; charset=utf-8"});res.end(html);return;}if(path==="/bootstrap.js"){res.writeHead(200,{"content-type":"text/javascript; charset=utf-8"});res.end('import {syncFuelTrackReact} from "/fueltrack-react-adapter.js";window.syncFuelTrackReact=syncFuelTrackReact;');return;}const assets={"/fueltrack-react-adapter.js":[adapter,"text/javascript; charset=utf-8"],"/apps/FuelTrack/ui/generated/fueltrack-react-host.js":[bundle,"text/javascript; charset=utf-8"],"/apps/FuelTrack/ui/generated/fueltrack-react-host.css":[reactCss,"text/css; charset=utf-8"],"/application.css":[appCss,"text/css; charset=utf-8"]};const asset=assets[path];if(!asset){res.writeHead(404);res.end("Not found");return;}res.writeHead(200,{"content-type":asset[1]});res.end(asset[0]);});
+await new Promise(resolveListen=>server.listen(0,"127.0.0.1",resolveListen));
+const address=server.address();assert.ok(address&&typeof address==="object");const origin="http://127.0.0.1:"+address.port,browserInstance=await chromium.launch({headless:true}),pageErrors=[],consoleErrors=[];let checks=0,page;
+async function mount(section){const screen=makeScreen(section);const ready=await page.evaluate(async({nextScreen,nextUserId,nextWorkspaceId})=>{const container=document.querySelector("[data-fueltrack-react-mount]"),auth={isSignedIn:true,userId:nextUserId};if(!window.__ft02aActions){window.__ft02aActions=[];document.querySelector("#app")?.addEventListener("click",event=>{const target=event.target?.closest?.("[data-action]");if(target)window.__ft02aActions.push(target.getAttribute("data-action"));});}return window.syncFuelTrackReact({container,auth,userId:nextUserId,workspaceId:nextWorkspaceId,html:"<section>FuelTrack fallback</section>",screen:nextScreen});},{nextScreen:screen,nextUserId:userId,nextWorkspaceId:workspaceId});assert.equal(ready,true,section+" React root must mount");assert.equal(await page.locator('[data-fueltrack-renderer="react"]').count(),1,section+" must render natively");assert.equal(await page.locator(".ft3-app-tab").count(),7,"all seven navigation entries remain available");checks+=3;}
+async function responsive(section){for(const width of [1440,768,390,360]){await page.setViewportSize({width,height:900});const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth);assert.equal(overflow,false,section+" overflows at "+width+"px");checks++;}}
+try{
+ page=await browserInstance.newPage({viewport:{width:1440,height:900}});page.on("pageerror",e=>pageErrors.push(e.message));page.on("console",m=>{if(m.type()==="error")consoleErrors.push(m.text());});
+ await page.goto(origin);await page.waitForFunction(()=>typeof window.syncFuelTrackReact==="function");
+ for(const section of ["dashboard","analytics","requests","new-request","approvals","lightfuels","activity"]){
+  await mount(section);
+  if(section==="approvals"){assert.equal(await page.locator('[data-action="ft3-approve"]').count(),1);assert.equal(await page.locator('[data-action="ft3-reject"]').count(),1);await page.locator('[data-action="ft3-approve"]').first().click();assert.ok(await page.evaluate(()=>window.__ft02aActions.includes("ft3-approve")));checks+=3;}
+  if(section==="lightfuels"){assert.equal(await page.locator('[data-action="ft3-mark-refueled"]').count(),1);assert.equal(await page.locator('[data-action="ft3-open-receipt"]').count(),1);assert.equal(await page.locator("#ft3-refuel-details-form").count(),1);assert.equal(await page.locator('[data-ft3-receipt="'+ids[2]+'"]').count(),1);await page.locator('[data-action="ft3-mark-refueled"]').first().click();assert.ok(await page.evaluate(()=>window.__ft02aActions.includes("ft3-mark-refueled")));checks+=5;}
+  if(section==="activity"){assert.equal(await page.locator("#ft3-activity-search").count(),1);assert.equal(await page.locator('[data-action="ft3-activity-filter"]').count(),5);assert.equal(await page.locator('[data-action="ft3-activity-expand"]').count(),1);assert.equal(await page.locator('[data-action="ft3-activity-export"]').count(),1);await page.locator('[data-action="ft3-activity-filter"][data-type="approved"]').click();assert.ok(await page.evaluate(()=>window.__ft02aActions.includes("ft3-activity-filter")));checks+=5;}
+  await responsive(section);
+ }
+ assert.deepEqual(pageErrors,[],"no browser page errors");assert.deepEqual(consoleErrors,[],"no browser console errors");checks+=2;
+ console.log(JSON.stringify({acceptance:"CP-FT-REACT-02A",result:"PASS",checks,sections:7,viewportWidths:[1440,768,390,360],productionRecordsCreated:0,pageErrors,consoleErrors}));
+}finally{await browserInstance.close();await new Promise((resolveClose,rejectClose)=>server.close(error=>error?rejectClose(error):resolveClose()));}
