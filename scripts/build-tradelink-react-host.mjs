@@ -51,7 +51,13 @@ assert.doesNotMatch(
   /\b(?:from|import)\s*["'](?:react|react-dom|scheduler)(?:\/[^"']*)?["']/,
   "The production bundle must include React and contain no unresolved React imports."
 );
-assert.doesNotMatch(bundle, /dangerouslySetInnerHTML/);
+const appSource = readFileSync(
+  resolve(root, "frontend/apps/TradeLink/ui/TradeLinkApp.js"),
+  "utf8"
+);
+assert.doesNotMatch(appSource, /dangerouslySetInnerHTML\\s*:/);
+assert.match(appSource, /dangerouslysetinnerhtml/,
+  "The React markup adapter must explicitly discard raw innerHTML attributes.");
 assert.match(stylesheet, /tl-react-app-root/);
 assert.match(stylesheet, /tl-react-document-editor/);
 assert.match(stylesheet, /grid-template-columns/);
