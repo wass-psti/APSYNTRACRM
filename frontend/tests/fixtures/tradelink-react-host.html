@@ -100,7 +100,7 @@
             </div>
           </section>
           ${includeUnsafeMarkup
-            ? '<script data-test-injected>window.__tlUnsafe = true<\\/script><a id="unsafe-link" href="javascript:window.__tlUnsafe=true">Unsafe</a>'
+            ? '<script data-test-injected>window.__tlUnsafe = true<\/script><a id="unsafe-link" href="javascript:window.__tlUnsafe=true">Unsafe</a>'
             : ''}
         </div>
       `;
@@ -116,12 +116,15 @@
       }
     });
 
-    window.__tlReady = sync({
+    window.__tlReady = false;
+    void sync({
       container,
       html: markup({ includeUnsafeMarkup: true }),
       screen: "drafts:document-1:1",
       userId: "test-user",
       workspaceId: "test-workspace"
+    }).then(ready => {
+      window.__tlReady = ready;
     });
   </script>
 </body>
