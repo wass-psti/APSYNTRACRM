@@ -231,7 +231,7 @@ BEGIN
  ELSIF op='tax' THEN
   IF f-ARRAY['currencyCode','clientId','name','ratePct','effectiveFrom']<>'{}'::jsonb OR EXISTS(SELECT 1 FROM jsonb_each(f) x WHERE jsonb_typeof(x.value) NOT IN ('string','null')) THEN RAISE EXCEPTION 'Invalid tax fields' USING ERRCODE='22023'; END IF;
   rule_code:=upper(btrim(f->>'currencyCode'));rule_client:=nullif(f->>'clientId','')::uuid;rule_name:=btrim(f->>'name');
-  IF rule_name IS NULL OR length(rule_name) NOT BETWEEN 1 AND 120 OR coalesce(f->>'ratePct','')!~'^\d{1,3}(\.\d{1,4})? OR coalesce(f->>'effectiveFrom','')!~'^\d{4}-\d{2}-\d{2} THEN RAISE EXCEPTION 'Enter a tax name, rate and ISO effective date' USING ERRCODE='22023'; END IF;
+  IF rule_name IS NULL OR length(rule_name) NOT BETWEEN 1 AND 120 OR coalesce(f->>'ratePct','') !~ '^\d{1,3}(\.\d{1,4})?$' OR coalesce(f->>'effectiveFrom','') !~ '^\d{4}-\d{2}-\d{2}$' THEN RAISE EXCEPTION 'Enter a tax name, rate and ISO effective date' USING ERRCODE='22023'; END IF;
   rule_rate:=(f->>'ratePct')::numeric;rule_date:=(f->>'effectiveFrom')::date;
   IF rule_rate NOT BETWEEN 0 AND 100 OR NOT EXISTS(SELECT 1 FROM project_leads.currencies x WHERE x.code=rule_code AND "isActive" AND "archivedAt" IS NULL) OR (rule_client IS NOT NULL AND NOT EXISTS(SELECT 1 FROM project_leads.clients WHERE id=rule_client AND "archivedAt" IS NULL)) THEN RAISE EXCEPTION 'Invalid tax rule currency, client or rate' USING ERRCODE='22023'; END IF;
   rule_key:='quote:'||rule_code||':'||coalesce(rule_client::text,'default')||':'||rule_date::text;
@@ -242,8 +242,8 @@ BEGIN
  ELSE
   IF f-ARRAY['approvalThreshold','marginFloorPct','followUpDays']<>'{}'::jsonb OR jsonb_typeof(f->'marginFloorPct') IS DISTINCT FROM 'string' OR jsonb_typeof(f->'followUpDays') IS DISTINCT FROM 'array' OR (f ? 'approvalThreshold' AND jsonb_typeof(f->'approvalThreshold') NOT IN ('null','string')) THEN RAISE EXCEPTION 'Invalid quote policy fields' USING ERRCODE='22023'; END IF;
   threshold_text:=nullif(btrim(f->>'approvalThreshold'),'');margin_text:=btrim(f->>'marginFloorPct');
-  IF (threshold_text IS NOT NULL AND threshold_text!~'^\d{1,18}(\.\d{1,4})?) OR margin_text!~'^\d{1,3}(\.\d{1,4})? OR margin_text::numeric>100 OR jsonb_array_length(f->'followUpDays')>12 THEN RAISE EXCEPTION 'Invalid quote policy values' USING ERRCODE='22023'; END IF;
-  IF EXISTS(SELECT 1 FROM jsonb_array_elements(f->'followUpDays') x WHERE jsonb_typeof(x)<>'number' OR x#>>'{}'!~'^\d{1,3}) THEN RAISE EXCEPTION 'Use whole follow-up days' USING ERRCODE='22023'; END IF;
+  IF (threshold_text IS NOT NULL AND threshold_text !~ '^\d{1,18}(\.\d{1,4})?$') OR margin_text !~ '^\d{1,3}(\.\d{1,4})?$' OR margin_text::numeric>100 OR jsonb_array_length(f->'followUpDays')>12 THEN RAISE EXCEPTION 'Invalid quote policy values' USING ERRCODE='22023'; END IF;
+  IF EXISTS(SELECT 1 FROM jsonb_array_elements(f->'followUpDays') x WHERE jsonb_typeof(x)<>'number' OR (x#>>'{}') !~ '^\d{1,3}$') THEN RAISE EXCEPTION 'Use whole follow-up days' USING ERRCODE='22023'; END IF;
   IF EXISTS(SELECT 1 FROM jsonb_array_elements(f->'followUpDays') x WHERE (x#>>'{}')::integer NOT BETWEEN 1 AND 365) OR (SELECT count(DISTINCT x) FROM jsonb_array_elements(f->'followUpDays') x)<>jsonb_array_length(f->'followUpDays') THEN RAISE EXCEPTION 'Use distinct follow-up days from 1 to 365' USING ERRCODE='22023'; END IF;
   SELECT coalesce(jsonb_agg((x#>>'{}')::integer ORDER BY (x#>>'{}')::integer),'[]'::jsonb) INTO days FROM jsonb_array_elements(f->'followUpDays') x;
   policy:=jsonb_build_object('approvalThreshold',threshold_text,'marginFloorPct',margin_text,'followUpDays',days);

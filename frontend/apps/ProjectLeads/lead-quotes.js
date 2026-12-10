@@ -44,6 +44,19 @@ export function quoteFields(record){
  const s=record?.customerSnapshot;if(!s)return {...emptyQuoteFields};
  return Object.fromEntries(Object.keys(emptyQuoteFields).map(key=>[key,s[key]??emptyQuoteFields[key]]));
 }
+export function quoteSnapshotFields(record){
+ const s=record.customerSnapshot;
+ return Object.fromEntries(Object.keys(emptyQuoteFields).map(key=>[key,s[key]??(key==="showNotes"?false:null)]));
+}
+export function equalDecimal(a,b){
+ if(!decimal(a)||!decimal(b))return false;
+ const normalized=v=>{
+  const negative=v.startsWith("-"),[whole,fraction=""]=v.replace(/^-/,"").split(".");
+  const w=whole.replace(/^0+(?=\d)/,""),f=fraction.replace(/0+$/,"");
+  return (negative&&(w!=="0"||f)?"-":"")+w+(f?"."+f:"");
+ };
+ return normalized(a)===normalized(b);
+}
 export function quoteReference(row){return row.quoteNo+"-R"+row.revision;}
 export function buildQuotePdfDefinition(record){
  const s=customerQuote(record.customerSnapshot),reference=quoteReference(record);

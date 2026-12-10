@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {customerQuote,buildQuotePdfDefinition,quoteFields,validateQuotes} from "../apps/ProjectLeads/lead-quotes.js";
+import {customerQuote,buildQuotePdfDefinition,quoteFields,validateQuotes,equalDecimal,quoteSnapshotFields} from "../apps/ProjectLeads/lead-quotes.js";
 const id="87000000-0000-4000-8000-000000000002",line="87100000-0000-4000-8000-000000000001";
 const snapshot={schemaVersion:1,leadName:"Fixture",clientName:"Customer",clientAddress:"Address",letterheadName:"Company",currencyCode:"PHP",minorUnit:2,taxRate:"12",taxName:"VAT",validityDate:"2026-12-31",showNotes:false,lines:[{boqLineId:line,position:1,description:"Item",quantity:"2",unit:"pc",note:"INTERNAL_ONLY",unitCost:"SECRET_COST",sellingUnitPrice:"135",lineTotal:"270.00"}],totals:{subtotal:"270.00",taxTotal:"32.40",grandTotal:"302.40",costTotal:"SECRET_COST"},fxSnapshot:"SECRET_FX"};
 test("customer snapshot and document are explicit allowlists",()=>{
@@ -20,3 +20,5 @@ test("ordinary quote projection rejects commercial fields",()=>{
  assert.equal(validateQuotes(result,id,null,0,25),result);
  assert.throws(()=>validateQuotes({...result,items:[{...row,costTotal:"200"}]},id,null,0,25));
 });
+
+test('exact decimal comparison and original null terms',()=>{assert.equal(equalDecimal('12345678901234.0001','12345678901234.0002'),false);assert.equal(equalDecimal('001.2000','1.2'),true);assert.equal(quoteSnapshotFields({customerSnapshot:{...snapshot,paymentTerms:null}}).paymentTerms,null);});

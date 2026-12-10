@@ -1,5 +1,5 @@
 import {createElement as h,useEffect,useRef,useState} from "react";
-import {customerQuote,quoteFields,quoteReference,createQuotePdf} from "./lead-quotes.js";
+import {customerQuote,quoteFields,quoteSnapshotFields,equalDecimal,quoteReference,createQuotePdf} from "./lead-quotes.js";
 import {QuoteConfiguration} from "./QuoteConfiguration.js";
 const button=(name,onClick,disabled=false)=>h("button",{type:"button",disabled,onClick},name);
 const field=(label,value,change,props={})=>h("label",{className:"pl-detail-field"},h("span",null,label),h(props.multiline?"textarea":"input",{...props,multiline:undefined,"aria-label":label,value,onChange:e=>change(e.target.value)}));
@@ -44,8 +44,8 @@ export function LeadQuotesWorkspace({repository,leadId,actor,onBusy,onSnapshot})
  function exportDraft(row){void run(async()=>{
   const latest=await repository.quotes({leadId,quoteId:row.id,limit:1});const record=latest.items[0];
   if(record.version!==row.version||record.sentAt||record.status!=="DRAFT")throw Error("Quotation revision changed. Refresh before exporting.");
-  const p=await repository.previewQuote(leadId,latest.lead.version,quoteFields(record));
-  if(!p.ready||JSON.stringify(customerQuote(p.customerSnapshot))!==JSON.stringify(customerQuote(record.customerSnapshot))||Number(p.commercial.costTotal)!==Number(record.costTotal)||Number(p.commercial.markupPct)!==Number(record.markupPct))throw Error("BOQ, client or pricing changed. Refresh the draft before exporting.");
+  const p=await repository.previewQuote(leadId,latest.lead.version,quoteSnapshotFields(record));
+  if(!p.ready||JSON.stringify(customerQuote(p.customerSnapshot))!==JSON.stringify(customerQuote(record.customerSnapshot))||!["costTotal","marginTotal","marginPct","markupPct"].every(key=>equalDecimal(p.commercial[key],record[key])))throw Error("BOQ, client or pricing changed. Refresh the draft before exporting.");
   const blob=await createQuotePdf(record);if(mounted.current){download(blob,quoteReference(record).replace(/[^A-Za-z0-9_-]/g,"-")+".pdf");setNotice("Draft PDF downloaded.");}
  });}
  return h("section",{className:"pl-detail-panel pl-collaboration","aria-label":"Quotes workspace"},
