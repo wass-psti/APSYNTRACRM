@@ -1,4 +1,5 @@
 /* CP-FT-REACT-02A — unified native React FuelTrack+ UI. */
+#fueltrack-react-host .ft3-react-host{min-width:0}
 #fueltrack-react-host .ft3-react-app{--ft3-ink:#1f2d3d;--ft3-muted:#69798b;--ft3-border:#e2e8f0;--ft3-surface:#fff;--ft3-subtle:#f6f8fb;--ft3-accent:#167d8d;color:var(--ft3-ink);background:var(--ft3-subtle);border:1px solid var(--ft3-border);border-radius:22px;box-shadow:0 18px 48px #16273a14;overflow:hidden;font-size:14px;line-height:1.5}
 #fueltrack-react-host .ft3-react-app *{box-sizing:border-box}
 #fueltrack-react-host .ft3-react-app button,#fueltrack-react-host .ft3-react-app input,#fueltrack-react-host .ft3-react-app select,#fueltrack-react-host .ft3-react-app textarea{font:inherit}
