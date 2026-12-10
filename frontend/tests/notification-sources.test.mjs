@@ -1,0 +1,251 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createNotificationSources } from "../notification-sources.js";
+import { WORK_MANAGEMENT_WORKSPACE_ID } from "../workspace-identity.js";
+
+const USER = "11111111-1111-4111-8111-111111111111";
+const OTHER_WORKSPACE = "22222222-2222-4222-8222-222222222222";
+const ORDER_ID = "33333333-3333-4333-8333-333333333333";
+const ORDER_NOTIFICATION_ID = "44444444-4444-4444-8444-444444444444";
+const THREAD_ID = "55555555-5555-4555-8555-555555555555";
+const INTRACOM_NOTIFICATION_ID = "66666666-6666-4666-8666-666666666666";
+const CONVERSATION_ID = "77777777-7777-4777-8777-777777777777";
+const FM1_NOTIFICATION_ID = "88888888-8888-4888-8888-888888888888";
+const TICKET_ID = "99999999-9999-4999-8999-999999999999";
+const AT = "2026-12-10T10:00:00.000Z";
+
+function fixture({ workspaceId = WORK_MANAGEMENT_WORKSPACE_ID } = {}) {
+  const calls = [];
+  const auth = { isSignedIn: true, userId: USER, accessToken: "signed-token" };
+  const api = {
+    async rpc(name, args) {
+      calls.push({ name, args });
+      if (name === "chatroom_list_conversations_v1") {
+        return {
+          workspaceId,
+          conversations: [{
+            id: CONVERSATION_ID,
+            displayName: "Operations Team",
+            lastSequence: 9,
+            lastMessageAt: AT,
+            unreadCount: 3,
+          }],
+        };
+      }
+      if (name === "chatroom_mark_read_v1") {
+        return { workspaceId, conversationId: args.p_conversation_id, sequence: args.p_sequence };
+      }
+      throw new Error("Unexpected RPC: " + name);
+    },
+  };
+  const orderIntakeClient = {
+    async notifications() {
+      return {
+        rows: [{
+          id: ORDER_NOTIFICATION_ID,
+          order_id: ORDER_ID,
+          po_number: "PO-2026-001",
+          status: "Approved",
+          message: "Purchase order approved",
+          created_at: AT,
+          read_at: null,
+          record_kind: "native",
+        }],
+        hasMore: false,
+      };
+    },
+    async markNotificationRead(id) {
+      calls.push({ name: "order-intake-read", id });
+      return { id, readAt: AT };
+    },
+  };
+  const intracomRepository = {
+    async loadNotifications() {
+      return {
+        notifications: [{
+          id: INTRACOM_NOTIFICATION_ID,
+          kind: "mention",
+          eventKind: "reply",
+          threadId: THREAD_ID,
+          threadReference: "IC-2026-001",
+          threadTitle: "Cebu Operations",
+          actor: { displayName: "Alex" },
+          eventVersion: 3,
+          createdAt: AT,
+          readAt: null,
+          isUnread: true,
+        }],
+        unreadCount: 2,
+        totalCount: 4,
+        hasMore: false,
+        nextCursor: null,
+      };
+    },
+    async loadThread(id) {
+      assert.equal(id, THREAD_ID);
+      return { thread: { id, version: 4 } };
+    },
+    async submit(command) {
+      calls.push({ name: "intracom-submit", command });
+      return { requestId: command.requestId, threadId: command.threadId, version: 4 };
+    },
+  };
+  const fm1Client = {
+    async notificationInbox(id, options) {
+      assert.equal(id, workspaceId);
+      assert.deepEqual(options, { limit: 50, offset: 0 });
+      return {
+        items: [{
+          id: FM1_NOTIFICATION_ID,
+          ticket_id: TICKET_ID,
+          event_type: "AssignmentChanged",
+          title: "Ticket assigned",
+          message: "FM1-2026-000001 · Assigned to you",
+          created_at: AT,
+          read_at: null,
+          ticket_number: "FM1-2026-000001",
+          subject: "Pump station outage",
+        }],
+        unread_total: 4,
+      };
+    },
+    async markNotificationRead(id, notificationId) {
+      calls.push({ name: "fm1-read", workspaceId: id, notificationId });
+      return { notification: { id: notificationId, read_at: AT } };
+    },
+  };
+
+  const sources = createNotificationSources({
+    auth,
+    api,
+    workspaceId,
+    orderIntakeClient,
+    intracomRepository,
+    fm1Client,
+  });
+
+  return { auth, api, calls, sources, orderIntakeClient, intracomRepository, fm1Client };
+}
+
+test("loads all five existing signed notification sources without changing their semantics", async () => {
+  const f = fixture();
+  const model = {
+    total: 2,
+    items: [{
+      id: "OT-001",
+      kind: "ot",
+      name: "Jamie Employee",
+      minutes: 60,
+      at: AT,
+      view: "ot",
+    }],
+  };
+
+  const result = await f.sources.loadAll({ timeTrackerModel: model });
+
+  assert.deepEqual(
+    result.sources.map((source) => source.source),
+    ["timetracker", "order-intake", "intracom", "chatroom", "fm1"],
+  );
+  assert.equal(result.items.length, 5);
+  assert.equal(result.unreadCount, 10);
+  assert.equal(result.pendingCount, 2);
+  assert.equal(result.failedSources.length, 0);
+
+  const timeTracker = result.items.find((item) => item.source === "timetracker");
+  assert.equal(timeTracker.requiresAction, true);
+  assert.equal(timeTracker.isUnread, false);
+
+  const order = result.items.find((item) => item.source === "order-intake");
+  assert.equal(order.isUnread, true);
+  assert.match(order.href, /order-intake\/all-orders\/record/);
+
+  const intracom = result.items.find((item) => item.source === "intracom");
+  assert.equal(intracom.metadata.threadId, THREAD_ID);
+  assert.equal(intracom.isUnread, true);
+  assert.match(intracom.href, /notificationId=66666666/);
+  assert.match(intracom.href, /eventVersion=3/);
+  assert.match(intracom.href, /unread=true/);
+
+  const chatroom = result.items.find((item) => item.source === "chatroom");
+  assert.equal(chatroom.metadata.lastSequence, 9);
+  assert.equal(chatroom.metadata.unreadCount, 3);
+
+  const fm1 = result.items.find((item) => item.source === "fm1");
+  assert.equal(fm1.metadata.ticketId, TICKET_ID);
+  assert.equal(fm1.isUnread, true);
+  assert.equal(fm1.href, "#/fm1/ticket/" + TICKET_ID);
+});
+
+test("routes read acknowledgements through the owning application's existing API", async () => {
+  const f = fixture();
+  const result = await f.sources.loadAll({
+    timeTrackerModel: {
+      total: 1,
+      items: [{
+        id: "OT-002",
+        kind: "ot",
+        name: "Jamie Employee",
+        minutes: 30,
+        at: AT,
+        view: "ot",
+      }],
+    },
+  });
+  const find = (source) => result.items.find((item) => item.source === source);
+
+  await f.sources.markRead(find("order-intake"));
+  await f.sources.markRead(find("intracom"));
+  await f.sources.markRead(find("chatroom"));
+  await f.sources.markRead(find("fm1"));
+
+  const order = f.calls.find((call) => call.name === "order-intake-read");
+  assert.equal(order.id, ORDER_NOTIFICATION_ID);
+
+  const intracom = f.calls.find((call) => call.name === "intracom-submit").command;
+  assert.equal(intracom.threadId, THREAD_ID);
+  assert.equal(intracom.expectedVersion, 4);
+  assert.equal(intracom.action, "mark-read");
+  assert.equal(intracom.record.notificationId, INTRACOM_NOTIFICATION_ID);
+
+  const chatroom = f.calls.find((call) => call.name === "chatroom_mark_read_v1");
+  assert.equal(chatroom.args.p_sequence, 9);
+
+  const fm1 = f.calls.find((call) => call.name === "fm1-read");
+  assert.equal(fm1.notificationId, FM1_NOTIFICATION_ID);
+
+  await assert.rejects(
+    f.sources.markRead(find("timetracker")),
+    /do not have an unread state/,
+  );
+});
+
+test("one unavailable source does not suppress the other notification sources", async () => {
+  const f = fixture();
+  f.orderIntakeClient.notifications = async () => {
+    throw new Error("Order Intake read temporarily unavailable");
+  };
+
+  const result = await f.sources.loadAll();
+
+  assert.deepEqual(result.failedSources, ["order-intake"]);
+  assert.equal(result.sources.find((source) => source.source === "order-intake").status, "error");
+  assert.ok(result.items.some((item) => item.source === "fm1"));
+  assert.ok(result.items.some((item) => item.source === "chatroom"));
+});
+
+test("INTRACOM and Chatroom are skipped outside the Work Management workspace", async () => {
+  const f = fixture({ workspaceId: OTHER_WORKSPACE });
+  const result = await f.sources.loadAll();
+
+  assert.equal(result.sources.find((source) => source.source === "intracom").items.length, 0);
+  assert.equal(result.sources.find((source) => source.source === "chatroom").items.length, 0);
+  assert.equal(f.calls.some((call) => call.name === "chatroom_list_conversations_v1"), false);
+});
+
+test("a changed signed identity prevents returning cross-session notification data", async () => {
+  const f = fixture();
+  f.auth.userId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+
+  await assert.rejects(f.sources.loadAll(), /signed CRM session changed/i);
+});
