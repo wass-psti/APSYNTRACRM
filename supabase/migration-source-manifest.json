@@ -3199,6 +3199,34 @@
       "file": "20261210080000_cp_tt_shift_ot_pay_policy.sql",
       "bytes": 29332,
       "sha256": "39b4487a683b1dec0b485a942aa75e9b4de539edd597e41d7a97cb0dbe2336ca"
+    },
+    {
+      "version": "20261210090213",
+      "name": "cp_pl_pde_rfq_act_02_core",
+      "file": "20261210090213_cp_pl_pde_rfq_act_02_core.sql",
+      "bytes": 13013,
+      "sha256": "b609ed4310e1079b0448f01e95acd8b23680fb291ef4c8c9262aade086232ae5"
+    },
+    {
+      "version": "20261210090242",
+      "name": "cp_pl_pde_rfq_act_02_reply",
+      "file": "20261210090242_cp_pl_pde_rfq_act_02_reply.sql",
+      "bytes": 7052,
+      "sha256": "963d69dbcdd5bd62aa22ab8ce67384c9b7798aa71811c99f68cf72b0d6dc75de"
+    },
+    {
+      "version": "20261210090247",
+      "name": "cp_pl_pde_rfq_act_02_finalize",
+      "file": "20261210090247_cp_pl_pde_rfq_act_02_finalize.sql",
+      "bytes": 3462,
+      "sha256": "49ae0cb69183409826ccefdb78364531a8801dc9b62395c3da731c30d400d76a"
+    },
+    {
+      "version": "20261210090253",
+      "name": "cp_pl_pde_rfq_act_02_compare",
+      "file": "20261210090253_cp_pl_pde_rfq_act_02_compare.sql",
+      "bytes": 7286,
+      "sha256": "c0fc834a8d06509192b7a23d8547e1cffd0f55d68ac8fd8c9b6a8247c0384b18"
     }
   ],
   "applied_only": [
