@@ -1,0 +1,170 @@
+.tl-react-app-root {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.tl-react-app-root > .aps-tradelink-app {
+  width: 100%;
+  min-width: 0;
+}
+
+.tl-react-document-editor,
+.tl-react-quotation-editor {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.tl-react-quotation-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.tl-react-quotation-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > .tl-reference-form-section,
+.tl-react-quotation-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > #tl-section-terms {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  padding: 18px;
+  border: 1px solid var(--tl-ref-line, #e4e7ec);
+  border-radius: 14px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.tl-react-quotation-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > #tl-section-document,
+.tl-react-quotation-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > #tl-section-client {
+  grid-column: span 1;
+}
+
+.tl-react-quotation-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > #tl-section-items {
+  box-sizing: border-box;
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: 18px;
+  border: 1px solid var(--tl-ref-line, #e4e7ec);
+  border-radius: 14px;
+}
+
+.tl-react-quotation-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > #tl-section-totals {
+  box-sizing: border-box;
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--tl-ref-line, #e4e7ec);
+  border-radius: 14px;
+  background: transparent;
+}
+
+.tl-react-quotation-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > #tl-section-notes {
+  grid-column: 1;
+}
+
+.tl-react-quotation-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > #tl-section-terms {
+  grid-column: 2;
+  align-self: stretch;
+}
+
+.tl-react-quotation-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > #tl-section-approval {
+  box-sizing: border-box;
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: 18px;
+  border: 1px solid var(--tl-ref-line, #e4e7ec);
+  border-radius: 14px;
+  background: transparent;
+}
+
+.tl-react-quotation-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > .tl-draft-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+.tl-react-quotation-editor .tl-reference-document-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tl-react-quotation-editor .tl-reference-form-section h4 {
+  margin-bottom: 16px;
+}
+
+.tl-react-quotation-editor .tl-reference-items {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .tl-react-quotation-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tl-react-quotation-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-document,
+  .tl-react-quotation-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-client,
+  .tl-react-quotation-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-items,
+  .tl-react-quotation-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-totals,
+  .tl-react-quotation-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-notes,
+  .tl-react-quotation-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-terms,
+  .tl-react-quotation-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-approval,
+  .tl-react-quotation-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > .tl-draft-actions {
+    grid-column: 1;
+  }
+}
+
+@media (max-width: 600px) {
+  .tl-react-quotation-editor .tl-reference-editor-content {
+    padding: 14px;
+  }
+
+  .tl-react-quotation-editor .tl-reference-document-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tl-react-quotation-editor .tl-reference-client .tl-draft-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tl-react-quotation-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > .tl-reference-form-section,
+  .tl-react-quotation-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-items,
+  .tl-react-quotation-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-totals,
+  .tl-react-quotation-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-terms,
+  .tl-react-quotation-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-approval {
+    padding: 14px;
+  }
+}
