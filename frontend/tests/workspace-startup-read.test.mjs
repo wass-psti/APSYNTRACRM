@@ -258,9 +258,10 @@ test('optional signed-browser acceptance tools do not require Playwright during 
 test('initial account role guard defers both shell rendering and route initialization',async()=>{
  const app=readFileSync('frontend/app.js','utf8');
  const renderStart=app.indexOf('function render(){');
- const pendingRender=app.indexOf('if(initialAccountRoleReadPending){root.innerHTML=sharedApplicationLoading();return;}',renderStart);
+ const pendingStart=app.indexOf('if(initialAccountRoleReadPending){',renderStart);
+ const pendingRender=app.indexOf('root.innerHTML=sharedApplicationLoading();return;',pendingStart);
  const nextShell=app.indexOf('if(applicationRouteRead){shell(',renderStart);
- assert.ok(renderStart>=0&&pendingRender>renderStart&&nextShell>pendingRender);
+ assert.ok(renderStart>=0&&pendingStart>renderStart&&pendingRender>pendingStart&&nextShell>pendingRender);
  const routeStart=app.indexOf('async function onRoute(){');
  const noContext=app.indexOf('if(!state.context)return;',routeStart);
  const pendingRoute=app.indexOf('if(initialAccountRoleReadPending)return;',noContext);
