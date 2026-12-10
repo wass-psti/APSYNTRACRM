@@ -2758,21 +2758,31 @@ try {
   );
   await p.getByRole("button", { name: "New Thread", exact: true }).click();
   await p
-    .getByLabel("Title", { exact: true })
-    .fill("Blocked while receipt session invalid");
-  await p
-    .getByLabel("Description", { exact: true })
-    .fill("This command must not be sent.");
-  await p.getByRole("button", { name: "Publish thread" }).click();
-  await p
-    .locator(".ic-form-error")
-    .filter({ hasText: "A previous submission is awaiting confirmation" })
+    .locator(".ic-portal__notice")
+    .filter({
+      hasText: "A previous submission is still being checked. Select Refresh to retry.",
+    })
     .waitFor();
   assert.equal(
-    (await s.listThreads({ query: "Blocked while receipt session invalid" }))
-      .items.length,
+    await p.getByLabel("Title", { exact: true }).count(),
     0,
-    "A session error must preserve the mutation guard.",
+    "An unresolved receipt must keep navigation on the feed.",
+  );
+  assert.equal(
+    await p.evaluate(
+      ({ workspaceId, userId, requestId }) =>
+        localStorage.getItem(
+          "intracom.pending-command:" +
+            workspaceId +
+            ":" +
+            userId +
+            ":" +
+            requestId,
+        ),
+      { workspaceId: w, userId: sales.id, requestId: pendingReceiptId },
+    ),
+    "1",
+    "A session error must preserve the unresolved command receipt.",
   );
   receiptLookupFailureCode = null;
   await p.getByRole("button", { name: "Refresh", exact: true }).click();
@@ -2788,6 +2798,8 @@ try {
       ) === null,
     { workspaceId: w, userId: sales.id, requestId: pendingReceiptId },
   );
+  await p.getByRole("button", { name: "New Thread", exact: true }).click();
+  await p.getByLabel("Title", { exact: true }).waitFor();
   await p
     .getByLabel("Title", { exact: true })
     .fill("Receipt recovery resumes commands");
