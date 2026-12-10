@@ -116,7 +116,8 @@
       }
     });
 
-    window.__tlReady = false;
+    window.__tlReady = null;
+    window.__tlError = "";
     void sync({
       container,
       html: markup({ includeUnsafeMarkup: true }),
@@ -125,6 +126,10 @@
       workspaceId: "test-workspace"
     }).then(ready => {
       window.__tlReady = ready;
+      if (!ready) window.__tlError = "TradeLink React host returned false.";
+    }).catch(error => {
+      window.__tlError = error.message;
+      window.__tlReady = false;
     });
   </script>
 </body>
