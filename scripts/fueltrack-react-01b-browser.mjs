@@ -178,7 +178,6 @@ const html = "<!doctype html>\n"
   + "<html lang=\"en\"><head><meta charset=\"utf-8\">"
   + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
   + "<link rel=\"stylesheet\" href=\"/application.css\">"
-  + "<link rel=\"stylesheet\" href=\"/fueltrack-react.css\">"
   + "</head><body><main id=\"app\">" + FUELTRACK_REACT_HOST_MARKUP + "</main>"
   + "<script type=\"module\" src=\"/bootstrap.js\"></script></body></html>";
 
