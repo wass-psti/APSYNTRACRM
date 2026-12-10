@@ -2,6 +2,7 @@
  * No local persistence, fabricated records, second login, or write bypass.
  */
 import {ApiError} from './session.js';
+import {USE_TIME_NOW_BUTTON_MARKUP} from './tradelink/use-time-now-button-markup.js?v=cp-tl-use-time-ui-01-20261210';
 import {reviewStageAvailable,savedReviewRow} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210';
 import {TRADELINK_MAX_ITEMS} from './tradelink/limits.js';
 import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEMENT_SINGLE_POLICY,tradeLinkGmApprovalPreview} from './tradelink/approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
@@ -698,6 +699,11 @@ function referencePersonField(label,name,value,people,placeholder,{required=fals
    people.map(person=>'<option value="'+escape(person)+'"'+(person===current?' selected':'')+'>'+escape(person)+'</option>').join('')+
   '</select></div>';
 }
+// React-authored static presentation; signed native event delegation remains authoritative.
+function renderUseTimeNowButton(attributes){
+ return USE_TIME_NOW_BUTTON_MARKUP.replace('data-tl-use-time-props=""',()=>attributes);
+}
+
 /** Review controls are enabled only for the saved document's assigned account.
  * The timestamp itself is always returned by the signed server operation. */
 function referenceAssignedPdfStage(field,value,label,stage,{
@@ -719,7 +725,7 @@ function referenceAssignedPdfStage(field,value,label,stage,{
   '<div class="tl-reference-approval-timestamp">'+
   '<input id="tl-pdf-time-'+escape(field)+'" disabled value="'+escape(shown)+'" placeholder="'+
    (reviewedAt?'':documentSaved&&!reviewRow?.approvalPolicy?'Review state unavailable':'Not yet validated')+'" aria-label="'+escape(label)+' timestamp">'+
-  '<button type="button" '+(canRecord?'':'disabled aria-disabled="true"')+
+  renderUseTimeNowButton((canRecord?'':'disabled aria-disabled="true"')+
    ' data-tl-pdf-time-control data-tl-review-stage="'+escape(stage)+'" '+
    'data-action="tradelink-document-review-stage" data-stage="'+escape(stage)+'" '+
    'data-id="'+escape(documentId)+'"'+
@@ -727,7 +733,7 @@ function referenceAssignedPdfStage(field,value,label,stage,{
     reviewedAt?'This review is already recorded':
     reviewBlocked?'Save or discard local changes before validating the saved revision.':
     'Only the assigned account can validate a saved For Approval document')+'"'+
-   (account?'':' hidden')+'>Use Time Now</button></div>'+
+   (account?'':' hidden'))+'</div>'+
   '<small>'+(reviewedAt?'Signed validation recorded by the assigned account.':
    'The server records the signed account and actual validation time.')+'</small>'+
   '</div>';
@@ -2044,9 +2050,9 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
           '>Save status</button>');
         }
         if(reviewerStage){
-         actions.push('<button type="button" class="primary" data-action="tradelink-document-review-stage" '+
+         actions.push(renderUseTimeNowButton('class="primary" data-action="tradelink-document-review-stage" '+
           'data-id="'+escape(row.documentId)+'" data-stage="'+escape(stage)+'"'+
-          (view.busy?' disabled':'')+'>Use Time Now</button>');
+          (view.busy?' disabled':'')));
         }
         return actions.join(' ');
        })()+
