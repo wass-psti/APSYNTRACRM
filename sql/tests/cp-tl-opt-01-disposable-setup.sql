@@ -7,6 +7,7 @@ ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS email text;
 
 -- Match the current production repository columns and retained sort indexes.
 ALTER TABLE public.tradelink_documents ADD COLUMN IF NOT EXISTS hidden_at timestamptz;
+ALTER TABLE public.tradelink_documents ADD COLUMN IF NOT EXISTS hidden_by uuid REFERENCES auth.users(id);
 ALTER TABLE public.tradelink_documents ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
 CREATE INDEX IF NOT EXISTS tl03_document_created
  ON public.tradelink_documents(board_id,created_at DESC,id DESC);

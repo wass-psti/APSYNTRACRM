@@ -416,7 +416,8 @@ $shared_visibility$;
 -- by a manager, even when requesting visibilityMode=all.
 RESET ROLE;
 UPDATE public.tradelink_documents
-SET hidden_at=timestamptz '2026-11-04 00:00:00+00'
+SET hidden_at=timestamptz '2026-11-04 00:00:00+00',
+    hidden_by='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid
 WHERE board_id='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88'::uuid
  AND document_number='Q-OPT-060';
 
