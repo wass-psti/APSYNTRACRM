@@ -253,6 +253,7 @@ test("native React owns Requests and New Request without HTML injection", () => 
     "utf8",
   );
   const host = readFileSync("frontend/app.js", "utf8");
+  const application = readFileSync("frontend/fueltrack-v3-application.js", "utf8");
   const nativeBrowser = readFileSync(
     "scripts/fueltrack-v3-native-browser-acceptance.mjs",
     "utf8",
@@ -305,10 +306,10 @@ test("native React owns Requests and New Request without HTML injection", () => 
 
   assert.match(form, /data-action="ft3-retry-backend"/);
   assert.match(host, /boardRequestsModel:/);
-  assert.match(host, /signedRequestsModel:/);
-  assert.match(host, /newRequestModel:/);
   assert.match(host, /onRequestFilterChange:/);
-  assert.match(host, /fuelTrackSignedRequestsModel/);
+  assert.match(application, /signedRequestsModel/);
+  assert.match(application, /newRequestModel/);
+  assert.match(application, /modelFuelTrackSignedRequests/);
   for (const action of [
     "ft3-request-status",
     "ft3-request-period",
