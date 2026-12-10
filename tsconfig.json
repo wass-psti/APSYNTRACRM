@@ -1,7 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
@@ -14,6 +18,14 @@
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["frontend/react/**/*.ts", "frontend/apps/Chatroom/ui/**/*.ts"],
-  "exclude": ["node_modules", "dist"]
+  "include": [
+    "frontend/react/**/*.ts",
+    "frontend/apps/Chatroom/ui/**/*.ts",
+    "frontend/apps/FuelTrack/ui/**/*.ts",
+    "frontend/apps/FuelTrack/ui/**/*.tsx"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist"
+  ]
 }
