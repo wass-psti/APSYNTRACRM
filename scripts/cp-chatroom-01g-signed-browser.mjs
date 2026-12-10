@@ -39,11 +39,20 @@ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const origin="http://127.0.0.1:"+server.address().port;
 const browsers=[];
 async function signup(){
-  const response=await fetch(apiUrl.origin+"/auth/v1/signup",{method:"POST",headers:{apikey:apiKey,"Content-Type":"application/json"},body:JSON.stringify({email:randomUUID()+"@example.test",password:"Disposable-"+randomUUID()+"!aA9"})});
+  const email=randomUUID()+"@example.test",password="Disposable-"+randomUUID()+"!aA9";
+  const response=await fetch(apiUrl.origin+"/auth/v1/signup",{method:"POST",headers:{apikey:apiKey,"Content-Type":"application/json"},body:JSON.stringify({email,password})});
   assert.ok(response.ok,"Disposable signup HTTP "+response.status);
   const session=await response.json();
   assert.ok(session.access_token && session.user?.id,"Genuine signed session required");
-  return {userId:session.user.id,token:session.access_token};
+  return {userId:session.user.id,token:session.access_token,email,password};
+}
+async function anotherSession(account){
+  const response=await fetch(apiUrl.origin+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:apiKey,"Content-Type":"application/json"},body:JSON.stringify({email:account.email,password:account.password})});
+  assert.ok(response.ok,"Disposable second sign-in failed");
+  const session=await response.json();
+  assert.equal(session.user?.id,account.userId);
+  assert.ok(session.access_token && session.access_token!==account.token);
+  return {userId:account.userId,token:session.access_token};
 }
 async function browser(session,otherUser){
   const instance=await chromium.launch({args:["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--autoplay-policy=document-user-activation-required"]});
@@ -84,7 +93,7 @@ async function browser(session,otherUser){
     const realtime={subscribePrivateTopic(topic,callback,scope){return sync.subscribePrivateTopic(topic,event=>{hints.push(event.kind);callback(event);},scope);}};
     const mount=mountChatroomReactHost(document.querySelector("#host"),{auth,api,userId:session.userId,workspaceId,realtime});
     window.qa={sync,peers,tracks,hints,sockets,mount,api,rpcNames};
-  },{base:apiUrl.origin,key:apiKey,session,workspaceId,otherUser});
+  },{base:apiUrl.origin,key:apiKey,session:{userId:session.userId,token:session.token},workspaceId,otherUser});
   await page.waitForFunction(()=>window.qa.sync.chatroomJoin?.joined===true,null,{timeout:20000});
   return page;
 }
@@ -144,6 +153,7 @@ try{
     await pa.waitForFunction(()=>window.qa.rpcNames.includes("chatroom_list_mentions_v1"));
     assert.equal(await pa.getByRole("listbox",{name:"Mention a participant"}).count(),0);
     assert.equal(await pa.evaluate(()=>window.qa.rpcNames.filter(n=>n==="chatroom_send_message_v2").length),0);
+    assert.equal(await pa.getByRole("tab",{name:"@ Mentions",exact:true}).count(),0);
     console.log("CP_CHATROOM_02A2_INACTIVE_PASS legacy backend");
   }
   await mentionInput.fill("Disposable retirement text");
@@ -209,6 +219,66 @@ try{
     const result=await pa.evaluate(({workspaceId,id})=>window.qa.api.rpc("chatroom_list_messages_v1",{p_workspace_id:workspaceId,p_conversation_id:id}),{workspaceId,id:group.id});
     assert.deepEqual(result.messages.at(-1).mentions.map(m=>m.userId),[b.userId,c.userId]);
     console.log("CP_CHATROOM_02A2_GROUP_PASS duplicate names, distinct signed UUIDs, media caption playback");
+    const groupButton=pb.locator(".chatroom-conversation-row").filter({hasText:"Disposable mention group"});
+    await groupButton.locator(".chatroom-mention-count").getByText("@1",{exact:true}).waitFor({timeout:20000});
+    // Ordinary read receipts must not consume personal mention state.
+    await groupButton.locator(".chatroom-unread-count").waitFor({state:"hidden"});
+    await pb.getByRole("tab",{name:"@ Mentions",exact:true}).click();
+    await groupButton.waitFor();
+    await pb.getByRole("button",{name:"View mention (1)",exact:true}).click();
+    await groupRow.locator(".chatroom-mentioned-name").first().waitFor();
+    await pb.locator(".chatroom-message-row.is-mention-target").waitFor();
+    await groupButton.waitFor({state:"hidden"});
+    await pb.getByRole("tab",{name:"All",exact:true}).click();
+    await groupButton.waitFor();
+    assert.equal(await groupButton.locator(".chatroom-mention-count").count(),0);
+    // A new introduction on an already-read message must create a new indicator.
+    const edited=await pa.evaluate(async({workspaceId,id,target})=>{
+      const result=await window.qa.api.rpc("chatroom_send_message_v1",{p_workspace_id:workspaceId,p_conversation_id:id,p_client_message_id:crypto.randomUUID(),p_body:"Ordinary before edit"});
+      return result.message;
+    },{workspaceId,id:group.id,target:b.userId});
+    await pb.locator("#chatroom-message-"+edited.id).waitFor();
+    await groupButton.locator(".chatroom-unread-count").waitFor({state:"hidden"});
+    await pa.evaluate(({workspaceId,id,message,target})=>window.qa.api.rpc("chatroom_edit_message_v2",{p_workspace_id:workspaceId,p_conversation_id:id,p_message_id:message.id,p_expected_revision:message.revision,p_body:"Edited @Disposable caller",p_mentions:[{userId:target,displayName:"Disposable caller",start:7,length:18}]}),{workspaceId,id:group.id,message:edited,target:b.userId});
+    await groupButton.locator(".chatroom-mention-count").getByText("@1",{exact:true}).waitFor();
+    await pb.getByRole("button",{name:"View mention (1)",exact:true}).click();
+    await pb.locator("#chatroom-message-"+edited.id+".is-mention-target").waitFor();
+    await groupButton.locator(".chatroom-mention-count").waitFor({state:"hidden"});
+    console.log("CP_CHATROOM_02A3_INDICATORS_PASS targeted count, filter, exact navigation, revision-aware acknowledgement");
+    const pb2=await browser(await anotherSession(b),a.userId);
+    const secondGroup=pb2.locator(".chatroom-conversation-row").filter({hasText:"Disposable mention group"});
+    await secondGroup.waitFor();
+    // Navigate away so the recipient has not loaded the old mention window.
+    await pb.getByRole("button",{name:"Chats",exact:true}).first().click();
+    await pb.locator(".chatroom-conversation-row").filter({hasNotText:"Disposable mention group"}).first().click();
+    const old=await pa.evaluate(async({workspaceId,id,target})=>{
+      const args={p_workspace_id:workspaceId,p_conversation_id:id};
+      const old=await window.qa.api.rpc("chatroom_send_message_v2",{...args,p_client_message_id:crypto.randomUUID(),p_body:"Old @Disposable caller",p_mentions:[{userId:target,displayName:"Disposable caller",start:4,length:18}]});
+      for(let i=0;i<51;i++)await window.qa.api.rpc("chatroom_send_message_v1",{...args,p_client_message_id:crypto.randomUUID(),p_body:"Later message "+i});
+      return old.message;
+    },{workspaceId,id:group.id,target:b.userId});
+    await groupButton.locator(".chatroom-mention-count").getByText("@1",{exact:true}).waitFor();
+    await secondGroup.locator(".chatroom-mention-count").getByText("@1",{exact:true}).waitFor();
+    assert.equal(await pb.locator("#chatroom-message-"+old.id).count(),0);
+    await pb.getByRole("tab",{name:"@ Mentions",exact:true}).click();
+    await groupButton.click();
+    await pb.locator("#chatroom-message-"+old.id+".is-mention-target").waitFor();
+    await secondGroup.locator(".chatroom-mention-count").waitFor({state:"hidden"});
+    console.log("CP_CHATROOM_02A3_OLDER_PASS exact message beyond first 50, second signed session clears");
+    await pb.getByRole("tab",{name:"All",exact:true}).click();
+    // Close only the disposable Realtime socket and miss a broadcast.
+    await pb2.evaluate(()=>{window.qa.sync.closeSocket();});
+    const recovered=await pa.evaluate(({workspaceId,id,target})=>window.qa.api.rpc("chatroom_send_message_v2",{p_workspace_id:workspaceId,p_conversation_id:id,p_client_message_id:crypto.randomUUID(),p_body:"Recovered @Disposable caller",p_mentions:[{userId:target,displayName:"Disposable caller",start:10,length:18}]}),{workspaceId,id:group.id,target:b.userId});
+    await groupButton.locator(".chatroom-mention-count").getByText("@1",{exact:true}).waitFor();
+    assert.equal(await secondGroup.locator(".chatroom-mention-count").count(),0);
+    await pb2.evaluate(()=>window.qa.sync.connect());
+    await pb2.waitForFunction(()=>window.qa.sync.chatroomJoin?.joined===true);
+    await secondGroup.locator(".chatroom-mention-count").getByText("@1",{exact:true}).waitFor({timeout:20000});
+    await pb2.getByRole("tab",{name:"@ Mentions",exact:true}).click();
+    await secondGroup.click();
+    await pb2.locator("#chatroom-message-"+recovered.message.id+".is-mention-target").waitFor();
+    await groupButton.locator(".chatroom-mention-count").waitFor({state:"hidden"});
+    console.log("CP_CHATROOM_02A3_RECONNECT_PASS missed broadcast recovered on private rejoin and cross-session acknowledgement");
   }
   console.log("CP_CHATROOM_01H_SIGNED_VOICE_MESSAGE_PASS text, record, cancel, preview, actual private Storage, recipient playback, cleanup, desktop/mobile no calls");
 }finally{
