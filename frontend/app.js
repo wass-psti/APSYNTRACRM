@@ -1799,7 +1799,7 @@ function shell(body){
   props:{
    documentId:tradeLinkApprovalHost?.dataset.documentId??'',
    selectedRevision:Number(tradeLinkApprovalHost?.dataset.selectedRevision??0),
-   revisions:tradeLinkPreview?.documentId===tradeLinkApprovalHost?.dataset.documentId?
+   revisions:tradeLinkApprovalHost&&tradeLinkPreview?.documentId===tradeLinkApprovalHost.dataset.documentId?
     tradeLinkPreview.revisions??[]:[],
    canManage:tradeLinkApprovalHost?.dataset.canPrint==='true',
    busy:tradeLinkApprovalHost?.dataset.busy==='true'
