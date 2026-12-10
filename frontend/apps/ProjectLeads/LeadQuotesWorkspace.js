@@ -17,6 +17,7 @@ function download(blob,name){const u=URL.createObjectURL(blob),a=document.create
 export function LeadQuotesWorkspace({repository,leadId,actor,onBusy,onSnapshot}){
  const [data,setData]=useState(null),[offset,setOffset]=useState(0),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
  const [editing,setEditing]=useState(null),[mode,setMode]=useState("create"),[form,setForm]=useState(()=>quoteFields(null)),[preview,setPreview]=useState(null),[detail,setDetail]=useState(null),[followupNotes,setFollowupNotes]=useState({});
+ const [issuedLinks,setIssuedLinks]=useState({});
  const mounted=useRef(true),lock=useRef(false),sequence=useRef(0),snapshot=useRef(onSnapshot);snapshot.current=onSnapshot;
  async function load(page=offset){
   const generation=++sequence.current;setLoading(true);
@@ -41,6 +42,14 @@ export function LeadQuotesWorkspace({repository,leadId,actor,onBusy,onSnapshot})
  }
  function showPreview(){void run(async()=>{setPreview(await repository.previewQuote(leadId,data.lead.version,form));});}
  function save(event){event.preventDefault();void run(()=>write(mode,editing,form));}
+ function retrieveIssued(row,format){void run(async()=>{
+  const link=await repository.documents.issuedQuote(row.id,format);
+  if(mounted.current)setIssuedLinks(old=>({...old,[row.id+":"+format]:link}));
+ });}
+ function issue(row){void run(async()=>{
+  const result=await repository.documents.issueQuote(row.id,{leadId,leadVersion:data.lead.version,quoteVersion:row.version,contactId:data.lead.contact?.id});
+  snapshot.current(result.lead);setNotice("Quotation captured by disposable mailbox.");reset();await load();
+ });}
  function exportDraft(row,format){void run(async()=>{
   const record=await repository.quoteDraftDocument(leadId,row.id,row.version);
   const blob=format==="pdf"?await createQuotePdf(record):await (await import("./quote-docx.js")).createQuoteDocx(record);
@@ -68,12 +77,16 @@ export function LeadQuotesWorkspace({repository,leadId,actor,onBusy,onSnapshot})
      commercial&&row.status==="DRAFT"?button("Edit draft",()=>choose(row,"update"),disabled):null,
      !row.sentAt&&["DRAFT","PENDING_APPROVAL"].includes(row.status)&&row.customerSnapshot?button("Download draft PDF",()=>exportDraft(row,"pdf"),disabled):null,
      !row.sentAt&&["DRAFT","PENDING_APPROVAL"].includes(row.status)&&row.customerSnapshot?button("Download draft DOCX",()=>exportDraft(row,"docx"),disabled):null,
+     row.sentAt&&repository.documents?.issuedQuote?button("Get original PDF",()=>retrieveIssued(row,"pdf"),disabled):null,
+     row.sentAt&&repository.documents?.issuedQuote?button("Get original DOCX",()=>retrieveIssued(row,"docx"),disabled):null,
+     commercial&&row.status==="DRAFT"&&repository.documents?.quoteDeliveryEnabled?button("Issue to disposable mailbox",()=>issue(row),disabled||!data.lead.contact?.id):null,
      commercial&&row.status==="DRAFT"?button("Request approval",()=>void run(()=>write("request_approval",row,{})),disabled):null,
      commercial&&row.status==="PENDING_APPROVAL"?button("Return to draft",()=>void run(()=>write("return_draft",row,{})),disabled):null,
      actor.role==="admin"&&row.status==="PENDING_APPROVAL"?button("Approve quotation",()=>void run(()=>write("approve",row,{})),disabled):null,
      commercial&&row.sentAt?button("Create revision",()=>choose(row,"revise"),disabled):null,
      commercial&&row.status==="SENT"?button("Record accepted",()=>void run(()=>write("decide",row,{status:"ACCEPTED"})),disabled):null,
      commercial&&row.status==="SENT"?button("Record rejected",()=>void run(()=>write("decide",row,{status:"REJECTED"})),disabled):null),
+    ...["pdf","docx"].map(format=>{const link=issuedLinks[row.id+":"+format];return link?h("a",{key:format,href:link.url,download:link.filename,rel:"noreferrer",referrerPolicy:"no-referrer"},"Download original "+link.filename):null;}),
     detail===row.id?customerPanel(row.customerSnapshot):null)),
    h("div",{className:"pl-controls"},button("Previous page",()=>setOffset(v=>Math.max(0,v-25)),disabled||offset===0),button("Next page",()=>setOffset(v=>v+25),disabled||offset+25>=data.count)),
    h("h4",null,"Quotation follow-ups"),...data.followUps.map(f=>h("article",{key:f.id,className:"pl-collaboration-card"},h("p",null,f.status+" · "+new Date(f.scheduledAt).toLocaleString("en-PH",{timeZone:"Asia/Manila"})),h("p",null,f.notes??""),
