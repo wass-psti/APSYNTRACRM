@@ -175,6 +175,24 @@ test("route and signed identity changes dispose the previous React root", async 
   assert.equal(fixture.calls.disposals, 2);
 });
 
+test("workspace changes remount without forwarding workspace identity to the React view", async () => {
+  const fixture = createFixture();
+  const input = {
+    container: fixture.container,
+    auth: fixture.auth,
+    userId,
+    workspaceId,
+    screen,
+  };
+  assert.equal(await fixture.sync(input), true);
+  assert.equal(await fixture.sync({ ...input, workspaceId: "" }), true);
+  assert.equal(fixture.calls.disposals, 1);
+  assert.equal(fixture.calls.mounts.length, 2);
+  for (const mount of fixture.calls.mounts) {
+    assert.deepEqual(mount.options, { auth: fixture.auth, userId, screen });
+  }
+});
+
 test("stale async mounts cannot replace a newer route", async () => {
   let resolveHost;
   let mountCount = 0;

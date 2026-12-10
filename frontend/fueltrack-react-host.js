@@ -147,7 +147,6 @@ export function createFuelTrackReactHostSync({
         const mounted = module.mountFuelTrackReactHost(container, {
           auth,
           userId,
-          workspaceId,
           screen: entry.screen,
         });
         entry.mounted = mounted;

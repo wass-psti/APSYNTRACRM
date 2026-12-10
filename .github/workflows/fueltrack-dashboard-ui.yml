@@ -94,6 +94,8 @@ jobs:
           cache: npm
       - name: Install locked frontend dependencies
         run: npm ci --no-audit --no-fund
+      - name: Type-check the shared CRM React platform
+        run: npm run typecheck
       - name: Build the FuelTrack React host
         run: npm run build:fueltrack-react
       - name: Check FuelTrack React host source syntax
