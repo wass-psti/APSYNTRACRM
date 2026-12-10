@@ -111,6 +111,76 @@ try{
  assert.equal(foreign.status,404);
  assert.equal(psql(fingerprintSql),before);assert.equal(psql("select md5(coalesce(string_agg(to_jsonb(a)::text,\'|\' order by id),\'\')) from project_leads.audit_logs a"),historyBefore);
  const [admin,sales,engineer,viewer]=accounts;
+
+ const progressTask="a0100000-0000-4000-8000-000000000001";
+ psql("INSERT INTO project_leads.tasks(id,\"leadId\",title,\"startDate\",\"dueDate\",\"updatedAt\") VALUES ('"+progressTask+"','"+leadId+"','ACT-01 planned','2026-12-11','2026-12-14',now()),('a0100000-0000-4000-8000-000000000002','"+leadId+"','ACT-01 unscheduled',NULL,NULL,now());");
+ psql("INSERT INTO project_leads.stage_history(id,\"leadId\",\"toStageId\",\"changedById\",reason,\"updatedAt\") SELECT gen_random_uuid(),id,\"stageId\",'20000000-0000-4000-8000-000000000001','ACT-01 stage fixture',now() FROM project_leads.leads WHERE id='"+leadId+"';");
+ psql("INSERT INTO project_leads.lead_assignment_history(id,\"leadId\",\"userId\",\"assignedById\",action,reason,\"changedAt\",\"updatedAt\") VALUES (gen_random_uuid(),'"+leadId+"','20000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000001','ASSIGNED','ACT-01 assignment fixture',now(),now());");
+ psql("INSERT INTO project_leads.calendar_events(id,\"leadId\",type,title,\"startAt\",\"updatedAt\") VALUES (gen_random_uuid(),'"+leadId+"','SITE_VISIT','ACT-01 field calendar','2026-12-15T01:00:00Z',now());");
+ const progressRead=(a,section)=>rpc(a,"project_leads_progress_v1",{...params,p_section:section,p_offset:0,p_limit:100});
+ const progressWrite=(a,version,status)=>rpc(a,"project_leads_checklist_update_v1",{...params,p_task_id:progressTask,p_expected_version:version,p_status:status});
+ const progressRow=async a=>{
+  const result=await progressRead(a,"checklist");assert.equal(result.status,200);
+  return result.data.items.find(row=>row.id===progressTask);
+ };
+ assert.equal((await progressRow(admin)).status,"OPEN");
+ for(const [index,account] of accounts.entries()){
+  const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.goto(url);await page.waitForFunction(()=>window.plBoqFixtureReady===true);
+  assert.equal(await page.evaluate(a=>window.plBoqFixture.open(a),account),true);
+  await page.getByRole("button",{name:"BOQ populated",exact:true}).click();
+  const drawer=page.getByRole("dialog");
+  await drawer.getByRole("button",{name:"Checklist",exact:true}).click();
+  const checklist=drawer.getByRole("region",{name:"Checklist workspace"});
+  const toggle=checklist.getByRole("checkbox",{name:"Complete ACT-01 planned"});
+  await toggle.waitFor();
+  assert.equal(await toggle.isEnabled(),index!==3);
+  if(index===2){
+   await toggle.click();await checklist.getByText("Checklist saved.",{exact:true}).waitFor();
+   await page.waitForFunction(()=>document.querySelector('input[aria-label="Complete ACT-01 planned"]')?.checked===true);
+   const completed=await progressRow(sales);assert.equal(completed.status,"DONE");assert.ok(completed.completedAt);
+   await checklist.getByRole("button",{name:"Refresh Checklist"}).click();
+   await toggle.waitFor();assert.equal(await toggle.isChecked(),true);
+   await toggle.click();await checklist.getByText("Checklist saved.",{exact:true}).waitFor();
+   await page.waitForFunction(()=>document.querySelector('input[aria-label="Complete ACT-01 planned"]')?.checked===false);
+   const reopened=await progressRow(admin);assert.equal(reopened.status,"OPEN");assert.equal(reopened.completedAt,null);
+   const stale=await progressWrite(sales,completed.version,"DONE");assert.equal(stale.status,409);
+  }
+  await drawer.getByRole("button",{name:"History",exact:true}).click();
+  const history=drawer.getByRole("region",{name:"History workspace"});
+  await history.getByText("ACT-01 stage fixture",{exact:true}).waitFor();
+  await history.getByText("ACT-01 assignment fixture",{exact:true}).waitFor();
+  await drawer.getByRole("button",{name:"Timeline",exact:true}).click();
+  const timeline=drawer.getByRole("region",{name:"Timeline workspace"});
+  await timeline.getByText("ACT-01 unscheduled · Unscheduled",{exact:true}).waitFor();
+  await timeline.getByLabel("Calendar month").fill("2026-12");
+  await timeline.getByText("ACT-01 field calendar",{exact:true}).first().waitFor();
+  const exportButton=timeline.getByRole("button",{name:"Download calendar (.ics)"});
+  assert.equal(await exportButton.count(),index<2?1:0);
+  if(index<2){
+   const [download]=await Promise.all([page.waitForEvent("download"),exportButton.click()]);
+   const ics=await readFile(await download.path(),"utf8");
+   assert.match(ics,/DTSTART;VALUE=DATE:20261211\r\nDTEND;VALUE=DATE:20261215/);
+   assert.match(ics,/SUMMARY:ACT-01 field calendar/);
+  }
+  for(const width of [390,768,1440]){
+   await page.setViewportSize({width,height:844});
+   assert.equal(await drawer.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true,"ACT-01 overflow "+roles[index]+" "+width);
+  }
+  await page.close();
+  console.log("PROJECT_LEADS_ACT_01_SIGNED_BROWSER_ROLE_PASS",roles[index]);
+ }
+ const viewerTask=await progressRow(viewer);
+ assert.equal((await progressWrite(viewer,viewerTask.version,"DONE")).status,403);
+ assert.equal((await progressRead(engineer,"calendar_export")).status,403);
+ assert.equal(psql("select count(*) from project_leads.audit_logs where \"entityId\"='"+progressTask+"' and action='lead.checklist.updated'"),"2");
+ // This is the isolated GoTrue/PostgREST fixture database, not production.
+ // Restore the pre-ACT-01 fixture so the existing Team workload counts remain independent.
+ psql("BEGIN; DELETE FROM project_leads.audit_logs WHERE \"entityId\"='"+progressTask+"' AND action='lead.checklist.updated'; DELETE FROM project_leads.tasks WHERE id IN ('"+progressTask+"','a0100000-0000-4000-8000-000000000002') AND \"leadId\"='"+leadId+"'; DELETE FROM project_leads.stage_history WHERE \"leadId\"='"+leadId+"' AND reason='ACT-01 stage fixture'; DELETE FROM project_leads.lead_assignment_history WHERE \"leadId\"='"+leadId+"' AND reason='ACT-01 assignment fixture'; DELETE FROM project_leads.calendar_events WHERE \"leadId\"='"+leadId+"' AND title='ACT-01 field calendar'; COMMIT;");
+ assert.equal(psql("select count(*) from project_leads.tasks where id in ('"+progressTask+"','a0100000-0000-4000-8000-000000000002')"),"0");
+ console.log("PROJECT_LEADS_ACT_01_SIGNED_BROWSER_PASS");
+
  const write=(a,version,op,more={})=>rpc(a,"project_leads_write_boq_v1",{p_workspace_id:workspace,p_lead_id:emptyId,p_expected_version:version,p_operation:op,...more});
  const fields={description:"Panel",section:"Controls",modelPartNo:"P1",quantity:"2",unit:"boq-fixture",note:"A",buyingPrice:"100",buyingCurrencyCode:"PHP"};
  // Invalid inputs must not claim a lead revision or create an audit.

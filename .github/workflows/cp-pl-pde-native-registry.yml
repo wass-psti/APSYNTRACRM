@@ -39,6 +39,8 @@ jobs:
           for file in supabase/tests/project-leads/fixture.sql supabase/migration-candidates/project-leads-foundation.sql supabase/migration-candidates/project-leads-signed-registry.sql supabase/migration-candidates/project-leads-client-detail-projection.sql supabase/tests/project-leads/acceptance.sql supabase/migration-candidates/project-leads-access-management.sql supabase/tests/project-leads/access-acceptance.sql supabase/migration-candidates/project-leads-native-intake.sql supabase/tests/project-leads/intake-acceptance.sql supabase/migration-candidates/project-leads-native-lifecycle.sql supabase/tests/project-leads/lifecycle-acceptance.sql supabase/tests/project-leads/stage-gate-acceptance.sql; do
             docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 < "$file"
           done
+          docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 < supabase/migration-candidates/project-leads-act-01.sql
+          docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 < supabase/tests/project-leads/act-01-acceptance.sql
           docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 < supabase/migration-candidates/project-leads-engineering-foundation.sql
           docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 < supabase/tests/project-leads/engineering-foundation-acceptance.sql
           bash supabase/tests/project-leads/concurrent-engineering.sh
@@ -62,10 +64,12 @@ jobs:
           { printf 'BEGIN;\n'; cat supabase/tests/project-leads/boq-read-fixture.sql supabase/tests/project-leads/rfq-reply-acceptance.sql; } | docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1
       - name: Native repository tests and source syntax
         run: |
-          node --test frontend/tests/project-leads-native.test.mjs frontend/tests/project-leads-lifecycle-repository.test.mjs frontend/tests/project-leads-client-detail.test.mjs frontend/tests/project-leads-engineering.test.mjs frontend/tests/project-leads-engineering-lifecycle.test.mjs frontend/tests/project-leads-boq-read.test.mjs frontend/tests/project-leads-boq-bulk.test.mjs frontend/tests/project-leads-rfq.test.mjs frontend/tests/project-leads-rfq-reply.test.mjs frontend/tests/project-leads-rfq-import-preview.test.mjs frontend/tests/project-leads-rfq-document.test.mjs frontend/tests/project-leads-rfq-finalize.test.mjs frontend/tests/project-leads-rfq-compare.test.mjs frontend/tests/project-leads-home.test.mjs frontend/tests/project-leads-team.test.mjs scripts/disposable-replay-ports.test.mjs scripts/project-leads-replay-diagnostics.test.mjs
+          node --test frontend/tests/project-leads-progress.test.mjs frontend/tests/project-leads-native.test.mjs frontend/tests/project-leads-lifecycle-repository.test.mjs frontend/tests/project-leads-client-detail.test.mjs frontend/tests/project-leads-engineering.test.mjs frontend/tests/project-leads-engineering-lifecycle.test.mjs frontend/tests/project-leads-boq-read.test.mjs frontend/tests/project-leads-boq-bulk.test.mjs frontend/tests/project-leads-rfq.test.mjs frontend/tests/project-leads-rfq-reply.test.mjs frontend/tests/project-leads-rfq-import-preview.test.mjs frontend/tests/project-leads-rfq-document.test.mjs frontend/tests/project-leads-rfq-finalize.test.mjs frontend/tests/project-leads-rfq-compare.test.mjs frontend/tests/project-leads-home.test.mjs frontend/tests/project-leads-team.test.mjs scripts/disposable-replay-ports.test.mjs scripts/project-leads-replay-diagnostics.test.mjs
           node --check frontend/apps/ProjectLeads/Registry.js
           node --check frontend/apps/ProjectLeads/LeadFields.js
           node --check frontend/apps/ProjectLeads/LeadDrawer.js
+          node --check frontend/apps/ProjectLeads/LeadProgressWorkspace.js
+          node --check frontend/apps/ProjectLeads/lead-progress.js
           node --check frontend/apps/ProjectLeads/EngineeringWorkspace.js
           node --check frontend/apps/ProjectLeads/EngineeringRecordEditor.js
           node --check frontend/apps/ProjectLeads/BoqWorkspace.js

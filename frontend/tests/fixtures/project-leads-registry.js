@@ -21,6 +21,7 @@ function related(client,kind){const key=client+":"+kind;if(!records.has(key))rec
 let row={userId:target,projectUserId:second,name:"Fixture Member",role:"viewer",enabled:false,revision:1};
 let hold=false,release=null;
 const api={async rpc(name,args){
+ if(name==="project_leads_progress_v1")throw Object.assign(Error("Optional progress RPC not installed"),{code:"PGRST202"});
  calls.push({name,args});
  if(hold&&name==="project_leads_registry_v1"){hold=false;await new Promise(resolve=>{release=resolve;});release=null;}
  if(name==="project_leads_role_snapshot_v1"){

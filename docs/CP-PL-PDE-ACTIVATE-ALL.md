@@ -1,0 +1,16 @@
+# CP-PL-PDE-ACTIVATE-ALL — ACT-01 contract candidate
+
+Baseline: PR #1359 merged 71a7fa10d95ec23813f0b165b5609584b493812b. M6.2 8/8 closed, M6.3 native/document push workflows 48532373049 and 48532373034 passed; shared delivery 48532373080 remains separately gated. Public main retained. Read-only production metadata confirms tasks.startDate, stage_history, lead_assignment_history, site_visits, pre_bid_submissions, quote_follow_ups, calendar_events and leads; no signed Checklist or Timeline endpoint found. No production write or migration activation.
+
+Original source pinned to 0bddf9e00b3038f471d5ad5f09d8a466973957fb:
+- leads.service.ts updateTask and getLeadWithinTransaction; lead detail page.
+- timeline.service.ts / timeline-workspace.tsx; collaboration-01g J2/J3.
+- identity/operation-access.ts: Checklist update admin/sales_estimator/engineer; lead reads all four roles; Timeline list all four; ICS export admin/sales_estimator. Preserve, do not add roles or restrictions.
+
+One inactive SQL candidate adds two signed public invoker wrappers and private service functions, reusing existing tables. Bounded checklist/history/timeline reads, explicit projections (no raw audit or financial fields), complete calendar-export snapshot, deterministic ordering, genuine history names/reasons, deduplicated source events. Checklist status write checks task version, locks lead then task, attributes actor, retains task dates, preserves parent lead version and audits atomically. Original status enum and completion timestamps preserved. No new infrastructure, dependencies, tables, role changes or training.
+
+Qualification: disposable SQL fixture exercises four roles, page counts, actual checklist updates/reopening, independent readback, stale/cross-lead/archived rejection, history, all five timeline source types, deduplication, export and audit. Full CRM replay fingerprints all preceding 48 public RPCs and removes only candidate wrappers for baseline comparison. No tests claimed passed by source creation.
+
+Next: implement React Checklist/History/Timeline together, signed adapter response validation and capability handling. Retain legitimate role/state gates, stage/assignment history, Gantt with actual task dates, Manila calendar, complete ICS export with stable UIDs/escaping. Add genuine signed PostgREST Chromium test across three widths, independent account, reload, conflict and rollback. Qualify exact candidate and obtain separate production migration approval before activating. This contract candidate alone does not activate tabs.
+
+ACT-01 frontend: grouped signed Checklist, History and Timeline workspaces; optional RPC availability probe; complete/reopen and refresh; chronological history; real dated task bars, Manila calendar and authorized full ICS export. Production activation remains separate.
