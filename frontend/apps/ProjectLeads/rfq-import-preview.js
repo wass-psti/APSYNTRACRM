@@ -58,10 +58,10 @@ export function buildRfqImportPreview({record,current,currencies,text,mapping,ha
 }
 
 // Reads only. Import independently revalidates the complete preview before its one mutation.
-export async function previewRfqClipboard(repository,record,input){
+export async function previewRfqClipboard(repository,record,{text,mapping,hasHeader}){
  const masters=await repository.catalog("suppliers");
  const result=await repository.rfqs({id:record.id,leadId:record.leadId});
- return buildRfqImportPreview({record,current:result.record,currencies:masters.currencies,...input});
+ return buildRfqImportPreview({record,current:result.record,currencies:masters.currencies,text,mapping,hasHeader});
 }
 
 // Confirmed import uses the existing M4.1 transaction, including its authoritative version checks.
