@@ -145,10 +145,11 @@ function renderUnifiedNotifications() {
   filterNotifications();
 }
 function updateNotificationBadge(snapshot) {
-  const unread = notificationBadgeCount(snapshot?.unreadCount || 0);
-  const pending = Number.isSafeInteger(snapshot?.pendingCount) ? snapshot.pendingCount : 0;
-  const label = 'Notifications' + (unread ? ', ' + unread + ' unread' : '') +
-    (pending ? ', ' + pending + ' need action' : '');
+  const unreadCount = Number.isSafeInteger(snapshot?.unreadCount) ? snapshot.unreadCount : 0;
+  const pendingCount = Number.isSafeInteger(snapshot?.pendingCount) ? snapshot.pendingCount : 0;
+  const badge = notificationBadgeCount(unreadCount + pendingCount);
+  const label = 'Notifications' + (unreadCount ? ', ' + unreadCount + ' unread' : '') +
+    (pendingCount ? ', ' + pendingCount + ' need action' : '');
   for (const button of document.querySelectorAll('[data-aps-monday-notifications]')) {
     let badge = button.querySelector('.tt-notify-badge');
     if (!unread && !pending) badge?.remove();
