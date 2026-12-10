@@ -1,0 +1,56 @@
+/*
+ * FuelTrack React owns the application shell in this migration stage.
+ * Keep styling scoped to the React host and reuse existing page-level styles.
+ */
+#fueltrack-react-host,
+.ft3-react-host {
+  display: contents;
+}
+
+#fueltrack-react-host .ft3-app {
+  width: 100%;
+  border-color: #dce6eb;
+  border-radius: 20px;
+  box-shadow: 0 16px 40px rgba(20, 44, 58, 0.08);
+}
+
+#fueltrack-react-host .ft3-app-header {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid #e8eef1;
+}
+
+#fueltrack-react-host .ft3-app-tabs {
+  gap: 4px;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+#fueltrack-react-host .ft3-app-tab {
+  border-radius: 10px 10px 0 0;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+#fueltrack-react-host .ft3-app-body {
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  #fueltrack-react-host .ft3-app-header {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 17px 16px 13px;
+  }
+
+  #fueltrack-react-host .ft3-app-identity {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  #fueltrack-react-host .ft3-app-body {
+    padding: 16px 12px 20px;
+  }
+
+  #fueltrack-react-host .ft3-app-tabs {
+    padding-inline: 10px;
+  }
+}
