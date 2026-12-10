@@ -308,4 +308,4 @@ test("the CRM route exposes all four native React sections and preserves the com
   assert.match(host, /active\.workspaceId === workspaceId/);
   assert.match(host, /mountFuelTrackReactHost\(container, \{\s*auth,\s*userId,\s*screen:/);
   assert.doesNotMatch(host, /mountFuelTrackReactHost\(container, \{\s*auth,\s*userId,\s*workspaceId/);
-}});
+});
