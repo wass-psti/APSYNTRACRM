@@ -290,6 +290,48 @@ try{
  await bulkPage.close();
  console.log("PROJECT_LEADS_BOQ_BULK_SIGNED_BROWSER_PASS");
 
+ // Catalog acceptance: four signed roles and actual catalog-to-BOQ browser flow.
+ const catalogWrite=(account,op,fields,id=null,version=null)=>rpc(account,"project_leads_catalog_write_v1",{p_workspace_id:workspace,p_operation:op,p_id:id,p_expected_version:version,p_fields:fields});
+ const supplierResult=await catalogWrite(admin,"supplier.create",{name:"Signed supplier",brands:["Signed"],status:"active"});
+ assert.equal(supplierResult.status,200,JSON.stringify(supplierResult.data));const supplierId=supplierResult.data.record.id;
+ const catalogProduct={partNo:"SIGNED-PLC",description:"Signed catalog panel",brand:"Signed",unit:"boq-fixture",defaultSupplierId:supplierId,listBuyingPrice:"100",currencyCode:"PHP"};
+ const productResult=await catalogWrite(sales,"product.create",catalogProduct);
+ assert.equal(productResult.status,200,JSON.stringify(productResult.data));const productId=productResult.data.record.id;
+ for(const account of [admin,sales,engineer,viewer]){
+  const result=await rpc(account,"project_leads_catalog_v1",{p_workspace_id:workspace,p_kind:"products",p_query:"SIGNED-PLC"});
+  assert.equal(result.status,200);assert.equal(result.data.count,1);assert.equal(Object.hasOwn(result.data.items[0],"listBuyingPrice"),account===admin||account===sales);
+ }
+ assert.equal((await catalogWrite(viewer,"product.create",catalogProduct)).status,403);
+ assert.equal((await rpc(engineer,"project_leads_catalog_v1",{p_workspace_id:workspace,p_kind:"suppliers"})).status,403);
+ const priceResult=await catalogWrite(sales,"supplierProduct.save",{productId,lastPrice:"95",currencyCode:"PHP"},supplierId,1);assert.equal(priceResult.status,200,JSON.stringify(priceResult.data));
+ const catalogPage=await browser.newPage({viewport:{width:1440,height:900}});catalogPage.on("pageerror",e=>errors.push(e.message));
+ await catalogPage.goto(url);await catalogPage.waitForFunction(()=>window.plBoqFixtureReady===true);await catalogPage.evaluate(a=>window.plBoqFixture.open(a),admin);
+ await catalogPage.getByRole("button",{name:"Product catalog",exact:true}).click();
+ const catalogWorkspace=catalogPage.getByRole("region",{name:"Product catalog workspace"});
+ await catalogWorkspace.getByText("SIGNED-PLC",{exact:true}).waitFor();
+ await catalogPage.getByRole("button",{name:"Suppliers",exact:true}).click();
+ const supplierWorkspace=catalogPage.getByRole("region",{name:"Supplier workspace"});
+ await supplierWorkspace.getByRole("button",{name:"Signed supplier",exact:true}).click();
+ await supplierWorkspace.getByRole("button",{name:"Price history SIGNED-PLC",exact:true}).click();
+ await supplierWorkspace.getByRole("region",{name:"Supplier price history"}).getByText("95 PHP",{exact:true}).waitFor();
+ for(const width of [390,768,1440]){await catalogPage.setViewportSize({width,height:844});assert.ok(await supplierWorkspace.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"Supplier overflow "+width);}
+ await catalogPage.getByRole("button",{name:"All leads",exact:true}).click();
+ await catalogPage.getByRole("button",{name:"BOQ empty",exact:true}).click();
+ const catalogDrawer=catalogPage.getByRole("dialog");await catalogDrawer.getByRole("button",{name:"BOQ",exact:true}).click();
+ const catalogBoq=catalogDrawer.getByRole("region",{name:"BOQ workspace"});
+ const catalogBefore=await rpc(admin,"project_leads_boq_v1",{p_workspace_id:workspace,p_lead_id:emptyId});
+ await catalogBoq.getByRole("button",{name:"Add catalog product",exact:true}).click();
+ const catalogPicker=catalogBoq.getByRole("region",{name:"Catalog BOQ picker"});
+ await catalogPicker.getByLabel("Catalog product",{exact:true}).selectOption(productId);
+ await catalogPicker.getByLabel("Include catalog list price",{exact:true}).check();
+ await catalogPicker.getByRole("button",{name:"Add selected product",exact:true}).click();
+ await catalogBoq.getByText("BOQ lines · "+(catalogBefore.data.lineCount+1),{exact:true}).waitFor();
+ const catalogAfter=await rpc(admin,"project_leads_boq_v1",{p_workspace_id:workspace,p_lead_id:emptyId,p_limit:100});
+ assert.equal(catalogAfter.data.version,catalogBefore.data.version+1);
+ const addedCatalog=catalogAfter.data.lines.at(-1);assert.equal(addedCatalog.catalogProductId,productId);assert.equal(addedCatalog.supplierId,supplierId);assert.equal(addedCatalog.priceRecordedAt,null);assert.equal(addedCatalog.buyingPrice,"100");
+ await catalogPage.close();
+ console.log("PROJECT_LEADS_CATALOG_SIGNED_BROWSER_PASS");
+
  const account=accounts[0];
  psql("DELETE FROM auth.sessions WHERE user_id='"+account.userId+"';");
  const revoked=await rpc(account,"project_leads_boq_v1",params);

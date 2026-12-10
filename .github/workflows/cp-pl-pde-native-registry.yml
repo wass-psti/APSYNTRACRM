@@ -54,6 +54,8 @@ jobs:
           { printf 'BEGIN;\n'; cat supabase/tests/project-leads/boq-read-fixture.sql supabase/tests/project-leads/boq-commercial-acceptance.sql; } | docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1
           docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 < supabase/migration-candidates/project-leads-boq-bulk.sql
           { printf 'BEGIN;\n'; cat supabase/tests/project-leads/boq-read-fixture.sql supabase/tests/project-leads/boq-bulk-acceptance.sql; } | docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1
+          docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 < supabase/migration-candidates/project-leads-catalog.sql
+          { printf 'BEGIN;\n'; cat supabase/tests/project-leads/boq-read-fixture.sql supabase/tests/project-leads/catalog-acceptance.sql; } | docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1
       - name: Native repository tests and source syntax
         run: |
           node --test frontend/tests/project-leads-native.test.mjs frontend/tests/project-leads-lifecycle-repository.test.mjs frontend/tests/project-leads-client-detail.test.mjs frontend/tests/project-leads-engineering.test.mjs frontend/tests/project-leads-engineering-lifecycle.test.mjs frontend/tests/project-leads-boq-read.test.mjs frontend/tests/project-leads-boq-bulk.test.mjs scripts/disposable-replay-ports.test.mjs scripts/project-leads-replay-diagnostics.test.mjs
