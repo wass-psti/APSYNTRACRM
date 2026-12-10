@@ -602,6 +602,7 @@ export function NativePortal({
   const busyRef = useRef(false);
   const rootRef = useRef(null);
   const realtimeRefreshRef = useRef(null);
+  const realtimeReconnectRef = useRef(null);
   const realtimeRefreshState = useRef({
     running: false,
     pending: false,
@@ -903,6 +904,16 @@ export function NativePortal({
     }
   }
 
+  realtimeReconnectRef.current = async (isCurrent = () => true) => {
+    if (page === "notifications") {
+      await loadNotifications(notificationFilter);
+      return;
+    }
+    await refreshNotificationCount(isCurrent);
+    if (!isCurrent() || !active()) return;
+    await refreshPageData();
+  };
+
   realtimeRefreshRef.current = async (event, isCurrent) => {
     if (!isCurrent() || !active()) return;
 
@@ -989,7 +1000,19 @@ export function NativePortal({
           }
         })();
       },
-      { userId: signedUser, workspaceId },
+      {
+        userId: signedUser,
+        workspaceId,
+        onReconnect: () => {
+          void realtimeReconnectRef.current?.(() => !cancelled && active()).catch(() => {
+            if (!cancelled && active()) {
+              setNotice(
+                "Live updates reconnected, but the latest portal data could not be refreshed. Select Refresh to reconcile.",
+              );
+            }
+          });
+        },
+      },
     );
 
     return () => {

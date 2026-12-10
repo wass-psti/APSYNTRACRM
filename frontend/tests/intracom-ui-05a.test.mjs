@@ -378,3 +378,11 @@ test("06A.2 notification inbox is additive, idempotent and keeps the seven publi
   assert.match(notificationMigration,/notification_kind='unread'/);
   assert.match(notificationMigration,/nextCursor',next_cursor/);
 });
+
+test("06A.2 reconciles the current portal page after the shared private topic reconnects", () => {
+  const platformSync = read("../../frontend/platform-sync.js");
+  assert.match(nativePortal, /realtimeReconnectRef/);
+  assert.match(nativePortal, /onReconnect:\s*\(\)\s*=>/);
+  assert.match(nativePortal, /await refreshPageData\(\)/);
+  assert.match(platformSync, /subscription\.onReconnect\(\)/);
+});

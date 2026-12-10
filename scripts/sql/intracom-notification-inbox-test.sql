@@ -173,6 +173,20 @@ begin
  perform set_config('fixture.intracom06a2_assignment_thread',t::text,false);
 end $$;
 reset role;
+do $$
+begin
+  assert (select count(*) from intracom.notification_inbox
+    where workspace_id='00000000-0000-4000-8000-000000000001'
+      and recipient_id='00000000-0000-4000-8000-000000000012'
+      and thread_id=current_setting('fixture.intracom06a2_mention_thread')::uuid
+      and event_version=2)=1;
+  assert (select kind from intracom.notification_inbox
+    where workspace_id='00000000-0000-4000-8000-000000000001'
+      and recipient_id='00000000-0000-4000-8000-000000000012'
+      and thread_id=current_setting('fixture.intracom06a2_mention_thread')::uuid
+      and event_version=2)='mention';
+end $$;
+
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',false);
@@ -307,5 +321,112 @@ begin
   end;
 end $$;
 reset role;
+
+
+-- A quoted reply author receives a notification even when they do not follow the thread.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',false);
+select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000000301',false);
+
+do $$
+declare
+  w uuid:='00000000-0000-4000-8000-000000000001';
+  result jsonb;
+  t uuid;
+begin
+  result:=public.intracom_submit_v1(w,gen_random_uuid(),null,null,'create',
+    jsonb_build_object('departmentId','SALES','type','Topic',
+      'title','06A.2 quoted reply fixture','body','Quoted reply recipient test'));
+  t:=(result->>'threadId')::uuid;
+  perform set_config('fixture.intracom06a2_quote_thread',t::text,false);
+end $$;
+reset role;
+
+do $$
+begin
+  assert not exists (
+    select 1 from intracom.thread_follow
+    where workspace_id='00000000-0000-4000-8000-000000000001'
+      and thread_id=current_setting('fixture.intracom06a2_quote_thread')::uuid
+      and user_id='00000000-0000-4000-8000-000000000012'
+  );
+end $$;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000012',false);
+select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000000302',false);
+
+do $$
+declare
+  w uuid:='00000000-0000-4000-8000-000000000001';
+  t uuid:=current_setting('fixture.intracom06a2_quote_thread')::uuid;
+  result jsonb;
+begin
+  result:=public.intracom_submit_v1(w,gen_random_uuid(),t,1,'reply',
+    jsonb_build_object('body','Reply authored by the quoted recipient'));
+  assert (result->>'version')::bigint=2;
+  perform set_config('fixture.intracom06a2_quote_source_reply',result->>'replyId',false);
+end $$;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',false);
+select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000000301',false);
+
+do $$
+declare
+  w uuid:='00000000-0000-4000-8000-000000000001';
+  t uuid:=current_setting('fixture.intracom06a2_quote_thread')::uuid;
+  source_reply uuid:=current_setting('fixture.intracom06a2_quote_source_reply')::uuid;
+  result jsonb;
+begin
+  result:=public.intracom_submit_v1(w,gen_random_uuid(),t,2,'reply',
+    jsonb_build_object('body','Reply that quotes the earlier response','quotedReplyId',source_reply));
+  assert (result->>'version')::bigint=3;
+  perform set_config('fixture.intracom06a2_quote_response_reply',result->>'replyId',false);
+end $$;
+reset role;
+
+do $$
+declare
+  w uuid:='00000000-0000-4000-8000-000000000001';
+  t uuid:=current_setting('fixture.intracom06a2_quote_thread')::uuid;
+  engineering uuid:='00000000-0000-4000-8000-000000000012';
+  response_reply uuid:=current_setting('fixture.intracom06a2_quote_response_reply')::uuid;
+begin
+  assert exists (
+    select 1 from intracom.notification_inbox
+    where workspace_id=w and recipient_id=engineering and thread_id=t
+      and event_version=3 and kind='reply' and target_reply_id=response_reply
+  );
+  assert not exists (
+    select 1 from intracom.notification_inbox
+    where workspace_id=w and recipient_id=engineering and thread_id=t and event_version=2
+  );
+end $$;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000012',false);
+select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000000302',false);
+
+do $$
+declare
+  w uuid:='00000000-0000-4000-8000-000000000001';
+  t uuid:=current_setting('fixture.intracom06a2_quote_thread')::uuid;
+  response_reply uuid:=current_setting('fixture.intracom06a2_quote_response_reply')::uuid;
+  inbox jsonb;
+begin
+  inbox:=public.intracom_list_v1(w,'{"notificationInbox":true,"notificationKind":"reply"}',50,null);
+  assert exists (
+    select 1 from jsonb_array_elements(inbox->'notifications') as n(value)
+    where n.value->>'threadId'=t::text and n.value->>'eventVersion'='3'
+      and n.value->>'replyId'=response_reply::text
+  );
+end $$;
+reset role;
+
+do $$ begin
+  assert not exists (select 1 from intracom.notification_outbox where processed_at is null);
+end $$;
 
 \echo INTRACOM_06A2_NOTIFICATION_INBOX_PASS

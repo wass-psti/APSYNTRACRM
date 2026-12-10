@@ -307,6 +307,19 @@ try{
  const priceResult=await catalogWrite(sales,"supplierProduct.save",{productId,lastPrice:"95",currencyCode:"PHP"},supplierId,1);assert.equal(priceResult.status,200,JSON.stringify(priceResult.data));
  const catalogPage=await browser.newPage({viewport:{width:1440,height:900}});catalogPage.on("pageerror",e=>errors.push(e.message));
  await catalogPage.goto(url);await catalogPage.waitForFunction(()=>window.plBoqFixtureReady===true);await catalogPage.evaluate(a=>window.plBoqFixture.open(a),admin);
+ const homeBefore=psql("select md5(concat((select jsonb_agg(to_jsonb(x) order by id) from project_leads.leads x),(select jsonb_agg(to_jsonb(x) order by id) from project_leads.clients x),(select jsonb_agg(to_jsonb(x) order by id) from project_leads.audit_logs x)))");
+ const homeLeads=await rpc(admin,"project_leads_registry_v1",{p_workspace_id:workspace,p_limit:25});
+ const homeClients=await rpc(admin,"project_leads_clients_v1",{p_workspace_id:workspace,p_limit:25});
+ assert.equal(homeLeads.status,200);assert.equal(homeClients.status,200);
+ await catalogPage.getByRole("navigation",{name:"Registry views"}).getByRole("button",{name:"Home",exact:true}).click();
+ const home=catalogPage.getByRole("region",{name:"Project Leads home",exact:true});
+ await home.getByRole("region",{name:"Home workspace summary"}).waitFor();
+ assert.deepEqual(await home.locator(".pl-kpi-value").allTextContents(),[homeLeads.data.items.length,homeLeads.data.items.filter(row=>row.stage?.key==="engineering").length,homeLeads.data.items.filter(row=>row.stage?.key==="quoted").length,homeLeads.data.items.filter(row=>row.stage?.key==="stuck").length,homeClients.data.items.length].map(String));
+ for(const width of [390,768,1440]){await catalogPage.setViewportSize({width,height:844});assert.ok(await home.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"Home overflow "+width);}
+ await home.getByRole("button",{name:"Refresh home",exact:true}).click();
+ await home.getByRole("region",{name:"Home workspace summary"}).waitFor();
+ assert.equal(psql("select md5(concat((select jsonb_agg(to_jsonb(x) order by id) from project_leads.leads x),(select jsonb_agg(to_jsonb(x) order by id) from project_leads.clients x),(select jsonb_agg(to_jsonb(x) order by id) from project_leads.audit_logs x)))"),homeBefore);
+ console.log("PROJECT_LEADS_HOME_SIGNED_PASS",JSON.stringify({leads:homeLeads.data.items.length,clients:homeClients.data.items.length,viewports:3}));
  await catalogPage.getByRole("button",{name:"Product catalog",exact:true}).click();
  const catalogWorkspace=catalogPage.getByRole("region",{name:"Product catalog workspace"});
  await catalogWorkspace.getByText("SIGNED-PLC",{exact:true}).waitFor();
@@ -762,6 +775,98 @@ try{
  assert.equal(await finalizeButton.count(),0);
  assert.equal(psql(fingerprintSql),rfqBefore);
  console.log("PROJECT_LEADS_RFQ_M4_FINALIZATION_PASS");
+ // M5.1: three genuine finalized suppliers, one common BOQ set, and exact signed readback.
+ const compareSource=await rpc(admin,"project_leads_boq_v1",{p_workspace_id:workspace,p_lead_id:leadId});
+ assert.equal(compareSource.status,200);
+ const compareLines=["Local","Imported"].map(description=>compareSource.data.lines.find(row=>row.description===description)?.id);
+ assert.ok(compareLines.every(Boolean));
+ assert.equal(compareLines.length,2);
+ const thirdSupplier=await catalogWrite(admin,"supplier.create",{name:"RFQ comparison third supplier",brands:[],status:"active"});
+ assert.equal(thirdSupplier.status,200);
+ const compareDrafts=await rpc(admin,"project_leads_rfq_write_v1",{p_workspace_id:workspace,p_operation:"create",p_lead_id:leadId,p_lead_version:compareSource.data.version,p_supplier_ids:[supplierId,secondSupplier.data.record.id,thirdSupplier.data.record.id],p_line_ids:compareLines,p_reply_due_date:futureDay,p_request_id:crypto.randomUUID()});
+ assert.equal(compareDrafts.status,200,JSON.stringify(compareDrafts.data));assert.equal(compareDrafts.data.records.length,3);
+ const compareIds=[];
+ for(const draft of compareDrafts.data.records){
+  const issue=await rpc(admin,"project_leads_rfq_write_v1",{p_workspace_id:workspace,p_operation:"issue",p_lead_id:leadId,p_id:draft.id,p_expected_version:draft.version});
+  assert.equal(issue.status,200,JSON.stringify(issue.data));
+  const issued=issue.data.records[0],partial=draft.supplierId===thirdSupplier.data.record.id;
+  const lines=issued.lines.filter(line=>!partial||line.boqLineId===compareLines[0]).map(line=>({id:line.id,version:line.version,quotedPrice:partial?"2.5":line.boqLineId===compareLines[0]?"0":"1250.1234",quotedCurrencyCode:partial?"SGD":"USD",quotedLeadTimeDays:0}));
+  const reply=await rpc(sales,"project_leads_rfq_reply_v1",{p_workspace_id:workspace,p_lead_id:leadId,p_id:draft.id,p_expected_version:issued.version,p_lines:lines});
+  assert.equal(reply.status,200,JSON.stringify(reply.data));
+  const finalized=await rpc(sales,"project_leads_rfq_finalize_v1",{p_workspace_id:workspace,p_lead_id:leadId,p_id:draft.id,p_expected_version:reply.data.record.version});
+  assert.equal(finalized.status,200,JSON.stringify(finalized.data));compareIds.push(draft.id);
+ }
+ const compareFingerprint=()=>psql("select md5(concat((select jsonb_agg(to_jsonb(x) order by id) from project_leads.rfqs x),(select jsonb_agg(to_jsonb(x) order by id) from project_leads.rfq_lines x),(select jsonb_agg(to_jsonb(x) order by id) from project_leads.boq_lines x),(select jsonb_agg(to_jsonb(x) order by id) from project_leads.leads x),(select jsonb_agg(to_jsonb(x) order by id) from project_leads.audit_logs x)))");
+ const compareBefore=compareFingerprint();
+ const compared=await secondPage.evaluate(async({account,workspace,input})=>{
+  const {createProjectLeadsRepository}=await import("/frontend/apps/ProjectLeads/native-repository.js");
+  const repository=createProjectLeadsRepository({auth:{isSignedIn:true,userId:account.userId},workspaceId:workspace,api:{async rpc(name,args){
+   const response=await fetch(account.restUrl+"/rpc/"+name,{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+account.token},body:JSON.stringify(args)});
+   const data=await response.json();if(!response.ok)throw Object.assign(Error(data.message),{code:data.code});return data;
+  }}});
+  return repository.compareRfqs(input);
+ },{account:sales,workspace,input:{leadId,rfqIds:compareIds,lineIds:compareLines}});
+ const complete=compared.quotations.filter(row=>row.completeTotal!==null);
+ assert.equal(complete.length,2);assert.equal(complete[0].completeTotal,complete[1].completeTotal);assert.ok(complete.every(row=>row.lowestComplete));
+ assert.ok(complete.every(row=>row.lines.some(line=>line.quotedPrice==="0"&&line.lowest)));
+ assert.equal(compared.currencyCode,"PHP");
+ assert.ok(complete.every(row=>row.lines.some(line=>line.quotedPrice==="1250.1234"&&line.normalizedUnitPrice==="75007.40"&&line.exactNormalizedUnitPrice==="75007.404"&&line.normalizedTotal==="75007.40"&&line.quantity==="1")));
+ assert.ok(complete.every(row=>row.completeTotal==="75007.40"&&row.exactCompleteTotal==="75007.404"));
+ const partialQuote=compared.quotations.find(row=>row.supplierId===thirdSupplier.data.record.id);
+ assert.equal(partialQuote.completeTotal,null);assert.equal(partialQuote.lowestComplete,false);
+ assert.deepEqual(partialQuote.lines.map(line=>line.state).sort(),["INCOMPLETE","MISSING_FX"]);
+ const missingOffer=partialQuote.lines.find(line=>line.quotedCurrencyCode==="SGD");
+ assert.equal(missingOffer.quotedPrice,"2.5");assert.equal(missingOffer.quantity,"2");assert.equal(missingOffer.normalizedTotal,null);
+ const compareArgs={p_workspace_id:workspace,p_lead_id:leadId,p_rfq_ids:compareIds,p_line_ids:compareLines};
+ const adminComparison=await rpc(admin,"project_leads_rfq_compare_v1",compareArgs);
+ assert.equal(adminComparison.status,200);assert.deepEqual(adminComparison.data.quotations,compared.quotations);
+ assert.equal((await rpc(engineer,"project_leads_rfq_compare_v1",compareArgs)).status,403);
+ assert.equal((await rpc(admin,"project_leads_rfq_compare_v1",{...compareArgs,p_line_ids:[compareLines[0],compareLines[0]]})).status,400);
+ assert.equal(compareFingerprint(),compareBefore);
+ console.log("PROJECT_LEADS_RFQ_M5_COMPARISON_SIGNED_PASS",JSON.stringify({suppliers:3,lines:2,complete:2,missingFx:1,incomplete:1,tied:2}));
+ // Same displayed price is not an exact tie. Check direct, same-currency, inverse and triangulated reads.
+ const fxDraft=await rpc(admin,"project_leads_rfq_write_v1",{p_workspace_id:workspace,p_operation:"create",p_lead_id:leadId,p_lead_version:compareSource.data.version,p_supplier_ids:[supplierId],p_line_ids:[compareLines[1]],p_reply_due_date:futureDay,p_request_id:crypto.randomUUID()});
+ assert.equal(fxDraft.status,200,JSON.stringify(fxDraft.data));
+ const fxRow=fxDraft.data.records[0];
+ const fxIssue=await rpc(admin,"project_leads_rfq_write_v1",{p_workspace_id:workspace,p_operation:"issue",p_lead_id:leadId,p_id:fxRow.id,p_expected_version:fxRow.version});
+ assert.equal(fxIssue.status,200);
+ const fxLine=fxIssue.data.records[0].lines[0];
+ const fxReply=await rpc(sales,"project_leads_rfq_reply_v1",{p_workspace_id:workspace,p_lead_id:leadId,p_id:fxRow.id,p_expected_version:fxIssue.data.records[0].version,p_lines:[{id:fxLine.id,version:fxLine.version,quotedPrice:"75007.4001",quotedCurrencyCode:"PHP"}]});
+ assert.equal(fxReply.status,200,JSON.stringify(fxReply.data));
+ const fxFinal=await rpc(sales,"project_leads_rfq_finalize_v1",{p_workspace_id:workspace,p_lead_id:leadId,p_id:fxRow.id,p_expected_version:fxReply.data.record.version});
+ assert.equal(fxFinal.status,200);
+ const nearArgs={...compareArgs,p_rfq_ids:[complete[0].rfqId,fxRow.id],p_line_ids:[compareLines[1]]};
+ const nearBefore=compareFingerprint();
+ const near=await rpc(admin,"project_leads_rfq_compare_v1",nearArgs);
+ assert.equal(near.status,200,JSON.stringify(near.data));
+ assert.ok(near.data.quotations.every(q=>q.completeTotal==="75007.40"));
+ assert.deepEqual(near.data.quotations.filter(q=>q.lowestComplete).map(q=>q.rfqId),[fxRow.id]);
+ assert.deepEqual(near.data.quotations.filter(q=>q.lines[0].lowest).map(q=>q.rfqId),[fxRow.id]);
+ assert.equal(compareFingerprint(),nearBefore);
+ // Test FX using existing signed currency operations only on this disposable lead.
+ const switched=await commercialWrite(sales,"currency",{currencyCode:"USD"},compareSource.data.version);
+ assert.equal(switched.status,200,JSON.stringify(switched.data));
+ const sgdRate=await commercialWrite(admin,"fx",{fromCurrencyCode:"SGD",toCurrencyCode:"PHP",rate:"120",effectiveDate:day,source:"Comparison fixture"});
+ assert.equal(sgdRate.status,200,JSON.stringify(sgdRate.data));
+ const triBefore=compareFingerprint();
+ const converted=await rpc(admin,"project_leads_rfq_compare_v1",nearArgs);
+ assert.equal(converted.status,200,JSON.stringify(converted.data));assert.equal(converted.data.currencyCode,"USD");
+ assert.equal(converted.data.quotations.find(q=>q.rfqId===complete[0].rfqId).lines[0].exactNormalizedUnitPrice,"1250.1234");
+ assert.equal(converted.data.quotations.find(q=>q.rfqId===fxRow.id).lines[0].normalizedUnitPrice,"1250.12");
+ const triangulated=await rpc(admin,"project_leads_rfq_compare_v1",compareArgs);
+ assert.equal(triangulated.status,200,JSON.stringify(triangulated.data));
+ const triQuote=triangulated.data.quotations.find(q=>q.rfqId===partialQuote.rfqId);
+ const triLine=triQuote.lines.find(line=>line.quotedCurrencyCode==="SGD");
+ assert.equal(triLine.state,"READY");assert.equal(triLine.quantity,"2");assert.equal(triLine.quotedPrice,"2.5");
+ assert.equal(triLine.normalizedUnitPrice,"5.00");assert.equal(triLine.normalizedTotal,"10.00");
+ // The established 20-significant-digit inverse rate is rounded before multiplication.
+ assert.equal(triLine.exactNormalizedUnitPrice,"5.0000000000000000001");assert.equal(triLine.exactNormalizedTotal,"10");
+ assert.equal(triQuote.completeTotal,null);assert.equal(triQuote.lowestComplete,false);
+ console.log("PROJECT_LEADS_RFQ_M5_NONZERO_MULTIUNIT_TRIANGULATION_PASS",JSON.stringify({source:"SGD",target:"USD",quantity:triLine.quantity,unit:triLine.normalizedUnitPrice,total:triLine.normalizedTotal}));
+ assert.equal(compareFingerprint(),triBefore);
+ console.log("PROJECT_LEADS_RFQ_M5_FX_PRECISION_PASS");
+
+
 
 
 

@@ -834,7 +834,7 @@ const originServer = createServer(async (req, res) => {
         JSON.stringify(actor.id) +
         '};const api={async rpc(name,args){const response=await fetch("/fixture-rpc/' +
         label +
-        '/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)});const data=await response.json();if(!response.ok){const error=new Error(data.message);error.code=data.code;error.status=response.status;throw error;}return data;}};window.__intracomRealtimeHandlers=new Map();const realtime={subscribePrivateTopic(topic,onEvent,scope){const entry={topic,onEvent};window.__intracomRealtimeHandlers.set(scope.userId,entry);return()=>{if(window.__intracomRealtimeHandlers.get(scope.userId)===entry)window.__intracomRealtimeHandlers.delete(scope.userId);};}};const sync=createIntracomHostSync({native:true});await sync({container:document.querySelector("#host"),auth,api,userId:auth.userId,workspaceId:' +
+        '/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)});const data=await response.json();if(!response.ok){const error=new Error(data.message);error.code=data.code;error.status=response.status;throw error;}return data;}};window.__intracomRealtimeHandlers=new Map();const realtime={subscribePrivateTopic(topic,onEvent,scope){const entry={topic,onEvent,onReconnect:scope.onReconnect};window.__intracomRealtimeHandlers.set(scope.userId,entry);return()=>{if(window.__intracomRealtimeHandlers.get(scope.userId)===entry)window.__intracomRealtimeHandlers.delete(scope.userId);};}};const sync=createIntracomHostSync({native:true});await sync({container:document.querySelector("#host"),auth,api,userId:auth.userId,workspaceId:' +
         JSON.stringify(w) +
         ",realtime});</script></body></html>";
       res.writeHead(200, { "Content-Type": "text/html" });
@@ -1484,87 +1484,7 @@ try {
     .getByText("Native browser resolution", { exact: true })
     .first()
     .waitFor();
-  const unreadBefore = (await e.loadNotifications({ kind: "all", limit: 1 })).unreadCount;
-  const exactThread = await s.submit({
-    requestId: randomUUID(),
-    action: "create",
-    record: {
-      departmentId: "SALES",
-      type: "Topic",
-      title: "06A.2 exact reply notification",
-      body: "Disposable exact-reply notification fixture",
-    },
-  });
-  const exactReply = await s.submit({
-    requestId: randomUUID(),
-    threadId: exactThread.threadId,
-    expectedVersion: 1,
-    action: "reply",
-    record: { body: "06A.2 exact reply notification target", mentions: [eng.id] },
-  });
-  const exactMention = (await e.loadNotifications({ kind: "mention" })).notifications.find(
-    (item) => item.threadId === exactThread.threadId && item.replyId === exactReply.replyId,
-  );
-  assert.ok(exactMention, "The mentioned signed recipient must receive the exact reply notification.");
-  const exactThreadState = await e.loadThread(exactThread.threadId);
-  const exactActivityRows = realtimeMessages(
-    exactThread.threadId,
-    exactThreadState.thread.version,
-    "activity",
-  );
-  const exactMentionRealtime = exactActivityRows.find(
-    (row) => row.topic === "chatroom:user:" + eng.id,
-  );
-  assert.ok(
-    exactMentionRealtime?.private === true &&
-      exactMentionRealtime.event === "intracom-change" &&
-      exactMentionRealtime.payload.change_type === "activity",
-    "The mentioned signed recipient must receive its private activity invalidation.",
-  );
-  await deliverRealtimeHint(q, eng, exactMentionRealtime);
-  await q.waitForFunction((expected) => {
-    const badge = document.querySelector(".ic-portal__nav-count");
-    return Number(badge?.textContent || 0) === expected;
-  }, unreadBefore + 1);
-  await q.locator(".ic-portal__nav-item").filter({ hasText: "Notification Inbox" }).click();
-  await q.getByRole("heading", { name: "Notification Inbox" }).waitFor();
-  await q.getByRole("button", { name: "Unread", exact: true }).click();
-  const exactNotificationCard = q.locator('[data-notification-id="' + exactMention.id + '"]');
-  await exactNotificationCard.getByRole("button", { name: "Open discussion" }).click();
-  await q.getByRole("heading", { name: "06A.2 exact reply notification" }).waitFor();
-  const exactReplyTarget = q.locator('[data-native-target="' + exactReply.replyId + '"]');
-  await exactReplyTarget.waitFor();
-  assert.equal(
-    await exactReplyTarget.evaluate((element) => document.activeElement === element),
-    true,
-    "Opening a reply mention must focus the exact reply in the discussion timeline.",
-  );
-  assert.equal(
-    (await e.loadNotifications({ kind: "mention" })).notifications.find((item) => item.id === exactMention.id).isUnread,
-    false,
-    "Opening the notification must persist its read state.",
-  );
-  await q.waitForFunction((expected) => {
-    const badge = document.querySelector(".ic-portal__nav-count");
-    return Number(badge?.textContent || 0) === expected;
-  }, unreadBefore);
-  await q.locator(".ic-portal__nav-item").filter({ hasText: "Notification Inbox" }).click();
-  await q.getByRole("button", { name: "All", exact: true }).click();
-  await q.locator('[data-notification-id="' + exactMention.id + '"]')
-    .getByRole("button", { name: "Mark unread" }).click();
-  await q.waitForFunction((expected) => {
-    const badge = document.querySelector(".ic-portal__nav-count");
-    return Number(badge?.textContent || 0) === expected;
-  }, unreadBefore + 1);
-  assert.equal(
-    (await e.loadNotifications({ kind: "mention" })).notifications.find((item) => item.id === exactMention.id).isUnread,
-    true,
-    "Mark unread must persist across the second signed session.",
-  );
-  await q.getByRole("button", { name: "Unread", exact: true }).click();
-  await q.locator('[data-notification-id="' + exactMention.id + '"]').waitFor();
-  console.log("INTRACOM_M9_RELOAD_AND_TWO_SESSION_PERSISTENCE_PASS");
-  console.log("INTRACOM_M6_BROWSER_LIFECYCLE_PASS");
+
   const expectedOpenCount = 2;
   assert.equal(
     (await e.loadToolbox()).counts.Open,
@@ -2358,6 +2278,123 @@ try {
     .waitFor();
   console.log("INTRACOM_01A1_NO_POSTING_UI_AND_GROUP_REPLY_PASS");
   await readOnlyPage.close();
+
+  const unreadBefore = (await e.loadNotifications({ kind: "all", limit: 1 })).unreadCount;
+  const exactThread = await s.submit({
+    requestId: randomUUID(),
+    action: "create",
+    record: {
+      departmentId: "SALES",
+      type: "Topic",
+      title: "06A.2 exact reply notification",
+      body: "Disposable exact-reply notification fixture",
+    },
+  });
+  const exactReply = await s.submit({
+    requestId: randomUUID(),
+    threadId: exactThread.threadId,
+    expectedVersion: 1,
+    action: "reply",
+    record: { body: "06A.2 exact reply notification target", mentions: [eng.id] },
+  });
+  const exactMention = (await e.loadNotifications({ kind: "mention" })).notifications.find(
+    (item) => item.threadId === exactThread.threadId && item.replyId === exactReply.replyId,
+  );
+  assert.ok(exactMention, "The mentioned signed recipient must receive the exact reply notification.");
+  const exactThreadState = await e.loadThread(exactThread.threadId);
+  const exactActivityRows = realtimeMessages(
+    exactThread.threadId,
+    exactThreadState.thread.version,
+    "activity",
+  );
+  const exactMentionRealtime = exactActivityRows.find(
+    (row) => row.topic === "chatroom:user:" + eng.id,
+  );
+  assert.ok(
+    exactMentionRealtime?.private === true &&
+      exactMentionRealtime.event === "intracom-change" &&
+      exactMentionRealtime.payload.change_type === "activity",
+    "The mentioned signed recipient must receive its private activity invalidation.",
+  );
+  await deliverRealtimeHint(q, eng, exactMentionRealtime);
+  await q.waitForFunction((expected) => {
+    const badge = document.querySelector(".ic-portal__nav-count");
+    return Number(badge?.textContent || 0) === expected;
+  }, unreadBefore + 1);
+  await q.locator(".ic-portal__nav-item").filter({ hasText: "Notification Inbox" }).click();
+  await q.getByRole("heading", { name: "Notification Inbox" }).waitFor();
+  await q.getByRole("button", { name: "Unread", exact: true }).click();
+  const exactNotificationCard = q.locator('[data-notification-id="' + exactMention.id + '"]');
+  await exactNotificationCard.getByRole("button", { name: "Open discussion" }).click();
+  await q.getByRole("heading", { name: "06A.2 exact reply notification" }).waitFor();
+  const exactReplyTarget = q.locator('[data-native-target="' + exactReply.replyId + '"]');
+  await exactReplyTarget.waitFor();
+  assert.equal(
+    await exactReplyTarget.evaluate((element) => document.activeElement === element),
+    true,
+    "Opening a reply mention must focus the exact reply in the discussion timeline.",
+  );
+  assert.equal(
+    (await e.loadNotifications({ kind: "mention" })).notifications.find((item) => item.id === exactMention.id).isUnread,
+    false,
+    "Opening the notification must persist its read state.",
+  );
+  await q.waitForFunction((expected) => {
+    const badge = document.querySelector(".ic-portal__nav-count");
+    return Number(badge?.textContent || 0) === expected;
+  }, unreadBefore);
+  await q.locator(".ic-portal__nav-item").filter({ hasText: "Notification Inbox" }).click();
+  await q.getByRole("button", { name: "All", exact: true }).click();
+  await q.locator('[data-notification-id="' + exactMention.id + '"]')
+    .getByRole("button", { name: "Mark unread" }).click();
+  await q.waitForFunction((expected) => {
+    const badge = document.querySelector(".ic-portal__nav-count");
+    return Number(badge?.textContent || 0) === expected;
+  }, unreadBefore + 1);
+  assert.equal(
+    (await e.loadNotifications({ kind: "mention" })).notifications.find((item) => item.id === exactMention.id).isUnread,
+    true,
+    "Mark unread must persist across the second signed session.",
+  );
+  await q.getByRole("button", { name: "Unread", exact: true }).click();
+  await q.locator('[data-notification-id="' + exactMention.id + '"]').waitFor();
+  await q.getByRole("button", { name: "All", exact: true }).click();
+  await q.locator('[data-notification-id="' + exactMention.id + '"]').waitFor();
+
+  const reconnectThread = await e.loadThread(exactThread.threadId);
+  await e.submit({
+    requestId: randomUUID(),
+    threadId: exactThread.threadId,
+    expectedVersion: reconnectThread.thread.version,
+    action: "mark-read",
+    record: { notificationId: exactMention.id },
+  });
+  await q.evaluate((userId) => {
+    const subscription = window.__intracomRealtimeHandlers?.get(userId);
+    if (typeof subscription?.onReconnect !== "function") {
+      throw new Error("The native INTRACOM subscription did not register reconnect recovery.");
+    }
+    subscription.onReconnect();
+  }, eng.id);
+  await q.waitForFunction((expected) => {
+    const badge = document.querySelector(".ic-portal__nav-count");
+    return Number(badge?.textContent || 0) === expected;
+  }, unreadBefore);
+  assert.equal(
+    await q.locator('[data-notification-id="' + exactMention.id + '"]').getAttribute("data-unread"),
+    "false",
+    "A successful private-topic rejoin must reconcile the inbox item read state.",
+  );
+  assert.equal(
+    (await e.loadNotifications({ kind: "mention" })).notifications.find(
+      (item) => item.id === exactMention.id,
+    ).isUnread,
+    false,
+    "The signed notification state must remain read after reconnect reconciliation.",
+  );
+  console.log("INTRACOM_M7_REALTIME_RECONNECT_RECONCILIATION_PASS");
+  console.log("INTRACOM_M9_RELOAD_AND_TWO_SESSION_PERSISTENCE_PASS");
+  console.log("INTRACOM_M6_BROWSER_LIFECYCLE_PASS");
 
   const viewportMatrix = [
     { name: "desktop", page: p, width: 1440, height: 900 },
