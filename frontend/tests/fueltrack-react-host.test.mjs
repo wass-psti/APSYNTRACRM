@@ -148,7 +148,7 @@ test("same-route renders update the existing React root", async () => {
   assert.equal(fixture.calls.stylesheetLoads, 1);
 });
 
-test("route and signed identity changes dispose the previous React root", async () => {
+test("route, signed identity and workspace changes dispose the previous React root", async () => {
   const fixture = createFixture();
   const input = {
     container: fixture.container,
@@ -173,6 +173,10 @@ test("route and signed identity changes dispose the previous React root", async 
     },
   });
   assert.equal(fixture.calls.disposals, 2);
+
+  await fixture.sync(input);
+  await fixture.sync({ ...input, workspaceId: "00000000-0000-4000-8000-000000000002" });
+  assert.equal(fixture.calls.disposals, 3);
 });
 
 test("stale async mounts cannot replace a newer route", async () => {
@@ -245,10 +249,31 @@ test("the CRM route exposes the React mount point and screen bridge", () => {
     "frontend/apps/FuelTrack/ui/FuelTrackApp.tsx",
     "utf8",
   );
+  const dashboard = readFileSync(
+    "frontend/apps/FuelTrack/ui/components/FuelTrackDashboard.tsx",
+    "utf8",
+  );
+  const analytics = readFileSync(
+    "frontend/apps/FuelTrack/ui/components/FuelTrackAnalytics.tsx",
+    "utf8",
+  );
+  const mount = readFileSync(
+    "frontend/apps/FuelTrack/ui/mount.ts",
+    "utf8",
+  );
+  const host = readFileSync("frontend/fueltrack-react-host.js", "utf8");
   assert.match(app, /FUELTRACK_REACT_HOST_MARKUP/);
   assert.match(app, /syncFuelTrackReact/);
   assert.match(app, /screen:fuelTrackReactScreen/);
+  assert.match(app, /fueltrack-react-host\.js\?v=cp-ft-react-01b/);
   assert.match(FUELTRACK_REACT_HOST_MARKUP, /id="fueltrack-react-host"/);
   assert.match(component, /FuelTrackNavigation/);
-  assert.match(component, /dangerouslySetInnerHTML/);
+  assert.match(component, /<FuelTrackDashboard/);
+  assert.match(component, /<FuelTrackAnalytics/);
+  assert.match(component, /data-fueltrack-renderer/);
+  assert.doesNotMatch(dashboard, /dangerouslySetInnerHTML|innerHTML/);
+  assert.doesNotMatch(analytics, /dangerouslySetInnerHTML|innerHTML/);
+  assert.doesNotMatch(mount, /workspaceId/);
+  assert.match(host, /active\.workspaceId === workspaceId/);
+  assert.doesNotMatch(host, /mountFuelTrackReactHost\(container, \{[\s\S]*?workspaceId/);
 });
