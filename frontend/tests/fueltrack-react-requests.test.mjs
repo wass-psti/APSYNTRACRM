@@ -271,6 +271,23 @@ test("native React owns Requests and New Request without HTML injection", () => 
   assert.match(host, /newRequestModel:/);
   assert.match(host, /onRequestFilterChange:/);
   assert.match(host, /fuelTrackSignedRequestsModel/);
+  for (const action of [
+    "ft3-request-status",
+    "ft3-request-period",
+    "ft3-request-expand",
+    "ft3-request-sort",
+    "ft3-request-more",
+    "ft3-request-clear",
+    "ft3-request-copy",
+    "ft3-request-export",
+    "ft3-signed-request-status",
+    "ft3-signed-request-sort",
+    "ft3-signed-request-more",
+    "ft3-signed-request-clear",
+    "ft3-signed-request-expand",
+  ]) {
+    assert.ok(host.includes(action), "The existing CRM action handler must retain " + action);
+  }
   assert.match(host, /if\(event\.target\.id==='ft3-new-request-form'\)/);
   assert.match(host, /fuelTrackNewRequestPayload\(form\)/);
   assert.match(host, /client\.submit\(\{clientKey:key,\.\.\.payload\}\)/);
