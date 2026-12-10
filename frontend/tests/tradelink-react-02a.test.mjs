@@ -208,7 +208,7 @@ test("TradeLink application DOM is rendered by React components", () => {
 });
 
 test("main TradeLink route hands the complete application to the React root", () => {
-  const app = read("../../app.js");
+  const app = read("../app.js");
 
   assert.match(app, /syncTradeLinkReact/);
   assert.match(app, /tradeLinkReactMarkup=renderTradeLinkApplication/);
@@ -219,8 +219,8 @@ test("main TradeLink route hands the complete application to the React root", ()
 });
 
 test("Cloudflare packaging includes the generated TradeLink React runtime", () => {
-  const packageScript = read("../../../scripts/package-cloudflare-assets.mjs");
-  const buildScript = read("../../../scripts/build-tradelink-react-host.mjs");
+  const packageScript = read("../../scripts/package-cloudflare-assets.mjs");
+  const buildScript = read("../../scripts/build-tradelink-react-host.mjs");
 
   assert.match(packageScript, /frontend\/apps\/TradeLink\/ui\/generated\/tradelink-react-host\.js/);
   assert.match(packageScript, /frontend\/apps\/TradeLink\/ui\/generated\/tradelink-react-host\.css/);
