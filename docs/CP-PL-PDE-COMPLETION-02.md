@@ -87,3 +87,5 @@ M4.4 exact corrected candidate qualified in comprehensive workflow 48466472229 (
 ## M4.6 candidate
 
 Reuse polymorphic attachments (ownerType rfq), stored_files and existing audit_logs. Four private RFQ document functions; no new public RPC/table, no changed client functions. Existing scanner, storage, signed session, journal and UI library reused. Signed RFQ revision checked under lock before file metadata commit; unchanged RFQ rows and BOQ, historical file versions and audit association, identical filename/checksum rejection, unknown commit reconciliation. No production activation. Stacked on M4.5; qualify genuine signed gateway and existing client regressions before main merge.
+
+M4.6 first signed-browser candidate failed on the first RFQ upload after all original client-library browser stages passed. Fixed double-escaped digit regex in RFQ revision parameter; retained original upload assertion and added actual HTTP result diagnostic, nonempty BOQ/RFQ line fingerprints, signed sales-estimator readback, stale revision rejection, original-byte retrieval, metadata and journal counts. Corrected candidate must pass before merge.

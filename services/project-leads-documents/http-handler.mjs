@@ -34,7 +34,7 @@ export function createDocumentRequestHandler({verifySession,databaseFor,scanner,
    if(rfq!==null&&legacyClient!==null)fail("Ambiguous document owner");
    const ownerType=rfq!==null?"rfq":"library_client",client=rfq??legacyClient;
    const revision=params.get("rfqRevision");
-   if(ownerType==="rfq"&&operation==="upload"&&(!/^[1-9]\\d{0,9}$/.test(revision??"")||Number(revision)>2147483647))fail("Invalid RFQ revision");
+   if(ownerType==="rfq"&&operation==="upload"&&(!/^[1-9]\d{0,9}$/.test(revision??"")||Number(revision)>2147483647))fail("Invalid RFQ revision");
    if(!uuid.test(workspace??"")||!uuid.test(client??""))fail("Invalid document scope");
    const database=databaseFor(claims,workspace,{ownerType,revision:revision===null?null:Number(revision)});
    const gateway=createClientDocumentGateway({database,scanner,storage,extractText,reconcile,journal,ownerType});
