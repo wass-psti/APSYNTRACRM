@@ -3,8 +3,8 @@
 --
 -- Run this script twice against the same production project, at least five
 -- minutes apart. Compare counters and pg_stat_statements deltas between runs.
--- pg_stat_statements totals are cumulative since stats_reset; do not treat
--- total_exec_time as CPU time or as a per-interval measurement.
+-- pg_stat_statements totals are cumulative since stats_reset. Treat
+-- total_exec_time as statement execution time, never as CPU or interval time.
 --
 -- Use Supabase Observability > Database for the actual CPU time series.
 -- Correlate the CPU window with API, Auth, Realtime and cron metrics.
