@@ -225,6 +225,10 @@ try {
    detail,section,actorName:'Browser Acceptance',
    backend:{snapshot:section==='approvals'?approvalSnapshot:snapshot,analytics}
   });
+  if(section==='requests')
+   assert.ok(reactScreen.signedRequestsModel,'Requests React screen includes the verified signed request projection');
+  if(section==='new-request')
+   assert.equal(reactScreen.newRequestModel?.enabled,true,'New Request React screen uses the verified signed snapshot');
   await page.evaluate(screen=>window.__fuelTrackReactMount.update({screen}),reactScreen);
   await page.waitForFunction(href=>
    document.querySelector('.ft3-app-tab[aria-current="page"]')?.getAttribute('href')===href,

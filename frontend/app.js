@@ -104,8 +104,8 @@ import {boardGrid,boardGridColumns,prepareBoardGrid} from './board/presentation/
 import {boardGroupArchiveSuffix} from './board/presentation/group-counts.js';
 import {renderBoardCollapsedRollup} from './board/presentation/group-rollups.js';
 import {BoardGroupStateClient} from './board/preferences/group-state-client.js';
-import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,fuelTrackV3ApplicationView} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210';
-import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-01b-20261210';
+import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,fuelTrackV3ApplicationView} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210-cp-ft-react-01c-20261210';
+import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-01c-20261210';
 import {fuelTrackAnalyticsCsv} from './fueltrack-v3-signed-views.js';
 import {FUELTRACK_V3_APPLICATION_ROUTE,parseFuelTrackApplicationRoute} from './fueltrack-v3-application-route.js';
 import {verifyFuelTrackBackendSnapshot} from './fueltrack-v3-backend-projections.js';
@@ -2831,6 +2831,15 @@ function renderFuelTrackApplication(){
    preflight:state.fuelTrackPreflight,preflightBusy:state.fuelTrackPreflightBusy}
  };
  fuelTrackReactScreen=fuelTrackV3ApplicationView(options);
+ if(state.fuelTrackSection==='requests'){
+  const signed=fuelTrackReactScreen.signedSnapshot;
+  fuelTrackReactScreen={
+   ...fuelTrackReactScreen,
+   boardRequestsModel:signed?null:fuelTrackRequestsModel(state.board,state.fuelTrackRequestFilters),
+   requestFilters:state.fuelTrackRequestFilters,
+   onRequestFilterChange:patch=>updateFuelTrackRequestFilters(patch)
+  };
+ }
  fuelTrackReactMarkup=fuelTrackReactScreen.fallbackHtml;
  return FUELTRACK_REACT_HOST_MARKUP;
 }
@@ -16429,7 +16438,7 @@ root.addEventListener('change',event=>{
   mountSourcingOperationalReads();
   return;
  }
- if(['ft3-request-from','ft3-request-to'].includes(event.target.id)&&fuelTrackRequestReady()){
+ if(['ft3-request-from','ft3-request-to'].includes(event.target.id)&&!state.fuelTrackStandalone&&fuelTrackRequestReady()){
   const key=event.target.id==='ft3-request-from'?'from':'to';
   updateFuelTrackRequestFilters({[key]:String(event.target.value).slice(0,10),limit:25,expandedId:null});
   return;
@@ -17200,7 +17209,7 @@ root.addEventListener('input',event=>{
    groupSelector:'.ft3-activity-group',emptySelector:'[data-ft3-activity-empty]'});
   return;
  }
- if(event.target.id==='ft3-signed-request-search'&&
+ if(event.target.id==='ft3-signed-request-search'&&!state.fuelTrackStandalone&&
   state.view==='board'&&state.tab==='fueltrack'&&state.fuelTrackSection==='requests'&&
   verifyFuelTrackBackendSnapshot(state.fuelTrackBackend?.snapshot,state.boardId,state.context?.workspace_id)){
   const pos=event.target.selectionStart;
@@ -17209,7 +17218,7 @@ root.addEventListener('input',event=>{
   if(field){field.focus();if(pos!=null)field.setSelectionRange(pos,pos);}
   return;
  }
- if(event.target.id==='ft3-request-search'&&fuelTrackRequestReady()){
+ if(event.target.id==='ft3-request-search'&&!state.fuelTrackStandalone&&fuelTrackRequestReady()){
   const pos=event.target.selectionStart;
   updateFuelTrackRequestFilters({search:String(event.target.value).slice(0,120),limit:25,expandedId:null});
   const control=root.querySelector('#ft3-request-search');
