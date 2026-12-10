@@ -22,8 +22,19 @@ function sql(query) {
   return execFileSync(
     "docker",
     [
-      "exec", dbContainer, "psql", "-X", "-qAt", "-v", "ON_ERROR_STOP=1",
-      "-U", "supabase_admin", "-d", "postgres", "-c", query,
+      "exec",
+      dbContainer,
+      "psql",
+      "-X",
+      "-qAt",
+      "-v",
+      "ON_ERROR_STOP=1",
+      "-U",
+      "supabase_admin",
+      "-d",
+      "postgres",
+      "-c",
+      query,
     ],
     { encoding: "utf8", timeout: 15000 },
   ).trim();
@@ -53,12 +64,16 @@ async function apiRequest(path, { method = "GET", body, token } = {}) {
 
 async function createSignedUser() {
   const email = "intracom-attachments-" + randomUUID() + "@example.test";
-  const password = "Attachment-" + randomBytes(24).toString("base64url") + "Aa1!";
+  const password =
+    "Attachment-" + randomBytes(24).toString("base64url") + "Aa1!";
   const signup = await apiRequest("/auth/v1/signup", {
     method: "POST",
     body: { email, password },
   });
-  assert.ok(signup.status === 200 || signup.status === 201, "Disposable signup failed");
+  assert.ok(
+    signup.status === 200 || signup.status === 201,
+    "Disposable signup failed",
+  );
   let session = signup.data;
   if (!session.access_token) {
     const login = await apiRequest("/auth/v1/token?grant_type=password", {
@@ -71,29 +86,50 @@ async function createSignedUser() {
   const id = session.user?.id;
   assert.match(id || "", /^[a-f0-9-]{36}$/i);
   assert.ok(session.access_token);
-  const verified = await apiRequest("/auth/v1/user", { token: session.access_token });
+  const verified = await apiRequest("/auth/v1/user", {
+    token: session.access_token,
+  });
   assert.equal(verified.status, 200);
   assert.equal(verified.data.id, id);
-  return { id, token: session.access_token, label: "Attachment Browser", department: "SALES", company: "WASS" };
+  return {
+    id,
+    token: session.access_token,
+    label: "Attachment Browser",
+    department: "SALES",
+    company: "WASS",
+  };
 }
 
 function seedDirectory(actor) {
   sql(
-    "insert into public.workspaces(id) values (" + quote(workspaceId) + ") on conflict do nothing;" +
-    "insert into dda.department(workspace_id,id,name) values (" +
-    quote(workspaceId) + ",'SALES','Sales and Marketing') on conflict (workspace_id,id) do nothing;",
+    "insert into public.workspaces(id) values (" +
+      quote(workspaceId) +
+      ") on conflict do nothing;" +
+      "insert into dda.department(workspace_id,id,name) values (" +
+      quote(workspaceId) +
+      ",'SALES','Sales and Marketing') on conflict (workspace_id,id) do nothing;",
   );
   sql(
     "insert into public.profiles(id,display_name,status) values (" +
-    quote(actor.id) + ",'Fixture Attachment Browser','active') on conflict (id) do update set display_name=excluded.display_name,status='active';" +
-    "insert into public.workspace_members(workspace_id,user_id,active) values (" +
-    quote(workspaceId) + "," + quote(actor.id) + ",true) on conflict (workspace_id,user_id) do update set active=true;" +
-    "insert into dda.person(workspace_id,id,name,department_id,company) values (" +
-    quote(workspaceId) + "," + quote(actor.id) + ",'Fixture Attachment Browser','SALES','WASS') " +
-    "on conflict (workspace_id,id) do update set name=excluded.name,department_id=excluded.department_id,company=excluded.company;" +
-    "insert into intracom.department_grant(workspace_id,user_id,department_id,can_post,can_moderate) values (" +
-    quote(workspaceId) + "," + quote(actor.id) + ",'SALES',true,false) " +
-    "on conflict (workspace_id,user_id,department_id) do update set can_post=true,can_moderate=false;",
+      quote(actor.id) +
+      ",'Fixture Attachment Browser','active') on conflict (id) do update set display_name=excluded.display_name,status='active';" +
+      "insert into public.workspace_members(workspace_id,user_id,active) values (" +
+      quote(workspaceId) +
+      "," +
+      quote(actor.id) +
+      ",true) on conflict (workspace_id,user_id) do update set active=true;" +
+      "insert into dda.person(workspace_id,id,name,department_id,company) values (" +
+      quote(workspaceId) +
+      "," +
+      quote(actor.id) +
+      ",'Fixture Attachment Browser','SALES','WASS') " +
+      "on conflict (workspace_id,id) do update set name=excluded.name,department_id=excluded.department_id,company=excluded.company;" +
+      "insert into intracom.department_grant(workspace_id,user_id,department_id,can_post,can_moderate) values (" +
+      quote(workspaceId) +
+      "," +
+      quote(actor.id) +
+      ",'SALES',true,false) " +
+      "on conflict (workspace_id,user_id,department_id) do update set can_post=true,can_moderate=false;",
   );
 }
 
@@ -139,7 +175,10 @@ async function main() {
   });
   const threadId = created.threadId;
   const initial = await repo.loadThread(threadId);
-  assert.ok(initial.actions.includes("attach"), "Native signed actions must include attachment posting");
+  assert.ok(
+    initial.actions.includes("attach"),
+    "Native signed actions must include attachment posting",
+  );
 
   const config = {
     apiUrl,
@@ -153,10 +192,14 @@ async function main() {
   const html = [
     "<!doctype html>",
     '<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
-    '<meta http-equiv="Content-Security-Policy" content="default-src &#39;self&#39;; script-src &#39;self&#39;; style-src &#39;self&#39; &#39;unsafe-inline&#39;; img-src &#39;self&#39; data: blob:; frame-src &#39;self&#39; blob:; connect-src &#39;self&#39; ' + apiOrigin + '; object-src &#39;none&#39;">',
+    '<meta http-equiv="Content-Security-Policy" content="default-src &#39;self&#39;; script-src &#39;self&#39;; style-src &#39;self&#39; &#39;unsafe-inline&#39;; img-src &#39;self&#39; data: blob:; frame-src &#39;self&#39; blob:; connect-src &#39;self&#39; ' +
+      apiOrigin +
+      '; object-src &#39;none&#39;">',
     '<link rel="stylesheet" href="/frontend/apps/Intracom/ui/portal.css">',
-    "<title>INTRACOM Attachment Acceptance</title></head><body><main id=\"root\"></main>",
-    '<script id="intracom-attachment-config" type="application/json">' + JSON.stringify(config).replace(/</g, "\\u003c") + "</script>",
+    '<title>INTRACOM Attachment Acceptance</title></head><body><main id="root"></main>',
+    '<script id="intracom-attachment-config" type="application/json">' +
+      JSON.stringify(config).replace(/</g, "\\u003c") +
+      "</script>",
     '<script type="module" src="/scripts/intracom-attachments-01a-browser-page.js"></script>',
     "</body></html>",
   ].join("\n");
@@ -212,10 +255,18 @@ async function main() {
       await page.locator(".ic-attachment-panel").waitFor({ timeout: 30000 });
       await page.getByText("No attachments yet.").waitFor({ timeout: 5000 });
     } catch (error) {
-      const bodyText = await page.locator("body").innerText().catch(() => "");
+      const bodyText = await page
+        .locator("body")
+        .innerText()
+        .catch(() => "");
       console.error(
         "INTRACOM_ATTACHMENT_BROWSER_BOOT_DIAGNOSTICS " +
-          JSON.stringify({ bodyText, pageErrors, consoleErrors, failedRequests }),
+          JSON.stringify({
+            bodyText,
+            pageErrors,
+            consoleErrors,
+            failedRequests,
+          }),
       );
       throw error;
     }
@@ -238,9 +289,15 @@ async function main() {
     await page.getByText("proof.pdf", { exact: true }).waitFor();
     assert.equal(await page.locator(".ic-attachment-row").count(), 1);
 
-    const firstCommand = await page.evaluate(() => window.__lastAttachmentCommand);
+    const firstCommand = await page.evaluate(
+      () => window.__lastAttachmentCommand,
+    );
     const replay = await repo.submit(firstCommand);
-    assert.equal(replay.replayed, true, "Attachment command receipt must be idempotent");
+    assert.equal(
+      replay.replayed,
+      true,
+      "Attachment command receipt must be idempotent",
+    );
     const firstStored = await repo.loadThread(threadId);
     assert.equal(firstStored.attachments.length, 1);
     assert.equal(firstStored.attachments[0].contentType, "application/pdf");
@@ -261,7 +318,9 @@ async function main() {
     await page.getByRole("button", { name: "Close preview" }).click();
     await page.getByRole("button", { name: "Quick view diagram.png" }).click();
     await page.locator('img[alt="diagram.png"]').waitFor();
-    const imageWidth = await page.locator('img[alt="diagram.png"]').evaluate((image) => image.naturalWidth);
+    const imageWidth = await page
+      .locator('img[alt="diagram.png"]')
+      .evaluate((image) => image.naturalWidth);
     assert.equal(imageWidth, 1);
     await page.getByRole("button", { name: "Close preview" }).click();
 
@@ -286,10 +345,14 @@ async function main() {
     const responsiveWidths = [];
     for (const width of [1440, 768, 390]) {
       await page.setViewportSize({ width, height: 900 });
-      const overflows = await page.locator(".ic-attachment-panel").evaluate(
-        (element) => element.scrollWidth > element.clientWidth + 1,
+      const overflows = await page
+        .locator(".ic-attachment-panel")
+        .evaluate((element) => element.scrollWidth > element.clientWidth + 1);
+      assert.equal(
+        overflows,
+        false,
+        "Attachment panel must not overflow at " + width + "px",
       );
-      assert.equal(overflows, false, "Attachment panel must not overflow at " + width + "px");
       responsiveWidths.push(width);
     }
     assert.deepEqual(pageErrors, []);
@@ -313,7 +376,10 @@ async function main() {
       resolve("artifacts/cp-intracom-attachments-01a-browser.json"),
       JSON.stringify(result, null, 2) + "\n",
     );
-    console.log("CP-INTRACOM-ATTACHMENTS-01A_BROWSER_ACCEPTANCE " + JSON.stringify(result));
+    console.log(
+      "CP-INTRACOM-ATTACHMENTS-01A_BROWSER_ACCEPTANCE " +
+        JSON.stringify(result),
+    );
   } finally {
     if (browser) await browser.close();
     await new Promise((resolveClose) => server.close(resolveClose));

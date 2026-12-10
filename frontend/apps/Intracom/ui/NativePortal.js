@@ -1144,7 +1144,10 @@ export function NativePortal({
         const refreshed = await repository.loadThread(result.threadId);
         if (active()) setDetail(refreshed);
       } catch {
-        if (active()) setNotice("Attachment saved to CRM. Refresh to load the attachment list.");
+        if (active())
+          setNotice(
+            "Attachment saved to CRM. Refresh to load the attachment list.",
+          );
       }
       return;
     }
@@ -1178,10 +1181,14 @@ export function NativePortal({
         pending.command.record?.attachmentId === attachmentId
       )
     ) {
-      throw new Error("Retry the previous INTRACOM submission before adding another file.");
+      throw new Error(
+        "Retry the previous INTRACOM submission before adding another file.",
+      );
     }
     if (!pending && recoveryStore.pending().length > 0) {
-      throw new Error("A previous submission is awaiting confirmation. Refresh before attaching another file.");
+      throw new Error(
+        "A previous submission is awaiting confirmation. Refresh before attaching another file.",
+      );
     }
 
     busyRef.current = true;
@@ -1202,7 +1209,9 @@ export function NativePortal({
       await mutate("attach", record, commandThread, { keepDetail: true });
     } catch (error) {
       if (active() && error?.code === "PT409") {
-        setNotice("The discussion changed. Retry the attachment to use the latest version.");
+        setNotice(
+          "The discussion changed. Retry the attachment to use the latest version.",
+        );
       } else if (active()) {
         setNotice(error?.message || "Attachment upload failed.");
       }
@@ -2046,9 +2055,11 @@ export function NativePortal({
             ? h(AttachmentPanel, {
                 threadId: thread.id,
                 attachments: detail.attachments || [],
-                canUpload: Boolean(attachmentClient) && can("attach") && !closed,
+                canUpload:
+                  Boolean(attachmentClient) && can("attach") && !closed,
                 service: attachmentClient,
-                onUpload: (file, attachmentId) => attachFile(file, attachmentId, thread),
+                onUpload: (file, attachmentId) =>
+                  attachFile(file, attachmentId, thread),
               })
             : null,
           currentResolution

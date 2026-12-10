@@ -61,7 +61,12 @@ export function AttachmentPanel({
   }
 
   async function uploadSelected() {
-    if (busy || !canUpload || !selected.length || typeof onUpload !== "function") {
+    if (
+      busy ||
+      !canUpload ||
+      !selected.length ||
+      typeof onUpload !== "function"
+    ) {
       return;
     }
     setBusy(true);
@@ -151,7 +156,13 @@ export function AttachmentPanel({
             ? h(
                 "div",
                 { className: "ic-attachment-pending" },
-                h("span", null, selected[0].file.name + " · " + formatBytes(selected[0].file.size)),
+                h(
+                  "span",
+                  null,
+                  selected[0].file.name +
+                    " · " +
+                    formatBytes(selected[0].file.size),
+                ),
                 h(
                   "button",
                   {
@@ -191,7 +202,11 @@ export function AttachmentPanel({
               h(
                 "div",
                 { className: "ic-attachment-row__details" },
-                h("strong", { className: "ic-attachment-row__name" }, attachment.fileName),
+                h(
+                  "strong",
+                  { className: "ic-attachment-row__name" },
+                  attachment.fileName,
+                ),
                 h(
                   "div",
                   { className: "ic-attachment-row__meta" },
@@ -202,7 +217,9 @@ export function AttachmentPanel({
                     "span",
                     null,
                     "Uploaded by " +
-                      (attachment.uploader?.name || attachment.uploader?.displayName || "Portal member"),
+                      (attachment.uploader?.name ||
+                        attachment.uploader?.displayName ||
+                        "Portal member"),
                   ),
                 ),
               ),

@@ -1,7 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createIntracomAttachmentClient, INTRACOM_ATTACHMENT_BUCKET, INTRACOM_ATTACHMENT_MAX_BYTES, isPreviewableAttachment, validateAttachmentFile } from "../apps/Intracom/attachments.js";
+import {
+  createIntracomAttachmentClient,
+  INTRACOM_ATTACHMENT_BUCKET,
+  INTRACOM_ATTACHMENT_MAX_BYTES,
+  isPreviewableAttachment,
+  validateAttachmentFile,
+} from "../apps/Intracom/attachments.js";
 import { WORK_MANAGEMENT_WORKSPACE_ID as workspaceId } from "../workspace-identity.js";
 
 const userId = "00000000-0000-4000-8000-000000000011";
@@ -27,7 +33,9 @@ function storageFixture(initial = new Map()) {
     const marker = "/" + INTRACOM_ATTACHMENT_BUCKET + "/";
     const offset = pathname.indexOf(marker);
     assert.notEqual(offset, -1);
-    const objectPath = decodeURIComponent(pathname.slice(offset + marker.length));
+    const objectPath = decodeURIComponent(
+      pathname.slice(offset + marker.length),
+    );
     if (options.method === "POST") {
       if (objects.has(objectPath)) {
         return new Response("already exists", { status: 409 });
@@ -52,7 +60,11 @@ function client(fixture, auth = makeAuth()) {
   });
 }
 
-function file(name = "proof.pdf", type = "application/pdf", bytes = [0, 1, 2, 255]) {
+function file(
+  name = "proof.pdf",
+  type = "application/pdf",
+  bytes = [0, 1, 2, 255],
+) {
   return new File([new Uint8Array(bytes)], name, { type });
 }
 
@@ -75,7 +87,10 @@ test("uploads real file bytes, verifies the stored copy and returns native attac
     ["POST", "GET"],
   );
   assert.equal(fixture.objects.get(result.objectPath).byteLength, source.size);
-  assert.equal(fixture.calls[0].headers.Authorization, "Bearer signed-test-token");
+  assert.equal(
+    fixture.calls[0].headers.Authorization,
+    "Bearer signed-test-token",
+  );
 });
 
 test("recovers a lost upload response only when the existing object has identical bytes", async () => {
@@ -94,7 +109,11 @@ test("does not reuse an existing object when retry bytes differ", async () => {
   const path = [workspaceId, threadId, userId, attachmentId].join("/");
   const fixture = storageFixture(new Map([[path, Buffer.from([9, 9, 9])]]));
   await assert.rejects(
-    client(fixture).upload(threadId, file("retry.pdf", "application/pdf", [1, 2, 3]), attachmentId),
+    client(fixture).upload(
+      threadId,
+      file("retry.pdf", "application/pdf", [1, 2, 3]),
+      attachmentId,
+    ),
     /does not match the original file/,
   );
 });
@@ -148,21 +167,23 @@ test("rejects corrupted bytes and attachment paths that do not match the saved i
 
 test("rejects invalid files and keeps quick view limited to PDF and supported raster images", () => {
   assert.throws(
-    () => validateAttachmentFile({
-      name: "too-large.bin",
-      type: "application/octet-stream",
-      size: INTRACOM_ATTACHMENT_MAX_BYTES + 1,
-      arrayBuffer: async () => new ArrayBuffer(0),
-    }),
+    () =>
+      validateAttachmentFile({
+        name: "too-large.bin",
+        type: "application/octet-stream",
+        size: INTRACOM_ATTACHMENT_MAX_BYTES + 1,
+        arrayBuffer: async () => new ArrayBuffer(0),
+      }),
     /20 MB or smaller/,
   );
   assert.throws(
-    () => validateAttachmentFile({
-      name: "../unsafe.pdf",
-      type: "application/pdf",
-      size: 1,
-      arrayBuffer: async () => new ArrayBuffer(1),
-    }),
+    () =>
+      validateAttachmentFile({
+        name: "../unsafe.pdf",
+        type: "application/pdf",
+        size: 1,
+        arrayBuffer: async () => new ArrayBuffer(1),
+      }),
     /file name is invalid/,
   );
   assert.equal(isPreviewableAttachment("application/pdf"), true);
@@ -185,17 +206,22 @@ test("stops transfers when the signed CRM account changes", async () => {
   assert.equal(fixture.calls.length, 0);
 });
 
-
 test("the native portal mounts the real attachment panel and registers uploads through its signed repository", () => {
   const source = readFileSync(
     new URL("../apps/Intracom/ui/NativePortal.js", import.meta.url),
     "utf8",
   );
-  assert.match(source, /import \{ AttachmentPanel \} from "\.\/AttachmentPanel\.js"/);
+  assert.match(
+    source,
+    /import \{ AttachmentPanel \} from "\.\/AttachmentPanel\.js"/,
+  );
   assert.match(source, /createIntracomAttachmentClient/);
   assert.match(source, /attachmentClient\.upload/);
   assert.match(source, /mutate\("attach", record, commandThread/);
   assert.match(source, /typeof auth\?\.token === "function"/);
-  assert.match(source, /canUpload: Boolean\(attachmentClient\) && can\("attach"\)/);
+  assert.match(
+    source,
+    /canUpload: Boolean\(attachmentClient\) && can\("attach"\)/,
+  );
   assert.match(source, /detail\.attachments\?\.length \|\| can\("attach"\)/);
 });

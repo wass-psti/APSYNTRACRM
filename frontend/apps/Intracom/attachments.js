@@ -65,7 +65,10 @@ export function validateAttachmentFile(file) {
 }
 
 export function isPreviewableAttachment(contentType) {
-  const type = String(contentType || "").split(";")[0].trim().toLowerCase();
+  const type = String(contentType || "")
+    .split(";")[0]
+    .trim()
+    .toLowerCase();
   return type === "application/pdf" || previewImageTypes.has(type);
 }
 
@@ -105,12 +108,7 @@ function validateAttachmentMetadata(attachment, workspaceId, threadId) {
   }
   return (
     attachment.objectPath ===
-    [
-      workspaceId,
-      threadId,
-      attachment.uploaderId,
-      attachment.id,
-    ].join("/")
+    [workspaceId, threadId, attachment.uploaderId, attachment.id].join("/")
   );
 }
 
@@ -132,7 +130,9 @@ export function createIntracomAttachmentClient({
     !apiKey ||
     typeof fetchImpl !== "function"
   ) {
-    throw new Error("INTRACOM attachments require the signed Work Management session.");
+    throw new Error(
+      "INTRACOM attachments require the signed Work Management session.",
+    );
   }
 
   const storageUrl = baseUrl.replace(/\/+$/, "");

@@ -17,7 +17,13 @@ import {
 
 const fixtureUserId = "00000000-0000-4000-8000-000000000021";
 const nativeProps = {
-  auth: { isSignedIn: true, userId: fixtureUserId, async token() { return "fixture-access-token"; } },
+  auth: {
+    isSignedIn: true,
+    userId: fixtureUserId,
+    async token() {
+      return "fixture-access-token";
+    },
+  },
   api: {
     async rpc(name) {
       if (name === "intracom_directory_v1") {
