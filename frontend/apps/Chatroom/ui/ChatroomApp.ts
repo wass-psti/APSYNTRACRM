@@ -1159,6 +1159,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     action: ManagementAction,
     value: string,
     participantIds: string[],
+    mentions?: MentionOccurrence[],
   ) {
     if (
       !api ||
@@ -1177,6 +1178,10 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         const revision = action.message.revision;
         if (revision === null)
           throw new Error("Message management is unavailable.");
+        const draft =
+          action.kind === "edit-message" && mentions !== undefined
+            ? prepareMentionDraft(value, mentions)
+            : { body: value, mentions: undefined };
         const updated =
           action.kind === "edit-message"
             ? await editChatroomMessage(
@@ -1185,7 +1190,8 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                 conversationId,
                 action.message.id,
                 revision,
-                value,
+                draft.body,
+                draft.mentions,
               )
             : await deleteChatroomMessage(
                 api,
@@ -1234,7 +1240,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         if (generation === threadGeneration.current)
           setMessageReload((current) => current + 1);
       }
-      await refreshConversations();
+      await refreshConversations(false, conversationId);
       if (generation === threadGeneration.current) setManagementAction(null);
     } catch (error) {
       if (generation === threadGeneration.current) {
@@ -1242,7 +1248,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           errorMessage(error, "Change was not confirmed. Refresh and retry."),
         );
         setMessageReload((current) => current + 1);
-        void refreshConversations();
+        void refreshConversations(false, conversationId);
       }
     } finally {
       if (generation === threadGeneration.current) {
@@ -1953,13 +1959,21 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               ),
           ),
           batchAddSupported: selectedConversation.batchAddSupported,
+          participants: selectedConversation.participants,
+          userId,
+          mentionsEnabled,
           busy: managementBusy,
           error: managementError,
           onCancel: () => {
             if (!managementInFlight.current) setManagementAction(null);
           },
-          onConfirm: (value, participantIds) =>
-            void executeManagement(managementAction, value, participantIds),
+          onConfirm: (value, participantIds, mentions) =>
+            void executeManagement(
+              managementAction,
+              value,
+              participantIds,
+              mentions,
+            ),
         })
       : null,
     groupDialogOpen
