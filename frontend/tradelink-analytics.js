@@ -1,4 +1,5 @@
 /** TradeLink signed, aggregate-only commercial and receivables analytics. */
+import {formatTradeLinkTimestamp,TRADELINK_TIME_ZONE_LABEL} from './tradelink/time.js?v=cp-tl-use-time-01-20261210';
 const TYPES=new Set(['esi','packing','delivery','payment','quotation','po']);
 const STATES=new Set(['draft','for-approval','submitted','under-review','revision-required',
  'approved','rejected','completed','cancelled','under-negotiation','expired',
@@ -170,7 +171,7 @@ export function renderTradeLinkAnalytics({summary=null,busy=false,error='',enabl
  }
  return '<section class="tl-content-panel tl-analytics" data-tl-screen="analytics" aria-labelledby="tl-analytics-title">'+
   '<div class="tl-panel-heading"><div><p class="tl-eyebrow">Signed document aggregates</p><h2 id="tl-analytics-title">Analytics &amp; Dashboards</h2>'+
-   '<p class="tl-analytics-generated muted">Generated <time datetime="'+esc(data.generatedAt)+'">'+esc(new Date(data.generatedAt).toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short'}))+'</time> · Active documents only</p></div>'+
+   '<p class="tl-analytics-generated muted">Generated <time datetime="'+esc(data.generatedAt)+'" title="'+esc(TRADELINK_TIME_ZONE_LABEL)+'">'+esc(formatTradeLinkTimestamp(data.generatedAt))+'</time> · Active documents only</p></div>'+
    '<button type="button" class="secondary" data-action="tradelink-analytics-refresh"'+(busy?' disabled':'')+'>Refresh analytics</button></div>'+
   '<div class="tl-analytics-kpis" role="group" aria-label="Key performance indicators">'+
    [['documents','Documents',metrics.documents],['quotations','Quotations',metrics.quoteCount],['won','Won',metrics.won],['lost','Lost',metrics.lost],
