@@ -1,0 +1,58 @@
+name: INTRACOM Prettier Runtime Diagnostic
+
+on:
+  push:
+    branches:
+      - cp-intracom-attachments-01a
+    paths:
+      - .github/workflows/cp-intracom-prettier-diagnostic.yml
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Format with the exact checked-out Prettier and capture source
+        run: |
+          npx prettier --version
+          npx prettier --write \
+            frontend/apps/Intracom/ui/AttachmentPanel.js \
+            frontend/apps/Intracom/ui/NativePortal.js \
+            frontend/apps/Intracom/ui/portal.css \
+            frontend/apps/Intracom/attachments.js \
+            frontend/tests/intracom-attachments.test.mjs \
+            scripts/intracom-attachments-01a-browser.mjs \
+            frontend/tests/fixtures/intracom-react-foundation.js
+          mkdir -p /tmp/intracom-prettier-output
+          cp --parents \
+            frontend/apps/Intracom/ui/AttachmentPanel.js \
+            frontend/apps/Intracom/ui/NativePortal.js \
+            frontend/apps/Intracom/ui/portal.css \
+            frontend/apps/Intracom/attachments.js \
+            frontend/tests/intracom-attachments.test.mjs \
+            scripts/intracom-attachments-01a-browser.mjs \
+            frontend/tests/fixtures/intracom-react-foundation.js \
+            /tmp/intracom-prettier-output/
+          npx prettier --check \
+            frontend/apps/Intracom/ui/AttachmentPanel.js \
+            frontend/apps/Intracom/ui/NativePortal.js \
+            frontend/apps/Intracom/ui/portal.css \
+            frontend/apps/Intracom/attachments.js \
+            frontend/tests/intracom-attachments.test.mjs \
+            scripts/intracom-attachments-01a-browser.mjs \
+            frontend/tests/fixtures/intracom-react-foundation.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: intracom-prettier-output
+          path: /tmp/intracom-prettier-output/
+          if-no-files-found: error
+          retention-days: 1
