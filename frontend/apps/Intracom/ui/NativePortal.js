@@ -911,7 +911,7 @@ export function NativePortal({
       return;
     }
 
-    await refreshNotificationCount(isCurrent);
+    void refreshNotificationCount(isCurrent).catch(() => {});
     if (!isCurrent() || !active()) return;
 
     if (page === "detail") {
@@ -1083,7 +1083,7 @@ export function NativePortal({
     };
     setNotice(personalMessages[action] || "Saved to CRM.");
     setFormErrors({});
-    if (record.notificationId && !options.keepPage) await refreshNotificationCount();
+    if (record.notificationId && !options.keepPage) void refreshNotificationCount().catch(() => {});
     if (options.keepPage) {
       await loadNotifications(notificationFilter);
       return;
