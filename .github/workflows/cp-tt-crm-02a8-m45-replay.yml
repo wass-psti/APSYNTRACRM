@@ -5,6 +5,10 @@ on:
     paths:
       - 'supabase/migrations/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql'
       - 'supabase/migration-source-manifest.json'
+      - 'supabase/migrations/20261209085646_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql'
+      - 'supabase/migrations/20261209093908_cp_db_cpu_20a_workspace_context_single_resolution.sql'
+      - 'scripts/verify-cp-db-cpu-20b-migration-ledger.mjs'
+      - 'frontend/tests/cp-db-cpu-20b-migration-ledger.test.mjs'
       - '.github/workflows/cp-tt-crm-02a8-m45-replay.yml'
       - 'supabase/baselines/cp-tt-ot-01d4-production-baseline-20261205.json'
       - 'supabase/migrations/20261205153336_cp_tt_ot_cumulative_exact_minutes.sql'
@@ -21,6 +25,10 @@ on:
       - 'supabase/migrations/**'
       - 'supabase/applied-only/**'
       - 'supabase/migration-source-manifest.json'
+      - 'supabase/migrations/20261209085646_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql'
+      - 'supabase/migrations/20261209093908_cp_db_cpu_20a_workspace_context_single_resolution.sql'
+      - 'scripts/verify-cp-db-cpu-20b-migration-ledger.mjs'
+      - 'frontend/tests/cp-db-cpu-20b-migration-ledger.test.mjs'
       - 'supabase/tests/m45-replay/**'
       - 'scripts/run-stage-g-m45-migration-replay.mjs'
       - 'scripts/m45-replay-catalog-order*.mjs'
@@ -58,8 +66,10 @@ jobs:
       - name: Verify historical fixture ordering regression
         run: node --test scripts/m45-replay-catalog-order.test.mjs
 
-      - name: Verify exact migration source manifest
-        run: node scripts/verify-migration-source-manifest.mjs
+      - name: Verify exact migration source manifest and CP-DB-CPU-20B ledger identity
+        run: |
+          node scripts/verify-migration-source-manifest.mjs
+          node scripts/verify-cp-db-cpu-20b-migration-ledger.mjs
 
       - name: Replay historical M45 and certify current production baseline plus candidate
         run: |
