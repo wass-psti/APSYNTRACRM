@@ -570,7 +570,6 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const directoryRead = useRef(0);
   const messageListRef = useRef<HTMLDivElement | null>(null);
   const shouldScrollToBottomRef = useRef(true);
-  const initialConversationHandled = useRef(false);
   const initialConversationId = useMemo(() => {
     if (typeof window === "undefined") {
       return null;
@@ -579,6 +578,8 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     const value = new URLSearchParams(query).get("conversationId");
     return value && /^[0-9a-f-]{36}$/i.test(value) ? value : null;
   }, []);
+  const [requestedConversationId, setRequestedConversationId] =
+    useState<string | null>(initialConversationId);
 
   const changeThread = useCallback(
     (id: string | null) => {
@@ -732,21 +733,42 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   }, [hasRuntime, refreshDirectory, refreshConversations]);
 
   useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const handleNotificationOpen = (event: Event) => {
+      const detail = (event as CustomEvent<{ conversationId?: string }>).detail;
+      const conversationId = detail?.conversationId;
+      if (
+        typeof conversationId === "string" &&
+        /^[0-9a-f-]{36}$/i.test(conversationId)
+      ) {
+        setRequestedConversationId(conversationId);
+      }
+    };
+
+    window.addEventListener("apsyntra:chatroom:open", handleNotificationOpen);
+    return () => {
+      window.removeEventListener("apsyntra:chatroom:open", handleNotificationOpen);
+    };
+  }, []);
+
+  useEffect(() => {
     if (
-      !initialConversationId ||
-      initialConversationHandled.current ||
-      !conversations.some((row) => row.id === initialConversationId)
+      !requestedConversationId ||
+      !conversations.some((row) => row.id === requestedConversationId)
     ) {
       return;
     }
 
-    initialConversationHandled.current = true;
+    setRequestedConversationId(null);
     setSection("chats");
-    changeThread(initialConversationId);
+    changeThread(requestedConversationId);
     setMobilePanel("conversation");
     setShowDetails(false);
     shouldScrollToBottomRef.current = true;
-  }, [initialConversationId, conversations, changeThread]);
+  }, [requestedConversationId, conversations, changeThread]);
 
   useEffect(() => {
     if (!realtime || !userId || !workspaceId) {
