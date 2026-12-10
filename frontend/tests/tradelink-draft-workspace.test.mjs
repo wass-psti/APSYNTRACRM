@@ -853,7 +853,7 @@ test('TradeLink User All Documents shows own Draft edit and assigned reviewer ac
   documentNumber:'Q-REVIEW-001',workflowState:'for-approval',revision:2,
   archived:false,createdAt:'2026-11-19T09:00:00Z',updatedAt:'2026-11-19T09:00:00Z',
   clientName:'Assigned Client',createdByActor:false,
-  assignedStage:'primary',primaryEmail:'reviewer@example.test',
+  assignedStage:'primary',approvalPolicy:'standard-dual-v1',primaryEmail:'reviewer@example.test',
   secondaryEmail:'second@example.test',primaryAt:null,secondaryAt:null};
  const view={...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',
   rows:[own,assigned],listFilters:initialTradeLinkDraftListFilters()};

@@ -1,0 +1,89 @@
+// Review state is a projection of the signed saved revision, never of form edits.
+import {requiredTradeLinkReviewStages} from './approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
+
+const email=value=>String(value??'').trim().toLowerCase();
+const validTime=value=>typeof value==='string'&&Number.isFinite(Date.parse(value));
+const sameTime=(a,b)=>validTime(a)&&validTime(b)&&a===b;
+const fields={
+ quotation:['verifiedByEmail','approvedByEmail'],
+ po:['verifiedBy','approvedBy'],esi:['verifiedBy','approvedBy'],
+ packing:['verifiedBy','approvedBy'],delivery:['checkedBy','deliveredBy'],
+ payment:['receivedBy','verifiedBy']
+};
+
+export function savedReviewAssignee(record,stage){
+ const key=fields[record?.document_type]?.[stage==='primary'?0:stage==='secondary'?1:-1];
+ return key?email(record.content?.[key]):'';
+}
+
+export function reviewStageAvailable(row,stage){
+ if(!row||!['primary','secondary'].includes(stage)||!row.approvalPolicy||
+    !Number.isSafeInteger(row.revision)||row.revision<1||
+    row.workflowState!=='for-approval'||row.archived||row.deleted||
+    row.assignedStage!==stage) return false;
+ try{
+  return requiredTradeLinkReviewStages(row.approvalPolicy).includes(stage)&&
+   (stage==='primary'?row.primaryAt:row.secondaryAt)===null;
+ }catch{return false;}
+}
+
+// The current live record controls workflow state. A revision snapshot is immutable
+// and can retain its initial workflow state after a later review/status update.
+export function savedReviewMetadata(record,bundle){
+ const meta=bundle?.revisions?.find(row=>row.current===true&&row.revision===record?.revision);
+ const snapshot=bundle?.selected;
+ if(!record||bundle?.historyAvailable!==true||bundle.documentId!==record.id||
+    bundle.boardItemId!==record.board_item_id||bundle.currentRevision!==record.revision||
+    !snapshot||snapshot.id!==record.id||snapshot.board_id!==record.board_id||
+    snapshot.workspace_id!==record.workspace_id||snapshot.board_item_id!==record.board_item_id||
+    snapshot.document_number!==record.document_number||snapshot.document_type!==record.document_type||
+    snapshot.revision!==record.revision||!meta||!meta.approvalPolicy||
+    (meta.primaryAt!==null&&!validTime(meta.primaryAt))||
+    (meta.secondaryAt!==null&&!validTime(meta.secondaryAt))||
+    (record.workflow_state==='for-approval'&&meta.approved===true))return null;
+ try{requiredTradeLinkReviewStages(meta.approvalPolicy);}catch{return null;}
+ return {documentId:record.id,revision:record.revision,state:record.workflow_state,
+  approvalPolicy:meta.approvalPolicy,
+  primary:meta.primaryAt===null?null:{recordedAt:meta.primaryAt},
+  secondary:meta.secondaryAt===null?null:{recordedAt:meta.secondaryAt}};
+}
+
+export function savedReviewRow(record,metadata,actorEmail){
+ if(!record)return null;
+ const actor=email(actorEmail),primaryEmail=savedReviewAssignee(record,'primary'),
+  secondaryEmail=savedReviewAssignee(record,'secondary');
+ const bound=metadata?.documentId===record.id&&metadata?.revision===record.revision&&
+  metadata?.state===record.workflow_state;
+ return {documentId:record.id,boardItemId:record.board_item_id,documentNumber:record.document_number,
+  revision:record.revision,workflowState:record.workflow_state,archived:record.archived_at!==null,
+  deleted:record.deleted_at!=null,approvalPolicy:bound?metadata.approvalPolicy:null,
+  primaryEmail,secondaryEmail,assignedStage:actor&&actor===primaryEmail?'primary':
+   actor&&actor===secondaryEmail?'secondary':null,
+  primaryAt:bound?metadata.primary?.recordedAt??null:undefined,
+  secondaryAt:bound?metadata.secondary?.recordedAt??null:undefined};
+}
+
+// Read-only reconciliation. No retry or substitution of a mutation on a newer revision.
+export async function readCurrentReview(workspace,documentId){
+ const record=await workspace.read(documentId);
+ if(!record||record.id!==documentId)return {record:null,reviewStages:null};
+ const bundle=await workspace.revisionBundle(documentId);
+ return {record,reviewStages:savedReviewMetadata(record,bundle)};
+}
+
+export function verifiedReviewOutcome({before,after,stages,stage,actorId,receipt}){
+ const {record,reviewStages}=after??{};
+ const event=stages?.[stage],expectedTime=reviewStages?.[stage]?.recordedAt;
+ if(!record||!reviewStages||record.id!==before?.documentId||
+    record.board_item_id!==before.boardItemId||record.revision!==before.revision||
+    reviewStages.approvalPolicy!==before.approvalPolicy||
+    stages?.documentId!==record.id||stages.revision!==record.revision||
+    stages.state!==record.workflow_state||stages.approvalPolicy!==reviewStages.approvalPolicy||
+    !event||event.actorId!==actorId||email(event.assignedEmail)!==savedReviewAssignee(record,stage)||
+    !sameTime(event.recordedAt,expectedTime))return false;
+ if(receipt&&(receipt.documentId!==record.id||receipt.boardItemId!==record.board_item_id||
+    receipt.revision!==record.revision||receipt.stage!==stage||
+    receipt.approvalPolicy!==stages.approvalPolicy||!sameTime(receipt.recordedAt,event.recordedAt)||
+    (receipt.state==='approved'&&record.workflow_state==='for-approval')))return false;
+ return true;
+}
