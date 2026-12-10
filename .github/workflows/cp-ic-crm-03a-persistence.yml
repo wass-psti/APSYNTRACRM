@@ -39,6 +39,7 @@ on:
       - 'frontend/tests/fixtures/intracom-react-foundation.html'
       - 'frontend/tests/fixtures/intracom-react-foundation.js'
       - 'frontend/intracom-host.js'
+      - 'index.html'
       - 'frontend/platform-sync.js'
       - 'frontend/app.js'
       - 'frontend/tests/platform-sync.test.mjs'

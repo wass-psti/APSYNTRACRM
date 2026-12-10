@@ -331,7 +331,7 @@ begin
       delete from intracom.thread_follow where workspace_id=w and thread_id=t and user_id=u;
     end if;
   elsif a in ('mark-read','mark-unread') and r ? 'notificationId' then
-    if jsonb_object_length(r)<>1
+    if r <> jsonb_build_object('notificationId',r->'notificationId')
         or jsonb_typeof(r->'notificationId') is distinct from 'string' then
       raise exception 'Invalid notification read-state payload' using errcode='22023';
     end if;
