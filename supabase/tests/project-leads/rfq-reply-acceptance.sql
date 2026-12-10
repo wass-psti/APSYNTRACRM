@@ -72,7 +72,7 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p->'record'->'lines') x WHERE x=second_line)
  OR public.project_leads_rfq_v1(w,p_id=>other)->'record' IS DISTINCT FROM other_before
  OR p->'record'->'sourceVersions' IS DISTINCT FROM before_reply->'sourceVersions'
- OR (p->'record'-ARRAY['version','updatedAt','updatedById','history','lines']) IS DISTINCT FROM (before_reply-ARRAY['version','updatedAt','updatedById','history','lines'])
+ OR ((p->'record')-ARRAY['version','updatedAt','updatedById','history','lines']) IS DISTINCT FROM (before_reply-ARRAY['version','updatedAt','updatedById','history','lines'])
  OR EXISTS(SELECT 1 FROM jsonb_array_elements(before_reply->'lines') old WHERE NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p->'record'->'lines') new WHERE new->>'id'=old->>'id' AND (new-ARRAY['version','updatedAt','updatedById','quotedPrice','quotedCurrencyCode','quotedLeadTimeDays','supplierNote'])=(old-ARRAY['version','updatedAt','updatedById','quotedPrice','quotedCurrencyCode','quotedLeadTimeDays','supplierNote'])))
  OR EXISTS(SELECT 1 FROM jsonb_array_elements(before_reply->'history') old WHERE NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p->'record'->'history') new WHERE new=old)) THEN RAISE EXCEPTION 'Original RFQ snapshot, unrelated reply or history changed';END IF;
  PERFORM set_config('fixture.uid','30000000-0000-4000-8000-000000000003',true);
