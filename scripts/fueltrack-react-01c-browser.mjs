@@ -639,7 +639,13 @@ try {
   assert.equal(await page.locator("#ft3-plate").inputValue(), selectedPlate);
   assert.equal(await page.locator("#ft3-quantity").count(), 1);
   assert.equal(await page.locator("#ft3-quantity").isVisible(), false);
-  assert.equal(await page.locator(".ft3-receipt-action").getAttribute("href"), "#/fueltrack/lightfuels");
+  assert.equal(await page.locator(".ft3-receipt-action").count(), 2);
+  assert.deepEqual(
+    await page.locator(".ft3-receipt-action").evaluateAll((links) =>
+      links.map((link) => link.getAttribute("href")),
+    ),
+    ["#/fueltrack/lightfuels", "#/fueltrack/lightfuels"],
+  );
 
   await page.evaluate(() => {
     const appRoot = document.querySelector("#app");
