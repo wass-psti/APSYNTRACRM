@@ -1,0 +1,64 @@
+name: CP Chatroom native mention foundation
+on:
+  pull_request:
+    paths:
+      - 'supabase/migration-candidates/cp-chatroom-02a-mentions.sql'
+      - 'supabase/migrations/*chatroom*.sql'
+      - 'sql/tests/cp-chatroom-02a-mention-acceptance.sql'
+      - 'sql/tests/cp-chatroom-01*.sql'
+      - 'frontend/apps/Chatroom/ui/mention-contract.ts'
+      - 'frontend/tests/chatroom-mentions.test.mjs'
+      - 'scripts/cp-chatroom-02a-concurrency.py'
+      - '.github/workflows/cp-chatroom-mentions.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  persistence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: chatroom_mentions_disposable
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGDATABASE: chatroom_mentions_disposable
+      PGPASSWORD: disposable_only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Replay existing messaging and media contracts
+        run: |
+          psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-chatroom-01b-setup.sql \
+            -f supabase/migrations/20261207110000_cp_chatroom_01b_persistent_messaging.sql \
+            -f supabase/migrations/20261207150000_cp_chatroom_01c_management.sql \
+            -f supabase/migrations/20261207160000_cp_chatroom_01d_batch_participants.sql \
+            -f sql/tests/cp-chatroom-01e-storage-setup.sql \
+            -f supabase/migrations/20261207170000_cp_chatroom_01e_media.sql \
+            -f supabase/migration-candidates/cp-chatroom-02a-mentions.sql \
+            -f sql/tests/cp-chatroom-02a-mention-acceptance.sql
+      - name: Concurrent idempotent sends
+        run: python3 scripts/cp-chatroom-02a-concurrency.py
+  typed-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --experimental-strip-types --test frontend/tests/chatroom-mentions.test.mjs
