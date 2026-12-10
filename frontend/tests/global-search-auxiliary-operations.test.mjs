@@ -72,8 +72,8 @@ test('a changed signed workspace is rejected before Inventory or Paseo data is r
  const f=fixture();
  f.api.context=async()=>({user_id:user,workspace_id:'40000000-0000-4000-8000-000000000099'});
  const adapters=createOperationalSearchAdapters(f);
- const results=await Promise.all(adapters.map(adapter=>adapter.read('pump',{userId:user,workspaceId})));
- assert.deepEqual(results,[[],[]]);
+ const results=await Promise.allSettled(adapters.map(adapter=>adapter.read('pump',{userId:user,workspaceId})));
+ assert.ok(results.every(result=>result.status==='rejected'));
 });
 
 test('Paseo search denial is an empty source result and does not fabricate reservations',async()=>{
