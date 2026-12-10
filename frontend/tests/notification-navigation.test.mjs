@@ -23,7 +23,7 @@ test("Chatroom preserves and opens the exact conversation deep link", () => {
   assert.match(app, /routePath!==CHATROOM_ROUTE/);
   assert.ok(chatroomHost.includes("BUNDLE_VERSION") && chatroomHost.includes("cp-crm-notifications-01a-host-20261210"));
   assert.match(chatroom, /get\("conversationId"\)/);
-  assert.match(chatroom, /changeThread\\(requestedConversationId\\)/);
+  assert.match(chatroom, /changeThread\(requestedConversationId\)/);
   assert.match(chatroom, /setMobilePanel\("conversation"\)/);
 });
 
@@ -32,7 +32,7 @@ test("IntraCom preserves the exact notification identity and existing read ackno
   const intracomHost = read("../intracom-host.js");
   const intracom = read("../apps/Intracom/ui/NativePortal.js");
   assert.match(app, /routePath!==INTRACOM_ROUTE/);
-  assert.match(intracomHost, /REACT_BUNDLE_VERSION\\s*=\\s*"cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210"/);
+  assert.match(intracomHost, /REACT_BUNDLE_VERSION\s*=\s*"cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210"/);
   assert.match(intracom, /get\("notificationId"\)/);
   assert.match(intracom, /openNotification\(initialNotification\)/);
   assert.match(intracom, /notification\.isUnread/);
