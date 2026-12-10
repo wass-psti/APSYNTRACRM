@@ -71,6 +71,7 @@ function TextInput({
   min,
   step,
   maxLength,
+  required = false,
 }: {
   id: string;
   label: string;
@@ -79,10 +80,11 @@ function TextInput({
   min?: number;
   step?: string;
   maxLength?: number;
+  required?: boolean;
 }) {
   return (
     <label className="ft3-new-field" htmlFor={id}>
-      <span>{label}</span>
+      <span>{label}{required ? <> <b aria-label="required">*</b></> : null}</span>
       <input
         id={id}
         name={id}
@@ -295,15 +297,17 @@ export function FuelTrackNewRequest({
             <FieldSection number={2} title="Trip Information">
               <TextInput
                 id="ft3-origin"
-                label="Origin *"
+                label="Origin"
                 placeholder="Starting location"
                 maxLength={240}
+                required
               />
               <TextInput
                 id="ft3-destination"
-                label="Destination *"
+                label="Destination"
                 placeholder="Ending location"
                 maxLength={240}
+                required
               />
               <TextInput
                 id="ft3-distance"
