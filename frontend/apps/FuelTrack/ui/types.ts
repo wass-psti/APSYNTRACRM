@@ -47,8 +47,8 @@ export type FuelTrackSignedSummary = {
   rejected: number;
   refuelingDone: number;
   completed: number;
-  totalAmount?: number | null;
-  totalLiters?: number | null;
+  totalAmount?: number | string | null;
+  totalLiters?: number | string | null;
 };
 
 export type FuelTrackSignedRequest = {
