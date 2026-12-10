@@ -350,6 +350,7 @@ jobs:
       - name: Verify TradeLink React workspace and browser reconciliation
         run: |
           node --check frontend/tradelink-react-host.js
+          node --check frontend/tradelink-application.js
           node --check frontend/apps/TradeLink/ui/TradeLinkApp.js
           node --check frontend/apps/TradeLink/ui/mount.js
           node --check scripts/build-tradelink-react-host.mjs
