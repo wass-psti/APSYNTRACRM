@@ -404,7 +404,11 @@ test("06A.2 notification inbox is additive, idempotent and keeps the seven publi
   assert.doesNotMatch(notificationMigration, /create policy .*realtime/i);
   assert.match(notificationSqlTest, /INTRACOM_06A2_NOTIFICATION_INBOX_PASS/);
   assert.match(notificationSqlTest, /rolled back notification fixture/);
-  assert.match(notificationDocumentation, /Hosted Realtime acceptance/);
+  assert.match(
+    notificationDocumentation,
+    /Live private Realtime acceptance on an isolated Supabase Auth\/PostgREST\/Realtime stack/,
+  );
+  assert.doesNotMatch(notificationDocumentation, /Hosted Realtime acceptance/);
   assert.match(notificationShell, /intracom-notification-inbox/);
   assert.match(nativePortal, /id: "unread", label: "Unread"/);
   assert.match(nativePortal, /function loadMoreNotifications\(\)/);
