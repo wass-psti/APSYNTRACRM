@@ -59,10 +59,12 @@ const escapeHtml = (value) =>
 
 function fm1TicketIdFromHash(hash) {
   const route = String(hash || "").split("?")[0];
-  const match = route.match(/^#\\/fm1\\/ticket\\/([^/]+)$/);
-  if (!match) return null;
+  const prefix = "#/fm1/ticket/";
+  if (!route.startsWith(prefix)) return null;
+  const value = route.slice(prefix.length);
+  if (!value || value.includes("/")) return null;
   try {
-    const ticketId = decodeURIComponent(match[1]);
+    const ticketId = decodeURIComponent(value);
     return /^[0-9a-f-]{36}$/i.test(ticketId) ? ticketId : null;
   } catch {
     return null;
