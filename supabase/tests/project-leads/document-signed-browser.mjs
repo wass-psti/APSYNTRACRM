@@ -258,6 +258,82 @@ try{
  assert.deepEqual({...afterReview},{files:6,attachments:6,audit:6});
  console.log("DOCUMENT_RECOVERY_PROCESS_INTERRUPTION_DATABASE_REFERENCE_PASS");
 
+ // RFQ-specific association uses the same real private listener and storage.
+ const rfqA="91000000-0000-4000-8000-000000000001",rfqB="91000000-0000-4000-8000-000000000002";
+ await sql.begin(async tx=>{
+  const [stage]=await tx`INSERT INTO project_leads.stage_definitions(id,key,label,"sortOrder","updatedAt") VALUES(gen_random_uuid(),'rfq-doc-fixture','RFQ document fixture',999,now()) RETURNING id`;
+  const [lead]=await tx`INSERT INTO project_leads.leads(id,"leadNo",name,"stageId","updatedAt") VALUES(gen_random_uuid(),'RFQ-DOC-LEAD','RFQ document lead',${stage.id}::uuid,now()) RETURNING id`;
+  const [supplier]=await tx`INSERT INTO project_leads.suppliers(id,name,"normalizedName","updatedAt") VALUES(gen_random_uuid(),'RFQ document supplier','rfq document supplier',now()) RETURNING id`;
+  for(const [i,id] of [rfqA,rfqB].entries())await tx`INSERT INTO project_leads.rfqs(id,"leadId","supplierId","rfqNo",status,version,"updatedAt") VALUES(${id}::uuid,${lead.id}::uuid,${supplier.id}::uuid,${'RFQ-DOC-'+i},'SENT',3,now())`;
+ });
+ const rfqFingerprint=async()=>JSON.stringify(await sql`SELECT (SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM project_leads.rfqs r) rfqs,(SELECT jsonb_agg(to_jsonb(b) ORDER BY id) FROM project_leads.boq_lines b) boq,(SELECT jsonb_agg(to_jsonb(l) ORDER BY id) FROM project_leads.rfq_lines l) lines`);
+ await sql.begin(async tx=>{
+  const [unit]=await tx`INSERT INTO project_leads.units(id,code,label,"updatedAt") VALUES(gen_random_uuid(),'rfq-doc-unit','pc',now()) RETURNING id`;
+  const [rfq]=await tx`SELECT "leadId" FROM project_leads.rfqs WHERE id=${rfqA}::uuid`;
+  const [boq]=await tx`INSERT INTO project_leads.boq_lines(id,"leadId",position,description,quantity,"unitId","updatedAt") VALUES(gen_random_uuid(),${rfq.leadId}::uuid,1,'Original source',1.2345,${unit.id}::uuid,now()) RETURNING id`;
+  await tx`INSERT INTO project_leads.rfq_lines(id,"rfqId","boqLineId",description,quantity,unit,"updatedAt") VALUES(gen_random_uuid(),${rfqA}::uuid,${boq.id}::uuid,'Original source',1.2345,'pc',now())`;
+ });
+ const sourceBefore=await rfqFingerprint();
+ const rfqPage=await context.newPage();
+ await rfqPage.addInitScript(data=>{window.documentAcceptanceFixture=data;},{...admin,rfqId:rfqA,rfqRevision:3,storageOrigin:process.env.S3_ENDPOINT});
+ await rfqPage.goto(origin+"/frontend/tests/fixtures/project-leads-documents.html");
+ await rfqPage.getByRole("button",{name:"Load document library"}).click();
+ const quote=pdf("Supplier offer revision one");
+ // Report the actual HTTP rejection rather than a generic UI timeout.
+ const firstUpload=rfqPage.waitForResponse(response=>new URL(response.url()).searchParams.get("rfq")===rfqA&&new URL(response.url()).searchParams.get("operation")==="upload");
+ const uploadAction=upload(rfqPage,"supplier-offer.pdf",pdfMime,quote,"QUOTATION");
+ const firstResponse=await firstUpload;
+ assert.equal(firstResponse.status(),200,await firstResponse.text());
+ await uploadAction;
+ const rfqRequest=(operation,body,id=rfqA)=>fetch(origin+"/__documents?"+new URLSearchParams({workspace,rfq:id,rfqRevision:"3",operation}),{method:"POST",headers:{authorization:"Bearer "+admin.token,"content-type":"application/json"},body:JSON.stringify(body)});
+ const first=await (await rfqRequest("search",{})).json();
+ assert.equal(first.rfqId,rfqA);assert.equal(first.items.length,1);assert.equal(first.items[0].rfqVersion,3);assert.equal(first.items[0].checksum,sha(quote));
+ assert.equal((await rfqRequest("download",{attachmentId:first.items[0].id},rfqB)).status,404);
+ const seller=await signIn(2);
+ const sellerRead=await fetch(origin+"/__documents?"+new URLSearchParams({workspace,rfq:rfqA,rfqRevision:"3",operation:"search"}),{method:"POST",headers:{authorization:"Bearer "+seller.token,"content-type":"application/json"},body:"{}"});
+ assert.equal(sellerRead.status,200);assert.deepEqual((await sellerRead.json()).items,first.items);
+ const staleUpload=await fetch(origin+"/__documents?"+new URLSearchParams({workspace,rfq:rfqA,rfqRevision:"2",operation:"upload",expectedVersion:"0",filename:"stale-offer.pdf",category:"QUOTATION"}),{method:"POST",headers:{authorization:"Bearer "+admin.token,"content-type":pdfMime},body:quote});
+ assert.equal(staleUpload.status,409);
+ assert.equal((await (await rfqRequest("search",{})).json()).items.length,1);
+ assert.equal((await journal.pending()).length,2,"Rejected RFQ upload left an unresolved object journal entry");
+ await rfqPage.getByRole("button",{name:"Preview supplier-offer.pdf version 1",exact:true}).click();
+ const quoteLink=rfqPage.getByRole("link",{name:"Open preview: supplier-offer.pdf"});await quoteLink.waitFor();
+ const quoteResponse=await fetch(await quoteLink.getAttribute("href"));assert.deepEqual(Buffer.from(await quoteResponse.arrayBuffer()),quote);
+ await rfqPage.getByRole("button",{name:"Download supplier-offer.pdf version 1",exact:true}).click();
+ const actualDownload=rfqPage.waitForEvent("download");await rfqPage.getByRole("link",{name:"Download file: supplier-offer.pdf"}).click();
+ assert.deepEqual(await readFile(await (await actualDownload).path()),quote);
+ await rfqPage.getByRole("button",{name:"Replace supplier-offer.pdf version 1",exact:true}).click();
+ await rfqPage.getByLabel("Document file").setInputFiles({name:"supplier-offer.pdf",mimeType:pdfMime,buffer:quote});
+ await rfqPage.getByRole("button",{name:"Upload new version",exact:true}).click();
+ await rfqPage.getByRole("alert").filter({hasText:"Document version changed"}).waitFor();
+ assert.equal((await (await rfqRequest("search",{})).json()).items.length,1);
+ await rfqPage.getByRole("button",{name:"Replace supplier-offer.pdf version 1",exact:true}).click();
+ const quote2=pdf("Supplier offer revision two");
+ await rfqPage.getByLabel("Document file").setInputFiles({name:"supplier-offer.pdf",mimeType:pdfMime,buffer:quote2});
+ await rfqPage.route("**/__documents?*",async route=>{
+  if(new URL(route.request().url()).searchParams.get("operation")!=="upload")return route.continue();
+  const receipt=await route.fetch();assert.equal(receipt.status(),200);await route.abort();
+ });
+ await rfqPage.getByRole("button",{name:"Upload new version",exact:true}).click();
+ await rfqPage.getByText(/Upload outcome uncertain/).waitFor();
+ await rfqPage.getByRole("button",{name:"Download supplier-offer.pdf version 2",exact:true}).waitFor();
+ await rfqPage.unroute("**/__documents?*");
+ await rfqPage.reload();await rfqPage.getByRole("button",{name:"Load document library"}).click();
+ await rfqPage.getByRole("button",{name:"Download supplier-offer.pdf version 2",exact:true}).waitFor();
+ const versions=(await (await rfqRequest("search",{})).json()).items;
+ assert.deepEqual(versions.map(row=>row.fileVersion),[2,1]);assert.equal(versions[0].checksum,sha(quote2));
+ assert.equal(await rfqFingerprint(),sourceBefore);
+ const priorLink=await (await rfqRequest("download",{attachmentId:versions[1].id})).json();
+ assert.deepEqual(Buffer.from(await (await fetch(priorLink.url)).arrayBuffer()),quote);
+ const [rfqCounts]=await sql`SELECT (SELECT count(*) FROM project_leads.attachments WHERE "ownerType"='rfq')::int attachments,(SELECT count(*) FROM project_leads.stored_files WHERE "storageKey" LIKE 'rfq/%')::int files`;
+ assert.deepEqual({...rfqCounts},{attachments:2,files:2});
+ assert.equal((await journal.pending()).length,2);
+ assert.equal((await (await request(origin,admin,"search",{})).json()).items.length,6);
+ const audit=await sql`SELECT diff FROM project_leads.audit_logs WHERE "entityType"='rfq' AND "entityId"=${rfqA}::uuid AND action='rfq.document.uploaded'`;
+ assert.equal(audit.length,2);assert.ok(audit.every(row=>row.diff.rfqVersion===3));
+ await rfqPage.close();
+ console.log("PROJECT_LEADS_RFQ_M4_DOCUMENT_ASSOCIATION_PASS");
+
  const viewerContext=await browser.newContext();
  const viewerPage=await open(viewerContext,viewer,origin);
  await viewerPage.getByRole("button",{name:"Download browser.pdf version 2",exact:true}).waitFor();

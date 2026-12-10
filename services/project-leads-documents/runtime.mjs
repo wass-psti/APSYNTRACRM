@@ -11,7 +11,7 @@ export function createPrivateDocumentRuntime({databaseUrl,authUrl,publishableKey
  const sql=postgres(databaseUrl,{prepare:false,max:2,idle_timeout:3,connect_timeout:5});
  const handle=createDocumentRequestHandler({
   verifySession:createSessionVerifier({authUrl,publishableKey}),
-  databaseFor:(claims,workspace)=>createSignedDocumentDatabase(sql,claims,workspace),
+  databaseFor:(claims,workspace,scope)=>createSignedDocumentDatabase(sql,claims,workspace,scope),
   scanner:new PhotoScanner(),storage:new SitePhotoStorage(),extractText:extractDocumentText,reconcile,journal
  });
  return {handle,close:()=>sql.end({timeout:5})};

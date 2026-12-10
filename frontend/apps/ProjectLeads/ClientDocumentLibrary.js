@@ -1,13 +1,14 @@
 import {createElement as h,useEffect,useRef,useState} from "react";
 import {documentCategories,supportsDocumentPreview} from "./document-transport.js";
 
-export function ClientDocumentLibrary({transport,clientId,actor,reload}){
+export function ClientDocumentLibrary({transport,clientId,actor,reload,rfq=false}){
  const [opened,setOpened]=useState(false),[query,setQuery]=useState(""),[search,setSearch]=useState("");
  const [pages,setPages]=useState([null]),[listing,setListing]=useState(null),[attempt,setAttempt]=useState(0);
- const [category,setCategory]=useState("OTHER"),[replacement,setReplacement]=useState(null),[file,setFile]=useState(null);
+ const [category,setCategory]=useState(rfq?"QUOTATION":"OTHER"),[replacement,setReplacement]=useState(null),[file,setFile]=useState(null);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[failure,setFailure]=useState(""),[link,setLink]=useState(null);
  const alive=useRef(false),lock=useRef(false),input=useRef(null);
- const cursor=pages.at(-1),writable=["admin","sales_estimator","engineer"].includes(actor?.role);
+ const cursor=pages.at(-1),writable=(rfq?["admin","sales_estimator"]:["admin","sales_estimator","engineer"]).includes(actor?.role);
+ const [uncertain,setUncertain]=useState(false);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  useEffect(()=>{
   if(!opened)return;
@@ -20,13 +21,13 @@ export function ClientDocumentLibrary({transport,clientId,actor,reload}){
  function resetUpload(){setReplacement(null);setFile(null);if(input.current)input.current.value="";}
  function chooseReplacement(row){setReplacement(row);setCategory(row.category);setFile(null);if(input.current){input.current.value="";input.current.focus();}}
  async function upload(event){
-  event.preventDefault();if(lock.current||!writable||!file)return;
+  event.preventDefault();if(lock.current||!writable||!file||uncertain)return;
   if(replacement&&file.name!==replacement.filename){setFailure("Choose a file with the same filename as the selected version.");return;}
   lock.current=true;setBusy(true);setFailure("");setMessage("");setLink(null);
   try{
    const result=await transport.upload(clientId,{category,expectedVersion:replacement?.fileVersion??0,file});
    if(alive.current){setMessage(result.document.filename+" · version "+result.document.fileVersion+" uploaded.");resetUpload();setQuery("");setSearch("");refresh();}
-  }catch(error){if(alive.current){setFailure(error.message);if(error.status===409){resetUpload();refresh();}}}
+  }catch(error){if(alive.current){setFailure(error.message);if(error.status===409){resetUpload();refresh();}else if(rfq&&(!error.status||error.status===503)){setUncertain(true);resetUpload();refresh();}}}
   finally{lock.current=false;if(alive.current)setBusy(false);}
  }
  async function retrieve(row,preview){
@@ -35,8 +36,8 @@ export function ClientDocumentLibrary({transport,clientId,actor,reload}){
   catch(error){if(alive.current)setFailure(error.message);}
   finally{lock.current=false;if(alive.current)setBusy(false);}
  }
- return h("section",{className:"pl-detail-panel pl-client-documents","aria-label":"Client document library"},
-  h("h3",null,"Document library"),
+ return h("section",{className:"pl-detail-panel pl-client-documents","aria-label":rfq?"Supplier quotation documents":"Client document library"},
+  h("h3",null,rfq?"Supplier quotation documents":"Document library"),
   h("button",{type:"button","aria-expanded":opened,disabled:busy,onClick:()=>{setOpened(v=>!v);refresh();resetUpload();}},opened?"Hide document library":"Load document library"),
   opened?h("div",null,
    h("form",{className:"pl-controls",onSubmit:event=>{event.preventDefault();setSearch(query.trim());refresh();}},
@@ -44,20 +45,21 @@ export function ClientDocumentLibrary({transport,clientId,actor,reload}){
     h("button",{type:"submit",disabled:busy},"Search documents"),
     h("button",{type:"button",disabled:busy,onClick:()=>{setQuery("");setSearch("");refresh();}},"Refresh documents")),
    writable?h("form",{className:"pl-controls",onSubmit:upload},
-    h("label",null,"Document category",h("select",{value:category,disabled:busy||!!replacement,onChange:e=>setCategory(e.target.value)},...documentCategories.map(kind=>h("option",{key:kind,value:kind},kind)))),
+    h("label",null,"Document category",h("select",{value:category,disabled:busy||!!replacement,onChange:e=>setCategory(e.target.value)},...(rfq?["QUOTATION"]:documentCategories).map(kind=>h("option",{key:kind,value:kind},kind)))),
     h("label",null,"Document file",h("input",{ref:input,type:"file",accept:".pdf,.docx,.xlsx,.png,.jpg,.jpeg",disabled:busy,onChange:e=>setFile(e.target.files?.[0]??null)})),
     replacement?h("span",null,"Replacing "+replacement.filename+" · version "+replacement.fileVersion):null,
     replacement?h("button",{type:"button",disabled:busy,onClick:resetUpload},"Cancel replacement"):null,
-    h("button",{type:"submit",disabled:busy||!file},replacement?"Upload new version":"Upload document")):null,
+    h("button",{type:"submit",disabled:busy||!file||uncertain},replacement?"Upload new version":"Upload document")):null,
    message?h("p",{role:"status"},message):null,
    failure?h("p",{role:"alert"},failure):null,
+   uncertain?h("div",null,h("p",{role:"status"},"Upload outcome uncertain. Review the refreshed document versions before another upload."),h("button",{type:"button",disabled:busy||!visible?.result,onClick:()=>setUncertain(false)},"Confirm document reconciliation")):null,
    link?h("p",null,h("a",{href:link.url,target:link.preview?"_blank":undefined,rel:"noopener noreferrer",referrerPolicy:"no-referrer"},(link.preview?"Open preview: ":"Download file: ")+link.filename)," · Link expires in 5 minutes"):null,
    !visible?h("p",{role:"status"},"Loading documents…"):visible.error?h("p",{role:"alert"},visible.error):h("div",null,
     h("div",{className:"pl-table-scroll",role:"region","aria-label":"Document versions",tabIndex:0},h("table",{className:"board-table"},
      h("thead",null,h("tr",null,...["File","Category","Version","Actions"].map(label=>h("th",{scope:"col",key:label},label)))),
      h("tbody",null,...visible.result.items.map(row=>h("tr",{key:row.id},
       h("td",null,row.filename,h("small",{className:"pl-client-record-secondary"},row.sizeBytes+" bytes · scanned · "+(row.contentIndexed?"Text indexed":"Metadata only"))),
-      h("td",null,row.category),h("td",null,row.fileVersion),
+      h("td",null,row.category),h("td",null,row.fileVersion,rfq?h("small",{className:"pl-client-record-secondary"},"RFQ revision "+row.rfqVersion):null),
       h("td",null,h("button",{type:"button",disabled:busy,onClick:()=>void retrieve(row,false),"aria-label":"Download "+row.filename+" version "+row.fileVersion},"Download"),
        supportsDocumentPreview(row.mimeType)?h("button",{type:"button",disabled:busy,onClick:()=>void retrieve(row,true),"aria-label":"Preview "+row.filename+" version "+row.fileVersion},"Preview"):null,
        writable?h("button",{type:"button",disabled:busy,onClick:()=>chooseReplacement(row),"aria-label":"Replace "+row.filename+" version "+row.fileVersion},"Replace"):null)))))),

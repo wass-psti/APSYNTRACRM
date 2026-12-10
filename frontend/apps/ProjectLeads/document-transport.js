@@ -16,10 +16,10 @@ export function createClientDocumentTransport({auth,workspaceId,endpoint,storage
    (storage.protocol!=="https:"&&!(storage.protocol==="http:"&&["127.0.0.1","localhost"].includes(storage.hostname))))throw Error("Document runtime binding invalid.");
  const userId=auth.userId;let closed=false;
  function check(){if(closed||!isCurrent()||!auth.isSignedIn||auth.userId!==userId||!isWorkspaceId(userId)||workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID)throw Error("Project Leads session changed or unavailable.");}
- async function request(client,operation,body,extra={}){
+ async function request(client,operation,body,extra={},rfqRevision=null){
   check();if(!isWorkspaceId(client))throw Error("Invalid client identity.");
   const token=await auth.token();check();if(typeof token!=="string"||!token)throw Error("User session required.");
-  const url=new URL(base);url.search=new URLSearchParams({workspace:workspaceId,client,operation,...extra});
+  const url=new URL(base);url.search=new URLSearchParams({workspace:workspaceId,...(rfqRevision===null?{client}:{rfq:client,rfqRevision:String(rfqRevision)}),operation,...extra});
   const upload=operation==="upload";
   let response;
   try{response=await fetchImpl(url,{method:"POST",headers:{authorization:"Bearer "+token,"content-type":upload?body.type:"application/json"},body:upload?body:JSON.stringify(body),redirect:"error",credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(60000)});}catch{throw Error("Document service unavailable. Refresh before retrying an upload.");}
@@ -29,30 +29,36 @@ export function createClientDocumentTransport({auth,workspaceId,endpoint,storage
    const messages={400:"Invalid or rejected document. Select a supported clean file.",401:"Session unavailable. Reopen Project Leads.",403:"Document access unavailable.",404:"Document no longer available.",409:"Document version changed. Refresh before uploading again.",413:"Document exceeds 5 MiB.",503:"Document service unavailable. Refresh before retrying an upload."};
    throw Object.assign(Error(messages[response.status]??"Document request failed."),{status:response.status});
   }
-  if(result.workspaceId!==workspaceId||result.clientId!==client||result.crmUserId!==userId)throw Error("Unexpected signed document scope.");
+  if(result.workspaceId!==workspaceId||result[rfqRevision===null?"clientId":"rfqId"]!==client||result.crmUserId!==userId)throw Error("Unexpected signed document scope.");
   if(operation!=="download"&&(!isWorkspaceId(result.actor?.id)||!roles.includes(result.actor.role)||result.actor.commercial!==["admin","sales_estimator"].includes(result.actor.role)))throw Error("Unexpected document actor.");
   return result;
  }
+ function scoped(rfqRevision=null){
+ const prefix=rfqRevision===null?"project-leads-client-document":"project-leads-rfq-document";
+ const valid=row=>rowValid(row)&&(rfqRevision===null||(row.category==="QUOTATION"&&Number.isSafeInteger(row.rfqVersion)&&row.rfqVersion>0));
  return {
   close(){closed=true;},
+  forRfq(version){if(!Number.isSafeInteger(version)||version<1)throw Error("Invalid RFQ revision.");return scoped(version);},
   async search(client,{query="",limit=25,cursor=null}={}){
    if(typeof query!=="string"||query.length>120||!Number.isInteger(limit)||limit<1||limit>100)throw Error("Invalid document page.");
-   const result=await request(client,"search",{query,limit,cursor});
-   if(result.contract!=="project-leads-client-documents-v1"||!Array.isArray(result.items)||result.items.length>limit||!result.items.every(rowValid)||!(result.nextCursor===null||(isWorkspaceId(result.nextCursor?.id)&&Number.isSafeInteger(result.nextCursor.fileVersion)&&result.nextCursor.fileVersion>0&&date(result.nextCursor.createdAt))))throw Error("Unexpected document listing.");
+   const result=await request(client,"search",{query,limit,cursor},{},rfqRevision);
+   if(result.contract!==prefix+"s-v1"||!Array.isArray(result.items)||result.items.length>limit||!result.items.every(valid)||!(result.nextCursor===null||(isWorkspaceId(result.nextCursor?.id)&&Number.isSafeInteger(result.nextCursor.fileVersion)&&result.nextCursor.fileVersion>0&&date(result.nextCursor.createdAt))))throw Error("Unexpected document listing.");
    return result;
   },
   async upload(client,{category,expectedVersion,file}){
    if(!categories.includes(category)||!Number.isSafeInteger(expectedVersion)||expectedVersion<0||!file||typeof file.name!=="string"||file.size<8||file.size>maxBytes)throw Error("Select a supported file up to 5 MiB.");
-   const result=await request(client,"upload",file,{category,expectedVersion:String(expectedVersion),filename:file.name});
-   if(result.contract!=="project-leads-client-document-commit-v1"||!rowValid(result.document)||result.document.fileVersion!==expectedVersion+1||result.document.category!==category||result.document.sizeBytes!==file.size)throw Error("Unexpected document upload receipt. Refresh before retrying.");
+   const result=await request(client,"upload",file,{category,expectedVersion:String(expectedVersion),filename:file.name},rfqRevision);
+   if(result.contract!==prefix+"-commit-v1"||!valid(result.document)||(rfqRevision!==null&&result.document.rfqVersion!==rfqRevision)||result.document.fileVersion!==expectedVersion+1||result.document.category!==category||result.document.sizeBytes!==file.size)throw Error("Unexpected document upload receipt. Refresh before retrying.");
    return result;
   },
   async download(client,attachmentId,preview=false){
    if(!isWorkspaceId(attachmentId)||typeof preview!=="boolean")throw Error("Invalid document retrieval.");
-   const result=await request(client,"download",{attachmentId,preview});
+   const result=await request(client,"download",{attachmentId,preview},{},rfqRevision);
    const link=new URL(result.url);
-   if(result.contract!=="project-leads-client-document-link-v1"||result.attachmentId!==attachmentId||result.preview!==preview||result.expiresInSeconds!==300||link.origin!==storage.origin||link.username||link.password||link.hash||link.searchParams.get("X-Amz-Expires")!=="300"||!link.searchParams.has("X-Amz-Signature"))throw Error("Unexpected private document link.");
+   if(result.contract!==prefix+"-link-v1"||result.attachmentId!==attachmentId||result.preview!==preview||result.expiresInSeconds!==300||link.origin!==storage.origin||link.username||link.password||link.hash||link.searchParams.get("X-Amz-Expires")!=="300"||!link.searchParams.has("X-Amz-Signature"))throw Error("Unexpected private document link.");
    return {url:link.href,expiresInSeconds:300};
   }
  };
+ }
+ return scoped();
 }

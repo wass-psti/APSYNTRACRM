@@ -24,7 +24,7 @@ export function createSessionVerifier({authUrl,publishableKey,fetchImpl=fetch}){
 
 // The caller provides the established server-only postgres.js connection.
 // No grants, exposed write RPC, service-role JWT or client-supplied actor identity.
-export function createSignedDocumentDatabase(sql,claims,workspace){
+export function createSignedDocumentDatabase(sql,claims,workspace,{ownerType="library_client",revision=null}={}){
  if(!uuid.test(claims?.sub??"")||!uuid.test(claims?.session_id??"")||claims.role!=="authenticated"||!uuid.test(workspace))throw new DocumentError("Invalid signed scope",401);
  const identity=JSON.stringify({sub:claims.sub,session_id:claims.session_id,role:"authenticated"});
  async function transaction(run){
@@ -43,6 +43,13 @@ export function createSignedDocumentDatabase(sql,claims,workspace){
    throw error;
   }
  }
+ if(ownerType==="rfq")return {
+  scope:(owner,writing)=>transaction(tx=>tx`SELECT project_leads.rfq_document_context(${workspace}::uuid,${owner}::uuid,${writing}::boolean) AS receipt`),
+  search:(owner,query,limit,cursor)=>transaction(tx=>tx`SELECT project_leads.search_rfq_documents(${workspace}::uuid,${owner}::uuid,${query}::text,${limit}::integer,${cursor?.fileVersion??null}::integer,${cursor?.createdAt??null}::timestamptz,${cursor?.id??null}::uuid) AS receipt`),
+  commit:p=>transaction(tx=>tx`SELECT project_leads.commit_rfq_document(${workspace}::uuid,${p.owner}::uuid,${p.category}::text,${p.expectedVersion}::integer,${revision}::integer,${p.filename}::text,${p.mimeType}::text,${p.sizeBytes}::bigint,${p.checksum}::text,${p.storageKey}::text,${p.extracted??null}::text) AS receipt`),
+  object:(owner,attachment,preview)=>transaction(tx=>tx`SELECT project_leads.rfq_document_object(${workspace}::uuid,${owner}::uuid,${attachment}::uuid,${preview}::boolean) AS receipt`)
+ };
+ if(ownerType!=="library_client")throw new DocumentError("Invalid document owner type",400);
  return {
   scope:(owner,writing)=>transaction(tx=>tx`SELECT project_leads.client_document_context(${workspace}::uuid,${owner}::uuid,${writing}::boolean) AS receipt`),
   search:(owner,query,limit,cursor)=>transaction(tx=>tx`SELECT project_leads.search_client_documents(${workspace}::uuid,${owner}::uuid,${query}::text,${limit}::integer,${cursor?.fileVersion??null}::integer,${cursor?.createdAt??null}::timestamptz,${cursor?.id??null}::uuid) AS receipt`),
