@@ -657,6 +657,7 @@ export function NativePortal({
   const [formErrors, setFormErrors] = useState({});
   const [recoveryPending, setRecoveryPending] = useState(false);
   const initialNotification = useMemo(() => {
+    if (typeof window === "undefined") return null;
     const query = window.location.hash.split("?")[1] || "";
     const params = new URLSearchParams(query);
     const id = params.get("notificationId");
