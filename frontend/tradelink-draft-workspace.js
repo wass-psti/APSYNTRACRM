@@ -84,7 +84,8 @@ export function initialTradeLinkDraftView(documentType=null){
  // This is transient UI state, never browser or server persistence.
  const selected=typeLabels.some(([key])=>key===documentType)?documentType:null;
  return {status:'READ_PENDING',rows:[],selected:null,documentPreview:null,busy:false,error:'',
-  message:'',draftNotice:'',mode:'create',editRequestId:null,pendingCreateId:null,pendingCreateDraft:null,pendingSave:null,lineDrafts:null,unsavedChanges:false,
+  message:'',draftNotice:'',mode:'create',editRequestId:null,pendingCreateId:null,pendingCreateDraft:null,pendingSave:null,
+  draftLineId:globalThis.crypto.randomUUID(),lineDrafts:null,unsavedChanges:false,
   listFilters:initialTradeLinkDraftListFilters(),listPage:null,selectedDocumentIds:[],selectedDocuments:[],
   assignedOnly:false,sharedVisibility:false,
   formValues:selected?{documentType:selected}:null};
@@ -96,7 +97,8 @@ export function initialTradeLinkDraftView(documentType=null){
 export function resetTradeLinkDraftForm(view=initialTradeLinkDraftView(),documentType=null){
  const requested=documentType??view?.formValues?.documentType??'quotation';
  const safeType=typeLabels.some(([id])=>id===requested)?requested:'quotation';
- return {...view,mode:'create',selected:null,documentPreview:null,pendingCreateId:null,pendingCreateDraft:null,pendingSave:null,lineDrafts:null,error:'',message:'',
+ return {...view,mode:'create',selected:null,documentPreview:null,pendingCreateId:null,pendingCreateDraft:null,pendingSave:null,
+  draftLineId:globalThis.crypto.randomUUID(),lineDrafts:null,error:'',message:'',
   draftNotice:'Unsaved local fields cleared. Nothing saved or transmitted.',unsavedChanges:false,
   formValues:{documentType:safeType}};
 }
@@ -1354,6 +1356,7 @@ export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='
  const label=(note?'Note ':'Item ')+String(index+1);
  const req=(physical||priced)?' required':'';
  const desc=escape(item.description??'');
+ const lineId=String(item.id||globalThis.crypto.randomUUID());
  const quantity=item.quantity??(note?'':'1'),unitPrice=item.unitPrice??'';
  return '<div class="tl-reference-line-item'+(note?' tl-reference-note-row':'')+'" data-tradelink-line-item>'+
   '<div class="tl-ref-item-handle" draggable="true" title="Drag to reorder" aria-hidden="true">⠿</div>'+
@@ -1389,7 +1392,7 @@ export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='
    '<button type="button" data-action="tradelink-draft-remove-line" aria-label="Remove item '+escape(index+1)+'" title="Remove item" class="tl-ref-item-delete">♲</button>'+
   '</div>'+
   '<input type="hidden" name="lineKind" value="'+(note?'note':'item')+'">'+
-  '<input type="hidden" name="lineId" value="'+escape(item.id||globalThis.crypto.randomUUID())+'">'+
+  '<input type="hidden" name="lineId" value="'+escape(lineId)+'">'+
   '</div>';
 }
 /** Snapshot in-memory editor rows without creating records or using storage. */
@@ -1402,6 +1405,41 @@ export function snapshotTradeLinkDraftLineItems(form){
    unit:get('lineUnit'),serialNumber:get('lineSerialNumber')};
  });
 }
+/** Return a new line list with an item inserted after the requested stable ID. */
+export function insertTradeLinkDraftLine(lines,item,afterId=''){
+ if(!item||typeof item.id!=='string'||!item.id)return null;
+ const next=Array.isArray(lines)?lines.slice():[];
+ if(next.some(line=>line.id===item.id))return null;
+ const index=afterId?next.findIndex(line=>line.id===afterId):-1;
+ next.splice(index>=0?index+1:next.length,0,item);
+ return next;
+}
+
+/** Return a reordered copy, or null when the requested move is not possible. */
+export function moveTradeLinkDraftLine(lines,itemId,direction){
+ if(!Array.isArray(lines)||!itemId)return null;
+ const index=lines.findIndex(line=>line.id===itemId);
+ const target=direction==='up'?index-1:direction==='down'?index+1:-1;
+ if(index<0||target<0||target>=lines.length)return null;
+ const next=lines.slice();
+ const [item]=next.splice(index,1);
+ next.splice(target,0,item);
+ return next;
+}
+
+/** Remove a line while retaining one editable blank row in the document. */
+export function removeTradeLinkDraftLine(lines,itemId,replacement){
+ if(!Array.isArray(lines)||!itemId)return null;
+ const index=lines.findIndex(line=>line.id===itemId);
+ if(index<0)return null;
+ const next=lines.slice();
+ if(next.length>1)next.splice(index,1);
+ else if(replacement&&typeof replacement.id==='string'&&replacement.id){
+  next[0]=replacement;
+ }else return null;
+ return next;
+}
+
 function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error='',message='',lineDrafts=null,actorName='',actorEmail='',reviewStages=null,showModuleTabs=true,canCreate=false,canEditOwnDraft=false,actorModuleRole='',moduleNavigation='',actorId='',reviewBlocked=false){
  const editing=mode==='edit'&&
   ['draft','for-approval','revision-required','approved'].includes(row?.workflow_state)&&
@@ -2327,6 +2365,14 @@ export function renderTradeLinkDraftWorkspace({detail,workspaceId,view=initialTr
  const selected=TL03_DOMAIN_READS_ENABLED&&(canManage||ownerSelected||view.canEditExisting===true)&&view.mode==='edit'&&view.selected?.documentId?
    view.selected:null;
  const pendingEdit=view.editRequestId&&!selected;
+ const draftLineItems=Array.isArray(view.lineDrafts)&&view.lineDrafts.length
+  ?view.lineDrafts:view.mode==='create'?[{
+   id:view.draftLineId||globalThis.crypto.randomUUID(),kind:'item',
+   description:view.formValues?.lineDescription??'',
+   quantity:view.formValues?.lineQuantity??'1',
+   unitPrice:view.formValues?.lineUnitPrice??'',
+   unit:view.formValues?.lineUnit??'',serialNumber:view.formValues?.lineSerialNumber??''
+  }]:view.lineDrafts;
  return '<div class="tl-draft-workspace">'+
   (pendingEdit?'<section class="tl-draft-panel" '+
     'role="'+(view.error?'alert':'status')+'">'+
@@ -2335,7 +2381,7 @@ export function renderTradeLinkDraftWorkspace({detail,workspaceId,view=initialTr
     '</p><a class="secondary" href="'+tradeLinkApplicationHref('documents')+'">Back to All Documents</a></section>':
    renderEditor(selected?.record,view.mode,canManage,
    view.mode==='edit'&&!selected?null:view.formValues,view.draftNotice||'',
-   view.error||'',view.message||'',view.lineDrafts,actorName,actorEmail,view.reviewStages||null,showModuleTabs,
+   view.error||'',view.message||'',draftLineItems,actorName,actorEmail,view.reviewStages||null,showModuleTabs,
    canCreate,view.canEditExisting===true||view.canEditOwnDraft===true,actorModuleRole,moduleNavigation,actorId,
    view.busy||tradeLinkDraftHasUnsavedChanges(view)||Boolean(view.pendingSave)))+
   '</div>';

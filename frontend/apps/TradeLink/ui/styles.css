@@ -1,0 +1,229 @@
+.tl-react-app-root {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.tl-react-screen,
+.tl-react-document-editor {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.tl-react-document-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.tl-react-document-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > .tl-reference-form-section,
+.tl-react-document-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > #tl-section-terms,
+.tl-react-document-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > .tl-reference-items,
+.tl-react-document-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > .tl-reference-approval {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  padding: 18px;
+  border: 1px solid var(--tl-ref-line, #e4e8ef);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 14px rgb(15 23 42 / 4%);
+}
+
+.tl-react-document-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > #tl-section-document {
+  grid-column: 1;
+}
+
+.tl-react-document-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > #tl-section-client {
+  grid-column: 2;
+}
+
+.tl-react-document-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > #tl-section-items {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.tl-react-document-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > #tl-section-totals {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--tl-ref-line, #e4e8ef);
+  border-radius: 14px;
+  background: #f8fafc;
+  box-shadow: none;
+}
+
+.tl-react-document-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > #tl-section-notes {
+  grid-column: 1;
+}
+
+.tl-react-document-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > #tl-section-terms {
+  grid-column: 2;
+  align-self: stretch;
+}
+
+.tl-react-document-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > #tl-section-approval {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.tl-react-document-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > .tl-draft-actions,
+.tl-react-document-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > [data-tradelink-draft-preview-status],
+.tl-react-document-editor .tl-reference-editor-content
+  form[data-tradelink-draft-form] > [data-tradelink-local-summary] {
+  grid-column: 1 / -1;
+}
+
+.tl-react-document-editor .tl-reference-document-grid,
+.tl-react-document-editor .tl-reference-client .tl-draft-form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tl-react-document-editor .tl-reference-form-section {
+  border-bottom: 0;
+}
+
+.tl-react-document-editor .tl-reference-form-section h4 {
+  margin-bottom: 16px;
+}
+
+.tl-react-document-editor .tl-reference-items {
+  min-width: 0;
+}
+
+.tl-react-document-editor .tl-reference-line-item {
+  background: #f8fafc;
+  border-color: #e1e7ef;
+}
+
+.tl-react-document-editor .tl-reference-approval-stage {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid #e6eaf0;
+  border-radius: 11px;
+  background: #f8fafc;
+}
+
+.tl-react-document-editor .tl-reference-approval-creator {
+  border-radius: 11px;
+}
+
+.tl-react-document-editor .tl-reference-document-toolbar {
+  gap: 9px;
+}
+
+.tl-react-document-editor .tl-reference-document-toolbar button,
+.tl-react-document-editor .tl-draft-actions button {
+  min-height: 40px;
+}
+
+.tl-react-document-editor :is(input, select, textarea, button):focus-visible {
+  outline: 2px solid #315de6;
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .tl-react-document-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tl-react-document-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-document,
+  .tl-react-document-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-client,
+  .tl-react-document-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-items,
+  .tl-react-document-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-totals,
+  .tl-react-document-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-notes,
+  .tl-react-document-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-terms,
+  .tl-react-document-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-approval,
+  .tl-react-document-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > .tl-draft-actions,
+  .tl-react-document-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > [data-tradelink-draft-preview-status],
+  .tl-react-document-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > [data-tradelink-local-summary] {
+    grid-column: 1;
+  }
+}
+
+@media (max-width: 600px) {
+  .tl-react-document-editor .tl-reference-editor-content {
+    padding: 14px;
+  }
+
+  .tl-react-document-editor .tl-reference-document-grid,
+  .tl-react-document-editor .tl-reference-client .tl-draft-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tl-react-document-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > .tl-reference-form-section,
+  .tl-react-document-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-items,
+  .tl-react-document-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-totals,
+  .tl-react-document-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-terms,
+  .tl-react-document-editor .tl-reference-editor-content
+    form[data-tradelink-draft-form] > #tl-section-approval {
+    padding: 14px;
+  }
+
+  .tl-react-document-editor .tl-reference-line-item {
+    gap: 8px;
+  }
+}
+
+html[data-aps-monday-theme="dark"] .tl-react-document-editor
+  .tl-reference-editor-content form[data-tradelink-draft-form] >
+  :is(.tl-reference-form-section, #tl-section-items, #tl-section-terms, #tl-section-approval) {
+  background: #191e27;
+  border-color: #343b47;
+  box-shadow: none;
+}
+
+html[data-aps-monday-theme="dark"] .tl-react-document-editor
+  .tl-reference-editor-content form[data-tradelink-draft-form] > #tl-section-totals,
+html[data-aps-monday-theme="dark"] .tl-react-document-editor
+  .tl-reference-line-item,
+html[data-aps-monday-theme="dark"] .tl-react-document-editor
+  .tl-reference-approval-stage {
+  background: #202733;
+  border-color: #343b47;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-react-document-editor *,
+  .tl-react-document-editor *::before,
+  .tl-react-document-editor *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
