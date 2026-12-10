@@ -3171,6 +3171,12 @@
       "file": "20261210023703_cp_intracom_06a1_follow_read_notification.sql",
       "bytes": 15393,
       "sha256": "832357cbe53d37a893e1b62b70103e937959b4bda713ee731caffd13533c4bbf"
+    },
+    {
+      "version": "20261210041500",
+      "name": "cp_tl_use_time_01_shared_visibility_timezone",
+      "bytes": 8262,
+      "sha256": "82039334d7028fd99c2273c28c312577a279c46a79c89f4916d6f39943d33d28"
     }
   ],
   "applied_only": [
