@@ -13,6 +13,9 @@ function createQueue() {
     pending: new Set<string>(),
     supported: false,
     attempted: false,
+    legacy: false,
+    inFlight: null as string | null,
+    failed: new Set<string>(),
     running: false,
     active: true,
     generation: 0,
@@ -44,7 +47,7 @@ export function useMentionInbox(
   }, [queue]);
 
   const refresh = useCallback(
-    async (ids: string[], target?: string) => {
+    async (ids: string[], targets: string[] = []) => {
       if (!api || !workspaceId || !userId || !queue.active) return;
       queue.known = new Set(ids);
       const publish = () => {
@@ -60,15 +63,23 @@ export function useMentionInbox(
         if (!queue.known.has(id)) delete queue.rows[id];
       for (const id of queue.pending)
         if (!queue.known.has(id)) queue.pending.delete(id);
+      for (const id of queue.failed)
+        if (!queue.known.has(id)) queue.failed.delete(id);
+      const full = targets.includes("all");
+      const invalidated = new Set(targets);
 
       // A missing legacy RPC is probed once, then retried only by the
       // existing full recovery refresh (not once per conversation).
-      if (queue.attempted && !queue.supported && target !== "all") {
+      if (queue.legacy || (queue.attempted && !queue.supported && !full)) {
         publish();
         return;
       }
       for (const id of ids)
-        if (target === "all" || target === id || !(id in queue.rows))
+        if (
+          full ||
+          invalidated.has(id) ||
+          (!(id in queue.rows) && queue.inFlight !== id)
+        )
           queue.pending.add(id);
       if (queue.running || !queue.pending.size) {
         publish();
@@ -76,27 +87,36 @@ export function useMentionInbox(
       }
       queue.running = true;
       const generation = queue.generation;
-      const current = () =>
-        queue.active && queue.generation === generation;
+      const current = () => queue.active && queue.generation === generation;
       try {
         while (current() && queue.pending.size) {
           const id = queue.pending.values().next().value!;
           queue.pending.delete(id);
+          queue.inFlight = id;
           queue.attempted = true;
           try {
             const rows = await loadUnreadMentions(api, workspaceId, id);
             if (!current()) return;
             if (queue.known.has(id)) queue.rows[id] = rows;
             queue.supported = true;
-            queue.error = "";
-          } catch {
+            queue.failed.delete(id);
+          } catch (error) {
             if (!current()) return;
+            if (!queue.known.has(id)) continue;
             if (!queue.supported) {
+              const failure = error as { status?: number; code?: string };
+              queue.legacy =
+                failure?.status === 404 || failure?.code === "PGRST202";
               queue.pending.clear();
               break;
             }
-            queue.error = "Mention counts could not refresh. Try reopening Chatroom.";
+            queue.failed.add(id);
+          } finally {
+            queue.inFlight = null;
           }
+          queue.error = queue.failed.size
+            ? "Mention counts could not refresh. Try reopening Chatroom."
+            : "";
           publish();
         }
       } finally {

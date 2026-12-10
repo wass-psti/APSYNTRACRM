@@ -452,3 +452,18 @@ test('Retired Chatroom call hints are ignored while messaging continues',async()
  assert.equal(received.length,1);
  x.ctl.stop();
 });
+
+test('Chatroom successful rejoin requests recovery exactly once for the same signed scope',async()=>{
+ const x=fake();let recoveries=0;
+ x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1]});
+ const dispose=x.ctl.subscribePrivateTopic('chatroom:user:'+uid,()=>{},{
+  userId:uid,workspaceId:wid,onReconnect:()=>recoveries++
+ });
+ await x.wait();await x.join(x.sockets[0]);
+ assert.equal(recoveries,0);
+ x.ctl.closeSocket();await x.ctl.connect();await x.wait();
+ await x.join(x.sockets[1]);assert.equal(recoveries,1);
+ dispose();x.ctl.closeSocket();await x.ctl.connect();await x.wait();
+ await x.join(x.sockets[2]);assert.equal(recoveries,1);
+ x.ctl.stop();
+});

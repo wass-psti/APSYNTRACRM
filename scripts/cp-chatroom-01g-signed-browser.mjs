@@ -144,6 +144,7 @@ try{
     await pa.waitForFunction(()=>window.qa.rpcNames.includes("chatroom_list_mentions_v1"));
     assert.equal(await pa.getByRole("listbox",{name:"Mention a participant"}).count(),0);
     assert.equal(await pa.evaluate(()=>window.qa.rpcNames.filter(n=>n==="chatroom_send_message_v2").length),0);
+    assert.equal(await pa.getByRole("tab",{name:"@ Mentions",exact:true}).count(),0);
     console.log("CP_CHATROOM_02A2_INACTIVE_PASS legacy backend");
   }
   await mentionInput.fill("Disposable retirement text");
@@ -212,14 +213,16 @@ try{
     const groupButton=pb.locator(".chatroom-conversation-row").filter({hasText:"Disposable mention group"});
     await groupButton.locator(".chatroom-mention-count").getByText("@1",{exact:true}).waitFor({timeout:20000});
     // Ordinary read receipts must not consume personal mention state.
-    assert.equal(await groupButton.locator(".chatroom-unread-count").count(),0);
+    await groupButton.locator(".chatroom-unread-count").waitFor({state:"hidden"});
     await pb.getByRole("tab",{name:"@ Mentions",exact:true}).click();
     await groupButton.waitFor();
     await pb.getByRole("button",{name:"View mention (1)",exact:true}).click();
     await groupRow.locator(".chatroom-mentioned-name").first().waitFor();
     await pb.locator(".chatroom-message-row.is-mention-target").waitFor();
-    await pb.waitForFunction(()=>!document.querySelector(".chatroom-conversation-row .chatroom-mention-count"));
+    await groupButton.waitFor({state:"hidden"});
     await pb.getByRole("tab",{name:"All",exact:true}).click();
+    await groupButton.waitFor();
+    assert.equal(await groupButton.locator(".chatroom-mention-count").count(),0);
     // A new introduction on an already-read message must create a new indicator.
     const edited=await pa.evaluate(async({workspaceId,id,target})=>{
       const result=await window.qa.api.rpc("chatroom_send_message_v1",{p_workspace_id:workspaceId,p_conversation_id:id,p_client_message_id:crypto.randomUUID(),p_body:"Ordinary before edit"});
@@ -230,8 +233,42 @@ try{
     await groupButton.locator(".chatroom-mention-count").getByText("@1",{exact:true}).waitFor();
     await pb.getByRole("button",{name:"View mention (1)",exact:true}).click();
     await pb.locator(".chatroom-message-row.is-mention-target").getByText("Edited @Disposable caller",{exact:true}).waitFor();
-    await pb.waitForFunction(()=>!document.querySelector(".chatroom-conversation-row .chatroom-mention-count"));
+    await groupButton.locator(".chatroom-mention-count").waitFor({state:"hidden"});
     console.log("CP_CHATROOM_02A3_INDICATORS_PASS targeted count, filter, exact navigation, revision-aware acknowledgement");
+    const pb2=await browser(b,a.userId);
+    const secondGroup=pb2.locator(".chatroom-conversation-row").filter({hasText:"Disposable mention group"});
+    await secondGroup.waitFor();
+    // Navigate away so the recipient has not loaded the old mention window.
+    await pb.getByRole("button",{name:"Chats",exact:true}).first().click();
+    await pb.locator(".chatroom-conversation-row").filter({hasNotText:"Disposable mention group"}).first().click();
+    const old=await pa.evaluate(async({workspaceId,id,target})=>{
+      const args={p_workspace_id:workspaceId,p_conversation_id:id};
+      const old=await window.qa.api.rpc("chatroom_send_message_v2",{...args,p_client_message_id:crypto.randomUUID(),p_body:"Old @Disposable caller",p_mentions:[{userId:target,displayName:"Disposable caller",start:4,length:18}]});
+      for(let i=0;i<51;i++)await window.qa.api.rpc("chatroom_send_message_v1",{...args,p_client_message_id:crypto.randomUUID(),p_body:"Later message "+i});
+      return old.message;
+    },{workspaceId,id:group.id,target:b.userId});
+    await groupButton.locator(".chatroom-mention-count").getByText("@1",{exact:true}).waitFor();
+    await secondGroup.locator(".chatroom-mention-count").getByText("@1",{exact:true}).waitFor();
+    assert.equal(await pb.locator("#chatroom-message-"+old.id).count(),0);
+    await pb.getByRole("tab",{name:"@ Mentions",exact:true}).click();
+    await groupButton.click();
+    await pb.locator("#chatroom-message-"+old.id+".is-mention-target").waitFor();
+    await secondGroup.locator(".chatroom-mention-count").waitFor({state:"hidden"});
+    console.log("CP_CHATROOM_02A3_OLDER_PASS exact message beyond first 50, second signed session clears");
+    await pb.getByRole("tab",{name:"All",exact:true}).click();
+    // Close only the disposable Realtime socket and miss a broadcast.
+    await pb2.evaluate(()=>{window.qa.sync.closeSocket();});
+    const recovered=await pa.evaluate(({workspaceId,id,target})=>window.qa.api.rpc("chatroom_send_message_v2",{p_workspace_id:workspaceId,p_conversation_id:id,p_client_message_id:crypto.randomUUID(),p_body:"Recovered @Disposable caller",p_mentions:[{userId:target,displayName:"Disposable caller",start:10,length:18}]}),{workspaceId,id:group.id,target:b.userId});
+    await groupButton.locator(".chatroom-mention-count").getByText("@1",{exact:true}).waitFor();
+    assert.equal(await secondGroup.locator(".chatroom-mention-count").count(),0);
+    await pb2.evaluate(()=>window.qa.sync.connect());
+    await pb2.waitForFunction(()=>window.qa.sync.chatroomJoin?.joined===true);
+    await secondGroup.locator(".chatroom-mention-count").getByText("@1",{exact:true}).waitFor({timeout:20000});
+    await pb2.getByRole("tab",{name:"@ Mentions",exact:true}).click();
+    await secondGroup.click();
+    await pb2.locator("#chatroom-message-"+recovered.message.id+".is-mention-target").waitFor();
+    await groupButton.locator(".chatroom-mention-count").waitFor({state:"hidden"});
+    console.log("CP_CHATROOM_02A3_RECONNECT_PASS missed broadcast recovered on private rejoin and cross-session acknowledgement");
   }
   console.log("CP_CHATROOM_01H_SIGNED_VOICE_MESSAGE_PASS text, record, cancel, preview, actual private Storage, recipient playback, cleanup, desktop/mobile no calls");
 }finally{
