@@ -362,16 +362,20 @@ export async function editChatroomMessage(
   messageId: string,
   expectedRevision: number,
   body: string,
+  mentions?: MentionOccurrence[],
 ) {
+  const ranges =
+    mentions === undefined ? undefined : parseMentionOccurrences(body, mentions);
   const result = await managementResponse(
     api,
-    "chatroom_edit_message_v1",
+    ranges === undefined ? "chatroom_edit_message_v1" : "chatroom_edit_message_v2",
     workspaceId,
     conversationId,
     {
       p_message_id: uuid(messageId),
       p_expected_revision: count(expectedRevision),
       p_body: body,
+      ...(ranges === undefined ? {} : { p_mentions: ranges }),
     },
   );
   const updated = message(result.message);
@@ -379,7 +383,9 @@ export async function editChatroomMessage(
     updated.id !== messageId ||
     updated.revision == null ||
     updated.revision < expectedRevision ||
-    updated.deletedAt
+    updated.deletedAt ||
+    (ranges !== undefined &&
+      JSON.stringify(updated.mentions) !== JSON.stringify(ranges))
   )
     throw new Error("Invalid Chatroom edit confirmation.");
   return updated;
