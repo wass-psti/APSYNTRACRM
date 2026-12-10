@@ -38,7 +38,8 @@ try {
       if(args.p_expected_revision!==snapshot.revision){
         receipt={rejectedRequestId:args.p_request_id,rejectionReason:'Revision conflict'};
       }else{
-        const action=args.p_action,record=args.p_record;
+        // Mirror the network serialization boundary: server projections must not mutate the caller's command.
+        const action=args.p_action,record=structuredClone(args.p_record);
         if(action==='save-activity'){
           const previous=snapshot.records.find(row=>row.id===record.id);
           if(snapshot.taskManagementEnabled){
@@ -77,7 +78,13 @@ try {
     assert.equal(await page.locator('[data-dda-action="organization-view"][aria-pressed="true"]').getAttribute('data-org-view'),name);
     for(const id of ['personnel','departments','categories'])assert.equal(await page.locator('[data-dda-org-panel="'+id+'"]').isVisible(),id===name);
   };
-  const notice=text=>page.waitForFunction(value=>document.querySelector('[data-dda-notice]')?.textContent===value,text);
+  const notice=async text=>{
+    try { await page.waitForFunction(value=>document.querySelector('[data-dda-notice]')?.textContent===value,text); }
+    catch (error) {
+      const state=await page.evaluate(()=>({notice:document.querySelector('[data-dda-notice]')?.textContent,error:document.querySelector('[data-dda-error]')?.textContent,modalError:document.querySelector('.dda-modal-alert')?.textContent}));
+      throw new Error('Expected notice '+JSON.stringify(text)+'; actual '+JSON.stringify(state),{cause:error});
+    }
+  };
   assert.equal(await page.locator('.dda-metric').count(),4);
   assert.equal(await page.locator('.dda-records .dda-empty').isVisible(),true);
   assert.equal(await page.locator('.dda-quick-record').isVisible(),true);
