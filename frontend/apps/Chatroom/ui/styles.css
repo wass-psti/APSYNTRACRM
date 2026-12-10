@@ -1102,6 +1102,10 @@ html[data-aps-monday-theme="dark"] .chatroom-avatar {
 .chatroom-management-dialog textarea {
   resize: vertical;
 }
+.chatroom-management-dialog .chatroom-mention-suggestions {
+  position: static;
+  margin-bottom: 6px;
+}
 .chatroom-management-description {
   margin: 0;
   color: var(--chatroom-ink);
