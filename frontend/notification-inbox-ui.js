@@ -71,7 +71,7 @@ function renderItem(item) {
     item.kind,
   ].join(" ").toLocaleLowerCase();
   const marker = item.requiresAction
-    ? '<span class="tt-notify-pending"><span class="sr-only">Needs action</span></span>'
+    ? '<span class="tt-notify-chip">Needs action</span>'
     : item.isUnread
       ? '<span class="tt-notify-pending"><span class="sr-only">Unread</span></span>'
       : "";
