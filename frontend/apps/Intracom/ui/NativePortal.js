@@ -7,6 +7,8 @@ import {
   useState,
 } from "react";
 import { createIntracomRepository } from "../native-repository.js";
+import { createIntracomAttachmentClient } from "../attachments.js";
+import { AttachmentPanel } from "./AttachmentPanel.js";
 import { createBrowserCommandRecoveryStore } from "../command-recovery.js";
 import { PRIORITIES, OUTCOMES, STATUSES, TYPES } from "../contracts.js";
 import {
@@ -53,6 +55,7 @@ const EVENT_LABELS = {
   create: "Thread published",
   edit: "Description edited",
   reply: "Reply posted",
+  attach: "Attachment added",
   "hide-reply": "Reply hidden",
   update: "Progress updated",
   transfer: "Thread transferred",
@@ -589,6 +592,10 @@ export function NativePortal({
     () => createIntracomRepository({ auth, api, workspaceId }),
     [auth, api, workspaceId],
   );
+  const attachmentClient = useMemo(
+    () => createIntracomAttachmentClient({ auth, workspaceId }),
+    [auth, workspaceId],
+  );
   const recoveryStore = useMemo(
     () =>
       createBrowserCommandRecoveryStore({
@@ -1119,6 +1126,7 @@ export function NativePortal({
       "mark-unread": record.notificationId
         ? "Notification marked as unread."
         : "Discussion marked as unread.",
+      attach: "Attachment added.",
     };
     setNotice(personalMessages[action] || "Saved to CRM.");
     setFormErrors({});
@@ -1126,6 +1134,15 @@ export function NativePortal({
       void refreshNotificationCount().catch(() => {});
     if (options.keepPage) {
       await loadNotifications(notificationFilter);
+      return;
+    }
+    if (options.keepDetail) {
+      try {
+        const refreshed = await repository.loadThread(result.threadId);
+        if (active()) setDetail(refreshed);
+      } catch {
+        if (active()) setNotice("Attachment saved to CRM. Refresh to load the attachment list.");
+      }
       return;
     }
     setPage("detail");
@@ -1143,6 +1160,53 @@ export function NativePortal({
       }
     } finally {
       if (active()) setDetailLoading(false);
+    }
+  }
+
+  async function attachFile(file, attachmentId, thread) {
+    if (busyRef.current || !active()) {
+      throw new Error("Another INTRACOM action is still processing.");
+    }
+    const pending = pendingRef.current;
+    if (
+      pending &&
+      !(
+        pending.command.action === "attach" &&
+        pending.command.record?.attachmentId === attachmentId
+      )
+    ) {
+      throw new Error("Retry the previous INTRACOM submission before adding another file.");
+    }
+    if (!pending && recoveryStore.pending().length > 0) {
+      throw new Error("A previous submission is awaiting confirmation. Refresh before attaching another file.");
+    }
+
+    busyRef.current = true;
+    setBusy(true);
+    setNotice("");
+    try {
+      let commandThread = thread;
+      let record;
+      if (pending) {
+        commandThread = { ...thread, version: pending.command.expectedVersion };
+        record = pending.command.record;
+      } else {
+        const latest = await repository.loadThread(thread.id);
+        if (!active()) throw new Error("INTRACOM session changed.");
+        commandThread = latest.thread;
+        record = await attachmentClient.upload(thread.id, file, attachmentId);
+      }
+      await mutate("attach", record, commandThread, { keepDetail: true });
+    } catch (error) {
+      if (active() && error?.code === "PT409") {
+        setNotice("The discussion changed. Retry the attachment to use the latest version.");
+      } else if (active()) {
+        setNotice(error?.message || "Attachment upload failed.");
+      }
+      throw error;
+    } finally {
+      busyRef.current = false;
+      if (active()) setBusy(false);
     }
   }
 
@@ -1975,6 +2039,13 @@ export function NativePortal({
                 )
               : null,
           ),
+          h(AttachmentPanel, {
+            threadId: thread.id,
+            attachments: detail.attachments || [],
+            canUpload: can("attach") && !closed,
+            service: attachmentClient,
+            onUpload: (file, attachmentId) => attachFile(file, attachmentId, thread),
+          }),
           currentResolution
             ? h(
                 SurfaceCard,

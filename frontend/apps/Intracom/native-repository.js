@@ -2,10 +2,28 @@
 // The React host remains in demo mode until the separate activation gate opens.
 import {WORK_MANAGEMENT_WORKSPACE_ID,isWorkspaceId} from '../../workspace-identity.js';
 
-const actions=new Set(['create','edit','reply','hide-reply','update','transfer','request-close','close','request-reopen','reopen','pin','follow','unfollow','mark-read','mark-unread']);
+const actions=new Set(['create','edit','reply','attach','hide-reply','update','transfer','request-close','close','request-reopen','reopen','pin','follow','unfollow','mark-read','mark-unread']);
 const personalActions=new Set(['follow','unfollow','mark-read','mark-unread']);
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 function requireValue(condition,message){if(!condition)throw new Error(message);}
+const validFileName=value=>typeof value==='string'&&value.length>0&&value.length<=250&&
+  value!=='.'&&value!=='..'&&!/[\u0000-\u001f\u007f/\\]/.test(value);
+const validContentType=value=>typeof value==='string'&&value===value.toLowerCase()&&
+  /^[a-z0-9.+_-]+\/[a-z0-9.+_-]+$/.test(value);
+function validAttachment(item,threadId,workspaceId){
+  return object(item)&&isWorkspaceId(item.id)&&isWorkspaceId(item.uploaderId)&&
+    object(item.uploader)&&item.uploader.id===item.uploaderId&&validFileName(item.fileName)&&
+    validContentType(item.contentType)&&Number.isSafeInteger(item.sizeBytes)&&
+    item.sizeBytes>=0&&item.sizeBytes<=20*1024*1024&&/^[0-9a-f]{64}$/.test(item.sha256||'')&&
+    item.objectPath===[workspaceId,threadId,item.uploaderId,item.id].join('/')&&
+    typeof item.createdAt==='string'&&Number.isFinite(Date.parse(item.createdAt));
+}
+function validAttachmentRecord(record,threadId,userId,workspaceId){
+  return isWorkspaceId(record.attachmentId)&&validFileName(record.fileName)&&
+    validContentType(record.contentType)&&Number.isSafeInteger(record.sizeBytes)&&
+    record.sizeBytes>=0&&record.sizeBytes<=20*1024*1024&&/^[0-9a-f]{64}$/.test(record.sha256||'')&&
+    record.objectPath===[workspaceId,threadId,userId,record.attachmentId].join('/');
+}
 
 export function createIntracomRepository({auth,api,workspaceId}={}){
   const userId=auth?.userId;
@@ -78,14 +96,16 @@ export function createIntracomRepository({auth,api,workspaceId}={}){
     async loadThread(threadId){
       requireValue(isWorkspaceId(threadId),'Invalid discussion identifier.');
       const value=await request('intracom_detail_v1',{p_thread_id:threadId},'intracom-detail-v1');
+      const attachments=value.attachments===undefined?[]:value.attachments;
       requireValue(value.thread?.id===threadId&&Number.isSafeInteger(value.thread.version)&&value.thread.version>0&&
         Array.isArray(value.replies)&&Array.isArray(value.events)&&Array.isArray(value.resolutions)&&
+        Array.isArray(attachments)&&attachments.every(item=>validAttachment(item,threadId,workspaceId))&&
         (value.personalState===undefined||(object(value.personalState)&&
           typeof value.personalState.isFollowing==='boolean'&&typeof value.personalState.isUnread==='boolean'&&
           Number.isSafeInteger(value.personalState.unreadCount)&&value.personalState.unreadCount>=0&&
           Number.isSafeInteger(value.personalState.lastReadVersion)&&value.personalState.lastReadVersion>=0)),
         'Invalid INTRACOM discussion detail.');
-      return value;
+      return {...value,attachments};
     },
     async submit(command){
       requireValue(object(command)&&actions.has(command.action)&&isWorkspaceId(command.requestId)&&object(command.record),
@@ -94,6 +114,8 @@ export function createIntracomRepository({auth,api,workspaceId}={}){
       requireValue(creating ? command.threadId==null&&command.expectedVersion==null :
         isWorkspaceId(command.threadId)&&Number.isSafeInteger(command.expectedVersion)&&command.expectedVersion>=1,
         'Invalid INTRACOM thread version.');
+      if(command.action==='attach') requireValue(validAttachmentRecord(command.record,command.threadId,userId,workspaceId),
+        'Invalid INTRACOM attachment command.');
       if(personalActions.has(command.action)){
         const emptyRecord=Object.keys(command.record).length===0;
         const notificationRecord=['mark-read','mark-unread'].includes(command.action)&&
