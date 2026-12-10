@@ -54,3 +54,17 @@ test("application entrypoint refreshes the signed notification host asset", () =
   const index = read("../../index.html");
   assert.match(index, /app\.js\?v=[^"]*cp-crm-notifications-01a-host-20261210/);
 });
+
+test("same-app notification opens update the mounted Chatroom and IntraCom React views", () => {
+  const app = read("../app.js");
+  const chatroom = read("../apps/Chatroom/ui/ChatroomApp.ts");
+  const intracom = read("../apps/Intracom/ui/NativePortal.js");
+  assert.match(app, /apsyntra:chatroom:open/);
+  assert.match(app, /apsyntra:intracom:open/);
+  assert.match(chatroom, /addEventListener\("apsyntra:chatroom:open"/);
+  assert.match(chatroom, /setRequestedConversationId\(conversationId\)/);
+  assert.match(chatroom, /changeThread\(requestedConversationId\)/);
+  assert.match(intracom, /addEventListener\("apsyntra:intracom:open"/);
+  assert.match(intracom, /setPendingNotification\(notification\)/);
+  assert.match(intracom, /openNotification\(pendingNotification\)/);
+});
