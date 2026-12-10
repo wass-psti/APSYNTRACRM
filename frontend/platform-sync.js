@@ -305,8 +305,8 @@ export class PlatformSync {
       !this.sameScope(subscription.userId,subscription.workspaceId))return;
    if(event==='phx_reply'&&String(ref)===join.requestRef){
     if(payload?.status==='ok'){
+     const rejoined=subscription.joinedOnce&&!join.joined;
      join.joined=true;
-     const rejoined=subscription.joinedOnce;
      subscription.joinedOnce=true;
      if(rejoined&&typeof subscription.onReconnect==='function'){
       try{subscription.onReconnect();}catch{/* Application owns recovery state. */}

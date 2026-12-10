@@ -39,11 +39,20 @@ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const origin="http://127.0.0.1:"+server.address().port;
 const browsers=[];
 async function signup(){
-  const response=await fetch(apiUrl.origin+"/auth/v1/signup",{method:"POST",headers:{apikey:apiKey,"Content-Type":"application/json"},body:JSON.stringify({email:randomUUID()+"@example.test",password:"Disposable-"+randomUUID()+"!aA9"})});
+  const email=randomUUID()+"@example.test",password="Disposable-"+randomUUID()+"!aA9";
+  const response=await fetch(apiUrl.origin+"/auth/v1/signup",{method:"POST",headers:{apikey:apiKey,"Content-Type":"application/json"},body:JSON.stringify({email,password})});
   assert.ok(response.ok,"Disposable signup HTTP "+response.status);
   const session=await response.json();
   assert.ok(session.access_token && session.user?.id,"Genuine signed session required");
-  return {userId:session.user.id,token:session.access_token};
+  return {userId:session.user.id,token:session.access_token,email,password};
+}
+async function anotherSession(account){
+  const response=await fetch(apiUrl.origin+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:apiKey,"Content-Type":"application/json"},body:JSON.stringify({email:account.email,password:account.password})});
+  assert.ok(response.ok,"Disposable second sign-in failed");
+  const session=await response.json();
+  assert.equal(session.user?.id,account.userId);
+  assert.ok(session.access_token && session.access_token!==account.token);
+  return {userId:account.userId,token:session.access_token};
 }
 async function browser(session,otherUser){
   const instance=await chromium.launch({args:["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--autoplay-policy=document-user-activation-required"]});
@@ -84,7 +93,7 @@ async function browser(session,otherUser){
     const realtime={subscribePrivateTopic(topic,callback,scope){return sync.subscribePrivateTopic(topic,event=>{hints.push(event.kind);callback(event);},scope);}};
     const mount=mountChatroomReactHost(document.querySelector("#host"),{auth,api,userId:session.userId,workspaceId,realtime});
     window.qa={sync,peers,tracks,hints,sockets,mount,api,rpcNames};
-  },{base:apiUrl.origin,key:apiKey,session,workspaceId,otherUser});
+  },{base:apiUrl.origin,key:apiKey,session:{userId:session.userId,token:session.token},workspaceId,otherUser});
   await page.waitForFunction(()=>window.qa.sync.chatroomJoin?.joined===true,null,{timeout:20000});
   return page;
 }
@@ -228,14 +237,15 @@ try{
       const result=await window.qa.api.rpc("chatroom_send_message_v1",{p_workspace_id:workspaceId,p_conversation_id:id,p_client_message_id:crypto.randomUUID(),p_body:"Ordinary before edit"});
       return result.message;
     },{workspaceId,id:group.id,target:b.userId});
-    await pb.getByText("Ordinary before edit",{exact:true}).waitFor();
+    await pb.locator("#chatroom-message-"+edited.id).waitFor();
+    await groupButton.locator(".chatroom-unread-count").waitFor({state:"hidden"});
     await pa.evaluate(({workspaceId,id,message,target})=>window.qa.api.rpc("chatroom_edit_message_v2",{p_workspace_id:workspaceId,p_conversation_id:id,p_message_id:message.id,p_expected_revision:message.revision,p_body:"Edited @Disposable caller",p_mentions:[{userId:target,displayName:"Disposable caller",start:7,length:18}]}),{workspaceId,id:group.id,message:edited,target:b.userId});
     await groupButton.locator(".chatroom-mention-count").getByText("@1",{exact:true}).waitFor();
     await pb.getByRole("button",{name:"View mention (1)",exact:true}).click();
-    await pb.locator(".chatroom-message-row.is-mention-target").getByText("Edited @Disposable caller",{exact:true}).waitFor();
+    await pb.locator("#chatroom-message-"+edited.id+".is-mention-target").waitFor();
     await groupButton.locator(".chatroom-mention-count").waitFor({state:"hidden"});
     console.log("CP_CHATROOM_02A3_INDICATORS_PASS targeted count, filter, exact navigation, revision-aware acknowledgement");
-    const pb2=await browser(b,a.userId);
+    const pb2=await browser(await anotherSession(b),a.userId);
     const secondGroup=pb2.locator(".chatroom-conversation-row").filter({hasText:"Disposable mention group"});
     await secondGroup.waitFor();
     // Navigate away so the recipient has not loaded the old mention window.

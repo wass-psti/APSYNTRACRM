@@ -463,6 +463,9 @@ test('Chatroom successful rejoin requests recovery exactly once for the same sig
  assert.equal(recoveries,0);
  x.ctl.closeSocket();await x.ctl.connect();await x.wait();
  await x.join(x.sockets[1]);assert.equal(recoveries,1);
+ const frame=x.sockets[1].sent.find(m=>m[2]==='realtime:chatroom:user:'+uid&&m[3]==='phx_join');
+ x.sockets[1].emit([frame[0],frame[1],frame[2],'phx_reply',{status:'ok'}]);
+ assert.equal(recoveries,1);
  dispose();x.ctl.closeSocket();await x.ctl.connect();await x.wait();
  await x.join(x.sockets[2]);assert.equal(recoveries,1);
  x.ctl.stop();
