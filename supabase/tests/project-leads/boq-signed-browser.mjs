@@ -320,6 +320,41 @@ try{
  await home.getByRole("region",{name:"Home workspace summary"}).waitFor();
  assert.equal(psql("select md5(concat((select jsonb_agg(to_jsonb(x) order by id) from project_leads.leads x),(select jsonb_agg(to_jsonb(x) order by id) from project_leads.clients x),(select jsonb_agg(to_jsonb(x) order by id) from project_leads.audit_logs x)))"),homeBefore);
  console.log("PROJECT_LEADS_HOME_SIGNED_PASS",JSON.stringify({leads:homeLeads.data.items.length,clients:homeClients.data.items.length,viewports:3}));
+ // NAV-01B: create explicit disposable assignment and task fixtures; no production records.
+ const teamUser="20000000-0000-4000-8000-000000000003";
+ psql("UPDATE project_leads.users SET \"jobTitle\"='Controls engineer',\"disciplineTags\"=ARRAY['PLC'] WHERE id='"+teamUser+"'; INSERT INTO project_leads.lead_assignees(id,\"leadId\",\"userId\",\"updatedAt\") VALUES('91000000-0000-4000-8000-000000000001','"+leadId+"','"+teamUser+"',now()); INSERT INTO project_leads.tasks(id,\"leadId\",title,\"assignedToId\",status,\"updatedAt\") VALUES('91000000-0000-4000-8000-000000000002','"+leadId+"','Assigned controls task','"+teamUser+"','OPEN',now()),('91000000-0000-4000-8000-000000000003','"+leadId+"','Unassigned controls task',NULL,'OPEN',now()),('91000000-0000-4000-8000-000000000004','"+leadId+"','Completed controls task','"+teamUser+"','DONE',now());");
+ const teamFingerprint=()=>psql("select md5(concat((select jsonb_agg(to_jsonb(x) order by id) from project_leads.users x),(select jsonb_agg(to_jsonb(x) order by id) from project_leads.lead_assignees x),(select jsonb_agg(to_jsonb(x) order by id) from project_leads.tasks x),(select jsonb_agg(to_jsonb(x) order by id) from project_leads.leads x),(select jsonb_agg(to_jsonb(x) order by id) from project_leads.audit_logs x)))");
+ const teamBefore=teamFingerprint();
+ const teamArgs={p_workspace_id:workspace,p_limit:25,p_offset:0,p_query:"",p_discipline:""};
+ for(const account of accounts){
+  const team=await rpc(account,"project_leads_team_v1",teamArgs);assert.equal(team.status,200,JSON.stringify(team.data));
+  assert.equal(team.data.summary.activeUsers,4);assert.equal(team.data.summary.openLeadAssignments,1);
+  assert.equal(team.data.summary.assignedTasks,1);assert.equal(team.data.summary.unassignedTasks,1);
+  const member=team.data.items.find(x=>x.id===teamUser);assert.equal(member.openLeadCount,1);assert.equal(member.outstandingTaskCount,1);
+  assert.equal(member.leads[0].id,leadId);assert.equal(member.tasks[0].title,"Assigned controls task");
+  assert.equal(team.data.unassigned[0].title,"Unassigned controls task");
+ }
+ const teamNav=catalogPage.getByRole("navigation",{name:"Registry views"});
+ await teamNav.getByRole("button",{name:"Team directory",exact:true}).click();
+ const directory=catalogPage.getByRole("region",{name:"Team directory workspace"});
+ await directory.getByText("Controls engineer",{exact:true}).waitFor();
+ await directory.getByLabel("Discipline",{exact:true}).selectOption("PLC");
+ await directory.getByText("1 matching active team members",{exact:true}).waitFor();
+ await directory.getByLabel("Search team",{exact:true}).fill("no matching user");
+ await directory.getByRole("button",{name:"Search",exact:true}).click();
+ await directory.getByText("No team members found.",{exact:true}).waitFor();
+ await teamNav.getByRole("button",{name:"Team workload",exact:true}).click();
+ const workload=catalogPage.getByRole("region",{name:"Team workload workspace"});
+ await workload.getByText(/Unassigned outstanding tasks: 1/).waitFor();
+ await workload.getByText(/Assigned controls task/).waitFor();
+ await workload.getByText(/Unassigned controls task/).waitFor();
+ for(const width of [390,768,1440]){await catalogPage.setViewportSize({width,height:844});assert.ok(await workload.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"Team overflow "+width);}
+ await workload.getByRole("button",{name:"Refresh team",exact:true}).click();
+ await workload.getByText(/Unassigned outstanding tasks: 1/).waitFor();
+ await workload.getByRole("region",{name:"Team members"}).getByRole("button",{name:/BOQ populated/}).first().click();
+ await catalogPage.getByRole("dialog").getByRole("button",{name:"Close lead drawer",exact:true}).click();
+ assert.equal(teamFingerprint(),teamBefore);
+ console.log("PROJECT_LEADS_TEAM_SIGNED_PASS",JSON.stringify({roles:4,users:4,assignments:1,assigned:1,unassigned:1,viewports:3}));
  await catalogPage.getByRole("button",{name:"Product catalog",exact:true}).click();
  const catalogWorkspace=catalogPage.getByRole("region",{name:"Product catalog workspace"});
  await catalogWorkspace.getByText("SIGNED-PLC",{exact:true}).waitFor();

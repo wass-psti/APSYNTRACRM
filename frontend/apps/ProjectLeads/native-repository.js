@@ -119,6 +119,32 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
    for(const key of ["stages","types","sources","lostReasons","currencies","assignees"])if(!Array.isArray(result[key])||result[key].length>500)throw Error("Project Leads configuration exceeds supported page size.");
    return result;
   },
+  async teamAvailable(){
+   try{await this.team({limit:1});return true;}
+   catch(error){check();if(error?.code==="PGRST202")return false;throw error;}
+  },
+  async team({limit=25,offset=0,query="",discipline=""}={}){
+   pageArgs(limit,query);
+   if(!Number.isInteger(offset)||offset<0||offset>2147483647||typeof discipline!=="string"||discipline.length>120)throw Error("Invalid team query.");
+   const result=await request("project_leads_team_v1",{p_limit:limit,p_offset:offset,p_query:query,p_discipline:discipline},"project-leads-team-v1");
+   const count=x=>Number.isSafeInteger(x)&&x>=0;
+   const strings=x=>Array.isArray(x)&&x.every(v=>typeof v==="string");
+   const task=x=>isWorkspaceId(x?.id)&&isWorkspaceId(x.leadId)&&typeof x.title==="string"&&typeof x.leadNo==="string"&&typeof x.leadName==="string"&&["OPEN","IN_PROGRESS","BLOCKED"].includes(x.status)&&(x.dueDate===null||/^\d{4}-\d{2}-\d{2}$/.test(x.dueDate));
+   const lead=x=>isWorkspaceId(x?.id)&&typeof x.leadNo==="string"&&typeof x.name==="string"&&typeof x.stage==="string";
+   const list=(x,n,valid)=>Array.isArray(x)&&x.length===Math.min(n,25)&&x.every(valid)&&new Set(x.map(v=>v.id)).size===x.length;
+   if(result.limit!==limit||result.offset!==offset||!count(result.count)||!strings(result.disciplines)||!result.summary||
+    !["activeUsers","openLeadAssignments","assignedTasks","unassignedTasks","unavailableAssigneeTasks"].every(k=>count(result.summary[k]))||
+    result.count>result.summary.activeUsers||!list(result.unassigned,result.summary.unassignedTasks,task)||
+    !Array.isArray(result.items)||result.items.length!==Math.min(limit,Math.max(0,result.count-offset))||
+    new Set(result.items.map(x=>x?.id)).size!==result.items.length)throw Error("Invalid team response.");
+   for(const row of result.items){
+    if(!isWorkspaceId(row?.id)||typeof row.name!=="string"||!(row.jobTitle===null||typeof row.jobTitle==="string")||
+     !strings(row.disciplines)||typeof row.role?.key!=="string"||typeof row.role?.name!=="string"||
+     !count(row.openLeadCount)||!count(row.outstandingTaskCount)||!list(row.leads,row.openLeadCount,lead)||!list(row.tasks,row.outstandingTaskCount,task)||
+     (discipline&&!row.disciplines.includes(discipline)))throw Error("Invalid team member response.");
+   }
+   return result;
+  },
   registry({limit=25,query="",stage=null,cursor=null,filters={}}={}){
    pageArgs(limit,query);
    if(cursor&&(!isWorkspaceId(cursor.id)||typeof cursor.updatedAt!=="string"))throw Error("Invalid registry cursor.");

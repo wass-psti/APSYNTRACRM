@@ -80,11 +80,13 @@ const groups=[
     [
       [
         "Team directory",
-        "users"
+        "users",
+        "team-directory"
       ],
       [
         "Team workload",
-        "users"
+        "users",
+        "team-workload"
       ]
     ]
   ],
@@ -109,8 +111,8 @@ function Icon({name}){
   ...lucideNodes(name).map(([tag,attrs],i)=>h(tag,{...attrs,key:i})));
 }
 
-export function ProjectLeadsShell({actor,active,canManageRoles,catalogEnabled=false,rfqEnabled=false,commercial=false,onNavigate,children}){
- const title=active==="home"?"Home":active==="pipeline"?"Pipeline":active==="registry"?"All leads":active==="clients"?"Clients":active==="products"?"Product catalog":active==="suppliers"?"Suppliers":active==="rfqs"?"Supplier RFQs":"Role configuration";
+export function ProjectLeadsShell({actor,active,canManageRoles,catalogEnabled=false,rfqEnabled=false,teamEnabled=false,commercial=false,onNavigate,children}){
+ const title=active==="team-directory"?"Team directory":active==="team-workload"?"Team workload":active==="home"?"Home":active==="pipeline"?"Pipeline":active==="registry"?"All leads":active==="clients"?"Clients":active==="products"?"Product catalog":active==="suppliers"?"Suppliers":active==="rfqs"?"Supplier RFQs":"Role configuration";
  return h("div",{className:"pl-original-shell"},
   h("aside",{className:"pl-original-sidebar","aria-label":"Project Leads application"},
    h("div",{className:"pl-sidebar-brand"},h("span",{className:"pl-brand-mark"},h(Icon,{name:"columns-3"})),
@@ -120,7 +122,7 @@ export function ProjectLeadsShell({actor,active,canManageRoles,catalogEnabled=fa
      h("div",{className:"pl-nav-label"},group),
      ...items.filter(([, ,key])=>key!=="roles"||canManageRoles).map(([label,icon,entry])=>{
       if(entry==="suppliers"&&catalogEnabled&&!commercial)return null;
-      const key=(["products","suppliers"].includes(entry)&&!catalogEnabled)||(entry==="rfqs"&&(!rfqEnabled||!commercial))?null:entry;
+      const key=(["products","suppliers"].includes(entry)&&!catalogEnabled)||(entry==="rfqs"&&(!rfqEnabled||!commercial))||(["team-directory","team-workload"].includes(entry)&&!teamEnabled)?null:entry;
       const current=active===key;
       if(!key)return h("span",{key:label,className:"pl-nav-item pl-nav-unavailable","aria-disabled":"true",title:"Native integration pending"},h(Icon,{name:icon}),label);
       return h("button",{key:label,type:"button",className:"pl-nav-item","aria-current":current?"page":undefined,onClick:()=>onNavigate(key)},h(Icon,{name:icon}),label);
