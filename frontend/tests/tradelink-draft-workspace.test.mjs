@@ -15,6 +15,7 @@ import {
  initialTradeLinkDraftListFilters,normalizeTradeLinkDraftListFilters,
  filterTradeLinkDraftAuthorizedRows,updateTradeLinkDraftListUI,
  mergeTradeLinkDocumentSelection,mergeTradeLinkCreatedAndAssignedRows,
+ tradeLinkUpdatedDateMatches,
  renderTradeLinkDocumentRepository,renderTradeLinkSavedDocumentPreview,
  renderTradeLinkDraftWorkspace,
  TradeLinkDraftWorkspace,tradeLinkDraftReady
@@ -1312,4 +1313,11 @@ test('CP-TL-OPT-01 cursor correction uses supported PostgreSQL JSONB key enumera
  assert.match(migration,/jsonb_object_keys/);
  assert.doesNotMatch(migration,/pg_catalog\.jsonb_object_length\s*\(/);
  assert.match(migration,/CREATE OR REPLACE FUNCTION private\.tl03_documents_query/);
+});
+
+test('TradeLink response-local updated-date filtering uses the Manila calendar day',()=>{
+ const timestamp='2026-12-09T16:00:00.000Z';
+ assert.equal(tradeLinkUpdatedDateMatches(timestamp,'2026-12-10','2026-12-10'),true);
+ assert.equal(tradeLinkUpdatedDateMatches(timestamp,'2026-12-09','2026-12-09'),false);
+ assert.equal(tradeLinkUpdatedDateMatches('invalid','2026-12-10','2026-12-10'),false);
 });
