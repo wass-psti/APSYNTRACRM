@@ -1,0 +1,111 @@
+import { useLayoutEffect } from "react";
+import type { FuelTrackTab, FuelTrackReactScreen } from "./types";
+import "./styles.css";
+
+type Props = {
+  screen: FuelTrackReactScreen;
+  onReady?: () => void;
+};
+
+function PreflightStatus({ screen }: { screen: FuelTrackReactScreen }) {
+  if (screen.preflightBusy) {
+    return <span role="status">Checking signed RPC access…</span>;
+  }
+
+  if (screen.preflight?.status === "READ_ONLY_PREFLIGHT_PASS") {
+    const checks = Array.isArray(screen.preflight.checks)
+      ? screen.preflight.checks.join(", ")
+      : "";
+    return (
+      <span role="status">
+        Signed read checks passed · {screen.preflight.role || "Verified role"}
+        {checks ? " · " + checks : ""}
+      </span>
+    );
+  }
+
+  if (screen.preflight?.status === "PREFLIGHT_BLOCKED") {
+    return (
+      <span role="alert">
+        Signed read checks blocked: {screen.preflight.message || "The signed read could not be completed."}
+      </span>
+    );
+  }
+
+  return null;
+}
+
+function FuelTrackNavigation({ tabs }: { tabs: FuelTrackTab[] }) {
+  return (
+    <nav className="ft3-app-tabs" aria-label="FuelTrack application sections">
+      {tabs.map((tab) => (
+        <a
+          key={tab.key}
+          className={tab.active ? "ft3-app-tab is-active" : "ft3-app-tab"}
+          href={tab.href}
+          aria-current={tab.active ? "page" : undefined}
+        >
+          <span aria-hidden="true">{tab.icon}</span>
+          {tab.label}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+/**
+ * React owns the FuelTrack application shell and section navigation.
+ * Existing page renderers remain a temporary compatibility bridge; their
+ * escaped markup and delegated CRM actions are preserved during migration.
+ */
+export function FuelTrackApp({ screen, onReady }: Props) {
+  useLayoutEffect(() => {
+    onReady?.();
+  }, [onReady]);
+
+  if (!screen.available) {
+    return (
+      <div className="ft3-react-host" data-fueltrack-react-root="">
+        <div dangerouslySetInnerHTML={{ __html: screen.contentHtml }} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="ft3-react-host" data-fueltrack-react-root="">
+      <section className="ft3-app ft3-react-app" aria-label="FuelTrack+ v3 application">
+        <header className="ft3-app-header">
+          <div className="ft3-app-brand">
+            <span className="ft3-app-logo" aria-hidden="true">◈</span>
+            <div>
+              <strong>FuelTrack+</strong>
+              <small>Fuel Control · APSYNTRA CRM</small>
+            </div>
+          </div>
+          <div className="ft3-app-identity">
+            <span>{screen.actorName}</span>
+            <span className="ft3-app-mode" role="status">{screen.modeLabel}</span>
+          </div>
+        </header>
+
+        <div className="ft3-preflight">
+          <button
+            type="button"
+            data-action="ft3-signed-preflight"
+            disabled={screen.preflightBusy || screen.backendBusy}
+          >
+            Verify signed FuelTrack access (read-only)
+          </button>
+          <PreflightStatus screen={screen} />
+        </div>
+
+        <FuelTrackNavigation tabs={screen.tabs} />
+
+        <div
+          className="ft3-app-body"
+          dangerouslySetInnerHTML={{ __html: screen.contentHtml }}
+        />
+      </section>
+    </div>
+  );
+}
