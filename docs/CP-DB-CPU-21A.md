@@ -83,9 +83,18 @@ Additional observations:
 - The current API Gateway dashboard view showed 7,631 requests and 64 response errors. Sixty-two were HTTP 403 responses from `project_leads_context_v1`; two were HTTP 404 responses. No 5xx responses were shown.
 - Auth showed 442 requests in its selected 60-minute view and no response errors.
 - Realtime showed 99 successful WebSocket upgrade requests in its selected 60-minute view, 25 broadcast events, and no API Gateway response errors.
-- The two TimeTracker cron jobs each recorded 2,878 successful executions in the last 24 hours, with no failed executions in the returned summary:
-  - `tt-auto-clockout-processor`: average job runtime 102.82 ms, maximum 718.21 ms.
-  - `tt-auto-clockout-reconcile`: average job runtime 197.12 ms, maximum 946.40 ms.
+- All six monitored 30-second jobs each recorded 2,878 successful executions in the last 24 hours, with zero failures or cancellations:
+  
+  | Job | p50 runtime | p95 runtime | p99 runtime | Maximum |
+  |---|---:|---:|---:|---:|
+  | `fm1-sla-deadline-processor` | 6.59 ms | 16.59 ms | 20.99 ms | 35.30 ms |
+  | `fm1-notification-outbox-processor` | 5.49 ms | 16.35 ms | 20.53 ms | 39.31 ms |
+  | `fm1-sla-approaching-warning-processor` | 9.29 ms | 24.97 ms | 33.03 ms | 92.37 ms |
+  | `tt-ojt-auto-clockout-9h` | 3.85 ms | 11.49 ms | 18.69 ms | 39.09 ms |
+  | `tt-auto-clockout-processor` | 68.13 ms | 252.76 ms | 297.21 ms | 718.21 ms |
+  | `tt-auto-clockout-reconcile` | 84.36 ms | 566.61 ms | 671.37 ms | 946.40 ms |
+
+  The two TimeTracker jobs are the most expensive recurring jobs in this set. These are cron job elapsed runtimes, not direct CPU measurements. Both schedules remain unchanged.
 
 The database currently has `pg_stat_statements` 1.11 with `pg_stat_statements.track = top`. `track_functions = none`, `track_io_timing = off`, and `pg_stat_kcache` is not installed. Therefore, direct CPU attribution to each individual PostgreSQL query, API, Auth, Realtime or background function is not available from the installed telemetry. Workload volumes, statement execution costs, job runtimes and service response metrics are available and recorded above.
 
