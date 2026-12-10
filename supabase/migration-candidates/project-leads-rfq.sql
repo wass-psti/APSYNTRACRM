@@ -7,7 +7,7 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $pl$
  'lead',jsonb_build_object('id',l.id,'name',l.name,'leadNo',l."leadNo",'version',l.version),
  'supplier',jsonb_build_object('id',s.id,'name',s.name,'status',s.status),
  'lineCount',(SELECT count(*) FROM project_leads.rfq_lines x WHERE x."rfqId"=r.id AND x."archivedAt" IS NULL),
- 'overdue',r.status='SENT' AND r."replyDueDate"<current_date
+ 'overdue',coalesce(r.status='SENT' AND r."replyDueDate"<current_date,false)
  )||CASE WHEN detail THEN jsonb_build_object(
  'lines',(SELECT coalesce(jsonb_agg((to_jsonb(x)-'quantity'-'quotedPrice')||jsonb_build_object('quantity',trim_scale(x.quantity)::text,'quotedPrice',trim_scale(x."quotedPrice")::text) ORDER BY x."createdAt",x.id),'[]') FROM project_leads.rfq_lines x WHERE x."rfqId"=r.id AND x."archivedAt" IS NULL),
  'sourceVersions',coalesce((SELECT a.diff->'sourceVersions' FROM project_leads.audit_logs a WHERE a."entityType"='rfq' AND a."entityId"=r.id AND a.action='rfq.draft.saved' AND a."archivedAt" IS NULL ORDER BY (a.diff->>'rfqVersion')::integer DESC NULLS LAST,a."createdAt" DESC,a.id DESC LIMIT 1),'{}'),
@@ -91,7 +91,7 @@ BEGIN
    SELECT gen_random_uuid(),rfq_id,b.id,b.description,b.quantity,u.code,b.note,actor_id,actor_id,stamp,stamp
    FROM project_leads.boq_lines b JOIN project_leads.units u ON u.id=b."unitId" WHERE b.id=ANY(line_ids) ORDER BY b.position,b.id;
    INSERT INTO project_leads.audit_logs(id,"actorId",action,"entityType","entityId",diff,"createdAt","updatedAt")
-   VALUES(gen_random_uuid(),actor_id,'rfq.draft.saved','rfq',rfq_id,jsonb_build_object('rfqVersion',CASE WHEN op='create' THEN 1 ELSE expected+1 END,'leadVersion',lead_version,'supplierId',supplier_id,'sourceVersions',source_versions),stamp,stamp);
+   VALUES(gen_random_uuid(),actor_id,'rfq.draft.saved','rfq',rfq_id,jsonb_build_object('rfqVersion',CASE WHEN op='create' THEN 1 ELSE expected+1 END,'leadVersion',lead_version,'supplierId',supplier_id,'sourceVersions',source_versions,'replyDueDate',due,'currencyRequestedCode',currency,'notes',notes),stamp,stamp);
    created_ids:=array_append(created_ids,rfq_id);
   END LOOP;
   IF op='create' THEN

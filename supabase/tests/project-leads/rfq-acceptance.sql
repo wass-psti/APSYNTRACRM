@@ -4,17 +4,28 @@ CREATE TEMP TABLE rfq_baseline AS SELECT
  (SELECT jsonb_agg(to_jsonb(b) ORDER BY id) FROM project_leads.boq_lines b) AS boq,
  (SELECT jsonb_agg(to_jsonb(l) ORDER BY id) FROM project_leads.leads l) AS leads,
  (SELECT jsonb_agg(to_jsonb(a) ORDER BY id) FROM project_leads.audit_logs a) AS audits;
+-- Force a failure after the first supplier has been inserted, only in this rolled-back fixture.
+CREATE FUNCTION pg_temp.rfq_fixture_fail() RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+ IF EXISTS(SELECT 1 FROM project_leads.rfqs r JOIN project_leads.suppliers s ON s.id=r."supplierId" WHERE r.id=NEW."rfqId" AND r.notes='fixture rollback' AND s.name='RFQ fixture B') THEN RAISE EXCEPTION 'Injected second supplier failure' USING ERRCODE='23514';END IF;
+ RETURN NEW;
+END $;
+CREATE TRIGGER rfq_fixture_fail BEFORE INSERT ON project_leads.rfq_lines FOR EACH ROW EXECUTE FUNCTION pg_temp.rfq_fixture_fail();
 SET LOCAL ROLE authenticated;
 SELECT set_config('fixture.workspace','00000000-0000-4000-8000-000000000001',true),set_config('fixture.session','active',true),set_config('fixture.uid','30000000-0000-4000-8000-000000000001',true);
 DO $pl$
 DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; k uuid:='87000000-0000-4000-8000-000000000002'; other uuid:='87000000-0000-4000-8000-000000000003';
- a uuid; b uuid; first_id uuid; second_id uuid; req uuid:=gen_random_uuid(); p jsonb; original jsonb;
+ a uuid; b uuid; first_id uuid; second_id uuid; third_id uuid; req uuid:=gen_random_uuid(); fail_req uuid:=gen_random_uuid(); p jsonb; original jsonb;
  line_a uuid:='87100000-0000-4000-8000-000000000001';line_b uuid:='87100000-0000-4000-8000-000000000004'; archived uuid:='87100000-0000-4000-8000-000000000006';
 BEGIN
  a:=(public.project_leads_catalog_write_v1(w,'supplier.create',p_fields=>'{"name":"RFQ fixture A","brands":[]}')->'record'->>'id')::uuid;
  b:=(public.project_leads_catalog_write_v1(w,'supplier.create',p_fields=>'{"name":"RFQ fixture B","brands":[]}')->'record'->>'id')::uuid;
  IF public.project_leads_rfq_v1(w,p_lead_id=>k)->>'count'<>'0' THEN RAISE EXCEPTION 'RFQ fixture not empty';END IF;
- p:=public.project_leads_rfq_write_v1(w,'create',k,1,p_supplier_ids=>ARRAY[a,b],p_line_ids=>ARRAY[line_a,line_b],p_reply_due_date=>current_date+3,p_currency=>'php',p_request_id=>req);
+ BEGIN PERFORM public.project_leads_rfq_write_v1(w,'create',k,1,p_supplier_ids=>ARRAY[a,b],p_line_ids=>ARRAY[line_a],p_notes=>'fixture rollback',p_request_id=>fail_req);RAISE EXCEPTION 'Injected failure not raised';EXCEPTION WHEN check_violation THEN NULL;END;
+ IF public.project_leads_rfq_v1(w,p_lead_id=>k)->>'count'<>'0' THEN RAISE EXCEPTION 'Mid-batch failure left partial RFQ';END IF;
+ -- Reuse the failed request identity; success proves its audit reservation rolled back too.
+ p:=public.project_leads_rfq_write_v1(w,'create',k,1,p_supplier_ids=>ARRAY[a,b],p_line_ids=>ARRAY[line_a,line_b],p_reply_due_date=>current_date+3,p_currency=>'php',p_request_id=>fail_req);
+ req:=fail_req;
  IF jsonb_array_length(p->'records')<>2 THEN RAISE EXCEPTION 'Batch creation failed';END IF;
  first_id:=(p->'records'->0->>'id')::uuid;second_id:=(p->'records'->1->>'id')::uuid;
  original:=p->'records'->0;
@@ -40,6 +51,10 @@ BEGIN
  p:=public.project_leads_rfq_write_v1(w,'cancel',k,p_id=>second_id,p_expected_version=>1);
  IF p->'records'->0->>'status'<>'CANCELLED' OR p->'records'->0->>'lineCount'<>'2' THEN RAISE EXCEPTION 'Draft cancellation failed';END IF;
  BEGIN PERFORM public.project_leads_rfq_write_v1(w,'cancel',k,p_id=>second_id,p_expected_version=>2);RAISE EXCEPTION 'Repeated cancellation accepted';EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;END;
+ p:=public.project_leads_rfq_write_v1(w,'create',k,1,p_supplier_ids=>ARRAY[a],p_line_ids=>ARRAY[line_a],p_request_id=>gen_random_uuid());
+ third_id:=(p->'records'->0->>'id')::uuid;
+ BEGIN PERFORM public.project_leads_rfq_write_v1(w,'issue',k,p_id=>third_id,p_expected_version=>1);RAISE EXCEPTION 'Issuance without due date accepted';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ IF public.project_leads_rfq_v1(w,p_id=>third_id)->'record'->>'version'<>'1' THEN RAISE EXCEPTION 'Rejected issuance changed record';END IF;
 END $pl$;
 RESET ROLE;
 DO $pl$
