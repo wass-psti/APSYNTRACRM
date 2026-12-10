@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {chromium} from 'playwright';
 import {FUELTRACK_V3_ID,renderFuelTrackV3Application,fuelTrackHref,fuelTrackV3ApplicationView} from '../frontend/fueltrack-v3-application.js';
-import {modelFuelTrackSignedRequests} from '../frontend/fueltrack-v3-signed-views.js';
 const workspaceId='11111111-1111-4111-8111-111111111111';
 const requestId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const detail={board:{id:FUELTRACK_V3_ID,workspace_id:workspaceId,name:'FuelTrack+ v3',status:'active',description:'[APSYNTRA:MODULE:fueltrack:v1] Native'},items:[],columns:[],values:[]};
@@ -222,29 +221,14 @@ try {
   ['lightfuels',/LightFuels/],
   ['activity',/Activity/]
  ]){
-  const reactScreenBase=fuelTrackV3ApplicationView({
+  const reactScreen=fuelTrackV3ApplicationView({
    detail,section,actorName:'Browser Acceptance',
    backend:{snapshot:section==='approvals'?approvalSnapshot:snapshot,analytics}
   });
-  let reactScreen=reactScreenBase;
-  if(section==='requests'){
-   reactScreen={
-    ...reactScreenBase,
-    signedRequestsModel:modelFuelTrackSignedRequests(reactScreenBase.signedSnapshot,{})
-   };
+  if(section==='requests')
    assert.ok(reactScreen.signedRequestsModel,'Requests React screen includes the verified signed request projection');
-  }else if(section==='new-request'){
-   reactScreen={
-    ...reactScreenBase,
-    newRequestModel:{
-     enabled:!!reactScreenBase.signedSnapshot,
-     busy:false,
-     message:'',
-     receiptHref:reactScreenBase.signedSnapshot?.role==='Admin'?fuelTrackHref('lightfuels'):null
-    }
-   };
-   assert.equal(reactScreen.newRequestModel.enabled,true,'New Request React screen uses the verified signed snapshot');
-  }
+  if(section==='new-request')
+   assert.equal(reactScreen.newRequestModel?.enabled,true,'New Request React screen uses the verified signed snapshot');
   await page.evaluate(screen=>window.__fuelTrackReactMount.update({screen}),reactScreen);
   await page.waitForFunction(href=>
    document.querySelector('.ft3-app-tab[aria-current="page"]')?.getAttribute('href')===href,
