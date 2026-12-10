@@ -137,12 +137,12 @@ try{
   await toggle.waitFor();
   assert.equal(await toggle.isEnabled(),index!==3);
   if(index===2){
-   await toggle.check();await checklist.getByText("Checklist saved.",{exact:true}).waitFor();
+   await toggle.click();await checklist.getByText("Checklist saved.",{exact:true}).waitFor();
    await page.waitForFunction(()=>document.querySelector('input[aria-label="Complete ACT-01 planned"]')?.checked===true);
    const completed=await progressRow(sales);assert.equal(completed.status,"DONE");assert.ok(completed.completedAt);
    await checklist.getByRole("button",{name:"Refresh Checklist"}).click();
    await toggle.waitFor();assert.equal(await toggle.isChecked(),true);
-   await toggle.uncheck();await checklist.getByText("Checklist saved.",{exact:true}).waitFor();
+   await toggle.click();await checklist.getByText("Checklist saved.",{exact:true}).waitFor();
    await page.waitForFunction(()=>document.querySelector('input[aria-label="Complete ACT-01 planned"]')?.checked===false);
    const reopened=await progressRow(admin);assert.equal(reopened.status,"OPEN");assert.equal(reopened.completedAt,null);
    const stale=await progressWrite(sales,completed.version,"DONE");assert.equal(stale.status,409);
