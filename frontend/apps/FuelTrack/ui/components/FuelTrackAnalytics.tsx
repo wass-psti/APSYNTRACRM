@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type {
   FuelTrackBoardAnalyticsModel,
   FuelTrackSignedAnalyticsDaily,
@@ -73,7 +74,7 @@ function AnalyticsPanel({
 }: {
   title: string;
   subtitle: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <section className="ft3-panel ft3-analytics-panel">
@@ -387,7 +388,7 @@ function BoardAnalyticsDetail({
   };
 
   const detail = details[view] || details["fuel-price"];
-  let content: React.ReactNode;
+  let content: ReactNode;
 
   if (view === "fuel-price") {
     content = (
@@ -458,13 +459,11 @@ function BoardAnalytics({ model, view, metric }: {
         </div>
       </header>
 
-      <div className="ft3-analytics-range" aria-label="Date filters">
-        <BoardRangeControls
-          range={model.range}
-          view={selectedView}
-          metric={chosenMetric}
-        />
-      </div>
+      <BoardRangeControls
+        range={model.range}
+        view={selectedView}
+        metric={chosenMetric}
+      />
 
       {model.undatedExcluded > 0 ? (
         <p className="ft3-analytics-footnote">
@@ -479,9 +478,7 @@ function BoardAnalytics({ model, view, metric }: {
         FuelTrack domain records.
       </p>
 
-      <div className="ft3-analytics-metric-filter" aria-label="Trend metric">
-        <MetricControls metric={chosenMetric} view={selectedView} range={model.range} />
-      </div>
+      <MetricControls metric={chosenMetric} view={selectedView} range={model.range} />
 
       <div className="ft3-analytics-overview">
         <div className="ft3-metric-grid ft3-analytics-summary">
@@ -812,7 +809,7 @@ function SignedAnalyticsDetail({
       description: "Verified odometer readings and vehicle-level mileage are not included in the current signed analytics response. No distance or km/L values are inferred.",
     },
   };
-  const detail = details[model.chosen];
+  const detail = details[model.chosen] || details["fuel-price"];
 
   return (
     <AnalyticsPanel title={detail.title} subtitle="Data availability">
@@ -970,14 +967,12 @@ export function FuelTrackAnalytics({
   signedModel,
   snapshot,
   view,
-  range,
   metric,
 }: {
   boardModel: FuelTrackBoardAnalyticsModel | null;
   signedModel: FuelTrackSignedAnalyticsModel | null;
   snapshot: FuelTrackSignedSnapshot | null;
   view: string;
-  range: string;
   metric: string;
 }) {
   if (snapshot) {
