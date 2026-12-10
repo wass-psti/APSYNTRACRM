@@ -16,6 +16,7 @@
     function markup({
       documentType = "quotation",
       clientName = "Client A",
+      customerAddress = "Test address",
       lineDescription = "Test item",
       remarks = "Test note",
       terms = "Test terms",
@@ -63,6 +64,9 @@
                       <input name="customerContact" value="Contact A">
                     </label>
                   </div>
+                  ${documentType === "quotation"
+                    ? '<label class="tl-draft-field"><span>Client Address</span><textarea name="customerAddress">' + customerAddress + '</textarea></label>'
+                    : ''}
                 </section>
                 <fieldset id="tl-section-items" class="tl-draft-lines tl-reference-items">
                   <legend>Items</legend>
