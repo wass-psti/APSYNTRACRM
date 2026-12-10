@@ -2,7 +2,6 @@ import { OrderIntakeOperationalClient } from "./order-intake-operational-client.
 import { orderIntakeHref } from "./order-intake-route.js";
 import { createIntracomRepository } from "./apps/Intracom/native-repository.js";
 import { Fm1ApiClient } from "./fm1/api-client.js";
-import { markChatroomRead } from "./apps/Chatroom/ui/messaging-service.ts";
 import { WORK_MANAGEMENT_WORKSPACE_ID, isWorkspaceId } from "./workspace-identity.js";
 
 const object = (value) =>
@@ -349,12 +348,20 @@ export function createNotificationSources({
           !Number.isSafeInteger(sequence) || sequence < 1) {
         throw new Error("Chatroom read-state reference is invalid.");
       }
-      receipt = await markChatroomRead(
-        api,
-        workspaceId,
-        conversationId,
-        sequence,
-      );
+      const chatroomReceipt = await api.rpc("chatroom_mark_read_v1", {
+        p_workspace_id: workspaceId,
+        p_conversation_id: conversationId,
+        p_sequence: sequence,
+      });
+      if (!object(chatroomReceipt) || chatroomReceipt.conversationId !== conversationId) {
+        throw new Error("Chatroom receipt thread mismatch.");
+      }
+      const delivered = count(chatroomReceipt.lastDeliveredSequence);
+      const read = count(chatroomReceipt.lastReadSequence);
+      if (read > delivered || read < sequence) {
+        throw new Error("Invalid Chatroom receipt.");
+      }
+      receipt = read;
     } else if (item.source === "fm1") {
       receipt = await fm1.markNotificationRead(workspaceId, item.sourceId);
     } else if (item.source === "timetracker") {
