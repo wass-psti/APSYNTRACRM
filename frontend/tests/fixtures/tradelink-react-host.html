@@ -16,6 +16,9 @@
     function markup({
       documentType = "quotation",
       clientName = "Client A",
+      lineDescription = "Test item",
+      remarks = "Test note",
+      terms = "Test terms",
       status = "Initial preview",
       includeUnsafeMarkup = false
     } = {}) {
@@ -67,7 +70,7 @@
                     <div class="tl-reference-line-item" data-tradelink-line-item>
                       <label class="tl-draft-field">
                         <span>Item description</span>
-                        <textarea name="lineDescription">Test item</textarea>
+                        <textarea name="lineDescription">${lineDescription}</textarea>
                       </label>
                       <input type="hidden" name="lineKind" value="item">
                       <input type="hidden" name="lineId" value="line-test-1">
@@ -81,11 +84,11 @@
                 </section>
                 <section id="tl-section-notes" class="tl-reference-form-section tl-reference-terms">
                   <h4>Additional Notes</h4>
-                  <textarea name="remarks">Test note</textarea>
+                  <textarea name="remarks">${remarks}</textarea>
                 </section>
                 <details id="tl-section-terms" class="tl-reference-official-terms">
                   <summary>Terms and Conditions</summary>
-                  <textarea name="terms">Test terms</textarea>
+                  <textarea name="terms">${terms}</textarea>
                 </details>
                 <section id="tl-section-approval" class="tl-reference-approval">
                   <h4>Verification and Approval</h4>
