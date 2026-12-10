@@ -1,0 +1,35 @@
+name: CP-CRM Notifications 01A — Aggregation contracts
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "frontend/notification-inbox.js"
+      - "frontend/tests/notification-inbox.test.mjs"
+      - ".github/workflows/cp-crm-notifications-01a-aggregation.yml"
+  push:
+    branches:
+      - cp-crm-notifications-01a-aggregation-20261210
+    paths:
+      - "frontend/notification-inbox.js"
+      - "frontend/tests/notification-inbox.test.mjs"
+      - ".github/workflows/cp-crm-notifications-01a-aggregation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  aggregation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check aggregation module syntax
+        run: node --check frontend/notification-inbox.js
+      - name: Test aggregation, deduplication and filters
+        run: node --test frontend/tests/notification-inbox.test.mjs
