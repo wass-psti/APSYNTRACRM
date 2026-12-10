@@ -56,7 +56,7 @@ language sql stable security definer set search_path=''
 as $$
   select m.workspace_id
   from public.workspace_members m
-  where m.user_id=u and m.active
+  where m.user_id=u and u=auth.uid() and m.active
   limit 1
 $$;
 
@@ -70,7 +70,14 @@ create or replace function public.intracom_realtime_topic_access(p_topic text)
 returns boolean
 language sql stable security definer set search_path=''
 as $$
-  select p_topic is not distinct from ('chatroom:user:' || auth.uid()::text)
+  select
+    p_topic is not distinct from ('chatroom:user:' || auth.uid()::text)
+    and private.wm_board_config_session_active()
+    and exists (
+      select 1
+      from public.workspace_members m
+      where m.user_id=auth.uid() and m.active
+    )
 $$;
 
 drop policy if exists intracom_realtime_receive on realtime.messages;

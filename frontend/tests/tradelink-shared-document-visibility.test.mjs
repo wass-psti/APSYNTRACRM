@@ -223,3 +223,19 @@ test('TradeLink document menu correction is delivered through versioned applicat
  assert.ok(ui.includes('tradelink-application.js?v='+selection));
  assert.ok(application.includes('tradelink-draft-workspace.js?v='+selection));
 });
+
+test('shared reconciliation and deep links use shared read without altering paged rows',()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const start=app.indexOf('async function openSharedTradeLinkDocument(');
+ const end=app.indexOf('/** Read the exact Board-linked',start);
+ assert.ok(start>0&&end>start);
+ const helper=app.slice(start,end);
+ assert.match(helper,/state\.tradeLinkDraft\.sharedVisibility!==true/);
+ assert.match(helper,/tradeLinkDraftWorkspace\.read\(documentId\)/);
+ assert.match(helper,/tradeLinkDraftWorkspace\.searchPage\(/);
+ assert.match(helper,/if\(match\)return openTradeLinkDocument\(documentId,null,match\)/);
+ assert.doesNotMatch(helper,/createdByActor|assignedStage|state\.tradeLinkDraft\.rows\s*=/);
+ assert.match(app,/await openSharedTradeLinkDocument\(selectedDocument\)/);
+ assert.match(app,/await openSharedTradeLinkDocument\(pending\.recordId\)/);
+ assert.doesNotMatch(app,/openTradeLinkAssignedDocument\(selectedDocument\)/);
+});

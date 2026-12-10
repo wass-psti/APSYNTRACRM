@@ -3180,6 +3180,13 @@
       "sha256": "b67cb42e39df26fc91887f88464934dcfffc2d3f8b3d7456a081a981f33bcd20"
     },
     {
+      "version": "20261210041500",
+      "name": "cp_tl_shared_visibility_02",
+      "file": "20261210041500_cp_tl_shared_visibility_02.sql",
+      "bytes": 7613,
+      "sha256": "27b78779b19fe1b252e68423f03043ad967d89a20f7534b76dbabf7f5c53bb6e"
+    },
+    {
       "version": "20261210075059",
       "name": "cp_wt_cert_01a_task_management",
       "file": "20261210075059_cp_wt_cert_01a_task_management.sql",

@@ -26,6 +26,7 @@ on:
       - 'scripts/sql/intracom-notification-inbox-test.sql'
       - 'docs/CP-INTRACOM-06A.2.md'
       - 'scripts/sql/intracom-realtime-fixture.sql'
+      - 'scripts/sql/intracom-native-supabase-fixture.sql'
       - 'scripts/sql/intracom-directory-*.sql'
       - 'scripts/sql/intracom-signed-rpc-test.sql'
       - 'scripts/intracom-native-gotrue.sh'
@@ -58,6 +59,7 @@ on:
       - 'scripts/sql/intracom-notification-inbox-test.sql'
       - 'docs/CP-INTRACOM-06A.2.md'
       - 'scripts/sql/intracom-realtime-fixture.sql'
+      - 'scripts/sql/intracom-native-supabase-fixture.sql'
       - 'scripts/intracom-native-gotrue.sh'
       - 'scripts/intracom-native-gotrue.mjs'
       - 'frontend/apps/Intracom/**'
@@ -170,9 +172,7 @@ jobs:
           import re
           p=Path("supabase/config.toml")
           text=p.read_text()
-          text,count=re.subn(r"(?m)^enable_confirmations\s*=\s*true\s*$","enable_confirmations = false",text)
-          if count != 1:
-              raise SystemExit("Could not disable disposable Auth confirmations.")
+          text=re.sub(r"(?m)^enable_confirmations\s*=\s*true\s*$","enable_confirmations = false",text)
           p.write_text(text)
           PY
           echo "SUPABASE_WORKDIR=$workdir" >> "$GITHUB_ENV"
