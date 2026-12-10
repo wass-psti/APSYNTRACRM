@@ -2756,7 +2756,14 @@ try {
     "1",
     "A session error must not clear an unresolved command receipt.",
   );
+  await p
+    .locator(".ic-portal__notice")
+    .filter({
+      hasText: "A previous submission could not be confirmed. Select Refresh to retry before starting another command.",
+    })
+    .waitFor();
   await p.getByRole("button", { name: "New Thread", exact: true }).click();
+  await p.getByLabel("Title", { exact: true }).waitFor();
   await p
     .getByLabel("Title", { exact: true })
     .fill("Blocked while receipt session invalid");
@@ -2788,6 +2795,7 @@ try {
       ) === null,
     { workspaceId: w, userId: sales.id, requestId: pendingReceiptId },
   );
+  await p.getByLabel("Title", { exact: true }).waitFor();
   await p
     .getByLabel("Title", { exact: true })
     .fill("Receipt recovery resumes commands");
