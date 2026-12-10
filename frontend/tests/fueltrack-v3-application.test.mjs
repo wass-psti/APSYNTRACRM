@@ -134,7 +134,8 @@ test('FuelTrack opens from its standalone route while preserving its existing Bo
  assert.match(app,/if\(parts\[0\]==='fueltrack'\)/);
  assert.match(app,/db\.nativeApplicationBoardContext\('fueltrack-plus'\)/);
  assert.match(app,/loadBoard\(FUELTRACK_V3_ID,'fueltrack',null,null,fuelTrackContext\)/);
- assert.match(app,/renderFuelTrackV3Application\(\{detail:state\.board/);
+ assert.match(app,/fuelTrackV3ApplicationView\(options\)/);
+ assert.match(app,/fuelTrackReactMarkup=fuelTrackReactScreen\.fallbackHtml/);
  assert.match(app,/if\(parts\[1\]===FUELTRACK_V3_ID\)/);
  assert.doesNotMatch(app,/key:'fueltrack',href:/);
  assert.match(app,/boardGrid\(state\.board/);
