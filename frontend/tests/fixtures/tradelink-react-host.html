@@ -113,6 +113,20 @@
     window.__tlBuildMarkup = markup;
     window.__tlUnsafe = false;
     window.__tlActionCount = 0;
+    window.__tlDelegatedEvents = {
+      input: 0,
+      change: 0,
+      submit: 0,
+      dragstart: 0,
+      dragover: 0,
+      drop: 0
+    };
+    for (const eventType of Object.keys(window.__tlDelegatedEvents)) {
+      container.addEventListener(eventType, event => {
+        if (event.target !== container) window.__tlDelegatedEvents[eventType] += 1;
+      });
+    }
+    container.addEventListener("submit", event => event.preventDefault());
     container.addEventListener("click", event => {
       if (event.target.closest('[data-action="tradelink-draft-submit"]')) {
         window.__tlActionCount += 1;
