@@ -1,0 +1,232 @@
+import { createNotificationSources } from "./notification-sources.js";
+import { aggregateNotificationSources } from "./notification-inbox.js";
+
+function emit(target, name, detail) {
+  const EventType = target.CustomEvent || globalThis.CustomEvent;
+  let event;
+  if (typeof EventType === "function") {
+    event = new EventType(name, { detail });
+  } else {
+    event = new Event(name);
+    Object.defineProperty(event, "detail", { value: detail });
+  }
+  target.dispatchEvent(event);
+}
+
+function validItem(item) {
+  return item !== null && typeof item === "object" &&
+    typeof item.id === "string" && typeof item.source === "string";
+}
+
+/**
+ * Connects the shared inbox to the current signed CRM session.
+ * Source reads and acknowledgements remain owned by their application APIs.
+ */
+export function startNotificationHost({
+  auth,
+  api,
+  getContext,
+  getTimeTrackerModel = () => null,
+  onOpen = () => {},
+  eventTarget = globalThis.window,
+  createSources = createNotificationSources,
+  aggregate = aggregateNotificationSources,
+} = {}) {
+  if (!eventTarget?.addEventListener || !eventTarget?.dispatchEvent ||
+      typeof getContext !== "function" || typeof createSources !== "function" ||
+      typeof aggregate !== "function") {
+    throw new TypeError("A signed notification host context and event target are required.");
+  }
+
+  let scopeKey = "";
+  let sourceClient = null;
+  let snapshot = null;
+  let generation = 0;
+  let inFlight = null;
+  let refreshQueued = false;
+  let disposed = false;
+
+  function currentScope() {
+    const context = getContext();
+    if (!auth?.isSignedIn || !auth.userId ||
+        !context || context.user_id !== auth.userId ||
+        !context.workspace_id || context.workspaceTransitionPending === true) {
+      return null;
+    }
+    return {
+      userId: auth.userId,
+      workspaceId: context.workspace_id,
+    };
+  }
+
+  function isCurrent(scope, expectedGeneration) {
+    const current = currentScope();
+    return !disposed && generation === expectedGeneration &&
+      current?.userId === scope.userId &&
+      current?.workspaceId === scope.workspaceId;
+  }
+
+  function reset({ notify = true } = {}) {
+    generation += 1;
+    scopeKey = "";
+    sourceClient = null;
+    snapshot = null;
+    refreshQueued = false;
+    if (notify) emit(eventTarget, "apsyntra:notifications:reset");
+  }
+
+  async function refresh() {
+    if (disposed) return null;
+
+    const scope = currentScope();
+    if (!scope) {
+      reset();
+      return null;
+    }
+
+    const nextScopeKey = scope.userId + "|" + scope.workspaceId;
+    if (nextScopeKey !== scopeKey) {
+      generation += 1;
+      scopeKey = nextScopeKey;
+      snapshot = null;
+      try {
+        sourceClient = createSources({
+          auth,
+          api,
+          workspaceId: scope.workspaceId,
+        });
+      } catch (error) {
+        scopeKey = "";
+        sourceClient = null;
+        emit(eventTarget, "apsyntra:notifications:error", {
+          message: error instanceof Error ? error.message : "Notification sources are unavailable.",
+        });
+        return null;
+      }
+    }
+
+    if (inFlight) {
+      refreshQueued = true;
+      return inFlight;
+    }
+
+    const expectedGeneration = generation;
+    const client = sourceClient;
+    const task = (async () => {
+      let timeTrackerModel = null;
+      try {
+        timeTrackerModel = await getTimeTrackerModel();
+      } catch {
+        // TimeTracker failures do not suppress the other notification sources.
+      }
+
+      if (!isCurrent(scope, expectedGeneration)) return null;
+      const loaded = await client.loadAll({ timeTrackerModel });
+      if (!isCurrent(scope, expectedGeneration)) return null;
+
+      snapshot = aggregate(loaded);
+      emit(eventTarget, "apsyntra:notifications:update", snapshot);
+      return snapshot;
+    })();
+
+    inFlight = task;
+    try {
+      return await task;
+    } catch (error) {
+      if (isCurrent(scope, expectedGeneration)) {
+        emit(eventTarget, "apsyntra:notifications:error", {
+          message: error instanceof Error ? error.message : "Unable to refresh notifications.",
+        });
+      }
+      return null;
+    } finally {
+      if (inFlight === task) inFlight = null;
+      if (refreshQueued && !disposed) {
+        refreshQueued = false;
+        void refresh();
+      }
+    }
+  }
+
+  async function markRead(item) {
+    if (!validItem(item) || !snapshot || disposed) return false;
+    const scope = currentScope();
+    if (!scope || scopeKey !== scope.userId + "|" + scope.workspaceId ||
+        !sourceClient) return false;
+
+    const existing = snapshot.items.find((row) => row.id === item.id);
+    if (!existing || !existing.isUnread || existing.requiresAction) return false;
+
+    const expectedGeneration = generation;
+    try {
+      await sourceClient.markRead(existing);
+      if (isCurrent(scope, expectedGeneration)) await refresh();
+      return true;
+    } catch (error) {
+      if (isCurrent(scope, expectedGeneration)) {
+        emit(eventTarget, "apsyntra:notifications:error", {
+          message: error instanceof Error ? error.message : "Unable to update notification read state.",
+        });
+      }
+      return false;
+    }
+  }
+
+  function handleRefresh() {
+    void refresh();
+  }
+
+  function handleMarkRead(event) {
+    void markRead(event.detail);
+  }
+
+  function handleOpen(event) {
+    if (!validItem(event.detail)) return;
+    try {
+      onOpen(event.detail);
+    } catch (error) {
+      emit(eventTarget, "apsyntra:notifications:error", {
+        message: error instanceof Error ? error.message : "Unable to open notification.",
+      });
+    }
+  }
+
+  function handleReset() {
+    reset({ notify: false });
+  }
+
+  function handleVisibility() {
+    if (!eventTarget.document || eventTarget.document.visibilityState !== "hidden") {
+      void refresh();
+    }
+  }
+
+  eventTarget.addEventListener("apsyntra:notifications:refresh", handleRefresh);
+  eventTarget.addEventListener("apsyntra:notifications:refresh-data", handleRefresh);
+  eventTarget.addEventListener("apsyntra:notifications:mark-read", handleMarkRead);
+  eventTarget.addEventListener("apsyntra:notifications:open", handleOpen);
+  eventTarget.addEventListener("apsyntra:notifications:reset", handleReset);
+  eventTarget.addEventListener("focus", handleVisibility);
+  eventTarget.document?.addEventListener("visibilitychange", handleVisibility);
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    eventTarget.removeEventListener("apsyntra:notifications:refresh", handleRefresh);
+    eventTarget.removeEventListener("apsyntra:notifications:refresh-data", handleRefresh);
+    eventTarget.removeEventListener("apsyntra:notifications:mark-read", handleMarkRead);
+    eventTarget.removeEventListener("apsyntra:notifications:open", handleOpen);
+    eventTarget.removeEventListener("apsyntra:notifications:reset", handleReset);
+    eventTarget.removeEventListener("focus", handleVisibility);
+    eventTarget.document?.removeEventListener("visibilitychange", handleVisibility);
+    reset({ notify: false });
+  }
+
+  return Object.freeze({
+    refresh,
+    markRead,
+    reset,
+    dispose,
+    getSnapshot: () => snapshot,
+  });
+}
