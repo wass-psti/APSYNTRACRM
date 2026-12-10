@@ -1324,6 +1324,7 @@ try{
  assert.equal((await collabWrite(viewer,"post",null,null,{body:"viewer denied"})).status,403);
  for(const [i,{page,drawer,activity}] of collabPages.entries()){
   await drawer.getByRole("button",{name:"Activity",exact:true}).click();
+  await activity.getByRole("button",{name:"Refresh Activity",exact:true}).click();
   await activity.getByText(message+" revised",{exact:true}).waitFor();
   for(const width of [390,768,1440]){
    await page.setViewportSize({width,height:844});
