@@ -88,6 +88,12 @@ export function buildTimeTrackerAdminPatch(formData,{mode='single',record=null,r
     if(bulk||location!==record?.clockIn?.location||
       location!==(hasClockOut(record)?record.clockOut.location:record?.clockIn?.location))assign('location',location);
   }
+  // CP-TT-LOG-03: offsite note (HR / System Admin, one log at a time).
+  if(!bulk&&formData.has('workNote')){
+    const note=read('workNote');
+    if(note.length>500)throw Error('The offsite note can be up to 500 characters.');
+    if(note!==String(record?.clockIn?.workNote??'').trim())assign('workNote',note||null);
+  }
   const department=read('department');
   if(department){
     const currentDepartment=String(record?.clockIn?.department??'');
@@ -228,8 +234,14 @@ export function timeTrackerAdminEditorModel({editor,directory=[],departments=[]}
   return {bulk,record,currentEmployee,departmentNames,currentDepartment,departmentItems,departmentCatalogUnavailable,employeeItems,locationItems,status,durationMode,hours,reasonLabel,recordName,recordMeta};
 }
 
+/** CP-TT-LOG-03: offsite note correction; every change is listed in the log's Activity. */
+const workNoteField=record=>'<section class="tt-admin-field-section tt-admin-note-section"><h4>Offsite note</h4>'+
+  '<label class="tt-admin-field"><span>Work note shown on the log (leave empty to remove)</span>'+
+  '<textarea name="workNote" maxlength="500" rows="2" data-tt-admin-work-note>'+esc(String(record?.clockIn?.workNote??''))+'</textarea></label>'+
+  '<p>Only HR and System Admin can change this note. The previous note and who changed it appear in the log\'s Activity.</p></section>';
 export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[],busy=false,error='',timeOnly=false}={}){
   const allowLocation=Array.isArray(editor?.correctionFields)&&editor.correctionFields.includes('location');
+  const allowNote=Array.isArray(editor?.correctionFields)&&editor.correctionFields.includes('workNote');
   if(!editor)return '';
   const bulk=editor.mode==='bulk';
   const record=bulk?null:editor.records?.[0]||null;
@@ -257,6 +269,7 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[]
       '<section class="tt-admin-field-section"><h4>Correction note (optional)</h4>'+
        '<label class="tt-admin-field"><span>Additional context, if needed</span>'+
        '<textarea name="reason" maxlength="500" rows="3" placeholder="Optional explanation for this time correction"></textarea></label></section>'+
+      (allowNote?workNoteField(record):'')+
       '</div></fieldset><footer class="tt-admin-editor-actions"><span class="tt-admin-editor-footnote">Original timestamps and corrected values remain in the audit trail.</span><div>'+
        '<button type="button" class="secondary" data-action="tt-log-admin-cancel"'+(busy?' disabled':'')+'>Cancel</button>'+
        '<button type="submit" class="primary"'+(busy?' disabled':'')+'>Save time correction</button>'+
@@ -303,6 +316,7 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[]
       inputField('Working duration (HH:MM:SS)','durationHours',hours,{placeholder:'00:00:00'})+
       '</div><p>Automatic duration applies the existing Philippine Time unpaid-break policy. Manual duration is an explicit administrative override.</p></details>'+
       '<label class="tt-admin-field"><span>Reason for change <span class="tt-edit-record-optional">(optional)</span></span><textarea name="reason" maxlength="500" rows="2" placeholder="Why is this record being edited?"></textarea></label>'+
+      workNoteField(record)+
       '</div></fieldset><footer class="tt-admin-editor-actions"><span class="tt-admin-editor-footnote">Changes are saved to the existing attendance record.</span><div>'+
       '<button type="button" class="secondary" data-action="tt-log-admin-cancel"'+(busy?' disabled':'')+'>Cancel</button>'+
       '<button type="submit" class="primary"'+(busy?' disabled':'')+'>'+(busy?'Saving changes…':'Save changes')+'</button></div></footer></form></div>';

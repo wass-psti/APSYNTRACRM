@@ -869,8 +869,13 @@ export class TimeTrackerNativeClient{
      !safeTime(result.committedAt))
    deny('Historical attendance receipt is unverified; refresh before retrying');
   await checkIdentity(this.auth,this.api,access,boardId);
+  // Approved OT for that employee and date is added by the server (CP-TT-MANUAL-ENTRY-01).
+  const otList=list=>Object.freeze((Array.isArray(list)?list:[]).filter(x=>isRecord(x)&&
+   uuid.test(x.requestId||'')&&Number.isInteger(x.minutes)&&x.minutes>0)
+   .map(x=>Object.freeze({requestId:x.requestId,minutes:x.minutes})));
   return Object.freeze({recordId:result.recordId,revision:Number(result.revision),
-   clockOutAt:result.clockOutAt,clockOutMethod:result.clockOutMethod,replayed:result.replayed});
+   clockOutAt:result.clockOutAt,clockOutMethod:result.clockOutMethod,replayed:result.replayed,
+   overtimeApplied:otList(result.overtimeApplied),overtimeSkipped:otList(result.overtimeSkipped)});
  }
  rememberRejectedAttendanceRevision(boardId,expectedRevision){
   if(typeof boardId!=='string'||!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return;
@@ -893,9 +898,9 @@ export class TimeTrackerNativeClient{
    deny('TimeTracker administrator attendance management required');
   if(access.moduleRole==='HR'&&!manualClockout&&(
      action!=='edit'||recordIds?.length!==1||
-     !isRecord(patch)||Object.keys(patch).some(k=>!['location','clockInAt','clockOutAt'].includes(k))||
+     !isRecord(patch)||Object.keys(patch).some(k=>!['location','workNote','clockInAt','clockOutAt'].includes(k))||
      !Object.keys(patch).length))
-   deny('HR may only correct one log’s location, time-in and time-out');
+   deny('HR may only correct one log’s location, offsite note, time-in and time-out');
   if(access.moduleRole==='IT Administrator'&&(
      action!=='edit'||recordIds?.length!==1||
      !isRecord(patch)||Object.keys(patch).some(k=>!['clockInAt','clockOutAt'].includes(k))||

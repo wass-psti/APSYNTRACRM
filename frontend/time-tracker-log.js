@@ -3,7 +3,7 @@ import {formatTimeTrackerDurationMs} from './time-tracker-duration-format.js';
 import {formatTimeTrackerClock,formatTimeTrackerShortDateTime,formatTimeTrackerDateTime} from './time-tracker-time-format.js';
 /** Native signed TimeTracker Log. System Admin mutations use the dedicated signed RPC; other roles remain read-only. */
 import {TT_LOCATIONS,creditedAttendanceMs,completedLogWorkDurationMs,manilaClockMinutes} from './time-tracker-policy.js';
-import {timeTrackerArrival,timeTrackerLateMinutes} from './apps/TimeTracker/time-tracker-late-policy.js';
+import {timeTrackerArrival,timeTrackerLateMinutes,timeTrackerOtStartAt} from './apps/TimeTracker/time-tracker-late-policy.js';
 import {filterMyAttendancePeriod} from './time-tracker-native.js';
 import {manilaDay} from './time-tracker-overview.js';
 import {TT_REGULAR_WORK_MINUTES} from './time-tracker-duration-overtime-policy.js';
@@ -77,7 +77,8 @@ const statuses=[['all','All statuses'],['Active','Active'],
  ['Completed','Completed'],['Late','Late'],['Administrative closure','Administrative closure']];
 const sortModes=[['newest','Newest first'],['oldest','Oldest first']];
 const searchText=r=>[r.name,r.location,r.department,r.classification,r.status,
- manilaDay(r.clockIn),phtTime(r.clockIn)]
+ manilaDay(r.clockIn),phtTime(r.clockIn),
+ r.manualEntry?'manual entry '+r.manualEntry.addedByName:'']
  .map(x=>String(x??'').toLocaleLowerCase()).join(' ');
 
 export {periods as TT_LOG_PERIODS,statuses as TT_LOG_STATUSES,sortModes as TT_LOG_SORT_MODES,searchText as timeTrackerLogSearchText};
@@ -250,7 +251,7 @@ export function timeTrackerLogDetailModel(row,now,{gpsEligible=false,gpsData=nul
   'Not recorded':'Not loaded';
  return {elapsed,active,duration,credit,eventLabel,events,covered,available,gpsStatus};
 }
-function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=false,gpsError='',gpsErrorRecordId='',mapEnabled=false,mapTheme='map',adminEligible=false,adminFullAccess=false,adminCanCreate=false,adminBusy=false,modal=false}={}){
+function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=false,gpsError='',gpsErrorRecordId='',mapEnabled=false,mapTheme='map',adminEligible=false,adminFullAccess=false,adminCanCreate=false,adminBusy=false,modal=false,otDays=null,approvedOtRecords=null}={}){
  const {elapsed,active,duration,credit,eventLabel,events,covered,available,gpsStatus}=timeTrackerLogDetailModel(row,now,{gpsEligible,gpsData});
  const locationEvidence=gpsEligible?
   (available?
@@ -297,8 +298,10 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
   const status=row.status||'Unknown';
   // CP-TT-LOG-02: two independent columns so cards stack without gaps; the
   // offsite work note sits directly under the shift summary.
-  const note=row.location==='Offsite (Home)'&&row.workNote?
+  const note=(row.location==='Offsite (Home)'||row.noteHistory?.length)&&row.workNote?
    '<section class="tt-record-card tt-record-note-card"><h4>Offsite work note</h4><p class="tt-record-note-text">'+esc(row.workNote)+'</p></section>':'';
+  const hoursCard=row.isOjt?'':logHoursCard(row,approvedOtRecords);
+  const otCard=row.isOjt?'':logOvertimeCard(otDayFor(row,otDays));
   return '<div class="tt-record-grid tt-record-columns">'+
    '<div class="tt-record-column tt-record-column-main">'+
    '<section class="tt-record-card tt-record-shift"><div class="tt-record-card-head"><h4>Shift</h4><span>'+esc(validTime(row.clockIn)?logRowDate(row.clockIn):'—')+'</span></div>'+
@@ -306,7 +309,7 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
     '<div class="tt-record-track" aria-hidden="true"></div><div><small>Clock out</small><strong>'+esc(active?'Active':phtTime(row.clockOut))+'</strong></div></div>'+
     '<div class="tt-record-metrics"><div><small>'+esc(duration)+'</small><strong>'+esc(durationLabel(elapsed))+'</strong></div>'+
     '<div class="tt-record-credit"><small>Credited hours</small><strong>'+esc(credit)+'</strong></div></div></section>'+
-   note+
+   hoursCard+otCard+note+manualEntryCard(row.manualEntry)+logActivityCard(row,otDayFor(row,otDays))+
    '<section class="tt-record-card tt-record-details"><h4>Details</h4><div class="tt-record-fields">'+
     field('Department',row.department||'Unassigned')+field('Location',location)+
     field('Arrival',arrival,arrival==='Late'?'tt-record-tone-amber':arrival==='On time'?'tt-record-tone-green':'')+
@@ -321,7 +324,7 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
    '<section class="tt-record-card tt-record-evidence"><div class="tt-record-card-head"><h4>Evidence</h4><span class="tt-record-chip tt-record-chip-amber">Not independently verified</span></div>'+
     '<div class="tt-record-evidence-list">'+evidence('GPS',gpsStatus,available?'green':'neutral')+evidence('Timing','Recorded','green')+
     evidence('Edits','Not verified','amber')+evidence('Device','Unavailable')+evidence('Audit score','N/A')+'</div>'+
-    '<p class="tt-record-disclaimer">Read-only view. Edit history and independent audit are not available.</p></section>'+
+    '<p class="tt-record-disclaimer">Read-only view. Offsite note changes are listed under Activity; time corrections stay in the private audit trail.</p></section>'+
    '</div>'+
    (adminActions?'<div class="tt-record-admin">'+adminActions+'</div>':'')+
    '</div>';
@@ -358,6 +361,8 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
     '<span><small>Arrival</small>'+esc(row.classification||'Unknown')+'</span></div>'+
     (row.location==='Offsite (Home)'&&row.workNote?
      '<p class="tt-log-offsite-note"><strong>Offsite Work Note</strong> '+esc(row.workNote)+'</p>':'')+
+    (row.manualEntry?'<p class="tt-log-manual-note" data-tt-manual-entry><strong>Manual entry</strong> '+
+     esc(manualEntryBy(row.manualEntry))+' · Reason: '+esc(row.manualEntry.reason||'Not recorded')+'</p>':'')+
     '</section>'+
   '<div class="tt-log-evidence-title"><strong>DEVICE &amp; LOCATION</strong></div>'+
   '<div class="tt-log-location-evidence"><div>'+
@@ -374,13 +379,13 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
  */
 function renderTimeTrackerLogDetailDialog({row,now,gpsEligible=false,gpsData=null,
  gpsBusy=false,gpsError='',gpsErrorRecordId='',mapEnabled=false,mapTheme='map',
- adminEligible=false,adminFullAccess=false,adminCanCreate=false,ojtAdminEligible=adminEligible,adminBusy=false,selectedIds=[]}={}){
+ adminEligible=false,adminFullAccess=false,adminCanCreate=false,ojtAdminEligible=adminEligible,adminBusy=false,selectedIds=[],otDays=null,approvedOtRecords=null}={}){
  if(!row)return '';
  const details=safeSessionDetails(row,now,{gpsEligible:!row.isOjt&&gpsEligible,
   gpsData:row.isOjt?null:gpsData,gpsBusy,gpsError,gpsErrorRecordId,
   mapEnabled:!row.isOjt&&mapEnabled,mapTheme,
   adminEligible:row.isOjt?ojtAdminEligible:adminEligible,
-  adminFullAccess,adminCanCreate,adminBusy,modal:true});
+  adminFullAccess,adminCanCreate,adminBusy,modal:true,otDays,approvedOtRecords});
  const status=row.status||'Unknown';
  const arrival=row.classification||'Unknown';
  const chip=(value,tone)=>'<span class="tt-record-chip tt-record-chip-'+tone+'">'+esc(value)+'</span>';
@@ -393,18 +398,84 @@ function renderTimeTrackerLogDetailDialog({row,now,gpsEligible=false,gpsData=nul
     '<button type="button" class="tt-record-close" data-action="tt-log-detail-close" aria-label="Close attendance details">'+logIcon('<path d="M6 6l12 12M18 6L6 18"/>')+'</button>'+
     '<div class="tt-record-chips">'+chip(status,status==='Completed'?'green':status==='Active'?'accent':'neutral')+
     chip(arrival==='Late'?'Late arrival':arrival,arrival==='Late'?'amber':arrival==='On time'?'green':'neutral')+
-    chip(row.location||'Unspecified','neutral')+'</div></header>'+
+    chip(row.location||'Unspecified','neutral')+(row.manualEntry?chip('Manual entry','accent'):'')+'</div></header>'+
    '<div class="tt-record-body">'+details+'</div>'+
    '<footer class="tt-record-footer"><span class="tt-record-footnote">'+(row.isOjt?'Shared-login OJT attendance · Admin corrections are audited':'Signed attendance details')+'</span>'+
     // Viewing never selects; selection is the row checkbox only (CP-TT-LOG-02).
     '<div><button type="button" class="primary" data-action="tt-log-detail-close">Close details</button></div></footer>'+
   '</section></div>';
 }
+/** Attribution for a log added on an employee's behalf (CP-TT-MANUAL-ENTRY-01). */
+const manualEntryBy=entry=>'Added by '+entry.addedByName+(entry.addedByRole?' ('+entry.addedByRole+')':'');
+const manualEntryBadge=entry=>entry?'<span class="tt-log-manual-badge" title="'+esc('Manual entry · '+manualEntryBy(entry)+
+ (entry.reason?' · '+entry.reason:''))+'">Manual · '+esc(entry.addedByName)+'</span>':'';
+const manualEntryCard=entry=>entry?'<section class="tt-record-card tt-record-manual-card" data-tt-manual-entry>'+
+ '<div class="tt-record-card-head"><h4>Manual attendance entry</h4><span class="tt-record-chip tt-record-chip-accent">Manual entry</span></div>'+
+ '<p class="tt-record-manual-by"><strong>'+esc(manualEntryBy(entry))+'</strong>'+
+ (entry.addedAt?'<small> · '+esc(dateTime(entry.addedAt))+'</small>':'')+'</p>'+
+ '<div class="tt-record-manual-reason"><small>Reason</small><p>'+esc(entry.reason||'No reason was recorded for this entry.')+'</p></div>'+
+ '</section>':'';
+/** CP-TT-LOG-03: regular, OT and total hours, and when OT starts. */
+const logHoursCard=(row,approvedOtRecords)=>{
+ const h=timeTrackerLogHours(row,approvedOtRecords||new Set());
+ if(h.otStartAt===null&&h.totalMs===null)return '';
+ const cell=(label,value,cls='')=>'<div class="'+cls+'"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>';
+ return '<section class="tt-record-card tt-record-hours" data-tt-log-hours><div class="tt-record-card-head"><h4>Hours</h4>'+
+  (h.otStartAt!==null?'<span>OT starts '+esc(otStartText(h.otStartAt))+'</span>':'')+'</div>'+
+  '<div class="tt-record-hours-grid">'+cell('Regular',hoursText(h.regularMs))+
+  cell('OT',hoursText(h.overtimeMs),h.overtimeMs>0?'has-ot':'')+cell('Total',hoursText(h.totalMs),'is-total')+'</div></section>';
+};
+const otLine=(item,status)=>'<li><strong>'+esc(durationLabel(item.paidMinutes*60000))+' final</strong>'+
+ '<span> · '+esc(durationLabel(item.requestedMinutes*60000))+' requested</span>'+
+ (status==='approved'&&item.reviewerName?'<small> · approved by '+esc(item.reviewerName)+(item.decidedAt?' · '+esc(dateTime(item.decidedAt)):'')+'</small>':'')+'</li>';
+/** CP-TT-LOG-03: OT filed for this employee and date (pending / approved). */
+const logOvertimeCard=day=>{
+ if(!day||(!day.approved.length&&!day.pending.length))return '';
+ const chip=day.approved.length?'<span class="tt-record-chip tt-record-chip-green">Approved OT</span>':
+  '<span class="tt-record-chip tt-record-chip-amber">OT pending approval</span>';
+ return '<section class="tt-record-card tt-record-ot" data-tt-log-ot><div class="tt-record-card-head"><h4>Overtime for this date</h4>'+chip+'</div>'+
+  (day.approved.length?'<ul class="tt-record-ot-list is-approved">'+day.approved.map(i=>otLine(i,'approved')).join('')+'</ul>':'')+
+  (day.pending.length?'<p class="tt-record-ot-label">Pending approval</p><ul class="tt-record-ot-list is-pending">'+day.pending.map(i=>otLine(i,'pending')).join('')+'</ul>':'')+
+  '<p class="tt-record-ot-policy">'+esc(TT_LOG_OT_POLICY_NOTE)+'</p></section>';
+};
+/** CP-TT-LOG-03: who did what to this log, oldest first. Visible to every account. */
+export function timeTrackerLogActivity(row,day=null){
+ const items=[];
+ if(!row)return items;
+ const add=(at,title,detail='')=>items.push({at:validTime(at)?at:null,title,detail});
+ if(row.manualEntry)add(row.manualEntry.addedAt||row.clockIn,'Added manually · '+manualEntryBy(row.manualEntry),
+  row.manualEntry.reason?'Reason: '+row.manualEntry.reason:'');
+ else add(row.clockIn,'Clocked in by '+(row.name||'the employee'),row.location?'Location: '+locationLabel(row.location):'');
+ if(validTime(row.clockOut)){
+  const method=row.clockOutMethod;
+  add(row.clockOut,method==='automatic'?(row.overtimeMinutes>0?'Clocked out automatically after approved overtime':'Clocked out automatically at the end of the shift'):
+   method==='admin_entered_actual'?'Clock-out entered by an administrator':
+   method==='standard_nine_credited_hours'?'Clock-out set to the standard shift end':
+   row.manualEntry?'Clock-out recorded with the manual entry':'Clocked out by '+(row.name||'the employee'));
+ }
+ for(const h of row.noteHistory||[])
+  add(h.changedAt,(h.note?'Offsite note changed':'Offsite note removed')+' · '+h.changedByName+(h.changedByRole?' ('+h.changedByRole+')':''),
+   (h.previous?'From “'+h.previous+'”':'No previous note')+(h.note?' to “'+h.note+'”':''));
+ for(const item of day?.approved||[])
+  if(item.decidedAt)add(item.decidedAt,'Overtime approved'+(item.reviewerName?' by '+item.reviewerName:''),
+   durationLabel(item.paidMinutes*60000)+' final · '+durationLabel(item.requestedMinutes*60000)+' requested');
+ items.sort((a,b)=>(a.at?Date.parse(a.at):0)-(b.at?Date.parse(b.at):0));
+ return items;
+}
+export const TT_LOG_ACTIVITY_NOTE='Only HR and System Admin can change the offsite note. Every change is listed here.';
+export const TT_LOG_OT_POLICY_NOTE='Requests of 4 hours or more are paid 30 minutes less (break). Only final OT is added to the log.';
+const logActivityCard=(row,day)=>{
+ const items=timeTrackerLogActivity(row,day);
+ return '<section class="tt-record-card tt-record-activity" data-tt-log-activity><h4>Activity</h4><ol class="tt-record-activity-list">'+
+  items.map(i=>'<li><span class="tt-record-activity-time">'+esc(i.at?dateTime(i.at):'—')+'</span><strong>'+esc(i.title)+'</strong>'+
+   (i.detail?'<small>'+esc(i.detail)+'</small>':'')+'</li>').join('')+'</ol>'+
+  '<p class="tt-record-activity-note">'+esc(TT_LOG_ACTIVITY_NOTE)+'</p></section>';
+};
 const logInitials=name=>String(name||'Signed member').trim().split(/\s+/).filter(Boolean).slice(0,2).map(word=>Array.from(word)[0].toUpperCase()).join('');
 const logRowTime=value=>validTime(value)?formatTimeTrackerClock(value,{seconds:true}):'—';
 const logRowDate=value=>new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',month:'short',day:'numeric',year:'numeric'}).format(new Date(value));
 const locationLabel=value=>value==='Office-Base Duty'?'Office':value==='Offsite (Home)'?'Offsite · Home':value;
-export {logInitials,logRowTime,logRowDate,locationLabel,phtDate,phtTime,dateTime,durationLabel,ratio,widthBucket};
+export {logInitials,logRowTime,logRowDate,locationLabel,phtDate,phtTime,dateTime,durationLabel,ratio,widthBucket,manualEntryBy as timeTrackerManualEntryBy};
 const logIcon=body=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
 const icons={
  filter:logIcon('<path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
@@ -420,7 +491,8 @@ const icons={
 const iconButton=(action,label,icon,disabled=false,cls='')=>'<button type="button" class="tt-log-icon '+cls+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" data-action="'+action+'"'+(disabled?' disabled':'')+'>'+icons[icon]+'</button>';
 const field=(label,id,values,selected)=>'<label class="tt-log-filter-field"><span>'+label+'</span>'+choices(id,values,selected)+'</label>';
 
-export const TT_LOG_COLUMNS=Object.freeze([["in","Clock In"],["person","Employee"],["location","Working Location"],["department","Department"],["out","Clock Out"],["duration","Work Duration"],["status","Status"]]);
+// CP-TT-LOG-03: Arrival, OT Starts, Regular and OT columns; Work Duration is the day's total.
+export const TT_LOG_COLUMNS=Object.freeze([["in","Clock In"],["person","Employee"],["location","Working Location"],["department","Department"],["arrival","Arrival"],["out","Clock Out"],["otstart","OT Starts"],["regular","Regular"],["overtime","OT"],["duration","Total"],["status","Status"]]);
 const LOG_WIDTH_MIN=96,LOG_WIDTH_MAX=960,LOG_WIDTH_STEP=16;
 export function boundTimeTrackerLogWidth(value){
  return Math.max(LOG_WIDTH_MIN,Math.min(LOG_WIDTH_MAX,Math.round((Number(value)||LOG_WIDTH_MIN)/LOG_WIDTH_STEP)*LOG_WIDTH_STEP));
@@ -508,6 +580,61 @@ export function timeTrackerLogWorkDuration(row){
  return durationLabel(ms);
 }
 
+/** CP-TT-LOG-03: regular hours, final OT hours and total for one log.
+ * OT is the final (paid) overtime added to the log by approved requests; logs
+ * from before the OT ledger fall back to the time worked after the shift end.
+ * Active logs show only when OT starts. OJT logs have no OT split. */
+export function timeTrackerLogHours(row,approvedOtRecords=new Set()){
+ const empty={regularMs:null,overtimeMs:null,totalMs:null,otStartAt:null};
+ if(!row||!validTime(row.clockIn))return empty;
+ const otStart=row.isOjt||row.classification==='Administrative closure'?null:timeTrackerOtStartAt(row.ownerId,row.clockIn);
+ if(row.status!=='Completed'||!validTime(row.clockOut)||Date.parse(row.clockOut)<Date.parse(row.clockIn))
+  return {...empty,otStartAt:row.status==='Active'?otStart:null};
+ const total=Number.isSafeInteger(row.workDurationMs)&&row.workDurationMs>=0?
+  row.workDurationMs:completedLogWorkDurationMs(row.clockIn,row.clockOut);
+ if(total===null)return empty;
+ const out=Date.parse(row.clockOut);
+ let overtime=0;
+ if(Number.isInteger(row.overtimeMinutes)&&row.overtimeMinutes>0)overtime=row.overtimeMinutes*60000;
+ else if(approvedOtRecords.has(row)&&otStart!==null)overtime=Math.max(0,out-otStart);
+ overtime=Math.min(overtime,total);
+ return {regularMs:total-overtime,overtimeMs:overtime,totalMs:total,
+  otStartAt:overtime>0?out-overtime:otStart};
+}
+/** CP-TT-LOG-03: OT requests per employee and Philippine date, for row colours
+ * and the Log details. Approved wins over pending. */
+export function timeTrackerLogOtDays(otRequests=[]){
+ const days=new Map();
+ for(const r of Array.isArray(otRequests)?otRequests:[]){
+  if(!r||!['Submitted','Approved'].includes(r.status)||typeof r.ownerId!=='string'||
+     !/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')||!Number.isInteger(r.durationMinutes)||r.durationMinutes<=0)continue;
+  const key=r.ownerId+'|'+r.date;
+  const day=days.get(key)||{pending:[],approved:[]};
+  (r.status==='Approved'?day.approved:day.pending).push({
+   requestedMinutes:r.durationMinutes,
+   paidMinutes:r.durationMinutes>=240?r.durationMinutes-30:r.durationMinutes,
+   reviewerName:typeof r.reviewerName==='string'?r.reviewerName:'',
+   decidedAt:validTime(r.decidedAt)?r.decidedAt:null});
+  days.set(key,day);
+ }
+ return days;
+}
+const otDayFor=(row,otDays)=>row&&!row.isOjt?otDays?.get(row.ownerId+'|'+manilaDay(row.clockIn))||null:null;
+const arrivalLabel=classification=>classification==='Late'?'Late':
+ ['On time','Flexible'].includes(classification)?'On-Time':'—';
+const hoursText=ms=>Number.isFinite(ms)?durationLabel(ms):'—';
+const otStartText=ms=>Number.isFinite(ms)?formatTimeTrackerClock(new Date(ms).toISOString()):'—';
+/** 'approved' | 'pending' | '' for the employee's OT on this log's date. */
+const otStateFor=(row,otDays)=>{
+ const day=otDayFor(row,otDays);
+ return day?.approved.length?'approved':day?.pending.length?'pending':'';
+};
+/** Text for the OT cell: final OT, "Pending" while only a request is waiting, else —. */
+const overtimeCellText=(hours,otState)=>hours.overtimeMs>0?durationLabel(hours.overtimeMs):
+ otState==='pending'?'Pending':hoursText(hours.overtimeMs);
+export {otDayFor as timeTrackerLogOtDay,otStateFor as timeTrackerLogOtState,arrivalLabel as timeTrackerLogArrival,
+ hoursText as timeTrackerLogHoursText,otStartText as timeTrackerLogOtStartText,overtimeCellText as timeTrackerLogOvertimeText};
+
 /** Display-only OT evidence from the signed snapshot, never an attendance mutation.
  * Match employee and Philippine clock-in date. Prefer an explicit attendance
  * binding; unbound legacy/manual approvals require one unambiguous session.
@@ -554,22 +681,31 @@ const sessionRow=(r,query='',now=new Date(),gpsOptions={})=>{
  const done=r.status==='Completed';
  const state=r.classification==='Administrative closure'?
   'Administrative closure':done?'Completed':r.status==='Active'?'Active':'Unknown';
- const approvedOt=gpsOptions.approvedOtRecords?.has(r)===true;
+ const approvedOt=gpsOptions.approvedOtRecords?.has(r)===true||r.overtimeMinutes>0;
  const clockOutText=validTime(r.clockOut)?formatTimeTrackerClock(r.clockOut,{seconds:true})+(approvedOt?' - OT':''):'—';
- return '<tr class="tt-log-filterable aps-record-selectable'+(selected?' is-selected board-row-selected':'')+(viewing?' is-viewing':'')+
+ const hours=timeTrackerLogHours(r,gpsOptions.approvedOtRecords);
+ const otState=otStateFor(r,gpsOptions.otDays);
+ const arrival=arrivalLabel(r.classification);
+ return '<tr class="tt-log-filterable aps-record-selectable'+(otState?' tt-log-ot-'+otState:'')+(selected?' is-selected board-row-selected':'')+(viewing?' is-viewing':'')+
   '" aria-selected="'+selected+'" data-record-id="'+esc(r.id)+'" data-log-search="'+esc(searchText(r))+'"'+
   (hidden?' hidden':'')+'>'+
   '<td class="tt-log-check-cell">'+(gpsOptions.adminFullAccess?'<button type="button" class="tt-log-checkbox" role="checkbox" aria-checked="'+selected+'" aria-label="Select '+esc(r.name||'employee')+'" data-action="tt-log-row-select" data-record-id="'+esc(r.id)+'"'+(gpsOptions.adminBusy?' disabled':'')+'>'+(selected?'✓':'')+'</button>':'')+'</td>'+
-  '<td colspan="7"><details class="tt-log-detail" data-record-id="'+esc(r.id)+'">'+
+  '<td colspan="'+TT_LOG_COLUMNS.length+'"><details class="tt-log-detail" data-record-id="'+esc(r.id)+'">'+
    '<summary class="tt-log-row-summary" data-action="tt-log-open-detail" data-record-id="'+esc(r.id)+
     '" aria-haspopup="dialog" aria-label="Open attendance details for '+esc(r.name||'employee')+'">'+
    '<span class="tt-log-row-clock" title="'+esc(phtDate(r.clockIn))+'"><strong>'+esc(logRowTime(r.clockIn))+'</strong>'+
-    (r.location==='Offsite (Home)'&&r.workNote?' <span class="tt-log-work-plan" title="'+esc(r.workNote)+'">'+esc(r.workNote)+'</span>':'')+'</span>'+
+    (r.location==='Offsite (Home)'&&r.workNote?' <span class="tt-log-work-plan" title="'+esc(r.workNote)+'">'+esc(r.workNote)+'</span>':'')+
+    manualEntryBadge(r.manualEntry)+'</span>'+
    '<span class="tt-log-row-person"><span class="tt-log-avatar" aria-hidden="true">'+memberAvatarContent(logInitials(r.name),r.ownerId)+'</span><strong title="'+esc(r.name||'Signed member')+'">'+esc(r.name||'Signed member')+'</strong><small class="tt-log-row-date">'+esc(logRowDate(r.clockIn))+'</small></span>'+
    '<span class="tt-log-row-location" title="'+esc(r.location||'Unspecified')+'">'+esc(locationLabel(r.location||'Unspecified'))+'</span>'+
    '<span class="tt-log-row-department" title="'+esc(r.isOjt?'OJT intern · Shared login':r.department||'Unassigned')+'">'+esc(r.department||'Unassigned')+'</span>'+
+   '<span class="tt-log-row-arrival'+(arrival==='Late'?' is-late':'')+'" title="'+esc(r.classification||'')+'">'+esc(arrival)+'</span>'+
    '<span class="tt-log-row-out" title="'+esc(validTime(r.clockOut)?phtDate(r.clockOut)+(approvedOt?' · Approved OT · '+clockOutText:''):'')+'">'+esc(clockOutText)+'</span>'+
-   '<span class="tt-log-row-duration" title="Completed work duration; unpaid lunch overlap excluded">'+
+   '<span class="tt-log-row-otstart" title="Regular shift ends and overtime starts">'+esc(otStartText(hours.otStartAt))+'</span>'+
+   '<span class="tt-log-row-regular" title="Regular hours; unpaid lunch excluded">'+esc(hoursText(hours.regularMs))+'</span>'+
+   '<span class="tt-log-row-overtime'+(hours.overtimeMs>0?' has-ot':'')+'" title="'+esc(otState==='pending'?'Overtime pending approval':'Final overtime added to this log')+'">'+
+    esc(overtimeCellText(hours,otState))+'</span>'+
+   '<span class="tt-log-row-duration" title="Total work duration; unpaid lunch overlap excluded">'+
     esc(timeTrackerLogWorkDuration(r))+'</span><span class="tt-log-row-status"><span class="tt-log-badge '+(done?'tt-log-badge-done':
     state==='Active'?'tt-log-badge-active':'tt-log-badge-unknown')+'">'+esc(state)+'</span></span>'+
   '</summary>'+(gpsOptions.expandedRecordIds?.includes(r.id)?'':safeSessionDetails(r,now,r.isOjt&&gpsOptions.ojtAdminEligible!==true?{...gpsOptions,adminEligible:false}:gpsOptions))+'</details></td></tr>';
@@ -579,6 +715,7 @@ export function timeTrackerLogModel({records=[],scope='OWN_ATTENDANCE_ONLY',filt
  const rows=filterTimeTrackerLogRows(records,{...options,search:''},now);
  const visible=filterTimeTrackerLogRows(records,options,now);
  const approvedOtRecords=timeTrackerLogApprovedOtRecords(records,otRequests,otContractActive);
+ const otDays=timeTrackerLogOtDays(otRequests);
  const editableVisible=visible.some(row=>!row.isOjt);
  const standardSelected=selectedIds.filter(id=>rows.some(row=>row.id===id&&!row.isOjt));
  const query=String(options.search??'').slice(0,120);
@@ -592,7 +729,7 @@ export function timeTrackerLogModel({records=[],scope='OWN_ATTENDANCE_ONLY',filt
  const allSelected=visibleStandard.length>0&&visibleStandard.every(r=>standardSelected.includes(r.id));
  const someSelected=visibleStandard.some(r=>standardSelected.includes(r.id));
  const selectionLabel=allSelected?'true':someSelected?'mixed':'false';
- return {options,rows,visible,approvedOtRecords,editableVisible,standardSelected,query,summary,places,scopeLabel,totals,departments,visibleStandard,allSelected,someSelected,selectionLabel};
+ return {options,rows,visible,approvedOtRecords,otDays,editableVisible,standardSelected,query,summary,places,scopeLabel,totals,departments,visibleStandard,allSelected,someSelected,selectionLabel};
 }
 
 export function renderTimeTrackerLog({
@@ -603,7 +740,7 @@ export function renderTimeTrackerLog({
  adminEligible=false,adminFullAccess=adminEligible,adminCanCreate=adminFullAccess,adminDirectory=[],adminDepartments=[],selectedIds=[],adminEditor=null,adminDeleteConfirm=null,
  ojtAdminEligible=adminEligible,adminBusy=false,adminError='',adminSuccess=''
 }={}){
- const {options,rows,visible,approvedOtRecords,editableVisible,standardSelected,query,summary,places,scopeLabel,totals,departments,allSelected,someSelected,selectionLabel}=timeTrackerLogModel({records,scope,filters,now,otRequests,otContractActive,selectedIds});
+ const {options,rows,visible,approvedOtRecords,otDays,editableVisible,standardSelected,query,summary,places,scopeLabel,totals,departments,allSelected,someSelected,selectionLabel}=timeTrackerLogModel({records,scope,filters,now,otRequests,otContractActive,selectedIds});
  return '<section class="tt-log tt-log-command" aria-label="'+scopeLabel+'" data-tt-log-reference>'+
   '<header class="tt-log-reference-header"><h2>Attendance Log</h2>'+
    '<section class="tt-log-controls" aria-label="Attendance Log filters">'+
@@ -649,14 +786,14 @@ export function renderTimeTrackerLog({
    (adminError&&!adminEditor?'<p class="tt-log-admin-feedback is-error" role="alert">'+esc(adminError)+'</p>':'')+
    (adminSuccess?'<p class="tt-log-admin-feedback is-success" role="status">'+esc(adminSuccess)+'</p>':'')+
    (rows.length?'<div class="tt-log-day"><div class="tt-log-table-scroll">'+
-     '<table class="board-table tt-log-table"><colgroup><col class="tt-log-col-check"><col class="tt-log-col-in"><col class="tt-log-col-person"><col class="tt-log-col-location"><col class="tt-log-col-department"><col class="tt-log-col-out"><col class="tt-log-col-duration"><col class="tt-log-col-status"></colgroup><thead><tr>'+
+     '<table class="board-table tt-log-table"><colgroup><col class="tt-log-col-check">'+TT_LOG_COLUMNS.map(([key])=>'<col class="tt-log-col-'+key+'">').join('')+'</colgroup><thead><tr>'+
      '<th class="tt-log-check-heading" aria-label="Selection"></th>'+TT_LOG_COLUMNS.map(([key,label])=>
       '<th>'+label+'<span class="tt-log-resize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize '+label+' column" aria-valuemin="96" aria-valuemax="960" aria-valuenow="160" data-tt-log-resize="'+key+'"></span></th>').join('')+'</tr></thead>'+
      '<tbody>'+rows.map(r=>sessionRow(r,query,now,{
       gpsEligible:!r.isOjt&&gpsEligible,gpsData:r.isOjt?null:gpsData,gpsBusy,gpsError,gpsErrorRecordId,
       expandedRecordIds,mapEnabled:!r.isOjt&&mapEnabled,mapTheme,
       adminEligible,adminFullAccess,adminCanCreate,ojtAdminEligible,
-      adminBusy,selectedIds,approvedOtRecords})).join('')+
+      adminBusy,selectedIds,approvedOtRecords,otDays})).join('')+
      '</tbody></table></div></div>':
      '<p class="tt-log-empty">No authorized attendance sessions match these filters.</p>')+
    (rows.length?'<p id="tt-log-empty-search" class="tt-log-empty"'+
@@ -669,7 +806,7 @@ export function renderTimeTrackerLog({
    '<p class="tt-log-footnote">Daily operations use the current Philippine date. Search narrows records and CSV only. Click any record to view its details in a popup. Authorized standard employee records can be selected in bulk; OJT corrections are individual. Intern attendance is drawn from the latest signed OJT snapshot.</p>'+
   '</details>'+(adminEditor||adminDeleteConfirm?'':renderTimeTrackerLogDetailDialog({row:rows.find(r=>expandedRecordIds.includes(r.id))||null,now,
     gpsEligible,gpsData,gpsBusy,gpsError,gpsErrorRecordId,mapEnabled,mapTheme,
-    adminEligible,adminFullAccess,adminCanCreate,ojtAdminEligible,adminBusy,selectedIds}))+
+    adminEligible,adminFullAccess,adminCanCreate,ojtAdminEligible,adminBusy,selectedIds,otDays,approvedOtRecords}))+
    ((adminFullAccess||adminCanCreate)&&adminEditor?.manualClockout?renderTimeTrackerManualClockOut({editor:adminEditor,busy:adminBusy,error:adminError,now}):(adminFullAccess||adminCanCreate)&&adminEditor?.mode==='manual'?renderManualAttendanceEditor({editor:adminEditor,busy:adminBusy,error:adminError,now}):adminEditor?.ojt?renderTimeTrackerOjtAdminEditor({editor:adminEditor,busy:adminBusy,error:adminError}):
     renderTimeTrackerAdminEditor({editor:adminEditor,directory:adminDirectory,departments:adminDepartments,busy:adminBusy,error:adminEditor?adminError:'',timeOnly:adminEditor?.timeOnly===true}))+
    renderTimeTrackerAdminDeleteDialog({confirmation:adminDeleteConfirm,busy:adminBusy})+'</section>';
@@ -684,11 +821,16 @@ const logCsvCell=value=>{
 /** CSV contains only sanitized, already-authorized Log projections. */
 export function timeTrackerLogCsv(rows=[]){
  return '\uFEFF'+[
-  ['Employee','Department','Location','Clock In','Clock Out','Clock-out Basis','Status','Arrival','Credited Hours'],
-  ...safeRows(rows).map(row=>[
+  ['Employee','Department','Location','Clock In','Clock Out','Clock-out Basis','Status','Arrival','Credited Hours',
+   'OT Starts','Regular Hours','OT Hours (final)','Total Hours'],
+  ...safeRows(rows).map(row=>{
+   const h=timeTrackerLogHours(row);
+   return [
    row.name||'Signed member',row.department||'',row.location||'',formatTimeTrackerDateTime(row.clockIn),
-   row.clockOut?formatTimeTrackerDateTime(row.clockOut):'',row.clockOutBasis||'',row.status||'',row.classification||'',creditedHours(row.creditedMs)
-  ])
+   row.clockOut?formatTimeTrackerDateTime(row.clockOut):'',row.clockOutBasis||'',row.status||'',row.classification||'',creditedHours(row.creditedMs),
+   h.otStartAt===null?'':formatTimeTrackerDateTime(new Date(h.otStartAt).toISOString()),
+   h.regularMs===null?'':durationLabel(h.regularMs),h.overtimeMs===null?'':durationLabel(h.overtimeMs),h.totalMs===null?'':durationLabel(h.totalMs)
+  ];})
  ].map(row=>row.map(logCsvCell).join(',')).join('\r\n')+'\r\n';
 }
 

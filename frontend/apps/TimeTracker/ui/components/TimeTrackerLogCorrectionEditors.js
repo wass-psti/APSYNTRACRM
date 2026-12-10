@@ -25,11 +25,18 @@ function GpsFields({ record, kind, bulk, reference }) {
     h("div", { className: "tt-admin-grid tt-admin-grid-three" }, number("Latitude", "latitude", -90, 90), number("Longitude", "longitude", -180, 180), number("Accuracy (m)", "accuracy", 0, 100000)),
     !reference && h("p", null, "Changed coordinates are stored as administrative corrections, not browser-captured GPS."));
 }
+/** CP-TT-LOG-03: offsite note correction (HR / System Admin); changes appear in the log's Activity. */
+function WorkNoteSection({ record }) {
+  return section("Offsite note",
+    textField("Work note shown on the log (leave empty to remove)", "workNote", String(record?.clockIn?.workNote ?? ""), { rows: 2, "data-tt-admin-work-note": "" }),
+    h("p", null, "Only HR and System Admin can change this note. The previous note and who changed it appear in the log's Activity."));
+}
 function TimeCorrection({ editor, busy, error }) {
   const record = editor.records?.[0];
   if (!record || editor.mode === "bulk") return null;
   const active = !(record.clockOut && typeof record.clockOut === "object" && typeof record.clockOut.timestamp === "string" && Number.isFinite(Date.parse(record.clockOut.timestamp)));
   const allowLocation = editor.correctionFields?.includes("location") === true;
+  const allowNote = editor.correctionFields?.includes("workNote") === true;
   return h(AdminForm, {
     title: allowLocation ? "Correct attendance log" : active ? "Correct clock-in time" : "Correct attendance times",
     eyebrow: allowLocation ? "SYSTEM ADMIN / HR · LOG CORRECTION" : "AUTHORIZED ADMIN · TIME CORRECTION ONLY",
@@ -43,7 +50,8 @@ function TimeCorrection({ editor, busy, error }) {
     allowLocation && section("Work location", grid(selectField("Work location", "location", locations(TT_LOCATIONS), record.clockIn?.location || "", { required: false, emptyLabel: TT_LOCATIONS.includes(record.clockIn?.location) ? null : "Unspecified" }))),
     section("Philippine Time (UTC+08:00)", grid(dateFields("Clock-in", "clockIn", record.clockIn?.timestamp, true), !active && dateFields("Clock-out", "clockOut", record.clockOut?.timestamp, true)),
       h("p", null, "Active sessions remain active, and their Clock timer updates from the corrected start time after signed synchronization. Completed sessions recalculate credited hours. " + (active ? "Use Manual clock-out to record the time-out of an active session. " : "") + "GPS and employee ownership remain unchanged.")),
-    section("Correction note (optional)", textField("Additional context, if needed", "reason", "", { rows: 3, placeholder: "Optional explanation for this time correction" })));
+    section("Correction note (optional)", textField("Additional context, if needed", "reason", "", { rows: 3, placeholder: "Optional explanation for this time correction" })),
+    allowNote && h(WorkNoteSection, { record }));
 }
 export function StandardAttendanceEditor({ editor, directory, departments, busy, error }) {
   if (editor.timeOnly) return h(TimeCorrection, { editor, busy, error });
@@ -71,7 +79,8 @@ export function StandardAttendanceEditor({ editor, directory, departments, busy,
       h("div", { className: "tt-edit-record-clocks" }, clockPanel("in", "Clock in", "clockIn", record?.clockIn?.timestamp), clockPanel("out", "Clock out", "clockOut", record?.clockOut?.timestamp)),
       h("p", { className: "tt-edit-record-gps-note" }, "Times are Philippine Time (UTC+08:00). Changed GPS values are administrative corrections, not browser-captured evidence."),
       h("details", { className: "tt-edit-record-advanced", open: durationMode === "manual" }, h("summary", null, "Working duration (advanced)"), durationFields, h("p", null, note)),
-      textField(h(Fragment, null, "Reason for change ", h("span", { className: "tt-edit-record-optional" }, "(optional)")), "reason", "", { rows: 2, placeholder: "Why is this record being edited?" }));
+      textField(h(Fragment, null, "Reason for change ", h("span", { className: "tt-edit-record-optional" }, "(optional)")), "reason", "", { rows: 2, placeholder: "Why is this record being edited?" }),
+      h(WorkNoteSection, { record }));
   }
   const count = editor.recordIds?.length || 0;
   return h(AdminForm, {

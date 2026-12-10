@@ -1014,8 +1014,12 @@ try {
       "Employee",
       "Working Location",
       "Department",
+      "Arrival",
       "Clock Out",
-      "Work Duration",
+      "OT Starts",
+      "Regular",
+      "OT",
+      "Total",
       "Status",
     ],
   );
