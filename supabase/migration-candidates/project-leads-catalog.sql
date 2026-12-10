@@ -39,7 +39,7 @@ LANGUAGE sql STABLE SET search_path='' AS $pl$
  SELECT jsonb_build_object('id',p.id,'partNo',p."partNo",'description',p.description,'brand',p.brand,'categoryId',p."categoryId",'category',(SELECT jsonb_build_object('id',c.id,'label',c.label) FROM project_leads.product_categories c WHERE c.id=p."categoryId"),
  'unit',(SELECT jsonb_build_object('code',u.code,'label',u.label) FROM project_leads.units u WHERE u.id=p."unitId"),
  'defaultSupplierId',p."defaultSupplierId",'defaultSupplier',(SELECT jsonb_build_object('id',s.id,'name',s.name,'status',s.status) FROM project_leads.suppliers s WHERE s.id=p."defaultSupplierId"),
- 'version',p.version,'isActive',p."isActive",'archivedAt',p."archivedAt",'datasheetFileId',p."datasheetFileId")
+ 'version',p.version,'isActive',p."isActive",'archivedAt',p."archivedAt",'datasheetFileId',p."datasheetFileId",'datasheetName',(SELECT f."originalName" FROM project_leads.stored_files f WHERE f.id=p."datasheetFileId" AND f.status='READY' AND f."scannedAt" IS NOT NULL AND f."archivedAt" IS NULL))
  ||CASE WHEN commercial THEN jsonb_build_object('listBuyingPrice',trim_scale(p."listBuyingPrice")::text,'currencyCode',p."currencyCode") ELSE '{}'::jsonb END
 $pl$;
 
@@ -170,17 +170,18 @@ BEGIN
    audit_data:=jsonb_build_object('before',to_jsonb(old_sp),'after',receipt);record_id:=sp.id;entity:='supplier_product';action_key:='supplier.product.saved';
   ELSE
    UPDATE project_leads.suppliers SET version=version+1,"updatedAt"=stamp,"updatedById"=actor_id WHERE id=target_id;
+   n:=0;
    FOR p IN SELECT * FROM project_leads.products WHERE id=ANY(ids) AND "defaultSupplierId"=k AND "isActive" AND "archivedAt" IS NULL ORDER BY id FOR UPDATE LOOP
     UPDATE project_leads.products SET "defaultSupplierId"=target_id,version=version+1,"updatedAt"=stamp,"updatedById"=actor_id WHERE id=p.id;
-    INSERT INTO project_leads.audit_logs(id,"actorId",action,"entityType","entityId",diff,"updatedAt") VALUES(gen_random_uuid(),actor_id,'catalog.product.supplier.reassigned','product',p.id,jsonb_build_object('beforeSupplierId',k,'afterSupplierId',target_id),stamp);
+    INSERT INTO project_leads.audit_logs(id,"actorId",action,"entityType","entityId",diff,"createdAt","updatedAt") VALUES(gen_random_uuid(),actor_id,'catalog.product.supplier.reassigned','product',p.id,jsonb_build_object('beforeSupplierId',k,'afterSupplierId',target_id),stamp,stamp);
+    n:=n+1;
    END LOOP;
-   SELECT count(*) INTO n FROM project_leads.products WHERE id=ANY(ids) AND "defaultSupplierId"=target_id AND "updatedAt"=stamp AND "updatedById"=actor_id;
    IF n<>cardinality(ids) THEN RAISE EXCEPTION 'A selected product no longer belongs to this supplier' USING ERRCODE='PT409';END IF;
    RETURN c||jsonb_build_object('contract','project-leads-catalog-write-v1','operation',op,'record',jsonb_build_object('updated',n));
   END IF;
  ELSE RAISE EXCEPTION 'Invalid catalog operation' USING ERRCODE='22023';
  END IF;
- INSERT INTO project_leads.audit_logs(id,"actorId",action,"entityType","entityId",diff,"updatedAt") VALUES(gen_random_uuid(),actor_id,action_key,entity,record_id,coalesce(audit_data,receipt),stamp);
+ INSERT INTO project_leads.audit_logs(id,"actorId",action,"entityType","entityId",diff,"createdAt","updatedAt") VALUES(gen_random_uuid(),actor_id,action_key,entity,record_id,coalesce(audit_data,receipt),stamp,stamp);
  RETURN c||jsonb_build_object('contract','project-leads-catalog-write-v1','operation',op,'record',receipt);
 EXCEPTION WHEN unique_violation THEN RAISE EXCEPTION 'Duplicate catalog identity or category key, including archived records' USING ERRCODE='PT409';
 END $pl$;

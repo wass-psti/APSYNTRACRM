@@ -72,7 +72,7 @@ export function CatalogWorkspace({repository,kind,actor}){
  function renderEditor(){
   if(!editor||!data)return null;const row=editor.row;
   const cancel=()=>{setEditor(null);setPick(null);setChosen([]);};
-  if(editor.kind==="import")return h(CatalogImport,{repository,busy,run,onCancel:cancel,onDone:result=>{setEditor(null);setData(result.data);}});
+  if(editor.kind==="import")return h(CatalogImport,{repository,busy,run,onCancel:cancel,onDone:result=>{setEditor(null);setQuery("");setFilter("");setData(result.data);}});
   if(editor.kind==="product")return h(CatalogForm,{key:row?.id??"new",title:row?"Edit product":"Add product",initial:productInitial(row),fields:productFields(data),busy,onCancel:cancel,onSave:values=>save(row?"product.update":"product.create",row?.id??null,row?.version??null,values)});
   if(editor.kind==="supplier")return h(CatalogForm,{key:row?.id??"new",title:row?"Edit supplier":"Add supplier",initial:supplierInitial(row),fields:supplierFields,busy,onCancel:cancel,onSave:values=>save(row?"supplier.update":"supplier.create",row?.id??null,row?.version??null,{...values,brands:values.brands.split(",").map(x=>x.trim()).filter(Boolean),leadTimeDays:values.leadTimeDays===""?null:Number(values.leadTimeDays)})});
   if(editor.kind==="category")return h(CatalogForm,{key:row?.id??"new",title:row?"Edit category":"Add category",initial:{key:row?.key??"",label:row?.label??""},fields:[...(!row?[{key:"key",label:"Category key",required:true,maxLength:64}]:[]),{key:"label",label:"Category label",required:true}],busy,onCancel:cancel,onSave:values=>save(row?"category.update":"category.create",row?.id??null,row?.version??null,values)});
