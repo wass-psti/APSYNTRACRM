@@ -95,17 +95,20 @@ export async function sendChatroomMedia(
   if (auth.userId !== actor || !auth.isSignedIn)
     throw new Error("CRM session changed.");
   const result = parseChatroomSendResult(
-    await api.rpc(selected.length ? "chatroom_send_media_v2" : "chatroom_send_media_v1", {
-      p_workspace_id: workspaceId,
-      p_conversation_id: conversationId,
-      p_client_message_id: clientId,
-      p_body: caption,
-      p_kind: meta.kind,
-      p_file_name: meta.name,
-      p_content_type: meta.contentType,
-      p_size_bytes: meta.sizeBytes,
-      ...(selected.length ? { p_mentions: selected } : {}),
-    }),
+    await api.rpc(
+      selected.length ? "chatroom_send_media_v2" : "chatroom_send_media_v1",
+      {
+        p_workspace_id: workspaceId,
+        p_conversation_id: conversationId,
+        p_client_message_id: clientId,
+        p_body: caption,
+        p_kind: meta.kind,
+        p_file_name: meta.name,
+        p_content_type: meta.contentType,
+        p_size_bytes: meta.sizeBytes,
+        ...(selected.length ? { p_mentions: selected } : {}),
+      },
+    ),
   );
   if (
     !result.message.deletedAt &&

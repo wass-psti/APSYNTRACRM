@@ -566,7 +566,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         setHasMoreMessages(false);
         setLoadingOlder(false);
         setComposer("");
-      setDraftMentions([]);
+        setDraftMentions([]);
         setMediaDraft(null);
         setRecording(false);
         setSendError("");
@@ -842,12 +842,14 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     let cancelled = false;
     setMentionCapability(null);
     if (api && workspaceId && userId && selectedConversationId)
-      void supportsChatroomMentions(api, workspaceId, selectedConversationId).then(
-        (supported) => {
-          if (!cancelled && supported)
-            setMentionCapability({ api, scope: mentionScope });
-        },
-      );
+      void supportsChatroomMentions(
+        api,
+        workspaceId,
+        selectedConversationId,
+      ).then((supported) => {
+        if (!cancelled && supported)
+          setMentionCapability({ api, scope: mentionScope });
+      });
     return () => {
       cancelled = true;
     };
@@ -988,9 +990,18 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       return;
     }
 
-    const { body, mentions } = prepareMentionDraft(composer, draftMentions);
+    let prepared: ReturnType<typeof prepareMentionDraft>;
+    try {
+      prepared = prepareMentionDraft(composer, draftMentions);
+    } catch (error) {
+      setSendError(errorMessage(error, "Invalid mention draft."));
+      return;
+    }
+    const { body, mentions } = prepared;
     if (mentions.length && !mentionsEnabled) {
-      setSendError("Mentions are unavailable. Reopen this conversation and retry.");
+      setSendError(
+        "Mentions are unavailable. Reopen this conversation and retry.",
+      );
       return;
     }
     const mentionKey = JSON.stringify(mentions);
@@ -1055,7 +1066,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       }
       pendingMessageRef.current = null;
       setComposer("");
-        setDraftMentions([]);
+      setDraftMentions([]);
       setMediaDraft(null);
       shouldScrollToBottomRef.current = true;
       setMessages((current) => mergeMessages(current, [result.message]));

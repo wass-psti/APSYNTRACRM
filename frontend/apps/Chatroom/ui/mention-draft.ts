@@ -56,7 +56,12 @@ export function reconcileMentionDraft(
   const oldChars = Array.from(before);
   const newChars = Array.from(after);
   const delta = newChars.length - oldChars.length;
-  const newEnd = mentionCodePointOffset(after, caret);
+  let newEnd: number;
+  try {
+    newEnd = mentionCodePointOffset(after, caret);
+  } catch {
+    return [];
+  }
   const oldEnd = newEnd - delta;
   if (
     oldEnd < 0 ||

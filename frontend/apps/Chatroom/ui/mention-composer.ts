@@ -4,9 +4,15 @@ import {
   useId,
   useRef,
   useState,
+  type ChangeEvent,
   type KeyboardEvent,
+  type PointerEvent,
+  type SyntheticEvent,
 } from "react";
-import type { MentionOccurrence } from "./mention-contract.ts";
+import {
+  mentionCodePointOffset,
+  type MentionOccurrence,
+} from "./mention-contract.ts";
 import {
   findMentionQuery,
   insertMention,
@@ -41,9 +47,17 @@ export function MentionComposer({
   const [composing, setComposing] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [active, setActive] = useState(0);
-  const query =
+  const candidateQuery =
     enabled && !disabled && focused && !composing && !dismissed
       ? findMentionQuery(value, caret.start, caret.end)
+      : null;
+  const query =
+    candidateQuery &&
+    !mentions.some((range) => {
+      const start = mentionCodePointOffset(value, candidateQuery.start);
+      return start >= range.start && start < range.start + range.length;
+    })
+      ? candidateQuery
       : null;
   const candidates = query
     ? mentionCandidates(participants, userId, query.text)
@@ -119,7 +133,7 @@ export function MentionComposer({
                 role: "option",
                 "aria-selected": selected === index,
                 tabIndex: -1,
-                onMouseDown: (event: React.MouseEvent) =>
+                onPointerDown: (event: PointerEvent<HTMLButtonElement>) =>
                   event.preventDefault(),
                 onClick: () => select(person),
               },
@@ -136,7 +150,7 @@ export function MentionComposer({
       ref: input,
       className: "chatroom-composer-input",
       value,
-      onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => {
+      onChange: (event: ChangeEvent<HTMLTextAreaElement>) => {
         const next = event.target.value;
         const end = event.target.selectionEnd;
         onChange(next, reconcileMentionDraft(value, next, mentions, end));
@@ -144,7 +158,7 @@ export function MentionComposer({
         setActive(0);
         setDismissed(false);
       },
-      onSelect: (event: React.SyntheticEvent<HTMLTextAreaElement>) => {
+      onSelect: (event: SyntheticEvent<HTMLTextAreaElement>) => {
         const { selectionStart, selectionEnd } = event.currentTarget;
         setCaret({ start: selectionStart, end: selectionEnd });
       },
