@@ -251,6 +251,9 @@ import {startSearchExperience} from './search-experience.js?v=cp-crm-dropdown-02
 import {startGlobalSearch} from './global-search.js';
 import {createNativeSearchAdapter,createNativeSearchRegistry,createSnapshotReader} from './global-search-adapters.js';
 import {createRemainingNativeSearchAdapters,readNativeSearchRecordDetail,renderNativeSearchRecordDetail} from './global-search-native-apps.js';
+import {createWorkAndProjectSearchAdapters} from './global-search-auxiliary-work.js';
+import {createOperationalSearchAdapters} from './global-search-auxiliary-operations.js';
+import {createChatroomSearchAdapters} from './global-search-auxiliary-chatroom.js';
 import {startInputExperience} from './input-experience.js';
 import {startMetricsExperience} from './metrics-experience.js';
 import {applyTimeTrackerOverviewFilters,filterTimeTrackerOverviewRows,syncTimeTrackerOverviewClock,timeTrackerOverviewCsv} from './time-tracker-overview.js';
@@ -459,7 +462,12 @@ const fuelTransNativeSearchAdapter=createNativeSearchAdapter({
 });
 
 const remainingNativeSearchAdapters=createRemainingNativeSearchAdapters({auth,api:db,getBoards:()=>state.boards});
-const nativeSearchRegistry=createNativeSearchRegistry([tradeLinkNativeSearchAdapter,frtNativeSearchAdapter,timeTrackerAttendanceSearchAdapter,timeTrackerOvertimeSearchAdapter,fuelTrackNativeSearchAdapter,fuelTransNativeSearchAdapter,...remainingNativeSearchAdapters]);
+const auxiliaryNativeSearchAdapters=[
+ ...createWorkAndProjectSearchAdapters({auth,api:db}),
+ ...createOperationalSearchAdapters({auth,api:db}),
+ ...createChatroomSearchAdapters({auth,api:db})
+];
+const nativeSearchRegistry=createNativeSearchRegistry([tradeLinkNativeSearchAdapter,frtNativeSearchAdapter,timeTrackerAttendanceSearchAdapter,timeTrackerOvertimeSearchAdapter,fuelTrackNativeSearchAdapter,fuelTransNativeSearchAdapter,...remainingNativeSearchAdapters,...auxiliaryNativeSearchAdapters]);
 const tradeLinkAttachments=new TradeLinkAttachmentClient({auth,api:db});
 const row01BootId=crypto.randomUUID();
 const timeTracker=new TimeTrackerNativeClient({auth,api:db});
@@ -567,6 +575,13 @@ let modal=null;
 let globalSearchController=null;
 let pendingGlobalSearchItem=null;
 let pendingNativeSearchSelection=null;
+const AUXILIARY_NATIVE_SEARCH_APPLICATIONS=Object.freeze({
+ 'daily-department-activity':Object.freeze({name:'WorkTracer Portal',view:DDA_ROUTE_SECTION,route:DDA_APPLICATION.route}),
+ 'project-leads':Object.freeze({name:'Project Leads Pre-Design Engineering',view:PROJECT_LEADS_SECTION,route:PROJECT_LEADS_ROUTE}),
+ inventory:Object.freeze({name:'WASS/PSTI Inventory',view:INVENTORY_SECTION,route:INVENTORY_ROUTE}),
+ paseo:Object.freeze({name:'Paseo de Lomboy',view:'paseo',route:'#/paseo'}),
+ chatroom:Object.freeze({name:'Chatroom',view:CHATROOM_SECTION,route:CHATROOM_ROUTE})
+});
 let talkBoxState={page:null,selected:null,busy:false,error:'',scope:'',filter:{name:'',status:'All'},features:null,meetingOpen:false,meetingDate:'',meetingHistory:[],meetingRecord:null,meetingRows:[]};
 let talkBoxReportUrl=null;
 function clearTalkBoxReportUrl(){
@@ -7452,6 +7467,15 @@ function navigateGlobalSearchResult(item){
   else location.hash=target;
   return;
  }
+ const auxiliaryApplication=item.native===true?AUXILIARY_NATIVE_SEARCH_APPLICATIONS[item.applicationId]:null;
+ if(auxiliaryApplication&&item.recordId){
+  pendingNativeSearchSelection={applicationId:item.applicationId,recordId:item.recordId,
+   boardId:null,userId:auth.userId,workspaceId:state.context?.workspace_id};
+  const target=auxiliaryApplication.route;
+  if(location.hash===target)void onRoute().catch(error=>notice(error));
+  else location.hash=target;
+  return;
+ }
  if(item.native===true&&item.applicationId==='orders'&&item.recordId){
   const target=orderIntakeHref('all-orders',{},item.recordId);
   if(location.hash===target)void onRoute().catch(notice);
@@ -7532,13 +7556,17 @@ async function openPendingNativeSearchRecord(boardId){
   return;
  }
  const fm1=pending?.applicationId==='fm1';
- if(!pending||(!fm1&&!['tools','toolbox','materials','evaluation','charter','orders','aims'].includes(pending.applicationId))||
-    (fm1?boardId!==null:pending.boardId!==boardId))return;
+ const auxiliary=pending?AUXILIARY_NATIVE_SEARCH_APPLICATIONS[pending.applicationId]:null;
+ const boardApplication=!fm1&&!auxiliary&&['tools','toolbox','materials','evaluation','charter','orders','aims'].includes(pending?.applicationId);
+ if(!pending||(!fm1&&!auxiliary&&!boardApplication)||
+    ((fm1||auxiliary)?boardId!==null:pending.boardId!==boardId))return;
  const serial=routeSerial,userId=pending.userId,workspaceId=pending.workspaceId;
- const module=fm1?{name:'Feedmill Ticketing Portal'}:BOARD_MODULES.find(item=>item.key===pending.applicationId);
+ const module=fm1?{name:'Feedmill Ticketing Portal'}:auxiliary?{name:auxiliary.name}:
+  BOARD_MODULES.find(item=>item.key===pending.applicationId);
  const current=()=>pendingNativeSearchSelection===pending&&serial===routeSerial&&auth.isSignedIn&&auth.userId===userId&&
   state.context?.user_id===userId&&state.context?.workspace_id===workspaceId&&
   (fm1?state.view==='fm1'&&state.boardId===null:
+   auxiliary?state.view===auxiliary.view:
    state.view==='board'&&state.boardId===boardId&&state.board?.board?.id===boardId&&state.board?.board?.name===module?.name);
  if(!current()){if(pendingNativeSearchSelection===pending)pendingNativeSearchSelection=null;return;}
  try{
@@ -7546,11 +7574,12 @@ async function openPendingNativeSearchRecord(boardId){
    recordId:pending.recordId,navigationScope:pending.navigationScope,auth,api:db,workspaceId});
   if(!current()){if(pendingNativeSearchSelection===pending)pendingNativeSearchSelection=null;return;}
   if(!record||typeof record!=='object'||Array.isArray(record))throw new Error('The native record is unavailable.');
-  const title=record.ticket?.ticket_number||record.ticket?.subject||record.name||record.reference||
-   record.po_number||record.payload?.name||record.payload?.assetTag||record.employeeName||
-   record.entity_type||record.period||'Application record';
+  const title=record.ticket?.ticket_number||record.ticket?.subject||record.displayName||record.title||
+   record.name||record.reference||record.po_number||record.payload?.name||record.payload?.assetTag||
+   record.employeeName||record.entity_type||record.period||'Application record';
   const subtitle=record.ticket?.status||record.status||record.requestStatus||
-   record.approvalStatus||record.bookingStatus||'';
+   record.approvalStatus||record.bookingStatus||record.stage?.label||record.stage?.key||
+   record.company_code||record.kind||'';
   hideModal();modal=document.createElement('div');
   modal.className='modal-backdrop native-search-detail-backdrop';
   modal.innerHTML='<aside class="native-search-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="native-search-detail-title">'+
@@ -7654,7 +7683,7 @@ async function onRoute(){
  if(pendingInvitation){pendingInvitation=null;invitationAcceptanceStatus='';}
  if(parts[0]!=='paseo')paseoReadRunId++;
  if(parts[0]==='paseo'){
-  state.view='paseo';await loadPaseoManagement();return;
+  state.view='paseo';await loadPaseoManagement();await openPendingNativeSearchRecord(null);return;
  }
  if(parts[0]==='fm1'){
   const routeRead=beginApplicationRouteRead('FM1 Ticketing');
@@ -7676,21 +7705,21 @@ async function onRoute(){
   if(hash!==INVENTORY_ROUTE)history.replaceState(null,'',location.pathname+location.search+INVENTORY_ROUTE);
   if(state.view!==INVENTORY_SECTION){routeSerial++;stopTimeTrackerClock();}
   state.view=INVENTORY_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
-  state.boardManage=false;state.edit=false;state.error='';render();return;
+  state.boardManage=false;state.edit=false;state.error='';render();await openPendingNativeSearchRecord(null);return;
  }
  if(parts[0]===CHATROOM_SECTION){
   if(hash!==CHATROOM_ROUTE)history.replaceState(null,'',location.pathname+location.search+CHATROOM_ROUTE);
   if(state.view!==CHATROOM_SECTION){routeSerial++;stopTimeTrackerClock();}
   state.view=CHATROOM_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
   state.boardManage=false;state.edit=false;state.error='';
-  render();return;
+  render();await openPendingNativeSearchRecord(null);return;
  }
  if(parts[0]===PROJECT_LEADS_SECTION){
   if(!PROJECT_LEADS_ENABLED){history.replaceState(null,'',location.pathname+location.search+routeHome);approvedRouteHash=routeHome;state.view='overview';render();return;}
   if(hash!==PROJECT_LEADS_ROUTE)history.replaceState(null,'',location.pathname+location.search+PROJECT_LEADS_ROUTE);
   if(state.view!==PROJECT_LEADS_SECTION){routeSerial++;stopTimeTrackerClock();}
   state.view=PROJECT_LEADS_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
-  state.boardManage=false;state.edit=false;state.error='';render();return;
+  state.boardManage=false;state.edit=false;state.error='';render();await openPendingNativeSearchRecord(null);return;
  }
  if(parts[0]===INTRACOM_SECTION){
   if(hash!==INTRACOM_ROUTE)history.replaceState(null,'',location.pathname+location.search+INTRACOM_ROUTE);
@@ -7718,7 +7747,7 @@ async function onRoute(){
   if(state.view!==DDA_ROUTE_SECTION){routeSerial++;stopTimeTrackerClock();}
   state.view=DDA_ROUTE_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
   state.boardManage=false;state.edit=false;state.error='';
-  render();return;
+  render();await openPendingNativeSearchRecord(null);return;
  }
  if(parts[0]==='order-intake'){
   let nextRoute=parseOrderIntakeRoute(hash);
