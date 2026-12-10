@@ -6,8 +6,12 @@ import {buildTimeTrackerOjtAdminPatch} from '../apps/TimeTracker/time-tracker-oj
 import {timeTrackerSessionElapsed} from '../time-tracker-ui.js';
 import {creditedAttendanceMs} from '../time-tracker-policy.js';
 
+// CP-TT-OT-UI-02: the screen opens on "Filed today"; these tests inspect every request.
+const {renderTimeTrackerOvertime:renderOvertimeScreen}=await import('../time-tracker-overtime.js');
+const renderAll=(opts={})=>renderOvertimeScreen({...opts,filters:{status:'All',...(opts.filters||{})}});
+
 test('intern filing identifies the exact session, including two clock-ins on the same day',()=>{
- const html=renderTimeTrackerOvertime({modalOpen:true,access:{otContractActive:true,
+ const html=renderAll({modalOpen:true,access:{otContractActive:true,
   durationOtContractActive:true,internSessions:[
    {id:'ojt:first',clockIn:'2026-11-23T00:00Z',status:'Completed'},
    {id:'ojt:second',clockIn:'2026-11-23T05:00Z',status:'Active'}

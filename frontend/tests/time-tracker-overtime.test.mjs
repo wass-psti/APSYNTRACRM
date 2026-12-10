@@ -10,6 +10,10 @@ import {timeTrackerOtWeek,timeTrackerOtWeekOffsetForDate,overtimeDurationMinutes
  from '../time-tracker-overtime.js';
 import {TimeTrackerNativeClient} from '../time-tracker-native.js';
 
+// CP-TT-OT-UI-02: the screen opens on "Filed today"; these tests inspect every request.
+const {renderTimeTrackerOvertime:renderOvertimeScreen}=await import('../time-tracker-overtime.js');
+const renderAll=(opts={})=>renderOvertimeScreen({...opts,filters:{status:'All',...(opts.filters||{})}});
+
 const now=new Date('2026-11-02T08:00:00Z');
 const admin='a1208d7e-8d27-4f77-947a-9c6fcd742ed0';
 const worker='ed2ef1bc-50ea-4eea-8b83-2d6ec8434797';
@@ -56,7 +60,7 @@ test('manual OT has no cutoff: past dates, today and the next 7 days, duration o
  for(const durationMinutes of [1,45,390,480,720,1200])
   assert.equal(validateManualDurationOvertimeDraft({...past,durationMinutes},directory,now).valid,true);
  assert.equal(validateManualDurationOvertimeDraft({...past,employeeId:'not-in-directory'},directory,now).valid,false);
- const manualHtml=renderTimeTrackerOvertime({requests:[],access:{manualOtManager:true,
+ const manualHtml=renderAll({requests:[],access:{manualOtManager:true,
   otContractActive:true,durationOtContractActive:true,overviewDirectory:directory},
   now,modalOpen:'manual'});
  assert.match(manualHtml,/id="tt-ot-manual-date" type="date" required max="2026-11-09"/);
@@ -67,7 +71,7 @@ test('manual OT has no cutoff: past dates, today and the next 7 days, duration o
  assert.doesNotMatch(manualHtml,/tt-ot-manual-start|tt-ot-manual-end|Overtime starts|Overtime ends/);
 });
 test('metrics reflect actual authorized rows and not screenshot demo numbers',()=>{
- const m=timeTrackerOtMetrics(rows,{},now);
+ const m=timeTrackerOtMetrics(rows,{status:'All'},now);
  assert.equal(m.all.length,2);
  assert.equal(m.submitted,1);
  assert.equal(m.approved,1);
@@ -75,17 +79,17 @@ test('metrics reflect actual authorized rows and not screenshot demo numbers',()
  assert.equal(m.approvalRate,100);
  assert.equal(m.visible.length,2);
  assert.equal(timeTrackerOtMetrics(rows,{status:'Approved'},now).visible.length,1);
- assert.equal(timeTrackerOtMetrics(rows,{search:'not in OT'},now).visible.length,0);
+ assert.equal(timeTrackerOtMetrics(rows,{status:'All',search:'not in OT'},now).visible.length,0);
 });
 test('staged duration-only modal remains read-only until the signed duration contract is active',()=>{
- const employee=renderTimeTrackerOvertime({
+ const employee=renderAll({
   requests:rows,access:{bootstrapApprover:false,otContractActive:true,durationOtContractActive:false},
   modalOpen:true,now});
  assert.match(employee,/id="tt-ot-duration-hours"/);
  assert.doesNotMatch(employee,/tt-ot-start|tt-ot-end|Overtime starts|Overtime ends/);
  assert.match(employee,/type="submit" disabled/);
  assert.doesNotMatch(employee,/tt-ot-review-actions/);
- const bootstrap=renderTimeTrackerOvertime({
+ const bootstrap=renderAll({
   requests:[{...rows[0],canReviewOt:true}],
   access:{bootstrapApprover:true,otContractActive:true,durationOtContractActive:true},modalOpen:true,now});
  assert.match(bootstrap,/tt-ot-review-actions/);
@@ -122,18 +126,18 @@ function setup({role='System Admin',snapshot=null,rpcHandlers={},platformRole=ro
  return new TimeTrackerNativeClient({auth,api});
 }
 test('duration-only OT controls activate only with the signed duration contract',()=>{
- const user=renderTimeTrackerOvertime({requests:rows,
+ const user=renderAll({requests:rows,
   access:{bootstrapApprover:false,otContractActive:true,durationOtContractActive:true},
   modalOpen:true,now});
  assert.doesNotMatch(user,/type="submit" disabled/);
  assert.match(user,/id="tt-ot-duration-hours"/);
  assert.doesNotMatch(user,/tt-ot-review-actions/);
- const bootstrap=renderTimeTrackerOvertime({requests:[{...rows[0],canReviewOt:true}],
+ const bootstrap=renderAll({requests:[{...rows[0],canReviewOt:true}],
   access:{bootstrapApprover:true,otContractActive:true,durationOtContractActive:true},
   modalOpen:true,now});
  assert.match(bootstrap,/tt-ot-review-actions/);
  assert.doesNotMatch(bootstrap,/data-action="tt-ot-approve"[^>]* disabled/);
- const absent=renderTimeTrackerOvertime({requests:rows,
+ const absent=renderAll({requests:rows,
   access:{bootstrapApprover:true,otContractActive:true,durationOtContractActive:false},
   modalOpen:true,now});
  assert.match(absent,/type="submit" disabled/);
@@ -179,7 +183,7 @@ test('System Admin sees hours-only manual OT controls and review actions only fo
   otContractActive:true,durationOtContractActive:true,overviewDirectory:[
    {id:admin,status:'active',display_name:'Administrator'},
    {id:worker,status:'active',display_name:'Worker One'}]};
- const html=renderTimeTrackerOvertime({requests:[manualRow,regularRow],access,now,modalOpen:'manual'});
+ const html=renderAll({requests:[manualRow,regularRow],access,now,modalOpen:'manual'});
  assert.match(html,/File Overtime/);
  assert.match(html,/tt-ot-manual-employee/);
  assert.match(html,/ADMINISTRATIVE ENTRY/);
@@ -188,10 +192,10 @@ test('System Admin sees hours-only manual OT controls and review actions only fo
  assert.match(html,/id="tt-ot-manual-duration-hours"/);
  assert.doesNotMatch(html,/tt-ot-manual-start|tt-ot-manual-end|Overtime starts|Overtime ends/);
  assert.equal((html.match(/data-action="tt-ot-approve"/g)||[]).length,1);
- const platformAdmin=renderTimeTrackerOvertime({requests:[],access:{
+ const platformAdmin=renderAll({requests:[],access:{
   ...access,moduleRole:'Employee',manualOtManager:true},now,modalOpen:'manual'});
  assert.match(platformAdmin,/tt-ot-manual-form/);
- const employee=renderTimeTrackerOvertime({requests:[{...manualRow,canReviewOt:false}],
+ const employee=renderAll({requests:[{...manualRow,canReviewOt:false}],
   access:{userId:worker,moduleRole:'Employee',manualOtManager:false,otContractActive:true},now});
  assert.match(employee,/File Overtime/);
  assert.doesNotMatch(employee,/tt-ot-manual-open/);
@@ -302,7 +306,7 @@ test('overtime search retains same-status request nodes for immediate query broa
  const m=timeTrackerOtMetrics(rows,{status:'Submitted',search:'emergency'},now);
  assert.equal(m.visible.length,1);
  assert.equal(m.statusRows.length,1);
- const html=renderTimeTrackerOvertime({requests:rows,filters:{status:'Submitted',search:'emergency'},now});
+ const html=renderAll({requests:rows,filters:{status:'Submitted',search:'emergency'},now});
  assert.match(html,/data-search-text="worker one emergency preparation and review 2026-11-02"/);
  assert.match(html,/data-tt-ot-empty hidden/);
 });
@@ -329,12 +333,12 @@ test('Bootstrap receives self-review controls for every OT policy while System A
   {...rows[0],id:'50000000-0000-4000-8000-000000000043',ownerId:'cloud:'+admin,
    otPolicy:'manual-duration-v1',submissionSource:'manual_admin',canReviewOt:true,canReviewDuration:true}
  ];
- const bootstrap=renderTimeTrackerOvertime({requests:selfRows,
+ const bootstrap=renderAll({requests:selfRows,
   access:{userId:admin,bootstrapApprover:true,otContractActive:true},now});
  assert.equal((bootstrap.match(/data-action="tt-ot-approve"/g)||[]).length,3);
  assert.equal((bootstrap.match(/data-action="tt-ot-reject"/g)||[]).length,3);
  const manual={...selfRows[2],canReviewOt:false};
- const systemAdmin=renderTimeTrackerOvertime({requests:[manual],
+ const systemAdmin=renderAll({requests:[manual],
   access:{userId:admin,moduleRole:'System Admin',manualOtManager:true,bootstrapApprover:false,otContractActive:true},now});
  assert.doesNotMatch(systemAdmin,/data-action="tt-ot-approve"/);
  assert.doesNotMatch(systemAdmin,/data-action="tt-ot-reject"/);
@@ -382,7 +386,7 @@ test('signed bootstrap client decides own legacy, duration and manual-duration O
 
 
 test('employee OT filing collects date, requested hours and reason only',()=>{
- const html=renderTimeTrackerOvertime({
+ const html=renderAll({
   requests:rows,access:{bootstrapApprover:false,otContractActive:true,durationOtContractActive:true},
   modalOpen:true,now
  });
@@ -531,16 +535,16 @@ test('signed duration contract renders hours-only filing and HR/System Admin rev
  const durationRow={...rows[0],otPolicy:'duration-v1',canReviewOt:true,canReviewDuration:true};
  const access={moduleRole:'HR',userId:admin,durationOtContractActive:true,
   durationOtApprover:true,durationOtHrApprover:true,otContractActive:true};
- const html=renderTimeTrackerOvertime({requests:[durationRow],access,modalOpen:true,now});
+ const html=renderAll({requests:[durationRow],access,modalOpen:true,now});
  assert.match(html,/id="tt-ot-duration-hours"/);
  assert.match(html,/id="tt-ot-duration-hours"[^>]*min="0" max="20" step="1"/);
  assert.match(html,/id="tt-ot-duration-hours"[^>]*value=""/);
  assert.doesNotMatch(html,/tt-ot-start|tt-ot-end|Overtime starts|Overtime ends/);
  assert.match(html,/data-action="tt-ot-approve"/);
- const systemAdmin=renderTimeTrackerOvertime({requests:[durationRow],access:{
+ const systemAdmin=renderAll({requests:[durationRow],access:{
   ...access,moduleRole:'System Admin',durationOtApprover:true,durationOtHrApprover:false},now});
  assert.match(systemAdmin,/data-action="tt-ot-approve"/);
- const employee=renderTimeTrackerOvertime({requests:[{...durationRow,canReviewOt:false}],
+ const employee=renderAll({requests:[{...durationRow,canReviewOt:false}],
   access:{...access,userId:worker,moduleRole:'Employee',durationOtApprover:false,durationOtHrApprover:false},now});
  assert.doesNotMatch(employee,/data-action="tt-ot-approve"/);
 });
@@ -618,13 +622,14 @@ test('OT table displays requested hours and never exposes legacy clock ranges',(
  const approved={...rows[1],id:'duration-approved',otPolicy:'duration-v1',
   durationMinutes:180,start:'',end:'',attendanceRecordId:'record-1',
   attendanceCredit:{actualMinutes:150,payableMinutes:120}};
- const durationHtml=renderTimeTrackerOvertime({
+ const durationHtml=renderAll({
   requests:[pending,approved],access:{otContractActive:true,durationOtContractActive:true},now
  });
- assert.match(durationHtml,/<span>Requested Hours<\/span>/);
+ assert.match(durationHtml,/<span>Requested<\/span>/);
+ assert.match(durationHtml,/>Final OT</);
  assert.match(durationHtml,/3h/);
  assert.doesNotMatch(durationHtml,/Requested OT|06:00 PM|08:00 PM|payable/);
- const legacyHtml=renderTimeTrackerOvertime({
+ const legacyHtml=renderAll({
   requests:rows,access:{otContractActive:true,durationOtContractActive:true},now
  });
  assert.match(legacyHtml,/2h/);
@@ -649,14 +654,14 @@ test('OT Edit is available only for signed finalized decisions, with no redundan
  const access={otContractActive:true};
  for(const status of ['Approved','Rejected']){
   const row={...rows[1],status,decidedAt,canEditDecision:true};
-  const html=renderTimeTrackerOvertime({requests:[row],access,now});
+  const html=renderAll({requests:[row],access,now});
   assert.match(html,/data-action="tt-ot-edit"/);
   assert.match(html,/<span>Filed by<\/span><span>Approved \/ Rejected by<\/span>/);assert.doesNotMatch(html,/<summary>View<\/summary>/);
   assert.doesNotMatch(html,/data-action="tt-ot-approve"/);
-  assert.doesNotMatch(renderTimeTrackerOvertime({requests:[{...row,canEditDecision:false}],access,now}),/data-action="tt-ot-edit"/);
-  assert.doesNotMatch(renderTimeTrackerOvertime({requests:[row],access:{otContractActive:false},now}),/data-action="tt-ot-edit"/);
+  assert.doesNotMatch(renderAll({requests:[{...row,canEditDecision:false}],access,now}),/data-action="tt-ot-edit"/);
+  assert.doesNotMatch(renderAll({requests:[row],access:{otContractActive:false},now}),/data-action="tt-ot-edit"/);
  }
- assert.doesNotMatch(renderTimeTrackerOvertime({requests:[{...rows[0],decidedAt,canEditDecision:true}],access,now}),/data-action="tt-ot-edit"/);
+ assert.doesNotMatch(renderAll({requests:[{...rows[0],decidedAt,canEditDecision:true}],access,now}),/data-action="tt-ot-edit"/);
 });
 
 test('signed OT correction passes exact previous decision and verifies response',async()=>{
@@ -699,7 +704,7 @@ test('signed OT fixtures on adjacent Philippine weeks select their real date win
 });
 
 test('OT reference has four duration cards and duration-only self-filing layout',()=>{
- const html=renderTimeTrackerOvertime({requests:rows,access:{otContractActive:true,durationOtContractActive:true},modalOpen:true,now});
+ const html=renderAll({requests:rows,access:{otContractActive:true,durationOtContractActive:true},modalOpen:true,now});
  assert.equal((html.match(/class="tt-ot-reference-metric /g)||[]).length,4);
  assert.equal((html.match(/<h3>Overtime<\/h3>/g)||[]).length,1);
  assert.match(html,/value="Myself" readonly/);assert.match(html,/<span>Filed by<\/span><span>Approved \/ Rejected by<\/span>/);
@@ -712,36 +717,36 @@ test('OT reference has four duration cards and duration-only self-filing layout'
 test('global search can reveal the exact authorized OT request without restoring View',()=>{
  const first={...rows[0],id:'target',task:'<b>Selected signed reason</b>'};
  const second={...rows[1],id:'other',task:'Unselected signed reason'};
- const html=renderTimeTrackerOvertime({requests:[first,second],expandedRequestIds:['target'],now});
+ const html=renderAll({requests:[first,second],expandedRequestIds:['target'],now});
  assert.equal((html.match(/aria-label="Selected overtime request"/g)||[]).length,1);
  assert.match(html,/&lt;b&gt;Selected signed reason&lt;\/b&gt;/);
  assert.doesNotMatch(html,/<b>Selected signed reason<\/b>|<summary>View<\/summary>/);
  assert.match(html,/class="tt-ot-reference-reason"><small>Reason<\/small><span>Unselected signed reason<\/span><\/div>/);
- assert.doesNotMatch(renderTimeTrackerOvertime({requests:[second],expandedRequestIds:['target'],now}),/aria-label="Selected overtime request"/);
+ assert.doesNotMatch(renderAll({requests:[second],expandedRequestIds:['target'],now}),/aria-label="Selected overtime request"/);
 });
 
 test('OT filer and latest reviewer are separate signed fields for every visible status',()=>{
  const approved={...rows[0],id:'approved-attribution',status:'Approved',filedByName:'Original Filer',reviewerName:'Approving HR'};
  const rejected={...approved,id:'rejected-attribution',status:'Rejected',reviewerName:'Rejecting Admin'};
  const pending={...approved,id:'pending-attribution',status:'Submitted',reviewerName:'Stale Reviewer'};
- const html=renderTimeTrackerOvertime({requests:[approved,rejected,pending],access:{moduleRole:'Employee'},now});
+ const html=renderAll({requests:[approved,rejected,pending],access:{moduleRole:'Employee'},now});
  assert.match(html,/<span>Filed by<\/span><span>Approved \/ Rejected by<\/span>/);
  assert.equal((html.match(/<span>Original Filer<\/span>/g)||[]).length,3);
  assert.match(html,/<small>Approved by<\/small><span>Approving HR<\/span>/);
  assert.match(html,/<small>Rejected by<\/small><span>Rejecting Admin<\/span>/);
  assert.match(html,/<small>Decision<\/small><span>Awaiting review<\/span>/);
  assert.doesNotMatch(html,/Stale Reviewer/);
- const unknown=renderTimeTrackerOvertime({requests:[{...approved,reviewerName:''}],now});
+ const unknown=renderAll({requests:[{...approved,reviewerName:''}],now});
  assert.match(unknown,/<small>Approved by<\/small><span>Name unavailable<\/span>/);
- const escaped=renderTimeTrackerOvertime({requests:[{...approved,reviewerName:'<script>bad</script>',filedByName:'<b>filer</b>'}],now});
+ const escaped=renderAll({requests:[{...approved,reviewerName:'<script>bad</script>',filedByName:'<b>filer</b>'}],now});
  assert.match(escaped,/&lt;script&gt;bad&lt;\/script&gt;/);
  assert.match(escaped,/&lt;b&gt;filer&lt;\/b&gt;/);
  assert.doesNotMatch(escaped,/<script>/);
 });
 
-test('OT table preserves the submitted reason in its own column before Requested Hours',()=>{
+test('OT table preserves the submitted reason in its own column before Requested and Final OT',()=>{
  const reason='<b>Urgent site inspection</b> & equipment follow-up';
- const html=renderTimeTrackerOvertime({
+ const html=renderAll({
   requests:[{...rows[0],id:'reason-column',task:reason}],
   access:{otContractActive:true,durationOtContractActive:true},now
  });
@@ -752,7 +757,8 @@ test('OT table preserves the submitted reason in its own column before Requested
   '<span>Employee</span>',
   '<button type="button" data-action="tt-ot-sort" aria-label="Sort by date">Date ',
   '<span>Reason</span>',
-  '<span>Requested Hours</span>',
+  '<span>Requested</span>',
+  'Final OT</span>',
   '<span>Filed by</span>',
   '<span>Approved / Rejected by</span>',
   '<span>Status</span>',
@@ -768,7 +774,7 @@ test('OT table preserves the submitted reason in its own column before Requested
  assert.doesNotMatch(html,/<b>Urgent site inspection/);
  assert.match(html,/class="[^"]*\btt-ot-reference-filer\b[^"]*"/);
  assert.match(html,/class="[^"]*\btt-ot-reference-reviewer\b[^"]*"/);
- const missingReason=renderTimeTrackerOvertime({requests:[{...rows[0],task:''}],now});
+ const missingReason=renderAll({requests:[{...rows[0],task:''}],now});
  assert.ok(missingReason.includes('class="tt-ot-reference-reason"><small>Reason</small><span>—</span></div>'));
 });
 
@@ -787,7 +793,7 @@ test('same-day non-overlapping OT intervals remain separate in totals and the re
  assert.equal(metrics.approved,1);
  assert.equal(metrics.pendingMinutes,120);
  assert.equal(metrics.approvedMinutes,120);
- const html=renderTimeTrackerOvertime({requests:sameDate,
+ const html=renderAll({requests:sameDate,
   access:{otContractActive:true,durationOtContractActive:true},now});
  assert.match(html,/data-request-id="same-day-interval-one"/);
  assert.match(html,/data-request-id="same-day-interval-two"/);
@@ -817,11 +823,10 @@ test('explicit AM/PM placement preserves the existing exact-minute duration cont
  assert.equal(placed.valid,true);assert.equal(placed.endAt-placed.startAt,14400000);
  assert.equal(validatePlacedManualOvertimeDraft({...draft,employeeId:worker},directory,now).valid,true);
  assert.equal(validatePlacedManualOvertimeDraft({...draft,employeeId:worker,date:'2026-11-03'},directory,now).valid,false);
- const markup=renderTimeTrackerOvertime({modalOpen:true,form:draft,now});
- assert.match(markup,/id="tt-ot-placement"/);
- assert.match(markup,/10:00 PM – 02:00 AM \(\+1 day\)/);
+ const markup=renderAll({modalOpen:true,form:draft,now});
+ // CP-TT-OT-UI-02: the filing form no longer offers an "Overtime placement" field.
+ assert.doesNotMatch(markup,/id="tt-ot-placement"|Overtime placement/);
  assert.match(markup,/max="20"/);
- assert.doesNotMatch(renderTimeTrackerOvertime({modalOpen:true,form:draft,now,access:{internSessions:[]}}),/id="tt-ot-placement"/);
 });
 test('explicit placement uses existing signed interval RPCs and validates returned instants',async()=>{
  const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
@@ -857,7 +862,7 @@ test('existing OT advisory counts only active rows for the selected owner and da
  assert.equal(timeTrackerOtExistingSummary(authorized,'',date),'');
  assert.equal(timeTrackerOtExistingSummary(undefined,ownerId,date),'');
  assert.match(timeTrackerOtExistingSummary([...authorized,{id:'f',ownerId,date,status:'Approved',durationMinutes:null}],ownerId,date),/unavailable durations/);
- const html=renderTimeTrackerOvertime({requests:authorized,access:{
+ const html=renderAll({requests:authorized,access:{
   userId:worker,manualOtManager:true,otContractActive:true,durationOtContractActive:true,
   overviewDirectory:[{id:worker,status:'active',display_name:'Worker One'}]
  },modalOpen:'manual',form:{employeeId:worker,date,durationMinutes:425},now});
@@ -884,15 +889,14 @@ test('manual overtime advisory refreshes when employee or date changes',()=>{
 
 test('OJT manual filing retains its signed duration-only path and roster',()=>{
  const internId='ojt:00000000-0000-4000-8000-000000000009';
- const html=renderTimeTrackerOvertime({access:{
+ const html=renderAll({access:{
   manualOtManager:true,otContractActive:true,durationOtContractActive:true,
   overviewDirectory:[{id:worker,status:'active',display_name:'Worker One'}],
   ojtInterns:[{id:internId.slice(4),name:'Intern One'}]
  },modalOpen:'manual',form:{employeeId:internId,date:'2026-11-09',durationMinutes:425,placementTime:'10:00 PM'},now});
  assert.match(html,/Intern One \(OJT\)/);
  assert.match(html,/id="tt-ot-manual-date" type="date" required max="2026-11-09"/);
- assert.match(html,/for="tt-ot-manual-placement" hidden/);
- assert.match(html,/id="tt-ot-manual-placement"[^>]*value="" disabled/);
+ assert.doesNotMatch(html,/tt-ot-manual-placement|Overtime placement/);
 });
 
 test('historical exact placement exposes only the signed existing edit capability',()=>{
@@ -905,9 +909,9 @@ test('historical exact placement exposes only the signed existing edit capabilit
  const form=validateHistoricalOvertimePlacement(request,'10:00 PM',now);
  assert.equal(form.valid,true);assert.equal(form.endTime,'05:05');assert.equal(form.endAt-form.startAt,425*60000);
  assert.equal(validateHistoricalOvertimePlacement({...request,date:'2026-11-03'},'10:00 PM',now).valid,false);
- assert.match(renderTimeTrackerOvertime({requests:[request],access,now}),/data-action="tt-ot-place-request"/);
- assert.doesNotMatch(renderTimeTrackerOvertime({requests:[request],access:{...access,exactPlacementOtContractActive:false},now}),/data-action="tt-ot-place-request"/);
- assert.match(renderTimeTrackerOvertime({requests:[request],access,now,modalOpen:'place',form:{requestId:request.id,placementTime:'10:00 PM'}}),/id="tt-ot-place-form"/);
+ // CP-TT-OT-UI-02: placement is no longer offered from the request list.
+ assert.doesNotMatch(renderAll({requests:[request],access,now}),/data-action="tt-ot-place-request"/);
+ assert.match(renderAll({requests:[request],access,now,modalOpen:'place',form:{requestId:request.id,placementTime:'10:00 PM'}}),/id="tt-ot-place-form"/);
 });
 test('signed historical placement checks exact RPC and receipt',async()=>{
  const id='50000000-0000-4000-8000-000000000051',date='2026-11-01';
@@ -953,7 +957,7 @@ test('OT date range filters rows across weeks and renders From/To with search on
  const ranged=timeTrackerOtMetrics(rangeRows,{from:'2026-10-01',to:'2026-11-30'},now);
  assert.deepEqual(ranged.all.map(r=>r.id).sort(),['nov','oct']);
  assert.equal(ranged.approvedMinutes,120);
- const html=renderTimeTrackerOvertime({requests:rangeRows,filters:{from:'2026-10-01',to:'2026-11-30'},now});
+ const html=renderAll({requests:rangeRows,filters:{from:'2026-10-01',to:'2026-11-30'},now});
  assert.match(html,/id="tt-ot-range-form"/);
  assert.match(html,/id="tt-ot-range-from" name="from" type="date" value="2026-10-01"/);
  assert.match(html,/id="tt-ot-range-to" name="to" type="date" value="2026-11-30"/);
@@ -961,8 +965,8 @@ test('OT date range filters rows across weeks and renders From/To with search on
  assert.match(html,/Oct 1, 2026 – Nov 30, 2026/);
  const filters=html.slice(html.indexOf('tt-ot-reference-filters'));
  assert.ok(filters.indexOf('id="tt-ot-search"')<filters.indexOf('class="tt-ot-tabs"'),'search comes before the status tabs');
- const plain=renderTimeTrackerOvertime({requests:rangeRows,now});
+ const plain=renderAll({requests:rangeRows,now});
  assert.doesNotMatch(plain,/tt-ot-range-clear/);
  assert.match(plain,/id="tt-ot-range-from" name="from" type="date" value=""/);
- assert.match(renderTimeTrackerOvertime({requests:[],filters:{from:'2026-10-01',to:'2026-10-02'},now}),/No overtime in this date range/);
+ assert.match(renderAll({requests:[],filters:{from:'2026-10-01',to:'2026-10-02'},now}),/No overtime in this date range/);
 });

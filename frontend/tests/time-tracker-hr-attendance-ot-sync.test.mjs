@@ -7,6 +7,10 @@ import {renderTimeTrackerNative} from '../time-tracker-ui.js';
 import {renderTimeTrackerAdminEditor,buildTimeTrackerAdminPatch} from '../time-tracker-record-management.js';
 import {projectTimeTrackerLog} from '../time-tracker-history.js';
 
+// CP-TT-OT-UI-02: the screen opens on "Filed today"; these tests inspect every request.
+const {renderTimeTrackerOvertime:renderOvertimeScreen}=await import('../time-tracker-overtime.js');
+const renderAll=(opts={})=>renderOvertimeScreen({...opts,filters:{status:'All',...(opts.filters||{})}});
+
 const actor='00000000-0000-4000-8000-000000000003';
 const employee='00000000-0000-4000-8000-000000000004';
 const workspace='00000000-0000-4000-8000-000000000001';
@@ -183,14 +187,14 @@ test('OT requests: exact minutes, edit by filer/admin and delete by System Admin
  const base={id:'r1',name:'Darril',date:'2026-12-02',status:'Approved',durationMinutes:240,task:'Original reason text',
   decidedAt:'2026-12-02T10:00:00Z',canEditDecision:true};
  const access={otContractActive:true,durationOtContractActive:true};
- const html=ot.renderTimeTrackerOvertime({requests:[{...base,canEditRequest:true,canDeleteRequest:true}],access,
+ const html=renderAll({requests:[{...base,canEditRequest:true,canDeleteRequest:true}],access,
   now:new Date('2026-12-03T04:00:00Z')});
  assert.match(html,/data-action="tt-ot-edit-request"/);
  assert.match(html,/data-action="tt-ot-delete"/);
  assert.match(html,/>Change decision</);
- const none=ot.renderTimeTrackerOvertime({requests:[base],access,now:new Date('2026-12-03T04:00:00Z')});
+ const none=renderAll({requests:[base],access,now:new Date('2026-12-03T04:00:00Z')});
  assert.doesNotMatch(none,/tt-ot-edit-request|tt-ot-delete/);
- const modal=ot.renderTimeTrackerOvertime({requests:[{...base,canEditRequest:true}],access,modalOpen:'edit',
+ const modal=renderAll({requests:[{...base,canEditRequest:true}],access,modalOpen:'edit',
   form:{requestId:'r1',durationMinutes:390,reason:'Corrected overtime reason'},now:new Date('2026-12-03T04:00:00Z')});
  assert.match(modal,/id="tt-ot-edit-form" data-request-id="r1"/);
  assert.match(modal,/id="tt-ot-edit-duration-hours"[^>]*value="6"/);
@@ -214,10 +218,10 @@ test('OT picker lists live employees and interns; intern filing goes to the inte
   ojtInterns:[{id:intern,name:'Ana Intern'}]};
  const roster=ot.timeTrackerOtManualRoster(access);
  assert.deepEqual(roster.map(r=>[r.id,r.label]),[['ojt:'+intern,'Ana Intern (OJT)'],[employee,'Darril Humonong']]);
- const html=ot.renderTimeTrackerOvertime({requests:[],access,modalOpen:'manual',now:new Date('2026-12-03T04:00:00Z')});
+ const html=renderAll({requests:[],access,modalOpen:'manual',now:new Date('2026-12-03T04:00:00Z')});
  assert.match(html,/<option value="ojt:70000000-0000-4000-8000-000000000007">Ana Intern \(OJT\)<\/option>/);
  assert.match(html,/System Admin \/ HR/);
- const noLog=ot.renderTimeTrackerOvertime({requests:[{id:'x',name:'Ana Intern',date:'2026-12-03',status:'Submitted',
+ const noLog=renderAll({requests:[{id:'x',name:'Ana Intern',date:'2026-12-03',status:'Submitted',
   durationMinutes:60,task:'Inventory count after hours',attendanceFound:false,canReviewOt:true}],access,now:new Date('2026-12-03T04:00:00Z')});
  assert.match(noLog,/class="tt-ot-no-log"[^>]*>No log found</);
  assert.match(noLog,/data-action="tt-ot-approve"/);
@@ -303,7 +307,7 @@ test('intern OT rows expose edit/delete to reviewers in the migration',()=>{
 
 test('OT table actions are compact icon buttons with accessible labels',async()=>{
  const {renderTimeTrackerOvertime}=await import('../time-tracker-overtime.js');
- const html=renderTimeTrackerOvertime({
+ const html=renderAll({
   requests:[{id:'r1',ownerId:'cloud:u1',name:'Ana Cruz',date:'2026-11-02',task:'Month-end close',
    status:'Submitted',durationMinutes:90,canReviewOt:true,canEditRequest:true,canDeleteRequest:true}],
   access:{otContractActive:true,durationOtContractActive:true,manualOtManager:true},now:Date.parse('2026-11-03T02:00:00Z')});

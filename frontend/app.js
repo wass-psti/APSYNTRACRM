@@ -13253,7 +13253,7 @@ async function action(name,button){
    if(Math.abs(offset)>TT_OT_MAX_WEEK_OFFSET)return;
    state.ttOtFilters={...state.ttOtFilters,weekOffset:offset,from:'',to:''};
   }
-  if(name==='tt-ot-status'&&['All','Submitted','Approved','Rejected'].includes(button.dataset.status))
+  if(name==='tt-ot-status'&&['Today','All','Submitted','Approved','Rejected'].includes(button.dataset.status))
    state.ttOtFilters={...state.ttOtFilters,status:button.dataset.status};
   if(name==='tt-ot-sort')
    state.ttOtFilters={...state.ttOtFilters,
@@ -13261,7 +13261,7 @@ async function action(name,button){
   render();
   if(name==='tt-ot-open')root.querySelector('#tt-ot-date')?.focus();
   if(name==='tt-ot-manual-open')root.querySelector('#tt-ot-manual-employee')?.focus();
-  if(name==='tt-ot-close')root.querySelector('[data-action="tt-ot-open"]')?.focus();
+  if(name==='tt-ot-close')root.querySelector('.tt-ot-file-button')?.focus();
   break;
  }
  case 'tt-ot-reason':{
@@ -13270,6 +13270,11 @@ async function action(name,button){
   if(input){input.value=button.dataset.reason||'';input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();}
   break;
  }
+ case 'tt-ot-delete-confirm':{
+  if(state.ttBusy||state.ttOtModalOpen!=='delete'||button.dataset.id!==state.ttOtDraft?.requestId)return;
+  const target={dataset:{id:button.dataset.id,confirmed:'true'}};
+  return action(button.dataset.kind==='withdraw'?'tt-ot-withdraw':'tt-ot-delete',target);
+ }
  case 'tt-ot-withdraw':{
   if(!TT_OT_WRITES_ACCEPTED||state.ttBusy||state.view!=='board'||state.tab!=='attendance'||
      state.ttView!=='ot'||state.ttAttendance?.status!=='VERIFIED_READ')return;
@@ -13277,16 +13282,22 @@ async function action(name,button){
   const selected=requestId.startsWith('ojt:')?state.ttOjtSelected:null;
   const snapshot=selected?timeTrackerDisplaySnapshot():state.ttAttendance;
   if(!snapshot?.otRequests?.some(row=>row.id===requestId&&row.status==='Submitted'&&row.canWithdraw===true))return;
-  if(!confirm('Remove this pending overtime request? This action cannot be undone.'))return;
+  if(button.dataset.confirmed!=='true'){
+   state.ttOtDraft={requestId,kind:'withdraw'};state.ttOtModalOpen='delete';render();
+   root.querySelector('.tt-ot-delete-dialog')?.focus();
+   return;
+  }
   state.ttBusy=true;render();
   try{
    if(selected)await timeTrackerOjt.perform(selected.scope,'timetracker_ojt_withdraw_ot',{
     p_intern_id:selected.id,p_request_id:requestId.slice(4)
    });
    else await timeTracker.withdrawOvertime(state.boardId,requestId);
+   state.ttOtModalOpen=false;state.ttOtDraft={};
    await loadTimeTracker();
-   toast('Overtime request removed.');
-  }finally{state.ttBusy=false;render();}
+   toast('Overtime request permanently deleted.');
+  }catch(error){notice(error);}
+  finally{state.ttBusy=false;render();}
   break;
  }
  case 'tt-ot-place-request':{
@@ -13320,14 +13331,17 @@ async function action(name,button){
   if(state.ttAttendance.access?.otContractActive!==true||request?.canDeleteRequest!==true){
    toast('This overtime request can no longer be deleted. Refresh overtime and try again.',true);return;
   }
-  const note=request.status==='Approved'?
-   ' It is approved: the overtime will be removed from the employee’s attendance log (an active session returns to the 9-hour clock-out).':'';
-  if(!confirm('Delete this '+(request.status==='Submitted'?'pending':request.status.toLowerCase())+' overtime request for '+request.name+'?'+note+' The deletion is audited.'))return;
+  if(button.dataset.confirmed!=='true'){
+   state.ttOtDraft={requestId:request.id,kind:'delete'};state.ttOtModalOpen='delete';render();
+   root.querySelector('.tt-ot-delete-dialog')?.focus();
+   return;
+  }
   state.ttBusy=true;render();
   try{
    await timeTracker.deleteOvertimeRequest(state.boardId,request.id);
+   state.ttOtModalOpen=false;state.ttOtDraft={};
    await loadTimeTracker();
-   toast('Overtime request deleted.');
+   toast('Overtime request permanently deleted.');
   }catch(error){notice(error);}
   finally{state.ttBusy=false;render();}
   break;
@@ -16835,19 +16849,21 @@ root.addEventListener('submit',event=>{
    employeeId:root.querySelector('#tt-ot-manual-employee')?.value||'',
    date:root.querySelector('#tt-ot-manual-date')?.value||'',
    durationMinutes:timeTrackerOtFormMinutes(root,'tt-ot-manual-duration'),
-   reason:root.querySelector('#tt-ot-manual-reason')?.value||'',
-   ...(root.querySelector('#tt-ot-manual-placement')?.value?.trim()?{placementTime:root.querySelector('#tt-ot-manual-placement').value}:{})
+   reason:root.querySelector('#tt-ot-manual-reason')?.value||''
   };
   let weekOffset;
   try{weekOffset=timeTrackerOtWeekOffsetForDate(draft.date);}
   catch(error){toast(error.message,true);return;}
+  const forSelf=draft.employeeId===access?.userId;
   state.ttOtDraft={...draft};state.ttBusy=true;render();
-  Promise.resolve(timeTracker.submitManualOvertime(state.boardId,draft))
+  Promise.resolve(forSelf?
+   timeTracker.submitOvertime(state.boardId,{date:draft.date,durationMinutes:draft.durationMinutes,reason:draft.reason}):
+   timeTracker.submitManualOvertime(state.boardId,draft))
    .then(async()=>{
-    state.ttOtFilters={...state.ttOtFilters,weekOffset,from:'',to:'',status:'All',search:''};
+    state.ttOtFilters={...state.ttOtFilters,weekOffset,from:'',to:'',status:'Today',search:''};
     state.ttOtModalOpen=false;state.ttOtDraft={};
     await loadTimeTracker();
-    toast('Manual OT submitted for employee review.');
+    toast(forSelf?'OT request submitted for authorized approval.':'Overtime filed on the employee’s behalf for review.');
    }).catch(notice).finally(()=>{state.ttBusy=false;render();});
   return;
  }
@@ -16870,8 +16886,7 @@ root.addEventListener('submit',event=>{
   const draft={
    date:root.querySelector('#tt-ot-date')?.value||'',
    durationMinutes:timeTrackerOtFormMinutes(root,'tt-ot-duration'),
-   reason:root.querySelector('#tt-ot-reason')?.value||'',
-   ...(root.querySelector('#tt-ot-placement')?.value?.trim()?{placementTime:root.querySelector('#tt-ot-placement').value}:{})
+   reason:root.querySelector('#tt-ot-reason')?.value||''
   };
   if(intern)draft.recordId=recordId;
   state.ttOtDraft={...draft};
@@ -16881,11 +16896,12 @@ root.addEventListener('submit',event=>{
    p_intern_id:intern.id,p_record_id:recordId.slice(4),p_minutes:draft.durationMinutes,p_reason:draft.reason
   }):timeTracker.submitOvertime(state.boardId,draft))
    .then(async()=>{state.ttOtModalOpen=false;state.ttOtDraft={};
+     state.ttOtFilters={...state.ttOtFilters,status:'Today'};
      await loadTimeTracker();toast('OT request submitted for authorized approval.');})
    .catch(notice).finally(()=>{
     state.ttBusy=false;render();
     if(state.ttOtModalOpen)root.querySelector('#tt-ot-date')?.focus({preventScroll:true});
-    else root.querySelector('[data-action="tt-ot-open"]')?.focus();
+    else root.querySelector('.tt-ot-file-button')?.focus();
    });
   return;
  }
@@ -17043,8 +17059,7 @@ root.addEventListener('input',event=>{
    employeeId:manualOvertimeForm.querySelector('#tt-ot-manual-employee')?.value||'',
    date:manualOvertimeForm.querySelector('#tt-ot-manual-date')?.value||'',
    durationMinutes:timeTrackerOtFormMinutes(manualOvertimeForm,'tt-ot-manual-duration'),
-   reason:manualOvertimeForm.querySelector('#tt-ot-manual-reason')?.value||'',
-   ...(manualOvertimeForm.querySelector('#tt-ot-manual-placement')?.value?.trim()?{placementTime:manualOvertimeForm.querySelector('#tt-ot-manual-placement').value}:{})
+   reason:manualOvertimeForm.querySelector('#tt-ot-manual-reason')?.value||''
   };
   updateTimeTrackerManualOtPreview(manualOvertimeForm,state.ttAttendance?.otRequests);return;
  }

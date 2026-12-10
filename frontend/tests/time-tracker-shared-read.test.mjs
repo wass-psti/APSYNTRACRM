@@ -5,6 +5,10 @@ import {timeTrackerLogRowsForSnapshot,renderTimeTrackerLog} from '../time-tracke
 import {renderTimeTrackerOjtSharedRead} from '../time-tracker-ui.js';
 import {renderTimeTrackerOvertime} from '../time-tracker-overtime.js';
 
+// CP-TT-OT-UI-02: the screen opens on "Filed today"; these tests inspect every request.
+const {renderTimeTrackerOvertime:renderOvertimeScreen}=await import('../time-tracker-overtime.js');
+const renderAll=(opts={})=>renderOvertimeScreen({...opts,filters:{status:'All',...(opts.filters||{})}});
+
 const self='21000000-0000-4000-8000-000000000001';
 const peer='21000000-0000-4000-8000-000000000002';
 const intern='21000000-0000-4000-8000-000000000004';
@@ -39,7 +43,7 @@ test('peer OT capability flags cannot grant decisions or removal',()=>{
  assert.equal(sharedRead.overtime[0].canReviewOt,false);
  assert.equal(sharedRead.overtime[0].canReviewDuration,false);
  assert.equal(sharedRead.overtime[0].canWithdraw,false);
- const html=renderTimeTrackerOvertime({requests:sharedRead.overtime,access,now});
+ const html=renderAll({requests:sharedRead.overtime,access,now});
  assert.match(html,/Peer Person/);
  assert.doesNotMatch(html,/data-action="tt-ot-(approve|reject|withdraw)"/);
 });

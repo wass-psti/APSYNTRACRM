@@ -3178,6 +3178,13 @@
       "file": "20261210080000_cp_tt_shift_ot_pay_policy.sql",
       "bytes": 29332,
       "sha256": "39b4487a683b1dec0b485a942aa75e9b4de539edd597e41d7a97cb0dbe2336ca"
+    },
+    {
+      "version": "20261210090000",
+      "name": "cp_tt_ot_permanent_delete",
+      "file": "20261210090000_cp_tt_ot_permanent_delete.sql",
+      "bytes": 5827,
+      "sha256": "d2c7761e95647a36b7b6a84ef540953e7e2b47f5bf525f416d434242c3a8b96b"
     }
   ],
   "applied_only": [
