@@ -89,10 +89,10 @@ Additional observations:
   |---|---:|---:|---:|---:|
   | `fm1-sla-deadline-processor` | 6.59 ms | 16.59 ms | 20.99 ms | 35.30 ms |
   | `fm1-notification-outbox-processor` | 5.49 ms | 16.35 ms | 20.53 ms | 39.31 ms |
-  | `fm1-sla-approaching-warning-processor` | 9.29 ms | 24.97 ms | 33.03 ms | 92.37 ms |
+  | `fm1-sla-approaching-warning-processor` | 9.28 ms | 24.97 ms | 33.03 ms | 92.37 ms |
   | `tt-ojt-auto-clockout-9h` | 3.85 ms | 11.49 ms | 18.69 ms | 39.09 ms |
-  | `tt-auto-clockout-processor` | 68.13 ms | 252.76 ms | 297.21 ms | 718.21 ms |
-  | `tt-auto-clockout-reconcile` | 84.36 ms | 566.61 ms | 671.37 ms | 946.40 ms |
+  | `tt-auto-clockout-processor` | 68.13 ms | 252.69 ms | 297.21 ms | 718.21 ms |
+  | `tt-auto-clockout-reconcile` | 84.36 ms | 566.40 ms | 671.37 ms | 946.40 ms |
 
   The two TimeTracker jobs are the most expensive recurring jobs in this set. These are cron job elapsed runtimes, not direct CPU measurements. Both schedules remain unchanged.
 
