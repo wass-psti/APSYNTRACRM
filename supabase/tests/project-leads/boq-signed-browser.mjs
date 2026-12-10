@@ -1057,6 +1057,87 @@ try{
  assert.equal((await signedApplication(admin,commitArgs)).status,409);assert.equal(compareFingerprint(),afterCommit);
  assert.equal(psql("select count(*) from project_leads.audit_logs where id='"+committed.revisionId+"' and action='boq.revision' and diff->>'operation'='rfq.apply'"),"1");
  console.log("PROJECT_LEADS_RFQ_M6_ATOMIC_APPLICATION_PASS",JSON.stringify({items:2,suppliers:2,revision:committed.version,rollback:true,concurrent:true,catalogPreserved:true}));
+
+ // M6.3: preserve M6.1/M6.2 acceptance above, then use fresh RFQs for UI confirmation.
+ async function freshReview(){
+  const current=await rpc(admin,"project_leads_boq_v1",{p_workspace_id:workspace,p_lead_id:leadId});
+  assert.equal(current.status,200);
+  const created=await rpc(admin,"project_leads_rfq_write_v1",{p_workspace_id:workspace,p_operation:"create",p_lead_id:leadId,p_lead_version:current.data.version,p_supplier_ids:[supplierId,secondSupplier.data.record.id],p_line_ids:compareLines,p_reply_due_date:futureDay,p_request_id:crypto.randomUUID()});
+  assert.equal(created.status,200,JSON.stringify(created.data));
+  for(const draft of created.data.records){
+   const issue=await rpc(admin,"project_leads_rfq_write_v1",{p_workspace_id:workspace,p_operation:"issue",p_lead_id:leadId,p_id:draft.id,p_expected_version:draft.version});assert.equal(issue.status,200);
+   const issued=issue.data.records[0];
+   const reply=await rpc(sales,"project_leads_rfq_reply_v1",{p_workspace_id:workspace,p_lead_id:leadId,p_id:draft.id,p_expected_version:issued.version,p_lines:issued.lines.map(line=>({id:line.id,version:line.version,quotedPrice:"12.3456",quotedCurrencyCode:"USD"}))});assert.equal(reply.status,200,JSON.stringify(reply.data));
+   const finalized=await rpc(sales,"project_leads_rfq_finalize_v1",{p_workspace_id:workspace,p_lead_id:leadId,p_id:draft.id,p_expected_version:reply.data.record.version});assert.equal(finalized.status,200);
+  }
+  await rfqPage.reload();await rfqPage.waitForFunction(()=>window.plBoqFixtureReady===true);await rfqPage.evaluate(a=>window.plBoqFixture.open(a),admin);
+  await rfqPage.getByRole("button",{name:"Supplier RFQs",exact:true}).click();await rfqPage.getByRole("button",{name:"Compare quotations",exact:true}).click();
+  const view=rfqPage.getByRole("region",{name:"Supplier quotation comparison",exact:true});
+  await view.getByLabel("Comparison lead",{exact:true}).selectOption(leadId);
+  for(const draft of created.data.records)await view.getByLabel("Compare RFQ "+draft.rfqNo,{exact:true}).check();
+  for(const id of compareLines)await view.getByLabel("Compare BOQ "+current.data.lines.find(row=>row.id===id).description+" · "+id,{exact:true}).check();
+  await view.getByRole("button",{name:"Run quotation comparison",exact:true}).click();
+  const matrix=view.getByRole("table",{name:"Side-by-side supplier quotation comparison"});
+  for(const [i,draft] of created.data.records.entries())await matrix.getByLabel("Select offer "+draft.rfqNo+" · "+compareLines[i],{exact:true}).check();
+  await view.getByRole("button",{name:"Preview selected BOQ prices",exact:true}).click();
+  const review=view.getByRole("region",{name:"Quotation application preview",exact:true});
+  await review.waitFor();
+  assert.equal(await review.getByRole("listitem").count(),2);
+  assert.equal(await review.getByText("Proposed buying unit: USD 12.3456",{exact:true}).count(),2);
+  const submit=review.getByRole("button",{name:"Confirm and apply selected prices",exact:true});
+  assert.equal(await submit.isDisabled(),true);
+  await review.getByLabel("Confirm reviewed quotation prices",{exact:true}).check();
+  return {view,submit,version:current.data.version};
+ }
+ const review=await freshReview(),beforeUi=compareFingerprint(),beforeUiRevisions=revisionCount();
+ // Inject a real second-row rollback from the UI, not an artificial API success.
+ psql("CREATE FUNCTION project_leads.fixture_apply_failure() RETURNS trigger LANGUAGE plpgsql AS $apply_failure$ BEGIN IF NEW.id='"+lastId+"'::uuid THEN RAISE EXCEPTION 'Injected second-item rollback' USING ERRCODE='23514'; END IF; RETURN NEW; END $apply_failure$; CREATE TRIGGER fixture_apply_failure BEFORE UPDATE ON project_leads.boq_lines FOR EACH ROW EXECUTE FUNCTION project_leads.fixture_apply_failure();");
+ try{
+  await review.submit.click();await review.view.getByRole("alert").filter({hasText:"Application rejected."}).waitFor();
+  assert.equal(compareFingerprint(),beforeUi);assert.equal(revisionCount(),beforeUiRevisions);
+ }finally{psql("DROP TRIGGER fixture_apply_failure ON project_leads.boq_lines; DROP FUNCTION project_leads.fixture_apply_failure();");}
+ // A fresh signed review commits once. Fail only the follow-up BOQ read, not the commit.
+ const success=await freshReview(),beforeSuccess=revisionCount();
+ let submits=0,committedUi=false;
+ const observe=async route=>{const body=route.request().postDataJSON();if(body.p_operation==="apply"){submits++;const response=await route.fetch();assert.equal(response.status(),200);committedUi=true;await route.fulfill({response});}else await route.continue();};
+ const failRead=async route=>{if(committedUi){await route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({message:"Injected refresh failure"})});}else await route.continue();};
+ await rfqPage.route("**/rpc/project_leads_rfq_apply_v1",observe);await rfqPage.route("**/rpc/project_leads_boq_v1",failRead);
+ try{
+  await success.submit.evaluate(button=>{button.click();button.click();});
+  const receipt=success.view.getByRole("region",{name:"Quotation application receipt",exact:true});
+  await receipt.getByText("2 BOQ items applied · BOQ revision "+(success.version+1),{exact:true}).waitFor();
+  await receipt.getByRole("alert").waitFor();
+  assert.equal(submits,1);assert.equal(revisionCount(),beforeSuccess+1);
+  await rfqPage.unroute("**/rpc/project_leads_boq_v1",failRead);
+  await receipt.getByRole("button",{name:"Retry BOQ and RFQ refresh",exact:true}).click();
+  await receipt.getByRole("alert").waitFor({state:"detached"});
+  assert.equal(submits,1);assert.equal(await receipt.count(),1);
+ }finally{await rfqPage.unroute("**/rpc/project_leads_rfq_apply_v1",observe);await rfqPage.unroute("**/rpc/project_leads_boq_v1",failRead);}
+ // A real commit with a lost HTTP response is recovered via existing signed audit and revision reads.
+ const lost=await freshReview(),beforeLost=revisionCount();let lostRequests=0;
+ const loseResponse=async route=>{if(route.request().postDataJSON().p_operation==="apply"){lostRequests++;const response=await route.fetch();assert.equal(response.status(),200);await route.abort("failed");}else await route.continue();};
+ await rfqPage.route("**/rpc/project_leads_rfq_apply_v1",loseResponse);
+ try{
+  await lost.submit.click();
+  await lost.view.getByRole("region",{name:"Unconfirmed quotation application",exact:true}).waitFor();
+  assert.equal(revisionCount(),beforeLost+1);
+  await lost.view.getByRole("button",{name:"Check application outcome",exact:true}).click();
+  await lost.view.getByRole("region",{name:"Quotation application receipt",exact:true}).getByText("Application verified from revision history",{exact:true}).waitFor();
+  assert.equal(lostRequests,1);assert.equal(revisionCount(),beforeLost+1);
+ }finally{await rfqPage.unroute("**/rpc/project_leads_rfq_apply_v1",loseResponse);}
+ // Concurrent signed change after preview must reject the reviewed UI request without auto-retry.
+ const stale=await freshReview();
+ const updated=await commercialWrite(sales,"currency",{currencyCode:"PHP"},stale.version);assert.equal(updated.status,200,JSON.stringify(updated.data));
+ const beforeConflict=compareFingerprint();let conflictRequests=0;
+ const observeConflict=async route=>{if(route.request().postDataJSON().p_operation==="apply")conflictRequests++;await route.continue();};
+ await rfqPage.route("**/rpc/project_leads_rfq_apply_v1",observeConflict);
+ try{
+  await stale.submit.click();await stale.view.getByRole("alert").filter({hasText:"Application conflict."}).waitFor();
+  assert.equal(conflictRequests,1);assert.equal(compareFingerprint(),beforeConflict);
+  assert.equal(await stale.view.getByRole("region",{name:"Quotation application preview",exact:true}).count(),0);
+ }finally{await rfqPage.unroute("**/rpc/project_leads_rfq_apply_v1",observeConflict);}
+ console.log("PROJECT_LEADS_RFQ_M6_3_CONFIRMATION_PASS",JSON.stringify({rollback:true,duplicateGuard:true,receipt:true,refreshRetry:true,lostResponseRecovery:true,conflict:true}));
+
  }
  assert.equal((await rpc(engineer,"project_leads_rfq_v1",{p_workspace_id:workspace})).status,403);
  await rfqPage.close();await secondPage.close();

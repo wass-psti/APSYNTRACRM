@@ -41,18 +41,61 @@ export function RfqComparison({repository,onClose}){
  const [rfqs,setRfqs]=useState(null),[boq,setBoq]=useState(null),[rfqIds,setRfqIds]=useState([]),[lineIds,setLineIds]=useState([]);
  const [result,setResult]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const [available,setAvailable]=useState(false),[selection,setSelection]=useState([]),[preview,setPreview]=useState(null);
+ const [confirmed,setConfirmed]=useState(false),[receipt,setReceipt]=useState(null),[uncertain,setUncertain]=useState(null),[refreshError,setRefreshError]=useState("");
  const mounted=useRef(false),locked=useRef(false);
- function resetApplication(){setAvailable(false);setSelection([]);setPreview(null);}
- function chooseOffer(offer,checked){setSelection(old=>selectOffer(old,offer,checked));setPreview(null);}
+ function clearPreview(){setPreview(null);setConfirmed(false);}
+ function resetApplication(){setAvailable(false);setSelection([]);clearPreview();}
+ function chooseOffer(offer,checked){setSelection(old=>selectOffer(old,offer,checked));clearPreview();}
  function previewApplication(){
-  setPreview(null);
+  clearPreview();
   void run(()=>repository.previewRfqApplication({leadId:result.leadId,leadVersion:result.leadVersion,selection}),setPreview);
  }
- async function run(action,accept){
+ function clearSources(){
+  setRfqs(null);setBoq(null);setRfqIds([]);setLineIds([]);setResult(null);resetApplication();
+ }
+ async function readSources(id){
+  const [quotes,items]=await Promise.all([repository.rfqs({leadId:id,limit:25}),repository.boq(id,{limit:25,offset:0})]);
+  if(mounted.current){setRfqs(quotes);setBoq(items);}
+ }
+ async function refreshAfterCommit(id){
+  try{await readSources(id);if(mounted.current)setRefreshError("");}
+  catch(e){if(mounted.current)setRefreshError("Application succeeded, but the BOQ/RFQ refresh failed. Retry the read only: "+(e.message||"Refresh failed."));}
+ }
+ async function acceptCommit(committed,id){
+  if(!mounted.current)return;
+  setReceipt(committed);setUncertain(null);clearSources();
+  await refreshAfterCommit(id);
+ }
+ function applyApplication(){
+  if(locked.current||!confirmed||!preview||!result||!selection.length)return;
+  const input={leadId:result.leadId,leadVersion:result.leadVersion,selection,preview};
+  void run(async()=>{
+   const committed=await repository.applyRfqPrices(input);
+   await acceptCommit(committed,input.leadId);
+  },()=>{},e=>{
+   clearSources();setReceipt(null);setRefreshError("");
+   if(e.code==="PT409"){setError("Application conflict. Reload comparison sources and review a new selection. "+e.message);return;}
+   if(["22023","23514","23503","23505","42501","PT404","PGRST202"].includes(e.code)){
+    setError("Application rejected. No application receipt was committed. "+e.message+" Reload comparison sources before retrying.");return;
+   }
+   setUncertain(input);setError("Application outcome is unconfirmed. Check application outcome before submitting again. "+(e.message||"Response unavailable."));
+  });
+ }
+ function checkOutcome(){
+  if(!uncertain)return;
+  const input=uncertain;
+  void run(async()=>{
+   const recovered=await repository.reconcileRfqApplication(input);
+   if(recovered)await acceptCommit(recovered,input.leadId);
+   return recovered;
+  },recovered=>{if(!recovered)setError("No matching committed revision was established. Outcome remains unconfirmed; review the current BOQ before a new submission.");},
+   e=>setError("Application outcome remains unconfirmed. "+(e.message||"Readback failed.")));
+ }
+ async function run(action,accept,onError=null){
   if(locked.current)return;
   locked.current=true;setBusy(true);setError("");
   try{const data=await action();if(mounted.current)accept(data);}
-  catch(e){if(mounted.current)setError(e.message||"Comparison request failed.");}
+  catch(e){if(mounted.current){if(onError)onError(e);else setError(e.message||"Comparison request failed.");}}
   finally{locked.current=false;if(mounted.current)setBusy(false);}
  }
  function search(next=null){
@@ -64,8 +107,8 @@ export function RfqComparison({repository,onClose}){
  useEffect(()=>{mounted.current=true;void search();return()=>{mounted.current=false;};},[repository]);
  function chooseLead(id){
   const selected=leads.find(row=>row.id===id)??(lead?.id===id?lead:null);
-  setLead(selected);setRfqs(null);setBoq(null);setRfqIds([]);setLineIds([]);setResult(null);resetApplication();setError("");
-  if(selected)void run(()=>Promise.all([repository.rfqs({leadId:id,limit:25}),repository.boq(id,{limit:25,offset:0})]),([quotes,items])=>{setRfqs(quotes);setBoq(items);});
+  setLead(selected);clearSources();setReceipt(null);setUncertain(null);setRefreshError("");setError("");
+  if(selected)void run(()=>readSources(id),()=>{});
  }
  function quotePage(offset){void run(()=>repository.rfqs({leadId:lead.id,limit:25,offset}),setRfqs);}
  function boqPage(offset){void run(()=>repository.boq(lead.id,{limit:25,offset}),page=>{
@@ -93,6 +136,16 @@ export function RfqComparison({repository,onClose}){
   h("label",{className:"pl-detail-field"},"Comparison lead",h("select",{value:lead?.id??"",disabled:busy,onChange:e=>chooseLead(e.target.value),"aria-label":"Comparison lead"},
    h("option",{value:""},"Select"),...leadOptions.map(row=>h("option",{key:row.id,value:row.id},row.name+" · "+row.leadNo)))),
   lead?button("Reload comparison sources",()=>chooseLead(lead.id),busy):null,
+  uncertain?h("section",{"aria-label":"Unconfirmed quotation application"},
+   h("p",{role:"status"},"The last application outcome is unconfirmed. Readback will not submit another transaction."),
+   button("Check application outcome",checkOutcome,busy)):null,
+  receipt?h("section",{"aria-label":"Quotation application receipt"},
+   h("h4",null,receipt.recovered?"Application verified from revision history":"Quotation prices applied"),
+   h("p",{role:"status"},receipt.updatedCount+" BOQ items applied · BOQ revision "+receipt.version),
+   h("p",null,"Revision ID: "+receipt.revisionId),
+   h("p",null,"BOQ buying total: "+money(receipt.totals.costTotal,receipt.currencyCode)),
+   h("p",null,"BOQ selling total: "+money(receipt.totals.sellingTotal,receipt.currencyCode)),
+   refreshError?h("div",null,h("p",{role:"alert"},refreshError),button("Retry BOQ and RFQ refresh",()=>void run(()=>refreshAfterCommit(lead.id),()=>{}),busy)):null):null,
   rfqs?h("div",null,
    h("fieldset",{className:"pl-rfq-options",disabled:busy},h("legend",null,"Finalized supplier RFQs ("+rfqIds.length+" selected)"),
     ...rfqs.items.filter(eligible).map(row=>h("label",{key:row.id},
@@ -114,11 +167,17 @@ export function RfqComparison({repository,onClose}){
   result&&available?h("section",{"aria-label":"Selected supplier offers"},
    h("h4",null,"Selected supplier offers"),
    h("p",null,selection.length+" selected BOQ items · "+new Set(selection.map(row=>row.rfqId)).size+" quotations"),
-   h("div",{className:"pl-controls"},button("Clear selected offers",()=>{setSelection([]);setPreview(null);},busy||!selection.length),
+   h("div",{className:"pl-controls"},button("Clear selected offers",()=>{setSelection([]);clearPreview();},busy||!selection.length),
     button("Preview selected BOQ prices",previewApplication,busy||!selection.length)),
    preview?h("section",{"aria-label":"Quotation application preview"},
     h("h4",null,"Reviewed quotation application preview"),
     h("p",null,"BOQ revision "+preview.leadVersion+" · "+preview.currencyCode+" · FX date "+preview.calculationDate),
-    h("ul",null,...preview.offers.map(offer=>h("li",{key:offer.boqLineId},offer.description+" · "+offer.supplier+" · "+money(offer.currentBuyingPrice,offer.currentBuyingCurrencyCode)+" → "+money(offer.quotedPrice,offer.quotedCurrencyCode)))),
-    h("p",null,"Preview only. No BOQ prices have been changed.")):null):null);
+    h("ul",null,...preview.offers.map(offer=>h("li",{key:offer.boqLineId},
+     h("strong",null,offer.description),h("div",null,offer.supplier+" · "+offer.rfqNo+" · Quantity: "+offer.quantity),
+     h("div",null,"Current buying unit: "+money(offer.currentBuyingPrice,offer.currentBuyingCurrencyCode)),
+     h("div",null,"Proposed buying unit: "+money(offer.quotedPrice,offer.quotedCurrencyCode)),
+     h("div",null,"Normalized unit: "+money(offer.normalizedUnitPrice,preview.currencyCode)+" · Extended: "+money(offer.normalizedTotal,preview.currencyCode))))),
+    h("p",null,"Preview only. No BOQ prices have been changed."),
+    h("label",null,h("input",{type:"checkbox",checked:confirmed,disabled:busy,onChange:e=>setConfirmed(e.target.checked),"aria-label":"Confirm reviewed quotation prices"})," I have reviewed these quotation price changes."),
+    button("Confirm and apply selected prices",applyApplication,busy||!confirmed)):null):null);
 }
