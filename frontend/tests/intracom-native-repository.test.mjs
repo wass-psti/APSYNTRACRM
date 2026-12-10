@@ -116,7 +116,7 @@ test('notification inbox uses the existing signed list RPC and validates exact r
   assert.deepEqual(f.calls,[{
     name:'intracom_list_v1',
     args:{p_workspace_id:workspaceId,
-      p_filter:{notificationInbox:true,notificationKind:'mention',groupOnly:true},
+      p_filter:{notificationInbox:true,notificationKind:'mention'},
       p_limit:10,p_cursor:null}
   }]);
   await assert.rejects(f.repository.loadNotifications({kind:'unknown'}),/filter.*page size/);
