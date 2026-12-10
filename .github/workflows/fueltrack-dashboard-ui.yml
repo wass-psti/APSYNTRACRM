@@ -12,7 +12,9 @@ on:
       - 'frontend/tests/fueltrack-v3-signed-rich-views.test.mjs'
       - 'scripts/fueltrack-v3-native-browser-acceptance.mjs'
       - 'scripts/fueltrack-react-01c-browser.mjs'
+      - 'scripts/fueltrack-react-02a-browser.mjs'
       - 'frontend/tests/fueltrack-react-requests.test.mjs'
+      - 'frontend/tests/fueltrack-react-02a.test.mjs'
       - 'scripts/fueltrack-react-01b-browser.mjs'
       - 'index.html'
       - '.github/workflows/fueltrack-dashboard-ui.yml'
@@ -53,7 +55,9 @@ on:
       - 'frontend/tests/fueltrack-v3-signed-rich-views.test.mjs'
       - 'scripts/fueltrack-v3-native-browser-acceptance.mjs'
       - 'scripts/fueltrack-react-01c-browser.mjs'
+      - 'scripts/fueltrack-react-02a-browser.mjs'
       - 'frontend/tests/fueltrack-react-requests.test.mjs'
+      - 'frontend/tests/fueltrack-react-02a.test.mjs'
       - 'index.html'
       - '.github/workflows/fueltrack-dashboard-ui.yml'
       - 'frontend/fueltrack-v3-ui.js'
@@ -119,3 +123,5 @@ jobs:
         run: node scripts/fueltrack-react-01b-browser.mjs
       - name: Run FuelTrack React requests and submission acceptance
         run: node scripts/fueltrack-react-01c-browser.mjs
+      - name: Run FuelTrack seven-section React and responsive acceptance
+        run: node scripts/fueltrack-react-02a-browser.mjs

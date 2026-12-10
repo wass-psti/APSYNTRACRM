@@ -133,6 +133,15 @@ export type FuelTrackReactScreen = {
   analyticsRange: string;
   analyticsMetric: string;
   backendError: string;
+  approvalsModel?: FuelTrackApprovalModel | null;
+  approvalActionsEnabled?: boolean;
+  lightFuelsModel?: FuelTrackLightFuelsModel | null;
+  lightFuelsActionsEnabled?: boolean;
+  receiptLink?: FuelTrackReceiptLink | null;
+  refuelingDialog?: FuelTrackRefuelingDialog | null;
+  activityModel?: FuelTrackActivityModel | null;
+  activityBusy?: boolean;
+  activityError?: string;
   boardRequestsModel?: FuelTrackBoardRequestsModel | null;
   signedRequestsModel?: FuelTrackSignedRequestsModel | null;
   requestFilters?: FuelTrackRequestFilters;
@@ -210,3 +219,31 @@ export type FuelTrackNewRequestModel = {
 };
 
 export type FuelTrackRequestFilterPatch = Partial<FuelTrackRequestFilters>;
+
+export type FuelTrackApprovalRequest = {
+  id:string; title:string; createdAt:string; revision?:number;
+  requestorName?:string|null; requestType?:string|null; reference?:string|null;
+  purpose?:string|null; vehicleOwner?:string|null; origin?:string|null;
+  destination?:string|null; odometer?:number|null; distance?:number|null;
+  containerCount?:number|null; responsiblePerson?:string|null;
+};
+export type FuelTrackApprovalModel = {
+  approvedToday:number; rejectedToday:number; decisionsToday:number;
+  pendingCount:number; pending:FuelTrackApprovalRequest[];
+};
+export type FuelTrackLightFuelsModel = {
+  activeCount:number; processedCount:number; completedToday:number; overdueCount:number;
+  queue:Array<{id:string;requestor:string;type:"vehicle"|"container";status:"Awaiting Refueling"|"Refueling Done";revision?:number;reference:string;createdAt:string}>;
+  recent:Array<{id:string;requestor:string;reference:string;completedAt:string}>;
+};
+export type FuelTrackReceiptLink = {requestId:string;href:string;expiresAt:number};
+export type FuelTrackRefuelingDialog = {id:string;stage:"confirm"|"details"};
+export type FuelTrackActivityEvent = {id:string;type:string;eventType:string;actor:string;title:string;message:string;requestId:string;at:string};
+export type FuelTrackActivityModel = {
+  events:FuelTrackActivityEvent[];visible:FuelTrackActivityEvent[];
+  groups:Record<"today"|"week"|"earlier",FuelTrackActivityEvent[]>;
+  searchGroups:Record<"today"|"week"|"earlier",FuelTrackActivityEvent[]>;
+  counts:{all:number;submitted:number;approved:number;rejected:number;completed:number};
+  daily:{submitted:number;approved:number;rejected:number;completed:number};
+  hours:number[];expandedId:string|null;query:string;type:string;limit:number;
+};
