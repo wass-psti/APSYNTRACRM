@@ -3,8 +3,11 @@
  *   OT starts then); late arrivals are paid from clock-in and the shift still ends at 6 PM.
  * extended → shown as late after 10:00 AM, but nothing is deducted (9 paid hours from clock-in).
  * flexible → never late. Sales and Marketing defaults to extended.
- * Next-day grace: 9 hours or more of approved PAID OT on the previous day gives a standard
- * employee a 10:00 AM late time. The signed snapshot's otDays lists exactly those days.
+ * Arrival follows the employee's own rule alone. Approved overtime never turns a late
+ * arrival into an on-time one.
+ * Next-day grace: 9 hours or more of approved PAID OT on the previous day moves the end of
+ * a standard employee's shift to the 10:00 AM basis, so overtime starts later and nothing is
+ * deducted. It does not change the Arrival label. The signed snapshot's otDays lists those days.
  * The signed policy comes from timetracker_late_policy_snapshot; without it every
  * employee uses the standard 8:00 AM rule (the previous behaviour). */
 import {manilaClockMinutes,timeTrackerManilaDay,creditedAttendanceMs} from './time-tracker-policy.js';
@@ -51,6 +54,15 @@ export function timeTrackerLateRule(ownerId,policy=current){
  return policy?.byUser.get(memberId(ownerId))?.rule||'standard';
 }
 /** Late time in minutes after midnight PHT, or null when the employee is flexible. */
+/** CP-TT-LOG-05: the late time by rule alone — standard 8:00 AM, extended 10:00 AM,
+ * flexible never. Overtime is deliberately not consulted: an employee who files overtime
+ * still follows their own late protocol. */
+export function timeTrackerArrivalCutoffMinutes(ownerId,policy=current){
+ return TT_LATE_RULES[timeTrackerLateRule(ownerId,policy)].cutoffMinutes;
+}
+/** The late time the shift end is measured from (mirrors private.tt_late_cutoff_minutes):
+ * the same rule, except that 9 hours or more of approved paid OT the day before moves a
+ * standard employee to the 10:00 AM basis. Used for when overtime starts, never for Arrival. */
 export function timeTrackerLateCutoffMinutes(ownerId,clockIn,policy=current){
  const rule=timeTrackerLateRule(ownerId,policy);
  if(rule==='flexible')return null;
@@ -63,13 +75,13 @@ export function timeTrackerLateCutoffMinutes(ownerId,clockIn,policy=current){
 export function timeTrackerArrival(ownerId,clockIn,policy=current){
  const minutes=manilaClockMinutes(clockIn);
  if(minutes===null)return 'Unknown';
- const cutoff=timeTrackerLateCutoffMinutes(ownerId,clockIn,policy);
+ const cutoff=timeTrackerArrivalCutoffMinutes(ownerId,policy);
  if(cutoff===null)return 'Flexible';
  return minutes>cutoff?'Late':'On time';
 }
 export function timeTrackerLateMinutes(ownerId,clockIn,policy=current){
  const minutes=manilaClockMinutes(clockIn);
- const cutoff=timeTrackerLateCutoffMinutes(ownerId,clockIn,policy);
+ const cutoff=timeTrackerArrivalCutoffMinutes(ownerId,policy);
  return minutes===null||cutoff===null?0:Math.max(0,minutes-cutoff);
 }
 /** Short text for the Employees page, e.g. "Late after 10:00 AM · Sales and Marketing default". */
