@@ -13,7 +13,7 @@ const DROP_TAGS = new Set([
 
 const ALLOWED_TAGS = new Set([
   "a", "abbr", "address", "article", "aside", "b", "blockquote", "br",
-  "button", "caption", "code", "col", "colgroup", "dd", "del", "details",
+  "button", "caption", "code", "col", "colgroup", "datalist", "dd", "del", "details",
   "div", "dl", "dt", "em", "fieldset", "figcaption", "figure", "footer",
   "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "i", "img",
   "input", "label", "legend", "li", "main", "mark", "nav", "ol", "optgroup",
