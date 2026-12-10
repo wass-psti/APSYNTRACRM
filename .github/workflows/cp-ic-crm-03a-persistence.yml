@@ -3,7 +3,7 @@ name: INTRACOM disposable persistence contract
 # The shared frontend workflow also validates this workflow definition on the same candidate revision.
 on:
   push:
-    branches: [main, cp-intracom-native-01b4-migration-compatibility-20261209, cp-intracom-native-01b-mainline-20261208, cp-intracom-native-01a1-ordinary-posting-activation-20261208, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc, cp-intracom-ui-01-react-foundation, cp-intracom-ui-01b-production-react-bundle, cp-intracom-ui-05a-react-native-20261208, cp-intracom-ui-05a-m9-m10-persistence-recovery-20261208, cp-intracom-ui-05a-m11-responsive-20261208, cp-intracom-06a1-follow-read-notifications-20261209, cp-intracom-06a1-mainline-reconciled-20261209, cp-intracom-06a2-notification-inbox-mainline-20261210-v2, cp-intracom-06a2-native-notification-inbox-20261210]
+    branches: [main, cp-intracom-native-01b4-migration-compatibility-20261209, cp-intracom-native-01b-mainline-20261208, cp-intracom-native-01a1-ordinary-posting-activation-20261208, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc, cp-intracom-ui-01-react-foundation, cp-intracom-ui-01b-production-react-bundle, cp-intracom-ui-05a-react-native-20261208, cp-intracom-ui-05a-m9-m10-persistence-recovery-20261208, cp-intracom-ui-05a-m11-responsive-20261208, cp-intracom-06a1-follow-read-notifications-20261209, cp-intracom-06a1-mainline-reconciled-20261209, cp-intracom-06a2-notification-inbox-mainline-20261210-v2, cp-intracom-06a2-native-notification-inbox-20261210, cp-intracom-06a3-live-realtime-certification]
     paths:
       - 'supabase/migration-source-manifest.json'
       - 'supabase/migrations/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql'
@@ -30,6 +30,10 @@ on:
       - 'scripts/sql/intracom-signed-rpc-test.sql'
       - 'scripts/intracom-native-gotrue.sh'
       - 'scripts/intracom-native-gotrue.mjs'
+      - 'scripts/intracom-native-realtime-live.mjs'
+      - 'scripts/intracom-native-realtime.sh'
+      - 'scripts/sql/intracom-realtime-live-bootstrap.sql'
+      - 'docs/CP-INTRACOM-06A.3.md'
       - 'scripts/cp-intracom-ui-01-browser.mjs'
       - 'scripts/build-intracom-react-host.mjs'
       - 'scripts/package-cloudflare-assets.mjs'
@@ -60,6 +64,10 @@ on:
       - 'scripts/sql/intracom-realtime-fixture.sql'
       - 'scripts/intracom-native-gotrue.sh'
       - 'scripts/intracom-native-gotrue.mjs'
+      - 'scripts/intracom-native-realtime-live.mjs'
+      - 'scripts/intracom-native-realtime.sh'
+      - 'scripts/sql/intracom-realtime-live-bootstrap.sql'
+      - 'docs/CP-INTRACOM-06A.3.md'
       - 'frontend/apps/Intracom/**'
       - 'frontend/tests/intracom-*.test.mjs'
       - '.github/workflows/cp-ic-crm-03a-persistence.yml'
@@ -141,3 +149,30 @@ jobs:
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
           CHROME_BIN="$BROWSER" bash scripts/intracom-native-gotrue.sh
+  realtime-websocket:
+    name: Genuine INTRACOM private Realtime WebSocket acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SUPABASE_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+        with:
+          version: "2.121.0"
+      - name: Validate live Realtime acceptance scripts
+        run: |
+          node --check scripts/intracom-native-realtime-live.mjs
+          sh -n scripts/intracom-native-realtime.sh
+      - name: Verify two signed users over real Supabase Realtime WebSockets
+        run: sh scripts/intracom-native-realtime.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: intracom-06a3-live-realtime
+          path: artifacts/intracom-06a3-live-realtime.json
+          if-no-files-found: error
+          retention-days: 30
