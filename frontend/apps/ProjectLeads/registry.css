@@ -171,3 +171,8 @@
 
 .project-leads-registry .pl-boq-section th {background:var(--surface-muted,var(--line));color:var(--ink);font-weight:600;text-align:left}
 .project-leads-registry .pl-detail-field input[type=checkbox] {width:auto;min-height:0;justify-self:start}
+
+.project-leads-registry .pl-rfq-panel{min-width:0;overflow-wrap:anywhere}
+.project-leads-registry .pl-rfq-options{min-width:0;max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:6px;margin:10px 0;padding:10px;display:grid;gap:8px}
+.project-leads-registry .pl-rfq-options label{display:flex;align-items:flex-start;gap:8px;overflow-wrap:anywhere}
+.project-leads-registry .pl-rfq-options input{flex:none;width:auto}

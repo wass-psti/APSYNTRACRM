@@ -9,7 +9,7 @@ window.plBoqFixture={
   const api={async rpc(name,args){
    const response=await fetch(restUrl+"/rpc/"+name,{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify(args)});
    const result=await response.json();
-   if(!response.ok)throw Error(result.message??"Signed RPC failed");
+   if(!response.ok)throw Object.assign(Error(result.message??"Signed RPC failed"),{code:result.code,status:response.status});
    return result;
   }};
   return sync({container:document.querySelector("#pl-root"),auth,api,workspaceId});

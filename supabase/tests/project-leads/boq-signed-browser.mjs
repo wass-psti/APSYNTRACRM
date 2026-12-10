@@ -332,6 +332,122 @@ try{
  await catalogPage.close();
  console.log("PROJECT_LEADS_CATALOG_SIGNED_BROWSER_PASS");
 
+ // RFQ M3: real signed UI against the exact inactive M2 SQL candidate.
+ const secondSupplier=await catalogWrite(admin,"supplier.create",{name:"RFQ second supplier",brands:[],status:"active"});
+ assert.equal(secondSupplier.status,200);
+ const rfqBefore=psql(fingerprintSql);
+ const rfqPage=await browser.newPage({viewport:{width:1440,height:900}});rfqPage.on("pageerror",e=>errors.push(e.message));
+ await rfqPage.goto(url);await rfqPage.waitForFunction(()=>window.plBoqFixtureReady===true);await rfqPage.evaluate(a=>window.plBoqFixture.open(a),admin);
+ await rfqPage.getByRole("button",{name:"Supplier RFQs",exact:true}).click();
+ const rw=rfqPage.getByRole("region",{name:"Supplier RFQ workspace"});
+ await rw.getByText("No RFQs found.",{exact:true}).waitFor();
+ await rw.getByRole("button",{name:"New RFQ",exact:true}).click();
+ const editor=rw.getByRole("form",{name:"Create RFQ drafts"});
+ await editor.getByLabel("RFQ lead",{exact:true}).selectOption(leadId);
+ await editor.getByLabel("Signed supplier",{exact:true}).check();
+ await editor.getByLabel("RFQ second supplier",{exact:true}).check();
+ await editor.getByRole("checkbox",{name:/^Local ·/}).check();
+ await editor.getByRole("checkbox",{name:/^Pending ·/}).check();
+ await editor.getByLabel("Reply due date",{exact:true}).fill("2020-01-01");
+ await editor.getByLabel("Requested currency",{exact:true}).selectOption("USD");
+ await editor.getByLabel("RFQ notes",{exact:true}).fill("Browser RFQ");
+ for(const width of [390,768,1440]){await rfqPage.setViewportSize({width,height:844});assert.ok(await rw.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"RFQ editor overflow "+width);}
+ await editor.getByRole("button",{name:"Create RFQs",exact:true}).evaluate(button=>{button.click();button.click();});
+ await rw.getByText("2 RFQ draft(s) saved.",{exact:true}).waitFor();
+ const rfqList=await rpc(admin,"project_leads_rfq_v1",{p_workspace_id:workspace,p_lead_id:leadId});
+ assert.equal(rfqList.status,200);assert.equal(rfqList.data.count,2);
+ const first=rfqList.data.items.find(row=>row.supplierId===supplierId);
+ await rw.getByRole("button",{name:first.rfqNo,exact:true}).click();
+ const detail=rw.getByRole("region",{name:"RFQ detail"});
+ await detail.getByText("Browser RFQ",{exact:true}).waitFor();
+ await detail.getByRole("button",{name:"Edit RFQ draft",exact:true}).click();
+ const edit=rw.getByRole("form",{name:"Edit RFQ draft"});
+ await edit.getByRole("checkbox",{name:/^Pending ·/}).uncheck();
+ await edit.getByLabel("RFQ notes",{exact:true}).fill("Revised RFQ");
+ await edit.getByRole("button",{name:"Save RFQ draft",exact:true}).click();
+ await detail.getByText("Revised RFQ",{exact:true}).waitFor();
+ await detail.getByText("DRAFT · Revision 2",{exact:true}).waitFor();
+ await detail.getByRole("button",{name:"Mark manually issued",exact:true}).click();
+ await detail.getByText("SENT · Revision 3 · Overdue",{exact:true}).waitFor();
+ await detail.getByText("Manually issued",{exact:true}).waitFor();
+ const secondPage=await browser.newPage({viewport:{width:390,height:844}});secondPage.on("pageerror",e=>errors.push(e.message));
+ await secondPage.goto(url);await secondPage.waitForFunction(()=>window.plBoqFixtureReady===true);await secondPage.evaluate(a=>window.plBoqFixture.open(a),sales);
+ await secondPage.getByRole("button",{name:"Supplier RFQs",exact:true}).click();
+ await secondPage.getByRole("button",{name:first.rfqNo,exact:true}).click();
+ const otherDetail=secondPage.getByRole("region",{name:"RFQ detail"});
+ await otherDetail.getByText("Revised RFQ",{exact:true}).waitFor();
+ await otherDetail.getByText("SENT · Revision 3 · Overdue",{exact:true}).waitFor();
+ secondPage.once("dialog",dialog=>dialog.accept());
+ await otherDetail.getByRole("button",{name:"Cancel RFQ",exact:true}).click();
+ await otherDetail.getByText("CANCELLED · Revision 4",{exact:true}).waitFor();
+ // The first signed session still holds the previous revision. A stale mutation must fail.
+ rfqPage.once("dialog",dialog=>dialog.accept());
+ await detail.getByRole("button",{name:"Cancel RFQ",exact:true}).click();
+ await rw.getByRole("alert").filter({hasText:"RFQ version or lifecycle changed"}).waitFor();
+ await detail.getByRole("button",{name:"Refresh RFQ detail",exact:true}).click();
+ await detail.getByText("CANCELLED · Revision 4",{exact:true}).waitFor();
+ await rfqPage.reload();await rfqPage.waitForFunction(()=>window.plBoqFixtureReady===true);await rfqPage.evaluate(a=>window.plBoqFixture.open(a),admin);
+ await rfqPage.getByRole("button",{name:"Supplier RFQs",exact:true}).click();await rfqPage.getByRole("button",{name:first.rfqNo,exact:true}).click();
+ await detail.getByText("CANCELLED · Revision 4",{exact:true}).waitFor();
+ assert.equal(await detail.getByText("Draft saved",{exact:true}).count(),2);
+ assert.equal(await detail.getByRole("region",{name:"RFQ source items"}).getByRole("row").count(),2);
+ for(const width of [390,768,1440]){await rfqPage.setViewportSize({width,height:844});assert.ok(await rw.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"RFQ detail overflow "+width);}
+ // Simulate a lost response after the real transaction commits; reconcile by reloading.
+ await detail.getByRole("button",{name:"Back to RFQs",exact:true}).click();
+ await rw.getByRole("button",{name:"New RFQ",exact:true}).click();
+ await editor.getByLabel("RFQ lead",{exact:true}).selectOption(leadId);
+ await editor.getByLabel("Signed supplier",{exact:true}).check();
+ await editor.getByRole("checkbox",{name:/^Local ·/}).check();
+ await editor.getByLabel("RFQ notes",{exact:true}).fill("Lost response fixture");
+ let lost=0;
+ await rfqPage.route("**/rpc/project_leads_rfq_write_v1",async route=>{
+  if(route.request().method()!=="POST")return route.continue();
+  const response=await route.fetch();assert.equal(response.status(),200);lost++;await route.abort();
+ });
+ await editor.getByRole("button",{name:"Create RFQs",exact:true}).click();
+ await editor.getByText(/Save not confirmed/).waitFor();
+ assert.equal(await editor.getByRole("button",{name:"Create RFQs",exact:true}).isDisabled(),true);
+ await rfqPage.unroute("**/rpc/project_leads_rfq_write_v1");
+ await editor.getByRole("button",{name:"Close RFQ editor",exact:true}).click();
+ await rw.getByText("3 RFQs",{exact:true}).waitFor();
+ assert.equal(lost,1);
+ const recovered=await rpc(admin,"project_leads_rfq_v1",{p_workspace_id:workspace,p_lead_id:leadId});
+ assert.equal(recovered.data.count,3);
+ // Exercise real pagination with 27 durable, disposable RFQs, not mocked pages.
+ const currentSource=await rpc(admin,"project_leads_boq_v1",{p_workspace_id:workspace,p_lead_id:leadId});
+ assert.equal(currentSource.status,200);
+ for(let i=0;i<12;i++){
+  const batch=await rpc(admin,"project_leads_rfq_write_v1",{p_workspace_id:workspace,p_operation:"create",p_lead_id:leadId,p_lead_version:currentSource.data.version,p_supplier_ids:[supplierId,secondSupplier.data.record.id],p_line_ids:[currentSource.data.lines[0].id],p_request_id:crypto.randomUUID(),p_notes:"Disposable pagination "+i});
+  assert.equal(batch.status,200,JSON.stringify(batch.data));assert.equal(batch.data.records.length,2);
+ }
+ const ordered=await rpc(admin,"project_leads_rfq_v1",{p_workspace_id:workspace,p_limit:100});
+ assert.equal(ordered.status,200);assert.equal(ordered.data.count,27);
+ const numbers=ordered.data.items.map(row=>row.rfqNo);
+ assert.equal(new Set(numbers).size,27);
+ const table=rw.getByRole("region",{name:"RFQ registry"});
+ const previous=rw.getByRole("button",{name:"Previous RFQs",exact:true});
+ const next=rw.getByRole("button",{name:"Next RFQs",exact:true});
+ await rw.getByRole("button",{name:"Refresh RFQs",exact:true}).click();
+ await rw.getByText("27 RFQs",{exact:true}).waitFor();
+ assert.deepEqual(await table.getByRole("button").allTextContents(),numbers.slice(0,25));
+ assert.equal(await previous.isDisabled(),true);assert.equal(await next.isEnabled(),true);
+ await next.click();await table.getByRole("button",{name:numbers[25],exact:true}).waitFor();
+ assert.deepEqual(await table.getByRole("button").allTextContents(),numbers.slice(25));
+ assert.equal(await next.isDisabled(),true);assert.equal(await previous.isEnabled(),true);
+ await previous.click();await table.getByRole("button",{name:numbers[0],exact:true}).waitFor();
+ assert.deepEqual(await table.getByRole("button").allTextContents(),numbers.slice(0,25));
+ assert.equal(await previous.isDisabled(),true);
+ // Reload must return to the canonical first page and retain every RFQ.
+ await rfqPage.reload();await rfqPage.waitForFunction(()=>window.plBoqFixtureReady===true);await rfqPage.evaluate(a=>window.plBoqFixture.open(a),admin);
+ await rfqPage.getByRole("button",{name:"Supplier RFQs",exact:true}).click();
+ await table.getByRole("button",{name:numbers[0],exact:true}).waitFor();
+ assert.deepEqual(await table.getByRole("button").allTextContents(),numbers.slice(0,25));
+ console.log("PROJECT_LEADS_RFQ_M3_PAGINATION_PASS",27,25,2);
+ assert.equal(psql(fingerprintSql),rfqBefore);
+ assert.equal((await rpc(engineer,"project_leads_rfq_v1",{p_workspace_id:workspace})).status,403);
+ await rfqPage.close();await secondPage.close();
+ console.log("PROJECT_LEADS_RFQ_M3_SIGNED_BROWSER_PASS");
+
  const account=accounts[0];
  psql("DELETE FROM auth.sessions WHERE user_id='"+account.userId+"';");
  const revoked=await rpc(account,"project_leads_boq_v1",params);
