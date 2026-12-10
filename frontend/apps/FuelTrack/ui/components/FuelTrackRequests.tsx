@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type {
   FuelTrackBoardRequestsModel,
   FuelTrackRequestFilterPatch,
@@ -351,7 +352,7 @@ function BoardRequests({
                 const expanded = filters.expandedId === row.id;
 
                 return (
-                  <>
+                  <Fragment key={row.id}>
                     <tr
                       className="ft3-request-row"
                       data-action="ft3-request-expand"
@@ -401,7 +402,7 @@ function BoardRequests({
                         <td colSpan={7}><BoardRequestDetails row={row} /></td>
                       </tr>
                     ) : null}
-                  </>
+                  </Fragment>
                 );
               }) : (
                 <tr>
@@ -635,8 +636,8 @@ function SignedRequests({
                   const purpose = textValue(row.details?.purpose, "");
 
                   return (
-                    <>
-                      <tr className={expanded ? "ft3-request-row is-expanded" : "ft3-request-row"} key={row.id}>
+                    <Fragment key={row.id}>
+                      <tr className={expanded ? "ft3-request-row is-expanded" : "ft3-request-row"}>
                         <td data-label="Request">
                           <div className="ft3-request-identity">
                             <span className="ft3-request-avatar" aria-hidden="true">
@@ -684,7 +685,7 @@ function SignedRequests({
                           <td colSpan={5}><SignedRequestDetails row={row} /></td>
                         </tr>
                       ) : null}
-                    </>
+                    </Fragment>
                   );
                 })}
               </tbody>
