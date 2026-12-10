@@ -2487,3 +2487,84 @@ html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-rename-form inpu
     min-width: 24px;
   }
 }
+
+
+/* CP-CRM-NOTIFICATIONS-01A — unified notification inbox rows. */
+html body .aps-monday-notifications .aps-notify-summary{
+ display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 8px 10px;
+ color:var(--nt-muted,#697386);font-size:12px;font-weight:650
+}
+html body .aps-monday-notifications .aps-notify-summary span{
+ display:inline-flex;align-items:center;min-height:27px;padding:3px 9px;
+ border:1px solid var(--nt-line,#e2e6ee);border-radius:999px;background:var(--nt-surface,#fff)
+}
+html body .aps-monday-notifications .aps-notify-group-title{
+ margin:18px 8px 8px;color:var(--nt-ink,#273247);font-size:13px;font-weight:700
+}
+html body .aps-monday-notifications .aps-notify-list{
+ display:grid;gap:7px;margin:0;padding:0;list-style:none
+}
+html body .aps-monday-notifications .aps-notify-row{list-style:none;min-width:0}
+html body .aps-monday-notifications .aps-notify-row[hidden]{display:none}
+html body .aps-monday-notifications .aps-notify-item{
+ display:flex;align-items:stretch;gap:8px;min-width:0;padding:9px 10px;
+ border:1px solid var(--nt-line,#e2e6ee);border-radius:12px;background:var(--nt-surface,#fff)
+}
+html body .aps-monday-notifications .aps-notify-open{
+ display:grid;grid-template-columns:9px minmax(0,1fr) auto;align-items:start;gap:10px;
+ flex:1;min-width:0;padding:3px 0;border:0;background:transparent;color:var(--nt-ink,#273247);
+ text-align:left;font:inherit;cursor:pointer
+}
+html body .aps-monday-notifications .aps-notify-open:hover .aps-notify-copy strong{color:var(--nt-accent,#2869c7)}
+html body .aps-monday-notifications .aps-notify-open:focus-visible,
+html body .aps-monday-notifications .aps-notify-mark-read:focus-visible{
+ outline:2px solid #579bfc;outline-offset:2px;border-radius:5px
+}
+html body .aps-monday-notifications .aps-notify-indicator{
+ width:7px;height:7px;margin-top:6px;border-radius:50%;background:transparent
+}
+html body .aps-monday-notifications .aps-notify-indicator.is-unread{background:var(--nt-accent,#2869c7)}
+html body .aps-monday-notifications .aps-notify-copy{display:grid;gap:3px;min-width:0}
+html body .aps-monday-notifications .aps-notify-copy strong{
+ overflow-wrap:anywhere;color:var(--nt-ink,#273247);font-size:13px;font-weight:700
+}
+html body .aps-monday-notifications .aps-notify-message{
+ overflow-wrap:anywhere;color:var(--nt-muted,#697386);font-size:12px;line-height:1.45
+}
+html body .aps-monday-notifications .aps-notify-source{
+ color:var(--nt-accent,#2869c7);font-size:11px;font-weight:700
+}
+html body .aps-monday-notifications .aps-notify-meta{
+ display:grid;justify-items:end;align-content:start;gap:6px;white-space:nowrap
+}
+html body .aps-monday-notifications .aps-notify-meta time{
+ color:var(--nt-muted,#697386);font-size:11px
+}
+html body .aps-monday-notifications .aps-notify-action{
+ padding:2px 7px;border-radius:999px;background:#fff2d6;color:#855300;font-size:10px;font-weight:750
+}
+html body .aps-monday-notifications .aps-notify-mark-read{
+ align-self:center;flex:none;padding:5px 8px;border:1px solid var(--nt-line,#e2e6ee);
+ border-radius:7px;background:transparent;color:var(--nt-muted,#697386);font:inherit;font-size:10px;cursor:pointer
+}
+html body .aps-monday-notifications .aps-notify-mark-read:hover{background:var(--nt-hover,#f2f5fb);color:var(--nt-ink,#273247)}
+html body .aps-monday-notifications .aps-notify-source-warning{
+ margin:5px 8px 12px;padding:9px 11px;border:1px solid #ead5a6;border-radius:9px;
+ background:#fff9e9;color:#805700;font-size:11px
+}
+html[data-aps-monday-theme="dark"] body .aps-monday-notifications .aps-notify-summary span,
+html[data-aps-monday-theme="dark"] body .aps-monday-notifications .aps-notify-item{
+ background:var(--nt-surface,#24262b);border-color:var(--nt-line,#454851)
+}
+html[data-aps-monday-theme="dark"] body .aps-monday-notifications .aps-notify-action{
+ background:#493b21;color:#ffd68a
+}
+html[data-aps-monday-theme="dark"] body .aps-monday-notifications .aps-notify-source-warning{
+ background:#3c321f;border-color:#65532c;color:#f3d18b
+}
+@media(max-width:560px){
+ html body .aps-monday-notifications .aps-notify-item{gap:5px;padding:8px}
+ html body .aps-monday-notifications .aps-notify-open{grid-template-columns:8px minmax(0,1fr);gap:8px}
+ html body .aps-monday-notifications .aps-notify-meta{grid-column:2;grid-template-columns:auto auto;justify-items:start;align-items:center}
+ html body .aps-monday-notifications .aps-notify-mark-read{padding:5px 6px}
+}
