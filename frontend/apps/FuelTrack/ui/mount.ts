@@ -34,7 +34,6 @@ export function mountFuelTrackReactHost(
     !auth ||
     typeof userId !== "string" ||
     !userId ||
-    typeof workspaceId !== "string" ||
     auth.isSignedIn !== true ||
     auth.userId !== userId
   ) {
