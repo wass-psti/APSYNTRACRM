@@ -581,6 +581,28 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const [requestedConversationId, setRequestedConversationId] =
     useState<string | null>(initialConversationId);
 
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const handleNotificationOpen = (event: Event) => {
+      const detail = (event as CustomEvent<{ conversationId?: string }>).detail;
+      const conversationId = detail?.conversationId;
+      if (
+        typeof conversationId === "string" &&
+        /^[0-9a-f-]{36}$/i.test(conversationId)
+      ) {
+        setRequestedConversationId(conversationId);
+      }
+    };
+
+    window.addEventListener("apsyntra:chatroom:open", handleNotificationOpen);
+    return () => {
+      window.removeEventListener("apsyntra:chatroom:open", handleNotificationOpen);
+    };
+  }, []);
+
   const changeThread = useCallback(
     (id: string | null) => {
       if (selectedConversationRef.current !== id) {
@@ -732,27 +754,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     void refreshConversations(true);
   }, [hasRuntime, refreshDirectory, refreshConversations]);
 
-  useEffect(() => {
-    if (typeof window === "undefined") {
-      return;
-    }
 
-    const handleNotificationOpen = (event: Event) => {
-      const detail = (event as CustomEvent<{ conversationId?: string }>).detail;
-      const conversationId = detail?.conversationId;
-      if (
-        typeof conversationId === "string" &&
-        /^[0-9a-f-]{36}$/i.test(conversationId)
-      ) {
-        setRequestedConversationId(conversationId);
-      }
-    };
-
-    window.addEventListener("apsyntra:chatroom:open", handleNotificationOpen);
-    return () => {
-      window.removeEventListener("apsyntra:chatroom:open", handleNotificationOpen);
-    };
-  }, []);
 
   useEffect(() => {
     if (
