@@ -741,6 +741,8 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     setSection("chats");
     changeThread(initialConversationId);
     setMobilePanel("conversation");
+    setShowDetails(false);
+    shouldScrollToBottomRef.current = true;
   }, [initialConversationId, conversations, changeThread]);
 
   useEffect(() => {
