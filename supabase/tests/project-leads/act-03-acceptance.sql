@@ -110,7 +110,7 @@ BEGIN
  BEGIN PERFORM project_leads.quote_prepare_issue(w,k,q,v,1,contact_id); RAISE EXCEPTION 'Missing approval accepted'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
  r:=public.project_leads_quote_write_v1(w,k,v,'request_approval',q,1,'{}');
  r:=public.project_leads_quote_write_v1(w,k,v+1,'approve',q,2,'{}');v:=v+2;
- r:=project_leads.quote_prepare_issue(w,k,q,v,3,contact_id);reference:=r->'quote'->>'quoteNo'||'-R'||r->'quote'->>'revision';
+ r:=project_leads.quote_prepare_issue(w,k,q,v,3,contact_id);reference:=(r->'quote'->>'quoteNo')||'-R'||(r->'quote'->>'revision');
  f:=jsonb_build_array(jsonb_build_object('filename',reference||'.pdf','mimeType','application/pdf','storageKey','quote/'||q||'/'||gen_random_uuid(),'sizeBytes',100,'checksum',repeat('a',64)),jsonb_build_object('filename',reference||'.docx','mimeType','application/vnd.openxmlformats-officedocument.wordprocessingml.document','storageKey','quote/'||q||'/'||gen_random_uuid(),'sizeBytes',200,'checksum',repeat('b',64)));
  receipt:=jsonb_build_object('delivery','CAPTURED_BY_DISPOSABLE_MAILBOX','recipient','quotes@example.test','messageId','disposable-sql-fixture','filename',reference||'.pdf','checksum',repeat('c',64));
  BEGIN PERFORM project_leads.quote_commit_issue(w,k,q,v,3,contact_id,f,receipt); RAISE EXCEPTION 'Mismatched delivery checksum accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;

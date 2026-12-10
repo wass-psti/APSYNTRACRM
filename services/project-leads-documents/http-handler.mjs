@@ -1,5 +1,6 @@
 import {createClientDocumentGateway,documentLimit} from "./gateway.mjs";
 import {DocumentError} from "./errors.mjs";
+import {createQuoteGateway} from "./quote-gateway.mjs";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail=(message,status=400)=>{throw new DocumentError(message,status);};
 async function readBounded(request,limit){
@@ -24,13 +25,24 @@ function errorResponse(error){
 }
 // Mounted only by an explicitly configured private runtime. No production route is installed here.
 // Identity comes exclusively from the GoTrue-verified bearer and existing signed SQL context.
-export function createDocumentRequestHandler({verifySession,databaseFor,scanner,storage,extractText,reconcile,journal=null}){
+export function createDocumentRequestHandler({verifySession,databaseFor,scanner,storage,extractText,reconcile,journal=null,quoteDelivery=null}){
  return async request=>{
   try{
    if(request.method!=="POST")return json({message:"Method not allowed"},405);
    const claims=await verifySession(request.headers.get("authorization"));
    const params=new URL(request.url).searchParams;
-   const workspace=params.get("workspace"),rfq=params.get("rfq"),legacyClient=params.get("client"),operation=params.get("operation");
+   const workspace=params.get("workspace"),rfq=params.get("rfq"),legacyClient=params.get("client"),quote=params.get("quote"),operation=params.get("operation");
+   if(quote!==null){
+    if(rfq!==null||legacyClient!==null||!uuid.test(workspace??"")||!uuid.test(quote))fail("Invalid quotation document scope");
+    const database=databaseFor(claims,workspace,{ownerType:"quote"});
+    const gateway=createQuoteGateway({database,scanner,storage,journal,delivery:quoteDelivery});
+    let body;
+    try{body=JSON.parse((await readBounded(request,4096)).toString("utf8"));}catch{fail("Invalid quotation request");}
+    if(!body||typeof body!=="object"||Array.isArray(body))fail("Invalid quotation request");
+    if(operation==="download")return json(await gateway.download(quote,body.format));
+    if(operation!=="issue"||!uuid.test(body.leadId??"")||!uuid.test(body.contactId??"")||![body.leadVersion,body.quoteVersion].every(n=>Number.isInteger(n)&&n>0&&n<=2147483647))fail("Invalid quotation issue request");
+    return json(await gateway.issue(quote,body));
+   }
    if(rfq!==null&&legacyClient!==null)fail("Ambiguous document owner");
    const ownerType=rfq!==null?"rfq":"library_client",client=rfq??legacyClient;
    const revision=params.get("rfqRevision");
