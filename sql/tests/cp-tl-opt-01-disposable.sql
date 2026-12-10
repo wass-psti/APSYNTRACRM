@@ -104,7 +104,7 @@ BEGIN
   OR result->'rows'->0->>'documentNumber'<>'Q-OPT-021'
   OR (result->'rows'->4->>'updatedAt')::timestamptz<>
      timestamptz '2026-11-02 12:00:00+00' THEN
-  RAISE EXCEPTION 'Single-day inclusive UTC date filter failed: %',result;
+  RAISE EXCEPTION 'Single-day inclusive Philippine date filter failed: %',result;
  END IF;
 
  result:=public.tl03_documents_query(
@@ -115,7 +115,7 @@ BEGIN
   OR result->>'hasMore'<>'false'
   OR result->'rows'->0->>'documentNumber'<>'Q-OPT-021'
   OR result->'rows'->39->>'documentNumber'<>'Q-OPT-060' THEN
-  RAISE EXCEPTION 'Inclusive UTC lower-bound filter failed: %',result;
+  RAISE EXCEPTION 'Inclusive Philippine lower-bound filter failed: %',result;
  END IF;
 
  result:=public.tl03_documents_query(
@@ -126,7 +126,7 @@ BEGIN
   OR result->>'hasMore'<>'false'
   OR result->'rows'->0->>'documentNumber'<>'Q-OPT-001'
   OR result->'rows'->39->>'documentNumber'<>'Q-OPT-040' THEN
-  RAISE EXCEPTION 'Inclusive UTC upper-bound filter failed: %',result;
+  RAISE EXCEPTION 'Inclusive Philippine upper-bound filter failed: %',result;
  END IF;
  RAISE NOTICE 'CP-TL-OPT-01 Philippine Time date range PASS: inclusive start/end, single day and open-ended ranges';
 END $date_range$;
