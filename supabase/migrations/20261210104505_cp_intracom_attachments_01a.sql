@@ -107,6 +107,7 @@ DROP POLICY IF EXISTS intracom_attachment_insert_guard ON storage.objects;
 DROP POLICY IF EXISTS intracom_attachment_read ON storage.objects;
 DROP POLICY IF EXISTS intracom_attachment_read_guard ON storage.objects;
 DROP POLICY IF EXISTS intracom_attachment_update_guard ON storage.objects;
+DROP POLICY IF EXISTS intracom_attachment_delete_guard ON storage.objects;
 DROP POLICY IF EXISTS intracom_attachment_anonymous_guard ON storage.objects;
 
 CREATE POLICY intracom_attachment_insert ON storage.objects FOR INSERT TO authenticated
@@ -125,6 +126,11 @@ CREATE POLICY intracom_attachment_read_guard ON storage.objects AS RESTRICTIVE F
 CREATE POLICY intracom_attachment_update_guard ON storage.objects AS RESTRICTIVE FOR UPDATE TO authenticated
   USING (bucket_id IS DISTINCT FROM 'intracom-attachments')
   WITH CHECK (bucket_id IS DISTINCT FROM 'intracom-attachments');
+
+-- Existing generic Storage DELETE policies use permissive ELSE branches.
+-- Keep those policies unchanged while making this new bucket immutable.
+CREATE POLICY intracom_attachment_delete_guard ON storage.objects AS RESTRICTIVE FOR DELETE TO authenticated
+  USING (bucket_id IS DISTINCT FROM 'intracom-attachments');
 CREATE POLICY intracom_attachment_anonymous_guard ON storage.objects AS RESTRICTIVE FOR ALL TO anon
   USING (bucket_id IS DISTINCT FROM 'intracom-attachments')
   WITH CHECK (bucket_id IS DISTINCT FROM 'intracom-attachments');
