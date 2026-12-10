@@ -59,6 +59,9 @@ RESET ROLE;
 DO $pl$ BEGIN
  IF NOT EXISTS(SELECT 1 FROM project_leads.audit_logs WHERE action='quote.approved' AND diff->>'approvedVersion'='4') THEN RAISE EXCEPTION 'Missing approval evidence'; END IF;
 END $pl$;
+-- The earlier stage-gate suite rolls back its stage definitions; seed the exact existing stage for this transaction only.
+INSERT INTO project_leads.stage_definitions(id,key,label,"sortOrder","updatedAt")
+ VALUES(gen_random_uuid(),'po_received','PO received',14,now()) ON CONFLICT(key) DO NOTHING;
 -- Historical issued quotation fixture only: this does not exercise or certify issuance.
 UPDATE project_leads.quotes SET status='SENT',"sentAt"=now(),"sentById"='20000000-0000-4000-8000-000000000001' WHERE "leadId"='87000000-0000-4000-8000-000000000002';
 INSERT INTO project_leads.quote_follow_ups(id,"leadId","quoteId","scheduledAt","updatedAt")
