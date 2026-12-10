@@ -63,3 +63,21 @@
     transition: none;
   }
 }
+
+
+/* The board-only request summary has four metrics; signed requests have six. */
+#app .ft3-requests:not(.ft3-signed-rich) .ft3-request-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 1000px) {
+  #app .ft3-requests:not(.ft3-signed-rich) .ft3-request-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  #app .ft3-requests:not(.ft3-signed-rich) .ft3-request-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
