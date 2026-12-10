@@ -132,7 +132,7 @@ import {TradeLinkDraftWorkspace,initialTradeLinkDraftView,resetTradeLinkDraftFor
  tradeLinkSaveDefinitelyRejected,
  serializeTradeLinkDocumentCsv,
  prepareTradeLinkDraftCommand,tradeLinkApprovalFreeDraftPreview,
- renderTradeLinkDraftLineItem,snapshotTradeLinkDraftLineItems,restoreTradeLinkPendingSave,updateTradeLinkDraftLocalAmounts,
+ renderTradeLinkDraftLineItem,snapshotTradeLinkDraftLineItems,insertTradeLinkDraftLine,moveTradeLinkDraftLine,removeTradeLinkDraftLine,restoreTradeLinkPendingSave,updateTradeLinkDraftLocalAmounts,
  updateTradeLinkLineRowTotals,updateTradeLinkDraftInputCurrencyLabels,updateTradeLinkDraftLocalSummary,
  normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210';
 import {reviewStageAvailable,savedReviewRow,savedReviewMetadata,readCurrentReview,verifiedReviewOutcome} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210-cp-tl-use-time-03a-20261210';
@@ -10871,15 +10871,15 @@ async function action(name,button){
   captureTradeLinkDraftFields({target:current?.querySelector('[name="lineDescription"]')||button});
   const lines=snapshotTradeLinkDraftLineItems(form);
   const currentId=current?.querySelector('[name="lineId"]')?.value||'';
-  const currentIndex=currentId?lines.findIndex(line=>line.id===currentId):-1;
   const kind=name==='tradelink-draft-add-note'?'note':'item';
   const next={
    id:crypto.randomUUID(),kind,description:'',
    quantity:kind==='note'?'':'1',unitPrice:'',unit:'',serialNumber:''
   };
-  lines.splice(currentIndex>=0?currentIndex+1:lines.length,0,next);
-  state.tradeLinkDraft={...state.tradeLinkDraft,lineDrafts:lines,unsavedChanges:true};
-  captureTradeLinkRecovery(state.tradeLinkDraft.formValues||{},lines);
+  const updatedLines=insertTradeLinkDraftLine(lines,next,currentId);
+  if(!updatedLines)break;
+  state.tradeLinkDraft={...state.tradeLinkDraft,lineDrafts:updatedLines,unsavedChanges:true};
+  captureTradeLinkRecovery(state.tradeLinkDraft.formValues||{},updatedLines);
   render();
   const addedRow=[...root.querySelectorAll('[data-tradelink-line-item]')]
    .find(row=>row.querySelector('[name="lineId"]')?.value===next.id);
@@ -10896,13 +10896,10 @@ async function action(name,button){
   const direction=button.dataset.direction;
   captureTradeLinkDraftFields({target:item.querySelector('[name="lineDescription"]')});
   const lines=snapshotTradeLinkDraftLineItems(form);
-  const index=lines.findIndex(line=>line.id===itemId);
-  const targetIndex=direction==='up'?index-1:direction==='down'?index+1:-1;
-  if(index<0||targetIndex<0||targetIndex>=lines.length)break;
-  const [moved]=lines.splice(index,1);
-  lines.splice(targetIndex,0,moved);
-  state.tradeLinkDraft={...state.tradeLinkDraft,lineDrafts:lines,unsavedChanges:true};
-  captureTradeLinkRecovery(state.tradeLinkDraft.formValues||{},lines);
+  const updatedLines=moveTradeLinkDraftLine(lines,itemId,direction);
+  if(!updatedLines)break;
+  state.tradeLinkDraft={...state.tradeLinkDraft,lineDrafts:updatedLines,unsavedChanges:true};
+  captureTradeLinkRecovery(state.tradeLinkDraft.formValues||{},updatedLines);
   render();
   const movedRow=[...root.querySelectorAll('[data-tradelink-line-item]')]
    .find(row=>row.querySelector('[name="lineId"]')?.value===itemId);
@@ -10919,19 +10916,16 @@ async function action(name,button){
   const itemId=item.querySelector('[name="lineId"]')?.value||'';
   captureTradeLinkDraftFields({target:item.querySelector('[name="lineDescription"]')});
   const lines=snapshotTradeLinkDraftLineItems(form);
-  const index=lines.findIndex(line=>line.id===itemId);
-  if(index<0)break;
-  if(lines.length>1)lines.splice(index,1);
-  else{
-   const module=form.querySelector('[name="documentType"]')?.value||'quotation';
-   lines.splice(0,1,{
-    id:crypto.randomUUID(),kind:'item',description:'',
-    quantity:'1',unitPrice:'',unit:'',serialNumber:''
-   });
-   if(!['esi','packing','delivery','quotation','po'].includes(module))break;
-  }
-  state.tradeLinkDraft={...state.tradeLinkDraft,lineDrafts:lines,unsavedChanges:true};
-  captureTradeLinkRecovery(state.tradeLinkDraft.formValues||{},lines);
+  const module=form.querySelector('[name="documentType"]')?.value||'quotation';
+  if(!['esi','packing','delivery','quotation','po'].includes(module))break;
+  const replacement={
+   id:crypto.randomUUID(),kind:'item',description:'',
+   quantity:'1',unitPrice:'',unit:'',serialNumber:''
+  };
+  const updatedLines=removeTradeLinkDraftLine(lines,itemId,replacement);
+  if(!updatedLines)break;
+  state.tradeLinkDraft={...state.tradeLinkDraft,lineDrafts:updatedLines,unsavedChanges:true};
+  captureTradeLinkRecovery(state.tradeLinkDraft.formValues||{},updatedLines);
   render();
   const nextIndex=Math.min(index,lines.length-1);
   const remainingId=lines[nextIndex]?.id;
