@@ -28,7 +28,7 @@ function replyPatches(record,values){
  }
  return patches;
 }
-export function RfqReplyAction({record,repository,busy,onReply}){
+export function RfqReplyAction({record,repository,busy,onReply,onPreview}){
  const [state,setState]=useState("checking"),[attempt,setAttempt]=useState(0);
  useEffect(()=>{
   let current=true;setState("checking");
@@ -36,7 +36,7 @@ export function RfqReplyAction({record,repository,busy,onReply}){
   repository.rfqReplyAvailable({leadId:record.leadId,id:record.id,version:record.version}).then(available=>{if(current)setState(available?"ready":"inactive");}).catch(()=>{if(current)setState("error");});
   return()=>{current=false;};
  },[repository,record.id,record.leadId,record.version,attempt]);
- if(state==="ready")return button("Edit supplier reply",onReply,busy);
+ if(state==="ready")return h("div",{className:"pl-controls"},button("Edit supplier reply",onReply,busy),onPreview?button("Preview quotation import",onPreview,busy):null);
  if(state==="error")return h("span",null,"Supplier reply availability could not be checked. ",button("Retry reply availability",()=>setAttempt(n=>n+1),busy));
  return h("span",{role:"status"},state==="checking"?"Checking supplier reply availability…":"Supplier reply integration pending.");
 }
