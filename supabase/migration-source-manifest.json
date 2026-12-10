@@ -3164,6 +3164,13 @@
       "file": "20261209152708_cp_pl_pde_01h_uat_2c6d_boq_bulk.sql",
       "bytes": 18837,
       "sha256": "d2daccf7025cdd8902fd24baf25aaf35d5613f0779c28acff656153d53500f0c"
+    },
+    {
+      "version": "20261210020838",
+      "name": "cp_pl_pde_completion_01_catalog",
+      "file": "20261210020838_cp_pl_pde_completion_01_catalog.sql",
+      "bytes": 42646,
+      "sha256": "90046978e08d3776ade9588d9e3b810deb58a5a3364f4f302ab0cf147e8b9a50"
     }
   ],
   "applied_only": [
