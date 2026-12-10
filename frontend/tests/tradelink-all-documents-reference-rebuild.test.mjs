@@ -45,7 +45,7 @@ test('reference All Documents uses real signed row fields, compact menu, and no 
  assert.match(html,/data-tradelink-document-edit/);
  assert.match(html,/Workflow Status/);
  assert.match(html,/tl-doc-status--draft/);
- assert.match(html,/Nov 08, 2026/);
+ assert.match(html,/Nov 8, 2026/);
  assert.match(html,/Quotation/);
  assert.doesNotMatch(html,/₱18,520|Watchdog Automation Sales and Services|Q-011692|100 documents|Auto-sync enabled/);
  assert.doesNotMatch(html,/data-action="tradelink-document-delete"|data-action="tradelink-export-excel"/);

@@ -241,7 +241,7 @@ test('wires TradeLink to the unified shared document search and native detail ro
   assert.doesNotMatch(app,/tradeLinkDraftWorkspace\.assignedDocuments\(/);
  assert.match(app,/applicationId==='tradelink'/);
  assert.match(app,/openTradeLinkDocument\(selectedDocument\)/);
- assert.match(app,/openTradeLinkAssignedDocument\(selectedDocument\)/);
+ assert.doesNotMatch(app,/openTradeLinkAssignedDocument\(selectedDocument\)/);
  assert.match(app,/pendingNativeSearchSelection/);
  assert.ok(app.includes("fundTracker.searchRequests(query,{limit})"));
  assert.match(app,/timeTrackerSearchSnapshot/);
