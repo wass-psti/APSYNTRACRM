@@ -21,6 +21,8 @@ BEGIN
   PERFORM set_config('fixture.uid','30000000-0000-4000-8000-'||lpad(i::text,12,'0'),true);
   p:=public.project_leads_quotes_v1(w,k,q);
   IF jsonb_array_length(p->'items')<>1 OR p->'items'->0->>'id'<>q::text OR (p->'items'->0?'costTotal') IS DISTINCT FROM (i=2) OR p->'items'->0->'customerSnapshot'->'lines'->0?'unitCost' THEN RAISE EXCEPTION 'Role projection %',i; END IF;
+  p:=public.project_leads_quote_draft_document_v1(w,k,q,2);
+  IF p->'quote'->'customerSnapshot'->'lines'->0->>'note'<>'Verbatim internal note' OR p->'quote'?'costTotal' OR p->'quote'?'markupPct' THEN RAISE EXCEPTION 'Document projection role %',i; END IF;
   IF i>2 THEN
    BEGIN PERFORM public.project_leads_quote_preview_v1(w,k,3,f); RAISE EXCEPTION 'Ordinary preview accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
    BEGIN PERFORM public.project_leads_quote_write_v1(w,k,3,'update',q,2,f); RAISE EXCEPTION 'Ordinary write accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
@@ -37,6 +39,20 @@ DO $pl$ BEGIN
  IF (SELECT count(*) FROM project_leads.quote_lines x JOIN project_leads.quotes q ON q.id=x."quoteId" WHERE q."leadId"='87000000-0000-4000-8000-000000000002' AND x."archivedAt" IS NULL)<>3 THEN RAISE EXCEPTION 'Draft line preservation'; END IF;
  IF has_function_privilege('authenticated','project_leads.quote_calculate(uuid,uuid,integer,jsonb)','EXECUTE') OR has_function_privilege('anon','public.project_leads_quotes_v1(uuid,uuid,uuid,integer,integer,text)','EXECUTE') THEN RAISE EXCEPTION 'Unexpected helper grants'; END IF;
 END $pl$;
+-- A hidden internal note change invalidates export for all roles.
+UPDATE project_leads.boq_lines SET note='Changed note' WHERE id='87100000-0000-4000-8000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $pl$
+DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; k uuid:='87000000-0000-4000-8000-000000000002'; q uuid; i integer;
+BEGIN
+ FOR i IN 1..4 LOOP
+  PERFORM set_config('fixture.uid','30000000-0000-4000-8000-'||lpad(i::text,12,'0'),true);
+  q:=(public.project_leads_quotes_v1(w,k)->'items'->0->>'id')::uuid;
+  BEGIN PERFORM public.project_leads_quote_draft_document_v1(w,k,q,2); RAISE EXCEPTION 'Stale document accepted'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+ END LOOP;
+END $pl$;
+RESET ROLE;
+UPDATE project_leads.boq_lines SET note='Verbatim internal note' WHERE id='87100000-0000-4000-8000-000000000001';
 -- Disposable policy effective timestamp is aligned to the test statement so the native
 -- quote preview observes the rule in the next signed transaction statement.
 UPDATE project_leads.settings SET "effectiveFrom"=statement_timestamp()-interval '1 second' WHERE key='quote_policy';

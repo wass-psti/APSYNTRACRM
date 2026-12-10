@@ -32,7 +32,8 @@ DECLARE l project_leads.leads%ROWTYPE; c project_leads.clients%ROWTYPE; b jsonb;
  blockers text[]:=ARRAY[]::text[]; o integer:=0; n integer; minor integer; tax_rate numeric; subtotal numeric; tax_total numeric;
  base_total numeric; approval_required boolean:=false; base_code text; quote_code text; validity date; date_text text;
  today date:=(statement_timestamp() AT TIME ZONE 'Asia/Manila')::date; fx_day date:=(statement_timestamp() AT TIME ZONE 'UTC')::date;
- notes boolean; contact_name text; line_unit_cost numeric;
+ notes boolean; contact_name text; line_unit_cost numeric; buying project_leads.boq_lines%ROWTYPE;
+ cost_sum numeric:=0; margin_sum numeric; margin_pct numeric; markup_text text; raw_cost numeric;
 BEGIN
  IF f IS NULL OR jsonb_typeof(f)<>'object' OR f-ARRAY['showNotes','validityDate','paymentTerms','deliveryTerms','exclusions','letterheadName','letterheadAddress']<>'{}'::jsonb
  OR jsonb_typeof(f->'showNotes') IS DISTINCT FROM 'boolean'
@@ -44,7 +45,8 @@ BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'Lead unavailable' USING ERRCODE='PT404'; END IF;
  IF expected IS NULL OR expected<>l.version THEN RAISE EXCEPTION 'Lead or BOQ changed. Reload before preparing quotation.' USING ERRCODE='PT409'; END IF;
  b:=project_leads.read_boq(w,k,100,0);
- IF b->>'commercial' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Commercial quotation capability required' USING ERRCODE='42501'; END IF;
+ -- Private computation only. Public preview and mutation retain their existing commercial capabilities.
+ SELECT coalesce((SELECT value#>>'{}' FROM project_leads.settings WHERE key='markup_pct' AND "archivedAt" IS NULL AND "effectiveFrom"<=statement_timestamp() ORDER BY "effectiveFrom" DESC,id DESC LIMIT 1),'35') INTO markup_text;
  SELECT * INTO c FROM project_leads.clients WHERE id=l."clientId" AND "archivedAt" IS NULL;
  IF NOT FOUND THEN blockers:=array_append(blockers,'Select an active client.'); END IF;
  SELECT name INTO contact_name FROM project_leads.contacts WHERE id=l."contactId" AND "clientId"=l."clientId" AND "archivedAt" IS NULL;
@@ -71,13 +73,20 @@ BEGIN
  WHILE o<n LOOP
   page_data:=CASE WHEN o=0 THEN b ELSE project_leads.read_boq(w,k,100,o) END;
   FOR row_data IN SELECT value FROM jsonb_array_elements(page_data->'lines') LOOP
-   line_unit_cost:=project_leads.boq_convert((row_data->>'buyingPrice')::numeric,row_data->>'buyingCurrencyCode',quote_code,base_code,fx_day);
+   SELECT * INTO STRICT buying FROM project_leads.boq_lines WHERE id=(row_data->>'id')::uuid AND "leadId"=k AND "archivedAt" IS NULL;
+   line_unit_cost:=project_leads.boq_convert(buying."buyingPrice",buying."buyingCurrencyCode",quote_code,base_code,fx_day);
+   IF row_data->>'pricingState'='PRICED' THEN
+    raw_cost:=project_leads.boq_convert(project_leads.boq_decimal(buying."buyingPrice"*buying.quantity),buying."buyingCurrencyCode",quote_code,base_code,fx_day);
+    cost_sum:=project_leads.boq_decimal(cost_sum+raw_cost);
+   END IF;
    lines:=lines||jsonb_build_array(jsonb_build_object('boqLineId',row_data->'id','sourceVersion',row_data->'version','position',row_data->'position',
     'section',row_data->'section','description',row_data->'description','partNo',row_data->'modelPartNo','quantity',row_data->'quantity',
     'unit',row_data->'unit'->'code','note',row_data->'note','sellingUnitPrice',row_data->'sellingUnitPrice','lineTotal',row_data->'sellingTotal','unitCost',trim_scale(line_unit_cost)::text));
   END LOOP;
   o:=o+100;
  END LOOP;
+ margin_sum:=project_leads.boq_decimal((b->'totals'->>'sellingTotal')::numeric-cost_sum);
+ margin_pct:=CASE WHEN (b->'totals'->>'sellingTotal')::numeric=0 THEN 0 ELSE round(project_leads.boq_decimal(project_leads.boq_decimal(round(margin_sum,80)/(b->'totals'->>'sellingTotal')::numeric)*100),2) END;
  IF cardinality(blockers)=0 THEN
   subtotal:=(b->'totals'->>'sellingTotal')::numeric;
   tax_total:=round(project_leads.boq_decimal(project_leads.boq_decimal(subtotal*tax_rate)/100),minor);
@@ -93,8 +102,8 @@ BEGIN
   IF base_total IS NOT NULL THEN approval_required:=base_total>(policy->>'approvalThreshold')::numeric; END IF;
  END IF;
  RETURN jsonb_build_object('ready',cardinality(blockers)=0,'blockers',to_jsonb(blockers),'locked',b->'locked','customerSnapshot',customer,
- 'lines',lines,'taxRule',rule,'fxSnapshot',fx,'commercial',jsonb_build_object('costTotal',b->'totals'->'costTotal','marginTotal',b->'totals'->'marginTotal',
- 'marginPct',b->'totals'->'marginPct','markupPct',b->'markupPct','marginFloorPct',coalesce(policy->>'marginFloorPct','20'),'marginWarning',subtotal>0 AND (b->'totals'->>'marginPct')::numeric<coalesce(policy->>'marginFloorPct','20')::numeric,
+ 'lines',lines,'taxRule',rule,'fxSnapshot',fx,'commercial',jsonb_build_object('costTotal',coalesce(b->'totals'->'costTotal',to_jsonb(round(cost_sum,minor)::text)),'marginTotal',coalesce(b->'totals'->'marginTotal',to_jsonb(round(margin_sum,minor)::text)),
+ 'marginPct',coalesce(b->'totals'->'marginPct',to_jsonb(round(margin_pct,2)::text)),'markupPct',coalesce(b->'markupPct',to_jsonb(trim_scale(markup_text::numeric)::text)),'marginFloorPct',coalesce(policy->>'marginFloorPct','20'),'marginWarning',subtotal>0 AND coalesce((b->'totals'->>'marginPct')::numeric,margin_pct)<coalesce(policy->>'marginFloorPct','20')::numeric,
  'approvalRequired',approval_required,'approvalFxMissing',money IS NOT NULL AND policy->>'approvalThreshold' IS NOT NULL AND base_total IS NULL,'policyId',policy_id,'baseTotal',trim_scale(base_total)::text));
 END $pl$;
 CREATE FUNCTION project_leads.read_quotes(w uuid,k uuid,qid uuid,n integer,o integer,search_query text) RETURNS jsonb
@@ -122,6 +131,40 @@ BEGIN
  p:=project_leads.quote_calculate(w,k,expected,f);
  RETURN c||jsonb_build_object('contract','project-leads-quote-preview-v1','leadId',k,'leadVersion',expected)|| (p-ARRAY['lines','fxSnapshot','taxRule']);
 END $pl$;
+-- Shared draft revalidation. The internal result is never granted to client roles.
+CREATE FUNCTION project_leads.quote_current_draft(w uuid,q project_leads.quotes,expected integer) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $pl$
+DECLARE p jsonb; customer jsonb:=q."customerSnapshot"; internal jsonb;
+BEGIN
+ IF customer IS NULL OR q."sentAt" IS NOT NULL OR q.status NOT IN ('DRAFT','PENDING_APPROVAL') THEN RAISE EXCEPTION 'Original editable quotation unavailable' USING ERRCODE='PT409'; END IF;
+ p:=project_leads.quote_calculate(w,q."leadId",expected,jsonb_build_object('showNotes',q."showNotes",'validityDate',q."validityDate",'paymentTerms',q."paymentTerms",'deliveryTerms',q."deliveryTerms",'exclusions',q.exclusions,'letterheadName',customer->>'letterheadName','letterheadAddress',customer->>'letterheadAddress'));
+ internal:=p->'commercial';
+ IF p->>'ready' IS DISTINCT FROM 'true' OR p->'customerSnapshot' IS DISTINCT FROM customer
+ OR (internal->>'markupPct')::numeric IS DISTINCT FROM q."markupPctSnapshot"
+ OR (internal->>'costTotal')::numeric IS DISTINCT FROM q."costTotal"
+ OR (internal->>'marginTotal')::numeric IS DISTINCT FROM q."marginTotal"
+ OR p->'taxRule' IS DISTINCT FROM q."taxRuleSnapshot"
+ OR (SELECT count(*) FROM project_leads.quote_lines WHERE "quoteId"=q.id AND "archivedAt" IS NULL)<>jsonb_array_length(p->'lines')
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(p->'lines') x WHERE NOT EXISTS(SELECT 1 FROM project_leads.quote_lines y WHERE y."quoteId"=q.id AND y."archivedAt" IS NULL AND y."boqLineId"=(x->>'boqLineId')::uuid AND y.note IS NOT DISTINCT FROM x->>'note' AND y.quantity=(x->>'quantity')::numeric AND y."unitPrice"=round((x->>'sellingUnitPrice')::numeric,4) AND y."lineTotal"=round((x->>'lineTotal')::numeric,4) AND y."unitCost" IS NOT DISTINCT FROM round((x->>'unitCost')::numeric,4)))
+ THEN RAISE EXCEPTION 'BOQ, client or pricing changed. Refresh the draft.' USING ERRCODE='PT409'; END IF;
+ RETURN p;
+END $pl$;
+CREATE FUNCTION project_leads.quote_draft_document(w uuid,k uuid,qid uuid,qversion integer) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $pl$
+DECLARE c jsonb:=project_leads.signed_context(w); q project_leads.quotes%ROWTYPE; expected integer;
+BEGIN
+ SELECT l.version INTO expected FROM project_leads.leads l WHERE l.id=k AND l."archivedAt" IS NULL;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Lead unavailable' USING ERRCODE='PT404'; END IF;
+ SELECT * INTO q FROM project_leads.quotes WHERE id=qid AND "leadId"=k AND "archivedAt" IS NULL;
+ IF NOT FOUND OR q."customerSnapshot" IS NULL THEN RAISE EXCEPTION 'Original quotation unavailable' USING ERRCODE='PT404'; END IF;
+ IF q.version IS DISTINCT FROM qversion THEN RAISE EXCEPTION 'Quotation changed. Reload.' USING ERRCODE='PT409'; END IF;
+ IF q."sentAt" IS NOT NULL THEN RAISE EXCEPTION 'Issued document must be retrieved from original storage' USING ERRCODE='PT409'; END IF;
+ PERFORM project_leads.quote_current_draft(w,q,expected);
+ RETURN c||jsonb_build_object('contract','project-leads-quote-draft-document-v1','leadId',k,'quote',project_leads.quote_record(q,false));
+END $pl$;
+CREATE FUNCTION public.project_leads_quote_draft_document_v1(p_workspace_id uuid,p_lead_id uuid,p_quote_id uuid,p_quote_version integer) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $pl$ SELECT project_leads.quote_draft_document(p_workspace_id,p_lead_id,p_quote_id,p_quote_version) $pl$;
+REVOKE ALL ON FUNCTION project_leads.quote_current_draft(uuid,project_leads.quotes,integer),project_leads.quote_draft_document(uuid,uuid,uuid,integer),public.project_leads_quote_draft_document_v1(uuid,uuid,uuid,integer) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION project_leads.quote_draft_document(uuid,uuid,uuid,integer),public.project_leads_quote_draft_document_v1(uuid,uuid,uuid,integer) TO authenticated;
 CREATE FUNCTION project_leads.write_quote(w uuid,k uuid,expected integer,op text,qid uuid,qversion integer,f jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $pl$
 DECLARE c jsonb:=project_leads.require_lead_write(w); actor uuid:=(c->'actor'->>'id')::uuid; l project_leads.leads%ROWTYPE;
@@ -182,13 +225,8 @@ BEGIN
   IF op='approve' AND c->'actor'->>'role'<>'admin' THEN RAISE EXCEPTION 'Existing Admin approval capability required' USING ERRCODE='42501'; END IF;
   policy_evidence:='{}';
   IF op<>'return_draft' THEN
-   customer:=q."customerSnapshot";
-   p:=project_leads.quote_calculate(w,k,expected,jsonb_build_object('showNotes',q."showNotes",'validityDate',q."validityDate",'paymentTerms',q."paymentTerms",'deliveryTerms',q."deliveryTerms",'exclusions',q.exclusions,'letterheadName',customer->>'letterheadName','letterheadAddress',customer->>'letterheadAddress'));
+   p:=project_leads.quote_current_draft(w,q,expected);
    internal:=p->'commercial';
-   IF p->>'ready'<>'true' OR p->'customerSnapshot' IS DISTINCT FROM customer OR (internal->>'markupPct')::numeric IS DISTINCT FROM q."markupPctSnapshot" OR (internal->>'costTotal')::numeric IS DISTINCT FROM q."costTotal" OR (internal->>'marginTotal')::numeric IS DISTINCT FROM q."marginTotal"
-   OR (SELECT count(*) FROM project_leads.quote_lines WHERE "quoteId"=q.id AND "archivedAt" IS NULL)<>jsonb_array_length(p->'lines')
-   OR EXISTS(SELECT 1 FROM jsonb_array_elements(p->'lines') x WHERE NOT EXISTS(SELECT 1 FROM project_leads.quote_lines y WHERE y."quoteId"=q.id AND y."archivedAt" IS NULL AND y."boqLineId"=(x->>'boqLineId')::uuid AND y.note IS NOT DISTINCT FROM x->>'note'))
-   THEN RAISE EXCEPTION 'BOQ, client or pricing changed. Refresh the draft.' USING ERRCODE='PT409'; END IF;
    IF internal->>'approvalFxMissing'='true' THEN RAISE EXCEPTION 'Approval threshold requires an effective base-currency FX rate' USING ERRCODE='22023'; END IF;
    IF op='request_approval' AND internal->>'approvalRequired'<>'true' THEN RAISE EXCEPTION 'Quotation below configured approval threshold' USING ERRCODE='22023'; END IF;
    policy_evidence:=jsonb_build_object('approvedVersion',q.version+1,'policyId',internal->'policyId','baseTotal',internal->'baseTotal');
