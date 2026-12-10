@@ -190,6 +190,7 @@ test('server-paged All Documents shows actionable search, previous and next with
 });
 test('manager and reviewer accounts use the standard document action menu with capability-aware controls',()=>{
  const assigned={...row,workflowState:'for-approval',assignedStage:'primary',
+  primaryEmail:'reviewer@example.test',secondaryEmail:'second@example.test',
   primaryAt:null,secondaryAt:null};
  const view={...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',rows:[assigned]};
  const manager=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,
@@ -204,7 +205,7 @@ test('manager and reviewer accounts use the standard document action menu with c
  assert.match(manager,/Save status/);
  assert.doesNotMatch(manager,/tl-reviewer-menu-actions|Sales Supervisor approval exempted|Primary: Exempted/);
  const reviewer=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,
-  view,canManage:false,canReview:true});
+  view,canManage:false,canReview:true,actorEmail:'reviewer@example.test'});
  assert.match(reviewer,/View document/);
  assert.match(reviewer,/Revision history &amp; details/);
  assert.match(reviewer,/Print PDF/);
@@ -284,4 +285,17 @@ test('All Documents distinguishes an authorized empty result from pending, faile
  const managerEmpty=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,
   canManage:true,view:{...base,status:'AUTHORIZED_READ',rows:[]}});
  assert.match(managerEmpty,/No documents match the current TradeLink workspace filters/);
+});
+
+test('TradeLink repository created and updated timestamps are rendered in Philippine Time',()=>{
+ const view={...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',
+  rows:[row],sharedVisibility:true,assignedOnly:false};
+ const html=renderTradeLinkDocumentRepository({
+  detail,workspaceId:workspace,view,canManage:false,canReview:false,canCreate:false
+ });
+ assert.match(html,/Created \(PHT\)/);
+ assert.match(html,/Last updated \(PHT\)/);
+ assert.match(html,/title="Philippine Standard Time \(Asia\/Manila, UTC\+08:00\)"/);
+ assert.match(html,/Nov 8, 2026/);
+ assert.match(html,/2:23:14/);
 });

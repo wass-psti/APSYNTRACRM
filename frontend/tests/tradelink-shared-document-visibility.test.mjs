@@ -22,7 +22,8 @@ const row=(documentId,documentNumber,createdByName)=>({
  createdAt:'2026-11-26T01:00:00.000Z',
  updatedAt:'2026-11-26T01:00:00.000Z',
  createdByActor:false,createdBy:otherActor,createdByName,
- assignedStage:null,primaryAt:null,secondaryAt:null
+ assignedStage:null,primaryEmail:'reviewer@example.test',
+  secondaryEmail:'reviewer@example.test',primaryAt:null,secondaryAt:null
 });
 const page={
  rows:[row(firstId,'Q-SHARED-001','Original Creator One'),
@@ -136,33 +137,35 @@ test('General Manager retains existing bulk controls over the same shared rows',
  assert.doesNotMatch(html,/data-tradelink-status-select[^>]*disabled/);
 });
 
-test('all TradeLink module roles use the signed shared-document read session for list, page, detail and revisions',async()=>{
- const calls=[];
- const client=new TradeLinkDomainClient({
-  auth:{userId:actor,getVerifiedUser:async()=>({id:actor})},
-  api:{
-   context:async()=>({user_id:actor,workspace_id:workspace,profile:{status:'active'}}),
-   allowed:async()=>false,
-   nativeApplicationBoardContext:async()=>({
-    moduleId:'tradelink',role:'Reviewer',userId:actor,workspaceId:workspace,board
-   }),
-   rpc:async(name,params)=>{
-    calls.push({name,params});
-    if(name==='tl03_documents_query')return {rows:[],hasMore:false,totalCount:0,nextCursor:null};
-    if(name==='tl03_documents_list')return [];
-    return null;
+test('ordinary Users and Reviewers use the signed shared-document read session for list, page, detail and revisions',async()=>{
+ for(const role of ['User','Reviewer']){
+  const calls=[];
+  const client=new TradeLinkDomainClient({
+   auth:{userId:actor,getVerifiedUser:async()=>({id:actor})},
+   api:{
+    context:async()=>({user_id:actor,workspace_id:workspace,profile:{status:'active'}}),
+    allowed:async()=>false,
+    nativeApplicationBoardContext:async()=>({
+     moduleId:'tradelink',role,userId:actor,workspaceId:workspace,board
+    }),
+    rpc:async(name,params)=>{
+     calls.push({name,params});
+     if(name==='tl03_documents_query')return {rows:[],hasMore:false,totalCount:0,nextCursor:null};
+     if(name==='tl03_documents_list')return [];
+     return null;
+    }
    }
-  }
- });
- const result=await client.searchPage();
- assert.deepEqual(result.rows,[]);
- assert.deepEqual(await client.list(),[]);
- assert.equal(await client.read(firstId),null);
- assert.equal(await client.revisionBundle(firstId),null);
- assert.deepEqual(calls.map(call=>call.name),[
-  'tl03_documents_query','tl03_documents_list',
-  'tl03_document_read','tl03_document_revision_bundle'
- ]);
+  });
+  const result=await client.searchPage();
+  assert.deepEqual(result.rows,[],role);
+  assert.deepEqual(await client.list(),[],role);
+  assert.equal(await client.read(firstId),null,role);
+  assert.equal(await client.revisionBundle(firstId),null,role);
+  assert.deepEqual(calls.map(call=>call.name),[
+   'tl03_documents_query','tl03_documents_list',
+   'tl03_document_read','tl03_document_revision_bundle'
+  ],role);
+ }
 });
 
 test('the shared-read migration preserves manager-only bulk mutation and existing write boundaries',()=>{
@@ -209,17 +212,70 @@ test('executive exemption suppresses only intermediate menu action',()=>{
  }
 });
 
-test('TradeLink document menu correction is delivered through versioned application and renderer module URLs',()=>{
+test('TradeLink shared visibility, Philippine Time and React modules are delivered through versioned URLs',()=>{
  const index=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  const ui=readFileSync(new URL('../tradelink-ui.js',import.meta.url),'utf8');
  const application=readFileSync(new URL('../tradelink-application.js',import.meta.url),'utf8');
  const creator='cp-tl-creator-attribution-01-20261127-01';
  const selection='cp-tl-account-approval-01-20261202-01';
+ const chain=selection+'-cp-crm-dropdown-02a2-20261205-cp-tl-use-time-01-react-01-20261210';
  const entryVersion=index.split('frontend/app.js?v=')[1]?.split('"')[0];
  assert.ok(entryVersion?.includes(creator)&&entryVersion?.includes(selection));
- assert.ok(app.includes('tradelink-ui.js?v='+selection));
- assert.ok(app.includes('tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01'));
- assert.ok(ui.includes('tradelink-application.js?v='+selection));
- assert.ok(application.includes('tradelink-draft-workspace.js?v='+selection));
+ assert.ok(entryVersion?.includes('cp-tl-use-time-01-react-01-20261210'));
+ assert.ok(app.includes('tradelink-ui.js?v='+chain));
+ assert.ok(app.includes('tradelink-draft-workspace.js?v='+chain));
+ assert.ok(ui.includes('tradelink-application.js?v='+chain));
+ assert.ok(application.includes('tradelink-draft-workspace.js?v='+chain));
+});
+
+
+test('CP-TL-USE-TIME-01 removes only the obsolete row partition and preserves the existing function configuration',()=>{
+ const migration=readFileSync(new URL(
+  '../../supabase/migrations/20261210041500_cp_tl_use_time_01_shared_visibility_timezone.sql',
+  import.meta.url),'utf8');
+ assert.match(migration,/private\.tl03_can_view_documents\(p_board_id\)/);
+ assert.match(migration,/pg_catalog\.pg_get_functiondef/);
+ assert.match(migration,/v_scope_clause/);
+ assert.match(migration,/v_can_create/);
+ assert.match(migration,/Asia\/Manila/);
+ assert.match(migration,/v_private_config_after IS DISTINCT FROM v_private_config/);
+ assert.match(migration,/EXECUTE v_definition/);
+ assert.doesNotMatch(migration,/GRANT |REVOKE |CREATE POLICY|DROP POLICY|ALTER ROLE|CREATE ROLE/);
+ assert.doesNotMatch(migration,/gradient descent|backpropagation|fine.?tun|training loop/i);
+});
+
+test('global search and deep links use the shared repository instead of assigned-only fallback',()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const adapter=app.match(/const tradeLinkNativeSearchAdapter=createNativeSearchAdapter\(\{[\s\S]*?\n\};/);
+ assert.ok(adapter);
+ assert.match(adapter[0],/tradeLinkDraftWorkspace\.searchPage/);
+ assert.doesNotMatch(adapter[0],/assignedDocuments/);
+ assert.match(app,/if\(!state\.tradeLinkDraft\.rows\.some\(row=>row\.documentId===selectedDocument\)\)/);
+ assert.doesNotMatch(app,/record\.created_by!==auth\.userId/);
+ assert.match(app,/await openTradeLinkDocument\(selectedDocument\)/);
+ assert.match(app,/tradeLinkDateRangePreset/);
+ assert.match(app,/syncTradeLinkReactHost/);
+});
+
+test('existing TradeLink Realtime broadcasts continue to refresh the shared document repository',()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ assert.match(app,/tab==='tradelink'&&boardId===TRADELINK_BOARD_ID/);
+ assert.match(app,/await loadTradeLinkDrafts\(serial\)/);
+ const host=readFileSync(new URL('../tradelink-react-host.js',import.meta.url),'utf8');
+ assert.doesNotMatch(host,/setInterval|setTimeout/);
+});
+
+test('TradeLink revision history uses the React host with a working static fallback',()=>{
+ const draft=readFileSync(new URL('../tradelink-draft-workspace.js',import.meta.url),'utf8');
+ const host=readFileSync(new URL('../tradelink-react-host.js',import.meta.url),'utf8');
+ const component=readFileSync(new URL('../apps/TradeLink/ui/TradeLinkRevisionHistory.js',import.meta.url),'utf8');
+ assert.match(draft,/data-tradelink-react-approval-host/);
+ assert.match(draft,/data-tradelink-react-root hidden/);
+ assert.match(draft,/data-tradelink-react-fallback/);
+ assert.match(host,/mounted\?\.update/);
+ assert.match(host,/mounted\?\.dispose/);
+ assert.match(component,/TradeLinkApprovalStatus/);
+ assert.match(component,/Primary review/);
+ assert.match(component,/Secondary review/);
 });

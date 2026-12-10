@@ -45,7 +45,7 @@ test('reference All Documents uses real signed row fields, compact menu, and no 
  assert.match(html,/data-tradelink-document-edit/);
  assert.match(html,/Workflow Status/);
  assert.match(html,/tl-doc-status--draft/);
- assert.match(html,/Nov 08, 2026/);
+ assert.match(html,/Nov 8, 2026/);
  assert.match(html,/Quotation/);
  assert.doesNotMatch(html,/₱18,520|Watchdog Automation Sales and Services|Q-011692|100 documents|Auto-sync enabled/);
  assert.doesNotMatch(html,/data-action="tradelink-document-delete"|data-action="tradelink-export-excel"/);
@@ -85,7 +85,7 @@ test('reference controls use a bounded updatedAt range, not a fabricated documen
  const html=render();
  for(const preset of ['today','week','month','30','clear'])
   assert.match(html,new RegExp('data-range="'+preset+'"'));
- assert.match(html,/Last updated \(UTC\)/);
+ assert.match(html,/Last updated \(PHT\)/);
  assert.match(html,/id="tl-doc-updated-start"[^>]+data-tl-updated-start/);
  assert.match(html,/id="tl-doc-updated-end"[^>]+data-tl-updated-end/);
  assert.match(html,/data-action="tradelink-documents-apply-dates"/);

@@ -15,6 +15,7 @@ import {
  initialTradeLinkDraftListFilters,normalizeTradeLinkDraftListFilters,
  filterTradeLinkDraftAuthorizedRows,updateTradeLinkDraftListUI,
  mergeTradeLinkDocumentSelection,mergeTradeLinkCreatedAndAssignedRows,
+ tradeLinkUpdatedDateMatches,
  renderTradeLinkDocumentRepository,renderTradeLinkSavedDocumentPreview,
  renderTradeLinkDraftWorkspace,
  TradeLinkDraftWorkspace,tradeLinkDraftReady
@@ -859,7 +860,8 @@ test('TradeLink User All Documents shows own Draft edit and assigned reviewer ac
   rows:[own,assigned],listFilters:initialTradeLinkDraftListFilters()};
  const html=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,view,
   canManage:false,canReview:true,canCreate:true,
-  actorId:'55555555-5555-4555-8555-555555555555'});
+  actorId:'55555555-5555-4555-8555-555555555555',
+  actorEmail:'reviewer@example.test'});
  assert.match(html,/All Documents <span/);
  assert.match(html,/Create New Document/);
  assert.match(html,/Q-OWN-001/);
@@ -1250,12 +1252,12 @@ test('server repository rendering preserves database order and reports the full 
  assert.ok(html.indexOf('Q-2')<html.indexOf('Q-10'));
  assert.match(html,/55 matching documents/);
  assert.match(html,/Search document, client, reference or PO/);
- assert.match(html,/Last updated \(UTC\)/);
+ assert.match(html,/Last updated \(PHT\)/);
  assert.match(html,/Select all documents on this page/);
  assert.doesNotMatch(html,/current page only|Sort by applies to the visible page/);
 });
 
-test('domain client sends one server query for global sorting, UTC date ranges and reference search',async()=>{
+test('domain client sends one server query for global sorting, Philippine Time date ranges and reference search',async()=>{
  const actorId='55555555-5555-4555-8555-555555555555';
  const makeId=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
  const rows=[1,2].map(n=>({
@@ -1312,4 +1314,11 @@ test('CP-TL-OPT-01 cursor correction uses supported PostgreSQL JSONB key enumera
  assert.match(migration,/jsonb_object_keys/);
  assert.doesNotMatch(migration,/pg_catalog\.jsonb_object_length\s*\(/);
  assert.match(migration,/CREATE OR REPLACE FUNCTION private\.tl03_documents_query/);
+});
+
+test('TradeLink response-local updated-date filtering uses the Manila calendar day',()=>{
+ const timestamp='2026-12-09T16:00:00.000Z';
+ assert.equal(tradeLinkUpdatedDateMatches(timestamp,'2026-12-10','2026-12-10'),true);
+ assert.equal(tradeLinkUpdatedDateMatches(timestamp,'2026-12-09','2026-12-09'),false);
+ assert.equal(tradeLinkUpdatedDateMatches('invalid','2026-12-10','2026-12-10'),false);
 });

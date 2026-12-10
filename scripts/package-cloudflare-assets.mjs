@@ -30,6 +30,7 @@ const generatedPaths = [
   "frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.js",
   "frontend/apps/OrderIntake/ui/generated/order-intake-react-host.js",
   "frontend/apps/ProjectLeads/generated/project-leads-react-host.js",
+  "frontend/apps/TradeLink/ui/generated/tradelink-react-host.js",
   "frontend/apps/FuelTrack/ui/generated/fueltrack-react-host.js",
   "frontend/apps/FuelTrack/ui/generated/fueltrack-react-host.css",
 ];

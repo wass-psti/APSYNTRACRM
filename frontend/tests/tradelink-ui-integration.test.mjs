@@ -44,7 +44,7 @@ test('reviewer presentation remains an assigned-document view and does not grant
 test('TradeLink route, sidebar module, host state and delegated data-action events reuse the existing CRM lifecycle',()=>{
  const app=readFileSync('frontend/app.js','utf8');
  const manifest=readFileSync('frontend/board/services/manifest.js','utf8');
- assert.match(app,/from '\.\/tradelink-ui\.js\?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205'/);
+ assert.match(app,/from '\.\/tradelink-ui\.js\?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-use-time-01-react-01-20261210'/);
  assert.match(app,/from '\.\/tradelink-native\.js\?v=cp-tl-account-approval-01-20261202-01'/);
  assert.match(app,/if\(parts\[0\]==='tradelink'\)/);
  assert.match(app,/parseTradeLinkApplicationRoute\(parts\)/);
@@ -58,6 +58,10 @@ test('TradeLink route, sidebar module, host state and delegated data-action even
 
 test('existing scoped TradeLink CSS remains in the generated shared stylesheet bundle',()=>{
  assert.ok(STYLE_SOURCES.includes('frontend/tradelink-application.css'));
+ assert.ok(STYLE_SOURCES.includes('frontend/tradelink-revision-history.css'));
+ const revisionCss=readFileSync('frontend/tradelink-revision-history.css','utf8');
+ assert.match(revisionCss,/\.tl-revision-approval-summary/);
+ assert.match(revisionCss,/\.tl-revision-history-review-time/);
  assert.equal(STYLE_BUNDLE,'frontend/apsyntra-styles.bundle.css');
  const html=readFileSync('index.html','utf8');
  assert.match(html,/frontend\/apsyntra-styles\.bundle\.css/);

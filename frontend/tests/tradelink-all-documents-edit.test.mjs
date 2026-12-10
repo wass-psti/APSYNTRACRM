@@ -66,7 +66,7 @@ test('authorized listing shows server update time and preview shows creation tim
  const view={...authorizedView,rows:[{...listed,updatedAt}],
   documentPreview:{documentId:id,record:{...saved,created_at:'2026-11-07T01:00:00Z'}}};
  const html=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,view,canManage:true});
- assert.ok(html.includes('<time datetime="'+updatedAt+'">Nov 08, 2026</time>'));
+ assert.ok(html.includes('<time datetime="'+updatedAt+'" title="Philippine Standard Time (Asia/Manila, UTC+08:00)">Nov 8, 2026, 10:22:55 AM</time>'));
  assert.match(html,/<option value="createdAt"[^>]*>Date created<\/option>/);
  assert.match(html,/<th(?: class="[^"]+")? scope="col">Document Number<\/th>/);
  assert.match(html,/<th(?: class="[^"]+")? scope="col">Client Name<\/th>/);
@@ -86,7 +86,7 @@ test('All Documents exposes signed edit, archive and restore for the matching Dr
  assert.equal(tradeLinkDraftEditHref('"><script>alert(1)</script>'),'');
  const html=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,
   view:authorizedView,canManage:true});
- assert.match(html,/Authorized TradeLink documents/);
+ assert.match(html,/All TradeLink documents/);
  assert.match(html,/Preview\/Edit/);
  assert.match(html,/Preview/);
  assert.match(html,/data-action="tradelink-draft-archive"/);

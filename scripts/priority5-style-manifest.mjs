@@ -40,6 +40,7 @@ export const STYLE_SOURCES=Object.freeze([
  "frontend/fueltrack-v3-approvals-redesign.css",
  "frontend/fueltrack-v3-analytics.css",
  "frontend/tradelink-application.css",
+ "frontend/tradelink-revision-history.css",
  "frontend/order-intake-application.css",
  "frontend/tradelink-reference-ui.css",
  "frontend/tradelink-ui-refresh.css",
