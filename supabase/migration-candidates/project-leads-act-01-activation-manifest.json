@@ -1,0 +1,34 @@
+{
+  "checkpoint": "CP-PL-PDE-ACT-01.2",
+  "qualified_candidate": "5f01f4e671f829db204a610e6299848c111cc291",
+  "qualified_merge": "aa7b4db5f7574c39d469fe72ffe3891d7b9335a8",
+  "qualification_workflow": 48537066817,
+  "post_merge_workflows": [
+    48549008219,
+    48549008072,
+    48549008168,
+    48549008081
+  ],
+  "activation": {
+    "version": "20261210133505",
+    "name": "cp_pl_pde_act_01_native_progress",
+    "path": "supabase/migration-candidates/project-leads-act-01.sql",
+    "file": "20261210133505_cp_pl_pde_act_01_native_progress.sql",
+    "git_blob_sha": "cfdd8fa0f8df43e1103e80f1583679eb95dac62b",
+    "bytes": 9577,
+    "sha256": "c223276b3b750e8c6120a063834584fa20684a88e6265540d689158e36386f85",
+    "production_registered": true,
+    "ledger_statement_sha256": "c223276b3b750e8c6120a063834584fa20684a88e6265540d689158e36386f85"
+  },
+  "production_readback": {
+    "ledger_before": 458,
+    "ledger_after": 459,
+    "public_rpcs_before": 47,
+    "public_rpcs_after": 49,
+    "new_functions": 5,
+    "existing_function_definitions_and_grants_md5": "e7158c27bbdaa843628efb22029f8f83",
+    "existing_functions_preserved": true,
+    "rfq_application_activated": false
+  },
+  "hosted_acceptance": "pending"
+}
