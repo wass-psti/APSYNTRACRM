@@ -84,7 +84,8 @@ export function initialTradeLinkDraftView(documentType=null){
  // This is transient UI state, never browser or server persistence.
  const selected=typeLabels.some(([key])=>key===documentType)?documentType:null;
  return {status:'READ_PENDING',rows:[],selected:null,documentPreview:null,busy:false,error:'',
-  message:'',draftNotice:'',mode:'create',editRequestId:null,pendingCreateId:null,pendingCreateDraft:null,pendingSave:null,lineDrafts:null,unsavedChanges:false,
+  message:'',draftNotice:'',mode:'create',editRequestId:null,pendingCreateId:null,pendingCreateDraft:null,pendingSave:null,
+  draftLineId:globalThis.crypto.randomUUID(),lineDrafts:null,unsavedChanges:false,
   listFilters:initialTradeLinkDraftListFilters(),listPage:null,selectedDocumentIds:[],selectedDocuments:[],
   assignedOnly:false,sharedVisibility:false,
   formValues:selected?{documentType:selected}:null};
@@ -96,7 +97,8 @@ export function initialTradeLinkDraftView(documentType=null){
 export function resetTradeLinkDraftForm(view=initialTradeLinkDraftView(),documentType=null){
  const requested=documentType??view?.formValues?.documentType??'quotation';
  const safeType=typeLabels.some(([id])=>id===requested)?requested:'quotation';
- return {...view,mode:'create',selected:null,documentPreview:null,pendingCreateId:null,pendingCreateDraft:null,pendingSave:null,lineDrafts:null,error:'',message:'',
+ return {...view,mode:'create',selected:null,documentPreview:null,pendingCreateId:null,pendingCreateDraft:null,pendingSave:null,
+  draftLineId:globalThis.crypto.randomUUID(),lineDrafts:null,error:'',message:'',
   draftNotice:'Unsaved local fields cleared. Nothing saved or transmitted.',unsavedChanges:false,
   formValues:{documentType:safeType}};
 }
@@ -1354,7 +1356,7 @@ export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='
  const label=(note?'Note ':'Item ')+String(index+1);
  const req=(physical||priced)?' required':'';
  const desc=escape(item.description??'');
- const lineId=String(item.id||('tl-'+type+'-line-'+index));
+ const lineId=String(item.id||globalThis.crypto.randomUUID());
  const quantity=item.quantity??(note?'':'1'),unitPrice=item.unitPrice??'';
  return '<div class="tl-reference-line-item'+(note?' tl-reference-note-row':'')+'" data-tradelink-line-item>'+
   '<div class="tl-ref-item-handle" draggable="true" title="Drag to reorder" aria-hidden="true">⠿</div>'+
@@ -2363,6 +2365,14 @@ export function renderTradeLinkDraftWorkspace({detail,workspaceId,view=initialTr
  const selected=TL03_DOMAIN_READS_ENABLED&&(canManage||ownerSelected||view.canEditExisting===true)&&view.mode==='edit'&&view.selected?.documentId?
    view.selected:null;
  const pendingEdit=view.editRequestId&&!selected;
+ const draftLineItems=Array.isArray(view.lineDrafts)&&view.lineDrafts.length
+  ?view.lineDrafts:view.mode==='create'?[{
+   id:view.draftLineId||globalThis.crypto.randomUUID(),kind:'item',
+   description:view.formValues?.lineDescription??'',
+   quantity:view.formValues?.lineQuantity??'1',
+   unitPrice:view.formValues?.lineUnitPrice??'',
+   unit:view.formValues?.lineUnit??'',serialNumber:view.formValues?.lineSerialNumber??''
+  }]:view.lineDrafts;
  return '<div class="tl-draft-workspace">'+
   (pendingEdit?'<section class="tl-draft-panel" '+
     'role="'+(view.error?'alert':'status')+'">'+
@@ -2371,7 +2381,7 @@ export function renderTradeLinkDraftWorkspace({detail,workspaceId,view=initialTr
     '</p><a class="secondary" href="'+tradeLinkApplicationHref('documents')+'">Back to All Documents</a></section>':
    renderEditor(selected?.record,view.mode,canManage,
    view.mode==='edit'&&!selected?null:view.formValues,view.draftNotice||'',
-   view.error||'',view.message||'',view.lineDrafts,actorName,actorEmail,view.reviewStages||null,showModuleTabs,
+   view.error||'',view.message||'',draftLineItems,actorName,actorEmail,view.reviewStages||null,showModuleTabs,
    canCreate,view.canEditExisting===true||view.canEditOwnDraft===true,actorModuleRole,moduleNavigation,actorId,
    view.busy||tradeLinkDraftHasUnsavedChanges(view)||Boolean(view.pendingSave)))+
   '</div>';
