@@ -134,3 +134,75 @@ export type FuelTrackReactScreen = {
   analyticsMetric: string;
   backendError: string;
 };
+
+
+export type FuelTrackRequestFilters = {
+  search: string;
+  status: string;
+  from: string;
+  to: string;
+  sort: string;
+  limit: number;
+  expandedId: string | null;
+};
+
+export type FuelTrackBoardRequestRow = {
+  id: string;
+  title: string;
+  status: string;
+  category: string;
+  created: string | null;
+  createdDay: string | null;
+  date: string | null;
+  reference: string | null;
+  quantity: string | null;
+  pump: string | null;
+  reconcile: string | null;
+  notes: string | null;
+};
+
+export type FuelTrackBoardRequestsModel = {
+  filters: FuelTrackRequestFilters;
+  columns: Record<string, string | null>;
+  rows: FuelTrackBoardRequestRow[];
+  counts: {
+    all: number;
+    done: number;
+    pending: number;
+    approved: number;
+    rejected: number;
+    other: number;
+  };
+  today: number;
+  week: number;
+  processed: number;
+  completion: number;
+  processedPercent: number;
+  filteredCount: number;
+  visible: FuelTrackBoardRequestRow[];
+  canLoadMore: boolean;
+  invalidRange: boolean;
+  expanded: FuelTrackBoardRequestRow | null;
+};
+
+export type FuelTrackSignedRequestsModel = {
+  filters: {
+    search: string;
+    status: string;
+    sort: string;
+    limit: number;
+    expandedId: string | null;
+  };
+  rows: FuelTrackSignedRequest[];
+  count: number;
+  hasMore: boolean;
+};
+
+export type FuelTrackNewRequestModel = {
+  enabled: boolean;
+  busy: boolean;
+  message: string;
+  receiptHref: string | null;
+};
+
+export type FuelTrackRequestFilterPatch = Partial<FuelTrackRequestFilters>;
