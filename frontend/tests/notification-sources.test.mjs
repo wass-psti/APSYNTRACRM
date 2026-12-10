@@ -175,7 +175,6 @@ test("loads all five existing signed notification sources without changing their
   assert.equal(fm1.metadata.ticketId, TICKET_ID);
   assert.equal(fm1.isUnread, true);
   assert.equal(fm1.href, "#/fm1/ticket/" + TICKET_ID);
-  assert.doesNotMatch(fm1.href, /tickets\\//);
 });
 
 test("routes read acknowledgements through the owning application's existing API", async () => {
