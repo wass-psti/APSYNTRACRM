@@ -9,7 +9,8 @@ Deliver a visibly reworked TradeLink application whose portal and document edito
 - Add dedicated TradeLink React application, document-form, form-section and editor components.
 - Render the existing TradeLink portal markup as React elements. Existing signed data clients, route contracts, delegated actions, draft validation, pricing calculations, document persistence, reviewer workflow and attachment operations remain the source of business behavior.
 - Keep one React root mounted while the user stays in the same signed account and workspace. Reconcile updates in place rather than destroying and recreating the root.
-- Preserve form values, line-item identity, focused controls, text selection, open terms and scroll positions across shell refreshes.
+- Preserve form values, stable line-item identity, focused controls, text selection, open terms and scroll positions across shell refreshes.
+- Route line-item add, move and remove operations through immutable draft state and React reconciliation; do not mutate React-owned rows directly. Keep tab-motion listeners idempotent across shell refreshes.
 - Re-key the editor when its module, selected document or revision changes; re-mount when the signed user or workspace changes.
 - Use a responsive two-column editor on desktop and a single-column layout on narrow screens. Document, client, items, totals, notes, terms and approval sections become distinct, consistently spaced work areas.
 - Bundle React and React DOM into a single versioned Cloudflare asset with a companion stylesheet. No runtime CDN dependency or additional package is introduced.
