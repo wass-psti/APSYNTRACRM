@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { TimeTrackerLogScreen } from "../apps/TimeTracker/ui/components/TimeTrackerLogScreen.js";
 import { LogRecordDetails } from "../apps/TimeTracker/ui/components/TimeTrackerLogDetails.js";
 import { timeTrackerLogModel, renderTimeTrackerLog, timeTrackerLogCsv, timeTrackerLogDetailModel } from "../time-tracker-log.js";
+import * as hoursFx from "./fixtures/time-tracker-log-hours.mjs";
 
 const now = new Date("2026-12-07T14:00:00Z");
 const owner = "00000000-0000-4000-8000-000000000004";
@@ -170,3 +171,40 @@ test("stale attendance editors are read-only until reopened", () => {
   assert.match(timeOnly, /<button\b(?=[^>]*type="submit")(?=[^>]*disabled="")[^>]*>Save time correction<\/button>/);
 });
 
+// CP-TT-LOG-03: the React Log shows the same Regular / OT / Total, Arrival, OT Starts,
+// OT row colours and Log details cards as the string renderer (same fixtures as
+// time-tracker-log-hours.test.mjs).
+test("React Log: Arrival, OT Starts, Regular, OT, Total and OT row colours match the string renderer", () => {
+  const screen = { ...hoursFx.base, snapshot: { status: "VERIFIED_READ", access: { moduleRole: "Employee" }, records: hoursFx.records } };
+  const reactHtml = renderToStaticMarkup(h(TimeTrackerLogScreen, screen));
+  const stringHtml = renderTimeTrackerLog(hoursFx.base);
+  for (const id of ["a", "b", "c", "d"]) {
+    const react = hoursFx.cells(reactHtml, id), string = hoursFx.cells(stringHtml, id);
+    assert.deepEqual([react.arrival, react.otstart, react.regular, react.overtime, react.total],
+      [string.arrival, string.otstart, string.regular, string.overtime, string.total], id);
+  }
+  const a = hoursFx.cells(reactHtml, "a");
+  assert.deepEqual([a.arrival, a.otstart, a.regular, a.overtime, a.total], ["On-Time", "05:00 PM", "09:00:00", "03:30:00", "12:30:00"]);
+  assert.match(a.row, /tt-log-ot-approved/);
+  assert.match(a.row, /Manual · Lucky Ampalayohan/);
+  assert.match(hoursFx.cells(reactHtml, "d").row, /tt-log-ot-pending/);
+  assert.equal((reactHtml.match(/colSpan="11"|colspan="11"/gi) || []).length, 4);
+});
+
+test("React Log details: hours, OT for the date, manual entry and activity", () => {
+  const markup = renderToStaticMarkup(h(LogRecordDetails, { row: hoursFx.withOt, modal: true, screen: { ...hoursFx.base } }));
+  assert.match(markup.match(/data-tt-log-hours[\s\S]*?<\/section>/)?.[0] || "", /OT starts 05:00 PM[\s\S]*Regular<\/small><strong>09:00:00[\s\S]*OT<\/small><strong>03:30:00[\s\S]*Total<\/small><strong>12:30:00/);
+  const otCard = markup.match(/data-tt-log-ot[\s\S]*?<\/section>/)?.[0] || "";
+  assert.match(otCard, /Approved OT[\s\S]*03:30:00 final[\s\S]*04:00:00 requested[\s\S]*approved by Lucky Ampalayohan/);
+  assert.match(markup, /data-tt-manual-entry[\s\S]*Biometric was down/);
+  const activity = markup.match(/data-tt-log-activity[\s\S]*?<\/section>/)?.[0] || "";
+  assert.deepEqual([...activity.matchAll(/<strong>([^<]+)<\/strong>/g)].map(m => m[1]), [
+    "Overtime approved by Lucky Ampalayohan",
+    "Clocked out automatically after approved overtime",
+    "Added manually · Added by Lucky Ampalayohan (System Admin)",
+    "Offsite note changed · Hana HR (HR)"
+  ]);
+  const pending = renderToStaticMarkup(h(LogRecordDetails, { row: hoursFx.active, modal: true, screen: { ...hoursFx.base } }));
+  assert.match(pending, /OT pending approval[\s\S]*04:30:00 final/);
+  assert.match(pending, /Clocked in by Dale Rusiana/);
+});

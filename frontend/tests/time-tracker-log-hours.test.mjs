@@ -1,54 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createElement as h } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { TimeTrackerLogScreen } from "../apps/TimeTracker/ui/components/TimeTrackerLogScreen.js";
-import { LogRecordDetails } from "../apps/TimeTracker/ui/components/TimeTrackerLogDetails.js";
 import {
   renderTimeTrackerLog, timeTrackerLogHours, timeTrackerLogOtDays, timeTrackerLogActivity,
-  timeTrackerLogApprovedOtRecords, timeTrackerLogCsv, TT_LOG_COLUMNS
+  timeTrackerLogCsv, TT_LOG_COLUMNS
 } from "../time-tracker-log.js";
 import { projectTimeTrackerLog } from "../time-tracker-history.js";
 import { timeTrackerOtStartAt } from "../apps/TimeTracker/time-tracker-late-policy.js";
 import { buildTimeTrackerAdminPatch } from "../time-tracker-record-management.js";
+import { dale, pht, H, withOt, late, legacy, active, otRequests, base, approved, cells } from "./fixtures/time-tracker-log-hours.mjs";
 
 // CP-TT-LOG-03: Regular / OT / Total, Arrival, OT Starts, OT row colours, Activity.
-const now = new Date("2026-12-10T06:00:00Z");
-const dale = "cloud:21000000-0000-4000-8000-000000000001";
-const ana = "cloud:21000000-0000-4000-8000-000000000002";
-const pht = t => new Date(t + "+08:00").toISOString();
-const H = 3600000;
-// 6:30 AM arrival, paid from 7:00; 4h requested -> 3h 30m final; clock-out 5 PM + 3h 30m.
-const withOt = { id: "a", ownerId: dale, name: "Dale Rusiana", department: "IT", location: "Office-Base Duty",
-  clockIn: pht("2026-12-02T06:30:00"), clockOut: pht("2026-12-02T20:30:00"), status: "Completed", classification: "On time",
-  workDurationMs: 12.5 * H, creditedMs: 12.5 * H, overtimeMinutes: 210, clockOutMethod: "automatic",
-  manualEntry: { addedByName: "Lucky Ampalayohan", addedByRole: "System Admin", reason: "Biometric was down", addedAt: pht("2026-12-03T09:00:00") },
-  noteHistory: [{ previous: "", note: "Server room", changedByName: "Hana HR", changedByRole: "HR", changedAt: pht("2026-12-03T10:00:00") }] };
-// 8:24 AM late arrival, no OT: shift still ends at 6 PM.
-const late = { id: "b", ownerId: ana, name: "Ana Cruz", department: "HR", location: "Offsite (Home)", workNote: "Payroll",
-  clockIn: pht("2026-12-03T08:24:00"), clockOut: pht("2026-12-03T18:00:00"), status: "Completed", classification: "Late",
-  workDurationMs: 8.6 * H, creditedMs: 8.6 * H, overtimeMinutes: 0, clockOutMethod: "automatic", noteHistory: [] };
-// Older log extended by approved OT before the OT ledger existed (no overtimeMinutes).
-const legacy = { id: "c", ownerId: ana, name: "Ana Cruz", department: "HR", location: "Office-Base Duty",
-  clockIn: pht("2026-12-01T08:00:00"), clockOut: pht("2026-12-01T20:00:00"), status: "Completed", classification: "On time",
-  workDurationMs: 11 * H, creditedMs: 11 * H, overtimeMinutes: 0, clockOutMethod: "automatic", noteHistory: [] };
-const active = { id: "d", ownerId: dale, name: "Dale Rusiana", department: "IT", location: "Office-Base Duty",
-  clockIn: pht("2026-12-10T07:10:00"), clockOut: null, status: "Active", classification: "On time", noteHistory: [] };
-const records = [withOt, late, legacy, active];
-const otRequests = [
-  { id: "r1", ownerId: dale, date: "2026-12-02", status: "Approved", durationMinutes: 240, reviewerName: "Lucky Ampalayohan", decidedAt: pht("2026-12-02T15:00:00"), attendanceRecordId: "a" },
-  { id: "r2", ownerId: ana, date: "2026-12-01", status: "Approved", durationMinutes: 120, attendanceRecordId: "c" },
-  { id: "r3", ownerId: dale, date: "2026-12-10", status: "Submitted", durationMinutes: 300 }
-];
-const base = { records, otRequests, otContractActive: true, now, filters: {}, scope: "AUTHORIZED_WORKSPACE_TEAM" };
-const approved = timeTrackerLogApprovedOtRecords(records, otRequests, true);
-const cells = (markup, id) => {
-  const row = markup.match(new RegExp('<tr[^>]*data-record-id="' + id + '"[\\s\\S]*?</summary>'))?.[0] || "";
-  const text = cls => row.match(new RegExp('class="tt-log-row-' + cls + '[^"]*"[^>]*>([^<]*)<'))?.[1];
-  return { row, arrival: text("arrival"), otstart: text("otstart"), regular: text("regular"), overtime: text("overtime"), total: text("duration") };
-};
-
+// The React Log is checked with the same fixtures in cp-crm-fe-mod-01e2-log-react.test.mjs.
 test("hours split: final OT from the log's ledger, regular is the rest, OT starts at shift end", () => {
   const hours = timeTrackerLogHours(withOt, approved);
   assert.equal(hours.totalMs, 12.5 * H);
@@ -78,59 +41,51 @@ test("OT start mirrors the shift policy for every arrival band", () => {
   assert.equal(at("19:00:00"), pht("2026-12-03T04:00:00"));
 });
 
-for (const [label, render] of [
-  ["string renderer", props => renderTimeTrackerLog({ ...base, ...props })],
-  ["React renderer", props => renderToStaticMarkup(h(TimeTrackerLogScreen, { ...base, snapshot: { status: "VERIFIED_READ", access: { moduleRole: "Employee" }, records }, ...props }))]
-]) {
-  test("Log table (" + label + "): new columns, values and OT row colours", () => {
-    const markup = render();
+test("Log table: new columns, values and OT row colours", () => {
+  const markup = renderTimeTrackerLog(base);
     assert.deepEqual([...markup.matchAll(/<th>([^<]+)<span class="tt-log-resize"/g)].map(m => m[1]), TT_LOG_COLUMNS.map(([, l]) => l));
-    const a = cells(markup, "a");
-    assert.deepEqual([a.arrival, a.otstart, a.regular, a.overtime, a.total], ["On-Time", "05:00 PM", "09:00:00", "03:30:00", "12:30:00"]);
-    assert.match(a.row, /tt-log-ot-approved/);
-    assert.match(a.row, /class="tt-log-row-overtime has-ot"/);
-    const b = cells(markup, "b");
-    assert.deepEqual([b.arrival, b.otstart, b.regular, b.overtime, b.total], ["Late", "06:00 PM", "08:36:00", "00:00:00", "08:36:00"]);
-    assert.match(b.row, /class="tt-log-row-arrival is-late"/);
-    assert.doesNotMatch(b.row, /tt-log-ot-(approved|pending)/);
-    const d = cells(markup, "d");
-    assert.deepEqual([d.otstart, d.regular, d.overtime, d.total], ["06:00 PM", "—", "Pending", ""]);
-    assert.match(d.row, /tt-log-ot-pending/);
-    assert.match(markup, /colspan="11"|colSpan="11"/i);
-    assert.match(a.row, /Manual · Lucky Ampalayohan/);
-  });
-}
+  const a = cells(markup, "a");
+  assert.deepEqual([a.arrival, a.otstart, a.regular, a.overtime, a.total], ["On-Time", "05:00 PM", "09:00:00", "03:30:00", "12:30:00"]);
+  assert.match(a.row, /tt-log-ot-approved/);
+  assert.match(a.row, /class="tt-log-row-overtime has-ot"/);
+  const b = cells(markup, "b");
+  assert.deepEqual([b.arrival, b.otstart, b.regular, b.overtime, b.total], ["Late", "06:00 PM", "08:36:00", "00:00:00", "08:36:00"]);
+  assert.match(b.row, /class="tt-log-row-arrival is-late"/);
+  assert.doesNotMatch(b.row, /tt-log-ot-(approved|pending)/);
+  const d = cells(markup, "d");
+  assert.deepEqual([d.otstart, d.regular, d.overtime, d.total], ["06:00 PM", "—", "Pending", ""]);
+  assert.match(d.row, /tt-log-ot-pending/);
+  assert.match(markup, /colspan="11"|colSpan="11"/i);
+  assert.match(a.row, /Manual · Lucky Ampalayohan/);
+});
 
-test("Log details (string and React): hours, OT for the date, manual entry and activity", () => {
-  const stringHtml = renderTimeTrackerLog({ ...base, expandedRecordIds: ["a"] });
-  const reactHtml = renderToStaticMarkup(h(LogRecordDetails, { row: withOt, modal: true, screen: { ...base, now } }));
-  for (const markup of [stringHtml, reactHtml]) {
-    const hoursCard = markup.match(/data-tt-log-hours[\s\S]*?<\/section>/)?.[0] || "";
-    assert.match(hoursCard, /OT starts 05:00 PM/);
-    assert.match(hoursCard, /Regular<\/small><strong>09:00:00/);
-    assert.match(hoursCard, /OT<\/small><strong>03:30:00/);
-    assert.match(hoursCard, /Total<\/small><strong>12:30:00/);
-    const otCard = markup.match(/data-tt-log-ot[\s\S]*?<\/section>/)?.[0] || "";
-    assert.match(otCard, /Approved OT/);
-    assert.match(otCard, /03:30:00 final/);
-    assert.match(otCard, /04:00:00 requested/);
-    assert.match(otCard, /approved by Lucky Ampalayohan/);
-    assert.match(markup, /data-tt-manual-entry/);
-    assert.match(markup, /Biometric was down/);
-    const activity = markup.match(/data-tt-log-activity[\s\S]*?<\/section>/)?.[0] || "";
-    const titles = [...activity.matchAll(/<strong>([^<]+)<\/strong>/g)].map(m => m[1]);
-    assert.deepEqual(titles, [
-      "Overtime approved by Lucky Ampalayohan",
-      "Clocked out automatically after approved overtime",
-      "Added manually · Added by Lucky Ampalayohan (System Admin)",
-      "Offsite note changed · Hana HR (HR)"
-    ]);
-    assert.match(activity, /Only HR and System Admin can change the offsite note/);
-  }
-  const pendingDetails = renderToStaticMarkup(h(LogRecordDetails, { row: active, modal: true, screen: { ...base, now } }));
-  assert.match(pendingDetails, /OT pending approval/);
-  assert.match(pendingDetails, /04:30:00 final/);
-  assert.match(pendingDetails, /Clocked in by Dale Rusiana/);
+test("Log details: hours, OT for the date, manual entry and activity", () => {
+  const markup = renderTimeTrackerLog({ ...base, expandedRecordIds: ["a"] });
+  const hoursCard = markup.match(/data-tt-log-hours[\s\S]*?<\/section>/)?.[0] || "";
+  assert.match(hoursCard, /OT starts 05:00 PM/);
+  assert.match(hoursCard, /Regular<\/small><strong>09:00:00/);
+  assert.match(hoursCard, /OT<\/small><strong>03:30:00/);
+  assert.match(hoursCard, /Total<\/small><strong>12:30:00/);
+  const otCard = markup.match(/data-tt-log-ot[\s\S]*?<\/section>/)?.[0] || "";
+  assert.match(otCard, /Approved OT/);
+  assert.match(otCard, /03:30:00 final/);
+  assert.match(otCard, /04:00:00 requested/);
+  assert.match(otCard, /approved by Lucky Ampalayohan/);
+  assert.match(markup, /data-tt-manual-entry/);
+  assert.match(markup, /Biometric was down/);
+  const activity = markup.match(/data-tt-log-activity[\s\S]*?<\/section>/)?.[0] || "";
+  const titles = [...activity.matchAll(/<strong>([^<]+)<\/strong>/g)].map(m => m[1]);
+  assert.deepEqual(titles, [
+    "Overtime approved by Lucky Ampalayohan",
+    "Clocked out automatically after approved overtime",
+    "Added manually · Added by Lucky Ampalayohan (System Admin)",
+    "Offsite note changed · Hana HR (HR)"
+  ]);
+  assert.match(activity, /Only HR and System Admin can change the offsite note/);
+  const pending = renderTimeTrackerLog({ ...base, expandedRecordIds: ["d"] });
+  assert.match(pending, /OT pending approval/);
+  assert.match(pending, /04:30:00 final/);
+  assert.match(pending, /Clocked in by Dale Rusiana/);
 });
 
 test("OT days: approved and pending per employee and date; paid uses the 30-minute rule", () => {
