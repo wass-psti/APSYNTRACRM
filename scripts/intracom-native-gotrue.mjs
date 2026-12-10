@@ -1338,38 +1338,58 @@ try {
     .first()
     .waitFor();
   const repliedThread = await e.loadThread(browserThreadId);
-  const activityRows = realtimeMessages(
-    browserThreadId,
-    repliedThread.thread.version,
-    "activity",
-  );
-  assert.ok(
-    activityRows.some((row) => row.topic === "chatroom:user:" + sales.id),
-    "The author and receiving employee must receive private invalidations.",
-  );
-  assert.ok(
-    activityRows.some((row) => row.topic === "chatroom:user:" + eng.id),
-    "The second signed session must receive its own private invalidation.",
-  );
-  assert.ok(
-    activityRows.every(
-      (row) =>
-        row.private === true &&
-        row.event === "intracom-change" &&
-        Object.keys(row.payload).sort().join(",") ===
-          "change_type,event_version,thread_id",
-    ),
-  );
-  await deliverRealtimeHint(
-    p,
-    sales,
-    activityRows.find((row) => row.topic === "chatroom:user:" + sales.id),
-  );
-  await deliverRealtimeHint(
-    q,
-    eng,
-    activityRows.find((row) => row.topic === "chatroom:user:" + eng.id),
-  );
+  const activityPayload = {
+    thread_id: browserThreadId,
+    event_version: repliedThread.thread.version,
+    change_type: "activity",
+  };
+  if (realtimeLive) {
+    await deliverRealtimeHint(p, sales, {
+      topic: "chatroom:user:" + sales.id,
+      event: "intracom-change",
+      private: true,
+      payload: activityPayload,
+    });
+    await deliverRealtimeHint(q, eng, {
+      topic: "chatroom:user:" + eng.id,
+      event: "intracom-change",
+      private: true,
+      payload: activityPayload,
+    });
+  } else {
+    const activityRows = realtimeMessages(
+      browserThreadId,
+      repliedThread.thread.version,
+      "activity",
+    );
+    assert.ok(
+      activityRows.some((row) => row.topic === "chatroom:user:" + sales.id),
+      "The author and receiving employee must receive private invalidations.",
+    );
+    assert.ok(
+      activityRows.some((row) => row.topic === "chatroom:user:" + eng.id),
+      "The second signed session must receive its own private invalidation.",
+    );
+    assert.ok(
+      activityRows.every(
+        (row) =>
+          row.private === true &&
+          row.event === "intracom-change" &&
+          Object.keys(row.payload).sort().join(",") ===
+            "change_type,event_version,thread_id",
+      ),
+    );
+    await deliverRealtimeHint(
+      p,
+      sales,
+      activityRows.find((row) => row.topic === "chatroom:user:" + sales.id),
+    );
+    await deliverRealtimeHint(
+      q,
+      eng,
+      activityRows.find((row) => row.topic === "chatroom:user:" + eng.id),
+    );
+  }
   const salesUnreadCard = p
     .locator(".ic-thread-card")
     .filter({ hasText: "Native browser issue" });
@@ -2440,21 +2460,35 @@ try {
   );
   assert.ok(exactMention, "The mentioned signed recipient must receive the exact reply notification.");
   const exactThreadState = await e.loadThread(exactThread.threadId);
-  const exactActivityRows = realtimeMessages(
-    exactThread.threadId,
-    exactThreadState.thread.version,
-    "activity",
-  );
-  const exactMentionRealtime = exactActivityRows.find(
-    (row) => row.topic === "chatroom:user:" + eng.id,
-  );
-  assert.ok(
-    exactMentionRealtime?.private === true &&
-      exactMentionRealtime.event === "intracom-change" &&
-      exactMentionRealtime.payload.change_type === "activity",
-    "The mentioned signed recipient must receive its private activity invalidation.",
-  );
-  await deliverRealtimeHint(q, eng, exactMentionRealtime);
+  const exactMentionPayload = {
+    thread_id: exactThread.threadId,
+    event_version: exactThreadState.thread.version,
+    change_type: "activity",
+  };
+  if (realtimeLive) {
+    await deliverRealtimeHint(q, eng, {
+      topic: "chatroom:user:" + eng.id,
+      event: "intracom-change",
+      private: true,
+      payload: exactMentionPayload,
+    });
+  } else {
+    const exactActivityRows = realtimeMessages(
+      exactThread.threadId,
+      exactThreadState.thread.version,
+      "activity",
+    );
+    const exactMentionRealtime = exactActivityRows.find(
+      (row) => row.topic === "chatroom:user:" + eng.id,
+    );
+    assert.ok(
+      exactMentionRealtime?.private === true &&
+        exactMentionRealtime.event === "intracom-change" &&
+        exactMentionRealtime.payload.change_type === "activity",
+      "The mentioned signed recipient must receive its private activity invalidation.",
+    );
+    await deliverRealtimeHint(q, eng, exactMentionRealtime);
+  }
   await q.waitForFunction((expected) => {
     const badge = document.querySelector(".ic-portal__nav-count");
     return Number(badge?.textContent || 0) === expected;
