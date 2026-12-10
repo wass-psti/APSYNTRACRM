@@ -617,7 +617,8 @@ export function NativePortal({
   const [notificationFilter, setNotificationFilter] = useState("all");
   const [notificationUnreadCount, setNotificationUnreadCount] = useState(0);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
-  const [notificationsLoadingMore, setNotificationsLoadingMore] = useState(false);
+  const [notificationsLoadingMore, setNotificationsLoadingMore] =
+    useState(false);
   const [notificationCursor, setNotificationCursor] = useState(null);
   const [notificationHasMore, setNotificationHasMore] = useState(false);
   const [notificationTotalCount, setNotificationTotalCount] = useState(0);
@@ -864,14 +865,23 @@ export function NativePortal({
     setNotificationUnreadCount(value.unreadCount);
   }
 
-  async function loadNotifications(nextKind = notificationFilter, { append = false } = {}) {
+  async function loadNotifications(
+    nextKind = notificationFilter,
+    { append = false } = {},
+  ) {
     if (append) setNotificationsLoadingMore(true);
     else setNotificationsLoading(true);
     const nextCursor = append ? notificationCursor : null;
     try {
-      const value = await repository.loadNotifications({ kind: nextKind, limit: 50, cursor: nextCursor });
+      const value = await repository.loadNotifications({
+        kind: nextKind,
+        limit: 50,
+        cursor: nextCursor,
+      });
       if (!active()) return;
-      setNotifications((current) => append ? [...current, ...value.notifications] : value.notifications);
+      setNotifications((current) =>
+        append ? [...current, ...value.notifications] : value.notifications,
+      );
       setNotificationUnreadCount(value.unreadCount);
       setNotificationTotalCount(value.totalCount);
       setNotificationCursor(value.nextCursor);
@@ -1004,13 +1014,15 @@ export function NativePortal({
         userId: signedUser,
         workspaceId,
         onReconnect: () => {
-          void realtimeReconnectRef.current?.(() => !cancelled && active()).catch(() => {
-            if (!cancelled && active()) {
-              setNotice(
-                "Live updates reconnected, but the latest portal data could not be refreshed. Select Refresh to reconcile.",
-              );
-            }
-          });
+          void realtimeReconnectRef
+            .current?.(() => !cancelled && active())
+            .catch(() => {
+              if (!cancelled && active()) {
+                setNotice(
+                  "Live updates reconnected, but the latest portal data could not be refreshed. Select Refresh to reconcile.",
+                );
+              }
+            });
         },
       },
     );
@@ -1101,12 +1113,17 @@ export function NativePortal({
     const personalMessages = {
       follow: "Following this discussion.",
       unfollow: "Stopped following this discussion.",
-      "mark-read": record.notificationId ? "Notification marked as read." : "Discussion marked as read.",
-      "mark-unread": record.notificationId ? "Notification marked as unread." : "Discussion marked as unread.",
+      "mark-read": record.notificationId
+        ? "Notification marked as read."
+        : "Discussion marked as read.",
+      "mark-unread": record.notificationId
+        ? "Notification marked as unread."
+        : "Discussion marked as unread.",
     };
     setNotice(personalMessages[action] || "Saved to CRM.");
     setFormErrors({});
-    if (record.notificationId && !options.keepPage) void refreshNotificationCount().catch(() => {});
+    if (record.notificationId && !options.keepPage)
+      void refreshNotificationCount().catch(() => {});
     if (options.keepPage) {
       await loadNotifications(notificationFilter);
       return;
@@ -1395,7 +1412,12 @@ export function NativePortal({
   }
 
   function loadMoreNotifications() {
-    if (blockPendingNavigation() || !notificationHasMore || notificationsLoadingMore) return;
+    if (
+      blockPendingNavigation() ||
+      !notificationHasMore ||
+      notificationsLoadingMore
+    )
+      return;
     void perform(async () => {
       await loadNotifications(notificationFilter, { append: true });
     });
@@ -2603,17 +2625,23 @@ export function NativePortal({
       h(PageHeader, {
         eyebrow: "INTRACOM / INBOX",
         title: "Notification Inbox",
-        description: "Mentions, assignments, replies and discussion lifecycle updates.",
+        description:
+          "Mentions, assignments, replies and discussion lifecycle updates.",
       }),
       h(
         SurfaceCard,
         {
           title: "Your notifications",
-          description: notificationUnreadCount + " unread notification(s). Opening an item takes you to its exact discussion activity.",
+          description:
+            notificationUnreadCount +
+            " unread notification(s). Opening an item takes you to its exact discussion activity.",
         },
         h(
           "nav",
-          { className: "ic-ui-section-nav", "aria-label": "Notification filters" },
+          {
+            className: "ic-ui-section-nav",
+            "aria-label": "Notification filters",
+          },
           h(
             "div",
             { className: "ic-ui-section-nav__list" },
@@ -2623,8 +2651,10 @@ export function NativePortal({
                 {
                   key: item.id,
                   size: "small",
-                  variant: notificationFilter === item.id ? "primary" : "secondary",
-                  "aria-current": notificationFilter === item.id ? "page" : undefined,
+                  variant:
+                    notificationFilter === item.id ? "primary" : "secondary",
+                  "aria-current":
+                    notificationFilter === item.id ? "page" : undefined,
                   onClick: () => {
                     if (notificationFilter !== item.id) {
                       void perform(() => loadNotifications(item.id));
@@ -2648,7 +2678,9 @@ export function NativePortal({
                     "article",
                     {
                       key: item.id,
-                      className: "ic-notification" + (item.isUnread ? " ic-notification--unread" : ""),
+                      className:
+                        "ic-notification" +
+                        (item.isUnread ? " ic-notification--unread" : ""),
                       "data-notification-id": item.id,
                       "data-unread": item.isUnread ? "true" : "false",
                     },
@@ -2658,20 +2690,39 @@ export function NativePortal({
                       h(
                         "div",
                         { className: "ic-notification__meta" },
-                        h(Badge, { tone: item.isUnread ? "info" : "neutral" }, item.kind),
-                        item.isUnread ? h(Badge, { tone: "warning" }, "Unread") : null,
+                        h(
+                          Badge,
+                          { tone: item.isUnread ? "info" : "neutral" },
+                          item.kind,
+                        ),
+                        item.isUnread
+                          ? h(Badge, { tone: "warning" }, "Unread")
+                          : null,
                       ),
-                      h("p", { className: "ic-notification__title" }, notificationTitle(item)),
-                      h("p", { className: "ic-notification__copy" }, item.threadReference + " · " + item.threadTitle),
+                      h(
+                        "p",
+                        { className: "ic-notification__title" },
+                        notificationTitle(item),
+                      ),
                       h(
                         "p",
                         { className: "ic-notification__copy" },
-                        personName(item.actorId, item.actor, people) + " · " +
-                          (EVENT_LABELS[item.eventKind] || String(item.eventKind).replaceAll("-", " ")),
+                        item.threadReference + " · " + item.threadTitle,
+                      ),
+                      h(
+                        "p",
+                        { className: "ic-notification__copy" },
+                        personName(item.actorId, item.actor, people) +
+                          " · " +
+                          (EVENT_LABELS[item.eventKind] ||
+                            String(item.eventKind).replaceAll("-", " ")),
                       ),
                       h(
                         "time",
-                        { className: "ic-notification__time", dateTime: item.createdAt },
+                        {
+                          className: "ic-notification__time",
+                          dateTime: item.createdAt,
+                        },
                         formatDateTime(item.createdAt),
                       ),
                     ),
@@ -2680,7 +2731,12 @@ export function NativePortal({
                       { className: "ic-notification__actions" },
                       h(
                         Button,
-                        { variant: "primary", size: "small", onClick: () => openNotification(item), disabled: busy },
+                        {
+                          variant: "primary",
+                          size: "small",
+                          onClick: () => openNotification(item),
+                          disabled: busy,
+                        },
                         "Open discussion",
                       ),
                       h(
@@ -2688,7 +2744,8 @@ export function NativePortal({
                         {
                           variant: "ghost",
                           size: "small",
-                          onClick: () => changeNotificationReadState(item, item.isUnread),
+                          onClick: () =>
+                            changeNotificationReadState(item, item.isUnread),
                           disabled: busy,
                         },
                         item.isUnread ? "Mark read" : "Mark unread",
@@ -2699,19 +2756,35 @@ export function NativePortal({
               )
             : h(EmptyState, {
                 title: "No notifications",
-                description: "New mentions, assignments, replies and lifecycle updates will appear here.",
+                description:
+                  "New mentions, assignments, replies and lifecycle updates will appear here.",
               }),
         notifications.length
-          ? h("p", { className: "ic-muted-copy" }, "Showing " + notifications.length + " of " + notificationTotalCount + " notification(s).")
+          ? h(
+              "p",
+              { className: "ic-muted-copy" },
+              "Showing " +
+                notifications.length +
+                " of " +
+                notificationTotalCount +
+                " notification(s).",
+            )
           : null,
         notificationHasMore
-          ? h("div", { className: "ic-notification__more" },
-              h(Button, {
-                variant: "secondary",
-                size: "small",
-                onClick: loadMoreNotifications,
-                disabled: busy || notificationsLoadingMore,
-              }, notificationsLoadingMore ? "Loading more…" : "Load more"))
+          ? h(
+              "div",
+              { className: "ic-notification__more" },
+              h(
+                Button,
+                {
+                  variant: "secondary",
+                  size: "small",
+                  onClick: loadMoreNotifications,
+                  disabled: busy || notificationsLoadingMore,
+                },
+                notificationsLoadingMore ? "Loading more…" : "Load more",
+              ),
+            )
           : null,
       ),
     );
@@ -2956,9 +3029,12 @@ export function NativePortal({
                   "span",
                   {
                     className: "ic-portal__nav-count",
-                    "aria-label": notificationUnreadCount + " unread notifications",
+                    "aria-label":
+                      notificationUnreadCount + " unread notifications",
                   },
-                  notificationUnreadCount > 99 ? "99+" : notificationUnreadCount,
+                  notificationUnreadCount > 99
+                    ? "99+"
+                    : notificationUnreadCount,
                 )
               : null,
           ),

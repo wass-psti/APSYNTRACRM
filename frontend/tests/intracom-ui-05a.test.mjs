@@ -17,11 +17,15 @@ const personalStateDocumentation = read("../../docs/CP-INTRACOM-06A.1.md");
 const registeredPersonalStateMigration = read(
   "../../supabase/migrations/20261210023703_cp_intracom_06a1_follow_read_notification.sql",
 );
-const notificationMigration = read("../../supabase/migration-candidates/intracom-notification-inbox.sql");
+const notificationMigration = read(
+  "../../supabase/migration-candidates/intracom-notification-inbox.sql",
+);
 const registeredNotificationMigration = read(
   "../../supabase/migrations/20261210040000_cp_intracom_06a2_notification_inbox.sql",
 );
-const notificationSqlTest = read("../../scripts/sql/intracom-notification-inbox-test.sql");
+const notificationSqlTest = read(
+  "../../scripts/sql/intracom-notification-inbox-test.sql",
+);
 const notificationDocumentation = read("../../docs/CP-INTRACOM-06A.2.md");
 const notificationShell = read("../../scripts/intracom-native-gotrue.sh");
 const nativeEntry = read("../apps/Intracom/native-portal.js");
@@ -342,41 +346,72 @@ test("01A.1 archives exactly 35 ordinary posting grants without moderator or rep
   );
 });
 
-
-test("06A.2 notification inbox is additive, idempotent and keeps the seven public RPC contracts",()=>{
-  const entry=migrationManifest.forward_migrations.find((item)=>item.version==="20261210040000");
-  assert.ok(entry,"06A.2 migration must be registered in the source manifest.");
-  assert.equal(notificationMigration,registeredNotificationMigration,
-    "Candidate and registered 06A.2 migration must be byte-for-byte identical.");
-  assert.equal(entry.bytes,Buffer.byteLength(registeredNotificationMigration));
-  assert.equal(entry.sha256,createHash("sha256").update(registeredNotificationMigration).digest("hex"));
-  assert.match(nativePortal,/id: "notifications", label: "Notification Inbox"/);
-  assert.match(nativePortal,/function renderNotifications\(\)/);
-  assert.match(nativePortal,/repository\.loadNotifications/);
-  assert.match(nativePortal,/notificationUnreadCount/);
-  assert.match(nativePortal,/notificationTarget\(notification\)/);
-  assert.match(nativePortal,/options\.keepPage/);
-  assert.match(nativeRepository,/async loadNotifications/);
-  assert.match(nativeRepository,/notificationInbox:true/);
-  assert.match(notificationMigration,/create table intracom\.notification_inbox/i);
-  assert.match(notificationMigration,/create trigger zzz_intracom_notification_fanout/i);
-  assert.match(notificationMigration,/create or replace function intracom\.signed_list/i);
-  assert.match(notificationMigration,/create or replace function intracom\.set_thread_personal_state/i);
-  assert.match(notificationMigration,/on conflict \(workspace_id,recipient_id,thread_id,event_version\) do nothing/i);
-  assert.match(notificationMigration,/update intracom\.notification_outbox/i);
-  assert.doesNotMatch(notificationMigration,/create function public\.intracom_/i);
-  assert.doesNotMatch(notificationMigration,/create policy .*realtime/i);
-  assert.match(notificationSqlTest,/INTRACOM_06A2_NOTIFICATION_INBOX_PASS/);
-  assert.match(notificationSqlTest,/rolled back notification fixture/);
-  assert.match(notificationDocumentation,/Hosted Realtime acceptance/);
-  assert.match(notificationShell,/intracom-notification-inbox/);
-  assert.match(nativePortal,/id: "unread", label: "Unread"/);
-  assert.match(nativePortal,/function loadMoreNotifications\(\)/);
-  assert.match(nativePortal,/notificationHasMore/);
-  assert.match(nativePortal,/refreshNotificationCount/);
-  assert.match(nativeRepository,/p_cursor:cursor/);
-  assert.match(notificationMigration,/notification_kind='unread'/);
-  assert.match(notificationMigration,/nextCursor',next_cursor/);
+test("06A.2 notification inbox is additive, idempotent and keeps the seven public RPC contracts", () => {
+  const entry = migrationManifest.forward_migrations.find(
+    (item) => item.version === "20261210040000",
+  );
+  assert.ok(
+    entry,
+    "06A.2 migration must be registered in the source manifest.",
+  );
+  assert.equal(
+    notificationMigration,
+    registeredNotificationMigration,
+    "Candidate and registered 06A.2 migration must be byte-for-byte identical.",
+  );
+  assert.equal(entry.bytes, Buffer.byteLength(registeredNotificationMigration));
+  assert.equal(
+    entry.sha256,
+    createHash("sha256").update(registeredNotificationMigration).digest("hex"),
+  );
+  assert.match(
+    nativePortal,
+    /id: "notifications", label: "Notification Inbox"/,
+  );
+  assert.match(nativePortal, /function renderNotifications\(\)/);
+  assert.match(nativePortal, /repository\.loadNotifications/);
+  assert.match(nativePortal, /notificationUnreadCount/);
+  assert.match(nativePortal, /notificationTarget\(notification\)/);
+  assert.match(nativePortal, /options\.keepPage/);
+  assert.match(nativeRepository, /async loadNotifications/);
+  assert.match(nativeRepository, /notificationInbox:true/);
+  assert.match(
+    notificationMigration,
+    /create table intracom\.notification_inbox/i,
+  );
+  assert.match(
+    notificationMigration,
+    /create trigger zzz_intracom_notification_fanout/i,
+  );
+  assert.match(
+    notificationMigration,
+    /create or replace function intracom\.signed_list/i,
+  );
+  assert.match(
+    notificationMigration,
+    /create or replace function intracom\.set_thread_personal_state/i,
+  );
+  assert.match(
+    notificationMigration,
+    /on conflict \(workspace_id,recipient_id,thread_id,event_version\) do nothing/i,
+  );
+  assert.match(notificationMigration, /update intracom\.notification_outbox/i);
+  assert.doesNotMatch(
+    notificationMigration,
+    /create function public\.intracom_/i,
+  );
+  assert.doesNotMatch(notificationMigration, /create policy .*realtime/i);
+  assert.match(notificationSqlTest, /INTRACOM_06A2_NOTIFICATION_INBOX_PASS/);
+  assert.match(notificationSqlTest, /rolled back notification fixture/);
+  assert.match(notificationDocumentation, /Hosted Realtime acceptance/);
+  assert.match(notificationShell, /intracom-notification-inbox/);
+  assert.match(nativePortal, /id: "unread", label: "Unread"/);
+  assert.match(nativePortal, /function loadMoreNotifications\(\)/);
+  assert.match(nativePortal, /notificationHasMore/);
+  assert.match(nativePortal, /refreshNotificationCount/);
+  assert.match(nativeRepository, /p_cursor:cursor/);
+  assert.match(notificationMigration, /notification_kind='unread'/);
+  assert.match(notificationMigration, /nextCursor',next_cursor/);
 });
 
 test("06A.2 reconciles the current portal page after the shared private topic reconnects", () => {
