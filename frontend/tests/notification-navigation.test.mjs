@@ -12,8 +12,8 @@ test("CRM host initializes the unified inbox for the active signed workspace", (
   assert.match(app, /function render\(\)\{\s*refreshNotificationScope\(\);/);
   assert.match(app, /apsyntra:notifications:reset/);
   assert.match(app, /apsyntra:notifications:refresh/);
-  assert.match(app, /intracom-host\\.js\\?v=cp-crm-notifications-01a-host-20261210/);
-  assert.match(app, /chatroom-host\\.js\\?v=[^']*cp-crm-notifications-01a-host-20261210/);
+  assert.ok(app.includes("intracom-host.js?v=cp-crm-notifications-01a-host-20261210"));
+  assert.ok(app.includes("chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210"));
 });
 
 test("Chatroom preserves and opens the exact conversation deep link", () => {
@@ -21,7 +21,7 @@ test("Chatroom preserves and opens the exact conversation deep link", () => {
   const chatroomHost = read("../chatroom-host.js");
   const chatroom = read("../apps/Chatroom/ui/ChatroomApp.ts");
   assert.match(app, /routePath!==CHATROOM_ROUTE/);
-  assert.match(chatroomHost, /BUNDLE_VERSION[\\s\\S]*cp-crm-notifications-01a-host-20261210/);
+  assert.ok(chatroomHost.includes("BUNDLE_VERSION") && chatroomHost.includes("cp-crm-notifications-01a-host-20261210"));
   assert.match(chatroom, /get\("conversationId"\)/);
   assert.match(chatroom, /changeThread\(initialConversationId\)/);
   assert.match(chatroom, /setMobilePanel\("conversation"\)/);
