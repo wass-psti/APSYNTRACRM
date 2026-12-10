@@ -1,0 +1,201 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { startNotificationHost } from "../notification-host.js";
+
+const USER = "11111111-1111-4111-8111-111111111111";
+const WORKSPACE = "22222222-2222-4222-8222-222222222222";
+const OTHER_WORKSPACE = "33333333-3333-4333-8333-333333333333";
+const NOTIFICATION_ID = "44444444-4444-4444-8444-444444444444";
+const AT = "2026-12-10T10:00:00.000Z";
+
+function makeSnapshot(workspaceId, unread = true) {
+  return {
+    workspaceId,
+    userId: USER,
+    sources: [{
+      source: "fm1",
+      status: "success",
+      unreadCount: unread ? 1 : 0,
+      pendingCount: 0,
+      items: [{
+        id: "fm1:" + NOTIFICATION_ID,
+        source: "fm1",
+        sourceId: NOTIFICATION_ID,
+        kind: "ticket_update",
+        title: "Ticket assigned",
+        message: "FM1-2026-001",
+        createdAt: AT,
+        href: "#/fm1/ticket/" + NOTIFICATION_ID,
+        isUnread: unread,
+        requiresAction: false,
+        metadata: {},
+      }],
+    }],
+  };
+}
+
+function makeTarget() {
+  return new EventTarget();
+}
+
+test("loads and publishes the current signed user's unified snapshot", async () => {
+  const target = makeTarget();
+  const auth = { isSignedIn: true, userId: USER };
+  const context = { user_id: USER, workspace_id: WORKSPACE };
+  const updates = [];
+  const calls = [];
+  target.addEventListener("apsyntra:notifications:update", (event) => updates.push(event.detail));
+
+  const host = startNotificationHost({
+    auth,
+    api: {},
+    getContext: () => context,
+    getTimeTrackerModel: async () => ({ total: 2, items: [] }),
+    eventTarget: target,
+    createSources: ({ workspaceId }) => ({
+      async loadAll({ timeTrackerModel }) {
+        calls.push({ workspaceId, timeTrackerModel });
+        return makeSnapshot(workspaceId);
+      },
+      async markRead() {},
+    }),
+  });
+
+  const result = await host.refresh();
+
+  assert.equal(result.userId, USER);
+  assert.equal(result.workspaceId, WORKSPACE);
+  assert.equal(result.unreadCount, 1);
+  assert.equal(result.items.length, 1);
+  assert.equal(updates.length, 1);
+  assert.equal(calls[0].timeTrackerModel.total, 2);
+  host.dispose();
+});
+
+test("marks unread items through their source adapter and refreshes persisted state", async () => {
+  const target = makeTarget();
+  const auth = { isSignedIn: true, userId: USER };
+  const context = { user_id: USER, workspace_id: WORKSPACE };
+  const calls = [];
+  let unread = true;
+
+  const host = startNotificationHost({
+    auth,
+    api: {},
+    getContext: () => context,
+    eventTarget: target,
+    createSources: () => ({
+      async loadAll() {
+        return makeSnapshot(WORKSPACE, unread);
+      },
+      async markRead(item) {
+        calls.push(item.id);
+        unread = false;
+      },
+    }),
+  });
+
+  await host.refresh();
+  const item = host.getSnapshot().items[0];
+  assert.equal(await host.markRead(item), true);
+  assert.deepEqual(calls, ["fm1:" + NOTIFICATION_ID]);
+  assert.equal(host.getSnapshot().unreadCount, 0);
+  assert.equal(host.getSnapshot().items[0].isUnread, false);
+  host.dispose();
+});
+
+test("opens notifications through the existing application navigation callback", async () => {
+  const target = makeTarget();
+  const auth = { isSignedIn: true, userId: USER };
+  const context = { user_id: USER, workspace_id: WORKSPACE };
+  const opened = [];
+  const host = startNotificationHost({
+    auth,
+    api: {},
+    getContext: () => context,
+    eventTarget: target,
+    onOpen: (item) => opened.push(item.id),
+    createSources: () => ({
+      async loadAll() { return makeSnapshot(WORKSPACE); },
+      async markRead() {},
+    }),
+  });
+
+  await host.refresh();
+  target.dispatchEvent(new CustomEvent("apsyntra:notifications:open", {
+    detail: host.getSnapshot().items[0],
+  }));
+
+  assert.deepEqual(opened, ["fm1:" + NOTIFICATION_ID]);
+  host.dispose();
+});
+
+test("drops stale responses when the workspace changes during a read", async () => {
+  const target = makeTarget();
+  const auth = { isSignedIn: true, userId: USER };
+  const context = { user_id: USER, workspace_id: WORKSPACE };
+  const updates = [];
+  let releaseFirst;
+  let created = 0;
+  target.addEventListener("apsyntra:notifications:update", (event) => updates.push(event.detail));
+
+  const host = startNotificationHost({
+    auth,
+    api: {},
+    getContext: () => context,
+    eventTarget: target,
+    createSources: ({ workspaceId }) => {
+      created += 1;
+      return {
+        async loadAll() {
+          if (workspaceId === WORKSPACE) {
+            return new Promise((resolve) => {
+              releaseFirst = () => resolve(makeSnapshot(WORKSPACE));
+            });
+          }
+          return makeSnapshot(workspaceId);
+        },
+        async markRead() {},
+      };
+    },
+  });
+
+  const first = host.refresh();
+  context.workspace_id = OTHER_WORKSPACE;
+  void host.refresh();
+  releaseFirst();
+  await first;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  assert.equal(created, 2);
+  assert.equal(updates.length, 1);
+  assert.equal(updates[0].workspaceId, OTHER_WORKSPACE);
+  host.dispose();
+});
+
+test("clears inbox state on session reset and rejects unsigned refreshes", async () => {
+  const target = makeTarget();
+  const auth = { isSignedIn: true, userId: USER };
+  const context = { user_id: USER, workspace_id: WORKSPACE };
+  let resets = 0;
+  target.addEventListener("apsyntra:notifications:reset", () => resets++);
+
+  const host = startNotificationHost({
+    auth,
+    api: {},
+    getContext: () => context,
+    eventTarget: target,
+    createSources: () => ({
+      async loadAll() { return makeSnapshot(WORKSPACE); },
+      async markRead() {},
+    }),
+  });
+
+  await host.refresh();
+  target.dispatchEvent(new Event("apsyntra:notifications:reset"));
+  assert.equal(host.getSnapshot(), null);
+  auth.isSignedIn = false;
+  assert.equal(await host.refresh(), null);
+  assert.ok(resets >= 1);
+  host.dispose();
+});
