@@ -131,10 +131,11 @@ function restoreTradeLinkFormValues(container, snapshots = []) {
         .map(option => option.value);
       if (JSON.stringify(currentDefaults) !==
           JSON.stringify(saved.defaultSelectedValues || [])) {
-        continue;
-      }
-
-      if (element.multiple) {
+        const selected = new Set(currentDefaults);
+        for (const option of element.options) {
+          option.selected = selected.has(option.value);
+        }
+      } else if (element.multiple) {
         const selected = new Set(saved.selectedValues || []);
         for (const option of element.options) {
           option.selected = selected.has(option.value);
@@ -146,15 +147,15 @@ function restoreTradeLinkFormValues(container, snapshots = []) {
     }
 
     if (element.type === "checkbox" || element.type === "radio") {
-      if (element.defaultChecked === saved.defaultChecked) {
-        element.checked = saved.checked;
-      }
+      element.checked = element.defaultChecked === saved.defaultChecked
+        ? saved.checked
+        : element.defaultChecked;
       continue;
     }
 
-    if (element.defaultValue === saved.defaultValue) {
-      element.value = saved.value;
-    }
+    element.value = element.defaultValue === saved.defaultValue
+      ? saved.value
+      : element.defaultValue;
   }
 }
 
