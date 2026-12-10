@@ -1,0 +1,35 @@
+name: CP-CRM Notifications 01A — Source adapter contracts
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "frontend/notification-sources.js"
+      - "frontend/tests/notification-sources.test.mjs"
+      - ".github/workflows/cp-crm-notifications-01a.yml"
+  push:
+    branches:
+      - cp-crm-notifications-01a-source-adapters-20261210
+    paths:
+      - "frontend/notification-sources.js"
+      - "frontend/tests/notification-sources.test.mjs"
+      - ".github/workflows/cp-crm-notifications-01a.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  source-adapters:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check notification adapter syntax
+        run: node --check frontend/notification-sources.js
+      - name: Test existing signed notification source contracts
+        run: node --test frontend/tests/notification-sources.test.mjs
