@@ -19,6 +19,7 @@ on:
       - 'supabase/migration-candidates/intracom-directory-ga-canonical-fix.sql'
       - 'supabase/migration-candidates/intracom-command-receipt-recovery.sql'
       - 'supabase/migration-candidates/intracom-follow-read-notification.sql'
+      - 'supabase/migrations/20261210023703_cp_intracom_06a1_follow_read_notification.sql'
       - 'scripts/sql/intracom-follow-read-notification-test.sql'
       - 'scripts/sql/intracom-realtime-fixture.sql'
       - 'scripts/sql/intracom-directory-*.sql'
@@ -45,7 +46,7 @@ on:
     paths:
       - 'supabase/migration-source-manifest.json'
       - 'supabase/migration-candidates/intracom-follow-read-notification.sql'
-      - 'supabase/migrations/20261209064801_intracom_follow_read_notification_cp_intracom_06a1.sql'
+      - 'supabase/migrations/20261210023703_cp_intracom_06a1_follow_read_notification.sql'
       - 'scripts/sql/intracom-follow-read-notification-test.sql'
       - 'scripts/sql/intracom-realtime-fixture.sql'
       - 'scripts/intracom-native-gotrue.sh'
