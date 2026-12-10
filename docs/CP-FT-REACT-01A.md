@@ -12,7 +12,7 @@ Move the FuelTrack+ application shell and section navigation to React while reta
 - Preserved the existing page renderers as a compatibility bridge. Their output remains escaped by the existing renderer and their delegated CRM actions remain connected to the current application event handlers.
 - Added same-user/workspace host reuse, disposal on route/session changes, stale asynchronous mount protection, and a native-renderer fallback if the React bundle or stylesheet cannot load.
 - Added a dedicated Vite library build and included the generated host JavaScript and stylesheet in the Cloudflare runtime package.
-- Added responsive, scoped React shell styling. No additional UI framework or dependency was introduced.
+- Added responsive, scoped React shell styling while retaining the existing theme colors and page design. Existing light/dark theme behavior, EN/TL localization, ARIA landmarks, keyboard navigation, and reduced-motion preferences remain authoritative. No additional UI framework or dependency was introduced.
 
 ## Explicitly unchanged
 
