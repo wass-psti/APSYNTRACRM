@@ -32,7 +32,7 @@ test('TradeLink React history renders approval state, review times and signed re
  const html=renderToStaticMarkup(createElement(TradeLinkRevisionHistory,{
   documentId,selectedRevision:5,revisions,canManage:true,busy:false
  }));
- assert.match(html,/Revision history &amp; details/);
+ assert.match(html,/Revision history/);
  assert.match(html,/Approved/);
  assert.match(html,/Primary review/);
  assert.match(html,/Secondary review/);
@@ -40,7 +40,7 @@ test('TradeLink React history renders approval state, review times and signed re
  assert.match(html,/data-action="tradelink-document-revision-open"/);
  assert.match(html,/data-action="tradelink-document-revision-print"/);
  assert.match(html,/Current/);
- assert.match(html,/baseline snapshot/);
+ assert.match(html,/Earlier revisions were not retained/);
  assert.match(html,/Dec 10, 2026/);
 });
 
