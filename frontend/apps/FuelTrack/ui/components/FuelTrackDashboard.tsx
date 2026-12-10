@@ -1,0 +1,510 @@
+import type {
+  FuelTrackDashboardModel,
+  FuelTrackSignedSnapshot,
+} from "../types";
+
+const numberFormat = new Intl.NumberFormat("en-PH", {
+  maximumFractionDigits: 2,
+});
+
+const currencyFormat = new Intl.NumberFormat("en-PH", {
+  style: "currency",
+  currency: "PHP",
+});
+
+const requestDateFormat = new Intl.DateTimeFormat("en-PH", {
+  timeZone: "Asia/Manila",
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+
+const boardStatuses = [
+  { key: "done", label: "Done" },
+  { key: "approved", label: "Approved" },
+  { key: "pending", label: "Pending" },
+  { key: "rejected", label: "Rejected" },
+  { key: "other", label: "Other" },
+] as const;
+
+const signedStatuses = [
+  { key: "submitted", label: "Pending Approval" },
+  { key: "approved", label: "Awaiting Refueling" },
+  { key: "refueling_done", label: "Refueling Done" },
+  { key: "completed", label: "Completed" },
+  { key: "rejected", label: "Rejected" },
+] as const;
+
+function formatCurrency(value: number | string | null | undefined): string {
+  if (value == null || !Number.isFinite(Number(value)) || Number(value) < 0) {
+    return "—";
+  }
+
+  return currencyFormat.format(Number(value));
+}
+
+function formatRequestDate(value: string): string {
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? requestDateFormat.format(date) : "—";
+}
+
+function signedReference(row: FuelTrackSignedSnapshot["rows"][number]): string {
+  if (row.kind === "vehicle") {
+    return String(row.details.plate || "Not recorded").slice(0, 100);
+  }
+
+  return "Container × " + String(Number(row.details.containerCount) || 0);
+}
+
+function MetricCard({
+  title,
+  value,
+  caption,
+  tone,
+  icon,
+}: {
+  title: string;
+  value: string;
+  caption: string;
+  tone: string;
+  icon: string;
+}) {
+  return (
+    <article className={"ft3-metric ft3-tone-" + tone}>
+      <div className="ft3-metric-label">
+        <span>{title}</span>
+        <span aria-hidden="true" className="ft3-metric-icon">{icon}</span>
+      </div>
+      <strong>{value}</strong>
+      <p>{caption}</p>
+    </article>
+  );
+}
+
+function BoardStatusPanel({ model }: { model: FuelTrackDashboardModel }) {
+  const activeStatuses = boardStatuses.filter(
+    (status) => model.status[status.key] > 0,
+  );
+  const scale = model.count || 1;
+  let offset = 0;
+
+  return (
+    <section className="ft3-panel">
+      <header className="ft3-panel-head">
+        <div>
+          <h3>Status Overview</h3>
+          <p>Statuses from authorized board records</p>
+        </div>
+      </header>
+      <svg
+        className="ft3-status-track"
+        role="img"
+        aria-label="Status distribution"
+        viewBox="0 0 1000 12"
+        preserveAspectRatio="none"
+      >
+        <rect x="0" y="0" width="1000" height="12" rx="6" fill="#e1ecee" />
+        {activeStatuses.map((status) => {
+          const count = model.status[status.key];
+          const width = 1000 * count / scale;
+          const x = offset;
+          offset += width;
+
+          return (
+            <rect
+              key={status.key}
+              className={"ft3-status-segment ft3-status-" + status.key}
+              x={x}
+              y="0"
+              width={width}
+              height="12"
+            >
+              <title>{status.label + ": " + count}</title>
+            </rect>
+          );
+        })}
+      </svg>
+      <div className="ft3-status-list">
+        {boardStatuses.map((status) => {
+          const count = model.status[status.key];
+          const percent = model.count
+            ? Math.round(count * 100 / model.count)
+            : 0;
+
+          return (
+            <div className="ft3-status-row" key={status.key}>
+              <span className={"ft3-dot ft3-dot-" + status.key} aria-hidden="true" />
+              <span>{status.label}</span>
+              <strong>{numberFormat.format(count)}</strong>
+              <small>{percent}%</small>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function BoardDashboard({ model }: { model: FuelTrackDashboardModel }) {
+  return (
+    <div className="ft3-dashboard ft3-dashboard-view">
+      <header className="ft3-dashboard-head">
+        <div>
+          <span className="ft3-eyebrow">FUEL OPERATIONS / OVERVIEW</span>
+          <h2>Dashboard</h2>
+          <p>{model.source}</p>
+        </div>
+        <div className="ft3-dashboard-actions">
+          <a href="#/fueltrack/requests" className="ft3-soft-action">View requests</a>
+          <button type="button" className="ft3-soft-action" data-action="refresh-board">
+            ↻ Refresh
+          </button>
+        </div>
+      </header>
+
+      <p className="ft3-info" role="note">
+        Reference screenshots show another system with historical fuel data.
+        Only live authorized APSYNTRA CRM board records are counted here.
+        Cost and vehicle rankings require separate verified domain data.
+      </p>
+
+      <div className="ft3-metric-grid">
+        <MetricCard
+          title="Total spent"
+          value="—"
+          caption="Financial ledger not connected"
+          tone="teal"
+          icon="₱"
+        />
+        <MetricCard
+          title="Fuel volume"
+          value={model.volume === null ? "—" : numberFormat.format(model.volume) + " L"}
+          caption={model.volume === null
+            ? "Incomplete or unavailable quantity data"
+            : "Quantity Liters from board items"}
+          tone="coral"
+          icon="◈"
+        />
+        <MetricCard
+          title="Requests"
+          value={numberFormat.format(model.count)}
+          caption="Current board records"
+          tone="blue"
+          icon="↗"
+        />
+        <MetricCard
+          title="Avg / vehicle"
+          value="—"
+          caption="Vehicle and cost data not connected"
+          tone="gold"
+          icon="▤"
+        />
+      </div>
+
+      <div className="ft3-dashboard-grid">
+        <section className="ft3-panel">
+          <header className="ft3-panel-head">
+            <div>
+              <h3>Top Vehicles</h3>
+              <p>Cost, volume and trips rankings</p>
+            </div>
+          </header>
+          <div className="ft3-empty">
+            <strong>Vehicle rankings unavailable</strong>
+            <p>
+              The current board has no verified vehicle-cost contract.
+              No sample rankings are shown.
+            </p>
+          </div>
+        </section>
+        <BoardStatusPanel model={model} />
+      </div>
+
+      <section className="ft3-panel">
+        <header className="ft3-panel-head">
+          <div>
+            <h3>Recent Transactions</h3>
+            <p>Latest 30 records from this board — read-only</p>
+          </div>
+          <a className="ft3-text-link" href="#/fueltrack/requests">All requests</a>
+        </header>
+        {model.recent.length > 0 ? (
+          <div className="ft3-recent-scroll">
+            <table className="ft3-recent-table">
+              <thead>
+                <tr>
+                  <th scope="col">Request</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Event date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {model.recent.map((row) => (
+                  <tr key={row.id}>
+                    <td><span className="ft3-request-title">{row.title}</span></td>
+                    <td>
+                      <span className={"ft3-status-pill ft3-status-" + row.category}>
+                        {row.status}
+                      </span>
+                    </td>
+                    <td>{row.date}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="ft3-empty">
+            <strong>No transactions on this board yet</strong>
+            <p>
+              Authorized fuel requests will appear here after the backend is
+              integrated and records exist.
+            </p>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function SignedStatusPanel({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
+  const parts = signedStatuses.map((status) => ({
+    ...status,
+    count: Number(snapshot.summary[
+      status.key === "refueling_done" ? "refuelingDone" : status.key
+    ] || 0),
+  }));
+  const total = parts.reduce((sum, part) => sum + part.count, 0);
+  let offset = 0;
+
+  return (
+    <section className="ft3-panel ft3-dashboard-pipeline">
+      <header className="ft3-panel-head">
+        <div>
+          <h3>Request pipeline</h3>
+          <p>Every request across its current signed workflow status</p>
+        </div>
+        <span className="ft3-dashboard-pipeline-total">
+          {numberFormat.format(total)} classified
+        </span>
+      </header>
+      <div className="ft3-dashboard-pipeline-body">
+        <svg
+          className="ft3-dashboard-status-track"
+          role="img"
+          aria-label={"Request status distribution: " + parts.map((part) =>
+            part.label + ": " + part.count
+          ).join(", ")}
+          viewBox="0 0 1000 14"
+          preserveAspectRatio="none"
+        >
+          <rect
+            className="ft3-dashboard-status-track-base"
+            x="0"
+            y="0"
+            width="1000"
+            height="14"
+            rx="7"
+          />
+          {parts.map((part) => {
+            const width = total ? 1000 * part.count / total : 0;
+            const x = offset;
+            offset += width;
+
+            return (
+              <rect
+                key={part.key}
+                className={"ft3-dashboard-status-segment ft3-dashboard-status-" + part.key}
+                x={x}
+                y="0"
+                width={width}
+                height="14"
+              >
+                <title>{part.label + ": " + part.count}</title>
+              </rect>
+            );
+          })}
+        </svg>
+        <div className="ft3-dashboard-stage-grid" role="list">
+          {parts.map((part) => {
+            const percent = total ? Math.round(part.count * 100 / total) : 0;
+
+            return (
+              <article
+                className={"ft3-dashboard-stage ft3-dashboard-stage-" + part.key}
+                role="listitem"
+                data-status={part.key}
+                key={part.key}
+              >
+                <span className="ft3-dashboard-stage-dot" aria-hidden="true" />
+                <div className="ft3-dashboard-stage-copy">
+                  <span className="ft3-dashboard-stage-label">{part.label}</span>
+                  <strong className="ft3-dashboard-stage-count">
+                    {numberFormat.format(part.count)}
+                  </strong>
+                </div>
+                <small className="ft3-dashboard-stage-percent">{percent}%</small>
+              </article>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function SignedDashboard({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
+  const summary = snapshot.summary;
+  const total = Number(summary.total || 0);
+  const completed = Number(summary.completed || 0);
+  const active = Number(summary.submitted || 0)
+    + Number(summary.approved || 0)
+    + Number(summary.refuelingDone || 0);
+  const rejected = Number(summary.rejected || 0);
+  const completion = total ? Math.min(100, Math.round(completed / total * 100)) : 0;
+  const progress = 251.2 * completion / 100;
+  const volume = summary.totalLiters != null && Number.isFinite(Number(summary.totalLiters))
+    ? numberFormat.format(Number(summary.totalLiters)) + " L"
+    : "—";
+
+  return (
+    <div className="ft3-dashboard ft3-signed-rich ft3-dashboard-view">
+      <section className="ft3-dashboard-hero" aria-label="Fuel operations summary">
+        <div className="ft3-dashboard-hero-top">
+          <div>
+            <span className="ft3-dashboard-kicker">FUEL CONTROL / VERIFIED OPERATIONS</span>
+            <h2>Fuel operations at a glance</h2>
+            <p>Signed workspace fuel requests and operational performance</p>
+          </div>
+          <span className="ft3-dashboard-live">
+            <span aria-hidden="true" />
+            Verified signed data
+          </span>
+        </div>
+
+        <div className="ft3-dashboard-hero-main">
+          <div className="ft3-dashboard-financials">
+            <article className="ft3-dashboard-financial-card">
+              <span className="ft3-dashboard-financial-label">Total spent</span>
+              <strong className="ft3-dashboard-financial-value">
+                {formatCurrency(summary.totalAmount)}
+              </strong>
+              <small className="ft3-dashboard-financial-note">Completed fuel transactions</small>
+            </article>
+            <article className="ft3-dashboard-financial-card">
+              <span className="ft3-dashboard-financial-label">Fuel volume</span>
+              <strong className="ft3-dashboard-financial-value">{volume}</strong>
+              <small className="ft3-dashboard-financial-note">Completed refueling volume</small>
+            </article>
+          </div>
+
+          <aside className="ft3-dashboard-completion" aria-label="Request completion">
+            <div className="ft3-dashboard-progress-wrap">
+              <svg
+                className="ft3-dashboard-progress"
+                viewBox="0 0 96 96"
+                role="img"
+                aria-label={"Completion rate " + completion + " percent"}
+              >
+                <circle className="ft3-dashboard-progress-track" cx="48" cy="48" r="40" />
+                <circle
+                  className="ft3-dashboard-progress-value"
+                  cx="48"
+                  cy="48"
+                  r="40"
+                  strokeDasharray={progress + " 251.2"}
+                  transform="rotate(-90 48 48)"
+                />
+              </svg>
+              <div className="ft3-dashboard-progress-copy">
+                <strong>{completion}%</strong>
+                <span>Completed</span>
+              </div>
+            </div>
+            <p>
+              {numberFormat.format(completed)} of {numberFormat.format(total)} requests completed
+            </p>
+          </aside>
+        </div>
+
+        <div className="ft3-dashboard-hero-footer">
+          <div><span>Total requests</span><strong>{numberFormat.format(total)}</strong></div>
+          <div><span>In workflow</span><strong>{numberFormat.format(active)}</strong></div>
+          <div><span>Rejected</span><strong>{numberFormat.format(rejected)}</strong></div>
+        </div>
+      </section>
+
+      <SignedStatusPanel snapshot={snapshot} />
+
+      <section className="ft3-panel ft3-dashboard-recent">
+        <header className="ft3-panel-head">
+          <div>
+            <h3>Recent Fuel Requests</h3>
+            <p>Latest verified requests · up to 8 shown</p>
+          </div>
+          <a className="ft3-text-link" href="#/fueltrack/requests">View all requests</a>
+        </header>
+        {snapshot.rows.length > 0 ? (
+          <div className="ft3-recent-scroll">
+            <table className="ft3-recent-table ft3-signed-table">
+              <thead>
+                <tr>
+                  <th scope="col">Requestor</th>
+                  <th scope="col">Reference</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Submitted</th>
+                </tr>
+              </thead>
+              <tbody>
+                {snapshot.rows.slice(0, 8).map((row) => (
+                  <tr key={row.id}>
+                    <td><strong className="ft3-request-title">{row.requestor_name}</strong></td>
+                    <td>{signedReference(row)}</td>
+                    <td>
+                      <span className={"ft3-status-pill ft3-signed-status-" + row.state}>
+                        {signedStatuses.find((status) => status.key === row.state)?.label || row.state}
+                      </span>
+                    </td>
+                    <td>
+                      <time dateTime={row.created_at}>{formatRequestDate(row.created_at)}</time>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="ft3-empty">
+            <strong>No fuel requests in this signed response</strong>
+            <p>Submitted requests will appear after they are saved.</p>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export function FuelTrackDashboard({
+  model,
+  snapshot,
+}: {
+  model: FuelTrackDashboardModel | null;
+  snapshot: FuelTrackSignedSnapshot | null;
+}) {
+  if (snapshot) {
+    return <SignedDashboard snapshot={snapshot} />;
+  }
+
+  if (!model) {
+    return (
+      <section className="ft3-unavailable" role="alert">
+        FuelTrack dashboard is unavailable for this board or session.
+      </section>
+    );
+  }
+
+  return <BoardDashboard model={model} />;
+}

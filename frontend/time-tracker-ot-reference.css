@@ -223,3 +223,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-refer
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-week-nav strong.is-custom-range{color:var(--ot-primary)}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-filters>.tt-ot-reference-search{order:-1;justify-content:flex-start;padding:0;border:0;flex:0 1 320px}
 @media(max-width:720px){#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-range input[type=date]{flex:1 1 130px}#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-filters>.tt-ot-reference-search{flex-basis:100%}}
+
+/* CP-TT-SHIFT-OT-PAY-01: paid overtime (30-minute break for requests of 4 hours or more). */
+#app .aps-board-shell .tt-native .tt-ot-paid{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:#eef8f1;color:#1f5f3a;font-size:12.5px;font-weight:600;line-height:1.45}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-paid{background:#173a27;color:#9fe0b8}

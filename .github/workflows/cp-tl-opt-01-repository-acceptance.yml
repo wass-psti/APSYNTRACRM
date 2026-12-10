@@ -2,7 +2,7 @@ name: CP-TL-OPT-01 and CP-TL-USE-TIME-01 Unified Server Repository Acceptance
 
 on:
   push:
-    branches: [main]
+    branches: [main, cp-tl-use-time-01-react-01-reconciled-20261210]
     paths:
       - '.github/workflows/cp-tl-opt-01-repository-acceptance.yml'
       - 'sql/cp-tl03-staged-domain.sql'
