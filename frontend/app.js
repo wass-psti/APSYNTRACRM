@@ -1214,10 +1214,10 @@ function stopAuthVisuals(){
  authVisualController=null;
 }
 function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''}={}){
- resetNotificationScope();
  teamsController?.unmount();
  stopTimeTrackerClock();
  stopTimeTrackerPixi();
+ resetNotificationScope();
  // Clear detached protected item values on every signed-out transition.
  hideModal();
  if(mode==='login'&&!emailValue)emailValue=mobileAccountEmail;
@@ -7596,7 +7596,8 @@ async function onRoute(){
  syncFuelTrans({container:null});
  if(!state.context||!auth.isSignedIn){syncToolTraceability();syncEmployeeEvaluation();}
  if(!state.context||!auth.isSignedIn){syncProjectLeads();syncDda();syncIntracom();syncInventory();syncChatroom();}
- if(!state.context){resetNotificationScope();return;}
+ if(!state.context)resetNotificationScope();
+ if(!state.context)return;
  if(initialAccountRoleReadPending)return;
  if(isSharedOjtActor()&&!await prepareAppOjtGate())return;
  if(state.workspaceTransitionPending){
