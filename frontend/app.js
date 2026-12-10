@@ -6187,8 +6187,8 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
  const params={requestId,expectedRevision:Number(record.revision)};
  let decision=null,decisionResult=null;
  state.fuelTrackBackendBusy=true;
- render();
  try{
+  render();
   if(operation==='decide'){
    decision=reason===null?'approved':'rejected';
    decisionResult=await client.decide({...params,decision,reason});

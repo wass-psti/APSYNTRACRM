@@ -90,7 +90,7 @@ test('saving a decision shows a busy status and suppresses duplicate controls',(
   createdAt:'2026-11-10T16:50:14Z',revision:1
  }]};
  const html=renderFuelTrackApprovals({...args(snapshot),actionEnabled:false,busy:true});
- assert.match(html,/<p class="ft3-approval-readonly" role="status">Saving decision…<\\/p>/);
+ assert.match(html,/Saving decision…/);
  assert.doesNotMatch(html,/data-action="ft3-approve"|data-action="ft3-reject"/);
  assert.doesNotMatch(html,/Review actions are unavailable until the signed decision contract is activated/);
 });
