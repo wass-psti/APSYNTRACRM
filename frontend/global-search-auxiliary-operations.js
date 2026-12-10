@@ -1,5 +1,4 @@
 import {createNativeSearchAdapter,createSnapshotReader} from './global-search-adapters.js';
-import {createNativeInventoryRepository} from '../packages/wass-psti-inventory/lib/native-inventory.ts';
 import {readPaseoManagement as readPaseoManagementDefault} from './apps/Paseo/native-admin.js';
 
 const clean=value=>String(value??'').replace(/\s+/g,' ').trim().slice(0,240);
@@ -15,25 +14,66 @@ async function signedScope(auth,api,userId,workspaceId){
   throw new Error('Signed native-search workspace context changed.');
  return {userId,workspaceId};
 }
-function inventoryRepository(api,userId,workspaceId){
- return createNativeInventoryRepository({api,userId,workspaceId,signal:new AbortController().signal});
+const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+async function inventoryPage(api,userId,workspaceId,afterId=null){
+ const response=await api.rpc('inventory_snapshot_v1',{
+  p_workspace_id:workspaceId,p_company_code:null,p_after_id:afterId,p_limit:50,p_include_archived:false
+ });
+ if(!response||response.contract!=='inventory-snapshot-v1'||response.actorId!==userId||
+    response.workspaceId!==workspaceId||!Array.isArray(response.items)||response.items.length>50||
+    !Number.isSafeInteger(response.activeItemCount)||response.activeItemCount<0||
+    response.transactionMetricsAvailable!==false||
+    !(response.nextCursor===null||uuid(response.nextCursor))||
+    !Array.isArray(response.companies)||response.companies.length!==2||
+    new Set(response.companies.map(company=>company.code)).size!==2||
+    response.companies.some(company=>!uuid(company.id)||!['WASS','PSTI'].includes(company.code)))
+  throw new Error('Inventory search snapshot does not match the signed workspace contract.');
+ const seen=new Set();
+ for(let index=0;index<response.items.length;index++){
+  const item=response.items[index];
+  if(!uuid(item?.id)||item.workspace_id!==workspaceId||!['WASS','PSTI'].includes(item.company_code)||
+     typeof item.sku!=='string'||typeof item.name!=='string'||typeof item.description!=='string'||
+     !Number.isSafeInteger(item.version)||item.version<1||item.archived_at!==null||
+     !Array.isArray(item.identifiers)||item.identifiers.some(identifier=>
+      !identifier||!['barcode','qr'].includes(identifier.kind)||typeof identifier.value!=='string')||
+     seen.has(item.id)||(afterId!==null&&item.id<=afterId)||
+     (index>0&&item.id<=response.items[index-1].id))
+   throw new Error('Inventory search item is invalid or outside the requested page.');
+  seen.add(item.id);
+ }
+ if(response.nextCursor!==null&&(!response.items.length||response.nextCursor!==response.items.at(-1).id))
+  throw new Error('Inventory search cursor does not match the returned page.');
+ return response;
+}
+async function inventoryItems(api,userId,workspaceId){
+ const items=[];
+ let afterId=null,pages=0;
+ do{
+  const page=await inventoryPage(api,userId,workspaceId,afterId);
+  items.push(...page.items);
+  afterId=page.nextCursor;
+  pages++;
+ }while(afterId&&pages<4&&items.length<200);
+ return items;
+}
+async function inventoryItemLabel(api,userId,workspaceId,recordId){
+ if(!uuid(recordId))throw new TypeError('Invalid Inventory item identifier.');
+ const response=await api.rpc('inventory_item_labels_v1',{
+  p_workspace_id:workspaceId,p_item_ids:[recordId]
+ });
+ if(!response||response.contract!=='inventory-item-labels-v1'||response.actorId!==userId||
+    response.workspaceId!==workspaceId||!Array.isArray(response.records)||response.records.length>1||
+    response.records.some(row=>row.id!==recordId||!['WASS','PSTI'].includes(row.company_code)||
+     typeof row.sku!=='string'||typeof row.name!=='string'))
+  throw new Error('Inventory item detail does not match the signed workspace contract.');
+ return response.records[0]||null;
 }
 
 export function createOperationalSearchAdapters({auth,api,readPaseoManagement=readPaseoManagementDefault}={}){
  if(!auth||!api||typeof api.rpc!=='function'||typeof readPaseoManagement!=='function')
   throw new TypeError('Signed Inventory and Paseo clients are required.');
- const inventorySnapshot=createSnapshotReader(async({userId,workspaceId})=>{
-  const repository=inventoryRepository(api,userId,workspaceId);
-  const items=[];
-  let afterId=null,pages=0;
-  do{
-   const page=await repository.snapshot('ALL',afterId,false);
-   items.push(...page.items);
-   afterId=page.nextCursor;
-   pages++;
-  }while(afterId&&pages<4&&items.length<200);
-  return items;
- },{ttlMs:8000,maxEntries:4});
+ const inventorySnapshot=createSnapshotReader(({userId,workspaceId})=>
+  inventoryItems(api,userId,workspaceId),{ttlMs:8000,maxEntries:4});
  const inventory=createNativeSearchAdapter({
   id:'inventory-items',applicationId:'inventory',name:'WASS/PSTI Inventory',
   recordType:'Inventory item',
@@ -83,9 +123,7 @@ export async function readOperationalSearchRecordDetail({applicationId,recordId,
  const userId=auth.userId;
  await signedScope(auth,api,userId,workspaceId);
  if(applicationId==='inventory'){
-  const repository=inventoryRepository(api,userId,workspaceId);
-  const labels=await repository.itemLabels([recordId]);
-  const item=labels.find(row=>row.id===recordId);
+  const item=await inventoryItemLabel(api,userId,workspaceId,recordId);
   if(!item)throw new Error('The Inventory item is no longer available.');
   return item;
  }
