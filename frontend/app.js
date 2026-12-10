@@ -10867,19 +10867,23 @@ async function action(name,button){
   const module=form?.querySelector('[name="documentType"]')?.value;
   if(!container||!rows||rows.length>=250||
      !['esi','packing','delivery','quotation','po'].includes(module))break;
-  const currency=form.querySelector('[name="currency"]')?.value||'PHP';
-  const kind=name==='tradelink-draft-add-note'?'note':'item';
-  const next=renderTradeLinkDraftLineItem({kind},module,currency,rows.length);
   const current=button.closest('[data-tradelink-line-item]');
-  if(current&&current.parentElement===container)current.insertAdjacentHTML('afterend',next);
-  else container.insertAdjacentHTML('beforeend',next);
-  const item=current?.nextElementSibling||container.lastElementChild;
-  for(const [index,row] of [...container.querySelectorAll('[data-tradelink-line-item]')].entries()){
-   const label=row.querySelector('.tl-ref-item-index');
-   if(label)label.textContent=String(index+1);
-  }
-  captureTradeLinkDraftFields({target:item?.querySelector('[name="lineDescription"]')});
-  item?.querySelector('[name="lineDescription"]')?.focus({preventScroll:true});
+  captureTradeLinkDraftFields({target:current?.querySelector('[name="lineDescription"]')||button});
+  const lines=snapshotTradeLinkDraftLineItems(form);
+  const currentId=current?.querySelector('[name="lineId"]')?.value||'';
+  const currentIndex=currentId?lines.findIndex(line=>line.id===currentId):-1;
+  const kind=name==='tradelink-draft-add-note'?'note':'item';
+  const next={
+   id:crypto.randomUUID(),kind,description:'',
+   quantity:kind==='note'?'':'1',unitPrice:'',unit:'',serialNumber:''
+  };
+  lines.splice(currentIndex>=0?currentIndex+1:lines.length,0,next);
+  state.tradeLinkDraft={...state.tradeLinkDraft,lineDrafts:lines,unsavedChanges:true};
+  captureTradeLinkRecovery(state.tradeLinkDraft.formValues||{},lines);
+  render();
+  const addedRow=[...root.querySelectorAll('[data-tradelink-line-item]')]
+   .find(row=>row.querySelector('[name="lineId"]')?.value===next.id);
+  addedRow?.querySelector('[name="lineDescription"]')?.focus({preventScroll:true});
   break;
  }
  case 'tradelink-draft-move-line':{
@@ -10887,20 +10891,23 @@ async function action(name,button){
     state.tradeLinkDraft.pendingCreateId)break;
   const form=root.querySelector('[data-tradelink-draft-form]');
   const item=button.closest('[data-tradelink-line-item]');
-  const container=item?.parentElement;
-  if(!form||!item||!container?.matches('[data-tradelink-draft-line-items]'))break;
+  if(!form||!item)break;
+  const itemId=item.querySelector('[name="lineId"]')?.value||'';
   const direction=button.dataset.direction;
-  const neighbor=direction==='up'?item.previousElementSibling:
-   direction==='down'?item.nextElementSibling:null;
-  if(!neighbor?.matches('[data-tradelink-line-item]'))break;
-  if(direction==='up')container.insertBefore(item,neighbor);
-  else container.insertBefore(neighbor,item);
-  for(const [index,row] of [...container.querySelectorAll('[data-tradelink-line-item]')].entries()){
-   const label=row.querySelector('.tl-ref-item-index');
-   if(label)label.textContent=String(index+1);
-  }
   captureTradeLinkDraftFields({target:item.querySelector('[name="lineDescription"]')});
-  button.focus({preventScroll:true});
+  const lines=snapshotTradeLinkDraftLineItems(form);
+  const index=lines.findIndex(line=>line.id===itemId);
+  const targetIndex=direction==='up'?index-1:direction==='down'?index+1:-1;
+  if(index<0||targetIndex<0||targetIndex>=lines.length)break;
+  const [moved]=lines.splice(index,1);
+  lines.splice(targetIndex,0,moved);
+  state.tradeLinkDraft={...state.tradeLinkDraft,lineDrafts:lines,unsavedChanges:true};
+  captureTradeLinkRecovery(state.tradeLinkDraft.formValues||{},lines);
+  render();
+  const movedRow=[...root.querySelectorAll('[data-tradelink-line-item]')]
+   .find(row=>row.querySelector('[name="lineId"]')?.value===itemId);
+  movedRow?.querySelector('[data-action="tradelink-draft-move-line"][data-direction="'+direction+'"]')
+   ?.focus({preventScroll:true});
   break;
  }
  case 'tradelink-draft-remove-line':{
@@ -10908,23 +10915,29 @@ async function action(name,button){
     state.tradeLinkDraft.pendingCreateId)break;
   const form=root.querySelector('[data-tradelink-draft-form]');
   const item=button.closest('[data-tradelink-line-item]');
-  const container=item?.parentElement;
-  if(!form||!item||!container?.matches('[data-tradelink-draft-line-items]'))break;
-  const rows=[...container.querySelectorAll('[data-tradelink-line-item]')];
-  if(rows.length>1)item.remove();
+  if(!form||!item)break;
+  const itemId=item.querySelector('[name="lineId"]')?.value||'';
+  captureTradeLinkDraftFields({target:item.querySelector('[name="lineDescription"]')});
+  const lines=snapshotTradeLinkDraftLineItems(form);
+  const index=lines.findIndex(line=>line.id===itemId);
+  if(index<0)break;
+  if(lines.length>1)lines.splice(index,1);
   else{
    const module=form.querySelector('[name="documentType"]')?.value||'quotation';
-   const currency=form.querySelector('[name="currency"]')?.value||'PHP';
-   item.insertAdjacentHTML('afterend',renderTradeLinkDraftLineItem({},module,currency,0));
-   item.remove();
+   lines.splice(0,1,{
+    id:crypto.randomUUID(),kind:'item',description:'',
+    quantity:'1',unitPrice:'',unit:'',serialNumber:''
+   });
+   if(!['esi','packing','delivery','quotation','po'].includes(module))break;
   }
-  for(const [index,row] of [...container.querySelectorAll('[data-tradelink-line-item]')].entries()){
-   const label=row.querySelector('.tl-ref-item-index');
-   if(label)label.textContent=String(index+1);
-  }
-  const remaining=container.querySelector('[name="lineDescription"]');
-  if(remaining)captureTradeLinkDraftFields({target:remaining});
-  remaining?.focus({preventScroll:true});
+  state.tradeLinkDraft={...state.tradeLinkDraft,lineDrafts:lines,unsavedChanges:true};
+  captureTradeLinkRecovery(state.tradeLinkDraft.formValues||{},lines);
+  render();
+  const nextIndex=Math.min(index,lines.length-1);
+  const remainingId=lines[nextIndex]?.id;
+  const remainingRow=[...root.querySelectorAll('[data-tradelink-line-item]')]
+   .find(row=>row.querySelector('[name="lineId"]')?.value===remainingId);
+  remainingRow?.querySelector('[name="lineDescription"]')?.focus({preventScroll:true});
   break;
  }
  case 'tradelink-recovery-resume':
