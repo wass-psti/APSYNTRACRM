@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TradeLink React host acceptance</title>
+</head>
+<body>
+  <div id="tradelink-react-host" data-tl-react-host></div>
+  <script type="module">
+    import { createTradeLinkReactSync } from "../../tradelink-react-host.js";
+
+    const container = document.querySelector("#tradelink-react-host");
+    const sync = createTradeLinkReactSync();
+
+    function markup({
+      documentType = "quotation",
+      clientName = "Client A",
+      status = "Initial preview",
+      includeUnsafeMarkup = false
+    } = {}) {
+      return `
+        <div class="aps-tradelink-app tl-reference-portal">
+          <header class="tl-reference-topbar">
+            <a class="tl-reference-brand" href="#/tradelink/drafts">TradeLink</a>
+            <nav class="tl-reference-portal-links">
+              <a data-tl-tab="documents" href="#/tradelink/documents">All Documents</a>
+            </nav>
+          </header>
+          <section class="tl-draft-panel tl-reference-editor">
+            <div class="tl-reference-editor-content">
+              <form data-tradelink-draft-form novalidate>
+                <div class="tl-reference-sr-only">
+                  <select name="documentType">
+                    <option value="${documentType}" selected>${documentType}</option>
+                  </select>
+                </div>
+                <section id="tl-section-document" class="tl-reference-form-section tl-reference-document-info">
+                  <h4>Document Information</h4>
+                  <div class="tl-reference-document-grid">
+                    <label class="tl-draft-field">
+                      <span>Document number</span>
+                      <input name="documentNumber" value="Q-TEST-01">
+                    </label>
+                    <label class="tl-draft-field">
+                      <span>Document date</span>
+                      <input name="date" type="date" value="2026-12-10">
+                    </label>
+                  </div>
+                </section>
+                <section id="tl-section-client" class="tl-reference-form-section tl-reference-client">
+                  <h4>Client Information</h4>
+                  <div class="tl-draft-form-grid">
+                    <label class="tl-draft-field">
+                      <span>Client Name</span>
+                      <input id="customer-name" name="customerName" value="${clientName}">
+                    </label>
+                    <label class="tl-draft-field">
+                      <span>Contact Person</span>
+                      <input name="customerContact" value="Contact A">
+                    </label>
+                  </div>
+                </section>
+                <fieldset id="tl-section-items" class="tl-draft-lines tl-reference-items">
+                  <legend>Items</legend>
+                  <div data-tradelink-draft-line-items>
+                    <div class="tl-reference-line-item" data-tradelink-line-item>
+                      <label class="tl-draft-field">
+                        <span>Item description</span>
+                        <textarea name="lineDescription">Test item</textarea>
+                      </label>
+                      <input type="hidden" name="lineKind" value="item">
+                      <input type="hidden" name="lineId" value="line-test-1">
+                      <button type="button" data-action="tradelink-draft-move-line" data-direction="up">Move up</button>
+                    </div>
+                  </div>
+                </fieldset>
+                <section id="tl-section-totals" class="tl-draft-finance tl-reference-totals">
+                  <h4>Document Totals</h4>
+                  <output data-tradelink-draft-amount="total">100.00</output>
+                </section>
+                <section id="tl-section-notes" class="tl-reference-form-section tl-reference-terms">
+                  <h4>Additional Notes</h4>
+                  <textarea name="remarks">Test note</textarea>
+                </section>
+                <details id="tl-section-terms" class="tl-reference-official-terms">
+                  <summary>Terms and Conditions</summary>
+                  <textarea name="terms">Test terms</textarea>
+                </details>
+                <section id="tl-section-approval" class="tl-reference-approval">
+                  <h4>Verification and Approval</h4>
+                  <div class="tl-reference-approval-stage">Assigned reviewer</div>
+                </section>
+                <div class="tl-draft-actions">
+                  <button type="button" data-action="tradelink-draft-submit"
+                    onclick="window.__tlUnsafe = true">Save Changes</button>
+                </div>
+                <p data-tradelink-draft-preview-status role="status">${status}</p>
+              </form>
+            </div>
+          </section>
+          ${includeUnsafeMarkup
+            ? '<script data-test-injected>window.__tlUnsafe = true<\/script><a id="unsafe-link" href="javascript:window.__tlUnsafe=true">Unsafe</a>'
+            : ''}
+        </div>
+      `;
+    }
+
+    window.__tlSync = sync;
+    window.__tlBuildMarkup = markup;
+    window.__tlUnsafe = false;
+    window.__tlActionCount = 0;
+    container.addEventListener("click", event => {
+      if (event.target.closest('[data-action="tradelink-draft-submit"]')) {
+        window.__tlActionCount += 1;
+      }
+    });
+
+    window.__tlReady = null;
+    window.__tlError = "";
+    void sync({
+      container,
+      html: markup({ includeUnsafeMarkup: true }),
+      screen: "drafts:document-1:1",
+      userId: "test-user",
+      workspaceId: "test-workspace"
+    }).then(ready => {
+      window.__tlReady = ready;
+      if (!ready) window.__tlError = "TradeLink React host returned false.";
+    }).catch(error => {
+      window.__tlError = error.message;
+      window.__tlReady = false;
+    });
+  </script>
+</body>
+</html>
