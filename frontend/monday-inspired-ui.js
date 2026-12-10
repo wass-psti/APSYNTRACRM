@@ -159,7 +159,6 @@ function updateNotificationBadge(snapshot) {
         badge.setAttribute('aria-hidden', 'true');
         button.append(badge);
       }
-      const actionOnly = !unread && pending > 0;
       badge.textContent = unread || '!';
     }
     button.setAttribute('aria-label', label);
