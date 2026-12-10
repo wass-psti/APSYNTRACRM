@@ -847,6 +847,7 @@ console.log("INTRACOM_M10_IDEMPOTENCY_AND_CROSS_SESSION_CONCURRENCY_PASS");
 // Exercise the actual operational renderer with real signed RPC responses, in
 // separate browser contexts. Tokens remain server-side in this test-only proxy.
 const actors = { sales, eng, readonly: readOnly };
+const notificationListRequests = [];
 let interruptedRequest = null,
   replayedRequest = false,
   browserThreadId = null;
@@ -976,6 +977,17 @@ await hostSync({container:document.querySelector("#host"),auth,api,userId:auth.u
       let body = "";
       for await (const chunk of req) body += chunk;
       const args = JSON.parse(body);
+      const isNotificationList =
+        match[2] === "intracom_list_v1" &&
+        args.p_filter?.notificationInbox === true;
+      if (isNotificationList) {
+        notificationListRequests.push({
+          actor: match[1],
+          phase: "start",
+          kind: args.p_filter.notificationKind || "all",
+          at: Date.now(),
+        });
+      }
       if (
         match[1] === "sales" &&
         match[2] === "intracom_receipt_v1" &&
@@ -1042,6 +1054,17 @@ await hostSync({container:document.querySelector("#host"),auth,api,userId:auth.u
         body: args,
         token: actors[match[1]].token,
       });
+      if (isNotificationList) {
+        notificationListRequests.push({
+          actor: match[1],
+          phase: "finish",
+          kind: args.p_filter.notificationKind || "all",
+          status: result.status,
+          unreadCount: result.data?.unreadCount ?? null,
+          hasNotifications: Array.isArray(result.data?.notifications),
+          at: Date.now(),
+        });
+      }
       if (
         match[1] === "sales" &&
         match[2] === "intracom_submit_v1" &&
@@ -2503,11 +2526,15 @@ try {
       return Number(badge?.textContent || 0) === expected;
     }, unreadBefore + 1);
   } catch (error) {
-    const pageState = await q.evaluate(() => ({
+    const pageState = await q.evaluate(({ userId, threadId }) => ({
       badge: document.querySelector(".ic-portal__nav-count")?.textContent || null,
-      realtimeEvents: window.__intracomRealtimeEvents || [],
+      notice: document.querySelector(".ic-portal__notice")?.textContent || null,
+      handlerPresent: window.__intracomRealtimeHandlers?.has(userId) === true,
+      eventsForThread: (window.__intracomRealtimeEvents || []).filter(
+        (event) => event.thread_id === threadId,
+      ),
       reconnects: window.__intracomRealtimeReconnects || 0,
-    }));
+    }), { userId: eng.id, threadId: exactThread.threadId });
     console.log(
       "INTRACOM_06A2_LIVE_NOTIFICATION_BADGE_DIAGNOSTIC",
       JSON.stringify({
@@ -2515,6 +2542,9 @@ try {
         serverUnreadAfter,
         exactMentionUnread: exactMention.isUnread,
         pageState,
+        notificationListRequests: notificationListRequests.filter(
+          (entry) => entry.actor === "eng",
+        ),
       }),
     );
     throw error;
