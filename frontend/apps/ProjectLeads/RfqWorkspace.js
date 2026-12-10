@@ -101,21 +101,36 @@ function RfqEditor({repository,record,onSaved,onCancel}){
   h("div",{className:"pl-controls"},h("button",{type:"submit",className:"pl-add-lead",disabled:busy||uncertain||!page||!supplierValid||!lineIds.length||lineIds.length>200},record?"Save RFQ draft":"Create RFQs"),button("Close RFQ editor",onCancel,busy)));
 }
 
-function RfqDetail({record,repository,actor,busy,onEdit,onReply,onPreview,onDocument,onWrite,onBack,onRefresh}){
+function RfqFinalizeAction({record,repository,busy,onFinalize}){
+ const [capability,setCapability]=useState(null);
+ useEffect(()=>{
+  let active=true;setCapability(null);
+  repository.rfqFinalizeAvailable(record).then(value=>{if(active)setCapability(value);}).catch(()=>{if(active)setCapability(false);});
+  return()=>{active=false;};
+ },[repository,record.id,record.version]);
+ if(!capability)return null;
+ const priced=record.lines.filter(line=>line.quotedPrice!==null&&line.quotedCurrencyCode).length;
+ return h("div",{className:"pl-controls"},
+  h("span",null,priced+" of "+record.lines.length+" quotation lines priced. Partial responses are allowed."),
+  button("Finalize supplier response",()=>{if(window.confirm("Finalize this supplier response? Quotation lines will be retained; BOQ prices will not change."))onFinalize();},busy||priced===0));
+}
+function RfqDetail({record,repository,actor,busy,onEdit,onReply,onPreview,onDocument,onWrite,onFinalize,onBack,onRefresh}){
  return h("section",{className:"pl-detail-panel pl-rfq-panel","aria-label":"RFQ detail"},
   h("h3",null,record.rfqNo),h("p",null,record.status+" · Revision "+record.version+(record.overdue?" · Overdue":"")),
   h("p",null,record.lead.name+" · "+record.supplier.name),h("p",null,"Reply due: "+display(record.replyDueDate)+" · Currency: "+display(record.currencyRequestedCode)),
   h("p",null,display(record.notes)),
+  record.replyReceivedAt?h("p",null,"Reply received: "+record.replyReceivedAt):null,
   h(Table,{name:"RFQ source items",columns:["Description","Quantity","Unit","Note","Source revision"],rows:record.lines.map(line=>({id:line.id,cells:[line.description,line.quantity,line.unit,line.note,record.sourceVersions[line.boqLineId]]}))}),
   h("h4",null,"Supplier quotation"),
   h(Table,{name:"Supplier quotation lines",columns:["Description","Quoted unit price","Currency","Lead time (days)","Supplier note","Revision"],rows:record.lines.map(line=>({id:line.id,cells:[line.description,line.quotedPrice,line.quotedCurrencyCode,line.quotedLeadTimeDays,line.supplierNote,line.version]}))}),
   h(RfqReplyHistory,{record}),
   h(RfqQuotationDocuments,{transport:repository.documents,record,actor}),
   h("h4",null,"Lifecycle history"),
-  h(Table,{name:"RFQ history",columns:["Event","Date"],rows:record.history.map(event=>({id:event.id,cells:[({"rfq.draft.saved":"Draft saved","rfq.sent.manual":"Manually issued","rfq.cancelled":"Cancelled","rfq.reply.saved":"Supplier reply saved"})[event.action]??event.action,event.createdAt]}))}),
+  h(Table,{name:"RFQ history",columns:["Event","Date"],rows:record.history.map(event=>({id:event.id,cells:[({"rfq.draft.saved":"Draft saved","rfq.sent.manual":"Manually issued","rfq.cancelled":"Cancelled","rfq.reply.saved":"Supplier reply saved","rfq.replied":"Supplier response finalized"})[event.action]??event.action,event.createdAt]}))}),
   h("div",{className:"pl-controls"},
    record.status==="DRAFT"?button("Edit RFQ draft",onEdit,busy):null,
    record.status==="SENT"?h(RfqReplyAction,{record,repository,busy,onReply,onPreview}):null,
+   record.status==="SENT"?h(RfqFinalizeAction,{key:record.id+":"+record.version,record,repository,busy,onFinalize}):null,
    record.status==="DRAFT"?button("Mark manually issued",()=>onWrite("issue"),busy||!record.replyDueDate):null,
    ["DRAFT","SENT","REPLIED"].includes(record.status)?button("Cancel RFQ",()=>{if(window.confirm("Cancel this RFQ? Its history will be retained."))onWrite("cancel");},busy):null,
    button("Preview RFQ request document",onDocument,busy),
@@ -136,6 +151,20 @@ export function RfqWorkspace({repository}){
  function lifecycle(operation){
   return run(()=>repository.writeRfq(operation,{id:record.id,leadId:record.leadId,version:record.version}),result=>{setRecord(result.records[0]);setNotice(operation==="issue"?"Manual issuance recorded. No email was sent.":"RFQ cancelled.");});
  }
+ function finalize(){
+  const snapshot=record;
+  return run(async()=>{
+   try{return await repository.finalizeRfq(snapshot);}
+   catch(error){
+    // Never retry a possibly committed finalization. Read signed current state instead.
+    const fresh=await repository.rfqs({id:snapshot.id,leadId:snapshot.leadId});
+    return {...fresh,unconfirmed:true,reason:error.message};
+   }
+  },result=>{
+   setRecord(result.record);
+   setNotice(result.unconfirmed?"Finalization response not confirmed. Current RFQ state: "+result.record.status+". "+result.reason:"Supplier response finalized.");
+  });
+ }
  useEffect(()=>{mounted.current=true;void load();return()=>{mounted.current=false;};},[repository]);
  function saved(result){
   setEditor(null);setRecord(result.records.length===1?result.records[0]:null);setNotice(result.records.length+" RFQ draft(s) saved.");
@@ -148,7 +177,7 @@ export function RfqWorkspace({repository}){
   editor?.preview?h(RfqImportPreview,{key:editor.record.id+":"+editor.record.version,repository,record:editor.record,onClose:()=>open(record.id)}):
   editor?.reply?h(RfqReplyEditor,{key:editor.record.id+":"+editor.record.version,repository,record:editor.record,onSaved:result=>{setEditor(null);setRecord(result.record);setNotice("Supplier reply saved.");},onCancel:()=>{setEditor(null);open(record.id);}}):
   editor?h(RfqEditor,{key:editor.record?.id??"new",repository,record:editor.record,onSaved:saved,onCancel:()=>{setEditor(null);if(record)open(record.id);else load();}}):
-   record?h(RfqDetail,{record,repository,actor:data?.actor,busy,onEdit:()=>setEditor({record}),onReply:()=>{setNotice("");setEditor({record,reply:true});},onPreview:()=>{setNotice("");setEditor({record,preview:true});},onDocument:()=>{setNotice("");setEditor({record,document:true});},onWrite:lifecycle,onBack:()=>load(),onRefresh:()=>open(record.id)}):
+   record?h(RfqDetail,{record,repository,actor:data?.actor,busy,onEdit:()=>setEditor({record}),onReply:()=>{setNotice("");setEditor({record,reply:true});},onPreview:()=>{setNotice("");setEditor({record,preview:true});},onDocument:()=>{setNotice("");setEditor({record,document:true});},onWrite:lifecycle,onFinalize:finalize,onBack:()=>load(),onRefresh:()=>open(record.id)}):
    h("div",null,h("div",{className:"pl-controls"},button("New RFQ",()=>{setNotice("");setEditor({record:null});},busy||!data),button("Refresh RFQs",()=>load(data?.offset??0),busy)),
     busy?h("p",{role:"status"},"Loading RFQs…"):null,
     data?h("div",null,h("p",null,data.count+" RFQs"),h(Table,{name:"RFQ registry",columns:["RFQ","Lead","Supplier","Status","Reply due","Items"],rows:data.items.map(row=>({id:row.id,cells:[button(row.rfqNo,()=>open(row.id),busy),row.lead.name,row.supplier.name,row.status+(row.overdue?" · Overdue":""),row.replyDueDate,row.lineCount]}))}),
