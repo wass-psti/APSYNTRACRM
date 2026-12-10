@@ -357,14 +357,14 @@ BEGIN
   RAISE EXCEPTION 'Asia/Manila inclusive date range returned unexpected rows: %',result;
  END IF;
  IF NOT EXISTS(
-  SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') row
-  WHERE row->>'documentNumber'='Q-OPT-002'
+  SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') AS entries(value)
+  WHERE value->>'documentNumber'='Q-OPT-002'
  ) OR NOT EXISTS(
-  SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') row
-  WHERE row->>'documentNumber'='Q-OPT-003'
+  SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') AS entries(value)
+  WHERE value->>'documentNumber'='Q-OPT-003'
  ) OR EXISTS(
-  SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') row
-  WHERE row->>'documentNumber' IN ('Q-OPT-001','Q-OPT-004')
+  SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') AS entries(value)
+  WHERE value->>'documentNumber' IN ('Q-OPT-001','Q-OPT-004')
  ) THEN
   RAISE EXCEPTION 'Asia/Manila midnight boundaries were not inclusive/exclusive as expected: %',result;
  END IF;
@@ -410,9 +410,9 @@ BEGIN
   OR result->'rows'->0->>'documentNumber'<>'Q-OPT-001'
   OR result->'rows'->49->>'documentNumber'<>'Q-OPT-050'
   OR EXISTS(
-   SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') row
-   WHERE coalesce((row->>'createdByActor')::boolean,false)
-    OR row->>'assignedStage' IS NOT NULL
+   SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') AS entries(value)
+   WHERE coalesce((value->>'createdByActor')::boolean,false)
+    OR value->>'assignedStage' IS NOT NULL
   ) THEN
   RAISE EXCEPTION 'Non-manager shared repository page did not return the full workspace document set: %',result;
  END IF;
@@ -450,12 +450,12 @@ DECLARE
 BEGIN
  result:=public.tl03_documents_query(
   board,'','all','all','active','all',
-  NULL,NULL,'documentNumber','asc',NULL,50
+  NULL,NULL,'documentNumber','asc',NULL,100
  );
  IF result->>'totalCount'<>'59'
   OR EXISTS(
-   SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') row
-   WHERE row->>'documentNumber'='Q-OPT-060'
+   SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') AS entries(value)
+   WHERE value->>'documentNumber'='Q-OPT-060'
   ) THEN
   RAISE EXCEPTION 'Ordinary shared viewer received a manager-hidden document: %',result;
  END IF;
@@ -464,12 +464,12 @@ BEGIN
  PERFORM set_config('request.jwt.claim.session_id','11111111-1111-4111-8111-111111111111',true);
  result:=public.tl03_documents_query(
   board,'','all','all','active','all',
-  NULL,NULL,'documentNumber','asc',NULL,50
+  NULL,NULL,'documentNumber','asc',NULL,100
  );
  IF result->>'totalCount'<>'60'
   OR NOT EXISTS(
-   SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') row
-   WHERE row->>'documentNumber'='Q-OPT-060'
+   SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') AS entries(value)
+   WHERE value->>'documentNumber'='Q-OPT-060'
   ) THEN
   RAISE EXCEPTION 'Manager hidden-document visibility changed unexpectedly: %',result;
  END IF;
