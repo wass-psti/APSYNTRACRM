@@ -26,6 +26,7 @@ import "../styles.css";
 
 const PAGE_ITEMS = [
   { id: "feed", label: "Discussion Feed", icon: "messages-square" },
+  { id: "notifications", label: "Notifications", icon: "bell" },
   { id: "toolbox", label: "Daily Toolbox", icon: "calendar-days" },
   { id: "departments", label: "Department Workspaces", icon: "building" },
   { id: "new", label: "New Thread", icon: "file-plus" },
@@ -397,6 +398,23 @@ function EventLabel({ kind }) {
   return EVENT_LABELS[kind] || String(kind || "Activity").replaceAll("-", " ");
 }
 
+function notificationTitle(notification) {
+  const titles = {
+    mention: "You were mentioned",
+    assignment: "A discussion was assigned to you",
+    reply: "New reply in a discussion you're following or were quoted in",
+    lifecycle: "Discussion lifecycle update",
+  };
+  return titles[notification.kind] || "INTRACOM update";
+}
+
+function notificationTarget(notification) {
+  if (notification.replyId) return notification.replyId;
+  return notification.eventKind === "create"
+    ? "thread-created"
+    : "event-" + notification.eventVersion;
+}
+
 function Timeline({ detail, people }) {
   const thread = detail.thread;
   const replies = detail.replies || [];
@@ -594,6 +612,10 @@ export function NativePortal({
   const [focusTarget, setFocusTarget] = useState("");
   const [directory, setDirectory] = useState(null);
   const [items, setItems] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [notificationFilter, setNotificationFilter] = useState("all");
+  const [notificationUnreadCount, setNotificationUnreadCount] = useState(0);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [cursor, setCursor] = useState(null);
   const [detail, setDetail] = useState(null);
   const [toolbox, setToolbox] = useState(null);
@@ -745,6 +767,9 @@ export function NativePortal({
         if (cancelled || !active()) return;
         setItems(result.items);
         setCursor(result.nextCursor);
+        const inboxSummary = await repository.loadNotifications({ kind: "all", limit: 1 });
+        if (cancelled || !active()) return;
+        setNotificationUnreadCount(inboxSummary.unreadCount);
         setFilter({ groupOnly: true });
         if (!hadPendingCommands) setNotice("Connected to native CRM data.");
       } catch (error) {
@@ -830,6 +855,19 @@ export function NativePortal({
     setReports(value);
   }
 
+  async function loadNotifications(nextKind = notificationFilter) {
+    setNotificationsLoading(true);
+    try {
+      const value = await repository.loadNotifications({ kind: nextKind, limit: 50 });
+      if (!active()) return;
+      setNotifications(value.notifications);
+      setNotificationUnreadCount(value.unreadCount);
+      setNotificationFilter(nextKind);
+    } finally {
+      if (active()) setNotificationsLoading(false);
+    }
+  }
+
   async function refreshPageData(nextDirectory = directory) {
     if (page === "detail" && detail?.thread?.id) {
       const value = await repository.loadThread(detail.thread.id);
@@ -842,6 +880,8 @@ export function NativePortal({
       await loadList(nextFilter);
     } else if (page === "toolbox") {
       await loadToolboxPage(scope, queue);
+    } else if (page === "notifications") {
+      await loadNotifications(notificationFilter);
     } else if (page === "reports" && nextDirectory?.canReport) {
       await loadReportPage(reportFilter);
     }
@@ -849,6 +889,11 @@ export function NativePortal({
 
   realtimeRefreshRef.current = async (event, isCurrent) => {
     if (!isCurrent() || !active()) return;
+
+    if (page === "notifications") {
+      await loadNotifications(notificationFilter);
+      return;
+    }
 
     if (page === "detail") {
       if (detail?.thread?.id !== event.thread_id) return;
@@ -953,7 +998,7 @@ export function NativePortal({
     return record;
   }
 
-  async function mutate(action, record, threadOverride = null) {
+  async function mutate(action, record, threadOverride = null, options = {}) {
     const thread =
       action === "create" ? null : threadOverride || detail?.thread;
     if (action !== "create" && !thread) {
@@ -1014,11 +1059,15 @@ export function NativePortal({
     const personalMessages = {
       follow: "Following this discussion.",
       unfollow: "Stopped following this discussion.",
-      "mark-read": "Discussion marked as read.",
-      "mark-unread": "Discussion marked as unread.",
+      "mark-read": record.notificationId ? "Notification marked as read." : "Discussion marked as read.",
+      "mark-unread": record.notificationId ? "Notification marked as unread." : "Discussion marked as unread.",
     };
     setNotice(personalMessages[action] || "Saved to CRM.");
     setFormErrors({});
+    if (options.keepPage) {
+      await loadNotifications(notificationFilter);
+      return;
+    }
     setPage("detail");
     setDetail(null);
     setDetailLoading(true);
@@ -1086,6 +1135,8 @@ export function NativePortal({
         await loadList(nextFilter);
       } else if (nextPage === "toolbox") {
         await loadToolboxPage(scope, queue);
+      } else if (nextPage === "notifications") {
+        await loadNotifications("all");
       } else if (nextPage === "departments") {
         setDepartment("");
         setItems([]);
@@ -1245,6 +1296,39 @@ export function NativePortal({
         setFocusTarget(target || "");
         if (value.personalState?.isUnread) {
           await mutate("mark-read", {}, value.thread);
+        }
+      } finally {
+        if (active()) setDetailLoading(false);
+      }
+    });
+  }
+
+  function changeNotificationReadState(notification, read) {
+    if (blockPendingNavigation()) return;
+    void perform(async () => {
+      const value = await repository.loadThread(notification.threadId);
+      if (!active()) return;
+      await mutate(
+        read ? "mark-read" : "mark-unread",
+        { notificationId: notification.id },
+        value.thread,
+        { keepPage: true },
+      );
+    });
+  }
+
+  function openNotification(notification) {
+    if (blockPendingNavigation()) return;
+    void perform(async () => {
+      setDetailLoading(true);
+      try {
+        const value = await repository.loadThread(notification.threadId);
+        if (!active()) return;
+        setDetail(value);
+        setPage("detail");
+        setFocusTarget(notificationTarget(notification));
+        if (notification.isUnread) {
+          await mutate("mark-read", { notificationId: notification.id }, value.thread);
         }
       } finally {
         if (active()) setDetailLoading(false);
@@ -2446,6 +2530,125 @@ export function NativePortal({
     );
   }
 
+  function renderNotifications() {
+    const filters = [
+      { id: "all", label: "All" },
+      { id: "mention", label: "Mentions" },
+      { id: "assignment", label: "Assignments" },
+      { id: "reply", label: "Replies" },
+      { id: "lifecycle", label: "Lifecycle" },
+    ];
+    return h(
+      "div",
+      { className: "ic-page-stack" },
+      h(PageHeader, {
+        eyebrow: "INTRACOM / INBOX",
+        title: "Notification Inbox",
+        description: "Mentions, assignments, replies and discussion lifecycle updates.",
+      }),
+      h(
+        SurfaceCard,
+        {
+          title: "Your notifications",
+          description: notificationUnreadCount + " unread notification(s). Opening an item takes you to its exact discussion activity.",
+        },
+        h(
+          "nav",
+          { className: "ic-ui-section-nav", "aria-label": "Notification filters" },
+          h(
+            "div",
+            { className: "ic-ui-section-nav__list" },
+            filters.map((item) =>
+              h(
+                Button,
+                {
+                  key: item.id,
+                  size: "small",
+                  variant: notificationFilter === item.id ? "primary" : "secondary",
+                  "aria-current": notificationFilter === item.id ? "page" : undefined,
+                  onClick: () => {
+                    if (notificationFilter !== item.id) {
+                      void perform(() => loadNotifications(item.id));
+                    }
+                  },
+                  disabled: busy,
+                },
+                item.label,
+              ),
+            ),
+          ),
+        ),
+        notificationsLoading
+          ? h(LoadingState, { label: "Loading notifications…" })
+          : notifications.length
+            ? h(
+                "div",
+                { className: "ic-notification-list" },
+                notifications.map((item) =>
+                  h(
+                    "article",
+                    {
+                      key: item.id,
+                      className: "ic-notification" + (item.isUnread ? " ic-notification--unread" : ""),
+                      "data-notification-id": item.id,
+                      "data-unread": item.isUnread ? "true" : "false",
+                    },
+                    h(
+                      "div",
+                      { className: "ic-notification__main" },
+                      h(
+                        "div",
+                        { className: "ic-notification__meta" },
+                        h(Badge, { tone: item.isUnread ? "info" : "neutral" }, item.kind),
+                        item.isUnread ? h(Badge, { tone: "warning" }, "Unread") : null,
+                      ),
+                      h("p", { className: "ic-notification__title" }, notificationTitle(item)),
+                      h("p", { className: "ic-notification__copy" }, item.threadReference + " · " + item.threadTitle),
+                      h(
+                        "p",
+                        { className: "ic-notification__copy" },
+                        personName(item.actorId, item.actor, people) + " · " +
+                          (EVENT_LABELS[item.eventKind] || String(item.eventKind).replaceAll("-", " ")),
+                      ),
+                      h(
+                        "time",
+                        { className: "ic-notification__time", dateTime: item.createdAt },
+                        formatDateTime(item.createdAt),
+                      ),
+                    ),
+                    h(
+                      "div",
+                      { className: "ic-notification__actions" },
+                      h(
+                        Button,
+                        { variant: "primary", size: "small", onClick: () => openNotification(item), disabled: busy },
+                        "Open discussion",
+                      ),
+                      h(
+                        Button,
+                        {
+                          variant: "ghost",
+                          size: "small",
+                          onClick: () => changeNotificationReadState(item, item.isUnread),
+                          disabled: busy,
+                        },
+                        item.isUnread ? "Mark read" : "Mark unread",
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            : h(EmptyState, {
+                title: "No notifications",
+                description: "New mentions, assignments, replies and lifecycle updates will appear here.",
+              }),
+        notifications.length
+          ? h("p", { className: "ic-muted-copy" }, "Showing the latest " + notifications.length + " notification(s).")
+          : null,
+      ),
+    );
+  }
+
   function renderReports() {
     if (!directory?.canReport) {
       return h(EmptyState, {
@@ -2584,6 +2787,7 @@ export function NativePortal({
 
   function renderPage() {
     if (page === "feed") return renderFeed();
+    if (page === "notifications") return renderNotifications();
     if (page === "toolbox") return renderToolbox();
     if (page === "departments") return renderDepartments();
     if (page === "new") return renderCreate();
@@ -2679,6 +2883,16 @@ export function NativePortal({
               h(Icon, { name: item.icon, size: 18 }),
             ),
             h("span", { className: "ic-portal__nav-label" }, item.label),
+            item.id === "notifications" && notificationUnreadCount > 0
+              ? h(
+                  "span",
+                  {
+                    className: "ic-portal__nav-count",
+                    "aria-label": notificationUnreadCount + " unread notifications",
+                  },
+                  notificationUnreadCount > 99 ? "99+" : notificationUnreadCount,
+                )
+              : null,
           ),
         ),
       ),
