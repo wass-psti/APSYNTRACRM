@@ -230,7 +230,7 @@ export function fuelTrackV3ApplicationView({
    'FuelTrack+ v3 dashboard is unavailable for this board or session.</section>';
   return Object.freeze({
    available:false,section:view,actorName:String(actorName||'Member'),
-   modeLabel:'FuelTrack+ unavailable',backendBusy:false,backendError:'',
+   modeLabel:'FuelTrack+ unavailable',backendBusy:false,
    preflightBusy:false,preflight:null,tabs:[],contentHtml,
    fallbackHtml:contentHtml
   });
