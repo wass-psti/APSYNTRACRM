@@ -185,6 +185,7 @@ try{
   await pb.setViewportSize({width:390,height:844});
   await noCalls(pb);
   if(process.env.CP_CHATROOM_MENTIONS==="1"){
+    await pb.setViewportSize({width:1440,height:900});
     const c=await signup();
     const group=await pa.evaluate(({workspaceId,b,c})=>window.qa.api.rpc("chatroom_create_group_v1",{p_workspace_id:workspaceId,p_title:"Disposable mention group",p_participant_ids:[b,c]}),{workspaceId,b:b.userId,c:c.userId});
     await pa.locator(".chatroom-conversation-row").filter({hasText:"Disposable mention group"}).click();
