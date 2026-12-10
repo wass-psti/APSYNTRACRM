@@ -228,30 +228,31 @@ test('TradeLink shared visibility, Philippine Time and React modules are deliver
  assert.ok(application.includes('tradelink-draft-workspace.js?v='+chain));
 });
 
-test('CP-TL-USE-TIME-01 removes creator/reviewer row partition but preserves shared workspace and hidden-document predicates',()=>{
+
+test('CP-TL-USE-TIME-01 removes only the obsolete row partition and preserves the existing function configuration',()=>{
  const migration=readFileSync(new URL(
   '../../supabase/migrations/20261210041500_cp_tl_use_time_01_shared_visibility_timezone.sql',
   import.meta.url),'utf8');
- assert.match(migration,/private\\.tl03_can_view_documents\\(p_board_id\\)/);
- assert.match(migration,/d\\.workspace_id=v_workspace/);
- assert.match(migration,/d\\.deleted_at IS NULL/);
- assert.match(migration,/AND \\(v_can_manage OR d\\.hidden_at IS NULL\\)/);
- assert.match(migration,/Asia\\/Manila/);
- assert.match(migration,/v_can_create/);
+ assert.match(migration,/private\.tl03_can_view_documents\(p_board_id\)/);
+ assert.match(migration,/pg_catalog\.pg_get_functiondef/);
  assert.match(migration,/v_scope_clause/);
+ assert.match(migration,/v_can_create/);
+ assert.match(migration,/Asia\/Manila/);
+ assert.match(migration,/v_private_config_after\s*=\s*v_private_config/);
+ assert.match(migration,/EXECUTE v_definition/);
  assert.doesNotMatch(migration,/GRANT |REVOKE |CREATE POLICY|DROP POLICY|ALTER ROLE|CREATE ROLE/);
  assert.doesNotMatch(migration,/gradient descent|backpropagation|fine.?tun|training loop/i);
 });
 
 test('global search and deep links use the shared repository instead of assigned-only fallback',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- const adapter=app.match(/const tradeLinkNativeSearchAdapter=createNativeSearchAdapter\\(\\{[\\s\\S]*?\\n\\};/);
+ const adapter=app.match(/const tradeLinkNativeSearchAdapter=createNativeSearchAdapter\(\{[\s\S]*?\n\};/);
  assert.ok(adapter);
- assert.match(adapter[0],/tradeLinkDraftWorkspace\\.searchPage/);
+ assert.match(adapter[0],/tradeLinkDraftWorkspace\.searchPage/);
  assert.doesNotMatch(adapter[0],/assignedDocuments/);
- assert.match(app,/if\\(!state\\.tradeLinkDraft\\.rows\\.some\\(row=>row\\.documentId===selectedDocument\\)\\)/);
- assert.doesNotMatch(app,/record\\.created_by!==auth\\.userId/);
- assert.match(app,/await openTradeLinkDocument\\(selectedDocument\\)/);
+ assert.match(app,/if\(!state\.tradeLinkDraft\.rows\.some\(row=>row\.documentId===selectedDocument\)\)/);
+ assert.doesNotMatch(app,/record\.created_by!==auth\.userId/);
+ assert.match(app,/await openTradeLinkDocument\(selectedDocument\)/);
  assert.match(app,/tradeLinkDateRangePreset/);
  assert.match(app,/syncTradeLinkReactHost/);
 });
@@ -259,7 +260,7 @@ test('global search and deep links use the shared repository instead of assigned
 test('existing TradeLink Realtime broadcasts continue to refresh the shared document repository',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/tab==='tradelink'&&boardId===TRADELINK_BOARD_ID/);
- assert.match(app,/await loadTradeLinkDrafts\\(serial\\)/);
+ assert.match(app,/await loadTradeLinkDrafts\(serial\)/);
  const host=readFileSync(new URL('../tradelink-react-host.js',import.meta.url),'utf8');
  assert.doesNotMatch(host,/setInterval|setTimeout/);
 });
@@ -271,8 +272,8 @@ test('TradeLink revision history uses the React host with a working static fallb
  assert.match(draft,/data-tradelink-react-approval-host/);
  assert.match(draft,/data-tradelink-react-root hidden/);
  assert.match(draft,/data-tradelink-react-fallback/);
- assert.match(host,/mounted\\?\\.update/);
- assert.match(host,/mounted\\?\\.dispose/);
+ assert.match(host,/mounted\?\.update/);
+ assert.match(host,/mounted\?\.dispose/);
  assert.match(component,/TradeLinkApprovalStatus/);
  assert.match(component,/Primary review/);
  assert.match(component,/Secondary review/);
