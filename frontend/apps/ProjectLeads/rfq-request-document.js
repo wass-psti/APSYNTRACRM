@@ -48,7 +48,10 @@ export function buildRfqRequestDefinition(request){
 }
 // Reuse the existing bundled PDF engine. No new dependency or external service.
 export async function createRfqRequestPdf(request){
- const {default:pdfMake}=await import("../../vendor/frt-pdf-engine.js");
+ // Source modules and the generated host are one directory level apart.
+ const directory=new URL(".",import.meta.url);
+ const engine=new URL(directory.pathname.endsWith("/generated/")?"../../../vendor/frt-pdf-engine.js":"../../vendor/frt-pdf-engine.js",directory);
+ const {default:pdfMake}=await import(/* @vite-ignore */ engine.href);
  return pdfMake.createPdf(buildRfqRequestDefinition(request)).getBlob();
 }
 export async function readRfqRequest(repository,record){

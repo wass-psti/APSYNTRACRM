@@ -13,6 +13,8 @@ await build({configFile:false,root,base:"./",logLevel:"warn",
 const bundle=readFileSync(resolve(output,"project-leads-react-host.js"),"utf8");
 assert.match(bundle,/createProjectLeadsHost/);
 assert.match(bundle,/data-pl-react-root/);
+// The shared PDF engine is a separately published asset, loaded only for document output.
+assert.ok(Buffer.byteLength(bundle)<800000,"Project Leads host unexpectedly includes the shared PDF engine");
 assert.match(bundle,/project_leads_set_/);
 assert.doesNotMatch(bundle,/\bprocess\s*\.\s*env\b/);
 assert.doesNotMatch(bundle,/\b(?:from|import)\s*["'](?:react|react-dom|scheduler)(?:\/[^"']*)?["']/);
