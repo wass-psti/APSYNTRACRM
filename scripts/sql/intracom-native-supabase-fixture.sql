@@ -59,3 +59,24 @@ as $$
   where m.user_id=u and m.active
   limit 1
 $$;
+
+-- Disposable equivalent of the existing private chatroom user-topic policy.
+-- This policy exists only inside the isolated Supabase test stack.
+alter table realtime.messages enable row level security;
+grant usage on schema realtime to authenticated;
+grant select on realtime.messages to authenticated;
+
+create or replace function public.intracom_realtime_topic_access(p_topic text)
+returns boolean
+language sql stable security definer set search_path=''
+as $$
+  select p_topic is not distinct from ('chatroom:user:' || auth.uid()::text)
+$$;
+
+drop policy if exists intracom_realtime_receive on realtime.messages;
+create policy intracom_realtime_receive on realtime.messages
+  for select to authenticated
+  using (
+    extension='broadcast'
+    and public.intracom_realtime_topic_access(realtime.topic())
+  );

@@ -5,7 +5,6 @@ import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { createServer as createViteServer } from "vite";
 import { chromium } from "playwright";
-import { PlatformSync } from "../frontend/platform-sync.js";
 import { createIntracomRepository } from "../frontend/apps/Intracom/native-repository.js";
 import { WORK_MANAGEMENT_WORKSPACE_ID as w } from "../frontend/workspace-identity.js";
 const [authPort, restPort, dbName] = process.argv.slice(2);
@@ -161,9 +160,9 @@ function repository(actor) {
   const { auth, api } = signedContext(actor);
   return createIntracomRepository({ auth, workspaceId: w, api });
 }
-// The disposable database records realtime.send rows, then this harness explicitly
-// dispatches them to each signed browser subscription. This verifies the payload
-// and refresh contract; it does not claim to run a live Supabase Realtime WebSocket.
+// The default disposable GoTrue runner records and dispatches realtime.send rows.
+// INTRACOM_REALTIME_LIVE=1 instead uses the isolated Supabase Realtime service and
+// waits for the actual private WebSocket event before accepting the browser update.
 function realtimeMessages(threadId, eventVersion, changeType) {
   assert.match(threadId, /^[a-f0-9-]{36}$/i);
   assert.ok(Number.isSafeInteger(eventVersion) && eventVersion > 0);

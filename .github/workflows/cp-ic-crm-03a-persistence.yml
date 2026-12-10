@@ -170,13 +170,16 @@ jobs:
           import re
           p=Path("supabase/config.toml")
           text=p.read_text()
-          text,count=re.subn(r"(?m)^enable_confirmations\\s*=\\s*true\\s*$","enable_confirmations = false",text)
+          text,count=re.subn(r"(?m)^enable_confirmations\s*=\s*true\s*$","enable_confirmations = false",text)
           if count != 1:
               raise SystemExit("Could not disable disposable Auth confirmations.")
           p.write_text(text)
           PY
           echo "SUPABASE_WORKDIR=$workdir" >> "$GITHUB_ENV"
-          supabase start --exclude functions,studio,mail,analytics,pooler > "$RUNNER_TEMP/intracom-realtime-start.log" 2>&1
+          if ! supabase start --exclude functions,studio,mail,analytics,pooler > "$RUNNER_TEMP/intracom-realtime-start.log" 2>&1; then
+            cat "$RUNNER_TEMP/intracom-realtime-start.log"
+            exit 1
+          fi
           supabase status -o env > "$RUNNER_TEMP/intracom-realtime.env"
           set -a
           source "$RUNNER_TEMP/intracom-realtime.env"
@@ -200,11 +203,13 @@ jobs:
         run: |
           set -euo pipefail
           db="$INTRACOM_DB_CONTAINER"
-          psql="docker exec -i $db psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres"
-          $psql < scripts/sql/intracom-native-supabase-fixture.sql
-          $psql < scripts/sql/intracom-directory-source-fixture.sql
+          run_psql() {
+            docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres
+          }
+          run_psql < scripts/sql/intracom-native-supabase-fixture.sql
+          run_psql < scripts/sql/intracom-directory-source-fixture.sql
           for file in intracom-core-persistence intracom-core-read intracom-signed-rpc intracom-directory-reconciliation intracom-directory-ga-canonical-fix intracom-command-receipt-recovery intracom-follow-read-notification intracom-notification-inbox; do
-            $psql < "supabase/migration-candidates/$file.sql"
+            run_psql < "supabase/migration-candidates/$file.sql"
           done
           docker exec "$db" psql -X -U supabase_admin -d postgres -Atqc "select to_regprocedure('realtime.send(jsonb,text,text,boolean)') is not null" | grep -Fx t
           docker exec "$db" psql -X -U supabase_admin -d postgres -c "NOTIFY pgrst, 'reload schema';"
