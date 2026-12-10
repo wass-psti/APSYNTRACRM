@@ -11,6 +11,7 @@ import {
   fuelTrackV3ApplicationView,
 } from "../frontend/fueltrack-v3-application.js";
 import { fuelTrackRequestsModel } from "../frontend/fueltrack-v3-requests.js";
+import { fuelTrackNewRequestPayload } from "../frontend/fueltrack-v3-new-request.js";
 import { modelFuelTrackSignedRequests as fuelTrackSignedRequestsModel } from "../frontend/fueltrack-v3-signed-views.js";
 
 const root = process.cwd();
@@ -53,6 +54,27 @@ const applicationStyles = readFileSync(
   resolve(root, "frontend/apsyntra-styles.bundle.css"),
 );
 
+function makeUuid(index) {
+  return "00000000-0000-4000-8000-" + String(index).padStart(12, "0");
+}
+
+const boardItems = Array.from({ length: 32 }, (_, index) => ({
+  id: index === 0 ? boardItemId : makeUuid(100 + index),
+  board_id: FUELTRACK_V3_ID,
+  title: "React acceptance fuel request " + String(index + 1).padStart(2, "0"),
+  status: index % 4 === 0
+    ? "Done"
+    : index % 4 === 1
+      ? "Pending"
+      : index % 4 === 2
+        ? "Approved"
+        : "Rejected",
+  archived_at: null,
+  created_at: new Date(Date.now() - index * 60 * 60 * 1000).toISOString(),
+  notes: "Controlled request detail fixture " + String(index + 1),
+}));
+const boardLastItemId = boardItems[boardItems.length - 1].id;
+
 const detail = {
   board: {
     id: FUELTRACK_V3_ID,
@@ -61,15 +83,7 @@ const detail = {
     workspace_id: workspaceId,
     description: "[APSYNTRA:MODULE:fueltrack:v1] React acceptance fixture.",
   },
-  items: [{
-    id: boardItemId,
-    board_id: FUELTRACK_V3_ID,
-    title: "React acceptance fuel request",
-    status: "Done",
-    archived_at: null,
-    created_at: today + "T01:00:00+08:00",
-    notes: "Controlled request detail fixture",
-  }],
+  items: boardItems,
   columns: [
     { id: dateColumnId, name: "Event Date", data_type: "date", system_key: null, visible: true },
     { id: referenceColumnId, name: "Fuel Event Ref", data_type: "text", system_key: null, visible: true },
@@ -77,47 +91,65 @@ const detail = {
     { id: pumpColumnId, name: "Pump Ref", data_type: "text", system_key: null, visible: true },
     { id: reconcileColumnId, name: "Reconcile Status", data_type: "status", system_key: null, visible: true },
   ],
-  values: [
-    { item_id: boardItemId, column_id: dateColumnId, value: today },
-    { item_id: boardItemId, column_id: referenceColumnId, value: "FT-01C-001" },
-    { item_id: boardItemId, column_id: litersColumnId, value: 20 },
-    { item_id: boardItemId, column_id: pumpColumnId, value: "PUMP-01C" },
-    { item_id: boardItemId, column_id: reconcileColumnId, value: "Synchronized" },
-  ],
+  values: boardItems.flatMap((item, index) => [
+    { item_id: item.id, column_id: dateColumnId, value: today },
+    { item_id: item.id, column_id: referenceColumnId, value: "FT-01C-" + String(index + 1).padStart(3, "0") },
+    { item_id: item.id, column_id: litersColumnId, value: 20 + index },
+    { item_id: item.id, column_id: pumpColumnId, value: "PUMP-" + String(index + 1).padStart(2, "0") },
+    { item_id: item.id, column_id: reconcileColumnId, value: "Synchronized" },
+  ]),
 };
 
-const signedRows = [
-  {
-    id: requestId,
-    kind: "vehicle",
-    revision: 1,
-    state: "submitted",
-    requestor_name: "React Requestor",
-    details: {
-      plate: "FT-01C-001",
-      owner: "Vehicle Owner",
-      origin: "Cebu City",
-      destination: "Mandaue",
-      purpose: "Controlled React request acceptance",
-      odometer: 12000,
-      distance: 18.5,
-    },
-    created_at: today + "T01:00:00+08:00",
-  },
-  {
-    id: containerRequestId,
-    kind: "container",
-    revision: 2,
-    state: "approved",
-    requestor_name: "Container Requestor",
-    details: {
-      containerCount: 3,
-      responsiblePerson: "Fuel Attendant",
-      purpose: "Controlled container request acceptance",
-    },
-    created_at: today + "T02:00:00+08:00",
-  },
-];
+const signedRows = Array.from({ length: 30 }, (_, index) => {
+  const kind = index % 2 === 0 ? "vehicle" : "container";
+  const state = index < 12
+    ? "submitted"
+    : index < 20
+      ? "approved"
+      : index < 25
+        ? "refueling_done"
+        : index < 28
+          ? "completed"
+          : "rejected";
+  const details = kind === "vehicle"
+    ? {
+        plate: index === 0 ? "FT-01C-001" : "FT-" + String(index + 1).padStart(3, "0"),
+        owner: "Vehicle Owner",
+        origin: "Cebu City",
+        destination: "Mandaue",
+        purpose: index === 0
+          ? "Controlled React request acceptance"
+          : "Controlled vehicle request " + String(index + 1),
+        odometer: 12000 + index,
+        distance: 18.5,
+      }
+    : {
+        containerCount: index === 1 ? 3 : index + 1,
+        responsiblePerson: "Fuel Attendant",
+        purpose: index === 1
+          ? "Controlled container request acceptance"
+          : "Controlled container request " + String(index + 1),
+      };
+
+  return {
+    id: index === 0
+      ? requestId
+      : index === 1
+        ? containerRequestId
+        : makeUuid(300 + index),
+    kind,
+    revision: index + 1,
+    state,
+    requestor_name: index === 0
+      ? "React Requestor"
+      : index === 1
+        ? "Container Requestor"
+        : "FuelTrack Requestor " + String(index + 1).padStart(2, "0"),
+    details,
+    created_at: new Date(Date.now() - index * 60 * 1000).toISOString(),
+  };
+});
+const oldestRequestId = signedRows[signedRows.length - 1].id;
 
 const snapshot = {
   status: "VERIFIED_READ",
@@ -126,19 +158,19 @@ const snapshot = {
   role: "Admin",
   rows: signedRows,
   summary: {
-    total: 2,
-    submitted: 1,
-    approved: 1,
-    rejected: 0,
-    refuelingDone: 0,
-    completed: 0,
+    total: 30,
+    submitted: 12,
+    approved: 8,
+    rejected: 2,
+    refuelingDone: 5,
+    completed: 3,
     totalAmount: 0,
     totalLiters: 0,
     approvedToday: 0,
     rejectedToday: 0,
     decisionsToday: 0,
-    pendingCount: 1,
-    activeQueue: 1,
+    pendingCount: 12,
+    activeQueue: 20,
     completedToday: 0,
     overdueCount: 0,
   },
@@ -271,6 +303,22 @@ async function mountScreen(screen) {
     const html = "<section>FuelTrack compatibility fallback</section>";
     let activeScreen = { ...nextScreen };
     window.__fuelTrackFilterPatches = [];
+    window.__fuelTrackActionEvents = [];
+    if (!window.__fuelTrackActionListener) {
+      window.__fuelTrackActionListener = (event) => {
+        const target = event.target?.closest?.("[data-action]");
+        if (!target) return;
+        window.__fuelTrackActionEvents.push({
+          action: target.getAttribute("data-action"),
+          status: target.getAttribute("data-status"),
+          id: target.getAttribute("data-id"),
+        });
+      };
+      document.querySelector("#app")?.addEventListener(
+        "click",
+        window.__fuelTrackActionListener,
+      );
+    }
     window.__fuelTrackScreen = activeScreen;
     window.__fuelTrackAuth = auth;
     activeScreen.onRequestFilterChange = (patch) => {
@@ -326,6 +374,20 @@ async function disposeScreen() {
   });
 }
 
+function makeFormProxy(values) {
+  return {
+    querySelector(selector) {
+      if (selector === '[name="ft3-fuel-mode"]:checked') {
+        return values.kind ? { value: values.kind } : null;
+      }
+      const id = selector.startsWith("#") ? selector.slice(1) : "";
+      return Object.prototype.hasOwnProperty.call(values, id)
+        ? { value: values[id] }
+        : null;
+    },
+  };
+}
+
 async function assertResponsive(label) {
   for (const width of [1440, 768, 390, 360]) {
     await page.setViewportSize({ width, height: 900 });
@@ -355,14 +417,14 @@ try {
   assert.match(await page.locator(".ft3-app-body").innerText(), /Request Log/);
   assert.equal(await page.locator(".ft3-request-stat").count(), 4);
   assert.equal(await page.locator(".ft3-request-filter").count(), 6);
-  assert.equal(await page.locator(".ft3-request-row").count(), 1);
-  assert.match(await page.locator(".ft3-request-detail").innerText(), /Controlled request detail fixture/);
+  assert.equal(await page.locator(".ft3-request-row").count(), 25);
+  assert.match(await page.locator(".ft3-request-detail").innerText(), /Controlled request detail fixture 1/);
   assert.equal(await page.locator("#ft3-request-search").count(), 1);
-  await page.locator("#ft3-request-search").fill("FT-01C");
+  await page.locator("#ft3-request-search").fill("FT-01C-001");
   await page.waitForFunction(
-    () => window.__fuelTrackFilterPatches.some((patch) => patch.search === "FT-01C"),
+    () => window.__fuelTrackFilterPatches.some((patch) => patch.search === "FT-01C-001"),
   );
-  assert.equal(await page.locator("#ft3-request-search").inputValue(), "FT-01C");
+  assert.equal(await page.locator("#ft3-request-search").inputValue(), "FT-01C-001");
   assert.equal(await page.locator("#ft3-request-from").count(), 1);
   await page.locator("#ft3-request-from").fill(today);
   await page.waitForFunction(
@@ -372,8 +434,59 @@ try {
   assert.equal(await page.locator("#ft3-request-to").count(), 1);
   assert.equal(await page.locator('[data-action="ft3-request-copy"]').count(), 1);
   assert.equal(await page.locator('[data-action="ft3-request-export"]').count(), 1);
+
+  await page.locator('[data-action="ft3-request-status"][data-status="done"]').click();
+  await page.waitForFunction(
+    () => window.__fuelTrackActionEvents.some((entry) => entry.action === "ft3-request-status"),
+  );
+  const boardDoneFilters = {
+    ...boardFilters,
+    status: "done",
+    search: "",
+    from: "",
+    to: "",
+    expandedId: null,
+  };
+  await mountScreen(makeScreen("requests", false, boardDoneFilters));
+  assert.equal(await page.locator(".ft3-request-row").count(), 8);
+  assert.equal(await page.locator(".ft3-request-filter.is-active").count(), 1);
+  assert.ok(
+    (await page.locator(".ft3-status-pill").allTextContents()).every((value) => value === "Done"),
+  );
+
+  await page.locator('[data-action="ft3-request-sort"]').click();
+  await page.waitForFunction(
+    () => window.__fuelTrackActionEvents.some((entry) => entry.action === "ft3-request-sort"),
+  );
+  const boardOldestFilters = {
+    ...boardFilters,
+    status: "all",
+    sort: "oldest",
+    search: "",
+    from: "",
+    to: "",
+    expandedId: null,
+  };
+  await mountScreen(makeScreen("requests", false, boardOldestFilters));
+  assert.match(await page.locator(".ft3-request-row").first().innerText(), /React acceptance fuel request 32/);
+
+  await page.locator('.ft3-request-expand[data-id="' + boardLastItemId + '"]').click();
+  await page.waitForFunction(
+    () => window.__fuelTrackActionEvents.some((entry) => entry.action === "ft3-request-expand"),
+  );
+  const boardExpandedFilters = { ...boardOldestFilters, expandedId: boardLastItemId };
+  await mountScreen(makeScreen("requests", false, boardExpandedFilters));
+  assert.match(await page.locator(".ft3-request-detail").innerText(), /Controlled request detail fixture 32/);
+
+  await page.locator('[data-action="ft3-request-more"]').click();
+  await page.waitForFunction(
+    () => window.__fuelTrackActionEvents.some((entry) => entry.action === "ft3-request-more"),
+  );
+  await mountScreen(makeScreen("requests", false, { ...boardExpandedFilters, limit: 50 }));
+  assert.equal(await page.locator(".ft3-request-row").count(), 32);
+  assert.equal(await page.locator('[data-action="ft3-request-more"]').count(), 0);
   await assertResponsive("Board-only request registry");
-  checks += 10;
+  checks += 16;
   await disposeScreen();
 
   await mountScreen(signedRequests);
@@ -381,17 +494,64 @@ try {
   assert.match(await page.locator(".ft3-app-body").innerText(), /React Requestor/);
   assert.equal(await page.locator(".ft3-request-stat").count(), 6);
   assert.equal(await page.locator(".ft3-request-filter").count(), 6);
-  assert.equal(await page.locator(".ft3-request-row").count(), 2);
+  assert.equal(await page.locator(".ft3-request-row").count(), 25);
   assert.match(await page.locator(".ft3-request-detail").innerText(), /Cebu City/);
   assert.equal(await page.locator("#ft3-signed-request-search").count(), 1);
+  assert.equal(await page.locator('[data-action="ft3-signed-request-more"]').count(), 1);
   await page.locator("#ft3-signed-request-search").fill("React Requestor");
   await page.waitForFunction(
     () => window.__fuelTrackFilterPatches.some((patch) => patch.search === "React Requestor"),
   );
   assert.equal(await page.locator("#ft3-signed-request-search").inputValue(), "React Requestor");
+
+  await page.locator('[data-action="ft3-signed-request-status"][data-status="submitted"]').click();
+  await page.waitForFunction(
+    () => window.__fuelTrackActionEvents.some((entry) => entry.action === "ft3-signed-request-status"),
+  );
+  const signedSubmittedFilters = {
+    ...signedFilters,
+    status: "submitted",
+    search: "",
+    expandedId: null,
+  };
+  await mountScreen(makeScreen("requests", true, signedSubmittedFilters));
+  assert.equal(await page.locator(".ft3-request-row").count(), 12);
+  assert.ok(
+    (await page.locator(".ft3-signed-status-submitted").allTextContents())
+      .every((value) => value === "Pending Approval"),
+  );
+
+  await page.locator('[data-action="ft3-signed-request-sort"]').click();
+  await page.waitForFunction(
+    () => window.__fuelTrackActionEvents.some((entry) => entry.action === "ft3-signed-request-sort"),
+  );
+  const signedOldestFilters = {
+    ...signedFilters,
+    status: "all",
+    sort: "oldest",
+    search: "",
+    expandedId: null,
+  };
+  await mountScreen(makeScreen("requests", true, signedOldestFilters));
+  assert.match(await page.locator(".ft3-request-row").first().innerText(), /FuelTrack Requestor 30/);
+
+  await page.locator('.ft3-request-view[data-id="' + oldestRequestId + '"]').click();
+  await page.waitForFunction(
+    () => window.__fuelTrackActionEvents.some((entry) => entry.action === "ft3-signed-request-expand"),
+  );
+  const signedExpandedFilters = { ...signedOldestFilters, expandedId: oldestRequestId };
+  await mountScreen(makeScreen("requests", true, signedExpandedFilters));
+  assert.match(await page.locator(".ft3-request-detail").innerText(), /Fuel Attendant/);
+
+  await page.locator('[data-action="ft3-signed-request-more"]').click();
+  await page.waitForFunction(
+    () => window.__fuelTrackActionEvents.some((entry) => entry.action === "ft3-signed-request-more"),
+  );
+  await mountScreen(makeScreen("requests", true, { ...signedExpandedFilters, limit: 50 }));
+  assert.equal(await page.locator(".ft3-request-row").count(), 30);
   assert.equal(await page.locator('[data-action="ft3-signed-request-more"]').count(), 0);
   await assertResponsive("Signed request registry");
-  checks += 8;
+  checks += 18;
   await disposeScreen();
 
   await mountScreen(signedNewRequest);
@@ -406,17 +566,39 @@ try {
   assert.equal(await page.locator("#ft3-plate").isVisible(), true);
   assert.equal(await page.locator("#ft3-quantity").isVisible(), false);
   await page.locator("#ft3-plate").selectOption({ index: 1 });
+  await page.locator("#ft3-owner").selectOption({ index: 1 });
   const selectedPlate = await page.locator("#ft3-plate").inputValue();
-  assert.equal(await page.locator("#ft3-origin").count(), 1);
+  const selectedOwner = await page.locator("#ft3-owner").inputValue();
+  await page.locator("#ft3-origin").fill("Cebu City");
+  await page.locator("#ft3-destination").fill("Mandaue");
+  await page.locator("#ft3-odometer").fill("12000");
+  await page.locator("#ft3-distance").fill("18.5");
+  await page.locator("#ft3-purpose").fill("Controlled React vehicle request acceptance");
   assert.equal(await page.locator("#ft3-origin").getAttribute("name"), "ft3-origin");
-  assert.equal(await page.locator("#ft3-destination").count(), 1);
   assert.equal(await page.locator("#ft3-destination").getAttribute("name"), "ft3-destination");
-  assert.equal(await page.locator("#ft3-odometer").count(), 1);
   assert.equal(await page.locator("#ft3-odometer").getAttribute("name"), "ft3-odometer");
-  assert.equal(await page.locator("#ft3-distance").count(), 1);
   assert.equal(await page.locator("#ft3-distance").getAttribute("name"), "ft3-distance");
-  assert.equal(await page.locator("#ft3-purpose").count(), 1);
   assert.equal(await page.locator("#ft3-purpose").getAttribute("name"), "purpose");
+
+  const vehicleValues = await page.evaluate(() => ({
+    kind: document.querySelector('[name="ft3-fuel-mode"]:checked')?.value || "",
+    "ft3-plate": document.querySelector("#ft3-plate")?.value || "",
+    "ft3-owner": document.querySelector("#ft3-owner")?.value || "",
+    "ft3-origin": document.querySelector("#ft3-origin")?.value || "",
+    "ft3-destination": document.querySelector("#ft3-destination")?.value || "",
+    "ft3-odometer": document.querySelector("#ft3-odometer")?.value || "",
+    "ft3-distance": document.querySelector("#ft3-distance")?.value || "",
+    "ft3-purpose": document.querySelector("#ft3-purpose")?.value || "",
+  }));
+  const vehiclePayload = fuelTrackNewRequestPayload(makeFormProxy(vehicleValues));
+  assert.equal(vehiclePayload.kind, "vehicle");
+  assert.equal(vehiclePayload.details.plate, selectedPlate);
+  assert.equal(vehiclePayload.details.owner, selectedOwner);
+  assert.equal(vehiclePayload.details.origin, "Cebu City");
+  assert.equal(vehiclePayload.details.destination, "Mandaue");
+  assert.equal(vehiclePayload.details.odometer, 12000);
+  assert.equal(vehiclePayload.details.distance, 18.5);
+
   assert.equal(await page.locator(".ft3-new-submit").isDisabled(), false);
   assert.equal(await page.locator(".ft3-new-next-steps li").count(), 3);
   await page.locator("#ft3-mode-container").check();
@@ -434,6 +616,22 @@ try {
   await page.locator("#ft3-quantity").selectOption("custom");
   assert.equal(await page.locator(".ft3-new-custom-count").isVisible(), true);
   await page.locator("#ft3-custom-count").fill("12");
+  await page.locator("#ft3-responsible").selectOption({ index: 1 });
+  await page.locator("#ft3-container-purpose").fill("Controlled React container request acceptance");
+
+  const containerValues = await page.evaluate(() => ({
+    kind: document.querySelector('[name="ft3-fuel-mode"]:checked')?.value || "",
+    "ft3-quantity": document.querySelector("#ft3-quantity")?.value || "",
+    "ft3-custom-count": document.querySelector("#ft3-custom-count")?.value || "",
+    "ft3-responsible": document.querySelector("#ft3-responsible")?.value || "",
+    "ft3-container-purpose": document.querySelector("#ft3-container-purpose")?.value || "",
+  }));
+  const containerPayload = fuelTrackNewRequestPayload(makeFormProxy(containerValues));
+  assert.equal(containerPayload.kind, "container");
+  assert.equal(containerPayload.details.containerCount, 12);
+  assert.equal(containerPayload.details.responsiblePerson, containerValues["ft3-responsible"]);
+  assert.equal(containerPayload.details.purpose, "Controlled React container request acceptance");
+
   await page.locator("#ft3-mode-vehicle").check();
   assert.equal(await page.locator("#ft3-custom-count").inputValue(), "12");
   assert.equal(await page.locator("#ft3-plate").count(), 1);
@@ -442,8 +640,20 @@ try {
   assert.equal(await page.locator("#ft3-quantity").count(), 1);
   assert.equal(await page.locator("#ft3-quantity").isVisible(), false);
   assert.equal(await page.locator(".ft3-receipt-action").getAttribute("href"), "#/fueltrack/lightfuels");
+
+  await page.evaluate(() => {
+    const appRoot = document.querySelector("#app");
+    appRoot.addEventListener("submit", (event) => {
+      if (event.target?.id === "ft3-new-request-form") {
+        event.preventDefault();
+        window.__fuelTrackSubmitObserved = true;
+      }
+    }, { once: true });
+    document.querySelector("#ft3-new-request-form").requestSubmit();
+  });
+  await page.waitForFunction(() => window.__fuelTrackSubmitObserved === true);
   await assertResponsive("Signed New Fuel Request");
-  checks += 32;
+  checks += 35;
   await disposeScreen();
 
   await mountScreen(boardNewRequest);
@@ -462,9 +672,9 @@ try {
     browser: "Chromium",
     viewports: [1440, 768, 390, 360],
     cases: [
-      "board-only request registry",
-      "signed request registry",
-      "signed vehicle and container request form",
+      "board-only request registry with status, sort, details and pagination",
+      "signed request registry with status, sort, details and pagination",
+      "signed vehicle and container payloads preserve existing submission contracts",
       "board-only submission fallback",
     ],
     checks,
