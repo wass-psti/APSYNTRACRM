@@ -425,6 +425,13 @@ try {
     () => window.__fuelTrackFilterPatches.some((patch) => patch.search === "FT-01C-001"),
   );
   assert.equal(await page.locator("#ft3-request-search").inputValue(), "FT-01C-001");
+  await mountScreen(makeScreen("requests", false, {
+    ...boardFilters,
+    search: "FT-01C-001",
+    expandedId: null,
+  }));
+  assert.equal(await page.locator(".ft3-request-row").count(), 1);
+  assert.match(await page.locator(".ft3-request-row").innerText(), /FT-01C-001/);
   assert.equal(await page.locator("#ft3-request-from").count(), 1);
   await page.locator("#ft3-request-from").fill(today);
   await page.waitForFunction(
@@ -503,6 +510,13 @@ try {
     () => window.__fuelTrackFilterPatches.some((patch) => patch.search === "React Requestor"),
   );
   assert.equal(await page.locator("#ft3-signed-request-search").inputValue(), "React Requestor");
+  await mountScreen(makeScreen("requests", true, {
+    ...signedFilters,
+    search: "React Requestor",
+    expandedId: null,
+  }));
+  assert.equal(await page.locator(".ft3-request-row").count(), 1);
+  assert.match(await page.locator(".ft3-request-row").innerText(), /React Requestor/);
 
   await page.locator('[data-action="ft3-signed-request-status"][data-status="submitted"]').click();
   await page.waitForFunction(
@@ -610,6 +624,10 @@ try {
   assert.equal(await page.locator("#ft3-plate").isVisible(), false);
   assert.equal(await page.locator("#ft3-quantity").isVisible(), true);
   assert.equal(await page.locator("#ft3-plate").inputValue(), selectedPlate);
+  assert.equal(await page.locator("#ft3-owner").inputValue(), selectedOwner);
+  assert.equal(await page.locator("#ft3-origin").inputValue(), "Cebu City");
+  assert.equal(await page.locator("#ft3-destination").inputValue(), "Mandaue");
+  assert.equal(await page.locator("#ft3-purpose").inputValue(), "Controlled React vehicle request acceptance");
   assert.equal(await page.locator("#ft3-responsible option").count(), 39);
   assert.equal(await page.locator("#ft3-container-purpose").count(), 1);
   assert.equal(await page.locator("#ft3-custom-count").count(), 1);
@@ -634,6 +652,9 @@ try {
 
   await page.locator("#ft3-mode-vehicle").check();
   assert.equal(await page.locator("#ft3-custom-count").inputValue(), "12");
+  assert.equal(await page.locator("#ft3-quantity").inputValue(), "custom");
+  assert.equal(await page.locator("#ft3-responsible").inputValue(), containerValues["ft3-responsible"]);
+  assert.equal(await page.locator("#ft3-container-purpose").inputValue(), "Controlled React container request acceptance");
   assert.equal(await page.locator("#ft3-plate").count(), 1);
   assert.equal(await page.locator("#ft3-plate").isVisible(), true);
   assert.equal(await page.locator("#ft3-plate").inputValue(), selectedPlate);
