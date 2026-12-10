@@ -23,7 +23,7 @@ No new database tables, migrations, RPCs, credentials, permission rules or appro
 
 1. The hosted TradeLink portal reports data-tl-renderer="react" and is rendered under a persistent React root.
 2. The six existing document types (ESI, Packing List, Delivery Receipt, Payment AR, Quotation and PO) render through the React document editor.
-3. A same-document update reconciles existing DOM nodes and preserves unsaved field values, focus, selection, open terms and line-item identity.
+3. A same-document update reconciles existing DOM nodes and preserves unsaved input and textarea values, focus, selection, open terms and line-item identity. All existing multiline fields remain editable across all six document types.
 4. Changing the selected document or revision reinitializes its editor; changing signed user or workspace disposes the prior root.
 5. Desktop layout uses two columns; mobile layout uses one column with no horizontal overflow.
 6. Existing delegated TradeLink actions continue to receive click, input, change, submit and drag events.
