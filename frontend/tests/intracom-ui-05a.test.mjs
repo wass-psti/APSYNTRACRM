@@ -131,7 +131,7 @@ test("06A.1 adds persistent follow/read state and an atomic notification outbox 
   );
   assert.match(
     personalStateDocumentation,
-    /448 registered migrations, latest `20261209152708`/,
+    /450 registered migrations, latest `20261210023703`/,
     "The implementation record must use the current read-only production migration ledger.",
   );
   assert.match(

@@ -53,13 +53,13 @@ Deliver persistent per-user follows and read/unread state for native INTRACOM di
 
 The source manifest's `remote_ledger` is the historical 2026-11-15 recovery baseline (222 versions, latest `20261115132051`); it is not a live production ledger readback.
 
-The live production ledger was independently reconciled before activation. The certified migration was applied exactly once, after verifying that its version was absent and the production ledger ended at `20261210020838`.
+The live production ledger was independently reconciled before activation. It recorded 449 registered migrations, latest `20261210020838`. The certified migration was applied exactly once after verifying that its version was absent. The live production ledger now records 450 registered migrations, latest `20261210023703`.
 
 - Registered production version: `20261210023703`
 - Registered migration name: `cp_intracom_06a1_follow_read_notification`
 - Canonical repository migration: `supabase/migrations/20261210023703_cp_intracom_06a1_follow_read_notification.sql`
 - Candidate source: `supabase/migration-candidates/intracom-follow-read-notification.sql`
-- Candidate size: 15,393 bytes
+- The registered candidate is 15393 UTF-8 bytes (15391 JavaScript characters).
 - Candidate SHA-256: `832357cbe53d37a893e1b62b70103e937959b4bda713ee731caffd13533c4bbf`
 
 ### Verified production state
@@ -68,6 +68,7 @@ The live production ledger was independently reconciled before activation. The c
 - Required indexes, the enabled `thread_event` insert trigger, and the three 06A.1 helper functions are present.
 - The one historical event has one processed outbox record; zero historical notifications remain pending.
 - The seven existing public INTRACOM RPC signatures and their execution grants remain unchanged.
+- Existing department grants remain unchanged (35 rows, 35 `can_post`, 0 `can_moderate`); `group_grant` remains empty (0 rows).
 - The existing production discussion and reply records were not modified.
 
 ### Remaining hosted acceptance
