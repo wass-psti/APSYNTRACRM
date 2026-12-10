@@ -257,8 +257,9 @@ test("failed React bundle loading preserves the existing FuelTrack renderer", as
   }
 });
 
-test("the CRM route exposes the React mount point and screen bridge", () => {
+test("the CRM route exposes all four native React sections and preserves the compatibility bridge", () => {
   const app = readFileSync("frontend/app.js", "utf8");
+  const application = readFileSync("frontend/fueltrack-v3-application.js", "utf8");
   const component = readFileSync(
     "frontend/apps/FuelTrack/ui/FuelTrackApp.tsx",
     "utf8",
@@ -271,6 +272,14 @@ test("the CRM route exposes the React mount point and screen bridge", () => {
     "frontend/apps/FuelTrack/ui/components/FuelTrackAnalytics.tsx",
     "utf8",
   );
+  const requests = readFileSync(
+    "frontend/apps/FuelTrack/ui/components/FuelTrackRequests.tsx",
+    "utf8",
+  );
+  const newRequest = readFileSync(
+    "frontend/apps/FuelTrack/ui/components/FuelTrackNewRequest.tsx",
+    "utf8",
+  );
   const mount = readFileSync(
     "frontend/apps/FuelTrack/ui/mount.ts",
     "utf8",
@@ -279,14 +288,24 @@ test("the CRM route exposes the React mount point and screen bridge", () => {
   assert.match(app, /FUELTRACK_REACT_HOST_MARKUP/);
   assert.match(app, /syncFuelTrackReact/);
   assert.match(app, /screen:fuelTrackReactScreen/);
-  assert.match(app, /fueltrack-react-host\.js\?v=cp-ft-react-01b/);
+  assert.match(app, /fueltrack-react-host\.js\?v=cp-ft-react-01c/);
+  assert.match(application, /modelFuelTrackSignedRequests/);
+  assert.match(application, /signedRequestsModel/);
+  assert.match(application, /newRequestModel/);
+  assert.match(app, /onRequestFilterChange:/);
   assert.match(FUELTRACK_REACT_HOST_MARKUP, /id="fueltrack-react-host"/);
   assert.match(component, /FuelTrackNavigation/);
   assert.match(component, /<FuelTrackDashboard/);
   assert.match(component, /<FuelTrackAnalytics/);
+  assert.match(component, /<FuelTrackRequests/);
+  assert.match(component, /<FuelTrackNewRequest/);
   assert.match(component, /data-fueltrack-renderer/);
   assert.doesNotMatch(dashboard, /dangerouslySetInnerHTML|innerHTML/);
   assert.doesNotMatch(analytics, /dangerouslySetInnerHTML|innerHTML/);
+  assert.doesNotMatch(requests, /dangerouslySetInnerHTML|innerHTML/);
+  assert.doesNotMatch(newRequest, /dangerouslySetInnerHTML|innerHTML/);
+  assert.match(requests, /onFilterChange\?\.\(\{/);
+  assert.match(newRequest, /ft3-new-request-form/);
   assert.doesNotMatch(mount, /workspaceId/);
   assert.match(host, /active\.workspaceId === workspaceId/);
   assert.match(host, /mountFuelTrackReactHost\(container, \{\s*auth,\s*userId,\s*screen:/);
