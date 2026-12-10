@@ -20149,6 +20149,8 @@ html[data-aps-monday-theme="dark"] #app .ft3-approval-unavailable-icon{border-co
 .tl-revision-history-meta{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem}
 /* frontend/tradelink-revision-history.css */
 /* TradeLink React revision-history additions; kept separate from immutable template CSS. */
+/* frontend/tradelink-revision-history.css */
+/* TradeLink React revision-history additions; kept separate from immutable template CSS. */
 .tl-revision-approval-summary{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem}
 .tl-revision-history-review-time{color:var(--muted,#667085);font-size:.78rem}
 .tl-revision-state,.tl-revision-current{padding:.12rem .4rem;border-radius:999px;background:var(--surface-soft,#f1f4f8);font-size:.72rem;text-transform:capitalize}

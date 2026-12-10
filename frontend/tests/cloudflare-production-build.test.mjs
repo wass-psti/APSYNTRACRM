@@ -62,6 +62,11 @@ test('curated production package contains the required application and vendor en
     );
     sourceAndPackagedBytes(relativePath);
   }
+
+  const tradeLinkHost = 'frontend/apps/TradeLink/ui/generated/tradelink-react-host.js';
+  assert.ok(existsSync(resolve(root, tradeLinkHost)), 'TradeLink React host was not built');
+  assert.ok(existsSync(resolve(output, tradeLinkHost)), 'TradeLink React host was not packaged');
+  sourceAndPackagedBytes(tradeLinkHost);
 });
 
 test('new application-specific role-tab assets are included when present in the source revision', packageTestOptions, () => {

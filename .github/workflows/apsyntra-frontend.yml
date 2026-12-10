@@ -249,7 +249,6 @@ jobs:
           node --check scripts/cp-intracom-ui-04a-worker-browser.mjs
           node --check scripts/package-cloudflare-assets.mjs
           node --check scripts/verify-pages-service-worker-retirement.mjs
-          npm run build:tradelink-react
           node scripts/package-cloudflare-assets.mjs
           test -f .cloudflare-build/APSYNTRACRM/index.html
           test ! -e .cloudflare-build/APSYNTRACRM/service-worker.js
