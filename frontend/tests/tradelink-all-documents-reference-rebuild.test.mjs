@@ -85,7 +85,7 @@ test('reference controls use a bounded updatedAt range, not a fabricated documen
  const html=render();
  for(const preset of ['today','week','month','30','clear'])
   assert.match(html,new RegExp('data-range="'+preset+'"'));
- assert.match(html,/Last updated \(UTC\)/);
+ assert.match(html,/Last updated \(PHT\)/);
  assert.match(html,/id="tl-doc-updated-start"[^>]+data-tl-updated-start/);
  assert.match(html,/id="tl-doc-updated-end"[^>]+data-tl-updated-end/);
  assert.match(html,/data-action="tradelink-documents-apply-dates"/);
