@@ -777,7 +777,7 @@ try{
   const issue=await rpc(admin,"project_leads_rfq_write_v1",{p_workspace_id:workspace,p_operation:"issue",p_lead_id:leadId,p_id:draft.id,p_expected_version:draft.version});
   assert.equal(issue.status,200,JSON.stringify(issue.data));
   const issued=issue.data.records[0],partial=draft.supplierId===thirdSupplier.data.record.id;
-  const lines=issued.lines.filter(line=>!partial||line.boqLineId===compareLines[0]).map(line=>({id:line.id,version:line.version,quotedPrice:line.boqLineId===compareLines[0]?"0":"1250.1234",quotedCurrencyCode:partial?"SGD":"USD",quotedLeadTimeDays:0}));
+  const lines=issued.lines.filter(line=>!partial||line.boqLineId===compareLines[0]).map(line=>({id:line.id,version:line.version,quotedPrice:partial?"2.5":line.boqLineId===compareLines[0]?"0":"1250.1234",quotedCurrencyCode:partial?"SGD":"USD",quotedLeadTimeDays:0}));
   const reply=await rpc(sales,"project_leads_rfq_reply_v1",{p_workspace_id:workspace,p_lead_id:leadId,p_id:draft.id,p_expected_version:issued.version,p_lines:lines});
   assert.equal(reply.status,200,JSON.stringify(reply.data));
   const finalized=await rpc(sales,"project_leads_rfq_finalize_v1",{p_workspace_id:workspace,p_lead_id:leadId,p_id:draft.id,p_expected_version:reply.data.record.version});
@@ -802,6 +802,8 @@ try{
  const partialQuote=compared.quotations.find(row=>row.supplierId===thirdSupplier.data.record.id);
  assert.equal(partialQuote.completeTotal,null);assert.equal(partialQuote.lowestComplete,false);
  assert.deepEqual(partialQuote.lines.map(line=>line.state).sort(),["INCOMPLETE","MISSING_FX"]);
+ const missingOffer=partialQuote.lines.find(line=>line.quotedCurrencyCode==="SGD");
+ assert.equal(missingOffer.quotedPrice,"2.5");assert.equal(missingOffer.quantity,"2");assert.equal(missingOffer.normalizedTotal,null);
  const compareArgs={p_workspace_id:workspace,p_lead_id:leadId,p_rfq_ids:compareIds,p_line_ids:compareLines};
  const adminComparison=await rpc(admin,"project_leads_rfq_compare_v1",compareArgs);
  assert.equal(adminComparison.status,200);assert.deepEqual(adminComparison.data.quotations,compared.quotations);
@@ -840,7 +842,13 @@ try{
  assert.equal(converted.data.quotations.find(q=>q.rfqId===fxRow.id).lines[0].normalizedUnitPrice,"1250.12");
  const triangulated=await rpc(admin,"project_leads_rfq_compare_v1",compareArgs);
  assert.equal(triangulated.status,200,JSON.stringify(triangulated.data));
- assert.equal(triangulated.data.quotations.find(q=>q.rfqId===partialQuote.rfqId).lines.find(line=>line.quotedCurrencyCode==="SGD").state,"READY");
+ const triQuote=triangulated.data.quotations.find(q=>q.rfqId===partialQuote.rfqId);
+ const triLine=triQuote.lines.find(line=>line.quotedCurrencyCode==="SGD");
+ assert.equal(triLine.state,"READY");assert.equal(triLine.quantity,"2");assert.equal(triLine.quotedPrice,"2.5");
+ assert.equal(triLine.normalizedUnitPrice,"5.00");assert.equal(triLine.normalizedTotal,"10.00");
+ assert.equal(triLine.exactNormalizedUnitPrice,"5");assert.equal(triLine.exactNormalizedTotal,"10");
+ assert.equal(triQuote.completeTotal,null);assert.equal(triQuote.lowestComplete,false);
+ console.log("PROJECT_LEADS_RFQ_M5_NONZERO_MULTIUNIT_TRIANGULATION_PASS",JSON.stringify({source:"SGD",target:"USD",quantity:triLine.quantity,unit:triLine.normalizedUnitPrice,total:triLine.normalizedTotal}));
  assert.equal(compareFingerprint(),triBefore);
  console.log("PROJECT_LEADS_RFQ_M5_FX_PRECISION_PASS");
 
