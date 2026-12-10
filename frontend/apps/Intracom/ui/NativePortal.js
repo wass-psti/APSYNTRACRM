@@ -932,7 +932,7 @@ export function NativePortal({
       return;
     }
 
-    void refreshNotificationCount(isCurrent).catch(() => {});
+    await refreshNotificationCount(isCurrent);
     if (!isCurrent() || !active()) return;
 
     if (page === "detail") {
