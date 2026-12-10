@@ -1,0 +1,35 @@
+name: CP-INTRACOM-06A.2 temporary formatting pass
+
+on:
+  push:
+    branches:
+      - cp-intracom-06a2-notification-inbox-mainline-20261210-v2
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Format INTRACOM files with the repository Prettier version
+        run: npx prettier --write frontend/apps/Intracom/ui/NativePortal.js frontend/tests/intracom-ui-05a.test.mjs scripts/cp-intracom-ui-01-browser.mjs
+      - name: Commit formatting to the candidate branch
+        run: |
+          if git diff --quiet; then
+            echo "No formatting changes required."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/apps/Intracom/ui/NativePortal.js frontend/tests/intracom-ui-05a.test.mjs scripts/cp-intracom-ui-01-browser.mjs
+          git commit -m "style(intracom): format native notification inbox"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
