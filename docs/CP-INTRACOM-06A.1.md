@@ -20,7 +20,7 @@ Deliver persistent per-user follows and read/unread state for native INTRACOM di
 
 - Reuse the existing signed PlatformSync WebSocket and private per-user topic (chatroom:user:<user-id>); no second connection or new Realtime authorization policy is introduced.
 - New discussion activity is broadcast as a minimal invalidation hint to active workspace members who can already read the discussion under intracom.can_read.
-- CI verifies the database fan-out records and the existing PlatformSync JSON/binary dispatch contract; genuine hosted WebSocket delivery remains an M8 acceptance after production activation.
+- CI verifies database fan-out records and the existing PlatformSync JSON/binary dispatch contract. Genuine hosted WebSocket delivery was subsequently verified with two distinct signed production sessions under M8.
 - Follow/unfollow and read/unread changes are broadcast only to the acting user's private topic, synchronizing other signed sessions for that same account.
 - The payload contains only thread_id, event_version and change_type. Discussion content and employee data are re-read through the existing signed native repository.
 - The transactional notification outbox remains the durable source for the 06A.2 inbox and delivery workflow. 06A.1 does not add an inbox or polling loop.
@@ -46,7 +46,7 @@ Deliver persistent per-user follows and read/unread state for native INTRACOM di
 | M5        | Duplicate submissions and interrupted requests recover through the existing receipt contract without duplicate follow, read-state or outbox records.                     |
 | M6        | Native repository, lifecycle, signed RPC, PostgreSQL 17 and shared Realtime regression tests pass.                                                                       |
 | M7        | Desktop, tablet and mobile acceptance passes in light and dark themes.                                                                                                   |
-| M8        | Production migration activation, Cloudflare deployment and genuine hosted WebSocket delivery are verified with two distinct signed accounts after activation.             |
+| M8        | Production migration activation, Cloudflare-hosted React delivery and genuine two-account WebSocket refresh are verified; follow/read persistence and responsive presentation pass. |
 
 
 ## Deployment and production activation — M8 (2026-12-10)
@@ -71,9 +71,10 @@ The live production ledger was independently reconciled before activation. It re
 - Existing department grants remain unchanged (35 rows, 35 `can_post`, 0 `can_moderate`); `group_grant` remains empty (0 rows).
 - The existing production discussion and reply records were not modified.
 
-### Remaining hosted acceptance
+### Hosted acceptance closure — 2026-12-10
 
-- **M8.5 — PENDING.** Private `intracom-change` broadcasts were accepted on the two per-user topics. Edge logs confirmed an immediate list refresh for one signed account; equivalent post-broadcast refresh evidence was not established for the second account. Two-account delivery is therefore not certified.
-- **M8.6 — PENDING.** Follow/read/unread persistence across two signed accounts, reload recovery, and hosted desktop/tablet/mobile presentation still require acceptance.
-
-The Realtime experiment used ephemeral messages only. It did not create or alter discussion, reply, assignment, or lifecycle records. No new Realtime authorization policies or role restrictions were introduced.
+- **M8.5 — VERIFIED.** Two distinct signed production sessions (MacBook Pro and MacBook Air) opened the hosted native INTRACOM portal and reported the existing authorized Realtime connection as active. A private `intracom-change` event was sent to each existing per-user topic at `2026-12-10T06:33:29.951Z`. Supabase recorded both messages as private. Edge logs then recorded successful `intracom_list_v1` responses for both signed users at `06:33:30.305Z` and `06:33:30.313Z` (HTTP 200), establishing the second account's immediate refresh as well.
+- **M8.6 — VERIFIED.** The two hosted sessions independently loaded the existing `IC-0001` discussion. Both showed `Following`, `isUnread=false`, `unreadCount=0`, and `lastReadVersion=1`; the same state remained after a full browser reload. The detail view exposed the expected `Following` and `Mark unread` controls in both sessions. Hosted layout checks at 430px (mobile), 820px (tablet), and 1200px (desktop) reported no document horizontal overflow, and both personal-state controls remained visible inside the viewport.
+- The merged-commit disposable persistence workflow `48453045661` passed both PostgreSQL and two-session GoTrue/Chromium jobs. Its browser logs include `INTRACOM_06A1_BROWSER_PERSONAL_STATE_CONTROLS_PASS`, `INTRACOM_06A1_REALTIME_TWO_SESSION_CONTRACT_PASS`, `INTRACOM_M11_RESPONSIVE_ALL_PAGES_PASS` (four viewports, six surfaces, two themes), and `INTRACOM_REAL_GOTRUE_NATIVE_BROWSER_PASS`.
+- A final production readback confirmed the existing thread remained at version 1 with one event and one processed outbox row; there were two follow rows and two read-state rows for the tested accounts, with zero pending outbox rows. No discussion, reply, assignment, resolution, or lifecycle data was changed during hosted acceptance. The only test writes were the two ephemeral private Realtime messages.
+- No new public RPC, role, grant, workspace membership, department grant, group grant, moderator assignment, or Realtime authorization policy was introduced. The repository remains public.
