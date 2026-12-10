@@ -120,7 +120,7 @@ import {TRADELINK_BOARD_ID,tradeLinkSetupStatus,configureTradeLinkColumns,
  isTradeLinkBoard} from './tradelink-board-items.js';
 import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkApplicationRoute} from './tradelink-application-route.js';
 import {normalizeTradeLinkSection,renderTradeLinkApplication,filterTradeLinkRenderedRows,
- searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205';
+ searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210';
 import {renderTradeLinkSavedDocumentOutput,mountTradeLinkSavedDocumentOutput,
  closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-account-approval-01-20261202-01';
 import {TradeLinkAttachmentClient,TL03_ATTACHMENTS_ENABLED}
@@ -133,7 +133,7 @@ import {TradeLinkDraftWorkspace,initialTradeLinkDraftView,resetTradeLinkDraftFor
  prepareTradeLinkDraftCommand,tradeLinkApprovalFreeDraftPreview,
  renderTradeLinkDraftLineItem,snapshotTradeLinkDraftLineItems,restoreTradeLinkPendingSave,updateTradeLinkDraftLocalAmounts,
  updateTradeLinkLineRowTotals,updateTradeLinkDraftInputCurrencyLabels,updateTradeLinkDraftLocalSummary,
- normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205';
+ normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210';
 import {summarizeTradeLinkSubmitReadiness} from './tradelink-submit-readiness.js';
 import {TL03_DOMAIN_READS_ENABLED,TL03_ANALYTICS_ENABLED,TL03_WORKFLOW_SUBMIT_ENABLED,
  TL03_WORKFLOW_REVIEW_ENABLED,TL03_WORKFLOW_DECISION_ENABLED,
@@ -5265,9 +5265,10 @@ async function openTradeLinkDocument(documentId,revision=null,verifiedListRow=nu
  if(!tradeLinkAuthorizedListRoute()||state.tradeLinkSection!=='documents'||
   !TL03_DOMAIN_READS_ENABLED||state.tradeLinkDraft.sharedVisibility!==true||
   state.tradeLinkDraft.busy||state.tradeLinkDraft.status!=='AUTHORIZED_READ')return;
- const listed=state.tradeLinkDraft.rows.find(row=>row.documentId===documentId)||
-  (verifiedListRow?.documentId===documentId?verifiedListRow:null);
  const previous=state.tradeLinkDraft.documentPreview;
+ const listed=state.tradeLinkDraft.rows.find(row=>row.documentId===documentId)||
+  (verifiedListRow?.documentId===documentId?verifiedListRow:null)||
+  (previous?.documentId===documentId?previous.verifiedListRow:null);
  if(!listed||
   (revision!==null&&(!Number.isSafeInteger(revision)||revision<1||
   previous?.documentId!==documentId)))return;
@@ -5304,8 +5305,8 @@ async function openTradeLinkDocument(documentId,revision=null,verifiedListRow=nu
   }
   if(!same())return;
   state.tradeLinkDraft.documentPreview={
-   documentId,record,chequeClearance,
-   latestRecord:previous?.documentId===documentId?previous.latestRecord:{
+   documentId,record,chequeClearance,verifiedListRow:listed,
+   latestRecord:{
     board_item_id:listed.boardItemId,document_number:listed.documentNumber,revision:listed.revision
    },
    revisions:bundle.revisions,events,attachments
@@ -5483,7 +5484,9 @@ async function printTradeLinkDocument(documentId,revision=null){
  if(!tradeLinkAuthorizedListRoute()||state.tradeLinkSection!=='documents'||
   !TL03_DOMAIN_READS_ENABLED||!tradeLinkCanCreate()||state.tradeLinkDraft.busy||
   state.tradeLinkDraft.status!=='AUTHORIZED_READ')return;
- const listed=state.tradeLinkDraft.rows.find(row=>row.documentId===documentId);
+ const preview=state.tradeLinkDraft.documentPreview;
+ const listed=state.tradeLinkDraft.rows.find(row=>row.documentId===documentId)||
+  (preview?.documentId===documentId?preview.verifiedListRow:null);
  const targetRevision=revision??listed?.revision;
  if(!listed||(!state.boardManage&&listed.createdByActor!==true)||
   !Number.isSafeInteger(targetRevision)||targetRevision<1)return;
