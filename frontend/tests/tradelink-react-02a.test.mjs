@@ -1,0 +1,205 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createTradeLinkReactSync } from "../tradelink-react-host.js";
+
+function createContainer() {
+  const document = {
+    activeElement: null,
+    defaultView: {
+      scrollX: 0,
+      scrollY: 0,
+      scrollTo() {}
+    }
+  };
+
+  return {
+    isConnected: true,
+    dataset: {},
+    ownerDocument: document,
+    scrollLeft: 0,
+    scrollTop: 0,
+    textContent: "",
+    contains() {
+      return false;
+    },
+    querySelector() {
+      return null;
+    },
+    querySelectorAll() {
+      return [];
+    }
+  };
+}
+
+test("TradeLink React host keeps one root mounted for same-session updates", async () => {
+  const container = createContainer();
+  const mountedInstances = [];
+  let mountCount = 0;
+  let updateCount = 0;
+  let disposeCount = 0;
+
+  const sync = createTradeLinkReactSync({
+    load: async () => ({ mountTradeLinkReactHost() {} }),
+    mount: async (_module, _container, props) => {
+      mountCount += 1;
+      const instance = {
+        props,
+        ready: Promise.resolve(true),
+        update(nextProps) {
+          updateCount += 1;
+          this.props = nextProps;
+          return true;
+        },
+        dispose() {
+          disposeCount += 1;
+        }
+      };
+      mountedInstances.push(instance);
+      return instance;
+    },
+    renderFallback() {
+      assert.fail("The known-good fallback must not be used for a successful mount.");
+    }
+  });
+
+  assert.equal(await sync({
+    container,
+    html: "<main>First view</main>",
+    screen: "drafts:document-1:1",
+    userId: "user-1",
+    workspaceId: "workspace-1"
+  }), true);
+
+  assert.equal(container.dataset.tlRenderer, "react");
+  assert.equal(container.dataset.tlReactState, "ready");
+
+  assert.equal(await sync({
+    container,
+    html: "<main>Updated view</main>",
+    screen: "drafts:document-1:1",
+    userId: "user-1",
+    workspaceId: "workspace-1"
+  }), true);
+
+  assert.equal(mountCount, 1);
+  assert.equal(updateCount, 1);
+  assert.equal(disposeCount, 0);
+  assert.equal(mountedInstances[0].props.html, "<main>Updated view</main>");
+
+  await sync({
+    container,
+    html: "<main>Another document</main>",
+    screen: "drafts:document-2:1",
+    userId: "user-1",
+    workspaceId: "workspace-1"
+  });
+
+  assert.equal(mountCount, 1);
+  assert.equal(updateCount, 2);
+
+  await sync({
+    container,
+    html: "<main>New signed identity</main>",
+    screen: "drafts:document-2:1",
+    userId: "user-2",
+    workspaceId: "workspace-1"
+  });
+
+  assert.equal(mountCount, 2);
+  assert.equal(disposeCount, 1);
+
+  sync.dispose();
+  sync.dispose();
+  assert.equal(disposeCount, 2);
+});
+
+test("TradeLink React host ignores a stale first render when newer markup arrives", async () => {
+  const container = createContainer();
+  let releaseFirstLoad;
+  let loadCount = 0;
+  let mountProps = null;
+
+  const sync = createTradeLinkReactSync({
+    load: () => {
+      loadCount += 1;
+      if (loadCount === 1) {
+        return new Promise(resolve => {
+          releaseFirstLoad = resolve;
+        });
+      }
+      return Promise.resolve({ ready: true });
+    },
+    mount: async (_module, _container, props) => {
+      mountProps = props;
+      return {
+        ready: Promise.resolve(true),
+        update() {
+          return true;
+        },
+        dispose() {}
+      };
+    },
+    renderFallback() {
+      assert.fail("A stale render must not trigger the fallback.");
+    }
+  });
+
+  const first = sync({
+    container,
+    html: "Old markup",
+    screen: "drafts",
+    userId: "user-1",
+    workspaceId: "workspace-1"
+  });
+
+  const latest = sync({
+    container,
+    html: "Latest markup",
+    screen: "drafts",
+    userId: "user-1",
+    workspaceId: "workspace-1"
+  });
+
+  releaseFirstLoad({ ready: true });
+  assert.equal(await first, false);
+  assert.equal(await latest, true);
+  assert.equal(mountProps.html, "Latest markup");
+  assert.equal(container.dataset.tlRenderer, "react");
+});
+
+test("TradeLink React host falls back to the existing renderer on bundle failure", async () => {
+  const container = createContainer();
+  let fallbackMarkup = null;
+  const originalConsoleError = console.error;
+  console.error = () => {};
+
+  try {
+    const sync = createTradeLinkReactSync({
+      load: async () => {
+        throw new Error("Bundle unavailable");
+      },
+      mount: async () => {
+        assert.fail("Mount must not run when the bundle cannot load.");
+      },
+      renderFallback(target, html) {
+        fallbackMarkup = html;
+        target.dataset.tlReactState = "fallback";
+        target.dataset.tlRenderer = "legacy-fallback";
+      }
+    });
+
+    assert.equal(await sync({
+      container,
+      html: "<main>Known-good content</main>",
+      screen: "drafts",
+      userId: "user-1",
+      workspaceId: "workspace-1"
+    }), false);
+
+    assert.equal(fallbackMarkup, "<main>Known-good content</main>");
+    assert.equal(container.dataset.tlRenderer, "legacy-fallback");
+    assert.equal(container.dataset.tlReactState, "fallback");
+  } finally {
+    console.error = originalConsoleError;
+  }
+});
