@@ -34,7 +34,7 @@ The baseline deliberately separates source implementation from automated qualifi
 - Strict verified acceptance counts only VERIFIED gates.
 - Weighted delivery maturity includes half credit for implemented but not fully accepted gates.
 
-The 80% figure is a transparent maturity score, not a claim that 80% of all possible product ideas have been delivered. The 50-gate denominator is the fixed main-CRM core scope defined below. Native application feature backlogs remain separately measured.
+The 81% figure is a transparent maturity score, not a claim that 80% of all possible product ideas have been delivered. The 50-gate denominator is the fixed main-CRM core scope defined below. Native application feature backlogs remain separately measured.
 
 ## 2. Scope boundary
 
@@ -174,7 +174,7 @@ Status: **V** = VERIFIED; **P** = IMPLEMENTED-UNVERIFIED.
 | 8. Notifications and activity integration | P | P | P | P | P | 5/10 |
 | 9. Settings, teams and role-configuration interfaces | V | V | P | P | P | 7/10 |
 | 10. Shared services, performance and release | V | V | P | V | V | 9/10 |
-| **Total** | **30 VERIFIED gates** |  |  |  | **20 partial gates** | **80/100** |
+| **Total** | **31 VERIFIED gates** |  |  |  | **19 partial gates** | **81/100** |
 
 The table yields 31 fully verified gates (62 strict acceptance points) and 19 implemented-but-not-fully-accepted gates (19 maturity points). No partial gate is presented as a completed hosted acceptance.
 
