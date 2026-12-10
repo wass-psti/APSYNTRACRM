@@ -26,6 +26,26 @@ function validateBoqSnapshot(snapshot,commercial,limit,offset){
  }
 }
 
+// Validate RFQ responses at the existing signed repository boundary.
+const rfqStatuses=["DRAFT","SENT","REPLIED","APPLIED","CANCELLED"];
+const rfqVersion=value=>Number.isSafeInteger(value)&&value>0;
+function rfqIds(values,max){
+ return Array.isArray(values)&&values.length>=1&&values.length<=max&&values.every(isWorkspaceId)&&new Set(values).size===values.length;
+}
+function validateRfqRecord(row,detail=false){
+ if(!isWorkspaceId(row?.id)||!isWorkspaceId(row.leadId)||!isWorkspaceId(row.supplierId)||row.lead?.id!==row.leadId||row.supplier?.id!==row.supplierId||
+  !rfqVersion(row.version)||!rfqVersion(row.lead.version)||typeof row.lead.name!=="string"||typeof row.supplier.name!=="string"||
+  typeof row.rfqNo!=="string"||!rfqStatuses.includes(row.status)||typeof row.overdue!=="boolean"||!Number.isSafeInteger(row.lineCount)||row.lineCount<0)
+  throw Error("Invalid RFQ record.");
+ if(detail){
+  if(!Array.isArray(row.lines)||row.lines.length!==row.lineCount||!Array.isArray(row.history)||!row.sourceVersions||typeof row.sourceVersions!=="object"||Array.isArray(row.sourceVersions)||
+   row.lines.some(line=>!isWorkspaceId(line?.id)||line.rfqId!==row.id||(line.boqLineId!==null&&!isWorkspaceId(line.boqLineId))||!rfqVersion(line.version)||typeof line.description!=="string"||!decimal(line.quantity)||typeof line.unit!=="string"||!optionalDecimal(line.quotedPrice))||
+   new Set(row.lines.map(line=>line.id)).size!==row.lines.length||Object.entries(row.sourceVersions).some(([id,version])=>!isWorkspaceId(id)||!rfqVersion(version)))
+   throw Error("Invalid RFQ detail.");
+ }
+ return row;
+}
+
 export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=>true,documentTransport=null}={}){
  const userId=auth?.userId;
  const roles=new Set(["admin","sales_estimator","engineer","viewer"]);
@@ -234,6 +254,50 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
    validateBoqSnapshot(result,result.actor.commercial,25,0);
    const m=result.bulkMutation;
    if(!result.actor.commercial||result.leadId!==id||result.version!==version+1||result.overview?.id!==id||result.overview.version!==result.version||!Array.isArray(result.overview.assignees)||m?.leadId!==id||m.version!==result.version||m.operation!==operation||!isWorkspaceId(m.revisionId)||!Number.isSafeInteger(m.added)||m.added<1||(operation==="import"&&m.added>200)||!Array.isArray(result.cloneSources)||!Array.isArray(result.units)||!Array.isArray(result.currencies)||!Array.isArray(result.suggestedSections)||typeof result.locked!=="boolean")throw Error("Invalid BOQ bulk receipt. Refresh before retrying.");
+   return result;
+  },
+  // A single signed read detects an installed capability without activating it.
+  async rfqAvailable(){
+   try{await this.rfqs({limit:1});return true;}
+   catch(error){check();if(error?.code==="PGRST202")return false;throw error;}
+  },
+  async rfqs({id=null,leadId=null,limit=25,offset=0}={}){
+   pageArgs(limit,"");
+   if((id!==null&&!isWorkspaceId(id))||(leadId!==null&&!isWorkspaceId(leadId))||!Number.isInteger(offset)||offset<0||offset>2147483647)throw Error("Invalid RFQ query.");
+   const result=await request("project_leads_rfq_v1",{p_id:id,p_lead_id:leadId,p_limit:limit,p_offset:offset},"project-leads-rfq-v1");
+   if(!result.actor.commercial)throw Error("Invalid RFQ commercial response.");
+   if(id!==null){
+    validateRfqRecord(result.record,true);
+    if(result.record.id!==id||(leadId!==null&&result.record.leadId!==leadId))throw Error("Invalid RFQ detail scope.");
+   }else{
+    if(result.limit!==limit||result.offset!==offset||!Number.isSafeInteger(result.count)||result.count<0||!Array.isArray(result.items)||
+     result.items.length!==Math.min(limit,Math.max(0,result.count-offset))||new Set(result.items.map(row=>row?.id)).size!==result.items.length)throw Error("Invalid RFQ page.");
+    for(const row of result.items){validateRfqRecord(row);if(leadId!==null&&row.leadId!==leadId)throw Error("Invalid RFQ list scope.");}
+   }
+   return result;
+  },
+  async writeRfq(operation,{leadId,leadVersion=null,id=null,version=null,supplierIds=null,lineIds=null,replyDueDate=null,currency=null,notes=null,requestId=null}={}){
+   const draft=["create","update"].includes(operation),create=operation==="create";
+   if(!["create","update","issue","cancel"].includes(operation)||!isWorkspaceId(leadId)||
+    (create?(id!==null||version!==null||!isWorkspaceId(requestId)):(!isWorkspaceId(id)||!rfqVersion(version)||requestId!==null)))throw Error("Invalid RFQ mutation identity.");
+   if(draft){
+    if(!rfqVersion(leadVersion)||!rfqIds(supplierIds,create?100:1)||!rfqIds(lineIds,200)||
+     (replyDueDate!==null&&(typeof replyDueDate!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(replyDueDate)))||
+     (currency!==null&&(typeof currency!=="string"||!/^[A-Za-z]{3}$/.test(currency)))||(notes!==null&&(typeof notes!=="string"||notes.length>10000)))throw Error("Invalid RFQ draft.");
+   }else if([leadVersion,supplierIds,lineIds,replyDueDate,currency,notes].some(value=>value!==null))throw Error("Unexpected RFQ lifecycle fields.");
+   const result=await request("project_leads_rfq_write_v1",{p_operation:operation,p_lead_id:leadId,p_lead_version:leadVersion,p_id:id,p_expected_version:version,
+    p_supplier_ids:supplierIds,p_line_ids:lineIds,p_reply_due_date:replyDueDate,p_currency:currency,p_notes:notes,p_request_id:requestId},"project-leads-rfq-write-v1");
+   const status=draft?"DRAFT":operation==="issue"?"SENT":"CANCELLED";
+   if(!result.actor.commercial||result.operation!==operation||result.requestId!==requestId||!Array.isArray(result.records)||result.records.length!==(create?supplierIds.length:1)||
+    new Set(result.records.map(row=>row?.id)).size!==result.records.length||new Set(result.records.map(row=>row?.rfqNo)).size!==result.records.length)throw Error("Invalid RFQ receipt. Refresh before retrying.");
+   for(const row of result.records){
+    validateRfqRecord(row,true);
+    if(row.leadId!==leadId||row.version!==(version??0)+1||row.status!==status||(!create&&row.id!==id)||
+     (draft&&(row.lead.version!==leadVersion||!supplierIds.includes(row.supplierId)||row.lineCount!==lineIds.length||
+      new Set(row.lines.map(line=>line.boqLineId)).size!==lineIds.length||row.lines.some(line=>!lineIds.includes(line.boqLineId)||!rfqVersion(row.sourceVersions[line.boqLineId]))||
+      Object.keys(row.sourceVersions).length!==lineIds.length)))throw Error("Invalid RFQ mutation scope. Refresh before retrying.");
+   }
+   if(draft&&new Set(result.records.map(row=>row.supplierId)).size!==supplierIds.length)throw Error("Invalid RFQ supplier receipt. Refresh before retrying.");
    return result;
   },
   async catalog(kind,{id=null,productId=null,query="",limit=25,offset=0}={}){
