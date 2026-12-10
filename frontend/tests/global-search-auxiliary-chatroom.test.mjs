@@ -67,3 +67,12 @@ test('Chatroom search rejects a changed signed workspace',async()=>{
  api.context=async()=>({user_id:user,workspace_id:'50000000-0000-4000-8000-000000000099'});
  await assert.rejects(adapter.read('pump',{userId:user,workspaceId}),/context changed/);
 });
+
+test('Chatroom search requires every query term and respects the requested limit',async()=>{
+ const {auth,api}=fixture();
+ const adapter=createChatroomSearchAdapters({auth,api})[0];
+ const result=await adapter.read('pump team',{userId:user,workspaceId,limit:1});
+ assert.equal(result.length,1);
+ assert.equal(result[0].id,conversationId);
+ assert.deepEqual(await adapter.read('pump unrelated',{userId:user,workspaceId}),[]);
+});
