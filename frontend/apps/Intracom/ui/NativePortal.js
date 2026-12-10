@@ -593,7 +593,10 @@ export function NativePortal({
     [auth, api, workspaceId],
   );
   const attachmentClient = useMemo(
-    () => createIntracomAttachmentClient({ auth, workspaceId }),
+    () =>
+      typeof auth?.token === "function"
+        ? createIntracomAttachmentClient({ auth, workspaceId })
+        : null,
     [auth, workspaceId],
   );
   const recoveryStore = useMemo(
@@ -2042,7 +2045,7 @@ export function NativePortal({
           h(AttachmentPanel, {
             threadId: thread.id,
             attachments: detail.attachments || [],
-            canUpload: can("attach") && !closed,
+            canUpload: Boolean(attachmentClient) && can("attach") && !closed,
             service: attachmentClient,
             onUpload: (file, attachmentId) => attachFile(file, attachmentId, thread),
           }),
