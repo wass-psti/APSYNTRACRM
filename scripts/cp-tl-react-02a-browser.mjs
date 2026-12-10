@@ -76,6 +76,7 @@ try {
   assert.equal(initial.formReady, "true");
   assert.equal(initial.inputValue, "Client A");
   assert.deepEqual(initial.textareas, [
+    { name: "customerAddress", tag: "TEXTAREA", value: "Test address" },
     { name: "lineDescription", tag: "TEXTAREA", value: "Test item" },
     { name: "remarks", tag: "TEXTAREA", value: "Test note" },
     { name: "terms", tag: "TEXTAREA", value: "Test terms" }
@@ -92,6 +93,7 @@ try {
     input.value = "Locally edited client";
     input.setSelectionRange(3, 11);
     const description = document.querySelector('textarea[name="lineDescription"]');
+    document.querySelector('textarea[name="customerAddress"]').value = "Locally edited address";
     description.value = "Locally edited item";
     document.querySelector('textarea[name="remarks"]').value = "Locally edited notes";
     document.querySelector('textarea[name="terms"]').value = "Locally edited terms";
@@ -126,6 +128,7 @@ try {
       termsOpen: document.querySelector("#tl-section-terms")?.open,
       status: document.querySelector("[data-tradelink-draft-preview-status]")?.textContent,
       sameTextarea: document.querySelector('textarea[name="lineDescription"]') === window.__tlTextareaBeforeUpdate,
+      addressValue: document.querySelector('textarea[name="customerAddress"]')?.value,
       descriptionValue: document.querySelector('textarea[name="lineDescription"]')?.value,
       remarksValue: document.querySelector('textarea[name="remarks"]')?.value,
       termsValue: document.querySelector('textarea[name="terms"]')?.value,
@@ -137,6 +140,7 @@ try {
   assert.equal(updated.sameInput, true, "React must reconcile the existing input node.");
   assert.equal(updated.value, "Locally edited client");
   assert.equal(updated.sameTextarea, true, "React must reconcile the existing multiline control.");
+  assert.equal(updated.addressValue, "Locally edited address");
   assert.equal(updated.descriptionValue, "Locally edited item");
   assert.equal(updated.remarksValue, "Locally edited notes");
   assert.equal(updated.termsValue, "Locally edited terms");
@@ -186,6 +190,7 @@ try {
   const resetMarkup = await page.evaluate(() =>
     window.__tlBuildMarkup({
       clientName: "Reset client",
+      customerAddress: "Reset address",
       lineDescription: "Reset item",
       remarks: "Reset note",
       terms: "Reset terms",
@@ -203,6 +208,7 @@ try {
   }, resetMarkup);
   assert.equal(await page.locator("#customer-name").inputValue(), "Reset client",
     "Intentional form resets must apply new React default values.");
+  assert.equal(await page.locator('textarea[name="customerAddress"]').inputValue(), "Reset address");
   assert.equal(await page.locator('textarea[name="lineDescription"]').inputValue(), "Reset item");
   assert.equal(await page.locator('textarea[name="remarks"]').inputValue(), "Reset note");
   assert.equal(await page.locator('textarea[name="terms"]').inputValue(), "Reset terms");
@@ -232,6 +238,9 @@ try {
       "Switching document modules must not carry unsaved fields into the next editor.");
     assert.equal(await page.locator('textarea[name="lineDescription"]').inputValue(), "Test item",
       "Every document type must retain its editable multiline item description.");
+    assert.equal(await page.locator('textarea[name="customerAddress"]').count(),
+      type === "quotation" ? 1 : 0,
+      "The quotation-only client address field must follow the existing document contract.");
   }
 
   await page.evaluate(() => {
