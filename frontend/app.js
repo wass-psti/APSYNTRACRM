@@ -1824,10 +1824,13 @@ function shell(body){
    screen:tradeLinkReactScreen,
    userId:state.context?.user_id||'',workspaceId:state.context?.workspace_id||''
   }).then(ready=>{
-   if(!ready||!needsPostMount||!tradeLinkReactContainer.isConnected)return;
-   mountTradeLinkTabMotion(root);
-   paintTradeLinkRecoveryStatus();
-   void refreshTradeLinkRecoveryChoices();
+   if(!tradeLinkReactContainer.isConnected)return;
+   const fallback=!ready&&tradeLinkReactContainer.dataset.tlRenderer==='legacy-fallback';
+   if((ready&&needsPostMount)||fallback){
+    mountTradeLinkTabMotion(root);
+    paintTradeLinkRecoveryStatus();
+    void refreshTradeLinkRecoveryChoices();
+   }
   }).catch(notice);
   tradeLinkReactAppliedMarkup=tradeLinkReactMarkup;
   tradeLinkReactAppliedScreen=tradeLinkReactScreen;
