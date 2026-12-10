@@ -9,7 +9,7 @@ Make TradeLink All Documents operate as one database-backed repository. Search, 
 - Added `public.tl03_documents_query` and its private implementation. The function is additive; the existing `tl03_documents_page` and list RPCs remain available. A follow-up migration (`20261127024948`) corrects cursor-key validation to use PostgreSQL's supported `jsonb_object_keys()` function.
 - Database-wide substring search covers document number, customer name, reference number and PO number.
 - Document type, workflow state, archive state and visibility filters are applied before pagination.
-- Inclusive last-updated date ranges are interpreted as UTC dates and applied in SQL before pagination.
+- Inclusive last-updated date ranges use the Philippine calendar (Asia/Manila) and are applied in SQL before pagination.
 - Global sorting supports created time, updated time, document number, document type and revision, in ascending or descending order.
 - Keyset cursors carry the active sort value and immutable document ID as the deterministic tie-breaker. The response includes the full filtered count and the next cursor.
 - TradeLink All Documents now requires the unified repository RPC. It does not silently present a legacy 50-record response as global search results.
@@ -32,7 +32,7 @@ The dedicated PostgreSQL 17 workflow provisions an isolated database, installs t
 The acceptance suite checks:
 
 1. Global substring search by document number, client name, reference number and PO number.
-2. Inclusive UTC last-updated date filtering: single-day, lower-bound-only and upper-bound-only ranges.
+2. Inclusive Philippine Time (Asia/Manila) last-updated date filtering: single-day, lower-bound-only and upper-bound-only ranges.
 3. All five sort fields—created time, updated time, document number, document type and revision—in ascending and descending order.
 4. Stable keyset pagination across 50+10 records, including full filtered counts and no duplicate or skipped IDs.
 5. Repeated sort values with immutable document-ID tie-breaking.
