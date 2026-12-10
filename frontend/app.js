@@ -3321,6 +3321,16 @@ function openUnifiedNotification(item){
   openTimeTrackerView(item.metadata?.view);
   return;
  }
+ if(item?.source==='chatroom'&&typeof item.metadata?.conversationId==='string'){
+  window.dispatchEvent(new CustomEvent('apsyntra:chatroom:open',{detail:{conversationId:item.metadata.conversationId}}));
+ }
+ if(item?.source==='intracom'&&typeof item.sourceId==='string'&&typeof item.metadata?.threadId==='string'){
+  window.dispatchEvent(new CustomEvent('apsyntra:intracom:open',{detail:{
+   id:item.sourceId,threadId:item.metadata.threadId,kind:item.kind,
+   eventKind:item.metadata.eventKind,eventVersion:item.metadata.eventVersion,
+   replyId:item.metadata.replyId||null,isUnread:item.isUnread===true
+  }}));
+ }
  if(typeof item?.href==='string'&&item.href.startsWith('#/')){
   if(location.hash===item.href)void onRoute().catch(error=>notice(error));
   else location.hash=item.href;
