@@ -656,6 +656,7 @@ export function NativePortal({
   const [loadError, setLoadError] = useState("");
   const [formErrors, setFormErrors] = useState({});
   const [recoveryPending, setRecoveryPending] = useState(false);
+  const [pendingNotification, setPendingNotification] = useState(null);
   const initialNotification = useMemo(() => {
     if (typeof window === "undefined") return null;
     const query = window.location.hash.split("?")[1] || "";
@@ -1524,6 +1525,32 @@ export function NativePortal({
   }
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleNotificationOpen = (event) => {
+      const notification = event.detail;
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (!notification || !uuid.test(notification.id || "") ||
+          !uuid.test(notification.threadId || "") ||
+          typeof notification.kind !== "string" ||
+          typeof notification.eventKind !== "string" ||
+          !Number.isSafeInteger(notification.eventVersion) || notification.eventVersion < 1 ||
+          (notification.replyId && !uuid.test(notification.replyId))) {
+        return;
+      }
+      setPendingNotification(notification);
+    };
+    window.addEventListener("apsyntra:intracom:open", handleNotificationOpen);
+    return () => window.removeEventListener("apsyntra:intracom:open", handleNotificationOpen);
+  }, []);
+
+  useEffect(() => {
+    if (pendingNotification) {
+      if (loading || recoveryPending || !directory || !active()) return;
+      initialNotificationHandled.current = true;
+      setPendingNotification(null);
+      openNotification(pendingNotification);
+      return;
+    }
     if (
       !initialNotification ||
       initialNotificationHandled.current ||
@@ -1536,7 +1563,7 @@ export function NativePortal({
     }
     initialNotificationHandled.current = true;
     openNotification(initialNotification);
-  }, [initialNotification, loading, recoveryPending, directory, active]);
+  }, [pendingNotification, initialNotification, loading, recoveryPending, directory, active]);
 
   function loadMore() {
     if (blockPendingNavigation()) return;
