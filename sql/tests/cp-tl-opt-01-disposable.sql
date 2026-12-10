@@ -381,10 +381,8 @@ DECLARE
  viewer_email text;
 BEGIN
  IF private.tl03_can_view_documents(board) IS DISTINCT FROM TRUE
-  OR private.tl03_can_manage(board) IS DISTINCT FROM FALSE
-  OR private.tl03_can_create_draft(board) IS DISTINCT FROM FALSE
-  OR private.tl03_can_review(board) IS DISTINCT FROM FALSE THEN
-  RAISE EXCEPTION 'Shared viewer must be a non-manager TradeLink User without creator or reviewer capabilities';
+  OR private.tl03_can_manage(board) IS DISTINCT FROM FALSE THEN
+  RAISE EXCEPTION 'Shared viewer must be a non-manager TradeLink User with no owned or assigned documents';
  END IF;
 
  SELECT lower(email) INTO viewer_email FROM auth.users WHERE id=auth.uid();
