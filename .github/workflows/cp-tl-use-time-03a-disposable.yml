@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'sql/candidates/cp-tl-use-time-03a-repeat-validation.sql'
+      - 'supabase/migrations/20261210133613_cp_tl_use_time_03a_repeat_validation.sql'
       - 'sql/tests/cp-tl-use-time-03a-disposable.sql'
       - 'sql/tests/cp-tl-use-time-03a-matrix-disposable.sql'
       - 'scripts/cp-tl-gm-05a-disposable.sh'
@@ -11,6 +12,7 @@ on:
     branches: [main]
     paths:
       - 'sql/candidates/cp-tl-use-time-03a-repeat-validation.sql'
+      - 'supabase/migrations/20261210133613_cp_tl_use_time_03a_repeat_validation.sql'
       - 'sql/tests/cp-tl-use-time-03a-disposable.sql'
       - 'sql/tests/cp-tl-use-time-03a-matrix-disposable.sql'
       - 'scripts/cp-tl-gm-05a-disposable.sh'
@@ -25,4 +27,6 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Verify registered migration matches exact qualified SQL
+        run: cmp sql/candidates/cp-tl-use-time-03a-repeat-validation.sql supabase/migrations/20261210133613_cp_tl_use_time_03a_repeat_validation.sql
       - run: bash scripts/cp-tl-gm-05a-disposable.sh --repeat-validation

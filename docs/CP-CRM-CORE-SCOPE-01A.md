@@ -211,7 +211,9 @@ The table yields 31 fully verified gates (62 strict acceptance points) and 19 im
 - Workflow: [APSYNTRA CRM Frontend Validation #48556867076](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48556867076) — **SUCCESS**.
 - Production Worker version: `e0112a7b-5fb4-4738-add2-0810834bdd34`.
 - Deployment, exact hosted asset verification and hosted runtime checks (steps 40–46) succeeded. The live responsive matrix emitted `CP_CRM_FE_RESP_01A1_LIVE_WORKER_MATRIX_PASS`.
-- Current repository `main` head: [`551d139181319ac4ab720f0fa5e6cf5bf51a5348`](https://github.com/wass-psti/APSYNTRACRM/commit/551d139181319ac4ab720f0fa5e6cf5bf51a5348), the documentation-only merge of PR #1366. It does not change the deployed runtime.
+- Current repository `main` head at this evidence cut: [`cf40e204293535fad284e366255c8e960ce4eabf`](https://github.com/wass-psti/APSYNTRACRM/commit/cf40e204293535fad284e366255c8e960ce4eabf), the documentation-only merge of PR #1369.
+- The intervening code-bearing repository commit [`e5b0bf0fedb1edd4079fe109bcc4dde1cab09f28`](https://github.com/wass-psti/APSYNTRACRM/commit/e5b0bf0fedb1edd4079fe109bcc4dde1cab09f28) is PR #1367, a Project Leads database-migration candidate. Its changed files are documentation, Supabase baseline/manifest files and the candidate SQL migration; it does not change CRM frontend runtime files.
+- The migration-related mainline validation [workflow #48559168470](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48559168470) is separate from this CRM-core scope. The verified Worker version `e0112a7b-5fb4-4738-add2-0810834bdd34` remains the latest deployed frontend runtime for the main CRM core.
 - Disposition: **PR #1250 MERGED / MAINLINE-QUALIFIED / PRODUCTION-DEPLOYED as part of revision `ea753aa`**.
 
 ### Additional retained evidence
