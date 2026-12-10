@@ -73,7 +73,7 @@ export async function qualifyRfqLifecycle({sql,context,browser,origin,admin,sell
   await view.getByRole("button",{name:"Edit supplier reply",exact:true}).click();
   const reply=view.getByRole("form",{name:"Edit supplier reply"});
   await reply.getByLabel("Item 1 — Quoted unit price",{exact:true}).fill("1250.1234");
-  await reply.getByLabel("Item 1 — Currency",{exact:true}).selectOption("USD");
+  await reply.getByLabel("Item 1 — Quotation currency",{exact:true}).selectOption("USD");
   await reply.getByRole("button",{name:"Save supplier reply",exact:true}).click();
   await view.getByText("Supplier reply saved.",{exact:true}).waitFor();
   const manual=await get();assert.equal(manual.version,3);assert.equal(manual.lines[0].quotedPrice,"1250.1234");
@@ -112,8 +112,11 @@ export async function qualifyRfqLifecycle({sql,context,browser,origin,admin,sell
   await sellerView.getByText("REPLIED · Revision 5",{exact:true}).waitFor();
   await sellerView.getByRole("button",{name:"Load document library"}).click();
   for(const [version,bytes] of [[1,quote],[2,quote2]]){
+   const link=sellerView.getByRole("link",{name:"Download file: consolidated-offer.pdf",exact:true});
+   const prior=await link.count()?await link.getAttribute("href"):null;
    await sellerView.getByRole("button",{name:"Download consolidated-offer.pdf version "+version,exact:true}).click();
-   const link=sellerView.getByRole("link",{name:"Download file: consolidated-offer.pdf",exact:true});await link.waitFor();
+   await sellerPage.waitForFunction(previous=>{const a=Array.from(document.querySelectorAll("a")).find(a=>a.textContent==="Download file: consolidated-offer.pdf");return a&&a.getAttribute("href")!==previous;},prior);
+   await link.waitFor();
    assert.deepEqual(Buffer.from(await (await fetch(await link.getAttribute("href"))).arrayBuffer()),bytes);
   }
   const search=await fetch(origin+"/__documents?"+new URLSearchParams({workspace,rfq:id,rfqRevision:"5",operation:"search"}),{method:"POST",headers:{authorization:"Bearer "+seller.token,"content-type":"application/json"},body:"{}"});
