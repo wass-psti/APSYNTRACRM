@@ -413,6 +413,36 @@ try{
  assert.equal(lost,1);
  const recovered=await rpc(admin,"project_leads_rfq_v1",{p_workspace_id:workspace,p_lead_id:leadId});
  assert.equal(recovered.data.count,3);
+ // Exercise real pagination with 27 durable, disposable RFQs, not mocked pages.
+ const currentSource=await rpc(admin,"project_leads_boq_v1",{p_workspace_id:workspace,p_lead_id:leadId});
+ assert.equal(currentSource.status,200);
+ for(let i=0;i<12;i++){
+  const batch=await rpc(admin,"project_leads_rfq_write_v1",{p_workspace_id:workspace,p_operation:"create",p_lead_id:leadId,p_lead_version:currentSource.data.version,p_supplier_ids:[supplierId,secondSupplier.data.record.id],p_line_ids:[currentSource.data.lines[0].id],p_request_id:crypto.randomUUID(),p_notes:"Disposable pagination "+i});
+  assert.equal(batch.status,200,JSON.stringify(batch.data));assert.equal(batch.data.records.length,2);
+ }
+ const ordered=await rpc(admin,"project_leads_rfq_v1",{p_workspace_id:workspace,p_limit:100});
+ assert.equal(ordered.status,200);assert.equal(ordered.data.count,27);
+ const numbers=ordered.data.items.map(row=>row.rfqNo);
+ assert.equal(new Set(numbers).size,27);
+ const table=rw.getByRole("region",{name:"RFQ registry"});
+ const previous=rw.getByRole("button",{name:"Previous RFQs",exact:true});
+ const next=rw.getByRole("button",{name:"Next RFQs",exact:true});
+ await rw.getByRole("button",{name:"Refresh RFQs",exact:true}).click();
+ await rw.getByText("27 RFQs",{exact:true}).waitFor();
+ assert.deepEqual(await table.getByRole("button").allTextContents(),numbers.slice(0,25));
+ assert.equal(await previous.isDisabled(),true);assert.equal(await next.isEnabled(),true);
+ await next.click();await table.getByRole("button",{name:numbers[25],exact:true}).waitFor();
+ assert.deepEqual(await table.getByRole("button").allTextContents(),numbers.slice(25));
+ assert.equal(await next.isDisabled(),true);assert.equal(await previous.isEnabled(),true);
+ await previous.click();await table.getByRole("button",{name:numbers[0],exact:true}).waitFor();
+ assert.deepEqual(await table.getByRole("button").allTextContents(),numbers.slice(0,25));
+ assert.equal(await previous.isDisabled(),true);
+ // Reload must return to the canonical first page and retain every RFQ.
+ await rfqPage.reload();await rfqPage.waitForFunction(()=>window.plBoqFixtureReady===true);await rfqPage.evaluate(a=>window.plBoqFixture.open(a),admin);
+ await rfqPage.getByRole("button",{name:"Supplier RFQs",exact:true}).click();
+ await table.getByRole("button",{name:numbers[0],exact:true}).waitFor();
+ assert.deepEqual(await table.getByRole("button").allTextContents(),numbers.slice(0,25));
+ console.log("PROJECT_LEADS_RFQ_M3_PAGINATION_PASS",27,25,2);
  assert.equal(psql(fingerprintSql),rfqBefore);
  assert.equal((await rpc(engineer,"project_leads_rfq_v1",{p_workspace_id:workspace})).status,403);
  await rfqPage.close();await secondPage.close();
