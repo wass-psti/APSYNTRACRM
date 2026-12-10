@@ -2489,10 +2489,36 @@ try {
     );
     await deliverRealtimeHint(q, eng, exactMentionRealtime);
   }
-  await q.waitForFunction((expected) => {
-    const badge = document.querySelector(".ic-portal__nav-count");
-    return Number(badge?.textContent || 0) === expected;
-  }, unreadBefore + 1);
+  const serverUnreadAfter = (
+    await e.loadNotifications({ kind: "all", limit: 1 })
+  ).unreadCount;
+  assert.equal(
+    serverUnreadAfter,
+    unreadBefore + 1,
+    "The exact mention must add one persisted unread inbox notification.",
+  );
+  try {
+    await q.waitForFunction((expected) => {
+      const badge = document.querySelector(".ic-portal__nav-count");
+      return Number(badge?.textContent || 0) === expected;
+    }, unreadBefore + 1);
+  } catch (error) {
+    const pageState = await q.evaluate(() => ({
+      badge: document.querySelector(".ic-portal__nav-count")?.textContent || null,
+      realtimeEvents: window.__intracomRealtimeEvents || [],
+      reconnects: window.__intracomRealtimeReconnects || 0,
+    }));
+    console.log(
+      "INTRACOM_06A2_LIVE_NOTIFICATION_BADGE_DIAGNOSTIC",
+      JSON.stringify({
+        unreadBefore,
+        serverUnreadAfter,
+        exactMentionUnread: exactMention.isUnread,
+        pageState,
+      }),
+    );
+    throw error;
+  }
   await q.locator(".ic-portal__nav-item").filter({ hasText: "Notification Inbox" }).click();
   await q.getByRole("heading", { name: "Notification Inbox" }).waitFor();
   await q.getByRole("button", { name: "Unread", exact: true }).click();
