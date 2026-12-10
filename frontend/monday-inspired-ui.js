@@ -194,6 +194,21 @@ window.addEventListener('apsyntra:notifications:reset', () => {
   updateNotificationBadge(null);
   renderUnifiedNotifications();
 });
+window.addEventListener('apsyntra:notifications:error', (event) => {
+  const body = drawer.querySelector('.aps-monday-notification-body');
+  if (!body) return;
+  const message = typeof event.detail?.message === 'string'
+    ? event.detail.message
+    : 'A notification action could not be completed.';
+  const notice = document.createElement('div');
+  notice.className = 'tt-notify-summary';
+  notice.setAttribute('role', 'status');
+  const chip = document.createElement('span');
+  chip.className = 'tt-notify-chip';
+  chip.textContent = message;
+  notice.append(chip);
+  body.prepend(notice);
+});
 document.addEventListener('click', (event) => {
   const target = event.target.closest('[data-aps-monday-notifications], [data-aps-monday-activity], [data-aps-monday-theme-toggle], [data-aps-monday-close], [data-aps-monday-filter], [data-notification-open], [data-notification-read]');
   if (!target) return;
