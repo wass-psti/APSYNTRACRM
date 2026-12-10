@@ -472,7 +472,7 @@ try{
  assert.deepEqual((await rpc(admin,"project_leads_rfq_v1",{p_workspace_id:workspace,p_id:replySource.id})).data.record,signedReply.record);
  console.log("PROJECT_LEADS_RFQ_M4_SIGNED_REPLY_PASS");
  // M4.2: exercise the real React editor through both signed accounts.
- async function openReplyDetail(page,account){
+ async function openReplyDetail(page,account,finalized=false){
   await page.reload();await page.waitForFunction(()=>window.plBoqFixtureReady===true);await page.evaluate(a=>window.plBoqFixture.open(a),account);
   await page.getByRole("button",{name:"Supplier RFQs",exact:true}).click();
   const workspaceView=page.getByRole("region",{name:"Supplier RFQ workspace"});
@@ -480,7 +480,8 @@ try{
   const target=workspaceView.getByRole("button",{name:replySource.rfqNo,exact:true});
   if(!await target.count())await workspaceView.getByRole("button",{name:"Next RFQs",exact:true}).click();
   await target.click();
-  await workspaceView.getByRole("button",{name:"Edit supplier reply",exact:true}).waitFor();
+  if(finalized)await workspaceView.getByRole("region",{name:"Supplier quotation lines"}).waitFor();
+  else await workspaceView.getByRole("button",{name:"Edit supplier reply",exact:true}).waitFor();
   return workspaceView;
  }
  const av=await openReplyDetail(rfqPage,admin),sv=await openReplyDetail(secondPage,sales);
@@ -706,6 +707,61 @@ try{
  await previewForm.getByText("2 of 2 rows valid. No quotation saved.",{exact:true}).waitFor();
  assert.equal(quotationFingerprint(),documentBefore);
  console.log("PROJECT_LEADS_RFQ_M4_REQUEST_DOCUMENT_PASS");
+ // Explicit finalization: invalid readiness, stale version, rollback, one mutation and reload.
+ await previewForm.getByRole("button",{name:"Close quotation preview",exact:true}).click();
+ await av.getByRole("region",{name:"Supplier quotation lines"}).waitFor();
+ const latest=(await rpc(admin,"project_leads_rfq_v1",{p_workspace_id:workspace,p_id:replySource.id})).data.record;
+ const finalizeArgs={p_workspace_id:workspace,p_lead_id:leadId,p_id:replySource.id,p_expected_version:latest.version};
+ const beforeFinal=quotationFingerprint();
+ assert.equal((await rpc(sales,"project_leads_rfq_finalize_v1",{...finalizeArgs,p_expected_version:latest.version-1})).status,409);
+ assert.equal(quotationFingerprint(),beforeFinal);
+ // Deactivate all priced currencies; readiness must fail without mutation.
+ const codes=[...new Set(latest.lines.map(line=>line.quotedCurrencyCode).filter(Boolean))];
+ assert.ok(codes.every(code=>/^[A-Z]{3}$/.test(code)));
+ psql("UPDATE project_leads.currencies SET \"isActive\"=false WHERE code IN ("+codes.map(code=>"'"+code+"'").join(",")+");");
+ assert.equal((await rpc(sales,"project_leads_rfq_finalize_v1",finalizeArgs)).status,400);
+ assert.equal(quotationFingerprint(),beforeFinal);
+ psql("UPDATE project_leads.currencies SET \"isActive\"=true WHERE code IN ("+codes.map(code=>"'"+code+"'").join(",")+");");
+ // Fail after the status UPDATE, during the audit INSERT; both must roll back.
+ psql("CREATE FUNCTION project_leads.fixture_finalize_failure() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action='rfq.replied' THEN RAISE EXCEPTION 'Injected finalization audit failure'; END IF; RETURN NEW; END $$; CREATE TRIGGER fixture_finalize_failure BEFORE INSERT ON project_leads.audit_logs FOR EACH ROW EXECUTE FUNCTION project_leads.fixture_finalize_failure();");
+ try{
+  const rejected=await rpc(sales,"project_leads_rfq_finalize_v1",finalizeArgs);
+  assert.ok(rejected.status>=400);assert.equal(quotationFingerprint(),beforeFinal);
+ }finally{psql("DROP TRIGGER fixture_finalize_failure ON project_leads.audit_logs; DROP FUNCTION project_leads.fixture_finalize_failure();");}
+ // Clear a line through the genuine reply RPC to demonstrate partial responses.
+ const clear=latest.lines.find(line=>line.quotedPrice!=="0");assert.ok(clear);
+ const partial=await rpc(sales,"project_leads_rfq_reply_v1",{p_workspace_id:workspace,p_lead_id:leadId,p_id:replySource.id,p_expected_version:latest.version,p_lines:[{id:clear.id,version:clear.version,quotedPrice:null,quotedCurrencyCode:null}]});
+ assert.equal(partial.status,200);
+ const source=partial.data.record;
+ assert.ok(source.lines.some(line=>line.quotedPrice==="0"));assert.ok(source.lines.some(line=>line.quotedPrice===null));
+ await openReplyDetail(rfqPage,admin);
+ const finalizeButton=av.getByRole("button",{name:"Finalize supplier response",exact:true});
+ await finalizeButton.waitFor();
+ rfqPage.once("dialog",dialog=>dialog.dismiss());
+ await finalizeButton.click();
+ assert.equal((await rpc(sales,"project_leads_rfq_v1",{p_workspace_id:workspace,p_id:replySource.id})).data.record.status,"SENT");
+ let finalWrites=0;
+ await rfqPage.route("**/rpc/project_leads_rfq_finalize_v1",async route=>{
+  if(route.request().postDataJSON().p_expected_version===null)return route.continue();
+  finalWrites++;const response=await route.fetch();assert.equal(response.status(),200);await route.abort();
+ });
+ rfqPage.once("dialog",dialog=>dialog.accept());
+ await finalizeButton.click();
+ await av.getByText(/Finalization response not confirmed. Current RFQ state: REPLIED/).waitFor();
+ assert.equal(finalWrites,1);await rfqPage.unroute("**/rpc/project_leads_rfq_finalize_v1");
+ const completed=(await rpc(sales,"project_leads_rfq_v1",{p_workspace_id:workspace,p_id:replySource.id})).data.record;
+ assert.equal(completed.status,"REPLIED");assert.equal(completed.version,source.version+1);assert.ok(completed.replyReceivedAt);
+ assert.deepEqual(completed.lines,source.lines);assert.deepEqual(completed.sourceVersions,source.sourceVersions);
+ assert.equal(completed.history.filter(event=>event.action==="rfq.replied").length,1);
+ assert.equal(completed.history.find(event=>event.action==="rfq.replied").diff.quotedLineCount,1);
+ const afterFinal=quotationFingerprint();
+ assert.equal((await rpc(sales,"project_leads_rfq_finalize_v1",{...finalizeArgs,p_expected_version:completed.version})).status,409);
+ assert.equal(quotationFingerprint(),afterFinal);
+ await openReplyDetail(rfqPage,admin,true);
+ await av.getByText("REPLIED · Revision "+completed.version,{exact:true}).waitFor();
+ assert.equal(await finalizeButton.count(),0);
+ assert.equal(psql(fingerprintSql),rfqBefore);
+ console.log("PROJECT_LEADS_RFQ_M4_FINALIZATION_PASS");
 
 
 

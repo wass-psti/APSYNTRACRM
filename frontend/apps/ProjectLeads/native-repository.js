@@ -314,6 +314,30 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
     throw error;
    }
   },
+  // Missing RPC means the independently installed finalization candidate is inactive.
+  async rfqFinalizeAvailable({leadId,id}={}){
+   if(!isWorkspaceId(leadId)||!isWorkspaceId(id))throw Error("Invalid RFQ finalization scope.");
+   check();
+   try{
+    await api.rpc("project_leads_rfq_finalize_v1",{p_workspace_id:workspaceId,p_lead_id:leadId,p_id:id,p_expected_version:null});
+    throw Error("Unexpected RFQ finalization capability response.");
+   }catch(error){
+    check();
+    if(error?.code==="PGRST202")return false;
+    if(error?.code==="22023"&&error.message==="Invalid RFQ finalization revision")return true;
+    throw error;
+   }
+  },
+  async finalizeRfq({leadId,id,version}={}){
+   if(!isWorkspaceId(leadId)||!isWorkspaceId(id)||!rfqVersion(version))throw Error("Invalid RFQ finalization.");
+   const result=await request("project_leads_rfq_finalize_v1",{p_lead_id:leadId,p_id:id,p_expected_version:version},"project-leads-rfq-finalize-v1");
+   const row=validateRfqRecord(result.record,true);
+   if(!result.actor.commercial||row.id!==id||row.leadId!==leadId||row.status!=="REPLIED"||row.version!==version+1||
+    typeof row.replyReceivedAt!=="string"||!Number.isFinite(Date.parse(row.replyReceivedAt))||
+    !row.history.some(event=>event.action==="rfq.replied"&&event.actorId===result.actor.id&&event.diff?.rfqVersion===row.version&&event.diff?.previousVersion===version))
+    throw Error("Invalid RFQ finalization receipt. Refresh before retrying.");
+   return result;
+  },
   async saveRfqReply({leadId,id,version,lines}={}){
    if(!isWorkspaceId(leadId)||!isWorkspaceId(id)||!rfqVersion(version)||!Array.isArray(lines)||lines.length<1||lines.length>200||new Set(lines.map(line=>line?.id)).size!==lines.length)throw Error("Invalid RFQ reply.");
    const fields=["quotedPrice","quotedCurrencyCode","quotedLeadTimeDays","supplierNote"];
