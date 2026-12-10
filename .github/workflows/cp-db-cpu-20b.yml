@@ -1,0 +1,51 @@
+name: CP-DB-CPU-20B - Migration ledger identity reconciliation
+on:
+  pull_request:
+    paths:
+      - "frontend/tests/cp-db-cpu-20b-migration-ledger.test.mjs"
+      - "frontend/tests/time-tracker-admin-migration.test.mjs"
+      - "frontend/tests/cp-db-cpu-20a-migration.test.mjs"
+      - "sql/tests/cp-db-cpu-20a-read-path-acceptance.sql"
+      - "supabase/migrations/20261209085646_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql"
+      - "supabase/migrations/20261209093908_cp_db_cpu_20a_workspace_context_single_resolution.sql"
+      - "supabase/migration-source-manifest.json"
+      - "supabase/baselines/cp-tt-ot-01d4-production-baseline-20261205.json"
+      - "scripts/verify-cp-db-cpu-20b-migration-ledger.mjs"
+      - ".github/workflows/cp-db-cpu-20b.yml"
+  push:
+    branches: [main]
+    paths:
+      - "frontend/tests/cp-db-cpu-20b-migration-ledger.test.mjs"
+      - "frontend/tests/time-tracker-admin-migration.test.mjs"
+      - "frontend/tests/cp-db-cpu-20a-migration.test.mjs"
+      - "sql/tests/cp-db-cpu-20a-read-path-acceptance.sql"
+      - "supabase/migrations/20261209085646_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql"
+      - "supabase/migrations/20261209093908_cp_db_cpu_20a_workspace_context_single_resolution.sql"
+      - "supabase/migration-source-manifest.json"
+      - "supabase/baselines/cp-tt-ot-01d4-production-baseline-20261205.json"
+      - "scripts/verify-cp-db-cpu-20b-migration-ledger.mjs"
+      - ".github/workflows/cp-db-cpu-20b.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  migration-ledger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify migration source manifest
+        run: node scripts/verify-migration-source-manifest.mjs
+      - name: Verify CP-DB-CPU-20B production ledger identity and checksums
+        run: node scripts/verify-cp-db-cpu-20b-migration-ledger.mjs
+      - name: Run focused migration and TimeTracker regression tests
+        run: >-
+          node --test
+          frontend/tests/cp-db-cpu-20b-migration-ledger.test.mjs
+          frontend/tests/cp-db-cpu-20a-migration.test.mjs
+          frontend/tests/time-tracker-admin-migration.test.mjs

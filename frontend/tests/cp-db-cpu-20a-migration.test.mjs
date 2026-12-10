@@ -8,7 +8,7 @@ const acceptance = readFileSync(
 );
 
 const migration = readFileSync(
-  'supabase/migrations/20261209063527_cp_db_cpu_20a_workspace_context_single_resolution.sql',
+  'supabase/migrations/20261209093908_cp_db_cpu_20a_workspace_context_single_resolution.sql',
   'utf8'
 );
 

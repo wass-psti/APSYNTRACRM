@@ -132,7 +132,7 @@ test('revision conflicts invalidate the captured editor revision and suppress re
 
 
 test('CP-DB-CPU-19A returns non-aborting 409 conflicts before row locking and retains the locked CAS',()=>{
- const migration=readFileSync('supabase/migrations/20261209040000_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql','utf8');
+ const migration=readFileSync('supabase/migrations/20261209085646_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql','utf8');
  const start=migration.indexOf('v_new text := $new$'),end=migration.indexOf('$new$;',start);
  assert.ok(start>=0&&end>start);
  const replacement=migration.slice(start,end);

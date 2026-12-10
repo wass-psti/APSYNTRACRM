@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - "frontend/tests/cp-db-cpu-20a-migration.test.mjs"
-      - "supabase/migrations/20261209063527_cp_db_cpu_20a_workspace_context_single_resolution.sql"
+      - "supabase/migrations/20261209093908_cp_db_cpu_20a_workspace_context_single_resolution.sql"
       - "supabase/migration-source-manifest.json"
       - "sql/tests/cp-db-cpu-20a-disposable-setup.sql"
       - "sql/tests/cp-db-cpu-20a-read-path-acceptance.sql"
@@ -13,7 +13,7 @@ on:
     branches: [main]
     paths:
       - "frontend/tests/cp-db-cpu-20a-migration.test.mjs"
-      - "supabase/migrations/20261209063527_cp_db_cpu_20a_workspace_context_single_resolution.sql"
+      - "supabase/migrations/20261209093908_cp_db_cpu_20a_workspace_context_single_resolution.sql"
       - "supabase/migration-source-manifest.json"
       - "sql/tests/cp-db-cpu-20a-disposable-setup.sql"
       - "sql/tests/cp-db-cpu-20a-read-path-acceptance.sql"

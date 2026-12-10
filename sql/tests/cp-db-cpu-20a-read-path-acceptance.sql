@@ -12,7 +12,7 @@ SELECT calls FROM pg_stat_user_functions
 WHERE funcid = 'public.current_workspace_id(uuid)'::regprocedure;
 
 SELECT pg_stat_reset_single_function_counters('public.current_workspace_id(uuid)'::regprocedure);
-\ir ../../supabase/migrations/20261209063527_cp_db_cpu_20a_workspace_context_single_resolution.sql
+\ir ../../supabase/migrations/20261209093908_cp_db_cpu_20a_workspace_context_single_resolution.sql
 
 CREATE TEMP TABLE active_optimized AS
 SELECT public.wm_auth_access_context() AS payload;
