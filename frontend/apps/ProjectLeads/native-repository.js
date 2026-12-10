@@ -276,6 +276,35 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
    }
    return result;
   },
+  // Comparison is a read-only, bounded projection of one explicitly selected BOQ set.
+  async compareRfqs({leadId,rfqIds:ids,lineIds}={}){
+   if(!isWorkspaceId(leadId)||!rfqIds(ids,50)||!rfqIds(lineIds,200))throw Error("Invalid RFQ comparison selection.");
+   const result=await request("project_leads_rfq_compare_v1",{p_lead_id:leadId,p_rfq_ids:ids,p_line_ids:lineIds},"project-leads-rfq-compare-v1");
+   if(!result.actor.commercial||result.leadId!==leadId||!rfqVersion(result.leadVersion)||
+    typeof result.currencyCode!=="string"||!Number.isInteger(result.minorUnit)||result.minorUnit<0||result.minorUnit>4||
+    typeof result.calculationDate!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(result.calculationDate)||
+    !Array.isArray(result.lineIds)||result.lineIds.length!==lineIds.length||result.lineIds.some((id,i)=>id!==lineIds[i])||
+    !Array.isArray(result.quotations)||result.quotations.length!==ids.length||new Set(result.quotations.map(q=>q?.rfqId)).size!==ids.length)throw Error("Invalid RFQ comparison response.");
+   for(const q of result.quotations){
+    if(!ids.includes(q.rfqId)||!isWorkspaceId(q.supplierId)||!rfqVersion(q.rfqVersion)||typeof q.rfqNo!=="string"||typeof q.supplier!=="string"||
+     !["REPLIED","APPLIED"].includes(q.status)||!Array.isArray(q.lines)||q.lines.length!==lineIds.length||new Set(q.lines.map(line=>line?.boqLineId)).size!==lineIds.length||
+     !optionalDecimal(q.completeTotal)||typeof q.lowestComplete!=="boolean"||(q.completeTotal===null&&q.lowestComplete))throw Error("Invalid RFQ comparison quotation.");
+    for(const line of q.lines){
+     const ready=line.state==="READY";
+     if(!lineIds.includes(line.boqLineId)||!rfqVersion(line.boqVersion)||typeof line.description!=="string"||!decimal(line.quantity)||
+      !(line.quotationLineId===null?line.quotationLineVersion===null:isWorkspaceId(line.quotationLineId)&&rfqVersion(line.quotationLineVersion))||
+      !(line.sourceVersion===null||rfqVersion(line.sourceVersion))||!optionalDecimal(line.quotedQuantity)||!optionalDecimal(line.quotedPrice)||
+      !(line.quotedCurrencyCode===null||typeof line.quotedCurrencyCode==="string")||!(line.leadTimeDays===null||Number.isSafeInteger(line.leadTimeDays)&&line.leadTimeDays>=0)||
+      !["READY","INCOMPLETE","STALE_SOURCE","INACTIVE_CURRENCY","MISSING_FX"].includes(line.state)||
+      !optionalDecimal(line.normalizedUnitPrice)||!optionalDecimal(line.normalizedTotal)||
+      ready!==(line.normalizedUnitPrice!==null&&line.normalizedTotal!==null)||typeof line.lowest!=="boolean"||(!ready&&line.lowest)||
+      (ready&&(!isWorkspaceId(line.quotationLineId)||line.sourceVersion!==line.boqVersion||line.quotedPrice===null||line.quotedCurrencyCode===null)))throw Error("Invalid RFQ comparison line.");
+    }
+    const count=q.lines.filter(line=>line.state==="READY").length;
+    if(q.comparableCount!==count||(q.completeTotal!==null)!==(count===lineIds.length))throw Error("Invalid RFQ comparison totals.");
+   }
+   return result;
+  },
   async writeRfq(operation,{leadId,leadVersion=null,id=null,version=null,supplierIds=null,lineIds=null,replyDueDate=null,currency=null,notes=null,requestId=null}={}){
    const draft=["create","update"].includes(operation),create=operation==="create";
    if(!["create","update","issue","cancel"].includes(operation)||!isWorkspaceId(leadId)||
