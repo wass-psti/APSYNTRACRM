@@ -40,7 +40,7 @@ jobs:
         shell: bash
         run: |
           shopt -s nullglob
-          sources=(frontend/global-search-auxiliary-*.js frontend/apps/Paseo/native-admin.js)
+          sources=(frontend/global-search-auxiliary-*.js frontend/apps/Paseo/native-admin.js frontend/app.js frontend/global-search-native-apps.js)
           for source in "${sources[@]}"; do
             node --check "$source"
           done
