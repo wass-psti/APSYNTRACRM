@@ -160,6 +160,8 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
+      - name: Build source-matched production React host
+        run: npm run build:intracom-react
       - name: Initialize isolated Supabase Auth, PostgREST and Realtime
         run: |
           set -euo pipefail
