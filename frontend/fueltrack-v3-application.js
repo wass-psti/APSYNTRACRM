@@ -9,7 +9,8 @@ export {FUELTRACK_V3_APPLICATION_ROUTE} from './fueltrack-v3-application-route.j
 import {renderFuelTrackApprovals} from './fueltrack-v3-approvals.js?v=cp-ft-approvals-context-02-20261127';
 import {renderFuelTrackLightFuels,renderFuelTrackRefuelingDialog} from './fueltrack-v3-lightfuels.js';
 import {renderFuelTrackActivity} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127';
-import {renderFuelTrackSignedDashboardRich,renderFuelTrackSignedRequestsRich,renderFuelTrackSignedAnalyticsRich} from './fueltrack-v3-signed-views.js?v=cp-ft-all-requests-redesign-02-20261126';
+import {renderFuelTrackSignedDashboardRich,renderFuelTrackSignedRequestsRich,renderFuelTrackSignedAnalyticsRich,fuelTrackSignedAnalyticsModel} from './fueltrack-v3-signed-views.js?v=cp-ft-all-requests-redesign-02-20261126';
+import {fuelTrackAnalyticsModel} from './fueltrack-v3-analytics.js';
 import {verifyFuelTrackBackendSnapshot,projectFuelTrackApprovals,projectFuelTrackLightFuels,renderFuelTrackSignedDashboard,renderFuelTrackSignedRequests,renderFuelTrackSignedAnalytics} from './fueltrack-v3-backend-projections.js';
 export const FUELTRACK_V3_ID=WORK_MANAGEMENT_BOARD_IDS.fueltrack;
 const MARKER='[APSYNTRA:MODULE:fueltrack:v1]';
@@ -232,6 +233,8 @@ export function fuelTrackV3ApplicationView({
    available:false,section:view,actorName:String(actorName||'Member'),
    modeLabel:'FuelTrack+ unavailable',backendBusy:false,
    preflightBusy:false,preflight:null,tabs:[],contentHtml,
+   dashboardModel:null,signedSnapshot:null,boardAnalyticsModel:null,signedAnalyticsModel:null,
+   analyticsView,analyticsRange,analyticsMetric,backendError:'',
    fallbackHtml:contentHtml
   });
  }
@@ -248,11 +251,20 @@ export function fuelTrackV3ApplicationView({
  const tabs=FUELTRACK_TABS.map(tab=>({
   ...tab,href:fuelTrackHref(tab.key),active:view===tab.key
  }));
+ const boardAnalyticsModel=view==='analytics'&&!signed?
+  fuelTrackAnalyticsModel(detail,{range:analyticsRange}):null;
+ const signedAnalyticsModel=view==='analytics'&&signed?
+  fuelTrackSignedAnalyticsModel(signed,backend?.analytics,{
+   view:analyticsView,range:analyticsRange,metric:analyticsMetric
+  }):null;
  const screen={
   available:true,section:view,actorName:String(actorName||'Member'),modeLabel,
   backendBusy:backend?.busy===true,
   preflightBusy:backend?.preflightBusy===true,preflight:backend?.preflight||null,
-  tabs,contentHtml
+  tabs,contentHtml,
+  dashboardModel:model,signedSnapshot:signed,boardAnalyticsModel,signedAnalyticsModel,
+  analyticsView,analyticsRange,analyticsMetric,
+  backendError:typeof backend?.error==='string'?backend.error:''
  };
  return Object.freeze({...screen,fallbackHtml:renderFuelTrackV3ApplicationMarkup(screen)});
 }

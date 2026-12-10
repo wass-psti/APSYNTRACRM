@@ -42,6 +42,8 @@ const stylesheet = readFileSync(stylesheetPath, "utf8");
 
 assert.match(bundle, /mountFuelTrackReactHost/);
 assert.match(bundle, /ft3-react-app/);
+assert.match(bundle, /ft3-dashboard-view/);
+assert.match(bundle, /ft3-analytics-v2/);
 assert.match(bundle, /data-fueltrack-react-root/);
 assert.doesNotMatch(
   bundle,
