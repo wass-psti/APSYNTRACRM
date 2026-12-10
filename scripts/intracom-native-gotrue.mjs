@@ -123,6 +123,9 @@ function repository(actor) {
     },
   });
 }
+// The disposable database records realtime.send rows, then this harness explicitly
+// dispatches them to each signed browser subscription. This verifies the payload
+// and refresh contract; it does not claim to run a live Supabase Realtime WebSocket.
 function realtimeMessages(threadId, eventVersion, changeType) {
   assert.match(threadId, /^[a-f0-9-]{36}$/i);
   assert.ok(Number.isSafeInteger(eventVersion) && eventVersion > 0);
@@ -1243,7 +1246,7 @@ try {
     false,
     "The author remains read through the event they created.",
   );
-  console.log("INTRACOM_06A1_REALTIME_TWO_SESSION_PASS");
+  console.log("INTRACOM_06A1_REALTIME_TWO_SESSION_CONTRACT_PASS");
   await p.getByRole("button", { name: /IC-.*Native browser issue/ }).click();
   await p.getByRole("heading", { name: "Native browser issue" }).waitFor();
   await p.getByRole("button", { name: "Mark unread", exact: true }).waitFor();

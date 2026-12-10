@@ -20,6 +20,7 @@ Deliver persistent per-user follows and read/unread state for native INTRACOM di
 
 - Reuse the existing signed PlatformSync WebSocket and private per-user topic (chatroom:user:<user-id>); no second connection or new Realtime authorization policy is introduced.
 - New discussion activity is broadcast as a minimal invalidation hint to active workspace members who can already read the discussion under intracom.can_read.
+- CI verifies the database fan-out records and the existing PlatformSync JSON/binary dispatch contract; genuine hosted WebSocket delivery remains an M8 acceptance after production activation.
 - Follow/unfollow and read/unread changes are broadcast only to the acting user's private topic, synchronizing other signed sessions for that same account.
 - The payload contains only thread_id, event_version and change_type. Discussion content and employee data are re-read through the existing signed native repository.
 - The transactional notification outbox remains the durable source for the 06A.2 inbox and delivery workflow. 06A.1 does not add an inbox or polling loop.
@@ -41,11 +42,11 @@ Deliver persistent per-user follows and read/unread state for native INTRACOM di
 | M1        | Follow/unfollow persist per user and discussion across reloads and signed sessions; authors auto-follow on creation and newly assigned owners auto-follow on assignment. |
 | M2        | Read/unread state persists across reloads without changing the shared discussion version.                                                                                |
 | M3        | Unread counts update correctly after new replies and remain actor-specific.                                                                                              |
-| M4        | Realtime activity and personal-state invalidations synchronize distinct authenticated sessions through the existing private user topic.                                  |
+| M4        | Database fan-out records and PlatformSync JSON/binary event dispatch are validated; two signed browser sessions exercise their respective refresh handlers using the recorded private-topic messages. Live hosted WebSocket delivery remains an M8 gate. |
 | M5        | Duplicate submissions and interrupted requests recover through the existing receipt contract without duplicate follow, read-state or outbox records.                     |
 | M6        | Native repository, lifecycle, signed RPC, PostgreSQL 17 and shared Realtime regression tests pass.                                                                       |
 | M7        | Desktop, tablet and mobile acceptance passes in light and dark themes.                                                                                                   |
-| M8        | Production deployment and hosted acceptance are verified after the qualified migration is activated.                                                                     |
+| M8        | Production migration activation, Cloudflare deployment and genuine hosted WebSocket delivery are verified with two distinct signed accounts after activation.             |
 
 ## Deployment
 
