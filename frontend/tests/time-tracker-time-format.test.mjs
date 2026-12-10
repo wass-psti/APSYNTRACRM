@@ -11,6 +11,10 @@ import {ownAttendanceCsv} from '../time-tracker-ui.js';
 import {timeTrackerOverviewCsv} from '../time-tracker-overview.js';
 import {timeTrackerLogCsv} from '../time-tracker-log.js';
 
+// CP-TT-OT-UI-02: the screen opens on "Filed today"; these tests inspect every request.
+const {renderTimeTrackerOvertime:renderOvertimeScreen}=await import('../time-tracker-overtime.js');
+const renderAll=(opts={})=>renderOvertimeScreen({...opts,filters:{status:'All',...(opts.filters||{})}});
+
 test('Philippine times display hh:mm AM/PM at midnight, noon and evening',()=>{
  assert.equal(formatTimeTrackerClock('2026-11-20T16:00:00Z'),'12:00 AM');
  assert.equal(formatTimeTrackerClock('2026-11-20T04:00:00Z'),'12:00 PM');
@@ -26,7 +30,7 @@ test('wall clock format remains reversible while OT filing uses requested hours 
  }
  assert.throws(()=>parseTimeTrackerClockInput('25:12'));
  assert.throws(()=>parseTimeTrackerClockInput('13:00 PM'));
- const html=renderTimeTrackerOvertime({modalOpen:true,now:new Date('2026-11-20T04:00:00Z'),
+ const html=renderAll({modalOpen:true,now:new Date('2026-11-20T04:00:00Z'),
   requests:[{id:'ot',name:'Employee',date:'2026-11-20',status:'Submitted',durationMinutes:120,task:'Job'}]});
  assert.match(html,/id="tt-ot-duration-hours" name="durationHours" type="number"/);
  assert.match(html,/id="tt-ot-duration-minutes" name="durationMinutes" type="number"/);

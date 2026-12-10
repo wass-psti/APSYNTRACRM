@@ -114,6 +114,7 @@ try {
     const host = document.createElement("div");
     host.innerHTML = renderTimeTrackerOvertime({
       now: new Date("2026-11-20T04:00:00Z"),
+      filters: { status: "All" },
       modalOpen: true,
       requests: [
         {
@@ -706,6 +707,7 @@ try {
     ...otFixture,
     access: {
       ...otFixture.access,
+      userId: "20000000-0000-4000-8000-000000000001",
       moduleRole: "System Admin",
       manualOtManager: true,
       bootstrapApprover: false,
@@ -745,7 +747,16 @@ try {
     await manualHours.evaluate((el) => [el.type, el.min, el.max, el.step]),
     ["number", "0", "20", "1"],
   );
-  assert.equal(await page.locator("#tt-ot-manual-employee option").count(), 3);
+  // CP-TT-OT-UI-02: the filer is listed first and selected.
+  const manualOptions = page.locator("#tt-ot-manual-employee option");
+  assert.deepEqual(await manualOptions.allTextContents(), [
+    "System Admin (you)",
+    "Test Employee",
+  ]);
+  assert.equal(
+    await manualOptions.first().evaluate((option) => option.selected),
+    true,
+  );
   assert.equal(
     await page.locator("#tt-ot-manual-form button[type=submit]").isDisabled(),
     false,

@@ -1015,7 +1015,7 @@ export class TimeTrackerNativeClient{
    p_board_id:boardId,p_request_id:requestId
   });
   if(!isRecord(receipt)||receipt.id!==requestId||
-     receipt.workspaceId!==before.access.workspaceId||receipt.status!=='Withdrawn'||
+     receipt.workspaceId!==before.access.workspaceId||!['Deleted','Withdrawn'].includes(receipt.status)||
      receipt.withdrawnBy!==before.access.userId)deny('Invalid signed OT withdrawal receipt');
   await checkIdentity(this.auth,this.api,before.access,boardId);
   return Object.freeze({id:receipt.id,status:receipt.status});
@@ -1105,7 +1105,7 @@ export class TimeTrackerNativeClient{
    p_board_id:boardId,p_request_id:requestId,p_expected_status:request.status
   });
   if(!isRecord(receipt)||receipt.id!==requestId||receipt.workspaceId!==before.access.workspaceId||
-     receipt.status!=='Withdrawn'||receipt.previousStatus!==request.status||receipt.deletedBy!==before.access.userId)
+     !['Deleted','Withdrawn'].includes(receipt.status)||receipt.previousStatus!==request.status||receipt.deletedBy!==before.access.userId)
    deny('Overtime deletion receipt is not verified');
   await checkIdentity(this.auth,this.api,before.access,boardId);
   return Object.freeze({id:requestId,previousStatus:receipt.previousStatus});

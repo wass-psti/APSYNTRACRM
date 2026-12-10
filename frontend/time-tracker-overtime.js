@@ -3,7 +3,14 @@ import {formatTimeTrackerClock,formatTimeTrackerDateTime,formatTimeTrackerWallCl
 /** OT records use the signed PostgreSQL workflow and existing request table. */
 export const TT_OT_WRITES_ACCEPTED=true;
 export const TT_OT_MAX_WEEK_OFFSET=5200;
-export const TT_OT_DEFAULT_FILTERS=Object.freeze({weekOffset:0,from:'',to:'',status:'All',search:'',sort:'newest'});
+export const TT_OT_DEFAULT_FILTERS=Object.freeze({weekOffset:0,from:'',to:'',status:'Today',search:'',sort:'newest'});
+/** Status tabs: requests filed today (default), then the period-based views. */
+export const TT_OT_STATUS_FILTERS=Object.freeze(['Today','All','Submitted','Approved','Rejected']);
+/** Date and time a request was filed or decided, as in Leave Manager (Philippine Time). */
+export function timeTrackerOtWhen(value){
+ const t=value?new Date(value):null;
+ return t&&Number.isFinite(+t)?t.toLocaleString('en-US',{timeZone:'Asia/Manila',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'';
+}
 /** Longest custom date range the OT view accepts (about 10 years), matching the week-navigation history limit. */
 export const TT_OT_MAX_RANGE_DAYS=3660;
 /** Exact overtime: any whole number of minutes from 1 minute to 20 hours. */
@@ -339,6 +346,7 @@ export function projectTimeTrackerOtRows(rows=[]){
    attendanceFound:typeof r.attendanceFound==='boolean'?r.attendanceFound:null,
    canDeleteRequest:['Submitted','Approved','Rejected'].includes(r.status)&&r.canDeleteRequest===true,
    decidedAt:typeof r.decidedAt==='string'&&Number.isFinite(Date.parse(r.decidedAt))?r.decidedAt:null,
+   submittedAt:typeof r.submittedAt==='string'&&Number.isFinite(Date.parse(r.submittedAt))?r.submittedAt:null,
    decidedBy:typeof r.decidedBy==='string'?r.decidedBy:null,
    submittedBy:typeof r.submittedBy==='string'?r.submittedBy:null,
    submittedByName:String(r.submittedByName||'').slice(0,100),
@@ -354,7 +362,7 @@ export function projectTimeTrackerOtRows(rows=[]){
    canReviewOt:r.canReviewOt===true,
    canReviewDuration:(otPolicy==='duration-v1'||otPolicy==='manual-duration-v1')&&
     (r.canReviewDuration===true||r.canReviewOt===true),
-   attendanceCredit,durationMinutes,
+   attendanceCredit,durationMinutes,paidMinutes:timeTrackerOtPaidMinutes(durationMinutes),
    task:String(r.task||'').slice(0,500),
    searchText:[String(r.name||'Signed employee'),String(r.task||''),r.date].join(' ').toLocaleLowerCase()
   });
@@ -363,19 +371,25 @@ export function projectTimeTrackerOtRows(rows=[]){
 export function timeTrackerOtMetrics(rows=[],filters={},at=new Date()){
  const opts={...TT_OT_DEFAULT_FILTERS,...filters},week=timeTrackerOtWeek(opts.weekOffset,at);
  const period=timeTrackerOtPeriod(opts,at);
- const all=projectTimeTrackerOtRows(rows).filter(r=>r.date>=period.start&&r.date<=period.end);
+ const projected=projectTimeTrackerOtRows(rows);
+ const all=projected.filter(r=>r.date>=period.start&&r.date<=period.end);
+ const today=phtDay(at);
+ const filedToday=projected.filter(r=>r.status!=='Draft'&&r.submittedAt&&phtDay(new Date(r.submittedAt))===today);
  const approved=all.filter(r=>r.status==='Approved');
  const rejected=all.filter(r=>r.status==='Rejected');
  const submitted=all.filter(r=>r.status==='Submitted');
  const minutes=approved.reduce((n,r)=>n+(r.durationMinutes||0),0);
- const status=['All','Submitted','Approved','Rejected'].includes(opts.status)?opts.status:'All';
+ const status=TT_OT_STATUS_FILTERS.includes(opts.status)?opts.status:'Today';
  const query=String(opts.search||'').toLowerCase().trim().slice(0,120);
- const statusRows=all.filter(r=>r.status!=='Draft'&&(status==='All'||r.status===status));
- statusRows.sort((a,b)=>opts.sort==='oldest'?a.date.localeCompare(b.date):b.date.localeCompare(a.date));
+ const statusRows=status==='Today'?[...filedToday]:all.filter(r=>r.status!=='Draft'&&(status==='All'||r.status===status));
+ const order=(a,b)=>a.date.localeCompare(b.date)||String(a.submittedAt||'').localeCompare(String(b.submittedAt||''));
+ statusRows.sort((a,b)=>opts.sort==='oldest'?order(a,b):order(b,a));
  const visible=statusRows.filter(r=>!query||r.searchText.includes(query));
  const owners=new Map();
  for(const r of all)owners.set(r.name,(owners.get(r.name)||0)+1);
- return {week,period,all,statusRows,visible,search:query,approvedMinutes:minutes,submitted:submitted.length,
+ return {week,period,all,status,statusRows,visible,search:query,approvedMinutes:minutes,submitted:submitted.length,
+  filedToday:filedToday.length,
+  approvedPaidMinutes:approved.reduce((n,r)=>n+(r.paidMinutes||0),0),
   approved:approved.length,rejected:rejected.length,
   pendingMinutes:submitted.reduce((n,r)=>n+(r.durationMinutes||0),0),
   rejectedMinutes:rejected.reduce((n,r)=>n+(r.durationMinutes||0),0),
@@ -400,19 +414,25 @@ const row=(r,access,query='',expandedRequestIds=[],otContractActive=false)=>{
  };
  return '<article class="tt-ot-request tt-ot-reference-row" data-request-id="'+esc(r.id)+'" data-search-text="'+esc(r.searchText)+'"'+
   (query&&!r.searchText.includes(query)?' hidden':'')+'>'+
-  '<div class="tt-ot-reference-person"><span class="tt-ot-reference-avatar" aria-hidden="true">'+memberAvatarContent(initials,r.ownerId??r.userId??r.user_id)+'</span><strong>'+esc(r.name)+'</strong></div>'+
+  '<div class="tt-ot-reference-person"><span class="tt-ot-reference-avatar" aria-hidden="true">'+memberAvatarContent(initials,r.ownerId??r.userId??r.user_id)+'</span>'+
+   '<span class="tt-ot-reference-person-text"><strong>'+esc(r.name)+'</strong>'+
+   (r.submittedAt?'<small class="tt-ot-filed">Filed <time datetime="'+esc(r.submittedAt)+'">'+esc(timeTrackerOtWhen(r.submittedAt))+'</time></small>':'')+
+   '</span></div>'+
   '<span class="tt-ot-reference-date">'+esc(fmt(r.date))+
    (r.intervalStartAt&&r.intervalEndAt?'<small>'+esc(formatTimeTrackerClock(r.intervalStartAt))+'–'+esc(formatTimeTrackerClock(r.intervalEndAt))+(new Date(r.intervalEndAt).toLocaleDateString('en-CA',{timeZone:'Asia/Manila'})!==r.date?' (+1 day)':'')+'</small>':'')+'</span>'+
   '<div class="tt-ot-reference-reason"><small>Reason</small><span>'+esc(r.task||'—')+'</span>'+
    (r.attendanceFound===false?'<em class="tt-ot-no-log" title="No attendance log exists for this employee on this date. The request can still be approved or rejected.">No log found</em>':'')+'</div>'+
   '<strong class="tt-ot-reference-hours">'+esc(minutesLabel(r.durationMinutes).trim())+'</strong>'+
+  '<strong class="tt-ot-reference-final tt-ot-final-'+r.status.toLowerCase()+'" title="'+esc(
+   r.paidMinutes!==null&&r.paidMinutes<r.durationMinutes?'Requested minus the 30-minute break (4 hours or more)':'No break deduction under 4 hours')+'">'+
+   esc(r.paidMinutes===null?'—':minutesLabel(r.paidMinutes).trim())+'</strong>'+
   '<div class="tt-ot-reference-attribution tt-ot-reference-filer"><small>Filed by</small><span>'+esc(filer||'Name unavailable')+'</span>'+(r.isManual?' <em class="tt-ot-manual-badge">Manual Entry</em>':'')+'</div>'+
-  '<div class="tt-ot-reference-attribution tt-ot-reference-reviewer"><small>'+esc(decisionLabel)+'</small><span>'+esc(r.status==='Submitted'?'Awaiting review':decider||'Name unavailable')+'</span></div>'+
+  '<div class="tt-ot-reference-attribution tt-ot-reference-reviewer"><small>'+esc(decisionLabel)+'</small><span>'+esc(r.status==='Submitted'?'Awaiting review':decider||'Name unavailable')+'</span>'+
+   (r.status!=='Submitted'&&r.decidedAt?'<small class="tt-ot-decided"><time datetime="'+esc(r.decidedAt)+'">'+esc(timeTrackerOtWhen(r.decidedAt))+'</time></small>':'')+'</div>'+
   '<span class="tt-ot-pill tt-ot-'+r.status.toLowerCase()+'">'+esc(r.status==='Submitted'?'Pending':r.status)+'</span>'+
   '<div class="tt-ot-reference-actions">'+
   (canReview?'<div class="tt-ot-review-actions">'+button('tt-ot-approve','Approve',true)+button('tt-ot-reject','Reject')+'</div>':'')+
   (r.canEditRequest&&otContractActive?button('tt-ot-edit-request','Edit'):'')+
-  (otContractActive&&canPlaceHistoricalOvertime(r,access)?button('tt-ot-place-request','Record actual interval'):'')+
   (r.canEditDecision&&otContractActive?button('tt-ot-edit','Change decision'):'')+
   (r.canDeleteRequest&&otContractActive?button('tt-ot-delete','Delete'):
    r.canWithdraw&&otContractActive?button('tt-ot-withdraw','Remove'):'')+
@@ -488,7 +508,7 @@ export function updateTimeTrackerOvertimePreview(form,requests,ownerId){
  syncExistingOtNotice(form,requests,ownerId,form.querySelector('#tt-ot-date')?.value);
  return true;
 }
-function requestForm({date='',reason='',durationMinutes=null,recordId='',placementTime=''}={},now=new Date(),otContractActive=false,busy=false,durationMode=false,internSessions=null,requests=[],ownerId='',exact=false){
+function requestForm({date='',reason='',durationMinutes=null,recordId=''}={},now=new Date(),otContractActive=false,busy=false,durationMode=false,internSessions=null,requests=[],ownerId='',selfName=''){
  const selectedDate=date||phtDay(now);
  const amount=validTimeTrackerOtMinutes(durationMinutes)?durationMinutes:null;
  const filing=timeTrackerOtFilingAvailability({otContractActive,durationOtContractActive:durationMode},busy);
@@ -499,13 +519,13 @@ function requestForm({date='',reason='',durationMinutes=null,recordId='',placeme
     '<h3 id="tt-ot-modal-title">File Overtime</h3>'+
     '<p id="tt-ot-modal-description">Request approval for hours beyond the regular shift.</p></div>'+
     '<button type="button" data-action="tt-ot-close" aria-label="Close overtime request"'+(busy?' disabled':'')+'>×</button></header>'+
-   '<form id="tt-ot-form"><div class="tt-ot-form-grid"><label class="tt-ot-self-employee" for="tt-ot-self-employee"><span>Employee</span><input id="tt-ot-self-employee" type="text" value="Myself" readonly aria-label="Employee: Myself"></label>'+
+   '<form id="tt-ot-form"><div class="tt-ot-form-grid"><label class="tt-ot-self-employee" for="tt-ot-self-employee"><span>Employee</span><input id="tt-ot-self-employee" type="text" value="'+esc(selfName||'Myself')+'" readonly aria-label="Employee: '+esc(selfName||'Myself')+'"></label>'+
     (Array.isArray(internSessions)?
      '<label>Attendance session<select name="recordId" required><option value="">Select a session</option>'+
       internSessions.map(r=>'<option value="'+esc(r.id)+'"'+(r.id===recordId?' selected':'')+'>'+
        esc(formatTimeTrackerDateTime(r.clockIn))+' · '+esc(r.status)+'</option>').join('')+'</select></label>':
      '<label class="tt-ot-date-field" for="tt-ot-date"><span>Overtime date</span>'+
-      '<input id="tt-ot-date" name="date" type="date" required'+(busy?' disabled':'')+' min="'+esc(shiftPhtDay(phtDay(now),String(placementTime).trim()?-1:-30))+
+      '<input id="tt-ot-date" name="date" type="date" required'+(busy?' disabled':'')+' min="'+esc(shiftPhtDay(phtDay(now),-30))+
       '" max="'+esc(shiftPhtDay(phtDay(now),7))+'" value="'+esc(selectedDate)+'" aria-describedby="tt-ot-date-help">'+
       '<small id="tt-ot-date-help">Select the Philippine work date of the shift. You can file before, during or after your shift. Once approved, the hours are added to that day’s log: an active session clocks out automatically at the end of the shift plus the paid overtime.</small></label>')+
     '<section class="tt-ot-schedule" aria-labelledby="tt-ot-schedule-title">'+
@@ -520,7 +540,7 @@ function requestForm({date='',reason='',durationMinutes=null,recordId='',placeme
       '<div class="tt-ot-duration-foot"><small>Exact minutes · '+TT_OT_MAX_REQUEST_HOURS+'-hour maximum</small><small data-tt-ot-duration-message aria-live="polite">'+
        esc(amount===null?TT_OT_DURATION_MESSAGE:timeTrackerOtDurationLabel(TT_OT_MAX_REQUEST_MINUTES-amount)+' remaining within the '+TT_OT_MAX_REQUEST_HOURS+'-hour maximum.')+
        '</small></div></div>'+paidLine(amount)+'</section>'+
-    (Array.isArray(internSessions)?'':existingOtNotice(requests,ownerId,selectedDate)+placementControl('tt-ot-placement',placementTime,amount,busy,false,false,exact))+
+    (Array.isArray(internSessions)?'':existingOtNotice(requests,ownerId,selectedDate))+
     '<label class="tt-ot-reason" for="tt-ot-reason"><span>Reason for overtime</span>'+
      '<textarea id="tt-ot-reason" name="reason" maxlength="500" rows="3" required'+(busy?' disabled':'')+' placeholder="Briefly explain the work that needs to be completed…" aria-describedby="tt-ot-reason-help tt-ot-reason-count">'+esc(reason)+'</textarea>'+
      '<span class="tt-ot-reason-meta"><small id="tt-ot-reason-help">Provide at least 10 characters, up to 500.</small>'+
@@ -532,28 +552,33 @@ function requestForm({date='',reason='',durationMinutes=null,recordId='',placeme
     '<button type="submit"'+(disabled?' disabled':'')+'>'+(busy?'Submitting…':'File Overtime')+'</button></footer></form>'+
   '</section></div>';
 }
-function manualRequestForm({employeeId='',date='',durationMinutes=null,reason='',placementTime=''}={},access={},now=new Date(),busy=false,requests=[]){
+function manualRequestForm({employeeId=null,date='',durationMinutes=null,reason=''}={},access={},now=new Date(),busy=false,requests=[],selfName=''){
  const directory=Array.isArray(access.overviewDirectory)?access.overviewDirectory:[];
  const canManage=access.manualOtManager===true;
  if(!canManage)return '';
  const filing=timeTrackerOtFilingAvailability(access,busy,true);
  const enabled=filing.canSubmit;
- const options=timeTrackerOtManualRoster(access)
-  .map(user=>'<option value="'+esc(user.id)+'"'+(employeeId===user.id?' selected':'')+'>'+esc(user.label)+'</option>').join('');
+ const self=typeof access.userId==='string'?access.userId:'';
+ // The signed-in user files for themselves by default; others are a choice away.
+ const chosen=employeeId===null||employeeId===undefined?self:employeeId;
+ const roster=timeTrackerOtManualRoster(access).filter(user=>user.id!==self);
+ const selfOption=self?'<option value="'+esc(self)+'"'+(chosen===self?' selected':'')+'>'+
+  esc((selfName||directory.find(u=>u.id===self)?.display_name||'Myself')+' (you)')+'</option>':'';
+ const options=selfOption+roster
+  .map(user=>'<option value="'+esc(user.id)+'"'+(chosen===user.id?' selected':'')+'>'+esc(user.label)+'</option>').join('');
  const amount=validTimeTrackerOtMinutes(durationMinutes)?durationMinutes:null;
- const intern=employeeId.startsWith('ojt:');
- const maxDate=shiftPhtDay(phtDay(now),!intern&&String(placementTime).trim()?0:7);
+ const intern=String(chosen).startsWith('ojt:');
+ const maxDate=shiftPhtDay(phtDay(now),7);
  return '<div class="tt-ot-backdrop" data-tt-ot-backdrop><section class="tt-ot-modal tt-ot-manual-section" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="tt-ot-modal-title">'+
-  '<header class="tt-ot-modal-header"><div><span class="tt-ot-modal-eyebrow">ADMINISTRATIVE ENTRY · System Admin / HR</span><h3 id="tt-ot-modal-title">File Overtime</h3><p>Enter overtime for an employee using requested hours only. Placement is optional for employees.</p></div>'+
+  '<header class="tt-ot-modal-header"><div><span class="tt-ot-modal-eyebrow">ADMINISTRATIVE ENTRY · System Admin / HR</span><h3 id="tt-ot-modal-title">File Overtime</h3><p>File overtime for yourself, or choose another employee to file on their behalf.</p></div>'+
   '<button type="button" data-action="tt-ot-close" aria-label="Close overtime request"'+(busy?' disabled':'')+'>×</button></header>'+
   '<form id="tt-ot-manual-form"><div class="tt-ot-form-grid">'+
-  '<label>Employee<select id="tt-ot-manual-employee" required'+(busy?' disabled':'')+'><option value="">Select employee</option>'+options+'</select></label>'+
+  '<label>Employee<select id="tt-ot-manual-employee" required'+(busy?' disabled':'')+'>'+options+'</select></label>'+
   '<label>Overtime date<input id="tt-ot-manual-date" type="date" required max="'+esc(maxDate)+'" value="'+esc(date)+'"'+(busy?' disabled':'')+'><small>Any past Philippine work date, today, or up to 7 days ahead.</small></label>'+
   '<div class="tt-ot-duration-field"><span>Requested overtime</span>'+durationInputs('tt-ot-manual-duration',amount,busy)+'</div>'+
   '<div class="tt-ot-reference-duration"><span>Total overtime</span><strong data-tt-ot-manual-duration aria-live="polite">'+esc(amount===null?'—':minutesLabel(amount).trim())+'</strong></div>'+
   paidLine(amount)+
-  existingOtNotice(requests,manualOtOwnerId(employeeId),date)+
-  placementControl('tt-ot-manual-placement',intern?'':placementTime,amount,busy,true,intern,access.exactPlacementOtContractActive===true)+
+  existingOtNotice(requests,manualOtOwnerId(chosen),date)+
   '<label>Reason<textarea id="tt-ot-manual-reason" maxlength="500" rows="3" required'+(busy?' disabled':'')+'>'+esc(reason)+'</textarea></label>'+
   '<div class="tt-ot-reason-chips">'+['Client support','Month-end reporting','Maintenance work'].map(v=>'<button type="button" data-action="tt-ot-reason" data-reason="'+esc(v)+'"'+(busy?' disabled':'')+'>'+esc(v)+'</button>').join('')+'</div>'+
   '<p class="tt-ot-gate" role="status">'+esc(filing.reason||
@@ -597,6 +622,24 @@ function editRequestForm(request,{durationMinutes=null,reason=null}={},busy=fals
   '<p class="tt-ot-gate" role="status">'+esc(note)+'</p></div>'+
   '<footer class="tt-ot-modal-footer"><button type="button" data-action="tt-ot-close"'+dis+'>Cancel</button><button type="submit"'+dis+'>'+(busy?'Saving…':'Save changes')+'</button></footer></form></section></div>';
 }
+/** Permanent-deletion warning (System Admin / HR delete, or the creator removing a pending request). */
+function deleteConfirmDialog(request,kind='delete',busy=false){
+ if(!request)return '';
+ const dis=busy?' disabled':'';
+ const status=request.status==='Submitted'?'pending':request.status.toLowerCase();
+ const effect=request.status==='Approved'?
+  '<li>The '+esc(minutesLabel(request.paidMinutes??request.durationMinutes).trim())+' of final overtime is taken off the attendance log of '+esc(request.name)+' for '+esc(fmt(request.date))+'.</li>':'';
+ return '<div class="tt-ot-backdrop" data-tt-ot-backdrop><section class="tt-ot-modal tt-ot-delete-dialog" role="alertdialog" aria-modal="true" tabindex="-1" aria-labelledby="tt-ot-delete-title" aria-describedby="tt-ot-delete-body">'+
+  '<header class="tt-ot-modal-header"><div><span class="tt-ot-modal-eyebrow tt-ot-danger-eyebrow">Permanent deletion</span>'+
+   '<h3 id="tt-ot-delete-title">'+(kind==='withdraw'?'Remove this overtime request?':'Delete this overtime request?')+'</h3>'+
+   '<p>'+esc(request.name)+' · '+esc(fmt(request.date))+' · '+esc(minutesLabel(request.durationMinutes).trim())+' requested · '+esc(status)+'</p></div>'+
+   '<button type="button" data-action="tt-ot-close" aria-label="Cancel deletion"'+dis+'>×</button></header>'+
+  '<div class="tt-ot-delete-body" id="tt-ot-delete-body"><p class="tt-ot-delete-warning"><strong>This permanently deletes the request from the database. It cannot be recovered.</strong></p>'+
+   '<ul>'+effect+'<li>An audit entry is kept (who deleted it, when, the employee, date and hours).</li></ul></div>'+
+  '<footer class="tt-ot-modal-footer"><button type="button" data-action="tt-ot-close"'+dis+'>Cancel</button>'+
+   '<button type="button" class="tt-ot-danger" data-action="tt-ot-delete-confirm" data-id="'+esc(request.id)+'" data-kind="'+(kind==='withdraw'?'withdraw':'delete')+'"'+dis+'>'+
+   (busy?'Deleting…':'Delete permanently')+'</button></footer></section></div>';
+}
 function placeRequestForm(request,{placementTime=''}={},busy=false){
  if(!request)return '';
  const dis=busy?' disabled':'';
@@ -609,23 +652,26 @@ function placeRequestForm(request,{placementTime=''}={},busy=false){
  '<footer class="tt-ot-modal-footer"><button type="button" data-action="tt-ot-close"'+dis+'>Cancel</button><button type="submit"'+dis+'>'+(busy?'Saving…':'Record interval')+'</button></footer></form></section></div>';
 }
 export function renderTimeTrackerOvertime({
- requests=[],access={},filters={},expandedRequestIds=[],modalOpen=false,form={},now=new Date(),busy=false
+ requests=[],access={},filters={},expandedRequestIds=[],modalOpen=false,form={},now=new Date(),busy=false,selfName=''
 }={}){
  const opts={...TT_OT_DEFAULT_FILTERS,...filters},m=timeTrackerOtMetrics(requests,opts,now);
- const statuses=[['All','All',m.submitted+m.approved+m.rejected],['Submitted','Pending',m.submitted],['Approved','Approved',m.approved],['Rejected','Rejected',m.rejected]];
+ const statuses=[['Today','Filed today',m.filedToday],['All','All',m.submitted+m.approved+m.rejected],['Submitted','Pending',m.submitted],['Approved','Approved',m.approved],['Rejected','Rejected',m.rejected]];
  const canManage=access.manualOtManager===true;
  const filing=timeTrackerOtFilingAvailability(access,busy);
  const manualFiling=timeTrackerOtFilingAvailability(access,busy,true);
  const disabled=availability=>availability.canOpen?'':' disabled title="'+esc(availability.reason)+'"';
  const metric=(label,value,detail,cls='')=>'<article class="tt-ot-reference-metric '+cls+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(detail)+'</small></article>';
  return '<section class="tt-overtime tt-overtime-command tt-ot-reference" aria-label="TimeTracker overtime requests">'+
- '<header class="tt-ot-reference-header"><div><h3>Overtime</h3><p>Review and file overtime requests.</p></div><div class="tt-ot-reference-header-actions">'+
- '<button type="button" class="tt-ot-reference-secondary" data-action="tt-refresh" aria-label="Refresh overtime"'+(busy?' disabled':'')+'>↻</button>'+
- '<button type="button" class="'+(canManage?'tt-ot-reference-secondary':'tt-ot-reference-primary')+'" data-action="tt-ot-open"'+disabled(filing)+'>'+(canManage?'File my overtime':'+ File Overtime')+'</button>'+
- (canManage?'<button type="button" class="tt-ot-reference-primary" data-action="tt-ot-manual-open"'+disabled(manualFiling)+'>+ File Overtime</button>':'')+'</div></header>'+
+ '<header class="tt-ot-reference-header"><div><h3>Overtime</h3><p>Review and file overtime requests.</p></div></header>'+
+ '<div class="tt-ot-file-bar">'+
+ '<button type="button" class="tt-ot-reference-primary tt-ot-file-button" data-action="'+(canManage?'tt-ot-manual-open':'tt-ot-open')+'"'+
+  disabled(canManage?manualFiling:filing)+'>+ File Overtime</button>'+
+ '<button type="button" class="tt-ot-reference-secondary" data-action="tt-refresh" aria-label="Refresh overtime"'+(busy?' disabled':'')+'>↻</button></div>'+
+ '<p class="tt-ot-break-policy" role="note"><strong>30-minute break policy</strong> '+esc(TT_OT_PAID_POLICY)+
+  ' Final OT hours are what is added to the attendance log.</p>'+
  (busy||access.ojtReadOnly===true?'<p class="tt-ot-gate" role="status">'+esc(filing.reason)+'</p>':'')+
  '<div class="tt-ot-reference-metrics">'+metric('Requested',minutesLabel(m.approvedMinutes+m.pendingMinutes+m.rejectedMinutes).trim(),(m.submitted+m.approved+m.rejected)+' requests')+
- metric('Approved',minutesLabel(m.approvedMinutes).trim(),m.approved+' requests')+
+ metric('Approved (final)',minutesLabel(m.approvedPaidMinutes).trim(),m.approved+' requests · '+minutesLabel(m.approvedMinutes).trim()+' requested')+
  metric('Awaiting approval',minutesLabel(m.pendingMinutes).trim(),m.submitted+' requests','tt-ot-reference-pending')+
  metric('Rejected',minutesLabel(m.rejectedMinutes).trim(),m.rejected+' requests')+'</div>'+
  '<section class="tt-ot-reference-table" aria-label="Overtime records"><div class="tt-ot-reference-week">'+
@@ -641,12 +687,14 @@ export function renderTimeTrackerOvertime({
  '<div class="tt-ot-reference-search"><input id="tt-ot-search" type="search" aria-label="Search employee or reason" maxlength="120" placeholder="Search employee…" value="'+esc(opts.search)+'"></div>'+
  '<div class="tt-ot-tabs">'+statuses.map(([status,label,count])=>
  '<button type="button" data-action="tt-ot-status" data-status="'+status+'" aria-pressed="'+(opts.status===status)+'"'+(opts.status===status?' class="is-active"':'')+'>'+label+' <span>'+count+'</span></button>').join('')+'</div></div>'+
- '<div class="tt-ot-reference-row tt-ot-reference-labels"><span>Employee</span><button type="button" data-action="tt-ot-sort" aria-label="Sort by date">Date '+(opts.sort==='oldest'?'↑':'↓')+'</button><span>Reason</span><span>Requested Hours</span><span>Filed by</span><span>Approved / Rejected by</span><span>Status</span><span>Actions</span></div>'+
+ '<div class="tt-ot-reference-row tt-ot-reference-labels"><span>Employee</span><button type="button" data-action="tt-ot-sort" aria-label="Sort by date">Date '+(opts.sort==='oldest'?'↑':'↓')+'</button><span>Reason</span><span>Requested</span><span title="Requested minus the 30-minute break for 4 hours or more">Final OT</span><span>Filed by</span><span>Approved / Rejected by</span><span>Status</span><span>Actions</span></div>'+
  m.statusRows.map(r=>row(r,access,m.search,expandedRequestIds,access.otContractActive===true)).join('')+
  '<div class="tt-ot-empty" data-tt-ot-empty'+(m.visible.length?' hidden':'')+'><span class="tt-ot-reference-empty-icon" aria-hidden="true">◷</span>'+
- (m.submitted+m.approved+m.rejected===0?(m.period.custom?'<strong>No overtime in this date range</strong><p>Overtime requests dated '+esc(m.period.label)+' will appear here.</p>':'<strong>No overtime this week</strong><p>Overtime requests for this week will appear here.</p>')+'<button type="button" class="tt-ot-reference-primary" data-action="'+(canManage?'tt-ot-manual-open':'tt-ot-open')+'"'+disabled(canManage?manualFiling:filing)+'>+ File Overtime</button>':'<strong>No matching requests</strong><p>Try a different week, date range, search or status.</p>')+'</div>'+
+ (m.status==='Today'&&!m.search?'<strong>No overtime filed today</strong><p>Requests filed today appear here. Choose All to see every request.</p>':
+  m.submitted+m.approved+m.rejected===0?(m.period.custom?'<strong>No overtime in this date range</strong><p>Overtime requests dated '+esc(m.period.label)+' will appear here.</p>':'<strong>No overtime this week</strong><p>Overtime requests for this week will appear here.</p>'):'<strong>No matching requests</strong><p>Try a different week, date range, search or status.</p>')+'</div>'+
  '<footer class="tt-ot-reference-footer"><span class="tt-ot-reference-workflow">'+(access.otContractActive===true?'Workflow verified':'Read-only workflow')+'</span><strong>'+m.visible.length+' of '+m.statusRows.length+' total</strong></footer></section>'+
- (modalOpen==='place'?placeRequestForm(projectTimeTrackerOtRows(requests).find(r=>r.id===form.requestId&&canPlaceHistoricalOvertime(r,access,now)),form,busy):
+ (modalOpen==='delete'?deleteConfirmDialog(projectTimeTrackerOtRows(requests).find(r=>r.id===form.requestId),form.kind,busy):
+  modalOpen==='place'?placeRequestForm(projectTimeTrackerOtRows(requests).find(r=>r.id===form.requestId&&canPlaceHistoricalOvertime(r,access,now)),form,busy):
   modalOpen==='edit'?editRequestForm(projectTimeTrackerOtRows(requests).find(r=>r.id===form.requestId&&r.canEditRequest),form,busy):
-  modalOpen==='manual'?manualRequestForm(form,access,now,busy,requests):modalOpen?requestForm(form,now,access.otContractActive===true,busy,access.durationOtContractActive===true,access.internSessions,requests,access.userId?'cloud:'+access.userId:'',access.exactPlacementOtContractActive===true):'')+'</section>';
+  modalOpen==='manual'?manualRequestForm(form,access,now,busy,requests,selfName):modalOpen?requestForm(form,now,access.otContractActive===true,busy,access.durationOtContractActive===true,access.internSessions,requests,access.userId?'cloud:'+access.userId:'',selfName):'')+'</section>';
 }

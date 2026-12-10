@@ -4,6 +4,10 @@ import {readFileSync} from 'node:fs';
 import {canApplyTimeTrackerBackgroundSnapshot} from '../time-tracker-native.js';
 import {renderTimeTrackerOvertime,timeTrackerOtFilingAvailability,timeTrackerOtFormMinutes} from '../time-tracker-overtime.js';
 
+// CP-TT-OT-UI-02: the screen opens on "Filed today"; these tests inspect every request.
+const {renderTimeTrackerOvertime:renderOvertimeScreen}=await import('../time-tracker-overtime.js');
+const renderAll=(opts={})=>renderOvertimeScreen({...opts,filters:{status:'All',...(opts.filters||{})}});
+
 const now=new Date('2026-11-27T04:00:00Z');
 const access={otContractActive:true,durationOtContractActive:true,
  manualOtManager:true,moduleRole:'System Admin',overviewDirectory:[]};
@@ -35,14 +39,15 @@ test('background read generation, view and current snapshot must match',()=>{
  assert.equal(guard({viewAtRead:'ot',currentView:'ot'}),false);
  assert.equal(guard({viewAtRead:'ot',currentView:'ot',fresh:full}),true);
 });
-test('both filing actions reflect the busy state and recover immediately',()=>{
+test('the single File Overtime button reflects the busy state and recovers immediately',()=>{
  for(const busy of [true,false]){
-  const html=renderTimeTrackerOvertime({access,busy,now});
-  for(const action of ['tt-ot-open','tt-ot-manual-open']){
-   const buttons=html.match(new RegExp('<button[^>]*data-action="'+action+'"[^>]*>','g'));
-   assert.ok(buttons?.length,action);
-   assert.ok(buttons.every(button=>/ disabled(?: |>|$)/.test(button)===busy),action);
-  }
+  const html=renderAll({access,busy,now});
+  // Authorized users get one button; it opens the form with themselves selected.
+  assert.doesNotMatch(html,/data-action="tt-ot-open"/);
+  const buttons=html.match(/<button[^>]*class="[^"]*tt-ot-file-button[^"]*"[^>]*>/g);
+  assert.equal(buttons?.length,1);
+  assert.match(buttons[0],/data-action="tt-ot-manual-open"/);
+  assert.equal(/ disabled(?: |>|$)/.test(buttons[0]),busy);
   assert.equal(timeTrackerOtFilingAvailability(access,busy).canOpen,!busy);
   assert.equal(timeTrackerOtFilingAvailability(access,busy,true).canSubmit,!busy);
   if(busy)assert.match(html,/TimeTracker is finishing another operation/);
@@ -51,18 +56,18 @@ test('both filing actions reflect the busy state and recover immediately',()=>{
 test('signed manual capability works without an extra module-role restriction',()=>{
  const platformAdmin={...access,moduleRole:'Employee',platformRole:'admin_general_manager'};
  assert.equal(timeTrackerOtFilingAvailability(platformAdmin,false,true).canSubmit,true);
- const html=renderTimeTrackerOvertime({access:platformAdmin,modalOpen:'manual',now});
+ const html=renderAll({access:platformAdmin,modalOpen:'manual',now});
  assert.match(html,/data-action="tt-ot-manual-open">/);
  assert.match(html,/id="tt-ot-manual-form"/);
  assert.doesNotMatch(html,/type="submit" disabled/);
  const employee={...platformAdmin,manualOtManager:false};
  assert.equal(timeTrackerOtFilingAvailability(employee,false,true).canOpen,false);
- assert.doesNotMatch(renderTimeTrackerOvertime({access:employee,now}),/data-action="tt-ot-manual-open"/);
+ assert.doesNotMatch(renderAll({access:employee,now}),/data-action="tt-ot-manual-open"/);
 });
 test('inactive OT contract gives both forms recoverable feedback and preserves drafts',()=>{
  for(const modalOpen of [true,'manual']){
   const form={date:'2026-11-26',durationMinutes:150,reason:'Preserve this request'};
-  const html=renderTimeTrackerOvertime({access:{...access,durationOtContractActive:false},modalOpen,form,now});
+  const html=renderAll({access:{...access,durationOtContractActive:false},modalOpen,form,now});
   assert.match(html,/type="submit" disabled/);
   assert.match(html,/Refresh overtime to check the workflow again/);
   assert.match(html,/Preserve this request/);

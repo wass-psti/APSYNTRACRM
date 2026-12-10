@@ -5,6 +5,10 @@ import {
  renderTimeTrackerOvertime,timeTrackerOtMetrics,TT_OT_WRITES_ACCEPTED
 } from '../time-tracker-overtime.js';
 
+// CP-TT-OT-UI-02: the screen opens on "Filed today"; these tests inspect every request.
+const {renderTimeTrackerOvertime:renderOvertimeScreen}=await import('../time-tracker-overtime.js');
+const renderAll=(opts={})=>renderOvertimeScreen({...opts,filters:{status:'All',...(opts.filters||{})}});
+
 const now=new Date('2026-11-04T08:00:00.000Z');
 const rows=[
  {id:'sub',name:'Employee One',ownerId:'cloud:one',date:'2026-11-04',
@@ -20,7 +24,7 @@ const rows=[
   status:'Approved',start:'18:00',end:'19:00',durationMinutes:60,
   task:'Outside this week'}
 ];
-const render=opts=>renderTimeTrackerOvertime({requests:rows,now,...opts});
+const render=opts=>renderAll({requests:rows,now,...opts});
 const css=readFileSync('frontend/time-tracker-overtime-command.css','utf8');
 const referenceCss=readFileSync('frontend/time-tracker-ot-reference.css','utf8');
 const scene=readFileSync('frontend/time-tracker-pixi-scene.js','utf8');
@@ -31,7 +35,7 @@ const app=readFileSync('frontend/app.js','utf8');
 test('OT uses a compact, data-driven weekly reference layout without a decorative scene',()=>{
  const markup=render();
  assert.match(markup,/tt-overtime tt-overtime-command tt-ot-reference/);
- assert.match(markup,/<span>Approved<\/span><strong>2h<\/strong>/);
+ assert.match(markup,/<span>Approved \(final\)<\/span><strong>2h<\/strong>/);
  assert.match(markup,/<span>Requested<\/span><strong>5h<\/strong>/);
  assert.equal((markup.match(/class="tt-ot-reference-metric /g)||[]).length,4);
  assert.match(markup,/Awaiting approval/);
@@ -42,7 +46,7 @@ test('OT uses a compact, data-driven weekly reference layout without a decorativ
  assert.match(markup,/data-status="All" aria-pressed="true"/);
  assert.equal((markup.match(/data-action="tt-refresh"/g)||[]).length,1);
  assert.doesNotMatch(markup,/<canvas|<script|style=|onclick=|tt-pixi-backdrop/);
- const m=timeTrackerOtMetrics(rows,{},now);
+ const m=timeTrackerOtMetrics(rows,{status:'All'},now);
  assert.equal(m.all.length,3);
  assert.equal(m.approvedMinutes,120);
  assert.equal(m.pendingMinutes,120);
