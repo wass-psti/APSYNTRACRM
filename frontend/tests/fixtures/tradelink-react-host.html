@@ -19,11 +19,27 @@
       clientName = "Client A",
       customerAddress = "Test address",
       lineDescription = "Test item",
+      lineItems = null,
       remarks = "Test note",
       terms = "Test terms",
       status = "Initial preview",
       includeUnsafeMarkup = false
     } = {}) {
+      const rows = Array.isArray(lineItems)
+        ? lineItems
+        : [{ id: "line-test-1", description: lineDescription }];
+      const lineItemMarkup = rows.map((item, index) => `
+        <div class="tl-reference-line-item" data-tradelink-line-item>
+          <label class="tl-draft-field">
+            <span>Item ${index + 1} description</span>
+            <textarea name="lineDescription">${item.description}</textarea>
+          </label>
+          <input type="hidden" name="lineKind" value="item">
+          <input type="hidden" name="lineId" value="${item.id}">
+          <button type="button" data-action="tradelink-draft-move-line" data-direction="up">Move up</button>
+        </div>
+      `).join("");
+
       return `
         <div class="aps-tradelink-app tl-reference-portal">
           <header class="tl-reference-topbar">
@@ -72,15 +88,7 @@
                 <fieldset id="tl-section-items" class="tl-draft-lines tl-reference-items">
                   <legend>Items</legend>
                   <div data-tradelink-draft-line-items>
-                    <div class="tl-reference-line-item" data-tradelink-line-item>
-                      <label class="tl-draft-field">
-                        <span>Item description</span>
-                        <textarea name="lineDescription">${lineDescription}</textarea>
-                      </label>
-                      <input type="hidden" name="lineKind" value="item">
-                      <input type="hidden" name="lineId" value="line-test-1">
-                      <button type="button" data-action="tradelink-draft-move-line" data-direction="up">Move up</button>
-                    </div>
+                    ${lineItemMarkup}
                   </div>
                 </fieldset>
                 <section id="tl-section-totals" class="tl-draft-finance tl-reference-totals">

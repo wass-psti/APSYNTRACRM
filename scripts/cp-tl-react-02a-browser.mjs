@@ -264,6 +264,92 @@ try {
   assert.equal(revisionRemounted, true,
     "Changing the selected document revision must reinitialize the editor.");
 
+  const lineIdentity = await page.evaluate(async () => {
+    const container = document.querySelector("#tradelink-react-host");
+    const sync = async lineItems => window.__tlSync({
+      container,
+      html: window.__tlBuildMarkup({ lineItems }),
+      screen: "drafts:line-identity",
+      userId: "test-user",
+      workspaceId: "test-workspace"
+    });
+    const ids = rows => rows.map(row =>
+      row.querySelector('[name="lineId"]')?.value || ""
+    );
+
+    const initialReady = await sync([
+      { id: "line-test-1", description: "First item" },
+      { id: "line-test-2", description: "Second item" }
+    ]);
+    const initialRows = Array.from(container.querySelectorAll("[data-tradelink-line-item]"));
+    const originalNodes = new Map(initialRows.map(row => [
+      row.querySelector('[name="lineId"]').value,
+      row
+    ]));
+    for (const [id, row] of originalNodes) {
+      row.querySelector('textarea[name="lineDescription"]').value =
+        "Locally edited " + id;
+    }
+
+    const reorderReady = await sync([
+      { id: "line-test-2", description: "Second item" },
+      { id: "line-test-1", description: "First item" }
+    ]);
+    const reorderedRows = Array.from(container.querySelectorAll("[data-tradelink-line-item]"));
+    const reorderPreserved =
+      reorderedRows[0] === originalNodes.get("line-test-2") &&
+      reorderedRows[1] === originalNodes.get("line-test-1");
+    const reorderValues = reorderedRows.map(row =>
+      row.querySelector('textarea[name="lineDescription"]').value
+    );
+
+    const addReady = await sync([
+      { id: "line-test-2", description: "Second item" },
+      { id: "line-test-1", description: "First item" },
+      { id: "line-test-3", description: "Third item" }
+    ]);
+    const addedRows = Array.from(container.querySelectorAll("[data-tradelink-line-item]"));
+    const addPreserved =
+      addedRows[0] === originalNodes.get("line-test-2") &&
+      addedRows[1] === originalNodes.get("line-test-1") &&
+      addedRows[2] !== originalNodes.get("line-test-1") &&
+      ids(addedRows).join(",") === "line-test-2,line-test-1,line-test-3";
+
+    const removeReady = await sync([
+      { id: "line-test-2", description: "Second item" },
+      { id: "line-test-3", description: "Third item" }
+    ]);
+    const remainingRows = Array.from(container.querySelectorAll("[data-tradelink-line-item]"));
+    const removePreserved =
+      remainingRows[0] === originalNodes.get("line-test-2") &&
+      remainingRows[1] === addedRows[2] &&
+      ids(remainingRows).join(",") === "line-test-2,line-test-3";
+
+    return {
+      ready: initialReady && reorderReady && addReady && removeReady,
+      initialIds: ids(initialRows),
+      reorderedIds: ids(reorderedRows),
+      reorderPreserved,
+      reorderValues,
+      addPreserved,
+      removePreserved,
+      remainingIds: ids(remainingRows)
+    };
+  });
+  assert.equal(lineIdentity.ready, true, JSON.stringify(lineIdentity));
+  assert.deepEqual(lineIdentity.initialIds, ["line-test-1", "line-test-2"]);
+  assert.deepEqual(lineIdentity.reorderedIds, ["line-test-2", "line-test-1"]);
+  assert.equal(lineIdentity.reorderPreserved, true,
+    "React must move existing line-item DOM nodes by persistent UUID.");
+  assert.deepEqual(lineIdentity.reorderValues, [
+    "Locally edited line-test-2",
+    "Locally edited line-test-1"
+  ], "Unsaved values must stay attached to their line IDs after reordering.");
+  assert.equal(lineIdentity.addPreserved, true,
+    "Adding a line must retain existing line-item DOM nodes.");
+  assert.equal(lineIdentity.removePreserved, true,
+    "Removing a line must retain the remaining line-item DOM nodes.");
+
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileLayout = await page.locator("[data-tl-react-form]")
     .evaluate(form => {
@@ -372,7 +458,8 @@ try {
     revisionRemount: revisionRemounted,
     textareaPreservation: true,
     textareaFocusSelection: true,
-    lineItemIdentity: true,
+    lineItemIdentity: lineIdentity.reorderPreserved && lineIdentity.addPreserved && lineIdentity.removePreserved,
+    lineIdentityDetails: lineIdentity,
     delegatedEvents
   }));
 } finally {
