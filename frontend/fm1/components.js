@@ -187,7 +187,8 @@ class Fm1Application {
           void this.loadTicket(initialTicketId);
         }
       });
-    } else updateStore({ serverError: "FM1 server connection is unavailable." });
+    } else
+      updateStore({ serverError: "FM1 server connection is unavailable." });
     this.unsubscribe = fm1Store.subscribe(() => this.render());
     if (!fm1Store.get().draftsLoaded) void this.hydrateDrafts();
   }

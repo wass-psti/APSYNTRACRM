@@ -665,10 +665,19 @@ export function NativePortal({
     const kind = params.get("kind");
     const eventVersion = Number(params.get("eventVersion"));
     const eventKind = params.get("eventKind");
-    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-    if (!id || !threadId || !uuid.test(id) || !uuid.test(threadId) ||
-        typeof kind !== "string" || !/^[a-z][a-z0-9_-]{0,47}$/i.test(kind) ||
-        !eventKind || !Number.isSafeInteger(eventVersion) || eventVersion < 1) {
+    const uuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (
+      !id ||
+      !threadId ||
+      !uuid.test(id) ||
+      !uuid.test(threadId) ||
+      typeof kind !== "string" ||
+      !/^[a-z][a-z0-9_-]{0,47}$/i.test(kind) ||
+      !eventKind ||
+      !Number.isSafeInteger(eventVersion) ||
+      eventVersion < 1
+    ) {
       return null;
     }
     const replyId = params.get("replyId");
