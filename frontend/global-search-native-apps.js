@@ -4,6 +4,9 @@
  * established RPC/RLS contract. This module contains no write operations.
  */
 import {createNativeSearchAdapter} from './global-search-adapters.js';
+import {readWorkProjectSearchRecordDetail} from './global-search-auxiliary-work.js';
+import {readOperationalSearchRecordDetail} from './global-search-auxiliary-operations.js';
+import {readChatroomSearchRecordDetail} from './global-search-auxiliary-chatroom.js';
 
 const MODULES=Object.freeze({
  tools:'Tool Traceability',toolbox:'Toolbox Issues',materials:'Material Request Hub',
@@ -271,6 +274,12 @@ function nativeHref(boards,moduleKey,recordId,scopeValue=''){
 }
 
 export async function readNativeSearchRecordDetail({applicationId,recordId,navigationScope='',auth,api,workspaceId}={}){
+ if(['daily-department-activity','project-leads'].includes(applicationId))
+  return readWorkProjectSearchRecordDetail({applicationId,recordId,auth,api,workspaceId});
+ if(['inventory','paseo'].includes(applicationId))
+  return readOperationalSearchRecordDetail({applicationId,recordId,auth,api,workspaceId});
+ if(applicationId==='chatroom')
+  return readChatroomSearchRecordDetail({applicationId,recordId,auth,api,workspaceId});
  if(!auth||!api||typeof recordId!=='string'||!recordId||recordId.length>180)
   throw new TypeError('Invalid native record detail request.');
  const context=await api.context(),user=await auth.getVerifiedUser();
