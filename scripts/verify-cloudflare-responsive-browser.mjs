@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { USE_TIME_NOW_BUTTON_MARKUP } from '../frontend/tradelink/use-time-now-button-markup.js';
 
 const base = String(process.argv[2] || 'http://127.0.0.1:8791').replace(/\/+$/, '');
 const executablePath = process.env.CHROME_BIN;
@@ -256,6 +257,74 @@ try {
   }
   assert.deepEqual(shellErrors, [], 'Global topbar fixture must not produce browser errors');
   await shellPage.close();
+
+
+  // CP-TL-USE-TIME-UI-01: actual bundled styles with the shared React-generated
+  // native button. This disposable fixture has no authenticated data or RPCs.
+  const reviewPage = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await reviewPage.route('**/favicon.ico', route => route.fulfill({ status: 204, body: '' }));
+  await reviewPage.goto(base + '/APSYNTRACRM/', { waitUntil: 'domcontentloaded' });
+  const reviewButton = (attrs) => USE_TIME_NOW_BUTTON_MARKUP.replace('data-tl-use-time-props=""', () => attrs);
+  for (const theme of ['light', 'dark']) {
+    for (const width of [390, 1440]) {
+      await reviewPage.setViewportSize({ width, height: 900 });
+      await reviewPage.setContent('<!doctype html><html data-aps-monday-theme="' + theme + '">' +
+        '<head><meta name="viewport" content="width=device-width,initial-scale=1">' +
+        '<link rel="stylesheet" href="' + base + '/APSYNTRACRM/frontend/apsyntra-styles.bundle.css"></head>' +
+        '<body><div id="app"><main class="aps-app-reference"><section class="aps-tradelink-app tl-reference-portal">' +
+        '<div class="tl-reference-approval-stage"><div class="tl-reference-approval-timestamp">' +
+        '<input aria-label="Review timestamp" disabled value="Not yet validated">' +
+        reviewButton('id="review-active" data-action="tradelink-document-review-stage" data-stage="primary"') +
+        reviewButton('id="review-disabled" disabled aria-disabled="true"') +
+        reviewButton('id="review-hidden" hidden disabled') +
+        '</div></div><div class="tl-ref-actions-menu" popover="manual" id="review-menu">' +
+        reviewButton('id="review-menu-active" class="primary" data-action="tradelink-document-review-stage" data-stage="secondary"') +
+        '</div></section></main></div></body></html>', { waitUntil: 'load' });
+      await reviewPage.locator('#review-menu').evaluate(node => node.showPopover());
+      const appearance = await reviewPage.evaluate(() => {
+        const snapshot = (id) => {
+          const node = document.getElementById(id);
+          const style = getComputedStyle(node);
+          return { background: style.backgroundColor, color: style.color, cursor: style.cursor,
+            display: style.display, height: node.getBoundingClientRect().height,
+            width: node.getBoundingClientRect().width, disabled: node.disabled,
+            icon: getComputedStyle(node, '::before').content };
+        };
+        const active = snapshot('review-active');
+        const menu = snapshot('review-menu-active');
+        const disabled = snapshot('review-disabled');
+        const hidden = snapshot('review-hidden');
+        let events = 0;
+        document.getElementById('app').addEventListener('click', event => {
+          if (event.target.closest('[data-tl-use-time-now]')) events++;
+        });
+        document.getElementById('review-disabled').click();
+        document.getElementById('review-active').click();
+        return { active, menu, disabled, hidden, events, viewport: innerWidth,
+          documentWidth: document.documentElement.scrollWidth };
+      });
+      for (const control of [appearance.active, appearance.menu]) {
+        assert.equal(control.background, 'rgb(37, 99, 235)');
+        assert.equal(control.color, 'rgb(255, 255, 255)');
+        assert.equal(control.cursor, 'pointer');
+        assert.ok(!control.disabled && control.height >= 44 && control.width > 0);
+        assert.notEqual(control.icon, 'none');
+      }
+      assert.ok(appearance.disabled.disabled && appearance.disabled.background !== appearance.active.background);
+      assert.equal(appearance.disabled.cursor, 'not-allowed');
+      assert.equal(appearance.hidden.display, 'none');
+      assert.equal(appearance.events, 1, 'native disabled control must not delegate a click');
+      assert.ok(appearance.documentWidth <= appearance.viewport + 1, JSON.stringify(appearance));
+      await reviewPage.locator('#review-menu').evaluate(node => node.hidePopover());
+      await reviewPage.locator('#review-active').hover();
+      assert.equal(await reviewPage.locator('#review-active').evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(29, 78, 216)');
+      await reviewPage.keyboard.press('Tab');
+      await reviewPage.locator('#review-active').focus();
+      assert.equal(await reviewPage.locator('#review-active').evaluate(node => getComputedStyle(node).outlineStyle), 'solid');
+      console.log('PASS CP-TL-USE-TIME-UI-01 ' + theme + ' ' + width + 'px editor and repository');
+    }
+  }
+  await reviewPage.close();
 
   const mobile = await browser.newContext({
     viewport: { width: 390, height: 844 },

@@ -38,6 +38,7 @@ for(const type of Object.keys(fields)){
   assert.equal(reviewStageAvailable(p,'secondary'),false);
   assert.equal(reviewStageAvailable(savedReviewRow(f.record,f.reviewStages,'other@example.test'),'primary'),false);
   assert.equal(enabled(editor(f,primary),'primary'),true);
+  assert.match(editor(f,primary),/<button[^>]*data-tl-use-time-now=""[^>]*data-tl-review-stage="primary"/);
   assert.equal(enabled(editor(f,secondary),'secondary'),true);
   const recorded=fixture(type,policies[0],'for-approval',stamp);
   assert.equal(enabled(editor(recorded,primary),'primary'),false);
@@ -58,6 +59,7 @@ for(const policy of policies){
    const html=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,canReview:true,actorEmail:email,
     view:{...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',sharedVisibility:true,rows:[{...row,documentType:'quotation',createdAt:stamp,updatedAt:stamp}]}});
    assert.equal(html.includes('data-action="tradelink-document-review-stage"'),expected);
+   assert.equal(html.includes('data-tl-use-time-now=""'),expected);
   }
  });
 }
