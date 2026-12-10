@@ -49,7 +49,7 @@ END $create$;
 RESET ROLE;
 
 -- Give every row the same creation timestamp to exercise the immutable-ID
--- tie-breaker. Updated timestamps span three UTC dates for inclusive filtering.
+-- tie-breaker. Updated timestamps span three groups for Manila calendar-date filtering.
 WITH numbered AS (
  SELECT id,pg_catalog.substr(document_number,7)::integer AS n
  FROM public.tradelink_documents
@@ -128,7 +128,7 @@ BEGIN
   OR result->'rows'->39->>'documentNumber'<>'Q-OPT-040' THEN
   RAISE EXCEPTION 'Inclusive UTC upper-bound filter failed: %',result;
  END IF;
- RAISE NOTICE 'CP-TL-OPT-01 UTC date range PASS: inclusive start/end, single day and open-ended ranges';
+ RAISE NOTICE 'CP-TL-OPT-01 Philippine Time date range PASS: inclusive start/end, single day and open-ended ranges';
 END $date_range$;
 
 DO $pagination$
@@ -324,6 +324,157 @@ BEGIN
  END IF;
  RAISE NOTICE 'CP-TL-OPT-01 cursor validation PASS: exact keys, sort match, value type, UUID and sort-specific values';
 END $cursor_validation$;
+
+
+-- Test exact Asia/Manila day boundaries, including midnight and the exclusive
+-- upper boundary. The four timestamps straddle Nov 2 in Philippine Time.
+RESET ROLE;
+UPDATE public.tradelink_documents
+SET updated_at=CASE document_number
+ WHEN 'Q-OPT-001' THEN timestamptz '2026-11-01 15:59:59.999+00'
+ WHEN 'Q-OPT-002' THEN timestamptz '2026-11-01 16:00:00+00'
+ WHEN 'Q-OPT-003' THEN timestamptz '2026-11-02 15:59:59.999+00'
+ WHEN 'Q-OPT-004' THEN timestamptz '2026-11-02 16:00:00+00'
+ ELSE updated_at END
+WHERE board_id='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88'::uuid
+ AND document_number IN ('Q-OPT-001','Q-OPT-002','Q-OPT-003','Q-OPT-004');
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',true);
+SELECT set_config('request.jwt.claim.session_id','66666666-6666-4666-8666-666666666666',true);
+
+DO $manila_date_boundaries$
+DECLARE
+ board uuid:='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88';
+ result jsonb;
+BEGIN
+ result:=public.tl03_documents_query(
+  board,'','all','all','active','visible',
+  DATE '2026-11-02',DATE '2026-11-02','updatedAt','asc',NULL,50
+ );
+ IF result->>'totalCount'<>'22'
+  OR pg_catalog.jsonb_array_length(result->'rows')<>22 THEN
+  RAISE EXCEPTION 'Asia/Manila inclusive date range returned unexpected rows: %',result;
+ END IF;
+ IF NOT EXISTS(
+  SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') row
+  WHERE row->>'documentNumber'='Q-OPT-002'
+ ) OR NOT EXISTS(
+  SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') row
+  WHERE row->>'documentNumber'='Q-OPT-003'
+ ) OR EXISTS(
+  SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') row
+  WHERE row->>'documentNumber' IN ('Q-OPT-001','Q-OPT-004')
+ ) THEN
+  RAISE EXCEPTION 'Asia/Manila midnight boundaries were not inclusive/exclusive as expected: %',result;
+ END IF;
+END
+$manila_date_boundaries$;
+
+-- A normal signed TradeLink User has workspace-wide read access even when
+-- none of the records were created by or assigned to that account.
+DO $shared_visibility$
+DECLARE
+ board uuid:='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88';
+ result jsonb;
+ next_page jsonb;
+ viewer_email text;
+BEGIN
+ IF private.tl03_can_view_documents(board) IS DISTINCT FROM TRUE
+  OR private.tl03_can_manage(board) IS DISTINCT FROM FALSE
+  OR private.tl03_can_create_draft(board) IS DISTINCT FROM FALSE
+  OR private.tl03_can_review(board) IS DISTINCT FROM TRUE THEN
+  RAISE EXCEPTION 'Shared viewer fixture does not represent a non-manager, non-creator TradeLink user';
+ END IF;
+
+ SELECT lower(email) INTO viewer_email FROM auth.users WHERE id=auth.uid();
+ IF EXISTS(
+  SELECT 1 FROM public.tradelink_documents d
+  WHERE d.board_id=board
+   AND (
+    d.created_by=auth.uid()
+    OR lower(coalesce(d.content->>'verifiedByEmail',''))=viewer_email
+    OR lower(coalesce(d.content->>'approvedByEmail',''))=viewer_email
+   )
+ ) THEN
+  RAISE EXCEPTION 'Shared viewer unexpectedly created or received an assigned document';
+ END IF;
+
+ result:=public.tl03_documents_query(
+  board,'','all','all','active','visible',
+  NULL,NULL,'documentNumber','asc',NULL,50
+ );
+ IF result->>'totalCount'<>'60'
+  OR pg_catalog.jsonb_array_length(result->'rows')<>50
+  OR result->>'hasMore'<>'true'
+  OR result->'rows'->0->>'documentNumber'<>'Q-OPT-001'
+  OR result->'rows'->49->>'documentNumber'<>'Q-OPT-050'
+  OR EXISTS(
+   SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') row
+   WHERE coalesce((row->>'createdByActor')::boolean,false)
+    OR row->>'assignedStage' IS NOT NULL
+  ) THEN
+  RAISE EXCEPTION 'Non-manager shared repository page did not return the full workspace document set: %',result;
+ END IF;
+
+ next_page:=public.tl03_documents_query(
+  board,'','all','all','active','visible',
+  NULL,NULL,'documentNumber','asc',result->'nextCursor',50
+ );
+ IF next_page->>'totalCount'<>'60'
+  OR pg_catalog.jsonb_array_length(next_page->'rows')<>10
+  OR next_page->>'hasMore'<>'false'
+  OR next_page->'rows'->0->>'documentNumber'<>'Q-OPT-051' THEN
+  RAISE EXCEPTION 'Non-manager shared repository cursor page was incomplete: %',next_page;
+ END IF;
+END
+$shared_visibility$;
+
+-- Preserve the existing manager-only hidden-document behavior. Ordinary users
+-- can still see all active visible records but not records explicitly hidden
+-- by a manager, even when requesting visibilityMode=all.
+RESET ROLE;
+UPDATE public.tradelink_documents
+SET hidden_at=timestamptz '2026-11-04 00:00:00+00'
+WHERE board_id='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88'::uuid
+ AND document_number='Q-OPT-060';
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',true);
+SELECT set_config('request.jwt.claim.session_id','66666666-6666-4666-8666-666666666666',true);
+
+DO $hidden_visibility$
+DECLARE
+ board uuid:='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88';
+ result jsonb;
+BEGIN
+ result:=public.tl03_documents_query(
+  board,'','all','all','active','all',
+  NULL,NULL,'documentNumber','asc',NULL,50
+ );
+ IF result->>'totalCount'<>'59'
+  OR EXISTS(
+   SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') row
+   WHERE row->>'documentNumber'='Q-OPT-060'
+  ) THEN
+  RAISE EXCEPTION 'Ordinary shared viewer received a manager-hidden document: %',result;
+ END IF;
+
+ PERFORM set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+ PERFORM set_config('request.jwt.claim.session_id','11111111-1111-4111-8111-111111111111',true);
+ result:=public.tl03_documents_query(
+  board,'','all','all','active','all',
+  NULL,NULL,'documentNumber','asc',NULL,50
+ );
+ IF result->>'totalCount'<>'60'
+  OR NOT EXISTS(
+   SELECT 1 FROM pg_catalog.jsonb_array_elements(result->'rows') row
+   WHERE row->>'documentNumber'='Q-OPT-060'
+  ) THEN
+  RAISE EXCEPTION 'Manager hidden-document visibility changed unexpectedly: %',result;
+ END IF;
+END
+$hidden_visibility$;
 
 DO $compatibility$
 DECLARE
