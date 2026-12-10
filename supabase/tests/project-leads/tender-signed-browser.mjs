@@ -44,7 +44,7 @@ export async function qualifyTenderLifecycle({sql,context,origin,accounts,worksp
  [row]=await read();assert.equal(row.documents.length,4);assert.equal(row.version,version+1);assert.deepEqual(row.documents.map(d=>d.fileVersion),[4,3,2,1]);assert.equal(row.documents.filter(d=>d.current).length,1);
  await page.close();
  for(let i=0;i<4;i++){
-  const p=await open(i),view=p.getByRole("region",{name:"Tender workspace"});await view.getByText("SUBMITTED",{exact:true}).waitFor();
+  const p=await open(i),view=p.getByRole("region",{name:"Tender workspace"});await view.getByRole("article").getByText("SUBMITTED",{exact:true}).waitFor();
   assert.equal(await view.getByRole("form",{name:"Tender editor"}).count(),i<2?1:0);
   await view.getByRole("button",{name:"Manage bid documents",exact:true}).click();const library=view.getByRole("region",{name:"Bid documents"});
   assert.equal(await library.getByRole("form",{name:"Upload bid document"}).count(),i<2?1:0);
