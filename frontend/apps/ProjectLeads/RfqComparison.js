@@ -1,12 +1,12 @@
 import {createElement as h,useEffect,useRef,useState} from "react";
-import {comparisonMatrix} from "./rfq-comparison.js";
+import {comparisonMatrix,offerSelection,selectOffer} from "./rfq-comparison.js";
 
 const button=(label,onClick,disabled=false)=>h("button",{type:"button",onClick,disabled},label);
 const money=(value,currency)=>value===null?"—":currency+" "+value;
 const toggle=(items,id,checked)=>checked?[...items,id]:items.filter(item=>item!==id);
 const eligible=row=>["REPLIED","APPLIED"].includes(row.status);
 
-function ComparisonTable({result,rfqIds}){
+function ComparisonTable({result,rfqIds,available,selection,onSelect,busy}){
  const matrix=comparisonMatrix(result,rfqIds);
  return h("section",{"aria-label":"Quotation comparison results"},
   h("h4",null,"Comparison results"),
@@ -24,7 +24,11 @@ function ComparisonTable({result,rfqIds}){
       h("div",null,"Extended: "+money(line.normalizedTotal,result.currencyCode)),
       h("div",null,"Lead time: "+(line.leadTimeDays===null?"—":line.leadTimeDays+" days")),
       h("div",null,line.stateLabel),
-      line.rank?h("strong",null,line.rank):null))))),
+      line.rank?h("strong",null,line.rank):null,
+      available&&line.state==="READY"?h("label",null,h("input",{type:"checkbox",disabled:busy,
+       "aria-label":"Select offer "+matrix.quotations[index].rfqNo+" · "+row.id,
+       checked:selection.some(item=>item.boqLineId===row.id&&item.quotationLineId===line.quotationLineId),
+       onChange:e=>onSelect(offerSelection(matrix.quotations[index],line),e.target.checked)}),"Select offer"):null))))),
     h("tfoot",null,h("tr",null,h("th",{scope:"row",colSpan:2},"Complete-set total"),
      ...matrix.quotations.map(quote=>h("td",{key:quote.rfqId},
       h("strong",null,quote.completeTotal===null?"Not comparable":money(quote.completeTotal,result.currencyCode)),
@@ -36,7 +40,14 @@ export function RfqComparison({repository,onClose}){
  const [query,setQuery]=useState(""),[leads,setLeads]=useState([]),[cursor,setCursor]=useState(null),[lead,setLead]=useState(null);
  const [rfqs,setRfqs]=useState(null),[boq,setBoq]=useState(null),[rfqIds,setRfqIds]=useState([]),[lineIds,setLineIds]=useState([]);
  const [result,setResult]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [available,setAvailable]=useState(false),[selection,setSelection]=useState([]),[preview,setPreview]=useState(null);
  const mounted=useRef(false),locked=useRef(false);
+ function resetApplication(){setAvailable(false);setSelection([]);setPreview(null);}
+ function chooseOffer(offer,checked){setSelection(old=>selectOffer(old,offer,checked));setPreview(null);}
+ function previewApplication(){
+  setPreview(null);
+  void run(()=>repository.previewRfqApplication({leadId:result.leadId,leadVersion:result.leadVersion,selection}),setPreview);
+ }
  async function run(action,accept){
   if(locked.current)return;
   locked.current=true;setBusy(true);setError("");
@@ -53,18 +64,22 @@ export function RfqComparison({repository,onClose}){
  useEffect(()=>{mounted.current=true;void search();return()=>{mounted.current=false;};},[repository]);
  function chooseLead(id){
   const selected=leads.find(row=>row.id===id)??(lead?.id===id?lead:null);
-  setLead(selected);setRfqs(null);setBoq(null);setRfqIds([]);setLineIds([]);setResult(null);setError("");
+  setLead(selected);setRfqs(null);setBoq(null);setRfqIds([]);setLineIds([]);setResult(null);resetApplication();setError("");
   if(selected)void run(()=>Promise.all([repository.rfqs({leadId:id,limit:25}),repository.boq(id,{limit:25,offset:0})]),([quotes,items])=>{setRfqs(quotes);setBoq(items);});
  }
  function quotePage(offset){void run(()=>repository.rfqs({leadId:lead.id,limit:25,offset}),setRfqs);}
  function boqPage(offset){void run(()=>repository.boq(lead.id,{limit:25,offset}),page=>{
-  if(page.version!==boq.version){setLineIds([]);setRfqIds([]);setResult(null);setError("BOQ changed. Review and reselect the current items and quotations.");}
+  if(page.version!==boq.version){setLineIds([]);setRfqIds([]);setResult(null);resetApplication();setError("BOQ changed. Review and reselect the current items and quotations.");}
   setBoq(page);
  });}
- function changeSelection(setter,id,checked){setter(old=>toggle(old,id,checked));setResult(null);}
+ function changeSelection(setter,id,checked){setter(old=>toggle(old,id,checked));setResult(null);resetApplication();}
  function compare(){
-  setResult(null);
-  void run(()=>repository.compareRfqs({leadId:lead.id,rfqIds,lineIds}),setResult);
+  setResult(null);resetApplication();
+  void run(async()=>{
+   const data=await repository.compareRfqs({leadId:lead.id,rfqIds,lineIds});
+   try{return {data,installed:await repository.rfqApplyAvailable({leadId:lead.id})};}
+   catch(error){return {data,installed:false,capabilityError:error.message||"Unable to check quotation application."};}
+  },({data,installed,capabilityError})=>{setResult(data);setAvailable(installed);if(capabilityError)setError(capabilityError);});
  }
  const leadOptions=lead&&!leads.some(row=>row.id===lead.id)?[lead,...leads]:leads;
  return h("section",{className:"pl-detail-panel pl-rfq-panel","aria-label":"Supplier quotation comparison","aria-busy":busy},
@@ -94,5 +109,16 @@ export function RfqComparison({repository,onClose}){
     button("Next comparison BOQ items",()=>boqPage(boq.offset+boq.limit),busy||boq.offset+boq.limit>=boq.lineCount))):null,
   button("Run quotation comparison",compare,busy||!lead||!rfqs||!boq||rfqIds.length<2||!lineIds.length),
   busy?h("p",{role:"status"},"Loading comparison…"):null,
-  result?h(ComparisonTable,{result,rfqIds}):null);
+  result?h(ComparisonTable,{result,rfqIds,available,selection,onSelect:chooseOffer,busy}):null,
+  result&&!available?h("p",{role:"status"},"Quotation price application is not available. Comparison remains read-only."):null,
+  result&&available?h("section",{"aria-label":"Selected supplier offers"},
+   h("h4",null,"Selected supplier offers"),
+   h("p",null,selection.length+" selected BOQ items · "+new Set(selection.map(row=>row.rfqId)).size+" quotations"),
+   h("div",{className:"pl-controls"},button("Clear selected offers",()=>{setSelection([]);setPreview(null);},busy||!selection.length),
+    button("Preview selected BOQ prices",previewApplication,busy||!selection.length)),
+   preview?h("section",{"aria-label":"Quotation application preview"},
+    h("h4",null,"Reviewed quotation application preview"),
+    h("p",null,"BOQ revision "+preview.leadVersion+" · "+preview.currencyCode+" · FX date "+preview.calculationDate),
+    h("ul",null,...preview.offers.map(offer=>h("li",{key:offer.boqLineId},offer.description+" · "+offer.supplier+" · "+money(offer.currentBuyingPrice,offer.currentBuyingCurrencyCode)+" → "+money(offer.quotedPrice,offer.quotedCurrencyCode)))),
+    h("p",null,"Preview only. No BOQ prices have been changed.")):null):null);
 }

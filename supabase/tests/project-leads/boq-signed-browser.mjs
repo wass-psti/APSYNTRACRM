@@ -890,6 +890,33 @@ try{
  await comparisonView.getByLabel("Compare RFQ "+unchecked.rfqNo,{exact:true}).check();
  await runComparison.click();await matrix.waitFor();
  assert.equal(compareFingerprint(),compareBefore,"Comparison UI changed business records");
+
+ // M6.2: genuine signed React selection and native read-only preview.
+ const firstQuote=compareDrafts.data.records[0],secondQuote=compareDrafts.data.records[1];
+ const firstOffer=matrix.getByLabel("Select offer "+firstQuote.rfqNo+" · "+compareLines[0],{exact:true});
+ const replacement=matrix.getByLabel("Select offer "+secondQuote.rfqNo+" · "+compareLines[0],{exact:true});
+ await firstOffer.check();await replacement.check();assert.equal(await firstOffer.isChecked(),false);
+ await matrix.getByLabel("Select offer "+firstQuote.rfqNo+" · "+compareLines[1],{exact:true}).check();
+ const previewButton=comparisonView.getByRole("button",{name:"Preview selected BOQ prices",exact:true});
+ await previewButton.click();
+ const previewRegion=comparisonView.getByRole("region",{name:"Quotation application preview",exact:true});
+ await previewRegion.waitFor();
+ assert.equal(await previewRegion.getByRole("listitem").count(),2);
+ assert.equal(compareFingerprint(),compareBefore);
+ await replacement.uncheck();assert.equal(await previewRegion.count(),0);
+ await comparisonView.getByRole("button",{name:"Clear selected offers",exact:true}).click();
+ assert.equal(await previewButton.isDisabled(),true);
+ // Intercept only the capability response to emulate a not-yet-installed RPC.
+ const absent=async route=>{const body=route.request().postDataJSON();assert.equal(body.p_operation,"preview");assert.equal(body.p_expected_version,null);await route.fulfill({status:404,contentType:"application/json",body:JSON.stringify({code:"PGRST202",message:"RPC not installed"})});};
+ await rfqPage.route("**/rpc/project_leads_rfq_apply_v1",absent);
+ await runComparison.click();await matrix.waitFor();
+ await comparisonView.getByText("Quotation price application is not available. Comparison remains read-only.",{exact:true}).waitFor();
+ assert.equal(await matrix.getByRole("checkbox").count(),0);
+ assert.equal(await previewButton.count(),0);
+ await rfqPage.unroute("**/rpc/project_leads_rfq_apply_v1",absent);
+ assert.equal(compareFingerprint(),compareBefore);
+ console.log("PROJECT_LEADS_RFQ_M6_2_SELECTION_PREVIEW_PASS",JSON.stringify({replacement:true,selectedItems:2,previewInvalidated:true,inactiveComparison:true}));
+
  await comparisonView.getByRole("button",{name:"Back to RFQs",exact:true}).click();
  await rfqPage.getByRole("button",{name:"New RFQ",exact:true}).waitFor();
  console.log("PROJECT_LEADS_RFQ_M5_2_REACT_COMPARISON_PASS");
