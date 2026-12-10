@@ -3173,6 +3173,13 @@
       "sha256": "832357cbe53d37a893e1b62b70103e937959b4bda713ee731caffd13533c4bbf"
     },
     {
+      "version": "20261210040000",
+      "name": "cp_intracom_06a2_notification_inbox",
+      "file": "20261210040000_cp_intracom_06a2_notification_inbox.sql",
+      "bytes": 17391,
+      "sha256": "b67cb42e39df26fc91887f88464934dcfffc2d3f8b3d7456a081a981f33bcd20"
+    },
+    {
       "version": "20261210075059",
       "name": "cp_wt_cert_01a_task_management",
       "file": "20261210075059_cp_wt_cert_01a_task_management.sql",
