@@ -190,7 +190,7 @@ test('server-paged All Documents shows actionable search, previous and next with
 });
 test('manager and reviewer accounts use the standard document action menu with capability-aware controls',()=>{
  const assigned={...row,workflowState:'for-approval',assignedStage:'primary',
-  primaryAt:null,secondaryAt:null};
+  approvalPolicy:'standard-dual-v1',primaryAt:null,secondaryAt:null};
  const view={...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',rows:[assigned]};
  const manager=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,
   view,canManage:true,canReview:true});

@@ -1409,6 +1409,8 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
  const savedWorkflowState=editing?row.workflow_state:'draft';
  const workflowState=editing&&row.workflow_state!=='approved'?row.workflow_state:'for-approval';
  const reviewRow=editing?savedReviewRow(row,reviewStages,actorEmail):null;
+ // Do not present timestamps or exemptions from another revision or document.
+ if(editing&&!reviewRow?.approvalPolicy)reviewStages=null;
  const documentId=editing?row.id:'';
  const selectedStatus=fieldValue('documentStatus',workflowState==='revision-required'?'for-approval':workflowState);
  const type=editing?data.documentType:fieldValue('documentType','quotation');
