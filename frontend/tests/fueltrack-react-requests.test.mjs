@@ -9,6 +9,10 @@ import {
   FUELTRACK_PERSON_OPTIONS,
   FUELTRACK_PLATE_OPTIONS,
 } from "../fueltrack-v3-reference-options.js";
+import {
+  getFuelTrackSubmissionKey,
+  clearFuelTrackSubmissionKey,
+} from "../fueltrack-v3-submission-key.js";
 
 const workspaceId = "00000000-0000-4000-8000-000000000001";
 const dateColumnId = "11111111-1111-4111-8111-111111111111";
@@ -358,4 +362,95 @@ test("native request search controls update the shared filter state without bloc
   assert.match(app, /ft3-signed-request-search'&&!state\.fuelTrackStandalone/);
   assert.match(app, /ft3-request-search'&&!state\.fuelTrackStandalone/);
   assert.match(app, /includes\(event\.target\.id\)&&!state\.fuelTrackStandalone/);
+});
+
+
+function createFuelTrackMemoryStorage(){
+  const values=new Map();
+  return {
+    getItem(key){return values.has(key)?values.get(key):null;},
+    setItem(key,value){values.set(key,String(value));},
+    removeItem(key){values.delete(key);},
+    inspect(key){return values.get(key)??null;},
+  };
+}
+
+test("FuelTrack pending idempotency key survives a same-tab reload without storing request details",()=>{
+  const storage=createFuelTrackMemoryStorage();
+  const fingerprint=JSON.stringify({kind:"vehicle",details:{plate:"TEST-PLATE",purpose:"Private site location"}});
+  const firstKey="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const secondKey="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const first=getFuelTrackSubmissionKey({
+    fingerprint,userId:"user-a",workspaceId,boardId:FUELTRACK_V3_ID,
+    storage,createId:()=>firstKey,
+  });
+  const afterReload=getFuelTrackSubmissionKey({
+    fingerprint,userId:"user-a",workspaceId,boardId:FUELTRACK_V3_ID,
+    storage,createId:()=>secondKey,
+  });
+
+  assert.equal(first.key,firstKey);
+  assert.equal(afterReload.key,firstKey);
+  assert.equal(afterReload.fingerprint,fingerprint);
+  assert.doesNotMatch(storage.inspect("apsyntra:fueltrack:v3:pending-submissions:v1"),/TEST-PLATE|Private site location/);
+});
+
+test("FuelTrack pending idempotency keys are isolated by payload, user, workspace and board",()=>{
+  const storage=createFuelTrackMemoryStorage();
+  const firstKey="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const secondKey="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const thirdKey="cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const fourthKey="dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const fifthKey="eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+  const fingerprint=JSON.stringify({kind:"vehicle",details:{purpose:"Scheduled site travel"}});
+  const base={fingerprint,userId:"user-a",workspaceId,boardId:FUELTRACK_V3_ID,storage};
+  const first=getFuelTrackSubmissionKey({...base,createId:()=>firstKey});
+  const changedPayload=getFuelTrackSubmissionKey({...base,fingerprint:fingerprint+" ",createId:()=>secondKey});
+  const changedUser=getFuelTrackSubmissionKey({...base,userId:"user-b",createId:()=>thirdKey});
+  const changedWorkspace=getFuelTrackSubmissionKey({...base,workspaceId:"00000000-0000-4000-8000-000000000002",createId:()=>fourthKey});
+  const changedBoard=getFuelTrackSubmissionKey({...base,boardId:"00000000-0000-4000-8000-000000000003",createId:()=>fifthKey});
+
+  assert.equal(first.key,firstKey);
+  assert.equal(changedPayload.key,secondKey);
+  assert.equal(changedUser.key,thirdKey);
+  assert.equal(changedWorkspace.key,fourthKey);
+  assert.equal(changedBoard.key,fifthKey);
+});
+
+test("FuelTrack verified success clears its pending key so a later intentional request gets a new key",()=>{
+  const storage=createFuelTrackMemoryStorage();
+  const fingerprint=JSON.stringify({kind:"container",details:{containerCount:3,purpose:"Workshop reserve"}});
+  const firstKey="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const secondKey="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const context={fingerprint,userId:"user-a",workspaceId,boardId:FUELTRACK_V3_ID,storage};
+  const first=getFuelTrackSubmissionKey({...context,createId:()=>firstKey});
+
+  assert.equal(clearFuelTrackSubmissionKey({...context,key:first.key}),true);
+  const next=getFuelTrackSubmissionKey({...context,createId:()=>secondKey});
+  assert.equal(next.key,secondKey);
+  assert.equal(clearFuelTrackSubmissionKey({...context,key:first.key}),false);
+});
+
+test("FuelTrack idempotency continues in memory when session storage is unavailable",()=>{
+  const storage={
+    getItem(){throw new Error("storage unavailable");},
+    setItem(){throw new Error("storage unavailable");},
+  };
+  const key="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const result=getFuelTrackSubmissionKey({
+    fingerprint:"valid payload",userId:"user-a",workspaceId,boardId:FUELTRACK_V3_ID,
+    storage,createId:()=>key,
+  });
+  assert.equal(result.key,key);
+});
+
+test("FuelTrack request submission restores and clears its scoped pending key in the delegated handler",()=>{
+  const app=readFileSync("frontend/app.js","utf8");
+  const index=readFileSync("index.html","utf8");
+  assert.match(app,/getFuelTrackSubmissionKey/);
+  assert.match(app,/clearFuelTrackSubmissionKey/);
+  assert.match(app,/pending\.userId===userId/);
+  assert.match(app,/pending\.workspaceId===workspaceId/);
+  assert.match(app,/pending\.boardId===FUELTRACK_V3_ID/);
+  assert.match(index,/cp-ft-ops-01a-m2-idempotency-01-20261210/);
 });
