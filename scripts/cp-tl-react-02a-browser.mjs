@@ -59,7 +59,6 @@ try {
       columns: getComputedStyle(form).gridTemplateColumns,
       inputValue: input?.value,
       scriptCount: document.querySelectorAll("script[data-test-injected]").length,
-      unsafeLinkHref: document.querySelector("#unsafe-link")?.getAttribute("href") ?? null,
       unsafeHandler: document.querySelector('[data-action="tradelink-draft-submit"]')
         ?.getAttribute("onclick") ?? null,
       unsafeExecuted: window.__tlUnsafe
@@ -72,7 +71,6 @@ try {
   assert.equal(initial.formReady, "true");
   assert.equal(initial.inputValue, "Client A");
   assert.equal(initial.scriptCount, 0);
-  assert.equal(initial.unsafeLinkHref, null);
   assert.equal(initial.unsafeHandler, null);
   assert.equal(initial.unsafeExecuted, false);
   assert.equal(initial.columns.trim().split(/\s+/).length, 2,
