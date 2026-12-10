@@ -9,17 +9,23 @@ export async function qualifyTenderLifecycle({sql,context,origin,accounts,worksp
  const request=async(account,id,operation,body,extra={})=>{const upload=operation==="upload";const r=await fetch(origin+"/__documents?"+new URLSearchParams({workspace,tender:id,operation,...extra}),{method:"POST",headers:{authorization:"Bearer "+account.token,"content-type":upload?extra.mime:"application/json"},body:upload?body:JSON.stringify(body)});return {status:r.status,data:await r.json()};};
  const open=async(i)=>{const page=await context.newPage();await page.addInitScript(v=>{window.documentAcceptanceFixture=v;},{...accounts[i],tenderLeadId:lead.id,quoteRole:roles[i],storageOrigin:process.env.S3_ENDPOINT});await page.goto(origin+"/frontend/tests/fixtures/project-leads-documents.html");return page;};
  const page=await open(0),panel=page.getByRole("region",{name:"Tender workspace"}),editor=panel.getByRole("form",{name:"Tender editor"});
+ async function saveTender(){
+  const pending=page.waitForResponse(r=>r.url().includes("/__document-detail")&&r.request().postDataJSON()?.name==="project_leads_tender_write_v1");
+  await editor.getByRole("button",{name:"Save tender",exact:true}).click();
+  const response=await pending;assert.equal(response.status(),200,await response.text());
+  await panel.getByText("Tender saved.",{exact:true}).waitFor();
+ }
  await editor.getByLabel("Submission deadline (PHT)").fill("2025-01-01T12:00");
  await editor.getByLabel("Bid bond status").fill("Pending bond");
  await editor.getByLabel("Tender notes").fill("Disposable tender");
- await editor.getByRole("button",{name:"Save tender",exact:true}).click();await panel.getByText("Tender saved.",{exact:true}).waitFor();
+ await saveTender();
  let [row]=await read();assert.equal(row.status,"PREPARING");assert.equal(row.overdue,true);assert.equal(new Date(row.deadline).toISOString(),"2025-01-01T04:00:00.000Z");
  const id=row.id;
  for(const actor of [engineer,viewer])assert.equal((await write(actor,id,row.version,{status:"PREPARING"})).status,403);
  assert.equal((await write(seller,id,row.version,{status:"SUBMITTED"})).status,400);
  await panel.getByRole("button",{name:"Edit tender",exact:true}).click();
  await editor.getByLabel("Tender status").selectOption("SUBMITTED");await editor.getByLabel("Actual submission time (PHT)").fill("2025-01-01T11:30");
- await editor.getByRole("button",{name:"Save tender",exact:true}).click();await panel.getByText("Tender saved.",{exact:true}).waitFor();
+ await saveTender();
  [row]=await read();assert.equal(row.status,"SUBMITTED");assert.equal(row.version,2);assert.equal(new Date(row.submittedAt).toISOString(),"2025-01-01T03:30:00.000Z");
  assert.equal((await write(seller,id,1,{status:"PREPARING"})).status,409);
  const sources=[["bid.pdf","application/pdf",pdf("Tender PDF original")],["bid.docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document",docx("Tender DOCX original")],["bid.xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",xlsx("Tender XLSX original")]];

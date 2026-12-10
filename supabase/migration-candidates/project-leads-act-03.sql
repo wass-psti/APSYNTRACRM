@@ -434,7 +434,7 @@ END $pl$;
 CREATE FUNCTION project_leads.write_tender(w uuid,k uuid,tid uuid,expected integer,f jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $pl$
 DECLARE c jsonb:=project_leads.require_lead_write(w); actor uuid:=(c->'actor'->>'id')::uuid; t project_leads.pre_bid_submissions%ROWTYPE;
- due timestamptz; submitted timestamptz; state project_leads.pre_bid_status; bond text; notes text; stamp timestamptz:=clock_timestamp();
+ due timestamptz; submitted timestamptz; state project_leads.pre_bid_status; bond text; tender_notes text; stamp timestamptz:=clock_timestamp();
 BEGIN
  IF f IS NULL OR jsonb_typeof(f)<>'object' OR f-ARRAY['deadline','submittedAt','status','bidBondStatus','notes']<>'{}'::jsonb OR EXISTS(SELECT 1 FROM jsonb_each(f) e WHERE jsonb_typeof(e.value) NOT IN ('string','null')) OR coalesce(f->>'status','') NOT IN ('PREPARING','SUBMITTED','WON','LOST') OR length(coalesce(f->>'bidBondStatus',''))>40 OR length(coalesce(f->>'notes',''))>10000 THEN RAISE EXCEPTION 'Invalid tender fields' USING ERRCODE='22023'; END IF;
  IF (tid IS NULL AND expected IS NOT NULL) OR (tid IS NOT NULL AND (expected IS NULL OR expected<1)) THEN RAISE EXCEPTION 'Invalid tender version' USING ERRCODE='22023'; END IF;
@@ -447,12 +447,12 @@ BEGIN
  END IF;
  due:=nullif(f->>'deadline','')::timestamptz;
  submitted:=CASE WHEN f?'submittedAt' THEN nullif(f->>'submittedAt','')::timestamptz ELSE t."submittedAt" END;
- state:=(f->>'status')::project_leads.pre_bid_status; bond:=nullif(btrim(f->>'bidBondStatus'),''); notes:=f->>'notes';
+ state:=(f->>'status')::project_leads.pre_bid_status; bond:=nullif(btrim(f->>'bidBondStatus'),''); tender_notes:=f->>'notes';
  IF state<>'PREPARING' AND submitted IS NULL THEN RAISE EXCEPTION 'Record actual submission time' USING ERRCODE='22023'; END IF;
  IF tid IS NULL THEN
-  INSERT INTO project_leads.pre_bid_submissions(id,"leadId",deadline,status,"bidBondStatus",notes,"submittedAt","createdById","updatedById","updatedAt") VALUES(gen_random_uuid(),k,due,state,bond,notes,submitted,actor,actor,stamp) RETURNING * INTO t;
+  INSERT INTO project_leads.pre_bid_submissions(id,"leadId",deadline,status,"bidBondStatus",notes,"submittedAt","createdById","updatedById","updatedAt") VALUES(gen_random_uuid(),k,due,state,bond,tender_notes,submitted,actor,actor,stamp) RETURNING * INTO t;
  ELSE
-  UPDATE project_leads.pre_bid_submissions SET deadline=due,status=state,"bidBondStatus"=bond,notes=write_tender.notes,"submittedAt"=submitted,version=version+1,"updatedById"=actor,"updatedAt"=stamp WHERE id=tid RETURNING * INTO t;
+  UPDATE project_leads.pre_bid_submissions SET deadline=due,status=state,"bidBondStatus"=bond,notes=tender_notes,"submittedAt"=submitted,version=version+1,"updatedById"=actor,"updatedAt"=stamp WHERE id=tid RETURNING * INTO t;
  END IF;
  PERFORM project_leads.client_audit(actor,CASE WHEN tid IS NULL THEN 'tender.created' ELSE 'tender.updated' END,'pre_bid',t.id,jsonb_build_object('leadId',k,'status',state,'deadline',due,'bidBondStatus',bond,'submittedAt',submitted));
  RETURN c||jsonb_build_object('contract','project-leads-tender-write-v1','leadId',k,'tender',project_leads.tender_record(t));
