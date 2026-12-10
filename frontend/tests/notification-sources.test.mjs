@@ -163,6 +163,9 @@ test("loads all five existing signed notification sources without changing their
   const intracom = result.items.find((item) => item.source === "intracom");
   assert.equal(intracom.metadata.threadId, THREAD_ID);
   assert.equal(intracom.isUnread, true);
+  assert.match(intracom.href, /notificationId=66666666/);
+  assert.match(intracom.href, /eventVersion=3/);
+  assert.match(intracom.href, /unread=true/);
 
   const chatroom = result.items.find((item) => item.source === "chatroom");
   assert.equal(chatroom.metadata.lastSequence, 9);
@@ -171,6 +174,8 @@ test("loads all five existing signed notification sources without changing their
   const fm1 = result.items.find((item) => item.source === "fm1");
   assert.equal(fm1.metadata.ticketId, TICKET_ID);
   assert.equal(fm1.isUnread, true);
+  assert.equal(fm1.href, "#/fm1/ticket/" + TICKET_ID);
+  assert.doesNotMatch(fm1.href, /tickets\\//);
 });
 
 test("routes read acknowledgements through the owning application's existing API", async () => {
