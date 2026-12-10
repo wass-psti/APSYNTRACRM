@@ -133,6 +133,11 @@ export type FuelTrackReactScreen = {
   analyticsRange: string;
   analyticsMetric: string;
   backendError: string;
+  boardRequestsModel?: FuelTrackBoardRequestsModel | null;
+  signedRequestsModel?: FuelTrackSignedRequestsModel | null;
+  requestFilters?: FuelTrackRequestFilters;
+  newRequestModel?: FuelTrackNewRequestModel | null;
+  onRequestFilterChange?: (patch: FuelTrackRequestFilterPatch) => void;
 };
 
 
