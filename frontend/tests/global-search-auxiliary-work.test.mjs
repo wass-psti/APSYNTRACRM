@@ -82,3 +82,11 @@ test('search rejects a changed signed workspace and does not return cached recor
  api.context=async()=>({user_id:user,workspace_id:'30000000-0000-4000-8000-000000000099'});
  await assert.rejects(adapters[0].read('pump',{userId:user,workspaceId}),/context changed/);
 });
+
+test('WorkTracer results remain bounded by the requested result limit',async()=>{
+ const {auth,api}=fixture();
+ const adapter=createWorkAndProjectSearchAdapters({auth,api})[0];
+ const result=await adapter.read('pump',{userId:user,workspaceId,limit:1});
+ assert.equal(result.length,1);
+ assert.equal(result[0].id,activity);
+});
