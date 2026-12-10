@@ -400,6 +400,10 @@ try {
   assert.equal(await page.locator("#ft3-mode-vehicle").isChecked(), true);
   assert.equal(await page.locator("#ft3-plate option").count(), 39);
   assert.equal(await page.locator("#ft3-owner option").count(), 39);
+  assert.equal(await page.locator("#ft3-plate").isVisible(), true);
+  assert.equal(await page.locator("#ft3-quantity").isVisible(), false);
+  await page.locator("#ft3-plate").selectOption({ index: 1 });
+  const selectedPlate = await page.locator("#ft3-plate").inputValue();
   assert.equal(await page.locator("#ft3-origin").count(), 1);
   assert.equal(await page.locator("#ft3-destination").count(), 1);
   assert.equal(await page.locator("#ft3-odometer").count(), 1);
@@ -409,6 +413,9 @@ try {
   assert.equal(await page.locator(".ft3-new-next-steps li").count(), 3);
   await page.locator("#ft3-mode-container").check();
   assert.equal(await page.locator("#ft3-quantity option").count(), 12);
+  assert.equal(await page.locator("#ft3-plate").isVisible(), false);
+  assert.equal(await page.locator("#ft3-quantity").isVisible(), true);
+  assert.equal(await page.locator("#ft3-plate").inputValue(), selectedPlate);
   assert.equal(await page.locator("#ft3-responsible option").count(), 39);
   assert.equal(await page.locator("#ft3-container-purpose").count(), 1);
   assert.equal(await page.locator("#ft3-custom-count").count(), 1);
@@ -416,7 +423,10 @@ try {
   assert.equal(await page.locator(".ft3-new-custom-count").isVisible(), true);
   await page.locator("#ft3-mode-vehicle").check();
   assert.equal(await page.locator("#ft3-plate").count(), 1);
-  assert.equal(await page.locator("#ft3-quantity").count(), 0);
+  assert.equal(await page.locator("#ft3-plate").isVisible(), true);
+  assert.equal(await page.locator("#ft3-plate").inputValue(), selectedPlate);
+  assert.equal(await page.locator("#ft3-quantity").count(), 1);
+  assert.equal(await page.locator("#ft3-quantity").isVisible(), false);
   assert.equal(await page.locator(".ft3-receipt-action").getAttribute("href"), "#/fueltrack/lightfuels");
   await assertResponsive("Signed New Fuel Request");
   checks += 19;
