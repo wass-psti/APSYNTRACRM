@@ -3241,6 +3241,13 @@
       "file": "20261210090253_cp_pl_pde_rfq_act_02_compare.sql",
       "bytes": 7286,
       "sha256": "c0fc834a8d06509192b7a23d8547e1cffd0f55d68ac8fd8c9b6a8247c0384b18"
+    },
+    {
+      "version": "20261210100000",
+      "name": "cp_tt_manual_entry_attribution_and_ot",
+      "file": "20261210100000_cp_tt_manual_entry_attribution_and_ot.sql",
+      "bytes": 13451,
+      "sha256": "b6b2373976558e4bcacd9631dea7546ad6ac8e06bca5c3e1da9a147d808979aa"
     }
   ],
   "applied_only": [

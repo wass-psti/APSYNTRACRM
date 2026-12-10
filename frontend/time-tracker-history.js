@@ -11,6 +11,24 @@ const isTime=value=>typeof value==='string'&&Number.isFinite(Date.parse(value));
 const deny=message=>{throw new Error(message);};
 const text=(value,limit)=>String(value??'').slice(0,limit);
 
+/** Who added a manual attendance log and why (CP-TT-MANUAL-ENTRY-01).
+ * Present on logs a System Admin or HR added for an employee; null otherwise.
+ * Only display fields are kept: never the adder's user id.
+ */
+export function timeTrackerManualEntry(record){
+ const entry=isObject(record)?record.manualEntry:null;
+ if(!isObject(entry))return null;
+ const name=text(entry.addedByName,100).trim();
+ if(!name)return null;
+ const reason=typeof entry.reason==='string'?entry.reason.trim().slice(0,500):'';
+ return Object.freeze({
+  addedByName:name,
+  addedByRole:text(entry.addedByRole,40).trim(),
+  reason,
+  addedAt:isTime(entry.addedAt)?entry.addedAt:null
+ });
+}
+
 /** Project all dates, not just the current day's Overview.
  * Nonmanagement users retain self-only history unless the signed shared-read contract is supplied.
  * Personnel absent from the authorized active directory are excluded, not guessed.
@@ -73,7 +91,8 @@ export function projectTimeTrackerLog({value,directory=[],userId,moduleRole,shar
    clockOutBasis:overtimeAdded?clockOutBasis+' + approved overtime':clockOutBasis,
    workNote:typeof record.clockIn.workNote==='string'?record.clockIn.workNote.slice(0,500):'',
    creditedMs:outTime?creditedAttendanceRecordMs(record,inTime,outTime):null,
-   workDurationMs:outTime?completedLogWorkDurationMs(inTime,outTime,record.creditedMsOverride):null
+   workDurationMs:outTime?completedLogWorkDurationMs(inTime,outTime,record.creditedMsOverride):null,
+   manualEntry:timeTrackerManualEntry(record)
   }));
  }
  rows.sort((a,b)=>Date.parse(b.clockIn)-Date.parse(a.clockIn));

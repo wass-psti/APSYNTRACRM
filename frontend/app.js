@@ -261,7 +261,7 @@ import {timeTrackerMyHoursWeek} from './time-tracker-my-hours.js';
 import {timeTrackerTeamCsv,TT_TEAM_ROLES} from './time-tracker-team.js';
 import {probeTimeTrackerMonitor} from './time-tracker-monitor.js';
 import {buildTimeTrackerAdminPatch,buildTimeTrackerManualClockOut,syncManualClockOutPreview,TT_ADMIN_RECORD_LIMIT} from './time-tracker-record-management.js';
-import {manualAttendancePreviewRoster,syncManualAttendanceForm,validateManualAttendanceForm} from './apps/TimeTracker/time-tracker-manual-attendance-ui.js';
+import {manualAttendancePreviewRoster,syncManualAttendanceForm,validateManualAttendanceForm,manualAttendanceDefinitelyRejected,manualAttendanceOvertimeNote} from './apps/TimeTracker/time-tracker-manual-attendance-ui.js';
 import {manualAttendanceToday} from './apps/TimeTracker/time-tracker-manual-attendance.js';
 import {timeTrackerGpsWindow,summarizeGps} from './time-tracker-gps.js';
 import {TT_BOARD_GPS_PROJECTION_ENABLED,loadTimeTrackerBoardGps,renderTimeTrackerBoardGps} from './time-tracker-board-projection.js';
@@ -6604,15 +6604,23 @@ async function saveTimeTrackerAdminEditor(form){
      'Manual clock-in recorded. The employee can refresh their Clock.':
      'Clock-in committed. Refresh the signed Log before another change.';
    else
-    state.ttLogAdminSuccess=visible?
+    state.ttLogAdminSuccess=(visible?
      (receipt.clockOutMethod==='standard_nine_credited_hours'?
       'Attendance log recorded. Clock-out was system-calculated at nine credited hours.':
       'Attendance log recorded with the entered actual clock-out.'):
-     'Historical attendance committed. Refresh the signed Log before another change.';
+     'Historical attendance committed. Refresh the signed Log before another change.')+
+     manualAttendanceOvertimeNote(receipt);
   }catch(err){
    if(seq===routeSerial&&state.boardId===boardId&&state.ttLogAdminEditor===editor){
-    editor.uncertain=true;
-    state.ttLogAdminError=errorMessage(err)+' Refresh the signed Log before retrying.';
+    if(manualAttendanceDefinitelyRejected(err)){
+     // The server refused the save and rolled it back: keep the form usable
+     // so the entry can be corrected (for example, a different date).
+     editor.requestId=null;
+     state.ttLogAdminError=String(errorMessage(err)).replace(/[.\s]+$/,'')+'. Nothing was saved; correct the entry and save again.';
+    }else{
+     editor.uncertain=true;
+     state.ttLogAdminError=errorMessage(err)+' Refresh the signed Log before retrying.';
+    }
    }
   }finally{
    if(seq===routeSerial&&state.boardId===boardId){state.ttLogAdminBusy=false;render();}
@@ -17021,6 +17029,11 @@ function preserveManualAttendanceDraft(event){
     state.ttAttendance.access.moduleRole!=='System Admin')return false;
  const draft=syncManualAttendanceForm(form);
  state.ttLogAdminEditor.draft=draft;
+ // A rejected save's message no longer applies once the entry is changed.
+ if(!state.ttLogAdminEditor.uncertain&&state.ttLogAdminError){
+  state.ttLogAdminError='';
+  form.querySelector('.tt-admin-error[role="alert"]')?.remove();
+ }
  const capability=state.ttLogAdminEditor.capability||{};
  const canSave=draft.status==='active'?capability.activeReady===true:capability.historicalReady===true;
  const warning=form.querySelector('[data-tt-manual-readiness-warning]');

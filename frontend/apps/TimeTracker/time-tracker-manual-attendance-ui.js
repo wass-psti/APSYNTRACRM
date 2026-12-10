@@ -154,3 +154,26 @@ export function validateManualAttendanceForm(form,editor,now=new Date()){
   throw Error('Historical attendance creation is not available.');
  return entry;
 }
+
+/** True when the server definitively refused a manual attendance save, so
+ * nothing was written: PostgREST returns the database error code with a 4xx
+ * status and the transaction was rolled back. Timeouts, network failures and
+ * 5xx responses stay uncertain. A revision conflict (40001) still needs a
+ * Log refresh before another save, so it is not treated as retryable here.
+ */
+export function manualAttendanceDefinitelyRejected(error){
+ const status=Number(error?.status);
+ const code=String(error?.code||'');
+ return status>=400&&status<500&&/^[0-9A-Z]{5}$/.test(code)&&code!=='40001';
+}
+/** One-line summary of approved OT the server added to a new manual log. */
+export function manualAttendanceOvertimeNote(receipt){
+ const applied=Array.isArray(receipt?.overtimeApplied)?receipt.overtimeApplied:[];
+ const skipped=Array.isArray(receipt?.overtimeSkipped)?receipt.overtimeSkipped:[];
+ const label=minutes=>{const h=Math.floor(minutes/60),m=minutes%60;return (h?h+'h':'')+(m?(h?' ':'')+m+'m':'')||'0m';};
+ const total=list=>list.reduce((sum,x)=>sum+(Number.isInteger(x?.minutes)?x.minutes:0),0);
+ return (applied.length?' Approved overtime added: '+label(total(applied))+
+   ' ('+applied.length+' request'+(applied.length===1?'':'s')+').':'')+
+  (skipped.length?' '+skipped.length+' approved OT request'+(skipped.length===1?' was':'s were')+
+   ' not added; review '+(skipped.length===1?'it':'them')+' in OT.':'');
+}

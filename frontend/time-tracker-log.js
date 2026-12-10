@@ -77,7 +77,8 @@ const statuses=[['all','All statuses'],['Active','Active'],
  ['Completed','Completed'],['Late','Late'],['Administrative closure','Administrative closure']];
 const sortModes=[['newest','Newest first'],['oldest','Oldest first']];
 const searchText=r=>[r.name,r.location,r.department,r.classification,r.status,
- manilaDay(r.clockIn),phtTime(r.clockIn)]
+ manilaDay(r.clockIn),phtTime(r.clockIn),
+ r.manualEntry?'manual entry '+r.manualEntry.addedByName:'']
  .map(x=>String(x??'').toLocaleLowerCase()).join(' ');
 
 export {periods as TT_LOG_PERIODS,statuses as TT_LOG_STATUSES,sortModes as TT_LOG_SORT_MODES,searchText as timeTrackerLogSearchText};
@@ -306,7 +307,7 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
     '<div class="tt-record-track" aria-hidden="true"></div><div><small>Clock out</small><strong>'+esc(active?'Active':phtTime(row.clockOut))+'</strong></div></div>'+
     '<div class="tt-record-metrics"><div><small>'+esc(duration)+'</small><strong>'+esc(durationLabel(elapsed))+'</strong></div>'+
     '<div class="tt-record-credit"><small>Credited hours</small><strong>'+esc(credit)+'</strong></div></div></section>'+
-   note+
+   note+manualEntryCard(row.manualEntry)+
    '<section class="tt-record-card tt-record-details"><h4>Details</h4><div class="tt-record-fields">'+
     field('Department',row.department||'Unassigned')+field('Location',location)+
     field('Arrival',arrival,arrival==='Late'?'tt-record-tone-amber':arrival==='On time'?'tt-record-tone-green':'')+
@@ -358,6 +359,8 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
     '<span><small>Arrival</small>'+esc(row.classification||'Unknown')+'</span></div>'+
     (row.location==='Offsite (Home)'&&row.workNote?
      '<p class="tt-log-offsite-note"><strong>Offsite Work Note</strong> '+esc(row.workNote)+'</p>':'')+
+    (row.manualEntry?'<p class="tt-log-manual-note" data-tt-manual-entry><strong>Manual entry</strong> '+
+     esc(manualEntryBy(row.manualEntry))+' · Reason: '+esc(row.manualEntry.reason||'Not recorded')+'</p>':'')+
     '</section>'+
   '<div class="tt-log-evidence-title"><strong>DEVICE &amp; LOCATION</strong></div>'+
   '<div class="tt-log-location-evidence"><div>'+
@@ -393,13 +396,23 @@ function renderTimeTrackerLogDetailDialog({row,now,gpsEligible=false,gpsData=nul
     '<button type="button" class="tt-record-close" data-action="tt-log-detail-close" aria-label="Close attendance details">'+logIcon('<path d="M6 6l12 12M18 6L6 18"/>')+'</button>'+
     '<div class="tt-record-chips">'+chip(status,status==='Completed'?'green':status==='Active'?'accent':'neutral')+
     chip(arrival==='Late'?'Late arrival':arrival,arrival==='Late'?'amber':arrival==='On time'?'green':'neutral')+
-    chip(row.location||'Unspecified','neutral')+'</div></header>'+
+    chip(row.location||'Unspecified','neutral')+(row.manualEntry?chip('Manual entry','accent'):'')+'</div></header>'+
    '<div class="tt-record-body">'+details+'</div>'+
    '<footer class="tt-record-footer"><span class="tt-record-footnote">'+(row.isOjt?'Shared-login OJT attendance · Admin corrections are audited':'Signed attendance details')+'</span>'+
     // Viewing never selects; selection is the row checkbox only (CP-TT-LOG-02).
     '<div><button type="button" class="primary" data-action="tt-log-detail-close">Close details</button></div></footer>'+
   '</section></div>';
 }
+/** Attribution for a log added on an employee's behalf (CP-TT-MANUAL-ENTRY-01). */
+const manualEntryBy=entry=>'Added by '+entry.addedByName+(entry.addedByRole?' ('+entry.addedByRole+')':'');
+const manualEntryBadge=entry=>entry?'<span class="tt-log-manual-badge" title="'+esc('Manual entry · '+manualEntryBy(entry)+
+ (entry.reason?' · '+entry.reason:''))+'">Manual · '+esc(entry.addedByName)+'</span>':'';
+const manualEntryCard=entry=>entry?'<section class="tt-record-card tt-record-manual-card" data-tt-manual-entry>'+
+ '<div class="tt-record-card-head"><h4>Manual attendance entry</h4><span class="tt-record-chip tt-record-chip-accent">Manual entry</span></div>'+
+ '<p class="tt-record-manual-by"><strong>'+esc(manualEntryBy(entry))+'</strong>'+
+ (entry.addedAt?'<small> · '+esc(dateTime(entry.addedAt))+'</small>':'')+'</p>'+
+ '<div class="tt-record-manual-reason"><small>Reason</small><p>'+esc(entry.reason||'No reason was recorded for this entry.')+'</p></div>'+
+ '</section>':'';
 const logInitials=name=>String(name||'Signed member').trim().split(/\s+/).filter(Boolean).slice(0,2).map(word=>Array.from(word)[0].toUpperCase()).join('');
 const logRowTime=value=>validTime(value)?formatTimeTrackerClock(value,{seconds:true}):'—';
 const logRowDate=value=>new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',month:'short',day:'numeric',year:'numeric'}).format(new Date(value));
@@ -564,7 +577,8 @@ const sessionRow=(r,query='',now=new Date(),gpsOptions={})=>{
    '<summary class="tt-log-row-summary" data-action="tt-log-open-detail" data-record-id="'+esc(r.id)+
     '" aria-haspopup="dialog" aria-label="Open attendance details for '+esc(r.name||'employee')+'">'+
    '<span class="tt-log-row-clock" title="'+esc(phtDate(r.clockIn))+'"><strong>'+esc(logRowTime(r.clockIn))+'</strong>'+
-    (r.location==='Offsite (Home)'&&r.workNote?' <span class="tt-log-work-plan" title="'+esc(r.workNote)+'">'+esc(r.workNote)+'</span>':'')+'</span>'+
+    (r.location==='Offsite (Home)'&&r.workNote?' <span class="tt-log-work-plan" title="'+esc(r.workNote)+'">'+esc(r.workNote)+'</span>':'')+
+    manualEntryBadge(r.manualEntry)+'</span>'+
    '<span class="tt-log-row-person"><span class="tt-log-avatar" aria-hidden="true">'+memberAvatarContent(logInitials(r.name),r.ownerId)+'</span><strong title="'+esc(r.name||'Signed member')+'">'+esc(r.name||'Signed member')+'</strong><small class="tt-log-row-date">'+esc(logRowDate(r.clockIn))+'</small></span>'+
    '<span class="tt-log-row-location" title="'+esc(r.location||'Unspecified')+'">'+esc(locationLabel(r.location||'Unspecified'))+'</span>'+
    '<span class="tt-log-row-department" title="'+esc(r.isOjt?'OJT intern · Shared login':r.department||'Unassigned')+'">'+esc(r.department||'Unassigned')+'</span>'+
