@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createTradeLinkReactSync } from "../tradelink-react-host.js";
-import { renderTradeLinkDraftLineItem } from "../tradelink-draft-workspace.js";
+import {
+  renderTradeLinkDraftLineItem,
+  insertTradeLinkDraftLine,
+  moveTradeLinkDraftLine,
+  removeTradeLinkDraftLine
+} from "../tradelink-draft-workspace.js";
+import { mountTradeLinkTabMotion } from "../tradelink-application.js";
 
 function createContainer() {
   const document = {
@@ -229,4 +235,88 @@ test("new TradeLink line items keep stable identifiers across React refreshes", 
   assert.equal(first, repeated);
   assert.notEqual(first, nextRow);
   assert.equal(savedId, "saved-line-42");
+});
+
+
+test("TradeLink tab motion listeners mount only once on a persistent React root", () => {
+  const counts = { scroll: 0, toggle: 0 };
+  const selectedTab = {
+    dataset: { tlTab: "documents" },
+    classList: { toggle() {} },
+    getBoundingClientRect() {
+      return { left: 10, top: 5, width: 100, height: 24 };
+    }
+  };
+  const indicator = {
+    hidden: true,
+    style: {},
+    getAnimations() {
+      return [];
+    }
+  };
+  const manual = {
+    addEventListener(type) {
+      if (type === "toggle") counts.toggle += 1;
+    }
+  };
+  const nav = {
+    dataset: {},
+    scrollLeft: 0,
+    scrollTop: 0,
+    getBoundingClientRect() {
+      return { left: 0, top: 0 };
+    },
+    querySelector(selector) {
+      if (selector === ".tl-reference-manual[open] > summary") return null;
+      if (selector === ':scope > a[data-tl-tab][aria-current="page"]') return selectedTab;
+      if (selector === ".tl-reference-active-indicator") return indicator;
+      if (selector === ".tl-reference-manual") return manual;
+      return null;
+    },
+    querySelectorAll() {
+      return [selectedTab];
+    },
+    addEventListener(type) {
+      if (type === "scroll") counts.scroll += 1;
+    },
+    removeAttribute() {}
+  };
+  const container = {
+    querySelector(selector) {
+      return selector === ".tl-reference-portal-links" ? nav : null;
+    }
+  };
+
+  mountTradeLinkTabMotion(container);
+  mountTradeLinkTabMotion(container);
+
+  assert.equal(counts.scroll, 1);
+  assert.equal(counts.toggle, 1);
+  assert.equal(nav.dataset.motionMounted, "true");
+});
+
+
+test("TradeLink line item updates are immutable and preserve stable identity", () => {
+  const original = [{ id: "line-a" }, { id: "line-b" }];
+  const inserted = insertTradeLinkDraftLine(original, { id: "line-c" }, "line-a");
+
+  assert.deepEqual(original.map(line => line.id), ["line-a", "line-b"]);
+  assert.deepEqual(inserted.map(line => line.id), ["line-a", "line-c", "line-b"]);
+  assert.equal(insertTradeLinkDraftLine(inserted, { id: "line-c" }), null);
+
+  const moved = moveTradeLinkDraftLine(inserted, "line-c", "down");
+  assert.deepEqual(moved.map(line => line.id), ["line-a", "line-b", "line-c"]);
+  assert.equal(moveTradeLinkDraftLine(moved, "line-a", "up"), null);
+  assert.equal(moveTradeLinkDraftLine(moved, "missing", "down"), null);
+
+  const removed = removeTradeLinkDraftLine(moved, "line-b", { id: "unused" });
+  assert.deepEqual(removed.map(line => line.id), ["line-a", "line-c"]);
+  assert.equal(removeTradeLinkDraftLine(moved, "missing", { id: "unused" }), null);
+
+  const replacement = removeTradeLinkDraftLine(
+    [{ id: "only-line" }],
+    "only-line",
+    { id: "blank-line", kind: "item" }
+  );
+  assert.deepEqual(replacement, [{ id: "blank-line", kind: "item" }]);
 });
