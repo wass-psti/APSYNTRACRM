@@ -20,10 +20,10 @@ The baseline deliberately separates source implementation from automated qualifi
 | Acceptance gates per domain | 5 |
 | Total weighted acceptance gates | 50 |
 | Weight per gate | 2 percentage points |
-| VERIFIED gates | 30 / 50 |
-| IMPLEMENTED-UNVERIFIED gates | 20 / 50 |
-| Strict verified acceptance | **60%** |
-| Weighted delivery maturity | **80%** |
+| VERIFIED gates | 31 / 50 |
+| IMPLEMENTED-UNVERIFIED gates | 19 / 50 |
+| Strict verified acceptance | **62%** |
+| Weighted delivery maturity | **81%** |
 
 **Scoring rule**
 
@@ -173,10 +173,10 @@ Status: **V** = VERIFIED; **P** = IMPLEMENTED-UNVERIFIED.
 | 7. Global Search and discovery | V | V | V | P | V | 9/10 |
 | 8. Notifications and activity integration | P | P | P | P | P | 5/10 |
 | 9. Settings, teams and role-configuration interfaces | V | V | P | P | P | 7/10 |
-| 10. Shared services, performance and release | V | V | P | V | P | 8/10 |
+| 10. Shared services, performance and release | V | V | P | V | V | 9/10 |
 | **Total** | **30 VERIFIED gates** |  |  |  | **20 partial gates** | **80/100** |
 
-The table yields 30 fully verified gates (60 strict acceptance points) and 20 implemented-but-not-fully-accepted gates (20 maturity points). No partial gate is presented as a completed hosted acceptance.
+The table yields 31 fully verified gates (62 strict acceptance points) and 19 implemented-but-not-fully-accepted gates (19 maturity points). No partial gate is presented as a completed hosted acceptance.
 
 ### Evidence and qualifications
 
@@ -193,7 +193,7 @@ The table yields 30 fully verified gates (60 strict acceptance points) and 20 im
 
 ## 6. Current mainline and production evidence
 
-### Previous fully verified production revision
+### Previous verified production revision before avatar integration
 
 - Commit: [`670667fe21e89a34cedcfdfaa74f64ccc40b647e`](https://github.com/wass-psti/APSYNTRACRM/commit/670667fe21e89a34cedcfdfaa74f64ccc40b647e)
 - Workflow: [APSYNTRA CRM Frontend Validation #48552385803](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48552385803)
@@ -204,10 +204,15 @@ The table yields 30 fully verified gates (60 strict acceptance points) and 20 im
 - PR #1250 — [Avatar hydration request deduplication](https://github.com/wass-psti/APSYNTRACRM/pull/1250)
 - Merge commit: [`4184616ee527e4073852384ca4a4201956963929`](https://github.com/wass-psti/APSYNTRACRM/commit/4184616ee527e4073852384ca4a4201956963929)
 - PR-head qualification: [workflow #48208067595](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48208067595) — eight jobs succeeded; Supabase Preview was skipped.
-- Mainline validation/deployment for merge commit `4184616ee527e4073852384ca4a4201956963929`: [workflow #48556038522](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48556038522) — **SUCCESS**, including the frontend job and hosted deployment checks.
-- Latest repository `main` head at this evidence cut: [`ea753aa0e1690f0ee806f4fb23ae185e8a82577c`](https://github.com/wass-psti/APSYNTRACRM/commit/ea753aa0e1690f0ee806f4fb23ae185e8a82577c), which includes PR #1364 (a TimeTracker application change outside this CRM-core scope).
-- Latest mainline frontend validation for `ea753aa`: [workflow #48556867076](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48556867076) — **IN PROGRESS** at this evidence cut. The latest Worker deployment must be confirmed by that run.
-- Disposition: **PR #1250 MERGED / MAINLINE-QUALIFIED / DEPLOYED on 4184616**. The later repository head `ea753aa` remains subject to its own mainline workflow.
+- Mainline workflow for avatar merge commit `4184616ee527e4073852384ca4a4201956963929`: [workflow #48556038522](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48556038522) — frontend and disposable acceptance passed, but deployment steps 40–48 were **SKIPPED**. This run did not deploy the avatar change.
+
+### Latest verified code-bearing production revision
+- Commit: [`ea753aa0e1690f0ee806f4fb23ae185e8a82577c`](https://github.com/wass-psti/APSYNTRACRM/commit/ea753aa0e1690f0ee806f4fb23ae185e8a82577c), which includes PR #1250 and the later PR #1364 TimeTracker application change (outside this CRM-core scope).
+- Workflow: [APSYNTRA CRM Frontend Validation #48556867076](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48556867076) — **SUCCESS**.
+- Production Worker version: `e0112a7b-5fb4-4738-add2-0810834bdd34`.
+- Deployment, exact hosted asset verification and hosted runtime checks (steps 40–46) succeeded. The live responsive matrix emitted `CP_CRM_FE_RESP_01A1_LIVE_WORKER_MATRIX_PASS`.
+- Current repository `main` head: [`551d139181319ac4ab720f0fa5e6cf5bf51a5348`](https://github.com/wass-psti/APSYNTRACRM/commit/551d139181319ac4ab720f0fa5e6cf5bf51a5348), the documentation-only merge of PR #1366. It does not change the deployed runtime.
+- Disposition: **PR #1250 MERGED / MAINLINE-QUALIFIED / PRODUCTION-DEPLOYED as part of revision `ea753aa`**.
 
 ### Additional retained evidence
 
@@ -275,7 +280,7 @@ This is a proposed coverage expansion, not a claim that the existing board-backe
 
 ### Candidate D — CP-DB-CPU-18G production observation
 
-PR #1250 is already merged. Its remaining acceptance is production observation, not another implementation PR.
+PR #1250 is already merged and included in the verified production revision `ea753aa`. Its remaining acceptance is measurement of the actual Storage request reduction, not another implementation PR.
 
 **Measurable acceptance**
 - Compare duplicate signed-URL requests per stable avatar path against the documented pre-change workload.
@@ -320,4 +325,4 @@ Do not create empty or speculative PRs merely to increase PR count. Each new PR 
 - No new dependencies or architecture rewrite without a demonstrated need.
 - No gradient descent, backpropagation, training, retraining, fine-tuning or parameter-update mechanisms.
 
-**Disposition:** CP-CRM-CORE-SCOPE-01A establishes the main-CRM core denominator and evidence baseline. The weighted delivery maturity is 80%; strict verified acceptance is 60%. Avatar PR #1250 is merged and deployed on revision `4184616`. The latest repository main head is `ea753aa`; its own frontend deployment workflow #48556867076 remains in progress.
+**Disposition:** CP-CRM-CORE-SCOPE-01A establishes the main-CRM core denominator and evidence baseline. The weighted delivery maturity is 81%; strict verified acceptance is 62%. Avatar PR #1250 is merged and deployed as part of code-bearing revision `ea753aa` (Worker version `e0112a7b-5fb4-4738-add2-0810834bdd34`). The current main head `551d` is a documentation-only merge; the remaining sustained performance measurement is tracked by workflow #48556866700.
