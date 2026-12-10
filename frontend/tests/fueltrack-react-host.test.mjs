@@ -287,7 +287,7 @@ test("the CRM route exposes the React mount point and screen bridge", () => {
   assert.match(app, /FUELTRACK_REACT_HOST_MARKUP/);
   assert.match(app, /syncFuelTrackReact/);
   assert.match(app, /screen:fuelTrackReactScreen/);
-  assert.match(app, /fueltrack-react-host\.js\?v=cp-ft-react-01b/);
+  assert.match(app, /fueltrack-react-host\.js\?v=cp-ft-react-01c/);
   assert.match(FUELTRACK_REACT_HOST_MARKUP, /id="fueltrack-react-host"/);
   assert.match(component, /FuelTrackNavigation/);
   assert.match(component, /<FuelTrackDashboard/);
