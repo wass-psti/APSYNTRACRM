@@ -36066,17 +36066,16 @@ html[data-aps-monday-theme="dark"] #app .tt-native .tt-employees-board .tt-emplo
 #app#app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified .tt-employees-table th:last-child:not(:nth-child(2)) { width:136px; }
 
 /* CP-TT-LOG-03: Arrival, OT Starts, Regular, OT and Total columns; OT row colours; Hours, Overtime and Activity cards. */
-#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table {min-width:1500px;--tt-log-in:9;--tt-log-person:16;--tt-log-location:10;--tt-log-department:10;--tt-log-arrival:7;--tt-log-out:9;--tt-log-otstart:8;--tt-log-regular:7;--tt-log-overtime:7;--tt-log-duration:7;--tt-log-status:7}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table {min-width:1500px;--tt-log-in:9;--tt-log-person:15;--tt-log-location:10;--tt-log-department:10;--tt-log-arrival:7;--tt-log-out:9;--tt-log-regular:12;--tt-log-overtime:12;--tt-log-duration:7;--tt-log-status:6}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-col-arrival {width:calc(var(--tt-log-arrival) * 1%)}
-#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-col-otstart {width:calc(var(--tt-log-otstart) * 1%)}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-col-regular {width:calc(var(--tt-log-regular) * 1%)}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-col-overtime {width:calc(var(--tt-log-overtime) * 1%)}
-#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-summary {grid-template-columns:minmax(0,9fr) minmax(0,16fr) minmax(0,10fr) minmax(0,10fr) minmax(0,7fr) minmax(0,9fr) minmax(0,8fr) minmax(0,7fr) minmax(0,7fr) minmax(0,7fr) minmax(0,7fr)}
-#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-summary > :is(.tt-log-row-otstart,.tt-log-row-regular,.tt-log-row-overtime) {font-variant-numeric:tabular-nums}
-#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table.tt-log-width-adjusted {width:calc(40px + var(--tt-log-px-in) + var(--tt-log-px-person) + var(--tt-log-px-location) + var(--tt-log-px-department) + var(--tt-log-px-arrival) + var(--tt-log-px-out) + var(--tt-log-px-otstart) + var(--tt-log-px-regular) + var(--tt-log-px-overtime) + var(--tt-log-px-duration) + var(--tt-log-px-status))}
-#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-width-adjusted .tt-log-row-summary {grid-template-columns:minmax(0,var(--tt-log-px-in)) minmax(0,var(--tt-log-px-person)) minmax(0,var(--tt-log-px-location)) minmax(0,var(--tt-log-px-department)) minmax(0,var(--tt-log-px-arrival)) minmax(0,var(--tt-log-px-out)) minmax(0,var(--tt-log-px-otstart)) minmax(0,var(--tt-log-px-regular)) minmax(0,var(--tt-log-px-overtime)) minmax(0,var(--tt-log-px-duration)) minmax(0,var(--tt-log-px-status))}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-summary {grid-template-columns:minmax(0,9fr) minmax(0,15fr) minmax(0,10fr) minmax(0,10fr) minmax(0,7fr) minmax(0,9fr) minmax(0,12fr) minmax(0,12fr) minmax(0,7fr) minmax(0,6fr)}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-summary > :is(.tt-log-row-regular,.tt-log-row-overtime) {display:flex;flex-direction:column;gap:1px;font-variant-numeric:tabular-nums}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-summary > :is(.tt-log-row-regular,.tt-log-row-overtime) > small {font-size:11px;line-height:1.25;color:var(--tt-log-muted,#4a4860);overflow-wrap:anywhere}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table.tt-log-width-adjusted {width:calc(40px + var(--tt-log-px-in) + var(--tt-log-px-person) + var(--tt-log-px-location) + var(--tt-log-px-department) + var(--tt-log-px-arrival) + var(--tt-log-px-out) + var(--tt-log-px-regular) + var(--tt-log-px-overtime) + var(--tt-log-px-duration) + var(--tt-log-px-status))}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-width-adjusted .tt-log-row-summary {grid-template-columns:minmax(0,var(--tt-log-px-in)) minmax(0,var(--tt-log-px-person)) minmax(0,var(--tt-log-px-location)) minmax(0,var(--tt-log-px-department)) minmax(0,var(--tt-log-px-arrival)) minmax(0,var(--tt-log-px-out)) minmax(0,var(--tt-log-px-regular)) minmax(0,var(--tt-log-px-overtime)) minmax(0,var(--tt-log-px-duration)) minmax(0,var(--tt-log-px-status))}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-width-adjusted .tt-log-col-arrival {width:var(--tt-log-px-arrival)}
-#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-width-adjusted .tt-log-col-otstart {width:var(--tt-log-px-otstart)}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-width-adjusted .tt-log-col-regular {width:var(--tt-log-px-regular)}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-width-adjusted .tt-log-col-overtime {width:var(--tt-log-px-overtime)}
 .tt-log-table[data-tt-log-width-arrival="96"] {--tt-log-px-arrival:96px}
@@ -36134,61 +36133,6 @@ html[data-aps-monday-theme="dark"] #app .tt-native .tt-employees-board .tt-emplo
 .tt-log-table[data-tt-log-width-arrival="928"] {--tt-log-px-arrival:928px}
 .tt-log-table[data-tt-log-width-arrival="944"] {--tt-log-px-arrival:944px}
 .tt-log-table[data-tt-log-width-arrival="960"] {--tt-log-px-arrival:960px}
-.tt-log-table[data-tt-log-width-otstart="96"] {--tt-log-px-otstart:96px}
-.tt-log-table[data-tt-log-width-otstart="112"] {--tt-log-px-otstart:112px}
-.tt-log-table[data-tt-log-width-otstart="128"] {--tt-log-px-otstart:128px}
-.tt-log-table[data-tt-log-width-otstart="144"] {--tt-log-px-otstart:144px}
-.tt-log-table[data-tt-log-width-otstart="160"] {--tt-log-px-otstart:160px}
-.tt-log-table[data-tt-log-width-otstart="176"] {--tt-log-px-otstart:176px}
-.tt-log-table[data-tt-log-width-otstart="192"] {--tt-log-px-otstart:192px}
-.tt-log-table[data-tt-log-width-otstart="208"] {--tt-log-px-otstart:208px}
-.tt-log-table[data-tt-log-width-otstart="224"] {--tt-log-px-otstart:224px}
-.tt-log-table[data-tt-log-width-otstart="240"] {--tt-log-px-otstart:240px}
-.tt-log-table[data-tt-log-width-otstart="256"] {--tt-log-px-otstart:256px}
-.tt-log-table[data-tt-log-width-otstart="272"] {--tt-log-px-otstart:272px}
-.tt-log-table[data-tt-log-width-otstart="288"] {--tt-log-px-otstart:288px}
-.tt-log-table[data-tt-log-width-otstart="304"] {--tt-log-px-otstart:304px}
-.tt-log-table[data-tt-log-width-otstart="320"] {--tt-log-px-otstart:320px}
-.tt-log-table[data-tt-log-width-otstart="336"] {--tt-log-px-otstart:336px}
-.tt-log-table[data-tt-log-width-otstart="352"] {--tt-log-px-otstart:352px}
-.tt-log-table[data-tt-log-width-otstart="368"] {--tt-log-px-otstart:368px}
-.tt-log-table[data-tt-log-width-otstart="384"] {--tt-log-px-otstart:384px}
-.tt-log-table[data-tt-log-width-otstart="400"] {--tt-log-px-otstart:400px}
-.tt-log-table[data-tt-log-width-otstart="416"] {--tt-log-px-otstart:416px}
-.tt-log-table[data-tt-log-width-otstart="432"] {--tt-log-px-otstart:432px}
-.tt-log-table[data-tt-log-width-otstart="448"] {--tt-log-px-otstart:448px}
-.tt-log-table[data-tt-log-width-otstart="464"] {--tt-log-px-otstart:464px}
-.tt-log-table[data-tt-log-width-otstart="480"] {--tt-log-px-otstart:480px}
-.tt-log-table[data-tt-log-width-otstart="496"] {--tt-log-px-otstart:496px}
-.tt-log-table[data-tt-log-width-otstart="512"] {--tt-log-px-otstart:512px}
-.tt-log-table[data-tt-log-width-otstart="528"] {--tt-log-px-otstart:528px}
-.tt-log-table[data-tt-log-width-otstart="544"] {--tt-log-px-otstart:544px}
-.tt-log-table[data-tt-log-width-otstart="560"] {--tt-log-px-otstart:560px}
-.tt-log-table[data-tt-log-width-otstart="576"] {--tt-log-px-otstart:576px}
-.tt-log-table[data-tt-log-width-otstart="592"] {--tt-log-px-otstart:592px}
-.tt-log-table[data-tt-log-width-otstart="608"] {--tt-log-px-otstart:608px}
-.tt-log-table[data-tt-log-width-otstart="624"] {--tt-log-px-otstart:624px}
-.tt-log-table[data-tt-log-width-otstart="640"] {--tt-log-px-otstart:640px}
-.tt-log-table[data-tt-log-width-otstart="656"] {--tt-log-px-otstart:656px}
-.tt-log-table[data-tt-log-width-otstart="672"] {--tt-log-px-otstart:672px}
-.tt-log-table[data-tt-log-width-otstart="688"] {--tt-log-px-otstart:688px}
-.tt-log-table[data-tt-log-width-otstart="704"] {--tt-log-px-otstart:704px}
-.tt-log-table[data-tt-log-width-otstart="720"] {--tt-log-px-otstart:720px}
-.tt-log-table[data-tt-log-width-otstart="736"] {--tt-log-px-otstart:736px}
-.tt-log-table[data-tt-log-width-otstart="752"] {--tt-log-px-otstart:752px}
-.tt-log-table[data-tt-log-width-otstart="768"] {--tt-log-px-otstart:768px}
-.tt-log-table[data-tt-log-width-otstart="784"] {--tt-log-px-otstart:784px}
-.tt-log-table[data-tt-log-width-otstart="800"] {--tt-log-px-otstart:800px}
-.tt-log-table[data-tt-log-width-otstart="816"] {--tt-log-px-otstart:816px}
-.tt-log-table[data-tt-log-width-otstart="832"] {--tt-log-px-otstart:832px}
-.tt-log-table[data-tt-log-width-otstart="848"] {--tt-log-px-otstart:848px}
-.tt-log-table[data-tt-log-width-otstart="864"] {--tt-log-px-otstart:864px}
-.tt-log-table[data-tt-log-width-otstart="880"] {--tt-log-px-otstart:880px}
-.tt-log-table[data-tt-log-width-otstart="896"] {--tt-log-px-otstart:896px}
-.tt-log-table[data-tt-log-width-otstart="912"] {--tt-log-px-otstart:912px}
-.tt-log-table[data-tt-log-width-otstart="928"] {--tt-log-px-otstart:928px}
-.tt-log-table[data-tt-log-width-otstart="944"] {--tt-log-px-otstart:944px}
-.tt-log-table[data-tt-log-width-otstart="960"] {--tt-log-px-otstart:960px}
 .tt-log-table[data-tt-log-width-regular="96"] {--tt-log-px-regular:96px}
 .tt-log-table[data-tt-log-width-regular="112"] {--tt-log-px-regular:112px}
 .tt-log-table[data-tt-log-width-regular="128"] {--tt-log-px-regular:128px}
@@ -36300,14 +36244,11 @@ html[data-aps-monday-theme="dark"] #app .tt-native .tt-employees-board .tt-emplo
 .tt-log-table[data-tt-log-width-overtime="944"] {--tt-log-px-overtime:944px}
 .tt-log-table[data-tt-log-width-overtime="960"] {--tt-log-px-overtime:960px}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-arrival.is-late {color:#b45309;font-weight:600}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-arrival.is-ontime {color:#15803d;font-weight:600}
 html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-arrival.is-late {color:#fbbf24}
+html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-arrival.is-ontime {color:#4ade80}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-overtime.has-ot {color:#15803d;font-weight:600}
 html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-overtime.has-ot {color:#4ade80}
-/* Pending OT for the date: pale yellow. Approved OT: pale green. Hover and selection still win. */
-#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-filterable.tt-log-ot-pending:not(.is-selected):not(:hover) > td {background:#fff8db}
-#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-filterable.tt-log-ot-approved:not(.is-selected):not(:hover) > td {background:#eaf8ee}
-html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-filterable.tt-log-ot-pending:not(.is-selected):not(:hover) > td {background:rgba(234,179,8,.14)}
-html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-filterable.tt-log-ot-approved:not(.is-selected):not(:hover) > td {background:rgba(34,197,94,.14)}
 #app#app .tt-native .tt-log-details-dialog .tt-record-hours-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 #app#app .tt-native .tt-log-details-dialog .tt-record-hours-grid > div {display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--record-line,#e0e4ef);border-radius:8px}
 #app#app .tt-native .tt-log-details-dialog .tt-record-hours-grid strong {font-variant-numeric:tabular-nums}

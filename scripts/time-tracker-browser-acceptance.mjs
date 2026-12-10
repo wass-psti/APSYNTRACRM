@@ -1016,7 +1016,6 @@ try {
       "Department",
       "Arrival",
       "Clock Out",
-      "OT Starts",
       "Regular",
       "OT",
       "Total",

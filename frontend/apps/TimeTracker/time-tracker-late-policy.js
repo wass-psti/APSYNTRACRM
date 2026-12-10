@@ -112,3 +112,17 @@ export function timeTrackerOtStartAt(ownerId,clockIn,policy=current){
  if(minute<=cutoff||minute>=cutoff+600)return nine;
  return Math.min(nine,dayStart+(cutoff+600)*60000);
 }
+/** CP-TT-LOG-04: when the paid 9-hour shift starts for one clock-in
+ * (mirrors private.tt_shift_credit_start). Returns epoch ms, or null.
+ * Standard employees arriving at or before 8:00 AM are paid from 6, 7 or 8 AM,
+ * so an arrival at 5:51 AM is paid from 6:00 AM. Everyone else — late standard
+ * arrivals, Extended and Flexible — is paid from their own clock-in. */
+export function timeTrackerShiftCreditStart(ownerId,clockIn,policy=current){
+ const start=Date.parse(clockIn);
+ if(!Number.isFinite(start))return null;
+ if(timeTrackerLateRule(ownerId,policy)!=='standard')return start;
+ const minute=manilaClockMinutes(clockIn);
+ if(minute>480)return start;
+ const dayStart=Date.parse(timeTrackerManilaDay(clockIn)+'T00:00:00+08:00');
+ return dayStart+(minute<=360?360:minute<=420?420:480)*60000;
+}

@@ -6,30 +6,62 @@ import {
   timeTrackerLogCsv, TT_LOG_COLUMNS
 } from "../time-tracker-log.js";
 import { projectTimeTrackerLog } from "../time-tracker-history.js";
-import { timeTrackerOtStartAt } from "../apps/TimeTracker/time-tracker-late-policy.js";
+import { timeTrackerOtStartAt, timeTrackerShiftCreditStart } from "../apps/TimeTracker/time-tracker-late-policy.js";
 import { buildTimeTrackerAdminPatch } from "../time-tracker-record-management.js";
-import { dale, pht, H, withOt, late, legacy, active, otRequests, base, approved, cells } from "./fixtures/time-tracker-log-hours.mjs";
+import { dale, pht, H, withOt, late, legacy, active, earlyBird, otRequests, otDays, base, cells } from "./fixtures/time-tracker-log-hours.mjs";
 
 // CP-TT-LOG-03: Regular / OT / Total, Arrival, OT Starts, OT row colours, Activity.
 // The React Log is checked with the same fixtures in cp-crm-fe-mod-01e2-log-react.test.mjs.
-test("hours split: final OT from the log's ledger, regular is the rest, OT starts at shift end", () => {
-  const hours = timeTrackerLogHours(withOt, approved);
+test("hours split: OT is what was granted, regular is the rest of the day", () => {
+  const hours = timeTrackerLogHours(withOt, otDays);
   assert.equal(hours.totalMs, 12.5 * H);
   assert.equal(hours.overtimeMs, 3.5 * H);
   assert.equal(hours.regularMs, 9 * H);
+  assert.equal(new Date(hours.shiftStartAt).toISOString(), pht("2026-12-02T07:00:00"));
   assert.equal(new Date(hours.otStartAt).toISOString(), pht("2026-12-02T17:00:00"));
-  const lateHours = timeTrackerLogHours(late, approved);
+  // No OT: no OT start, and a late arrival is paid from the clock-in itself.
+  const lateHours = timeTrackerLogHours(late, otDays);
   assert.deepEqual([lateHours.regularMs, lateHours.overtimeMs, lateHours.totalMs], [8.6 * H, 0, 8.6 * H]);
-  assert.equal(new Date(lateHours.otStartAt).toISOString(), pht("2026-12-03T18:00:00"));
-  // Legacy: approved OT without a ledger -> time after the 6 PM shift end.
-  const legacyHours = timeTrackerLogHours(legacy, approved);
-  assert.equal(approved.has(legacy), true);
+  assert.equal(lateHours.otStartAt, null);
+  assert.equal(new Date(lateHours.shiftStartAt).toISOString(), pht("2026-12-03T08:24:00"));
+  // No ledger in the snapshot: the approved request supplies the OT hours.
+  const legacyHours = timeTrackerLogHours(legacy, otDays);
   assert.deepEqual([legacyHours.regularMs, legacyHours.overtimeMs], [9 * H, 2 * H]);
-  // Active: only when OT starts (7:10 AM arrival -> paid from 8:00, shift ends 6 PM).
-  const activeHours = timeTrackerLogHours(active, approved);
+  assert.deepEqual([timeTrackerLogHours(legacy).regularMs, timeTrackerLogHours(legacy).overtimeMs], [11 * H, 0]);
+  // Active: the shift start always, the OT start only once OT is approved.
+  const activeHours = timeTrackerLogHours(active, otDays);
   assert.equal(activeHours.totalMs, null);
-  assert.equal(new Date(activeHours.otStartAt).toISOString(), pht("2026-12-10T18:00:00"));
-  assert.equal(timeTrackerLogHours({ ...active, isOjt: true }).otStartAt, null);
+  assert.equal(new Date(activeHours.shiftStartAt).toISOString(), pht("2026-12-10T08:00:00"));
+  assert.equal(activeHours.otStartAt, null);
+  assert.deepEqual(timeTrackerLogHours({ ...active, isOjt: true }), { regularMs: null, overtimeMs: null, totalMs: null, otStartAt: null, shiftStartAt: null });
+});
+
+test("reported 2026-12-10: 3 hours filed stay 3 hours, and the 9-hour shift stays 9 hours", () => {
+  // 5:51:55 AM arrival paid from 6:00 AM, 3h approved, no OT ledger in the snapshot.
+  // Wall-clock time after the 4 PM shift end is only 2:51:55; the granted 3h must win.
+  const hours = timeTrackerLogHours(earlyBird, otDays);
+  assert.equal(hours.overtimeMs, 3 * H);
+  assert.equal(hours.regularMs, 9 * H);
+  assert.equal(hours.totalMs, 12 * H);
+  assert.equal(new Date(hours.shiftStartAt).toISOString(), pht("2026-12-09T06:00:00"));
+  assert.equal(new Date(hours.otStartAt).toISOString(), pht("2026-12-09T16:00:00"));
+  // 4 hours or more is paid 30 minutes less, so the rule still applies here.
+  const fourHours = timeTrackerLogOtDays([{ ...otRequests[3], durationMinutes: 240 }]);
+  assert.equal(timeTrackerLogHours(earlyBird, fourHours).overtimeMs, 3.5 * H);
+  // OT can never exceed the day itself.
+  const short = timeTrackerLogHours({ ...earlyBird, workDurationMs: 2 * H }, otDays);
+  assert.deepEqual([short.regularMs, short.overtimeMs], [0, 2 * H]);
+});
+
+test("the paid 9-hour shift starts at 6, 7 or 8 AM for early arrivals", () => {
+  const at = t => new Date(timeTrackerShiftCreditStart(dale, pht("2026-12-02T" + t))).toISOString();
+  assert.equal(at("05:42:15"), pht("2026-12-02T06:00:00"));
+  assert.equal(at("06:00:00"), pht("2026-12-02T06:00:00"));
+  assert.equal(at("06:47:18"), pht("2026-12-02T07:00:00"));
+  assert.equal(at("07:51:48"), pht("2026-12-02T08:00:00"));
+  assert.equal(at("08:00:59"), pht("2026-12-02T08:00:00"));
+  // After 8:00 AM the employee is paid from the clock-in itself.
+  assert.equal(at("08:24:00"), pht("2026-12-02T08:24:00"));
 });
 
 test("OT start mirrors the shift policy for every arrival band", () => {
@@ -41,28 +73,36 @@ test("OT start mirrors the shift policy for every arrival band", () => {
   assert.equal(at("19:00:00"), pht("2026-12-03T04:00:00"));
 });
 
-test("Log table: new columns, values and OT row colours", () => {
+test("Log table: ten columns, hour values and the shift and OT start notes", () => {
   const markup = renderTimeTrackerLog(base);
-    assert.deepEqual([...markup.matchAll(/<th>([^<]+)<span class="tt-log-resize"/g)].map(m => m[1]), TT_LOG_COLUMNS.map(([, l]) => l));
+  assert.deepEqual([...markup.matchAll(/<th>([^<]+)<span class="tt-log-resize"/g)].map(m => m[1]), TT_LOG_COLUMNS.map(([, l]) => l));
+  assert.deepEqual(TT_LOG_COLUMNS.map(([, l]) => l),
+    ["Clock In", "Employee", "Working Location", "Department", "Arrival", "Clock Out", "Regular", "OT", "Total", "Status"]);
+  assert.doesNotMatch(markup, /OT Starts<span class="tt-log-resize"/);
   const a = cells(markup, "a");
-  assert.deepEqual([a.arrival, a.otstart, a.regular, a.overtime, a.total], ["On-Time", "05:00 PM", "09:00:00", "03:30:00", "12:30:00"]);
-  assert.match(a.row, /tt-log-ot-approved/);
+  assert.deepEqual([a.arrival, a.regular, a.shiftNote, a.overtime, a.otNote, a.total],
+    ["On-Time", "09:00:00", "9 Hour Shift Starts at 07:00 AM", "03:30:00", "OT Starts at 05:00 PM", "12:30:00"]);
+  assert.match(a.row, /class="tt-log-row-arrival is-ontime"/);
   assert.match(a.row, /class="tt-log-row-overtime has-ot"/);
-  const b = cells(markup, "b");
-  assert.deepEqual([b.arrival, b.otstart, b.regular, b.overtime, b.total], ["Late", "06:00 PM", "08:36:00", "00:00:00", "08:36:00"]);
-  assert.match(b.row, /class="tt-log-row-arrival is-late"/);
-  assert.doesNotMatch(b.row, /tt-log-ot-(approved|pending)/);
-  const d = cells(markup, "d");
-  assert.deepEqual([d.otstart, d.regular, d.overtime, d.total], ["06:00 PM", "—", "Pending", ""]);
-  assert.match(d.row, /tt-log-ot-pending/);
-  assert.match(markup, /colspan="11"|colSpan="11"/i);
   assert.match(a.row, /Manual · Lucky Ampalayohan/);
+  const b = cells(markup, "b");
+  assert.deepEqual([b.arrival, b.regular, b.shiftNote, b.overtime, b.otNote, b.total],
+    ["Late", "08:36:00", "9 Hour Shift Starts at 08:24 AM", "00:00:00", "", "08:36:00"]);
+  assert.match(b.row, /class="tt-log-row-arrival is-late"/);
+  const d = cells(markup, "d");
+  assert.deepEqual([d.regular, d.overtime, d.otNote, d.total], ["—", "Pending", "", ""]);
+  const e = cells(markup, "e");
+  assert.deepEqual([e.regular, e.shiftNote, e.overtime, e.otNote],
+    ["09:00:00", "9 Hour Shift Starts at 06:00 AM", "03:00:00", "OT Starts at 04:00 PM"]);
+  assert.match(markup, /colspan="10"/);
+  // No row tinting: OT is read from its own column.
+  assert.doesNotMatch(markup, /tt-log-ot-(approved|pending)/);
 });
 
 test("Log details: hours, OT for the date, manual entry and activity", () => {
   const markup = renderTimeTrackerLog({ ...base, expandedRecordIds: ["a"] });
   const hoursCard = markup.match(/data-tt-log-hours[\s\S]*?<\/section>/)?.[0] || "";
-  assert.match(hoursCard, /OT starts 05:00 PM/);
+  assert.match(hoursCard, /OT Starts at 05:00 PM/);
   assert.match(hoursCard, /Regular<\/small><strong>09:00:00/);
   assert.match(hoursCard, /OT<\/small><strong>03:30:00/);
   assert.match(hoursCard, /Total<\/small><strong>12:30:00/);
@@ -82,6 +122,8 @@ test("Log details: hours, OT for the date, manual entry and activity", () => {
     "Offsite note changed · Hana HR (HR)"
   ]);
   assert.match(activity, /Only HR and System Admin can change the offsite note/);
+  const regularCard = renderTimeTrackerLog({ ...base, expandedRecordIds: ["b"] });
+  assert.doesNotMatch(regularCard.match(/data-tt-log-hours[\s\S]*?<\/section>/)?.[0] || "", /OT Starts at/);
   const pending = renderTimeTrackerLog({ ...base, expandedRecordIds: ["d"] });
   assert.match(pending, /OT pending approval/);
   assert.match(pending, /04:30:00 final/);
@@ -96,10 +138,12 @@ test("OT days: approved and pending per employee and date; paid uses the 30-minu
   assert.deepEqual(timeTrackerLogActivity(null), []);
 });
 
-test("CSV adds OT Starts, Regular, OT (final) and Total columns", () => {
-  const csv = timeTrackerLogCsv([withOt, late]);
-  assert.match(csv.split("\r\n")[0], /"OT Starts","Regular Hours","OT Hours \(final\)","Total Hours"$/);
-  assert.match(csv, /"09:00:00","03:30:00","12:30:00"/);
+test("CSV adds Shift Starts, Regular, OT (final), OT Starts and Total columns", () => {
+  const csv = timeTrackerLogCsv([withOt, earlyBird], otDays);
+  assert.match(csv.split("\r\n")[0], /"Shift Starts","Regular Hours","OT Hours \(final\)","OT Starts","Total Hours"$/);
+  assert.match(csv, /"09:00:00","03:30:00"/);
+  // The same granted hours as the screen, for a log with no OT ledger.
+  assert.match(csv, /"09:00:00","03:00:00"/);
 });
 
 test("projection reads final OT minutes and the offsite note history", () => {

@@ -3,7 +3,7 @@ import {
   TT_LOG_DEFAULT_FILTERS, TT_LOG_COLUMNS, TT_LOG_PERIODS, TT_LOG_STATUSES, TT_LOG_SORT_MODES,
   timeTrackerLogModel, timeTrackerLogSearchText, timeTrackerLogWorkDuration,
   timeTrackerLogHours, timeTrackerLogOtState, timeTrackerLogArrival, timeTrackerLogHoursText,
-  timeTrackerLogOtStartText, timeTrackerLogOvertimeText,
+  timeTrackerLogOvertimeText, timeTrackerLogShiftStartNote, timeTrackerLogOtStartNote,
   timeTrackerManualEntryBy,
   logInitials, logRowTime, logRowDate, locationLabel, phtDate
 } from "../../../../time-tracker-log.js";
@@ -126,13 +126,13 @@ export function LogSessionRow({ row, screen, model, visible, inlineDetails }) {
   const approvedOt = model.approvedOtRecords.has(row) || row.overtimeMinutes > 0;
   const clockOutText = logRowTime(row.clockOut) + (approvedOt ? " - OT" : "");
   // CP-TT-LOG-03: Arrival, OT Starts, Regular, OT and Total; OT row colours.
-  const hours = timeTrackerLogHours(row, model.approvedOtRecords);
+  const hours = timeTrackerLogHours(row, model.otDays);
   const otState = timeTrackerLogOtState(row, model.otDays);
   const arrival = timeTrackerLogArrival(row.classification);
   const person = row.name || "Signed member";
   const location = row.location || "Unspecified";
   const department = row.department || "Unassigned";
-  return h("tr", { className: "tt-log-filterable aps-record-selectable" + (otState ? " tt-log-ot-" + otState : "") + (selected ? " is-selected board-row-selected" : "") + (viewing ? " is-viewing" : ""), "aria-selected": selected, "data-record-id": row.id, "data-log-search": timeTrackerLogSearchText(row), hidden: !visible },
+  return h("tr", { className: "tt-log-filterable aps-record-selectable" + (selected ? " is-selected board-row-selected" : "") + (viewing ? " is-viewing" : ""), "aria-selected": selected, "data-record-id": row.id, "data-log-search": timeTrackerLogSearchText(row), hidden: !visible },
     h("td", { className: "tt-log-check-cell" }, screen.adminFullAccess && actionButton("Select " + person, "tt-log-row-select", { className: "tt-log-checkbox", role: "checkbox", "aria-checked": selected, "aria-label": "Select " + person, "data-record-id": row.id, disabled: screen.adminBusy }, selected ? "✓" : "")),
     h("td", { colSpan: TT_LOG_COLUMNS.length },
       h("details", { className: "tt-log-detail", "data-record-id": row.id },
@@ -142,11 +142,14 @@ export function LogSessionRow({ row, screen, model, visible, inlineDetails }) {
           h("span", { className: "tt-log-row-person" }, h(LogAvatar, { row }), h("strong", { title: person }, person), h("small", { className: "tt-log-row-date" }, logRowDate(row.clockIn))),
           h("span", { className: "tt-log-row-location", title: location }, locationLabel(location)),
           h("span", { className: "tt-log-row-department", title: row.isOjt ? "OJT intern · Shared login" : department }, department),
-          h("span", { className: "tt-log-row-arrival" + (arrival === "Late" ? " is-late" : ""), title: row.classification || "" }, arrival),
+          h("span", { className: "tt-log-row-arrival" + (arrival === "Late" ? " is-late" : arrival === "On-Time" ? " is-ontime" : ""), title: row.classification || "" }, arrival),
           h("span", { className: "tt-log-row-out", title: clockOutText === "—" ? "" : phtDate(row.clockOut) + (approvedOt ? " · Approved OT · " + clockOutText : "") }, clockOutText),
-          h("span", { className: "tt-log-row-otstart", title: "Regular shift ends and overtime starts" }, timeTrackerLogOtStartText(hours.otStartAt)),
-          h("span", { className: "tt-log-row-regular", title: "Regular hours; unpaid lunch excluded" }, timeTrackerLogHoursText(hours.regularMs)),
-          h("span", { className: "tt-log-row-overtime" + (hours.overtimeMs > 0 ? " has-ot" : ""), title: otState === "pending" ? "Overtime pending approval" : "Final overtime added to this log" }, timeTrackerLogOvertimeText(hours, otState)),
+          h("span", { className: "tt-log-row-regular", title: "Regular hours; unpaid lunch excluded" },
+            h("strong", null, timeTrackerLogHoursText(hours.regularMs)),
+            timeTrackerLogShiftStartNote(hours.shiftStartAt) && h("small", null, timeTrackerLogShiftStartNote(hours.shiftStartAt))),
+          h("span", { className: "tt-log-row-overtime" + (hours.overtimeMs > 0 ? " has-ot" : ""), title: otState === "pending" ? "Overtime pending approval" : "Final overtime added to this log" },
+            h("strong", null, timeTrackerLogOvertimeText(hours, otState)),
+            timeTrackerLogOtStartNote(hours.otStartAt) && h("small", null, timeTrackerLogOtStartNote(hours.otStartAt))),
           h("span", { className: "tt-log-row-duration", title: "Total work duration; unpaid lunch overlap excluded" }, timeTrackerLogWorkDuration(row)),
           h("span", { className: "tt-log-row-status" }, h("span", { className: "tt-log-badge " + (done ? "tt-log-badge-done" : state === "Active" ? "tt-log-badge-active" : "tt-log-badge-unknown") }, state))),
         !viewing && inlineDetails?.(row))));

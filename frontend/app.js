@@ -254,7 +254,7 @@ import {createRemainingNativeSearchAdapters,readNativeSearchRecordDetail,renderN
 import {startInputExperience} from './input-experience.js';
 import {startMetricsExperience} from './metrics-experience.js';
 import {applyTimeTrackerOverviewFilters,filterTimeTrackerOverviewRows,syncTimeTrackerOverviewClock,timeTrackerOverviewCsv} from './time-tracker-overview.js';
-import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogRowsForSnapshot,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,TT_LOG_INITIAL_FILTERS,startTimeTrackerLogColumnResize} from './time-tracker-log.js';
+import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogOtDays,timeTrackerLogRowsForSnapshot,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,TT_LOG_INITIAL_FILTERS,startTimeTrackerLogColumnResize} from './time-tracker-log.js';
 import {filterTimeTrackerReportRows,applyTimeTrackerReportSearch,TT_REPORT_DEFAULT_FILTERS} from './time-tracker-reports.js';
 import {timeTrackerCalendarMonth,shiftTimeTrackerCalendarMonth} from './time-tracker-calendar.js';
 import {TT_OT_DEFAULT_FILTERS,TT_OT_WRITES_ACCEPTED,TT_OT_MAX_WEEK_OFFSET,timeTrackerOtWeek,timeTrackerOtWeekOffsetForDate,validateTimeTrackerOtRange,updateTimeTrackerOvertimePreview,updateTimeTrackerManualOtPreview,timeTrackerOtFilingAvailability,timeTrackerOtFormMinutes,validateOvertimeRequestEdit,canPlaceHistoricalOvertime,validateHistoricalOvertimePlacement} from './time-tracker-overtime.js';
@@ -13036,9 +13036,10 @@ async function action(name,button){
  case 'tt-log-export':{
   if(state.ttBusy||state.ttView!=='log'||state.view!=='board'||
      state.tab!=='attendance'||state.ttAttendance?.status!=='VERIFIED_READ')return;
-  const rows=filterTimeTrackerLogRows(timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()),state.ttLogFilters);
+  const snapshot=timeTrackerDisplaySnapshot();
+  const rows=filterTimeTrackerLogRows(timeTrackerLogRowsForSnapshot(snapshot),state.ttLogFilters);
   if(!rows.length)return;
-  const blob=new Blob([timeTrackerLogCsv(rows)],{type:'text/csv;charset=utf-8'});
+  const blob=new Blob([timeTrackerLogCsv(rows,timeTrackerLogOtDays(snapshot?.overtime||[]))],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob);
   try{const link=document.createElement('a');link.href=url;
    link.download='timetracker-authorized-filtered-log.csv';link.click();}
@@ -13048,12 +13049,13 @@ async function action(name,button){
  case 'tt-export':{
   if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='reports'||
      state.ttAttendance?.status!=='VERIFIED_READ'||state.ttBusy)return;
+  const reportSnapshot=timeTrackerDisplaySnapshot();
   const records=filterTimeTrackerReportRows(
-   timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()),
+   timeTrackerLogRowsForSnapshot(reportSnapshot),
    {period:state.ttReportPeriod,filters:state.ttReportFilters}
   );
   if(!records.length)return;
-  const blob=new Blob([timeTrackerLogCsv(records)],{type:'text/csv;charset=utf-8'});
+  const blob=new Blob([timeTrackerLogCsv(records,timeTrackerLogOtDays(reportSnapshot?.overtime||[]))],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob);
   try{const link=document.createElement('a');link.href=url;
    link.download='timetracker-authorized-reports.csv';link.click();}
