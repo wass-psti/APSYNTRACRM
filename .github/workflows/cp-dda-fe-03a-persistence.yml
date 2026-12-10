@@ -7,6 +7,7 @@ on:
       - 'scripts/sql/dda-activity-persistence-test.sql'
       - 'supabase/migration-candidates/dda-activity-rpc.sql'
       - 'supabase/migration-candidates/dda-task-management.sql'
+      - 'supabase/migrations/20261210075059_cp_wt_cert_01a_task_management.sql'
       - 'scripts/sql/dda-task-management-test.sql'
       - 'scripts/sql/dda-activity-rpc-test.sql'
       - 'scripts/dda-activity-concurrency.sh'
@@ -20,6 +21,7 @@ on:
       - 'scripts/sql/dda-activity-persistence-test.sql'
       - 'supabase/migration-candidates/dda-activity-rpc.sql'
       - 'supabase/migration-candidates/dda-task-management.sql'
+      - 'supabase/migrations/20261210075059_cp_wt_cert_01a_task_management.sql'
       - 'scripts/sql/dda-task-management-test.sql'
       - 'scripts/sql/dda-activity-rpc-test.sql'
       - 'scripts/dda-activity-concurrency.sh'
@@ -48,6 +50,8 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
+      - name: Verify registered task-management migration equals qualified candidate
+        run: cmp supabase/migration-candidates/dda-task-management.sql supabase/migrations/20261210075059_cp_wt_cert_01a_task_management.sql
       - name: Run disposable SQL acceptance
         env:
           PGPASSWORD: fixture-only
