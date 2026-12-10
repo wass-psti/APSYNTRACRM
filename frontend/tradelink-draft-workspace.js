@@ -78,12 +78,39 @@ export function mergeTradeLinkCreatedAndAssignedRows(createdRows,assignedRows){
   b.documentId.localeCompare(a.documentId));
 }
 
+export function tradeLinkReviewStageStatus({
+ workflowState='draft',reviewStatusState=workflowState,actorEmail='',assignedEmail='',
+ reviewedAt=null,pendingCommit=false,exempt=false,documentSaved=false
+}={}){
+ if(pendingCommit)return {key:'unverified',
+  label:'Validation accepted; refresh to verify'};
+ if(reviewStatusState==='revision-required')return {key:'revision',
+  label:'Preparing a new revision'};
+ if(reviewStatusState==='approved')return {key:'complete',
+  label:'All required validations complete'};
+ if(exempt)return {key:'exempt',
+  label:'This review stage is not required for this revision'};
+ const actor=String(actorEmail||'').trim().toLowerCase();
+ const assigned=String(assignedEmail||'').trim().toLowerCase();
+ if(reviewedAt)return {key:'recorded',
+  label:actor&&assigned&&actor===assigned?
+   'Your validation is recorded':'Validation recorded by assigned reviewer'};
+ if(!documentSaved)return {key:'not-ready',
+  label:'Save the document before recording validation'};
+ if(workflowState==='for-approval'&&actor&&assigned&&actor===assigned)
+  return {key:'awaiting',label:'Awaiting your validation'};
+ if(workflowState==='for-approval'&&assigned)
+  return {key:'awaiting-assignee',label:'Awaiting assigned reviewer'};
+ return {key:'not-ready',
+  label:'Validation becomes available when the saved document is For Approval'};
+}
+
 export function initialTradeLinkDraftView(documentType=null){
  // The route may request only one of the existing six source document types.
  // This is transient UI state, never browser or server persistence.
  const selected=typeLabels.some(([key])=>key===documentType)?documentType:null;
  return {status:'READ_PENDING',rows:[],selected:null,documentPreview:null,busy:false,error:'',
-  message:'',draftNotice:'',mode:'create',editRequestId:null,pendingCreateId:null,pendingCreateDraft:null,pendingSave:null,lineDrafts:null,unsavedChanges:false,
+  message:'',draftNotice:'',mode:'create',editRequestId:null,pendingCreateId:null,pendingCreateDraft:null,pendingSave:null,lineDrafts:null,unsavedChanges:false,reviewCommitPending:null,
   listFilters:initialTradeLinkDraftListFilters(),listPage:null,selectedDocumentIds:[],selectedDocuments:[],
   assignedOnly:false,sharedVisibility:false,
   formValues:selected?{documentType:selected}:null};
@@ -95,7 +122,7 @@ export function initialTradeLinkDraftView(documentType=null){
 export function resetTradeLinkDraftForm(view=initialTradeLinkDraftView(),documentType=null){
  const requested=documentType??view?.formValues?.documentType??'quotation';
  const safeType=typeLabels.some(([id])=>id===requested)?requested:'quotation';
- return {...view,mode:'create',selected:null,documentPreview:null,pendingCreateId:null,pendingCreateDraft:null,pendingSave:null,lineDrafts:null,error:'',message:'',
+ return {...view,mode:'create',selected:null,documentPreview:null,pendingCreateId:null,pendingCreateDraft:null,pendingSave:null,lineDrafts:null,reviewCommitPending:null,error:'',message:'',
   draftNotice:'Unsaved local fields cleared. Nothing saved or transmitted.',unsavedChanges:false,
   formValues:{documentType:safeType}};
 }
@@ -701,34 +728,62 @@ function referencePersonField(label,name,value,people,placeholder,{required=fals
 /** Review controls are enabled only for the saved document's assigned account.
  * The timestamp itself is always returned by the signed server operation. */
 function referenceAssignedPdfStage(field,value,label,stage,{
- actorEmail='',documentSaved=false,documentId='',workflowState='draft',reviewedAt=null,exempt=false
+ actorEmail='',documentSaved=false,documentId='',revision=null,
+ workflowState='draft',reviewStatusState=workflowState,reviewedAt=null,
+ reviewCommitPending=null,exempt=false,busy=false
 }={}){
- if(exempt)return '<p class="tl-reference-assigned-account" role="status">Sales Supervisor approval exempt for this revision.</p>';
  const account=String(value??'').trim().toLowerCase();
  const actor=String(actorEmail||'').trim().toLowerCase();
+ const pendingCommitMatches=Boolean(reviewCommitPending&&
+  reviewCommitPending.documentId===documentId&&
+  reviewCommitPending.revision===revision&&
+  reviewCommitPending.stage===stage);
+ const effectiveAt=reviewedAt||
+  (pendingCommitMatches?reviewCommitPending.recordedAt:null);
+ const status=tradeLinkReviewStageStatus({
+  workflowState,reviewStatusState,actorEmail:actor,assignedEmail:account,
+  reviewedAt:effectiveAt,pendingCommit:pendingCommitMatches,exempt,documentSaved
+ });
+ if(status.key==='exempt')
+  return '<p class="tl-reference-assigned-account" role="status">'+escape(status.label)+'</p>';
  const canRecord=TL03_DUAL_REVIEW_ENABLED&&documentSaved&&
-  workflowState==='for-approval'&&validUuid(documentId)&&account!==''&&
-  account===actor&&!reviewedAt;
+  workflowState==='for-approval'&&validUuid(documentId)&&
+  Number.isSafeInteger(revision)&&revision>=1&&account!==''&&
+  account===actor&&!effectiveAt&&!pendingCommitMatches&&!busy;
  const message=account?'Assigned account: '+account+'.':
   'Select an account to assign responsibility for '+label+'.';
- const shown=reviewedAt&&Number.isFinite(Date.parse(reviewedAt))?
-  formatTradeLinkTimestamp(reviewedAt):'';
+ const shown=effectiveAt&&Number.isFinite(Date.parse(effectiveAt))?
+  formatTradeLinkTimestamp(effectiveAt):'';
+ const title=pendingCommitMatches?
+  'The server accepted this validation; refresh before retrying.':
+  canRecord?'Record your signed validation time (displayed in PHT)':
+  effectiveAt?'This review is already recorded':
+  'Only the assigned account can validate a saved For Approval document';
+ const help=status.key==='unverified'?
+  'The server accepted this validation. Refresh this document before retrying; another validation request is disabled until the signed readback completes.':
+  status.key==='awaiting'?
+   'Use Time Now records the server timestamp for this signed account.':
+  status.key==='recorded'?
+   'The signed server timestamp is retained for this document revision.':
+  status.key==='complete'?
+   'No further reviewer action is required for this revision.':
+  status.key==='revision'?
+   'The next saved revision must receive its own independent validation evidence.':
+   'The server records the signed account and actual validation time. Display uses Philippine Standard Time (Asia/Manila, UTC+08:00).';
  return '<div class="tl-reference-pdf-stage" data-tl-pdf-stage="'+escape(field)+'">'+
   '<p class="tl-reference-assigned-account" data-tl-pdf-assignee aria-live="polite">'+escape(message)+'</p>'+
+  '<p class="tl-reference-review-status" data-review-state="'+escape(status.key)+'" role="status" aria-live="polite">'+escape(status.label)+'</p>'+
   '<label for="tl-pdf-time-'+escape(field)+'">Review Date &amp; Time (PHT)</label>'+
   '<div class="tl-reference-approval-timestamp">'+
   '<input id="tl-pdf-time-'+escape(field)+'" disabled value="'+escape(shown)+'" placeholder="'+
-   (reviewedAt?'':'Not yet validated')+'" title="'+escape(TRADELINK_TIME_ZONE_LABEL)+'" aria-label="'+escape(label)+' timestamp">'+
+   (effectiveAt?'':'Not yet validated')+'" title="'+escape(TRADELINK_TIME_ZONE_LABEL)+
+   '" aria-label="'+escape(label)+' timestamp" data-utc-timestamp="'+escape(effectiveAt??'')+'">'+
   '<button type="button" '+(canRecord?'':'disabled aria-disabled="true"')+
    ' data-tl-pdf-time-control data-tl-review-stage="'+escape(stage)+'" '+
    'data-action="tradelink-document-review-stage" data-stage="'+escape(stage)+'" '+
-   'data-id="'+escape(documentId)+'"'+
-   ' title="'+escape(canRecord?'Record your signed validation time (displayed in PHT)':
-    reviewedAt?'This review is already recorded':
-    'Only the assigned account can validate a saved For Approval document')+'"'+
+   'data-id="'+escape(documentId)+'" title="'+escape(title)+'"'+
    (account?'':' hidden')+'>Use Time Now</button></div>'+
-  '<small>'+(reviewedAt?'Signed validation recorded by the assigned account.':
-   'The server records the signed account and actual validation time. Display uses Philippine Standard Time (Asia/Manila, UTC+08:00).')+'</small>'+
+  '<small>'+escape(help)+'</small>'+
   '</div>';
 }
 function referenceCreator(creatorName,documentSaved=false){
