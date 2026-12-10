@@ -42,7 +42,9 @@ try {
   const url = "http://127.0.0.1:" + address.port +
     "/frontend/tests/fixtures/tradelink-react-host.html";
   await page.goto(url, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => window.__tlReady === true);
+  await page.waitForFunction(() => window.__tlReady !== null);
+  assert.equal(await page.evaluate(() => window.__tlReady), true,
+    await page.evaluate(() => window.__tlError || "React host did not become ready."));
 
   const initial = await page.evaluate(() => {
     const root = document.querySelector("[data-tl-react-root]");
