@@ -264,6 +264,8 @@ test("native React owns Requests and New Request without HTML injection", () => 
   );
   const host = readFileSync("frontend/app.js", "utf8");
   const application = readFileSync("frontend/fueltrack-v3-application.js", "utf8");
+  const ui = readFileSync("frontend/fueltrack-v3-ui.js", "utf8");
+  const index = readFileSync("index.html", "utf8");
 
   assert.match(app, /<FuelTrackRequests/);
   assert.match(app, /<FuelTrackNewRequest/);
@@ -316,6 +318,9 @@ test("native React owns Requests and New Request without HTML injection", () => 
   assert.match(application, /signedRequestsModel/);
   assert.match(application, /newRequestModel/);
   assert.match(application, /modelFuelTrackSignedRequests/);
+  assert.match(host, /fueltrack-v3-ui\.js\?v=[^']*cp-ft-react-01c-20261210/);
+  assert.match(ui, /fueltrack-v3-application\.js\?v=[^']*cp-ft-react-01c-20261210/);
+  assert.match(index, /app\.js\?v=[^"]*cp-ft-react-01c-20261210/);
   for (const action of [
     "ft3-request-status",
     "ft3-request-period",
