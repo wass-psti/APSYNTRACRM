@@ -130,6 +130,39 @@ test("opens notifications through the existing application navigation callback",
   host.dispose();
 });
 
+test("coalesces concurrent refreshes within the same signed workspace", async () => {
+  const target = makeTarget();
+  const auth = { isSignedIn: true, userId: USER };
+  const context = { user_id: USER, workspace_id: WORKSPACE };
+  let calls = 0;
+  let release;
+  const host = startNotificationHost({
+    auth,
+    api: {},
+    getContext: () => context,
+    eventTarget: target,
+    createSources: () => ({
+      async loadAll() {
+        calls += 1;
+        return new Promise((resolve) => {
+          release = () => resolve(makeSnapshot(WORKSPACE));
+        });
+      },
+      async markRead() {},
+    }),
+  });
+
+  const first = host.refresh();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const second = host.refresh();
+  release();
+  await Promise.all([first, second]);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  assert.equal(calls, 1);
+  host.dispose();
+});
+
 test("drops stale responses when the workspace changes during a read", async () => {
   const target = makeTarget();
   const auth = { isSignedIn: true, userId: USER };
