@@ -765,18 +765,19 @@ try{
  // M5.1: three genuine finalized suppliers, one common BOQ set, and exact signed readback.
  const compareSource=await rpc(admin,"project_leads_boq_v1",{p_workspace_id:workspace,p_lead_id:leadId});
  assert.equal(compareSource.status,200);
- const compareLines=compareSource.data.lines.slice(0,2).map(row=>row.id);
+ const compareLines=["Local","Imported"].map(description=>compareSource.data.lines.find(row=>row.description===description)?.id);
+ assert.ok(compareLines.every(Boolean));
  assert.equal(compareLines.length,2);
  const thirdSupplier=await catalogWrite(admin,"supplier.create",{name:"RFQ comparison third supplier",brands:[],status:"active"});
  assert.equal(thirdSupplier.status,200);
- const compareDrafts=await rpc(admin,"project_leads_rfq_write_v1",{p_workspace_id:workspace,p_operation:"create",p_lead_id:leadId,p_lead_version:compareSource.data.version,p_supplier_ids:[supplierId,secondSupplier.data.record.id,thirdSupplier.data.record.id],p_line_ids:compareLines,p_reply_due_date:"2027-01-15",p_request_id:crypto.randomUUID()});
+ const compareDrafts=await rpc(admin,"project_leads_rfq_write_v1",{p_workspace_id:workspace,p_operation:"create",p_lead_id:leadId,p_lead_version:compareSource.data.version,p_supplier_ids:[supplierId,secondSupplier.data.record.id,thirdSupplier.data.record.id],p_line_ids:compareLines,p_reply_due_date:futureDay,p_request_id:crypto.randomUUID()});
  assert.equal(compareDrafts.status,200,JSON.stringify(compareDrafts.data));assert.equal(compareDrafts.data.records.length,3);
  const compareIds=[];
  for(const draft of compareDrafts.data.records){
   const issue=await rpc(admin,"project_leads_rfq_write_v1",{p_workspace_id:workspace,p_operation:"issue",p_lead_id:leadId,p_id:draft.id,p_expected_version:draft.version});
   assert.equal(issue.status,200,JSON.stringify(issue.data));
   const issued=issue.data.records[0],partial=draft.supplierId===thirdSupplier.data.record.id;
-  const lines=issued.lines.filter((line,index)=>!partial||index===0).map((line,index)=>({id:line.id,version:line.version,quotedPrice:index===0?"0":"1250.1234",quotedCurrencyCode:partial?"SGD":"USD",quotedLeadTimeDays:0}));
+  const lines=issued.lines.filter(line=>!partial||line.boqLineId===compareLines[0]).map(line=>({id:line.id,version:line.version,quotedPrice:line.boqLineId===compareLines[0]?"0":"1250.1234",quotedCurrencyCode:partial?"SGD":"USD",quotedLeadTimeDays:0}));
   const reply=await rpc(sales,"project_leads_rfq_reply_v1",{p_workspace_id:workspace,p_lead_id:leadId,p_id:draft.id,p_expected_version:issued.version,p_lines:lines});
   assert.equal(reply.status,200,JSON.stringify(reply.data));
   const finalized=await rpc(sales,"project_leads_rfq_finalize_v1",{p_workspace_id:workspace,p_lead_id:leadId,p_id:draft.id,p_expected_version:reply.data.record.version});
@@ -795,7 +796,9 @@ try{
  const complete=compared.quotations.filter(row=>row.completeTotal!==null);
  assert.equal(complete.length,2);assert.equal(complete[0].completeTotal,complete[1].completeTotal);assert.ok(complete.every(row=>row.lowestComplete));
  assert.ok(complete.every(row=>row.lines.some(line=>line.quotedPrice==="0"&&line.lowest)));
- assert.ok(complete.every(row=>row.lines.some(line=>line.quotedPrice==="1250.1234")));
+ assert.equal(compared.currencyCode,"PHP");
+ assert.ok(complete.every(row=>row.lines.some(line=>line.quotedPrice==="1250.1234"&&line.normalizedUnitPrice==="75007.40"&&line.exactNormalizedUnitPrice==="75007.404"&&line.normalizedTotal==="75007.40"&&line.quantity==="1")));
+ assert.ok(complete.every(row=>row.completeTotal==="75007.40"&&row.exactCompleteTotal==="75007.404"));
  const partialQuote=compared.quotations.find(row=>row.supplierId===thirdSupplier.data.record.id);
  assert.equal(partialQuote.completeTotal,null);assert.equal(partialQuote.lowestComplete,false);
  assert.deepEqual(partialQuote.lines.map(line=>line.state).sort(),["INCOMPLETE","MISSING_FX"]);
@@ -806,6 +809,41 @@ try{
  assert.equal((await rpc(admin,"project_leads_rfq_compare_v1",{...compareArgs,p_line_ids:[compareLines[0],compareLines[0]]})).status,400);
  assert.equal(compareFingerprint(),compareBefore);
  console.log("PROJECT_LEADS_RFQ_M5_COMPARISON_SIGNED_PASS",JSON.stringify({suppliers:3,lines:2,complete:2,missingFx:1,incomplete:1,tied:2}));
+ // Same displayed price is not an exact tie. Check direct, same-currency, inverse and triangulated reads.
+ const fxDraft=await rpc(admin,"project_leads_rfq_write_v1",{p_workspace_id:workspace,p_operation:"create",p_lead_id:leadId,p_lead_version:compareSource.data.version,p_supplier_ids:[supplierId],p_line_ids:[compareLines[1]],p_reply_due_date:futureDay,p_request_id:crypto.randomUUID()});
+ assert.equal(fxDraft.status,200,JSON.stringify(fxDraft.data));
+ const fxRow=fxDraft.data.records[0];
+ const fxIssue=await rpc(admin,"project_leads_rfq_write_v1",{p_workspace_id:workspace,p_operation:"issue",p_lead_id:leadId,p_id:fxRow.id,p_expected_version:fxRow.version});
+ assert.equal(fxIssue.status,200);
+ const fxLine=fxIssue.data.records[0].lines[0];
+ const fxReply=await rpc(sales,"project_leads_rfq_reply_v1",{p_workspace_id:workspace,p_lead_id:leadId,p_id:fxRow.id,p_expected_version:fxIssue.data.records[0].version,p_lines:[{id:fxLine.id,version:fxLine.version,quotedPrice:"75007.4001",quotedCurrencyCode:"PHP"}]});
+ assert.equal(fxReply.status,200,JSON.stringify(fxReply.data));
+ const fxFinal=await rpc(sales,"project_leads_rfq_finalize_v1",{p_workspace_id:workspace,p_lead_id:leadId,p_id:fxRow.id,p_expected_version:fxReply.data.record.version});
+ assert.equal(fxFinal.status,200);
+ const nearArgs={...compareArgs,p_rfq_ids:[complete[0].rfqId,fxRow.id],p_line_ids:[compareLines[1]]};
+ const nearBefore=compareFingerprint();
+ const near=await rpc(admin,"project_leads_rfq_compare_v1",nearArgs);
+ assert.equal(near.status,200,JSON.stringify(near.data));
+ assert.ok(near.data.quotations.every(q=>q.completeTotal==="75007.40"));
+ assert.deepEqual(near.data.quotations.filter(q=>q.lowestComplete).map(q=>q.rfqId),[fxRow.id]);
+ assert.deepEqual(near.data.quotations.filter(q=>q.lines[0].lowest).map(q=>q.rfqId),[fxRow.id]);
+ assert.equal(compareFingerprint(),nearBefore);
+ // Test FX using existing signed currency operations only on this disposable lead.
+ const switched=await commercialWrite(sales,"currency",{currencyCode:"USD"},compareSource.data.version);
+ assert.equal(switched.status,200,JSON.stringify(switched.data));
+ const sgdRate=await commercialWrite(admin,"fx",{fromCurrencyCode:"SGD",toCurrencyCode:"PHP",rate:"120",effectiveDate:day,source:"Comparison fixture"});
+ assert.equal(sgdRate.status,200,JSON.stringify(sgdRate.data));
+ const triBefore=compareFingerprint();
+ const converted=await rpc(admin,"project_leads_rfq_compare_v1",nearArgs);
+ assert.equal(converted.status,200,JSON.stringify(converted.data));assert.equal(converted.data.currencyCode,"USD");
+ assert.equal(converted.data.quotations.find(q=>q.rfqId===complete[0].rfqId).lines[0].exactNormalizedUnitPrice,"1250.1234");
+ assert.equal(converted.data.quotations.find(q=>q.rfqId===fxRow.id).lines[0].normalizedUnitPrice,"1250.12");
+ const triangulated=await rpc(admin,"project_leads_rfq_compare_v1",compareArgs);
+ assert.equal(triangulated.status,200,JSON.stringify(triangulated.data));
+ assert.equal(triangulated.data.quotations.find(q=>q.rfqId===partialQuote.rfqId).lines.find(line=>line.quotedCurrencyCode==="SGD").state,"READY");
+ assert.equal(compareFingerprint(),triBefore);
+ console.log("PROJECT_LEADS_RFQ_M5_FX_PRECISION_PASS");
+
 
 
 

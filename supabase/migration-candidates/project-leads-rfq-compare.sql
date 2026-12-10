@@ -49,19 +49,20 @@ BEGIN
   SELECT *,CASE WHEN initial_state='READY' AND (unit_value IS NULL OR extended_value IS NULL) THEN 'MISSING_FX' ELSE initial_state END AS state,
    round(unit_value,minor) AS normalized_unit,round(extended_value,minor) AS normalized_total FROM converted
  ), ranked AS (
-  SELECT *,min(normalized_unit) FILTER(WHERE state='READY') OVER(PARTITION BY boq_id) AS min_unit FROM classified
+  SELECT *,min(unit_value) FILTER(WHERE state='READY') OVER(PARTITION BY boq_id) AS min_unit FROM classified
  ), totals AS (
   SELECT rfq_id,count(*) FILTER(WHERE state='READY')::integer AS comparable_count,
-   CASE WHEN bool_and(state='READY') THEN sum(normalized_total) END AS complete_total,
+   CASE WHEN bool_and(state='READY') THEN sum(extended_value) END AS complete_total,
    jsonb_agg(jsonb_build_object('boqLineId',boq_id,'boqVersion',boq_version,'description',description,
     'quantity',trim_scale(quantity)::text,'quotationLineId',quote_id,'quotationLineVersion',quote_version,
     'sourceVersion',source_version,'quotedQuantity',trim_scale(quoted_quantity)::text,'quotedPrice',trim_scale(price)::text,'quotedCurrencyCode',currency,
     'leadTimeDays',lead_time,'state',state,'normalizedUnitPrice',normalized_unit::text,'normalizedTotal',normalized_total::text,
-    'lowest',coalesce(state='READY' AND normalized_unit=min_unit,false)) ORDER BY position,boq_id) AS lines
+    'exactNormalizedUnitPrice',trim_scale(unit_value)::text,'exactNormalizedTotal',trim_scale(extended_value)::text,
+    'lowest',coalesce(state='READY' AND unit_value=min_unit,false)) ORDER BY position,boq_id) AS lines
   FROM ranked GROUP BY rfq_id
  )
  SELECT coalesce(jsonb_agg(jsonb_build_object('rfqId',r.id,'rfqNo',r."rfqNo",'rfqVersion',r.version,'status',r.status,
-  'supplierId',r."supplierId",'supplier',r.supplier,'comparableCount',t.comparable_count,'completeTotal',t.complete_total::text,
+  'supplierId',r."supplierId",'supplier',r.supplier,'comparableCount',t.comparable_count,'completeTotal',round(t.complete_total,minor)::text,'exactCompleteTotal',trim_scale(t.complete_total)::text,
   'lowestComplete',coalesce(t.complete_total=ranked_total.min_total,false),'lines',t.lines) ORDER BY r.id),'[]'::jsonb) INTO comparison
  FROM selected_rfqs r JOIN totals t ON t.rfq_id=r.id CROSS JOIN (SELECT min(complete_total) AS min_total FROM totals) ranked_total;
  RETURN c||jsonb_build_object('contract','project-leads-rfq-compare-v1','leadId',lead_key,'leadVersion',l.version,

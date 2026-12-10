@@ -288,7 +288,7 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
    for(const q of result.quotations){
     if(!ids.includes(q.rfqId)||!isWorkspaceId(q.supplierId)||!rfqVersion(q.rfqVersion)||typeof q.rfqNo!=="string"||typeof q.supplier!=="string"||
      !["REPLIED","APPLIED"].includes(q.status)||!Array.isArray(q.lines)||q.lines.length!==lineIds.length||new Set(q.lines.map(line=>line?.boqLineId)).size!==lineIds.length||
-     !optionalDecimal(q.completeTotal)||typeof q.lowestComplete!=="boolean"||(q.completeTotal===null&&q.lowestComplete))throw Error("Invalid RFQ comparison quotation.");
+     !optionalDecimal(q.completeTotal)||!optionalDecimal(q.exactCompleteTotal)||(q.completeTotal===null)!==(q.exactCompleteTotal===null)||typeof q.lowestComplete!=="boolean"||(q.completeTotal===null&&q.lowestComplete))throw Error("Invalid RFQ comparison quotation.");
     for(const line of q.lines){
      const ready=line.state==="READY";
      if(!lineIds.includes(line.boqLineId)||!rfqVersion(line.boqVersion)||typeof line.description!=="string"||!decimal(line.quantity)||
@@ -296,7 +296,8 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
       !(line.sourceVersion===null||rfqVersion(line.sourceVersion))||!optionalDecimal(line.quotedQuantity)||!optionalDecimal(line.quotedPrice)||
       !(line.quotedCurrencyCode===null||typeof line.quotedCurrencyCode==="string")||!(line.leadTimeDays===null||Number.isSafeInteger(line.leadTimeDays)&&line.leadTimeDays>=0)||
       !["READY","INCOMPLETE","STALE_SOURCE","INACTIVE_CURRENCY","MISSING_FX"].includes(line.state)||
-      !optionalDecimal(line.normalizedUnitPrice)||!optionalDecimal(line.normalizedTotal)||
+      !optionalDecimal(line.normalizedUnitPrice)||!optionalDecimal(line.normalizedTotal)||!optionalDecimal(line.exactNormalizedUnitPrice)||!optionalDecimal(line.exactNormalizedTotal)||
+      ready!==(line.exactNormalizedUnitPrice!==null&&line.exactNormalizedTotal!==null)||
       ready!==(line.normalizedUnitPrice!==null&&line.normalizedTotal!==null)||typeof line.lowest!=="boolean"||(!ready&&line.lowest)||
       (ready&&(!isWorkspaceId(line.quotationLineId)||line.sourceVersion!==line.boqVersion||line.quotedPrice===null||line.quotedCurrencyCode===null)))throw Error("Invalid RFQ comparison line.");
     }
