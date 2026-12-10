@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>TradeLink React workspace acceptance</title>
+    <link rel="stylesheet" href="../../apsyntra-styles.bundle.css">
+  </head>
+  <body>
+    <div id="tradelink-react-host" data-tl-react-host></div>
+    <script type="module">
+      import { TRADELINK_BOARD_ID } from "../../tradelink-board-items.js";
+      import { renderTradeLinkApplication } from "../../tradelink-application.js";
+      import { initialTradeLinkDraftView } from "../../tradelink-draft-workspace.js";
+      import { syncTradeLinkReact } from "../../tradelink-react-host.js";
+
+      const workspaceId = "00000000-0000-4000-8000-000000000001";
+      const userId = "00000000-0000-4000-8000-000000000002";
+      const detail = {
+        board: {
+          id: TRADELINK_BOARD_ID,
+          workspace_id: workspaceId,
+          name: "TradeLink",
+          status: "active",
+          description: "[APSYNTRA:MODULE:tradelink:v1]"
+        },
+        groups: [],
+        items: [],
+        columns: []
+      };
+
+      function renderQuotation(customerName = "") {
+        const draftView = initialTradeLinkDraftView("quotation");
+        if (customerName) {
+          draftView.formValues = {
+            ...draftView.formValues,
+            customerName
+          };
+        }
+
+        return renderTradeLinkApplication({
+          detail,
+          section: "drafts",
+          workspaceId,
+          activity: { events: [], busy: false, error: "" },
+          analytics: null,
+          analyticsBusy: false,
+          analyticsError: "",
+          analyticsEnabled: false,
+          draftView,
+          canManage: true,
+          canReview: false,
+          canCreate: true,
+          actorId: userId,
+          actorName: "React Acceptance User",
+          actorEmail: "react@example.test",
+          actorModuleRole: "Admin"
+        });
+      }
+
+      const container = document.querySelector("#tradelink-react-host");
+      const base = {
+        container,
+        userId,
+        workspaceId,
+        screen: "drafts"
+      };
+
+      window.__tradeLinkMarkup = renderQuotation();
+      window.__tradeLinkReadyResult = await syncTradeLinkReact({
+        ...base,
+        html: window.__tradeLinkMarkup
+      });
+
+      window.__tradeLinkRefresh = async customerName => {
+        window.__tradeLinkMarkup = renderQuotation(customerName);
+        return syncTradeLinkReact({
+          ...base,
+          html: window.__tradeLinkMarkup
+        });
+      };
+
+      window.__tradeLinkDispose = () =>
+        syncTradeLinkReact({ container: null });
+    </script>
+  </body>
+</html>
