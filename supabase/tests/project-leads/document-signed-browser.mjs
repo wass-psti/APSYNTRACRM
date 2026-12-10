@@ -15,6 +15,7 @@ import {chromium} from "playwright";
 import {createPrivateDocumentRuntime} from "../../../services/project-leads-documents/runtime.mjs";
 import {createSessionVerifier} from "../../../services/project-leads-documents/signed-session.mjs";
 import {workspace,clientA,clientB,crmUser,projectUser} from "./document-db-fixture.mjs";
+import {qualifyTenderLifecycle} from "./tender-signed-browser.mjs";
 import {qualifyQuoteLifecycle} from "./quote-issued-browser.mjs";
 import {qualifyRfqLifecycle} from "./rfq-consolidated-browser.mjs";
 
@@ -137,6 +138,8 @@ async function detail(request){
    case "project_leads_quote_write_v1": rows=await tx`SELECT public.project_leads_quote_write_v1(${workspace}::uuid,${a.p_lead_id}::uuid,${a.p_expected_version}::integer,${a.p_operation}::text,${a.p_quote_id}::uuid,${a.p_quote_version}::integer,${tx.json(a.p_fields)}::jsonb) AS receipt`;break;
    case "project_leads_quote_config_v1": rows=await tx`SELECT public.project_leads_quote_config_v1(${workspace}::uuid,${a.p_lead_id}::uuid,${a.p_operation}::text,${tx.json(a.p_fields)}::jsonb) AS receipt`;break;
    case "project_leads_quote_draft_document_v1": rows=await tx`SELECT public.project_leads_quote_draft_document_v1(${workspace}::uuid,${a.p_lead_id}::uuid,${a.p_quote_id}::uuid,${a.p_quote_version}::integer) AS receipt`;break;
+   case "project_leads_tenders_v1": rows=await tx`SELECT public.project_leads_tenders_v1(${workspace}::uuid,${a.p_lead_id}::uuid) AS receipt`;break;
+   case "project_leads_tender_write_v1": rows=await tx`SELECT public.project_leads_tender_write_v1(${workspace}::uuid,${a.p_lead_id}::uuid,${a.p_id}::uuid,${a.p_expected_version}::integer,${tx.json(a.p_fields)}::jsonb) AS receipt`;break;
    default: throw Error("Unexpected fixture RPC");
   }
   return rows[0].receipt;
@@ -368,6 +371,7 @@ try{
  const engineer=await signIn(3);
  await qualifyQuoteLifecycle({sql,context,browser,origin,accounts:[admin,seller,engineer,viewer],workspace,clientA,sha,runDue:at=>runtime.runQuoteDue(at)});
 
+ await qualifyTenderLifecycle({sql,context,origin,accounts:[admin,seller,engineer,viewer],workspace,clientA,pdf,docx,xlsx,sha});
  const viewerContext=await browser.newContext();
  const viewerPage=await open(viewerContext,viewer,origin);
  await viewerPage.getByRole("button",{name:"Download browser.pdf version 2",exact:true}).waitFor();

@@ -19,7 +19,7 @@ export function createClientDocumentTransport({auth,workspaceId,endpoint,storage
  async function request(client,operation,body,extra={},rfqRevision=null,quoteScope=false){
   check();if(!isWorkspaceId(client))throw Error("Invalid client identity.");
   const token=await auth.token();check();if(typeof token!=="string"||!token)throw Error("User session required.");
-  const url=new URL(base);url.search=new URLSearchParams({workspace:workspaceId,...(quoteScope?{quote:client}:rfqRevision===null?{client}:{rfq:client,rfqRevision:String(rfqRevision)}),operation,...extra});
+  const url=new URL(base);url.search=new URLSearchParams({workspace:workspaceId,...(quoteScope==="tender"?{tender:client}:quoteScope?{quote:client}:rfqRevision===null?{client}:{rfq:client,rfqRevision:String(rfqRevision)}),operation,...extra});
   const upload=operation==="upload";
   let response;
   try{response=await fetchImpl(url,{method:"POST",headers:{authorization:"Bearer "+token,"content-type":upload?body.type:"application/json"},body:upload?body:JSON.stringify(body),redirect:"error",credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(60000)});}catch{throw Error("Document service unavailable. Refresh before retrying an upload.");}
@@ -29,7 +29,7 @@ export function createClientDocumentTransport({auth,workspaceId,endpoint,storage
    const messages={400:"Invalid or rejected document. Select a supported clean file.",401:"Session unavailable. Reopen Project Leads.",403:"Document access unavailable.",404:"Document no longer available.",409:"Document version changed. Refresh before uploading again.",413:"Document exceeds 5 MiB.",503:"Document service unavailable. Refresh before retrying an upload."};
    throw Object.assign(Error(messages[response.status]??"Document request failed."),{status:response.status});
   }
-  if(result.workspaceId!==workspaceId||result[quoteScope?"quoteId":rfqRevision===null?"clientId":"rfqId"]!==client||result.crmUserId!==userId)throw Error("Unexpected signed document scope.");
+  if(result.workspaceId!==workspaceId||result[quoteScope==="tender"?"tenderId":quoteScope?"quoteId":rfqRevision===null?"clientId":"rfqId"]!==client||result.crmUserId!==userId)throw Error("Unexpected signed document scope.");
   if(operation!=="download"&&(!isWorkspaceId(result.actor?.id)||!roles.includes(result.actor.role)||result.actor.commercial!==["admin","sales_estimator"].includes(result.actor.role)))throw Error("Unexpected document actor.");
   return result;
  }
@@ -39,6 +39,19 @@ export function createClientDocumentTransport({auth,workspaceId,endpoint,storage
  return {
   close(){closed=true;},
   forRfq(version){if(!Number.isSafeInteger(version)||version<1)throw Error("Invalid RFQ revision.");return scoped(version);},
+  async uploadTender(id,version,file){
+   if(!Number.isSafeInteger(version)||version<1||!file||typeof file.name!=="string"||file.size<12||file.size>maxBytes||!["application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"].includes(file.type))throw Error("Select PDF, DOCX or XLSX up to 5 MiB.");
+   const result=await request(id,"upload",file,{expectedVersion:String(version),filename:file.name},null,"tender");
+   if(result.contract!=="project-leads-tender-document-commit-v1"||result.tender?.id!==id||result.tender.version!==version+1||!Array.isArray(result.tender.documents)||!result.tender.documents.some(d=>d.current&&d.sizeBytes===file.size))throw Error("Unexpected tender upload receipt. Refresh before retrying.");
+   return result.tender;
+  },
+  async downloadTender(id,attachmentId){
+   if(!isWorkspaceId(attachmentId))throw Error("Invalid tender document.");
+   const result=await request(id,"download",{attachmentId},{},null,"tender");
+   const link=new URL(result.url);
+   if(result.contract!=="project-leads-tender-document-link-v1"||result.attachmentId!==attachmentId||result.preview!==false||result.expiresInSeconds!==300||link.origin!==storage.origin||link.username||link.password||link.hash||link.searchParams.get("X-Amz-Expires")!=="300"||!link.searchParams.has("X-Amz-Signature"))throw Error("Unexpected tender document link.");
+   return {url:link.href};
+  },
   quoteDeliveryEnabled:disposableQuoteDelivery===true,
   async issueQuote(quoteId,input){
    if(!disposableQuoteDelivery)throw Error("Actual customer email delivery is deferred.");

@@ -586,6 +586,18 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
    }
    return result;
   },
+  async tenders(id){
+   if(!isWorkspaceId(id))throw Error("Invalid tender lead.");
+   const result=await request("project_leads_tenders_v1",{p_lead_id:id},"project-leads-tenders-v1");
+   if(result.leadId!==id||!Array.isArray(result.items)||result.items.some(row=>!isWorkspaceId(row.id)||row.leadId!==id||!Number.isSafeInteger(row.version)||row.version<1||!["PREPARING","SUBMITTED","WON","LOST"].includes(row.status)||!Array.isArray(row.documents)))throw Error("Invalid tender response.");
+   return result.items;
+  },
+  async writeTender(id,record,version,fields){
+   if(!isWorkspaceId(id)||(record===null?version!==null:(!isWorkspaceId(record)||!Number.isSafeInteger(version)||version<1)))throw Error("Invalid tender revision.");
+   const result=await request("project_leads_tender_write_v1",{p_lead_id:id,p_id:record,p_expected_version:version,p_fields:fieldsObject(fields)},"project-leads-tender-write-v1");
+   if(result.leadId!==id||!isWorkspaceId(result.tender?.id)||result.tender.leadId!==id||(record!==null&&result.tender.id!==record)||result.tender.version!==(version??0)+1)throw Error("Unexpected tender receipt. Refresh before retrying.");
+   return result.tender;
+  },
   async quotes({leadId=null,quoteId=null,limit=25,offset=0,query=""}={}){
    if((leadId!==null&&!isWorkspaceId(leadId))||(quoteId!==null&&!isWorkspaceId(quoteId))||!Number.isInteger(limit)||limit<1||limit>50||!Number.isInteger(offset)||offset<0||offset>2147483647||typeof query!=="string"||query.length>120)throw Error("Invalid quotation request.");
    const result=await request("project_leads_quotes_v1",{p_lead_id:leadId,p_quote_id:quoteId,p_limit:limit,p_offset:offset,p_query:query},"project-leads-quotes-v1");

@@ -1,6 +1,7 @@
 import {createElement as h} from "react";
 import {createRoot} from "react-dom/client";
 import {RfqQuotationDocuments,RfqWorkspace} from "../../apps/ProjectLeads/RfqWorkspace.js";
+import {TenderWorkspace} from "../../apps/ProjectLeads/TenderWorkspace.js";
 import {LeadQuotesWorkspace} from "../../apps/ProjectLeads/LeadQuotesWorkspace.js";
 import {ClientDetail} from "../../apps/ProjectLeads/ClientDetail.js";
 import {createProjectLeadsRepository} from "../../apps/ProjectLeads/native-repository.js";
@@ -19,7 +20,7 @@ const transport=createClientDocumentTransport({auth,workspaceId,endpoint:"/__doc
 const repository=createProjectLeadsRepository({auth,api,workspaceId,documentTransport:transport});
 const container=document.querySelector("#pl-root");
 // Match the actual native registry styling scope for the consolidated RFQ fixture.
-if(fixture.lifecycle||fixture.quoteLeadId)container.classList.add("project-leads-registry");
+if(fixture.lifecycle||fixture.quoteLeadId||fixture.tenderLeadId)container.classList.add("project-leads-registry");
 const root=createRoot(container);
-root.render(fixture.quoteLeadId?h(LeadQuotesWorkspace,{repository,leadId:fixture.quoteLeadId,actor:{role:fixture.quoteRole,commercial:["admin","sales_estimator"].includes(fixture.quoteRole)},onBusy(){},onSnapshot(){}}):fixture.lifecycle?h(RfqWorkspace,{repository}):fixture.rfqId?h(RfqQuotationDocuments,{transport,record:{id:fixture.rfqId,version:fixture.rfqRevision},actor:{role:"admin"}}):h(ClientDetail,{repository,clientId:fixture.clientId,onBack(){},onFilter(){},onOpenClient(){},onOpenLead(){}}));
+root.render(fixture.tenderLeadId?h(TenderWorkspace,{repository,leadId:fixture.tenderLeadId,actor:{role:fixture.quoteRole,commercial:["admin","sales_estimator"].includes(fixture.quoteRole)}}):fixture.quoteLeadId?h(LeadQuotesWorkspace,{repository,leadId:fixture.quoteLeadId,actor:{role:fixture.quoteRole,commercial:["admin","sales_estimator"].includes(fixture.quoteRole)},onBusy(){},onSnapshot(){}}):fixture.lifecycle?h(RfqWorkspace,{repository}):fixture.rfqId?h(RfqQuotationDocuments,{transport,record:{id:fixture.rfqId,version:fixture.rfqRevision},actor:{role:"admin"}}):h(ClientDetail,{repository,clientId:fixture.clientId,onBack(){},onFilter(){},onOpenClient(){},onOpenLead(){}}));
 window.disposeDocumentAcceptance=()=>{repository.close();root.unmount();};
