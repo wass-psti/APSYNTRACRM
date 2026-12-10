@@ -53,7 +53,7 @@ assert.doesNotMatch(
 );
 assert.doesNotMatch(bundle, /dangerouslySetInnerHTML/);
 assert.match(stylesheet, /tl-react-app-root/);
-assert.match(stylesheet, /tl-reference-document-editor/);
+assert.match(stylesheet, /tl-react-document-editor/);
 assert.match(stylesheet, /grid-template-columns/);
 
 console.log(JSON.stringify({
