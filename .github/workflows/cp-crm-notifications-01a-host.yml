@@ -64,7 +64,7 @@ jobs:
           npm run build:chatroom-react
       - name: Test signed notification aggregation, acknowledgements and navigation
         run: |
-          node --test \
+          node --experimental-strip-types --test \
             frontend/tests/notification-host.test.mjs \
             frontend/tests/notification-sources.test.mjs \
             frontend/tests/notification-inbox.test.mjs \
