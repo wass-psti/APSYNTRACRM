@@ -151,7 +151,7 @@ function updateNotificationBadge(snapshot) {
     (pending ? ', ' + pending + ' need action' : '');
   for (const button of document.querySelectorAll('[data-aps-monday-notifications]')) {
     let badge = button.querySelector('.tt-notify-badge');
-    if (!unread) badge?.remove();
+    if (!unread && !pending) badge?.remove();
     else {
       if (!badge) {
         badge = document.createElement('span');
@@ -159,7 +159,9 @@ function updateNotificationBadge(snapshot) {
         badge.setAttribute('aria-hidden', 'true');
         button.append(badge);
       }
-      badge.textContent = unread;
+      const actionOnly = !unread && pending > 0;
+      badge.classList.toggle('tt-notify-action-badge', actionOnly);
+      badge.textContent = unread || '!';
     }
     button.setAttribute('aria-label', label);
     button.title = label;
