@@ -1,6 +1,11 @@
 import { createElement as h, useMemo } from "react";
 import "./styles.css";
 
+function childArray(children) {
+  if (children === null || children === undefined) return [];
+  return Array.isArray(children) ? children : [children];
+}
+
 const VOID_TAGS = new Set([
   "area", "base", "br", "col", "embed", "hr", "img", "input", "link",
   "meta", "param", "source", "track", "wbr"
@@ -197,14 +202,14 @@ function TradeLinkFormSection({ tag, elementProps, children }) {
   return h(tag, {
     ...elementProps,
     "data-tl-react-section": elementProps.id || "document-section"
-  }, ...children);
+  }, ...childArray(children));
 }
 
 function TradeLinkDocumentForm({ elementProps, children }) {
   return h("form", {
     ...elementProps,
     "data-tl-react-form": "true"
-  }, ...children);
+  }, ...childArray(children));
 }
 
 function TradeLinkDocumentEditor({ documentType, children }) {
@@ -213,7 +218,7 @@ function TradeLinkDocumentEditor({ documentType, children }) {
     className: "tl-react-document-editor tl-react-" + type + "-editor",
     "data-tl-react-component": "document-editor",
     "data-tl-document-type": type
-  }, ...children);
+  }, ...childArray(children));
 }
 
 function toReactNode(node, path) {
@@ -243,7 +248,7 @@ function toReactNode(node, path) {
     return h(TradeLinkDocumentForm, {
       key,
       elementProps: props
-    }, ...children);
+    }, ...childArray(children));
   }
 
   if (
@@ -258,7 +263,7 @@ function toReactNode(node, path) {
       key,
       tag,
       elementProps: props
-    }, ...children);
+    }, ...childArray(children));
   }
 
   if (
@@ -271,10 +276,10 @@ function toReactNode(node, path) {
     return h(TradeLinkDocumentEditor, {
       key: "document-editor-" + documentType,
       documentType
-    }, h(tag, { ...props, key }, ...children));
+    }, h(tag, { ...props, key }, ...childArray(children)));
   }
 
-  return h(tag, { ...props, key }, ...children);
+  return h(tag, { ...props, key }, ...childArray(children));
 }
 
 function parseTradeLinkMarkup(markup) {
@@ -300,7 +305,7 @@ function TradeLinkPortalShell({ screen, children }) {
     key: screen,
     className: "tl-react-screen",
     "data-tl-screen-content": screen
-  }, ...children));
+  }, ...childArray(children)));
 }
 
 export function TradeLinkApp({ html = "", screen = "drafts" }) {
