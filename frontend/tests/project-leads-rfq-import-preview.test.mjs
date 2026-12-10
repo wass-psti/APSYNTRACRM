@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildRfqImportPreview,previewRfqClipboard} from "../apps/ProjectLeads/rfq-import-preview.js";
+import {buildRfqImportPreview,previewRfqClipboard,commitRfqClipboard} from "../apps/ProjectLeads/rfq-import-preview.js";
 const line=(id,version=2)=>({id,version,description:id,quotedLeadTimeDays:15,supplierNote:"prior"});
 const record={id:"rfq",leadId:"lead",status:"SENT",version:3,lines:[line("a"),line("b")]};
 const mapping={id:0,quotedPrice:1,quotedCurrencyCode:2};
@@ -42,4 +42,29 @@ test("quotation preview uses only signed detail and catalog read methods",async(
  const repository={catalog:async kind=>{calls.push(["catalog",kind]);return {currencies};},rfqs:async args=>{calls.push(["rfqs",args]);return {record};},saveRfqReply:()=>assert.fail("Preview must not write")};
  const r=await previewRfqClipboard(repository,record,{text:input.text,mapping,hasHeader:true});
  assert.equal(r.validCount,2);assert.deepEqual(calls,[["catalog","suppliers"],["rfqs",{id:"rfq",leadId:"lead"}]]);
+});
+
+test("confirmed import revalidates and submits one complete decimal batch",async()=>{
+ const calls=[],confirmed=buildRfqImportPreview(input);
+ const repository={catalog:async()=>{calls.push("catalog");return {currencies};},rfqs:async()=>{calls.push("detail");return {record};},saveRfqReply:async args=>{calls.push(args);return {record:{...record,version:4}};}};
+ const receipt=await commitRfqClipboard(repository,record,input,confirmed);
+ assert.equal(receipt.record.version,4);assert.deepEqual(calls,["catalog","detail",{leadId:"lead",id:"rfq",version:3,lines:confirmed.rows.map(row=>row.patch)}]);
+});
+test("confirmed import never saves invalid, changed or stale batches",async()=>{
+ const confirmed=buildRfqImportPreview(input);let current=record,active=currencies;
+ const repository={catalog:async()=>({currencies:active}),rfqs:async()=>({record:current}),saveRfqReply:()=>assert.fail("invalid import wrote")};
+ await assert.rejects(commitRfqClipboard(repository,record,input,null),/Validate every/);
+ await assert.rejects(commitRfqClipboard(repository,record,{...input,text:"id\tprice\tcurrency\na\t1\tUSD"},confirmed),/validation changed/);
+ active=[{code:"PHP"}];await assert.rejects(commitRfqClipboard(repository,record,input,confirmed),/validation changed/);
+ active=currencies;current={...record,version:4};await assert.rejects(commitRfqClipboard(repository,record,input,confirmed),e=>e.code==="PT409");
+ current={...record,lines:[line("a",3),line("b")]};await assert.rejects(commitRfqClipboard(repository,record,input,confirmed),e=>e.code==="PT409");
+});
+test("confirmed import propagates server race and uncertain response without retry",async()=>{
+ const confirmed=buildRfqImportPreview(input);let writes=0;const failure=Object.assign(Error("RFQ version or lifecycle changed"),{code:"PT409"});
+ const repository={catalog:async()=>({currencies}),rfqs:async()=>({record}),saveRfqReply:async()=>{writes++;throw failure;}};
+ await assert.rejects(commitRfqClipboard(repository,record,input,confirmed),e=>e===failure);
+ assert.equal(writes,1);
+ const lost=Error("Lost response");repository.saveRfqReply=async()=>{writes++;throw lost;};
+ await assert.rejects(commitRfqClipboard(repository,record,input,confirmed),e=>e===lost);
+ assert.equal(writes,2);
 });
