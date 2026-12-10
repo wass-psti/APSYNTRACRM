@@ -5,11 +5,11 @@ CREATE TEMP TABLE rfq_baseline AS SELECT
  (SELECT jsonb_agg(to_jsonb(l) ORDER BY id) FROM project_leads.leads l) AS leads,
  (SELECT jsonb_agg(to_jsonb(a) ORDER BY id) FROM project_leads.audit_logs a) AS audits;
 -- Force a failure after the first supplier has been inserted, only in this rolled-back fixture.
-CREATE FUNCTION pg_temp.rfq_fixture_fail() RETURNS trigger LANGUAGE plpgsql AS $
+CREATE FUNCTION pg_temp.rfq_fixture_fail() RETURNS trigger LANGUAGE plpgsql AS $fixture$
 BEGIN
  IF EXISTS(SELECT 1 FROM project_leads.rfqs r JOIN project_leads.suppliers s ON s.id=r."supplierId" WHERE r.id=NEW."rfqId" AND r.notes='fixture rollback' AND s.name='RFQ fixture B') THEN RAISE EXCEPTION 'Injected second supplier failure' USING ERRCODE='23514';END IF;
  RETURN NEW;
-END $;
+END $fixture$;
 CREATE TRIGGER rfq_fixture_fail BEFORE INSERT ON project_leads.rfq_lines FOR EACH ROW EXECUTE FUNCTION pg_temp.rfq_fixture_fail();
 SET LOCAL ROLE authenticated;
 SELECT set_config('fixture.workspace','00000000-0000-4000-8000-000000000001',true),set_config('fixture.session','active',true),set_config('fixture.uid','30000000-0000-4000-8000-000000000001',true);
