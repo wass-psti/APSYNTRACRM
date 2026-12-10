@@ -1251,12 +1251,12 @@ test('server repository rendering preserves database order and reports the full 
  assert.ok(html.indexOf('Q-2')<html.indexOf('Q-10'));
  assert.match(html,/55 matching documents/);
  assert.match(html,/Search document, client, reference or PO/);
- assert.match(html,/Last updated \(UTC\)/);
+ assert.match(html,/Last updated \(PHT\)/);
  assert.match(html,/Select all documents on this page/);
  assert.doesNotMatch(html,/current page only|Sort by applies to the visible page/);
 });
 
-test('domain client sends one server query for global sorting, UTC date ranges and reference search',async()=>{
+test('domain client sends one server query for global sorting, Philippine Time date ranges and reference search',async()=>{
  const actorId='55555555-5555-4555-8555-555555555555';
  const makeId=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
  const rows=[1,2].map(n=>({
