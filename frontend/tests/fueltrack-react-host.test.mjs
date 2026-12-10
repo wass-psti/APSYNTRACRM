@@ -60,7 +60,33 @@ const screen = {
   contentHtml: "<section>Dashboard</section>",
 };
 
-test("FuelTrack host mounts through the existing signed CRM runtime", async () => {
+test("FuelTrack integration preserves the existing TimeTracker API contract", () => {
+  const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  const timeTrackerStart = app.indexOf(
+    "syncTimeTrackerReact({\n  container:timeTrackerReactContainer,",
+  );
+  const timeTrackerEnd = app.indexOf("}).then", timeTrackerStart);
+  assert.ok(timeTrackerStart >= 0 && timeTrackerEnd > timeTrackerStart);
+  const timeTrackerCall = app.slice(timeTrackerStart, timeTrackerEnd);
+  assert.match(
+    timeTrackerCall,
+    /auth,api:db,userId:state\.context\?\.user_id,workspaceId:state\.context\?\.workspace_id,/,
+  );
+
+  const fuelTrackStart = app.indexOf(
+    "syncFuelTrackReact({\n  container:fuelTrackReactContainer,",
+  );
+  const fuelTrackEnd = app.indexOf("});", fuelTrackStart);
+  assert.ok(fuelTrackStart >= 0 && fuelTrackEnd > fuelTrackStart);
+  const fuelTrackCall = app.slice(fuelTrackStart, fuelTrackEnd);
+  assert.match(
+    fuelTrackCall,
+    /auth,userId:state\.context\?\.user_id,workspaceId:state\.context\?\.workspace_id\|\|''/,
+  );
+  assert.doesNotMatch(fuelTrackCall, /api:db/);
+});
+
+test("FuelTrack host mounts through the existing signed identity without an API client", async () => {
   const fixture = createFixture();
   const ready = await fixture.sync({
     container: fixture.container,
@@ -76,9 +102,9 @@ test("FuelTrack host mounts through the existing signed CRM runtime", async () =
   assert.equal(fixture.calls.mounts.length, 1);
   assert.equal(fixture.calls.mounts[0].target, fixture.container);
   assert.equal(fixture.calls.mounts[0].options.auth, fixture.auth);
-  assert.equal(fixture.calls.mounts[0].options.api, fixture.api);
+  assert.equal(fixture.calls.mounts[0].options.api, undefined);
   assert.equal(fixture.calls.mounts[0].options.userId, userId);
-  assert.equal(fixture.calls.mounts[0].options.workspaceId, workspaceId);
+  assert.equal(fixture.calls.mounts[0].options.workspaceId, undefined);
   assert.equal(fixture.calls.mounts[0].options.screen, screen);
   assert.equal(fixture.calls.stylesheetLoads, 1);
 });
