@@ -14,8 +14,8 @@ export async function readPaseoManagement(token,{request=fetch,signal,cursor=nul
  if(search.length>120)throw Error('Paseo search query is too long.');
  const params=new URLSearchParams({q:search,limit:'25'});
  if(cursor){
-   query.set('beforeCreatedAt',cursor.beforeCreatedAt);
-   query.set('beforeId',cursor.beforeId);
+   params.set('beforeCreatedAt',cursor.beforeCreatedAt);
+   params.set('beforeId',cursor.beforeId);
  }
  const [courts,reservations]=await Promise.all([
    get('/v1/admin/courts'),get('/v1/admin/reservations/page?'+params),
