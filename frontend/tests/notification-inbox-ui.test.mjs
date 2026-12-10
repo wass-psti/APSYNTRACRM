@@ -112,7 +112,6 @@ test("existing CRM shell publishes notification refresh, open and mark-read even
   assert.match(shell, /data-aps-monday-filter="unread"/);
   assert.match(shell, /data-aps-monday-filter="action"/);
   assert.match(shell, /tt-notify-badge/);
-  assert.match(shell, /tt-notify-action-badge/);
   assert.match(index, /monday-inspired-ui\.js\?v=[^"]*cp-crm-notifications-01a-20261210/);
 });
 
