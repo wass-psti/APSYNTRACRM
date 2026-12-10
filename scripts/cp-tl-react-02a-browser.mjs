@@ -302,6 +302,24 @@ try {
     "A changed workspace must dispose the previous React root and form state.");
   assert.equal(await page.locator("#customer-name").inputValue(), "Second workspace");
 
+  await page.locator("#customer-name").evaluate(input => {
+    input.value = "Delegated event";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await page.locator("form[data-tradelink-draft-form]").evaluate(form => {
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  const lineItem = page.locator("[data-tradelink-line-item]");
+  await lineItem.dispatchEvent("dragstart", { bubbles: true, cancelable: true });
+  await lineItem.dispatchEvent("dragover", { bubbles: true, cancelable: true });
+  await lineItem.dispatchEvent("drop", { bubbles: true, cancelable: true });
+  const delegatedEvents = await page.evaluate(() => ({ ...window.__tlDelegatedEvents }));
+  for (const eventType of ["input", "change", "submit", "dragstart", "dragover", "drop"]) {
+    assert.ok(delegatedEvents[eventType] > 0,
+      "React-rendered elements must bubble the existing " + eventType + " event.");
+  }
+
   assert.deepEqual(errors, [], "React browser acceptance must not emit runtime errors.");
   console.log(JSON.stringify({
     status: "PASS",
@@ -317,7 +335,8 @@ try {
     revisionRemount: revisionRemounted,
     textareaPreservation: true,
     textareaFocusSelection: true,
-    lineItemIdentity: true
+    lineItemIdentity: true,
+    delegatedEvents
   }));
 } finally {
   await browser?.close();
