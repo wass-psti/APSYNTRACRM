@@ -1533,6 +1533,7 @@ try {
     return Number(badge?.textContent || 0) === expected;
   }, unreadBefore);
   await q.locator(".ic-portal__nav-item").filter({ hasText: "Notifications" }).click();
+  await q.getByRole("button", { name: "All", exact: true }).click();
   await q.locator('[data-notification-id="' + exactMention.id + '"]')
     .getByRole("button", { name: "Mark unread" }).click();
   assert.equal(
