@@ -180,3 +180,61 @@ test('notification inbox supports unread filtering and validated keyset paginati
     /cursor or page size/
   );
 });
+
+
+test('native thread detail exposes persisted attachment metadata and remains compatible with pre-attachment payloads',async()=>{
+  const attachmentId='00000000-0000-4000-8000-000000000301';
+  const attachment={
+    id:attachmentId,
+    uploaderId:userId,
+    uploader:{id:userId,name:'Fixture Actor'},
+    fileName:'proof.pdf',
+    contentType:'application/pdf',
+    sizeBytes:4,
+    sha256:'a'.repeat(64),
+    objectPath:[workspaceId,threadId,userId,attachmentId].join('/'),
+    createdAt:'2026-12-10T03:00:00.000Z'
+  };
+  const f=fixture(()=>envelope('intracom-detail-v1',{
+    thread:{id:threadId,version:2},replies:[],events:[],resolutions:[],attachments:[attachment]
+  }));
+  assert.deepEqual((await f.repository.loadThread(threadId)).attachments,[attachment]);
+  const old=fixture(()=>envelope('intracom-detail-v1',{
+    thread:{id:threadId,version:1},replies:[],events:[],resolutions:[]
+  }));
+  assert.deepEqual((await old.repository.loadThread(threadId)).attachments,[]);
+  const malformed=fixture(()=>envelope('intracom-detail-v1',{
+    thread:{id:threadId,version:2},replies:[],events:[],resolutions:[],
+    attachments:[{...attachment,objectPath:'wrong/path'}]
+  }));
+  await assert.rejects(malformed.repository.loadThread(threadId),/discussion detail/);
+});
+
+test('attachment registration uses the existing signed idempotent command and validates the actor-scoped object path',async()=>{
+  const attachmentId='00000000-0000-4000-8000-000000000302';
+  const record={
+    attachmentId,
+    fileName:'proof.pdf',
+    contentType:'application/pdf',
+    sizeBytes:4,
+    sha256:'b'.repeat(64),
+    objectPath:[workspaceId,threadId,userId,attachmentId].join('/')
+  };
+  const f=fixture(()=>envelope('intracom-command-v1',{requestId,threadId,version:5,replayed:false}));
+  const result=await f.repository.submit({
+    requestId,threadId,expectedVersion:4,action:'attach',record
+  });
+  assert.equal(result.version,5);
+  assert.deepEqual(f.calls[0],{
+    name:'intracom_submit_v1',
+    args:{
+      p_workspace_id:workspaceId,p_request_id:requestId,p_thread_id:threadId,
+      p_expected_version:4,p_action:'attach',p_record:record
+    }
+  });
+  const invalid=fixture(()=>envelope('intracom-command-v1',{requestId,threadId,version:5,replayed:false}));
+  await assert.rejects(invalid.repository.submit({
+    requestId,threadId,expectedVersion:4,action:'attach',
+    record:{...record,objectPath:'another/actor/path'}
+  }),/attachment command/);
+});
