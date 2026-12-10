@@ -58,6 +58,8 @@ jobs:
           node --check frontend/notification-inbox.js
           node --check frontend/fm1/components.js
           node --check frontend/apps/Intracom/ui/NativePortal.js
+      - name: Rebuild deterministic stylesheet from its source manifest
+        run: node scripts/build-priority5-styles.mjs
       - name: Build existing IntraCom and Chatroom React hosts
         run: |
           npm run build:intracom-react
@@ -67,6 +69,7 @@ jobs:
         with:
           name: cp-crm-notifications-react-hosts
           path: |
+            frontend/apsyntra-styles.bundle.css
             frontend/apps/Intracom/ui/generated/intracom-react-host.js
             frontend/apps/Intracom/ui/generated/intracom-react-host.css
             frontend/apps/Chatroom/ui/generated/chatroom-react-host.js
