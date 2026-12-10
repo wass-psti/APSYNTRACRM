@@ -3178,6 +3178,13 @@
       "file": "20261210075059_cp_wt_cert_01a_task_management.sql",
       "bytes": 11339,
       "sha256": "550550df3450246eadcf4f20da16a753add3ee8ab60edf7a085f8c381ee78e50"
+    },
+    {
+      "version": "20261210075217",
+      "name": "cp_pl_pde_nav_01b_team",
+      "file": "20261210075217_cp_pl_pde_nav_01b_team.sql",
+      "bytes": 4848,
+      "sha256": "1fd3187c94aa7ad9279f1572c983944be713692de8a5efdb1defce8960730e09"
     }
   ],
   "applied_only": [
