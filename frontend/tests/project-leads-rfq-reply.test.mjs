@@ -43,3 +43,16 @@ test("RFQ reply rejects expired session",async()=>{
  await assert.rejects(f.repository.saveRfqReply(input),/session changed/);
  assert.equal(f.calls.length,0);
 });
+
+test("reply capability distinguishes missing RPC from safe empty-batch rejection and failures",async()=>{
+ const auth={isSignedIn:true,userId},calls=[];
+ let failure=Object.assign(Error("Select 1 to 200 reply rows"),{code:"22023"});
+ const repository=createProjectLeadsRepository({auth,workspaceId,api:{async rpc(name,args){calls.push({name,args});throw failure;}}});
+ const scope={leadId,id:rfqId,version:3};
+ assert.equal(await repository.rfqReplyAvailable(scope),true);
+ assert.deepEqual(calls[0],{name:"project_leads_rfq_reply_v1",args:{p_workspace_id:workspaceId,p_lead_id:leadId,p_id:rfqId,p_expected_version:3,p_lines:[]}});
+ failure=Object.assign(Error("not installed"),{code:"PGRST202"});assert.equal(await repository.rfqReplyAvailable(scope),false);
+ failure=Object.assign(Error("other invalid parameter"),{code:"22023"});await assert.rejects(repository.rfqReplyAvailable(scope),/other invalid parameter/);
+ failure=Error("network failed");await assert.rejects(repository.rfqReplyAvailable(scope),/network failed/);
+ auth.isSignedIn=false;await assert.rejects(repository.rfqReplyAvailable(scope),/session changed/);
+});
