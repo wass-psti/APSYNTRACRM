@@ -29,6 +29,14 @@ on:
       - 'frontend/tradelink-ui.js'
       - 'frontend/tradelink-domain-client.js'
       - 'scripts/pages-smoke.mjs'
+      - 'frontend/tradelink-react-host.js'
+      - 'frontend/apps/TradeLink/ui/**'
+      - 'frontend/tests/tradelink-react-02a.test.mjs'
+      - 'frontend/tests/fixtures/tradelink-react-host.html'
+      - 'frontend/tests/tradelink-application-route.test.mjs'
+      - 'frontend/tests/workspace-startup-read.test.mjs'
+      - 'scripts/build-tradelink-react-host.mjs'
+      - 'scripts/cp-tl-react-02a-browser.mjs'
       - 'index.html'
       - '.github/workflows/cp-tl03d-reference-ui.yml'
   pull_request:
@@ -58,6 +66,14 @@ on:
       - 'frontend/tradelink-ui.js'
       - 'frontend/tradelink-domain-client.js'
       - 'scripts/pages-smoke.mjs'
+      - 'frontend/tradelink-react-host.js'
+      - 'frontend/apps/TradeLink/ui/**'
+      - 'frontend/tests/tradelink-react-02a.test.mjs'
+      - 'frontend/tests/fixtures/tradelink-react-host.html'
+      - 'frontend/tests/tradelink-application-route.test.mjs'
+      - 'frontend/tests/workspace-startup-read.test.mjs'
+      - 'scripts/build-tradelink-react-host.mjs'
+      - 'scripts/cp-tl-react-02a-browser.mjs'
       - 'index.html'
       - '.github/workflows/cp-tl03d-reference-ui.yml'
   workflow_dispatch:
@@ -91,6 +107,20 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Full frontend regression with no production credentials
         run: npm test
+      - name: Verify persistent TradeLink React host and line identity in Chromium
+        run: |
+          set -euo pipefail
+          CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          if [ -z "$CHROME_BIN" ]; then
+            echo 'BLOCKED: no supported Chromium binary available for TradeLink React acceptance'
+            exit 1
+          fi
+          node --check frontend/tradelink-react-host.js
+          node --check frontend/apps/TradeLink/ui/TradeLinkApp.js
+          node --check frontend/apps/TradeLink/ui/mount.js
+          node --check scripts/build-tradelink-react-host.mjs
+          node --check scripts/cp-tl-react-02a-browser.mjs
+          CHROME_BIN="$CHROME_BIN" node scripts/cp-tl-react-02a-browser.mjs
       - name: Render isolated browser screenshots and verify geometry
         run: |
           set -euo pipefail
