@@ -372,6 +372,34 @@ BEGIN
 END
 $manila_date_boundaries$;
 
+-- The assignment helper is intentionally not executable by ordinary
+-- authenticated callers. Verify this disposable fixture as the database owner,
+-- then exercise the actual repository query under the authenticated role.
+RESET ROLE;
+DO $shared_viewer_assignment_fixture$
+DECLARE
+ board uuid:='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88';
+ viewer uuid:='55555555-5555-4555-8555-555555555555';
+ viewer_email text:='qa-shared-viewer@example.test';
+BEGIN
+ IF EXISTS(
+  SELECT 1 FROM public.tradelink_documents d
+  WHERE d.board_id=board
+   AND (
+    d.created_by=viewer
+    OR viewer_email IN (
+     private.tl03_review_assignee(d.document_type,d.content,'primary'),
+     private.tl03_review_assignee(d.document_type,d.content,'secondary')
+    )
+   )
+ ) THEN
+  RAISE EXCEPTION 'Shared viewer unexpectedly created or received an assigned document';
+ END IF;
+END
+$shared_viewer_assignment_fixture$;
+
+SET LOCAL ROLE authenticated;
+
 -- A normal signed TradeLink User has workspace-wide read access even when
 -- none of the records were created by or assigned to that account.
 DO $shared_visibility$
@@ -390,20 +418,6 @@ BEGIN
  IF viewer_email IS DISTINCT FROM 'qa-shared-viewer@example.test' THEN
   RAISE EXCEPTION 'Disposable shared viewer email claim was not set';
  END IF;
- IF EXISTS(
-  SELECT 1 FROM public.tradelink_documents d
-  WHERE d.board_id=board
-   AND (
-    d.created_by=auth.uid()
-    OR viewer_email IN (
-     private.tl03_review_assignee(d.document_type,d.content,'primary'),
-     private.tl03_review_assignee(d.document_type,d.content,'secondary')
-    )
-   )
- ) THEN
-  RAISE EXCEPTION 'Shared viewer unexpectedly created or received an assigned document';
- END IF;
-
  result:=public.tl03_documents_query(
   board,'','all','all','active','visible',
   NULL,NULL,'documentNumber','asc',NULL,50
