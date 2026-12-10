@@ -263,10 +263,32 @@ test("the CRM route exposes the React mount point and screen bridge", () => {
     "frontend/apps/FuelTrack/ui/FuelTrackApp.tsx",
     "utf8",
   );
+  const dashboard = readFileSync(
+    "frontend/apps/FuelTrack/ui/components/FuelTrackDashboard.tsx",
+    "utf8",
+  );
+  const analytics = readFileSync(
+    "frontend/apps/FuelTrack/ui/components/FuelTrackAnalytics.tsx",
+    "utf8",
+  );
+  const mount = readFileSync(
+    "frontend/apps/FuelTrack/ui/mount.ts",
+    "utf8",
+  );
+  const host = readFileSync("frontend/fueltrack-react-host.js", "utf8");
   assert.match(app, /FUELTRACK_REACT_HOST_MARKUP/);
   assert.match(app, /syncFuelTrackReact/);
   assert.match(app, /screen:fuelTrackReactScreen/);
+  assert.match(app, /fueltrack-react-host\.js\?v=cp-ft-react-01b/);
   assert.match(FUELTRACK_REACT_HOST_MARKUP, /id="fueltrack-react-host"/);
   assert.match(component, /FuelTrackNavigation/);
-  assert.match(component, /dangerouslySetInnerHTML/);
+  assert.match(component, /<FuelTrackDashboard/);
+  assert.match(component, /<FuelTrackAnalytics/);
+  assert.match(component, /data-fueltrack-renderer/);
+  assert.doesNotMatch(dashboard, /dangerouslySetInnerHTML|innerHTML/);
+  assert.doesNotMatch(analytics, /dangerouslySetInnerHTML|innerHTML/);
+  assert.doesNotMatch(mount, /workspaceId/);
+  assert.match(host, /active\.workspaceId === workspaceId/);
+  assert.match(host, /mountFuelTrackReactHost\(container, \{\s*auth,\s*userId,\s*screen:/);
+  assert.doesNotMatch(host, /mountFuelTrackReactHost\(container, \{\s*auth,\s*userId,\s*workspaceId/);
 });

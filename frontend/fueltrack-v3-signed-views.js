@@ -290,6 +290,28 @@ function analyticsDateFloor(days,now){
  const [year,month,day]=analyticsDateKey(now).split('-').map(Number);
  return new Date(Date.UTC(year,month-1,day-(days-1))).toISOString().slice(0,10);
 }
+export function fuelTrackSignedAnalyticsModel(snapshot,analytics,{view='fuel-price',range='all',metric='both',now=new Date()}={}) {
+ if(!snapshot||!analytics||analytics.status!=='VERIFIED_READ'||analytics.boardId!==snapshot.boardId||
+  analytics.workspaceId!==snapshot.workspaceId||!Array.isArray(analytics.daily)||
+  analytics.daily.length>365||!analytics.daily.every(validDaily))return null;
+ const chosen=analyticsViews.some(item=>item[0]===view)?view:'fuel-price';
+ const selected=analyticsRanges.some(item=>item[0]===range)?range:'all';
+ const trendMetric=['spend','volume','both'].includes(metric)?metric:'both';
+ const requestedDays=analyticsRanges.find(item=>item[0]===selected)[2];
+ const reportedDays=Number(analytics.days);
+ const responseDays=Number.isSafeInteger(reportedDays)&&reportedDays>=1&&reportedDays<=365?reportedDays:365;
+ const days=Math.min(requestedDays,responseDays);
+ const dateFloor=analyticsDateFloor(days,now);
+ const dateCeiling=analyticsDateKey(now);
+ const daily=analytics.daily.filter(row=>row.day>=dateFloor&&row.day<=dateCeiling)
+  .sort((a,b)=>a.day.localeCompare(b.day));
+ const totals=daily.reduce((result,row)=>({
+  count:result.count+Number(row.transactions),
+  liters:result.liters+Number(row.liters),
+  amount:result.amount+Number(row.amount)
+ }),{count:0,liters:0,amount:0});
+ return Object.freeze({chosen,selected,trendMetric,days,dateFloor,dateCeiling,daily,totals});
+}
 function dailyValue(key,value){
  if(key==='amount')return money(value);
  if(key==='liters')return num.format(value)+' L';
@@ -375,25 +397,9 @@ function analyticsDetail(snapshot,rows,totals,view){
  return section(title,'Data availability', '<div class="ft3-analytics-insight-empty"><strong>Additional signed data required</strong><p>'+esc(description)+'</p></div>');
 }
 export function renderFuelTrackSignedAnalyticsRich(snapshot,analytics,{view='fuel-price',range='all',metric='both',now=new Date()}={}){
- if(!snapshot||!analytics||analytics.status!=='VERIFIED_READ'||analytics.boardId!==snapshot.boardId||
- analytics.workspaceId!==snapshot.workspaceId||!Array.isArray(analytics.daily)||
- analytics.daily.length>365||!analytics.daily.every(validDaily))
- return '<p class="ft3-approval-unavailable">Signed analytics unavailable.</p>';
- const chosen=analyticsViews.some(item=>item[0]===view)?view:'fuel-price';
- const selected=analyticsRanges.some(item=>item[0]===range)?range:'all';
- const trendMetric=['spend','volume','both'].includes(metric)?metric:'both';
- const requestedDays=analyticsRanges.find(item=>item[0]===selected)[2];
- const reportedDays=Number(analytics.days);
- const responseDays=Number.isSafeInteger(reportedDays)&&reportedDays>=1&&reportedDays<=365?reportedDays:365;
- const days=Math.min(requestedDays,responseDays);
- const dateFloor=analyticsDateFloor(days,now);
- const dateCeiling=analyticsDateKey(now);
- const daily=analytics.daily.filter(row=>row.day>=dateFloor&&row.day<=dateCeiling).sort((a,b)=>a.day.localeCompare(b.day));
- const totals=daily.reduce((result,row)=>({
-  count:result.count+Number(row.transactions),
-  liters:result.liters+Number(row.liters),
-  amount:result.amount+Number(row.amount)
- }),{count:0,liters:0,amount:0});
+ const model=fuelTrackSignedAnalyticsModel(snapshot,analytics,{view,range,metric,now});
+ if(!model)return '<p class="ft3-approval-unavailable">Signed analytics unavailable.</p>';
+ const {chosen,selected,trendMetric,days,dateFloor,dateCeiling,daily,totals}=model;
  const filters=analyticsRanges.map(([key,label])=>
   '<a class="ft3-analytics-chip'+(key===selected?' is-active':'')+'" href="'+
   analyticsHref(snapshot,chosen,key,trendMetric)+'"'+
