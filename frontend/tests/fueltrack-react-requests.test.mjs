@@ -126,6 +126,36 @@ test("board-only request projection preserves search, date, sort and page state"
   assert.equal(model.filters.search, "FT-01C-001");
 });
 
+test("board request projection supports incremental 25-row pagination", () => {
+  const detail = boardDetail();
+  detail.items = Array.from({ length: 30 }, (_, index) => ({
+    id: index === 0
+      ? boardItemId
+      : "cccccccc-cccc-4ccc-8ccc-" + String(index + 1).padStart(12, "0"),
+    board_id: FUELTRACK_V3_ID,
+    title: "Fuel request " + String(index + 1).padStart(2, "0"),
+    status: index % 2 === 0 ? "Done" : "Pending",
+    archived_at: null,
+    created_at: new Date(Date.UTC(2026, 11, 10, index, 0, 0)).toISOString(),
+    notes: "Pagination fixture",
+  }));
+  detail.values = detail.items.flatMap((item, index) => [
+    { item_id: item.id, column_id: dateColumnId, value: "2026-12-09" },
+    { item_id: item.id, column_id: referenceColumnId, value: "FT-PAGE-" + index },
+  ]);
+
+  const firstPage = fuelTrackRequestsModel(detail, { limit: 25 });
+  assert.ok(firstPage);
+  assert.equal(firstPage.rows.length, 30);
+  assert.equal(firstPage.visible.length, 25);
+  assert.equal(firstPage.canLoadMore, true);
+
+  const nextPage = fuelTrackRequestsModel(detail, { limit: 50 });
+  assert.ok(nextPage);
+  assert.equal(nextPage.visible.length, 30);
+  assert.equal(nextPage.canLoadMore, false);
+});
+
 test("signed request projection retains status, search, sorting, expansion and pagination", () => {
   const snapshot = signedSnapshot();
   const model = fuelTrackSignedRequestsModel(snapshot, {
@@ -214,10 +244,12 @@ test("native React owns Requests and New Request without HTML injection", () => 
     assert.ok(requests.includes('data-action="' + action + '"'), action);
   }
 
+  assert.match(form, /id=\{"ft3-mode-" \+ id\}/);
+  assert.match(form, /id="vehicle"/);
+  assert.match(form, /id="container"/);
+
   for (const field of [
     "ft3-new-request-form",
-    "ft3-mode-vehicle",
-    "ft3-mode-container",
     "ft3-plate",
     "ft3-owner",
     "ft3-origin",
@@ -239,6 +271,11 @@ test("native React owns Requests and New Request without HTML injection", () => 
   assert.match(host, /newRequestModel:/);
   assert.match(host, /onRequestFilterChange:/);
   assert.match(host, /fuelTrackSignedRequestsModel/);
+  assert.match(host, /if\(event\.target\.id==='ft3-new-request-form'\)/);
+  assert.match(host, /fuelTrackNewRequestPayload\(form\)/);
+  assert.match(host, /client\.submit\(\{clientKey:key,\.\.\.payload\}\)/);
+  assert.match(host, /verifyFuelTrackSubmission\(result,snapshot\)/);
+  assert.match(host, /location\.hash=fuelTrackHref\('requests'\)/);
 });
 
 
