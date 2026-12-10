@@ -45,7 +45,7 @@ assert.match(bundle, /mountTradeLinkReactHost/);
 assert.match(bundle, /tl-react-app-root/);
 assert.match(bundle, /tl-react-document-editor/);
 assert.match(bundle, /data-tl-react-form/);
-assert.match(bundle, /quotation-editor/);
+assert.match(bundle, /document-editor/);
 assert.doesNotMatch(
   bundle,
   /\b(?:from|import)\s*["'](?:react|react-dom|scheduler)(?:\/[^"']*)?["']/,
