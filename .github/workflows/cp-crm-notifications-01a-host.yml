@@ -62,6 +62,17 @@ jobs:
         run: |
           npm run build:intracom-react
           npm run build:chatroom-react
+      - name: Upload rebuilt IntraCom and Chatroom runtime bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: cp-crm-notifications-react-hosts
+          path: |
+            frontend/apps/Intracom/ui/generated/intracom-react-host.js
+            frontend/apps/Intracom/ui/generated/intracom-react-host.css
+            frontend/apps/Chatroom/ui/generated/chatroom-react-host.js
+            frontend/apps/Chatroom/ui/generated/chatroom-react-host.css
+          if-no-files-found: error
+          retention-days: 2
       - name: Test signed notification aggregation, acknowledgements and navigation
         run: |
           node --experimental-strip-types --test \
