@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {FuelTrackV3DomainClient,verifyFuelTrackSubmission} from '../fueltrack-v3-domain-client.js';
+import {FuelTrackV3DomainClient,verifyFuelTrackSubmission,verifyFuelTrackDecision} from '../fueltrack-v3-domain-client.js';
 import {DomainApi} from '../data.js';
 const board='7af78b3f-67bf-4600-9aa1-9006d19d486e';
 const workspace='11111111-1111-4111-8111-111111111111';
@@ -44,6 +44,36 @@ test('signed-out, malformed payload, and invalid revisions fail before backend r
  await assert.rejects(c.complete({requestId:id,expectedRevision:1,actualAmount:-10,fuelLiters:5}),/Invalid refueling receipt/);
  assert.equal(calls.length,0);
 });
+test('rejection requires a non-empty bounded reason before the signed RPC',async()=>{
+ calls.length=0;
+ await assert.rejects(client().decide({requestId:id,expectedRevision:1,decision:'rejected',reason:'   '}),
+  /Invalid decision/);
+ await assert.rejects(client().decide({requestId:id,expectedRevision:1,decision:'rejected',reason:'x'.repeat(1001)}),
+  /Invalid decision/);
+ assert.equal(calls.length,0);
+ await client().decide({requestId:id,expectedRevision:1,decision:'rejected',reason:'  Duplicate request  '});
+ assert.equal(calls[0].name,'fueltrack_v3_decide');
+ assert.equal(calls[0].args.p_decision,'rejected');
+ assert.equal(calls[0].args.p_reason,'Duplicate request');
+});
+
+test('decision success requires the exact RPC receipt and matching fresh signed row',()=>{
+ const approved={id,state:'approved',revision:2};
+ const approvedRead={status:'VERIFIED_READ',rows:[{id,state:'approved',revision:2}]};
+ assert.equal(verifyFuelTrackDecision(approved,approvedRead,
+  {requestId:id,expectedRevision:1,decision:'approved'}).state,'approved');
+ const rejected={id,state:'rejected',revision:4};
+ const rejectedRead={status:'VERIFIED_READ',rows:[{id,state:'rejected',revision:4}]};
+ assert.equal(verifyFuelTrackDecision(rejected,rejectedRead,
+  {requestId:id,expectedRevision:3,decision:'rejected'}).state,'rejected');
+ assert.throws(()=>verifyFuelTrackDecision(approved,approvedRead,
+  {requestId:id,expectedRevision:1,decision:'rejected'}),/could not be reconciled/);
+ assert.throws(()=>verifyFuelTrackDecision(approved,{...approvedRead,rows:[]},
+  {requestId:id,expectedRevision:1,decision:'approved'}),/could not be reconciled/);
+ assert.throws(()=>verifyFuelTrackDecision({...approved,revision:1},approvedRead,
+  {requestId:id,expectedRevision:1,decision:'approved'}),/could not be reconciled/);
+});
+
 test('backend denials and errors are propagated without fabricated local success',async()=>{
  const c=new FuelTrackV3DomainClient({api:{rpc:async()=>{throw Object.assign(new Error('Denied'),{status:403});}},
   auth,workspaceId:workspace,boardId:board});
