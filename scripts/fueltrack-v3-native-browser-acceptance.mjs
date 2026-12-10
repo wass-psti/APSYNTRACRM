@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {chromium} from 'playwright';
-import {FUELTRACK_V3_ID,renderFuelTrackV3Application,fuelTrackHref} from '../frontend/fueltrack-v3-application.js';
+import {FUELTRACK_V3_ID,renderFuelTrackV3Application,fuelTrackHref,fuelTrackV3ApplicationView} from '../frontend/fueltrack-v3-application.js';
 const workspaceId='11111111-1111-4111-8111-111111111111';
 const requestId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const detail={board:{id:FUELTRACK_V3_ID,workspace_id:workspaceId,name:'FuelTrack+ v3',status:'active',description:'[APSYNTRA:MODULE:fueltrack:v1] Native'},items:[],columns:[],values:[]};
@@ -187,5 +187,58 @@ try {
  assert.equal(await page.locator('.ft3-new-options').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),1);
  assert.deepEqual(errors,[]);
  checks++;
- console.log('CP-FT-NATIVE-01C native Chromium fixture acceptance PASS: '+checks+' checks (not signed production runtime)');
+ // Mount the production React host bundle and update one root through all seven sections.
+ const reactBundle=readFileSync('frontend/apps/FuelTrack/ui/generated/fueltrack-react-host.js','utf8');
+ const reactStyles=readFileSync('frontend/apps/FuelTrack/ui/generated/fueltrack-react-host.css','utf8');
+ const bundleDataUrl='data:text/javascript;base64,'+Buffer.from(reactBundle).toString('base64');
+ await page.setContent('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><main id="app"><div id="fueltrack-react-host"></div></main></body></html>');
+ await page.addStyleTag({content:styles});
+ await page.addStyleTag({content:reactStyles});
+ await page.addScriptTag({
+  type:'module',
+  content:'import {mountFuelTrackReactHost} from '+JSON.stringify(bundleDataUrl)+';window.mountFuelTrackReactHost=mountFuelTrackReactHost;'
+ });
+ await page.waitForFunction(()=>typeof window.mountFuelTrackReactHost==='function');
+ const reactUserId='fueltrack-react-browser-acceptance';
+ const initialReactScreen=fuelTrackV3ApplicationView({
+  detail,section:'dashboard',actorName:'Browser Acceptance',backend:{snapshot,analytics}
+ });
+ await page.evaluate(async ({screen,userId,workspaceId})=>{
+  const mounted=window.mountFuelTrackReactHost(
+   document.querySelector('#fueltrack-react-host'),
+   {auth:{isSignedIn:true,userId},api:{},userId,workspaceId,screen}
+  );
+  await mounted.ready;
+  window.__fuelTrackReactMount=mounted;
+ },{screen:initialReactScreen,userId:reactUserId,workspaceId});
+ assert.equal(await page.locator('[data-fueltrack-react-root]').count(),1);
+ for(const [section,pattern] of [
+  ['dashboard',/Request pipeline/],
+  ['analytics',/Consumption Trend/],
+  ['requests',/Request Log/],
+  ['new-request',/Select Refuel Type/],
+  ['approvals',/Approvals/],
+  ['lightfuels',/LightFuels/],
+  ['activity',/Activity/]
+ ]){
+  const reactScreen=fuelTrackV3ApplicationView({
+   detail,section,actorName:'Browser Acceptance',
+   backend:{snapshot:section==='approvals'?approvalSnapshot:snapshot,analytics}
+  });
+  await page.evaluate(screen=>window.__fuelTrackReactMount.update({screen}),reactScreen);
+  await page.waitForFunction(href=>
+   document.querySelector('.ft3-app-tab[aria-current="page"]')?.getAttribute('href')===href,
+   fuelTrackHref(section)
+  );
+  assert.equal(await page.locator('.ft3-app-tabs a').count(),7,section+' React tabs');
+  assert.equal(await page.locator('.ft3-app-tabs a[aria-current="page"]').count(),1,section+' React active tab');
+  assert.match(await page.locator('.ft3-app-body').innerText(),pattern,section+' React content');
+  checks++;
+ }
+ await page.setViewportSize({width:390,height:844});
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'React FuelTrack shell has no page-level overflow at 390px');
+ await page.evaluate(()=>window.__fuelTrackReactMount.dispose());
+ assert.deepEqual(errors,[]);
+ checks++;
+ console.log('CP-FT-NATIVE-01C native Chromium fixture acceptance PASS: '+checks+' checks including React host (not signed production runtime)');
 } finally {await browser.close();}

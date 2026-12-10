@@ -1,0 +1,228 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  createFuelTrackReactHostSync,
+  FUELTRACK_REACT_HOST_MARKUP,
+} from "../fueltrack-react-host.js";
+
+const userId = "a1208d7e-8d27-4f77-947a-9c6fcd742ed0";
+const workspaceId = "00000000-0000-4000-8000-000000000001";
+
+function createFixture() {
+  const calls = {
+    mounts: [],
+    updates: [],
+    disposals: 0,
+    stylesheetLoads: 0,
+  };
+  const container = {
+    id: "fueltrack-react-host",
+    innerHTML: "",
+    isConnected: true,
+  };
+  const auth = { isSignedIn: true, userId };
+  const api = {};
+  const sync = createFuelTrackReactHostSync({
+    loadStylesheet: async () => {
+      calls.stylesheetLoads += 1;
+    },
+    loadHost: async () => ({
+      mountFuelTrackReactHost(target, options) {
+        calls.mounts.push({ target, options });
+        return {
+          ready: Promise.resolve(true),
+          update(next) {
+            calls.updates.push(next);
+            return true;
+          },
+          dispose() {
+            calls.disposals += 1;
+          },
+        };
+      },
+    }),
+  });
+
+  return { calls, container, auth, api, sync };
+}
+
+const screen = {
+  available: true,
+  section: "dashboard",
+  actorName: "FuelTrack User",
+  modeLabel: "Board-only fallback",
+  backendBusy: false,
+  backendError: "",
+  preflightBusy: false,
+  preflight: null,
+  tabs: [],
+  contentHtml: "<section>Dashboard</section>",
+};
+
+test("FuelTrack host mounts through the existing signed CRM runtime", async () => {
+  const fixture = createFixture();
+  const ready = await fixture.sync({
+    container: fixture.container,
+    auth: fixture.auth,
+    api: fixture.api,
+    userId,
+    workspaceId,
+    html: "<section>Legacy fallback</section>",
+    screen,
+  });
+
+  assert.equal(ready, true);
+  assert.equal(fixture.calls.mounts.length, 1);
+  assert.equal(fixture.calls.mounts[0].target, fixture.container);
+  assert.equal(fixture.calls.mounts[0].options.auth, fixture.auth);
+  assert.equal(fixture.calls.mounts[0].options.api, fixture.api);
+  assert.equal(fixture.calls.mounts[0].options.userId, userId);
+  assert.equal(fixture.calls.mounts[0].options.workspaceId, workspaceId);
+  assert.equal(fixture.calls.mounts[0].options.screen, screen);
+  assert.equal(fixture.calls.stylesheetLoads, 1);
+});
+
+test("board-only rendering does not require a live API client or workspace projection", async () => {
+  const fixture = createFixture();
+  const ready = await fixture.sync({
+    container: fixture.container,
+    auth: fixture.auth,
+    api: null,
+    userId,
+    workspaceId: "",
+    html: "<section>Board-only fallback</section>",
+    screen,
+  });
+
+  assert.equal(ready, true);
+  assert.equal(fixture.calls.mounts.length, 1);
+  assert.equal(fixture.calls.mounts[0].options.api, null);
+  assert.equal(fixture.calls.mounts[0].options.workspaceId, "");
+});
+
+test("same-route renders update the existing React root", async () => {
+  const fixture = createFixture();
+  const input = {
+    container: fixture.container,
+    auth: fixture.auth,
+    api: fixture.api,
+    userId,
+    workspaceId,
+    html: "<section>Legacy dashboard</section>",
+    screen,
+  };
+  await fixture.sync(input);
+  const nextScreen = { ...screen, section: "analytics" };
+  await fixture.sync({ ...input, screen: nextScreen });
+
+  assert.equal(fixture.calls.mounts.length, 1);
+  assert.deepEqual(fixture.calls.updates, [{ screen: nextScreen }]);
+  assert.equal(fixture.calls.disposals, 0);
+  assert.equal(fixture.calls.stylesheetLoads, 1);
+});
+
+test("route and signed identity changes dispose the previous React root", async () => {
+  const fixture = createFixture();
+  const input = {
+    container: fixture.container,
+    auth: fixture.auth,
+    api: fixture.api,
+    userId,
+    workspaceId,
+    html: "<section>Legacy dashboard</section>",
+    screen,
+  };
+
+  await fixture.sync(input);
+  await fixture.sync({ container: null });
+  assert.equal(fixture.calls.disposals, 1);
+
+  await fixture.sync(input);
+  await fixture.sync({
+    ...input,
+    auth: {
+      isSignedIn: true,
+      userId: "ed2ef1bc-50ea-4eea-8b83-2d6ec8434797",
+    },
+  });
+  assert.equal(fixture.calls.disposals, 2);
+});
+
+test("stale async mounts cannot replace a newer route", async () => {
+  let resolveHost;
+  let mountCount = 0;
+  const container = { id: "fueltrack-react-host", innerHTML: "", isConnected: true };
+  const auth = { isSignedIn: true, userId };
+  const sync = createFuelTrackReactHostSync({
+    loadStylesheet: async () => {},
+    loadHost: () =>
+      new Promise((resolve) => {
+        resolveHost = resolve;
+      }),
+  });
+
+  const pending = sync({
+    container,
+    auth,
+    api: {},
+    userId,
+    workspaceId,
+    html: "Legacy",
+    screen,
+  });
+  await Promise.resolve();
+  await sync({ container: null });
+  resolveHost({
+    mountFuelTrackReactHost() {
+      mountCount += 1;
+      return { ready: Promise.resolve(true), dispose() {} };
+    },
+  });
+
+  assert.equal(await pending, false);
+  assert.equal(mountCount, 0);
+});
+
+test("failed React bundle loading preserves the existing FuelTrack renderer", async () => {
+  const container = { innerHTML: "" };
+  const html = "<section>Existing FuelTrack screen</section>";
+  const sync = createFuelTrackReactHostSync({
+    loadStylesheet: async () => {},
+    loadHost: async () => {
+      throw new Error("bundle unavailable");
+    },
+  });
+
+  const previousError = console.error;
+  console.error = () => {};
+  try {
+    const result = await sync({
+      container,
+      auth: { isSignedIn: true, userId },
+      api: {},
+      userId,
+      workspaceId,
+      html,
+      screen,
+    });
+    assert.equal(result, false);
+    assert.equal(container.innerHTML, html);
+  } finally {
+    console.error = previousError;
+  }
+});
+
+test("the CRM route exposes the React mount point and screen bridge", () => {
+  const app = readFileSync("frontend/app.js", "utf8");
+  const component = readFileSync(
+    "frontend/apps/FuelTrack/ui/FuelTrackApp.tsx",
+    "utf8",
+  );
+  assert.match(app, /FUELTRACK_REACT_HOST_MARKUP/);
+  assert.match(app, /syncFuelTrackReact/);
+  assert.match(app, /screen:fuelTrackReactScreen/);
+  assert.match(FUELTRACK_REACT_HOST_MARKUP, /id="fueltrack-react-host"/);
+  assert.match(component, /FuelTrackNavigation/);
+  assert.match(component, /dangerouslySetInnerHTML/);
+});
