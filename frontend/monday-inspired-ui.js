@@ -160,7 +160,6 @@ function updateNotificationBadge(snapshot) {
         button.append(badge);
       }
       const actionOnly = !unread && pending > 0;
-      badge.classList.toggle('tt-notify-action-badge', actionOnly);
       badge.textContent = unread || '!';
     }
     button.setAttribute('aria-label', label);
