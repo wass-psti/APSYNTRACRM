@@ -107,7 +107,7 @@ function safeFilter(f={}){
   limit:Number.isSafeInteger(f.limit)?Math.max(25,Math.min(200,f.limit)):25,
   expandedId:typeof f.expandedId==='string'?f.expandedId:null};
 }
-export function modelFuelTrackSignedRequests(snapshot,filters={}){
+export export function fuelTrackSignedRequestsModel(snapshot,filters={}){
  if(!snapshot)return null;
  const f=safeFilter(filters),needle=f.search.trim().toLocaleLowerCase();
  const rows=snapshot.rows.filter(r=>
@@ -122,7 +122,7 @@ export function modelFuelTrackSignedRequests(snapshot,filters={}){
 }
 export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
  if(!snapshot)return '<p class="ft3-approval-unavailable">Signed requests unavailable.</p>';
- const m=modelFuelTrackSignedRequests(snapshot,filters),s=snapshot.summary;
+ const m=fuelTrackSignedRequestsModel(snapshot,filters),s=snapshot.summary;
  const counts={
   all:Number(s.total||0),
   submitted:Number(s.submitted||0),
