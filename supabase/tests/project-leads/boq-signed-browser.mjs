@@ -443,6 +443,33 @@ try{
  await table.getByRole("button",{name:numbers[0],exact:true}).waitFor();
  assert.deepEqual(await table.getByRole("button").allTextContents(),numbers.slice(0,25));
  console.log("PROJECT_LEADS_RFQ_M3_PAGINATION_PASS",27,25,2);
+ // M4.1 uses the actual signed repository adapter in a browser, not a mocked reply.
+ const draftReply=ordered.data.items.find(row=>row.supplierId===secondSupplier.data.record.id&&row.status==="DRAFT"&&row.replyDueDate!==null);
+ assert.ok(draftReply,"Existing two-line draft for supplier response");
+ const issuedReply=await rpc(admin,"project_leads_rfq_write_v1",{p_workspace_id:workspace,p_operation:"issue",p_lead_id:leadId,p_id:draftReply.id,p_expected_version:draftReply.version});
+ assert.equal(issuedReply.status,200,JSON.stringify(issuedReply.data));
+ const replySource=issuedReply.data.records[0];assert.equal(replySource.lines.length,2);
+ const replyInput={leadId,id:replySource.id,version:replySource.version,lines:replySource.lines.map((line,index)=>({id:line.id,version:line.version,quotedPrice:index===0?"99999999999999.9999":"0",quotedCurrencyCode:index===0?"USD":"PHP",quotedLeadTimeDays:index===0?3650:0,supplierNote:index===0?"Signed supplier reply":null}))};
+ const signedReply=await secondPage.evaluate(async({account,workspace,input})=>{
+  const {createProjectLeadsRepository}=await import("/frontend/apps/ProjectLeads/native-repository.js");
+  const repository=createProjectLeadsRepository({auth:{isSignedIn:true,userId:account.userId},workspaceId:workspace,api:{async rpc(name,args){
+   const response=await fetch(account.restUrl+"/rpc/"+name,{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+account.token},body:JSON.stringify(args)});
+   const data=await response.json();if(!response.ok)throw Object.assign(Error(data.message),{code:data.code});return data;
+  }}});
+  return repository.saveRfqReply(input);
+ },{account:sales,workspace,input:replyInput});
+ assert.equal(signedReply.crmUserId,sales.userId);assert.equal(signedReply.record.version,replySource.version+1);
+ for(const patch of replyInput.lines){
+  const line=signedReply.record.lines.find(row=>row.id===patch.id);
+  assert.equal(line.quotedPrice,patch.quotedPrice);assert.equal(line.version,patch.version+1);
+ }
+ const adminRead=await rpc(admin,"project_leads_rfq_v1",{p_workspace_id:workspace,p_id:replySource.id});
+ assert.equal(adminRead.status,200);assert.deepEqual(adminRead.data.record,signedReply.record);
+ const staleReply={p_workspace_id:workspace,p_lead_id:leadId,p_id:replySource.id,p_expected_version:replyInput.version,p_lines:replyInput.lines};
+ assert.equal((await rpc(admin,"project_leads_rfq_reply_v1",staleReply)).status,409);
+ assert.equal((await rpc(engineer,"project_leads_rfq_reply_v1",{...staleReply,p_expected_version:signedReply.record.version})).status,403);
+ assert.deepEqual((await rpc(admin,"project_leads_rfq_v1",{p_workspace_id:workspace,p_id:replySource.id})).data.record,signedReply.record);
+ console.log("PROJECT_LEADS_RFQ_M4_SIGNED_REPLY_PASS");
  assert.equal(psql(fingerprintSql),rfqBefore);
  assert.equal((await rpc(engineer,"project_leads_rfq_v1",{p_workspace_id:workspace})).status,403);
  await rfqPage.close();await secondPage.close();
