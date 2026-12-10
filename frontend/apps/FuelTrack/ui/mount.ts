@@ -18,15 +18,13 @@ type SignedAuth = {
 
 type MountOptions = {
   auth: SignedAuth;
-  api: unknown;
   userId: string;
-  workspaceId: string;
   screen: FuelTrackReactScreen;
 };
 
 export function mountFuelTrackReactHost(
   container: Element,
-  { auth, api, userId, workspaceId, screen }: MountOptions,
+  { auth, userId, screen }: MountOptions,
 ) {
   if (!container || typeof container !== "object") {
     throw new TypeError("A FuelTrack React host container is required.");
