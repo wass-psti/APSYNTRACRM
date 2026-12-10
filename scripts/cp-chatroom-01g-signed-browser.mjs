@@ -106,7 +106,37 @@ try{
   const pa=await browser(a,b.userId),pb=await browser(b,a.userId);
   await Promise.all([openChat(pa),openChat(pb)]);
   await Promise.all([noCalls(pa),noCalls(pb)]);
-  await pa.getByRole("textbox",{name:"Message text"}).fill("Disposable retirement text");
+  const mentionInput=pa.getByRole("textbox",{name:"Message text"});
+  if(process.env.CP_CHATROOM_MENTIONS==="1"){
+    await mentionInput.fill("😀 @Disp");
+    await pa.getByRole("option",{name:"Disposable caller",exact:true}).waitFor();
+    await mentionInput.press("ArrowDown");
+    await mentionInput.press("Enter");
+    assert.equal(await mentionInput.inputValue(),"😀 @Disposable caller ");
+    await mentionInput.press("End");
+    await mentionInput.pressSequentially("@Disp");
+    await pa.getByRole("option",{name:"Disposable caller",exact:true}).waitFor();
+    await mentionInput.press("Enter");
+    await pa.getByRole("button",{name:"Send message",exact:true}).click();
+    const mentioned=pb.locator(".chatroom-message-row").filter({hasText:"😀 @Disposable caller @Disposable caller"});
+    await mentioned.waitFor({timeout:20000});
+    assert.equal(await mentioned.locator(".chatroom-mentioned-name").count(),2);
+    await pa.setViewportSize({width:390,height:844});
+    await mentionInput.fill("Mobile @Disp");
+    await pa.getByRole("option",{name:"Disposable caller",exact:true}).click();
+    assert.equal(await mentionInput.inputValue(),"Mobile @Disposable caller ");
+    await pa.getByRole("button",{name:"Send message",exact:true}).click();
+    await pb.locator(".chatroom-message-row").filter({hasText:"Mobile @Disposable caller"}).locator(".chatroom-mentioned-name").waitFor();
+    await pa.setViewportSize({width:1440,height:900});
+    console.log("CP_CHATROOM_02A2_SIGNED_MENTION_PASS keyboard, repeat, Unicode, mobile selection, signed persistence and recipient rendering");
+  }else{
+    await mentionInput.fill("@Disp");
+    await pa.waitForFunction(()=>window.qa.rpcNames.includes("chatroom_list_mentions_v1"));
+    assert.equal(await pa.getByRole("listbox",{name:"Mention a participant"}).count(),0);
+    assert.equal(await pa.evaluate(()=>window.qa.rpcNames.filter(n=>n==="chatroom_send_message_v2").length),0);
+    console.log("CP_CHATROOM_02A2_INACTIVE_PASS legacy backend");
+  }
+  await mentionInput.fill("Disposable retirement text");
   await pa.getByRole("button",{name:"Send message",exact:true}).click();
   await pb.locator(".chatroom-message-row").getByText("Disposable retirement text",{exact:true}).waitFor({timeout:20000});
   const record=pa.getByRole("button",{name:"Record voice message",exact:true});

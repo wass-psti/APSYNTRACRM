@@ -7,7 +7,6 @@ import {
   useState,
   type ChangeEvent,
   type FormEvent,
-  type KeyboardEvent,
   type ReactNode,
   type SVGProps,
 } from "react";
@@ -29,6 +28,7 @@ import {
   markChatroomRead,
   openChatroomDirect,
   sendChatroomMessage,
+  supportsChatroomMentions,
   type ChatroomConversation,
   type ChatroomMessage,
   type ChatroomRealtimePort,
@@ -36,6 +36,10 @@ import {
 import { MediaComposer, MediaContent } from "./media-ui.ts";
 import { sendChatroomMedia, discardChatroomMedia } from "./media-service.ts";
 import type { MediaDraft } from "./media-contract.ts";
+import type { MentionOccurrence } from "./mention-contract.ts";
+import { MentionComposer } from "./mention-composer.ts";
+import { prepareMentionDraft } from "./mention-draft.ts";
+import { mentionMessageText } from "./mention-message-text.ts";
 import {
   ManagementDialog,
   type ManagementAction,
@@ -402,7 +406,7 @@ function MessageBubble({
           className:
             "chatroom-message-text" + (message.deletedAt ? " is-deleted" : ""),
         },
-        message.body,
+        mentionMessageText(message.body, message.mentions),
       ),
       media,
       h(
@@ -498,6 +502,11 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [messageReload, setMessageReload] = useState(0);
   const [composer, setComposer] = useState("");
+  const [draftMentions, setDraftMentions] = useState<MentionOccurrence[]>([]);
+  const [mentionCapability, setMentionCapability] = useState<{
+    api: typeof api;
+    scope: string;
+  } | null>(null);
   const [mediaDraft, setMediaDraft] = useState<MediaDraft | null>(null);
   const [recording, setRecording] = useState(false);
   const [sending, setSending] = useState(false);
@@ -525,6 +534,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     body: string;
     id: string;
     media: MediaDraft | null;
+    mentions: string;
   } | null>(null);
   const threadGeneration = useRef(0);
   const sendInFlight = useRef(false);
@@ -556,6 +566,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         setHasMoreMessages(false);
         setLoadingOlder(false);
         setComposer("");
+      setDraftMentions([]);
         setMediaDraft(null);
         setRecording(false);
         setSendError("");
@@ -824,6 +835,24 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     [conversations, selectedConversationId],
   );
 
+  const mentionScope = [workspaceId, userId, selectedConversationId].join(":");
+  const mentionsEnabled =
+    mentionCapability?.api === api && mentionCapability?.scope === mentionScope;
+  useEffect(() => {
+    let cancelled = false;
+    setMentionCapability(null);
+    if (api && workspaceId && userId && selectedConversationId)
+      void supportsChatroomMentions(api, workspaceId, selectedConversationId).then(
+        (supported) => {
+          if (!cancelled && supported)
+            setMentionCapability({ api, scope: mentionScope });
+        },
+      );
+    return () => {
+      cancelled = true;
+    };
+  }, [api, workspaceId, userId, selectedConversationId, mentionScope]);
+
   const filteredConversations = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
 
@@ -959,7 +988,12 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       return;
     }
 
-    const body = composer.trim();
+    const { body, mentions } = prepareMentionDraft(composer, draftMentions);
+    if (mentions.length && !mentionsEnabled) {
+      setSendError("Mentions are unavailable. Reopen this conversation and retry.");
+      return;
+    }
+    const mentionKey = JSON.stringify(mentions);
     if (
       (!body && !mediaDraft) ||
       (mediaDraft && (!auth || !selectedConversation?.mediaSupported))
@@ -968,9 +1002,19 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     }
 
     let pending = pendingMessageRef.current;
-    if (!pending || pending.body !== body || pending.media !== mediaDraft) {
+    if (
+      !pending ||
+      pending.body !== body ||
+      pending.media !== mediaDraft ||
+      pending.mentions !== mentionKey
+    ) {
       try {
-        pending = { body, id: createClientMessageId(), media: mediaDraft };
+        pending = {
+          body,
+          id: createClientMessageId(),
+          media: mediaDraft,
+          mentions: mentionKey,
+        };
       } catch (error) {
         setSendError(errorMessage(error, "Unable to prepare this message."));
         return;
@@ -994,6 +1038,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               pending.id,
               mediaDraft,
               body,
+              mentions,
             )
           : await sendChatroomMessage(
               api,
@@ -1001,6 +1046,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               selectedConversationId,
               pending.id,
               body,
+              mentions,
             );
 
       if (generation !== threadGeneration.current) {
@@ -1009,6 +1055,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       }
       pendingMessageRef.current = null;
       setComposer("");
+        setDraftMentions([]);
       setMediaDraft(null);
       shouldScrollToBottomRef.current = true;
       setMessages((current) => mergeMessages(current, [result.message]));
@@ -1194,23 +1241,15 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     }
   }
 
-  function handleComposerChange(event: ChangeEvent<HTMLTextAreaElement>) {
-    const value = event.target.value;
-    if (pendingMessageRef.current?.body !== value.trim()) {
-      pendingMessageRef.current = null;
-    }
-    setComposer(value);
-  }
-
-  function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+  function handleComposerChange(value: string, mentions: MentionOccurrence[]) {
     if (
-      event.key === "Enter" &&
-      !event.shiftKey &&
-      !event.nativeEvent.isComposing
-    ) {
-      event.preventDefault();
-      void sendMessage();
-    }
+      pendingMessageRef.current?.body !== value.trim() ||
+      pendingMessageRef.current?.mentions !==
+        JSON.stringify(prepareMentionDraft(value, mentions).mentions)
+    )
+      pendingMessageRef.current = null;
+    setComposer(value);
+    setDraftMentions(mentions);
   }
 
   function selectConversation(conversationId: string) {
@@ -1554,19 +1593,19 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   void sendMessage();
                 },
               },
-              h("textarea", {
-                className: "chatroom-composer-input",
+              h(MentionComposer, {
+                key: selectedConversation.id,
                 value: composer,
+                mentions: draftMentions,
+                participants: selectedConversation.participants,
+                userId,
+                enabled: mentionsEnabled,
                 onChange: handleComposerChange,
-                onKeyDown: handleComposerKeyDown,
-                placeholder: "Write a message…",
-                rows: 1,
-                maxLength: 10000,
+                onSend: () => void sendMessage(),
                 disabled:
                   sending ||
                   recording ||
                   Boolean(mediaDraft && pendingMessageRef.current?.media),
-                "aria-label": "Message text",
               }),
               h(
                 "button",

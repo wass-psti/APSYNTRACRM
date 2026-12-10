@@ -144,6 +144,18 @@ jobs:
           docker exec "$db" psql -X -U supabase_admin -d postgres -c "NOTIFY pgrst, 'reload schema';"
       - name: Actual two-account signed voice message and no-calling interface
         run: node scripts/cp-chatroom-01g-signed-browser.mjs
+      - name: Activate exact mention candidate in disposable stack only
+        run: |
+          set -euo pipefail
+          test "$(sha256sum supabase/migration-candidates/cp-chatroom-02a-mentions.sql | cut -d' ' -f1)" = 0cec306d76d18d539914080cd2e399fc670f669604d07b0632a32f17be50f06f
+          db="$(docker ps --format '{{.ID}} {{.Names}}' | awk '$2 ~ /^supabase_db_/ {print $1; exit}')"
+          test -n "$db"
+          docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < supabase/migration-candidates/cp-chatroom-02a-mentions.sql
+          docker exec "$db" psql -X -U supabase_admin -d postgres -c "NOTIFY pgrst, 'reload schema';"
+      - name: Actual signed mention composer with activated disposable foundation
+        env:
+          CP_CHATROOM_MENTIONS: '1'
+        run: node scripts/cp-chatroom-01g-signed-browser.mjs
       - name: Stop disposable stack
         if: always() && env.SUPABASE_WORKDIR != ''
         run: supabase stop --no-backup --workdir "$SUPABASE_WORKDIR"
