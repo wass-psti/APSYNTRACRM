@@ -61,3 +61,9 @@ M3 begins with signed native repository methods for bounded listing/detail, capa
 ## M3 React candidate
 
 The native workspace uses the retained signed adapter and checks capability on commercial session entry. Existing supplier masters and paginated BOQ/lead reads are reused. Draft edits and lifecycle mutations use expected revisions; ambiguous save failures require registry reconciliation before a new submission. The disposable signed browser stack now installs the unchanged M2 candidate and exercises two suppliers, selected BOQ items, manual issue, cancellation, second-account readback, reload, responsive viewports and BOQ preservation. Production activation remains prohibited. Final qualification evidence is pending.
+
+## M3 merge and isolated M4.1 preparation
+
+PR #1317 merged public main `a956de4581eb07a3b0ed286a235c605151b62d04` after 15/15 applicable candidate checks, 5,073 passing frontend tests, 43/43 focused tests and signed pagination 27/25/2. The unchanged persistent-profile authentication acceptance passed successor 48461485646. All seven post-merge native and document jobs passed; exact production release 48462202088 and hosted inactive acceptance remain separately gated.
+
+M4.1 candidate adds a single signed reply mutation RPC, existing lead/RFQ lock order, exact decimal strings, omitted/null field semantics, active currency validation, RFQ and line revisions and before/after audit history. No new tables or roles; M2 SQL blob unchanged. Test fixture verifies atomic injected second-row rollback, invalid input, stale/duplicate/foreign/archived rows, source and history preservation. Replay qualifies 44 public wrappers and fingerprints prior 43 definitions/grants. Adapter is not called by the existing UI. Inactive candidate only; no production mutation. M4.1 merge awaits M3 hosted closure and its own successful qualification.

@@ -300,6 +300,44 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
    if(draft&&new Set(result.records.map(row=>row.supplierId)).size!==supplierIds.length)throw Error("Invalid RFQ supplier receipt. Refresh before retrying.");
    return result;
   },
+  async saveRfqReply({leadId,id,version,lines}={}){
+   if(!isWorkspaceId(leadId)||!isWorkspaceId(id)||!rfqVersion(version)||!Array.isArray(lines)||lines.length<1||lines.length>200||new Set(lines.map(line=>line?.id)).size!==lines.length)throw Error("Invalid RFQ reply.");
+   const fields=["quotedPrice","quotedCurrencyCode","quotedLeadTimeDays","supplierNote"];
+   const normalizePrice=value=>{
+    const [whole,fraction=""]=value.split(".");
+    const tail=fraction.replace(/0+$/,"");
+    return whole.replace(/^0+(?=\d)/,"")+(tail?"."+tail:"");
+   };
+   const patches=lines.map(line=>{
+    if(!line||!isWorkspaceId(line.id)||!rfqVersion(line.version)||Object.keys(line).some(key=>!["id","version",...fields].includes(key)))throw Error("Invalid RFQ reply row.");
+    const patch={id:line.id,version:line.version};
+    for(const key of fields){
+     if(!Object.hasOwn(line,key)||line[key]===undefined)continue;
+     let value=line[key];
+     if(value!==null){
+      if(key==="quotedPrice"){
+       if(typeof value!=="string"||(value.trim()&&!/^\d{1,14}(?:\.\d{1,4})?$/.test(value.trim())))throw Error("Invalid quoted price.");
+       value=value.trim()?normalizePrice(value.trim()):null;
+      }else if(key==="quotedCurrencyCode"){
+       if(typeof value!=="string"||(value.trim()&&!/^[A-Za-z]{3}$/.test(value.trim())))throw Error("Invalid quoted currency.");
+       value=value.trim().toUpperCase()||null;
+      }else if(key==="quotedLeadTimeDays"){
+       if(!Number.isInteger(value)||value<0||value>3650)throw Error("Invalid quoted lead time.");
+      }else if(typeof value!=="string"||Array.from(value).length>2000)throw Error("Invalid supplier note.");
+     }
+     patch[key]=value;
+    }
+    return patch;
+   });
+   const result=await request("project_leads_rfq_reply_v1",{p_lead_id:leadId,p_id:id,p_expected_version:version,p_lines:patches},"project-leads-rfq-reply-v1");
+   const row=validateRfqRecord(result.record,true);
+   if(!result.actor.commercial||row.id!==id||row.leadId!==leadId||row.status!=="SENT"||row.version!==version+1)throw Error("Invalid RFQ reply receipt. Refresh before retrying.");
+   for(const patch of patches){
+    const saved=row.lines.find(line=>line.id===patch.id);
+    if(!saved||saved.version!==patch.version+1||fields.some(key=>Object.hasOwn(patch,key)&&saved[key]!==patch[key]))throw Error("Invalid RFQ reply line receipt. Refresh before retrying.");
+   }
+   return result;
+  },
   async catalog(kind,{id=null,productId=null,query="",limit=25,offset=0}={}){
    pageArgs(limit,query);
    if(!["products","suppliers","supplierProducts","priceHistory"].includes(kind)||(id!==null&&!isWorkspaceId(id))||(productId!==null&&!isWorkspaceId(productId))||!Number.isInteger(offset)||offset<0)throw Error("Invalid catalog query.");
