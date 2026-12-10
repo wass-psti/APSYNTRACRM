@@ -942,6 +942,72 @@ try{
 
 
  assert.equal(psql(fingerprintSql),rfqBefore);
+
+ // M6.1: real signed browser requests against the disposable native apply candidate.
+ const applicationSource=await rpc(admin,"project_leads_rfq_compare_v1",{...compareArgs,p_rfq_ids:[partialQuote.rfqId,fxRow.id]});
+ assert.equal(applicationSource.status,200,JSON.stringify(applicationSource.data));
+ const pickOffer=(rfqId,boqId)=>{
+  const q=applicationSource.data.quotations.find(row=>row.rfqId===rfqId);
+  const line=q.lines.find(row=>row.boqLineId===boqId);
+  return {rfqId,rfqVersion:q.rfqVersion,quotationLineId:line.quotationLineId,quotationLineVersion:line.quotationLineVersion,boqLineId:boqId,boqVersion:line.boqVersion};
+ };
+ const selections=[pickOffer(partialQuote.rfqId,compareLines[0]),pickOffer(fxRow.id,compareLines[1])];
+ const applyArgs={p_workspace_id:workspace,p_lead_id:leadId,p_expected_version:applicationSource.data.leadVersion,p_operation:"preview",p_selection:selections};
+ const applyRpc="project_leads_rfq_apply_v1";
+ const signedApplication=(account,args)=>rfqPage.evaluate(async({account,args})=>{
+  const response=await fetch(account.restUrl+"/rpc/project_leads_rfq_apply_v1",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+account.token},body:JSON.stringify(args)});
+  return {status:response.status,data:await response.json()};
+ },{account,args});
+ const applyBefore=compareFingerprint();
+ const catalogBefore=psql("select md5(coalesce(jsonb_agg(to_jsonb(x) order by id)::text,'')) from project_leads.supplier_products x");
+ const ids=compareLines.map(id=>"'"+id+"'").join(",");
+ const untouched=()=>psql("select md5(coalesce(jsonb_agg(to_jsonb(x) order by id)::text,'')) from project_leads.boq_lines x where id not in ("+ids+")");
+ const untouchedBefore=untouched();
+ const selectedEngineering=()=>psql("select md5(jsonb_agg(to_jsonb(x)-'buyingPrice'-'buyingCurrencyCode'-'supplierId'-'priceStatus'-'version'-'updatedAt'-'updatedById' order by id)::text) from project_leads.boq_lines x where id in ("+ids+")");
+ const engineeringBefore=selectedEngineering();
+ const quoteLinesBefore=psql("select md5(jsonb_agg(to_jsonb(x) order by id)::text) from project_leads.rfq_lines x");
+ const revisionCount=()=>Number(psql("select count(*) from project_leads.audit_logs where action='boq.revision' and \"entityId\"='"+leadId+"'"));
+ const revisionsBefore=revisionCount();
+ const preview=await signedApplication(sales,applyArgs);
+ assert.equal(preview.status,200,JSON.stringify(preview.data));
+ assert.equal(preview.data.syncCatalog,false);assert.equal(preview.data.offers.length,2);
+ assert.ok(preview.data.offers.some(o=>o.quotedCurrencyCode==="SGD"&&o.quotedPrice==="2.5"&&o.normalizedTotal==="10.00"));
+ assert.ok(preview.data.offers.some(o=>o.quotedCurrencyCode==="PHP"&&o.quotedPrice==="75007.4001"));
+ assert.equal(compareFingerprint(),applyBefore);
+ assert.equal((await rpc(engineer,applyRpc,applyArgs)).status,403);
+ assert.equal((await rpc(admin,applyRpc,{...applyArgs,p_selection:[selections[0],selections[0]]})).status,400);
+ assert.equal((await rpc(admin,applyRpc,{...applyArgs,p_selection:[{...selections[0],rfqVersion:selections[0].rfqVersion+1},selections[1]]})).status,409);
+ assert.equal((await rpc(admin,applyRpc,{...applyArgs,p_selection:[{...selections[0],quotationLineVersion:selections[0].quotationLineVersion+1},selections[1]]})).status,409);
+ assert.equal((await rpc(admin,applyRpc,{...applyArgs,p_expected_version:applyArgs.p_expected_version+1})).status,409);
+ const incomplete=applicationSource.data.quotations.find(q=>q.rfqId===partialQuote.rfqId).lines.find(line=>line.boqLineId===compareLines[1]);
+ assert.equal(incomplete.state,"INCOMPLETE");
+ assert.equal((await rpc(admin,applyRpc,{...applyArgs,p_selection:[{...selections[0],boqLineId:compareLines[1],boqVersion:incomplete.boqVersion}]})).status,409);
+ const commitArgs={...applyArgs,p_operation:"apply",p_preview_fingerprint:preview.data.fingerprint};
+ assert.equal((await rpc(admin,applyRpc,{...commitArgs,p_preview_fingerprint:"0".repeat(32)})).status,409);
+ assert.equal(compareFingerprint(),applyBefore);
+ // Force the later selected row to fail, proving the earlier row is rolled back.
+ const lastId=[...compareLines].sort()[1];
+ psql("CREATE FUNCTION project_leads.fixture_apply_failure() RETURNS trigger LANGUAGE plpgsql AS $ BEGIN IF NEW.id='"+lastId+"'::uuid THEN RAISE EXCEPTION 'Injected second-item rollback' USING ERRCODE='23514'; END IF; RETURN NEW; END $; CREATE TRIGGER fixture_apply_failure BEFORE UPDATE ON project_leads.boq_lines FOR EACH ROW EXECUTE FUNCTION project_leads.fixture_apply_failure();");
+ try{
+  const failure=await signedApplication(admin,commitArgs);assert.equal(failure.status,400,JSON.stringify(failure.data));
+  assert.equal(compareFingerprint(),applyBefore);
+ }finally{psql("DROP TRIGGER fixture_apply_failure ON project_leads.boq_lines; DROP FUNCTION project_leads.fixture_apply_failure();");}
+ const concurrent=await Promise.all([signedApplication(admin,commitArgs),rpc(sales,applyRpc,commitArgs)]);
+ assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
+ const committed=concurrent.find(r=>r.status===200).data;
+ assert.equal(committed.updatedCount,2);assert.equal(committed.version,applyArgs.p_expected_version+1);
+ assert.equal(revisionCount(),revisionsBefore+1);
+ assert.equal(untouched(),untouchedBefore);assert.equal(selectedEngineering(),engineeringBefore);
+ assert.equal(psql("select md5(jsonb_agg(to_jsonb(x) order by id)::text) from project_leads.rfq_lines x"),quoteLinesBefore);
+ assert.equal(psql("select md5(coalesce(jsonb_agg(to_jsonb(x) order by id)::text,'')) from project_leads.supplier_products x"),catalogBefore);
+ const appliedRows=JSON.parse(psql("select jsonb_agg(jsonb_build_object('id',id,'price',trim_scale(\"buyingPrice\")::text,'currency',\"buyingCurrencyCode\",'supplierId',\"supplierId\",'version',version) order by id) from project_leads.boq_lines where id in ("+ids+")"));
+ for(const offer of preview.data.offers){
+  const row=appliedRows.find(x=>x.id===offer.boqLineId);assert.equal(row.price,offer.quotedPrice);assert.equal(row.currency,offer.quotedCurrencyCode);assert.equal(row.supplierId,offer.supplierId);assert.equal(row.version,offer.boqVersion+1);
+ }
+ const afterCommit=compareFingerprint();
+ assert.equal((await signedApplication(admin,commitArgs)).status,409);assert.equal(compareFingerprint(),afterCommit);
+ assert.equal(psql("select count(*) from project_leads.audit_logs where id='"+committed.revisionId+"' and action='boq.revision' and diff->>'operation'='rfq.apply'"),"1");
+ console.log("PROJECT_LEADS_RFQ_M6_ATOMIC_APPLICATION_PASS",JSON.stringify({items:2,suppliers:2,revision:committed.version,rollback:true,concurrent:true,catalogPreserved:true}));
  assert.equal((await rpc(engineer,"project_leads_rfq_v1",{p_workspace_id:workspace})).status,403);
  await rfqPage.close();await secondPage.close();
  console.log("PROJECT_LEADS_RFQ_M3_SIGNED_BROWSER_PASS");
