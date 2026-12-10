@@ -398,6 +398,33 @@ test('Chatroom handles production v2 binary JSON message and receipt invalidatio
  x.ctl.stop();
 });
 
+test('INTRACOM receives normalized activity and personal-state invalidations on the existing private topic',async()=>{
+ const x=fake(),received=[];
+ x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1]});
+ const dispose=x.ctl.subscribePrivateTopic('chatroom:user:'+uid,event=>received.push(event),{userId:uid,workspaceId:wid});
+ await x.wait();await x.join(x.sockets[0]);
+ const socket=x.sockets[0],topic='realtime:chatroom:user:'+uid;
+ const activity={thread_id:b2,event_version:3,change_type:'activity'};
+ const personal={thread_id:b2,event_version:3,change_type:'personal-state'};
+ socket.emit([null,null,topic,'broadcast',{event:'intracom-change',payload:{...activity,body:'not trusted'}}]);
+ assert.deepEqual(received,[{kind:'intracom',...activity}]);
+ socket.onmessage?.({data:chatroomBinaryFrame(topic,'intracom-change',personal)});
+ assert.deepEqual(received,[{kind:'intracom',...activity},{kind:'intracom',...personal}]);
+ assert.ok(received.every(Object.isFrozen));
+ socket.emit([null,null,'realtime:chatroom:user:'+id(9),'broadcast',{event:'intracom-change',payload:activity}]);
+ socket.emit([null,null,topic,'broadcast',{event:'intracom-change',payload:{...activity,thread_id:'invalid'}}]);
+ socket.emit([null,null,topic,'broadcast',{event:'intracom-change',payload:{...activity,event_version:0}}]);
+ socket.emit([null,null,topic,'broadcast',{event:'intracom-change',payload:{...activity,event_version:1.5}}]);
+ socket.emit([null,null,topic,'broadcast',{event:'intracom-change',payload:{...activity,change_type:'unknown'}}]);
+ socket.onmessage?.({data:chatroomBinaryFrame(topic,'untrusted-event',activity)});
+ socket.onmessage?.({data:chatroomBinaryFrame(topic,'intracom-change',activity,{encoding:0})});
+ assert.equal(received.length,2,'foreign topics, invalid versions and unsupported events are ignored');
+ dispose();
+ socket.emit([null,null,topic,'broadcast',{event:'intracom-change',payload:activity}]);
+ assert.equal(received.length,2,'unsubscribed callbacks do not receive later events');
+ x.ctl.stop();
+});
+
 test('Retired Chatroom call hints are ignored while messaging continues',async()=>{
  const x=fake(),received=[];
  x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1]});

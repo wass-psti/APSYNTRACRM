@@ -125,19 +125,19 @@ test("production host loads the self-contained React bundle and its stylesheet",
 test("INTRACOM production assets use the React rework cache version", () => {
   assert.match(
     indexHtml,
-    /frontend\/app\.js\?v=[^"]*cp-intracom-native-01a1-20261208/,
+    /frontend\/app\.js\?v=[^"]*cp-intracom-06a1-20261209-realtime/,
   );
   assert.match(
     appSource,
-    /intracom-host\.js\?v=cp-intracom-native-01a1-20261208/,
+    /intracom-host\.js\?v=cp-intracom-06a1-20261209-realtime/,
   );
   assert.match(
     intracomHostSource,
-    /REACT_BUNDLE_VERSION = "cp-intracom-native-01a1-20261208"/,
+    /REACT_BUNDLE_VERSION = "cp-intracom-06a1-20261209-realtime"/,
   );
   assert.match(
     intracomHostSource,
-    /REACT_STYLESHEET_VERSION = "cp-intracom-native-01a1-20261208"/,
+    /REACT_STYLESHEET_VERSION = "cp-intracom-06a1-20261209-realtime"/,
   );
   assert.doesNotMatch(
     intracomHostSource,
@@ -237,6 +237,11 @@ test("native React host waits for component readiness under the enabled release 
   const container = makeContainer();
   const auth = makeAuth("native-user");
   const api = { rpc() {} };
+  const realtime = {
+    subscribePrivateTopic() {
+      return () => {};
+    },
+  };
   const module = null;
   let disposed = false;
   const sync = createIntracomHostSync({
@@ -249,6 +254,7 @@ test("native React host waits for component readiness under the enabled release 
         auth,
         api,
         workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
+        realtime,
       });
       return {
         ready: ready.promise,
@@ -265,6 +271,7 @@ test("native React host waits for component readiness under the enabled release 
     api,
     userId: "native-user",
     workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
+    realtime,
   });
   await new Promise((resolve) => setImmediate(resolve));
   let completed = false;
