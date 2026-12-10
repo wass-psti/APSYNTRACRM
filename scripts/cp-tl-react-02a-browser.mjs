@@ -162,10 +162,16 @@ try {
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const mobileColumns = await page.locator("[data-tl-react-form]")
-    .evaluate(form => getComputedStyle(form).gridTemplateColumns);
-  assert.equal(mobileColumns.trim().split(/\s+/).length, 1,
+  const mobileLayout = await page.locator("[data-tl-react-form]")
+    .evaluate(form => ({
+      columns: getComputedStyle(form).gridTemplateColumns,
+      viewportWidth: window.innerWidth,
+      documentWidth: document.documentElement.scrollWidth
+    }));
+  assert.equal(mobileLayout.columns.trim().split(/\s+/).length, 1,
     "Mobile editor must collapse to one column.");
+  assert.ok(mobileLayout.documentWidth <= mobileLayout.viewportWidth,
+    "Mobile editor must not introduce horizontal page overflow.");
 
   const oldInput = await page.locator("#customer-name").elementHandle();
   await page.evaluate(async () => {
