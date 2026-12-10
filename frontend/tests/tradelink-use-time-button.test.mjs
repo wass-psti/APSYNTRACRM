@@ -18,3 +18,20 @@ test('TradeLink action has independent active, disabled, focus and hidden styles
  }
  assert.match(scoped,/data-aps-monday-theme="dark"/);
 });
+
+test('new appearance matrix is mandatory on candidate and deployed Worker, not predeployment baseline',()=>{
+ const workflow=readFileSync(new URL('../../.github/workflows/apsyntra-frontend.yml',import.meta.url),'utf8');
+ const script=readFileSync(new URL('../../scripts/verify-cloudflare-responsive-browser.mjs',import.meta.url),'utf8');
+ const calls=workflow.split('\n').filter(line=>line.includes('node scripts/verify-cloudflare-responsive-browser.mjs'));
+ assert.equal(calls.length,3);
+ assert.match(calls[0],/"\$base"$/);
+ assert.match(calls[1],/--pre-deployment-baseline$/);
+ assert.match(calls[2],/https:\/\/apsyntracrm\.watchdog-521\.workers\.dev"$/);
+ const pre=workflow.indexOf('name: Verify FuelTrans two-session');
+ const deploy=workflow.indexOf('name: Deploy the validated package');
+ const hosted=workflow.indexOf('name: Verify shared responsive shell');
+ assert.ok(pre<workflow.indexOf('--pre-deployment-baseline')&&workflow.indexOf('--pre-deployment-baseline')<deploy&&deploy<hosted);
+ assert.match(script,/const preDeploymentBaseline = mode === '--pre-deployment-baseline'/);
+ assert.match(script,/if \(preDeploymentBaseline\) \{[\s\S]*?\} else \{[\s\S]*?PASS CP-TL-USE-TIME-UI-01/);
+ assert.match(script,/assert\.equal\(control\.background, 'rgb\(37, 99, 235\)'\)/);
+});
