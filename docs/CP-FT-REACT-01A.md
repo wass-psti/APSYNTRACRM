@@ -20,6 +20,8 @@ Move the FuelTrack+ application shell and section navigation to React while reta
 - No new authentication provider, role, permission, or authorization rule.
 - No changes to approval, request submission, refueling, receipt, activity, or export business operations.
 - No changes to the #/fueltrack route contract or native application board.
+- Existing Admin, PumpAttendant, and User presentation/visibility, request lifecycle, board integration, and fleet filters remain owned by the current application; no new role or permission rules are introduced.
+- Analytics remains Overview, Fuel Price, Efficiency, Frequency, Requestors, and Odometer; Service and Receipts remain excluded.
 - No fabricated records or dashboard values.
 - No gradient descent, model training, parameter updates, or training-related dependencies.
 
