@@ -950,7 +950,10 @@ try {
     const replyFunctions=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify forty-four candidate RPCs');
     if(replyFunctions!=='44'||readPsql(container,priorRfqFingerprintQuery,'Verify previous 43 candidate RPC definitions and grants')!==priorRfqFingerprint)fail('RFQ reply candidate changed existing public RPCs.');
     console.log('PROJECT_LEADS_RFQ_M4_REPLY_REPLAY_INSTALLED');
+    const documentRpcFingerprintQuery="select md5(string_agg(p.oid::regprocedure::text||pg_get_functiondef(p.oid)||coalesce(p.proacl::text,''),'' order by p.oid::regprocedure::text)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'";
+    const documentRpcFingerprint=readPsql(container,documentRpcFingerprintQuery,'Fingerprint all 44 public RPCs before private RFQ documents');
     run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify private RFQ document candidate',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-rfq-documents.sql'))});
+    if(readPsql(container,documentRpcFingerprintQuery,'Verify all 44 public RPC definitions and grants')!==documentRpcFingerprint)fail('Private RFQ documents altered existing RPCs.');
     console.log('PROJECT_LEADS_RFQ_M4_DOCUMENT_REPLAY_INSTALLED');
     // Compare the existing database after removing only the forty-four candidate-created
     // public wrappers in this disposable stack. The private schema is excluded.

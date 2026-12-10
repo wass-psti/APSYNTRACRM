@@ -16,5 +16,5 @@ const api={async rpc(name,args){
 const transport=createClientDocumentTransport({auth,workspaceId,endpoint:"/__documents",storageOrigin:fixture.storageOrigin});
 const repository=createProjectLeadsRepository({auth,api,workspaceId,documentTransport:transport});
 const root=createRoot(document.querySelector("#pl-root"));
-root.render(fixture.rfqId?h(RfqQuotationDocuments,{transport,record:{id:fixture.rfqId,version:fixture.rfqRevision}}):h(ClientDetail,{repository,clientId:fixture.clientId,onBack(){},onFilter(){},onOpenClient(){},onOpenLead(){}}));
+root.render(fixture.rfqId?h(RfqQuotationDocuments,{transport,record:{id:fixture.rfqId,version:fixture.rfqRevision},actor:{role:"admin"}}):h(ClientDetail,{repository,clientId:fixture.clientId,onBack(){},onFilter(){},onOpenClient(){},onOpenLead(){}}));
 window.disposeDocumentAcceptance=()=>{repository.close();root.unmount();};

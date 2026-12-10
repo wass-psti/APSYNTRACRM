@@ -7,7 +7,7 @@ DECLARE c jsonb:=project_leads.signed_context(w);
 BEGIN
  IF writing IS NULL OR k IS NULL THEN RAISE EXCEPTION 'Invalid document scope' USING ERRCODE='22023'; END IF;
  IF NOT (c->'actor'->>'commercial')::boolean THEN
-  RAISE EXCEPTION 'Document write unavailable' USING ERRCODE='42501'; END IF;
+  RAISE EXCEPTION 'Commercial context required' USING ERRCODE='42501'; END IF;
  IF NOT EXISTS(SELECT 1 FROM project_leads.rfqs x JOIN project_leads.leads l ON l.id=x."leadId" WHERE x.id=k AND x."archivedAt" IS NULL AND l."archivedAt" IS NULL) THEN
   RAISE EXCEPTION 'Document library owner unavailable' USING ERRCODE='PT404'; END IF;
  RETURN c;
@@ -27,7 +27,7 @@ BEGIN
    'fileVersion',a."fileVersion",'createdAt',a."createdAt",'contentIndexed',f."extractedText" IS NOT NULL,
    'rfqVersion',(SELECT (log.diff->>'rfqVersion')::integer FROM project_leads.audit_logs log WHERE log."entityType"='rfq' AND log."entityId"=k AND log.action='rfq.document.uploaded' AND log.diff->>'attachmentId'=a.id::text LIMIT 1)) item
   FROM project_leads.attachments a JOIN project_leads.stored_files f ON f.id=a."fileId"
-  WHERE a."ownerType"='rfq' AND a."ownerId"=k AND a."archivedAt" IS NULL
+  WHERE a."ownerType"='rfq' AND a."ownerId"=k AND a.kind='QUOTATION' AND a."archivedAt" IS NULL
    AND f."archivedAt" IS NULL AND f.status='READY' AND f."scannedAt" IS NOT NULL
    AND (after_id IS NULL OR (a."fileVersion",a."createdAt",a.id)<(after_version,after_created,after_id))
    AND strpos(lower(normalize(concat_ws(' ',f."originalName",a.kind::text,f."extractedText"))),lower(normalize(btrim(coalesce(q,'')))))>0
@@ -62,7 +62,6 @@ BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'RFQ lead unavailable' USING ERRCODE='PT404'; END IF;
  PERFORM 1 FROM project_leads.rfqs x WHERE x.id=k AND x."archivedAt" IS NULL AND x.version=rfq_revision FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'RFQ revision changed' USING ERRCODE='PT409'; END IF;
- IF NOT FOUND THEN RAISE EXCEPTION 'Document library owner unavailable' USING ERRCODE='PT404'; END IF;
  PERFORM pg_advisory_xact_lock(hashtext('rfq:'||k::text||':'||category||':'||filename)::bigint);
  SELECT coalesce(max(a."fileVersion"),0) INTO latest FROM project_leads.attachments a
  JOIN project_leads.stored_files f ON f.id=a."fileId" WHERE a."ownerType"='rfq' AND a."ownerId"=k
@@ -91,7 +90,7 @@ BEGIN
  IF preview IS NULL OR attachment_id IS NULL THEN RAISE EXCEPTION 'Invalid document retrieval' USING ERRCODE='22023'; END IF;
  SELECT x."storageKey",x."originalName",x."mimeType",x.checksum INTO f
  FROM project_leads.attachments a JOIN project_leads.stored_files x ON x.id=a."fileId"
- WHERE a.id=attachment_id AND a."ownerType"='rfq' AND a."ownerId"=k AND a."archivedAt" IS NULL
+ WHERE a.id=attachment_id AND a."ownerType"='rfq' AND a."ownerId"=k AND a.kind='QUOTATION' AND a."archivedAt" IS NULL
  AND x."archivedAt" IS NULL AND x.status='READY' AND x."scannedAt" IS NOT NULL;
  IF NOT FOUND THEN RAISE EXCEPTION 'Document unavailable for this entity' USING ERRCODE='PT404'; END IF;
  IF preview AND f."mimeType" NOT IN ('application/pdf','image/png','image/jpeg') THEN
