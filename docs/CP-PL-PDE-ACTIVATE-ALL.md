@@ -18,3 +18,7 @@ ACT-01 frontend: grouped signed Checklist, History and Timeline workspaces; opti
 ## ACT-01 production activation
 
 PR #1361 merged aa7b4db5f7574c39d469fe72ffe3891d7b9335a8; all four post-merge workflows passed. Approved native progress migration 20261210133505 applied once; ledger 458 -> 459, public RPCs 47 -> 49, all existing Project Leads function definitions and grants preserved. Exact 9577-byte SQL and ledger SHA-256 match c223276b3b750e8c6120a063834584fa20684a88e6265540d689158e36386f85. RFQ apply remains inactive. The December 5 pinned historical baseline excludes this forward migration; native replay installs its candidate once. Hosted acceptance remains pending.
+
+## ACT-01 dated Timeline closure and ACT-02 production acceptance
+
+ACT-01 registration workflow 48559168470 passed. ACT-02 migration 20261210142219 activated once; native Tasks scheduled controlled UAT task December 11–14 on LD-2026-0001. Checklist, actual Gantt, calendar, ICS and Team Workload passed; Activity, Tasks and Timeline passed nine hosted responsive presentations. Both functional packages operational; registration qualification pending. Do not reapply either migration. RFQ apply remains inactive. Next package ACT-03: quote draft, revision, pricing, customer-only content and lifecycle parity; live customer email remains deferred.

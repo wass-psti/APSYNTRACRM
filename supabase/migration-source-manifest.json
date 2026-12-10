@@ -3269,6 +3269,13 @@
       "file": "20261210133613_cp_tl_use_time_03a_repeat_validation.sql",
       "bytes": 10050,
       "sha256": "dd048e6a2ef2cacedf3ed59bf380a7c80bc7700e95fddde8b15d9db05abb97ab"
+    },
+    {
+      "version": "20261210142219",
+      "name": "cp_pl_pde_act_02_native_collaboration",
+      "file": "20261210142219_cp_pl_pde_act_02_native_collaboration.sql",
+      "bytes": 18583,
+      "sha256": "6dcf3689e452735f620b45d48f579ed38cd94cbb27396f4b2701d7f21fd2a46d"
     }
   ],
   "applied_only": [

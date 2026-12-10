@@ -30,5 +30,22 @@
     "existing_functions_preserved": true,
     "rfq_application_activated": false
   },
-  "hosted_acceptance": "pending"
+  "hosted_acceptance": {
+    "status": "passed",
+    "initial_hosted_admin_checklist_history_timeline_ics": true,
+    "initial_responsive_presentations": 9,
+    "post_registration_workflow": 48559168470,
+    "dated_task_completion": {
+      "act02_migration": "20261210142219",
+      "uat_lead": "LD-2026-0001",
+      "start": "2026-12-11",
+      "due": "2026-12-14",
+      "gantt_bar": true,
+      "calendar": true,
+      "ics_export": true,
+      "team_workload": true,
+      "timeline_responsive_presentations": 3
+    },
+    "closure": "functional acceptance complete; ACT-02 registration qualification pending"
+  }
 }
