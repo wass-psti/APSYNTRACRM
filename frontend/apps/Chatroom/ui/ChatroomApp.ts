@@ -570,6 +570,12 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const directoryRead = useRef(0);
   const messageListRef = useRef<HTMLDivElement | null>(null);
   const shouldScrollToBottomRef = useRef(true);
+  const initialConversationHandled = useRef(false);
+  const initialConversationId = useMemo(() => {
+    const query = window.location.hash.split("?")[1] || "";
+    const value = new URLSearchParams(query).get("conversationId");
+    return value && /^[0-9a-f-]{36}$/i.test(value) ? value : null;
+  }, []);
 
   const changeThread = useCallback(
     (id: string | null) => {
@@ -721,6 +727,21 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     void refreshDirectory(true);
     void refreshConversations(true);
   }, [hasRuntime, refreshDirectory, refreshConversations]);
+
+  useEffect(() => {
+    if (
+      !initialConversationId ||
+      initialConversationHandled.current ||
+      !conversations.some((row) => row.id === initialConversationId)
+    ) {
+      return;
+    }
+
+    initialConversationHandled.current = true;
+    setSection("chats");
+    changeThread(initialConversationId);
+    setMobilePanel("conversation");
+  }, [initialConversationId, conversations, changeThread]);
 
   useEffect(() => {
     if (!realtime || !userId || !workspaceId) {
