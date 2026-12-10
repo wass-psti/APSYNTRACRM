@@ -224,7 +224,7 @@ let page;
 async function mountScreen(screen) {
   const ready = await page.evaluate(async ({ nextScreen, nextUserId }) => {
     const mounted = window.mountFuelTrackReactHost(
-      document.querySelector("#mount"),
+      document.querySelector("#fueltrack-react-host"),
       {
         auth: { isSignedIn: true, userId: nextUserId },
         userId: nextUserId,
