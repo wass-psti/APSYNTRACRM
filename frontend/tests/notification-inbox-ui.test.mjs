@@ -109,6 +109,7 @@ test("existing CRM shell publishes notification refresh, open and mark-read even
   assert.match(shell, /apsyntra:notifications:update/);
   assert.match(shell, /apsyntra:notifications:open/);
   assert.match(shell, /apsyntra:notifications:mark-read/);
+  assert.match(shell, /apsyntra:notifications:error/);
   assert.match(shell, /data-aps-monday-filter="unread"/);
   assert.match(shell, /data-aps-monday-filter="action"/);
   assert.match(shell, /tt-notify-badge/);
