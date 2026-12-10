@@ -30,7 +30,7 @@ for attempt in $(seq 1 60); do
  sleep 1
 done
 test "$ready" = true
-for file in supabase/tests/project-leads/fixture.sql supabase/migration-candidates/project-leads-foundation.sql supabase/migration-candidates/project-leads-signed-registry.sql supabase/migration-candidates/project-leads-client-detail-projection.sql supabase/migration-candidates/project-leads-client-document-gateway.sql supabase/tests/project-leads/document-fixture.sql; do
+for file in supabase/tests/project-leads/fixture.sql supabase/migration-candidates/project-leads-foundation.sql supabase/migration-candidates/project-leads-signed-registry.sql supabase/migration-candidates/project-leads-client-detail-projection.sql supabase/migration-candidates/project-leads-client-document-gateway.sql supabase/migration-candidates/project-leads-rfq-documents.sql supabase/tests/project-leads/document-fixture.sql; do
  docker exec -i "$DB" psql -X -q -U postgres -v ON_ERROR_STOP=1 < "$ROOT/$file"
 done
 docker exec "$DB" psql -X -q -U postgres -v ON_ERROR_STOP=1 -c "alter role postgres in database postgres set search_path = auth, public;"

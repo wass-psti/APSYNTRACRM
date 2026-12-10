@@ -36,7 +36,8 @@ function clientId(value) {
 // The database object MUST be bound to an independently verified existing CRM session.
 // It is supplied only by a trusted server, never constructed from a request actor header.
 // There is deliberately no production listener or client-side commit endpoint in this candidate.
-export function createClientDocumentGateway({ database, scanner, storage, extractText, reconcile, journal = null }) {
+export function createClientDocumentGateway({ database, scanner, storage, extractText, reconcile, journal = null, ownerType = "library_client" }) {
+  if (!["library_client","rfq"].includes(ownerType)) throw new TypeError("Invalid document owner type.");
   if (!journal && typeof reconcile !== "function") throw new TypeError("A private reconciliation sink is required.");
   async function report(key, reason) {
     if (journal) await journal.report({ key, reason });
@@ -52,7 +53,7 @@ export function createClientDocumentGateway({ database, scanner, storage, extrac
   return {
     async upload(owner, category, expectedVersion, file) {
       const id = clientId(owner);
-      if (!categories.includes(category) || !Number.isInteger(expectedVersion) ||
+      if (!categories.includes(category) || (ownerType==="rfq"&&category!=="QUOTATION") || !Number.isInteger(expectedVersion) ||
           expectedVersion < 0 || expectedVersion >= 2147483647) {
         throw new BadRequestException("Invalid category or document version.");
       }
@@ -60,7 +61,7 @@ export function createClientDocumentGateway({ database, scanner, storage, extrac
       await database.scope(id, true);
       await scanner.scan(document.bytes);
       const extracted = await extractText(document.bytes, document.mimeType);
-      const key = "library_client/" + id + "/" + randomUUID();
+      const key = ownerType + "/" + id + "/" + randomUUID();
       if (journal) await journal.begin(key);
       try { await storage.put(key, document.bytes, document.mimeType); }
       catch (error) {

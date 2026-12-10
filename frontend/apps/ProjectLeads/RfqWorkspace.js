@@ -1,7 +1,12 @@
-import {createElement as h,useEffect,useRef,useState} from "react";
+import {createElement as h,useEffect,useMemo,useRef,useState} from "react";
 import {RfqReplyEditor,RfqReplyAction,RfqReplyHistory} from "./RfqReplyEditor.js";
 import {RfqImportPreview} from "./RfqImportPreview.js";
 import {RfqRequestDocument} from "./RfqRequestDocument.js";
+import {ClientDocumentLibrary} from "./ClientDocumentLibrary.js";
+export function RfqQuotationDocuments({transport,record}){
+ const scoped=useMemo(()=>transport?.forRfq(record.version),[transport,record.version]);
+ return scoped?h(ClientDocumentLibrary,{key:record.id+":"+record.version,transport:scoped,clientId:record.id,actor:{role:"sales_estimator"},reload:record.version,rfq:true}):h("p",null,"Supplier quotation document integration pending.");
+}
 
 const button=(label,click,disabled=false)=>h("button",{type:"button",onClick:click,disabled},label);
 const display=value=>value??"—";
@@ -105,6 +110,7 @@ function RfqDetail({record,repository,busy,onEdit,onReply,onPreview,onDocument,o
   h("h4",null,"Supplier quotation"),
   h(Table,{name:"Supplier quotation lines",columns:["Description","Quoted unit price","Currency","Lead time (days)","Supplier note","Revision"],rows:record.lines.map(line=>({id:line.id,cells:[line.description,line.quotedPrice,line.quotedCurrencyCode,line.quotedLeadTimeDays,line.supplierNote,line.version]}))}),
   h(RfqReplyHistory,{record}),
+  h(RfqQuotationDocuments,{transport:repository.documents,record}),
   h("h4",null,"Lifecycle history"),
   h(Table,{name:"RFQ history",columns:["Event","Date"],rows:record.history.map(event=>({id:event.id,cells:[({"rfq.draft.saved":"Draft saved","rfq.sent.manual":"Manually issued","rfq.cancelled":"Cancelled","rfq.reply.saved":"Supplier reply saved"})[event.action]??event.action,event.createdAt]}))}),
   h("div",{className:"pl-controls"},

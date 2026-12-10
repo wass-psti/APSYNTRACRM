@@ -30,10 +30,14 @@ export function createDocumentRequestHandler({verifySession,databaseFor,scanner,
    if(request.method!=="POST")return json({message:"Method not allowed"},405);
    const claims=await verifySession(request.headers.get("authorization"));
    const params=new URL(request.url).searchParams;
-   const workspace=params.get("workspace"),client=params.get("client"),operation=params.get("operation");
+   const workspace=params.get("workspace"),rfq=params.get("rfq"),legacyClient=params.get("client"),operation=params.get("operation");
+   if(rfq!==null&&legacyClient!==null)fail("Ambiguous document owner");
+   const ownerType=rfq!==null?"rfq":"library_client",client=rfq??legacyClient;
+   const revision=params.get("rfqRevision");
+   if(ownerType==="rfq"&&operation==="upload"&&(!/^[1-9]\\d{0,9}$/.test(revision??"")||Number(revision)>2147483647))fail("Invalid RFQ revision");
    if(!uuid.test(workspace??"")||!uuid.test(client??""))fail("Invalid document scope");
-   const database=databaseFor(claims,workspace);
-   const gateway=createClientDocumentGateway({database,scanner,storage,extractText,reconcile,journal});
+   const database=databaseFor(claims,workspace,{ownerType,revision:revision===null?null:Number(revision)});
+   const gateway=createClientDocumentGateway({database,scanner,storage,extractText,reconcile,journal,ownerType});
    let result;
    if(operation==="upload"){
     const expected=params.get("expectedVersion"),filename=params.get("filename"),category=params.get("category");
@@ -50,7 +54,7 @@ export function createDocumentRequestHandler({verifySession,databaseFor,scanner,
     if(operation==="search")result=await gateway.search(client,body.query??"",body.limit??25,body.cursor??null);
     else {
      const link=await gateway.download(client,body.attachmentId,body.preview??false);
-     result={contract:"project-leads-client-document-link-v1",workspaceId:workspace,clientId:client,crmUserId:claims.sub,attachmentId:body.attachmentId,preview:body.preview??false,...link};
+     result={contract:ownerType==="rfq"?"project-leads-rfq-document-link-v1":"project-leads-client-document-link-v1",workspaceId:workspace,[ownerType==="rfq"?"rfqId":"clientId"]:client,crmUserId:claims.sub,attachmentId:body.attachmentId,preview:body.preview??false,...link};
     }
    }else fail("Unknown document operation");
    return json(result);
