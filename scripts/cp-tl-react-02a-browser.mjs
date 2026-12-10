@@ -1,0 +1,381 @@
+import assert from "node:assert/strict";
+import { createServer } from "vite";
+import { chromium } from "playwright";
+import { fileURLToPath } from "node:url";
+
+const configFile = fileURLToPath(new URL("../vite.config.js", import.meta.url));
+const server = await createServer({
+  configFile,
+  logLevel: "error",
+  server: {
+    host: "127.0.0.1",
+    port: 0,
+    strictPort: false
+  }
+});
+
+let browser;
+try {
+  await server.listen();
+  const address = server.httpServer.address();
+  assert.ok(address && typeof address === "object" && address.port > 0);
+
+  const launchOptions = {
+    headless: true,
+    args: ["--no-sandbox", "--disable-dev-shm-usage"]
+  };
+  if (process.env.CHROME_BIN) {
+    launchOptions.executablePath = process.env.CHROME_BIN;
+  }
+
+  browser = await chromium.launch(launchOptions);
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 1000 }
+  });
+  const errors = [];
+
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("console", message => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+
+  const url = "http://127.0.0.1:" + address.port +
+    "/frontend/tests/fixtures/tradelink-react-host.html";
+  await page.route("**/favicon.ico", route =>
+    route.fulfill({ status: 204, body: "" })
+  );
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.__tlReady !== null);
+  assert.equal(await page.evaluate(() => window.__tlReady), true,
+    await page.evaluate(() => window.__tlError || "React host did not become ready."));
+
+  const initial = await page.evaluate(() => {
+    const root = document.querySelector("[data-tl-react-root]");
+    const editor = document.querySelector('[data-tl-react-component="document-editor"]');
+    const form = document.querySelector("[data-tl-react-form]");
+    const input = document.querySelector("#customer-name");
+    return {
+      renderer: root?.dataset.tlRenderer,
+      rootReady: root?.dataset.tlReactRoot,
+      editorType: editor?.dataset.tlDocumentType,
+      formReady: form?.dataset.tlReactForm,
+      columns: getComputedStyle(form).gridTemplateColumns,
+      inputValue: input?.value,
+      textareas: Array.from(document.querySelectorAll("textarea[name]")).map(element => ({
+        name: element.name,
+        tag: element.tagName,
+        value: element.value
+      })),
+      scriptCount: document.querySelectorAll("script[data-test-injected]").length,
+      unsafeHandler: document.querySelector('[data-action="tradelink-draft-submit"]')
+        ?.getAttribute("onclick") ?? null,
+      unsafeExecuted: window.__tlUnsafe
+    };
+  });
+
+  assert.equal(initial.renderer, "react");
+  assert.equal(initial.rootReady, "true");
+  assert.equal(initial.editorType, "quotation");
+  assert.equal(initial.formReady, "true");
+  assert.equal(initial.inputValue, "Client A");
+  assert.deepEqual(initial.textareas, [
+    { name: "customerAddress", tag: "TEXTAREA", value: "Test address" },
+    { name: "lineDescription", tag: "TEXTAREA", value: "Test item" },
+    { name: "remarks", tag: "TEXTAREA", value: "Test note" },
+    { name: "terms", tag: "TEXTAREA", value: "Test terms" }
+  ], "All existing multiline fields must remain editable textarea controls.");
+  assert.equal(initial.scriptCount, 0);
+  assert.equal(initial.unsafeHandler, null);
+  assert.equal(initial.unsafeExecuted, false);
+  assert.equal(initial.columns.trim().split(/\s+/).length, 2,
+    "Desktop editor must use a two-column React layout.");
+
+  await page.evaluate(() => {
+    const input = document.querySelector("#customer-name");
+    input.focus();
+    input.value = "Locally edited client";
+    input.setSelectionRange(3, 11);
+    const description = document.querySelector('textarea[name="lineDescription"]');
+    document.querySelector('textarea[name="customerAddress"]').value = "Locally edited address";
+    description.value = "Locally edited item";
+    document.querySelector('textarea[name="remarks"]').value = "Locally edited notes";
+    document.querySelector('textarea[name="terms"]').value = "Locally edited terms";
+    window.__tlTextareaBeforeUpdate = description;
+    window.__tlLineItemBeforeUpdate = document.querySelector("[data-tradelink-line-item]");
+    document.querySelector("#tl-section-terms").open = true;
+    window.__tlInputBeforeUpdate = input;
+  });
+
+  const updatedMarkup = await page.evaluate(() =>
+    window.__tlBuildMarkup({ status: "Updated preview" })
+  );
+  await page.evaluate(async html => {
+    window.__tlLastUpdate = await window.__tlSync({
+      container: document.querySelector("#tradelink-react-host"),
+      html,
+      screen: "drafts:document-1:1",
+      userId: "test-user",
+      workspaceId: "test-workspace"
+    });
+  }, updatedMarkup);
+
+  const updated = await page.evaluate(() => {
+    const input = document.querySelector("#customer-name");
+    return {
+      ready: window.__tlLastUpdate,
+      sameInput: input === window.__tlInputBeforeUpdate,
+      value: input?.value,
+      focused: document.activeElement === input,
+      selectionStart: input?.selectionStart,
+      selectionEnd: input?.selectionEnd,
+      termsOpen: document.querySelector("#tl-section-terms")?.open,
+      status: document.querySelector("[data-tradelink-draft-preview-status]")?.textContent,
+      sameTextarea: document.querySelector('textarea[name="lineDescription"]') === window.__tlTextareaBeforeUpdate,
+      addressValue: document.querySelector('textarea[name="customerAddress"]')?.value,
+      descriptionValue: document.querySelector('textarea[name="lineDescription"]')?.value,
+      remarksValue: document.querySelector('textarea[name="remarks"]')?.value,
+      termsValue: document.querySelector('textarea[name="terms"]')?.value,
+      sameLineItem: document.querySelector("[data-tradelink-line-item]") === window.__tlLineItemBeforeUpdate
+    };
+  });
+
+  assert.equal(updated.ready, true);
+  assert.equal(updated.sameInput, true, "React must reconcile the existing input node.");
+  assert.equal(updated.value, "Locally edited client");
+  assert.equal(updated.sameTextarea, true, "React must reconcile the existing multiline control.");
+  assert.equal(updated.addressValue, "Locally edited address");
+  assert.equal(updated.descriptionValue, "Locally edited item");
+  assert.equal(updated.remarksValue, "Locally edited notes");
+  assert.equal(updated.termsValue, "Locally edited terms");
+  assert.equal(updated.sameLineItem, true, "React must preserve the existing line-item DOM identity.");
+  assert.equal(updated.focused, true);
+  assert.equal(updated.selectionStart, 3);
+  assert.equal(updated.selectionEnd, 11);
+  assert.equal(updated.termsOpen, true);
+  assert.equal(updated.status, "Updated preview");
+
+  await page.evaluate(() => {
+    const description = document.querySelector('textarea[name="lineDescription"]');
+    description.focus();
+    description.setSelectionRange(2, 9);
+    window.__tlFocusedTextareaBeforeUpdate = description;
+  });
+  const secondMarkup = await page.evaluate(() =>
+    window.__tlBuildMarkup({ status: "Second preview" })
+  );
+  await page.evaluate(async html => {
+    window.__tlSecondUpdate = await window.__tlSync({
+      container: document.querySelector("#tradelink-react-host"),
+      html,
+      screen: "drafts:document-1:1",
+      userId: "test-user",
+      workspaceId: "test-workspace"
+    });
+  }, secondMarkup);
+  const textareaFocus = await page.evaluate(() => {
+    const description = document.querySelector('textarea[name="lineDescription"]');
+    return {
+      ready: window.__tlSecondUpdate,
+      sameNode: description === window.__tlFocusedTextareaBeforeUpdate,
+      focused: document.activeElement === description,
+      selectionStart: description?.selectionStart,
+      selectionEnd: description?.selectionEnd,
+      value: description?.value
+    };
+  });
+  assert.equal(textareaFocus.ready, true);
+  assert.equal(textareaFocus.sameNode, true);
+  assert.equal(textareaFocus.focused, true);
+  assert.equal(textareaFocus.selectionStart, 2);
+  assert.equal(textareaFocus.selectionEnd, 9);
+  assert.equal(textareaFocus.value, "Locally edited item");
+
+  const resetMarkup = await page.evaluate(() =>
+    window.__tlBuildMarkup({
+      clientName: "Reset client",
+      customerAddress: "Reset address",
+      lineDescription: "Reset item",
+      remarks: "Reset note",
+      terms: "Reset terms",
+      status: "Reset preview"
+    })
+  );
+  await page.evaluate(async html => {
+    window.__tlLastUpdate = await window.__tlSync({
+      container: document.querySelector("#tradelink-react-host"),
+      html,
+      screen: "drafts:document-1:1",
+      userId: "test-user",
+      workspaceId: "test-workspace"
+    });
+  }, resetMarkup);
+  assert.equal(await page.locator("#customer-name").inputValue(), "Reset client",
+    "Intentional form resets must apply new React default values.");
+  assert.equal(await page.locator('textarea[name="customerAddress"]').inputValue(), "Reset address");
+  assert.equal(await page.locator('textarea[name="lineDescription"]').inputValue(), "Reset item");
+  assert.equal(await page.locator('textarea[name="remarks"]').inputValue(), "Reset note");
+  assert.equal(await page.locator('textarea[name="terms"]').inputValue(), "Reset terms");
+
+  await page.locator('[data-action="tradelink-draft-submit"]').click();
+  assert.equal(await page.evaluate(() => window.__tlActionCount), 1,
+    "Existing delegated actions must continue to receive React-rendered events.");
+  assert.equal(await page.evaluate(() => window.__tlUnsafe), false,
+    "Inline event handlers and injected scripts must not execute.");
+
+  const documentTypes = ["esi", "packing", "delivery", "payment", "quotation", "po"];
+  for (const type of documentTypes) {
+    await page.evaluate(async documentType => {
+      await window.__tlSync({
+        container: document.querySelector("#tradelink-react-host"),
+        html: window.__tlBuildMarkup({ documentType, clientName: documentType }),
+        screen: "drafts:" + documentType,
+        userId: "test-user",
+        workspaceId: "test-workspace"
+      });
+    }, type);
+    const renderedType = await page.locator(
+      '[data-tl-react-component="document-editor"]'
+    ).getAttribute("data-tl-document-type");
+    assert.equal(renderedType, type);
+    assert.equal(await page.locator("#customer-name").inputValue(), type,
+      "Switching document modules must not carry unsaved fields into the next editor.");
+    assert.equal(await page.locator('textarea[name="lineDescription"]').inputValue(), "Test item",
+      "Every document type must retain its editable multiline item description.");
+    assert.equal(await page.locator('textarea[name="customerAddress"]').count(),
+      type === "quotation" ? 1 : 0,
+      "The quotation-only client address field must follow the existing document contract.");
+  }
+
+  await page.evaluate(() => {
+    window.__tlInputBeforeRevisionChange = document.querySelector("#customer-name");
+  });
+  await page.evaluate(async () => {
+    await window.__tlSync({
+      container: document.querySelector("#tradelink-react-host"),
+      html: window.__tlBuildMarkup({ documentType: "quotation", clientName: "Revision two" }),
+      screen: "drafts:document-1:2",
+      userId: "test-user",
+      workspaceId: "test-workspace"
+    });
+  });
+  const revisionRemounted = await page.evaluate(() =>
+    document.querySelector("#customer-name") !== window.__tlInputBeforeRevisionChange
+  );
+  assert.equal(revisionRemounted, true,
+    "Changing the selected document revision must reinitialize the editor.");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileLayout = await page.locator("[data-tl-react-form]")
+    .evaluate(form => {
+      const offenders = Array.from(document.querySelectorAll("body *"))
+        .map(element => {
+          const rect = element.getBoundingClientRect();
+          const style = getComputedStyle(element);
+          return {
+            tag: element.tagName,
+            id: element.id,
+            className: typeof element.className === "string" ? element.className : "",
+            left: Math.round(rect.left),
+            right: Math.round(rect.right),
+            width: Math.round(rect.width),
+            scrollWidth: element.scrollWidth,
+            clientWidth: element.clientWidth,
+            overflowX: style.overflowX
+          };
+        })
+        .filter(element =>
+          element.right > window.innerWidth + 1 || element.left < -1
+        )
+        .sort((left, right) => right.right - left.right)
+        .slice(0, 15);
+      return {
+        columns: getComputedStyle(form).gridTemplateColumns,
+        viewportWidth: window.innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        offenders
+      };
+    });
+  console.log("TradeLink mobile layout:", JSON.stringify(mobileLayout));
+  assert.equal(mobileLayout.columns.trim().split(/\s+/).length, 1,
+    "Mobile editor must collapse to one column.");
+  assert.ok(mobileLayout.documentWidth <= mobileLayout.viewportWidth,
+    "Mobile editor must not introduce horizontal page overflow.");
+
+  await page.evaluate(() => {
+    window.__tlInputBeforeUserChange = document.querySelector("#customer-name");
+  });
+  await page.evaluate(async () => {
+    await window.__tlSync({
+      container: document.querySelector("#tradelink-react-host"),
+      html: window.__tlBuildMarkup({ clientName: "Second account" }),
+      screen: "drafts:quotation",
+      userId: "second-user",
+      workspaceId: "test-workspace"
+    });
+  });
+  const userRemounted = await page.evaluate(() =>
+    document.querySelector("#customer-name") !== window.__tlInputBeforeUserChange
+  );
+  assert.equal(userRemounted, true,
+    "A changed signed identity must remount the React tree and discard stale form state.");
+  assert.equal(await page.locator("#customer-name").inputValue(), "Second account");
+
+  await page.evaluate(() => {
+    window.__tlInputBeforeWorkspaceChange = document.querySelector("#customer-name");
+  });
+  await page.evaluate(async () => {
+    await window.__tlSync({
+      container: document.querySelector("#tradelink-react-host"),
+      html: window.__tlBuildMarkup({ clientName: "Second workspace" }),
+      screen: "drafts:quotation",
+      userId: "second-user",
+      workspaceId: "second-workspace"
+    });
+  });
+  const workspaceRemounted = await page.evaluate(() =>
+    document.querySelector("#customer-name") !== window.__tlInputBeforeWorkspaceChange
+  );
+  assert.equal(workspaceRemounted, true,
+    "A changed workspace must dispose the previous React root and form state.");
+  assert.equal(await page.locator("#customer-name").inputValue(), "Second workspace");
+
+  await page.locator("#customer-name").evaluate(input => {
+    input.value = "Delegated event";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await page.locator("form[data-tradelink-draft-form]").evaluate(form => {
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  const lineItem = page.locator("[data-tradelink-line-item]");
+  await lineItem.dispatchEvent("dragstart", { bubbles: true, cancelable: true });
+  await lineItem.dispatchEvent("dragover", { bubbles: true, cancelable: true });
+  await lineItem.dispatchEvent("drop", { bubbles: true, cancelable: true });
+  const delegatedEvents = await page.evaluate(() => ({ ...window.__tlDelegatedEvents }));
+  for (const eventType of ["input", "change", "submit", "dragstart", "dragover", "drop"]) {
+    assert.ok(delegatedEvents[eventType] > 0,
+      "React-rendered elements must bubble the existing " + eventType + " event.");
+  }
+
+  assert.deepEqual(errors, [], "React browser acceptance must not emit runtime errors.");
+  console.log(JSON.stringify({
+    status: "PASS",
+    desktopColumns: 2,
+    mobileColumns: 1,
+    documentTypes,
+    persistentRoot: true,
+    preservesFocusAndFormValues: true,
+    delegatedActions: true,
+    unsafeMarkupRemoved: true,
+    identityRemount: userRemounted,
+    workspaceRemount: workspaceRemounted,
+    revisionRemount: revisionRemounted,
+    textareaPreservation: true,
+    textareaFocusSelection: true,
+    lineItemIdentity: true,
+    delegatedEvents
+  }));
+} finally {
+  await browser?.close();
+  await server.close();
+}

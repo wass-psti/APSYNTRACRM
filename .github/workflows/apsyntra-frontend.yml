@@ -170,6 +170,13 @@ on:
       - "sql/cp-role-configuration-bootstrap.sql"
       - "docs/CP-ROLE-CONFIGURATION.md"
       - ".github/workflows/apsyntra-frontend.yml"
+      - "frontend/tradelink-react-host.js"
+      - "frontend/apps/TradeLink/ui/**"
+      - "frontend/tests/tradelink-react-02a.test.mjs"
+      - "frontend/tests/fixtures/tradelink-react-host.html"
+      - "scripts/build-tradelink-react-host.mjs"
+      - "scripts/cp-tl-react-02a-browser.mjs"
+      - "docs/CP-TL-REACT-02A.md"
   workflow_dispatch:
 jobs:
   frontend:
@@ -340,6 +347,19 @@ jobs:
         run: node --test frontend/tests/fueltrack-react-host.test.mjs frontend/tests/fueltrack-v3-application.test.mjs
       - name: Verify shared CRM React adapter behavior
         run: npm run test:react-platform
+      - name: Verify TradeLink React workspace and browser reconciliation
+        run: |
+          node --check frontend/tradelink-react-host.js
+          node --check frontend/apps/TradeLink/ui/TradeLinkApp.js
+          node --check frontend/apps/TradeLink/ui/mount.js
+          node --check scripts/build-tradelink-react-host.mjs
+          node --check scripts/cp-tl-react-02a-browser.mjs
+          node --check frontend/tests/tradelink-react-02a.test.mjs
+          node --test frontend/tests/tradelink-react-02a.test.mjs
+          npx eslint frontend/tradelink-react-host.js frontend/apps/TradeLink/ui/TradeLinkApp.js frontend/apps/TradeLink/ui/mount.js scripts/build-tradelink-react-host.mjs scripts/cp-tl-react-02a-browser.mjs frontend/tests/tradelink-react-02a.test.mjs
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/cp-tl-react-02a-browser.mjs
       - name: Verify Chatroom native shell, messaging and media contracts
         run: |
           npm run test:chatroom
