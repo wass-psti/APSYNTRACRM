@@ -269,8 +269,7 @@ export function FuelTrackNewRequest({
           <p className="ft3-new-boundary" role="status">{model.message}</p>
         ) : null}
 
-        {kind === "vehicle" ? (
-          <div className="ft3-new-vehicle">
+        <div className="ft3-new-vehicle">
             <FieldSection number={1} title="Vehicle Details">
               <OptionSelect
                 id="ft3-plate"
@@ -324,8 +323,8 @@ export function FuelTrackNewRequest({
               <ReceiptInformation receiptHref={model.receiptHref} />
             </FieldSection>
           </div>
-        ) : (
-          <div className="ft3-new-container">
+
+        <div className="ft3-new-container">
             <FieldSection number={1} title="Container Details">
               <OptionSelect
                 id="ft3-quantity"
@@ -360,7 +359,6 @@ export function FuelTrackNewRequest({
               <ReceiptInformation receiptHref={model.receiptHref} />
             </FieldSection>
           </div>
-        )}
 
         <NextSteps />
 
