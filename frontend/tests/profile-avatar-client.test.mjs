@@ -92,3 +92,24 @@ test('ambiguous avatar reference responses preserve the uploaded object',async()
  assert.equal(calls.length,1);
  assert.equal(calls[0].options.method,'POST');
 });
+
+test('concurrent signed URL requests for one immutable avatar share one Storage request',async()=>{
+ const {client,calls}=harness();
+ let resolveResponse;
+ client.fetchImpl=async(url,options)=>{
+  calls.push({url,options});
+  return new Promise(resolve=>{resolveResponse=()=>resolve(response({
+   signedURL:'/object/sign/account-avatars/'+OLD+'?token=shared'
+  }));});
+ };
+ const first=client.signedUrl(OLD,U);
+ const second=client.signedUrl(OLD,U);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(calls.length,1);
+ resolveResponse();
+ const [firstUrl,secondUrl]=await Promise.all([first,second]);
+ assert.equal(firstUrl,secondUrl);
+ assert.equal(calls.length,1);
+ assert.equal(await client.signedUrl(OLD,U),firstUrl);
+ assert.equal(calls.length,1);
+});

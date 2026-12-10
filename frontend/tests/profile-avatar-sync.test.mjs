@@ -116,3 +116,26 @@ test('avatar context is never merged across authenticated identities',()=>{
  const foreign={user_id:'33333333-3333-4333-8333-333333333333',profile:{avatar_path:null,updated_at:'2026-11-09T03:16:55.000Z'}};
  assert.equal(mergeProfileAvatarContext(previous,foreign),foreign);
 });
+
+test('repeated renders reuse in-flight and successfully loaded avatar hydration',async()=>{
+ const {img}=fakeAvatar();
+ let resolveSigned;
+ const calls=[];
+ const client={signedUrl:(path,userId)=>{
+  calls.push({path,userId});
+  return new Promise(resolve=>{resolveSigned=resolve;});
+ }};
+ const host=containerFor(img);
+ const first=mountAvatarImages(host,client,PATH,USER);
+ const second=await mountAvatarImages(host,client,PATH,USER);
+ assert.deepEqual(second,{attempted:0,loaded:0,failed:0,stale:0});
+ assert.equal(calls.length,1);
+ resolveSigned('https://storage.example/signed.webp');
+ await first;
+ await new Promise(resolve=>setImmediate(resolve));
+ const third=await mountAvatarImages(host,client,PATH,USER);
+ assert.deepEqual(third,{attempted:0,loaded:0,failed:0,stale:0});
+ assert.equal(calls.length,1);
+ assert.equal(img.src,'https://storage.example/signed.webp');
+ assert.equal(img.hidden,false);
+});

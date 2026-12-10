@@ -26,6 +26,7 @@ export class ProfileAvatarClient{
   if(typeof fetchImpl!=='function')throw new TypeError('Fetch is unavailable.');
   this.auth=auth;this.fetchImpl=fetchImpl;this.baseUrl=baseUrl.replace(/\/$/,'');this.apiKey=apiKey;this.clock=clock;
   this.signedUrlCache=new Map();
+  this.signedUrlInFlight=new Map();
  }
  async request(path,{method='GET',body,contentType='application/json',retry=true}={}){
   const execute=async token=>{
@@ -124,22 +125,32 @@ export class ProfileAvatarClient{
   const safe=checkedPath(path,userId);
   const cached=this.signedUrlCache.get(safe);
   if(cached&&cached.expiresAt>this.clock()+60000)return cached.url;
-  const encoded=safe.split('/').map(encodeURIComponent).join('/');
-  const data=await this.request('/storage/v1/object/sign/'+BUCKET+'/'+encoded,{
-   method:'POST',body:JSON.stringify({expiresIn:3600})
-  });
-  const signed=data?.signedURL||data?.signedUrl;
-  if(typeof signed!=='string'||!signed)throw new Error('Profile picture URL was not returned.');
-  const base=new URL(this.baseUrl);
-  let url=new URL(signed,this.baseUrl);
-  if(url.origin!==base.origin)
-   throw new Error('Profile picture URL failed origin validation.');
-  if(url.pathname.startsWith('/object/sign/')){
-   url=new URL('/storage/v1'+url.pathname+url.search,base);
+  const pending=this.signedUrlInFlight.get(safe);
+  if(pending)return pending;
+  const request=(async()=>{
+   const encoded=safe.split('/').map(encodeURIComponent).join('/');
+   const data=await this.request('/storage/v1/object/sign/'+BUCKET+'/'+encoded,{
+    method:'POST',body:JSON.stringify({expiresIn:3600})
+   });
+   const signed=data?.signedURL||data?.signedUrl;
+   if(typeof signed!=='string'||!signed)throw new Error('Profile picture URL was not returned.');
+   const base=new URL(this.baseUrl);
+   let url=new URL(signed,this.baseUrl);
+   if(url.origin!==base.origin)
+    throw new Error('Profile picture URL failed origin validation.');
+   if(url.pathname.startsWith('/object/sign/')){
+    url=new URL('/storage/v1'+url.pathname+url.search,base);
+   }
+   if(!url.pathname.startsWith('/storage/v1/object/sign/'))
+    throw new Error('Profile picture URL failed path validation.');
+   this.signedUrlCache.set(safe,{url:url.href,expiresAt:this.clock()+3500000});
+   return url.href;
+  })();
+  this.signedUrlInFlight.set(safe,request);
+  try{
+   return await request;
+  }finally{
+   if(this.signedUrlInFlight.get(safe)===request)this.signedUrlInFlight.delete(safe);
   }
-  if(!url.pathname.startsWith('/storage/v1/object/sign/'))
-   throw new Error('Profile picture URL failed path validation.');
-  this.signedUrlCache.set(safe,{url:url.href,expiresAt:this.clock()+3500000});
-  return url.href;
  }
 }
