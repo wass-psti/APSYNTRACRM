@@ -7689,7 +7689,8 @@ async function onRoute(){
   }
   if(!finishApplicationRouteRead(routeRead))return;
  }
- if(parts[0]==='fm1'&&parts[1]==='ticket'&&parts[2]){
+ const notificationTicketRoute=new URLSearchParams(hash.split('?')[1]||'').get('source')==='notification';
+ if(parts[0]==='fm1'&&parts[1]==='ticket'&&parts[2]&&!notificationTicketRoute){
   let recordId='';try{recordId=decodeURIComponent(parts[2]);}catch{}
   if(recordId&&recordId.length<=180)pendingNativeSearchSelection={applicationId:'fm1',recordId,boardId:null,
    userId:auth.userId,workspaceId:state.context?.workspace_id};
