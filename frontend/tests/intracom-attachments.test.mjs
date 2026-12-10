@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createIntracomAttachmentClient, INTRACOM_ATTACHMENT_BUCKET, INTRACOM_ATTACHMENT_MAX_BYTES, isPreviewableAttachment, validateAttachmentFile } from "../apps/Intracom/attachments.js";
 import { WORK_MANAGEMENT_WORKSPACE_ID as workspaceId } from "../workspace-identity.js";
 
@@ -182,4 +183,17 @@ test("stops transfers when the signed CRM account changes", async () => {
     /CRM session changed/,
   );
   assert.equal(fixture.calls.length, 0);
+});
+
+
+test("the native portal mounts the real attachment panel and registers uploads through its signed repository", () => {
+  const source = readFileSync(
+    new URL("../apps/Intracom/ui/NativePortal.js", import.meta.url),
+    "utf8",
+  );
+  assert.match(source, /import \{ AttachmentPanel \} from "\.\/AttachmentPanel\.js"/);
+  assert.match(source, /createIntracomAttachmentClient/);
+  assert.match(source, /attachmentClient\.upload/);
+  assert.match(source, /mutate\("attach", record, commandThread/);
+  assert.match(source, /canUpload: can\("attach"\)/);
 });

@@ -235,7 +235,11 @@ async function main() {
     const firstCommand = await page.evaluate(() => window.__lastAttachmentCommand);
     const replay = await repo.submit(firstCommand);
     assert.equal(replay.replayed, true, "Attachment command receipt must be idempotent");
-    assert.equal((await repo.loadThread(threadId)).attachments.length, 1);
+    const firstStored = await repo.loadThread(threadId);
+    assert.equal(firstStored.attachments.length, 1);
+    assert.equal(firstStored.attachments[0].contentType, "application/pdf");
+    assert.equal(firstStored.attachments[0].sizeBytes, pdfBytes.byteLength);
+    assert.match(firstStored.attachments[0].sha256, /^[0-9a-f]{64}$/);
 
     await page.locator('input[aria-label="Choose attachment"]').setInputFiles({
       name: "diagram.png",
@@ -259,11 +263,13 @@ async function main() {
       page.waitForEvent("download"),
       page.getByRole("button", { name: "Download proof.pdf" }).click(),
     ]);
+    assert.equal(pdfDownload.suggestedFilename(), "proof.pdf");
     assert.deepEqual(readFileSync(await pdfDownload.path()), pdfBytes);
     const [imageDownload] = await Promise.all([
       page.waitForEvent("download"),
       page.getByRole("button", { name: "Download diagram.png" }).click(),
     ]);
+    assert.equal(imageDownload.suggestedFilename(), "diagram.png");
     assert.deepEqual(readFileSync(await imageDownload.path()), pngBytes);
 
     await page.reload({ waitUntil: "domcontentloaded" });

@@ -158,9 +158,9 @@ jobs:
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
           CHROME_BIN="$BROWSER" bash scripts/intracom-native-gotrue.sh
   realtime-websocket:
-    name: Genuine INTRACOM private Realtime WebSocket acceptance
+    name: Genuine INTRACOM Realtime and attachment acceptance
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       SUPABASE_TELEMETRY_DISABLED: '1'
     steps:
