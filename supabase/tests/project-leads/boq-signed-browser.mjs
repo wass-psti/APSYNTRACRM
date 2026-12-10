@@ -575,6 +575,83 @@ try{
  assert.equal(quotationFingerprint(),changedFingerprint);assert.equal(previewWrites,0);
  await rfqPage.unroute("**/rpc/project_leads_rfq*write*");await rfqPage.unroute("**/rpc/project_leads_rfq_reply_v1");
  console.log("PROJECT_LEADS_RFQ_M4_IMPORT_PREVIEW_PASS");
+ // M4.4 imports reuse the actual reply transaction. Preview and explicit confirmation remain separate.
+ async function openImport(){
+  await openReplyDetail(rfqPage,admin);
+  await av.getByRole("button",{name:"Preview quotation import",exact:true}).click();
+ }
+ const confirmImport=previewForm.getByRole("checkbox",{name:"Confirm quotation import",exact:true});
+ const importButton=previewForm.getByRole("button",{name:"Import validated quotation",exact:true});
+ async function prepareImport(rows){
+  await pasted.fill(header+rows);
+  await previewForm.getByLabel("Map Supplier lead time (days)",{exact:true}).selectOption("3");
+  await previewForm.getByLabel("Map Supplier note",{exact:true}).selectOption("4");
+  await validate.click();
+  await previewForm.getByText("2 of 2 rows valid. No quotation saved.",{exact:true}).waitFor();
+ }
+ await openImport();
+ const currentImport=changedReply.data.record;
+ const [importA,importB]=currentImport.lines;
+ const validRows=importA.id+"\t99999999999999.9999\tUSD\t0\tImported A\n"+importB.id+"\t0\tPHP\t\tImported B";
+ await prepareImport(validRows);
+ assert.equal(await importButton.isDisabled(),true);
+ const beforeImport=quotationFingerprint();
+ await confirmImport.check();
+ assert.equal(quotationFingerprint(),beforeImport);
+ // Inject a failure on the second row at the database, not at the HTTP client.
+ psql("CREATE FUNCTION project_leads.fixture_import_failure() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.\"supplierNote\"='Imported B' THEN RAISE EXCEPTION 'Injected import rollback' USING ERRCODE='23514'; END IF; RETURN NEW; END $$; CREATE TRIGGER fixture_import_failure BEFORE UPDATE ON project_leads.rfq_lines FOR EACH ROW EXECUTE FUNCTION project_leads.fixture_import_failure();");
+ await importButton.click();
+ await previewForm.getByRole("alert").filter({hasText:"Injected import rollback"}).waitFor();
+ assert.equal(quotationFingerprint(),beforeImport);
+ psql("DROP TRIGGER fixture_import_failure ON project_leads.rfq_lines; DROP FUNCTION project_leads.fixture_import_failure();");
+ await prepareImport(validRows);
+ // Inactivate a currency after preview. The complete batch must be rejected before writing.
+ psql("UPDATE project_leads.currencies SET \"isActive\"=false WHERE code='USD';");
+ await confirmImport.check();await importButton.click();
+ await previewForm.getByRole("alert").filter({hasText:"validation changed"}).waitFor();
+ assert.equal(quotationFingerprint(),beforeImport);
+ psql("UPDATE project_leads.currencies SET \"isActive\"=true WHERE code='USD';");
+ await prepareImport(validRows);await confirmImport.check();
+ let commits=0;
+ await rfqPage.route("**/rpc/project_leads_rfq_reply_v1",async route=>{if(route.request().postDataJSON().p_lines?.length)commits++;await route.continue();});
+ await importButton.evaluate(el=>{el.click();el.click();});
+ await av.getByRole("region",{name:"Quotation import receipt"}).getByText(/Quotation import saved. Revision/).waitFor();
+ assert.equal(commits,1);
+ const imported=(await rpc(sales,"project_leads_rfq_v1",{p_workspace_id:workspace,p_id:replySource.id})).data.record;
+ assert.equal(imported.version,currentImport.version+1);assert.equal(imported.status,"SENT");
+ assert.equal(imported.lines.find(line=>line.id===importA.id).quotedPrice,"99999999999999.9999");
+ assert.equal(imported.lines.find(line=>line.id===importB.id).quotedPrice,"0");
+ assert.equal(imported.lines.find(line=>line.id===importB.id).quotedLeadTimeDays,null);
+ assert.equal(imported.history.filter(event=>event.action==="rfq.reply.saved").length,currentImport.history.filter(event=>event.action==="rfq.reply.saved").length+1);
+ await av.getByRole("button",{name:"View imported quotation",exact:true}).click();
+ await av.getByRole("region",{name:"Supplier quotation lines"}).getByText("Imported A",{exact:true}).waitFor();
+ await rfqPage.unroute("**/rpc/project_leads_rfq_reply_v1");
+ // A stale confirmed preview cannot rebase onto an external edit.
+ await openImport();await prepareImport(validRows);await confirmImport.check();
+ const ext=await rpc(sales,"project_leads_rfq_reply_v1",{p_workspace_id:workspace,p_lead_id:leadId,p_id:replySource.id,p_expected_version:imported.version,p_lines:[{id:importA.id,version:imported.lines.find(line=>line.id===importA.id).version,supplierNote:"External import race"}]});
+ assert.equal(ext.status,200);const afterExternal=quotationFingerprint();
+ await importButton.click();await previewForm.getByText(/RFQ has changed/).waitFor();
+ assert.equal(quotationFingerprint(),afterExternal);
+ // Lost response after actual commit must freeze import until signed readback.
+ await previewForm.getByRole("button",{name:"Reload RFQ detail",exact:true}).click();
+ await openImport();await prepareImport(validRows);await confirmImport.check();
+ let lostImports=0;
+ await rfqPage.route("**/rpc/project_leads_rfq_reply_v1",async route=>{
+  if(!route.request().postDataJSON().p_lines?.length)return route.continue();
+  const response=await route.fetch();assert.equal(response.status(),200);lostImports++;await route.abort();
+ });
+ await importButton.click();await previewForm.getByText(/Import not confirmed/).waitFor();
+ assert.equal(await importButton.count(),0);
+ await rfqPage.unroute("**/rpc/project_leads_rfq_reply_v1");
+ await previewForm.getByRole("button",{name:"Reload RFQ detail",exact:true}).click();
+ await av.getByRole("region",{name:"Supplier quotation lines"}).getByText("Imported A",{exact:true}).waitFor();
+ const afterLost=(await rpc(sales,"project_leads_rfq_v1",{p_workspace_id:workspace,p_id:replySource.id})).data.record;
+ assert.equal(lostImports,1);assert.equal(afterLost.version,ext.data.record.version+1);
+ await openReplyDetail(rfqPage,admin);
+ await av.getByRole("region",{name:"Supplier quotation lines"}).getByText("Imported A",{exact:true}).waitFor();
+ assert.equal(psql(fingerprintSql),rfqBefore);
+ console.log("PROJECT_LEADS_RFQ_M4_ATOMIC_IMPORT_PASS");
+
 
 
  assert.equal(psql(fingerprintSql),rfqBefore);

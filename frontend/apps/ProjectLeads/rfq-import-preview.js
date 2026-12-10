@@ -57,9 +57,23 @@ export function buildRfqImportPreview({record,current,currencies,text,mapping,ha
  return {version:record.version,currentVersion:current.version,stale,rows:results,validCount:results.filter(row=>!row.errors.length).length};
 }
 
-// Reads only. A future import commit must independently revalidate this preview.
+// Reads only. Import independently revalidates the complete preview before its one mutation.
 export async function previewRfqClipboard(repository,record,input){
  const masters=await repository.catalog("suppliers");
  const result=await repository.rfqs({id:record.id,leadId:record.leadId});
  return buildRfqImportPreview({record,current:result.record,currencies:masters.currencies,...input});
+}
+
+// Confirmed import uses the existing M4.1 transaction, including its authoritative version checks.
+export async function commitRfqClipboard(repository,record,input,confirmed){
+ if(!confirmed||confirmed.stale||confirmed.version!==record.version||confirmed.currentVersion!==record.version||
+  !confirmed.rows.length||confirmed.validCount!==confirmed.rows.length||confirmed.rows.some(row=>!row.patch||row.errors.length))
+  throw Object.assign(Error("Validate every quotation row before importing."),{code:"IMPORT_INVALID"});
+ const fresh=await previewRfqClipboard(repository,record,input);
+ if(fresh.stale||fresh.rows.some(row=>row.errors.some(error=>error.includes("revision changed"))))
+  throw Object.assign(Error("RFQ revision changed. Reload detail before importing."),{code:"PT409"});
+ if(fresh.validCount!==fresh.rows.length||JSON.stringify(fresh.rows.map(row=>row.patch))!==JSON.stringify(confirmed.rows.map(row=>row.patch)))
+  throw Object.assign(Error("Quotation validation changed. Validate the complete batch again."),{code:"IMPORT_INVALID"});
+ // The server checks the same header/line revisions under locks; no retry or rebasing.
+ return repository.saveRfqReply({leadId:record.leadId,id:record.id,version:record.version,lines:fresh.rows.map(row=>row.patch)});
 }
