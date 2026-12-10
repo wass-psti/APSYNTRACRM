@@ -96,7 +96,7 @@ export function fuelTrackApprovalModel({snapshot=null,boardId=null,workspaceId=n
    containerCount:r.containerCount??null,responsiblePerson:r.responsiblePerson??null
   }))) });
 }
-export function renderFuelTrackApprovals({snapshot=null,boardId=null,workspaceId=null,actionEnabled=false}={}){
+export function renderFuelTrackApprovals({snapshot=null,boardId=null,workspaceId=null,actionEnabled=false,busy=false}={}){
  const model=fuelTrackApprovalModel({snapshot,boardId,workspaceId});
  const rate=model&&model.decisionsToday>0?Math.round(model.approvedToday/model.decisionsToday*100)+'%':'—';
  return '<section class="ft3-approvals" aria-labelledby="ft3-approvals-heading">'+
@@ -124,7 +124,8 @@ export function renderFuelTrackApprovals({snapshot=null,boardId=null,workspaceId
   '<h3>Awaiting your decision</h3>'+
   '<p>'+esc(model.pendingCount)+' request'+(model.pendingCount===1?'':'s')+' waiting for an approval decision</p></div>'+
   '<span class="ft3-approval-queue-count">'+esc(model.pendingCount)+' pending</span></div>'+
-  (actionEnabled?'':'<p class="ft3-approval-readonly">Review actions are unavailable until the signed decision contract is activated.</p>')+
+  (busy?'<p class="ft3-approval-readonly" role="status">Saving decision…</p>':
+   actionEnabled?'':'<p class="ft3-approval-readonly">Review actions are unavailable until the signed decision contract is activated.</p>')+
   '<ul class="ft3-approval-cards">'+model.pending.map((r,i)=>approvalCard(r,i,actionEnabled)).join('')+'</ul>'+
   (model.pendingCount>model.pending.length?'<p class="ft3-approval-pagination-note">Additional requests require a signed paginated response.</p>':'')+'</div>'):blocked)+
  '</section>';

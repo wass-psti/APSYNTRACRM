@@ -1,5 +1,5 @@
 import type { FuelTrackApprovalModel, FuelTrackApprovalRequest } from "../types";
-type Props = { model: FuelTrackApprovalModel | null; actionEnabled: boolean };
+type Props = { model: FuelTrackApprovalModel | null; actionEnabled: boolean; busy?: boolean };
 const dateFormat = new Intl.DateTimeFormat("en-PH",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",timeZone:"Asia/Manila",hour12:true});
 const numberFormat = new Intl.NumberFormat("en-PH",{maximumFractionDigits:2});
 function Fact({label,value}:{label:string;value:string|number|null|undefined}) {
@@ -51,7 +51,7 @@ function ApprovalCard({request:r,index,actionEnabled}:{request:FuelTrackApproval
 function Metric({value,label,icon,tone}:{value:string|number;label:string;icon:string;tone:string}) {
   return <article className={"ft3-approval-metric ft3-approval-metric-"+tone}><span className="ft3-approval-metric-icon" aria-hidden="true">{icon}</span><div><small>{label}</small><strong>{value}</strong></div></article>;
 }
-export function FuelTrackApprovals({model,actionEnabled}:Props) {
+export function FuelTrackApprovals({model,actionEnabled,busy=false}:Props) {
   const rate=model&&model.decisionsToday>0?Math.round(model.approvedToday/model.decisionsToday*100)+"%":"—";
   return <section className="ft3-approvals ft3-react-section" aria-labelledby="ft3-approvals-heading">
     <header className="ft3-approvals-heading"><div className="ft3-approvals-heading-main">
@@ -75,7 +75,7 @@ export function FuelTrackApprovals({model,actionEnabled}:Props) {
     </div></div>:model.pendingCount===0?<div className="ft3-approvals-empty"><span className="ft3-approvals-empty-icon" aria-hidden="true">✓</span><span className="ft3-approval-eyebrow">QUEUE STATUS</span><h3>All clear!</h3><p>No pending requests to review. New submissions will appear here.</p></div>:
     <div className="ft3-approvals-queue" role="region" aria-label="Pending approval requests">
       <div className="ft3-approvals-queue-heading"><div><span className="ft3-approval-queue-label">REVIEW QUEUE</span><h3>Awaiting your decision</h3><p>{model.pendingCount} request{model.pendingCount===1?"":"s"} waiting for an approval decision</p></div><span className="ft3-approval-queue-count">{model.pendingCount} pending</span></div>
-      {!actionEnabled?<p className="ft3-approval-readonly">Review actions are unavailable until the existing signed decision workflow is ready.</p>:null}
+      {busy?<p className="ft3-approval-readonly" role="status">Saving decision…</p>:!actionEnabled?<p className="ft3-approval-readonly">Review actions are unavailable until the existing signed decision workflow is ready.</p>:null}
       <ul className="ft3-approval-cards">{model.pending.map((request,index)=><ApprovalCard key={request.id} request={request} index={index} actionEnabled={actionEnabled}/>)}</ul>
       {model.pendingCount>model.pending.length?<p className="ft3-approval-pagination-note">Additional requests require a signed paginated response.</p>:null}
     </div>}
