@@ -2501,6 +2501,7 @@ try {
     const badge = document.querySelector(".ic-portal__nav-count");
     return Number(badge?.textContent || 0) === expected;
   }, unreadBefore + 1);
+  console.log("INTRACOM_06A2_LIVE_NOTIFICATION_BADGE_PASS");
   await q.locator(".ic-portal__nav-item").filter({ hasText: "Notification Inbox" }).click();
   await q.getByRole("heading", { name: "Notification Inbox" }).waitFor();
   await q.getByRole("button", { name: "Unread", exact: true }).click();
