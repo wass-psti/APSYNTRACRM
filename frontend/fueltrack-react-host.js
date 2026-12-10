@@ -81,7 +81,6 @@ export function createFuelTrackReactHostSync({
   return async function syncFuelTrackReact({
     container = null,
     auth = null,
-    api = null,
     userId = "",
     workspaceId = "",
     html = "",
@@ -147,7 +146,6 @@ export function createFuelTrackReactHostSync({
 
         const mounted = module.mountFuelTrackReactHost(container, {
           auth,
-          api,
           userId,
           workspaceId,
           screen: entry.screen,
