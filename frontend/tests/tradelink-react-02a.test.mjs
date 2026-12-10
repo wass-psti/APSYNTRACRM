@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createTradeLinkReactSync } from "../tradelink-react-host.js";
+import { renderTradeLinkDraftLineItem } from "../tradelink-draft-workspace.js";
 
 function createContainer() {
   const document = {
@@ -202,4 +203,30 @@ test("TradeLink React host falls back to the existing renderer on bundle failure
   } finally {
     console.error = originalConsoleError;
   }
+});
+
+
+test("new TradeLink line items keep stable identifiers across React refreshes", () => {
+  function lineId(markup) {
+    const match = markup.match(/name="lineId" value="([^"]+)"/);
+    assert.ok(match, "Each line item must render its stable identifier.");
+    return match[1];
+  }
+
+  const first = lineId(renderTradeLinkDraftLineItem(
+    { description: "First item" }, "quotation", "PHP", 0
+  ));
+  const repeated = lineId(renderTradeLinkDraftLineItem(
+    { description: "First item" }, "quotation", "PHP", 0
+  ));
+  const nextRow = lineId(renderTradeLinkDraftLineItem(
+    { description: "Second item" }, "quotation", "PHP", 1
+  ));
+  const savedId = lineId(renderTradeLinkDraftLineItem(
+    { id: "saved-line-42", description: "Saved item" }, "quotation", "PHP", 0
+  ));
+
+  assert.equal(first, repeated);
+  assert.notEqual(first, nextRow);
+  assert.equal(savedId, "saved-line-42");
 });
