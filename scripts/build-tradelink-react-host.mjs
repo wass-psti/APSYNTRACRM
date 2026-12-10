@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { build } from "vite";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const output = resolve(root, "frontend/apps/TradeLink/ui/generated");
+
+await build({
+  configFile: false,
+  root,
+  base: "./",
+  logLevel: "warn",
+  define: {
+    "process.env.NODE_ENV": JSON.stringify("production")
+  },
+  build: {
+    lib: {
+      entry: resolve(root, "frontend/apps/TradeLink/ui/mount.js"),
+      formats: ["es"],
+      fileName: "tradelink-react-host"
+    },
+    outDir: output,
+    emptyOutDir: true,
+    cssCodeSplit: false,
+    minify: "oxc",
+    sourcemap: false,
+    target: "es2022",
+    rolldownOptions: {
+      output: {
+        codeSplitting: false
+      }
+    }
+  }
+});
+
+const bundlePath = resolve(output, "tradelink-react-host.js");
+const stylesheetPath = resolve(output, "tradelink-react-host.css");
+const bundle = readFileSync(bundlePath, "utf8");
+const stylesheet = readFileSync(stylesheetPath, "utf8");
+
+assert.match(bundle, /mountTradeLinkReactHost/);
+assert.match(bundle, /tl-react-app-root/);
+assert.match(bundle, /tl-react-document-editor/);
+assert.match(bundle, /data-tl-react-form/);
+assert.match(bundle, /quotation-editor/);
+assert.doesNotMatch(
+  bundle,
+  /\b(?:from|import)\s*["'](?:react|react-dom|scheduler)(?:\/[^"']*)?["']/,
+  "The production bundle must include React and contain no unresolved React imports."
+);
+assert.doesNotMatch(bundle, /dangerouslySetInnerHTML/);
+assert.match(stylesheet, /tl-react-app-root/);
+assert.match(stylesheet, /tl-reference-document-editor/);
+assert.match(stylesheet, /grid-template-columns/);
+
+console.log(JSON.stringify({
+  bundle: "frontend/apps/TradeLink/ui/generated/tradelink-react-host.js",
+  stylesheet: "frontend/apps/TradeLink/ui/generated/tradelink-react-host.css",
+  bundleBytes: Buffer.byteLength(bundle),
+  stylesheetBytes: Buffer.byteLength(stylesheet),
+  bundleSha256: createHash("sha256").update(bundle).digest("hex"),
+  stylesheetSha256: createHash("sha256").update(stylesheet).digest("hex"),
+  reactBundled: true,
+  codeSplitting: false
+}));
