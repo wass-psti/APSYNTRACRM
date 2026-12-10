@@ -58,7 +58,7 @@ test('Chatroom detail reader resolves the selected conversation and its persiste
  assert.equal(result.displayName,'Pump Team');
  assert.equal(result.messages.length,1);
  assert.equal(result.messages[0].id,messageId);
- assert.ok(calls.some(call=>call.name==='chatroom_list_messages_v1'&&call.args.p_conversation_id===conversationId));
+ assert.ok(calls.some(call=>call.name==='chatroom_list_messages_v1'&&call.args.p_conversation_id===conversationId&&call.args.p_limit===50&&call.args.p_before_sequence===null));
 });
 
 test('Chatroom search rejects a changed signed workspace',async()=>{
