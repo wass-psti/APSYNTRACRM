@@ -176,7 +176,14 @@ try{
  const admin=await signIn(1),viewer=await signIn(4);
  assert.notEqual(admin.userId,viewer.userId);
  assert.notEqual(admin.token,viewer.token);
- server=await createServer({configFile:false,logLevel:"error",server:{host:"127.0.0.1",port:0},plugins:[{name:"disposable-document-gateway",configureServer(vite){vite.middlewares.use(send);}}]});
+ server=await createServer({configFile:false,logLevel:"error",server:{host:"127.0.0.1",port:0},plugins:[{name:"disposable-document-gateway",configureServer(vite){
+  // Match the deployed root-relative shared vendor asset route for source-module fixtures.
+  vite.middlewares.use((req,res,next)=>{
+   if(req.url==="/vendor/frt-pdf-engine.js")req.url="/frontend/vendor/frt-pdf-engine.js";
+   next();
+  });
+  vite.middlewares.use(send);
+ }}]});
  await server.listen();const origin="http://127.0.0.1:"+server.httpServer.address().port;
  browser=await chromium.launch({headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
  const context=await browser.newContext({acceptDownloads:true,viewport:{width:1440,height:900}});
