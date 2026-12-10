@@ -9,11 +9,11 @@ function Table({name,columns,rows}){
   h("tbody",null,...rows.map(row=>h("tr",{key:row.id},...row.cells.map((cell,index)=>h("td",{key:index},display(cell))))))));
 }
 function Select({label,value,options,onChange,disabled=false}){
- return h("label",{className:"pl-detail-field"},label,h("select",{value,onChange:event=>onChange(event.target.value),disabled},
+ return h("label",{className:"pl-detail-field"},label,h("select",{"aria-label":label,value,onChange:event=>onChange(event.target.value),disabled},
   h("option",{value:""},"Select"),...options.map(([id,name])=>h("option",{key:id,value:id},name))));
 }
 function Field({label,value,onChange,type="text",disabled=false}){
- const attrs={value,onChange:event=>onChange(event.target.value),disabled};
+ const attrs={"aria-label":label,value,onChange:event=>onChange(event.target.value),disabled};
  return h("label",{className:"pl-detail-field"},label,type==="textarea"?h("textarea",{...attrs,rows:3,maxLength:10000}):h("input",{...attrs,type}));
 }
 function RfqEditor({repository,record,onSaved,onCancel}){
