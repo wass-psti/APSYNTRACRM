@@ -298,7 +298,9 @@ export function mountTradeLinkTabMotion(container){
   nav.dataset.motionReady='true';
  }
  activate();
+ if(nav.dataset.motionMounted==='true')return;
  const manual=nav.querySelector('.tl-reference-manual');
  manual?.addEventListener('toggle',()=>activate());
  nav.addEventListener('scroll',()=>activate(false),{passive:true});
+ nav.dataset.motionMounted='true';
 }
