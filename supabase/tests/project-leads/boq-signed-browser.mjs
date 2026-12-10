@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {randomBytes} from "node:crypto";
 import {spawnSync} from "node:child_process";
+import {readFile} from "node:fs/promises";
 import {createServer} from "vite";
 import {chromium} from "playwright";
 const [authPort,restPort,db]=process.argv.slice(2);
@@ -651,6 +652,61 @@ try{
  await av.getByRole("region",{name:"Supplier quotation lines"}).getByText("Imported A",{exact:true}).waitFor();
  assert.equal(psql(fingerprintSql),rfqBefore);
  console.log("PROJECT_LEADS_RFQ_M4_ATOMIC_IMPORT_PASS");
+ // M4.5: actual signed downloads from the existing native RFQ detail.
+ const documentBefore=quotationFingerprint();
+ await av.getByRole("button",{name:"Preview RFQ request document",exact:true}).click();
+ const documentView=av.getByRole("region",{name:"RFQ request document preview"});
+ await documentView.getByRole("article",{name:"Supplier request snapshot"}).waitFor();
+ const sourceItems=documentView.getByRole("region",{name:"RFQ document items"});
+ for(const line of afterLost.lines)await sourceItems.getByText(line.id,{exact:true}).waitFor();
+ async function downloaded(label){
+  const pending=rfqPage.waitForEvent("download");await documentView.getByRole("button",{name:label,exact:true}).click();
+  const item=await pending;assert.equal(await item.failure(),null);return {name:item.suggestedFilename(),bytes:await readFile(await item.path())};
+ }
+ const csv=await downloaded("Download quotation response CSV");
+ const tsv=await downloaded("Download quotation response TSV");
+ const pdf=await downloaded("Download RFQ request PDF");
+ assert.equal(csv.name,afterLost.rfqNo+"-r"+afterLost.version+"-response.csv");
+ assert.equal(tsv.name,afterLost.rfqNo+"-r"+afterLost.version+"-response.tsv");
+ assert.equal(pdf.name,afterLost.rfqNo+"-r"+afterLost.version+"-request.pdf");
+ assert.match(pdf.bytes.subarray(0,8).toString(),/^%PDF-/);
+ // Parse actual downloaded PDF bytes using the already-pinned PDF.js library in Chromium.
+ const pdfText=await rfqPage.evaluate(async bytes=>{
+  const pdfjs=await import("/node_modules/pdfjs-dist/build/pdf.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc="/node_modules/pdfjs-dist/build/pdf.worker.mjs";
+  const task=pdfjs.getDocument({data:new Uint8Array(bytes),useWasm:false,useSystemFonts:false,disableFontFace:true});
+  try{
+   const doc=await task.promise;const chunks=[];
+   for(let page=1;page<=doc.numPages;page++){
+    const text=await (await doc.getPage(page)).getTextContent();chunks.push(text.items.map(item=>item.str??"").join(" "));
+   }
+   return chunks.join(" ").replace(/\s+/g,"");
+  }finally{await task.destroy();}
+ },Array.from(pdf.bytes));
+ for(const value of [afterLost.rfqNo,afterLost.supplier.name,afterLost.lead.leadNo,afterLost.replyDueDate,...afterLost.lines.flatMap(line=>[line.id,line.quantity])].filter(Boolean))
+  assert.ok(pdfText.includes(String(value).replace(/\s+/g,"")),"PDF missing "+value);
+ assert.ok(!pdfText.includes("ImportedA"),"Existing supplier reply leaked into request");
+ const {parseBoqClipboard}=await import("../../../frontend/apps/ProjectLeads/boq-clipboard.js");
+ const rows=parseBoqClipboard(tsv.bytes.toString());
+ assert.equal(rows.length,afterLost.lines.length+1);
+ for(const [index,line] of afterLost.lines.entries()){
+  assert.equal(rows[index+1][0],line.id);assert.equal(rows[index+1][2],line.quantity);assert.deepEqual(rows[index+1].slice(5),["","","",""]);
+  assert.ok(csv.bytes.toString().includes(line.id));
+ }
+ assert.equal(quotationFingerprint(),documentBefore);
+ await documentView.getByRole("button",{name:"Close RFQ request document",exact:true}).click();
+ await av.getByRole("button",{name:"Preview quotation import",exact:true}).click();
+ rows.slice(1).forEach(row=>row.splice(5,4,"123.4567","USD","0","Template test"));
+ await pasted.fill(rows.map(row=>row.map(value=>'"'+value.replace(/"/g,'""')+'"').join("\t")).join("\n"));
+ await previewForm.getByLabel("Map Quoted unit price",{exact:true}).selectOption("5");
+ await previewForm.getByLabel("Map Quotation currency",{exact:true}).selectOption("6");
+ await previewForm.getByLabel("Map Supplier lead time (days)",{exact:true}).selectOption("7");
+ await previewForm.getByLabel("Map Supplier note",{exact:true}).selectOption("8");
+ await validate.click();
+ await previewForm.getByText("2 of 2 rows valid. No quotation saved.",{exact:true}).waitFor();
+ assert.equal(quotationFingerprint(),documentBefore);
+ console.log("PROJECT_LEADS_RFQ_M4_REQUEST_DOCUMENT_PASS");
+
 
 
 

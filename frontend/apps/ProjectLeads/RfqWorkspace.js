@@ -1,6 +1,7 @@
 import {createElement as h,useEffect,useRef,useState} from "react";
 import {RfqReplyEditor,RfqReplyAction,RfqReplyHistory} from "./RfqReplyEditor.js";
 import {RfqImportPreview} from "./RfqImportPreview.js";
+import {RfqRequestDocument} from "./RfqRequestDocument.js";
 
 const button=(label,click,disabled=false)=>h("button",{type:"button",onClick:click,disabled},label);
 const display=value=>value??"—";
@@ -95,7 +96,7 @@ function RfqEditor({repository,record,onSaved,onCancel}){
   h("div",{className:"pl-controls"},h("button",{type:"submit",className:"pl-add-lead",disabled:busy||uncertain||!page||!supplierValid||!lineIds.length||lineIds.length>200},record?"Save RFQ draft":"Create RFQs"),button("Close RFQ editor",onCancel,busy)));
 }
 
-function RfqDetail({record,repository,busy,onEdit,onReply,onPreview,onWrite,onBack,onRefresh}){
+function RfqDetail({record,repository,busy,onEdit,onReply,onPreview,onDocument,onWrite,onBack,onRefresh}){
  return h("section",{className:"pl-detail-panel pl-rfq-panel","aria-label":"RFQ detail"},
   h("h3",null,record.rfqNo),h("p",null,record.status+" · Revision "+record.version+(record.overdue?" · Overdue":"")),
   h("p",null,record.lead.name+" · "+record.supplier.name),h("p",null,"Reply due: "+display(record.replyDueDate)+" · Currency: "+display(record.currencyRequestedCode)),
@@ -111,6 +112,7 @@ function RfqDetail({record,repository,busy,onEdit,onReply,onPreview,onWrite,onBa
    record.status==="SENT"?h(RfqReplyAction,{record,repository,busy,onReply,onPreview}):null,
    record.status==="DRAFT"?button("Mark manually issued",()=>onWrite("issue"),busy||!record.replyDueDate):null,
    ["DRAFT","SENT","REPLIED"].includes(record.status)?button("Cancel RFQ",()=>{if(window.confirm("Cancel this RFQ? Its history will be retained."))onWrite("cancel");},busy):null,
+   button("Preview RFQ request document",onDocument,busy),
    button("Refresh RFQ detail",onRefresh,busy),button("Back to RFQs",onBack,busy)));
 }
 export function RfqWorkspace({repository}){
@@ -136,10 +138,11 @@ export function RfqWorkspace({repository}){
  return h("section",{className:"pl-rfq-panel","aria-label":"Supplier RFQ workspace","aria-busy":busy},
   error?h("p",{role:"alert",className:"pl-detail-error"},error):null,
   notice?h("p",{role:"status"},notice):null,
+  editor?.document?h(RfqRequestDocument,{key:editor.record.id+":"+editor.record.version,repository,record:editor.record,onClose:()=>open(record.id)}):
   editor?.preview?h(RfqImportPreview,{key:editor.record.id+":"+editor.record.version,repository,record:editor.record,onClose:()=>open(record.id)}):
   editor?.reply?h(RfqReplyEditor,{key:editor.record.id+":"+editor.record.version,repository,record:editor.record,onSaved:result=>{setEditor(null);setRecord(result.record);setNotice("Supplier reply saved.");},onCancel:()=>{setEditor(null);open(record.id);}}):
   editor?h(RfqEditor,{key:editor.record?.id??"new",repository,record:editor.record,onSaved:saved,onCancel:()=>{setEditor(null);if(record)open(record.id);else load();}}):
-   record?h(RfqDetail,{record,repository,busy,onEdit:()=>setEditor({record}),onReply:()=>{setNotice("");setEditor({record,reply:true});},onPreview:()=>{setNotice("");setEditor({record,preview:true});},onWrite:lifecycle,onBack:()=>load(),onRefresh:()=>open(record.id)}):
+   record?h(RfqDetail,{record,repository,busy,onEdit:()=>setEditor({record}),onReply:()=>{setNotice("");setEditor({record,reply:true});},onPreview:()=>{setNotice("");setEditor({record,preview:true});},onDocument:()=>{setNotice("");setEditor({record,document:true});},onWrite:lifecycle,onBack:()=>load(),onRefresh:()=>open(record.id)}):
    h("div",null,h("div",{className:"pl-controls"},button("New RFQ",()=>{setNotice("");setEditor({record:null});},busy||!data),button("Refresh RFQs",()=>load(data?.offset??0),busy)),
     busy?h("p",{role:"status"},"Loading RFQs…"):null,
     data?h("div",null,h("p",null,data.count+" RFQs"),h(Table,{name:"RFQ registry",columns:["RFQ","Lead","Supplier","Status","Reply due","Items"],rows:data.items.map(row=>({id:row.id,cells:[button(row.rfqNo,()=>open(row.id),busy),row.lead.name,row.supplier.name,row.status+(row.overdue?" · Overdue":""),row.replyDueDate,row.lineCount]}))}),
