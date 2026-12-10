@@ -578,8 +578,9 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     const value = new URLSearchParams(query).get("conversationId");
     return value && /^[0-9a-f-]{36}$/i.test(value) ? value : null;
   }, []);
-  const [requestedConversationId, setRequestedConversationId] =
-    useState<string | null>(initialConversationId);
+  const [requestedConversationId, setRequestedConversationId] = useState<
+    string | null
+  >(initialConversationId);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -599,7 +600,10 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
 
     window.addEventListener("apsyntra:chatroom:open", handleNotificationOpen);
     return () => {
-      window.removeEventListener("apsyntra:chatroom:open", handleNotificationOpen);
+      window.removeEventListener(
+        "apsyntra:chatroom:open",
+        handleNotificationOpen,
+      );
     };
   }, []);
 
@@ -753,8 +757,6 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     void refreshDirectory(true);
     void refreshConversations(true);
   }, [hasRuntime, refreshDirectory, refreshConversations]);
-
-
 
   useEffect(() => {
     if (
