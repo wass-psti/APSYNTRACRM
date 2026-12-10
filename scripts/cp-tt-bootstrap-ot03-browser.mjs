@@ -37,6 +37,13 @@ const allowedModules=new Set([
  '/frontend/board/services/manifest.js'
 ]);
 
+// The filed/decided timestamps under the names (CP-TT-OT-UI-02) are not OT clock ranges.
+const rowTextWithoutTimestamps=card=>card.evaluate(row=>{
+ const stamps=[...row.querySelectorAll('.tt-ot-filed,.tt-ot-decided')];
+ stamps.forEach(node=>{node.dataset.ttPrevDisplay=node.style.display;node.style.display='none';});
+ const text=row.innerText;
+ stamps.forEach(node=>{node.style.display=node.dataset.ttPrevDisplay;delete node.dataset.ttPrevDisplay;});
+ return text;});
 export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,admin,hr,board,selfPending,workerPending,durationRequest,hrOwnRequest,bootstrapDurationRequest,bootstrapManualDurationRequest,bootstrapOtherManualDurationRequest,overnightEmployeeRequest,overnightManualRequest,overnightDate,overnightStart,overnightEnd,worker2}){
  let browser;
  const server=createServer(async(req,res)=>{
@@ -229,8 +236,9 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   await pendingCard.waitFor({state:'visible'});
   assert.equal(await pendingCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
   assert.equal(await pendingCard.locator('.tt-ot-reference-hours').isVisible(),true);
-  assert.doesNotMatch(await pendingCard.innerText(),/\b\d{1,2}:\d{2}\b/,
+  assert.doesNotMatch(await rowTextWithoutTimestamps(pendingCard),/\b\d{1,2}:\d{2}\b/,
    'legacy OT review rows show hours, never clock-time ranges');
+  assert.match(await pendingCard.locator('.tt-ot-filed').innerText(),/^Filed /);
   await pendingCard.locator('[data-action="tt-ot-reject"]').click();
   await adminPage.waitForFunction(id=>window.__otLastDecision?.result?.id===id,workerPending.id);
   assert.equal((await adminPage.evaluate(()=>window.__otLastDecision.result)).status,'Rejected');
@@ -279,7 +287,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   await durationCard.waitFor({state:'visible'});
   assert.equal(await durationCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
   assert.equal(await durationCard.locator('.tt-ot-reference-hours').isVisible(),true);
-  assert.doesNotMatch(await durationCard.innerText(),/\b\d{1,2}:\d{2}\b/,
+  assert.doesNotMatch(await rowTextWithoutTimestamps(durationCard),/\b\d{1,2}:\d{2}\b/,
    'duration OT review rows do not expose start or end times');
   assert.equal(await durationCard.locator('[data-action="tt-ot-approve"]').count(),1);
   await load(hrPage,hr,'Submitted','HR',hrOwnRequest.id);
