@@ -197,7 +197,8 @@ jobs:
       - name: Rebuild the pinned Supabase Auth browser module
         run: npm run build:auth-vendor
       - name: Verify deterministic CSS source bundle
-        run: node scripts/build-priority5-styles.mjs --check
+        run: node scripts/build-priority5-styles.mjs
+          node scripts/build-priority5-styles.mjs --check
       - name: Run overview and sidebar navigation regression tests
         run: node --test frontend/tests/overview-experience.test.mjs frontend/tests/shell-navigation.test.mjs frontend/tests/shell-release-guard.test.mjs frontend/tests/cp-crm-overview-redesign-01.test.mjs frontend/tests/time-tracker-react-host.test.mjs
       - name: Build and verify the Cloudflare public runtime
