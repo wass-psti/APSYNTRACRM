@@ -48,7 +48,7 @@ test('Inventory and Paseo adapters search existing signed records with bounded r
  assert.ok(result.results.some(row=>row.applicationId==='inventory'&&row.recordId===itemId));
  assert.ok(result.results.some(row=>row.applicationId==='paseo'&&row.recordId===reservation.id));
  assert.ok(result.results.every(row=>row.href==='#/inventory'||row.href==='#/paseo'));
- assert.ok(f.calls.some(call=>call.name==='inventory_snapshot_v1'));
+ assert.ok(f.calls.some(call=>call.name==='inventory_snapshot_v1'&&call.args.p_company_code==='ALL'));
  assert.ok(f.calls.some(call=>call.token==='signed-token'&&call.options.query==='pump'));
 });
 
