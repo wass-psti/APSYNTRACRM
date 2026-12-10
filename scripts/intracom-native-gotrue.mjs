@@ -1552,15 +1552,15 @@ try {
   await q.getByRole("button", { name: "All", exact: true }).click();
   await q.locator('[data-notification-id="' + exactMention.id + '"]')
     .getByRole("button", { name: "Mark unread" }).click();
+  await q.waitForFunction((expected) => {
+    const badge = document.querySelector(".ic-portal__nav-count");
+    return Number(badge?.textContent || 0) === expected;
+  }, unreadBefore + 1);
   assert.equal(
     (await e.loadNotifications({ kind: "mention" })).notifications.find((item) => item.id === exactMention.id).isUnread,
     true,
     "Mark unread must persist across the second signed session.",
   );
-  await q.waitForFunction((expected) => {
-    const badge = document.querySelector(".ic-portal__nav-count");
-    return Number(badge?.textContent || 0) === expected;
-  }, unreadBefore + 1);
   await q.getByRole("button", { name: "Unread", exact: true }).click();
   await q.locator('[data-notification-id="' + exactMention.id + '"]').waitFor();
   console.log("INTRACOM_M9_RELOAD_AND_TWO_SESSION_PERSISTENCE_PASS");
