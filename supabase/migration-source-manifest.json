@@ -3178,6 +3178,13 @@
       "bytes": 8306,
       "sha256": "f733fd5d9d1e8d5b460fd849342f74571169e1200374af317e84083555794b79",
       "file": "20261210041500_cp_tl_use_time_01_shared_visibility_timezone.sql"
+    },
+    {
+      "version": "20261210075217",
+      "name": "cp_pl_pde_nav_01b_team",
+      "file": "20261210075217_cp_pl_pde_nav_01b_team.sql",
+      "bytes": 4848,
+      "sha256": "1fd3187c94aa7ad9279f1572c983944be713692de8a5efdb1defce8960730e09"
     }
   ],
   "applied_only": [
