@@ -11,23 +11,9 @@ const VOID_TAGS = new Set([
   "meta", "param", "source", "track", "wbr"
 ]);
 
-const DROP_TAGS = new Set([
-  "base", "embed", "iframe", "link", "meta", "noscript", "object",
-  "script", "style", "template"
-]);
+const DROP_TAGS = new Set(["script"]);
 
-const ALLOWED_TAGS = new Set([
-  "a", "abbr", "address", "article", "aside", "b", "blockquote", "br",
-  "button", "caption", "code", "col", "colgroup", "datalist", "dd", "del", "details",
-  "div", "dl", "dt", "em", "fieldset", "figcaption", "figure", "footer",
-  "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "i", "img",
-  "input", "label", "legend", "li", "main", "mark", "nav", "ol", "optgroup",
-  "option", "output", "p", "picture", "pre", "progress", "section", "select",
-  "small", "source", "span", "strong", "sub", "summary", "sup", "svg", "g",
-  "path", "circle", "rect", "line", "polyline", "polygon", "defs", "use",
-  "title", "desc", "table", "tbody", "tfoot", "td", "thead", "th", "time",
-  "tr", "u", "ul"
-]);
+
 
 const BOOLEAN_ATTRIBUTES = new Set([
   "autofocus", "checked", "disabled", "hidden", "multiple", "novalidate",
@@ -58,6 +44,7 @@ const ATTRIBUTE_NAMES = Object.freeze({
   formmethod: "formMethod",
   formtarget: "formTarget",
   for: "htmlFor",
+  srcdoc: "srcDoc",
   inputmode: "inputMode",
   maxlength: "maxLength",
   minlength: "minLength",
@@ -124,21 +111,6 @@ function nodeKey(element, path) {
   return "node-" + path;
 }
 
-function isSafeAttributeValue(tag, name, value) {
-  if (!["href", "src", "formAction", "xlinkHref"].includes(name)) {
-    return true;
-  }
-
-  const trimmed = String(value).trim();
-  if (/^(?:javascript|vbscript):/i.test(trimmed)) return false;
-  if (name === "src" && /^data:/i.test(trimmed)) {
-    return /^data:image\/(?:png|gif|jpe?g|webp);base64,/i.test(trimmed);
-  }
-  if (name === "href" && /^data:/i.test(trimmed)) return false;
-  if (tag === "form" && name === "action" && trimmed) return false;
-  return true;
-}
-
 function reactProps(element, tag, path) {
   const props = { key: nodeKey(element, path) };
 
@@ -148,7 +120,6 @@ function reactProps(element, tag, path) {
 
     if (
       sourceName.startsWith("on") ||
-      sourceName === "srcdoc" ||
       sourceName === "dangerouslysetinnerhtml" ||
       sourceName === "selected"
     ) {
@@ -162,7 +133,6 @@ function reactProps(element, tag, path) {
     }
 
     const name = ATTRIBUTE_NAMES[sourceName] || sourceName;
-    if (!isSafeAttributeValue(tag, name, value)) continue;
 
     if (tag === "input" && sourceName === "value") {
       props.defaultValue = value;
@@ -225,26 +195,23 @@ function toReactNode(node, path) {
   if (node.nodeType === 3) return node.nodeValue;
   if (node.nodeType !== 1) return null;
 
-  const tag = node.tagName.toLowerCase();
-  if (DROP_TAGS.has(tag)) return null;
+  const tag = node.namespaceURI === "http://www.w3.org/2000/svg"
+    ? node.tagName
+    : node.tagName.toLowerCase();
+  const tagName = tag.toLowerCase();
+  if (DROP_TAGS.has(tagName)) return null;
 
-  if (!ALLOWED_TAGS.has(tag)) {
-    return Array.from(node.childNodes)
-      .map((child, index) => toReactNode(child, path + "-" + index))
-      .filter(child => child !== null);
-  }
-
-  const props = reactProps(node, tag, path);
+  const props = reactProps(node, tagName, path);
   const key = props.key;
   delete props.key;
 
-  const children = VOID_TAGS.has(tag) || tag === "textarea"
+  const children = VOID_TAGS.has(tagName) || tagName === "textarea"
     ? []
     : Array.from(node.childNodes)
       .map((child, index) => toReactNode(child, path + "-" + index))
       .filter(child => child !== null);
 
-  if (tag === "form" && node.hasAttribute("data-tradelink-draft-form")) {
+  if (tagName === "form" && node.hasAttribute("data-tradelink-draft-form")) {
     return h(TradeLinkDocumentForm, {
       key,
       elementProps: props
@@ -252,7 +219,7 @@ function toReactNode(node, path) {
   }
 
   if (
-    ["section", "fieldset", "details"].includes(tag) &&
+    ["section", "fieldset", "details"].includes(tagName) &&
     (node.classList.contains("tl-reference-form-section") ||
       node.classList.contains("tl-reference-items") ||
       node.classList.contains("tl-reference-totals") ||
@@ -267,7 +234,7 @@ function toReactNode(node, path) {
   }
 
   if (
-    tag === "section" &&
+    tagName === "section" &&
     node.classList.contains("tl-draft-panel") &&
     node.classList.contains("tl-reference-editor")
   ) {
