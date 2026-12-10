@@ -59,13 +59,13 @@ begin
   jsonb_build_object('departmentId','SALES','type','Topic','title','06A.2 mention fixture',
    'body','Mention notification test','mentions',jsonb_build_array(engineering)));
  assert (result->>'version')::bigint=1;
- perform set_config('fixture.06a2_mention_thread',result->>'threadId',false);
+ perform set_config('fixture.intracom06a2_mention_thread',result->>'threadId',false);
 end $$;
 reset role;
 
 do $$
 declare w uuid:='00000000-0000-4000-8000-000000000001';
-        t uuid:=current_setting('fixture.06a2_mention_thread')::uuid;
+        t uuid:=current_setting('fixture.intracom06a2_mention_thread')::uuid;
         engineering uuid:='00000000-0000-4000-8000-000000000012'; n uuid;
 begin
  select id into n from intracom.notification_inbox
@@ -75,7 +75,7 @@ begin
  assert (select count(*) from intracom.notification_inbox where thread_id=t)=1;
  assert not exists (select 1 from intracom.notification_inbox
    where thread_id=t and recipient_id='00000000-0000-4000-8000-000000000011');
- perform set_config('fixture.06a2_mention_notification',n::text,false);
+ perform set_config('fixture.intracom06a2_mention_notification',n::text,false);
 end $$;
 
 set role authenticated;
@@ -84,8 +84,8 @@ select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000
 
 do $$
 declare w uuid:='00000000-0000-4000-8000-000000000001';
-        t uuid:=current_setting('fixture.06a2_mention_thread')::uuid;
-        n uuid:=current_setting('fixture.06a2_mention_notification')::uuid;
+        t uuid:=current_setting('fixture.intracom06a2_mention_thread')::uuid;
+        n uuid:=current_setting('fixture.intracom06a2_mention_notification')::uuid;
         result jsonb; inbox jsonb; detail jsonb; event_count integer;
 begin
  inbox:=public.intracom_list_v1(w,'{"notificationInbox":true,"notificationKind":"mention","groupOnly":true}',50,null);
@@ -124,16 +124,16 @@ select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000
 
 do $$
 declare w uuid:='00000000-0000-4000-8000-000000000001';
-        t uuid:=current_setting('fixture.06a2_mention_thread')::uuid;
+        t uuid:=current_setting('fixture.intracom06a2_mention_thread')::uuid;
         engineering uuid:='00000000-0000-4000-8000-000000000012'; result jsonb;
 begin
  result:=public.intracom_submit_v1(w,gen_random_uuid(),t,1,'reply',
   jsonb_build_object('body','Reply with a direct mention','mentions',jsonb_build_array(engineering)));
  assert (result->>'version')::bigint=2;
- perform set_config('fixture.06a2_mention_reply',result->>'replyId',false);
+ perform set_config('fixture.intracom06a2_mention_reply',result->>'replyId',false);
  result:=public.intracom_submit_v1(w,gen_random_uuid(),t,2,'reply',jsonb_build_object('body','Followed discussion reply'));
  assert (result->>'version')::bigint=3;
- perform set_config('fixture.06a2_followed_reply',result->>'replyId',false);
+ perform set_config('fixture.intracom06a2_followed_reply',result->>'replyId',false);
 end $$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000012',false);
@@ -141,9 +141,9 @@ select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000
 
 do $$
 declare w uuid:='00000000-0000-4000-8000-000000000001';
-        t uuid:=current_setting('fixture.06a2_mention_thread')::uuid;
-        mention_reply uuid:=current_setting('fixture.06a2_mention_reply')::uuid;
-        followed_reply uuid:=current_setting('fixture.06a2_followed_reply')::uuid;
+        t uuid:=current_setting('fixture.intracom06a2_mention_thread')::uuid;
+        mention_reply uuid:=current_setting('fixture.intracom06a2_mention_reply')::uuid;
+        followed_reply uuid:=current_setting('fixture.intracom06a2_followed_reply')::uuid;
         inbox jsonb;
 begin
  inbox:=public.intracom_list_v1(w,'{"notificationInbox":true,"notificationKind":"mention","groupOnly":true}',50,null);
@@ -170,7 +170,7 @@ begin
  result:=public.intracom_submit_v1(w,gen_random_uuid(),t,1,'transfer',
   jsonb_build_object('departmentId','SALES','ownerId',sales));
  assert (result->>'version')::bigint=2;
- perform set_config('fixture.06a2_assignment_thread',t::text,false);
+ perform set_config('fixture.intracom06a2_assignment_thread',t::text,false);
 end $$;
 reset role;
 
@@ -180,7 +180,7 @@ select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000
 
 do $$
 declare w uuid:='00000000-0000-4000-8000-000000000001';
-        t uuid:=current_setting('fixture.06a2_assignment_thread')::uuid; result jsonb;
+        t uuid:=current_setting('fixture.intracom06a2_assignment_thread')::uuid; result jsonb;
 begin
  result:=public.intracom_submit_v1(w,gen_random_uuid(),t,2,'request-close',
   jsonb_build_object('outcome','Resolved','summary','Lifecycle notification fixture'));
@@ -190,7 +190,7 @@ reset role;
 
 do $$
 declare w uuid:='00000000-0000-4000-8000-000000000001';
-        t uuid:=current_setting('fixture.06a2_assignment_thread')::uuid;
+        t uuid:=current_setting('fixture.intracom06a2_assignment_thread')::uuid;
         sales uuid:='00000000-0000-4000-8000-000000000011';
         engineering uuid:='00000000-0000-4000-8000-000000000012';
 begin
@@ -207,7 +207,7 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011'
 select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000000301',false);
 
 do $$
-declare inbox jsonb; t uuid:=current_setting('fixture.06a2_assignment_thread')::uuid;
+declare inbox jsonb; t uuid:=current_setting('fixture.intracom06a2_assignment_thread')::uuid;
 begin
  inbox:=public.intracom_list_v1('00000000-0000-4000-8000-000000000001',
   '{"notificationInbox":true,"notificationKind":"all","groupOnly":true}',50,null);
@@ -218,7 +218,7 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000012'
 select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000000302',false);
 
 do $$
-declare inbox jsonb; t uuid:=current_setting('fixture.06a2_assignment_thread')::uuid;
+declare inbox jsonb; t uuid:=current_setting('fixture.intracom06a2_assignment_thread')::uuid;
 begin
  inbox:=public.intracom_list_v1('00000000-0000-4000-8000-000000000001',
   '{"notificationInbox":true,"notificationKind":"lifecycle","groupOnly":true}',50,null);
@@ -228,7 +228,7 @@ end $$;
 reset role;
 
 do $$
-declare t uuid:=current_setting('fixture.06a2_mention_thread')::uuid;
+declare t uuid:=current_setting('fixture.intracom06a2_mention_thread')::uuid;
         engineering uuid:='00000000-0000-4000-8000-000000000012';
 begin
  assert exists (select 1 from realtime.messages where event='intracom-change'

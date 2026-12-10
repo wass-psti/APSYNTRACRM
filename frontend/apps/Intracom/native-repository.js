@@ -100,7 +100,7 @@ export function createIntracomRepository({auth,api,workspaceId}={}){
         const notificationRecord=['mark-read','mark-unread'].includes(command.action)&&
           Object.keys(command.record).length===1&&isWorkspaceId(command.record.notificationId);
         requireValue(emptyRecord||notificationRecord,
-          'Personal thread-state commands accept only an empty record or a notification ID.');
+          'Personal thread-state commands do not accept arbitrary record payloads; only an empty record or a notification ID is allowed.');
       }
       // Caller retains the same requestId on ambiguous transport failures.
       // Never generate a fresh ID or silently retry a stale version here.
