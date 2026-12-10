@@ -18,12 +18,15 @@ const litersColumnId = "22222222-2222-4222-8222-222222222222";
 const boardItemId = "33333333-3333-4333-8333-333333333333";
 const requestId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
-const today = new Intl.DateTimeFormat("en-CA", {
+const todayParts = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Manila",
   year: "numeric",
   month: "2-digit",
   day: "2-digit",
-}).format(new Date());
+}).formatToParts(new Date());
+const today = ["year", "month", "day"]
+  .map((type) => todayParts.find((part) => part.type === type)?.value || "00")
+  .join("-");
 
 const generatedDirectory = resolve(
   root,
@@ -171,7 +174,7 @@ const html = "<!doctype html>\n"
   + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
   + "<link rel=\"stylesheet\" href=\"/application.css\">"
   + "<link rel=\"stylesheet\" href=\"/fueltrack-react.css\">"
-  + "</head><body><main id=\"app\"><div id=\"mount\"></div></main>"
+  + "</head><body><main id=\"app\"><div id=\"fueltrack-react-host\"></div></main>"
   + "<script type=\"module\" src=\"/bootstrap.js\"></script></body></html>";
 
 const server = createServer((request, response) => {
