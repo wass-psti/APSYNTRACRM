@@ -339,20 +339,11 @@ const tradeLinkNativeSearchAdapter=createNativeSearchAdapter({
  id:'tradelink',name:'TradeLink',recordType:'Commercial document',
  read:async(query,{limit=20}={})=>{
   const bounded=Math.max(1,Math.min(20,Number.isInteger(limit)?limit:20));
-  try{
-   const page=await tradeLinkDraftWorkspace.searchPage({
-    filters:{query,documentType:'all',workflowState:'all',archiveMode:'active',
-     sortBy:'createdAt',sortDirection:'desc'},limit:bounded
-   });
-   return page.rows;
-  }catch(error){
-   if(error?.status!==403)throw error;
-  }
-  const rows=await tradeLinkDraftWorkspace.assignedDocuments(bounded);
-  const terms=String(query||'').toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  return rows.filter(row=>terms.every(term=>
-   [row.documentNumber,row.documentType,row.workflowState].some(value=>
-    String(value||'').toLocaleLowerCase().includes(term)))).slice(0,bounded);
+  const page=await tradeLinkDraftWorkspace.searchPage({
+   filters:{query,documentType:'all',workflowState:'all',archiveMode:'active',
+    sortBy:'createdAt',sortDirection:'desc'},limit:bounded
+  });
+  return page.rows;
  },
  getId:row=>row.documentId,
  getTitle:row=>row.documentNumber,
@@ -4113,36 +4104,9 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
       render();
      }else await openTradeLinkDraft(selectedDraft);
     }else if(selectedDocument){
-     if(tradeLinkCanCreate()&&!state.tradeLinkDraft.rows.some(row=>row.documentId===selectedDocument)){
-      try{
-       const record=await tradeLinkDraftWorkspace.read(selectedDocument);
-       if(!isCurrent()||!record||record.archived_at!==null||
-        (!state.boardManage&&record.created_by!==auth.userId)||
-        record.board_item_id==null||record.document_number!==record.content?.documentNumber||
-        record.document_type!==record.content?.documentType)throw new ApiError('TradeLink document is unavailable.',404);
-       const recoveredRows=[...state.tradeLinkDraft.rows,{
-        documentId:record.id,boardItemId:record.board_item_id,
-        documentNumber:record.document_number,clientName:record.content?.customerName??null,
-        documentType:record.document_type,revision:record.revision,
-        workflowState:record.workflow_state,archived:false,
-        createdAt:record.created_at,updatedAt:record.updated_at,
-        createdByActor:record.created_by===auth.userId
-       }];
-       recoveredRows.sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)||
-        b.documentId.localeCompare(a.documentId));
-       state.tradeLinkDraft.rows=recoveredRows.slice(0,50);
-      if(!state.tradeLinkDraft.rows.some(row=>row.documentId===target)){
-       state.tradeLinkDraft.rows[49]=recoveredRows.find(row=>row.documentId===target);
-      }
-      }catch(error){
-       if(pendingSelection)pendingNativeSearchSelection=null;
-       throw error;
-      }
-     }
-     if(state.boardManage||state.tradeLinkDraft.rows.find(row=>row.documentId===selectedDocument)?.createdByActor===true)
-      await openTradeLinkDocument(selectedDocument);
-     else await openTradeLinkAssignedDocument(selectedDocument);
-     if(pendingSelection)pendingNativeSearchSelection=null;
+     await openSharedTradeLinkDocument(selectedDocument);
+     if(pendingSelection&&pendingNativeSearchSelection===pendingSelection)
+      pendingNativeSearchSelection=null;
     }
    }
   }
@@ -5180,8 +5144,7 @@ async function loadTradeLinkDrafts(seq=routeSerial,pageRequest=null){
    state.tradeLinkDraft={...state.tradeLinkDraft,...result,
     listFilters:filters,listPage:result.listPage??null,
     assignedOnly:false,sharedVisibility:documents,error:managementCheckError,
-    message:documents?(state.boardManage?'Showing all TradeLink documents in this workspace.':
-     'Showing documents available to the signed-in account.'):result.message,
+    message:documents?'Showing all TradeLink documents in this workspace.':result.message,
     documentPreview:null,busy:false};
    const target=state.tradeLinkDraft.editRequestId;
    if(target&&!state.tradeLinkDraft.selected&&tradeLinkDraftRoute()){
@@ -5265,12 +5228,45 @@ async function openTradeLinkDraft(documentId){
  }
 }
 
+/** Resolve shared document selection without changing the authoritative paged list. */
+async function openSharedTradeLinkDocument(documentId){
+ if(!validUuid(documentId)||!tradeLinkAuthorizedListRoute()||
+  state.tradeLinkSection!=='documents'||state.tradeLinkDraft.sharedVisibility!==true||
+  state.tradeLinkDraft.busy||state.tradeLinkDraft.status!=='AUTHORIZED_READ')return;
+ const listed=state.tradeLinkDraft.rows.find(row=>row.documentId===documentId);
+ if(listed)return openTradeLinkDocument(documentId);
+ const seq=routeSerial,actor=auth.userId,workspace=state.context?.workspace_id;
+ const same=()=>seq===routeSerial&&tradeLinkAuthorizedListRoute()&&
+  state.tradeLinkSection==='documents'&&auth.userId===actor&&state.context?.workspace_id===workspace;
+ try{
+  const record=await tradeLinkDraftWorkspace.read(documentId);
+  if(!same())return;
+  if(!record||record.id!==documentId||record.document_number!==record.content?.documentNumber)
+   throw new ApiError('TradeLink document is unavailable.',404);
+  const filters=normalizeTradeLinkDraftListFilters(state.tradeLinkDraft.listFilters);
+  let cursor=null;
+  do{
+   const page=await tradeLinkDraftWorkspace.searchPage({
+    filters:{query:record.document_number,archiveMode:filters.archiveMode,
+     visibilityMode:filters.visibilityMode},cursor});
+   if(!same())return;
+   const match=page.rows.find(row=>row.documentId===documentId);
+   if(match)return openTradeLinkDocument(documentId,null,match);
+   cursor=page.listPage?.hasMore?page.listPage.nextCursor:null;
+  }while(cursor);
+  throw new ApiError('TradeLink document is unavailable in the current visibility selection.',404);
+ }catch(error){
+  if(same()){state.tradeLinkDraft.error=errorMessage(error);render();}
+ }
+}
+
 /** Read the exact Board-linked authoritative revision, never local Draft state. */
-async function openTradeLinkDocument(documentId,revision=null){
+async function openTradeLinkDocument(documentId,revision=null,verifiedListRow=null){
  if(!tradeLinkAuthorizedListRoute()||state.tradeLinkSection!=='documents'||
   !TL03_DOMAIN_READS_ENABLED||state.tradeLinkDraft.sharedVisibility!==true||
   state.tradeLinkDraft.busy||state.tradeLinkDraft.status!=='AUTHORIZED_READ')return;
- const listed=state.tradeLinkDraft.rows.find(row=>row.documentId===documentId);
+ const listed=state.tradeLinkDraft.rows.find(row=>row.documentId===documentId)||
+  (verifiedListRow?.documentId===documentId?verifiedListRow:null);
  const previous=state.tradeLinkDraft.documentPreview;
  if(!listed||
   (revision!==null&&(!Number.isSafeInteger(revision)||revision<1||
@@ -7502,6 +7498,12 @@ async function openPendingGlobalSearchItem(boardId){
 
 async function openPendingNativeSearchRecord(boardId){
  const pending=pendingNativeSearchSelection;
+ if(pending?.applicationId==='tradelink'&&boardId===TRADELINK_BOARD_ID){
+  if(pending.userId===auth.userId&&pending.workspaceId===state.context?.workspace_id)
+   await openSharedTradeLinkDocument(pending.recordId);
+  if(pendingNativeSearchSelection===pending)pendingNativeSearchSelection=null;
+  return;
+ }
  const fm1=pending?.applicationId==='fm1';
  if(!pending||(!fm1&&!['tools','toolbox','materials','evaluation','charter','orders','aims'].includes(pending.applicationId))||
     (fm1?boardId!==null:pending.boardId!==boardId))return;
