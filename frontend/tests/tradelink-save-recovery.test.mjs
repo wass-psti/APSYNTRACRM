@@ -101,7 +101,7 @@ test('new and added item rows have stable identities before the durable save che
  const fresh=renderTradeLinkDraftLineItem({id:'',description:'QA only'},'quotation');
  const lineId=fresh.match(/name="lineId" value="([^"]*)"/)?.[1];
  assert.match(lineId,/^[0-9a-f-]{36}$/i);
- const added=renderTradeLinkDraftLineItem({},'quotation');
+ const added=renderTradeLinkDraftLineItem({},'quotation','PHP',1);
  assert.notEqual(added.match(/name="lineId" value="([^"]*)"/)?.[1],lineId);
  assert.match(renderTradeLinkDraftLineItem({id:lineId},'quotation'),new RegExp('name="lineId" value="'+lineId+'"'));
  const lines=[{id:lineId,kind:'item',description:'QA only',quantity:'1',unitPrice:'1',unit:'',serialNumber:''}];

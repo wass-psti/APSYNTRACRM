@@ -32,6 +32,8 @@ const generatedPaths = [
   "frontend/apps/ProjectLeads/generated/project-leads-react-host.js",
   "frontend/apps/FuelTrack/ui/generated/fueltrack-react-host.js",
   "frontend/apps/FuelTrack/ui/generated/fueltrack-react-host.css",
+  "frontend/apps/TradeLink/ui/generated/tradelink-react-host.js",
+  "frontend/apps/TradeLink/ui/generated/tradelink-react-host.css",
 ];
 const rootFiles = new Set(['index.html', '404.html']);
 const extensions = /\.(js|mjs|css|html|webp|png|jpe?g|svg|woff2?|ttf|ico|json|txt)$/i;
@@ -70,6 +72,7 @@ execFileSync(process.execPath,[join(root,'scripts/build-fund-tracker-react-host.
 execFileSync(process.execPath,[join(root,'scripts/build-order-intake-react-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-project-leads-react-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-fueltrack-react-host.mjs')],{cwd:root,stdio:'inherit'});
+execFileSync(process.execPath,[join(root,'scripts/build-tradelink-react-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-tradelink-use-time-now.mjs'),'--check'],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-inventory-host.mjs')],{cwd:root,stdio:'inherit'});
 // Include only the PDF assets produced by the pinned Chatroom build.
