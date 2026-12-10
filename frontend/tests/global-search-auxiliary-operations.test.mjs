@@ -83,3 +83,11 @@ test('Paseo search denial is an empty source result and does not fabricate reser
  const result=await adapters[1].read('pump',{userId:user,workspaceId});
  assert.deepEqual(result,[]);
 });
+
+test('Paseo adapter bounds search terms to the existing 120-character query contract',async()=>{
+ const f=fixture();
+ const adapter=createOperationalSearchAdapters(f)[1];
+ await adapter.read('p'.repeat(200),{userId:user,workspaceId});
+ const call=f.calls.find(value=>value.token==='signed-token');
+ assert.equal(call.options.query.length,120);
+});
