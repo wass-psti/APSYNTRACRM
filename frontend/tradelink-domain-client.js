@@ -1,3 +1,4 @@
+import {validLatestValidation} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210-cp-tl-use-time-03a-20261210';
 /** CP-TL-03A — staged central TradeLink DocumentRecord API.
  * Existing Supabase project/board only. No browser cache, standalone auth,
  * local draft fallback, unsanctioned domain writes or implicit activation.
@@ -137,6 +138,9 @@ export function normalizeTradeLinkRevisionBundle(value,workspaceId,documentId,re
    typeof row.capturedAt!=='string'||!Number.isFinite(Date.parse(row.capturedAt))||
    (row.primaryAt!=null&&(typeof row.primaryAt!=='string'||!Number.isFinite(Date.parse(row.primaryAt))))||
    (row.secondaryAt!=null&&(typeof row.secondaryAt!=='string'||!Number.isFinite(Date.parse(row.secondaryAt))))||
+   !validLatestValidation(row.latestPrimary,row.primaryAt)||
+   !validLatestValidation(row.latestSecondary,row.secondaryAt)||
+   (row.repeatValidation!==undefined&&typeof row.repeatValidation!=='boolean')||
    !knownApprovalPolicy(row.approvalPolicy)||
    (row.approved&&!approvalEvidenceComplete(row.approvalPolicy,row.primaryAt,row.secondaryAt)))
    deny('Invalid TradeLink revision metadata.',409);
@@ -564,6 +568,8 @@ export class TradeLinkDomainClient{
    knownApprovalPolicy(r?.approvalPolicy)&&
    (r?.primaryAt==null||typeof r.primaryAt==='string'&&Number.isFinite(Date.parse(r.primaryAt)))&&
    (r?.secondaryAt==null||typeof r.secondaryAt==='string'&&Number.isFinite(Date.parse(r.secondaryAt)))&&
+   validLatestValidation(r?.latestPrimary,r?.primaryAt)&&validLatestValidation(r?.latestSecondary,r?.secondaryAt)&&
+   (r?.repeatValidation===undefined||typeof r.repeatValidation==='boolean')&&
    Number.isSafeInteger(r?.revision)&&r.revision>=1&&
    typeof r?.createdAt==='string'&&Number.isFinite(Date.parse(r.createdAt))&&
    typeof r?.updatedAt==='string'&&Number.isFinite(Date.parse(r.updatedAt));
@@ -674,7 +680,7 @@ export class TradeLinkDomainClient{
    p_board_id:TRADELINK_BOARD_ID,p_document_id:documentId});
   const validStage=value=>value===null||value&&validUuid(value.actorId)&&
    typeof value.assignedEmail==='string'&&typeof value.recordedAt==='string'&&
-   Number.isFinite(Date.parse(value.recordedAt));
+   Number.isFinite(Date.parse(value.recordedAt))&&validLatestValidation(value.latestValidation,value.recordedAt);
   if(!result||result.documentId!==documentId||
    !Number.isSafeInteger(result.revision)||result.revision<1||
    !STATES.has(result.state)||!validStage(result.primary)||
@@ -715,15 +721,16 @@ export class TradeLinkDomainClient{
    deny('Signed TradeLink status receipt mismatch.',409);
   return {...result,actorId:session.actorId,workspaceId:session.workspaceId};
  }
- async recordReviewStage({documentId,expectedRevision,stage}={}){
+ async recordReviewStage({documentId,expectedRevision,stage,requestId=null}={}){
   if(!TL03_DUAL_REVIEW_ENABLED)deny('Assigned TradeLink review is not activated.',503);
   if(!validUuid(documentId)||!Number.isSafeInteger(expectedRevision)||
-    expectedRevision<1||!['primary','secondary'].includes(stage))
+    expectedRevision<1||!['primary','secondary'].includes(stage)||(requestId!==null&&!validUuid(requestId)))
    deny('Invalid TradeLink review-stage request.',400);
   const session=await this.reviewerSession();
-  const result=await this.api.rpc('tl03_record_review_stage',{
+  const result=await this.api.rpc(requestId===null?'tl03_record_review_stage':'tl03_validate_review_again',{
    p_board_id:TRADELINK_BOARD_ID,p_document_id:documentId,
-   p_expected_revision:expectedRevision,p_stage:stage});
+   p_expected_revision:expectedRevision,p_stage:stage,
+   ...(requestId===null?{}:{p_request_id:requestId})});
   if(!result||result.documentId!==documentId||
    !validUuid(result.boardItemId)||result.revision!==expectedRevision||
    result.stage!==stage||!['for-approval','approved'].includes(result.state)||
@@ -739,7 +746,9 @@ export class TradeLinkDomainClient{
     (result.approvalPolicy===GM_SALES_EXEMPT_POLICY&&(stage!=='secondary'||result.primaryAt!=null))||
    (result.approvalPolicy===DSENAGAN_MANAGEMENT_SINGLE_POLICY&&(stage!=='secondary'||result.primaryAt!=null))||
    (result.state==='approved'&&!approvalEvidenceComplete(result.approvalPolicy,result.primaryAt,result.secondaryAt))||
-   typeof result.idempotent!=='boolean')
+   typeof result.idempotent!=='boolean'||
+   (requestId!==null&&(result.latestValidation?.requestId!==requestId||
+    !validLatestValidation(result.latestValidation,result.recordedAt))))
    deny('Signed TradeLink review receipt mismatch.',409);
   return {...result,actorId:session.actorId,workspaceId:session.workspaceId};
  }
