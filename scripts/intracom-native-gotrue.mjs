@@ -1246,7 +1246,7 @@ try {
     false,
     "The author remains read through the event they created.",
   );
-  console.log("INTRACOM_06A1_REALTIME_TWO_SESSION_CONTRACT_PASS");
+  console.log("INTRACOM_06A1_REALTIME_DISPATCH_ADAPTER_TWO_SESSION_PASS");
   await p.getByRole("button", { name: /IC-.*Native browser issue/ }).click();
   await p.getByRole("heading", { name: "Native browser issue" }).waitFor();
   await p.getByRole("button", { name: "Mark unread", exact: true }).waitFor();
@@ -2402,7 +2402,7 @@ try {
     false,
     "The signed notification state must remain read after reconnect reconciliation.",
   );
-  console.log("INTRACOM_M7_REALTIME_RECONNECT_RECONCILIATION_PASS");
+  console.log("INTRACOM_M7_DISPATCH_ADAPTER_RECONNECT_PASS");
   console.log("INTRACOM_M9_RELOAD_AND_TWO_SESSION_PERSISTENCE_PASS");
   console.log("INTRACOM_M6_BROWSER_LIFECYCLE_PASS");
 

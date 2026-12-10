@@ -26,7 +26,7 @@ Deliver a native, persistent notification inbox for INTRACOM using the existing 
 | M4 | Integrate React inbox | Filters, unread badge, open discussion, exact reply focus and responsive layout pass |
 | M5 | Disposable PostgreSQL 17 qualification | Historical boundary, deduplication, transaction rollback, RPC definition/grant parity and all event cases pass |
 | M6 | Mainline and production migration reconciliation | PR checks pass; public main contains candidate and registered migration; production migration applied exactly once |
-| M7 | Hosted Realtime acceptance | Two distinct signed accounts receive private WebSocket invalidations and reconcile the same persisted inbox state |
+| M7 | Genuine Realtime transport acceptance (CP-INTRACOM-06A.3) | Two distinct signed accounts join their private topics, receive real WebSocket invalidations, recover after reconnect and reconcile persisted inbox state |
 | M8 | Final acceptance | Follow/read/unread, mentions, assignments, lifecycle, reconnect recovery and desktop/tablet/mobile presentation pass |
 
 ## Delivery constraints
@@ -37,6 +37,10 @@ Deliver a native, persistent notification inbox for INTRACOM using the existing 
 - No changes to existing public RPC signatures, role grants or Realtime authorization policy.
 - No unrelated security or permission redesign.
 
+
+## Realtime transport evidence
+
+The original GoTrue/Chromium harness dispatches recorded Realtime payloads into a test adapter. It verifies the portal refresh and reconnect-reconciliation behavior, but it is not evidence of live network delivery. CP-INTRACOM-06A.3 adds a separate disposable Supabase stack with the actual Realtime service and the production PlatformSync implementation. M7 is not certified by the adapter-only test.
 
 ## Inbox navigation and synchronization
 
