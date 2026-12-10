@@ -556,7 +556,6 @@ end $function$
   update intracom.command_receipt set response=result where workspace_id=w and actor_id=actor and request_id=request_key;
   return result;
 end $function$
-
 ;
 
 COMMIT;
