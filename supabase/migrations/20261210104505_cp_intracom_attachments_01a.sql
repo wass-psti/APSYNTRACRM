@@ -217,7 +217,8 @@ declare
   at_time timestamptz;
   d text; s text; p text; owner uuid; target date;
   wait_on text; wait_for text; wait_since timestamptz;
-  related_id uuid; quote_id uuid; reply_id uuid; credited uuid; outcome text; attachment_id uuid; file_name text; content_type text; size_bytes bigint; sha256 text; object_path text;
+  related_id uuid; quote_id uuid; reply_id uuid; credited uuid; outcome text;
+  attachment_id uuid; file_name text; content_type text; size_bytes bigint; sha256 text; object_path text;
 begin
   if request_key is null or action is null or jsonb_typeof(record) is distinct from 'object' then
     raise exception 'Request key, action and record are required' using errcode='22023';
@@ -292,7 +293,11 @@ begin
         values(w,t.id,actor,identity,t.department_id,btrim(record->>'body'),quote_id,
           intracom.mention_ids(w,record->'mentions'),at_time) returning id into reply_id;
         event_detail:=jsonb_build_object('replyId',reply_id);
+
       when 'attach' then
+        if not ('attach'=any(intracom.thread_actions(w,actor,t))) then
+          raise exception 'Attachment posting is not available for this discussion' using errcode='42501';
+        end if;
         attachment_id:=nullif(record->>'attachmentId','')::uuid;
         file_name:=record->>'fileName';
         content_type:=lower(split_part(btrim(coalesce(record->>'contentType','')),';',1));
@@ -300,8 +305,8 @@ begin
         sha256:=lower(coalesce(record->>'sha256',''));
         object_path:=record->>'objectPath';
         if attachment_id is null or file_name is null or char_length(file_name) not between 1 and 250
-            or file_name in ('.','..') or position('/' in file_name)>0 or position(chr(92) in file_name)>0
-            or file_name ~ '[[:cntrl:]]'
+            or file_name in ('.','..') or position('/' in file_name)>0
+            or position(chr(92) in file_name)>0 or file_name ~ '[[:cntrl:]]'
             or char_length(content_type) not between 1 and 200
             or content_type !~ '^[a-z0-9.+_-]+/[a-z0-9.+_-]+
         reply_id:=nullif(record->>'replyId','')::uuid;
@@ -461,10 +466,11 @@ end $function$
             or object_path is distinct from concat_ws('/',w,t.id,actor,attachment_id) then
           raise exception 'Invalid attachment metadata' using errcode='22023';
         end if;
-        perform 1 from storage.objects o where o.bucket_id='intracom-attachments'
-          and o.name=object_path and o.owner_id=actor::text
-          and o.metadata->>'size'=size_bytes::text
-          and lower(split_part(coalesce(o.metadata->>'mimetype',''),';',1))=content_type
+        perform 1 from storage.objects o
+          where o.bucket_id='intracom-attachments' and o.name=object_path
+            and o.owner_id=actor::text
+            and o.metadata->>'size'=size_bytes::text
+            and lower(split_part(coalesce(o.metadata->>'mimetype',''),';',1))=content_type
           for update;
         if not found then
           raise exception 'Verified attachment upload required' using errcode='22023';
@@ -550,6 +556,7 @@ end $function$
   update intracom.command_receipt set response=result where workspace_id=w and actor_id=actor and request_id=request_key;
   return result;
 end $function$
+
 ;
 
 COMMIT;
