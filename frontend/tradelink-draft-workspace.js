@@ -799,7 +799,7 @@ function referenceCreator(creatorName,documentSaved=false){
    'Signed server identity and timestamp are captured on successful save.')+'</small>'+
   '</div></div>';
 }
-function renderSingleManagementApprovalWorkflow(creatorName,documentSaved,actorEmail='',documentId='',workflowState='draft',reviewStages=null){
+function renderSingleManagementApprovalWorkflow(creatorName,documentSaved,actorEmail='',documentId='',workflowState='draft',reviewStages=null,reviewStatusState=workflowState,revision=null,reviewCommitPending=null,busy=false){
  const approver='asenagan@watchdogautomation.com.ph';
  return '<section id="tl-section-approval" class="tl-reference-approval" aria-label="Verification and approval workflow">'+
   '<h4>Verification &amp; Approval Workflow</h4>'+referenceCreator(creatorName,documentSaved)+
@@ -810,8 +810,8 @@ function renderSingleManagementApprovalWorkflow(creatorName,documentSaved,actorE
    '<input type="hidden" name="approvedBy" value="Management">'+
    '<input type="hidden" name="approvedByEmail" value="'+escape(approver)+'">'+
    referenceAssignedPdfStage('approvedByEmail',approver,'Management review','secondary',{
-    actorEmail,documentSaved,documentId,workflowState,
-    reviewedAt:reviewStages?.secondary?.recordedAt||null
+    actorEmail,documentSaved,documentId,revision,workflowState,reviewStatusState,
+    reviewCommitPending,busy,reviewedAt:reviewStages?.secondary?.recordedAt||null
    })+'</div></section>';
 }
 function renderApprovalFreeWorkflow(creatorName,documentSaved){
@@ -825,11 +825,11 @@ function renderApprovalFreeWorkflow(creatorName,documentSaved){
 function renderReferenceModuleWorkflow(type,fieldValue,data,creatorName,reviewContext={}){
  if(type==='po'&&reviewContext.approvalFreePreview)
   return renderApprovalFreeWorkflow(creatorName,reviewContext.documentSaved);
- const {actorEmail='',documentSaved=false,documentId='',workflowState='draft',reviewStages=null,gmPreview=false}=reviewContext;
+ const {actorEmail='',documentSaved=false,documentId='',workflowState='draft',reviewStatusState=workflowState,revision=null,reviewCommitPending=null,busy=false,reviewStages=null,gmPreview=false}=reviewContext;
  const value=name=>fieldValue(name,data[name]||'');
  const stage=(field,stageName,label)=>referenceAssignedPdfStage(field,value(field),label,stageName,{
-  actorEmail,documentSaved,documentId,workflowState,
-  reviewedAt:reviewStages?.[stageName]?.recordedAt||null,
+  actorEmail,documentSaved,documentId,revision,workflowState,reviewStatusState,
+  reviewCommitPending,busy,reviewedAt:reviewStages?.[stageName]?.recordedAt||null,
   exempt:stageName==='primary'&&reviewStages?.approvalPolicy===GM_SALES_EXEMPT_POLICY
  });
  const person=(label,name,placeholder,required=false,stageName='primary')=>
@@ -955,8 +955,9 @@ function renderQuotationVerification(fieldValue,data,creatorName='',reviewContex
   return renderApprovalFreeWorkflow(creatorName,reviewContext.documentSaved);
  if(reviewContext.singleApprovalPreview)
   return renderSingleManagementApprovalWorkflow(creatorName,reviewContext.documentSaved,
-   reviewContext.actorEmail,reviewContext.documentId,reviewContext.workflowState,reviewContext.reviewStages);
- const {actorEmail='',documentSaved=false,documentId='',workflowState='draft',reviewStages=null,gmPreview=false}=reviewContext;
+   reviewContext.actorEmail,reviewContext.documentId,reviewContext.workflowState,reviewContext.reviewStages,
+   reviewContext.reviewStatusState,reviewContext.revision,reviewContext.reviewCommitPending,reviewContext.busy);
+ const {actorEmail='',documentSaved=false,documentId='',workflowState='draft',reviewStatusState=workflowState,revision=null,reviewCommitPending=null,busy=false,reviewStages=null,gmPreview=false}=reviewContext;
  const {primary}=QUOTATION_APPROVAL_HIERARCHY;
  const exempt=reviewStages?.approvalPolicy===GM_SALES_EXEMPT_POLICY;
  const preview=!documentSaved&&gmPreview&&fieldValue('approvedByEmail',data.approvedByEmail||'asenagan@watchdogautomation.com.ph')==='asenagan@watchdogautomation.com.ph';
@@ -985,8 +986,8 @@ function renderQuotationVerification(fieldValue,data,creatorName='',reviewContex
    '<input type="hidden" name="verifiedBy" value="'+escape(primary.label)+'">'+
    '<small id="tl-quote-primary-note">Permanent first-stage reviewer for standard policy. Only this assigned signed account can validate. Eligible General Manager submissions do not require this review.</small>'+
    referenceAssignedPdfStage('verifiedByEmail',primary.email,'Sales Supervisor review','primary',{
-    actorEmail,documentSaved,documentId,workflowState,
-    reviewedAt:reviewStages?.primary?.recordedAt||null}))+
+    actorEmail,documentSaved,documentId,revision,workflowState,reviewStatusState,
+    reviewCommitPending,busy,reviewedAt:reviewStages?.primary?.recordedAt||null}))+
   '</div>'+
   '<div class="tl-reference-approval-stage">'+
    '<label for="tl-quote-approver-email">Secondary approver — Management</label>'+
@@ -996,8 +997,8 @@ function renderQuotationVerification(fieldValue,data,creatorName='',reviewContex
    '</select><input type="hidden" name="approvedBy" value="Management">'+
    '<small id="tl-quote-secondary-note">This existing management assignment does not grant roles or permissions.</small>'+
    referenceAssignedPdfStage('approvedByEmail',safeSelected,'Management review','secondary',{
-    actorEmail,documentSaved,documentId,workflowState,
-    reviewedAt:reviewStages?.secondary?.recordedAt||null})+
+    actorEmail,documentSaved,documentId,revision,workflowState,reviewStatusState,
+    reviewCommitPending,busy,reviewedAt:reviewStages?.secondary?.recordedAt||null})+
   '</div></section>';
 }
 /** One unsaved priced line; reuse the authoritative source calculation formula. */
@@ -1447,7 +1448,7 @@ export function snapshotTradeLinkDraftLineItems(form){
    unit:get('lineUnit'),serialNumber:get('lineSerialNumber')};
  });
 }
-function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error='',message='',lineDrafts=null,actorName='',actorEmail='',reviewStages=null,showModuleTabs=true,canCreate=false,canEditOwnDraft=false,actorModuleRole='',moduleNavigation='',actorId=''){
+function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error='',message='',lineDrafts=null,actorName='',actorEmail='',reviewStages=null,showModuleTabs=true,canCreate=false,canEditOwnDraft=false,actorModuleRole='',moduleNavigation='',actorId='',reviewCommitPending=null,busy=false){
  const editing=mode==='edit'&&
   ['draft','for-approval','revision-required','approved'].includes(row?.workflow_state)&&
   row.content&&typeof row.content==='object'&&
@@ -1459,7 +1460,9 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
  const line=Array.isArray(data.items)?data.items[0]||{}:{};
  const writeEnabled=editing||mode==='create';
  const live=TL03_DOMAIN_WRITES_ENABLED&&writeEnabled&&(canManage||(editing?canEditOwnDraft:canCreate));
+ const actualWorkflowState=editing?row.workflow_state:'draft';
  const workflowState=editing&&row.workflow_state!=='approved'?row.workflow_state:'for-approval';
+ const reviewStatusState=editing&&row.workflow_state==='approved'?'revision-required':actualWorkflowState;
  const documentId=editing?row.id:'';
  const selectedStatus=fieldValue('documentStatus',workflowState==='revision-required'?'for-approval':workflowState);
  const type=editing?data.documentType:fieldValue('documentType','quotation');
@@ -1633,9 +1636,13 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
      '<small>Recovered from the original TradeLink v1.42.0 template. Changes are saved with this document revision. No PDF, approval or document is generated by changing terms locally; eligible saved records remain printable through the existing workflow.</small>'+
     '</label></details>'+
    (type==='quotation'?renderQuotationVerification(fieldValue,data,creatorName,{
-    actorEmail,documentSaved:editing,documentId,workflowState,reviewStages,approvalFreePreview:approvalFree,singleApprovalPreview:singleApproval,gmPreview:tradeLinkGmApprovalPreview(actorEmail,actorModuleRole)}):
+    actorEmail,documentSaved:editing,documentId,workflowState:actualWorkflowState,reviewStatusState,
+    revision:editing?row.revision:null,reviewCommitPending,busy,reviewStages,
+    approvalFreePreview:approvalFree,singleApprovalPreview:singleApproval,gmPreview:tradeLinkGmApprovalPreview(actorEmail,actorModuleRole)}):
     renderReferenceModuleWorkflow(type,fieldValue,data,creatorName,{
-     actorEmail,documentSaved:editing,documentId,workflowState,reviewStages,approvalFreePreview:approvalFree,gmPreview:tradeLinkGmApprovalPreview(actorEmail,actorModuleRole)}))+
+     actorEmail,documentSaved:editing,documentId,workflowState:actualWorkflowState,reviewStatusState,
+     revision:editing?row.revision:null,reviewCommitPending,busy,reviewStages,
+     approvalFreePreview:approvalFree,gmPreview:tradeLinkGmApprovalPreview(actorEmail,actorModuleRole)}))+
    '<div class="tl-draft-actions">'+
     '<button type="button" class="secondary" data-action="tradelink-draft-clear">Clear form</button>'+
    '</div><p data-tradelink-draft-preview-status data-validation="pending" role="status" aria-live="polite" aria-atomic="true">'+
@@ -2057,11 +2064,21 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
         const canPrint=(canManage||(creatorMode&&row.createdByActor===true))&&
          row.workflowState==='approved';
         const reviewerStage=canReview&&!canManage&&
-         ['primary','secondary'].includes(row.assignedStage)&&
-         row.workflowState==='for-approval'&&!row.archived;
+         ['primary','secondary'].includes(row.assignedStage)&&!row.archived;
         const stage=row.assignedStage;
         const recordedAt=stage==='primary'?row.primaryAt:row.secondaryAt;
-        const exempt=row.approvalPolicy===GM_SALES_EXEMPT_POLICY;
+        const assignedEmail=stage==='primary'?row.primaryEmail:row.secondaryEmail;
+        const exempt=(row.approvalPolicy===GM_SALES_EXEMPT_POLICY||
+         row.approvalPolicy===DSENAGAN_MANAGEMENT_SINGLE_POLICY)&&stage==='primary';
+        const pendingCommitMatches=Boolean(view.reviewCommitPending&&
+         view.reviewCommitPending.documentId===row.documentId&&
+         view.reviewCommitPending.revision===row.revision&&
+         view.reviewCommitPending.stage===stage);
+        const reviewStatus=reviewerStage?tradeLinkReviewStageStatus({
+         workflowState:row.workflowState,reviewStatusState:row.workflowState,
+         actorEmail,assignedEmail,reviewedAt:recordedAt,
+         pendingCommit:pendingCommitMatches,exempt,documentSaved:true
+        }):null;
         const actions=[];
         if(canEditRow&&tradeLinkDraftEditHref(row.documentId)){
          actions.push('<a class="secondary" data-tradelink-document-edit href="'+
@@ -2093,10 +2110,18 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
           (statusDisabled?' disabled title="Status updates require existing document management access"':'')+
           '>Save status</button>');
         }
-        if(reviewerStage&&!recordedAt&&!(exempt&&stage==='primary')){
-         actions.push('<button type="button" class="primary" data-action="tradelink-document-review-stage" '+
-          'data-id="'+escape(row.documentId)+'" data-stage="'+escape(stage)+'"'+
-          (view.busy?' disabled':'')+'>Use Time Now</button>');
+        if(reviewStatus&&reviewStatus.key!=='not-ready'){
+         actions.push('<p class="tl-reference-review-status" data-review-state="'+
+          escape(reviewStatus.key)+'" role="status" aria-live="polite">'+
+          escape(reviewStatus.label)+'</p>');
+         if(reviewStatus.key==='awaiting'&&TL03_DUAL_REVIEW_ENABLED){
+          actions.push('<button type="button" class="primary" data-action="tradelink-document-review-stage" '+
+           'data-id="'+escape(row.documentId)+'" data-stage="'+escape(stage)+'"'+
+           (view.busy||pendingCommitMatches?' disabled aria-disabled="true"':'')+
+           ' title="Record your signed server validation time">Use Time Now</button>');
+         }
+         if(reviewStatus.key==='unverified')
+          actions.push('<small>Refresh this document before retrying. No second validation request will be sent from this view.</small>');
         }
         return actions.join(' ');
        })()+
@@ -2382,6 +2407,6 @@ export function renderTradeLinkDraftWorkspace({detail,workspaceId,view=initialTr
    renderEditor(selected?.record,view.mode,canManage,
    view.mode==='edit'&&!selected?null:view.formValues,view.draftNotice||'',
    view.error||'',view.message||'',view.lineDrafts,actorName,actorEmail,view.reviewStages||null,showModuleTabs,
-   canCreate,view.canEditExisting===true||view.canEditOwnDraft===true,actorModuleRole,moduleNavigation,actorId))+
+   canCreate,view.canEditExisting===true||view.canEditOwnDraft===true,actorModuleRole,moduleNavigation,actorId,view.reviewCommitPending||null,view.busy===true))+
   '</div>';
 }
