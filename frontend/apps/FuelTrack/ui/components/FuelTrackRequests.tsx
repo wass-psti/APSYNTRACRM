@@ -593,7 +593,11 @@ function SignedRequests({
               maxLength={120}
               value={model.filters.search}
               placeholder="Search requestor, plate, status or purpose"
-              onChange={() => undefined}
+              onChange={(event) => onFilterChange?.({
+                search: event.currentTarget.value,
+                limit: 25,
+                expandedId: null,
+              })}
             />
           </label>
           <div className="ft3-request-toolbar-actions">
