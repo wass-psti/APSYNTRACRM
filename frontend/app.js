@@ -113,6 +113,7 @@ import {renderFuelTrackAnalytics,normalizeFuelTrackAnalyticsView,normalizeFuelTr
 import {renderFuelTrackRequests,fuelTrackRequestsModel,fuelTrackRequestsSummary,fuelTrackRequestsCsv,fuelTrackRequestQuickDates,FUELTRACK_REQUEST_FILTER_DEFAULTS} from './fueltrack-v3-requests.js';
 import {FUELTRACK_ACTIVITY_FILTER_DEFAULTS,fuelTrackActivityModel,fuelTrackActivityCsv} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127';
 import {FuelTrackV3DomainClient,verifyFuelTrackSubmission} from './fueltrack-v3-native.js';
+import {getFuelTrackSubmissionKey,clearFuelTrackSubmissionKey} from './fueltrack-v3-submission-key.js?v=cp-ft-ops-01a-m2-idempotency-01-20261210';
 import {runFuelTrackSignedPreflight} from './fueltrack-v3-signed-preflight.js';
 import {fuelTrackNewRequestPayload} from './fueltrack-v3-new-request.js?v=cp-ft-new-request-redesign-01-20261126';
 import {FuelTrackV3ReceiptStorageClient,validFuelTrackReceiptFile} from './fueltrack-v3-receipt-storage.js';
@@ -16732,9 +16733,16 @@ root.addEventListener('submit',event=>{
   try{payload=fuelTrackNewRequestPayload(form);}
   catch(err){if(note)note.textContent=errorMessage(err);return;}
   const fingerprint=JSON.stringify(payload);
-  const key=state.fuelTrackPendingSubmission?.fingerprint===fingerprint?
-    state.fuelTrackPendingSubmission.key:crypto.randomUUID();
-  state.fuelTrackPendingSubmission={fingerprint,key};
+  const pending=state.fuelTrackPendingSubmission;
+  const pendingMatches=pending?.fingerprint===fingerprint&&
+   pending.userId===userId&&pending.workspaceId===workspaceId&&
+   pending.boardId===FUELTRACK_V3_ID;
+  const submission=pendingMatches?pending:getFuelTrackSubmissionKey({
+   fingerprint,userId,workspaceId,boardId:FUELTRACK_V3_ID,
+   createId:()=>crypto.randomUUID()
+  });
+  const key=submission.key;
+  state.fuelTrackPendingSubmission={fingerprint,key,userId,workspaceId,boardId:FUELTRACK_V3_ID};
   state.fuelTrackBackendBusy=true;
   button.disabled=true;button.textContent='Submitting…';
   const client=new FuelTrackV3DomainClient({api:db,auth,boardId:FUELTRACK_V3_ID,workspaceId});
@@ -16744,6 +16752,7 @@ root.addEventListener('submit',event=>{
    if(!same())return;
    verifyFuelTrackSubmission(result,snapshot);
    state.fuelTrackBackend={snapshot,analytics:null};
+   clearFuelTrackSubmissionKey({fingerprint,userId,workspaceId,boardId:FUELTRACK_V3_ID,key});
    state.fuelTrackPendingSubmission=null;
    form.reset();
    toast('Fuel request submitted for approval.');
