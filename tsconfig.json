@@ -14,6 +14,11 @@
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["frontend/react/**/*.ts", "frontend/apps/Chatroom/ui/**/*.ts"],
+  "include": [
+    "frontend/react/**/*.ts",
+    "frontend/apps/Chatroom/ui/**/*.ts",
+    "frontend/apps/FuelTrack/ui/**/*.ts",
+    "frontend/apps/FuelTrack/ui/**/*.tsx"
+  ],
   "exclude": ["node_modules", "dist"]
 }

@@ -6,6 +6,8 @@ on:
       - 'supabase/migration-candidates/dda-activity-persistence.sql'
       - 'scripts/sql/dda-activity-persistence-test.sql'
       - 'supabase/migration-candidates/dda-activity-rpc.sql'
+      - 'supabase/migration-candidates/dda-task-management.sql'
+      - 'scripts/sql/dda-task-management-test.sql'
       - 'scripts/sql/dda-activity-rpc-test.sql'
       - 'scripts/dda-activity-concurrency.sh'
       - 'frontend/apps/DailyDepartmentActivity/**'
@@ -17,6 +19,8 @@ on:
       - 'supabase/migration-candidates/dda-activity-persistence.sql'
       - 'scripts/sql/dda-activity-persistence-test.sql'
       - 'supabase/migration-candidates/dda-activity-rpc.sql'
+      - 'supabase/migration-candidates/dda-task-management.sql'
+      - 'scripts/sql/dda-task-management-test.sql'
       - 'scripts/sql/dda-activity-rpc-test.sql'
       - 'scripts/dda-activity-concurrency.sh'
       - 'frontend/apps/DailyDepartmentActivity/**'
@@ -59,3 +63,7 @@ jobs:
           PGDATABASE: dda_fixture
           PGPASSWORD: fixture-only
         run: bash scripts/dda-activity-concurrency.sh
+      - name: Run task ownership and deadline upgrade acceptance
+        env:
+          PGPASSWORD: fixture-only
+        run: psql -h localhost -U postgres -d dda_fixture -v ON_ERROR_STOP=1 -f scripts/sql/dda-task-management-test.sql

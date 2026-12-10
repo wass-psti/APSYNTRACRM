@@ -32,6 +32,13 @@ on:
       - 'frontend/fueltrack-v3-backend-projections.js'
       - 'frontend/tests/fueltrack-v3-backend-projections.test.mjs'
       - 'frontend/tests/fueltrack-v3-application.test.mjs'
+      - 'frontend/apps/FuelTrack/ui/**'
+      - 'frontend/fueltrack-react-host.js'
+      - 'frontend/tests/fueltrack-react-host.test.mjs'
+      - 'scripts/build-fueltrack-react-host.mjs'
+      - 'scripts/package-cloudflare-assets.mjs'
+      - 'package.json'
+      - 'tsconfig.json'
   pull_request:
     paths:
       - 'frontend/fueltrack-v3-signed-views.js'
@@ -63,6 +70,13 @@ on:
       - 'frontend/fueltrack-v3-backend-projections.js'
       - 'frontend/tests/fueltrack-v3-backend-projections.test.mjs'
       - 'frontend/tests/fueltrack-v3-application.test.mjs'
+      - 'frontend/apps/FuelTrack/ui/**'
+      - 'frontend/fueltrack-react-host.js'
+      - 'frontend/tests/fueltrack-react-host.test.mjs'
+      - 'scripts/build-fueltrack-react-host.mjs'
+      - 'scripts/package-cloudflare-assets.mjs'
+      - 'package.json'
+      - 'tsconfig.json'
 permissions:
   contents: read
 jobs:
@@ -80,6 +94,12 @@ jobs:
           cache: npm
       - name: Install locked frontend dependencies
         run: npm ci --no-audit --no-fund
+      - name: Type-check the shared CRM React platform
+        run: npm run typecheck
+      - name: Build the FuelTrack React host
+        run: npm run build:fueltrack-react
+      - name: Check FuelTrack React host source syntax
+        run: node --check frontend/fueltrack-react-host.js && node --check scripts/build-fueltrack-react-host.mjs
       - name: Check FuelTrack application entry syntax
         run: node --check frontend/app.js
       - name: Install Chromium for responsive browser acceptance
