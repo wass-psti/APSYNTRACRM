@@ -1506,6 +1506,22 @@ try {
     (item) => item.threadId === exactThread.threadId && item.replyId === exactReply.replyId,
   );
   assert.ok(exactMention, "The mentioned signed recipient must receive the exact reply notification.");
+  const exactThreadState = await e.loadThread(exactThread.threadId);
+  const exactActivityRows = realtimeMessages(
+    exactThread.threadId,
+    exactThreadState.thread.version,
+    "activity",
+  );
+  const exactMentionRealtime = exactActivityRows.find(
+    (row) => row.topic === "chatroom:user:" + eng.id,
+  );
+  assert.ok(
+    exactMentionRealtime?.private === true &&
+      exactMentionRealtime.event === "intracom-change" &&
+      exactMentionRealtime.payload.change_type === "activity",
+    "The mentioned signed recipient must receive its private activity invalidation.",
+  );
+  await deliverRealtimeHint(q, eng, exactMentionRealtime);
   await q.waitForFunction((expected) => {
     const badge = document.querySelector(".ic-portal__nav-count");
     return Number(badge?.textContent || 0) === expected;
