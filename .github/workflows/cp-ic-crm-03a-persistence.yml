@@ -131,6 +131,14 @@ jobs:
         with:
           node-version: "22"
       - run: npm ci --no-audit --no-fund
+      - name: Normalize and export Prettier-formatted attachment sources
+        run: |
+          npx prettier --write frontend/apps/Intracom/ui/AttachmentPanel.js frontend/apps/Intracom/ui/NativePortal.js frontend/apps/Intracom/ui/portal.css frontend/tests/fixtures/intracom-react-foundation.js frontend/apps/Intracom/attachments.js frontend/tests/intracom-attachments.test.mjs scripts/intracom-attachments-01a-browser.mjs
+          for file in frontend/apps/Intracom/ui/AttachmentPanel.js frontend/apps/Intracom/ui/NativePortal.js frontend/apps/Intracom/ui/portal.css frontend/tests/fixtures/intracom-react-foundation.js frontend/apps/Intracom/attachments.js frontend/tests/intracom-attachments.test.mjs scripts/intracom-attachments-01a-browser.mjs; do
+            printf 'FORMAT_BEGIN:%s\\n' "$file"
+            base64 "$file"
+            printf 'FORMAT_END:%s\\n' "$file"
+          done
       - name: Verify native repository and durable command recovery unit tests
         run: node --test frontend/tests/platform-sync.test.mjs frontend/tests/intracom-native-repository.test.mjs frontend/tests/intracom-command-recovery.test.mjs frontend/tests/intracom-attachments.test.mjs frontend/tests/intracom-ui-05a.test.mjs frontend/tests/intracom-react-foundation.test.mjs
       - name: Build self-contained production React host
