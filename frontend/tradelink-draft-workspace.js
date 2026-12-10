@@ -1403,6 +1403,41 @@ export function snapshotTradeLinkDraftLineItems(form){
    unit:get('lineUnit'),serialNumber:get('lineSerialNumber')};
  });
 }
+
+/** Return a new line list with an item inserted after the requested stable ID. */
+export function insertTradeLinkDraftLine(lines,item,afterId=''){
+ if(!item||typeof item.id!=='string'||!item.id)return null;
+ const next=Array.isArray(lines)?lines.slice():[];
+ if(next.some(line=>line.id===item.id))return null;
+ const index=afterId?next.findIndex(line=>line.id===afterId):-1;
+ next.splice(index>=0?index+1:next.length,0,item);
+ return next;
+}
+
+/** Return a reordered copy, or null when the requested move is not possible. */
+export function moveTradeLinkDraftLine(lines,itemId,direction){
+ if(!Array.isArray(lines)||!itemId)return null;
+ const index=lines.findIndex(line=>line.id===itemId);
+ const target=direction==='up'?index-1:direction==='down'?index+1:-1;
+ if(index<0||target<0||target>=lines.length)return null;
+ const next=lines.slice();
+ const [item]=next.splice(index,1);
+ next.splice(target,0,item);
+ return next;
+}
+
+/** Remove a line while retaining one editable blank row in the document. */
+export function removeTradeLinkDraftLine(lines,itemId,replacement){
+ if(!Array.isArray(lines)||!itemId)return null;
+ const index=lines.findIndex(line=>line.id===itemId);
+ if(index<0)return null;
+ const next=lines.slice();
+ if(next.length>1)next.splice(index,1);
+ else if(replacement&&typeof replacement.id==='string'&&replacement.id){
+  next[0]=replacement;
+ }else return null;
+ return next;
+}
 function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error='',message='',lineDrafts=null,actorName='',actorEmail='',reviewStages=null,showModuleTabs=true,canCreate=false,canEditOwnDraft=false,actorModuleRole='',moduleNavigation='',actorId='',reviewBlocked=false){
  const editing=mode==='edit'&&
   ['draft','for-approval','revision-required','approved'].includes(row?.workflow_state)&&
