@@ -2,7 +2,7 @@ import {statuses,supervisorFor,searchPersonnel,teamMembers,departmentScope,filte
 import {matchesActivityDraft} from './activity-repository.js';
 
 // Task Traceability (formerly Daily Department Activity). Presentation only:
-// the domain model, controller, repository and dda.* RPC contract are unchanged.
+// optional task metadata is enabled only by the authoritative snapshot capability.
 export const APP_TITLE = 'Task Traceability';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const option = (value,label,selected) => '<option value="'+esc(value)+'"'+(value===selected?' selected':'')+'>'+esc(label)+'</option>';

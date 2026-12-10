@@ -3,6 +3,7 @@
 begin;
 alter table dda.activity add column owner_id uuid, add column due_date date;
 alter table dda.activity add constraint dda_activity_owner_fk foreign key(workspace_id,owner_id) references dda.person(workspace_id,id);
+create index dda_activity_assignment_history_idx on dda.activity_event(workspace_id,record_id) where action='save-activity';
 
 create or replace function dda.activity_json(a dda.activity) returns jsonb
 language sql immutable set search_path='' as $$

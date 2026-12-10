@@ -26,7 +26,7 @@ begin
  r:=public.dda_submit_v1(w,req,v,'save-activity',data||jsonb_build_object('ownerId',b,'dueDate','2026-12-12'));
  assert r->>'acknowledgedRevision'=(v+1)::text;
  select p into row_data from jsonb_array_elements(r->'records') p where p->>'id'=aid::text;
- assert row_data @> data||jsonb_build_object('ownerId',b,'dueDate','2026-12-12');
+ assert row_data @> (data||jsonb_build_object('ownerId',b,'dueDate','2026-12-12'));
  assert jsonb_array_length(row_data->'assignmentHistory')=1;
  assert row_data->'assignmentHistory'->0 @> jsonb_build_object('fromOwnerId',a,'toOwnerId',b);
  r:=public.dda_submit_v1(w,req,v,'save-activity',data||jsonb_build_object('ownerId',b,'dueDate','2026-12-12'));
