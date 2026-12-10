@@ -1,0 +1,49 @@
+# CP-PL-PDE-COMPLETION-02 — RFQ baseline reconciliation (M1)
+
+## Evidence captured 2026-12-10
+
+CRM public main inspected: `a79a380371fc490a596f0edcb3846f8b3192ded1`. Original standalone source pinned to `0bddf9e00b3038f471d5ad5f09d8a466973957fb` in wass-psti/Project-Leads-Pre-Design-Engineering. PR #1310 merged at b36040eb0b4903318ddab96c0f8ad8c3ed98bc91. The prior closure document and registered catalog migration 20261210020838 were inspected; the production ledger contains that migration. No production writes were made.
+
+Source references:
+- Original: docs/requirements/procurement-01e.md, apps/api/src/modules/commercial/rfq.controller.ts, rfq.dto.ts, rfq.service.ts, native/contract-inventory.json.
+- CRM: docs/project-leads-native-operation-trace.json, frontend/apps/ProjectLeads/ProjectLeadsShell.js, Registry.js, native-repository.js, supabase/migration-candidates/project-leads-foundation.sql, project-leads-catalog.sql, project-leads-boq-commercial.sql.
+- Live read-only metadata: project_leads.rfqs, rfq_lines and attachments exist; no function with RFQ in its name in public/project_leads. Counts at inspection: 0 RFQs, 0 RFQ lines, 6 leads, 11 BOQ lines. The Supplier RFQs sidebar entry has no route key and is explicitly unavailable. No native RFQ repository methods were found.
+
+## Contract reconciliation
+
+The original procurement package was nonproduction-certified (01E/01E.1); its standalone behavior is a reference, not proof of CRM hosted parity. All 14 RFQ controller operations are classified below. The existing native foundation tables are reusable but do not establish operational RFQ support.
+
+| Original contract | CRM disposition | Target |
+| --- | --- | --- |
+| availability | Pending | Existing signed commercial capability |
+| list | Pending | Scoped registry and detail |
+| create | Pending | Selected BOQ lines, one supplier per RFQ; multi-supplier creation transaction |
+| update | Pending | Draft-only, expected versions |
+| document | Pending | Downloadable original request spreadsheet |
+| send | External delivery deferred | Explicit manual issuance, no simulated external success |
+| reply | Pending | Sent-only, versioned price/currency/lead time/notes |
+| previewImport | Pending | Non-mutating mapped reply preview |
+| importReply | Pending | Atomic validated mapped reply import |
+| finalize | Pending | Explicit response completion |
+| cancel | Pending | Original allowed transitions, retained history |
+| compare | Pending | Common-currency item and complete-set totals |
+| apply | Pending | Atomic chosen prices, one BOQ revision, optional price history |
+| scorecards | Pending | Original supplier metrics, derived from actual RFQs |
+
+## Implementation decisions
+
+- Preserve the original one-supplier-per-RFQ schema; multi-supplier creation produces separate RFQs sharing a lead and selected BOQ lines. Do not add duplicate catalog, supplier, BOQ or RFQ registries.
+- Existing signed context and commercial role boundary remain unchanged. Reuse the existing capability/configuration pattern, BOQ decimal/FX calculations, revision transaction tail, quoted TSV parser and supplier-product audit history (including supplier.product.rfq.applied).
+- Capture source BOQ line identity/version when drafting; check current lead, RFQ, quote-line and source-line versions at application. Do not silently apply a stale quote or change quantities, engineering text, markup, selling overrides or unrelated lines. Derived selling totals can recalculate under established costing rules.
+- Original compare returns converted unit offers, not complete-set totals. Missing FX must remain non-comparable, not zero. Compare extended quantities over an identical selected BOQ set, do not label incomplete suppliers cheapest; use existing currency precision and FX effective-date rules. Keep ties and manual choice.
+- Original apply handles one RFQ, may skip stale selected lines and sets APPLIED after a subset. For mixed suppliers, require a single transaction covering selected offers from multiple RFQs, with no duplicate target BOQ line. Reject stale/invalid selected offers atomically; record precisely which lines were applied and preserve unselected offers/history. Define partial application state explicitly without inventing new lifecycle statuses unless necessary.
+- Optional catalog synchronization must not replace newer prices or erase supplier SKU or unrelated mapping fields; reuse audited price history. Default off.
+- Reuse existing attachment association and certified document transport only if RFQ-specific storage/ownership paths can be qualified. Do not claim uploaded documents work until signed round-trip evidence exists.
+- Include overdue indicators and scorecards from original FR-M6/FR-L3, derived on read; no scheduler or live email integration. External provider dispatch remains deferred.
+- No production migration/UAT writes without explicit approval; candidate first, disposable DB replay and signed acceptance, then normal release and activation. No paid infrastructure, permission redesign, local setup or model training.
+
+## Roadmap / acceptance
+
+M1: reconcile source, original contracts, existing native and production metadata (this document; 14/14 original RFQ operations classified). M2: inactive SQL candidate for scoped registry, draft batch and lifecycle; prove two suppliers, selected lines, unique numbering, stale rejection, atomic rollback and no changes to existing data. M3: React registry/navigation and BOQ selection; signed responsive create/edit/view acceptance. M4: reply, mapped import preview/commit, generated request and supplier document association; prove persistence, attachment ownership and invalid/duplicate rejection. M5: common-currency item and complete-set totals, tie and missing-FX cases, supplier metrics and manual selection. M6: atomic mixed/single supplier application and optional catalog synchronization; verify one immutable BOQ revision and no unrelated changes, stale/concurrent/retry cases. M7: all applicable focused and regression tests, fresh migration replay, signed browser checks and release qualification. M8: exact candidate authorization, deployment, single migration registration, controlled signed hosted UAT, historical preservation, reconciliation to public main and closure.
+
+This is an evidence/requirements document only. M2–M8 are not implemented or qualified by this change; no runtime behavior or production state changed.
