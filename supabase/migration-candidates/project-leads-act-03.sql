@@ -30,7 +30,7 @@ LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $pl$
 DECLARE l project_leads.leads%ROWTYPE; c project_leads.clients%ROWTYPE; b jsonb; page_data jsonb; row_data jsonb;
  customer jsonb; lines jsonb:='[]'; money jsonb; rule jsonb; fx jsonb; policy jsonb; policy_id uuid;
  blockers text[]:=ARRAY[]::text[]; o integer:=0; n integer; minor integer; tax_rate numeric; subtotal numeric; tax_total numeric;
- base_total numeric; approval_required boolean:=false; base_code text; code text; validity date; date_text text;
+ base_total numeric; approval_required boolean:=false; base_code text; quote_code text; validity date; date_text text;
  today date:=(statement_timestamp() AT TIME ZONE 'Asia/Manila')::date; fx_day date:=(statement_timestamp() AT TIME ZONE 'UTC')::date;
  notes boolean; contact_name text; line_unit_cost numeric;
 BEGIN
@@ -48,18 +48,18 @@ BEGIN
  SELECT * INTO c FROM project_leads.clients WHERE id=l."clientId" AND "archivedAt" IS NULL;
  IF NOT FOUND THEN blockers:=array_append(blockers,'Select an active client.'); END IF;
  SELECT name INTO contact_name FROM project_leads.contacts WHERE id=l."contactId" AND "clientId"=l."clientId" AND "archivedAt" IS NULL;
- code:=b->>'currencyCode'; SELECT "minorUnit" INTO minor FROM project_leads.currencies WHERE currencies.code=quote_calculate.code AND "isActive" AND "archivedAt" IS NULL;
+ quote_code:=b->>'currencyCode'; SELECT "minorUnit" INTO minor FROM project_leads.currencies WHERE currencies.code=quote_code AND "isActive" AND "archivedAt" IS NULL;
  SELECT coalesce((SELECT value#>>'{}' FROM project_leads.settings WHERE key='base_currency' AND "archivedAt" IS NULL AND "effectiveFrom"<=statement_timestamp() ORDER BY "effectiveFrom" DESC,id DESC LIMIT 1),'PHP') INTO base_code;
  -- The same effective-rate ordering as the native BOQ calculation; do not expose this internal snapshot.
- SELECT jsonb_build_object('baseCurrencyCode',base_code,'quoteCurrencyCode',code,'calculationDate',fx_day,'rates',
+ SELECT jsonb_build_object('baseCurrencyCode',base_code,'quoteCurrencyCode',quote_code,'calculationDate',fx_day,'rates',
   coalesce(jsonb_agg(jsonb_build_object('fromCurrencyCode',x."fromCurrencyCode",'toCurrencyCode',x."toCurrencyCode",'rate',trim_scale(x.rate)::text,'effectiveDate',x."effectiveDate",'id',x.id) ORDER BY x."fromCurrencyCode",x."toCurrencyCode"),'[]'::jsonb))
  INTO fx FROM (SELECT DISTINCT ON ("fromCurrencyCode","toCurrencyCode") id,"fromCurrencyCode","toCurrencyCode",rate,"effectiveDate" FROM project_leads.fx_rates
  WHERE "archivedAt" IS NULL AND "effectiveDate"<=fx_day ORDER BY "fromCurrencyCode","toCurrencyCode","effectiveDate" DESC,id DESC) x;
  SELECT jsonb_build_object('id',t.id,'name',t.name,'ratePct',trim_scale(t."ratePct")::text,'effectiveFrom',t."effectiveFrom",'effectiveTo',t."effectiveTo")
- INTO rule FROM project_leads.tax_rules t WHERE t."currencyCode"=code AND t."archivedAt" IS NULL AND t."effectiveFrom"<=today AND (t."effectiveTo" IS NULL OR t."effectiveTo">=today)
+ INTO rule FROM project_leads.tax_rules t WHERE t."currencyCode"=quote_code AND t."archivedAt" IS NULL AND t."effectiveFrom"<=today AND (t."effectiveTo" IS NULL OR t."effectiveTo">=today)
  AND (t."clientId"=l."clientId" OR (t."clientId" IS NULL AND t."isDefault")) ORDER BY (t."clientId" IS NOT NULL) DESC,t."effectiveFrom" DESC,t."ruleKey" DESC LIMIT 1;
- IF rule IS NULL AND code='PHP' THEN rule:=jsonb_build_object('id',NULL,'name','PHP VAT (default)','ratePct','12','effectiveFrom',NULL,'effectiveTo',NULL); END IF;
- IF rule IS NULL THEN blockers:=array_append(blockers,'Configure a tax rule for '||code||'.'); ELSE tax_rate:=(rule->>'ratePct')::numeric; IF tax_rate NOT BETWEEN 0 AND 100 THEN RAISE EXCEPTION 'Invalid tax rate' USING ERRCODE='22023'; END IF; END IF;
+ IF rule IS NULL AND quote_code='PHP' THEN rule:=jsonb_build_object('id',NULL,'name','PHP VAT (default)','ratePct','12','effectiveFrom',NULL,'effectiveTo',NULL); END IF;
+ IF rule IS NULL THEN blockers:=array_append(blockers,'Configure a tax rule for '||quote_code||'.'); ELSE tax_rate:=(rule->>'ratePct')::numeric; IF tax_rate NOT BETWEEN 0 AND 100 THEN RAISE EXCEPTION 'Invalid tax rate' USING ERRCODE='22023'; END IF; END IF;
  n:=(b->>'lineCount')::integer;
  IF n=0 THEN blockers:=array_append(blockers,'Add at least one BOQ line.'); END IF;
  IF (b->'totals'->>'pending')::integer>0 THEN blockers:=array_append(blockers,(b->'totals'->>'pending')||' BOQ line(s) need a buying price.'); END IF;
@@ -71,7 +71,7 @@ BEGIN
  WHILE o<n LOOP
   page_data:=CASE WHEN o=0 THEN b ELSE project_leads.read_boq(w,k,100,o) END;
   FOR row_data IN SELECT value FROM jsonb_array_elements(page_data->'lines') LOOP
-   line_unit_cost:=project_leads.boq_convert((row_data->>'buyingPrice')::numeric,row_data->>'buyingCurrencyCode',code,base_code,fx_day);
+   line_unit_cost:=project_leads.boq_convert((row_data->>'buyingPrice')::numeric,row_data->>'buyingCurrencyCode',quote_code,base_code,fx_day);
    lines:=lines||jsonb_build_array(jsonb_build_object('boqLineId',row_data->'id','sourceVersion',row_data->'version','position',row_data->'position',
     'section',row_data->'section','description',row_data->'description','partNo',row_data->'modelPartNo','quantity',row_data->'quantity',
     'unit',row_data->'unit'->'code','note',row_data->'note','sellingUnitPrice',row_data->'sellingUnitPrice','lineTotal',row_data->'sellingTotal','unitCost',trim_scale(line_unit_cost)::text));
@@ -85,11 +85,11 @@ BEGIN
  END IF;
  customer:=project_leads.quote_customer_projection(jsonb_build_object('schemaVersion',1,'leadName',l.name,'clientName',coalesce(c.name,''),'clientAddress',coalesce(c.address,''),'contactName',contact_name,
  'letterheadName',btrim(coalesce(f->>'letterheadName','')),'letterheadAddress',coalesce(f->>'letterheadAddress',''),'designObjectives',l."designObjectives",'scopeIn',l."scopeIn",'scopeOut',l."scopeOut",
- 'currencyCode',code,'minorUnit',minor,'taxName',rule->>'name','taxRate',rule->>'ratePct','validityDate',validity,'showNotes',notes,'paymentTerms',f->>'paymentTerms',
+ 'currencyCode',quote_code,'minorUnit',minor,'taxName',rule->>'name','taxRate',rule->>'ratePct','validityDate',validity,'showNotes',notes,'paymentTerms',f->>'paymentTerms',
  'deliveryTerms',f->>'deliveryTerms','exclusions',f->>'exclusions','lines',lines,'totals',money));
  SELECT id,value INTO policy_id,policy FROM project_leads.settings WHERE key='quote_policy' AND "archivedAt" IS NULL AND "effectiveFrom"<=statement_timestamp() ORDER BY "effectiveFrom" DESC,id DESC LIMIT 1;
  IF money IS NOT NULL AND policy->>'approvalThreshold' IS NOT NULL THEN
-  base_total:=project_leads.boq_convert((money->>'grandTotal')::numeric,code,base_code,base_code,fx_day);
+  base_total:=project_leads.boq_convert((money->>'grandTotal')::numeric,quote_code,base_code,base_code,fx_day);
   IF base_total IS NULL THEN blockers:=array_append(blockers,'Approval threshold requires an effective base-currency FX rate.');
   ELSE approval_required:=base_total>(policy->>'approvalThreshold')::numeric; END IF;
  END IF;

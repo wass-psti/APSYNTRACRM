@@ -1,6 +1,7 @@
 import { WORK_MANAGEMENT_WORKSPACE_ID, isWorkspaceId } from "../../workspace-identity.js";
 import {progressSections,checklistStatuses,validateProgress,validateChecklistReceipt} from "./lead-progress.js";
 import {collaborationSections,collaborationOps,validateCollaboration,validateCollaborationReceipt} from "./lead-collaboration.js";
+import {quoteOperations,validateQuotes,validateQuotePreview,validateQuoteWrite} from "./lead-quotes.js";
 
 function boqPage(id,limit,offset){
  if(!isWorkspaceId(id)||!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(offset)||offset<0||offset>2147483647)throw Error("Invalid BOQ page.");
@@ -584,6 +585,24 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
     validate(result.selected,limit,offset);
    }
    return result;
+  },
+  async quotes({leadId=null,quoteId=null,limit=25,offset=0,query=""}={}){
+   if((leadId!==null&&!isWorkspaceId(leadId))||(quoteId!==null&&!isWorkspaceId(quoteId))||!Number.isInteger(limit)||limit<1||limit>50||!Number.isInteger(offset)||offset<0||offset>2147483647||typeof query!=="string"||query.length>120)throw Error("Invalid quotation request.");
+   const result=await request("project_leads_quotes_v1",{p_lead_id:leadId,p_quote_id:quoteId,p_limit:limit,p_offset:offset,p_query:query},"project-leads-quotes-v1");
+   return validateQuotes(result,leadId,quoteId,offset,limit);
+  },
+  async quotesAvailable(leadId=null){
+   try{await this.quotes({leadId,limit:1});return true;}
+   catch(error){check();if(error?.code==="PGRST202")return false;throw error;}
+  },
+  async previewQuote(id,version,fields){
+   const result=await request("project_leads_quote_preview_v1",{...leadArgs(id,version),p_fields:fieldsObject(fields)},"project-leads-quote-preview-v1");
+   return validateQuotePreview(result,id,version);
+  },
+  async writeQuote(id,version,operation,recordId,recordVersion,fields){
+   if(!quoteOperations.includes(operation)||(operation==="create"?(recordId!==null||recordVersion!==null):(!isWorkspaceId(recordId)||!Number.isSafeInteger(recordVersion)||recordVersion<1)))throw Error("Invalid quotation operation.");
+   const result=await request("project_leads_quote_write_v1",{...leadArgs(id,version),p_operation:operation,p_quote_id:recordId,p_quote_version:recordVersion,p_fields:fieldsObject(fields)},"project-leads-quote-write-v1");
+   return validateQuoteWrite(result,id,operation,recordId,version);
   },
   async leadCollaboration(id,section,query=""){
    if(!isWorkspaceId(id)||!collaborationSections.includes(section)||typeof query!=="string"||query.length>120)throw Error("Invalid collaboration request.");
