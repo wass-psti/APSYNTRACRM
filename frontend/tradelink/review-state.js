@@ -4,6 +4,11 @@ import {requiredTradeLinkReviewStages} from './approval-policy.js?v=cp-tl-accoun
 const email=value=>String(value??'').trim().toLowerCase();
 const validTime=value=>typeof value==='string'&&Number.isFinite(Date.parse(value));
 const sameTime=(a,b)=>validTime(a)&&validTime(b)&&a===b;
+export function validLatestValidation(value,originalAt){
+ return value==null||Boolean(validTime(originalAt)&&value&&
+  typeof value.requestId==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.requestId)&&
+  validTime(value.recordedAt)&&Date.parse(value.recordedAt)>=Date.parse(originalAt));
+}
 const fields={
  quotation:['verifiedByEmail','approvedByEmail'],
  po:['verifiedBy','approvedBy'],esi:['verifiedBy','approvedBy'],
@@ -19,11 +24,14 @@ export function savedReviewAssignee(record,stage){
 export function reviewStageAvailable(row,stage){
  if(!row||!['primary','secondary'].includes(stage)||!row.approvalPolicy||
     !Number.isSafeInteger(row.revision)||row.revision<1||
-    row.workflowState!=='for-approval'||row.archived||row.deleted||
+    !['for-approval','approved'].includes(row.workflowState)||row.archived||row.deleted||
     row.assignedStage!==stage) return false;
  try{
-  return requiredTradeLinkReviewStages(row.approvalPolicy).includes(stage)&&
-   (stage==='primary'?row.primaryAt:row.secondaryAt)===null;
+  const original=stage==='primary'?row.primaryAt:row.secondaryAt;
+  if(!requiredTradeLinkReviewStages(row.approvalPolicy).includes(stage))return false;
+  if(row.repeatValidation===true)return row.workflowState==='for-approval'?
+   original===null||validTime(original):validTime(original);
+  return row.workflowState==='for-approval'&&original===null;
  }catch{return false;}
 }
 
@@ -40,12 +48,16 @@ export function savedReviewMetadata(record,bundle){
     snapshot.revision!==record.revision||!meta||!meta.approvalPolicy||
     (meta.primaryAt!==null&&!validTime(meta.primaryAt))||
     (meta.secondaryAt!==null&&!validTime(meta.secondaryAt))||
+    !validLatestValidation(meta.latestPrimary,meta.primaryAt)||
+    !validLatestValidation(meta.latestSecondary,meta.secondaryAt)||
+    (meta.repeatValidation!==undefined&&typeof meta.repeatValidation!=='boolean')||
     (record.workflow_state==='for-approval'&&meta.approved===true))return null;
  try{requiredTradeLinkReviewStages(meta.approvalPolicy);}catch{return null;}
  return {documentId:record.id,revision:record.revision,state:record.workflow_state,
   approvalPolicy:meta.approvalPolicy,
-  primary:meta.primaryAt===null?null:{recordedAt:meta.primaryAt},
-  secondary:meta.secondaryAt===null?null:{recordedAt:meta.secondaryAt}};
+  ...(meta.repeatValidation===true?{repeatValidation:true}:{}),
+  primary:meta.primaryAt===null?null:{recordedAt:meta.primaryAt,...(meta.latestPrimary?{latestValidation:meta.latestPrimary}:{})},
+  secondary:meta.secondaryAt===null?null:{recordedAt:meta.secondaryAt,...(meta.latestSecondary?{latestValidation:meta.latestSecondary}:{})}};
 }
 
 export function savedReviewRow(record,metadata,actorEmail){
@@ -59,6 +71,8 @@ export function savedReviewRow(record,metadata,actorEmail){
   deleted:record.deleted_at!=null,approvalPolicy:bound?metadata.approvalPolicy:null,
   primaryEmail,secondaryEmail,assignedStage:actor&&actor===primaryEmail?'primary':
    actor&&actor===secondaryEmail?'secondary':null,
+  ...(bound&&metadata.repeatValidation===true?{repeatValidation:true,
+   latestPrimary:metadata.primary?.latestValidation??null,latestSecondary:metadata.secondary?.latestValidation??null}:{}),
   primaryAt:bound?metadata.primary?.recordedAt??null:undefined,
   secondaryAt:bound?metadata.secondary?.recordedAt??null:undefined};
 }
@@ -71,7 +85,7 @@ export async function readCurrentReview(workspace,documentId){
  return {record,reviewStages:savedReviewMetadata(record,bundle)};
 }
 
-export function verifiedReviewOutcome({before,after,stages,stage,actorId,receipt}){
+export function verifiedReviewOutcome({before,after,stages,stage,actorId,receipt,requestId=null}){
  const {record,reviewStages}=after??{};
  const event=stages?.[stage],expectedTime=reviewStages?.[stage]?.recordedAt;
  if(!record||!reviewStages||record.id!==before?.documentId||
@@ -85,5 +99,12 @@ export function verifiedReviewOutcome({before,after,stages,stage,actorId,receipt
     receipt.revision!==record.revision||receipt.stage!==stage||
     receipt.approvalPolicy!==stages.approvalPolicy||!sameTime(receipt.recordedAt,event.recordedAt)||
     (receipt.state==='approved'&&record.workflow_state==='for-approval')))return false;
+ if(requestId!==null){
+  const projected=reviewStages[stage]?.latestValidation,signed=event.latestValidation;
+  if(reviewStages.repeatValidation!==true||projected?.requestId!==requestId||
+   signed?.requestId!==requestId||!sameTime(projected.recordedAt,signed.recordedAt)||
+   (receipt&&(receipt.latestValidation?.requestId!==requestId||
+    !sameTime(receipt.latestValidation?.recordedAt,projected.recordedAt))))return false;
+ }
  return true;
 }

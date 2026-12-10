@@ -120,9 +120,9 @@ import {TRADELINK_BOARD_ID,tradeLinkSetupStatus,configureTradeLinkColumns,
  isTradeLinkBoard} from './tradelink-board-items.js';
 import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkApplicationRoute} from './tradelink-application-route.js';
 import {normalizeTradeLinkSection,renderTradeLinkApplication,filterTradeLinkRenderedRows,
- searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210';
+ searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210';
 import {renderTradeLinkSavedDocumentOutput,mountTradeLinkSavedDocumentOutput,
- closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-account-approval-01-20261202-01';
+ closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210';
 import {TradeLinkAttachmentClient,TL03_ATTACHMENTS_ENABLED}
  from './tradelink-attachments.js';
 import {TradeLinkDraftWorkspace,initialTradeLinkDraftView,resetTradeLinkDraftForm,parseTradeLinkDraftForm,
@@ -133,13 +133,13 @@ import {TradeLinkDraftWorkspace,initialTradeLinkDraftView,resetTradeLinkDraftFor
  prepareTradeLinkDraftCommand,tradeLinkApprovalFreeDraftPreview,
  renderTradeLinkDraftLineItem,snapshotTradeLinkDraftLineItems,restoreTradeLinkPendingSave,updateTradeLinkDraftLocalAmounts,
  updateTradeLinkLineRowTotals,updateTradeLinkDraftInputCurrencyLabels,updateTradeLinkDraftLocalSummary,
- normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210';
-import {reviewStageAvailable,savedReviewRow,savedReviewMetadata,readCurrentReview,verifiedReviewOutcome} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210';
+ normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210';
+import {reviewStageAvailable,savedReviewRow,savedReviewMetadata,readCurrentReview,verifiedReviewOutcome} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210-cp-tl-use-time-03a-20261210';
 import {summarizeTradeLinkSubmitReadiness} from './tradelink-submit-readiness.js';
 import {TL03_DOMAIN_READS_ENABLED,TL03_ANALYTICS_ENABLED,TL03_WORKFLOW_SUBMIT_ENABLED,
  TL03_WORKFLOW_REVIEW_ENABLED,TL03_WORKFLOW_DECISION_ENABLED,
  TL03_WORKFLOW_OPERATIONAL_ENABLED,TL03_DUAL_REVIEW_ENABLED,
- tradeLinkBoardProjectionMatches,tradeLinkSavedDraftMatches} from './tradelink-native.js?v=cp-tl-account-approval-01-20261202-01';
+ tradeLinkBoardProjectionMatches,tradeLinkSavedDraftMatches} from './tradelink-native.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210';
 import {runTradeLinkStageASignedReadOnly,renderTradeLinkStageAAcceptance,sanitizeTradeLinkStageAReport} from './tradelink-stage-a-signed-acceptance.js';
 import {runTradeLinkLocalSessionRevocation,renderTradeLinkSessionRevocation,renderTradeLinkSignedOutRevocationResult,sanitizeTradeLinkRevocationReport} from './tradelink-revoked-session-acceptance.js';
 import {runWs01B2SignedDiscovery,renderWs01B2SignedAcceptance,sanitizeWs01B2Report} from './workspace-b2-signed-acceptance.js';
@@ -11070,6 +11070,8 @@ async function action(name,button){
   const listed=inEditor?savedReviewRow(state.tradeLinkDraft.selected.record,
    state.tradeLinkDraft.reviewStages,actorEmail):state.tradeLinkDraft.rows.find(row=>row.documentId===documentId);
   if(!reviewStageAvailable(listed,stage))break;
+  // One key per intentional click; transport replay of the same key is idempotent.
+  const requestId=listed.repeatValidation===true?crypto.randomUUID():null;
   const seq=routeSerial,actor=auth.userId,workspace=state.context?.workspace_id;
   const same=()=>seq===routeSerial&&auth.isSignedIn&&auth.userId===actor&&
    state.context?.workspace_id===workspace&&(inEditor?tradeLinkDraftRoute()&&
@@ -11086,10 +11088,10 @@ async function action(name,button){
    if(!same())break;
    const fresh=savedReviewRow(before.record,before.reviewStages,actorEmail);
    if(fresh?.revision===listed.revision&&fresh.boardItemId===listed.boardItemId&&
-      fresh.approvalPolicy===listed.approvalPolicy&&reviewStageAvailable(fresh,stage)){
+      fresh.approvalPolicy===listed.approvalPolicy&&fresh.repeatValidation===listed.repeatValidation&&reviewStageAvailable(fresh,stage)){
     attempted=true;
     try{receipt=await tradeLinkDraftWorkspace.recordReviewStage({
-     documentId,expectedRevision:listed.revision,stage});}
+     documentId,expectedRevision:listed.revision,stage,...(requestId?{requestId}:{})});}
     catch(error){writeError=error;}
     if(!same())break;
    }
@@ -11106,7 +11108,7 @@ async function action(name,button){
       ]);
       if(!same())break;
       stages=evidence;
-      confirmed=verifiedReviewOutcome({before:listed,after,stages,stage,actorId:actor,receipt})&&
+      confirmed=verifiedReviewOutcome({before:listed,after,stages,stage,actorId:actor,receipt,requestId})&&
        tradeLinkBoardProjectionMatches(board?.items?.find(item=>item.id===listed.boardItemId),{
         boardItemId:listed.boardItemId,documentNumber:listed.documentNumber,updatedAt:after.record.updated_at});
       if(confirmed)break;
@@ -11116,7 +11118,7 @@ async function action(name,button){
    if(!same())break;
    const record=after.record,reviewStages=after.reviewStages;
    const sameRevision=record?.revision===listed.revision&&record.board_item_id===listed.boardItemId;
-   const message=confirmed?(record.workflow_state==='approved'?
+   const message=confirmed?(requestId&&(stage==='primary'?listed.primaryAt:listed.secondaryAt)?'Your signed validation time was updated.':record.workflow_state==='approved'?
     'Assigned validation recorded. Document Approved.':
     'Your signed validation time was recorded.'):
     receipt?'The server recorded your validation. Refresh All Documents to reconcile the latest state.':
@@ -11129,7 +11131,7 @@ async function action(name,button){
      ...(sameRevision?{selected:{documentId,record:reviewStages?{...record,approval_policy:reviewStages.approvalPolicy}:record},reviewStages}:
       {reviewStages:null}),
      error:confirmed?'':message,message:confirmed?message:''};
-    if(confirmed&&record.workflow_state==='approved')location.hash=tradeLinkApplicationHref('documents');
+    if(confirmed&&record.workflow_state==='approved'&&!requestId)location.hash=tradeLinkApplicationHref('documents');
    }else{
     let page,resetPage=false;
     try{page=await tradeLinkDraftWorkspace.searchPage({filters:currentFilters,cursor:currentPage?.cursor??null});}

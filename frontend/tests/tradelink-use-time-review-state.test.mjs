@@ -100,3 +100,41 @@ test('signed read context uses live state plus exact current revision metadata',
  assert.equal(result.reviewStages.approvalPolicy,policies[2]);
  assert.equal(reviewStageAvailable(savedReviewRow(result.record,result.reviewStages,primary),'primary'),false);
 });
+
+test('activated repeat validation preserves original evidence and supports each assigned document type',()=>{
+ const latest='2026-11-20T09:10:11.000000+00:00',requestId='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+ for(const type of Object.keys(fields)){
+  for(const state of ['for-approval','approved']){
+   const f=fixture(type,policies[0],state,stamp,state==='approved'?stamp:null);
+   f.bundle.revisions[0]={...f.bundle.revisions[0],repeatValidation:true,
+    latestPrimary:{requestId,recordedAt:latest}};
+   f.reviewStages=savedReviewMetadata(f.record,f.bundle);
+   const row=savedReviewRow(f.record,f.reviewStages,primary);
+   assert.equal(row.primaryAt,stamp);
+   assert.equal(row.latestPrimary.recordedAt,latest);
+   assert.equal(enabled(editor(f,primary),'primary'),true);
+   assert.equal(enabled(editor(f,secondary),'primary'),false);
+   assert.equal(enabled(editor(f,primary,{busy:true}),'primary'),false);
+   const html=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,canReview:true,actorEmail:primary,
+    view:{...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',sharedVisibility:true,rows:[{...row,documentType:type,createdAt:stamp,updatedAt:stamp}]}});
+   assert.match(html,/Latest validation:/);
+   assert.match(html,/data-action="tradelink-document-review-stage"/);
+   const stages={...f.reviewStages,primary:{...f.reviewStages.primary,actorId:actor,assignedEmail:primary}};
+   const args={before:row,after:{record:f.record,reviewStages:f.reviewStages},stages,stage:'primary',actorId:actor,receipt:null,requestId};
+   assert.equal(verifiedReviewOutcome(args),true);
+   assert.equal(verifiedReviewOutcome({...args,requestId:item}),false);
+  }
+ }
+});
+test('activated repeat validation still honors all revision policies and original approvals',()=>{
+ for(const policy of policies){
+  const f=fixture('quotation',policy,'approved',policy===policies[0]?stamp:null,policy===policies[3]?null:stamp);
+  f.bundle.revisions[0].repeatValidation=true;
+  f.reviewStages=savedReviewMetadata(f.record,f.bundle);
+  assert.equal(reviewStageAvailable(savedReviewRow(f.record,f.reviewStages,primary),'primary'),policy===policies[0]);
+  assert.equal(reviewStageAvailable(savedReviewRow(f.record,f.reviewStages,secondary),'secondary'),policy!==policies[3]);
+ }
+ const invalid=fixture('quotation',policies[0],'approved',null,stamp);
+ invalid.bundle.revisions[0].repeatValidation=true;
+ assert.equal(reviewStageAvailable(savedReviewRow(invalid.record,savedReviewMetadata(invalid.record,invalid.bundle),primary),'primary'),false);
+});

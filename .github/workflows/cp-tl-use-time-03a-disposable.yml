@@ -1,0 +1,28 @@
+name: CP-TL-USE-TIME-03A Repeatable Validation
+on:
+  pull_request:
+    paths:
+      - 'sql/candidates/cp-tl-use-time-03a-repeat-validation.sql'
+      - 'sql/tests/cp-tl-use-time-03a-disposable.sql'
+      - 'sql/tests/cp-tl-use-time-03a-matrix-disposable.sql'
+      - 'scripts/cp-tl-gm-05a-disposable.sh'
+      - '.github/workflows/cp-tl-use-time-03a-disposable.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sql/candidates/cp-tl-use-time-03a-repeat-validation.sql'
+      - 'sql/tests/cp-tl-use-time-03a-disposable.sql'
+      - 'sql/tests/cp-tl-use-time-03a-matrix-disposable.sql'
+      - 'scripts/cp-tl-gm-05a-disposable.sh'
+      - '.github/workflows/cp-tl-use-time-03a-disposable.yml'
+permissions:
+  contents: read
+jobs:
+  repeat-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: bash scripts/cp-tl-gm-05a-disposable.sh --repeat-validation

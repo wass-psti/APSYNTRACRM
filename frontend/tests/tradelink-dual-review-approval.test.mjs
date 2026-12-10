@@ -9,7 +9,7 @@ const source=async path=>readFile(new URL(path,root),'utf8');
 
 test('application imports the dual-review capability before using reviewer actions',async()=>{
  const app=await source('frontend/app.js');
- assert.match(app,/import\s*\{[^}]*\bTL03_DUAL_REVIEW_ENABLED\b[^}]*\}\s*from\s*['\"]\.\/tradelink-native\.js\?v=cp-tl-account-approval-01-20261202-01['\"]/s);
+ assert.match(app,/import\s*\{[^}]*\bTL03_DUAL_REVIEW_ENABLED\b[^}]*\}\s*from\s*['\"]\.\/tradelink-native\.js\?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210['\"]/s);
 });
 
 test('dual-review capability is enabled and all existing status labels remain present',()=>{
@@ -33,8 +33,10 @@ test('new document save defaults to For Approval and accepts explicit Draft only
 test('assigned reviewer validation is a signed RPC with independent stage identifiers',async()=>{
  const client=await source('frontend/tradelink-domain-client.js');
  const sql=await source('supabase/migrations/20261112091535_tradelink_for_approval_dual_review.sql');
- assert.match(client,/async recordReviewStage\(\{documentId,expectedRevision,stage\}/);
+ assert.match(client,/async recordReviewStage\(\{documentId,expectedRevision,stage,requestId=null\}/);
  assert.match(client,/tl03_record_review_stage/);
+ assert.match(client,/tl03_validate_review_again/);
+ assert.match(client,/p_request_id:requestId/);
  assert.match(sql,/UNIQUE\(document_id,document_revision,stage\)/);
  assert.match(sql,/Only the assigned reviewer account can record this stage/);
  assert.match(sql,/actor_id uuid NOT NULL REFERENCES auth\.users\(id\)/);

@@ -3,7 +3,7 @@
  */
 import {ApiError} from './session.js';
 import {USE_TIME_NOW_BUTTON_MARKUP} from './tradelink/use-time-now-button-markup.js?v=cp-tl-use-time-ui-01-20261210';
-import {reviewStageAvailable,savedReviewRow} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210';
+import {reviewStageAvailable,savedReviewRow} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210-cp-tl-use-time-03a-20261210';
 import {TRADELINK_MAX_ITEMS} from './tradelink/limits.js';
 import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEMENT_SINGLE_POLICY,tradeLinkGmApprovalPreview} from './tradelink/approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
 import {validUuid} from './data.js';
@@ -21,7 +21,7 @@ import {TradeLinkNativeClient,TL03_DOMAIN_READS_ENABLED,
  TL03_WORKFLOW_REVIEW_ENABLED,TL03_WORKFLOW_DECISION_ENABLED,
  TL03_WORKFLOW_OPERATIONAL_ENABLED,TL03_DUAL_REVIEW_ENABLED,
  validateTradeLinkDraftEnvelope,
- normalizeTradeLinkDomainRow} from './tradelink-native.js?v=cp-tl-account-approval-01-20261202-01';
+ normalizeTradeLinkDomainRow} from './tradelink-native.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210';
 
 export const TL03_DRAFT_INTERFACE_ENABLED=true; // presentation only
 const typeLabels=Object.freeze([
@@ -717,8 +717,10 @@ function referenceAssignedPdfStage(field,value,label,stage,{
   !reviewBlocked&&reviewStageAvailable(reviewRow,stage);
  const message=account?'Assigned account: '+account+'.':
   'Select an account to assign responsibility for '+label+'.';
- const shown=reviewedAt&&Number.isFinite(Date.parse(reviewedAt))?
-  new Date(reviewedAt).toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short'}):'';
+ const latest=stage==='primary'?reviewRow?.latestPrimary:reviewRow?.latestSecondary;
+ const displayed=latest?.recordedAt??reviewedAt;
+ const shown=displayed&&Number.isFinite(Date.parse(displayed))?
+  new Date(displayed).toLocaleString('en-PH',{dateStyle:'medium',timeStyle:reviewRow?.repeatValidation===true?'medium':'short'}):'';
  return '<div class="tl-reference-pdf-stage" data-tl-pdf-stage="'+escape(field)+'">'+
   '<p class="tl-reference-assigned-account" data-tl-pdf-assignee aria-live="polite">'+escape(message)+'</p>'+
   '<label for="tl-pdf-time-'+escape(field)+'">Review Date &amp; Time</label>'+
@@ -729,12 +731,12 @@ function referenceAssignedPdfStage(field,value,label,stage,{
    ' data-tl-pdf-time-control data-tl-review-stage="'+escape(stage)+'" '+
    'data-action="tradelink-document-review-stage" data-stage="'+escape(stage)+'" '+
    'data-id="'+escape(documentId)+'"'+
-   ' title="'+escape(canRecord?'Record your signed validation time':
+   ' title="'+escape(canRecord?(reviewedAt?'Update your signed validation time':'Record your signed validation time'):
     reviewedAt?'This review is already recorded':
     reviewBlocked?'Save or discard local changes before validating the saved revision.':
     'Only the assigned account can validate a saved For Approval document')+'"'+
    (account?'':' hidden'))+'</div>'+
-  '<small>'+(reviewedAt?'Signed validation recorded by the assigned account.':
+  '<small>'+(reviewedAt?(reviewRow?.repeatValidation===true?'Latest signed validation; original approval evidence is retained.':'Signed validation recorded by the assigned account.'):
    'The server records the signed account and actual validation time.')+'</small>'+
   '</div>';
 }
@@ -2017,7 +2019,7 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
         const canPrint=(canManage||(creatorMode&&row.createdByActor===true))&&
          row.workflowState==='approved';
         const stage=row.assignedStage;
-        const reviewerStage=canReview&&!canManage&&reviewStageAvailable(row,stage);
+        const reviewerStage=canReview&&(!canManage||row.repeatValidation===true)&&reviewStageAvailable(row,stage);
         const actions=[];
         if(canEditRow&&tradeLinkDraftEditHref(row.documentId)){
          actions.push('<a class="secondary" data-tradelink-document-edit href="'+
@@ -2050,6 +2052,8 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
           '>Save status</button>');
         }
         if(reviewerStage){
+         const latest=stage==='primary'?row.latestPrimary?.recordedAt??row.primaryAt:row.latestSecondary?.recordedAt??row.secondaryAt;
+         if(row.repeatValidation===true&&latest)actions.push('<small>Latest validation: '+escape(new Date(latest).toLocaleString('en-PH'))+'</small>');
          actions.push(renderUseTimeNowButton('class="primary" data-action="tradelink-document-review-stage" '+
           'data-id="'+escape(row.documentId)+'" data-stage="'+escape(stage)+'"'+
           (view.busy?' disabled':'')));
