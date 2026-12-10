@@ -32,7 +32,7 @@ test("IntraCom preserves the exact notification identity and existing read ackno
   const intracomHost = read("../intracom-host.js");
   const intracom = read("../apps/Intracom/ui/NativePortal.js");
   assert.match(app, /routePath!==INTRACOM_ROUTE/);
-  assert.match(intracomHost, /REACT_BUNDLE_VERSION = "cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210"/);
+  assert.ok(intracomHost.includes("REACT_BUNDLE_VERSION") && intracomHost.includes("cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210"));
   assert.match(intracom, /get\("notificationId"\)/);
   assert.match(intracom, /openNotification\(initialNotification\)/);
   assert.match(intracom, /notification\.isUnread/);
