@@ -108,6 +108,8 @@ try{
   await Promise.all([noCalls(pa),noCalls(pb)]);
   const mentionInput=pa.getByRole("textbox",{name:"Message text"});
   if(process.env.CP_CHATROOM_MENTIONS==="1"){
+    await mentionInput.waitFor();
+    await pa.waitForFunction(()=>document.querySelector('textarea[aria-label="Message text"]')?.getAttribute("aria-autocomplete")==="list");
     await mentionInput.fill("before @Disp after");
     await mentionInput.press("Home");
     for(let i=0;i<12;i++)await mentionInput.press("ArrowRight");
@@ -120,8 +122,9 @@ try{
     await mentionInput.press("ArrowDown");
     await mentionInput.press("Enter");
     assert.equal(await mentionInput.inputValue(),"😀 @Disposable caller ");
-    await mentionInput.press("End");
+    assert.equal(await mentionInput.evaluate(e=>e.selectionStart),(await mentionInput.inputValue()).length);
     await mentionInput.pressSequentially("@Disp");
+    assert.equal(await mentionInput.inputValue(),"😀 @Disposable caller @Disp");
     await pa.getByRole("option",{name:"Disposable caller",exact:true}).waitFor();
     await mentionInput.press("Enter");
     await pa.getByRole("button",{name:"Send message",exact:true}).click();
@@ -195,8 +198,9 @@ try{
     await option.waitFor();
     assert.equal(await pa.getByRole("option").count(),2);
     await option.click();
-    await mentionInput.press("End");
+    assert.equal(await mentionInput.evaluate(e=>e.selectionStart),(await mentionInput.inputValue()).length);
     await mentionInput.pressSequentially("@Disp");
+    assert.equal(await mentionInput.inputValue(),"@Disposable caller @Disp");
     await pa.getByRole("option").filter({hasText:c.userId.slice(-8)}).click();
     await pa.getByRole("button",{name:"Send message",exact:true}).click();
     const groupRow=pb.locator(".chatroom-message-row").filter({hasText:"@Disposable caller @Disposable caller"});

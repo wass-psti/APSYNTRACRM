@@ -2,6 +2,7 @@ import {
   createElement as h,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -41,6 +42,7 @@ export function MentionComposer({
   onSend: () => void;
 }) {
   const input = useRef<HTMLTextAreaElement>(null);
+  const pendingCaret = useRef<number | null>(null);
   const listId = useId();
   const [caret, setCaret] = useState({ start: 0, end: 0 });
   const [focused, setFocused] = useState(false);
@@ -72,17 +74,22 @@ export function MentionComposer({
         ?.scrollIntoView({ block: "nearest" });
   }, [open, listId, selected]);
 
+  useLayoutEffect(() => {
+    const next = pendingCaret.current;
+    if (next === null) return;
+    pendingCaret.current = null;
+    input.current?.focus();
+    input.current?.setSelectionRange(next, next);
+  }, [value, mentions]);
+
   function select(person: MentionCandidate) {
     if (!query) return;
     const next = insertMention(value, mentions, query, person);
     if (next.body.length > 10000) return;
+    pendingCaret.current = next.caret;
     onChange(next.body, next.ranges);
     setDismissed(true);
     setCaret({ start: next.caret, end: next.caret });
-    requestAnimationFrame(() => {
-      input.current?.focus();
-      input.current?.setSelectionRange(next.caret, next.caret);
-    });
   }
 
   function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
