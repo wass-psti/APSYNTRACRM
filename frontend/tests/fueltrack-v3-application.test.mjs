@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {
  FUELTRACK_V3_ID,FUELTRACK_TABS,isFuelTrackV3ApplicationBoard,
- fuelTrackDashboardModel,fuelTrackHref,normalizeFuelTrackSection,renderFuelTrackV3Application
+ fuelTrackDashboardModel,fuelTrackHref,normalizeFuelTrackSection,renderFuelTrackV3Application,
+ fuelTrackV3ApplicationView
 } from '../fueltrack-v3-application.js';
 import {workspaceApplicationsForNavigation} from '../workspace-application-routing.js';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from '../workspace-identity.js';
@@ -47,6 +48,16 @@ test('exact seven tabs and canonical application deep links',()=>{
  assert.equal((markup.match(/aria-current="page"/g)||[]).length,1);
  assert.match(markup,/FuelTrack\+/);
  assert.match(markup,/Board-only fallback · FuelTrack transaction access unverified/);
+});
+
+test('React screen projection preserves all seven routes and the legacy fallback',()=>{
+ const screen=fuelTrackV3ApplicationView({detail:fixture(),section:'approvals',actorName:'FuelTrack Operator'});
+ assert.equal(screen.available,true);
+ assert.equal(screen.tabs.length,7);
+ assert.equal(screen.tabs.filter(tab=>tab.active).length,1);
+ assert.equal(screen.tabs.find(tab=>tab.active).href,'#/fueltrack/approvals');
+ assert.match(screen.fallbackHtml,/aria-label="FuelTrack\+ v3 application"/);
+ assert.match(screen.contentHtml,/Approval statistics and pending requests are unavailable/);
 });
 
 test('FuelTrack header distinguishes verified signed, loading, denial and Board fallback',()=>{
