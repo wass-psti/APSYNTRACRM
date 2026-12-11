@@ -1066,3 +1066,6 @@ body:has(#app .frt-reference-detail)>.modal-backdrop{z-index:1301}
  #app .frt-reference-detail-footer{padding:10px 14px}
  #app .frt-ref-row-actions{gap:8px}
 }
+
+/* Keep the registry table minimum width inside its own horizontal scroll area. */
+#app .frt-ref{grid-template-columns:minmax(0,1fr)}

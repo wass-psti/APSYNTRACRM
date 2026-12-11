@@ -4,7 +4,7 @@ import {chromium} from 'playwright';
 const origin=new URL(process.argv[2]||'http://127.0.0.1:8791').origin;
 assert.ok(['http://127.0.0.1:8791','https://apsyntracrm.watchdog-521.workers.dev'].includes(origin));
 const base=origin+'/APSYNTRACRM/',fixtureUrl=base+'__cp_crm_fe_mod_03a.html';
-const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\'; style-src \'self\'; style-src-attr \'none\'; img-src \'self\' data:; font-src \'self\'; connect-src \'self\'"><link rel="stylesheet" href="'+base+'frontend/apsyntra-styles.bundle.css"><title>Fund Tracker fixture</title></head><body><div id="app"><div class="shell"><main class="main aps-board-shell"><div class="main-content"></div></main></div></div></body></html>';
+const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\'; style-src \'self\'; style-src-attr \'none\'; img-src \'self\' data:; font-src \'self\'; connect-src \'self\'"><link rel="stylesheet" href="'+base+'frontend/apsyntra-styles.bundle.css"><title>Fund Tracker fixture</title></head><body><div id="app"><div class="shell"><main class="main aps-fund-tracker-shell aps-app-reference aps-board-shell"><div class="main-content"></div></main></div></div></body></html>';
 const companies=[{code:'WASS',name:'Watchdog Automation Sales & Services'},{code:'PSTI',name:'PLC Systems Technik, Inc.'},{code:'WAO',name:'Watchdog Automation OPC'}];
 const requests=Array.from({length:32},(_,i)=>{
  const company=companies[i%3];
@@ -35,6 +35,7 @@ try{
     const {renderFundTrackerNative}=await import('./frontend/fund-tracker-ui.js');
     const adapter=await import('./frontend/fund-tracker-react-host.js');
     const slot=document.querySelector('.main-content');
+    if(innerWidth<=570)document.querySelector('.shell').classList.add('apsm-shell','apsm-destination-route');
     const auth={isSignedIn:true,userId};
     let rpcCalls=0;
     const api={rpc:async()=>{rpcCalls++;throw Error('Presentation must not call RPC');}};
@@ -89,6 +90,8 @@ try{
     for(const mode of ['unified','local']){
      const rendered=render(report('WASS','GENERAL_MANAGER',mode));
      if(rendered.overflow>2)throw Error('Document overflow '+rendered.overflow);
+     const tableScroll=rendered.host.querySelector('.frt-ref-table-scroll');
+     if(innerWidth<980&&(!tableScroll||tableScroll.scrollWidth<=tableScroll.clientWidth))throw Error('Responsive registry lost its contained horizontal scrolling');
      presentation.push(mode);
     }
     let roleFixtures=0;
