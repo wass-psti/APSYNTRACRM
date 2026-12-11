@@ -148,11 +148,13 @@ function mapChatroom(result, workspaceId) {
 
   const items = result.conversations.map((row) => {
     if (!object(row) || !isWorkspaceId(row.id) ||
-        !Number.isSafeInteger(row.lastSequence) || row.lastSequence < 0 ||
         !validDate(row.lastMessageAt) || count(row.unreadCount) < 1) return null;
+    // The existing RPC returns the latest sequence inside its lastMessage object.
+    const lastSequence = row.lastMessage?.sequence ?? row.lastSequence;
+    if (!Number.isSafeInteger(lastSequence) || lastSequence < 1) return null;
     const name = row.displayName || row.title || "Chatroom conversation";
     const unread = count(row.unreadCount);
-    return notification("chatroom", row.id + ":" + row.lastSequence, {
+    return notification("chatroom", row.id + ":" + lastSequence, {
       kind: "unread_messages",
       title: "New messages · " + name,
       message: unread + (unread === 1 ? " unread message" : " unread messages"),
@@ -161,7 +163,7 @@ function mapChatroom(result, workspaceId) {
       isUnread: true,
       metadata: {
         conversationId: row.id,
-        lastSequence: row.lastSequence,
+        lastSequence,
         unreadCount: unread,
       },
     });
