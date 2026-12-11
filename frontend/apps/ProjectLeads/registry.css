@@ -199,3 +199,13 @@
 .pl-collaboration-check{display:flex;align-items:center;gap:6px}.pl-collaboration-check input{width:auto}
 .pl-task-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:8px;min-width:0}
 .pl-task-board>section{align-content:start}.pl-collaboration button[aria-pressed=true]{outline:2px solid var(--acc,#2563eb)}
+
+/* ACT-04: keep wide procurement tables inside their own scroll region. */
+.project-leads-registry .pl-handover-workspace .pl-collaboration-list,
+.project-leads-registry .pl-handover-workspace .pl-collaboration-card,
+.project-leads-registry .pl-handover-workspace .pl-detail-field {grid-template-columns:minmax(0,1fr)}
+.project-leads-registry .pl-handover-workspace .pl-collaboration-card>*,
+.project-leads-registry .pl-handover-workspace .pl-table-scroll {min-width:0;max-width:100%;box-sizing:border-box}
+.project-leads-registry .pl-handover-workspace .pl-detail-field input,
+.project-leads-registry .pl-handover-workspace .pl-detail-field select,
+.project-leads-registry .pl-handover-workspace .pl-detail-field textarea {box-sizing:border-box;max-width:100%}
