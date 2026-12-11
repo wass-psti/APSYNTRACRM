@@ -414,6 +414,7 @@ BEGIN
  WHEN 'daily-department-activity' THEN PERFORM dda.signed_snapshot(w);
  WHEN 'intracom' THEN PERFORM intracom.require_actor(w);
  WHEN 'inventory' THEN PERFORM inventory.require_workspace(w);
+ WHEN 'paseo-de-lomboy' THEN PERFORM public.paseo_crm_entry_v1(w);
  ELSE RAISE EXCEPTION 'Unknown test application';
  END CASE;
  RETURN true;
