@@ -7,6 +7,7 @@ import {validLatestValidation} from './tradelink/review-state.js?v=cp-tl-use-tim
 import {ApiError,} from './session.js';
 import {TRADELINK_MAX_ITEMS,TRADELINK_MAX_PAYLOAD_BYTES,tradeLinkJsonbTextByteLength} from './tradelink/limits.js';
 import {validUuid} from './data.js';
+import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
 import {TRADELINK_BOARD_ID,isTradeLinkBoard} from './tradelink-board-items.js';
 import {normalizeTradeLinkAnalyticsSummary} from './tradelink-analytics.js';
 import {STANDARD_APPROVAL_POLICY,GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEMENT_SINGLE_POLICY,tradeLinkReviewEvidenceComplete} from './tradelink/approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
@@ -417,7 +418,7 @@ export class TradeLinkDomainClient{
   this.api=api;this.auth=auth;
   this.automaticNumberingEnabled=automaticNumberingEnabled===true;
  }
- async session({verifyBoard=true,allowCreateUser=false}={}){
+ async session({verifyBoard=true,allowCreateUser=false,expectedWorkspaceId=null}={}){
   if(!this.api?.context||
     (verifyBoard&&!this.api?.board&&!this.api?.boardCached&&!this.api?.nativeApplicationBoardContext)||
     !this.api?.allowed||!this.api?.rpc||!this.auth?.getVerifiedUser)
@@ -429,7 +430,7 @@ export class TradeLinkDomainClient{
   // No document operation runs until every identity, workspace and permission
   // check below succeeds; the mutation RPC remains authoritative as before.
   const [actor,context,canManage]=await Promise.all([
-   this.auth.getVerifiedUser(),this.api.context(),
+   this.auth.getVerifiedUser(),this.api.context(expectedWorkspaceId?{expectedWorkspaceId}:undefined),
    this.api.allowed(TRADELINK_BOARD_ID,'manage')
   ]);
   if(!validUuid(actor?.id)||actor.id!==this.auth.userId||
@@ -468,11 +469,11 @@ export class TradeLinkDomainClient{
   return {actorId:actor.id,workspaceId:context.workspace_id,
    canManage:canManage===true,canCreate:canManage===true||canCreateUser};
  }
- async reviewerSession(){
+ async reviewerSession({expectedWorkspaceId=null}={}){
   if(!this.api?.context||!this.api?.nativeApplicationBoardContext||!this.api?.rpc||
     !this.auth?.getVerifiedUser)deny('Signed TradeLink reviewer API unavailable.');
   const [actor,context,native]=await Promise.all([
-   this.auth.getVerifiedUser(),this.api.context(),
+   this.auth.getVerifiedUser(),this.api.context(expectedWorkspaceId?{expectedWorkspaceId}:undefined),
    this.api.nativeApplicationBoardContext('tradelink')
   ]);
   if(!validUuid(actor?.id)||actor.id!==this.auth.userId||
@@ -485,10 +486,14 @@ export class TradeLinkDomainClient{
   return {actorId:actor.id,workspaceId:context.workspace_id};
  }
  async documentReadSession(){
-  try{return await this.session({allowCreateUser:true});}
+  // Only document reads opt into the shared client's bounded context reread.
+  // It verifies the original workspace and unchanged signed actor/token before
+  // retrying a local generation invalidation; RPC denials are never retried.
+  const expectedWorkspaceId=WORK_MANAGEMENT_WORKSPACE_ID;
+  try{return await this.session({allowCreateUser:true,expectedWorkspaceId});}
   catch(error){
    if(error?.status!==403)throw error;
-   return this.reviewerSession();
+   return this.reviewerSession({expectedWorkspaceId});
   }
  }
  async boardProjection(documentId){
