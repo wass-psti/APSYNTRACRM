@@ -1,6 +1,6 @@
 export const TRADELINK_REACT_HOST_MARKUP = '<div id="tradelink-react-host" data-tl-react-host></div>';
 
-const REACT_HOST_VERSION = "cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211";
+const REACT_HOST_VERSION = "cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-visibility-03a-20261211";
 
 const loadTradeLinkReactBundle = () => import(
   new URL(

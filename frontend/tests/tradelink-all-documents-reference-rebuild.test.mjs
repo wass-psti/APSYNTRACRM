@@ -51,6 +51,41 @@ test('reference All Documents uses real signed row fields, compact menu, and no 
  assert.doesNotMatch(html,/data-action="tradelink-document-delete"|data-action="tradelink-export-excel"/);
 });
 
+test('manager All Documents shows the persisted visibility state for every row',()=>{
+ const visibleHtml=render();
+ assert.ok(visibleHtml.includes('<th class="tl-ref-visibility-column" scope="col">Visibility</th>'));
+ assert.ok(visibleHtml.includes('data-tl-visibility-status="visible"'));
+ assert.ok(visibleHtml.includes('>Visible</span>'));
+
+ const hiddenRow={...row,hidden:true};
+ const hiddenHtml=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,canManage:true,
+  view:{...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',rows:[hiddenRow],
+   listFilters:{...initialTradeLinkDraftView().listFilters,visibilityMode:'hidden'}}});
+ assert.ok(hiddenHtml.includes('data-tl-visibility-status="hidden"'));
+ assert.ok(hiddenHtml.includes('>Hidden</span>'));
+ assert.ok(!hiddenHtml.includes('data-tl-visibility-status="visible"'));
+});
+
+test('shared workspace members retain the shared document view without manager-only visibility controls',()=>{
+ const html=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,canManage:false,
+  view:{...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',sharedVisibility:true,rows:[row]}});
+ assert.match(html,/data-tradelink-domain-record/);
+ assert.doesNotMatch(html,/tl-ref-visibility-column|data-tl-visibility-status|name="visibilityMode"/);
+ assert.doesNotMatch(html,/data-action="tradelink-documents-hide-selection"|data-action="tradelink-documents-unhide-selection"/);
+});
+
+test('visibility labels use the existing Lucide eye icons and include dark-theme styles',()=>{
+ const presentation=readFileSync('frontend/apps/TradeLink/ui/TradeLinkPresentation.tsx','utf8');
+ const css=readFileSync('frontend/tradelink-reference-ui.css','utf8');
+ assert.match(presentation,/\.tl-doc-visibility-icon/);
+ assert.match(presentation,/"eye-off"/);
+ assert.match(presentation,/"eye"/);
+ assert.match(css,/\.tl-doc-visibility-status--visible/);
+ assert.match(css,/\.tl-doc-visibility-status--hidden/);
+ assert.ok(css.includes('html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-doc-visibility-status--visible'));
+});
+
+
 
 test('All Documents restores selected checkbox IDs after a render and exposes scoped bulk actions',()=>{
  const html=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,canManage:true,

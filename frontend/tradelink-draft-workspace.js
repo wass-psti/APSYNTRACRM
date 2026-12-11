@@ -1719,6 +1719,15 @@ function renderTradeLinkWorkflowBadge(value,archived){
   escape(tradeLinkWorkflowLabel(status))+'</span>'+
   (archived?'<span class="tl-doc-status tl-doc-status--archived">Archived</span>':'');
 }
+function renderTradeLinkVisibilityBadge(hidden){
+ const status=hidden===true?'hidden':'visible';
+ const label=hidden===true?'Hidden':'Visible';
+ return '<span class="tl-doc-visibility-status tl-doc-visibility-status--'+status+
+  '" data-tl-visibility-status="'+status+'">'+
+  '<span class="tl-doc-visibility-icon" aria-hidden="true"></span>'+
+  '<span>'+label+'</span></span>';
+}
+
 function tradeLinkDraftRowMatches(row,filters){
  if(!row||typeof row!=='object')return false;
  if(!typeLabels.some(([id])=>id===row.documentType))return false;
@@ -2021,6 +2030,7 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
     '<th class="tl-ref-row-number" scope="col">No.</th><th class="tl-ref-doc-number" scope="col">Document Number</th><th class="tl-ref-client-name" scope="col">Client Name</th>'+
     '<th class="tl-ref-created-by" scope="col">Created By</th><th class="tl-ref-module" scope="col">Module</th><th class="tl-ref-created-at" scope="col">Created</th>'+
     '<th class="tl-ref-updated-at" scope="col">Last updated</th><th class="tl-ref-workflow-status" scope="col">Workflow Status</th>'+
+    (canManage?'<th class="tl-ref-visibility-column" scope="col">Visibility</th>':'')+
     '<th class="tl-ref-revision-column" scope="col">Rev. No.</th><th scope="col">Actions</th>'+
     '</tr></thead><tbody data-tradelink-domain-list-body>'+
     ordered.map((row,index)=>{
@@ -2048,6 +2058,7 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
       '<td class="tl-ref-created-at">'+renderTradeLinkTimestamp(row.createdAt)+'</td>'+
       '<td class="tl-ref-updated-at">'+renderTradeLinkTimestamp(row.updatedAt)+'</td>'+
       '<td class="tl-ref-workflow-status">'+renderTradeLinkWorkflowBadge(row.workflowState,row.archived)+'</td>'+
+      (canManage?'<td class="tl-ref-visibility-column">'+renderTradeLinkVisibilityBadge(row.hidden)+'</td>':'')+
       '<td class="tl-ref-revision-column"><span class="tl-ref-revision">'+escape(row.revision)+'</span></td>'+
       (readOnly?'<td class="tl-ref-actions-cell">'+(
        '<button type="button" class="tl-ref-row-action-trigger" data-aps-popover-target="tl-doc-menu-'+escape(row.documentId)+'" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for '+escape(row.documentNumber)+'" title="Document actions">⋯</button>'+
