@@ -73,8 +73,11 @@ function fixture({ workspaceId = WORK_MANAGEMENT_WORKSPACE_ID } = {}) {
           threadId: THREAD_ID,
           threadReference: "IC-2026-001",
           threadTitle: "Cebu Operations",
+          actorId: USER,
           actor: { displayName: "Alex" },
+          departmentId: "OPS",
           eventVersion: 3,
+          replyId: null,
           createdAt: AT,
           readAt: null,
           isUnread: true,
@@ -224,13 +227,45 @@ test("routes read acknowledgements through the owning application's existing API
   );
 });
 
+test("a missing TimeTracker projection is an error rather than a successful empty source", async () => {
+  const f = fixture();
+  const result = await f.sources.loadAll();
+  const timeTracker = result.sources.find((source) => source.source === "timetracker");
+
+  assert.equal(timeTracker.status, "error");
+  assert.equal(timeTracker.unreadCount, 0);
+  assert.equal(timeTracker.pendingCount, 0);
+  assert.deepEqual(result.failedSources, ["timetracker"]);
+  assert.ok(result.items.some((item) => item.source === "fm1"));
+});
+
+test("a valid empty TimeTracker projection is a successful empty source", async () => {
+  const f = fixture();
+  const result = await f.sources.loadAll({ timeTrackerModel: { total: 0, items: [] } });
+  const timeTracker = result.sources.find((source) => source.source === "timetracker");
+
+  assert.equal(timeTracker.status, "success");
+  assert.equal(timeTracker.itemCount, 0);
+  assert.equal(timeTracker.pendingCount, 0);
+  assert.deepEqual(result.failedSources, []);
+});
+
+test("an invalid TimeTracker count is reported as a source failure", async () => {
+  const f = fixture();
+  const result = await f.sources.loadAll({ timeTrackerModel: { total: -1, items: [] } });
+  const timeTracker = result.sources.find((source) => source.source === "timetracker");
+
+  assert.equal(timeTracker.status, "error");
+  assert.match(timeTracker.error, /pending count/i);
+});
+
 test("one unavailable source does not suppress the other notification sources", async () => {
   const f = fixture();
   f.orderIntakeClient.notifications = async () => {
     throw new Error("Order Intake read temporarily unavailable");
   };
 
-  const result = await f.sources.loadAll();
+  const result = await f.sources.loadAll({ timeTrackerModel: { total: 0, items: [] } });
 
   assert.deepEqual(result.failedSources, ["order-intake"]);
   assert.equal(result.sources.find((source) => source.source === "order-intake").status, "error");
@@ -238,12 +273,16 @@ test("one unavailable source does not suppress the other notification sources", 
   assert.ok(result.items.some((item) => item.source === "chatroom"));
 });
 
-test("INTRACOM and Chatroom are skipped outside the Work Management workspace", async () => {
+test("INTRACOM and Chatroom report skipped status outside the Work Management workspace", async () => {
   const f = fixture({ workspaceId: OTHER_WORKSPACE });
-  const result = await f.sources.loadAll();
+  const result = await f.sources.loadAll({ timeTrackerModel: { total: 0, items: [] } });
+  const intracom = result.sources.find((source) => source.source === "intracom");
+  const chatroom = result.sources.find((source) => source.source === "chatroom");
 
-  assert.equal(result.sources.find((source) => source.source === "intracom").items.length, 0);
-  assert.equal(result.sources.find((source) => source.source === "chatroom").items.length, 0);
+  assert.equal(intracom.status, "skipped");
+  assert.equal(chatroom.status, "skipped");
+  assert.match(intracom.reason, /workspace/i);
+  assert.match(chatroom.reason, /workspace/i);
   assert.equal(f.calls.some((call) => call.name === "chatroom_list_conversations_v1"), false);
 });
 
