@@ -23,6 +23,11 @@ function normalizeDraft(input) {
       fields[key]=input[key] ?? '';
     }
   }
+  if (Object.hasOwn(input,'ownerIds')) {
+    if (!Array.isArray(input.ownerIds) || input.ownerIds.some(id=>typeof id!=='string'||!id) ||
+        new Set(input.ownerIds).size!==input.ownerIds.length) throw new Error('Invalid activity draft owners.');
+    fields.ownerIds=[...input.ownerIds].sort();
+  }
   return fields;
 }
 

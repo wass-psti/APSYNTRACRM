@@ -1,4 +1,5 @@
 import {decorateOrganizationalPeople} from '../../organization/department-directory.js';
+import {explicitTaskOwnerIds} from './activity-model.js';
 import {validateSnapshot} from './activity-controller.js';
 import {readActivityDraft,clearActivityDraft} from './activity-drafts.js';
 
@@ -6,7 +7,8 @@ const actions = ['save-activity','delete-activity','save-category','save-departm
 const text = value => String(value ?? '').trim();
 
 export function matchesActivityDraft(fields,record) {
-  return ['title','details','status','categoryId','ownerId','dueDate'].every(key=>text(fields?.[key])===text(record?.[key]));
+  return ['title','details','status','categoryId','dueDate'].every(key=>text(fields?.[key])===text(record?.[key])) &&
+    JSON.stringify([...explicitTaskOwnerIds(fields)].sort())===JSON.stringify([...explicitTaskOwnerIds(record)].sort());
 }
 
 // These RPC names are the proposed host contract. The SQL candidate remains

@@ -24,7 +24,10 @@ export function validateSnapshot(value, workspaceId) {
       directory.people.some(row => typeof row.name !== 'string' || !departmentIds.has(row.departmentId)) ||
       categories.some(row => typeof row.name !== 'string' || !row.name.trim()) ||
       records.some(row => !personIds.has(row.personId) || !departmentIds.has(row.departmentId) ||
-        (row.ownerId != null && !personIds.has(row.ownerId)) || (row.dueDate != null && !validDate(row.dueDate)) ||
+        (row.ownerId != null && !personIds.has(row.ownerId)) ||
+        ((value.multiTaskOwnersEnabled || row.ownerIds !== undefined) &&
+          (!Array.isArray(row.ownerIds) || new Set(row.ownerIds).size !== row.ownerIds.length ||
+           row.ownerIds.some(id=>!personIds.has(id)) || (row.ownerIds[0] ?? null) !== (row.ownerId ?? null))) || (row.dueDate != null && !validDate(row.dueDate)) ||
         !validDate(row.date) || !statuses.includes(row.status) || typeof row.title !== 'string' ||
         typeof row.details !== 'string' || (row.categoryId != null && !categoryIds.has(row.categoryId)))) {
     throw new Error('Invalid DDA snapshot relationships');
@@ -105,10 +108,13 @@ export function createActivityController({repository, workspaceId, userId, draft
       const {records, directory, categories} = current();
       const recordId = id || makeId();
       if (!current().taskManagementEnabled && (Object.hasOwn(input,'ownerId') || Object.hasOwn(input,'dueDate'))) throw new Error('Task metadata service is not yet available.');
-      const next = saveActivity(records, directory, categories, input, id, () => recordId);
+      if (Object.hasOwn(input,'ownerIds') && !current().multiTaskOwnersEnabled) throw new Error('Multiple task owners are not yet available.');
+      const taskInput = current().multiTaskOwnersEnabled && !id && !Object.hasOwn(input,'ownerIds')
+        ? {...input,ownerIds:input.ownerId ? [input.ownerId] : []} : input;
+      const next = saveActivity(records, directory, categories, taskInput, id, () => recordId);
       const record = next.find(item => item.id === recordId);
       return commit('save-activity', record, value => value.records.some(item =>
-        Object.keys(record).every(key => (item[key] ?? null) === (record[key] ?? null))
+        Object.keys(record).every(key => key === 'ownerIds' ? JSON.stringify(item[key]) === JSON.stringify(record[key]) : (item[key] ?? null) === (record[key] ?? null))
       ), scope({...input, activityId:id}));
     });
   }
