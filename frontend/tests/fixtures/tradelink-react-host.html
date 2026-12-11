@@ -124,6 +124,147 @@
       `;
     }
 
+    function visualMarkup() {
+      const tabs = [
+        ["create", "Create New", "＋"],
+        ["documents", "All Documents", "☷"],
+        ["activity", "Activity", "◷"],
+        ["analytics", "Analytics", "▥"],
+        ["manual", "User Manual", "▤"]
+      ];
+      const modules = [
+        ["esi", "Electronic SI"],
+        ["packing", "Packing List"],
+        ["delivery", "Delivery Receipt"],
+        ["payment", "Payment AR"],
+        ["quotation", "Quotation"],
+        ["po", "PO to Suppliers"]
+      ];
+      const actions = [
+        "tradelink-activity-refresh", "tradelink-analytics-refresh",
+        "tradelink-attachment-download", "tradelink-attachment-remove",
+        "tradelink-attachment-upload", "tradelink-cheque-clearance",
+        "tradelink-document-approve", "tradelink-document-check-readiness",
+        "tradelink-document-open", "tradelink-document-preview-close",
+        "tradelink-document-print", "tradelink-document-reject",
+        "tradelink-document-request-revision", "tradelink-document-review",
+        "tradelink-document-review-stage", "tradelink-document-revision-open",
+        "tradelink-document-revision-print", "tradelink-document-status-update",
+        "tradelink-document-submit", "tradelink-documents-apply-dates",
+        "tradelink-documents-clear-selection", "tradelink-documents-date",
+        "tradelink-documents-delete-selection", "tradelink-documents-export-selection",
+        "tradelink-documents-hide-selection", "tradelink-documents-module",
+        "tradelink-documents-next", "tradelink-documents-previous",
+        "tradelink-documents-refresh", "tradelink-documents-search",
+        "tradelink-documents-unhide-selection", "tradelink-draft-add-line",
+        "tradelink-draft-add-note", "tradelink-draft-archive",
+        "tradelink-draft-clear", "tradelink-draft-move-line",
+        "tradelink-draft-new", "tradelink-draft-open",
+        "tradelink-draft-remove-line", "tradelink-draft-restore",
+        "tradelink-draft-section", "tradelink-draft-submit",
+        "tradelink-operational-checked", "tradelink-operational-complete",
+        "tradelink-operational-delivered", "tradelink-operational-received",
+        "tradelink-operational-reopen"
+      ];
+      const tabMarkup = tabs.map(([key, label, glyph]) =>
+        '<a data-tl-tab="' + key + '" href="#/tradelink/' + key + '">' +
+        '<span aria-hidden="true">' + glyph + '</span>' + label + '</a>'
+      ).join("");
+      const moduleMarkup = modules.map(([key, label]) =>
+        '<a class="tl-module-link" data-tl-module-nav="' + key + '" href="#/tradelink/drafts/' + key + '">' +
+        '<span class="tl-module-short" aria-hidden="true">' + key.toUpperCase() + '</span>' +
+        '<span class="tl-module-link-copy"><strong>' + label + '</strong><small>Document module</small></span>' +
+        '<span class="tl-module-chevron" aria-hidden="true">›</span></a>'
+      ).join("");
+      const actionMarkup = actions.map(action => {
+        const extra = action === "tradelink-draft-move-line"
+          ? ' data-direction="up" aria-label="Move item up"'
+          : action === "tradelink-draft-add-line"
+            ? ' aria-label="Add item"'
+            : action === "tradelink-draft-remove-line"
+              ? ' aria-label="Remove item"'
+              : action === "tradelink-documents-module"
+                ? ' data-module="quotation"'
+                : "";
+        return '<button type="button" data-action="' + action + '"' + extra + '>' +
+          action.replace("tradelink-", "").replaceAll("-", " ") + '</button>';
+      }).join("");
+      const kpis = ["Documents", "Quotations", "Won", "Lost", "Win rate", "Tax invoices"]
+        .map(label => '<article><span>' + label + '</span><strong>12</strong></article>').join("");
+      return '<div class="aps-tradelink-app tl-reference-portal">' +
+        '<header class="tl-reference-topbar">' +
+          '<a class="tl-reference-brand" href="#/tradelink/drafts">' +
+            '<span class="tl-reference-logo" aria-hidden="true">▦</span>' +
+            '<span><strong>TradeLink</strong><small>PORTAL</small></span></a>' +
+          '<nav class="tl-reference-portal-links" aria-label="TradeLink actions">' + tabMarkup + '</nav>' +
+        '</header>' +
+        '<nav class="tl-app-nav" aria-label="TradeLink document modules">' +
+          '<div class="tl-app-nav-heading"><span>TRADELINK WORKSPACE</span><strong>Document Types</strong><small>Choose a document to prepare</small></div>' +
+          '<div class="tl-app-nav-links">' + moduleMarkup + '</div>' +
+        '</nav>' +
+        '<section class="tl-draft-panel tl-reference-editor">' +
+          '<div class="tl-reference-document-topcard"><header class="tl-reference-document-heading">' +
+            '<div class="tl-reference-document-title"><span class="tl-reference-document-icon" aria-hidden="true">▤</span>' +
+            '<div><h3>Quotation</h3><p class="tl-reference-draft-status">New document · not saved</p></div></div>' +
+            '<div class="tl-reference-document-toolbar"><button class="tl-reference-tool" title="Templates">Templates</button>' +
+            '<button class="tl-reference-tool" title="Print PDF">Print PDF</button>' +
+            '<button class="tl-reference-save" data-action="tradelink-draft-submit">Save</button></div>' +
+          '</header></div>' +
+          '<div class="tl-reference-editor-content">' +
+            '<nav class="tl-reference-section-nav"><span class="tl-reference-section-nav-label">Jump to</span><button>Document</button><button>Client</button><button>Items</button><button>Totals</button><button>Notes</button><button>Terms</button><button>Workflow</button></nav>' +
+            '<form data-tradelink-draft-form>' +
+              '<section id="tl-section-document" class="tl-reference-form-section"><h4>Document Information</h4><div class="tl-reference-document-grid">' +
+                '<label class="tl-draft-field"><span>Document number</span><input value="Q-TEST-01"></label>' +
+                '<label class="tl-draft-field"><span>Document date</span><input type="date" value="2026-12-11"></label>' +
+              '</div></section>' +
+              '<section id="tl-section-client" class="tl-reference-form-section"><h4>Client Information</h4><div class="tl-draft-form-grid">' +
+                '<label class="tl-draft-field"><span>Client Name</span><input value="Client A"></label>' +
+                '<label class="tl-draft-field"><span>Contact Person</span><input value="Contact A"></label>' +
+              '</div></section>' +
+              '<fieldset id="tl-section-items" class="tl-draft-lines tl-reference-items"><legend>Items</legend>' +
+                '<div class="tl-ref-items-toolbar"><button class="tl-ref-add-blank" data-action="tradelink-draft-add-line">＋ Add Blank</button><button class="tl-ref-add-note" data-action="tradelink-draft-add-note">Add Note</button></div>' +
+                '<div data-tradelink-draft-line-items><div class="tl-reference-line-item" data-tradelink-line-item>' +
+                  '<div class="tl-ref-item-handle" aria-hidden="true">⠿</div><span class="tl-ref-item-index">1</span>' +
+                  '<label class="tl-draft-field tl-ref-item-description"><span>Description</span><textarea>Test item</textarea></label>' +
+                  '<label class="tl-draft-field tl-ref-item-quantity"><span>Quantity</span><input value="1"></label>' +
+                  '<label class="tl-draft-field tl-ref-item-price"><span>Unit price</span><input value="100"></label>' +
+                  '<output class="tl-ref-item-total">100.00</output><div class="tl-ref-item-actions">' +
+                    '<button data-action="tradelink-draft-move-line" data-direction="up" aria-label="Move item up">↑</button>' +
+                    '<button data-action="tradelink-draft-move-line" data-direction="down" aria-label="Move item down">↓</button>' +
+                    '<button data-action="tradelink-draft-add-line" aria-label="Add item">＋</button>' +
+                    '<button data-action="tradelink-draft-remove-line" aria-label="Remove item">♲</button>' +
+                  '</div><input type="hidden" name="lineId" value="line-1"></div></div>' +
+              '</fieldset>' +
+              '<section id="tl-section-totals" class="tl-draft-finance tl-reference-totals"><h4>Document Totals</h4><output>100.00 PHP</output></section>' +
+              '<section id="tl-section-notes" class="tl-reference-form-section"><h4>Additional Notes</h4><textarea>Notes</textarea></section>' +
+              '<details id="tl-section-terms" class="tl-reference-official-terms"><summary>Terms &amp; Conditions</summary><textarea>Terms</textarea></details>' +
+              '<section id="tl-section-approval" class="tl-reference-approval"><h4>Verification and Approval</h4>' +
+                '<div class="tl-reference-approval-creator"><span aria-hidden="true">♙</span><div><strong>Created By</strong></div></div>' +
+                '<div class="tl-reference-approval-stage"><strong>Assigned reviewer</strong></div></section>' +
+              '<div class="tl-draft-actions"><button data-action="tradelink-draft-submit">Save Changes</button></div>' +
+            '</form>' +
+          '</div>' +
+        '</section>' +
+        '<section class="tl-content-panel tl-document-repository" data-tl-screen="documents"><div class="tl-panel-heading"><h2>All Documents</h2><button data-action="tradelink-documents-refresh">Refresh</button></div>' +
+          '<div class="tl-reference-document-filter-tabs"><button data-action="tradelink-documents-module" data-module="quotation">Quotation</button></div>' +
+          '<div class="tl-draft-list-filters"><label class="tl-draft-field"><span>Search documents</span><input type="search"></label><label class="tl-draft-field"><span>Workflow state</span><select><option>Approved</option></select></label></div>' +
+          '<div class="tl-records-scroll"><table class="tl-records-table"><thead><tr><th>Document</th><th>Client</th><th>Status</th></tr></thead><tbody><tr><td>Q-TEST-01</td><td>Client A</td><td>Draft</td></tr></tbody></table></div></section>' +
+        '<section class="tl-content-panel tl-activity" data-tl-screen="activity"><div class="tl-panel-heading tl-activity-heading"><div><p class="tl-eyebrow">Signed application audit</p><h2>Activity</h2></div>' +
+          '<button data-action="tradelink-activity-refresh"><span aria-hidden="true">↻</span>Refresh activity</button></div>' +
+          '<div class="tl-activity-entry"><span class="tl-activity-marker"></span><article class="tl-activity-card"><div class="tl-activity-card-header"><strong class="tl-activity-type">Document saved</strong><time class="tl-activity-time">Today</time></div><p class="tl-activity-message">Test event</p></article></div>' +
+          '<div class="tl-activity-empty-icon" aria-hidden="true">↗</div></section>' +
+        '<section class="tl-content-panel tl-analytics" data-tl-screen="analytics"><div class="tl-panel-heading"><div><p class="tl-eyebrow">Signed document aggregates</p><h2>Analytics &amp; Dashboards</h2></div></div>' +
+          '<div class="tl-analytics-kpis">' + kpis + '</div><div class="tl-analytics-grid"><section class="tl-analytics-card"><h3>Document volume</h3></section><section class="tl-analytics-card"><h3>Quotation outcomes</h3></section></div></section>' +
+        '<section class="tl-content-panel tl-user-manual" data-tl-screen="manual"><div class="tl-manual-hero"><div><p class="tl-eyebrow">TradeLink guide</p><h2>User Manual</h2><p>Prepare, review and manage commercial documents.</p></div>' +
+          '<div class="tl-manual-hero-art"><span aria-hidden="true">▤</span><span aria-hidden="true">✓</span></div></div>' +
+          '<label class="tl-manual-search"><span>Search topics</span><div class="tl-manual-search-control"><span aria-hidden="true">⌕</span><input type="search" aria-label="Search manual"></div></label></section>' +
+        '<div class="tl-visual-action-catalog">' + actionMarkup + '</div>' +
+        '<div role="dialog" aria-label="Document action details"><h3>Document action</h3><button data-action="tradelink-document-preview-close">Close</button></div>' +
+      '</div>';
+    }
+
+    window.__tlBuildVisualMarkup = visualMarkup;
+
     window.__tlSync = sync;
     window.__tlBuildMarkup = markup;
     window.__tlUnsafe = false;
