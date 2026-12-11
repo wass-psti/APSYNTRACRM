@@ -150,6 +150,7 @@ const BOARD_READ_RPC=new Set([
  'apsyntra_crm_platform_role_snapshot','apsyntra_role_fueltrans_workspace_snapshot',
  'apsyntra_role_tooltrace_workspace_snapshot','apsyntra_role_frt_workspace_snapshot',
  'apsyntra_role_scoped_six_snapshot','apsyntra_role_charter_workspace_snapshot',
+ 'apsyntra_auxiliary_access_snapshot_v1','apsyntra_auxiliary_access_my_v1','paseo_crm_entry_v1',
  'tl03_documents_page','tl03_document_read','tl03_document_history','tl03_document_revision_bundle',
  // Assigned reviewer projection is read-only despite its VOLATILE PL/pgSQL wrapper.
  'tl03_assigned_documents',
@@ -227,7 +228,7 @@ const BOARD_MUTATION_RPC=new Set([
  'apsyntra_crm_platform_role_set','apsyntra_role_manage_user_access',
  // Scoped role writes must invalidate caches only after successful commits.
  'apsyntra_role_fueltrans_workspace_set','apsyntra_role_tooltrace_workspace_set',
- 'apsyntra_role_frt_workspace_set','apsyntra_role_scoped_six_set',
+ 'apsyntra_role_frt_workspace_set','apsyntra_role_scoped_six_set','apsyntra_auxiliary_access_set_v1',
  'apsyntra_role_charter_workspace_set',
  'apsyntra_role_configuration_propose','update_own_profile'
 ]);

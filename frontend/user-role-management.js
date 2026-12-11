@@ -5,6 +5,7 @@ import {PROJECT_LEADS_ENABLED} from './apps/ProjectLeads/registration.js';
 import {createProjectLeadsAccessRepository} from './apps/ProjectLeads/access-repository.js';
 import {nativeAccessModuleOptions,nativeAccessRoleOptions,nativeAccessServiceAvailable,nativeAccessCatalog} from './native-access-policy.js?v=cp-native-access-split-02d';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
+import {AUXILIARY_ACCESS_APPLICATION_IDS,isAuxiliaryAccessApplication} from './workspace-application-ownership.js';
 import {ROLE_MODULE_OPTIONS} from './role-configuration-ui.js';
 import {roleConfigurationIcon} from './role-configuration-visuals.js';
 import {TOOL_ROLE_LABELS} from './apps/ToolTraceability/role-policy.js';
@@ -58,6 +59,26 @@ export const FUELTRANS_WORKSPACE_ROLES=Object.freeze([
  'admin','fueltrans','watchdog_employee','global_l1_support',
  'local_l2_support','call_center_specialist','viewer'
 ]);
+function validAccessRevision(source,enabled,updatedAt){
+ return source==='inherited'?enabled===true&&updatedAt===null:
+  source==='explicit'&&typeof updatedAt==='string'&&Number.isFinite(Date.parse(updatedAt));
+}
+export function normalizeAuxiliaryAccessSnapshot(payload,workspaceId,users){
+ if(payload?.contract!=='apsyntra-auxiliary-access-v1'||payload.workspaceId!==workspaceId||
+    !Array.isArray(payload.assignments))throw Error('Invalid signed auxiliary access snapshot');
+ const userIds=new Set(users.map(u=>u.id)),seen=new Set();
+ const rows=payload.assignments.map(a=>{
+  const key=a.userId+':'+a.moduleId;
+  if(!UUID.test(a.userId||'')||!userIds.has(a.userId)||!isAuxiliaryAccessApplication(a.moduleId)||
+    seen.has(key)||typeof a.enabled!=='boolean'||!validAccessRevision(a.source,a.enabled,a.updatedAt))
+    throw Error('Invalid signed auxiliary access assignment');
+  seen.add(key);
+  return {...a,role:'access-only',accessOnly:true,scopedSource:true};
+ });
+ if(rows.length!==userIds.size*AUXILIARY_ACCESS_APPLICATION_IDS.length)
+  throw Error('Incomplete signed auxiliary access snapshot');
+ return rows;
+}
 const delegatedModules=new Set(['time-tracker','fueltrack-plus','tradelink','fund-released-tracker','tool-traceability','material-request-hub','toolbox-issues']);
 export class UserRoleManagementClient {
  constructor(api,{auth,projectLeadsEnabled=PROJECT_LEADS_ENABLED,isCurrent=()=>true}={}){
@@ -72,7 +93,7 @@ export class UserRoleManagementClient {
  async setProjectLeadsAccess({workspaceId,record,enabled}){
   return this.projectLeadsRepository(workspaceId).setAccess(record,enabled);
  }
- async snapshot(workspaceId,{includeFuelTrans=false,includeFundTracker=false,includeScopedSix=false,includeCharter=false}={}){
+ async snapshot(workspaceId,{includeFuelTrans=false,includeFundTracker=false,includeScopedSix=false,includeCharter=false,includeAuxiliaryAccess=false}={}){
   if(!UUID.test(workspaceId||''))throw Error('Invalid workspace');
   // Always verify the existing server-authorized workspace snapshot first. New optional
   // RPC availability must never bypass the central CRM Administrator scope guard.
@@ -223,9 +244,18 @@ export class UserRoleManagementClient {
   const projectLeadsAssignments=projectLeadsAccessAvailable
    ? (await this.projectLeadsRepository(workspaceId).accessSnapshot()).map(a=>({...a,moduleId:'project-leads',scopedSource:true}))
    : [];
+  let auxiliaryAssignments=null;
+  if(includeAuxiliaryAccess&&workspaceId===WORK_MANAGEMENT_WORKSPACE_ID){
+   try{
+    const result=await this.api.rpc('apsyntra_auxiliary_access_snapshot_v1',{p_workspace_id:workspaceId});
+    auxiliaryAssignments=normalizeAuxiliaryAccessSnapshot(result,workspaceId,d.users);
+   }catch(error){
+    if(error?.status!==404||error?.code!=='PGRST202')throw error;
+   }
+  }
   const moduleAssignments=[
    ...d.moduleAssignments.filter(a=>
-    a.moduleId!=='project-leads'&&
+    a.moduleId!=='project-leads'&&!isAuxiliaryAccessApplication(a.moduleId)&&
     !(fueltransWorkspaceAvailable&&a.moduleId==='fueltrans')&&
     !(toolTraceabilityWorkspaceAvailable&&a.moduleId==='tool-traceability')&&
     !(frtWorkspaceAvailable&&a.moduleId==='fund-released-tracker'&&frtOverriddenUsers.has(a.userId))&&
@@ -236,12 +266,28 @@ export class UserRoleManagementClient {
    ...scopedFrt,
    ...scopedSixAssignments,
    ...charterAssignments,
-   ...projectLeadsAssignments
+   ...projectLeadsAssignments,...(auxiliaryAssignments||[])
   ];
   return {...d,...scopeMetadata,moduleAssignments,crmPlatformRoles:crm.roles,
    crmPlatformUnavailable:false,fueltransWorkspaceAvailable,fueltransSeparatedAvailable,fueltransClientAccessAvailable,
    toolTraceabilityWorkspaceAvailable,frtWorkspaceAvailable,scopedSixAvailable,charterWorkspaceAvailable,
-   ...(projectLeadsAccessAvailable?{projectLeadsAccessAvailable:true}:{})};
+   ...(projectLeadsAccessAvailable?{projectLeadsAccessAvailable:true}:{}),
+   ...(auxiliaryAssignments!==null?{auxiliaryAccessAvailable:true}:{})};
+ }
+ async setAuxiliaryAccess({workspaceId,userId,moduleId,enabled,expectedUpdatedAt=null}){
+  if(workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID||!UUID.test(userId||'')||
+    !isAuxiliaryAccessApplication(moduleId)||typeof enabled!=='boolean'||
+    (expectedUpdatedAt!==null&&(typeof expectedUpdatedAt!=='string'||!Number.isFinite(Date.parse(expectedUpdatedAt)))))
+   throw Error('Invalid auxiliary access change request');
+  const result=await this.api.rpc('apsyntra_auxiliary_access_set_v1',{
+   p_workspace_id:workspaceId,p_target_user_id:userId,p_module_id:moduleId,
+   p_enabled:enabled,p_expected_updated_at:expectedUpdatedAt});
+  if(result?.contract!=='apsyntra-auxiliary-access-change-v1'||result.workspaceId!==workspaceId||
+    result.targetUserId!==userId||result.moduleId!==moduleId||result.enabled!==enabled||
+    typeof result.changed!=='boolean'||!validAccessRevision(result.source,enabled,result.updatedAt)||
+    (result.changed&&(result.source!=='explicit'||!UUID.test(result.changeId||''))))
+   throw Error('Backend auxiliary access acknowledgement invalid');
+  return result;
  }
  async mutate({workspaceId,userId,scope,resourceId,role,enabled,expectedUpdatedAt=null}){
   if(!UUID.test(workspaceId||'')||!UUID.test(userId||'')||
@@ -709,11 +755,13 @@ export function renderUserRoleManagement({verified=false,data=null,selectedUserI
    delegatedModules.has(id)?'Existing domain role handler':'Central role contract';
   const tooltraceScoped=id==='tool-traceability'&&data.toolTraceabilityWorkspaceAvailable===true;
   const projectLeadsScoped=id==='project-leads'&&data.projectLeadsAccessAvailable===true;
-  const workspaceScopedModule=projectLeadsScoped||id==='material-request-hub'||id==='toolbox-issues'||fueltransScoped||tooltraceScoped||frtScoped||sixScoped||charterScoped;
+  const auxiliaryScoped=isAuxiliaryAccessApplication(id)&&data.auxiliaryAccessAvailable===true&&a?.accessOnly===true;
+  const auxiliaryBlocked=isAuxiliaryAccessApplication(id)&&!auxiliaryScoped;
+  const workspaceScopedModule=auxiliaryScoped||projectLeadsScoped||id==='material-request-hub'||id==='toolbox-issues'||fueltransScoped||tooltraceScoped||frtScoped||sixScoped||charterScoped;
   const clientManaged=fueltransScoped&&a?.clientManaged===true;
   const clientEditBlocked=clientManaged&&(!applicationAccessOnly||!fueltransClientAccessAllowed(data,a,true));
   const clientRevokeBlocked=clientManaged&&(!applicationAccessOnly||!fueltransClientAccessAllowed(data,a,false));
-  const editBlocked=locked||(id==='project-leads'&&(!projectLeadsScoped||!a))||!opt.length||(id==='fueltrans'&&!fueltransScoped)||
+  const editBlocked=locked||auxiliaryBlocked||(id==='project-leads'&&(!projectLeadsScoped||!a))||!opt.length||(id==='fueltrans'&&!fueltransScoped)||
    (id==='tool-traceability'&&!tooltraceScoped)||
    (id==='fund-released-tracker'&&!frtScoped)||
    (id==='charter-navigator'&&!charterScoped)||
@@ -721,7 +769,7 @@ export function renderUserRoleManagement({verified=false,data=null,selectedUserI
    clientEditBlocked||activeWorkspaceCount===null||
    (globalModuleRoleBlocked&&!workspaceScopedModule)||
    (id==='material-request-hub'&&!data.workspaceScopedMrhAvailable);
-  const editReason=id==='project-leads'&&!a?'An existing signed Project Leads identity mapping is required.':busy?'Another role change is in progress.':
+  const editReason=auxiliaryBlocked?'Signed application access assignment unavailable.':id==='project-leads'&&!a?'An existing signed Project Leads identity mapping is required.':busy?'Another role change is in progress.':
    id==='fueltrans'&&!fueltransScoped?'FuelTrans workspace membership backend is not activated.':
    id==='tool-traceability'&&!tooltraceScoped?'Tool Traceability workspace membership backend is not activated.':
    id==='fund-released-tracker'&&!frtScoped?'Fund Tracker workspace membership backend is not activated.':
@@ -734,7 +782,7 @@ export function renderUserRoleManagement({verified=false,data=null,selectedUserI
    activeWorkspaceCount===null?'The backend has not verified this account’s active workspace scope.':
    globalModuleRoleBlocked&&!workspaceScopedModule?'This legacy application role is global and this member belongs to multiple workspaces.':
    id==='material-request-hub'&&!data.workspaceScopedMrhAvailable?'Workspace-scoped Material Request Hub role management is not verified.':'';
-  const revokeBlocked=locked||(id==='project-leads'&&(!projectLeadsScoped||!a))||(id==='charter-navigator'&&!charterScoped)||
+  const revokeBlocked=locked||auxiliaryBlocked||(id==='project-leads'&&(!projectLeadsScoped||!a))||(id==='charter-navigator'&&!charterScoped)||
    (id==='fueltrans'&&!fueltransScoped)||
    (id==='tool-traceability'&&!tooltraceScoped)||
    (id==='fund-released-tracker'&&!frtScoped)||
@@ -744,8 +792,8 @@ export function renderUserRoleManagement({verified=false,data=null,selectedUserI
   if(applicationAccessOnly&&hasSeparatedNativeAccess(id)){
    const granted=nativeAccessEnabled(id,a,opt);
    const legacyUnsupported=!!a&&!opt.includes(a.role)&&!a.clientManaged&&!isIneffectiveCharterLegacy(id,a);
-   const accessStatus=id==='project-leads'&&!a?'Not mapped':legacyUnsupported?'Role needs review':granted?'Access granted':'No access';
-   html+='<tr'+nativeAccessSearchAttributes(name+(id==='toolbox-issues'?' TalkBox':''),applicationSearch)+'><td><strong>'+esc(name)+'</strong></td><td>'+esc(accessStatus)+'</td><td>Roles managed in application</td><td>'+
+   const accessStatus=auxiliaryBlocked?'Unavailable':id==='project-leads'&&!a?'Not mapped':legacyUnsupported?'Role needs review':granted?(auxiliaryScoped&&a.source==='inherited'?'Access granted (inherited)':'Access granted'):'No access';
+   html+='<tr'+nativeAccessSearchAttributes(name+(id==='toolbox-issues'?' TalkBox':''),applicationSearch)+'><td><strong>'+esc(name)+'</strong></td><td>'+esc(accessStatus)+'</td><td>'+(auxiliaryScoped?'Entry access only · domain permissions unchanged':'Roles managed in application')+'</td><td>'+
     (!granted?'<button class="secondary" aria-label="Grant '+esc(name)+' access" data-action="user-role-edit-module" data-user-id="'+esc(u.id)+'" data-resource="'+esc(id)+'" '+(editBlocked||legacyUnsupported?'disabled title="'+esc(editReason||'Review unsupported application role first')+'"':'')+'>Grant access</button>':
      '<button class="secondary" aria-label="Revoke '+esc(name)+' access" data-action="user-role-revoke-module" data-user-id="'+esc(u.id)+'" data-resource="'+esc(id)+'" '+(revokeBlocked?'disabled title="'+esc(editReason)+'"':'')+'>Revoke access</button>')+
     '</td></tr>';

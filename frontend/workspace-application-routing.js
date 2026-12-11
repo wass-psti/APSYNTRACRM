@@ -6,7 +6,7 @@ import {DDA_APPLICATION} from "./dda-release.js?v=cp-crm-sidebar-label-02a-20261
 import {
   WORK_MANAGEMENT_APPLICATIONS,
   WORK_MANAGEMENT_BOARD_IDS,
-  applicationsForWorkspace,
+  applicationsForWorkspace,normalizeAuxiliaryApplicationAccess,
 } from "./workspace-application-ownership.js?v=cp-chatroom-01a-20261207";
 import {
   isWorkspaceId,
@@ -107,7 +107,7 @@ export function workspaceApplicationRouteAccess(hash, workspaceId) {
  * Board-backed entries appear only when their canonical board is in the
  * current signed workspace catalog. Native routes retain their existing links.
  */
-export function workspaceApplicationsForNavigation(workspaceId, boards = [], {materialAccess=null,projectLeadsAccess=false}={}) {
+export function workspaceApplicationsForNavigation(workspaceId, boards = [], {materialAccess=null,projectLeadsAccess=false,auxiliaryAccess=null}={}) {
   if (
     !isWorkspaceId(workspaceId) ||
     workspaceId.toLowerCase() !== WORK_MANAGEMENT_WORKSPACE_ID
@@ -115,6 +115,7 @@ export function workspaceApplicationsForNavigation(workspaceId, boards = [], {ma
     return Object.freeze([]);
   }
 
+  const signedAuxiliaryAccess=normalizeAuxiliaryApplicationAccess(auxiliaryAccess);
   const boardIds = new Set(
     (Array.isArray(boards) ? boards : [])
       .map((board) => String(board?.id || "").toLowerCase())
@@ -126,6 +127,7 @@ export function workspaceApplicationsForNavigation(workspaceId, boards = [], {ma
       // TalkBox is the sole issue-management navigation entry. Keep the
       // Toolbox board registered for its existing data, routes and dependency.
       if (application.id === "toolbox") return false;
+      if (signedAuxiliaryAccess?.[application.id]===false) return false;
       if (application.id === "project-leads") return projectLeadsAccess === true;
       if (application.id === "materials" && typeof materialAccess === "boolean") return materialAccess;
       if (application.routeKind === "board" || application.id === "orders" || application.id === "materials" || application.id === "tools" || application.id === "evaluation")

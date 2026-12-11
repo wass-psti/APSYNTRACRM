@@ -3,13 +3,18 @@
  * New grants use each application's ordinary non-administrative role.
  */
 import { PROJECT_LEADS_APPLICATION } from './apps/ProjectLeads/registration.js';
-import { applicationsForWorkspace } from './workspace-application-ownership.js';
+import { applicationsForWorkspace,isAuxiliaryAccessApplication } from './workspace-application-ownership.js';
+export {isAuxiliaryAccessApplication};
 export function nativeAccessModuleOptions(legacy, snapshot) {
- return snapshot?.projectLeadsAccessAvailable===true
+ const base=snapshot?.projectLeadsAccessAvailable===true
   ? [...legacy, ['project-leads',PROJECT_LEADS_APPLICATION.name]] : legacy;
+ return snapshot?.auxiliaryAccessAvailable===true?
+  [...base,...applicationsForWorkspace(snapshot.workspaceId)
+   .filter(a=>isAuxiliaryAccessApplication(a.id)).map(a=>[a.id,a.label])]:base;
 }
 export function nativeAccessRoleOptions(moduleId, legacy) {
- return moduleId==='project-leads'?PROJECT_LEADS_APPLICATION.roles:legacy;
+ return isAuxiliaryAccessApplication(moduleId)?['access-only']:
+  moduleId==='project-leads'?PROJECT_LEADS_APPLICATION.roles:legacy;
 }
 export const NATIVE_ACCESS_DEFAULTS=Object.freeze({
  'time-tracker':'Employee','fueltrack-plus':'User','tradelink':'User',
@@ -25,7 +30,7 @@ const MODULE_KEYS=Object.freeze({
  charter:'charter-navigator'
 });
 export function hasSeparatedNativeAccess(moduleId){
- return moduleId==='project-leads'||Object.hasOwn(NATIVE_ACCESS_DEFAULTS,moduleId);
+ return isAuxiliaryAccessApplication(moduleId)||moduleId==='project-leads'||Object.hasOwn(NATIVE_ACCESS_DEFAULTS,moduleId);
 }
 export function nativeRoleModuleForApplication(application){
  return MODULE_KEYS[application?.id]??null;
@@ -36,6 +41,7 @@ export function isIneffectiveCharterLegacy(moduleId,record){
  return moduleId==='charter-navigator'&&record?.role==='Employee'&&record.scopedSource!==true;
 }
 export function nativeAccessEnabled(moduleId,record,options){
+ if(isAuxiliaryAccessApplication(moduleId))return record?.accessOnly===true&&record.enabled===true;
  return record?.enabled===true&&(options.includes(record.role)||record.clientManaged===true);
 }
 export const NATIVE_SEPARATED_MEMBERSHIP_CONTRACT='cp-native-access-split-02d-v1';
@@ -48,6 +54,11 @@ export function fueltransClientAccessAllowed(snapshot,record,enabled){
 }
 export function nativeAccessRole(moduleId,record,options,snapshot){
  if(!hasSeparatedNativeAccess(moduleId))throw Error('Unknown native application.');
+ if(isAuxiliaryAccessApplication(moduleId)){
+  if(snapshot?.auxiliaryAccessAvailable!==true||record?.accessOnly!==true||record.role!=='access-only')
+   throw Error('Signed application access assignment is unavailable.');
+  return record.role;
+ }
  if(moduleId==='project-leads'&&
   (snapshot?.projectLeadsAccessAvailable!==true||!record||!Number.isInteger(record.revision)||record.revision<1))
   throw Error('Project Leads requires an existing signed membership mapping.');
@@ -61,6 +72,7 @@ export function nativeAccessRole(moduleId,record,options,snapshot){
 /** Coverage metadata only. Never infer a user's access from registration. */
 export function nativeAccessServiceAvailable(moduleId,snapshot) {
  if(!snapshot)return false;
+ if(isAuxiliaryAccessApplication(moduleId))return snapshot.auxiliaryAccessAvailable===true;
  if(moduleId==='project-leads')return snapshot.projectLeadsAccessAvailable===true;
  if(moduleId==='fueltrans')return snapshot.fueltransWorkspaceAvailable===true;
  if(moduleId==='tool-traceability')return snapshot.toolTraceabilityWorkspaceAvailable===true;
@@ -80,7 +92,8 @@ export function nativeAccessCatalog(legacy,snapshot) {
  return applicationsForWorkspace(snapshot?.workspaceId)
   .filter(application=>application.id!=='toolbox')
   .map(application=>{
-   const moduleId=application.id==='project-leads'?'project-leads':nativeRoleModuleForApplication(application);
+   const moduleId=application.id==='project-leads'||isAuxiliaryAccessApplication(application.id)?
+    application.id:nativeRoleModuleForApplication(application);
    const integrated=modules.has(moduleId);
    return {id:application.id,name:application.label,moduleId,integrated,
     selectable:integrated&&nativeAccessServiceAvailable(moduleId,snapshot)};

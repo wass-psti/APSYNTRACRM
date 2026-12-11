@@ -16,7 +16,7 @@ import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-r
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
 import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2';
 import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATION_HOST_MARKUP} from './employee-evaluation-route.js';
-import {WORK_MANAGEMENT_BOARD_IDS} from './workspace-application-ownership.js?v=cp-chatroom-01a-20261207';
+import {WORK_MANAGEMENT_BOARD_IDS,normalizeAuxiliaryApplicationAccess,isAuxiliaryAccessApplication} from './workspace-application-ownership.js?v=cp-chatroom-01a-20261207';
 import {TOOL_TRACEABILITY_SECTION,TOOL_TRACEABILITY_ROUTE,TOOL_TRACEABILITY_HOST_MARKUP} from './tool-traceability-route.js';
 import {syncDda} from './dda-native-host.js?v=cp-dda-ui-08-20261204';
 import {DDA_APPLICATION,DDA_RELEASE_ENABLED,DDA_ROUTE_SECTION,DDA_HOST_MARKUP} from './dda-release.js?v=cp-crm-sidebar-label-02a-20261205';
@@ -1322,18 +1322,21 @@ let paseoReadRunId=0;
 async function loadPaseoManagement(cursor=null){
  const actor=auth.userId;
  if(!actor||!state.context||state.view!=='paseo')return;
+ const workspaceId=state.context.workspace_id;
  const runId=++paseoReadRunId;
  const current=()=>runId===paseoReadRunId&&auth.userId===actor&&
-   state.context?.user_id===actor&&state.view==='paseo';
+   state.context?.user_id===actor&&state.context?.workspace_id===workspaceId&&state.view==='paseo';
  if(!cursor)state.paseoManagement={status:'LOADING'};
  else state.paseoManagement={...state.paseoManagement,loadingMore:true};
  render();
  try{
   const token=await auth.token();
   if(!current())return;
-  const {readPaseoManagement}=await import('./apps/Paseo/native-admin.js');
+  const {readPaseoManagement,readSignedPaseoEntry}=await import('./apps/Paseo/native-admin.js');
   if(!current())return;
-  const result=await readPaseoManagement(token,{cursor});
+  const signedAccess=normalizeAuxiliaryApplicationAccess(state.context?.auxiliary_application_access);
+  const result=signedAccess?await readSignedPaseoEntry(db,{workspaceId,userId:actor,cursor}):
+   await readPaseoManagement(token,{cursor});
   if(current()){
    state.paseoManagement=cursor&&result.status==='VERIFIED'&&state.paseoManagement?.status==='VERIFIED'
     ? {...result,reservations:[...state.paseoManagement.reservations,...result.reservations]}
@@ -1375,6 +1378,8 @@ function renderPaseoNative(){
    </div>
   </section>`:current.status==='DENIED'?
   '<section class="pdl-crm-summary pdl-crm-notice" role="status"><h2>Administrator access unavailable</h2><p>This CRM account is not assigned to manage Paseo bookings. Public booking remains available.</p></section>':
+  current.status==='GUEST'?
+  '<section class="pdl-crm-summary pdl-crm-notice" role="status"><h2>Guest booking access</h2><p>Open public booking to reserve a court. Existing venue administrator access is managed separately.</p></section>':
   current.status==='UNAVAILABLE'?
   '<section class="pdl-crm-summary pdl-crm-notice" role="alert"><h2>Bookings could not be loaded</h2><p>Try refreshing your booking overview. Existing records have not been changed.</p></section>':
   '<section class="pdl-crm-summary pdl-crm-loading" role="status" aria-busy="true" aria-label="Loading booking overview"><div class="pdl-crm-skeleton pdl-crm-skeleton-heading"></div><div class="pdl-crm-metrics"><div class="pdl-crm-skeleton pdl-crm-skeleton-metric"></div><div class="pdl-crm-skeleton pdl-crm-skeleton-metric"></div></div></section>';
@@ -1395,7 +1400,7 @@ function renderPaseoNative(){
     <a class="pdl-crm-button pdl-crm-button-primary" href="./paseo/">Open public booking
      <span aria-hidden="true">↗</span></a>
    </section>
-   <section class="pdl-crm-action">
+   ${current.status==='GUEST'?'':`<section class="pdl-crm-action">
     <div class="pdl-crm-action-symbol" aria-hidden="true">${sidebarIcon('settings')}</div>
     <div class="pdl-crm-action-copy"><p class="pdl-crm-eyebrow">FOR STAFF</p>
      <h2>Booking administration</h2>
@@ -1405,7 +1410,7 @@ function renderPaseoNative(){
       <span aria-hidden="true">↗</span></a>
      <button class="pdl-crm-button pdl-crm-button-secondary" type="button" data-action="pdl-refresh">Refresh booking records</button>
     </div>
-   </section>
+   </section>`}
   </div>
   ${summary}
  </section>`;
@@ -1477,11 +1482,11 @@ function navigationApplications(){
  const projectLeadsAccess=currentProjectLeadsNavigation()?.allowed===true;
  return state.workspaceTransitionPending?[]:state.crmRoleSnapshot?
   workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards,{
-   projectLeadsAccess,materialAccess:state.crmRoleSnapshot?.userId===state.context?.user_id&&
+   projectLeadsAccess,auxiliaryAccess:state.context?.auxiliary_application_access,materialAccess:state.crmRoleSnapshot?.userId===state.context?.user_id&&
     state.crmRoleSnapshot?.workspaceId===state.context?.workspace_id&&
     state.crmRoleSnapshot?.identityRole===state.context?.profile?.platform_role?
     state.crmRoleSnapshot?.materialAccess??null:null
-  }):workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards,{projectLeadsAccess});
+  }):workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards,{projectLeadsAccess,auxiliaryAccess:state.context?.auxiliary_application_access});
 }
 const appOrderScope=()=>[state.context?.user_id||'anon',state.context?.workspace_id||'none'].join(':');
 /** Signed session-local basemap opt-in. No persisted third-party access consent. */
@@ -4512,7 +4517,7 @@ async function loadUserRoleManagement(){
  if(state.adminVerified!==true || !(await roleConfig.adminVerified()))throw new ApiError('CRM administrator role management access denied.',403);
  const ctx=await db.context();
  if(ctx.user_id!==state.context?.user_id||ctx.workspace_id!==state.context?.workspace_id)throw new ApiError('Authoritative workspace changed.',403);
- const snapshot=await userRoleManager.snapshot(ctx.workspace_id,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true});
+ const snapshot=await userRoleManager.snapshot(ctx.workspace_id,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true,includeAuxiliaryAccess:true});
  if(!auth.isSignedIn||auth.userId!==ctx.user_id||state.context?.user_id!==ctx.user_id||state.context?.workspace_id!==ctx.workspace_id||state.workspaceTransitionPending)throw new ApiError('Authoritative workspace changed.',409);
  state.userRoleData=snapshot;
  if(state.systemAdminData?.workspaceId!==ctx.workspace_id||state.systemAdminData?.actorId!==ctx.user_id)
@@ -4534,15 +4539,8 @@ async function loadUserRoleManagement(){
  const validTargets=new Set(state.userRoleData.users.filter(user=>
   !user.protected&&user.id!==state.context?.user_id).map(user=>user.id));
  state.userRoleBatchSelected=state.userRoleBatchSelected.filter(id=>validTargets.has(id));
- const availableNativeModules=state.userRoleBatchModulesSelected.filter(moduleId=>{
-  if(moduleId==='project-leads')return state.userRoleData.projectLeadsAccessAvailable===true;
-  if(moduleId==='fueltrans')return state.userRoleData.fueltransWorkspaceAvailable===true;
-  if(moduleId==='tool-traceability')return state.userRoleData.toolTraceabilityWorkspaceAvailable===true;
-  if(moduleId==='fund-released-tracker')return state.userRoleData.frtWorkspaceAvailable===true;
-  if(moduleId==='charter-navigator')return state.userRoleData.charterWorkspaceAvailable===true;
-  if(moduleId==='material-request-hub')return state.userRoleData.workspaceScopedMrhAvailable===true;
-  return Object.hasOwn(MODULE_ROLE_OPTIONS,moduleId);
- });
+ const selectable=new Set(nativeAccessSelectableModuleIds(ROLE_MODULE_OPTIONS,state.userRoleData));
+ const availableNativeModules=state.userRoleBatchModulesSelected.filter(id=>selectable.has(id));
  state.userRoleBatchModulesSelected=availableNativeModules;
 
 }
@@ -7861,7 +7859,8 @@ async function onRoute(){
  }
  if(parts[0]!=='fm1')fm1Module?.unmountFm1Application();
  const applicationRoute=workspaceApplicationRouteAccess(hash,state.context?.workspace_id);
- if(!applicationRoute.allowed){
+ const auxiliaryDenied=normalizeAuxiliaryApplicationAccess(state.context?.auxiliary_application_access)?.[applicationRoute.application?.id]===false;
+ if(!applicationRoute.allowed||auxiliaryDenied){
   // Application ownership controls which workspace opens its navigation route.
   // Existing server-side role and data permissions are unchanged.
   routeSerial++;
@@ -7890,7 +7889,7 @@ async function onRoute(){
   history.replaceState(null,'',location.pathname+location.search+routeHome);
   approvedRouteHash=routeHome;
   await onRoute();
-  toast('This application belongs to Work Management. Switch to that workspace to open it.');
+  toast(auxiliaryDenied?'Application access is disabled.':'This application belongs to Work Management. Switch to that workspace to open it.');
   return;
  }
  if(parts[0]==='invitations'&&parts[1]==='accept'){
@@ -14034,7 +14033,7 @@ async function action(name,button){
    const targetEmails=selectedIds.map(id=>snapshot.users.find(user=>user.id===id)?.email).filter(Boolean);
    const appLabels=applications.map(item=>{
     const name=nativeAccessModuleOptions(ROLE_MODULE_OPTIONS,snapshot).find(([id])=>id===item.moduleId)?.[1]||item.moduleId;
-    return '<li>'+e(name)+' — '+e(enabled?'Grant access (retain existing role or use application default)':'Revoke access (retain role)')+'</li>';
+    return '<li>'+e(name)+' — '+e(isAuxiliaryAccessApplication(item.moduleId)?(enabled?'Grant entry (retain domain memberships)':'Revoke entry (retain domain memberships)'):(enabled?'Grant access (retain existing role or use application default)':'Revoke access (retain role)'))+'</li>';
    }).join('');
    const fields='<div class="note">Review '+plan.operations.length+' planned member/application changes across '+
     applications.length+' selected application(s). '+plan.unchanged.length+' unchanged pair(s) will be skipped and '+
@@ -14057,7 +14056,7 @@ async function action(name,button){
     let readbackAvailable=false;
     try{
      const current=await userRoleManager.snapshot(ctx.workspace_id,{
-      includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true
+      includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true,includeAuxiliaryAccess:true
      });
      const freshPlan=planNativeApplicationBatch(current,{userIds:selectedIds,
       actorUserId:ctx.user_id,applications,enabled});
@@ -14425,7 +14424,7 @@ async function action(name,button){
      if(resourceId==='tool-traceability'&&
        state.userRoleData.toolTraceabilityWorkspaceAvailable!==true)
        throw new ApiError('Tool Traceability workspace membership is not installed yet.',409);
-     const scopedAllowed=(resourceId==='project-leads'&&accessOnly&&state.userRoleData.projectLeadsAccessAvailable===true)||['material-request-hub','toolbox-issues','tool-traceability','fund-released-tracker'].includes(resourceId)||
+     const scopedAllowed=(isAuxiliaryAccessApplication(resourceId)&&accessOnly&&state.userRoleData.auxiliaryAccessAvailable===true)||(resourceId==='project-leads'&&accessOnly&&state.userRoleData.projectLeadsAccessAvailable===true)||['material-request-hub','toolbox-issues','tool-traceability','fund-released-tracker'].includes(resourceId)||
        (resourceId==='charter-navigator'&&state.userRoleData.charterWorkspaceAvailable===true)||
        (SCOPED_SIX_MODULE_IDS.includes(resourceId)&&state.userRoleData.scopedSixAvailable===true);
      const globalScopeBlocked=!scopedAllowed&&workspaceCount>1;
@@ -14436,6 +14435,7 @@ async function action(name,button){
    const record=scope==='module'?
       state.userRoleData.moduleAssignments.find(r=>r.userId===userId&&r.moduleId===resourceId):
       state.userRoleData.boardAssignments.find(r=>r.userId===userId&&r.boardId===resourceId);
+   if(isAuxiliaryAccessApplication(resourceId)&&(!accessOnly||state.userRoleData.auxiliaryAccessAvailable!==true||record?.accessOnly!==true))throw new ApiError('Signed application access assignment unavailable.',409);
    if(resourceId==='project-leads'&&(!accessOnly||state.userRoleData.projectLeadsAccessAvailable!==true||!record))throw new ApiError('Existing signed Project Leads membership required.',409);
    if(record?.role==='owner')throw new ApiError('Board owner is protected.',403);
    const options=scope==='module'?(resourceId==='fueltrans'&&state.userRoleData.fueltransWorkspaceAvailable===true?FUELTRANS_WORKSPACE_ROLES:nativeAccessRoleOptions(resourceId,MODULE_ROLE_OPTIONS[resourceId])):['viewer','editor'];
@@ -14448,7 +14448,7 @@ async function action(name,button){
    if(!label)throw new ApiError('Unknown board or application.');
    const fields='<div class="note">Target: '+e(user.name||user.email)+' / '+e(label)+
        '. The change is enforced immediately by the existing central backend and recorded in immutable audit history.</div>'+
-      (accessOnly?(resourceId==='project-leads'?'<p>The existing mapped role is retained. Manage roles inside Project Leads.</p>':'<p>Existing supported application roles are retained. First-time grants use '+e(moduleRoleDisplayLabel(resourceId,current))+'. Manage roles inside the application.</p>')+(isIneffectiveCharterLegacy(resourceId,record)?'<p>The old Employee entry is not an effective Charter role. This grant creates a workspace user membership without changing the legacy record.</p>':''):
+      (accessOnly?(isAuxiliaryAccessApplication(resourceId)?'<p>Only application entry is changed. Existing operational roles and domain memberships are retained.</p>':resourceId==='project-leads'?'<p>The existing mapped role is retained. Manage roles inside Project Leads.</p>':'<p>Existing supported application roles are retained. First-time grants use '+e(moduleRoleDisplayLabel(resourceId,current))+'. Manage roles inside the application.</p>')+(isIneffectiveCharterLegacy(resourceId,record)?'<p>The old Employee entry is not an effective Charter role. This grant creates a workspace user membership without changing the legacy record.</p>':''):
        enabled?select('Role','role',options.map(r=>[r,moduleRoleDisplayLabel(resourceId,r)]),current):'');
    const reviewedWorkspace=state.context?.workspace_id,reviewedActor=state.context?.user_id;
    openModal(accessOnly?(enabled?'Grant application access':'Revoke application access'):(enabled?'Assign / modify':'Revoke')+' role',fields,async fd=>{
@@ -14456,7 +14456,7 @@ async function action(name,button){
       state.userRoleBusy=true;
       try{
        if(accessOnly){
-        const fresh=await userRoleManager.snapshot(reviewedWorkspace,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true});
+        const fresh=await userRoleManager.snapshot(reviewedWorkspace,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true,includeAuxiliaryAccess:true});
         const actual=fresh.moduleAssignments.find(r=>r.userId===userId&&r.moduleId===resourceId);
         if(JSON.stringify(actual??null)!==JSON.stringify(record??null)||state.context?.workspace_id!==reviewedWorkspace||state.context?.user_id!==reviewedActor)
          throw new ApiError('Application membership changed since review. Reopen the confirmation.',409);
@@ -14478,7 +14478,7 @@ async function action(name,button){
        currentNativeLocalRoleModule()!==moduleId||!(await roleConfig.adminVerified()))
       throw new ApiError('Application role configuration context changed.',403);
    };
-   const readSnapshot=()=>userRoleManager.snapshot(workspaceId,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true});
+   const readSnapshot=()=>userRoleManager.snapshot(workspaceId,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true,includeAuxiliaryAccess:true});
    await assertScope();
    const editor=await import('./native-application-role-editor.js?v=cp-native-access-split-02d');
    const snapshot=await readSnapshot();

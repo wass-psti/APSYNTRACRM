@@ -205,6 +205,24 @@ export const WORK_MANAGEMENT_APPLICATIONS = Object.freeze(
   ].sort((left, right) => left.navigationOrder - right.navigationOrder),
 );
 
+// Access-only entry flags are independent of existing operational roles.
+export const AUXILIARY_ACCESS_APPLICATION_IDS = Object.freeze([
+  "fm1-ticketing", "paseo-de-lomboy", "chatroom",
+  "daily-department-activity", "intracom", "inventory",
+]);
+export function isAuxiliaryAccessApplication(id) {
+  return AUXILIARY_ACCESS_APPLICATION_IDS.includes(id);
+}
+export function normalizeAuxiliaryApplicationAccess(value) {
+  if (value == null) return null;
+  if (typeof value !== "object" || Array.isArray(value) ||
+      Object.keys(value).length !== AUXILIARY_ACCESS_APPLICATION_IDS.length ||
+      !AUXILIARY_ACCESS_APPLICATION_IDS.every(id => Object.hasOwn(value,id) &&
+        typeof value[id] === "boolean"))
+    throw Error("Invalid signed auxiliary application access projection");
+  return Object.freeze(Object.fromEntries(AUXILIARY_ACCESS_APPLICATION_IDS.map(id => [id,value[id]])));
+}
+
 const APPLICATION_BY_ID = new Map(
   WORK_MANAGEMENT_APPLICATIONS.map((application) => [
     application.id,
