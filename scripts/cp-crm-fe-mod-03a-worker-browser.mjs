@@ -150,10 +150,18 @@ try{
     for(const [index,section] of sections.entries()){
      const target=panel.querySelector('[data-frt-detail-section="'+section+'"]');
      if(!target)throw Error('Detail section missing: '+section);
+     const heading=target.querySelector('h3');
+     if(!heading)throw Error('Detail section heading missing: '+section);
+     const beforeRect=heading.getBoundingClientRect(),beforeBody=body.getBoundingClientRect();
+     const wasVisible=beforeRect.bottom>beforeBody.top&&beforeRect.top<beforeBody.bottom;
      const previousScroll=body.scrollTop;
      navButtons[index].click();
      if(!target.contains(document.activeElement))throw Error('Detail section focus failed: '+section);
-     if(body.scrollTop<=previousScroll)throw Error('Detail section did not scroll into view: '+section);
+     const afterRect=heading.getBoundingClientRect(),afterBody=body.getBoundingClientRect();
+     if(afterRect.bottom<=afterBody.top||afterRect.top>=afterBody.bottom)
+      throw Error('Detail section did not scroll into view: '+section);
+     if(!wasVisible&&body.scrollTop===previousScroll)
+      throw Error('Detail section scroll position did not change: '+section);
      if(panel.querySelector('[data-frt-detail-comment]')!==nativeComment||
         panel.querySelector('[data-frt-gm-card]')!==nativeTransfer||
         JSON.stringify([...panel.querySelectorAll('[data-action="frt-finance-action"]')].map(button=>button.dataset.frtAction))!==JSON.stringify(nativeActions.map(button=>button.dataset.frtAction)))
