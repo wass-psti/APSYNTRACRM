@@ -122,7 +122,7 @@ import {TRADELINK_BOARD_ID,tradeLinkSetupStatus,configureTradeLinkColumns,
 import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkApplicationRoute} from './tradelink-application-route.js';
 import {normalizeTradeLinkSection,renderTradeLinkApplication,filterTradeLinkRenderedRows,
  searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210';
-import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-tl-react-02a-20261210';
+import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-tl-react-02b-responsive-20261211';
 import {renderTradeLinkSavedDocumentOutput,mountTradeLinkSavedDocumentOutput,
  closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210';
 import {TradeLinkAttachmentClient,TL03_ATTACHMENTS_ENABLED}

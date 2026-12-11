@@ -350,6 +350,50 @@ try {
   assert.equal(lineIdentity.removePreserved, true,
     "Removing a line must retain the remaining line-item DOM nodes.");
 
+  // Reproduce the signed tablet failure with production line markup and
+  // a CRM-width-constrained editor, including the rightmost row controls.
+  for (const scenario of [
+    { width: 1440, editorWidth: 1120 },
+    { width: 1024, editorWidth: 700 },
+    { width: 837, editorWidth: 527 },
+    { width: 390, editorWidth: 390 }
+  ]) {
+    await page.setViewportSize({ width: scenario.width, height: 900 });
+    await page.locator("#tradelink-react-host").evaluate((host, width) => {
+      host.style.maxWidth = width + "px";
+    }, scenario.editorWidth);
+    const layout = await page.locator("[data-tl-react-form]").evaluate(form => ({
+      formClient: form.clientWidth,
+      formScroll: form.scrollWidth,
+      rows: Array.from(form.querySelectorAll("[data-tradelink-line-item]")).map(row => {
+        const bounds = row.getBoundingClientRect();
+        const actions = row.querySelector(".tl-ref-item-actions");
+        const actionBounds = actions.getBoundingClientRect();
+        return {
+          client: row.clientWidth,
+          scroll: row.scrollWidth,
+          left: bounds.left,
+          right: bounds.right,
+          actionLeft: actionBounds.left,
+          actionRight: actionBounds.right,
+          controls: actions.querySelectorAll("button").length
+        };
+      })
+    }));
+    console.log("TradeLink constrained editor:", JSON.stringify({ ...scenario, ...layout }));
+    assert.ok(layout.formScroll <= layout.formClient + 1, "Constrained form overflow");
+    assert.ok(layout.rows.length > 0);
+    for (const row of layout.rows) {
+      assert.equal(row.controls, 4, "All production line controls must exist");
+      assert.ok(row.scroll <= row.client + 1, "Line row overflow");
+      assert.ok(row.actionLeft >= row.left - 1 && row.actionRight <= row.right + 1,
+        "Line actions must remain inside their row");
+    }
+  }
+  await page.locator("#tradelink-react-host").evaluate(host => {
+    host.style.removeProperty("max-width");
+  });
+
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileLayout = await page.locator("[data-tl-react-form]")
     .evaluate(form => {
