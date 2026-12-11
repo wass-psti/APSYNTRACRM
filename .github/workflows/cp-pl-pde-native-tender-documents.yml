@@ -1,0 +1,42 @@
+name: CP-PL-PDE native tender document qualification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'frontend/apps/ProjectLeads/**'
+      - 'frontend/project-leads-host.js'
+      - 'frontend/tests/project-leads-native-tender-documents.test.mjs'
+      - 'supabase/migration-candidates/project-leads-*'
+      - 'supabase/tests/project-leads/*native-tender*'
+      - '.github/workflows/cp-pl-pde-native-tender-documents.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-tender:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SUPABASE_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify focused and full frontend regression
+        run: |
+          node --test frontend/tests/project-leads-native-tender-documents.test.mjs
+          npm test
+      - name: Verify production React host build
+        run: npm run build:project-leads-react
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+        with:
+          version: '2.121.0'
+      - name: Verify real signed native Supabase Storage and database
+        run: |
+          bash -n supabase/tests/project-leads/start-native-tender-live.sh
+          node --check supabase/tests/project-leads/native-tender-live.test.mjs
+          bash supabase/tests/project-leads/start-native-tender-live.sh
