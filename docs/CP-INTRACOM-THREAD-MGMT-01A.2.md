@@ -6,7 +6,7 @@ Package and activate only the already-qualified IntraCom thread-management SQL. 
 
 ## M1 — Migration packaging
 
-- Source: `supabase/migrations/20261211020500_cp_intracom_thread_mgmt_01a.sql`
+- Source: `supabase/migrations/20261211023747_cp_intracom_thread_mgmt_01a.sql`
 - SHA-256: `376d62a6a42bd2683409af8f2e0815f4424577a9f0d4132722d46518e141ce26`
 - UTF-8 bytes: 42,414
 - Source candidate: `supabase/migration-candidates/intracom-thread-management.sql`
@@ -16,15 +16,20 @@ Package and activate only the already-qualified IntraCom thread-management SQL. 
 ## M2 — Production preflight
 
 - Supabase project: `jtlusodorfnyzgyuewkz` (APSYNTRACRM), PostgreSQL 17.
-- Preflight ledger: 464 migration entries.
-- Version `20261211020500` and migration name were absent.
+- Preflight ledger: 465 migration entries.
+- Latest preceding production migration: `20261211020506`.
+- Version `20261211023747` and migration name were absent.
 - `intracom.thread.deleted_at` and `deleted_by` were absent.
 - `intracom.delete_threads(uuid,uuid,uuid,uuid,bigint,text,jsonb)` was absent.
 - Baseline rows: 4 threads, 0 replies, 8 thread events, 3 attachment records and 4 notification inbox rows.
 
 ## M3–M4 — Production activation and schema verification
 
-Pending the qualified single migration application. Do not run a broad migration push. Verify the exact migration ledger entry, both metadata columns, replacement function signatures, and existing grants after application.
+- Applied exactly once through the Supabase migration tool as version `20261211023747`.
+- Production ledger after activation: 466 entries.
+- Both deletion metadata columns and the replacement function are present.
+- Existing signed RPCs remain executable by `authenticated`; the internal helper is not directly executable by `anon`, `authenticated`, or `service_role`.
+- Do not reapply this migration or run a broad migration push.
 
 ## M5–M8 — Hosted acceptance
 

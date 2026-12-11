@@ -7,7 +7,7 @@ on:
     paths:
       - 'supabase/migration-source-manifest.json'
       - 'supabase/migrations/20261210150000_cp_intracom_attachments_01a.sql'
-      - 'supabase/migrations/20261211020500_cp_intracom_thread_mgmt_01a.sql'
+      - 'supabase/migrations/20261211023747_cp_intracom_thread_mgmt_01a.sql'
       - 'supabase/migrations/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql'
       - 'supabase/applied-only/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql'
       - 'scripts/verify-migration-source-manifest.mjs'
@@ -61,7 +61,7 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'supabase/migrations/20261211020500_cp_intracom_thread_mgmt_01a.sql'
+      - 'supabase/migrations/20261211023747_cp_intracom_thread_mgmt_01a.sql'
       - 'scripts/intracom-native-realtime.sh'
       - 'docs/CP-INTRACOM-THREAD-MGMT-01A.2.md'
       - 'supabase/migration-source-manifest.json'
