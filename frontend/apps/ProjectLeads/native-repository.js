@@ -2,6 +2,7 @@ import { WORK_MANAGEMENT_WORKSPACE_ID, isWorkspaceId } from "../../workspace-ide
 import {progressSections,checklistStatuses,validateProgress,validateChecklistReceipt} from "./lead-progress.js";
 import {collaborationSections,collaborationOps,validateCollaboration,validateCollaborationReceipt} from "./lead-collaboration.js";
 import {quoteOperations,validateQuotes,validateQuotePreview,validateQuoteWrite} from "./lead-quotes.js";
+import {validateHandover,handoverOperations} from "./lead-handover.js";
 
 function boqPage(id,limit,offset){
  if(!isWorkspaceId(id)||!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(offset)||offset<0||offset>2147483647)throw Error("Invalid BOQ page.");
@@ -92,7 +93,7 @@ function validateRfqApplication(result,leadId,leadVersion,selection,operation,pr
  return result;
 }
 
-export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=>true,documentTransport=null,tenderDocuments=null}={}){
+export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=>true,documentTransport=null,tenderDocuments=null,leadDocuments=null,procurement=null}={}){
  const userId=auth?.userId;
  const roles=new Set(["admin","sales_estimator","engineer","viewer"]);
  let actorId=null,role=null,closed=false;
@@ -157,9 +158,10 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
  }
  check();
  return {
-  close(){closed=true;documentTransport?.close();tenderDocuments?.close();},
+  close(){closed=true;documentTransport?.close();tenderDocuments?.close();leadDocuments?.close();},
   documents:documentTransport,
   tenderDocuments,
+  leadDocuments,
   context:()=>request("project_leads_context_v1",{},"project-leads-context-v1"),
   async configuration(){
    const result=await request("project_leads_configuration_v1",{},"project-leads-configuration-v1");
@@ -586,6 +588,21 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
     validate(result.selected,limit,offset);
    }
    return result;
+  },
+  procurement,
+  async generateProcurement(id,version){
+   check();if(!procurement)throw Error("Official procurement service is not activated.");
+   const value=await procurement.generate(id,version);check();return validateHandover(value,id,version+1);
+  },
+  async handover(id){
+   if(!isWorkspaceId(id))throw Error("Invalid handover lead.");
+   try{return validateHandover(await request("project_leads_handover_v1",{p_lead_id:id},"project-leads-handover-v1"),id);}
+   catch(error){check();if(error?.code==="PGRST202")return null;throw error;}
+  },
+  async writeHandover(id,version,operation,fields){
+   if(!handoverOperations.includes(operation))throw Error("Invalid handover operation.");
+   const result=await request("project_leads_handover_write_v1",{...leadArgs(id,version),p_operation:operation,p_fields:fieldsObject(fields)},"project-leads-handover-v1");
+   return validateHandover(result,id,version+1);
   },
   async tenders(id){
    if(!isWorkspaceId(id))throw Error("Invalid tender lead.");
