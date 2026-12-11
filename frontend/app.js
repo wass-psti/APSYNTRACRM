@@ -16876,6 +16876,9 @@ root.addEventListener('change',event=>{
  }
 
  if(event.target.id==='frt-status-filter'&&state.view==='board'&&state.tab==='finance'){
+  // The register form owns all five draft filters until Apply filters submits them.
+  // Re-rendering on a select change discards the other unsaved inputs.
+  if(event.target.closest('[data-frt-search-form]'))return;
   state.frtStatusFilter=String(event.target.value||'all');render();return;
  }
  if(state.view==='board'&&state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)&&
