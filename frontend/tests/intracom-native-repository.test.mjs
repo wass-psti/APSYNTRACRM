@@ -238,3 +238,18 @@ test('attachment registration uses the existing signed idempotent command and va
     record:{...record,objectPath:'another/actor/path'}
   }),/attachment command/);
 });
+
+test('thread rename and atomic batch delete preserve the existing command contract',async()=>{
+  const second='00000000-0000-4000-8000-000000000102';
+  const base={requestId,threadId,expectedVersion:4};
+  const targets=[{id:threadId,version:4},{id:second,version:2}];
+  const rename=fixture(()=>envelope('intracom-command-v1',{requestId,threadId,version:5,replayed:false}));
+  await rename.repository.submit({...base,action:'rename',record:{title:'Updated title'}});
+  await assert.rejects(rename.repository.submit({...base,action:'rename',record:{title:'  '}}),/title/);
+  const batch=fixture(()=>envelope('intracom-command-v1',{requestId,threadId,version:5,replayed:false,deletedThreadIds:[second,threadId]}));
+  assert.deepEqual((await batch.repository.submit({...base,action:'delete-batch',record:{targets}})).deletedThreadIds,[second,threadId]);
+  await assert.rejects(batch.repository.submit({...base,action:'delete-batch',record:{targets:[targets[0],targets[0]]}}),/targets/);
+  const wrong=fixture(()=>envelope('intracom-command-v1',{requestId,threadId,version:5,replayed:false,deletedThreadIds:[threadId]}));
+  await assert.rejects(wrong.repository.submit({...base,action:'delete-batch',record:{targets}}),/every deletion/);
+  assert.equal((await wrong.repository.submit({...base,action:'delete',record:{}})).version,5);
+});
