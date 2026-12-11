@@ -74,6 +74,13 @@ try {
   });
 
   assert.equal(initial.renderer, "react");
+  assert.equal(await page.locator('[data-tl-tab="documents"] svg[data-app-icon="documents"]').count(), 1);
+  assert.equal(await page.locator('.tl-reference-logo svg[data-app-icon="brand"]').count(), 1);
+  assert.equal(await page.locator('[data-action="tradelink-draft-submit"][data-slot="button"] svg[data-app-icon="save"]').count(), 1);
+  assert.equal(await page.locator('[data-action="tradelink-draft-move-line"] svg[data-app-icon="arrow-up"]').count(), 1);
+  assert.equal((await page.locator('[data-tl-tab="documents"]').innerText()).trim(), "All Documents");
+  assert.equal((await page.locator('[data-action="tradelink-draft-submit"]').innerText()).trim(), "Save Changes");
+  assert.equal(await page.locator('[data-app-icon="save"]').getAttribute("aria-hidden"), "true");
   assert.equal(initial.rootReady, "true");
   assert.equal(initial.editorType, "quotation");
   assert.equal(initial.formReady, "true");
