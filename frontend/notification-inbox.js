@@ -1,10 +1,16 @@
-const object = (value) =>
-  value !== null && typeof value === "object" && !Array.isArray(value);
-const validDate = (value) =>
-  typeof value === "string" && Number.isFinite(Date.parse(value));
-const count = (value) =>
-  Number.isSafeInteger(value) && value >= 0 ? value : 0;
+const object = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const validDate = (value) => typeof value === "string" && Number.isFinite(Date.parse(value));
+const count = (value) => Number.isSafeInteger(value) && value >= 0 ? value : 0;
+const validCount = (value) => Number.isSafeInteger(value) && value >= 0;
 
+const SOURCE_ORDER = Object.freeze([
+  "timetracker",
+  "order-intake",
+  "intracom",
+  "chatroom",
+  "fm1",
+]);
+const SOURCE_NAMES = new Set(SOURCE_ORDER);
 const FILTERS = new Set(["all", "unread", "action"]);
 
 function compareNotifications(left, right) {
@@ -37,8 +43,67 @@ function normalizeItem(item, source) {
   });
 }
 
+function failedSource(source, error) {
+  return {
+    source,
+    status: "error",
+    items: [],
+    unreadCount: 0,
+    pendingCount: 0,
+    itemCount: 0,
+    error: String(error || "Source unavailable."),
+    reason: "",
+  };
+}
+
+function normalizeSourceResult(source, sourceResult) {
+  if (!object(sourceResult) || sourceResult.source !== source ||
+      !["success", "error", "skipped"].includes(sourceResult.status) ||
+      !Array.isArray(sourceResult.items)) {
+    return failedSource(source, "Source result is incomplete or invalid.");
+  }
+
+  if (sourceResult.status === "error") {
+    return failedSource(source, sourceResult.error || "Source unavailable.");
+  }
+
+  if (sourceResult.status === "skipped") {
+    return {
+      source,
+      status: "skipped",
+      items: [],
+      unreadCount: 0,
+      pendingCount: 0,
+      itemCount: 0,
+      error: "",
+      reason: String(sourceResult.reason || "Not available in this workspace."),
+    };
+  }
+
+  if (!validCount(sourceResult.unreadCount) ||
+      !validCount(sourceResult.pendingCount)) {
+    return failedSource(source, "Source counts are invalid.");
+  }
+
+  const items = sourceResult.items.map((item) => normalizeItem(item, source));
+  if (items.some((item) => item === null)) {
+    return failedSource(source, "Source notification items are invalid.");
+  }
+
+  return {
+    source,
+    status: "success",
+    items,
+    unreadCount: sourceResult.unreadCount,
+    pendingCount: sourceResult.pendingCount,
+    itemCount: items.length,
+    error: "",
+    reason: "",
+  };
+}
+
 /**
- * Combines source snapshots without taking ownership of their read state.
+ * Combines the five source snapshots without taking ownership of their read state.
  * Source unread and pending totals remain authoritative and separate.
  */
 export function aggregateNotificationSources(snapshot) {
@@ -46,21 +111,26 @@ export function aggregateNotificationSources(snapshot) {
     throw new TypeError("Notification source results are required.");
   }
 
-  const itemsById = new Map();
-  const sources = snapshot.sources.map((sourceResult) => {
+  const sourceResults = new Map();
+  for (const sourceResult of snapshot.sources) {
     if (!object(sourceResult) || typeof sourceResult.source !== "string" ||
-        !["success", "error"].includes(sourceResult.status) ||
-        !Array.isArray(sourceResult.items)) {
-      throw new TypeError("Notification source result is invalid.");
+        !SOURCE_NAMES.has(sourceResult.source)) {
+      throw new TypeError("Notification source identity is invalid.");
     }
+    if (sourceResults.has(sourceResult.source)) {
+      throw new TypeError("Notification source result is duplicated.");
+    }
+    sourceResults.set(sourceResult.source, sourceResult);
+  }
 
-    const items = sourceResult.status === "success"
-      ? sourceResult.items
-          .map((item) => normalizeItem(item, sourceResult.source))
-          .filter(Boolean)
-      : [];
+  const itemsById = new Map();
+  const sources = SOURCE_ORDER.map((sourceName) => {
+    const sourceResult = sourceResults.get(sourceName);
+    const normalized = sourceResult
+      ? normalizeSourceResult(sourceName, sourceResult)
+      : failedSource(sourceName, "Source result is missing.");
 
-    for (const item of items) {
+    for (const item of normalized.items) {
       const previous = itemsById.get(item.id);
       if (!previous) {
         itemsById.set(item.id, item);
@@ -78,14 +148,13 @@ export function aggregateNotificationSources(snapshot) {
     }
 
     return Object.freeze({
-      source: sourceResult.source,
-      status: sourceResult.status,
-      unreadCount: sourceResult.status === "success" ? count(sourceResult.unreadCount) : 0,
-      pendingCount: sourceResult.status === "success" ? count(sourceResult.pendingCount) : 0,
-      itemCount: items.length,
-      error: sourceResult.status === "error"
-        ? String(sourceResult.error || "Source unavailable.")
-        : "",
+      source: normalized.source,
+      status: normalized.status,
+      unreadCount: normalized.unreadCount,
+      pendingCount: normalized.pendingCount,
+      itemCount: normalized.itemCount,
+      error: normalized.error,
+      reason: normalized.reason,
     });
   });
 
@@ -94,6 +163,9 @@ export function aggregateNotificationSources(snapshot) {
   const pendingCount = sources.reduce((total, source) => total + source.pendingCount, 0);
   const failedSources = sources
     .filter((source) => source.status === "error")
+    .map((source) => source.source);
+  const skippedSources = sources
+    .filter((source) => source.status === "skipped")
     .map((source) => source.source);
 
   return Object.freeze({
@@ -106,6 +178,7 @@ export function aggregateNotificationSources(snapshot) {
     unreadItemCount: items.filter((item) => item.isUnread).length,
     actionItemCount: items.filter((item) => item.requiresAction).length,
     failedSources: Object.freeze(failedSources),
+    skippedSources: Object.freeze(skippedSources),
   });
 }
 
@@ -152,5 +225,7 @@ export function notificationSourceCounts(snapshot) {
     unreadCount: source.unreadCount,
     pendingCount: source.pendingCount,
     itemCount: source.itemCount,
+    error: source.error,
+    reason: source.reason,
   }));
 }
