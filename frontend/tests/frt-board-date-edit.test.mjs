@@ -91,9 +91,10 @@ test('finance status filter is functional for signed rows; date edit appears onl
    {requestId:'55555555-5555-4555-8555-555555555555',voucher:'B',title:'Second',status:'DONE',dateNeeded:'2026-11-13'}]};
  const html=renderFRTFinanceReadOnly({result,statusFilter:'PENDING_APPROVAL'});
  assert.match(html,/id="frt-status-filter"/);
- assert.match(html,/data-action="frt-date-edit"/);
+ const detailResult={status:"PASS",detail:{...result.requests[0],workflow:[]}};
+ assert.match(renderFRTFinanceReadOnly({result,selectedRequestId:id,detailResult}),/data-action="frt-date-edit"/);
  assert.match(html,/First/);assert.doesNotMatch(html,/>Second</);
- const viewer=renderFRTFinanceReadOnly({result:{...result,role:'REQUESTOR'}});
+ const viewer=renderFRTFinanceReadOnly({result:{...result,role:'REQUESTOR'},selectedRequestId:id,detailResult});
  assert.doesNotMatch(viewer,/data-action="frt-date-edit"/);
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/Open signed FRT requests and date editing/);

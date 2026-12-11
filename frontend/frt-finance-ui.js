@@ -1,4 +1,6 @@
-import {projectFundTrackerRegistry,statusTone,friendlyStatus} from './apps/FundTracker/registry-model.js';
+import {projectFundTrackerRegistry,statusTone,friendlyStatus,frtReferenceActions} from './apps/FundTracker/registry-model.js';
+import {lucideMarkup} from './lucide-icons.js';
+import {renderFRTComments,renderFRTActivityEvents} from './frt-collaboration-ui.js';
 import {projectFRTWorkflowProgress} from './frt-workflow-progress.js';
 /** FRT signed safe reads; only existing server-authorized date corrections mutate. */
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({
@@ -314,15 +316,118 @@ function renderFRTOpexAnalytics(result){
    ' aggregates. Requested means non-archived fund requests, not an approved budget. Submitted liquidation is the latest saved liquidation snapshot, not proof of a bank payment. Category totals represent requested line items, not actual categorized spend. Budget utilization, department allocations, individual financial row details require separate authorized data contracts; aging is provided only as signed company aggregates.</p>'+
   '</section>';
 }
+function frtReferenceIcon(name,ellipsis=false){
+ return '<svg class="aps-action-icon frt-reference-icon'+(ellipsis?' aps-ellipsis-icon':'')+
+  '" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+lucideMarkup(name)+'</svg>';
+}
+function renderFRTReferenceActions(row,role,detailBusy){
+ const actions=frtReferenceActions(row,role,detailBusy);
+ const button=(item,quick=false)=>'<button type="button" class="frt-reference-action'+
+  (item.tone?' is-'+item.tone:'')+'"'+(item.action?' data-action="'+escape(item.action)+'" data-request-id="'+escape(row.requestId)+'"':'')+
+  (item.section?' data-frt-section="'+escape(item.section)+'"':'')+
+  ' title="'+escape(item.title||item.label)+'" aria-label="'+escape(item.ariaLabel||item.label)+'"'+(item.disabled?' disabled':'')+'>'+
+  (quick?frtReferenceIcon(item.icon):'<span class="frt-reference-menu-label">'+frtReferenceIcon(item.icon)+'<span>'+escape(item.label)+'</span></span>')+'</button>';
+ return '<div class="frt-ref-row-actions">'+actions.quick.map(item=>button(item,true)).join('')+
+  '<details class="frt-ref-more"><summary aria-label="Request actions">'+frtReferenceIcon('ellipsis-vertical',true)+'</summary>'+
+  '<div class="frt-ref-more-menu">'+actions.menu.map(item=>button(item)).join('')+'</div></details></div>';
+}
 function renderFRTWorkflowTimeline(detail){
  const stages=projectFRTWorkflowProgress(detail);
  if(!stages)return '';
- return '<section class="frt-lifecycle" aria-label="Signed fund request lifecycle">'+
-  '<h3>Request lifecycle</h3><p>Verified request state, not a bank-payment confirmation or a new approval authority.</p>'+
-  '<ol>'+stages.map(stage=>'<li class="frt-lifecycle-'+escape(stage.state)+'">'+
-   '<strong>'+escape(stage.title)+'</strong><span>'+escape(stage.detail)+'</span></li>').join('')+'</ol>'+
-  '<p class="frt-lifecycle-note">GM verification alone is not that timestamp. The liquidation deadline requires separate signed bank-execution evidence.</p></section>';
+ const labels=['Submitted','Finance Review','GM Transfer','Liquidation','Closed'];
+ const icons=['circle-check','clock','send','file-text','archive'];
+ const active=stages.some(stage=>stage.state==='stopped')?-1:
+  stages.findIndex(stage=>['pending','in-progress','attention'].includes(stage.state));
+ return '<section class="frt-lifecycle frt-reference-lifecycle" aria-label="Signed fund request lifecycle"><ol>'+
+  stages.map((stage,index)=>'<li class="frt-lifecycle-'+escape(stage.state)+(index===active?' is-current':'')+
+   '" title="'+escape(stage.title+': '+stage.detail)+'"'+(index===active?' aria-current="step"':'')+
+   '><span class="frt-reference-step-icon">'+frtReferenceIcon(icons[index])+'</span><strong>'+labels[index]+'</strong></li>').join('')+
+  '</ol></section>';
 }
+function frtDetailButton(label,action,requestId,icon='',extra=''){
+ return '<button type="button" class="secondary" data-action="'+action+'"'+
+  (requestId?' data-request-id="'+escape(requestId)+'"':'')+extra+'>'+
+  (icon?frtReferenceIcon(icon):'')+escape(label)+'</button>';
+}
+function frtDetailCard(title,subtitle,icon,body,extra=''){
+ return '<section class="frt-reference-card '+extra+'"><header class="frt-reference-card-head"><span class="frt-reference-card-icon">'+
+  frtReferenceIcon(icon)+'</span><div><h3>'+escape(title)+'</h3><p>'+escape(subtitle)+'</p></div></header>'+
+  '<div class="frt-reference-card-body">'+body+'</div></section>';
+}
+function frtDetailShell({header,body,footer}){
+ return '<div class="frt-detail-backdrop" aria-hidden="true"></div>'+
+  '<section class="panel frt-request-details frt-reference-detail" data-frt-detail-root role="dialog" aria-modal="true" aria-labelledby="frt-reference-title">'+
+  '<div class="panel-header frt-reference-detail-head"><div class="frt-reference-detail-title"><div><h2 id="frt-reference-title">Fund Request Details</h2>'+
+  header+'</div><button type="button" class="frt-reference-close" data-action="frt-finance-detail-close" aria-label="Close request details">'+frtReferenceIcon('x')+'</button></div></div>'+
+  '<div class="panel-body frt-reference-detail-body" tabindex="0">'+body+'</div>'+
+  '<footer class="frt-reference-detail-footer">'+footer+frtDetailButton('Close','frt-finance-detail-close','')+'</footer></section>';
+}
+function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
+ const d=detailResult.detail,bank=detailResult.bankRelease,metadata=detailResult.presentation;
+ const collab=detailResult.collaboration||{},actor=collab.actor||{};
+ const id=escape(selectedRequestId);
+ const status=d.status==='IN_PROGRESS'?'Working on it':friendlyStatus(d.status);
+ const header='<span class="frt-reference-status is-'+statusTone(d.status)+'">'+escape(status)+'</span>'+
+  '<p class="frt-reference-detail-subtitle">'+escape(d.title)+'</p>'+renderFRTWorkflowTimeline(d)+
+  (metadata?.categories?.length?'<div class="frt-reference-categories">'+metadata.categories.map(category=>'<span>'+escape(category)+'</span>').join('')+'</div>':'');
+ const field=(label,value,icon,tone='')=>'<div class="frt-reference-field '+tone+'"><span>'+escape(label)+'</span><strong>'+
+  frtReferenceIcon(icon)+escape(value||'—')+'</strong></div>';
+ const correction=editRoles.has(result.role)?'<div class="frt-reference-controls">'+
+  frtDetailButton('Edit date','frt-date-edit',selectedRequestId,'calendar')+
+  frtDetailButton('Correct payee','frt-payee-correct',selectedRequestId,'square-pen',d.status==='PENDING_APPROVAL'?'':' disabled')+
+  frtDetailButton('Assign person','frt-person-edit',selectedRequestId,'user')+'</div>':'';
+ const info='<div class="frt-reference-info-grid">'+
+  field('Requestor',metadata?.requestor,'user','is-blue')+
+  field('Date Needed',d.dateNeeded,'calendar','is-purple')+
+  field('Fund Source Account',metadata?.fundSource,'building-2','is-green is-wide')+
+  field('Voucher',d.voucher,'file-text')+field('Liquidation status',friendlyStatus(d.liquidationStatus),'receipt')+'</div>'+
+  (metadata?'':'<p class="frt-lifecycle-note">Requestor, fund source and expense categories are unavailable from the signed voucher projection.</p>')+correction;
+ const gm=d.workflow.find(item=>item.code==='transfer'&&item.candidate);
+ const bankInfo=bank?.recorded?
+  '<p class="frt-lifecycle-note"><strong>'+escape(describeFRTBankExecution(bank))+'</strong> · Bank-executed: '+escape(bank.executedAt)+
+  ' · Due (72h): '+escape(bank.deadlineAt)+' · Bank: '+escape(bank.bankName)+' · Recorded evidence, not independently bank-verified.</p>':
+  '<p class="frt-lifecycle-note">'+escape(detailResult.bankReleaseError||'No recorded bank execution; liquidation due date unavailable.')+'</p>';
+ const bankAction=bank&&!bank.recorded&&bank.eligible&&editRoles.has(result.role)?
+  frtDetailButton('Record actual bank execution','frt-bank-record',selectedRequestId,'receipt'):'';
+ const transfer='<div data-frt-gm-card><label for="frt-transfer-reference">Transfer Confirmation Details</label>'+
+  '<textarea id="frt-transfer-reference" maxlength="180" placeholder="Reference number, transfer date, confirmation details..."'+(gm?'':' disabled')+'></textarea>'+
+  '<button type="button" class="primary frt-reference-primary"'+
+  (gm?' data-action="frt-finance-action" data-request-id="'+id+'" data-frt-action="transfer"':' disabled')+'>'+frtReferenceIcon('send')+'Confirm Transfer</button></div>'+
+  '<p class="frt-lifecycle-note">GM verification is not proof of bank transfer. GM verification alone is not that timestamp. The liquidation deadline requires separate signed bank-execution evidence.</p>'+
+  '<h4>Bank execution information</h4>'+bankInfo+bankAction;
+ const actions='<details class="frt-reference-workflow"><summary>Other financial workflow actions</summary><p class="muted">Financial workflow contract: informational role-and-state assessment only. The server determines whether execution is permitted.</p>'+
+  '<div class="table-scroll"><table class="board-table"><thead><tr><th>Existing backend action</th><th>Role and request state</th><th>Execution authority</th></tr></thead><tbody>'+
+  d.workflow.map(w=>'<tr><td>'+escape(w.label)+'</td><td>'+(w.candidate?'Candidate — requires server authorization':'Not eligible by role/state')+
+   '</td><td>'+(w.candidate&&frtActionSpec(w.code)&&selectedRequestId?
+    (w.code==='transfer'?'Use GM Fund Transfer above':frtDetailButton('Review '+w.label,'frt-finance-action',selectedRequestId,'',' data-frt-action="'+escape(w.code)+'"')):
+    'Unavailable for this request')+'</td></tr>').join('')+'</tbody></table></div></details>';
+ const audit=collab.audit;
+ const timeline='<section class="frt-reference-card frt-reference-activity"><h3>Activity Timeline</h3><div data-frt-detail-audit>'+
+  (audit?renderFRTActivityEvents(audit.events,audit.requests,actor):'<p class="frt-collab-empty">Activity history unavailable. Reopen the request or open Activity Log to retry.</p>')+
+  (audit?.hasMore?'<p class="frt-lifecycle-note">Showing the latest '+audit.events.length+' events. Open Activity Log for additional pages.</p>':'')+'</div>'+
+  frtDetailButton('Open Activity Log','frt-ui-dialog',selectedRequestId,'activity',' data-frt-section="activity"')+'</section>';
+ const discussion='<section class="frt-reference-card frt-reference-comments" aria-label="Request discussion"><div data-frt-detail-comments>'+
+  (Array.isArray(collab.comments)?renderFRTComments(collab.comments,actor):'<p class="frt-collab-empty">Discussion unavailable. Open Comments &amp; Updates to retry.</p>')+
+  '</div></section>';
+ const composer='<form data-frt-detail-comment data-request-id="'+id+'"><label class="sr-only" for="frt-detail-comment-body">Add comment</label>'+
+  '<textarea id="frt-detail-comment-body" name="body" maxlength="4000" required placeholder="Type your comment here..."></textarea>'+
+  '<div class="frt-reference-controls"><button type="button" class="secondary" disabled title="No verified mention picker contract">'+frtReferenceIcon('at-sign')+'Mention User</button>'+
+  '<button type="button" class="secondary" disabled title="No existing general request attachment contract">'+frtReferenceIcon('paperclip')+'Attach Files</button></div>'+
+  '<p class="frt-collab-status" data-frt-detail-comment-status role="status" aria-live="polite"></p>'+
+  '<button type="submit" class="primary frt-reference-primary" disabled>'+frtReferenceIcon('send')+'Post Comment</button></form>';
+ const controls='<div class="frt-request-detail-actions frt-reference-controls">'+
+  frtDetailButton('Comments & Updates','frt-ui-dialog',selectedRequestId,'message-square',' data-frt-section="discussion"')+
+  frtDetailButton('Disbursement Voucher','frt-voucher-open',selectedRequestId,'file-text')+
+  (d.financeApproved&&!d.closed&&d.liquidationStatus!=='APPROVED'&&d.status!=='REJECTED'?
+   frtDetailButton('Liquidation','frt-liquidation-open',selectedRequestId,'receipt'):'')+'</div>';
+ return frtDetailShell({header,body:
+  frtDetailCard('Fund Request Information','Complete request details and metadata','file-text',info)+
+  frtDetailCard('GM Fund Transfer','Confirm fund release and transfer details','send',transfer,'frt-reference-transfer')+
+  actions+timeline+discussion+frtDetailCard('Add Comment','Discuss this fund request with your team','message-square',composer)+controls,
+  footer:frtDetailButton('Export Audit Trail','frt-detail-audit-export',selectedRequestId,'file-text',
+   audit?.events?.length?' title="Export the displayed request audit events"':' disabled')});
+}
+
 function renderFRTManual(result){
  const items=[
   ['1. Create a request','Use the company selector to choose an authorized company. Open New Fund Request, complete expense categories, payee and recipient details, and provide the project purpose. Submission uses the signed central FRT writer. It starts PENDING_APPROVAL and allocates a unique voucher on creation.'],
@@ -443,7 +548,6 @@ export function renderFRTFinanceReadOnly({
   '<div class="frt-ref-table-scroll"><table class="frt-ref-table"><thead><tr><th>Request Name</th>'+ (unified?'<th>Company</th>':'') +'<th>Amount</th><th>Voucher</th><th>Status</th>'+
   '<th>Liquidation</th><th>BPI BizLink</th><th>Date</th><th>Requestor</th><th>Actions</th></tr></thead><tbody>';
  html+=shown.map(r=>{
-  const canEdit=editRoles.has(result.role)&&typeof r.requestId==='string';
   const requestId=escape(r.requestId||'');
   const companyCell=unified?'<td title="'+escape(r.companyName)+'">'+escape(r.companyCode)+'</td>':'';
   if(unified&&r.companyCode!==result.companyCode){
@@ -459,19 +563,7 @@ export function renderFRTFinanceReadOnly({
    requestId+'" '+(detailBusy?'disabled':'')+'>'+escape(r.title)+'</button></td>'+companyCell+'<td class="frt-ref-private">—</td>'+
    '<td class="frt-ref-voucher">'+escape(r.voucher)+'</td><td><span class="frt-ref-status is-'+statusTone(r.status)+'">'+
    escape(friendlyStatus(r.status))+'</span></td><td>—</td><td><button type="button" class="frt-ref-filing '+(r.filingStatus==='FILED'?'is-filed':'is-unfiled')+'" data-action="frt-filing-toggle" data-request-id="'+requestId+'" title="Click to update filing status">'+(r.filingStatus==='FILED'?'✓ Filed':'Not Filed')+'</button></td>'+
-   '<td>'+escape(r.dateNeeded)+'</td><td class="frt-ref-private">—</td><td><div class="frt-ref-row-actions">'+
-   (typeof r.requestId==='string'?'<button type="button" title="Discussion" aria-label="Discussion for '+escape(r.title)+'" data-action="frt-ui-dialog" data-frt-section="discussion" data-request-id="'+requestId+'">▣</button>':'')+
-   (typeof r.requestId==='string'?'<button type="button" title="View request details" aria-label="View '+escape(r.title)+
-    ' details" data-action="frt-finance-detail" data-request-id="'+requestId+'" '+(detailBusy?'disabled':'')+'>▤</button>':'')+
-   (canEdit?'<button type="button" title="Edit date" data-action="frt-date-edit" data-request-id="'+requestId+'">◷</button>'+
-    '<button type="button" title="Correct payee before approval" data-action="frt-payee-correct" data-request-id="'+requestId+'" '+
-     (r.status==='PENDING_APPROVAL'?'':'disabled')+'>✎</button>'+
-    '<button type="button" title="Assign person" data-action="frt-person-edit" data-request-id="'+requestId+'">♙</button>':'')+
-   '<details class="frt-ref-more"><summary aria-label="Request actions">⋮</summary><div class="frt-ref-more-menu">'+
-   (typeof r.requestId==='string'?'<button type="button" data-action="frt-finance-detail" data-request-id="'+requestId+'">View Details</button>':'')+
-   '<button type="button" disabled title="Requires a verified repeat-request contract">Repeat This Request</button>'+
-   '<button type="button" disabled title="Requires a verified edit-request contract">Edit Request</button>'+
-   '<button type="button" disabled title="Financial records cannot be deleted using an unverified contract">Delete Request</button></div></details></div></td></tr>';
+   '<td>'+escape(r.dateNeeded)+'</td><td class="frt-ref-private">—</td><td>'+renderFRTReferenceActions(r,result.role,detailBusy)+'</td></tr>';
  }).join('')||'<tr><td colspan="'+(unified?10:9)+'" class="frt-ref-empty">'+
    (unified?(registerAvailable?'No requests found across sister companies for the current filters.':'All-company request retrieval is unavailable. Refresh to retry.'):'No requests found for the current company and filters.')+'</td></tr>';
  html+='</tbody></table></div><footer class="frt-ref-table-footer">'+
@@ -485,56 +577,13 @@ export function renderFRTFinanceReadOnly({
    (currentPage>=pageCount-1?'disabled':'')+'>Next</button></nav></footer></section>';
  if(reactBridge)html+='</div>';
  if(detailBusy){
-  html+='<div class="panel frt-request-details"><div class="panel-body" role="status">Retrieving signed FRT request details…</div></div>';
+  html+=frtDetailShell({header:'',body:'<p role="status">Retrieving signed FRT request details…</p>',footer:''});
  }else if(detailResult?.status==='PASS'&&detailResult.detail){
-  const d=detailResult.detail;
-  const bank=detailResult.bankRelease;
-  const bankInfo=bank?.recorded?
-   '<p class="frt-lifecycle-note"><strong>'+escape(describeFRTBankExecution(bank))+
-   '</strong> · Bank-executed: '+escape(bank.executedAt)+
-   ' · Due (72h): '+escape(bank.deadlineAt)+
-   ' · Bank: '+escape(bank.bankName)+
-   ' · Recorded evidence, not independently bank-verified.</p>':
-   '<p class="frt-lifecycle-note">'+escape(detailResult.bankReleaseError||
-    'No recorded bank execution; liquidation due date unavailable.')+'</p>';
-  const bankAction=bank&&!bank.recorded&&bank.eligible&&
-   editRoles.has(result.role)?
-   '<button type="button" class="secondary" data-action="frt-bank-record" data-request-id="'+
-    escape(selectedRequestId)+'">Record actual bank execution</button>':'';
-  html+='<section class="panel frt-request-details" data-frt-detail-root aria-label="FRT request details"><div class="panel-header"><h3>Request details</h3>'+
-   '<div class="frt-request-detail-actions">'+
-   '<button type="button" class="secondary" data-action="frt-ui-dialog" data-frt-section="discussion" data-request-id="'+escape(selectedRequestId)+'">Comments &amp; Updates</button>'+
-   '<button type="button" class="secondary" data-action="frt-ui-dialog" data-frt-section="activity">Activity Log</button>'+
-   '<button type="button" class="secondary" data-action="frt-voucher-open" data-request-id="'+escape(selectedRequestId)+'">Disbursement Voucher</button>'+
-   (d.financeApproved&&!d.closed&&d.liquidationStatus!=='APPROVED'&&d.status!=='REJECTED'?
-    '<button type="button" class="secondary" data-action="frt-liquidation-open" data-request-id="'+escape(selectedRequestId)+'">Liquidation</button>':'')+
-   '<button type="button" class="secondary" data-action="frt-finance-detail-close">Close details</button></div></div>'+
-   '<div class="panel-body">'+renderFRTWorkflowTimeline(d)+'<h3>Bank execution information</h3>'+bankInfo+bankAction+
-   '<div class="settings-grid">'+
-   [['Voucher',d.voucher],['Request',d.title],['Date needed',d.dateNeeded],
-    ['Request status',d.status],['Liquidation status',d.liquidationStatus],
-    ['Finance approved',d.financeApproved?'Yes':'No'],
-    ['GM verified',d.transferConfirmed?'Yes':'No'],
-    ['Request closed',d.closed?'Yes':'No']].map(([label,value])=>
-     '<div class="settings-detail"><label>'+escape(label)+'</label><strong>'+escape(value)+'</strong></div>'
-    ).join('')+'</div><h3>Financial workflow contract</h3>'+
-    '<p class="muted">Informational role-and-state assessment only. Candidate does not mean the server has authorized execution. '+
-    'Every actual operation requires the existing FRT backend permission, session and lifecycle checks. '+
-    'Choose a candidate action to review its consequences and explicitly confirm it. '+
-    'The server determines whether it is permitted.</p>'+
-    '<div class="table-scroll"><table class="board-table"><thead>'+
-    '<tr><th>Existing backend action</th><th>Role and request state</th><th>Execution authority</th></tr>'+
-    '</thead><tbody>'+d.workflow.map(w=>'<tr><td>'+escape(w.label)+'</td><td>'+
-      (w.candidate?'Candidate — requires server authorization':'Not eligible by role/state')+
-      '</td><td>'+(w.candidate&&frtActionSpec(w.code)&&selectedRequestId?
-       '<button type="button" class="secondary" data-action="frt-finance-action" data-request-id="'+
-        escape(selectedRequestId)+'" data-frt-action="'+escape(w.code)+'">Review '+escape(w.label)+'</button>':
-       'Unavailable for this request')+'</td></tr>').join('')+
-    '</tbody></table></div></div></section>';
+  html+=renderFRTReferenceDetail(result,detailResult,selectedRequestId);
  }else if(detailResult?.status==='BLOCKED'){
   const reason=/^[A-Z0-9_]{1,70}$/.test(detailResult.reason||'')?detailResult.reason:'FRT_DETAIL_NOT_VERIFIED';
-  html+='<div class="panel frt-request-details"><div class="panel-body"><div class="note">Request details unavailable: '+
-   escape(reason)+'. No request was modified.</div></div></div>';
+  html+=frtDetailShell({header:'',body:'<p role="alert">Request details unavailable: '+escape(reason)+'. No request was modified.</p>',footer:''});
  }
+
  return html+'</section>';
 }
