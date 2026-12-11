@@ -141,9 +141,12 @@ export function renderNotificationInbox(snapshot, {
 
   const items = filterNotificationItems(snapshot, { filter });
   const groups = ["Today", "Yesterday", "Last 7 days", "Earlier"];
+  const partialCounts = Array.isArray(snapshot.failedSources) && snapshot.failedSources.length > 0;
+  const unreadLabel = partialCounts ? "known unread" : "unread";
+  const actionLabel = partialCounts ? "known need action" : "need action";
   const summary = '<div class="tt-notify-summary">' +
-    '<span class="tt-notify-chip">' + snapshot.unreadCount + ' unread</span>' +
-    '<span class="tt-notify-chip">' + snapshot.pendingCount + ' need action</span></div>';
+    '<span class="tt-notify-chip">' + snapshot.unreadCount + ' ' + unreadLabel + '</span>' +
+    '<span class="tt-notify-chip">' + snapshot.pendingCount + ' ' + actionLabel + '</span></div>';
   const failures = Array.isArray(snapshot.failedSources) && snapshot.failedSources.length
     ? '<div class="tt-notify-summary" role="status"><span class="tt-notify-chip">Some sources could not refresh: ' +
       escapeHtml(snapshot.failedSources.map((source) => SOURCE_LABELS[source] || source).join(", ")) +
