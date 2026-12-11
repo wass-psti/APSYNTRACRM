@@ -521,6 +521,29 @@ try {
     const topbar = root.querySelector(".tl-reference-topbar");
     const totals = root.querySelector("#tl-section-totals");
     const discountFields = totals.querySelector(".tl-ref-total-discount-fields");
+    const discountChildren = Array.from(discountFields.children).map(element => {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return {
+        tag: element.tagName,
+        top: rect.top,
+        left: rect.left,
+        width: rect.width,
+        height: rect.height,
+        center: (rect.top + rect.bottom) / 2,
+        gridColumn: style.gridColumn
+      };
+    });
+    const discountRows = children => {
+      const centers = children.map(element => element.center).sort((a, b) => a - b);
+      const rows = [];
+      for (const center of centers) {
+        const last = rows[rows.length - 1];
+        if (last === undefined || Math.abs(center - last) > 2) rows.push(center);
+        else rows[rows.length - 1] = (last + center) / 2;
+      }
+      return rows.length;
+    };
     const amountMetrics = selector => {
       const element = totals.querySelector(selector);
       const bounds = element.getBoundingClientRect();
@@ -546,7 +569,10 @@ try {
       totalsRows: totals.querySelectorAll(".tl-draft-finance-results > div").length,
       totalsPanelWidth: totals.clientWidth,
       totalsPanelScrollWidth: totals.scrollWidth,
-      discountRows: new Set(Array.from(discountFields.children).map(element => { const rect = element.getBoundingClientRect(); return Math.round((rect.top + rect.bottom) / 2); })).size,
+      discountDisplay: getComputedStyle(discountFields).display,
+      discountGridColumns: getComputedStyle(discountFields).gridTemplateColumns,
+      discountRows: discountRows(discountChildren),
+      discountChildren,
       discountWidth: discountFields.clientWidth,
       discountScrollWidth: discountFields.scrollWidth,
       vatAmount: amountMetrics('[data-tradelink-draft-amount="vat"]'),
@@ -606,10 +632,28 @@ try {
     document.body.append(host);
     const panel = host.querySelector("#tl-section-totals");
     const fields = panel.querySelector(".tl-ref-total-discount-fields");
+    const discountChildren = Array.from(fields.children).map(element => {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return { tag: element.tagName, top: rect.top, left: rect.left, width: rect.width, height: rect.height, center: (rect.top + rect.bottom) / 2, gridColumn: style.gridColumn };
+    });
+    const discountRows = children => {
+      const centers = children.map(element => element.center).sort((a, b) => a - b);
+      const rows = [];
+      for (const center of centers) {
+        const last = rows[rows.length - 1];
+        if (last === undefined || Math.abs(center - last) > 2) rows.push(center);
+        else rows[rows.length - 1] = (last + center) / 2;
+      }
+      return rows.length;
+    };
     const vat = panel.querySelector('[data-tradelink-draft-amount="vat"]');
     const result = {
       rows: panel.querySelectorAll(".tl-draft-finance-results > div").length,
-      discountRows: new Set(Array.from(fields.children).map(element => { const rect = element.getBoundingClientRect(); return Math.round((rect.top + rect.bottom) / 2); })).size,
+      discountDisplay: getComputedStyle(fields).display,
+      discountGridColumns: getComputedStyle(fields).gridTemplateColumns,
+      discountRows: discountRows(discountChildren),
+      discountChildren,
       scrollWidth: panel.scrollWidth,
       clientWidth: panel.clientWidth,
       vatWhiteSpace: getComputedStyle(vat).whiteSpace,
@@ -660,7 +704,10 @@ try {
       documentWidth: document.documentElement.scrollWidth,
       totalsPanelWidth: totals.clientWidth,
       totalsPanelScrollWidth: totals.scrollWidth,
-      discountRows: new Set(Array.from(discountFields.children).map(element => { const rect = element.getBoundingClientRect(); return Math.round((rect.top + rect.bottom) / 2); })).size,
+      discountDisplay: getComputedStyle(discountFields).display,
+      discountGridColumns: getComputedStyle(discountFields).gridTemplateColumns,
+      discountRows: discountRows(discountChildren),
+      discountChildren,
       discountWidth: discountFields.clientWidth,
       discountScrollWidth: discountFields.scrollWidth,
       vatWhiteSpace: vatStyle.whiteSpace,
@@ -693,6 +740,21 @@ try {
   const compactTotals = await page.evaluate(() => {
     const panel = document.querySelector("#tl-section-totals");
     const fields = panel.querySelector(".tl-ref-total-discount-fields");
+    const discountChildren = Array.from(fields.children).map(element => {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return { tag: element.tagName, top: rect.top, left: rect.left, width: rect.width, height: rect.height, center: (rect.top + rect.bottom) / 2, gridColumn: style.gridColumn };
+    });
+    const discountRows = children => {
+      const centers = children.map(element => element.center).sort((a, b) => a - b);
+      const rows = [];
+      for (const center of centers) {
+        const last = rows[rows.length - 1];
+        if (last === undefined || Math.abs(center - last) > 2) rows.push(center);
+        else rows[rows.length - 1] = (last + center) / 2;
+      }
+      return rows.length;
+    };
     const vat = panel.querySelector('[data-tradelink-draft-amount="vat"]');
     const bounds = vat.getBoundingClientRect();
     const style = getComputedStyle(vat);
@@ -701,7 +763,10 @@ try {
       documentWidth: document.documentElement.scrollWidth,
       panelWidth: panel.clientWidth,
       panelScrollWidth: panel.scrollWidth,
-      discountRows: new Set(Array.from(fields.children).map(element => { const rect = element.getBoundingClientRect(); return Math.round((rect.top + rect.bottom) / 2); })).size,
+      discountDisplay: getComputedStyle(fields).display,
+      discountGridColumns: getComputedStyle(fields).gridTemplateColumns,
+      discountRows: discountRows(discountChildren),
+      discountChildren,
       vatWhiteSpace: style.whiteSpace,
       vatHeight: bounds.height,
       vatLineHeight: parseFloat(style.lineHeight) || bounds.height
