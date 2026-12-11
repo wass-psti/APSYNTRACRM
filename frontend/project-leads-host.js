@@ -21,7 +21,7 @@ async function loadBundle(container){
  return import("./apps/ProjectLeads/generated/project-leads-react-host.js");
 }
 
-export function createProjectLeadsHostSync({enabled=PROJECT_LEADS_ENABLED,lifecycleEnabled=PROJECT_LEADS_LIFECYCLE_ENABLED,load=loadBundle,documentBinding=null,nativeTenderDocumentsEnabled=false}={}){
+export function createProjectLeadsHostSync({enabled=PROJECT_LEADS_ENABLED,lifecycleEnabled=PROJECT_LEADS_LIFECYCLE_ENABLED,load=loadBundle,documentBinding=null,nativeTenderDocumentsEnabled=false,nativeLeadDocumentsEnabled=false,nativeProcurementEnabled=false}={}){
  let active=null;
  function dispose(){
   const previous=active;active=null;
@@ -39,7 +39,7 @@ export function createProjectLeadsHostSync({enabled=PROJECT_LEADS_ENABLED,lifecy
   request.ready=Promise.resolve().then(async()=>{
    const module=await load(container);
    if(!valid())return false;
-   const host=module.createProjectLeadsHost({enabled:true,lifecycleEnabled,...(documentBinding?{documentBinding}:{}),...(nativeTenderDocumentsEnabled?{nativeTenderDocumentsEnabled:true}:{})});
+   const host=module.createProjectLeadsHost({enabled:true,lifecycleEnabled,...(documentBinding?{documentBinding}:{}),...(nativeTenderDocumentsEnabled?{nativeTenderDocumentsEnabled:true}:{}),...(nativeLeadDocumentsEnabled?{nativeLeadDocumentsEnabled:true}:{}),...(nativeProcurementEnabled?{nativeProcurementEnabled:true}:{})});
    request.host=host;
    const mounted=host.sync({container,auth,api,workspaceId,isCurrent:valid});
    if(!mounted)return false;
@@ -55,4 +55,4 @@ export function createProjectLeadsHostSync({enabled=PROJECT_LEADS_ENABLED,lifecy
   return request.ready;
  };
 }
-export const syncProjectLeads=createProjectLeadsHostSync({nativeTenderDocumentsEnabled:true});
+export const syncProjectLeads=createProjectLeadsHostSync({nativeTenderDocumentsEnabled:true,nativeLeadDocumentsEnabled:true,nativeProcurementEnabled:true});

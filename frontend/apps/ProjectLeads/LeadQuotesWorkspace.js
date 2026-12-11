@@ -14,7 +14,7 @@ function customerPanel(snapshot){
   s.totals?h("p",null,"Subtotal "+s.currencyCode+" "+s.totals.subtotal+" · Tax "+s.totals.taxTotal+" · Total "+s.totals.grandTotal):h("p",null,"Pricing incomplete."));
 }
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.append(a);try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);}}
-export function LeadQuotesWorkspace({repository,leadId,actor,onBusy,onSnapshot}){
+export function LeadQuotesWorkspace({repository,leadId,actor,onBusy,onSnapshot,documentsOnly=false}){
  const [data,setData]=useState(null),[offset,setOffset]=useState(0),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
  const [editing,setEditing]=useState(null),[mode,setMode]=useState("create"),[form,setForm]=useState(()=>quoteFields(null)),[preview,setPreview]=useState(null),[detail,setDetail]=useState(null),[followupNotes,setFollowupNotes]=useState({});
  const [issuedLinks,setIssuedLinks]=useState({});
@@ -35,7 +35,7 @@ export function LeadQuotesWorkspace({repository,leadId,actor,onBusy,onSnapshot})
   finally{lock.current=false;if(mounted.current){setBusy(false);onBusy(false);}}
  }
  const disabled=busy||loading;
- const commercial=actor.commercial===true;
+ const commercial=!documentsOnly&&actor.commercial===true;
  async function write(op,row,fields){
   const result=await repository.writeQuote(leadId,data.lead.version,op,row?.id??null,row?.version??null,fields);
   snapshot.current(result.lead);setNotice("Quotation saved.");setDetail(null);reset();await load();
@@ -55,10 +55,10 @@ export function LeadQuotesWorkspace({repository,leadId,actor,onBusy,onSnapshot})
   const blob=format==="pdf"?await createQuotePdf(record):await (await import("./quote-docx.js")).createQuoteDocx(record);
   if(mounted.current){download(blob,quoteReference(record).replace(/[^A-Za-z0-9_-]/g,"-")+"."+format);setNotice("Draft "+format.toUpperCase()+" downloaded.");}
  });}
- return h("section",{className:"pl-detail-panel pl-collaboration","aria-label":"Quotes workspace"},
-  h("h3",null,"Quotes"),button("Refresh quotations",()=>{setError("");setPreview(null);void load();},disabled),
+ return h("section",{className:"pl-detail-panel pl-collaboration","aria-label":documentsOnly?"Quotation documents":"Quotes workspace"},
+  h("h3",null,documentsOnly?"Quotation documents":"Quotes"),button("Refresh quotations",()=>{setError("");setPreview(null);void load();},disabled),
   error?h("p",{role:"alert",className:"pl-detail-error"},error):null,notice?h("p",{role:"status"},notice):null,loading?h("p",{role:"status"},"Loading quotations…"):null,
-  data&&actor.role==="admin"?h(QuoteConfiguration,{repository,leadId,disabled,onBusy:value=>{setBusy(value);onBusy(value);},onChanged:()=>setPreview(null)}):null,
+  data&&!documentsOnly&&actor.role==="admin"?h(QuoteConfiguration,{repository,leadId,disabled,onBusy:value=>{setBusy(value);onBusy(value);},onChanged:()=>setPreview(null)}):null,
   data&&commercial?h("form",{className:"pl-collaboration-card","aria-label":"Quotation editor",onSubmit:save},
    h("h4",null,mode==="update"?"Edit draft":mode==="revise"?"Create revision":"New quotation draft"),
    h("fieldset",{disabled,className:"pl-collaboration-fields"},
@@ -82,14 +82,14 @@ export function LeadQuotesWorkspace({repository,leadId,actor,onBusy,onSnapshot})
      commercial&&row.status==="DRAFT"&&repository.documents?.quoteDeliveryEnabled?button("Issue to disposable mailbox",()=>issue(row),disabled||!data.lead.contact?.id):null,
      commercial&&row.status==="DRAFT"?button("Request approval",()=>void run(()=>write("request_approval",row,{})),disabled):null,
      commercial&&row.status==="PENDING_APPROVAL"?button("Return to draft",()=>void run(()=>write("return_draft",row,{})),disabled):null,
-     actor.role==="admin"&&row.status==="PENDING_APPROVAL"?button("Approve quotation",()=>void run(()=>write("approve",row,{})),disabled):null,
+     !documentsOnly&&actor.role==="admin"&&row.status==="PENDING_APPROVAL"?button("Approve quotation",()=>void run(()=>write("approve",row,{})),disabled):null,
      commercial&&row.sentAt?button("Create revision",()=>choose(row,"revise"),disabled):null,
      commercial&&row.status==="SENT"?button("Record accepted",()=>void run(()=>write("decide",row,{status:"ACCEPTED"})),disabled):null,
      commercial&&row.status==="SENT"?button("Record rejected",()=>void run(()=>write("decide",row,{status:"REJECTED"})),disabled):null),
     ...["pdf","docx"].map(format=>{const link=issuedLinks[row.id+":"+format];return link?h("a",{key:format,href:link.url,download:link.filename,rel:"noreferrer",referrerPolicy:"no-referrer"},"Download original "+link.filename):null;}),
     detail===row.id?customerPanel(row.customerSnapshot):null)),
    h("div",{className:"pl-controls"},button("Previous page",()=>setOffset(v=>Math.max(0,v-25)),disabled||offset===0),button("Next page",()=>setOffset(v=>v+25),disabled||offset+25>=data.count)),
-   h("h4",null,"Quotation follow-ups"),...data.followUps.map(f=>h("article",{key:f.id,className:"pl-collaboration-card"},h("p",null,f.status+" · "+new Date(f.scheduledAt).toLocaleString("en-PH",{timeZone:"Asia/Manila"})),h("p",null,f.notes??""),
+   !documentsOnly?h("h4",null,"Quotation follow-ups"):null,...(documentsOnly?[]:data.followUps).map(f=>h("article",{key:f.id,className:"pl-collaboration-card"},h("p",null,f.status+" · "+new Date(f.scheduledAt).toLocaleString("en-PH",{timeZone:"Asia/Manila"})),h("p",null,f.notes??""),
     commercial&&f.status==="SCHEDULED"?h("div",null,field("Contact outcome",followupNotes[f.id]??"",v=>setFollowupNotes(old=>({...old,[f.id]:v})),{maxLength:4000,multiline:true}),button("Complete follow-up",()=>void run(()=>write("complete_followup",f,{notes:followupNotes[f.id]})),disabled||!(followupNotes[f.id]??"").trim())):null))):null,
   h("p",null,"Draft download does not issue or send a quotation. Live customer email delivery remains deferred."));
 }

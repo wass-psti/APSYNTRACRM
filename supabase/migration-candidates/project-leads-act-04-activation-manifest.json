@@ -1,0 +1,64 @@
+{
+  "checkpoint": "CP-PL-PDE-ACT-04C.5",
+  "qualified_candidate": "8a31cffee14ccd257bceeaceb0bafb4298a6b598",
+  "mainline_at_registration": "c1700c1e174efa985e297a41161877df9ebb6868",
+  "migrations": [
+    {
+      "version": "20261211054353",
+      "name": "cp_pl_pde_act_04_native_lead_documents",
+      "file": "20261211054353_cp_pl_pde_act_04_native_lead_documents.sql",
+      "bytes": 14906,
+      "sha256": "a2cb3715f0cba8816948c167e609d39d55c3c9b1f56fae9c84a11605044d6dd8",
+      "applications": 1,
+      "ledger_statement_count": 1,
+      "ledger_statement_sha256": "a2cb3715f0cba8816948c167e609d39d55c3c9b1f56fae9c84a11605044d6dd8"
+    },
+    {
+      "version": "20261211054422",
+      "name": "cp_pl_pde_act_04_handover_preparation",
+      "file": "20261211054422_cp_pl_pde_act_04_handover_preparation.sql",
+      "bytes": 54866,
+      "sha256": "cad613370ac4950b6c8c51c4bc1c59a96a24bfaa7bc8a5a4d923f9a5a70bfac5",
+      "applications": 1,
+      "ledger_statement_count": 1,
+      "ledger_statement_sha256": "cad613370ac4950b6c8c51c4bc1c59a96a24bfaa7bc8a5a4d923f9a5a70bfac5"
+    },
+    {
+      "version": "20261211054440",
+      "name": "cp_pl_pde_act_04_native_procurement",
+      "file": "20261211054440_cp_pl_pde_act_04_native_procurement.sql",
+      "bytes": 44946,
+      "sha256": "1094737550c2eff87f0f4668de6d51f8456f6a8dd8e38650ec6b4a92f488ac4f",
+      "applications": 1,
+      "ledger_statement_count": 1,
+      "ledger_statement_sha256": "1094737550c2eff87f0f4668de6d51f8456f6a8dd8e38650ec6b4a92f488ac4f"
+    }
+  ],
+  "edge": {
+    "slug": "project-leads-procurement",
+    "id": "57f992ef-ab16-4333-879d-a252313053f6",
+    "version": 1,
+    "verify_jwt": true,
+    "bundle_sha256": "6dd623f61377af2f27c53d7c0a01ee4a87eb2d31145f6f7140d727ebcae6fc0a",
+    "source_sha256": {
+      "index.ts": "b66e871c753d247d7050e8522c02f507a6dc13d648be7aae3b87f408ca8b46b3",
+      "handler.js": "66c2b9238b04133c5156fdabc6d7e3838758154f8e678f796cc2fb21955d9b33",
+      "issue.js": "ed24b1a47bd9ae3c1a081397cfbcc870ef9fcef66774f22949033eab0762c68c",
+      "renderer.js": "9ed5232cb109c75414f52752f9ca3730a939214a8e020378e917c5b6157d89ab"
+    }
+  },
+  "qualification": {
+    "workflows": [
+      48721501502,
+      48721501804,
+      48721501618
+    ],
+    "jobs_passed": 8,
+    "frontend_passed": 5370,
+    "focused": 98,
+    "live": 8,
+    "viewports": 12,
+    "official_artifacts": 4
+  },
+  "hosted_acceptance": "pending"
+}

@@ -3327,6 +3327,27 @@
       "sha256": "973b6d646f28315b16821a5d8cf62d7704f6bae039686b8ccab2dfd0bb36bc71"
     },
     {
+      "version": "20261211054353",
+      "name": "cp_pl_pde_act_04_native_lead_documents",
+      "file": "20261211054353_cp_pl_pde_act_04_native_lead_documents.sql",
+      "bytes": 14906,
+      "sha256": "a2cb3715f0cba8816948c167e609d39d55c3c9b1f56fae9c84a11605044d6dd8"
+    },
+    {
+      "version": "20261211054422",
+      "name": "cp_pl_pde_act_04_handover_preparation",
+      "file": "20261211054422_cp_pl_pde_act_04_handover_preparation.sql",
+      "bytes": 54866,
+      "sha256": "cad613370ac4950b6c8c51c4bc1c59a96a24bfaa7bc8a5a4d923f9a5a70bfac5"
+    },
+    {
+      "version": "20261211054440",
+      "name": "cp_pl_pde_act_04_native_procurement",
+      "file": "20261211054440_cp_pl_pde_act_04_native_procurement.sql",
+      "bytes": 44946,
+      "sha256": "1094737550c2eff87f0f4668de6d51f8456f6a8dd8e38650ec6b4a92f488ac4f"
+    },
+    {
       "version": "20261211101500",
       "name": "cp_intracom_07a1_toolbox_briefing",
       "file": "20261211101500_cp_intracom_07a1_toolbox_briefing.sql",
