@@ -1,5 +1,25 @@
 import Foundation
 import PDFKit
+
+// PDFKit can insert line breaks within a single printed word (e.g.
+// "TER\nMSENDTOKEN"). Ignore extraction whitespace, not characters, and
+// match within each page so a missing token cannot be assembled across pages.
+func compact(_ value: String) -> String {
+ value.components(separatedBy: .whitespacesAndNewlines).joined()
+}
+func occurrences(_ token: String, in pageTexts: [String]) -> Int {
+ let marker=compact(token)
+ precondition(!marker.isEmpty,"Empty expected marker")
+ return pageTexts.reduce(0){$0+compact($1).components(separatedBy:marker).count-1}
+}
+// Negative and positive controls protect the original exact-content assertions.
+precondition(occurrences("TERMSENDTOKEN",in:["TER\nMSENDTOKEN"])==1)
+precondition(occurrences("TERMSENDTOKEN",in:["TER\nMSEND","TOKEN"])==0)
+precondition(occurrences("TERMSENDTOKEN",in:["TERMSENDTOKE"])==0)
+precondition(occurrences("TERMSENDTOKEN",in:["TERMSENDTOKEN","TER\nMSENDTOKEN"])==2)
+precondition(occurrences("ITEMTOKEN001",in:["ITEMTOKEN010"])==0)
+precondition(occurrences("WORKFLOW APPROVED",in:["WORKFLOW APPR\nOVED"])==1)
+
 let root=URL(fileURLWithPath:CommandLine.arguments[1])
 let records=try JSONSerialization.jsonObject(with:Data(contentsOf:root.appendingPathComponent("expected.json"))) as! [[String:Any]]
 for record in records {
@@ -11,24 +31,28 @@ for record in records {
   let b=page.bounds(for:.mediaBox)
   precondition(abs(b.width-612)<1 && abs(b.height-792)<1,"Unexpected paper size")
  }
- let text=pages.map{$0.string ?? ""}.joined(separator:"\n")
- // All generated files contain synthetic fixtures only. Report page text on failure.
- if !text.contains("TERMSENDTOKEN") {
-  FileHandle.standardError.write(Data(("PDF diagnostic: \(record["profile"]!) rows=\(count) pages=\(doc.pageCount)\n"+pages.enumerated().map{"Page \($0.offset+1):\n"+($0.element.string ?? "")}.joined(separator:"\n")+"\n").utf8))
+ let pageTexts=pages.map{$0.string ?? ""}
+ func require(_ condition: Bool,_ message: String) {
+  if !condition {
+   // All generated files contain synthetic fixtures only.
+   FileHandle.standardError.write(Data(("PDF diagnostic: \(record["profile"]!) rows=\(count) pages=\(doc.pageCount)\n"+pageTexts.enumerated().map{"Page \($0.offset+1):\n"+$0.element}.joined(separator:"\n")+"\n").utf8))
+  }
+  precondition(condition,message)
  }
  for i in 1...count {
   let token=String(format:"ITEMTOKEN%03d",i)
-  precondition(text.components(separatedBy:token).count==2,"Missing or duplicated "+token)
+  require(occurrences(token,in:pageTexts)==1,"Missing or duplicated "+token)
  }
  for token in record["notes"] as! [String] {
-  precondition(text.components(separatedBy:token).count==2,"Missing or duplicated "+token)
+  require(occurrences(token,in:pageTexts)==1,"Missing or duplicated "+token)
  }
- for token in [record["total"] as! String,"TERMSENDTOKEN","Accepted by: (Client)","Synthetic creator","APPROVED"] {
-  precondition(text.contains(token),"Missing printed "+token)
+ for token in [record["total"] as! String,"Accepted by: (Client)","Synthetic creator","APPROVED"] {
+  require(occurrences(token,in:pageTexts)>0,"Missing printed "+token)
  }
+ require(occurrences("TERMSENDTOKEN",in:pageTexts)==1,"Missing or duplicated printed TERMSENDTOKEN")
  for token in ["WORKFLOW APPROVED","PDF NOT ISSUED","Approved revision"] {
-  precondition(!text.contains(token),"Unexpected approval banner subtitle: "+token)
+  require(occurrences(token,in:pageTexts)==0,"Unexpected approval banner subtitle: "+token)
  }
- if count>=26 {precondition(doc.pageCount>=2 && pages.filter{($0.string ?? "").contains("MATERIAL DESCRIPTION")}.count>=2,"Missing repeated table headings")}
+ if count>=26 {require(doc.pageCount>=2 && pageTexts.filter{occurrences("MATERIAL DESCRIPTION",in:[$0])>0}.count>=2,"Missing repeated table headings")}
  print("VERIFIED \(record["profile"]!) rows=\(count) pages=\(doc.pageCount) total=\(record["total"]!) all printed tokens intact")
 }
