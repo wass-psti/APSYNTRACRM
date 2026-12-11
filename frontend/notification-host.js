@@ -1,5 +1,5 @@
-import { createNotificationSources } from "./notification-sources.js";
-import { aggregateNotificationSources } from "./notification-inbox.js";
+import { createNotificationSources } from "./notification-sources.js?v=cp-crm-notifications-01a6-20261211";
+import { aggregateNotificationSources } from "./notification-inbox.js?v=cp-crm-notifications-01a6-20261211";
 
 function emit(target, name, detail) {
   const EventType = target.CustomEvent || globalThis.CustomEvent;
@@ -118,14 +118,16 @@ export function startNotificationHost({
     const client = sourceClient;
     const task = (async () => {
       let timeTrackerModel = null;
+      let timeTrackerError = null;
       try {
         timeTrackerModel = await getTimeTrackerModel();
-      } catch {
-        // TimeTracker failures do not suppress the other notification sources.
+      } catch (error) {
+        // Keep the failure attached to TimeTracker; other sources still refresh.
+        timeTrackerError = error;
       }
 
       if (!isCurrent(scope, expectedGeneration)) return null;
-      const loaded = await client.loadAll({ timeTrackerModel });
+      const loaded = await client.loadAll({ timeTrackerModel, timeTrackerError });
       if (!isCurrent(scope, expectedGeneration)) return null;
 
       snapshot = aggregate(loaded);
