@@ -12,6 +12,7 @@ on:
   push:
     branches:
       - cp-crm-notifications-01a-inbox-ui-20261210b
+      - cp-crm-notifications-01a6-ui-v2-20261211
     paths:
       - "frontend/notification-inbox-ui.js"
       - "frontend/tests/notification-inbox-ui.test.mjs"

@@ -6,7 +6,7 @@
 import {mountSidebarTools,mountAccountMenu,mountDashboardSearch} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205';
 import {mountBoardNavigationSections} from './board-navigation-sections.js?v=cp-crm-board-nav-02a-20261205';
 import {startDarkAdapter} from './dark-adapter.js?v=cp-dash-dark-01-20261205';
-import {renderNotificationInbox} from './notification-inbox-ui.js?v=cp-crm-notifications-01a-ui-20261210';
+import {renderNotificationInbox} from './notification-inbox-ui.js?v=cp-crm-notifications-01a6-20261211';
 import {notificationBadgeCount} from './notification-inbox.js';
 const app = document.getElementById('app');
 const THEME_KEY = 'apsyntra.monday-ui-theme';
@@ -148,8 +148,13 @@ function updateNotificationBadge(snapshot) {
   const unreadCount = Number.isSafeInteger(snapshot?.unreadCount) ? snapshot.unreadCount : 0;
   const pendingCount = Number.isSafeInteger(snapshot?.pendingCount) ? snapshot.pendingCount : 0;
   const badgeCount = notificationBadgeCount(unreadCount + pendingCount);
-  const label = 'Notifications' + (unreadCount ? ', ' + unreadCount + ' unread' : '') +
-    (pendingCount ? ', ' + pendingCount + ' need action' : '');
+  const failedCount = Array.isArray(snapshot?.failedSources) ? snapshot.failedSources.length : 0;
+  const partialCounts = failedCount > 0 ||
+    (Array.isArray(snapshot?.sources) && snapshot.sources.some((source) => source.countsPartial === true));
+  const countScope = partialCounts ? ' in current source results' : '';
+  const label = 'Notifications' + (unreadCount ? ', ' + unreadCount + ' unread' + countScope : '') +
+    (pendingCount ? ', ' + pendingCount + ' need action' + countScope : '') +
+    (failedCount ? ', ' + failedCount + ' source' + (failedCount === 1 ? '' : 's') + ' unavailable' : '');
   for (const button of document.querySelectorAll('[data-aps-monday-notifications]')) {
     let badgeElement = button.querySelector('.tt-notify-badge');
     if (!badgeCount) badgeElement?.remove();
