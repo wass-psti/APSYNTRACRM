@@ -53,7 +53,11 @@ test('TimeTracker and TradeLink reviewer clients use native assignment rather th
  const ttAccess=section(tt,'async access(boardId,{nativeContext=null,includeDirectory=true}={}){',' /** Only a current signed');
  assert.match(ttAccess,/nativeApplicationBoardContext\(moduleId\)/);
  assert.doesNotMatch(ttAccess,/api\.board\(|api\.allowed\(/);
- const reviewer=section(tl,'async reviewerSession(){',' async boardProjection(');
+ const reviewer=section(tl,'async reviewerSession({expectedWorkspaceId=null}={}){',' async documentReadSession(');
+ assert.match(reviewer,/this\.api\.context\(expectedWorkspaceId\?\{expectedWorkspaceId\}:undefined\)/);
+ const readSession=section(tl,'async documentReadSession(){',' async boardProjection(');
+ assert.match(readSession,/expectedWorkspaceId=WORK_MANAGEMENT_WORKSPACE_ID/);
+ assert.match(readSession,/this\.reviewerSession\(\{expectedWorkspaceId\}\)/);
  assert.match(reviewer,/nativeApplicationBoardContext\('tradelink'\)/);
  assert.doesNotMatch(reviewer,/api\.board\(|api\.allowed\(/);
  assert.match(tl,/tl03_board_projection/);
