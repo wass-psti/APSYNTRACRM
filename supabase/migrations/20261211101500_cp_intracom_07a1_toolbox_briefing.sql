@@ -667,18 +667,8 @@ declare
   v_command text:='select intracom.run_toolbox_briefing_schedule(''00000000-0000-4000-8000-000000000001''::uuid)';
   v_job_count integer;
 begin
-  -- pg_cron identifies named jobs by both job name and database user.
-  -- Refuse a same-name job owned by another user instead of silently
-  -- treating it as this migration's scheduler.
-  if exists(
-    select 1 from cron.job
-    where jobname='intracom-daily-toolbox-briefing'
-      and username<>current_user
-  ) then
-    raise exception 'An INTRACOM toolbox scheduler job is registered under a different database user'
-      using errcode='55000';
-  end if;
-
+  -- pg_cron identifies named jobs by job name and database user.
+  -- A same-name job owned by another user is independent and must remain untouched.
   select count(*) into v_job_count
   from cron.job
   where jobname='intracom-daily-toolbox-briefing'
