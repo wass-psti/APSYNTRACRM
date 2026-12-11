@@ -7,7 +7,9 @@
   <title>TradeLink React host acceptance</title>
 </head>
 <body>
-  <div id="tradelink-react-host" data-tl-react-host></div>
+  <div id="app" class="aps-app-reference">
+    <div id="tradelink-react-host" data-tl-react-host></div>
+  </div>
   <script type="module">
     import { createTradeLinkReactSync } from "../../tradelink-react-host.js";
 
@@ -162,5 +164,6 @@
       window.__tlReady = false;
     });
   </script>
+  </div>
 </body>
 </html>
