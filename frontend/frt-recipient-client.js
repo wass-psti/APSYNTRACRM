@@ -73,7 +73,7 @@ export class FRTRecipientClient{
   }
   return row;
  }
- async storageRequest(path,{method='POST',body,contentType='application/json'}={}){
+ async storageRequest(path,{method='POST',body,contentType='application/json',responseType='json'}={}){
   const actor=this.auth.userId;
   const token=await this.auth.token();
   const controller=new AbortController();
@@ -84,6 +84,12 @@ export class FRTRecipientClient{
      ...(contentType?{'Content-Type':contentType}:{}),...(method==='POST'&&contentType!=='application/json'?{'x-upsert':'false'}:{})},
     ...(body===undefined?{}:{body}),signal:controller.signal});
    if(actor!==this.auth.userId||!this.auth.isSignedIn)fail('Signed identity changed during private storage access.',403);
+   if(responseType==='bytes'){
+    if(!res.ok)throw new ApiError('Private FRT file request rejected ('+res.status+').',res.status);
+    const bytes=await res.arrayBuffer();
+    if(actor!==this.auth.userId||!this.auth.isSignedIn)fail('Signed identity changed during private storage access.',403);
+    return bytes;
+   }
    const value=await res.json().catch(()=>null);
    if(!res.ok)throw new ApiError('Private recipient QR request rejected ('+res.status+').',res.status);
    return value;
