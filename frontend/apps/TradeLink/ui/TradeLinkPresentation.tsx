@@ -110,7 +110,7 @@ export function renderTradeLinkPresentation(
   ) {
     const name = parent.getAttribute("data-tl-tab") || "";
     if (Object.hasOwn(tabs, name)) icon = tabs[name];
-  } else if (node.matches('.tl-reference-portal [aria-hidden="true"]')) {
+  } else if (node.closest('.tl-reference-portal [aria-hidden="true"]')) {
     const glyph = node.textContent?.trim() || "";
     if (Object.hasOwn(decorativeGlyphs, glyph)) icon = decorativeGlyphs[glyph];
   }
