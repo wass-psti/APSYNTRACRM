@@ -3079,16 +3079,16 @@ html[data-aps-monday-theme="dark"] :is(#app#app .aps-app-reference .tl-react-app
 html[data-aps-monday-theme="dark"] :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics-empty p { color: var(--tl-ui-muted); }
 
 /* CP-TL-UI-STANDARD-03A — override global secondary-button skin with TradeLink theme tokens. */
-#app#app .aps-app-reference .tl-react-app-root .tl-reference-portal .tl-activity-heading-tools button[data-action="tradelink-activity-refresh"],
-#app#app .aps-app-reference .tl-react-app-root .tl-reference-portal .tl-analytics .tl-panel-heading > button[data-action="tradelink-analytics-refresh"] {
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-heading-tools button[data-action="tradelink-activity-refresh"],
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics .tl-panel-heading > button[data-action="tradelink-analytics-refresh"] {
   border-color: var(--tl-ui-border);
   background: var(--tl-ui-panel);
   color: var(--tl-ui-text);
   box-shadow: none;
 }
 
-#app#app .aps-app-reference .tl-react-app-root .tl-reference-portal .tl-activity-heading-tools button[data-action="tradelink-activity-refresh"]:hover:not(:disabled),
-#app#app .aps-app-reference .tl-react-app-root .tl-reference-portal .tl-analytics .tl-panel-heading > button[data-action="tradelink-analytics-refresh"]:hover:not(:disabled) {
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-heading-tools button[data-action="tradelink-activity-refresh"]:hover:not(:disabled),
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics .tl-panel-heading > button[data-action="tradelink-analytics-refresh"]:hover:not(:disabled) {
   border-color: var(--tl-ui-primary);
   background: var(--tl-ui-soft-strong);
   color: var(--tl-ui-text);
