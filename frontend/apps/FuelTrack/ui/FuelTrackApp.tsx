@@ -7,6 +7,7 @@ import { FuelTrackNewRequest } from "./components/FuelTrackNewRequest";
 import { FuelTrackApprovals } from "./components/FuelTrackApprovals";
 import { FuelTrackLightFuels } from "./components/FuelTrackLightFuels";
 import { FuelTrackActivity } from "./components/FuelTrackActivity";
+import { FuelTrackIcon } from "./components/FuelTrackIcon";
 import "./styles.css";
 
 type Props = {
@@ -42,6 +43,12 @@ function PreflightStatus({ screen }: { screen: FuelTrackReactScreen }) {
   return null;
 }
 
+const tabIcons: Record<string, string> = {
+  dashboard: "layout-dashboard", analytics: "chart-no-axes-column",
+  requests: "clipboard-list", "new-request": "plus", approvals: "clipboard-check",
+  lightfuels: "fuel", activity: "activity",
+};
+
 function FuelTrackNavigation({ tabs }: { tabs: FuelTrackTab[] }) {
   return (
     <nav className="ft3-app-tabs" aria-label="FuelTrack application sections">
@@ -52,7 +59,7 @@ function FuelTrackNavigation({ tabs }: { tabs: FuelTrackTab[] }) {
           href={tab.href}
           aria-current={tab.active ? "page" : undefined}
         >
-          <span aria-hidden="true">{tab.icon}</span>
+          <FuelTrackIcon name={tabIcons[tab.key] ?? "list"} />
           {tab.label}
         </a>
       ))}
@@ -138,7 +145,7 @@ export function FuelTrackApp({ screen, onReady }: Props) {
       <section className="ft3-app ft3-react-app" aria-label="FuelTrack+ v3 application">
         <header className="ft3-app-header">
           <div className="ft3-app-brand">
-            <span className="ft3-app-logo" aria-hidden="true">◈</span>
+            <span className="ft3-app-logo" aria-hidden="true"><FuelTrackIcon name="fuel" /></span>
             <div>
               <strong>FuelTrack+</strong>
               <small>Fuel Control · APSYNTRA CRM</small>
@@ -156,7 +163,7 @@ export function FuelTrackApp({ screen, onReady }: Props) {
             data-action="ft3-signed-preflight"
             disabled={screen.preflightBusy || screen.backendBusy}
           >
-            Verify signed FuelTrack access (read-only)
+            <FuelTrackIcon name="shield-check" /> Verify signed FuelTrack access (read-only)
           </button>
           <PreflightStatus screen={screen} />
         </div>

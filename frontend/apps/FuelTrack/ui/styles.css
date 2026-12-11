@@ -186,3 +186,44 @@ html[data-aps-monday-theme="dark"] #fueltrack-react-host .ft3-app-tab{color:#b0b
 html[data-aps-monday-theme="dark"] #fueltrack-react-host .ft3-app-tab.is-active{background:#29414b;color:#9fe0e4;border-color:#3e6974}
 html[data-aps-monday-theme="dark"] #fueltrack-react-host .ft3-react-app :is(.ft3-approval-card-details>div,.ft3-approval-decision,.ft3-activity-detail){background:#1a2834;border-color:#344454}
 @media(prefers-reduced-motion:reduce){#fueltrack-react-host .ft3-react-app *,#fueltrack-react-host .ft3-react-app *:before,#fueltrack-react-host .ft3-react-app *:after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
+/* CP-FT-UI-01 — operations-first visual refresh, scoped to FuelTrack. */
+#fueltrack-react-host .ft3-lucide{display:inline-block;flex:none;width:18px;height:18px;vertical-align:middle}
+#fueltrack-react-host .ft3-app-logo .ft3-lucide{width:26px;height:26px}
+#fueltrack-react-host .ft3-app-header{padding-block:20px}
+#fueltrack-react-host .ft3-app-brand strong{font-size:22px;font-weight:750;letter-spacing:-.04em}
+#fueltrack-react-host .ft3-app-brand small{font-size:12px}
+#fueltrack-react-host .ft3-app-logo{background:#0f766e;color:#fff;border-radius:12px}
+#fueltrack-react-host .ft3-preflight button{display:inline-flex;align-items:center;gap:8px;min-height:36px;font-size:12px}
+#fueltrack-react-host .ft3-app-tabs{padding:12px 22px;gap:6px}
+#fueltrack-react-host .ft3-app-tab{min-height:44px;border-radius:10px;font-size:13px;padding:10px 14px}
+#fueltrack-react-host .ft3-app-tab.is-active{background:#0f766e;color:#fff;border-color:#0f766e;box-shadow:0 2px 5px #0f766e20}
+#fueltrack-react-host .ft3-react-app :is(.ft3-approval-card,.ft3-light-card,.ft3-new-panel,.ft3-panel,.ft3-request-stat,.ft3-analytics-kpi,.ft3-dashboard-financial-card,.ft3-activity-pulse-card){box-shadow:0 2px 8px #16273a0b;border-radius:12px}
+#fueltrack-react-host .ft3-light-card{display:flex;flex-direction:column;gap:12px;padding:20px}
+#fueltrack-react-host .ft3-light-card-info{margin:0;padding:12px;border:1px solid var(--ft3-border);border-radius:10px;background:var(--ft3-subtle)}
+#fueltrack-react-host .ft3-light-card-info span{font-size:12px;color:var(--ft3-muted)}
+#fueltrack-react-host .ft3-light-card-info strong{font-size:14px;color:var(--ft3-ink)}
+#fueltrack-react-host .ft3-light-card-person h3{font-size:16px}
+#fueltrack-react-host .ft3-light-purpose{min-width:0;padding:12px 14px;margin:0;border:1px solid var(--ft3-border,#e2e8f0);border-radius:10px;background:var(--ft3-subtle,#f6f8fb);color:var(--ft3-ink,#1f2d3d)}
+#fueltrack-react-host .ft3-light-purpose span{display:block;font-size:12px;font-weight:700;color:var(--ft3-muted,#69798b)}
+#fueltrack-react-host .ft3-light-purpose p{margin:5px 0 0;font-size:14px;line-height:1.55;overflow-wrap:anywhere;white-space:pre-wrap}
+#fueltrack-react-host .ft3-light-reminder strong{display:flex;gap:8px;align-items:center}
+#fueltrack-react-host .ft3-light-metric{border-top:3px solid #0f766e}
+#fueltrack-react-host .ft3-light-metric small{font-size:12px}
+#fueltrack-react-host .ft3-light-metric strong{font-size:28px}
+#fueltrack-react-host .ft3-react-app :is(.ft3-light-mark,.ft3-approval-buttons button,.ft3-light-head button,.ft3-approvals-actions button){display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;font-size:13px}
+#fueltrack-react-host .ft3-light-mark{margin-top:auto;background:#0f766e}
+#fueltrack-react-host .ft3-refuel-dialog .ft3-light-purpose{margin:12px 0}
+#fueltrack-react-host .ft3-light-history-action{min-height:38px;font-size:12px}
+#fueltrack-react-host .ft3-approval-card-details strong{font-size:14px}
+#fueltrack-react-host .ft3-approval-card-details span{font-size:12px}
+#fueltrack-react-host .ft3-new-option-icon .ft3-lucide{width:24px;height:24px}
+@media(max-width:760px){
+ #fueltrack-react-host .ft3-app-tabs{padding:10px;gap:4px}
+ #fueltrack-react-host .ft3-app-tab{padding:10px 12px;flex-shrink:0}
+ #fueltrack-react-host .ft3-light-card{padding:16px}
+ #fueltrack-react-host .ft3-approval-buttons button{flex:1 1 130px}
+}
+html[data-aps-monday-theme="dark"] #fueltrack-react-host .ft3-app-tab.is-active{background:#115e59;color:#ecfdf5;border-color:#3b8b85}
+html[data-aps-monday-theme="dark"] #fueltrack-react-host .ft3-light-reminder{background:#203944;color:#d0e9ed;border-color:#3e6974}
+html[data-aps-monday-theme="dark"] #fueltrack-react-host .ft3-light-reminder p{color:#c3d9df}
