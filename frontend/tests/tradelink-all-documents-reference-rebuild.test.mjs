@@ -176,14 +176,18 @@ test('visibility release invalidates the complete TradeLink browser module cache
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  const ui=readFileSync(new URL('../tradelink-ui.js',import.meta.url),'utf8');
  const application=readFileSync(new URL('../tradelink-application.js',import.meta.url),'utf8');
+ const reactHost=readFileSync(new URL('../tradelink-react-host.js',import.meta.url),'utf8');
  const entryVersion=index.match(/frontend\/app\.js\?v=([^"]+)/)?.[1]||'';
  const styleVersion=index.match(/apsyntra-styles\.bundle\.css\?v=([^"]+)/)?.[1]||'';
  const uiVersion=app.match(/tradelink-ui\.js\?v=([^']+)/)?.[1]||'';
  const directDraftVersion=app.match(/tradelink-draft-workspace\.js\?v=([^']+)/)?.[1]||'';
  const applicationVersion=ui.match(/tradelink-application\.js\?v=([^']+)/)?.[1]||'';
  const repositoryVersion=application.match(/tradelink-draft-workspace\.js\?v=([^']+)/)?.[1]||'';
+ const reactHostImportVersion=app.match(/tradelink-react-host\.js\?v=([^']+)/)?.[1]||'';
+ const reactHostBundleVersion=reactHost.match(/REACT_HOST_VERSION\s*=\s*"([^"]+)"/)?.[1]||'';
  for(const [name,value] of Object.entries({
-  entryVersion,styleVersion,uiVersion,directDraftVersion,applicationVersion,repositoryVersion
+  entryVersion,styleVersion,uiVersion,directDraftVersion,applicationVersion,repositoryVersion,
+  reactHostImportVersion,reactHostBundleVersion
  }))assert.ok(value.endsWith(version),name+' must invalidate the TradeLink visibility release');
  assert.equal(uiVersion,directDraftVersion);
  assert.equal(uiVersion,applicationVersion);
