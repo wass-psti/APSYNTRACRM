@@ -6,13 +6,15 @@ Complete the remaining TradeLink screen acceptance using the existing React + Ty
 
 ## Production observations
 
-Read-only walkthrough of the signed-in production Chromium session on 2026-12-11:
+Read-only signed-in Chromium walkthrough on 2026-12-11, approximately 5:24–5:25 PM PHT. A separate tab was used and all screens were reached through normal in-app navigation:
 
-- Activity loaded the signed application audit feed and displayed 100 events.
-- The Activity screen displayed 100 signed application audit events.
-- A direct Analytics deep-link attempt returned the existing "Signed workspace context changed during loading" state; production Analytics remains pending in-app navigation acceptance.
-- All Documents separately reported that its signed draft list was unavailable; the displayed zero count was not treated as an empty repository.
-- No production records were written during the walkthrough.
+- Activity loaded the signed application audit feed and displayed the latest 100 events.
+- Analytics was opened from Activity. All six signed KPI cards loaded: Documents 25, Quotations 19, Won 0, Lost 0, Win rate unavailable (—), and Tax invoices 2.
+- All Documents was opened from Analytics. The page displayed 25 of 25 matching documents across 25 table rows; the empty-state message was hidden and no error alert was present.
+- User Manual was opened from All Documents and displayed seven topics with the document workflow reference.
+- The shell reported Live synced and Authorized Realtime connected on Activity, Analytics and All Documents. No error alerts were observed on Analytics or All Documents.
+- No production records were created, saved, approved, updated, archived, deleted or status-changed. The walkthrough used navigation and read-only inspection only.
+- One earlier fresh-load Analytics deep-link attempt displayed "Signed workspace context changed during loading". Subsequent in-app navigation succeeded. Fresh-load deep-link behavior remains a separately unverified edge case; it is not represented as a failure of normal in-app Analytics navigation.
 
 ## M1 — Activity request lifecycle
 
