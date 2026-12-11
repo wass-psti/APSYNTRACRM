@@ -63,11 +63,17 @@ export function projectFundTrackerRegistry({
   from,to,filteredRows,pageSize,pageCount,currentPage,shown,selectedCompany,uniqueStatusOptions};
 }
 
+export function canEditFRTRequest(row,role){
+ return typeof row?.requestId==='string'&&row.requestId.length>0&&
+  (['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'].includes(role)||
+   (role==='REQUESTOR'&&row.canEditOwn===true));
+}
+
 // A single presentation model for the React registry and native fallback.
 // Unconnected operations are visible but cannot dispatch a financial action.
 export function frtReferenceActions(row,role,detailBusy=false){
  const hasId=typeof row.requestId==='string'&&row.requestId.length>0;
- const editable=hasId&&['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'].includes(role);
+ const editable=canEditFRTRequest(row,role);
  const item=(label,icon,action='',props={})=>({label,icon,action,...props});
  const unavailable='Attachment transfer is not yet qualified';
  const knownCount=Number.isSafeInteger(row.attachmentCount)&&row.attachmentCount>=0;
