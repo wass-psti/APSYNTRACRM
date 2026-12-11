@@ -34,8 +34,8 @@ test('paperclip shown only for verified positive counts; metadata action uses ex
   const actions=frtReferenceActions({...request,attachmentCount:count},'GENERAL_MANAGER');
   assert.equal(actions.quick.some(a=>a.icon==='paperclip'),count===2);
   assert.equal(actions.menu[1].disabled,count===undefined);
-  assert.equal(actions.menu[2].disabled,true);
-  assert.equal(actions.quick[1].disabled,true);
+  assert.equal(actions.menu[2].disabled,count!==2);
+  assert.equal(actions.quick[1].disabled,count===undefined);
   if(count!==undefined)assert.equal(actions.menu[1].section,'attachments');
  }
 });

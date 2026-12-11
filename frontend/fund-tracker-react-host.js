@@ -43,3 +43,8 @@ const registry=createFundTrackerRegistryHost();
 export const prepareFundTrackerRegistryReact=registry.prepare;
 export const mountFundTrackerRegistryReact=registry.mount;
 export const disposeFundTrackerRegistryReact=registry.dispose;
+
+export async function createFRTAttachmentZip(files){
+ const host=await import(HOST_URL);
+ return host.zipFRTAttachmentFiles(files);
+}

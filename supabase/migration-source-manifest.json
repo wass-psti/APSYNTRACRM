@@ -3306,6 +3306,13 @@
       "sha256": "376d62a6a42bd2683409af8f2e0815f4424577a9f0d4132722d46518e141ce26"
     },
     {
+      "version": "20261211031820",
+      "name": "cp_frt_reference_02g_collaboration_read",
+      "file": "20261211031820_cp_frt_reference_02g_collaboration_read.sql",
+      "bytes": 5037,
+      "sha256": "df03ec4930f7930deb4caea2c593c02de9e65b36e4072dd3138827db78a1cf1c"
+    },
+    {
       "version": "20261211032617",
       "name": "cp_wt_enh_02a_multiple_task_owners",
       "file": "20261211032617_cp_wt_enh_02a_multiple_task_owners.sql",

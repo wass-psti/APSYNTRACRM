@@ -11,3 +11,5 @@ export function mountFundTrackerHost(container,{result,model,busy,detailBusy,sea
  const runtime=createCrmRuntime({auth,api,workspace:{userId,workspaceId}});
  return mountCrm(container,FundTrackerApp,runtime,{result,model,busy,detailBusy,searchQuery});
 }
+
+export {zipFRTAttachmentFiles} from './attachment-zip.js';
