@@ -305,3 +305,1466 @@ html[data-aps-monday-theme="dark"] .tl-react-document-editor
   :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-app-nav .tl-module-link { min-height: 44px; }
   :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-module-link-copy small { display: none; }
 }
+
+
+/* CP-CRM-UI-STANDARD-01A — complete TradeLink presentation system.
+   Presentation only: retain source markup, signed actions and document contracts. */
+.tl-react-app-root {
+  --tl-ui-primary: var(--ref-accent, #315de6);
+  --tl-ui-primary-ink: var(--ref-accent-ink, #ffffff);
+  --tl-ui-text: var(--ref-ink, #172033);
+  --tl-ui-muted: var(--ref-muted, #64748b);
+  --tl-ui-panel: var(--ref-surface, #ffffff);
+  --tl-ui-soft: var(--ref-sunken, #f6f8fc);
+  --tl-ui-soft-strong: var(--ref-selected, #edf2ff);
+  --tl-ui-border: var(--ref-line, #e1e7f0);
+  --tl-ui-radius: 16px;
+  color: var(--tl-ui-text);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  min-width: 0;
+  color: var(--tl-ui-text);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal :is(a, button, input, select, textarea, summary) {
+  font-family: inherit;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 22px;
+  margin: 0;
+  padding: 15px 18px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 18px;
+  background: var(--tl-ui-panel);
+  box-shadow: 0 8px 24px rgb(15 23 42 / 5%);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 190px;
+  margin: 0;
+  color: var(--tl-ui-text);
+  text-decoration: none;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-logo {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 13px;
+  background: var(--tl-ui-soft-strong);
+  color: var(--tl-ui-primary);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-logo [data-app-icon] {
+  width: 23px;
+  height: 23px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-brand strong {
+  display: block;
+  color: var(--tl-ui-text);
+  font-size: 21px;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-brand small {
+  display: block;
+  margin-top: 4px;
+  color: var(--tl-ui-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-portal-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+  padding: 5px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 13px;
+  background: var(--tl-ui-soft);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-portal-links > :is(a, span[data-tl-tab]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 13px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--tl-ui-muted);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-portal-links > :is(a:hover, a:focus-visible) {
+  border-color: var(--tl-ui-border);
+  background: var(--tl-ui-panel);
+  color: var(--tl-ui-text);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-portal-links > :is(a.active, a[aria-current="page"]) {
+  border-color: var(--tl-ui-primary);
+  background: var(--tl-ui-primary);
+  color: var(--tl-ui-primary-ink);
+  box-shadow: 0 3px 9px rgb(49 93 230 / 18%);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-portal-links [data-app-icon] {
+  width: 16px;
+  height: 16px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-app-layout,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-app-main {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-app-nav {
+  display: block;
+  margin: 0 0 18px;
+  padding: 16px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 17px;
+  background: var(--tl-ui-panel);
+  box-shadow: 0 7px 20px rgb(15 23 42 / 4%);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-app-nav-heading {
+  display: grid;
+  gap: 3px;
+  margin: 0 0 13px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-app-nav-heading > span {
+  color: var(--tl-ui-primary);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-app-nav-heading strong {
+  color: var(--tl-ui-text);
+  font-size: 16px;
+  font-weight: 720;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-app-nav-heading small {
+  color: var(--tl-ui-muted);
+  font-size: 12px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-app-nav-links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-app-nav .tl-module-link {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 58px;
+  padding: 9px 11px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 12px;
+  background: var(--tl-ui-panel);
+  color: var(--tl-ui-text);
+  text-decoration: none;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-app-nav .tl-module-link:hover {
+  border-color: var(--tl-ui-primary);
+  background: var(--tl-ui-soft);
+  transform: translateY(-1px);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-app-nav .tl-module-link:is(.active, [aria-current="page"]) {
+  border-color: var(--tl-ui-primary);
+  background: var(--tl-ui-soft-strong);
+  box-shadow: inset 0 0 0 1px rgb(49 93 230 / 9%);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-module-short {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 10px;
+  background: var(--tl-ui-soft);
+  color: var(--tl-ui-muted);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-module-link:is(.active, [aria-current="page"]) .tl-module-short {
+  border-color: transparent;
+  background: var(--tl-ui-panel);
+  color: var(--tl-ui-primary);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-module-link-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-module-link-copy strong {
+  overflow: hidden;
+  color: var(--tl-ui-text);
+  font-size: 13px;
+  font-weight: 680;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-module-link-copy small {
+  color: var(--tl-ui-muted);
+  font-size: 11px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-module-chevron {
+  display: grid;
+  place-items: center;
+  color: var(--tl-ui-muted);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-content-panel,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-draft-panel {
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 18px;
+  background: var(--tl-ui-panel);
+  box-shadow: 0 8px 24px rgb(15 23 42 / 4%);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-content-panel h2,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-draft-panel h2 {
+  color: var(--tl-ui-text);
+  font-size: clamp(21px, 2vw, 27px);
+  font-weight: 740;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-eyebrow {
+  margin: 0 0 6px;
+  color: var(--tl-ui-primary);
+  font-size: 10px;
+  font-weight: 760;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-module-purpose {
+  max-width: 850px;
+  color: var(--tl-ui-muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-document-topcard {
+  margin: 0;
+  padding: 20px 22px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 18px;
+  background: var(--tl-ui-panel);
+  box-shadow: 0 8px 24px rgb(15 23 42 / 5%);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-document-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-document-title {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 220px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-document-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 13px;
+  background: var(--tl-ui-soft-strong);
+  color: var(--tl-ui-primary);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-document-icon [data-app-icon] {
+  width: 23px;
+  height: 23px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-document-title h3 {
+  margin: 0;
+  color: var(--tl-ui-text);
+  font-size: 22px;
+  font-weight: 740;
+  letter-spacing: -0.035em;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-draft-status {
+  margin: 4px 0 0;
+  color: var(--tl-ui-muted);
+  font-size: 12px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-document-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-document-toolbar button,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-draft-actions button,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-ref-items-toolbar button {
+  min-height: 40px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 680;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-document-toolbar .tl-reference-save:not(:disabled) {
+  min-width: 108px;
+  padding-inline: 18px;
+  border-color: var(--tl-ui-primary);
+  background: var(--tl-ui-primary);
+  color: var(--tl-ui-primary-ink);
+  box-shadow: 0 4px 12px rgb(49 93 230 / 18%);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-document-toolbar .tl-reference-save:not(:disabled):hover {
+  filter: brightness(0.96);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-editor-content {
+  min-width: 0;
+  margin-top: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-section-nav {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 9px 11px;
+  overflow-x: auto;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 12px;
+  background: var(--tl-ui-soft);
+  scrollbar-width: thin;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-section-nav-label {
+  flex: none;
+  padding-inline: 5px;
+  color: var(--tl-ui-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-section-nav button {
+  min-height: 31px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tl-ui-muted);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-section-nav button:hover {
+  border-color: var(--tl-ui-border);
+  background: var(--tl-ui-panel);
+  color: var(--tl-ui-text);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal form[data-tradelink-draft-form] {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal form[data-tradelink-draft-form] > :is(#tl-section-document, #tl-section-client, #tl-section-items, #tl-section-totals, #tl-section-notes, #tl-section-terms, #tl-section-approval, .tl-draft-actions, [data-tradelink-draft-preview-status], [data-tradelink-local-summary]) {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 15px;
+  background: var(--tl-ui-panel);
+  box-shadow: 0 5px 17px rgb(15 23 42 / 3%);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal form[data-tradelink-draft-form] > #tl-section-document,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal form[data-tradelink-draft-form] > #tl-section-client,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal form[data-tradelink-draft-form] > #tl-section-notes,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal form[data-tradelink-draft-form] > #tl-section-terms {
+  grid-column: span 6;
+  padding: 19px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal form[data-tradelink-draft-form] > #tl-section-items,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal form[data-tradelink-draft-form] > #tl-section-totals,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal form[data-tradelink-draft-form] > #tl-section-approval,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal form[data-tradelink-draft-form] > .tl-draft-actions,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal form[data-tradelink-draft-form] > [data-tradelink-draft-preview-status],
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal form[data-tradelink-draft-form] > [data-tradelink-local-summary] {
+  grid-column: 1 / -1;
+  padding: 18px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-form-section h4,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-approval > h4,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-draft-lines legend {
+  display: block;
+  margin: 0 0 15px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--tl-ui-border);
+  color: var(--tl-ui-text);
+  font-size: 15px;
+  font-weight: 740;
+  letter-spacing: -0.015em;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-document-grid,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-client .tl-draft-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px 15px;
+  min-width: 0;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-draft-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-draft-field > span:not(.sr-only) {
+  color: var(--tl-ui-text);
+  font-size: 12px;
+  font-weight: 680;
+  letter-spacing: 0;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-draft-field :is(input, select, textarea),
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-static-field output {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 9px;
+  background: var(--tl-ui-panel);
+  color: var(--tl-ui-text);
+  font-size: 13px;
+  line-height: 1.45;
+  box-shadow: inset 0 1px 2px rgb(15 23 42 / 2%);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-draft-field textarea {
+  min-height: 92px;
+  resize: vertical;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-draft-field :is(input, select, textarea)::placeholder {
+  color: var(--tl-ui-muted);
+  opacity: 0.8;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-draft-field :is(input, select, textarea):focus-visible {
+  border-color: var(--tl-ui-primary);
+  outline: 3px solid rgb(49 93 230 / 16%);
+  outline-offset: 1px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-draft-field small {
+  color: var(--tl-ui-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-static-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-static-field > span {
+  color: var(--tl-ui-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-static-field output {
+  display: flex;
+  align-items: center;
+  background: var(--tl-ui-soft);
+  font-weight: 650;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-items {
+  min-width: 0;
+  padding: 18px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-ref-items-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-items-note {
+  margin: 0 0 13px;
+  padding: 10px 12px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 9px;
+  background: var(--tl-ui-soft);
+  color: var(--tl-ui-muted);
+  font-size: 11px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal [data-tradelink-draft-line-items] {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-line-item {
+  display: grid;
+  grid-template-columns: 28px 30px minmax(190px, 2fr) repeat(2, minmax(110px, 1fr)) minmax(100px, 1fr) minmax(128px, auto);
+  align-items: end;
+  gap: 10px;
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 12px;
+  background: var(--tl-ui-soft);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-ref-item-handle {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 28px;
+  height: 36px;
+  border-radius: 8px;
+  color: var(--tl-ui-muted);
+  cursor: grab;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-ref-item-index {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--tl-ui-soft-strong);
+  color: var(--tl-ui-primary);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-ref-item-label {
+  color: var(--tl-ui-muted);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-ref-item-total {
+  align-self: center;
+  color: var(--tl-ui-text);
+  font-size: 12px;
+  font-weight: 740;
+  text-align: right;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-ref-item-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-ref-item-actions button {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 8px;
+  background: var(--tl-ui-panel);
+  color: var(--tl-ui-muted);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-ref-item-actions button:hover:not(:disabled) {
+  border-color: var(--tl-ui-primary);
+  color: var(--tl-ui-primary);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-ref-item-actions .tl-ref-item-delete {
+  color: #c24141;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-totals {
+  padding: 18px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 15px;
+  background: var(--tl-ui-soft);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-totals .tl-ref-total-grand {
+  border-top: 1px solid var(--tl-ui-border);
+  color: var(--tl-ui-text);
+  font-size: 16px;
+  font-weight: 780;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-approval {
+  padding: 18px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-approval-creator {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 11px;
+  background: var(--tl-ui-soft);
+  color: var(--tl-ui-text);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-approval-creator [data-app-icon] {
+  color: var(--tl-ui-primary);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-approval-stage {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 10px 0 0;
+  padding: 15px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 12px;
+  background: var(--tl-ui-soft);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-approval-stage > strong {
+  color: var(--tl-ui-text);
+  font-size: 13px;
+  font-weight: 720;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-draft-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 14px 0 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-draft-actions button {
+  min-width: 112px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-draft-feedback {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 10px;
+  background: var(--tl-ui-soft);
+  color: var(--tl-ui-text);
+  font-size: 12px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-panel-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 18px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-panel-heading h2 {
+  margin: 0;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-repository-actions {
+  align-items: center;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-repository-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-draft-list-filters {
+  display: grid;
+  grid-template-columns: minmax(240px, 2fr) repeat(2, minmax(160px, 1fr));
+  align-items: end;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 15px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 13px;
+  background: var(--tl-ui-soft);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-document-filter-tabs,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-date-presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0 0 13px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-document-filter-tabs button,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-date-presets button {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 9px;
+  background: var(--tl-ui-panel);
+  color: var(--tl-ui-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-document-filter-tabs button[aria-current="true"] {
+  border-color: var(--tl-ui-primary);
+  background: var(--tl-ui-soft-strong);
+  color: var(--tl-ui-primary);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-document-datebar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 0 0 14px;
+  padding: 13px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 12px;
+  background: var(--tl-ui-panel);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-date-label {
+  color: var(--tl-ui-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-ref-advanced-filters {
+  margin: 0 0 15px;
+  padding: 12px 14px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 11px;
+  background: var(--tl-ui-panel);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-ref-advanced-filters > summary {
+  color: var(--tl-ui-text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-ref-advanced-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 13px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-records-scroll {
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 12px;
+  background: var(--tl-ui-panel);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-records-table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--tl-ui-text);
+  font-size: 12px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-records-table th {
+  position: sticky;
+  top: 0;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--tl-ui-border);
+  background: var(--tl-ui-soft);
+  color: var(--tl-ui-muted);
+  font-size: 10px;
+  font-weight: 760;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-records-table td {
+  padding: 13px 14px;
+  border-bottom: 1px solid var(--tl-ui-border);
+  color: var(--tl-ui-text);
+  vertical-align: middle;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-records-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-records-table tbody tr:hover td {
+  background: var(--tl-ui-soft);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-ref-count-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 27px;
+  height: 27px;
+  margin-left: 7px;
+  padding: 0 7px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 8px;
+  background: var(--tl-ui-soft);
+  color: var(--tl-ui-primary);
+  font-size: 11px;
+  font-weight: 750;
+  vertical-align: middle;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-document-detail-view {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 15px;
+  background: var(--tl-ui-soft);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-heading {
+  align-items: center;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-subtitle,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-intro {
+  max-width: 850px;
+  color: var(--tl-ui-muted);
+  line-height: 1.7;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-heading-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-source-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 99px;
+  background: var(--tl-ui-soft);
+  color: var(--tl-ui-muted);
+  font-size: 11px;
+  font-weight: 680;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-source-badge > span[aria-hidden] {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a36a;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-feed-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 22px 0 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--tl-ui-border);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-feed-heading h3 {
+  margin: 0;
+  color: var(--tl-ui-text);
+  font-size: 16px;
+  font-weight: 730;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-feed-heading p {
+  margin: 4px 0 0;
+  color: var(--tl-ui-muted);
+  font-size: 12px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-list {
+  display: grid;
+  gap: 11px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-entry {
+  display: grid;
+  grid-template-columns: 13px minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-marker {
+  width: 9px;
+  height: 9px;
+  margin: 18px auto 0;
+  border: 2px solid var(--tl-ui-primary);
+  border-radius: 50%;
+  background: var(--tl-ui-panel);
+  box-shadow: 0 0 0 4px var(--tl-ui-soft-strong);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-card {
+  min-width: 0;
+  padding: 15px 17px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 13px;
+  background: var(--tl-ui-panel);
+  box-shadow: 0 4px 13px rgb(15 23 42 / 3%);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-card-header,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-type {
+  color: var(--tl-ui-text);
+  font-size: 13px;
+  font-weight: 730;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-time,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-entity {
+  color: var(--tl-ui-muted);
+  font-size: 11px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-message {
+  margin: 9px 0;
+  color: var(--tl-ui-text);
+  font-size: 13px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-avatar {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  background: var(--tl-ui-soft-strong);
+  color: var(--tl-ui-primary);
+  font-size: 10px;
+  font-weight: 760;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--tl-ui-soft-strong);
+  color: var(--tl-ui-primary);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics-kpis {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 11px;
+  margin: 18px 0;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics-kpis > article {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 13px;
+  background: var(--tl-ui-panel);
+  box-shadow: 0 4px 13px rgb(15 23 42 / 3%);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics-kpis > article > span {
+  color: var(--tl-ui-muted);
+  font-size: 11px;
+  font-weight: 680;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics-kpis > article > strong {
+  overflow-wrap: anywhere;
+  color: var(--tl-ui-text);
+  font-size: clamp(19px, 2vw, 25px);
+  font-weight: 780;
+  letter-spacing: -0.035em;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 14px 0;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 15px;
+  background: var(--tl-ui-panel);
+  box-shadow: 0 5px 16px rgb(15 23 42 / 3%);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics-card h3,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics-card h4 {
+  margin: 0 0 13px;
+  color: var(--tl-ui-text);
+  font-size: 14px;
+  font-weight: 730;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics-bar-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) minmax(80px, 2fr) 50px;
+  align-items: center;
+  gap: 10px;
+  margin: 9px 0;
+  color: var(--tl-ui-text);
+  font-size: 11px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics-bar-track {
+  width: 100%;
+  height: 9px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 99px;
+  background: var(--tl-ui-soft);
+  accent-color: var(--tl-ui-primary);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics-table-section {
+  margin-top: 14px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics-empty,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics-loading {
+  margin: 14px 0;
+  padding: 18px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 13px;
+  background: var(--tl-ui-soft);
+  color: var(--tl-ui-muted);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-manual-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(170px, 0.42fr);
+  align-items: center;
+  gap: 20px;
+  padding: 24px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 17px;
+  background: var(--tl-ui-panel);
+  box-shadow: 0 7px 22px rgb(15 23 42 / 4%);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-manual-hero h2 {
+  margin: 0;
+  color: var(--tl-ui-text);
+  font-size: clamp(23px, 3vw, 32px);
+  font-weight: 760;
+  letter-spacing: -0.04em;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-manual-hero-art {
+  display: grid;
+  place-items: center;
+  min-height: 135px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 15px;
+  background: var(--tl-ui-soft);
+  color: var(--tl-ui-primary);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-manual-hero-art [data-app-icon] {
+  width: 38px;
+  height: 38px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-manual-search-control {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 11px;
+  background: var(--tl-ui-panel);
+  color: var(--tl-ui-muted);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-manual-search-control input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--tl-ui-text);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-manual-topic,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-manual-section {
+  margin-top: 13px;
+  padding: 17px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 13px;
+  background: var(--tl-ui-panel);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-manual-topic h3,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-manual-section h3 {
+  color: var(--tl-ui-text);
+  font-size: 14px;
+  font-weight: 720;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal :is(.tl-module-boundary, .tl-module-boundary[role="status"], .tl-workflow-reference) {
+  margin-top: 15px;
+  padding: 15px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 12px;
+  background: var(--tl-ui-soft);
+  color: var(--tl-ui-muted);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 680;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal [data-app-icon] {
+  flex: none;
+  vertical-align: middle;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal :is(button, a, summary, input, select, textarea):focus-visible {
+  outline: 3px solid rgb(49 93 230 / 22%);
+  outline-offset: 2px;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal dialog,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal [role="dialog"] {
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 16px;
+  background: var(--tl-ui-panel);
+  color: var(--tl-ui-text);
+  box-shadow: 0 22px 65px rgb(15 23 42 / 20%);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal dialog::backdrop {
+  background: rgb(15 23 42 / 42%);
+  backdrop-filter: blur(3px);
+}
+
+html[data-aps-monday-theme="dark"] #app#app .aps-app-reference .tl-react-app-root .tl-reference-portal {
+  --tl-ui-primary: var(--ref-accent, #91aaff);
+  --tl-ui-primary-ink: #101827;
+  --tl-ui-text: #e7edf6;
+  --tl-ui-muted: #a1adbd;
+  --tl-ui-panel: #171e29;
+  --tl-ui-soft: #202a38;
+  --tl-ui-soft-strong: #27354a;
+  --tl-ui-border: #344154;
+}
+
+html[data-aps-monday-theme="dark"] #app#app .aps-app-reference .tl-react-app-root .tl-reference-portal .tl-reference-topbar,
+html[data-aps-monday-theme="dark"] #app#app .aps-app-reference .tl-react-app-root .tl-reference-portal .tl-reference-document-topcard,
+html[data-aps-monday-theme="dark"] #app#app .aps-app-reference .tl-react-app-root .tl-reference-portal .tl-content-panel,
+html[data-aps-monday-theme="dark"] #app#app .aps-app-reference .tl-react-app-root .tl-reference-portal .tl-draft-panel {
+  box-shadow: none;
+}
+
+html[data-aps-monday-theme="dark"] #app#app .aps-app-reference .tl-react-app-root .tl-reference-portal :is(.tl-reference-line-item, .tl-reference-approval-stage, .tl-reference-totals, .tl-analytics-empty, .tl-analytics-loading) {
+  background: var(--tl-ui-soft);
+  border-color: var(--tl-ui-border);
+}
+
+@media (max-width: 1050px) {
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-line-item {
+    grid-template-columns: 28px 30px minmax(180px, 1.6fr) repeat(2, minmax(100px, 1fr)) minmax(110px, auto);
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-ref-item-actions {
+    grid-column: 3 / -1;
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 850px) {
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-topbar {
+    align-items: flex-start;
+    padding: 14px;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-portal-links {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-app-nav-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal form[data-tradelink-draft-form] > :is(#tl-section-document, #tl-section-client, #tl-section-notes, #tl-section-terms) {
+    grid-column: span 6;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-draft-list-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-draft-list-filters > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 650px) {
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal {
+    gap: 12px;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-topbar,
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-content-panel,
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-draft-panel {
+    padding: 14px;
+    border-radius: 14px;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-brand {
+    min-width: 0;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-portal-links > :is(a, span[data-tl-tab]) {
+    min-height: 38px;
+    padding-inline: 10px;
+    font-size: 12px;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-app-nav {
+    padding: 12px;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-app-nav-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-app-nav .tl-module-link {
+    grid-template-columns: 34px minmax(0, 1fr);
+    min-height: 54px;
+    padding: 7px;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-module-chevron {
+    display: none;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-module-short {
+    width: 32px;
+    height: 32px;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal form[data-tradelink-draft-form] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal form[data-tradelink-draft-form] > :is(#tl-section-document, #tl-section-client, #tl-section-items, #tl-section-totals, #tl-section-notes, #tl-section-terms, #tl-section-approval, .tl-draft-actions, [data-tradelink-draft-preview-status], [data-tradelink-local-summary]) {
+    grid-column: 1;
+    padding: 14px;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-document-grid,
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-client .tl-draft-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-line-item {
+    grid-template-columns: 26px minmax(0, 1fr);
+    gap: 9px;
+    padding: 11px;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-line-item > .tl-ref-item-handle {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-line-item > .tl-ref-item-index {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-line-item > .tl-draft-field {
+    grid-column: 2;
+    width: 100%;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-line-item > .tl-ref-item-total,
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-line-item > .tl-ref-item-actions {
+    grid-column: 2;
+    justify-self: stretch;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-ref-item-actions {
+    justify-content: flex-start;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-draft-list-filters,
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-ref-advanced-filter-grid,
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-draft-list-filters > :first-child {
+    grid-column: 1;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-manual-hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 17px;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-manual-hero-art {
+    min-height: 78px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-react-app-root .tl-reference-portal *,
+  .tl-react-app-root .tl-reference-portal *::before,
+  .tl-react-app-root .tl-reference-portal *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
