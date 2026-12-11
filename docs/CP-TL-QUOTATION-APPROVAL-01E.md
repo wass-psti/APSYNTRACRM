@@ -1,0 +1,6 @@
+# CP-TL-QUOTATION-APPROVAL-01E.1 — Atomic release migration
+
+Inactive candidate: `sql/candidates/cp-tl-quotation-approval-01e-atomic.sql`.
+Combines the seven already qualified components, removing only their outer transaction boundaries and adding a five-second local lock timeout. No actual account IDs or data updates at installation. No migration history registration until actual authorized application.
+
+Qualification uses a disposable clone of the baseline; applies the exact atomic bytes; verifies five historical data fingerprints before/after installation and rolled-back signed tests; compares functions/grants, table columns, constraints, triggers and indexes against the original staged installation; and retains the existing independent-session race suite. Production activation must follow hosted application delivery, current schema compatibility checks and explicit authorization of the exact artifact. Configure the four distinct existing accounts privately only after installation and successful read-only checks. On activation issues disable the configuration rather than deleting immutable evidence; existing captured plans remain supported. Do not backfill or rewrite legacy approvals or pending revisions.
