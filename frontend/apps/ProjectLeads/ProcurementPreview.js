@@ -37,6 +37,7 @@ export function ProcurementPreview({procurement,commercial,disabled}){
    h("button",{key:format,type:"button",disabled:disabled||busy,onClick:()=>void download(format)},"Download draft "+format.toUpperCase()))),
   h("p",null,"Draft only. These exports do not record official procurement issuance or complete the handover checklist.")):null;
  return h("article",{className:"pl-collaboration-card","aria-label":"Procurement preview"},
-  h("h4",null,"Procurement preview"),...procurement.blockers.map((item,i)=>h("p",{key:i},item)),preview,
+  h("h4",null,"Procurement preview"),...procurement.blockers.map((item,i)=>h("p",{key:i},item)),
+  procurement.generation?h("div",null,h("p",null,"Official scanned procurement evidence recorded."),...procurement.generation.documents.map(file=>h("p",{key:file.format},file.filename+" · SHA-256 "+file.checksum))):null,preview,
   error?h("p",{role:"alert"},error):null);
 }

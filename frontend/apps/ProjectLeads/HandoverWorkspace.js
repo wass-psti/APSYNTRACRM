@@ -20,7 +20,7 @@ export function HandoverWorkspace({repository,leadId,actor,onBusy,onSnapshot}){
  async function write(operation,fields){
   if(lock.current||needsRefresh||!(operation==="reopen"?data?.canReopen:data?.editable))return;
   lock.current=true;setBusy(true);onBusy(true);setError("");setNotice("");
-  try{const value=await repository.writeHandover(leadId,data.lead.version,operation,fields);if(alive.current){accept(value);setNotice("Handover preparation saved.");}}
+  try{const value=await repository.writeHandover(leadId,data.lead.version,operation,fields);if(alive.current){accept(value);setNotice(operation==="complete"?"Handover completed.":operation==="reopen"?"Handover reopened.":"Handover preparation saved.");}}
   catch(e){if(alive.current){setNeedsRefresh(true);setError((e.message||"Handover update failed.")+" Refresh before retrying.");}}
   finally{lock.current=false;if(alive.current){setBusy(false);onBusy(false);}}
  }
@@ -36,6 +36,7 @@ export function HandoverWorkspace({repository,leadId,actor,onBusy,onSnapshot}){
     data.locked?h("p",null,"Handover completed or locked."):h("p",null,data.editable?"Preparation available.":"Preparation opens at PO received for the existing commercial roles."),
     ...data.blockers.map((item,i)=>h("p",{key:i},item)),
     data.project?h("p",null,"Project "+data.project.code+" · "+data.project.status):null,
+    data.canComplete?button("Complete handover",()=>void write("complete",{}),disabled):null,
     data.canReopen?h("form",{onSubmit:e=>{e.preventDefault();void write("reopen",{reason:reopenReason});}},h("label",{className:"pl-detail-field"},h("span",null,"Reason for reopening"),h("textarea",{required:true,maxLength:2000,value:reopenReason,disabled,onChange:e=>setReopenReason(e.target.value)})),h("button",{type:"submit",disabled:disabled||!reopenReason.trim()},"Reopen handover")):null),
    h("article",{className:"pl-collaboration-card"},h("h4",null,"Accepted quotations"),data.quotes.length?null:h("p",null,"No accepted quotations."),
     ...data.quotes.map(row=>h("p",{key:row.id},row.reference))),
@@ -52,5 +53,5 @@ export function HandoverWorkspace({repository,leadId,actor,onBusy,onSnapshot}){
       h("label",{className:"pl-detail-field"},h("span",null,"Notes — "+item.label),h("input",{maxLength:4000,value:notes[item.id]??item.notes??"",disabled,onChange:e=>setNotes(old=>({...old,[item.id]:e.target.value}))})),
       h("button",{type:"submit",disabled},item.complete?"Reopen item":"Complete item")):null))),
    h(ProcurementPreview,{key:leadId+":"+data.lead.version,procurement:data.procurement,commercial:actor.commercial,disabled}),
-   h("p",null,"Verified procurement generation and final conversion are not yet enabled. This preparation workspace does not issue a project code.")):null);
+   !data.procurement.generation?h("p",null,"Official procurement generation requires trusted scanned evidence. Drafts do not complete the checklist."):null):null);
 }

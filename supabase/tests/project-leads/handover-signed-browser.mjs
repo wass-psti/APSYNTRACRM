@@ -44,11 +44,11 @@ export async function qualifyHandoverPreparation({sql,context,origin,accounts,wo
  const saved=await read(seller);assert.equal(saved.lead.version,3);assert.equal(saved.checklist.find(x=>x.id===manual.id).complete,true);
  const stale=await call(admin,"project_leads_handover_write_v1",{p_expected_version:2,p_operation:"checklist",p_fields:{definitionId:manual.id,complete:false}});assert.equal(stale.status,409);
  const orderForm=view.getByRole("form",{name:"Purchase order editor"});
- await orderForm.getByLabel("Accepted quotation").selectOption(quote.id);
+ await orderForm.getByRole("combobox",{name:"Accepted quotation",exact:true}).selectOption(quote.id);
  await orderForm.getByLabel("Purchase order number").fill("ACT04-PO-BROWSER");
  await orderForm.getByLabel("Purchase order date").fill("2026-12-11");
  await orderForm.getByLabel("Purchase order amount").fill("10");
- await orderForm.getByLabel("Purchase order currency").selectOption("USD");
+ await orderForm.getByRole("combobox",{name:"Purchase order currency",exact:true}).selectOption("USD");
  await orderForm.getByRole("button",{name:"Record purchase order",exact:true}).click();
  await orderForm.getByRole("button",{name:"Save purchase order changes",exact:true}).waitFor();
  let recorded=await read(seller);assert.equal(recorded.lead.version,4);assert.equal(recorded.orders[0].varianceVsQuote,"0.0000");assert.equal(recorded.orders[0].documentAssociated,false);assert.equal(recorded.procurement.preview.budgetTotal,"120.00");

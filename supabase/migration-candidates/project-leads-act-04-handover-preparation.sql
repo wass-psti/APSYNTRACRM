@@ -1,5 +1,5 @@
 -- Inactive candidate. Reuses the original handover tables and signed lead context.
--- No production activation or project conversion. Existing commercial and scan prerequisites preserved.
+-- Inactive candidate: original scanned-evidence and atomic conversion contract. No production activation.
 BEGIN;
 -- Reconciliation uses the accepted quote snapshot, not current FX rates.
 CREATE FUNCTION project_leads.handover_fx_pair(snapshot jsonb,from_code text,to_code text,at_time timestamptz) RETURNS numeric
@@ -131,12 +131,139 @@ BEGIN
 END $pl$;
 REVOKE ALL ON FUNCTION project_leads.handover_procurement_model(uuid),project_leads.handover_procurement_projection(uuid,boolean) FROM PUBLIC,anon,authenticated,service_role;
 
+-- Canonical source for trusted generation and final conversion.
+CREATE FUNCTION project_leads.handover_procurement_source(k uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SET search_path='' AS $pl$
+DECLARE h project_leads.handovers%ROWTYPE; p project_leads.purchase_orders%ROWTYPE; q project_leads.quotes%ROWTYPE; model jsonb; scope_at timestamptz; review_at timestamptz; po_checksum text; source jsonb;
+BEGIN
+ SELECT * INTO h FROM project_leads.handovers WHERE "leadId"=k AND "archivedAt" IS NULL;
+ IF h.id IS NULL OR (SELECT count(*) FROM project_leads.purchase_orders WHERE "leadId"=k AND "archivedAt" IS NULL)<>1 THEN RETURN NULL; END IF;
+ SELECT * INTO p FROM project_leads.purchase_orders WHERE "leadId"=k AND "archivedAt" IS NULL;
+ SELECT * INTO q FROM project_leads.quotes WHERE id=p."quoteId" AND "leadId"=k AND status='ACCEPTED' AND "sentAt" IS NOT NULL AND "archivedAt" IS NULL;
+ IF q.id IS NULL OR nullif(btrim(p."poNo"),'') IS NULL OR p."poDate" IS NULL OR p."verifiedAt" IS NULL OR p."verifiedById" IS NULL
+ OR p."varianceVsQuote" IS NULL OR (p."varianceVsQuote"<>0 AND nullif(btrim(p.note),'') IS NULL) THEN RETURN NULL; END IF;
+ IF project_leads.handover_po_variance(p.amount,q."grandTotal",p."currencyCode",q."currencyCode",q."fxSnapshot") IS DISTINCT FROM p."varianceVsQuote" THEN RETURN NULL; END IF;
+ SELECT f.checksum INTO po_checksum FROM project_leads.attachments a JOIN project_leads.stored_files f ON f.id=a."fileId"
+ WHERE a."ownerType"='library_lead' AND a."ownerId"=k AND a."archivedAt" IS NULL AND f.id=p."receivedFileId" AND f."archivedAt" IS NULL AND f.status='READY' AND f."scannedAt" IS NOT NULL AND f."mimeType" IN ('application/pdf','image/png','image/jpeg') AND f.checksum~'^[0-9a-f]{64}$' ORDER BY a.id LIMIT 1;
+ SELECT i."completedAt" INTO scope_at FROM project_leads.handover_checklist_items i JOIN project_leads.checklist_item_defs d ON d.id=i."definitionId"
+ WHERE i."handoverId"=h.id AND i."archivedAt" IS NULL AND i."isComplete" AND d.key='scope_boq_approved' AND d."isActive" AND d."archivedAt" IS NULL;
+ SELECT i."completedAt" INTO review_at FROM project_leads.handover_checklist_items i JOIN project_leads.checklist_item_defs d ON d.id=i."definitionId"
+ WHERE i."handoverId"=h.id AND i."archivedAt" IS NULL AND i."isComplete" AND d.key='po_checked' AND d."isActive" AND d."archivedAt" IS NULL;
+ IF po_checksum IS NULL OR scope_at IS NULL OR review_at IS NULL THEN RETURN NULL; END IF;
+ model:=project_leads.handover_procurement_model(k)->'preview';
+ IF model IS NULL OR model='null'::jsonb THEN RETURN NULL; END IF;
+ source:=jsonb_build_object('model',model,'quoteVersion',q.version,'fx',q."fxSnapshot",'po',jsonb_build_object('id',p.id,'version',p.version,'no',p."poNo",'date',p."poDate",'amount',p.amount::text,'currency',p."currencyCode",'file',p."receivedFileId",'checksum',po_checksum,'note',p.note,'variance',p."varianceVsQuote"::text),'scopeCompletedAt',extract(epoch FROM scope_at),'reviewCompletedAt',extract(epoch FROM review_at),'reviewedAt',extract(epoch FROM p."verifiedAt"));
+ RETURN jsonb_build_object('sourceHash',encode(sha256(convert_to(source::text,'UTF8')),'hex'),'model',model,'quoteId',q.id,'poId',p.id,'handoverId',h.id);
+EXCEPTION WHEN invalid_parameter_value OR invalid_text_representation OR numeric_value_out_of_range THEN RETURN NULL;
+END $pl$;
+
+-- The lead lock serializes lead mutations; independently mutable sources
+-- are additionally held until generation registration or conversion commits.
+CREATE FUNCTION project_leads.handover_lock_procurement_inputs(k uuid) RETURNS void
+LANGUAGE plpgsql SET search_path='' AS $pl$
+BEGIN
+ PERFORM 1 FROM project_leads.purchase_orders p WHERE p."leadId"=k FOR SHARE;
+ PERFORM 1 FROM project_leads.quotes q WHERE q."leadId"=k FOR SHARE;
+ PERFORM 1 FROM project_leads.quote_lines x JOIN project_leads.quotes q ON q.id=x."quoteId" WHERE q."leadId"=k FOR SHARE OF x;
+ PERFORM 1 FROM project_leads.boq_lines b WHERE b."leadId"=k FOR SHARE;
+ PERFORM 1 FROM project_leads.suppliers s WHERE EXISTS(SELECT 1 FROM project_leads.boq_lines b WHERE b."leadId"=k AND b."supplierId"=s.id) FOR SHARE;
+ PERFORM 1 FROM project_leads.units u WHERE EXISTS(SELECT 1 FROM project_leads.boq_lines b WHERE b."leadId"=k AND b."unitId"=u.id) FOR SHARE;
+ PERFORM 1 FROM project_leads.checklist_item_defs WHERE "isActive" AND "archivedAt" IS NULL FOR SHARE;
+ PERFORM 1 FROM project_leads.handover_checklist_items i JOIN project_leads.handovers h ON h.id=i."handoverId" WHERE h."leadId"=k FOR SHARE OF i;
+ PERFORM 1 FROM project_leads.attachments a JOIN project_leads.stored_files f ON f.id=a."fileId" WHERE
+ (a."ownerType"='library_lead' AND a."ownerId"=k)
+ OR (a."ownerType"='quote' AND a."ownerId" IN (SELECT q.id FROM project_leads.quotes q WHERE q."leadId"=k))
+ OR (a."ownerType" IN ('procurement_public','procurement_commercial') AND a."ownerId" IN (SELECT h.id FROM project_leads.handovers h WHERE h."leadId"=k)) FOR SHARE OF a,f;
+END $pl$;
+
+CREATE FUNCTION project_leads.handover_verified_artifacts(hid uuid,files jsonb) RETURNS jsonb
+LANGUAGE plpgsql STABLE SET search_path='' AS $pl$
+DECLARE entry jsonb; artifact record; result jsonb:='[]'::jsonb; variant text; format text;
+BEGIN
+ IF jsonb_typeof(files) IS DISTINCT FROM 'array' OR jsonb_array_length(files)<>4 THEN RETURN NULL; END IF;
+ IF (SELECT count(DISTINCT concat(value->>'variant',':',value->>'format')) FROM jsonb_array_elements(files))<>4
+ OR (SELECT count(DISTINCT value->>'fileId') FROM jsonb_array_elements(files))<>4 THEN RETURN NULL; END IF;
+ FOR entry IN SELECT value FROM jsonb_array_elements(files) LOOP
+  variant:=entry->>'variant';format:=entry->>'format';
+  IF variant IS NULL OR variant NOT IN ('public','commercial') OR format IS NULL OR format NOT IN ('pdf','xlsx') OR coalesce(entry->>'checksum','')!~'^[0-9a-f]{64}$' THEN RETURN NULL; END IF;
+  SELECT f.id,f."originalName",f.checksum,f."sizeBytes",f."mimeType" INTO artifact FROM project_leads.attachments a JOIN project_leads.stored_files f ON f.id=a."fileId"
+  WHERE a."ownerId"=hid AND a."ownerType"='procurement_'||variant AND a."archivedAt" IS NULL
+   AND f.id=(entry->>'fileId')::uuid AND f."archivedAt" IS NULL AND f.status='READY' AND f."scannedAt" IS NOT NULL AND f.checksum=entry->>'checksum'
+   AND f."sizeBytes" BETWEEN 12 AND 5242880 AND starts_with(f."storageKey",'procurement/'||hid::text||'/')
+   AND f."mimeType"=CASE WHEN format='pdf' THEN 'application/pdf' ELSE 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' END
+   AND right(lower(f."originalName"),length(format)+1)='.'||format ORDER BY a.id LIMIT 1;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  result:=result||jsonb_build_array(jsonb_build_object('fileId',artifact.id,'variant',variant,'format',format,'checksum',artifact.checksum,'filename',artifact."originalName",'sizeBytes',artifact."sizeBytes"));
+ END LOOP;
+ RETURN result;
+EXCEPTION WHEN invalid_text_representation THEN RETURN NULL;
+END $pl$;
+
+CREATE FUNCTION project_leads.handover_current_procurement(k uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SET search_path='' AS $pl$
+DECLARE h project_leads.handovers%ROWTYPE; source jsonb; manifest jsonb; verified jsonb;
+BEGIN
+ SELECT * INTO h FROM project_leads.handovers WHERE "leadId"=k AND "archivedAt" IS NULL;
+ IF h."procurementListGeneratedAt" IS NULL THEN RETURN NULL; END IF;
+ SELECT diff INTO manifest FROM project_leads.audit_logs WHERE "entityType"='handover' AND "entityId"=h.id AND action='handover.procurement.generated' AND "archivedAt" IS NULL ORDER BY "createdAt" DESC,id DESC LIMIT 1;
+ IF manifest->>'schemaVersion' IS DISTINCT FROM '2' OR manifest->>'evidenceContract' IS DISTINCT FROM 'scanned-procurement-v2'
+ OR manifest->>'generatedEpoch' IS DISTINCT FROM extract(epoch FROM h."procurementListGeneratedAt")::text THEN RETURN NULL; END IF;
+ IF h."completedAt" IS NULL THEN
+  source:=project_leads.handover_procurement_source(k);
+  IF source IS NULL OR manifest->>'sourceHash' IS DISTINCT FROM source->>'sourceHash' OR manifest->>'poId' IS DISTINCT FROM source->>'poId' OR manifest->>'quoteId' IS DISTINCT FROM source->>'quoteId' THEN RETURN NULL; END IF;
+ END IF;
+ verified:=project_leads.handover_verified_artifacts(h.id,manifest->'files');
+ IF verified IS NULL THEN RETURN NULL; END IF;
+ RETURN manifest||jsonb_build_object('files',verified,'generatedAt',h."procurementListGeneratedAt");
+END $pl$;
+
+-- Owner-only trusted producer boundary. Does not create scan attestations.
+-- Producer must generate, scan, persist and read back all actual bytes.
+CREATE FUNCTION project_leads.handover_record_procurement(w uuid,k uuid,expected integer,confirmed boolean,source_hash text,files jsonb) RETURNS jsonb
+LANGUAGE plpgsql SET search_path='' AS $pl$
+DECLARE c jsonb:=project_leads.require_lead_write(w); actor uuid:=(c->'actor'->>'id')::uuid;
+ l project_leads.leads%ROWTYPE; h project_leads.handovers%ROWTYPE; source jsonb; verified jsonb; stamp timestamptz(3):=clock_timestamp(); receipt jsonb;
+BEGIN
+ IF confirmed IS DISTINCT FROM true THEN RAISE EXCEPTION 'Confirm current suppliers before official generation' USING ERRCODE='22023'; END IF;
+ l:=project_leads.lock_lead(k,expected);
+ IF NOT EXISTS(SELECT 1 FROM project_leads.stage_definitions WHERE id=l."stageId" AND key='po_received') THEN RAISE EXCEPTION 'Lead stage changed' USING ERRCODE='PT409'; END IF;
+ SELECT * INTO h FROM project_leads.handovers WHERE "leadId"=k AND "archivedAt" IS NULL FOR UPDATE;
+ IF h.id IS NULL OR h."completedAt" IS NOT NULL THEN RAISE EXCEPTION 'Handover unavailable' USING ERRCODE='PT409'; END IF;
+ PERFORM project_leads.handover_lock_procurement_inputs(k);
+ source:=project_leads.handover_procurement_source(k);
+ IF source IS NULL OR source_hash IS DISTINCT FROM source->>'sourceHash' THEN RAISE EXCEPTION 'Procurement source changed or prerequisites incomplete' USING ERRCODE='PT409'; END IF;
+ IF project_leads.handover_current_procurement(k) IS NOT NULL THEN RAISE EXCEPTION 'Procurement documents are already current' USING ERRCODE='PT409'; END IF;
+ verified:=project_leads.handover_verified_artifacts(h.id,files);
+ IF verified IS NULL THEN RAISE EXCEPTION 'Four distinct verified scanned procurement artifacts required' USING ERRCODE='22023'; END IF;
+ receipt:=jsonb_build_object('schemaVersion',2,'evidenceContract','scanned-procurement-v2','sourceHash',source_hash,'quoteId',source->'quoteId','poId',source->'poId','model',source->'model','files',verified,'generatedEpoch',extract(epoch FROM stamp)::text,'currentSuppliersConfirmed',true);
+ PERFORM project_leads.client_audit(actor,'handover.procurement.generated','handover',h.id,receipt);
+ UPDATE project_leads.handovers SET "procurementListGeneratedAt"=stamp,version=version+1,"updatedAt"=stamp,"updatedById"=actor WHERE id=h.id;
+ UPDATE project_leads.handover_checklist_items i SET "isComplete"=true,"completedAt"=stamp,"completedById"=actor,notes='Four PDF/XLSX artifacts registered from trusted scanned evidence.',version=i.version+1,"updatedAt"=stamp,"updatedById"=actor
+ FROM project_leads.checklist_item_defs d WHERE i."handoverId"=h.id AND i."definitionId"=d.id AND i."archivedAt" IS NULL AND d."isActive" AND d."archivedAt" IS NULL AND d."autoCheckRule"='procurement_list_generated';
+ IF NOT FOUND THEN RAISE EXCEPTION 'Procurement checklist item unavailable' USING ERRCODE='PT409'; END IF;
+ UPDATE project_leads.leads SET version=expected+1,"updatedAt"=stamp,"updatedById"=actor WHERE id=k;
+ RETURN jsonb_build_object('generatedAt',stamp,'leadVersion',expected+1);
+END $pl$;
+
+CREATE FUNCTION project_leads.handover_next_project_code(stamp timestamptz) RETURNS text
+LANGUAGE plpgsql SET search_path='' AS $pl$
+DECLARE prefix text:='PRJ-'||to_char(stamp AT TIME ZONE 'Asia/Manila','YYYY')||'-'; maximum numeric;
+BEGIN
+ PERFORM pg_advisory_xact_lock(710603);
+ SELECT coalesce(max(substring(code FROM length(prefix)+1)::numeric),0) INTO maximum FROM
+ (SELECT "projectCode" code FROM project_leads.projects UNION ALL SELECT "projectCode" FROM project_leads.handovers) x
+ WHERE starts_with(code,prefix) AND substring(code FROM length(prefix)+1)~'^[0-9]+$';
+ IF maximum>=999999999 THEN RAISE EXCEPTION 'Project numbering exhausted' USING ERRCODE='PT409'; END IF;
+ RETURN prefix||lpad((maximum+1)::text,greatest(3,length((maximum+1)::text)),'0');
+END $pl$;
+REVOKE ALL ON FUNCTION project_leads.handover_procurement_source(uuid),project_leads.handover_lock_procurement_inputs(uuid),project_leads.handover_verified_artifacts(uuid,jsonb),project_leads.handover_current_procurement(uuid),project_leads.handover_record_procurement(uuid,uuid,integer,boolean,text,jsonb),project_leads.handover_next_project_code(timestamptz) FROM PUBLIC,anon,authenticated,service_role;
+
 CREATE FUNCTION project_leads.read_handover_preparation(w uuid,k uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $pl$
 DECLARE c jsonb:=project_leads.signed_context(w); l jsonb; h project_leads.handovers%ROWTYPE;
  commercial boolean:=(c->'actor'->>'commercial')::boolean; locked boolean; editable boolean;
  checklist jsonb; quotes jsonb; orders jsonb; managers jsonb; blockers text[]:=ARRAY[]::text[];
- project jsonb; manager_name text; manager_valid boolean; currencies jsonb; attachments jsonb;
+ project jsonb; manager_name text; manager_valid boolean; currencies jsonb; attachments jsonb; generation jsonb; procurement_state jsonb; visible_files jsonb;
 BEGIN
  l:=project_leads.read_lead_overview(w,k)->'lead';
  SELECT * INTO h FROM project_leads.handovers WHERE "leadId"=k AND "archivedAt" IS NULL;
@@ -144,6 +271,11 @@ BEGIN
  editable:=commercial AND l->'stage'->>'key'='po_received' AND NOT locked;
  SELECT name INTO manager_name FROM project_leads.users WHERE id=h."projectManagerId" AND status='ACTIVE' AND "archivedAt" IS NULL;
  manager_valid:=FOUND;
+ generation:=project_leads.handover_current_procurement(k);
+ procurement_state:=project_leads.handover_procurement_projection(k,commercial);
+ SELECT coalesce(jsonb_agg(jsonb_build_object('format',value->'format','filename',value->'filename','checksum',value->'checksum') ORDER BY value->>'format'),'[]'::jsonb) INTO visible_files
+ FROM jsonb_array_elements(coalesce(generation->'files','[]'::jsonb)) WHERE value->>'variant'=CASE WHEN commercial THEN 'commercial' ELSE 'public' END;
+ procurement_state:=procurement_state||jsonb_build_object('generation',CASE WHEN generation IS NULL THEN NULL ELSE jsonb_build_object('generatedAt',generation->'generatedAt','documents',visible_files) END);
  SELECT coalesce(jsonb_agg(jsonb_build_object('id',q.id,'reference',q."quoteNo"||'-R'||q.revision,'currencyCode',q."currencyCode",'grandTotal',q."grandTotal"::text) ORDER BY q."createdAt" DESC,q.id),'[]'::jsonb) INTO quotes
  FROM project_leads.quotes q WHERE q."leadId"=k AND q.status='ACCEPTED' AND q."archivedAt" IS NULL;
  SELECT coalesce(jsonb_agg(jsonb_build_object('id',o.id,'poNo',o."poNo",'verifiedAt',o."verifiedAt",'quoteId',o."quoteId",'version',o.version,'poDate',o."poDate",'amount',o.amount::text,'currencyCode',o."currencyCode",'varianceVsQuote',o."varianceVsQuote"::text,'note',o.note,
@@ -152,9 +284,9 @@ BEGIN
  'documentAssociated',EXISTS(SELECT 1 FROM project_leads.attachments a JOIN project_leads.stored_files f ON f.id=a."fileId" WHERE a."ownerType"='library_lead' AND a."ownerId"=k AND f.id=o."receivedFileId" AND a."archivedAt" IS NULL AND f."archivedAt" IS NULL AND f.status='READY' AND f."scannedAt" IS NOT NULL AND f."mimeType" IN ('application/pdf','image/png','image/jpeg'))) ORDER BY o."createdAt",o.id),'[]'::jsonb) INTO orders
  FROM project_leads.purchase_orders o WHERE o."leadId"=k AND o."archivedAt" IS NULL;
  SELECT coalesce(jsonb_agg(jsonb_build_object('id',d.id,'key',d.key,'label',d.label,'required',d."isRequired",'autoCheckRule',d."autoCheckRule",
- 'complete',coalesce(i."isComplete",false) AND (d."autoCheckRule" IS NULL OR locked),
- 'completedAt',CASE WHEN i."isComplete" AND (d."autoCheckRule" IS NULL OR locked) THEN i."completedAt" END,
- 'completedByName',CASE WHEN i."isComplete" AND (d."autoCheckRule" IS NULL OR locked) THEN u.name END,'notes',i.notes) ORDER BY d."sortOrder",d.id),'[]'::jsonb) INTO checklist
+ 'complete',coalesce(i."isComplete",false) AND (d."autoCheckRule" IS NULL OR (d."autoCheckRule"='procurement_list_generated' AND generation IS NOT NULL)),
+ 'completedAt',CASE WHEN i."isComplete" AND (d."autoCheckRule" IS NULL OR (d."autoCheckRule"='procurement_list_generated' AND generation IS NOT NULL)) THEN i."completedAt" END,
+ 'completedByName',CASE WHEN i."isComplete" AND (d."autoCheckRule" IS NULL OR (d."autoCheckRule"='procurement_list_generated' AND generation IS NOT NULL)) THEN u.name END,'notes',i.notes) ORDER BY d."sortOrder",d.id),'[]'::jsonb) INTO checklist
  FROM project_leads.checklist_item_defs d LEFT JOIN project_leads.handover_checklist_items i ON i."definitionId"=d.id AND i."handoverId"=h.id AND i."archivedAt" IS NULL
  LEFT JOIN project_leads.users u ON u.id=i."completedById" WHERE d."isActive" AND d."archivedAt" IS NULL;
  SELECT coalesce(jsonb_agg(jsonb_build_object('id',u.id,'name',u.name) ORDER BY u.name,u.id),'[]'::jsonb) INTO managers FROM project_leads.users u WHERE commercial AND u.status='ACTIVE' AND u."archivedAt" IS NULL;
@@ -174,11 +306,13 @@ BEGIN
   IF NOT manager_valid THEN blockers:=array_append(blockers,'Assign an active project manager.'); END IF;
   IF jsonb_array_length(checklist)=0 THEN blockers:=array_append(blockers,'Handover checklist definitions are unavailable.'); END IF;
   blockers:=blockers||ARRAY(SELECT value->>'label' FROM jsonb_array_elements(checklist) WHERE value->>'required'='true' AND value->>'complete'='false');
-  blockers:=array_append(blockers,'Verified procurement generation and final conversion remain unavailable.');
+  IF generation IS NULL THEN blockers:=array_append(blockers,'Generate current verified procurement documents.'); END IF;
+  IF (SELECT count(*) FROM project_leads.checklist_item_defs WHERE "isActive" AND "archivedAt" IS NULL AND key IN ('scope_boq_approved','po_checked','documents_transferred','procurement_list_issued','kickoff_scheduled','client_informed'))<>6 THEN blockers:=array_append(blockers,'Original six checklist definitions are unavailable.'); END IF;
+  IF jsonb_array_length(orders)=1 AND (nullif(btrim(orders->0->>'poNo'),'') IS NULL OR orders->0->>'poDate' IS NULL) THEN blockers:=array_append(blockers,'Enter purchase order number and date.'); END IF;
  END IF;
  RETURN c||jsonb_build_object('contract','project-leads-handover-v1','lead',l,'editable',editable,'locked',locked,
  'handover',CASE WHEN h.id IS NULL THEN NULL ELSE jsonb_build_object('id',h.id,'version',h.version,'managerId',h."projectManagerId",'managerName',manager_name,'completedAt',h."completedAt",'projectCode',h."projectCode") END,
- 'quotes',quotes,'orders',orders,'checklist',checklist,'managers',managers,'project',project,'currencies',currencies,'attachments',attachments,'procurement',project_leads.handover_procurement_projection(k,commercial),'canReopen',locked AND project IS NOT NULL AND c->'actor'->>'role'='admin','blockers',to_jsonb(blockers));
+ 'quotes',quotes,'orders',orders,'checklist',checklist,'managers',managers,'project',project,'currencies',currencies,'attachments',attachments,'procurement',procurement_state,'canComplete',editable AND cardinality(blockers)=0,'canReopen',locked AND project IS NOT NULL AND c->'actor'->>'role'='admin','blockers',to_jsonb(blockers));
 END $pl$;
 
 CREATE FUNCTION project_leads.write_handover_preparation(w uuid,k uuid,expected integer,op text,fields jsonb) RETURNS jsonb
@@ -186,9 +320,9 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $pl$
 DECLARE c jsonb:=project_leads.require_lead_write(w); actor uuid:=(c->'actor'->>'id')::uuid;
  l project_leads.leads%ROWTYPE; h project_leads.handovers%ROWTYPE; d project_leads.checklist_item_defs%ROWTYPE;
  p project_leads.purchase_orders%ROWTYPE; q project_leads.quotes%ROWTYPE; project_row project_leads.projects%ROWTYPE; target_stage uuid;
- manager_id uuid; complete boolean; item_notes text; stamp timestamptz:=clock_timestamp(); po_id uuid; file_id uuid; po_number text; po_date date; po_amount numeric; po_currency text; variance numeric; po_note text; quote_changed boolean; reopen_reason text;
+ manager_id uuid; complete boolean; item_notes text; stamp timestamptz:=clock_timestamp(); po_id uuid; file_id uuid; po_number text; po_date date; po_amount numeric; po_currency text; variance numeric; po_note text; quote_changed boolean; reopen_reason text; readiness jsonb; evidence jsonb; source jsonb; code text; documents jsonb; completed_items jsonb; was_existing boolean;
 BEGIN
- IF op IS NULL OR op NOT IN ('manager','checklist','order','reopen') OR jsonb_typeof(fields) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Invalid handover operation' USING ERRCODE='22023'; END IF;
+ IF op IS NULL OR op NOT IN ('manager','checklist','order','reopen','complete') OR jsonb_typeof(fields) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Invalid handover operation' USING ERRCODE='22023'; END IF;
  l:=project_leads.lock_lead(k,expected);
  IF op='reopen' THEN
   IF c->'actor'->>'role'<>'admin' THEN RAISE EXCEPTION 'Administrative reopening requires the existing Admin context.' USING ERRCODE='42501'; END IF;
@@ -212,6 +346,48 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM project_leads.stage_definitions WHERE id=l."stageId" AND key='po_received') THEN RAISE EXCEPTION 'Move the lead to PO received before preparing handover.' USING ERRCODE='PT409'; END IF;
  SELECT * INTO h FROM project_leads.handovers WHERE "leadId"=k FOR UPDATE;
  IF FOUND AND (h."archivedAt" IS NOT NULL OR h."completedAt" IS NOT NULL) THEN RAISE EXCEPTION 'Handover is archived or completed.' USING ERRCODE='PT409'; END IF;
+ IF op='complete' THEN
+  IF fields<>'{}'::jsonb THEN RAISE EXCEPTION 'Invalid completion request' USING ERRCODE='22023'; END IF;
+  IF h.id IS NULL THEN RAISE EXCEPTION 'Handover is not ready' USING ERRCODE='PT409'; END IF;
+  PERFORM project_leads.handover_lock_procurement_inputs(k);
+  PERFORM 1 FROM project_leads.users WHERE id=h."projectManagerId" AND status='ACTIVE' AND "archivedAt" IS NULL FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Assign an active project manager' USING ERRCODE='PT409'; END IF;
+  readiness:=project_leads.read_handover_preparation(w,k);
+  evidence:=project_leads.handover_current_procurement(k);
+  source:=project_leads.handover_procurement_source(k);
+  IF readiness->>'canComplete' IS DISTINCT FROM 'true' OR evidence IS NULL OR source IS NULL OR evidence->>'sourceHash' IS DISTINCT FROM source->>'sourceHash' THEN RAISE EXCEPTION 'Handover is not ready: %',readiness->'blockers' USING ERRCODE='PT409'; END IF;
+  SELECT * INTO p FROM project_leads.purchase_orders WHERE id=(source->>'poId')::uuid AND "leadId"=k AND "archivedAt" IS NULL;
+  SELECT * INTO q FROM project_leads.quotes WHERE id=(source->>'quoteId')::uuid AND "leadId"=k AND status='ACCEPTED' AND "archivedAt" IS NULL;
+  IF p.id IS NULL OR q.id IS NULL OR p."quoteId" IS DISTINCT FROM q.id THEN RAISE EXCEPTION 'Procurement source changed' USING ERRCODE='PT409'; END IF;
+  SELECT id INTO target_stage FROM project_leads.stage_definitions WHERE key='handed_over' AND "isActive" AND "archivedAt" IS NULL FOR SHARE;
+  IF target_stage IS NULL THEN RAISE EXCEPTION 'Handed over stage unavailable' USING ERRCODE='PT409'; END IF;
+  SELECT * INTO project_row FROM project_leads.projects WHERE "leadId"=k FOR UPDATE;
+  was_existing:=FOUND;
+  IF was_existing THEN
+   IF project_row."archivedAt" IS NOT NULL OR project_row."handoverId" IS DISTINCT FROM h.id OR project_row."projectCode" IS DISTINCT FROM h."projectCode" THEN RAISE EXCEPTION 'Existing project identity requires reconciliation' USING ERRCODE='PT409'; END IF;
+   code:=project_row."projectCode";
+   UPDATE project_leads.projects SET "purchaseOrderId"=p.id,"projectManagerId"=h."projectManagerId",version=version+1,"updatedById"=actor,"updatedAt"=stamp WHERE id=project_row.id RETURNING * INTO project_row;
+  ELSE
+   code:=project_leads.handover_next_project_code(stamp);
+   IF h."projectCode" IS NOT NULL AND h."projectCode"<>code THEN RAISE EXCEPTION 'Existing handover project code requires reconciliation' USING ERRCODE='PT409'; END IF;
+   INSERT INTO project_leads.projects(id,"projectCode","leadId","purchaseOrderId","handoverId","projectManagerId","createdById","updatedById","updatedAt")
+   VALUES(gen_random_uuid(),code,k,p.id,h.id,h."projectManagerId",actor,actor,stamp) RETURNING * INTO project_row;
+  END IF;
+  SELECT coalesce(jsonb_agg(jsonb_build_object('attachmentId',a.id,'fileId',f.id,'ownerType',a."ownerType",'checksum',f.checksum) ORDER BY a.id),'[]'::jsonb) INTO documents
+  FROM project_leads.attachments a JOIN project_leads.stored_files f ON f.id=a."fileId" WHERE a."archivedAt" IS NULL AND f."archivedAt" IS NULL AND f.status='READY' AND f."scannedAt" IS NOT NULL AND ((a."ownerType"='quote' AND a."ownerId"=q.id) OR (a."ownerType"='library_lead' AND a."ownerId"=k));
+  SELECT coalesce(jsonb_agg(jsonb_build_object('id',definition.id,'key',definition.key,'completedAt',i."completedAt",'completedById',i."completedById") ORDER BY definition."sortOrder",definition.id),'[]'::jsonb) INTO completed_items
+  FROM project_leads.handover_checklist_items i JOIN project_leads.checklist_item_defs definition ON definition.id=i."definitionId" WHERE i."handoverId"=h.id AND i."archivedAt" IS NULL AND i."isComplete" AND definition."isActive" AND definition."archivedAt" IS NULL;
+  UPDATE project_leads.handovers SET "projectCode"=code,"completedAt"=stamp,"completedById"=actor,version=version+1,"updatedAt"=stamp,"updatedById"=actor WHERE id=h.id;
+  UPDATE project_leads.leads SET "stageId"=target_stage,"projectManagerId"=h."projectManagerId",version=expected+1,"updatedAt"=stamp,"updatedById"=actor WHERE id=k;
+  INSERT INTO project_leads.stage_history(id,"leadId","fromStageId","toStageId","changedById",reason,"createdById","updatedById","updatedAt")
+  VALUES(gen_random_uuid(),k,l."stageId",target_stage,actor,'Hand over to execution',actor,actor,stamp);
+  PERFORM project_leads.client_audit(actor,'lead.stage.changed','lead',k,jsonb_build_object('from','po_received','to','handed_over','reason','Hand over to execution'));
+  PERFORM project_leads.client_audit(actor,'handover.completed','handover',h.id,jsonb_build_object('projectId',project_row.id,'projectCode',code,'leadId',k,'quoteId',q.id,'quoteRevision',q.revision,'quoteVersion',q.version,'poId',p.id,'poVersion',p.version,'poFileId',p."receivedFileId",'projectManagerId',h."projectManagerId",'procurement',jsonb_build_object('quoteId',q.id,'poId',p.id,'sourceHash',source->'sourceHash','generatedAt',evidence->'generatedAt','boq',source->'model'->'rows','documents',evidence->'files'),'documents',documents,'checklist',completed_items,'completedAt',stamp,'recompletion',was_existing));
+  INSERT INTO project_leads.notifications(id,"userId",type,"entityType","entityId",channel,payload,"createdById","updatedById","updatedAt")
+  SELECT gen_random_uuid(),u.id,'stage','lead',k,'in_app',jsonb_build_object('leadId',k,'projectId',project_row.id,'projectCode',code,'stage','handed_over','event','handover.completed'),actor,actor,stamp
+  FROM project_leads.users u WHERE u.status='ACTIVE' AND u."archivedAt" IS NULL AND (u.id=h."projectManagerId" OR EXISTS(SELECT 1 FROM project_leads.lead_assignees a WHERE a."leadId"=k AND a."userId"=u.id AND a."archivedAt" IS NULL));
+  RETURN project_leads.read_handover_preparation(w,k);
+ END IF;
  IF h.id IS NULL THEN
   INSERT INTO project_leads.handovers(id,"leadId","createdById","updatedById","updatedAt") VALUES(gen_random_uuid(),k,actor,actor,stamp) RETURNING * INTO h;
  END IF;

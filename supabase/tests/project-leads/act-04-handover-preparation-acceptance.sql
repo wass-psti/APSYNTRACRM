@@ -7,6 +7,11 @@ INSERT INTO project_leads.checklist_item_defs(id,key,label,"sortOrder","autoChec
  ('a0400000-0000-4000-8000-000000000003','procurement_list_issued','Procurement list issued',2,'procurement_list_generated',now()),
  ('a0400000-0000-4000-8000-000000000004','po_checked','PO checked against the quote',3,NULL,now()) ON CONFLICT(key) DO NOTHING;
 
+-- Complete original six-item fixture without overriding custom definitions.
+INSERT INTO project_leads.checklist_item_defs(id,key,label,"sortOrder","updatedAt") VALUES
+ (gen_random_uuid(),'documents_transferred','Documents transferred',30,now()),
+ (gen_random_uuid(),'kickoff_scheduled','Kick-off scheduled',50,now()),
+ (gen_random_uuid(),'client_informed','Client informed',60,now()) ON CONFLICT(key) DO NOTHING;
 -- Relational test fixtures only: "scanned" here is synthetic metadata, not a scan attestation.
 INSERT INTO project_leads.currencies(id,code,name,"updatedAt") VALUES(gen_random_uuid(),'PHP','Philippine peso',now()),(gen_random_uuid(),'USD','US dollar',now()),(gen_random_uuid(),'EUR','Euro',now()) ON CONFLICT(code) DO NOTHING;
 INSERT INTO project_leads.quotes(id,"leadId","quoteNo",status,"currencyCode","markupPctSnapshot","fxSnapshot","taxRuleSnapshot","taxRateSnapshot","grandTotal","sentAt","updatedAt") VALUES
@@ -115,28 +120,91 @@ BEGIN
  IF project_leads.handover_procurement_model(k)->'preview'->>'budgetTotal' IS DISTINCT FROM '120.00' THEN RAISE EXCEPTION 'Restored procurement mismatch'; END IF;
 END $pl$;
 
--- A synthetic already-completed project exercises the original reopen contract;
--- no actual project conversion or production mutation is claimed.
+-- The following is actual transaction acceptance with synthetic relational
+-- scan metadata ONLY; it does not claim that any fixture bytes were scanned.
 INSERT INTO project_leads.stage_definitions(id,key,label,"sortOrder","updatedAt") VALUES(gen_random_uuid(),'handed_over','Handed over',31,now()) ON CONFLICT(key) DO NOTHING;
-UPDATE project_leads.leads SET "stageId"=(SELECT id FROM project_leads.stage_definitions WHERE key='handed_over') WHERE id='a0400000-0000-4000-8000-000000000001';
-UPDATE project_leads.handovers SET "projectCode"='PRJ-DISPOSABLE-ACT04',"completedAt"=now(),"completedById"='20000000-0000-4000-8000-000000000001' WHERE "leadId"='a0400000-0000-4000-8000-000000000001';
-INSERT INTO project_leads.projects(id,"projectCode","leadId","purchaseOrderId","handoverId","projectManagerId","updatedAt")
-SELECT 'a0400000-0000-4000-8000-000000000015',h."projectCode",h."leadId",p.id,h.id,h."projectManagerId",now() FROM project_leads.handovers h JOIN project_leads.purchase_orders p ON p."leadId"=h."leadId" WHERE h."leadId"='a0400000-0000-4000-8000-000000000001';
+INSERT INTO project_leads.lead_assignees(id,"leadId","userId","updatedAt") VALUES(gen_random_uuid(),'a0400000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002',now()) ON CONFLICT("leadId","userId") DO NOTHING;
 SET LOCAL ROLE authenticated;
 SELECT set_config('fixture.uid','30000000-0000-4000-8000-000000000001',true);
 DO $pl$
-DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; k uuid:='a0400000-0000-4000-8000-000000000001'; p jsonb;
+DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; k uuid:='a0400000-0000-4000-8000-000000000001'; p jsonb; item jsonb;
 BEGIN
  p:=public.project_leads_handover_v1(w,k);
- IF p->>'canReopen'<>'true' OR p->>'locked'<>'true' THEN RAISE EXCEPTION 'Admin reopen not available'; END IF;
- BEGIN PERFORM public.project_leads_handover_write_v1(w,k,6,'reopen','{"reason":"stale"}'); RAISE EXCEPTION 'Stale reopening accepted'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
- p:=public.project_leads_handover_write_v1(w,k,7,'reopen','{"reason":"Disposable reopen"}');
- IF p->'lead'->>'version'<>'8' OR p->'lead'->'stage'->>'key'<>'po_received' OR p->'project'->>'id'<>'a0400000-0000-4000-8000-000000000015' OR p->'project'->>'code'<>'PRJ-DISPOSABLE-ACT04' OR p->'handover'->>'completedAt' IS NOT NULL OR p->>'locked'<>'false' THEN RAISE EXCEPTION 'Reopen identity or state mismatch'; END IF;
+ FOR item IN SELECT value FROM jsonb_array_elements(p->'checklist') WHERE value->>'complete'='false' AND value->>'autoCheckRule' IS NULL LOOP
+  p:=public.project_leads_handover_write_v1(w,k,(p->'lead'->>'version')::integer,'checklist',jsonb_build_object('definitionId',item->'id','complete',true));
+ END LOOP;
+ IF jsonb_array_length(p->'checklist')<>6 OR p->>'canComplete'<>'false' THEN RAISE EXCEPTION 'Five manual checklist items should not bypass official evidence'; END IF;
+ BEGIN PERFORM public.project_leads_handover_write_v1(w,k,(p->'lead'->>'version')::integer,'complete','{}'); RAISE EXCEPTION 'Missing evidence conversion accepted'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+ BEGIN PERFORM project_leads.handover_record_procurement(w,k,(p->'lead'->>'version')::integer,true,'forged','[]'); RAISE EXCEPTION 'Public evidence registration accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $pl$;
 RESET ROLE;
-DO $pl$ BEGIN
- IF (SELECT count(*) FROM project_leads.notifications WHERE "entityId"='a0400000-0000-4000-8000-000000000001' AND payload->>'event'='handover.reopened')<>1 OR (SELECT count(*) FROM project_leads.audit_logs WHERE action='handover.reopened' AND diff->>'projectCode'='PRJ-DISPOSABLE-ACT04')<>1 THEN RAISE EXCEPTION 'Reopen notice or audit missing'; END IF;
+DO $pl$
+DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; k uuid:='a0400000-0000-4000-8000-000000000001'; source jsonb; files jsonb:='[]'; hid uuid; fid uuid; variant text; format text; checksum text; v integer; first_file uuid;
+BEGIN
+ source:=project_leads.handover_procurement_source(k);
+ IF source IS NULL THEN RAISE EXCEPTION 'Approved source unavailable'; END IF;
+ hid:=(source->>'handoverId')::uuid;
+ SELECT version INTO v FROM project_leads.leads WHERE id=k;
+ FOREACH variant IN ARRAY ARRAY['public','commercial'] LOOP
+  FOREACH format IN ARRAY ARRAY['pdf','xlsx'] LOOP
+   fid:=gen_random_uuid();checksum:=encode(sha256(convert_to(variant||format,'UTF8')),'hex');
+   IF first_file IS NULL THEN first_file:=fid; END IF;
+   INSERT INTO project_leads.stored_files(id,"storageKey","originalName","mimeType","sizeBytes",checksum,status,"scannedAt","updatedAt")
+   VALUES(fid,'procurement/'||hid::text||'/'||fid::text||'.'||format,variant||'-procurement.'||format,CASE WHEN format='pdf' THEN 'application/pdf' ELSE 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' END,100,checksum,'READY',now(),now());
+   INSERT INTO project_leads.attachments(id,"ownerType","ownerId","fileId","updatedAt") VALUES(gen_random_uuid(),'procurement_'||variant,hid,fid,now());
+   files:=files||jsonb_build_array(jsonb_build_object('fileId',fid,'variant',variant,'format',format,'checksum',checksum));
+  END LOOP;
+ END LOOP;
+ BEGIN PERFORM project_leads.handover_record_procurement(w,k,v,false,source->>'sourceHash',files); RAISE EXCEPTION 'Supplier confirmation bypass'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM project_leads.handover_record_procurement(w,k,v,true,repeat('0',64),files); RAISE EXCEPTION 'Stale source accepted'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+ BEGIN PERFORM project_leads.handover_record_procurement(w,k,v,true,source->>'sourceHash',files-0); RAISE EXCEPTION 'Incomplete artifact set accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ UPDATE project_leads.stored_files SET "scannedAt"=NULL WHERE id=first_file;
+ BEGIN PERFORM project_leads.handover_record_procurement(w,k,v,true,source->>'sourceHash',files); RAISE EXCEPTION 'Unscanned artifact accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ UPDATE project_leads.stored_files SET "scannedAt"=now() WHERE id=first_file;
+ PERFORM project_leads.handover_record_procurement(w,k,v,true,source->>'sourceHash',files);
+ IF project_leads.handover_current_procurement(k) IS NULL THEN RAISE EXCEPTION 'Generation receipt not current'; END IF;
+ BEGIN PERFORM project_leads.handover_record_procurement(w,k,v+1,true,source->>'sourceHash',files); RAISE EXCEPTION 'Duplicate generation accepted'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+ UPDATE project_leads.boq_lines SET version=version+1 WHERE "leadId"=k;
+ IF project_leads.handover_current_procurement(k) IS NOT NULL THEN RAISE EXCEPTION 'Changed BOQ revision retained stale evidence'; END IF;
+ UPDATE project_leads.boq_lines SET version=version-1 WHERE "leadId"=k;
+ IF project_leads.handover_current_procurement(k) IS NULL THEN RAISE EXCEPTION 'Restored fixture source mismatch'; END IF;
 END $pl$;
-
+SET LOCAL ROLE authenticated;
+SELECT set_config('fixture.uid','30000000-0000-4000-8000-000000000004',true);
+DO $pl$
+DECLARE p jsonb;
+BEGIN
+ p:=public.project_leads_handover_v1('00000000-0000-4000-8000-000000000001','a0400000-0000-4000-8000-000000000001');
+ IF p->>'canComplete'<>'false' OR jsonb_array_length(p->'procurement'->'generation'->'documents')<>2 OR EXISTS(SELECT 1 FROM jsonb_array_elements(p->'procurement'->'generation'->'documents') WHERE value->>'filename' NOT LIKE 'public-%') THEN RAISE EXCEPTION 'Public artifact projection mismatch'; END IF;
+END $pl$;
+SELECT set_config('fixture.uid','30000000-0000-4000-8000-000000000001',true);
+DO $pl$
+DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; k uuid:='a0400000-0000-4000-8000-000000000001'; p jsonb; v integer; pid text; code text;
+BEGIN
+ p:=public.project_leads_handover_v1(w,k);v:=(p->'lead'->>'version')::integer;
+ IF p->>'canComplete'<>'true' OR jsonb_array_length(p->'checklist')<>6 OR EXISTS(SELECT 1 FROM jsonb_array_elements(p->'checklist') WHERE value->>'complete'<>'true') THEN RAISE EXCEPTION 'Complete checklist and current evidence not recognized: %',p->'blockers'; END IF;
+ BEGIN PERFORM public.project_leads_handover_write_v1(w,k,v-1,'complete','{}'); RAISE EXCEPTION 'Stale conversion accepted'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+ p:=public.project_leads_handover_write_v1(w,k,v,'complete','{}');pid:=p->'project'->>'id';code:=p->'project'->>'code';
+ IF p->>'locked'<>'true' OR p->>'canReopen'<>'true' OR p->'lead'->'stage'->>'key'<>'handed_over' OR pid IS NULL OR code!~'^PRJ-[0-9]{4}-[0-9]{3,9}$' OR (p->'lead'->>'version')::integer<>v+1 THEN RAISE EXCEPTION 'Atomic conversion mismatch'; END IF;
+ BEGIN PERFORM public.project_leads_handover_write_v1(w,k,v+1,'complete','{}'); RAISE EXCEPTION 'Duplicate conversion accepted'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+ PERFORM set_config('fixture.uid','30000000-0000-4000-8000-000000000002',true);
+ BEGIN PERFORM public.project_leads_handover_write_v1(w,k,v+1,'reopen','{"reason":"seller"}'); RAISE EXCEPTION 'Seller reopened completed handover'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('fixture.uid','30000000-0000-4000-8000-000000000001',true);
+ p:=public.project_leads_handover_write_v1(w,k,v+1,'reopen','{"reason":"Disposable reopen"}');
+ IF p->'project'->>'id'<>pid OR p->'project'->>'code'<>code OR p->'lead'->'stage'->>'key'<>'po_received' OR p->>'canComplete'<>'true' THEN RAISE EXCEPTION 'Reopening identity mismatch'; END IF;
+ p:=public.project_leads_handover_write_v1(w,k,v+2,'complete','{}');
+ IF p->'project'->>'id'<>pid OR p->'project'->>'code'<>code OR p->'lead'->'stage'->>'key'<>'handed_over' THEN RAISE EXCEPTION 'Recompletion identity mismatch'; END IF;
+END $pl$;
+RESET ROLE;
+DO $pl$
+DECLARE k uuid:='a0400000-0000-4000-8000-000000000001';
+BEGIN
+ IF (SELECT count(*) FROM project_leads.projects WHERE "leadId"=k)<>1 OR (SELECT count(*) FROM project_leads.stage_history WHERE "leadId"=k)<>3
+ OR (SELECT count(*) FROM project_leads.notifications WHERE "entityId"=k AND payload->>'event'='handover.completed')<>4
+ OR (SELECT count(*) FROM project_leads.notifications WHERE "entityId"=k AND payload->>'event'='handover.reopened')<>1
+ OR (SELECT count(*) FROM project_leads.audit_logs WHERE action='handover.completed' AND diff->>'leadId'=k::text)<>2
+ OR has_function_privilege('authenticated','project_leads.handover_record_procurement(uuid,uuid,integer,boolean,text,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'Project, notification, audit, or evidence grant mismatch'; END IF;
+END $pl$;
 ROLLBACK;
 SELECT 'PROJECT_LEADS_ACT04_HANDOVER_PREPARATION_PASS';
+SELECT 'PROJECT_LEADS_ACT04_ATOMIC_CONVERSION_RELATIONAL_PASS';
