@@ -382,6 +382,7 @@ export function createNotificationSources({
           items: status === "success" ? value.items : [],
           unreadCount: status === "success" ? value.unreadCount : 0,
           pendingCount: status === "success" ? value.pendingCount : 0,
+          countsPartial: status === "success" && value.countsPartial === true,
           reason: status === "skipped" ? String(value.reason || "Not available in this workspace.") : "",
         };
       } catch (error) {
