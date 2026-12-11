@@ -43,7 +43,7 @@ Acceptance:
 
 ## M3 — Six document editors
 
-Extend the browser acceptance matrix for Electronic SI, Packing List, Delivery Receipt, Payment AR, Quotation and PO to Suppliers. For each editor, verify a non-empty line UUID remains stable across a React refresh and unsaved line description remains attached to that UUID.
+Extend the browser acceptance matrix for Electronic SI, Packing List, Delivery Receipt, Payment AR, Quotation and Purchase Order. For each editor, verify a non-empty line UUID remains stable across a React refresh and unsaved line description remains attached to that UUID.
 
 Retain the existing reorder/insert/remove identity regression and revision remount checks.
 

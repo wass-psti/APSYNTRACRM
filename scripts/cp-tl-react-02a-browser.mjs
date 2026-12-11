@@ -434,7 +434,7 @@ try {
       viewportWidth: window.innerWidth,
       documentWidth: document.documentElement.scrollWidth,
       analyticsColumns: getComputedStyle(root.querySelector(".tl-analytics-kpis"))
-        .gridTemplateColumns.trim().split(/\\s+/).length,
+        .gridTemplateColumns.trim().split(/\s+/).length,
       activityWidth: activity.clientWidth,
       activityScrollWidth: activity.scrollWidth,
       analyticsWidth: analytics.clientWidth,
@@ -778,7 +778,7 @@ try {
       if (!element) throw new Error("Missing visual acceptance element: " + selector);
       return element;
     };
-    const channels = value => (value.match(/[\\d.]+/g) || []).slice(0, 3).map(Number);
+    const channels = value => (value.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
     const luminance = value => {
       const [red, green, blue] = channels(value).map(channel => {
         const normalized = channel / 255;
