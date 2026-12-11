@@ -1,7 +1,7 @@
 /** Signed TradeLink Draft operations using the existing DomainClient.
  * No local persistence, fabricated records, second login, or write bypass.
  */
-import {isQuotationApprovalStage,quotationApprovalAssignment,quotationApprovalStageLabel,validQuotationApprovalProjection,validQuotationConfiguration,withoutQuotationManualApprovers} from './tradelink/quotation-approval-projection.js';
+import {isQuotationApprovalStage,quotationApprovalAssignment,quotationApprovalStageLabel,validQuotationApprovalProjection,validQuotationConfiguration,withoutQuotationManualApprovers,quotationDecisionAvailable} from './tradelink/quotation-approval-projection.js';
 import {proposedQuotationApprovalRoute} from './tradelink/quotation-approval-routing.js';
 import {ApiError} from './session.js';
 import {USE_TIME_NOW_BUTTON_MARKUP} from './tradelink/use-time-now-button-markup.js?v=cp-tl-use-time-ui-01-20261210';
@@ -532,6 +532,7 @@ export class TradeLinkDraftWorkspace{
    automaticNumberingEnabled:this.automaticNumberingEnabled});
  }
  async quotationConfiguration(documentId=null){return this.client.quotationConfiguration(documentId);}
+ async quotationDecide(input={}){return this.client.quotationDecide(input);}
  async analyticsSummary(period={}){
   return this.client.analyticsSummary(period);
  }
@@ -617,8 +618,10 @@ export class TradeLinkDraftWorkspace{
  async save({documentId,expectedRevision=0,draft,initialState='for-approval',reviseApproved=false,approvalFreePreview=false,singleApprovalPreview=false,automaticQuotationApproval=false}={}){
   if(!TL03_DOMAIN_WRITES_ENABLED)disabled();
   const operation=expectedRevision===0?'create':reviseApproved?'revise-approved':'update';
-  const payload=validateTradeLinkDraftEnvelope(automaticQuotationApproval?withoutQuotationManualApprovers(draft):applyQuotationApprovalHierarchy(draft,{approvalFreePreview,singleApprovalPreview}),
-   {allowUnassignedNumber:operation==='create'&&this.automaticNumberingEnabled});
+  const payload=automaticQuotationApproval?
+   validateTradeLinkDraftEnvelope(withoutQuotationManualApprovers(draft),{allowUnassignedNumber:operation==='create'&&this.automaticNumberingEnabled}):
+   validateTradeLinkDraftEnvelope(applyQuotationApprovalHierarchy(draft,{approvalFreePreview,singleApprovalPreview}),
+    {allowUnassignedNumber:operation==='create'&&this.automaticNumberingEnabled});
   const id=documentId||globalThis.crypto?.randomUUID?.();
   return this.client.commit({documentId:id,expectedRevision,operation,
    draft:payload,initialState});
@@ -915,13 +918,20 @@ export function quotationReviewControlEligibility({
 }
 /** Quotation has a fixed primary Sales Supervisor and an editable existing
  * management reviewer assignment. Each reviewer records an independent server event. */
+function quotationDecisionControls(row,blocked=false){
+ if(!quotationDecisionAvailable(row))return '';
+ const attrs=' data-id="'+escape(row.documentId)+'"'+(blocked?' disabled aria-disabled="true"':'');
+ return '<div class="tl-draft-actions"><button type="button" class="secondary" data-action="tradelink-quotation-request-revision"'+attrs+'>Request revision</button> '+
+  '<button type="button" class="secondary" data-action="tradelink-quotation-reject"'+attrs+'>Reject quotation</button></div>';
+}
 function renderQuotationVerification(fieldValue,data,creatorName='',reviewContext={}){
  const saved=reviewContext.reviewRow,plan=saved?.quotationApproval;
  if(plan&&validQuotationApprovalProjection(plan,saved.approvalPolicy,saved.revision)){
   return '<section id="tl-section-approval" class="tl-reference-approval" aria-label="Quotation approval workflow"><h4>Verification &amp; Approval Workflow</h4>'+referenceCreator(creatorName,true)+
    '<p role="status">'+escape(plan.assignments.filter(a=>a.recordedAt).length)+' of '+escape(plan.assignments.length)+' required approvals recorded.</p>'+
    (plan.assignments.length?plan.assignments.map(a=>'<div class="tl-reference-approval-stage"><h5>'+escape(quotationApprovalStageLabel(a.stage))+'</h5><strong>'+escape(a.assignedName)+'</strong>'+referenceAssignedPdfStage(a.stage,a.assignedName,quotationApprovalStageLabel(a.stage),a.stage,{...reviewContext,reviewedAt:a.recordedAt})+'</div>').join(''):'<p>Approval exempt for this saved revision.</p>')+
-   (plan.decision?'<p role="status">'+escape(plan.decision.action==='reject'?'Rejected':'Revision requested')+': '+escape(plan.decision.reason)+'</p>':'')+'</section>';
+   (plan.decision?'<p role="status">'+escape(plan.decision.action==='reject'?'Rejected':'Revision requested')+': '+escape(plan.decision.reason)+'</p>':'')+
+   quotationDecisionControls(saved,reviewContext.reviewBlocked)+'</section>';
  }
  if(reviewContext.automaticQuotationApproval&&(!reviewContext.documentSaved||['draft','revision-required'].includes(reviewContext.workflowState)))
   return '<section id="tl-section-approval" class="tl-reference-approval" aria-label="Quotation approval workflow"><h4>Verification &amp; Approval Workflow</h4>'+referenceCreator(creatorName,reviewContext.documentSaved)+'<p>Required approvers are assigned automatically by the server when this revision is submitted.</p></section>';
@@ -2136,6 +2146,7 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
           'data-id="'+escape(row.documentId)+'" data-stage="'+escape(stage)+'"'+
           (view.busy?' disabled':'')));
         }
+        if(canReview&&quotationDecisionAvailable(row))actions.push(quotationDecisionControls(row,view.busy));
         return actions.join(' ');
        })()+
 
@@ -2321,7 +2332,7 @@ function renderTradeLinkRevisionHistory(revisions,{
       '<button type="button" class="secondary" data-action="tradelink-document-revision-print"'+
        ' data-id="'+escape(documentId)+'" data-revision="'+escape(row.revision)+'"'+
        (busy?' disabled':'')+'>Print PDF</button>':'')+
-    '</div>'+warning+'</li>';
+    '</div>'+(row.quotationApproval?'<p class="tl-revision-history-warning">'+escape(row.quotationApproval.assignments.filter(a=>a.recordedAt).length)+' of '+escape(row.quotationApproval.assignments.length)+' approvals recorded'+(row.quotationApproval.decision?' · '+escape(row.quotationApproval.decision.action==='reject'?'Rejected':'Revision requested'):'')+'</p>':'')+warning+'</li>';
   }).join('')+'</ol></section>';
 }
 export function renderTradeLinkChequeClearance(record,status,busy=false){

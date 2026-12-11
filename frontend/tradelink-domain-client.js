@@ -314,6 +314,15 @@ export function tradeLinkQuotationReceiptMatchesBundle(receipt,bundle){
  const frozen=p=>({...p,assignments:p.assignments.map(a=>({...a,latestValidation:null}))});
  return sameTradeLinkJsonValue(frozen(plan),frozen(selected.quotationApproval));
 }
+export function normalizeTradeLinkQuotationDecisionReceipt(value,{documentId,expectedRevision,stage,action,reason}={}){
+ const target=action==='reject'?'rejected':'revision-required';
+ if(!validUuid(documentId)||!Number.isSafeInteger(expectedRevision)||expectedRevision<1||!isQuotationApprovalStage(stage)||
+  !['reject','request-revision'].includes(action)||typeof reason!=='string'||reason.trim().length<3||reason.length>1500||/[\x00-\x1f\x7f]/.test(reason)||
+  !value||value.documentId!==documentId||!validUuid(value.boardItemId)||value.revision!==expectedRevision||value.stage!==stage||
+  value.action!==action||value.reason!==reason.trim()||value.state!==target||typeof value.idempotent!=='boolean'||
+  typeof value.recordedAt!=='string'||!Number.isFinite(Date.parse(value.recordedAt)))deny('Signed quotation decision receipt mismatch.',409);
+ return value;
+}
 export function normalizeTradeLinkSubmitReceipt(value,documentId,documentType,expectedRevision,fromState='draft'){
  const planned=documentType==='quotation'&&validQuotationApprovalProjection(value?.quotationApproval,value?.approvalPolicy,value?.revision);
  const target=planned?(value.quotationApproval.complete?'approved':'for-approval'):documentType==='packing'?'completed':'submitted';
@@ -822,6 +831,14 @@ export class TradeLinkDomainClient{
       typeof stage.recordedAt!=='string'||!Number.isFinite(Date.parse(stage.recordedAt))))
    deny('Signed PDF stage list mismatch.',409);
   return result;
+ }
+ async quotationDecide({documentId,expectedRevision,stage,action,reason}={}){
+  if(!validUuid(documentId)||!Number.isSafeInteger(expectedRevision)||expectedRevision<1||!isQuotationApprovalStage(stage)||
+   !['reject','request-revision'].includes(action)||typeof reason!=='string'||reason.trim().length<3||reason.length>1500||/[\x00-\x1f\x7f]/.test(reason))deny('Invalid quotation decision.',400);
+  const session=await this.reviewerSession();
+  const result=await this.api.rpc('tl03_quotation_decide',{p_board_id:TRADELINK_BOARD_ID,p_document_id:documentId,
+   p_expected_revision:expectedRevision,p_action:action,p_reason:reason.trim()});
+  return {...normalizeTradeLinkQuotationDecisionReceipt(result,{documentId,expectedRevision,stage,action,reason}),actorId:session.actorId,workspaceId:session.workspaceId};
  }
  async quotationConfiguration(documentId=null){
   if(documentId!==null&&!validUuid(documentId))deny('Invalid quotation configuration document.',400);

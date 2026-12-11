@@ -47,6 +47,12 @@ export function validQuotationApprovalProjection(plan,policy,revision){
  }
  return true;
 }
+export function quotationDecisionAvailable(row,actorId=null){
+ if(!row||row.workflowState!=='for-approval'||row.archived||row.deleted||
+  !validQuotationApprovalProjection(row.quotationApproval,row.approvalPolicy,row.revision)||row.quotationApproval.complete||row.quotationApproval.decision)return false;
+ const assignment=quotationApprovalAssignment(row.quotationApproval,row.assignedStage);
+ return !!assignment&&(actorId===null||assignment.actorId===actorId);
+}
 export function withoutQuotationManualApprovers(draft){
  if(draft?.documentType!=='quotation')return draft;
  const {verifiedBy,verifiedByEmail,approvedBy,approvedByEmail,...content}=draft;
