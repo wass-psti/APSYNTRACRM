@@ -3348,6 +3348,13 @@
       "sha256": "1094737550c2eff87f0f4668de6d51f8456f6a8dd8e38650ec6b4a92f488ac4f"
     },
     {
+      "version": "20261211083040",
+      "name": "cp_tl_quotation_approval_01e_atomic",
+      "file": "20261211083040_cp_tl_quotation_approval_01e_atomic.sql",
+      "bytes": 54486,
+      "sha256": "4375ed8227ab5bb55c1034c508d7ee6cfab168cdf5df486cd0bfbc500eb6e41a"
+    },
+    {
       "version": "20261211101500",
       "name": "cp_intracom_07a1_toolbox_briefing",
       "file": "20261211101500_cp_intracom_07a1_toolbox_briefing.sql",
