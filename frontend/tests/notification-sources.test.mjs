@@ -228,6 +228,39 @@ test("routes read acknowledgements through the owning application's existing API
   );
 });
 
+test("treats valid empty responses from all five sources as successful", async () => {
+  const f = fixture();
+  f.orderIntakeClient.notifications = async () => ({ rows: [], hasMore: false });
+  f.intracomRepository.loadNotifications = async () => ({
+    notifications: [],
+    unreadCount: 0,
+    totalCount: 0,
+    hasMore: false,
+    nextCursor: null,
+  });
+  f.fm1Client.notificationInbox = async () => ({ items: [], unread_total: 0 });
+
+  const originalRpc = f.api.rpc.bind(f.api);
+  f.api.rpc = async (name, args) => {
+    if (name === "chatroom_list_conversations_v1") {
+      return { workspaceId: WORK_MANAGEMENT_WORKSPACE_ID, conversations: [] };
+    }
+    return originalRpc(name, args);
+  };
+
+  const result = await f.sources.loadAll({
+    timeTrackerModel: { total: 0, items: [] },
+  });
+
+  assert.deepEqual(result.sources.map((source) => source.status), [
+    "success", "success", "success", "success", "success",
+  ]);
+  assert.equal(result.items.length, 0);
+  assert.equal(result.unreadCount, 0);
+  assert.equal(result.pendingCount, 0);
+  assert.deepEqual(result.failedSources, []);
+});
+
 test("reports Order Intake unread counts as page-scoped when more records remain", async () => {
   const f = fixture();
   const original = f.orderIntakeClient.notifications.bind(f.orderIntakeClient);
