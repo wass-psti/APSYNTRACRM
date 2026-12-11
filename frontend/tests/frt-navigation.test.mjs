@@ -213,7 +213,7 @@ test("application routes preserve the FRT board snapshot and use URL-backed view
     "navigateFundTrackerRecord(requestId)",
     "finishFundTrackerRouteActions()",
     "frtFinanceScopeKey=identity+'|'+workspace",
-    "scrollIntoView({block:'start'})",
+    "focus({preventScroll:true})",
     "data-frt-search-form",
     "frt-finance-page",
     "frt-finance-filter-status",
@@ -329,7 +329,7 @@ test("unified table includes all companies on stable pages, with appropriate row
   const own=r.register.requests.find(row=>row.companyCode===c.code);
   const ownRow=first.split("<tr>").find(row=>row.includes('data-request-id="'+own.requestId+'"'));
   assert.match(ownRow,/frt-filing-toggle/);
-  assert.match(ownRow,/frt-date-edit/);
+  assert.match(ownRow,/Edit Request/);
   assert.ok(first.includes("Company-specific metrics: "+c.code));
  }
 });
