@@ -104,4 +104,5 @@ if [[ -f "$ROOT/sql/candidates/cp-tl-quotation-approval-01b.sql" ]]; then
   echo "== $file =="
   docker exec -i "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d postgres -q -f "/repo/$file"
  done
+ bash "$ROOT/scripts/cp-tl-quotation-concurrency-disposable.sh" "$NAME"
 fi
