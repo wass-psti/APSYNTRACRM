@@ -461,3 +461,56 @@ test('ordinary signed native TradeLink users update all six types without generi
  }
  assert.equal(calls.length,6);
 });
+
+ 
+// CP-TL-QUOTATION-APPROVAL-01E.4: exercise the real shared context client.
+// No production calls; the fixture only replaces RPC transport and board read.
+import {DomainApi} from '../data.js';
+function invalidatedDocumentReadFixture({changedActor=false,changedToken=false,changedWorkspace=false,initialWrongWorkspace=false,repeatInvalidation=false,denied=false,role='Manager'}={}){
+ const auth={userId:id,accessToken:'synthetic-session',isSignedIn:true,getVerifiedUser:async()=>({id})};
+ const api=new DomainApi(auth),other='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+ const board={id:TRADELINK_BOARD_ID,workspace_id:workspace,name:'TradeLink',status:'active',description:'[APSYNTRA:MODULE:tradelink:v1]'};
+ let contextCalls=0,documentCalls=0,boardCalls=0;
+ api.rpc=async name=>{
+  if(name==='wm_auth_access_context'){
+   contextCalls++;
+   if(denied){const e=new Error('Synthetic denied context');e.status=403;e.code='42501';throw e;}
+   if(contextCalls===1||repeatInvalidation)api.invalidateBoardCache(null,{invalidateContext:true});
+   if(contextCalls===1&&changedActor)auth.userId=other;
+   if(contextCalls===1&&changedToken)auth.accessToken='changed-synthetic-session';
+   return {user_id:id,workspace_id:initialWrongWorkspace||changedWorkspace&&contextCalls>1?other:workspace,profile:{status:'active'}};
+  }
+  if(name==='work_board_access')return role==='Manager';
+  if(name==='tl03_documents_list'){documentCalls++;return [];}
+  if(name==='tl03_quotation_configuration'){documentCalls++;return {enabled:true,documentId:null,creatorIsGm:false};}
+  throw new Error('Unexpected fixture RPC: '+name);
+ };
+ api.boardCached=async()=>{boardCalls++;return {board};};
+ api.nativeApplicationBoardContext=async moduleId=>({moduleId,userId:id,workspaceId:workspace,role,board});
+ const client=new TradeLinkDomainClient({auth,api});
+ return {client,counts:()=>({contextCalls,documentCalls,boardCalls})};
+}
+for(const role of ['Manager','User','Reviewer']){
+ test('document reads recover one same-session workspace invalidation for '+role,async()=>{
+  const f=invalidatedDocumentReadFixture({role});
+  assert.deepEqual(await f.client.list(),[]);
+  const counts=f.counts();
+  assert.equal(counts.contextCalls,role==='Reviewer'?3:2);
+  assert.equal(counts.documentCalls,1);
+  assert.equal(counts.boardCalls,role==='Manager'?1:0);
+ });
+}
+test('quotation configuration uses the same bounded signed document read',async()=>{
+ const f=invalidatedDocumentReadFixture();
+ assert.deepEqual(await f.client.quotationConfiguration(),{enabled:true,documentId:null,creatorIsGm:false});
+ assert.deepEqual(f.counts(),{contextCalls:2,documentCalls:1,boardCalls:1});
+});
+for(const scenario of ['changedActor','changedToken','changedWorkspace','initialWrongWorkspace','repeatInvalidation','denied']){
+ test('invalidated document reads never bypass '+scenario,async()=>{
+  const f=invalidatedDocumentReadFixture({[scenario]:true});
+  await assert.rejects(()=>f.client.list());
+  assert.equal(f.counts().documentCalls,0);
+  assert.equal(f.counts().boardCalls,0);
+  assert.ok(f.counts().contextCalls<=2);
+ });
+}
