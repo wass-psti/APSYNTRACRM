@@ -255,7 +255,7 @@ test('wires TradeLink to its existing bounded signed document search and native 
  assert.match(app,/Promise\.allSettled\(\[/);
  assert.match(tradeLink,/async searchPage\(\{filters=initialTradeLinkDraftListFilters\(\),cursor=null,limit=50\}/);
  assert.match(tradeLink,/limit must be 1–50/);
- assert.match(adapters,/NATIVE_SEARCH_ADAPTER_LIMIT=20/);
+ assert.match(adapters,/NATIVE_SEARCH_ADAPTER_LIMIT=21/);
 });
 
 test('binds FRT, FuelTrack+ and TimeTracker through existing signed native clients and detail views',()=>{

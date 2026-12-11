@@ -7,6 +7,7 @@ import {createNativeSearchAdapter} from './global-search-adapters.js';
 import {createWorkAndProjectSearchAdapters,readWorkProjectSearchRecordDetail} from './global-search-auxiliary-work.js';
 import {createOperationalSearchAdapters,readOperationalSearchRecordDetail} from './global-search-auxiliary-operations.js';
 import {createChatroomSearchAdapters,readChatroomSearchRecordDetail} from './global-search-auxiliary-chatroom.js';
+import {createIntracomRepository} from './apps/Intracom/native-repository.js';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
 
 const MODULES=Object.freeze({
@@ -73,6 +74,25 @@ async function readAims({auth,workspaceId,query,limit}){
   id:row.id,entityType:row.entity_type,payload:row.payload||{},revision:row.revision,
   createdAt:row.created_at,updatedAt:row.updated_at
  })).filter(row=>matches(query,[row.entityType,row.payload?.name,row.payload?.assetTag,row.payload?.serialNumber,row.payload?.status]));
+}
+
+function createIntracomSearchAdapter({auth,api}={}){
+ return createNativeSearchAdapter({
+  id:'intracom-discussions',applicationId:'intracom',name:'IntraCom Portal',recordType:'Discussion',
+  read:async(query,context={})=>{
+   const normalized=clean(query);
+   if(normalized.length<2||context.workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID)return [];
+   const limit=Math.max(1,Math.min(20,Number.isInteger(context.limit)?context.limit:20));
+   const repository=createIntracomRepository({auth,api,workspaceId:context.workspaceId});
+   const result=await repository.listThreads({query:normalized,sort:'relevance'},{limit,cursor:null});
+   return result.items;
+  },
+  getId:row=>row.id,getTitle:row=>row.title||row.reference||'Discussion',
+  getSubtitle:row=>[row.reference,row.departmentId,row.type,row.status,row.priority].filter(Boolean).join(' · '),
+  getExcerpt:row=>row.match?.excerpt||'',
+  getSearchFields:row=>[row.reference,row.title,row.departmentId,row.type,row.status,row.priority,row.tags,row.match?.excerpt],
+  getHref:()=> '#/intracom'
+ });
 }
 
 export function createRemainingNativeSearchAdapters({auth,api,getBoards}={}){
@@ -275,7 +295,7 @@ function nativeHref(boards,moduleKey,recordId,scopeValue=''){
 }
 
 const WORK_MANAGEMENT_AUXILIARY_APPLICATIONS=Object.freeze([
- 'daily-department-activity','project-leads','inventory','paseo','chatroom'
+ 'daily-department-activity','project-leads','inventory','paseo','chatroom','intracom'
 ]);
 
 /** Existing auxiliary application adapters, kept out of non-Work-Management search. */
@@ -284,7 +304,8 @@ export function createAuxiliaryNativeSearchAdapters({auth,api,readPaseoManagemen
  const sourceAdapters=[
   ...createWorkAndProjectSearchAdapters({auth,api}),
   ...createOperationalSearchAdapters({auth,api,readPaseoManagement}),
-  ...createChatroomSearchAdapters({auth,api})
+  ...createChatroomSearchAdapters({auth,api}),
+  createIntracomSearchAdapter({auth,api})
  ];
  return Object.freeze(sourceAdapters.map(adapter=>createNativeSearchAdapter({
   id:adapter.id,applicationId:adapter.applicationId,name:adapter.name,recordType:adapter.recordType,
@@ -296,10 +317,31 @@ export function createAuxiliaryNativeSearchAdapters({auth,api,readPaseoManagemen
  })));
 }
 
+export async function readIntracomSearchRecordDetail({recordId,auth,api,workspaceId}={}){
+ if(workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID)
+  throw new Error('IntraCom records are available only in Work Management.');
+ if(typeof recordId!=='string'||!UUID.test(recordId))
+  throw new TypeError('Invalid IntraCom discussion identifier.');
+ const repository=createIntracomRepository({auth,api,workspaceId});
+ const detail=await repository.loadThread(recordId);
+ const replySummaries=detail.replies.map(reply=>{
+  if(reply.hidden)return 'Hidden reply';
+  const author=reply.author?.name||reply.author_name||'Reply';
+  const body=String(reply.body||'').replace(/\s+/g,' ').trim();
+  return body?author+': '+body:author;
+ }).join(' | ').slice(0,1800);
+ const resolutionSummaries=detail.resolutions.map(resolution=>
+  [resolution.outcome,resolution.summary].filter(Boolean).join(': ')
+ ).filter(Boolean).join(' | ').slice(0,1800);
+ return {...detail.thread,replyCount:detail.replies.length,replySummaries,
+  resolutionCount:detail.resolutions.length,resolutionSummaries,revisionCount:detail.revisionCount};
+}
+
 export async function readNativeSearchRecordDetail({applicationId,recordId,navigationScope='',auth,api,workspaceId}={}){
  if(WORK_MANAGEMENT_AUXILIARY_APPLICATIONS.includes(applicationId)){
   if(workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID)
    throw new Error('Auxiliary application records are available only in Work Management.');
+  if(applicationId==='intracom')return readIntracomSearchRecordDetail({recordId,auth,api,workspaceId});
   if(['daily-department-activity','project-leads'].includes(applicationId))
    return readWorkProjectSearchRecordDetail({applicationId,recordId,auth,api,workspaceId});
   if(['inventory','paseo'].includes(applicationId))
