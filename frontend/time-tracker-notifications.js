@@ -19,22 +19,31 @@ const ago=(at,now)=>{
 
 /** Validate the signed response for the current identity and board. */
 export function projectTimeTrackerNotifications(response,{userId,workspaceId,boardId}={}){
+ const validCount=value=>Number.isSafeInteger(value)&&value>=0;
  if(!response||typeof response!=='object'||response.contract!=='tt-notifications-1'||
     response.actorId!==userId||response.workspaceId!==workspaceId||response.boardId!==boardId||
-    !Array.isArray(response.items))
-  throw new Error('TimeTracker notifications are unverified');
- const items=response.items.filter(item=>item&&['ot','leave'].includes(item.kind)&&
-  typeof item.id==='string'&&typeof item.name==='string'&&Number.isFinite(Date.parse(item.at)))
-  .map(item=>Object.freeze({kind:item.kind,view:item.kind==='leave'?'leave':'ot',id:item.id.slice(0,160),
-   name:item.name.slice(0,120),date:day.test(item.date||'')?item.date:'',
-   endDate:day.test(item.endDate||'')?item.endDate:'',
+    !Array.isArray(response.items)||!validCount(response.otPending)||
+    !validCount(response.leavePending)||typeof response.otEnabled!=='boolean'||
+    typeof response.leaveEnabled!=='boolean')
+  throw new Error('TimeTracker notification projection is invalid');
+ const total=response.otPending+response.leavePending;
+ if(response.items.length>total)
+  throw new Error('TimeTracker notification count does not cover its returned items');
+ const items=response.items.map(item=>{
+  if(!item||typeof item!=='object'||!['ot','leave'].includes(item.kind)||
+     typeof item.id!=='string'||!item.id||typeof item.name!=='string'||!item.name.trim()||
+     !day.test(item.date||'')||!Number.isFinite(Date.parse(item.at))||
+     (item.endDate!=null&&!day.test(item.endDate))||
+     (item.minutes!=null&&(!Number.isSafeInteger(item.minutes)||item.minutes<0))||
+     (item.days!=null&&(!Number.isSafeInteger(item.days)||item.days<0)))
+   throw new Error('TimeTracker notification item is invalid');
+  return Object.freeze({kind:item.kind,view:item.kind==='leave'?'leave':'ot',id:item.id.slice(0,160),
+   name:item.name.slice(0,120),date:item.date,endDate:day.test(item.endDate||'')?item.endDate:'',
    minutes:Number.isInteger(item.minutes)?item.minutes:null,
-   days:Number.isInteger(item.days)?item.days:null,at:item.at}))
-  .sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
- const otPending=Number.isSafeInteger(response.otPending)&&response.otPending>=0?response.otPending:0;
- const leavePending=Number.isSafeInteger(response.leavePending)&&response.leavePending>=0?response.leavePending:0;
- return Object.freeze({items:Object.freeze(items),otPending,leavePending,total:otPending+leavePending,
-  otEnabled:response.otEnabled===true,leaveEnabled:response.leaveEnabled===true});
+   days:Number.isInteger(item.days)?item.days:null,at:item.at});
+ }).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
+ return Object.freeze({items:Object.freeze(items),otPending:response.otPending,leavePending:response.leavePending,total,
+  otEnabled:response.otEnabled,leaveEnabled:response.leaveEnabled});
 }
 
 export function timeTrackerNotificationBadge(model){
