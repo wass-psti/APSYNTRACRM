@@ -327,7 +327,7 @@ export async function readIntracomSearchRecordDetail({recordId,auth,api,workspac
  const replySummaries=detail.replies.map(reply=>{
   if(reply.hidden)return 'Hidden reply';
   const author=reply.author?.name||reply.author_name||'Reply';
-  const body=String(reply.body||'').replace(/\\s+/g,' ').trim();
+  const body=String(reply.body||'').replace(/\s+/g,' ').trim();
   return body?author+': '+body:author;
  }).join(' | ').slice(0,1800);
  const resolutionSummaries=detail.resolutions.map(resolution=>

@@ -32,7 +32,7 @@ function fixture(){
    replies:[{id:replyId,authorId:user,author:{name:'Alex'},publicationDepartmentId:'ENG',createdAt,hidden:false,
     body:'Pump seal is leaking.',quotedReplyId:null,mentions:[]},
     {id:'70000000-0000-4000-8000-000000000004',authorId:user,author:{name:'Casey'},publicationDepartmentId:'ENG',createdAt,hidden:true,
-     body:null,quotedReplyId:null,mentions:[]}],events:[],resolutions:[{id:'70000000-0000-4000-8000-000000000005',outcome:'Approved',summary:'Replace seal'}],revisionCount:2};
+     body:'SHOULD_NOT_SHOW',quotedReplyId:null,mentions:[]}],events:[],resolutions:[{id:'70000000-0000-4000-8000-000000000005',outcome:'Approved',summary:'Replace seal'}],revisionCount:2};
   throw new Error('Unexpected IntraCom RPC '+name);
  }};
  return {auth,api,calls};
