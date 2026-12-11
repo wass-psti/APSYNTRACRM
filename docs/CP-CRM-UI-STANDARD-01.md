@@ -4,26 +4,44 @@ React + TypeScript + Tailwind CSS + shadcn/ui + Lucide are the default for new
 and redesigned application UI. Existing certified applications migrate
 incrementally. Root AGENTS.md records this repository-wide standard.
 
-## First TradeLink pilot
-- Typed shared Lucide React icon and source-owned shadcn Button pattern.
-- Prefixed Tailwind v4 compilation in the existing isolated TradeLink build;
-  no global Preflight.
-- Left-aligned header, navigation and document-type icons, toolbar and item
-  action icons, improved card hierarchy and native accessible controls.
-- Translate known UI-owned legacy slots inside the existing React host.
-  Keep domain logic, signed actions, form values, revisions and PDFs intact.
-  Legacy fallback and native insertions remain transitional. This pilot
-  does not certify the full application redesign.
+## TradeLink visual expansion candidate
 
-## Qualification
-Run locked dependency build, TypeScript, actual Chromium mounted icon/label
-and event delegation checks, existing six-module editor lifecycle tests,
-responsive and dark tests, full regressions and the existing release gates.
-Obtain genuine hosted visual/functional acceptance before closure.
+- Typed shared Lucide React icon catalog and source-owned shadcn/ui Button
+  pattern, using the repository's existing pinned dependencies.
+- React host retains the existing signed document renderer and event contracts
+  while translating known UI-owned presentation slots into Lucide components.
+- All 47 existing TradeLink action identifiers have explicit Lucide mappings.
+  Five portal destinations and all six document-module shortcuts use Lucide
+  icons; known decorative Unicode glyphs are removed from those UI slots.
+- Consistent navigation, document-module cards, editor toolbar, section
+  navigation, form cards, line-item controls, totals and approval stages.
+- Redesigned All Documents filters, tables and document-detail surfaces;
+  Activity timeline and event cards; Analytics KPIs, charts and tables; and
+  User Manual hero and search presentation.
+- Responsive layouts cover six editor types, module navigation, tables,
+  activity, analytics and manual screens. Light/dark theme tokens and reduced
+  motion are scoped to the TradeLink React host.
+- Prefixed Tailwind v4 compilation remains isolated; no global Preflight.
 
-Next: replace remaining legacy paths, redesign All Documents, Activity,
-Analytics, User Manual, and incrementally adopt shared components in other
-applications.
+The change is presentation-only. Preserve signed domain operations, role
+assignments, approval policies, validation, document persistence, line IDs,
+revision integrity, quotation calculations, PDF generation and lifecycle
+behavior. The legacy renderer remains the existing fallback if the React
+bundle cannot load.
+
+## Qualification and acceptance
+
+Run the locked dependency build, TypeScript checks, full regression suite,
+the six-module editor lifecycle tests, and actual Chromium checks for Lucide
+mapping, all 47 action controls, responsive layouts, light/dark appearance,
+focus, form-value preservation and event delegation.
+
+Candidate source and disposable Chromium acceptance are not production
+certification. Genuine hosted visual and functional acceptance, exact Worker
+deployment verification and final milestone closure remain required.
+
+Next: use this shared foundation for the remaining APSYNTRA CRM application
+redesigns without forcing unrelated legacy application migrations.
 
 References: https://lucide.dev/guide/react/ ; https://ui.shadcn.com/docs/components/button ;
 https://tailwindcss.com/docs/preflight
