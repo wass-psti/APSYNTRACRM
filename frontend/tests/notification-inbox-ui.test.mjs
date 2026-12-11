@@ -11,7 +11,7 @@ function fixture() {
     failedSources: ["chatroom"],
     sources: [
       { source: "timetracker", status: "success", itemCount: 1, unreadCount: 0, pendingCount: 1 },
-      { source: "order-intake", status: "success", itemCount: 1, unreadCount: 2, pendingCount: 0 },
+      { source: "order-intake", status: "success", itemCount: 1, unreadCount: 2, pendingCount: 0, countsPartial: true },
       { source: "intracom", status: "skipped", itemCount: 0, unreadCount: 0, pendingCount: 0, reason: "Not available in this workspace." },
       { source: "chatroom", status: "error", itemCount: 0, unreadCount: 0, pendingCount: 0, error: "Read unavailable" },
       { source: "fm1", status: "success", itemCount: 0, unreadCount: 0, pendingCount: 0 },
@@ -69,7 +69,7 @@ test("exposes all five source statuses and reconciles source-owned counts", () =
 
   assert.ok(html.includes('aria-label="Notification source status"'));
   assert.ok(html.includes('TimeTracker</strong> · Available · 1 returned · 0 unread · 1 need action'));
-  assert.ok(html.includes('Order Intake</strong> · Available · 1 returned · 2 unread · 0 need action'));
+  assert.ok(html.includes('Order Intake</strong> · Available · 1 returned · 2 unread in returned page · 0 need action'));
   assert.ok(html.includes('IntraCom</strong> · Not available · Not available in this workspace. · counts unavailable'));
   assert.ok(html.includes('Chatroom</strong> · Unavailable · Read unavailable · counts unavailable'));
   assert.ok(html.includes('FM1 Ticketing</strong> · Available · 0 returned · 0 unread · 0 need action'));
