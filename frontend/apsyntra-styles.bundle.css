@@ -18745,6 +18745,80 @@ body:has(#app .frt-reference-detail)>.modal-backdrop{z-index:1301}
 #app#app .aps-app-reference .frt-app-context :is(strong, b, span:last-child) { color: var(--ref-ink); }
 #app#app .aps-app-reference .frt-ref .frt-ref-company-identity :is(small, p, span:not(.frt-ref-icon)) { color: var(--ref-muted); }
 
+/* CP-FRT-UI-02B — compact financial workspace shell and consistent native views. */
+#app#app .aps-app-reference .frt-application-shell > .frt-app-header {
+ display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;
+ padding:16px 20px; gap:14px; border:1px solid var(--ref-line);
+ border-radius:var(--ref-radius); background:var(--ref-surface); text-align:left;
+}
+#app#app .aps-app-reference .frt-app-header .frt-app-brand {
+ display:flex; width:auto; flex:1 1 280px; min-width:0; align-items:center; gap:12px; text-align:left;
+}
+#app#app .aps-app-reference .frt-app-header .frt-app-brand > div {
+ width:auto; min-width:0; text-align:left;
+}
+#app#app .aps-app-reference .frt-app-header .frt-app-mark {
+ display:grid; place-items:center; width:44px; height:44px; flex:0 0 44px;
+ border-radius:10px; background:var(--ref-selected); color:var(--ref-accent); box-shadow:none;
+}
+#app#app .aps-app-reference .frt-app-header h1 {
+ display:flex; flex-wrap:wrap; align-items:baseline; justify-content:flex-start;
+ gap:6px 12px; text-align:left; font-size:clamp(24px,2.5vw,30px);
+}
+#app#app .aps-app-reference .frt-app-header .frt-app-session {
+ justify-content:flex-start; flex-wrap:wrap; min-width:0; max-width:100%;
+}
+#app#app .aps-app-reference .frt-app-header .frt-app-session > span {overflow-wrap:anywhere}
+#app#app .aps-app-reference .frt-ref .frt-ref-company {gap:12px;padding:14px 18px}
+#app#app .aps-app-reference .frt-ref .frt-ref-company-identity {flex:1 1 230px;min-width:0}
+#app#app .aps-app-reference .frt-ref .frt-ref-company-switch {flex-wrap:wrap;max-width:100%}
+#app#app .aps-app-reference .frt-ref .frt-ref-nav {
+ width:100%; justify-content:flex-start; gap:6px; padding:6px;
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-nav-button {
+ flex:1 1 150px; min-width:0; min-height:42px; white-space:normal; text-align:center;
+}
+#app .frt-native :is(.frt-ref-nav-button,.frt-ref-company-choice,.frt-ref-company-profile,.frt-ref-toolbar .frt-ref-action) {
+ display:inline-flex; align-items:center; justify-content:center; gap:7px;
+}
+#app .frt-native :is(.frt-ref-nav-button,.frt-ref-company-choice,.frt-ref-company-profile) svg {
+ flex:none; width:17px; height:17px;
+}
+#app#app .aps-app-reference .frt-ref {
+ --frt-ui-complete:var(--ref-good,#16845b);
+ --frt-ui-progress:#3976ce;
+ --frt-ui-pending:var(--ref-warn,#b45309);
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-dot.is-complete {background:var(--frt-ui-complete)}
+#app#app .aps-app-reference .frt-ref .frt-ref-dot.is-progress {background:var(--frt-ui-progress)}
+#app#app .aps-app-reference .frt-ref .frt-ref-dot.is-pending {background:var(--frt-ui-pending)}
+#app#app .aps-app-reference .frt-ref :is(.frt-ref-bars text,.frt-ref-donut-center) {fill:var(--ref-ink)}
+#app#app .aps-app-reference .frt-ref .frt-exec-kpis {
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;
+}
+#app#app .aps-app-reference .frt-ref .frt-exec-kpi {
+ min-width:0; border:1px solid var(--ref-line); background:var(--ref-surface);
+ border-radius:var(--ref-radius); box-shadow:none;
+}
+#app#app .aps-app-reference .frt-ref .frt-exec-kpi strong {overflow-wrap:anywhere;color:var(--ref-ink)}
+#app#app .aps-app-reference .frt-ref .frt-exec-kpi :is(span,small) {color:var(--ref-muted)}
+#app#app .aps-app-reference .frt-ref .frt-exec-kpi > i {
+ background:var(--ref-selected); color:var(--ref-accent); box-shadow:none;
+}
+#app#app .aps-app-reference .frt-ref .frt-exec-grid {
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;
+}
+#app#app .aps-app-reference .frt-ref .frt-exec-panel-wide {grid-column:1/-1}
+#app#app .aps-app-reference .frt-ref .frt-exec-manual {
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-hero {margin-bottom:0}
+@media(max-width:620px) {
+ #app#app .aps-app-reference .frt-application-shell > .frt-app-header {padding:14px}
+ #app#app .aps-app-reference .frt-ref .frt-ref-company {padding:12px}
+ #app#app .aps-app-reference .frt-ref .frt-ref-nav-button {flex-basis:125px;font-size:12px;padding:8px}
+}
+
 /* frontend/fueltrack-v3-application.css */
 /* CP-FT3-01 — FuelTrack+ v3 native dashboard, scoped to authorized board app. */
 #app .ft3-app{color:#27394a;background:#f6fafb;border:1px solid #d7e4e8;border-radius:17px;overflow:hidden;box-shadow:0 12px 28px #163b4811;margin:16px 0 28px;font-size:13px}
