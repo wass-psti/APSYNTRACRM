@@ -412,7 +412,8 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
  const composer='<form data-frt-detail-comment data-request-id="'+id+'"><label class="sr-only" for="frt-detail-comment-body">Add comment</label>'+
   '<textarea id="frt-detail-comment-body" name="body" maxlength="4000" required placeholder="Type your comment here..."></textarea>'+
   '<div class="frt-reference-controls"><button type="button" class="secondary" disabled title="No verified mention picker contract">'+frtReferenceIcon('at-sign')+'Mention User</button>'+
-  '<button type="button" class="secondary" disabled title="No existing general request attachment contract">'+frtReferenceIcon('paperclip')+'Attach Files</button></div>'+
+  frtDetailButton('Attach Files','frt-ui-dialog',selectedRequestId,'paperclip',' data-frt-section="attachment-upload"'+
+   (Number.isSafeInteger(result.attachmentCounts?.[selectedRequestId])?'':' disabled'))+'</div>'+
   '<p class="frt-collab-status" data-frt-detail-comment-status role="status" aria-live="polite"></p>'+
   '<button type="submit" class="primary frt-reference-primary" disabled>'+frtReferenceIcon('send')+'Post Comment</button></form>';
  const controls='<div class="frt-request-detail-actions frt-reference-controls">'+

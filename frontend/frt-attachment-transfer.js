@@ -3,7 +3,10 @@ import {loadFRTAttachmentPage} from './frt-attachment-metadata.js';
 const MAX_BYTES=15*1024*1024;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const pathFor=(path,read=false)=>'/storage/v1/object/'+(read?'authenticated/':'')+'frt-attachments/'+path.split('/').map(encodeURIComponent).join('/');
-const sameBytes=(a,b)=>a.byteLength===b.byteLength&&new Uint8Array(a).every((v,i)=>v===new Uint8Array(b)[i]);
+const sameBytes=(a,b)=>{
+ const left=new Uint8Array(a),right=new Uint8Array(b);
+ return left.length===right.length&&left.every((value,index)=>value===right[index]);
+};
 export class FRTAttachmentTransfer{
  constructor({api,transport,randomId=()=>globalThis.crypto.randomUUID()}){
   this.api=api;this.transport=transport;this.randomId=randomId;
