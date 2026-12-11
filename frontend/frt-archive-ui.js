@@ -23,3 +23,14 @@ export function renderFRTArchive({requests=[],error='',canRestore=false,companyC
   ).join('')||'<tr><td colspan="7">No archived requests were found for this company.</td></tr>')+
   '</tbody></table></div></div></section>';
 }
+
+// Archive Storage is mounted outside the application root's delegated actions.
+export function bindFRTArchiveRestore(view,onRestore){
+ if(!view?.querySelector('.frt-archive-panel')||typeof onRestore!=='function')return;
+ view.addEventListener('click',event=>{
+  const button=event.target?.closest?.('.frt-archive-panel [data-action="frt-archive-restore"]');
+  if(!button||!view.contains(button)||button.disabled||!button.dataset.requestId)return;
+  event.preventDefault();
+  onRestore(button);
+ });
+}
