@@ -43,32 +43,81 @@ values(
 );
 
 insert into public.profiles(id,display_name,status)
-values ('00000000-0000-4000-8000-000000000016','Fixture IT','active');
+values
+ ('00000000-0000-4000-8000-000000000016','Fixture IT','active'),
+ ('00000000-0000-4000-8000-000000000030','Fixture Brendaline','active'),
+ ('00000000-0000-4000-8000-000000000031','Fixture HR recipient','active');
 insert into public.workspace_members(workspace_id,user_id,active)
-values ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000016',true);
+values
+ ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000016',true),
+ ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000030',true),
+ ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000031',true);
 insert into dda.department(workspace_id,id,name,parent_id)
 values
  ('00000000-0000-4000-8000-000000000001','IT','Information Technology',null),
+ ('00000000-0000-4000-8000-000000000001','HR','Human Resources',null),
  ('00000000-0000-4000-8000-000000000001','GA','General Administration',null)
 on conflict (workspace_id,id) do update set name=excluded.name,parent_id=excluded.parent_id;
 insert into dda.person(workspace_id,id,name,department_id,company)
 values
- ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000016','Fixture IT','IT','WASS')
+ ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000016','Fixture IT','IT','WASS'),
+ ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000030','Fixture Brendaline','HR','WASS'),
+ ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000031','Fixture HR recipient','HR','WASS')
 on conflict (workspace_id,id) do update
 set name=excluded.name,department_id=excluded.department_id,company=excluded.company;
+
+-- The directory reconciliation fixture uses this same-name identity to verify
+-- General Administration mapping precedence. Reconcile it to HR for this
+-- separate Daily Toolbox membership scenario; the second same-name identity
+-- remains an unselected HR duplicate.
+update private.tt_employee_departments
+set department='HR'
+where workspace_id='00000000-0000-4000-8000-000000000001'
+  and user_id='00000000-0000-4000-8000-000000000023';
+
 insert into auth.sessions(id,user_id,not_after)
 values ('00000000-0000-4000-8000-000000000304','00000000-0000-4000-8000-000000000016',null);
 insert into auth.sessions(id,user_id,not_after)
 values ('00000000-0000-4000-8000-000000000303','00000000-0000-4000-8000-000000000013',null)
 on conflict (id) do update set user_id=excluded.user_id,not_after=null;
 
+-- User 013 is a fixture-only HR publisher used to seed the sample HR thread.
+-- The three selected recipients below receive read-only HR membership.
 insert into intracom.department_grant(workspace_id,user_id,department_id,can_post,can_moderate)
 values
  ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000013','HR',true,true),
- ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000016','HR',false,false),
+ ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000023','HR',false,false),
+ ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000030','HR',false,false),
+ ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000031','HR',false,false),
  ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011','GA',true,false)
 on conflict (workspace_id,user_id,department_id) do update
 set can_post=excluded.can_post,can_moderate=excluded.can_moderate;
+
+do $hr_membership_contract$
+declare w uuid:='00000000-0000-4000-8000-000000000001';
+begin
+  assert intracom.can_read(w,'00000000-0000-4000-8000-000000000023','HR');
+  assert intracom.can_read(w,'00000000-0000-4000-8000-000000000030','HR');
+  assert intracom.can_read(w,'00000000-0000-4000-8000-000000000031','HR');
+  assert not intracom.can_read(w,'00000000-0000-4000-8000-000000000024','HR');
+  assert not intracom.can_read(w,'00000000-0000-4000-8000-000000000016','HR');
+  assert (
+    select count(*)=3 and bool_and(not can_post and not can_moderate)
+    from intracom.department_grant
+    where workspace_id=w and department_id='HR'
+      and user_id in (
+        '00000000-0000-4000-8000-000000000023',
+        '00000000-0000-4000-8000-000000000030',
+        '00000000-0000-4000-8000-000000000031'
+      )
+  );
+  assert not exists (
+    select 1 from intracom.department_grant
+    where workspace_id=w and department_id='HR'
+      and user_id='00000000-0000-4000-8000-000000000016'
+  );
+end
+$hr_membership_contract$;
 
 \ir ../../supabase/migration-candidates/intracom-toolbox-briefing.sql
 
@@ -111,7 +160,7 @@ begin
   assert result->'schedule'->>'timezone'='Asia/Manila';
   assert result->'schedule'->>'scheduleTime'='07:00';
   assert (result->'schedule'->>'canConfigure')::boolean;
-  assert (result->'schedule'->>'canReadHr')::boolean;
+  assert not (result->'schedule'->>'canReadHr')::boolean;
   result:=public.intracom_toolbox_settings_save_v1(w,'07:00',array[1,2,3,4,5]::smallint[]);
   assert result->>'contract'='intracom-toolbox-settings-v1';
   assert result->>'scheduleTime'='07:00';
@@ -119,8 +168,8 @@ begin
 end
 $it_settings$;
 
-select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000013',false);
-select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000000303',false);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000023',false);
+select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000000323',false);
 do $hr_settings$
 declare w uuid:='00000000-0000-4000-8000-000000000001'; result jsonb;
 begin
@@ -448,9 +497,9 @@ begin
 end
 $snapshot_read$;
 
--- HR and IT can read the separate HR briefing only while their existing HR grant is active.
-select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000013',false);
-select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000000303',false);
+-- A selected read-only HR recipient can read the separate HR briefing.
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000023',false);
+select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000000323',false);
 do $hr_read$
 declare w uuid:='00000000-0000-4000-8000-000000000001'; result jsonb;
 begin
@@ -464,29 +513,14 @@ $hr_read$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000016',false);
 select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000000304',false);
 do $it_hr_read$
-declare w uuid:='00000000-0000-4000-8000-000000000001'; result jsonb;
-begin
-  result:=public.intracom_toolbox_briefing_v1(w,'hr',null,null,false);
-  assert result->>'audience'='hr';
-  assert jsonb_array_length(result->'rows')=1;
-end
-$it_hr_read$;
-
-reset role;
-delete from intracom.department_grant
-where workspace_id='00000000-0000-4000-8000-000000000001'
-  and user_id='00000000-0000-4000-8000-000000000016'
-  and department_id='HR';
-set role authenticated;
-do $it_revoked$
 declare w uuid:='00000000-0000-4000-8000-000000000001';
 begin
   begin
     perform public.intracom_toolbox_briefing_v1(w,'hr',null,null,false);
-    raise exception 'IT read persisted after its HR grant was removed';
+    raise exception 'Unselected IT user read the HR briefing';
   exception when no_data_found then null; end;
 end
-$it_revoked$;
+$it_hr_read$;
 reset role;
 
 -- Simulate a failed scheduled capture, expose it to IT, then retry late without a duplicate.
