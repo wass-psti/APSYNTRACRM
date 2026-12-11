@@ -3304,6 +3304,13 @@
       "file": "20261211020506_cp_pl_pde_act_03_9_native_tender_documents.sql",
       "bytes": 11341,
       "sha256": "18f9a6dacbf8c868e0956f6744701869b7d72bb62b4221bfc4b15e74c06466c1"
+    },
+    {
+      "version": "20261211031820",
+      "name": "cp_frt_reference_02g_collaboration_read",
+      "file": "20261211031820_cp_frt_reference_02g_collaboration_read.sql",
+      "bytes": 5037,
+      "sha256": "df03ec4930f7930deb4caea2c593c02de9e65b36e4072dd3138827db78a1cf1c"
     }
   ],
   "applied_only": [
