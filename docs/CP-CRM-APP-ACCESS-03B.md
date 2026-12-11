@@ -1,26 +1,34 @@
-# CP-CRM-APP-ACCESS-03B — Authoritative Application Access
+# CP-CRM-APP-ACCESS-03B — Authoritative auxiliary application access
 
-## Access model
+## Scope
 
-The six Work Management applications use the existing `apsyntra_workspace_module_roles` membership table. A missing application row means inherited access is enabled, preserving existing effective access. A persisted `access-only` row with `enabled=false` is an explicit revocation; regrant updates that same row.
+Add persisted, workspace-scoped entry access for the six remaining native application registrations:
 
-The integration is intentionally separate from each application's operational role model. It does not create administrator, approver, moderator, manager, department, or conversation memberships. Existing application-specific roles and privileges remain unchanged.
+- FM1 Ticketing (fm1-ticketing)
+- Paseo de Lomboy (paseo-de-lomboy)
+- Chatroom (chatroom)
+- WorkTracer Portal (daily-department-activity)
+- IntraCom Portal (intracom)
+- WASS/PSTI Inventory (inventory)
 
-## Signed service contracts
+## Implementation
 
-- `apsyntra_auxiliary_access_snapshot_v1(workspace_id)`: CRM-admin-scoped readback for all active Work Management members and six application IDs.
-- `apsyntra_auxiliary_access_set_v1(workspace_id, target_user_id, module_id, enabled, expected_updated_at)`: thin adapter over `apsyntra_role_manage_user_access`; uses its scope checks, protected-identity handling, compare-and-swap revision, transaction and audit.
-- `apsyntra_auxiliary_access_my_v1()`: self-only access projection used to populate the signed workspace context and sidebar.
+- Reuse apsyntra_workspace_module_roles; no parallel permission table or domain membership architecture is introduced.
+- Add the six IDs to the existing scoped module constraint.
+- Add signed apsyntra_auxiliary_access_snapshot_v1 and apsyntra_auxiliary_access_set_v1 RPCs.
+- Store only the access-only role. Grant, revoke and regrant use the existing workspace membership table, optimistic timestamps, and central role-change audit tables.
+- Extend wm_auth_access_context with a six-key auxiliary_application_access projection. Existing identity, assignment, workspace and revision fields remain intact.
+- Preserve the current inherited entry behavior (true) for users with active Work Management membership. An explicit administrator action records an access-only override; it does not change application-specific roles.
+- The existing native board-sync trigger maps none of these six IDs to a Work Board, so these access-only rows do not provision or revoke board memberships.
 
-The generic role-management service stores these six records in the existing workspace-scoped membership table. The database constraint permits only the `access-only` role for these application IDs.
+## Preserved boundaries
 
-## Rollout
+This migration does not write to FM1 ticket memberships, Paseo administrator records, Chatroom conversation memberships, WorkTracer department responsibilities, IntraCom department/operational assignments, or Inventory operational roles. Those existing domain contracts continue to determine what users may do inside each application.
 
-1. Merge this backend PR after its disposable PostgreSQL workflow passes.
-2. Apply migration `20261211120000_cp_crm_app_access_03b_authoritative_access.sql` once and verify the three signed RPCs and table constraints.
-3. Merge PR #1471 and its React Role Configuration integration.
-4. Verify the coordinated Cloudflare Worker deployment and complete signed operational acceptance for all 19 navigation choices.
+No administrator, approver, moderator, manager, or other operational role is assigned by this entry-access integration. No training, retraining, fine-tuning, gradient descent, or model-parameter optimization path is introduced.
 
 ## Verification
 
-The disposable acceptance covers inherited access, individual revoke, selective bulk-style revoke, regrant, stale revision rejection, signed audit receipts, self readback persistence, protected bootstrap identities, multi-workspace targets, access-only role enforcement, and unchanged workspace/global/application-specific memberships. It runs entirely against an isolated PostgreSQL instance.
+The isolated PostgreSQL 17 acceptance test covers all six application IDs, explicit grant, idempotent repeat, selective revoke, regrant, stale revision rejection, signed context readback, audit creation, protected/self/non-member denial, Work Management scope, and preservation of an existing TimeTracker operational role.
+
+Hosted signed-session, refresh, re-login, cross-device and full 19-application acceptance remain separate release gates.

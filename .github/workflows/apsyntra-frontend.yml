@@ -782,6 +782,18 @@ jobs:
             -f sql/tests/cp-frt-sec14-auto-foreign-grant-drift.sql \
             -f supabase/migrations/20261113060749_cp_frt_ic_01_intercompany_ledger.sql \
             -f sql/tests/cp-frt-ic-01-disposable-acceptance.sql
+      - name: Verify CP-CRM-APP-ACCESS-03B authoritative access lifecycle in isolated PostgreSQL 17
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+        run: |
+          createdb cp_crm_app_access_03b_disposable
+          PGDATABASE=cp_crm_app_access_03b_disposable psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-crm-app-access-03b-setup.sql \
+            -f supabase/migrations/20261211120000_cp_crm_app_access_03b_authoritative_access.sql \
+            -f sql/tests/cp-crm-app-access-03b-acceptance.sql
       - name: Verify Chatroom persistent messaging in an isolated PostgreSQL database
         env:
           PGPASSWORD: disposable_only
