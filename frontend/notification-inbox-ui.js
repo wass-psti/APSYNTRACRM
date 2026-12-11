@@ -1,4 +1,4 @@
-import { filterNotificationItems } from "./notification-inbox.js";
+import { filterNotificationItems } from "./notification-inbox.js?v=cp-crm-notifications-01a6-20261211";
 
 const SOURCE_LABELS = Object.freeze({
   timetracker: "TimeTracker",
@@ -62,6 +62,43 @@ function initials(source) {
   return labels[source] || "CRM";
 }
 
+function renderSourceStatus(sources) {
+  if (!Array.isArray(sources) || sources.length === 0) return "";
+
+  const rows = sources.map((source) => {
+    const label = SOURCE_LABELS[source.source] || source.source;
+    const status = source.status === "success"
+      ? "Available"
+      : source.status === "skipped"
+        ? "Not available"
+        : "Unavailable";
+    const statusClass = source.status === "success"
+      ? "success"
+      : source.status === "skipped"
+        ? "skipped"
+        : "error";
+    let counts = "";
+
+    if (source.status === "success") {
+      const returned = Number.isSafeInteger(source.itemCount) ? source.itemCount : 0;
+      const unread = Number.isSafeInteger(source.unreadCount) ? source.unreadCount : 0;
+      const pending = Number.isSafeInteger(source.pendingCount) ? source.pendingCount : 0;
+      counts = returned + " returned · " + unread + " unread · " + pending + " need action";
+    } else if (source.status === "skipped") {
+      counts = source.reason || "Not available in this workspace.";
+    } else {
+      counts = source.error || "Source could not refresh.";
+    }
+
+    return '<span class="tt-notify-chip tt-notify-source-status" data-notification-source-status="' +
+      statusClass + '"><strong>' + escapeHtml(label) + '</strong> · ' +
+      escapeHtml(status) + ' · ' + escapeHtml(counts) + '</span>';
+  }).join("");
+
+  return '<section class="tt-notify-summary" role="group" aria-label="Notification source status" ' +
+    'data-notification-sources>' + rows + '</section>';
+}
+
 function renderItem(item) {
   const sourceLabel = SOURCE_LABELS[item.source] || item.source;
   const searchText = [
@@ -112,6 +149,7 @@ export function renderNotificationInbox(snapshot, {
       escapeHtml(snapshot.failedSources.map((source) => SOURCE_LABELS[source] || source).join(", ")) +
       '</span></div>'
     : "";
+  const sourceStatus = renderSourceStatus(snapshot.sources);
   const separateActivity = '<p class="aps-monday-notification-hint">Fund Tracker alerts and board activity remain in their existing application views. They are not recipient-specific unread notifications and do not contribute to this badge.</p>';
 
   if (!items.length) {
@@ -120,7 +158,7 @@ export function renderNotificationInbox(snapshot, {
       : filter === "action"
         ? "No pending actions."
         : "You're all caught up.";
-    return summary + failures + separateActivity +
+    return summary + sourceStatus + failures + separateActivity +
       '<div class="aps-monday-notification-empty"><h3>' + message + '</h3>' +
       '<p>New updates from your connected applications will appear here.</p></div>';
   }
@@ -134,5 +172,5 @@ export function renderNotificationInbox(snapshot, {
       '</section>';
   }).join("");
 
-  return summary + failures + separateActivity + sections;
+  return summary + sourceStatus + failures + separateActivity + sections;
 }
