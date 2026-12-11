@@ -133,9 +133,7 @@ try {
     .filter({ hasText: "Daily Toolbox" })
     .click();
   await nativeRoot.getByRole("heading", { name: "Daily Toolbox" }).waitFor();
-  await nativeRoot
-    .getByRole("heading", { name: "Morning briefing", exact: true })
-    .waitFor();
+  await nativeRoot.getByRole("heading", { name: "Morning briefing", exact: true }).waitFor();
   await nativeRoot
     .getByText("Fixture morning briefing", { exact: true })
     .waitFor();
@@ -149,13 +147,9 @@ try {
   await nativeRoot
     .getByRole("button", { name: "Return to saved briefing" })
     .click();
-  await nativeRoot
-    .getByRole("heading", { name: "Morning briefing", exact: true })
-    .waitFor();
+  await nativeRoot.getByRole("heading", { name: "Morning briefing", exact: true }).waitFor();
 
-  await nativeRoot
-    .getByRole("button", { name: "Presentation mode" })
-    .click();
+  await nativeRoot.getByRole("button", { name: "Presentation mode" }).click();
   await nativeRoot.locator(".ic-portal--toolbox-presentation").waitFor();
   for (const width of [768, 390]) {
     await page.setViewportSize({ width, height: 844 });
@@ -170,9 +164,7 @@ try {
       "Daily Toolbox must not cause page overflow at " + width + "px.",
     );
   }
-  await nativeRoot
-    .getByRole("button", { name: "Exit presentation" })
-    .click();
+  await nativeRoot.getByRole("button", { name: "Exit presentation" }).click();
   await page.setViewportSize({ width: 1440, height: 900 });
 
   const gallery = page.locator(".ic-ui-preview");
