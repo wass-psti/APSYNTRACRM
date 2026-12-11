@@ -227,7 +227,7 @@ test("application routing is presentation-only and does not introduce role or pe
   assert.match(source, /This is presentation\/routing metadata only/);
 });
 
-test("app shell consumes the ownership manifest for sidebar and checks route ownership before loading applications", () => {
+test("app shell checks workspace ownership and signed application-entry access before loading applications", () => {
   const app = readFileSync("frontend/app.js", "utf8");
   assert.match(
     app,
@@ -257,7 +257,8 @@ test("app shell consumes the ownership manifest for sidebar and checks route own
   assert.ok(routeGuard > 0 && fm1Route > routeGuard);
   assert.ok(fm1Loading > fm1Route && fm1Import > fm1Loading);
   const guardBranch = app.slice(routeGuard, fm1Route);
-  assert.match(guardBranch, /if\(!applicationRoute\.allowed\)\{/);
+  assert.match(guardBranch, /const auxiliaryDenied=normalizeAuxiliaryApplicationAccess\(state\.context\?\.auxiliary_application_access\)\?\.\[applicationRoute\.application\?\.id\]===false;/);
+  assert.match(guardBranch, /if\(!applicationRoute\.allowed\|\|auxiliaryDenied\)\{/);
   assert.match(guardBranch, /await onRoute\(\);[\s\S]*?return;/);
 });
 
