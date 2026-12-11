@@ -29,3 +29,6 @@ On 37a336b311ae5bc1e53e1d98b7f0ce36e7abd2ea, five of seven jobs passed. Registry
 
 ## ACT-04C.2 — constrained Handover presentation
 On 88305e9b4cd961b3b54db9eb8e52174a0ba228ab, the signed browser passed PO recording, editing, reload and the new single-form assertions, then failed the Admin 390 px overflow assertion. Constrain Handover-specific grid tracks and children, retain the procurement table's scroll region, and add containment/scrollability assertions at all existing widths and roles. No SQL or permission changes; existing evidence contract retained.
+
+## ACT-04C.3 — Explicitly approved native evidence producer
+User approved replacement of malware scanning for development and disposable qualification only. The previous qualified revision ce87449993a727eec5e533cc39904dbdc76335d3 passed 8/8 jobs, 5360 frontend passes, 98 focused passes and signed browser 12/12 including four draft downloads. Add the trusted producer core and actual official PDF/XLSX renderer with pinned engine injection; verify the source PO bytes, render all four variants, immutably persist and reread each artifact, then call a single transactional registration adapter. No browser-supplied model or hash, no false scan attestation. The new adapter is not deployed; database/native Storage integration and genuine signed acceptance remain necessary. No production changes.
