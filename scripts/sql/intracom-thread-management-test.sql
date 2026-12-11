@@ -47,12 +47,14 @@ begin
  result:=public.intracom_submit_v1(w,gen_random_uuid(),null,null,'create',record||'{"title":"Batch management fixture B"}'); b:=(result->>'threadId')::uuid;
  result:=public.intracom_submit_v1(w,gen_random_uuid(),null,null,'create',record||'{"title":"Batch management fixture C"}'); c:=(result->>'threadId')::uuid;
  if b::text<c::text then
+   t:=b;
    targets:=jsonb_build_array(jsonb_build_object('id',b,'version',1),jsonb_build_object('id',c,'version',2));
  else
+   t:=c;
    targets:=jsonb_build_array(jsonb_build_object('id',c,'version',1),jsonb_build_object('id',b,'version',2));
  end if;
  begin
-   perform public.intracom_submit_v1(w,gen_random_uuid(),b,1,'delete-batch',jsonb_build_object('targets',targets));
+   perform public.intracom_submit_v1(w,gen_random_uuid(),t,1,'delete-batch',jsonb_build_object('targets',targets));
    raise exception 'Stale batch accepted';
  exception when sqlstate 'PT409' then null; end;
  assert jsonb_array_length(public.intracom_list_v1(w,'{"query":"Batch management fixture"}',50,null)->'items')=2;
