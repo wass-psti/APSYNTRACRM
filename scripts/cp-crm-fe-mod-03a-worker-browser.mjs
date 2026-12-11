@@ -143,6 +143,32 @@ try{
     if(!panel.querySelector('[data-frt-detail-comment]')||!panel.querySelector('[data-frt-gm-card]'))throw Error('Native financial detail controls missing');
     adapter.disposeFundTrackerRegistryReact();
     if(panel.querySelector('[data-frt-detail-react]'))throw Error('Detail React navigation not disposed');
+    const liquidation=await import('./frontend/frt-liquidation-ui.js');
+    const finance=await import('./frontend/frt-finance-ui.js');
+    const liquidationHost=document.createElement('div');liquidationHost.className='modal-backdrop';
+    liquidationHost.innerHTML='<section class="modal"><form>'+liquidation.renderFRTLiquidationForm({requestedAmount:'100.00',spentAmount:'0.00',remainingAmount:'100.00',reconciliationState:'NOT_SUBMITTED',items:[{description:'Synthetic receipt',receiptDate:'2026-12-11',amount:'18.25'}]})+'<div class="modal-actions"><button type="submit">Submit liquidation</button></div></form></section>';
+    document.body.append(liquidationHost);liquidation.enhanceFRTLiquidationForm(liquidationHost);
+    const total=()=>liquidationHost.querySelector('[data-frt-liquidation-draft-total]').textContent;
+    if(total()!=='₱18.25')throw Error('Liquidation saved draft total');
+    liquidationHost.querySelector('[data-frt-receipt-add]').click();
+    if(total()!=='Incomplete receipts')throw Error('Incomplete receipt total');
+    const row=liquidationHost.querySelectorAll('.frt-receipt-row')[1];
+    for(const [name,value] of Object.entries({description:'Second receipt',receiptDate:'2026-12-11',amount:'31.75'})){
+     const input=row.querySelector('[data-frt-receipt="'+name+'"]');input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    if(total()!=='₱50.00'||liquidation.collectFRTLiquidationForm(liquidationHost).items.length!==2)throw Error('Liquidation exact receipt reconciliation changed');
+    const box=liquidationHost.querySelector('.modal').getBoundingClientRect();
+    if(box.left<0||box.right>innerWidth+1||liquidationHost.querySelector('.modal').scrollWidth>liquidationHost.querySelector('.modal').clientWidth+2)throw Error('Liquidation workspace overflow');
+    row.querySelector('[data-frt-receipt-remove]').click();
+    if(total()!=='₱18.25')throw Error('Liquidation remove failed');
+    liquidationHost.remove();
+    const review=document.createElement('div');review.className='modal-backdrop';
+    review.innerHTML='<section class="modal"><form>'+finance.renderFRTActionReview({label:'Finance approval',title:'<Synthetic>',voucher:'DV-FIXTURE',status:'PENDING_APPROVAL',payloadMarkup:'<input name="reason" value="Fixture">'})+'<button type="submit">Confirm Finance approval</button></form></section>';
+    document.body.append(review);
+    if(review.querySelector('[name=reason]').value!=='Fixture'||review.querySelector('.frt-action-review-card strong').textContent!=='<Synthetic>')throw Error('Review contract changed');
+    const reviewBox=review.querySelector('.modal').getBoundingClientRect();
+    if(reviewBox.left<0||reviewBox.right>innerWidth+1)throw Error('Approval review overflow');
+    review.remove();
     const samples=[];
     for(let i=0;i<6;i++){
      const r=render(full);
