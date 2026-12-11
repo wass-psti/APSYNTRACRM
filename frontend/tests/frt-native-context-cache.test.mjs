@@ -53,4 +53,6 @@ test('Fund Tracker route reuses the context before issuing another native contex
  assert.ok(route.indexOf('reuseFRTNativeContext(')>=0);
  assert.ok(route.indexOf('reuseFRTNativeContext(')<route.indexOf("db.nativeApplicationBoardContext('fund-released-tracker')"));
  assert.match(route,/frtNativeContextCache=createFRTNativeContextCache/);
+ assert.ok(route.indexOf('const fundTrackerContextScope=')<route.indexOf("db.nativeApplicationBoardContext('fund-released-tracker')"));
+ assert.ok(route.includes('auth.accessToken===fundTrackerContextScope.accessToken'));
 });

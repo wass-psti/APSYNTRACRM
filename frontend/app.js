@@ -8043,10 +8043,14 @@ async function onRoute(){
   try{
    if(!fundTrackerContext){
     frtNativeContextCache=null;
+    const fundTrackerContextScope={userId:auth.userId,accessToken:auth.accessToken,
+     workspaceId:state.context?.workspace_id};
     fundTrackerContext=await db.nativeApplicationBoardContext('fund-released-tracker');
-    frtNativeContextCache=createFRTNativeContextCache(fundTrackerContext,{
-     userId:auth.userId,accessToken:auth.accessToken,workspaceId:state.context?.workspace_id
-    });
+    if(auth.isSignedIn&&auth.userId===fundTrackerContextScope.userId&&
+       auth.accessToken===fundTrackerContextScope.accessToken&&
+       state.context?.workspace_id===fundTrackerContextScope.workspaceId){
+     frtNativeContextCache=createFRTNativeContextCache(fundTrackerContext,fundTrackerContextScope);
+    }
    }
   }catch(error){
    if(!finishApplicationRouteRead(routeRead))return;
