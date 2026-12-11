@@ -83,7 +83,8 @@ function renderSourceStatus(sources) {
       const returned = Number.isSafeInteger(source.itemCount) ? source.itemCount : 0;
       const unread = Number.isSafeInteger(source.unreadCount) ? source.unreadCount : 0;
       const pending = Number.isSafeInteger(source.pendingCount) ? source.pendingCount : 0;
-      counts = returned + " returned · " + unread + " unread · " + pending + " need action";
+      const unreadLabel = source.countsPartial ? "unread in returned page" : "unread";
+      counts = returned + " returned · " + unread + " " + unreadLabel + " · " + pending + " need action";
     } else if (source.status === "skipped") {
       counts = (source.reason || "Not available in this workspace.") + " · counts unavailable";
     } else {
