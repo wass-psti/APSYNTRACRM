@@ -8,7 +8,7 @@ function fixture() {
   return {
     unreadCount: 2,
     pendingCount: 1,
-    failedSources: [],
+    failedSources: ["chatroom"],
     sources: [
       { source: "timetracker", status: "success", itemCount: 1, unreadCount: 0, pendingCount: 1 },
       { source: "order-intake", status: "success", itemCount: 1, unreadCount: 2, pendingCount: 0 },
@@ -52,8 +52,8 @@ test("renders source labels, timestamps, unread state and action-required state"
     now: new Date("2026-12-10T12:00:00.000Z"),
   });
 
-  assert.match(html, /2 unread/);
-  assert.match(html, /1 need action/);
+  assert.match(html, /2 known unread/);
+  assert.match(html, /1 known need action/);
   assert.match(html, /Purchase order approved/);
   assert.match(html, /Order Intake/);
   assert.match(html, /TimeTracker/);
@@ -118,6 +118,9 @@ test("escapes notification text and does not turn source content into markup", (
 test("reports partial source failures and retains healthy source notifications", () => {
   const data = fixture();
   data.failedSources = ["fm1"];
+  const fm1 = data.sources.find((source) => source.source === "fm1");
+  fm1.status = "error";
+  fm1.error = "FM1 read unavailable";
 
   const html = renderNotificationInbox(data);
 
@@ -167,4 +170,5 @@ test("notification bell badge counts unread messages and action-required approva
   assert.match(shell, /badgeElement\.textContent = badgeCount/);
   assert.match(shell, /unreadCount \? .* unread/);
   assert.match(shell, /pendingCount \? .* need action/);
+  assert.match(shell, /failedCount \? .* source.* unavailable/);
 });
