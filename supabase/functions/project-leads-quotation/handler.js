@@ -51,7 +51,7 @@ export function createQuotationHandler({authenticate,adapterFor,local=false}){
    const input=await boundedJson(request);
    if(!input||typeof input!=="object"||Array.isArray(input))throw new QuotationIssueError("Invalid request.");
    const {operation,...fields}=input;checkIdentity(fields);
-   const adapter=adapterFor(claims);
+   const adapter=adapterFor(claims,{workspaceId:fields.workspaceId,leadId:fields.leadId,quoteId:fields.quoteId});
    const envelope=value=>({contract:"project-leads-native-quotation-"+operation+"-v1",crmUserId:claims.sub,workspaceId:fields.workspaceId,leadId:fields.leadId,quoteId:fields.quoteId,...value});
    if(operation==="current"){
     if(!keys(fields,identity))throw new QuotationIssueError("Invalid current quotation request.");
