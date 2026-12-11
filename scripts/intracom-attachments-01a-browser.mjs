@@ -214,7 +214,12 @@ async function main() {
   const server = createServer((request, response) => {
     if (request.url === "/management") {
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      response.end(html.replace("/scripts/intracom-attachments-01a-browser-page.js", "/scripts/intracom-thread-management-browser-page.js"));
+      response.end(
+        html.replace(
+          "/scripts/intracom-attachments-01a-browser-page.js",
+          "/scripts/intracom-thread-management-browser-page.js",
+        ),
+      );
       return;
     }
     if (request.url === "/") {
@@ -362,7 +367,6 @@ async function main() {
     }
     assert.deepEqual(pageErrors, []);
 
-
     // Signed native React acceptance; all records belong to this disposable actor.
     await page.setViewportSize({ width: 1440, height: 900 });
     const title = "Management browser " + randomUUID();
@@ -371,14 +375,22 @@ async function main() {
       const item = await repo.submit({
         requestId: randomUUID(),
         action: "create",
-        record: { departmentId: "SALES", type: "Topic", title: title + " " + suffix, body: "Original management body" },
+        record: {
+          departmentId: "SALES",
+          type: "Topic",
+          title: title + " " + suffix,
+          body: "Original management body",
+        },
       });
       records.push(item.threadId);
     }
     await page.goto(origin + "/management", { waitUntil: "domcontentloaded" });
-    const card = (text) => page.locator(".ic-thread-card").filter({ hasText: text });
+    const card = (text) =>
+      page.locator(".ic-thread-card").filter({ hasText: text });
     const form = page.locator('[data-native-form="thread-management"]');
-    await card(title + " single").getByRole("button", { name: /^Rename / }).click();
+    await card(title + " single")
+      .getByRole("button", { name: /^Rename / })
+      .click();
     await form.getByLabel("Thread title").fill(title + " renamed");
     await form.getByRole("button", { name: "Save title" }).click();
     await card(title + " renamed").waitFor();
@@ -387,28 +399,61 @@ async function main() {
     const renamed = await repo.loadThread(records[0]);
     assert.equal(renamed.thread.title, title + " renamed");
     assert.equal(renamed.thread.body, "Original management body");
-    await card(title + " renamed").getByRole("button", { name: /^Delete / }).click();
+    await card(title + " renamed")
+      .getByRole("button", { name: /^Delete / })
+      .click();
     await form.getByRole("button", { name: "Cancel" }).click();
     await card(title + " renamed").waitFor();
-    await card(title + " renamed").getByRole("button", { name: /^Delete / }).click();
-    await form.getByRole("button", { name: "Confirm delete (1)", exact: true }).click();
+    await card(title + " renamed")
+      .getByRole("button", { name: /^Delete / })
+      .click();
+    await form
+      .getByRole("button", { name: "Confirm delete (1)", exact: true })
+      .click();
     await card(title + " renamed").waitFor({ state: "detached" });
-    await page.getByRole("button", { name: "Select threads", exact: true }).click();
-    await card(title + " batch A").getByRole("checkbox").check();
-    await card(title + " batch B").getByRole("checkbox").check();
-    await page.getByRole("button", { name: "Delete selected (2)", exact: true }).click();
-    await form.getByRole("button", { name: "Confirm delete (2)", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Select threads", exact: true })
+      .click();
+    await card(title + " batch A")
+      .getByRole("checkbox")
+      .check();
+    await card(title + " batch B")
+      .getByRole("checkbox")
+      .check();
+    await page
+      .getByRole("button", { name: "Delete selected (2)", exact: true })
+      .click();
+    await form
+      .getByRole("button", { name: "Confirm delete (2)", exact: true })
+      .click();
     await card(title + " batch A").waitFor({ state: "detached" });
     await card(title + " batch B").waitFor({ state: "detached" });
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: /Delete IC-/ }).first().waitFor();
+    await page
+      .getByRole("button", { name: /Delete IC-/ })
+      .first()
+      .waitFor();
     assert.equal(await card(title).count(), 0);
     for (const id of records) {
-      await assert.rejects(repo.loadThread(id), (error) => error.code === "P0002");
+      await assert.rejects(
+        repo.loadThread(id),
+        (error) => error.code === "P0002",
+      );
     }
-    assert.equal(Number(sql("select count(*) from intracom.thread where id in (" + records.map(quote).join(",") + ") and deleted_at is not null")), 3);
+    assert.equal(
+      Number(
+        sql(
+          "select count(*) from intracom.thread where id in (" +
+            records.map(quote).join(",") +
+            ") and deleted_at is not null",
+        ),
+      ),
+      3,
+    );
     assert.deepEqual(pageErrors, []);
-    console.log("CP-INTRACOM-THREAD-MGMT-01A_SIGNED_BROWSER_ACCEPTANCE passed: rename, cancel, single delete, atomic batch delete, reload, retained audit rows");
+    console.log(
+      "CP-INTRACOM-THREAD-MGMT-01A_SIGNED_BROWSER_ACCEPTANCE passed: rename, cancel, single delete, atomic batch delete, reload, retained audit rows",
+    );
 
     const result = {
       status: "passed",
@@ -423,7 +468,14 @@ async function main() {
       quickView: ["application/pdf", "image/png"],
       responsiveWidths,
       pageErrors,
-      threadManagement: { rename: true, cancel: true, singleDelete: true, batchDelete: true, reload: true, retainedRows: 3 },
+      threadManagement: {
+        rename: true,
+        cancel: true,
+        singleDelete: true,
+        batchDelete: true,
+        reload: true,
+        retainedRows: 3,
+      },
     };
     mkdirSync("artifacts", { recursive: true });
     writeFileSync(
