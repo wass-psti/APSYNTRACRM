@@ -1,0 +1,59 @@
+# CP-INTRACOM-07A.4 — HR Membership Reconciliation and Final Signed Acceptance
+
+**Scope:** production HR directory membership, Daily Toolbox audience separation, and final acceptance evidence.
+
+## Production membership
+
+The approved production recipient set contains three existing HR identities. Each has one row in `intracom.department_grant` for the existing workspace and `department_id = 'HR'`, with:
+
+- `can_post = false`
+- `can_moderate = false`
+
+The grants use the existing `intracom.can_read()` contract. The duplicate HR directory identity and all IT directory identities remain unselected.
+
+Provisioning was performed as a data-only change. It did not alter `intracom.can_read()`, RLS policies, table privileges, role memberships, storage policies, or the existing scheduler.
+
+## Identity reconciliation
+
+The canonical Ma. Elizabeth HR identity is the existing HR-role account. The separate employee-role identity remains excluded from HR membership.
+
+The requested duplicate-account cleanup is a separate identity lifecycle operation. The literal email domain supplied in the request did not match an existing account; the matching duplicate candidate uses the organization's `.com.ph` domain. No account was deleted, disabled, or transferred during HR grant provisioning. Cleanup remains pending exact account-address confirmation and a complete dependency review.
+
+No employee email addresses or authentication identifiers are stored in this public implementation document.
+
+## Regression coverage
+
+The disposable PostgreSQL fixture `scripts/sql/intracom-toolbox-briefing-test.sql` now verifies:
+
+- Three selected HR recipients can read HR through the existing membership contract.
+- All three selected grants remain read-only.
+- A same-name duplicate HR directory identity without a grant cannot read HR.
+- An unselected IT identity receives no HR grant and cannot read the HR snapshot.
+- A selected HR recipient can read the separate HR briefing through the signed RPC.
+- The fixture-only publisher used to create representative HR discussion data is separate from the three read-only recipients.
+
+The existing fixture continues to cover group/HR snapshot separation, counts, filters, navigation, snapshot persistence, scheduler retry, late fallback, and duplicate-publication prevention.
+
+## Existing production architecture
+
+- One existing workspace scheduler job remains responsible for the Daily Toolbox snapshots.
+- The configured timezone remains Asia/Manila.
+- The scheduled briefing time remains 07:00 on the configured workdays.
+- Published snapshots remain immutable; live view remains the compatibility fallback.
+- No new service, scheduler, database, or model-training mechanism is introduced.
+
+## Acceptance status
+
+| Gate | Evidence |
+|---|---|
+| Production read-only HR grants | Verified: 3 selected recipients; zero posting or moderation grants |
+| Unselected duplicate and IT membership | Verified: no HR read grant |
+| Existing membership function and RLS | Preserved |
+| Disposable HR membership regression | Added; CI execution pending |
+| Existing snapshot, retry, and live fallback regressions | Present in the existing fixture; new CI execution pending |
+| Genuine signed HR browser acceptance | Pending an authenticated session for an existing HR account |
+| Responsive HR browser acceptance | Pending genuine signed HR session; existing shared-component responsive suite remains in place |
+| Duplicate account removal | Pending exact email-address confirmation and dependency review |
+| Latest mainline Worker release | Recheck after the consolidated merge |
+
+The current browser session is an IT account and is not used as a substitute for signed HR acceptance.
