@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DomainApi} from '../data.js';
+import {invalidateBoardCacheFromHint} from '../board/cache-channel.js';
 import {
  NATIVE_APPLICATIONS,normalizeNativeApplicationBoardContext,
  nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,
@@ -213,4 +214,36 @@ test('native context bounds invalidation retries at one attempt',async()=>{
  await new Promise(resolve=>setImmediate(resolve));
  api.invalidateBoardCache();pending.shift()(make('tradelink'));
  await assert.rejects(result,/Signed native application context changed/);
+});
+
+test('cross-tab cache hints do not cancel an in-flight signed TradeLink context read',async()=>{
+ let resolveContext,contextCalls=0,nativeCalls=0;
+ const auth={userId,accessToken:'same-token',authorized:async path=>{
+  const rpc=path.split('/').at(-1);
+  if(rpc==='wm_auth_access_context'){
+   contextCalls++;
+   return new Promise(resolve=>{resolveContext=resolve;});
+  }
+  if(rpc==='native_application_board_context'){
+   nativeCalls++;
+   return make('tradelink');
+  }
+  throw new Error('Unexpected RPC '+rpc);
+ }};
+ const api=new DomainApi(auth);
+ const pending=api.nativeApplicationBoardContext('tradelink');
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(contextCalls,1);
+ assert.equal(nativeCalls,1);
+ const contextGeneration=api.contextReadGeneration;
+ const boardGeneration=api.boardReadGeneration;
+ assert.equal(invalidateBoardCacheFromHint(api,{boardId:null,revision:null}),true);
+ assert.equal(invalidateBoardCacheFromHint(api,{boardId:null,revision:null}),true);
+ assert.equal(api.contextReadGeneration,contextGeneration);
+ assert.equal(api.boardReadGeneration,boardGeneration+2);
+ resolveContext({user_id:userId,workspace_id:workspaceId,profile:{status:'active'}});
+ const resolved=await pending;
+ assert.equal(resolved.board.id,NATIVE_APPLICATIONS.tradelink.boardId);
+ assert.equal(contextCalls,1);
+ assert.equal(nativeCalls,1);
 });
