@@ -100,7 +100,7 @@ if [[ "${1:-}" == "--repeat-validation" || -f "$ROOT/sql/candidates/cp-tl-quotat
 fi
 
 if [[ -f "$ROOT/sql/candidates/cp-tl-quotation-approval-01b.sql" ]]; then
- for file in sql/candidates/cp-tl-quotation-approval-01b.sql sql/tests/cp-tl-quotation-approval-01b-disposable.sql sql/candidates/cp-tl-quotation-approval-01b2.sql sql/tests/cp-tl-quotation-approval-01b2-disposable.sql sql/candidates/cp-tl-quotation-approval-01b3.sql sql/tests/cp-tl-quotation-approval-01b3-disposable.sql sql/candidates/cp-tl-quotation-approval-01c.sql sql/tests/cp-tl-quotation-approval-01c-disposable.sql sql/candidates/cp-tl-quotation-approval-01c2.sql sql/tests/cp-tl-quotation-approval-01c2-disposable.sql sql/candidates/cp-tl-quotation-approval-01d.sql sql/tests/cp-tl-quotation-approval-01d-disposable.sql; do
+ for file in sql/candidates/cp-tl-quotation-approval-01b.sql sql/tests/cp-tl-quotation-approval-01b-disposable.sql sql/candidates/cp-tl-quotation-approval-01b2.sql sql/tests/cp-tl-quotation-approval-01b2-disposable.sql sql/candidates/cp-tl-quotation-approval-01b3.sql sql/tests/cp-tl-quotation-approval-01b3-disposable.sql sql/candidates/cp-tl-quotation-approval-01c.sql sql/tests/cp-tl-quotation-approval-01c-disposable.sql sql/candidates/cp-tl-quotation-approval-01c2.sql sql/tests/cp-tl-quotation-approval-01c2-disposable.sql sql/candidates/cp-tl-quotation-approval-01d.sql sql/tests/cp-tl-quotation-approval-01d-disposable.sql sql/candidates/cp-tl-quotation-approval-01d2.sql sql/tests/cp-tl-quotation-approval-01d2-disposable.sql; do
   echo "== $file =="
   docker exec -i "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d postgres -q -f "/repo/$file"
  done
