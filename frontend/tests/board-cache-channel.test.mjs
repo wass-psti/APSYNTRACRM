@@ -399,7 +399,7 @@ test('repeated cross-tab cache hints do not cancel a pending signed TradeLink co
    status:'active',archived_at:null,trashed_at:null
   }
  };
- const auth={userId,isSignedIn:true,accessToken:'token',authorized:async path=>{
+ const auth={userId:user,isSignedIn:true,accessToken:'token',authorized:async path=>{
   const rpc=path.split('/').at(-1);
   if(rpc==='wm_auth_access_context'){
    contextCalls++;
