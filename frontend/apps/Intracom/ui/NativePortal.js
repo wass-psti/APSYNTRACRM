@@ -46,6 +46,23 @@ const FEED_ITEMS = [
   "Closed",
 ];
 
+const TOOLBOX_WORKDAYS = [
+  { id: 1, label: "Monday" },
+  { id: 2, label: "Tuesday" },
+  { id: 3, label: "Wednesday" },
+  { id: 4, label: "Thursday" },
+  { id: 5, label: "Friday" },
+  { id: 6, label: "Saturday" },
+  { id: 7, label: "Sunday" },
+];
+
+const TOOLBOX_QUEUE_GUIDANCE = {
+  Open: "High-priority and unassigned work first, followed by newly opened discussions.",
+  "In Progress": "Overdue and due-today work first, followed by the next target dates.",
+  "Waiting for Input": "Longest-waiting items first, with the requested input and follow-up owner.",
+  Closed: "Recent closures first, followed by the full historical closed list.",
+};
+
 const SORT_ITEMS = [
   { id: "latest", name: "Latest activity" },
   { id: "relevance", name: "Relevance" },
@@ -102,6 +119,17 @@ function personName(id, snapshot, people) {
   return (
     people.find((person) => person.id === id)?.name ||
     (id ? "Former participant" : "Unassigned")
+  );
+}
+
+function isMissingToolboxBriefingRpc(error) {
+  const code = String(error?.code || "");
+  return (
+    code === "PGRST202" ||
+    code === "42883" ||
+    /intracom_toolbox_briefing_v1.*(not found|does not exist|schema cache)/i.test(
+      error?.message || "",
+    )
   );
 }
 
@@ -694,6 +722,11 @@ export function NativePortal({
   const [cursor, setCursor] = useState(null);
   const [detail, setDetail] = useState(null);
   const [toolbox, setToolbox] = useState(null);
+  const [toolboxBriefing, setToolboxBriefing] = useState(null);
+  const [toolboxAudience, setToolboxAudience] = useState("group");
+  const [toolboxLive, setToolboxLive] = useState(false);
+  const [toolboxLegacy, setToolboxLegacy] = useState(false);
+  const [toolboxPresentation, setToolboxPresentation] = useState(false);
   const [reports, setReports] = useState(null);
   const [page, setPage] = useState("feed");
   const [feed, setFeed] = useState("All Departments");
@@ -995,17 +1028,61 @@ export function NativePortal({
     setCursor(result.nextCursor);
   }
 
-  async function loadToolboxPage(nextScope = scope, nextQueue = queue) {
-    const value = await repository.loadToolbox(nextScope);
-    if (!active()) return;
-    setToolbox(value);
-    const nextFilter = {
-      ...nextScope,
-      status: nextQueue,
-      groupOnly: true,
-    };
-    setFilter(nextFilter);
-    await loadList(nextFilter);
+  async function loadToolboxPage(
+    nextScope = scope,
+    nextQueue = queue,
+    nextAudience = toolboxAudience,
+    nextLive = toolboxLive,
+  ) {
+    const audience = nextAudience === "hr" ? "hr" : "group";
+    const effectiveScope =
+      audience === "hr"
+        ? { departmentId: "HR", ownerId: nextScope.ownerId }
+        : nextScope;
+    try {
+      const value = await repository.loadToolboxBriefing({
+        audience,
+        departmentId: audience === "group" ? nextScope.departmentId : null,
+        ownerId: nextScope.ownerId,
+        live: nextLive,
+      });
+      if (!active()) return;
+      setToolboxBriefing(value);
+      setToolbox(null);
+      setToolboxLegacy(false);
+      setToolboxAudience(audience);
+      setToolboxLive(value.mode === "live");
+      setFilter({
+        ...effectiveScope,
+        status: nextQueue,
+        groupOnly: audience === "group",
+      });
+      setItems([]);
+      setCursor(null);
+    } catch (error) {
+      if (!isMissingToolboxBriefingRpc(error)) throw error;
+      const legacyScope =
+        audience === "group"
+          ? nextScope
+          : { departmentId: null, ownerId: nextScope.ownerId };
+      const value = await repository.loadToolbox(legacyScope);
+      if (!active()) return;
+      setToolbox(value);
+      setToolboxBriefing(null);
+      setToolboxLegacy(true);
+      setToolboxAudience("group");
+      setToolboxLive(true);
+      setFilter({
+        ...legacyScope,
+        status: nextQueue,
+        groupOnly: true,
+      });
+      await loadList({
+        ...legacyScope,
+        status: nextQueue,
+        groupOnly: true,
+      });
+    }
   }
 
   async function loadReportPage(nextFilter = reportFilter) {
@@ -1125,6 +1202,10 @@ export function NativePortal({
     if (page === "departments" && department) {
       nextFilter = { departmentId: department, groupOnly: false };
     } else if (page === "toolbox") {
+      if (!toolboxLegacy) {
+        await loadToolboxPage(scope, queue, toolboxAudience, toolboxLive);
+        return;
+      }
       const value = await repository.loadToolbox(scope);
       if (!isCurrent() || !active()) return;
       setToolbox(value);
@@ -1442,6 +1523,11 @@ export function NativePortal({
           setCursor(null);
           setReports(null);
           setToolbox(null);
+          setToolboxBriefing(null);
+          setToolboxAudience("group");
+          setToolboxLive(false);
+          setToolboxLegacy(false);
+          setToolboxPresentation(false);
           setPage("feed");
           setFilter({ groupOnly: true });
           pendingRef.current = null;
@@ -1469,6 +1555,7 @@ export function NativePortal({
       setSelectedIds([]);
       setSelectionMode(false);
       setPage(nextPage);
+      if (nextPage !== "toolbox") setToolboxPresentation(false);
       if (nextPage === "feed") {
         setFeed("All Departments");
         const nextFilter = { groupOnly: true };
@@ -1531,12 +1618,28 @@ export function NativePortal({
 
   function selectQueue(value) {
     if (blockPendingNavigation()) return;
+    setQueue(value);
+    if (page === "toolbox" && !toolboxLegacy) return;
     void perform(async () => {
-      setQueue(value);
-      const nextFilter = { ...scope, status: value, groupOnly: true };
+      const nextFilter = {
+        ...scope,
+        status: value,
+        groupOnly: true,
+      };
       setFilter(nextFilter);
       await loadList(nextFilter);
     });
+  }
+
+  function toggleToolboxLive(nextLive) {
+    if (blockPendingNavigation()) return;
+    void perform(async () => {
+      await loadToolboxPage(scope, queue, toolboxAudience, nextLive);
+    });
+  }
+
+  function saveToolboxSchedule(event) {
+    submitForm("toolbox-settings", event);
   }
 
   function submitForm(kind, event) {
@@ -1583,12 +1686,25 @@ export function NativePortal({
         setFilter(nextFilter);
         await loadList(nextFilter);
       } else if (kind === "toolbox") {
+        const nextAudience = record.audience === "hr" ? "hr" : "group";
         const nextScope = {
-          departmentId: record.departmentId || null,
+          departmentId:
+            nextAudience === "group" ? record.departmentId || null : null,
           ownerId: record.ownerId || null,
         };
         setScope(nextScope);
-        await loadToolboxPage(nextScope, queue);
+        setToolboxAudience(nextAudience);
+        await loadToolboxPage(nextScope, queue, nextAudience, false);
+      } else if (kind === "toolbox-settings") {
+        const workdays = TOOLBOX_WORKDAYS.filter(
+          (day) => Boolean(record["workday" + day.id]),
+        ).map((day) => day.id);
+        await repository.saveToolboxSettings({
+          scheduleTime: record.scheduleTime,
+          workdays,
+        });
+        await loadToolboxPage(scope, queue, toolboxAudience, toolboxLive);
+        setNotice("Morning briefing schedule saved.");
       } else if (kind === "report") {
         const nextFilter = {
           start: record.start,
@@ -1633,6 +1749,7 @@ export function NativePortal({
       setSelectedIds([]);
       setSelectionMode(false);
       setDetailLoading(true);
+      setToolboxPresentation(false);
       setTransferDepartment("");
       setTransferOwner("");
       try {
@@ -2902,7 +3019,7 @@ export function NativePortal({
     );
   }
 
-  function renderToolbox() {
+  function renderLegacyToolbox() {
     if (!toolbox) {
       return h(LoadingState, { label: "Loading Daily Toolbox…" });
     }
@@ -3000,6 +3117,420 @@ export function NativePortal({
               h(Button, { onClick: loadMore, disabled: busy }, "Load more"),
             )
           : null,
+      ),
+    );
+  }
+
+  function renderToolboxRows(rows) {
+    if (!rows.length) {
+      return h(EmptyState, {
+        title: "No discussions in this queue",
+        description:
+          "There are no matching threads in the selected workspace and owner scope.",
+      });
+    }
+    return h(
+      "div",
+      { className: "ic-toolbox-list" },
+      rows.map((row) =>
+        h(
+          "article",
+          { key: row.id, className: "ic-toolbox-row" },
+          h(
+            "div",
+            { className: "ic-toolbox-row__main" },
+            h(
+              "div",
+              { className: "ic-toolbox-row__eyebrow" },
+              h("span", { className: "ic-thread-reference" }, row.reference),
+              h(StatusBadge, { status: row.status }),
+              h(
+                Badge,
+                { tone: row.priority === "High" ? "warning" : "neutral" },
+                row.priority + " priority",
+              ),
+            ),
+            h("h3", { className: "ic-toolbox-row__title" }, row.title),
+            h(
+              "div",
+              { className: "ic-toolbox-row__meta" },
+              h("span", null, row.departmentName),
+              h("span", null, "Owner: " + (row.ownerName || "Unassigned")),
+              h("span", null, "Due: " + formatDate(row.targetDate)),
+              h("span", null, "Updated: " + formatDateTime(row.lastActivity)),
+            ),
+            row.nextAction
+              ? h(
+                  "p",
+                  { className: "ic-toolbox-row__detail" },
+                  h("strong", null, "Next action: "),
+                  row.nextAction,
+                )
+              : null,
+            row.status === "Waiting for Input"
+              ? h(
+                  "p",
+                  { className: "ic-toolbox-row__detail" },
+                  h("strong", null, "Waiting on: "),
+                  row.waitingOn || "Not specified",
+                  " · ",
+                  h("strong", null, "Input needed: "),
+                  row.waitingFor || "Not specified",
+                  " · ",
+                  row.waitingDays ?? 0,
+                  " day(s)",
+                )
+              : null,
+            row.status === "Closed"
+              ? h(
+                  "p",
+                  { className: "ic-toolbox-row__detail" },
+                  h("strong", null, "Resolution: "),
+                  row.resolutionSummary || row.outcome || "No summary recorded",
+                )
+              : null,
+          ),
+          h(
+            "div",
+            { className: "ic-toolbox-row__actions" },
+            row.recentlyClosed
+              ? h(Badge, { tone: "success" }, "Recently closed")
+              : null,
+            h(
+              Button,
+              {
+                variant: "secondary",
+                size: "small",
+                onClick: () => openThread(row.id),
+                disabled: busy,
+              },
+              h(Icon, { name: "external-link", size: 15 }),
+              "Open current thread",
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  function renderToolbox() {
+    if (toolboxLegacy) return renderLegacyToolbox();
+    if (!toolboxBriefing) {
+      return h(LoadingState, { label: "Loading Daily Toolbox briefing…" });
+    }
+
+    const briefing = toolboxBriefing;
+    const schedule = briefing.schedule;
+    const live = briefing.mode === "live";
+    const hasSavedBriefing = Boolean(briefing.briefingDate && briefing.asOf);
+    const audienceLabel =
+      toolboxAudience === "hr" ? "HR & Administration" : "All Group Workspaces";
+    const scopeLabel =
+      toolboxAudience === "hr"
+        ? audienceLabel
+        : scope.departmentId
+          ? departmentName(scope.departmentId)
+          : audienceLabel;
+    const rows = briefing.rows.filter((row) => row.status === queue);
+    const ownerOptions =
+      toolboxAudience === "hr"
+        ? people.filter((person) => ["HR", "IT"].includes(person.departmentId))
+        : people;
+
+    let briefingDescription;
+    if (live) {
+      briefingDescription =
+        "Live workload as of " +
+        formatDateTime(briefing.liveAsOf) +
+        ". Changes are reflected immediately.";
+    } else if (briefing.mode === "fallback") {
+      briefingDescription =
+        "Today's scheduled briefing is pending. Showing the last successful snapshot from " +
+        formatDate(briefing.briefingDate) +
+        ", captured " +
+        formatDateTime(briefing.asOf) +
+        ".";
+    } else {
+      briefingDescription =
+        "Stable snapshot captured " +
+        formatDateTime(briefing.asOf) +
+        ". Thread links open the latest discussion state.";
+    }
+
+    return h(
+      "div",
+      {
+        className:
+          "ic-page-stack" +
+          (toolboxPresentation ? " ic-toolbox-page--presentation" : ""),
+      },
+      h(PageHeader, {
+        eyebrow: "INTRACOM / OPERATIONS",
+        title: "Daily Toolbox",
+        description:
+          "Morning briefing for APSGroup workspaces, with saved status queues and live discussion links.",
+        actions: h(
+          Button,
+          {
+            variant: "secondary",
+            size: "small",
+            onClick: () => setToolboxPresentation((value) => !value),
+          },
+          h(
+            Icon,
+            {
+              name: toolboxPresentation ? "minimize-2" : "maximize-2",
+              size: 15,
+            },
+          ),
+          toolboxPresentation ? "Exit presentation" : "Presentation mode",
+        ),
+      }),
+      h(
+        SurfaceCard,
+        {
+          title: live
+            ? "Live workload"
+            : briefing.mode === "fallback"
+              ? "Last successful briefing"
+              : "Morning briefing",
+          description: briefingDescription,
+        },
+        h(
+          "div",
+          { className: "ic-toolbox-status" },
+          h(
+            "div",
+            null,
+            h("span", { className: "ic-toolbox-status__label" }, "Briefing scope"),
+            h("strong", null, scopeLabel),
+          ),
+          h(
+            "div",
+            null,
+            h("span", { className: "ic-toolbox-status__label" }, "Briefing date"),
+            h(
+              "strong",
+              null,
+              briefing.briefingDate ? formatDate(briefing.briefingDate) : "Not published",
+            ),
+          ),
+          h(
+            "div",
+            null,
+            h("span", { className: "ic-toolbox-status__label" }, "Status as of"),
+            h(
+              "strong",
+              null,
+              live ? formatDateTime(briefing.liveAsOf) : formatDateTime(briefing.asOf),
+            ),
+          ),
+          h(
+            "div",
+            null,
+            h("span", { className: "ic-toolbox-status__label" }, "Schedule"),
+            h(
+              "strong",
+              null,
+              schedule.scheduleTime + " · Asia/Manila",
+            ),
+          ),
+        ),
+        briefing.lastError && schedule.canConfigure
+          ? h(
+              "div",
+              { className: "ic-toolbox-alert", role: "alert" },
+              h(Icon, { name: "alert-circle", size: 18 }),
+              h(
+                "div",
+                null,
+                h("strong", null, "Scheduled briefing needs attention"),
+                h("p", null, briefing.lastError),
+                h(
+                  "span",
+                  null,
+                  "Last attempt: " + formatDateTime(briefing.lastAttemptAt) +
+                    ". The scheduler retries automatically.",
+                ),
+              ),
+            )
+          : null,
+        live && hasSavedBriefing
+          ? h(
+              Button,
+              {
+                variant: "secondary",
+                size: "small",
+                onClick: () => toggleToolboxLive(false),
+                disabled: busy,
+              },
+              h(Icon, { name: "calendar-check", size: 15 }),
+              "Return to saved briefing",
+            )
+          : !live
+            ? h(
+                Button,
+                {
+                  variant: "secondary",
+                  size: "small",
+                  onClick: () => toggleToolboxLive(true),
+                  disabled: busy,
+                },
+                h(Icon, { name: "activity", size: 15 }),
+                "Open live view",
+              )
+            : null,
+      ),
+      h(
+        SurfaceCard,
+        {
+          title: "Workload scope",
+          description:
+            "The group briefing excludes the restricted HR workspace. HR scope must be selected explicitly.",
+        },
+        h(
+          NativeForm,
+          {
+            kind: "toolbox",
+            onSubmit: applyToolboxScope,
+            error: formErrors.toolbox,
+            busy,
+            submitLabel: "Apply scope",
+            submitIcon: "sliders-horizontal",
+          },
+          h(
+            FieldGrid,
+            null,
+            h(SelectField, {
+              name: "audience",
+              label: "Briefing scope",
+              options: [
+                { id: "group", name: "All Group Workspaces" },
+                ...(schedule.canReadHr
+                  ? [{ id: "hr", name: "HR & Administration" }]
+                  : []),
+              ],
+              value: toolboxAudience,
+            }),
+            toolboxAudience === "group"
+              ? h(SelectField, {
+                  name: "departmentId",
+                  label: "Workspace",
+                  options: departments.filter(
+                    (item) => !["HR", "OJT_PENDING"].includes(item.id),
+                  ),
+                  value: scope.departmentId || "",
+                  emptyLabel: "All Group Workspaces",
+                })
+              : h(
+                  "div",
+                  { className: "ic-toolbox-scope-label" },
+                  h("span", { className: "ic-ui-field__label" }, "Workspace"),
+                  h("strong", null, "HR & Administration"),
+                  h("span", null, "Restricted HR briefing"),
+                ),
+            h(SelectField, {
+              name: "ownerId",
+              label: "Owner",
+              options: ownerOptions,
+              value: scope.ownerId || "",
+              emptyLabel: "All owners",
+            }),
+          ),
+        ),
+      ),
+      schedule.canConfigure
+        ? h(
+            SurfaceCard,
+            {
+              title: "Morning briefing schedule",
+              description:
+                "IT can adjust the start time and workdays. The default is 7:00 a.m. Philippines time, Monday to Friday.",
+            },
+            h(
+              NativeForm,
+              {
+                kind: "toolbox-settings",
+                onSubmit: saveToolboxSchedule,
+                error: formErrors["toolbox-settings"],
+                busy,
+                submitLabel: "Save schedule",
+                submitIcon: "calendar-clock",
+              },
+              h(Field, {
+                name: "scheduleTime",
+                label: "Start time (Philippines time)",
+                type: "time",
+                value: schedule.scheduleTime,
+                required: true,
+              }),
+              h(
+                "fieldset",
+                { className: "ic-toolbox-workdays" },
+                h("legend", null, "Workdays"),
+                TOOLBOX_WORKDAYS.map((day) =>
+                  h(
+                    "label",
+                    { key: day.id, className: "ic-check-field" },
+                    h("input", {
+                      type: "checkbox",
+                      name: "workday" + day.id,
+                      value: String(day.id),
+                      defaultChecked: schedule.workdays.includes(day.id),
+                    }),
+                    day.label,
+                  ),
+                ),
+              ),
+            ),
+          )
+        : null,
+      h(
+        "div",
+        { className: "ic-metric-row ic-metric-row--four" },
+        STATUSES.map((status) =>
+          h(
+            Button,
+            {
+              key: status,
+              variant: queue === status ? "primary" : "secondary",
+              className: "ic-metric-card",
+              onClick: () => selectQueue(status),
+              disabled: busy,
+            },
+            h("span", { className: "ic-metric-card__label" }, status),
+            " · ",
+            h(
+              "strong",
+              { className: "ic-metric-card__value" },
+              briefing.counts[status] ?? 0,
+            ),
+          ),
+        ),
+      ),
+      h(
+        "div",
+        { className: "ic-metric-row ic-metric-row--four" },
+        [
+          ["High priority", briefing.highPriority],
+          ["Due / overdue", briefing.dueOrOverdue],
+          ["Unassigned", briefing.unassigned],
+          ["Waiting for input", briefing.waitingForInput],
+        ].map(([label, value]) =>
+          h(
+            SurfaceCard,
+            { key: label, title: label },
+            h("strong", { className: "ic-metric-card__value" }, value ?? 0),
+          ),
+        ),
+      ),
+      h(
+        SurfaceCard,
+        {
+          title: queue + " queue",
+          description: TOOLBOX_QUEUE_GUIDANCE[queue],
+        },
+        renderToolboxRows(rows),
       ),
     );
   }
@@ -3512,7 +4043,11 @@ export function NativePortal({
     "section",
     {
       ref: rootRef,
-      className: "intracom ic-portal",
+      className:
+        "intracom ic-portal" +
+        (page === "toolbox" && toolboxPresentation
+          ? " ic-portal--toolbox-presentation"
+          : ""),
       "aria-label": "INTRACOM Portal",
       "data-ic-renderer": "react-native",
       "aria-busy": busy ? "true" : "false",
