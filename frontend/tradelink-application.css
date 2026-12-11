@@ -159,7 +159,7 @@
  margin:4px 0;padding:10px 12px;border:1px solid var(--ref-line,#e1e7f0);
  border-radius:10px;background:var(--ref-sunken,#f6f8fc);
 }
-.aps-tradelink-app .tl-reference-totals .tl-ref-total-discount-fields{
+.aps-tradelink-app .tl-reference-totals .tl-draft-finance-results dd.tl-ref-total-discount-fields{
  display:grid;grid-template-columns:minmax(0,1fr) minmax(132px,168px) minmax(88px,auto);
  align-items:center;gap:10px;width:100%;min-width:0;
 }
