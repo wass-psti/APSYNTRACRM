@@ -546,7 +546,8 @@ try {
   assert.deepEqual(visualDesktop.unmappedActions, []);
   assert.equal(visualDesktop.legacyGlyphCount, 0, JSON.stringify(visualDesktop));
   assert.equal(visualDesktop.moduleColumns, 3, JSON.stringify(visualDesktop));
-  assert.equal(visualDesktop.editorColumns, 12, JSON.stringify(visualDesktop));
+  // Match the production editor contract: two desktop tracks, one on mobile.
+  assert.equal(visualDesktop.editorColumns, 2, JSON.stringify(visualDesktop));
   assert.equal(visualDesktop.analyticsColumns, 6, JSON.stringify(visualDesktop));
   assert.equal(visualDesktop.repositoryTable, true);
   assert.equal(visualDesktop.activityCard, true);
