@@ -27,6 +27,8 @@ export function projectTimeTrackerNotifications(response,{userId,workspaceId,boa
     typeof response.leaveEnabled!=='boolean')
   throw new Error('TimeTracker notification projection is invalid');
  const total=response.otPending+response.leavePending;
+ if(!Number.isSafeInteger(total))
+  throw new Error('TimeTracker notification count exceeds the supported range');
  if(response.items.length>total)
   throw new Error('TimeTracker notification count does not cover its returned items');
  const items=response.items.map(item=>{
