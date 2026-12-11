@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {execFileSync} from "node:child_process";
 import {randomUUID,createHash} from "node:crypto";
-import {zipSync,strToU8} from "fflate";
+import {zipSync,strToU8,unzipSync,strFromU8} from "fflate";
+import {createNativeProcurement} from "../../../frontend/apps/ProjectLeads/native-procurement.js";
 import {createNativeTenderDocuments,TENDER_BUCKET} from "../../../frontend/apps/ProjectLeads/native-tender-documents.js";
 import {createNativeLeadDocuments,LEAD_DOCUMENT_BUCKET} from "../../../frontend/apps/ProjectLeads/native-lead-documents.js";
 import {WORK_MANAGEMENT_WORKSPACE_ID as workspace} from "../../../frontend/workspace-identity.js";
@@ -205,6 +206,71 @@ test("real signed Supabase native tender Storage lifecycle",async t=>{
    assert.equal(sql("SELECT public::text FROM storage.buckets WHERE id='"+LEAD_DOCUMENT_BUCKET+"';"),"false");
   }finally{libraries.forEach(library=>library.close());}
  });
+
+ await t.test("genuine signed Edge procurement, native PO bytes, four persisted artifacts and atomic project conversion",async()=>{
+  const handoverLead="a0400000-0000-4000-8000-000000000101",quote="a0400000-0000-4000-8000-000000000102",unit="a0400000-0000-4000-8000-000000000103",boq="a0400000-0000-4000-8000-000000000104";
+  sql(
+   "INSERT INTO project_leads.stage_definitions(id,key,label,\"sortOrder\",\"updatedAt\") VALUES(gen_random_uuid(),'po_received','PO received',30,now()),(gen_random_uuid(),'handed_over','Handed over',31,now()) ON CONFLICT(key) DO NOTHING;"+
+   "INSERT INTO project_leads.checklist_item_defs(id,key,label,\"sortOrder\",\"autoCheckRule\",\"updatedAt\") VALUES"+
+   "(gen_random_uuid(),'scope_boq_approved','Scope approved',10,NULL,now()),(gen_random_uuid(),'po_checked','PO checked',20,NULL,now()),(gen_random_uuid(),'documents_transferred','Documents transferred',30,NULL,now()),(gen_random_uuid(),'procurement_list_issued','Procurement issued',40,'procurement_list_generated',now()),(gen_random_uuid(),'kickoff_scheduled','Kick-off scheduled',50,NULL,now()),(gen_random_uuid(),'client_informed','Client informed',60,NULL,now()) ON CONFLICT(key) DO NOTHING;"+
+   "INSERT INTO project_leads.currencies(id,code,name,\"updatedAt\") VALUES(gen_random_uuid(),'PHP','Philippine peso',now()) ON CONFLICT(code) DO NOTHING;"+
+   "INSERT INTO project_leads.leads(id,\"leadNo\",name,\"stageId\",\"clientId\",\"updatedAt\") SELECT "+uuid(handoverLead)+",'ACT04-NATIVE-CI','Disposable native Handover',id,'50000000-0000-4000-8000-000000000001',now() FROM project_leads.stage_definitions WHERE key='po_received';"+
+   "INSERT INTO project_leads.quotes(id,\"leadId\",\"quoteNo\",status,\"currencyCode\",\"markupPctSnapshot\",\"fxSnapshot\",\"taxRuleSnapshot\",\"taxRateSnapshot\",\"grandTotal\",\"costTotal\",\"sentAt\",\"customerSnapshot\",\"updatedAt\") VALUES("+uuid(quote)+","+uuid(handoverLead)+",'ACT04-NATIVE-QUOTE','ACCEPTED','PHP',0,'{\"quoteCurrencyCode\":\"PHP\",\"baseCurrencyCode\":\"PHP\",\"calculationDate\":\"2026-12-07\",\"rates\":[]}'::jsonb,'{}',0,580,120,now(),'"+JSON.stringify({schemaVersion:1,currencyCode:"PHP",minorUnit:2,lines:[{boqLineId:boq,position:1,description:"PLC fixture",partNo:"ACT04-PLC",quantity:"2",unit:"act04-native-ea",note:null}]})+"'::jsonb,now());"+
+   "INSERT INTO project_leads.units(id,code,label,\"updatedAt\") VALUES("+uuid(unit)+",'act04-native-ea','Each',now());"+
+   "INSERT INTO project_leads.boq_lines(id,\"leadId\",position,description,\"modelPartNo\",quantity,\"unitId\",note,\"buyingPrice\",\"buyingCurrencyCode\",\"priceStatus\",\"updatedAt\") VALUES("+uuid(boq)+","+uuid(handoverLead)+",1,'PLC fixture','ACT04-PLC',2,"+uuid(unit)+",'Fixture note',60,'PHP','PRICED',now());"+
+   "INSERT INTO project_leads.quote_lines(id,\"quoteId\",\"boqLineId\",description,note,quantity,unit,\"unitPrice\",\"lineTotal\",\"unitCost\",\"updatedAt\") VALUES(gen_random_uuid(),"+uuid(quote)+","+uuid(boq)+",'PLC fixture','Fixture note',2,'act04-native-ea',290,580,60,now());"
+  );
+  const library=createNativeLeadDocuments({auth:admin.auth,api:admin.api,workspaceId:workspace,baseUrl:base,apiKey});
+  try{
+   const original=pdf("ACT04 disposable PO");
+   const attachment=(await library.upload(handoverLead,{category:"OTHER",expectedVersion:0,file:new File([original],"PO-native.pdf",{type:mimePDF})})).document;
+   assert.equal(attachment.scannedAt,null);assert.equal(attachment.checksum,sha(original));
+   const read=a=>a.api.rpc("project_leads_handover_v1",{p_workspace_id:workspace,p_lead_id:handoverLead});
+   let data=await read(admin);
+   const save=async(operation,fields)=>{data=await admin.api.rpc("project_leads_handover_write_v1",{p_workspace_id:workspace,p_lead_id:handoverLead,p_expected_version:data.lead.version,p_operation:operation,p_fields:fields});return data;};
+   assert.equal(data.attachments.some(a=>a.id===attachment.id),true);
+   await save("order",{id:null,version:null,quoteId:quote,poNo:"ACT04-NATIVE-PO",poDate:"2026-12-11",amount:"580",currencyCode:"PHP",attachmentId:attachment.id,note:""});
+   await save("manager",{managerId:data.managers[0].id});
+   for(const item of data.checklist.filter(item=>!item.autoCheckRule))await save("checklist",{definitionId:item.id,complete:true,notes:"Disposable signed review"});
+   assert.equal(data.procurement.canGenerate,true);assert.equal(data.canComplete,false);
+   const transport=a=>createNativeProcurement({auth:a.auth,workspaceId:workspace,baseUrl:base,apiKey});
+   const activeVersion=data.lead.version;
+   await assert.rejects(transport(viewer).generate(handoverLead,activeVersion),e=>e.status===403);
+   await assert.rejects(transport(admin).generate(handoverLead,activeVersion-1),e=>e.status===409);
+   const issued=await transport(admin).generate(handoverLead,activeVersion);
+   assert.equal(issued.lead.version,activeVersion+1);assert.equal(issued.procurement.generation.malwareScanPerformed,false);
+   assert.equal(issued.checklist.filter(i=>i.complete).length,6);assert.equal(issued.canComplete,true);
+   data=await read(admin);assert.deepEqual(data.procurement.generation,issued.procurement.generation);
+   const ordinary=await read(viewer);assert.equal(ordinary.procurement.canGenerate,false);assert.equal(ordinary.procurement.generation.documents.length,2);
+   const stored=JSON.parse(sql("SELECT jsonb_agg(jsonb_build_object('path',f.\"storageKey\",'checksum',f.checksum,'filename',f.\"originalName\",'size',f.\"sizeBytes\",'scannedAt',f.\"scannedAt\")) FROM project_leads.stored_files f JOIN project_leads.attachments a ON a.\"fileId\"=f.id JOIN project_leads.handovers h ON h.id=a.\"ownerId\" WHERE h.\"leadId\"="+uuid(handoverLead)+" AND a.\"ownerType\" IN ('procurement_public','procurement_commercial');"));
+   assert.equal(stored.length,4);assert.ok(stored.every(a=>a.scannedAt===null));
+   const hashes=new Set();
+   for(const [account,view] of [[admin,data],[viewer,ordinary]]){
+    for(const doc of view.procurement.generation.documents){
+     const downloaded=await transport(account).download(handoverLead,doc.format,doc),bytes=Buffer.from(await downloaded.blob.arrayBuffer());
+     const persisted=stored.find(a=>a.filename===doc.filename);
+     assert.ok(persisted);assert.equal(sha(bytes),persisted.checksum);assert.equal(bytes.length,persisted.size);hashes.add(doc.checksum);
+     const response=await request("/storage/v1/object/authenticated/"+LEAD_DOCUMENT_BUCKET+"/"+persisted.path,{method:"GET",token:setting("SERVICE_ROLE_KEY")});
+     assert.ok(response.ok);assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes);
+     if(doc.format==="pdf")assert.equal(bytes.subarray(0,5).toString(),"%PDF-");
+     else {const sheet=strFromU8(unzipSync(bytes)["xl/worksheets/sheet1.xml"]);assert.match(sheet,/Official procurement list/);assert.match(sheet,/PLC fixture/);assert.doesNotMatch(sheet,/DRAFT/);assert.equal(sheet.includes("Approved budget total"),account===admin);}
+     const denied=await request("/storage/v1/object/authenticated/"+LEAD_DOCUMENT_BUCKET+"/"+persisted.path,{method:"GET",token:viewer.token});
+     assert.equal(denied.ok,false);
+    }
+   }
+   assert.equal(hashes.size,4);
+   const evidence=JSON.parse(sql("SELECT diff FROM project_leads.audit_logs WHERE action='handover.procurement.generated' AND \"entityId\"="+uuid(data.handover.id)+" ORDER BY \"createdAt\" DESC LIMIT 1;"));
+   assert.equal(evidence.evidenceContract,"native-integrity-procurement-v1");assert.equal(evidence.malwareScanPerformed,false);assert.equal(evidence.poEvidence.checksum,sha(original));assert.equal(evidence.files.length,4);
+   await assert.rejects(transport(admin).generate(handoverLead,data.lead.version),e=>e.status===409);
+   await save("complete",{});const project=data.project;assert.match(project.code,/^PRJ-\d{4}-\d{3,9}$/);assert.equal(data.lead.stage.key,"handed_over");
+   await assert.rejects(admin.api.rpc("project_leads_handover_write_v1",{p_workspace_id:workspace,p_lead_id:handoverLead,p_expected_version:data.lead.version,p_operation:"complete",p_fields:{}}));
+   await save("reopen",{reason:"Disposable native evidence acceptance"});assert.equal(data.project.id,project.id);assert.equal(data.canComplete,true);
+   await save("complete",{});assert.equal(data.project.id,project.id);assert.equal(data.project.code,project.code);
+   assert.equal(sql("SELECT count(*) FROM project_leads.projects WHERE \"leadId\"="+uuid(handoverLead)+";"),"1");
+   console.log("PROJECT_LEADS_ACT04_NATIVE_PROCUREMENT_EDGE_PASS",{artifacts:4,byteParity:4,checklist:6,projects:1,reopened:true,malwareScanPerformed:false});
+  }finally{library.close();}
+ });
+
  await t.test("persistent Storage evidence reconciles committed and stale objects; session revocation enforced",async()=>{
   const counts=sql("SELECT count(*) FILTER (WHERE f.id IS NOT NULL)||','||count(*) FILTER (WHERE f.id IS NULL) FROM storage.objects o LEFT JOIN project_leads.stored_files f ON f.\"storageKey\"=o.name WHERE o.bucket_id='project-leads-tender-documents';");
   assert.equal(counts,"4,1");

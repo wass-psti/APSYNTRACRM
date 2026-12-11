@@ -6,6 +6,8 @@ on:
       - 'frontend/apps/ProjectLeads/**'
       - 'frontend/project-leads-host.js'
       - 'frontend/tests/project-leads-native-tender-documents.test.mjs'
+      - 'frontend/tests/project-leads-official-procurement.test.mjs'
+      - 'supabase/functions/project-leads-procurement/**'
       - 'supabase/migration-candidates/project-leads-*'
       - 'supabase/tests/project-leads/*native-tender*'
       - '.github/workflows/cp-pl-pde-native-tender-documents.yml'
@@ -35,7 +37,7 @@ jobs:
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
         with:
           version: '2.121.0'
-      - name: Verify real signed native Supabase Storage and database
+      - name: Verify real signed native Supabase Storage, Edge procurement and database
         run: |
           bash -n supabase/tests/project-leads/start-native-tender-live.sh
           node --check supabase/tests/project-leads/native-tender-live.test.mjs

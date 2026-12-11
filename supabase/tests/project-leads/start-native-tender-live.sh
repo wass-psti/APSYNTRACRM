@@ -9,7 +9,8 @@ PROJECT="pl-native-tender-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT:-1}"
 cli(){ supabase --workdir "$WORK" "$@"; }
 cleanup(){ cli stop --project-id "$PROJECT" --no-backup >/dev/null 2>&1 || true; rm -rf "$WORK"; }
 trap cleanup EXIT
-mkdir -p "$WORK/supabase/migrations"
+mkdir -p "$WORK/supabase/migrations" "$WORK/supabase/functions"
+cp -R "$ROOT/supabase/functions/project-leads-procurement" "$WORK/supabase/functions/"
 cat > "$WORK/supabase/config.toml" <<CONF
 project_id = "$PROJECT"
 [db]
@@ -27,8 +28,12 @@ enable_signup = true
 enable_confirmations = false
 [storage]
 enabled = true
+[edge_runtime]
+enabled = true
+[functions.project-leads-procurement]
+verify_jwt = true
 CONF
-cli start --exclude functions,studio,mail,analytics,pooler > "$WORK/start.log" 2>&1 || {
+cli start --exclude studio,mail,analytics,pooler > "$WORK/start.log" 2>&1 || {
  tail -n 25 "$WORK/start.log" | sed -E 's#(postgres(ql)?://)[^ ]+#\1[redacted]#g'; exit 1;
 }
 cli status -o env > "$WORK/status.env"
@@ -77,7 +82,9 @@ for file in \
   supabase/migration-candidates/project-leads-act-03.sql \
   supabase/tests/project-leads/document-fixture.sql \
   supabase/migration-candidates/project-leads-native-tender-documents.sql \
-  supabase/migration-candidates/project-leads-act-04-native-lead-documents.sql
+  supabase/migration-candidates/project-leads-act-04-native-lead-documents.sql \
+  supabase/migration-candidates/project-leads-act-04-handover-preparation.sql \
+  supabase/migration-candidates/project-leads-act-04-native-procurement.sql
 do
  psql_local < "$ROOT/$file"
 done
