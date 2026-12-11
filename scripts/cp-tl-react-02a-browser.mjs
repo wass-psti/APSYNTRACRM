@@ -751,7 +751,7 @@ try {
     host.style.removeProperty("max-width");
   });
 
-  const themeAppearance = await page.evaluate(() => {
+  const themeAppearance = await page.evaluate(async () => {
     const required = selector => {
       const element = document.querySelector(selector);
       if (!element) throw new Error("Missing visual acceptance element: " + selector);
@@ -791,40 +791,6 @@ try {
     const agingNote = required(".tl-analytics-aging > p:last-child");
     if (!tableCell || !numericCell) throw new Error("Analytics financial table fixture is incomplete.");
 
-    const activityButtonMatchingRules = () => {
-      const matches = [];
-      const visit = (rules, source, parents = []) => {
-        for (const rule of Array.from(rules || [])) {
-          if (rule.selectorText && rule.style) {
-            const background = rule.style.getPropertyValue("background");
-            const backgroundColor = rule.style.getPropertyValue("background-color");
-            if ((background || backgroundColor) && activityButton.matches(rule.selectorText)) {
-              matches.push({
-                source,
-                parents,
-                selector: rule.selectorText,
-                background,
-                backgroundPriority: rule.style.getPropertyPriority("background"),
-                backgroundColor,
-                backgroundColorPriority: rule.style.getPropertyPriority("background-color")
-              });
-            }
-          }
-          if (rule.cssRules) {
-            visit(rule.cssRules, source, [...parents, rule.cssText.slice(0, 100)]);
-          }
-        }
-      };
-      for (const sheet of Array.from(document.styleSheets)) {
-        try {
-          visit(sheet.cssRules, sheet.href || "inline");
-        } catch {
-          // Ignore stylesheets that do not expose CSSOM rules.
-        }
-      }
-      return matches.slice(-40);
-    };
-
     const readTheme = () => ({
       topbarBackground: getComputedStyle(panel).backgroundColor,
       totalsBackground: getComputedStyle(totals).backgroundColor,
@@ -835,14 +801,6 @@ try {
       analyticsButtonBackground: getComputedStyle(analyticsButton).backgroundColor,
       analyticsButtonContrast: contrastRatio(getComputedStyle(analyticsButton).color, getComputedStyle(analyticsButton).backgroundColor),
       activityButtonContrast: contrastRatio(getComputedStyle(activityButton).color, getComputedStyle(activityButton).backgroundColor),
-      activityButtonClass: activityButton.className,
-      activityButtonAction: activityButton.getAttribute("data-action"),
-      activityButtonReactRoot: !!activityButton.closest(".tl-react-app-root"),
-      activityButtonSelectorMatch: activityButton.matches('.tl-react-app-root .tl-activity-heading-tools button[data-action="tradelink-activity-refresh"]'),
-      activityButtonPanelToken: getComputedStyle(activityButton).getPropertyValue("--tl-ui-panel").trim(),
-      activityButtonInlineStyle: activityButton.getAttribute("style"),
-      activityButtonComputedColor: getComputedStyle(activityButton).color,
-      activityButtonMatchingRules: activityButtonMatchingRules(),
       activityTotalContrast: contrastRatio(getComputedStyle(activityTotal).color, surfaceFor(activityTotal)),
       kpiContrast: contrastRatio(getComputedStyle(kpiValue).color, surfaceFor(kpiValue)),
       tableRowBackground: getComputedStyle(tableRow).backgroundColor,
@@ -854,12 +812,13 @@ try {
     });
 
     document.documentElement.dataset.apsMondayTheme = "dark";
+    await new Promise(resolve => setTimeout(resolve, 180));
     const dark = readTheme();
     document.documentElement.dataset.apsMondayTheme = "light";
+    await new Promise(resolve => setTimeout(resolve, 180));
     const light = readTheme();
     return { dark, light };
   });
-  console.log("TradeLink activity theme diagnostics:", JSON.stringify({dark: themeAppearance.dark, light: themeAppearance.light}));
   assert.notEqual(themeAppearance.dark.topbarBackground, themeAppearance.light.topbarBackground,
     "TradeLink panels must visibly change between light and dark themes.");
   assert.notEqual(themeAppearance.dark.totalsBackground, themeAppearance.light.totalsBackground,
