@@ -248,7 +248,8 @@ try {
       "Switching document modules must not carry unsaved fields into the next editor.");
     const lineIdSelector = '[data-tradelink-line-item] [name="lineId"]';
     const lineId = await page.locator(lineIdSelector).inputValue();
-    assert.ok(lineId, "Every document type must retain a stable line identity.");
+    assert.match(lineId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+      "Every document type must retain a stable UUID line identity.");
     const lineDescription = page.locator('textarea[name="lineDescription"]');
     assert.equal(await lineDescription.inputValue(), "Test item",
       "Every document type must retain its editable multiline item description.");
@@ -307,8 +308,8 @@ try {
     );
 
     const initialReady = await sync([
-      { id: "line-test-1", description: "First item" },
-      { id: "line-test-2", description: "Second item" }
+      { id: "00000000-0000-4000-8000-000000000001", description: "First item" },
+      { id: "00000000-0000-4000-8000-000000000002", description: "Second item" }
     ]);
     const initialRows = Array.from(container.querySelectorAll("[data-tradelink-line-item]"));
     const originalNodes = new Map(initialRows.map(row => [
@@ -321,38 +322,38 @@ try {
     }
 
     const reorderReady = await sync([
-      { id: "line-test-2", description: "Second item" },
-      { id: "line-test-1", description: "First item" }
+      { id: "00000000-0000-4000-8000-000000000002", description: "Second item" },
+      { id: "00000000-0000-4000-8000-000000000001", description: "First item" }
     ]);
     const reorderedRows = Array.from(container.querySelectorAll("[data-tradelink-line-item]"));
     const reorderPreserved =
-      reorderedRows[0] === originalNodes.get("line-test-2") &&
-      reorderedRows[1] === originalNodes.get("line-test-1");
+      reorderedRows[0] === originalNodes.get("00000000-0000-4000-8000-000000000002") &&
+      reorderedRows[1] === originalNodes.get("00000000-0000-4000-8000-000000000001");
     const reorderValues = reorderedRows.map(row =>
       row.querySelector('textarea[name="lineDescription"]').value
     );
 
     const addReady = await sync([
-      { id: "line-test-2", description: "Second item" },
-      { id: "line-test-1", description: "First item" },
-      { id: "line-test-3", description: "Third item" }
+      { id: "00000000-0000-4000-8000-000000000002", description: "Second item" },
+      { id: "00000000-0000-4000-8000-000000000001", description: "First item" },
+      { id: "00000000-0000-4000-8000-000000000003", description: "Third item" }
     ]);
     const addedRows = Array.from(container.querySelectorAll("[data-tradelink-line-item]"));
     const addPreserved =
-      addedRows[0] === originalNodes.get("line-test-2") &&
-      addedRows[1] === originalNodes.get("line-test-1") &&
-      addedRows[2] !== originalNodes.get("line-test-1") &&
-      ids(addedRows).join(",") === "line-test-2,line-test-1,line-test-3";
+      addedRows[0] === originalNodes.get("00000000-0000-4000-8000-000000000002") &&
+      addedRows[1] === originalNodes.get("00000000-0000-4000-8000-000000000001") &&
+      addedRows[2] !== originalNodes.get("00000000-0000-4000-8000-000000000001") &&
+      ids(addedRows).join(",") === "00000000-0000-4000-8000-000000000002,00000000-0000-4000-8000-000000000001,00000000-0000-4000-8000-000000000003";
 
     const removeReady = await sync([
-      { id: "line-test-2", description: "Second item" },
-      { id: "line-test-3", description: "Third item" }
+      { id: "00000000-0000-4000-8000-000000000002", description: "Second item" },
+      { id: "00000000-0000-4000-8000-000000000003", description: "Third item" }
     ]);
     const remainingRows = Array.from(container.querySelectorAll("[data-tradelink-line-item]"));
     const removePreserved =
-      remainingRows[0] === originalNodes.get("line-test-2") &&
+      remainingRows[0] === originalNodes.get("00000000-0000-4000-8000-000000000002") &&
       remainingRows[1] === addedRows[2] &&
-      ids(remainingRows).join(",") === "line-test-2,line-test-3";
+      ids(remainingRows).join(",") === "00000000-0000-4000-8000-000000000002,00000000-0000-4000-8000-000000000003";
 
     return {
       ready: initialReady && reorderReady && addReady && removeReady,
@@ -366,13 +367,13 @@ try {
     };
   });
   assert.equal(lineIdentity.ready, true, JSON.stringify(lineIdentity));
-  assert.deepEqual(lineIdentity.initialIds, ["line-test-1", "line-test-2"]);
-  assert.deepEqual(lineIdentity.reorderedIds, ["line-test-2", "line-test-1"]);
+  assert.deepEqual(lineIdentity.initialIds, ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"]);
+  assert.deepEqual(lineIdentity.reorderedIds, ["00000000-0000-4000-8000-000000000002", "00000000-0000-4000-8000-000000000001"]);
   assert.equal(lineIdentity.reorderPreserved, true,
     "React must move existing line-item DOM nodes by persistent UUID.");
   assert.deepEqual(lineIdentity.reorderValues, [
-    "Locally edited line-test-2",
-    "Locally edited line-test-1"
+    "Locally edited 00000000-0000-4000-8000-000000000002",
+    "Locally edited 00000000-0000-4000-8000-000000000001"
   ], "Unsaved values must stay attached to their line IDs after reordering.");
   assert.equal(lineIdentity.addPreserved, true,
     "Adding a line must retain existing line-item DOM nodes.");
