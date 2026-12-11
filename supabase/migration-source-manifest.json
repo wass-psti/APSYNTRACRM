@@ -2998,13 +2998,6 @@
       "sha256": "b58936e98329dfc6d315dfe2f7a6237f67138f96e55f0b56ef62f7dbbef5d42c"
     },
     {
-      "version": "20261208030000",
-      "name": "cp_tt_ot_max_12_hours",
-      "file": "20261208030000_cp_tt_ot_max_12_hours.sql",
-      "bytes": 5434,
-      "sha256": "13d884f963eb603e77509cc71281ec95a18aefb01c6747e7925a1561be14f7e3"
-    },
-    {
       "version": "20261208040000",
       "name": "cp_tt_ot_max_20_hours",
       "file": "20261208040000_cp_tt_ot_max_20_hours.sql",
