@@ -735,7 +735,7 @@ html[data-aps-monday-theme="dark"] .tl-react-document-editor
 
 :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal form[data-tradelink-draft-form] {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 16px;
   min-width: 0;
@@ -755,7 +755,7 @@ html[data-aps-monday-theme="dark"] .tl-react-document-editor
 :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal form[data-tradelink-draft-form] > #tl-section-client,
 :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal form[data-tradelink-draft-form] > #tl-section-notes,
 :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal form[data-tradelink-draft-form] > #tl-section-terms {
-  grid-column: span 6;
+  grid-column: span 1;
   padding: 19px;
 }
 
@@ -1635,7 +1635,7 @@ html[data-aps-monday-theme="dark"] #app#app .aps-app-reference .tl-react-app-roo
   }
 
   :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal form[data-tradelink-draft-form] > :is(#tl-section-document, #tl-section-client, #tl-section-notes, #tl-section-terms) {
-    grid-column: span 6;
+    grid-column: span 1;
   }
 
   :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-draft-list-filters {
