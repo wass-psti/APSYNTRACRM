@@ -52,7 +52,7 @@ test("FM1 notification routes open ticket detail without the global-search overl
 
 test("TimeTracker prefetch handles source failures without an unhandled rejection", () => {
   const app = read("../app.js");
-  assert.match(app, /void refreshTimeTrackerNotifications\\(\\)\\.catch\\(\\(\\) => \\{\\}\\);/);
+  assert.ok(app.includes("void refreshTimeTrackerNotifications().catch(() => {});"));
 });
 
 test("application entrypoint refreshes the signed notification host asset", () => {
