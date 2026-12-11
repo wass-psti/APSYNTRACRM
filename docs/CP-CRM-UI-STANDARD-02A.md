@@ -35,5 +35,3 @@ Modernize the application-wide Global Search palette using the existing React 19
 ## Verification evidence
 
 The dedicated browser acceptance runs against the actual React host and existing controller with synthetic workspace fixtures. It does not mutate production records or call live application APIs.
-
-[executed on device: Mac (7dc33a38-eaac-402f-bd53-f57d7f7dc385)]

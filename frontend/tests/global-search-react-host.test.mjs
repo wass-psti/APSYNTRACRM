@@ -152,5 +152,3 @@ test("the frontend workflow runs the dedicated Chromium interaction acceptance",
   assert.match(browser, /viewportWidths/);
   assert.match(browser, /focusRestored/);
 });
-
-[executed on device: Mac (7dc33a38-eaac-402f-bd53-f57d7f7dc385)]

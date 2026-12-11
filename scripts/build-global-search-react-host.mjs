@@ -86,5 +86,3 @@ console.log(
     codeSplitting: false,
   }),
 );
-
-[executed on device: Mac (7dc33a38-eaac-402f-bd53-f57d7f7dc385)]

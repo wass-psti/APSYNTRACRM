@@ -84,5 +84,3 @@ export async function mountGlobalSearchReactHost(container, props = {}) {
   }
   return bundle.mountGlobalSearchReactHost(container, props);
 }
-
-[executed on device: Mac (7dc33a38-eaac-402f-bd53-f57d7f7dc385)]
