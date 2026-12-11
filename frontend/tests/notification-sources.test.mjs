@@ -245,7 +245,7 @@ test("a valid empty TimeTracker projection is a successful empty source", async 
   const timeTracker = result.sources.find((source) => source.source === "timetracker");
 
   assert.equal(timeTracker.status, "success");
-  assert.equal(timeTracker.itemCount, 0);
+  assert.equal(timeTracker.items.length, 0);
   assert.equal(timeTracker.pendingCount, 0);
   assert.deepEqual(result.failedSources, []);
 });
