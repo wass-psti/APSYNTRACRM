@@ -3,6 +3,8 @@
  * continues through the existing hash router; no writes or persisted history.
  */
 import {BOARD_MODULES} from './board/services/manifest.js';
+import {mountGlobalSearchReactHost} from './global-search-react-host.js';
+import {lucideNodes} from './lucide-icons.js?v=cp-crm-icon-01d-20261204';
 
 export const GLOBAL_SEARCH_MIN_QUERY=2;
 export const GLOBAL_SEARCH_MAX_QUERY=160;
@@ -158,6 +160,30 @@ function platformName(win){
   win?.navigator?.userAgent||'');
 }
 
+function createGlobalSearchIcon(name,doc){
+ if(!doc?.createElementNS)return null;
+ const svg=doc.createElementNS('http://www.w3.org/2000/svg','svg');
+ svg.setAttribute('class','aps-global-search-lucide');
+ svg.setAttribute('width','18');svg.setAttribute('height','18');
+ svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');
+ svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.8');
+ svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');
+ svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
+ svg.setAttribute('data-app-icon',name);
+ for(const [tag,attributes] of lucideNodes(name)){
+  const node=doc.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [key,value] of Object.entries(attributes))node.setAttribute(key,String(value));
+  svg.append(node);
+ }
+ return svg;
+}
+function globalSearchFallbackIconName(type){
+ if(type==='module')return 'layout-dashboard';
+ if(type==='board')return 'columns-3';
+ if(type==='record'||type==='native-record')return 'file-text';
+ return 'arrow-right';
+}
+
 export function startGlobalSearch({root=globalThis.document?.body,
  getScope=()=>null,getBoards=async()=>[],searchRecords=async()=>[],
  getNavigation=()=>[],navigate=()=>{},modules=BOARD_MODULES,onError=()=>{}}={}){
@@ -165,9 +191,10 @@ export function startGlobalSearch({root=globalThis.document?.body,
  if(!doc?.createElement||!doc.body)return {open:()=>false,close:()=>{},syncScope:()=>{},destroy:()=>{}};
  const win=doc.defaultView||globalThis.window;
  const id='aps-global-search';
- const backdrop=doc.createElement('div');
- backdrop.className='aps-global-search-backdrop';backdrop.hidden=true;
- backdrop.setAttribute('data-global-search-layer','true');
+ const fallbackBackdrop=doc.createElement('div');
+ fallbackBackdrop.className='aps-global-search-backdrop';fallbackBackdrop.hidden=true;
+ fallbackBackdrop.dataset.globalSearchReactFallback='true';
+ fallbackBackdrop.setAttribute('data-global-search-layer','true');
  const dialog=doc.createElement('section');
  dialog.className='aps-global-search-dialog';dialog.setAttribute('role','dialog');
  dialog.setAttribute('data-global-search-layer','true');
@@ -179,28 +206,30 @@ export function startGlobalSearch({root=globalThis.document?.body,
  const description=doc.createElement('p');description.id=id+'-description';
  description.textContent='Find applications, boards, records and workspace content.';
  headingCopy.append(title,description);
- const closeButton=doc.createElement('button');closeButton.type='button';
- closeButton.className='aps-global-search-close';closeButton.textContent='×';
- closeButton.setAttribute('aria-label','Close search');closeButton.setAttribute('data-global-search-focusable','true');
- heading.append(headingCopy,closeButton);
+ const fallbackCloseButton=doc.createElement('button');fallbackCloseButton.type='button';
+ fallbackCloseButton.className='aps-global-search-close';
+ const closeIcon=createGlobalSearchIcon('x',doc);if(closeIcon)fallbackCloseButton.append(closeIcon);
+ fallbackCloseButton.setAttribute('aria-label','Close search');fallbackCloseButton.setAttribute('data-global-search-focusable','true');
+ heading.append(headingCopy,fallbackCloseButton);
  const inputWrap=doc.createElement('div');inputWrap.className='aps-global-search-input-wrap';
  const searchGlyph=doc.createElement('span');searchGlyph.className='aps-global-search-glyph';
- searchGlyph.setAttribute('aria-hidden','true');searchGlyph.textContent='⌕';
- const input=doc.createElement('input');input.type='text';input.className='aps-global-search-input';
- input.placeholder='Search applications, boards and records…';input.autocomplete='off';
- input.spellcheck=false;input.maxLength=GLOBAL_SEARCH_MAX_QUERY;
- input.setAttribute('role','combobox');input.setAttribute('aria-label','Search applications, boards and records');
- input.setAttribute('aria-autocomplete','list');
- input.setAttribute('aria-haspopup','listbox');input.setAttribute('aria-expanded','false');
- input.setAttribute('aria-controls',id+'-results');input.setAttribute('aria-activedescendant','');
- input.setAttribute('data-aps-search-native','true');input.setAttribute('data-aps-input-native','true');
+ searchGlyph.setAttribute('aria-hidden','true');
+ const searchIcon=createGlobalSearchIcon('search',doc);if(searchIcon)searchGlyph.append(searchIcon);
+ const fallbackInput=doc.createElement('input');fallbackInput.type='text';fallbackInput.className='aps-global-search-input';
+ fallbackInput.placeholder='Search applications, boards and records…';fallbackInput.autocomplete='off';
+ fallbackInput.spellcheck=false;fallbackInput.maxLength=GLOBAL_SEARCH_MAX_QUERY;
+ fallbackInput.setAttribute('role','combobox');fallbackInput.setAttribute('aria-label','Search applications, boards and records');
+ fallbackInput.setAttribute('aria-autocomplete','list');
+ fallbackInput.setAttribute('aria-haspopup','listbox');fallbackInput.setAttribute('aria-expanded','false');
+ fallbackInput.setAttribute('aria-controls',id+'-results');fallbackInput.setAttribute('aria-activedescendant','');
+ fallbackInput.setAttribute('data-aps-search-native','true');fallbackInput.setAttribute('data-aps-input-native','true');
  const shortcut=doc.createElement('kbd');shortcut.className='aps-global-search-shortcut';
  shortcut.setAttribute('aria-hidden','true');shortcut.textContent=/mac|iphone|ipad|ipod/i.test(platformName(win))?'⌘ K':'Ctrl K';
- inputWrap.append(searchGlyph,input,shortcut);
- const status=doc.createElement('p');status.className='aps-global-search-status';
- status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.setAttribute('aria-atomic','true');
- const list=doc.createElement('div');list.className='aps-global-search-results';
- list.id=id+'-results';list.setAttribute('role','listbox');list.setAttribute('aria-label','Search results');
+ inputWrap.append(searchGlyph,fallbackInput,shortcut);
+ const fallbackStatus=doc.createElement('p');fallbackStatus.className='aps-global-search-status';
+ fallbackStatus.setAttribute('role','status');fallbackStatus.setAttribute('aria-live','polite');fallbackStatus.setAttribute('aria-atomic','true');
+ const fallbackList=doc.createElement('div');fallbackList.className='aps-global-search-results';
+ fallbackList.id=id+'-results';fallbackList.setAttribute('role','listbox');fallbackList.setAttribute('aria-label','Search results');
  const footer=doc.createElement('div');footer.className='aps-global-search-footer';
  const footerHints=[['↑','↓','Navigate'],['↵','Open'],['Esc','Close']];
  for(const hint of footerHints){
@@ -208,14 +237,23 @@ export function startGlobalSearch({root=globalThis.document?.body,
   for(const key of hint.slice(0,-1)){const kbd=doc.createElement('kbd');kbd.textContent=key;group.append(kbd);}
   const label=doc.createElement('span');label.textContent=hint.at(-1);group.append(label);footer.append(group);
  }
- dialog.append(heading,inputWrap,status,list,footer);backdrop.append(dialog);doc.body.append(backdrop);
+ dialog.append(heading,inputWrap,fallbackStatus,fallbackList,footer);
+ fallbackBackdrop.append(dialog);doc.body.append(fallbackBackdrop);
 
+ const reactRoot=doc.createElement('div');
+ reactRoot.hidden=true;reactRoot.dataset.globalSearchReactHost='true';
+ doc.body.append(reactRoot);
+
+ let input=fallbackInput,closeButton=fallbackCloseButton,list=fallbackList,status=fallbackStatus,
+  activeBackdrop=fallbackBackdrop,reactMounted=null,reactActive=false;
  let opened=false,activeIndex=-1,results=[],boards=[],records=[],navigation=[],previousFocus=null,
-  currentScopeKey='',requestSerial=0,debounceHandle=null,disposed=false;
+  currentScopeKey='',requestSerial=0,debounceHandle=null,disposed=false,query='',
+  statusText='Search across the current workspace.';
  const currentScope=()=>{
   const scope=getScope()||{};
   return scope.userId&&scope.workspaceId?String(scope.userId)+'|'+String(scope.workspaceId):'';
  };
+ const shortcutLabel=()=>/mac|iphone|ipad|ipod/i.test(platformName(win))?'⌘ K':'Ctrl K';
  const syncTriggers=expanded=>doc.querySelectorAll('[data-global-search-open]').forEach(button=>{
   button.setAttribute('aria-expanded',String(expanded));
   const mac=/mac|iphone|ipad|ipod/i.test(platformName(win));
@@ -224,18 +262,35 @@ export function startGlobalSearch({root=globalThis.document?.body,
   if(key)key.textContent=mac?'⌘ K':'Ctrl K';
  });
  syncTriggers(false);
- const setStatus=value=>{status.textContent=value;};
+ function updateReact(){
+  if(!reactMounted)return;
+  reactMounted.update({
+   open:opened,query,results:results.map(item=>({...item,kind:globalSearchResultKind(item)})),
+   status:statusText,activeIndex,shortcut:shortcutLabel(),
+   onQueryChange:value=>onInput(value),onClose:()=>close(),
+   onSelect:index=>{void select(index);}
+  });
+ }
+ const setStatus=value=>{
+  statusText=String(value||'');
+  if(reactActive)updateReact();
+  else status.textContent=statusText;
+ };
  function render(){
-  results=buildGlobalSearchResults(input.value,{boards,modules,navigation,records});
-  list.replaceChildren();activeIndex=-1;input.removeAttribute('aria-activedescendant');
+  results=buildGlobalSearchResults(query,{boards,modules,navigation,records});
+  activeIndex=-1;
+  if(reactActive){updateReact();return;}
+  input.value=query;
+  list.replaceChildren();input.removeAttribute('aria-activedescendant');
   for(let index=0;index<results.length;index++){
    const item=results[index],option=doc.createElement('div');
    option.id=id+'-option-'+index;option.className='aps-global-search-option';
    option.setAttribute('role','option');option.setAttribute('aria-selected','false');
    option.dataset.resultIndex=String(index);
    const icon=doc.createElement('span');icon.className='aps-global-search-option-icon';
-   icon.setAttribute('aria-hidden','true');icon.textContent=
-    item.type==='record'||item.type==='native-record'?'▤':item.type==='board'?'▦':item.type==='module'?'◈':'↗';
+   icon.setAttribute('aria-hidden','true');
+   const iconSvg=createGlobalSearchIcon(globalSearchFallbackIconName(item.type),doc);
+   if(iconSvg)icon.append(iconSvg);
    const copy=doc.createElement('span');copy.className='aps-global-search-option-copy';
    const label=doc.createElement('strong');label.className='aps-global-search-option-title';label.textContent=item.title;
    const meta=doc.createElement('span');meta.className='aps-global-search-option-subtitle';meta.textContent=item.subtitle;
@@ -252,7 +307,7 @@ export function startGlobalSearch({root=globalThis.document?.body,
   }
   if(!results.length){
    const empty=doc.createElement('div');empty.className='aps-global-search-empty';
-   empty.textContent=normalizeGlobalSearchQuery(input.value).length>=GLOBAL_SEARCH_MIN_QUERY?
+   empty.textContent=normalizeGlobalSearchQuery(query).length>=GLOBAL_SEARCH_MIN_QUERY?
     'No matching applications, boards or records.':'Type at least 2 characters to search.';
    list.append(empty);
   }
@@ -261,6 +316,7 @@ export function startGlobalSearch({root=globalThis.document?.body,
  function setActive(index){
   if(!results.length){activeIndex=-1;return;}
   activeIndex=((index%results.length)+results.length)%results.length;
+  if(reactActive){updateReact();return;}
   const options=list.querySelectorAll('[role="option"]');
   options.forEach((option,i)=>{
    const selected=i===activeIndex;
@@ -273,16 +329,16 @@ export function startGlobalSearch({root=globalThis.document?.body,
  }
  function scopeStillCurrent(){return opened&&currentScopeKey===currentScope();}
  async function runSearch(){
-  const query=normalizeGlobalSearchQuery(input.value),serial=++requestSerial;
+  const normalized=normalizeGlobalSearchQuery(query),serial=++requestSerial;
   records=[];render();
-  if(query.length<GLOBAL_SEARCH_MIN_QUERY){
-   setStatus(query?'Enter one more character to search records.':'Search across the current workspace.');
+  if(normalized.length<GLOBAL_SEARCH_MIN_QUERY){
+   setStatus(normalized?'Enter one more character to search records.':'Search across the current workspace.');
    return;
   }
   setStatus('Searching workspace records…');
   const scopeAtStart=currentScopeKey;
   try{
-   const found=await searchRecords(query,{limit:GLOBAL_SEARCH_RECORD_LIMIT});
+   const found=await searchRecords(normalized,{limit:GLOBAL_SEARCH_RECORD_LIMIT});
    if(serial!==requestSerial||!scopeStillCurrent()||scopeAtStart!==currentScopeKey)return;
    records=Array.isArray(found)?found:[];
    render();
@@ -294,12 +350,13 @@ export function startGlobalSearch({root=globalThis.document?.body,
    onError(error);
   }
  }
- function onInput(){
+ function onInput(value){
+  query=String(value??input.value??'').slice(0,GLOBAL_SEARCH_MAX_QUERY);
   requestSerial++;if(debounceHandle!==null)win.clearTimeout(debounceHandle);
   records=[];render();
-  const query=normalizeGlobalSearchQuery(input.value);
-  if(query.length<GLOBAL_SEARCH_MIN_QUERY){
-   setStatus(query?'Enter one more character to search records.':'Search across the current workspace.');
+  const normalized=normalizeGlobalSearchQuery(query);
+  if(normalized.length<GLOBAL_SEARCH_MIN_QUERY){
+   setStatus(normalized?'Enter one more character to search records.':'Search across the current workspace.');
    return;
   }
   setStatus('Filtering applications and boards…');
@@ -309,9 +366,15 @@ export function startGlobalSearch({root=globalThis.document?.body,
   if(!opened)return;
   opened=false;requestSerial++;
   if(debounceHandle!==null){win.clearTimeout(debounceHandle);debounceHandle=null;}
-  backdrop.hidden=true;doc.body.classList.remove('aps-global-search-open');
-  syncTriggers(false);input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');
-  currentScopeKey='';boards=[];records=[];navigation=[];results=[];list.replaceChildren();
+  query='';activeIndex=-1;results=[];records=[];boards=[];navigation=[];
+  statusText='Search across the current workspace.';
+  if(reactActive)updateReact();
+  else{
+   fallbackBackdrop.hidden=true;input.setAttribute('aria-expanded','false');
+   input.removeAttribute('aria-activedescendant');list.replaceChildren();
+  }
+  doc.body.classList.remove('aps-global-search-open');
+  syncTriggers(false);currentScopeKey='';
   const focus=previousFocus;previousFocus=null;
   if(restoreFocus&&focus?.isConnected)focus.focus({preventScroll:true});
   else if(!restoreFocus)doc.activeElement?.blur?.();
@@ -320,9 +383,11 @@ export function startGlobalSearch({root=globalThis.document?.body,
   if(disposed||!currentScope())return false;
   if(opened){input.focus({preventScroll:true});return true;}
   opened=true;currentScopeKey=currentScope();previousFocus=doc.activeElement;
-  input.value='';records=[];boards=[];navigation=collectNavigation(doc,getNavigation());
-  backdrop.hidden=false;doc.body.classList.add('aps-global-search-open');syncTriggers(true);
-  render();setStatus('Loading workspace content…');input.focus({preventScroll:true});
+  query='';records=[];boards=[];navigation=collectNavigation(doc,getNavigation());
+  if(!reactActive)fallbackBackdrop.hidden=false;
+  doc.body.classList.add('aps-global-search-open');syncTriggers(true);
+  render();setStatus('Loading workspace content…');
+  if(!reactActive)input.focus({preventScroll:true});
   const scopeAtStart=currentScopeKey;
   try{
    const found=await getBoards();
@@ -342,7 +407,6 @@ export function startGlobalSearch({root=globalThis.document?.body,
   try{await navigate(item);}catch(error){onError(error);}
  }
  function onDocumentKeydown(event){
-  // One shortcut owner, including when focus is on the palette's close button.
   if(isGlobalSearchShortcut(event,platformName(win))){
    if(!opened&&(!currentScope()||
     (isGlobalSearchEditableTarget(event.target)&&!event.target?.matches?.('[data-aps-search-native]'))||
@@ -374,19 +438,57 @@ export function startGlobalSearch({root=globalThis.document?.body,
  function onDocumentClick(event){
   const trigger=event.target?.closest?.('[data-global-search-open]');
   if(trigger){event.preventDefault();void open();return;}
-  if(opened&&event.target===backdrop)close();
-  if(opened){
+  if(opened&&event.target===activeBackdrop)close();
+  if(opened&&!reactActive){
    const option=event.target?.closest?.('[data-result-index]');
    if(option&&list.contains(option))void select(Number(option.dataset.resultIndex));
   }
  }
- input.addEventListener('input',onInput);
- closeButton.addEventListener('click',()=>close());
+ const fallbackOnInput=()=>onInput(fallbackInput.value);
+ const fallbackOnClose=()=>close();
+ fallbackInput.addEventListener('input',fallbackOnInput);
+ fallbackCloseButton.addEventListener('click',fallbackOnClose);
  doc.addEventListener('keydown',onDocumentKeydown,true);
  doc.addEventListener('click',onDocumentClick);
- const controller={open,close,syncScope(){syncTriggers(opened);if(opened&&!scopeStillCurrent())close({restoreFocus:false});},
-  destroy(){if(disposed)return;close({restoreFocus:false});disposed=true;
-   input.removeEventListener('input',onInput);doc.removeEventListener('keydown',onDocumentKeydown,true);
-   doc.removeEventListener('click',onDocumentClick);backdrop.remove();}};
+ const controller={
+  open,close,
+  syncScope(){syncTriggers(opened);if(opened&&!scopeStillCurrent())close({restoreFocus:false});},
+  destroy(){
+   if(disposed)return;
+   close({restoreFocus:false});disposed=true;
+   fallbackInput.removeEventListener('input',fallbackOnInput);
+   fallbackCloseButton.removeEventListener('click',fallbackOnClose);
+   doc.removeEventListener('keydown',onDocumentKeydown,true);
+   doc.removeEventListener('click',onDocumentClick);
+   reactMounted?.dispose();reactRoot.remove();fallbackBackdrop.remove();
+  }
+ };
+ void mountGlobalSearchReactHost(reactRoot,{
+  open:opened,query,results:[],status:statusText,activeIndex,shortcut:shortcutLabel(),
+  onQueryChange:value=>onInput(value),onClose:()=>close(),
+  onSelect:index=>{void select(index);}
+ }).then(async mounted=>{
+  if(disposed){mounted?.dispose();return;}
+  if(!mounted?.ready)throw new Error('Global Search React host did not return a readiness contract.');
+  await mounted.ready;
+  if(disposed){mounted.dispose();return;}
+  const nextBackdrop=reactRoot.querySelector('.aps-global-search-backdrop');
+  const nextInput=reactRoot.querySelector('.aps-global-search-input');
+  const nextCloseButton=reactRoot.querySelector('.aps-global-search-close');
+  const nextList=reactRoot.querySelector('.aps-global-search-results');
+  const nextStatus=reactRoot.querySelector('.aps-global-search-status');
+  if(!nextBackdrop||!nextInput||!nextCloseButton||!nextList||!nextStatus){
+   mounted.dispose();
+   throw new Error('Global Search React palette did not expose its required controls.');
+  }
+  reactMounted=mounted;reactActive=true;
+  activeBackdrop=nextBackdrop;input=nextInput;closeButton=nextCloseButton;
+  list=nextList;status=nextStatus;
+  fallbackBackdrop.remove();reactRoot.hidden=false;
+  updateReact();
+  if(opened)input.focus({preventScroll:true});
+ }).catch(()=>{
+  reactRoot.remove();
+ });
  return controller;
 }
