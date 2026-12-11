@@ -546,7 +546,7 @@ try {
       totalsRows: totals.querySelectorAll(".tl-draft-finance-results > div").length,
       totalsPanelWidth: totals.clientWidth,
       totalsPanelScrollWidth: totals.scrollWidth,
-      discountColumns: getComputedStyle(discountFields).gridTemplateColumns.trim().split(/\s+/).length,
+      discountRows: new Set(Array.from(discountFields.children).map(element => { const rect = element.getBoundingClientRect(); return Math.round((rect.top + rect.bottom) / 2); })).size,
       discountWidth: discountFields.clientWidth,
       discountScrollWidth: discountFields.scrollWidth,
       vatAmount: amountMetrics('[data-tradelink-draft-amount="vat"]'),
@@ -587,7 +587,7 @@ try {
   assert.ok(visualDesktop.totalsPanelWidth > 0);
   assert.ok(visualDesktop.totalsPanelScrollWidth <= visualDesktop.totalsPanelWidth + 1,
     "The totals panel must not overflow its container.");
-  assert.equal(visualDesktop.discountColumns, 3, JSON.stringify(visualDesktop));
+  assert.equal(visualDesktop.discountRows, 1, JSON.stringify(visualDesktop));
   assert.ok(visualDesktop.discountScrollWidth <= visualDesktop.discountWidth + 1,
     "Discount controls must fit on one desktop row.");
   assert.equal(visualDesktop.vatAmount.text, "9,360.00");
@@ -609,7 +609,7 @@ try {
     const vat = panel.querySelector('[data-tradelink-draft-amount="vat"]');
     const result = {
       rows: panel.querySelectorAll(".tl-draft-finance-results > div").length,
-      columns: getComputedStyle(fields).gridTemplateColumns.trim().split(/\s+/).length,
+      discountRows: new Set(Array.from(fields.children).map(element => { const rect = element.getBoundingClientRect(); return Math.round((rect.top + rect.bottom) / 2); })).size,
       scrollWidth: panel.scrollWidth,
       clientWidth: panel.clientWidth,
       vatWhiteSpace: getComputedStyle(vat).whiteSpace,
@@ -619,7 +619,7 @@ try {
     return result;
   });
   assert.equal(fallbackTotals.rows, 5, JSON.stringify(fallbackTotals));
-  assert.equal(fallbackTotals.columns, 3, JSON.stringify(fallbackTotals));
+  assert.equal(fallbackTotals.discountRows, 1, JSON.stringify(fallbackTotals));
   assert.ok(fallbackTotals.scrollWidth <= fallbackTotals.clientWidth + 1,
     "Legacy fallback totals must not overflow.");
   assert.equal(fallbackTotals.vatWhiteSpace, "nowrap");
@@ -660,7 +660,7 @@ try {
       documentWidth: document.documentElement.scrollWidth,
       totalsPanelWidth: totals.clientWidth,
       totalsPanelScrollWidth: totals.scrollWidth,
-      discountColumns: getComputedStyle(discountFields).gridTemplateColumns.trim().split(/\s+/).length,
+      discountRows: new Set(Array.from(discountFields.children).map(element => { const rect = element.getBoundingClientRect(); return Math.round((rect.top + rect.bottom) / 2); })).size,
       discountWidth: discountFields.clientWidth,
       discountScrollWidth: discountFields.scrollWidth,
       vatWhiteSpace: vatStyle.whiteSpace,
@@ -682,7 +682,7 @@ try {
     "The complete TradeLink visual system must not introduce mobile page overflow.");
   assert.ok(visualMobile.totalsPanelScrollWidth <= visualMobile.totalsPanelWidth + 1,
     "Mobile totals must not overflow their panel.");
-  assert.equal(visualMobile.discountColumns, 2, JSON.stringify(visualMobile));
+  assert.equal(visualMobile.discountRows, 2, JSON.stringify(visualMobile));
   assert.ok(visualMobile.discountScrollWidth <= visualMobile.discountWidth + 1,
     "Mobile discount controls must fit their row.");
   assert.equal(visualMobile.vatWhiteSpace, "nowrap");
@@ -701,7 +701,7 @@ try {
       documentWidth: document.documentElement.scrollWidth,
       panelWidth: panel.clientWidth,
       panelScrollWidth: panel.scrollWidth,
-      discountColumns: getComputedStyle(fields).gridTemplateColumns.trim().split(/\s+/).length,
+      discountRows: new Set(Array.from(fields.children).map(element => { const rect = element.getBoundingClientRect(); return Math.round((rect.top + rect.bottom) / 2); })).size,
       vatWhiteSpace: style.whiteSpace,
       vatHeight: bounds.height,
       vatLineHeight: parseFloat(style.lineHeight) || bounds.height
@@ -711,7 +711,7 @@ try {
     "320px totals layout must not create horizontal page overflow.");
   assert.ok(compactTotals.panelScrollWidth <= compactTotals.panelWidth + 1,
     "320px totals panel must not overflow.");
-  assert.equal(compactTotals.discountColumns, 1, JSON.stringify(compactTotals));
+  assert.equal(compactTotals.discountRows, 3, JSON.stringify(compactTotals));
   assert.equal(compactTotals.vatWhiteSpace, "nowrap");
   assert.ok(compactTotals.vatHeight <= compactTotals.vatLineHeight + 1,
     "320px VAT amount must remain on one line.");
