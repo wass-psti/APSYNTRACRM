@@ -193,7 +193,7 @@ CREATE TABLE pdl_booking.reservations(
  booking_status text,payment_status text,version int,created_at timestamptz,updated_at timestamptz
 );
 create or replace function public.pdl_backend_v1(p_action text,p_payload jsonb default '{}'::jsonb)
-returns jsonb language plpgsql security definer set search_path='' as $
+returns jsonb language plpgsql security definer set search_path='' as $$
 begin
   -- PostgREST enforces the gateway EXECUTE grant to service_role only.
   case p_action
@@ -240,45 +240,7 @@ begin
       end if;
       if p_payload->>'method' not in ('gcash','maya','bpi')
         or length(trim(p_payload->>'recipient')) not between 2 and 100
-        or p_payload->>'imagePath' !~ '^(gcash|maya|bpi)/[0-9a-f-]{36}\.(png|jpg)
-CREATE FUNCTION public.test_auxiliary_entry(w uuid,k text) RETURNS boolean
-LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-BEGIN
- CASE k
- WHEN 'fm1-ticketing' THEN PERFORM private.fm1_assert_workspace(w);
- WHEN 'chatroom' THEN PERFORM private.chatroom_actor(w);
- WHEN 'daily-department-activity' THEN PERFORM dda.signed_snapshot(w);
- WHEN 'intracom' THEN PERFORM intracom.require_actor(w);
- WHEN 'inventory' THEN PERFORM inventory.require_workspace(w);
- WHEN 'paseo-de-lomboy' THEN PERFORM public.paseo_crm_entry_v1(w);
- ELSE RAISE EXCEPTION 'Unknown test application';
- END CASE;
- RETURN true;
-END $$;
-REVOKE ALL ON FUNCTION public.test_auxiliary_entry(uuid,text) FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.test_auxiliary_entry(uuid,text) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.wm_auth_access_context() TO authenticated;
-
-INSERT INTO public.workspaces VALUES ('00000000-0000-4000-8000-000000000001'),('22222222-2222-4222-8222-222222222222');
-INSERT INTO agt.workspace SELECT id FROM public.workspaces;
-INSERT INTO auth.users VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
- ('cccccccc-cccc-4ccc-8ccc-cccccccccccc'),('dddddddd-dddd-4ddd-8ddd-dddddddddddd'),('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee');
-INSERT INTO public.profiles SELECT id,'active' FROM auth.users;
-INSERT INTO public.workspace_members VALUES
- ('00000000-0000-4000-8000-000000000001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true),
- ('00000000-0000-4000-8000-000000000001','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true),
- ('00000000-0000-4000-8000-000000000001','cccccccc-cccc-4ccc-8ccc-cccccccccccc',true),
- ('00000000-0000-4000-8000-000000000001','dddddddd-dddd-4ddd-8ddd-dddddddddddd',true),
- ('00000000-0000-4000-8000-000000000001','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',false),
- ('22222222-2222-4222-8222-222222222222','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true);
-INSERT INTO public.apsyntra_role_bootstrap_identities VALUES ('cccccccc-cccc-4ccc-8ccc-cccccccccccc');
-INSERT INTO public.apsyntra_workspace_module_roles(workspace_id,user_id,module_id,role,enabled)
- VALUES('00000000-0000-4000-8000-000000000001','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','time-tracker','Supervisor',true);
-INSERT INTO private.domain_memberships VALUES
- ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','chatroom','participant'),
- ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','intracom','department-member'),
- ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','daily-department-activity','owner');
-
+        or p_payload->>'imagePath' !~ '^(gcash|maya|bpi)/[0-9a-f-]{36}\.(png|jpg)$'
       then return jsonb_build_object('error','invalid_payment_method'); end if;
       update pdl_booking.payment_methods
         set recipient=trim(p_payload->>'recipient'),
@@ -348,10 +310,10 @@ INSERT INTO private.domain_memberships VALUES
     when 'ops_policy_put' then return pdl_booking.operations('ops_policy_put',p_payload);
     else return jsonb_build_object('error','unsupported_operation');
   end case;
-end $;
+end $$;
 
 create or replace function public.pdl_admin_lifecycle_v1(p_action text, p_payload jsonb default '{}'::jsonb)
-returns jsonb language plpgsql security definer set search_path='' as $
+returns jsonb language plpgsql security definer set search_path='' as $$
 declare
   v_actor uuid; v_id uuid; v_expected integer; v_record pdl_booking.reservations%rowtype;
   v_limit integer; v_before timestamptz; v_before_id uuid; v_q text;
@@ -431,7 +393,7 @@ begin
       'refundStatus','not_processed');
   end if;
   return jsonb_build_object('error','unsupported_operation');
-end $;
+end $$;
 REVOKE ALL ON FUNCTION public.pdl_backend_v1(text,jsonb) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.pdl_admin_lifecycle_v1(text,jsonb) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.pdl_backend_v1(text,jsonb) TO service_role;
