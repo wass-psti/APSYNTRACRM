@@ -369,6 +369,7 @@ export function FuelTrackNewRequest({
           disabled={!model.enabled || model.busy}
           aria-describedby="ft3-new-catalog-note"
         >
+          <FuelTrackIcon name="clipboard-check" />
           {model.busy
             ? "Submitting…"
             : model.enabled

@@ -70,10 +70,10 @@ export function FuelTrackApprovals({model,actionEnabled,busy=false}:Props) {
       <Metric value={rate} label="Approval rate" icon="clock" tone="rate"/>
     </div>
     <div className="ft3-approvals-sort" aria-label="Queue ordering"><span>Queue order</span><span>Newest submissions first</span></div>
-    {!model?<div className="ft3-approval-unavailable" role="status"><span className="ft3-approval-unavailable-icon" aria-hidden="true">◷</span><div>
+    {!model?<div className="ft3-approval-unavailable" role="status"><span className="ft3-approval-unavailable-icon" aria-hidden="true"><FuelTrackIcon name="clock" /></span><div>
       <span className="ft3-approval-eyebrow">SIGNED DATA NOT VERIFIED</span><h3>Approval queue unavailable</h3>
       <p>Approval statistics and pending requests are unavailable until the signed FuelTrack approval service is connected. No decision or delegation was attempted.</p>
-    </div></div>:model.pendingCount===0?<div className="ft3-approvals-empty"><span className="ft3-approvals-empty-icon" aria-hidden="true">✓</span><span className="ft3-approval-eyebrow">QUEUE STATUS</span><h3>All clear!</h3><p>No pending requests to review. New submissions will appear here.</p></div>:
+    </div></div>:model.pendingCount===0?<div className="ft3-approvals-empty"><span className="ft3-approvals-empty-icon" aria-hidden="true"><FuelTrackIcon name="circle-check" /></span><span className="ft3-approval-eyebrow">QUEUE STATUS</span><h3>All clear!</h3><p>No pending requests to review. New submissions will appear here.</p></div>:
     <div className="ft3-approvals-queue" role="region" aria-label="Pending approval requests">
       <div className="ft3-approvals-queue-heading"><div><span className="ft3-approval-queue-label">REVIEW QUEUE</span><h3>Awaiting your decision</h3><p>{model.pendingCount} request{model.pendingCount===1?"":"s"} waiting for an approval decision</p></div><span className="ft3-approval-queue-count">{model.pendingCount} pending</span></div>
       {busy?<p className="ft3-approval-readonly" role="status">Saving decision…</p>:!actionEnabled?<p className="ft3-approval-readonly">Review actions are unavailable until the existing signed decision workflow is ready.</p>:null}

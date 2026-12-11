@@ -1,3 +1,4 @@
+import { FuelTrackIcon } from "./FuelTrackIcon";
 import type { ReactNode } from "react";
 import type {
   FuelTrackBoardAnalyticsModel,
@@ -27,6 +28,11 @@ const dayFormat = new Intl.DateTimeFormat("en-PH", {
   day: "numeric",
   year: "numeric",
 });
+
+const analyticsIcons: Record<string, string> = {
+  "fuel-price": "wallet", efficiency: "activity", frequency: "clock",
+  requestors: "users", odometer: "truck",
+};
 
 const boardRanges = [
   { key: "all", label: "All Data" },
@@ -111,7 +117,7 @@ function AnalyticsTabs({
           href={fuelTrackAnalyticsHref(item.key, range, metric)}
           aria-current={view === item.key ? "page" : undefined}
         >
-          <span aria-hidden="true">{item.icon}</span>
+          <FuelTrackIcon name={analyticsIcons[item.key] ?? "chart-no-axes-column"} />
           {item.label}
         </a>
       ))}
@@ -454,7 +460,7 @@ function BoardAnalytics({ model, view, metric }: {
         </div>
         <div className="ft3-dashboard-actions">
           <button type="button" className="ft3-soft-action" data-action="refresh-board">
-            ↻ Refresh
+            <FuelTrackIcon name="refresh-cw" /> Refresh
           </button>
         </div>
       </header>
@@ -855,10 +861,10 @@ function SignedAnalytics({
             aria-label="Export verified analytics as CSV"
             disabled={model.daily.length === 0}
           >
-            ↓ Export CSV
+            <FuelTrackIcon name="download" /> Export CSV
           </button>
           <button type="button" className="ft3-soft-action" data-action="refresh-board">
-            ↻ Refresh
+            <FuelTrackIcon name="refresh-cw" /> Refresh
           </button>
         </div>
       </header>
@@ -895,22 +901,22 @@ function SignedAnalytics({
 
       <div className="ft3-metric-grid ft3-analytics-summary">
         <article className="ft3-analytics-kpi ft3-analytics-kpi-spend">
-          <div className="ft3-analytics-kpi-top"><span>Total spent</span><span aria-hidden="true">₱</span></div>
+          <div className="ft3-analytics-kpi-top"><span>Total spent</span><FuelTrackIcon name="wallet" /></div>
           <strong>{formatCurrency(model.totals.amount)}</strong>
           <small>Completed transactions in period</small>
         </article>
         <article className="ft3-analytics-kpi ft3-analytics-kpi-volume">
-          <div className="ft3-analytics-kpi-top"><span>Fuel volume</span><span aria-hidden="true">◈</span></div>
+          <div className="ft3-analytics-kpi-top"><span>Fuel volume</span><FuelTrackIcon name="fuel" /></div>
           <strong>{formatNumber(model.totals.liters)} L</strong>
           <small>Verified dispensed liters</small>
         </article>
         <article className="ft3-analytics-kpi ft3-analytics-kpi-count">
-          <div className="ft3-analytics-kpi-top"><span>Transactions</span><span aria-hidden="true">↗</span></div>
+          <div className="ft3-analytics-kpi-top"><span>Transactions</span><FuelTrackIcon name="activity" /></div>
           <strong>{formatNumber(model.totals.count)}</strong>
           <small>Completed refueling events</small>
         </article>
         <article className="ft3-analytics-kpi ft3-analytics-kpi-rate">
-          <div className="ft3-analytics-kpi-top"><span>Effective cost / L</span><span aria-hidden="true">≈</span></div>
+          <div className="ft3-analytics-kpi-top"><span>Effective cost / L</span><FuelTrackIcon name="sliders-horizontal" /></div>
           <strong>{effectiveCost}</strong>
           <small>
             Weighted amount ÷ liters · avg / transaction {averageTransaction}
