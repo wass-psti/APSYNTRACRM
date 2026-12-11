@@ -85,9 +85,9 @@ function renderSourceStatus(sources) {
       const pending = Number.isSafeInteger(source.pendingCount) ? source.pendingCount : 0;
       counts = returned + " returned · " + unread + " unread · " + pending + " need action";
     } else if (source.status === "skipped") {
-      counts = source.reason || "Not available in this workspace.";
+      counts = (source.reason || "Not available in this workspace.") + " · counts unavailable";
     } else {
-      counts = source.error || "Source could not refresh.";
+      counts = (source.error || "Source could not refresh.") + " · counts unavailable";
     }
 
     return '<span class="tt-notify-chip tt-notify-source-status" data-notification-source-status="' +
