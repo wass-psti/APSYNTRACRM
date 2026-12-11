@@ -14,7 +14,8 @@ receipts. Do not activate this SQL alone. Existing legacy revisions must not be
 reclassified; a fresh in-scope revision must capture its own plan.
 
 Existing disposable CI will execute the candidate contract assertions after
-the original account-policy and repeated-validation baseline. This is not yet
-complete signed workflow acceptance. Remaining: trusted mapping provisioning,
+the original account-policy and repeated-validation baseline. The fixture also exercises plan capture and private record/retry behavior with
+synthetic signed-session claims. This is not yet public RPC or complete signed
+workflow acceptance. Remaining: trusted mapping provisioning,
 save/submit integration, complete signed decisions and rejection, retries,
 concurrency, revision bundles, assigned lists, notifications, PDF and UI.
