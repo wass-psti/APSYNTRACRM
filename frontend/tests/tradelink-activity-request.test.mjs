@@ -55,4 +55,7 @@ test("the application releases stale requests and reloads the current Activity r
   assert.match(loader, /finishTradeLinkActivityRequest\(state,run\)/);
   assert.match(loader, /const routeStillActivity=/);
   assert.match(loader, /void loadTradeLinkActivity\(routeSerial\)/);
+  assert.match(loader, /db\\.rpc\\('tl03_native_activity',\\{p_limit:100\\}\\)/);
+  assert.match(loader, /TradeLink application activity response is invalid\\.',409/);
+  assert.doesNotMatch(loader, /p_board_id/);
 });

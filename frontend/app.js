@@ -585,7 +585,8 @@ const AUXILIARY_NATIVE_SEARCH_APPLICATIONS=Object.freeze({
  'project-leads':Object.freeze({name:'Project Leads Pre-Design Engineering',view:PROJECT_LEADS_SECTION,route:PROJECT_LEADS_ROUTE}),
  'inventory':Object.freeze({name:'WASS/PSTI Inventory',view:INVENTORY_SECTION,route:INVENTORY_ROUTE}),
  'paseo':Object.freeze({name:'Paseo de Lomboy',view:'paseo',route:'#/paseo'}),
- 'chatroom':Object.freeze({name:'Chatroom',view:CHATROOM_SECTION,route:CHATROOM_ROUTE})
+ 'chatroom':Object.freeze({name:'Chatroom',view:CHATROOM_SECTION,route:CHATROOM_ROUTE}),
+ 'intracom':Object.freeze({name:'IntraCom Portal',view:INTRACOM_SECTION,route:INTRACOM_ROUTE})
 });
 let talkBoxState={page:null,selected:null,busy:false,error:'',scope:'',filter:{name:'',status:'All'},features:null,meetingOpen:false,meetingDate:'',meetingHistory:[],meetingRecord:null,meetingRows:[]};
 let talkBoxReportUrl=null;
@@ -6507,18 +6508,20 @@ async function loadFuelTrackActivity(seq=routeSerial){
 }
 
 async function loadTradeLinkActivity(seq=routeSerial){
- const userId=auth.userId,workspaceId=state.context?.workspace_id;
+ const userId=state.context?.user_id,workspaceId=state.context?.workspace_id;
  const routeStillActivity=()=>auth.isSignedIn&&auth.userId===state.context?.user_id&&
-  state.context?.workspace_id===state.board?.board?.workspace_id&&
-  state.view==='board'&&state.tab==='tradelink'&&state.tradeLinkSection==='activity';
- const same=()=>seq===routeSerial&&routeStillActivity()&&auth.userId===userId&&
+  state.view==='board'&&state.tab==='tradelink'&&
+  state.boardId===TRADELINK_BOARD_ID&&state.tradeLinkSection==='activity'&&
+  state.context?.workspace_id===state.board?.board?.workspace_id;
+ const same=()=>seq===routeSerial&&routeStillActivity()&&
   state.context?.user_id===userId&&state.context?.workspace_id===workspaceId;
  if(!same()||state.tradeLinkActivityBusy)return;
  const run=beginTradeLinkActivityRequest(state);
  render();
  try{
-  const events=await db.rpc('tl03_native_activity',{p_board_id:TRADELINK_BOARD_ID,p_limit:100});
-  if(!Array.isArray(events)||events.length>100)throw new ApiError('Invalid TradeLink activity response.',502);
+  const events=await db.rpc('tl03_native_activity',{p_limit:100});
+  if(!Array.isArray(events)||events.length>100)
+   throw new ApiError('TradeLink application activity response is invalid.',409);
   if(!same()||run!==state.tradeLinkActivityRunId)return;
   state.tradeLinkActivity=events;
  }catch(err){
@@ -6529,7 +6532,7 @@ async function loadTradeLinkActivity(seq=routeSerial){
  }finally{
   if(finishTradeLinkActivityRequest(state,run)&&routeStillActivity()){
    render();
-   if(seq!==routeSerial||auth.userId!==userId||state.context?.workspace_id!==workspaceId)
+   if(seq!==routeSerial||state.context?.user_id!==userId||state.context?.workspace_id!==workspaceId)
     void loadTradeLinkActivity(routeSerial);
   }
  }
@@ -7952,7 +7955,7 @@ async function onRoute(){
   if(state.view!==INTRACOM_SECTION){routeSerial++;stopTimeTrackerClock();}
   state.view=INTRACOM_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
   state.boardManage=false;state.edit=false;state.error='';
-  render();return;
+  render();await openPendingNativeSearchRecord(null);return;
  }
  if(parts[0]===EMPLOYEE_EVALUATION_SECTION){
   if(hash!==EMPLOYEE_EVALUATION_ROUTE)history.replaceState(null,'',location.pathname+location.search+EMPLOYEE_EVALUATION_ROUTE);
