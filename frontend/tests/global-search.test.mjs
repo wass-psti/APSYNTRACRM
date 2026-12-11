@@ -235,7 +235,7 @@ test('rejects unsafe native adapter contracts and invalid navigation destination
 test('wires TradeLink to its existing bounded signed document search and native detail route',()=>{
  const adapters=readFileSync('frontend/global-search-adapters.js','utf8');
  const tradeLink=readFileSync('frontend/tradelink-draft-workspace.js','utf8');
- assert.match(app,/createNativeSearchRegistry\(\[tradeLinkNativeSearchAdapter,frtNativeSearchAdapter,timeTrackerAttendanceSearchAdapter,timeTrackerOvertimeSearchAdapter,fuelTrackNativeSearchAdapter,fuelTransNativeSearchAdapter,\.\.\.remainingNativeSearchAdapters\]\)/);
+ assert.match(app,/createNativeSearchRegistry\(\[tradeLinkNativeSearchAdapter,frtNativeSearchAdapter,timeTrackerAttendanceSearchAdapter,timeTrackerOvertimeSearchAdapter,fuelTrackNativeSearchAdapter,fuelTransNativeSearchAdapter,\.\.\.remainingNativeSearchAdapters,\.\.\.auxiliaryNativeSearchAdapters\]\)/);
  assert.match(app,/tradeLinkDraftWorkspace\.searchPage\(/);
  assert.doesNotMatch(app,/tradeLinkDraftWorkspace\.assignedDocuments\(bounded\)/);
  assert.match(app,/applicationId==='tradelink'/);

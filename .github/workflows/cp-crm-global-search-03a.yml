@@ -5,6 +5,8 @@ on:
     paths:
       - "frontend/global-search-auxiliary-*.js"
       - "frontend/tests/global-search-auxiliary-*.test.mjs"
+      - "frontend/tests/global-search-native-apps.test.mjs"
+      - "frontend/tests/global-search.test.mjs"
       - "frontend/global-search-native-apps.js"
       - "frontend/app.js"
       - "frontend/apps/Paseo/native-admin.js"
@@ -30,7 +32,7 @@ jobs:
         shell: bash
         run: |
           shopt -s nullglob
-          tests=(frontend/tests/global-search-auxiliary-*.test.mjs)
+          tests=(frontend/tests/global-search-auxiliary-*.test.mjs frontend/tests/global-search-native-apps.test.mjs frontend/tests/global-search.test.mjs)
           if (("${#tests[@]}" > 0)); then
             node --experimental-strip-types --test "${tests[@]}"
           else
