@@ -7,12 +7,12 @@ insert into public.profiles(id,display_name,status)
 values ('00000000-0000-4000-8000-000000000016','Fixture IT','active');
 insert into public.workspace_members(workspace_id,user_id,active)
 values ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000016',true);
-insert into intracom.directory_departments(workspace_id,id,name,parent_id)
+insert into dda.department(workspace_id,id,name,parent_id)
 values
  ('00000000-0000-4000-8000-000000000001','IT','Information Technology',null),
  ('00000000-0000-4000-8000-000000000001','GA','General Administration',null)
-on conflict (workspace_id,id) do nothing;
-insert into intracom.directory_people(workspace_id,id,name,department_id,company)
+on conflict (workspace_id,id) do update set name=excluded.name,parent_id=excluded.parent_id;
+insert into dda.person(workspace_id,id,name,department_id,company)
 values
  ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000016','Fixture IT','IT','WASS')
 on conflict (workspace_id,id) do update
@@ -24,7 +24,9 @@ insert into intracom.department_grant(workspace_id,user_id,department_id,can_pos
 values
  ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000013','HR',true,true),
  ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000016','HR',false,false),
- ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011','GA',true,false);
+ ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011','GA',true,false)
+on conflict (workspace_id,user_id,department_id) do update
+set can_post=excluded.can_post,can_moderate=excluded.can_moderate;
 
 \ir ../../supabase/migration-candidates/intracom-toolbox-briefing.sql
 
