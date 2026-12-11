@@ -258,7 +258,7 @@ test('optional signed-browser acceptance tools do not require Playwright during 
 test('initial account role guard defers both shell rendering and route initialization',async()=>{
  const app=readFileSync('frontend/app.js','utf8');
  const renderStart=app.indexOf('function render(){');
- const pendingRender=app.indexOf('if(initialAccountRoleReadPending){root.innerHTML=sharedApplicationLoading();return;}',renderStart);
+ const pendingRender=app.indexOf('if(initialAccountRoleReadPending){\n  void syncTradeLinkReact({container:null});',renderStart);
  const nextShell=app.indexOf('if(applicationRouteRead){shell(',renderStart);
  assert.ok(renderStart>=0&&pendingRender>renderStart&&nextShell>pendingRender);
  const routeStart=app.indexOf('async function onRoute(){');
@@ -281,6 +281,7 @@ test('initial account role guard defers both shell rendering and route initializ
  assert.deepEqual(gateCalls,[false,true]);
  const renderGuard=app.slice(pendingRender,nextShell);
  const render=new Function('initialAccountRoleReadPending','root','sharedApplicationLoading',
+  'syncTradeLinkReact','tradeLinkReactMarkup','tradeLinkReactAppliedMarkup','tradeLinkReactAppliedScreen',
   'timeTrackerEntryPending','auth','state','shellIdentity','shell',renderGuard+'return "shell";');
  const root={innerHTML:'',querySelector:()=>null};
  const loading=()=>'<loading>';
@@ -288,8 +289,9 @@ test('initial account role guard defers both shell rendering and route initializ
  const state={context:{user_id:'actor',workspace_id:'workspace'},workspaceTransitionPending:false};
  const mounted=[];
  const shell=body=>mounted.push(body);
+ const syncTradeLinkReact=({container})=>Promise.resolve(container===null);
  const runRender=(initial,pending,scope='actor|workspace')=>
-  render(initial,root,loading,pending,auth,state,scope,shell);
+  render(initial,root,loading,syncTradeLinkReact,'<stale>',{},'stale',pending,auth,state,scope,shell);
  assert.equal(runRender(true,false),undefined);
  assert.equal(root.innerHTML,'<loading>');
  assert.equal(runRender(true,true),undefined);

@@ -28,12 +28,15 @@ test('TradeLink route rejects malformed record IDs and normalizes unknown sectio
  assert.equal(parseTradeLinkApplicationRoute(['tradelink','unknown']).canonicalHash,'#/tradelink/drafts/quotation');
 });
 
-test('TradeLink opens the native renderer inside the existing host and uses the existing board only as its data source',()=>{
+test('TradeLink React host renders the existing application markup and uses the existing board only as its data source',()=>{
  const app=readFileSync('frontend/app.js','utf8');
  assert.match(app,/if\(parts\[0\]==='tradelink'\)/);
  assert.match(app,/db\.nativeApplicationBoardContext\('tradelink'\)/);
  assert.match(app,/await loadBoard\(TRADELINK_BOARD_ID,'tradelink',tradeLinkRoute\.draftType,tradeLinkRoute\.editId,tradeLinkContext\)/);
- assert.match(app,/if\(state\.tlStandalone&&isTradeLinkBoard\(b\)\)return renderTradeLinkApplication/);
+ assert.match(app,/if\(state\.tlStandalone&&isTradeLinkBoard\(b\)\)\{\s*tradeLinkReactMarkup=renderTradeLinkApplication\(/);
+ assert.match(app,/return TRADELINK_REACT_HOST_MARKUP;/);
+ assert.match(app,/syncTradeLinkReact\(\{\s*container:tradeLinkReactContainer,html:tradeLinkReactMarkup/);
+ assert.doesNotMatch(app,/root\.innerHTML\s*=\s*tradeLinkReactMarkup/);
  assert.match(app,/if\(parts\[1\]===TRADELINK_BOARD_ID\)/);
  assert.match(app,/if\(parts\[0\]!=='tradelink'\)\{\s*state\.tradeLinkModuleRole=''\s*;\s*if\(state\.tradeLinkAnalyticsBusy\)/);
  assert.match(app,/tradeLinkApplicationHref\('drafts\/quotation'\)/);

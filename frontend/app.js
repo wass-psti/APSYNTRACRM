@@ -104,15 +104,16 @@ import {boardGrid,boardGridColumns,prepareBoardGrid} from './board/presentation/
 import {boardGroupArchiveSuffix} from './board/presentation/group-counts.js';
 import {renderBoardCollapsedRollup} from './board/presentation/group-rollups.js';
 import {BoardGroupStateClient} from './board/preferences/group-state-client.js';
-import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,fuelTrackV3ApplicationView} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210-cp-ft-react-01c-20261210-cp-ft-react-02a-20261210';
-import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-02a-20261210';
+import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,fuelTrackV3ApplicationView} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210-cp-ft-react-01c-20261210-cp-ft-react-02a-20261210-cp-ft-ops-01a-m3-01-20261210';
+import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-03a-20261210';
 import {fuelTrackAnalyticsCsv} from './fueltrack-v3-signed-views.js';
 import {FUELTRACK_V3_APPLICATION_ROUTE,parseFuelTrackApplicationRoute} from './fueltrack-v3-application-route.js';
 import {verifyFuelTrackBackendSnapshot} from './fueltrack-v3-backend-projections.js';
 import {renderFuelTrackAnalytics,normalizeFuelTrackAnalyticsView,normalizeFuelTrackAnalyticsRange,normalizeFuelTrackAnalyticsMetric} from './fueltrack-v3-analytics.js';
 import {renderFuelTrackRequests,fuelTrackRequestsModel,fuelTrackRequestsSummary,fuelTrackRequestsCsv,fuelTrackRequestQuickDates,FUELTRACK_REQUEST_FILTER_DEFAULTS} from './fueltrack-v3-requests.js';
 import {FUELTRACK_ACTIVITY_FILTER_DEFAULTS,fuelTrackActivityModel,fuelTrackActivityCsv} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127';
-import {FuelTrackV3DomainClient,verifyFuelTrackSubmission} from './fueltrack-v3-native.js';
+import {FuelTrackV3DomainClient,verifyFuelTrackSubmission,verifyFuelTrackDecision} from './fueltrack-v3-native.js?v=cp-ft-ops-01a-m3-01-20261210';
+import {getFuelTrackSubmissionKey,clearFuelTrackSubmissionKey} from './fueltrack-v3-submission-key.js?v=cp-ft-ops-01a-m2-idempotency-01-20261210';
 import {runFuelTrackSignedPreflight} from './fueltrack-v3-signed-preflight.js';
 import {fuelTrackNewRequestPayload} from './fueltrack-v3-new-request.js?v=cp-ft-new-request-redesign-01-20261126';
 import {FuelTrackV3ReceiptStorageClient,validFuelTrackReceiptFile} from './fueltrack-v3-receipt-storage.js';
@@ -120,7 +121,8 @@ import {TRADELINK_BOARD_ID,tradeLinkSetupStatus,configureTradeLinkColumns,
  isTradeLinkBoard} from './tradelink-board-items.js';
 import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkApplicationRoute} from './tradelink-application-route.js';
 import {normalizeTradeLinkSection,renderTradeLinkApplication,filterTradeLinkRenderedRows,
- searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210';
+ searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210';
+import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-tl-react-02a-20261210';
 import {renderTradeLinkSavedDocumentOutput,mountTradeLinkSavedDocumentOutput,
  closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210';
 import {TradeLinkAttachmentClient,TL03_ATTACHMENTS_ENABLED}
@@ -131,9 +133,9 @@ import {TradeLinkDraftWorkspace,initialTradeLinkDraftView,resetTradeLinkDraftFor
  tradeLinkSaveDefinitelyRejected,
  serializeTradeLinkDocumentCsv,
  prepareTradeLinkDraftCommand,tradeLinkApprovalFreeDraftPreview,
- renderTradeLinkDraftLineItem,snapshotTradeLinkDraftLineItems,restoreTradeLinkPendingSave,updateTradeLinkDraftLocalAmounts,
+ renderTradeLinkDraftLineItem,snapshotTradeLinkDraftLineItems,insertTradeLinkDraftLine,moveTradeLinkDraftLine,removeTradeLinkDraftLine,restoreTradeLinkPendingSave,updateTradeLinkDraftLocalAmounts,
  updateTradeLinkLineRowTotals,updateTradeLinkDraftInputCurrencyLabels,updateTradeLinkDraftLocalSummary,
- normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210';
+ normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210';
 import {reviewStageAvailable,savedReviewRow,savedReviewMetadata,readCurrentReview,verifiedReviewOutcome} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210-cp-tl-use-time-03a-20261210';
 import {summarizeTradeLinkSubmitReadiness} from './tradelink-submit-readiness.js';
 import {TL03_DOMAIN_READS_ENABLED,TL03_ANALYTICS_ENABLED,TL03_WORKFLOW_SUBMIT_ENABLED,
@@ -682,6 +684,9 @@ const trashPermanentDelete=new BoardTrashPermanentDeleteClient(db);
 const trashBoardSelection=new Set();
 let routeSerial=0;
 let applicationRouteRead=null;
+let tradeLinkReactMarkup='';
+let tradeLinkReactAppliedMarkup=null;
+let tradeLinkReactAppliedScreen=null;
 function beginApplicationRouteRead(label){
  const token={label,hash:location.hash,userId:auth.userId,workspaceId:state.context?.workspace_id};
  applicationRouteRead=token;
@@ -1241,6 +1246,8 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
  const formsubmitReturn=mode==='register'&&new URLSearchParams(location.search).get('request_access')==='received';
  void syncTimeTrackerReact({container:null});
   void syncFuelTrackReact({container:null});
+  void syncTradeLinkReact({container:null});
+  tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
   disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
   root.innerHTML=renderAuthMarkup({message,emailValue,notice:notice||(formsubmitReturn?
   'Returned from FormSubmit. If the provider confirmed success, the request was sent for administrator review. No account has been created.':''),mode,resetReady:mode==='reset'&&!!recoveryContext,invitationPending:pendingInvitation?.status==='ready'});
@@ -1707,6 +1714,9 @@ function shell(body){
  const preserveFuelTrackReact=body===FUELTRACK_REACT_HOST_MARKUP&&reusable&&shellRoute===route&&
   auth.isSignedIn===true&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
   !!existing.querySelector('#fueltrack-react-host');
+ const preserveTradeLinkReact=body===TRADELINK_REACT_HOST_MARKUP&&reusable&&
+  auth.isSignedIn===true&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
+  !!existing.querySelector('#tradelink-react-host');
  if(!preserveInventory)syncInventory();
  const preserveIntracom=body===INTRACOM_HOST_MARKUP&&reusable&&shellRoute===route&&
   auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
@@ -1737,7 +1747,7 @@ function shell(body){
    breadcrumb:crumb,
    avatarMarkup:'<span data-avatar-initials aria-hidden="true">'+e(initials(name()))+'</span><img data-avatar-current alt="" hidden />',
    body,
-   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveChatroom||preserveLeave||preserveTeams||preserveInventory||preserveTimeTrackerReact||preserveProjectLeads||preserveFuelTrackReact
+   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveChatroom||preserveLeave||preserveTeams||preserveInventory||preserveTimeTrackerReact||preserveProjectLeads||preserveFuelTrackReact||preserveTradeLinkReact
   });
   if(scrollPositions)restoreBoardGroupScroll(existing.querySelector('.main-content'),scrollPositions);
  }else{
@@ -1799,6 +1809,38 @@ function shell(body){
   auth,userId:state.context?.user_id,workspaceId:state.context?.workspace_id||'',
   screen:fuelTrackReactScreen,html:fuelTrackReactMarkup
  });
+ const tradeLinkReactContainer=root.querySelector('#tradelink-react-host');
+ if(tradeLinkReactContainer&&state.tlStandalone&&isTradeLinkBoard(state.board?.board)){
+  const selectedTradeLinkRecord=state.tradeLinkDraft?.selected?.record||null;
+  const tradeLinkReactScreen=[
+   state.tradeLinkSection||'drafts',
+   selectedTradeLinkRecord?.id||state.tradeLinkDraft?.editRequestId||'new',
+   selectedTradeLinkRecord?.revision||0
+  ].join(':');
+  const needsPostMount=tradeLinkReactContainer.dataset.tlReactState!=='ready'||
+   tradeLinkReactAppliedMarkup!==tradeLinkReactMarkup||
+   tradeLinkReactAppliedScreen!==tradeLinkReactScreen;
+  void syncTradeLinkReact({
+   container:tradeLinkReactContainer,html:tradeLinkReactMarkup,
+   screen:tradeLinkReactScreen,
+   userId:state.context?.user_id||'',workspaceId:state.context?.workspace_id||''
+  }).then(ready=>{
+   if(!tradeLinkReactContainer.isConnected)return;
+   const fallback=!ready&&tradeLinkReactContainer.dataset.tlRenderer==='legacy-fallback';
+   if((ready&&needsPostMount)||fallback){
+    mountTradeLinkTabMotion(root);
+    paintTradeLinkRecoveryStatus();
+    void refreshTradeLinkRecoveryChoices();
+   }
+  }).catch(notice);
+  tradeLinkReactAppliedMarkup=tradeLinkReactMarkup;
+  tradeLinkReactAppliedScreen=tradeLinkReactScreen;
+ }else{
+  tradeLinkReactMarkup='';
+  tradeLinkReactAppliedMarkup=null;
+  tradeLinkReactAppliedScreen=null;
+  void syncTradeLinkReact({container:null});
+ }
  const accountTrigger=shellElement?.querySelector('[data-account-menu-trigger]');
  if(accountTrigger){
   const organization=currentOrganizationalDepartment(state.context);
@@ -2484,6 +2526,8 @@ function renderAppOjtGate(){
  ojtGateMarkup=markup;
  void syncTimeTrackerReact({container:null});
   void syncFuelTrackReact({container:null});
+  void syncTradeLinkReact({container:null});
+  tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
   disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
   root.innerHTML=markup;
 }
@@ -2964,15 +3008,18 @@ function boardPage(){
   (state.tradeLinkAnalyticsBusy&&!state.tradeLinkAnalytics)||
   (state.tradeLinkDraft.busy&&state.tradeLinkDraft.status==='LOADING')))
   return sharedApplicationLoading();
- if(state.tlStandalone&&isTradeLinkBoard(b))return renderTradeLinkApplication({
-  detail:state.board,section:state.tradeLinkSection,workspaceId:state.context?.workspace_id,
-  activity:{events:state.tradeLinkActivity,busy:state.tradeLinkActivityBusy,error:state.tradeLinkActivityError},
-  analytics:state.tradeLinkAnalytics,analyticsBusy:state.tradeLinkAnalyticsBusy,
-  analyticsError:state.tradeLinkAnalyticsError,analyticsEnabled:TL03_ANALYTICS_ENABLED,
-  draftView:state.tradeLinkDraft,canManage:state.boardManage,canReview:!state.boardManage,
-  canCreate:state.boardManage||state.tradeLinkModuleRole==='User',actorId:state.context?.user_id||'',
-  actorName:name(),actorEmail:state.context?.profile?.email||'',actorModuleRole:state.tradeLinkModuleRole
- });
+ if(state.tlStandalone&&isTradeLinkBoard(b)){
+  tradeLinkReactMarkup=renderTradeLinkApplication({
+   detail:state.board,section:state.tradeLinkSection,workspaceId:state.context?.workspace_id,
+   activity:{events:state.tradeLinkActivity,busy:state.tradeLinkActivityBusy,error:state.tradeLinkActivityError},
+   analytics:state.tradeLinkAnalytics,analyticsBusy:state.tradeLinkAnalyticsBusy,
+   analyticsError:state.tradeLinkAnalyticsError,analyticsEnabled:TL03_ANALYTICS_ENABLED,
+   draftView:state.tradeLinkDraft,canManage:state.boardManage,canReview:!state.boardManage,
+   canCreate:state.boardManage||state.tradeLinkModuleRole==='User',actorId:state.context?.user_id||'',
+   actorName:name(),actorEmail:state.context?.profile?.email||'',actorModuleRole:state.tradeLinkModuleRole
+  });
+  return TRADELINK_REACT_HOST_MARKUP;
+ }
  if(moduleByBoardName(b.name)?.key==='timetracker')return renderTimeTrackerApplication();
   if(state.tab==='finance'&&moduleByBoardName(b.name)?.key==='frt')return renderFundTrackerApplication();
  if(state.boardItemSearchBoard!==b.id){state.boardItemSearch='';state.boardItemSearchBoard=b.id;}
@@ -3397,7 +3444,11 @@ function render(){
  }
  if(!state.context){syncIntracom();syncChatroom();applicationRouteRead=null;fm1Module?.unmountFm1Application();closeTradeLinkSavedDocumentOutput();renderLogin();return;}
  if(initialAccountRoleReadPending){disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();}
- if(initialAccountRoleReadPending){root.innerHTML=sharedApplicationLoading();return;}
+ if(initialAccountRoleReadPending){
+  void syncTradeLinkReact({container:null});
+  tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
+  root.innerHTML=sharedApplicationLoading();return;
+ }
  if(timeTrackerEntryPending&&auth.isSignedIn&&state.context.user_id===auth.userId&&
     !state.workspaceTransitionPending){
   // Keep one splash mounted through authorization, board and attendance reads.
@@ -6183,11 +6234,15 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
  if(operation==='mark'&&record.state!=='approved')return;
  if(operation==='complete'&&record.state!=='refueling_done')return;
  const client=new FuelTrackV3DomainClient({api:db,auth,boardId:FUELTRACK_V3_ID,workspaceId:ws});
+ const params={requestId,expectedRevision:Number(record.revision)};
+ let decision=null,decisionResult=null;
  state.fuelTrackBackendBusy=true;
  try{
-  const params={requestId,expectedRevision:Number(record.revision)};
-  if(operation==='decide')await client.decide({...params,decision:reason===null?'approved':'rejected',reason});
-  else if(operation==='mark')await client.markRefueled(params);
+  render();
+  if(operation==='decide'){
+   decision=reason===null?'approved':'rejected';
+   decisionResult=await client.decide({...params,decision,reason});
+  }else if(operation==='mark')await client.markRefueled(params);
   else if(operation==='complete'){
    if(receiptFile){
     validFuelTrackReceiptFile(receiptFile);
@@ -6205,6 +6260,9 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
   if(!same())return;
   const next=await client.read({limit:200});
   if(!same())return;
+  if(operation==='decide')
+   verifyFuelTrackDecision(decisionResult,next,{requestId,
+    expectedRevision:params.expectedRevision,decision});
   state.fuelTrackBackend={snapshot:next,analytics:null};
   state.fuelTrackBackendError='';
   if(operation==='mark'&&state.fuelTrackRefuelingDialog?.id===requestId)
@@ -6216,10 +6274,29 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
   return true;
  }catch(err){
   if(same()){
-   state.fuelTrackBackendError=errorMessage(err);
-   toast('FuelTrack transaction failed: '+errorMessage(err));
+   let refreshFailure='';
+   if(operation==='decide'){
+    try{
+     const refreshed=await client.read({limit:200});
+     if(!same())return;
+     state.fuelTrackBackend={snapshot:refreshed,analytics:null};
+    }catch(refreshError){
+     refreshFailure=' Approval queue refresh failed: '+errorMessage(refreshError);
+    }
+   }
+   state.fuelTrackBackendError=errorMessage(err)+refreshFailure;
+   state.fuelTrackBackendBusy=false;
+   render();
+   toast(operation==='decide'?
+    'FuelTrack decision was not confirmed. The approval queue was refreshed.':
+    'FuelTrack transaction failed: '+errorMessage(err));
   }
- }finally{if(same())state.fuelTrackBackendBusy=false;}
+ }finally{
+  if(same()&&state.fuelTrackBackendBusy){
+   state.fuelTrackBackendBusy=false;
+   render();
+  }
+ }
 }
 
 async function loadFuelTrackBackend(seq=routeSerial){
@@ -8153,6 +8230,8 @@ function renderBootstrapFailure(error){
  const description=startupFailureDescription(error,startupRecoveryStage);
  void syncTimeTrackerReact({container:null});
   void syncFuelTrackReact({container:null});
+  void syncTradeLinkReact({container:null});
+  tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
   disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
   root.innerHTML='<div class="access-denied" role="alert">'+
   '<div class="denied-panel">'+
@@ -10154,6 +10233,8 @@ async function action(name,button){
    if(startupBusy)break;
    void syncTimeTrackerReact({container:null});
   void syncFuelTrackReact({container:null});
+  void syncTradeLinkReact({container:null});
+  tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
     disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
     root.innerHTML='<div class="access-denied" role="status">'+
      '<div class="denied-panel"><h1>Retrying verified startup…</h1>'+
@@ -10816,19 +10897,24 @@ async function action(name,button){
   const module=form?.querySelector('[name="documentType"]')?.value;
   if(!container||!rows||rows.length>=250||
      !['esi','packing','delivery','quotation','po'].includes(module))break;
-  const currency=form.querySelector('[name="currency"]')?.value||'PHP';
-  const kind=name==='tradelink-draft-add-note'?'note':'item';
-  const next=renderTradeLinkDraftLineItem({kind},module,currency,rows.length);
   const current=button.closest('[data-tradelink-line-item]');
-  if(current&&current.parentElement===container)current.insertAdjacentHTML('afterend',next);
-  else container.insertAdjacentHTML('beforeend',next);
-  const item=current?.nextElementSibling||container.lastElementChild;
-  for(const [index,row] of [...container.querySelectorAll('[data-tradelink-line-item]')].entries()){
-   const label=row.querySelector('.tl-ref-item-index');
-   if(label)label.textContent=String(index+1);
-  }
-  captureTradeLinkDraftFields({target:item?.querySelector('[name="lineDescription"]')});
-  item?.querySelector('[name="lineDescription"]')?.focus({preventScroll:true});
+  captureTradeLinkDraftFields({target:current?.querySelector('[name="lineDescription"]')||button});
+  const lines=snapshotTradeLinkDraftLineItems(form);
+  const currentId=current?.querySelector('[name="lineId"]')?.value||'';
+  const kind=name==='tradelink-draft-add-note'?'note':'item';
+  const next={
+   id:globalThis.crypto.randomUUID(),kind,description:'',
+   quantity:kind==='note'?'':'1',unitPrice:'',unit:'',serialNumber:''
+  };
+  const updatedLines=insertTradeLinkDraftLine(lines,next,currentId);
+  if(!updatedLines)break;
+  state.tradeLinkDraft={...state.tradeLinkDraft,lineDrafts:updatedLines,unsavedChanges:true};
+  captureTradeLinkRecovery(state.tradeLinkDraft.formValues||{},updatedLines);
+  render();
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  const addedRow=[...root.querySelectorAll('[data-tradelink-line-item]')]
+   .find(row=>row.querySelector('[name="lineId"]')?.value===next.id);
+  addedRow?.querySelector('[name="lineDescription"]')?.focus({preventScroll:true});
   break;
  }
  case 'tradelink-draft-move-line':{
@@ -10836,20 +10922,21 @@ async function action(name,button){
     state.tradeLinkDraft.pendingCreateId)break;
   const form=root.querySelector('[data-tradelink-draft-form]');
   const item=button.closest('[data-tradelink-line-item]');
-  const container=item?.parentElement;
-  if(!form||!item||!container?.matches('[data-tradelink-draft-line-items]'))break;
+  if(!form||!item)break;
+  const itemId=item.querySelector('[name="lineId"]')?.value||'';
   const direction=button.dataset.direction;
-  const neighbor=direction==='up'?item.previousElementSibling:
-   direction==='down'?item.nextElementSibling:null;
-  if(!neighbor?.matches('[data-tradelink-line-item]'))break;
-  if(direction==='up')container.insertBefore(item,neighbor);
-  else container.insertBefore(neighbor,item);
-  for(const [index,row] of [...container.querySelectorAll('[data-tradelink-line-item]')].entries()){
-   const label=row.querySelector('.tl-ref-item-index');
-   if(label)label.textContent=String(index+1);
-  }
   captureTradeLinkDraftFields({target:item.querySelector('[name="lineDescription"]')});
-  button.focus({preventScroll:true});
+  const lines=snapshotTradeLinkDraftLineItems(form);
+  const updatedLines=moveTradeLinkDraftLine(lines,itemId,direction);
+  if(!updatedLines)break;
+  state.tradeLinkDraft={...state.tradeLinkDraft,lineDrafts:updatedLines,unsavedChanges:true};
+  captureTradeLinkRecovery(state.tradeLinkDraft.formValues||{},updatedLines);
+  render();
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  const movedRow=[...root.querySelectorAll('[data-tradelink-line-item]')]
+   .find(row=>row.querySelector('[name="lineId"]')?.value===itemId);
+  movedRow?.querySelector('[data-action="tradelink-draft-move-line"][data-direction="'+direction+'"]')
+   ?.focus({preventScroll:true});
   break;
  }
  case 'tradelink-draft-remove-line':{
@@ -10857,23 +10944,29 @@ async function action(name,button){
     state.tradeLinkDraft.pendingCreateId)break;
   const form=root.querySelector('[data-tradelink-draft-form]');
   const item=button.closest('[data-tradelink-line-item]');
-  const container=item?.parentElement;
-  if(!form||!item||!container?.matches('[data-tradelink-draft-line-items]'))break;
-  const rows=[...container.querySelectorAll('[data-tradelink-line-item]')];
-  if(rows.length>1)item.remove();
-  else{
-   const module=form.querySelector('[name="documentType"]')?.value||'quotation';
-   const currency=form.querySelector('[name="currency"]')?.value||'PHP';
-   item.insertAdjacentHTML('afterend',renderTradeLinkDraftLineItem({},module,currency,0));
-   item.remove();
-  }
-  for(const [index,row] of [...container.querySelectorAll('[data-tradelink-line-item]')].entries()){
-   const label=row.querySelector('.tl-ref-item-index');
-   if(label)label.textContent=String(index+1);
-  }
-  const remaining=container.querySelector('[name="lineDescription"]');
-  if(remaining)captureTradeLinkDraftFields({target:remaining});
-  remaining?.focus({preventScroll:true});
+  if(!form||!item)break;
+  const itemId=item.querySelector('[name="lineId"]')?.value||'';
+  captureTradeLinkDraftFields({target:item.querySelector('[name="lineDescription"]')});
+  const lines=snapshotTradeLinkDraftLineItems(form);
+  const itemIndex=lines.findIndex(line=>line.id===itemId);
+  if(itemIndex<0)break;
+  const module=form.querySelector('[name="documentType"]')?.value||'quotation';
+  if(!['esi','packing','delivery','quotation','po'].includes(module))break;
+  const replacement={
+   id:globalThis.crypto.randomUUID(),kind:'item',description:'',
+   quantity:'1',unitPrice:'',unit:'',serialNumber:''
+  };
+  const updatedLines=removeTradeLinkDraftLine(lines,itemId,replacement);
+  if(!updatedLines)break;
+  state.tradeLinkDraft={...state.tradeLinkDraft,lineDrafts:updatedLines,unsavedChanges:true};
+  captureTradeLinkRecovery(state.tradeLinkDraft.formValues||{},updatedLines);
+  render();
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  const nextIndex=Math.min(itemIndex,updatedLines.length-1);
+  const remainingId=updatedLines[nextIndex]?.id;
+  const remainingRow=[...root.querySelectorAll('[data-tradelink-line-item]')]
+   .find(row=>row.querySelector('[name="lineId"]')?.value===remainingId);
+  remainingRow?.querySelector('[name="lineDescription"]')?.focus({preventScroll:true});
   break;
  }
  case 'tradelink-recovery-resume':
@@ -10913,7 +11006,8 @@ async function action(name,button){
      (state.tradeLinkDraft.selected?.record?.document_type||'quotation'));
     break;
    }
-   state.tradeLinkDraft={...state.tradeLinkDraft,mode:'create',selected:null,pendingCreateId:null,pendingCreateDraft:null,pendingSave:null,lineDrafts:null,formValues:null,error:'',message:''};
+   state.tradeLinkDraft={...state.tradeLinkDraft,mode:'create',selected:null,pendingCreateId:null,pendingCreateDraft:null,pendingSave:null,
+    draftLineId:globalThis.crypto.randomUUID(),lineDrafts:null,formValues:null,error:'',message:''};
    render();
   }
   break;
@@ -16732,9 +16826,16 @@ root.addEventListener('submit',event=>{
   try{payload=fuelTrackNewRequestPayload(form);}
   catch(err){if(note)note.textContent=errorMessage(err);return;}
   const fingerprint=JSON.stringify(payload);
-  const key=state.fuelTrackPendingSubmission?.fingerprint===fingerprint?
-    state.fuelTrackPendingSubmission.key:crypto.randomUUID();
-  state.fuelTrackPendingSubmission={fingerprint,key};
+  const pending=state.fuelTrackPendingSubmission;
+  const pendingMatches=pending?.fingerprint===fingerprint&&
+   pending.userId===userId&&pending.workspaceId===workspaceId&&
+   pending.boardId===FUELTRACK_V3_ID;
+  const submission=pendingMatches?pending:getFuelTrackSubmissionKey({
+   fingerprint,userId,workspaceId,boardId:FUELTRACK_V3_ID,
+   createId:()=>crypto.randomUUID()
+  });
+  const key=submission.key;
+  state.fuelTrackPendingSubmission={fingerprint,key,userId,workspaceId,boardId:FUELTRACK_V3_ID};
   state.fuelTrackBackendBusy=true;
   button.disabled=true;button.textContent='Submitting…';
   const client=new FuelTrackV3DomainClient({api:db,auth,boardId:FUELTRACK_V3_ID,workspaceId});
@@ -16744,6 +16845,7 @@ root.addEventListener('submit',event=>{
    if(!same())return;
    verifyFuelTrackSubmission(result,snapshot);
    state.fuelTrackBackend={snapshot,analytics:null};
+   clearFuelTrackSubmissionKey({fingerprint,userId,workspaceId,boardId:FUELTRACK_V3_ID,key});
    state.fuelTrackPendingSubmission=null;
    form.reset();
    toast('Fuel request submitted for approval.');
