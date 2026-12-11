@@ -138,11 +138,40 @@ try{
     const body=panel.querySelector('.frt-reference-detail-body');
     const panelBox=panel.getBoundingClientRect();
     if(panelBox.left<0||panelBox.right>innerWidth+1||panelBox.top<0||panelBox.bottom>innerHeight+1||body.scrollWidth>body.clientWidth+2)throw Error('Detail overflow');
-    nav.querySelectorAll('button')[3].click();
-    if(!panel.querySelector('[data-frt-detail-section="discussion"]').contains(document.activeElement))throw Error('Detail section focus not moved');
-    if(!panel.querySelector('[data-frt-detail-comment]')||!panel.querySelector('[data-frt-gm-card]'))throw Error('Native financial detail controls missing');
+    const navButtons=[...nav.querySelectorAll('button[data-slot="button"]')];
+    const sections=['information','transfer','activity','discussion'];
+    const labels=['Request information','Transfer','Activity','Discussion'];
+    if(nav.getAttribute('aria-label')!=='Request detail sections')throw Error('Detail navigation label missing');
+    if(navButtons.some((button,index)=>button.type!=='button'||button.innerText.trim()!==labels[index]))throw Error('Detail navigation labels or button semantics changed');
+    const nativeComment=panel.querySelector('[data-frt-detail-comment]');
+    const nativeTransfer=panel.querySelector('[data-frt-gm-card]');
+    const nativeActions=[...panel.querySelectorAll('[data-action="frt-finance-action"]')];
+    if(!nativeComment||!nativeTransfer)throw Error('Native financial detail controls missing');
+    for(const [index,section] of sections.entries()){
+     const target=panel.querySelector('[data-frt-detail-section="'+section+'"]');
+     if(!target)throw Error('Detail section missing: '+section);
+     const heading=target.querySelector('h3');
+     if(!heading)throw Error('Detail section heading missing: '+section);
+     const beforeRect=heading.getBoundingClientRect(),beforeBody=body.getBoundingClientRect();
+     const wasVisible=beforeRect.bottom>beforeBody.top&&beforeRect.top<beforeBody.bottom;
+     const previousScroll=body.scrollTop;
+     navButtons[index].click();
+     if(!target.contains(document.activeElement))throw Error('Detail section focus failed: '+section);
+     const afterRect=heading.getBoundingClientRect(),afterBody=body.getBoundingClientRect();
+     if(afterRect.bottom<=afterBody.top||afterRect.top>=afterBody.bottom)
+      throw Error('Detail section did not scroll into view: '+section);
+     if(!wasVisible&&body.scrollTop===previousScroll)
+      throw Error('Detail section scroll position did not change: '+section);
+     if(panel.querySelector('[data-frt-detail-comment]')!==nativeComment||
+        panel.querySelector('[data-frt-gm-card]')!==nativeTransfer||
+        JSON.stringify([...panel.querySelectorAll('[data-action="frt-finance-action"]')].map(button=>button.dataset.frtAction))!==JSON.stringify(nativeActions.map(button=>button.dataset.frtAction)))
+      throw Error('Native financial controls changed during section navigation: '+section);
+    }
     adapter.disposeFundTrackerRegistryReact();
     if(panel.querySelector('[data-frt-detail-react]'))throw Error('Detail React navigation not disposed');
+    if(panel.querySelector('[data-frt-detail-comment]')!==nativeComment||
+       panel.querySelector('[data-frt-gm-card]')!==nativeTransfer)
+     throw Error('Native detail controls were changed by React navigation disposal');
     const voucherUI=await import('./frontend/frt-voucher-document.js');
     const voucherHost=document.createElement('div');voucherHost.className='modal-backdrop';
     voucherHost.innerHTML='<section class="modal frt-collab-panel"><div class="frt-collab-panel-body">'+voucherUI.renderFRTVoucherDocument({workspaceId,requestId:requests[0].requestId,company:companies[0],voucherNumber:'DV-FIXTURE',title:'Synthetic voucher',totalAmount:'205.75',items:[{category:'Office supplies',amount:'205.75'}],accounting:{lines:[],balanced:false,debitTotal:'0.00',creditTotal:'0.00'}})+'</div></section>';

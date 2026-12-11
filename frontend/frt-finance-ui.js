@@ -395,7 +395,7 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
   '<textarea id="frt-transfer-reference" maxlength="180" placeholder="Reference number, transfer date, confirmation details..."'+(gm?'':' disabled')+'></textarea>'+
   '<button type="button" class="primary frt-reference-primary"'+
   (gm?' data-action="frt-finance-action" data-request-id="'+id+'" data-frt-action="transfer"':' disabled')+'>'+frtReferenceIcon('send')+'Confirm Transfer</button></div>'+
-  '<p class="frt-lifecycle-note">GM verification is not proof of bank transfer. GM verification alone is not that timestamp. The liquidation deadline requires separate signed bank-execution evidence.</p>'+
+  '<p class="frt-lifecycle-note">GM verification is not proof of bank transfer. The liquidation deadline is calculated only from separately recorded bank-execution evidence.</p>'+
   '<h4>Bank execution information</h4>'+bankInfo+bankAction;
  const actions='<details class="frt-reference-workflow"><summary>Other financial workflow actions</summary><p class="muted">Financial workflow contract: informational role-and-state assessment only. The server determines whether execution is permitted.</p>'+
   '<div class="table-scroll"><table class="board-table"><thead><tr><th>Existing backend action</th><th>Role and request state</th><th>Execution authority</th></tr></thead><tbody>'+

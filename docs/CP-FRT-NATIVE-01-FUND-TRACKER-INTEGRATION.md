@@ -334,3 +334,30 @@ Do not perform a wholesale rewrite. Preserve the existing AuthClient, DomainApi,
 No genuine production navigation or presentation defect was identified. Existing signed filters, company context, active navigation, deep links, pagination and analytics behavior passed acceptance. No runtime correction, financial-contract change, backend change, database migration, role change or authorization-architecture change is required for M1.
 
 **M1 is closed.** The next milestone is M2 — Request Details and Workflow Presentation. M2 remains a separate implementation phase and is not started by this acceptance record.
+
+## CP-FRT-UI-03C.M2 — Request Details and Workflow Presentation (2026-12-11)
+
+**Status: IMPLEMENTED — signed production baseline acceptance passed; automated qualification and post-release reacceptance pending.**
+
+### Signed production baseline acceptance
+
+- Used the existing signed `GENERAL_MANAGER` session and existing WASS request `DV-WASS-202612-004`; all actions were read-only.
+- Verified Request information, Transfer, Activity and Discussion section navigation, including focus movement to each section heading.
+- Verified the request progress timeline, persisted request-created activity event, and the correct empty discussion state.
+- Opened and cancelled the Finance approval, rejection and archive review dialogs. The rejection dialog displayed its required reason field. No confirmation button was submitted.
+- Opened and cancelled the existing date-edit, payee-correction and person-assignment dialogs. Opened and closed Comments & Updates and Activity Log. No save or post action was submitted.
+- Verified the detail panel at a 420px browser viewport: panel and section widths remained within the viewport, with no horizontal document overflow.
+- **Production writes attempted: 0.** The request remained Pending Approval; no comment, request date, payee, assignee, approval, rejection, archive, transfer, liquidation or accounting record was changed.
+
+### Focused presentation corrections
+
+- Corrected the transfer disclosure to state clearly that GM verification is not proof of bank transfer and that the liquidation deadline uses separately recorded bank-execution evidence.
+- The Comments & Updates composer now starts with Post comment disabled, enables it only for non-empty valid text, disables it while posting, and restores the correct state after success or failure. The existing comment RPC, validation and persistence contract are unchanged.
+- Added unit coverage for empty, whitespace-only, oversized, valid and busy comment drafts.
+- Expanded React/native browser acceptance to click all four detail navigation controls at desktop, tablet and mobile viewport sizes in light and dark themes. It verifies section scroll/focus and that native financial controls remain the same DOM nodes through navigation and React disposal.
+
+### Scope and release constraints
+
+- No changes to financial RPC contracts, backend behavior, database schema, role definitions, authorization architecture, approval state transitions or financial records.
+- No new dependencies, migrations, background polling or model-training execution paths.
+- The final coordinated production Worker recheck remains required after the two M2 implementation and acceptance PRs are merged.

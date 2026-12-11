@@ -232,7 +232,7 @@ import {renderFRTRequestWizard,enhanceFRTRequestWizard,collectFRTWizardRequest,r
 import {getFRTBrowserStorage,createFRTRequestDraftStore,createFRTDuplicateGuard,mountFRTRequestDraft} from './frt-request-draft.js?v=cp-ft-dropdown-01a-department-restore-20261209';
 import {mountFRTRecipientUI} from './frt-recipient-ui.js';
 import {renderFRTBoardSignedSnapshot} from './frt-board-signed-snapshot.js';
-import {renderFRTComments,renderFRTActivityEvents,renderFRTActivityFilters,renderFRTNotifications,renderFRTNotificationSummary} from './frt-collaboration-ui.js';
+import {canSubmitFRTComment,renderFRTComments,renderFRTActivityEvents,renderFRTActivityFilters,renderFRTNotifications,renderFRTNotificationSummary} from './frt-collaboration-ui.js';
 import {loadFRTAttachmentCounts,loadFRTAttachmentPage} from './frt-attachment-metadata.js';
 import {FRTAttachmentTransfer} from './frt-attachment-transfer.js';
 import {validateFRTEditSnapshot,hydrateFRTEditWizard,collectFRTEditPayload} from './frt-request-edit.js';
@@ -8810,7 +8810,7 @@ async function openFRTDiscussionDialog(requestId,request){
   '<textarea id="frt-comment-body" name="body" maxlength="4000" required placeholder="Write a comment for this request…"></textarea>'+
   '<button type="button" class="secondary" data-frt-mention-toggle>Mention User</button><div data-frt-mention-options hidden></div>'+
   '<div class="frt-collab-status" data-frt-comment-status role="status" aria-live="polite"></div>'+
-  '<div class="modal-actions"><button type="submit" class="primary" data-frt-comment-submit>Post comment</button></div></form>');
+  '<div class="modal-actions"><button type="submit" class="primary" data-frt-comment-submit disabled>Post comment</button></div></form>');
  const thread=view.querySelector('[data-frt-comment-thread]');
  const status=view.querySelector('[data-frt-comment-status]');
  const form=view.querySelector('[data-frt-comment-form]');
@@ -8818,6 +8818,7 @@ async function openFRTDiscussionDialog(requestId,request){
  const textarea=view.querySelector('[name="body"]');
  let busy=false;
  const current=()=>frtPanelIsCurrent(view,{seq,workspaceId,boardId,userId});
+ textarea.addEventListener('input',()=>{submit.disabled=!canSubmitFRTComment(textarea.value,busy);});
  form.querySelector('[data-frt-mention-toggle]').addEventListener('click',()=>void openFRTMentionPicker(form,requestId,()=>current()&&!busy));
  const refresh=async()=>{
   const comments=await fundTracker.loadComments({auth,workspaceId,requestId});
@@ -8845,7 +8846,7 @@ async function openFRTDiscussionDialog(requestId,request){
    if(current()){status.textContent=error?.message||'Comment could not be posted.';status.setAttribute('role','alert');}
   }finally{
    busy=false;
-   if(current()){submit.disabled=false;submit.textContent='Post comment';}
+   if(current()){submit.disabled=!canSubmitFRTComment(textarea.value,busy);submit.textContent='Post comment';}
   }
  });
 }
