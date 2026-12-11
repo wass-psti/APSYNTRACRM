@@ -183,6 +183,25 @@ test("invalid source counts become source failures rather than false zero counts
   assert.equal(result.items.some((item) => item.source === "fm1"), false);
 });
 
+test("rejects source counts smaller than returned unread and action-required items", () => {
+  const data = snapshot();
+  const order = data.sources.find((source) => source.source === "order-intake");
+  const timeTracker = data.sources.find((source) => source.source === "timetracker");
+  order.unreadCount = 0;
+  timeTracker.pendingCount = 0;
+
+  const result = aggregateNotificationSources(data);
+  const orderResult = result.sources.find((source) => source.source === "order-intake");
+  const timeTrackerResult = result.sources.find((source) => source.source === "timetracker");
+
+  assert.equal(orderResult.status, "error");
+  assert.equal(timeTrackerResult.status, "error");
+  assert.match(orderResult.error, /counts do not cover/i);
+  assert.match(timeTrackerResult.error, /counts do not cover/i);
+  assert.equal(result.items.some((item) => item.source === "order-intake"), false);
+  assert.equal(result.items.some((item) => item.source === "timetracker"), false);
+});
+
 test("skipped sources remain distinguishable from successful empty sources", () => {
   const data = snapshot();
   const intracom = data.sources.find((source) => source.source === "intracom");
