@@ -277,7 +277,7 @@ The production database currently has no finance-approved requests and no saved 
 
 ## CP-FRT-UI-03C — Complete Fund Tracker Application UI Certification
 
-**Status: IN PROGRESS — M1 accepted; M2–M7 pending. No financial mutation authorized.**
+**Status: IN PROGRESS — M1 signed acceptance passed; M2 implementation, automated qualification and coordinated Worker release passed; M3/M4 fixture-based UI acceptance passed; M5 archive presentation and M6 React/native responsive acceptance passed; final signed post-release acceptance and eligible-record readbacks remain pending. No production financial mutation authorized.**
 
 ### Technical approach
 
@@ -337,7 +337,7 @@ No genuine production navigation or presentation defect was identified. Existing
 
 ## CP-FRT-UI-03C.M2 — Request Details and Workflow Presentation (2026-12-11)
 
-**Status: IMPLEMENTED — signed production baseline acceptance passed; automated qualification and post-release reacceptance pending.**
+**Status: IMPLEMENTED — pre-release signed production baseline passed; PR #1473/#1474, automated qualification and coordinated Worker release passed; signed post-release reacceptance pending.**
 
 ### Signed production baseline acceptance
 
@@ -360,4 +360,56 @@ No genuine production navigation or presentation defect was identified. Existing
 
 - No changes to financial RPC contracts, backend behavior, database schema, role definitions, authorization architecture, approval state transitions or financial records.
 - No new dependencies, migrations, background polling or model-training execution paths.
-- The final coordinated production Worker recheck remains required after the two M2 implementation and acceptance PRs are merged.
+- The coordinated production Worker recheck is complete after PR #1473/#1474. The signed post-release reacceptance remains pending; do not claim formal M2 closure until it passes.
+
+
+## CP-FRT-UI-03C — Qualification and coordinated release update (2026-12-11)
+
+### M2 — Request Details and Workflow Presentation
+
+- PR [#1473](https://github.com/wass-psti/APSYNTRACRM/pull/1473) merged as `c4c0ff81c24411d925d7ac11f208353a737ac243`. It clarifies the GM verification versus bank-execution disclosure and corrects empty-comment submission readiness without changing the existing comment RPC or financial workflow.
+- PR [#1474](https://github.com/wass-psti/APSYNTRACRM/pull/1474) merged as `ef405b8a0be3b114afbedee25882495dbae42825`. It adds browser acceptance for Request information, Transfer, Activity and Discussion navigation, focus behavior, and preservation of native financial controls.
+- CP-FRT-NATIVE-01 run [48764161370](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48764161370) passed full frontend regression, Chromium native-renderer acceptance, production build and React/native parity.
+- The coordinated mainline Worker release run [48764814480](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48764814480) passed. It deployed Worker version `7eb6a663-2ff0-4913-abd6-264f4837c4cb`; hosted Fund Tracker asset parity was **7/7** against release commit `ef405b8a0be3b114afbedee25882495dbae42825`.
+- M2 still requires one signed post-release production recheck. The pre-release WASS request-detail baseline was read-only; no approval, rejection, archive, transfer, comment, date, payee or assignment mutation was submitted.
+
+### M3 — Voucher and Accounting Presentation
+
+**Status: FIXTURE-BASED UI AND PDF ACCEPTANCE PASSED; live voucher readback remains conditional on a legitimate eligible production request.**
+
+- The hosted React/native browser acceptance verifies all three voucher section controls (Accounting editor, Voucher document and Workflow records), focus movement, preservation of the native accounting input, unbalanced-output gating and responsive containment.
+- CP-FRT-FLOW-03C run [48770494168](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48770494168) passed the frontend regression, disposable PostgreSQL 17 accounting/company-profile acceptance, Chromium PDF preview/download/print/reprint acceptance and production build.
+- The voucher browser fixture verifies that PDF actions remain disabled before balanced accounting is saved, then verifies saved accounting readback, PDF preview, download, print and reprint. These are fixture-based acceptance results, not evidence of a genuine production voucher.
+- Do not create a synthetic production request or voucher to satisfy this milestone.
+
+### M4 — Liquidation Presentation
+
+**Status: FIXTURE-BASED UI ACCEPTANCE PASSED; live signed liquidation readback remains conditional on a legitimate eligible production request.**
+
+- Hosted browser acceptance verifies adding a receipt, incomplete-receipt feedback, exact-cent draft reconciliation, removing a receipt and restoring the prior total.
+- The responsive Worker matrix covered 1440, 1024, 834 and 390 pixel widths in light and dark themes (16 presentations across the two presentation modes).
+- The UI acceptance does not submit a liquidation or change production financial records. A genuine production liquidation readback must wait for a legitimate eligible request; do not manufacture one.
+
+### M5 and M6 — Archive, React/native integration and responsive acceptance
+
+- PR [#1467](https://github.com/wass-psti/APSYNTRACRM/pull/1467) merged the Archive Storage browser acceptance for escaped titles, filters/status controls, keyboard-scrollable table, empty/error states, restore-control rendering, dark theme and responsive widths. No production restore was performed.
+- The successful CP-FRT-NATIVE-01 run [48764161370](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48764161370) requalified the consolidated native renderer and React/native parity after the M2 changes.
+- The hosted Worker browser matrix passed 16 presentations across desktop, tablet and mobile widths and light/dark themes. Native financial controls remained intact; no horizontal document overflow or browser page errors were reported in the Fund Tracker presentation result.
+
+### M7 — Batch merge and production delivery
+
+- Qualified PRs #1467/#1468, #1469/#1470 and #1473/#1474 were merged in coordinated groups to public `main`.
+- Release commit: `ef405b8a0be3b114afbedee25882495dbae42825`.
+- Worker version: `7eb6a663-2ff0-4913-abd6-264f4837c4cb`.
+- Hosted Fund Tracker asset reconciliation: **7/7**. The current mainline head `14082a320dfc778325d2a3783c90e2acebc0dc30` is one commit beyond the release commit; that intervening commit does not change Fund Tracker runtime assets.
+- No additional Worker deployment is required solely to complete the remaining read-only signed acceptance.
+
+## Next required execution — CP-FRT-UI-03C.M7.1 Signed Post-Release Production Reacceptance
+
+1. Use the existing signed GENERAL_MANAGER production session and re-open the existing eligible WASS request. Verify Request information, Transfer, Activity and Discussion navigation and focus at desktop and mobile sizes.
+2. Open and cancel the existing Finance approval, rejection, archive, date, payee and person-assignment review dialogs. Do not submit, save, post, approve, reject, archive, transfer or change request fields.
+3. Confirm the request remains in its previously recorded state and that production writes attempted remain **0**.
+4. Verify the signed production empty states for voucher/liquidation when no eligible genuine record exists. Do not create synthetic production financial records.
+5. Record the signed post-release result and close M2/M7 only after the hosted UI matches the qualified release and the zero-mutation condition is confirmed.
+
+No database, RPC, financial contract, role, permission, authorization-architecture, production-data or dependency change is part of this remaining acceptance. No model-training, gradient-descent, backpropagation or model-parameter update path is introduced.
