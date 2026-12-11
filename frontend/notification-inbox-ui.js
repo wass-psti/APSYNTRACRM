@@ -142,7 +142,8 @@ export function renderNotificationInbox(snapshot, {
 
   const items = filterNotificationItems(snapshot, { filter });
   const groups = ["Today", "Yesterday", "Last 7 days", "Earlier"];
-  const partialCounts = Array.isArray(snapshot.failedSources) && snapshot.failedSources.length > 0;
+  const partialCounts = (Array.isArray(snapshot.failedSources) && snapshot.failedSources.length > 0) ||
+    (Array.isArray(snapshot.sources) && snapshot.sources.some((source) => source.countsPartial === true));
   const unreadLabel = partialCounts ? "known unread" : "unread";
   const actionLabel = partialCounts ? "known need action" : "need action";
   const summary = '<div class="tt-notify-summary">' +
