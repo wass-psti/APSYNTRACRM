@@ -50,9 +50,9 @@ test('only administrators can drag; order is shared, never stored per browser',(
 test('top bar keeps workspace and theme controls in the account menu and exposes visible global search',()=>{
  const app=read('../app.js'),monday=read('../monday-inspired-ui.js');
  assert.doesNotMatch(app,/ws01-topbar-launch/);
- const search=app.match(/<button type="button" class="aps-global-search-trigger" data-global-search-open[\\s\\S]*?<\\/button>/)?.[0]||'';
+ const search=app.match(/<button type="button" class="aps-global-search-trigger" data-global-search-open[\s\S]*?<\/button>/)?.[0]||'';
  assert.ok(search,'The shared topbar must expose a global search button.');
- assert.doesNotMatch(search,/\\shidden(?:\\s|>)/);
+ assert.doesNotMatch(search,/\shidden(?:\s|>)/);
  assert.match(search,/aria-label="Search APSYNTRA CRM"/);
  assert.match(search,/data-global-search-key/);
  assert.doesNotMatch(monday,/<button[^>]*data-aps-monday-theme-toggle/);
