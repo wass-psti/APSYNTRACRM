@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CRM Global Search React Acceptance</title>
+</head>
+<body>
+  <button id="trigger" type="button" data-global-search-open aria-label="Open CRM search">
+    Open search
+  </button>
+  <button id="other-control" type="button">Other control</button>
+  <script type="module">
+    import { startGlobalSearch } from "../../global-search.js";
+
+    const boardId = "10000000-0000-4000-8000-000000000001";
+    const board = {
+      id: boardId,
+      name: "Pump Maintenance",
+      description: "Pump repair and service",
+      status: "active"
+    };
+    const modules = [{
+      key: "pump-maintenance",
+      name: "Pump Maintenance",
+      description: "Pump repair and service",
+      recordType: "Work order"
+    }];
+
+    window.__globalSearchErrorCount = 0;
+    window.__globalSearchNavigated = null;
+    window.__globalSearchController = startGlobalSearch({
+      root: document.body,
+      getScope: () => ({ userId: "test-user", workspaceId: "test-workspace" }),
+      getBoards: async () => [board],
+      searchRecords: async query => {
+        if (query === "error") throw new Error("synthetic record search failure");
+        if (!query.includes("pump")) return [];
+        return [
+          {
+            native: true,
+            id: "intracom:pump-1",
+            title: "Pump maintenance request",
+            subtitle: "IntraCom",
+            href: "#/intracom",
+            score: 1,
+            application: "IntraCom",
+            applicationId: "intracom",
+            recordType: "Request",
+            recordId: "pump-1"
+          },
+          {
+            board_id: boardId,
+            board_name: "Pump Maintenance",
+            board_status: "active",
+            item_id: "20000000-0000-4000-8000-000000000001",
+            item_title: "Pump 204",
+            group_title: "Open work",
+            match_field: "Asset",
+            match_excerpt: "Pump serial 204"
+          }
+        ];
+      },
+      getNavigation: () => [{
+        title: "Pump Control",
+        subtitle: "Navigation",
+        href: "#/pump"
+      }],
+      navigate: async item => {
+        window.__globalSearchNavigated = {
+          type: item.type,
+          title: item.title,
+          href: item.href
+        };
+      },
+      modules,
+      onError: () => { window.__globalSearchErrorCount += 1; }
+    });
+    window.__globalSearchStarted = true;
+  </script>
+</body>
+</html>
