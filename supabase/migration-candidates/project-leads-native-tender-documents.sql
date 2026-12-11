@@ -7,6 +7,14 @@ VALUES ('project-leads-tender-documents','project-leads-tender-documents',false,
  ARRAY['application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
 ON CONFLICT (id) DO NOTHING;
 
+-- Do not silently reuse a public or differently configured bucket.
+DO $native$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM storage.buckets WHERE id='project-leads-tender-documents' AND public IS FALSE
+   AND file_size_limit=5242880 AND allowed_mime_types @> ARRAY['application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']::text[]
+   AND cardinality(allowed_mime_types)=3) THEN RAISE EXCEPTION 'Native tender bucket configuration mismatch'; END IF;
+END $native$;
+
 -- Same signed workspace and role checks as the existing Project Leads tender contract.
 -- Match the native CRM attachment pattern; do not grant access to any legacy bucket.
 CREATE FUNCTION public.project_leads_tender_storage_allowed_v1(p_path text,p_operation text)
@@ -54,7 +62,7 @@ CREATE OR REPLACE FUNCTION project_leads.tender_record(t project_leads.pre_bid_s
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $pl$
  SELECT jsonb_build_object('id',t.id,'leadId',t."leadId",'version',t.version,'deadline',t.deadline,'status',t.status,'bidBondStatus',t."bidBondStatus",'notes',t.notes,'submittedAt',t."submittedAt",'overdue',t.status='PREPARING' AND coalesce(t.deadline<statement_timestamp(),false),
  'documents',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',a.id,'fileId',f.id,'filename',f."originalName",'mimeType',f."mimeType",'sizeBytes',f."sizeBytes",'checksum',f.checksum,'scannedAt',f."scannedAt",'fileVersion',a."fileVersion",'current',f.id IS NOT DISTINCT FROM t."documentFileId") ORDER BY a."fileVersion" DESC,a.id),'[]'::jsonb)
- FROM project_leads.attachments a JOIN project_leads.stored_files f ON f.id=a."fileId" WHERE a."ownerType"='pre_bid' AND a."ownerId"=t.id AND a.kind='OTHER' AND a."archivedAt" IS NULL AND f."archivedAt" IS NULL AND f.status='READY' AND (f."scannedAt" IS NOT NULL OR f."storageKey" LIKE 'native_pre_bid/%')))
+ FROM project_leads.attachments a JOIN project_leads.stored_files f ON f.id=a."fileId" WHERE a."ownerType"='pre_bid' AND a."ownerId"=t.id AND a.kind='OTHER' AND a."archivedAt" IS NULL AND f."archivedAt" IS NULL AND f.status='READY' AND (f."scannedAt" IS NOT NULL OR starts_with(f."storageKey",'native_pre_bid/'))))
 $pl$;
 
 CREATE FUNCTION public.project_leads_native_tender_document_commit_v1(
@@ -112,7 +120,7 @@ BEGIN
  FROM project_leads.attachments a JOIN project_leads.stored_files sf ON sf.id=a."fileId"
  WHERE a.id=p_attachment_id AND a."ownerType"='pre_bid' AND a."ownerId"=p_tender_id AND a.kind='OTHER'
   AND a."archivedAt" IS NULL AND sf.status='READY' AND sf."archivedAt" IS NULL
-  AND sf."storageKey" LIKE 'native_pre_bid/'||p_workspace_id::text||'/'||p_tender_id::text||'/%';
+  AND starts_with(sf."storageKey",'native_pre_bid/'||p_workspace_id::text||'/'||p_tender_id::text||'/');
  IF NOT FOUND THEN RAISE EXCEPTION 'Native tender document unavailable' USING ERRCODE='PT404'; END IF;
  RETURN c||jsonb_build_object('contract','project-leads-native-tender-document-v1','tenderId',p_tender_id,
   'attachmentId',p_attachment_id,'objectPath',f."storageKey",'filename',f."originalName",'mimeType',f."mimeType",'sizeBytes',f."sizeBytes",'checksum',f.checksum);
