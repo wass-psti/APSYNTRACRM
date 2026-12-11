@@ -165,8 +165,19 @@ test('liquidation aging summary rejects inconsistent or unverified backend aggre
  await assert.rejects(loadFRTAgingSummary({api,workspaceId,companyCode:'WASS'}),/summary contract is invalid/);
 });
 
+test('activity and notification panels use the shared Lucide timeline and priority presentation',async()=>{
+ const {renderFRTActivityEvents,renderFRTActivityFilters,renderFRTNotifications,renderFRTNotificationSummary}=await import('../frt-collaboration-ui.js');
+ const activity=renderFRTActivityEvents([{id:'9',requestId,userId:otherId,action:'GM_VERIFIED',details:{reason:'Reviewed'},createdAt:'2026-11-16T10:00:00Z'}],[{requestId,title:'Office supplies',voucher:'DV-1'}]);
+ assert.match(activity,/frt-collab-timeline/);assert.match(activity,/frt-collab-event-icon/);assert.match(activity,/<svg/);assert.match(activity,/Actor:/);
+ const filters=renderFRTActivityFilters({companies:[{code:'WASS',name:'WASS'}],requests:[{requestId,title:'Office supplies',voucher:'DV-1'}],companyCode:'WASS'});
+ assert.match(filters,/name="companyCode"/);assert.match(filters,/name="requestId"/);assert.match(filters,/name="action"/);assert.match(filters,/name="search"/);assert.match(filters,/Apply filters/);
+ const summary=renderFRTNotificationSummary({pending_total:3,awaiting_bank_execution:1,on_track:0,due_soon:1,overdue:1,completed:4});assert.equal((summary.match(/frt-collab-summary-card/g)||[]).length,6);
+ const notifications=renderFRTNotifications([{id:'n2',title:'Deadline approaching',message:'Submit liquidation',requestId,createdAt:'2026-11-16T10:00:00Z',type:'due-soon'}],[{requestId,voucher:'DV-1'}]);
+ assert.match(notifications,/frt-collab-notification-badge is-due-soon/);assert.match(notifications,/Open DV-1/);assert.match(notifications,/data-frt-notification-request=/);
+});
+
 test('notification summary renders authoritative company aging counters',async()=>{
  const {renderFRTNotificationSummary}=await import('../frt-collaboration-ui.js');
  const html=renderFRTNotificationSummary({pending_total:3,awaiting_bank_execution:1,on_track:0,due_soon:1,overdue:1,completed:4});
- assert.match(html,/Pending liquidation: 3/);assert.match(html,/Due within 24 hours: 1/);assert.match(html,/Overdue: 1/);
+ assert.match(html,/frt-collab-summary-grid/);assert.match(html,/aria-label="Pending liquidation: 3"/);assert.match(html,/aria-label="Due within 24 hours: 1"/);assert.match(html,/aria-label="Overdue: 1"/);
 });

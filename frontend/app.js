@@ -236,7 +236,7 @@ import {FRTAttachmentTransfer} from './frt-attachment-transfer.js';
 import {validateFRTEditSnapshot,hydrateFRTEditWizard,collectFRTEditPayload} from './frt-request-edit.js';
 import {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidationForm} from './frt-liquidation-ui.js';
 import {renderFRTActionReview} from './frt-finance-ui.js';
-import {renderFRTArchive,bindFRTArchiveRestore} from './frt-archive-ui.js';
+import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './frt-archive-ui.js';
 import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
 import {renderFRTCompanyProfileEditor,hydrateFRTCompanyProfileForm} from './frt-company-profile.js';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
@@ -14869,6 +14869,7 @@ async function action(name,button){
    }else if(section==='archive'){
     openModal(title,body,async()=>{},{submitLabel:'Close'});
     const archiveView=modal;
+    bindFRTArchiveControls(archiveView);
     bindFRTArchiveRestore(archiveView,button=>{
      if(modal===archiveView)void action('frt-archive-restore',button).catch(notice);
     });
