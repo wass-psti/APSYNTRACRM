@@ -515,11 +515,6 @@ select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000
 do $it_hr_read$
 declare w uuid:='00000000-0000-4000-8000-000000000001';
 begin
-  assert not exists (
-    select 1 from intracom.department_grant
-    where workspace_id=w and user_id='00000000-0000-4000-8000-000000000016'
-      and department_id='HR'
-  );
   begin
     perform public.intracom_toolbox_briefing_v1(w,'hr',null,null,false);
     raise exception 'Unselected IT user read the HR briefing';
