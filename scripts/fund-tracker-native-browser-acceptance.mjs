@@ -233,6 +233,8 @@ try {
     assert.equal(await detail.getByRole('button',{name:'Post Comment',exact:true}).isDisabled(),true);
     assert.equal(await detail.getByRole('button',{name:'Export Audit Trail',exact:true}).isDisabled(),true);
     assert.equal(await detail.locator('.frt-reference-lifecycle li').count(),5);
+    assert.equal(await detail.locator('[data-frt-detail-section]').count(),4);
+    assert.equal(await detail.locator('.frt-detail-grid').evaluate(grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length),viewport.width>1000?2:1);
   }
   console.log('Fund Tracker reference detail: desktop, tablet, mobile geometry and controls verified.');
 

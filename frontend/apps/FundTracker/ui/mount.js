@@ -1,4 +1,5 @@
 import './styles.css';
+import {FundTrackerDetailNavigation} from './components/FundTrackerDetailNavigation.tsx';
 import {createElement} from 'react';
 import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
@@ -14,3 +15,16 @@ export function mountFundTrackerHost(container,{result,model,busy,detailBusy,sea
 }
 
 export {zipFRTAttachmentFiles} from './attachment-zip.js';
+
+export function mountFundTrackerDetailNavigation(container){
+ const panel=container.closest('[data-frt-detail-root]');
+ const body=panel?.querySelector('.frt-reference-detail-body');
+ const navigate=section=>{
+  const target=body?.querySelector('[data-frt-detail-section="'+section+'"]');
+  if(!target||!body)return;
+  body.scrollTop+=target.getBoundingClientRect().top-body.getBoundingClientRect().top-8;
+  const heading=target.querySelector('h3');
+  if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
+ };
+ return createReactHostAdapter({createElement,createRoot,flushSync})(container,FundTrackerDetailNavigation,{navigate});
+}

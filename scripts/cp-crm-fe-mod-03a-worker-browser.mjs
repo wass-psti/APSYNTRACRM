@@ -130,6 +130,19 @@ try{
     host.querySelector('form button[type="submit"]').click();
     slot.removeEventListener('click',click);slot.removeEventListener('submit',submit);
     if(events[0]?.[0]!=='frt-finance-page'||events[1]?.[0]!=='frt-finance-detail'||events[2]?.[0]!=='submit'||events[2]?.[1]!=='synthetic')throw Error('Delegated events did not reach native owner');
+    const details={status:'PASS',detail:{voucher:requests[0].voucher,title:requests[0].title,dateNeeded:requests[0].dateNeeded,status:'IN_PROGRESS',liquidationStatus:'NOT_SUBMITTED',financeApproved:true,transferConfirmed:false,closed:false,workflow:[{code:'transfer',label:'General Manager verification',candidate:true}]},presentation:{requestor:'Fixture Requestor',fundSource:'Operating Fund',categories:['Office supplies']},collaboration:{comments:[],audit:{events:[],requests:[],hasMore:false}}};
+    const detailed=render(full,{detailResult:details,selectedRequestId:requests[0].requestId});
+    const panel=slot.querySelector('[data-frt-detail-root]');
+    const nav=panel.querySelector('[data-frt-detail-react]');
+    if(!nav||nav.querySelectorAll('button[data-slot="button"]').length!==4)throw Error('Shared detail navigation missing');
+    const body=panel.querySelector('.frt-reference-detail-body');
+    const panelBox=panel.getBoundingClientRect();
+    if(panelBox.left<0||panelBox.right>innerWidth+1||panelBox.top<0||panelBox.bottom>innerHeight+1||body.scrollWidth>body.clientWidth+2)throw Error('Detail overflow');
+    nav.querySelectorAll('button')[3].click();
+    if(!panel.querySelector('[data-frt-detail-section="discussion"]').contains(document.activeElement))throw Error('Detail section focus not moved');
+    if(!panel.querySelector('[data-frt-detail-comment]')||!panel.querySelector('[data-frt-gm-card]'))throw Error('Native financial detail controls missing');
+    adapter.disposeFundTrackerRegistryReact();
+    if(panel.querySelector('[data-frt-detail-react]'))throw Error('Detail React navigation not disposed');
     const samples=[];
     for(let i=0;i<6;i++){
      const r=render(full);
