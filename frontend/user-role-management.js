@@ -3,7 +3,7 @@
  */
 import {PROJECT_LEADS_ENABLED} from './apps/ProjectLeads/registration.js';
 import {createProjectLeadsAccessRepository} from './apps/ProjectLeads/access-repository.js';
-import {nativeAccessModuleOptions,nativeAccessRoleOptions} from './native-access-policy.js?v=cp-native-access-split-02d';
+import {nativeAccessModuleOptions,nativeAccessRoleOptions,nativeAccessServiceAvailable,nativeAccessCatalog} from './native-access-policy.js?v=cp-native-access-split-02d';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
 import {ROLE_MODULE_OPTIONS} from './role-configuration-ui.js';
 import {roleConfigurationIcon} from './role-configuration-visuals.js';
@@ -486,24 +486,31 @@ export function renderSystemAdminSection({data=null,selectedUser=null,actorId=nu
   '</section>';
 }
 
-function renderNativeApplicationBatch({data,actorUserId,busy,batchSelected=[],batchMemberSearch='',
+// Registration is not evidence of a user's effective application access.
+function nativeAccessSearchAttributes(name,query) {
+ const needle=String(query||'').trim().toLocaleLowerCase().slice(0,120);
+ const normalized=String(name).toLocaleLowerCase();
+ return ' data-native-access-name="'+esc(normalized)+'"'+(normalized.includes(needle)?'':' hidden');
+}
+function renderNativeAccessSearch(query) {
+ return '<div class="user-role-batch-toolbar"><label for="user-role-application-search">Find applications</label>'+
+ '<input type="search" id="user-role-application-search" placeholder="Search applications by name" autocomplete="off" value="'+esc(query)+'"></div>';
+}
+function renderNativeApplicationBatch({data,actorUserId,busy,batchSelected=[],batchMemberSearch='',applicationSearch='',
  batchModulesSelected=[],batchModuleRoles={},batchAction='assign',results=[]}){
  const allowed=data.users.filter(member=>!member.protected&&member.id!==actorUserId);
  const memberQuery=String(batchMemberSearch||'').trim().toLocaleLowerCase().slice(0,120);
  const visibleMemberCount=allowed.filter(member=>
   (String(member.name||'')+' '+String(member.email||'')).toLocaleLowerCase().includes(memberQuery)).length;
  const applications=nativeAccessModuleOptions(ROLE_MODULE_OPTIONS,data).map(([moduleId,name])=>{
-  const unavailable=(moduleId==='fueltrans'&&data.fueltransWorkspaceAvailable!==true)||
-   (moduleId==='tool-traceability'&&data.toolTraceabilityWorkspaceAvailable!==true)||
-   (moduleId==='fund-released-tracker'&&data.frtWorkspaceAvailable!==true)||
-   (moduleId==='charter-navigator'&&data.charterWorkspaceAvailable!==true)||
-   (moduleId==='material-request-hub'&&data.workspaceScopedMrhAvailable!==true);
+  const unavailable=!nativeAccessServiceAvailable(moduleId,data);
   const options=unavailable?[]:moduleId==='fueltrans'?FUELTRANS_WORKSPACE_ROLES:
    nativeAccessRoleOptions(moduleId,MODULE_ROLE_OPTIONS[moduleId]||[]);
   const role=nativeBatchRole(moduleId,batchModuleRoles[moduleId],options);
   return {moduleId,name,options,role,selected:options.length>0&&batchModulesSelected.includes(moduleId)};
  });
  const selectedApplications=applications.filter(application=>application.selected);
+ const unintegrated=nativeAccessCatalog(ROLE_MODULE_OPTIONS,data).filter(application=>!application.integrated);
  let html='<section class="panel user-role-batch-panel user-role-native-batch" aria-label="Bulk native application access">'+
   '<div class="user-role-batch-heading"><div class="user-role-batch-eyebrow">NATIVE APPLICATION ACCESS / BULK WORKFLOW</div>'+
   '<div class="user-role-batch-title-row"><div><h2>Configure multiple applications</h2>'+
@@ -523,8 +530,11 @@ function renderNativeApplicationBatch({data,actorUserId,busy,batchSelected=[],ba
   '<div class="user-role-batch-selection-actions"><button type="button" class="secondary" data-action="user-role-batch-select-eligible">Select all available members</button>'+
   '<button type="button" class="secondary" data-action="user-role-batch-clear"'+(batchSelected.length?'':' disabled')+'>Clear selection</button></div></fieldset>'+
   '<fieldset class="user-role-native-app-picker"><legend><span class="user-role-batch-step">02</span> Select applications</legend>'+
+  renderNativeAccessSearch(applicationSearch)+
+  '<div class="user-role-batch-selection-actions"><button type="button" class="secondary" data-action="user-role-native-select-all"'+(busy||!applications.some(a=>a.options.length)?' disabled':'')+'>Select all available applications</button>'+
+  '<button type="button" class="secondary" data-action="user-role-native-clear-all"'+(busy||!selectedApplications.length?' disabled':'')+'>Clear applications</button></div>'+
   '<div class="user-role-native-app-list">'+applications.map(application=>
-   '<div class="user-role-native-app-row" data-native-app-row="'+esc(application.moduleId)+'">'+
+   '<div class="user-role-native-app-row" data-native-app-row="'+esc(application.moduleId)+'"'+nativeAccessSearchAttributes(application.name+(application.moduleId==='toolbox-issues'?' TalkBox':''),applicationSearch)+'>'+
    '<label class="user-role-native-app-choice"><input type="checkbox" id="user-role-batch-app-'+esc(application.moduleId)+'" data-user-role-batch-app value="'+esc(application.moduleId)+'"'+
    (application.selected?' checked':'')+(application.options.length?'':' disabled')+'><span><strong>'+esc(application.name)+'</strong>'+
    (application.options.length?'':'<small>Application assignment service unavailable</small>')+'</span></label>'+
@@ -533,6 +543,8 @@ function renderNativeApplicationBatch({data,actorUserId,busy,batchSelected=[],ba
     '<label class="user-role-native-app-role">Role<select id="user-role-batch-app-role-'+esc(application.moduleId)+'" data-user-role-batch-app-role data-module-id="'+esc(application.moduleId)+'"'+
     (application.options.length?'':' disabled')+'>'+application.options.map(role=>
      '<option value="'+esc(role)+'"'+(role===application.role?' selected':'')+'>'+esc(moduleRoleDisplayLabel(application.moduleId,role))+'</option>').join('')+'</select></label>')+'</div>'
+  ).join('')+unintegrated.map(application=>
+   '<div class="user-role-native-app-row"'+nativeAccessSearchAttributes(application.name,applicationSearch)+'><strong>'+esc(application.name)+'</strong><span class="muted">Not centrally managed · existing access unchanged</span></div>'
   ).join('')+'</div></fieldset>'+
   '<div class="user-role-native-batch-action"><label for="user-role-batch-action">Operation</label>'+
   '<select id="user-role-batch-action"><option value="assign"'+(batchAction==='assign'?' selected':'')+'>Grant selected application access</option>'+
@@ -557,29 +569,31 @@ function renderNativeApplicationBatch({data,actorUserId,busy,batchSelected=[],ba
  return html;
 }
 
-export function renderUserRoleManagement({verified=false,data=null,selectedUserId=null,actorUserId=null,busy=false,error='',accessSection='applications',systemAdminData=null,systemAdminBusy=false,systemAdminError='',boardSearch='',batchMode=false,batchSelected=[],batchScope='module',batchResource='',batchRole='viewer',batchAction='assign',batchMemberSearch='',applicationAccessOnly=false,batchModulesSelected=[],batchModuleRoles={},nativeBatchResults=[]}={}){
+export function renderUserRoleManagement({verified=false,data=null,selectedUserId=null,actorUserId=null,busy=false,error='',accessSection='applications',systemAdminData=null,systemAdminBusy=false,systemAdminError='',boardSearch='',batchMode=false,batchSelected=[],batchScope='module',batchResource='',batchRole='viewer',batchAction='assign',batchMemberSearch='',applicationSearch='',applicationAccessOnly=false,batchModulesSelected=[],batchModuleRoles={},nativeBatchResults=[]}={}){
  if(!verified)return '<div class="access-denied">Role management unavailable</div>';
  let html='<div class="aps-user-role-management'+(applicationAccessOnly?' native-application-access':'')+'"><section class="page-head user-role-hero user-role-entrance" aria-labelledby="user-role-title"><div class="user-role-hero-copy"><span class="label-top"><span class="user-role-hero-dot" aria-hidden="true"></span>Administration / '+(applicationAccessOnly?'Native applications':'CRM Admin')+'</span>'+
- '<h1 id="user-role-title">'+(applicationAccessOnly?'Native Application Access':'User Role Management')+'<span class="user-role-heading-stop">.</span></h1><p>'+(applicationAccessOnly?'Grant or revoke individual and bulk access to the twelve registered APSYNTRA applications. Manage roles and permissions within each application.':'Manage APSYNTRA CRM platform, application and board roles from the central backend.')+'</p></div>'+
+ '<h1 id="user-role-title">'+(applicationAccessOnly?'Native Application Access':'User Role Management')+'<span class="user-role-heading-stop">.</span></h1><p>'+(applicationAccessOnly?'Manage individual and bulk access using existing APSYNTRA application assignment services. Manage roles and permissions within each application.':'Manage APSYNTRA CRM platform, application and board roles from the central backend.')+'</p></div>'+
  (applicationAccessOnly?'':'<button class="secondary user-role-refresh" data-action="user-role-refresh" '+(busy?'disabled':'')+'>'+roleConfigurationIcon('refresh')+'<span>Refresh assignments</span></button>')+
  '<svg class="user-role-hero-decoration" viewBox="0 0 420 210" aria-hidden="true" focusable="false" fill="none"><circle cx="345" cy="0" r="122" stroke="currentColor" stroke-opacity=".16"/><circle cx="345" cy="0" r="192" stroke="currentColor" stroke-opacity=".07"/><path d="M95 230C201 80 319 86 449 139" stroke="currentColor" stroke-opacity=".18"/></svg></section>'+
  (applicationAccessOnly?'<div class="note user-role-warning user-role-entrance"><span class="user-role-warning-icon" aria-hidden="true">'+roleConfigurationIcon('boards')+'</span><div>Individual and bulk application changes use the existing native assignment services and are checked against refreshed assignment records.</div></div>':'<div class="note security-note user-role-warning user-role-entrance"><span class="user-role-warning-icon" aria-hidden="true">'+roleConfigurationIcon('lock')+'</span><div>Verified CRM Administrators can manage roles in their active workspace. The two designated bootstrap identities remain protected. The backend rejects self-promotion, protected administrators, stale updates, and cross-workspace targets. Changes are audited and visible to subsequent signed sessions.</div></div>');
  if(error)html+='<div class="error-banner" role="alert">'+esc(error)+'</div>';
  if(!applicationAccessOnly&&data?.crmPlatformUnavailable)html+='<div class="note security-note" role="status">APSYNTRA CRM platform role assignments are unavailable because the required backend migration is not installed. CRM changes are disabled. Existing application and board assignments remain governed by the centralized backend.</div>';
  if(!data)return html+'<div class="panel user-role-loading"><p class="muted">Loading authorized workspace members…</p></div></div>';
+ const catalog=applicationAccessOnly?nativeAccessCatalog(ROLE_MODULE_OPTIONS,data):[];
  const defaultTargetId=selectDefaultUserRoleTarget(data.users,actorUserId,selectedUserId);
  const u=selected(data,selectedUserId)||selected(data,defaultTargetId)||data.users[0]||null;
  html+='<section class="stat-grid user-role-stat-grid user-role-entrance" aria-label="'+(applicationAccessOnly?'Native application access statistics':'User role management statistics')+'">'+(applicationAccessOnly?[
-  ['Active workspace members',data.users.length,'users'],['Native applications',nativeAccessModuleOptions(ROLE_MODULE_OPTIONS,data).length,'roles'],
+  ['Active workspace members',data.users.length,'users'],['Native applications',catalog.length||nativeAccessModuleOptions(ROLE_MODULE_OPTIONS,data).length,'roles'],
   ['Application assignments',data.moduleAssignments.length,'proposals']]:[
   ['Active workspace members',data.users.length,'users'],['Application assignments',data.moduleAssignments.length,'roles'],
   ['Board memberships',data.boardAssignments.length,'boards'],['Available boards',data.boards.length,'proposals']]).map(([k,v,icon])=>'<div class="stat-card user-role-stat-card user-role-stat-'+icon+'"><span class="user-role-stat-icon" aria-hidden="true">'+roleConfigurationIcon(icon)+'</span><span class="stat-label">'+esc(k)+'</span><strong class="stat-value">'+Number(v)+'</strong></div>').join('')+'</section>';
+ if(catalog.length)html+='<p class="note" role="status">'+catalog.filter(a=>a.selectable).length+' of '+catalog.length+' registered application choices have a selectable central assignment integration. Other applications retain their existing access rules; their effective access is not inferred here.</p>';
  html+='<div class="user-role-mode-nav" role="group" aria-label="Configuration workflow">'+
   '<button type="button" data-action="user-role-mode" data-mode="individual" aria-pressed="'+(!batchMode)+'">Individual configuration</button>'+
   '<button type="button" data-action="user-role-mode" data-mode="batch" aria-pressed="'+batchMode+'">Batch configuration</button></div>';
  if(batchMode){
   if(applicationAccessOnly)return html+renderNativeApplicationBatch({data,actorUserId,busy,batchSelected,
-   batchMemberSearch,batchModulesSelected,batchModuleRoles,batchAction,results:nativeBatchResults})+'</div>';
+   batchMemberSearch,applicationSearch,batchModulesSelected,batchModuleRoles,batchAction,results:nativeBatchResults})+'</div>';
   const allowed=data.users.filter(member=>!member.protected&&member.id!==actorUserId);
   const resourceEntries=batchScope==='module'?ROLE_MODULE_OPTIONS:data.boards.map(board=>[board.id,board.name]);
   const resource=resourceEntries.some(([id])=>id===batchResource)?batchResource:resourceEntries[0]?.[0]||'';
@@ -642,7 +656,7 @@ export function renderUserRoleManagement({verified=false,data=null,selectedUserI
   !member.protected&&member.id!==actorUserId);
  const globalModuleRoleBlocked=activeWorkspaceCount===null||activeWorkspaceCount>1;
  if(applicationAccessOnly){
-  html+='<section class="panel user-role-selected-panel user-role-entrance" aria-label="Selected workspace member"><div class="panel-header"><h3>'+esc(u.name||u.email)+'</h3><span>Selected member</span></div><div class="panel-body"><div class="settings-detail"><label>Workspace account</label><strong>'+esc(u.email)+'</strong></div>'+(u.protected?'<div class="note user-role-protected">Protected account — existing application assignments are displayed without modification controls.</div>':isSelf?'<div class="note user-role-self">Select another workspace member to configure application assignments.</div>':'<div class="note user-role-helper">Choose an application below to assign, change, or revoke this member’s native application role.</div>')+'</div></section>';
+  html+='<section class="panel user-role-selected-panel user-role-entrance" aria-label="Selected workspace member"><div class="panel-header"><h3>'+esc(u.name||u.email)+'</h3><span>Selected member</span></div><div class="panel-body"><div class="settings-detail"><label>Workspace account</label><strong>'+esc(u.email)+'</strong></div>'+(u.protected?'<div class="note user-role-protected">Protected account — existing application assignments are displayed without modification controls.</div>':isSelf?'<div class="note user-role-self">Select another workspace member to configure application assignments.</div>':'<div class="note user-role-helper">Choose an application below to grant or revoke this member’s application access.</div>')+'</div></section>';
  }else{
  html+='<section class="panel user-role-selected-panel user-role-entrance" aria-label="Selected user authorization"><div class="panel-header"><h3>'+esc(u.name||u.email)+'</h3><span>'+esc(accountRoleLabel(data,u))+'</span></div>'+
  '<div class="panel-body"><div class="settings-detail user-role-effective-summary"><label>Current CRM role / identity</label><strong>'+esc(accountRoleLabel(data,u))+'</strong></div>'+(u.protected?
@@ -677,6 +691,7 @@ export function renderUserRoleManagement({verified=false,data=null,selectedUserI
  (locked||data.crmPlatformUnavailable?'disabled':'')+'>Revert to inherited role</button>':'')+
  '</div></div>';
  html+='<div class="section-header user-role-section-header"><strong>'+(applicationAccessOnly?'Native Application Assignments':'Application-specific assignments')+'</strong></div>'+
+ (applicationAccessOnly?renderNativeAccessSearch(applicationSearch):'')+
  '<div class="panel user-role-table-panel"><div class="table-scroll user-role-table-scroll" role="region" aria-label="Application assignments, scroll horizontally for more columns" tabindex="0"><table class="board-table user-role-table" aria-label="Application-specific assignments"><thead><tr><th scope="col">Application</th><th scope="col">'+(applicationAccessOnly?'Access status':'Effective stored role')+'</th><th scope="col">'+(applicationAccessOnly?'Configuration':'Enforcement')+'</th><th scope="col">Action</th></tr></thead><tbody>';
  for(const [id,name] of (applicationAccessOnly?nativeAccessModuleOptions(ROLE_MODULE_OPTIONS,data):ROLE_MODULE_OPTIONS)){
   const a=data.moduleAssignments.find(x=>x.userId===u.id&&x.moduleId===id);
@@ -730,7 +745,7 @@ export function renderUserRoleManagement({verified=false,data=null,selectedUserI
    const granted=nativeAccessEnabled(id,a,opt);
    const legacyUnsupported=!!a&&!opt.includes(a.role)&&!a.clientManaged&&!isIneffectiveCharterLegacy(id,a);
    const accessStatus=id==='project-leads'&&!a?'Not mapped':legacyUnsupported?'Role needs review':granted?'Access granted':'No access';
-   html+='<tr><td><strong>'+esc(name)+'</strong></td><td>'+esc(accessStatus)+'</td><td>Roles managed in application</td><td>'+
+   html+='<tr'+nativeAccessSearchAttributes(name+(id==='toolbox-issues'?' TalkBox':''),applicationSearch)+'><td><strong>'+esc(name)+'</strong></td><td>'+esc(accessStatus)+'</td><td>Roles managed in application</td><td>'+
     (!granted?'<button class="secondary" aria-label="Grant '+esc(name)+' access" data-action="user-role-edit-module" data-user-id="'+esc(u.id)+'" data-resource="'+esc(id)+'" '+(editBlocked||legacyUnsupported?'disabled title="'+esc(editReason||'Review unsupported application role first')+'"':'')+'>Grant access</button>':
      '<button class="secondary" aria-label="Revoke '+esc(name)+' access" data-action="user-role-revoke-module" data-user-id="'+esc(u.id)+'" data-resource="'+esc(id)+'" '+(revokeBlocked?'disabled title="'+esc(editReason)+'"':'')+'>Revoke access</button>')+
     '</td></tr>';
@@ -742,6 +757,9 @@ export function renderUserRoleManagement({verified=false,data=null,selectedUserI
    (a?.enabled&&opt.includes(a.role)?'<button class="secondary" aria-label="Revoke '+esc(name)+' application role" data-action="user-role-revoke-module" data-user-id="'+esc(u.id)+'" data-resource="'+esc(id)+'" '+
     (revokeBlocked?'disabled title="'+esc(editReason||'This application role cannot be changed for the selected member.')+'"':'')+'>Revoke</button>':'')+
   '</td></tr>';
+ }
+ if(applicationAccessOnly)for(const application of catalog.filter(a=>!a.integrated)){
+  html+='<tr'+nativeAccessSearchAttributes(application.name,applicationSearch)+'><td><strong>'+esc(application.name)+'</strong></td><td>Not centrally managed</td><td>Existing application access unchanged</td><td>Not configurable here</td></tr>';
  }
  html+='</tbody></table></div></div>'+(applicationAccessOnly?'</section></div>':'');
  if(applicationAccessOnly)return html;
