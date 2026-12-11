@@ -71,25 +71,25 @@ export function createIntracomRepository({auth,api,workspaceId}={}){
         p_filter:{notificationInbox:true,notificationKind:kind},
         p_limit:limit,p_cursor:cursor
       },'intracom-list-v1');
-      if(value.notifications===undefined){
-        return {...value,notifications:[],unreadCount:0,totalCount:0,hasMore:false,nextCursor:null};
-      }
-      const validNextCursor=value.nextCursor===null||(object(value.nextCursor)&&
+      const validNextCursor=value?.nextCursor===null||(object(value?.nextCursor)&&
         Object.keys(value.nextCursor).length===2&&isWorkspaceId(value.nextCursor.id)&&
         typeof value.nextCursor.createdAt==='string'&&Number.isFinite(Date.parse(value.nextCursor.createdAt)));
-      requireValue(Array.isArray(value.notifications)&&
+      requireValue(object(value)&&Array.isArray(value.notifications)&&
+        value.notifications.length<=limit&&
         Number.isSafeInteger(value.unreadCount)&&value.unreadCount>=0&&
-        Number.isSafeInteger(value.totalCount)&&value.totalCount>=0&&
+        Number.isSafeInteger(value.totalCount)&&value.totalCount>=value.notifications.length&&
         typeof value.hasMore==='boolean'&&validNextCursor&&
         value.hasMore===(value.nextCursor!==null)&&
         value.notifications.every(item=>object(item)&&isWorkspaceId(item.id)&&
           ['mention','assignment','reply','lifecycle'].includes(item.kind)&&
-          typeof item.eventKind==='string'&&isWorkspaceId(item.threadId)&&
+          typeof item.eventKind==='string'&&item.eventKind.length>0&&isWorkspaceId(item.threadId)&&
           typeof item.threadReference==='string'&&typeof item.threadTitle==='string'&&
           typeof item.departmentId==='string'&&Number.isSafeInteger(item.eventVersion)&&item.eventVersion>0&&
           isWorkspaceId(item.actorId)&&object(item.actor)&&
-          (item.replyId===null||isWorkspaceId(item.replyId))&&typeof item.createdAt==='string'&&
-          (item.readAt===null||typeof item.readAt==='string')&&typeof item.isUnread==='boolean'),
+          (item.replyId===null||isWorkspaceId(item.replyId))&&
+          typeof item.createdAt==='string'&&Number.isFinite(Date.parse(item.createdAt))&&
+          (item.readAt===null||(typeof item.readAt==='string'&&Number.isFinite(Date.parse(item.readAt))))&&
+          typeof item.isUnread==='boolean'&&item.isUnread===(item.readAt===null)),
         'Invalid INTRACOM notification inbox response.');
       return value;
     },

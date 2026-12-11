@@ -270,8 +270,8 @@ import {timeTrackerGpsWindow,summarizeGps} from './time-tracker-gps.js';
 import {TT_BOARD_GPS_PROJECTION_ENABLED,loadTimeTrackerBoardGps,renderTimeTrackerBoardGps} from './time-tracker-board-projection.js';
 import {renderTimeTrackerMainGroup} from './time-tracker-main-group.js';
 import {findTimeTrackerAttendanceBoard,TIMETRACKER_APPLICATION_ROUTE} from './time-tracker-application.js';
-import {projectTimeTrackerNotifications} from './time-tracker-notifications.js';
-import {startNotificationHost} from './notification-host.js?v=cp-crm-notifications-01a-host-20261210';
+import {projectTimeTrackerNotifications} from './time-tracker-notifications.js?v=cp-crm-notifications-01a6-20261211';
+import {startNotificationHost} from './notification-host.js?v=cp-crm-notifications-01a6-20261211';
 import {canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {FUELTRANS_APPLICATION_ROUTE,FUELTRANS_BOARD_ID,fuelTransApplicationHref,parseFuelTransApplicationRoute} from './fueltrans-application-route.js';
 import {openTimeTrackerAddDepartmentModal} from './apps/TimeTracker/time-tracker-add-department-modal.js';
@@ -3321,29 +3321,35 @@ function preserveTimeTrackerLogExpansion(){
 let ttNotifyScope='',ttNotifyBoardId=null,ttNotifyModel=null,ttNotifyBusy=false,
  ttNotifyDisabled=false,ttNotifyPromise=null,pendingTimeTrackerView=null,notificationScope='';
 async function refreshTimeTrackerNotifications(){
- if(!auth.isSignedIn||!state.context?.workspace_id||state.context.user_id!==auth.userId)return null;
+ if(!auth.isSignedIn||!state.context?.workspace_id||state.context.user_id!==auth.userId)
+  throw new Error('TimeTracker notification context is unavailable.');
  if(ttNotifyBusy)return ttNotifyPromise;
  const identity=auth.userId,ws=state.context.workspace_id,scope=identity+'|'+ws;
  if(ttNotifyScope!==scope){
   ttNotifyScope=scope;ttNotifyBoardId=null;ttNotifyModel=null;ttNotifyDisabled=false;
  }
- if(ttNotifyDisabled)return null;
+ if(ttNotifyDisabled)
+  throw new Error('TimeTracker notification source is unavailable for this signed workspace.');
  ttNotifyBusy=true;
  const task=(async()=>{
   try{
    if(!ttNotifyBoardId){
     const ctx=await db.nativeApplicationBoardContext('time-tracker');
-    if(!ctx?.board?.id||ctx.workspaceId!==ws){ttNotifyDisabled=true;return null;}
+    if(!ctx?.board?.id||ctx.workspaceId!==ws){
+     ttNotifyDisabled=true;
+     throw new Error('TimeTracker notification board context is unavailable.');
+    }
     ttNotifyBoardId=ctx.board.id;
    }
    const response=await db.rpc('timetracker_notifications',{p_board_id:ttNotifyBoardId});
-   if(auth.userId!==identity||state.context?.user_id!==identity||state.context?.workspace_id!==ws)return null;
+   if(auth.userId!==identity||state.context?.user_id!==identity||state.context?.workspace_id!==ws)
+    throw new Error('Signed TimeTracker context changed during notification refresh.');
    ttNotifyModel=projectTimeTrackerNotifications(response,{userId:identity,workspaceId:ws,boardId:ttNotifyBoardId});
    return ttNotifyModel;
   }catch(error){
-   // Preserve the existing optional TimeTracker behavior; other inbox sources continue.
+   // Keep the failure visible on TimeTracker without suppressing the other sources.
    if(/PGRST202|Could not find the function|42501|permission|access/i.test(String(error?.message||error)))ttNotifyDisabled=true;
-   return null;
+   throw error instanceof Error?error:new Error('TimeTracker notification source is unavailable.');
   }finally{
    ttNotifyBusy=false;
    ttNotifyPromise=null;
@@ -6479,7 +6485,7 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
  if(state.view!=='board'||state.tab!=='attendance'||
     moduleByBoardName(state.board?.board?.name)?.key!=='timetracker')return;
  // OT / leave decisions and filings change the bell's pending counts.
- void refreshTimeTrackerNotifications();
+ void refreshTimeTrackerNotifications().catch(() => {});
  const run=++state.ttRunId,identity=state.context?.user_id,ws=state.context?.workspace_id;
  const clockOnly=timeTrackerClockOnlyForRoute(identity,ws,state.boardId);
  restoreTimeTrackerClockPending();
