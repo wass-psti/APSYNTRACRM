@@ -17,7 +17,9 @@ Provisioning was performed as a data-only change. It did not alter `intracom.can
 
 The canonical Ma. Elizabeth HR identity is the existing HR-role account. The separate employee-role identity remains excluded from HR membership.
 
-The requested duplicate-account cleanup is a separate identity lifecycle operation. The literal email domain supplied in the request did not match an existing account; the matching duplicate candidate uses the organization's `.com.ph` domain. No account was deleted, disabled, or transferred during HR grant provisioning. Cleanup remains pending exact account-address confirmation and a complete dependency review.
+The requested duplicate-account cleanup is a separate identity lifecycle operation. The literal `.com.oh` domain supplied in the request did not match an existing account; the matching duplicate candidate uses the organization's `.com.ph` domain. No account was deleted, disabled, or transferred during HR grant provisioning.
+
+The dependency review identified one active workspace membership, one TimeTracker department mapping, one non-null TimeTracker department-audit record, and seven cross-application module-role assignments. The account has no recorded sign-in, active authentication session, refresh token, or owned Storage object. The historical audit record references the profile through a non-null `NO ACTION` foreign key, so hard deletion would violate audit integrity. The recommended disposition is a controlled retirement that disables sign-in and application roles, deactivates the workspace membership, removes the duplicate active TimeTracker mapping, and preserves the audit record. This retirement remains pending confirmation of the exact account address.
 
 No employee email addresses or authentication identifiers are stored in this public implementation document.
 
@@ -51,9 +53,10 @@ The existing fixture continues to cover group/HR snapshot separation, counts, fi
 | Existing membership function and RLS | Preserved |
 | Disposable HR membership regression | Added; CI execution pending |
 | Existing snapshot, retry, and live fallback regressions | Present in the existing fixture; new CI execution pending |
+| Signed IT negative-access check | Verified: Group snapshot displayed; HR scope and HR snapshot unavailable to the unselected IT account |
 | Genuine signed HR browser acceptance | Pending an authenticated session for an existing HR account |
 | Responsive HR browser acceptance | Pending genuine signed HR session; existing shared-component responsive suite remains in place |
-| Duplicate account removal | Pending exact email-address confirmation and dependency review |
+| Duplicate account retirement | Pending exact account-address confirmation; hard deletion is blocked by the non-null TimeTracker audit reference |
 | Latest mainline Worker release | Recheck after the consolidated merge |
 
-The current browser session is an IT account and is not used as a substitute for signed HR acceptance.
+The live signed IT check is a negative-access acceptance only. The current browser session is not an HR account and is not used as a substitute for signed HR acceptance.
