@@ -231,6 +231,7 @@ import {getFRTBrowserStorage,createFRTRequestDraftStore,createFRTDuplicateGuard,
 import {mountFRTRecipientUI} from './frt-recipient-ui.js';
 import {renderFRTBoardSignedSnapshot} from './frt-board-signed-snapshot.js';
 import {renderFRTComments,renderFRTActivityEvents,renderFRTActivityFilters,renderFRTNotifications,renderFRTNotificationSummary} from './frt-collaboration-ui.js';
+import {loadFRTAttachmentCounts,loadFRTAttachmentPage} from './frt-attachment-metadata.js';
 import {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidationForm} from './frt-liquidation-ui.js';
 import {renderFRTArchive} from './frt-archive-ui.js';
 import {renderFRTVoucherDocument} from './frt-voucher-document.js';
@@ -7467,8 +7468,15 @@ async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=state
  const workspace=state.context?.workspace_id;
  state.frtFinanceBusy=true;state.frtFinance=null;state.frtFinanceScopeKey='';state.frtFinanceDetail=null;state.frtFinanceDetailId=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailRevision++;render();
  try{
-  const result=await fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery,
+  let result=await fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery,
    includeAllCompanies:state.frtFinanceView==='tracker'});
+  if(result?.status==='PASS'&&state.frtFinanceView==='tracker'){
+   try{
+    const attachmentCounts=await loadFRTAttachmentCounts({api:db,workspaceId:workspace,companyCode:result.companyCode,
+     requestIds:result.requests.map(row=>row.requestId)});
+    result={...result,attachmentCounts};
+   }catch{/* Unknown attachment availability is not represented as zero. */}
+  }
   if(runId===state.frtFinanceRunId&&seq===routeSerial&&auth.isSignedIn&&
      state.context?.user_id===identity&&state.context?.workspace_id===workspace){
    state.frtFinance=result;
@@ -8504,6 +8512,39 @@ async function submitFRTDetailComment(form){
    submit.disabled=!textarea.value.trim();
   }
  }
+}
+async function openFRTAttachmentsDialog(requestId,request){
+ const workspaceId=state.context?.workspace_id,boardId=state.boardId,userId=auth.userId,seq=routeSerial;
+ const companyCode=state.frtFinance.companyCode;
+ if(!workspaceId||!userId||!state.frtFinance.requests.some(row=>row.requestId===requestId))return;
+ const view=openFRTCollabPanel('View Attachments',
+  '<p class="frt-collab-intro">'+e(request.voucher)+' · '+e(request.title)+'</p>'+
+  '<div data-frt-attachments role="region" aria-label="Registered attachments"></div>'+
+  '<div class="modal-actions"><button type="button" class="secondary" data-frt-attachments-prev disabled>Previous</button>'+
+  '<button type="button" class="secondary" data-frt-attachments-next disabled>Next</button></div>'+
+  '<p class="frt-collab-status" data-frt-attachments-status role="status"></p>');
+ const list=view.querySelector('[data-frt-attachments]'),status=view.querySelector('[data-frt-attachments-status]');
+ const prev=view.querySelector('[data-frt-attachments-prev]'),next=view.querySelector('[data-frt-attachments-next]');
+ let busy=false,offset=0;
+ const current=()=>frtPanelIsCurrent(view,{seq,workspaceId,boardId,userId})&&state.frtFinance?.companyCode===companyCode;
+ async function refresh(target){
+  if(busy||!current())return;
+  busy=true;prev.disabled=true;next.disabled=true;status.textContent='Loading registered attachments…';
+  try{
+   const page=await loadFRTAttachmentPage({api:db,workspaceId,companyCode,requestId,offset:target});
+   if(!current())return;
+   offset=page.offset;
+   list.innerHTML=page.items.length?'<ul class="frt-collab-thread">'+page.items.map(item=>
+    '<li class="frt-collab-comment"><strong>'+e(item.name)+'</strong><p>'+e(item.size)+' bytes · '+e(item.type)+'</p>'+
+    '<small>'+e(item.createdAt)+' · '+(item.path?'Registered file; download qualification pending':'Stored file unavailable')+'</small></li>').join('')+'</ul>':
+    '<p class="frt-collab-empty">No registered attachments on this page.</p>';
+   prev.disabled=offset===0;next.disabled=!page.hasMore;status.textContent='Page '+(Math.floor(offset/page.limit)+1);
+  }catch(error){if(current()){list.textContent='';status.textContent=error?.message||'Attachment metadata unavailable.';}}
+  finally{busy=false;}
+ }
+ prev.addEventListener('click',()=>void refresh(Math.max(0,offset-50)));
+ next.addEventListener('click',()=>void refresh(offset+50));
+ await refresh(0);
 }
 async function openFRTDiscussionDialog(requestId,request){
  const workspaceId=state.context?.workspace_id,boardId=state.boardId;
@@ -14521,6 +14562,12 @@ async function action(name,button){
    if(state.tab!=='finance'||state.frtFinanceBusy||!auth.isSignedIn||
       state.frtFinance?.status!=='PASS')return;
    const section=String(button?.dataset?.frtSection||'');
+   if(section==='attachments'){
+    const requestId=String(button?.dataset?.requestId||'');
+    const request=state.frtFinance.requests.find(row=>row.requestId===requestId);
+    if(request)await openFRTAttachmentsDialog(requestId,request);
+    break;
+   }
    if(section==='discussion'){
     const requestId=String(button?.dataset?.requestId||'');
     const request=state.frtFinance.requests.find(row=>row.requestId===requestId);
