@@ -1,6 +1,6 @@
 import { OrderIntakeOperationalClient } from "./order-intake-operational-client.js";
 import { orderIntakeHref } from "./order-intake-route.js";
-import { createIntracomRepository } from "./apps/Intracom/native-repository.js";
+import { createIntracomRepository } from "./apps/Intracom/native-repository.js?v=cp-crm-notifications-01a6-20261211";
 import { Fm1ApiClient } from "./fm1/api-client.js";
 import { WORK_MANAGEMENT_WORKSPACE_ID, isWorkspaceId } from "./workspace-identity.js";
 
@@ -10,6 +10,12 @@ const validDate = (value) =>
   typeof value === "string" && Number.isFinite(Date.parse(value));
 const count = (value) =>
   Number.isSafeInteger(value) && value >= 0 ? value : 0;
+const requireCount = (value, label) => {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new Error(label + " is invalid.");
+  }
+  return value;
+};
 
 function requireSession(auth, userId) {
   if (!auth?.isSignedIn || auth.userId !== userId) {
@@ -35,49 +41,62 @@ function notification(source, id, values) {
 }
 
 function mapTimeTracker(model) {
-  if (!model) return { items: [], unreadCount: 0, pendingCount: 0 };
-  if (!Array.isArray(model.items)) {
+  if (!object(model) || !Array.isArray(model.items)) {
     throw new Error("TimeTracker notification projection is invalid.");
+  }
+  const pendingCount = requireCount(model.total, "TimeTracker pending count");
+  if (pendingCount < model.items.length) {
+    throw new Error("TimeTracker pending count is smaller than its returned items.");
   }
 
   const items = model.items.map((item) => {
-    const title =
-      item.kind === "ot" ? "Overtime approval" : "Leave approval";
-    const detail =
-      item.kind === "ot"
-        ? item.name + " · " + (Number.isInteger(item.minutes) ? item.minutes + " minutes" : "Pending review")
-        : item.name + " · " + (item.date || "Leave request");
-    return notification("timetracker", item.id, {
+    if (!object(item) || !["ot", "leave"].includes(item.kind) ||
+        typeof item.id !== "string" || !item.id ||
+        typeof item.name !== "string" || !item.name.trim() ||
+        !validDate(item.at)) {
+      throw new Error("TimeTracker notification item is invalid.");
+    }
+    const view = item.kind === "leave" ? "leave" : "ot";
+    const title = view === "ot" ? "Overtime approval" : "Leave approval";
+    const detail = view === "ot"
+      ? item.name + " · " + (Number.isInteger(item.minutes) ? item.minutes + " minutes" : "Pending review")
+      : item.name + " · " + (item.date || "Leave request");
+    const mapped = notification("timetracker", item.id, {
       kind: item.kind,
       title,
       message: detail,
       createdAt: item.at,
-      href: "#/time-tracker/" + (item.view === "leave" ? "leave" : "ot"),
+      href: "#/time-tracker/" + view,
       requiresAction: true,
       metadata: {
         requestId: item.id,
-        view: item.view,
+        view,
       },
     });
-  }).filter(Boolean);
+    if (!mapped) throw new Error("TimeTracker notification item could not be mapped.");
+    return mapped;
+  });
 
   return {
     items,
     // Pending approvals are action-required work, not unread messages.
     unreadCount: 0,
-    pendingCount: count(model.total),
+    pendingCount,
   };
 }
 
 function mapOrderIntake(page) {
-  if (!object(page) || !Array.isArray(page.rows)) {
+  if (!object(page) || !Array.isArray(page.rows) ||
+      page.rows.length > 50 || typeof page.hasMore !== "boolean") {
     throw new Error("Order Intake notification response is invalid.");
   }
 
   const items = page.rows.map((row) => {
     if (!object(row) || !isWorkspaceId(row.id) ||
-        !isWorkspaceId(row.order_id) || !validDate(row.created_at)) return null;
-    return notification("order-intake", row.id, {
+        !isWorkspaceId(row.order_id) || !validDate(row.created_at)) {
+      throw new Error("Order Intake notification row is invalid.");
+    }
+    const mapped = notification("order-intake", row.id, {
       kind: "order_update",
       title: row.po_number || "Order Intake update",
       message: [row.status, row.message].filter(Boolean).join(" · "),
@@ -89,7 +108,9 @@ function mapOrderIntake(page) {
         recordKind: row.record_kind || "native",
       },
     });
-  }).filter(Boolean);
+    if (!mapped) throw new Error("Order Intake notification row could not be mapped.");
+    return mapped;
+  });
 
   return {
     items,
@@ -99,30 +120,55 @@ function mapOrderIntake(page) {
 }
 
 function mapIntracom(inbox) {
-  if (!object(inbox) || !Array.isArray(inbox.notifications)) {
+  if (!object(inbox) || !Array.isArray(inbox.notifications) ||
+      typeof inbox.hasMore !== "boolean") {
     throw new Error("INTRACOM notification response is invalid.");
+  }
+  const unreadCount = requireCount(inbox.unreadCount, "INTRACOM unread count");
+  const totalCount = requireCount(inbox.totalCount, "INTRACOM total count");
+  const validNextCursor = inbox.nextCursor === null ||
+    (object(inbox.nextCursor) && Object.keys(inbox.nextCursor).length === 2 &&
+      isWorkspaceId(inbox.nextCursor.id) && validDate(inbox.nextCursor.createdAt));
+  if (inbox.notifications.length > 50 || totalCount < inbox.notifications.length ||
+      unreadCount > totalCount || !validNextCursor ||
+      inbox.hasMore !== (inbox.nextCursor !== null)) {
+    throw new Error("INTRACOM notification counts or cursor are invalid.");
   }
 
   const items = inbox.notifications.map((row) => {
     if (!object(row) || !isWorkspaceId(row.id) ||
-        !isWorkspaceId(row.threadId) || !validDate(row.createdAt)) return null;
-    const actor = row.actor?.displayName || row.actor?.name || "A team member";
+        !isWorkspaceId(row.threadId) ||
+        !["mention", "assignment", "reply", "lifecycle"].includes(row.kind) ||
+        typeof row.eventKind !== "string" || !row.eventKind ||
+        !Number.isSafeInteger(row.eventVersion) || row.eventVersion < 1 ||
+        !isWorkspaceId(row.actorId) || !object(row.actor) ||
+        typeof row.threadReference !== "string" ||
+        typeof row.threadTitle !== "string" ||
+        typeof row.departmentId !== "string" ||
+        !(row.replyId === null || isWorkspaceId(row.replyId)) ||
+        !validDate(row.createdAt) ||
+        !(row.readAt === null || validDate(row.readAt)) ||
+        typeof row.isUnread !== "boolean" ||
+        row.isUnread !== (row.readAt === null)) {
+      throw new Error("INTRACOM notification row is invalid.");
+    }
+    const actor = row.actor.displayName || row.actor.name || "A team member";
     const route = new URLSearchParams({
       threadId: row.threadId,
       notificationId: row.id,
       kind: row.kind,
       eventKind: row.eventKind,
       eventVersion: String(row.eventVersion),
-      unread: String(row.isUnread === true),
+      unread: String(row.isUnread),
     });
     if (row.replyId) route.set("replyId", row.replyId);
-    return notification("intracom", row.id, {
+    const mapped = notification("intracom", row.id, {
       kind: row.kind,
       title: row.threadTitle || row.threadReference || "INTRACOM discussion",
       message: actor + " · " + String(row.eventKind || row.kind || "updated").replaceAll("_", " "),
       createdAt: row.createdAt,
       href: "#/intracom?" + route.toString(),
-      isUnread: row.isUnread === true,
+      isUnread: row.isUnread,
       metadata: {
         threadId: row.threadId,
         eventKind: row.eventKind,
@@ -131,11 +177,13 @@ function mapIntracom(inbox) {
         notificationId: row.id,
       },
     });
-  }).filter(Boolean);
+    if (!mapped) throw new Error("INTRACOM notification row could not be mapped.");
+    return mapped;
+  });
 
   return {
     items,
-    unreadCount: count(inbox.unreadCount),
+    unreadCount,
     pendingCount: 0,
   };
 }
@@ -146,15 +194,25 @@ function mapChatroom(result, workspaceId) {
     throw new Error("Chatroom conversation response is invalid.");
   }
 
-  const items = result.conversations.map((row) => {
-    if (!object(row) || !isWorkspaceId(row.id) ||
-        !validDate(row.lastMessageAt) || count(row.unreadCount) < 1) return null;
+  const unreadCounts = result.conversations.map((row) => {
+    if (!object(row) || !isWorkspaceId(row.id)) {
+      throw new Error("Chatroom conversation row is invalid.");
+    }
+    return requireCount(row.unreadCount, "Chatroom unread count");
+  });
+  const items = result.conversations.map((row, index) => {
+    const unread = unreadCounts[index];
+    if (unread === 0) return null;
+    if (!validDate(row.lastMessageAt)) {
+      throw new Error("Chatroom unread conversation timestamp is invalid.");
+    }
     // The existing RPC returns the latest sequence inside its lastMessage object.
     const lastSequence = row.lastMessage?.sequence ?? row.lastSequence;
-    if (!Number.isSafeInteger(lastSequence) || lastSequence < 1) return null;
+    if (!Number.isSafeInteger(lastSequence) || lastSequence < 1) {
+      throw new Error("Chatroom unread conversation sequence is invalid.");
+    }
     const name = row.displayName || row.title || "Chatroom conversation";
-    const unread = count(row.unreadCount);
-    return notification("chatroom", row.id + ":" + lastSequence, {
+    const mapped = notification("chatroom", row.id + ":" + lastSequence, {
       kind: "unread_messages",
       title: "New messages · " + name,
       message: unread + (unread === 1 ? " unread message" : " unread messages"),
@@ -167,11 +225,13 @@ function mapChatroom(result, workspaceId) {
         unreadCount: unread,
       },
     });
+    if (!mapped) throw new Error("Chatroom notification could not be mapped.");
+    return mapped;
   }).filter(Boolean);
 
   return {
     items,
-    unreadCount: items.reduce((total, item) => total + count(item.metadata.unreadCount), 0),
+    unreadCount: unreadCounts.reduce((total, value) => total + value, 0),
     pendingCount: 0,
   };
 }
@@ -180,11 +240,14 @@ function mapFm1(inbox) {
   if (!object(inbox) || !Array.isArray(inbox.items)) {
     throw new Error("FM1 notification response is invalid.");
   }
+  const unreadCount = requireCount(inbox.unread_total, "FM1 unread count");
 
   const items = inbox.items.map((row) => {
     if (!object(row) || !isWorkspaceId(row.id) ||
-        !isWorkspaceId(row.ticket_id) || !validDate(row.created_at)) return null;
-    return notification("fm1", row.id, {
+        !isWorkspaceId(row.ticket_id) || !validDate(row.created_at)) {
+      throw new Error("FM1 notification row is invalid.");
+    }
+    const mapped = notification("fm1", row.id, {
       kind: row.event_type || "ticket_update",
       title: row.title || row.ticket_number || "FM1 ticket update",
       message: row.message || row.subject || "",
@@ -196,11 +259,13 @@ function mapFm1(inbox) {
         ticketNumber: row.ticket_number || "",
       },
     });
-  }).filter(Boolean);
+    if (!mapped) throw new Error("FM1 notification row could not be mapped.");
+    return mapped;
+  });
 
   return {
     items,
-    unreadCount: count(inbox.unread_total),
+    unreadCount,
     pendingCount: 0,
   };
 }
@@ -234,8 +299,11 @@ export function createNotificationSources({
     requireSession(auth, userId);
   }
 
-  async function loadTimeTracker(model) {
+  async function loadTimeTracker(model, error) {
     current();
+    if (error) {
+      throw error instanceof Error ? error : new Error(String(error));
+    }
     return mapTimeTracker(model);
   }
 
@@ -248,7 +316,15 @@ export function createNotificationSources({
 
   async function loadIntracom() {
     current();
-    if (!intracom) return { items: [], unreadCount: 0, pendingCount: 0 };
+    if (!intracom) {
+      return {
+        status: "skipped",
+        reason: "Not available in this workspace.",
+        items: [],
+        unreadCount: 0,
+        pendingCount: 0,
+      };
+    }
     const inbox = await intracom.loadNotifications({ kind: "all", limit: 50 });
     current();
     return mapIntracom(inbox);
@@ -257,7 +333,13 @@ export function createNotificationSources({
   async function loadChatroom() {
     current();
     if (workspaceId !== WORK_MANAGEMENT_WORKSPACE_ID) {
-      return { items: [], unreadCount: 0, pendingCount: 0 };
+      return {
+        status: "skipped",
+        reason: "Not available in this workspace.",
+        items: [],
+        unreadCount: 0,
+        pendingCount: 0,
+      };
     }
     const result = await api.rpc("chatroom_list_conversations_v1", {
       p_workspace_id: workspaceId,
@@ -276,10 +358,10 @@ export function createNotificationSources({
     return mapFm1(inbox);
   }
 
-  async function loadAll({ timeTrackerModel = null } = {}) {
+  async function loadAll({ timeTrackerModel = null, timeTrackerError = null } = {}) {
     current();
     const definitions = [
-      ["timetracker", () => loadTimeTracker(timeTrackerModel)],
+      ["timetracker", () => loadTimeTracker(timeTrackerModel, timeTrackerError)],
       ["order-intake", loadOrderIntake],
       ["intracom", loadIntracom],
       ["chatroom", loadChatroom],
@@ -289,12 +371,14 @@ export function createNotificationSources({
     const results = await Promise.all(definitions.map(async ([source, load]) => {
       try {
         const value = await load();
+        const status = value.status === "skipped" ? "skipped" : "success";
         return {
           source,
-          status: "success",
-          items: value.items,
-          unreadCount: value.unreadCount,
-          pendingCount: value.pendingCount,
+          status,
+          items: status === "success" ? value.items : [],
+          unreadCount: status === "success" ? value.unreadCount : 0,
+          pendingCount: status === "success" ? value.pendingCount : 0,
+          reason: status === "skipped" ? String(value.reason || "Not available in this workspace.") : "",
         };
       } catch (error) {
         return {
@@ -318,6 +402,7 @@ export function createNotificationSources({
       unreadCount: results.reduce((total, result) => total + result.unreadCount, 0),
       pendingCount: results.reduce((total, result) => total + result.pendingCount, 0),
       failedSources: results.filter((result) => result.status === "error").map((result) => result.source),
+      skippedSources: results.filter((result) => result.status === "skipped").map((result) => result.source),
     });
   }
 
