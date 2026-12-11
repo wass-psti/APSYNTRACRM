@@ -8612,6 +8612,57 @@ async function openFRTAttachmentsDialog(requestId,request,mode='attachments'){
  if(current()&&mode==='attachment-upload')input.focus();
  if(current()&&mode==='attachment-download-all'&&page)await run(downloadAll);
 }
+// Plain-text comment mentions reuse existing signed people and draft insertion.
+async function openFRTMentionPicker(form,requestId,current){
+ const host=form.querySelector('[data-frt-mention-options]'),editor=form.querySelector('textarea');
+ if(!host||!editor||!current())return;
+ if(!host.hidden){host.hidden=true;host.replaceChildren();return;}
+ host.hidden=false;host.textContent='Loading available workspace members…';
+ const workspaceId=state.context?.workspace_id,companyCode=state.frtFinance?.companyCode,role=state.frtFinance?.role;
+ let people=[];
+ try{
+  if(['GENERAL_MANAGER','FINANCE_MANAGER','FINANCE_APPROVER'].includes(role)){
+   const assignment=await fundTracker.loadPersonAssignment({workspaceId,companyCode,role,requestId,
+    listedRequestIds:state.frtFinance.requests.map(row=>row.requestId)});
+   people=assignment.people.filter(person=>person.name!=='Previously assigned (no longer active)');
+  }else{
+   const result=normalizeBoardPeople(state.board,{boardId:state.boardId,workspaceId});
+   if(result.status==='SIGNED_MEMBERSHIP')people=result.people;
+  }
+  if(!current()||host.hidden||!form.isConnected)return;
+  host.replaceChildren();
+  const label=document.createElement('label');label.textContent='Find a member';
+  const search=document.createElement('input');search.type='search';search.maxLength=120;search.autocomplete='off';
+  search.setAttribute('aria-label','Find a member to mention');
+  const list=document.createElement('div'),help=document.createElement('p');
+  list.setAttribute('role','group');list.setAttribute('aria-label','Available members');
+  help.className='muted';help.textContent='Inserts @Name in the saved comment. No mention notification is sent.';
+  host.append(label,search,list,help);
+  function show(){
+   list.replaceChildren();
+   const query=search.value.trim().toLocaleLowerCase();
+   const matches=people.filter(person=>person.name.toLocaleLowerCase().includes(query)).slice(0,8);
+   for(const person of matches){
+    const button=document.createElement('button');button.type='button';button.className='secondary';
+    button.textContent='@'+person.name;
+    button.addEventListener('click',()=>{
+     if(!current()||!form.isConnected||form.dataset.busy==='true')return;
+     const cursor=editor.selectionStart??editor.value.length,end=editor.selectionEnd??cursor;
+     const prefix=editor.value.slice(0,cursor);
+     const separator=prefix&&!/\s$/.test(prefix)?' ':'';
+     const draft=prefix+separator+'@'+editor.value.slice(end);
+     const next=insertMention(draft,cursor+separator.length+1,person);
+     if(!next||next.text.length>4000){help.textContent='Mention would exceed the comment limit.';return;}
+     editor.value=next.text;editor.focus();editor.setSelectionRange(next.cursor,next.cursor);
+     editor.dispatchEvent(new Event('input',{bubbles:true}));host.hidden=true;host.replaceChildren();
+    });
+    list.append(button);
+   }
+   if(!matches.length)list.textContent='No verified members match.';
+  }
+  search.addEventListener('input',show);show();search.focus();
+ }catch(error){if(current()&&!host.hidden)host.textContent=error?.message||'Member directory unavailable.';}
+}
 async function openFRTDiscussionDialog(requestId,request){
  const workspaceId=state.context?.workspace_id,boardId=state.boardId;
  const userId=auth.userId,seq=routeSerial;
@@ -8622,6 +8673,7 @@ async function openFRTDiscussionDialog(requestId,request){
   '<div data-frt-comment-thread role="region" aria-label="Request comments"><div class="frt-collab-empty">Loading discussion…</div></div>'+
   '<form class="frt-collab-composer" data-frt-comment-form><label for="frt-comment-body">Add comment</label>'+
   '<textarea id="frt-comment-body" name="body" maxlength="4000" required placeholder="Write a comment for this request…"></textarea>'+
+  '<button type="button" class="secondary" data-frt-mention-toggle>Mention User</button><div data-frt-mention-options hidden></div>'+
   '<div class="frt-collab-status" data-frt-comment-status role="status" aria-live="polite"></div>'+
   '<div class="modal-actions"><button type="submit" class="primary" data-frt-comment-submit>Post comment</button></div></form>');
  const thread=view.querySelector('[data-frt-comment-thread]');
@@ -8631,6 +8683,7 @@ async function openFRTDiscussionDialog(requestId,request){
  const textarea=view.querySelector('[name="body"]');
  let busy=false;
  const current=()=>frtPanelIsCurrent(view,{seq,workspaceId,boardId,userId});
+ form.querySelector('[data-frt-mention-toggle]').addEventListener('click',()=>void openFRTMentionPicker(form,requestId,()=>current()&&!busy));
  const refresh=async()=>{
   const comments=await fundTracker.loadComments({auth,workspaceId,requestId});
   if(!current())return false;
@@ -16310,6 +16363,14 @@ root.addEventListener('keydown',event=>{
  if(trigger&&['Enter',' '].includes(event.key)){
   event.preventDefault();trigger.click();
  }
+});
+root.addEventListener('click',event=>{
+ const toggle=event.target?.closest?.('[data-frt-mention-toggle]');
+ const form=toggle?.closest('[data-frt-detail-comment]');
+ if(!form||form.dataset.busy==='true')return;
+ const detail=state.frtFinanceDetail,revision=state.frtFinanceDetailRevision,userId=auth.userId;
+ void openFRTMentionPicker(form,form.dataset.requestId,()=>form.isConnected&&state.frtFinanceDetail===detail&&
+  state.frtFinanceDetailRevision===revision&&auth.isSignedIn&&auth.userId===userId);
 });
 root.addEventListener('input',event=>{
  const form=event.target?.closest?.('[data-frt-detail-comment]');
