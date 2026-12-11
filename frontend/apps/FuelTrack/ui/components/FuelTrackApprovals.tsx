@@ -1,4 +1,5 @@
-import { FuelTrackIcon } from "./FuelTrackIcon";
+import { FuelTrackIcon, type FuelTrackIconName } from "./FuelTrackIcon";
+import { Button } from "../../../../react/ui/Button";
 import type { FuelTrackApprovalModel, FuelTrackApprovalRequest } from "../types";
 type Props = { model: FuelTrackApprovalModel | null; actionEnabled: boolean; busy?: boolean };
 const dateFormat = new Intl.DateTimeFormat("en-PH",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",timeZone:"Asia/Manila",hour12:true});
@@ -42,14 +43,14 @@ function ApprovalCard({request:r,index,actionEnabled}:{request:FuelTrackApproval
           <small id={reasonId+"-hint"}>Up to 1,000 characters. Required before rejecting.</small>
         </label>
         <div className="ft3-approval-buttons">
-          <button className="ft3-approval-accept" type="button" data-action="ft3-approve" data-id={r.id}><FuelTrackIcon name="check" /> Approve request</button>
-          <button className="ft3-approval-reject" type="button" data-action="ft3-reject" data-id={r.id}><FuelTrackIcon name="x" /> Reject request</button>
+          <Button variant="default" className="ft3-approval-accept" type="button" data-action="ft3-approve" data-id={r.id}><FuelTrackIcon name="check" /> Approve request</Button>
+          <Button variant="destructive" className="ft3-approval-reject" type="button" data-action="ft3-reject" data-id={r.id}><FuelTrackIcon name="x" /> Reject request</Button>
         </div>
       </div>
     </div>:<p className="ft3-approval-readonly" role="note">Decision actions are unavailable for this request.</p>}
   </article></li>;
 }
-function Metric({value,label,icon,tone}:{value:string|number;label:string;icon:string;tone:string}) {
+function Metric({value,label,icon,tone}:{value:string|number;label:string;icon: FuelTrackIconName;tone:string}) {
   return <article className={"ft3-approval-metric ft3-approval-metric-"+tone}><span className="ft3-approval-metric-icon" aria-hidden="true"><FuelTrackIcon name={icon} /></span><div><small>{label}</small><strong>{value}</strong></div></article>;
 }
 export function FuelTrackApprovals({model,actionEnabled,busy=false}:Props) {
@@ -62,7 +63,7 @@ export function FuelTrackApprovals({model,actionEnabled,busy=false}:Props) {
       </div>
       <p>Review submitted fuel requests and record decisions through the existing approval workflow.</p>
       <span className="ft3-approvals-pending-summary">{model?model.pendingCount+" pending review":"Pending review unavailable"}</span>
-    </div><div className="ft3-approvals-actions"><button type="button" data-action="refresh-board"><FuelTrackIcon name="refresh-cw" /> Refresh queue</button></div></header>
+    </div><div className="ft3-approvals-actions"><Button variant="outline" size="sm" type="button" data-action="refresh-board"><FuelTrackIcon name="refresh-cw" /> Refresh queue</Button></div></header>
     <div className="ft3-approvals-metrics" aria-label="Verified approval statistics">
       <Metric value={model?model.approvedToday:"—"} label="Approved today" icon="circle-check" tone="approved"/>
       <Metric value={model?model.rejectedToday:"—"} label="Rejected today" icon="x" tone="rejected"/>

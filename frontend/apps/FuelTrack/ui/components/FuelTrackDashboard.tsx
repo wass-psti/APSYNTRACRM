@@ -1,4 +1,5 @@
-import { FuelTrackIcon } from "./FuelTrackIcon";
+import { FuelTrackIcon, type FuelTrackIconName } from "./FuelTrackIcon";
+import { Button } from "../../../../react/ui/Button";
 import type {
   FuelTrackDashboardModel,
   FuelTrackSignedSnapshot,
@@ -71,7 +72,7 @@ function MetricCard({
   value: string;
   caption: string;
   tone: string;
-  icon: string;
+  icon: FuelTrackIconName;
 }) {
   return (
     <article className={"ft3-metric ft3-tone-" + tone}>
@@ -160,9 +161,9 @@ function BoardDashboard({ model }: { model: FuelTrackDashboardModel }) {
         </div>
         <div className="ft3-dashboard-actions">
           <a href="#/fueltrack/requests" className="ft3-soft-action">View requests</a>
-          <button type="button" className="ft3-soft-action" data-action="refresh-board">
+          <Button variant="outline" size="sm" type="button" className="ft3-soft-action" data-action="refresh-board">
             <FuelTrackIcon name="refresh-cw" /> Refresh
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -446,7 +447,7 @@ function SignedDashboard({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
             <h3>Recent Fuel Requests</h3>
             <p>Latest verified requests · up to 8 shown</p>
           </div>
-          <a className="ft3-text-link" href="#/fueltrack/requests">View all requests <FuelTrackIcon name="arrow-right" /></a>
+          <Button asChild variant="ghost" size="sm" className="ft3-text-link tw:h-auto tw:p-0"><a href="#/fueltrack/requests">View all requests <FuelTrackIcon name="arrow-right" /></a></Button>
         </header>
         {snapshot.rows.length > 0 ? (
           <div className="ft3-recent-scroll">

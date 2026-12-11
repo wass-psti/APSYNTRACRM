@@ -1,3 +1,31 @@
+/* Tailwind v4 only; no global Preflight. */
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(tw);
+@import "tailwindcss/utilities.css" layer(utilities) prefix(tw) source(none);
+@source "../../../react/ui";
+@source "./FuelTrackApp.tsx";
+@source "./components";
+@theme inline {
+  --color-primary: var(--ref-accent, #2563eb);
+  --color-primary-foreground: var(--ref-accent-ink, #fff);
+  --color-background: var(--ref-surface, #fff);
+  --color-foreground: var(--ref-ink, #0f172a);
+  --color-border: var(--ref-line, #dbe2ea);
+  --color-accent: var(--ref-hover, #f1f5f9);
+  --color-ring: var(--ref-accent, #2563eb);
+  --color-destructive: #dc2626;
+}
+
+/* Keep shared utility token definitions identical across CRM application bundles. */
+#fueltrack-react-host .ft3-react-app {
+  --ref-accent: var(--ft3-accent);
+  --ref-accent-ink: #fff;
+  --ref-surface: var(--ft3-surface);
+  --ref-ink: var(--ft3-ink);
+  --ref-line: var(--ft3-border);
+  --ref-hover: var(--ft3-subtle);
+}
+
 /* CP-FT-REACT-02A — unified native React FuelTrack+ UI. */
 /* Preserve the original React host layout and board-only request metrics contract. */
 #fueltrack-react-host,.ft3-react-host{display:contents}
