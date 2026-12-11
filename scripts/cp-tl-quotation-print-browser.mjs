@@ -61,7 +61,9 @@ try{
    profile+' complete financial summary');
   assert.equal(await page.locator('tbody tr:not(.tl-official-note-row)').count(),count);
   assert.deepEqual(await page.locator('tbody tr:not(.tl-official-note-row) td:first-child').allTextContents(),Array.from({length:count},(_,i)=>String(i+1)));
+  assert.equal(await page.locator('.tl-quote-terms').getByText('TERMSENDTOKEN',{exact:true}).count(),1,profile+' terms token exists in rendered markup');
   await page.emulateMedia({media:'print'});
+  assert.equal(await page.locator('.tl-quote-terms').getByText('TERMSENDTOKEN',{exact:true}).isVisible(),true,profile+' terms token is visible in print media');
   const approvalPresentation=await approvalStamp.evaluate(element=>{
    const style=getComputedStyle(element);
    return {borderColor:style.borderTopColor,backgroundColor:style.backgroundColor,

@@ -12,6 +12,10 @@ for record in records {
   precondition(abs(b.width-612)<1 && abs(b.height-792)<1,"Unexpected paper size")
  }
  let text=pages.map{$0.string ?? ""}.joined(separator:"\n")
+ // All generated files contain synthetic fixtures only. Report page text on failure.
+ if !text.contains("TERMSENDTOKEN") {
+  FileHandle.standardError.write(Data(("PDF diagnostic: \(record["profile"]!) rows=\(count) pages=\(doc.pageCount)\n"+pages.enumerated().map{"Page \($0.offset+1):\n"+($0.element.string ?? "")}.joined(separator:"\n")+"\n").utf8))
+ }
  for i in 1...count {
   let token=String(format:"ITEMTOKEN%03d",i)
   precondition(text.components(separatedBy:token).count==2,"Missing or duplicated "+token)
