@@ -29,6 +29,7 @@ const actionIcons: Record<string, AppIconName> = {
   "tradelink-document-check-readiness": "clipboard-check",
   "tradelink-document-open": "eye",
   "tradelink-document-print": "print",
+  "tradelink-document-preview-close": "close",
   "tradelink-document-reject": "reject",
   "tradelink-document-request-revision": "edit",
   "tradelink-document-review": "file-check",
