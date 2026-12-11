@@ -4,6 +4,12 @@ import {WORK_MANAGEMENT_WORKSPACE_ID,isWorkspaceId} from '../../workspace-identi
 
 const actions=new Set(['create','edit','rename','delete','delete-batch','reply','attach','hide-reply','update','transfer','request-close','close','request-reopen','reopen','pin','follow','unfollow','mark-read','mark-unread']);
 const personalActions=new Set(['follow','unfollow','mark-read','mark-unread']);
+const toolboxStatuses=new Set(['Open','In Progress','Waiting for Input','Closed']);
+const toolboxPriorities=new Set(['Low','Normal','High']);
+const toolboxTypes=new Set(['Topic','Issue','Request','Decision']);
+const validDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value);
+const validTimestamp=value=>typeof value==='string'&&Number.isFinite(Date.parse(value));
+const validNullable=(value,validator)=>value===null||validator(value);
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 function requireValue(condition,message){if(!condition)throw new Error(message);}
 const validFileName=value=>typeof value==='string'&&value.length>0&&value.length<=250&&
@@ -177,6 +183,64 @@ export function createIntracomRepository({auth,api,workspaceId}={}){
       const value=await request('intracom_toolbox_v1',{p_department_id:departmentId,p_owner_id:ownerId},'intracom-toolbox-v1');
       requireValue(object(value.counts)&&['Open','In Progress','Waiting for Input','Closed'].every(
         key=>Number.isSafeInteger(value.counts[key])&&value.counts[key]>=0),'Invalid INTRACOM toolbox counts.');
+      return value;
+    },
+    async loadToolboxBriefing({audience='group',departmentId=null,ownerId=null,live=false}={}) {
+      requireValue(['group','hr'].includes(audience)&&
+        (departmentId===null||typeof departmentId==='string'&&departmentId.length>0)&&
+        (ownerId===null||isWorkspaceId(ownerId))&&typeof live==='boolean',
+        'Invalid INTRACOM briefing scope.');
+      const value=await request('intracom_toolbox_briefing_v1',{
+        p_audience:audience,p_department_id:departmentId,p_owner_id:ownerId,p_live:live
+      },'intracom-toolbox-briefing-v1');
+      const counts=value.counts;
+      const schedule=value.schedule;
+      const validSchedule=object(schedule)&&schedule.contract==='intracom-toolbox-settings-v1'&&
+        schedule.timezone==='Asia/Manila'&&/^\d{2}:\d{2}$/.test(schedule.scheduleTime||'')&&
+        Array.isArray(schedule.workdays)&&schedule.workdays.length>=1&&schedule.workdays.length<=7&&
+        schedule.workdays.every(day=>Number.isInteger(day)&&day>=1&&day<=7)&&
+        new Set(schedule.workdays).size===schedule.workdays.length&&typeof schedule.enabled==='boolean'&&
+        typeof schedule.canConfigure==='boolean'&&typeof schedule.canReadHr==='boolean';
+      const validRow=row=>object(row)&&isWorkspaceId(row.id)&&typeof row.reference==='string'&&
+        typeof row.departmentId==='string'&&typeof row.departmentName==='string'&&
+        toolboxTypes.has(row.type)&&typeof row.title==='string'&&toolboxStatuses.has(row.status)&&
+        toolboxPriorities.has(row.priority)&&(row.ownerId===null||isWorkspaceId(row.ownerId))&&
+        validNullable(row.ownerName,value=>typeof value==='string')&&
+        validTimestamp(row.createdAt)&&validTimestamp(row.lastActivity)&&
+        validNullable(row.targetDate,validDate)&&typeof row.nextAction==='string'&&
+        validNullable(row.waitingOn,value=>typeof value==='string')&&
+        validNullable(row.waitingFor,value=>typeof value==='string')&&
+        validNullable(row.waitingSince,validTimestamp)&&
+        (row.waitingDays===null||Number.isSafeInteger(row.waitingDays)&&row.waitingDays>=0)&&
+        validNullable(row.outcome,value=>typeof value==='string')&&
+        validNullable(row.resolutionSummary,value=>typeof value==='string')&&
+        validNullable(row.closedAt,validTimestamp)&&typeof row.recentlyClosed==='boolean';
+      requireValue(['live','snapshot','fallback'].includes(value.mode)&&value.audience===audience&&
+        validNullable(value.briefingDate,validDate)&&validNullable(value.asOf,validTimestamp)&&
+        validNullable(value.previousBriefingAt,validTimestamp)&&validTimestamp(value.liveAsOf)&&
+        object(counts)&&['Open','In Progress','Waiting for Input','Closed'].every(
+          key=>Number.isSafeInteger(counts[key])&&counts[key]>=0)&&
+        ['highPriority','dueOrOverdue','unassigned','waitingForInput'].every(
+          key=>Number.isSafeInteger(value[key])&&value[key]>=0)&&
+        Array.isArray(value.rows)&&value.rows.every(validRow)&&validSchedule&&
+        validNullable(value.lastError,error=>typeof error==='string')&&
+        validNullable(value.lastAttemptAt,validTimestamp),
+        'Invalid INTRACOM toolbox briefing response.');
+      return value;
+    },
+    async saveToolboxSettings({scheduleTime,workdays}={}) {
+      requireValue(/^\d{2}:\d{2}$/.test(scheduleTime||'')&&Array.isArray(workdays)&&
+        workdays.length>=1&&workdays.length<=7&&
+        workdays.every(day=>Number.isInteger(day)&&day>=1&&day<=7)&&
+        new Set(workdays).size===workdays.length,
+        'Choose a valid briefing time and one or more workdays.');
+      const value=await request('intracom_toolbox_settings_save_v1',{
+        p_schedule_time:scheduleTime,p_workdays:[...workdays].sort((a,b)=>a-b)
+      },'intracom-toolbox-settings-v1');
+      requireValue(value.timezone==='Asia/Manila'&&/^\d{2}:\d{2}$/.test(value.scheduleTime||'')&&
+        Array.isArray(value.workdays)&&typeof value.canConfigure==='boolean'&&
+        typeof value.canReadHr==='boolean'&&value.canConfigure,
+        'INTRACOM did not confirm the schedule update.');
       return value;
     },
     async loadParticipation({start,end,departmentId=null,company=null,office=null}={}){

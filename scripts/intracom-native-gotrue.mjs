@@ -842,7 +842,7 @@ const originServer = createServer(async (req, res) => {
       return;
     }
     const match = url.pathname.match(
-      /^\/fixture-rpc\/(sales|eng|readonly)\/(intracom_(?:directory|list|detail|submit|toolbox|participation|receipt)_v1)$/,
+      /^\/fixture-rpc\/(sales|eng|readonly)\/(intracom_(?:directory|list|detail|submit|toolbox(?:_briefing)?|participation|receipt)_v1)$/,
     );
     if (match && req.method === "POST") {
       let body = "";
@@ -1073,6 +1073,11 @@ try {
         response.status() === 404 &&
         receiptEndpointUnavailable &&
         url.pathname === "/fixture-rpc/sales/intracom_receipt_v1"
+      )
+        return;
+      if (
+        response.status() === 404 &&
+        url.pathname.endsWith("/intracom_toolbox_briefing_v1")
       )
         return;
       if (
@@ -1495,6 +1500,13 @@ try {
   await q
     .getByRole("button", { name: "Open · " + expectedOpenCount })
     .waitFor();
+  await q
+    .getByText(
+      "Live workload counts from the native discussion repository. Scheduled snapshots are not available.",
+      { exact: true },
+    )
+    .waitFor();
+  console.log("INTRACOM_TOOLBOX_LEGACY_FALLBACK_PASS");
   await q.getByRole("button", { name: "Management Reports" }).click();
   await q.getByRole("heading", { name: "Weekly activity" }).waitFor();
   await q.getByText(/2 distinct contributors/).waitFor();

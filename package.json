@@ -63,7 +63,7 @@
     "build:chatroom-react": "node scripts/build-chatroom-react-host.mjs",
     "test:chatroom": "node --experimental-strip-types --test frontend/tests/chatroom-foundation.test.mjs frontend/tests/chatroom-messaging.test.mjs",
     "build:order-intake-react": "node scripts/build-order-intake-react-host.mjs",
-    "test:intracom-ui-05a": "npm run build:intracom-react && node --test frontend/tests/intracom-react-foundation.test.mjs frontend/tests/intracom-native-repository.test.mjs frontend/tests/intracom-attachments.test.mjs frontend/tests/intracom-ui-05a.test.mjs && node scripts/cp-intracom-ui-01-browser.mjs",
+    "test:intracom-ui-05a": "npm run build:intracom-react && node --test frontend/tests/intracom-react-foundation.test.mjs frontend/tests/intracom-native-repository.test.mjs frontend/tests/intracom-attachments.test.mjs frontend/tests/intracom-ui-05a.test.mjs frontend/tests/intracom-toolbox-briefing.test.mjs && node scripts/cp-intracom-ui-01-browser.mjs",
     "build:fueltrack-react": "node scripts/build-fueltrack-react-host.mjs",
     "build:tradelink-react": "node scripts/build-tradelink-react-host.mjs"
   },

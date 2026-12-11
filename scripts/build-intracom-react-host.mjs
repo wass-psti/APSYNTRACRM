@@ -60,10 +60,18 @@ assert.match(bundle, /Department Workspaces/);
 assert.match(bundle, /intracom_submit_v1/);
 assert.match(bundle, /Notification Inbox/);
 assert.match(bundle, /You were mentioned/);
+assert.match(bundle, /Morning briefing/);
+assert.match(bundle, /HR & Administration/);
+assert.match(bundle, /All Group Workspaces/);
+assert.match(bundle, /Open live view/);
+assert.match(bundle, /Presentation mode/);
+assert.match(bundle, /Scheduled briefing needs attention/);
 assert.doesNotMatch(bundle, /mountNativeIntracom/);
 assert.match(stylesheet, /ic-thread-detail-summary/);
 assert.match(stylesheet, /ic-report-summary/);
 assert.match(stylesheet, /ic-notification--unread/);
+assert.match(stylesheet, /ic-toolbox-row/);
+assert.match(stylesheet, /ic-portal--toolbox-presentation/);
 
 console.log(
   JSON.stringify({
