@@ -3,7 +3,7 @@ name: INTRACOM disposable persistence contract
 # The shared frontend workflow also validates this workflow definition on the same candidate revision.
 on:
   push:
-    branches: [main, cp-intracom-native-01b4-migration-compatibility-20261209, cp-intracom-native-01b-mainline-20261208, cp-intracom-native-01a1-ordinary-posting-activation-20261208, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc, cp-intracom-ui-01-react-foundation, cp-intracom-ui-01b-production-react-bundle, cp-intracom-ui-05a-react-native-20261208, cp-intracom-ui-05a-m9-m10-persistence-recovery-20261208, cp-intracom-ui-05a-m11-responsive-20261208, cp-intracom-06a1-follow-read-notifications-20261209, cp-intracom-06a1-mainline-reconciled-20261209, cp-intracom-06a2-notification-inbox-mainline-20261210-v2, cp-intracom-06a2-native-notification-inbox-20261210, cp-intracom-06a3-live-realtime-certification]
+    branches: [main, cp-intracom-thread-mgmt-01a-20261211, cp-intracom-native-01b4-migration-compatibility-20261209, cp-intracom-native-01b-mainline-20261208, cp-intracom-native-01a1-ordinary-posting-activation-20261208, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc, cp-intracom-ui-01-react-foundation, cp-intracom-ui-01b-production-react-bundle, cp-intracom-ui-05a-react-native-20261208, cp-intracom-ui-05a-m9-m10-persistence-recovery-20261208, cp-intracom-ui-05a-m11-responsive-20261208, cp-intracom-06a1-follow-read-notifications-20261209, cp-intracom-06a1-mainline-reconciled-20261209, cp-intracom-06a2-notification-inbox-mainline-20261210-v2, cp-intracom-06a2-native-notification-inbox-20261210, cp-intracom-06a3-live-realtime-certification]
     paths:
       - 'supabase/migration-source-manifest.json'
       - 'supabase/migrations/20261210150000_cp_intracom_attachments_01a.sql'
@@ -21,6 +21,8 @@ on:
       - 'supabase/migration-candidates/intracom-command-receipt-recovery.sql'
       - 'supabase/migration-candidates/intracom-follow-read-notification.sql'
       - 'supabase/migrations/20261210023703_cp_intracom_06a1_follow_read_notification.sql'
+      - 'supabase/migration-candidates/intracom-thread-management.sql'
+      - 'scripts/sql/intracom-thread-management-test.sql'
       - 'supabase/migration-candidates/intracom-notification-inbox.sql'
       - 'supabase/migrations/20261210040000_cp_intracom_06a2_notification_inbox.sql'
       - 'scripts/sql/intracom-follow-read-notification-test.sql'
@@ -62,6 +64,8 @@ on:
       - 'supabase/migrations/20261210150000_cp_intracom_attachments_01a.sql'
       - 'supabase/migration-candidates/intracom-follow-read-notification.sql'
       - 'supabase/migrations/20261210023703_cp_intracom_06a1_follow_read_notification.sql'
+      - 'supabase/migration-candidates/intracom-thread-management.sql'
+      - 'scripts/sql/intracom-thread-management-test.sql'
       - 'supabase/migration-candidates/intracom-notification-inbox.sql'
       - 'supabase/migrations/20261210040000_cp_intracom_06a2_notification_inbox.sql'
       - 'scripts/sql/intracom-follow-read-notification-test.sql'
@@ -118,6 +122,8 @@ jobs:
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-follow-read-notification-test.sql
       - name: Verify native notification inbox, mentions, assignments and lifecycle alerts
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-notification-inbox-test.sql
+      - name: Verify thread rename, single and atomic batch deletion in disposable PostgreSQL 17
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-thread-management-test.sql
       - name: Verify independent concurrent transactions
         run: bash scripts/intracom-core-concurrency.sh
       - name: Verify reconciled department identities and unchanged grant boundaries
