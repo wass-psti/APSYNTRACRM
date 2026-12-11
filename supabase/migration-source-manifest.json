@@ -3290,6 +3290,13 @@
       "file": "20261211005026_cp_pl_pde_act_03_native_quotes.sql",
       "bytes": 63329,
       "sha256": "f4e8974d5146601ce78e86addc5cc6ca73fd8517171af3bb25920f0debcb1cd0"
+    },
+    {
+      "version": "20261211020506",
+      "name": "cp_pl_pde_act_03_9_native_tender_documents",
+      "file": "20261211020506_cp_pl_pde_act_03_9_native_tender_documents.sql",
+      "bytes": 11341,
+      "sha256": "18f9a6dacbf8c868e0956f6744701869b7d72bb62b4221bfc4b15e74c06466c1"
     }
   ],
   "applied_only": [
