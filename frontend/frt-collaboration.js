@@ -18,14 +18,13 @@ const fail=(message,status=400,code='FRT_COLLABORATION_INVALID')=>{
 const validObject=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const safeText=(value,max)=>typeof value==='string'&&value.length<=max?value:null;
 const isoDate=value=>typeof value==='string'&&Number.isFinite(Date.parse(value));
-const encodeParams=params=>new URLSearchParams(params).toString();
 function requireScope({workspaceId,requestId}={}){
  if(!uuid.test(workspaceId||'')||!uuid.test(requestId||''))throw fail('Invalid FRT workspace or request identifier.');
 }
-async function readRows(auth,table,params){
- if(!auth?.isSignedIn||typeof auth.authorized!=='function')throw fail('A signed FRT session is required.',401);
- const response=await auth.authorized('/rest/v1/'+table+'?'+encodeParams(params),{method:'GET'});
- if(!Array.isArray(response))throw fail('FRT '+table+' read returned an invalid response.',502,'FRT_READ_CONTRACT_INVALID');
+async function readRows(auth,api,params){
+ if(!auth?.isSignedIn||typeof api?.rpc!=='function')throw fail('A signed FRT session is required.',401);
+ const response=await api.rpc('frt_reference_read',params);
+ if(!Array.isArray(response))throw fail('FRT collaboration read returned an invalid response.',502,'FRT_READ_CONTRACT_INVALID');
  return response;
 }
 function projectComment(row,workspaceId,requestId){
@@ -36,12 +35,10 @@ function projectComment(row,workspaceId,requestId){
  return {id:row.id,workspaceId:row.workspace_id,requestId:row.fund_request_id,
   userId:row.user_id,body:row.body,createdAt:row.created_at};
 }
-export async function loadFRTComments({auth,workspaceId,requestId,limit=100}={}){
+export async function loadFRTComments({auth,api,workspaceId,requestId,limit=100}={}){
  requireScope({workspaceId,requestId});
  if(!Number.isSafeInteger(limit)||limit<1||limit>200)throw fail('Invalid comment page size.');
- const rows=await readRows(auth,'frt_comments',{select:'id,workspace_id,fund_request_id,user_id,body,created_at',
-  workspace_id:'eq.'+workspaceId,fund_request_id:'eq.'+requestId,
-  order:'created_at.asc,id.asc',limit:String(limit)});
+ const rows=await readRows(auth,api,{p_workspace_id:workspaceId,p_kind:'comments',p_request_id:requestId,p_limit:limit});
  if(rows.length>limit)throw fail('FRT comment page exceeded its limit.',502);
  return rows.map(row=>projectComment(row,workspaceId,requestId));
 }
@@ -83,18 +80,10 @@ export async function loadFRTAuditPage({auth,api,workspaceId,companyCode,request
  if(requestId&&!requests.some(row=>row.requestId===requestId))throw fail('Selected request is not in the current company list.',409);
  if(!requests.length)return {requests,events:[],hasMore:false,offset,limit};
  const ids=requestId?[requestId]:requests.map(row=>row.requestId);
- const params={select:'id,workspace_id,fund_request_id,user_id,action,details,created_at',
-  workspace_id:'eq.'+workspaceId,fund_request_id:'in.('+ids.join(',')+')',
-  order:'created_at.desc,id.desc',limit:String(limit+1),offset:String(offset)};
- if(action)params.action='eq.'+action;
  const term=String(search||'').trim().slice(0,80).replace(/[^\p{L}\p{N} ._@-]/gu,'');
- if(term.length>=2){
-  const pattern='*'+term+'*';
-  params.or='(action.ilike.'+pattern+',details->>reason.ilike.'+pattern+
-   ',details->>voucher.ilike.'+pattern+',details->>company.ilike.'+pattern+
-   ',details->>reference.ilike.'+pattern+')';
- }
- const rows=await readRows(auth,'frt_audit_logs',params);
+ const rows=await readRows(auth,api,{p_workspace_id:workspaceId,p_kind:'audit',p_company:companyCode,
+  p_request_id:requestId||null,p_action:action||'',p_search:term.length>=2?term:'',
+  p_limit:limit+1,p_offset:offset});
  if(rows.length>limit+1)throw fail('FRT audit page exceeded its limit.',502);
  const allowedIds=new Set(ids),events=rows.slice(0,limit).map(row=>validateAuditRow(row,workspaceId,allowedIds));
  return {requests,events,hasMore:rows.length>limit,offset,limit};
