@@ -4,12 +4,14 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
+import tailwindcss from "@tailwindcss/vite";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const output = resolve(root, "frontend/apps/TradeLink/ui/generated");
 
 await build({
   configFile: false,
+  plugins: [tailwindcss()],
   root,
   base: "./",
   logLevel: "warn",
@@ -64,6 +66,9 @@ assert.doesNotMatch(mountSource, /dangerouslySetInnerHTML/);
 assert.match(stylesheet, /tl-react-app-root/);
 assert.match(stylesheet, /tl-react-document-editor/);
 assert.match(stylesheet, /grid-template-columns/);
+assert.match(bundle, /data-app-icon/);
+assert.match(bundle, /data-slot/);
+assert.match(stylesheet, /--tw-/);
 
 console.log(JSON.stringify({
   bundle: "frontend/apps/TradeLink/ui/generated/tradelink-react-host.js",
