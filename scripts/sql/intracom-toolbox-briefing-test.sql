@@ -65,6 +65,16 @@ values
  ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000031','Fixture HR recipient','HR','WASS')
 on conflict (workspace_id,id) do update
 set name=excluded.name,department_id=excluded.department_id,company=excluded.company;
+
+-- The directory reconciliation fixture uses this same-name identity to verify
+-- General Administration mapping precedence. Reconcile it to HR for this
+-- separate Daily Toolbox membership scenario; the second same-name identity
+-- remains an unselected HR duplicate.
+update private.tt_employee_departments
+set department='HR'
+where workspace_id='00000000-0000-4000-8000-000000000001'
+  and user_id='00000000-0000-4000-8000-000000000023';
+
 insert into auth.sessions(id,user_id,not_after)
 values ('00000000-0000-4000-8000-000000000304','00000000-0000-4000-8000-000000000016',null);
 insert into auth.sessions(id,user_id,not_after)
