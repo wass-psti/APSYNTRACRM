@@ -231,6 +231,19 @@ export function enhanceFRTRequestWizard(view){
  updateFRTRequestName(view);
  return {getStep:()=>step,setStep(nextStep){if(Number.isInteger(nextStep)&&nextStep>=1&&nextStep<=3){step=nextStep;show();}},validate};
 }
+// Prefill only supported fields from a validated signed voucher.
+export function buildFRTRepeatDraft(voucher,requestDate){
+ if(!voucher?.company?.code||!Array.isArray(voucher.items)||
+    voucher.items.length<1||voucher.items.length>100)return null;
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(requestDate||''))return null;
+ const items=voucher.items.map(item=>({category:item.category,amount:item.amount}));
+ if(items.some(item=>typeof item.category!=='string'||!item.category.trim()||
+    !/^\d{1,12}(?:\.\d{1,2})?$/.test(item.amount||'')||Number(item.amount)<=0))return null;
+ return {companyCode:voucher.company.code,requestDate,dateNeeded:'',
+  fundSource:voucher.fundSource||'',department:voucher.department||'',
+  description:voucher.description||'',orderIntakeNo:voucher.requestReference?.orderIntakeNo||'',
+  recipientName:voucher.payee||'',recipientBank:voucher.payeeBank||'',checkNo:'',items,step:1};
+}
 export function restoreFRTWizardDraft(view,draft,{companies=[]}={}){
  const allowed=new Set(companies.map(company=>company?.code).filter(code=>typeof code==='string'));
  if(!draft||!allowed.has(draft.companyCode))return false;

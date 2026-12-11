@@ -226,7 +226,7 @@ import {runFRTCI07SignedRoleProbe,sanitizeFRTCI07Report} from './frt-sec10-ci07-
 import {runSEC14SignedRead,sanitizeSEC14SignedRead} from './frt-sec14-signed-acceptance.js';
 import {runSEC14SignedDenials,sanitizeSEC14SignedDenials} from './frt-sec14-signed-denials.js';
 
-import {renderFRTRequestWizard,enhanceFRTRequestWizard,collectFRTWizardRequest} from './frt-request-wizard.js?v=cp-ft-dropdown-01a-department-restore-20261209';
+import {renderFRTRequestWizard,enhanceFRTRequestWizard,collectFRTWizardRequest,restoreFRTWizardDraft,buildFRTRepeatDraft} from './frt-request-wizard.js?v=cp-ft-dropdown-01a-department-restore-20261209';
 import {getFRTBrowserStorage,createFRTRequestDraftStore,createFRTDuplicateGuard,mountFRTRequestDraft} from './frt-request-draft.js?v=cp-ft-dropdown-01a-department-restore-20261209';
 import {mountFRTRecipientUI} from './frt-recipient-ui.js';
 import {renderFRTBoardSignedSnapshot} from './frt-board-signed-snapshot.js';
@@ -14529,13 +14529,29 @@ async function action(name,button){
    const requestId=String(button?.dataset?.requestId||'');
    const selected=state.frtFinance.requests.find(r=>r.requestId===requestId);
    if(section==='discussion'&&!selected)return;
-   let title='',body='';
-   if(section==='new'){
-    title='New Fund Request';
+   let title='',body='',repeatDraft=null;
+   const repeating=section==='repeat';
+   if(section==='new'||repeating){
+    title=repeating?'Repeat This Request':'New Fund Request';
     const requestClock=new Date();
     const requestDate=[requestClock.getFullYear(),String(requestClock.getMonth()+1).padStart(2,'0'),
      String(requestClock.getDate()).padStart(2,'0')].join('-');
-    body=renderFRTRequestWizard({companies:state.frtFinance.companies,
+    if(repeating){
+     if(!selected||modal)return;
+     const workspaceId=state.context?.workspace_id,actor=auth.userId,seq=routeSerial;
+     const report=state.frtFinance;
+     try{
+      const result=await fundTracker.loadVoucher({workspaceId,requestId,companyCode,
+       expectedRole:report.role,expectedVoucher:selected.voucher,expectedTitle:selected.title,
+       allowedRequestIds:report.requests.map(row=>row.requestId)});
+      if(seq!==routeSerial||auth.userId!==actor||state.context?.workspace_id!==workspaceId||
+         state.frtFinance!==report||state.tab!=='finance'||modal)return;
+      repeatDraft=buildFRTRepeatDraft(result.voucher,requestDate);
+      if(!repeatDraft){toast('Request cannot be repeated from the available voucher details.');return;}
+     }catch(error){notice(error);return;}
+    }
+    body=(repeating?'<p class="note">Review a new request based on the selected voucher. Choose a new date needed and destination account. Your original request and any saved draft are unchanged.</p>':'')+
+     renderFRTRequestWizard({companies:state.frtFinance.companies,
      selectedCompany:companyCode,requestDate});
    }else if(section==='activity'){
     title='Activity Log';
@@ -14559,7 +14575,7 @@ async function action(name,button){
      '<div class="field"><label for="frt-discussion-preview">Add Comment</label>'+
      '<textarea id="frt-discussion-preview" rows="3" disabled placeholder="Posting is unavailable until signed comments are integrated"></textarea></div>';
    }else return;
-   if(section==='new'){
+   if(section==='new'||repeating){
     const workspaceId=state.context?.workspace_id,boardId=state.boardId;
     const actor=auth.userId,role=state.frtFinance.role,seq=routeSerial;
     const draftStorage=getFRTBrowserStorage();
@@ -14611,8 +14627,17 @@ async function action(name,button){
     },{submitLabel:'Submit Fund Request',
      successMessage:'Fund request saved with Not Filed status.'});
     const wizard=enhanceFRTRequestWizard(modal);
-    draftController=mountFRTRequestDraft(modal,{store:draftStore,
-     companies:state.frtFinance.companies,wizard});
+    if(repeating){
+     // Keep any unrelated autosaved New Fund Request draft intact.
+     if(!restoreFRTWizardDraft(modal,repeatDraft,{companies:state.frtFinance.companies})){
+      modal.querySelector('[data-dismiss]')?.click();toast('Could not prefill the repeated request.');return;
+     }
+     const status=modal.querySelector('[data-frt-draft-status]');
+     if(status)status.textContent='Repeat request is not autosaved. Review and submit to create a separate voucher.';
+    }else{
+     draftController=mountFRTRequestDraft(modal,{store:draftStore,
+      companies:state.frtFinance.companies,wizard});
+    }
     const wizardForm=modal.querySelector('#modal-form');
     const resetDuplicateConfirmation=()=>{
      duplicateConfirmed=false;
