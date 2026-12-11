@@ -133,7 +133,9 @@ try {
     .filter({ hasText: "Daily Toolbox" })
     .click();
   await nativeRoot.getByRole("heading", { name: "Daily Toolbox" }).waitFor();
-  await nativeRoot.getByRole("heading", { name: "Morning briefing" }).waitFor();
+  await nativeRoot
+    .getByRole("heading", { name: "Morning briefing", exact: true })
+    .waitFor();
   await nativeRoot
     .getByText("Fixture morning briefing", { exact: true })
     .waitFor();
@@ -147,7 +149,9 @@ try {
   await nativeRoot
     .getByRole("button", { name: "Return to saved briefing" })
     .click();
-  await nativeRoot.getByRole("heading", { name: "Morning briefing" }).waitFor();
+  await nativeRoot
+    .getByRole("heading", { name: "Morning briefing", exact: true })
+    .waitFor();
 
   await nativeRoot
     .getByRole("button", { name: "Presentation mode" })
