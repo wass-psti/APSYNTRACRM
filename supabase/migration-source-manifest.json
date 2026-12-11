@@ -3386,8 +3386,8 @@
       "version": "20261211120000",
       "name": "cp_crm_app_access_03b_authoritative_access",
       "file": "20261211120000_cp_crm_app_access_03b_authoritative_access.sql",
-      "bytes": 20367,
-      "sha256": "4eb65d95cd74d2648e3fa67b56a1864719047e6c412d2b08281a2a9f689938e9"
+      "bytes": 20395,
+      "sha256": "3e229b42ed0c0b9dccf6a6940852c82e25c6b21c5ca174e07611d0678fc275d8"
     }
   ],
   "applied_only": [

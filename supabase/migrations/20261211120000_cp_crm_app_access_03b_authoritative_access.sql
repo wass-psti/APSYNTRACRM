@@ -321,6 +321,7 @@ DECLARE
   v_result jsonb;
 BEGIN
   IF p_workspace_id IS DISTINCT FROM '00000000-0000-4000-8000-000000000001'::uuid
+     OR p_module_id IS NULL
      OR p_module_id NOT IN ('fm1-ticketing','paseo-de-lomboy','chatroom','daily-department-activity','intracom','inventory')
      OR p_enabled IS NULL THEN
     RAISE EXCEPTION 'Invalid auxiliary application access request'
