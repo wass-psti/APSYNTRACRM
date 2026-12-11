@@ -6509,9 +6509,8 @@ async function loadFuelTrackActivity(seq=routeSerial){
 async function loadTradeLinkActivity(seq=routeSerial){
  const userId=auth.userId,workspaceId=state.context?.workspace_id;
  const routeStillActivity=()=>auth.isSignedIn&&auth.userId===state.context?.user_id&&
-  state.context?.workspace_id&&state.board?.board?.workspace_id===state.context.workspace_id&&
-  state.view==='board'&&state.tab==='tradelink'&&state.boardId===TRADELINK_BOARD_ID&&
-  state.tradeLinkSection==='activity';
+  state.context?.workspace_id===state.board?.board?.workspace_id&&
+  state.view==='board'&&state.tab==='tradelink'&&state.tradeLinkSection==='activity';
  const same=()=>seq===routeSerial&&routeStillActivity()&&auth.userId===userId&&
   state.context?.user_id===userId&&state.context?.workspace_id===workspaceId;
  if(!same()||state.tradeLinkActivityBusy)return;
