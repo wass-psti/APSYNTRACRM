@@ -15,7 +15,10 @@
     import { createTradeLinkReactSync } from "../../tradelink-react-host.js";
     import { initialTradeLinkDraftView, renderTradeLinkDraftLineItem, renderTradeLinkDraftWorkspace } from "../../tradelink-draft-workspace.js";
     import { TRADELINK_BOARD_ID } from "../../tradelink-board-items.js";
-    import { renderTradeLinkUserManual } from "../../tradelink-application.js";
+    import { renderTradeLinkUserManual, mountTradeLinkTabMotion } from "../../tradelink-application.js";
+    import { renderTradeLinkActivity } from "../../tradelink-activity.js";
+    import { renderTradeLinkAnalytics } from "../../tradelink-analytics.js";
+    import { startForegroundDropdownExperience } from "../../dropdown-experience.js?v=cp-crm-dropdown-02a2-20261205";
 
     const container = document.querySelector("#tradelink-react-host");
     const sync = createTradeLinkReactSync();
@@ -75,7 +78,7 @@
     } = {}) {
       const rows = Array.isArray(lineItems)
         ? lineItems
-        : [{ id: "line-test-1", description: lineDescription }];
+        : [{ id: "00000000-0000-4000-8000-000000000001", description: lineDescription }];
       const lineItemMarkup = rows.map((item, index) =>
         renderTradeLinkDraftLineItem({
           kind: "item", quantity: 1, unitPrice: 1, ...item
@@ -226,14 +229,55 @@
         return '<button type="button" data-action="' + action + '"' + extra + '>' +
           action.replace("tradelink-", "").replaceAll("-", " ") + '</button>';
       }).join("");
-      const kpis = ["Documents", "Quotations", "Won", "Lost", "Win rate", "Tax invoices"]
-        .map(label => '<article><span>' + label + '</span><strong>12</strong></article>').join("");
+      const activityMarkup = renderTradeLinkActivity({
+        events: [{
+          id: 101,
+          event_type: "Document saved",
+          message: "Synthetic activity event for browser acceptance.",
+          actor_name: "Synthetic Actor",
+          actor_id: "44444444-4444-4444-8444-444444444444",
+          entity_type: "Quotation",
+          entity_id: "Q-TEST-01",
+          created_at: "2026-12-11T08:00:00.000Z"
+        }]
+      });
+      const analyticsMarkup = renderTradeLinkAnalytics({
+        enabled: true,
+        summary: {
+          generatedAt: "2026-12-11T08:00:00.000Z",
+          documentCounts: [
+            { documentType: "esi", workflowState: "approved", count: 2 },
+            { documentType: "quotation", workflowState: "approved", count: 3 },
+            { documentType: "quotation", workflowState: "draft", count: 1 }
+          ],
+          quotationPerformance: [
+            { workflowState: "won", currency: "PHP", count: 2, total: 2000 },
+            { workflowState: "lost", currency: "PHP", count: 1, total: 1000 }
+          ],
+          quotationCommercialStatus: [
+            { quoteStatus: "Accepted", currency: "PHP", count: 2, total: 2000 },
+            { quoteStatus: "Sent", currency: "PHP", count: 1, total: 1500 }
+          ],
+          taxSummary: [
+            { currency: "PHP", vatType: "12", invoiceCount: 2, taxable: 1000, vat: 120, total: 1120 }
+          ],
+          aging: {
+            available: true,
+            reason: "Synthetic browser acceptance fixture only; no production values.",
+            buckets: [{ currency: "PHP", bucket: "Current", invoiceCount: 1, outstanding: 500 }],
+            unallocatedReceipts: [{ currency: "PHP", count: 1, amount: 100 }],
+            excessPayments: [],
+            pendingChequeReceipts: [{ currency: "PHP", count: 1, amount: 250 }],
+            excludedWithoutDueDate: 0
+          }
+        }
+      });
       return '<div class="aps-tradelink-app tl-reference-portal">' +
         '<header class="tl-reference-topbar">' +
           '<a class="tl-reference-brand" href="#/tradelink/drafts">' +
             '<span class="tl-reference-logo" aria-hidden="true">▦</span>' +
             '<span><strong>TradeLink</strong><small>PORTAL</small></span></a>' +
-          '<nav class="tl-reference-portal-links" aria-label="TradeLink actions">' + tabMarkup + '</nav>' +
+          '<nav class="tl-reference-portal-links" aria-label="TradeLink actions">' + tabMarkup + '<span class="tl-reference-active-indicator" aria-hidden="true"></span></nav>' +
         '</header>' +
         '<nav class="tl-app-nav" aria-label="TradeLink document modules">' +
           '<div class="tl-app-nav-heading"><span>TRADELINK WORKSPACE</span><strong>Document Types</strong><small>Choose a document to prepare</small></div>' +
@@ -285,14 +329,10 @@
         '<section class="tl-content-panel tl-document-repository" data-tl-screen="documents"><div class="tl-panel-heading"><h2>All Documents</h2><button data-action="tradelink-documents-refresh">Refresh</button></div>' +
           '<div class="tl-reference-document-filter-tabs"><button data-action="tradelink-documents-module" data-module="quotation">Quotation</button></div>' +
           '<div class="tl-draft-list-filters"><label class="tl-draft-field"><span>Search documents</span><input type="search"></label><label class="tl-draft-field"><span>Workflow state</span><select><option>Approved</option></select></label></div>' +
-          '<div class="tl-records-scroll"><table class="tl-records-table"><thead><tr><th>Document</th><th>Client</th><th>Status</th><th>Actions</th></tr></thead><tbody><tr><td>Q-TEST-01</td><td>Client A</td><td>Draft</td><td class="tl-ref-actions-cell"><button class="tl-ref-row-action-trigger" aria-label="Actions for Q-TEST-01" title="Document actions">⋯</button><div popover="manual" class="tl-ref-actions-menu"><button data-action="tradelink-document-open">View document</button></div></td></tr></tbody></table></div></section>' +
-        '<section class="tl-content-panel tl-activity" data-tl-screen="activity"><div class="tl-panel-heading tl-activity-heading"><div><p class="tl-eyebrow">Signed application audit</p><h2>Activity</h2></div>' +
-          '<button data-action="tradelink-activity-refresh"><span aria-hidden="true">↻</span>Refresh activity</button></div>' +
-          '<div class="tl-activity-entry"><span class="tl-activity-marker"></span><article class="tl-activity-card"><div class="tl-activity-card-header"><strong class="tl-activity-type">Document saved</strong><time class="tl-activity-time">Today</time></div><p class="tl-activity-message">Test event</p></article></div>' +
-          '<div class="tl-activity-empty-icon" aria-hidden="true">↗</div></section>' +
-        '<section class="tl-content-panel tl-analytics" data-tl-screen="analytics"><div class="tl-panel-heading"><div><p class="tl-eyebrow">Signed document aggregates</p><h2>Analytics &amp; Dashboards</h2></div></div>' +
-          '<div class="tl-analytics-kpis">' + kpis + '</div><div class="tl-analytics-grid"><section class="tl-analytics-card"><h3>Document volume</h3></section><section class="tl-analytics-card"><h3>Quotation outcomes</h3></section></div></section>' +
-        renderTradeLinkUserManual() +
+          '<div class="tl-records-scroll"><table class="tl-records-table"><thead><tr><th>Document</th><th>Client</th><th>Status</th><th>Actions</th></tr></thead><tbody><tr><td>Q-TEST-01</td><td>Client A</td><td>Draft</td><td class="tl-ref-actions-cell"><button type="button" class="tl-ref-row-action-trigger" data-aps-popover-target="tl-test-row-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for Q-TEST-01" title="Document actions">⋯</button><div popover="manual" data-tradelink-action-menu id="tl-test-row-menu" class="tl-ref-actions-menu"><button data-action="tradelink-document-open">View document</button></div></td></tr></tbody></table></div></section>' +
+        activityMarkup +
+                analyticsMarkup +
+                renderTradeLinkUserManual() +
         '<div class="tl-visual-action-catalog">' + actionMarkup + '</div>' +
         '<div role="dialog" aria-label="Document action details"><h3>Document action</h3><button data-action="tradelink-document-preview-close">Close</button></div>' +
       '</div>';
@@ -330,6 +370,11 @@
     };
 
     window.__tlBuildVisualMarkup = visualMarkup;
+    window.__tlMountTradeLinkMotion = () => mountTradeLinkTabMotion(container);
+    window.__tlMountDropdowns = () => {
+      window.__tlDropdownCleanup?.();
+      window.__tlDropdownCleanup = startForegroundDropdownExperience(document.body);
+    };
 
     window.__tlSync = sync;
     window.__tlBuildMarkup = markup;
@@ -350,10 +395,12 @@
       });
     }
     container.addEventListener("submit", event => event.preventDefault());
-    container.addEventListener("click", event => {
-      if (event.target.closest('[data-action="tradelink-draft-submit"]')) {
-        window.__tlActionCount += 1;
-      }
+    window.__tlActionEvents = [];
+    document.body.addEventListener("click", event => {
+      const action = event.target.closest?.("[data-action]")?.getAttribute("data-action");
+      if (!action) return;
+      window.__tlActionEvents.push(action);
+      if (action === "tradelink-draft-submit") window.__tlActionCount += 1;
     });
 
     window.__tlReady = null;

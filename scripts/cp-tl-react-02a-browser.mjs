@@ -246,8 +246,31 @@ try {
     assert.equal(renderedType, type);
     assert.equal(await page.locator("#customer-name").inputValue(), type,
       "Switching document modules must not carry unsaved fields into the next editor.");
-    assert.equal(await page.locator('textarea[name="lineDescription"]').inputValue(), "Test item",
+    const lineIdSelector = '[data-tradelink-line-item] [name="lineId"]';
+    const lineId = await page.locator(lineIdSelector).inputValue();
+    assert.match(lineId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+      "Every document type must retain a stable UUID line identity.");
+    const lineDescription = page.locator('textarea[name="lineDescription"]');
+    assert.equal(await lineDescription.inputValue(), "Test item",
       "Every document type must retain its editable multiline item description.");
+    await lineDescription.fill("Edited " + type);
+    await page.evaluate(async documentType => {
+      await window.__tlSync({
+        container: document.querySelector("#tradelink-react-host"),
+        html: window.__tlBuildMarkup({
+          documentType,
+          clientName: "Refresh " + documentType,
+          status: "Refresh " + documentType
+        }),
+        screen: "drafts:" + documentType,
+        userId: "test-user",
+        workspaceId: "test-workspace"
+      });
+    }, type);
+    assert.equal(await page.locator(lineIdSelector).inputValue(), lineId,
+      "A React refresh must preserve the same line identity in " + type + ".");
+    assert.equal(await page.locator('textarea[name="lineDescription"]').inputValue(), "Edited " + type,
+      "Unsaved line text must remain attached to its identity in " + type + ".");
     assert.equal(await page.locator('textarea[name="customerAddress"]').count(),
       type === "quotation" ? 1 : 0,
       "The quotation-only client address field must follow the existing document contract.");
@@ -285,8 +308,8 @@ try {
     );
 
     const initialReady = await sync([
-      { id: "line-test-1", description: "First item" },
-      { id: "line-test-2", description: "Second item" }
+      { id: "00000000-0000-4000-8000-000000000001", description: "First item" },
+      { id: "00000000-0000-4000-8000-000000000002", description: "Second item" }
     ]);
     const initialRows = Array.from(container.querySelectorAll("[data-tradelink-line-item]"));
     const originalNodes = new Map(initialRows.map(row => [
@@ -299,38 +322,38 @@ try {
     }
 
     const reorderReady = await sync([
-      { id: "line-test-2", description: "Second item" },
-      { id: "line-test-1", description: "First item" }
+      { id: "00000000-0000-4000-8000-000000000002", description: "Second item" },
+      { id: "00000000-0000-4000-8000-000000000001", description: "First item" }
     ]);
     const reorderedRows = Array.from(container.querySelectorAll("[data-tradelink-line-item]"));
     const reorderPreserved =
-      reorderedRows[0] === originalNodes.get("line-test-2") &&
-      reorderedRows[1] === originalNodes.get("line-test-1");
+      reorderedRows[0] === originalNodes.get("00000000-0000-4000-8000-000000000002") &&
+      reorderedRows[1] === originalNodes.get("00000000-0000-4000-8000-000000000001");
     const reorderValues = reorderedRows.map(row =>
       row.querySelector('textarea[name="lineDescription"]').value
     );
 
     const addReady = await sync([
-      { id: "line-test-2", description: "Second item" },
-      { id: "line-test-1", description: "First item" },
-      { id: "line-test-3", description: "Third item" }
+      { id: "00000000-0000-4000-8000-000000000002", description: "Second item" },
+      { id: "00000000-0000-4000-8000-000000000001", description: "First item" },
+      { id: "00000000-0000-4000-8000-000000000003", description: "Third item" }
     ]);
     const addedRows = Array.from(container.querySelectorAll("[data-tradelink-line-item]"));
     const addPreserved =
-      addedRows[0] === originalNodes.get("line-test-2") &&
-      addedRows[1] === originalNodes.get("line-test-1") &&
-      addedRows[2] !== originalNodes.get("line-test-1") &&
-      ids(addedRows).join(",") === "line-test-2,line-test-1,line-test-3";
+      addedRows[0] === originalNodes.get("00000000-0000-4000-8000-000000000002") &&
+      addedRows[1] === originalNodes.get("00000000-0000-4000-8000-000000000001") &&
+      addedRows[2] !== originalNodes.get("00000000-0000-4000-8000-000000000001") &&
+      ids(addedRows).join(",") === "00000000-0000-4000-8000-000000000002,00000000-0000-4000-8000-000000000001,00000000-0000-4000-8000-000000000003";
 
     const removeReady = await sync([
-      { id: "line-test-2", description: "Second item" },
-      { id: "line-test-3", description: "Third item" }
+      { id: "00000000-0000-4000-8000-000000000002", description: "Second item" },
+      { id: "00000000-0000-4000-8000-000000000003", description: "Third item" }
     ]);
     const remainingRows = Array.from(container.querySelectorAll("[data-tradelink-line-item]"));
     const removePreserved =
-      remainingRows[0] === originalNodes.get("line-test-2") &&
+      remainingRows[0] === originalNodes.get("00000000-0000-4000-8000-000000000002") &&
       remainingRows[1] === addedRows[2] &&
-      ids(remainingRows).join(",") === "line-test-2,line-test-3";
+      ids(remainingRows).join(",") === "00000000-0000-4000-8000-000000000002,00000000-0000-4000-8000-000000000003";
 
     return {
       ready: initialReady && reorderReady && addReady && removeReady,
@@ -344,13 +367,13 @@ try {
     };
   });
   assert.equal(lineIdentity.ready, true, JSON.stringify(lineIdentity));
-  assert.deepEqual(lineIdentity.initialIds, ["line-test-1", "line-test-2"]);
-  assert.deepEqual(lineIdentity.reorderedIds, ["line-test-2", "line-test-1"]);
+  assert.deepEqual(lineIdentity.initialIds, ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"]);
+  assert.deepEqual(lineIdentity.reorderedIds, ["00000000-0000-4000-8000-000000000002", "00000000-0000-4000-8000-000000000001"]);
   assert.equal(lineIdentity.reorderPreserved, true,
     "React must move existing line-item DOM nodes by persistent UUID.");
   assert.deepEqual(lineIdentity.reorderValues, [
-    "Locally edited line-test-2",
-    "Locally edited line-test-1"
+    "Locally edited 00000000-0000-4000-8000-000000000002",
+    "Locally edited 00000000-0000-4000-8000-000000000001"
   ], "Unsaved values must stay attached to their line IDs after reordering.");
   assert.equal(lineIdentity.addPreserved, true,
     "Adding a line must retain existing line-item DOM nodes.");
@@ -400,6 +423,10 @@ try {
   await page.locator("#tradelink-react-host").evaluate(host => {
     host.style.removeProperty("max-width");
   });
+
+
+
+
 
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileLayout = await page.locator("[data-tl-react-form]")
@@ -503,6 +530,10 @@ try {
     workspaceId: "visual-workspace"
   }));
   assert.equal(visualReady, true, "The complete TradeLink visual fixture must mount in React.");
+  await page.evaluate(() => {
+    window.__tlMountTradeLinkMotion();
+    window.__tlMountDropdowns();
+  });
   await page.locator("#tradelink-react-host").evaluate(host => {
     host.style.maxWidth = "1120px";
   });
@@ -520,6 +551,8 @@ try {
     const kpis = root.querySelector(".tl-analytics-kpis");
     const topbar = root.querySelector(".tl-reference-topbar");
     const totals = root.querySelector("#tl-section-totals");
+    const activity = root.querySelector(".tl-activity");
+    const analytics = root.querySelector(".tl-analytics");
     const discountFields = totals.querySelector(".tl-ref-total-discount-fields");
     const discountChildren = Array.from(discountFields.children).map(element => {
       const rect = element.getBoundingClientRect();
@@ -609,6 +642,49 @@ try {
   assert.equal(visualDesktop.rowMenuIcon, 1, JSON.stringify(visualDesktop));
   assert.equal(visualDesktop.rowMenu, true);
   assert.equal(visualDesktop.dialog, true);
+
+  const manualSearch = page.locator("[data-tl-manual-search]");
+  await manualSearch.fill("bank clearance");
+  await page.waitForFunction(() =>
+    document.querySelector("[data-tl-manual-results]")?.textContent === "1 of 7 topics match"
+  );
+  const manualFiltered = await page.evaluate(() => ({
+    visibleSections: Array.from(document.querySelectorAll(".tl-manual-section"))
+      .filter(section => !section.hidden).length,
+    visibleLinks: Array.from(document.querySelectorAll("[data-tl-manual-target]"))
+      .filter(link => !link.hidden).length,
+    resultText: document.querySelector("[data-tl-manual-results]")?.textContent
+  }));
+  assert.equal(manualFiltered.visibleSections, 1, JSON.stringify(manualFiltered));
+  assert.equal(manualFiltered.visibleLinks, 1, JSON.stringify(manualFiltered));
+  assert.equal(manualFiltered.resultText, "1 of 7 topics match");
+  await page.locator("[data-tl-manual-clear]").click();
+  const manualCleared = await page.evaluate(() => ({
+    visibleSections: Array.from(document.querySelectorAll(".tl-manual-section"))
+      .filter(section => !section.hidden).length,
+    resultText: document.querySelector("[data-tl-manual-results]")?.textContent
+  }));
+  assert.equal(manualCleared.visibleSections, 7, JSON.stringify(manualCleared));
+  assert.equal(manualCleared.resultText, "7 topics");
+  await page.locator('[data-tl-manual-target="lifecycle"]').first().click();
+  assert.equal(await page.locator("#tl-manual-lifecycle")
+    .evaluate(section => section.classList.contains("is-targeted")), true,
+    "Manual topic navigation must focus the selected section.");
+
+  const rowMenuTrigger = page.locator(".tl-ref-row-action-trigger");
+  await rowMenuTrigger.click();
+  await page.waitForFunction(() =>
+    document.querySelector(".tl-ref-row-action-trigger")?.getAttribute("aria-expanded") === "true"
+  );
+  await page.locator("#tl-test-row-menu [data-action='tradelink-document-open']").click();
+  await page.waitForFunction(() =>
+    document.querySelector(".tl-ref-row-action-trigger")?.getAttribute("aria-expanded") === "false"
+  );
+  await page.locator('[role="dialog"] button[data-action="tradelink-document-preview-close"]').click();
+  const dialogActions = await page.evaluate(() => window.__tlActionEvents.slice());
+  assert.ok(dialogActions.includes("tradelink-document-open"), "The document menu action must reach the existing delegated handler.");
+  assert.ok(dialogActions.includes("tradelink-document-preview-close"), "The dialog close action must reach the existing delegated handler.");
+
   assert.equal(visualDesktop.totalsRows, 5, JSON.stringify(visualDesktop));
   assert.ok(visualDesktop.totalsPanelWidth > 0);
   assert.ok(visualDesktop.totalsPanelScrollWidth <= visualDesktop.totalsPanelWidth + 1,
@@ -675,21 +751,125 @@ try {
     host.style.removeProperty("max-width");
   });
 
-  const themeAppearance = await page.evaluate(() => {
-    const panel = document.querySelector(".tl-reference-topbar");
-    const totals = document.querySelector("#tl-section-totals");
+  const themeAppearance = await page.evaluate(async () => {
+    const required = selector => {
+      const element = document.querySelector(selector);
+      if (!element) throw new Error("Missing visual acceptance element: " + selector);
+      return element;
+    };
+    const channels = value => (value.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+    const luminance = value => {
+      const [red, green, blue] = channels(value).map(channel => {
+        const normalized = channel / 255;
+        return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    };
+    const contrastRatio = (foreground, background) => {
+      const first = luminance(foreground);
+      const second = luminance(background);
+      return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+    };
+    const transparent = value => value === "transparent" || value === "rgba(0, 0, 0, 0)";
+    const surfaceFor = element => {
+      let current = element;
+      while (current && transparent(getComputedStyle(current).backgroundColor)) current = current.parentElement;
+      return current ? getComputedStyle(current).backgroundColor : "rgb(255, 255, 255)";
+    };
+    const panel = required(".tl-reference-topbar");
+    const totals = required("#tl-section-totals");
+    const activityTitle = required(".tl-activity-heading h2");
+    const activityType = required(".tl-activity-type");
+    const activityButton = required('.tl-activity-heading-tools button[data-action="tradelink-activity-refresh"]');
+    const analyticsButton = required('.tl-analytics .tl-panel-heading > [data-action="tradelink-analytics-refresh"]');
+    const activityTotal = required(".tl-activity-total strong");
+    const kpiValue = required(".tl-analytics-kpis > article > strong");
+    const tableRow = required(".tl-analytics-table tbody tr:nth-child(even)");
+    const tableCell = tableRow.querySelector("td");
+    const numericCell = tableRow.querySelector("td.numeric");
+    const barValue = required(".tl-analytics-bar-row > strong");
+    const agingNote = required(".tl-analytics-aging > p:last-child");
+    if (!tableCell || !numericCell) throw new Error("Analytics financial table fixture is incomplete.");
+
+    const readTheme = () => ({
+      topbarBackground: getComputedStyle(panel).backgroundColor,
+      totalsBackground: getComputedStyle(totals).backgroundColor,
+      activityTitleContrast: contrastRatio(getComputedStyle(activityTitle).color, surfaceFor(activityTitle)),
+      activityTypeBackground: getComputedStyle(activityType).backgroundColor,
+      activityTypeContrast: contrastRatio(getComputedStyle(activityType).color, getComputedStyle(activityType).backgroundColor),
+      activityButtonBackground: getComputedStyle(activityButton).backgroundColor,
+      analyticsButtonBackground: getComputedStyle(analyticsButton).backgroundColor,
+      analyticsButtonContrast: contrastRatio(getComputedStyle(analyticsButton).color, getComputedStyle(analyticsButton).backgroundColor),
+      activityButtonContrast: contrastRatio(getComputedStyle(activityButton).color, getComputedStyle(activityButton).backgroundColor),
+      activityTotalContrast: contrastRatio(getComputedStyle(activityTotal).color, surfaceFor(activityTotal)),
+      kpiContrast: contrastRatio(getComputedStyle(kpiValue).color, surfaceFor(kpiValue)),
+      tableRowBackground: getComputedStyle(tableRow).backgroundColor,
+      tableCellContrast: contrastRatio(getComputedStyle(tableCell).color, surfaceFor(tableCell)),
+      numericCellContrast: contrastRatio(getComputedStyle(numericCell).color, surfaceFor(numericCell)),
+      barValueContrast: contrastRatio(getComputedStyle(barValue).color, surfaceFor(barValue)),
+      agingNoteBackground: getComputedStyle(agingNote).backgroundColor,
+      agingNoteContrast: contrastRatio(getComputedStyle(agingNote).color, getComputedStyle(agingNote).backgroundColor)
+    });
+
     document.documentElement.dataset.apsMondayTheme = "dark";
-    const darkBackground = getComputedStyle(panel).backgroundColor;
-    const totalsDarkBackground = getComputedStyle(totals).backgroundColor;
+    await new Promise(resolve => setTimeout(resolve, 180));
+    const dark = readTheme();
     document.documentElement.dataset.apsMondayTheme = "light";
-    const lightBackground = getComputedStyle(panel).backgroundColor;
-    const totalsLightBackground = getComputedStyle(totals).backgroundColor;
-    return { darkBackground, lightBackground, totalsDarkBackground, totalsLightBackground };
+    await new Promise(resolve => setTimeout(resolve, 180));
+    const light = readTheme();
+    return { dark, light };
   });
-  assert.notEqual(themeAppearance.darkBackground, themeAppearance.lightBackground,
+  assert.notEqual(themeAppearance.dark.topbarBackground, themeAppearance.light.topbarBackground,
     "TradeLink panels must visibly change between light and dark themes.");
-  assert.notEqual(themeAppearance.totalsDarkBackground, themeAppearance.totalsLightBackground,
+  assert.notEqual(themeAppearance.dark.totalsBackground, themeAppearance.light.totalsBackground,
     "The totals panel must retain readable light and dark theme surfaces.");
+  assert.notEqual(themeAppearance.dark.activityTypeBackground, themeAppearance.light.activityTypeBackground,
+    "Activity event badges must use the selected theme.");
+  assert.notEqual(themeAppearance.dark.activityButtonBackground, themeAppearance.light.activityButtonBackground,
+    "Activity refresh controls must use the selected theme.");
+  assert.notEqual(themeAppearance.dark.activityButtonBackground, "rgba(0, 0, 0, 0)",
+    "Dark Activity refresh controls must have an opaque theme surface.");
+  assert.notEqual(themeAppearance.light.activityButtonBackground, "rgba(0, 0, 0, 0)",
+    "Light Activity refresh controls must have an opaque theme surface.");
+  assert.notEqual(themeAppearance.dark.analyticsButtonBackground, themeAppearance.light.analyticsButtonBackground,
+    "Analytics refresh controls must use the selected theme.");
+  assert.notEqual(themeAppearance.dark.analyticsButtonBackground, "rgba(0, 0, 0, 0)",
+    "Dark Analytics refresh controls must have an opaque theme surface.");
+  assert.notEqual(themeAppearance.light.analyticsButtonBackground, "rgba(0, 0, 0, 0)",
+    "Light Analytics refresh controls must have an opaque theme surface.");
+  assert.notEqual(themeAppearance.dark.tableRowBackground, themeAppearance.light.tableRowBackground,
+    "Analytics table striping must use the selected theme.");
+  for (const themeName of ["dark", "light"]) {
+    for (const [name, value] of Object.entries(themeAppearance[themeName])) {
+      if (name.endsWith("Contrast")) {
+        assert.ok(value >= 4.5, themeName + " " + name + " must meet WCAG AA normal-text contrast: " + value);
+      }
+    }
+  }
+
+  await page.setViewportSize({ width: 768, height: 844 });
+  const visualTabletScreens = await page.evaluate(() => {
+    const root = document.querySelector(".tl-react-app-root");
+    const activity = root.querySelector(".tl-activity");
+    const analytics = root.querySelector(".tl-analytics");
+    return {
+      viewportWidth: window.innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      analyticsColumns: getComputedStyle(root.querySelector(".tl-analytics-kpis"))
+        .gridTemplateColumns.trim().split(/\s+/).length,
+      activityWidth: activity.clientWidth,
+      activityScrollWidth: activity.scrollWidth,
+      analyticsWidth: analytics.clientWidth,
+      analyticsScrollWidth: analytics.scrollWidth
+    };
+  });
+  assert.equal(visualTabletScreens.analyticsColumns, 3, JSON.stringify(visualTabletScreens));
+  assert.ok(visualTabletScreens.documentWidth <= visualTabletScreens.viewportWidth,
+    "TradeLink Activity and Analytics must not create tablet page overflow.");
+  assert.ok(visualTabletScreens.activityScrollWidth <= visualTabletScreens.activityWidth + 1,
+    "The Activity screen must fit its tablet container.");
+  assert.ok(visualTabletScreens.analyticsScrollWidth <= visualTabletScreens.analyticsWidth + 1,
+    "The Analytics screen must fit its tablet container while tables scroll internally.");
 
   await page.setViewportSize({ width: 390, height: 844 });
   const visualMobile = await page.evaluate(() => {
@@ -697,6 +877,8 @@ try {
     const columns = selector => getComputedStyle(root.querySelector(selector))
       .gridTemplateColumns.trim().split(/\s+/).length;
     const totals = root.querySelector("#tl-section-totals");
+    const activity = root.querySelector(".tl-activity");
+    const analytics = root.querySelector(".tl-analytics");
     const discountFields = totals.querySelector(".tl-ref-total-discount-fields");
     const discountChildren = Array.from(discountFields.children).map(element => {
       const rect = element.getBoundingClientRect();
@@ -741,6 +923,10 @@ try {
       moduleColumns: columns(".tl-app-nav-links"),
       editorColumns: columns("form[data-tradelink-draft-form]"),
       analyticsColumns: columns(".tl-analytics-kpis"),
+      activityWidth: activity.clientWidth,
+      activityScrollWidth: activity.scrollWidth,
+      analyticsWidth: analytics.clientWidth,
+      analyticsScrollWidth: analytics.scrollWidth,
       manualLayoutColumns: columns(".tl-manual-layout"),
       manualStepsColumns: columns(".tl-manual-steps")
     };
@@ -752,6 +938,10 @@ try {
   assert.equal(visualMobile.manualStepsColumns, 1, JSON.stringify(visualMobile));
   assert.ok(visualMobile.documentWidth <= visualMobile.viewportWidth,
     "The complete TradeLink visual system must not introduce mobile page overflow.");
+  assert.ok(visualMobile.activityScrollWidth <= visualMobile.activityWidth + 1,
+    "The Activity screen must fit its mobile container.");
+  assert.ok(visualMobile.analyticsScrollWidth <= visualMobile.analyticsWidth + 1,
+    "The Analytics screen must fit its mobile container while tables scroll internally.");
   assert.ok(visualMobile.totalsPanelScrollWidth <= visualMobile.totalsPanelWidth + 1,
     "Mobile totals must not overflow their panel.");
   assert.equal(visualMobile.discountDisplay, "grid", JSON.stringify(visualMobile));

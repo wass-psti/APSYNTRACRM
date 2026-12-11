@@ -277,7 +277,7 @@ The production database currently has no finance-approved requests and no saved 
 
 ## CP-FRT-UI-03C — Complete Fund Tracker Application UI Certification
 
-**Status: IN PROGRESS — presentation and interaction certification; no financial mutation authorized.**
+**Status: IN PROGRESS — M1 accepted; M2–M7 pending. No financial mutation authorized.**
 
 ### Technical approach
 
@@ -305,3 +305,32 @@ Do not perform a wholesale rewrite. Preserve the existing AuthClient, DomainApi,
 - Preserve the existing Lucide icon set, React + TypeScript + Tailwind + shared UI foundation, current native fallback and accessible semantic controls.
 - Introduce no gradient descent, backpropagation, model training, retraining, fine-tuning, model-weight updates or training dependencies.
 - Qualify independent changes separately, then merge the qualified PRs together into public main and verify one coordinated Worker release.
+
+## CP-FRT-UI-03C.M1 — Signed Production Navigation and Analytics Acceptance (2026-12-11)
+
+**Status: ACCEPTED — 12/12 signed production view openings passed.**
+
+### Production acceptance evidence
+
+- Executed against the existing production Cloudflare Worker using the existing signed `GENERAL_MANAGER` session. All actions were read-only.
+- Verified WAO, WASS and PSTI company contexts across Tracker, Executive Dashboard, OPEX Analytics and User Manual: **12/12 view openings passed**.
+- Verified the selected-company indicator, URL-backed company/view navigation and active-view state for each company. A direct WAO Executive Dashboard route loaded successfully.
+- Verified company-scoped Executive Dashboard and OPEX aggregate presentation, including zero-data and non-zero states. Budget utilization and budget-used fields correctly remain unavailable because the current signed FRT schema has no authoritative company-budget source. No live financial amounts are copied into this public repository.
+- Verified the WASS register search and combined filters: `DV-WASS`, Pending approval, Not Filed, and Needed date 2026-12-01 through 2026-12-31 returned exactly four matching requests. Search, status, filing and both date values remained populated after route navigation.
+- Production pagination correctly showed one page for the four matching results, with Previous and Next disabled. Existing automated fixtures verify the 25-row page boundary and multi-page behavior.
+- No page-level error alerts or horizontal document overflow were observed at the inspected 855px viewport.
+- **Production writes attempted: 0.** No request, filing status, approval, voucher, accounting entry, liquidation, bank-execution or archive record was changed.
+
+### Qualification and release disposition
+
+- CP-FRT-NATIVE-01 workflow for PR #1467: run `48754748184`, passed all steps, including full frontend regression, Chromium acceptance, production build and React/native parity.
+- CP-FRT-NATIVE-01 workflow for PR #1468: run `48754757810`, passed the same qualification steps.
+- Mainline CP-FRT-FLOW-03C accounting/company-profile workflow: run `48751584469`, passed.
+- Mainline revision `9a62439ead07038c1a8917574f09803da95dffec` differs from the previously deployed M7 revision `faa3cd3242a14bdc256aabab75018a8ebea9e889` only in the Fund Tracker integration ledger and its browser-acceptance script. No production runtime asset changed in that interval.
+- The existing M7 Cloudflare Worker deployment and 7/7 hosted asset reconciliation therefore remain the applicable production release baseline. No duplicate Worker deployment is required for this read-only acceptance or its documentation/test-only follow-up PRs.
+
+### M1 disposition
+
+No genuine production navigation or presentation defect was identified. Existing signed filters, company context, active navigation, deep links, pagination and analytics behavior passed acceptance. No runtime correction, financial-contract change, backend change, database migration, role change or authorization-architecture change is required for M1.
+
+**M1 is closed.** The next milestone is M2 — Request Details and Workflow Presentation. M2 remains a separate implementation phase and is not started by this acceptance record.
