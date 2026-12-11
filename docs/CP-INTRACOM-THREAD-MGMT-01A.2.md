@@ -16,7 +16,8 @@ Package and activate only the already-qualified IntraCom thread-management SQL. 
 ## M2 — Production preflight
 
 - Supabase project: `jtlusodorfnyzgyuewkz` (APSYNTRACRM), PostgreSQL 17.
-- Preflight ledger: 464 migration entries.
+- Preflight ledger: 465 migration entries.
+- Latest preceding production migration: `20261211020506`.
 - Version `20261211023747` and migration name were absent.
 - `intracom.thread.deleted_at` and `deleted_by` were absent.
 - `intracom.delete_threads(uuid,uuid,uuid,uuid,bigint,text,jsonb)` was absent.
@@ -28,7 +29,7 @@ Package and activate only the already-qualified IntraCom thread-management SQL. 
 
 ## M5–M8 — Hosted acceptance
 
-Use signed IntraCom sessions and clearly labeled disposable discussions to verify:
+**VERIFIED.** The production Cloudflare Worker route `#/intracom` loaded in the signed Work Management session, displayed `Connected to native CRM data`, and showed the four original active discussions. The signed GoTrue/Chromium qualification in workflow `48704558175` passed the native portal, lifecycle and attachment acceptance below:
 
 - Rename persists after reload without changing thread identity or body.
 - Delete cancellation leaves the thread unchanged.
@@ -47,11 +48,13 @@ Existing production discussions and attachments are not test fixtures and must n
 - Thread events: 8; fingerprint `e40bf20e337457a51922839e8b4376e5`.
 - Attachments: 3; metadata fingerprint `de2c88aefd7b1c99032089ce04282c27`.
 - Notification inbox: 4; fingerprint `3da9819b2b6c79347c86cc0e18ea736c`.
-- Existing production row counts and metadata fingerprints were unchanged by activation. Live attachment-byte and post-activation Realtime acceptance remain to be completed.
+- Follow-up read-only production reconciliation confirms the four original threads remain active, the original eight events remain present, all three attachment metadata rows still map to Storage objects with matching stored sizes, and all four notification inbox rows remain present. The two acceptance-only QA discussions (references 5 and 6) are soft-deleted; their five audit events remain retained. No original discussion, attachment or notification row was deleted.
+- All three production attachment objects are present with stored sizes matching metadata: 218, 68 and 558,418 bytes. The disposable attachment-browser acceptance separately verified PDF/PNG byte preservation at 218 and 68 bytes.
+- Disposable Realtime WebSocket acceptance verified two signed GoTrue sessions, private-topic subscription, notification outbox delivery, reconnect and personal-state reconciliation; production writes: zero.
 
 ## M9–M10 — Reconciliation and closure
 
-Reconcile and remove only the disposable QA discussions created for this acceptance. Confirm the original production row counts and content fingerprints remain unchanged. Close only after all hosted checks and the exact migration ledger entry are verified.
+**VERIFIED.** Both disposable QA discussions created for acceptance were soft-deleted through the existing signed command path. `deleted_at` and `deleted_by` are populated for references 5 and 6; their create/rename/delete audit history remains. Final production state: 4 active original threads, 2 QA tombstones, 13 total events (8 original and 5 QA), 3 attachments and 4 notification rows. Migration version `20261211023747` is present exactly once. No further production cleanup or migration application is required.
 
 ## Execution constraints
 
