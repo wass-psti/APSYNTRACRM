@@ -3,6 +3,10 @@
 -- This fixture runs after the existing signed RPC and thread-management fixtures.
 -- It uses disposable users, sessions and threads only.
 
+-- Previous SQL contract suites leave synthetic discussions in this fixed test workspace.
+-- Clear only the disposable discussion graph so exact queue counts remain isolated.
+truncate table intracom.thread cascade;
+
 -- The disposable PostgreSQL image does not ship pg_cron. This fixture
 -- supplies the scheduler registration surface so the migration must prove that it
 -- installs exactly one active job rather than silently skipping scheduling.
