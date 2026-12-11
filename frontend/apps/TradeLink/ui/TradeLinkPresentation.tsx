@@ -103,7 +103,11 @@ export function renderTradeLinkPresentation(
     if (Object.hasOwn(modules, name)) icon = modules[name];
   } else if (node.matches(".tl-module-chevron")) icon = "chevron-right";
   else if (node.matches(".tl-reference-document-icon")) icon = "quotation";
-  else if (node.matches(".tl-ref-item-handle")) icon = "grip";
+  else if (node.matches(".tl-doc-visibility-icon")) {
+    icon = node.parentElement?.classList.contains("tl-doc-visibility-status--hidden")
+      ? "eye-off"
+      : "eye";
+  } else if (node.matches(".tl-ref-item-handle")) icon = "grip";
   else if (
     node.matches(".tl-reference-portal-links span[aria-hidden]") &&
     parent?.hasAttribute("data-tl-tab")
