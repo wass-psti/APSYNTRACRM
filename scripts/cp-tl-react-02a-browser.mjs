@@ -503,6 +503,9 @@ try {
     workspaceId: "visual-workspace"
   }));
   assert.equal(visualReady, true, "The complete TradeLink visual fixture must mount in React.");
+  await page.locator("#tradelink-react-host").evaluate(host => {
+    host.style.maxWidth = "1120px";
+  });
 
   const visualDesktop = await page.evaluate(() => {
     const root = document.querySelector(".tl-react-app-root");
@@ -516,6 +519,19 @@ try {
     const form = root.querySelector("form[data-tradelink-draft-form]");
     const kpis = root.querySelector(".tl-analytics-kpis");
     const topbar = root.querySelector(".tl-reference-topbar");
+    const totals = root.querySelector("#tl-section-totals");
+    const discountFields = totals.querySelector(".tl-ref-total-discount-fields");
+    const amountMetrics = selector => {
+      const element = totals.querySelector(selector);
+      const bounds = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return {
+        text: element.textContent.trim(),
+        whiteSpace: style.whiteSpace,
+        height: bounds.height,
+        lineHeight: parseFloat(style.lineHeight) || bounds.height
+      };
+    };
     return {
       tabIcons: tabs.length,
       moduleIcons: modules.length,
@@ -527,6 +543,14 @@ try {
       editorColumns: getComputedStyle(form).gridTemplateColumns.trim().split(/\s+/).length,
       analyticsColumns: getComputedStyle(kpis).gridTemplateColumns.trim().split(/\s+/).length,
       topbarRadius: getComputedStyle(topbar).borderRadius,
+      totalsRows: totals.querySelectorAll(".tl-draft-finance-results > div").length,
+      totalsPanelWidth: totals.clientWidth,
+      totalsPanelScrollWidth: totals.scrollWidth,
+      discountColumns: getComputedStyle(discountFields).gridTemplateColumns.trim().split(/\s+/).length,
+      discountWidth: discountFields.clientWidth,
+      discountScrollWidth: discountFields.scrollWidth,
+      vatAmount: amountMetrics('[data-tradelink-draft-amount="vat"]'),
+      grandAmount: amountMetrics('[data-tradelink-draft-amount="total"]'),
       repositoryTable: Boolean(root.querySelector(".tl-document-repository .tl-records-table")),
       activityCard: Boolean(root.querySelector(".tl-activity-card")),
       analyticsCard: Boolean(root.querySelector(".tl-analytics-card")),
@@ -559,26 +583,89 @@ try {
   assert.equal(visualDesktop.rowMenuIcon, 1, JSON.stringify(visualDesktop));
   assert.equal(visualDesktop.rowMenu, true);
   assert.equal(visualDesktop.dialog, true);
+  assert.equal(visualDesktop.totalsRows, 5, JSON.stringify(visualDesktop));
+  assert.ok(visualDesktop.totalsPanelWidth > 0);
+  assert.ok(visualDesktop.totalsPanelScrollWidth <= visualDesktop.totalsPanelWidth + 1,
+    "The totals panel must not overflow its container.");
+  assert.equal(visualDesktop.discountColumns, 3, JSON.stringify(visualDesktop));
+  assert.ok(visualDesktop.discountScrollWidth <= visualDesktop.discountWidth + 1,
+    "Discount controls must fit on one desktop row.");
+  assert.equal(visualDesktop.vatAmount.text, "9,360.00");
+  assert.equal(visualDesktop.vatAmount.whiteSpace, "nowrap");
+  assert.ok(visualDesktop.vatAmount.height <= visualDesktop.vatAmount.lineHeight + 1,
+    "VAT must remain on a single line.");
+  assert.equal(visualDesktop.grandAmount.text, "87,360.00");
+  assert.equal(visualDesktop.grandAmount.whiteSpace, "nowrap");
+  assert.ok(visualDesktop.grandAmount.height <= visualDesktop.grandAmount.lineHeight + 1,
+    "The grand total must remain on a single line.");
+
+  const fallbackTotals = await page.evaluate(() => {
+    const host = document.createElement("div");
+    host.className = "aps-tradelink-app";
+    host.innerHTML = window.__tlTotalsMarkup();
+    document.body.append(host);
+    const panel = host.querySelector("#tl-section-totals");
+    const fields = panel.querySelector(".tl-ref-total-discount-fields");
+    const vat = panel.querySelector('[data-tradelink-draft-amount="vat"]');
+    const result = {
+      rows: panel.querySelectorAll(".tl-draft-finance-results > div").length,
+      columns: getComputedStyle(fields).gridTemplateColumns.trim().split(/\s+/).length,
+      scrollWidth: panel.scrollWidth,
+      clientWidth: panel.clientWidth,
+      vatWhiteSpace: getComputedStyle(vat).whiteSpace,
+      vatText: vat.textContent.trim()
+    };
+    host.remove();
+    return result;
+  });
+  assert.equal(fallbackTotals.rows, 5, JSON.stringify(fallbackTotals));
+  assert.equal(fallbackTotals.columns, 3, JSON.stringify(fallbackTotals));
+  assert.ok(fallbackTotals.scrollWidth <= fallbackTotals.clientWidth + 1,
+    "Legacy fallback totals must not overflow.");
+  assert.equal(fallbackTotals.vatWhiteSpace, "nowrap");
+  assert.equal(fallbackTotals.vatText, "9,360.00");
+
+  await page.locator("#tradelink-react-host").evaluate(host => {
+    host.style.removeProperty("max-width");
+  });
 
   const themeAppearance = await page.evaluate(() => {
     const panel = document.querySelector(".tl-reference-topbar");
+    const totals = document.querySelector("#tl-section-totals");
     document.documentElement.dataset.apsMondayTheme = "dark";
     const darkBackground = getComputedStyle(panel).backgroundColor;
+    const totalsDarkBackground = getComputedStyle(totals).backgroundColor;
     document.documentElement.dataset.apsMondayTheme = "light";
     const lightBackground = getComputedStyle(panel).backgroundColor;
-    return { darkBackground, lightBackground };
+    const totalsLightBackground = getComputedStyle(totals).backgroundColor;
+    return { darkBackground, lightBackground, totalsDarkBackground, totalsLightBackground };
   });
   assert.notEqual(themeAppearance.darkBackground, themeAppearance.lightBackground,
     "TradeLink panels must visibly change between light and dark themes.");
+  assert.notEqual(themeAppearance.totalsDarkBackground, themeAppearance.totalsLightBackground,
+    "The totals panel must retain readable light and dark theme surfaces.");
 
   await page.setViewportSize({ width: 390, height: 844 });
   const visualMobile = await page.evaluate(() => {
     const root = document.querySelector(".tl-react-app-root");
     const columns = selector => getComputedStyle(root.querySelector(selector))
       .gridTemplateColumns.trim().split(/\s+/).length;
+    const totals = root.querySelector("#tl-section-totals");
+    const discountFields = totals.querySelector(".tl-ref-total-discount-fields");
+    const vatAmount = totals.querySelector('[data-tradelink-draft-amount="vat"]');
+    const vatBounds = vatAmount.getBoundingClientRect();
+    const vatStyle = getComputedStyle(vatAmount);
     return {
       viewportWidth: window.innerWidth,
       documentWidth: document.documentElement.scrollWidth,
+      totalsPanelWidth: totals.clientWidth,
+      totalsPanelScrollWidth: totals.scrollWidth,
+      discountColumns: getComputedStyle(discountFields).gridTemplateColumns.trim().split(/\s+/).length,
+      discountWidth: discountFields.clientWidth,
+      discountScrollWidth: discountFields.scrollWidth,
+      vatWhiteSpace: vatStyle.whiteSpace,
+      vatHeight: vatBounds.height,
+      vatLineHeight: parseFloat(vatStyle.lineHeight) || vatBounds.height,
       moduleColumns: columns(".tl-app-nav-links"),
       editorColumns: columns("form[data-tradelink-draft-form]"),
       analyticsColumns: columns(".tl-analytics-kpis"),
@@ -593,6 +680,41 @@ try {
   assert.equal(visualMobile.manualStepsColumns, 1, JSON.stringify(visualMobile));
   assert.ok(visualMobile.documentWidth <= visualMobile.viewportWidth,
     "The complete TradeLink visual system must not introduce mobile page overflow.");
+  assert.ok(visualMobile.totalsPanelScrollWidth <= visualMobile.totalsPanelWidth + 1,
+    "Mobile totals must not overflow their panel.");
+  assert.equal(visualMobile.discountColumns, 2, JSON.stringify(visualMobile));
+  assert.ok(visualMobile.discountScrollWidth <= visualMobile.discountWidth + 1,
+    "Mobile discount controls must fit their row.");
+  assert.equal(visualMobile.vatWhiteSpace, "nowrap");
+  assert.ok(visualMobile.vatHeight <= visualMobile.vatLineHeight + 1,
+    "Mobile VAT amounts must remain on one line.");
+
+  await page.setViewportSize({ width: 320, height: 844 });
+  const compactTotals = await page.evaluate(() => {
+    const panel = document.querySelector("#tl-section-totals");
+    const fields = panel.querySelector(".tl-ref-total-discount-fields");
+    const vat = panel.querySelector('[data-tradelink-draft-amount="vat"]');
+    const bounds = vat.getBoundingClientRect();
+    const style = getComputedStyle(vat);
+    return {
+      viewportWidth: window.innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      panelWidth: panel.clientWidth,
+      panelScrollWidth: panel.scrollWidth,
+      discountColumns: getComputedStyle(fields).gridTemplateColumns.trim().split(/\s+/).length,
+      vatWhiteSpace: style.whiteSpace,
+      vatHeight: bounds.height,
+      vatLineHeight: parseFloat(style.lineHeight) || bounds.height
+    };
+  });
+  assert.ok(compactTotals.documentWidth <= compactTotals.viewportWidth,
+    "320px totals layout must not create horizontal page overflow.");
+  assert.ok(compactTotals.panelScrollWidth <= compactTotals.panelWidth + 1,
+    "320px totals panel must not overflow.");
+  assert.equal(compactTotals.discountColumns, 1, JSON.stringify(compactTotals));
+  assert.equal(compactTotals.vatWhiteSpace, "nowrap");
+  assert.ok(compactTotals.vatHeight <= compactTotals.vatLineHeight + 1,
+    "320px VAT amount must remain on one line.");
 
   assert.deepEqual(errors, [], "React browser acceptance must not emit runtime errors.");
   console.log(JSON.stringify({
@@ -613,8 +735,10 @@ try {
     lineIdentityDetails: lineIdentity,
     delegatedEvents,
     visualDesktop,
+    fallbackTotals,
     themeAppearance,
-    visualMobile
+    visualMobile,
+    compactTotals
   }));
 } finally {
   await browser?.close();
