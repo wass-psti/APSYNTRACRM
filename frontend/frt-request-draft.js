@@ -239,7 +239,14 @@ export function mountFRTRequestDraft(view, {store, companies = [], wizard = null
   };
   const persist = () => {
     if (disposed) return false;
-    const saved = store.save(formDraft(form, wizard?.getStep?.() || 1));
+    const draft = formDraft(form, wizard?.getStep?.() || 1);
+    if (!projectDraft(draft)) {
+      setStatus(!companyCode.test(draft.companyCode)
+        ? 'Choose a company before saving this local draft.'
+        : 'This local draft is incomplete. Add an expense row before saving.');
+      return false;
+    }
+    const saved = store.save(draft);
     setStatus(saved
       ? 'Draft saved locally. It expires 24 hours after the latest change.'
       : 'Local draft storage is unavailable in this browser.');

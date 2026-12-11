@@ -5,6 +5,11 @@ on:
       - "index.html"
       - "frontend/app.js"
       - "frontend/fund-tracker-*.js"
+      - "frontend/frt-finance-ui.js"
+      - "frontend/apps/FundTracker/**"
+      - "frontend/tests/fund-tracker-*.test.mjs"
+      - "scripts/cp-crm-fe-mod-03a-worker-browser.mjs"
+      - "scripts/build-fund-tracker-react-host.mjs"
       - "frontend/fund-tracker-application.css"
       - "frontend/apsyntra-styles.bundle.css"
       - "frontend/sidebar-visuals.js"
@@ -53,3 +58,20 @@ jobs:
         run: node scripts/fund-tracker-native-browser-acceptance.mjs
       - name: Build GitHub Pages production assets
         run: npm run build
+      - name: Qualify Fund Tracker React and native parity against packaged Worker assets
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run build:cloudflare:production
+          npx --yes wrangler@4.166.0 dev --config wrangler.jsonc --local --ip 127.0.0.1 --port 8791 > /tmp/frt-worker.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/frt-worker.log' EXIT
+          base=http://127.0.0.1:8791
+          for attempt in $(seq 1 45); do
+            if curl -fsS "$base/APSYNTRACRM/" -o /tmp/frt-index; then break; fi
+            sleep 2
+          done
+          curl -fsS "$base/APSYNTRACRM/" -o /tmp/frt-index
+          node scripts/cp-crm-fe-mod-03a-worker-browser.mjs "$base"

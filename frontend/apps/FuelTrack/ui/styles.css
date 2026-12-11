@@ -32,6 +32,8 @@
 .ft3-react-host>[data-fueltrack-react-root]{min-width:0}
 #fueltrack-react-host .ft3-app{width:100%;border-radius:20px;box-shadow:0 16px 40px #142c3a14}
 #fueltrack-react-host .ft3-app-tabs{overscroll-behavior-x:contain}
+/* A single shrinkable track keeps Analytics inside the constrained CRM shell. */
+#fueltrack-react-host .ft3-analytics-v2{grid-template-columns:minmax(0,1fr)}
 #fueltrack-react-host .ft3-app-tab{transition:color 150ms ease,background-color 150ms ease,border-color 150ms ease}
 #app .ft3-requests:not(.ft3-signed-rich) .ft3-request-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:1000px){#app .ft3-requests:not(.ft3-signed-rich) .ft3-request-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -71,6 +71,8 @@ assert.match(stylesheet, /tl-draft-list-filters/);
 assert.match(stylesheet, /tl-activity-card/);
 assert.match(stylesheet, /tl-analytics-kpis/);
 assert.match(stylesheet, /tl-manual-search-control/);
+assert.match(stylesheet, /tl-reference-totals/);
+assert.match(stylesheet, /tl-ref-total-grand/);
 assert.match(stylesheet, /--tl-ui-primary/);
 assert.match(bundle, /tradelink-document-preview-close/);
 

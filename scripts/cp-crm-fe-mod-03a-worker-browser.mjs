@@ -40,6 +40,8 @@ try{
     let rpcCalls=0;
     const api={rpc:async()=>{rpcCalls++;throw Error('Presentation must not call RPC');}};
     if(!await adapter.prepareFundTrackerRegistryReact())throw Error('Bundle unavailable');
+    const stylesheet=document.querySelector('link[data-frt-react-styles="ready"]');
+    if(!stylesheet?.sheet||!stylesheet.href.includes('fund-tracker-react-host.css?v='))throw Error('Versioned Fund Tracker stylesheet unavailable');
     const clean=text=>String(text??'').replace(/\s+/g,' ').trim();
     const actionSignature=element=>[...element.querySelectorAll('button')].map(b=>[clean(b.textContent),b.disabled,b.type,
      b.getAttribute('data-action'),b.getAttribute('data-request-id'),b.getAttribute('data-frt-section'),
@@ -83,6 +85,11 @@ try{
       const ids=[...host.querySelectorAll('[id]')].map(e=>e.id);
       if(ids.length!==new Set(ids).size||[...host.querySelectorAll('label[for]')].some(e=>!host.querySelector('#'+e.htmlFor)))throw Error('Invalid input labels');
       if(host.querySelector('img'))throw Error('Unescaped request content');
+      const toolbar=host.querySelector('.frt-ref-toolbar');
+      if(toolbar.querySelectorAll('button[data-slot="button"]').length!==7||toolbar.querySelectorAll('button svg').length!==7)throw Error('Shared toolbar controls unavailable');
+      const form=host.querySelector('.frt-ui-filters'),bounds=form.getBoundingClientRect();
+      const controls=[...form.querySelectorAll('input,select')];
+      if(controls.length!==5||controls.some(control=>{const box=control.getBoundingClientRect();return box.left<bounds.left-1||box.right>bounds.right+1||box.width<=0;}))throw Error('Filter controls overflow the available workspace');
      }
      return {host,bridge,nativeMs,mountMs,overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth)};
     }
@@ -123,6 +130,19 @@ try{
     host.querySelector('form button[type="submit"]').click();
     slot.removeEventListener('click',click);slot.removeEventListener('submit',submit);
     if(events[0]?.[0]!=='frt-finance-page'||events[1]?.[0]!=='frt-finance-detail'||events[2]?.[0]!=='submit'||events[2]?.[1]!=='synthetic')throw Error('Delegated events did not reach native owner');
+    const details={status:'PASS',detail:{voucher:requests[0].voucher,title:requests[0].title,dateNeeded:requests[0].dateNeeded,status:'IN_PROGRESS',liquidationStatus:'NOT_SUBMITTED',financeApproved:true,transferConfirmed:false,closed:false,workflow:[{code:'transfer',label:'General Manager verification',candidate:true}]},presentation:{requestor:'Fixture Requestor',fundSource:'Operating Fund',categories:['Office supplies']},collaboration:{comments:[],audit:{events:[],requests:[],hasMore:false}}};
+    const detailed=render(full,{detailResult:details,selectedRequestId:requests[0].requestId});
+    const panel=slot.querySelector('[data-frt-detail-root]');
+    const nav=panel.querySelector('[data-frt-detail-react]');
+    if(!nav||nav.querySelectorAll('button[data-slot="button"]').length!==4)throw Error('Shared detail navigation missing');
+    const body=panel.querySelector('.frt-reference-detail-body');
+    const panelBox=panel.getBoundingClientRect();
+    if(panelBox.left<0||panelBox.right>innerWidth+1||panelBox.top<0||panelBox.bottom>innerHeight+1||body.scrollWidth>body.clientWidth+2)throw Error('Detail overflow');
+    nav.querySelectorAll('button')[3].click();
+    if(!panel.querySelector('[data-frt-detail-section="discussion"]').contains(document.activeElement))throw Error('Detail section focus not moved');
+    if(!panel.querySelector('[data-frt-detail-comment]')||!panel.querySelector('[data-frt-gm-card]'))throw Error('Native financial detail controls missing');
+    adapter.disposeFundTrackerRegistryReact();
+    if(panel.querySelector('[data-frt-detail-react]'))throw Error('Detail React navigation not disposed');
     const samples=[];
     for(let i=0;i<6;i++){
      const r=render(full);
@@ -144,6 +164,23 @@ try{
     slot.innerHTML=renderFundTrackerNative({result:{status:'BLOCKED',reason:'SIGNED_SESSION_EXPIRED'},onRegistryModel:()=>{blockedBridge=true;}});
     if(blockedBridge||slot.querySelector('[data-frt-react-host]'))throw Error('Blocked view mounted');
     if(rpcCalls)throw Error('Unexpected RPC calls');
+    const wizard=await import('./frontend/frt-request-wizard.js');
+    const modal=document.createElement('div');modal.className='modal-backdrop';
+    modal.innerHTML='<section class="modal"><div class="modal-head"><h2>New Fund Request</h2><button type="button" class="modal-close" aria-label="Close">Close</button></div><form id="modal-form">'+wizard.renderFRTRequestWizard({companies,requestDate:'2026-12-11'})+'<div class="modal-actions"><button type="button" data-dismiss>Cancel</button><button type="submit">Submit Fund Request</button></div></form></section>';
+    document.body.append(modal);
+    const controller=wizard.enhanceFRTRequestWizard(modal);
+    const originalForm=modal.querySelector('form');
+    const originalCompany=originalForm.elements.companyCode;
+    for(let i=0;i<80&&!modal.querySelector('[data-frt-wizard-react]');i++)await new Promise(resolve=>setTimeout(resolve,25));
+    if(!modal.querySelector('[data-frt-wizard-react]'))throw Error('Wizard React stepper unavailable');
+    if(!wizard.restoreFRTWizardDraft(modal,{companyCode:'WASS',requestDate:'2026-12-11',dateNeeded:'2026-12-20',fundSource:'CASH ON HAND',department:'Engineering',description:'Synthetic',items:[{category:'Freight In',amount:'120.50'},{category:'Fuel',amount:'85.25'}]},{companies}))throw Error('Draft restore failed');
+    if(modal.querySelector('[data-frt-wizard-total]').textContent!=='₱205.75')throw Error('Draft exact total changed');
+    controller.setStep(2);controller.setStep(3);
+    if(modal.querySelector('[aria-current="step"]').dataset.frtStepIndicator!=='3'||modal.querySelector('form')!==originalForm||originalForm.elements.companyCode!==originalCompany)throw Error('Wizard presentation replaced native controls');
+    const box=modal.querySelector('.modal').getBoundingClientRect();
+    if(box.left<0||box.right>innerWidth+1||box.top<0||box.bottom>innerHeight+1)throw Error('Wizard exceeds viewport');
+    modal.remove();
+    await new Promise(resolve=>setTimeout(resolve,0));
     return {presentation,roleFixtures,filterFixtures:cases.length+2,medianMountMs:median};
    },{companies,requests,summary,aging,userId,workspaceId,theme});
    assert.deepEqual(errors,[],width+' '+theme+' browser errors');

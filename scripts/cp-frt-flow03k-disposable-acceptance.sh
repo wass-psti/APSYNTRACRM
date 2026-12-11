@@ -54,3 +54,12 @@ SQL
 psql_in -q < supabase/migrations/20261119090447_cp_frt_flow03l_payee_correction_activation.sql
 psql_in -1 < sql/tests/cp-frt-flow03k-disposable.sql
 echo "CP-FRT-FLOW-03K disposable PostgreSQL 17 payee CAS acceptance PASS."
+
+# Reuse the existing isolated PostgreSQL fixture; never activate candidate SQL in production.
+psql_in -q <<'SQL'
+ALTER TABLE public.frt_requests ADD COLUMN request_date date NOT NULL DEFAULT CURRENT_DATE;
+ALTER TABLE public.frt_requests ADD COLUMN filing_status text NOT NULL DEFAULT 'NOT_FILED';
+SQL
+psql_in -q < supabase/migration-candidates/cp-frt-reference-02j-edit-request.sql
+psql_in -1 < sql/tests/cp-frt-reference-02j-edit-disposable.sql
+echo "CP-FRT-REFERENCE-02J atomic edit disposable acceptance PASS."

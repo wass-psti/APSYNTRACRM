@@ -14,6 +14,8 @@ test('eight reference menu actions retain order, supported contracts and role ga
  assert.equal(a.menu[4].action,'frt-ui-dialog');
  assert.equal(a.menu[4].section,'repeat');
  assert.equal(a.menu[4].disabled,false);
+ assert.equal(a.menu[5].action,'frt-ui-dialog');
+ assert.equal(a.menu[5].section,'edit');
  for(const i of [1,2,7]){assert.equal(a.menu[i].disabled,true);assert.equal(a.menu[i].action,'');}
  const viewer=frtReferenceActions(row,'REQUESTOR');
  assert.equal(viewer.menu[5].disabled,true);

@@ -83,7 +83,7 @@ export function frtReferenceActions(row,role,detailBusy=false){
    item('Download All Attachments','download',knownCount&&row.attachmentCount>0?'frt-ui-dialog':'',{tone:'green',section:knownCount&&row.attachmentCount>0?'attachment-download-all':undefined,disabled:!hasId||!knownCount||row.attachmentCount===0,title:'Download registered attachments as ZIP'}),
    item('Editable Disbursement Voucher','download','frt-voucher-open',{disabled:!hasId}),
    item('Repeat This Request','refresh-cw','frt-ui-dialog',{section:'repeat',disabled:!hasId||detailBusy,title:'Review a new request prefilled from this voucher'}),
-   item('Edit Request','square-pen','frt-finance-detail',{disabled:!editable||detailBusy,title:'Open existing request correction controls'}),
+   item('Edit Request','square-pen','frt-ui-dialog',{section:'edit',disabled:!editable||detailBusy,title:'Edit the selected request in the request wizard'}),
    item('Archive Request','archive','frt-archive-review',{tone:'orange',disabled:!hasId||role!=='GENERAL_MANAGER'||detailBusy,title:'Review archive eligibility and confirm'}),
    item('Delete Request','trash-2','',{tone:'red',disabled:true,title:'Financial records cannot be deleted using an unverified contract'})
   ]

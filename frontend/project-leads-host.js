@@ -55,4 +55,4 @@ export function createProjectLeadsHostSync({enabled=PROJECT_LEADS_ENABLED,lifecy
   return request.ready;
  };
 }
-export const syncProjectLeads=createProjectLeadsHostSync({nativeTenderDocumentsEnabled:true});
+export const syncProjectLeads=createProjectLeadsHostSync({nativeTenderDocumentsEnabled:true,nativeLeadDocumentsEnabled:true,nativeProcurementEnabled:true});

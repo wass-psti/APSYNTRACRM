@@ -13,11 +13,54 @@
   </div>
   <script type="module">
     import { createTradeLinkReactSync } from "../../tradelink-react-host.js";
-    import { renderTradeLinkDraftLineItem } from "../../tradelink-draft-workspace.js";
+    import { initialTradeLinkDraftView, renderTradeLinkDraftLineItem, renderTradeLinkDraftWorkspace } from "../../tradelink-draft-workspace.js";
+    import { TRADELINK_BOARD_ID } from "../../tradelink-board-items.js";
     import { renderTradeLinkUserManual } from "../../tradelink-application.js";
 
     const container = document.querySelector("#tradelink-react-host");
     const sync = createTradeLinkReactSync();
+    const totalsWorkspaceId = "11111111-1111-4111-8111-111111111111";
+    const totalsDetail = {
+      board: {
+        id: TRADELINK_BOARD_ID,
+        workspace_id: totalsWorkspaceId,
+        name: "TradeLink",
+        status: "active",
+        description: "[APSYNTRA:MODULE:tradelink:v1]"
+      }
+    };
+
+    function totalsMarkup() {
+      const view = {
+        ...initialTradeLinkDraftView("quotation"),
+        lineDrafts: [{
+          id: "line-test-totals",
+          kind: "item",
+          description: "Test item",
+          quantity: "1",
+          unitPrice: "78000"
+        }],
+        formValues: {
+          documentType: "quotation",
+          currency: "PHP",
+          vatType: "12",
+          discountType: "percentage",
+          discountValue: "",
+          lineQuantity: "1",
+          lineUnitPrice: "78000"
+        }
+      };
+      const html = renderTradeLinkDraftWorkspace({
+        detail: totalsDetail,
+        workspaceId: totalsWorkspaceId,
+        view,
+        canManage: true
+      });
+      const parsed = new DOMParser().parseFromString(html, "text/html");
+      const section = parsed.querySelector("#tl-section-totals");
+      if (!section) throw new Error("The production TradeLink totals section did not render.");
+      return section.outerHTML;
+    }
 
     function markup({
       documentType = "quotation",
@@ -90,10 +133,7 @@
                     ${lineItemMarkup}
                   </div>
                 </fieldset>
-                <section id="tl-section-totals" class="tl-draft-finance tl-reference-totals">
-                  <h4>Document Totals</h4>
-                  <output data-tradelink-draft-amount="total">100.00</output>
-                </section>
+                ${totalsMarkup()}
                 <section id="tl-section-notes" class="tl-reference-form-section tl-reference-terms">
                   <h4>Additional Notes</h4>
                   <textarea name="remarks">${remarks}</textarea>
@@ -232,7 +272,7 @@
                     '<button data-action="tradelink-draft-remove-line" aria-label="Remove item">♲</button>' +
                   '</div><input type="hidden" name="lineId" value="line-1"></div></div>' +
               '</fieldset>' +
-              '<section id="tl-section-totals" class="tl-draft-finance tl-reference-totals"><h4>Document Totals</h4><output>100.00 PHP</output></section>' +
+              totalsMarkup() +
               '<section id="tl-section-notes" class="tl-reference-form-section"><h4>Additional Notes</h4><textarea>Notes</textarea></section>' +
               '<details id="tl-section-terms" class="tl-reference-official-terms"><summary>Terms &amp; Conditions</summary><textarea>Terms</textarea></details>' +
               '<section id="tl-section-approval" class="tl-reference-approval"><h4>Verification and Approval</h4>' +
@@ -262,6 +302,7 @@
 
     window.__tlSync = sync;
     window.__tlBuildMarkup = markup;
+    window.__tlTotalsMarkup = totalsMarkup;
     window.__tlUnsafe = false;
     window.__tlActionCount = 0;
     window.__tlDelegatedEvents = {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadFRTArchive,restoreFRTRequest} from '../frt-archive.js';
-import {renderFRTArchive} from '../frt-archive-ui.js';
+import {renderFRTArchive,bindFRTArchiveRestore} from '../frt-archive-ui.js';
 import {frtActionSpec} from '../frt-board-domain-actions.js';
 import {renderFRTFinanceReadOnly} from '../frt-finance-ui.js';
 
@@ -79,4 +79,27 @@ test('archive action is reachable through the existing signed request detail wor
  assert.match(html,/data-frt-action="archive"/);
  assert.match(html,/Review Archive request/);
  assert.doesNotMatch(html,/Review Archive Action/);
+});
+
+
+test('archive modal delegates only its enabled restore button to the existing action',()=>{
+ const view=new EventTarget(),calls=[];
+ view.querySelector=selector=>selector==='.frt-archive-panel'?{}:null;
+ const button={dataset:{requestId:request},disabled:false};
+ const outside={dataset:{requestId:request},disabled:false};
+ view.contains=element=>element===button;
+ bindFRTArchiveRestore(view,element=>calls.push(element));
+ const click=element=>{
+  const event=new Event('click',{cancelable:true});
+  Object.defineProperty(event,'target',{value:{closest:selector=>
+   selector==='.frt-archive-panel [data-action="frt-archive-restore"]'?element:null}});
+  view.dispatchEvent(event);
+  return event.defaultPrevented;
+ };
+ assert.equal(click(null),false);
+ assert.equal(click(outside),false);
+ button.disabled=true;assert.equal(click(button),false);
+ button.disabled=false;button.dataset.requestId='';assert.equal(click(button),false);
+ button.dataset.requestId=request;assert.equal(click(button),true);
+ assert.deepEqual(calls,[button]);
 });

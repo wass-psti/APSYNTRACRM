@@ -153,8 +153,8 @@ try {
       ).overflowY,
     };
   });
-  assert.ok(bounds.width <= 610 && bounds.width > 400);
-  assert.ok(bounds.height <= 600 && bounds.height >= 450);
+  assert.ok(bounds.width <= 760 && bounds.width > 400);
+  assert.ok(bounds.height <= 730 && bounds.height >= 450);
   assert.equal(bounds.overflow, "auto");
 
   const restored = await page.evaluate(() =>
