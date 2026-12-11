@@ -1,5 +1,6 @@
 /** Semantic CRM-native Fund Tracker renderer; all mutable state stays in the host controller. */
 import { renderFRTFinanceReadOnly } from "./frt-finance-ui.js";
+import { lucideMarkup } from "./lucide-icons.js";
 
 const escape = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (character) =>
@@ -47,7 +48,7 @@ export function renderFundTrackerNative({
     '<div class="frt-application-shell">' +
     '<header class="frt-app-header">' +
     '<div class="frt-app-brand">' +
-    '<span class="frt-app-mark" aria-hidden="true">₱</span>' +
+    '<span class="frt-app-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">' + lucideMarkup("wallet") + '</svg></span>' +
     '<div><span class="frt-app-eyebrow">APSYNTRA CRM · FINANCIAL OPERATIONS</span>' +
     '<h1>Fund Tracker <span>Fund Release Management</span></h1>' +
     '<p>Fund requests, approvals, disbursement vouchers and liquidation.</p></div>' +

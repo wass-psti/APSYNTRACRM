@@ -1,3 +1,4 @@
+import './styles.css';
 import {createElement} from 'react';
 import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';

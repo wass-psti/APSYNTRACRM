@@ -1,4 +1,6 @@
 import {createElement as h} from 'react';
+import {Button} from '../../../../react/ui/Button.tsx';
+import {AppIcon} from '../../../../react/ui/AppIcon.tsx';
 import {statusTone,friendlyStatus,frtReferenceActions} from '../../registry-model.js';
 import {lucideNodes} from '../../../../lucide-icons.js';
 
@@ -12,19 +14,19 @@ const actionIcon=(name,ellipsis=false)=>h('svg',{
 
 function RegistryFilters({model,searchQuery}){
  const {filter,filingFilter,from,to,allowedGroups,uniqueStatusOptions}=model;
- return h('form',{className:'frt-ref-filters','data-frt-search-form':''},
-  h('label',{htmlFor:'frt-request-search'},'Search'),
-  h('input',{id:'frt-request-search',name:'search',type:'search',maxLength:120,defaultValue:searchQuery,placeholder:'Request or voucher'}),
-  h('label',{htmlFor:'frt-status-filter'},'Status'),
-  h('select',{id:'frt-status-filter',name:'status','aria-label':'Filter FRT requests by status',defaultValue:filter},
-   uniqueStatusOptions.map(([value,label])=>h('option',{key:value,value},label==='all'||allowedGroups.includes(value)?label:friendlyStatus(label)))),
-  h('label',{htmlFor:'frt-filing-filter'},'Filing'),
-  h('select',{id:'frt-filing-filter',name:'filing',defaultValue:filingFilter},
-   [['all','All filing states'],['FILED','Filed'],['NOT_FILED','Not Filed']].map(([value,label])=>h('option',{key:value,value},label))),
-  h('label',{htmlFor:'frt-date-from'},'Needed from'),h('input',{id:'frt-date-from',name:'from',type:'date',defaultValue:from}),
-  h('label',{htmlFor:'frt-date-to'},'Needed to'),h('input',{id:'frt-date-to',name:'to',type:'date',defaultValue:to}),
-  button('Apply filters',{className:'frt-ref-action is-primary',type:'submit'}),
-  button('Clear',{className:'frt-ref-action','data-action':'frt-finance-filter-reset'}),
+ const field=(id,label,control)=>h('div',{className:'frt-ui-field',key:id},h('label',{htmlFor:id},label),control);
+ const options=entries=>entries.map(([value,label])=>h('option',{key:value,value},label));
+ return h('form',{className:'frt-ref-filters frt-ui-filters','data-frt-search-form':''},
+  field('frt-request-search','Search',h('input',{id:'frt-request-search',name:'search',type:'search',maxLength:120,defaultValue:searchQuery,placeholder:'Request or voucher'})),
+  field('frt-status-filter','Status',h('select',{id:'frt-status-filter',name:'status','aria-label':'Filter FRT requests by status',defaultValue:filter},
+   options(uniqueStatusOptions.map(([value,label])=>[value,label==='all'||allowedGroups.includes(value)?label:friendlyStatus(label)])))),
+  field('frt-filing-filter','Filing',h('select',{id:'frt-filing-filter',name:'filing',defaultValue:filingFilter},
+   options([['all','All filing states'],['FILED','Filed'],['NOT_FILED','Not Filed']]))),
+  field('frt-date-from','Needed from',h('input',{id:'frt-date-from',name:'from',type:'date',defaultValue:from})),
+  field('frt-date-to','Needed to',h('input',{id:'frt-date-to',name:'to',type:'date',defaultValue:to})),
+  h('div',{className:'frt-ui-filter-actions'},
+   h(Button,{className:'frt-ref-action is-primary',type:'submit',size:'sm'},h(AppIcon,{name:'filter',size:16}),'Apply filters'),
+   h(Button,{className:'frt-ref-action',type:'button',variant:'outline',size:'sm','data-action':'frt-finance-filter-reset'},'Clear')),
   h('span',null,'Only the existing signed request projection is searchable. Amounts and requester identities remain outside this projection.'));
 }
 
@@ -71,8 +73,8 @@ export function FundTrackerRegistry({result,model,searchQuery,detailBusy}){
   registerAvailable&&result.register.limitedCompanies.length?h('p',{className:'frt-lifecycle-note',role:'status'},
    'Reached the '+count(result.register.visibleLimitPerCompany)+'-request retrieval limit for '+result.register.limitedCompanies.join(', ')+'. Additional requests may exist; refine the search.'):null,
   h(RegistryFilters,{model,searchQuery}),
-  h('div',{className:'frt-ref-table-scroll'},h('table',{className:'frt-ref-table','data-frt-react-table':''},
-   h('thead',null,h('tr',null,columns.map(column=>h('th',{key:column},column)))),
+  h('div',{className:'frt-ref-table-scroll',role:'region',tabIndex:0,'aria-label':'Fund requests table'},h('table',{className:'frt-ref-table','data-frt-react-table':''},
+   h('thead',null,h('tr',null,columns.map(column=>h('th',{key:column,scope:'col'},column)))),
    h('tbody',null,shown.length?shown.map(row=>h(RegistryRow,{key:(row.companyCode||result.companyCode)+':'+row.requestId,row,result,model,detailBusy})):
     h('tr',null,h('td',{colSpan:columns.length,className:'frt-ref-empty'},empty))))),
   h('footer',{className:'frt-ref-table-footer'},

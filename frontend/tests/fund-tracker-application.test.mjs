@@ -1,4 +1,6 @@
 import test from "node:test";
+import { createHash } from "node:crypto";
+import { fundTrackerAssets, verifyFundTrackerHosted } from "../../scripts/inventory-release-evidence.mjs";
 import {workspaceApplicationsForNavigation} from '../workspace-application-routing.js';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from '../workspace-identity.js';
 import assert from "node:assert/strict";
@@ -211,4 +213,37 @@ test("Fund Tracker application styles are scoped and registered in the generated
   assert.ok(pagesSmoke.includes("frontend/fund-tracker-ui.js"));
   assert.ok(pagesSmoke.includes("frontend/fund-tracker-application.css"));
   assert.ok(sidebarIcons.includes("finance:"));
+});
+
+
+test("Fund Tracker hosted release must match all seven exact public asset fingerprints", async () => {
+  const paths = [
+    "frontend/fund-tracker-react-host.js",
+    "frontend/fund-tracker-ui.js",
+    "frontend/frt-finance-ui.js",
+    "frontend/fund-tracker-application.css",
+    "frontend/apsyntra-styles.bundle.css",
+    "frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.js",
+    "frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.css"
+].map(path => "APSYNTRACRM/" + path);
+  const manifest = {
+    files: paths.map(path => ({
+      path,
+      bytes: Buffer.byteLength(path),
+      sha256: createHash("sha256").update(path).digest("hex"),
+    })),
+  };
+  const request = async url => new Response(decodeURIComponent(url.pathname.slice(1)));
+  assert.deepEqual(fundTrackerAssets(manifest).map(file => file.path), paths);
+  assert.equal(await verifyFundTrackerHosted(manifest, "https://example.invalid", request), 7);
+  for (const missing of paths) {
+    await assert.rejects(verifyFundTrackerHosted({ files: manifest.files.filter(file => file.path !== missing) }, "https://example.invalid", request), /Missing Fund Tracker release asset/);
+  }
+  for (const changed of paths) {
+    await assert.rejects(verifyFundTrackerHosted(manifest, "https://example.invalid", async url => {
+      const path = decodeURIComponent(url.pathname.slice(1));
+      return new Response(path === changed ? "X" + path.slice(1) : path);
+    }), /Hosted SHA-256 mismatch/);
+  }
+  await assert.rejects(verifyFundTrackerHosted(manifest, "https://example.invalid", async () => new Response("", { status: 404 })), /Hosted response/);
 });

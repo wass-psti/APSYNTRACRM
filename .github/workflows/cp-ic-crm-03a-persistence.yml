@@ -6,6 +6,10 @@ on:
     branches: [main, cp-intracom-thread-mgmt-01a-20261211, cp-intracom-native-01b4-migration-compatibility-20261209, cp-intracom-native-01b-mainline-20261208, cp-intracom-native-01a1-ordinary-posting-activation-20261208, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc, cp-intracom-ui-01-react-foundation, cp-intracom-ui-01b-production-react-bundle, cp-intracom-ui-05a-react-native-20261208, cp-intracom-ui-05a-m9-m10-persistence-recovery-20261208, cp-intracom-ui-05a-m11-responsive-20261208, cp-intracom-06a1-follow-read-notifications-20261209, cp-intracom-06a1-mainline-reconciled-20261209, cp-intracom-06a2-notification-inbox-mainline-20261210-v2, cp-intracom-06a2-native-notification-inbox-20261210, cp-intracom-06a3-live-realtime-certification]
     paths:
       - 'supabase/migration-source-manifest.json'
+      - 'docs/CP-INTRACOM-07A.1.md'
+      - 'scripts/sql/intracom-toolbox-briefing-test.sql'
+      - 'supabase/migration-candidates/intracom-toolbox-briefing.sql'
+      - 'supabase/migrations/20261211101500_cp_intracom_07a1_toolbox_briefing.sql'
       - 'supabase/migrations/20261210150000_cp_intracom_attachments_01a.sql'
       - 'supabase/migrations/20261211023747_cp_intracom_thread_mgmt_01a.sql'
       - 'supabase/migrations/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql'
@@ -61,6 +65,10 @@ on:
     branches: [main]
     paths:
       - 'supabase/migrations/20261211023747_cp_intracom_thread_mgmt_01a.sql'
+      - 'docs/CP-INTRACOM-07A.1.md'
+      - 'scripts/sql/intracom-toolbox-briefing-test.sql'
+      - 'supabase/migration-candidates/intracom-toolbox-briefing.sql'
+      - 'supabase/migrations/20261211101500_cp_intracom_07a1_toolbox_briefing.sql'
       - 'scripts/intracom-native-realtime.sh'
       - 'docs/CP-INTRACOM-THREAD-MGMT-01A.2.md'
       - 'supabase/migration-source-manifest.json'
@@ -86,6 +94,7 @@ on:
       - 'scripts/sql/intracom-realtime-live-bootstrap.sql'
       - 'docs/CP-INTRACOM-06A.3.md'
       - 'frontend/apps/Intracom/**'
+      - 'scripts/build-intracom-react-host.mjs'
       - 'frontend/tests/fixtures/intracom-react-foundation.html'
       - 'frontend/tests/fixtures/intracom-react-foundation.js'
       - 'frontend/tests/intracom-*.test.mjs'
@@ -135,6 +144,8 @@ jobs:
         run: bash scripts/intracom-core-concurrency.sh
       - name: Verify reconciled department identities and unchanged grant boundaries
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-directory-reconciliation-test.sql
+      - name: Verify Daily Toolbox snapshots, HR scope, scheduling and retry behaviour
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-toolbox-briefing-test.sql
   gotrue-browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -146,14 +157,14 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Normalize and export Prettier-formatted attachment sources
         run: |
-          npx prettier --write frontend/apps/Intracom/ui/AttachmentPanel.js frontend/apps/Intracom/ui/NativePortal.js frontend/apps/Intracom/ui/components.js frontend/apps/Intracom/ui/portal.css frontend/tests/fixtures/intracom-react-foundation.js frontend/apps/Intracom/attachments.js frontend/tests/intracom-attachments.test.mjs scripts/intracom-attachments-01a-browser.mjs
-          for file in frontend/apps/Intracom/ui/AttachmentPanel.js frontend/apps/Intracom/ui/NativePortal.js frontend/apps/Intracom/ui/components.js frontend/apps/Intracom/ui/portal.css frontend/tests/fixtures/intracom-react-foundation.js frontend/apps/Intracom/attachments.js frontend/tests/intracom-attachments.test.mjs scripts/intracom-attachments-01a-browser.mjs; do
+          npx prettier --write frontend/apps/Intracom/ui/AttachmentPanel.js frontend/apps/Intracom/ui/NativePortal.js frontend/apps/Intracom/ui/components.js frontend/apps/Intracom/ui/portal.css frontend/apps/Intracom/native-repository.js frontend/tests/fixtures/intracom-react-foundation.js frontend/apps/Intracom/attachments.js frontend/tests/intracom-attachments.test.mjs frontend/tests/intracom-toolbox-briefing.test.mjs scripts/intracom-attachments-01a-browser.mjs scripts/build-intracom-react-host.mjs scripts/intracom-native-gotrue.mjs scripts/cp-intracom-ui-01-browser.mjs
+          for file in frontend/apps/Intracom/ui/AttachmentPanel.js frontend/apps/Intracom/ui/NativePortal.js frontend/apps/Intracom/ui/components.js frontend/apps/Intracom/ui/portal.css frontend/apps/Intracom/native-repository.js frontend/tests/fixtures/intracom-react-foundation.js frontend/apps/Intracom/attachments.js frontend/tests/intracom-attachments.test.mjs frontend/tests/intracom-toolbox-briefing.test.mjs scripts/intracom-attachments-01a-browser.mjs scripts/build-intracom-react-host.mjs scripts/intracom-native-gotrue.mjs scripts/cp-intracom-ui-01-browser.mjs; do
             echo "FORMAT_BEGIN:$file"
             base64 "$file"
             echo "FORMAT_END:$file"
           done
       - name: Verify native repository and durable command recovery unit tests
-        run: node --test frontend/tests/platform-sync.test.mjs frontend/tests/intracom-native-repository.test.mjs frontend/tests/intracom-command-recovery.test.mjs frontend/tests/intracom-attachments.test.mjs frontend/tests/intracom-ui-05a.test.mjs frontend/tests/intracom-react-foundation.test.mjs
+        run: node --test frontend/tests/platform-sync.test.mjs frontend/tests/intracom-native-repository.test.mjs frontend/tests/intracom-command-recovery.test.mjs frontend/tests/intracom-attachments.test.mjs frontend/tests/intracom-ui-05a.test.mjs frontend/tests/intracom-react-foundation.test.mjs frontend/tests/intracom-toolbox-briefing.test.mjs
       - name: Build self-contained production React host
         run: npm run build:intracom-react
       - name: Upload production React host bundle
