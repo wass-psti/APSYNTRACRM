@@ -32,4 +32,4 @@ jobs:
       - name: Check notification adapter syntax
         run: node --check frontend/notification-sources.js
       - name: Test existing signed notification source contracts
-        run: node --test frontend/tests/notification-sources.test.mjs
+        run: node --experimental-strip-types --test frontend/tests/notification-sources.test.mjs

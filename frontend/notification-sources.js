@@ -148,11 +148,13 @@ function mapChatroom(result, workspaceId) {
 
   const items = result.conversations.map((row) => {
     if (!object(row) || !isWorkspaceId(row.id) ||
-        !Number.isSafeInteger(row.lastSequence) || row.lastSequence < 0 ||
         !validDate(row.lastMessageAt) || count(row.unreadCount) < 1) return null;
+    // The existing RPC returns the latest sequence inside its lastMessage object.
+    const lastSequence = row.lastMessage?.sequence ?? row.lastSequence;
+    if (!Number.isSafeInteger(lastSequence) || lastSequence < 1) return null;
     const name = row.displayName || row.title || "Chatroom conversation";
     const unread = count(row.unreadCount);
-    return notification("chatroom", row.id + ":" + row.lastSequence, {
+    return notification("chatroom", row.id + ":" + lastSequence, {
       kind: "unread_messages",
       title: "New messages · " + name,
       message: unread + (unread === 1 ? " unread message" : " unread messages"),
@@ -161,7 +163,7 @@ function mapChatroom(result, workspaceId) {
       isUnread: true,
       metadata: {
         conversationId: row.id,
-        lastSequence: row.lastSequence,
+        lastSequence,
         unreadCount: unread,
       },
     });
@@ -187,7 +189,7 @@ function mapFm1(inbox) {
       title: row.title || row.ticket_number || "FM1 ticket update",
       message: row.message || row.subject || "",
       createdAt: row.created_at,
-      href: "#/fm1/ticket/" + encodeURIComponent(row.ticket_id),
+      href: "#/fm1/ticket/" + encodeURIComponent(row.ticket_id) + "?source=notification",
       isUnread: row.read_at == null,
       metadata: {
         ticketId: row.ticket_id,
@@ -348,11 +350,20 @@ export function createNotificationSources({
           !Number.isSafeInteger(sequence) || sequence < 1) {
         throw new Error("Chatroom read-state reference is invalid.");
       }
-      receipt = await api.rpc("chatroom_mark_read_v1", {
+      const chatroomReceipt = await api.rpc("chatroom_mark_read_v1", {
         p_workspace_id: workspaceId,
         p_conversation_id: conversationId,
         p_sequence: sequence,
       });
+      if (!object(chatroomReceipt) || chatroomReceipt.conversationId !== conversationId) {
+        throw new Error("Chatroom receipt thread mismatch.");
+      }
+      const delivered = count(chatroomReceipt.lastDeliveredSequence);
+      const read = count(chatroomReceipt.lastReadSequence);
+      if (read > delivered || read < sequence) {
+        throw new Error("Invalid Chatroom receipt.");
+      }
+      receipt = read;
     } else if (item.source === "fm1") {
       receipt = await fm1.markNotificationRead(workspaceId, item.sourceId);
     } else if (item.source === "timetracker") {
