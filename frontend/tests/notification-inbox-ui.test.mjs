@@ -70,8 +70,8 @@ test("exposes all five source statuses and reconciles source-owned counts", () =
   assert.ok(html.includes('aria-label="Notification source status"'));
   assert.ok(html.includes('TimeTracker</strong> · Available · 1 returned · 0 unread · 1 need action'));
   assert.ok(html.includes('Order Intake</strong> · Available · 1 returned · 2 unread · 0 need action'));
-  assert.ok(html.includes('IntraCom</strong> · Not available · Not available in this workspace.'));
-  assert.ok(html.includes('Chatroom</strong> · Unavailable · Read unavailable'));
+  assert.ok(html.includes('IntraCom</strong> · Not available · Not available in this workspace. · counts unavailable'));
+  assert.ok(html.includes('Chatroom</strong> · Unavailable · Read unavailable · counts unavailable'));
   assert.ok(html.includes('FM1 Ticketing</strong> · Available · 0 returned · 0 unread · 0 need action'));
   assert.equal((html.match(/data-notification-source-status="success"/g) || []).length, 3);
   assert.ok(html.includes('data-notification-source-status="skipped"'));
