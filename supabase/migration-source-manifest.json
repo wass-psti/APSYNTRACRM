@@ -3320,6 +3320,13 @@
       "sha256": "5ff1e5d1b920391fa26a5a31c4c7d1ea3aca777b5f4cb57a746ea9bd676ab986"
     },
     {
+      "version": "20261211043850",
+      "name": "cp_frt_reference_02l_atomic_edit",
+      "file": "20261211043850_cp_frt_reference_02l_atomic_edit.sql",
+      "bytes": 10538,
+      "sha256": "973b6d646f28315b16821a5d8cf62d7704f6bae039686b8ccab2dfd0bb36bc71"
+    },
+    {
       "version": "20261211101500",
       "name": "cp_intracom_07a1_toolbox_briefing",
       "file": "20261211101500_cp_intracom_07a1_toolbox_briefing.sql",
