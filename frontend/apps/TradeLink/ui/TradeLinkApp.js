@@ -1,5 +1,6 @@
 import { createElement as h, useMemo } from "react";
 import "./styles.css";
+import { renderTradeLinkPresentation } from "./TradeLinkPresentation";
 
 function childArray(children) {
   if (children === null || children === undefined) return [];
@@ -246,6 +247,8 @@ function toReactNode(node, path) {
     }, h(tag, { ...props, key }, ...childArray(children)));
   }
 
+  const presentation = renderTradeLinkPresentation(node, tagName, { ...props, key }, children);
+  if (presentation !== undefined) return presentation;
   return h(tag, { ...props, key }, ...childArray(children));
 }
 
