@@ -1,4 +1,4 @@
-/** Record the exact public asset tree and compare its inventory and Chatroom assets with the hosted release. */
+/** Record the exact public asset tree and compare its inventory, Chatroom and Fund Tracker assets with the hosted release. */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -53,6 +53,27 @@ export function chatroomAssets(manifest) {
   });
 }
 
+export function fundTrackerAssets(manifest) {
+  const paths = [
+    "frontend/fund-tracker-react-host.js",
+    "frontend/fund-tracker-ui.js",
+    "frontend/frt-finance-ui.js",
+    "frontend/fund-tracker-application.css",
+    "frontend/apsyntra-styles.bundle.css",
+    "frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.js",
+    "frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.css"
+].map(path => prefix + path);
+  return paths.map(path => {
+    const file = manifest.files.find(entry => entry.path === path);
+    assert.ok(file, 'Missing Fund Tracker release asset: ' + path);
+    return file;
+  });
+}
+
+export async function verifyFundTrackerHosted(manifest, base, request = fetch) {
+  return verifyAssets(fundTrackerAssets(manifest), base, request);
+}
+
 async function verifyAssets(files, base, request) {
   const origin = new URL(base).origin;
   for (const file of files) {
@@ -96,6 +117,8 @@ async function main() {
     console.log('Hosted inventory parity: ' + count + ' assets match ' + revision);
     const chatroomCount = await verifyChatroomHosted(manifest, second);
     console.log('Hosted Chatroom parity: ' + chatroomCount + ' assets match ' + revision);
+    const fundTrackerCount = await verifyFundTrackerHosted(manifest, second);
+    console.log('Hosted Fund Tracker parity: ' + fundTrackerCount + ' assets match ' + revision);
   } else throw Error('Use record, check or hosted');
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) await main();
