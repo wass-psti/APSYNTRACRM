@@ -277,7 +277,7 @@ The production database currently has no finance-approved requests and no saved 
 
 ## CP-FRT-UI-03C — Complete Fund Tracker Application UI Certification
 
-**Status: IN PROGRESS — M1 signed acceptance passed; M2 implementation, automated qualification and coordinated Worker release passed; M3/M4 fixture-based UI acceptance passed; M5 archive presentation and M6 React/native responsive acceptance passed; final signed post-release acceptance and eligible-record readbacks remain pending. No production financial mutation authorized.**
+**Status: ACCEPTED — CP-FRT-UI-03C.M1–M7.1 complete. Fixture acceptance and signed production empty-state verification passed for voucher/liquidation; no eligible live accounting or liquidation record existed. Production financial mutations: 0.**
 
 ### Technical approach
 
@@ -337,7 +337,7 @@ No genuine production navigation or presentation defect was identified. Existing
 
 ## CP-FRT-UI-03C.M2 — Request Details and Workflow Presentation (2026-12-11)
 
-**Status: IMPLEMENTED — pre-release signed production baseline passed; PR #1473/#1474, automated qualification and coordinated Worker release passed; signed post-release reacceptance pending.**
+**Status: CLOSED — signed post-release production reacceptance passed on 2026-12-11. All four detail sections passed desktop/mobile navigation and focus; all six review dialogs were opened and cancelled; production writes attempted: 0.**
 
 ### Signed production baseline acceptance
 
@@ -375,7 +375,7 @@ No genuine production navigation or presentation defect was identified. Existing
 
 ### M3 — Voucher and Accounting Presentation
 
-**Status: FIXTURE-BASED UI AND PDF ACCEPTANCE PASSED; live voucher readback remains conditional on a legitimate eligible production request.**
+**Status: FIXTURE-BASED UI/PDF ACCEPTANCE PASSED; signed production empty state verified for the existing pending WASS request. No accounting entries are saved, debit/credit totals remain zero and all PDF actions correctly remain disabled until balanced entries are saved.**
 
 - The hosted React/native browser acceptance verifies all three voucher section controls (Accounting editor, Voucher document and Workflow records), focus movement, preservation of the native accounting input, unbalanced-output gating and responsive containment.
 - CP-FRT-FLOW-03C run [48770494168](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48770494168) passed the frontend regression, disposable PostgreSQL 17 accounting/company-profile acceptance, Chromium PDF preview/download/print/reprint acceptance and production build.
@@ -384,7 +384,7 @@ No genuine production navigation or presentation defect was identified. Existing
 
 ### M4 — Liquidation Presentation
 
-**Status: FIXTURE-BASED UI ACCEPTANCE PASSED; live signed liquidation readback remains conditional on a legitimate eligible production request.**
+**Status: FIXTURE-BASED UI ACCEPTANCE PASSED; signed production empty state verified. The existing WASS request remains Not submitted for liquidation; no bank execution or liquidation deadline is recorded.**
 
 - Hosted browser acceptance verifies adding a receipt, incomplete-receipt feedback, exact-cent draft reconciliation, removing a receipt and restoring the prior total.
 - The responsive Worker matrix covered 1440, 1024, 834 and 390 pixel widths in light and dark themes (16 presentations across the two presentation modes).
@@ -399,17 +399,53 @@ No genuine production navigation or presentation defect was identified. Existing
 ### M7 — Batch merge and production delivery
 
 - Qualified PRs #1467/#1468, #1469/#1470 and #1473/#1474 were merged in coordinated groups to public `main`.
-- Release commit: `ef405b8a0be3b114afbedee25882495dbae42825`.
-- Worker version: `7eb6a663-2ff0-4913-abd6-264f4837c4cb`.
-- Hosted Fund Tracker asset reconciliation: **7/7**. The current mainline head `14082a320dfc778325d2a3783c90e2acebc0dc30` is one commit beyond the release commit; that intervening commit does not change Fund Tracker runtime assets.
-- No additional Worker deployment is required solely to complete the remaining read-only signed acceptance.
+- Initial 03C release commit: `ef405b8a0be3b114afbedee25882495dbae42825`; Worker version: `7eb6a663-2ff0-4913-abd6-264f4837c4cb`; hosted Fund Tracker parity: **7/7**.
+- Latest mainline commit at M7.1 closure: `7c4d4939a2efd09c973c232d6b0e0109dea6c21d`. Mainline deployment workflow [48776536901](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48776536901) passed and deployed Worker version `ef5eda75-2117-4be1-97b7-a55b204c56bf`.
+- Hosted production verification confirmed Fund Tracker parity **7/7** against the exact latest mainline commit. The intervening mainline changes affected TradeLink/common cache handling, not Fund Tracker source files.
+- PR #1477 and this M7.1 closure update are documentation-only; neither requires a further Worker deployment.
 
-## Next required execution — CP-FRT-UI-03C.M7.1 Signed Post-Release Production Reacceptance
+## CP-FRT-UI-03C.M7.1 — Signed Post-Release Production Reacceptance and Certification Closure (2026-12-11)
 
-1. Use the existing signed GENERAL_MANAGER production session and re-open the existing eligible WASS request. Verify Request information, Transfer, Activity and Discussion navigation and focus at desktop and mobile sizes.
-2. Open and cancel the existing Finance approval, rejection, archive, date, payee and person-assignment review dialogs. Do not submit, save, post, approve, reject, archive, transfer or change request fields.
-3. Confirm the request remains in its previously recorded state and that production writes attempted remain **0**.
-4. Verify the signed production empty states for voucher/liquidation when no eligible genuine record exists. Do not create synthetic production financial records.
-5. Record the signed post-release result and close M2/M7 only after the hosted UI matches the qualified release and the zero-mutation condition is confirmed.
+**Status: CLOSED — PASS.**
 
-No database, RPC, financial contract, role, permission, authorization-architecture, production-data or dependency change is part of this remaining acceptance. No model-training, gradient-descent, backpropagation or model-parameter update path is introduced.
+### Signed production context and existing WASS request
+
+- Reused the existing authenticated `GENERAL_MANAGER` session; the production application displayed `Signed financial data connected`.
+- Reopened the existing WASS request `DV-WASS-202612-004` from the authenticated cross-company request register. No new request or synthetic production record was created.
+- The request remained `Pending Approval` throughout acceptance.
+
+### Detail navigation and responsive acceptance
+
+- Verified Request information, Transfer, Activity and Discussion at a **1440 × 879** desktop viewport and a **430 × 799** mobile viewport.
+- All four controls moved focus to their corresponding section headings: Fund Request Information, GM Fund Transfer, Activity Timeline and Add Comment (**4/4 desktop; 4/4 mobile**).
+- Document and body scroll widths matched the viewport at both sizes; no horizontal overflow was observed.
+
+### Review-dialog acceptance
+
+- Opened and cancelled Finance approval, rejection, archive, date-edit, payee-correction and person-assignment dialogs on desktop and mobile.
+- The rejection dialog displayed its required reason field. The date editor retained the existing date; the payee editor displayed the existing payee; the assignment editor displayed `Unassigned`.
+- Every review was cancelled. No confirmation, save, post, approval, rejection, archive, transfer or request-field change was submitted.
+
+### Persisted state and financial empty-state readback
+
+- The existing request remained `Pending Approval`; its date, payee and assignment were not changed.
+- The Activity Timeline continued to show the existing `REQUEST_CREATED` event; Discussion remained empty.
+- The voucher view showed `Saved accounting: Not balanced`, no saved accounting entries, zero debit/credit totals and a disabled Save Accounting Entries control.
+- Preview PDF, Download PDF, Print Voucher and Reprint Voucher remained disabled with the explanation that balanced accounting must be saved first.
+- Liquidation remained `Not submitted`; no bank execution was recorded and no liquidation deadline was available.
+- No eligible finance-approved request with saved balanced accounting or submitted liquidation existed for a live financial completion test. The correct production empty states were verified instead; no synthetic financial records were introduced.
+
+### Production mutation accounting
+
+- **Production writes attempted: 0.**
+- Actions were limited to opening the existing request, navigating its four detail sections, opening/cancelling review dialogs, and viewing/closing the voucher presentation.
+- No financial request, date, payee, assignment, approval, rejection, archive, transfer, accounting, voucher, liquidation, bank-execution, comment or audit record was changed.
+
+### Certification disposition
+
+- M2 signed post-release detail acceptance: **CLOSED**.
+- M7 coordinated production delivery and exact hosted asset parity: **CLOSED**.
+- M3/M4 fixture-based operational acceptance and signed production empty-state verification: **PASSED**. Live PDF/liquidation completion remains unavailable until a legitimate eligible financial record exists.
+- CP-FRT-UI-03C.M7.1: **CLOSED**. CP-FRT-UI-03C is accepted with the above production eligibility limitation recorded.
+
+No database, RPC, financial contract, role, permission, authorization-architecture, production-data or dependency change was part of M7.1. No model-training, gradient-descent, backpropagation or model-parameter update path was introduced or executed.
