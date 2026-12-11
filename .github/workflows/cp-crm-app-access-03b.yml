@@ -60,7 +60,7 @@ jobs:
           node --check frontend/data.js
           node --check frontend/app.js
       - name: Run registry and signed access contract tests
-        run: node --test frontend/tests/cp-crm-app-access-03a.test.mjs frontend/tests/cp-crm-app-access-03b.test.mjs
+        run: node --test frontend/tests/board-cache-channel.test.mjs frontend/tests/cp-crm-app-access-03a.test.mjs frontend/tests/cp-crm-app-access-03b.test.mjs
 
   disposable-postgres:
     runs-on: ubuntu-latest
