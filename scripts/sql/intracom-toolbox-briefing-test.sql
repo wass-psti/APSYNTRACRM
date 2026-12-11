@@ -13,17 +13,19 @@ truncate table intracom.thread cascade;
 create schema if not exists cron;
 create table cron.job (
   jobid bigint generated always as identity primary key,
-  jobname text not null unique,
+  jobname text not null,
+  username name not null default current_user,
   schedule text not null,
   command text not null,
-  active boolean not null default true
+  active boolean not null default true,
+  unique(jobname,username)
 );
 create function cron.schedule(job_name text, job_schedule text, job_command text)
 returns bigint language plpgsql as $function$
 declare v_jobid bigint;
 begin
-  insert into cron.job(jobname,schedule,command,active)
-  values(job_name,job_schedule,job_command,true)
+  insert into cron.job(jobname,username,schedule,command,active)
+  values(job_name,current_user,job_schedule,job_command,true)
   returning jobid into v_jobid;
   return v_jobid;
 end
@@ -72,6 +74,7 @@ begin
     select count(*)=1 and bool_and(active)
       from cron.job
       where jobname='intracom-daily-toolbox-briefing'
+        and username=current_user
         and schedule='* * * * *'
         and command='select intracom.run_toolbox_briefing_schedule(''00000000-0000-4000-8000-000000000001''::uuid)'
   );
