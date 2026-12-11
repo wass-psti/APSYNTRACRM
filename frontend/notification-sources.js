@@ -93,7 +93,8 @@ function mapOrderIntake(page) {
 
   const items = page.rows.map((row) => {
     if (!object(row) || !isWorkspaceId(row.id) ||
-        !isWorkspaceId(row.order_id) || !validDate(row.created_at)) {
+        !isWorkspaceId(row.order_id) || !validDate(row.created_at) ||
+        !(row.read_at === null || validDate(row.read_at))) {
       throw new Error("Order Intake notification row is invalid.");
     }
     const mapped = notification("order-intake", row.id, {
@@ -237,14 +238,15 @@ function mapChatroom(result, workspaceId) {
 }
 
 function mapFm1(inbox) {
-  if (!object(inbox) || !Array.isArray(inbox.items)) {
+  if (!object(inbox) || !Array.isArray(inbox.items) || inbox.items.length > 50) {
     throw new Error("FM1 notification response is invalid.");
   }
   const unreadCount = requireCount(inbox.unread_total, "FM1 unread count");
 
   const items = inbox.items.map((row) => {
     if (!object(row) || !isWorkspaceId(row.id) ||
-        !isWorkspaceId(row.ticket_id) || !validDate(row.created_at)) {
+        !isWorkspaceId(row.ticket_id) || !validDate(row.created_at) ||
+        !(row.read_at === null || validDate(row.read_at))) {
       throw new Error("FM1 notification row is invalid.");
     }
     const mapped = notification("fm1", row.id, {
