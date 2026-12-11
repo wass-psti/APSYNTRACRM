@@ -3297,6 +3297,13 @@
       "file": "20261211020500_cp_intracom_thread_mgmt_01a.sql",
       "bytes": 42414,
       "sha256": "376d62a6a42bd2683409af8f2e0815f4424577a9f0d4132722d46518e141ce26"
+    },
+    {
+      "version": "20261211020506",
+      "name": "cp_pl_pde_act_03_9_native_tender_documents",
+      "file": "20261211020506_cp_pl_pde_act_03_9_native_tender_documents.sql",
+      "bytes": 11341,
+      "sha256": "18f9a6dacbf8c868e0956f6744701869b7d72bb62b4221bfc4b15e74c06466c1"
     }
   ],
   "applied_only": [
