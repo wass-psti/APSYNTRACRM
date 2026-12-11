@@ -15,6 +15,8 @@ import {chromium} from "playwright";
 import {createPrivateDocumentRuntime} from "../../../services/project-leads-documents/runtime.mjs";
 import {createSessionVerifier} from "../../../services/project-leads-documents/signed-session.mjs";
 import {workspace,clientA,clientB,crmUser,projectUser} from "./document-db-fixture.mjs";
+import {qualifyTenderLifecycle} from "./tender-signed-browser.mjs";
+import {qualifyQuoteLifecycle} from "./quote-issued-browser.mjs";
 import {qualifyRfqLifecycle} from "./rfq-consolidated-browser.mjs";
 
 const authUrl=process.env.DOCUMENT_AUTH_URL,databaseUrl=process.env.DOCUMENT_DATABASE_URL;
@@ -131,6 +133,14 @@ async function detail(request){
    case "project_leads_rfq_write_v1": rows=await tx`SELECT public.project_leads_rfq_write_v1(${workspace}::uuid,${a.p_operation}::text,${a.p_lead_id}::uuid,${a.p_lead_version}::integer,${a.p_id}::uuid,${a.p_expected_version}::integer,${a.p_supplier_ids}::uuid[],${a.p_line_ids}::uuid[],${a.p_reply_due_date}::date,${a.p_currency}::text,${a.p_notes}::text,${a.p_request_id}::uuid) AS receipt`;break;
    case "project_leads_rfq_reply_v1": rows=await tx`SELECT public.project_leads_rfq_reply_v1(${workspace}::uuid,${a.p_lead_id}::uuid,${a.p_id}::uuid,${a.p_expected_version}::integer,${tx.json(a.p_lines)}::jsonb) AS receipt`;break;
    case "project_leads_rfq_finalize_v1": rows=await tx`SELECT public.project_leads_rfq_finalize_v1(${workspace}::uuid,${a.p_lead_id}::uuid,${a.p_id}::uuid,${a.p_expected_version}::integer) AS receipt`;break;
+   case "project_leads_quotes_v1": rows=await tx`SELECT public.project_leads_quotes_v1(${workspace}::uuid,${a.p_lead_id}::uuid,${a.p_quote_id}::uuid,${a.p_limit}::integer,${a.p_offset}::integer,${a.p_query}::text) AS receipt`;break;
+   case "project_leads_quote_preview_v1": rows=await tx`SELECT public.project_leads_quote_preview_v1(${workspace}::uuid,${a.p_lead_id}::uuid,${a.p_expected_version}::integer,${tx.json(a.p_fields)}::jsonb) AS receipt`;break;
+   case "project_leads_quote_write_v1": rows=await tx`SELECT public.project_leads_quote_write_v1(${workspace}::uuid,${a.p_lead_id}::uuid,${a.p_expected_version}::integer,${a.p_operation}::text,${a.p_quote_id}::uuid,${a.p_quote_version}::integer,${tx.json(a.p_fields)}::jsonb) AS receipt`;break;
+   case "project_leads_quote_config_v1": rows=await tx`SELECT public.project_leads_quote_config_v1(${workspace}::uuid,${a.p_lead_id}::uuid,${a.p_operation}::text,${tx.json(a.p_fields)}::jsonb) AS receipt`;break;
+   case "project_leads_quote_draft_document_v1": rows=await tx`SELECT public.project_leads_quote_draft_document_v1(${workspace}::uuid,${a.p_lead_id}::uuid,${a.p_quote_id}::uuid,${a.p_quote_version}::integer) AS receipt`;break;
+   case "project_leads_change_stage_v1": rows=await tx`SELECT public.project_leads_change_stage_v1(${workspace}::uuid,${a.p_lead_id}::uuid,${a.p_expected_version}::integer,${tx.json(a.p_fields)}::jsonb) AS receipt`;break;
+   case "project_leads_tenders_v1": rows=await tx`SELECT public.project_leads_tenders_v1(${workspace}::uuid,${a.p_lead_id}::uuid) AS receipt`;break;
+   case "project_leads_tender_write_v1": rows=await tx`SELECT public.project_leads_tender_write_v1(${workspace}::uuid,${a.p_lead_id}::uuid,${a.p_id}::uuid,${a.p_expected_version}::integer,${tx.json(a.p_fields)}::jsonb) AS receipt`;break;
    default: throw Error("Unexpected fixture RPC");
   }
   return rows[0].receipt;
@@ -359,7 +369,10 @@ try{
  await rfqPage.close();
  console.log("PROJECT_LEADS_RFQ_M4_DOCUMENT_ASSOCIATION_PASS");
  await qualifyRfqLifecycle({sql,context,browser,origin,admin,seller,workspace,pdf,pdfMime,sha,upload});
+ const engineer=await signIn(3);
+ await qualifyQuoteLifecycle({sql,context,browser,origin,accounts:[admin,seller,engineer,viewer],workspace,clientA,sha,runDue:at=>runtime.runQuoteDue(at)});
 
+ await qualifyTenderLifecycle({sql,context,origin,accounts:[admin,seller,engineer,viewer],workspace,clientA,pdf,docx,xlsx,sha});
  const viewerContext=await browser.newContext();
  const viewerPage=await open(viewerContext,viewer,origin);
  await viewerPage.getByRole("button",{name:"Download browser.pdf version 2",exact:true}).waitFor();

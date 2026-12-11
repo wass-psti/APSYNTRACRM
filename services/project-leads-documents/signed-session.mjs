@@ -27,10 +27,11 @@ export function createSessionVerifier({authUrl,publishableKey,fetchImpl=fetch}){
 export function createSignedDocumentDatabase(sql,claims,workspace,{ownerType="library_client",revision=null}={}){
  if(!uuid.test(claims?.sub??"")||!uuid.test(claims?.session_id??"")||claims.role!=="authenticated"||!uuid.test(workspace))throw new DocumentError("Invalid signed scope",401);
  const identity=JSON.stringify({sub:claims.sub,session_id:claims.session_id,role:"authenticated"});
- async function transaction(run){
+ async function transaction(run,repeatable=false){
   let statementFailed=false;
   try{return await sql.begin(async tx=>{
    try{
+    if(repeatable)await tx`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ`;
     await tx`SELECT pg_catalog.set_config('request.jwt.claims', ${identity}, true)`;
     const rows=await run(tx);
     if(!rows[0]?.receipt)throw new Error("Missing document receipt");
@@ -43,6 +44,19 @@ export function createSignedDocumentDatabase(sql,claims,workspace,{ownerType="li
    throw error;
   }
  }
+ if(ownerType==="pre_bid")return {
+  scope:(owner,writing)=>transaction(tx=>tx`SELECT project_leads.tender_document_context(${workspace}::uuid,${owner}::uuid,${writing}::boolean,${revision}::integer) AS receipt`),
+  commit:p=>transaction(tx=>tx`SELECT project_leads.commit_tender_document(${workspace}::uuid,${p.owner}::uuid,${p.expectedVersion}::integer,${p.filename}::text,${p.mimeType}::text,${p.sizeBytes}::bigint,${p.checksum}::text,${p.storageKey}::text,${p.extracted??null}::text) AS receipt`),
+  object:(owner,attachment,preview)=>transaction(tx=>tx`SELECT project_leads.tender_document_object(${workspace}::uuid,${owner}::uuid,${attachment}::uuid,${preview}::boolean) AS receipt`)
+ };
+ if(ownerType==="quote")return {
+  object:(owner,format)=>transaction(tx=>tx`SELECT project_leads.quote_issued_object(${workspace}::uuid,${owner}::uuid,${format}::text) AS receipt`),
+  issue:(owner,input,stage)=>transaction(async tx=>{
+   const [prepared]=await tx`SELECT project_leads.quote_prepare_issue(${workspace}::uuid,${input.leadId}::uuid,${owner}::uuid,${input.leadVersion}::integer,${input.quoteVersion}::integer,${input.contactId}::uuid) AS receipt`;
+   const result=await stage(prepared.receipt);
+   return tx`SELECT project_leads.quote_commit_issue(${workspace}::uuid,${input.leadId}::uuid,${owner}::uuid,${input.leadVersion}::integer,${input.quoteVersion}::integer,${input.contactId}::uuid,${tx.json(result.files)}::jsonb,${tx.json(result.delivery)}::jsonb) AS receipt`;
+  },true)
+ };
  if(ownerType==="rfq")return {
   scope:(owner,writing)=>transaction(tx=>tx`SELECT project_leads.rfq_document_context(${workspace}::uuid,${owner}::uuid,${writing}::boolean) AS receipt`),
   search:(owner,query,limit,cursor)=>transaction(tx=>tx`SELECT project_leads.search_rfq_documents(${workspace}::uuid,${owner}::uuid,${query}::text,${limit}::integer,${cursor?.fileVersion??null}::integer,${cursor?.createdAt??null}::timestamptz,${cursor?.id??null}::uuid) AS receipt`),

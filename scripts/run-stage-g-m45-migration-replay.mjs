@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { describeDumpDifference } from './project-leads-replay-diagnostics.mjs';
 import { isCatalogFixtureOrderValid } from './m45-replay-catalog-order.mjs';
-import {legacyInventoryPorts,validateReplayPorts} from './disposable-replay-ports.mjs';
+import {legacyInventoryPorts,validateReplayPorts,allocateReplayPorts} from './disposable-replay-ports.mjs';
 
 const cliVersion = '2.121.0';
 const baselineVersion = '20260916100000';
@@ -33,6 +33,8 @@ const productionRoutineCatalogFixtureVersion = '20261203100002';
 // retain the original project ID and configuration.
 const inventoryReplay = process.env.CP_INV_CRM_02A1_REPLAY === '1';
 const inventoryPorts=inventoryReplay?validateReplayPorts(process.env.CP_INV_CRM_REPLAY_PORTS?JSON.parse(process.env.CP_INV_CRM_REPLAY_PORTS):legacyInventoryPorts):null;
+const projectLeadsReplay=process.env.CP_PL_PDE_NATIVE_REPLAY==='1';
+const scopedPorts=inventoryReplay?inventoryPorts:projectLeadsReplay?await allocateReplayPorts():null;
 const projectId = inventoryReplay ? 'cp-inv-crm-02a1-replay' : 'cp-tt-crm-02a8-replay';
 const root = process.cwd();
 const migrationsDir = join(root, 'supabase', 'migrations');
@@ -434,8 +436,8 @@ function createWorkdir(source) {
     '',
     '[db]',
     'major_version = 17',
-    'port = ' + (inventoryReplay ? inventoryPorts.db : 55432),
-    ...(inventoryReplay ? ['shadow_port = '+inventoryPorts.shadow] : []),
+    'port = ' + (scopedPorts ? scopedPorts.db : 55432),
+    ...(scopedPorts ? ['shadow_port = '+scopedPorts.shadow] : []),
     '',
     '[db.migrations]',
     'enabled = true',
@@ -445,13 +447,13 @@ function createWorkdir(source) {
     'enabled = false',
     'sql_paths = []',
     '',
-    ...(inventoryReplay ? [
-      '[api]', 'port = '+inventoryPorts.api, '',
-      '[studio]', 'port = '+inventoryPorts.studio, '',
-      '[inbucket]', 'port = '+inventoryPorts.inbucket, '',
-      '[db.pooler]', 'port = '+inventoryPorts.pooler, '',
-      '[analytics]', 'port = '+inventoryPorts.analytics, 'vector_port = '+inventoryPorts.vector, '',
-      '[edge_runtime]', 'inspector_port = '+inventoryPorts.inspector, '',
+    ...(scopedPorts ? [
+      '[api]', 'port = '+scopedPorts.api, '',
+      '[studio]', 'port = '+scopedPorts.studio, '',
+      '[inbucket]', 'port = '+scopedPorts.inbucket, '',
+      '[db.pooler]', 'port = '+scopedPorts.pooler, '',
+      '[analytics]', 'port = '+scopedPorts.analytics, 'vector_port = '+scopedPorts.vector, '',
+      '[edge_runtime]', 'inspector_port = '+scopedPorts.inspector, '',
     ] : []),
   ].join('\n'), 'utf8');
 
@@ -984,11 +986,16 @@ try {
     const collaborationCount=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify fifty-two candidate RPCs');
     if(collaborationCount!=='52'||readPsql(container,documentRpcFingerprintQuery.replace("like 'project_leads_%_v1'","like 'project_leads_%_v1' and p.proname not in ('project_leads_collaboration_v1','project_leads_collaboration_write_v1')"),'Verify previous 50 RPC definitions and grants')!==collaborationPrior)fail('ACT-02 changed existing RPCs.');
     console.log('PROJECT_LEADS_ACT_02_REPLAY_INSTALLED');
+    const quotesPrior=readPsql(container,documentRpcFingerprintQuery,'Fingerprint preceding 52 RPC definitions and grants');
+    run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify inactive ACT-03 quotation candidate',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-act-03.sql'))});
+    const quotesCount=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify fifty-nine candidate RPCs');
+    if(quotesCount!=='59'||readPsql(container,documentRpcFingerprintQuery.replace("like 'project_leads_%_v1'","like 'project_leads_%_v1' and p.proname not in ('project_leads_quotes_v1','project_leads_quote_preview_v1','project_leads_quote_write_v1','project_leads_quote_config_v1','project_leads_quote_draft_document_v1','project_leads_tenders_v1','project_leads_tender_write_v1')"),'Verify previous 52 RPC definitions and grants')!==quotesPrior)fail('ACT-03 changed existing RPCs.');
+    console.log('PROJECT_LEADS_ACT_03_REPLAY_INSTALLED');
 
 
-    // Compare the existing database after removing only the fifty-two candidate-created
+    // Compare the existing database after removing only the fifty-nine candidate-created
     // public wrappers in this disposable stack. The private schema is excluded.
-    const remove="DROP FUNCTION "+"public.project_leads_context_v1(uuid), public.project_leads_registry_v1(uuid,integer,timestamptz,uuid,text,text), public.project_leads_clients_v1(uuid,integer,uuid,text,text), public.project_leads_configuration_v1(uuid), public.project_leads_access_snapshot_v1(uuid), public.project_leads_set_access_v1(uuid,uuid,boolean,integer), public.project_leads_role_snapshot_v1(uuid), public.project_leads_set_role_v1(uuid,uuid,text,integer), public.project_leads_registry_filtered_v1(uuid,integer,timestamptz,uuid,text,text,jsonb), public.project_leads_client_detail_v1(uuid,uuid), public.project_leads_client_records_v1(uuid,uuid,text,integer,uuid), public.project_leads_client_duplicates_v1(uuid,text,uuid), public.project_leads_write_client_v1(uuid,text,uuid,integer,jsonb), public.project_leads_write_client_child_v1(uuid,uuid,text,text,uuid,integer,jsonb), public.project_leads_merge_clients_v1(uuid,uuid,uuid,integer,integer), public.project_leads_lead_overview_v1(uuid,uuid), public.project_leads_lead_duplicates_v1(uuid,uuid,text,uuid), public.project_leads_create_lead_v1(uuid,jsonb), public.project_leads_update_lead_v1(uuid,uuid,integer,jsonb), public.project_leads_replace_assignees_v1(uuid,uuid,integer,jsonb,text), public.project_leads_change_stage_v1(uuid,uuid,integer,jsonb), public.project_leads_engineering_v1(uuid,uuid,integer,integer), public.project_leads_save_engineering_brief_v1(uuid,uuid,integer,jsonb), public.project_leads_apply_engineering_template_v1(uuid,uuid,integer,uuid), public.project_leads_create_engineering_register_v1(uuid,uuid,jsonb), public.project_leads_update_engineering_register_v1(uuid,uuid,uuid,integer,jsonb), public.project_leads_create_engineering_visit_v1(uuid,uuid,jsonb), public.project_leads_update_engineering_visit_v1(uuid,uuid,uuid,integer,jsonb), public.project_leads_create_engineering_deliverable_v1(uuid,uuid,jsonb), public.project_leads_update_engineering_deliverable_v1(uuid,uuid,uuid,integer,jsonb), public.project_leads_save_engineering_review_policy_v1(uuid,uuid,integer,boolean), public.project_leads_boq_v1(uuid,uuid,integer,integer), public.project_leads_boq_history_v1(uuid,uuid,integer,integer,uuid), public.project_leads_write_boq_v1(uuid,uuid,integer,text,uuid,integer,jsonb,uuid[]), public.project_leads_write_boq_commercial_v1(uuid,uuid,text,jsonb,integer), public.project_leads_boq_import_preview_v1(uuid,uuid,text,jsonb,boolean), public.project_leads_write_boq_bulk_v1(uuid,uuid,integer,text,text,jsonb,boolean,uuid,boolean), public.project_leads_catalog_v1(uuid,text,uuid,uuid,text,integer,integer), public.project_leads_catalog_write_v1(uuid,text,uuid,integer,jsonb), public.project_leads_catalog_import_v1(uuid,text,jsonb,boolean,boolean), public.project_leads_boq_catalog_v1(uuid,uuid,integer,uuid,boolean), public.project_leads_rfq_v1(uuid,uuid,uuid,integer,integer), public.project_leads_rfq_write_v1(uuid,text,uuid,integer,uuid,integer,uuid[],uuid[],date,text,text,uuid), public.project_leads_rfq_reply_v1(uuid,uuid,uuid,integer,jsonb), public.project_leads_rfq_finalize_v1(uuid,uuid,uuid,integer), public.project_leads_rfq_compare_v1(uuid,uuid,uuid[],uuid[]), public.project_leads_team_v1(uuid,integer,integer,text,text), public.project_leads_rfq_apply_v1(uuid,uuid,integer,text,jsonb,text), public.project_leads_progress_v1(uuid,uuid,text,integer,integer), public.project_leads_checklist_update_v1(uuid,uuid,uuid,integer,text), public.project_leads_collaboration_v1(uuid,uuid,text,text), public.project_leads_collaboration_write_v1(uuid,uuid,text,uuid,integer,jsonb)";;
+    const remove="DROP FUNCTION "+"public.project_leads_context_v1(uuid), public.project_leads_registry_v1(uuid,integer,timestamptz,uuid,text,text), public.project_leads_clients_v1(uuid,integer,uuid,text,text), public.project_leads_configuration_v1(uuid), public.project_leads_access_snapshot_v1(uuid), public.project_leads_set_access_v1(uuid,uuid,boolean,integer), public.project_leads_role_snapshot_v1(uuid), public.project_leads_set_role_v1(uuid,uuid,text,integer), public.project_leads_registry_filtered_v1(uuid,integer,timestamptz,uuid,text,text,jsonb), public.project_leads_client_detail_v1(uuid,uuid), public.project_leads_client_records_v1(uuid,uuid,text,integer,uuid), public.project_leads_client_duplicates_v1(uuid,text,uuid), public.project_leads_write_client_v1(uuid,text,uuid,integer,jsonb), public.project_leads_write_client_child_v1(uuid,uuid,text,text,uuid,integer,jsonb), public.project_leads_merge_clients_v1(uuid,uuid,uuid,integer,integer), public.project_leads_lead_overview_v1(uuid,uuid), public.project_leads_lead_duplicates_v1(uuid,uuid,text,uuid), public.project_leads_create_lead_v1(uuid,jsonb), public.project_leads_update_lead_v1(uuid,uuid,integer,jsonb), public.project_leads_replace_assignees_v1(uuid,uuid,integer,jsonb,text), public.project_leads_change_stage_v1(uuid,uuid,integer,jsonb), public.project_leads_engineering_v1(uuid,uuid,integer,integer), public.project_leads_save_engineering_brief_v1(uuid,uuid,integer,jsonb), public.project_leads_apply_engineering_template_v1(uuid,uuid,integer,uuid), public.project_leads_create_engineering_register_v1(uuid,uuid,jsonb), public.project_leads_update_engineering_register_v1(uuid,uuid,uuid,integer,jsonb), public.project_leads_create_engineering_visit_v1(uuid,uuid,jsonb), public.project_leads_update_engineering_visit_v1(uuid,uuid,uuid,integer,jsonb), public.project_leads_create_engineering_deliverable_v1(uuid,uuid,jsonb), public.project_leads_update_engineering_deliverable_v1(uuid,uuid,uuid,integer,jsonb), public.project_leads_save_engineering_review_policy_v1(uuid,uuid,integer,boolean), public.project_leads_boq_v1(uuid,uuid,integer,integer), public.project_leads_boq_history_v1(uuid,uuid,integer,integer,uuid), public.project_leads_write_boq_v1(uuid,uuid,integer,text,uuid,integer,jsonb,uuid[]), public.project_leads_write_boq_commercial_v1(uuid,uuid,text,jsonb,integer), public.project_leads_boq_import_preview_v1(uuid,uuid,text,jsonb,boolean), public.project_leads_write_boq_bulk_v1(uuid,uuid,integer,text,text,jsonb,boolean,uuid,boolean), public.project_leads_catalog_v1(uuid,text,uuid,uuid,text,integer,integer), public.project_leads_catalog_write_v1(uuid,text,uuid,integer,jsonb), public.project_leads_catalog_import_v1(uuid,text,jsonb,boolean,boolean), public.project_leads_boq_catalog_v1(uuid,uuid,integer,uuid,boolean), public.project_leads_rfq_v1(uuid,uuid,uuid,integer,integer), public.project_leads_rfq_write_v1(uuid,text,uuid,integer,uuid,integer,uuid[],uuid[],date,text,text,uuid), public.project_leads_rfq_reply_v1(uuid,uuid,uuid,integer,jsonb), public.project_leads_rfq_finalize_v1(uuid,uuid,uuid,integer), public.project_leads_rfq_compare_v1(uuid,uuid,uuid[],uuid[]), public.project_leads_team_v1(uuid,integer,integer,text,text), public.project_leads_rfq_apply_v1(uuid,uuid,integer,text,jsonb,text), public.project_leads_progress_v1(uuid,uuid,text,integer,integer), public.project_leads_checklist_update_v1(uuid,uuid,uuid,integer,text), public.project_leads_collaboration_v1(uuid,uuid,text,text), public.project_leads_collaboration_write_v1(uuid,uuid,text,uuid,integer,jsonb), public.project_leads_quotes_v1(uuid,uuid,uuid,integer,integer,text), public.project_leads_quote_preview_v1(uuid,uuid,integer,jsonb), public.project_leads_quote_write_v1(uuid,uuid,integer,text,uuid,integer,jsonb), public.project_leads_quote_config_v1(uuid,uuid,text,jsonb), public.project_leads_quote_draft_document_v1(uuid,uuid,uuid,integer), public.project_leads_tenders_v1(uuid,uuid), public.project_leads_tender_write_v1(uuid,uuid,uuid,integer,jsonb)";;
     readPsql(container,remove,'Remove only candidate wrappers for existing-object comparison');
     const afterSigned=run('docker',args,'Compare existing CRM after signed candidates',{stdio:'pipe'}).stdout.replace(/^\\(?:un)?restrict .*$/gm,'');
     const signedComparison = describeDumpDifference(before, afterSigned);

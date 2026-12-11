@@ -2,7 +2,7 @@ import {open,readFile,readdir,rename,unlink,mkdir,stat} from "node:fs/promises";
 import {resolve,isAbsolute,join} from "node:path";
 import {randomUUID,createHash} from "node:crypto";
 
-const keyPattern=/^(?:library_client|rfq)\/[0-9a-f-]{36}\/[0-9a-f-]{36}$/;
+const keyPattern=/^(?:library_client|rfq|quote|pre_bid)\/[0-9a-f-]{36}\/[0-9a-f-]{36}$/;
 const reasons=new Set(["upload-pending","storage-cleanup-failed","commit-outcome-unknown","put-outcome-unknown"]);
 function validate(key){if(typeof key!=="string"||!keyPattern.test(key))throw Error("Invalid document journal key.");}
 const filename=key=>createHash("sha256").update(key).digest("hex")+".json";

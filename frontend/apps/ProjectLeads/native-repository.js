@@ -1,6 +1,7 @@
 import { WORK_MANAGEMENT_WORKSPACE_ID, isWorkspaceId } from "../../workspace-identity.js";
 import {progressSections,checklistStatuses,validateProgress,validateChecklistReceipt} from "./lead-progress.js";
 import {collaborationSections,collaborationOps,validateCollaboration,validateCollaborationReceipt} from "./lead-collaboration.js";
+import {quoteOperations,validateQuotes,validateQuotePreview,validateQuoteWrite} from "./lead-quotes.js";
 
 function boqPage(id,limit,offset){
  if(!isWorkspaceId(id)||!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(offset)||offset<0||offset>2147483647)throw Error("Invalid BOQ page.");
@@ -584,6 +585,48 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
     validate(result.selected,limit,offset);
    }
    return result;
+  },
+  async tenders(id){
+   if(!isWorkspaceId(id))throw Error("Invalid tender lead.");
+   const result=await request("project_leads_tenders_v1",{p_lead_id:id},"project-leads-tenders-v1");
+   if(result.leadId!==id||!Array.isArray(result.items)||result.items.some(row=>!isWorkspaceId(row.id)||row.leadId!==id||!Number.isSafeInteger(row.version)||row.version<1||!["PREPARING","SUBMITTED","WON","LOST"].includes(row.status)||!Array.isArray(row.documents)))throw Error("Invalid tender response.");
+   return result.items;
+  },
+  async writeTender(id,record,version,fields){
+   if(!isWorkspaceId(id)||(record===null?version!==null:(!isWorkspaceId(record)||!Number.isSafeInteger(version)||version<1)))throw Error("Invalid tender revision.");
+   const result=await request("project_leads_tender_write_v1",{p_lead_id:id,p_id:record,p_expected_version:version,p_fields:fieldsObject(fields)},"project-leads-tender-write-v1");
+   if(result.leadId!==id||!isWorkspaceId(result.tender?.id)||result.tender.leadId!==id||(record!==null&&result.tender.id!==record)||result.tender.version!==(version??0)+1)throw Error("Unexpected tender receipt. Refresh before retrying.");
+   return result.tender;
+  },
+  async quotes({leadId=null,quoteId=null,limit=25,offset=0,query=""}={}){
+   if((leadId!==null&&!isWorkspaceId(leadId))||(quoteId!==null&&!isWorkspaceId(quoteId))||!Number.isInteger(limit)||limit<1||limit>50||!Number.isInteger(offset)||offset<0||offset>2147483647||typeof query!=="string"||query.length>120)throw Error("Invalid quotation request.");
+   const result=await request("project_leads_quotes_v1",{p_lead_id:leadId,p_quote_id:quoteId,p_limit:limit,p_offset:offset,p_query:query},"project-leads-quotes-v1");
+   return validateQuotes(result,leadId,quoteId,offset,limit);
+  },
+  async quotesAvailable(leadId=null){
+   try{await this.quotes({leadId,limit:1});return true;}
+   catch(error){check();if(error?.code==="PGRST202")return false;throw error;}
+  },
+  async quoteDraftDocument(id,quoteId,version){
+   if(!isWorkspaceId(id)||!isWorkspaceId(quoteId)||!Number.isSafeInteger(version)||version<1)throw Error("Invalid quotation document request.");
+   const result=await request("project_leads_quote_draft_document_v1",{p_lead_id:id,p_quote_id:quoteId,p_quote_version:version},"project-leads-quote-draft-document-v1");
+   if(result.leadId!==id||result.quote?.id!==quoteId||result.quote.leadId!==id||result.quote.version!==version||result.quote.sentAt!==null||!["DRAFT","PENDING_APPROVAL"].includes(result.quote.status)||["costTotal","markupPct","marginTotal","marginPct"].some(key=>Object.hasOwn(result.quote,key)))throw Error("Invalid quotation document response.");
+   return result.quote;
+  },
+  async quoteConfiguration(id,operation="read",fields={}){
+   if(!isWorkspaceId(id)||!["read","tax","policy"].includes(operation))throw Error("Invalid quotation configuration request.");
+   const result=await request("project_leads_quote_config_v1",{p_lead_id:id,p_operation:operation,p_fields:fieldsObject(fields)},"project-leads-quote-config-v1");
+   if(result.leadId!==id||result.operation!==operation||!result.actor.commercial||!Array.isArray(result.currencies)||!Array.isArray(result.taxRules)||!Array.isArray(result.policy?.followUpDays))throw Error("Invalid quotation configuration response.");
+   return result;
+  },
+  async previewQuote(id,version,fields){
+   const result=await request("project_leads_quote_preview_v1",{...leadArgs(id,version),p_fields:fieldsObject(fields)},"project-leads-quote-preview-v1");
+   return validateQuotePreview(result,id,version);
+  },
+  async writeQuote(id,version,operation,recordId,recordVersion,fields){
+   if(!quoteOperations.includes(operation)||(operation==="create"?(recordId!==null||recordVersion!==null):(!isWorkspaceId(recordId)||!Number.isSafeInteger(recordVersion)||recordVersion<1)))throw Error("Invalid quotation operation.");
+   const result=await request("project_leads_quote_write_v1",{...leadArgs(id,version),p_operation:operation,p_quote_id:recordId,p_quote_version:recordVersion,p_fields:fieldsObject(fields)},"project-leads-quote-write-v1");
+   return validateQuoteWrite(result,id,operation,recordId,version);
   },
   async leadCollaboration(id,section,query=""){
    if(!isWorkspaceId(id)||!collaborationSections.includes(section)||typeof query!=="string"||query.length>120)throw Error("Invalid collaboration request.");

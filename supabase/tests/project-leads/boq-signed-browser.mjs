@@ -1343,6 +1343,89 @@ try{
  console.log("PROJECT_LEADS_ACT_02_SIGNED_BROWSER_PASS",{roles:4,activityViewports:12,taskViewports:9,calendar:true,team:true});
  }
 
+
+ // ACT-03 native quotation draft and registry acceptance in genuine signed sessions.
+ {
+ const quoteLead="a0300000-0000-4000-8000-000000000001",quoteLead2="a0300000-0000-4000-8000-000000000002",quoteLead3="a0300000-0000-4000-8000-000000000003";
+ psql("INSERT INTO project_leads.leads(id,\"leadNo\",name,\"stageId\",\"clientId\",\"quoteCurrencyCode\",\"updatedAt\") VALUES ('"+quoteLead+"','ACT03-1','ACT-03 quotation fixture','40000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','PHP',now()),('"+quoteLead2+"','ACT03-2','ACT-03 concurrent fixture A','40000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','PHP',now()),('"+quoteLead3+"','ACT03-3','ACT-03 concurrent fixture B','40000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','PHP',now());");
+ psql("INSERT INTO project_leads.boq_lines(id,\"leadId\",position,description,quantity,\"unitId\",\"buyingPrice\",\"buyingCurrencyCode\",note,\"updatedAt\") SELECT gen_random_uuid(),id,1,'ACT03 Customer item',2,'87000000-0000-4000-8000-000000000001',100,'PHP','ACT03 INTERNAL NOTE',now() FROM project_leads.leads WHERE id IN ('"+quoteLead+"','"+quoteLead2+"','"+quoteLead3+"');");
+ const quoteArgs={p_workspace_id:workspace,p_lead_id:quoteLead};
+ const quoteRead=(a,id=null)=>rpc(a,"project_leads_quotes_v1",{...quoteArgs,p_quote_id:id});
+ const quoteWrite=(a,k,version,op,id,v,fields)=>rpc(a,"project_leads_quote_write_v1",{p_workspace_id:workspace,p_lead_id:k,p_expected_version:version,p_operation:op,p_quote_id:id,p_quote_version:v,p_fields:fields});
+ const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
+ page.on("pageerror",error=>errors.push(error.message));
+ await page.goto(url);await page.waitForFunction(()=>window.plBoqFixtureReady===true);
+ assert.equal(await page.evaluate(a=>window.plBoqFixture.open(a),admin),true);
+ await page.getByRole("button",{name:"ACT-03 quotation fixture",exact:true}).click();
+ const drawer=page.getByRole("dialog");await drawer.getByRole("button",{name:"Quotes",exact:true}).click();
+ const panel=drawer.getByRole("region",{name:"Quotes workspace"});
+ const editor=panel.getByRole("form",{name:"Quotation editor"});
+ await editor.getByLabel("Letterhead name",{exact:true}).fill("ACT03 Quotation Company");
+ await editor.getByLabel("Payment terms",{exact:true}).fill("30 days");
+ await editor.getByRole("button",{name:"Preview quotation",exact:true}).click();
+ await editor.getByText("Quotation ready.",{exact:true}).waitFor();
+ await editor.getByRole("button",{name:"Save draft",exact:true}).click();
+ await panel.getByText("Quotation saved.",{exact:true}).waitFor();
+ let result=await quoteRead(admin);assert.equal(result.status,200,JSON.stringify(result.data));assert.equal(result.data.items.length,1);
+ let row=result.data.items[0],reference=row.quoteNo+"-R"+row.revision;
+ const card=panel.getByRole("article").filter({hasText:reference});
+ await card.getByRole("button",{name:"Edit draft",exact:true}).click();
+ await editor.getByLabel("Payment terms",{exact:true}).fill("45 days");
+ await editor.getByRole("button",{name:"Preview quotation",exact:true}).click();await editor.getByText("Quotation ready.",{exact:true}).waitFor();
+ await editor.getByRole("button",{name:"Save draft",exact:true}).click();await panel.getByText("Quotation saved.",{exact:true}).waitFor();
+ result=await quoteRead(admin,row.id);assert.equal(result.status,200);row=result.data.items[0];assert.equal(row.version,2);assert.equal(row.customerSnapshot.paymentTerms,"45 days");
+ const [pdf]=await Promise.all([page.waitForEvent("download"),card.getByRole("button",{name:"Download draft PDF",exact:true}).click()]);
+ assert.equal(await pdf.failure(),null);assert.equal(pdf.suggestedFilename(),reference+".pdf");
+ const bytes=await readFile(await pdf.path());assert.match(bytes.subarray(0,8).toString(),/^%PDF-/);
+ const pdfText=await page.evaluate(async bytes=>{
+  const pdfjs=await import("/node_modules/pdfjs-dist/build/pdf.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc="/node_modules/pdfjs-dist/build/pdf.worker.mjs";
+  const task=pdfjs.getDocument({data:new Uint8Array(bytes),useWasm:false,useSystemFonts:false,disableFontFace:true});
+  const doc=await task.promise;let output="";
+  for(let i=1;i<=doc.numPages;i++){const p=await doc.getPage(i);const c=await p.getTextContent();output+=c.items.map(x=>x.str??"").join("");}
+  await task.destroy();return output.replace(/\s+/g,"");
+ },Array.from(bytes));
+ for(const expected of ["ACT03QuotationCompany","ACT03Customeritem","45days",row.grandTotal])assert.ok(pdfText.includes(expected),"Customer PDF missing "+expected);
+ assert.ok(!pdfText.includes("ACT03INTERNALNOTE"),"Hidden notes leaked into PDF");
+ const [docx]=await Promise.all([page.waitForEvent("download"),card.getByRole("button",{name:"Download draft DOCX",exact:true}).click()]);
+ assert.equal(await docx.failure(),null);assert.equal(docx.suggestedFilename(),reference+".docx");
+ const docxBytes=await readFile(await docx.path());
+ const xmlCheck=spawnSync("python3",["-c","import sys,io,zipfile,xml.etree.ElementTree as E; z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())); assert z.testzip() is None; assert {'[Content_Types].xml','_rels/.rels','word/document.xml'} <= set(z.namelist()); r=E.fromstring(z.read('word/document.xml')); print(''.join(n.text or '' for n in r.iter('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t')))"],{input:docxBytes});
+ assert.equal(xmlCheck.status,0,xmlCheck.stderr.toString());
+ const docxText=xmlCheck.stdout.toString().replace(/\s+/g,"");
+ for(const expected of ["ACT03QuotationCompany","ACT03Customeritem","45days",row.grandTotal])assert.ok(docxText.includes(expected),"Customer DOCX missing "+expected);
+ assert.ok(!docxText.includes("ACT03INTERNALNOTE"),"Hidden notes leaked into DOCX");
+ assert.equal((await quoteRead(admin,row.id)).data.items[0].status,"DRAFT");
+ const races=await Promise.all([quoteWrite(admin,quoteLead2,1,"create",null,null,{showNotes:false}),quoteWrite(sales,quoteLead3,1,"create",null,null,{showNotes:false})]);
+ assert.ok(races.every(x=>x.status===200),JSON.stringify(races));assert.notEqual(races[0].data.quote.quoteNo,races[1].data.quote.quoteNo);
+ await drawer.getByRole("button",{name:"Close lead drawer",exact:true}).click();
+ await page.getByRole("navigation",{name:"Registry views"}).getByRole("button",{name:"Quotes",exact:true}).click();
+ const registry=page.getByRole("region",{name:"Quotation Registry"});await registry.getByText(reference,{exact:true}).waitFor();
+ await registry.getByLabel("Search quotations",{exact:true}).fill("ACT03-1");await registry.getByRole("button",{name:"Search",exact:true}).click();
+ await registry.getByText("1 matching quotation revisions",{exact:true}).waitFor();
+ for(const width of [390,768,1440]){await page.setViewportSize({width,height:844});assert.ok(await registry.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"Quote registry overflow "+width);}
+ await page.close();
+ for(const [i,account] of accounts.entries()){
+  const read=await quoteRead(account,row.id);assert.equal(read.status,200);assert.equal(Object.hasOwn(read.data.items[0],"costTotal"),i<2);assert.equal(read.data.items[0].customerSnapshot.lines[0].note,null);
+  const rolePage=await browser.newPage({viewport:{width:1440,height:900}});rolePage.on("pageerror",error=>errors.push(error.message));
+  await rolePage.goto(url);await rolePage.waitForFunction(()=>window.plBoqFixtureReady===true);
+  assert.equal(await rolePage.evaluate(a=>window.plBoqFixture.open(a),account),true);
+  await rolePage.getByRole("button",{name:"ACT-03 quotation fixture",exact:true}).click();
+  const roleDrawer=rolePage.getByRole("dialog");await roleDrawer.getByRole("button",{name:"Quotes",exact:true}).click();
+  const rolePanel=roleDrawer.getByRole("region",{name:"Quotes workspace"});await rolePanel.getByText(reference,{exact:true}).waitFor();
+  assert.equal(await rolePanel.getByRole("form",{name:"Quotation editor"}).count(),i<2?1:0);
+  assert.equal(await rolePanel.getByRole("button",{name:"Download draft DOCX",exact:true}).count(),1);
+  const signedDocument=await rpc(account,"project_leads_quote_draft_document_v1",{...quoteArgs,p_quote_id:row.id,p_quote_version:row.version});
+  assert.equal(signedDocument.status,200,JSON.stringify(signedDocument.data));assert.equal(Object.hasOwn(signedDocument.data.quote,"costTotal"),false);
+  assert.equal(signedDocument.data.quote.customerSnapshot.lines[0].note,null);
+  await rolePanel.getByRole("button",{name:"View customer content",exact:true}).click();await rolePanel.getByRole("region",{name:"Customer quotation content"}).getByText("ACT03 Customer item",{exact:true}).waitFor();
+  assert.equal(await rolePanel.getByText("ACT03 INTERNAL NOTE",{exact:true}).count(),0);
+  for(const width of [390,768,1440]){await rolePage.setViewportSize({width,height:844});assert.ok(await roleDrawer.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"Quote drawer overflow "+roles[i]+" "+width);}
+  console.log("PROJECT_LEADS_ACT_03_SIGNED_DRAFT_ROLE_PASS",roles[i]);await rolePage.close();
+ }
+ console.log("PROJECT_LEADS_ACT_03_SIGNED_DRAFT_PASS",{roles:4,drawerViewports:12,registryViewports:3,pdf:true,docx:true,concurrentNumbering:true});
+ }
+
  const account=accounts[0];
  psql("DELETE FROM auth.sessions WHERE user_id='"+account.userId+"';");
  const revoked=await rpc(account,"project_leads_boq_v1",params);

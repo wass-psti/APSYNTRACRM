@@ -13,7 +13,7 @@ AUTH="$ID-auth"
 DB_PASSWORD="$(openssl rand -hex 24)"
 JWT_SECRET="$(openssl rand -hex 48)"
 cleanup(){
- docker rm -fv "$AUTH" "$DB" plpde-ci-s3 plpde-ci-scanner >/dev/null 2>&1 || true
+ docker rm -fv "$AUTH" "$DB" plpde-ci-s3 plpde-ci-scanner plpde-ci-mail >/dev/null 2>&1 || true
  docker network rm "$NETWORK" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -30,7 +30,7 @@ for attempt in $(seq 1 60); do
  sleep 1
 done
 test "$ready" = true
-for file in supabase/tests/project-leads/fixture.sql supabase/migration-candidates/project-leads-foundation.sql supabase/migration-candidates/project-leads-signed-registry.sql supabase/migration-candidates/project-leads-access-management.sql supabase/migration-candidates/project-leads-native-intake.sql supabase/migration-candidates/project-leads-native-lifecycle.sql supabase/migration-candidates/project-leads-client-detail-projection.sql supabase/migration-candidates/project-leads-engineering-foundation.sql supabase/migration-candidates/project-leads-engineering-lifecycle.sql supabase/migration-candidates/project-leads-boq-read.sql supabase/migration-candidates/project-leads-boq-line-lifecycle.sql supabase/migration-candidates/project-leads-boq-commercial.sql supabase/migration-candidates/project-leads-boq-bulk.sql supabase/migration-candidates/project-leads-catalog.sql supabase/migration-candidates/project-leads-rfq.sql supabase/migration-candidates/project-leads-rfq-reply.sql supabase/migration-candidates/project-leads-rfq-finalize.sql supabase/migration-candidates/project-leads-client-document-gateway.sql supabase/migration-candidates/project-leads-rfq-documents.sql supabase/tests/project-leads/document-fixture.sql; do
+for file in supabase/tests/project-leads/fixture.sql supabase/migration-candidates/project-leads-foundation.sql supabase/migration-candidates/project-leads-signed-registry.sql supabase/migration-candidates/project-leads-access-management.sql supabase/migration-candidates/project-leads-native-intake.sql supabase/migration-candidates/project-leads-native-lifecycle.sql supabase/migration-candidates/project-leads-client-detail-projection.sql supabase/migration-candidates/project-leads-engineering-foundation.sql supabase/migration-candidates/project-leads-engineering-lifecycle.sql supabase/migration-candidates/project-leads-boq-read.sql supabase/migration-candidates/project-leads-boq-line-lifecycle.sql supabase/migration-candidates/project-leads-boq-commercial.sql supabase/migration-candidates/project-leads-boq-bulk.sql supabase/migration-candidates/project-leads-catalog.sql supabase/migration-candidates/project-leads-rfq.sql supabase/migration-candidates/project-leads-rfq-reply.sql supabase/migration-candidates/project-leads-rfq-finalize.sql supabase/migration-candidates/project-leads-client-document-gateway.sql supabase/migration-candidates/project-leads-rfq-documents.sql supabase/migration-candidates/project-leads-act-03.sql supabase/tests/project-leads/document-fixture.sql; do
  docker exec -i "$DB" psql -X -q -U postgres -v ON_ERROR_STOP=1 < "$ROOT/$file"
 done
 docker exec "$DB" psql -X -q -U postgres -v ON_ERROR_STOP=1 -c "alter role postgres in database postgres set search_path = auth, public;"
@@ -68,5 +68,12 @@ db_port="$(docker port "$DB" 5432/tcp | tail -1 | sed 's/.*://')"
 test -n "$auth_port";test -n "$db_port"
 bash "$ROOT/supabase/tests/project-leads/start-document-services.sh"
 if ! command -v pdftotext >/dev/null; then sudo apt-get update && sudo apt-get install -y poppler-utils;fi
-DOCUMENT_AUTH_URL="http://127.0.0.1:$auth_port" DOCUMENT_DATABASE_URL="postgres://postgres:$DB_PASSWORD@127.0.0.1:$db_port/postgres?sslmode=disable" \
+docker run -d --name plpde-ci-mail -p 127.0.0.1:8025:8025 axllent/mailpit:v1.34.1 >/dev/null
+mail_ready=false
+for attempt in $(seq 1 40); do
+ if curl -fsS http://127.0.0.1:8025/api/v1/info >/dev/null; then mail_ready=true;break;fi
+ sleep 1
+done
+test "$mail_ready" = true
+PLPDE_SYNTHETIC_COSTING=true RFQ_TEST_MAIL_URL=http://127.0.0.1:8025 DOCUMENT_AUTH_URL="http://127.0.0.1:$auth_port" DOCUMENT_DATABASE_URL="postgres://postgres:$DB_PASSWORD@127.0.0.1:$db_port/postgres?sslmode=disable" \
  node --experimental-strip-types "$ROOT/supabase/tests/project-leads/document-signed-browser.mjs"

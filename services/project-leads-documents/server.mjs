@@ -21,9 +21,17 @@ const journal=await createDocumentJournal(env.DOCUMENT_JOURNAL_DIR);
 const runtime=createPrivateDocumentRuntime({databaseUrl:env.DOCUMENT_DATABASE_URL,authUrl:env.DOCUMENT_AUTH_URL,publishableKey:env.DOCUMENT_PUBLISHABLE_KEY,journal});
 const listener=createDocumentListener(runtime.handle);
 listener.listen(port,"127.0.0.1",()=>console.log("Private document listener ready on loopback."));
+// Disabled until the private host and exact migration are explicitly activated.
+let dueTimer=null,dueRun=null;
+if(env.DOCUMENT_QUOTE_SCHEDULER_ENABLED==="true"){
+ const processDue=()=>{if(!dueRun)dueRun=runtime.runQuoteDue().catch(()=>console.error("Quotation due processing failed; next interval will retry.")).finally(()=>{dueRun=null;});};
+ dueTimer=setInterval(processDue,60000);dueTimer.unref();processDue();
+}
 let stopping=false;
 async function stop(){
  if(stopping)return;stopping=true;
+ if(dueTimer)clearInterval(dueTimer);
+ await dueRun;
  await new Promise(resolve=>listener.close(resolve));
  await runtime.close();
 }
