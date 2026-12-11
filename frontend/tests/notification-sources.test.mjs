@@ -227,6 +227,24 @@ test("routes read acknowledgements through the owning application's existing API
   );
 });
 
+test("reports Order Intake unread counts as page-scoped when more records remain", async () => {
+  const f = fixture();
+  const original = f.orderIntakeClient.notifications.bind(f.orderIntakeClient);
+  f.orderIntakeClient.notifications = async (options) => ({
+    ...(await original(options)),
+    hasMore: true,
+  });
+
+  const result = await f.sources.loadAll({
+    timeTrackerModel: { total: 0, items: [] },
+  });
+  const source = result.sources.find((row) => row.source === "order-intake");
+
+  assert.equal(source.status, "success");
+  assert.equal(source.unreadCount, 1);
+  assert.equal(source.countsPartial, true);
+});
+
 test("a missing TimeTracker projection is an error rather than a successful empty source", async () => {
   const f = fixture();
   const result = await f.sources.loadAll();
