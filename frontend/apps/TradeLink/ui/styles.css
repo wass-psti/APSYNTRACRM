@@ -3069,7 +3069,7 @@ html[data-aps-monday-theme="dark"] #app#app .aps-app-reference .tl-react-app-roo
  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-totals .tl-draft-finance-results dd{
   justify-content:flex-start;text-align:left;
  }
- :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-totals .tl-ref-total-discount-fields{
+ :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-totals .tl-draft-finance-results dd.tl-ref-total-discount-fields{
   grid-template-columns:minmax(0,1fr) minmax(112px,136px);
  }
  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-totals .tl-ref-total-discount-fields output{
@@ -3084,7 +3084,7 @@ html[data-aps-monday-theme="dark"] #app#app .aps-app-reference .tl-react-app-roo
  }
 }
 @media(max-width:360px){
- :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-totals .tl-ref-total-discount-fields{
+ :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-totals .tl-draft-finance-results dd.tl-ref-total-discount-fields{
   grid-template-columns:minmax(0,1fr);
  }
  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-totals .tl-ref-total-discount-fields output{
