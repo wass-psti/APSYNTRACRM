@@ -34,6 +34,12 @@ BEGIN
  BEGIN PERFORM project_leads.handover_po_variance(99999999999999,580,'USD','PHP',snapshot); RAISE EXCEPTION 'Overflow accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
 END $pl$;
 
+INSERT INTO project_leads.units(id,code,label,"updatedAt") VALUES('a0400000-0000-4000-8000-000000000020','act04-ea','Each',now());
+INSERT INTO project_leads.suppliers(id,name,"normalizedName",status,"updatedAt") VALUES('a0400000-0000-4000-8000-000000000021','ACT04 supplier','act04 supplier','active',now());
+INSERT INTO project_leads.boq_lines(id,"leadId",position,description,"modelPartNo",quantity,"unitId",note,"supplierId","buyingPrice","buyingCurrencyCode","priceStatus","updatedAt") VALUES('a0400000-0000-4000-8000-000000000022','a0400000-0000-4000-8000-000000000001',1,'PLC fixture','ACT04-PLC',2,'a0400000-0000-4000-8000-000000000020','Fixture note','a0400000-0000-4000-8000-000000000021',60,'PHP','PRICED',now());
+INSERT INTO project_leads.quote_lines(id,"quoteId","boqLineId",description,note,quantity,unit,"unitPrice","lineTotal","unitCost","updatedAt") VALUES('a0400000-0000-4000-8000-000000000023','a0400000-0000-4000-8000-000000000010','a0400000-0000-4000-8000-000000000022','PLC fixture','Fixture note',2,'act04-ea',290,580,60,now());
+UPDATE project_leads.quotes SET "costTotal"=120,"customerSnapshot"='{"schemaVersion":1,"currencyCode":"PHP","minorUnit":2,"lines":[{"boqLineId":"a0400000-0000-4000-8000-000000000022","position":1,"description":"PLC fixture","partNo":"ACT04-PLC","quantity":"2","unit":"act04-ea","note":null}]}'::jsonb WHERE id='a0400000-0000-4000-8000-000000000010';
+
 UPDATE project_leads.users SET "roleId"=(SELECT id FROM project_leads.roles WHERE key='sales_estimator') WHERE id='20000000-0000-4000-8000-000000000002';
 SET LOCAL ROLE authenticated;
 SELECT set_config('fixture.workspace','00000000-0000-4000-8000-000000000001',true),set_config('fixture.session','active',true),set_config('fixture.uid','30000000-0000-4000-8000-000000000001',true);
@@ -69,6 +75,7 @@ BEGIN
  BEGIN PERFORM public.project_leads_handover_write_v1(w,k,4,'order',order_fields||'{"attachmentId":"a0400000-0000-4000-8000-000000000014"}'); RAISE EXCEPTION 'Unscanned PO accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
  p:=public.project_leads_handover_write_v1(w,k,4,'order',order_fields);
  po:=(p->'orders'->0->>'id')::uuid;
+ IF p->'procurement'->'preview'->>'budgetTotal' IS DISTINCT FROM '120.00' OR p->'procurement'->'preview'->'rows'->0->>'budgetUnitCost' IS DISTINCT FROM '60.0000' OR p->'procurement'->'preview'->'rows'->0->>'supplier' IS DISTINCT FROM 'ACT04 supplier' THEN RAISE EXCEPTION 'Reconciled procurement mismatch: %',p->'procurement'; END IF;
  IF p->'lead'->>'version'<>'5' OR p->'orders'->0->>'varianceVsQuote'<>'0.0000' OR p->'orders'->0->>'documentAssociated'<>'true' OR p->'orders'->0->>'verifiedAt' IS NOT NULL THEN RAISE EXCEPTION 'PO creation mismatch: %',p->'orders'; END IF;
  BEGIN PERFORM public.project_leads_handover_write_v1(w,k,5,'order',order_fields); RAISE EXCEPTION 'Duplicate PO accepted'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
  p:=public.project_leads_handover_write_v1(w,k,5,'checklist',jsonb_build_object('definitionId',po_def,'complete',true));
@@ -82,6 +89,30 @@ RESET ROLE;
 DO $pl$ BEGIN
  IF (SELECT count(*) FROM project_leads.handovers WHERE "leadId"='a0400000-0000-4000-8000-000000000001')<>1 OR EXISTS(SELECT 1 FROM project_leads.projects WHERE "leadId"='a0400000-0000-4000-8000-000000000001') THEN RAISE EXCEPTION 'Unexpected handover or project count'; END IF;
  IF has_function_privilege('anon','public.project_leads_handover_v1(uuid,uuid)','EXECUTE') THEN RAISE EXCEPTION 'Anonymous read enabled'; END IF;
+END $pl$;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('fixture.uid','30000000-0000-4000-8000-000000000004',true);
+DO $pl$
+DECLARE p jsonb;
+BEGIN
+ p:=public.project_leads_handover_v1('00000000-0000-4000-8000-000000000001','a0400000-0000-4000-8000-000000000001')->'procurement'->'preview';
+ IF p->'rows'->0->>'description' IS DISTINCT FROM 'PLC fixture' OR p ? 'budgetTotal' OR p->'rows'->0 ? 'budgetUnitCost' OR p->'rows'->0 ? 'budgetCost' THEN RAISE EXCEPTION 'Public procurement projection mismatch'; END IF;
+END $pl$;
+RESET ROLE;
+DO $pl$
+DECLARE k uuid:='a0400000-0000-4000-8000-000000000001'; b uuid:='a0400000-0000-4000-8000-000000000022'; m jsonb;
+BEGIN
+ UPDATE project_leads.boq_lines SET quantity=3 WHERE id=b;
+ m:=project_leads.handover_procurement_model(k);
+ IF m->'preview' IS DISTINCT FROM 'null'::jsonb OR jsonb_array_length(m->'blockers')=0 THEN RAISE EXCEPTION 'Changed scope accepted'; END IF;
+ UPDATE project_leads.boq_lines SET quantity=2,"buyingPrice"=61 WHERE id=b;
+ IF project_leads.handover_procurement_model(k)->'preview' IS DISTINCT FROM 'null'::jsonb THEN RAISE EXCEPTION 'Changed price accepted'; END IF;
+ UPDATE project_leads.boq_lines SET "buyingPrice"=60 WHERE id=b;
+ UPDATE project_leads.suppliers SET status='inactive' WHERE id='a0400000-0000-4000-8000-000000000021';
+ IF project_leads.handover_procurement_model(k)->'preview' IS DISTINCT FROM 'null'::jsonb THEN RAISE EXCEPTION 'Inactive supplier accepted'; END IF;
+ UPDATE project_leads.suppliers SET status='active' WHERE id='a0400000-0000-4000-8000-000000000021';
+ IF project_leads.handover_procurement_model(k)->'preview'->>'budgetTotal' IS DISTINCT FROM '120.00' THEN RAISE EXCEPTION 'Restored procurement mismatch'; END IF;
 END $pl$;
 
 -- A synthetic already-completed project exercises the original reopen contract;

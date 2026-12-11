@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {spawnSync} from "node:child_process";
+import {unzipSync,strFromU8} from "fflate";
 
 // Genuine signed GoTrue session, actual PostgreSQL candidate RPCs; disposable CI only.
 export async function qualifyHandoverPreparation({sql,context,origin,accounts,workspace,clientA}){
@@ -8,6 +11,10 @@ export async function qualifyHandoverPreparation({sql,context,origin,accounts,wo
  const [lead]=await sql`INSERT INTO project_leads.leads(id,"leadNo",name,"stageId","clientId","updatedAt") SELECT gen_random_uuid(),'ACT04-HANDOVER','Handover fixture',id,${clientA}::uuid,now() FROM project_leads.stage_definitions WHERE key='po_received' RETURNING id`;
  await sql`INSERT INTO project_leads.currencies(id,code,name,"updatedAt") VALUES(gen_random_uuid(),'PHP','Philippine peso',now()),(gen_random_uuid(),'USD','US dollar',now()) ON CONFLICT(code) DO NOTHING`;
  const [quote]=await sql`INSERT INTO project_leads.quotes(id,"leadId","quoteNo",status,"currencyCode","markupPctSnapshot","fxSnapshot","taxRuleSnapshot","taxRateSnapshot","grandTotal","sentAt","updatedAt") VALUES(gen_random_uuid(),${lead.id}::uuid,'ACT04-PO-QUOTE','ACCEPTED','PHP',0,${sql.json({quoteCurrencyCode:"PHP",baseCurrencyCode:"PHP",calculationDate:"2026-12-07",rates:[{fromCurrencyCode:"USD",toCurrencyCode:"PHP",rate:"58",effectiveDate:"2026-12-01"},{fromCurrencyCode:"USD",toCurrencyCode:"PHP",rate:"60",effectiveDate:"2026-12-08"}]})},'{}',0,580,now(),now()) RETURNING id`;
+ const [unit]=await sql`INSERT INTO project_leads.units(id,code,label,"updatedAt") VALUES(gen_random_uuid(),'act04-browser-ea','Each',now()) RETURNING id`;
+ const [boq]=await sql`INSERT INTO project_leads.boq_lines(id,"leadId",position,description,"modelPartNo",quantity,"unitId",note,"buyingPrice","buyingCurrencyCode","priceStatus","updatedAt") VALUES(gen_random_uuid(),${lead.id}::uuid,1,'PLC fixture','ACT04-PLC',2,${unit.id}::uuid,'Fixture note',60,'PHP','PRICED',now()) RETURNING id`;
+ await sql`INSERT INTO project_leads.quote_lines(id,"quoteId","boqLineId",description,note,quantity,unit,"unitPrice","lineTotal","unitCost","updatedAt") VALUES(gen_random_uuid(),${quote.id}::uuid,${boq.id}::uuid,'PLC fixture','Fixture note',2,'act04-browser-ea',290,580,60,now())`;
+ await sql`UPDATE project_leads.quotes SET "costTotal"=120,"customerSnapshot"=${sql.json({schemaVersion:1,currencyCode:"PHP",minorUnit:2,lines:[{boqLineId:boq.id,position:1,description:"PLC fixture",partNo:"ACT04-PLC",quantity:"2",unit:"act04-browser-ea",note:null}]})} WHERE id=${quote.id}::uuid`;
  const call=async(account,name,args={})=>{
   const response=await fetch(origin+"/__document-detail",{method:"POST",headers:{authorization:"Bearer "+account.token,"content-type":"application/json"},body:JSON.stringify({name,args:{p_workspace_id:workspace,p_lead_id:lead.id,...args}})});
   return {status:response.status,data:await response.json()};
@@ -44,7 +51,7 @@ export async function qualifyHandoverPreparation({sql,context,origin,accounts,wo
  await orderForm.getByLabel("Purchase order currency").selectOption("USD");
  await orderForm.getByRole("button",{name:"Record purchase order",exact:true}).click();
  await orderForm.getByRole("button",{name:"Save purchase order changes",exact:true}).waitFor();
- let recorded=await read(seller);assert.equal(recorded.lead.version,4);assert.equal(recorded.orders[0].varianceVsQuote,"0.0000");assert.equal(recorded.orders[0].documentAssociated,false);
+ let recorded=await read(seller);assert.equal(recorded.lead.version,4);assert.equal(recorded.orders[0].varianceVsQuote,"0.0000");assert.equal(recorded.orders[0].documentAssociated,false);assert.equal(recorded.procurement.preview.budgetTotal,"120.00");
  await orderForm.getByLabel("Purchase order amount").fill("11");
  await orderForm.getByLabel("Variance note").fill("Approved disposable variance");
  await orderForm.getByRole("button",{name:"Save purchase order changes",exact:true}).click();
@@ -59,10 +66,23 @@ export async function qualifyHandoverPreparation({sql,context,origin,accounts,wo
   assert.equal(await panel.getByRole("button",{name:"Assign project manager",exact:true}).count(),i<2?1:0);
   assert.equal(await panel.getByRole("form",{name:"Purchase order editor"}).count(),i<2?1:0);
   for(const width of [390,768,1440]){await p.setViewportSize({width,height:844});assert.ok(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"Handover overflow "+roles[i]+" "+width);}
+  if(i===0||i===3){
+   const preview=panel.getByRole("article",{name:"Procurement preview"});
+   await preview.getByText("PLC fixture",{exact:true}).waitFor();
+   assert.equal(await preview.getByText("Approved budget total: PHP 120.00",{exact:true}).count(),i===0?1:0);
+   for(const format of ["PDF","XLSX"]){
+    const pending=p.waitForEvent("download");await preview.getByRole("button",{name:"Download draft "+format,exact:true}).click();
+    const download=await pending,local=await download.path(),bytes=await readFile(local);assert.match(download.suggestedFilename(),/draft/i);
+    let content;
+    if(format==="PDF"){assert.equal(bytes.subarray(0,5).toString(),"%PDF-");const extracted=spawnSync("pdftotext",[local,"-"],{encoding:"utf8"});assert.equal(extracted.status,0,extracted.stderr);content=extracted.stdout;}
+    else {content=strFromU8(unzipSync(bytes)["xl/worksheets/sheet1.xml"]);}
+    assert.match(content,/DRAFT/i);assert.match(content,/PLC fixture/);assert.equal(/Approved budget total/i.test(content),i===0);
+   }
+  }
   if(i!==0)await p.close();
  }
  await page.close();
  const [counts]=await sql`SELECT (SELECT count(*) FROM project_leads.handovers WHERE "leadId"=${lead.id}::uuid)::int AS handovers,(SELECT count(*) FROM project_leads.projects WHERE "leadId"=${lead.id}::uuid)::int AS projects`;
  assert.deepEqual({...counts},{handovers:1,projects:0});
- console.log("PROJECT_LEADS_ACT04_HANDOVER_BROWSER_PASS",{roles:4,viewports:12,manager:true,checklist:true,stale:true,noProject:true,purchaseOrder:true,fxSnapshot:true});
+ console.log("PROJECT_LEADS_ACT04_HANDOVER_BROWSER_PASS",{roles:4,viewports:12,manager:true,checklist:true,stale:true,noProject:true,purchaseOrder:true,fxSnapshot:true,procurementDrafts:4});
 }
