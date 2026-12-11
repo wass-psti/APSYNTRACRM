@@ -86,14 +86,18 @@ begin
    perform public.intracom_submit_v1(w,gen_random_uuid(),t,1,'delete-batch',jsonb_build_object('targets',targets));
    raise exception 'Unauthorized batch target accepted';
  exception when insufficient_privilege then null; end;
- assert exists(select 1 from intracom.thread where id=t and deleted_at is null);
- assert exists(select 1 from intracom.thread where id=b and deleted_at is null);
- assert not exists(select 1 from intracom.thread_event where thread_id=t and event_kind='delete');
+ assert exists(select 1 from jsonb_array_elements(public.intracom_list_v1(w,'{"query":"Batch denied fixture"}',50,null)->'items') x where x->>'id'=t::text);
+ assert exists(select 1 from jsonb_array_elements(public.intracom_list_v1(w,'{"query":"Batch denied fixture"}',50,null)->'items') x where x->>'id'=b::text);
+ perform set_config('fixture.denied_owner',t::text,false);
+ perform set_config('fixture.denied_foreign',b::text,false);
  perform set_config('fixture.management_deleted',t::text,false);
 end $$;
 reset role;
 do $$ begin
  assert exists(select 1 from intracom.thread where id=current_setting('fixture.management_deleted')::uuid and deleted_at is not null);
  assert exists(select 1 from intracom.thread_event where thread_id=current_setting('fixture.management_deleted')::uuid and event_kind='delete');
+ assert exists(select 1 from intracom.thread where id=current_setting('fixture.denied_owner')::uuid and deleted_at is null);
+ assert exists(select 1 from intracom.thread where id=current_setting('fixture.denied_foreign')::uuid and deleted_at is null);
+ assert not exists(select 1 from intracom.thread_event where thread_id=current_setting('fixture.denied_owner')::uuid and event_kind='delete');
  assert not has_function_privilege('authenticated','intracom.delete_threads(uuid,uuid,uuid,uuid,bigint,text,jsonb)','execute');
 end $$;
