@@ -1,11 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": [
-      "ES2022",
-      "DOM",
-      "DOM.Iterable"
-    ],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
@@ -27,8 +23,7 @@
     "frontend/apps/TradeLink/ui/**/*.tsx",
     "frontend/apps/CrmShell/ui/**/*.tsx"
   ],
-  "exclude": [
-    "node_modules",
-    "dist"
-  ]
+  "exclude": ["node_modules", "dist"]
 }
+
+[executed on device: Mac (7dc33a38-eaac-402f-bd53-f57d7f7dc385)]

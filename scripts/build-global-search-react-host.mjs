@@ -16,13 +16,13 @@ await build({
   base: "./",
   logLevel: "warn",
   define: {
-    "process.env.NODE_ENV": JSON.stringify("production")
+    "process.env.NODE_ENV": JSON.stringify("production"),
   },
   build: {
     lib: {
       entry: resolve(root, "frontend/apps/CrmShell/ui/mount.js"),
       formats: ["es"],
-      fileName: "global-search-react-host"
+      fileName: "global-search-react-host",
     },
     outDir: output,
     emptyOutDir: true,
@@ -32,10 +32,10 @@ await build({
     target: "es2022",
     rolldownOptions: {
       output: {
-        codeSplitting: false
-      }
-    }
-  }
+        codeSplitting: false,
+      },
+    },
+  },
 });
 
 const bundlePath = resolve(output, "global-search-react-host.js");
@@ -45,16 +45,16 @@ const stylesheet = readFileSync(stylesheetPath, "utf8");
 
 const componentSource = readFileSync(
   resolve(root, "frontend/apps/CrmShell/ui/GlobalSearchPalette.tsx"),
-  "utf8"
+  "utf8",
 );
 const mountSource = readFileSync(
   resolve(root, "frontend/apps/CrmShell/ui/mount.js"),
-  "utf8"
+  "utf8",
 );
 assert.match(
   mountSource,
   /import\s+["']\.\/styles\.css["']/,
-  "The React host entry point must import its palette stylesheet so Vite emits the CSS asset."
+  "The React host entry point must import its palette stylesheet so Vite emits the CSS asset.",
 );
 
 assert.match(bundle, /mountGlobalSearchReactHost/);
@@ -66,20 +66,25 @@ assert.doesNotMatch(mountSource, /dangerouslySetInnerHTML/);
 assert.doesNotMatch(
   bundle,
   /\b(?:from|import)\s*["'](?:react|react-dom|scheduler)(?:\/[^"']*)?["']/,
-  "The production bundle must include React and contain no unresolved React imports."
+  "The production bundle must include React and contain no unresolved React imports.",
 );
 assert.match(stylesheet, /aps-global-search-dialog/);
 assert.match(stylesheet, /aps-global-search-option/);
 assert.match(stylesheet, /--tw-/);
 assert.match(stylesheet, /prefers-reduced-motion/);
 
-console.log(JSON.stringify({
-  bundle: "frontend/apps/CrmShell/ui/generated/global-search-react-host.js",
-  stylesheet: "frontend/apps/CrmShell/ui/generated/global-search-react-host.css",
-  bundleBytes: Buffer.byteLength(bundle),
-  stylesheetBytes: Buffer.byteLength(stylesheet),
-  bundleSha256: createHash("sha256").update(bundle).digest("hex"),
-  stylesheetSha256: createHash("sha256").update(stylesheet).digest("hex"),
-  reactBundled: true,
-  codeSplitting: false
-}));
+console.log(
+  JSON.stringify({
+    bundle: "frontend/apps/CrmShell/ui/generated/global-search-react-host.js",
+    stylesheet:
+      "frontend/apps/CrmShell/ui/generated/global-search-react-host.css",
+    bundleBytes: Buffer.byteLength(bundle),
+    stylesheetBytes: Buffer.byteLength(stylesheet),
+    bundleSha256: createHash("sha256").update(bundle).digest("hex"),
+    stylesheetSha256: createHash("sha256").update(stylesheet).digest("hex"),
+    reactBundled: true,
+    codeSplitting: false,
+  }),
+);
+
+[executed on device: Mac (7dc33a38-eaac-402f-bd53-f57d7f7dc385)]

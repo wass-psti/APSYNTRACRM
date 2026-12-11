@@ -1,12 +1,13 @@
 const REACT_HOST_VERSION = "cp-crm-ui-standard-02a-20261211";
 
-const loadGlobalSearchReactBundle = () => import(
-  new URL(
-    "./apps/CrmShell/ui/generated/global-search-react-host.js?v=" +
-      REACT_HOST_VERSION,
-    import.meta.url
-  ).href
-);
+const loadGlobalSearchReactBundle = () =>
+  import(
+    new URL(
+      "./apps/CrmShell/ui/generated/global-search-react-host.js?v=" +
+        REACT_HOST_VERSION,
+      import.meta.url,
+    ).href
+  );
 
 let stylesheetPromise = null;
 
@@ -15,11 +16,13 @@ function loadGlobalSearchReactStylesheet(container) {
 
   const document = container.ownerDocument;
   if (!document?.head) {
-    return Promise.reject(new Error("Global Search document head is unavailable."));
+    return Promise.reject(
+      new Error("Global Search document head is unavailable."),
+    );
   }
 
   const existing = document.querySelector(
-    "link[data-crm-global-search-react-styles]"
+    "link[data-crm-global-search-react-styles]",
   );
   if (existing?.dataset.crmGlobalSearchReactStyles === "ready") {
     stylesheetPromise = Promise.resolve(true);
@@ -38,20 +41,30 @@ function loadGlobalSearchReactStylesheet(container) {
   link.href = new URL(
     "./apps/CrmShell/ui/generated/global-search-react-host.css?v=" +
       REACT_HOST_VERSION,
-    import.meta.url
+    import.meta.url,
   ).href;
   link.dataset.crmGlobalSearchReactStyles = "loading";
 
   link.__crmGlobalSearchReactReady = new Promise((resolve, reject) => {
-    link.addEventListener("load", () => {
-      link.dataset.crmGlobalSearchReactStyles = "ready";
-      resolve(true);
-    }, { once: true });
-    link.addEventListener("error", () => {
-      link.remove();
-      stylesheetPromise = null;
-      reject(new Error("Global Search React stylesheet could not be loaded."));
-    }, { once: true });
+    link.addEventListener(
+      "load",
+      () => {
+        link.dataset.crmGlobalSearchReactStyles = "ready";
+        resolve(true);
+      },
+      { once: true },
+    );
+    link.addEventListener(
+      "error",
+      () => {
+        link.remove();
+        stylesheetPromise = null;
+        reject(
+          new Error("Global Search React stylesheet could not be loaded."),
+        );
+      },
+      { once: true },
+    );
     document.head.append(link);
   });
 
@@ -71,3 +84,5 @@ export async function mountGlobalSearchReactHost(container, props = {}) {
   }
   return bundle.mountGlobalSearchReactHost(container, props);
 }
+
+[executed on device: Mac (7dc33a38-eaac-402f-bd53-f57d7f7dc385)]

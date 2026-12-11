@@ -43,7 +43,7 @@ export function GlobalSearchPalette({
   onQueryChange,
   onClose,
   onSelect,
-  onReady
+  onReady,
 }: GlobalSearchPaletteProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -59,14 +59,15 @@ export function GlobalSearchPalette({
   useEffect(() => {
     if (activeIndex < 0) return;
     const active = resultsRef.current?.querySelector<HTMLElement>(
-      '[data-result-index="' + activeIndex + '"]'
+      '[data-result-index="' + activeIndex + '"]',
     );
     active?.scrollIntoView?.({ block: "nearest" });
   }, [activeIndex, results.length]);
 
-  const emptyMessage = query.trim().length >= 2
-    ? "No matching applications, boards or records."
-    : "Type at least 2 characters to search.";
+  const emptyMessage =
+    query.trim().length >= 2
+      ? "No matching applications, boards or records."
+      : "Type at least 2 characters to search.";
 
   return (
     <div
@@ -115,7 +116,7 @@ export function GlobalSearchPalette({
             type="text"
             className="aps-global-search-input"
             value={query}
-            onChange={event => onQueryChange(event.currentTarget.value)}
+            onChange={(event) => onQueryChange(event.currentTarget.value)}
             placeholder="Search applications, boards and records…"
             autoComplete="off"
             spellCheck={false}
@@ -155,58 +156,72 @@ export function GlobalSearchPalette({
           role="listbox"
           aria-label="Search results"
         >
-          {results.length > 0 ? results.map((item, index) => (
-            <button
-              key={item.type + "|" + item.id}
-              type="button"
-              role="option"
-              tabIndex={-1}
-              id={"aps-global-search-option-" + index}
-              className={
-                "aps-global-search-option" +
-                (activeIndex === index ? " is-active" : "")
-              }
-              aria-selected={activeIndex === index}
-              data-result-index={index}
-              data-result-type={item.type}
-              onClick={() => onSelect(index)}
-            >
-              <span className="aps-global-search-option-icon" aria-hidden="true">
-                <AppIcon name={resultIcon(item.type)} size={17} />
-              </span>
-              <span className="aps-global-search-option-copy">
-                <strong className="aps-global-search-option-title">
-                  {item.title}
-                </strong>
-                <span className="aps-global-search-option-subtitle">
-                  {item.subtitle}
-                </span>
-              </span>
-              <span
+          {results.length > 0 ? (
+            results.map((item, index) => (
+              <button
+                key={item.type + "|" + item.id}
+                type="button"
+                role="option"
+                tabIndex={-1}
+                id={"aps-global-search-option-" + index}
                 className={
-                  "aps-global-search-option-kind" +
-                  (item.kind === "Application" ? " is-application" : "")
+                  "aps-global-search-option" +
+                  (activeIndex === index ? " is-active" : "")
                 }
+                aria-selected={activeIndex === index}
+                data-result-index={index}
+                data-result-type={item.type}
+                onClick={() => onSelect(index)}
               >
-                {item.kind}
-              </span>
-              {item.excerpt ? (
-                <span className="aps-global-search-option-excerpt">
-                  {item.excerpt}
+                <span
+                  className="aps-global-search-option-icon"
+                  aria-hidden="true"
+                >
+                  <AppIcon name={resultIcon(item.type)} size={17} />
                 </span>
-              ) : null}
-            </button>
-          )) : (
+                <span className="aps-global-search-option-copy">
+                  <strong className="aps-global-search-option-title">
+                    {item.title}
+                  </strong>
+                  <span className="aps-global-search-option-subtitle">
+                    {item.subtitle}
+                  </span>
+                </span>
+                <span
+                  className={
+                    "aps-global-search-option-kind" +
+                    (item.kind === "Application" ? " is-application" : "")
+                  }
+                >
+                  {item.kind}
+                </span>
+                {item.excerpt ? (
+                  <span className="aps-global-search-option-excerpt">
+                    {item.excerpt}
+                  </span>
+                ) : null}
+              </button>
+            ))
+          ) : (
             <div className="aps-global-search-empty">{emptyMessage}</div>
           )}
         </div>
 
         <div className="aps-global-search-footer">
-          <span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
-          <span><kbd>↵</kbd> Open</span>
-          <span><kbd>Esc</kbd> Close</span>
+          <span>
+            <kbd>↑</kbd>
+            <kbd>↓</kbd> Navigate
+          </span>
+          <span>
+            <kbd>↵</kbd> Open
+          </span>
+          <span>
+            <kbd>Esc</kbd> Close
+          </span>
         </div>
       </section>
     </div>
   );
 }
+
+[executed on device: Mac (7dc33a38-eaac-402f-bd53-f57d7f7dc385)]

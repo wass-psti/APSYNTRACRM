@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const read = path => readFileSync(path, "utf8");
+const read = (path) => readFileSync(path, "utf8");
 const source = read("frontend/global-search.js");
 const host = read("frontend/global-search-react-host.js");
 const component = read("frontend/apps/CrmShell/ui/GlobalSearchPalette.tsx");
@@ -26,8 +26,14 @@ test("Global Search React presentation uses the shared React, TypeScript and sha
   assert.match(component, /role="option"/);
   assert.match(component, /aria-activedescendant/);
   assert.doesNotMatch(component, /dangerouslySetInnerHTML|innerHTML/);
-  assert.doesNotMatch(component, /fetch\(|XMLHttpRequest|WebSocket|localStorage|sessionStorage/);
-  assert.match(mount, /mountReactHost\(container, GlobalSearchPalette, props\)/);
+  assert.doesNotMatch(
+    component,
+    /fetch\(|XMLHttpRequest|WebSocket|localStorage|sessionStorage/,
+  );
+  assert.match(
+    mount,
+    /mountReactHost\(container, GlobalSearchPalette, props\)/,
+  );
   assert.match(mount, /import "\.\/styles\.css"/);
 });
 
@@ -41,38 +47,68 @@ test("the React host loads its versioned stylesheet before the self-contained bu
   assert.match(build, /minify: "oxc"/);
   assert.match(
     build,
-    /The production bundle must include React and contain no unresolved React imports/
+    /The production bundle must include React and contain no unresolved React imports/,
   );
   assert.match(
     build,
     /entry:\s*resolve\(root,\s*"frontend\/apps\/CrmShell\/ui\/mount\.js"\)/,
-    "The Vite build must use the host entry point that imports the palette stylesheet."
+    "The Vite build must use the host entry point that imports the palette stylesheet.",
   );
   assert.match(build, /assert\.match\(\s*mountSource/);
   assert.match(build, /componentSource/);
-  assert.match(build, /assert\.doesNotMatch\(componentSource, \/dangerouslySetInnerHTML\/\)/);
+  assert.match(
+    build,
+    /assert\.doesNotMatch\(componentSource, \/dangerouslySetInnerHTML\/\)/,
+  );
 });
 
 test("the controller preserves the existing search engine and native fallback", () => {
-  assert.match(source, /import \{mountGlobalSearchReactHost\} from '\.\/global-search-react-host\.js'/);
+  assert.match(
+    source,
+    /import \{mountGlobalSearchReactHost\} from '\.\/global-search-react-host\.js'/,
+  );
   assert.match(source, /void mountGlobalSearchReactHost\(reactRoot/);
   assert.match(source, /fallbackBackdrop\.dataset\.globalSearchReactFallback/);
   assert.match(source, /if\(reactActive\)updateReact\(\)/);
-  assert.match(source, /buildGlobalSearchResults\(query,\{boards,modules,navigation,records\}\)/);
+  assert.match(
+    source,
+    /buildGlobalSearchResults\(query,\{boards,modules,navigation,records\}\)/,
+  );
   assert.match(source, /event\.key==='ArrowDown'\|\|event\.key==='ArrowUp'/);
   assert.match(source, /event\.key==='Enter'/);
   assert.match(source, /event\.key==='Escape'/);
-  assert.match(source, /if\(active===input\)\{event\.preventDefault\(\);closeButton\.focus\(\);\}/);
-  assert.match(source, /else if\(active===closeButton\)\{event\.preventDefault\(\);input\.focus\(\);\}/);
+  assert.match(
+    source,
+    /if\(active===input\)\{event\.preventDefault\(\);closeButton\.focus\(\);\}/,
+  );
+  assert.match(
+    source,
+    /else if\(active===closeButton\)\{event\.preventDefault\(\);input\.focus\(\);\}/,
+  );
   assert.match(source, /serial!==requestSerial/);
-  assert.match(source, /setTimeout\(\(\)=>\{debounceHandle=null;void runSearch\(\);\},180\)/);
-  assert.match(source, /else if\(!restoreFocus\)doc\.activeElement\?\.blur\?\.\(\);/);
-  assert.doesNotMatch(source, /\.innerHTML\s*=|insertAdjacentHTML|document\.write|eval\(/);
+  assert.match(
+    source,
+    /setTimeout\(\(\)=>\{debounceHandle=null;void runSearch\(\);\},180\)/,
+  );
+  assert.match(
+    source,
+    /else if\(!restoreFocus\)doc\.activeElement\?\.blur\?\.\(\);/,
+  );
+  assert.doesNotMatch(
+    source,
+    /\.innerHTML\s*=|insertAdjacentHTML|document\.write|eval\(/,
+  );
 });
 
 test("the stylesheet uses prefixed Tailwind utilities without global Preflight", () => {
-  assert.match(styles, /@import "tailwindcss\/theme\.css" layer\(theme\) prefix\(tw\)/);
-  assert.match(styles, /@import "tailwindcss\/utilities\.css" layer\(utilities\) prefix\(tw\)/);
+  assert.match(
+    styles,
+    /@import "tailwindcss\/theme\.css" layer\(theme\) prefix\(tw\)/,
+  );
+  assert.match(
+    styles,
+    /@import "tailwindcss\/utilities\.css" layer\(utilities\) prefix\(tw\)/,
+  );
   assert.match(styles, /@source "\.\.\/\.\.\/\.\.\/react\/ui"/);
   assert.match(styles, /@source "\.\/GlobalSearchPalette\.tsx"/);
   assert.doesNotMatch(styles, /@import "tailwindcss\/index\.css"/);
@@ -89,18 +125,32 @@ test("the self-contained bundle is built and shipped with the Cloudflare runtime
   }
   assert.equal(
     packageJson.scripts["build:global-search-react"],
-    "node scripts/build-global-search-react-host.mjs"
+    "node scripts/build-global-search-react-host.mjs",
   );
   assert.match(tsconfig, /frontend\/apps\/CrmShell\/ui\/\*\*\/\*\.tsx/);
   assert.match(cloudflare, /build-global-search-react-host\.mjs/);
-  assert.equal((cloudflare.match(/build-global-search-react-host\.mjs/g) || []).length, 1);
-  assert.match(cloudflare, /frontend\/apps\/CrmShell\/ui\/generated\/global-search-react-host\.js/);
-  assert.match(cloudflare, /frontend\/apps\/CrmShell\/ui\/generated\/global-search-react-host\.css/);
+  assert.equal(
+    (cloudflare.match(/build-global-search-react-host\.mjs/g) || []).length,
+    1,
+  );
+  assert.match(
+    cloudflare,
+    /frontend\/apps\/CrmShell\/ui\/generated\/global-search-react-host\.js/,
+  );
+  assert.match(
+    cloudflare,
+    /frontend\/apps\/CrmShell\/ui\/generated\/global-search-react-host\.css/,
+  );
 });
 
 test("the frontend workflow runs the dedicated Chromium interaction acceptance", () => {
-  assert.match(workflow, /Verify CRM Global Search React presentation and browser interactions/);
+  assert.match(
+    workflow,
+    /Verify CRM Global Search React presentation and browser interactions/,
+  );
   assert.match(workflow, /cp-crm-global-search-02a-browser\.mjs/);
   assert.match(browser, /viewportWidths/);
   assert.match(browser, /focusRestored/);
 });
+
+[executed on device: Mac (7dc33a38-eaac-402f-bd53-f57d7f7dc385)]

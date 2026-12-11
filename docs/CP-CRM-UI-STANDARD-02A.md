@@ -23,15 +23,17 @@ Modernize the application-wide Global Search palette using the existing React 19
 
 ## Acceptance
 
-| Milestone | Measurable criterion |
-|---|---|
-| M1 — React integration | Shared React host mounts the palette and native fallback remains available |
-| M2 — Search regression | Module, page, board, native-record and board-record result types remain available |
-| M3 — Interaction | Meta/Control+K, arrows, Enter, Escape, Tab and focus restoration pass |
-| M4 — Responsive/theme | 320, 390, 768 and 1440px; light and dark; reduced-motion and contrast checks pass |
-| M5 — Build/package | Self-contained JS/CSS assets generated, included in Cloudflare archive and parity checked |
-| M6 — Hosted release | Mainline validation, serialized Worker deployment and exact hosted asset verification pass |
+| Milestone              | Measurable criterion                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------ |
+| M1 — React integration | Shared React host mounts the palette and native fallback remains available                 |
+| M2 — Search regression | Module, page, board, native-record and board-record result types remain available          |
+| M3 — Interaction       | Meta/Control+K, arrows, Enter, Escape, Tab and focus restoration pass                      |
+| M4 — Responsive/theme  | 320, 390, 768 and 1440px; light and dark; reduced-motion and contrast checks pass          |
+| M5 — Build/package     | Self-contained JS/CSS assets generated, included in Cloudflare archive and parity checked  |
+| M6 — Hosted release    | Mainline validation, serialized Worker deployment and exact hosted asset verification pass |
 
 ## Verification evidence
 
 The dedicated browser acceptance runs against the actual React host and existing controller with synthetic workspace fixtures. It does not mutate production records or call live application APIs.
+
+[executed on device: Mac (7dc33a38-eaac-402f-bd53-f57d7f7dc385)]
