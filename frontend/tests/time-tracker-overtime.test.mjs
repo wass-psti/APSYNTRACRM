@@ -931,9 +931,10 @@ test('OT maximum request is 20 hours (1200 minutes)',()=>{
  const sql20=readFileSync(new URL('../../supabase/migrations/20261208040000_cp_tt_ot_max_20_hours.sql',import.meta.url),'utf8');
  assert.match(sql20,/'BETWEEN 1 AND 1200'/);
  assert.match(sql20,/'<= 1200\)'/);
- const sql=readFileSync(new URL('../../supabase/migrations/20261208030000_cp_tt_ot_max_12_hours.sql',import.meta.url),'utf8');
- assert.match(sql,/'BETWEEN 1 AND 480','BETWEEN 1 AND 720'/);
- assert.match(sql,/'<= 480\)','<= 720\)'/);
+ // The 20-hour migration supersedes the unapplied 12-hour candidate.
+ // It accepts either legacy 8-hour or 12-hour constraints and widens them directly to 20 hours.
+ assert.ok(sql20.includes("<= (480|720)\\)"));
+ assert.ok(sql20.includes("BETWEEN 1 AND (480|720)\\M"));
 });
 
 test('OT date range: validation, single day, ordering and period selection',()=>{
