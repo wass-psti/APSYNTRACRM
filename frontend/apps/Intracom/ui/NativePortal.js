@@ -271,7 +271,17 @@ function NativeForm({
   );
 }
 
-function ThreadList({ items, people, departments, onOpen, onManage, selectionMode, selectedIds, onSelect, busy }) {
+function ThreadList({
+  items,
+  people,
+  departments,
+  onOpen,
+  onManage,
+  selectionMode,
+  selectedIds,
+  onSelect,
+  busy,
+}) {
   if (!items.length) {
     return h(EmptyState, {
       title: "No matching discussions",
@@ -294,7 +304,13 @@ function ThreadList({ items, people, departments, onOpen, onManage, selectionMod
             "div",
             { className: "ic-thread-card__eyebrow" },
             selectionMode && thread.actions?.includes("delete")
-              ? h("input", { type: "checkbox", checked: selectedIds.includes(thread.id), disabled: busy, onChange: () => onSelect(thread.id), "aria-label": "Select " + thread.reference + " for deletion" })
+              ? h("input", {
+                  type: "checkbox",
+                  checked: selectedIds.includes(thread.id),
+                  disabled: busy,
+                  onChange: () => onSelect(thread.id),
+                  "aria-label": "Select " + thread.reference + " for deletion",
+                })
               : null,
             h("span", { className: "ic-thread-reference" }, thread.reference),
             h(
@@ -358,10 +374,42 @@ function ThreadList({ items, people, departments, onOpen, onManage, selectionMod
           "div",
           { className: "ic-thread-card__side" },
           h(StatusBadge, { status: thread.status }),
-          onManage && thread.actions?.some((action) => ["rename", "delete"].includes(action))
-            ? h("div", { className: "ic-inline-actions" },
-                thread.actions.includes("rename") ? h(Button, { variant: "ghost", size: "small", disabled: busy, onClick: () => onManage("rename", [thread]), "aria-label": "Rename " + thread.reference }, h(Icon, { name: "pencil", size: 15 }), "Rename") : null,
-                thread.actions.includes("delete") ? h(Button, { variant: "ghost", size: "small", disabled: busy, onClick: () => onManage("delete", [thread]), "aria-label": "Delete " + thread.reference }, h(Icon, { name: "trash-2", size: 15 }), "Delete") : null)
+          onManage &&
+            thread.actions?.some((action) =>
+              ["rename", "delete"].includes(action),
+            )
+            ? h(
+                "div",
+                { className: "ic-inline-actions" },
+                thread.actions.includes("rename")
+                  ? h(
+                      Button,
+                      {
+                        variant: "ghost",
+                        size: "small",
+                        disabled: busy,
+                        onClick: () => onManage("rename", [thread]),
+                        "aria-label": "Rename " + thread.reference,
+                      },
+                      h(Icon, { name: "pencil", size: 15 }),
+                      "Rename",
+                    )
+                  : null,
+                thread.actions.includes("delete")
+                  ? h(
+                      Button,
+                      {
+                        variant: "ghost",
+                        size: "small",
+                        disabled: busy,
+                        onClick: () => onManage("delete", [thread]),
+                        "aria-label": "Delete " + thread.reference,
+                      },
+                      h(Icon, { name: "trash-2", size: 15 }),
+                      "Delete",
+                    )
+                  : null,
+              )
             : null,
           h(
             "div",
@@ -769,7 +817,8 @@ export function NativePortal({
         }
 
         if (receipt.response.deletedThreadIds?.length) {
-          if (pendingRef.current?.command?.requestId === requestId) pendingRef.current = null;
+          if (pendingRef.current?.command?.requestId === requestId)
+            pendingRef.current = null;
           recoveryStore.clear(requestId);
           recoveredDeletions += receipt.response.deletedThreadIds.length;
           continue;
@@ -828,7 +877,9 @@ export function NativePortal({
       setManagement(null);
       setSelectedIds([]);
       setSelectionMode(false);
-      setNotice("Recovered deletion of " + recoveredDeletions + " discussion(s).");
+      setNotice(
+        "Recovered deletion of " + recoveredDeletions + " discussion(s).",
+      );
     } else if (notCommitted) {
       setNotice(
         notCommitted === 1
@@ -1251,16 +1302,24 @@ export function NativePortal({
     setNotice(personalMessages[action] || "Saved to CRM.");
     setFormErrors({});
     if (result.deletedThreadIds?.length) {
-      setItems((current) => current.filter((item) => !result.deletedThreadIds.includes(item.id)));
+      setItems((current) =>
+        current.filter((item) => !result.deletedThreadIds.includes(item.id)),
+      );
       setDetail(null);
       setManagement(null);
       setSelectedIds([]);
       setSelectionMode(false);
       setPage("feed");
-      setNotice("Deleted " + result.deletedThreadIds.length + " discussion(s).");
+      setNotice(
+        "Deleted " + result.deletedThreadIds.length + " discussion(s).",
+      );
       const nextFilter = page === "detail" ? { groupOnly: true } : filter;
       setFilter(nextFilter);
-      try { await loadList(nextFilter); } catch { setNotice("Deletion saved. Refresh to reload the discussion feed."); }
+      try {
+        await loadList(nextFilter);
+      } catch {
+        setNotice("Deletion saved. Refresh to reload the discussion feed.");
+      }
       void refreshNotificationCount().catch(() => {});
       return;
     }
@@ -1268,7 +1327,11 @@ export function NativePortal({
       setManagement(null);
       setNotice("Thread renamed.");
       if (page !== "detail") {
-        try { await loadList(filter); } catch { setNotice("Rename saved. Refresh to reload the discussion feed."); }
+        try {
+          await loadList(filter);
+        } catch {
+          setNotice("Rename saved. Refresh to reload the discussion feed.");
+        }
         return;
       }
     }
@@ -1692,7 +1755,9 @@ export function NativePortal({
 
   useEffect(() => {
     if (!management?.targets) return;
-    const form = rootRef.current?.querySelector('[data-native-form="thread-management"]');
+    const form = rootRef.current?.querySelector(
+      '[data-native-form="thread-management"]',
+    );
     form?.scrollIntoView({ block: "nearest" });
     form?.querySelector("input, button")?.focus();
   }, [management?.targets]);
@@ -1705,36 +1770,106 @@ export function NativePortal({
 
   function toggleThreadSelection(id) {
     setSelectedIds((current) =>
-      current.includes(id) ? current.filter((value) => value !== id) :
-        current.length < 50 ? [...current, id] : current);
+      current.includes(id)
+        ? current.filter((value) => value !== id)
+        : current.length < 50
+          ? [...current, id]
+          : current,
+    );
   }
 
   function renderManagement() {
     if (!management) return null;
     const { action, targets, title } = management;
     const renaming = action === "rename";
-    return h(SurfaceCard, {
-      title: renaming ? "Rename thread" : targets.length === 1 ? "Delete thread" : "Delete selected threads",
-      description: renaming ? "Change the title without altering the discussion content." : "Remove the selected discussions from the portal. Their history is retained."
-    },
-      h("form", {
-        className: "ic-form",
-        "data-native-form": "thread-management",
-        onSubmit: (event) => {
-          event.preventDefault();
-          const record = renaming ? { title: title.trim() } : action === "delete-batch" ?
-            { targets: targets.map((item) => ({ id: item.id, version: item.version })) } : {};
-          void perform(() => mutate(action, record, targets[0]), "thread-management");
-        }
+    return h(
+      SurfaceCard,
+      {
+        title: renaming
+          ? "Rename thread"
+          : targets.length === 1
+            ? "Delete thread"
+            : "Delete selected threads",
+        description: renaming
+          ? "Change the title without altering the discussion content."
+          : "Remove the selected discussions from the portal. Their history is retained.",
       },
-        renaming ? h(Field, { name: "thread-title", label: "Thread title", value: title, required: true,
-          onChange: (event) => { if (!pendingRef.current) setManagement((current) => ({ ...current, title: event.target.value })); }
-        }) : h("ul", null, targets.map((item) => h("li", { key: item.id }, item.reference + " · " + item.title))),
-        formErrors["thread-management"] ? h("p", { className: "ic-form-error", role: "alert" }, formErrors["thread-management"]) : null,
-        h("div", { className: "ic-form__actions" },
-          h(Button, { variant: "secondary", disabled: busy || Boolean(pendingRef.current), onClick: () => setManagement(null) }, "Cancel"),
-          h(Button, { type: "submit", variant: renaming ? "primary" : "danger", disabled: busy || (renaming && !title.trim()) },
-            h(Icon, { name: renaming ? "pencil" : "trash-2", size: 16 }), renaming ? "Save title" : "Confirm delete (" + targets.length + ")"))));
+      h(
+        "form",
+        {
+          className: "ic-form",
+          "data-native-form": "thread-management",
+          onSubmit: (event) => {
+            event.preventDefault();
+            const record = renaming
+              ? { title: title.trim() }
+              : action === "delete-batch"
+                ? {
+                    targets: targets.map((item) => ({
+                      id: item.id,
+                      version: item.version,
+                    })),
+                  }
+                : {};
+            void perform(
+              () => mutate(action, record, targets[0]),
+              "thread-management",
+            );
+          },
+        },
+        renaming
+          ? h(Field, {
+              name: "thread-title",
+              label: "Thread title",
+              value: title,
+              required: true,
+              onChange: (event) => {
+                if (!pendingRef.current)
+                  setManagement((current) => ({
+                    ...current,
+                    title: event.target.value,
+                  }));
+              },
+            })
+          : h(
+              "ul",
+              null,
+              targets.map((item) =>
+                h("li", { key: item.id }, item.reference + " · " + item.title),
+              ),
+            ),
+        formErrors["thread-management"]
+          ? h(
+              "p",
+              { className: "ic-form-error", role: "alert" },
+              formErrors["thread-management"],
+            )
+          : null,
+        h(
+          "div",
+          { className: "ic-form__actions" },
+          h(
+            Button,
+            {
+              variant: "secondary",
+              disabled: busy || Boolean(pendingRef.current),
+              onClick: () => setManagement(null),
+            },
+            "Cancel",
+          ),
+          h(
+            Button,
+            {
+              type: "submit",
+              variant: renaming ? "primary" : "danger",
+              disabled: busy || (renaming && !title.trim()),
+            },
+            h(Icon, { name: renaming ? "pencil" : "trash-2", size: 16 }),
+            renaming ? "Save title" : "Confirm delete (" + targets.length + ")",
+          ),
+        ),
+      ),
+    );
   }
 
   function renderThreadList(list = items) {
@@ -1752,8 +1887,12 @@ export function NativePortal({
   }
 
   function renderFeed() {
-    const deletableItems = items.filter((item) => item.actions?.includes("delete"));
-    const selectedItems = deletableItems.filter((item) => selectedIds.includes(item.id));
+    const deletableItems = items.filter((item) =>
+      item.actions?.includes("delete"),
+    );
+    const selectedItems = deletableItems.filter((item) =>
+      selectedIds.includes(item.id),
+    );
     const counts = STATUSES.map((status) => ({
       status,
       count: items.filter((item) => item.status === status).length,
@@ -1909,12 +2048,49 @@ export function NativePortal({
         ),
       ),
       deletableItems.length > 0
-        ? h("div", { className: "ic-inline-actions" },
-            h(Button, { variant: "secondary", disabled: busy, onClick: () => { setSelectionMode(!selectionMode); setSelectedIds([]); } }, selectionMode ? "Cancel selection" : "Select threads"),
-            selectionMode ? h(Button, { variant: "secondary", disabled: busy, onClick: () => setSelectedIds(deletableItems.slice(0, 50).map((item) => item.id)) }, "Select visible (up to 50)") : null,
-            selectionMode ? h(Button, { variant: "danger", disabled: busy || !selectedItems.length,
-              onClick: () => startManagement("delete-batch", selectedItems) },
-              h(Icon, { name: "trash-2", size: 16 }), "Delete selected (" + selectedItems.length + ")") : null)
+        ? h(
+            "div",
+            { className: "ic-inline-actions" },
+            h(
+              Button,
+              {
+                variant: "secondary",
+                disabled: busy,
+                onClick: () => {
+                  setSelectionMode(!selectionMode);
+                  setSelectedIds([]);
+                },
+              },
+              selectionMode ? "Cancel selection" : "Select threads",
+            ),
+            selectionMode
+              ? h(
+                  Button,
+                  {
+                    variant: "secondary",
+                    disabled: busy,
+                    onClick: () =>
+                      setSelectedIds(
+                        deletableItems.slice(0, 50).map((item) => item.id),
+                      ),
+                  },
+                  "Select visible (up to 50)",
+                )
+              : null,
+            selectionMode
+              ? h(
+                  Button,
+                  {
+                    variant: "danger",
+                    disabled: busy || !selectedItems.length,
+                    onClick: () =>
+                      startManagement("delete-batch", selectedItems),
+                  },
+                  h(Icon, { name: "trash-2", size: 16 }),
+                  "Delete selected (" + selectedItems.length + ")",
+                )
+              : null,
+          )
         : null,
       renderThreadList(),
       cursor
@@ -2113,8 +2289,30 @@ export function NativePortal({
         actions: h(
           "div",
           { className: "ic-inline-actions" },
-          can("rename") ? h(Button, { variant: "secondary", disabled: busy, onClick: () => startManagement("rename", [thread]) }, h(Icon, { name: "pencil", size: 15 }), "Rename") : null,
-          can("delete") ? h(Button, { variant: "danger", disabled: busy, onClick: () => startManagement("delete", [thread]) }, h(Icon, { name: "trash-2", size: 15 }), "Delete") : null,
+          can("rename")
+            ? h(
+                Button,
+                {
+                  variant: "secondary",
+                  disabled: busy,
+                  onClick: () => startManagement("rename", [thread]),
+                },
+                h(Icon, { name: "pencil", size: 15 }),
+                "Rename",
+              )
+            : null,
+          can("delete")
+            ? h(
+                Button,
+                {
+                  variant: "danger",
+                  disabled: busy,
+                  onClick: () => startManagement("delete", [thread]),
+                },
+                h(Icon, { name: "trash-2", size: 15 }),
+                "Delete",
+              )
+            : null,
           detail.personalState
             ? h(
                 Button,
