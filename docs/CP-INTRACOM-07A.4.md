@@ -1,4 +1,4 @@
-# CP-INTRACOM-07A.4 — HR Membership Reconciliation and Final Signed Acceptance
+# CP-INTRACOM-07A.4 — HR Membership Reconciliation and Acceptance Evidence
 
 **Scope:** production HR directory membership, Daily Toolbox audience separation, and final acceptance evidence.
 
@@ -51,8 +51,8 @@ The existing fixture continues to cover group/HR snapshot separation, counts, fi
 | Production read-only HR grants | Verified: 3 selected recipients; zero posting or moderation grants |
 | Unselected duplicate and IT membership | Verified: no HR read grant |
 | Existing membership function and RLS | Preserved |
-| Disposable HR membership regression | Added; CI execution pending |
-| Existing snapshot, retry, and live fallback regressions | Present in the existing fixture; new CI execution pending |
+| Disposable HR membership regression | PASS — PostgreSQL job in workflow `48734574348` |
+| Existing snapshot, retry, and live fallback regressions | PASS — same PostgreSQL fixture completed successfully in workflow `48734574348` |
 | Signed IT negative-access check | Verified: Group snapshot displayed; HR scope and HR snapshot unavailable to the unselected IT account |
 | Genuine signed HR browser acceptance | Pending an authenticated session for an existing HR account |
 | Responsive HR browser acceptance | Pending genuine signed HR session; existing shared-component responsive suite remains in place |
