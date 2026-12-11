@@ -32,8 +32,10 @@ export function projectFundTrackerRegistry({
  const summary=result.summary||{};
  const unified=result.register!==undefined;
  const registerAvailable=result.register?.status==='PASS';
- const rows=unified?(registerAvailable?result.register.requests:[]):
+ const sourceRows=unified?(registerAvailable?result.register.requests:[]):
   (Array.isArray(result.requests)?result.requests:[]);
+ const rows=sourceRows.map(row=>Object.hasOwn(result.attachmentCounts||{},row.requestId)?
+  {...row,attachmentCount:result.attachmentCounts[row.requestId]}:row);
  const statuses=[...new Set(rows.map(r=>r.status))].sort();
  const allowedGroups=['pending','in_progress','completed'];
  const filter=statusFilter==='all'||allowedGroups.includes(statusFilter)||
@@ -67,15 +69,17 @@ export function frtReferenceActions(row,role,detailBusy=false){
  const hasId=typeof row.requestId==='string'&&row.requestId.length>0;
  const editable=hasId&&['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'].includes(role);
  const item=(label,icon,action='',props={})=>({label,icon,action,...props});
- const unavailable='No existing general request attachment contract';
+ const unavailable='Attachment transfer is not yet qualified';
+ const knownCount=Number.isSafeInteger(row.attachmentCount)&&row.attachmentCount>=0;
  return {
   quick:[
    item('Discussion','message-square','frt-ui-dialog',{tone:'blue',section:'discussion',disabled:!hasId,ariaLabel:'Discussion for '+row.title}),
-   item('Upload attachments','upload','',{tone:'green',disabled:true,title:unavailable})
+   item('Upload attachments','upload','',{tone:'green',disabled:true,title:unavailable}),
+   ...(knownCount&&row.attachmentCount>0?[item('View Attachments','paperclip','frt-ui-dialog',{tone:'blue',section:'attachments',disabled:!hasId,ariaLabel:'View '+row.attachmentCount+' attachments for '+row.title})]:[])
   ],
   menu:[
    item('View Details','eye','frt-finance-detail',{disabled:!hasId||detailBusy}),
-   item('View Attachments','file-text','',{disabled:true,title:unavailable}),
+   item('View Attachments','file-text',knownCount?'frt-ui-dialog':'',{section:knownCount?'attachments':undefined,disabled:!hasId||!knownCount,title:knownCount?'View registered attachments':'Attachment metadata unavailable'}),
    item('Download All Attachments','download','',{tone:'green',disabled:true,title:unavailable}),
    item('Editable Disbursement Voucher','download','frt-voucher-open',{disabled:!hasId}),
    item('Repeat This Request','refresh-cw','frt-ui-dialog',{section:'repeat',disabled:!hasId||detailBusy,title:'Review a new request prefilled from this voucher'}),
