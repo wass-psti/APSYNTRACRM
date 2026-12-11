@@ -15,6 +15,15 @@ on:
       - 'scripts/cp-tl-quotation-print-browser.mjs'
       - 'scripts/cp-tl-quotation-print-verify.swift'
       - '.github/workflows/tradelink-quotation-pdf-acceptance.yml'
+  pull_request:
+    paths:
+      - 'frontend/tradelink-quotation-redesign.css'
+      - 'frontend/tradelink/quotation-print.js'
+      - 'frontend/tradelink-saved-document-output.js'
+      - 'frontend/apsyntra-styles.bundle.css'
+      - 'scripts/cp-tl-quotation-print-browser.mjs'
+      - 'scripts/cp-tl-quotation-print-verify.swift'
+      - '.github/workflows/tradelink-quotation-pdf-acceptance.yml'
   workflow_dispatch:
 permissions:
   contents: read
