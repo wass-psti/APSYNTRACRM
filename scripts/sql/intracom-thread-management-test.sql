@@ -6,7 +6,7 @@ create table storage.objects(id uuid default gen_random_uuid(),bucket_id text,na
 alter table storage.objects enable row level security;
 create function storage.allow_any_operation(text[]) returns boolean language sql stable as $$ select true $$;
 \ir ../../supabase/migrations/20261210150000_cp_intracom_attachments_01a.sql
-\ir ../../supabase/migrations/20261211020500_cp_intracom_thread_mgmt_01a.sql
+\ir ../../supabase/migrations/20261211023747_cp_intracom_thread_mgmt_01a.sql
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',false);

@@ -25,7 +25,7 @@ const nativeProps = {
     },
   },
   api: {
-    async rpc(name) {
+    async rpc(name, args = {}) {
       if (name === "intracom_directory_v1") {
         return {
           contract: "intracom-directory-v1",
@@ -61,6 +61,18 @@ const nativeProps = {
         };
       }
       if (name === "intracom_list_v1") {
+        if (args?.p_filter?.notificationInbox === true) {
+          return {
+            contract: "intracom-list-v1",
+            workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
+            items: [],
+            nextCursor: null,
+            notifications: [],
+            unreadCount: 0,
+            totalCount: 0,
+            hasMore: false,
+          };
+        }
         return {
           contract: "intracom-list-v1",
           workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
