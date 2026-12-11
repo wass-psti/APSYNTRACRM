@@ -31,7 +31,7 @@ test('six auxiliary applications fill the 21-adapter registry without truncation
  ]);
  const all=[...fixed,...remaining,...auxiliary];
  assert.equal(all.length,21);
- assert.equal(new Set(all.map(adapter=>adapter.id)).size,20);
+ assert.equal(new Set(all.map(adapter=>adapter.id)).size,21);
  const registry=createNativeSearchRegistry(all);
  assert.equal(NATIVE_SEARCH_ADAPTER_LIMIT,21);
  assert.equal(registry.adapters.length,21);
