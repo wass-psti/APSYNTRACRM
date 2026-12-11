@@ -4937,7 +4937,9 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
    pendingNativeSearchSelection.userId===auth.userId&&
    pendingNativeSearchSelection.workspaceId===state.context?.workspace_id&&
    pendingNativeSearchSelection.boardId===boardId?pendingNativeSearchSelection:null;
-  render();
+  // Keep the previous signed view until the requested snapshot is ready.
+  // loadFRTFinance marks the read pending before rendering; publishing the new
+  // route here would display the old snapshot as if navigation had completed.
   await loadFRTFinance(pending?.navigationScope||state.frtRouteCompanyCode||
    state.frtFinance?.companyCode||null,seq,pending?.query||state.frtSearchQuery);
   if(seq===routeSerial&&pending&&
