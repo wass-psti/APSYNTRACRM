@@ -6,7 +6,7 @@ Package and activate only the already-qualified IntraCom thread-management SQL. 
 
 ## M1 — Migration packaging
 
-- Source: `supabase/migrations/20261211020500_cp_intracom_thread_mgmt_01a.sql`
+- Source: `supabase/migrations/20261211023747_cp_intracom_thread_mgmt_01a.sql`
 - SHA-256: `376d62a6a42bd2683409af8f2e0815f4424577a9f0d4132722d46518e141ce26`
 - UTF-8 bytes: 42,414
 - Source candidate: `supabase/migration-candidates/intracom-thread-management.sql`
@@ -17,14 +17,14 @@ Package and activate only the already-qualified IntraCom thread-management SQL. 
 
 - Supabase project: `jtlusodorfnyzgyuewkz` (APSYNTRACRM), PostgreSQL 17.
 - Preflight ledger: 464 migration entries.
-- Version `20261211020500` and migration name were absent.
+- Version `20261211023747` and migration name were absent.
 - `intracom.thread.deleted_at` and `deleted_by` were absent.
 - `intracom.delete_threads(uuid,uuid,uuid,uuid,bigint,text,jsonb)` was absent.
 - Baseline rows: 4 threads, 0 replies, 8 thread events, 3 attachment records and 4 notification inbox rows.
 
 ## M3–M4 — Production activation and schema verification
 
-Pending the qualified single migration application. Do not run a broad migration push. Verify the exact migration ledger entry, both metadata columns, replacement function signatures, and existing grants after application.
+**VERIFIED.** Exactly one production ledger entry exists for `cp_intracom_thread_mgmt_01a` at version `20261211023747`. Both deletion metadata columns and their paired-nullability constraint are installed. All 11 replacement and management functions are present with the expected signatures. The helper deletion function remains internal; the existing signed submission contract is preserved. No broad migration push or second application was performed.
 
 ## M5–M8 — Hosted acceptance
 
@@ -37,6 +37,17 @@ Use signed IntraCom sessions and clearly labeled disposable discussions to verif
 - Replies, audit events, attachments, attachment bytes, notification history and Realtime behavior remain intact.
 
 Existing production discussions and attachments are not test fixtures and must not be mutated.
+
+
+
+### M8 preservation baseline (verified immediately after activation)
+
+- Threads: 4; content fingerprint `6910aca4b44d4455c93c5c0989671a70`.
+- Replies: 0; fingerprint `d41d8cd98f00b204e9800998ecf8427e`.
+- Thread events: 8; fingerprint `e40bf20e337457a51922839e8b4376e5`.
+- Attachments: 3; metadata fingerprint `de2c88aefd7b1c99032089ce04282c27`.
+- Notification inbox: 4; fingerprint `3da9819b2b6c79347c86cc0e18ea736c`.
+- Existing production row counts and metadata fingerprints were unchanged by activation. Live attachment-byte and post-activation Realtime acceptance remain to be completed.
 
 ## M9–M10 — Reconciliation and closure
 
