@@ -256,6 +256,8 @@ const NON_BOARD_DOMAIN_RPC=new Set([
  'order_intake_legacy_change','order_intake_legacy_update_details','order_intake_recipient_options',
  'order_intake_bind_recipient','order_intake_notification_read','order_intake_record_confirmation',
  'dda_snapshot_v1','dda_submit_v1',
+ // Project Leads registry and exact lead detail are signed read-only projections.
+ 'project_leads_registry_v1','project_leads_lead_overview_v1',
  'employee_evaluation_link_personnel_v1','employee_evaluation_assign_department_v1','employee_evaluation_linked_lifecycle_v1',
  'tool_traceability_list_tools','tool_traceability_list_requests','tool_traceability_personnel_list_v2','tool_traceability_list_my_requests_v1','tool_traceability_create_request_with_team_v2'
 ]);
