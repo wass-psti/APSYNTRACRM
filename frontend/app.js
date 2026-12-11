@@ -578,9 +578,9 @@ let pendingNativeSearchSelection=null;
 const AUXILIARY_NATIVE_SEARCH_APPLICATIONS=Object.freeze({
  'daily-department-activity':Object.freeze({name:'WorkTracer Portal',view:DDA_ROUTE_SECTION,route:DDA_APPLICATION.route}),
  'project-leads':Object.freeze({name:'Project Leads Pre-Design Engineering',view:PROJECT_LEADS_SECTION,route:PROJECT_LEADS_ROUTE}),
- inventory:Object.freeze({name:'WASS/PSTI Inventory',view:INVENTORY_SECTION,route:INVENTORY_ROUTE}),
- paseo:Object.freeze({name:'Paseo de Lomboy',view:'paseo',route:'#/paseo'}),
- chatroom:Object.freeze({name:'Chatroom',view:CHATROOM_SECTION,route:CHATROOM_ROUTE})
+ 'inventory':Object.freeze({name:'WASS/PSTI Inventory',view:INVENTORY_SECTION,route:INVENTORY_ROUTE}),
+ 'paseo':Object.freeze({name:'Paseo de Lomboy',view:'paseo',route:'#/paseo'}),
+ 'chatroom':Object.freeze({name:'Chatroom',view:CHATROOM_SECTION,route:CHATROOM_ROUTE})
 });
 let talkBoxState={page:null,selected:null,busy:false,error:'',scope:'',filter:{name:'',status:'All'},features:null,meetingOpen:false,meetingDate:'',meetingHistory:[],meetingRecord:null,meetingRows:[]};
 let talkBoxReportUrl=null;
