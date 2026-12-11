@@ -117,6 +117,8 @@ function mapOrderIntake(page) {
     items,
     unreadCount: items.filter((item) => item.isUnread).length,
     pendingCount: 0,
+    // Order Intake exposes a 50-row page, not a global unread count.
+    countsPartial: page.hasMore,
   };
 }
 
