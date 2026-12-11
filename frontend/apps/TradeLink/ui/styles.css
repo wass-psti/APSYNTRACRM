@@ -3057,3 +3057,19 @@ html[data-aps-monday-theme="dark"] :is(#app#app .aps-app-reference .tl-react-app
   border-color: var(--tl-ui-border); background: var(--tl-ui-soft); color: var(--tl-ui-muted);
 }
 html[data-aps-monday-theme="dark"] :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics-empty p { color: var(--tl-ui-muted); }
+
+/* CP-TL-UI-STANDARD-03A — theme-token action buttons across both host roots. */
+.tl-react-app-root .tl-action-button[data-action="tradelink-activity-refresh"],
+.tl-react-app-root .tl-action-button[data-action="tradelink-analytics-refresh"] {
+  border-color: var(--tl-ui-border);
+  background-color: var(--tl-ui-panel);
+  color: var(--tl-ui-text);
+  box-shadow: none;
+}
+
+.tl-react-app-root .tl-action-button[data-action="tradelink-activity-refresh"]:hover:not(:disabled),
+.tl-react-app-root .tl-action-button[data-action="tradelink-analytics-refresh"]:hover:not(:disabled) {
+  border-color: var(--tl-ui-primary);
+  background-color: var(--tl-ui-soft-strong);
+  color: var(--tl-ui-text);
+}
