@@ -5,7 +5,8 @@ import {
   FRT_REQUEST_DRAFT_TTL_MS,
   FRT_DUPLICATE_WINDOW_MS,
   createFRTRequestDraftStore,
-  createFRTDuplicateGuard
+  createFRTDuplicateGuard,
+  mountFRTRequestDraft
 } from '../frt-request-draft.js';
 import {restoreFRTWizardDraft} from '../frt-request-wizard.js';
 
@@ -170,4 +171,49 @@ test('FRT wizard and application wire draft recovery and duplicate confirmation 
   assert.match(wizard, /restoreFRTWizardDraft/);
   assert.match(wizard, /setStep\(nextStep\)/);
   assert.doesNotMatch(app, /frt_create_request.*duplicate/i);
+});
+
+
+test('draft feedback distinguishes missing company from storage failure without overwriting a saved draft', () => {
+  const storage = new MemoryStorage();
+  const store = createFRTRequestDraftStore({storage, workspaceId, userId});
+  const form = new EventTarget();
+  const status = {textContent: ''};
+  const view = new EventTarget();
+  view.querySelector = selector => selector === '#modal-form' ? form :
+    selector === '[data-frt-draft-status]' ? status : null;
+  const NativeFormData = globalThis.FormData;
+  let selectedCompany = '';
+  let controller;
+  try {
+    globalThis.FormData = class {
+      constructor() {
+        const data = new NativeFormData();
+        data.set('companyCode', selectedCompany);
+        data.set('description', 'Synthetic local draft');
+        data.append('expenseCategory', 'Office supplies');
+        data.append('expenseAmount', '1.00');
+        return data;
+      }
+    };
+    controller = mountFRTRequestDraft(view, {store, companies});
+    assert.equal(controller.flush(), false);
+    assert.equal(status.textContent, 'Choose a company before saving this local draft.');
+    assert.equal(storage.values.size, 0);
+    selectedCompany = 'WASS';
+    assert.equal(controller.flush(), true);
+    assert.match(status.textContent, /Draft saved locally/);
+    const saved = [...storage.values.values()][0];
+    selectedCompany = '';
+    assert.equal(controller.flush(), false);
+    assert.equal([...storage.values.values()][0], saved);
+    selectedCompany = 'WASS';
+    storage.setItem = () => { throw new Error('Storage unavailable'); };
+    assert.equal(controller.flush(), false);
+    assert.equal(status.textContent, 'Local draft storage is unavailable in this browser.');
+    assert.equal([...storage.values.values()][0], saved);
+  } finally {
+    controller?.dispose();
+    globalThis.FormData = NativeFormData;
+  }
 });
