@@ -13,10 +13,13 @@ await build({configFile:false,plugins:[tailwindcss()],root,base:'./',logLevel:'w
 const bundle=readFileSync(resolve(output,'fund-tracker-react-host.js'),'utf8');
 assert.match(bundle,/mountFundTrackerHost/);
 assert.match(bundle,/data-frt-react-table/);
+assert.match(bundle,/mountFundTrackerWizardProgress/);
+assert.match(bundle,/data-frt-wizard-react/);
 assert.match(bundle,/data-app-icon/);
 assert.match(bundle,/data-slot/);
 const css=readFileSync(resolve(output,'fund-tracker-react-host.css'),'utf8');
 assert.match(css,/frt-ui-filters/);
+assert.match(css,/frt-wizard-summary/);
 assert.match(css,/--tw-/);
 assert.doesNotMatch(bundle,/\bprocess\s*\.\s*env\b/);
 assert.doesNotMatch(bundle,/\b(?:from|import)\s*["'](?:react|react-dom|scheduler)(?:\/[^"']*)?["']/);

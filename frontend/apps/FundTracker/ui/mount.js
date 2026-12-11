@@ -7,6 +7,12 @@ import {createCrmReactHostAdapter} from '../../../react/host/mount-crm-react-hos
 import {createCrmRuntime} from '../../../react/platform/crm-runtime.ts';
 import {FundTrackerApp} from './FundTrackerApp.js';
 
+import {FundTrackerWizardProgress} from './components/FundTrackerWizardProgress.tsx';
+
+export function mountFundTrackerWizardProgress(container,props){
+ return createReactHostAdapter({createElement,createRoot,flushSync})(container,FundTrackerWizardProgress,props);
+}
+
 const mountCrm=createCrmReactHostAdapter({mountHost:createReactHostAdapter({createElement,createRoot,flushSync})});
 export function mountFundTrackerHost(container,{result,model,busy,detailBusy,searchQuery,auth,api,userId,workspaceId}){
  const runtime=createCrmRuntime({auth,api,workspace:{userId,workspaceId}});
