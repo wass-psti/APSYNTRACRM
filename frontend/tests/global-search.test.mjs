@@ -100,8 +100,8 @@ test('uses textContent, bounded live queries, stale-response suppression and acc
  assert.match(source,/label\.textContent=item\.title/);
  assert.match(source,/meta\.textContent=item\.subtitle/);
  assert.match(source,/option\.setAttribute\('role','option'\)/);
- assert.match(source,/input\.setAttribute\('role','combobox'\)/);
- assert.match(source,/input\.setAttribute\('aria-label','Search applications, boards and records'\)/);
+ assert.match(source,/(?:fallbackInput|input)\.setAttribute\('role','combobox'\)/);
+ assert.match(source,/(?:fallbackInput|input)\.setAttribute\('aria-label','Search applications, boards and records'\)/);
  assert.match(source,/event\.key==='ArrowDown'\|\|event\.key==='ArrowUp'/);
  assert.match(source,/event\.key==='Enter'/);
  assert.match(source,/event\.key==='Escape'/);
@@ -352,5 +352,5 @@ test('global search owns the platform shortcut and refocuses an already open pal
  assert.match(source,/if\(isGlobalSearchShortcut\(event,platformName\(win\)\)\)\{/);
  assert.match(source,/if\(opened\)\{input\.focus\(\{preventScroll:true\}\);return true;\}/);
  assert.match(source,/!event\.target\?\.matches\?\.\('\[data-aps-search-native\]'\)/);
- assert.match(source,/input\.focus\(\{preventScroll:true\}\);\n  const scopeAtStart/);
+ assert.match(source,/if\(!reactActive\)input\.focus\(\{preventScroll:true\}\);\n  const scopeAtStart/);
 });
