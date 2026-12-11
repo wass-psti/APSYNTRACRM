@@ -426,29 +426,7 @@ try {
 
 
 
-  await page.setViewportSize({ width: 768, height: 844 });
-  const visualTabletScreens = await page.evaluate(() => {
-    const root = document.querySelector(".tl-react-app-root");
-    const activity = root.querySelector(".tl-activity");
-    const analytics = root.querySelector(".tl-analytics");
-    return {
-      viewportWidth: window.innerWidth,
-      documentWidth: document.documentElement.scrollWidth,
-      analyticsColumns: getComputedStyle(root.querySelector(".tl-analytics-kpis"))
-        .gridTemplateColumns.trim().split(/\s+/).length,
-      activityWidth: activity.clientWidth,
-      activityScrollWidth: activity.scrollWidth,
-      analyticsWidth: analytics.clientWidth,
-      analyticsScrollWidth: analytics.scrollWidth
-    };
-  });
-  assert.equal(visualTabletScreens.analyticsColumns, 3, JSON.stringify(visualTabletScreens));
-  assert.ok(visualTabletScreens.documentWidth <= visualTabletScreens.viewportWidth,
-    "TradeLink Activity and Analytics must not create tablet page overflow.");
-  assert.ok(visualTabletScreens.activityScrollWidth <= visualTabletScreens.activityWidth + 1,
-    "The Activity screen must fit its tablet container.");
-  assert.ok(visualTabletScreens.analyticsScrollWidth <= visualTabletScreens.analyticsWidth + 1,
-    "The Analytics screen must fit its tablet container while tables scroll internally.");
+
 
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileLayout = await page.locator("[data-tl-react-form]")
@@ -849,6 +827,30 @@ try {
   for (const [name, value] of Object.entries(themeAppearance.dark)) {
     if (name.endsWith("Contrast")) assert.ok(value >= 4.5, name + " must meet WCAG AA normal-text contrast: " + value);
   }
+
+  await page.setViewportSize({ width: 768, height: 844 });
+  const visualTabletScreens = await page.evaluate(() => {
+    const root = document.querySelector(".tl-react-app-root");
+    const activity = root.querySelector(".tl-activity");
+    const analytics = root.querySelector(".tl-analytics");
+    return {
+      viewportWidth: window.innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      analyticsColumns: getComputedStyle(root.querySelector(".tl-analytics-kpis"))
+        .gridTemplateColumns.trim().split(/\s+/).length,
+      activityWidth: activity.clientWidth,
+      activityScrollWidth: activity.scrollWidth,
+      analyticsWidth: analytics.clientWidth,
+      analyticsScrollWidth: analytics.scrollWidth
+    };
+  });
+  assert.equal(visualTabletScreens.analyticsColumns, 3, JSON.stringify(visualTabletScreens));
+  assert.ok(visualTabletScreens.documentWidth <= visualTabletScreens.viewportWidth,
+    "TradeLink Activity and Analytics must not create tablet page overflow.");
+  assert.ok(visualTabletScreens.activityScrollWidth <= visualTabletScreens.activityWidth + 1,
+    "The Activity screen must fit its tablet container.");
+  assert.ok(visualTabletScreens.analyticsScrollWidth <= visualTabletScreens.analyticsWidth + 1,
+    "The Analytics screen must fit its tablet container while tables scroll internally.");
 
   await page.setViewportSize({ width: 390, height: 844 });
   const visualMobile = await page.evaluate(() => {
