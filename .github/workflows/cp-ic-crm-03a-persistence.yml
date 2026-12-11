@@ -50,6 +50,7 @@ on:
       - 'frontend/tests/intracom-*.test.mjs'
       - 'frontend/tests/fixtures/intracom-react-foundation.html'
       - 'frontend/tests/fixtures/intracom-react-foundation.js'
+      - 'frontend/tests/fixtures/intracom-react-foundation.js'
       - 'frontend/intracom-host.js'
       - 'index.html'
       - 'frontend/platform-sync.js'
@@ -87,6 +88,8 @@ on:
       - 'scripts/sql/intracom-realtime-live-bootstrap.sql'
       - 'docs/CP-INTRACOM-06A.3.md'
       - 'frontend/apps/Intracom/**'
+      - 'frontend/tests/fixtures/intracom-react-foundation.html'
+      - 'frontend/tests/fixtures/intracom-react-foundation.js'
       - 'frontend/tests/intracom-*.test.mjs'
       - '.github/workflows/cp-ic-crm-03a-persistence.yml'
   workflow_dispatch:
