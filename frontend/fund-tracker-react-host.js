@@ -1,6 +1,29 @@
-const HOST_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-react-host.js?v=cp-crm-fe-mod-03a-20261207',import.meta.url).href;
+const HOST_VERSION='cp-frt-ui-02a-20261211';
+const HOST_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-react-host.js?v='+HOST_VERSION,import.meta.url).href;
+const STYLES_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-react-host.css?v='+HOST_VERSION,import.meta.url).href;
 
-export function createFundTrackerRegistryHost({loadHost=()=>import(HOST_URL)}={}){
+let stylesPending=null;
+function loadStylesheet(){
+ if(stylesPending)return stylesPending;
+ const documentRef=globalThis.document;
+ if(!documentRef?.head)return Promise.reject(Error('Fund Tracker stylesheet requires a document'));
+ const link=documentRef.createElement('link');
+ link.rel='stylesheet';
+ link.href=STYLES_URL;
+ link.dataset.frtReactStyles='loading';
+ stylesPending=new Promise((resolve,reject)=>{
+  link.addEventListener('load',()=>{link.dataset.frtReactStyles='ready';resolve();},{once:true});
+  link.addEventListener('error',()=>{link.remove();stylesPending=null;reject(Error('Fund Tracker stylesheet unavailable'));},{once:true});
+ });
+ documentRef.head.append(link);
+ return stylesPending;
+}
+async function loadFundTrackerHost(){
+ await loadStylesheet();
+ return import(HOST_URL);
+}
+
+export function createFundTrackerRegistryHost({loadHost=loadFundTrackerHost}={}){
  let loaded=null,pending=null,active=null;
  function prepare(){
   if(loaded)return Promise.resolve(true);
