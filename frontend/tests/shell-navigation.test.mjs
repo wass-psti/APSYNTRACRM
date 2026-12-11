@@ -47,12 +47,17 @@ test('only administrators can drag; order is shared, never stored per browser',(
  assert.match(sql,/REVOKE ALL ON private\.apsyntra_workspace_app_order FROM PUBLIC, anon, authenticated/);
  assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.apsyntra_app_order_set\(uuid, text\[\]\) TO authenticated/);
 });
-test('top bar has no Workspaces, Search or theme buttons; search stays reachable for mobile and Ctrl+K',()=>{
+test('top bar keeps workspace and theme controls in the account menu and exposes visible global search',()=>{
  const app=read('../app.js'),monday=read('../monday-inspired-ui.js');
  assert.doesNotMatch(app,/ws01-topbar-launch/);
- assert.match(app,/<button type="button" class="aps-global-search-trigger" data-global-search-open[^>]*hidden><\/button>/);
+ const search=app.match(/<button type="button" class="aps-global-search-trigger" data-global-search-open[\\s\\S]*?<\\/button>/)?.[0]||'';
+ assert.ok(search,'The shared topbar must expose a global search button.');
+ assert.doesNotMatch(search,/\\shidden(?:\\s|>)/);
+ assert.match(search,/aria-label="Search APSYNTRA CRM"/);
+ assert.match(search,/data-global-search-key/);
  assert.doesNotMatch(monday,/<button[^>]*data-aps-monday-theme-toggle/);
 });
+
 test('account menu offers profile, workspace, theme and Log Out with escaped identity',()=>{
  const html=accountMenuMarkup({name:'<Ana>',email:'ana@example.com',workspace:'Work & Ops',teams:false,avatarSrc:'',initials:'AN',theme:'dark'});
  assert.match(html,/role="menu" aria-label="Account"/);

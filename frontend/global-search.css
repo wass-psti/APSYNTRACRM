@@ -140,3 +140,199 @@ body.aps-global-search-open{overflow:hidden}
  .native-search-detail-fields{grid-template-columns:minmax(0,1fr)}
  .native-search-detail-footer{padding:10px 12px}
 }
+
+
+/* CP-CRM-UI-STANDARD-02B: make global search discoverable in the shared shell. */
+#app {
+  --crm-global-search-trigger-surface: #fff;
+  --crm-global-search-trigger-ink: #40506b;
+  --crm-global-search-trigger-border: #dce4ef;
+  --crm-global-search-trigger-hover: #f5f8fc;
+  --crm-global-search-surface: #fff;
+  --crm-global-search-ink: #24324b;
+  --crm-global-search-muted: #7b879b;
+  --crm-global-search-border: #dce3ef;
+  --crm-global-search-hover: #f4f6fb;
+  --crm-global-search-input: #fbfcff;
+  --crm-global-search-icon-surface: #f8faff;
+  --crm-global-search-footer: #fafbfd;
+  --crm-global-search-accent: #5263d8;
+  --crm-global-search-accent-ink: #344b70;
+}
+
+#app .topbar .aps-global-search-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 106px;
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--crm-global-search-trigger-border);
+  border-radius: 10px;
+  background: var(--crm-global-search-trigger-surface);
+  color: var(--crm-global-search-trigger-ink);
+  box-shadow: none;
+  font: inherit;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+#app .topbar .aps-global-search-trigger:hover {
+  border-color: var(--crm-global-search-accent);
+  background: var(--crm-global-search-trigger-hover);
+  color: var(--crm-global-search-accent-ink);
+  box-shadow: none;
+}
+
+#app .topbar .aps-global-search-trigger:focus-visible {
+  outline: 2px solid var(--crm-global-search-accent);
+  outline-offset: 2px;
+}
+
+.aps-global-search-trigger-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  color: var(--crm-global-search-accent);
+}
+
+.aps-global-search-trigger-icon .overview-svg-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+#app .topbar .aps-global-search-trigger-label {
+  color: inherit;
+  font-size: 11px;
+  font-weight: 680;
+  white-space: nowrap;
+}
+
+#app .topbar .aps-global-search-trigger kbd {
+  min-width: 30px;
+  padding: 3px 5px;
+  border: 1px solid var(--crm-global-search-trigger-border);
+  border-radius: 5px;
+  background: var(--crm-global-search-trigger-hover);
+  color: var(--crm-global-search-muted);
+  font: 600 9px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
+}
+
+html[data-aps-monday-theme="dark"] #app {
+  --crm-global-search-trigger-surface: #162338;
+  --crm-global-search-trigger-ink: #e3ebf6;
+  --crm-global-search-trigger-border: #34445c;
+  --crm-global-search-trigger-hover: #22314a;
+  --crm-global-search-surface: #111c2d;
+  --crm-global-search-ink: #e6edf7;
+  --crm-global-search-muted: #9aa9bd;
+  --crm-global-search-border: #334155;
+  --crm-global-search-hover: #1d2a40;
+  --crm-global-search-input: #0f1928;
+  --crm-global-search-icon-surface: #1a2940;
+  --crm-global-search-footer: #101a2a;
+  --crm-global-search-accent: #a5b4fc;
+  --crm-global-search-accent-ink: #dbeafe;
+}
+
+html[data-aps-monday-theme="dark"] .aps-global-search-backdrop {
+  background: rgb(3 7 18 / 72%);
+}
+
+html[data-aps-monday-theme="dark"] .aps-global-search-dialog,
+html[data-aps-monday-theme="dark"] .aps-global-search-input-wrap,
+html[data-aps-monday-theme="dark"] .aps-global-search-close,
+html[data-aps-monday-theme="dark"] .aps-global-search-option {
+  color: var(--crm-global-search-ink);
+  border-color: var(--crm-global-search-border);
+}
+
+html[data-aps-monday-theme="dark"] .aps-global-search-dialog,
+html[data-aps-monday-theme="dark"] .aps-global-search-close {
+  background: var(--crm-global-search-surface);
+}
+
+html[data-aps-monday-theme="dark"] .aps-global-search-input-wrap {
+  background: var(--crm-global-search-input);
+}
+
+html[data-aps-monday-theme="dark"] .aps-global-search-option:hover,
+html[data-aps-monday-theme="dark"] .aps-global-search-option.is-active,
+html[data-aps-monday-theme="dark"] .aps-global-search-option-kind {
+  background: var(--crm-global-search-hover);
+}
+
+html[data-aps-monday-theme="dark"] .aps-global-search-option-title,
+html[data-aps-monday-theme="dark"] .aps-global-search-heading h2 {
+  color: var(--crm-global-search-ink);
+}
+
+html[data-aps-monday-theme="dark"] .aps-global-search-option-subtitle,
+html[data-aps-monday-theme="dark"] .aps-global-search-option-excerpt,
+html[data-aps-monday-theme="dark"] .aps-global-search-heading p,
+html[data-aps-monday-theme="dark"] .aps-global-search-status {
+  color: var(--crm-global-search-muted);
+}
+
+html[data-aps-monday-theme="dark"] .aps-global-search-footer {
+  border-color: var(--crm-global-search-border);
+  background: var(--crm-global-search-footer);
+}
+
+html[data-aps-monday-theme="dark"] .aps-global-search-option-icon {
+  border-color: var(--crm-global-search-border);
+  background: var(--crm-global-search-icon-surface);
+  color: var(--crm-global-search-accent);
+}
+
+@media (max-width: 900px) {
+  #app .topbar .aps-global-search-trigger {
+    min-width: 36px;
+    width: 36px;
+    min-height: 36px;
+    padding: 0;
+    gap: 0;
+  }
+
+  #app .topbar .aps-global-search-trigger-label,
+  #app .topbar .aps-global-search-trigger kbd {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app .topbar .aps-global-search-trigger {
+    transition: none;
+  }
+}
+
+
+/* Palette variables must live on the body-level overlay, outside #app. */
+.aps-global-search-backdrop {
+  --crm-global-search-surface: #fff;
+  --crm-global-search-ink: #24324b;
+  --crm-global-search-muted: #7b879b;
+  --crm-global-search-border: #dce3ef;
+  --crm-global-search-hover: #f4f6fb;
+  --crm-global-search-input: #fbfcff;
+  --crm-global-search-icon-surface: #f8faff;
+  --crm-global-search-footer: #fafbfd;
+  --crm-global-search-accent: #5263d8;
+  --crm-global-search-accent-ink: #344b70;
+}
+
+html[data-aps-monday-theme="dark"] .aps-global-search-backdrop {
+  --crm-global-search-surface: #111c2d;
+  --crm-global-search-ink: #e6edf7;
+  --crm-global-search-muted: #9aa9bd;
+  --crm-global-search-border: #334155;
+  --crm-global-search-hover: #1d2a40;
+  --crm-global-search-input: #0f1928;
+  --crm-global-search-icon-surface: #1a2940;
+  --crm-global-search-footer: #101a2a;
+  --crm-global-search-accent: #a5b4fc;
+  --crm-global-search-accent-ink: #dbeafe;
+}
