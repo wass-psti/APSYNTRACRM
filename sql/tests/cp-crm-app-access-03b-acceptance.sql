@@ -60,7 +60,8 @@ BEGIN
   END IF;
   PERFORM set_config('test.actor',target::text,false);
   status:=public.apsyntra_auxiliary_access_my_v1(w);
-  IF status->>'userId'<>target::text OR status->'applications'->>k<>'false' THEN
+  IF status->>'userId'<>target::text OR status->'applications'->>k<>'false'
+   OR public.wm_auth_access_context()->'auxiliary_application_access' IS DISTINCT FROM status->'applications' THEN
    RAISE EXCEPTION 'Signed self readback failed for %',k;
   END IF;
   BEGIN
@@ -92,6 +93,7 @@ BEGIN
     OR receipt->>'source'<>'explicit' THEN RAISE EXCEPTION 'Regrant failed for %',k; END IF;
   PERFORM set_config('test.actor',target::text,false);
   IF public.apsyntra_auxiliary_access_my_v1(w)->'applications'->>k<>'true'
+    OR public.wm_auth_access_context()->'auxiliary_application_access'->>k<>'true'
     OR NOT public.test_auxiliary_entry(w,k) THEN RAISE EXCEPTION 'Regrant readback failed: %',k; END IF;
   IF k='daily-department-activity' THEN PERFORM public.test_dda_submit(w); END IF;
   PERFORM set_config('test.actor',admin::text,false);
@@ -195,6 +197,7 @@ BEGIN
  IF has_function_privilege('anon','public.apsyntra_auxiliary_access_my_v1(uuid)','EXECUTE')
   OR has_function_privilege('anon','public.apsyntra_auxiliary_access_set_v1(uuid,uuid,text,boolean,timestamptz)','EXECUTE')
   OR has_function_privilege('authenticated','private.apsyntra_auxiliary_access_enabled(uuid,uuid,text)','EXECUTE')
+  OR has_function_privilege('authenticated','private.apsyntra_auxiliary_access_map(uuid,uuid)','EXECUTE')
   OR has_function_privilege('anon','public.paseo_crm_entry_v1(uuid,text,timestamptz,uuid)','EXECUTE')
   OR has_function_privilege('authenticated','public.pdl_backend_v1(text,jsonb)','EXECUTE')
   OR has_function_privilege('authenticated','public.pdl_admin_lifecycle_v1(text,jsonb)','EXECUTE')

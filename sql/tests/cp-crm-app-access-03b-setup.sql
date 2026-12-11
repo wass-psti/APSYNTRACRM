@@ -81,14 +81,14 @@ BEGIN
 END $$;
 CREATE FUNCTION public.wm_auth_access_context() RETURNS jsonb LANGUAGE plpgsql
 STABLE SECURITY DEFINER SET search_path='' AS $$
-DECLARE v_actor uuid:=auth.uid();v_workspace uuid:=public.current_workspace_id(auth.uid());
+DECLARE v_actor uuid:=auth.uid();v_workspace uuid:=public.current_workspace_id(auth.uid());v_assignments jsonb;
 BEGIN
- RETURN jsonb_build_object('assignments',coalesce((
-  SELECT jsonb_agg(jsonb_build_object('module_id',scoped.module_id,'role',scoped.role))
-  FROM public.apsyntra_workspace_module_roles scoped
-  WHERE scoped.user_id=v_actor
-      and scoped.workspace_id=v_workspace
- ),'[]'::jsonb));
+ SELECT coalesce(jsonb_agg(jsonb_build_object('module_id',scoped.module_id,'role',scoped.role)),'[]'::jsonb)
+ INTO v_assignments
+ FROM public.apsyntra_workspace_module_roles scoped
+ WHERE scoped.user_id=v_actor
+      and scoped.workspace_id=v_workspace;
+ RETURN jsonb_build_object('assignments', v_assignments, 'revision', now());
 END $$;
 
 CREATE FUNCTION private.fm1_assert_workspace(p_workspace_id uuid)

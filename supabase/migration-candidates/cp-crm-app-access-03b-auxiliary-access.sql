@@ -28,6 +28,12 @@ RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $fn$
   ELSE false END;
 $fn$;
 
+CREATE FUNCTION private.apsyntra_auxiliary_access_map(w uuid,u uuid)
+RETURNS jsonb LANGUAGE sql STABLE SET search_path='' AS $fn$
+ SELECT jsonb_object_agg(k,private.apsyntra_auxiliary_access_enabled(w,u,k))
+ FROM unnest(private.apsyntra_auxiliary_application_keys()) AS keys(k);
+$fn$;
+
 CREATE FUNCTION private.apsyntra_auxiliary_require_access(w uuid,u uuid,k text)
 RETURNS void LANGUAGE plpgsql STABLE SET search_path='' AS $fn$
 BEGIN
@@ -76,10 +82,7 @@ BEGIN
     WHERE m.workspace_id=p_workspace_id AND m.user_id=u AND m.active IS TRUE)
  THEN RAISE EXCEPTION 'Signed application workspace unavailable' USING ERRCODE='42501'; END IF;
  RETURN jsonb_build_object('contract','apsyntra-auxiliary-access-my-v1',
-  'workspaceId',p_workspace_id,'userId',u,'applications',(
-   SELECT jsonb_object_agg(k,private.apsyntra_auxiliary_access_enabled(p_workspace_id,u,k))
-   FROM unnest(private.apsyntra_auxiliary_application_keys()) AS keys(k)
-  ));
+  'workspaceId',p_workspace_id,'userId',u,'applications',private.apsyntra_auxiliary_access_map(p_workspace_id,u));
 END;
 $fn$;
 
@@ -157,6 +160,9 @@ BEGIN
   ('public.wm_auth_access_context()',
    'and scoped.workspace_id=v_workspace',
    'and scoped.workspace_id=v_workspace AND NOT (scoped.module_id=ANY(private.apsyntra_auxiliary_application_keys()))',1),
+  ('public.wm_auth_access_context()',
+   '''assignments'', v_assignments,',
+   E'''assignments'', v_assignments,\n    ''auxiliary_application_access'', CASE WHEN v_workspace=''00000000-0000-4000-8000-000000000001''::uuid THEN private.apsyntra_auxiliary_access_map(v_workspace,v_actor) ELSE NULL END,',1),
   ('public.apsyntra_scoped_module_role(text,uuid,uuid)',
    'AND s.module_id=p_module_id',
    'AND s.module_id=p_module_id AND NOT (s.module_id=ANY(private.apsyntra_auxiliary_application_keys()))',2),
@@ -182,7 +188,7 @@ BEGIN
  LOOP
   source:=pg_get_functiondef(item.signature::regprocedure);
   matches:=(length(source)-length(replace(source,item.anchor,'')))/length(item.anchor);
-  IF matches<>item.expected OR strpos(source,'private.apsyntra_auxiliary_')>0 THEN
+  IF matches<>item.expected OR strpos(source,item.replacement)>0 THEN
    RAISE EXCEPTION 'Application access source drift: %',item.signature USING ERRCODE='55000';
   END IF;
   revised:=replace(source,item.anchor,item.replacement);
@@ -242,6 +248,7 @@ GRANT EXECUTE ON FUNCTION public.paseo_crm_entry_v1(uuid,text,timestamptz,uuid) 
 
 REVOKE ALL ON FUNCTION private.apsyntra_auxiliary_application_keys() FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION private.apsyntra_auxiliary_access_enabled(uuid,uuid,text) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION private.apsyntra_auxiliary_access_map(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION private.apsyntra_auxiliary_require_access(uuid,uuid,text) FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION public.apsyntra_auxiliary_access_snapshot_v1(uuid) FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION public.apsyntra_auxiliary_access_my_v1(uuid) FROM PUBLIC,anon,authenticated,service_role;
