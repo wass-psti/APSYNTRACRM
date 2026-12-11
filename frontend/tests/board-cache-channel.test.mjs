@@ -131,7 +131,7 @@ test('all reviewed board and module write RPCs publish cross-window invalidation
   'tl03_document_submit','tl03_document_save','tl03_document_status_update',
   'tl03_record_review_stage','tl03_attachment_finish','tl03_attachment_prepare',
   'tl03_attachment_remove','tl03_record_pdf_approval_stage','frt_add_comment','frt_assign_request_person',
-  'frt_create_request','frt_ic_create_obligation','frt_ic_record_settlement','frt_register_attachment',
+  'frt_create_request','frt_ic_create_obligation','frt_ic_record_settlement','frt_register_attachment','frt_edit_request_cas',
   'frt_record_bank_execution','frt_request_action','frt_request_assignment','frt_restore_request','frt_save_recipient',
   'frt_set_recipient_qr','frt_set_request_filing_status','frt_submit_liquidation_v2',
   'frt_update_request_date_cas','apsyntra_crm_platform_role_set',
@@ -244,7 +244,7 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  };
  const reads=new Set(names('BOARD_READ_RPC'));
  const writes=names('BOARD_MUTATION_RPC');
- assert.equal(writes.length,84); // Native TalkBox archive, subtask removal and attachment registration invalidate cached reads.
+ assert.equal(writes.length,85); // Native TalkBox archive, subtask removal and attachment registration invalidate cached reads.
  for(const name of ['toolbox_issues_create_issue','toolbox_issues_update_issue','toolbox_issues_add_update','toolbox_issues_create_subitem','toolbox_issues_update_subitem',
   'toolbox_issues_archive_issue','toolbox_issues_delete_subitem',
   'toolbox_issues_register_attachment',
@@ -257,6 +257,8 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  assert.ok(writes.includes('frt_add_comment'));
  assert.ok(writes.includes('frt_register_attachment'));
  assert.ok(reads.has('frt_reference_read'));
+ assert.ok(reads.has('frt_edit_request_snapshot'));
+ assert.ok(writes.includes('frt_edit_request_cas'));
  assert.ok(reads.has('frt_bank_execution_snapshot'));
 });
 test('real BroadcastChannel transports invalidation between independent signed clients',async t=>{

@@ -233,6 +233,7 @@ import {renderFRTBoardSignedSnapshot} from './frt-board-signed-snapshot.js';
 import {renderFRTComments,renderFRTActivityEvents,renderFRTActivityFilters,renderFRTNotifications,renderFRTNotificationSummary} from './frt-collaboration-ui.js';
 import {loadFRTAttachmentCounts,loadFRTAttachmentPage} from './frt-attachment-metadata.js';
 import {FRTAttachmentTransfer} from './frt-attachment-transfer.js';
+import {validateFRTEditSnapshot,hydrateFRTEditWizard,collectFRTEditPayload} from './frt-request-edit.js';
 import {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidationForm} from './frt-liquidation-ui.js';
 import {renderFRTArchive} from './frt-archive-ui.js';
 import {renderFRTVoucherDocument} from './frt-voucher-document.js';
@@ -14695,6 +14696,46 @@ async function action(name,button){
    }
    if(section==='activity'){await openFRTActivityDialog(String(button?.dataset?.requestId||''));break;}
    if(section==='notifications'){await openFRTNotificationsDialog();break;}
+   if(section==='edit'){
+    const requestId=String(button?.dataset?.requestId||''),report=state.frtFinance;
+    const selected=report.requests.find(row=>row.requestId===requestId);
+    const workspaceId=state.context?.workspace_id,companyCode=report.companyCode,role=report.role;
+    const actor=auth.userId,seq=routeSerial,boardId=state.boardId;
+    if(!selected||modal||!['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'].includes(role))return;
+    const scope={workspaceId,requestId,companyCode,voucherNumber:selected.voucher};
+    const args={p_workspace_id:workspaceId,p_request_id:requestId,p_company:companyCode};
+    const current=()=>seq===routeSerial&&state.boardId===boardId&&state.tab==='finance'&&
+      auth.isSignedIn&&auth.userId===actor&&state.context?.workspace_id===workspaceId&&
+      state.frtFinance?.companyCode===companyCode&&state.frtFinance?.role===role;
+    try{
+     const snapshot=validateFRTEditSnapshot(await db.rpc('frt_edit_request_snapshot',args),scope);
+     if(!current()||modal)return;
+     const body='<p class="note">Editing '+e(snapshot.voucherNumber)+'. The existing company, request date and voucher number are retained.</p>'+
+      renderFRTRequestWizard({companies:report.companies,requestDate:snapshot.requestDate,editing:true,filingStatus:snapshot.filingStatus});
+     let uncertain=false;
+     openModal('Edit Fund Request',body,async form=>{
+      if(!current()||uncertain)throw new ApiError('Request changed or save outcome is uncertain. Reopen the edit form.',409);
+      if(!snapshot.canEditFinancial){
+       await fundTracker.updateRequestDate({workspaceId,requestId,companyCode,expectedRole:role,
+        expectedDate:snapshot.dateNeeded,nextDate:String(form.get('dateNeeded')||''),listedRequestIds:report.requests.map(r=>r.requestId)});
+      }else{
+       const payload=collectFRTEditPayload(form,modal,snapshot);
+       uncertain=true;
+       const receipt=validateFRTEditSnapshot(await db.rpc('frt_edit_request_cas',{...args,
+        p_expected_revision:snapshot.revision,p_payload:payload}),scope);
+       if(receipt.ok!==true||receipt.dateNeeded!==payload.dateNeeded||receipt.description!==payload.description.trim())
+        throw new Error('Edit result not verified. Refresh before retrying.');
+       uncertain=false;
+      }
+      await loadFRTFinance(companyCode);
+     },{submitLabel:'Save Changes',successMessage:'Selected fund request updated.'});
+     enhanceFRTRequestWizard(modal);
+     if(!hydrateFRTEditWizard(modal,snapshot,report.companies)){
+      modal.querySelector('[data-dismiss]')?.click();toast('Could not prefill the selected request.');
+     }
+    }catch(error){notice(error);}
+    break;
+   }
    const companyCode=state.frtFinance.companyCode;
    const company=state.frtFinance.companies.find(c=>c.code===companyCode);
    if(!company)return;
