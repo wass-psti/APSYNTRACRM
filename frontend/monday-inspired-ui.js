@@ -148,8 +148,11 @@ function updateNotificationBadge(snapshot) {
   const unreadCount = Number.isSafeInteger(snapshot?.unreadCount) ? snapshot.unreadCount : 0;
   const pendingCount = Number.isSafeInteger(snapshot?.pendingCount) ? snapshot.pendingCount : 0;
   const badgeCount = notificationBadgeCount(unreadCount + pendingCount);
-  const label = 'Notifications' + (unreadCount ? ', ' + unreadCount + ' unread' : '') +
-    (pendingCount ? ', ' + pendingCount + ' need action' : '');
+  const failedCount = Array.isArray(snapshot?.failedSources) ? snapshot.failedSources.length : 0;
+  const countScope = failedCount ? ' in available sources' : '';
+  const label = 'Notifications' + (unreadCount ? ', ' + unreadCount + ' unread' + countScope : '') +
+    (pendingCount ? ', ' + pendingCount + ' need action' + countScope : '') +
+    (failedCount ? ', ' + failedCount + ' source' + (failedCount === 1 ? '' : 's') + ' unavailable' : '');
   for (const button of document.querySelectorAll('[data-aps-monday-notifications]')) {
     let badgeElement = button.querySelector('.tt-notify-badge');
     if (!badgeCount) badgeElement?.remove();
