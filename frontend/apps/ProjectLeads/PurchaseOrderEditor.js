@@ -12,8 +12,8 @@ export function PurchaseOrderEditor({data,disabled,onSave}){
    field("Purchase order number","poNo",{required:true,maxLength:100}),field("Purchase order date","poDate",{type:"date",required:true}),
    field("Purchase order amount","amount",{required:true,inputMode:"decimal",maxLength:19}),
    select("Purchase order currency","currencyCode",data.currencies.map(c=>[c.code,c.code+" — "+c.name])),
-   select("Scanned PO document","attachmentId",[["","Not associated"],...data.attachments.map(a=>[a.id,a.filename+" · v"+a.fileVersion])]),
-   !data.attachments.length?h("p",null,"No eligible scanned lead documents. Native byte-verified files cannot satisfy this existing scan prerequisite."):null,
+   select("PO document","attachmentId",[["","Not associated"],...data.attachments.map(a=>[a.id,a.filename+" · v"+a.fileVersion])]),
+   !data.attachments.length?h("p",null,"No eligible lead documents. Upload a PDF or image in Documents before recording the PO."):null,
    h("label",{className:"pl-detail-field"},h("span",null,"Variance note"),h("textarea",{maxLength:4000,value:form.note,disabled,onChange:e=>change("note",e.target.value)})),
    h("p",null,"Reconciliation uses the accepted quotation’s stored FX rates. Editing a PO resets its verification and affected checklist evidence."),
    h("button",{type:"submit",disabled:disabled||!form.quoteId||!form.poNo.trim()||!form.poDate||!form.amount||!form.currencyCode},order?"Save purchase order changes":"Record purchase order")):null);

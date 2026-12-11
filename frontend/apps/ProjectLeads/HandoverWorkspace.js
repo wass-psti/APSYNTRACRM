@@ -6,10 +6,11 @@ export function HandoverWorkspace({repository,leadId,actor,onBusy,onSnapshot}){
  const [data,setData]=useState(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[manager,setManager]=useState("");
  const [reopenReason,setReopenReason]=useState("");
+ const [suppliersConfirmed,setSuppliersConfirmed]=useState(false);
  const [notes,setNotes]=useState({}),[needsRefresh,setNeedsRefresh]=useState(false);
  const lock=useRef(false),alive=useRef(false);
  const snapshot=useRef(onSnapshot);snapshot.current=onSnapshot;
- function accept(value){setNeedsRefresh(false);setData(value);setManager(value?.handover?.managerId??"");setNotes({});setReopenReason("");if(value)snapshot.current(value.lead);}
+ function accept(value){setNeedsRefresh(false);setData(value);setManager(value?.handover?.managerId??"");setNotes({});setReopenReason("");setSuppliersConfirmed(false);if(value)snapshot.current(value.lead);}
  async function load(){
   setLoading(true);setError("");setNotice("");
   try{const value=await repository.handover(leadId);if(alive.current)accept(value);}
@@ -20,7 +21,7 @@ export function HandoverWorkspace({repository,leadId,actor,onBusy,onSnapshot}){
  async function write(operation,fields){
   if(lock.current||needsRefresh||!(operation==="reopen"?data?.canReopen:data?.editable))return;
   lock.current=true;setBusy(true);onBusy(true);setError("");setNotice("");
-  try{const value=await repository.writeHandover(leadId,data.lead.version,operation,fields);if(alive.current){accept(value);setNotice(operation==="complete"?"Handover completed.":operation==="reopen"?"Handover reopened.":"Handover preparation saved.");}}
+  try{const value=operation==="generate"?await repository.generateProcurement(leadId,data.lead.version):await repository.writeHandover(leadId,data.lead.version,operation,fields);if(alive.current){accept(value);setNotice(operation==="generate"?"Official procurement issued.":operation==="complete"?"Handover completed.":operation==="reopen"?"Handover reopened.":"Handover preparation saved.");}}
   catch(e){if(alive.current){setNeedsRefresh(true);setError((e.message||"Handover update failed.")+" Refresh before retrying.");}}
   finally{lock.current=false;if(alive.current){setBusy(false);onBusy(false);}}
  }
@@ -52,6 +53,7 @@ export function HandoverWorkspace({repository,leadId,actor,onBusy,onSnapshot}){
      item.autoCheckRule?h("p",null,"Requires system-generated evidence."):data.editable?h("form",{onSubmit:e=>{e.preventDefault();void write("checklist",{definitionId:item.id,complete:!item.complete,notes:notes[item.id]??item.notes??""});}},
       h("label",{className:"pl-detail-field"},h("span",null,"Notes — "+item.label),h("input",{maxLength:4000,value:notes[item.id]??item.notes??"",disabled,onChange:e=>setNotes(old=>({...old,[item.id]:e.target.value}))})),
       h("button",{type:"submit",disabled},item.complete?"Reopen item":"Complete item")):null))),
-   h(ProcurementPreview,{key:"procurement:"+leadId+":"+data.lead.version,procurement:data.procurement,commercial:actor.commercial,disabled}),
-   !data.procurement.generation?h("p",null,"Official procurement generation requires trusted scanned evidence. Drafts do not complete the checklist."):null):null);
+   h(ProcurementPreview,{key:"procurement:"+leadId+":"+data.lead.version,procurement:data.procurement,commercial:actor.commercial,disabled,officialTransport:repository.procurement,leadId}),
+   data.procurement.canGenerate&&repository.procurement?h("form",{onSubmit:e=>{e.preventDefault();if(suppliersConfirmed)void write("generate",{});}},h("label",null,h("input",{type:"checkbox",checked:suppliersConfirmed,disabled,onChange:e=>setSuppliersConfirmed(e.target.checked)}),"I confirm the current procurement suppliers and reviewed PO."),h("button",{type:"submit",disabled:disabled||!suppliersConfirmed},"Issue official procurement")):null,
+   !data.procurement.generation?h("p",null,repository.procurement?"Official generation verifies original bytes and SHA-256; malware scanning is not performed. Drafts do not complete the checklist.":"Official procurement generation is not activated. Drafts do not complete the checklist."):null):null);
 }

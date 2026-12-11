@@ -15,14 +15,14 @@ function ProcurementTable({model,commercial}){
    h("tbody",null,...rows)));
 }
 
-export function ProcurementPreview({procurement,commercial,disabled}){
+export function ProcurementPreview({procurement,commercial,disabled,officialTransport,leadId}){
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
  const model=procurement.preview;
- async function download(format){
-  if(busy||!model)return;
+ async function download(format,official=null){
+  if(busy||(!model&&!official))return;
   setBusy(true);setError("");
   try{
-   const file=await createProcurementDraft(model,commercial,format);
+   const file=official?await officialTransport.download(leadId,format,official):await createProcurementDraft(model,commercial,format);
    const url=URL.createObjectURL(file.blob),link=document.createElement("a");
    link.href=url;link.download=file.filename;link.click();
    setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -38,6 +38,6 @@ export function ProcurementPreview({procurement,commercial,disabled}){
   h("p",null,"Draft only. These exports do not record official procurement issuance or complete the handover checklist.")):null;
  return h("article",{className:"pl-collaboration-card","aria-label":"Procurement preview"},
   h("h4",null,"Procurement preview"),...procurement.blockers.map((item,i)=>h("p",{key:i},item)),
-  procurement.generation?h("div",null,h("p",null,"Official scanned procurement evidence recorded."),...procurement.generation.documents.map(file=>h("p",{key:file.format},file.filename+" · SHA-256 "+file.checksum))):null,preview,
+  procurement.generation?h("div",null,h("p",null,procurement.generation.malwareScanPerformed===false?"Official byte-verified procurement evidence recorded. Malware scanning not performed.":"Official procurement evidence recorded."),...procurement.generation.documents.map(file=>h("div",{key:file.format},h("p",null,file.filename+" · SHA-256 "+file.checksum),officialTransport?h("button",{type:"button",disabled:disabled||busy,onClick:()=>void download(file.format,file)},"Download official "+file.format.toUpperCase()):null))):null,preview,
   error?h("p",{role:"alert"},error):null);
 }
