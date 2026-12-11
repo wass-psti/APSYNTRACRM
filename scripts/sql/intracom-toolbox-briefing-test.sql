@@ -31,6 +31,17 @@ begin
 end
 $function$;
 
+-- Same-name jobs owned by another database user are independent under
+-- pg_cron's (jobname, username) unique key and must not block this migration.
+insert into cron.job(jobname,username,schedule,command,active)
+values(
+  'intracom-daily-toolbox-briefing',
+  'toolbox_other_owner',
+  '0 0 * * *',
+  'select 1',
+  true
+);
+
 insert into public.profiles(id,display_name,status)
 values ('00000000-0000-4000-8000-000000000016','Fixture IT','active');
 insert into public.workspace_members(workspace_id,user_id,active)
@@ -77,6 +88,13 @@ begin
         and username=current_user
         and schedule='* * * * *'
         and command='select intracom.run_toolbox_briefing_schedule(''00000000-0000-4000-8000-000000000001''::uuid)'
+  );
+  assert (
+    select count(*)=1
+      and bool_and(schedule='0 0 * * *' and command='select 1' and active)
+      from cron.job
+      where jobname='intracom-daily-toolbox-briefing'
+        and username='toolbox_other_owner'
   );
 end
 $contract$;
