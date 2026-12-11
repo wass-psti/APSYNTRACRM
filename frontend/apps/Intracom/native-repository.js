@@ -2,7 +2,7 @@
 // The React host remains in demo mode until the separate activation gate opens.
 import {WORK_MANAGEMENT_WORKSPACE_ID,isWorkspaceId} from '../../workspace-identity.js';
 
-const actions=new Set(['create','edit','reply','attach','hide-reply','update','transfer','request-close','close','request-reopen','reopen','pin','follow','unfollow','mark-read','mark-unread']);
+const actions=new Set(['create','edit','rename','delete','delete-batch','reply','attach','hide-reply','update','transfer','request-close','close','request-reopen','reopen','pin','follow','unfollow','mark-read','mark-unread']);
 const personalActions=new Set(['follow','unfollow','mark-read','mark-unread']);
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 function requireValue(condition,message){if(!condition)throw new Error(message);}
@@ -114,6 +114,22 @@ export function createIntracomRepository({auth,api,workspaceId}={}){
       requireValue(creating ? command.threadId==null&&command.expectedVersion==null :
         isWorkspaceId(command.threadId)&&Number.isSafeInteger(command.expectedVersion)&&command.expectedVersion>=1,
         'Invalid INTRACOM thread version.');
+      const deleting=['delete','delete-batch'].includes(command.action);
+      let targetIds=[];
+      if(command.action==='rename') requireValue(Object.keys(command.record).length===1&&
+        typeof command.record.title==='string'&&command.record.title.trim().length>0,'A non-empty discussion title is required.');
+      if(command.action==='delete'){
+        requireValue(Object.keys(command.record).length===0,'Invalid deletion payload.');
+        targetIds=[command.threadId];
+      }
+      if(command.action==='delete-batch'){
+        const targets=command.record.targets;
+        requireValue(Object.keys(command.record).length===1&&Array.isArray(targets)&&targets.length>=1&&targets.length<=50&&
+          targets.every(target=>object(target)&&Object.keys(target).length===2&&isWorkspaceId(target.id)&&Number.isSafeInteger(target.version)&&target.version>0)&&
+          new Set(targets.map(target=>target.id)).size===targets.length&&
+          targets.some(target=>target.id===command.threadId&&target.version===command.expectedVersion),'Invalid batch deletion targets.');
+        targetIds=targets.map(target=>target.id);
+      }
       if(command.action==='attach') requireValue(validAttachmentRecord(command.record,command.threadId,userId,workspaceId),
         'Invalid INTRACOM attachment command.');
       if(personalActions.has(command.action)){
@@ -133,6 +149,9 @@ export function createIntracomRepository({auth,api,workspaceId}={}){
         (creating||value.threadId===command.threadId)&&value.version===(creating?1:
           personalActions.has(command.action)?command.expectedVersion:command.expectedVersion+1)&&
         typeof value.replayed==='boolean','INTRACOM server did not acknowledge this command.');
+      if(deleting) requireValue(Array.isArray(value.deletedThreadIds)&&value.deletedThreadIds.length===targetIds.length&&
+        new Set(value.deletedThreadIds).size===targetIds.length&&targetIds.every(id=>value.deletedThreadIds.includes(id)),
+        'INTRACOM server did not acknowledge every deletion target.');
       return value;
     },
     async loadReceipt(requestId){
@@ -143,7 +162,11 @@ export function createIntracomRepository({auth,api,workspaceId}={}){
       if(value.found){
         requireValue(object(value.response)&&value.response.contract==='intracom-command-v1'&&
           value.response.workspaceId===workspaceId&&value.response.requestId===requestId&&
-          isWorkspaceId(value.response.threadId)&&value.response.replayed===true,
+          isWorkspaceId(value.response.threadId)&&value.response.replayed===true&&
+          (value.response.deletedThreadIds===undefined||(Array.isArray(value.response.deletedThreadIds)&&
+            value.response.deletedThreadIds.length>=1&&value.response.deletedThreadIds.length<=50&&
+            value.response.deletedThreadIds.every(isWorkspaceId)&&new Set(value.response.deletedThreadIds).size===value.response.deletedThreadIds.length&&
+            value.response.deletedThreadIds.includes(value.response.threadId))),
           'Invalid recovered INTRACOM command acknowledgement.');
       }else{
         requireValue(value.response===null,'Invalid missing INTRACOM command receipt response.');

@@ -22,3 +22,7 @@ PR #1361 merged aa7b4db5f7574c39d469fe72ffe3891d7b9335a8; all four post-merge wo
 ## ACT-01 dated Timeline closure and ACT-02 production acceptance
 
 ACT-01 registration workflow 48559168470 passed. ACT-02 migration 20261210142219 activated once; native Tasks scheduled controlled UAT task December 11–14 on LD-2026-0001. Checklist, actual Gantt, calendar, ICS and Team Workload passed; Activity, Tasks and Timeline passed nine hosted responsive presentations. Both functional packages operational; registration qualification pending. Do not reapply either migration. RFQ apply remains inactive. Next package ACT-03: quote draft, revision, pricing, customer-only content and lifecycle parity; live customer email remains deferred.
+
+### CP-PL-PDE-ACT-03.6 — Native quotation and tender activation
+
+Production SQL 20261211005026 applied exactly once, checksum f4e8974d5146601ce78e86addc5cc6ca73fd8517171af3bb25920f0debcb1cd0; 7 public RPCs and 19 internal functions added, preceding definitions and grants preserved. Hosted Admin draft/registry, customer PDF/DOCX, tender creation/edit and 9 responsive presentations passed. ACT-03 remains open for hosted native tender document functionality because the private gateway is not configured. Live email and scheduler enablement deferred; no unrelated RFQ activation or ACT-01/02 reapplication. Evidence: supabase/migration-candidates/project-leads-act-03-activation-manifest.json.

@@ -1768,3 +1768,57 @@ html[data-aps-monday-theme="dark"] #app#app .aps-app-reference .tl-react-app-roo
     transition-duration: 0.01ms !important;
   }
 }
+\n/* Preserved mainline narrow-editor line-item layout. */\n
+/* Use available editor width, not viewport width: the CRM sidebar can leave
+   a narrow item area even on a tablet or desktop viewport. */
+.tl-reference-portal .tl-react-document-editor [data-tradelink-draft-line-items] {
+  container-type: inline-size;
+  container-name: tl-react-items;
+}
+@container tl-react-items (max-width: 740px) {
+ .tl-reference-portal .tl-react-document-editor .tl-reference-items .tl-reference-line-item{
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px;
+ }
+ .tl-reference-portal .tl-react-document-editor .tl-reference-items .tl-reference-line-item>.tl-ref-item-handle{
+  position:absolute;top:18px;left:14px;grid-area:auto;
+ }
+ .tl-reference-portal .tl-react-document-editor .tl-reference-items .tl-reference-line-item>.tl-ref-item-index{
+  position:absolute;top:18px;left:42px;grid-area:auto;
+ }
+ .tl-reference-portal .tl-react-document-editor .tl-reference-items .tl-reference-line-item>.tl-ref-item-description{
+  grid-area:1 / 1 / auto / -1;padding-left:58px;
+ }
+ .tl-reference-portal .tl-react-document-editor .tl-reference-items .tl-reference-line-item>.tl-ref-item-quantity{
+  grid-area:2 / 1 / auto / 2;
+ }
+ .tl-reference-portal .tl-react-document-editor .tl-reference-items .tl-reference-line-item>.tl-ref-item-price,
+ .tl-reference-portal .tl-react-document-editor .tl-reference-items .tl-reference-line-item>.tl-ref-item-unit{
+  grid-area:2 / 2 / auto / 3;
+ }
+ .tl-reference-portal .tl-react-document-editor .tl-reference-items .tl-reference-line-item>.tl-ref-item-total{
+  grid-area:3 / 1 / auto / 2;text-align:left;
+ }
+ .tl-reference-portal .tl-react-document-editor .tl-reference-items .tl-reference-line-item>.tl-ref-item-actions{
+  grid-area:3 / 2 / auto / 3;max-width:100%;flex-wrap:wrap;justify-content:flex-end;
+ }
+ .tl-reference-portal .tl-react-document-editor .tl-reference-items .tl-reference-line-item>.tl-draft-field:not(
+  .tl-ref-item-description,.tl-ref-item-quantity,.tl-ref-item-price,.tl-ref-item-unit
+ ){
+  grid-area:3 / 1 / auto / -1;
+ }
+ .tl-reference-portal .tl-react-document-editor .tl-reference-items .tl-reference-line-item:has(.tl-ref-item-unit)>.tl-ref-item-actions{
+  grid-area:4 / 1 / auto / -1;
+ }
+ .tl-reference-portal .tl-react-document-editor .tl-reference-items .tl-reference-note-row>.tl-ref-item-description{
+  grid-area:1 / 1 / auto / -1;padding-left:58px;
+ }
+ .tl-reference-portal .tl-react-document-editor .tl-reference-items .tl-reference-note-row>.tl-ref-item-actions{
+  grid-area:2 / 2 / auto / 3;
+ }
+}
+@container tl-react-items (max-width: 440px) {
+ .tl-reference-portal .tl-react-document-editor .tl-reference-items .tl-reference-line-item>.tl-ref-item-handle{display:none}
+ .tl-reference-portal .tl-react-document-editor .tl-reference-items .tl-reference-line-item>.tl-ref-item-index{left:14px}
+ .tl-reference-portal .tl-react-document-editor .tl-reference-items .tl-reference-line-item>.tl-ref-item-description,
+ .tl-reference-portal .tl-react-document-editor .tl-reference-items .tl-reference-note-row>.tl-ref-item-description{padding-left:42px}
+}
