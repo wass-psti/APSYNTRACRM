@@ -613,6 +613,7 @@ try {
   assert.ok(visualDesktop.totalsPanelWidth > 0);
   assert.ok(visualDesktop.totalsPanelScrollWidth <= visualDesktop.totalsPanelWidth + 1,
     "The totals panel must not overflow its container.");
+  assert.equal(visualDesktop.discountDisplay, "grid", JSON.stringify(visualDesktop));
   assert.equal(visualDesktop.discountRows, 1, JSON.stringify(visualDesktop));
   assert.ok(visualDesktop.discountScrollWidth <= visualDesktop.discountWidth + 1,
     "Discount controls must fit on one desktop row.");
@@ -663,6 +664,7 @@ try {
     return result;
   });
   assert.equal(fallbackTotals.rows, 5, JSON.stringify(fallbackTotals));
+  assert.equal(fallbackTotals.discountDisplay, "grid", JSON.stringify(fallbackTotals));
   assert.equal(fallbackTotals.discountRows, 1, JSON.stringify(fallbackTotals));
   assert.ok(fallbackTotals.scrollWidth <= fallbackTotals.clientWidth + 1,
     "Legacy fallback totals must not overflow.");
@@ -729,6 +731,7 @@ try {
     "The complete TradeLink visual system must not introduce mobile page overflow.");
   assert.ok(visualMobile.totalsPanelScrollWidth <= visualMobile.totalsPanelWidth + 1,
     "Mobile totals must not overflow their panel.");
+  assert.equal(visualMobile.discountDisplay, "grid", JSON.stringify(visualMobile));
   assert.equal(visualMobile.discountRows, 2, JSON.stringify(visualMobile));
   assert.ok(visualMobile.discountScrollWidth <= visualMobile.discountWidth + 1,
     "Mobile discount controls must fit their row.");
@@ -776,6 +779,7 @@ try {
     "320px totals layout must not create horizontal page overflow.");
   assert.ok(compactTotals.panelScrollWidth <= compactTotals.panelWidth + 1,
     "320px totals panel must not overflow.");
+  assert.equal(compactTotals.discountDisplay, "grid", JSON.stringify(compactTotals));
   assert.equal(compactTotals.discountRows, 3, JSON.stringify(compactTotals));
   assert.equal(compactTotals.vatWhiteSpace, "nowrap");
   assert.ok(compactTotals.vatHeight <= compactTotals.vatLineHeight + 1,
