@@ -39,3 +39,26 @@ test('task UI exposes metadata only on activated snapshot and preserves attribut
  assert.match(html,/Owner: Owner/);assert.match(html,/Overdue/);assert.match(html,/Assignment history/);assert.match(html,/name="dueDate"/);assert.match(html,/Reporting employee/);assert.match(html,/name="deadline"/);assert.match(html,/name="status" aria-label="Status"/);assert.match(html,/name="ownerId" aria-label="Task owner"/);
  assert.doesNotMatch(renderActivityScreen({...props,snapshot:{...snapshot,taskManagementEnabled:false}}),/name="dueDate"/);
 });
+
+test('multiple owners persist in the model, match either owner and survive status changes',()=>{
+ const [row]=saveActivity([],directory,[],{...input,ownerIds:['b','a'],dueDate:'2026-12-10'},'',()=> 'multi');
+ assert.deepEqual(row.ownerIds,['a','b']);assert.equal(row.ownerId,'a');
+ assert.deepEqual(filterActivities([row],{ownerId:'a'}),[row]);
+ assert.deepEqual(filterActivities([row],{ownerId:'b'}),[row]);
+ const [updated]=saveActivity([row],directory,[],{...input,status:'Completed'},row.id);
+ assert.deepEqual(updated.ownerIds,['a','b']);assert.equal(updated.personId,'a');
+ assert.deepEqual(saveActivity([row],directory,[],{...input,ownerId:'a'},row.id)[0].ownerIds,['a','b']);
+ assert.throws(()=>saveActivity([row],directory,[],{...input,ownerIds:['a','a']},row.id),/owners/);
+ assert.throws(()=>saveActivity([row],directory,[],{...input,ownerIds:['unknown']},row.id),/owners/);
+ const [cleared]=saveActivity([row],directory,[],{...input,ownerIds:[]},row.id);
+ assert.equal(cleared.ownerId,null);assert.deepEqual(filterActivities([cleared],{ownerId:'a'}),[cleared]);
+ assert.deepEqual(filterActivities([cleared],{ownerId:'b'}),[]);
+ assert.equal(matchesActivityDraft({...row,ownerIds:['b','a']},row),true);
+ assert.equal(matchesActivityDraft({...row,ownerIds:['a']},row),false);
+ const props={snapshot:{directory,categories:[],records:[row],taskManagementEnabled:true,multiTaskOwnersEnabled:true},
+ records:[row],filters:{date:'',personId:'',departmentId:'',status:'',categoryId:'',query:''},
+ editor:{activityId:row.id,personId:'a',date:row.date},fields:row,today:'2026-12-11'};
+ assert.match(renderActivityScreen(props),/Owner: Reporter, Owner/);
+ assert.equal((renderActivityScreen(props).match(/name="ownerIds"[^>]* checked/g)||[]).length,2);
+ assert.doesNotMatch(renderActivityScreen({...props,snapshot:{...props.snapshot,multiTaskOwnersEnabled:false}}),/name="ownerIds"/);
+});
