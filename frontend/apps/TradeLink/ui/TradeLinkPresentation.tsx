@@ -17,7 +17,7 @@ const decorativeGlyphs: Record<string, AppIconName> = {
   "▤": "book-open", "＋": "plus", "›": "chevron-right", "♙": "user",
   "⠿": "grip", "↑": "arrow-up", "↓": "arrow-down", "♲": "remove",
   "↻": "refresh", "↗": "arrow-up-right", "⌕": "search", "✓": "check",
-  "→": "arrow-right", "×": "close", "⌄": "chevron-down", "←": "arrow-left"
+  "→": "arrow-right", "×": "close", "⌄": "chevron-down", "←": "arrow-left", "⋯": "more"
 };
 
 const actionIcons: Record<string, AppIconName> = {
@@ -133,6 +133,10 @@ export function renderTradeLinkPresentation(
   else if (node.matches(".tl-ref-add-note")) actionIcon = "message-plus";
   else if (node.matches(".tl-ref-apply-filter")) actionIcon = "calendar-check";
   else if (node.matches(".tl-reference-new-draft")) actionIcon = "file-plus";
+  else if (node.matches(".tl-ref-row-action-trigger")) {
+    actionIcon = "more";
+    iconOnly = true;
+  }
 
   if (!actionIcon) return undefined;
 
