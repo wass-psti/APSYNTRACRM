@@ -105,7 +105,7 @@ import {boardGroupArchiveSuffix} from './board/presentation/group-counts.js';
 import {renderBoardCollapsedRollup} from './board/presentation/group-rollups.js';
 import {BoardGroupStateClient} from './board/preferences/group-state-client.js';
 import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,fuelTrackV3ApplicationView} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210-cp-ft-react-01c-20261210-cp-ft-react-02a-20261210-cp-ft-ops-01a-m3-01-20261210';
-import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-03a-20261210';
+import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-03a-20261210-cp-ft-ui-01c8-20261211';
 import {fuelTrackAnalyticsCsv} from './fueltrack-v3-signed-views.js';
 import {FUELTRACK_V3_APPLICATION_ROUTE,parseFuelTrackApplicationRoute} from './fueltrack-v3-application-route.js';
 import {verifyFuelTrackBackendSnapshot} from './fueltrack-v3-backend-projections.js';
@@ -122,7 +122,7 @@ import {TRADELINK_BOARD_ID,tradeLinkSetupStatus,configureTradeLinkColumns,
 import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkApplicationRoute} from './tradelink-application-route.js';
 import {normalizeTradeLinkSection,renderTradeLinkApplication,filterTradeLinkRenderedRows,
  searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210';
-import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-tl-react-02b-responsive-20261211';
+import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-crm-ui-standard-01a-20261211';
 import {renderTradeLinkSavedDocumentOutput,mountTradeLinkSavedDocumentOutput,
  closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210';
 import {TradeLinkAttachmentClient,TL03_ATTACHMENTS_ENABLED}
@@ -226,7 +226,7 @@ import {runFRTCI07SignedRoleProbe,sanitizeFRTCI07Report} from './frt-sec10-ci07-
 import {runSEC14SignedRead,sanitizeSEC14SignedRead} from './frt-sec14-signed-acceptance.js';
 import {runSEC14SignedDenials,sanitizeSEC14SignedDenials} from './frt-sec14-signed-denials.js';
 
-import {renderFRTRequestWizard,enhanceFRTRequestWizard,collectFRTWizardRequest} from './frt-request-wizard.js?v=cp-ft-dropdown-01a-department-restore-20261209';
+import {renderFRTRequestWizard,enhanceFRTRequestWizard,collectFRTWizardRequest,restoreFRTWizardDraft,buildFRTRepeatDraft} from './frt-request-wizard.js?v=cp-ft-dropdown-01a-department-restore-20261209';
 import {getFRTBrowserStorage,createFRTRequestDraftStore,createFRTDuplicateGuard,mountFRTRequestDraft} from './frt-request-draft.js?v=cp-ft-dropdown-01a-department-restore-20261209';
 import {mountFRTRecipientUI} from './frt-recipient-ui.js';
 import {renderFRTBoardSignedSnapshot} from './frt-board-signed-snapshot.js';
@@ -7483,6 +7483,16 @@ async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=state
   }
  }
 }
+// Reuse the existing signed collaboration contracts for the selected detail.
+async function loadFRTDetailCollaboration(workspaceId,companyCode,requestId){
+ const [comments,audit]=await Promise.allSettled([
+  fundTracker.loadComments({auth,workspaceId,requestId}),
+  fundTracker.loadAuditPage({auth,api:db,workspaceId,companyCode,requestId,limit:50})
+ ]);
+ return {comments:comments.status==='fulfilled'?comments.value:null,
+  audit:audit.status==='fulfilled'?audit.value:null,
+  actor:{currentUserId:auth.userId,currentUserName:name()}};
+}
 async function loadFRTFinanceDetail(requestId,seq=routeSerial){
  if(state.view!=='board'||state.tab!=='finance'||!auth.isSignedIn||
     state.frtFinanceBusy||state.frtFinanceDetailBusy||
@@ -7495,15 +7505,20 @@ async function loadFRTFinanceDetail(requestId,seq=routeSerial){
  const companyCode=state.frtFinance.companyCode;
  state.frtFinanceDetail=null;state.frtFinanceDetailId=requestId;
  state.frtFinanceDetailBusy=true;render();
+ root.querySelector('[data-frt-detail-root] .frt-reference-close')?.focus({preventScroll:true});
  try{
   const response=await fundTracker.loadRequestDetail({
    auth,api:db,requestId,companyCode,allowedRequestIds:ids,workspaceId:workspace,
-   expectedRole:state.frtFinance.role
+   expectedRole:state.frtFinance.role,includePresentationMetadata:true
   });
   if(response.status==='PASS'){
-   try{response.bankRelease=await fundTracker.loadBankExecution({auth,api:db,workspaceId:workspace,
-    requestId,allowedRequestIds:ids});}
-   catch{response.bankReleaseError='Bank execution readback unavailable';}
+   const [bank,collaboration]=await Promise.allSettled([
+    fundTracker.loadBankExecution({auth,api:db,workspaceId:workspace,requestId,allowedRequestIds:ids}),
+    loadFRTDetailCollaboration(workspace,companyCode,requestId)
+   ]);
+   if(bank.status==='fulfilled')response.bankRelease=bank.value;
+   else response.bankReleaseError='Bank execution readback unavailable';
+   if(collaboration.status==='fulfilled')response.collaboration=collaboration.value;
   }
   if(revision===state.frtFinanceDetailRevision&&seq===routeSerial&&
      auth.isSignedIn&&state.context?.user_id===identity&&
@@ -7517,8 +7532,7 @@ async function loadFRTFinanceDetail(requestId,seq=routeSerial){
  }finally{
   if(revision===state.frtFinanceDetailRevision&&seq===routeSerial){
    state.frtFinanceDetailBusy=false;render();
-   if(state.frtFinanceDetail?.status==='PASS')
-    root.querySelector('[data-frt-detail-root]')?.scrollIntoView({block:'start'});
+   root.querySelector('[data-frt-detail-root] .frt-reference-close')?.focus({preventScroll:true});
   }
  }
 }
@@ -8442,6 +8456,55 @@ function frtPanelIsCurrent(view,{seq,workspaceId,boardId,userId}){
   state.boardId===boardId&&state.context?.workspace_id===workspaceId&&
   state.context?.user_id===userId&&auth.isSignedIn&&auth.userId===userId;
 }
+let frtDetailCommentPending=null;
+async function submitFRTDetailComment(form){
+ const detail=state.frtFinanceDetail,requestId=String(form.dataset.requestId||'');
+ const workspaceId=state.context?.workspace_id,companyCode=state.frtFinance?.companyCode;
+ const userId=auth.userId,seq=routeSerial,revision=state.frtFinanceDetailRevision;
+ const current=()=>seq===routeSerial&&revision===state.frtFinanceDetailRevision&&
+  state.frtFinanceDetail===detail&&state.frtFinanceDetailId===requestId&&
+  state.tab==='finance'&&auth.isSignedIn&&auth.userId===userId&&
+  state.context?.user_id===userId&&state.context?.workspace_id===workspaceId&&
+  state.frtFinance?.companyCode===companyCode;
+ if(detail?.status!=='PASS'||!workspaceId||!userId||!requestId||
+    !state.frtFinance?.requests.some(row=>row.requestId===requestId)||
+    form.dataset.busy==='true'||frtDetailCommentPending?.detail===detail||!current())return;
+ const textarea=form.querySelector('textarea'),submit=form.querySelector('[type="submit"]');
+ const status=form.querySelector('[data-frt-detail-comment-status]');
+ const body=String(textarea.value||'').trim();
+ if(!body||body.length>4000)return;
+ const pending={detail};frtDetailCommentPending=pending;
+ let saved=false;
+ form.dataset.busy='true';submit.disabled=true;status.textContent='Saving comment…';
+ try{
+  await fundTracker.addComment({api:db,workspaceId,requestId,body});
+  saved=true;
+  if(!current())return;
+  textarea.value='';
+  const collaboration=await loadFRTDetailCollaboration(workspaceId,companyCode,requestId);
+  if(!current())return;
+  const previousScroll=root.querySelector('.frt-reference-detail-body')?.scrollTop||0;
+  detail.collaboration=collaboration;
+  render();
+  const panel=root.querySelector('.frt-reference-detail-body');
+  if(panel)panel.scrollTop=previousScroll;
+  const updated=root.querySelector('[data-frt-detail-comment-status]');
+  if(updated)updated.textContent=Array.isArray(collaboration.comments)?
+   'Comment posted and discussion refreshed.':'Comment was saved. Reopen Discussion to verify it.';
+  root.querySelector('[data-frt-detail-comment] textarea')?.focus({preventScroll:true});
+ }catch(error){
+  if(current()&&form.isConnected){
+   status.textContent=saved?'Comment was saved. Reopen Discussion to verify it.':(error?.message||'Comment could not be posted.');
+   status.setAttribute('role','alert');
+  }
+ }finally{
+  if(frtDetailCommentPending===pending)frtDetailCommentPending=null;
+  if(form.isConnected){
+   delete form.dataset.busy;
+   submit.disabled=!textarea.value.trim();
+  }
+ }
+}
 async function openFRTDiscussionDialog(requestId,request){
  const workspaceId=state.context?.workspace_id,boardId=state.boardId;
  const userId=auth.userId,seq=routeSerial;
@@ -8681,11 +8744,12 @@ function downloadFRTActivityCsv(events,requests){
  link.href=url;link.download='frt-activity-'+new Date().toISOString().slice(0,10)+'.csv';
  document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
 }
-async function openFRTActivityDialog(){
+async function openFRTActivityDialog(requestId=""){
  const workspaceId=state.context?.workspace_id,boardId=state.boardId,userId=auth.userId,seq=routeSerial;
  if(!workspaceId||!userId||state.frtFinance?.status!=='PASS')return;
  const companies=state.frtFinance.companies;
- const filters={companyCode:state.frtFinance.companyCode,requestId:'',action:'',search:''};
+ const filters={companyCode:state.frtFinance.companyCode,
+  requestId:state.frtFinance.requests.some(row=>row.requestId===requestId)?requestId:'',action:'',search:''};
  let offset=0,page=null,busy=false,error='';
  const view=openFRTCollabPanel('Activity Log',
   '<p class="frt-collab-intro">Persisted FRT audit events for the selected company. Records are shown newest first; CSV exports the current filtered page.</p>'+
@@ -14463,7 +14527,7 @@ async function action(name,button){
     if(request)await openFRTDiscussionDialog(requestId,request);
     break;
    }
-   if(section==='activity'){await openFRTActivityDialog();break;}
+   if(section==='activity'){await openFRTActivityDialog(String(button?.dataset?.requestId||''));break;}
    if(section==='notifications'){await openFRTNotificationsDialog();break;}
    const companyCode=state.frtFinance.companyCode;
    const company=state.frtFinance.companies.find(c=>c.code===companyCode);
@@ -14471,13 +14535,29 @@ async function action(name,button){
    const requestId=String(button?.dataset?.requestId||'');
    const selected=state.frtFinance.requests.find(r=>r.requestId===requestId);
    if(section==='discussion'&&!selected)return;
-   let title='',body='';
-   if(section==='new'){
-    title='New Fund Request';
+   let title='',body='',repeatDraft=null;
+   const repeating=section==='repeat';
+   if(section==='new'||repeating){
+    title=repeating?'Repeat This Request':'New Fund Request';
     const requestClock=new Date();
     const requestDate=[requestClock.getFullYear(),String(requestClock.getMonth()+1).padStart(2,'0'),
      String(requestClock.getDate()).padStart(2,'0')].join('-');
-    body=renderFRTRequestWizard({companies:state.frtFinance.companies,
+    if(repeating){
+     if(!selected||modal)return;
+     const workspaceId=state.context?.workspace_id,actor=auth.userId,seq=routeSerial;
+     const report=state.frtFinance;
+     try{
+      const result=await fundTracker.loadVoucher({workspaceId,requestId,companyCode,
+       expectedRole:report.role,expectedVoucher:selected.voucher,expectedTitle:selected.title,
+       allowedRequestIds:report.requests.map(row=>row.requestId)});
+      if(seq!==routeSerial||auth.userId!==actor||state.context?.workspace_id!==workspaceId||
+         state.frtFinance!==report||state.tab!=='finance'||modal)return;
+      repeatDraft=buildFRTRepeatDraft(result.voucher,requestDate);
+      if(!repeatDraft){toast('Request cannot be repeated from the available voucher details.');return;}
+     }catch(error){notice(error);return;}
+    }
+    body=(repeating?'<p class="note">Review a new request based on the selected voucher. Choose a new date needed and destination account. Your original request and any saved draft are unchanged.</p>':'')+
+     renderFRTRequestWizard({companies:state.frtFinance.companies,
      selectedCompany:companyCode,requestDate});
    }else if(section==='activity'){
     title='Activity Log';
@@ -14501,7 +14581,7 @@ async function action(name,button){
      '<div class="field"><label for="frt-discussion-preview">Add Comment</label>'+
      '<textarea id="frt-discussion-preview" rows="3" disabled placeholder="Posting is unavailable until signed comments are integrated"></textarea></div>';
    }else return;
-   if(section==='new'){
+   if(section==='new'||repeating){
     const workspaceId=state.context?.workspace_id,boardId=state.boardId;
     const actor=auth.userId,role=state.frtFinance.role,seq=routeSerial;
     const draftStorage=getFRTBrowserStorage();
@@ -14553,8 +14633,17 @@ async function action(name,button){
     },{submitLabel:'Submit Fund Request',
      successMessage:'Fund request saved with Not Filed status.'});
     const wizard=enhanceFRTRequestWizard(modal);
-    draftController=mountFRTRequestDraft(modal,{store:draftStore,
-     companies:state.frtFinance.companies,wizard});
+    if(repeating){
+     // Keep any unrelated autosaved New Fund Request draft intact.
+     if(!restoreFRTWizardDraft(modal,repeatDraft,{companies:state.frtFinance.companies})){
+      modal.querySelector('[data-dismiss]')?.click();toast('Could not prefill the repeated request.');return;
+     }
+     const status=modal.querySelector('[data-frt-draft-status]');
+     if(status)status.textContent='Repeat request is not autosaved. Review and submit to create a separate voucher.';
+    }else{
+     draftController=mountFRTRequestDraft(modal,{store:draftStore,
+      companies:state.frtFinance.companies,wizard});
+    }
     const wizardForm=modal.querySelector('#modal-form');
     const resetDuplicateConfirmation=()=>{
      duplicateConfirmed=false;
@@ -14673,11 +14762,13 @@ async function action(name,button){
    const companyCode=state.frtFinance.companyCode,role=state.frtFinance.role;
    const workspaceId=state.context?.workspace_id,boardId=state.boardId;
    const userId=auth.userId,seq=routeSerial;
+   const verificationReference=button?.closest('[data-frt-gm-card]')?
+    String(button.closest('[data-frt-gm-card]').querySelector('textarea')?.value||'').slice(0,180):'';
    const fields='<p class="note">'+e(spec.label)+' on '+e(existing.detail.title)+
      ' ('+e(existing.detail.voucher)+'). This changes a financial request, '+
      'and cannot be treated as a cosmetic board status.</p>'+
      (spec.payload==='reason'?input('Reason','reason'):
-      spec.payload==='reference'?input('Verification reference (optional)','reference','','text',false):'');
+      spec.payload==='reference'?input('Verification reference (optional)','reference',verificationReference,'text',false):'');
    openModal('Confirm FRT financial action',fields,async form=>{
     if(seq!==routeSerial||state.boardId!==boardId||state.tab!=='finance'||
        auth.userId!==userId||state.context?.workspace_id!==workspaceId||
@@ -14708,6 +14799,26 @@ async function action(name,button){
    if(!request)return;
    await openFRTVoucherDialog(requestId,request);
    break;
+ }
+ case 'frt-archive-review':{
+  if(state.frtFinanceBusy||state.frtFinanceDetailBusy||state.tab!=='finance'||
+     !auth.isSignedIn||state.frtFinance?.status!=='PASS')return;
+  const requestId=String(button?.dataset?.requestId||'');
+  const seq=routeSerial,revision=state.frtFinanceDetailRevision+1;
+  await loadFRTFinanceDetail(requestId,seq);
+  if(seq!==routeSerial||revision!==state.frtFinanceDetailRevision||
+     state.frtFinanceDetailId!==requestId||state.frtFinanceDetail?.status!=='PASS')break;
+  const archive=root.querySelector('[data-frt-detail-root] [data-frt-action="archive"]');
+  if(archive&&!archive.disabled)archive.click();
+  else toast('Archive is unavailable for this request.');
+  break;
+ }
+ case 'frt-detail-audit-export':{
+  if(state.tab!=='finance'||!auth.isSignedIn||state.frtFinanceDetail?.status!=='PASS'||
+     state.frtFinanceDetailId!==button?.dataset?.requestId)return;
+  const audit=state.frtFinanceDetail.collaboration?.audit;
+  if(audit?.events?.length)downloadFRTActivityCsv(audit.events,audit.requests);
+  break;
  }
  case 'frt-finance-detail':{
   if(state.frtFinanceBusy||state.frtFinanceDetailBusy||
@@ -16087,8 +16198,33 @@ root.addEventListener('keydown',event=>{
   event.preventDefault();trigger.click();
  }
 });
+root.addEventListener('input',event=>{
+ const form=event.target?.closest?.('[data-frt-detail-comment]');
+ if(!form||form.dataset.busy==='true')return;
+ const submit=form.querySelector('[type="submit"]');
+ if(submit)submit.disabled=!form.querySelector('textarea')?.value.trim();
+});
+root.addEventListener('keydown',event=>{
+ const detail=root.querySelector('[data-frt-detail-root]');
+ if(!detail||modal||!detail.contains(event.target))return;
+ if(event.key==='Escape'){
+  event.preventDefault();event.stopPropagation();
+  detail.querySelector('[data-action="frt-finance-detail-close"]')?.click();return;
+ }
+ if(event.key!=='Tab')return;
+ const focusable=[...detail.querySelectorAll('button:not([disabled]),textarea:not([disabled]),summary,[tabindex="0"]')]
+  .filter(element=>element.getClientRects().length>0&&!element.closest('[hidden]'));
+ if(!focusable.length)return;
+ if(event.shiftKey&&document.activeElement===focusable[0]){
+  event.preventDefault();focusable.at(-1).focus();
+ }else if(!event.shiftKey&&document.activeElement===focusable.at(-1)){
+  event.preventDefault();focusable[0].focus();
+ }
+});
 root.addEventListener('submit',event=>{
  if(teamsController?.handleSubmit(event))return;
+ const detailForm=event.target?.closest?.('[data-frt-detail-comment]');
+ if(detailForm){event.preventDefault();void submitFRTDetailComment(detailForm);return;}
  const form=event.target?.closest?.('[data-frt-search-form]');
  if(!form||state.tab!=='finance'||!auth.isSignedIn)return;
  event.preventDefault();

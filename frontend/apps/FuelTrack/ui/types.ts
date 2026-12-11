@@ -233,7 +233,7 @@ export type FuelTrackApprovalModel = {
 };
 export type FuelTrackLightFuelsModel = {
   activeCount:number; processedCount:number; completedToday:number; overdueCount:number;
-  queue:Array<{id:string;requestor:string;type:"vehicle"|"container";status:"Awaiting Refueling"|"Refueling Done";revision?:number;reference:string;createdAt:string}>;
+  queue:Array<{id:string;requestor:string;type:"vehicle"|"container";status:"Awaiting Refueling"|"Refueling Done";revision?:number;reference:string;createdAt:string;purpose?:string}>;
   recent:Array<{id:string;requestor:string;reference:string;completedAt:string}>;
 };
 export type FuelTrackReceiptLink = {requestId:string;href:string;expiresAt:number};

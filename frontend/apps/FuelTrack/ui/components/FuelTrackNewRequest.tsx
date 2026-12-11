@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FuelTrackIcon } from "./FuelTrackIcon";
 import type { ReactNode } from "react";
 import type { FuelTrackNewRequestModel } from "../types";
 import {
@@ -33,7 +34,7 @@ function RequestMode({
         onChange={onChange}
       />
       <span className="ft3-new-option-body">
-        <span className="ft3-new-option-icon" aria-hidden="true">{icon}</span>
+        <span className="ft3-new-option-icon" aria-hidden="true"><FuelTrackIcon name={icon} /></span>
         <span>
           <strong>{title}</strong>
           <small>{subtitle}</small>
@@ -245,7 +246,7 @@ export function FuelTrackNewRequest({
               id="vehicle"
               title="Vehicle Fuel"
               subtitle="Cars, trucks, motorcycles"
-              icon="⛽"
+              icon="fuel"
               checked={kind === "vehicle"}
               onChange={() => setKind("vehicle")}
             />
@@ -253,7 +254,7 @@ export function FuelTrackNewRequest({
               id="container"
               title="Container Refill"
               subtitle="Drums, canisters, tanks"
-              icon="⬡"
+              icon="package-search"
               checked={kind === "container"}
               onChange={() => setKind("container")}
             />
@@ -368,6 +369,7 @@ export function FuelTrackNewRequest({
           disabled={!model.enabled || model.busy}
           aria-describedby="ft3-new-catalog-note"
         >
+          <FuelTrackIcon name="clipboard-check" />
           {model.busy
             ? "Submitting…"
             : model.enabled
