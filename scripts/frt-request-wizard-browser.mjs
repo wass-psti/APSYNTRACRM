@@ -24,7 +24,7 @@ window.__wizardReady=true;
 const server=createServer((req,res)=>{
  const path=new URL(req.url,'http://localhost').pathname;
  if(path==='/'||path==='/index.html'){res.setHeader('Content-Type','text/html');res.end(pageHtml);return;}
- if(!['/frontend/apsyntra-styles.bundle.css','/frontend/frt-request-wizard.js','/frontend/frt-request-name.js'].includes(path)){
+ if(!['/frontend/apsyntra-styles.bundle.css','/frontend/frt-request-wizard.js','/frontend/frt-request-name.js','/frontend/frt-dropdown-config.js','/frontend/lucide-icons.js','/frontend/fund-tracker-react-host.js'].includes(path)){
   res.statusCode=404;res.end('not found');return;
  }
  res.setHeader('Content-Type',extname(path)==='.css'?'text/css':'text/javascript');
@@ -105,8 +105,8 @@ try{
  const bounds=await page.eval(`(()=>{const r=document.querySelector('.frt-wizard-modal').getBoundingClientRect();
   return {width:Math.round(r.width),height:Math.round(r.height),overflow:getComputedStyle(document.querySelector('.frt-wizard-scroll')).overflowY}})()`);
  process.stdout.write('FRT_WIZARD_BOUNDS: '+JSON.stringify(bounds)+'\n');
- assert.ok(bounds.width<=610&&bounds.width>400);
- assert.ok(bounds.height<=600&&bounds.height>=450);
+ assert.ok(bounds.width<=760&&bounds.width>400);
+ assert.ok(bounds.height<=730&&bounds.height>=450);
  assert.equal(bounds.overflow,'auto');
  await page.call('Emulation.setDeviceMetricsOverride',{width:390,height:780,deviceScaleFactor:1,mobile:true});
  const mobile=await page.eval(`(()=>{const r=document.querySelector('.frt-wizard-modal').getBoundingClientRect();

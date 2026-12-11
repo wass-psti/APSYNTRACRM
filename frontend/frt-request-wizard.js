@@ -1,4 +1,6 @@
-/** FRT reference-aligned three-step request wizard; DOM-only, no RPC or persistence. */
+/** FRT three-step wizard; native form ownership with optional React presentation. No RPC or persistence. */
+import {lucideMarkup} from './lucide-icons.js';
+const wizardIcon=name=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+lucideMarkup(name)+'</svg>';
 import { generateFRTRequestName } from './frt-request-name.js?v=cp-frt-request-optional-payee-20261209';
 import {
   FRT_DEPARTMENT_OPTIONS,
@@ -90,6 +92,10 @@ function updateFRTRequestName(view) {
  const title=generateFRTRequestName({companyCode,items});
  const control=view?.querySelector('[name="requestName"]');
  if(control)control.value=title;
+ const total=view?.querySelector('[data-frt-wizard-total]');
+ if(total)total.textContent=title?'₱'+title.slice(title.lastIndexOf(' - ')+3):'—';
+ const itemCount=view?.querySelector('[data-frt-wizard-items]');
+ if(itemCount)itemCount.textContent=items.length+' expense '+(items.length===1?'item':'items');
  return title;
 }
 function renderFRTRequestNameField() {
@@ -99,7 +105,7 @@ function renderFRTRequestNameField() {
 }
 const category=(number,selectedValue='')=>'<div class="frt-wizard-expense" data-expense-index="'+number+'">'+
  ' <div class="frt-wizard-expense-heading"><span class="frt-wizard-index">'+number+'</span><strong>Expense Item</strong>'+
- (number>1?'<button type="button" class="frt-wizard-remove" data-frt-remove-expense aria-label="Remove expense item '+number+'">Remove</button>':'')+'</div>'+
+ (number>1?'<button type="button" class="frt-wizard-remove" data-frt-remove-expense aria-label="Remove expense item '+number+'">'+wizardIcon('trash-2')+'<span>Remove</span></button>':'')+'</div>'+
  ' <div class="frt-wizard-grid"><div class="frt-wizard-field"><label for="frt-expense-category-'+number+'">Category <b aria-hidden="true">*</b></label>'+
  ' <select id="frt-expense-category-'+number+'" name="expenseCategory" required>'+
  ' <option value="">Select category</option>'+renderFRTExpenseCategoryOptions(selectedValue)+'</select></div>'+
@@ -107,21 +113,22 @@ const category=(number,selectedValue='')=>'<div class="frt-wizard-expense" data-
  ' <input id="frt-expense-amount-'+number+'" name="expenseAmount" required inputmode="decimal" placeholder="0.00" pattern="[0-9]+(\\.[0-9]{1,2})?" autocomplete="off"/></div></div></div>';
 export function renderFRTRequestWizard({companies=[],requestDate='',editing=false,filingStatus='NOT_FILED'}={}){
  const options=renderCompanyOptions(companies,'');
- return `<div class="frt-wizard-intro"><p>Set up basic request information</p><span class="frt-wizard-status">Filing status: ${editing&&filingStatus==='FILED'?'Filed':'Not Filed'}</span></div>
- <div class="frt-wizard-steps" aria-label="${editing?'Edit Fund Request':'New Fund Request'} steps">
- <div data-frt-step-indicator="1" class="is-active"><span>1</span><strong>Basic Info</strong></div>
- <div data-frt-step-indicator="2"><span>2</span><strong>Recipient</strong></div>
- <div data-frt-step-indicator="3"><span>3</span><strong>Details</strong></div></div>
+ return `<div class="frt-wizard-intro" data-frt-wizard-mode="${editing?'edit':'new'}"><p>Set up basic request information</p><span class="frt-wizard-status">Filing status: ${editing&&filingStatus==='FILED'?'Filed':'Not Filed'}</span></div>
+ <div data-frt-wizard-progress><div class="frt-wizard-steps" role="list" aria-label="${editing?'Edit Fund Request':'New Fund Request'} steps">
+ <div role="listitem" data-frt-step-indicator="1" class="is-active" aria-current="step"><span>1</span><strong>Basic Info</strong></div>
+ <div role="listitem" data-frt-step-indicator="2"><span>2</span><strong>Recipient</strong></div>
+ <div role="listitem" data-frt-step-indicator="3"><span>3</span><strong>Details</strong></div></div></div>
+ <div class="frt-wizard-summary"><div><span>Draft total</span><strong data-frt-wizard-total>—</strong></div><span data-frt-wizard-items>1 expense item</span></div>
  <div class="frt-wizard-scroll">
  <section class="frt-wizard-page" data-frt-step="1" aria-label="Basic Info">
- <div class="frt-wizard-grid"><div class="frt-wizard-field"><label for="frt-wizard-company">Company Account <b aria-hidden="true">*</b></label>
+ <p class="frt-wizard-section-lead">Company and funding details</p><div class="frt-wizard-grid"><div class="frt-wizard-field"><label for="frt-wizard-company">Company Account <b aria-hidden="true">*</b></label>
  <select id="frt-wizard-company" name="companyCode" required>${options}</select></div>
  <div class="frt-wizard-field"><label for="frt-wizard-request-date">Request Date <b aria-hidden="true">*</b></label>
  <input id="frt-wizard-request-date" name="requestDate" type="date" required value="${esc(requestDate)}"/></div></div>
  ${field('Date Needed','dateNeeded',{type:'date',required:true})}
  ${renderFRTFundSourceField()}
  <fieldset class="frt-wizard-expenses"><legend>Expense Categories</legend><div data-frt-expenses>${category(1)}</div>
- <button type="button" class="frt-wizard-add" data-frt-add-expense>＋ Add Category</button>
+ <button type="button" class="frt-wizard-add" data-frt-add-expense>${wizardIcon('plus')} Add Category</button>
  <p class="frt-wizard-helper">Complete each expense category and amount before continuing.</p></fieldset>
  ${field('Check # (optional)','checkNo',{placeholder:'Enter check number'})}
  </section>
@@ -164,17 +171,21 @@ export function enhanceFRTRequestWizard(view){
  const form=view.querySelector('#modal-form'),footer=view.querySelector('.modal-actions');
  const submit=footer?.querySelector('[type="submit"]');
  if(!form||!footer||!submit)return null;
- const back=document.createElement('button');back.type='button';back.className='secondary frt-wizard-back';back.textContent='‹ Back';back.hidden=true;
- const next=document.createElement('button');next.type='button';next.className='primary frt-wizard-next';next.textContent='Continue ›';
+ const back=document.createElement('button');back.type='button';back.className='secondary frt-wizard-back';back.innerHTML=wizardIcon('arrow-left')+' Back';back.hidden=true;
+ const next=document.createElement('button');next.type='button';next.className='primary frt-wizard-next';next.innerHTML='Continue '+wizardIcon('arrow-right');
+ const close=view.querySelector('.modal-close');if(close)close.innerHTML=wizardIcon('x');
  footer.insertBefore(back,submit);footer.insertBefore(next,submit);
  let step=1,entry=Math.max(1,view.querySelectorAll('[data-frt-expenses] .frt-wizard-expense').length);
+ let progress=null,disposed=false;
  const show=()=>{
   for(const section of view.querySelectorAll('[data-frt-step]'))section.hidden=Number(section.dataset.frtStep)!==step;
   for(const indicator of view.querySelectorAll('[data-frt-step-indicator]')){
    const current=Number(indicator.dataset.frtStepIndicator);
    indicator.classList.toggle('is-active',current===step);
    indicator.classList.toggle('is-complete',current<step);
+   if(current===step)indicator.setAttribute('aria-current','step');else indicator.removeAttribute('aria-current');
   }
+  progress?.update({step});
   back.hidden=step===1;next.hidden=step===3;submit.hidden=step!==3;
   const name=['Basic Info','Recipient','Details'][step-1];
   view.querySelector('.frt-wizard-counter').textContent=`Step ${step} of 3 · ${name}`;
@@ -229,6 +240,21 @@ export function enhanceFRTRequestWizard(view){
  show();
  updateFRTFundSourcePreview(view);
  updateFRTRequestName(view);
+ // Only the display-only stepper mounts in React. Form fields and native listeners never move.
+ const progressHost=view.querySelector('[data-frt-wizard-progress]');
+ if(progressHost&&view.parentNode){
+  const observer=new MutationObserver(()=>{
+   if(view.isConnected)return;
+   disposed=true;observer.disconnect();progress?.dispose();progress=null;
+  });
+  observer.observe(view.parentNode,{childList:true});
+  void import('./fund-tracker-react-host.js?v=cp-crm-fe-mod-03a-20261207').then(async host=>{
+   if(disposed||!view.isConnected)return;
+   const mounted=await host.mountFundTrackerWizardProgress(progressHost,{step,editing:view.querySelector('[data-frt-wizard-mode]')?.dataset.frtWizardMode==='edit'});
+   if(disposed||!view.isConnected){mounted?.dispose();return;}
+   progress=mounted;progress?.update({step});
+  }).catch(()=>{/* Native presentation remains complete when the optional bundle is unavailable. */});
+ }
  return {getStep:()=>step,setStep(nextStep){if(Number.isInteger(nextStep)&&nextStep>=1&&nextStep<=3){step=nextStep;show();}},validate};
 }
 // Prefill only supported fields from a validated signed voucher.

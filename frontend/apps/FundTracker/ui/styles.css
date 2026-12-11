@@ -129,3 +129,65 @@
  #app#app .frt-native .frt-ref .frt-ref-toolbar .frt-ref-refresh {margin-left:0}
  #app#app .frt-native .frt-ref .frt-ref-company-name {max-width:100%;white-space:normal;overflow-wrap:anywhere}
 }
+
+/* CP-FRT-UI-03A: wizard surfaces use the existing CRM theme; preserve native form ownership. */
+.frt-wizard-backdrop .frt-wizard-modal {
+ --frt-dialog-bg:var(--crm-native-elevated,#fff);
+ --frt-dialog-text:var(--crm-native-text,#172033);
+ --frt-dialog-muted:var(--crm-native-muted,#526174);
+ --frt-dialog-border:var(--crm-native-border,#dce3eb);
+ --frt-dialog-surface:var(--crm-native-surface,#f5f7fa);
+ width:min(760px,calc(100vw - 28px));max-width:760px;
+ height:min(730px,calc(100dvh - 32px));max-height:calc(100dvh - 32px);
+ border:1px solid var(--frt-dialog-border);border-radius:16px;
+ background:var(--frt-dialog-bg);color:var(--frt-dialog-text);
+}
+.frt-wizard-modal .modal-head {padding:18px 24px 4px}
+.frt-wizard-modal .modal-head:before {display:none}
+.frt-wizard-modal .modal-head h2 {font-size:22px;color:var(--frt-dialog-text)}
+.frt-wizard-modal .modal-close {display:grid;place-items:center;min-width:36px;min-height:36px;color:var(--frt-dialog-muted)}
+.frt-wizard-modal .frt-wizard-intro {padding:0 24px 12px;flex-wrap:wrap}
+.frt-wizard-modal .frt-wizard-intro p {font-size:13px;color:var(--frt-dialog-muted)}
+.frt-wizard-modal .frt-wizard-steps {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px 24px;background:transparent}
+.frt-wizard-modal .frt-wizard-steps>div {min-width:0;flex-direction:row;justify-content:center;gap:8px;border:1px solid var(--frt-dialog-border);border-radius:10px;padding:9px 6px;color:var(--frt-dialog-muted);font-size:12px;text-transform:none}
+.frt-wizard-modal .frt-wizard-steps>div:not(:last-child):after,.frt-wizard-modal .frt-wizard-steps>div.is-complete span:after {display:none}
+.frt-wizard-modal .frt-wizard-steps>div span {width:30px;height:30px;flex:none;background:var(--frt-dialog-surface);color:inherit;border:0;box-shadow:none}
+.frt-wizard-modal .frt-wizard-steps>div.is-active {background:var(--ref-selected,#eaf0ff);color:var(--ref-accent,#285ad0);border-color:currentColor}
+.frt-wizard-modal .frt-wizard-steps>div.is-active strong,.frt-wizard-modal .frt-wizard-steps>div.is-complete strong {color:inherit}
+.frt-wizard-modal .frt-wizard-steps>div.is-complete {color:var(--ref-good,#16845b)}
+.frt-wizard-modal .frt-wizard-summary {display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 24px 12px;color:var(--frt-dialog-muted);font-size:12px;flex-wrap:wrap}
+.frt-wizard-modal .frt-wizard-summary>div {display:flex;align-items:baseline;gap:10px;min-width:0}
+.frt-wizard-modal .frt-wizard-summary strong {font-size:20px;font-variant-numeric:tabular-nums;color:var(--frt-dialog-text);overflow-wrap:anywhere}
+.frt-wizard-modal .frt-wizard-scroll {padding:18px 24px;background:var(--frt-dialog-surface);border-color:var(--frt-dialog-border)}
+.frt-wizard-modal .frt-wizard-page {gap:16px}
+.frt-wizard-modal .frt-wizard-section-lead {font-size:15px;font-weight:650;color:var(--frt-dialog-text)}
+.frt-wizard-modal .frt-wizard-field {gap:6px}
+.frt-wizard-modal .frt-wizard-field label {font-size:13px;color:var(--frt-dialog-text)}
+.frt-wizard-modal .frt-wizard-field :is(input,select,textarea) {box-sizing:border-box;background:var(--frt-dialog-bg);border:1px solid var(--frt-dialog-border);color:var(--frt-dialog-text);font-size:14px;border-radius:8px;min-height:42px}
+.frt-wizard-modal .frt-wizard-field :is(input,select,textarea):disabled {background:var(--frt-dialog-surface);color:var(--frt-dialog-muted)}
+.frt-wizard-modal .frt-wizard-field :is(input,select,textarea):focus {outline:2px solid var(--ref-accent,#3479ed);outline-offset:1px;box-shadow:none}
+.frt-wizard-modal .frt-wizard-field :is(small,label small) {color:var(--frt-dialog-muted);font-size:12px}
+.frt-wizard-modal :is(.frt-wizard-expenses,.frt-wizard-expense,.frt-wizard-optional-note) {background:var(--frt-dialog-bg);border-color:var(--frt-dialog-border);color:var(--frt-dialog-text);box-shadow:none}
+.frt-wizard-modal .frt-wizard-expenses legend,.frt-wizard-modal .frt-wizard-expense-heading {color:var(--frt-dialog-text);font-size:13px}
+.frt-wizard-modal .frt-wizard-expense {margin-bottom:12px;padding:12px}
+.frt-wizard-modal .frt-wizard-index {background:var(--ref-accent,#315f9f);width:26px;height:26px}
+.frt-wizard-modal :is(.frt-wizard-add,.frt-wizard-remove,.modal-actions button) {display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.frt-wizard-modal .frt-wizard-helper {background:var(--frt-dialog-bg);border:1px solid var(--frt-dialog-border);color:var(--frt-dialog-muted);font-size:12px;padding:10px;border-radius:8px}
+.frt-wizard-modal [data-frt-draft-status] {flex:none;margin:0;padding:8px 24px;border:0;border-radius:0;background:var(--frt-dialog-bg)}
+.frt-wizard-modal .frt-wizard-counter {display:block;flex:none;padding:0 24px 8px;font-size:12px;color:var(--frt-dialog-muted)}
+.frt-wizard-modal .modal-actions {padding:12px 24px;background:var(--frt-dialog-bg);border-color:var(--frt-dialog-border);box-shadow:none;flex-wrap:wrap}
+.frt-wizard-modal .modal-actions button {min-height:40px;font-size:13px}
+.frt-wizard-modal .modal-actions :is(.frt-wizard-next,button[type=submit]) {background:var(--ref-accent,#2563eb);border-color:var(--ref-accent,#2563eb);color:white}
+.frt-wizard-modal :is([data-frt-save-recipient],[data-frt-upload-qr],[data-frt-preview-qr]) {background:var(--frt-dialog-bg);border-color:var(--frt-dialog-border);color:var(--frt-dialog-text);min-height:36px}
+html[data-aps-monday-theme="dark"] .frt-wizard-modal {--frt-dialog-bg:var(--crm-native-elevated,#24262b);--frt-dialog-text:var(--crm-native-text,#e7e9ea);--frt-dialog-surface:var(--crm-native-surface,#191b20);--frt-dialog-muted:var(--crm-native-muted,#aab3c2);--frt-dialog-border:var(--crm-native-border,#454951)}
+html[data-aps-monday-theme="dark"] .frt-wizard-modal .frt-wizard-steps>div.is-active {background:#243653;color:#9bc4ff}
+html[data-aps-monday-theme="dark"] .frt-wizard-modal .frt-wizard-steps>div.is-complete {color:#86d5a5}
+@media(max-width:620px) {
+ .frt-wizard-backdrop .frt-wizard-modal {width:calc(100vw - 18px);max-width:100%;height:calc(100dvh - 18px);max-height:calc(100dvh - 18px);border-radius:12px}
+ .frt-wizard-modal .modal-head,.frt-wizard-modal .frt-wizard-intro,.frt-wizard-modal .frt-wizard-steps,.frt-wizard-modal .frt-wizard-summary,.frt-wizard-modal .frt-wizard-scroll,.frt-wizard-modal .modal-actions {padding-left:14px;padding-right:14px}
+ .frt-wizard-modal .frt-wizard-steps>div {flex-direction:column;gap:4px;text-align:center;font-size:11px}
+ .frt-wizard-modal .frt-wizard-summary strong {font-size:17px}
+ .frt-wizard-modal [data-frt-draft-status],.frt-wizard-modal .frt-wizard-counter {padding-left:14px;padding-right:14px}
+ .frt-wizard-modal .frt-wizard-page .frt-wizard-grid {grid-template-columns:minmax(0,1fr)}
+ .frt-wizard-modal .modal-actions button {min-width:0;padding:8px 12px}
+}

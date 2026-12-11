@@ -1,4 +1,4 @@
-const HOST_VERSION='cp-frt-ui-02a-20261211';
+const HOST_VERSION='cp-frt-ui-03a-20261211';
 const HOST_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-react-host.js?v='+HOST_VERSION,import.meta.url).href;
 const STYLES_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-react-host.css?v='+HOST_VERSION,import.meta.url).href;
 
@@ -66,6 +66,21 @@ const registry=createFundTrackerRegistryHost();
 export const prepareFundTrackerRegistryReact=registry.prepare;
 export const mountFundTrackerRegistryReact=registry.mount;
 export const disposeFundTrackerRegistryReact=registry.dispose;
+
+export async function mountFundTrackerWizardProgress(container,props){
+ if(!container?.isConnected)return null;
+ const fallback=container.innerHTML;
+ let mounted;
+ try{
+  const host=await loadFundTrackerHost();
+  if(!container.isConnected)return null;
+  mounted=host.mountFundTrackerWizardProgress(container,props);
+  if(!container.querySelector('[data-frt-wizard-react]'))throw Error('Wizard progress unavailable');
+  return mounted;
+ }catch{
+  mounted?.dispose();container.innerHTML=fallback;return null;
+ }
+}
 
 export async function createFRTAttachmentZip(files){
  const host=await import(HOST_URL);
