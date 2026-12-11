@@ -1,0 +1,99 @@
+name: CP-CRM-APP-ACCESS-03B Unified Application Entry Access
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/cp-crm-app-access-03b.yml'
+      - 'supabase/migrations/20261211130000_cp_crm_app_access_03b_unified_entry_access.sql'
+      - 'supabase/migration-source-manifest.json'
+      - 'sql/tests/cp-crm-app-access-03b-setup.sql'
+      - 'sql/tests/cp-crm-app-access-03b-acceptance.sql'
+      - 'frontend/app.js'
+      - 'frontend/apps/Paseo/native-admin.js'
+      - 'frontend/apsyntra-styles.bundle.css'
+      - 'frontend/data.js'
+      - 'frontend/native-access-policy.js'
+      - 'frontend/native-application-role-assignment.js'
+      - 'frontend/tests/cp-crm-app-access-03a.test.mjs'
+      - 'frontend/tests/cp-crm-app-access-03b.test.mjs'
+      - 'frontend/user-role-batch.js'
+      - 'frontend/user-role-experience.css'
+      - 'frontend/user-role-management.js'
+      - 'frontend/workspace-application-ownership.js'
+      - 'frontend/workspace-application-routing.js'
+      - 'docs/CP-CRM-APP-ACCESS-03B.md'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/cp-crm-app-access-03b.yml'
+      - 'supabase/migrations/20261211130000_cp_crm_app_access_03b_unified_entry_access.sql'
+      - 'supabase/migration-source-manifest.json'
+      - 'sql/tests/cp-crm-app-access-03b-setup.sql'
+      - 'sql/tests/cp-crm-app-access-03b-acceptance.sql'
+      - 'frontend/**'
+      - 'docs/CP-CRM-APP-ACCESS-03B.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check application-entry modules
+        run: |
+          node --check frontend/native-access-policy.js
+          node --check frontend/native-application-role-assignment.js
+          node --check frontend/user-role-batch.js
+          node --check frontend/user-role-management.js
+          node --check frontend/workspace-application-ownership.js
+          node --check frontend/workspace-application-routing.js
+          node --check frontend/apps/Paseo/native-admin.js
+          node --check frontend/data.js
+          node --check frontend/app.js
+      - name: Run registry and signed access contract tests
+        run: node --test frontend/tests/cp-crm-app-access-03a.test.mjs frontend/tests/cp-crm-app-access-03b.test.mjs
+
+  disposable-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify migration source manifest
+        run: node scripts/verify-migration-source-manifest.mjs
+      - name: Apply migration and run isolated application-entry acceptance
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: |
+          psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-crm-app-access-03b-setup.sql \
+            -f supabase/migrations/20261211130000_cp_crm_app_access_03b_unified_entry_access.sql \
+            -f sql/tests/cp-crm-app-access-03b-acceptance.sql
