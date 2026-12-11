@@ -27,7 +27,7 @@ import {
   loadFRTAgingSummary,
 } from "./frt-collaboration.js";
 import { loadFRTArchive, restoreFRTRequest } from "./frt-archive.js";
-import { loadFRTVoucher } from "./frt-voucher.js";
+import { loadFRTVoucher, runFRTVoucherRead } from "./frt-voucher.js";
 import { loadFRTRequestDetailReadOnly } from "./frt-finance-workflow.js";
 import { createFRTICObligation, recordFRTICSettlement } from "./frt-intercompany-client.js";
 import {
@@ -170,7 +170,7 @@ export class FundTrackerNativeClient {
   }
 
   loadVoucher(args = {}) {
-    return loadFRTVoucher({ ...args, auth: this.auth, api: this.api });
+    return runFRTVoucherRead(signal => loadFRTVoucher({ ...args, auth: this.auth, api: this.api, signal }), { signal: args.signal });
   }
 
   loadRequestDetail(args = {}) {
