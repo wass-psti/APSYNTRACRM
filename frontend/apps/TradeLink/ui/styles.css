@@ -971,17 +971,26 @@ html[data-aps-monday-theme="dark"] .tl-react-document-editor
 }
 
 :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-totals {
-  padding: 18px;
+  box-sizing: border-box;
+  min-height: 0;
+  padding: 16px 18px;
   border: 1px solid var(--tl-ui-border);
-  border-radius: 15px;
-  background: var(--tl-ui-soft);
+  border-radius: 14px;
+  background: var(--tl-ui-panel);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-totals-right {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  min-width: 0;
 }
 
 :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-totals .tl-ref-total-grand {
   border-top: 1px solid var(--tl-ui-border);
-  color: var(--tl-ui-text);
-  font-size: 16px;
-  font-weight: 780;
+  color: var(--tl-ui-primary);
+  font-size: 21px;
+  font-weight: 800;
 }
 
 :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-approval {

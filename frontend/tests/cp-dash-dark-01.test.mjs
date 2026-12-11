@@ -100,7 +100,7 @@ test('near-black palette is the final dark token set and the bundle carries the 
 });
 
 test('light !important surfaces have dark counterparts; print output stays white',()=>{
- assert.match(read('../tradelink-reference-ui.css'),/html\[data-aps-monday-theme="dark"\] \.tl-reference-portal \.tl-reference-totals \.tl-ref-total-discount\{background:#000!important/);
+ assert.match(read('../tradelink-reference-ui.css'),/html\[data-aps-monday-theme="dark"\] \.tl-reference-portal \.tl-reference-totals \.tl-ref-total-discount\{background:var\(--tl-ui-soft,#16181c\)!important;border-color:var\(--tl-ui-border,#2f3336\)!important/);
  assert.match(read('../tradelink-reference-ui.css'),/tl-reference-document-filter-tabs>button\[aria-current="true"\]\{background:rgba\(139,124,246,\.16\)!important/);
  assert.match(read('../fueltrack-v3-application.css'),/html\[data-aps-monday-theme="dark"\] #app \.ft3-signed-status-rejected\{background:rgba\(248,81,73,\.16\)!important/);
  assert.match(read('../styles.css'),/html\[data-aps-monday-theme="dark"\] \.tt-log-map-unavailable/);
