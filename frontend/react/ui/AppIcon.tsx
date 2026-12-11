@@ -7,7 +7,7 @@ import {
   Link, List, ListFilter, MessageSquarePlus, MoreHorizontal, Package, Pencil, Plus,
   Printer, Receipt, RefreshCw, RotateCcw, Save, Search, Send, Settings2,
   ShieldCheck, SlidersHorizontal, Trash2, Truck, Upload, UserCheck, UserRound,
-  Users, Wallet, X, CircleX
+  Users, Wallet, X, CircleX, CircleDot, Fuel, LayoutDashboard, PackageSearch
 } from "lucide-react";
 
 const icons = {
@@ -30,13 +30,18 @@ const icons = {
   sliders: SlidersHorizontal, remove: Trash2, delivery: Truck,
   upload: Upload, "user-check": UserCheck, user: UserRound,
   users: Users, payment: Wallet, close: X, reject: CircleX,
-  po: Briefcase
+  po: Briefcase,
+  "chart-no-axes-column": ChartNoAxesColumn, "circle-check": CircleCheck,
+  "circle-dot": CircleDot, "clipboard-list": ClipboardList, "file-text": FileText,
+  fuel: Fuel, "layout-dashboard": LayoutDashboard, "package-search": PackageSearch,
+  receipt: Receipt, "refresh-cw": RefreshCw, "shield-check": ShieldCheck,
+  "sliders-horizontal": SlidersHorizontal, truck: Truck, wallet: Wallet, x: X
 } as const;
 
 export type AppIconName = keyof typeof icons;
 
 /** Decorative icon; the parent control supplies the accessible name. */
-export function AppIcon({ name, size = 18 }: { name: AppIconName; size?: number }) {
+export function AppIcon({ name, size = 18, className }: { name: AppIconName; size?: number; className?: string }) {
   const Icon = icons[name];
   return (
     <Icon
@@ -45,7 +50,7 @@ export function AppIcon({ name, size = 18 }: { name: AppIconName; size?: number 
       aria-hidden="true"
       focusable="false"
       data-app-icon={name}
-      className="tw:shrink-0"
+      className={className ? "tw:shrink-0 " + className : "tw:shrink-0"}
     />
   );
 }

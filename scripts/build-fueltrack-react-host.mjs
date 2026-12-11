@@ -3,12 +3,14 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
+import tailwindcss from "@tailwindcss/vite";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const output = resolve(root, "frontend/apps/FuelTrack/ui/generated");
 
 await build({
   configFile: false,
+  plugins: [tailwindcss()],
   root,
   base: "./",
   logLevel: "warn",
@@ -66,6 +68,9 @@ assert.doesNotMatch(
 assert.match(stylesheet, /ft3-react-host/);
 assert.match(stylesheet, /ft3-react-app/);
 assert.match(stylesheet, /ft3-activity-layout/);
+assert.match(bundle, /data-app-icon/);
+assert.match(bundle, /data-slot/);
+assert.match(stylesheet, /--tw-/);
 
 console.log(
   JSON.stringify({

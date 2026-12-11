@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {frtReferenceActions} from '../apps/FundTracker/registry-model.js';
 import {projectFRTDetailMetadata} from '../frt-finance-workflow.js';
 import {renderFRTFinanceReadOnly} from '../frt-finance-ui.js';
+import {buildFRTRepeatDraft} from '../frt-request-wizard.js';
 const id='33333333-3333-4333-8333-333333333333';
 const row={requestId:id,title:'<script>bad</script>',voucher:'DV-1',status:'IN_PROGRESS',dateNeeded:'2026-12-11',filingStatus:'NOT_FILED'};
 test('eight reference menu actions retain order, supported contracts and role gates',()=>{
@@ -10,7 +11,10 @@ test('eight reference menu actions retain order, supported contracts and role ga
  assert.deepEqual(a.menu.map(x=>x.label),['View Details','View Attachments','Download All Attachments','Editable Disbursement Voucher','Repeat This Request','Edit Request','Archive Request','Delete Request']);
  assert.equal(a.menu[3].action,'frt-voucher-open');
  assert.equal(a.menu[6].action,'frt-archive-review');
- for(const i of [1,2,4,7]){assert.equal(a.menu[i].disabled,true);assert.equal(a.menu[i].action,'');}
+ assert.equal(a.menu[4].action,'frt-ui-dialog');
+ assert.equal(a.menu[4].section,'repeat');
+ assert.equal(a.menu[4].disabled,false);
+ for(const i of [1,2,7]){assert.equal(a.menu[i].disabled,true);assert.equal(a.menu[i].action,'');}
  const viewer=frtReferenceActions(row,'REQUESTOR');
  assert.equal(viewer.menu[5].disabled,true);
  assert.equal(viewer.menu[6].disabled,true);
@@ -31,4 +35,20 @@ test('details render escaped signed values and preserve bank and discussion sema
  assert.match(html,/GM verification is not proof of bank transfer/);
  assert.match(html,/No recorded bank execution/);
  assert.match(html,/data-frt-detail-comment/);
+});
+
+test('repeat draft copies supported new-request fields, not payment identifiers or lifecycle',()=>{
+ const voucher={company:{code:'PSTI'},voucherNumber:'OLD-VOUCHER',requestId:id,
+  department:'Operations',fundSource:'Cash in Bank',description:'Office supplies',
+  payee:'Example Supplier',payeeBank:'BPI',recipientAccount:'do-not-copy',
+  dateNeeded:'2026-11-01',requestStatus:'DONE',financeApproval:{approvedBy:'Finance'},
+  requestReference:{orderIntakeNo:'OI-001',checkNo:'OLD-CHECK'},
+  items:[{category:'Office',amount:'100.50'},{category:'Freight',amount:'20.00'}]};
+ const draft=buildFRTRepeatDraft(voucher,'2026-12-11');
+ assert.deepEqual(draft,{companyCode:'PSTI',requestDate:'2026-12-11',dateNeeded:'',
+  fundSource:'Cash in Bank',department:'Operations',description:'Office supplies',
+  orderIntakeNo:'OI-001',recipientName:'Example Supplier',recipientBank:'BPI',
+  checkNo:'',items:[{category:'Office',amount:'100.50'},{category:'Freight',amount:'20.00'}],step:1});
+ assert.equal(buildFRTRepeatDraft({...voucher,items:[]},'2026-12-11'),null);
+ assert.equal(buildFRTRepeatDraft({...voucher,items:[{category:'Office',amount:'0'}]},'2026-12-11'),null);
 });

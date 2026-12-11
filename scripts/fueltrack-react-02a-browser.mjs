@@ -35,6 +35,10 @@ try{
   await mount(section);
   const iconSelector={dashboard:".ft3-dashboard-financial-label",analytics:".ft3-analytics-section-nav",requests:".ft3-request-stat-icon","new-request":".ft3-new-option-icon",approvals:".ft3-approval-metric-icon",lightfuels:".ft3-light-card-icon",activity:".ft3-activity-pulse-icon"}[section];
   assert.ok(await page.locator(iconSelector+" svg.ft3-lucide").count()>0,section+" renders native Lucide icons");checks++;
+  assert.ok(await page.locator(iconSelector+" svg.ft3-lucide[data-app-icon]").count()>0,section+" uses shared AppIcon");
+  assert.equal(await page.locator(".ft3-app-tab svg.ft3-lucide[data-app-icon]").count(),7);
+  assert.equal(await page.locator('[data-action="ft3-signed-preflight"][data-slot="button"]').count(),1);
+  assert.ok(await page.locator('[data-fueltrack-renderer="react"] [data-slot="button"]').count()>0,section+" uses shared Button");checks+=4;
   if(section==="approvals"){
    await mount("approvals",false,true);
    assert.equal(await page.locator('[data-action="ft3-approve"]').count(),0);

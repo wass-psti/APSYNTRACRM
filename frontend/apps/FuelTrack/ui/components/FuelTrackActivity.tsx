@@ -1,8 +1,10 @@
-import { FuelTrackIcon } from "./FuelTrackIcon";
+import { FuelTrackIcon, type FuelTrackIconName } from "./FuelTrackIcon";
+import { Button } from "../../../../react/ui/Button";
+import { cn } from "../../../../react/ui/utils";
 import type {FuelTrackActivityEvent,FuelTrackActivityModel} from "../types";
 type Props={model:FuelTrackActivityModel|null;busy:boolean;error:string};
 const dateFormat=new Intl.DateTimeFormat("en-PH",{timeZone:"Asia/Manila",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
-function symbol(type:string){return ({submitted:"file-text",approved:"check",rejected:"x",completed:"circle-check",other:"circle-dot"} as Record<string,string>)[type]||"circle-dot";}
+function symbol(type:string){return ({submitted:"file-text",approved:"check",rejected:"x",completed:"circle-check",other:"circle-dot"} as Record<string,FuelTrackIconName>)[type]||"circle-dot";}
 function initials(actor:string){return actor.trim().split(/\s+/).filter(Boolean).slice(0,2).map(p=>Array.from(p)[0]||"").join("").toUpperCase()||"A";}
 function EventCard({event:e,model}:{event:FuelTrackActivityEvent;model:FuelTrackActivityModel}){
  const expanded=model.expandedId===e.id,search=[e.actor,e.title,e.message,e.requestId,e.eventType].join(" ").toLocaleLowerCase();
@@ -26,13 +28,13 @@ function HourChart({model}:{model:FuelTrackActivityModel}){
  const max=Math.max(...model.hours,1),label="Hourly activity for today in Manila time: "+model.hours.map((v,h)=>h+":00 "+v+" events").join(", ");
  return <div className="ft3-activity-hour-bars" role="img" aria-label={label}>{model.hours.map((value,hour)=>{const bucket=Math.max(0,Math.min(10,Math.round(value/max*10)));return <span key={hour} title={String(hour).padStart(2,"0")+":00 · "+value+" "+(value===1?"event":"events")} className={"ft3-hour-height-"+bucket}/>;})}</div>;
 }
-function Pulse({label,value,icon}:{label:string;value:string|number;icon:string}){return <div className="ft3-activity-pulse-card"><span className="ft3-activity-pulse-icon" aria-hidden="true"><FuelTrackIcon name={icon} /></span><div className="ft3-activity-pulse-copy"><span>{label}</span><strong>{value}</strong><small>Today · Manila time</small></div></div>;}
-function Filter({type,label,count,active}:{type:string;label:string;count:string|number;active:string|undefined}){return <button type="button" data-action="ft3-activity-filter" data-type={type} aria-pressed={active===type} className={active===type?"is-active":""}>{label} <span>{count}</span></button>;}
+function Pulse({label,value,icon}:{label:string;value:string|number;icon: FuelTrackIconName}){return <div className="ft3-activity-pulse-card"><span className="ft3-activity-pulse-icon" aria-hidden="true"><FuelTrackIcon name={icon} /></span><div className="ft3-activity-pulse-copy"><span>{label}</span><strong>{value}</strong><small>Today · Manila time</small></div></div>;}
+function Filter({type,label,count,active}:{type:string;label:string;count:string|number;active:string|undefined}){return <button type="button" data-action="ft3-activity-filter" data-type={type} aria-pressed={active===type} className={cn(active===type && "is-active")}>{label} <span>{count}</span></button>;}
 export function FuelTrackActivity({model,busy,error}:Props){
  const disabled=!model||busy,rows=model?.searchGroups;
  return <section className="ft3-activity ft3-activity-command ft3-react-section" aria-labelledby="ft3-activity-title">
   <header className="ft3-activity-hero"><div className="ft3-activity-hero-copy"><span className="ft3-activity-eyebrow">FUELTRACK+ / OPERATIONS</span><h2 id="ft3-activity-title">Activity Center</h2><p>Review operational events, decisions and transaction history in one place.</p><div className="ft3-activity-hero-meta"><span className="ft3-activity-live-dot" aria-hidden="true"/>{model?model.events.length+" authorized events loaded":"Authorized audit stream"}<span aria-hidden="true">·</span> Manila time</div></div>
-   <div className="ft3-activity-actions"><button type="button" className="ft3-activity-export" data-action="ft3-activity-export" disabled={disabled} title="Export matching events from the current authorized page"><FuelTrackIcon name="download" /> Audit Export</button><button type="button" className="ft3-activity-refresh" data-action="ft3-activity-refresh" disabled={busy} aria-label="Refresh activity"><FuelTrackIcon name="refresh-cw" /> Refresh</button></div>
+   <div className="ft3-activity-actions"><Button variant="outline" size="sm" type="button" className="ft3-activity-export" data-action="ft3-activity-export" disabled={disabled} title="Export matching events from the current authorized page"><FuelTrackIcon name="download" /> Audit Export</Button><Button variant="outline" size="sm" type="button" className="ft3-activity-refresh" data-action="ft3-activity-refresh" disabled={busy} aria-label="Refresh activity"><FuelTrackIcon name="refresh-cw" /> Refresh</Button></div>
   </header>
   {busy?<p className="ft3-activity-loading" role="status"><span aria-hidden="true">◌</span> Loading authorized activity…</p>:null}
   {error?<p className="ft3-activity-error" role="alert">{error}</p>:null}

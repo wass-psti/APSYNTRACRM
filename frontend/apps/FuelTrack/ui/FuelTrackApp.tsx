@@ -7,7 +7,9 @@ import { FuelTrackNewRequest } from "./components/FuelTrackNewRequest";
 import { FuelTrackApprovals } from "./components/FuelTrackApprovals";
 import { FuelTrackLightFuels } from "./components/FuelTrackLightFuels";
 import { FuelTrackActivity } from "./components/FuelTrackActivity";
-import { FuelTrackIcon } from "./components/FuelTrackIcon";
+import { FuelTrackIcon, type FuelTrackIconName } from "./components/FuelTrackIcon";
+import { Button } from "../../../react/ui/Button";
+import { cn } from "../../../react/ui/utils";
 import "./styles.css";
 
 type Props = {
@@ -43,7 +45,7 @@ function PreflightStatus({ screen }: { screen: FuelTrackReactScreen }) {
   return null;
 }
 
-const tabIcons: Record<string, string> = {
+const tabIcons: Record<string, FuelTrackIconName> = {
   dashboard: "layout-dashboard", analytics: "chart-no-axes-column",
   requests: "clipboard-list", "new-request": "plus", approvals: "clipboard-check",
   lightfuels: "fuel", activity: "activity",
@@ -55,7 +57,7 @@ function FuelTrackNavigation({ tabs }: { tabs: FuelTrackTab[] }) {
       {tabs.map((tab) => (
         <a
           key={tab.key}
-          className={tab.active ? "ft3-app-tab is-active" : "ft3-app-tab"}
+          className={cn("ft3-app-tab", tab.active && "is-active")}
           href={tab.href}
           aria-current={tab.active ? "page" : undefined}
         >
@@ -158,13 +160,13 @@ export function FuelTrackApp({ screen, onReady }: Props) {
         </header>
 
         <div className="ft3-preflight">
-          <button
+          <Button variant="outline" size="sm"
             type="button"
             data-action="ft3-signed-preflight"
             disabled={screen.preflightBusy || screen.backendBusy}
           >
             <FuelTrackIcon name="shield-check" /> Verify signed FuelTrack access (read-only)
-          </button>
+          </Button>
           <PreflightStatus screen={screen} />
         </div>
 

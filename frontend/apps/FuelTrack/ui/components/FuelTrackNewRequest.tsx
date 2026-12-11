@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { FuelTrackIcon } from "./FuelTrackIcon";
+import { FuelTrackIcon, type FuelTrackIconName } from "./FuelTrackIcon";
+import { Button } from "../../../../react/ui/Button";
 import type { ReactNode } from "react";
 import type { FuelTrackNewRequestModel } from "../types";
 import {
@@ -19,7 +20,7 @@ function RequestMode({
   id: "vehicle" | "container";
   title: string;
   subtitle: string;
-  icon: string;
+  icon: FuelTrackIconName;
   checked: boolean;
   onChange: () => void;
 }) {
@@ -363,7 +364,7 @@ export function FuelTrackNewRequest({
 
         <NextSteps />
 
-        <button
+        <Button variant="default"
           type="submit"
           className="ft3-new-submit"
           disabled={!model.enabled || model.busy}
@@ -375,17 +376,17 @@ export function FuelTrackNewRequest({
             : model.enabled
               ? "Submit for Approval"
               : "Submit for Approval — connect signed service first"}
-        </button>
+        </Button>
 
         {!model.enabled ? (
-          <button
+          <Button variant="outline" size="sm"
             type="button"
             className="ft3-new-retry"
             data-action="ft3-retry-backend"
             disabled={model.busy}
           >
             Retry signed FuelTrack connection
-          </button>
+          </Button>
         ) : null}
       </FormTag>
     </section>
