@@ -791,6 +791,40 @@ try {
     const agingNote = required(".tl-analytics-aging > p:last-child");
     if (!tableCell || !numericCell) throw new Error("Analytics financial table fixture is incomplete.");
 
+    const activityButtonMatchingRules = () => {
+      const matches = [];
+      const visit = (rules, source, parents = []) => {
+        for (const rule of Array.from(rules || [])) {
+          if (rule.selectorText && rule.style) {
+            const background = rule.style.getPropertyValue("background");
+            const backgroundColor = rule.style.getPropertyValue("background-color");
+            if ((background || backgroundColor) && activityButton.matches(rule.selectorText)) {
+              matches.push({
+                source,
+                parents,
+                selector: rule.selectorText,
+                background,
+                backgroundPriority: rule.style.getPropertyPriority("background"),
+                backgroundColor,
+                backgroundColorPriority: rule.style.getPropertyPriority("background-color")
+              });
+            }
+          }
+          if (rule.cssRules) {
+            visit(rule.cssRules, source, [...parents, rule.cssText.slice(0, 100)]);
+          }
+        }
+      };
+      for (const sheet of Array.from(document.styleSheets)) {
+        try {
+          visit(sheet.cssRules, sheet.href || "inline");
+        } catch {
+          // Ignore stylesheets that do not expose CSSOM rules.
+        }
+      }
+      return matches.slice(-40);
+    };
+
     const readTheme = () => ({
       topbarBackground: getComputedStyle(panel).backgroundColor,
       totalsBackground: getComputedStyle(totals).backgroundColor,
@@ -808,6 +842,7 @@ try {
       activityButtonPanelToken: getComputedStyle(activityButton).getPropertyValue("--tl-ui-panel").trim(),
       activityButtonInlineStyle: activityButton.getAttribute("style"),
       activityButtonComputedColor: getComputedStyle(activityButton).color,
+      activityButtonMatchingRules: activityButtonMatchingRules(),
       activityTotalContrast: contrastRatio(getComputedStyle(activityTotal).color, surfaceFor(activityTotal)),
       kpiContrast: contrastRatio(getComputedStyle(kpiValue).color, surfaceFor(kpiValue)),
       tableRowBackground: getComputedStyle(tableRow).backgroundColor,
