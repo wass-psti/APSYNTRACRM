@@ -1827,3 +1827,88 @@ html[data-aps-monday-theme="dark"] #app#app .aps-app-reference .tl-react-app-roo
  .tl-reference-portal .tl-react-document-editor .tl-reference-items .tl-reference-line-item>.tl-ref-item-description,
  .tl-reference-portal .tl-react-document-editor .tl-reference-items .tl-reference-note-row>.tl-ref-item-description{padding-left:42px}
 }
+
+
+/* Container-based line layout wins over viewport-wide desktop columns when the
+   CRM sidebar leaves a narrow editor, even on a large tablet/desktop viewport. */
+@container tl-react-items (max-width: 740px) {
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-line-item {
+    position: relative;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 14px;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-line-item > .tl-ref-item-handle {
+    position: absolute;
+    top: 18px;
+    left: 14px;
+    grid-area: auto;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-line-item > .tl-ref-item-index {
+    position: absolute;
+    top: 18px;
+    left: 42px;
+    grid-area: auto;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-line-item > .tl-ref-item-description {
+    grid-area: 1 / 1 / auto / -1;
+    padding-left: 58px;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-line-item > .tl-ref-item-quantity {
+    grid-area: 2 / 1 / auto / 2;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-line-item > :is(.tl-ref-item-price, .tl-ref-item-unit) {
+    grid-area: 2 / 2 / auto / 3;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-line-item > .tl-ref-item-total {
+    grid-area: 3 / 1 / auto / 2;
+    text-align: left;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-line-item > .tl-ref-item-actions {
+    grid-area: 3 / 2 / auto / 3;
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-line-item > .tl-draft-field:not(
+    .tl-ref-item-description, .tl-ref-item-quantity, .tl-ref-item-price, .tl-ref-item-unit
+  ) {
+    grid-area: 3 / 1 / auto / -1;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-line-item:has(.tl-ref-item-unit) > .tl-ref-item-actions {
+    grid-area: 4 / 1 / auto / -1;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-note-row > .tl-ref-item-description {
+    grid-area: 1 / 1 / auto / -1;
+    padding-left: 58px;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-note-row > .tl-ref-item-actions {
+    grid-area: 2 / 2 / auto / 3;
+  }
+}
+
+@container tl-react-items (max-width: 440px) {
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-line-item > .tl-ref-item-handle {
+    display: none;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-line-item > .tl-ref-item-index {
+    left: 14px;
+  }
+
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-line-item > .tl-ref-item-description,
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-note-row > .tl-ref-item-description {
+    padding-left: 42px;
+  }
+}
