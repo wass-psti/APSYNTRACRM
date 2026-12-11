@@ -112,9 +112,9 @@ begin
     -- Missing keys are legacy edits: keep the committed task fields.
     task_owners:=coalesce(previous.owner_ids,case when previous.owner_id is null then array[]::uuid[] else array[previous.owner_id] end);
     if record ? 'ownerIds' then
-      if jsonb_typeof(record->'ownerIds') is distinct from 'array' then raise exception 'Invalid DDA task owners'; end if;
+      if jsonb_typeof(record->'ownerIds') is distinct from 'array' then raise exception 'Invalid DDA task owners' using errcode='23514'; end if;
       if exists(select 1 from jsonb_array_elements(record->'ownerIds') item where jsonb_typeof(item) is distinct from 'string') then
-        raise exception 'Invalid DDA task owner identity';
+        raise exception 'Invalid DDA task owner identity' using errcode='23514';
       end if;
       select array(select value::uuid from jsonb_array_elements_text(record->'ownerIds') order by value::uuid) into task_owners;
     elsif record ? 'ownerId' and nullif(record->>'ownerId','')::uuid is distinct from previous.owner_id then
@@ -123,7 +123,7 @@ begin
     end if;
     if cardinality(task_owners)<>(select count(distinct id) from unnest(task_owners) id) or
        exists(select 1 from unnest(task_owners) as owners(owner_id) where not exists(select 1 from dda.person p where p.workspace_id=w and p.id=owners.owner_id)) then
-      raise exception 'Invalid DDA task owners';
+      raise exception 'Invalid DDA task owners' using errcode='23514';
     end if;
     task_owner:=task_owners[1];
     task_due:=case when record ? 'dueDate' then nullif(record->>'dueDate','')::date else previous.due_date end;
