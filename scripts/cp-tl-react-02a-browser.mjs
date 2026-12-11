@@ -511,7 +511,7 @@ try {
     const actions = Array.from(root.querySelectorAll(".tl-visual-action-catalog [data-action]"));
     const unmappedActions = actions.filter(button => !button.querySelector("[data-app-icon]"));
     const legacyGlyphs = Array.from(root.querySelectorAll('.tl-reference-portal [aria-hidden="true"]'))
-      .filter(element => /^[▦☷◷▥▤♙♲⠿↑↓＋›✓×⌕↻↗⌄←→]+$/u.test(element.textContent.trim()));
+      .filter(element => /^[▦☷◷▥▤♙♲⠿↑↓＋›✓×⌕↻↗⌄←→⋯]+$/u.test(element.textContent.trim()));
     const moduleLinks = root.querySelector(".tl-app-nav-links");
     const form = root.querySelector("form[data-tradelink-draft-form]");
     const kpis = root.querySelector(".tl-analytics-kpis");
@@ -531,6 +531,11 @@ try {
       activityCard: Boolean(root.querySelector(".tl-activity-card")),
       analyticsCard: Boolean(root.querySelector(".tl-analytics-card")),
       manualSearch: Boolean(root.querySelector(".tl-manual-search-control")),
+      manualTopics: root.querySelectorAll(".tl-manual-section").length,
+      manualLayoutColumns: getComputedStyle(root.querySelector(".tl-manual-layout")).gridTemplateColumns.trim().split(/\\s+/).length,
+      manualStepsColumns: getComputedStyle(root.querySelector(".tl-manual-steps")).gridTemplateColumns.trim().split(/\\s+/).length,
+      rowMenuIcon: root.querySelectorAll(".tl-ref-row-action-trigger svg[data-app-icon=\\\"more\\\"]").length,
+      rowMenu: Boolean(root.querySelector(".tl-ref-actions-menu[popover]")),
       dialog: Boolean(root.querySelector('[role="dialog"]'))
     };
   });
@@ -547,6 +552,11 @@ try {
   assert.equal(visualDesktop.activityCard, true);
   assert.equal(visualDesktop.analyticsCard, true);
   assert.equal(visualDesktop.manualSearch, true);
+  assert.equal(visualDesktop.manualTopics, 7, JSON.stringify(visualDesktop));
+  assert.equal(visualDesktop.manualLayoutColumns, 2, JSON.stringify(visualDesktop));
+  assert.equal(visualDesktop.manualStepsColumns, 3, JSON.stringify(visualDesktop));
+  assert.equal(visualDesktop.rowMenuIcon, 1, JSON.stringify(visualDesktop));
+  assert.equal(visualDesktop.rowMenu, true);
   assert.equal(visualDesktop.dialog, true);
 
   const themeAppearance = await page.evaluate(() => {
@@ -570,12 +580,16 @@ try {
       documentWidth: document.documentElement.scrollWidth,
       moduleColumns: columns(".tl-app-nav-links"),
       editorColumns: columns("form[data-tradelink-draft-form]"),
-      analyticsColumns: columns(".tl-analytics-kpis")
+      analyticsColumns: columns(".tl-analytics-kpis"),
+      manualLayoutColumns: columns(".tl-manual-layout"),
+      manualStepsColumns: columns(".tl-manual-steps")
     };
   });
   assert.equal(visualMobile.moduleColumns, 2, JSON.stringify(visualMobile));
   assert.equal(visualMobile.editorColumns, 1, JSON.stringify(visualMobile));
   assert.equal(visualMobile.analyticsColumns, 2, JSON.stringify(visualMobile));
+  assert.equal(visualMobile.manualLayoutColumns, 1, JSON.stringify(visualMobile));
+  assert.equal(visualMobile.manualStepsColumns, 1, JSON.stringify(visualMobile));
   assert.ok(visualMobile.documentWidth <= visualMobile.viewportWidth,
     "The complete TradeLink visual system must not introduce mobile page overflow.");
 
