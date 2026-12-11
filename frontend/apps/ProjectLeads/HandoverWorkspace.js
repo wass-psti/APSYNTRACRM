@@ -1,5 +1,6 @@
 import {createElement as h,useEffect,useRef,useState} from "react";
 import {PurchaseOrderEditor} from "./PurchaseOrderEditor.js";
+import {ProcurementPreview} from "./ProcurementPreview.js";
 const button=(label,action,disabled=false)=>h("button",{type:"button",onClick:action,disabled},label);
 export function HandoverWorkspace({repository,leadId,actor,onBusy,onSnapshot}){
  const [data,setData]=useState(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
@@ -50,5 +51,6 @@ export function HandoverWorkspace({repository,leadId,actor,onBusy,onSnapshot}){
      item.autoCheckRule?h("p",null,"Requires system-generated evidence."):data.editable?h("form",{onSubmit:e=>{e.preventDefault();void write("checklist",{definitionId:item.id,complete:!item.complete,notes:notes[item.id]??item.notes??""});}},
       h("label",{className:"pl-detail-field"},h("span",null,"Notes — "+item.label),h("input",{maxLength:4000,value:notes[item.id]??item.notes??"",disabled,onChange:e=>setNotes(old=>({...old,[item.id]:e.target.value}))})),
       h("button",{type:"submit",disabled},item.complete?"Reopen item":"Complete item")):null))),
+   h(ProcurementPreview,{key:leadId+":"+data.lead.version,procurement:data.procurement,commercial:actor.commercial,disabled}),
    h("p",null,"Verified procurement generation and final conversion are not yet enabled. This preparation workspace does not issue a project code.")):null);
 }

@@ -1,6 +1,18 @@
 import {isWorkspaceId} from "../../workspace-identity.js";
 
 const version=value=>Number.isSafeInteger(value)&&value>0;
+const decimal=value=>typeof value==="string"&&/^[0-9]+(?:\.[0-9]+)?$/.test(value);
+const nullableText=value=>value===null||typeof value==="string";
+function validProcurement(value,commercial){
+ if(!Array.isArray(value?.blockers)||value.blockers.some(x=>typeof x!=="string"))return false;
+ if(value.preview===null)return true;
+ const model=value.preview;
+ if(!isWorkspaceId(model?.quoteId)||typeof model.reference!=="string"||typeof model.currencyCode!=="string"||!Array.isArray(model.rows)||!model.rows.length)return false;
+ const permitted=["quoteId","reference","currencyCode","rows",...(commercial?["budgetTotal"]:[])];
+ if(Object.keys(model).some(k=>!permitted.includes(k))||(commercial&&!decimal(model.budgetTotal)))return false;
+ return model.rows.every(row=>typeof row.description==="string"&&decimal(row.quantity)&&typeof row.unit==="string"&&["partNo","note","supplier"].every(k=>nullableText(row[k]))&&
+  Object.keys(row).every(k=>["description","partNo","quantity","unit","note","supplier",...(commercial?["budgetUnitCost","budgetCost"]:[])].includes(k))&&(!commercial||(decimal(row.budgetUnitCost)&&decimal(row.budgetCost))));
+}
 const dateOrNull=value=>value===null||(typeof value==="string"&&Number.isFinite(Date.parse(value)));
 export function validateHandover(result,leadId,expected=null){
  const {lead,editable,locked,handover,checklist,managers,quotes,orders,project,blockers,currencies,attachments,canReopen}=result??{};
@@ -18,6 +30,7 @@ export function validateHandover(result,leadId,expected=null){
   typeof canReopen!=="boolean"||(canReopen&&(!locked||!project||result.actor?.role!=="admin"))||
   !Array.isArray(currencies)||currencies.some(row=>typeof row.code!=="string"||typeof row.name!=="string")||
   !Array.isArray(attachments)||attachments.some(row=>!isWorkspaceId(row.id)||typeof row.filename!=="string"||!version(row.fileVersion))||
+  !validProcurement(result.procurement,result.actor?.commercial===true)||
   !Array.isArray(blockers)||blockers.some(item=>typeof item!=="string"))throw Error("Invalid handover response.");
  return result;
 }
