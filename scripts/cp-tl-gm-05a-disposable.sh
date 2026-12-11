@@ -22,6 +22,7 @@ for file in \
  supabase/migrations/20261116070000_cp_tl_legacy_numbering_dates_aging.sql \
  supabase/migrations/20261117020000_tradelink_immutable_revision_snapshots.sql \
  supabase/migrations/20261117045417_tradelink_approved_revision_flow.sql \
+ supabase/migrations/20261117060100_tradelink_submitted_workflow_activation.sql \
  sql/tests/cp-tl-create-new-02-user-rpc-grants.sql \
  supabase/migrations/20261119073346_tradelink_user_draft_creation.sql \
  supabase/migrations/20261119073608_tradelink_document_read_policy_consolidation.sql \
@@ -95,7 +96,7 @@ if [[ "${1:-}" == "--repeat-validation" || -f "$ROOT/sql/candidates/cp-tl-quotat
 fi
 
 if [[ -f "$ROOT/sql/candidates/cp-tl-quotation-approval-01b.sql" ]]; then
- for file in sql/candidates/cp-tl-quotation-approval-01b.sql sql/tests/cp-tl-quotation-approval-01b-disposable.sql sql/candidates/cp-tl-quotation-approval-01b2.sql sql/tests/cp-tl-quotation-approval-01b2-disposable.sql; do
+ for file in sql/candidates/cp-tl-quotation-approval-01b.sql sql/tests/cp-tl-quotation-approval-01b-disposable.sql sql/candidates/cp-tl-quotation-approval-01b2.sql sql/tests/cp-tl-quotation-approval-01b2-disposable.sql sql/candidates/cp-tl-quotation-approval-01b3.sql sql/tests/cp-tl-quotation-approval-01b3-disposable.sql; do
   echo "== $file =="
   docker exec -i "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d postgres -q -f "/repo/$file"
  done
