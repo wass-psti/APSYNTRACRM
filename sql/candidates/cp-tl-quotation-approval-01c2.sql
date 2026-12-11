@@ -56,11 +56,11 @@ BEGIN
  anchor:='  IF actor_email NOT IN (
    private.tl03_review_assignee(d.document_type,d.content,''primary''),
    private.tl03_review_assignee(d.document_type,d.content,''secondary'')) THEN';
- replacement:='  IF CASE WHEN EXISTS(SELECT 1 FROM private.tradelink_quotation_review_plans p WHERE p.document_id=d.id AND p.revision=d.revision)
+ replacement:='  IF (CASE WHEN EXISTS(SELECT 1 FROM private.tradelink_quotation_review_plans p WHERE p.document_id=d.id AND p.revision=d.revision)
     THEN private.tl03_quotation_assigned_stage(d.id,d.revision,actor) IS NULL
     ELSE actor_email NOT IN (
      private.tl03_review_assignee(d.document_type,d.content,''primary''),
-     private.tl03_review_assignee(d.document_type,d.content,''secondary'')) END THEN';
+     private.tl03_review_assignee(d.document_type,d.content,''secondary'')) END) THEN';
  IF length(definition)-length(replace(definition,anchor,''))<>length(anchor) THEN RAISE EXCEPTION 'Review stage read access drift'; END IF;
  definition:=replace(definition,anchor,replacement);
  anchor:='''state'',d.workflow_state,''approvalPolicy'',private.tl03_revision_approval_policy(d.id,d.revision),';
@@ -73,11 +73,11 @@ BEGIN
  anchor:='  OR actor_email NOT IN (
    private.tl03_review_assignee(d.document_type,d.content,''primary''),
    private.tl03_review_assignee(d.document_type,d.content,''secondary''))';
- replacement:='  OR CASE WHEN EXISTS(SELECT 1 FROM private.tradelink_quotation_review_plans p WHERE p.document_id=d.id AND p.revision=d.revision)
+ replacement:='  OR (CASE WHEN EXISTS(SELECT 1 FROM private.tradelink_quotation_review_plans p WHERE p.document_id=d.id AND p.revision=d.revision)
     THEN private.tl03_quotation_assigned_stage(d.id,d.revision,actor) IS NULL
     ELSE actor_email NOT IN (
      private.tl03_review_assignee(d.document_type,d.content,''primary''),
-     private.tl03_review_assignee(d.document_type,d.content,''secondary'')) END';
+     private.tl03_review_assignee(d.document_type,d.content,''secondary'')) END)';
  IF length(definition)-length(replace(definition,anchor,''))<>length(anchor) THEN RAISE EXCEPTION 'Assigned read access drift'; END IF;
  definition:=replace(definition,anchor,replacement);
  anchor:=' RETURN pg_catalog.to_jsonb(d);';
