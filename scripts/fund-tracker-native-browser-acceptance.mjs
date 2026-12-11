@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { renderFundTrackerNative } from "../frontend/fund-tracker-ui.js";
+import { renderFRTArchive } from "../frontend/frt-archive-ui.js";
 
 const requestId = "33333333-3333-4333-8333-333333333333";
 const report = {
@@ -259,6 +260,155 @@ try {
   );
   assert.ok(reducedMotion.endsWith("s"));
   assert.ok(Number.parseFloat(reducedMotion) <= 0.00001, `Unexpected reduced-motion duration: ${reducedMotion}`);
+
+
+  const archiveRequests = [
+    {
+      requestId: "33333333-3333-4333-8333-333333333333",
+      title: "<Synthetic & archive>",
+      voucher: "DV-WASS-202611-009",
+      status: "DONE",
+      liquidationStatus: "APPROVED",
+      dateNeeded: "2026-11-13",
+      archivedAt: "2026-12-11T01:00:00Z",
+    },
+    {
+      requestId: "44444444-4444-4444-8444-444444444444",
+      title: "Pending archive request",
+      voucher: "DV-PSTI-202612-003",
+      status: "PENDING_APPROVAL",
+      liquidationStatus: "NOT_SUBMITTED",
+      dateNeeded: "2026-12-20",
+      archivedAt: "2026-12-11T02:00:00Z",
+    },
+    {
+      requestId: "55555555-5555-4555-8555-555555555555",
+      title: "Rejected archive request",
+      voucher: "DV-WAO-202612-001",
+      status: "REJECTED",
+      liquidationStatus: "NOT_SUBMITTED",
+      dateNeeded: "2026-12-21",
+      archivedAt: "2026-12-11T03:00:00Z",
+    },
+  ];
+  const archiveHtml = renderFRTArchive({
+    requests: archiveRequests,
+    companyCode: "WASS",
+    canRestore: true,
+  });
+  assert.ok(styles.includes(".frt-archive-workspace"), "Archive presentation styles are in the ordered bundle");
+  await page.setContent(
+    '<!doctype html><html><head><meta charset="utf-8"></head><body>' +
+      '<div id="app"><div class="aps-board-shell">' + archiveHtml + "</div></div>" +
+      "</body></html>",
+    { waitUntil: "domcontentloaded" },
+  );
+  await page.addStyleTag({ content: styles });
+  const archive = page.locator(".frt-archive-workspace");
+  assert.equal(await archive.count(), 1);
+  assert.equal(await archive.getAttribute("aria-label"), "Archived Fund Tracker requests");
+  assert.equal(await archive.locator("[data-frt-archive-row]").count(), 3);
+  assert.equal(await archive.locator('[data-action="frt-archive-restore"]').count(), 3);
+  assert.equal(await archive.getByRole("searchbox", { name: "Search archived requests" }).count(), 1);
+  assert.equal(await archive.getByRole("combobox", { name: "Filter archived requests by status" }).count(), 1);
+  assert.equal(
+    await archive.locator("[data-frt-archive-row]").first().locator("td strong").innerText(),
+    "<Synthetic & archive>",
+    "Archive request titles are escaped and rendered as text",
+  );
+  assert.equal(await archive.locator("script").count(), 0, "Archive data cannot inject script elements");
+  assert.equal(
+    await archive.locator("[data-frt-archive-row]").nth(1).getAttribute("data-status"),
+    "PENDING_APPROVAL",
+  );
+  assert.equal(
+    await archive.getByRole("button", { name: "Restore DV-WASS-202611-009" }).count(),
+    1,
+  );
+
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 768, height: 1024 },
+    { width: 390, height: 844 },
+    { width: 320, height: 640 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const geometry = await archive.evaluate((panel) => {
+      const box = panel.getBoundingClientRect();
+      const table = panel.querySelector(".frt-archive-table-scroll");
+      return {
+        left: box.left,
+        right: box.right,
+        width: innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        tableTabIndex: table?.tabIndex,
+        tableClientWidth: table?.clientWidth || 0,
+        tableScrollWidth: table?.scrollWidth || 0,
+      };
+    });
+    assert.ok(
+      geometry.left >= -1 && geometry.right <= geometry.width + 1,
+      "Archive panel fits viewport " + viewport.width,
+    );
+    assert.ok(
+      geometry.documentWidth <= geometry.width + 1,
+      "Archive view has no document-level horizontal overflow at " + viewport.width,
+    );
+    assert.equal(geometry.tableTabIndex, 0, "Archive table remains keyboard-scrollable");
+    assert.ok(geometry.tableScrollWidth >= geometry.tableClientWidth);
+  }
+  await page.locator("html").evaluate((element) =>
+    element.setAttribute("data-aps-monday-theme", "dark"),
+  );
+  const archiveDark = await archive.evaluate((panel) => ({
+    background: getComputedStyle(panel).backgroundColor,
+    color: getComputedStyle(panel).color,
+  }));
+  assert.ok(archiveDark.background && archiveDark.color, "Archive remains styled in dark mode");
+
+  const readOnlyArchive = renderFRTArchive({
+    requests: archiveRequests,
+    companyCode: "WASS",
+    canRestore: false,
+  });
+  await page.setContent(
+    '<!doctype html><html><head><meta charset="utf-8"></head><body>' +
+      '<div id="app"><div class="aps-board-shell">' + readOnlyArchive + "</div></div>" +
+      "</body></html>",
+    { waitUntil: "domcontentloaded" },
+  );
+  await page.addStyleTag({ content: styles });
+  assert.equal(await page.locator('[data-action="frt-archive-restore"]').count(), 0);
+  assert.equal(await page.locator(".frt-archive-readonly").count(), 3);
+  assert.equal(await page.locator(".frt-archive-workspace").getByText("View only").count(), 3);
+
+  const emptyArchive = renderFRTArchive({ requests: [], companyCode: "WASS" });
+  await page.setContent(
+    '<!doctype html><html><head><meta charset="utf-8"></head><body>' +
+      '<div id="app"><div class="aps-board-shell">' + emptyArchive + "</div></div>" +
+      "</body></html>",
+    { waitUntil: "domcontentloaded" },
+  );
+  await page.addStyleTag({ content: styles });
+  assert.equal(
+    await page.locator("[data-frt-archive-empty]").innerText(),
+    "No archived requests were found for this company.",
+  );
+
+  const failedArchive = renderFRTArchive({
+    requests: [],
+    error: "Signed archive read unavailable",
+    companyCode: "WASS",
+  });
+  await page.setContent(
+    '<!doctype html><html><head><meta charset="utf-8"></head><body>' +
+      '<div id="app"><div class="aps-board-shell">' + failedArchive + "</div></div>" +
+      "</body></html>",
+    { waitUntil: "domcontentloaded" },
+  );
+  await page.addStyleTag({ content: styles });
+  assert.equal(await page.getByRole("alert").innerText(), "Signed archive read unavailable");
+  console.log("Fund Tracker Archive Storage: desktop, tablet, mobile, dark theme, read-only and empty/error states verified.");
 
   console.log("Fund Tracker native Chromium acceptance: PASS");
 } finally {
