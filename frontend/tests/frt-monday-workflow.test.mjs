@@ -60,7 +60,9 @@ test('signed request details display lifecycle and do not invent three-day deadl
  assert.match(html,/Signed fund request lifecycle/);
  assert.match(html,/Request registered/);
  assert.match(html,/General Manager verification/);
- assert.match(html,/GM verification alone is not that timestamp/);
+ assert.match(html,/GM verification is not proof of bank transfer/);
+ assert.match(html,/liquidation deadline is calculated only from separately recorded bank-execution evidence/);
+ assert.doesNotMatch(html,/GM verification alone is not that timestamp/);
  assert.doesNotMatch(html,/OVERDUE TODAY|Bank transfer complete|automatic bank disbursement/i);
 });
 

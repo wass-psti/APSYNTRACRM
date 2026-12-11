@@ -10,6 +10,16 @@ const otherId='33333333-3333-4333-8333-333333333333';
 const event={id:'7',workspace_id:workspaceId,fund_request_id:requestId,user_id:otherId,
  action:'REQUEST_CREATED',details:{voucher:'DV-WASS-2026-001',company:'WASS',total:430.5},created_at:'2026-11-16T10:00:00Z'};
 function authWith(rows){const calls=[];return {calls,auth:{isSignedIn:true},api:{rpc:async(name,args)=>{calls.push({name,args});return rows;}}};}
+test('discussion composer readiness rejects empty, whitespace, oversized and busy submissions',async()=>{
+ const {canSubmitFRTComment}=await import('../frt-collaboration-ui.js');
+ assert.equal(canSubmitFRTComment(''),false);
+ assert.equal(canSubmitFRTComment('   '),false);
+ assert.equal(canSubmitFRTComment('  reviewed  '),true);
+ assert.equal(canSubmitFRTComment('x'.repeat(4001)),false);
+ assert.equal(canSubmitFRTComment('reviewed',true),false);
+ assert.equal(canSubmitFRTComment(null),false);
+});
+
 test('comments read through the scoped RPC in chronological order',async()=>{
  const fixture=authWith([{id:requestId,workspace_id:workspaceId,fund_request_id:requestId,user_id:otherId,body:'Please review the receipt.',created_at:'2026-11-16T10:00:00Z'}]);
  const rows=await loadFRTComments({auth:fixture.auth,api:fixture.api,workspaceId,requestId});
@@ -134,6 +144,12 @@ test('FRT collaboration UI wiring uses existing comment RPC and no new notificat
  const data=readFileSync(new URL('../data.js',import.meta.url),'utf8');
  const html=readFileSync(new URL('../frt-finance-ui.js',import.meta.url),'utf8');
  assert.match(app,/openFRTDiscussionDialog/);
+ const discussionStart=app.indexOf('async function openFRTDiscussionDialog');
+ const discussionEnd=app.indexOf('async function openFRTCompanyProfileDialog',discussionStart);
+ const discussionSource=app.slice(discussionStart,discussionEnd);
+ assert.match(discussionSource,/data-frt-comment-submit disabled/);
+ assert.match(discussionSource,/textarea\.addEventListener\('input'/);
+ assert.match(discussionSource,/canSubmitFRTComment\(textarea\.value,busy\)/);
  assert.match(app,/openFRTActivityDialog/);
  assert.match(app,/openFRTNotificationsDialog/);
  assert.match(app,/fundTracker\.addComment\(/);
