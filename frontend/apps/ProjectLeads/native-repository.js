@@ -2,6 +2,7 @@ import { WORK_MANAGEMENT_WORKSPACE_ID, isWorkspaceId } from "../../workspace-ide
 import {progressSections,checklistStatuses,validateProgress,validateChecklistReceipt} from "./lead-progress.js";
 import {collaborationSections,collaborationOps,validateCollaboration,validateCollaborationReceipt} from "./lead-collaboration.js";
 import {quoteOperations,validateQuotes,validateQuotePreview,validateQuoteWrite} from "./lead-quotes.js";
+import {validateHandover,handoverOperations} from "./lead-handover.js";
 
 function boqPage(id,limit,offset){
  if(!isWorkspaceId(id)||!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(offset)||offset<0||offset>2147483647)throw Error("Invalid BOQ page.");
@@ -586,6 +587,16 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
     validate(result.selected,limit,offset);
    }
    return result;
+  },
+  async handover(id){
+   if(!isWorkspaceId(id))throw Error("Invalid handover lead.");
+   try{return validateHandover(await request("project_leads_handover_v1",{p_lead_id:id},"project-leads-handover-v1"),id);}
+   catch(error){check();if(error?.code==="PGRST202")return null;throw error;}
+  },
+  async writeHandover(id,version,operation,fields){
+   if(!handoverOperations.includes(operation))throw Error("Invalid handover operation.");
+   const result=await request("project_leads_handover_write_v1",{...leadArgs(id,version),p_operation:operation,p_fields:fieldsObject(fields)},"project-leads-handover-v1");
+   return validateHandover(result,id,version+1);
   },
   async tenders(id){
    if(!isWorkspaceId(id))throw Error("Invalid tender lead.");
