@@ -3311,6 +3311,13 @@
       "file": "20261211031820_cp_frt_reference_02g_collaboration_read.sql",
       "bytes": 5037,
       "sha256": "df03ec4930f7930deb4caea2c593c02de9e65b36e4072dd3138827db78a1cf1c"
+    },
+    {
+      "version": "20261211032617",
+      "name": "cp_wt_enh_02a_multiple_task_owners",
+      "file": "20261211032617_cp_wt_enh_02a_multiple_task_owners.sql",
+      "bytes": 13268,
+      "sha256": "5ff1e5d1b920391fa26a5a31c4c7d1ea3aca777b5f4cb57a746ea9bd676ab986"
     }
   ],
   "applied_only": [

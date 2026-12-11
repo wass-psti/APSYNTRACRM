@@ -10,6 +10,7 @@ on:
       - 'supabase/migrations/20261210075059_cp_wt_cert_01a_task_management.sql'
       - 'scripts/sql/dda-task-management-test.sql'
       - 'supabase/migration-candidates/dda-multiple-task-owners.sql'
+      - 'supabase/migrations/20261211032617_cp_wt_enh_02a_multiple_task_owners.sql'
       - 'scripts/sql/dda-multiple-task-owners-test.sql'
       - 'scripts/sql/dda-activity-rpc-test.sql'
       - 'scripts/dda-activity-concurrency.sh'
@@ -26,6 +27,7 @@ on:
       - 'supabase/migrations/20261210075059_cp_wt_cert_01a_task_management.sql'
       - 'scripts/sql/dda-task-management-test.sql'
       - 'supabase/migration-candidates/dda-multiple-task-owners.sql'
+      - 'supabase/migrations/20261211032617_cp_wt_enh_02a_multiple_task_owners.sql'
       - 'scripts/sql/dda-multiple-task-owners-test.sql'
       - 'scripts/sql/dda-activity-rpc-test.sql'
       - 'scripts/dda-activity-concurrency.sh'
@@ -56,6 +58,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify registered task-management migration equals qualified candidate
         run: cmp supabase/migration-candidates/dda-task-management.sql supabase/migrations/20261210075059_cp_wt_cert_01a_task_management.sql
+      - name: Verify registered multiple-owner migration equals qualified candidate
+        run: cmp supabase/migration-candidates/dda-multiple-task-owners.sql supabase/migrations/20261211032617_cp_wt_enh_02a_multiple_task_owners.sql
       - name: Run disposable SQL acceptance
         env:
           PGPASSWORD: fixture-only
