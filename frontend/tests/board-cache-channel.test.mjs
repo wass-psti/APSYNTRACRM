@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {BoardCacheChannel,BOARD_CACHE_CHANNEL} from '../board/cache-channel.js';
+import {BoardCacheChannel,BOARD_CACHE_CHANNEL,invalidateBoardCacheFromHint} from '../board/cache-channel.js';
 import {DomainApi} from '../data.js';
 const user='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const other='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -382,4 +382,20 @@ test('Teams snapshots do not share an in-flight pre-commit read',async()=>{
  const first=api.rpc('apsyntra_org_teams_snapshot',{p_workspace_id:workspace});
  const second=api.rpc('apsyntra_org_teams_snapshot',{p_workspace_id:workspace});
  assert.equal(count,2);resolve({});await Promise.all([first,second]);
+});
+
+test('workspace-wide cross-tab cache hints preserve the signed context generation',()=>{
+ FakeChannel.list=[];
+ const auth={userId,isSignedIn:true,accessToken:'token',authorized:async()=>null};
+ const api=new DomainApi(auth);
+ const sender=new BoardCacheChannel({auth,Channel:FakeChannel,sender:'hint-sender',clock:()=>now});
+ const receiver=new BoardCacheChannel({auth,Channel:FakeChannel,sender:'hint-receiver',clock:()=>now,
+  onInvalidate:hint=>invalidateBoardCacheFromHint(api,hint)});
+ sender.start(scope);receiver.start(scope);
+ const contextGeneration=api.contextReadGeneration;
+ const boardGeneration=api.boardReadGeneration;
+ assert.equal(sender.publish(null,null),true);
+ assert.equal(api.contextReadGeneration,contextGeneration);
+ assert.equal(api.boardReadGeneration,boardGeneration+1);
+ sender.stop();receiver.stop();
 });
