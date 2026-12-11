@@ -44,6 +44,7 @@ begin
    raise exception 'Deleted thread visible';
  exception when no_data_found then null; end;
  assert not public.intracom_attachment_storage_allowed(concat_ws('/',w,t,u,gen_random_uuid()),'upload');
+ perform set_config('fixture.management_deleted',t::text,false);
  result:=public.intracom_submit_v1(w,gen_random_uuid(),null,null,'create',record||'{"title":"Batch management fixture B"}'); b:=(result->>'threadId')::uuid;
  result:=public.intracom_submit_v1(w,gen_random_uuid(),null,null,'create',record||'{"title":"Batch management fixture C"}'); c:=(result->>'threadId')::uuid;
  if b::text<c::text then
@@ -90,7 +91,6 @@ begin
  assert exists(select 1 from jsonb_array_elements(public.intracom_list_v1(w,'{"query":"Batch denied fixture"}',50,null)->'items') x where x->>'id'=b::text);
  perform set_config('fixture.denied_owner',t::text,false);
  perform set_config('fixture.denied_foreign',b::text,false);
- perform set_config('fixture.management_deleted',t::text,false);
 end $$;
 reset role;
 do $$ begin
