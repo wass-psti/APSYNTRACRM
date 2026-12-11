@@ -602,7 +602,7 @@ try {
   const fallbackTotals = await page.evaluate(() => {
     const host = document.createElement("div");
     host.className = "aps-tradelink-app";
-    host.innerHTML = window.__tlTotalsMarkup();
+    host.innerHTML = '<div class="tl-reference-portal">' + window.__tlTotalsMarkup() + '</div>';
     document.body.append(host);
     const panel = host.querySelector("#tl-section-totals");
     const fields = panel.querySelector(".tl-ref-total-discount-fields");
