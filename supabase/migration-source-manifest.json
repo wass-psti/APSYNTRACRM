@@ -3381,6 +3381,13 @@
       "file": "20261211112609_cp_tt_lrm_admin_read_visibility.sql",
       "bytes": 3336,
       "sha256": "de256350d18f2e07f12586b32b02d0a9971cd2c3dd9491aa142479092482492a"
+    },
+    {
+      "version": "20261211115956",
+      "name": "cp_frt_requestor_edit_01a_activation",
+      "file": "20261211115956_cp_frt_requestor_edit_01a_activation.sql",
+      "bytes": 12875,
+      "sha256": "24110ae6a56e580a2689a5038b1200e676db19a0b0db4d7ee81440d24b56d138"
     }
   ],
   "applied_only": [
