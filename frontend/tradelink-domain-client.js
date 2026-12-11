@@ -1,3 +1,4 @@
+import {isQuotationApprovalPolicy,isQuotationApprovalStage,quotationApprovalAssignment,validQuotationApprovalProjection,validTradeLinkQuotationProjection} from './tradelink/quotation-approval-projection.js';
 import {validLatestValidation} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210-cp-tl-use-time-03a-20261210';
 /** CP-TL-03A — staged central TradeLink DocumentRecord API.
  * Existing Supabase project/board only. No browser cache, standalone auth,
@@ -44,9 +45,10 @@ const STATES=new Set(['draft','for-approval','submitted','under-review','revisio
 const OPS=new Set(['create','update','revise-approved','archive','restore']);
 const deny=(message,status=403)=>{throw new ApiError(message,status);};
 const knownApprovalPolicy=policy=>policy===undefined||
- policy===STANDARD_APPROVAL_POLICY||policy===GM_SALES_EXEMPT_POLICY||policy===GM_CREATOR_APPROVAL_FREE_POLICY||policy===DSENAGAN_MANAGEMENT_SINGLE_POLICY;
-const approvalEvidenceComplete=(policy,primaryAt,secondaryAt)=>
- knownApprovalPolicy(policy)&&tradeLinkReviewEvidenceComplete(policy,primaryAt,secondaryAt);
+ policy===STANDARD_APPROVAL_POLICY||policy===GM_SALES_EXEMPT_POLICY||policy===GM_CREATOR_APPROVAL_FREE_POLICY||policy===DSENAGAN_MANAGEMENT_SINGLE_POLICY||isQuotationApprovalPolicy(policy);
+const approvalEvidenceComplete=(policy,primaryAt,secondaryAt,plan=null)=>
+ knownApprovalPolicy(policy)&&tradeLinkReviewEvidenceComplete(policy,primaryAt,secondaryAt,plan);
+const reviewStageKnown=stage=>['primary','secondary'].includes(stage)||isQuotationApprovalStage(stage);
 
 export function validateTradeLinkDraftEnvelope(value,{allowUnassignedNumber=false}={}){
  const unassigned=allowUnassignedNumber===true&&value?.documentNumber==='';
@@ -115,6 +117,7 @@ export function normalizeTradeLinkDomainRow(row,workspaceId,documentId){
   !STATES.has(row.workflow_state)||!Number.isSafeInteger(row.revision)||
   row.revision<1||!row.content||typeof row.content!=='object'||
   Array.isArray(row.content)||
+  (row.quotationApproval!=null&&(row.document_type!=='quotation'||!validQuotationApprovalProjection(row.quotationApproval,row.approval_policy??row.quotationApproval.policy,row.revision)))||
   (row.created_by!==undefined&&!validUuid(row.created_by))||
   (row.created_by_name!==undefined&&row.created_by_name!==null&&
    typeof row.created_by_name!=='string'))
@@ -142,7 +145,9 @@ export function normalizeTradeLinkRevisionBundle(value,workspaceId,documentId,re
    !validLatestValidation(row.latestSecondary,row.secondaryAt)||
    (row.repeatValidation!==undefined&&typeof row.repeatValidation!=='boolean')||
    !knownApprovalPolicy(row.approvalPolicy)||
-   (row.approved&&!approvalEvidenceComplete(row.approvalPolicy,row.primaryAt,row.secondaryAt)))
+   !validTradeLinkQuotationProjection(row.approvalPolicy,row.revision,row.quotationApproval)||
+   (isQuotationApprovalPolicy(row.approvalPolicy)&&row.approved!==row.quotationApproval.complete)||
+   (row.approved&&!approvalEvidenceComplete(row.approvalPolicy,row.primaryAt,row.secondaryAt,row.quotationApproval)))
    deny('Invalid TradeLink revision metadata.',409);
   return Object.freeze({...row});
  });
@@ -163,11 +168,14 @@ export function normalizeTradeLinkRevisionBundle(value,workspaceId,documentId,re
    (selected.secondary_reviewed_at!=null&&
     (typeof selected.secondary_reviewed_at!=='string'||!Number.isFinite(Date.parse(selected.secondary_reviewed_at))))||
    !knownApprovalPolicy(selected.approval_policy)||
+   !validTradeLinkQuotationProjection(selected.approval_policy,selected.revision,selected.quotationApproval)||
+   (isQuotationApprovalPolicy(selected.approval_policy)&&(selected.document_type!=='quotation'||selected.approved!==selected.quotationApproval.complete))||
    ([GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY].includes(selected.approval_policy)&&!['quotation','po'].includes(selected.document_type))||
    (selected.approval_policy===DSENAGAN_MANAGEMENT_SINGLE_POLICY&&selected.document_type!=='quotation')||
-   (selected.approved&&!approvalEvidenceComplete(selected.approval_policy,selected.primary_reviewed_at,selected.secondary_reviewed_at))||
+   (selected.approved&&!approvalEvidenceComplete(selected.approval_policy,selected.primary_reviewed_at,selected.secondary_reviewed_at,selected.quotationApproval))||
    !revisions.some(row=>row.revision===selected.revision&&
     row.approved===selected.approved&&row.snapshotSource===selected.snapshot_source&&
+    sameTradeLinkJsonValue(row.quotationApproval??null,selected.quotationApproval??null)&&
     (row.approvalPolicy??STANDARD_APPROVAL_POLICY)===(selected.approval_policy??STANDARD_APPROVAL_POLICY)))
    deny('Selected TradeLink revision does not match its immutable history.',409);
  }
@@ -564,8 +572,10 @@ export class TradeLinkDomainClient{
    (r?.clientName===null||r?.clientName===undefined||typeof r.clientName==='string')&&
    (r?.referenceNumber===null||r?.referenceNumber===undefined||typeof r.referenceNumber==='string')&&
    (r?.poNumber===null||r?.poNumber===undefined||typeof r.poNumber==='string')&&
-   ['primary','secondary',null,undefined].includes(r?.assignedStage)&&
+   (r?.assignedStage==null||reviewStageKnown(r.assignedStage))&&
    knownApprovalPolicy(r?.approvalPolicy)&&
+   validTradeLinkQuotationProjection(r.approvalPolicy,r.revision,r.quotationApproval,{allowMissing:r.assignedStage==null})&&
+   (!isQuotationApprovalStage(r.assignedStage)||r.documentType==='quotation'&&!!quotationApprovalAssignment(r.quotationApproval,r.assignedStage))&&
    (r?.primaryAt==null||typeof r.primaryAt==='string'&&Number.isFinite(Date.parse(r.primaryAt)))&&
    (r?.secondaryAt==null||typeof r.secondaryAt==='string'&&Number.isFinite(Date.parse(r.secondaryAt)))&&
    validLatestValidation(r?.latestPrimary,r?.primaryAt)&&validLatestValidation(r?.latestSecondary,r?.secondaryAt)&&
@@ -651,8 +661,10 @@ export class TradeLinkDomainClient{
     typeof row?.documentNumber!=='string'||!Number.isSafeInteger(row?.revision)||
     row.revision<1||typeof row?.primaryEmail!=='string'||
     typeof row?.secondaryEmail!=='string'||
-    !['primary','secondary'].includes(row?.assignedStage)||
+    !reviewStageKnown(row?.assignedStage)||
     !knownApprovalPolicy(row?.approvalPolicy)||
+    !validTradeLinkQuotationProjection(row.approvalPolicy,row.revision,row.quotationApproval)||
+    (isQuotationApprovalStage(row.assignedStage)&&(row.documentType!=='quotation'||quotationApprovalAssignment(row.quotationApproval,row.assignedStage)?.actorId!==session.actorId))||
     (row.clientName!==null&&row.clientName!==undefined&&typeof row.clientName!=='string')||
     typeof row?.createdAt!=='string'||!Number.isFinite(Date.parse(row.createdAt))||
     typeof row?.updatedAt!=='string'||!Number.isFinite(Date.parse(row.updatedAt))||
@@ -685,6 +697,8 @@ export class TradeLinkDomainClient{
    !Number.isSafeInteger(result.revision)||result.revision<1||
    !STATES.has(result.state)||!validStage(result.primary)||
    !validStage(result.secondary)||!knownApprovalPolicy(result.approvalPolicy)||
+   !validTradeLinkQuotationProjection(result.approvalPolicy,result.revision,result.quotationApproval)||
+   (isQuotationApprovalPolicy(result.approvalPolicy)&&result.state==='approved'&&!result.quotationApproval.complete)||
    (result.approvalPolicy===GM_SALES_EXEMPT_POLICY&&result.primary!==null)||
    (result.approvalPolicy===DSENAGAN_MANAGEMENT_SINGLE_POLICY&&result.primary!==null)||
     (result.approvalPolicy===GM_CREATOR_APPROVAL_FREE_POLICY&&(result.primary!==null||result.secondary!==null)))
@@ -724,7 +738,7 @@ export class TradeLinkDomainClient{
  async recordReviewStage({documentId,expectedRevision,stage,requestId=null}={}){
   if(!TL03_DUAL_REVIEW_ENABLED)deny('Assigned TradeLink review is not activated.',503);
   if(!validUuid(documentId)||!Number.isSafeInteger(expectedRevision)||
-    expectedRevision<1||!['primary','secondary'].includes(stage)||(requestId!==null&&!validUuid(requestId)))
+    expectedRevision<1||!reviewStageKnown(stage)||(requestId!==null&&!validUuid(requestId)))
    deny('Invalid TradeLink review-stage request.',400);
   const session=await this.reviewerSession();
   const result=await this.api.rpc(requestId===null?'tl03_record_review_stage':'tl03_validate_review_again',{
@@ -742,10 +756,13 @@ export class TradeLinkDomainClient{
    (stage==='primary'&&result.primaryAt!==result.recordedAt)||
    (stage==='secondary'&&result.secondaryAt!==result.recordedAt)||
    !knownApprovalPolicy(result.approvalPolicy)||
+   !validTradeLinkQuotationProjection(result.approvalPolicy,result.revision,result.quotationApproval)||
+   (isQuotationApprovalStage(stage)&&(quotationApprovalAssignment(result.quotationApproval,stage)?.actorId!==session.actorId||quotationApprovalAssignment(result.quotationApproval,stage)?.recordedAt!==result.recordedAt))||
+   (isQuotationApprovalPolicy(result.approvalPolicy)&&!isQuotationApprovalStage(stage))||
    result.approvalPolicy===GM_CREATOR_APPROVAL_FREE_POLICY||
     (result.approvalPolicy===GM_SALES_EXEMPT_POLICY&&(stage!=='secondary'||result.primaryAt!=null))||
    (result.approvalPolicy===DSENAGAN_MANAGEMENT_SINGLE_POLICY&&(stage!=='secondary'||result.primaryAt!=null))||
-   (result.state==='approved'&&!approvalEvidenceComplete(result.approvalPolicy,result.primaryAt,result.secondaryAt))||
+   (result.state==='approved'&&!approvalEvidenceComplete(result.approvalPolicy,result.primaryAt,result.secondaryAt,result.quotationApproval))||
    typeof result.idempotent!=='boolean'||
    (requestId!==null&&(result.latestValidation?.requestId!==requestId||
     !validLatestValidation(result.latestValidation,result.recordedAt))))

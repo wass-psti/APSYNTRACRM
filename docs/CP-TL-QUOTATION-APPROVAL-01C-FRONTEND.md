@@ -1,0 +1,3 @@
+# CP-TL-QUOTATION-APPROVAL-01C frontend candidate
+
+Uses the existing signed read and repeat-validation APIs, dynamic saved-revision assignments and actual quotation print renderer. No production configuration or activation. Existing legacy policies remain supported. Frontend plan validation checks exact stages, distinct identities, exact threshold, evidence timestamps and immutable decisions. The existing React presentation host continues rendering shared Lucide/shadcn action buttons. Remaining gates include automatic draft configuration discovery and save/readback, submission receipts, negative-decision controls, notification integration, full combined regression and hosted browser acceptance. Do not activate separately.

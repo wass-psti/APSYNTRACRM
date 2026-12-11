@@ -1,4 +1,5 @@
 // Reference quotation layouts: print-only presentation of an already verified revision.
+import {isQuotationApprovalPolicy,quotationApprovalStageLabel,validQuotationApprovalProjection} from './quotation-approval-projection.js';
 import {calculateTradeLinkAmounts,formatTradeLinkAmount} from '../tradelink-finance.js';
 import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEMENT_SINGLE_POLICY} from './approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
 
@@ -43,6 +44,18 @@ function totals(data,currency){
   '</dl></section>';
 }
 function approval(row,data,creatorName){
+ if(isQuotationApprovalPolicy(row.approval_policy)){
+  const plan=row.quotationApproval;
+  if(!validQuotationApprovalProjection(plan,row.approval_policy,row.revision))throw new Error('Signed quotation approval evidence is unavailable.');
+  const approved=row.workflow_state==='approved'&&plan.complete;
+  return '<section class="tl-quote-approval" aria-label="Workflow assignments / recorded responsibility">'+
+   '<div class="tl-quote-approval-summary"><div class="tl-official-approval-stamp '+(approved?'is-approved':'is-not-approved')+'"><strong>'+(approved?'APPROVED':'NOT APPROVED')+'</strong></div>'+
+   '<div class="tl-quote-created-by"><h3>CREATED BY:</h3><strong>'+display(creatorName||'Recorded creator (name unavailable)')+'</strong><p>'+display(stamp(row.created_at))+'</p></div></div>'+
+   '<div class="tl-quote-responsibility"><h3>WORKFLOW ASSIGNMENTS / RECORDED RESPONSIBILITY</h3>'+
+   (plan.assignments.length?plan.assignments.map(a=>'<div class="tl-quote-stage"><h3>'+escape(quotationApprovalStageLabel(a.stage))+'</h3><strong>'+display(a.assignedName)+'</strong><p class="'+(a.recordedAt?'tl-quote-reviewed':'')+'">'+(a.recordedAt?'Recorded approval on '+escape(stamp(a.recordedAt)):'No recorded approval')+'</p></div>').join(''):
+    '<div class="tl-quote-stage tl-quote-stage-authority"><strong>Approval exempt</strong><p>Creator has approval authority for this revision.</p></div>')+
+   '</div><p class="tl-quote-print-proof">Electronic PDF approval and issuance have NOT been verified.</p></section>';
+ }
  const approved=row.workflow_state==='approved';
  const exempt=row.approval_policy===GM_SALES_EXEMPT_POLICY;
  const approvalFree=row.approval_policy===GM_CREATOR_APPROVAL_FREE_POLICY;

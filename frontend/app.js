@@ -136,7 +136,7 @@ import {TradeLinkDraftWorkspace,initialTradeLinkDraftView,resetTradeLinkDraftFor
  renderTradeLinkDraftLineItem,snapshotTradeLinkDraftLineItems,insertTradeLinkDraftLine,moveTradeLinkDraftLine,removeTradeLinkDraftLine,restoreTradeLinkPendingSave,updateTradeLinkDraftLocalAmounts,
  updateTradeLinkLineRowTotals,updateTradeLinkDraftInputCurrencyLabels,updateTradeLinkDraftLocalSummary,
  normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210';
-import {reviewStageAvailable,savedReviewRow,savedReviewMetadata,readCurrentReview,verifiedReviewOutcome} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210-cp-tl-use-time-03a-20261210';
+import {reviewStageOriginalAt,reviewStageAvailable,savedReviewRow,savedReviewMetadata,readCurrentReview,verifiedReviewOutcome} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210-cp-tl-use-time-03a-20261210';
 import {summarizeTradeLinkSubmitReadiness} from './tradelink-submit-readiness.js';
 import {TL03_DOMAIN_READS_ENABLED,TL03_ANALYTICS_ENABLED,TL03_WORKFLOW_SUBMIT_ENABLED,
  TL03_WORKFLOW_REVIEW_ENABLED,TL03_WORKFLOW_DECISION_ENABLED,
@@ -11424,13 +11424,13 @@ async function action(name,button){
   const inEditor=tradeLinkDraftRoute()&&state.tradeLinkDraft.selected?.documentId===documentId;
   const inAssignedList=tradeLinkAuthorizedListRoute()&&state.tradeLinkSection==='documents'&&
    state.tradeLinkDraft.status==='AUTHORIZED_READ';
-  if((!inEditor&&!inAssignedList)||!['primary','secondary'].includes(stage))break;
+  if((!inEditor&&!inAssignedList)||!['primary','secondary','sales-head','rd-head','ifab-head','gm'].includes(stage))break;
   if(inEditor&&(tradeLinkDraftHasUnsavedChanges(state.tradeLinkDraft)||state.tradeLinkDraft.pendingSave)){
    state.tradeLinkDraft.error='Save or discard local changes before validating the saved revision.';render();break;
   }
   const actorEmail=state.context?.profile?.email||'';
   const listed=inEditor?savedReviewRow(state.tradeLinkDraft.selected.record,
-   state.tradeLinkDraft.reviewStages,actorEmail):state.tradeLinkDraft.rows.find(row=>row.documentId===documentId);
+   state.tradeLinkDraft.reviewStages,actorEmail,auth.userId):state.tradeLinkDraft.rows.find(row=>row.documentId===documentId);
   if(!reviewStageAvailable(listed,stage))break;
   // One key per intentional click; transport replay of the same key is idempotent.
   const requestId=listed.repeatValidation===true?crypto.randomUUID():null;
@@ -11448,7 +11448,7 @@ async function action(name,button){
    // Recheck the exact saved revision. Never silently apply an old click to a new revision.
    const before=await readCurrentReview(tradeLinkDraftWorkspace,documentId);
    if(!same())break;
-   const fresh=savedReviewRow(before.record,before.reviewStages,actorEmail);
+   const fresh=savedReviewRow(before.record,before.reviewStages,actorEmail,actor);
    if(fresh?.revision===listed.revision&&fresh.boardItemId===listed.boardItemId&&
       fresh.approvalPolicy===listed.approvalPolicy&&fresh.repeatValidation===listed.repeatValidation&&reviewStageAvailable(fresh,stage)){
     attempted=true;
@@ -11458,7 +11458,7 @@ async function action(name,button){
     if(!same())break;
    }
    let after=before,stages=null;
-   if(attempted||fresh?.revision===listed.revision&&fresh?.[stage==='primary'?'primaryAt':'secondaryAt']){
+   if(attempted||fresh?.revision===listed.revision&&reviewStageOriginalAt(fresh,stage)){
     // A failed transport or concurrent second reviewer can change the latest state.
     // Retry reads once only, never the write, to obtain a consistent signed projection.
     for(let readAttempt=0;readAttempt<2;readAttempt++){
@@ -11480,7 +11480,7 @@ async function action(name,button){
    if(!same())break;
    const record=after.record,reviewStages=after.reviewStages;
    const sameRevision=record?.revision===listed.revision&&record.board_item_id===listed.boardItemId;
-   const message=confirmed?(requestId&&(stage==='primary'?listed.primaryAt:listed.secondaryAt)?'Your signed validation time was updated.':record.workflow_state==='approved'?
+   const message=confirmed?(requestId&&reviewStageOriginalAt(listed,stage)?'Your signed validation time was updated.':record.workflow_state==='approved'?
     'Assigned validation recorded. Document Approved.':
     'Your signed validation time was recorded.'):
     receipt?'The server recorded your validation. Refresh All Documents to reconcile the latest state.':

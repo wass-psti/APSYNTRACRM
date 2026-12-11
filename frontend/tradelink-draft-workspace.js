@@ -1,9 +1,10 @@
 /** Signed TradeLink Draft operations using the existing DomainClient.
  * No local persistence, fabricated records, second login, or write bypass.
  */
+import {isQuotationApprovalStage,quotationApprovalAssignment,quotationApprovalStageLabel,validQuotationApprovalProjection} from './tradelink/quotation-approval-projection.js';
 import {ApiError} from './session.js';
 import {USE_TIME_NOW_BUTTON_MARKUP} from './tradelink/use-time-now-button-markup.js?v=cp-tl-use-time-ui-01-20261210';
-import {reviewStageAvailable,savedReviewRow} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210-cp-tl-use-time-03a-20261210';
+import {reviewStageAvailable,savedReviewRow,reviewStageLatestAt} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210-cp-tl-use-time-03a-20261210';
 import {TRADELINK_MAX_ITEMS} from './tradelink/limits.js';
 import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEMENT_SINGLE_POLICY,tradeLinkGmApprovalPreview} from './tradelink/approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
 import {validUuid} from './data.js';
@@ -60,7 +61,7 @@ export function mergeTradeLinkCreatedAndAssignedRows(createdRows,assignedRows){
   throw new ApiError('TradeLink document sources are unavailable.',409);
  const merged=new Map();
  for(const row of assignedRows){
-  if(!validUuid(row?.documentId)||!['primary','secondary'].includes(row?.assignedStage)||
+  if(!validUuid(row?.documentId)||!(['primary','secondary'].includes(row?.assignedStage)||isQuotationApprovalStage(row?.assignedStage))||
    typeof row?.createdAt!=='string'||!Number.isFinite(Date.parse(row.createdAt))||
    typeof row?.updatedAt!=='string'||!Number.isFinite(Date.parse(row.updatedAt)))
    throw new ApiError('Invalid assigned TradeLink document row.',409);
@@ -714,12 +715,13 @@ function referenceAssignedPdfStage(field,value,label,stage,{
 }={}){
  if(exempt||documentSaved&&reviewRow?.approvalPolicy===GM_CREATOR_APPROVAL_FREE_POLICY)
   return '<p class="tl-reference-assigned-account" role="status">Reviewer approval — Not Applicable for this saved revision.</p>';
- const account=String(documentSaved?(stage==='primary'?reviewRow?.primaryEmail:reviewRow?.secondaryEmail)??value:value??'').trim().toLowerCase();
+ const planned=quotationApprovalAssignment(reviewRow?.quotationApproval,stage);
+ const account=String(planned?.assignedName??(documentSaved?(stage==='primary'?reviewRow?.primaryEmail:reviewRow?.secondaryEmail)??value:value??'')).trim();
  const canRecord=TL03_DUAL_REVIEW_ENABLED&&documentSaved&&validUuid(documentId)&&
   !reviewBlocked&&reviewStageAvailable(reviewRow,stage);
  const message=account?'Assigned account: '+account+'.':
   'Select an account to assign responsibility for '+label+'.';
- const latest=stage==='primary'?reviewRow?.latestPrimary:reviewRow?.latestSecondary;
+ const latest=planned?.latestValidation??(stage==='primary'?reviewRow?.latestPrimary:reviewRow?.latestSecondary);
  const displayed=latest?.recordedAt??reviewedAt;
  const shown=displayed&&Number.isFinite(Date.parse(displayed))?
   new Date(displayed).toLocaleString('en-PH',{dateStyle:'medium',timeStyle:reviewRow?.repeatValidation===true?'medium':'short'}):'';
@@ -907,6 +909,13 @@ export function quotationReviewControlEligibility({
 /** Quotation has a fixed primary Sales Supervisor and an editable existing
  * management reviewer assignment. Each reviewer records an independent server event. */
 function renderQuotationVerification(fieldValue,data,creatorName='',reviewContext={}){
+ const saved=reviewContext.reviewRow,plan=saved?.quotationApproval;
+ if(plan&&validQuotationApprovalProjection(plan,saved.approvalPolicy,saved.revision)){
+  return '<section id="tl-section-approval" class="tl-reference-approval" aria-label="Quotation approval workflow"><h4>Verification &amp; Approval Workflow</h4>'+referenceCreator(creatorName,true)+
+   '<p role="status">'+escape(plan.assignments.filter(a=>a.recordedAt).length)+' of '+escape(plan.assignments.length)+' required approvals recorded.</p>'+
+   (plan.assignments.length?plan.assignments.map(a=>'<div class="tl-reference-approval-stage"><h5>'+escape(quotationApprovalStageLabel(a.stage))+'</h5><strong>'+escape(a.assignedName)+'</strong>'+referenceAssignedPdfStage(a.stage,a.assignedName,quotationApprovalStageLabel(a.stage),a.stage,{...reviewContext,reviewedAt:a.recordedAt})+'</div>').join(''):'<p>Approval exempt for this saved revision.</p>')+
+   (plan.decision?'<p role="status">'+escape(plan.decision.action==='reject'?'Rejected':'Revision requested')+': '+escape(plan.decision.reason)+'</p>':'')+'</section>';
+ }
  if(reviewContext.approvalFreePreview)
   return renderApprovalFreeWorkflow(creatorName,reviewContext.documentSaved);
  if(reviewContext.singleApprovalPreview)
@@ -1454,7 +1463,7 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
  const live=TL03_DOMAIN_WRITES_ENABLED&&writeEnabled&&(canManage||(editing?canEditOwnDraft:canCreate));
  const savedWorkflowState=editing?row.workflow_state:'draft';
  const workflowState=editing&&row.workflow_state!=='approved'?row.workflow_state:'for-approval';
- const reviewRow=editing?savedReviewRow(row,reviewStages,actorEmail):null;
+ const reviewRow=editing?savedReviewRow(row,reviewStages,actorEmail,actorId):null;
  // Do not present timestamps or exemptions from another revision or document.
  if(editing&&!reviewRow?.approvalPolicy)reviewStages=null;
  const documentId=editing?row.id:'';
@@ -2101,7 +2110,7 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
           '>Save status</button>');
         }
         if(reviewerStage){
-         const latest=stage==='primary'?row.latestPrimary?.recordedAt??row.primaryAt:row.latestSecondary?.recordedAt??row.secondaryAt;
+         const latest=reviewStageLatestAt(row,stage);
          if(row.repeatValidation===true&&latest)actions.push('<small>Latest validation: '+escape(new Date(latest).toLocaleString('en-PH'))+'</small>');
          actions.push(renderUseTimeNowButton('class="primary" data-action="tradelink-document-review-stage" '+
           'data-id="'+escape(row.documentId)+'" data-stage="'+escape(stage)+'"'+
