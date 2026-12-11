@@ -58,5 +58,5 @@ test("the application releases stale requests and reloads the current Activity r
   assert.match(loader, /db\.rpc\('tl03_native_activity',\{p_limit:100\}\)/);
   assert.doesNotMatch(loader, /p_board_id/);
   assert.match(loader, /void loadTradeLinkActivity\(routeSerial\)/);
-  assert.ok(loader.includes("TradeLink application activity response is invalid.',409"));
+  assert.ok(loader.includes("TradeLink application activity response is invalid.',502"));
 });

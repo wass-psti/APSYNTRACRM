@@ -6521,7 +6521,7 @@ async function loadTradeLinkActivity(seq=routeSerial){
  try{
   const events=await db.rpc('tl03_native_activity',{p_limit:100});
   if(!Array.isArray(events)||events.length>100)
-   throw new ApiError('TradeLink application activity response is invalid.',409);
+   throw new ApiError('TradeLink application activity response is invalid.',502);
   if(!same()||run!==state.tradeLinkActivityRunId)return;
   state.tradeLinkActivity=events;
  }catch(err){
