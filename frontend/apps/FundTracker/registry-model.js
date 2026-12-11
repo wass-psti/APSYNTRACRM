@@ -74,13 +74,13 @@ export function frtReferenceActions(row,role,detailBusy=false){
  return {
   quick:[
    item('Discussion','message-square','frt-ui-dialog',{tone:'blue',section:'discussion',disabled:!hasId,ariaLabel:'Discussion for '+row.title}),
-   item('Upload attachments','upload','',{tone:'green',disabled:true,title:unavailable}),
+   item('Upload attachments','upload',knownCount?'frt-ui-dialog':'',{tone:'green',section:knownCount?'attachment-upload':undefined,disabled:!hasId||!knownCount,title:knownCount?'Upload supporting files':unavailable}),
    ...(knownCount&&row.attachmentCount>0?[item('View Attachments','paperclip','frt-ui-dialog',{tone:'blue',section:'attachments',disabled:!hasId,ariaLabel:'View '+row.attachmentCount+' attachments for '+row.title})]:[])
   ],
   menu:[
    item('View Details','eye','frt-finance-detail',{disabled:!hasId||detailBusy}),
    item('View Attachments','file-text',knownCount?'frt-ui-dialog':'',{section:knownCount?'attachments':undefined,disabled:!hasId||!knownCount,title:knownCount?'View registered attachments':'Attachment metadata unavailable'}),
-   item('Download All Attachments','download','',{tone:'green',disabled:true,title:unavailable}),
+   item('Download All Attachments','download',knownCount&&row.attachmentCount>0?'frt-ui-dialog':'',{tone:'green',section:knownCount&&row.attachmentCount>0?'attachment-download-all':undefined,disabled:!hasId||!knownCount||row.attachmentCount===0,title:'Download registered attachments as ZIP'}),
    item('Editable Disbursement Voucher','download','frt-voucher-open',{disabled:!hasId}),
    item('Repeat This Request','refresh-cw','frt-ui-dialog',{section:'repeat',disabled:!hasId||detailBusy,title:'Review a new request prefilled from this voucher'}),
    item('Edit Request','square-pen','frt-finance-detail',{disabled:!editable||detailBusy,title:'Open existing request correction controls'}),
