@@ -89,6 +89,12 @@ function normalizeSourceResult(source, sourceResult) {
   if (items.some((item) => item === null)) {
     return failedSource(source, "Source notification items are invalid.");
   }
+  const returnedUnread = items.filter((item) => item.isUnread).length;
+  const returnedActions = items.filter((item) => item.requiresAction).length;
+  if (sourceResult.unreadCount < returnedUnread ||
+      sourceResult.pendingCount < returnedActions) {
+    return failedSource(source, "Source counts do not cover returned unread or action-required items.");
+  }
 
   return {
     source,
