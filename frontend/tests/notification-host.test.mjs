@@ -72,6 +72,35 @@ test("loads and publishes the current signed user's unified snapshot", async () 
   host.dispose();
 });
 
+test("preserves a TimeTracker read failure for source-level reporting", async () => {
+  const target = makeTarget();
+  const auth = { isSignedIn: true, userId: USER };
+  const context = { user_id: USER, workspace_id: WORKSPACE };
+  let received = null;
+
+  const host = startNotificationHost({
+    auth,
+    api: {},
+    getContext: () => context,
+    getTimeTrackerModel: async () => {
+      throw new Error("TimeTracker read failed");
+    },
+    eventTarget: target,
+    createSources: () => ({
+      async loadAll(options) {
+        received = options;
+        return makeSnapshot(WORKSPACE);
+      },
+      async markRead() {},
+    }),
+  });
+
+  await host.refresh();
+  assert.equal(received.timeTrackerModel, null);
+  assert.match(received.timeTrackerError.message, /TimeTracker read failed/);
+  host.dispose();
+});
+
 test("marks unread items through their source adapter and refreshes persisted state", async () => {
   const target = makeTarget();
   const auth = { isSignedIn: true, userId: USER };
