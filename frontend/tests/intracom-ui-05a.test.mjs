@@ -123,7 +123,7 @@ test("06A.1 adds persistent follow/read state and an atomic notification outbox 
     nativePortal,
     /await mutate\("mark-read", \{\}, value\.thread\)/,
   );
-  assert.match(nativeRepository, /value\.personalState===undefined/);
+  assert.match(nativeRepository, /value\.personalState\s*===\s*undefined/);
   assert.match(nativePortal, /detail\.personalState\s*\?/);
   assert.match(host, /cp-intracom-06a2-20261210-notifications/);
   assert.equal(
@@ -413,7 +413,7 @@ test("06A.2 notification inbox is additive, idempotent and keeps the seven publi
   assert.match(nativePortal, /function loadMoreNotifications\(\)/);
   assert.match(nativePortal, /notificationHasMore/);
   assert.match(nativePortal, /refreshNotificationCount/);
-  assert.match(nativeRepository, /p_cursor:cursor/);
+  assert.match(nativeRepository, /p_cursor\s*:\s*cursor/);
   assert.match(notificationMigration, /notification_kind='unread'/);
   assert.match(notificationMigration, /nextCursor',next_cursor/);
 });
