@@ -86,7 +86,8 @@ const dialog=(title,description,body)=>'<dialog class="tt-lrm-dialog" aria-label
 const footer=label=>'<footer>'+btn('close','Cancel')+'<button type="submit" class="tt-lrm-button tt-lrm-primary">'+esc(label)+'</button></footer>';
 export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboard',modal=null,from='',to='',typeFilter='',range='',sortDesc=true}={}){
  const requests=data.requests||[],types=data.types||[],balances=data.balances||[],history=data.history||[],employees=data.employees||[],ledger=data.ledger||[];
- const eligible=data.can_review===true;
+ const eligible=data.role==='HR'&&data.can_review===true;
+ const canViewAllBalances=data.can_view_all_balances===true;
  const typeName=id=>types.find(t=>t.id===id)?.name||id;
  const employeeName=id=>employees.find(e=>e.id===id)?.name||(id===data.actor_id?data.profile?.name:requests.find(r=>r.employee_id===id)?.employee_name)||'—';
  const typeMark=id=>'<span class="tt-lrm-type"><span class="tt-lrm-dot tt-lrm-type-'+esc(id)+'"></span>'+esc(typeName(id))+'</span>';
@@ -115,7 +116,7 @@ export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboa
  const balanceTypes=types.filter(t=>t.deduction==='working_days');
  const balanceCell=(id,t)=>{const b=balances.find(x=>x.employee_id===id&&x.type_id===t.id);return b?'<span><strong>'+esc(b.remaining)+'</strong> / '+esc(b.allocated)+' left</span>'+bar(b.remaining,b.allocated,num(b.remaining)<=2?'low':t.id):'<span>0 / 0 left</span>'+bar(0,1,t.id);};
  const approvalRules='<details class="tt-lrm-rules"><summary>How leave approval works</summary><ul>'+
-  '<li><strong>Who decides:</strong> HR, System Admin and General Admin. Nobody can decide their own request. Every employee can view all leave requests; only these roles can approve, reject or adjust credits.</li>'+
+  '<li><strong>Who decides:</strong> HR. Nobody can decide their own request. Every employee can view all leave requests; only HR can approve, reject or adjust credits.</li>'+
   '<li><strong>Approve with Pay:</strong> paid leave. The working days are deducted from the employee\'s credits for that leave type, so enough credits are required. Not available for leave types whose paid policy is not configured.</li>'+
   '<li><strong>Approve without Pay:</strong> unpaid leave. No credits are deducted.</li>'+
   '<li><strong>Reject:</strong> final. Feedback is required, no credits are deducted, and the request cannot be reopened or approved later. The employee files a new request if needed.</li>'+
@@ -149,12 +150,12 @@ export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboa
    pagination(filtered.length,visible.length).replace('<div class="tt-lrm-table-footer">','<div class="tt-lrm-table-footer">'+btn('sort','Sort dates '+(sortDesc?'oldest first':'newest first')))+approvalRules+'</section>';
  }
  if(tab==='balances'){
-  const people=eligible?employees:[{id:data.actor_id,name:data.profile?.name}];
+  const people=canViewAllBalances?employees:[{id:data.actor_id,name:data.profile?.name}];
   const total=id=>sum(balances.filter(b=>b.employee_id===id),b=>b.remaining);
   const visible=people.filter(e=>!filter||String(e.name).toLowerCase().includes(filter.toLowerCase()));
   const yearStart=data.today.slice(0,4)+'-01-01',yearEnd=data.today.slice(0,4)+'-12-31';
   const low=people.filter(e=>balances.some(b=>b.employee_id===e.id&&num(b.remaining)<=2)).length;
-  body='<div class="tt-lrm-metrics">'+metric('Employees',people.length,eligible?'Active employees':'Your account')+metric('Days used this year',sum(ledger.filter(l=>l.kind==='deduction'&&l.created_at&&l.created_at.slice(0,10)>=yearStart&&l.created_at.slice(0,10)<=yearEnd),l=>l.used_delta),'Paid credit deductions')+metric('Average days left',people.length?Math.round(sum(people,e=>total(e.id))/people.length):0,'Per employee · current credits')+metric('Low balance',low,'2 days or fewer left',low>0)+'</div><section class="tt-lrm-panel tt-lrm-list"><div class="tt-lrm-toolbar">'+searchBox('Search employee')+'<span>Current balances</span></div>'+table(['Employee',...balanceTypes.map(t=>t.name),'Total left',...(eligible?['Actions']:[])],visible.slice(page*25,page*25+25).map(e=>row([avatar(e.name),...balanceTypes.map(t=>balanceCell(e.id,t)),'<strong>'+esc(days(total(e.id)))+'</strong>',...(eligible?[btn('adjust','Adjust','data-id="'+esc(e.id)+'"')]:[])])))+pagination(visible.length,visible.slice(page*25,page*25+25).length)+'</section>';
+  body='<div class="tt-lrm-metrics">'+metric('Employees',people.length,canViewAllBalances?'Active employees':'Your account')+metric('Days used this year',sum(ledger.filter(l=>l.kind==='deduction'&&l.created_at&&l.created_at.slice(0,10)>=yearStart&&l.created_at.slice(0,10)<=yearEnd),l=>l.used_delta),'Paid credit deductions')+metric('Average days left',people.length?Math.round(sum(people,e=>total(e.id))/people.length):0,'Per employee · current credits')+metric('Low balance',low,'2 days or fewer left',low>0)+'</div><section class="tt-lrm-panel tt-lrm-list"><div class="tt-lrm-toolbar">'+searchBox('Search employee')+'<span>Current balances</span></div>'+table(['Employee',...balanceTypes.map(t=>t.name),'Total left',...(eligible?['Actions']:[])],visible.slice(page*25,page*25+25).map(e=>row([avatar(e.name),...balanceTypes.map(t=>balanceCell(e.id,t)),'<strong>'+esc(days(total(e.id)))+'</strong>',...(eligible?[btn('adjust','Adjust','data-id="'+esc(e.id)+'"')]:[])])))+pagination(visible.length,visible.slice(page*25,page*25+25).length)+'</section>';
  }
  let popup='';
  if(modal?.kind==='file')popup=dialog('File Leave','Request time off for approval.','<form data-lrm-form="submit"><div class="tt-lrm-fields"><label>Employee'+(canFileForOthers(data)?'<select name="employee" required>'+option(data.actor_id,'Myself',true)+employees.filter(e=>e.id!==data.actor_id).map(e=>option(e.id,e.name)).join('')+'</select>':'<input value="Myself" readonly>')+'</label><label>Leave type<select name="type" required><option value="">Select leave type</option>'+types.map(t=>option(t.id,t.name)).join('')+'</select></label><div class="tt-lrm-date-pair"><label>From<input type="date" name="start" required></label><label>To<input type="date" name="end" required></label></div><div class="tt-lrm-duration"><strong>Duration</strong><span data-lrm-duration aria-live="polite">Select dates</span></div><label>Reason<textarea name="reason" maxlength="2000" required></textarea></label><p data-lrm-projection>Pending requests do not deduct credits.</p></div>'+footer('File Leave')+'</form>');
@@ -205,10 +206,10 @@ export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboa
   '<footer>'+btn('close','Cancel')+btn('decide','Reject request','data-id="'+esc(selected.id)+'" data-status="Rejected"',true)+'</footer>');
  if(modal?.kind==='adjust'&&eligible&&employees.some(e=>e.id===modal.id))popup=dialog('Adjust leave balance',employeeName(modal.id),'<form data-lrm-form="adjust"><div class="tt-lrm-fields"><input type="hidden" name="employee" value="'+esc(modal.id)+'"><label>Leave type<select name="type" required>'+balanceTypes.map(t=>option(t.id,t.name)).join('')+'</select></label><label>Credit change (+ allocation / − correction)<input type="number" name="delta" step="0.01" required></label><label>Adjustment reason<textarea name="note" maxlength="2000" required></textarea></label>'+table(['Type','Transaction','Allocated change','Used change','Date','Note'],ledger.filter(l=>l.employee_id===modal.id).map(l=>row([typeName(l.type_id),l.kind,l.allocated_delta,l.used_delta,dateTime(l.created_at),l.note].map(esc))))+'</div>'+footer('Save credit change')+'</form>');
  if(modal?.kind==='notifications')popup=dialog('Notifications','Leave updates','<div class="tt-lrm-fields">'+((data.notifications||[]).map(n=>'<p>'+esc(n.message)+' · '+esc(dateTime(n.created_at))+' '+(n.read_at?'Read':btn('read','Mark as read','data-id="'+esc(n.id)+'"'))+'</p>').join('')||'<p>No notifications.</p>')+'</div>');
- const descriptions={dashboard:eligible?'Team leave at a glance.':'Your leave at a glance.',requests:'Review, decide and track leave requests.',balances:eligible?'See how many leave days each employee has left.':'See your remaining leave days.'};
+ const descriptions={dashboard:eligible?'Team leave at a glance.':'Your leave at a glance.',requests:'Review, decide and track leave requests.',balances:canViewAllBalances?'See how many leave days each employee has left.':'See your remaining leave days.'};
  return '<div class="tt-lrm"><header class="tt-lrm-header"><div><h2>Leave Manager</h2><p>'+esc(descriptions[tab]||descriptions.dashboard)+'</p></div><div class="tt-lrm-actions">'+(tab==='requests'?btn('export','↓ Export'):'')+((data.notifications||[]).some(n=>!n.read_at)?btn('notifications','Notifications'):'')+btn('file','+ File Leave','',true)+'</div></header><nav class="tt-lrm-tabs" aria-label="Leave Manager sections">'+[['dashboard','Dashboard'],['requests','Requests'+(pending.length?' '+pending.length:'')],['balances','Balances']].map(([id,label])=>btn('tab',label,'data-tab="'+id+'" aria-pressed="'+(tab===id)+'"')).join('')+'</nav><p data-lrm-feedback role="status" aria-live="polite"></p>'+body+popup+'</div>';
 }
-export const canFileForOthers=data=>data?.role==='System Admin'&&data?.can_review===true;
+export const canFileForOthers=data=>data?.role==='HR'&&data?.can_review===true;
 const mounts=new WeakMap();
 export async function mountLeaveManager(host,{api,scope,isCurrent}){
  if(!host)return;
@@ -292,7 +293,7 @@ export async function mountLeaveManager(host,{api,scope,isCurrent}){
   if(action==='decide'){
    const decision=b.dataset.status;
    const request=data.requests.find(r=>r.id===b.dataset.id);
-   if(!request||request.status!=='Pending'||(decision==='Cancelled'?request.employee_id!==data.actor_id:!data.can_review||request.employee_id===data.actor_id))return;
+   if(!request||request.status!=='Pending'||(decision==='Cancelled'?request.employee_id!==data.actor_id:!(data.role==='HR'&&data.can_review===true)||request.employee_id===data.actor_id))return;
    const note=host.querySelector('dialog [data-lrm-note]')?.value?.trim()||'';
    if(decision==='Rejected'&&!note){feedback('Rejection feedback is required.');host.querySelector('dialog [data-lrm-note]')?.focus?.();return;}
    if(decision==='Cancelled'&&!window.confirm('Cancel this pending leave request?'))return;
@@ -329,10 +330,10 @@ export async function mountLeaveManager(host,{api,scope,isCurrent}){
    const duration=leaveDuration(values.start,values.end);
    if(!duration?.workingDays||!values.reason.trim()||(data.types.find(t=>t.id===values.type)?.single_day&&values.start!==values.end)){feedback('Valid working dates and a reason are required.');return;}
    const target=values.employee||data.actor_id;
-   if(target!==data.actor_id&&(!canFileForOthers(data)||!data.employees.some(e=>e.id===target))){feedback('Only System Admin may file for an eligible employee.');return;}
+   if(target!==data.actor_id&&(!canFileForOthers(data)||!data.employees.some(e=>e.id===target))){feedback('Only HR may file for an eligible employee.');return;}
    const args={p_id:id,p_type:values.type,p_start:values.start,p_end:values.end,p_reason:values.reason};
    void run(()=>target===data.actor_id?rpc('submit',args):rpc('submit_for',{...args,p_employee:target}),'Leave request submitted.',()=>keys.delete(payload));
-  }else if(kind==='adjust'&&data.can_review){
+  }else if(kind==='adjust'&&data.role==='HR'&&data.can_review===true){
    if(!Number(values.delta)||!values.note.trim()||!window.confirm('Confirm this leave credit adjustment?'))return;
    void run(()=>rpc('adjust',{p_operation:id,p_employee:values.employee,p_type:values.type,p_delta:Number(values.delta),p_note:values.note}),'Credit adjustment saved.',()=>keys.delete(payload));
   }

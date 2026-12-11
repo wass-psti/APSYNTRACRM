@@ -28,13 +28,32 @@ test('employee requests expose cancellation but not reviewer controls, and escap
  assert.match(html,/&lt;script&gt;/);
 });
 test('reviewers can decide other requests, never their own',()=>{
- const html=renderLeaveManager({...snapshot,can_review:true},{tab:'requests'});
+ const html=renderLeaveManager({...snapshot,role:'HR',can_review:true},{tab:'requests'});
  assert.equal((html.match(/data-lrm-action="approve"/g)||[]).length,1);
- const modal=renderLeaveManager({...snapshot,can_review:true},{tab:'requests',modal:{kind:'approve',id:'b'}});
+ const modal=renderLeaveManager({...snapshot,role:'HR',can_review:true},{tab:'requests',modal:{kind:'approve',id:'b'}});
  assert.match(modal,/Approve with Pay/);
  assert.match(modal,/Approve without Pay/);
  assert.match(html,/Reject/);
  assert.match(html,/Cancel/);
+});
+test('System Admin retains read-only visibility of all leave balances',()=>{
+ const admin={
+  ...snapshot,role:'System Admin',can_review:false,can_view_all_balances:true,
+  balances:[
+   ...snapshot.balances,
+   {employee_id:'other',type_id:'vacation',allocated:12,used:3,remaining:9}
+  ],
+  ledger:[{employee_id:'other',kind:'deduction',used_delta:1,created_at:'2026-01-01T00:00:00Z'}]
+ };
+ const html=renderLeaveManager(admin,{tab:'balances'});
+ assert.match(html,/Other/);
+ assert.match(html,/Employees/);
+ assert.doesNotMatch(html,/data-lrm-action="adjust"/);
+});
+test('HR retains full leave balance administration',()=>{
+ const hr={...snapshot,role:'HR',can_review:true,can_view_all_balances:true};
+ const html=renderLeaveManager(hr,{tab:'balances'});
+ assert.match(html,/data-lrm-action="adjust"/);
 });
 test('pending work days remain separate from used credits',()=>{
  const html=renderLeaveManager(snapshot,{tab:'balances',modal:{kind:'file'}});
@@ -44,41 +63,48 @@ test('pending work days remain separate from used credits',()=>{
 });
 
 test('reference navigation contains three tabs (History merged into Requests) and file modal is shared',()=>{
- const html=renderLeaveManager({...snapshot,can_review:true},{modal:{kind:'file'}});
+ const html=renderLeaveManager({...snapshot,role:'HR',can_review:true},{modal:{kind:'file'}});
  assert.equal((html.match(/data-lrm-action="tab"/g)||[]).length,3);
  assert.doesNotMatch(html,/data-tab="history"/);
  assert.match(html,/Leave Manager/);
  assert.match(html,/<dialog/);
- assert.match(html,/value="Myself" readonly/);
+ assert.match(html,/select name="employee"/);
  assert.doesNotMatch(html,/My Profile|User Guide/);
 });
 test('pending records do not inflate approved leave statistics',()=>{
- const html=renderLeaveManager({...snapshot,can_review:true});
+ const html=renderLeaveManager({...snapshot,role:'HR',can_review:true});
  assert.match(html,/Approved this month<\/span><strong>0 days/);
  assert.match(html,/Team availability<\/span><strong>100%/);
 });
 
-test('only System Admin gets the employee selector; HR and other roles self-file',()=>{
- for(const role of ['HR','Employee','Supervisor','IT Administrator']){
-  const data={...snapshot,role,can_review:role==='HR'};
+test('only HR gets the employee selector; System Admin and other roles self-file',()=>{
+ for(const role of ['System Admin','Employee','Supervisor','IT Administrator']){
+  const data={...snapshot,role,can_review:false};
   assert.equal(canFileForOthers(data),false);
   assert.match(renderLeaveManager(data,{modal:{kind:'file'}}),/value="Myself" readonly/);
   assert.doesNotMatch(renderLeaveManager(data,{modal:{kind:'file'}}),/select name="employee"/);
  }
- const admin={...snapshot,role:'System Admin',can_review:true};
- assert.equal(canFileForOthers(admin),true);
- const html=renderLeaveManager(admin,{modal:{kind:'file'}});
+ const hr={...snapshot,role:'HR',can_review:true};
+ assert.equal(canFileForOthers(hr),true);
+ const html=renderLeaveManager(hr,{modal:{kind:'file'}});
  assert.match(html,/select name="employee"/);
  assert.match(html,/<option value="employee" selected>Myself<\/option>/);
  assert.match(html,/<option value="other">Other<\/option>/);
- assert.equal(canFileForOthers({...admin,can_review:false}),false);
+ assert.equal(canFileForOthers({...hr,can_review:false}),false);
+});
+test('System Admin cannot review or file for others even if a stale reviewer flag is true',()=>{
+ const data={...snapshot,role:'System Admin',can_review:true};
+ assert.equal(canFileForOthers(data),false);
+ const html=renderLeaveManager(data,{tab:'requests'});
+ assert.doesNotMatch(html,/data-lrm-action="approve"/);
+ assert.doesNotMatch(html,/data-lrm-action="reject"/);
 });
 
 test('same mounted scope retains content, filters and open filing modal during background reads',async t=>{
  let now=100000,reads=0,writes=0,connected=true,current=true;
  t.mock.method(Date,'now',()=>now);
  const listeners={},scope={userId:'employee',workspaceId:'workspace'};
- let receipt={...snapshot,contract:'tt-lrm-1',workspace_id:'workspace',role:'System Admin',can_review:true};
+ let receipt={...snapshot,contract:'tt-lrm-1',workspace_id:'workspace',role:'HR',can_review:true};
  const doc={activeElement:null,hidden:false};
  let markup='';
  const host={
