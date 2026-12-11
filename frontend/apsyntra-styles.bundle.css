@@ -20132,7 +20132,7 @@ html[data-aps-monday-theme="dark"] #app .ft3-approval-unavailable-icon{border-co
  .aps-tradelink-app .tl-reference-totals .tl-draft-finance-results dd{
   justify-content:flex-start;text-align:left;
  }
- .aps-tradelink-app .tl-reference-totals .tl-ref-total-discount-fields{
+ .aps-tradelink-app .tl-reference-totals .tl-draft-finance-results dd.tl-ref-total-discount-fields{
   grid-template-columns:minmax(0,1fr) minmax(112px,136px);
  }
  .aps-tradelink-app .tl-reference-totals .tl-ref-total-discount-fields output{
@@ -20147,7 +20147,7 @@ html[data-aps-monday-theme="dark"] #app .ft3-approval-unavailable-icon{border-co
  }
 }
 @media(max-width:360px){
- .aps-tradelink-app .tl-reference-totals .tl-ref-total-discount-fields{
+ .aps-tradelink-app .tl-reference-totals .tl-draft-finance-results dd.tl-ref-total-discount-fields{
   grid-template-columns:minmax(0,1fr);
  }
  .aps-tradelink-app .tl-reference-totals .tl-ref-total-discount-fields output{
