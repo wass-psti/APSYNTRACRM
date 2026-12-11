@@ -18426,6 +18426,35 @@ body:has(#app .frt-reference-detail)>.modal-backdrop{z-index:1301}
 .modal-backdrop [data-frt-accounting-save]:disabled,.modal-backdrop [data-frt-voucher-preview]:disabled,.modal-backdrop [data-frt-voucher-download]:disabled,.modal-backdrop [data-frt-voucher-print]:disabled,.modal-backdrop [data-frt-voucher-reprint]:disabled{opacity:.48;cursor:not-allowed}
 @media(max-width:650px){.modal-backdrop .frt-accounting-template-tools{grid-template-columns:1fr}.modal-backdrop .frt-accounting-editor-heading{flex-direction:column}.modal-backdrop .frt-accounting-state{max-width:100%}}
 
+/* CP-FRT-UI-03B.1 — voucher workspace; document preview retains its paper surface. */
+.frt-collab-panel:has([data-frt-voucher-document]){width:min(1160px,calc(100vw - 28px));max-width:1160px;max-height:calc(100dvh - 28px);overflow-x:hidden}
+.modal-backdrop .frt-voucher-document{--fv-bg:var(--crm-native-elevated,#fff);--fv-fg:var(--crm-native-text,#172033);--fv-muted:var(--crm-native-muted,#526174);--fv-line:var(--crm-native-border,#dce3ec);--fv-surface:var(--crm-native-surface,#f5f7fa);gap:16px;color:var(--fv-fg)}
+.modal-backdrop .frt-voucher-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
+.modal-backdrop .frt-voucher-overview>div{min-width:0;padding:14px;border:1px solid var(--fv-line);border-radius:10px;background:var(--fv-bg);display:grid;gap:6px}
+.modal-backdrop .frt-voucher-overview span{font-size:12px;color:var(--fv-muted)}
+.modal-backdrop .frt-voucher-overview strong{font-size:17px;font-weight:650;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;color:var(--fv-fg)}
+.modal-backdrop .frt-voucher-navigation{display:flex;flex-wrap:wrap;gap:8px}
+.modal-backdrop .frt-voucher-toolbar button,.modal-backdrop .frt-voucher-navigation button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;max-width:100%;white-space:normal}
+.modal-backdrop .frt-voucher-navigation button{background:var(--fv-bg);border:1px solid var(--fv-line);color:var(--fv-fg)}
+.modal-backdrop .frt-voucher-document .frt-voucher-status{padding:11px 13px;border:1px solid var(--fv-line);border-radius:8px;background:var(--fv-surface);color:var(--fv-muted);font-size:12px;line-height:1.5}
+.modal-backdrop .frt-voucher-document .frt-accounting-editor{min-width:0;background:var(--fv-bg);border-color:var(--fv-line);padding:16px}
+.modal-backdrop .frt-voucher-document .frt-accounting-editor-heading h3{font-size:16px;color:var(--fv-fg)}
+.modal-backdrop .frt-voucher-document :is(.frt-accounting-editor-heading p,.frt-accounting-status,.frt-accounting-template-tools label,.frt-accounting-editor-footer>div){font-size:12px;color:var(--fv-muted)}
+.modal-backdrop .frt-voucher-document .frt-accounting-editor-footer strong{color:var(--fv-fg)}
+.modal-backdrop .frt-voucher-document .frt-accounting-table-wrap{min-width:0;background:var(--fv-bg);border-color:var(--fv-line)}
+.modal-backdrop .frt-voucher-document .frt-accounting-table{font-size:12px}
+.modal-backdrop .frt-voucher-document .frt-accounting-table input,.modal-backdrop .frt-voucher-document .frt-accounting-template-tools :is(input,select){box-sizing:border-box;min-height:36px;background:var(--fv-bg);color:var(--fv-fg);border-color:var(--fv-line);font-size:12px}
+.modal-backdrop .frt-voucher-document .frt-accounting-table tfoot th{background:var(--fv-surface);color:var(--fv-fg)}
+.modal-backdrop .frt-voucher-paper .frt-voucher-brand{display:flex;align-items:flex-start;gap:14px;min-width:0}
+.modal-backdrop .frt-voucher-paper .frt-voucher-brand>div{min-width:0}
+.modal-backdrop .frt-voucher-paper .frt-voucher-brand .frt-voucher-logo{float:none;flex:none;margin:0;width:60px;height:60px}
+.modal-backdrop .frt-voucher-table-scroll{min-width:0;max-width:100%;overflow-x:auto;border-radius:6px}
+.modal-backdrop .frt-voucher-table-scroll:focus-visible{outline:2px solid #3479ed;outline-offset:2px}
+.modal-backdrop .frt-voucher-paper .frt-voucher-items:not(.frt-voucher-accounting){min-width:400px}
+.modal-backdrop .frt-voucher-paper .frt-voucher-section h3{font-size:14px;letter-spacing:0}
+@media(max-width:760px){.modal-backdrop .frt-voucher-document .frt-voucher-toolbar button,.modal-backdrop .frt-voucher-document .frt-voucher-navigation button{flex:1 1 130px}.modal-backdrop .frt-voucher-document .frt-accounting-editor{padding:12px}.modal-backdrop .frt-voucher-overview{grid-template-columns:minmax(0,1fr)}}
+@media print{.modal-backdrop .frt-voucher-overview,.modal-backdrop .frt-voucher-navigation{display:none!important}.modal-backdrop .frt-voucher-table-scroll{overflow:visible}}
+
 /* frontend/fund-tracker-application.css */
 /* Fund Tracker native shell. Existing FRT domain panels retain their established styles. */
 #app .aps-board-shell .frt-native {

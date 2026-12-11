@@ -1,4 +1,4 @@
-const HOST_VERSION='cp-frt-ui-03a-20261211';
+const HOST_VERSION='cp-frt-ui-03b-20261211';
 const HOST_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-react-host.js?v='+HOST_VERSION,import.meta.url).href;
 const STYLES_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-react-host.css?v='+HOST_VERSION,import.meta.url).href;
 
@@ -89,6 +89,20 @@ export async function mountFundTrackerWizardProgress(container,props){
   return mounted;
  }catch{
   mounted?.dispose();container.innerHTML=fallback;return null;
+ }
+}
+
+export async function mountFundTrackerVoucherNavigation(container){
+ if(!container?.isConnected)return null;
+ let mounted;
+ try{
+  const host=await loadFundTrackerHost();
+  if(!container.isConnected)return null;
+  mounted=host.mountFundTrackerVoucherNavigation(container);
+  if(!container.querySelector('[data-frt-voucher-react]'))throw Error('Voucher navigation unavailable');
+  return mounted;
+ }catch{
+  mounted?.dispose();container.replaceChildren();return null;
  }
 }
 
