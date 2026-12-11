@@ -51,6 +51,7 @@ function failedSource(source, error) {
     unreadCount: 0,
     pendingCount: 0,
     itemCount: 0,
+    countsPartial: false,
     error: String(error || "Source unavailable."),
     reason: "",
   };
@@ -75,13 +76,15 @@ function normalizeSourceResult(source, sourceResult) {
       unreadCount: 0,
       pendingCount: 0,
       itemCount: 0,
+      countsPartial: false,
       error: "",
       reason: String(sourceResult.reason || "Not available in this workspace."),
     };
   }
 
   if (!validCount(sourceResult.unreadCount) ||
-      !validCount(sourceResult.pendingCount)) {
+      !validCount(sourceResult.pendingCount) ||
+      (sourceResult.countsPartial !== undefined && typeof sourceResult.countsPartial !== "boolean")) {
     return failedSource(source, "Source counts are invalid.");
   }
 
@@ -103,6 +106,7 @@ function normalizeSourceResult(source, sourceResult) {
     unreadCount: sourceResult.unreadCount,
     pendingCount: sourceResult.pendingCount,
     itemCount: items.length,
+    countsPartial: sourceResult.countsPartial === true,
     error: "",
     reason: "",
   };
@@ -159,6 +163,7 @@ export function aggregateNotificationSources(snapshot) {
       unreadCount: normalized.unreadCount,
       pendingCount: normalized.pendingCount,
       itemCount: normalized.itemCount,
+      countsPartial: normalized.countsPartial,
       error: normalized.error,
       reason: normalized.reason,
     });
@@ -231,6 +236,7 @@ export function notificationSourceCounts(snapshot) {
     unreadCount: source.unreadCount,
     pendingCount: source.pendingCount,
     itemCount: source.itemCount,
+    countsPartial: source.countsPartial,
     error: source.error,
     reason: source.reason,
   }));
