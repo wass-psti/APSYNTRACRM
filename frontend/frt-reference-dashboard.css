@@ -1120,3 +1120,32 @@ body:has(#app .frt-reference-detail)>.modal-backdrop{z-index:1301}
  .frt-detail-grid .frt-reference-card-head,.frt-detail-grid .frt-reference-card-body,.frt-detail-grid :is(.frt-reference-activity,.frt-reference-comments) {padding:12px}
  #app .frt-reference-detail .frt-reference-detail-footer {padding:10px 14px}
 }
+
+/* CP-FRT-UI-03B.2 — receipt and approval review presentation. */
+.modal-backdrop .modal:has(.frt-liquidation-workspace){width:min(880px,calc(100vw - 28px));max-width:880px;max-height:calc(100dvh - 28px);overflow:auto}
+.modal-backdrop .modal:has(.frt-action-review){width:min(640px,calc(100vw - 28px));max-width:640px}
+.modal-backdrop :is(.frt-liquidation-workspace,.frt-action-review){--fw-bg:var(--crm-native-elevated,#fff);--fw-fg:var(--crm-native-text,#172033);--fw-muted:var(--crm-native-muted,#526174);--fw-line:var(--crm-native-border,#dce3ec);--fw-surface:var(--crm-native-surface,#f5f7fa);display:grid;gap:14px;min-width:0;color:var(--fw-fg)}
+.modal-backdrop .frt-liquidation-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
+.modal-backdrop .frt-liquidation-summary>div,.modal-backdrop .frt-action-review-card{display:grid;gap:6px;min-width:0;padding:14px;border:1px solid var(--fw-line);border-radius:10px;background:var(--fw-bg)}
+.modal-backdrop .frt-liquidation-summary span,.modal-backdrop .frt-action-review-card span{font-size:12px;color:var(--fw-muted)}
+.modal-backdrop .frt-liquidation-summary strong{font-size:17px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.modal-backdrop .frt-liquidation-draft{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 14px;border:1px solid var(--fw-line);border-radius:9px;background:var(--fw-surface);font-size:13px}
+.modal-backdrop .frt-liquidation-draft strong{font-size:16px;font-variant-numeric:tabular-nums}
+.modal-backdrop .frt-liquidation-workspace [data-frt-receipt-list]{display:grid;gap:12px;min-width:0}
+.modal-backdrop .frt-liquidation-workspace .frt-receipt-row{min-width:0;margin:0;padding:14px;border:1px solid var(--fw-line);border-radius:10px;background:var(--fw-bg)}
+.modal-backdrop .frt-liquidation-workspace .frt-receipt-row legend{padding:0 6px;font-size:14px;font-weight:650;color:var(--fw-fg)}
+.modal-backdrop .frt-liquidation-receipt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.modal-backdrop .frt-liquidation-receipt-grid label:first-child{grid-column:1/-1}
+.modal-backdrop .frt-liquidation-workspace .field{min-width:0;margin:0;color:var(--fw-fg);font-size:13px}
+.modal-backdrop .frt-liquidation-workspace :is(input,textarea),.modal-backdrop .frt-action-review :is(input,textarea){box-sizing:border-box;width:100%;min-width:0;min-height:40px;background:var(--fw-bg);color:var(--fw-fg);border:1px solid var(--fw-line);border-radius:8px;padding:9px 11px;font-size:14px}
+.modal-backdrop .frt-liquidation-workspace [data-frt-receipt=amount]{text-align:right;font-variant-numeric:tabular-nums}
+.modal-backdrop .frt-liquidation-workspace :is([data-frt-receipt-add],[data-frt-receipt-remove]){display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px}
+.modal-backdrop .frt-liquidation-workspace [data-frt-receipt-remove]{margin-top:12px}
+.modal-backdrop .frt-action-review-heading{display:flex;align-items:flex-start;gap:12px;min-width:0}
+.modal-backdrop .frt-action-review-heading>i{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:9px;background:var(--fw-surface);color:var(--fw-fg)}
+.modal-backdrop .frt-action-review-heading h3{font-size:17px;margin:0 0 4px;color:var(--fw-fg)}
+.modal-backdrop .frt-action-review-heading p{font-size:13px;color:var(--fw-muted);margin:0;line-height:1.5}
+.modal-backdrop .frt-action-review-card strong{font-size:14px;overflow-wrap:anywhere}
+.modal-backdrop .frt-action-review-fields:empty{display:none}
+.modal-backdrop :is(.frt-action-review,.frt-liquidation-workspace) .note{margin:0;padding:12px 14px;background:var(--fw-surface);border:1px solid var(--fw-line);border-radius:8px;color:var(--fw-muted);line-height:1.5}
+@media(max-width:600px){.modal-backdrop .frt-liquidation-receipt-grid{grid-template-columns:minmax(0,1fr)}.modal-backdrop .frt-liquidation-receipt-grid label:first-child{grid-column:auto}.modal-backdrop .frt-liquidation-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.modal-backdrop .frt-liquidation-summary>div{padding:10px}.modal-backdrop .frt-liquidation-summary strong{font-size:14px}}

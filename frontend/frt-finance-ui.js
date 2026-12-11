@@ -595,3 +595,12 @@ export function renderFRTFinanceReadOnly({
 
  return html+'</section>';
 }
+
+/** Presentation-only review; payloadMarkup comes from the existing escaped native field renderer. */
+export function renderFRTActionReview({label,title,voucher,status,payloadMarkup=''}){
+ const field=(name,value)=>'<div class="frt-action-review-card"><span>'+escape(name)+'</span><strong>'+escape(value||'—')+'</strong></div>';
+ return '<div class="frt-action-review"><div class="frt-action-review-heading"><i aria-hidden="true">'+frtReferenceIcon('clipboard-list')+'</i><div><h3>'+escape(label)+'</h3><p>Review the selected request before confirming.</p></div></div>'+
+  field('Fund request',title)+field('Voucher',voucher)+field('Current request status',friendlyStatus(status))+
+  '<div class="frt-action-review-fields">'+payloadMarkup+'</div>'+
+  '<p class="note">This changes a financial request, and cannot be treated as a cosmetic board status.</p></div>';
+}

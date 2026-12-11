@@ -18265,6 +18265,35 @@ body:has(#app .frt-reference-detail)>.modal-backdrop{z-index:1301}
  #app .frt-reference-detail .frt-reference-detail-footer {padding:10px 14px}
 }
 
+/* CP-FRT-UI-03B.2 — receipt and approval review presentation. */
+.modal-backdrop .modal:has(.frt-liquidation-workspace){width:min(880px,calc(100vw - 28px));max-width:880px;max-height:calc(100dvh - 28px);overflow:auto}
+.modal-backdrop .modal:has(.frt-action-review){width:min(640px,calc(100vw - 28px));max-width:640px}
+.modal-backdrop :is(.frt-liquidation-workspace,.frt-action-review){--fw-bg:var(--crm-native-elevated,#fff);--fw-fg:var(--crm-native-text,#172033);--fw-muted:var(--crm-native-muted,#526174);--fw-line:var(--crm-native-border,#dce3ec);--fw-surface:var(--crm-native-surface,#f5f7fa);display:grid;gap:14px;min-width:0;color:var(--fw-fg)}
+.modal-backdrop .frt-liquidation-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
+.modal-backdrop .frt-liquidation-summary>div,.modal-backdrop .frt-action-review-card{display:grid;gap:6px;min-width:0;padding:14px;border:1px solid var(--fw-line);border-radius:10px;background:var(--fw-bg)}
+.modal-backdrop .frt-liquidation-summary span,.modal-backdrop .frt-action-review-card span{font-size:12px;color:var(--fw-muted)}
+.modal-backdrop .frt-liquidation-summary strong{font-size:17px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.modal-backdrop .frt-liquidation-draft{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 14px;border:1px solid var(--fw-line);border-radius:9px;background:var(--fw-surface);font-size:13px}
+.modal-backdrop .frt-liquidation-draft strong{font-size:16px;font-variant-numeric:tabular-nums}
+.modal-backdrop .frt-liquidation-workspace [data-frt-receipt-list]{display:grid;gap:12px;min-width:0}
+.modal-backdrop .frt-liquidation-workspace .frt-receipt-row{min-width:0;margin:0;padding:14px;border:1px solid var(--fw-line);border-radius:10px;background:var(--fw-bg)}
+.modal-backdrop .frt-liquidation-workspace .frt-receipt-row legend{padding:0 6px;font-size:14px;font-weight:650;color:var(--fw-fg)}
+.modal-backdrop .frt-liquidation-receipt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.modal-backdrop .frt-liquidation-receipt-grid label:first-child{grid-column:1/-1}
+.modal-backdrop .frt-liquidation-workspace .field{min-width:0;margin:0;color:var(--fw-fg);font-size:13px}
+.modal-backdrop .frt-liquidation-workspace :is(input,textarea),.modal-backdrop .frt-action-review :is(input,textarea){box-sizing:border-box;width:100%;min-width:0;min-height:40px;background:var(--fw-bg);color:var(--fw-fg);border:1px solid var(--fw-line);border-radius:8px;padding:9px 11px;font-size:14px}
+.modal-backdrop .frt-liquidation-workspace [data-frt-receipt=amount]{text-align:right;font-variant-numeric:tabular-nums}
+.modal-backdrop .frt-liquidation-workspace :is([data-frt-receipt-add],[data-frt-receipt-remove]){display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px}
+.modal-backdrop .frt-liquidation-workspace [data-frt-receipt-remove]{margin-top:12px}
+.modal-backdrop .frt-action-review-heading{display:flex;align-items:flex-start;gap:12px;min-width:0}
+.modal-backdrop .frt-action-review-heading>i{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:9px;background:var(--fw-surface);color:var(--fw-fg)}
+.modal-backdrop .frt-action-review-heading h3{font-size:17px;margin:0 0 4px;color:var(--fw-fg)}
+.modal-backdrop .frt-action-review-heading p{font-size:13px;color:var(--fw-muted);margin:0;line-height:1.5}
+.modal-backdrop .frt-action-review-card strong{font-size:14px;overflow-wrap:anywhere}
+.modal-backdrop .frt-action-review-fields:empty{display:none}
+.modal-backdrop :is(.frt-action-review,.frt-liquidation-workspace) .note{margin:0;padding:12px 14px;background:var(--fw-surface);border:1px solid var(--fw-line);border-radius:8px;color:var(--fw-muted);line-height:1.5}
+@media(max-width:600px){.modal-backdrop .frt-liquidation-receipt-grid{grid-template-columns:minmax(0,1fr)}.modal-backdrop .frt-liquidation-receipt-grid label:first-child{grid-column:auto}.modal-backdrop .frt-liquidation-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.modal-backdrop .frt-liquidation-summary>div{padding:10px}.modal-backdrop .frt-liquidation-summary strong{font-size:14px}}
+
 /* frontend/frt-collaboration.css */
 /* Fund Release Tracker discussion, activity and notification panels. */
 .frt-collab-panel{width:min(920px,calc(100vw - 28px));max-width:920px;max-height:min(86vh,900px);overflow:auto}
@@ -18396,6 +18425,35 @@ body:has(#app .frt-reference-detail)>.modal-backdrop{z-index:1301}
 .modal-backdrop .frt-voucher-accounting td:nth-last-child(-n+2),.modal-backdrop .frt-voucher-accounting tfoot th:nth-last-child(-n+2){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .modal-backdrop [data-frt-accounting-save]:disabled,.modal-backdrop [data-frt-voucher-preview]:disabled,.modal-backdrop [data-frt-voucher-download]:disabled,.modal-backdrop [data-frt-voucher-print]:disabled,.modal-backdrop [data-frt-voucher-reprint]:disabled{opacity:.48;cursor:not-allowed}
 @media(max-width:650px){.modal-backdrop .frt-accounting-template-tools{grid-template-columns:1fr}.modal-backdrop .frt-accounting-editor-heading{flex-direction:column}.modal-backdrop .frt-accounting-state{max-width:100%}}
+
+/* CP-FRT-UI-03B.1 — voucher workspace; document preview retains its paper surface. */
+.frt-collab-panel:has([data-frt-voucher-document]){width:min(1160px,calc(100vw - 28px));max-width:1160px;max-height:calc(100dvh - 28px);overflow-x:hidden}
+.modal-backdrop .frt-voucher-document{--fv-bg:var(--crm-native-elevated,#fff);--fv-fg:var(--crm-native-text,#172033);--fv-muted:var(--crm-native-muted,#526174);--fv-line:var(--crm-native-border,#dce3ec);--fv-surface:var(--crm-native-surface,#f5f7fa);gap:16px;color:var(--fv-fg)}
+.modal-backdrop .frt-voucher-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
+.modal-backdrop .frt-voucher-overview>div{min-width:0;padding:14px;border:1px solid var(--fv-line);border-radius:10px;background:var(--fv-bg);display:grid;gap:6px}
+.modal-backdrop .frt-voucher-overview span{font-size:12px;color:var(--fv-muted)}
+.modal-backdrop .frt-voucher-overview strong{font-size:17px;font-weight:650;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;color:var(--fv-fg)}
+.modal-backdrop .frt-voucher-navigation{display:flex;flex-wrap:wrap;gap:8px}
+.modal-backdrop .frt-voucher-toolbar button,.modal-backdrop .frt-voucher-navigation button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;max-width:100%;white-space:normal}
+.modal-backdrop .frt-voucher-navigation button{background:var(--fv-bg);border:1px solid var(--fv-line);color:var(--fv-fg)}
+.modal-backdrop .frt-voucher-document .frt-voucher-status{padding:11px 13px;border:1px solid var(--fv-line);border-radius:8px;background:var(--fv-surface);color:var(--fv-muted);font-size:12px;line-height:1.5}
+.modal-backdrop .frt-voucher-document .frt-accounting-editor{min-width:0;background:var(--fv-bg);border-color:var(--fv-line);padding:16px}
+.modal-backdrop .frt-voucher-document .frt-accounting-editor-heading h3{font-size:16px;color:var(--fv-fg)}
+.modal-backdrop .frt-voucher-document :is(.frt-accounting-editor-heading p,.frt-accounting-status,.frt-accounting-template-tools label,.frt-accounting-editor-footer>div){font-size:12px;color:var(--fv-muted)}
+.modal-backdrop .frt-voucher-document .frt-accounting-editor-footer strong{color:var(--fv-fg)}
+.modal-backdrop .frt-voucher-document .frt-accounting-table-wrap{min-width:0;background:var(--fv-bg);border-color:var(--fv-line)}
+.modal-backdrop .frt-voucher-document .frt-accounting-table{font-size:12px}
+.modal-backdrop .frt-voucher-document .frt-accounting-table input,.modal-backdrop .frt-voucher-document .frt-accounting-template-tools :is(input,select){box-sizing:border-box;min-height:36px;background:var(--fv-bg);color:var(--fv-fg);border-color:var(--fv-line);font-size:12px}
+.modal-backdrop .frt-voucher-document .frt-accounting-table tfoot th{background:var(--fv-surface);color:var(--fv-fg)}
+.modal-backdrop .frt-voucher-paper .frt-voucher-brand{display:flex;align-items:flex-start;gap:14px;min-width:0}
+.modal-backdrop .frt-voucher-paper .frt-voucher-brand>div{min-width:0}
+.modal-backdrop .frt-voucher-paper .frt-voucher-brand .frt-voucher-logo{float:none;flex:none;margin:0;width:60px;height:60px}
+.modal-backdrop .frt-voucher-table-scroll{min-width:0;max-width:100%;overflow-x:auto;border-radius:6px}
+.modal-backdrop .frt-voucher-table-scroll:focus-visible{outline:2px solid #3479ed;outline-offset:2px}
+.modal-backdrop .frt-voucher-paper .frt-voucher-items:not(.frt-voucher-accounting){min-width:400px}
+.modal-backdrop .frt-voucher-paper .frt-voucher-section h3{font-size:14px;letter-spacing:0}
+@media(max-width:760px){.modal-backdrop .frt-voucher-document .frt-voucher-toolbar button,.modal-backdrop .frt-voucher-document .frt-voucher-navigation button{flex:1 1 130px}.modal-backdrop .frt-voucher-document .frt-accounting-editor{padding:12px}.modal-backdrop .frt-voucher-overview{grid-template-columns:minmax(0,1fr)}}
+@media print{.modal-backdrop .frt-voucher-overview,.modal-backdrop .frt-voucher-navigation{display:none!important}.modal-backdrop .frt-voucher-table-scroll{overflow:visible}}
 
 /* frontend/fund-tracker-application.css */
 /* Fund Tracker native shell. Existing FRT domain panels retain their established styles. */

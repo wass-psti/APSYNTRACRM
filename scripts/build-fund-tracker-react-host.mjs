@@ -15,6 +15,8 @@ assert.match(bundle,/mountFundTrackerHost/);
 assert.match(bundle,/data-frt-react-table/);
 assert.match(bundle,/mountFundTrackerWizardProgress/);
 assert.match(bundle,/data-frt-wizard-react/);
+assert.match(bundle,/mountFundTrackerVoucherNavigation/);
+assert.match(bundle,/data-frt-voucher-react/);
 assert.match(bundle,/data-app-icon/);
 assert.match(bundle,/data-slot/);
 const css=readFileSync(resolve(output,'fund-tracker-react-host.css'),'utf8');

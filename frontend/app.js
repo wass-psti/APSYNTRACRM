@@ -235,8 +235,9 @@ import {loadFRTAttachmentCounts,loadFRTAttachmentPage} from './frt-attachment-me
 import {FRTAttachmentTransfer} from './frt-attachment-transfer.js';
 import {validateFRTEditSnapshot,hydrateFRTEditWizard,collectFRTEditPayload} from './frt-request-edit.js';
 import {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidationForm} from './frt-liquidation-ui.js';
+import {renderFRTActionReview} from './frt-finance-ui.js';
 import {renderFRTArchive,bindFRTArchiveRestore} from './frt-archive-ui.js';
-import {renderFRTVoucherDocument} from './frt-voucher-document.js';
+import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
 import {renderFRTCompanyProfileEditor,hydrateFRTCompanyProfileForm} from './frt-company-profile.js';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
 import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-db-cpu-19a-20261209';
@@ -8836,13 +8837,13 @@ async function openFRTVoucherDialog(requestId,request){
    expectedRole,expectedVoucher:request.voucher,expectedTitle:request.title,allowedRequestIds});
   if(!current())return;
   let voucher=result.voucher;
-  host.innerHTML=renderFRTVoucherDocument(voucher);
+  host.innerHTML=renderFRTVoucherDocument(voucher);void enhanceFRTVoucherPresentation(host);
   fundTracker.mountAccountingEditor({host,api:db,workspaceId,requestId,getVoucher:()=>voucher,onSaved:async()=>{
    const fresh=await fundTracker.loadVoucher({auth,api:db,workspaceId,requestId,companyCode,expectedRole,
     expectedVoucher:request.voucher,expectedTitle:request.title,
     allowedRequestIds:(state.frtFinance?.requests||[]).map(row=>row.requestId)});
    if(!current())return null;
-   voucher=fresh.voucher;revokePreview();host.innerHTML=renderFRTVoucherDocument(voucher);
+   voucher=fresh.voucher;revokePreview();host.innerHTML=renderFRTVoucherDocument(voucher);void enhanceFRTVoucherPresentation(host);
    return voucher;
   }});
   const controls=()=>[...host.querySelectorAll('[data-frt-voucher-preview],[data-frt-voucher-download],[data-frt-voucher-print],[data-frt-voucher-reprint]')];
@@ -14977,11 +14978,10 @@ async function action(name,button){
    const userId=auth.userId,seq=routeSerial;
    const verificationReference=button?.closest('[data-frt-gm-card]')?
     String(button.closest('[data-frt-gm-card]').querySelector('textarea')?.value||'').slice(0,180):'';
-   const fields='<p class="note">'+e(spec.label)+' on '+e(existing.detail.title)+
-     ' ('+e(existing.detail.voucher)+'). This changes a financial request, '+
-     'and cannot be treated as a cosmetic board status.</p>'+
-     (spec.payload==='reason'?input('Reason','reason'):
-      spec.payload==='reference'?input('Verification reference (optional)','reference',verificationReference,'text',false):'');
+   const fields=renderFRTActionReview({label:spec.label,title:existing.detail.title,
+    voucher:existing.detail.voucher,status:existing.detail.status,
+    payloadMarkup:spec.payload==='reason'?input('Reason','reason'):
+      spec.payload==='reference'?input('Verification reference (optional)','reference',verificationReference,'text',false):''});
    openModal('Confirm FRT financial action',fields,async form=>{
     if(seq!==routeSerial||state.boardId!==boardId||state.tab!=='finance'||
        auth.userId!==userId||state.context?.workspace_id!==workspaceId||

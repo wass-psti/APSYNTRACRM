@@ -143,6 +143,23 @@ try{
     if(!panel.querySelector('[data-frt-detail-comment]')||!panel.querySelector('[data-frt-gm-card]'))throw Error('Native financial detail controls missing');
     adapter.disposeFundTrackerRegistryReact();
     if(panel.querySelector('[data-frt-detail-react]'))throw Error('Detail React navigation not disposed');
+    const voucherUI=await import('./frontend/frt-voucher-document.js');
+    const voucherHost=document.createElement('div');voucherHost.className='modal-backdrop';
+    voucherHost.innerHTML='<section class="modal frt-collab-panel"><div class="frt-collab-panel-body">'+voucherUI.renderFRTVoucherDocument({workspaceId,requestId:requests[0].requestId,company:companies[0],voucherNumber:'DV-FIXTURE',title:'Synthetic voucher',totalAmount:'205.75',items:[{category:'Office supplies',amount:'205.75'}],accounting:{lines:[],balanced:false,debitTotal:'0.00',creditTotal:'0.00'}})+'</div></section>';
+    document.body.append(voucherHost);
+    const voucherPanel=voucherHost.querySelector('.frt-collab-panel'),accountingInput=voucherPanel.querySelector('[data-accounting-field]');
+    if(!await voucherUI.enhanceFRTVoucherPresentation(voucherPanel))throw Error('Voucher React navigation unavailable');
+    const voucherNav=voucherPanel.querySelector('[data-frt-voucher-react]');
+    if(voucherNav.querySelectorAll('button[data-slot="button"]').length!==3)throw Error('Voucher shared buttons missing');
+    for(const [index,section] of ['accounting','document','workflow'].entries()){
+     voucherNav.querySelectorAll('button')[index].click();
+     if(!voucherPanel.querySelector('[data-frt-voucher-section="'+section+'"]').contains(document.activeElement))throw Error('Voucher section focus failed');
+    }
+    if(voucherPanel.querySelector('[data-accounting-field]')!==accountingInput||voucherPanel.querySelectorAll('.frt-voucher-toolbar button:disabled').length!==4)throw Error('Voucher native controls changed');
+    const voucherBox=voucherPanel.getBoundingClientRect();
+    if(voucherBox.left<0||voucherBox.right>innerWidth+1||voucherPanel.scrollWidth>voucherPanel.clientWidth+2)throw Error('Voucher workspace overflow');
+    if(voucherPanel.querySelectorAll('.frt-voucher-table-scroll').length!==2)throw Error('Voucher table containment missing');
+    voucherHost.remove();await new Promise(resolve=>setTimeout(resolve,0));
     const samples=[];
     for(let i=0;i<6;i++){
      const r=render(full);
@@ -181,6 +198,34 @@ try{
     if(box.left<0||box.right>innerWidth+1||box.top<0||box.bottom>innerHeight+1)throw Error('Wizard exceeds viewport');
     modal.remove();
     await new Promise(resolve=>setTimeout(resolve,0));
+    {
+    const liquidation=await import('./frontend/frt-liquidation-ui.js');
+    const finance=await import('./frontend/frt-finance-ui.js');
+    const liquidationHost=document.createElement('div');liquidationHost.className='modal-backdrop';
+    liquidationHost.innerHTML='<section class="modal"><form>'+liquidation.renderFRTLiquidationForm({requestedAmount:'100.00',spentAmount:'0.00',remainingAmount:'100.00',reconciliationState:'NOT_SUBMITTED',items:[{description:'Synthetic receipt',receiptDate:'2026-12-11',amount:'18.25'}]})+'<div class="modal-actions"><button type="submit">Submit liquidation</button></div></form></section>';
+    document.body.append(liquidationHost);liquidation.enhanceFRTLiquidationForm(liquidationHost);
+    const total=()=>liquidationHost.querySelector('[data-frt-liquidation-draft-total]').textContent;
+    if(total()!=='₱18.25')throw Error('Liquidation saved draft total');
+    liquidationHost.querySelector('[data-frt-receipt-add]').click();
+    if(total()!=='Incomplete receipts')throw Error('Incomplete receipt total');
+    const row=liquidationHost.querySelectorAll('.frt-receipt-row')[1];
+    for(const [name,value] of Object.entries({description:'Second receipt',receiptDate:'2026-12-11',amount:'31.75'})){
+     const input=row.querySelector('[data-frt-receipt="'+name+'"]');input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    if(total()!=='₱50.00'||liquidation.collectFRTLiquidationForm(liquidationHost).items.length!==2)throw Error('Liquidation exact receipt reconciliation changed');
+    const box=liquidationHost.querySelector('.modal').getBoundingClientRect();
+    if(box.left<0||box.right>innerWidth+1||liquidationHost.querySelector('.modal').scrollWidth>liquidationHost.querySelector('.modal').clientWidth+2)throw Error('Liquidation workspace overflow');
+    row.querySelector('[data-frt-receipt-remove]').click();
+    if(total()!=='₱18.25')throw Error('Liquidation remove failed');
+    liquidationHost.remove();
+    const review=document.createElement('div');review.className='modal-backdrop';
+    review.innerHTML='<section class="modal"><form>'+finance.renderFRTActionReview({label:'Finance approval',title:'<Synthetic>',voucher:'DV-FIXTURE',status:'PENDING_APPROVAL',payloadMarkup:'<input name="reason" value="Fixture">'})+'<button type="submit">Confirm Finance approval</button></form></section>';
+    document.body.append(review);
+    if(review.querySelector('[name=reason]').value!=='Fixture'||review.querySelector('.frt-action-review-card strong').textContent!=='<Synthetic>')throw Error('Review contract changed');
+    const reviewBox=review.querySelector('.modal').getBoundingClientRect();
+    if(reviewBox.left<0||reviewBox.right>innerWidth+1)throw Error('Approval review overflow');
+    review.remove();
+    }
     return {presentation,roleFixtures,filterFixtures:cases.length+2,medianMountMs:median};
    },{companies,requests,summary,aging,userId,workspaceId,theme});
    assert.deepEqual(errors,[],width+' '+theme+' browser errors');
