@@ -141,6 +141,30 @@ test("reports partial source failures and retains healthy source notifications",
   assert.match(html, /Overtime approval/);
 });
 
+test("does not report an all-clear state when sources fail or counts exceed the current results", () => {
+  const failed = {
+    unreadCount: 0,
+    pendingCount: 0,
+    failedSources: ["chatroom"],
+    sources: [
+      { source: "chatroom", status: "error", itemCount: 0, unreadCount: 0, pendingCount: 0, error: "Read unavailable" },
+    ],
+    items: [],
+  };
+  const failedHtml = renderNotificationInbox(failed);
+  assert.ok(failedHtml.includes("Some notification sources are unavailable; results may be incomplete."));
+  assert.ok(!failedHtml.includes("You're all caught up."));
+
+  const outsidePage = {
+    unreadCount: 3,
+    pendingCount: 0,
+    failedSources: [],
+    items: [],
+  };
+  const unreadHtml = renderNotificationInbox(outsidePage, { filter: "unread" });
+  assert.ok(unreadHtml.includes("Unread notifications exist outside the current results."));
+});
+
 test("renders clear empty states for each filter and initial loading", () => {
   const empty = { unreadCount: 0, pendingCount: 0, failedSources: [], items: [] };
 

@@ -158,11 +158,40 @@ export function renderNotificationInbox(snapshot, {
   const separateActivity = '<p class="aps-monday-notification-hint">Fund Tracker alerts and board activity remain in their existing application views. They are not recipient-specific unread notifications and do not contribute to this badge.</p>';
 
   if (!items.length) {
-    const message = filter === "unread"
-      ? "No unread notifications."
-      : filter === "action"
-        ? "No pending actions."
-        : "You're all caught up.";
+    const knownUnread = Number.isSafeInteger(snapshot.unreadCount) ? snapshot.unreadCount : 0;
+    const knownActions = Number.isSafeInteger(snapshot.pendingCount) ? snapshot.pendingCount : 0;
+    const hasFailedSources = (Array.isArray(snapshot.failedSources) && snapshot.failedSources.length > 0) ||
+      (Array.isArray(snapshot.sources) && snapshot.sources.some((source) => source.status === "error"));
+    const hasPartialCounts = Array.isArray(snapshot.sources) &&
+      snapshot.sources.some((source) => source.countsPartial === true);
+    let message = "You're all caught up.";
+
+    if (filter === "unread") {
+      if (knownUnread > 0) {
+        message = "Unread notifications exist outside the current results.";
+      } else if (hasFailedSources) {
+        message = "No unread notifications in available sources; some sources are unavailable.";
+      } else if (hasPartialCounts) {
+        message = "No unread notifications in the returned results.";
+      } else {
+        message = "No unread notifications.";
+      }
+    } else if (filter === "action") {
+      if (knownActions > 0) {
+        message = "Action-required items exist outside the current results.";
+      } else if (hasFailedSources) {
+        message = "No pending actions in available sources; some sources are unavailable.";
+      } else {
+        message = "No pending actions.";
+      }
+    } else if (hasFailedSources) {
+      message = "Some notification sources are unavailable; results may be incomplete.";
+    } else if (knownUnread > 0 || knownActions > 0) {
+      message = "Notifications exist outside the current results.";
+    } else if (hasPartialCounts) {
+      message = "No notifications in the returned results.";
+    }
+
     return summary + sourceStatus + failures + separateActivity +
       '<div class="aps-monday-notification-empty"><h3>' + message + '</h3>' +
       '<p>New updates from your connected applications will appear here.</p></div>';
