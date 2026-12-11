@@ -6,10 +6,88 @@ const tabs: Record<string, AppIconName> = {
   create: "plus", documents: "documents", activity: "activity",
   analytics: "analytics", manual: "book-open"
 };
+
 const modules: Record<string, AppIconName> = {
   esi: "esi", packing: "packing", delivery: "delivery",
   payment: "payment", quotation: "quotation", po: "po"
 };
+
+const decorativeGlyphs: Record<string, AppIconName> = {
+  "▦": "brand", "☷": "documents", "◷": "activity", "▥": "analytics",
+  "▤": "book-open", "＋": "plus", "›": "chevron-right", "♙": "user",
+  "⠿": "grip", "↑": "arrow-up", "↓": "arrow-down", "♲": "remove",
+  "↻": "refresh", "↗": "arrow-up-right", "⌕": "search", "✓": "check",
+  "→": "arrow-right", "×": "close", "⌄": "chevron-down", "←": "arrow-left"
+};
+
+const actionIcons: Record<string, AppIconName> = {
+  "tradelink-attachment-download": "download",
+  "tradelink-attachment-remove": "remove",
+  "tradelink-attachment-upload": "upload",
+  "tradelink-cheque-clearance": "check-circle",
+  "tradelink-document-approve": "check",
+  "tradelink-document-check-readiness": "clipboard-check",
+  "tradelink-document-open": "eye",
+  "tradelink-document-print": "print",
+  "tradelink-document-reject": "reject",
+  "tradelink-document-request-revision": "edit",
+  "tradelink-document-review": "file-check",
+  "tradelink-document-review-stage": "user-check",
+  "tradelink-document-revision-open": "folder-open",
+  "tradelink-document-revision-print": "print",
+  "tradelink-document-status-update": "refresh",
+  "tradelink-document-submit": "send",
+  "tradelink-documents-apply-dates": "calendar-check",
+  "tradelink-documents-clear-selection": "close",
+  "tradelink-documents-date": "calendar",
+  "tradelink-documents-delete-selection": "remove",
+  "tradelink-documents-export-selection": "download",
+  "tradelink-documents-hide-selection": "eye-off",
+  "tradelink-documents-module": "filter",
+  "tradelink-documents-next": "chevron-right",
+  "tradelink-documents-previous": "chevron-left",
+  "tradelink-documents-refresh": "refresh",
+  "tradelink-documents-search": "search",
+  "tradelink-documents-unhide-selection": "eye",
+  "tradelink-draft-add-line": "plus",
+  "tradelink-draft-add-note": "message-plus",
+  "tradelink-draft-archive": "archive",
+  "tradelink-draft-clear": "restore",
+  "tradelink-draft-move-line": "arrow-up",
+  "tradelink-draft-new": "file-plus",
+  "tradelink-draft-open": "edit",
+  "tradelink-draft-remove-line": "remove",
+  "tradelink-draft-restore": "restore",
+  "tradelink-draft-section": "list",
+  "tradelink-draft-submit": "save",
+  "tradelink-operational-checked": "check",
+  "tradelink-operational-complete": "check-circle",
+  "tradelink-operational-delivered": "delivery",
+  "tradelink-operational-received": "package",
+  "tradelink-operational-reopen": "restore",
+  "tradelink-activity-refresh": "refresh",
+  "tradelink-analytics-refresh": "refresh"
+};
+
+const iconOnlyActions = new Set([
+  "tradelink-draft-move-line",
+  "tradelink-draft-remove-line",
+  "tradelink-draft-add-line"
+]);
+
+const destructiveActions = new Set([
+  "tradelink-attachment-remove",
+  "tradelink-document-reject",
+  "tradelink-documents-delete-selection",
+  "tradelink-draft-archive",
+  "tradelink-draft-remove-line"
+]);
+
+const primaryActions = new Set([
+  "tradelink-document-approve",
+  "tradelink-document-submit",
+  "tradelink-draft-submit"
+]);
 
 /** Translate only known, UI-owned presentation slots; leave data and actions intact. */
 export function renderTradeLinkPresentation(
@@ -17,6 +95,7 @@ export function renderTradeLinkPresentation(
 ): ReactNode | undefined {
   const parent = node.parentElement;
   let icon: AppIconName | undefined;
+
   if (node.matches(".tl-reference-logo")) icon = "brand";
   else if (node.matches(".tl-module-short")) {
     const name = parent?.getAttribute("data-tl-module-nav") || "";
@@ -24,37 +103,71 @@ export function renderTradeLinkPresentation(
   } else if (node.matches(".tl-module-chevron")) icon = "chevron-right";
   else if (node.matches(".tl-reference-document-icon")) icon = "quotation";
   else if (node.matches(".tl-ref-item-handle")) icon = "grip";
-  else if (node.matches(".tl-reference-approval-creator > span[aria-hidden]")) icon = "user";
-  else if (node.matches(".tl-reference-portal-links span[aria-hidden]") && parent?.hasAttribute("data-tl-tab")) {
+  else if (
+    node.matches(".tl-reference-portal-links span[aria-hidden]") &&
+    parent?.hasAttribute("data-tl-tab")
+  ) {
     const name = parent.getAttribute("data-tl-tab") || "";
     if (Object.hasOwn(tabs, name)) icon = tabs[name];
+  } else if (node.matches('.tl-reference-portal [aria-hidden="true"]')) {
+    const glyph = node.textContent?.trim() || "";
+    if (Object.hasOwn(decorativeGlyphs, glyph)) icon = decorativeGlyphs[glyph];
   }
-  if (icon) return h(tag, props, <AppIcon name={icon} size={20} />);
+
+  if (icon) {
+    return h(tag, props, <AppIcon name={icon} size={node.matches(".tl-module-short") ? 19 : 17} />);
+  }
 
   if (tag !== "button") return undefined;
-  const action = node.getAttribute("data-action");
+
+  const action = node.getAttribute("data-action") || "";
   const title = node.getAttribute("title") || "";
-  let actionIcon: AppIconName | undefined;
-  let iconOnly = false;
-  let variant: "default" | "outline" | "ghost" | "destructive" = "outline";
-  if (node.matches(".tl-reference-save") || action === "tradelink-draft-submit") {
-    actionIcon = "save"; variant = "default";
-  } else if (node.matches(".tl-reference-tool")) {
+  let actionIcon = actionIcons[action];
+  let iconOnly = iconOnlyActions.has(action) && !!node.getAttribute("aria-label");
+
+  if (node.matches(".tl-reference-save")) actionIcon = "save";
+  else if (node.matches(".tl-reference-tool")) {
     actionIcon = title.startsWith("Templates") ? "templates" : "print";
-  } else if (action === "tradelink-draft-move-line") {
-    actionIcon = node.getAttribute("data-direction") === "up" ? "arrow-up" : "arrow-down";
-    iconOnly = !!node.getAttribute("aria-label"); variant = "ghost";
-  } else if (action === "tradelink-draft-remove-line") {
-    actionIcon = "remove"; iconOnly = !!node.getAttribute("aria-label"); variant = "destructive";
-  } else if (action === "tradelink-draft-add-line") {
-    actionIcon = "plus"; iconOnly = !!node.getAttribute("aria-label");
-  }
+  } else if (node.matches(".tl-ref-add-blank")) actionIcon = "plus";
+  else if (node.matches(".tl-ref-add-note")) actionIcon = "message-plus";
+  else if (node.matches(".tl-ref-apply-filter")) actionIcon = "calendar-check";
+  else if (node.matches(".tl-reference-new-draft")) actionIcon = "file-plus";
+
   if (!actionIcon) return undefined;
+
+  if (action === "tradelink-draft-move-line") {
+    actionIcon = node.getAttribute("data-direction") === "up" ? "arrow-up" : "arrow-down";
+  } else if (action === "tradelink-documents-module") {
+    const module = node.getAttribute("data-module") || "";
+    actionIcon = Object.hasOwn(modules, module) ? modules[module] : "filter";
+  }
+
+  const variant = destructiveActions.has(action)
+    ? "destructive"
+    : primaryActions.has(action) || node.matches(".tl-reference-save")
+      ? "default"
+      : iconOnly ? "ghost" : "outline";
+
   const buttonProps = {
-    ...props, variant, size: iconOnly ? "icon" : "default"
+    ...props,
+    variant,
+    size: iconOnly ? "icon" : "sm",
+    className: [String(props.className || ""), "tl-action-button"].filter(Boolean).join(" ")
   } as ComponentProps<typeof Button>;
+
+  const hasDecorativeIcon = Array.from(node.querySelectorAll('[aria-hidden="true"]'))
+    .some(child => Object.hasOwn(decorativeGlyphs, child.textContent?.trim() || ""));
+
   const label = iconOnly ? [] : children.map(child =>
-    typeof child === "string" ? child.replace(/^\s*＋\s*/, "") : child
+    typeof child === "string"
+      ? child.replace(/^\s*[▦☷◷▥▤♙♲⠿↑↓＋›✓×⌕↻↗⌄←→]\s*/u, "")
+      : child
   );
-  return h(Button, buttonProps, <AppIcon name={actionIcon} size={16} />, ...label);
+
+  return h(
+    Button,
+    buttonProps,
+    ...(hasDecorativeIcon ? [] : [<AppIcon name={actionIcon} size={16} />]),
+    ...label
+  );
 }
