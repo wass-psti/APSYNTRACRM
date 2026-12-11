@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {renderFRTFinanceReadOnly} from '../frt-finance-ui.js';
 import {
- projectFRTVoucherSnapshot,loadFRTVoucher
+ projectFRTVoucherSnapshot,loadFRTVoucher,runFRTVoucherRead
 } from '../frt-voucher.js';
 import {renderFRTVoucherDocument,formatFRTVoucherMoney} from '../frt-voucher-document.js';
 import {buildFRTVoucherDefinition,createFRTVoucherPdfBuffer,formatFRTVoucherPdfMoney}
@@ -189,4 +189,61 @@ test('voucher accounting extends the existing signed projection without a compet
  assert.match(migration,/private\.frt_current_role\(p_workspace_id\)/);
  assert.doesNotMatch(migration,/CREATE TABLE|CREATE FUNCTION public\\.frt_voucher_snapshot|frt_voucher_counters.*(INSERT|UPDATE)|ALTER TABLE/i);
  assert.doesNotMatch(app,/api\.rpc\('frt_get_request'/);
+});
+
+test('voucher read deadline preserves successful reads and the original rejection',async()=>{
+ const expected={status:'PASS',voucher:{voucherNumber:voucherNo,accounting:{revision:1}}};
+ assert.equal(await runFRTVoucherRead(async()=>expected,{timeoutMs:1000}),expected);
+ const failure=new Error('Signed scope denied');
+ await assert.rejects(runFRTVoucherRead(async()=>{throw failure;},{timeoutMs:1000}),error=>error===failure);
+});
+
+test('voucher read deadline stops waiting for a stalled access context and ignores late completion',async()=>{
+ let release,readSignal;
+ const pending=new Promise(resolve=>{release=resolve;});
+ await assert.rejects(runFRTVoucherRead(signal=>{readSignal=signal;return pending;},{timeoutMs:15}),
+  error=>error.code==='FRT_VOUCHER_READ_TIMEOUT');
+ assert.equal(readSignal.aborted,true);
+ release({status:'PASS'});
+ const next=await runFRTVoucherRead(async()=>({status:'PASS',voucher:voucherNo}),{timeoutMs:1000});
+ assert.equal(next.voucher,voucherNo);
+});
+
+test('closing a voucher cancels its bounded wait and does not start an already cancelled read',async()=>{
+ const scope=new AbortController();
+ let called=0,release;
+ const read=runFRTVoucherRead(()=>{called++;return new Promise(resolve=>{release=resolve;});},{signal:scope.signal,timeoutMs:1000});
+ await Promise.resolve();
+ const rejected=assert.rejects(read,error=>error.name==='AbortError');
+ scope.abort();
+ await rejected;
+ assert.equal(called,1);
+ release('late result');
+ await assert.rejects(runFRTVoucherRead(()=>{called++;},{signal:scope.signal,timeoutMs:1000}),error=>error.name==='AbortError');
+ assert.equal(called,1);
+});
+
+test('expired voucher read cannot issue more domain reads after its delayed context completes',async()=>{
+ let release,entered;
+ const started=new Promise(resolve=>{entered=resolve;});
+ const ctx=new Promise(resolve=>{release=resolve;});
+ const calls=[];
+ const api={...signedApi,context:()=>{entered();return ctx;},rpc:async(name,args)=>{calls.push(name);return signedApi.rpc(name,args);}};
+ const read=runFRTVoucherRead(signal=>loadFRTVoucher({auth:signedAuth,api,workspaceId,requestId,
+  companyCode:'WASS',allowedRequestIds:[requestId],signal}),{timeoutMs:20});
+ await started;
+ await assert.rejects(read,error=>error.code==='FRT_VOUCHER_READ_TIMEOUT');
+ release({user_id:userId,workspace_id:workspaceId,profile:{status:'active'}});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(calls,[]);
+});
+
+test('all voucher signed read paths use the same bounded recovery and existing current-panel guard',()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const section=app.slice(app.indexOf('async function openFRTVoucherDialog('),app.indexOf('function downloadFRTActivityCsv('));
+ assert.equal((section.match(/await readVoucher\(/g)||[]).length,3);
+ assert.match(section,/runFRTVoucherRead\(signal=>fundTracker\.loadVoucher/);
+ assert.match(section,/data-frt-voucher-retry/);
+ assert.match(section,/if\(current\(\)\)\{readScope\.abort\(\);void openFRTVoucherDialog/);
+ assert.match(section,/if\(!current\(\)\)return;/);
 });

@@ -238,6 +238,7 @@ import {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidation
 import {renderFRTActionReview} from './frt-finance-ui.js';
 import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './frt-archive-ui.js';
 import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
+import {runFRTVoucherRead} from './frt-voucher.js';
 import {renderFRTCompanyProfileEditor,hydrateFRTCompanyProfileForm} from './frt-company-profile.js';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
 import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-db-cpu-19a-20261209';
@@ -8842,26 +8843,28 @@ async function openFRTVoucherDialog(requestId,request){
   '<div class="frt-voucher-status" role="status">Retrieving persisted voucher and expense details…</div>');
  const host=view.querySelector('[data-frt-panel-body]');
  let previewUrl='',busy=false;
+ const readScope=new AbortController();
+ const readVoucher=args=>runFRTVoucherRead(signal=>fundTracker.loadVoucher({...args,signal}),{signal:readScope.signal});
  const current=()=>frtPanelIsCurrent(view,{seq,workspaceId,boardId,userId});
  const revokePreview=()=>{
   if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl='';}
  };
  view.addEventListener('click',event=>{
-  if(event.target===view||event.target.closest('[data-frt-collab-close]'))revokePreview();
+  if(event.target===view||event.target.closest('[data-frt-collab-close]')){readScope.abort();revokePreview();}
  });
- view.addEventListener('keydown',event=>{if(event.key==='Escape')revokePreview();});
+ view.addEventListener('keydown',event=>{if(event.key==='Escape'){readScope.abort();revokePreview();}});
  const setStatus=message=>{
   const status=host?.querySelector('[data-frt-voucher-status]');
   if(status)status.textContent=message;
  };
  try{
-  const result=await fundTracker.loadVoucher({auth,api:db,workspaceId,requestId,companyCode,
+  const result=await readVoucher({auth,api:db,workspaceId,requestId,companyCode,
    expectedRole,expectedVoucher:request.voucher,expectedTitle:request.title,allowedRequestIds});
   if(!current())return;
   let voucher=result.voucher;
   host.innerHTML=renderFRTVoucherDocument(voucher);void enhanceFRTVoucherPresentation(host);
   fundTracker.mountAccountingEditor({host,api:db,workspaceId,requestId,getVoucher:()=>voucher,onSaved:async()=>{
-   const fresh=await fundTracker.loadVoucher({auth,api:db,workspaceId,requestId,companyCode,expectedRole,
+   const fresh=await readVoucher({auth,api:db,workspaceId,requestId,companyCode,expectedRole,
     expectedVoucher:request.voucher,expectedTitle:request.title,
     allowedRequestIds:(state.frtFinance?.requests||[]).map(row=>row.requestId)});
    if(!current())return null;
@@ -8889,7 +8892,7 @@ async function openFRTVoucherDialog(requestId,request){
    try{
     let documentVoucher=voucher;
     if(reprint){
-     const fresh=await fundTracker.loadVoucher({auth,api:db,workspaceId,requestId,companyCode,
+     const fresh=await readVoucher({auth,api:db,workspaceId,requestId,companyCode,
       expectedRole,expectedVoucher:request.voucher,expectedTitle:request.title,
       allowedRequestIds:(state.frtFinance?.requests||[]).map(row=>row.requestId)});
      if(!current()){printWindow.close();return;}
@@ -8919,8 +8922,17 @@ async function openFRTVoucherDialog(requestId,request){
    finally{if(current())setBusy(false);}
   });
  }catch(error){
-  if(current())host.innerHTML='<div class="frt-collab-empty" role="alert">Voucher could not be loaded: '+
+  if(!current())return;
+  host.innerHTML='<div class="frt-collab-empty" role="alert">Voucher could not be loaded: '+
    e(error?.message||'Refresh the request and try again.')+'</div>';
+  if(['FRT_VOUCHER_READ_TIMEOUT','REQUEST_TIMEOUT','NETWORK_UNAVAILABLE'].includes(error?.code)||
+     [408,429,502,503,504,520].includes(error?.status)){
+   const retry=document.createElement('button');
+   retry.type='button';retry.className='secondary';retry.textContent='Retry voucher';
+   retry.setAttribute('data-frt-voucher-retry','');
+   retry.addEventListener('click',()=>{if(current()){readScope.abort();void openFRTVoucherDialog(requestId,request);}},{once:true});
+   host.append(retry);retry.focus();
+  }
  }
 }
 function downloadFRTActivityCsv(events,requests){
