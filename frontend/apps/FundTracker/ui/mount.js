@@ -1,4 +1,5 @@
 import './styles.css';
+import {FundTrackerVoucherNavigation} from './components/FundTrackerVoucherNavigation.tsx';
 import {FundTrackerDetailNavigation} from './components/FundTrackerDetailNavigation.tsx';
 import {createElement} from 'react';
 import {flushSync} from 'react-dom';
@@ -33,4 +34,18 @@ export function mountFundTrackerDetailNavigation(container){
   if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
  };
  return createReactHostAdapter({createElement,createRoot,flushSync})(container,FundTrackerDetailNavigation,{navigate});
+}
+
+export function mountFundTrackerVoucherNavigation(container){
+ const document=container.closest('[data-frt-voucher-document]');
+ const panel=container.closest('.frt-collab-panel');
+ const navigate=section=>{
+  const target=document?.querySelector('[data-frt-voucher-section="'+section+'"]');
+  if(!target||!panel)return;
+  const header=panel.querySelector('.modal-head');
+  panel.scrollTop+=target.getBoundingClientRect().top-panel.getBoundingClientRect().top-(header?.offsetHeight||0)-12;
+  const heading=target.querySelector('h1,h3');
+  if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
+ };
+ return createReactHostAdapter({createElement,createRoot,flushSync})(container,FundTrackerVoucherNavigation,{navigate});
 }
