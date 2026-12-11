@@ -26,7 +26,8 @@ export function fuelTrackLightFuelsModel({snapshot=null,boardId=null,workspaceId
  if(new Set(ids).size!==ids.length)return null;
  const queue=snapshot.queue.map(r=>Object.freeze({
    id:r.id,requestor:r.requestor,type:r.type,status:r.status,revision:r.revision,
-   reference:r.reference,createdAt:r.createdAt
+   reference:r.reference,createdAt:r.createdAt,
+   ...(typeof r.purpose==='string'&&r.purpose.trim()?{purpose:r.purpose.slice(0,500)}:{})
  }));
  const recent=snapshot.recent.map(r=>Object.freeze({
    id:r.id,requestor:r.requestor,reference:r.reference,completedAt:r.completedAt
@@ -53,6 +54,7 @@ const card=(r,actionEnabled=false)=>{
  '<span class="ft3-light-card-type">'+esc(r.type==='vehicle'?'Vehicle':'Container')+'</span></div>'+
  '<div class="ft3-light-card-info"><div><span>Reference</span><strong>'+esc(r.reference)+'</strong></div>'+
  '<div><span>Submitted</span><strong>'+esc(displayDate(r.createdAt))+'</strong></div></div>'+
+ (r.purpose?'<div class="ft3-light-purpose"><span>Request purpose</span><p>'+esc(r.purpose)+'</p></div>':'')+
  '<div class="ft3-light-card-status"><span class="ft3-light-state'+(awaiting?' is-awaiting':'')+'">'+
  '<span aria-hidden="true">●</span> '+esc(r.status)+'</span></div>'+
  (canAct?(awaiting?
@@ -151,6 +153,7 @@ export function renderFuelTrackRefuelingDialog({snapshot=null,boardId=null,works
  '<div class="ft3-refuel-dialog-body">'+
  '<div class="ft3-refuel-person"><span class="ft3-refuel-person-icon" aria-hidden="true">'+(r.type==='vehicle'?'⛽':'▣')+'</span>'+
  '<div><strong>'+esc(r.requestor)+'</strong><small>'+esc(r.reference)+' · '+esc(r.type==='vehicle'?'Vehicle':'Container')+'</small></div></div>'+
+ (r.purpose?'<div class="ft3-light-purpose"><span>Request purpose</span><p>'+esc(r.purpose)+'</p></div>':'')+
  '<div class="ft3-refuel-progress" aria-label="Refueling workflow progress">'+
  '<span class="is-complete">Pending</span><span class="is-complete">Awaiting Refueling</span>'+
  '<span class="'+(receipt?'is-complete':'is-current')+'">Refueling Done</span>'+

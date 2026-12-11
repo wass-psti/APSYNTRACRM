@@ -1,9 +1,14 @@
 import {createElement as h} from 'react';
-import {statusTone,friendlyStatus} from '../../registry-model.js';
+import {statusTone,friendlyStatus,frtReferenceActions} from '../../registry-model.js';
+import {lucideNodes} from '../../../../lucide-icons.js';
 
 const count=value=>Number.isSafeInteger(value)&&value>=0?String(value):'—';
 const button=(label,props={})=>h('button',{type:'button',...props},label);
-const editRoles=new Set(['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER']);
+const actionIcon=(name,ellipsis=false)=>h('svg',{
+ className:'aps-action-icon frt-reference-icon'+(ellipsis?' aps-ellipsis-icon':''),
+ viewBox:'0 0 24 24',width:18,height:18,fill:'none',stroke:'currentColor',
+ strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true,focusable:false
+},lucideNodes(name).map(([tag,attributes],index)=>h(tag,{key:index,...attributes})));
 
 function RegistryFilters({model,searchQuery}){
  const {filter,filingFilter,from,to,allowedGroups,uniqueStatusOptions}=model;
@@ -24,21 +29,21 @@ function RegistryFilters({model,searchQuery}){
 }
 
 function RequestActions({row,role,detailBusy,foreign}){
- const id=row.requestId||'',hasId=typeof row.requestId==='string';
- const action=(label,name,props={})=>button(label,{'data-action':name,'data-request-id':id,...props});
- if(foreign)return action('Open in '+row.companyCode,'frt-finance-detail',{className:'frt-ref-action',disabled:detailBusy});
- const editable=hasId&&editRoles.has(role);
+ const id=row.requestId||'';
+ if(foreign)return button('Open in '+row.companyCode,{
+  className:'frt-ref-action','data-action':'frt-finance-detail','data-request-id':id,disabled:detailBusy});
+ const actions=frtReferenceActions(row,role,detailBusy);
+ const action=(item,quick=false)=>button(
+  quick?actionIcon(item.icon):h('span',{className:'frt-reference-menu-label'},actionIcon(item.icon),h('span',null,item.label)),{
+   key:item.label,className:'frt-reference-action'+(item.tone?' is-'+item.tone:''),
+   'data-action':item.action||undefined,'data-request-id':item.action?id:undefined,
+   'data-frt-section':item.section,disabled:item.disabled===true,
+   title:item.title||item.label,'aria-label':item.ariaLabel||item.label});
  return h('div',{className:'frt-ref-row-actions'},
-  hasId?action('▣','frt-ui-dialog',{title:'Discussion','aria-label':'Discussion for '+row.title,'data-frt-section':'discussion'}):null,
-  hasId?action('▤','frt-finance-detail',{title:'View request details','aria-label':'View '+row.title+' details',disabled:detailBusy}):null,
-  editable?action('◷','frt-date-edit',{title:'Edit date'}):null,
-  editable?action('✎','frt-payee-correct',{title:'Correct payee before approval',disabled:row.status!=='PENDING_APPROVAL'}):null,
-  editable?action('♙','frt-person-edit',{title:'Assign person'}):null,
-  h('details',{className:'frt-ref-more'},h('summary',{'aria-label':'Request actions'},'⋮'),
-   h('div',{className:'frt-ref-more-menu'},hasId?action('View Details','frt-finance-detail'):null,
-    button('Repeat This Request',{disabled:true,title:'Requires a verified repeat-request contract'}),
-    button('Edit Request',{disabled:true,title:'Requires a verified edit-request contract'}),
-    button('Delete Request',{disabled:true,title:'Financial records cannot be deleted using an unverified contract'}))));
+  actions.quick.map(item=>action(item,true)),
+  h('details',{className:'frt-ref-more'},
+   h('summary',{'aria-label':'Request actions'},actionIcon('ellipsis-vertical',true)),
+   h('div',{className:'frt-ref-more-menu'},actions.menu.map(item=>action(item)))));
 }
 
 function RegistryRow({row,result,model,detailBusy}){

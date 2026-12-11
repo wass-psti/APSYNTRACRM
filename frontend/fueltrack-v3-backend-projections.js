@@ -53,7 +53,8 @@ export function projectFuelTrackLightFuels(snapshot){
  const queue=snapshot.rows.filter(r=>['approved','refueling_done'].includes(r.state)).map(r=>({
    id:r.id,requestor:r.requestor_name.slice(0,120),type:r.kind,revision:Number(r.revision),
    status:r.state==='approved'?'Awaiting Refueling':'Refueling Done',
-   reference:reference(r).slice(0,120),createdAt:r.created_at
+   reference:reference(r).slice(0,120),createdAt:r.created_at,
+   ...(typeof r.details?.purpose==='string'&&r.details.purpose.trim()?{purpose:r.details.purpose.slice(0,500)}:{})
  }));
  const recent=snapshot.rows.filter(r=>r.state==='completed').slice(0,100).map(r=>({
   id:r.id,requestor:r.requestor_name.slice(0,120),

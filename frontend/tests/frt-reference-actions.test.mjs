@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {frtReferenceActions} from '../apps/FundTracker/registry-model.js';
+import {projectFRTDetailMetadata} from '../frt-finance-workflow.js';
+import {renderFRTFinanceReadOnly} from '../frt-finance-ui.js';
+const id='33333333-3333-4333-8333-333333333333';
+const row={requestId:id,title:'<script>bad</script>',voucher:'DV-1',status:'IN_PROGRESS',dateNeeded:'2026-12-11',filingStatus:'NOT_FILED'};
+test('eight reference menu actions retain order, supported contracts and role gates',()=>{
+ const a=frtReferenceActions(row,'GENERAL_MANAGER');
+ assert.deepEqual(a.menu.map(x=>x.label),['View Details','View Attachments','Download All Attachments','Editable Disbursement Voucher','Repeat This Request','Edit Request','Archive Request','Delete Request']);
+ assert.equal(a.menu[3].action,'frt-voucher-open');
+ assert.equal(a.menu[6].action,'frt-archive-review');
+ for(const i of [1,2,4,7]){assert.equal(a.menu[i].disabled,true);assert.equal(a.menu[i].action,'');}
+ const viewer=frtReferenceActions(row,'REQUESTOR');
+ assert.equal(viewer.menu[5].disabled,true);
+ assert.equal(viewer.menu[6].disabled,true);
+ assert.equal(a.quick[1].disabled,true);
+});
+test('metadata projection rejects mismatched scope and excludes unrelated voucher fields',()=>{
+ const scope={requestId:id,workspaceId:'workspace',companyCode:'WASS'};
+ const raw={voucher_no:'DV-1',title:row.title,date_needed:row.dateNeeded,voucher:{requestId:id,workspaceId:'workspace',company:{code:'WASS'},voucherNumber:'DV-1',title:row.title,dateNeeded:row.dateNeeded,preparedBy:'Test Requestor',fundSource:'Test Account',items:[{category:'Office'},{category:'Office'}],bankAccount:'private'}};
+ assert.deepEqual(projectFRTDetailMetadata(raw,scope),{requestor:'Test Requestor',fundSource:'Test Account',categories:['Office']});
+ assert.equal(projectFRTDetailMetadata(raw,{...scope,companyCode:'PSTI'}),null);
+});
+test('details render escaped signed values and preserve bank and discussion semantics',()=>{
+ const result={status:'PASS',role:'GENERAL_MANAGER',companyCode:'WASS',companies:[{code:'WASS',name:'WASS'}],requests:[row],summary:{total_requests:1,pending:0,in_progress:1,completed:0,pending_liquidation_count:0}};
+ const html=renderFRTFinanceReadOnly({result,selectedRequestId:id,detailResult:{status:'PASS',detail:{...row,workflow:[]},presentation:{requestor:'<script>bad</script>',fundSource:'Test Account',categories:['Office']}}});
+ for(const label of ['Fund Request Details','Fund Request Information','GM Fund Transfer','Activity Timeline','Add Comment','Export Audit Trail','Confirm Transfer','Post Comment','Test Account','Office'])assert.ok(html.includes(label),label);
+ assert.match(html,/role="dialog" aria-modal="true"/);
+ assert.doesNotMatch(html,/<script>bad<\/script>/);
+ assert.match(html,/GM verification is not proof of bank transfer/);
+ assert.match(html,/No recorded bank execution/);
+ assert.match(html,/data-frt-detail-comment/);
+});

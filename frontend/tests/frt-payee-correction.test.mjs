@@ -65,9 +65,16 @@ test('invalid input, expired session, denied write and uncertain response do not
 test('UI exposes payee-only correction for finance roles and pending request',()=>{
  const result={status:'PASS',role:'GENERAL_MANAGER',companyCode:'WASS',companies:[{code:'WASS',name:'WASS'}],
   summary:{total_requests:1,pending:1},requests:[{requestId:id,voucher,title:'Original',status:'PENDING_APPROVAL',dateNeeded:'2026-11-20'}]};
- assert.match(renderFRTFinanceReadOnly({result}),/data-action="frt-payee-correct"/);
- assert.doesNotMatch(renderFRTFinanceReadOnly({result:{...result,role:'REQUESTOR'}}),/data-action="frt-payee-correct"/);
- const disabled=renderFRTFinanceReadOnly({result:{...result,requests:[{...result.requests[0],status:'DONE'}]}});
+ // Correction controls moved into View Details; test the actual selected request.
+ const renderDetail=(role,status)=>renderFRTFinanceReadOnly({
+  result:{...result,role,requests:[{...result.requests[0],status}]},
+  selectedRequestId:id,detailResult:{status:'PASS',detail:{...result.requests[0],status,workflow:[]}}
+ });
+ const enabled=renderDetail('GENERAL_MANAGER','PENDING_APPROVAL');
+ assert.match(enabled,/data-action="frt-payee-correct"/);
+ assert.doesNotMatch(enabled,/data-action="frt-payee-correct"[^>]*disabled/);
+ assert.doesNotMatch(renderDetail('REQUESTOR','PENDING_APPROVAL'),/data-action="frt-payee-correct"/);
+ const disabled=renderDetail('GENERAL_MANAGER','DONE');
  assert.match(disabled,/data-action="frt-payee-correct"[^>]*disabled/);
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/case 'frt-payee-correct'/);

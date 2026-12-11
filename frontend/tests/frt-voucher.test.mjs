@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {renderFRTFinanceReadOnly} from '../frt-finance-ui.js';
 import {
  projectFRTVoucherSnapshot,loadFRTVoucher
 } from '../frt-voucher.js';
@@ -169,7 +170,11 @@ test('PDF generation returns a genuine multi-page PDF with embedded Roboto and p
 test('voucher accounting extends the existing signed projection without a competing voucher document or counter',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  const data=readFileSync(new URL('../data.js',import.meta.url),'utf8');
- const ui=readFileSync(new URL('../frt-finance-ui.js',import.meta.url),'utf8');
+ const ui=renderFRTFinanceReadOnly({result:{
+  status:'PASS',role:'FINANCE_MANAGER',companyCode:'WASS',
+  companies:[{code:'WASS',name:'WASS'}],summary:{total_requests:1},
+  requests:[{...request,status:'DONE',dateNeeded:'2026-11-20',filingStatus:'NOT_FILED'}]
+ }});
  const pdfModule=readFileSync(new URL('../frt-voucher-pdf.js',import.meta.url),'utf8');
  const pdfVendor=readFileSync(new URL('../vendor/frt-pdf-engine.js',import.meta.url),'utf8');
  const migration=readFileSync(new URL('../../supabase/migrations/20261116172414_frt_restricted_voucher_projection.sql',import.meta.url),'utf8');

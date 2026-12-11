@@ -202,20 +202,39 @@ try {
     "Narrow mobile retains horizontal access to all register columns");
   assert.equal(await register.locator("tbody tr").nth(2).getByRole("button",{name:"Open in WAO"}).count(),1);
 
-  const mobileDetail = await page.evaluate(() => {
-    const panel = document.createElement("section");
-    panel.className = "panel frt-request-details";
-    panel.setAttribute("data-frt-detail-root", "");
-    panel.textContent = "Mobile request details";
-    document.querySelector("#app").appendChild(panel);
-    return {
-      position: getComputedStyle(panel).position,
-      height: panel.getBoundingClientRect().height,
-      viewportHeight: window.innerHeight,
-    };
-  });
-  assert.equal(mobileDetail.position, "fixed", "Mobile request details use the full-screen overlay layout");
-  assert.ok(mobileDetail.height <= mobileDetail.viewportHeight, "Mobile request details remain within the viewport");
+  const detailResult={status:'PASS',detail:{
+    voucher:report.requests[0].voucher,title:report.requests[0].title,dateNeeded:report.requests[0].dateNeeded,
+    status:'IN_PROGRESS',liquidationStatus:'NOT_SUBMITTED',financeApproved:true,transferConfirmed:false,closed:false,
+    workflow:[{code:'transfer',label:'General Manager verification',candidate:true}]
+  },presentation:{requestor:'Fixture Requestor',fundSource:'Operating Fund',categories:['Office supplies']},
+  collaboration:{comments:[],audit:{events:[],requests:[],hasMore:false}}};
+  for(const viewport of [{width:1440,height:900},{width:768,height:1024},{width:360,height:844}]){
+    await page.setViewportSize(viewport);
+    await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body><div id="app">'+
+      renderFundTrackerNative({result:report,view:"tracker",detailResult,selectedRequestId:requestId})+'</div></body></html>');
+    await page.addStyleTag({content:styles});
+    const detail=page.getByRole('dialog',{name:'Fund Request Details'});
+    assert.equal(await detail.count(),1);
+    const geometry=await detail.evaluate(panel=>{
+      const box=panel.getBoundingClientRect(),body=panel.querySelector('.frt-reference-detail-body');
+      const head=panel.querySelector('.frt-reference-detail-head'),foot=panel.querySelector('.frt-reference-detail-footer');
+      const before=[head.getBoundingClientRect().top,foot.getBoundingClientRect().bottom];
+      body.scrollTop=body.scrollHeight;
+      return {left:box.left,right:box.right,top:box.top,bottom:box.bottom,width:innerWidth,height:innerHeight,
+        scrollable:body.scrollHeight>body.clientHeight,scrolled:body.scrollTop>0,
+        fixed:before[0]===head.getBoundingClientRect().top&&before[1]===foot.getBoundingClientRect().bottom};
+    });
+    assert.ok(geometry.left>=-1&&geometry.top>=-1&&geometry.right<=geometry.width+1&&geometry.bottom<=geometry.height+1,
+      'Rendered detail fits viewport '+viewport.width);
+    assert.ok(geometry.scrollable&&geometry.scrolled&&geometry.fixed,'Independent scroll with fixed header/footer '+viewport.width);
+    for(const label of ['Fund Request Information','GM Fund Transfer','Activity Timeline','Add Comment'])
+      assert.equal(await detail.getByRole('heading',{name:label,exact:true}).count(),1);
+    assert.equal(await detail.getByRole('button',{name:'Confirm Transfer',exact:true}).isEnabled(),true);
+    assert.equal(await detail.getByRole('button',{name:'Post Comment',exact:true}).isDisabled(),true);
+    assert.equal(await detail.getByRole('button',{name:'Export Audit Trail',exact:true}).isDisabled(),true);
+    assert.equal(await detail.locator('.frt-reference-lifecycle li').count(),5);
+  }
+  console.log('Fund Tracker reference detail: desktop, tablet, mobile geometry and controls verified.');
 
   await page.setContent(
     '<!doctype html><html><head><meta charset="utf-8"></head><body>' +

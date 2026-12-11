@@ -173,3 +173,20 @@ test('completed receipt attachment reuses existing signed Admin RPCs and never o
  assert.match(app,/storage\.verifyPrivateReceiptBinary\(requestId\)/);
  assert.match(app,/Receipt registered, but private binary verification failed/);
 });
+
+test('queue and confirmation preserve the verified purpose as escaped text',()=>{
+ const request={id:'qa-purpose',requestor:'Fixture',reference:'TEST',type:'vehicle',
+  status:'Awaiting Refueling',createdAt:'2026-11-10T16:50:14Z',revision:2,
+  purpose:'NON-OPERATIONAL QA <img src=x onerror=alert(1)>'};
+ const snap={...baseline,activeCount:1,queue:[request]};
+ const model=fuelTrackLightFuelsModel(args(snap));
+ assert.equal(model.queue[0].purpose,request.purpose);
+ for(const html of [renderFuelTrackLightFuels({...args(snap),actionEnabled:true}),
+  renderFuelTrackRefuelingDialog({...args(snap),dialog:{id:request.id,stage:'confirm'}})]){
+  assert.match(html,/Request purpose/);
+  assert.match(html,/NON-OPERATIONAL QA &lt;img/);
+  assert.doesNotMatch(html,/<img src=x/);
+ }
+ const queue=renderFuelTrackLightFuels({...args(snap),actionEnabled:true});
+ assert.match(queue,/data-action="ft3-mark-refueled"/);
+});

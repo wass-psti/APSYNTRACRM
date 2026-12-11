@@ -78,8 +78,21 @@ export function projectFRTRequestDetail(raw,{requestId,companyCode,workspaceId,r
    closed:isTime(raw.closed_at),workflow}};
 }
 
+// Opt-in metadata for the selected, already-authorized detail only. The
+// voucher projection joins preparedBy to the persisted requestor_id.
+export function projectFRTDetailMetadata(raw,{requestId,workspaceId,companyCode}={}){
+ const voucher=raw?.voucher;
+ if(!voucher||voucher.requestId!==requestId||voucher.workspaceId!==workspaceId||
+    voucher.company?.code!==companyCode||voucher.voucherNumber!==raw.voucher_no||
+    voucher.title!==raw.title||voucher.dateNeeded!==raw.date_needed)return null;
+ const text=(value,max)=>typeof value==='string'&&value.length<=max?value.trim():'';
+ const categories=Array.isArray(voucher.items)&&voucher.items.length<=100?
+  [...new Set(voucher.items.map(item=>text(item?.category,180)).filter(Boolean))]:[];
+ return {requestor:text(voucher.preparedBy,180),fundSource:text(voucher.fundSource,180),categories};
+}
+
 export async function loadFRTRequestDetailReadOnly({
- auth,api,requestId,companyCode,allowedRequestIds,workspaceId,expectedRole
+ auth,api,requestId,companyCode,allowedRequestIds,workspaceId,expectedRole,includePresentationMetadata=false
 }={}){
  if(!auth||!api||!uuid.test(requestId||'')||!uuid.test(workspaceId||'')||
     !Array.isArray(allowedRequestIds)||!allowedRequestIds.includes(requestId)||
@@ -118,6 +131,7 @@ export async function loadFRTRequestDetailReadOnly({
      after?.user_id!==user.id||after?.workspace_id!==workspaceId||
      after?.profile?.status!=='active')
    return fail('SIGNED_CONTEXT_CHANGED');
+  if(includePresentationMetadata)projected.presentation=projectFRTDetailMetadata(raw,{requestId,workspaceId,companyCode});
   return projected;
  }catch(err){
   return fail(err?.status===401?'SIGNED_SESSION_EXPIRED':
