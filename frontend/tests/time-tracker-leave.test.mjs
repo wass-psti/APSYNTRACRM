@@ -36,6 +36,25 @@ test('reviewers can decide other requests, never their own',()=>{
  assert.match(html,/Reject/);
  assert.match(html,/Cancel/);
 });
+test('System Admin retains read-only visibility of all leave balances',()=>{
+ const admin={
+  ...snapshot,role:'System Admin',can_review:false,can_view_all_balances:true,
+  balances:[
+   ...snapshot.balances,
+   {employee_id:'other',type_id:'vacation',allocated:12,used:3,remaining:9}
+  ],
+  ledger:[{employee_id:'other',kind:'deduction',used_delta:1,created_at:'2026-01-01T00:00:00Z'}]
+ };
+ const html=renderLeaveManager(admin,{tab:'balances'});
+ assert.match(html,/Other/);
+ assert.match(html,/Employees/);
+ assert.doesNotMatch(html,/data-lrm-action="adjust"/);
+});
+test('HR retains full leave balance administration',()=>{
+ const hr={...snapshot,role:'HR',can_review:true,can_view_all_balances:true};
+ const html=renderLeaveManager(hr,{tab:'balances'});
+ assert.match(html,/data-lrm-action="adjust"/);
+});
 test('pending work days remain separate from used credits',()=>{
  const html=renderLeaveManager(snapshot,{tab:'balances',modal:{kind:'file'}});
  assert.match(html,/<strong>8<\/strong> \/ 10 left/);
