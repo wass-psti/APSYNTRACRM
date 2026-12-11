@@ -9,13 +9,13 @@ ALTER TABLE public.apsyntra_workspace_module_roles
  DROP CONSTRAINT apsyntra_workspace_module_roles_module_id_check,
  ADD CONSTRAINT apsyntra_workspace_module_roles_module_id_check CHECK (
   module_id IN ('time-tracker','fueltrack-plus','tradelink','order-intake','employee-eval','aps-aims')
-  OR (module_id IN ('fm1-ticketing','chatroom','daily-department-activity','intracom','inventory')
+  OR (module_id IN ('fm1-ticketing','chatroom','daily-department-activity','intracom','inventory','paseo-de-lomboy')
       AND role='access-only')
  );
 
 CREATE FUNCTION private.apsyntra_auxiliary_application_keys()
 RETURNS text[] LANGUAGE sql IMMUTABLE SET search_path='' AS $fn$
- SELECT ARRAY['fm1-ticketing','chatroom','daily-department-activity','intracom','inventory']::text[];
+ SELECT ARRAY['fm1-ticketing','chatroom','daily-department-activity','intracom','inventory','paseo-de-lomboy']::text[];
 $fn$;
 
 -- This is an entry flag, not a domain role or an authentication substitute.
@@ -190,6 +190,55 @@ BEGIN
  END LOOP;
 END;
 $patch$;
+
+-- Signed CRM entry only. The public guest portal and independent venue
+-- administrator service keep their existing routes and grants.
+CREATE FUNCTION public.paseo_crm_entry_v1(
+ p_workspace_id uuid,p_query text DEFAULT '',
+ p_before_created_at timestamptz DEFAULT NULL,p_before_id uuid DEFAULT NULL
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $fn$
+DECLARE
+ u uuid:=auth.uid();
+ args jsonb;
+ admin_check jsonb;
+ courts jsonb;
+ page jsonb;
+ projection jsonb;
+BEGIN
+ PERFORM public.apsyntra_auxiliary_access_my_v1(p_workspace_id);
+ PERFORM private.apsyntra_auxiliary_require_access(p_workspace_id,u,'paseo-de-lomboy');
+ IF length(trim(coalesce(p_query,'')))>120 OR
+  (p_before_created_at IS NULL)<>(p_before_id IS NULL) THEN
+  RAISE EXCEPTION 'Invalid Paseo page request' USING ERRCODE='22023';
+ END IF;
+ args:=jsonb_build_object('actorId',u);
+ admin_check:=public.pdl_backend_v1('admin_check',args);
+ IF admin_check->'allowed' IS DISTINCT FROM 'true'::jsonb THEN
+  -- Ordinary app access provides the public booking entry only.
+  RETURN jsonb_build_object('contract','paseo-crm-entry-v1','workspaceId',p_workspace_id,
+    'userId',u,'status','GUEST');
+ END IF;
+ courts:=public.pdl_backend_v1('admin_courts',args);
+ page:=public.pdl_admin_lifecycle_v1('page',args||jsonb_build_object(
+  'q',trim(coalesce(p_query,'')),'limit',25,'beforeCreatedAt',p_before_created_at,'beforeId',p_before_id));
+ IF jsonb_typeof(courts->'courts') IS DISTINCT FROM 'array'
+  OR jsonb_typeof(page->'reservations') IS DISTINCT FROM 'array'
+  OR courts ? 'error' OR page ? 'error' THEN
+  RAISE EXCEPTION 'Paseo management projection unavailable' USING ERRCODE='42501';
+ END IF;
+ -- Return only the fields consumed by the existing native CRM read view.
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id',r->>'id','name',r->>'full_name',
+   'bookingStatus',r->>'booking_status','paymentStatus',r->>'payment_status') ORDER BY ord),'[]'::jsonb)
+ INTO projection
+ FROM jsonb_array_elements(page->'reservations') WITH ORDINALITY AS rows(r,ord);
+ RETURN jsonb_build_object('contract','paseo-crm-entry-v1','workspaceId',p_workspace_id,
+  'userId',u,'status','VERIFIED','courtCount',jsonb_array_length(courts->'courts'),
+  'enabledCourtCount',(SELECT count(*) FROM jsonb_array_elements(courts->'courts') c WHERE c->'enabled'='true'::jsonb),
+  'nextCursor',page->'nextCursor','reservations',projection);
+END;
+$fn$;
+REVOKE ALL ON FUNCTION public.paseo_crm_entry_v1(uuid,text,timestamptz,uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.paseo_crm_entry_v1(uuid,text,timestamptz,uuid) TO authenticated;
 
 REVOKE ALL ON FUNCTION private.apsyntra_auxiliary_application_keys() FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION private.apsyntra_auxiliary_access_enabled(uuid,uuid,text) FROM PUBLIC,anon,authenticated,service_role;
