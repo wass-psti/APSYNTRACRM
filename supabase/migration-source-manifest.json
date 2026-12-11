@@ -3304,6 +3304,13 @@
       "file": "20261211020506_cp_pl_pde_act_03_9_native_tender_documents.sql",
       "bytes": 11341,
       "sha256": "18f9a6dacbf8c868e0956f6744701869b7d72bb62b4221bfc4b15e74c06466c1"
+    },
+    {
+      "version": "20261211101500",
+      "name": "cp_intracom_07a1_toolbox_briefing",
+      "file": "20261211101500_cp_intracom_07a1_toolbox_briefing.sql",
+      "bytes": 23235,
+      "sha256": "ac90a6031244bbf42197bdc5acc7f93f58fe2b35c61922ac01296b36f0df9b8b"
     }
   ],
   "applied_only": [
