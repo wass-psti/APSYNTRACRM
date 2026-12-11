@@ -10,6 +10,12 @@ on:
       - 'frontend/frt-payee-correction.js'
       - 'frontend/tests/frt-payee-correction.test.mjs'
       - 'frontend/tests/board-cache-channel.test.mjs'
+      - 'frontend/apps/FundTracker/registry-model.js'
+      - 'frontend/frt-finance-readonly.js'
+      - 'frontend/tests/frt-requestor-edit.test.mjs'
+      - 'frontend/tests/frt-requestor-owner-eligibility.test.mjs'
+      - 'sql/tests/cp-frt-requestor-edit-01a-disposable.sql'
+      - 'supabase/migration-candidates/cp-frt-requestor-edit-01a.sql'
       - 'scripts/cp-frt-flow03k-disposable-acceptance.sh'
       - 'sql/tests/cp-frt-flow03k-disposable.sql'
       - 'supabase/migrations/20261119090447_cp_frt_flow03l_payee_correction_activation.sql'
@@ -37,9 +43,13 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Verify migration ledger and byte-for-byte source manifest
         run: node scripts/verify-migration-source-manifest.mjs
-      - name: Run FRT payee, voucher and caching regression suite
-        run: node --test frontend/tests/frt-payee-correction.test.mjs frontend/tests/frt-voucher.test.mjs frontend/tests/frt-accounting.test.mjs frontend/tests/board-cache-channel.test.mjs
-      - name: Verify payee correction against disposable PostgreSQL 17
+      - name: Run FRT payee, voucher, caching and requestor edit regression suite
+        run: node --test frontend/tests/frt-payee-correction.test.mjs frontend/tests/frt-voucher.test.mjs frontend/tests/frt-accounting.test.mjs frontend/tests/board-cache-channel.test.mjs frontend/tests/frt-requestor-edit.test.mjs frontend/tests/frt-requestor-owner-eligibility.test.mjs
+      - name: Verify payee correction and requestor edit against disposable PostgreSQL 17
         run: bash scripts/cp-frt-flow03k-disposable-acceptance.sh
       - name: Verify production frontend build
-        run: npm run build
+        run: |
+          npm run build
+          npm run build:cloudflare:production
+      - name: Run complete frontend regression
+        run: npm test

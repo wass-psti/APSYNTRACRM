@@ -236,6 +236,7 @@ import {canSubmitFRTComment,renderFRTComments,renderFRTActivityEvents,renderFRTA
 import {loadFRTAttachmentCounts,loadFRTAttachmentPage} from './frt-attachment-metadata.js';
 import {FRTAttachmentTransfer} from './frt-attachment-transfer.js';
 import {validateFRTEditSnapshot,hydrateFRTEditWizard,collectFRTEditPayload} from './frt-request-edit.js';
+import {canEditFRTRequest} from './apps/FundTracker/registry-model.js';
 import {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidationForm} from './frt-liquidation-ui.js';
 import {renderFRTActionReview} from './frt-finance-ui.js';
 import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './frt-archive-ui.js';
@@ -14855,7 +14856,7 @@ async function action(name,button){
     const selected=report.requests.find(row=>row.requestId===requestId);
     const workspaceId=state.context?.workspace_id,companyCode=report.companyCode,role=report.role;
     const actor=auth.userId,seq=routeSerial,boardId=state.boardId;
-    if(!selected||modal||!['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'].includes(role))return;
+    if(!selected||modal||!canEditFRTRequest(selected,role))return;
     const scope={workspaceId,requestId,companyCode,voucherNumber:selected.voucher};
     const args={p_workspace_id:workspaceId,p_request_id:requestId,p_company:companyCode};
     const current=()=>seq===routeSerial&&state.boardId===boardId&&state.tab==='finance'&&
@@ -14864,6 +14865,7 @@ async function action(name,button){
     try{
      const snapshot=validateFRTEditSnapshot(await db.rpc('frt_edit_request_snapshot',args),scope);
      if(!current()||modal)return;
+     if(role==='REQUESTOR'&&!snapshot.canEditFinancial)throw new Error('Request is no longer eligible for editing.');
      const body='<p class="note">Editing '+e(snapshot.voucherNumber)+'. The existing company, request date and voucher number are retained.</p>'+
       renderFRTRequestWizard({companies:report.companies,requestDate:snapshot.requestDate,editing:true,filingStatus:snapshot.filingStatus});
      let uncertain=false;

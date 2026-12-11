@@ -174,7 +174,8 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
     return denied('FRT_REQUEST_ROW_CONTRACT_INVALID');
    if(requests.length<100)requests.push({
     requestId:item.id,voucher:item.voucher_no||'—',title:item.title,status:item.status,
-    dateNeeded:item.date_needed||'—',filingStatus:item.filing_status
+    dateNeeded:item.date_needed||'—',filingStatus:item.filing_status,
+    ...(membership.role==='REQUESTOR'&&item.can_edit_own===true?{canEditOwn:true}:{})
    });
   }
   // The native register is additive: selected-company requests and analytics
@@ -201,7 +202,8 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
       requestIds.add(item.id.toLowerCase());
       globalRequests.push({requestId:item.id,companyCode:company.code,
        companyName:company.name,voucher:item.voucher_no||'—',title:item.title,
-       status:item.status,dateNeeded:item.date_needed||'—',filingStatus:item.filing_status});
+       status:item.status,dateNeeded:item.date_needed||'—',filingStatus:item.filing_status,
+       ...(membership.role==='REQUESTOR'&&item.can_edit_own===true?{canEditOwn:true}:{})});
      }
     }
     register={status:'PASS',requests:globalRequests,limitedCompanies,visibleLimitPerCompany:100};

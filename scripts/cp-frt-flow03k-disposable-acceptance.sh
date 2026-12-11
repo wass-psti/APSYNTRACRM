@@ -63,3 +63,63 @@ SQL
 psql_in -q < supabase/migration-candidates/cp-frt-reference-02j-edit-request.sql
 psql_in -1 < sql/tests/cp-frt-reference-02j-edit-disposable.sql
 echo "CP-FRT-REFERENCE-02J atomic edit disposable acceptance PASS."
+
+# Append this extension to scripts/cp-frt-flow03k-disposable-acceptance.sh.
+# It relies on the EXISTING isolated postgres:17 container and psql_in helper.
+# Never invoke against production.
+
+# The original payee/edit runner does not install the signed list projection.
+# Extract only its already-deployed function definition; no unrelated migration.
+python3 - <<'PY' | psql_in -q
+from pathlib import Path
+import hashlib
+source = Path('supabase/migrations/20261112091926_cp_frt_filing01_signed_default_and_atomic_update_20261112.sql').read_text()
+start = source.index('CREATE OR REPLACE FUNCTION public.frt_board_list_safe(')
+end = source.index('END $fn$;', start) + len('END $fn$;')
+statement = source[start:end]
+assert hashlib.sha256(statement.split('$fn$')[1].encode()).hexdigest() == '9ad1f016a6184f39ad8695db497ffcd2d4b21361a2f8453676a4f6c59654546b'
+print(statement)
+# Match the established production EXECUTE grants IN THIS DISPOSABLE FIXTURE ONLY.
+print('REVOKE ALL ON FUNCTION public.frt_board_list_safe(uuid,text,text) FROM PUBLIC,anon,authenticated;')
+print('GRANT EXECUTE ON FUNCTION public.frt_board_list_safe(uuid,text,text) TO authenticated;')
+PY
+
+# Verify the exact reviewed candidate before disposable execution.
+printf '%s  %s\n' '24110ae6a56e580a2689a5038b1200e676db19a0b0db4d7ee81440d24b56d138' 'supabase/migration-candidates/cp-frt-requestor-edit-01a.sql' | sha256sum -c -
+
+# Execute the candidate and verify that CREATE OR REPLACE preserves existing ACLs.
+# Keep the pre/post comparison in one psql connection so its temp table is scoped.
+{
+cat <<'SQL'
+CREATE TEMP TABLE owner_edit_acl_before AS
+SELECT p.oid,p.proowner,p.proacl,p.prosecdef,p.proconfig
+FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='public' AND p.proname IN ('frt_board_list_safe','frt_edit_request_snapshot','frt_edit_request_cas');
+DO $check$
+BEGIN
+ IF (SELECT count(*) FROM owner_edit_acl_before)<>3 OR EXISTS(
+  SELECT 1 FROM owner_edit_acl_before b WHERE NOT has_function_privilege('authenticated',b.oid,'EXECUTE')
+  OR has_function_privilege('anon',b.oid,'EXECUTE')
+ ) THEN RAISE EXCEPTION 'Existing fixture RPC privileges differ'; END IF;
+END $check$;
+SQL
+cat supabase/migration-candidates/cp-frt-requestor-edit-01a.sql
+cat <<'SQL'
+DO $check$
+BEGIN
+ IF EXISTS(
+  SELECT 1 FROM owner_edit_acl_before b LEFT JOIN pg_proc p ON p.oid=b.oid
+  WHERE p.oid IS NULL OR p.proowner IS DISTINCT FROM b.proowner
+  OR p.proacl IS DISTINCT FROM b.proacl OR p.prosecdef IS DISTINCT FROM b.prosecdef
+  OR p.proconfig IS DISTINCT FROM b.proconfig
+ ) THEN RAISE EXCEPTION 'Candidate changed existing routine authority'; END IF;
+ IF has_table_privilege('authenticated','public.frt_requests','SELECT') OR
+    has_table_privilege('authenticated','public.frt_requests','UPDATE') OR
+    has_table_privilege('authenticated','public.frt_requests','INSERT') OR
+    has_table_privilege('authenticated','public.frt_requests','DELETE') THEN
+  RAISE EXCEPTION 'Direct request table privilege unexpectedly enabled'; END IF;
+END $check$;
+SQL
+} | psql_in -q
+psql_in < sql/tests/cp-frt-requestor-edit-01a-disposable.sql
+echo "CP-FRT-REQUESTOR-EDIT-01A owner-only atomic edit disposable acceptance PASS."
