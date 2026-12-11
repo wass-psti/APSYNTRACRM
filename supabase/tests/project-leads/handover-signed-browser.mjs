@@ -44,6 +44,8 @@ export async function qualifyHandoverPreparation({sql,context,origin,accounts,wo
  const saved=await read(seller);assert.equal(saved.lead.version,3);assert.equal(saved.checklist.find(x=>x.id===manual.id).complete,true);
  const stale=await call(admin,"project_leads_handover_write_v1",{p_expected_version:2,p_operation:"checklist",p_fields:{definitionId:manual.id,complete:false}});assert.equal(stale.status,409);
  const orderForm=view.getByRole("form",{name:"Purchase order editor"});
+ assert.equal(await orderForm.count(),1,"Exactly one PO form after manager and checklist writes");
+ assert.equal(await view.getByRole("article",{name:"Procurement preview"}).count(),1,"Exactly one procurement preview");
  await orderForm.getByRole("combobox",{name:"Accepted quotation",exact:true}).selectOption(quote.id);
  await orderForm.getByLabel("Purchase order number").fill("ACT04-PO-BROWSER");
  await orderForm.getByLabel("Purchase order date").fill("2026-12-11");
@@ -51,11 +53,13 @@ export async function qualifyHandoverPreparation({sql,context,origin,accounts,wo
  await orderForm.getByRole("combobox",{name:"Purchase order currency",exact:true}).selectOption("USD");
  await orderForm.getByRole("button",{name:"Record purchase order",exact:true}).click();
  await orderForm.getByRole("button",{name:"Save purchase order changes",exact:true}).waitFor();
+ assert.equal(await orderForm.count(),1,"Exactly one PO form after recording");
  let recorded=await read(seller);assert.equal(recorded.lead.version,4);assert.equal(recorded.orders[0].varianceVsQuote,"0.0000");assert.equal(recorded.orders[0].documentAssociated,false);assert.equal(recorded.procurement.preview.budgetTotal,"120.00");
  await orderForm.getByLabel("Purchase order amount").fill("11");
  await orderForm.getByLabel("Variance note").fill("Approved disposable variance");
  await orderForm.getByRole("button",{name:"Save purchase order changes",exact:true}).click();
  await view.getByText("Variance in quotation currency: 58.0000",{exact:true}).waitFor();
+ assert.equal(await orderForm.count(),1,"Exactly one PO form after editing");
  recorded=await read(seller);assert.equal(recorded.lead.version,5);assert.equal(recorded.orders[0].varianceVsQuote,"58.0000");assert.equal(recorded.orders[0].verifiedAt,null);
  await page.reload();await view.getByText("Handover preparation saved.",{exact:true}).waitFor({state:"detached"});await view.getByRole("button",{name:"Reopen item",exact:true}).waitFor();
  assert.equal(await orderForm.getByLabel("Purchase order number").inputValue(),"ACT04-PO-BROWSER");

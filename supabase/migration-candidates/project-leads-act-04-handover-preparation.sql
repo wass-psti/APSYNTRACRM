@@ -320,7 +320,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $pl$
 DECLARE c jsonb:=project_leads.require_lead_write(w); actor uuid:=(c->'actor'->>'id')::uuid;
  l project_leads.leads%ROWTYPE; h project_leads.handovers%ROWTYPE; d project_leads.checklist_item_defs%ROWTYPE;
  p project_leads.purchase_orders%ROWTYPE; q project_leads.quotes%ROWTYPE; project_row project_leads.projects%ROWTYPE; target_stage uuid;
- manager_id uuid; complete boolean; item_notes text; stamp timestamptz:=clock_timestamp(); po_id uuid; file_id uuid; po_number text; po_date date; po_amount numeric; po_currency text; variance numeric; po_note text; quote_changed boolean; reopen_reason text; readiness jsonb; evidence jsonb; source jsonb; code text; documents jsonb; completed_items jsonb; was_existing boolean;
+ manager_id uuid; complete boolean; item_notes text; stamp timestamptz:=clock_timestamp(); po_id uuid; file_id uuid; po_number text; po_date date; po_amount numeric; po_currency text; variance numeric; po_note text; quote_changed boolean; reopen_reason text; readiness jsonb; evidence jsonb; source jsonb; assigned_project_code text; documents jsonb; completed_items jsonb; was_existing boolean;
 BEGIN
  IF op IS NULL OR op NOT IN ('manager','checklist','order','reopen','complete') OR jsonb_typeof(fields) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Invalid handover operation' USING ERRCODE='22023'; END IF;
  l:=project_leads.lock_lead(k,expected);
@@ -365,26 +365,26 @@ BEGIN
   was_existing:=FOUND;
   IF was_existing THEN
    IF project_row."archivedAt" IS NOT NULL OR project_row."handoverId" IS DISTINCT FROM h.id OR project_row."projectCode" IS DISTINCT FROM h."projectCode" THEN RAISE EXCEPTION 'Existing project identity requires reconciliation' USING ERRCODE='PT409'; END IF;
-   code:=project_row."projectCode";
+   assigned_project_code:=project_row."projectCode";
    UPDATE project_leads.projects SET "purchaseOrderId"=p.id,"projectManagerId"=h."projectManagerId",version=version+1,"updatedById"=actor,"updatedAt"=stamp WHERE id=project_row.id RETURNING * INTO project_row;
   ELSE
-   code:=project_leads.handover_next_project_code(stamp);
-   IF h."projectCode" IS NOT NULL AND h."projectCode"<>code THEN RAISE EXCEPTION 'Existing handover project code requires reconciliation' USING ERRCODE='PT409'; END IF;
+   assigned_project_code:=project_leads.handover_next_project_code(stamp);
+   IF h."projectCode" IS NOT NULL AND h."projectCode"<>assigned_project_code THEN RAISE EXCEPTION 'Existing handover project code requires reconciliation' USING ERRCODE='PT409'; END IF;
    INSERT INTO project_leads.projects(id,"projectCode","leadId","purchaseOrderId","handoverId","projectManagerId","createdById","updatedById","updatedAt")
-   VALUES(gen_random_uuid(),code,k,p.id,h.id,h."projectManagerId",actor,actor,stamp) RETURNING * INTO project_row;
+   VALUES(gen_random_uuid(),assigned_project_code,k,p.id,h.id,h."projectManagerId",actor,actor,stamp) RETURNING * INTO project_row;
   END IF;
   SELECT coalesce(jsonb_agg(jsonb_build_object('attachmentId',a.id,'fileId',f.id,'ownerType',a."ownerType",'checksum',f.checksum) ORDER BY a.id),'[]'::jsonb) INTO documents
   FROM project_leads.attachments a JOIN project_leads.stored_files f ON f.id=a."fileId" WHERE a."archivedAt" IS NULL AND f."archivedAt" IS NULL AND f.status='READY' AND f."scannedAt" IS NOT NULL AND ((a."ownerType"='quote' AND a."ownerId"=q.id) OR (a."ownerType"='library_lead' AND a."ownerId"=k));
   SELECT coalesce(jsonb_agg(jsonb_build_object('id',definition.id,'key',definition.key,'completedAt',i."completedAt",'completedById',i."completedById") ORDER BY definition."sortOrder",definition.id),'[]'::jsonb) INTO completed_items
   FROM project_leads.handover_checklist_items i JOIN project_leads.checklist_item_defs definition ON definition.id=i."definitionId" WHERE i."handoverId"=h.id AND i."archivedAt" IS NULL AND i."isComplete" AND definition."isActive" AND definition."archivedAt" IS NULL;
-  UPDATE project_leads.handovers SET "projectCode"=code,"completedAt"=stamp,"completedById"=actor,version=version+1,"updatedAt"=stamp,"updatedById"=actor WHERE id=h.id;
+  UPDATE project_leads.handovers SET "projectCode"=assigned_project_code,"completedAt"=stamp,"completedById"=actor,version=version+1,"updatedAt"=stamp,"updatedById"=actor WHERE id=h.id;
   UPDATE project_leads.leads SET "stageId"=target_stage,"projectManagerId"=h."projectManagerId",version=expected+1,"updatedAt"=stamp,"updatedById"=actor WHERE id=k;
   INSERT INTO project_leads.stage_history(id,"leadId","fromStageId","toStageId","changedById",reason,"createdById","updatedById","updatedAt")
   VALUES(gen_random_uuid(),k,l."stageId",target_stage,actor,'Hand over to execution',actor,actor,stamp);
   PERFORM project_leads.client_audit(actor,'lead.stage.changed','lead',k,jsonb_build_object('from','po_received','to','handed_over','reason','Hand over to execution'));
-  PERFORM project_leads.client_audit(actor,'handover.completed','handover',h.id,jsonb_build_object('projectId',project_row.id,'projectCode',code,'leadId',k,'quoteId',q.id,'quoteRevision',q.revision,'quoteVersion',q.version,'poId',p.id,'poVersion',p.version,'poFileId',p."receivedFileId",'projectManagerId',h."projectManagerId",'procurement',jsonb_build_object('quoteId',q.id,'poId',p.id,'sourceHash',source->'sourceHash','generatedAt',evidence->'generatedAt','boq',source->'model'->'rows','documents',evidence->'files'),'documents',documents,'checklist',completed_items,'completedAt',stamp,'recompletion',was_existing));
+  PERFORM project_leads.client_audit(actor,'handover.completed','handover',h.id,jsonb_build_object('projectId',project_row.id,'projectCode',assigned_project_code,'leadId',k,'quoteId',q.id,'quoteRevision',q.revision,'quoteVersion',q.version,'poId',p.id,'poVersion',p.version,'poFileId',p."receivedFileId",'projectManagerId',h."projectManagerId",'procurement',jsonb_build_object('quoteId',q.id,'poId',p.id,'sourceHash',source->'sourceHash','generatedAt',evidence->'generatedAt','boq',source->'model'->'rows','documents',evidence->'files'),'documents',documents,'checklist',completed_items,'completedAt',stamp,'recompletion',was_existing));
   INSERT INTO project_leads.notifications(id,"userId",type,"entityType","entityId",channel,payload,"createdById","updatedById","updatedAt")
-  SELECT gen_random_uuid(),u.id,'stage','lead',k,'in_app',jsonb_build_object('leadId',k,'projectId',project_row.id,'projectCode',code,'stage','handed_over','event','handover.completed'),actor,actor,stamp
+  SELECT gen_random_uuid(),u.id,'stage','lead',k,'in_app',jsonb_build_object('leadId',k,'projectId',project_row.id,'projectCode',assigned_project_code,'stage','handed_over','event','handover.completed'),actor,actor,stamp
   FROM project_leads.users u WHERE u.status='ACTIVE' AND u."archivedAt" IS NULL AND (u.id=h."projectManagerId" OR EXISTS(SELECT 1 FROM project_leads.lead_assignees a WHERE a."leadId"=k AND a."userId"=u.id AND a."archivedAt" IS NULL));
   RETURN project_leads.read_handover_preparation(w,k);
  END IF;
@@ -401,7 +401,7 @@ BEGIN
   po_id:=nullif(fields->>'id','')::uuid;po_number:=nullif(btrim(fields->>'poNo'),'');po_date:=(fields->>'poDate')::date;
   po_amount:=(fields->>'amount')::numeric;po_currency:=fields->>'currencyCode';po_note:=nullif(btrim(fields->>'note'),'');
   IF po_number IS NULL OR length(po_number)>100 OR length(po_note)>4000 OR to_char(po_date,'YYYY-MM-DD')<>fields->>'poDate'
-   OR NOT EXISTS(SELECT 1 FROM project_leads.currencies WHERE code=po_currency AND "isActive" AND "archivedAt" IS NULL) THEN RAISE EXCEPTION 'Valid PO number, date and active currency required' USING ERRCODE='22023'; END IF;
+   OR NOT EXISTS(SELECT 1 FROM project_leads.currencies currency WHERE currency.code=po_currency AND currency."isActive" AND currency."archivedAt" IS NULL) THEN RAISE EXCEPTION 'Valid PO number, date and active currency required' USING ERRCODE='22023'; END IF;
   SELECT * INTO q FROM project_leads.quotes WHERE id=(fields->>'quoteId')::uuid AND "leadId"=k AND status='ACCEPTED' AND "archivedAt" IS NULL FOR SHARE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Select an accepted quotation for this lead' USING ERRCODE='22023'; END IF;
   variance:=project_leads.handover_po_variance(po_amount,q."grandTotal",po_currency,q."currencyCode",q."fxSnapshot");
