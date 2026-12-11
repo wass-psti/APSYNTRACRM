@@ -801,6 +801,13 @@ try {
       analyticsButtonBackground: getComputedStyle(analyticsButton).backgroundColor,
       analyticsButtonContrast: contrastRatio(getComputedStyle(analyticsButton).color, getComputedStyle(analyticsButton).backgroundColor),
       activityButtonContrast: contrastRatio(getComputedStyle(activityButton).color, getComputedStyle(activityButton).backgroundColor),
+      activityButtonClass: activityButton.className,
+      activityButtonAction: activityButton.getAttribute("data-action"),
+      activityButtonReactRoot: !!activityButton.closest(".tl-react-app-root"),
+      activityButtonSelectorMatch: activityButton.matches('.tl-react-app-root .tl-activity-heading-tools button[data-action="tradelink-activity-refresh"]'),
+      activityButtonPanelToken: getComputedStyle(activityButton).getPropertyValue("--tl-ui-panel").trim(),
+      activityButtonInlineStyle: activityButton.getAttribute("style"),
+      activityButtonComputedColor: getComputedStyle(activityButton).color,
       activityTotalContrast: contrastRatio(getComputedStyle(activityTotal).color, surfaceFor(activityTotal)),
       kpiContrast: contrastRatio(getComputedStyle(kpiValue).color, surfaceFor(kpiValue)),
       tableRowBackground: getComputedStyle(tableRow).backgroundColor,
@@ -817,6 +824,7 @@ try {
     const light = readTheme();
     return { dark, light };
   });
+  console.log("TradeLink activity theme diagnostics:", JSON.stringify({dark: themeAppearance.dark, light: themeAppearance.light}));
   assert.notEqual(themeAppearance.dark.topbarBackground, themeAppearance.light.topbarBackground,
     "TradeLink panels must visibly change between light and dark themes.");
   assert.notEqual(themeAppearance.dark.totalsBackground, themeAppearance.light.totalsBackground,
