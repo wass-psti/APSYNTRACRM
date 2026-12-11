@@ -49,7 +49,7 @@ test('reference navigation contains three tabs (History merged into Requests) an
  assert.doesNotMatch(html,/data-tab="history"/);
  assert.match(html,/Leave Manager/);
  assert.match(html,/<dialog/);
- assert.match(html,/value="Myself" readonly/);
+ assert.match(html,/select name="employee"/);
  assert.doesNotMatch(html,/My Profile|User Guide/);
 });
 test('pending records do not inflate approved leave statistics',()=>{
@@ -72,6 +72,13 @@ test('only HR gets the employee selector; System Admin and other roles self-file
  assert.match(html,/<option value="employee" selected>Myself<\/option>/);
  assert.match(html,/<option value="other">Other<\/option>/);
  assert.equal(canFileForOthers({...hr,can_review:false}),false);
+});
+test('System Admin cannot review or file for others even if a stale reviewer flag is true',()=>{
+ const data={...snapshot,role:'System Admin',can_review:true};
+ assert.equal(canFileForOthers(data),false);
+ const html=renderLeaveManager(data,{tab:'requests'});
+ assert.doesNotMatch(html,/data-lrm-action="approve"/);
+ assert.doesNotMatch(html,/data-lrm-action="reject"/);
 });
 
 test('same mounted scope retains content, filters and open filing modal during background reads',async t=>{
