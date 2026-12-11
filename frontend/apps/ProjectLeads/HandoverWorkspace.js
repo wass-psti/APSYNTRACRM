@@ -3,10 +3,10 @@ const button=(label,action,disabled=false)=>h("button",{type:"button",onClick:ac
 export function HandoverWorkspace({repository,leadId,actor,onBusy,onSnapshot}){
  const [data,setData]=useState(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[manager,setManager]=useState("");
- const [notes,setNotes]=useState({});
+ const [notes,setNotes]=useState({}),[needsRefresh,setNeedsRefresh]=useState(false);
  const lock=useRef(false),alive=useRef(false);
  const snapshot=useRef(onSnapshot);snapshot.current=onSnapshot;
- function accept(value){setData(value);setManager(value?.handover?.managerId??"");setNotes({});if(value)snapshot.current(value.lead);}
+ function accept(value){setNeedsRefresh(false);setData(value);setManager(value?.handover?.managerId??"");setNotes({});if(value)snapshot.current(value.lead);}
  async function load(){
   setLoading(true);setError("");setNotice("");
   try{const value=await repository.handover(leadId);if(alive.current)accept(value);}
@@ -15,15 +15,15 @@ export function HandoverWorkspace({repository,leadId,actor,onBusy,onSnapshot}){
  }
  useEffect(()=>{alive.current=true;void load();return()=>{alive.current=false;};},[repository,leadId]);
  async function write(operation,fields){
-  if(lock.current||!data?.editable)return;
+  if(lock.current||needsRefresh||!data?.editable)return;
   lock.current=true;setBusy(true);onBusy(true);setError("");setNotice("");
   try{const value=await repository.writeHandover(leadId,data.lead.version,operation,fields);if(alive.current){accept(value);setNotice("Handover preparation saved.");}}
-  catch(e){if(alive.current)setError((e.message||"Handover update failed.")+" Refresh before retrying.");}
+  catch(e){if(alive.current){setNeedsRefresh(true);setError((e.message||"Handover update failed.")+" Refresh before retrying.");}}
   finally{lock.current=false;if(alive.current){setBusy(false);onBusy(false);}}
  }
- const disabled=loading||busy;
+ const disabled=loading||busy||needsRefresh;
  return h("section",{className:"pl-detail-panel pl-collaboration","aria-label":"Handover workspace"},
-  h("h3",null,"Handover to execution"),button("Refresh handover",()=>void load(),disabled),
+  h("h3",null,"Handover to execution"),button("Refresh handover",()=>void load(),loading||busy),
   loading?h("p",{role:"status"},"Loading handover…"):null,
   error?h("p",{role:"alert",className:"pl-detail-error"},error):null,
   notice?h("p",{role:"status"},notice):null,

@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+
+// Genuine signed GoTrue session, actual PostgreSQL candidate RPCs; disposable CI only.
+export async function qualifyHandoverPreparation({sql,context,origin,accounts,workspace,clientA}){
+ const [admin,seller,engineer,viewer]=accounts,roles=["admin","sales_estimator","engineer","viewer"];
+ await sql`INSERT INTO project_leads.stage_definitions(id,key,label,"sortOrder","updatedAt") VALUES(gen_random_uuid(),'po_received','PO received',30,now()) ON CONFLICT(key) DO NOTHING`;
+ await sql`INSERT INTO project_leads.checklist_item_defs(id,key,label,"sortOrder","autoCheckRule","updatedAt") VALUES(gen_random_uuid(),'scope_boq_approved','Scope and BOQ approved',1,NULL,now()),(gen_random_uuid(),'procurement_list_issued','Procurement list issued',2,'procurement_list_generated',now()) ON CONFLICT(key) DO NOTHING`;
+ const [lead]=await sql`INSERT INTO project_leads.leads(id,"leadNo",name,"stageId","clientId","updatedAt") SELECT gen_random_uuid(),'ACT04-HANDOVER','Handover fixture',id,${clientA}::uuid,now() FROM project_leads.stage_definitions WHERE key='po_received' RETURNING id`;
+ const call=async(account,name,args={})=>{
+  const response=await fetch(origin+"/__document-detail",{method:"POST",headers:{authorization:"Bearer "+account.token,"content-type":"application/json"},body:JSON.stringify({name,args:{p_workspace_id:workspace,p_lead_id:lead.id,...args}})});
+  return {status:response.status,data:await response.json()};
+ };
+ const read=async(account=admin)=>{const result=await call(account,"project_leads_handover_v1");assert.equal(result.status,200,JSON.stringify(result.data));return result.data;};
+ const open=async(i)=>{
+  const page=await context.newPage();await page.addInitScript(v=>{window.documentAcceptanceFixture=v;},{...accounts[i],handoverLeadId:lead.id,quoteRole:roles[i],storageOrigin:process.env.S3_ENDPOINT});
+  await page.goto(origin+"/frontend/tests/fixtures/project-leads-documents.html");return page;
+ };
+ const first=await read();assert.equal(first.handover,null);assert.equal(first.lead.version,1);
+ const page=await open(0),view=page.getByRole("region",{name:"Handover workspace"});
+ await view.getByText("Preparation available.",{exact:true}).waitFor();
+ await view.getByText("No purchase orders recorded.",{exact:true}).waitFor();
+ assert.equal(await view.getByRole("button",{name:"Complete handover",exact:true}).count(),0);
+ await view.getByLabel("Choose active project manager").selectOption(first.managers[0].id);
+ await view.getByRole("button",{name:"Assign project manager",exact:true}).click();
+ await view.getByText("Handover preparation saved.",{exact:true}).waitFor();
+ const selected=await read();assert.equal(selected.handover.managerId,first.managers[0].id);assert.equal(selected.lead.version,2);
+ const auto=selected.checklist.find(x=>x.key==="procurement_list_issued"),manual=selected.checklist.find(x=>x.key==="scope_boq_approved");
+ assert.ok(auto&&manual);
+ assert.equal((await call(admin,"project_leads_handover_write_v1",{p_expected_version:2,p_operation:"checklist",p_fields:{definitionId:auto.id,complete:true}})).status,400);
+ assert.equal((await call(viewer,"project_leads_handover_write_v1",{p_expected_version:2,p_operation:"manager",p_fields:{managerId:first.managers[0].id}})).status,403);
+ const item=view.locator(".pl-collaboration-card").filter({has:page.getByText(manual.label,{exact:true})}).filter({has:page.getByLabel("Notes — "+manual.label)}).last();
+ await item.getByLabel("Notes — "+manual.label).fill("Disposable review");
+ await item.getByRole("button",{name:"Complete item",exact:true}).click();
+ await item.getByRole("button",{name:"Reopen item",exact:true}).waitFor();
+ const saved=await read(seller);assert.equal(saved.lead.version,3);assert.equal(saved.checklist.find(x=>x.id===manual.id).complete,true);
+ const stale=await call(admin,"project_leads_handover_write_v1",{p_expected_version:2,p_operation:"checklist",p_fields:{definitionId:manual.id,complete:false}});assert.equal(stale.status,409);
+ await page.reload();await view.getByText("Handover preparation saved.",{exact:true}).waitFor({state:"detached"});await view.getByRole("button",{name:"Reopen item",exact:true}).waitFor();
+ for(let i=0;i<4;i++){
+  const p=i===0?page:await open(i),panel=p.getByRole("region",{name:"Handover workspace"});
+  await panel.getByText(first.managers[0].name,{exact:true}).first().waitFor();
+  assert.equal(await panel.getByRole("button",{name:"Assign project manager",exact:true}).count(),i<2?1:0);
+  for(const width of [390,768,1440]){await p.setViewportSize({width,height:844});assert.ok(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"Handover overflow "+roles[i]+" "+width);}
+  if(i!==0)await p.close();
+ }
+ await page.close();
+ const [counts]=await sql`SELECT (SELECT count(*) FROM project_leads.handovers WHERE "leadId"=${lead.id}::uuid)::int AS handovers,(SELECT count(*) FROM project_leads.projects WHERE "leadId"=${lead.id}::uuid)::int AS projects`;
+ assert.deepEqual({...counts},{handovers:1,projects:0});
+ console.log("PROJECT_LEADS_ACT04_HANDOVER_BROWSER_PASS",{roles:4,viewports:12,manager:true,checklist:true,stale:true,noProject:true});
+}

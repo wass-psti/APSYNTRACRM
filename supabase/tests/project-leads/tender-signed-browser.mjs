@@ -56,5 +56,23 @@ export async function qualifyTenderLifecycle({sql,context,origin,accounts,worksp
   await p.close();console.log("PROJECT_LEADS_ACT_03_TENDER_ROLE_PASS",roles[i]);
  }
  const result=await write(seller,id,row.version,{status:"WON",bidBondStatus:"Released",notes:"Tender won"});assert.equal(result.status,200,JSON.stringify(result.data));assert.equal(result.data.tender.status,"WON");assert.equal(result.data.tender.submittedAt,row.submittedAt);
+ const hub=await context.newPage();
+ await hub.addInitScript(v=>{window.documentAcceptanceFixture=v;},{...admin,documentsHubLeadId:lead.id,quoteRole:"admin",storageOrigin:process.env.S3_ENDPOINT});
+ await hub.goto(origin+"/frontend/tests/fixtures/project-leads-documents.html");
+ const workspaceView=hub.getByRole("region",{name:"Lead documents workspace"});
+ const tenderFiles=workspaceView.getByRole("region",{name:"Tender documents"});
+ await tenderFiles.getByRole("region",{name:"Bid documents"}).waitFor();
+ assert.equal(await tenderFiles.getByRole("form",{name:"Tender editor"}).count(),0);
+ assert.equal(await tenderFiles.getByRole("button",{name:/^Get bid\./}).count(),4);
+ await tenderFiles.getByRole("button",{name:"Get "+row.documents[0].filename+" v"+row.documents[0].fileVersion,exact:true}).click();
+ const hubLink=tenderFiles.getByRole("link",{name:"Download "+row.documents[0].filename+" v"+row.documents[0].fileVersion,exact:true});await hubLink.waitFor();
+ const original=await fetch(await hubLink.getAttribute("href"));assert.equal(original.status,200);assert.deepEqual(Buffer.from(await original.arrayBuffer()),sources.find(x=>x[0]===row.documents[0].filename)[2]);
+ await workspaceView.getByRole("button",{name:"Quotation files",exact:true}).click();
+ const quoteFiles=workspaceView.getByRole("region",{name:"Quotation documents"});await quoteFiles.getByText("No quotations recorded.",{exact:true}).waitFor();
+ assert.equal(await quoteFiles.getByRole("form",{name:"Quotation editor"}).count(),0);
+ await workspaceView.getByRole("button",{name:"Tender files",exact:true}).click();
+ await workspaceView.getByRole("region",{name:"Bid documents"}).waitFor();
+ for(const width of [390,768,1440]){await hub.setViewportSize({width,height:844});assert.ok(await workspaceView.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"Documents hub overflow "+width);}
+ await hub.close();console.log("PROJECT_LEADS_ACT04_DOCUMENT_HUB_PASS");
  console.log("PROJECT_LEADS_ACT_03_TENDER_BROWSER_PASS",{roles:4,viewports:12,formats:3,versions:4,concurrency:true});
 }
