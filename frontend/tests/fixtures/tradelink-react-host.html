@@ -10,6 +10,7 @@
   <div id="tradelink-react-host" data-tl-react-host></div>
   <script type="module">
     import { createTradeLinkReactSync } from "../../tradelink-react-host.js";
+    import { renderTradeLinkDraftLineItem } from "../../tradelink-draft-workspace.js";
 
     const container = document.querySelector("#tradelink-react-host");
     const sync = createTradeLinkReactSync();
@@ -28,17 +29,11 @@
       const rows = Array.isArray(lineItems)
         ? lineItems
         : [{ id: "line-test-1", description: lineDescription }];
-      const lineItemMarkup = rows.map((item, index) => `
-        <div class="tl-reference-line-item" data-tradelink-line-item>
-          <label class="tl-draft-field">
-            <span>Item ${index + 1} description</span>
-            <textarea name="lineDescription">${item.description}</textarea>
-          </label>
-          <input type="hidden" name="lineKind" value="item">
-          <input type="hidden" name="lineId" value="${item.id}">
-          <button type="button" data-action="tradelink-draft-move-line" data-direction="up">Move up</button>
-        </div>
-      `).join("");
+      const lineItemMarkup = rows.map((item, index) =>
+        renderTradeLinkDraftLineItem({
+          kind: "item", quantity: 1, unitPrice: 1, ...item
+        }, documentType, "PHP", index)
+      ).join("");
 
       return `
         <div class="aps-tradelink-app tl-reference-portal">
