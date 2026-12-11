@@ -186,3 +186,80 @@ html[data-aps-monday-theme="dark"] #fueltrack-react-host .ft3-app-tab{color:#b0b
 html[data-aps-monday-theme="dark"] #fueltrack-react-host .ft3-app-tab.is-active{background:#29414b;color:#9fe0e4;border-color:#3e6974}
 html[data-aps-monday-theme="dark"] #fueltrack-react-host .ft3-react-app :is(.ft3-approval-card-details>div,.ft3-approval-decision,.ft3-activity-detail){background:#1a2834;border-color:#344454}
 @media(prefers-reduced-motion:reduce){#fueltrack-react-host .ft3-react-app *,#fueltrack-react-host .ft3-react-app *:before,#fueltrack-react-host .ft3-react-app *:after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
+/* CP-FT-UI-01 — operations-first visual refresh, scoped to FuelTrack. */
+#fueltrack-react-host .ft3-lucide{display:inline-block;flex:none;width:18px;height:18px;vertical-align:middle}
+#fueltrack-react-host .ft3-app-logo .ft3-lucide{width:26px;height:26px}
+#fueltrack-react-host .ft3-app-header{padding-block:20px}
+#fueltrack-react-host .ft3-app-brand strong{font-size:22px;font-weight:750;letter-spacing:-.04em}
+#fueltrack-react-host .ft3-app-brand small{font-size:12px}
+#fueltrack-react-host .ft3-app-logo{background:#0f766e;color:#fff;border-radius:12px}
+#fueltrack-react-host .ft3-preflight button{display:inline-flex;align-items:center;gap:8px;min-height:36px;font-size:12px}
+#fueltrack-react-host .ft3-app-tabs{padding:12px 22px;gap:6px}
+#fueltrack-react-host .ft3-app-tab{min-height:44px;border-radius:10px;font-size:13px;padding:10px 14px}
+#fueltrack-react-host .ft3-app-tab.is-active{background:#0f766e;color:#fff;border-color:#0f766e;box-shadow:0 2px 5px #0f766e20}
+#fueltrack-react-host .ft3-react-app :is(.ft3-approval-card,.ft3-light-card,.ft3-new-panel,.ft3-panel,.ft3-request-stat,.ft3-analytics-kpi,.ft3-dashboard-financial-card,.ft3-activity-pulse-card){box-shadow:0 2px 8px #16273a0b;border-radius:12px}
+#fueltrack-react-host .ft3-light-card{display:flex;flex-direction:column;gap:12px;padding:20px}
+#fueltrack-react-host .ft3-light-card-info{margin:0;padding:12px;border:1px solid var(--ft3-border);border-radius:10px;background:var(--ft3-subtle)}
+#fueltrack-react-host .ft3-light-card-info span{font-size:12px;color:var(--ft3-muted)}
+#fueltrack-react-host .ft3-light-card-info strong{font-size:14px;color:var(--ft3-ink)}
+#fueltrack-react-host .ft3-light-card-person h3{font-size:16px}
+#fueltrack-react-host .ft3-light-purpose{min-width:0;padding:12px 14px;margin:0;border:1px solid var(--ft3-border,#e2e8f0);border-radius:10px;background:var(--ft3-subtle,#f6f8fb);color:var(--ft3-ink,#1f2d3d)}
+#fueltrack-react-host .ft3-light-purpose span{display:block;font-size:12px;font-weight:700;color:var(--ft3-muted,#69798b)}
+#fueltrack-react-host .ft3-light-purpose p{margin:5px 0 0;font-size:14px;line-height:1.55;overflow-wrap:anywhere;white-space:pre-wrap}
+#fueltrack-react-host .ft3-light-reminder strong{display:flex;gap:8px;align-items:center}
+#fueltrack-react-host .ft3-light-metric{border-top:3px solid #0f766e}
+#fueltrack-react-host .ft3-light-metric small{font-size:12px}
+#fueltrack-react-host .ft3-light-metric strong{font-size:28px}
+#fueltrack-react-host .ft3-react-app :is(.ft3-light-mark,.ft3-approval-buttons button,.ft3-light-head button,.ft3-approvals-actions button){display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;font-size:13px}
+#fueltrack-react-host .ft3-light-mark{margin-top:auto;background:#0f766e}
+#fueltrack-react-host .ft3-refuel-dialog .ft3-light-purpose{margin:12px 0}
+#fueltrack-react-host .ft3-light-history-action{min-height:38px;font-size:12px}
+#fueltrack-react-host .ft3-approval-card-details strong{font-size:14px}
+#fueltrack-react-host .ft3-approval-card-details span{font-size:12px}
+#fueltrack-react-host .ft3-new-option-icon .ft3-lucide{width:24px;height:24px}
+@media(max-width:760px){
+ #fueltrack-react-host .ft3-app-tabs{padding:10px;gap:4px}
+ #fueltrack-react-host .ft3-app-tab{padding:10px 12px;flex-shrink:0}
+ #fueltrack-react-host .ft3-light-card{padding:16px}
+ #fueltrack-react-host .ft3-approval-buttons button{flex:1 1 130px}
+}
+html[data-aps-monday-theme="dark"] #fueltrack-react-host .ft3-app-tab.is-active{background:#115e59;color:#ecfdf5;border-color:#3b8b85}
+html[data-aps-monday-theme="dark"] #fueltrack-react-host .ft3-light-reminder{background:#203944;color:#d0e9ed;border-color:#3e6974}
+html[data-aps-monday-theme="dark"] #fueltrack-react-host .ft3-light-reminder p{color:#c3d9df}
+
+/* CP-FT-UI-01B — dedicated workspace visual expansion. */
+#fueltrack-react-host .ft3-react-app :is(.ft3-dashboard-hero,.ft3-analytics-hero,.ft3-requests-hero,.ft3-new-title){border:1px solid var(--ft3-border);border-radius:14px;background:var(--ft3-surface);color:var(--ft3-ink);box-shadow:0 2px 8px #16273a0b}
+#fueltrack-react-host .ft3-react-app :is(.ft3-dashboard-hero h2,.ft3-analytics-hero h2,.ft3-requests-hero h2,.ft3-new-title h2){color:var(--ft3-ink);font-size:clamp(23px,3vw,32px);font-weight:750;letter-spacing:-.035em}
+#fueltrack-react-host .ft3-react-app :is(.ft3-dashboard-hero p,.ft3-analytics-hero p,.ft3-requests-hero p,.ft3-new-title p){color:var(--ft3-muted);font-size:13px}
+#fueltrack-react-host .ft3-react-app :is(.ft3-dashboard-financial-card,.ft3-dashboard-completion,.ft3-analytics-kpi,.ft3-request-stat,.ft3-activity-pulse-card){border:1px solid var(--ft3-border);background:var(--ft3-subtle);color:var(--ft3-ink);min-width:0}
+#fueltrack-react-host .ft3-react-app :is(.ft3-dashboard-financial-value,.ft3-analytics-kpi strong,.ft3-request-stat strong){font-variant-numeric:tabular-nums;letter-spacing:-.035em;color:var(--ft3-ink)}
+#fueltrack-react-host .ft3-react-app :is(.ft3-dashboard-financial-label,.ft3-analytics-kpi-top,.ft3-request-stat-detail,.ft3-dashboard-financial-note){color:var(--ft3-muted)}
+#fueltrack-react-host .ft3-dashboard-financial-label{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:700}
+#fueltrack-react-host .ft3-dashboard-financial-label .ft3-lucide,#fueltrack-react-host .ft3-analytics-kpi-top .ft3-lucide{color:var(--ft3-accent);width:20px;height:20px}
+#fueltrack-react-host .ft3-dashboard-hero-footer{border-top:1px solid var(--ft3-border);color:var(--ft3-ink)}
+#fueltrack-react-host .ft3-dashboard-hero-footer :is(span,strong){color:var(--ft3-ink)}
+#fueltrack-react-host .ft3-dashboard-stage{border:1px solid var(--ft3-border);border-radius:10px;min-width:0}
+#fueltrack-react-host .ft3-react-app :is(.ft3-soft-action,.ft3-text-link,.ft3-analytics-section-tab,.ft3-request-view,.ft3-activity-export,.ft3-activity-refresh,.ft3-new-submit){display:inline-flex;align-items:center;justify-content:center;gap:8px}
+#fueltrack-react-host .ft3-react-app :is(.ft3-soft-action,.ft3-request-view,.ft3-activity-export,.ft3-activity-refresh,.ft3-new-submit){min-height:44px;font-size:13px;border-radius:9px}
+#fueltrack-react-host .ft3-analytics-toolbar,#fueltrack-react-host .ft3-request-workspace{background:var(--ft3-surface);border:1px solid var(--ft3-border);border-radius:12px}
+#fueltrack-react-host .ft3-react-app :is(.ft3-analytics-range a,.ft3-analytics-metric-filter a,.ft3-request-filter,.ft3-activity-filters button){min-height:38px;border-radius:8px;font-size:12px}
+#fueltrack-react-host .ft3-react-app :is(.ft3-request-search,.ft3-activity-search-wrap){color:var(--ft3-muted)}
+#fueltrack-react-host .ft3-react-app :is(.ft3-request-search,.ft3-activity-search-wrap) .ft3-lucide{flex-shrink:0}
+#fueltrack-react-host .ft3-request-person-copy strong,#fueltrack-react-host .ft3-activity-title-row strong{font-size:14px}
+#fueltrack-react-host .ft3-request-person-copy small,#fueltrack-react-host .ft3-activity-summary small{font-size:12px;line-height:1.5}
+#fueltrack-react-host .ft3-request-type-badge{display:inline-flex;align-items:center;gap:6px}
+#fueltrack-react-host .ft3-request-detail{border-radius:10px;border:1px solid var(--ft3-border);background:var(--ft3-subtle)}
+#fueltrack-react-host .ft3-activity-event-marker .ft3-lucide{width:16px;height:16px}
+#fueltrack-react-host .ft3-new-submit{width:100%;background:#0f766e;color:#fff}
+#fueltrack-react-host .ft3-new-submit:disabled{opacity:.65}
+#fueltrack-react-host .ft3-light-card-status .ft3-lucide{width:13px;height:13px}
+#fueltrack-react-host .ft3-refuel-close{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+#fueltrack-react-host .ft3-react-app :is(.ft3-approval-buttons button,.ft3-light-mark,.ft3-new-submit,.ft3-request-view):focus-visible{outline:3px solid #0f766e;outline-offset:3px}
+@media(max-width:760px){
+ #fueltrack-react-host .ft3-react-app :is(.ft3-dashboard-hero,.ft3-analytics-hero,.ft3-requests-hero,.ft3-new-title){padding:16px}
+ #fueltrack-react-host .ft3-react-app :is(.ft3-dashboard-hero-actions,.ft3-analytics-hero-actions,.ft3-requests-hero-actions,.ft3-request-toolbar-actions,.ft3-activity-actions){flex-wrap:wrap}
+ #fueltrack-react-host .ft3-react-app :is(.ft3-dashboard-financial-value,.ft3-analytics-kpi strong){font-size:clamp(18px,5vw,28px)}
+ #fueltrack-react-host .ft3-request-person-copy{min-width:0;overflow-wrap:anywhere}
+}
+html[data-aps-monday-theme="dark"] #fueltrack-react-host .ft3-react-app :is(.ft3-dashboard-hero,.ft3-analytics-hero,.ft3-requests-hero,.ft3-new-title,.ft3-analytics-toolbar,.ft3-request-workspace){background:var(--ft3-surface);color:var(--ft3-ink)}

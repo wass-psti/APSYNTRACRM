@@ -47,6 +47,7 @@ test('Approved requests flow to the existing LightFuels model without Board infe
  const model=fuelTrackLightFuelsModel({snapshot:p,boardId:board,workspaceId:workspace});
  assert.equal(model.activeCount,1);
  assert.equal(model.queue[0].status,'Awaiting Refueling');
+ assert.equal(model.queue[0].purpose,row.details.purpose);
 });
 test('unrecognized status or invalid counts fail closed',()=>{
  assert.equal(verifyFuelTrackBackendSnapshot({...snap,rows:[{...row,state:'fabricated'}]},board,workspace),null);

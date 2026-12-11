@@ -60,3 +60,28 @@ export function projectFundTrackerRegistry({
  return {summary,unified,registerAvailable,rows,statuses,allowedGroups,filter,filingFilter,
   from,to,filteredRows,pageSize,pageCount,currentPage,shown,selectedCompany,uniqueStatusOptions};
 }
+
+// A single presentation model for the React registry and native fallback.
+// Unconnected operations are visible but cannot dispatch a financial action.
+export function frtReferenceActions(row,role,detailBusy=false){
+ const hasId=typeof row.requestId==='string'&&row.requestId.length>0;
+ const editable=hasId&&['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'].includes(role);
+ const item=(label,icon,action='',props={})=>({label,icon,action,...props});
+ const unavailable='No existing general request attachment contract';
+ return {
+  quick:[
+   item('Discussion','message-square','frt-ui-dialog',{tone:'blue',section:'discussion',disabled:!hasId,ariaLabel:'Discussion for '+row.title}),
+   item('Upload attachments','upload','',{tone:'green',disabled:true,title:unavailable})
+  ],
+  menu:[
+   item('View Details','eye','frt-finance-detail',{disabled:!hasId||detailBusy}),
+   item('View Attachments','file-text','',{disabled:true,title:unavailable}),
+   item('Download All Attachments','download','',{tone:'green',disabled:true,title:unavailable}),
+   item('Editable Disbursement Voucher','download','frt-voucher-open',{disabled:!hasId}),
+   item('Repeat This Request','refresh-cw','',{disabled:true,title:'Requires a verified repeat-request contract'}),
+   item('Edit Request','square-pen','frt-finance-detail',{disabled:!editable||detailBusy,title:'Open existing request correction controls'}),
+   item('Archive Request','archive','frt-archive-review',{tone:'orange',disabled:!hasId||role!=='GENERAL_MANAGER'||detailBusy,title:'Review archive eligibility and confirm'}),
+   item('Delete Request','trash-2','',{tone:'red',disabled:true,title:'Financial records cannot be deleted using an unverified contract'})
+  ]
+ };
+}
