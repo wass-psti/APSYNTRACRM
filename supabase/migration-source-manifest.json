@@ -3381,6 +3381,13 @@
       "file": "20261211112609_cp_tt_lrm_admin_read_visibility.sql",
       "bytes": 3336,
       "sha256": "de256350d18f2e07f12586b32b02d0a9971cd2c3dd9491aa142479092482492a"
+    },
+    {
+      "version": "20261211120000",
+      "name": "cp_crm_app_access_03b_authoritative_access",
+      "file": "20261211120000_cp_crm_app_access_03b_authoritative_access.sql",
+      "bytes": 20367,
+      "sha256": "4eb65d95cd74d2648e3fa67b56a1864719047e6c412d2b08281a2a9f689938e9"
     }
   ],
   "applied_only": [

@@ -1,0 +1,34 @@
+name: CP-CRM-APP-ACCESS-03B Authoritative Application Access
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/20261211120000_cp_crm_app_access_03b_authoritative_access.sql'
+      - 'supabase/migration-source-manifest.json'
+      - 'scripts/cp-crm-app-access-03b-disposable.sh'
+      - 'sql/tests/cp-crm-app-access-03b-disposable-*.sql'
+      - '.github/workflows/cp-crm-app-access-03b-authoritative.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/20261211120000_cp_crm_app_access_03b_authoritative_access.sql'
+      - 'supabase/migration-source-manifest.json'
+      - 'scripts/cp-crm-app-access-03b-disposable.sh'
+      - 'sql/tests/cp-crm-app-access-03b-disposable-*.sql'
+      - '.github/workflows/cp-crm-app-access-03b-authoritative.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  authoritative-access:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify migration source manifest
+        run: node scripts/verify-migration-source-manifest.mjs
+      - name: Run disposable PostgreSQL role and application access acceptance
+        run: bash scripts/cp-crm-app-access-03b-disposable.sh
