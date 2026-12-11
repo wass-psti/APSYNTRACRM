@@ -54,7 +54,7 @@ Existing production discussions and attachments are not test fixtures and must n
 
 ## M9–M10 — Reconciliation and closure
 
-**VERIFIED.** Both disposable QA discussions created for acceptance were soft-deleted through the existing signed command path. `deleted_at` and `deleted_by` are populated for references 5 and 6; their create/rename/delete audit history remains. Final production state: 4 active original threads, 2 QA tombstones, 13 total events (8 original and 5 QA), 3 attachments and 4 notification rows. Migration version `20261211023747` is present exactly once. No further production cleanup or migration application is required.
+**VERIFIED.** Both disposable QA discussions created for acceptance were soft-deleted through the existing signed command path. `deleted_at` and `deleted_by` are populated for references 5 and 6; their create/delete audit history remains; reference 5 also retains its rename event. Final production state: 4 active original threads, 2 QA tombstones, 13 total events (8 original and 5 QA), 3 attachments and 4 notification rows. Migration version `20261211023747` is present exactly once. No further production cleanup or migration application is required.
 
 ## Execution constraints
 
