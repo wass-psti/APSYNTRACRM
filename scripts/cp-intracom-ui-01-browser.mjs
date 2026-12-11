@@ -128,6 +128,49 @@ try {
     workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
   });
 
+  await nativeRoot
+    .locator(".ic-portal__nav-item")
+    .filter({ hasText: "Daily Toolbox" })
+    .click();
+  await nativeRoot.getByRole("heading", { name: "Daily Toolbox" }).waitFor();
+  await nativeRoot
+    .getByRole("heading", { name: "Morning briefing", exact: true })
+    .waitFor();
+  await nativeRoot
+    .getByText("Fixture morning briefing", { exact: true })
+    .waitFor();
+  const audienceOptions = await nativeRoot
+    .locator('select[name="audience"] option')
+    .allTextContents();
+  assert.deepEqual(audienceOptions, ["All Group Workspaces"]);
+
+  await nativeRoot.getByRole("button", { name: "Open live view" }).click();
+  await nativeRoot.getByRole("heading", { name: "Live workload" }).waitFor();
+  await nativeRoot
+    .getByRole("button", { name: "Return to saved briefing" })
+    .click();
+  await nativeRoot
+    .getByRole("heading", { name: "Morning briefing", exact: true })
+    .waitFor();
+
+  await nativeRoot.getByRole("button", { name: "Presentation mode" }).click();
+  await nativeRoot.locator(".ic-portal--toolbox-presentation").waitFor();
+  for (const width of [768, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const toolboxOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    );
+    assert.equal(
+      toolboxOverflow,
+      false,
+      "Daily Toolbox must not cause page overflow at " + width + "px.",
+    );
+  }
+  await nativeRoot.getByRole("button", { name: "Exit presentation" }).click();
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   const gallery = page.locator(".ic-ui-preview");
   await gallery.getByRole("heading", { name: "INTRACOM Portal" }).waitFor();
   assert.equal(
