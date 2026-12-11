@@ -70,8 +70,26 @@ try{
    checks+=5;
   }
   if(section==="activity"){assert.equal(await page.locator("#ft3-activity-search").count(),1);assert.equal(await page.locator('[data-action="ft3-activity-filter"]').count(),5);assert.equal(await page.locator('[data-action="ft3-activity-expand"]').count(),1);assert.equal(await page.locator('[data-action="ft3-activity-export"]').count(),1);await page.locator('[data-action="ft3-activity-filter"][data-type="approved"]').click();assert.ok(await page.evaluate(()=>window.__ft02aActions.includes("ft3-activity-filter")));checks+=5;}
+  if(section==="analytics"){
+   // Real CRM shell retains a 280px sidebar at a tablet viewport.
+   await page.setViewportSize({width:855,height:900});
+   const fit=await page.evaluate(()=>{
+    const app=document.querySelector("#app"),previous=app.getAttribute("style");
+    try{
+     Object.assign(app.style,{marginLeft:"280px",width:"calc(100% - 280px)",padding:"0 15px",boxSizing:"border-box"});
+     const analytics=document.querySelector(".ft3-analytics-v2"),hero=analytics.querySelector(".ft3-analytics-hero"),toolbar=analytics.querySelector(".ft3-analytics-toolbar");
+     return {viewport:innerWidth,document:document.documentElement.scrollWidth,content:analytics.clientWidth,track:parseFloat(getComputedStyle(analytics).gridTemplateColumns),hero:[hero.clientWidth,hero.scrollWidth],toolbar:[toolbar.clientWidth,toolbar.scrollWidth]};
+    }finally{if(previous===null)app.removeAttribute("style");else app.setAttribute("style",previous);}
+   });
+   assert.ok(fit.content>=500&&fit.content<=575,JSON.stringify(fit));
+   assert.ok(fit.track<=fit.content+1,JSON.stringify(fit));
+   assert.equal(fit.document,fit.viewport,JSON.stringify(fit));
+   assert.equal(fit.hero[1],fit.hero[0],JSON.stringify(fit));
+   assert.equal(fit.toolbar[1],fit.toolbar[0],JSON.stringify(fit));
+   checks+=5;
+  }
   await responsive(section);
  }
  assert.deepEqual(pageErrors,[],"no browser page errors");assert.deepEqual(consoleErrors,[],"no browser console errors");checks+=2;
- console.log(JSON.stringify({acceptance:"CP-FT-REACT-02A",result:"PASS",checks,sections:7,responsivePresentations:28,viewportWidths:[1440,768,390,360],productionRecordsCreated:0,pageErrors,consoleErrors}));
+ console.log(JSON.stringify({acceptance:"CP-FT-REACT-02A",result:"PASS",checks,sections:7,responsivePresentations:28,constrainedShellPresentations:1,viewportWidths:[1440,768,390,360],productionRecordsCreated:0,pageErrors,consoleErrors}));
 }finally{await browserInstance.close();await new Promise((resolveClose,rejectClose)=>server.close(error=>error?rejectClose(error):resolveClose()));}
