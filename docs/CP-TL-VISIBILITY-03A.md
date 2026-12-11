@@ -18,7 +18,7 @@ Make the existing TradeLink document visibility state immediately identifiable i
 - No database schema, migration, RPC, or stored-procedure changes.
 - No role, grant, RLS, session, or authorization changes.
 - No changes to shared visibility, hide/unhide, selection, pagination, filtering, workflow, revision, timestamps, or Board projection behavior.
-- No new dependencies or generated bundle committed; the existing build step produces the React host assets.
+- No new dependencies or generated React JavaScript bundle. The existing generated CSS bundle is regenerated from the ordered 91-file style manifest and committed alongside the stylesheet cache-version update; the existing build check verifies exact source-to-bundle parity.
 - No gradient descent, backpropagation, model training, retraining, fine-tuning, or parameter-update execution paths.
 
 ## Measurable acceptance
