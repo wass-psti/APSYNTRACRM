@@ -584,7 +584,8 @@ const AUXILIARY_NATIVE_SEARCH_APPLICATIONS=Object.freeze({
  'project-leads':Object.freeze({name:'Project Leads Pre-Design Engineering',view:PROJECT_LEADS_SECTION,route:PROJECT_LEADS_ROUTE}),
  'inventory':Object.freeze({name:'WASS/PSTI Inventory',view:INVENTORY_SECTION,route:INVENTORY_ROUTE}),
  'paseo':Object.freeze({name:'Paseo de Lomboy',view:'paseo',route:'#/paseo'}),
- 'chatroom':Object.freeze({name:'Chatroom',view:CHATROOM_SECTION,route:CHATROOM_ROUTE})
+ 'chatroom':Object.freeze({name:'Chatroom',view:CHATROOM_SECTION,route:CHATROOM_ROUTE}),
+ 'intracom':Object.freeze({name:'IntraCom Portal',view:INTRACOM_SECTION,route:INTRACOM_ROUTE})
 });
 let talkBoxState={page:null,selected:null,busy:false,error:'',scope:'',filter:{name:'',status:'All'},features:null,meetingOpen:false,meetingDate:'',meetingHistory:[],meetingRecord:null,meetingRows:[]};
 let talkBoxReportUrl=null;
@@ -7941,7 +7942,7 @@ async function onRoute(){
   if(state.view!==INTRACOM_SECTION){routeSerial++;stopTimeTrackerClock();}
   state.view=INTRACOM_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
   state.boardManage=false;state.edit=false;state.error='';
-  render();return;
+  render();await openPendingNativeSearchRecord(null);return;
  }
  if(parts[0]===EMPLOYEE_EVALUATION_SECTION){
   if(hash!==EMPLOYEE_EVALUATION_ROUTE)history.replaceState(null,'',location.pathname+location.search+EMPLOYEE_EVALUATION_ROUTE);
