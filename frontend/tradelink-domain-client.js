@@ -1,4 +1,4 @@
-import {isQuotationApprovalPolicy,isQuotationApprovalStage,quotationApprovalAssignment,validQuotationApprovalProjection,validTradeLinkQuotationProjection} from './tradelink/quotation-approval-projection.js';
+import {isQuotationApprovalPolicy,isQuotationApprovalStage,quotationApprovalAssignment,validQuotationApprovalProjection,validTradeLinkQuotationProjection,validQuotationConfiguration} from './tradelink/quotation-approval-projection.js';
 import {validLatestValidation} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210-cp-tl-use-time-03a-20261210';
 /** CP-TL-03A — staged central TradeLink DocumentRecord API.
  * Existing Supabase project/board only. No browser cache, standalone auth,
@@ -96,6 +96,9 @@ export function normalizeTradeLinkDomainReceipt(
   !Number.isSafeInteger(value.revision)||value.revision<1||
   (!['draft','for-approval','revision-required'].includes(expectedState))||
   (value.state!==expectedState&&!approvalFree)||value.operation!==operation||
+  !validTradeLinkQuotationProjection(value.approvalPolicy,value.revision,value.quotationApproval)||
+  (value.quotationApproval!=null&&(expectedState!=='for-approval'||value.quotationApproval.decision!==null||
+    value.quotationApproval.complete!==(value.state==='approved')))||
   typeof value.idempotent!=='boolean'||
   (operation==='create'&&(typeof value.documentNumber!=='string'||
    !/^(ESI-|PL-|DR-|AR-|Q-|PO-)[0-9]{6,}$/.test(value.documentNumber)))||
@@ -301,14 +304,27 @@ export function tradeLinkSavedDraftMatches(record,submitted){
   record.document_number===submitted?.documentNumber&&
   sameTradeLinkJsonValue(record.content,submitted);
 }
+export function tradeLinkQuotationReceiptMatchesBundle(receipt,bundle){
+ const plan=receipt?.quotationApproval,selected=bundle?.selected;
+ if(!plan)return true;
+ if(!validQuotationApprovalProjection(plan,receipt.approvalPolicy,receipt.revision)||
+   !selected||bundle.documentId!==receipt.documentId||bundle.boardItemId!==receipt.boardItemId||
+   bundle.currentRevision!==receipt.revision||selected.revision!==receipt.revision||
+   selected.approval_policy!==receipt.approvalPolicy||!validQuotationApprovalProjection(selected.quotationApproval,receipt.approvalPolicy,receipt.revision))return false;
+ const frozen=p=>({...p,assignments:p.assignments.map(a=>({...a,latestValidation:null}))});
+ return sameTradeLinkJsonValue(frozen(plan),frozen(selected.quotationApproval));
+}
 export function normalizeTradeLinkSubmitReceipt(value,documentId,documentType,expectedRevision,fromState='draft'){
- const target=documentType==='packing'?'completed':'submitted';
+ const planned=documentType==='quotation'&&validQuotationApprovalProjection(value?.quotationApproval,value?.approvalPolicy,value?.revision);
+ const target=planned?(value.quotationApproval.complete?'approved':'for-approval'):documentType==='packing'?'completed':'submitted';
  if(!validUuid(documentId)||!TYPES.has(documentType)||
   !Number.isSafeInteger(expectedRevision)||expectedRevision<1||
   !value||typeof value!=='object'||Array.isArray(value)||
   value.documentId!==documentId||!validUuid(value.boardItemId)||
   value.revision!==expectedRevision+1||value.state!==target||
   value.operation!=='submit'||
+  !validTradeLinkQuotationProjection(value.approvalPolicy,value.revision,value.quotationApproval)||
+  (value.quotationApproval!=null&&(!planned||value.quotationApproval.decision!==null))||
   !['draft','revision-required'].includes(fromState)||value.from!==fromState)
   deny('TradeLink signed submission receipt mismatch.',409);
  return value;
@@ -805,6 +821,15 @@ export class TradeLinkDomainClient{
       stage.revision!==result.revision||
       typeof stage.recordedAt!=='string'||!Number.isFinite(Date.parse(stage.recordedAt))))
    deny('Signed PDF stage list mismatch.',409);
+  return result;
+ }
+ async quotationConfiguration(documentId=null){
+  if(documentId!==null&&!validUuid(documentId))deny('Invalid quotation configuration document.',400);
+  await this.documentReadSession();
+  let result;
+  try{result=await this.api.rpc('tl03_quotation_configuration',{p_board_id:TRADELINK_BOARD_ID,p_document_id:documentId});}
+  catch(error){if(error?.code==='PGRST202')return {enabled:false,documentId,creatorIsGm:false};throw error;}
+  if(!validQuotationConfiguration(result,documentId))deny('Invalid signed quotation configuration response.',409);
   return result;
  }
  async submit({documentId,expectedRevision,documentType,fromState='draft'}={}){

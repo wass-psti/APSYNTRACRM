@@ -136,12 +136,13 @@ import {TradeLinkDraftWorkspace,initialTradeLinkDraftView,resetTradeLinkDraftFor
  renderTradeLinkDraftLineItem,snapshotTradeLinkDraftLineItems,insertTradeLinkDraftLine,moveTradeLinkDraftLine,removeTradeLinkDraftLine,restoreTradeLinkPendingSave,updateTradeLinkDraftLocalAmounts,
  updateTradeLinkLineRowTotals,updateTradeLinkDraftInputCurrencyLabels,updateTradeLinkDraftLocalSummary,
  normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210';
+import {withoutQuotationManualApprovers} from './tradelink/quotation-approval-projection.js';
 import {reviewStageOriginalAt,reviewStageAvailable,savedReviewRow,savedReviewMetadata,readCurrentReview,verifiedReviewOutcome} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210-cp-tl-use-time-03a-20261210';
 import {summarizeTradeLinkSubmitReadiness} from './tradelink-submit-readiness.js';
 import {TL03_DOMAIN_READS_ENABLED,TL03_ANALYTICS_ENABLED,TL03_WORKFLOW_SUBMIT_ENABLED,
  TL03_WORKFLOW_REVIEW_ENABLED,TL03_WORKFLOW_DECISION_ENABLED,
  TL03_WORKFLOW_OPERATIONAL_ENABLED,TL03_DUAL_REVIEW_ENABLED,
- tradeLinkBoardProjectionMatches,tradeLinkSavedDraftMatches} from './tradelink-native.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210';
+ tradeLinkBoardProjectionMatches,tradeLinkSavedDraftMatches,tradeLinkQuotationReceiptMatchesBundle} from './tradelink-native.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210';
 import {runTradeLinkStageASignedReadOnly,renderTradeLinkStageAAcceptance,sanitizeTradeLinkStageAReport} from './tradelink-stage-a-signed-acceptance.js';
 import {runTradeLinkLocalSessionRevocation,renderTradeLinkSessionRevocation,renderTradeLinkSignedOutRevocationResult,sanitizeTradeLinkRevocationReport} from './tradelink-revoked-session-acceptance.js';
 import {runWs01B2SignedDiscovery,renderWs01B2SignedAcceptance,sanitizeWs01B2Report} from './workspace-b2-signed-acceptance.js';
@@ -5242,7 +5243,10 @@ async function loadTradeLinkDrafts(seq=routeSerial,pageRequest=null){
      pageIndex:pageRequest?.pageIndex??0};
    }
    result={...result,assignedOnly:false,sharedVisibility:true};
-  }else result=await tradeLinkDraftWorkspace.list();
+  }else{
+   result=await tradeLinkDraftWorkspace.list();
+   try{result.quotationConfiguration=await tradeLinkDraftWorkspace.quotationConfiguration(null);}catch{result.quotationConfiguration=null;}
+  }
   if(same()){
    state.tradeLinkDraft={...state.tradeLinkDraft,...result,
     listFilters:filters,listPage:result.listPage??null,
@@ -5305,6 +5309,8 @@ async function openTradeLinkDraft(documentId){
  state.tradeLinkDraft.busy=true;render();
  try{
   const record=await tradeLinkDraftWorkspace.read(documentId);
+  let quotationConfiguration=null;
+  if(record?.document_type==='quotation')try{quotationConfiguration=await tradeLinkDraftWorkspace.quotationConfiguration(documentId);}catch{ /* Legacy or unavailable discovery: do not infer routing. */ }
   let reviewStages=null;
   if(record){
    try{
@@ -5326,7 +5332,7 @@ async function openTradeLinkDraft(documentId){
   state.tradeLinkDraft={...state.tradeLinkDraft,mode:'edit',
    selected:{documentId,record:reviewStages?{...record,approval_policy:reviewStages.approvalPolicy}:record},
    canEditExisting:true,canEditOwnDraft:record.created_by===actor&&record.workflow_state==='draft',
-   reviewStages,pendingCreateId:null,pendingCreateDraft:null,pendingSave:null,lineDrafts:null,formValues:null,unsavedChanges:false,error:'',
+   reviewStages,quotationConfiguration,pendingCreateId:null,pendingCreateDraft:null,pendingSave:null,lineDrafts:null,formValues:null,unsavedChanges:false,error:'',
    message:reviewStages?'Signed document loaded. Unsaved edits remain local.':
     'Signed document loaded. Review state unavailable; reopen this document before validating.'};
  }catch{
@@ -5676,6 +5682,7 @@ async function commitTradeLinkDraft(form){
    throw new ApiError('Choose For Approval or explicitly choose Draft. Other statuses cannot bypass dual validation.',400);
   pending={command:{documentId:command.documentId,expectedRevision:command.expectedRevision,
    draft:command.draft,initialState,
+   ...(command.automaticQuotationApproval?{automaticQuotationApproval:true}:{}),
    ...(command.approvalFreePreview?{approvalFreePreview:true}:{}),
    ...(command.singleApprovalPreview?{singleApprovalPreview:true}:{}),
    reviseApproved:state.tradeLinkDraft.selected?.record?.workflow_state==='approved'},
@@ -5711,10 +5718,10 @@ async function commitTradeLinkDraft(form){
   const [record,list,board,approvalBundle]=await Promise.all([
    tradeLinkDraftWorkspace.read(documentId),tradeLinkDraftWorkspace.list(),
    tradeLinkDraftWorkspace.boardProjection(documentId),
-   workflowState==='approved'?tradeLinkDraftWorkspace.revisionBundle(documentId,receipt.revision):null
+   workflowState==='approved'||receipt.quotationApproval?tradeLinkDraftWorkspace.revisionBundle(documentId,receipt.revision):null
   ]);
   if(!same())return;
-  const savedDraft={...draft,documentNumber:receipt.documentNumber||draft.documentNumber};
+  const savedDraft={...(receipt.quotationApproval||pending.command.automaticQuotationApproval?withoutQuotationManualApprovers(draft):draft),documentNumber:receipt.documentNumber||draft.documentNumber};
   if(!record||record.revision!==receipt.revision||
    record.board_item_id!==receipt.boardItemId||
    record.document_number!==savedDraft.documentNumber||
@@ -5722,13 +5729,14 @@ async function commitTradeLinkDraft(form){
    record.content?.documentType!==draft.documentType||
    !tradeLinkSavedDraftMatches(record,savedDraft)||
    record.workflow_state!==workflowState||
-   (pending.command.singleApprovalPreview&&(
+   !tradeLinkQuotationReceiptMatchesBundle(receipt,approvalBundle)||
+   (pending.command.singleApprovalPreview&&!receipt.quotationApproval&&(
     record.approval_policy!=='dsenagan-management-single-v1'||
     (record.content?.verifiedByEmail||'')!==''||
     record.content?.approvedByEmail!=='asenagan@watchdogautomation.com.ph'))||
    (workflowState==='approved'&&(initialState!=='for-approval'||!['quotation','po'].includes(draft.documentType)||
     approvalBundle?.currentRevision!==receipt.revision||approvalBundle?.selected?.board_item_id!==receipt.boardItemId||
-    approvalBundle.selected.approval_policy!=='gm-creator-approval-free-v1'||approvalBundle.selected.approved!==true||
+    !['gm-creator-approval-free-v1','quotation-local-gm-exempt-v1'].includes(approvalBundle.selected.approval_policy)||approvalBundle.selected.approved!==true||
     !tradeLinkSavedDraftMatches(approvalBundle.selected,savedDraft)))||
    board?.board?.workspace_id!==ws||
    !board.items?.some(item=>item.id===receipt.boardItemId&&
@@ -5736,7 +5744,7 @@ async function commitTradeLinkDraft(form){
    throw new ApiError('Saved document/Board projection verification incomplete.',409);
   // The original signed list is bounded to 50. Its absence is not proof
   // that an exactly read and Board-verified saved document was not committed.
-  const verifiedList=reconcileTradeLinkSavedListing(list,approvalBundle?{...record,approval_policy:approvalBundle.selected.approval_policy}:record,receipt);
+  const verifiedList=reconcileTradeLinkSavedListing(list,approvalBundle?{...record,approval_policy:approvalBundle.selected.approval_policy,quotationApproval:approvalBundle.selected.quotationApproval}:record,receipt);
   if(tradeLinkRecoveryEnabled&&recoveryId){
    try{if(!await tradeLinkRecovery.discard(recoveryId))toast('Saved; local recovery cleanup needs attention.',true);}catch{toast('Saved; local recovery cleanup needs attention.',true);}
    if(!same())return;
@@ -5829,12 +5837,13 @@ async function submitTradeLinkDocument(documentId){
    fromState:listed.workflowState});
   committed=true;
   if(!same())return;
-  const [record,list,board]=await Promise.all([
+  const [record,list,board,approvalBundle]=await Promise.all([
    tradeLinkDraftWorkspace.read(documentId),tradeLinkDraftWorkspace.list(),
-   tradeLinkDraftWorkspace.boardProjection(documentId)
+   tradeLinkDraftWorkspace.boardProjection(documentId),
+   receipt.quotationApproval?tradeLinkDraftWorkspace.revisionBundle(documentId,receipt.revision):null
   ]);
   if(!same())return;
-  if(!record||record.revision!==receipt.revision||
+  if(!tradeLinkQuotationReceiptMatchesBundle(receipt,approvalBundle)||!record||record.revision!==receipt.revision||
     record.workflow_state!==receipt.state||
     record.board_item_id!==receipt.boardItemId||
     record.document_number!==listed.documentNumber||
@@ -11142,7 +11151,8 @@ async function action(name,button){
   try{
    const gmPreview=state.context?.profile?.email?.trim().toLowerCase()==='asenagan@watchdogautomation.com.ph'&&state.tradeLinkModuleRole==='General Manager';
     const selectedRecord=state.tradeLinkDraft.mode==='edit'?state.tradeLinkDraft.selected?.record:null;
-    const draft=parseTradeLinkDraftForm(new FormData(form),{executivePreview:gmPreview&&!selectedRecord||selectedRecord?.approval_policy==='gm-sales-supervisor-exempt-v1',approvalFreePreview:tradeLinkApprovalFreeDraftPreview({executivePreview:gmPreview,actorId:auth.userId,record:selectedRecord})});
+    const configuration=state.tradeLinkDraft.quotationConfiguration;
+    const draft=parseTradeLinkDraftForm(new FormData(form),{automaticQuotationApproval:configuration?.enabled===true&&configuration.documentId===(selectedRecord?.id??null),executivePreview:gmPreview&&!selectedRecord||selectedRecord?.approval_policy==='gm-sales-supervisor-exempt-v1',approvalFreePreview:tradeLinkApprovalFreeDraftPreview({executivePreview:gmPreview,actorId:auth.userId,record:selectedRecord})});
    updateTradeLinkDraftLocalSummary(form,draft);
    output.dataset.validation='valid';
    output.setAttribute('role','status');
@@ -11275,8 +11285,9 @@ async function action(name,button){
     break;
    }
    state.tradeLinkDraft={...state.tradeLinkDraft,mode:'create',selected:null,pendingCreateId:null,pendingCreateDraft:null,pendingSave:null,
-    draftLineId:globalThis.crypto.randomUUID(),lineDrafts:null,formValues:null,error:'',message:''};
+    draftLineId:globalThis.crypto.randomUUID(),lineDrafts:null,formValues:null,error:'',message:'',quotationConfiguration:null};
    render();
+   await loadTradeLinkDrafts(routeSerial);
   }
   break;
  }
