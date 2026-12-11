@@ -108,7 +108,10 @@ test("all existing native lifecycle commands have matching React entry points", 
 
 test("06A.1 adds persistent follow/read state and an atomic notification outbox without a new public RPC", () => {
   for (const action of ["follow", "unfollow", "mark-read", "mark-unread"]) {
-    assert.ok(nativeRepository.includes("'" + action + "'"));
+    assert.ok(
+      nativeRepository.includes("'" + action + "'") ||
+        nativeRepository.includes('"' + action + '"'),
+    );
     assert.ok(
       nativePortal.includes('mutate("' + action + '"') ||
         nativePortal.includes('"' + action + '"'),
@@ -120,7 +123,7 @@ test("06A.1 adds persistent follow/read state and an atomic notification outbox 
     nativePortal,
     /await mutate\("mark-read", \{\}, value\.thread\)/,
   );
-  assert.match(nativeRepository, /value\.personalState===undefined/);
+  assert.match(nativeRepository, /value\.personalState\s*===\s*undefined/);
   assert.match(nativePortal, /detail\.personalState\s*\?/);
   assert.match(host, /cp-intracom-06a2-20261210-notifications/);
   assert.equal(
@@ -375,7 +378,7 @@ test("06A.2 notification inbox is additive, idempotent and keeps the seven publi
   assert.match(nativePortal, /if \(value\.personalState\?\.isUnread\)/);
   assert.match(nativePortal, /options\.keepPage/);
   assert.match(nativeRepository, /async loadNotifications/);
-  assert.match(nativeRepository, /notificationInbox:true/);
+  assert.match(nativeRepository, /notificationInbox\s*:\s*true/);
   assert.match(
     notificationMigration,
     /create table intracom\.notification_inbox/i,
@@ -410,7 +413,7 @@ test("06A.2 notification inbox is additive, idempotent and keeps the seven publi
   assert.match(nativePortal, /function loadMoreNotifications\(\)/);
   assert.match(nativePortal, /notificationHasMore/);
   assert.match(nativePortal, /refreshNotificationCount/);
-  assert.match(nativeRepository, /p_cursor:cursor/);
+  assert.match(nativeRepository, /p_cursor\s*:\s*cursor/);
   assert.match(notificationMigration, /notification_kind='unread'/);
   assert.match(notificationMigration, /nextCursor',next_cursor/);
 });

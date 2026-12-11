@@ -3318,6 +3318,13 @@
       "file": "20261211032617_cp_wt_enh_02a_multiple_task_owners.sql",
       "bytes": 13268,
       "sha256": "5ff1e5d1b920391fa26a5a31c4c7d1ea3aca777b5f4cb57a746ea9bd676ab986"
+    },
+    {
+      "version": "20261211101500",
+      "name": "cp_intracom_07a1_toolbox_briefing",
+      "file": "20261211101500_cp_intracom_07a1_toolbox_briefing.sql",
+      "bytes": 24105,
+      "sha256": "f0747b0248af32dc18276f786b61f2f8242ed30d57fe812f9dd2233c0d05cc15"
     }
   ],
   "applied_only": [
