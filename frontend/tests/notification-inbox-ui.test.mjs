@@ -117,14 +117,14 @@ test("escapes notification text and does not turn source content into markup", (
 
 test("reports partial source failures and retains healthy source notifications", () => {
   const data = fixture();
-  data.failedSources = ["fm1"];
+  data.failedSources = ["chatroom", "fm1"];
   const fm1 = data.sources.find((source) => source.source === "fm1");
   fm1.status = "error";
   fm1.error = "FM1 read unavailable";
 
   const html = renderNotificationInbox(data);
 
-  assert.match(html, /Some sources could not refresh: FM1 Ticketing/);
+  assert.match(html, /Some sources could not refresh: Chatroom, FM1 Ticketing/);
   assert.match(html, /Purchase order approved/);
   assert.match(html, /Overtime approval/);
 });
