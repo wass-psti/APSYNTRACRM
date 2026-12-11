@@ -285,7 +285,7 @@ test('UI hooks source-cache invalidation into signed reconciliation and lifecycl
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/boardCacheChannel\.start\(\{userId:state\.context\?\.user_id,workspaceId:state\.context\?\.workspace_id\}\)/);
  assert.match(app,/onInvalidate:\(\{boardId,revision,userId,workspaceId\}\)=>\{/);
- assert.match(app,/db\.invalidateBoardCache\(boardId,\{revision\}\)/);
+ assert.match(app,/invalidateBoardCacheFromHint\(db,\{boardId,revision\}\)/);
  assert.match(app,/reconcilePlatformSync\(\{boardIds:/);
  assert.ok(app.includes('onMutation:()=>boardCacheChannel.publish(state.boardId,null)'));
  assert.ok(app.includes('boardCacheChannel.publish(null,null)'));
@@ -386,7 +386,7 @@ test('Teams snapshots do not share an in-flight pre-commit read',async()=>{
 
 test('workspace-wide cross-tab cache hints preserve the signed context generation',()=>{
  FakeChannel.list=[];
- const auth={userId,isSignedIn:true,accessToken:'token',authorized:async()=>null};
+ const auth={userId:user,isSignedIn:true,accessToken:'token',authorized:async()=>null};
  const api=new DomainApi(auth);
  const sender=new BoardCacheChannel({auth,Channel:FakeChannel,sender:'hint-sender',clock:()=>now});
  const receiver=new BoardCacheChannel({auth,Channel:FakeChannel,sender:'hint-receiver',clock:()=>now,
