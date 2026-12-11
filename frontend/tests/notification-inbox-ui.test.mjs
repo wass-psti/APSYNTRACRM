@@ -9,6 +9,13 @@ function fixture() {
     unreadCount: 2,
     pendingCount: 1,
     failedSources: [],
+    sources: [
+      { source: "timetracker", status: "success", itemCount: 1, unreadCount: 0, pendingCount: 1 },
+      { source: "order-intake", status: "success", itemCount: 1, unreadCount: 2, pendingCount: 0 },
+      { source: "intracom", status: "skipped", itemCount: 0, unreadCount: 0, pendingCount: 0, reason: "Not available in this workspace." },
+      { source: "chatroom", status: "error", itemCount: 0, unreadCount: 0, pendingCount: 0, error: "Read unavailable" },
+      { source: "fm1", status: "success", itemCount: 0, unreadCount: 0, pendingCount: 0 },
+    ],
     items: [
       {
         id: "order-intake:1",
@@ -54,6 +61,35 @@ test("renders source labels, timestamps, unread state and action-required state"
   assert.match(html, /data-notification-read="order-intake:1"/);
   assert.doesNotMatch(html, /data-notification-read="timetracker:ot-1"/);
   assert.match(html, /aria-label="Today"/);
+});
+
+test("exposes all five source statuses and reconciles source-owned counts", () => {
+  const data = fixture();
+  const html = renderNotificationInbox(data);
+
+  assert.ok(html.includes('aria-label="Notification source status"'));
+  assert.ok(html.includes('TimeTracker</strong> · Available · 1 returned · 0 unread · 1 need action'));
+  assert.ok(html.includes('Order Intake</strong> · Available · 1 returned · 2 unread · 0 need action'));
+  assert.ok(html.includes('IntraCom</strong> · Not available · Not available in this workspace.'));
+  assert.ok(html.includes('Chatroom</strong> · Unavailable · Read unavailable'));
+  assert.ok(html.includes('FM1 Ticketing</strong> · Available · 0 returned · 0 unread · 0 need action'));
+  assert.equal((html.match(/data-notification-source-status="success"/g) || []).length, 3);
+  assert.ok(html.includes('data-notification-source-status="skipped"'));
+  assert.ok(html.includes('data-notification-source-status="error"'));
+
+  const unreadFromSources = data.sources.reduce((total, source) => total +
+    (source.status === "success" ? source.unreadCount : 0), 0);
+  const actionFromSources = data.sources.reduce((total, source) => total +
+    (source.status === "success" ? source.pendingCount : 0), 0);
+  assert.equal(unreadFromSources, data.unreadCount);
+  assert.equal(actionFromSources, data.pendingCount);
+});
+
+test("does not display fabricated zero counts for unavailable or skipped sources", () => {
+  const html = renderNotificationInbox(fixture());
+
+  assert.ok(!html.includes('Chatroom</strong> · Unavailable · 0 returned'));
+  assert.ok(!html.includes('IntraCom</strong> · Not available · 0 unread'));
 });
 
 test("renders unread and action-required filters without merging their meanings", () => {
@@ -104,7 +140,7 @@ test("existing CRM shell publishes notification refresh, open and mark-read even
   const shell = readFileSync(new URL("../monday-inspired-ui.js", import.meta.url), "utf8");
   const index = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
 
-  assert.match(shell, /notification-inbox-ui\.js\?v=cp-crm-notifications-01a-ui-20261210/);
+  assert.match(shell, /notification-inbox-ui\.js\?v=cp-crm-notifications-01a6-20261211/);
   assert.match(shell, /apsyntra:notifications:refresh/);
   assert.match(shell, /apsyntra:notifications:update/);
   assert.match(shell, /apsyntra:notifications:open/);
@@ -114,6 +150,7 @@ test("existing CRM shell publishes notification refresh, open and mark-read even
   assert.match(shell, /data-aps-monday-filter="action"/);
   assert.match(shell, /tt-notify-badge/);
   assert.match(index, /monday-inspired-ui\.js\?v=[^"]*cp-crm-notifications-01a-20261210/);
+  assert.match(index, /monday-inspired-ui\.js\?v=[^"]*cp-crm-notifications-01a6-20261211/);
 });
 
 test("keeps Fund Tracker alerts and board activity separate from recipient unread notifications", () => {
