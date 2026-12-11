@@ -44,6 +44,7 @@ test("loads and publishes the current signed user's unified snapshot", async () 
   const context = { user_id: USER, workspace_id: WORKSPACE };
   const updates = [];
   const calls = [];
+  let markReadCalls = 0;
   target.addEventListener("apsyntra:notifications:update", (event) => updates.push(event.detail));
 
   const host = startNotificationHost({
@@ -57,7 +58,9 @@ test("loads and publishes the current signed user's unified snapshot", async () 
         calls.push({ workspaceId, timeTrackerModel });
         return makeSnapshot(workspaceId);
       },
-      async markRead() {},
+      async markRead() {
+        markReadCalls += 1;
+      },
     }),
   });
 
@@ -69,6 +72,7 @@ test("loads and publishes the current signed user's unified snapshot", async () 
   assert.equal(result.items.length, 1);
   assert.equal(updates.length, 1);
   assert.equal(calls[0].timeTrackerModel.total, 2);
+  assert.equal(markReadCalls, 0);
   host.dispose();
 });
 
