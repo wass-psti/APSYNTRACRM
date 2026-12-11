@@ -53,7 +53,9 @@ test('app verifies full saved envelope and Board projection before reconciling b
  const commit=app.indexOf('const receipt=pending.receipt||await tradeLinkDraftWorkspace.save(');
  const parity=app.indexOf('!tradeLinkSavedDraftMatches(record,savedDraft)',commit);
  const board=app.indexOf('!board.items?.some(item=>item.id===receipt.boardItemId',parity);
- const policy=app.indexOf("approvalBundle.selected.approval_policy!=='gm-creator-approval-free-v1'",parity);
+ const receiptPlan=app.indexOf('!tradeLinkQuotationReceiptMatchesBundle(receipt,approvalBundle)',parity);
+ const policy=app.indexOf("!['gm-creator-approval-free-v1','quotation-local-gm-exempt-v1'].includes(approvalBundle.selected.approval_policy)",receiptPlan);
+ assert.ok(receiptPlan>parity&&policy>receiptPlan);
  const reconcile=app.indexOf('const verifiedList=reconcileTradeLinkSavedListing(list,approvalBundle?',board);
  const toast=app.indexOf("toast('Document '+savedDraft.documentNumber+' saved. Board item and All Documents verified.')",reconcile);
  assert.ok(commit>=0&&parity>commit&&policy>parity&&board>policy&&reconcile>board&&toast>reconcile);
