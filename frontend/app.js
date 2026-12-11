@@ -238,7 +238,6 @@ import {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidation
 import {renderFRTActionReview} from './frt-finance-ui.js';
 import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './frt-archive-ui.js';
 import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
-import {runFRTVoucherRead} from './frt-voucher.js';
 import {renderFRTCompanyProfileEditor,hydrateFRTCompanyProfileForm} from './frt-company-profile.js';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
 import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-db-cpu-19a-20261209';
@@ -8844,7 +8843,7 @@ async function openFRTVoucherDialog(requestId,request){
  const host=view.querySelector('[data-frt-panel-body]');
  let previewUrl='',busy=false;
  const readScope=new AbortController();
- const readVoucher=args=>runFRTVoucherRead(signal=>fundTracker.loadVoucher({...args,signal}),{signal:readScope.signal});
+ const readVoucher=args=>fundTracker.loadVoucher({...args,signal:readScope.signal});
  const current=()=>frtPanelIsCurrent(view,{seq,workspaceId,boardId,userId});
  const revokePreview=()=>{
   if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl='';}

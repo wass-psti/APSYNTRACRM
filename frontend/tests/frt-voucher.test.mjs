@@ -242,7 +242,10 @@ test('all voucher signed read paths use the same bounded recovery and existing c
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  const section=app.slice(app.indexOf('async function openFRTVoucherDialog('),app.indexOf('function downloadFRTActivityCsv('));
  assert.equal((section.match(/await readVoucher\(/g)||[]).length,3);
- assert.match(section,/runFRTVoucherRead\(signal=>fundTracker\.loadVoucher/);
+ assert.match(section,/fundTracker\.loadVoucher\(\{\.\.\.args,signal:readScope\.signal\}\)/);
+ const native=readFileSync(new URL('../fund-tracker-native.js',import.meta.url),'utf8');
+ assert.match(native,/runFRTVoucherRead\(signal => loadFRTVoucher\(/);
+ assert.doesNotMatch(app,/from ['"]\.\/frt-voucher\.js['"]/);
  assert.match(section,/data-frt-voucher-retry/);
  assert.match(section,/if\(current\(\)\)\{readScope\.abort\(\);void openFRTVoucherDialog/);
  assert.match(section,/if\(!current\(\)\)return;/);
