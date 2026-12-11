@@ -86,9 +86,16 @@ done
 echo CP_TL_GM_06A_APPROVAL_FREE_DISPOSABLE_PASS
 
 
-if [[ "${1:-}" == "--repeat-validation" ]]; then
+if [[ "${1:-}" == "--repeat-validation" || -f "$ROOT/sql/candidates/cp-tl-quotation-approval-01b.sql" ]]; then
  docker exec "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c 'CREATE SCHEMA IF NOT EXISTS extensions; CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;'
  for file in supabase/migrations/20261127013157_cp_tl_opt_01_unified_server_document_repository.sql supabase/migrations/20261127024948_cp_tl_opt_01_cursor_validation_fix.sql supabase/migrations/20261210041500_cp_tl_shared_visibility_02.sql sql/candidates/cp-tl-use-time-03a-repeat-validation.sql sql/tests/cp-tl-use-time-03a-disposable.sql sql/tests/cp-tl-use-time-03a-matrix-disposable.sql; do
+  echo "== $file =="
+  docker exec -i "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d postgres -q -f "/repo/$file"
+ done
+fi
+
+if [[ -f "$ROOT/sql/candidates/cp-tl-quotation-approval-01b.sql" ]]; then
+ for file in sql/candidates/cp-tl-quotation-approval-01b.sql sql/tests/cp-tl-quotation-approval-01b-disposable.sql; do
   echo "== $file =="
   docker exec -i "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d postgres -q -f "/repo/$file"
  done
