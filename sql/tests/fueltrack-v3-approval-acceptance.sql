@@ -38,7 +38,7 @@ begin
   notes='FuelTrack v3 request: '||reject_id::text||E'\nState: submitted') then
   raise exception 'M3_INITIAL_BOARD_PROJECTION_FAILED';end if;
  rr:=public.fueltrack_v3_read(b,200);
- if rr->>'status'<>'VERIFIED_READ' or
+ if rr->>'status' is distinct from 'VERIFIED_READ' or
   not exists(select 1 from jsonb_array_elements(rr->'rows') as rows(value)
    where value->>'id'=approve_id::text and value->>'state'='submitted') or
   not exists(select 1 from jsonb_array_elements(rr->'rows') as rows(value)
@@ -70,16 +70,20 @@ declare
 begin
  baseline:=current_setting('ft3.m3.audit_baseline')::integer;
  rr:=public.fueltrack_v3_read(b,200);
- if rr->>'status'<>'VERIFIED_READ' or
+ if rr->>'status' is distinct from 'VERIFIED_READ' or
   not exists(select 1 from jsonb_array_elements(rr->'rows') as rows(value)
    where value->>'id'=approve_id::text and value->>'state'='submitted' and (value->>'revision')::integer=1) or
   not exists(select 1 from jsonb_array_elements(rr->'rows') as rows(value)
    where value->>'id'=reject_id::text and value->>'state'='submitted' and (value->>'revision')::integer=1) then
   raise exception 'M3_ADMIN_QUEUE_READ_FAILED';end if;
 
+ denied:=false;
+ begin perform public.fueltrack_v3_decide(b,reject_id,1,'rejected','   ');
+ exception when invalid_parameter_value then denied:=true;end;
+ if not denied then raise exception 'M3_EMPTY_REJECTION_REASON_ALLOWED';end if;
  rr:=public.fueltrack_v3_decide(b,approve_id,1,'approved');
- if rr->>'id'<>approve_id::text or rr->>'state'<>'approved' or
-  (rr->>'revision')::integer<>2 then raise exception 'M3_APPROVE_FAILED';end if;
+ if rr->>'id' is distinct from approve_id::text or rr->>'state' is distinct from 'approved' or
+  (rr->>'revision')::integer is distinct from 2 then raise exception 'M3_APPROVE_FAILED';end if;
  if not exists(select 1 from public.work_board_items where id=approve_item and
   notes='FuelTrack v3 request: '||approve_id::text||E'\nState: approved') then
   raise exception 'M3_APPROVE_BOARD_SYNC_FAILED';end if;
@@ -88,6 +92,10 @@ begin
  begin perform public.fueltrack_v3_decide(b,approve_id,1,'rejected','Stale decision retry');
  exception when serialization_failure then denied:=true;end;
  if not denied then raise exception 'M3_DUPLICATE_APPROVAL_DECISION_ALLOWED';end if;
+ denied:=false;
+ begin perform public.fueltrack_v3_decide(b,approve_id,2,'approved');
+ exception when serialization_failure then denied:=true;end;
+ if not denied then raise exception 'M3_REPEAT_APPROVAL_WITH_CURRENT_REVISION_ALLOWED';end if;
 
  denied:=false;
  begin perform public.fueltrack_v3_decide(b,reject_id,1,'rejected','Disposable rejection reason');
@@ -96,7 +104,7 @@ begin
  rr:=public.fueltrack_v3_read(b,200);
  select value into v_row from jsonb_array_elements(rr->'rows') as rows(value)
   where value->>'id'=reject_id::text;
- if v_row->>'state'<>'submitted' or (v_row->>'revision')::integer<>1 then
+ if v_row->>'state' is distinct from 'submitted' or (v_row->>'revision')::integer is distinct from 1 then
   raise exception 'M3_BOARD_DIVERGENCE_DID_NOT_ROLL_BACK_REQUEST';end if;
  if not exists(select 1 from public.work_board_items where id=reject_item and
   notes='FT3_M3_BOARD_SYNC_DIVERGENCE') then
@@ -128,8 +136,8 @@ declare
 begin
  baseline:=current_setting('ft3.m3.audit_baseline')::integer;
  rr:=public.fueltrack_v3_decide(b,reject_id,1,'rejected','Disposable rejection acceptance reason');
- if rr->>'id'<>reject_id::text or rr->>'state'<>'rejected' or
-  (rr->>'revision')::integer<>2 then raise exception 'M3_REJECT_FAILED';end if;
+ if rr->>'id' is distinct from reject_id::text or rr->>'state' is distinct from 'rejected' or
+  (rr->>'revision')::integer is distinct from 2 then raise exception 'M3_REJECT_FAILED';end if;
  if not exists(select 1 from public.work_board_items where id=reject_item and
   notes='FuelTrack v3 request: '||reject_id::text||E'\nState: rejected') then
   raise exception 'M3_REJECT_BOARD_SYNC_FAILED';end if;
@@ -138,19 +146,23 @@ begin
  begin perform public.fueltrack_v3_decide(b,reject_id,1,'approved');
  exception when serialization_failure then denied:=true;end;
  if not denied then raise exception 'M3_DUPLICATE_REJECTION_DECISION_ALLOWED';end if;
+ denied:=false;
+ begin perform public.fueltrack_v3_decide(b,reject_id,2,'rejected','Repeat rejection');
+ exception when serialization_failure then denied:=true;end;
+ if not denied then raise exception 'M3_REPEAT_REJECTION_WITH_CURRENT_REVISION_ALLOWED';end if;
 
  rr:=public.fueltrack_v3_read(b,200);
  select value into v_row from jsonb_array_elements(rr->'rows') as rows(value)
   where value->>'id'=approve_id::text;
- if v_row->>'state'<>'approved' or (v_row->>'revision')::integer<>2 then
+ if v_row->>'state' is distinct from 'approved' or (v_row->>'revision')::integer is distinct from 2 then
   raise exception 'M3_ADMIN_APPROVAL_READBACK_FAILED';end if;
  select value into v_row from jsonb_array_elements(rr->'rows') as rows(value)
   where value->>'id'=reject_id::text;
- if v_row->>'state'<>'rejected' or (v_row->>'revision')::integer<>2 then
+ if v_row->>'state' is distinct from 'rejected' or (v_row->>'revision')::integer is distinct from 2 then
   raise exception 'M3_ADMIN_REJECTION_READBACK_FAILED';end if;
- if (rr->'summary'->>'approved')::integer<1 or
-    (rr->'summary'->>'rejected')::integer<1 or
-    (rr->'summary'->>'submitted')::integer<>0 then
+ if (rr->'summary'->>'approved')::integer is distinct from 1 or
+    (rr->'summary'->>'rejected')::integer is distinct from 1 or
+    (rr->'summary'->>'submitted')::integer is distinct from 0 then
   raise exception 'M3_ADMIN_SUMMARY_RECONCILIATION_FAILED';end if;
 
  rr:=public.fueltrack_v3_audit_read(b,null,200);
@@ -171,7 +183,7 @@ declare
 begin
  baseline:=current_setting('ft3.m3.audit_baseline')::integer;
  select rejection_reason into reason from public.fueltrack_v3_requests where id=reject_id;
- if reason<>'Disposable rejection acceptance reason' then
+ if reason is distinct from 'Disposable rejection acceptance reason' then
   raise exception 'M3_REJECTION_REASON_NOT_PERSISTED';end if;
  select count(*) into n from public.fueltrack_v3_audit_events
   where request_id in (approve_id,reject_id);
@@ -204,15 +216,15 @@ begin
  rr:=public.fueltrack_v3_read(b,200);
  select value into v_row from jsonb_array_elements(rr->'rows') as rows(value)
   where value->>'id'=approve_id::text;
- if v_row->>'state'<>'approved' or (v_row->>'revision')::integer<>2 then
+ if v_row->>'state' is distinct from 'approved' or (v_row->>'revision')::integer is distinct from 2 then
   raise exception 'M3_REQUESTOR_APPROVAL_READBACK_FAILED';end if;
  select value into v_row from jsonb_array_elements(rr->'rows') as rows(value)
   where value->>'id'=reject_id::text;
- if v_row->>'state'<>'rejected' or (v_row->>'revision')::integer<>2 then
+ if v_row->>'state' is distinct from 'rejected' or (v_row->>'revision')::integer is distinct from 2 then
   raise exception 'M3_REQUESTOR_REJECTION_READBACK_FAILED';end if;
- if (rr->'summary'->>'approved')::integer<1 or
-    (rr->'summary'->>'rejected')::integer<1 or
-    (rr->'summary'->>'submitted')::integer<>0 then
+ if (rr->'summary'->>'approved')::integer is distinct from 1 or
+    (rr->'summary'->>'rejected')::integer is distinct from 1 or
+    (rr->'summary'->>'submitted')::integer is distinct from 0 then
   raise exception 'M3_REQUESTOR_SUMMARY_RECONCILIATION_FAILED';end if;
 end $$;
 reset role;

@@ -29,6 +29,13 @@ apply "$primary" supabase/migrations/20261110021200_fueltrack_v3_board_receipts.
 apply "$primary" supabase/migrations/20261110163848_fueltrack_v3_module_scoped_workflows.sql
 apply "$primary" sql/tests/fueltrack-v3-backend-core-acceptance.sql
 apply "$primary" sql/tests/fueltrack-v3-board-receipt-acceptance.sql
+# Require the dedicated M3 suite's success marker, not just an unused SQL file.
+m3_result="$(docker exec -i "$primary" psql -X -At -v ON_ERROR_STOP=1 -U postgres -d ft3check < sql/tests/fueltrack-v3-approval-acceptance.sql)"
+if ! grep -qx 'FT3_M3_APPROVAL_ACCEPTANCE_PASS' <<< "$m3_result"; then
+ echo 'FAILED: M3 approval acceptance marker missing' >&2
+ exit 1
+fi
+echo 'FT3_M3_APPROVAL_ACCEPTANCE_PASS'
 # Reapply after records exist; all links are nonnull and migrations are repeat-safe.
 apply "$primary" supabase/migrations/20261110021200_fueltrack_v3_board_receipts.sql
 apply "$primary" supabase/migrations/20261110163848_fueltrack_v3_module_scoped_workflows.sql
