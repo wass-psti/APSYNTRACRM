@@ -26,7 +26,7 @@ function fixture({ workspaceId = WORK_MANAGEMENT_WORKSPACE_ID } = {}) {
           conversations: [{
             id: CONVERSATION_ID,
             displayName: "Operations Team",
-            lastSequence: 9,
+            lastMessage: { sequence: 9 },
             lastMessageAt: AT,
             unreadCount: 3,
           }],
