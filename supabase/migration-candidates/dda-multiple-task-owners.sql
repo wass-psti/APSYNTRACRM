@@ -122,7 +122,7 @@ begin
       task_owners:=case when task_owner is null then array[]::uuid[] else array[task_owner] end;
     end if;
     if cardinality(task_owners)<>(select count(distinct id) from unnest(task_owners) id) or
-       exists(select 1 from unnest(task_owners) id where not exists(select 1 from dda.person p where p.workspace_id=w and p.id=id)) then
+       exists(select 1 from unnest(task_owners) as owners(owner_id) where not exists(select 1 from dda.person p where p.workspace_id=w and p.id=owners.owner_id)) then
       raise exception 'Invalid DDA task owners';
     end if;
     task_owner:=task_owners[1];
