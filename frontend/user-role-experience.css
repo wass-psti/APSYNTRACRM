@@ -1130,3 +1130,6 @@
 #app .aps-role-configuration .user-role-native-app-picker :is(input,select):focus-visible,#app .aps-role-configuration .user-role-native-batch-action select:focus-visible{outline:2px solid var(--sm-accent);outline-offset:2px}
 @media(max-width:850px){#app .aps-role-configuration .user-role-native-app-list{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:650px){#app .aps-role-configuration .native-application-access .user-role-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#app .aps-role-configuration .user-role-native-app-row{grid-template-columns:minmax(0,1fr)}#app .aps-role-configuration .user-role-native-batch-action{max-width:none}}
+
+/* CP-CRM-APP-ACCESS-03A: author grid styles must not override search hiding. */
+#app .aps-role-configuration .user-role-native-app-row[hidden]{display:none!important}
