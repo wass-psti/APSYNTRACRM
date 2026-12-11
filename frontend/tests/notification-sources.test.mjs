@@ -158,6 +158,7 @@ test("loads all five existing signed notification sources without changing their
   assert.equal(result.unreadCount, 10);
   assert.equal(result.pendingCount, 2);
   assert.equal(result.failedSources.length, 0);
+  assert.equal(f.calls.some((call) => /read|mark/i.test(call.name)), false);
 
   const timeTracker = result.items.find((item) => item.source === "timetracker");
   assert.equal(timeTracker.requiresAction, true);
