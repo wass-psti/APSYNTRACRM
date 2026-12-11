@@ -156,6 +156,8 @@ const BOARD_READ_RPC=new Set([
  'fueltrack_v3_read','fueltrack_v3_analytics','fueltrack_v3_audit_read',
  'fueltrack_v3_receipt_prepare','fueltrack_v3_receipt_read',
  // Existing application read contracts used by concurrent native search.
+ // Project Leads registry and exact lead detail are STABLE signed read projections.
+ 'project_leads_registry_v1','project_leads_lead_overview_v1',
  'frt_bootstrap','frt_board_list_safe','frt_board_dashboard_safe',
  'frt_liquidation_aging_company','frt_restricted_request_detail','frt_ic_snapshot','frt_bank_execution_snapshot',
  'frt_archive_list','frt_reference_read','frt_edit_request_snapshot',
@@ -256,8 +258,6 @@ const NON_BOARD_DOMAIN_RPC=new Set([
  'order_intake_legacy_change','order_intake_legacy_update_details','order_intake_recipient_options',
  'order_intake_bind_recipient','order_intake_notification_read','order_intake_record_confirmation',
  'dda_snapshot_v1','dda_submit_v1',
- // Project Leads registry and exact lead detail are signed read-only projections.
- 'project_leads_registry_v1','project_leads_lead_overview_v1',
  'employee_evaluation_link_personnel_v1','employee_evaluation_assign_department_v1','employee_evaluation_linked_lifecycle_v1',
  'tool_traceability_list_tools','tool_traceability_list_requests','tool_traceability_personnel_list_v2','tool_traceability_list_my_requests_v1','tool_traceability_create_request_with_team_v2'
 ]);
