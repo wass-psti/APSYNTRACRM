@@ -69,7 +69,16 @@ export async function qualifyHandoverPreparation({sql,context,origin,accounts,wo
   await panel.getByText(first.managers[0].name,{exact:true}).first().waitFor();
   assert.equal(await panel.getByRole("button",{name:"Assign project manager",exact:true}).count(),i<2?1:0);
   assert.equal(await panel.getByRole("form",{name:"Purchase order editor"}).count(),i<2?1:0);
-  for(const width of [390,768,1440]){await p.setViewportSize({width,height:844});assert.ok(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"Handover overflow "+roles[i]+" "+width);}
+  for(const width of [390,768,1440]){
+   await p.setViewportSize({width,height:844});
+   const layout=await panel.evaluate(e=>{
+    const table=e.querySelector('[aria-label="Reconciled procurement lines"]');
+    const bounds=e.getBoundingClientRect(),tableBounds=table?.getBoundingClientRect();
+    return {width:e.clientWidth,scrollWidth:e.scrollWidth,tableContained:!!tableBounds&&tableBounds.left>=bounds.left-1&&tableBounds.right<=bounds.right+1,tableScrollable:!!table&&["auto","scroll"].includes(getComputedStyle(table).overflowX),tableWidth:table?.clientWidth,tableScrollWidth:table?.scrollWidth};
+   });
+   assert.ok(layout.scrollWidth<=layout.width+1,"Handover overflow "+roles[i]+" "+width+" "+JSON.stringify(layout));
+   assert.ok(layout.tableContained&&layout.tableScrollable,"Procurement table must remain accessible inside its scroll region "+JSON.stringify(layout));
+  }
   if(i===0||i===3){
    const preview=panel.getByRole("article",{name:"Procurement preview"});
    await preview.getByText("PLC fixture",{exact:true}).waitFor();

@@ -26,3 +26,6 @@ Production read-only inspection found exactly six existing active required defin
 
 ## ACT-04C.1 — demonstrated qualification defects
 On 37a336b311ae5bc1e53e1d98b7f0ce36e7abd2ea, five of seven jobs passed. Registry job 149746191432 failed on ambiguous currency code due to a conversion variable named code. Signed browser job 149746191549 found three PO controls, including two disabled retained controls. The sibling purchase-order and procurement components used identical React keys. Rename the conversion variable, qualify the currency column, use distinct component keys, and assert single PO form after each mutation. Preserve the existing scan contract and all lifecycle acceptance assertions. No production activation.
+
+## ACT-04C.2 — constrained Handover presentation
+On 88305e9b4cd961b3b54db9eb8e52174a0ba228ab, the signed browser passed PO recording, editing, reload and the new single-form assertions, then failed the Admin 390 px overflow assertion. Constrain Handover-specific grid tracks and children, retain the procurement table's scroll region, and add containment/scrollability assertions at all existing widths and roles. No SQL or permission changes; existing evidence contract retained.

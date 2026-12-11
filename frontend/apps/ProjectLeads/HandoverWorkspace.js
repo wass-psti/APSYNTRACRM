@@ -25,7 +25,7 @@ export function HandoverWorkspace({repository,leadId,actor,onBusy,onSnapshot}){
   finally{lock.current=false;if(alive.current){setBusy(false);onBusy(false);}}
  }
  const disabled=loading||busy||needsRefresh;
- return h("section",{className:"pl-detail-panel pl-collaboration","aria-label":"Handover workspace"},
+ return h("section",{className:"pl-detail-panel pl-collaboration pl-handover-workspace","aria-label":"Handover workspace"},
   h("h3",null,"Handover to execution"),button("Refresh handover",()=>void load(),loading||busy),
   loading?h("p",{role:"status"},"Loading handover…"):null,
   error?h("p",{role:"alert",className:"pl-detail-error"},error):null,
