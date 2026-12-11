@@ -383,5 +383,48 @@ try{
  assert.equal(await engineering.getByRole("button",{name:"Require technical review",exact:true}).count(),0);
  assert.deepEqual(errors,[]);
  console.log("PROJECT_LEADS_ENGINEERING_LIFECYCLE_BROWSER_PASS");
+ await page.goto("http://127.0.0.1:"+address.port+"/frontend/tests/fixtures/project-leads-registry.html?lifecycle=1&navigation=1");
+ await page.waitForFunction(()=>window.plFixtureReady===true);
+ assert.equal(await page.evaluate(()=>window.plFixture.open("admin")),true);
+ await page.getByText("First Lead",{exact:true}).waitFor();
+ const side=page.getByRole("navigation",{name:"Registry views"});
+ const views=[["Knowledge base","Knowledge base workspace"],["Projects","Projects workspace"],["Dashboards","Dashboards workspace"],["Settings","Settings workspace"]];
+ for(const [label,region] of views){
+  const navButton=side.getByRole("button",{name:label,exact:true});
+  await navButton.click();
+  const pane=page.getByRole("region",{name:region,exact:true});
+  await pane.waitFor();
+  assert.equal(await navButton.getAttribute("aria-current"),"page");
+  if(label==="Knowledge base"){
+   await pane.getByLabel("Reference lead").selectOption({index:1});
+   await pane.getByText("Reference fixture.pdf",{exact:false}).waitFor();
+   await pane.getByRole("button",{name:"Upload document",exact:true}).waitFor();
+  }
+  if(label==="Projects"){
+   await pane.getByText("PRJ-001",{exact:true}).waitFor();
+   await pane.getByLabel("Project stage").selectOption("po_received");
+   await pane.getByText("PRJ-002",{exact:true}).waitFor();
+   assert.equal(await pane.getByText("PRJ-001",{exact:true}).count(),0);
+  }
+  if(label==="Dashboards"){
+   await pane.getByRole("region",{name:"Stage distribution"}).waitFor();
+   assert.equal(await pane.locator(".pl-kpi-value").first().textContent(),"2");
+  }
+  if(label==="Settings"){
+   await pane.getByRole("region",{name:"Lead stages",exact:true}).waitFor();
+   await pane.getByRole("button",{name:"Open Role Configuration",exact:true}).waitFor();
+  }
+  for(const width of [390,768,1440]){
+   await page.setViewportSize({width,height:844});
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),true,label+" overflow at "+width);
+  }
+ }
+ assert.equal(await page.evaluate(()=>window.plFixture.open("viewer")),true);
+ await side.getByRole("button",{name:"Settings",exact:true}).click();
+ const settings=page.getByRole("region",{name:"Settings workspace"});
+ await settings.getByText("Current role: viewer",{exact:true}).waitFor();
+ assert.equal(await settings.getByRole("button",{name:"Open Role Configuration",exact:true}).count(),0);
+ assert.deepEqual(errors,[]);
+ console.log("PROJECT_LEADS_FOUR_SIDEBAR_WORKSPACES_PASS",{views:4,viewports:12,roles:2});
  console.log("PROJECT_LEADS_DISPOSABLE_CHROMIUM_PASS");
 }finally{await browser?.close();await server.close();}

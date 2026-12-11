@@ -29,7 +29,8 @@ const groups=[
       ],
       [
         "Knowledge base",
-        "book-open"
+        "book-open",
+        "knowledge"
       ]
     ]
   ],
@@ -63,7 +64,8 @@ const groups=[
     [
       [
         "Projects",
-        "briefcase"
+        "briefcase",
+        "projects"
       ]
     ]
   ],
@@ -72,7 +74,8 @@ const groups=[
     [
       [
         "Dashboards",
-        "chart-no-axes-column"
+        "chart-no-axes-column",
+        "dashboards"
       ]
     ]
   ],
@@ -96,6 +99,7 @@ const groups=[
     [
       [
         "Settings",
+        "settings",
         "settings"
       ],
       [
@@ -113,7 +117,7 @@ function Icon({name}){
 }
 
 export function ProjectLeadsShell({actor,active,canManageRoles,catalogEnabled=false,rfqEnabled=false,teamEnabled=false,quotesEnabled=false,commercial=false,onNavigate,children}){
- const title=active==="team-directory"?"Team directory":active==="team-workload"?"Team workload":active==="home"?"Home":active==="pipeline"?"Pipeline":active==="registry"?"All leads":active==="clients"?"Clients":active==="products"?"Product catalog":active==="suppliers"?"Suppliers":active==="rfqs"?"Supplier RFQs":active==="quotes"?"Quotation Registry":"Role configuration";
+ const title=({knowledge:"Knowledge base",projects:"Projects",dashboards:"Dashboards",settings:"Settings"})[active]??(active==="team-directory"?"Team directory":active==="team-workload"?"Team workload":active==="home"?"Home":active==="pipeline"?"Pipeline":active==="registry"?"All leads":active==="clients"?"Clients":active==="products"?"Product catalog":active==="suppliers"?"Suppliers":active==="rfqs"?"Supplier RFQs":active==="quotes"?"Quotation Registry":"Role configuration");
  return h("div",{className:"pl-original-shell"},
   h("aside",{className:"pl-original-sidebar","aria-label":"Project Leads application"},
    h("div",{className:"pl-sidebar-brand"},h("span",{className:"pl-brand-mark"},h(Icon,{name:"columns-3"})),

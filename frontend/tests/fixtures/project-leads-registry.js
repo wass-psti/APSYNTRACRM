@@ -9,10 +9,12 @@ const auth={isSignedIn:true,userId};
 const calls=[];
 const lifecycle=new URLSearchParams(location.search).get("lifecycle")==="1";
 const engineering=new URLSearchParams(location.search).get("engineering")==="1";
+const navigation=new URLSearchParams(location.search).get("navigation")==="1";
 const engineeringLifecycle=new URLSearchParams(location.search).get("engineeringLifecycle")==="1";
 const engineeringRows=new Map();
 const leadRows=new Map([[id,{id,name:"First Lead",leadNo:"LD-2026-0001",version:1,client:{id,name:"Fixture Client"},type:{key:"project",label:"Project"},source:{key:"email",label:"Email"},stage:{key:"open",label:"Open"},priority:"normal",assignees:[{userId:second,name:"Fixture Member",roleOnLead:"contributor"}],checklistCount:2,checklistDoneCount:0}]]);
 let actorRole="admin";
+if(navigation){leadRows.set(id,{...leadRows.get(id),stage:{key:"handed_over",label:"Handed over"}});leadRows.set(second,{...leadRows.get(id),id:second,name:"Reopened Lead",leadNo:"LD-2026-0002",stage:{key:"po_received",label:"PO received"}});}
 const clients=new Map([[id,{id,name:"Fixture Client",industry:"Automation",address:"Fixture Address",notes:"Client note",preferredCurrencyCode:"PHP",preferredLanguage:"English",version:1}]]);
 const records=new Map();let sequence=10;
 const newId=()=> "20000000-0000-4000-8000-"+String(sequence++).padStart(12,"0");
@@ -36,6 +38,8 @@ const api={async rpc(name,args){
   return {...row,contract:"project-leads-membership-change-v1",workspaceId};
  }
  const base={workspaceId,crmUserId:userId,actor:{id,name:"Fixture Actor",role:actorRole,commercial:["admin","sales_estimator"].includes(actorRole)}};
+ if(navigation&&name==="project_leads_native_lead_documents_v1")return {...base,contract:"project-leads-native-lead-documents-v1",leadId:args.p_lead_id,items:[{id:second,fileId:id,filename:"Reference fixture.pdf",category:"OTHER",mimeType:"application/pdf",sizeBytes:42,checksum:"a".repeat(64),fileVersion:1,createdAt:"2026-12-08T00:00:00Z",scannedAt:null,current:true,nativeAvailable:true,contentIndexed:false}],nextCursor:null};
+ if(navigation&&name==="project_leads_handover_v1"){const lead=leadRows.get(args.p_lead_id);if(!lead)throw Error("Missing lead");return {...base,contract:"project-leads-handover-v1",lead:structuredClone(lead),editable:false,locked:lead.stage.key==="handed_over",checklist:[],managers:[],quotes:[],orders:[],handover:{id:lead.id,version:1,managerId:null,managerName:"Fixture Member",completedAt:lead.stage.key==="handed_over"?"2026-12-08T00:00:00Z":null},project:{id:lead.id,code:lead.id===id?"PRJ-001":"PRJ-002",status:"ACTIVE"},canComplete:false,canReopen:false,currencies:[],attachments:[],procurement:{blockers:[],generation:null,preview:null},blockers:[]};}
  if(name==="project_leads_configuration_v1")return {...base,contract:"project-leads-configuration-v1",...(engineering?{engineeringWorkspace:true,engineeringLifecycle}:{}),stages:[{key:"open",label:"Open"},...(lifecycle?[{key:"engineering",label:"Engineering"},{key:"stuck",label:"Stuck"}]:[])],types:[{key:"project",label:"Project"}],sources:[{key:"email",label:"Email"}],lostReasons:[],currencies:[{code:"PHP"},{code:"USD"}],assignees:[{id:second,name:"Fixture Member"}]};
  if(engineering&&(["project_leads_engineering_v1","project_leads_save_engineering_brief_v1","project_leads_apply_engineering_template_v1"].includes(name)||(engineeringLifecycle&&/project_leads_(create|update)_engineering_(register|visit|deliverable)_v1|project_leads_save_engineering_review_policy_v1/.test(name)))){
   if(actorRole==="viewer")throw Error("Denied");
@@ -126,7 +130,7 @@ const api={async rpc(name,args){
   return {...base,contract:"project-leads-client-merge-v1",targetClientId:target.id,archivedSourceClientId:source.id,moved:{}};
  }
  if(["project_leads_registry_v1","project_leads_registry_filtered_v1"].includes(name)){
-  if(lifecycle)return {...base,contract:"project-leads-registry-v1",items:[...leadRows.values()].map(row=>({...row,assignees:row.assignees.map(item=>({id:item.userId,name:item.name,roleOnLead:item.roleOnLead}))})),nextCursor:null};
+  if(lifecycle)return {...base,contract:"project-leads-registry-v1",items:[...leadRows.values()].filter(row=>!navigation||!args.p_stage||row.stage.key===args.p_stage).map(row=>({...row,assignees:row.assignees.map(item=>({id:item.userId,name:item.name,roleOnLead:item.roleOnLead}))})),nextCursor:null};
   const updatedAt="2026-12-01T00:00:00Z";
   const item={id:args.p_cursor_id?second:id,name:args.p_cursor_id?"Second Lead":"First Lead",leadNo:"PL-001",client:{name:"Fixture Client"},stage:{key:"open",label:"Open"},priority:"High",dueDate:new Date().toISOString().slice(0,10),timelineStart:"2026-12-01",timelineEnd:"2026-12-31",updatedAt};
   return {...base,contract:"project-leads-registry-v1",items:[item],nextCursor:args.p_cursor_id?null:{id,updatedAt}};
@@ -134,7 +138,7 @@ const api={async rpc(name,args){
  throw Error("Unexpected RPC "+name);
 }};
 const container=document.querySelector("#pl-root");
-const sync=createProjectLeadsHostSync({enabled:true,lifecycleEnabled:lifecycle});
+const sync=createProjectLeadsHostSync({enabled:true,lifecycleEnabled:lifecycle,nativeLeadDocumentsEnabled:navigation});
 const input={container,auth,api,workspaceId};
 window.plFixture={
  calls,async open(role="admin"){await sync();actorRole=role;return sync(input);},
