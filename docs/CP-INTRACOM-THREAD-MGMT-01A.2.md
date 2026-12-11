@@ -6,25 +6,38 @@ Package and activate only the already-qualified IntraCom thread-management SQL. 
 
 ## M1 — Migration packaging
 
-- Source: `supabase/migrations/20261211020500_cp_intracom_thread_mgmt_01a.sql`
+- Source: `supabase/migrations/20261211023747_cp_intracom_thread_mgmt_01a.sql`
 - SHA-256: `376d62a6a42bd2683409af8f2e0815f4424577a9f0d4132722d46518e141ce26`
 - UTF-8 bytes: 42,414
 - Source candidate: `supabase/migration-candidates/intracom-thread-management.sql`
 - The migration is registered as one forward entry in `supabase/migration-source-manifest.json`.
-- Disposable PostgreSQL, GoTrue and Chromium tests consume this timestamped migration, not the candidate file.
+- Disposable PostgreSQL, signed GoTrue/Chromium, Realtime and attachment tests consume this timestamped migration, not the candidate file; all passed.
 
 ## M2 — Production preflight
 
 - Supabase project: `jtlusodorfnyzgyuewkz` (APSYNTRACRM), PostgreSQL 17.
 - Preflight ledger: 464 migration entries.
-- Version `20261211020500` and migration name were absent.
+- Version `20261211023747` and migration name were absent.
 - `intracom.thread.deleted_at` and `deleted_by` were absent.
 - `intracom.delete_threads(uuid,uuid,uuid,uuid,bigint,text,jsonb)` was absent.
 - Baseline rows: 4 threads, 0 replies, 8 thread events, 3 attachment records and 4 notification inbox rows.
 
-## M3–M4 — Production activation and schema verification
+## M3 — Production activation
 
-Pending the qualified single migration application. Do not run a broad migration push. Verify the exact migration ledger entry, both metadata columns, replacement function signatures, and existing grants after application.
+- Applied exactly once through the Supabase migration tool.
+- Registered entry: version `20261211023747`, name `cp_intracom_thread_mgmt_01a`.
+- Production ledger after activation: 466 entries.
+- No broad migration push was used.
+
+## M4 — Production schema verification
+
+- `intracom.thread.deleted_at` exists as nullable `timestamptz`.
+- `intracom.thread.deleted_by` exists as nullable `uuid`.
+- `intracom.delete_threads(uuid,uuid,uuid,uuid,bigint,text,jsonb)` exists.
+- Existing signed RPC entry points remain executable by `authenticated`.
+- The internal deletion helper is not directly executable by `anon`, `authenticated` or `service_role`.
+- Existing thread, reply, event, attachment and inbox row counts remained 4, 0, 8, 3 and 4 immediately after activation.
+- No duplicate migration ledger entry exists.
 
 ## M5–M8 — Hosted acceptance
 
