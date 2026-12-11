@@ -66,6 +66,13 @@ assert.doesNotMatch(mountSource, /dangerouslySetInnerHTML/);
 assert.match(stylesheet, /tl-react-app-root/);
 assert.match(stylesheet, /tl-react-document-editor/);
 assert.match(stylesheet, /grid-template-columns/);
+assert.match(stylesheet, /tl-document-repository/);
+assert.match(stylesheet, /tl-activity-card/);
+assert.match(stylesheet, /tl-analytics-kpis/);
+assert.match(stylesheet, /tl-manual-search-control/);
+assert.match(stylesheet, /--tl-ui-primary/);
+assert.match(bundle, /tradelink-document-preview-close/);
+
 assert.match(bundle, /data-app-icon/);
 assert.match(bundle, /data-slot/);
 assert.match(stylesheet, /--tw-/);
