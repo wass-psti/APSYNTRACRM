@@ -806,6 +806,7 @@ let receiptEndpointUnavailable = false,
 let preCommitRequestId = null;
 let deniedRetryRequestId = null,
   denyRetry = false;
+let toolboxBriefingRequests = 0;
 // Use Vite's module pipeline so browser imports of React and ReactDOM resolve
 // exactly as they do in the application instead of serving raw ES modules.
 const viteServer = await createViteServer({
@@ -842,12 +843,15 @@ const originServer = createServer(async (req, res) => {
       return;
     }
     const match = url.pathname.match(
-      /^\/fixture-rpc\/(sales|eng|readonly)\/(intracom_(?:directory|list|detail|submit|toolbox|participation|receipt)_v1)$/,
+      /^\/fixture-rpc\/(sales|eng|readonly)\/(intracom_(?:directory|list|detail|submit|toolbox(?:_briefing|_settings_save)?|participation|receipt)_v1)$/,
     );
     if (match && req.method === "POST") {
       let body = "";
       for await (const chunk of req) body += chunk;
       const args = JSON.parse(body);
+      if (match[2] === "intracom_toolbox_briefing_v1") {
+        toolboxBriefingRequests += 1;
+      }
       if (
         match[1] === "sales" &&
         match[2] === "intracom_receipt_v1" &&
@@ -1073,6 +1077,11 @@ try {
         response.status() === 404 &&
         receiptEndpointUnavailable &&
         url.pathname === "/fixture-rpc/sales/intracom_receipt_v1"
+      )
+        return;
+      if (
+        response.status() === 404 &&
+        url.pathname.endsWith("/intracom_toolbox_briefing_v1")
       )
         return;
       if (
@@ -1495,6 +1504,21 @@ try {
   await q
     .getByRole("button", { name: "Open · " + expectedOpenCount })
     .waitFor();
+  await q
+    .getByText(/Live workload counts from the native discussion repository/)
+    .waitFor();
+  assert.ok(
+    toolboxBriefingRequests >= 1,
+    "The browser must request the new briefing RPC before exercising the legacy fallback.",
+  );
+  console.log("INTRACOM_07A1_BRIEFING_RPC_COMPATIBILITY_FALLBACK_PASS");
+  await q
+    .getByText(
+      "Live workload counts from the native discussion repository. Scheduled snapshots are not available.",
+      { exact: true },
+    )
+    .waitFor();
+  console.log("INTRACOM_TOOLBOX_LEGACY_FALLBACK_PASS");
   await q.getByRole("button", { name: "Management Reports" }).click();
   await q.getByRole("heading", { name: "Weekly activity" }).waitFor();
   await q.getByText(/2 distinct contributors/).waitFor();
@@ -2279,7 +2303,8 @@ try {
   console.log("INTRACOM_01A1_NO_POSTING_UI_AND_GROUP_REPLY_PASS");
   await readOnlyPage.close();
 
-  const unreadBefore = (await e.loadNotifications({ kind: "all", limit: 1 })).unreadCount;
+  const unreadBefore = (await e.loadNotifications({ kind: "all", limit: 1 }))
+    .unreadCount;
   const exactThread = await s.submit({
     requestId: randomUUID(),
     action: "create",
@@ -2295,12 +2320,22 @@ try {
     threadId: exactThread.threadId,
     expectedVersion: 1,
     action: "reply",
-    record: { body: "06A.2 exact reply notification target", mentions: [eng.id] },
+    record: {
+      body: "06A.2 exact reply notification target",
+      mentions: [eng.id],
+    },
   });
-  const exactMention = (await e.loadNotifications({ kind: "mention" })).notifications.find(
-    (item) => item.threadId === exactThread.threadId && item.replyId === exactReply.replyId,
+  const exactMention = (
+    await e.loadNotifications({ kind: "mention" })
+  ).notifications.find(
+    (item) =>
+      item.threadId === exactThread.threadId &&
+      item.replyId === exactReply.replyId,
   );
-  assert.ok(exactMention, "The mentioned signed recipient must receive the exact reply notification.");
+  assert.ok(
+    exactMention,
+    "The mentioned signed recipient must receive the exact reply notification.",
+  );
   const exactThreadState = await e.loadThread(exactThread.threadId);
   const exactActivityRows = realtimeMessages(
     exactThread.threadId,
@@ -2321,26 +2356,41 @@ try {
     const badge = document.querySelector(".ic-portal__nav-count");
     return Number(badge?.textContent || 0) === expected;
   }, unreadBefore + 1);
-  await q.locator(".ic-portal__nav-item").filter({ hasText: "Notification Inbox" }).click();
+  await q
+    .locator(".ic-portal__nav-item")
+    .filter({ hasText: "Notification Inbox" })
+    .click();
   await q.getByRole("heading", { name: "Notification Inbox" }).waitFor();
   await q.getByRole("button", { name: "Unread", exact: true }).click();
-  const exactNotificationCard = q.locator('[data-notification-id="' + exactMention.id + '"]');
+  const exactNotificationCard = q.locator(
+    '[data-notification-id="' + exactMention.id + '"]',
+  );
   assert.equal(
     (await e.loadThread(exactThread.threadId)).personalState.isUnread,
     true,
     "The recipient's thread read watermark should still be unread before opening the notification.",
   );
-  await exactNotificationCard.getByRole("button", { name: "Open discussion" }).click();
-  await q.getByRole("heading", { name: "06A.2 exact reply notification" }).waitFor();
-  const exactReplyTarget = q.locator('[data-native-target="' + exactReply.replyId + '"]');
+  await exactNotificationCard
+    .getByRole("button", { name: "Open discussion" })
+    .click();
+  await q
+    .getByRole("heading", { name: "06A.2 exact reply notification" })
+    .waitFor();
+  const exactReplyTarget = q.locator(
+    '[data-native-target="' + exactReply.replyId + '"]',
+  );
   await exactReplyTarget.waitFor();
   assert.equal(
-    await exactReplyTarget.evaluate((element) => document.activeElement === element),
+    await exactReplyTarget.evaluate(
+      (element) => document.activeElement === element,
+    ),
     true,
     "Opening a reply mention must focus the exact reply in the discussion timeline.",
   );
   assert.equal(
-    (await e.loadNotifications({ kind: "mention" })).notifications.find((item) => item.id === exactMention.id).isUnread,
+    (await e.loadNotifications({ kind: "mention" })).notifications.find(
+      (item) => item.id === exactMention.id,
+    ).isUnread,
     false,
     "Opening the notification must persist its read state.",
   );
@@ -2353,16 +2403,23 @@ try {
     const badge = document.querySelector(".ic-portal__nav-count");
     return Number(badge?.textContent || 0) === expected;
   }, unreadBefore);
-  await q.locator(".ic-portal__nav-item").filter({ hasText: "Notification Inbox" }).click();
+  await q
+    .locator(".ic-portal__nav-item")
+    .filter({ hasText: "Notification Inbox" })
+    .click();
   await q.getByRole("button", { name: "All", exact: true }).click();
-  await q.locator('[data-notification-id="' + exactMention.id + '"]')
-    .getByRole("button", { name: "Mark unread" }).click();
+  await q
+    .locator('[data-notification-id="' + exactMention.id + '"]')
+    .getByRole("button", { name: "Mark unread" })
+    .click();
   await q.waitForFunction((expected) => {
     const badge = document.querySelector(".ic-portal__nav-count");
     return Number(badge?.textContent || 0) === expected;
   }, unreadBefore + 1);
   assert.equal(
-    (await e.loadNotifications({ kind: "mention" })).notifications.find((item) => item.id === exactMention.id).isUnread,
+    (await e.loadNotifications({ kind: "mention" })).notifications.find(
+      (item) => item.id === exactMention.id,
+    ).isUnread,
     true,
     "Mark unread must persist across the second signed session.",
   );
@@ -2382,7 +2439,9 @@ try {
   await q.evaluate((userId) => {
     const subscription = window.__intracomRealtimeHandlers?.get(userId);
     if (typeof subscription?.onReconnect !== "function") {
-      throw new Error("The native INTRACOM subscription did not register reconnect recovery.");
+      throw new Error(
+        "The native INTRACOM subscription did not register reconnect recovery.",
+      );
     }
     subscription.onReconnect();
   }, eng.id);
@@ -2391,7 +2450,9 @@ try {
     return Number(badge?.textContent || 0) === expected;
   }, unreadBefore);
   assert.equal(
-    await q.locator('[data-notification-id="' + exactMention.id + '"]').getAttribute("data-unread"),
+    await q
+      .locator('[data-notification-id="' + exactMention.id + '"]')
+      .getAttribute("data-unread"),
     "false",
     "A successful private-topic rejoin must reconcile the inbox item read state.",
   );
@@ -2759,7 +2820,8 @@ try {
   await p
     .locator(".ic-portal__notice")
     .filter({
-      hasText: "A previous submission could not be confirmed. Select Refresh to retry before starting another command.",
+      hasText:
+        "A previous submission could not be confirmed. Select Refresh to retry before starting another command.",
     })
     .waitFor();
   await p.getByRole("button", { name: "New Thread", exact: true }).click();

@@ -3325,6 +3325,13 @@
       "file": "20261211043850_cp_frt_reference_02l_atomic_edit.sql",
       "bytes": 10538,
       "sha256": "973b6d646f28315b16821a5d8cf62d7704f6bae039686b8ccab2dfd0bb36bc71"
+    },
+    {
+      "version": "20261211101500",
+      "name": "cp_intracom_07a1_toolbox_briefing",
+      "file": "20261211101500_cp_intracom_07a1_toolbox_briefing.sql",
+      "bytes": 24105,
+      "sha256": "f0747b0248af32dc18276f786b61f2f8242ed30d57fe812f9dd2233c0d05cc15"
     }
   ],
   "applied_only": [
