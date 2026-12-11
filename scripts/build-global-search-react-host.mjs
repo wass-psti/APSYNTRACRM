@@ -51,6 +51,11 @@ const mountSource = readFileSync(
   resolve(root, "frontend/apps/CrmShell/ui/mount.js"),
   "utf8"
 );
+assert.match(
+  mountSource,
+  /import\s+["']\.\/styles\.css["']/,
+  "The React host entry point must import its palette stylesheet so Vite emits the CSS asset."
+);
 
 assert.match(bundle, /mountGlobalSearchReactHost/);
 assert.match(bundle, /data-global-search-react-ready/);

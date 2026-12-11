@@ -39,7 +39,16 @@ test("the React host loads its versioned stylesheet before the self-contained bu
   assert.match(build, /tailwindcss\(\)/);
   assert.match(build, /codeSplitting: false/);
   assert.match(build, /minify: "oxc"/);
-  assert.match(build, /external React imports/);
+  assert.match(
+    build,
+    /The production bundle must include React and contain no unresolved React imports/
+  );
+  assert.match(
+    build,
+    /entry:\s*resolve\(root,\s*"frontend\/apps\/CrmShell\/ui\/mount\.js"\)/,
+    "The Vite build must use the host entry point that imports the palette stylesheet."
+  );
+  assert.match(build, /assert\.match\(\s*mountSource/);
   assert.match(build, /componentSource/);
   assert.match(build, /assert\.doesNotMatch\(componentSource, \/dangerouslySetInnerHTML\/\)/);
 });
