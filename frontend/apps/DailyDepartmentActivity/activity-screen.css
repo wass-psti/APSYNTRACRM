@@ -760,3 +760,12 @@ html[data-aps-monday-theme="dark"] .dda-app.dda-app {
   .dda-app.dda-app .dda-setup-nav .dda-rail-badge {display:none}
   .dda-app.dda-app .dda-setup-nav .dda-rail-name strong {font-size:12.5px}
 }
+
+/* Task owner disclosure stays inside the existing responsive modal. */
+.dda-app .dda-owner-field {display:grid;gap:6px;min-width:0;align-self:start;font-size:13px;font-weight:600}
+.dda-app .dda-owner-field small {font-weight:400;color:var(--dda-muted)}
+.dda-app .dda-owner-picker {min-width:0;border:1px solid var(--dda-border);border-radius:8px;background:var(--dda-surface)}
+.dda-app .dda-owner-picker summary {cursor:pointer;padding:10px;overflow-wrap:anywhere;min-height:40px}
+.dda-app .dda-owner-options {display:grid;gap:4px;max-height:180px;overflow:auto;padding:8px;border-top:1px solid var(--dda-border)}
+.dda-app .dda-owner-options label {display:flex;align-items:center;gap:8px;min-height:36px;min-width:0;font-weight:400;overflow-wrap:anywhere}
+.dda-app .dda-owner-options input[type=checkbox] {width:18px;height:18px;min-height:0;margin:0;flex:none}

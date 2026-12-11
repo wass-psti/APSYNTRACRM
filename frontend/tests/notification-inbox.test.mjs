@@ -52,6 +52,20 @@ function snapshot() {
         ],
       },
       {
+        source: "intracom",
+        status: "success",
+        unreadCount: 0,
+        pendingCount: 0,
+        items: [],
+      },
+      {
+        source: "chatroom",
+        status: "success",
+        unreadCount: 0,
+        pendingCount: 0,
+        items: [],
+      },
+      {
         source: "fm1",
         status: "success",
         unreadCount: 1,
@@ -126,8 +140,8 @@ test("filters by unread, action-required, source and text query", () => {
 
 test("keeps a failed source visible as a source-level failure without blocking others", () => {
   const data = snapshot();
-  data.sources.push({
-    source: "intracom",
+  const intracom = data.sources.find((source) => source.source === "intracom");
+  Object.assign(intracom, {
     status: "error",
     unreadCount: 99,
     pendingCount: 99,
@@ -144,6 +158,79 @@ test("keeps a failed source visible as a source-level failure without blocking o
   assert.ok(result.items.some((row) => row.source === "fm1"));
 });
 
+test("reports missing sources instead of treating them as empty", () => {
+  const data = snapshot();
+  data.sources = data.sources.filter((source) => source.source !== "chatroom");
+  const result = aggregateNotificationSources(data);
+  const chatroom = result.sources.find((source) => source.source === "chatroom");
+
+  assert.equal(chatroom.status, "error");
+  assert.match(chatroom.error, /missing/i);
+  assert.deepEqual(result.failedSources, ["chatroom"]);
+});
+
+test("invalid source counts become source failures rather than false zero counts", () => {
+  const data = snapshot();
+  const fm1 = data.sources.find((source) => source.source === "fm1");
+  fm1.unreadCount = -1;
+  const result = aggregateNotificationSources(data);
+  const source = result.sources.find((row) => row.source === "fm1");
+
+  assert.equal(source.status, "error");
+  assert.equal(source.unreadCount, 0);
+  assert.equal(source.itemCount, 0);
+  assert.ok(result.failedSources.includes("fm1"));
+  assert.equal(result.items.some((item) => item.source === "fm1"), false);
+});
+
+test("preserves page-scoped count metadata through source aggregation", () => {
+  const data = snapshot();
+  const order = data.sources.find((source) => source.source === "order-intake");
+  order.countsPartial = true;
+
+  const result = aggregateNotificationSources(data);
+  const orderResult = result.sources.find((source) => source.source === "order-intake");
+  const exposed = notificationSourceCounts(result).find((source) => source.source === "order-intake");
+
+  assert.equal(orderResult.countsPartial, true);
+  assert.equal(exposed.countsPartial, true);
+});
+
+test("rejects source counts smaller than returned unread and action-required items", () => {
+  const data = snapshot();
+  const order = data.sources.find((source) => source.source === "order-intake");
+  const timeTracker = data.sources.find((source) => source.source === "timetracker");
+  order.unreadCount = 0;
+  timeTracker.pendingCount = 0;
+
+  const result = aggregateNotificationSources(data);
+  const orderResult = result.sources.find((source) => source.source === "order-intake");
+  const timeTrackerResult = result.sources.find((source) => source.source === "timetracker");
+
+  assert.equal(orderResult.status, "error");
+  assert.equal(timeTrackerResult.status, "error");
+  assert.match(orderResult.error, /counts do not cover/i);
+  assert.match(timeTrackerResult.error, /counts do not cover/i);
+  assert.equal(result.items.some((item) => item.source === "order-intake"), false);
+  assert.equal(result.items.some((item) => item.source === "timetracker"), false);
+});
+
+test("skipped sources remain distinguishable from successful empty sources", () => {
+  const data = snapshot();
+  const intracom = data.sources.find((source) => source.source === "intracom");
+  Object.assign(intracom, {
+    status: "skipped",
+    reason: "Not available in this workspace.",
+  });
+  const result = aggregateNotificationSources(data);
+  const source = result.sources.find((row) => row.source === "intracom");
+
+  assert.equal(source.status, "skipped");
+  assert.match(source.reason, /workspace/i);
+  assert.deepEqual(result.failedSources, []);
+  assert.deepEqual(result.skippedSources, ["intracom"]);
+});
+
 test("formats notification badges without inventing unread state", () => {
   assert.equal(notificationBadgeCount(0), "");
   assert.equal(notificationBadgeCount(8), "8");
@@ -151,7 +238,7 @@ test("formats notification badges without inventing unread state", () => {
   assert.equal(notificationBadgeCount(-1), "");
   assert.deepEqual(
     notificationSourceCounts(aggregateNotificationSources(snapshot())).map((row) => row.source),
-    ["order-intake", "timetracker", "fm1"],
+    ["timetracker", "order-intake", "intracom", "chatroom", "fm1"],
   );
 });
 

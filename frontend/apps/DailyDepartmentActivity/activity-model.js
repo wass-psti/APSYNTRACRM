@@ -22,6 +22,16 @@ export function saveCategory(categories, input, id = '', makeId = () => crypto.r
   return id ? categories.map(item => item.id === id ? category : item) : [...categories, category];
 }
 
+// Explicit owners are stored separately from the immutable reporting employee.
+export function explicitTaskOwnerIds(record) {
+  return Array.isArray(record?.ownerIds) ? record.ownerIds : record?.ownerId ? [record.ownerId] : [];
+}
+
+export function effectiveTaskOwnerIds(record) {
+  const ids = explicitTaskOwnerIds(record);
+  return ids.length ? ids : [record.personId];
+}
+
 export function saveActivity(records, directory, categories, input, id = '', makeId = () => crypto.randomUUID()) {
   const person = directory.people.find(item => item.id === input.personId);
   const previous = id ? records.find(item => item.id === id) : null;
@@ -40,7 +50,17 @@ export function saveActivity(records, directory, categories, input, id = '', mak
   const departmentId = previous ? previous.departmentId : person.departmentId;
   if (!directory.departments.some(department => department.id === departmentId)) throw new Error('Department not found.');
   const record = {id: id || makeId(), personId: person.id, departmentId, date: input.date, title, details, status: input.status, categoryId};
-  if (Object.hasOwn(input,'ownerId') || Object.hasOwn(previous||{},'ownerId')) {
+  if (Object.hasOwn(input,'ownerIds') || Object.hasOwn(previous||{},'ownerIds')) {
+    let ids = Object.hasOwn(input,'ownerIds') ? input.ownerIds : explicitTaskOwnerIds(previous);
+    // Legacy clients can still intentionally replace their single owner; unchanged
+    // scalar projections must not discard additional owners.
+    if (!Object.hasOwn(input,'ownerIds') && Object.hasOwn(input,'ownerId') &&
+        (input.ownerId || null) !== (previous?.ownerId || null)) ids = input.ownerId ? [input.ownerId] : [];
+    if (!Array.isArray(ids) || new Set(ids).size !== ids.length ||
+        ids.some(ownerId=>!directory.people.some(person=>person.id===ownerId))) throw new Error('Choose valid, unique task owners.');
+    record.ownerIds=[...ids].sort();
+    record.ownerId=record.ownerIds[0] || null;
+  } else if (Object.hasOwn(input,'ownerId') || Object.hasOwn(previous||{},'ownerId')) {
     const ownerId = Object.hasOwn(input,'ownerId') ? input.ownerId || null : previous.ownerId;
     if (ownerId !== null && !directory.people.some(person=>person.id===ownerId)) throw new Error('Choose a valid task owner.');
     record.ownerId=ownerId;
@@ -82,7 +102,7 @@ export function filterActivities(records, filters = {}, departments = []) {
     (!departmentId || scope.has(record.departmentId)) &&
     (!personId || record.personId === personId) &&
     (!status || record.status === status) &&
-    (!ownerId || (record.ownerId || record.personId) === ownerId) &&
+    (!ownerId || effectiveTaskOwnerIds(record).includes(ownerId)) &&
     (!deadline || taskDeadlineState(record,today) === deadline) &&
     (!categoryId || record.categoryId === categoryId) &&
     (!term || [record.title, record.details].some(value => clean(value).toLowerCase().includes(term)))
