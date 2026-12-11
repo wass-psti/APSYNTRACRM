@@ -28,6 +28,7 @@ const generatedPaths = [
   "frontend/apps/Chatroom/ui/generated/chatroom-legacy-office-notices.txt",
   "frontend/apps/MaterialSourcing/ui/generated/material-registry-react-host.js",
   "frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.js",
+  "frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.css",
   "frontend/apps/OrderIntake/ui/generated/order-intake-react-host.js",
   "frontend/apps/ProjectLeads/generated/project-leads-react-host.js",
   "frontend/apps/FuelTrack/ui/generated/fueltrack-react-host.js",
