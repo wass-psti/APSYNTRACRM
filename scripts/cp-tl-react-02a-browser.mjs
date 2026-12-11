@@ -698,6 +698,29 @@ try {
       .gridTemplateColumns.trim().split(/\s+/).length;
     const totals = root.querySelector("#tl-section-totals");
     const discountFields = totals.querySelector(".tl-ref-total-discount-fields");
+    const discountChildren = Array.from(discountFields.children).map(element => {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return {
+        tag: element.tagName,
+        top: rect.top,
+        left: rect.left,
+        width: rect.width,
+        height: rect.height,
+        center: (rect.top + rect.bottom) / 2,
+        gridColumn: style.gridColumn
+      };
+    });
+    const discountRows = children => {
+      const centers = children.map(element => element.center).sort((a, b) => a - b);
+      const rows = [];
+      for (const center of centers) {
+        const last = rows[rows.length - 1];
+        if (last === undefined || Math.abs(center - last) > 2) rows.push(center);
+        else rows[rows.length - 1] = (last + center) / 2;
+      }
+      return rows.length;
+    };
     const vatAmount = totals.querySelector('[data-tradelink-draft-amount="vat"]');
     const vatBounds = vatAmount.getBoundingClientRect();
     const vatStyle = getComputedStyle(vatAmount);
