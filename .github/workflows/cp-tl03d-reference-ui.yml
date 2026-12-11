@@ -105,6 +105,8 @@ jobs:
         run: node --test frontend/tests/tradelink-document-creator-attribution.test.mjs
       - name: Install locked frontend test dependencies
         run: npm ci --no-audit --no-fund
+      - name: Type-check shared React and TradeLink UI
+        run: npm run typecheck
       - name: Full frontend regression with no production credentials
         run: npm test
       - name: Verify persistent TradeLink React host and line identity in Chromium

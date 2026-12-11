@@ -44,6 +44,7 @@ try {
           const previous=snapshot.records.find(row=>row.id===record.id);
           if(snapshot.taskManagementEnabled){
             record.ownerId=record.ownerId??null;record.dueDate=record.dueDate??null;
+            if(snapshot.multiTaskOwnersEnabled){record.ownerIds=record.ownerIds??(previous?.ownerIds??[]);record.ownerId=record.ownerIds[0]??null;}
             record.assignmentHistory=[...(previous?.assignmentHistory||[])];
             if(previous&&(previous.ownerId||previous.personId)!==(record.ownerId||record.personId))record.assignmentHistory.push({fromOwnerId:previous.ownerId||previous.personId,toOwnerId:record.ownerId||record.personId,recordedAt:'2026-12-10T00:00:00Z'});
           }
@@ -65,6 +66,7 @@ try {
     window.syncFixture=()=>sync({container:document.querySelector('#host'),auth,api,workspaceId:'fixture',userId:'fixture-user',storage:localStorage});
     window.fixture={dispose:()=>sync()};
     window.enableTaskMetadataFixture=()=>{snapshot.taskManagementEnabled=true;};
+    window.enableMultiOwnerFixture=()=>{snapshot.multiTaskOwnersEnabled=true;snapshot.records.forEach(row=>{row.ownerIds=row.ownerId?[row.ownerId]:[];});};
     window.mountFixture=async()=>{await sync();await window.syncFixture();};
     await window.mountFixture();
   });
@@ -292,9 +294,41 @@ try {
   assert.equal(await form('activity').getByLabel('Due date (optional)').inputValue(),'2020-01-01');
   await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await page.evaluate(()=>window.enableMultiOwnerFixture());
+  await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  await notice('Tasks refreshed.');
+  await page.locator('.dda-entry').getByRole('button',{name:'Edit'}).click();
+  await form('activity').locator('.dda-owner-picker summary').click();
+  await form('activity').getByRole('checkbox',{name:'Synthetic person'}).check();
+  assert.equal(await form('activity').getByRole('checkbox',{name:'Unassigned fixture'}).isChecked(),true);
+  await page.keyboard.press('Escape');
+  await page.locator('.dda-entry').getByRole('button',{name:'Edit'}).click();
+  await form('activity').locator('.dda-owner-picker summary').click();
+  assert.equal(await form('activity').getByRole('checkbox',{name:'Synthetic person'}).isChecked(),true);
+  await form('activity').getByRole('button',{name:'Save task'}).click();
+  await notice('Task saved.');
+  assert.match(await page.locator('.dda-entry').innerText(),/Owner: Synthetic person, Unassigned fixture/);
+  await page.getByLabel('Task owner',{exact:true}).selectOption('p2');
+  assert.equal(await page.locator('.dda-entry').count(),1);
+  await page.getByLabel('Task owner',{exact:true}).selectOption('p');
+  assert.equal(await page.locator('.dda-entry').count(),1);
   await page.locator('.dda-entry').getByRole('button',{name:'Delete'}).click();
   await notice('Task deleted.');
   assert.equal(await page.locator('.dda-entry').count(),0);
+  await page.locator('[data-dda-action="clear-filters"]').click();
+  await form('new').getByRole('button',{name:'New task'}).click();
+  await form('activity').locator('[name="title"]').fill('Multiple owner browser fixture');
+  await form('activity').locator('.dda-owner-picker summary').click();
+  await form('activity').getByRole('checkbox',{name:'Synthetic person'}).check();
+  await form('activity').getByRole('checkbox',{name:'Unassigned fixture'}).check();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await form('activity').getByRole('button',{name:'Save task'}).click();
+  await notice('Task saved.');
+  assert.match(await page.locator('.dda-entry').innerText(),/Owner: Synthetic person, Unassigned fixture/);
+  await page.evaluate(()=>window.mountFixture());
+  assert.match(await page.locator('.dda-entry').innerText(),/Owner: Synthetic person, Unassigned fixture/);
+  await page.locator('.dda-entry').getByRole('button',{name:'Delete'}).click();
+  await notice('Task deleted.');
   await page.evaluate(()=>window.fixture.dispose());
   assert.equal(await page.locator('#host').evaluate(el=>el.children.length),0);
   assert.deepEqual(errors,[]);

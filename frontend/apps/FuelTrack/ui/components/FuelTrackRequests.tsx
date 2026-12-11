@@ -1,3 +1,6 @@
+import { FuelTrackIcon, type FuelTrackIconName } from "./FuelTrackIcon";
+import { Button } from "../../../../react/ui/Button";
+import { cn } from "../../../../react/ui/utils";
 import { Fragment } from "react";
 import type {
   FuelTrackBoardRequestsModel,
@@ -103,11 +106,11 @@ function BoardMetric({
   label: string;
   value: string;
   detail: string;
-  icon: string;
+  icon: FuelTrackIconName;
 }) {
   return (
     <article className="ft3-request-stat">
-      <span className="ft3-request-stat-icon" aria-hidden="true">{icon}</span>
+      <span className="ft3-request-stat-icon" aria-hidden="true"><FuelTrackIcon name={icon} /></span>
       <div>
         <strong>{value}</strong>
         <small>{label}</small>
@@ -128,14 +131,14 @@ function SignedMetric({
   value: number;
   note: string;
   tone: string;
-  icon: string;
+  icon: FuelTrackIconName;
 }) {
   return (
     <article
       className={"ft3-request-stat ft3-request-stat-" + tone}
       data-tone={tone}
     >
-      <span className="ft3-request-stat-icon" aria-hidden="true">{icon}</span>
+      <span className="ft3-request-stat-icon" aria-hidden="true"><FuelTrackIcon name={icon} /></span>
       <div className="ft3-request-stat-copy">
         <small>{label}</small>
         <strong>{numberFormat.format(value)}</strong>
@@ -223,30 +226,30 @@ function BoardRequests({
           <p>{model.counts.all} authorized board items · {model.counts.pending} pending</p>
         </div>
         <div className="ft3-dashboard-actions">
-          <button type="button" className="ft3-soft-action" data-action="ft3-request-copy">
-            Copy Summary
-          </button>
-          <button type="button" className="ft3-soft-action" data-action="ft3-request-export">
-            Export CSV
-          </button>
-          <button type="button" className="ft3-soft-action" data-action="refresh-board">
-            ↻ Refresh
-          </button>
+          <Button variant="outline" size="sm" type="button" className="ft3-soft-action" data-action="ft3-request-copy">
+            <FuelTrackIcon name="clipboard-list" /> Copy Summary
+          </Button>
+          <Button variant="outline" size="sm" type="button" className="ft3-soft-action" data-action="ft3-request-export">
+            <FuelTrackIcon name="download" /> Export CSV
+          </Button>
+          <Button variant="outline" size="sm" type="button" className="ft3-soft-action" data-action="refresh-board">
+            <FuelTrackIcon name="refresh-cw" /> Refresh
+          </Button>
         </div>
       </header>
 
       <div className="ft3-request-stats">
-        <BoardMetric label="Today" value={numberFormat.format(model.today)} detail="Submitted today" icon="▣" />
-        <BoardMetric label="This Week" value={numberFormat.format(model.week)} detail="Submitted this week" icon="↗" />
-        <BoardMetric label="Completion" value={model.completion + "%"} detail="Done / all requests" icon="◆" />
-        <BoardMetric label="Processed" value={model.processedPercent + "%"} detail="Done + approved + rejected" icon="◷" />
+        <BoardMetric label="Today" value={numberFormat.format(model.today)} detail="Submitted today" icon="clipboard-list" />
+        <BoardMetric label="This Week" value={numberFormat.format(model.week)} detail="Submitted this week" icon="activity" />
+        <BoardMetric label="Completion" value={model.completion + "%"} detail="Done / all requests" icon="circle-check" />
+        <BoardMetric label="Processed" value={model.processedPercent + "%"} detail="Done + approved + rejected" icon="clock" />
       </div>
 
       <div className="ft3-request-filters" aria-label="Status filters">
         {boardStatuses.map((status) => (
           <button
             type="button"
-            className={filters.status === status.key ? "ft3-request-filter is-active" : "ft3-request-filter"}
+            className={cn("ft3-request-filter", filters.status === status.key && "is-active")}
             data-action="ft3-request-status"
             data-status={status.key}
             aria-pressed={filters.status === status.key}
@@ -296,17 +299,17 @@ function BoardRequests({
             expandedId: null,
           })}
         />
-        <button
+        <Button variant="outline" size="sm"
           type="button"
           className="ft3-soft-action"
           data-action="ft3-request-sort"
           aria-label={"Sort requests " + (filters.sort === "newest" ? "oldest first" : "newest first")}
         >
           {filters.sort === "newest" ? "↓ Newest first" : "↑ Oldest first"}
-        </button>
-        <button type="button" className="ft3-soft-action" data-action="ft3-request-clear">
+        </Button>
+        <Button variant="outline" size="sm" type="button" className="ft3-soft-action" data-action="ft3-request-clear">
           Clear filters
-        </button>
+        </Button>
       </div>
 
       <div className="ft3-request-quick-dates" aria-label="Quick event date ranges">
@@ -372,7 +375,7 @@ function BoardRequests({
                           aria-label={(expanded ? "Collapse" : "Expand") + " request " + row.title}
                           aria-expanded={expanded}
                         >
-                          <span className="ft3-request-person" aria-hidden="true">◈</span>
+                          <span className="ft3-request-person" aria-hidden="true"><FuelTrackIcon name="users" /></span>
                           <span className="ft3-request-heading">
                             {row.title}
                             <small>{row.reference || "Fuel event reference unavailable"}</small>
@@ -397,7 +400,7 @@ function BoardRequests({
                           aria-label={expanded ? "Collapse request details" : "Expand request details"}
                           aria-expanded={expanded}
                         >
-                          {expanded ? "⌃" : "⌄"}
+                          <FuelTrackIcon name={expanded ? "chevron-left" : "chevron-right"} />
                         </button>
                       </td>
                     </tr>
@@ -512,13 +515,13 @@ function SignedRequests({
   };
 
   const metrics = [
-    { label: "Total requests", key: "all", note: "All verified records", tone: "total", icon: "▤" },
-    { label: "Pending approval", key: "submitted", note: "Awaiting review", tone: "pending", icon: "◷" },
-    { label: "Approved", key: "approved", note: "Awaiting refueling", tone: "approved", icon: "✓" },
-    { label: "Refueling done", key: "refueling_done", note: "Awaiting final receipt", tone: "refueling", icon: "◈" },
-    { label: "Completed", key: "completed", note: "Finalized transactions", tone: "completed", icon: "◆" },
-    { label: "Rejected", key: "rejected", note: "Declined requests", tone: "rejected", icon: "×" },
-  ];
+    { label: "Total requests", key: "all", note: "All verified records", tone: "total", icon: "clipboard-list" },
+    { label: "Pending approval", key: "submitted", note: "Awaiting review", tone: "pending", icon: "clock" },
+    { label: "Approved", key: "approved", note: "Awaiting refueling", tone: "approved", icon: "check" },
+    { label: "Refueling done", key: "refueling_done", note: "Awaiting final receipt", tone: "refueling", icon: "fuel" },
+    { label: "Completed", key: "completed", note: "Finalized transactions", tone: "completed", icon: "circle-check" },
+    { label: "Rejected", key: "rejected", note: "Declined requests", tone: "rejected", icon: "x" },
+  ] as const;
 
   return (
     <section className="ft3-requests ft3-signed-rich">
@@ -536,9 +539,9 @@ function SignedRequests({
             <strong>{numberFormat.format(counts.all)}</strong>
             <span>Total requests</span>
           </div>
-          <button type="button" className="ft3-soft-action" data-action="refresh-board">
-            ↻ Refresh
-          </button>
+          <Button variant="outline" size="sm" type="button" className="ft3-soft-action" data-action="refresh-board">
+            <FuelTrackIcon name="refresh-cw" /> Refresh
+          </Button>
         </div>
       </header>
 
@@ -570,7 +573,7 @@ function SignedRequests({
           {signedStatuses.map((status) => (
             <button
               type="button"
-              className={model.filters.status === status.key ? "ft3-request-filter is-active" : "ft3-request-filter"}
+              className={cn("ft3-request-filter", model.filters.status === status.key && "is-active")}
               data-action="ft3-signed-request-status"
               data-status={status.key}
               aria-pressed={model.filters.status === status.key}
@@ -585,7 +588,7 @@ function SignedRequests({
         </div>
         <div className="ft3-requests-toolbar">
           <label className="ft3-request-search" htmlFor="ft3-signed-request-search">
-            <span aria-hidden="true">⌕</span>
+            <FuelTrackIcon name="search" />
             <input
               id="ft3-signed-request-search"
               type="search"
@@ -601,17 +604,17 @@ function SignedRequests({
             />
           </label>
           <div className="ft3-request-toolbar-actions">
-            <button
+            <Button variant="outline" size="sm"
               type="button"
               className="ft3-soft-action"
               data-action="ft3-signed-request-sort"
               aria-label={"Sort requests " + (model.filters.sort === "newest" ? "oldest first" : "newest first")}
             >
               {model.filters.sort === "newest" ? "↓ Newest first" : "↑ Oldest first"}
-            </button>
-            <button type="button" className="ft3-soft-action" data-action="ft3-signed-request-clear">
+            </Button>
+            <Button variant="outline" size="sm" type="button" className="ft3-soft-action" data-action="ft3-signed-request-clear">
               Clear filters
-            </button>
+            </Button>
           </div>
         </div>
       </section>
@@ -662,7 +665,7 @@ function SignedRequests({
                         </td>
                         <td data-label="Type">
                           <span className="ft3-request-type-badge">
-                            <span aria-hidden="true">{row.kind === "vehicle" ? "◈" : "▦"}</span>
+                            <FuelTrackIcon name={row.kind === "vehicle" ? "truck" : "package-search"} />
                             {type}
                           </span>
                         </td>
@@ -685,7 +688,7 @@ function SignedRequests({
                           >
                             <span>{expanded ? "Hide details" : "View details"}</span>
                             <span className="ft3-request-view-icon" aria-hidden="true">
-                              {expanded ? "⌃" : "⌄"}
+                              <FuelTrackIcon name={expanded ? "chevron-left" : "chevron-right"} />
                             </span>
                           </button>
                         </td>

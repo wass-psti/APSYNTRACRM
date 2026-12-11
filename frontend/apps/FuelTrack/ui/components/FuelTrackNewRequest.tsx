@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { FuelTrackIcon, type FuelTrackIconName } from "./FuelTrackIcon";
+import { Button } from "../../../../react/ui/Button";
 import type { ReactNode } from "react";
 import type { FuelTrackNewRequestModel } from "../types";
 import {
@@ -18,7 +20,7 @@ function RequestMode({
   id: "vehicle" | "container";
   title: string;
   subtitle: string;
-  icon: string;
+  icon: FuelTrackIconName;
   checked: boolean;
   onChange: () => void;
 }) {
@@ -33,7 +35,7 @@ function RequestMode({
         onChange={onChange}
       />
       <span className="ft3-new-option-body">
-        <span className="ft3-new-option-icon" aria-hidden="true">{icon}</span>
+        <span className="ft3-new-option-icon" aria-hidden="true"><FuelTrackIcon name={icon} /></span>
         <span>
           <strong>{title}</strong>
           <small>{subtitle}</small>
@@ -245,7 +247,7 @@ export function FuelTrackNewRequest({
               id="vehicle"
               title="Vehicle Fuel"
               subtitle="Cars, trucks, motorcycles"
-              icon="⛽"
+              icon="fuel"
               checked={kind === "vehicle"}
               onChange={() => setKind("vehicle")}
             />
@@ -253,7 +255,7 @@ export function FuelTrackNewRequest({
               id="container"
               title="Container Refill"
               subtitle="Drums, canisters, tanks"
-              icon="⬡"
+              icon="package-search"
               checked={kind === "container"}
               onChange={() => setKind("container")}
             />
@@ -362,28 +364,29 @@ export function FuelTrackNewRequest({
 
         <NextSteps />
 
-        <button
+        <Button variant="default"
           type="submit"
           className="ft3-new-submit"
           disabled={!model.enabled || model.busy}
           aria-describedby="ft3-new-catalog-note"
         >
+          <FuelTrackIcon name="clipboard-check" />
           {model.busy
             ? "Submitting…"
             : model.enabled
               ? "Submit for Approval"
               : "Submit for Approval — connect signed service first"}
-        </button>
+        </Button>
 
         {!model.enabled ? (
-          <button
+          <Button variant="outline" size="sm"
             type="button"
             className="ft3-new-retry"
             data-action="ft3-retry-backend"
             disabled={model.busy}
           >
             Retry signed FuelTrack connection
-          </button>
+          </Button>
         ) : null}
       </FormTag>
     </section>

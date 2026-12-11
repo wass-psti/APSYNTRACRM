@@ -28,8 +28,10 @@ test('reference sections render actual verified signed KPIs, chart labels, title
  assert.ok(html.indexOf('class="frt-ref-hero"')<html.indexOf('class="frt-ref-deadlines"'));
  assert.match(html,/aria-label="Fund Tracker actions"/);
  assert.match(html,/data-action="frt-ui-dialog"/);
- assert.match(html,/data-action="frt-date-edit"/);
- assert.match(html,/data-action="frt-person-edit"/);
+ const detail=renderFRTFinanceReadOnly({result:report,selectedRequestId:id,detailResult:{status:"PASS",detail:{...report.requests[0],workflow:[]}}});
+ assert.match(detail,/data-action="frt-date-edit"/);
+ assert.match(detail,/data-action="frt-person-edit"/);
+ assert.match(html,/Edit Request/);
 });
 test('no private unverified finance data, filing status, archive list or audit records are invented',()=>{
  const html=renderFRTFinanceReadOnly({result:{...report,requests:[{...report.requests[0],

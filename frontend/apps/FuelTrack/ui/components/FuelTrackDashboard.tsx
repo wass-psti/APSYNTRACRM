@@ -1,3 +1,5 @@
+import { FuelTrackIcon, type FuelTrackIconName } from "./FuelTrackIcon";
+import { Button } from "../../../../react/ui/Button";
 import type {
   FuelTrackDashboardModel,
   FuelTrackSignedSnapshot,
@@ -70,13 +72,13 @@ function MetricCard({
   value: string;
   caption: string;
   tone: string;
-  icon: string;
+  icon: FuelTrackIconName;
 }) {
   return (
     <article className={"ft3-metric ft3-tone-" + tone}>
       <div className="ft3-metric-label">
         <span>{title}</span>
-        <span aria-hidden="true" className="ft3-metric-icon">{icon}</span>
+        <span aria-hidden="true" className="ft3-metric-icon"><FuelTrackIcon name={icon} /></span>
       </div>
       <strong>{value}</strong>
       <p>{caption}</p>
@@ -159,9 +161,9 @@ function BoardDashboard({ model }: { model: FuelTrackDashboardModel }) {
         </div>
         <div className="ft3-dashboard-actions">
           <a href="#/fueltrack/requests" className="ft3-soft-action">View requests</a>
-          <button type="button" className="ft3-soft-action" data-action="refresh-board">
-            ↻ Refresh
-          </button>
+          <Button variant="outline" size="sm" type="button" className="ft3-soft-action" data-action="refresh-board">
+            <FuelTrackIcon name="refresh-cw" /> Refresh
+          </Button>
         </div>
       </header>
 
@@ -177,7 +179,7 @@ function BoardDashboard({ model }: { model: FuelTrackDashboardModel }) {
           value="—"
           caption="Financial ledger not connected"
           tone="teal"
-          icon="₱"
+          icon="wallet"
         />
         <MetricCard
           title="Fuel volume"
@@ -186,21 +188,21 @@ function BoardDashboard({ model }: { model: FuelTrackDashboardModel }) {
             ? "Incomplete or unavailable quantity data"
             : "Quantity Liters from board items"}
           tone="coral"
-          icon="◈"
+          icon="fuel"
         />
         <MetricCard
           title="Requests"
           value={numberFormat.format(model.count)}
           caption="Current board records"
           tone="blue"
-          icon="↗"
+          icon="activity"
         />
         <MetricCard
           title="Avg / vehicle"
           value="—"
           caption="Vehicle and cost data not connected"
           tone="gold"
-          icon="▤"
+          icon="truck"
         />
       </div>
 
@@ -388,14 +390,14 @@ function SignedDashboard({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
         <div className="ft3-dashboard-hero-main">
           <div className="ft3-dashboard-financials">
             <article className="ft3-dashboard-financial-card">
-              <span className="ft3-dashboard-financial-label">Total spent</span>
+              <span className="ft3-dashboard-financial-label"><FuelTrackIcon name="wallet" /> Total spent</span>
               <strong className="ft3-dashboard-financial-value">
                 {formatCurrency(summary.totalAmount)}
               </strong>
               <small className="ft3-dashboard-financial-note">Completed fuel transactions</small>
             </article>
             <article className="ft3-dashboard-financial-card">
-              <span className="ft3-dashboard-financial-label">Fuel volume</span>
+              <span className="ft3-dashboard-financial-label"><FuelTrackIcon name="fuel" /> Fuel volume</span>
               <strong className="ft3-dashboard-financial-value">{volume}</strong>
               <small className="ft3-dashboard-financial-note">Completed refueling volume</small>
             </article>
@@ -445,7 +447,7 @@ function SignedDashboard({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
             <h3>Recent Fuel Requests</h3>
             <p>Latest verified requests · up to 8 shown</p>
           </div>
-          <a className="ft3-text-link" href="#/fueltrack/requests">View all requests</a>
+          <Button asChild variant="ghost" size="sm" className="ft3-text-link tw:h-auto tw:p-0"><a href="#/fueltrack/requests">View all requests <FuelTrackIcon name="arrow-right" /></a></Button>
         </header>
         {snapshot.rows.length > 0 ? (
           <div className="ft3-recent-scroll">

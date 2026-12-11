@@ -81,9 +81,10 @@ test('FRT person button is limited to existing finance correction roles',()=>{
   companies:[{code:'PSTI',name:'PSTI'}],summary:{total_requests:1,pending:1,
   in_progress:0,completed:0,pending_liquidation_count:0},requests:[{
    requestId:id,voucher:'QA',title:'Test',status:'PENDING_APPROVAL',dateNeeded:'2026-11-12'}]};
- const html=renderFRTFinanceReadOnly({result});
+ const detailResult={status:"PASS",detail:{...result.requests[0],workflow:[]}};
+ const html=renderFRTFinanceReadOnly({result,selectedRequestId:id,detailResult});
  assert.match(html,/data-action="frt-person-edit"/);
- assert.doesNotMatch(renderFRTFinanceReadOnly({result:{...result,role:'REQUESTOR'}}),
+ assert.doesNotMatch(renderFRTFinanceReadOnly({result:{...result,role:'REQUESTOR'},selectedRequestId:id,detailResult}),
   /data-action="frt-person-edit"/);
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/case 'frt-person-edit'/);

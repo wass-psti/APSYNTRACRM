@@ -34,3 +34,10 @@ test('registry lookups return independent node copies and ignore unknown names',
   assert.equal(oiIcon(name),'');
  }
 });
+
+test('Fund Tracker additions retain canonical shared icon ordering',()=>{
+ for(const name of ['eye','upload','paperclip','send','calendar','user','trash-2','square-pen','at-sign']){
+  assert.ok(LUCIDE_ICON_NAMES.indexOf(name)>=ORDER_INTAKE_ICON_NAMES.length,name);
+  assert.ok(lucideMarkup(name).length>0,name);
+ }
+});
