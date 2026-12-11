@@ -298,6 +298,37 @@
       '</div>';
     }
 
+    window.__tlBuildQuotationMatrixMarkup = (policy, stages) => {
+      const documentId = "33333333-3333-4333-8333-333333333333";
+      const actorId = "44444444-4444-4444-8444-444444444444";
+      const assignments = stages.map((stage, i) => ({
+        stage, actorId: i === 0 ? actorId : "55555555-5555-4555-8555-" + String(i).padStart(12,"0"),
+        assignedName: "Synthetic " + stage, assignedEmail: stage + "@example.test",
+        recordedAt: null, latestValidation: null
+      }));
+      const state = stages.length ? "for-approval" : "approved";
+      const quotationApproval = { policy, revision: 1, assignments, complete: !stages.length,
+        phpTotalCentavos: policy === "quotation-foreign-gm-v1" ? null :
+          policy === "quotation-local-high-v1" ? "100000000" : "99999999", decision: null };
+      const record = {
+        id: documentId, board_item_id: "66666666-6666-4666-8666-666666666666",
+        revision: 1, document_type: "quotation", document_number: "Q-QA-01",
+        workflow_state: state, archived_at: null, deleted_at: null,
+        created_by: actorId, created_by_name: "Synthetic Creator", approval_policy: policy,
+        content: { documentType: "quotation", documentNumber: "Q-QA-01",
+          customerName: "Synthetic Client", currency: policy === "quotation-foreign-gm-v1" ? "USD" : "PHP",
+          items: [{ id: "77777777-7777-4777-8777-777777777777", kind: "item", description: "Test item", quantity: 1, unitPrice: 100 }] }
+      };
+      const view = { ...initialTradeLinkDraftView("quotation"), status: "AUTHORIZED_READ",
+        mode: "edit", selected: { documentId, record }, canEditExisting: true,
+        quotationConfiguration: { enabled: true, documentId, creatorIsGm: !stages.length },
+        reviewStages: { documentId, revision: 1, state, approvalPolicy: policy,
+          quotationApproval, repeatValidation: true, primary: null, secondary: null } };
+      return '<div class="aps-tradelink-app tl-reference-portal">' +
+        renderTradeLinkDraftWorkspace({ detail: totalsDetail, workspaceId: totalsWorkspaceId,
+          view, canManage: true, actorId, actorEmail: "qa@example.test" }) + '</div>';
+    };
+
     window.__tlBuildVisualMarkup = visualMarkup;
 
     window.__tlSync = sync;

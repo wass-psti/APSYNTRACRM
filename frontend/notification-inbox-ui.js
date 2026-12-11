@@ -6,6 +6,7 @@ const SOURCE_LABELS = Object.freeze({
   intracom: "IntraCom",
   chatroom: "Chatroom",
   fm1: "FM1 Ticketing",
+  tradelink: 'TradeLink',
 });
 
 function escapeHtml(value) {
@@ -58,6 +59,7 @@ function initials(source) {
     intracom: "IC",
     chatroom: "CR",
     fm1: "FM",
+    tradelink: 'TL',
   };
   return labels[source] || "CRM";
 }

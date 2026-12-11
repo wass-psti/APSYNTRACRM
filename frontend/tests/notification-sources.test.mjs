@@ -39,6 +39,7 @@ function fixture({ workspaceId = WORK_MANAGEMENT_WORKSPACE_ID } = {}) {
           lastReadSequence: args.p_sequence,
         };
       }
+      if(name==='tl03_quotation_pending_approvals')throw Object.assign(new Error('Not installed'),{code:'PGRST202'});
       throw new Error("Unexpected RPC: " + name);
     },
   };
@@ -343,4 +344,24 @@ test("a changed signed identity prevents returning cross-session notification da
   f.auth.userId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
   await assert.rejects(f.sources.loadAll(), /signed CRM session changed/i);
+});
+
+test('optional TradeLink approval source contributes action items, not unread messages',async()=>{
+ const f=fixture(),original=f.api.rpc.bind(f.api);
+ f.api.rpc=async(name,args)=>name==='tl03_quotation_pending_approvals'?{
+  enabled:true,pendingCount:3,items:[{documentId:ORDER_ID,documentNumber:'Q-011130',revision:2,stage:'sales-head',createdAt:AT}]
+ }:original(name,args);
+ const result=await f.sources.loadAll({timeTrackerModel:{total:0,items:[]}});
+ const item=result.items.find(row=>row.source==='tradelink');
+ assert.equal(item.href,'#/tradelink/documents/record/'+ORDER_ID);
+ assert.equal(item.requiresAction,true);assert.equal(item.isUnread,false);
+ assert.equal(result.pendingCount,3);
+ assert.equal(result.sources.find(row=>row.source==='tradelink').pendingCount,3);
+ await assert.rejects(f.sources.markRead(item),/do not have an unread state/);
+});
+test('invalid TradeLink count is a source error rather than a false empty result',async()=>{
+ const f=fixture(),original=f.api.rpc.bind(f.api);
+ f.api.rpc=async(name,args)=>name==='tl03_quotation_pending_approvals'?{enabled:true,pendingCount:-1,items:[]}:original(name,args);
+ const result=await f.sources.loadAll({timeTrackerModel:{total:0,items:[]}});
+ assert.ok(result.failedSources.includes('tradelink'));assert.ok(result.items.some(row=>row.source==='fm1'));
 });
