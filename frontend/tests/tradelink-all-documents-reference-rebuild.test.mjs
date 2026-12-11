@@ -192,4 +192,5 @@ test('visibility release invalidates the complete TradeLink browser module cache
  assert.equal(uiVersion,directDraftVersion);
  assert.equal(uiVersion,applicationVersion);
  assert.equal(uiVersion,repositoryVersion);
+ assert.equal(reactHostImportVersion,reactHostBundleVersion);
 });
