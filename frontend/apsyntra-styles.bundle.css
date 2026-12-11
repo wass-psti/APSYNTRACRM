@@ -18745,6 +18745,80 @@ body:has(#app .frt-reference-detail)>.modal-backdrop{z-index:1301}
 #app#app .aps-app-reference .frt-app-context :is(strong, b, span:last-child) { color: var(--ref-ink); }
 #app#app .aps-app-reference .frt-ref .frt-ref-company-identity :is(small, p, span:not(.frt-ref-icon)) { color: var(--ref-muted); }
 
+/* CP-FRT-UI-02B — compact financial workspace shell and consistent native views. */
+#app#app .aps-app-reference .frt-application-shell > .frt-app-header {
+ display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;
+ padding:16px 20px; gap:14px; border:1px solid var(--ref-line);
+ border-radius:var(--ref-radius); background:var(--ref-surface); text-align:left;
+}
+#app#app .aps-app-reference .frt-app-header .frt-app-brand {
+ display:flex; width:auto; flex:1 1 280px; min-width:0; align-items:center; gap:12px; text-align:left;
+}
+#app#app .aps-app-reference .frt-app-header .frt-app-brand > div {
+ width:auto; min-width:0; text-align:left;
+}
+#app#app .aps-app-reference .frt-app-header .frt-app-mark {
+ display:grid; place-items:center; width:44px; height:44px; flex:0 0 44px;
+ border-radius:10px; background:var(--ref-selected); color:var(--ref-accent); box-shadow:none;
+}
+#app#app .aps-app-reference .frt-app-header h1 {
+ display:flex; flex-wrap:wrap; align-items:baseline; justify-content:flex-start;
+ gap:6px 12px; text-align:left; font-size:clamp(24px,2.5vw,30px);
+}
+#app#app .aps-app-reference .frt-app-header .frt-app-session {
+ justify-content:flex-start; flex-wrap:wrap; min-width:0; max-width:100%;
+}
+#app#app .aps-app-reference .frt-app-header .frt-app-session > span {overflow-wrap:anywhere}
+#app#app .aps-app-reference .frt-ref .frt-ref-company {gap:12px;padding:14px 18px}
+#app#app .aps-app-reference .frt-ref .frt-ref-company-identity {flex:1 1 230px;min-width:0}
+#app#app .aps-app-reference .frt-ref .frt-ref-company-switch {flex-wrap:wrap;max-width:100%}
+#app#app .aps-app-reference .frt-ref .frt-ref-nav {
+ width:100%; justify-content:flex-start; gap:6px; padding:6px;
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-nav-button {
+ flex:1 1 150px; min-width:0; min-height:42px; white-space:normal; text-align:center;
+}
+#app .frt-native :is(.frt-ref-nav-button,.frt-ref-company-choice,.frt-ref-company-profile,.frt-ref-toolbar .frt-ref-action) {
+ display:inline-flex; align-items:center; justify-content:center; gap:7px;
+}
+#app .frt-native :is(.frt-ref-nav-button,.frt-ref-company-choice,.frt-ref-company-profile) svg {
+ flex:none; width:17px; height:17px;
+}
+#app#app .aps-app-reference .frt-ref {
+ --frt-ui-complete:var(--ref-good,#16845b);
+ --frt-ui-progress:#3976ce;
+ --frt-ui-pending:var(--ref-warn,#b45309);
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-dot.is-complete {background:var(--frt-ui-complete)}
+#app#app .aps-app-reference .frt-ref .frt-ref-dot.is-progress {background:var(--frt-ui-progress)}
+#app#app .aps-app-reference .frt-ref .frt-ref-dot.is-pending {background:var(--frt-ui-pending)}
+#app#app .aps-app-reference .frt-ref :is(.frt-ref-bars text,.frt-ref-donut-center) {fill:var(--ref-ink)}
+#app#app .aps-app-reference .frt-ref .frt-exec-kpis {
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;
+}
+#app#app .aps-app-reference .frt-ref .frt-exec-kpi {
+ min-width:0; border:1px solid var(--ref-line); background:var(--ref-surface);
+ border-radius:var(--ref-radius); box-shadow:none;
+}
+#app#app .aps-app-reference .frt-ref .frt-exec-kpi strong {overflow-wrap:anywhere;color:var(--ref-ink)}
+#app#app .aps-app-reference .frt-ref .frt-exec-kpi :is(span,small) {color:var(--ref-muted)}
+#app#app .aps-app-reference .frt-ref .frt-exec-kpi > i {
+ background:var(--ref-selected); color:var(--ref-accent); box-shadow:none;
+}
+#app#app .aps-app-reference .frt-ref .frt-exec-grid {
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;
+}
+#app#app .aps-app-reference .frt-ref .frt-exec-panel-wide {grid-column:1/-1}
+#app#app .aps-app-reference .frt-ref .frt-exec-manual {
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-hero {margin-bottom:0}
+@media(max-width:620px) {
+ #app#app .aps-app-reference .frt-application-shell > .frt-app-header {padding:14px}
+ #app#app .aps-app-reference .frt-ref .frt-ref-company {padding:12px}
+ #app#app .aps-app-reference .frt-ref .frt-ref-nav-button {flex-basis:125px;font-size:12px;padding:8px}
+}
+
 /* frontend/fueltrack-v3-application.css */
 /* CP-FT3-01 — FuelTrack+ v3 native dashboard, scoped to authorized board app. */
 #app .ft3-app{color:#27394a;background:#f6fafb;border:1px solid #d7e4e8;border-radius:17px;overflow:hidden;box-shadow:0 12px 28px #163b4811;margin:16px 0 28px;font-size:13px}
@@ -19961,6 +20035,126 @@ html[data-aps-monday-theme="dark"] #app .ft3-approval-unavailable-icon{border-co
 .aps-tradelink-app .tl-draft-panel :is(button,select,input,textarea):focus-visible{outline:3px solid #8d95ee;outline-offset:2px}
 .aps-tradelink-app .tl-draft-help{color:#55647f;font-size:12px;line-height:1.5;margin:6px 0}
 .aps-tradelink-app .tl-draft-finance-results dt{line-height:1.5;overflow-wrap:anywhere}
+
+/* CP-TL-TOTALS-UI-01 — compact, aligned commercial totals in the legacy renderer. */
+.aps-tradelink-app .tl-reference-totals{
+ box-sizing:border-box;min-width:0;margin:0;padding:16px 18px;
+ border:1px solid var(--ref-line,#e1e7f0);border-radius:14px;
+ background:var(--ref-surface,#fff);
+}
+.aps-tradelink-app .tl-reference-totals-right{width:100%;min-width:0}
+.aps-tradelink-app .tl-reference-totals .tl-draft-finance-results{
+ display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin:0;padding:0;
+}
+.aps-tradelink-app .tl-reference-totals .tl-draft-finance-results>div{
+ display:grid;grid-template-columns:minmax(180px,.72fr) minmax(0,1.28fr);
+ align-items:center;gap:16px;min-width:0;margin:0;padding:9px 0;
+ border:0;border-radius:0;background:transparent;
+}
+.aps-tradelink-app .tl-reference-totals .tl-draft-finance-results dt{
+ min-width:0;margin:0;color:var(--ref-muted,#64748b);font-size:12px;
+ font-weight:600;line-height:1.4;overflow-wrap:normal;
+}
+.aps-tradelink-app .tl-reference-totals .tl-draft-finance-results dd{
+ display:flex;align-items:center;justify-content:flex-end;gap:10px;
+ min-width:0;margin:0;color:var(--ref-ink,#172033);font-size:13px;
+ font-weight:650;line-height:1.4;text-align:right;white-space:nowrap;
+ overflow-wrap:normal;word-break:normal;font-variant-numeric:tabular-nums;
+}
+.aps-tradelink-app .tl-reference-totals .tl-ref-total-discount{
+ margin:4px 0;padding:10px 12px;border:1px solid var(--ref-line,#e1e7f0);
+ border-radius:10px;background:var(--ref-sunken,#f6f8fc);
+}
+.aps-tradelink-app .tl-reference-totals .tl-ref-total-discount-fields{
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(132px,168px) minmax(88px,auto);
+ align-items:center;gap:10px;width:100%;min-width:0;
+}
+.aps-tradelink-app .tl-reference-totals .tl-ref-total-discount-fields :is(select,input),
+.aps-tradelink-app .tl-reference-totals .tl-ref-total-vat select,
+.aps-tradelink-app .tl-reference-totals .tl-reference-totals-exchange input{
+ box-sizing:border-box;width:100%;min-width:0;min-height:40px;margin:0;
+ padding:8px 10px;border:1px solid var(--ref-line,#dbe2ea);
+ border-radius:9px;background:var(--ref-surface,#fff);
+ color:var(--ref-ink,#172033);font:inherit;font-size:12px;
+}
+.aps-tradelink-app .tl-reference-totals .tl-ref-total-discount-fields output{
+ display:block;min-width:88px;margin:0;color:var(--ref-muted,#64748b);
+ font-size:12px;font-weight:650;text-align:right;white-space:nowrap;
+ font-variant-numeric:tabular-nums;
+}
+.aps-tradelink-app .tl-reference-totals .tl-ref-total-vat select{
+ flex:0 0 104px;width:104px;min-width:104px;min-height:38px;
+}
+.aps-tradelink-app .tl-reference-totals .tl-ref-total-vat output{
+ flex:0 0 auto;min-width:120px;margin:0;text-align:right;
+ white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.aps-tradelink-app .tl-reference-totals .tl-ref-total-grand{
+ margin-top:8px;padding:14px 0 0;border-top:1px solid var(--ref-line,#e1e7f0);
+}
+.aps-tradelink-app .tl-reference-totals .tl-ref-total-grand :is(dt,dd){
+ color:var(--ref-accent,#5b50c7);font-weight:800;
+}
+.aps-tradelink-app .tl-reference-totals .tl-ref-total-grand dd{
+ font-size:21px;letter-spacing:-.02em;
+}
+.aps-tradelink-app .tl-reference-totals .tl-reference-totals-help,
+.aps-tradelink-app .tl-reference-totals .tl-reference-totals-status{
+ margin:9px 0 0;color:var(--ref-muted,#64748b);font-size:11px;line-height:1.45;
+}
+.aps-tradelink-app .tl-reference-totals .tl-reference-totals-status{margin-top:4px}
+.aps-tradelink-app .tl-reference-totals .tl-reference-totals-exchange:not([hidden]){
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,220px);
+ align-items:center;gap:8px 12px;margin-top:12px;padding:12px;
+ border:1px solid var(--ref-line,#e1e7f0);border-radius:10px;
+ background:var(--ref-sunken,#f6f8fc);
+}
+.aps-tradelink-app .tl-reference-totals .tl-reference-totals-exchange label{
+ color:var(--ref-ink,#172033);font-size:12px;font-weight:650;
+}
+.aps-tradelink-app .tl-reference-totals .tl-reference-totals-exchange small{
+ grid-column:1/-1;color:var(--ref-muted,#64748b);font-size:11px;line-height:1.4;
+}
+.aps-tradelink-app .tl-reference-totals .tl-ref-total-php{
+ grid-column:1/-1;display:flex;justify-content:space-between;gap:12px;
+ padding-top:9px;border-top:1px solid var(--ref-line,#e1e7f0);
+ color:var(--ref-ink,#172033);font-size:12px;font-weight:700;
+}
+.aps-tradelink-app .tl-reference-totals .tl-reference-totals-sr{
+ position:absolute;width:1px;height:1px;padding:0;margin:-1px;
+ overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;
+}
+@media(max-width:700px){
+ .aps-tradelink-app .tl-reference-totals{padding:14px}
+ .aps-tradelink-app .tl-reference-totals .tl-draft-finance-results>div{
+  grid-template-columns:minmax(0,1fr);gap:6px;
+ }
+ .aps-tradelink-app .tl-reference-totals .tl-draft-finance-results dd{
+  justify-content:flex-start;text-align:left;
+ }
+ .aps-tradelink-app .tl-reference-totals .tl-ref-total-discount-fields{
+  grid-template-columns:minmax(0,1fr) minmax(112px,136px);
+ }
+ .aps-tradelink-app .tl-reference-totals .tl-ref-total-discount-fields output{
+  grid-column:1/-1;justify-self:end;
+ }
+ .aps-tradelink-app .tl-reference-totals .tl-ref-total-vat dd{justify-content:space-between}
+ .aps-tradelink-app .tl-reference-totals .tl-ref-total-grand dd{
+  justify-content:flex-end;text-align:right;
+ }
+ .aps-tradelink-app .tl-reference-totals .tl-reference-totals-exchange:not([hidden]){
+  grid-template-columns:minmax(0,1fr);
+ }
+}
+@media(max-width:360px){
+ .aps-tradelink-app .tl-reference-totals .tl-ref-total-discount-fields{
+  grid-template-columns:minmax(0,1fr);
+ }
+ .aps-tradelink-app .tl-reference-totals .tl-ref-total-discount-fields output{
+  grid-column:1;justify-self:end;
+ }
+}
+
 
 /* The source-aligned document preview is local-only and hidden until validation. */
 .aps-tradelink-app .tl-draft-summary[hidden]{display:none!important}
