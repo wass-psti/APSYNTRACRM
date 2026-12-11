@@ -2985,6 +2985,38 @@ html[data-aps-monday-theme="dark"] #app#app .aps-app-reference .tl-react-app-roo
 }
 
 
+/* Keep React-host refresh controls self-contained and theme-aware in both modes. */
+.tl-react-app-root .tl-reference-portal .tl-activity-heading-tools button[data-action="tradelink-activity-refresh"],
+.tl-react-app-root .tl-reference-portal .tl-analytics .tl-panel-heading > [data-action="tradelink-analytics-refresh"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 13px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 9px;
+  background: var(--tl-ui-panel);
+  color: var(--tl-ui-text);
+  font-size: 11px;
+  font-weight: 750;
+  box-shadow: none;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.tl-react-app-root .tl-reference-portal .tl-activity-heading-tools button[data-action="tradelink-activity-refresh"]:hover:not(:disabled),
+.tl-react-app-root .tl-reference-portal .tl-analytics .tl-panel-heading > [data-action="tradelink-analytics-refresh"]:hover:not(:disabled) {
+  border-color: var(--tl-ui-primary);
+  background: var(--tl-ui-soft-strong);
+  color: var(--tl-ui-text);
+}
+
+.tl-react-app-root .tl-reference-portal .tl-activity-heading-tools button[data-action="tradelink-activity-refresh"] > span {
+  color: var(--tl-ui-primary);
+  font-size: 16px;
+  line-height: 1;
+}
+
 /* CP-TL-UI-STANDARD-03A — dark-theme parity for Activity and Analytics. */
 html[data-aps-monday-theme="dark"] :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-heading,
 html[data-aps-monday-theme="dark"] :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics .tl-panel-heading { border-bottom-color: var(--tl-ui-border); }
@@ -2998,18 +3030,6 @@ html[data-aps-monday-theme="dark"] :is(#app#app .aps-app-reference .tl-react-app
 html[data-aps-monday-theme="dark"] :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-intro {
   border-color: var(--tl-ui-border); background: var(--tl-ui-soft); color: var(--tl-ui-muted);
 }
-
-html[data-aps-monday-theme="dark"] :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-heading-tools button[data-action="tradelink-activity-refresh"],
-html[data-aps-monday-theme="dark"] :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics .tl-panel-heading > [data-action="tradelink-analytics-refresh"] {
-  border-color: var(--tl-ui-border); background: var(--tl-ui-panel); color: var(--tl-ui-text); box-shadow: none;
-}
-
-html[data-aps-monday-theme="dark"] :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-heading-tools button[data-action="tradelink-activity-refresh"]:hover:not(:disabled),
-html[data-aps-monday-theme="dark"] :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-analytics .tl-panel-heading > [data-action="tradelink-analytics-refresh"]:hover:not(:disabled) {
-  border-color: var(--tl-ui-primary); background: var(--tl-ui-soft-strong); color: var(--tl-ui-text);
-}
-
-html[data-aps-monday-theme="dark"] :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-heading-tools button[data-action="tradelink-activity-refresh"] > span { color: var(--tl-ui-primary); }
 
 html[data-aps-monday-theme="dark"] :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-activity-total {
   border-color: var(--tl-ui-border); background: var(--tl-ui-soft); color: var(--tl-ui-muted);
