@@ -36,6 +36,10 @@ for file in \
  sql/tests/cp-tl-create-new-02-user-six-module-disposable.sql \
  sql/tests/cp-tl-gm-approval-02-policy-disposable.sql; do
  echo "== $file =="
+ # Mirror the existing CP-TL-03B isolated submission prerequisite.
+ if [[ "$file" == "supabase/migrations/20261117060100_tradelink_submitted_workflow_activation.sql" ]]; then
+  docker exec "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c "GRANT EXECUTE ON FUNCTION private.tl03_commit(uuid,uuid,bigint,text,jsonb) TO authenticated; GRANT EXECUTE ON FUNCTION public.tl03_document_commit(uuid,uuid,bigint,text,jsonb) TO authenticated;"
+ fi
  if [[ "$file" == "supabase/migrations/20261125071129_cp_tl_document_creator_identification_01.sql" ]]; then
   echo "== creator migration baseline diagnostics =="
   docker exec "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c "
