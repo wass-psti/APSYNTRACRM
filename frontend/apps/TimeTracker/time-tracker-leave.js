@@ -86,7 +86,8 @@ const dialog=(title,description,body)=>'<dialog class="tt-lrm-dialog" aria-label
 const footer=label=>'<footer>'+btn('close','Cancel')+'<button type="submit" class="tt-lrm-button tt-lrm-primary">'+esc(label)+'</button></footer>';
 export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboard',modal=null,from='',to='',typeFilter='',range='',sortDesc=true}={}){
  const requests=data.requests||[],types=data.types||[],balances=data.balances||[],history=data.history||[],employees=data.employees||[],ledger=data.ledger||[];
- const eligible=data.role==='HR'&&data.can_review===true;\n const canViewAllBalances=data.can_view_all_balances===true;
+ const eligible=data.role==='HR'&&data.can_review===true;
+ const canViewAllBalances=data.can_view_all_balances===true;
  const typeName=id=>types.find(t=>t.id===id)?.name||id;
  const employeeName=id=>employees.find(e=>e.id===id)?.name||(id===data.actor_id?data.profile?.name:requests.find(r=>r.employee_id===id)?.employee_name)||'—';
  const typeMark=id=>'<span class="tt-lrm-type"><span class="tt-lrm-dot tt-lrm-type-'+esc(id)+'"></span>'+esc(typeName(id))+'</span>';
