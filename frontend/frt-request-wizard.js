@@ -105,10 +105,10 @@ const category=(number,selectedValue='')=>'<div class="frt-wizard-expense" data-
  ' <option value="">Select category</option>'+renderFRTExpenseCategoryOptions(selectedValue)+'</select></div>'+
  ' <div class="frt-wizard-field"><label for="frt-expense-amount-'+number+'">Amount (PHP) <b aria-hidden="true">*</b></label>'+
  ' <input id="frt-expense-amount-'+number+'" name="expenseAmount" required inputmode="decimal" placeholder="0.00" pattern="[0-9]+(\\.[0-9]{1,2})?" autocomplete="off"/></div></div></div>';
-export function renderFRTRequestWizard({companies=[],requestDate=''}={}){
+export function renderFRTRequestWizard({companies=[],requestDate='',editing=false,filingStatus='NOT_FILED'}={}){
  const options=renderCompanyOptions(companies,'');
- return `<div class="frt-wizard-intro"><p>Set up basic request information</p><span class="frt-wizard-status">Filing status: Not Filed</span></div>
- <div class="frt-wizard-steps" aria-label="New Fund Request steps">
+ return `<div class="frt-wizard-intro"><p>Set up basic request information</p><span class="frt-wizard-status">Filing status: ${editing&&filingStatus==='FILED'?'Filed':'Not Filed'}</span></div>
+ <div class="frt-wizard-steps" aria-label="${editing?'Edit Fund Request':'New Fund Request'} steps">
  <div data-frt-step-indicator="1" class="is-active"><span>1</span><strong>Basic Info</strong></div>
  <div data-frt-step-indicator="2"><span>2</span><strong>Recipient</strong></div>
  <div data-frt-step-indicator="3"><span>3</span><strong>Details</strong></div></div>
@@ -151,7 +151,7 @@ export function renderFRTRequestWizard({companies=[],requestDate=''}={}){
  <div class="frt-wizard-grid">${field('Order / Project No. (optional)','orderIntakeNo',{placeholder:'e.g., OI-2026-001'})}
  <div class="frt-wizard-field"><label>Check Number <small>Optional</small></label><div class="frt-wizard-optional-note">Set in Basic Info</div></div></div>
  <div class="frt-wizard-field"><label for="frt-on-behalf-disabled">On Behalf Of <small>Optional</small></label><input id="frt-on-behalf-disabled" disabled placeholder="Proxy submission not connected"/></div>
- <p class="frt-wizard-helper">Submitting creates one signed financial request, with the initial filing status Not Filed.</p>
+ <p class="frt-wizard-helper">${editing?'Saving updates this selected request without creating a new voucher.':'Submitting creates one signed financial request, with the initial filing status Not Filed.'}</p>
  </section></div>
  <p class="frt-wizard-helper" data-frt-draft-status role="status" aria-live="polite">Draft autosaves locally every 10 seconds for 24 hours. Bank account numbers and QR files are not stored. Duplicate warnings are browser-local.</p>
  <div class="frt-wizard-counter" role="status" aria-live="polite">Step 1 of 3 · Basic Info</div>`;
