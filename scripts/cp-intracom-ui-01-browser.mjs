@@ -98,12 +98,14 @@ try {
     await nativeRoot.locator('[data-ic-renderer="react-native"]').count(),
     1,
   );
+  // The host mount completes before the native data request; wait for the
+  // first loaded page before checking its navigation contract.
+  await nativeRoot.getByRole("heading", { name: "Discussion Feed" }).waitFor();
   assert.equal(await nativeRoot.locator(".ic-portal__nav-item").count(), 6);
   await nativeRoot
     .locator(".ic-portal__nav-item")
     .filter({ hasText: "Notification Inbox" })
     .waitFor();
-  await nativeRoot.getByRole("heading", { name: "Discussion Feed" }).waitFor();
   await nativeRoot
     .locator(".ic-portal__sidebar-footer")
     .getByText("Fixture Employee", { exact: true })
