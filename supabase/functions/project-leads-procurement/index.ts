@@ -11,7 +11,12 @@ const anon=Deno.env.get("SUPABASE_ANON_KEY")!;
 const service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const dbUrl=Deno.env.get("SUPABASE_DB_URL")!;
 if(!url||!anon||!service||!dbUrl)throw Error("Procurement runtime configuration unavailable.");
-const db=postgres(dbUrl,{max:1,prepare:false,connect_timeout:10,idle_timeout:20});
+// The disposable CLI uses underscore-bearing container names that Deno's
+// Postgres.js resolver may reject. Use its documented network alias locally.
+const databaseUrl=new URL(dbUrl);
+const local=/^http:\/\/(?:127\.0\.0\.1|localhost|kong|supabase_kong_)/.test(url);
+if(local&&databaseUrl.hostname.startsWith("supabase_db_"))databaseUrl.hostname="db";
+const db=postgres(databaseUrl.toString(),{max:1,prepare:false,connect_timeout:10,idle_timeout:20});
 pdfMake.addVirtualFileSystem(fonts);
 const render=createOfficialRenderer({pdfMake,zipSync,strToU8});
 type Claims={sub:string;role:"authenticated";session_id:string;exp:number};
@@ -59,4 +64,4 @@ const adapterFor=(claims:Claims)=>({
  register:(input:Input,receipt:Record<string,unknown>)=>signedTransaction(claims,async tx=>(await tx`select project_leads.native_procurement_register(${input.workspaceId}::uuid,${input.leadId}::uuid,${input.expectedVersion}::integer,${tx.json(receipt as postgres.JSONValue)}::jsonb) as result`)[0].result),
  download:(input:{workspaceId:string;leadId:string;format:string})=>signedTransaction(claims,async tx=>(await tx`select project_leads.native_procurement_download(${input.workspaceId}::uuid,${input.leadId}::uuid,${input.format}::text) as result`)[0].result)
 });
-Deno.serve(createProcurementHandler({authenticate,adapterFor,local:/^http:\/\/(?:127\.0\.0\.1|localhost|kong|supabase_kong_)/.test(url)}));
+Deno.serve(createProcurementHandler({authenticate,adapterFor,local}));

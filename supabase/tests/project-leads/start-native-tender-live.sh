@@ -7,7 +7,14 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 WORK="$(mktemp -d)"
 PROJECT="pl-native-tender-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT:-1}"
 cli(){ supabase --workdir "$WORK" "$@"; }
-cleanup(){ cli stop --project-id "$PROJECT" --no-backup >/dev/null 2>&1 || true; rm -rf "$WORK"; }
+cleanup(){
+ rc=$?
+ if test "$rc" -ne 0; then
+  docker logs "supabase_edge_runtime_$PROJECT" 2>&1 | grep -F 'PROJECT_LEADS_PROCUREMENT_DIAGNOSTIC' || true
+ fi
+ cli stop --project-id "$PROJECT" --no-backup >/dev/null 2>&1 || true
+ rm -rf "$WORK"
+}
 trap cleanup EXIT
 mkdir -p "$WORK/supabase/migrations" "$WORK/supabase/functions"
 cp -R "$ROOT/supabase/functions/project-leads-procurement" "$WORK/supabase/functions/"

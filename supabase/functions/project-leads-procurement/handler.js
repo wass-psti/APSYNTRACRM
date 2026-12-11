@@ -19,13 +19,15 @@ export function createProcurementHandler({authenticate,adapterFor,local=false}){
   if(!allowed)return json({error:"Origin unavailable."},403);
   if(request.method==="OPTIONS")return new Response(null,{status:204,headers});
   if(request.method!=="POST")return json({error:"Method not allowed."},405);
+  let phase="authenticate";
   try{
    const claims=await authenticate(request.headers.get("authorization"));
-   const input=await boundedJson(request);
+   phase="parse";const input=await boundedJson(request);
    if(!input||typeof input!=="object"||Array.isArray(input))throw new ProcurementError("Invalid request.");
    const {operation,...fields}=input,adapter=adapterFor(claims);
-   if(operation==="generate")return json(await issueProcurement(fields,adapter));
+   if(operation==="generate"){phase="generate";return json(await issueProcurement(fields,adapter));}
    if(operation==="download"){
+    phase="download";
     if(Object.keys(fields).sort().join(",")!=="format,leadId,workspaceId"||!uuid(fields.workspaceId)||!uuid(fields.leadId)||!["pdf","xlsx"].includes(fields.format))throw new ProcurementError("Invalid download request.");
     const artifact=await adapter.download(fields);
     const bytes=await adapter.readArtifact(artifact.objectPath);
@@ -39,6 +41,12 @@ export function createProcurementHandler({authenticate,adapterFor,local=false}){
   }catch(error){
    if(error instanceof ProcurementError)return json({error:error.message},error.status);
    const status={"PT409":409,"PT404":404,"42501":403,"28000":401,"22023":400,"22P02":400}[error?.code]??500;
+   // Keep unexpected server diagnostics useful without exposing SQL, tokens,
+   // database URLs, commercial data or user-supplied values.
+   if(status===500){
+    const safe=value=>typeof value==="string"&&/^[A-Za-z0-9_]{1,40}$/.test(value)?value:"unknown";
+    console.error("PROJECT_LEADS_PROCUREMENT_DIAGNOSTIC "+JSON.stringify({phase,code:safe(error?.code),name:safe(error?.name),cause:safe(error?.cause?.code)}));
+   }
    return json({error:status===409?"Lead or evidence changed. Refresh before retrying.":status===403?"Existing commercial permission required.":status===401?"Active signed session required.":status===404?"Document unavailable.":status===400?"Invalid request or incomplete evidence.":"Procurement operation failed."},status);
   }
  };
