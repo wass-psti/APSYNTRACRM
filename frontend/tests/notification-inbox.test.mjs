@@ -183,6 +183,19 @@ test("invalid source counts become source failures rather than false zero counts
   assert.equal(result.items.some((item) => item.source === "fm1"), false);
 });
 
+test("preserves page-scoped count metadata through source aggregation", () => {
+  const data = snapshot();
+  const order = data.sources.find((source) => source.source === "order-intake");
+  order.countsPartial = true;
+
+  const result = aggregateNotificationSources(data);
+  const orderResult = result.sources.find((source) => source.source === "order-intake");
+  const exposed = notificationSourceCounts(result).find((source) => source.source === "order-intake");
+
+  assert.equal(orderResult.countsPartial, true);
+  assert.equal(exposed.countsPartial, true);
+});
+
 test("rejects source counts smaller than returned unread and action-required items", () => {
   const data = snapshot();
   const order = data.sources.find((source) => source.source === "order-intake");
