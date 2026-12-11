@@ -50,13 +50,11 @@ on:
       - 'frontend/tests/intracom-*.test.mjs'
       - 'frontend/tests/fixtures/intracom-react-foundation.html'
       - 'frontend/tests/fixtures/intracom-react-foundation.js'
-      - 'frontend/tests/fixtures/intracom-react-foundation.js'
       - 'frontend/intracom-host.js'
       - 'index.html'
       - 'frontend/platform-sync.js'
       - 'frontend/app.js'
       - 'frontend/tests/platform-sync.test.mjs'
-      - 'index.html'
       - 'scripts/intracom-core-concurrency.sh'
       - '.github/workflows/cp-ic-crm-03a-persistence.yml'
   pull_request:
