@@ -1,13 +1,13 @@
 import {
   Activity, Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight,
   BookOpen, Briefcase, Calendar, CalendarCheck, ChartNoAxesColumn, Check,
-  CheckCircle, ChevronDown, ChevronLeft, ChevronRight, CircleAlert,
+  CircleCheck, ChevronDown, ChevronLeft, ChevronRight, CircleAlert,
   ClipboardCheck, ClipboardList, Clock, Download, Eye, EyeOff, FileCheck,
   FilePlus, FileText, Filter, FolderOpen, GripVertical, Info, LayoutTemplate,
   Link, List, ListFilter, MessageSquarePlus, MoreHorizontal, Package, Pencil,
   Printer, Receipt, RefreshCw, RotateCcw, Save, Search, Send, Settings2,
   ShieldCheck, SlidersHorizontal, Trash2, Truck, Upload, UserCheck, UserRound,
-  Users, Wallet, X, XCircle
+  Users, Wallet, X, CircleX
 } from "lucide-react";
 
 const icons = {
@@ -15,7 +15,7 @@ const icons = {
   "arrow-left": ArrowLeft, "arrow-right": ArrowRight,
   "arrow-up": ArrowUp, "arrow-up-right": ArrowUpRight,
   "book-open": BookOpen, analytics: ChartNoAxesColumn, "calendar-check": CalendarCheck,
-  calendar: Calendar, check: Check, "check-circle": CheckCircle,
+  calendar: Calendar, check: Check, "check-circle": CircleCheck,
   "chevron-down": ChevronDown, "chevron-left": ChevronLeft,
   "chevron-right": ChevronRight, alert: CircleAlert,
   "clipboard-check": ClipboardCheck, packing: ClipboardList, clock: Clock,
@@ -29,7 +29,7 @@ const icons = {
   search: Search, send: Send, settings: Settings2, shield: ShieldCheck,
   sliders: SlidersHorizontal, remove: Trash2, delivery: Truck,
   upload: Upload, "user-check": UserCheck, user: UserRound,
-  users: Users, payment: Wallet, close: X, reject: XCircle,
+  users: Users, payment: Wallet, close: X, reject: CircleX,
   po: Briefcase
 } as const;
 
