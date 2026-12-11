@@ -76,7 +76,7 @@ import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentati
 import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209';
 import {nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js';
 import {applicationRoleModuleForState} from './application-role-tabs.js?v=cp-crm-role-ui-01';
-import {BoardCacheChannel} from './board/cache-channel.js';
+import {BoardCacheChannel,invalidateBoardCacheFromHint} from './board/cache-channel.js';
 import {BoardTrashPermanentDeleteClient,eligibleTrashBoard} from './board/crud/trash-permanent-delete.js';
 import {modalRecoveryKind,installModalRecoveryAction} from './modal-recovery.js';
 import {openBoardSharePreview,closeBoardSharePreview} from './board/collaboration/share.js';
@@ -309,7 +309,7 @@ const db=new DomainApi(auth);
 const boardCacheChannel=new BoardCacheChannel({auth,onInvalidate:({boardId,revision,userId,workspaceId})=>{
  if(!auth.isSignedIn||state.context?.user_id!==userId||
     state.context?.workspace_id!==workspaceId)return;
- if(!db.invalidateBoardCache(boardId,{revision}))return;
+ if(!invalidateBoardCacheFromHint(db,{boardId,revision}))return;
  // Reconcile the active CRM view, including the board catalog and overview.
  // A board-specific event for another open board is filtered before follow-up reads.
  void reconcilePlatformSync({boardIds:boardId?[boardId]:[],
