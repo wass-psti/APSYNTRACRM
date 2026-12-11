@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadFRTArchive,restoreFRTRequest} from '../frt-archive.js';
-import {renderFRTArchive,bindFRTArchiveRestore} from '../frt-archive-ui.js';
+import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from '../frt-archive-ui.js';
 import {frtActionSpec} from '../frt-board-domain-actions.js';
 import {renderFRTFinanceReadOnly} from '../frt-finance-ui.js';
 
@@ -38,6 +38,26 @@ test('archive retrieval reads only the selected signed company and projects boun
  assert.match(html,/Office supplies/);assert.match(html,/Restore/);
  assert.doesNotMatch(renderFRTArchive({requests:[]}),/Office supplies/);
 });
+test('archive workspace exposes searchable retained metadata and only renders restore for the existing eligible action',()=>{
+ const row={requestId:request,title:'<Office supplies>',voucher:'DV-WASS-001',status:'DONE',liquidationStatus:'NOT_SUBMITTED',dateNeeded:'2026-11-20',archivedAt:now()};
+ const html=renderFRTArchive({requests:[row],companyCode:'WASS',canRestore:true});
+ assert.match(html,/frt-archive-workspace/);assert.match(html,/data-frt-archive-search/);assert.match(html,/data-frt-archive-status/);assert.match(html,/data-search=/);
+ assert.match(html,/data-action="frt-archive-restore"/);assert.match(html,/&lt;Office supplies&gt;/);assert.doesNotMatch(html,/<Office supplies>/);
+ const readOnly=renderFRTArchive({requests:[row],companyCode:'WASS',canRestore:false});assert.match(readOnly,/View only/);assert.doesNotMatch(readOnly,/data-action="frt-archive-restore"/);
+});
+test('archive filters search loaded metadata, combine status and search, and expose a clear empty state',()=>{
+ const listeners={};const search={value:'',addEventListener:(name,fn)=>{listeners['search:'+name]=fn;},removeEventListener:(name)=>{delete listeners['search:'+name];}};
+ const status={value:'',addEventListener:(name,fn)=>{listeners['status:'+name]=fn;},removeEventListener:(name)=>{delete listeners['status:'+name];}};
+ const rows=[{dataset:{search:'office supplies dv-wass-001 done',status:'DONE'},hidden:false},{dataset:{search:'travel advance dv-wass-002 in progress',status:'IN_PROGRESS'},hidden:false}];
+ const results={textContent:''},empty={hidden:true,textContent:''};
+ const view={querySelector:selector=>selector==='[data-frt-archive-search]'?search:selector==='[data-frt-archive-status]'?status:selector==='[data-frt-archive-results]'?results:selector==='[data-frt-archive-empty]'?empty:null,querySelectorAll:selector=>selector==='[data-frt-archive-row]'?rows:[]};
+ const dispose=bindFRTArchiveControls(view);assert.equal(results.textContent,'Showing 2 of 2 archived requests');
+ search.value='travel';listeners['search:input']();assert.equal(rows[0].hidden,true);assert.equal(rows[1].hidden,false);
+ status.value='DONE';listeners['status:change']();assert.equal(rows[1].hidden,true);assert.equal(empty.hidden,false);assert.equal(results.textContent,'Showing 0 of 2 archived requests');
+ search.value='office';listeners['search:input']();assert.equal(rows[0].hidden,false);assert.equal(empty.hidden,true);
+ dispose();assert.equal(listeners['search:input'],undefined);assert.equal(listeners['status:change'],undefined);
+});
+
 test('General Manager restores an archived request and verifies it disappears from archive',async()=>{
  const f=fixture();
  const result=await restoreFRTRequest({...f,...scope,requestId:request});
