@@ -85,6 +85,18 @@ test("exposes all five source statuses and reconciles source-owned counts", () =
   assert.equal(actionFromSources, data.pendingCount);
 });
 
+test("labels totals as partial when a source has more unread records beyond the returned page", () => {
+  const data = fixture();
+  data.failedSources = [];
+  const chatroom = data.sources.find((source) => source.source === "chatroom");
+  chatroom.status = "success";
+  chatroom.error = "";
+
+  const html = renderNotificationInbox(data);
+  assert.ok(html.includes("known unread"));
+  assert.ok(html.includes("known need action"));
+});
+
 test("does not display fabricated zero counts for unavailable or skipped sources", () => {
   const html = renderNotificationInbox(fixture());
 
