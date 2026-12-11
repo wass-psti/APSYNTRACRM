@@ -1096,7 +1096,7 @@
  border-radius:10px!important;
  background:var(--tl-ui-soft,#f6f8fc)!important;
 }
-.tl-reference-portal .tl-ref-total-discount-fields{
+.tl-reference-portal .tl-reference-totals .tl-draft-finance-results dd.tl-ref-total-discount-fields{
  display:grid;
  grid-template-columns:minmax(0,1fr) minmax(132px,168px) minmax(88px,auto);
  align-items:center;gap:10px;width:100%;min-width:0;
@@ -1181,7 +1181,7 @@
  .tl-reference-portal .tl-reference-totals .tl-ref-total-discount{
   grid-template-columns:minmax(0,1fr)!important;gap:6px!important;
  }
- .tl-reference-portal .tl-ref-total-discount-fields{
+ .tl-reference-portal .tl-reference-totals .tl-draft-finance-results dd.tl-ref-total-discount-fields{
   grid-template-columns:minmax(0,1fr) minmax(112px,136px);
  }
  .tl-reference-portal .tl-ref-total-discount-fields select{
@@ -1199,7 +1199,7 @@
  }
 }
 @media(max-width:360px){
- .tl-reference-portal .tl-ref-total-discount-fields{
+ .tl-reference-portal .tl-reference-totals .tl-draft-finance-results dd.tl-ref-total-discount-fields{
   grid-template-columns:minmax(0,1fr);
  }
  .tl-reference-portal .tl-ref-total-discount-fields output{
