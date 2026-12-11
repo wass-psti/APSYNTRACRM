@@ -76,7 +76,8 @@ for file in \
   supabase/migration-candidates/project-leads-rfq-documents.sql \
   supabase/migration-candidates/project-leads-act-03.sql \
   supabase/tests/project-leads/document-fixture.sql \
-  supabase/migration-candidates/project-leads-native-tender-documents.sql
+  supabase/migration-candidates/project-leads-native-tender-documents.sql \
+  supabase/migration-candidates/project-leads-act-04-native-lead-documents.sql
 do
  psql_local < "$ROOT/$file"
 done

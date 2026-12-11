@@ -5,6 +5,7 @@ import {execFileSync} from "node:child_process";
 import {randomUUID,createHash} from "node:crypto";
 import {zipSync,strToU8} from "fflate";
 import {createNativeTenderDocuments,TENDER_BUCKET} from "../../../frontend/apps/ProjectLeads/native-tender-documents.js";
+import {createNativeLeadDocuments,LEAD_DOCUMENT_BUCKET} from "../../../frontend/apps/ProjectLeads/native-lead-documents.js";
 import {WORK_MANAGEMENT_WORKSPACE_ID as workspace} from "../../../frontend/workspace-identity.js";
 
 assert.equal(process.env.CI,"true");
@@ -176,6 +177,26 @@ test("real signed Supabase native tender Storage lifecycle",async t=>{
   const missing={p_workspace_id:workspace,p_tender_id:id,p_expected_version:row.version,p_object_id:randomUUID(),p_filename:files[0].name,p_mime_type:mimePDF,p_size_bytes:files[0].size,p_checksum:sha(await files[0].arrayBuffer())};
   await assert.rejects(admin.api.rpc("project_leads_native_tender_document_commit_v1",missing));
   assert.equal((await readTender(admin,id)).version,row.version);
+ });
+ await t.test("lead library persists independent series, exact original bytes, stale replacement and existing roles",async()=>{
+  const libraries=accounts.map(a=>createNativeLeadDocuments({auth:a.auth,api:a.api,workspaceId:workspace,baseUrl:base,apiKey}));
+  try{
+   const initial=await libraries[0].search(lead);assert.equal(initial.items.length,0);
+   for(const file of files){
+    const r=await libraries[2].upload(lead,{category:"OTHER",expectedVersion:0,file});
+    assert.equal(r.document.fileVersion,1);assert.equal(r.document.scannedAt,null);
+    for(const library of libraries){const {url}=await library.download(lead,r.document.id);assert.deepEqual(Buffer.from(await(await fetch(url)).arrayBuffer()),Buffer.from(await file.arrayBuffer()));}
+   }
+   const page=await libraries[0].search(lead,{limit:2});assert.equal(page.items.length,2);assert.ok(page.nextCursor);
+   assert.equal((await libraries[0].search(lead,{limit:2,cursor:page.nextCursor})).items.length,1);
+   const next=new File([pdf("Lead library revised")],"bid.pdf",{type:mimePDF});
+   const results=await Promise.allSettled(libraries.slice(0,2).map(library=>library.upload(lead,{category:"OTHER",expectedVersion:1,file:next})));
+   assert.equal(results.filter(r=>r.status==="fulfilled").length,1);assert.equal(results.find(r=>r.status==="rejected").reason.status,409);
+   const history=await libraries[3].search(lead,{query:"bid.pdf"});assert.deepEqual(history.items.map(r=>r.fileVersion),[2,1]);assert.deepEqual(history.items.map(r=>r.current),[true,false]);
+   await assert.rejects(libraries[3].upload(lead,{category:"OTHER",expectedVersion:0,file:next}));
+   await assert.rejects(libraries[0].download(randomUUID(),history.items[0].id));
+   assert.equal(sql("SELECT public::text FROM storage.buckets WHERE id='"+LEAD_DOCUMENT_BUCKET+"';"),"false");
+  }finally{libraries.forEach(library=>library.close());}
  });
  await t.test("persistent Storage evidence reconciles committed and stale objects; session revocation enforced",async()=>{
   const counts=sql("SELECT count(*) FILTER (WHERE f.id IS NOT NULL)||','||count(*) FILTER (WHERE f.id IS NULL) FROM storage.objects o LEFT JOIN project_leads.stored_files f ON f.\"storageKey\"=o.name WHERE o.bucket_id='project-leads-tender-documents';");
