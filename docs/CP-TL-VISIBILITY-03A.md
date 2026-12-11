@@ -7,7 +7,7 @@ Make the existing TradeLink document visibility state immediately identifiable i
 ## Implementation
 
 - Add a manager-facing Visibility column to All Documents.
-- Invalidate the complete browser module cache chain (index → app → TradeLink UI → application renderer → document repository) using the same release suffix.
+- Invalidate the complete browser module cache chain and React icon-host entry (index → app → TradeLink UI → application renderer → document repository, plus the React host and generated icon bundle) using the same release suffix.
 - Render Visible or Hidden from the existing signed repository row's `hidden` boolean.
 - Use the existing Lucide icon set: `eye` for Visible and `eye-off` for Hidden.
 - Keep the column inside the existing horizontally scrollable table.
