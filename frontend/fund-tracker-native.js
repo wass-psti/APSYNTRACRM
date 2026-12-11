@@ -134,7 +134,7 @@ export class FundTrackerNativeClient {
   }
 
   loadComments(args = {}) {
-    return loadFRTComments({ ...args, auth: this.auth });
+    return loadFRTComments({ ...args, auth: this.auth, api: this.api });
   }
 
   addComment(args = {}) {

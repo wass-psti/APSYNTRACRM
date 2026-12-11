@@ -45,7 +45,7 @@ try{
      b.getAttribute('data-status'),b.getAttribute('data-page'),b.getAttribute('aria-pressed'),b.getAttribute('aria-label'),b.title]);
     const signature=element=>({
      headings:[...element.querySelectorAll('h2,h3,thead th')].map(e=>clean(e.textContent)),
-     rows:[...element.querySelectorAll('.frt-ref-table tbody tr')].map(r=>[...r.cells].map(c=>[clean(c.textContent),c.title,c.colSpan])),
+     rows:[...element.querySelectorAll('.frt-ref-table tbody tr')].map(r=>[...r.cells].map(c=>[c.querySelector('.frt-ref-row-actions')?Array.from(c.querySelectorAll('button')).map(b=>clean(b.textContent)).join(' | '):clean(c.textContent),c.title,c.colSpan])),
      actions:actionSignature(element),
      metric:[...element.querySelectorAll('.frt-ref-metric,.frt-exec-aging-card,.frt-ref-deadlines,.frt-lifecycle-note,.frt-ref-table-heading,.frt-ref-table-footer')].map(e=>clean(e.textContent)),
      filters:[...element.querySelectorAll('form[data-frt-search-form] input,form[data-frt-search-form] select')].map(e=>[e.id,e.name,e.value,e.type,[...e.options||[]].map(o=>[o.value,o.textContent])]),

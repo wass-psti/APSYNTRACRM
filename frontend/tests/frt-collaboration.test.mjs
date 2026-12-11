@@ -9,18 +9,16 @@ const requestId='11111111-1111-4111-8111-111111111111';
 const otherId='33333333-3333-4333-8333-333333333333';
 const event={id:'7',workspace_id:workspaceId,fund_request_id:requestId,user_id:otherId,
  action:'REQUEST_CREATED',details:{voucher:'DV-WASS-2026-001',company:'WASS',total:430.5},created_at:'2026-11-16T10:00:00Z'};
-function authWith(rows){const calls=[];return {calls,auth:{isSignedIn:true,authorized:async(path,options)=>{calls.push({path,options});return rows;}}};}
-test('comments read from existing table in chronological order with strict request scope',async()=>{
+function authWith(rows){const calls=[];return {calls,auth:{isSignedIn:true},api:{rpc:async(name,args)=>{calls.push({name,args});return rows;}}};}
+test('comments read through the scoped RPC in chronological order',async()=>{
  const fixture=authWith([{id:requestId,workspace_id:workspaceId,fund_request_id:requestId,user_id:otherId,body:'Please review the receipt.',created_at:'2026-11-16T10:00:00Z'}]);
- const rows=await loadFRTComments({auth:fixture.auth,workspaceId,requestId});
+ const rows=await loadFRTComments({auth:fixture.auth,api:fixture.api,workspaceId,requestId});
  assert.equal(rows.length,1);assert.equal(rows[0].body,'Please review the receipt.');
- const url=new URL('https://example.test'+fixture.calls[0].path);
- assert.equal(url.pathname,'/rest/v1/frt_comments');assert.equal(url.searchParams.get('workspace_id'),'eq.'+workspaceId);
- assert.equal(url.searchParams.get('fund_request_id'),'eq.'+requestId);assert.equal(url.searchParams.get('order'),'created_at.asc,id.asc');
+ assert.deepEqual(fixture.calls,[{name:'frt_reference_read',args:{p_workspace_id:workspaceId,p_kind:'comments',p_request_id:requestId,p_limit:100}}]);
 });
 test('comment read rejects rows from another workspace or request',async()=>{
- const fixture=authWith([{...{id:requestId,workspace_id:otherId,fund_request_id:requestId,user_id:otherId,body:'wrong scope',created_at:'2026-11-16T10:00:00Z'}}]);
- await assert.rejects(loadFRTComments({auth:fixture.auth,workspaceId,requestId}),/comment response contract/);
+ const fixture=authWith([{id:requestId,workspace_id:otherId,fund_request_id:requestId,user_id:otherId,body:'wrong scope',created_at:'2026-11-16T10:00:00Z'}]);
+ await assert.rejects(loadFRTComments({auth:fixture.auth,api:fixture.api,workspaceId,requestId}),/comment response contract/);
 });
 test('comment write reuses frt_add_comment exactly once and validates receipt',async()=>{
  const calls=[];const api={rpc:async(...args)=>{calls.push(args);return {ok:true};}};
@@ -28,22 +26,21 @@ test('comment write reuses frt_add_comment exactly once and validates receipt',a
  assert.deepEqual(calls,[['frt_add_comment',{p_workspace_id:workspaceId,p_request_id:requestId,p_body:'Looks good.'}]]);
  await assert.rejects(addFRTComment({api,workspaceId,requestId,body:' '}),/Enter a comment/);
 });
-test('audit reader uses safe company request list, server filters, and bounded pagination',async()=>{
+test('audit reader uses safe company request list, scoped RPC filters and bounded pagination',async()=>{
  const requests=[{id:requestId,workspace_id:workspaceId,company_code:'WASS',title:'Office supplies',voucher_no:'DV-WASS-001',status:'DONE',liquidation_status:'NOT_SUBMITTED',filing_status:'NOT_FILED'}];
- const fixture=authWith([event]);let rpcCalls=0;
- const api={rpc:async(name,args)=>{rpcCalls++;assert.equal(name,'frt_board_list_safe');assert.deepEqual(args,{p_workspace_id:workspaceId,p_company:'WASS',p_search:''});return requests;}};
+ const fixture=authWith([event]);const calls=[];
+ const api={rpc:async(name,args)=>{calls.push({name,args});return name==='frt_board_list_safe'?requests:[event];}};
  const page=await loadFRTAuditPage({auth:fixture.auth,api,workspaceId,companyCode:'WASS',search:'office supplies',offset:50,limit:50});
- assert.equal(rpcCalls,1);assert.equal(page.events.length,1);assert.equal(page.requests[0].voucher,'DV-WASS-001');
- const url=new URL('https://example.test'+fixture.calls[0].path);
- assert.equal(url.searchParams.get('fund_request_id'),'in.('+requestId+')');
- assert.equal(url.searchParams.get('offset'),'50');assert.equal(url.searchParams.get('limit'),'51');
- assert.match(url.searchParams.get('or'),/action\.ilike/);assert.match(url.searchParams.get('or'),/details->>reason/);
+ assert.equal(page.events.length,1);assert.equal(page.requests[0].voucher,'DV-WASS-001');
+ assert.deepEqual(calls,[{name:'frt_board_list_safe',args:{p_workspace_id:workspaceId,p_company:'WASS',p_search:''}},
+ {name:'frt_reference_read',args:{p_workspace_id:workspaceId,p_kind:'audit',p_company:'WASS',p_request_id:null,p_action:'',p_search:'office supplies',p_limit:51,p_offset:50}}]);
 });
 test('audit filters selected request and action, rejecting a request outside the company',async()=>{
- const fixture=authWith([event]);const api={rpc:async()=>[{id:requestId,workspace_id:workspaceId,company_code:'WASS',title:'Request',voucher_no:null,status:'PENDING_APPROVAL',liquidation_status:'NOT_SUBMITTED',filing_status:'NOT_FILED'}]};
+ const fixture=authWith([event]);const calls=[];
+ const api={rpc:async(name,args)=>{calls.push({name,args});return name==='frt_board_list_safe'?
+ [{id:requestId,workspace_id:workspaceId,company_code:'WASS',title:'Request',voucher_no:null,status:'PENDING_APPROVAL',liquidation_status:'NOT_SUBMITTED',filing_status:'NOT_FILED'}]:[event];}};
  await loadFRTAuditPage({auth:fixture.auth,api,workspaceId,companyCode:'WASS',requestId,action:'REQUEST_CREATED'});
- const url=new URL('https://example.test'+fixture.calls[0].path);
- assert.equal(url.searchParams.get('fund_request_id'),'in.('+requestId+')');assert.equal(url.searchParams.get('action'),'eq.REQUEST_CREATED');
+ assert.equal(calls[1].args.p_request_id,requestId);assert.equal(calls[1].args.p_action,'REQUEST_CREATED');
  await assert.rejects(loadFRTAuditPage({auth:fixture.auth,api,workspaceId,companyCode:'WASS',requestId:otherId}),/not in the current company list/);
 });
 test('activity labels and actor fallback do not invent other members display names',()=>{
