@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {BoardCacheChannel,BOARD_CACHE_CHANNEL} from '../board/cache-channel.js';
+import {BoardCacheChannel,BOARD_CACHE_CHANNEL,invalidateBoardCacheFromHint} from '../board/cache-channel.js';
+import {NATIVE_APPLICATIONS} from '../native-application-access.js';
 import {DomainApi} from '../data.js';
 const user='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const other='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -285,7 +286,7 @@ test('UI hooks source-cache invalidation into signed reconciliation and lifecycl
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/boardCacheChannel\.start\(\{userId:state\.context\?\.user_id,workspaceId:state\.context\?\.workspace_id\}\)/);
  assert.match(app,/onInvalidate:\(\{boardId,revision,userId,workspaceId\}\)=>\{/);
- assert.match(app,/db\.invalidateBoardCache\(boardId,\{revision\}\)/);
+ assert.match(app,/invalidateBoardCacheFromHint\(db,\{boardId,revision\}\)/);
  assert.match(app,/reconcilePlatformSync\(\{boardIds:/);
  assert.ok(app.includes('onMutation:()=>boardCacheChannel.publish(state.boardId,null)'));
  assert.ok(app.includes('boardCacheChannel.publish(null,null)'));
@@ -382,4 +383,56 @@ test('Teams snapshots do not share an in-flight pre-commit read',async()=>{
  const first=api.rpc('apsyntra_org_teams_snapshot',{p_workspace_id:workspace});
  const second=api.rpc('apsyntra_org_teams_snapshot',{p_workspace_id:workspace});
  assert.equal(count,2);resolve({});await Promise.all([first,second]);
+});
+
+
+test('repeated cross-tab cache hints do not cancel a pending signed TradeLink cold-load context',async()=>{
+ FakeChannel.list=[];
+ let resolveContext,contextCalls=0,nativeCalls=0;
+ const application=NATIVE_APPLICATIONS.tradelink;
+ const payload={
+  contract:'native-app-board-v1',moduleId:'tradelink',userId:user,workspaceId:workspace,
+  role:'User',groups:[],columns:[],
+  board:{
+   id:application.boardId,workspace_id:workspace,name:application.name,
+   description:application.marker+' canonical application board',
+   status:'active',archived_at:null,trashed_at:null
+  }
+ };
+ const auth={userId:user,isSignedIn:true,accessToken:'token',authorized:async path=>{
+  const rpc=path.split('/').at(-1);
+  if(rpc==='wm_auth_access_context'){
+   contextCalls++;
+   return new Promise(resolve=>{resolveContext=resolve;});
+  }
+  if(rpc==='native_application_board_context'){
+   nativeCalls++;
+   return payload;
+  }
+  throw new Error('Unexpected RPC '+rpc);
+ }};
+ const api=new DomainApi(auth);
+ const sender=new BoardCacheChannel({auth,Channel:FakeChannel,sender:'hint-sender',clock:()=>now});
+ const receiver=new BoardCacheChannel({auth,Channel:FakeChannel,sender:'hint-receiver',clock:()=>now,
+  onInvalidate:hint=>invalidateBoardCacheFromHint(api,hint)});
+ sender.start(scope);receiver.start(scope);
+ try{
+  const pending=api.nativeApplicationBoardContext('tradelink');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(contextCalls,1);
+  assert.equal(nativeCalls,1);
+  const contextGeneration=api.contextReadGeneration;
+  const boardGeneration=api.boardReadGeneration;
+  assert.equal(sender.publish(null,null),true);
+  assert.equal(sender.publish(null,null),true);
+  assert.equal(api.contextReadGeneration,contextGeneration);
+  assert.equal(api.boardReadGeneration,boardGeneration+2);
+  resolveContext({user_id:user,workspace_id:workspace,profile:{status:'active'}});
+  const resolved=await pending;
+  assert.equal(resolved.board.id,application.boardId);
+  assert.equal(contextCalls,1);
+  assert.equal(nativeCalls,1);
+ }finally{
+  sender.stop();receiver.stop();
+ }
 });
