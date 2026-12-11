@@ -86,7 +86,7 @@ const dialog=(title,description,body)=>'<dialog class="tt-lrm-dialog" aria-label
 const footer=label=>'<footer>'+btn('close','Cancel')+'<button type="submit" class="tt-lrm-button tt-lrm-primary">'+esc(label)+'</button></footer>';
 export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboard',modal=null,from='',to='',typeFilter='',range='',sortDesc=true}={}){
  const requests=data.requests||[],types=data.types||[],balances=data.balances||[],history=data.history||[],employees=data.employees||[],ledger=data.ledger||[];
- const eligible=data.can_review===true;
+ const eligible=data.role==='HR'&&data.can_review===true;
  const typeName=id=>types.find(t=>t.id===id)?.name||id;
  const employeeName=id=>employees.find(e=>e.id===id)?.name||(id===data.actor_id?data.profile?.name:requests.find(r=>r.employee_id===id)?.employee_name)||'—';
  const typeMark=id=>'<span class="tt-lrm-type"><span class="tt-lrm-dot tt-lrm-type-'+esc(id)+'"></span>'+esc(typeName(id))+'</span>';
@@ -292,7 +292,7 @@ export async function mountLeaveManager(host,{api,scope,isCurrent}){
   if(action==='decide'){
    const decision=b.dataset.status;
    const request=data.requests.find(r=>r.id===b.dataset.id);
-   if(!request||request.status!=='Pending'||(decision==='Cancelled'?request.employee_id!==data.actor_id:!data.can_review||request.employee_id===data.actor_id))return;
+   if(!request||request.status!=='Pending'||(decision==='Cancelled'?request.employee_id!==data.actor_id:!(data.role==='HR'&&data.can_review===true)||request.employee_id===data.actor_id))return;
    const note=host.querySelector('dialog [data-lrm-note]')?.value?.trim()||'';
    if(decision==='Rejected'&&!note){feedback('Rejection feedback is required.');host.querySelector('dialog [data-lrm-note]')?.focus?.();return;}
    if(decision==='Cancelled'&&!window.confirm('Cancel this pending leave request?'))return;
@@ -332,7 +332,7 @@ export async function mountLeaveManager(host,{api,scope,isCurrent}){
    if(target!==data.actor_id&&(!canFileForOthers(data)||!data.employees.some(e=>e.id===target))){feedback('Only HR may file for an eligible employee.');return;}
    const args={p_id:id,p_type:values.type,p_start:values.start,p_end:values.end,p_reason:values.reason};
    void run(()=>target===data.actor_id?rpc('submit',args):rpc('submit_for',{...args,p_employee:target}),'Leave request submitted.',()=>keys.delete(payload));
-  }else if(kind==='adjust'&&data.can_review){
+  }else if(kind==='adjust'&&data.role==='HR'&&data.can_review===true){
    if(!Number(values.delta)||!values.note.trim()||!window.confirm('Confirm this leave credit adjustment?'))return;
    void run(()=>rpc('adjust',{p_operation:id,p_employee:values.employee,p_type:values.type,p_delta:Number(values.delta),p_note:values.note}),'Credit adjustment saved.',()=>keys.delete(payload));
   }
