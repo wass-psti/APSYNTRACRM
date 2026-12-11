@@ -25,6 +25,8 @@ const lead="50000000-0000-4000-8000-000000000004";
 const otherWorkspace="00000000-0000-4000-8000-000000000002";
 const mimePDF="application/pdf",mimeDOCX="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
  mimeXLSX="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPgT9kCAAGtASh9jUs/AAAAAElFTkSuQmCC", "base64");
+const jpeg = Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDk6KKK+wPkz//Z", "base64");
 const sha=bytes=>createHash("sha256").update(Buffer.from(bytes)).digest("hex");
 function sql(query){
  return execFileSync("docker",["exec","-i",container,"psql","-X","-qAt","-v","ON_ERROR_STOP=1","-U","postgres"],{input:query,encoding:"utf8"}).trim();
@@ -182,13 +184,18 @@ test("real signed Supabase native tender Storage lifecycle",async t=>{
   const libraries=accounts.map(a=>createNativeLeadDocuments({auth:a.auth,api:a.api,workspaceId:workspace,baseUrl:base,apiKey}));
   try{
    const initial=await libraries[0].search(lead);assert.equal(initial.items.length,0);
-   for(const file of files){
+   const leadFiles=[...files,new File([png],"site.png",{type:"image/png"}),new File([jpeg],"site.jpg",{type:"image/jpeg"})];
+   for(const file of leadFiles){
     const r=await libraries[2].upload(lead,{category:"OTHER",expectedVersion:0,file});
     assert.equal(r.document.fileVersion,1);assert.equal(r.document.scannedAt,null);
     for(const library of libraries){const {url}=await library.download(lead,r.document.id);assert.deepEqual(Buffer.from(await(await fetch(url)).arrayBuffer()),Buffer.from(await file.arrayBuffer()));}
+    if(["application/pdf","image/png","image/jpeg"].includes(file.type)){
+     const {url}=await libraries[3].download(lead,r.document.id,true);const preview=await fetch(url);assert.equal(preview.headers.get("content-type"),file.type);assert.deepEqual(Buffer.from(await preview.arrayBuffer()),Buffer.from(await file.arrayBuffer()));
+    }else await assert.rejects(libraries[3].download(lead,r.document.id,true));
    }
    const page=await libraries[0].search(lead,{limit:2});assert.equal(page.items.length,2);assert.ok(page.nextCursor);
-   assert.equal((await libraries[0].search(lead,{limit:2,cursor:page.nextCursor})).items.length,1);
+   const page2=await libraries[0].search(lead,{limit:2,cursor:page.nextCursor});assert.equal(page2.items.length,2);assert.ok(page2.nextCursor);
+   const page3=await libraries[0].search(lead,{limit:2,cursor:page2.nextCursor});assert.equal(page3.items.length,1);assert.equal(new Set([...page.items,...page2.items,...page3.items].map(x=>x.id)).size,5);
    const next=new File([pdf("Lead library revised")],"bid.pdf",{type:mimePDF});
    const results=await Promise.allSettled(libraries.slice(0,2).map(library=>library.upload(lead,{category:"OTHER",expectedVersion:1,file:next})));
    assert.equal(results.filter(r=>r.status==="fulfilled").length,1);assert.equal(results.find(r=>r.status==="rejected").reason.status,409);

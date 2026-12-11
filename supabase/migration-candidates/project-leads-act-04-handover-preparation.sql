@@ -1,12 +1,75 @@
 -- Inactive candidate. Reuses the original handover tables and signed lead context.
--- No production activation, purchase-order creation or project conversion.
+-- No production activation or project conversion. Existing commercial and scan prerequisites preserved.
 BEGIN;
+-- Reconciliation uses the accepted quote snapshot, not current FX rates.
+CREATE FUNCTION project_leads.handover_fx_pair(snapshot jsonb,from_code text,to_code text,at_time timestamptz) RETURNS numeric
+LANGUAGE plpgsql STABLE SET search_path='' AS $pl$
+DECLARE r numeric;
+BEGIN
+ SELECT (value->>'rate')::numeric INTO r FROM jsonb_array_elements(snapshot->'rates') WITH ORDINALITY x(value,ord)
+ WHERE value->>'fromCurrencyCode'=from_code AND value->>'toCurrencyCode'=to_code AND (value->>'effectiveDate')::timestamptz<=at_time
+ ORDER BY (value->>'effectiveDate')::timestamptz DESC,ord LIMIT 1;
+ IF r IS NOT NULL THEN RETURN r; END IF;
+ SELECT (value->>'rate')::numeric INTO r FROM jsonb_array_elements(snapshot->'rates') WITH ORDINALITY x(value,ord)
+ WHERE value->>'fromCurrencyCode'=to_code AND value->>'toCurrencyCode'=from_code AND (value->>'effectiveDate')::timestamptz<=at_time
+ ORDER BY (value->>'effectiveDate')::timestamptz DESC,ord LIMIT 1;
+ RETURN 1::numeric/r;
+END $pl$;
+CREATE FUNCTION project_leads.handover_po_variance(amount numeric,quote_total numeric,from_code text,to_code text,snapshot jsonb) RETURNS numeric
+LANGUAGE plpgsql STABLE SET search_path='' AS $pl$
+DECLARE base_code text:=snapshot->>'baseCurrencyCode'; at_time timestamptz; r numeric; converted numeric; variance numeric; entry jsonb;
+BEGIN
+ IF amount IS NULL OR quote_total IS NULL OR amount<0 OR quote_total<0 OR amount>=100000000000000 OR quote_total>=100000000000000
+ OR amount<>round(amount,4) OR quote_total<>round(quote_total,4)
+ OR from_code IS NULL OR from_code!~'^[A-Z]{3}$' OR to_code IS NULL OR to_code!~'^[A-Z]{3}$'
+ OR jsonb_typeof(snapshot) IS DISTINCT FROM 'object' OR snapshot->>'quoteCurrencyCode' IS DISTINCT FROM to_code
+ OR base_code IS NULL OR base_code!~'^[A-Z]{3}$' OR jsonb_typeof(snapshot->'calculationDate') IS DISTINCT FROM 'string'
+ OR jsonb_typeof(snapshot->'rates') IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'Invalid accepted quotation FX snapshot or amount' USING ERRCODE='22023'; END IF;
+ at_time:=(snapshot->>'calculationDate')::timestamptz;
+ IF NOT isfinite(at_time) THEN RAISE EXCEPTION 'Invalid FX snapshot date' USING ERRCODE='22023'; END IF;
+ FOR entry IN SELECT value FROM jsonb_array_elements(snapshot->'rates') LOOP
+  IF jsonb_typeof(entry) IS DISTINCT FROM 'object' OR coalesce(entry->>'fromCurrencyCode','')!~'^[A-Z]{3}$' OR coalesce(entry->>'toCurrencyCode','')!~'^[A-Z]{3}$'
+   OR jsonb_typeof(entry->'rate') IS DISTINCT FROM 'string' OR coalesce(entry->>'rate','')!~'^[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?$'
+   OR (entry->>'rate')::numeric<=0 OR jsonb_typeof(entry->'effectiveDate') IS DISTINCT FROM 'string'
+   OR NOT isfinite((entry->>'effectiveDate')::timestamptz) THEN RAISE EXCEPTION 'Invalid FX snapshot rate' USING ERRCODE='22023'; END IF;
+ END LOOP;
+ IF from_code=to_code THEN r:=1; ELSE
+  r:=project_leads.handover_fx_pair(snapshot,from_code,to_code,at_time);
+  IF r IS NULL AND base_code NOT IN (from_code,to_code) THEN
+   r:=project_leads.handover_fx_pair(snapshot,from_code,base_code,at_time)*project_leads.handover_fx_pair(snapshot,base_code,to_code,at_time);
+  END IF;
+ END IF;
+ IF r IS NULL THEN RAISE EXCEPTION 'No effective FX rate in the accepted quotation snapshot' USING ERRCODE='22023'; END IF;
+ converted:=round(amount*r,4);variance:=round(converted-quote_total,4);
+ IF abs(converted)>=100000000000000 OR abs(variance)>=100000000000000 THEN RAISE EXCEPTION 'Amount exceeds purchase order storage precision' USING ERRCODE='22023'; END IF;
+ RETURN variance;
+EXCEPTION WHEN invalid_datetime_format OR datetime_field_overflow OR invalid_text_representation OR numeric_value_out_of_range THEN
+ RAISE EXCEPTION 'Invalid accepted quotation FX snapshot or amount' USING ERRCODE='22023';
+END $pl$;
+
+-- Historical files and audit rows are preserved when current readiness is revoked.
+CREATE FUNCTION project_leads.handover_invalidate(hid uuid,actor uuid,reason text,scope_changed boolean,stamp timestamptz) RETURNS void
+LANGUAGE plpgsql SET search_path='' AS $pl$
+DECLARE prior timestamptz; changed integer;
+BEGIN
+ SELECT "procurementListGeneratedAt" INTO prior FROM project_leads.handovers WHERE id=hid;
+ UPDATE project_leads.handover_checklist_items i SET "isComplete"=false,"completedAt"=NULL,"completedById"=NULL,"updatedById"=actor,"updatedAt"=stamp,version=i.version+1
+ FROM project_leads.checklist_item_defs d WHERE i."handoverId"=hid AND i."definitionId"=d.id AND i."archivedAt" IS NULL AND i."isComplete"
+ AND (d."autoCheckRule"='procurement_list_generated' OR (scope_changed AND d.key='scope_boq_approved'));
+ GET DIAGNOSTICS changed=ROW_COUNT;
+ IF changed>0 OR prior IS NOT NULL THEN
+  UPDATE project_leads.handovers SET "procurementListGeneratedAt"=NULL,"updatedAt"=stamp,"updatedById"=actor,version=version+1 WHERE id=hid;
+  PERFORM project_leads.client_audit(actor,'handover.procurement.invalidated','handover',hid,jsonb_build_object('reason',reason,'scopeChanged',scope_changed,'previousGeneration',prior));
+ END IF;
+END $pl$;
+REVOKE ALL ON FUNCTION project_leads.handover_fx_pair(jsonb,text,text,timestamptz),project_leads.handover_po_variance(numeric,numeric,text,text,jsonb),project_leads.handover_invalidate(uuid,uuid,text,boolean,timestamptz) FROM PUBLIC,anon,authenticated,service_role;
+
 CREATE FUNCTION project_leads.read_handover_preparation(w uuid,k uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $pl$
 DECLARE c jsonb:=project_leads.signed_context(w); l jsonb; h project_leads.handovers%ROWTYPE;
  commercial boolean:=(c->'actor'->>'commercial')::boolean; locked boolean; editable boolean;
  checklist jsonb; quotes jsonb; orders jsonb; managers jsonb; blockers text[]:=ARRAY[]::text[];
- project jsonb; manager_name text; manager_valid boolean;
+ project jsonb; manager_name text; manager_valid boolean; currencies jsonb; attachments jsonb;
 BEGIN
  l:=project_leads.read_lead_overview(w,k)->'lead';
  SELECT * INTO h FROM project_leads.handovers WHERE "leadId"=k AND "archivedAt" IS NULL;
@@ -14,9 +77,10 @@ BEGIN
  editable:=commercial AND l->'stage'->>'key'='po_received' AND NOT locked;
  SELECT name INTO manager_name FROM project_leads.users WHERE id=h."projectManagerId" AND status='ACTIVE' AND "archivedAt" IS NULL;
  manager_valid:=FOUND;
- SELECT coalesce(jsonb_agg(jsonb_build_object('id',q.id,'reference',q."quoteNo"||'-R'||q.revision) ORDER BY q."createdAt" DESC,q.id),'[]'::jsonb) INTO quotes
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id',q.id,'reference',q."quoteNo"||'-R'||q.revision,'currencyCode',q."currencyCode",'grandTotal',q."grandTotal"::text) ORDER BY q."createdAt" DESC,q.id),'[]'::jsonb) INTO quotes
  FROM project_leads.quotes q WHERE q."leadId"=k AND q.status='ACCEPTED' AND q."archivedAt" IS NULL;
- SELECT coalesce(jsonb_agg(jsonb_build_object('id',o.id,'poNo',o."poNo",'verifiedAt',o."verifiedAt",
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id',o.id,'poNo',o."poNo",'verifiedAt',o."verifiedAt",'quoteId',o."quoteId",'version',o.version,'poDate',o."poDate",'amount',o.amount::text,'currencyCode',o."currencyCode",'varianceVsQuote',o."varianceVsQuote"::text,'note',o.note,
+ 'attachmentId',(SELECT a.id FROM project_leads.attachments a JOIN project_leads.stored_files f ON f.id=a."fileId" WHERE a."ownerType"='library_lead' AND a."ownerId"=k AND f.id=o."receivedFileId" AND a."archivedAt" IS NULL AND f."archivedAt" IS NULL AND f.status='READY' AND f."scannedAt" IS NOT NULL AND f."mimeType" IN ('application/pdf','image/png','image/jpeg') ORDER BY a.id LIMIT 1),
  'reconciled',o."varianceVsQuote" IS NOT NULL AND (o."varianceVsQuote"=0 OR coalesce(btrim(o.note),'')<>'') AND EXISTS(SELECT 1 FROM project_leads.quotes q WHERE q.id=o."quoteId" AND q."leadId"=k AND q.status='ACCEPTED' AND q."archivedAt" IS NULL),
  'documentAssociated',EXISTS(SELECT 1 FROM project_leads.attachments a JOIN project_leads.stored_files f ON f.id=a."fileId" WHERE a."ownerType"='library_lead' AND a."ownerId"=k AND f.id=o."receivedFileId" AND a."archivedAt" IS NULL AND f."archivedAt" IS NULL AND f.status='READY' AND f."scannedAt" IS NOT NULL AND f."mimeType" IN ('application/pdf','image/png','image/jpeg'))) ORDER BY o."createdAt",o.id),'[]'::jsonb) INTO orders
  FROM project_leads.purchase_orders o WHERE o."leadId"=k AND o."archivedAt" IS NULL;
@@ -27,6 +91,9 @@ BEGIN
  FROM project_leads.checklist_item_defs d LEFT JOIN project_leads.handover_checklist_items i ON i."definitionId"=d.id AND i."handoverId"=h.id AND i."archivedAt" IS NULL
  LEFT JOIN project_leads.users u ON u.id=i."completedById" WHERE d."isActive" AND d."archivedAt" IS NULL;
  SELECT coalesce(jsonb_agg(jsonb_build_object('id',u.id,'name',u.name) ORDER BY u.name,u.id),'[]'::jsonb) INTO managers FROM project_leads.users u WHERE commercial AND u.status='ACTIVE' AND u."archivedAt" IS NULL;
+ SELECT coalesce(jsonb_agg(jsonb_build_object('code',x.code,'name',x.name) ORDER BY x.code),'[]'::jsonb) INTO currencies FROM project_leads.currencies x WHERE x."isActive" AND x."archivedAt" IS NULL;
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id',a.id,'filename',f."originalName",'fileVersion',a."fileVersion") ORDER BY a."createdAt" DESC,a.id),'[]'::jsonb) INTO attachments
+ FROM project_leads.attachments a JOIN project_leads.stored_files f ON f.id=a."fileId" WHERE commercial AND a."ownerType"='library_lead' AND a."ownerId"=k AND a."archivedAt" IS NULL AND f."archivedAt" IS NULL AND f.status='READY' AND f."scannedAt" IS NOT NULL AND f."mimeType" IN ('application/pdf','image/png','image/jpeg');
  SELECT jsonb_build_object('id',p.id,'code',p."projectCode",'status',p.status) INTO project FROM project_leads.projects p WHERE p."leadId"=k AND p."archivedAt" IS NULL;
  IF NOT locked THEN
   IF l->'stage'->>'key'<>'po_received' THEN blockers:=array_append(blockers,'Lead must be at PO received.'); END IF;
@@ -44,17 +111,37 @@ BEGIN
  END IF;
  RETURN c||jsonb_build_object('contract','project-leads-handover-v1','lead',l,'editable',editable,'locked',locked,
  'handover',CASE WHEN h.id IS NULL THEN NULL ELSE jsonb_build_object('id',h.id,'version',h.version,'managerId',h."projectManagerId",'managerName',manager_name,'completedAt',h."completedAt",'projectCode',h."projectCode") END,
- 'quotes',quotes,'orders',orders,'checklist',checklist,'managers',managers,'project',project,'blockers',to_jsonb(blockers));
+ 'quotes',quotes,'orders',orders,'checklist',checklist,'managers',managers,'project',project,'currencies',currencies,'attachments',attachments,'canReopen',locked AND project IS NOT NULL AND c->'actor'->>'role'='admin','blockers',to_jsonb(blockers));
 END $pl$;
 
 CREATE FUNCTION project_leads.write_handover_preparation(w uuid,k uuid,expected integer,op text,fields jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $pl$
 DECLARE c jsonb:=project_leads.require_lead_write(w); actor uuid:=(c->'actor'->>'id')::uuid;
  l project_leads.leads%ROWTYPE; h project_leads.handovers%ROWTYPE; d project_leads.checklist_item_defs%ROWTYPE;
- p project_leads.purchase_orders%ROWTYPE; manager_id uuid; complete boolean; item_notes text; stamp timestamptz:=clock_timestamp();
+ p project_leads.purchase_orders%ROWTYPE; q project_leads.quotes%ROWTYPE; project_row project_leads.projects%ROWTYPE; target_stage uuid;
+ manager_id uuid; complete boolean; item_notes text; stamp timestamptz:=clock_timestamp(); po_id uuid; file_id uuid; po_number text; po_date date; po_amount numeric; po_currency text; variance numeric; po_note text; quote_changed boolean; reopen_reason text;
 BEGIN
- IF op IS NULL OR op NOT IN ('manager','checklist') OR jsonb_typeof(fields) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Invalid handover operation' USING ERRCODE='22023'; END IF;
+ IF op IS NULL OR op NOT IN ('manager','checklist','order','reopen') OR jsonb_typeof(fields) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Invalid handover operation' USING ERRCODE='22023'; END IF;
  l:=project_leads.lock_lead(k,expected);
+ IF op='reopen' THEN
+  IF c->'actor'->>'role'<>'admin' THEN RAISE EXCEPTION 'Administrative reopening requires the existing Admin context.' USING ERRCODE='42501'; END IF;
+  reopen_reason:=nullif(btrim(fields->>'reason'),'');
+  IF fields-ARRAY['reason']<>'{}'::jsonb OR jsonb_typeof(fields->'reason') IS DISTINCT FROM 'string' OR reopen_reason IS NULL OR length(reopen_reason)>2000 THEN RAISE EXCEPTION 'Enter the reason for reopening.' USING ERRCODE='22023'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM project_leads.stage_definitions WHERE id=l."stageId" AND key='handed_over') THEN RAISE EXCEPTION 'Handover state changed' USING ERRCODE='PT409'; END IF;
+  SELECT * INTO h FROM project_leads.handovers WHERE "leadId"=k AND "archivedAt" IS NULL AND "completedAt" IS NOT NULL FOR UPDATE;
+  SELECT * INTO project_row FROM project_leads.projects WHERE "leadId"=k AND "archivedAt" IS NULL FOR UPDATE;
+  IF h.id IS NULL OR project_row.id IS NULL OR project_row."handoverId" IS DISTINCT FROM h.id OR h."projectCode" IS DISTINCT FROM project_row."projectCode" OR h."projectManagerId" IS NULL THEN RAISE EXCEPTION 'Completed project association unavailable' USING ERRCODE='PT409'; END IF;
+  SELECT id INTO target_stage FROM project_leads.stage_definitions WHERE key='po_received' AND "isActive" AND "archivedAt" IS NULL;
+  IF target_stage IS NULL THEN RAISE EXCEPTION 'PO received stage unavailable' USING ERRCODE='PT409'; END IF;
+  UPDATE project_leads.handovers SET "completedAt"=NULL,"completedById"=NULL,"updatedById"=actor,"updatedAt"=stamp,version=version+1 WHERE id=h.id;
+  UPDATE project_leads.leads SET "stageId"=target_stage,version=expected+1,"updatedById"=actor,"updatedAt"=stamp WHERE id=k;
+  INSERT INTO project_leads.stage_history(id,"leadId","fromStageId","toStageId","changedById",reason,"createdById","updatedById","updatedAt") VALUES(gen_random_uuid(),k,l."stageId",target_stage,actor,'Admin reopened handover: '||reopen_reason,actor,actor,stamp);
+  PERFORM project_leads.client_audit(actor,'lead.stage.changed','lead',k,jsonb_build_object('from','handed_over','to','po_received','reason','Admin reopened handover: '||reopen_reason));
+  PERFORM project_leads.client_audit(actor,'handover.reopened','handover',h.id,jsonb_build_object('projectId',project_row.id,'projectCode',project_row."projectCode",'reason',reopen_reason,'previousCompletedAt',h."completedAt"));
+  INSERT INTO project_leads.notifications(id,"userId",type,"entityType","entityId",channel,payload,"createdById","updatedById","updatedAt")
+  SELECT gen_random_uuid(),u.id,'stage','lead',k,'in_app',jsonb_build_object('leadId',k,'projectId',project_row.id,'projectCode',project_row."projectCode",'stage','po_received','event','handover.reopened'),actor,actor,stamp FROM project_leads.users u WHERE u.id=h."projectManagerId" AND u.status='ACTIVE' AND u."archivedAt" IS NULL;
+  RETURN project_leads.read_handover_preparation(w,k);
+ END IF;
  IF NOT EXISTS(SELECT 1 FROM project_leads.stage_definitions WHERE id=l."stageId" AND key='po_received') THEN RAISE EXCEPTION 'Move the lead to PO received before preparing handover.' USING ERRCODE='PT409'; END IF;
  SELECT * INTO h FROM project_leads.handovers WHERE "leadId"=k FOR UPDATE;
  IF FOUND AND (h."archivedAt" IS NOT NULL OR h."completedAt" IS NOT NULL) THEN RAISE EXCEPTION 'Handover is archived or completed.' USING ERRCODE='PT409'; END IF;
@@ -63,7 +150,41 @@ BEGIN
  END IF;
  INSERT INTO project_leads.handover_checklist_items(id,"handoverId","definitionId","createdById","updatedById","updatedAt")
  SELECT gen_random_uuid(),h.id,id,actor,actor,stamp FROM project_leads.checklist_item_defs WHERE "isActive" AND "archivedAt" IS NULL ON CONFLICT("handoverId","definitionId") DO NOTHING;
- IF op='manager' THEN
+ IF op='order' THEN
+  IF fields-ARRAY['id','version','quoteId','poNo','poDate','amount','currencyCode','attachmentId','note']<>'{}'::jsonb
+  OR EXISTS(SELECT 1 FROM jsonb_each(fields) f WHERE f.key<>'version' AND jsonb_typeof(f.value) NOT IN ('string','null'))
+  OR coalesce(fields->>'amount','')!~'^[0-9]{1,14}(\.[0-9]{1,4})?$'
+  OR coalesce(fields->>'poDate','')!~'^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN RAISE EXCEPTION 'Invalid purchase order fields' USING ERRCODE='22023'; END IF;
+  po_id:=nullif(fields->>'id','')::uuid;po_number:=nullif(btrim(fields->>'poNo'),'');po_date:=(fields->>'poDate')::date;
+  po_amount:=(fields->>'amount')::numeric;po_currency:=fields->>'currencyCode';po_note:=nullif(btrim(fields->>'note'),'');
+  IF po_number IS NULL OR length(po_number)>100 OR length(po_note)>4000 OR to_char(po_date,'YYYY-MM-DD')<>fields->>'poDate'
+   OR NOT EXISTS(SELECT 1 FROM project_leads.currencies WHERE code=po_currency AND "isActive" AND "archivedAt" IS NULL) THEN RAISE EXCEPTION 'Valid PO number, date and active currency required' USING ERRCODE='22023'; END IF;
+  SELECT * INTO q FROM project_leads.quotes WHERE id=(fields->>'quoteId')::uuid AND "leadId"=k AND status='ACCEPTED' AND "archivedAt" IS NULL FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Select an accepted quotation for this lead' USING ERRCODE='22023'; END IF;
+  variance:=project_leads.handover_po_variance(po_amount,q."grandTotal",po_currency,q."currencyCode",q."fxSnapshot");
+  IF variance<>0 AND po_note IS NULL THEN RAISE EXCEPTION 'A variance note is required for a nonzero difference' USING ERRCODE='22023'; END IF;
+  IF nullif(fields->>'attachmentId','') IS NOT NULL THEN
+   SELECT f.id INTO file_id FROM project_leads.attachments a JOIN project_leads.stored_files f ON f.id=a."fileId" WHERE a.id=(fields->>'attachmentId')::uuid AND a."ownerType"='library_lead' AND a."ownerId"=k AND a."archivedAt" IS NULL AND f."archivedAt" IS NULL AND f.status='READY' AND f."scannedAt" IS NOT NULL AND f."mimeType" IN ('application/pdf','image/png','image/jpeg') FOR SHARE OF a,f;
+   IF NOT FOUND THEN RAISE EXCEPTION 'Select a scanned purchase order document from this lead' USING ERRCODE='22023'; END IF;
+  END IF;
+  IF po_id IS NULL THEN
+   IF fields->>'version' IS NOT NULL OR EXISTS(SELECT 1 FROM project_leads.purchase_orders WHERE "leadId"=k AND "archivedAt" IS NULL) THEN RAISE EXCEPTION 'An active purchase order already exists or version is invalid' USING ERRCODE='PT409'; END IF;
+   po_id:=gen_random_uuid();quote_changed:=false;
+   INSERT INTO project_leads.purchase_orders(id,"leadId","quoteId","poNo","poDate",amount,"currencyCode","receivedFileId","varianceVsQuote",note,"createdById","updatedById","updatedAt")
+   VALUES(po_id,k,q.id,po_number,po_date,po_amount,po_currency,file_id,variance,po_note,actor,actor,stamp);
+  ELSE
+   IF jsonb_typeof(fields->'version') IS DISTINCT FROM 'number' OR coalesce(fields->>'version','')!~'^[1-9][0-9]{0,9}$' THEN RAISE EXCEPTION 'Purchase order version required' USING ERRCODE='22023'; END IF;
+   SELECT * INTO p FROM project_leads.purchase_orders WHERE id=po_id AND "leadId"=k AND "archivedAt" IS NULL FOR UPDATE;
+   IF NOT FOUND OR p.version IS DISTINCT FROM (fields->>'version')::integer THEN RAISE EXCEPTION 'Purchase order changed. Reload.' USING ERRCODE='PT409'; END IF;
+   quote_changed:=p."quoteId" IS DISTINCT FROM q.id;
+   UPDATE project_leads.purchase_orders SET "quoteId"=q.id,"poNo"=po_number,"poDate"=po_date,amount=po_amount,"currencyCode"=po_currency,"receivedFileId"=file_id,"varianceVsQuote"=variance,note=po_note,"verifiedAt"=NULL,"verifiedById"=NULL,version=version+1,"updatedById"=actor,"updatedAt"=stamp WHERE id=po_id;
+  END IF;
+  PERFORM project_leads.handover_invalidate(h.id,actor,'purchase order saved',quote_changed,stamp);
+  UPDATE project_leads.handover_checklist_items i SET "isComplete"=false,"completedById"=NULL,"completedAt"=NULL,version=i.version+1,"updatedById"=actor,"updatedAt"=stamp
+  FROM project_leads.checklist_item_defs d WHERE i."handoverId"=h.id AND i."definitionId"=d.id AND i."archivedAt" IS NULL AND i."isComplete" AND d.key IN ('po_checked','documents_transferred','procurement_list_issued');
+  UPDATE project_leads.handovers SET "procurementListGeneratedAt"=NULL,version=version+1,"updatedById"=actor,"updatedAt"=stamp WHERE id=h.id;
+  PERFORM project_leads.client_audit(actor,CASE WHEN p.id IS NULL THEN 'handover.po.created' ELSE 'handover.po.updated' END,'purchase_order',po_id,jsonb_build_object('leadId',k,'quoteId',q.id,'poNo',po_number,'amount',po_amount::text,'currencyCode',po_currency,'convertedAmount',(q."grandTotal"+variance)::text,'variance',variance::text,'receivedFileId',file_id,'note',po_note));
+ ELSIF op='manager' THEN
   IF fields-ARRAY['managerId']<>'{}'::jsonb OR jsonb_typeof(fields->'managerId') IS DISTINCT FROM 'string' THEN RAISE EXCEPTION 'Choose an active project manager' USING ERRCODE='22023'; END IF;
   manager_id:=(fields->>'managerId')::uuid;
   PERFORM 1 FROM project_leads.users WHERE id=manager_id AND status='ACTIVE' AND "archivedAt" IS NULL FOR SHARE;
@@ -76,8 +197,7 @@ BEGIN
   IF length(item_notes)>4000 THEN RAISE EXCEPTION 'Checklist notes exceed 4000 characters' USING ERRCODE='22023'; END IF;
   SELECT * INTO d FROM project_leads.checklist_item_defs WHERE id=(fields->>'definitionId')::uuid AND "isActive" AND "archivedAt" IS NULL;
   IF NOT FOUND OR d."autoCheckRule" IS NOT NULL THEN RAISE EXCEPTION 'Checklist item unavailable or requires system evidence' USING ERRCODE='22023'; END IF;
-  -- Do not make existing generated evidence invalid through a partial native port.
-  IF NOT complete AND d.key IN ('scope_boq_approved','po_checked') AND h."procurementListGeneratedAt" IS NOT NULL THEN RAISE EXCEPTION 'Reconcile existing procurement evidence before withdrawing approval.' USING ERRCODE='PT409'; END IF;
+  IF NOT complete AND d.key IN ('scope_boq_approved','po_checked') THEN PERFORM project_leads.handover_invalidate(h.id,actor,'approval or review withdrawn',false,stamp); END IF;
   IF d.key='po_checked' THEN
    IF (SELECT count(*) FROM project_leads.purchase_orders WHERE "leadId"=k AND "archivedAt" IS NULL)<>1 THEN RAISE EXCEPTION 'Record exactly one reconciled purchase order first.' USING ERRCODE='22023'; END IF;
    SELECT * INTO p FROM project_leads.purchase_orders WHERE "leadId"=k AND "archivedAt" IS NULL FOR UPDATE;
