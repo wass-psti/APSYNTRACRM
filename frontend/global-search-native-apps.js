@@ -4,6 +4,10 @@
  * established RPC/RLS contract. This module contains no write operations.
  */
 import {createNativeSearchAdapter} from './global-search-adapters.js';
+import {createWorkAndProjectSearchAdapters,readWorkProjectSearchRecordDetail} from './global-search-auxiliary-work.js';
+import {createOperationalSearchAdapters,readOperationalSearchRecordDetail} from './global-search-auxiliary-operations.js';
+import {createChatroomSearchAdapters,readChatroomSearchRecordDetail} from './global-search-auxiliary-chatroom.js';
+import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
 
 const MODULES=Object.freeze({
  tools:'Tool Traceability',toolbox:'Toolbox Issues',materials:'Material Request Hub',
@@ -270,7 +274,38 @@ function nativeHref(boards,moduleKey,recordId,scopeValue=''){
   (scopeValue?'/'+scopeValue:''):'#/boards';
 }
 
+const WORK_MANAGEMENT_AUXILIARY_APPLICATIONS=Object.freeze([
+ 'daily-department-activity','project-leads','inventory','paseo','chatroom'
+]);
+
+/** Existing auxiliary application adapters, kept out of non-Work-Management search. */
+export function createAuxiliaryNativeSearchAdapters({auth,api,readPaseoManagement}={}){
+ if(!auth||!api)throw new TypeError('Signed auxiliary search clients are required.');
+ const sourceAdapters=[
+  ...createWorkAndProjectSearchAdapters({auth,api}),
+  ...createOperationalSearchAdapters({auth,api,readPaseoManagement}),
+  ...createChatroomSearchAdapters({auth,api})
+ ];
+ return Object.freeze(sourceAdapters.map(adapter=>createNativeSearchAdapter({
+  id:adapter.id,applicationId:adapter.applicationId,name:adapter.name,recordType:adapter.recordType,
+  read:(query,context={})=>context.workspaceId===WORK_MANAGEMENT_WORKSPACE_ID?
+   adapter.read(query,context):[],
+  getId:adapter.getId,getTitle:adapter.getTitle,getSubtitle:adapter.getSubtitle,
+  getExcerpt:adapter.getExcerpt,getSearchFields:adapter.getSearchFields,
+  getNavigationScope:adapter.getNavigationScope,getHref:adapter.getHref
+ })));
+}
+
 export async function readNativeSearchRecordDetail({applicationId,recordId,navigationScope='',auth,api,workspaceId}={}){
+ if(WORK_MANAGEMENT_AUXILIARY_APPLICATIONS.includes(applicationId)){
+  if(workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID)
+   throw new Error('Auxiliary application records are available only in Work Management.');
+  if(['daily-department-activity','project-leads'].includes(applicationId))
+   return readWorkProjectSearchRecordDetail({applicationId,recordId,auth,api,workspaceId});
+  if(['inventory','paseo'].includes(applicationId))
+   return readOperationalSearchRecordDetail({applicationId,recordId,auth,api,workspaceId});
+  return readChatroomSearchRecordDetail({applicationId,recordId,auth,api,workspaceId});
+ }
  if(!auth||!api||typeof recordId!=='string'||!recordId||recordId.length>180)
   throw new TypeError('Invalid native record detail request.');
  const context=await api.context(),user=await auth.getVerifiedUser();
