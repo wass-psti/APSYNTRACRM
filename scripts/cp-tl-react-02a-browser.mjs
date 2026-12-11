@@ -808,6 +808,37 @@ try {
   assert.ok(compactTotals.vatHeight <= compactTotals.vatLineHeight + 1,
     "320px VAT amount must remain on one line.");
 
+  const quotationMatrix = [];
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [policy, stages] of [
+      ["quotation-local-heads-v1", ["sales-head","rd-head","ifab-head"]],
+      ["quotation-local-high-v1", ["sales-head","rd-head","ifab-head","gm"]],
+      ["quotation-local-gm-exempt-v1", []],
+      ["quotation-foreign-gm-v1", ["gm"]]
+    ]) {
+      const ready = await page.evaluate(async ({ policy, stages }) => window.__tlSync({
+        container: document.querySelector("#tradelink-react-host"),
+        html: window.__tlBuildQuotationMatrixMarkup(policy, stages),
+        screen: "drafts:quotation-matrix:" + policy, userId: "test-user", workspaceId: "test-workspace"
+      }), {policy, stages});
+      assert.equal(ready, true);
+      const approval = page.locator("#tl-section-approval");
+      await approval.waitFor();
+      assert.equal(await approval.locator("[data-tl-review-stage]").count(), stages.length);
+      assert.equal(await approval.locator("[data-tl-review-stage]:enabled").count(), stages.length ? 1 : 0);
+      for (const action of ["tradelink-quotation-request-revision","tradelink-quotation-reject"]) {
+        const control = approval.locator('button[data-action="'+action+'"]');
+        assert.equal(await control.count(), stages.length ? 1 : 0);
+        if (stages.length) assert.equal(await control.isEnabled(), true);
+      }
+      assert.ok(await approval.evaluate(el => el.scrollWidth <= el.clientWidth + 1),
+        "Quotation approval section overflows: " + policy + " at " + width);
+      quotationMatrix.push({width, policy, stages: stages.length});
+    }
+  }
+  assert.equal(quotationMatrix.length, 12);
+  console.log(JSON.stringify({quotationMatrix, status:"PASS"}));
   assert.deepEqual(errors, [], "React browser acceptance must not emit runtime errors.");
   console.log(JSON.stringify({
     status: "PASS",

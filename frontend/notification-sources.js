@@ -2,6 +2,9 @@ import { OrderIntakeOperationalClient } from "./order-intake-operational-client.
 import { orderIntakeHref } from "./order-intake-route.js";
 import { createIntracomRepository } from "./apps/Intracom/native-repository.js?v=cp-crm-notifications-01a6-20261211";
 import { Fm1ApiClient } from "./fm1/api-client.js";
+import { TRADELINK_BOARD_ID } from './tradelink-board-items.js';
+import { tradeLinkApplicationHref } from './tradelink-application-route.js';
+import { isQuotationApprovalStage,quotationApprovalStageLabel } from './tradelink/quotation-approval-projection.js';
 import { WORK_MANAGEMENT_WORKSPACE_ID, isWorkspaceId } from "./workspace-identity.js";
 
 const object = (value) =>
@@ -274,8 +277,27 @@ function mapFm1(inbox) {
   };
 }
 
+function mapTradeLinkApprovalInbox(inbox){
+ if(!object(inbox)||typeof inbox.enabled!=='boolean'||!Array.isArray(inbox.items)||inbox.items.length>50)throw new Error('TradeLink approval notification response is invalid.');
+ const pendingCount=requireCount(inbox.pendingCount,'TradeLink pending count');
+ if(pendingCount<inbox.items.length||(!inbox.enabled&&(pendingCount!==0||inbox.items.length!==0)))throw new Error('TradeLink notification count is invalid.');
+ if(!inbox.enabled)return null;
+ const ids=new Set();
+ const items=inbox.items.map(row=>{
+  if(!object(row)||!isWorkspaceId(row.documentId)||!Number.isSafeInteger(row.revision)||row.revision<1||!isQuotationApprovalStage(row.stage)||
+   typeof row.documentNumber!=='string'||!row.documentNumber||!validDate(row.createdAt))throw new Error('TradeLink approval notification row is invalid.');
+  const id=row.documentId+':'+row.revision+':'+row.stage;
+  if(ids.has(id))throw new Error('Duplicate TradeLink approval notification.');ids.add(id);
+  return notification('tradelink',id,{kind:'quotation_approval',title:'Quotation approval · '+row.documentNumber,
+   message:quotationApprovalStageLabel(row.stage)+' · Revision '+row.revision,createdAt:row.createdAt,
+   href:tradeLinkApplicationHref('documents/record/'+row.documentId),requiresAction:true,
+   metadata:{documentId:row.documentId,revision:row.revision,stage:row.stage}});
+ });
+ return {items,unreadCount:0,pendingCount};
+}
+
 /**
- * Adapters for the five existing signed notification sources.
+ * Adapters for the five existing signed notification sources and optional TradeLink approvals.
  * Every read and acknowledgement continues through its owning application API.
  */
 export function createNotificationSources({
@@ -362,6 +384,16 @@ export function createNotificationSources({
     return mapFm1(inbox);
   }
 
+  async function loadTradeLink(){
+    current();
+    if(workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID)return null;
+    let inbox;
+    try{inbox=await api.rpc('tl03_quotation_pending_approvals',{p_board_id:TRADELINK_BOARD_ID,p_limit:50});}
+    catch(error){if(error?.code==='PGRST202')return null;throw error;}
+    current();
+    return mapTradeLinkApprovalInbox(inbox);
+  }
+
   async function loadAll({ timeTrackerModel = null, timeTrackerError = null } = {}) {
     current();
     const definitions = [
@@ -370,11 +402,13 @@ export function createNotificationSources({
       ["intracom", loadIntracom],
       ["chatroom", loadChatroom],
       ["fm1", loadFm1],
+      ['tradelink',loadTradeLink],
     ];
 
-    const results = await Promise.all(definitions.map(async ([source, load]) => {
+    const results = (await Promise.all(definitions.map(async ([source, load]) => {
       try {
         const value = await load();
+        if(source==='tradelink'&&value===null)return null;
         const status = value.status === "skipped" ? "skipped" : "success";
         return {
           source,
@@ -395,7 +429,7 @@ export function createNotificationSources({
           error: error instanceof Error ? error.message : "Source unavailable.",
         };
       }
-    }));
+    }))).filter(Boolean);
 
     current();
     const items = results.flatMap((result) => result.items);
@@ -456,6 +490,8 @@ export function createNotificationSources({
       receipt = read;
     } else if (item.source === "fm1") {
       receipt = await fm1.markNotificationRead(workspaceId, item.sourceId);
+    } else if (item.source === 'tradelink') {
+      throw new Error('TradeLink approvals are action-required items and do not have an unread state.');
     } else if (item.source === "timetracker") {
       throw new Error("TimeTracker approvals are action-required items and do not have an unread state.");
     } else {

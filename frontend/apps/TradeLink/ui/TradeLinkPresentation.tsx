@@ -31,6 +31,8 @@ const actionIcons: Record<string, AppIconName> = {
   "tradelink-document-print": "print",
   "tradelink-document-preview-close": "close",
   "tradelink-document-reject": "reject",
+  "tradelink-quotation-reject": "reject",
+  "tradelink-quotation-request-revision": "edit",
   "tradelink-document-request-revision": "edit",
   "tradelink-document-review": "file-check",
   "tradelink-document-review-stage": "user-check",
@@ -79,6 +81,7 @@ const iconOnlyActions = new Set([
 const destructiveActions = new Set([
   "tradelink-attachment-remove",
   "tradelink-document-reject",
+  "tradelink-quotation-reject",
   "tradelink-documents-delete-selection",
   "tradelink-draft-archive",
   "tradelink-draft-remove-line"

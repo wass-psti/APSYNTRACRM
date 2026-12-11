@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {ApiError} from '../session.js';
 import {renderTradeLinkDraftLineItem,initialTradeLinkDraftView,tradeLinkDraftSaveFailureMessage,reconcileTradeLinkSavedListing,tradeLinkSaveDefinitelyRejected} from '../tradelink-draft-workspace.js';
-import {tradeLinkSavedDraftMatches} from '../tradelink-domain-client.js';
+import {tradeLinkSavedDraftMatches,tradeLinkQuotationReceiptMatchesBundle} from '../tradelink-domain-client.js';
+import {withoutQuotationManualApprovers} from '../tradelink/quotation-approval-projection.js';
 
 import {TradeLinkRecoveryController} from '../tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields,createRecoverySnapshot} from '../tradelink/draft-recovery-state.js';
@@ -39,7 +40,7 @@ function harness(enabled=false,approvalFree=false){
  };
  const location={hash:''};
  const code=source.slice(source.indexOf('async function commitTradeLinkDraft(form)'),source.indexOf('/** Advisory readiness preview;'));
- const deps={tradeLinkRecoveryEnabled:enabled,tradeLinkRecoveryEditor:enabled?{id:instanceId}:null,tradeLinkRecovery:controller,captureRecoveryFields,captureTradeLinkRecovery:(fields,lines)=>controller.capture(identity,fields,lines),state,routeSerial:1,auth:{userId:id},tradeLinkDraftRoute:()=>true,tradeLinkDraftReady:()=>true,tradeLinkCanSave:()=>true,FormData:class{constructor(form){return form;}},prepareTradeLinkDraftCommand:()=>({documentId:id,expectedRevision:0,draft,pendingCreateDraft:draft}),snapshotTradeLinkDraftLineItems:()=>[],render:()=>{},ApiError,tradeLinkDraftWorkspace:api,tradeLinkSavedDraftMatches,reconcileTradeLinkSavedListing,initialTradeLinkDraftView,tradeLinkDraftSaveFailureMessage,tradeLinkSaveDefinitelyRejected,toast:()=>{},location,tradeLinkApplicationHref:()=> '#/tradelink/documents'};
+ const deps={tradeLinkRecoveryEnabled:enabled,tradeLinkRecoveryEditor:enabled?{id:instanceId}:null,tradeLinkRecovery:controller,captureRecoveryFields,captureTradeLinkRecovery:(fields,lines)=>controller.capture(identity,fields,lines),state,routeSerial:1,auth:{userId:id},tradeLinkDraftRoute:()=>true,tradeLinkDraftReady:()=>true,tradeLinkCanSave:()=>true,FormData:class{constructor(form){return form;}},prepareTradeLinkDraftCommand:()=>({documentId:id,expectedRevision:0,draft,pendingCreateDraft:draft}),snapshotTradeLinkDraftLineItems:()=>[],render:()=>{},ApiError,tradeLinkDraftWorkspace:api,tradeLinkSavedDraftMatches,tradeLinkQuotationReceiptMatchesBundle,withoutQuotationManualApprovers,notificationHost:{refresh:async()=>{}},reconcileTradeLinkSavedListing,initialTradeLinkDraftView,tradeLinkDraftSaveFailureMessage,tradeLinkSaveDefinitelyRejected,toast:()=>{},location,tradeLinkApplicationHref:()=> '#/tradelink/documents'};
  const run=new Function(...Object.keys(deps),code+';return commitTradeLinkDraft;')(...Object.values(deps));
  const form=new Map([['documentStatus','for-approval'],['documentType','quotation'],['customerName','Disposable customer']]);
  return {state,calls,failures,location,run:()=>run(form),form,stored,committed,controller};
