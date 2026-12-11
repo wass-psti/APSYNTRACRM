@@ -14,6 +14,7 @@
   <script type="module">
     import { createTradeLinkReactSync } from "../../tradelink-react-host.js";
     import { renderTradeLinkDraftLineItem } from "../../tradelink-draft-workspace.js";
+    import { renderTradeLinkUserManual } from "../../tradelink-application.js";
 
     const container = document.querySelector("#tradelink-react-host");
     const sync = createTradeLinkReactSync();
@@ -244,16 +245,14 @@
         '<section class="tl-content-panel tl-document-repository" data-tl-screen="documents"><div class="tl-panel-heading"><h2>All Documents</h2><button data-action="tradelink-documents-refresh">Refresh</button></div>' +
           '<div class="tl-reference-document-filter-tabs"><button data-action="tradelink-documents-module" data-module="quotation">Quotation</button></div>' +
           '<div class="tl-draft-list-filters"><label class="tl-draft-field"><span>Search documents</span><input type="search"></label><label class="tl-draft-field"><span>Workflow state</span><select><option>Approved</option></select></label></div>' +
-          '<div class="tl-records-scroll"><table class="tl-records-table"><thead><tr><th>Document</th><th>Client</th><th>Status</th></tr></thead><tbody><tr><td>Q-TEST-01</td><td>Client A</td><td>Draft</td></tr></tbody></table></div></section>' +
+          '<div class="tl-records-scroll"><table class="tl-records-table"><thead><tr><th>Document</th><th>Client</th><th>Status</th><th>Actions</th></tr></thead><tbody><tr><td>Q-TEST-01</td><td>Client A</td><td>Draft</td><td class="tl-ref-actions-cell"><button class="tl-ref-row-action-trigger" aria-label="Actions for Q-TEST-01" title="Document actions">⋯</button><div popover="manual" class="tl-ref-actions-menu"><button data-action="tradelink-document-open">View document</button></div></td></tr></tbody></table></div></section>' +
         '<section class="tl-content-panel tl-activity" data-tl-screen="activity"><div class="tl-panel-heading tl-activity-heading"><div><p class="tl-eyebrow">Signed application audit</p><h2>Activity</h2></div>' +
           '<button data-action="tradelink-activity-refresh"><span aria-hidden="true">↻</span>Refresh activity</button></div>' +
           '<div class="tl-activity-entry"><span class="tl-activity-marker"></span><article class="tl-activity-card"><div class="tl-activity-card-header"><strong class="tl-activity-type">Document saved</strong><time class="tl-activity-time">Today</time></div><p class="tl-activity-message">Test event</p></article></div>' +
           '<div class="tl-activity-empty-icon" aria-hidden="true">↗</div></section>' +
         '<section class="tl-content-panel tl-analytics" data-tl-screen="analytics"><div class="tl-panel-heading"><div><p class="tl-eyebrow">Signed document aggregates</p><h2>Analytics &amp; Dashboards</h2></div></div>' +
           '<div class="tl-analytics-kpis">' + kpis + '</div><div class="tl-analytics-grid"><section class="tl-analytics-card"><h3>Document volume</h3></section><section class="tl-analytics-card"><h3>Quotation outcomes</h3></section></div></section>' +
-        '<section class="tl-content-panel tl-user-manual" data-tl-screen="manual"><div class="tl-manual-hero"><div><p class="tl-eyebrow">TradeLink guide</p><h2>User Manual</h2><p>Prepare, review and manage commercial documents.</p></div>' +
-          '<div class="tl-manual-hero-art"><span aria-hidden="true">▤</span><span aria-hidden="true">✓</span></div></div>' +
-          '<label class="tl-manual-search"><span>Search topics</span><div class="tl-manual-search-control"><span aria-hidden="true">⌕</span><input type="search" aria-label="Search manual"></div></label></section>' +
+        renderTradeLinkUserManual() +
         '<div class="tl-visual-action-catalog">' + actionMarkup + '</div>' +
         '<div role="dialog" aria-label="Document action details"><h3>Document action</h3><button data-action="tradelink-document-preview-close">Close</button></div>' +
       '</div>';
