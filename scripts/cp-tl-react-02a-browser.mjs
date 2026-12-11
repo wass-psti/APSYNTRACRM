@@ -781,6 +781,7 @@ try {
     const activityTitle = required(".tl-activity-heading h2");
     const activityType = required(".tl-activity-type");
     const activityButton = required('.tl-activity-heading-tools button[data-action="tradelink-activity-refresh"]');
+    const analyticsButton = required('.tl-analytics .tl-panel-heading > [data-action="tradelink-analytics-refresh"]');
     const activityTotal = required(".tl-activity-total strong");
     const kpiValue = required(".tl-analytics-kpis > article > strong");
     const tableRow = required(".tl-analytics-table tbody tr:nth-child(even)");
@@ -797,6 +798,8 @@ try {
       activityTypeBackground: getComputedStyle(activityType).backgroundColor,
       activityTypeContrast: contrastRatio(getComputedStyle(activityType).color, getComputedStyle(activityType).backgroundColor),
       activityButtonBackground: getComputedStyle(activityButton).backgroundColor,
+      analyticsButtonBackground: getComputedStyle(analyticsButton).backgroundColor,
+      analyticsButtonContrast: contrastRatio(getComputedStyle(analyticsButton).color, getComputedStyle(analyticsButton).backgroundColor),
       activityButtonContrast: contrastRatio(getComputedStyle(activityButton).color, getComputedStyle(activityButton).backgroundColor),
       activityTotalContrast: contrastRatio(getComputedStyle(activityTotal).color, surfaceFor(activityTotal)),
       kpiContrast: contrastRatio(getComputedStyle(kpiValue).color, surfaceFor(kpiValue)),
@@ -822,10 +825,24 @@ try {
     "Activity event badges must use the selected theme.");
   assert.notEqual(themeAppearance.dark.activityButtonBackground, themeAppearance.light.activityButtonBackground,
     "Activity refresh controls must use the selected theme.");
+  assert.notEqual(themeAppearance.dark.activityButtonBackground, "rgba(0, 0, 0, 0)",
+    "Dark Activity refresh controls must have an opaque theme surface.");
+  assert.notEqual(themeAppearance.light.activityButtonBackground, "rgba(0, 0, 0, 0)",
+    "Light Activity refresh controls must have an opaque theme surface.");
+  assert.notEqual(themeAppearance.dark.analyticsButtonBackground, themeAppearance.light.analyticsButtonBackground,
+    "Analytics refresh controls must use the selected theme.");
+  assert.notEqual(themeAppearance.dark.analyticsButtonBackground, "rgba(0, 0, 0, 0)",
+    "Dark Analytics refresh controls must have an opaque theme surface.");
+  assert.notEqual(themeAppearance.light.analyticsButtonBackground, "rgba(0, 0, 0, 0)",
+    "Light Analytics refresh controls must have an opaque theme surface.");
   assert.notEqual(themeAppearance.dark.tableRowBackground, themeAppearance.light.tableRowBackground,
     "Analytics table striping must use the selected theme.");
-  for (const [name, value] of Object.entries(themeAppearance.dark)) {
-    if (name.endsWith("Contrast")) assert.ok(value >= 4.5, name + " must meet WCAG AA normal-text contrast: " + value);
+  for (const themeName of ["dark", "light"]) {
+    for (const [name, value] of Object.entries(themeAppearance[themeName])) {
+      if (name.endsWith("Contrast")) {
+        assert.ok(value >= 4.5, themeName + " " + name + " must meet WCAG AA normal-text contrast: " + value);
+      }
+    }
   }
 
   await page.setViewportSize({ width: 768, height: 844 });
