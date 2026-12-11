@@ -115,7 +115,7 @@ export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboa
  const balanceTypes=types.filter(t=>t.deduction==='working_days');
  const balanceCell=(id,t)=>{const b=balances.find(x=>x.employee_id===id&&x.type_id===t.id);return b?'<span><strong>'+esc(b.remaining)+'</strong> / '+esc(b.allocated)+' left</span>'+bar(b.remaining,b.allocated,num(b.remaining)<=2?'low':t.id):'<span>0 / 0 left</span>'+bar(0,1,t.id);};
  const approvalRules='<details class="tt-lrm-rules"><summary>How leave approval works</summary><ul>'+
-  '<li><strong>Who decides:</strong> HR, System Admin and General Admin. Nobody can decide their own request. Every employee can view all leave requests; only these roles can approve, reject or adjust credits.</li>'+
+  '<li><strong>Who decides:</strong> HR. Nobody can decide their own request. Every employee can view all leave requests; only HR can approve, reject or adjust credits.</li>'+
   '<li><strong>Approve with Pay:</strong> paid leave. The working days are deducted from the employee\'s credits for that leave type, so enough credits are required. Not available for leave types whose paid policy is not configured.</li>'+
   '<li><strong>Approve without Pay:</strong> unpaid leave. No credits are deducted.</li>'+
   '<li><strong>Reject:</strong> final. Feedback is required, no credits are deducted, and the request cannot be reopened or approved later. The employee files a new request if needed.</li>'+
@@ -208,7 +208,7 @@ export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboa
  const descriptions={dashboard:eligible?'Team leave at a glance.':'Your leave at a glance.',requests:'Review, decide and track leave requests.',balances:eligible?'See how many leave days each employee has left.':'See your remaining leave days.'};
  return '<div class="tt-lrm"><header class="tt-lrm-header"><div><h2>Leave Manager</h2><p>'+esc(descriptions[tab]||descriptions.dashboard)+'</p></div><div class="tt-lrm-actions">'+(tab==='requests'?btn('export','↓ Export'):'')+((data.notifications||[]).some(n=>!n.read_at)?btn('notifications','Notifications'):'')+btn('file','+ File Leave','',true)+'</div></header><nav class="tt-lrm-tabs" aria-label="Leave Manager sections">'+[['dashboard','Dashboard'],['requests','Requests'+(pending.length?' '+pending.length:'')],['balances','Balances']].map(([id,label])=>btn('tab',label,'data-tab="'+id+'" aria-pressed="'+(tab===id)+'"')).join('')+'</nav><p data-lrm-feedback role="status" aria-live="polite"></p>'+body+popup+'</div>';
 }
-export const canFileForOthers=data=>data?.role==='System Admin'&&data?.can_review===true;
+export const canFileForOthers=data=>data?.role==='HR'&&data?.can_review===true;
 const mounts=new WeakMap();
 export async function mountLeaveManager(host,{api,scope,isCurrent}){
  if(!host)return;
@@ -329,7 +329,7 @@ export async function mountLeaveManager(host,{api,scope,isCurrent}){
    const duration=leaveDuration(values.start,values.end);
    if(!duration?.workingDays||!values.reason.trim()||(data.types.find(t=>t.id===values.type)?.single_day&&values.start!==values.end)){feedback('Valid working dates and a reason are required.');return;}
    const target=values.employee||data.actor_id;
-   if(target!==data.actor_id&&(!canFileForOthers(data)||!data.employees.some(e=>e.id===target))){feedback('Only System Admin may file for an eligible employee.');return;}
+   if(target!==data.actor_id&&(!canFileForOthers(data)||!data.employees.some(e=>e.id===target))){feedback('Only HR may file for an eligible employee.');return;}
    const args={p_id:id,p_type:values.type,p_start:values.start,p_end:values.end,p_reason:values.reason};
    void run(()=>target===data.actor_id?rpc('submit',args):rpc('submit_for',{...args,p_employee:target}),'Leave request submitted.',()=>keys.delete(payload));
   }else if(kind==='adjust'&&data.can_review){
