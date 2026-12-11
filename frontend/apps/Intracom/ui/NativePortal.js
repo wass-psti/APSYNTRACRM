@@ -1010,7 +1010,8 @@ export function NativePortal({
         setDetail(null);
         setManagement(null);
         setPage("feed");
-        await loadList(filter);
+        setFilter({ groupOnly: true });
+        await loadList({ groupOnly: true });
         setNotice("This discussion is no longer available.");
       }
     } else if (page === "feed") {
@@ -1051,6 +1052,7 @@ export function NativePortal({
 
     if (page === "detail") {
       if (detail?.thread?.id !== event.thread_id) return;
+      if (pendingRef.current?.command?.threadId === event.thread_id) return;
       try {
         const value = await repository.loadThread(event.thread_id);
         if (!isCurrent() || !active()) return;
@@ -1061,7 +1063,8 @@ export function NativePortal({
         setDetail(null);
         setManagement(null);
         setPage("feed");
-        await loadList(filter);
+        setFilter({ groupOnly: true });
+        await loadList({ groupOnly: true });
         setNotice("This discussion is no longer available.");
       }
       return;
@@ -1255,7 +1258,9 @@ export function NativePortal({
       setSelectionMode(false);
       setPage("feed");
       setNotice("Deleted " + result.deletedThreadIds.length + " discussion(s).");
-      try { await loadList(filter); } catch { setNotice("Deletion saved. Refresh to reload the discussion feed."); }
+      const nextFilter = page === "detail" ? { groupOnly: true } : filter;
+      setFilter(nextFilter);
+      try { await loadList(nextFilter); } catch { setNotice("Deletion saved. Refresh to reload the discussion feed."); }
       void refreshNotificationCount().catch(() => {});
       return;
     }
@@ -1685,6 +1690,13 @@ export function NativePortal({
     submitForm("report", event);
   }
 
+  useEffect(() => {
+    if (!management?.targets) return;
+    const form = rootRef.current?.querySelector('[data-native-form="thread-management"]');
+    form?.scrollIntoView({ block: "nearest" });
+    form?.querySelector("input, button")?.focus();
+  }, [management?.targets]);
+
   function startManagement(action, targets) {
     if (blockPendingNavigation() || busy || !targets.length) return;
     setFormErrors({});
@@ -1740,6 +1752,8 @@ export function NativePortal({
   }
 
   function renderFeed() {
+    const deletableItems = items.filter((item) => item.actions?.includes("delete"));
+    const selectedItems = deletableItems.filter((item) => selectedIds.includes(item.id));
     const counts = STATUSES.map((status) => ({
       status,
       count: items.filter((item) => item.status === status).length,
@@ -1894,13 +1908,13 @@ export function NativePortal({
           ),
         ),
       ),
-      items.some((item) => item.actions?.includes("delete"))
+      deletableItems.length > 0
         ? h("div", { className: "ic-inline-actions" },
             h(Button, { variant: "secondary", disabled: busy, onClick: () => { setSelectionMode(!selectionMode); setSelectedIds([]); } }, selectionMode ? "Cancel selection" : "Select threads"),
-            selectionMode ? h(Button, { variant: "secondary", disabled: busy, onClick: () => setSelectedIds(items.filter((item) => item.actions?.includes("delete")).slice(0, 50).map((item) => item.id)) }, "Select visible") : null,
-            selectionMode ? h(Button, { variant: "danger", disabled: busy || !items.some((item) => selectedIds.includes(item.id) && item.actions?.includes("delete")),
-              onClick: () => startManagement("delete-batch", items.filter((item) => selectedIds.includes(item.id) && item.actions?.includes("delete"))) },
-              h(Icon, { name: "trash-2", size: 16 }), "Delete selected (" + items.filter((item) => selectedIds.includes(item.id) && item.actions?.includes("delete")).length + ")") : null)
+            selectionMode ? h(Button, { variant: "secondary", disabled: busy, onClick: () => setSelectedIds(deletableItems.slice(0, 50).map((item) => item.id)) }, "Select visible (up to 50)") : null,
+            selectionMode ? h(Button, { variant: "danger", disabled: busy || !selectedItems.length,
+              onClick: () => startManagement("delete-batch", selectedItems) },
+              h(Icon, { name: "trash-2", size: 16 }), "Delete selected (" + selectedItems.length + ")") : null)
         : null,
       renderThreadList(),
       cursor

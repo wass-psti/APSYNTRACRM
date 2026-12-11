@@ -139,8 +139,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Normalize and export Prettier-formatted attachment sources
         run: |
-          npx prettier --write frontend/apps/Intracom/ui/AttachmentPanel.js frontend/apps/Intracom/ui/NativePortal.js frontend/apps/Intracom/ui/portal.css frontend/tests/fixtures/intracom-react-foundation.js frontend/apps/Intracom/attachments.js frontend/tests/intracom-attachments.test.mjs scripts/intracom-attachments-01a-browser.mjs
-          for file in frontend/apps/Intracom/ui/AttachmentPanel.js frontend/apps/Intracom/ui/NativePortal.js frontend/apps/Intracom/ui/portal.css frontend/tests/fixtures/intracom-react-foundation.js frontend/apps/Intracom/attachments.js frontend/tests/intracom-attachments.test.mjs scripts/intracom-attachments-01a-browser.mjs; do
+          npx prettier --write frontend/apps/Intracom/ui/AttachmentPanel.js frontend/apps/Intracom/ui/NativePortal.js frontend/apps/Intracom/ui/components.js frontend/apps/Intracom/ui/portal.css frontend/tests/fixtures/intracom-react-foundation.js frontend/apps/Intracom/attachments.js frontend/tests/intracom-attachments.test.mjs scripts/intracom-attachments-01a-browser.mjs
+          for file in frontend/apps/Intracom/ui/AttachmentPanel.js frontend/apps/Intracom/ui/NativePortal.js frontend/apps/Intracom/ui/components.js frontend/apps/Intracom/ui/portal.css frontend/tests/fixtures/intracom-react-foundation.js frontend/apps/Intracom/attachments.js frontend/tests/intracom-attachments.test.mjs scripts/intracom-attachments-01a-browser.mjs; do
             echo "FORMAT_BEGIN:$file"
             base64 "$file"
             echo "FORMAT_END:$file"
@@ -156,6 +156,15 @@ jobs:
           path: |
             frontend/apps/Intracom/ui/generated/intracom-react-host.js
             frontend/apps/Intracom/ui/generated/intracom-react-host.css
+          if-no-files-found: error
+          retention-days: 1
+      - name: Upload formatted thread management source
+        uses: actions/upload-artifact@v4
+        with:
+          name: intracom-thread-management-source
+          path: |
+            frontend/apps/Intracom/ui/NativePortal.js
+            frontend/apps/Intracom/ui/components.js
           if-no-files-found: error
           retention-days: 1
       - name: Verify generated React host is available for browser acceptance
