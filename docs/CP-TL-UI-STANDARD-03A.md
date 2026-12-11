@@ -9,14 +9,9 @@ Complete the remaining TradeLink screen acceptance using the existing React + Ty
 Read-only walkthrough of the signed-in production Chromium session on 2026-12-11:
 
 - Activity loaded the signed application audit feed and displayed 100 events.
-- Analytics rendered all six KPIs from the signed aggregate response:
-  - Documents: 25
-  - Quotations: 19
-  - Won: 0
-  - Lost: 0
-  - Win rate: unavailable (no decided quotations)
-  - Tax invoices: 2
-- The unavailable win rate was represented as `—`; no value was inferred.
+- The Activity screen displayed 100 signed application audit events.
+- A direct Analytics deep-link attempt returned the existing "Signed workspace context changed during loading" state; production Analytics remains pending in-app navigation acceptance.
+- All Documents separately reported that its signed draft list was unavailable; the displayed zero count was not treated as an empty repository.
 - No production records were written during the walkthrough.
 
 ## M1 — Activity request lifecycle

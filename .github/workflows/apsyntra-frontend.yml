@@ -423,7 +423,7 @@ jobs:
       - name: Verify recovered production migration source manifest
         run: node scripts/verify-migration-source-manifest.mjs
       - name: Run TradeLink repository frontend regression tests
-        run: node --test frontend/tests/tradelink-draft-workspace.test.mjs
+        run: node --test frontend/tests/tradelink-draft-workspace.test.mjs frontend/tests/tradelink-activity-request.test.mjs
       - name: Test authentication and existing backend contracts
         shell: bash
         run: |
