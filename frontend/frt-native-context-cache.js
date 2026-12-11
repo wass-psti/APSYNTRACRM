@@ -18,7 +18,8 @@ export function createFRTNativeContextCache(context,scope,now=Date.now()){
 export function reuseFRTNativeContext(cache,current,now=Date.now()){
  if(!cache||!current||!Number.isFinite(now)||!Number.isFinite(cache.expiresAt)||
     cache.expiresAt<=now||current.isSignedIn!==true||!hasText(current.userId)||
-    !hasText(current.accessToken)||!hasText(current.workspaceId))return null;
+    !hasText(current.accessToken)||!hasText(current.workspaceId)||
+    current.contextUserId!==current.userId)return null;
  if(current.view!=='board'||current.tab!=='finance'||current.frtStandalone!==true||
     current.financeStatus!=='PASS')return null;
  if(cache.userId!==current.userId||cache.accessToken!==current.accessToken||

@@ -8035,7 +8035,7 @@ async function onRoute(){
   const routeRead=beginApplicationRouteRead('Fund Tracker');
   const cachedFundTrackerContext=reuseFRTNativeContext(frtNativeContextCache,{
    isSignedIn:auth.isSignedIn,userId:auth.userId,accessToken:auth.accessToken,
-   workspaceId:state.context?.workspace_id,view:state.view,tab:state.tab,
+   workspaceId:state.context?.workspace_id,contextUserId:state.context?.user_id,view:state.view,tab:state.tab,
    frtStandalone:state.frtStandalone,financeStatus:state.frtFinance?.status,
    boardId:state.boardId,board:state.board?.board
   });
@@ -8047,6 +8047,7 @@ async function onRoute(){
      workspaceId:state.context?.workspace_id};
     fundTrackerContext=await db.nativeApplicationBoardContext('fund-released-tracker');
     if(auth.isSignedIn&&auth.userId===fundTrackerContextScope.userId&&
+       state.context?.user_id===fundTrackerContextScope.userId&&
        auth.accessToken===fundTrackerContextScope.accessToken&&
        state.context?.workspace_id===fundTrackerContextScope.workspaceId){
      frtNativeContextCache=createFRTNativeContextCache(fundTrackerContext,fundTrackerContextScope);
