@@ -36,3 +36,89 @@ test("React styles cover responsive layouts, dark theme and reduced motion",()=>
  for(const value of ["@media(max-width:1050px)","@media(max-width:760px)","@media(max-width:520px)","@media(max-width:390px)",'data-aps-monday-theme="dark"',"prefers-reduced-motion:reduce"])assert.ok(css.includes(value),value);
  assert.match(css,/CP-FT-REACT-02A/);
 });
+
+// Preserve the original ordered action contracts in all seven workspaces and LightFuels fallback.
+test("shared FuelTrack UI preserves the 54 action occurrences",()=>{
+ const expected={
+  "../apps/FuelTrack/ui/FuelTrackApp.tsx": [
+    "ft3-signed-preflight"
+  ],
+  "../apps/FuelTrack/ui/components/FuelTrackActivity.tsx": [
+    "ft3-activity-expand",
+    "ft3-activity-filter",
+    "ft3-activity-export",
+    "ft3-activity-refresh"
+  ],
+  "../apps/FuelTrack/ui/components/FuelTrackAnalytics.tsx": [
+    "refresh-board",
+    "ft3-analytics-export",
+    "refresh-board"
+  ],
+  "../apps/FuelTrack/ui/components/FuelTrackApprovals.tsx": [
+    "ft3-approve",
+    "ft3-reject",
+    "refresh-board"
+  ],
+  "../apps/FuelTrack/ui/components/FuelTrackDashboard.tsx": [
+    "refresh-board"
+  ],
+  "../apps/FuelTrack/ui/components/FuelTrackLightFuels.tsx": [
+    "ft3-mark-refueled",
+    "ft3-open-receipt",
+    "ft3-attach-receipt",
+    "ft3-view-receipt",
+    "ft3-verify-receipt",
+    "ft3-refuel-cancel",
+    "ft3-refuel-amount",
+    "ft3-refuel-liters",
+    "ft3-refuel-cancel",
+    "ft3-refuel-cancel",
+    "ft3-refuel-confirm",
+    "refresh-board"
+  ],
+  "../apps/FuelTrack/ui/components/FuelTrackNewRequest.tsx": [
+    "ft3-retry-backend"
+  ],
+  "../apps/FuelTrack/ui/components/FuelTrackRequests.tsx": [
+    "ft3-request-copy",
+    "ft3-request-export",
+    "refresh-board",
+    "ft3-request-status",
+    "ft3-request-sort",
+    "ft3-request-clear",
+    "ft3-request-period",
+    "ft3-request-expand",
+    "ft3-request-expand",
+    "ft3-request-expand",
+    "ft3-request-more",
+    "refresh-board",
+    "ft3-signed-request-status",
+    "ft3-signed-request-sort",
+    "ft3-signed-request-clear",
+    "ft3-signed-request-expand",
+    "ft3-signed-request-more"
+  ],
+  "../fueltrack-v3-lightfuels.js": [
+    "ft3-mark-refueled",
+    "ft3-open-receipt",
+    "ft3-attach-receipt",
+    "ft3-view-receipt",
+    "ft3-verify-receipt",
+    "refresh-board",
+    "ft3-refuel-cancel",
+    "ft3-refuel-amount",
+    "ft3-refuel-liters",
+    "ft3-refuel-cancel",
+    "ft3-refuel-cancel",
+    "ft3-refuel-confirm"
+  ]
+};
+ let total=0;
+ for(const [path,actions] of Object.entries(expected)){
+  const content=readFileSync(new URL(path,import.meta.url),"utf8");
+  const actual=[...content.matchAll(/data-action\s*=\s*["\']([^"\']+)["\']/g)].map(match=>match[1]);
+  assert.deepEqual(actual,actions,path);
+  total+=actual.length;
+ }
+ assert.equal(total,54);
+});

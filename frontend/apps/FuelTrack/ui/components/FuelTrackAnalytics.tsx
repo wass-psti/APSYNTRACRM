@@ -1,4 +1,5 @@
-import { FuelTrackIcon } from "./FuelTrackIcon";
+import { FuelTrackIcon, type FuelTrackIconName } from "./FuelTrackIcon";
+import { Button } from "../../../../react/ui/Button";
 import type { ReactNode } from "react";
 import type {
   FuelTrackBoardAnalyticsModel,
@@ -29,7 +30,7 @@ const dayFormat = new Intl.DateTimeFormat("en-PH", {
   year: "numeric",
 });
 
-const analyticsIcons: Record<string, string> = {
+const analyticsIcons: Record<string, FuelTrackIconName> = {
   "fuel-price": "wallet", efficiency: "activity", frequency: "clock",
   requestors: "users", odometer: "truck",
 };
@@ -459,9 +460,9 @@ function BoardAnalytics({ model, view, metric }: {
           <p>{formatNumber(model.requestCount)} authorized board requests in selected period</p>
         </div>
         <div className="ft3-dashboard-actions">
-          <button type="button" className="ft3-soft-action" data-action="refresh-board">
+          <Button variant="outline" size="sm" type="button" className="ft3-soft-action" data-action="refresh-board">
             <FuelTrackIcon name="refresh-cw" /> Refresh
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -854,7 +855,7 @@ function SignedAnalytics({
             <span aria-hidden="true" />
             Verified signed data
           </span>
-          <button
+          <Button variant="outline" size="sm"
             type="button"
             className="ft3-soft-action ft3-analytics-export"
             data-action="ft3-analytics-export"
@@ -862,10 +863,10 @@ function SignedAnalytics({
             disabled={model.daily.length === 0}
           >
             <FuelTrackIcon name="download" /> Export CSV
-          </button>
-          <button type="button" className="ft3-soft-action" data-action="refresh-board">
+          </Button>
+          <Button variant="outline" size="sm" type="button" className="ft3-soft-action" data-action="refresh-board">
             <FuelTrackIcon name="refresh-cw" /> Refresh
-          </button>
+          </Button>
         </div>
       </header>
 
