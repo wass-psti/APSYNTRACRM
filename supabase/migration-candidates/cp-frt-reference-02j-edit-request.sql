@@ -59,8 +59,8 @@ BEGIN
  length(btrim(coalesce(p_payload->>'description',''))) NOT BETWEEN 3 AND 2500 OR
  length(coalesce(p_payload->>'recipientName',''))>180 OR
  (btrim(coalesce(p_payload->>'recipientName',''))<>'' AND length(btrim(p_payload->>'recipientName'))<2) OR
- length(coalesce(p_payload->>'recipientBank',''))>120 OR
- length(coalesce(p_payload->>'checkNo',''))>80 OR length(coalesce(p_payload->>'orderIntakeNo',''))>150 OR
+ length(coalesce(p_payload->>'recipientBank',''))>180 OR
+ length(coalesce(p_payload->>'checkNo',''))>180 OR length(coalesce(p_payload->>'orderIntakeNo',''))>180 OR
  (nullif(btrim(p_payload->>'recipientAccount'),'') IS NOT NULL AND length(btrim(p_payload->>'recipientAccount')) NOT BETWEEN 3 AND 180) THEN
   RAISE EXCEPTION 'Invalid request data' USING ERRCODE='22023';
  END IF;

@@ -14725,14 +14725,13 @@ async function action(name,button){
         p_expected_revision:snapshot.revision,p_payload:payload}),scope);
        if(receipt.ok!==true||receipt.dateNeeded!==payload.dateNeeded||receipt.description!==payload.description.trim())
         throw new Error('Edit result not verified. Refresh before retrying.');
-       uncertain=false;
       }
       await loadFRTFinance(companyCode);
      },{submitLabel:'Save Changes',successMessage:'Selected fund request updated.'});
-     enhanceFRTRequestWizard(modal);
      if(!hydrateFRTEditWizard(modal,snapshot,report.companies)){
-      modal.querySelector('[data-dismiss]')?.click();toast('Could not prefill the selected request.');
+      modal.querySelector('[data-dismiss]')?.click();toast('Could not prefill the selected request.');return;
      }
+     enhanceFRTRequestWizard(modal);
     }catch(error){notice(error);}
     break;
    }
