@@ -64,6 +64,7 @@ BEGIN
   IF NOT EXISTS(SELECT 1 FROM auth.sessions WHERE user_id=actor) THEN
    INSERT INTO auth.sessions(id,user_id) VALUES(gen_random_uuid(),actor);
   END IF;
+  INSERT INTO public.work_board_members(board_id,user_id,role) VALUES(board,actor,'viewer') ON CONFLICT DO NOTHING;
  END LOOP;
  FOR c IN SELECT * FROM (VALUES
   ('PHP',999999.99::numeric,false,'quotation-local-heads-v1',3),
