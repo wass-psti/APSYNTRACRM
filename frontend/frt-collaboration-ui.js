@@ -1,6 +1,11 @@
 import {frtActorLabel,frtEventLabel,frtAuditDetailEntries} from './frt-collaboration.js';
 import {lucideMarkup} from './lucide-icons.js';
 const e=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+export function canSubmitFRTComment(value,busy=false){
+ if(busy||typeof value!=='string')return false;
+ const body=value.trim();
+ return body.length>0&&body.length<=4000;
+}
 const date=value=>{const parsed=Date.parse(value);return Number.isFinite(parsed)?new Date(parsed).toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short'}):'—';};
 const icon=(name,className='')=>'<svg class="frt-collab-icon '+e(className)+'" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+lucideMarkup(name)+'</svg>';
 const activityIcon=action=>({REQUEST_CREATED:'file-text',FINANCE_APPROVED:'circle-check',REQUEST_REJECTED:'x',GM_VERIFIED:'shield-check',BANK_EXECUTION_RECORDED:'wallet',LIQUIDATION_SUBMITTED:'file-text',LIQUIDATION_APPROVED:'circle-check',COMMENT_ADDED:'message-square',FINANCE_APPROVAL_REVOKED:'rotate-ccw',GM_VERIFICATION_REVOKED:'rotate-ccw',REQUEST_CLOSED:'archive',REQUEST_ARCHIVED:'archive',REQUEST_FILING_STATUS_CHANGED:'file-text',REQUEST_DATE_CORRECTED:'clock',REQUEST_PERSON_ASSIGNED:'user'}[action]||'activity');
