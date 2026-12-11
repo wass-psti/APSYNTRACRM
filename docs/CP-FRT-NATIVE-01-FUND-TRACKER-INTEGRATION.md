@@ -259,3 +259,49 @@ The host no longer imports the underlying FRT domain API clients directly for th
 - Fund Tracker native Chromium acceptance: PASS.
 - Production Vite build: PASS. Existing non-blocking warnings remain for the startup guard script tag and the large bundled entry/PDF chunks.
 - Production deployment and signed production runtime: not yet verified for this branch.
+
+
+## CP-FRT-UI-03B.5 — Signed Production Acceptance Completion (2026-12-11)
+
+**Status: CLOSED — M1–M7 accepted.**
+
+- M1: five consecutive signed openings of DV-WASS-202612-004; request identity, persisted expense rows and ₱25,860.00 reconciliation verified. No approval or payment action was performed.
+- M2: six signed responsive/theme presentations passed across mobile, tablet and desktop in light and dark modes.
+- M3: archived historical voucher DV-WASS-202612-005 was retrieved and read back. Its archived state and history were preserved; no restore was performed.
+- M4: bounded voucher-read recovery, cancellation, retry and stale-response handling passed 10/10 controlled browser assertions. Expired reads issued no subsequent RPC.
+- M5: live financial dashboard, OPEX and approval-review presentation passed. Isolated synthetic browser fixtures verified balanced accounting readback, seven-page PDF generation and preview/download/print/reprint controls, plus receipt-level liquidation add/remove and exact-cent reconciliation.
+- M6: zero production financial mutations. The read-only production baseline remained 11 requests, 12 expense items, 0 accounting lines, 0 liquidations, 0 liquidation receipt items, 0 bank executions, 62 audit rows, 1 archived request and 3 voucher counters. No request, accounting, approval, payment, liquidation, archive or audit record was changed.
+- M7: current public main revision faa3cd3242a14bdc256aabab75018a8ebea9e889 was deployed successfully to the Cloudflare Worker. Hosted Fund Tracker asset reconciliation passed 7/7. The current mainline frontend validation and CP-FRT-FLOW-03C acceptance workflows passed.
+
+The production database currently has no finance-approved requests and no saved accounting entries. Accordingly, the production voucher's PDF controls remain correctly disabled until balanced accounting is saved through the existing signed workflow. The liquidation action likewise remains unavailable until an eligible finance-approved request exists. Synthetic acceptance does not create or substitute production financial records.
+
+## CP-FRT-UI-03C — Complete Fund Tracker Application UI Certification
+
+**Status: IN PROGRESS — presentation and interaction certification; no financial mutation authorized.**
+
+### Technical approach
+
+Retain the established hybrid architecture. The route-local React island owns the tracker overview, liquidation-aging presentation, charts, filters, registry and paging. The existing native controller continues to own company selection, Executive Dashboard, OPEX, User Manual, request details, dialogs and signed workflow actions. React detail and voucher navigation remain presentation-only mounts with native fallback.
+
+Do not perform a wholesale rewrite. Preserve the existing AuthClient, DomainApi, FundTrackerNativeClient, RPC payloads, financial revisions, exact-cent accounting, lifecycle state transitions, archive contracts and Worker packaging. Do not add a second data store, duplicate Supabase client, new RPC, migration, role, permission or background polling mechanism.
+
+### Milestones and measurable acceptance
+
+| Milestone | Scope | Acceptance |
+|---|---|---|
+| M1 | Tracker, Executive Dashboard, OPEX and Manual navigation | 4/4 views open; company selection, active navigation, filters, pagination and deep links remain consistent |
+| M2 | Request details and workflow presentation | Information, transfer, activity and discussion sections work; action review opens without submitting; native controls remain intact |
+| M3 | Voucher and accounting presentation | Accounting, document and workflow navigation work; balanced/unbalanced gates remain correct; PDF preview, download, print and reprint pass |
+| M4 | Liquidation presentation | Receipt add/remove, validation, exact-cent totals, responsive form and signed readback pass; no production submission during UI certification |
+| M5 | Archive presentation | Signed retrieval and historical readback, search/status filters, empty/error states, read-only presentation and restore control rendering pass |
+| M6 | React/native integration and responsive behavior | Native fallback, single mount/disposal, focus, keyboard access, reduced motion, light/dark and 320–1440 px viewport checks pass without document overflow |
+| M7 | Consolidated qualification and delivery | Full frontend regression, Chromium browser acceptance, Worker asset parity, public-main batch merge and coordinated production release pass |
+
+### Release and financial invariants
+
+- Use real signed production reads for eligible read-only surfaces and isolated synthetic fixtures for actions that have no eligible production record.
+- Keep production financial mutations at zero throughout UI certification.
+- Do not alter approval, transfer, liquidation, closure, archive or accounting state to manufacture a passing test.
+- Preserve the existing Lucide icon set, React + TypeScript + Tailwind + shared UI foundation, current native fallback and accessible semantic controls.
+- Introduce no gradient descent, backpropagation, model training, retraining, fine-tuning, model-weight updates or training dependencies.
+- Qualify independent changes separately, then merge the qualified PRs together into public main and verify one coordinated Worker release.
