@@ -4,7 +4,7 @@ import {
   CircleCheck, ChevronDown, ChevronLeft, ChevronRight, CircleAlert,
   ClipboardCheck, ClipboardList, Clock, Download, Eye, EyeOff, FileCheck,
   FilePlus, FileText, Filter, FolderOpen, GripVertical, Info, LayoutTemplate,
-  Link, List, ListFilter, MessageSquarePlus, MoreHorizontal, Package, Pencil,
+  Link, List, ListFilter, MessageSquarePlus, MoreHorizontal, Package, Pencil, Plus,
   Printer, Receipt, RefreshCw, RotateCcw, Save, Search, Send, Settings2,
   ShieldCheck, SlidersHorizontal, Trash2, Truck, Upload, UserCheck, UserRound,
   Users, Wallet, X, CircleX
@@ -22,7 +22,7 @@ const icons = {
   download: Download, eye: Eye, "eye-off": EyeOff, "file-check": FileCheck,
   "file-plus": FilePlus, quotation: FileText, filter: Filter,
   "folder-open": FolderOpen, grip: GripVertical, info: Info,
-  templates: LayoutTemplate, brand: Link, documents: List,
+  templates: LayoutTemplate, brand: Link, documents: List, list: List, plus: Plus,
   "list-filter": ListFilter, "message-plus": MessageSquarePlus,
   more: MoreHorizontal, package: Package, edit: Pencil, print: Printer,
   esi: Receipt, refresh: RefreshCw, restore: RotateCcw, save: Save,

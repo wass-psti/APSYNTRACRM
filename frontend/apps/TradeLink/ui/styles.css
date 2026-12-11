@@ -1060,6 +1060,11 @@ html[data-aps-monday-theme="dark"] .tl-react-document-editor
   margin: 0;
 }
 
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-document-repository {
+  min-width: 0;
+  max-width: 100%;
+}
+
 :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-repository-actions {
   align-items: center;
 }
