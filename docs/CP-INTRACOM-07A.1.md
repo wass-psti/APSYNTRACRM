@@ -9,7 +9,7 @@ Publish a stable Daily Toolbox snapshot for the group workspaces and a separate 
 - Default audience: All Group Workspaces. The restricted HR workspace is excluded; General Administration remains part of the group audience.
 - HR & Administration is a separate, explicit audience. The existing signed `can_read` contract is rechecked on every request. HR and IT members need an existing HR workspace grant to read it.
 - The schedule defaults to 07:00 Asia/Manila, Monday to Friday. IT can change the time and workdays through the existing signed session.
-- One pg_cron job checks the tenant schedule every minute. It captures both audience snapshots, retries failures, and uses the workspace/date/audience key to prevent duplicate publication.
+- One active pg_cron job checks the tenant schedule every minute. The migration requires the existing scheduler and aborts on a missing, inactive or conflicting job definition instead of silently skipping registration. It captures both audience snapshots, retries failures, and uses the workspace/date/audience key to prevent duplicate publication.
 - The first briefing starts at local midnight. Later snapshots use the previous successful briefing as their comparison boundary, so Friday-to-Monday closures are included.
 - Published rows retain status, priority, owner, due date, next action, waiting information and resolution data as captured. Live discussion links open the current thread.
 - A missing or late briefing shows the last successful snapshot with its date and a live-view link. If no snapshot exists, the page clearly labels the current data as live.
@@ -25,6 +25,6 @@ Publish a stable Daily Toolbox snapshot for the group workspaces and a separate 
 
 ## Qualification
 
-Run `scripts/sql/intracom-toolbox-briefing-test.sql` after the existing signed RPC, thread-management and directory-reconciliation fixtures. It covers status counts, audience separation, HR access, snapshot stability, logical deletion, Friday-to-Monday closure ordering, schedule changes, failure visibility, late retry and duplicate prevention.
+Run `scripts/sql/intracom-toolbox-briefing-test.sql` after the existing signed RPC, thread-management and directory-reconciliation fixtures. Its disposable `cron` fixture verifies exactly one active minute-schedule job. It also covers status counts, audience separation, HR access, snapshot stability, logical deletion, Friday-to-Monday closure ordering, schedule changes, failure visibility, late retry and duplicate prevention.
 
 Production activation is a separate database operation and must be explicitly authorized after the migration passes qualification.

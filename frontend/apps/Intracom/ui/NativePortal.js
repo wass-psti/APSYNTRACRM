@@ -3396,7 +3396,7 @@ export function NativePortal({
             error: formErrors.toolbox,
             busy,
             submitLabel: "Apply scope",
-            submitIcon: "filter",
+            submitIcon: "sliders-horizontal",
           },
           h(
             FieldGrid,

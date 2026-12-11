@@ -3,6 +3,28 @@
 -- This fixture runs after the existing signed RPC and thread-management fixtures.
 -- It uses disposable users, sessions and threads only.
 
+-- The disposable PostgreSQL image does not ship pg_cron. This fixture
+-- supplies the scheduler registration surface so the migration must prove that it
+-- installs exactly one active job rather than silently skipping scheduling.
+create schema if not exists cron;
+create table cron.job (
+  jobid bigint generated always as identity primary key,
+  jobname text not null unique,
+  schedule text not null,
+  command text not null,
+  active boolean not null default true
+);
+create function cron.schedule(job_name text, job_schedule text, job_command text)
+returns bigint language plpgsql as $function$
+declare v_jobid bigint;
+begin
+  insert into cron.job(jobname,schedule,command,active)
+  values(job_name,job_schedule,job_command,true)
+  returning jobid into v_jobid;
+  return v_jobid;
+end
+$function$;
+
 insert into public.profiles(id,display_name,status)
 values ('00000000-0000-4000-8000-000000000016','Fixture IT','active');
 insert into public.workspace_members(workspace_id,user_id,active)
@@ -19,6 +41,9 @@ on conflict (workspace_id,id) do update
 set name=excluded.name,department_id=excluded.department_id,company=excluded.company;
 insert into auth.sessions(id,user_id,not_after)
 values ('00000000-0000-4000-8000-000000000304','00000000-0000-4000-8000-000000000016',null);
+insert into auth.sessions(id,user_id,not_after)
+values ('00000000-0000-4000-8000-000000000303','00000000-0000-4000-8000-000000000013',null)
+on conflict (id) do update set user_id=excluded.user_id,not_after=null;
 
 insert into intracom.department_grant(workspace_id,user_id,department_id,can_post,can_moderate)
 values
@@ -37,6 +62,15 @@ begin
   assert has_function_privilege('authenticated','public.intracom_toolbox_settings_save_v1(uuid,time,smallint[])','execute');
   assert not has_table_privilege('authenticated','intracom.toolbox_briefings','select');
   assert not has_table_privilege('authenticated','intracom.toolbox_settings','update');
+  assert not has_function_privilege('authenticated','intracom.signed_toolbox_settings(uuid)','execute');
+  assert not has_function_privilege('authenticated','intracom.run_toolbox_briefing_schedule(uuid,timestamptz)','execute');
+  assert (
+    select count(*)=1 and bool_and(active)
+      from cron.job
+      where jobname='intracom-daily-toolbox-briefing'
+        and schedule='* * * * *'
+        and command='select intracom.run_toolbox_briefing_schedule(''00000000-0000-4000-8000-000000000001''::uuid)'
+  );
 end
 $contract$;
 

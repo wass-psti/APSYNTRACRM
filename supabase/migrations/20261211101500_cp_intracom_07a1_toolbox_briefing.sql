@@ -21,6 +21,11 @@ begin
     raise exception 'Existing signed INTRACOM read functions are required'
       using errcode='55000';
   end if;
+  if to_regclass('cron.job') is null
+      or to_regprocedure('cron.schedule(text,text,text)') is null then
+    raise exception 'The existing pg_cron scheduler is required for the Daily Toolbox'
+      using errcode='55000';
+  end if;
   if to_regclass('intracom.toolbox_briefings') is not null
       or to_regclass('intracom.toolbox_settings') is not null then
     raise exception 'CP-INTRACOM-07A.1 objects already exist; do not apply this migration twice'
@@ -162,7 +167,7 @@ declare
   v_payload jsonb;
 begin
   if p_workspace_id is distinct from '00000000-0000-4000-8000-000000000001'::uuid
-      or p_audience not in ('group','hr')
+      or p_audience is null or p_audience not in ('group','hr')
       or p_as_of is null or p_window_start is null then
     raise exception 'Invalid INTRACOM briefing capture scope'
       using errcode='22023';
@@ -303,8 +308,9 @@ declare
   v_error text;
 begin
   if p_workspace_id is distinct from '00000000-0000-4000-8000-000000000001'::uuid
-      or p_audience not in ('group','hr') then
-    raise exception 'Unknown INTRACOM briefing scope' using errcode='22023';
+      or p_audience is null or p_audience not in ('group','hr')
+      or p_now is null then
+    raise exception 'Unknown INTRACOM briefing scope or timestamp' using errcode='22023';
   end if;
 
   insert into intracom.toolbox_briefings
@@ -413,8 +419,9 @@ declare
   v_group jsonb;
   v_hr jsonb;
 begin
-  if p_workspace_id is distinct from '00000000-0000-4000-8000-000000000001'::uuid then
-    raise exception 'Unknown INTRACOM workspace' using errcode='22023';
+  if p_workspace_id is distinct from '00000000-0000-4000-8000-000000000001'::uuid
+      or p_now is null then
+    raise exception 'Unknown INTRACOM workspace or briefing timestamp' using errcode='22023';
   end if;
 
   select * into strict v_settings
@@ -482,7 +489,7 @@ declare
   v_mode text;
   v_window_start timestamptz;
 begin
-  if p_audience not in ('group','hr') then
+  if p_audience is null or p_audience not in ('group','hr') then
     raise exception 'Invalid INTRACOM briefing audience' using errcode='22023';
   end if;
 
@@ -647,8 +654,7 @@ revoke all on function public.intracom_toolbox_briefing_v1(uuid,text,text,uuid,b
   public.intracom_toolbox_settings_save_v1(uuid,time,smallint[])
   from public,anon,authenticated,service_role;
 
-grant execute on function intracom.signed_toolbox_settings(uuid),
-  intracom.signed_toolbox_settings_save(uuid,time,smallint[]),
+grant execute on function intracom.signed_toolbox_settings_save(uuid,time,smallint[]),
   intracom.signed_toolbox_briefing(uuid,text,text,uuid,boolean)
   to authenticated;
 
@@ -660,27 +666,23 @@ do $schedule$
 declare
   v_command text:='select intracom.run_toolbox_briefing_schedule(''00000000-0000-4000-8000-000000000001''::uuid)';
 begin
-  if to_regprocedure('cron.schedule(text,text,text)') is not null then
-    if exists(
-      select 1 from cron.job
-      where jobname='intracom-daily-toolbox-briefing'
-        and (schedule<>'* * * * *' or command<>v_command)
-    ) then
-      raise exception 'An INTRACOM toolbox scheduler job exists with a different definition'
-        using errcode='55000';
-    end if;
-    if not exists(
-      select 1 from cron.job
-      where jobname='intracom-daily-toolbox-briefing'
-    ) then
-      perform cron.schedule(
-        'intracom-daily-toolbox-briefing',
-        '* * * * *',
-        v_command
-      );
-    end if;
-  else
-    raise notice 'pg_cron is unavailable in this disposable environment; scheduler registration is skipped';
+  if exists(
+    select 1 from cron.job
+    where jobname='intracom-daily-toolbox-briefing'
+      and (schedule<>'* * * * *' or command<>v_command or not active)
+  ) then
+    raise exception 'An INTRACOM toolbox scheduler job exists with a different or inactive definition'
+      using errcode='55000';
+  end if;
+  if not exists(
+    select 1 from cron.job
+    where jobname='intracom-daily-toolbox-briefing'
+  ) then
+    perform cron.schedule(
+      'intracom-daily-toolbox-briefing',
+      '* * * * *',
+      v_command
+    );
   end if;
 end
 $schedule$;
