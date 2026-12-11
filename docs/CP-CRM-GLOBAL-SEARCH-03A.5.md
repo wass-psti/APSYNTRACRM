@@ -14,7 +14,7 @@ On 2026-12-11, a signed Work Management production session was used for a unique
 - Reuse `createIntracomRepository`, `intracom_list_v1`, and its existing `query` plus `sort: relevance` contract.
 - Request at most 20 rows and one page per query; preserve the existing global result cap and ranking.
 - Use the server-provided `match.excerpt` for the result preview.
-- Open the selected record on `#/intracom` and read it with `intracom_detail_v1` in the existing read-only detail drawer.
+- Open the selected record on `#/intracom` and read its thread, visible reply summaries, and resolution summaries with `intracom_detail_v1` in the existing read-only detail drawer.
 - Do not route through the ordinary IntraCom feed thread-open handler, which acknowledges the thread as read.
 - Keep IntraCom search within its existing Work Management application surface.
 

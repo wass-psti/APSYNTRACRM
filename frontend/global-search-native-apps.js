@@ -324,8 +324,17 @@ export async function readIntracomSearchRecordDetail({recordId,auth,api,workspac
   throw new TypeError('Invalid IntraCom discussion identifier.');
  const repository=createIntracomRepository({auth,api,workspaceId});
  const detail=await repository.loadThread(recordId);
- return {...detail.thread,replyCount:detail.replies.length,
-  resolutionCount:detail.resolutions.length,revisionCount:detail.revisionCount};
+ const replySummaries=detail.replies.map(reply=>{
+  if(reply.hidden)return 'Hidden reply';
+  const author=reply.author?.name||reply.author_name||'Reply';
+  const body=String(reply.body||'').replace(/\\s+/g,' ').trim();
+  return body?author+': '+body:author;
+ }).join(' | ').slice(0,1800);
+ const resolutionSummaries=detail.resolutions.map(resolution=>
+  [resolution.outcome,resolution.summary].filter(Boolean).join(': ')
+ ).filter(Boolean).join(' | ').slice(0,1800);
+ return {...detail.thread,replyCount:detail.replies.length,replySummaries,
+  resolutionCount:detail.resolutions.length,resolutionSummaries,revisionCount:detail.revisionCount};
 }
 
 export async function readNativeSearchRecordDetail({applicationId,recordId,navigationScope='',auth,api,workspaceId}={}){

@@ -30,7 +30,9 @@ function fixture(){
   if(name==='intracom_list_v1')return {contract:'intracom-list-v1',workspaceId,items:[structuredClone(listRow)],nextCursor:null};
   if(name==='intracom_detail_v1')return {contract:'intracom-detail-v1',workspaceId,thread:structuredClone(thread),
    replies:[{id:replyId,authorId:user,author:{name:'Alex'},publicationDepartmentId:'ENG',createdAt,hidden:false,
-    body:'Pump seal is leaking.',quotedReplyId:null,mentions:[]}],events:[],resolutions:[],revisionCount:1};
+    body:'Pump seal is leaking.',quotedReplyId:null,mentions:[]},
+    {id:'70000000-0000-4000-8000-000000000004',authorId:user,author:{name:'Casey'},publicationDepartmentId:'ENG',createdAt,hidden:true,
+     body:null,quotedReplyId:null,mentions:[]}],events:[],resolutions:[{id:'70000000-0000-4000-8000-000000000005',outcome:'Approved',summary:'Replace seal'}],revisionCount:2};
   throw new Error('Unexpected IntraCom RPC '+name);
  }};
  return {auth,api,calls};
@@ -77,9 +79,13 @@ test('IntraCom selected-record detail uses intracom_detail_v1 without marking th
  assert.equal(detail.id,threadId);
  assert.equal(detail.reference,'IC-0042');
  assert.equal(detail.title,'Pump seal issue');
- assert.equal(detail.replyCount,1);
- assert.equal(detail.resolutionCount,0);
- assert.equal(detail.revisionCount,1);
+ assert.equal(detail.replyCount,2);
+ assert.match(detail.replySummaries,/Alex: Pump seal is leaking/);
+ assert.match(detail.replySummaries,/Hidden reply/);
+ assert.equal(detail.replySummaries.includes('SHOULD_NOT_SHOW'),false);
+ assert.equal(detail.resolutionCount,1);
+ assert.match(detail.resolutionSummaries,/Approved: Replace seal/);
+ assert.equal(detail.revisionCount,2);
  assert.deepEqual(calls.map(call=>call.name),['intracom_detail_v1']);
  assert.equal(calls.some(call=>/submit|mark.*read|notification.*read/i.test(call.name)),false);
 });
