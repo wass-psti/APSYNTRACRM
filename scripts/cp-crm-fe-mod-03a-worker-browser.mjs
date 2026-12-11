@@ -40,6 +40,8 @@ try{
     let rpcCalls=0;
     const api={rpc:async()=>{rpcCalls++;throw Error('Presentation must not call RPC');}};
     if(!await adapter.prepareFundTrackerRegistryReact())throw Error('Bundle unavailable');
+    const stylesheet=document.querySelector('link[data-frt-react-styles="ready"]');
+    if(!stylesheet?.sheet||!stylesheet.href.includes('fund-tracker-react-host.css?v='))throw Error('Versioned Fund Tracker stylesheet unavailable');
     const clean=text=>String(text??'').replace(/\s+/g,' ').trim();
     const actionSignature=element=>[...element.querySelectorAll('button')].map(b=>[clean(b.textContent),b.disabled,b.type,
      b.getAttribute('data-action'),b.getAttribute('data-request-id'),b.getAttribute('data-frt-section'),
@@ -83,6 +85,11 @@ try{
       const ids=[...host.querySelectorAll('[id]')].map(e=>e.id);
       if(ids.length!==new Set(ids).size||[...host.querySelectorAll('label[for]')].some(e=>!host.querySelector('#'+e.htmlFor)))throw Error('Invalid input labels');
       if(host.querySelector('img'))throw Error('Unescaped request content');
+      const toolbar=host.querySelector('.frt-ref-toolbar');
+      if(toolbar.querySelectorAll('button[data-slot="button"]').length!==7||toolbar.querySelectorAll('button svg').length!==7)throw Error('Shared toolbar controls unavailable');
+      const form=host.querySelector('.frt-ui-filters'),bounds=form.getBoundingClientRect();
+      const controls=[...form.querySelectorAll('input,select')];
+      if(controls.length!==5||controls.some(control=>{const box=control.getBoundingClientRect();return box.left<bounds.left-1||box.right>bounds.right+1||box.width<=0;}))throw Error('Filter controls overflow the available workspace');
      }
      return {host,bridge,nativeMs,mountMs,overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth)};
     }

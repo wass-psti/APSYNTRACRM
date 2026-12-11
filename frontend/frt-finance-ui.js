@@ -503,9 +503,6 @@ export function renderFRTFinanceReadOnly({
   '<button class="frt-ref-action" type="button" disabled title="Domain export is not connected in this phase">'+frtReferenceIcon('download')+'Export</button>'+
   '<button class="frt-ref-action frt-ref-refresh" type="button" data-action="frt-finance-refresh" '+
    (busy?'disabled':'')+' aria-label="Refresh Fund Released Tracker">'+frtReferenceIcon('refresh-cw')+'Refresh</button></div></div>';
- html+='<div class="frt-ref-deadlines" role="status"><span class="frt-ref-warning" aria-hidden="true">'+frtReferenceIcon('clock')+'</span>'+
-  '<div><strong>Pending Liquidation</strong><small>'+escape(result.companyCode)+' · Bank-linked aging is shown only when signed company aggregates are available</small></div>'+
-  '<b>'+count(summary.pending_liquidation_count)+' pending</b></div>'+renderFRTLiquidationAging(result);
  const metrics=[
   ['Total Requests','total_requests','violet','clipboard-list','all'],
   ['Completed','completed','teal','circle-check','completed'],
@@ -518,6 +515,9 @@ export function renderFRTFinanceReadOnly({
    '" aria-pressed="'+String(filter===status)+'"><span class="frt-ref-metric-copy"><span>'+label+
    '</span><strong>'+count(summary[key])+'</strong></span>'+
    '<span class="frt-ref-metric-icon" aria-hidden="true">'+frtReferenceIcon(icon)+'</span></button>').join('')+'</div>';
+ html+='<div class="frt-ref-deadlines" role="status"><span class="frt-ref-warning" aria-hidden="true">'+frtReferenceIcon('clock')+'</span>'+
+  '<div><strong>Pending Liquidation</strong><small>'+escape(result.companyCode)+' · Bank-linked aging is shown only when signed company aggregates are available</small></div>'+
+  '<b>'+count(summary.pending_liquidation_count)+' pending</b></div>'+renderFRTLiquidationAging(result);
  html+='<div class="frt-ref-analytics"><section class="frt-ref-chart"><header><strong>Status Distribution</strong>'+
   '<small>Verified domain status counts · select a status to open its requests</small></header>'+chartDonut(summary)+
   '<div class="frt-ref-legend"><button type="button" data-action="frt-finance-filter-status" data-status="completed"><i class="frt-ref-dot is-complete"></i>Completed</button>'+

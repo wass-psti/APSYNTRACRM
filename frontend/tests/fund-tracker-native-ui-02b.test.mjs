@@ -24,3 +24,10 @@ test('native fallback toolbar preserves delegated action identifiers and unavail
  assert.match(html,/disabled title="Bulk fund-request import is not connected"><svg/);
  assert.match(html,/disabled title="Domain export is not connected in this phase"><svg/);
 });
+
+test('native fallback and React use the same KPI-before-aging section order',()=>{
+ const html=renderFundTrackerNative({result:report});
+ const order=['frt-ref-hero','frt-ref-metrics','frt-ref-deadlines','frt-exec-aging','frt-ref-analytics','frt-ref-table-card'];
+ const positions=order.map(name=>html.indexOf('class="'+name));
+ assert.ok(positions.every((position,index)=>position>=0&&(!index||position>positions[index-1])));
+});
