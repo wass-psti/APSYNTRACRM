@@ -26,14 +26,18 @@ function fixture({ workspaceId = WORK_MANAGEMENT_WORKSPACE_ID } = {}) {
           conversations: [{
             id: CONVERSATION_ID,
             displayName: "Operations Team",
-            lastSequence: 9,
+            lastMessage: { sequence: 9 },
             lastMessageAt: AT,
             unreadCount: 3,
           }],
         };
       }
       if (name === "chatroom_mark_read_v1") {
-        return { workspaceId, conversationId: args.p_conversation_id, sequence: args.p_sequence };
+        return {
+          conversationId: args.p_conversation_id,
+          lastDeliveredSequence: args.p_sequence,
+          lastReadSequence: args.p_sequence,
+        };
       }
       throw new Error("Unexpected RPC: " + name);
     },
@@ -174,7 +178,7 @@ test("loads all five existing signed notification sources without changing their
   const fm1 = result.items.find((item) => item.source === "fm1");
   assert.equal(fm1.metadata.ticketId, TICKET_ID);
   assert.equal(fm1.isUnread, true);
-  assert.equal(fm1.href, "#/fm1/ticket/" + TICKET_ID);
+  assert.equal(fm1.href, "#/fm1/ticket/" + TICKET_ID + "?source=notification");
 });
 
 test("routes read acknowledgements through the owning application's existing API", async () => {

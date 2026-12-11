@@ -570,6 +570,42 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const directoryRead = useRef(0);
   const messageListRef = useRef<HTMLDivElement | null>(null);
   const shouldScrollToBottomRef = useRef(true);
+  const initialConversationId = useMemo(() => {
+    if (typeof window === "undefined") {
+      return null;
+    }
+    const query = window.location.hash.split("?")[1] || "";
+    const value = new URLSearchParams(query).get("conversationId");
+    return value && /^[0-9a-f-]{36}$/i.test(value) ? value : null;
+  }, []);
+  const [requestedConversationId, setRequestedConversationId] = useState<
+    string | null
+  >(initialConversationId);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const handleNotificationOpen = (event: Event) => {
+      const detail = (event as CustomEvent<{ conversationId?: string }>).detail;
+      const conversationId = detail?.conversationId;
+      if (
+        typeof conversationId === "string" &&
+        /^[0-9a-f-]{36}$/i.test(conversationId)
+      ) {
+        setRequestedConversationId(conversationId);
+      }
+    };
+
+    window.addEventListener("apsyntra:chatroom:open", handleNotificationOpen);
+    return () => {
+      window.removeEventListener(
+        "apsyntra:chatroom:open",
+        handleNotificationOpen,
+      );
+    };
+  }, []);
 
   const changeThread = useCallback(
     (id: string | null) => {
@@ -721,6 +757,22 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     void refreshDirectory(true);
     void refreshConversations(true);
   }, [hasRuntime, refreshDirectory, refreshConversations]);
+
+  useEffect(() => {
+    if (
+      !requestedConversationId ||
+      !conversations.some((row) => row.id === requestedConversationId)
+    ) {
+      return;
+    }
+
+    setRequestedConversationId(null);
+    setSection("chats");
+    changeThread(requestedConversationId);
+    setMobilePanel("conversation");
+    setShowDetails(false);
+    shouldScrollToBottomRef.current = true;
+  }, [requestedConversationId, conversations, changeThread]);
 
   useEffect(() => {
     if (!realtime || !userId || !workspaceId) {

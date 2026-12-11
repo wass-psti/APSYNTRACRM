@@ -613,6 +613,7 @@ export function NativePortal({
   const rootRef = useRef(null);
   const realtimeRefreshRef = useRef(null);
   const realtimeReconnectRef = useRef(null);
+  const initialNotificationHandled = useRef(false);
   const realtimeRefreshState = useRef({
     running: false,
     pending: false,
@@ -655,6 +656,71 @@ export function NativePortal({
   const [loadError, setLoadError] = useState("");
   const [formErrors, setFormErrors] = useState({});
   const [recoveryPending, setRecoveryPending] = useState(false);
+  const [pendingNotification, setPendingNotification] = useState(null);
+  const initialNotification = useMemo(() => {
+    if (typeof window === "undefined") return null;
+    const query = window.location.hash.split("?")[1] || "";
+    const params = new URLSearchParams(query);
+    const id = params.get("notificationId");
+    const threadId = params.get("threadId");
+    const kind = params.get("kind");
+    const eventVersion = Number(params.get("eventVersion"));
+    const eventKind = params.get("eventKind");
+    const uuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (
+      !id ||
+      !threadId ||
+      !uuid.test(id) ||
+      !uuid.test(threadId) ||
+      typeof kind !== "string" ||
+      !/^[a-z][a-z0-9_-]{0,47}$/i.test(kind) ||
+      !eventKind ||
+      !Number.isSafeInteger(eventVersion) ||
+      eventVersion < 1
+    ) {
+      return null;
+    }
+    const replyId = params.get("replyId");
+    if (replyId && !uuid.test(replyId)) return null;
+    return {
+      id,
+      threadId,
+      kind,
+      eventKind,
+      eventVersion,
+      replyId: replyId || null,
+      isUnread: params.get("unread") === "true",
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleNotificationOpen = (event) => {
+      const notification = event.detail;
+      const uuid =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (
+        !notification ||
+        !uuid.test(notification.id || "") ||
+        !uuid.test(notification.threadId || "") ||
+        typeof notification.kind !== "string" ||
+        typeof notification.eventKind !== "string" ||
+        !Number.isSafeInteger(notification.eventVersion) ||
+        notification.eventVersion < 1 ||
+        (notification.replyId && !uuid.test(notification.replyId))
+      ) {
+        return;
+      }
+      setPendingNotification(notification);
+    };
+    window.addEventListener("apsyntra:intracom:open", handleNotificationOpen);
+    return () =>
+      window.removeEventListener(
+        "apsyntra:intracom:open",
+        handleNotificationOpen,
+      );
+  }, []);
 
   const active = useCallback(
     () => auth?.isSignedIn === true && auth.userId === signedUser,
@@ -1485,6 +1551,35 @@ export function NativePortal({
       }
     });
   }
+
+  useEffect(() => {
+    if (pendingNotification) {
+      if (loading || recoveryPending || !directory || !active()) return;
+      initialNotificationHandled.current = true;
+      setPendingNotification(null);
+      openNotification(pendingNotification);
+      return;
+    }
+    if (
+      !initialNotification ||
+      initialNotificationHandled.current ||
+      loading ||
+      recoveryPending ||
+      !directory ||
+      !active()
+    ) {
+      return;
+    }
+    initialNotificationHandled.current = true;
+    openNotification(initialNotification);
+  }, [
+    pendingNotification,
+    initialNotification,
+    loading,
+    recoveryPending,
+    directory,
+    active,
+  ]);
 
   function loadMore() {
     if (blockPendingNavigation()) return;

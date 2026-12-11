@@ -1,0 +1,89 @@
+name: CP-CRM Notifications 01A — Signed application host
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "frontend/notification-host.js"
+      - "frontend/notification-sources.js"
+      - "frontend/notification-inbox.js"
+      - "frontend/app.js"
+      - "frontend/intracom-host.js"
+      - "frontend/chatroom-host.js"
+      - "frontend/fm1/components.js"
+      - "frontend/apps/Chatroom/ui/ChatroomApp.ts"
+      - "frontend/apps/Intracom/ui/NativePortal.js"
+      - "frontend/tests/notification-host.test.mjs"
+      - "frontend/tests/notification-sources.test.mjs"
+      - "frontend/tests/notification-navigation.test.mjs"
+      - "index.html"
+      - ".github/workflows/cp-crm-notifications-01a-host.yml"
+  push:
+    branches:
+      - cp-crm-notifications-01a-host-20261210
+    paths:
+      - "frontend/notification-host.js"
+      - "frontend/notification-sources.js"
+      - "frontend/notification-inbox.js"
+      - "frontend/app.js"
+      - "frontend/intracom-host.js"
+      - "frontend/chatroom-host.js"
+      - "frontend/fm1/components.js"
+      - "frontend/apps/Chatroom/ui/ChatroomApp.ts"
+      - "frontend/apps/Intracom/ui/NativePortal.js"
+      - "frontend/tests/notification-host.test.mjs"
+      - "frontend/tests/notification-sources.test.mjs"
+      - "frontend/tests/notification-navigation.test.mjs"
+      - "index.html"
+      - ".github/workflows/cp-crm-notifications-01a-host.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  signed-notification-host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install existing pinned dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Validate JavaScript entrypoints and source adapters
+        run: |
+          node --check frontend/app.js
+          node --check frontend/notification-host.js
+          node --check frontend/notification-sources.js
+          node --check frontend/notification-inbox.js
+          node --check frontend/fm1/components.js
+          node --check frontend/apps/Intracom/ui/NativePortal.js
+      - name: Rebuild deterministic stylesheet from its source manifest
+        run: node scripts/build-priority5-styles.mjs
+      - name: Build existing IntraCom and Chatroom React hosts
+        run: |
+          npm run build:intracom-react
+          npm run build:chatroom-react
+      - name: Upload rebuilt IntraCom and Chatroom runtime bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: cp-crm-notifications-react-hosts
+          path: |
+            frontend/apsyntra-styles.bundle.css
+            frontend/apps/Intracom/ui/generated/intracom-react-host.js
+            frontend/apps/Intracom/ui/generated/intracom-react-host.css
+            frontend/apps/Chatroom/ui/generated/chatroom-react-host.js
+            frontend/apps/Chatroom/ui/generated/chatroom-react-host.css
+          if-no-files-found: error
+          retention-days: 2
+      - name: Test signed notification aggregation, acknowledgements and navigation
+        run: |
+          node --experimental-strip-types --test \
+            frontend/tests/notification-host.test.mjs \
+            frontend/tests/notification-sources.test.mjs \
+            frontend/tests/notification-inbox.test.mjs \
+            frontend/tests/notification-navigation.test.mjs

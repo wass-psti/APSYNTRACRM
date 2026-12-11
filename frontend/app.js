@@ -8,8 +8,8 @@ import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} f
 import {PROJECT_LEADS_ENABLED} from './apps/ProjectLeads/registration.js';
 import {createProjectLeadsRepository} from './apps/ProjectLeads/native-repository.js';
 import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS_HOST_MARKUP} from './project-leads-host.js';
-import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a2-20261210-notifications';
-import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing';
+import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210';
+import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210';
 import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-db-cpu-18a1-20261208';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP} from './intracom-route.js';
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
@@ -270,7 +270,8 @@ import {timeTrackerGpsWindow,summarizeGps} from './time-tracker-gps.js';
 import {TT_BOARD_GPS_PROJECTION_ENABLED,loadTimeTrackerBoardGps,renderTimeTrackerBoardGps} from './time-tracker-board-projection.js';
 import {renderTimeTrackerMainGroup} from './time-tracker-main-group.js';
 import {findTimeTrackerAttendanceBoard,TIMETRACKER_APPLICATION_ROUTE} from './time-tracker-application.js';
-import {projectTimeTrackerNotifications,renderTimeTrackerNotifications,timeTrackerNotificationBadge} from './time-tracker-notifications.js';
+import {projectTimeTrackerNotifications} from './time-tracker-notifications.js';
+import {startNotificationHost} from './notification-host.js?v=cp-crm-notifications-01a-host-20261210';
 import {canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {FUELTRANS_APPLICATION_ROUTE,FUELTRANS_BOARD_ID,fuelTransApplicationHref,parseFuelTransApplicationRoute} from './fueltrans-application-route.js';
 import {openTimeTrackerAddDepartmentModal} from './apps/TimeTracker/time-tracker-add-department-modal.js';
@@ -1223,6 +1224,7 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
  // Clear detached protected item values on every signed-out transition.
  hideModal();
  if(mode==='login'&&!emailValue)emailValue=mobileAccountEmail;
+ resetNotificationScope();
  disposeOrderIntakeRegistryReact();
  syncInventory();
  ttClockSyncScope='';ttClockLastCheckAt=0;
@@ -3314,57 +3316,43 @@ function preserveTimeTrackerLogExpansion(){
  // validating both standard employee and signed OJT session IDs.
  state.ttLogExpandedIds=retainTimeTrackerLogDetailIds(state.ttAttendance,state.ttLogExpandedIds);
 }
-// CP-TT-OT-INTERNS-NOTIFY-01: header bell. Pending OT (HR / System Admin) and
-// pending leave (HR) from the signed timetracker_notifications RPC.
+// CP-CRM-NOTIFICATIONS-01A: TimeTracker approvals remain action-required items.
+// The shared inbox reads them through the existing signed TimeTracker notification API.
 let ttNotifyScope='',ttNotifyBoardId=null,ttNotifyModel=null,ttNotifyBusy=false,
- ttNotifyDisabled=false,ttNotifyApplyQueued=false,pendingTimeTrackerView=null;
-function applyTimeTrackerNotifications(){
- ttNotifyApplyQueued=false;
- const signed=auth.isSignedIn&&ttNotifyScope===auth.userId+'|'+(state.context?.workspace_id||'');
- const model=signed?ttNotifyModel:null;
- const badge=timeTrackerNotificationBadge(model);
- for(const button of document.querySelectorAll('[data-aps-monday-notifications]')){
-  let el=button.querySelector('.tt-notify-badge');
-  if(!badge)el?.remove();
-  else{
-   if(!el){el=document.createElement('span');el.className='tt-notify-badge';el.setAttribute('aria-hidden','true');button.append(el);}
-   if(el.textContent!==badge)el.textContent=badge;
-  }
-  const label=badge?'Notifications, '+model.total+' pending':'Notifications';
-  if(button.getAttribute('aria-label')!==label){button.setAttribute('aria-label',label);button.title=label;}
- }
- const body=document.querySelector('#aps-monday-notifications .aps-monday-notification-body');
- if(body&&model){
-  const html=renderTimeTrackerNotifications(model);
-  if(body.dataset.ttNotifyHtml!==html){body.innerHTML=html;body.dataset.ttNotifyHtml=html;}
-  document.querySelector('#aps-monday-notifications .aps-monday-notification-tabs')?.setAttribute('hidden','');
- }
-}
-function queueTimeTrackerNotificationsApply(){
- if(ttNotifyApplyQueued)return;
- ttNotifyApplyQueued=true;setTimeout(applyTimeTrackerNotifications,0);
-}
+ ttNotifyDisabled=false,ttNotifyPromise=null,pendingTimeTrackerView=null,notificationScope='';
 async function refreshTimeTrackerNotifications(){
- if(ttNotifyBusy||!auth.isSignedIn||!state.context?.workspace_id||state.context.user_id!==auth.userId)return;
+ if(!auth.isSignedIn||!state.context?.workspace_id||state.context.user_id!==auth.userId)return null;
+ if(ttNotifyBusy)return ttNotifyPromise;
  const identity=auth.userId,ws=state.context.workspace_id,scope=identity+'|'+ws;
- if(ttNotifyScope!==scope){ttNotifyScope=scope;ttNotifyBoardId=null;ttNotifyModel=null;ttNotifyDisabled=false;}
- if(ttNotifyDisabled)return;
+ if(ttNotifyScope!==scope){
+  ttNotifyScope=scope;ttNotifyBoardId=null;ttNotifyModel=null;ttNotifyDisabled=false;
+ }
+ if(ttNotifyDisabled)return null;
  ttNotifyBusy=true;
- try{
-  if(!ttNotifyBoardId){
-   const ctx=await db.nativeApplicationBoardContext('time-tracker');
-   if(!ctx?.board?.id||ctx.workspaceId!==ws){ttNotifyDisabled=true;return;}
-   ttNotifyBoardId=ctx.board.id;
+ const task=(async()=>{
+  try{
+   if(!ttNotifyBoardId){
+    const ctx=await db.nativeApplicationBoardContext('time-tracker');
+    if(!ctx?.board?.id||ctx.workspaceId!==ws){ttNotifyDisabled=true;return null;}
+    ttNotifyBoardId=ctx.board.id;
+   }
+   const response=await db.rpc('timetracker_notifications',{p_board_id:ttNotifyBoardId});
+   if(auth.userId!==identity||state.context?.user_id!==identity||state.context?.workspace_id!==ws)return null;
+   ttNotifyModel=projectTimeTrackerNotifications(response,{userId:identity,workspaceId:ws,boardId:ttNotifyBoardId});
+   return ttNotifyModel;
+  }catch(error){
+   // Preserve the existing optional TimeTracker behavior; other inbox sources continue.
+   if(/PGRST202|Could not find the function|42501|permission|access/i.test(String(error?.message||error)))ttNotifyDisabled=true;
+   return null;
+  }finally{
+   ttNotifyBusy=false;
+   ttNotifyPromise=null;
   }
-  const response=await db.rpc('timetracker_notifications',{p_board_id:ttNotifyBoardId});
-  if(auth.userId!==identity||state.context?.workspace_id!==ws)return;
-  ttNotifyModel=projectTimeTrackerNotifications(response,{userId:identity,workspaceId:ws,boardId:ttNotifyBoardId});
- }catch(error){
-  // Not deployed yet, or no TimeTracker access: keep the bell quiet.
-  if(/PGRST202|Could not find the function|42501|permission|access/i.test(String(error?.message||error)))ttNotifyDisabled=true;
- }finally{ttNotifyBusy=false;queueTimeTrackerNotificationsApply();}
+ })();
+ ttNotifyPromise=task;
+ return task;
 }
-/** Open the OT or Leave Manager page from a notification. */
+/** Open the OT or Leave Manager page from an action-required notification. */
 function openTimeTrackerView(view){
  if(!['ot','leave'].includes(view))return;
  if(state.view==='board'&&state.tab==='attendance'&&state.ttAttendance?.status==='VERIFIED_READ'){
@@ -3374,16 +3362,60 @@ function openTimeTrackerView(view){
  pendingTimeTrackerView=view;
  location.hash='#/time-tracker/'+view;
 }
-setInterval(()=>{if(document.visibilityState!=='hidden')void refreshTimeTrackerNotifications();},60000);
+function openUnifiedNotification(item){
+ if(item?.source==='timetracker'){
+  openTimeTrackerView(item.metadata?.view);
+  return;
+ }
+ if(item?.source==='chatroom'&&typeof item.metadata?.conversationId==='string'){
+  window.dispatchEvent(new CustomEvent('apsyntra:chatroom:open',{detail:{conversationId:item.metadata.conversationId}}));
+ }
+ if(item?.source==='intracom'&&typeof item.sourceId==='string'&&typeof item.metadata?.threadId==='string'){
+  window.dispatchEvent(new CustomEvent('apsyntra:intracom:open',{detail:{
+   id:item.sourceId,threadId:item.metadata.threadId,kind:item.kind,
+   eventKind:item.metadata.eventKind,eventVersion:item.metadata.eventVersion,
+   replyId:item.metadata.replyId||null,isUnread:item.isUnread===true
+  }}));
+ }
+ if(typeof item?.href==='string'&&item.href.startsWith('#/')){
+  if(location.hash===item.href)void onRoute().catch(error=>notice(error));
+  else location.hash=item.href;
+ }
+}
+const notificationHost=startNotificationHost({
+ auth,
+ api:db,
+ getContext:()=>state.workspaceTransitionPending?null:state.context,
+ getTimeTrackerModel:refreshTimeTrackerNotifications,
+ onOpen:openUnifiedNotification,
+});
+function resetNotificationScope(){
+ notificationScope='';
+ ttNotifyScope='';ttNotifyBoardId=null;ttNotifyModel=null;ttNotifyDisabled=false;
+ window.dispatchEvent(new CustomEvent('apsyntra:notifications:reset'));
+}
+function refreshNotificationScope(){
+ const context=state.context;
+ const nextScope=auth.isSignedIn&&context?.user_id===auth.userId&&
+  !state.workspaceTransitionPending&&context?.workspace_id
+  ? auth.userId+'|'+context.workspace_id : '';
+ if(nextScope===notificationScope)return;
+ notificationScope=nextScope;
+ if(nextScope)window.dispatchEvent(new CustomEvent('apsyntra:notifications:refresh'));
+ else resetNotificationScope();
+}
+setInterval(()=>{
+ const drawer=document.getElementById('aps-monday-notifications');
+ if(document.visibilityState!=='hidden'&&drawer&&!drawer.hidden)
+  window.dispatchEvent(new CustomEvent('apsyntra:notifications:refresh'));
+},60000);
 document.addEventListener('click',event=>{
  const item=event.target.closest?.('[data-tt-notification-view]');
  if(item){
   event.preventDefault();
   document.querySelector('#aps-monday-notifications [data-aps-monday-close]')?.click();
   openTimeTrackerView(item.dataset.ttNotificationView);
-  return;
  }
- if(event.target.closest?.('[data-aps-monday-notifications]'))void refreshTimeTrackerNotifications();
 },true);
 function mountOrderIntakePresentation(candidate,scope,snapshot,route){
  const container=root.querySelector('[data-oi-react-host]');
@@ -3403,10 +3435,8 @@ function mountOrderIntakePresentation(candidate,scope,snapshot,route){
  }).finally(()=>{for(const event of events)container.removeEventListener(event,retainNative,true);});
 }
 function render(){
+ refreshNotificationScope();
  if(!PROJECT_LEADS_ENABLED||!auth.isSignedIn||state.view!==PROJECT_LEADS_SECTION||state.workspaceTransitionPending||state.context?.user_id!==auth.userId||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID)syncProjectLeads();
- queueTimeTrackerNotificationsApply();
- if(auth.isSignedIn&&state.context?.workspace_id&&ttNotifyScope!==auth.userId+'|'+state.context.workspace_id)
-  void refreshTimeTrackerNotifications();
  if(!auth.isSignedIn&&ojtIdentityGate.key)ojtIdentityGate.reset({forget:true});
  if(isSharedOjtActor()&&!initialAccountRoleReadPending&&!currentAppOjtIdentity()){
   renderAppOjtGate();return;
@@ -7652,10 +7682,12 @@ async function onRoute(){
  syncFuelTrans({container:null});
  if(!state.context||!auth.isSignedIn){syncToolTraceability();syncEmployeeEvaluation();}
  if(!state.context||!auth.isSignedIn){syncProjectLeads();syncDda();syncIntracom();syncInventory();syncChatroom();}
+ if(!state.context)resetNotificationScope();
  if(!state.context)return;
  if(initialAccountRoleReadPending)return;
  if(isSharedOjtActor()&&!await prepareAppOjtGate())return;
  if(state.workspaceTransitionPending){
+  resetNotificationScope();
   syncProjectLeads();syncInventory();syncIntracom();syncChatroom();
   syncDda();
   syncToolTraceability();
@@ -7667,6 +7699,7 @@ async function onRoute(){
   render();
   return;
  }
+ refreshNotificationScope();
  sidebarMobileOpen=false;
  const hash=location.hash||routeHome;
  const routePath=hash.split('?')[0];
@@ -7744,7 +7777,8 @@ async function onRoute(){
   }
   if(!finishApplicationRouteRead(routeRead))return;
  }
- if(parts[0]==='fm1'&&parts[1]==='ticket'&&parts[2]){
+ const notificationTicketRoute=new URLSearchParams(hash.split('?')[1]||'').get('source')==='notification';
+ if(parts[0]==='fm1'&&parts[1]==='ticket'&&parts[2]&&!notificationTicketRoute){
   let recordId='';try{recordId=decodeURIComponent(parts[2]);}catch{}
   if(recordId&&recordId.length<=180)pendingNativeSearchSelection={applicationId:'fm1',recordId,boardId:null,
    userId:auth.userId,workspaceId:state.context?.workspace_id};
@@ -7756,7 +7790,7 @@ async function onRoute(){
   state.boardManage=false;state.edit=false;state.error='';render();return;
  }
  if(parts[0]===CHATROOM_SECTION){
-  if(hash!==CHATROOM_ROUTE)history.replaceState(null,'',location.pathname+location.search+CHATROOM_ROUTE);
+  if(routePath!==CHATROOM_ROUTE)history.replaceState(null,'',location.pathname+location.search+CHATROOM_ROUTE);
   if(state.view!==CHATROOM_SECTION){routeSerial++;stopTimeTrackerClock();}
   state.view=CHATROOM_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
   state.boardManage=false;state.edit=false;state.error='';
@@ -7770,7 +7804,7 @@ async function onRoute(){
   state.boardManage=false;state.edit=false;state.error='';render();return;
  }
  if(parts[0]===INTRACOM_SECTION){
-  if(hash!==INTRACOM_ROUTE)history.replaceState(null,'',location.pathname+location.search+INTRACOM_ROUTE);
+  if(routePath!==INTRACOM_ROUTE)history.replaceState(null,'',location.pathname+location.search+INTRACOM_ROUTE);
   if(state.view!==INTRACOM_SECTION){routeSerial++;stopTimeTrackerClock();}
   state.view=INTRACOM_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
   state.boardManage=false;state.edit=false;state.error='';
