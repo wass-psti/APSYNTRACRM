@@ -148,12 +148,17 @@ test('notification read and unread reuse the existing signed submit command with
   }),/notification ID/);
 });
 
-test('notification inbox remains empty rather than breaking the portal before the 06A.2 migration is active',async()=>{
-  const f=fixture(()=>envelope('intracom-list-v1',{items:[],nextCursor:null}));
-  const result=await f.repository.loadNotifications();
+test('notification inbox accepts a complete empty projection and rejects a missing notifications payload',async()=>{
+  const empty=fixture(()=>envelope('intracom-list-v1',{
+    items:[],nextCursor:null,notifications:[],unreadCount:0,totalCount:0,hasMore:false
+  }));
+  const result=await empty.repository.loadNotifications();
   assert.deepEqual(result.notifications,[]);
   assert.equal(result.unreadCount,0);
   assert.equal(result.totalCount,0);
+
+  const incomplete=fixture(()=>envelope('intracom-list-v1',{items:[],nextCursor:null}));
+  await assert.rejects(incomplete.repository.loadNotifications(),/notification inbox response/i);
 });
 
 
