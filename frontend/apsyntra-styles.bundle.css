@@ -18214,6 +18214,57 @@ body:has(#app .frt-reference-detail)>.modal-backdrop{z-index:1301}
 /* Keep the registry table minimum width inside its own horizontal scroll area. */
 #app .frt-ref{grid-template-columns:minmax(0,1fr)}
 
+/* CP-FRT-UI-03A — financial details and collaboration remain separate, scrollable regions. */
+#app .frt-reference-detail[data-frt-detail-root] {
+ width:min(1160px,calc(100vw - 48px));height:min(850px,calc(100dvh - 48px));
+}
+#app .frt-reference-detail>.frt-reference-detail-head {
+ padding:18px 24px 14px;background:var(--crm-native-elevated,#fff);
+}
+.frt-reference-detail-title h2 {font-size:22px}
+.frt-reference-detail-subtitle {font-size:15px;font-weight:600;margin:8px 0 4px;line-height:1.4}
+.frt-detail-context {font-size:12px;color:var(--crm-native-muted,#526174);overflow-wrap:anywhere;margin:4px 0 0}
+#app .frt-reference-detail>.frt-reference-detail-body {padding:16px 24px;gap:14px}
+.frt-detail-overview {display:grid;gap:10px;min-width:0}
+.frt-detail-overview h3 {font-size:14px;margin:0;font-weight:650}
+#app .frt-detail-overview .frt-reference-lifecycle {width:100%;box-shadow:none;padding:12px}
+#app .frt-detail-overview .frt-reference-lifecycle ol {margin:0;padding:0;list-style:none}
+.frt-detail-overview .frt-reference-categories {margin:0}
+.frt-detail-navigation {display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.frt-detail-navigation button {min-height:38px;max-width:100%;white-space:normal;border:1px solid var(--crm-native-border,#dce3eb);background:var(--crm-native-elevated,#fff);color:var(--crm-native-text,#172033)}
+.frt-detail-navigation button:hover {background:var(--crm-native-hover,#f3f4f6)}
+.frt-detail-grid {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;align-items:start;min-width:0}
+.frt-detail-column {display:flex;flex-direction:column;gap:14px;min-width:0}
+.frt-detail-column>[data-frt-detail-section] {display:flex;flex-direction:column;gap:12px;min-width:0}
+.frt-detail-grid .frt-reference-card {border-radius:10px;box-shadow:none;min-width:0}
+.frt-detail-grid .frt-reference-card-head {padding:14px 16px;gap:10px}
+.frt-detail-grid .frt-reference-card-icon {width:36px;height:36px;border-radius:8px;background:var(--crm-native-surface,#edf2f8);color:var(--ref-accent,#315f9f)}
+.frt-detail-grid .frt-reference-card-icon .frt-reference-icon {width:20px;height:20px}
+.frt-detail-grid .frt-reference-card-head h3 {font-size:15px}
+.frt-detail-grid .frt-reference-card-body,.frt-detail-grid :is(.frt-reference-activity,.frt-reference-comments) {padding:16px}
+.frt-detail-grid .frt-reference-field {padding:12px;border:1px solid var(--crm-native-border,#dce3eb);background:var(--crm-native-surface,#f5f6f8);color:inherit}
+.frt-detail-grid .frt-reference-field>span {color:var(--crm-native-muted,#526174);text-transform:none;font-size:12px}
+.frt-detail-grid .frt-reference-field strong {align-items:flex-start;min-width:0;overflow-wrap:anywhere}
+.frt-detail-grid .frt-reference-field strong svg {flex:none}
+.frt-detail-grid .frt-reference-transfer {border-top:1px solid var(--crm-native-border,#dce3eb)}
+.frt-detail-grid .frt-reference-transfer .frt-reference-card-head {background:transparent}
+.frt-detail-grid .frt-reference-workflow .table-scroll {max-width:100%;overflow-x:auto}
+.frt-detail-grid .frt-request-detail-actions {margin:0;align-items:stretch}
+.frt-detail-grid .frt-request-detail-actions button {flex:1 1 140px}
+#app .frt-reference-detail .frt-reference-detail-footer {padding:12px 24px}
+@media(max-width:1000px) {
+ .frt-detail-grid {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:640px) {
+ #app .frt-reference-detail[data-frt-detail-root] {width:100vw;height:100dvh}
+ #app .frt-reference-detail>.frt-reference-detail-head,#app .frt-reference-detail>.frt-reference-detail-body {padding:12px 14px}
+ .frt-reference-detail-title h2 {font-size:19px}
+ .frt-reference-detail-subtitle {font-size:13px}
+ .frt-detail-navigation button {flex:1 1 130px}
+ .frt-detail-grid .frt-reference-card-head,.frt-detail-grid .frt-reference-card-body,.frt-detail-grid :is(.frt-reference-activity,.frt-reference-comments) {padding:12px}
+ #app .frt-reference-detail .frt-reference-detail-footer {padding:10px 14px}
+}
+
 /* frontend/frt-collaboration.css */
 /* Fund Release Tracker discussion, activity and notification panels. */
 .frt-collab-panel{width:min(920px,calc(100vw - 28px));max-width:920px;max-height:min(86vh,900px);overflow:auto}

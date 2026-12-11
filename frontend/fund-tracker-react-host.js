@@ -36,6 +36,7 @@ export function createFundTrackerRegistryHost({loadHost=loadFundTrackerHost}={})
  function dispose(){
   const previous=active;active=null;
   if(!previous)return;
+  try{previous.detailNavigation?.dispose();}catch(error){console.error('[FundTracker] detail navigation disposal failed',error);}
   try{previous.mounted.dispose();}catch(error){console.error('[FundTracker] disposal failed',error);}
   previous.container.removeAttribute('data-frt-react-root');
  }
@@ -51,6 +52,15 @@ export function createFundTrackerRegistryHost({loadHost=loadFundTrackerHost}={})
    if(!container.querySelector('[data-frt-react-table]'))throw Error('Fund Tracker register did not render');
    active={container,mounted,result,model,userId,workspaceId};
    container.setAttribute('data-frt-react-root','true');
+   const navigation=container.closest?.('.frt-ref')?.querySelector('[data-frt-detail-navigation]');
+   if(navigation&&typeof loaded.mountFundTrackerDetailNavigation==='function'){
+    let detailNavigation;
+    try{
+     detailNavigation=loaded.mountFundTrackerDetailNavigation(navigation);
+     if(!navigation.querySelector('[data-frt-detail-react]'))throw Error('Detail navigation unavailable');
+     active.detailNavigation=detailNavigation;navigation.hidden=false;
+    }catch{detailNavigation?.dispose();navigation.replaceChildren();navigation.hidden=true;}
+   }
    return true;
   }catch(error){
    try{mounted?.dispose?.();}catch(cleanupError){console.error('[FundTracker] cleanup failed',cleanupError);}

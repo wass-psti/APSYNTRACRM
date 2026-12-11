@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {renderFRTFinanceReadOnly} from '../frt-finance-ui.js';
+
+test('professional detail layout retains signed actions, native form and unavailable-state semantics',()=>{
+ const id='33333333-3333-4333-8333-333333333333';
+ const request={requestId:id,title:'<Synthetic>',voucher:'DV-1',status:'IN_PROGRESS',dateNeeded:'2026-12-11'};
+ const result={status:'PASS',role:'GENERAL_MANAGER',companyCode:'WASS',companies:[{code:'WASS',name:'Example'}],requests:[request],summary:{total_requests:1,pending:0,in_progress:1,completed:0}};
+ const html=renderFRTFinanceReadOnly({result,selectedRequestId:id,detailResult:{status:'PASS',detail:{...request,workflow:[]},presentation:{requestor:'Example',fundSource:'Operating Fund',categories:['Office']}}});
+ for(const section of ['information','transfer','activity','discussion'])assert.match(html,new RegExp('data-frt-detail-section="'+section+'"'));
+ for(const marker of ['data-frt-detail-comment','data-frt-gm-card','data-frt-detail-audit','data-frt-detail-comments','data-action="frt-finance-detail-close"'])assert.ok(html.includes(marker),marker);
+ assert.match(html,/data-frt-detail-navigation hidden/);
+ assert.match(html,/GM verification is not proof of bank transfer/);
+ assert.doesNotMatch(html,/<Synthetic>/);
+ const blocked=renderFRTFinanceReadOnly({result,selectedRequestId:id,detailResult:{status:'BLOCKED',reason:'SIGNED_SESSION_EXPIRED'}});
+ assert.doesNotMatch(blocked,/data-frt-detail-navigation|data-frt-detail-section/);
+});
+test('React detail navigation uses shared visual controls without owning financial operations',()=>{
+ const source=readFileSync(new URL('../apps/FundTracker/ui/components/FundTrackerDetailNavigation.tsx',import.meta.url),'utf8');
+ assert.match(source,/AppIcon/);assert.match(source,/Button/);
+ assert.doesNotMatch(source,/\brpc\(|data-action=|<form/);
+});

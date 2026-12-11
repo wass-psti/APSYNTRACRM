@@ -368,8 +368,10 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
  const id=escape(selectedRequestId);
  const status=d.status==='IN_PROGRESS'?'Working on it':friendlyStatus(d.status);
  const header='<span class="frt-reference-status is-'+statusTone(d.status)+'">'+escape(status)+'</span>'+
-  '<p class="frt-reference-detail-subtitle">'+escape(d.title)+'</p>'+renderFRTWorkflowTimeline(d)+
-  (metadata?.categories?.length?'<div class="frt-reference-categories">'+metadata.categories.map(category=>'<span>'+escape(category)+'</span>').join('')+'</div>':'');
+  '<p class="frt-reference-detail-subtitle">'+escape(d.title)+'</p>'+
+  '<p class="frt-detail-context">'+escape(result.companyCode)+' · '+escape(d.voucher||'—')+'</p>';
+ const overview='<div class="frt-detail-overview"><h3>Request progress</h3>'+renderFRTWorkflowTimeline(d)+
+  (metadata?.categories?.length?'<div class="frt-reference-categories">'+metadata.categories.map(category=>'<span>'+escape(category)+'</span>').join('')+'</div>':'')+'</div>';
  const field=(label,value,icon,tone='')=>'<div class="frt-reference-field '+tone+'"><span>'+escape(label)+'</span><strong>'+
   frtReferenceIcon(icon)+escape(value||'—')+'</strong></div>';
  const correction=editRoles.has(result.role)?'<div class="frt-reference-controls">'+
@@ -423,9 +425,13 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
   (d.financeApproved&&!d.closed&&d.liquidationStatus!=='APPROVED'&&d.status!=='REJECTED'?
    frtDetailButton('Liquidation','frt-liquidation-open',selectedRequestId,'receipt'):'')+'</div>';
  return frtDetailShell({header,body:
-  frtDetailCard('Fund Request Information','Complete request details and metadata','file-text',info)+
-  frtDetailCard('GM Fund Transfer','Confirm fund release and transfer details','send',transfer,'frt-reference-transfer')+
-  actions+timeline+discussion+frtDetailCard('Add Comment','Discuss this fund request with your team','message-square',composer)+controls,
+  overview+'<div data-frt-detail-navigation hidden></div><div class="frt-detail-grid">'+
+  '<div class="frt-detail-column"><div data-frt-detail-section="information">'+
+  frtDetailCard('Fund Request Information','Complete request details and metadata','file-text',info)+'</div>'+
+  '<div data-frt-detail-section="transfer">'+frtDetailCard('GM Fund Transfer','Confirm fund release and transfer details','send',transfer,'frt-reference-transfer')+
+  actions+controls+'</div></div><div class="frt-detail-column">'+
+  '<div data-frt-detail-section="activity">'+timeline+'</div>'+
+  '<div data-frt-detail-section="discussion">'+discussion+frtDetailCard('Add Comment','Discuss this fund request with your team','message-square',composer)+'</div></div></div>',
   footer:frtDetailButton('Export Audit Trail','frt-detail-audit-export',selectedRequestId,'file-text',
    audit?.events?.length?' title="Export the displayed request audit events"':' disabled')});
 }
