@@ -3,6 +3,14 @@
  */
 import {validUuid} from '../data.js';
 export const BOARD_CACHE_CHANNEL='apsyntra.crm.board-invalidation.v1';
+/**
+ * Cross-tab cache hints invalidate board snapshots, not signed workspace context.
+ * The message is scoped to the current user/workspace and is not a session transition.
+ */
+export function invalidateBoardCacheFromHint(api,{boardId=null,revision=null}={}){
+ if(typeof api?.invalidateBoardCache!=='function')return false;
+ return api.invalidateBoardCache(boardId,{revision,invalidateContext:false});
+}
 export class BoardCacheChannel {
  constructor({auth,onInvalidate=()=>{},Channel=globalThis.BroadcastChannel,
    sender=globalThis.crypto?.randomUUID?.()||'local-tab',clock=()=>Date.now()}={}){
