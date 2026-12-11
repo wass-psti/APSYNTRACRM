@@ -41,7 +41,7 @@ test('archive retrieval reads only the selected signed company and projects boun
 test('archive workspace exposes searchable retained metadata and only renders restore for the existing eligible action',()=>{
  const row={requestId:request,title:'<Office supplies>',voucher:'DV-WASS-001',status:'DONE',liquidationStatus:'NOT_SUBMITTED',dateNeeded:'2026-11-20',archivedAt:now()};
  const html=renderFRTArchive({requests:[row],companyCode:'WASS',canRestore:true});
- assert.match(html,/frt-archive-workspace/);assert.match(html,/data-frt-archive-search/);assert.match(html,/data-frt-archive-status/);assert.match(html,/data-search=/);
+ assert.match(html,/frt-archive-workspace/);assert.match(html,/id="frt-archive-search"/);assert.match(html,/id="frt-archive-status"/);assert.match(html,/data-frt-archive-search/);assert.match(html,/data-frt-archive-status/);assert.match(html,/data-search=/);
  assert.match(html,/data-action="frt-archive-restore"/);assert.match(html,/&lt;Office supplies&gt;/);assert.doesNotMatch(html,/<Office supplies>/);
  const readOnly=renderFRTArchive({requests:[row],companyCode:'WASS',canRestore:false});assert.match(readOnly,/View only/);assert.doesNotMatch(readOnly,/data-action="frt-archive-restore"/);
 });
