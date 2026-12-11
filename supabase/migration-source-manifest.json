@@ -3374,6 +3374,13 @@
       "file": "20261211111644_cp_tt_lrm_hr_only_filing_on_behalf.sql",
       "bytes": 5211,
       "sha256": "5029e1a114bca8ed5dd77a7854d14ae12aff5caf2527294fce6661fdfcc5881b"
+    },
+    {
+      "version": "20261211112609",
+      "name": "cp_tt_lrm_admin_read_visibility",
+      "file": "20261211112609_cp_tt_lrm_admin_read_visibility.sql",
+      "bytes": 3336,
+      "sha256": "de256350d18f2e07f12586b32b02d0a9971cd2c3dd9491aa142479092482492a"
     }
   ],
   "applied_only": [
