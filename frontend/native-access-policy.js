@@ -3,6 +3,7 @@
  * New grants use each application's ordinary non-administrative role.
  */
 import { PROJECT_LEADS_APPLICATION } from './apps/ProjectLeads/registration.js';
+import { applicationsForWorkspace } from './workspace-application-ownership.js';
 export function nativeAccessModuleOptions(legacy, snapshot) {
  return snapshot?.projectLeadsAccessAvailable===true
   ? [...legacy, ['project-leads',PROJECT_LEADS_APPLICATION.name]] : legacy;
@@ -55,4 +56,33 @@ export function nativeAccessRole(moduleId,record,options,snapshot){
   fueltransClientAccessAllowed(snapshot,record,false)&&isFueltransClientRole(role)))
   throw Error('Existing application role is not supported; review it within the application.');
  return role;
+}
+
+/** Coverage metadata only. Never infer a user's access from registration. */
+export function nativeAccessServiceAvailable(moduleId,snapshot) {
+ if(!snapshot)return false;
+ if(moduleId==='project-leads')return snapshot.projectLeadsAccessAvailable===true;
+ if(moduleId==='fueltrans')return snapshot.fueltransWorkspaceAvailable===true;
+ if(moduleId==='tool-traceability')return snapshot.toolTraceabilityWorkspaceAvailable===true;
+ if(moduleId==='fund-released-tracker')return snapshot.frtWorkspaceAvailable===true;
+ if(moduleId==='charter-navigator')return snapshot.charterWorkspaceAvailable===true;
+ if(moduleId==='material-request-hub')return snapshot.workspaceScopedMrhAvailable===true;
+ return hasSeparatedNativeAccess(moduleId);
+}
+
+export function nativeAccessSelectableModuleIds(legacy,snapshot) {
+ return nativeAccessModuleOptions(legacy,snapshot)
+  .map(([id])=>id).filter(id=>nativeAccessServiceAvailable(id,snapshot));
+}
+
+export function nativeAccessCatalog(legacy,snapshot) {
+ const modules=new Set(nativeAccessModuleOptions(legacy,snapshot).map(([id])=>id));
+ return applicationsForWorkspace(snapshot?.workspaceId)
+  .filter(application=>application.id!=='toolbox')
+  .map(application=>{
+   const moduleId=application.id==='project-leads'?'project-leads':nativeRoleModuleForApplication(application);
+   const integrated=modules.has(moduleId);
+   return {id:application.id,name:application.label,moduleId,integrated,
+    selectable:integrated&&nativeAccessServiceAvailable(moduleId,snapshot)};
+  });
 }
