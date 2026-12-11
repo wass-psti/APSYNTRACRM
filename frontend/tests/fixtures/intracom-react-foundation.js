@@ -60,6 +60,67 @@ const nativeProps = {
           officeAvailable: false,
         };
       }
+      if (name === "intracom_toolbox_briefing_v1") {
+        const live = args?.p_live === true;
+        return {
+          contract: "intracom-toolbox-briefing-v1",
+          workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
+          audience: args?.p_audience || "group",
+          mode: live ? "live" : "snapshot",
+          briefingDate: "2026-12-11",
+          asOf: "2026-12-11T00:00:00.000Z",
+          previousBriefingAt: "2026-12-10T23:00:00.000Z",
+          liveAsOf: "2026-12-11T00:05:00.000Z",
+          counts: {
+            Open: 1,
+            "In Progress": 0,
+            "Waiting for Input": 0,
+            Closed: 0,
+          },
+          highPriority: 1,
+          dueOrOverdue: 1,
+          unassigned: 1,
+          waitingForInput: 0,
+          rows: [
+            {
+              id: "00000000-0000-4000-8000-000000000101",
+              reference: "IC-0101",
+              departmentId: "ENG",
+              departmentName: "Engineering",
+              type: "Issue",
+              title: "Fixture morning briefing",
+              status: "Open",
+              priority: "High",
+              ownerId: null,
+              ownerName: null,
+              createdAt: "2026-12-11T00:00:00.000Z",
+              lastActivity: "2026-12-11T00:05:00.000Z",
+              targetDate: "2026-12-11",
+              nextAction: "Confirm today's priorities",
+              waitingOn: null,
+              waitingFor: null,
+              waitingSince: null,
+              waitingDays: null,
+              outcome: null,
+              resolutionSummary: null,
+              closedAt: null,
+              recentlyClosed: false,
+            },
+          ],
+          schedule: {
+            contract: "intracom-toolbox-settings-v1",
+            workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
+            timezone: "Asia/Manila",
+            scheduleTime: "07:00",
+            workdays: [1, 2, 3, 4, 5],
+            enabled: true,
+            canConfigure: false,
+            canReadHr: false,
+          },
+          lastError: null,
+          lastAttemptAt: null,
+        };
+      }
       if (name === "intracom_list_v1") {
         if (args?.p_filter?.notificationInbox === true) {
           return {

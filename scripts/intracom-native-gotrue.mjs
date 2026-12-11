@@ -806,6 +806,7 @@ let receiptEndpointUnavailable = false,
 let preCommitRequestId = null;
 let deniedRetryRequestId = null,
   denyRetry = false;
+let toolboxBriefingRequests = 0;
 // Use Vite's module pipeline so browser imports of React and ReactDOM resolve
 // exactly as they do in the application instead of serving raw ES modules.
 const viteServer = await createViteServer({
@@ -842,12 +843,15 @@ const originServer = createServer(async (req, res) => {
       return;
     }
     const match = url.pathname.match(
-      /^\/fixture-rpc\/(sales|eng|readonly)\/(intracom_(?:directory|list|detail|submit|toolbox(?:_briefing)?|participation|receipt)_v1)$/,
+      /^\/fixture-rpc\/(sales|eng|readonly)\/(intracom_(?:directory|list|detail|submit|toolbox(?:_briefing|_settings_save)?|participation|receipt)_v1)$/,
     );
     if (match && req.method === "POST") {
       let body = "";
       for await (const chunk of req) body += chunk;
       const args = JSON.parse(body);
+      if (match[2] === "intracom_toolbox_briefing_v1") {
+        toolboxBriefingRequests += 1;
+      }
       if (
         match[1] === "sales" &&
         match[2] === "intracom_receipt_v1" &&
@@ -1500,6 +1504,14 @@ try {
   await q
     .getByRole("button", { name: "Open · " + expectedOpenCount })
     .waitFor();
+  await q
+    .getByText(/Live workload counts from the native discussion repository/)
+    .waitFor();
+  assert.ok(
+    toolboxBriefingRequests >= 1,
+    "The browser must request the new briefing RPC before exercising the legacy fallback.",
+  );
+  console.log("INTRACOM_07A1_BRIEFING_RPC_COMPATIBILITY_FALLBACK_PASS");
   await q
     .getByText(
       "Live workload counts from the native discussion repository. Scheduled snapshots are not available.",
