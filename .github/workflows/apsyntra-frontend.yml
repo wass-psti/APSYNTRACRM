@@ -378,7 +378,7 @@ jobs:
           node --check scripts/cp-crm-global-search-02a-browser.mjs
           npm run build:global-search-react
           node --test frontend/tests/global-search-react-host.test.mjs frontend/tests/global-search.test.mjs
-          npx eslint frontend/global-search-react-host.js frontend/apps/CrmShell/ui/GlobalSearchPalette.tsx frontend/apps/CrmShell/ui/mount.js scripts/build-global-search-react-host.mjs frontend/tests/global-search-react-host.test.mjs scripts/cp-crm-global-search-02a-browser.mjs
+          npx eslint frontend/global-search.js frontend/global-search-react-host.js frontend/apps/CrmShell/ui/mount.js scripts/build-global-search-react-host.mjs frontend/tests/global-search-react-host.test.mjs scripts/cp-crm-global-search-02a-browser.mjs
           npx prettier --check frontend/global-search-react-host.js frontend/apps/CrmShell/ui/GlobalSearchPalette.tsx frontend/apps/CrmShell/ui/mount.js frontend/apps/CrmShell/ui/styles.css scripts/build-global-search-react-host.mjs frontend/tests/global-search-react-host.test.mjs frontend/tests/fixtures/global-search-react-host.html scripts/cp-crm-global-search-02a-browser.mjs docs/CP-CRM-UI-STANDARD-02A.md package.json tsconfig.json
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
