@@ -532,9 +532,9 @@ try {
       analyticsCard: Boolean(root.querySelector(".tl-analytics-card")),
       manualSearch: Boolean(root.querySelector(".tl-manual-search-control")),
       manualTopics: root.querySelectorAll(".tl-manual-section").length,
-      manualLayoutColumns: getComputedStyle(root.querySelector(".tl-manual-layout")).gridTemplateColumns.trim().split(/\\s+/).length,
-      manualStepsColumns: getComputedStyle(root.querySelector(".tl-manual-steps")).gridTemplateColumns.trim().split(/\\s+/).length,
-      rowMenuIcon: root.querySelectorAll(".tl-ref-row-action-trigger svg[data-app-icon=\\\"more\\\"]").length,
+      manualLayoutColumns: getComputedStyle(root.querySelector(".tl-manual-layout")).gridTemplateColumns.trim().split(/\s+/).length,
+      manualStepsColumns: getComputedStyle(root.querySelector(".tl-manual-steps")).gridTemplateColumns.trim().split(/\s+/).length,
+      rowMenuIcon: root.querySelectorAll('.tl-ref-row-action-trigger svg[data-app-icon="more"]').length,
       rowMenu: Boolean(root.querySelector(".tl-ref-actions-menu[popover]")),
       dialog: Boolean(root.querySelector('[role="dialog"]'))
     };
