@@ -91,21 +91,52 @@ export function projectFRTVoucherSnapshot(raw,{workspaceId,requestId,companyCode
  };
 }
 
+// Bound the complete signed read, not individual shared transport requests.
+// A cancelled or expired read never exposes a partially verified voucher.
+export async function runFRTVoucherRead(load,{signal,timeoutMs=20000}={}){
+ const controller=new AbortController();
+ const cancel=()=>controller.abort(signal?.reason||fail('Voucher retrieval cancelled.',0,'FRT_VOUCHER_READ_CANCELLED'));
+ if(signal?.aborted)cancel();
+ else signal?.addEventListener('abort',cancel,{once:true});
+ let onAbort;
+ const cancelled=new Promise((_,reject)=>{
+  onAbort=()=>reject(controller.signal.reason);
+  if(controller.signal.aborted)onAbort();
+  else controller.signal.addEventListener('abort',onAbort,{once:true});
+ });
+ const timer=setTimeout(()=>controller.abort(fail(
+  'Voucher retrieval took too long. Retry the signed read.',0,'FRT_VOUCHER_READ_TIMEOUT')),timeoutMs);
+ try{
+  return await Promise.race([cancelled,Promise.resolve().then(()=>{
+   controller.signal.throwIfAborted();
+   return load(controller.signal);
+  })]);
+ }finally{
+  clearTimeout(timer);
+  signal?.removeEventListener('abort',cancel);
+  controller.signal.removeEventListener('abort',onAbort);
+ }
+}
+
 export async function loadFRTVoucher({auth,api,workspaceId,requestId,companyCode,
- expectedRole,expectedVoucher,expectedTitle,allowedRequestIds}={}){
+ expectedRole,expectedVoucher,expectedTitle,allowedRequestIds,signal}={}){
+ signal?.throwIfAborted();
  if(!auth||!api||!uuid.test(workspaceId||'')||!uuid.test(requestId||'')||
   !/^[A-Za-z0-9_-]{1,32}$/.test(companyCode||'')||
   !Array.isArray(allowedRequestIds)||!allowedRequestIds.includes(requestId))
   throw fail('Voucher request is not in the current signed FRT request list.',403,'FRT_VOUCHER_SCOPE_INVALID');
 
  const user=await auth.getVerifiedUser();
+ signal?.throwIfAborted();
  const context=await api.context();
+ signal?.throwIfAborted();
  if(!uuid.test(user?.id||'')||auth.userId!==user.id||
   context?.user_id!==user.id||context?.workspace_id!==workspaceId||
   context?.profile?.status!=='active')
   throw fail('Signed FRT session is unavailable.',403,'FRT_VOUCHER_SESSION_INVALID');
 
  const bootstrap=await api.rpc('frt_bootstrap',{p_workspace_id:workspaceId});
+ signal?.throwIfAborted();
  const membership=bootstrap?.membership;
  if(membership?.user_id!==user.id||membership?.workspace_id!==workspaceId||
   membership?.enabled!==true||membership?.status!=='active'||
@@ -117,6 +148,7 @@ export async function loadFRTVoucher({auth,api,workspaceId,requestId,companyCode
  const raw=await api.rpc('frt_restricted_request_detail',{
   p_workspace_id:workspaceId,p_request_id:requestId
  });
+ signal?.throwIfAborted();
  if(raw?.id!==requestId||raw?.workspace_id!==workspaceId||
   raw?.company_code!==companyCode)
   throw fail('Signed request detail no longer matches the selected request.',409,'FRT_VOUCHER_DETAIL_MISMATCH');
@@ -129,9 +161,11 @@ export async function loadFRTVoucher({auth,api,workspaceId,requestId,companyCode
  if(!voucher)throw fail('Persisted voucher details or expense totals failed validation.',409,'FRT_VOUCHER_SNAPSHOT_INVALID');
  if(voucher.company.logoPath){
   const logoDataUrl=await loadFRTCompanyLogoDataUrl({auth,api,workspaceId,companyCode,logoPath:voucher.company.logoPath});
+  signal?.throwIfAborted();
   voucher={...voucher,company:{...voucher.company,logoDataUrl}};
  }
 
+ signal?.throwIfAborted();
  let bankExecution=null,bankExecutionError='';
  try{
   bankExecution=await loadFRTBankExecution({auth,api,workspaceId,requestId,allowedRequestIds});
@@ -143,7 +177,11 @@ export async function loadFRTVoucher({auth,api,workspaceId,requestId,companyCode
    !text(bankExecution.bankName,120)||!text(bankExecution.transactionReference,180)))
   throw fail('Bank execution snapshot is inconsistent.',409,'FRT_VOUCHER_BANK_SNAPSHOT_INVALID');
 
- const again=await auth.getVerifiedUser(),after=await api.context();
+ signal?.throwIfAborted();
+ const again=await auth.getVerifiedUser();
+ signal?.throwIfAborted();
+ const after=await api.context();
+ signal?.throwIfAborted();
  if(again?.id!==user.id||auth.userId!==user.id||after?.user_id!==user.id||
   after?.workspace_id!==workspaceId||after?.profile?.status!=='active')
   throw fail('FRT session changed while retrieving the voucher.',403,'FRT_VOUCHER_SESSION_CHANGED');

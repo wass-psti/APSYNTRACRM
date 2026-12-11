@@ -22,6 +22,7 @@ for file in \
  supabase/migrations/20261116070000_cp_tl_legacy_numbering_dates_aging.sql \
  supabase/migrations/20261117020000_tradelink_immutable_revision_snapshots.sql \
  supabase/migrations/20261117045417_tradelink_approved_revision_flow.sql \
+ supabase/migrations/20261117060100_tradelink_submitted_workflow_activation.sql \
  sql/tests/cp-tl-create-new-02-user-rpc-grants.sql \
  supabase/migrations/20261119073346_tradelink_user_draft_creation.sql \
  supabase/migrations/20261119073608_tradelink_document_read_policy_consolidation.sql \
@@ -35,6 +36,10 @@ for file in \
  sql/tests/cp-tl-create-new-02-user-six-module-disposable.sql \
  sql/tests/cp-tl-gm-approval-02-policy-disposable.sql; do
  echo "== $file =="
+ # Mirror the existing CP-TL-03B isolated submission prerequisite.
+ if [[ "$file" == "supabase/migrations/20261117060100_tradelink_submitted_workflow_activation.sql" ]]; then
+  docker exec "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c "GRANT EXECUTE ON FUNCTION private.tl03_commit(uuid,uuid,bigint,text,jsonb) TO authenticated; GRANT EXECUTE ON FUNCTION public.tl03_document_commit(uuid,uuid,bigint,text,jsonb) TO authenticated;"
+ fi
  if [[ "$file" == "supabase/migrations/20261125071129_cp_tl_document_creator_identification_01.sql" ]]; then
   echo "== creator migration baseline diagnostics =="
   docker exec "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c "
@@ -86,10 +91,18 @@ done
 echo CP_TL_GM_06A_APPROVAL_FREE_DISPOSABLE_PASS
 
 
-if [[ "${1:-}" == "--repeat-validation" ]]; then
+if [[ "${1:-}" == "--repeat-validation" || -f "$ROOT/sql/candidates/cp-tl-quotation-approval-01b.sql" ]]; then
  docker exec "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c 'CREATE SCHEMA IF NOT EXISTS extensions; CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;'
  for file in supabase/migrations/20261127013157_cp_tl_opt_01_unified_server_document_repository.sql supabase/migrations/20261127024948_cp_tl_opt_01_cursor_validation_fix.sql supabase/migrations/20261210041500_cp_tl_shared_visibility_02.sql sql/candidates/cp-tl-use-time-03a-repeat-validation.sql sql/tests/cp-tl-use-time-03a-disposable.sql sql/tests/cp-tl-use-time-03a-matrix-disposable.sql; do
   echo "== $file =="
   docker exec -i "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d postgres -q -f "/repo/$file"
  done
+fi
+
+if [[ -f "$ROOT/sql/candidates/cp-tl-quotation-approval-01b.sql" ]]; then
+ for file in sql/candidates/cp-tl-quotation-approval-01b.sql sql/tests/cp-tl-quotation-approval-01b-disposable.sql sql/candidates/cp-tl-quotation-approval-01b2.sql sql/tests/cp-tl-quotation-approval-01b2-disposable.sql sql/candidates/cp-tl-quotation-approval-01b3.sql sql/tests/cp-tl-quotation-approval-01b3-disposable.sql sql/candidates/cp-tl-quotation-approval-01c.sql sql/tests/cp-tl-quotation-approval-01c-disposable.sql sql/candidates/cp-tl-quotation-approval-01c2.sql sql/tests/cp-tl-quotation-approval-01c2-disposable.sql sql/candidates/cp-tl-quotation-approval-01d.sql sql/tests/cp-tl-quotation-approval-01d-disposable.sql sql/candidates/cp-tl-quotation-approval-01d2.sql sql/tests/cp-tl-quotation-approval-01d2-disposable.sql; do
+  echo "== $file =="
+  docker exec -i "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d postgres -q -f "/repo/$file"
+ done
+ bash "$ROOT/scripts/cp-tl-quotation-concurrency-disposable.sh" "$NAME"
 fi
