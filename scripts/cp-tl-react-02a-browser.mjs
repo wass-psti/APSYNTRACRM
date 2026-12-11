@@ -450,6 +450,91 @@ try {
       "React-rendered elements must bubble the existing " + eventType + " event.");
   }
 
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const visualReady = await page.evaluate(async () => window.__tlSync({
+    container: document.querySelector("#tradelink-react-host"),
+    html: window.__tlBuildVisualMarkup(),
+    screen: "visual-acceptance",
+    userId: "visual-user",
+    workspaceId: "visual-workspace"
+  }));
+  assert.equal(visualReady, true, "The complete TradeLink visual fixture must mount in React.");
+
+  const visualDesktop = await page.evaluate(() => {
+    const root = document.querySelector(".tl-react-app-root");
+    const tabs = root.querySelectorAll(".tl-reference-portal-links [data-app-icon]");
+    const modules = root.querySelectorAll(".tl-module-short [data-app-icon]");
+    const actions = Array.from(root.querySelectorAll(".tl-visual-action-catalog [data-action]"));
+    const unmappedActions = actions.filter(button => !button.querySelector("[data-app-icon]"));
+    const legacyGlyphs = Array.from(root.querySelectorAll('.tl-reference-portal [aria-hidden="true"]'))
+      .filter(element => /^[▦☷◷▥▤♙♲⠿↑↓＋›✓×⌕↻↗⌄←→]+$/u.test(element.textContent.trim()));
+    const moduleLinks = root.querySelector(".tl-app-nav-links");
+    const form = root.querySelector("form[data-tradelink-draft-form]");
+    const kpis = root.querySelector(".tl-analytics-kpis");
+    const topbar = root.querySelector(".tl-reference-topbar");
+    return {
+      tabIcons: tabs.length,
+      moduleIcons: modules.length,
+      actionCount: actions.length,
+      actionIconCount: actions.length - unmappedActions.length,
+      unmappedActions: unmappedActions.map(button => button.getAttribute("data-action")),
+      legacyGlyphCount: legacyGlyphs.length,
+      moduleColumns: getComputedStyle(moduleLinks).gridTemplateColumns.trim().split(/\s+/).length,
+      editorColumns: getComputedStyle(form).gridTemplateColumns.trim().split(/\s+/).length,
+      analyticsColumns: getComputedStyle(kpis).gridTemplateColumns.trim().split(/\s+/).length,
+      topbarRadius: getComputedStyle(topbar).borderRadius,
+      repositoryTable: Boolean(root.querySelector(".tl-document-repository .tl-records-table")),
+      activityCard: Boolean(root.querySelector(".tl-activity-card")),
+      analyticsCard: Boolean(root.querySelector(".tl-analytics-card")),
+      manualSearch: Boolean(root.querySelector(".tl-manual-search-control")),
+      dialog: Boolean(root.querySelector('[role="dialog"]'))
+    };
+  });
+  assert.equal(visualDesktop.tabIcons, 5, JSON.stringify(visualDesktop));
+  assert.equal(visualDesktop.moduleIcons, 6, JSON.stringify(visualDesktop));
+  assert.equal(visualDesktop.actionCount, 47, JSON.stringify(visualDesktop));
+  assert.equal(visualDesktop.actionIconCount, 47, JSON.stringify(visualDesktop));
+  assert.deepEqual(visualDesktop.unmappedActions, []);
+  assert.equal(visualDesktop.legacyGlyphCount, 0, JSON.stringify(visualDesktop));
+  assert.equal(visualDesktop.moduleColumns, 3, JSON.stringify(visualDesktop));
+  assert.equal(visualDesktop.editorColumns, 12, JSON.stringify(visualDesktop));
+  assert.equal(visualDesktop.analyticsColumns, 6, JSON.stringify(visualDesktop));
+  assert.equal(visualDesktop.repositoryTable, true);
+  assert.equal(visualDesktop.activityCard, true);
+  assert.equal(visualDesktop.analyticsCard, true);
+  assert.equal(visualDesktop.manualSearch, true);
+  assert.equal(visualDesktop.dialog, true);
+
+  const themeAppearance = await page.evaluate(() => {
+    const panel = document.querySelector(".tl-reference-topbar");
+    document.documentElement.dataset.apsMondayTheme = "dark";
+    const darkBackground = getComputedStyle(panel).backgroundColor;
+    document.documentElement.dataset.apsMondayTheme = "light";
+    const lightBackground = getComputedStyle(panel).backgroundColor;
+    return { darkBackground, lightBackground };
+  });
+  assert.notEqual(themeAppearance.darkBackground, themeAppearance.lightBackground,
+    "TradeLink panels must visibly change between light and dark themes.");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const visualMobile = await page.evaluate(() => {
+    const root = document.querySelector(".tl-react-app-root");
+    const columns = selector => getComputedStyle(root.querySelector(selector))
+      .gridTemplateColumns.trim().split(/\s+/).length;
+    return {
+      viewportWidth: window.innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      moduleColumns: columns(".tl-app-nav-links"),
+      editorColumns: columns("form[data-tradelink-draft-form]"),
+      analyticsColumns: columns(".tl-analytics-kpis")
+    };
+  });
+  assert.equal(visualMobile.moduleColumns, 2, JSON.stringify(visualMobile));
+  assert.equal(visualMobile.editorColumns, 1, JSON.stringify(visualMobile));
+  assert.equal(visualMobile.analyticsColumns, 2, JSON.stringify(visualMobile));
+  assert.ok(visualMobile.documentWidth <= visualMobile.viewportWidth,
+    "The complete TradeLink visual system must not introduce mobile page overflow.");
+
   assert.deepEqual(errors, [], "React browser acceptance must not emit runtime errors.");
   console.log(JSON.stringify({
     status: "PASS",
@@ -467,7 +552,10 @@ try {
     textareaFocusSelection: true,
     lineItemIdentity: lineIdentity.reorderPreserved && lineIdentity.addPreserved && lineIdentity.removePreserved,
     lineIdentityDetails: lineIdentity,
-    delegatedEvents
+    delegatedEvents,
+    visualDesktop,
+    themeAppearance,
+    visualMobile
   }));
 } finally {
   await browser?.close();
