@@ -149,7 +149,9 @@ function updateNotificationBadge(snapshot) {
   const pendingCount = Number.isSafeInteger(snapshot?.pendingCount) ? snapshot.pendingCount : 0;
   const badgeCount = notificationBadgeCount(unreadCount + pendingCount);
   const failedCount = Array.isArray(snapshot?.failedSources) ? snapshot.failedSources.length : 0;
-  const countScope = failedCount ? ' in available sources' : '';
+  const partialCounts = failedCount > 0 ||
+    (Array.isArray(snapshot?.sources) && snapshot.sources.some((source) => source.countsPartial === true));
+  const countScope = partialCounts ? ' in current source results' : '';
   const label = 'Notifications' + (unreadCount ? ', ' + unreadCount + ' unread' + countScope : '') +
     (pendingCount ? ', ' + pendingCount + ' need action' + countScope : '') +
     (failedCount ? ', ' + failedCount + ' source' + (failedCount === 1 ? '' : 's') + ' unavailable' : '');
