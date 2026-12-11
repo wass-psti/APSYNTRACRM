@@ -110,8 +110,8 @@ export function verifiedReviewOutcome({before,after,stages,stage,actorId,receipt
    !validQuotationApprovalProjection(p,before.approvalPolicy,record.revision)||!validQuotationApprovalProjection(q,before.approvalPolicy,record.revision))return false;
   const a=quotationApprovalAssignment(p,stage),b=quotationApprovalAssignment(q,stage);
   if(!a||!b||a.actorId!==actorId||b.actorId!==actorId||!sameTime(a.recordedAt,b.recordedAt))return false;
-  if(receipt&&(receipt.documentId!==record.id||receipt.boardItemId!==record.board_item_id||receipt.revision!==record.revision||receipt.stage!==stage||receipt.approvalPolicy!==before.approvalPolicy||!sameTime(receipt.recordedAt,b.recordedAt)))return false;
-  if(requestId!==null&&(a.latestValidation?.requestId!==requestId||b.latestValidation?.requestId!==requestId||!sameTime(a.latestValidation.recordedAt,b.latestValidation.recordedAt)||receipt&&receipt.latestValidation?.requestId!==requestId))return false;
+  if(receipt&&(receipt.documentId!==record.id||receipt.boardItemId!==record.board_item_id||receipt.revision!==record.revision||receipt.stage!==stage||receipt.approvalPolicy!==before.approvalPolicy||!sameTime(receipt.recordedAt,b.recordedAt)||(receipt.state==='approved'&&record.workflow_state==='for-approval')))return false;
+  if(requestId!==null&&(a.latestValidation?.requestId!==requestId||b.latestValidation?.requestId!==requestId||!sameTime(a.latestValidation.recordedAt,b.latestValidation.recordedAt)||receipt&&(receipt.latestValidation?.requestId!==requestId||!sameTime(receipt.latestValidation?.recordedAt,a.latestValidation.recordedAt))))return false;
   return true;
  }
  const event=stages?.[stage],expectedTime=reviewStages?.[stage]?.recordedAt;

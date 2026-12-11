@@ -46,7 +46,7 @@ function totals(data,currency){
 function approval(row,data,creatorName){
  if(isQuotationApprovalPolicy(row.approval_policy)){
   const plan=row.quotationApproval;
-  if(!validQuotationApprovalProjection(plan,row.approval_policy,row.revision))throw new Error('Signed quotation approval evidence is unavailable.');
+  if(!validQuotationApprovalProjection(plan,row.approval_policy,row.revision)||(row.workflow_state==='approved'&&!plan.complete))throw new Error('Signed quotation approval evidence is unavailable.');
   const approved=row.workflow_state==='approved'&&plan.complete;
   return '<section class="tl-quote-approval" aria-label="Workflow assignments / recorded responsibility">'+
    '<div class="tl-quote-approval-summary"><div class="tl-official-approval-stamp '+(approved?'is-approved':'is-not-approved')+'"><strong>'+(approved?'APPROVED':'NOT APPROVED')+'</strong></div>'+
