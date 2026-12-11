@@ -6485,7 +6485,7 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
  if(state.view!=='board'||state.tab!=='attendance'||
     moduleByBoardName(state.board?.board?.name)?.key!=='timetracker')return;
  // OT / leave decisions and filings change the bell's pending counts.
- void refreshTimeTrackerNotifications();
+ void refreshTimeTrackerNotifications().catch(() => {});
  const run=++state.ttRunId,identity=state.context?.user_id,ws=state.context?.workspace_id;
  const clockOnly=timeTrackerClockOnlyForRoute(identity,ws,state.boardId);
  restoreTimeTrackerClockPending();
