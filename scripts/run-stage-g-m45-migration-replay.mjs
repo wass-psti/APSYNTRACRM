@@ -70,6 +70,12 @@ const tl03SharedHelperResetPath = join(root, 'supabase', 'tests', 'm45-replay', 
 const toolTraceabilityPersonnelPre03aPath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', toolTraceabilityPersonnelPre03aVersion + '_cp_tt_replay_tool_traceability_personnel_pre03a.sql');
 const frtMembershipCatalogDeltaPath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', frtMembershipCatalogDeltaVersion + '_cp_tt_replay_frt_membership_catalog_delta.sql');
 const productionRoutineCatalogFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', productionRoutineCatalogFixtureVersion + '_cp_tt_replay_production_routine_catalog_delta.sql');
+const lrmLifecycleFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', 'cp_tt_lrm_lifecycle_disposable_acceptance.sql');
+const lrmLifecycleAcceptance = process.env.CP_TT_LRM_LIFECYCLE_ACCEPTANCE === '1';
+const lrmBootstrapMigrationPath = join(migrationsDir, '20261211105626_cp_bootstrap_admin_protection_and_hr_lrm_control.sql');
+const lrmHrFilingMigrationPath = join(migrationsDir, '20261211111644_cp_tt_lrm_hr_only_filing_on_behalf.sql');
+const lrmAdminReadMigrationPath = join(migrationsDir, '20261211112609_cp_tt_lrm_admin_read_visibility.sql');
+const lrmHrRpcMigrationPath = join(migrationsDir, '20261211114230_cp_tt_lrm_hr_only_rpc.sql');
 const artifactPath = join(root, 'artifacts', 'cp-tt-crm-02a8-replay-result.json');
 const keepStack = process.env.CP_TT_CRM_02A8_KEEP_STACK === '1';
 
@@ -114,12 +120,81 @@ function sha256(value) {
   return createHash('sha256').update(value).digest('hex');
 }
 
+function buildLrmLifecycleOverlay() {
+  const bootstrapBytes = readFileSync(lrmBootstrapMigrationPath);
+  const bootstrapSql = bootstrapBytes.toString('utf8');
+  const startMarker = 'CREATE OR REPLACE FUNCTION private.tt_lrm_is_hr(p_workspace uuid, p_user uuid)';
+  const endMarker = 'REVOKE ALL ON FUNCTION private.apsyntra_bootstrap_profile_guard()';
+  const start = bootstrapSql.indexOf(startMarker);
+  const end = bootstrapSql.indexOf(endMarker);
+
+  if (start < 0 || end <= start || bootstrapSql.indexOf(startMarker, start + startMarker.length) >= 0)
+    fail('Could not isolate the LRM-only helper and trigger section from the production Bootstrap migration.');
+
+  const lrmFunctions = bootstrapSql.slice(start, end).trimEnd();
+  const lrmRevokes = bootstrapSql.split(/\r?\n/)
+    .filter((line) => line.startsWith('REVOKE ALL ON FUNCTION private.tt_lrm_'));
+
+  if (lrmRevokes.length !== 4)
+    fail('Expected exactly four existing private Leave Manager helper revokes.');
+
+  for (const marker of [
+    'CREATE OR REPLACE FUNCTION private.tt_lrm_is_hr',
+    'CREATE OR REPLACE FUNCTION private.tt_lrm_request_hr_guard',
+    'CREATE OR REPLACE FUNCTION private.tt_lrm_balance_hr_guard',
+    'CREATE OR REPLACE FUNCTION private.tt_lrm_ledger_hr_insert_guard',
+    'CREATE OR REPLACE FUNCTION private.tt_lrm_notify_reviewers',
+    'CREATE OR REPLACE FUNCTION public.timetracker_lrm_snapshot',
+  ]) {
+    if (!lrmFunctions.includes(marker))
+      fail('The production Bootstrap migration no longer contains the expected LRM contract: ' + marker);
+  }
+
+  const migrationSources = [
+    { version: '20261211111644', path: lrmHrFilingMigrationPath },
+    { version: '20261211112609', path: lrmAdminReadMigrationPath },
+    { version: '20261211114230', path: lrmHrRpcMigrationPath },
+  ];
+  const chunks = [
+    Buffer.from('-- LRM-only section extracted from production migration 20261211105626; unrelated Bootstrap Admin guards are intentionally excluded from this disposable replay.\n', 'utf8'),
+    Buffer.from(lrmFunctions + '\n' + lrmRevokes.join('\n') + '\n', 'utf8'),
+  ];
+  const sourceMigrations = [{
+    version: '20261211105626',
+    file: 'supabase/migrations/20261211105626_cp_bootstrap_admin_protection_and_hr_lrm_control.sql',
+    sha256: sha256(bootstrapBytes),
+    bytes: bootstrapBytes.length,
+    applied_scope: 'LRM helper, trigger, reviewer-notification and initial snapshot definitions only',
+  }];
+
+  for (const migration of migrationSources) {
+    const bytes = readFileSync(migration.path);
+    chunks.push(Buffer.from('\n-- Exact production migration ' + migration.version + ', applied only to the disposable M45 replay.\n', 'utf8'));
+    chunks.push(bytes);
+    chunks.push(Buffer.from('\n', 'utf8'));
+    sourceMigrations.push({
+      version: migration.version,
+      file: migration.path.replace(root + '/', ''),
+      sha256: sha256(bytes),
+      bytes: bytes.length,
+      applied_scope: 'full migration, disposable replay only',
+    });
+  }
+
+  const sql = Buffer.concat(chunks);
+  return {
+    sql,
+    sha256: sha256(sql),
+    source_migrations: sourceMigrations,
+  };
+}
+
 function readJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'));
 }
 
 function validateSource() {
-  const required = [baselinePath, baselineManifestPath, ledgerPath, migrationSourceManifestPath, fingerprintPath, objectIdentityPath, fingerprintSqlPath, objectIdentitySqlPath, defaultPrivilegesFixturePath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath, ot01FixturePath, gps03FixturePath, live01FixturePath, boardFixturePath, historicalAuthFixturePath, boardTimestampFixturePath, mrhBoardFixturePath, dbCpu12FixturePath, nativeBoardFixturePath, tl03SharedHelperResetPath, toolTraceabilityPersonnelPre03aPath, frtMembershipCatalogDeltaPath, productionRoutineCatalogFixturePath];
+  const required = [baselinePath, baselineManifestPath, ledgerPath, migrationSourceManifestPath, fingerprintPath, objectIdentityPath, fingerprintSqlPath, objectIdentitySqlPath, defaultPrivilegesFixturePath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath, ot01FixturePath, gps03FixturePath, live01FixturePath, boardFixturePath, historicalAuthFixturePath, boardTimestampFixturePath, mrhBoardFixturePath, dbCpu12FixturePath, nativeBoardFixturePath, tl03SharedHelperResetPath, toolTraceabilityPersonnelPre03aPath, frtMembershipCatalogDeltaPath, productionRoutineCatalogFixturePath, ...(lrmLifecycleAcceptance ? [lrmLifecycleFixturePath, lrmBootstrapMigrationPath, lrmHrFilingMigrationPath, lrmAdminReadMigrationPath, lrmHrRpcMigrationPath] : [])];
   for (const path of required) if (!existsSync(path)) fail('Missing replay input: ' + path);
 
   const baseline = readFileSync(baselinePath);
@@ -685,6 +760,7 @@ let workdir;
 const container = 'supabase_db_' + projectId;
 let stackStarted = false;
 let resultArtifact;
+let lrmLifecycleEvidence = null;
 
 try {
   source = validateSource();
@@ -863,6 +939,76 @@ try {
 
   if (!comparison.passed || !objectInventoryComparison.passed) fail('Production/replay schema parity mismatch. Fingerprints: ' + JSON.stringify(comparison.differences) + '; object identities: ' + JSON.stringify(objectInventoryComparison));
   if (cumulativeReplay && candidateEvidence.status !== 'PASS') fail('Cumulative forward migration not certified: ' + JSON.stringify(candidateEvidence));
+  if (lrmLifecycleAcceptance) {
+    if (!cumulativeReplay || inventoryReplay || container !== 'supabase_db_cp-tt-crm-02a8-replay')
+      fail('CP-TT-LRM lifecycle acceptance requires the isolated cumulative TimeTracker M45 replay.');
+
+    // The Dec 5 M45 baseline intentionally predates the Dec 11 Leave Manager
+    // role migrations. Apply the exact LRM production contract only after
+    // M45/production schema parity has already been measured and passed.
+    const overlay = buildLrmLifecycleOverlay();
+    run(
+      'docker',
+      ['exec', '-i', container, 'psql', '-X', '-q', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'],
+      'Apply current Leave Manager production contract to disposable replay only',
+      { stdio: 'pipe', input: overlay.sql }
+    );
+
+    const fixture = readFileSync(lrmLifecycleFixturePath);
+    const fixtureResult = run(
+      'docker',
+      ['exec', '-i', container, 'psql', '-X', '-qAt', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'],
+      'Run synthetic Leave Manager filing, approval, rejection and balance acceptance (disposable replay only)',
+      { stdio: 'pipe', input: fixture }
+    );
+    const fixtureOutput = (fixtureResult.stdout || '').trim();
+    if (!fixtureOutput.includes('CP_TT_LRM_LIFECYCLE_PASS'))
+      fail('CP-TT-LRM lifecycle fixture did not emit its pass marker. Output: ' + fixtureOutput);
+
+    lrmLifecycleEvidence = {
+      status: 'PASS',
+      fixture_path: 'supabase/tests/m45-replay/fixtures/cp_tt_lrm_lifecycle_disposable_acceptance.sql',
+      fixture_sha256: sha256(fixture),
+      production_overlay_sha256: overlay.sha256,
+      production_overlay_migrations: overlay.source_migrations,
+      synthetic_only: true,
+      synthetic_accounts_created: 2,
+      transaction_rollback_verified: true,
+      production_database_modified: false,
+      production_credentials_used: false,
+      session_tokens_used: false,
+      scenarios: [
+        'Employee self-filing and retry idempotency',
+        'HR delegated filing and retry idempotency',
+        'HR balance allocation and retry idempotency',
+        'HR paid approval and exactly one credit deduction',
+        'HR rejection with required feedback and no additional deduction',
+        'Decision idempotency, history, ledger and employee notifications',
+        'Employee and HR snapshot contracts',
+        'Post-rollback fixture residue check'
+      ],
+      model_training_or_gradient_descent_introduced: false
+    };
+    resultArtifact.lrm_lifecycle_acceptance = lrmLifecycleEvidence;
+    writeFileSync(artifactPath, JSON.stringify(resultArtifact, null, 2) + '\n', 'utf8');
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
+        '## CP-TT-LRM-ACCEPTANCE-01A.3 synthetic lifecycle result',
+        '',
+        '- **Status:** PASS',
+        '- **Runtime:** disposable PostgreSQL 17 M45 replay only',
+        '- **Production LRM contract overlay:** exact LRM helper/trigger section from 20261211105626 plus full 20261211111644, 20261211112609 and 20261211114230 migrations',
+        '- **Overlay timing:** after the historical M45 production schema parity comparison',
+        '- **Scenarios:** employee self-filing, HR delegated filing, paid approval, rejection feedback, balance accounting, idempotency, notifications and snapshots',
+        '- **Rollback:** verified; synthetic users/workspace/requests/balances/history/ledger/notifications did not persist',
+        '- **Production database modified:** No',
+        '- **Production credentials or session tokens used:** No',
+        ''
+      ].join('\n') + '\n');
+    }
+    console.log(fixtureOutput);
+  }
+
   if (process.env.CP_PL_PDE_NATIVE_REPLAY === '1') {
     if (process.env.CI !== 'true' || process.env.GITHUB_ACTIONS !== 'true') fail('Native replay requires disposable GitHub CI.');
     const sql = readFileSync(join(root, 'supabase/migration-candidates/project-leads-foundation.sql'));
@@ -1011,6 +1157,17 @@ try {
   console.log('M45 baseline, 19 disposable fixtures, and ' + source.migrationCount + ' replayable production migrations (' + source.productionMigrationCount + ' production ledger versions) replayed.');
   console.log('Production and replay application-schema fingerprints and object identities match.');
 } catch (error) {
+  if (resultArtifact && lrmLifecycleAcceptance) {
+    resultArtifact.status = 'FAILED';
+    resultArtifact.lrm_lifecycle_acceptance = {
+      status: 'FAILED',
+      fixture_path: 'supabase/tests/m45-replay/fixtures/cp_tt_lrm_lifecycle_disposable_acceptance.sql',
+      error: String(error && (error.stack || error)),
+      production_database_modified: false,
+      production_credentials_used: false,
+    };
+    writeFileSync(artifactPath, JSON.stringify(resultArtifact, null, 2) + '\n', 'utf8');
+  }
   if (resultArtifact && process.env.CP_PL_PDE_NATIVE_REPLAY === '1') {
     resultArtifact.project_leads_signed_replay = { status: 'FAILED', error: String(error.message || error) };
     resultArtifact.status = 'FAILED';
