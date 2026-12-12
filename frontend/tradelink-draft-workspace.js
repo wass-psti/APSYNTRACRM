@@ -1519,6 +1519,7 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
  const singleApproval=!automaticQuotationApproval&&type==='quotation'&&(
   row?.approval_policy===DSENAGAN_MANAGEMENT_SINGLE_POLICY||
   actorEmail.trim().toLowerCase()==='dsenagan@watchdogautomation.com.ph'&&(!editing||row?.created_by===actorId));
+ const savedPolicy=reviewRow?.approvalPolicy||null;
  const configuredCreatorExemption=automaticQuotationApproval&&tradeLinkApprovalFreeDraftPreview({
   executivePreview:tradeLinkGmApprovalPreview(actorEmail,actorModuleRole),actorId,record:editing?row:null});
  // The saved policy describes the prior revision. A new revision's preview must
