@@ -43,7 +43,7 @@ const server=createServer(async(req,res)=>{const path=decodeURIComponent(req.url
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 let browser;
 try{
- browser=await chromium.launch({headless:true,chromiumSandbox:true,executablePath:chromium.executablePath()});
+ browser=await chromium.launch({headless:true,chromiumSandbox:true,executablePath:process.env.CHROME_BIN || chromium.executablePath()});
  const page=await browser.newPage({viewport:{width:1440,height:900}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port+'/');
@@ -60,6 +60,19 @@ try{
  assert.equal(await page.locator('.topbar [data-aps-monday-theme-toggle]').count(),0);
  assert.deepEqual([...new Set(shapes)],['36/10px'],'uniform top-bar controls: '+shapes.join(','));
  assert.equal(await page.locator('.topbar :text("Invite members"), .topbar .topbar-signout').count(),0);
+ const bell=page.locator('[data-aps-monday-notifications]');
+ await bell.click();
+ const drawer=page.locator('#aps-monday-notifications');
+ const tabs=drawer.getByRole('tab');
+ await tabs.first().focus();
+ for(const [key,index] of [['ArrowLeft',2],['ArrowRight',0],['End',2],['Home',0],['ArrowRight',1]]){
+  await page.keyboard.press(key);
+  assert.equal(await tabs.nth(index).getAttribute('aria-selected'),'true');
+  assert.ok(await tabs.nth(index).evaluate(tab=>tab===document.activeElement));
+ }
+ await page.keyboard.press('Escape');
+ assert.ok(await drawer.isHidden());
+ assert.ok(await bell.evaluate(button=>button===document.activeElement));
  assert.equal(await page.locator('.aps-workspace-add-board').count(),0,'no + create button in the sidebar');
  if(shots)await page.screenshot({path:shots+'/shell-light.png'});
 
@@ -158,6 +171,7 @@ try{
  const avatar=page.locator('[data-account-menu-trigger]');
  await avatar.click();
  const menu=page.locator('[data-account-menu]');
+ await menu.waitFor({state:'visible'});
  assert.equal(await menu.isVisible(),true);
  assert.equal(await avatar.getAttribute('aria-expanded'),'true');
  assert.match(await menu.innerText(),/Alex P\. Señagan[\s\S]*alex@example\.com[\s\S]*Work Management[\s\S]*My profile and settings[\s\S]*Teams[\s\S]*Light[\s\S]*Dark[\s\S]*Log Out/);
@@ -194,6 +208,7 @@ try{
  // Mobile: menu stays on screen, no horizontal overflow.
  await page.setViewportSize({width:390,height:844});
  await avatar.click();
+ await menu.waitFor({state:'visible'});
  const box=await menu.boundingBox();
  assert.ok(box&&box.x>=0&&box.x+box.width<=390,'menu fits on a phone');
  assert.deepEqual(errors,[]);

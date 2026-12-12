@@ -1,0 +1,232 @@
+/* Shared shell primitives. Keep native status colours and print layouts local. */
+:root {
+  --ws-canvas: #f3f7f8;
+  --ws-surface: #fff;
+  --ws-ink: #132f3b;
+  --ws-muted: #506777;
+  --ws-edge: #d8e3e6;
+  --ws-tint: #e1f4ef;
+  --ws-accent: #086d64;
+  --ws-action: #08766d;
+  --ws-focus: #0b887a;
+  --ws-radius: 14px;
+}
+html[data-aps-monday-theme="dark"] {
+  --ws-canvas: #0d151b;
+  --ws-surface: #15222b;
+  --ws-ink: #f0f6fa;
+  --ws-muted: #acc0cd;
+  --ws-edge: #31454f;
+  --ws-tint: #173b3a;
+  --ws-accent: #7ce3cc;
+  --ws-focus: #6ce3cc;
+}
+
+@media screen {
+  #app#app .shell {
+    --crm-app-focus: var(--ws-focus);
+    --crm-app-halo: color-mix(in srgb, var(--ws-focus) 19%, transparent);
+    --crm-ui-edge: var(--ws-edge);
+    --crm-ui-focus: var(--ws-focus);
+    --crm-app-stroke: var(--ws-edge);
+  }
+  #app#app .shell .aps-sidebar,
+  #app#app .shell .main > .topbar {
+    background: var(--ws-surface);
+    border-color: var(--ws-edge);
+    box-shadow: none;
+  }
+  #app#app .shell .aps-sidebar .nav-link {
+    color: var(--ws-muted);
+    border-radius: 9px;
+    transition: background-color 130ms, color 130ms;
+  }
+  #app#app .aps-sidebar .nav-link:is(.active, [aria-current="page"], :hover) {
+    color: var(--ws-accent);
+    background: var(--ws-tint);
+    box-shadow: none;
+  }
+  #app#app .aps-sidebar .nav-link.active::before { background: var(--ws-accent); }
+  #app#app .aps-sidebar .nav-link:is(.active, :hover) :is(.nav-label, .nav-ico) { color: inherit; }
+  #app#app .shell .aps-sidebar :is(.sidebar-nav-section,.sidebar-recent-heading) {
+    color: var(--ws-muted);
+    letter-spacing: .09em;
+    font-size: 11px;
+  }
+  #app#app .main > .topbar .aps-global-search-trigger {
+    background: var(--ws-canvas);
+    border-color: var(--ws-edge);
+    color: var(--ws-muted);
+    border-radius: 10px;
+    box-shadow: none;
+  }
+  #app#app .main > .topbar .aps-global-search-trigger:hover { border-color: var(--ws-accent); }
+  #app#app .shell :is(.aps-overview-shell,.aps-boards-shell,.aps-settings-shell,.aps-role-config-shell,.aps-user-roles-shell) {
+    background: var(--ws-canvas);
+    --settings-accent: var(--ws-accent);
+    --role-accent: var(--ws-accent);
+    --ur-indigo: var(--ws-accent);
+    --role-ink: var(--ws-ink);
+    --ur-ink: var(--ws-ink);
+    --settings-ink: var(--ws-ink);
+    --role-muted: var(--ws-muted);
+    --ur-muted: var(--ws-muted);
+    --settings-muted: var(--ws-muted);
+    --role-border: var(--ws-edge);
+    --ur-line: var(--ws-edge);
+    --settings-stroke: var(--ws-edge);
+  }
+  /* Existing shared native views consume the reference tokens. */
+  #app#app .shell .main.aps-app-reference {
+    --ref-page: var(--ws-canvas);
+    --ref-surface: var(--ws-surface);
+    --ref-ink: var(--ws-ink);
+    --ref-title: var(--ws-ink);
+    --ref-line: var(--ws-edge);
+    --ref-muted: var(--ws-muted);
+    --ref-accent: var(--ws-accent);
+    --ref-accent-hover: color-mix(in srgb, var(--ws-accent) 88%, var(--ws-ink));
+    --ref-hover: var(--ws-canvas);
+    --ref-selected: var(--ws-tint);
+    --ref-radius: var(--ws-radius);
+    --ref-control: 9px;
+  }
+  #app#app .shell .aps-overview {
+    --dash-line: var(--ws-edge);
+    --dash-surface: var(--ws-surface);
+    --dash-ink: var(--ws-ink);
+    --dash-muted: var(--ws-muted);
+    --dash-accent: var(--ws-accent);
+    --dash-selected: var(--ws-tint);
+    --dash-hover: var(--ws-tint);
+  }
+  #app#app .shell :is(.aps-overview .dash-hero, .aps-boards .boards-dash-hero) {
+    background: radial-gradient(ellipse at 95% 130%, #12655e, transparent 62%), #102e3c;
+    border: 1px solid #214853;
+    border-radius: 18px;
+    box-shadow: none;
+    isolation: isolate;
+    overflow: hidden;
+    padding: 24px 18px 44px;
+    margin-bottom: 0;
+    gap: 10px;
+    min-height: 0;
+  }
+  #app#app .shell :is(.aps-overview .dash-hero .dash-welcome, .aps-boards .boards-dash-hero .boards-dash-title) {
+    color: #f8ffff;
+    font-size: clamp(21px,2.1vw,30px);
+    letter-spacing: -.032em;
+    text-wrap: balance;
+  }
+  #app#app .shell :is(.dash-hero .overview-hero-copy, .boards-dash-hero .boards-hero-copy) p { color: #c0d9db; font-size: 14px; }
+  #app#app .shell .aps-overview .dash-hero .overview-hero-art {
+    display: block;
+    position: absolute;
+    inset: auto 0 0 auto;
+    width: 40%;
+    height: auto;
+    color: #b5f4e3;
+    opacity: .8;
+    pointer-events: none;
+    z-index: -1;
+  }
+  #app#app .shell :is(.dash-hero .head-actions,.boards-dash-hero .boards-hero-actions) button {
+    min-height: 38px;
+    border-radius: 9px;
+    background: #b3f4df;
+    border: 1px solid transparent;
+    color: #113b39;
+    box-shadow: none;
+  }
+  #app#app .shell .dash-hero .head-actions .overview-refresh { background: #173e4a; color: white; border-color: #60818b; }
+  #app#app .shell :is(.dash-hero .head-actions,.boards-dash-hero .boards-hero-actions) button:hover { background: white; color: #0a4541; }
+  #app#app .shell :is(.aps-overview .dash-search,.aps-boards .boards-search-centre) {
+    position: relative;
+    width: min(90%,660px);
+    margin: -24px auto 22px;
+    padding: 0;
+  }
+  #app#app .shell :is(.dash-search-field,.boards-search-centre .boards-search-field) {
+    height: 48px;
+    background: var(--ws-surface);
+    border: 1px solid var(--ws-edge);
+    border-radius: 12px;
+    box-shadow: 0 5px 16px #0e324314;
+  }
+  #app#app .shell :is(.dash-search-field,.boards-search-centre .boards-search-field):focus-within {
+    outline: 3px solid var(--ws-focus);
+    outline-offset: 2px;
+  }
+  #app#app .aps-overview .overview-section-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+  #app#app .aps-overview :is(.section-title,.stat-value,.board-card-main h3) { color: var(--ws-ink); }
+  #app#app .aps-overview :is(.overview-section-eyebrow,.inline-link) { color: var(--ws-accent); }
+  #app#app .aps-overview :is(.stat-label,.stat-footer,.overview-board-count) { color: var(--ws-muted); }
+  #app .directory-layout {
+    display:inline-flex; gap:3px; padding:3px; border:1px solid var(--ws-edge);
+    background:var(--ws-surface); border-radius:11px;
+  }
+  #app .directory-layout button {
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    min-height:36px; padding:0 12px; border:0; border-radius:8px;
+    background:transparent; color:var(--ws-muted); font:600 13px/1.2 Roboto,sans-serif; cursor:pointer;
+  }
+  #app .directory-layout svg { width:16px; height:16px; }
+  #app .directory-layout button:hover { background:var(--ws-canvas); }
+  #app .directory-layout button[aria-pressed="true"] { background:var(--ws-tint); color:var(--ws-accent); }
+  #app#app .aps-overview .dash-app-grid { gap:10px; }
+  #app#app .aps-overview .dash-app { border-radius:12px; box-shadow:none; min-width:0; }
+  #app#app .aps-overview .dash-app-icon { background:var(--ws-tint); color:var(--ws-accent); border-radius:10px; }
+  #app#app .aps-overview .dash-app:hover { background:var(--ws-surface); border-color:var(--ws-focus); }
+  #app#app .dash-apps[data-layout="list"] .dash-app-grid { grid-template-columns:1fr; gap:0; }
+  #app#app .dash-apps[data-layout="list"] .dash-app {
+    flex-direction:row; align-items:center; min-height:48px; padding:7px 14px;
+    border-radius:0; border-width:0 0 1px; transform:none;
+  }
+  #app#app .dash-apps[data-layout="list"] .dash-app:hover { background:var(--ws-tint); }
+  #app#app .dash-apps[data-layout="list"] .dash-app-icon { width:32px; height:32px; }
+  #app#app .dash-apps[data-layout="list"] .dash-app-open { display:grid; opacity:1; transform:none; }
+  #app#app .aps-overview:not(.dash-searching) .overview-stat-grid {
+    display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1px;
+    background:var(--ws-edge); padding:1px; border-radius:var(--ws-radius); overflow:hidden;
+  }
+  #app#app .aps-overview .overview-stat-grid .stat-card {
+    background:var(--ws-surface); border:0; border-radius:0; box-shadow:none;
+    min-width:0; min-height:0; padding:18px; overflow-wrap:anywhere;
+  }
+  #app#app .aps-overview .overview-stat-grid .stat-card .stat-value { font-size:clamp(18px,1.7vw,24px); margin:12px 0 5px; font-variant-numeric:tabular-nums; }
+  #app#app .shell :is(.aps-overview,.aps-boards) .board-card {
+    background:var(--ws-surface); border:1px solid var(--ws-edge); border-radius:var(--ws-radius); box-shadow:none;
+  }
+  #app#app .shell :is(.aps-overview,.aps-boards) .board-card:is(:hover,:focus-within) { border-color:var(--ws-focus); }
+  #app#app .shell :is(.aps-overview,.aps-boards) .board-card-footer { border-color:var(--ws-edge); color:var(--ws-muted); }
+  #app#app .aps-boards .boards-status-segments .segment[aria-pressed="true"] { color:var(--ws-accent); background:var(--ws-tint); }
+  #app#app .aps-board-shell .board-table-custom :is(th,td) { border-color:var(--ws-edge); }
+  #app#app .aps-board-shell .board-table-custom tr:focus-within td:not(.status) { box-shadow:inset 0 -2px var(--ws-focus); }
+  #app#app .aps-board-shell .board-table-custom .board-item-open { color:var(--ws-accent); }
+  #aps-monday-notifications :is(.tt-notify-item,.tt-notify-source-status) { border-radius:10px; overflow-wrap:anywhere; }
+  #aps-monday-notifications [data-notification-sources] { display:grid; grid-template-columns:1fr; gap:4px; }
+  #aps-monday-notifications .tt-notify-source-status { white-space:normal; justify-content:start; min-width:0; text-align:left; }
+  #aps-monday-notifications :is(.tt-notify-item:hover,.tt-notify-avatar,[role="tab"][aria-selected="true"]) { color:var(--ws-accent); background:var(--ws-tint); }
+  .modal-backdrop .modal:has(> #modal-form) { max-height:calc(100dvh - 32px); overflow:auto; overscroll-behavior:contain; border-radius:var(--ws-radius); }
+  #modal-form :is(input,textarea,select) { accent-color:var(--ws-action); }
+  #modal-form .modal-actions .primary:not(:disabled) { background:var(--ws-action); color:#fff; border-color:transparent; }
+  #modal-form .modal-actions .primary:not(:disabled):hover { background:#095953; }
+  #app#app :is(.aps-sidebar,.topbar,.aps-overview,.aps-boards,.aps-settings-shell,.aps-role-config-shell,.aps-user-roles-shell) :is(a,button,summary):focus-visible,
+  #aps-monday-notifications :focus-visible, #modal-form :focus-visible {
+    outline: 3px solid var(--ws-focus); outline-offset:2px;
+  }
+}
+@media screen and (max-width:1100px) {
+  #app#app .aps-overview:not(.dash-searching) .overview-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media screen and (max-width:640px) {
+  #app#app .shell :is(.aps-overview .dash-hero,.aps-boards .boards-dash-hero) { padding-inline:12px; }
+  #app#app .directory-layout button { min-height:44px; }
+  #app#app .aps-overview .overview-stat-grid .stat-card { padding:14px; }
+  #app#app .aps-overview .overview-stat-grid .stat-icon { position:static; margin-bottom:8px; }
+  #modal-form .modal-actions { display:flex; flex-wrap:wrap; gap:8px; }
+  #modal-form .modal-actions button { flex:1 1 120px; min-height:44px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #app#app :is(.aps-overview,.aps-sidebar,.aps-boards) :is(a,button) { transition:none; transform:none; }
+}

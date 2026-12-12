@@ -3,10 +3,10 @@
  * No extra API, role, workspace membership, or data persistence authority.
  * Never renders fabricated notifications or activity records.
  */
-import {mountSidebarTools,mountAccountMenu,mountDashboardSearch} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205';
+import {mountSidebarTools,mountAccountMenu,mountDashboardSearch} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a';
 import {mountBoardNavigationSections} from './board-navigation-sections.js?v=cp-crm-board-nav-02a-20261205';
 import {startDarkAdapter} from './dark-adapter.js?v=cp-dash-dark-01-20261205';
-import {renderNotificationInbox} from './notification-inbox-ui.js?v=cp-crm-notifications-01a6-20261211';
+import {renderNotificationInbox} from './notification-inbox-ui.js?v=cp-crm-notifications-01a6-20261211-ui01a';
 import {notificationBadgeCount} from './notification-inbox.js';
 const app = document.getElementById('app');
 const THEME_KEY = 'apsyntra.monday-ui-theme';
@@ -65,8 +65,8 @@ drawer.innerHTML = '<header class="aps-monday-drawer-head"><div class="aps-notif
   '<p class="aps-notify-search-empty" data-aps-notify-search-empty role="status" hidden>No notifications match this search.</p>' +
   '<div class="aps-monday-notification-tabs" role="tablist" aria-label="Notification filters">' +
   '<button type="button" role="tab" data-aps-monday-filter="all" aria-selected="true">All</button>' +
-  '<button type="button" role="tab" data-aps-monday-filter="unread" aria-selected="false">Unread</button>' +
-  '<button type="button" role="tab" data-aps-monday-filter="action" aria-selected="false">Action required</button></div>' +
+  '<button type="button" role="tab" data-aps-monday-filter="unread" aria-selected="false" tabindex="-1">Unread</button>' +
+  '<button type="button" role="tab" data-aps-monday-filter="action" aria-selected="false" tabindex="-1">Action required</button></div>' +
   '<section class="aps-monday-notification-body" role="tabpanel" aria-live="polite">' +
   '<div class="aps-monday-notification-empty"><h3>Loading notifications</h3>' +
   '<p>Signed application notifications will appear here.</p></div></section>';
@@ -142,7 +142,6 @@ function renderUnifiedNotifications() {
   const body = drawer.querySelector('.aps-monday-notification-body');
   if (!body) return;
   body.innerHTML = renderNotificationInbox(notificationSnapshot, {filter: notificationFilter});
-  filterNotifications();
 }
 function updateNotificationBadge(snapshot) {
   const unreadCount = Number.isSafeInteger(snapshot?.unreadCount) ? snapshot.unreadCount : 0;
@@ -264,8 +263,24 @@ new MutationObserver(filterNotifications).observe(drawer.querySelector('.aps-mon
 document.addEventListener('keydown', (event) => {
   if (drawer.hidden) return;
   if (event.key === 'Escape') {event.preventDefault();closeNotifications();return;}
+  if (event.target.matches?.('[data-aps-monday-filter]')) {
+    const tabs = [...drawer.querySelectorAll('[data-aps-monday-filter]')];
+    const index = tabs.indexOf(event.target);
+    const targets = new Map([
+      ['ArrowRight', (index + 1) % tabs.length],
+      ['ArrowLeft', (index + tabs.length - 1) % tabs.length],
+      ['Home', 0], ['End', tabs.length - 1]
+    ]);
+    if (targets.has(event.key)) {
+      event.preventDefault();
+      const next = tabs[targets.get(event.key)];
+      setFilter(next.dataset.apsMondayFilter);
+      next.focus();
+      return;
+    }
+  }
   if (event.key !== 'Tab') return;
-  const items = [...drawer.querySelectorAll('button:not([disabled]):not([hidden]), a[href], input:not([disabled])')].filter(node => node.offsetParent !== null);
+  const items = [...drawer.querySelectorAll('button:not([disabled]):not([hidden]), a[href], input:not([disabled])')].filter(node => node.tabIndex >= 0 && node.offsetParent !== null);
   if (!items.length) return;
   const first = items[0], last = items[items.length - 1];
   if (event.shiftKey && document.activeElement === first) {event.preventDefault();last.focus();}

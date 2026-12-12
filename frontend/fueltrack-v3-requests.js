@@ -2,7 +2,7 @@
  * Reference layout only: no requestor, vehicle, refueling approvals, or trip
  * data may be inferred from a row title or a pump reference.
  */
-import {FUELTRACK_V3_ID,isFuelTrackV3ApplicationBoard} from './fueltrack-v3-application.js';
+import {FUELTRACK_V3_ID,isFuelTrackV3ApplicationBoard} from './fueltrack-v3-application.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210-cp-ft-react-01c-20261210-cp-ft-react-02a-20261210-cp-ft-ops-01a-m3-01-20261210';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'

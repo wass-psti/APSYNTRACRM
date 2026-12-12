@@ -1,5 +1,5 @@
 import { WORK_MANAGEMENT_BOARD_APPLICATIONS } from './workspace-application-ownership.js';
-import { nativeRoleModuleForApplication } from './native-access-policy.js';
+import { nativeRoleModuleForApplication } from './native-access-policy.js?v=cp-native-access-split-02d';
 import { EMPLOYEE_EVALUATION_SECTION } from './employee-evaluation-route.js';
 import { TOOL_TRACEABILITY_SECTION } from './tool-traceability-route.js';
 

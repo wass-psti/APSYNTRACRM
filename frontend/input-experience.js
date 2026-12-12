@@ -3,7 +3,7 @@
  * with unchanged values, names, validation rules, event handlers and form APIs.
  * Does not replace search/selection controls or protected server-side checks.
  */
-import {createLucideActionIcon} from './action-menu-experience.js';
+import {createLucideActionIcon} from './action-menu-experience.js?v=cp-crm-dropdown-02a2-20261205';
 
 export const FORM_FIELD_SELECTOR=
  'input:not([type="search"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([type="submit"]):not([type="reset"]):not([type="button"]):not([type="image"]),textarea';

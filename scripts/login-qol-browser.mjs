@@ -46,10 +46,12 @@ try{
   pending.delete(msg.id);if(msg.error)entry.reject(Error(msg.error.message));else entry.resolve(msg.result);
  });
  await call('Runtime.enable');await call('Page.enable');
+ await call('Page.bringToFront');
+ await call('Emulation.setFocusEmulationEnabled',{enabled:true});
  for(const width of [1440,768,390,320]){
   await call('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<768});
   await call('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'});
-  await wait(()=>evaluate("document.readyState==='complete' && !!document.querySelector('#login-form')"));
+  await wait(()=>evaluate("document.hasFocus() && document.readyState==='complete' && !!document.querySelector('#login-form')"));
   const result=await evaluate(`(()=>{
    const email=document.querySelector('#email'),password=document.querySelector('#password');
    const toggle=document.querySelector('#login-form .eye-btn'),links=[...document.querySelectorAll('.auth-access-links a')];

@@ -42,7 +42,8 @@ const isHome = () => [HOME, '#', '#/'].includes(path());
 const homeSection = () => isHome() &&
   new URLSearchParams((location.hash || HOME).split('?')[1] || '').get('section') === 'favorites'
   ? 'favorites' : 'home';
-const mobile = () => window.matchMedia('(max-width: 810px)').matches;
+const mobileViewport = window.matchMedia('(max-width: 810px)');
+const mobile = () => mobileViewport.matches;
 
 // This state is deliberately session-local and revalidated against currently
 // rendered signed links after every workspace/account navigation.
@@ -51,6 +52,8 @@ let visited = [];
 let lastShell = null;
 let lastContext = '';
 let searchText = '';
+let catalogScope = 'all';
+const renderedCatalogs = new WeakMap();
 let renderQueued = false;
 let clockSnapshot = null;
 let clockShell = null;
@@ -82,9 +85,9 @@ function catalog(shell) {
 }
 
 const itemIcon=(item,size)=>svg(item.icon || 'board',size);
-function itemCard(item, index) {
+function itemCard(item) {
   const fav = favorites.has(item.href);
-  return '<article class="apsm-card apsm-tone-' + index % 6 + '" data-apsm-filter-name="' +
+  return '<article class="apsm-card" data-apsm-filter-name="' +
     escapeHtml(item.label.toLowerCase()) + '">' +
     '<a class="apsm-card-open" href="' + escapeHtml(item.href) + '" aria-label="Open ' +
     escapeHtml(item.label) + '">' +
@@ -98,15 +101,13 @@ function itemCard(item, index) {
     '" title="' + (fav ? 'Remove from favorites' : 'Add to favorites') + '">' +
     svg('star', 20) + '</button></article>';
 }
-function itemRow(item, index) {
+function itemRow(item) {
   const fav = favorites.has(item.href);
   return '<div class="apsm-list-row" data-apsm-filter-name="' +
     escapeHtml(item.label.toLowerCase()) + '">' +
-    '<span class="apsm-list-icon apsm-tone-' + index % 6 + '">' +
-    itemIcon(item,22) + '</span>' +
     '<a class="apsm-list-link" href="' + escapeHtml(item.href) + '">' +
-    '<strong>' + escapeHtml(item.label) + '</strong><small>' +
-    escapeHtml(item.type) + '</small></a>' +
+    '<span class="apsm-list-icon">' + itemIcon(item,20) + '</span>' +
+    '<strong>' + escapeHtml(item.label) + '</strong></a>' +
     '<button class="apsm-list-star" type="button" data-apsm-favorite="' + escapeHtml(item.href) +
     '" aria-label="' + (fav ? 'Remove ' : 'Add ') + escapeHtml(item.label) +
     (fav ? ' from favorites' : ' to favorites') + '" aria-pressed="' + fav + '">' +
@@ -129,16 +130,51 @@ function bottomNavigation() {
     '<a href="#/overview?section=favorites"' + favoritesCurrent + ' aria-label="Favorites">' + svg('star') + '<span>Favorites</span></a>' +
     '<a href="#/settings" aria-label="Settings">' + svg('settings') + '<span>Settings</span></a></nav>';
 }
+function catalogScopeButtons() {
+  if (homeSection() === 'favorites') return '';
+  return '<div class="apsm-scopes" role="group" aria-label="Filter workspace">' +
+    '<button type="button" data-apsm-scope="all">All</button>' +
+    '<button type="button" data-apsm-scope="apps">' + svg('grid',16) + 'Apps</button>' +
+    '<button type="button" data-apsm-scope="boards">' + svg('board',16) + 'Boards</button></div>';
+}
+
+function startHomeClock(home) {
+  stopHomeClock();
+  if (mobile() && home.querySelector('.apsm-clock-elapsed')) {
+    updateHomeElapsed();
+    clockTimer = setInterval(updateHomeElapsed, 1000);
+  }
+}
+
 function renderHome(shell, items) {
   const home = shell.querySelector(':scope > .apsm-home');
   if (!home) return;
   const workspace = shell.querySelector('.aps-sidebar .workspace-name')?.textContent?.trim() || 'Your workspace';
   const monogram = shell.querySelector('.top-avatar [data-avatar-initials]')?.textContent?.trim() || 'A';
   const signature = JSON.stringify([workspace, monogram, homeSection(),
-    items.all.map(item => [item.href,item.label,item.type]), [...favorites],
-    visited.map(item => item.href),clockSnapshot]);
-  if (home.dataset.apsmSignature === signature) return;
-  home.dataset.apsmSignature = signature;
+    items.all.map(item => [item.href,item.label,item.type,item.icon]), [...favorites],
+    visited.map(item => item.href)]);
+  const previous = renderedCatalogs.get(home);
+  renderedCatalogs.set(home, {signature, clockSnapshot});
+  if (previous?.signature === signature) {
+    // Attendance may resolve while the user is typing. Keep the directory,
+    // keyboard focus, selection and scroll position intact.
+    if (previous.clockSnapshot !== clockSnapshot) {
+      const clock = home.querySelector('.apsm-clock-card');
+      if (clock) {
+        const focused = clock.contains(document.activeElement);
+        clock.outerHTML = clockCard(items);
+        if (focused) home.querySelector('.apsm-clock-card a')?.focus({preventScroll:true});
+      }
+      startHomeClock(home);
+    }
+    return;
+  }
+  const focused = document.activeElement;
+  const favoriteHref = focused?.dataset.apsmFavorite;
+  const wasCard = focused?.classList.contains('apsm-star');
+  const wasSearching = focused?.matches('[data-apsm-search]');
+  const selection = wasSearching ? [focused.selectionStart, focused.selectionEnd] : null;
   const favoritesList = items.all.filter(item => favorites.has(item.href));
   const recentList = visited.map(entry => items.all.find(item => item.href === entry.href)).filter(Boolean);
   home.innerHTML =
@@ -154,60 +190,83 @@ function renderHome(shell, items) {
     '<div class="apsm-search" role="search">' + svg('search', 20) +
       '<input type="text" id="apsm-home-search" name="apsm-home-search" inputmode="search" autocomplete="off" data-apsm-search' +
       ' aria-label="Search applications and boards" placeholder="Search apps and boards…" value="' +
-      escapeHtml(searchText) + '"></div>' +
-    '<section class="apsm-section apsm-favorites" id="apsm-favorites" data-apsm-collection>' +
-      '<div class="apsm-heading"><div><span>YOUR SHORTCUTS</span><h2>My favorites</h2></div>' +
+      escapeHtml(searchText) + '">' +
+      '<button type="button" data-apsm-clear aria-label="Clear search" hidden>' +
+      svg('x',18) + '</button></div>' +
+    catalogScopeButtons() +
+    '<p class="apsm-result-status" role="status" aria-atomic="true"></p>' +
+    '<section class="apsm-section apsm-favorites" id="apsm-favorites" data-apsm-collection="favorites">' +
+      '<div class="apsm-heading"><h2>My favorites</h2>' +
       '<span class="apsm-count">' + favoritesList.length + '</span></div>' +
       (favoritesList.length ? '<div class="apsm-carousel">' + favoritesList.map(itemCard).join('') + '</div>' :
         '<p class="apsm-empty">Select a star on any application or board to add it here.</p>') +
     '</section>' +
-    '<section class="apsm-section apsm-recents" data-apsm-collection>' +
-      '<div class="apsm-heading"><div><span>PICK UP WHERE YOU LEFT OFF</span>' +
-      '<h2>Recently visited</h2></div></div>' +
-      (recentList.length ? '<div class="apsm-recent-list">' + recentList.map(recentRow).join('') + '</div>' :
-        '<p class="apsm-empty">Applications and boards you open will appear here during this session.</p>') +
-    '</section>' +
-    '<section class="apsm-section apsm-applications" data-apsm-collection>' +
-      '<div class="apsm-heading"><div><span>EXPLORE</span><h2>Application</h2></div>' +
+    (recentList.length ? '<section class="apsm-section apsm-recents" data-apsm-collection="recent">' +
+      '<div class="apsm-heading"><h2>Recently visited</h2></div>' +
+      '<div class="apsm-recent-list">' + recentList.map(recentRow).join('') + '</div></section>' : '') +
+    '<section class="apsm-section apsm-applications" data-apsm-collection="apps">' +
+      '<div class="apsm-heading"><h2>Application</h2>' +
       '<span class="apsm-count">' + items.apps.length + '</span></div>' +
       (items.apps.length ? '<div class="apsm-list">' + items.apps.map(itemRow).join('') + '</div>' :
         '<p class="apsm-empty">No applications available in this workspace.</p>') + '</section>' +
-    '<section class="apsm-section apsm-boards" data-apsm-collection>' +
-      '<div class="apsm-heading"><div><span>YOUR TEAM</span><h2>Boards</h2></div>' +
+    '<section class="apsm-section apsm-boards" data-apsm-collection="boards">' +
+      '<div class="apsm-heading"><h2>Boards</h2>' +
       '<a href="#/boards" class="apsm-all-boards">Browse all</a></div>' +
       (items.boards.length ? '<div class="apsm-list">' + items.boards.map(itemRow).join('') + '</div>' :
         '<p class="apsm-empty">No workspace boards in the current catalog.</p>') + '</section>' +
     '<p class="apsm-no-results" data-apsm-no-results hidden>No matching apps or boards.</p>' +
     bottomNavigation();
   applyFilter(home);
-  stopHomeClock();
-  if(mobile()&&home.querySelector('.apsm-clock-elapsed')){updateHomeElapsed();clockTimer=setInterval(updateHomeElapsed,1000);}
+  startHomeClock(home);
+  const search = home.querySelector('[data-apsm-search]');
+  if (wasSearching) {
+    search.focus({preventScroll:true});
+    search.setSelectionRange(...selection);
+  } else if (favoriteHref) {
+    const visible = [...home.querySelectorAll('[data-apsm-favorite]')]
+      .filter(button => !button.closest('[hidden]'));
+    const next = wasCard ? visible.find(button => button.classList.contains('apsm-star')) :
+      visible.find(button => button.dataset.apsmFavorite === favoriteHref && button.classList.contains('apsm-list-star'));
+    (next || search).focus();
+  }
 }
+
 function applyFilter(home) {
-  const q = searchText.trim().toLocaleLowerCase();
+  const query = searchText.trim().toLowerCase();
   const favoritesOnly = homeSection() === 'favorites';
+  home.querySelector('[data-apsm-clear]').hidden = !searchText;
+  for (const button of home.querySelectorAll('[data-apsm-scope]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.apsmScope === catalogScope));
+  }
   let matches = 0;
-  for (const entry of home.querySelectorAll('[data-apsm-filter-name]')) {
-    const section = entry.closest('.apsm-section');
-    const inScope = !favoritesOnly || section?.classList.contains('apsm-favorites');
-    const found = inScope && (!q || entry.dataset.apsmFilterName.includes(q));
-    entry.hidden = !found;
-    if (found) matches++;
-  }
-  // Recent routes are true session visits; hide only the route collections
-  // that do not contain a matching destination.
   for (const section of home.querySelectorAll('[data-apsm-collection]')) {
-    if (favoritesOnly && !section.classList.contains('apsm-favorites')) {
-      section.hidden = true;
-      continue;
+    const collection = section.dataset.apsmCollection;
+    const shortcuts = collection === 'favorites' || collection === 'recent';
+    // Each destination appears once in search, even when it is also a favorite.
+    const visible = favoritesOnly ? collection === 'favorites' :
+      (catalogScope === 'all' || collection === catalogScope) && !(query && shortcuts);
+    let count = 0;
+    for (const entry of section.querySelectorAll('[data-apsm-filter-name]')) {
+      entry.hidden = !visible || !entry.dataset.apsmFilterName.includes(query);
+      if (!entry.hidden) count++;
     }
-    if (!q) { section.hidden = false; continue; }
-    if (section.classList.contains('apsm-recents')) { section.hidden = true; continue; }
-    section.hidden = !section.querySelector('[data-apsm-filter-name]:not([hidden])');
+    section.hidden = !visible || Boolean(query && !count);
+    const badge = section.querySelector('.apsm-count');
+    if (badge && badge.textContent !== String(count)) badge.textContent = String(count);
+    if (!shortcuts || favoritesOnly) matches += count;
   }
-  const none = home.querySelector('[data-apsm-no-results]');
-  if (none) none.hidden = !q || matches > 0;
+  home.querySelector('[data-apsm-no-results]').hidden = !query || matches > 0;
+  home.querySelector('.apsm-result-status').textContent = query || (!favoritesOnly && catalogScope !== 'all')
+    ? matches + (matches === 1 ? ' result' : ' results') : '';
 }
+
+function clearSearch(home) {
+  const input = home.querySelector('[data-apsm-search]');
+  searchText = input.value = '';
+  applyFilter(home);
+  input.focus();
+}
+
 function titleFor(route, items, shell) {
   const matched = items.all.find(item => route === item.href || route.startsWith(item.href + '/'));
   if (matched) return matched.label;
@@ -228,6 +287,19 @@ function synchronize() {
     favorites = null;
     visited = [];
     searchText = '';
+    catalogScope = 'all';
+  }
+  const homeRoute = isHome();
+  shell.classList.add('apsm-shell');
+  shell.classList.toggle('apsm-home-route', homeRoute);
+  shell.classList.toggle('apsm-destination-route', !homeRoute);
+  // Desktop navigation already owns this catalog. Build the mobile links and
+  // SVGs only on demand, and drop stale signed markup after resizing.
+  if (!mobile()) {
+    shell.querySelector(':scope > .apsm-app-header')?.remove();
+    shell.querySelector(':scope > .apsm-home')?.remove();
+    stopHomeClock();
+    return;
   }
   let header = shell.querySelector(':scope > .apsm-app-header');
   if (!header) {
@@ -248,10 +320,6 @@ function synchronize() {
   }
   const items = catalog(shell);
   if (favorites === null) favorites = new Set(items.apps.slice(0, 3).map(item => item.href));
-  const homeRoute = isHome();
-  shell.classList.add('apsm-shell');
-  shell.classList.toggle('apsm-home-route', homeRoute);
-  shell.classList.toggle('apsm-destination-route', !homeRoute);
   const workspaceButton = header.querySelector('[data-action="ws01-open"]');
   if (workspaceButton) {
     const label = 'Switch workspace. Current workspace: ' + (workspace || 'Your workspace');
@@ -270,7 +338,7 @@ function scheduleSync() {
 }
 if (root) {
   root.addEventListener('apsm-clock-snapshot',event=>{clockSnapshot=event.detail;clockShell=root.querySelector(':scope > .shell');scheduleSync();});
-  window.addEventListener('resize',()=>{if(!mobile())stopHomeClock();});
+  mobileViewport.addEventListener('change', scheduleSync);
   const observer = new MutationObserver(records => {
     if (records.some(record => record.target === root ||
       record.target.classList?.contains('shell') ||
@@ -283,14 +351,30 @@ if (root) {
     searchText = event.target.value;
     applyFilter(event.target.closest('.apsm-home'));
   });
+  root.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !event.isComposing && searchText && event.target.matches?.('[data-apsm-search]')) {
+      event.preventDefault();
+      clearSearch(event.target.closest('.apsm-home'));
+    }
+  });
   root.addEventListener('click', event => {
+    const clear = event.target.closest?.('[data-apsm-clear]');
+    if (clear) {
+      clearSearch(clear.closest('.apsm-home'));
+      return;
+    }
+    const scope = event.target.closest?.('[data-apsm-scope]');
+    if (scope) {
+      catalogScope = scope.dataset.apsmScope;
+      applyFilter(scope.closest('.apsm-home'));
+      return;
+    }
     const favoriteButton = event.target.closest?.('[data-apsm-favorite]');
     if (favoriteButton) {
       const href = favoriteButton.getAttribute('data-apsm-favorite');
       const shell = root.querySelector(':scope > .shell');
       if (!shell || !catalog(shell).all.some(item => item.href === href)) return;
       if (favorites.has(href)) favorites.delete(href); else favorites.add(href);
-      shell.querySelector('.apsm-home')?.removeAttribute('data-apsm-signature');
       scheduleSync();
       return;
     }
@@ -304,7 +388,7 @@ if (root) {
       else {
         const search = root.querySelector('.apsm-home [data-apsm-search]');
         search?.focus();
-        search?.scrollIntoView({block: 'center', behavior: 'smooth'});
+        search?.scrollIntoView({block: 'center', behavior: 'auto'});
       }
       return;
     }
@@ -315,7 +399,7 @@ if (root) {
       if (!safeRoute(href)) { event.preventDefault(); return; }
       event.preventDefault();
       if (location.hash !== href) location.hash = href;
-      else root.querySelector('.apsm-home')?.scrollIntoView({block: 'start', behavior: 'smooth'});
+      else root.querySelector('.apsm-home')?.scrollIntoView({block: 'start', behavior: 'auto'});
       return;
     }
 

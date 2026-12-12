@@ -7,7 +7,7 @@
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './config.js';
 import {ApiError} from './session.js';
 import {validUuid} from './data.js';
-import {TradeLinkDomainClient} from './tradelink-domain-client.js';
+import {TradeLinkDomainClient} from './tradelink-domain-client.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210';
 import {TRADELINK_BOARD_ID} from './tradelink-board-items.js';
 
 export const TL03_ATTACHMENTS_ENABLED=false;

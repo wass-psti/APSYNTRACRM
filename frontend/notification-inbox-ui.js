@@ -41,15 +41,10 @@ function groupLabel(value, now) {
   return "Earlier";
 }
 
-function formatTime(value) {
+function formatTime(value, formatter) {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return "";
-  return new Intl.DateTimeFormat("en-PH", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date);
+  return formatter.format(date);
 }
 
 function initials(source) {
@@ -102,7 +97,7 @@ function renderSourceStatus(sources) {
     'data-notification-sources>' + rows + '</section>';
 }
 
-function renderItem(item) {
+function renderItem(item, formatter) {
   const sourceLabel = SOURCE_LABELS[item.source] || item.source;
   const searchText = [
     item.title,
@@ -124,7 +119,7 @@ function renderItem(item) {
     '<span>' + escapeHtml(item.message) + '</span>' +
     '<span class="tt-notify-source">' + escapeHtml(sourceLabel) + '</span></span>' +
     '<span class="tt-notify-meta"><time datetime="' + escapeHtml(item.createdAt) + '">' +
-    escapeHtml(formatTime(item.createdAt)) + '</time>' + marker + '</span></button>' +
+    escapeHtml(formatTime(item.createdAt, formatter)) + '</time>' + marker + '</span></button>' +
     (item.isUnread && !item.requiresAction
       ? '<div class="tt-notify-summary"><button type="button" class="tt-notify-chip" data-notification-read="' +
         escapeHtml(item.id) + '">Mark read</button></div>'
@@ -199,12 +194,22 @@ export function renderNotificationInbox(snapshot, {
       '<p>New updates from your connected applications will appear here.</p></div>';
   }
 
+  const formatter = new Intl.DateTimeFormat("en-PH", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const byDay = new Map(groups.map(label => [label, []]));
+  for (const item of items) {
+    byDay.get(groupLabel(item.createdAt, now)).push(item);
+  }
   const sections = groups.map((label) => {
-    const rows = items.filter((item) => groupLabel(item.createdAt, now) === label);
+    const rows = byDay.get(label);
     if (!rows.length) return "";
     return '<section class="tt-notify-group" aria-label="' + label + '">' +
       '<h3 class="tt-notify-group-title">' + label + '</h3>' +
-      '<ul class="tt-notify-list" role="list">' + rows.map(renderItem).join("") + '</ul>' +
+      '<ul class="tt-notify-list" role="list">' + rows.map(item => renderItem(item, formatter)).join("") + '</ul>' +
       '</section>';
   }).join("");
 

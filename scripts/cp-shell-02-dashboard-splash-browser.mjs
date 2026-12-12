@@ -102,6 +102,14 @@ try{
  assert.deepEqual(await visibleBoards(),[],'board rows only appear while searching');
  assert.equal(await page.getByLabel('Search apps and boards').count(),1);
  if(shots)await page.screenshot({path:shots+'/dashboard.png',fullPage:true});
+ const listButton=page.getByRole('button',{name:'List',exact:true});
+ await listButton.focus();
+ await page.keyboard.press('Space');
+ assert.equal(await listButton.getAttribute('aria-pressed'),'true');
+ assert.equal(await page.locator('.dash-app-grid').evaluate(grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length),1);
+ assert.deepEqual(await visibleApps(),apps.map(app=>app.label));
+ await search.focus();
+ await search.blur();
  // "/" focuses search; typing filters apps and searches every board (not only the preview).
  await page.keyboard.press('/');
  assert.equal(await page.evaluate(()=>document.activeElement?.id),'dashboard-search');
@@ -133,6 +141,9 @@ try{
  await page.evaluate(()=>{const host=document.querySelector('.main-content');host.innerHTML=host.innerHTML;});
  await page.waitForFunction(()=>document.querySelector('#dashboard-search')?.value==='vendor');
  assert.deepEqual(await visibleBoards(),['Vendor onboarding']);
+ assert.equal(await listButton.getAttribute('aria-pressed'),'true','layout persists after catalog refresh');
+ await page.getByRole('button',{name:'Grid',exact:true}).click();
+ assert.equal(await listButton.getAttribute('aria-pressed'),'false');
  await page.setViewportSize({width:390,height:844});
  await search.fill('');
  for(const theme of ['light','dark']){
