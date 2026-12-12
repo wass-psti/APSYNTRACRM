@@ -17,7 +17,7 @@ const data={
  assignments:[],boards:Array.from({length:15},(_,i)=>({id:'33333333-3333-4333-8333-'+String(i).padStart(12,'0'),name:'Board '+i})),
  proposals:[{id:'44444444-4444-4444-8444-444444444444',operation:'role.create',status:'pending',createdAt:'2026-11-13'}],
  audit:[]};
-const sections=['roles','users','matrix','workspace','audit'];
+const sections=['roles','users','matrix','application-access','workspace','audit'];
 const server=createServer((req,res)=>{
  if(req.url?.startsWith('/?tab=')){
   const section=new URL(req.url,'http://localhost').searchParams.get('tab');
@@ -87,6 +87,7 @@ try{
      contentBesideNav:contentBox.left>=navBox.right-1&&Math.abs(contentBox.top-navBox.top)<3,
      contentBelowNav:contentBox.top>=navBox.bottom-1,
      navItemSelected:selectedTab?.getAttribute('aria-current')==='page',
+     navKeys:tabs.map(item=>item.dataset.tab),
      navIcons:sideNav.querySelectorAll('.role-tab-icon svg').length,
 
      containerInside:rect.left>=-1&&rect.right<=innerWidth+1,
@@ -107,7 +108,8 @@ try{
    assert.equal(result.overflow,false,'page overflow at '+width+'/'+tab);
    assert.equal(result.containerInside,true,'workspace width at '+width+'/'+tab);
    assert.equal(result.columns,width>790?2:1,'navigation grid columns at '+width+'/'+tab);
-   assert.equal(result.navIcons,5,'all sections have icons');
+   assert.deepEqual(result.navKeys,sections);
+   assert.equal(result.navIcons,sections.length,'all sections have icons');
    assert.equal(result.navItemSelected,true,'selected navigation remains semantically identifiable');
    if(width>790)assert.equal(result.contentBesideNav,true,'desktop configuration must sit right of navigation');
    else assert.equal(result.contentBelowNav,true,'mobile navigation must precede content');
@@ -118,7 +120,7 @@ try{
    assert.equal(result.introInside,true,'intro layout at '+width+'/'+tab);
    assert.equal(result.bodyInside,true,'body layout at '+width+'/'+tab);
    assert.equal(result.selected,1);
-   assert.equal(result.mode,'Proposal-only');
+   assert.equal(result.mode,tab==='application-access'?'Live assignments':'Proposal-only');
    assert.ok(result.minTabHeight>=44);
    assert.equal(result.tableFocusable,true);
    assert.equal(result.tableInside,true);

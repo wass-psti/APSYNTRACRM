@@ -290,7 +290,8 @@ html[data-aps-monday-theme="dark"] {
     --ttr-border: var(--ws-edge);
     --ttr-muted: var(--ws-muted);
   }
-  #app .shell .ms-native-sourcing {
+  /* Its native dark surface is also used by detached CSV and editor controls. */
+  html:not([data-aps-monday-theme="dark"]) #app .shell .ms-native-sourcing {
     --ms-bg: var(--ws-canvas);
     --ms-surface: var(--ws-surface);
     --ms-ink: var(--ws-ink);
