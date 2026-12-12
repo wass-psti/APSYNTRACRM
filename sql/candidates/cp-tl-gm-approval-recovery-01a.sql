@@ -1,4 +1,4 @@
--- CP-TL-GM-APPROVAL-RECOVERY-01A: source-only qualification candidate.
+-- CP-TL-GM-APPROVAL-RECOVERY-01A: qualified candidate / registered migration source.
 -- Restore the pre-existing signed creator exemption across all six modules, ahead of quotation routing.
 -- No row backfill, grants, roles, review plans, or historical snapshots are modified.
 BEGIN;
