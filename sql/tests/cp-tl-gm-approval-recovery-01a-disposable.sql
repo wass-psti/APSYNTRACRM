@@ -82,7 +82,7 @@ DECLARE
  board uuid:='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88';
  gm uuid:='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
  ordinary uuid:='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
- sid uuid; doc uuid; c record; receipt jsonb; saved jsonb;
+ sid uuid; doc uuid; c record; receipt jsonb; saved jsonb; bundle jsonb; current_meta jsonb;
  expected_state text; n integer:=0;
 BEGIN
  SELECT id INTO STRICT sid FROM auth.sessions WHERE user_id=gm LIMIT 1;
@@ -198,6 +198,68 @@ BEGIN
    OR (SELECT count(*) FROM private.tradelink_document_reviews
        WHERE document_id=doc AND document_revision=2)<>0
   THEN RAISE EXCEPTION 'Six-module Draft submission mismatch for %: %',c.document_type,receipt; END IF;
+  IF receipt->>'documentId' IS DISTINCT FROM doc::text
+   OR receipt->>'operation' IS DISTINCT FROM 'submit'
+   OR receipt->>'from' IS DISTINCT FROM 'draft'
+   OR receipt->>'boardItemId' IS DISTINCT FROM
+       (SELECT board_item_id::text FROM public.tradelink_documents WHERE id=doc)
+  THEN RAISE EXCEPTION 'Signed submit receipt identity mismatch for %: %',c.document_type,receipt; END IF;
+
+  IF c.document_type='quotation' THEN
+   -- Capture the actual signed receipt and immutable history contract consumed
+   -- by the frontend reconciliation path. No routing plan is synthesized.
+   IF receipt->>'quotationApproval' IS NOT NULL OR
+      (receipt->>'approvalPolicy' IS NOT NULL AND
+       receipt->>'approvalPolicy'<>'gm-creator-approval-free-v1')
+   THEN RAISE EXCEPTION 'Unexpected exempt Quotation receipt: %',receipt; END IF;
+   SET LOCAL ROLE authenticated;
+   bundle:=public.tl03_document_revision_bundle(board,doc,2);
+   RESET ROLE;
+   SELECT value INTO STRICT current_meta
+    FROM jsonb_array_elements(bundle->'revisions') WHERE value->>'current'='true';
+   IF bundle->>'documentId' IS DISTINCT FROM doc::text
+    OR bundle->>'boardItemId' IS DISTINCT FROM receipt->>'boardItemId'
+    OR bundle->>'currentRevision' IS DISTINCT FROM '2'
+    OR bundle#>>'{selected,id}' IS DISTINCT FROM doc::text
+    OR bundle#>>'{selected,board_item_id}' IS DISTINCT FROM receipt->>'boardItemId'
+    OR bundle#>>'{selected,revision}' IS DISTINCT FROM '2'
+    OR bundle#>>'{selected,document_type}' IS DISTINCT FROM 'quotation'
+    OR bundle#>>'{selected,workflow_state}' IS DISTINCT FROM 'approved'
+    OR bundle#>>'{selected,approved}' IS DISTINCT FROM 'true'
+    OR bundle#>>'{selected,snapshot_source}' IS DISTINCT FROM 'captured'
+    OR bundle#>>'{selected,approval_policy}' IS DISTINCT FROM 'gm-creator-approval-free-v1'
+    OR bundle#>'{selected,archived_at}' IS DISTINCT FROM 'null'::jsonb
+    OR bundle#>'{selected,primary_reviewed_at}' IS DISTINCT FROM 'null'::jsonb
+    OR bundle#>'{selected,secondary_reviewed_at}' IS DISTINCT FROM 'null'::jsonb
+    OR bundle#>>'{selected,quotationApproval}' IS NOT NULL
+    OR current_meta->>'revision' IS DISTINCT FROM '2'
+    OR current_meta->>'workflowState' IS DISTINCT FROM 'approved'
+    OR current_meta->>'approved' IS DISTINCT FROM 'true'
+    OR current_meta->>'snapshotSource' IS DISTINCT FROM 'captured'
+    OR current_meta->>'approvalPolicy' IS DISTINCT FROM 'gm-creator-approval-free-v1'
+    OR current_meta->'primaryAt' IS DISTINCT FROM 'null'::jsonb
+    OR current_meta->'secondaryAt' IS DISTINCT FROM 'null'::jsonb
+    OR current_meta->>'quotationApproval' IS NOT NULL
+   THEN RAISE EXCEPTION 'Exempt Quotation immutable evidence mismatch: %',bundle; END IF;
+   RAISE NOTICE 'PASS authoritative exempt Quotation receipt and exact signed revision evidence';
+  END IF;
+
+  -- Both a stale retry and a repeat against the now non-Draft revision fail.
+  SET LOCAL ROLE authenticated;
+  BEGIN
+   PERFORM public.tl03_document_submit(board,doc,1);
+   RAISE EXCEPTION 'Stale Submit unexpectedly succeeded for %',c.document_type;
+  EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;
+  END;
+  BEGIN
+   PERFORM public.tl03_document_submit(board,doc,2);
+   RAISE EXCEPTION 'Repeated Submit unexpectedly succeeded for %',c.document_type;
+  EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;
+  END;
+  RESET ROLE;
+  IF (SELECT revision FROM public.tradelink_documents WHERE id=doc) IS DISTINCT FROM 2::bigint
+  THEN RAISE EXCEPTION 'Rejected Submit changed revision for %',c.document_type; END IF;
+  RAISE NOTICE 'PASS stale and repeated Submit rejection for %',c.document_type;
   SELECT content INTO STRICT saved FROM public.tradelink_documents WHERE id=doc;
   IF (c.document_type='esi' AND
       (saved->>'verifiedBy'<>'msenagan@watchdogautomation.com.ph'
