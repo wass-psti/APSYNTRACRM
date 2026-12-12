@@ -140,12 +140,12 @@ test('GitHub Pages registers and verifies OT CSS under strict CSP',()=>{
 });
 
 test('OT request table adapts to its available content width',()=>{
- assert.match(referenceCss,/\.tt-ot-reference-table\\{[^}]*container-name:tt-ot-reference-table;container-type:inline-size/);
- assert.match(referenceCss,/@container tt-ot-reference-table \\(max-width:1050px\\)/);
- assert.match(referenceCss,/@container tt-ot-reference-table \\(max-width:560px\\)/);
- assert.match(referenceCss,/\.tt-ot-reference-labels\\{display:none\\}/);
- assert.match(referenceCss,/grid-template-columns:repeat\\(3,minmax\\(0,1fr\\)\\)/);
- assert.match(referenceCss,/grid-template-columns:repeat\\(2,minmax\\(0,1fr\\)\\)/);
+ assert.ok(referenceCss.includes('.tt-ot-reference-table{min-width:0;container-name:tt-ot-reference-table;container-type:inline-size;'));
+ assert.ok(referenceCss.includes('@container tt-ot-reference-table (max-width:1050px){'));
+ assert.ok(referenceCss.includes('@container tt-ot-reference-table (max-width:560px){'));
+ assert.ok(referenceCss.includes('.tt-ot-reference-labels{display:none}'));
+ assert.ok(referenceCss.includes('grid-template-columns:repeat(3,minmax(0,1fr))'));
+ assert.ok(referenceCss.includes('grid-template-columns:repeat(2,minmax(0,1fr))'));
 });
 
 test('OT Reason has a dedicated desktop grid track and remains readable on mobile',()=>{
