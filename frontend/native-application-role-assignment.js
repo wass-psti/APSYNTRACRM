@@ -4,7 +4,10 @@
  * cannot drift into different persistence contracts.
  */
 import { SCOPED_SIX_MODULE_IDS } from "./user-role-management.js";
-import { fueltransClientAccessAllowed,isAuxiliaryAccessApplication } from "./native-access-policy.js?v=cp-native-access-split-02d";
+import {
+  fueltransClientAccessAllowed,
+  isAuxiliaryAccessApplication,
+} from "./native-access-policy.js?v=cp-native-access-split-02d";
 
 function assignmentFor(snapshot, userId, moduleId) {
   return (
@@ -42,12 +45,23 @@ export async function writeNativeApplicationRoleAssignment(
   const common = { workspaceId, userId, role, enabled };
 
   if (isAuxiliaryAccessApplication(moduleId)) {
-    const record=assignmentFor(snapshot,userId,moduleId);
-    if(operation!=="access"||snapshot?.auxiliaryAccessAvailable!==true||
-       record?.accessOnly!==true||role!=="access-only"||record.role!==role||
-       record.updatedAt!==expectedUpdatedAt)
+    const record = assignmentFor(snapshot, userId, moduleId);
+    if (
+      operation !== "access" ||
+      snapshot?.auxiliaryAccessAvailable !== true ||
+      record?.accessOnly !== true ||
+      role !== "access-only" ||
+      record.role !== role ||
+      record.updatedAt !== expectedUpdatedAt
+    )
       throw Error("Signed auxiliary access assignment changed.");
-    return manager.setAuxiliaryAccess({workspaceId,userId,moduleId,enabled,expectedUpdatedAt});
+    return manager.setAuxiliaryAccess({
+      workspaceId,
+      userId,
+      moduleId,
+      enabled,
+      expectedUpdatedAt,
+    });
   }
   if (moduleId === "project-leads") {
     const record = assignmentFor(snapshot, userId, moduleId);
@@ -171,9 +185,15 @@ export function nativeApplicationRoleAssignmentPersisted(
   )
     return false;
   const current = assignmentFor(snapshot, userId, moduleId);
-  if(isAuxiliaryAccessApplication(moduleId))
-    return snapshot.auxiliaryAccessAvailable===true&&current?.accessOnly===true&&
-      current.role==="access-only"&&role==="access-only"&&current.source==="explicit"&&current.enabled===enabled;
+  if (isAuxiliaryAccessApplication(moduleId))
+    return (
+      snapshot.auxiliaryAccessAvailable === true &&
+      current?.accessOnly === true &&
+      current.role === "access-only" &&
+      role === "access-only" &&
+      current.source === "explicit" &&
+      current.enabled === enabled
+    );
   // A disabled record must still exist with the original stored role.
   return (
     current?.enabled === enabled &&
