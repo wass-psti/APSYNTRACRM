@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {TradeLinkDomainClient,TL03_WORKFLOW_SUBMIT_ENABLED,
  normalizeTradeLinkSubmitReceipt} from '../tradelink-domain-client.js';
 import {TRADELINK_BOARD_ID} from '../tradelink-board-items.js';
-import {initialTradeLinkDraftView,renderTradeLinkDocumentRepository} from '../tradelink-draft-workspace.js';
+import {initialTradeLinkDraftView,renderTradeLinkDocumentRepository,tradeLinkDraftSaveFailureMessage} from '../tradelink-draft-workspace.js';
 
 const board=TRADELINK_BOARD_ID;
 const documentId='17fb2227-a0b0-4ff0-9e58-105640d719a7';
@@ -131,4 +131,23 @@ test('UI wiring refuses optimistic success and verifies signed workflow, Board a
  assert.match(source,/tradeLinkBoardProjectionMatches\(item,\{[\s\S]*?boardItemId:receipt\.boardItemId,documentNumber:listed\.documentNumber/);
  assert.match(source,/if\(!TL03_WORKFLOW_SUBMIT_ENABLED/);
  assert.match(source,/committed\?\s*'The server committed a submission/);
+});
+
+test('unverified submission confirmations across all modules advise refresh rather than retry',()=>{
+ for(const type of ['quotation','po','esi','packing','delivery','payment']){
+  const valid={...receipt,state:type==='packing'?'completed':'submitted'};
+  assert.deepEqual(normalizeTradeLinkSubmitReceipt(valid,documentId,type,5),valid);
+  for(const invalid of [null,{...valid,revision:5},{...valid,boardItemId:'wrong'},{...valid,operation:'update'}]){
+   assert.throws(()=>normalizeTradeLinkSubmitReceipt(invalid,documentId,type,5),error=>{
+    assert.equal(error.status,409);
+    assert.equal(error.code,'TL_SUBMISSION_RECEIPT_UNVERIFIED');
+    const message=tradeLinkDraftSaveFailureMessage(error);
+    assert.match(message,/confirmation could not be verified/);
+    assert.match(message,/Refresh All Documents/);
+    assert.doesNotMatch(message,/Draft number or revision conflicts|retry unchanged inputs|successfully submitted/i);
+    return true;
+   });
+  }
+ }
+ assert.match(tradeLinkDraftSaveFailureMessage({status:409,code:'40001'}),/revision conflicts/);
 });

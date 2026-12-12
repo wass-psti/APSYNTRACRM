@@ -130,6 +130,8 @@ export function tradeLinkSaveDefinitelyRejected(error){
 export function tradeLinkDraftSaveFailureMessage(error,{committed=false}={}){
  if(committed)return 'Document saved, but Board and All Documents could not be verified. Select Save again to retry verification only.';
  const code=String(error?.code||''),status=Number(error?.status);
+ if(code==='TL_SUBMISSION_RECEIPT_UNVERIFIED')
+  return 'Submission confirmation could not be verified. Refresh All Documents to check the saved status before attempting another submission.';
  if(tradeLinkSaveDefinitelyRejected(error)){
   if(error.message==='Invalid Quotation contact email.')
    return 'Invalid Quotation contact email. Enter an email address in Client email.';

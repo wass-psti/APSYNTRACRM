@@ -336,7 +336,7 @@ export function normalizeTradeLinkSubmitReceipt(value,documentId,documentType,ex
   !validTradeLinkQuotationProjection(value.approvalPolicy,value.revision,value.quotationApproval)||
   (value.quotationApproval!=null&&(!planned||value.quotationApproval.decision!==null))||
   !['draft','revision-required'].includes(fromState)||value.from!==fromState)
-  deny('TradeLink signed submission receipt mismatch.',409);
+  throw new ApiError('TradeLink signed submission receipt mismatch.',409,'TL_SUBMISSION_RECEIPT_UNVERIFIED');
  return value;
 }
 export function normalizeTradeLinkReviewReceipt(
