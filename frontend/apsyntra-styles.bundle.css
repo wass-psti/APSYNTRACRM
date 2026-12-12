@@ -15664,7 +15664,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-metric :is(span,small){font-size:13px;color:var(--ot-muted)}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-pending{background:#fff8e8;border-color:#f1d398}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-pending>span{color:#815500;font-weight:650}
-#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-table{min-width:0;background:var(--ot-bg);border:1px solid var(--ot-line);border-radius:14px}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-table{min-width:0;container-name:tt-ot-reference-table;container-type:inline-size;background:var(--ot-bg);border:1px solid var(--ot-line);border-radius:14px}
 #app .aps-board-shell .tt-native .tt-ot-reference :is(.tt-ot-reference-week,.tt-ot-reference-filters,.tt-ot-reference-search,.tt-ot-reference-footer){padding:13px 18px;border-bottom:1px solid var(--ot-line)}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-week form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #app .aps-board-shell .tt-native .tt-ot-reference :is(.tt-ot-reference-week,.tt-ot-reference-search) label{font-size:12px;color:var(--ot-muted)}
@@ -15908,6 +15908,17 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-refer
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-final.tt-ot-final-rejected{background:#2b2c33;color:#8a8d99}
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-delete-dialog .tt-ot-delete-warning{border-color:#6b2a24;background:#3a1714;color:#ffb4ab}
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-delete-dialog ul{color:#c9ccd6}
+
+
+/* CP-TT-LRM-ACCEPTANCE-01A.1: adapt the request grid to actual content width. */
+@container tt-ot-reference-table (max-width:1050px){
+ #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-labels{display:none}
+ #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row:not(.tt-ot-reference-labels){grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container tt-ot-reference-table (max-width:560px){
+ #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row:not(.tt-ot-reference-labels){grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}
+ #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-reason{grid-column:1/-1}
+}
 
 /* frontend/time-tracker-my-hours-command.css */
 /* CP-TT-HOURS-VIS01: Personal My Hours presentation only.
