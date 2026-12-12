@@ -1570,9 +1570,11 @@ function currentNativeRoleTabModule(){
  }
  if(!auth.isSignedIn||state.context?.user_id!==auth.userId||
     state.workspaceTransitionPending||state.loading||state.view!==TOOL_TRACEABILITY_SECTION||
-    state.toolTraceabilityRoleAvailable!==true||
     applicationRoleModuleForState(state)!=='tool-traceability')return null;
- return 'tool-traceability';
+ if(state.toolTraceabilityRoleAvailable===true)return 'tool-traceability';
+ if(state.adminVerified!==true||applicationRouteRead)return null;
+ const route=workspaceApplicationRouteAccess(location.hash,state.context?.workspace_id);
+ return route.allowed&&nativeRoleModuleForApplication(route.application)==='tool-traceability'?'tool-traceability':null;
 }
 function nativeRoleApplicationLabel(moduleId){
  return ROLE_MODULE_OPTIONS.find(([id])=>id===moduleId)?.[1]||
@@ -1661,6 +1663,8 @@ function syncApplicationRoleTabs(shellElement){
   content.after(rolePanel);
  }
 
+ const toolRoleLaunch=rolePanel.querySelector('[data-action="tool-traceability-role-open"]');
+ if(toolRoleLaunch)toolRoleLaunch.hidden=state.toolTraceabilityRoleAvailable!==true;
  const accessSection=rolePanel.querySelector('[data-application-access-section]');
  if(!state.adminVerified){
   accessSection?.remove();
