@@ -3402,6 +3402,13 @@
       "file": "20261211130000_cp_crm_app_access_03b_unified_entry_access.sql",
       "bytes": 15136,
       "sha256": "01816416ad219af9387a87989ed78e8befab2bea81aa5ad66f90c133e1d164a0"
+    },
+    {
+      "version": "20261212045200",
+      "name": "cp_tl_gm_approval_recovery_01a",
+      "file": "20261212045200_cp_tl_gm_approval_recovery_01a.sql",
+      "bytes": 7277,
+      "sha256": "43593f5f34a3cf7b610886211c47e8808c6595ae24fbdeb2d25406ef777d44b7"
     }
   ],
   "applied_only": [
