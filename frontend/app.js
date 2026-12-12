@@ -17,7 +17,7 @@ import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-r
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
 import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2';
 import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATION_HOST_MARKUP} from './employee-evaluation-route.js';
-import {WORK_MANAGEMENT_BOARD_IDS} from './workspace-application-ownership.js?v=cp-chatroom-01a-20261207';
+import {WORK_MANAGEMENT_BOARD_IDS,normalizeAuxiliaryApplicationAccess,isAuxiliaryAccessApplication} from './workspace-application-ownership.js?v=cp-chatroom-01a-20261207';
 import {TOOL_TRACEABILITY_SECTION,TOOL_TRACEABILITY_ROUTE,TOOL_TRACEABILITY_HOST_MARKUP} from './tool-traceability-route.js';
 import {syncDda} from './dda-native-host.js?v=cp-dda-ui-08-20261204';
 import {DDA_APPLICATION,DDA_RELEASE_ENABLED,DDA_ROUTE_SECTION,DDA_HOST_MARKUP} from './dda-release.js?v=cp-crm-sidebar-label-02a-20261205';
@@ -297,7 +297,7 @@ import {mountRoleConfigurationMotion,stopRoleConfigurationMotion} from './role-c
 import {mountUserRoleMotion,stopUserRoleMotion} from './user-role-visuals.js';
 import {settingsIcon,mountSettingsMotion,stopSettingsMotion} from './settings-visuals.js';
 import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,renderUserRoleManagement,selectDefaultUserRoleTarget,defaultModuleRoleForAssignment,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES,moduleRoleDisplayLabel,nativeBatchRole} from './user-role-management.js?v=cp-native-access-split-02d';
-import {nativeAccessModuleOptions,nativeAccessRoleOptions,hasSeparatedNativeAccess,nativeAccessRole,nativeAccessEnabled,nativeRoleModuleForApplication,isIneffectiveCharterLegacy,fueltransClientAccessAllowed} from './native-access-policy.js?v=cp-native-access-split-02d';
+import {nativeAccessModuleOptions,nativeAccessRoleOptions,nativeAccessSelectableModuleIds,hasSeparatedNativeAccess,nativeAccessRole,nativeAccessEnabled,nativeRoleModuleForApplication,isIneffectiveCharterLegacy,fueltransClientAccessAllowed} from './native-access-policy.js?v=cp-native-access-split-02d';
 import {parseSignedCrmRole,signedCrmRoleLabel,signedCrmIdentityLabel,currentSignedCrmRole} from './crm-role-context.js';
 import {workspaceRelationFromCatalog,workspaceRelationLabel,workspaceDisplayName} from './workspace-relation-context.js?v=cp-inv-crm-01b4';
 
@@ -492,7 +492,7 @@ async function getSystemAdminClient(){
 let performanceProfileAbort=null;
 const startupCriticalPath=createStartupCriticalPath();
 const state={workspaceTransitionPending:false,workspaceTransitionTargetId:null,workspaceTransitionTargetName:'',performanceBusy:false,performanceReport:null,context:null,boardCatalogError:'',crmRoleSnapshot:null,workspaceRelationSnapshot:null,workspaceNameSnapshot:null,avatarMutationBusy:false,user:null,boards:[],archived:[],trashed:[],showArchived:false,showTrash:false,boardSearch:'',boardItemSearch:'',mrhTrackerFilters:{...MATERIAL_TRACKER_DEFAULT_FILTERS},mrhTrackerScope:'',mrhAddView:false,mrhAddBusy:false,groupEditId:null,groupEditBusy:false,inlineCell:null,inlineCellBusy:false,inlineAddBusy:false,row01Busy:false,row01Result:null,bulk02Busy:false,bulk02Result:null,bulk02Access:null,boardLifecycleBusy:false,columnOrderBusy:false,board:null,boardUi:null,boardPageBusy:false,boardPageError:'',issues:[],edit:false,boardManage:false,
-  view:'overview',boardId:null,tab:'items',fuelTrackSection:'dashboard',fuelTrackAnalyticsView:'fuel-price',fuelTrackAnalyticsRange:'all',fuelTrackAnalyticsMetric:'both',fuelTrackRequestFilters:{...FUELTRACK_REQUEST_FILTER_DEFAULTS},fuelTrackRequestScope:'',fuelTrackBackend:null,fuelTrackBackendBusy:false,fuelTrackBackendError:'',fuelTrackPreflight:null,fuelTrackPreflightBusy:false,fuelTrackPendingSubmission:null,fuelTrackReceiptLink:null,fuelTrackRefuelingDialog:null,fuelTrackActivity:null,fuelTrackActivityBusy:false,fuelTrackActivityError:'',fuelTrackActivityFilters:{...FUELTRACK_ACTIVITY_FILTER_DEFAULTS},loading:false,loadingIssues:false,frtFinance:null,frtFinanceBusy:false,frtFinanceRunId:0,frtFinanceView:'tracker',frtStatusFilter:'all',frtSearchQuery:'',frtFilingFilter:'all',frtDateFrom:'',frtDateTo:'',frtPage:0,frtRouteCompanyCode:null,frtRouteAction:'',frtRouteSection:'',frtReturnScrollTop:0,frtFinanceScopeKey:'',ttStandalone:false,frtStandalone:false,tlStandalone:false,fuelTrackStandalone:false,fuelTransStandalone:false,ttBoardGpsEligible:false,ttBoardAttendance:null,ttAttendance:null,ttOjtSelected:null,ttOjtSnapshot:null,ttOjtBusy:false,ttOjtError:'',ttOjtSuccess:'',ttOjtPending:false,ttClockPending:null,ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,ttBusy:false,ttError:'',ttSuccess:'',ttClockCorrectionNotice:'',ttClockStage:'idle',ttGeoPromptVisible:false,ttGeoPermission:'unknown',ttGeoMessage:'',ttRunId:0,ttReportPeriod:'all',ttReportFilters:{...TT_REPORT_DEFAULT_FILTERS},ttCalendarMonth:'',ttCalendarSelectedDay:'',ttOtFilters:{...TT_OT_DEFAULT_FILTERS},ttOtManualVisibleCount:50,ttOtExpandedRequestIds:[],ttOtModalOpen:false,ttOtDraft:{},ttHoursWeekOffset:0,ttHoursMonth:'',ttHoursSelectedDay:'',ttTeam:null,ttTeamBusy:false,ttTeamError:'',ttTeamRunId:0,ttTeamFilters:{search:'',role:'All',layout:'list'},ttMonitor:null,ttMonitorHistory:[],ttMonitorBusy:false,ttMonitorError:'',ttMonitorRunId:0,ttLogGpsData:null,ttLogGpsBusy:false,ttLogGpsError:'',ttLogGpsErrorRecordId:'',ttLogGpsRunId:0,ttLogGpsCacheAt:0,ttLogExpandedIds:[],ttLogSelectedIds:[],ttLogAdminEditor:null,ttLogAdminDeleteConfirm:null,ttLogAdminBusy:false,ttLogAdminError:'',ttLogAdminSuccess:'',ttGpsData:null,ttGpsBusy:false,ttGpsError:'',ttGpsRunId:0,ttGpsCacheAt:0,ttGpsView:'map',ttGpsFilters:{},ttMapConsent:true,ttMapConsentIdentity:'',ttView:'clock',ttEmployeesSearch:'',ttEmployeesTab:'directory',ttEmployeesDepartment:'',ttOverviewFilters:{search:'',location:'all',department:'all',status:'all',sort:'newest'},ttLogFilters:{...TT_LOG_INITIAL_FILTERS},frtFinanceDetail:null,frtFinanceDetailBusy:false,frtFinanceDetailId:null,frtFinanceDetailRevision:0,filter:'',error:null,authBusy:false,acceptance:null,acceptanceBusy:false,boardTtSignedResult:null,boardTtSignedBusy:false,pagesAcceptance:null,pagesBusy:false,nativeAcceptance:null,nativeBusy:false,foundationRows:[],foundationBusy:false,provisionBusy:false,foundationLog:[],foundationError:'',foundationTesting:false,foundationTestResult:null,securityBusy:false,securityResult:null,securityProgress:[],securityWriteBusy:false,securityWriteResult:null,frtSecurityBusy:false,frtSecurityResult:null,ci07Busy:false,ci07Result:null,ci07RunId:0,sec14Busy:false,sec14Result:null,sec14RunId:0,sec14DenialBusy:false,sec14DenialResult:null,sec14DenialRunId:0,sec07Busy:false,sec07Result:null,sec09Busy:false,sec09Result:null,sec09RunId:0,sec10Busy:false,sec10Result:null,sec10RunId:0,effectiveAccessBusy:false,effectiveAccessResult:null,effectiveAccessRunId:0,securityBoardsError:'',tradeLinkSetupBusy:false,tl03ReadBusy:false,tl03ReadResult:null,tl03ReadRunId:0,tl03RevokeArmed:false,tl03RevokedReport:null,ws01B2Busy:false,ws01B2Result:null,ws01B2RunId:0,ws02dB3Busy:false,ws02dB3Report:null,ws02dB3RunId:0,ws02dB3HttpsBusy:false,ws02dB3HttpsReport:null,ws02dB3HttpsRunId:0,ws02dB3RlsBusy:false,ws02dB3RlsReport:null,ws02dB3RlsRunId:0,ws02dB3HandoffPending:false,ws02dB3RevokeArmed:false,ws02dB3RevokedReport:null,b2QaBusy:false,b2QaReport:null,b2QaRunId:0,b4QaBusy:false,b4QaReport:null,b4QaRunId:0,phaseBDenialBusy:false,phaseBDenialReport:null,phaseBDenialRunId:0,tradeLinkSection:'overview',tradeLinkModuleRole:'',tradeLinkActivity:null,tradeLinkActivityBusy:false,tradeLinkActivityRunId:0,tradeLinkActivityError:'',tradeLinkAnalytics:null,tradeLinkAnalyticsBusy:false,tradeLinkAnalyticsRunId:0,tradeLinkAnalyticsError:'',tradeLinkDraft:initialTradeLinkDraftView(),roleVerified:false,adminVerified:false,roleData:null,roleTab:'roles',applicationRoleTabModule:null,applicationRoleTab:'application',toolTraceabilityRoleAvailable:false,roleBusy:false,roleError:'',userRoleData:null,userRoleSelected:null,userRoleSection:'applications',userRoleBoardSearch:'',userRoleBatchMode:false,userRoleBatchSelected:[],userRoleBatchMemberSearch:'',userRoleBatchIdentity:'',userRoleBatchScope:'module',userRoleBatchResource:'',userRoleBatchRole:'',userRoleBatchAction:'assign',userRoleBatchModulesSelected:[],userRoleBatchModuleRoles:{},userRoleNativeBatchResults:[],userRoleBusy:false,userRoleError:'',systemAdminData:null,systemAdminBusy:false,systemAdminError:''};
+  view:'overview',boardId:null,tab:'items',fuelTrackSection:'dashboard',fuelTrackAnalyticsView:'fuel-price',fuelTrackAnalyticsRange:'all',fuelTrackAnalyticsMetric:'both',fuelTrackRequestFilters:{...FUELTRACK_REQUEST_FILTER_DEFAULTS},fuelTrackRequestScope:'',fuelTrackBackend:null,fuelTrackBackendBusy:false,fuelTrackBackendError:'',fuelTrackPreflight:null,fuelTrackPreflightBusy:false,fuelTrackPendingSubmission:null,fuelTrackReceiptLink:null,fuelTrackRefuelingDialog:null,fuelTrackActivity:null,fuelTrackActivityBusy:false,fuelTrackActivityError:'',fuelTrackActivityFilters:{...FUELTRACK_ACTIVITY_FILTER_DEFAULTS},loading:false,loadingIssues:false,frtFinance:null,frtFinanceBusy:false,frtFinanceRunId:0,frtFinanceView:'tracker',frtStatusFilter:'all',frtSearchQuery:'',frtFilingFilter:'all',frtDateFrom:'',frtDateTo:'',frtPage:0,frtRouteCompanyCode:null,frtRouteAction:'',frtRouteSection:'',frtReturnScrollTop:0,frtFinanceScopeKey:'',ttStandalone:false,frtStandalone:false,tlStandalone:false,fuelTrackStandalone:false,fuelTransStandalone:false,ttBoardGpsEligible:false,ttBoardAttendance:null,ttAttendance:null,ttOjtSelected:null,ttOjtSnapshot:null,ttOjtBusy:false,ttOjtError:'',ttOjtSuccess:'',ttOjtPending:false,ttClockPending:null,ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,ttBusy:false,ttError:'',ttSuccess:'',ttClockCorrectionNotice:'',ttClockStage:'idle',ttGeoPromptVisible:false,ttGeoPermission:'unknown',ttGeoMessage:'',ttRunId:0,ttReportPeriod:'all',ttReportFilters:{...TT_REPORT_DEFAULT_FILTERS},ttCalendarMonth:'',ttCalendarSelectedDay:'',ttOtFilters:{...TT_OT_DEFAULT_FILTERS},ttOtManualVisibleCount:50,ttOtExpandedRequestIds:[],ttOtModalOpen:false,ttOtDraft:{},ttHoursWeekOffset:0,ttHoursMonth:'',ttHoursSelectedDay:'',ttTeam:null,ttTeamBusy:false,ttTeamError:'',ttTeamRunId:0,ttTeamFilters:{search:'',role:'All',layout:'list'},ttMonitor:null,ttMonitorHistory:[],ttMonitorBusy:false,ttMonitorError:'',ttMonitorRunId:0,ttLogGpsData:null,ttLogGpsBusy:false,ttLogGpsError:'',ttLogGpsErrorRecordId:'',ttLogGpsRunId:0,ttLogGpsCacheAt:0,ttLogExpandedIds:[],ttLogSelectedIds:[],ttLogAdminEditor:null,ttLogAdminDeleteConfirm:null,ttLogAdminBusy:false,ttLogAdminError:'',ttLogAdminSuccess:'',ttGpsData:null,ttGpsBusy:false,ttGpsError:'',ttGpsRunId:0,ttGpsCacheAt:0,ttGpsView:'map',ttGpsFilters:{},ttMapConsent:true,ttMapConsentIdentity:'',ttView:'clock',ttEmployeesSearch:'',ttEmployeesTab:'directory',ttEmployeesDepartment:'',ttOverviewFilters:{search:'',location:'all',department:'all',status:'all',sort:'newest'},ttLogFilters:{...TT_LOG_INITIAL_FILTERS},frtFinanceDetail:null,frtFinanceDetailBusy:false,frtFinanceDetailId:null,frtFinanceDetailRevision:0,filter:'',error:null,authBusy:false,acceptance:null,acceptanceBusy:false,boardTtSignedResult:null,boardTtSignedBusy:false,pagesAcceptance:null,pagesBusy:false,nativeAcceptance:null,nativeBusy:false,foundationRows:[],foundationBusy:false,provisionBusy:false,foundationLog:[],foundationError:'',foundationTesting:false,foundationTestResult:null,securityBusy:false,securityResult:null,securityProgress:[],securityWriteBusy:false,securityWriteResult:null,frtSecurityBusy:false,frtSecurityResult:null,ci07Busy:false,ci07Result:null,ci07RunId:0,sec14Busy:false,sec14Result:null,sec14RunId:0,sec14DenialBusy:false,sec14DenialResult:null,sec14DenialRunId:0,sec07Busy:false,sec07Result:null,sec09Busy:false,sec09Result:null,sec09RunId:0,sec10Busy:false,sec10Result:null,sec10RunId:0,effectiveAccessBusy:false,effectiveAccessResult:null,effectiveAccessRunId:0,securityBoardsError:'',tradeLinkSetupBusy:false,tl03ReadBusy:false,tl03ReadResult:null,tl03ReadRunId:0,tl03RevokeArmed:false,tl03RevokedReport:null,ws01B2Busy:false,ws01B2Result:null,ws01B2RunId:0,ws02dB3Busy:false,ws02dB3Report:null,ws02dB3RunId:0,ws02dB3HttpsBusy:false,ws02dB3HttpsReport:null,ws02dB3HttpsRunId:0,ws02dB3RlsBusy:false,ws02dB3RlsReport:null,ws02dB3RlsRunId:0,ws02dB3HandoffPending:false,ws02dB3RevokeArmed:false,ws02dB3RevokedReport:null,b2QaBusy:false,b2QaReport:null,b2QaRunId:0,b4QaBusy:false,b4QaReport:null,b4QaRunId:0,phaseBDenialBusy:false,phaseBDenialReport:null,phaseBDenialRunId:0,tradeLinkSection:'overview',tradeLinkModuleRole:'',tradeLinkActivity:null,tradeLinkActivityBusy:false,tradeLinkActivityRunId:0,tradeLinkActivityError:'',tradeLinkAnalytics:null,tradeLinkAnalyticsBusy:false,tradeLinkAnalyticsRunId:0,tradeLinkAnalyticsError:'',tradeLinkDraft:initialTradeLinkDraftView(),roleVerified:false,adminVerified:false,roleData:null,roleTab:'roles',applicationRoleTabModule:null,applicationRoleTab:'application',toolTraceabilityRoleAvailable:false,roleBusy:false,roleError:'',userRoleData:null,userRoleSelected:null,userRoleSection:'applications',userRoleBoardSearch:'',userRoleBatchMode:false,userRoleBatchSelected:[],userRoleBatchMemberSearch:'',userRoleApplicationSearch:'',userRoleBatchIdentity:'',userRoleBatchScope:'module',userRoleBatchResource:'',userRoleBatchRole:'',userRoleBatchAction:'assign',userRoleBatchModulesSelected:[],userRoleBatchModuleRoles:{},userRoleNativeBatchResults:[],userRoleBusy:false,userRoleError:'',systemAdminData:null,systemAdminBusy:false,systemAdminError:''};
 // Reuse the current signed Fund Tracker board context only for same-session route transitions.
 let frtNativeContextCache=null;
 // A work plan is an unsaved, signed-scope draft until Clock In succeeds.
@@ -1324,18 +1324,21 @@ let paseoReadRunId=0;
 async function loadPaseoManagement(cursor=null){
  const actor=auth.userId;
  if(!actor||!state.context||state.view!=='paseo')return;
+ const workspaceId=state.context.workspace_id;
  const runId=++paseoReadRunId;
  const current=()=>runId===paseoReadRunId&&auth.userId===actor&&
-   state.context?.user_id===actor&&state.view==='paseo';
+   state.context?.user_id===actor&&state.context?.workspace_id===workspaceId&&state.view==='paseo';
  if(!cursor)state.paseoManagement={status:'LOADING'};
  else state.paseoManagement={...state.paseoManagement,loadingMore:true};
  render();
  try{
   const token=await auth.token();
   if(!current())return;
-  const {readPaseoManagement}=await import('./apps/Paseo/native-admin.js');
+  const {readPaseoManagement,readSignedPaseoEntry}=await import('./apps/Paseo/native-admin.js');
   if(!current())return;
-  const result=await readPaseoManagement(token,{cursor});
+  const signedAccess=normalizeAuxiliaryApplicationAccess(state.context?.auxiliary_application_access);
+  const result=signedAccess?await readSignedPaseoEntry(db,{workspaceId,userId:actor,cursor}):
+   await readPaseoManagement(token,{cursor});
   if(current()){
    state.paseoManagement=cursor&&result.status==='VERIFIED'&&state.paseoManagement?.status==='VERIFIED'
     ? {...result,reservations:[...state.paseoManagement.reservations,...result.reservations]}
@@ -1377,6 +1380,8 @@ function renderPaseoNative(){
    </div>
   </section>`:current.status==='DENIED'?
   '<section class="pdl-crm-summary pdl-crm-notice" role="status"><h2>Administrator access unavailable</h2><p>This CRM account is not assigned to manage Paseo bookings. Public booking remains available.</p></section>':
+  current.status==='GUEST'?
+  '<section class="pdl-crm-summary pdl-crm-notice" role="status"><h2>Guest booking access</h2><p>Open public booking to reserve a court. Existing venue administrator access is managed separately.</p></section>':
   current.status==='UNAVAILABLE'?
   '<section class="pdl-crm-summary pdl-crm-notice" role="alert"><h2>Bookings could not be loaded</h2><p>Try refreshing your booking overview. Existing records have not been changed.</p></section>':
   '<section class="pdl-crm-summary pdl-crm-loading" role="status" aria-busy="true" aria-label="Loading booking overview"><div class="pdl-crm-skeleton pdl-crm-skeleton-heading"></div><div class="pdl-crm-metrics"><div class="pdl-crm-skeleton pdl-crm-skeleton-metric"></div><div class="pdl-crm-skeleton pdl-crm-skeleton-metric"></div></div></section>';
@@ -1397,7 +1402,7 @@ function renderPaseoNative(){
     <a class="pdl-crm-button pdl-crm-button-primary" href="./paseo/">Open public booking
      <span aria-hidden="true">↗</span></a>
    </section>
-   <section class="pdl-crm-action">
+   ${current.status==='GUEST'?'':`<section class="pdl-crm-action">
     <div class="pdl-crm-action-symbol" aria-hidden="true">${sidebarIcon('settings')}</div>
     <div class="pdl-crm-action-copy"><p class="pdl-crm-eyebrow">FOR STAFF</p>
      <h2>Booking administration</h2>
@@ -1407,7 +1412,7 @@ function renderPaseoNative(){
       <span aria-hidden="true">↗</span></a>
      <button class="pdl-crm-button pdl-crm-button-secondary" type="button" data-action="pdl-refresh">Refresh booking records</button>
     </div>
-   </section>
+   </section>`}
   </div>
   ${summary}
  </section>`;
@@ -1479,11 +1484,11 @@ function navigationApplications(){
  const projectLeadsAccess=currentProjectLeadsNavigation()?.allowed===true;
  return state.workspaceTransitionPending?[]:state.crmRoleSnapshot?
   workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards,{
-   projectLeadsAccess,materialAccess:state.crmRoleSnapshot?.userId===state.context?.user_id&&
+   projectLeadsAccess,auxiliaryAccess:state.context?.auxiliary_application_access,materialAccess:state.crmRoleSnapshot?.userId===state.context?.user_id&&
     state.crmRoleSnapshot?.workspaceId===state.context?.workspace_id&&
     state.crmRoleSnapshot?.identityRole===state.context?.profile?.platform_role?
     state.crmRoleSnapshot?.materialAccess??null:null
-  }):workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards,{projectLeadsAccess});
+  }):workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards,{projectLeadsAccess,auxiliaryAccess:state.context?.auxiliary_application_access});
 }
 const appOrderScope=()=>[state.context?.user_id||'anon',state.context?.workspace_id||'none'].join(':');
 /** Signed session-local basemap opt-in. No persisted third-party access consent. */
@@ -3530,7 +3535,7 @@ function render(){
    verified:state.adminVerified,data:state.userRoleData,selectedUserId:state.userRoleSelected,
    actorUserId:state.context?.user_id,busy:state.userRoleBusy||state.roleBusy,error:state.userRoleError,
    batchMode:state.userRoleBatchMode,batchSelected:state.userRoleBatchSelected,
-   batchMemberSearch:state.userRoleBatchMemberSearch,applicationAccessOnly:true,
+   batchMemberSearch:state.userRoleBatchMemberSearch,applicationSearch:state.userRoleApplicationSearch,applicationAccessOnly:true,
    batchModulesSelected:state.userRoleBatchModulesSelected,batchModuleRoles:state.userRoleBatchModuleRoles,
    batchAction:state.userRoleBatchAction,nativeBatchResults:state.userRoleNativeBatchResults
   }):''}));
@@ -4514,7 +4519,7 @@ async function loadUserRoleManagement(){
  if(state.adminVerified!==true || !(await roleConfig.adminVerified()))throw new ApiError('CRM administrator role management access denied.',403);
  const ctx=await db.context();
  if(ctx.user_id!==state.context?.user_id||ctx.workspace_id!==state.context?.workspace_id)throw new ApiError('Authoritative workspace changed.',403);
- const snapshot=await userRoleManager.snapshot(ctx.workspace_id,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true});
+ const snapshot=await userRoleManager.snapshot(ctx.workspace_id,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true,includeAuxiliaryAccess:true});
  if(!auth.isSignedIn||auth.userId!==ctx.user_id||state.context?.user_id!==ctx.user_id||state.context?.workspace_id!==ctx.workspace_id||state.workspaceTransitionPending)throw new ApiError('Authoritative workspace changed.',409);
  state.userRoleData=snapshot;
  if(state.systemAdminData?.workspaceId!==ctx.workspace_id||state.systemAdminData?.actorId!==ctx.user_id)
@@ -4525,6 +4530,7 @@ async function loadUserRoleManagement(){
   state.userRoleBatchResource='';
   state.userRoleBatchRole='';
   state.userRoleBatchModulesSelected=[];
+  state.userRoleApplicationSearch='';
   state.userRoleBatchModuleRoles={};
   state.userRoleNativeBatchResults=[];
   state.userRoleBatchIdentity=batchIdentity;
@@ -4535,15 +4541,8 @@ async function loadUserRoleManagement(){
  const validTargets=new Set(state.userRoleData.users.filter(user=>
   !user.protected&&user.id!==state.context?.user_id).map(user=>user.id));
  state.userRoleBatchSelected=state.userRoleBatchSelected.filter(id=>validTargets.has(id));
- const availableNativeModules=state.userRoleBatchModulesSelected.filter(moduleId=>{
-  if(moduleId==='project-leads')return state.userRoleData.projectLeadsAccessAvailable===true;
-  if(moduleId==='fueltrans')return state.userRoleData.fueltransWorkspaceAvailable===true;
-  if(moduleId==='tool-traceability')return state.userRoleData.toolTraceabilityWorkspaceAvailable===true;
-  if(moduleId==='fund-released-tracker')return state.userRoleData.frtWorkspaceAvailable===true;
-  if(moduleId==='charter-navigator')return state.userRoleData.charterWorkspaceAvailable===true;
-  if(moduleId==='material-request-hub')return state.userRoleData.workspaceScopedMrhAvailable===true;
-  return Object.hasOwn(MODULE_ROLE_OPTIONS,moduleId);
- });
+ const selectable=new Set(nativeAccessSelectableModuleIds(ROLE_MODULE_OPTIONS,state.userRoleData));
+ const availableNativeModules=state.userRoleBatchModulesSelected.filter(id=>selectable.has(id));
  state.userRoleBatchModulesSelected=availableNativeModules;
 
 }
@@ -7873,7 +7872,8 @@ async function onRoute(){
  }
  if(parts[0]!=='fm1')fm1Module?.unmountFm1Application();
  const applicationRoute=workspaceApplicationRouteAccess(hash,state.context?.workspace_id);
- if(!applicationRoute.allowed){
+ const auxiliaryDenied=normalizeAuxiliaryApplicationAccess(state.context?.auxiliary_application_access)?.[applicationRoute.application?.id]===false;
+ if(!applicationRoute.allowed||auxiliaryDenied){
   // Application ownership controls which workspace opens its navigation route.
   // Existing server-side role and data permissions are unchanged.
   routeSerial++;
@@ -7902,7 +7902,7 @@ async function onRoute(){
   history.replaceState(null,'',location.pathname+location.search+routeHome);
   approvedRouteHash=routeHome;
   await onRoute();
-  toast('This application belongs to Work Management. Switch to that workspace to open it.');
+  toast(auxiliaryDenied?'Application access is disabled.':'This application belongs to Work Management. Switch to that workspace to open it.');
   return;
  }
  if(parts[0]==='invitations'&&parts[1]==='accept'){
@@ -14009,6 +14009,15 @@ async function action(name,button){
    state.userRoleBatchSelected=selected;
    render();break;
  }
+ case 'user-role-native-select-all':
+ case 'user-role-native-clear-all':{
+   if(!state.adminVerified||state.userRoleBusy||!state.userRoleData||
+      !state.userRoleBatchMode||state.view!=='role-configuration'||
+      state.roleTab!=='application-access')break;
+   state.userRoleBatchModulesSelected=name==='user-role-native-select-all'?
+    nativeAccessSelectableModuleIds(ROLE_MODULE_OPTIONS,state.userRoleData):[];
+   render();break;
+ }
  case 'user-role-native-batch-review':{
    if(!state.adminVerified||state.userRoleBusy||!state.userRoleData||
       !state.userRoleBatchMode||state.view!=='role-configuration'||
@@ -14038,7 +14047,7 @@ async function action(name,button){
    const targetEmails=selectedIds.map(id=>snapshot.users.find(user=>user.id===id)?.email).filter(Boolean);
    const appLabels=applications.map(item=>{
     const name=nativeAccessModuleOptions(ROLE_MODULE_OPTIONS,snapshot).find(([id])=>id===item.moduleId)?.[1]||item.moduleId;
-    return '<li>'+e(name)+' — '+e(enabled?'Grant access (retain existing role or use application default)':'Revoke access (retain role)')+'</li>';
+    return '<li>'+e(name)+' — '+e(isAuxiliaryAccessApplication(item.moduleId)?(enabled?'Grant entry (retain domain memberships)':'Revoke entry (retain domain memberships)'):(enabled?'Grant access (retain existing role or use application default)':'Revoke access (retain role)'))+'</li>';
    }).join('');
    const fields='<div class="note">Review '+plan.operations.length+' planned member/application changes across '+
     applications.length+' selected application(s). '+plan.unchanged.length+' unchanged pair(s) will be skipped and '+
@@ -14061,7 +14070,7 @@ async function action(name,button){
     let readbackAvailable=false;
     try{
      const current=await userRoleManager.snapshot(ctx.workspace_id,{
-      includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true
+      includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true,includeAuxiliaryAccess:true
      });
      const freshPlan=planNativeApplicationBatch(current,{userIds:selectedIds,
       actorUserId:ctx.user_id,applications,enabled});
@@ -14429,7 +14438,7 @@ async function action(name,button){
      if(resourceId==='tool-traceability'&&
        state.userRoleData.toolTraceabilityWorkspaceAvailable!==true)
        throw new ApiError('Tool Traceability workspace membership is not installed yet.',409);
-     const scopedAllowed=(resourceId==='project-leads'&&accessOnly&&state.userRoleData.projectLeadsAccessAvailable===true)||['material-request-hub','toolbox-issues','tool-traceability','fund-released-tracker'].includes(resourceId)||
+     const scopedAllowed=(isAuxiliaryAccessApplication(resourceId)&&accessOnly&&state.userRoleData.auxiliaryAccessAvailable===true)||(resourceId==='project-leads'&&accessOnly&&state.userRoleData.projectLeadsAccessAvailable===true)||['material-request-hub','toolbox-issues','tool-traceability','fund-released-tracker'].includes(resourceId)||
        (resourceId==='charter-navigator'&&state.userRoleData.charterWorkspaceAvailable===true)||
        (SCOPED_SIX_MODULE_IDS.includes(resourceId)&&state.userRoleData.scopedSixAvailable===true);
      const globalScopeBlocked=!scopedAllowed&&workspaceCount>1;
@@ -14440,6 +14449,7 @@ async function action(name,button){
    const record=scope==='module'?
       state.userRoleData.moduleAssignments.find(r=>r.userId===userId&&r.moduleId===resourceId):
       state.userRoleData.boardAssignments.find(r=>r.userId===userId&&r.boardId===resourceId);
+   if(isAuxiliaryAccessApplication(resourceId)&&(!accessOnly||state.userRoleData.auxiliaryAccessAvailable!==true||record?.accessOnly!==true))throw new ApiError('Signed application access assignment unavailable.',409);
    if(resourceId==='project-leads'&&(!accessOnly||state.userRoleData.projectLeadsAccessAvailable!==true||!record))throw new ApiError('Existing signed Project Leads membership required.',409);
    if(record?.role==='owner')throw new ApiError('Board owner is protected.',403);
    const options=scope==='module'?(resourceId==='fueltrans'&&state.userRoleData.fueltransWorkspaceAvailable===true?FUELTRANS_WORKSPACE_ROLES:nativeAccessRoleOptions(resourceId,MODULE_ROLE_OPTIONS[resourceId])):['viewer','editor'];
@@ -14452,7 +14462,7 @@ async function action(name,button){
    if(!label)throw new ApiError('Unknown board or application.');
    const fields='<div class="note">Target: '+e(user.name||user.email)+' / '+e(label)+
        '. The change is enforced immediately by the existing central backend and recorded in immutable audit history.</div>'+
-      (accessOnly?(resourceId==='project-leads'?'<p>The existing mapped role is retained. Manage roles inside Project Leads.</p>':'<p>Existing supported application roles are retained. First-time grants use '+e(moduleRoleDisplayLabel(resourceId,current))+'. Manage roles inside the application.</p>')+(isIneffectiveCharterLegacy(resourceId,record)?'<p>The old Employee entry is not an effective Charter role. This grant creates a workspace user membership without changing the legacy record.</p>':''):
+      (accessOnly?(isAuxiliaryAccessApplication(resourceId)?'<p>Only application entry is changed. Existing operational roles and domain memberships are retained.</p>':resourceId==='project-leads'?'<p>The existing mapped role is retained. Manage roles inside Project Leads.</p>':'<p>Existing supported application roles are retained. First-time grants use '+e(moduleRoleDisplayLabel(resourceId,current))+'. Manage roles inside the application.</p>')+(isIneffectiveCharterLegacy(resourceId,record)?'<p>The old Employee entry is not an effective Charter role. This grant creates a workspace user membership without changing the legacy record.</p>':''):
        enabled?select('Role','role',options.map(r=>[r,moduleRoleDisplayLabel(resourceId,r)]),current):'');
    const reviewedWorkspace=state.context?.workspace_id,reviewedActor=state.context?.user_id;
    openModal(accessOnly?(enabled?'Grant application access':'Revoke application access'):(enabled?'Assign / modify':'Revoke')+' role',fields,async fd=>{
@@ -14460,7 +14470,7 @@ async function action(name,button){
       state.userRoleBusy=true;
       try{
        if(accessOnly){
-        const fresh=await userRoleManager.snapshot(reviewedWorkspace,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true});
+        const fresh=await userRoleManager.snapshot(reviewedWorkspace,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true,includeAuxiliaryAccess:true});
         const actual=fresh.moduleAssignments.find(r=>r.userId===userId&&r.moduleId===resourceId);
         if(JSON.stringify(actual??null)!==JSON.stringify(record??null)||state.context?.workspace_id!==reviewedWorkspace||state.context?.user_id!==reviewedActor)
          throw new ApiError('Application membership changed since review. Reopen the confirmation.',409);
@@ -14482,7 +14492,7 @@ async function action(name,button){
        currentNativeLocalRoleModule()!==moduleId||!(await roleConfig.adminVerified()))
       throw new ApiError('Application role configuration context changed.',403);
    };
-   const readSnapshot=()=>userRoleManager.snapshot(workspaceId,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true});
+   const readSnapshot=()=>userRoleManager.snapshot(workspaceId,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true,includeAuxiliaryAccess:true});
    await assertScope();
    const editor=await import('./native-application-role-editor.js?v=cp-native-access-split-02d');
    const snapshot=await readSnapshot();
@@ -17031,11 +17041,13 @@ root.addEventListener('change',event=>{
   if(element.matches('[data-user-role-batch-app]')&&
      state.view==='role-configuration'&&state.roleTab==='application-access'){
    const moduleId=String(element.value||'');
-   if(!nativeAccessModuleOptions(ROLE_MODULE_OPTIONS,state.userRoleData).some(([id])=>id===moduleId))return;
+   if(!nativeAccessSelectableModuleIds(ROLE_MODULE_OPTIONS,state.userRoleData).includes(moduleId))return;
    const selected=new Set(state.userRoleBatchModulesSelected);
    if(element.checked)selected.add(moduleId);else selected.delete(moduleId);
    state.userRoleBatchModulesSelected=[...selected];
    const count=state.userRoleBatchModulesSelected.length;
+   const clearApps=root.querySelector('[data-action="user-role-native-clear-all"]');
+   if(clearApps)clearApps.disabled=!count||state.userRoleBusy;
    const pairs=state.userRoleBatchSelected.length*count;
    const review=root.querySelector('[data-action="user-role-native-batch-review"]');
    if(review){review.disabled=!pairs;review.textContent='Review '+pairs+' member/application pairs';}
@@ -17818,6 +17830,15 @@ root.addEventListener('input',event=>{
   const query=String(event.target.value||'').trim().toLocaleLowerCase();
   for(const row of root.querySelectorAll('[data-board-hide-option]'))
    row.hidden=!row.dataset.boardHideOption.includes(query);
+  return;
+ }
+ if(event.target.id==='user-role-application-search'&&state.view==='role-configuration'&&
+    state.roleTab==='application-access'&&state.adminVerified){
+  const query=String(event.target.value).slice(0,120);
+  state.userRoleApplicationSearch=query;
+  const needle=query.trim().toLocaleLowerCase();
+  for(const row of root.querySelectorAll('[data-native-access-name]'))
+   row.hidden=!row.dataset.nativeAccessName.includes(needle);
   return;
  }
  if(event.target.id==='user-role-batch-member-search'&&

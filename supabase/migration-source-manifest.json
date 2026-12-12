@@ -3395,6 +3395,13 @@
       "file": "20261211120003_cp_intracom_bootstrap_full_control.sql",
       "bytes": 4431,
       "sha256": "219a886ab9f19f6c0b0a11d3f74a12dd0caa8ac373fa171f7dde2368e405b7af"
+    },
+    {
+      "version": "20261211130000",
+      "name": "cp_crm_app_access_03b_unified_entry_access",
+      "file": "20261211130000_cp_crm_app_access_03b_unified_entry_access.sql",
+      "bytes": 15136,
+      "sha256": "01816416ad219af9387a87989ed78e8befab2bea81aa5ad66f90c133e1d164a0"
     }
   ],
   "applied_only": [

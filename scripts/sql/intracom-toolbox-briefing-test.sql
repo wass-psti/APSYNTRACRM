@@ -308,9 +308,12 @@ declare
   monday_at timestamptz;
   tuesday_at timestamptz;
 begin
-  friday:=today-((extract(isodow from today)::integer+2)%7);
-  if friday>=today then friday:=friday-7; end if;
-  monday:=friday+3;
+  -- Keep both scheduled snapshots in the past; a future Monday snapshot
+  -- would correctly suppress an older failed-snapshot alert.
+  monday:=today-((extract(isodow from today)::integer+6)%7);
+  if monday>=today then monday:=monday-7; end if;
+  friday:=monday-3;
+  assert friday<monday and monday<today;
   friday_at:=(friday+time '07:05') at time zone 'Asia/Manila';
   monday_at:=(monday+time '07:05') at time zone 'Asia/Manila';
   tuesday_at:=(monday+1+time '07:05') at time zone 'Asia/Manila';

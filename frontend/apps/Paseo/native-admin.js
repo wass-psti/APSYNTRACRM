@@ -37,3 +37,28 @@ export async function readPaseoManagement(token,{request=fetch,signal,cursor=nul
   })),
  };
 }
+
+// Use signed CRM entry when the access context advertises it. No legacy fallback
+// is allowed after a signed denial.
+export async function readSignedPaseoEntry(api,{workspaceId,userId,cursor=null,query=''}={}){
+ const result=await api.rpc('paseo_crm_entry_v1',{
+  p_workspace_id:workspaceId,p_query:String(query).trim(),
+  p_before_created_at:cursor?.beforeCreatedAt??null,p_before_id:cursor?.beforeId??null
+ });
+ if(result?.contract!=='paseo-crm-entry-v1'||result.workspaceId!==workspaceId||result.userId!==userId)
+  throw Error('Invalid signed Paseo response.');
+ if(result.status==='GUEST'){
+  if(Object.hasOwn(result,'reservations')||Object.hasOwn(result,'courtCount'))
+   throw Error('Invalid guest booking projection.');
+  return {status:'GUEST'};
+ }
+ if(result.status!=='VERIFIED'||!Number.isInteger(result.courtCount)||result.courtCount<0||
+  !Number.isInteger(result.enabledCourtCount)||result.enabledCourtCount<0||
+  result.enabledCourtCount>result.courtCount||!Array.isArray(result.reservations)||
+  !result.reservations.every(r=>['id','name','bookingStatus','paymentStatus'].every(k=>typeof r[k]==='string'))||
+  (result.nextCursor!=null&&(typeof result.nextCursor.beforeCreatedAt!=='string'||typeof result.nextCursor.beforeId!=='string')))
+   throw Error('Invalid signed Paseo management projection.');
+ return {status:'VERIFIED',courtCount:result.courtCount,enabledCourtCount:result.enabledCourtCount,
+  reservations:result.reservations.map(({id,name,bookingStatus,paymentStatus})=>({id,name,bookingStatus,paymentStatus})),
+  nextCursor:result.nextCursor??null};
+}

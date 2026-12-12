@@ -245,7 +245,8 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  };
  const reads=new Set(names('BOARD_READ_RPC'));
  const writes=names('BOARD_MUTATION_RPC');
- assert.equal(writes.length,85); // Native TalkBox archive, subtask removal and attachment registration invalidate cached reads.
+ assert.equal(writes.length,86); // Includes TalkBox writes and the unified application-entry access mutation.
+ assert.ok(writes.includes('apsyntra_auxiliary_access_set_v1'),'Application-entry changes must invalidate signed access and management snapshots.');
  for(const name of ['toolbox_issues_create_issue','toolbox_issues_update_issue','toolbox_issues_add_update','toolbox_issues_create_subitem','toolbox_issues_update_subitem',
   'toolbox_issues_archive_issue','toolbox_issues_delete_subitem',
   'toolbox_issues_register_attachment',

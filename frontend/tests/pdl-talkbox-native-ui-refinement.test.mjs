@@ -45,7 +45,9 @@ test('modern Paseo launcher retains public and administrator links and both acti
  assert.match(app, /e\(record\.id\)/);
  assert.match(app, /e\(record\.name\)/);
  assert.match(app, /e\(record\.paymentStatus\)/);
- assert.match(app, /const result=await readPaseoManagement\(token,\{cursor\}\)/);
+ assert.match(app, /const signedAccess=normalizeAuxiliaryApplicationAccess\(state\.context\?\.auxiliary_application_access\)/);
+ assert.match(app, /const result=signedAccess\?await readSignedPaseoEntry\(db,\{workspaceId,userId:actor,cursor\}\):/);
+ assert.match(app, /await readPaseoManagement\(token,\{cursor\}\)/);
 });
 
 test('native application routes display their own workspace breadcrumb', () => {
