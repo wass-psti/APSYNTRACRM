@@ -37063,6 +37063,142 @@ html[data-aps-monday-theme="dark"] {
   #app#app :is(.aps-overview,.aps-sidebar,.aps-boards) :is(a,button) { transition:none; transform:none; }
 }
 
+/* Bind native component palettes where the host already provides the module's
+   stylesheet. No route detection, cross-app resets or workflow state colours. */
+@media screen {
+  #app#app .shell, #app#app .shell .aps-sidebar {
+    --shell-line: var(--ws-edge);
+    --shell-surface: var(--ws-surface);
+    --shell-ink: var(--ws-ink);
+    --shell-muted: var(--ws-muted);
+    --shell-hover: var(--ws-canvas);
+    --shell-accent: var(--ws-accent);
+    --shell-selected: var(--ws-tint);
+    --tt-shell-bg: var(--ws-canvas);
+    --tt-shell-surface: var(--ws-surface);
+    --tt-shell-ink: var(--ws-ink);
+    --tt-shell-title: var(--ws-ink);
+    --tt-shell-muted: var(--ws-muted);
+    --tt-shell-line: var(--ws-edge);
+    --tt-shell-accent: var(--ws-accent);
+    --tt-shell-hover: var(--ws-canvas);
+    --tt-shell-selected: var(--ws-tint);
+  }
+  #app .shell :is(.chatroom-root,.ic-react-root) {
+    --crm-canvas: var(--ws-canvas);
+    --crm-surface: var(--ws-surface);
+    --crm-surface-raised: var(--ws-surface);
+    --crm-surface-soft: var(--ws-canvas);
+    --crm-surface-hover: var(--ws-tint);
+    --crm-ink: var(--ws-ink);
+    --crm-muted: var(--ws-muted);
+    --crm-line: var(--ws-edge);
+    --crm-accent: var(--ws-action);
+    --crm-accent-soft: var(--ws-tint);
+    --crm-accent-hover: #085950;
+    --crm-focus: var(--ws-focus);
+    --chatroom-accent: var(--ws-action);
+  }
+  #app .shell .dda-app {
+    --dda-surface: var(--ws-surface);
+    --dda-ink: var(--ws-ink);
+    --dda-muted: var(--ws-muted);
+    --dda-border: var(--ws-edge);
+    --dda-soft: var(--ws-canvas);
+    --dda-accent: var(--ws-accent);
+  }
+  #app .shell .fm1-app {
+    --fm1-surface: var(--ws-surface);
+    --fm1-soft: var(--ws-canvas);
+    --fm1-ink: var(--ws-ink);
+    --fm1-muted: var(--ws-muted);
+    --fm1-line: var(--ws-edge);
+    --fm1-accent: var(--ws-action);
+  }
+  #app .shell .tool-traceability {
+    --ttr-bg: var(--ws-canvas);
+    --ttr-card: var(--ws-surface);
+    --ttr-text: var(--ws-ink);
+    --ttr-border: var(--ws-edge);
+    --ttr-muted: var(--ws-muted);
+  }
+  #app .shell .ms-native-sourcing {
+    --ms-bg: var(--ws-canvas);
+    --ms-surface: var(--ws-surface);
+    --ms-ink: var(--ws-ink);
+    --ms-muted: var(--ws-muted);
+    --ms-line: var(--ws-edge);
+    --ms-soft: var(--ws-tint);
+    --ms-accent: var(--ws-accent);
+    --ms-accent-strong: var(--ws-ink);
+  }
+  #app .shell #fueltrack-react-host .ft3-react-app {
+    --ft3-ink: var(--ws-ink);
+    --ft3-muted: var(--ws-muted);
+    --ft3-border: var(--ws-edge);
+    --ft3-surface: var(--ws-surface);
+    --ft3-subtle: var(--ws-canvas);
+    border-radius: var(--ws-radius);
+    box-shadow: none;
+  }
+  #app .shell .project-leads-registry {
+    --bg: var(--ws-canvas);
+    --panel: var(--ws-surface);
+    --ink: var(--ws-ink);
+    --mute: var(--ws-muted);
+    --line: var(--ws-edge);
+    --acc: var(--ws-accent);
+    --accbg: var(--ws-tint);
+    --sidebar-active: #11665e;
+    --sidebar-hover: #1d4653;
+  }
+  html[data-aps-monday-theme="dark"] #app .shell .project-leads-registry { color-scheme:dark; }
+  #app .shell .project-leads-registry .pl-original-sidebar { background:#102e3c; }
+  #app .shell .project-leads-registry :is(.pl-kanban-column, thead th) { background:var(--ws-canvas); color:var(--ws-muted); }
+  #app .shell .project-leads-registry td { border-color:var(--ws-edge); }
+  #app .shell .project-leads-registry :is(.pl-original-content,.pl-lead-drawer) :is(button[type="submit"],.pl-add-lead) {
+    background:var(--ws-action); color:white; border-color:transparent;
+  }
+  #app .shell .project-leads-registry .pl-original-content .pl-kpi-card {
+    text-align:start; border-radius:var(--ws-radius); padding:16px;
+  }
+  #app .shell .project-leads-registry button.pl-kpi-card:hover { background:var(--ws-tint); }
+  #app .shell .project-leads-registry .pl-kpi-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr)); }
+  #app .shell :is(.pl-kpi-value,.frt-ref-metric,.tl-analytics-kpis,.ft3-analytics-kpi,.ttr-metric,.dda-metric,.fm1-metric-card,.ms-native-metric,.oi-metric-card,.ee-metric,.tb-metric) {
+    font-variant-numeric:tabular-nums;
+    overflow-wrap:anywhere;
+    min-width:0;
+  }
+  /* Preserve the table and its cell relationships at narrow widths. A focus
+     outline drawn inside the scrolling element cannot be clipped by its parent. */
+  #app .shell :is(.pl-table-scroll,.oi-table-scroll,.tt-log-table-scroll,.fm1-table-wrap,.ms-native-table-scroll,.frt-ref-table-scroll,.frt-ic-table-scroll,.dda-insight-table-scroll,.ft3-request-table-scroll,.ft3-analytics-table-scroll,.ft3-light-table-scroll) {
+    max-width:100%;
+    min-width:0;
+    scroll-padding-inline:12px;
+    overscroll-behavior-inline:contain;
+    scrollbar-color:var(--ws-muted) var(--ws-canvas);
+  }
+  #app .shell :is(.pl-table-scroll,.oi-table-scroll,.tt-log-table-scroll,.fm1-table-wrap,.ms-native-table-scroll,.frt-ref-table-scroll,.frt-ic-table-scroll,.dda-insight-table-scroll,.ft3-request-table-scroll,.ft3-analytics-table-scroll,.ft3-light-table-scroll):focus-visible {
+    outline:2px solid var(--ws-focus);
+    outline-offset:-2px;
+  }
+  #app .shell .application-role-tabs .application-role-tab[aria-selected="true"] {
+    background:var(--ws-tint); color:var(--ws-accent);
+  }
+}
+@media screen and (max-width:810px) {
+  #app .shell .project-leads-registry .pl-controls {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:8px;
+  }
+  #app .shell .project-leads-registry .pl-controls :is(button,input:not([type="checkbox"]),select) { min-height:44px; }
+  #app .shell .project-leads-registry .pl-kanban { scroll-snap-type:x proximity; }
+  #app .shell .project-leads-registry .pl-kanban-column { scroll-snap-align:start; max-width:82vw; }
+  #app .shell .project-leads-registry :is(.pl-view-scroll,.pl-detail-tabs,.pl-sidebar-nav) {
+    scroll-snap-type:x proximity; overscroll-behavior-inline:contain;
+  }
+  #app .shell .project-leads-registry :is(.pl-nav-item,.pl-detail-tabs > button) { scroll-snap-align:start; min-height:44px; }
+}
+
 /* frontend/monday-inspired-ui.css */
 /* APSYNTRA CRM / Monday-inspired UI — isolated presentation pass.
  * Boards and the workspace chrome only. No domain, auth, or RPC overrides.
