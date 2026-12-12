@@ -271,6 +271,6 @@ test("individual Edit Attendance keeps advanced controls collapsed and exposes a
     ),
   );
   assert.ok(
-    css.includes(".tt-admin-editor-actions{\n  flex:none;position:static"),
+    css.includes("flex:none;position:static;padding:17px 29px"),
   );
 });
