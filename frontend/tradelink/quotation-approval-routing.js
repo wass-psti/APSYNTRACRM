@@ -15,7 +15,7 @@ const departmentHeads = ['sales-head', 'rd-head', 'ifab-head'];
  * Foreign denominations take precedence and never consult an exchange rate.
  */
 export function proposedQuotationApprovalRoute({
-  documentType, currency, phpTotalCentavos, isApsCreator
+  documentType, currency, phpTotalCentavos, isApsCreator, creatorApprovalFree = false
 }) {
   if (documentType !== 'quotation') return null;
   if (!TRADELINK_CURRENCIES.includes(currency)) {
@@ -24,12 +24,17 @@ export function proposedQuotationApprovalRoute({
   if (typeof isApsCreator !== 'boolean') {
     throw new TypeError('Verified quotation creator classification required.');
   }
+  if (typeof creatorApprovalFree !== 'boolean') {
+    throw new TypeError('Verified creator exemption classification required.');
+  }
   if (currency !== 'PHP') {
+    if (creatorApprovalFree) return { policy: 'gm-creator-approval-free-v1', requiredApprovers: [] };
     return { policy: 'quotation-foreign-gm-v1', requiredApprovers: ['gm'] };
   }
   if (!Number.isSafeInteger(phpTotalCentavos) || phpTotalCentavos < 0) {
     throw new RangeError('PHP quotation total must be nonnegative integer centavos.');
   }
+  if (creatorApprovalFree) return { policy: 'gm-creator-approval-free-v1', requiredApprovers: [] };
   if (phpTotalCentavos >= QUOTATION_APPROVAL_THRESHOLD_CENTAVOS) {
     return {
       policy: 'quotation-local-high-v1',

@@ -1036,10 +1036,10 @@ export function calculateTradeLinkDraftLocalAmounts(fields){
   phpEquivalent:needsRate&&!hasRate?null:result.phpEquivalent};
 }
 /** Pure DOM text updates inside the existing signed Draft form; no API/write. */
-export function quotationRoutingPreviewText(currency,total,creatorIsGm){
+export function quotationRoutingPreviewText(currency,total,creatorIsGm,creatorApprovalFree=false){
  try{
   const cents=currency==='PHP'&&typeof total==='number'&&Number.isFinite(total)?Math.round(total*100):null;
-  const route=proposedQuotationApprovalRoute({documentType:'quotation',currency,phpTotalCentavos:cents,isApsCreator:creatorIsGm});
+  const route=proposedQuotationApprovalRoute({documentType:'quotation',currency,phpTotalCentavos:cents,isApsCreator:creatorIsGm,creatorApprovalFree});
   return route.requiredApprovers.length?route.requiredApprovers.length+' required: '+route.requiredApprovers.map(quotationApprovalStageLabel).join(', '):'No required approvals — creator exemption.';
  }catch{return 'Enter valid quotation amounts. The server determines the final route.';}
 }
@@ -1054,7 +1054,7 @@ export function updateTradeLinkDraftLocalAmounts(form){
  };
  const result=calculateTradeLinkDraftLocalAmounts(fields);
  const routePreview=form.querySelector('[data-tl-quotation-route-preview]');
- if(routePreview)routePreview.textContent=quotationRoutingPreviewText(fields.get('currency'),result?.total??null,routePreview.dataset.creatorIsGm==='true');
+ if(routePreview)routePreview.textContent=quotationRoutingPreviewText(fields.get('currency'),result?.total??null,routePreview.dataset.creatorIsGm==='true',routePreview.dataset.creatorApprovalFree==='true');
  const currency=panel.querySelector('[data-tradelink-draft-amount-currency]');
  if(currency)currency.textContent=result?.currency||'—';
  const unit=currencyUnit(fields.get('currency'));
@@ -1504,7 +1504,9 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
   row?.approval_policy===DSENAGAN_MANAGEMENT_SINGLE_POLICY||
   actorEmail.trim().toLowerCase()==='dsenagan@watchdogautomation.com.ph'&&(!editing||row?.created_by===actorId));
  const savedPolicy=reviewRow?.approvalPolicy||null;
- const approvalFreeControls=editing?savedPolicy===GM_CREATOR_APPROVAL_FREE_POLICY&&approvalFree:approvalFree;
+ const configuredCreatorExemption=automaticQuotationApproval&&tradeLinkApprovalFreeDraftPreview({
+  executivePreview:tradeLinkGmApprovalPreview(actorEmail,actorModuleRole),actorId,record:editing?row:null});
+ const approvalFreeControls=editing?savedPolicy===GM_CREATOR_APPROVAL_FREE_POLICY:approvalFree||configuredCreatorExemption;
  const singleApprovalControls=editing?savedPolicy===DSENAGAN_MANAGEMENT_SINGLE_POLICY:singleApproval;
  const contactEmailError=type==='quotation'&&
   tradeLinkDraftFieldForError(error)==='customerEmail'?error:'';
@@ -1567,8 +1569,8 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
         !(editing&&row.workflow_state==='approved'&&id==='draft');
        const disabled=!selectable;
        return '<option value="'+escape(id)+'"'+(id===selectedStatus?' selected':'')+
-        (disabled?' disabled':'')+'>'+escape(approvalFree&&id==='for-approval'?'Approved (on save)':label)+'</option>';
-      }).join('')+'</select><small id="tl-reference-status-help">'+(approvalFree?'Save requests approval-free completion. The server confirms eligibility and the saved status. Select Draft explicitly to save as Draft.':'Save defaults to For Approval. Select Draft explicitly to save as Draft. Approved is assigned automatically after all required reviewers validate.')+'</small></label>'+
+        (disabled?' disabled':'')+'>'+escape((approvalFree||configuredCreatorExemption)&&id==='for-approval'?'Approved (on save)':label)+'</option>';
+      }).join('')+'</select><small id="tl-reference-status-help">'+((approvalFree||configuredCreatorExemption)?'Save requests approval-free completion. The server confirms eligibility and the saved status. Select Draft explicitly to save as Draft.':'Save defaults to For Approval. Select Draft explicitly to save as Draft. Approved is assigned automatically after all required reviewers validate.')+'</small></label>'+
      '<label class="tl-draft-field"><span>Document number</span>'+
       '<input name="documentNumber" value="'+escape(fieldValue('documentNumber',data.documentNumber||''))+'" '+
        (editing||TL03_AUTOMATIC_NUMBERING_ENABLED?'readonly ':'required maxlength="120" pattern="[A-Za-z0-9][A-Za-z0-9._ /-]*" ')+
@@ -1673,7 +1675,7 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
     actorEmail,documentSaved:editing,documentId,workflowState:savedWorkflowState,reviewStages,reviewRow,reviewBlocked,automaticQuotationApproval,approvalFreePreview:approvalFreeControls,singleApprovalPreview:singleApprovalControls,gmPreview:tradeLinkGmApprovalPreview(actorEmail,actorModuleRole)}):
     renderReferenceModuleWorkflow(type,fieldValue,data,creatorName,{
      actorEmail,documentSaved:editing,documentId,workflowState:savedWorkflowState,reviewStages,reviewRow,reviewBlocked,approvalFreePreview:approvalFreeControls,gmPreview:tradeLinkGmApprovalPreview(actorEmail,actorModuleRole)}))+
-   (automaticQuotationApproval?'<section class="tl-reference-approval-stage" aria-label="Proposed approval route"><h5>Next revision approval preview</h5><p data-tl-quotation-route-preview data-creator-is-gm="'+quotationConfiguration.creatorIsGm+'" aria-live="polite">'+escape(quotationRoutingPreviewText(inputUnit,calculateTradeLinkAmounts({items:lines,currency:inputUnit,discountType:fieldValue('discountType',data.discountType||'percentage'),discountValue:Number(fieldValue('discountValue',data.discountValue||0)),vatType:fieldValue('vatType',data.vatType||'')}).total,quotationConfiguration.creatorIsGm))+'</p><small>Local estimate only. Final routing is calculated from the signed saved revision.</small></section>':'')+
+   (automaticQuotationApproval?'<section class="tl-reference-approval-stage" aria-label="Proposed approval route"><h5>Next revision approval preview</h5><p data-tl-quotation-route-preview data-creator-is-gm="'+quotationConfiguration.creatorIsGm+'" data-creator-approval-free="'+configuredCreatorExemption+'" aria-live="polite">'+escape(quotationRoutingPreviewText(inputUnit,calculateTradeLinkAmounts({items:lines,currency:inputUnit,discountType:fieldValue('discountType',data.discountType||'percentage'),discountValue:Number(fieldValue('discountValue',data.discountValue||0)),vatType:fieldValue('vatType',data.vatType||'')}).total,quotationConfiguration.creatorIsGm,configuredCreatorExemption))+'</p><small>Local estimate only. Final routing is calculated from the signed saved revision.</small></section>':'')+
    '<div class="tl-draft-actions">'+
     '<button type="button" class="secondary" data-action="tradelink-draft-clear">Clear form</button>'+
    '</div><p data-tradelink-draft-preview-status data-validation="pending" role="status" aria-live="polite" aria-atomic="true">'+

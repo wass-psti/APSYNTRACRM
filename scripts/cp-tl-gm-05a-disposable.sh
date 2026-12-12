@@ -110,6 +110,10 @@ if [[ -f "$ROOT/sql/candidates/cp-tl-quotation-approval-01b.sql" ]]; then
  done
  if [[ -f "$ROOT/sql/candidates/cp-tl-quotation-approval-01e-atomic.sql" ]]; then
   bash "$ROOT/scripts/cp-tl-quotation-release-disposable.sh" "$NAME" compare
+  for file in sql/candidates/cp-tl-gm-approval-recovery-01a.sql sql/tests/cp-tl-gm-approval-recovery-01a-disposable.sql; do
+   echo "== $file =="
+   docker exec -i "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d quotation_release -q -f "/repo/$file"
+  done
  fi
  bash "$ROOT/scripts/cp-tl-quotation-concurrency-disposable.sh" "$NAME"
 fi
