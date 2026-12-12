@@ -292,7 +292,7 @@ test('individual attendance editor exposes one keyboard-accessible internal scro
  assert.match(html,/class="tt-admin-editor-body" data-tt-edit-record-scroll-region role="region" aria-label="Attendance record fields" tabindex="0"/);
  const css=readFileSync(new URL('../time-tracker-log-admin.css',import.meta.url),'utf8');
  assert.match(css,/\.tt-admin-editor-fields\{\s*display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;\s*overflow:hidden/);
- assert.match(css,/\.tt-admin-editor-body\{\s*display:grid;flex:1 1 auto;min-width:0;min-height:0;width:100%;[\s\S]*?overflow-y:auto;overflow-x:hidden/);
+ assert.match(css,/\.tt-admin-editor-body\{\s*display:grid;flex:1 1 auto;min-width:0;min-height:0;width:100%;\s*max-height:calc\(100dvh - 240px\);[\s\S]*?overflow-y:auto;overflow-x:hidden/);
  assert.match(css,/-webkit-overflow-scrolling:touch/);
  assert.match(css,/data-tt-edit-record-scroll-region\]:focus-visible/);
 });
