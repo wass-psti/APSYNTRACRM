@@ -230,35 +230,47 @@ test("individual Edit Attendance keeps advanced controls collapsed and exposes a
     records: [record],
   };
   const collapsed = renderEditor(editor);
-  assert.match(
-    collapsed,
-    /class="tt-admin-editor-body" data-tt-edit-record-scroll-region="" role="region" aria-label="Attendance record fields" tabindex="0"/,
+  assert.ok(
+    collapsed.includes(
+      'class="tt-admin-editor-body" data-tt-edit-record-scroll-region="" role="region" aria-label="Attendance record fields" tabindex="0"',
+    ),
   );
-  assert.match(collapsed, /<details class="tt-edit-record-advanced">/);
-  const advanced = collapsed.match(/<details class="tt-edit-record-advanced">[\\s\\S]*?<\\/details>/)?.[0] || "";
-  assert.match(advanced, /name="durationMode"/);
-  assert.match(advanced, /name="durationHours"/);
-  assert.match(advanced, /Working duration \\(advanced\\)/);
+  const detailsStart = collapsed.indexOf(
+    '<details class="tt-edit-record-advanced">',
+  );
+  const detailsEnd = collapsed.indexOf("</details>", detailsStart);
+  assert.ok(detailsStart >= 0 && detailsEnd > detailsStart);
+  const advanced = collapsed.slice(
+    detailsStart,
+    detailsEnd + "</details>".length,
+  );
+  assert.ok(advanced.includes('name="durationMode"'));
+  assert.ok(advanced.includes('name="durationHours"'));
+  assert.ok(advanced.includes("Working duration (advanced)"));
 
   const manual = renderEditor({
     ...editor,
     records: [{ ...record, creditedMsOverride: 3600000 }],
   });
-  assert.match(manual, /<details class="tt-edit-record-advanced" open="">/);
-  assert.match(manual, /name="durationHours"/);
+  assert.ok(
+    manual.includes(
+      '<details class="tt-edit-record-advanced" open="">',
+    ),
+  );
+  assert.ok(manual.includes('name="durationHours"'));
 
   const css = readFileSync("frontend/time-tracker-log-admin.css", "utf8");
-  assert.match(
-    css,
-    /\\.tt-edit-record-advanced:not\\(\\[open\\]\\)\\s*>\\s*:not\\(summary\\)\\s*\\{\\s*display:none;\\s*\\}/,
+  assert.ok(
+    css.includes(
+      ".tt-edit-record-advanced:not([open]) > :not(summary){display:none}",
+    ),
   );
-  assert.match(
-    css,
-    /\\.tt-admin-editor-body\\[data-tt-edit-record-scroll-region\\]:focus-visible/,
+  assert.ok(
+    css.includes(
+      ".tt-admin-editor-body[data-tt-edit-record-scroll-region]:focus-visible",
+    ),
   );
-  assert.match(
-    css,
-    /\\.tt-admin-editor-actions\\{\\s*flex:none/,
+  assert.ok(
+    css.includes(".tt-admin-editor-actions{\n  flex:none;position:static"),
   );
 });
-
