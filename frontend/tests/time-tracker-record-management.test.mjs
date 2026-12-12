@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {
  buildTimeTrackerAdminPatch,parseTimeTrackerAdminDateTime,
  renderTimeTrackerAdminEditor,renderTimeTrackerAdminDeleteDialog,timeTrackerAdminDateTimeLocal,
@@ -282,6 +283,18 @@ test('individual and bulk editors expose consistent redesigned context and guida
  assert.match(bulk,/2 records selected/);
  assert.match(bulk,/BULK CORRECTION/);
  assert.match(bulk,/Blank fields are preserved/);
+});
+
+test('individual attendance editor exposes one keyboard-accessible internal scroll region',()=>{
+ const html=renderTimeTrackerAdminEditor({
+  editor:{mode:'single',recordIds:[recordId],records:[completedRecord()]}
+ });
+ assert.match(html,/class="tt-admin-editor-body" data-tt-edit-record-scroll-region role="region" aria-label="Attendance record fields" tabindex="0"/);
+ const css=readFileSync(new URL('../time-tracker-log-admin.css',import.meta.url),'utf8');
+ assert.match(css,/\.tt-admin-editor-fields\{\s*display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;\s*overflow:hidden/);
+ assert.match(css,/\.tt-admin-editor-body\{\s*display:grid;flex:1 1 auto;min-width:0;min-height:0;width:100%;\s*max-height:calc\(100dvh - 240px\);[\s\S]*?overflow-y:auto;overflow-x:hidden/);
+ assert.match(css,/-webkit-overflow-scrolling:touch/);
+ assert.match(css,/data-tt-edit-record-scroll-region\]:focus-visible/);
 });
 
 test('individual and bulk deletion use a custom accessible confirmation dialog',()=>{

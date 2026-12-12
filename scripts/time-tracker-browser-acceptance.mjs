@@ -1286,6 +1286,82 @@ try {
     "System Admin individual attendance editor",
   );
 
+  // CP-TT-EDIT-MODAL-SCROLL-01: verify wheel, keyboard and fixed actions.
+  const editScrollRegion = page.locator("[data-tt-edit-record-scroll-region]");
+  await page.setViewportSize({ width: 390, height: 320 });
+  const scrollLayout = await editScrollRegion.evaluate((region) => {
+    const dialog = region.closest(".tt-admin-editor");
+    const header = dialog
+      .querySelector(".tt-admin-editor-head")
+      .getBoundingClientRect();
+    const footer = dialog
+      .querySelector(".tt-admin-editor-actions")
+      .getBoundingClientRect();
+    return {
+      scrollHeight: region.scrollHeight,
+      clientHeight: region.clientHeight,
+      overflowY: getComputedStyle(region).overflowY,
+      tabIndex: region.tabIndex,
+      headerTop: header.top,
+      footerBottom: footer.bottom,
+      viewportHeight: window.innerHeight,
+    };
+  });
+  assert.ok(
+    scrollLayout.scrollHeight > scrollLayout.clientHeight + 1,
+    `individual editor must overflow its constrained scroll viewport (${scrollLayout.scrollHeight}px content / ${scrollLayout.clientHeight}px viewport)`,
+  );
+  assert.equal(scrollLayout.overflowY, "auto");
+  assert.equal(scrollLayout.tabIndex, 0);
+  assert.ok(scrollLayout.headerTop >= 0, "dialog header must remain visible");
+  assert.ok(
+    scrollLayout.footerBottom <= scrollLayout.viewportHeight,
+    "dialog Save/Cancel footer must remain visible",
+  );
+  const scrollRegionBounds = await editScrollRegion.boundingBox();
+  assert.ok(scrollRegionBounds, "scroll region must have visible bounds");
+  await page.mouse.move(scrollRegionBounds.x + 6, scrollRegionBounds.y + 6);
+  await page.mouse.wheel(0, 480);
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(resolve)),
+  );
+  const wheelScrollTop = await editScrollRegion.evaluate(
+    (region) => region.scrollTop,
+  );
+  assert.ok(wheelScrollTop > 0, "mouse wheel must scroll the editor body");
+  await editScrollRegion.focus();
+  await page.keyboard.press("End");
+  const keyboardScrollTop = await editScrollRegion.evaluate(
+    (region) => region.scrollTop,
+  );
+  assert.ok(
+    keyboardScrollTop >= wheelScrollTop,
+    "keyboard End must scroll the focused editor body",
+  );
+  const fixedActions = await editScrollRegion.evaluate((region) => {
+    const dialog = region.closest(".tt-admin-editor");
+    return {
+      headerTop: dialog
+        .querySelector(".tt-admin-editor-head")
+        .getBoundingClientRect().top,
+      footerBottom: dialog
+        .querySelector(".tt-admin-editor-actions")
+        .getBoundingClientRect().bottom,
+    };
+  });
+  assert.ok(
+    fixedActions.headerTop >= 0,
+    "dialog header must remain visible after scrolling",
+  );
+  assert.ok(
+    fixedActions.footerBottom <= scrollLayout.viewportHeight,
+    "dialog actions must remain visible after scrolling",
+  );
+  await editScrollRegion.evaluate((region) => {
+    region.scrollTop = 0;
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
   // Exercise the Add Attendance Log reference modal in the real bundled shell.
   // The fixture uses a verified regular-employee roster and a fixed PHT clock.
   await page.evaluate(() => window.__timeTrackerRender({ view: "log" }));
