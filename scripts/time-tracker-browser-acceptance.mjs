@@ -1286,7 +1286,7 @@ try {
     "System Admin individual attendance editor",
   );
 
-  // CP-TT-EDIT-MODAL-SCROLL-01: one keyboard and wheel scroll region; fixed actions.
+  // CP-TT-EDIT-MODAL-SCROLL-01: verify wheel, keyboard and fixed actions.
   const editScrollRegion = page.locator("[data-tt-edit-record-scroll-region]");
   await page.setViewportSize({ width: 390, height: 640 });
   const scrollLayout = await editScrollRegion.evaluate((region) => {
