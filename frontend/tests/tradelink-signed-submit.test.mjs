@@ -151,3 +151,77 @@ test('unverified submission confirmations across all modules advise refresh rath
  }
  assert.match(tradeLinkDraftSaveFailureMessage({status:409,code:'40001'}),/revision conflicts/);
 });
+
+test('creator-exempt Quotation Submit reconciles the exact authoritative revision without another mutation',async()=>{
+ const policy='gm-creator-approval-free-v1';
+ const time='2026-12-12T05:00:00Z';
+ const approvedReceipt={...receipt,state:'approved'};
+ const selected={id:documentId,board_id:board,workspace_id:ws,board_item_id:item,
+  document_type:'quotation',document_number:'Q-000001',workflow_state:'approved',
+  revision:6,content:{documentType:'quotation',documentNumber:'Q-000001'},
+  archived_at:null,snapshot_source:'captured',revision_at:time,approved:true,
+  approval_policy:policy,primary_reviewed_at:null,secondary_reviewed_at:null};
+ const meta={revision:6,workflowState:'approved',approved:true,current:true,
+  snapshotSource:'captured',revisionAt:time,capturedAt:time,primaryAt:null,secondaryAt:null,
+  approvalPolicy:policy};
+ const bundle={documentId,boardItemId:item,currentRevision:6,revisions:[meta],selected};
+ const calls=[];
+ let response=approvedReceipt;
+ let history=bundle;
+ const actor='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+ const client=new TradeLinkDomainClient({auth:{userId:actor},api:{
+  rpc:async(name,args)=>{
+   calls.push({name,args});
+   if(name==='tl03_document_submit')return response;
+   assert.equal(name,'tl03_document_revision_bundle');
+   if(history instanceof Error)throw history;
+   return history;
+  }
+ }});
+ client.session=async()=>({actorId:actor,workspaceId:ws});
+ client.documentReadSession=async()=>({actorId:actor,workspaceId:ws});
+ const command={documentId,expectedRevision:5,documentType:'quotation',fromState:'draft'};
+ assert.deepEqual(await client.submit(command),approvedReceipt);
+ assert.deepEqual(calls,[
+  {name:'tl03_document_submit',args:{p_board_id:board,p_document_id:documentId,p_expected_revision:5}},
+  {name:'tl03_document_revision_bundle',args:{p_board_id:board,p_document_id:documentId,p_revision:6}}
+ ]);
+ assert.throws(()=>normalizeTradeLinkSubmitReceipt(approvedReceipt,documentId,'quotation',5),
+  error=>error.code==='TL_SUBMISSION_RECEIPT_UNVERIFIED');
+ for(const invalid of [null,
+  {...bundle,currentRevision:7},
+  {...bundle,boardItemId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'},
+  {...bundle,selected:{...selected,document_type:'po'}},
+  {...bundle,selected:{...selected,workflow_state:'submitted'}},
+  {...bundle,selected:{...selected,archived_at:time}},
+  {...bundle,selected:{...selected,secondary_reviewed_at:time}},
+  {...bundle,selected:{...selected,snapshot_source:'baseline'},revisions:[{...meta,snapshotSource:'baseline'}]},
+  {...bundle,selected:{...selected,approved:false},revisions:[{...meta,approved:false}]},
+  {...bundle,selected:{...selected,approval_policy:'standard-dual-v1',primary_reviewed_at:time,secondary_reviewed_at:time},
+   revisions:[{...meta,approvalPolicy:'standard-dual-v1',primaryAt:time,secondaryAt:time}]},
+  new Error('Signed history unavailable')
+ ]){
+  history=invalid;calls.length=0;
+  await assert.rejects(()=>client.submit(command),error=>error.code==='TL_SUBMISSION_RECEIPT_UNVERIFIED');
+  assert.equal(calls.filter(call=>call.name==='tl03_document_submit').length,1);
+ }
+ history=bundle;
+ for(const invalid of [{...approvedReceipt,revision:5},{...approvedReceipt,documentId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'},
+  {...approvedReceipt,operation:'update'},{...approvedReceipt,from:'submitted'},
+  {...approvedReceipt,approvalPolicy:'standard-dual-v1'},
+  {...approvedReceipt,quotationApproval:{}}]){
+  response=invalid;calls.length=0;
+  await assert.rejects(()=>client.submit(command),error=>error.code==='TL_SUBMISSION_RECEIPT_UNVERIFIED');
+  assert.equal(calls.length,1);
+ }
+ for(const documentType of ['esi','packing','delivery','payment','quotation','po']){
+  response={...receipt,state:documentType==='packing'?'completed':'submitted'};calls.length=0;
+  assert.deepEqual(await client.submit({...command,documentType}),response);
+  assert.equal(calls.length,1);
+  if(documentType!=='quotation'){
+   response=approvedReceipt;calls.length=0;
+   await assert.rejects(()=>client.submit({...command,documentType}),error=>error.code==='TL_SUBMISSION_RECEIPT_UNVERIFIED');
+   assert.equal(calls.length,1);
+  }
+ }
+});
