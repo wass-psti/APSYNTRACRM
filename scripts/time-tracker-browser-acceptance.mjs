@@ -1313,10 +1313,7 @@ try {
   );
   assert.equal(scrollLayout.overflowY, "auto");
   assert.equal(scrollLayout.tabIndex, 0);
-  assert.ok(
-    scrollLayout.headerTop >= 0,
-    "dialog header must remain visible",
-  );
+  assert.ok(scrollLayout.headerTop >= 0, "dialog header must remain visible");
   assert.ok(
     scrollLayout.footerBottom <= scrollLayout.viewportHeight,
     "dialog Save/Cancel footer must remain visible",
