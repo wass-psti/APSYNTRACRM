@@ -1288,7 +1288,7 @@ try {
 
   // CP-TT-EDIT-MODAL-SCROLL-01: verify wheel, keyboard and fixed actions.
   const editScrollRegion = page.locator("[data-tt-edit-record-scroll-region]");
-  await page.setViewportSize({ width: 390, height: 420 });
+  await page.setViewportSize({ width: 390, height: 320 });
   const scrollLayout = await editScrollRegion.evaluate((region) => {
     const dialog = region.closest(".tt-admin-editor");
     const header = dialog
@@ -1309,7 +1309,7 @@ try {
   });
   assert.ok(
     scrollLayout.scrollHeight > scrollLayout.clientHeight + 1,
-    "individual editor content must exceed its internal scroll viewport",
+    `individual editor must overflow its constrained scroll viewport (${scrollLayout.scrollHeight}px content / ${scrollLayout.clientHeight}px viewport)`,
   );
   assert.equal(scrollLayout.overflowY, "auto");
   assert.equal(scrollLayout.tabIndex, 0);
