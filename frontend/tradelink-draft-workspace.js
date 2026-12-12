@@ -130,6 +130,8 @@ export function tradeLinkSaveDefinitelyRejected(error){
 export function tradeLinkDraftSaveFailureMessage(error,{committed=false}={}){
  if(committed)return 'Document saved, but Board and All Documents could not be verified. Select Save again to retry verification only.';
  const code=String(error?.code||''),status=Number(error?.status);
+ if(code==='TL_SUBMISSION_RECEIPT_UNVERIFIED')
+  return 'Submission confirmation could not be verified. Refresh All Documents to check the saved status before attempting another submission.';
  if(tradeLinkSaveDefinitelyRejected(error)){
   if(error.message==='Invalid Quotation contact email.')
    return 'Invalid Quotation contact email. Enter an email address in Client email.';
@@ -161,7 +163,7 @@ export function parseTradeLinkDraftForm(fields,{
  const value=k=>String(fields.get(k)??'').trim();
  const type=value('documentType');
  const automatic=automaticQuotationApproval===true&&type==='quotation';
- const approvalFree=!automatic&&approvalFreePreview&&['quotation','po'].includes(type);
+ const approvalFree=!automatic&&approvalFreePreview&&['esi','quotation','packing','delivery','payment','po'].includes(type);
  const singleApproval=!automatic&&singleApprovalPreview&&type==='quotation';
  const companyProfileId=value('vendorId')||TRADELINK_DEFAULT_COMPANY_PROFILE_ID;
  if(!isTradeLinkCompanyProfileId(companyProfileId))
@@ -463,7 +465,7 @@ export function prepareTradeLinkDraftCommand(view,fields,{
   throw new ApiError('A previous save may have succeeded. Refresh All Documents before changing this Draft.',409);
  return {documentId:id,expectedRevision,draft,
   ...(automaticQuotationApproval?{automaticQuotationApproval:true}:{}),
-  ...(approvalFreePreview&&['quotation','po'].includes(draft.documentType)?{approvalFreePreview:true}:{}),
+  ...(approvalFreePreview&&['esi','quotation','packing','delivery','payment','po'].includes(draft.documentType)?{approvalFreePreview:true}:{}),
   ...(singleApprovalPreview?{singleApprovalPreview:true}:{}),
   pendingCreateDraft:selected?null:pending||draft};
 }
@@ -795,15 +797,21 @@ function renderReferenceModuleWorkflow(type,fieldValue,data,creatorName,reviewCo
   return renderApprovalFreeWorkflow(creatorName,reviewContext.documentSaved);
  const {actorEmail='',documentSaved=false,documentId='',workflowState='draft',reviewStages=null,gmPreview=false,reviewRow=null,reviewBlocked=false}=reviewContext;
  const value=name=>fieldValue(name,data[name]||'');
- const stage=(field,stageName,label)=>referenceAssignedPdfStage(field,value(field),label,stageName,{
-  actorEmail,documentSaved,documentId,workflowState,reviewRow,reviewBlocked,
-  reviewedAt:reviewStages?.[stageName]?.recordedAt||null,
-  exempt:stageName==='primary'&&reviewStages?.approvalPolicy===GM_SALES_EXEMPT_POLICY
- });
+ const stage=(field,stageName,label)=>{
+  if(reviewContext.approvalFreePreview)
+   return '<p class="tl-reference-approval-exempt">No approval action required for this revision. '+escape(label)+' responsibility remains recorded.</p>';
+  return referenceAssignedPdfStage(field,value(field),label,stageName,{
+   actorEmail,documentSaved,documentId,workflowState,reviewRow,reviewBlocked,
+   reviewedAt:reviewStages?.[stageName]?.recordedAt||null,
+   exempt:stageName==='primary'&&reviewStages?.approvalPolicy===GM_SALES_EXEMPT_POLICY
+  });
+ };
  const person=(label,name,placeholder,required=false,stageName='primary')=>
   referencePersonField(label,name,value(name),TRADELINK_MODULE_ACCOUNT_OPTIONS[type][name],placeholder,{required})+
   stage(name,stageName,label);
- const help='<p class="tl-reference-workflow-disclaimer">Assigned reviewers are validated against their existing signed TradeLink accounts. Assignments do not grant roles or board permissions.</p>';
+ const help=reviewContext.approvalFreePreview?
+  '<p class="tl-reference-workflow-disclaimer">No reviewer action is required for this revision. Existing module responsibility fields remain available and are saved with the document.</p>':
+  '<p class="tl-reference-workflow-disclaimer">Assigned reviewers are validated against their existing signed TradeLink accounts. Assignments do not grant roles or board permissions.</p>';
  const group=(title,content)=>'<div class="tl-reference-approval-stage">'+
   '<h5>'+title+'</h5>'+content+'</div>';
  if(type==='packing')return '<section id="tl-section-approval" class="tl-reference-approval tl-reference-module-approval" aria-label="Packing List verification and approval">'+
@@ -924,6 +932,12 @@ function quotationDecisionControls(row,blocked=false){
  return '<div class="tl-draft-actions"><button type="button" class="secondary" data-action="tradelink-quotation-request-revision"'+attrs+'>Request revision</button> '+
   '<button type="button" class="secondary" data-action="tradelink-quotation-reject"'+attrs+'>Reject quotation</button></div>';
 }
+function renderConfiguredCreatorApprovalPreview(){
+ return '<div class="tl-reference-approval-stage" data-tl-creator-approval-preview><strong>Creator Approval Exemption</strong>'+
+  '<p>No required approvals — creator exemption.</p>'+
+  '<p>Expected status on successful Save: Approved. Explicit Draft selection keeps the document as Draft.</p>'+
+  '<small>The server confirms eligibility and the persisted status. Existing saved approvals remain unchanged until a new revision is saved.</small></div>';
+}
 function renderQuotationVerification(fieldValue,data,creatorName='',reviewContext={}){
  const saved=reviewContext.reviewRow,plan=saved?.quotationApproval;
  if(plan&&validQuotationApprovalProjection(plan,saved.approvalPolicy,saved.revision)){
@@ -931,12 +945,14 @@ function renderQuotationVerification(fieldValue,data,creatorName='',reviewContex
    '<p role="status">'+escape(plan.assignments.filter(a=>a.recordedAt).length)+' of '+escape(plan.assignments.length)+' required approvals recorded.</p>'+
    (plan.assignments.length?plan.assignments.map(a=>'<div class="tl-reference-approval-stage"><h5>'+escape(quotationApprovalStageLabel(a.stage))+'</h5><strong>'+escape(a.assignedName)+'</strong>'+referenceAssignedPdfStage(a.stage,a.assignedName,quotationApprovalStageLabel(a.stage),a.stage,{...reviewContext,reviewedAt:a.recordedAt})+'</div>').join(''):'<p>Approval exempt for this saved revision.</p>')+
    (plan.decision?'<p role="status">'+escape(plan.decision.action==='reject'?'Rejected':'Revision requested')+': '+escape(plan.decision.reason)+'</p>':'')+
-   quotationDecisionControls(saved,reviewContext.reviewBlocked)+'</section>';
+   quotationDecisionControls(saved,reviewContext.reviewBlocked)+(reviewContext.configuredCreatorExemption?renderConfiguredCreatorApprovalPreview():'')+'</section>';
  }
- if(reviewContext.automaticQuotationApproval&&(!reviewContext.documentSaved||['draft','revision-required'].includes(reviewContext.workflowState)))
-  return '<section id="tl-section-approval" class="tl-reference-approval" aria-label="Quotation approval workflow"><h4>Verification &amp; Approval Workflow</h4>'+referenceCreator(creatorName,reviewContext.documentSaved)+'<p>Required approvers are assigned automatically by the server when this revision is submitted.</p></section>';
+ if(reviewContext.configuredCreatorExemption&&(!reviewContext.documentSaved||['draft','revision-required'].includes(reviewContext.workflowState)))
+  return '<section id="tl-section-approval" class="tl-reference-approval" aria-label="Quotation approval workflow"><h4>Verification &amp; Approval Workflow</h4>'+referenceCreator(creatorName,reviewContext.documentSaved)+renderConfiguredCreatorApprovalPreview()+'</section>';
  if(reviewContext.approvalFreePreview)
   return renderApprovalFreeWorkflow(creatorName,reviewContext.documentSaved);
+ if(reviewContext.automaticQuotationApproval&&(!reviewContext.documentSaved||['draft','revision-required'].includes(reviewContext.workflowState)))
+  return '<section id="tl-section-approval" class="tl-reference-approval" aria-label="Quotation approval workflow"><h4>Verification &amp; Approval Workflow</h4>'+referenceCreator(creatorName,reviewContext.documentSaved)+'<p>Required approvers are assigned automatically by the server when this revision is submitted.</p></section>';
  if(reviewContext.singleApprovalPreview)
   return renderSingleManagementApprovalWorkflow(creatorName,reviewContext.documentSaved,
    reviewContext.actorEmail,reviewContext.documentId,reviewContext.workflowState,reviewContext.reviewStages,
@@ -1036,10 +1052,10 @@ export function calculateTradeLinkDraftLocalAmounts(fields){
   phpEquivalent:needsRate&&!hasRate?null:result.phpEquivalent};
 }
 /** Pure DOM text updates inside the existing signed Draft form; no API/write. */
-export function quotationRoutingPreviewText(currency,total,creatorIsGm){
+export function quotationRoutingPreviewText(currency,total,creatorIsGm,creatorApprovalFree=false){
  try{
   const cents=currency==='PHP'&&typeof total==='number'&&Number.isFinite(total)?Math.round(total*100):null;
-  const route=proposedQuotationApprovalRoute({documentType:'quotation',currency,phpTotalCentavos:cents,isApsCreator:creatorIsGm});
+  const route=proposedQuotationApprovalRoute({documentType:'quotation',currency,phpTotalCentavos:cents,isApsCreator:creatorIsGm,creatorApprovalFree});
   return route.requiredApprovers.length?route.requiredApprovers.length+' required: '+route.requiredApprovers.map(quotationApprovalStageLabel).join(', '):'No required approvals — creator exemption.';
  }catch{return 'Enter valid quotation amounts. The server determines the final route.';}
 }
@@ -1054,7 +1070,7 @@ export function updateTradeLinkDraftLocalAmounts(form){
  };
  const result=calculateTradeLinkDraftLocalAmounts(fields);
  const routePreview=form.querySelector('[data-tl-quotation-route-preview]');
- if(routePreview)routePreview.textContent=quotationRoutingPreviewText(fields.get('currency'),result?.total??null,routePreview.dataset.creatorIsGm==='true');
+ if(routePreview)routePreview.textContent=quotationRoutingPreviewText(fields.get('currency'),result?.total??null,routePreview.dataset.creatorIsGm==='true',routePreview.dataset.creatorApprovalFree==='true');
  const currency=panel.querySelector('[data-tradelink-draft-amount-currency]');
  if(currency)currency.textContent=result?.currency||'—';
  const unit=currencyUnit(fields.get('currency'));
@@ -1498,13 +1514,15 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
  const selectedStatus=fieldValue('documentStatus',workflowState==='revision-required'?'for-approval':workflowState);
  const type=editing?data.documentType:fieldValue('documentType','quotation');
  const automaticQuotationApproval=type==='quotation'&&validQuotationConfiguration(quotationConfiguration,editing?row.id:null)&&quotationConfiguration.enabled;
- const approvalFree=!automaticQuotationApproval&&['quotation','po'].includes(type)&&tradeLinkApprovalFreeDraftPreview({
+ const approvalFree=!automaticQuotationApproval&&['esi','quotation','packing','delivery','payment','po'].includes(type)&&tradeLinkApprovalFreeDraftPreview({
   executivePreview:tradeLinkGmApprovalPreview(actorEmail,actorModuleRole),actorId,record:editing?row:null});
  const singleApproval=!automaticQuotationApproval&&type==='quotation'&&(
   row?.approval_policy===DSENAGAN_MANAGEMENT_SINGLE_POLICY||
   actorEmail.trim().toLowerCase()==='dsenagan@watchdogautomation.com.ph'&&(!editing||row?.created_by===actorId));
  const savedPolicy=reviewRow?.approvalPolicy||null;
- const approvalFreeControls=editing?savedPolicy===GM_CREATOR_APPROVAL_FREE_POLICY&&approvalFree:approvalFree;
+ const configuredCreatorExemption=automaticQuotationApproval&&tradeLinkApprovalFreeDraftPreview({
+  executivePreview:tradeLinkGmApprovalPreview(actorEmail,actorModuleRole),actorId,record:editing?row:null});
+ const approvalFreeControls=editing?savedPolicy===GM_CREATOR_APPROVAL_FREE_POLICY:approvalFree||configuredCreatorExemption;
  const singleApprovalControls=editing?savedPolicy===DSENAGAN_MANAGEMENT_SINGLE_POLICY:singleApproval;
  const contactEmailError=type==='quotation'&&
   tradeLinkDraftFieldForError(error)==='customerEmail'?error:'';
@@ -1567,8 +1585,8 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
         !(editing&&row.workflow_state==='approved'&&id==='draft');
        const disabled=!selectable;
        return '<option value="'+escape(id)+'"'+(id===selectedStatus?' selected':'')+
-        (disabled?' disabled':'')+'>'+escape(approvalFree&&id==='for-approval'?'Approved (on save)':label)+'</option>';
-      }).join('')+'</select><small id="tl-reference-status-help">'+(approvalFree?'Save requests approval-free completion. The server confirms eligibility and the saved status. Select Draft explicitly to save as Draft.':'Save defaults to For Approval. Select Draft explicitly to save as Draft. Approved is assigned automatically after all required reviewers validate.')+'</small></label>'+
+        (disabled?' disabled':'')+'>'+escape((approvalFree||configuredCreatorExemption)&&id==='for-approval'?'Approved (on save)':label)+'</option>';
+      }).join('')+'</select><small id="tl-reference-status-help">'+((approvalFree||configuredCreatorExemption)?'Save requests approval-free completion. The server confirms eligibility and the saved status. Select Draft explicitly to save as Draft.':'Save defaults to For Approval. Select Draft explicitly to save as Draft. Approved is assigned automatically after all required reviewers validate.')+'</small></label>'+
      '<label class="tl-draft-field"><span>Document number</span>'+
       '<input name="documentNumber" value="'+escape(fieldValue('documentNumber',data.documentNumber||''))+'" '+
        (editing||TL03_AUTOMATIC_NUMBERING_ENABLED?'readonly ':'required maxlength="120" pattern="[A-Za-z0-9][A-Za-z0-9._ /-]*" ')+
@@ -1670,16 +1688,16 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
      '<small>Recovered from the original TradeLink v1.42.0 template. Changes are saved with this document revision. No PDF, approval or document is generated by changing terms locally; eligible saved records remain printable through the existing workflow.</small>'+
     '</label></details>'+
    (type==='quotation'?renderQuotationVerification(fieldValue,data,creatorName,{
-    actorEmail,documentSaved:editing,documentId,workflowState:savedWorkflowState,reviewStages,reviewRow,reviewBlocked,automaticQuotationApproval,approvalFreePreview:approvalFreeControls,singleApprovalPreview:singleApprovalControls,gmPreview:tradeLinkGmApprovalPreview(actorEmail,actorModuleRole)}):
+    actorEmail,documentSaved:editing,documentId,workflowState:savedWorkflowState,reviewStages,reviewRow,reviewBlocked,automaticQuotationApproval,configuredCreatorExemption,approvalFreePreview:approvalFreeControls,singleApprovalPreview:singleApprovalControls,gmPreview:tradeLinkGmApprovalPreview(actorEmail,actorModuleRole)}):
     renderReferenceModuleWorkflow(type,fieldValue,data,creatorName,{
      actorEmail,documentSaved:editing,documentId,workflowState:savedWorkflowState,reviewStages,reviewRow,reviewBlocked,approvalFreePreview:approvalFreeControls,gmPreview:tradeLinkGmApprovalPreview(actorEmail,actorModuleRole)}))+
-   (automaticQuotationApproval?'<section class="tl-reference-approval-stage" aria-label="Proposed approval route"><h5>Next revision approval preview</h5><p data-tl-quotation-route-preview data-creator-is-gm="'+quotationConfiguration.creatorIsGm+'" aria-live="polite">'+escape(quotationRoutingPreviewText(inputUnit,calculateTradeLinkAmounts({items:lines,currency:inputUnit,discountType:fieldValue('discountType',data.discountType||'percentage'),discountValue:Number(fieldValue('discountValue',data.discountValue||0)),vatType:fieldValue('vatType',data.vatType||'')}).total,quotationConfiguration.creatorIsGm))+'</p><small>Local estimate only. Final routing is calculated from the signed saved revision.</small></section>':'')+
+   (automaticQuotationApproval&&!configuredCreatorExemption?'<section class="tl-reference-approval-stage" aria-label="Proposed approval route"><h5>Next revision approval preview</h5><p data-tl-quotation-route-preview data-creator-is-gm="'+quotationConfiguration.creatorIsGm+'" data-creator-approval-free="'+configuredCreatorExemption+'" aria-live="polite">'+escape(quotationRoutingPreviewText(inputUnit,calculateTradeLinkAmounts({items:lines,currency:inputUnit,discountType:fieldValue('discountType',data.discountType||'percentage'),discountValue:Number(fieldValue('discountValue',data.discountValue||0)),vatType:fieldValue('vatType',data.vatType||'')}).total,quotationConfiguration.creatorIsGm,configuredCreatorExemption))+'</p><small>Local estimate only. Final routing is calculated from the signed saved revision.</small></section>':'')+
    '<div class="tl-draft-actions">'+
     '<button type="button" class="secondary" data-action="tradelink-draft-clear">Clear form</button>'+
    '</div><p data-tradelink-draft-preview-status data-validation="pending" role="status" aria-live="polite" aria-atomic="true">'+
     (editing?'Saved revision '+escape(row?.revision??'—')+
      ' loaded. Changes remain local until Save Changes.':
-     approvalFree?'Not saved. Save requests approval-free completion; choose Draft explicitly when needed.':
+     (approvalFree||configuredCreatorExemption)?'Not saved. Save requests approval-free completion; choose Draft explicitly when needed.':
       singleApproval?'Not saved. One Management approval by asenagan is required. Choose Draft explicitly when needed.':
       'Not saved. Save creates a For Approval document; choose Draft explicitly when needed.')+'</p>'+
    renderTradeLinkDraftLocalSummary(type)+

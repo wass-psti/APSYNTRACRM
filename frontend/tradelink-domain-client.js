@@ -174,7 +174,8 @@ export function normalizeTradeLinkRevisionBundle(value,workspaceId,documentId,re
    !knownApprovalPolicy(selected.approval_policy)||
    !validTradeLinkQuotationProjection(selected.approval_policy,selected.revision,selected.quotationApproval)||
    (isQuotationApprovalPolicy(selected.approval_policy)&&(selected.document_type!=='quotation'||selected.approved!==selected.quotationApproval.complete))||
-   ([GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY].includes(selected.approval_policy)&&!['quotation','po'].includes(selected.document_type))||
+   (selected.approval_policy===GM_SALES_EXEMPT_POLICY&&!['quotation','po'].includes(selected.document_type))||
+   (selected.approval_policy===GM_CREATOR_APPROVAL_FREE_POLICY&&!['esi','quotation','packing','delivery','payment','po'].includes(selected.document_type))||
    (selected.approval_policy===DSENAGAN_MANAGEMENT_SINGLE_POLICY&&selected.document_type!=='quotation')||
    (selected.approved&&!approvalEvidenceComplete(selected.approval_policy,selected.primary_reviewed_at,selected.secondary_reviewed_at,selected.quotationApproval))||
    !revisions.some(row=>row.revision===selected.revision&&
@@ -336,7 +337,7 @@ export function normalizeTradeLinkSubmitReceipt(value,documentId,documentType,ex
   !validTradeLinkQuotationProjection(value.approvalPolicy,value.revision,value.quotationApproval)||
   (value.quotationApproval!=null&&(!planned||value.quotationApproval.decision!==null))||
   !['draft','revision-required'].includes(fromState)||value.from!==fromState)
-  deny('TradeLink signed submission receipt mismatch.',409);
+  throw new ApiError('TradeLink signed submission receipt mismatch.',409,'TL_SUBMISSION_RECEIPT_UNVERIFIED');
  return value;
 }
 export function normalizeTradeLinkReviewReceipt(
@@ -1017,7 +1018,7 @@ export class TradeLinkDomainClient{
     {...receipt,documentNumber:draft.documentNumber}:receipt,
    documentId,operation==='revise-approved'?'update':operation,expectedRevision,
    ['create','update','revise-approved'].includes(operation)?initialState:expectedState,
-    ['create','update','revise-approved'].includes(operation)&&['quotation','po'].includes(draft?.documentType));
+    ['create','update','revise-approved'].includes(operation)&&['esi','quotation','packing','delivery','payment','po'].includes(draft?.documentType));
   const numberPrefix={esi:'ESI-',packing:'PL-',delivery:'DR-',
    payment:'AR-',quotation:'Q-',po:'PO-'}[draft?.documentType];
   if(operation==='create'&&this.automaticNumberingEnabled&&

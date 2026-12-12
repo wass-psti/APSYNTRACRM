@@ -73,3 +73,16 @@ test('returned arrays cannot mutate the next quotation route', () => {
   quote('PHP', 1).requiredApprovers.push('gm');
   assert.deepEqual(quote('PHP', 1).requiredApprovers, heads);
 });
+
+test('signed creator exemption takes precedence over amount and currency routing', () => {
+  for (const currency of TRADELINK_CURRENCIES) {
+    for (const amount of [0, 99_999_999, 100_000_000, 100_000_001, 900_000_000]) {
+      assert.deepEqual(route({ documentType: 'quotation', currency, phpTotalCentavos: amount,
+        isApsCreator: true, creatorApprovalFree: true }), {
+        policy: 'gm-creator-approval-free-v1', requiredApprovers: []
+      });
+    }
+  }
+  assert.throws(() => route({documentType: 'quotation', currency: 'PHP',
+    phpTotalCentavos: -1, isApsCreator: true, creatorApprovalFree: true}), RangeError);
+});
