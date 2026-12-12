@@ -1286,6 +1286,42 @@ try {
     "System Admin individual attendance editor",
   );
 
+  // CP-TT-EDIT-MODAL-SCROLL-01: one keyboard and wheel scroll region; fixed actions.
+  const editScrollRegion = page.locator("[data-tt-edit-record-scroll-region]");
+  await page.setViewportSize({ width: 390, height: 640 });
+  const scrollLayout = await editScrollRegion.evaluate((region) => {
+    const dialog = region.closest(".tt-admin-editor");
+    const header = dialog.querySelector(".tt-admin-editor-head").getBoundingClientRect();
+    const footer = dialog.querySelector(".tt-admin-editor-actions").getBoundingClientRect();
+    return {
+      scrollHeight: region.scrollHeight,
+      clientHeight: region.clientHeight,
+      overflowY: getComputedStyle(region).overflowY,
+      tabIndex: region.tabIndex,
+      headerTop: header.top,
+      footerBottom: footer.bottom,
+      viewportHeight: window.innerHeight,
+    };
+  });
+  assert.ok(scrollLayout.scrollHeight > scrollLayout.clientHeight + 1,
+    "individual editor content must exceed its internal scroll viewport");
+  assert.equal(scrollLayout.overflowY, "auto");
+  assert.equal(scrollLayout.tabIndex, 0);
+  assert.ok(scrollLayout.headerTop >= 0, "dialog header must remain visible");
+  assert.ok(scrollLayout.footerBottom <= scrollLayout.viewportHeight,
+    "dialog Save/Cancel footer must remain visible");
+  await editScrollRegion.hover();
+  await page.mouse.wheel(0, 480);
+  const wheelScrollTop = await editScrollRegion.evaluate((region) => region.scrollTop);
+  assert.ok(wheelScrollTop > 0, "mouse wheel must scroll the editor body");
+  await editScrollRegion.focus();
+  await page.keyboard.press("End");
+  const keyboardScrollTop = await editScrollRegion.evaluate((region) => region.scrollTop);
+  assert.ok(keyboardScrollTop >= wheelScrollTop,
+    "keyboard End must scroll the focused editor body");
+  await editScrollRegion.evaluate((region) => { region.scrollTop = 0; });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
   // Exercise the Add Attendance Log reference modal in the real bundled shell.
   // The fixture uses a verified regular-employee roster and a fixed PHT clock.
   await page.evaluate(() => window.__timeTrackerRender({ view: "log" }));

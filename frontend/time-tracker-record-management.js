@@ -297,7 +297,7 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[]
       '<div class="tt-admin-editor-title-group"><h3 id="tt-admin-editor-title">Edit attendance record</h3><p id="tt-edit-record-subtitle">'+esc(subtitle)+'</p></div></div>'+
       '<button type="button" class="tt-admin-close" data-action="tt-log-admin-cancel"'+(busy?' disabled':'')+' aria-label="Close editor">×</button></header>'+
       (error?'<p class="tt-admin-error" role="alert">'+esc(error)+'</p>':'')+
-      '<fieldset class="tt-admin-editor-fields"'+(busy?' disabled':'')+'><div class="tt-admin-editor-body">'+
+      '<fieldset class="tt-admin-editor-fields"'+(busy?' disabled':'')+'><div class="tt-admin-editor-body" data-tt-edit-record-scroll-region role="region" aria-label="Attendance record fields" tabindex="0">'+
       '<div class="tt-admin-grid tt-admin-grid-two tt-edit-record-identity">'+
       '<label class="tt-admin-field"><span>Employee</span><select name="employeeId">'+employeeOptions+'</select></label>'+
       selectField('Department','department',departmentItems,currentDepartment,{
