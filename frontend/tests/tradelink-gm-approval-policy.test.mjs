@@ -144,7 +144,47 @@ test('approval-free form parsing and workspace save omit reviewer fields',async(
   await workspace.save(command);assert.deepEqual(sent.draft,command.draft);
  }
 });
-test('approved receipt is scoped to quotation or PO completion, never Draft or unrelated module',async()=>{
+test('approved creator-exemption receipts are accepted for all six modules but never for Draft',async()=>{
+ const prefixes={esi:'ESI-',quotation:'Q-',packing:'PL-',delivery:'DR-',payment:'AR-',po:'PO-'};
+ for(const type of Object.keys(prefixes)){
+  const response={documentId,boardItemId,revision:1,documentNumber:prefixes[type]+'000001',
+   state:'approved',operation:'create',idempotent:false,approvalPolicy:GM_CREATOR_APPROVAL_FREE_POLICY};
+  const client=new TradeLinkDomainClient({auth:{},api:{rpc:async()=>response}});
+  client.session=async()=>({actorId,workspaceId,canManage:true});
+  const command={documentId,expectedRevision:0,operation:'create',
+   draft:{documentType:type,documentNumber:''},initialState:'for-approval'};
+  assert.equal((await client.commit(command)).state,'approved',type);
+  await assert.rejects(()=>client.commit({...command,initialState:'draft'}),undefined,type);
+ }
+});
+
+test('signed creator exemption revision metadata normalizes for all six modules',()=>{
+ const prefixes={esi:'ESI-',quotation:'Q-',packing:'PL-',delivery:'DR-',payment:'AR-',po:'PO-'};
+ for(const [type,prefix] of Object.entries(prefixes)){
+  const content={...saved.content,documentType:type,documentNumber:prefix+'000001'};
+  const selected={...saved,document_type:type,document_number:content.documentNumber,content,
+   approval_policy:GM_CREATOR_APPROVAL_FREE_POLICY,primary_reviewed_at:null,secondary_reviewed_at:null};
+  const revision={...meta,approvalPolicy:GM_CREATOR_APPROVAL_FREE_POLICY,primaryAt:null,secondaryAt:null};
+  const bundle={documentId,boardItemId,currentRevision:1,revisions:[revision],selected};
+  assert.equal(normalizeTradeLinkRevisionBundle(bundle,workspaceId,documentId,1).selected.approved,true,type);
+ }
+});
+
+test('creator exemption UI covers all six modules and preserves operational responsibility fields',()=>{
+ const responsibilityFields={
+  esi:['name="verifiedBy"','name="approvedBy"'],
+  quotation:[],
+  packing:['name="verifiedBy"','name="approvedBy"'],
+  delivery:['name="checkedBy"','name="deliveredBy"','name="receivedBy"'],
+  payment:['name="receivedBy"','name="verifiedBy"'],
+  po:[]
+ };
+ for(const type of Object.keys(responsibilityFields)){
+  const view=initialTradeLinkDraftView(type);
+  const gm=renderTradeLinkDraftWorkspace({detail,workspaceId,view,canManage:true,actorId,
+   actorEmail:'asenagan@watchdogautomation.com.ph',actorModuleRole:'General Manager'});
+  assert.doesNotMatch(gm,/data-tl-review-stage="(?:primary|secondary)"/,type+' exemption hides review actions');
+  for(const field of responsibilityFields[type])assert.match(gm,new RegExp(field.replace(/[.*+?^${}()|[\]\\]/g,'\\test('approved receipt is scoped to quotation or PO completion, never Draft or unrelated module',async()=>{
  for(const type of ['quotation','po','esi']){
   const prefix={quotation:'Q-',po:'PO-',esi:'ESI-'}[type];
   const response={documentId,boardItemId,revision:1,documentNumber:prefix+'000001',state:'approved',operation:'create',idempotent:false};
@@ -153,5 +193,52 @@ test('approved receipt is scoped to quotation or PO completion, never Draft or u
   const command={documentId,expectedRevision:0,operation:'create',draft:{documentType:type,documentNumber:''},initialState:'for-approval'};
   if(type==='esi')await assert.rejects(()=>client.commit(command));else assert.equal((await client.commit(command)).state,'approved');
   await assert.rejects(()=>client.commit({...command,initialState:'draft'}));
+ }
+});')),type+' responsibility field remains');
+  const ordinary=renderTradeLinkDraftWorkspace({detail,workspaceId,view,canManage:true,actorId,
+   actorEmail:'other@example.test',actorModuleRole:'User'});
+  assert.match(ordinary,/data-tl-review-stage="(?:primary|secondary)"/,type+' standard review remains');
+ }
+});
+
+test('approval-free parsing preserves operational responsibility fields across all six modules',async()=>{
+ const {parseTradeLinkDraftForm,prepareTradeLinkDraftCommand}=await import('../tradelink-draft-workspace.js');
+ const fields=values=>({get:key=>values[key]??'',getAll:key=>[values[key]??'']});
+ const common={vendorId:'watchdog-sales',lineDescription:'Synthetic item',lineQuantity:'1',lineUnitPrice:'10',lineUnit:'pc'};
+ const cases=[
+  {type:'esi',values:{...common,documentType:'esi',documentNumber:'ESI-000001',
+   customerName:'Synthetic client',customerTin:'TIN-ESI',verifiedBy:'msenagan@watchdogautomation.com.ph',
+   approvedBy:'asenagan@watchdogautomation.com.ph',currency:'PHP'},keep:['verifiedBy','approvedBy']},
+  {type:'quotation',values:{...common,documentType:'quotation',documentNumber:'Q-000001',
+   customerName:'Synthetic client',customerEmail:'buyer@example.test',customerPhone:'09170000001',
+   validity:'30 days',deliveryCommitment:'14 days',paymentTerms:'Net 30',currency:'PHP'},
+   keep:[]},
+  {type:'packing',values:{...common,documentType:'packing',documentNumber:'PL-000001',
+   customerName:'Synthetic consignee',referenceNumber:'SO-PL-001',
+   verifiedBy:'packing-reviewer@example.test',approvedBy:'packing-approver@example.test'},
+   keep:['verifiedBy','approvedBy']},
+  {type:'delivery',values:{...common,documentType:'delivery',documentNumber:'DR-000001',
+   customerName:'Synthetic recipient',referenceNumber:'SO-DR-001',
+   checkedBy:'dsenagan@watchdogautomation.com.ph',deliveredBy:'rogang@watchdogautomation.com.ph',
+   receivedBy:'Synthetic receiver',lineSerialNumber:'SERIAL-001'},
+   keep:['checkedBy','deliveredBy','receivedBy']},
+  {type:'payment',values:{...common,documentType:'payment',documentNumber:'AR-000001',
+   customerName:'Synthetic payor',paymentParticulars:'Synthetic payment',
+   receivedBy:'msenagan@watchdogautomation.com.ph',verifiedBy:'asenagan@watchdogautomation.com.ph',
+   cashAmount:'25',chequeAmount:'0'},keep:['receivedBy','verifiedBy']},
+  {type:'po',values:{...common,documentType:'po',documentNumber:'PO-000001',
+   customerName:'Synthetic supplier',targetDeliveryDate:'2026-12-01',paymentTerms:'Net 30',currency:'PHP'},
+   keep:[]}
+ ];
+ for(const item of cases){
+  const draft=parseTradeLinkDraftForm(fields(item.values),{approvalFreePreview:true,executivePreview:true,lineId:()=> 'line-'+item.type});
+  for(const key of item.keep)assert.ok(draft[key],item.type+' keeps '+key);
+  if(['quotation','po'].includes(item.type)){
+   assert.equal(Object.hasOwn(draft,'verifiedBy'),false,item.type+' does not require reviewer');
+   assert.equal(Object.hasOwn(draft,'approvedBy'),false,item.type+' does not require approver');
+  }
+  const command=prepareTradeLinkDraftCommand(initialTradeLinkDraftView(item.type),fields(item.values),
+   {executivePreview:true,actorId,documentId:()=>documentId,lineId:()=> 'line-'+item.type});
+  assert.equal(command.approvalFreePreview,true,item.type+' command preserves signed exemption preview');
  }
 });
