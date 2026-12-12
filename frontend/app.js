@@ -1651,6 +1651,32 @@ function syncApplicationRoleTabs(shellElement){
   rolePanel.append(heading,description,launch);
   content.after(rolePanel);
  }
+
+ const accessSection=rolePanel.querySelector('[data-application-access-section]');
+ if(!state.adminVerified){
+  accessSection?.remove();
+ }else if(!accessSection){
+  const access=document.createElement('section');
+  access.dataset.applicationAccessSection='true';
+  access.className='panel';
+  const accessHeading=document.createElement('h3');
+  accessHeading.className='panel-header';
+  accessHeading.textContent='Access Configuration';
+  const accessBody=document.createElement('div');
+  accessBody.className='panel-body';
+  const accessDescription=document.createElement('p');
+  accessDescription.textContent='Grant or revoke entry to this application without changing existing operational roles.';
+  const accessLaunch=document.createElement('button');
+  accessLaunch.type='button';
+  accessLaunch.className='secondary';
+  accessLaunch.textContent='Manage application access';
+  accessLaunch.dataset.action='native-local-access';
+  accessLaunch.dataset.moduleId=moduleId;
+  accessLaunch.setAttribute('aria-haspopup','dialog');
+  accessBody.append(accessDescription,accessLaunch);
+  access.append(accessHeading,accessBody);
+  rolePanel.append(access);
+ }
  placeApplicationRoleTabs(main,nav,content);
  const label=nativeRoleApplicationLabel(moduleId);
  if(!content.id||content.id.startsWith('application-role-application-'))
@@ -14472,6 +14498,61 @@ async function action(name,button){
    },{submitLabel:accessOnly?(enabled?'Grant access':'Confirm revoke access'):enabled?'Apply role change':'Confirm revoke access',destructive:!enabled});
    break;
  }
+ case 'native-local-access':{
+   const moduleId=currentNativeRoleTabModule();
+   if(!state.adminVerified||!moduleId||moduleId!==button.dataset.moduleId||
+      state.applicationRoleTab!=='roles'||state.userRoleBusy)break;
+   const workspaceId=state.context.workspace_id,actorId=state.context.user_id;
+   const assertScope=async()=>{
+    const actor=await auth.getVerifiedUser(),ctx=await db.context();
+    if(!state.adminVerified||actor?.id!==actorId||ctx.user_id!==actorId||ctx.workspace_id!==workspaceId||
+       currentNativeRoleTabModule()!==moduleId||state.applicationRoleTab!=='roles'||!(await roleConfig.adminVerified()))
+      throw new ApiError('Application access configuration context changed.',403);
+   };
+   const readSnapshot=()=>userRoleManager.snapshot(workspaceId,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true,includeAuxiliaryAccess:true});
+   await assertScope();
+   const editor=await import('./native-application-access-editor.js?v=cp-crm-app-access-03c');
+   const snapshot=await readSnapshot();
+   await assertScope();
+   openModal(nativeRoleApplicationLabel(moduleId)+' — Access Configuration',editor.renderLocalApplicationAccess(snapshot,moduleId,actorId),async fd=>{
+    await assertScope();
+    if(state.userRoleBusy)throw new ApiError('Another application assignment is in progress.',409);
+    const access=String(fd.get('access')||'');
+    if(!['grant','revoke'].includes(access))throw new ApiError('Choose an application access change.',400);
+    const target={moduleId,actorUserId:actorId,userId:String(fd.get('member')||''),enabled:access==='grant'};
+    const planned=editor.planLocalApplicationAccess(snapshot,target);
+    state.userRoleBusy=true;
+    try{
+     const current=await readSnapshot();
+     const fresh=editor.planLocalApplicationAccess(current,target);
+     if(JSON.stringify(planned)!==JSON.stringify(fresh))
+      throw new ApiError('Application assignment changed since review. Reopen Access Configuration.',409);
+     await assertScope();
+     if(!planned){toast('Application access is already in the requested state.');return;}
+     const writer=await import('./native-application-role-assignment.js?v=cp-native-access-split-02d');
+     try{
+      await writer.writeNativeApplicationRoleAssignment(userRoleManager,{
+       workspaceId,userId:planned.userId,moduleId,role:planned.role,enabled:planned.enabled,
+       expectedUpdatedAt:planned.expectedUpdatedAt,expectedRevision:planned.expectedRevision,
+       expectedProjectUserId:planned.expectedProjectUserId,snapshot:current,operation:'access'
+      });
+      const persisted=await readSnapshot();
+      if(!writer.nativeApplicationRoleAssignmentPersisted(persisted,{
+       userId:planned.userId,moduleId,role:planned.role,enabled:planned.enabled,
+       clientManaged:planned.clientManaged,expectedRevision:planned.expectedRevision===undefined?undefined:planned.expectedRevision+1,
+       expectedProjectUserId:planned.expectedProjectUserId
+      }))throw new ApiError('Application access write could not be verified. Reopen to refresh.',409);
+      await assertScope();
+     }catch(error){
+      if(!error?.status||error.status>=500||error.mayHaveCommitted)error.schemaOutcomeUncertain=true;
+      throw error;
+     }
+     toast('Application access saved and verified.');
+    }finally{state.userRoleBusy=false;}
+   },{submitLabel:'Apply access change',successMessage:'',disableOnConflict:true,recoveryLabel:'Close and reopen Access Configuration'});
+   break;
+ }
+
  case 'native-local-roles':{
    const moduleId=currentNativeLocalRoleModule();
    if(!moduleId||moduleId!==button.dataset.moduleId||state.userRoleBusy)break;
