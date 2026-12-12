@@ -75,7 +75,7 @@ import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-vi
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
 import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209';
 import {nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js';
-import {applicationRoleModuleForState} from './application-role-tabs.js?v=cp-crm-role-ui-01';
+import {applicationRoleModuleForState,auxiliaryAccessModuleForState} from './application-role-tabs.js?v=cp-crm-app-access-03c1';
 import {BoardCacheChannel,invalidateBoardCacheFromHint} from './board/cache-channel.js';
 import {BoardTrashPermanentDeleteClient,eligibleTrashBoard} from './board/crud/trash-permanent-delete.js';
 import {modalRecoveryKind,installModalRecoveryAction} from './modal-recovery.js';
@@ -1561,6 +1561,13 @@ function currentNativeLocalRoleModule(){
 function currentNativeRoleTabModule(){
  const moduleId=currentNativeLocalRoleModule();
  if(moduleId)return moduleId;
+ if(state.adminVerified&&auth.isSignedIn&&state.context?.user_id===auth.userId&&
+    !state.workspaceTransitionPending&&!state.loading&&!applicationRouteRead){
+  const route=workspaceApplicationRouteAccess(location.hash,state.context?.workspace_id);
+  const auxiliaryModule=route.allowed?auxiliaryAccessModuleForState(state,route.application):null;
+  if(auxiliaryModule&&hasSeparatedNativeAccess(auxiliaryModule)&&
+     state.context?.auxiliary_application_access?.[auxiliaryModule]===true)return auxiliaryModule;
+ }
  if(!auth.isSignedIn||state.context?.user_id!==auth.userId||
     state.workspaceTransitionPending||state.loading||state.view!==TOOL_TRACEABILITY_SECTION||
     state.toolTraceabilityRoleAvailable!==true||
@@ -1569,7 +1576,7 @@ function currentNativeRoleTabModule(){
 }
 function nativeRoleApplicationLabel(moduleId){
  return ROLE_MODULE_OPTIONS.find(([id])=>id===moduleId)?.[1]||
-  (moduleId==='tool-traceability'?'Tool Traceability':'Application');
+  (moduleId==='tool-traceability'?'Tool Traceability':workspaceApplicationRouteAccess(location.hash,state.context?.workspace_id).application?.label||'Application');
 }
 // CP-FT-UI-26: on desktop the Application / Role Configuration switch sits in the
 // topbar breadcrumb (no page height). The mobile shell hides the topbar at
@@ -1648,7 +1655,9 @@ function syncApplicationRoleTabs(shellElement){
    launch.dataset.action='native-local-roles';
    launch.dataset.moduleId=moduleId;
   }
-  rolePanel.append(heading,description,launch);
+  rolePanel.append(heading,description);
+  if(moduleId==='tool-traceability'||currentNativeLocalRoleModule()===moduleId)rolePanel.append(launch);
+  else description.textContent='Configure application entry. Existing operational roles and domain memberships remain unchanged.';
   content.after(rolePanel);
  }
 
@@ -3587,7 +3596,7 @@ function render(){
   else{
    shell(PROJECT_LEADS_HOST_MARKUP);
    const actor=auth.userId,workspaceId=state.context.workspace_id;
-   void syncProjectLeads({container:root.querySelector('#project-leads-native-host'),auth,api:db,workspaceId,
+   void syncProjectLeads({container:root.querySelector('#project-leads-native-host'),auth,api:db,workspaceId,crmAdminVerified:state.adminVerified===true,
     isCurrent:()=>state.view===PROJECT_LEADS_SECTION&&!state.workspaceTransitionPending&&state.context?.user_id===actor&&state.context?.workspace_id===workspaceId&&auth.userId===actor});
   }
  }

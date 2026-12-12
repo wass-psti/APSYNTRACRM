@@ -42,3 +42,14 @@ export function applicationRoleModuleForState(state) {
   );
   return application?.moduleId ?? null;
 }
+
+/** Resolve the auxiliary entry only when the selected route and mounted view agree. */
+export function auxiliaryAccessModuleForState(state,application){
+ const views={
+  'fm1-ticketing':'fm1','paseo-de-lomboy':'paseo','chatroom':'chatroom',
+  'daily-department-activity':'daily-department-activity','intracom':'intracom','inventory':'inventory'
+ };
+ const id=application?.id;
+ return application?.routeKind==='auxiliary'&&Object.hasOwn(views,id)&&
+  state?.view===views[id]?id:null;
+}
