@@ -1320,10 +1320,7 @@ try {
   );
   const scrollRegionBounds = await editScrollRegion.boundingBox();
   assert.ok(scrollRegionBounds, "scroll region must have visible bounds");
-  await page.mouse.move(
-    scrollRegionBounds.x + 6,
-    scrollRegionBounds.y + 6,
-  );
+  await page.mouse.move(scrollRegionBounds.x + 6, scrollRegionBounds.y + 6);
   await page.mouse.wheel(0, 480);
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(resolve)),
