@@ -725,7 +725,7 @@ function referenceAssignedPdfStage(field,value,label,stage,{
  actorEmail='',documentSaved=false,documentId='',workflowState='draft',reviewedAt=null,exempt=false,
  reviewRow=null,reviewBlocked=false
 }={}){
- if(exempt||documentSaved&&reviewRow?.approvalPolicy===GM_CREATOR_APPROVAL_FREE_POLICY)
+ if(exempt)
   return '<p class="tl-reference-assigned-account" role="status">Reviewer approval — Not Applicable for this saved revision.</p>';
  const planned=quotationApprovalAssignment(reviewRow?.quotationApproval,stage);
  const account=String(planned?.assignedName??(documentSaved?(stage==='primary'?reviewRow?.primaryEmail:reviewRow?.secondaryEmail)??value:value??'')).trim();
