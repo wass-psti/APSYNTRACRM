@@ -1519,10 +1519,11 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
  const singleApproval=!automaticQuotationApproval&&type==='quotation'&&(
   row?.approval_policy===DSENAGAN_MANAGEMENT_SINGLE_POLICY||
   actorEmail.trim().toLowerCase()==='dsenagan@watchdogautomation.com.ph'&&(!editing||row?.created_by===actorId));
- const savedPolicy=reviewRow?.approvalPolicy||null;
  const configuredCreatorExemption=automaticQuotationApproval&&tradeLinkApprovalFreeDraftPreview({
   executivePreview:tradeLinkGmApprovalPreview(actorEmail,actorModuleRole),actorId,record:editing?row:null});
- const approvalFreeControls=editing?savedPolicy===GM_CREATOR_APPROVAL_FREE_POLICY:approvalFree||configuredCreatorExemption;
+ // The saved policy describes the prior revision. A new revision's preview must
+ // use the current signed actor and the original creator identity.
+ const approvalFreeControls=approvalFree||configuredCreatorExemption;
  const singleApprovalControls=editing?savedPolicy===DSENAGAN_MANAGEMENT_SINGLE_POLICY:singleApproval;
  const contactEmailError=type==='quotation'&&
   tradeLinkDraftFieldForError(error)==='customerEmail'?error:'';
