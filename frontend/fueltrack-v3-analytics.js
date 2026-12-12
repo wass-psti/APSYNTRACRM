@@ -2,7 +2,7 @@
  * No vehicle, price, requester or odometer data may be inferred from titles,
  * pump references or reference screenshots. Read-only domain boundary.
  */
-import {FUELTRACK_V3_ID,isFuelTrackV3ApplicationBoard,fuelTrackHref} from './fueltrack-v3-application.js';
+import {FUELTRACK_V3_ID,isFuelTrackV3ApplicationBoard,fuelTrackHref} from './fueltrack-v3-application.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210-cp-ft-react-01c-20261210-cp-ft-react-02a-20261210-cp-ft-ops-01a-m3-01-20261210';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const numberFormat=new Intl.NumberFormat('en-PH',{maximumFractionDigits:2});

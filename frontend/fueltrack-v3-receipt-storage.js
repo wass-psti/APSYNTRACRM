@@ -3,7 +3,7 @@
  * No public bucket, service-role key, local persistence or speculative deletes.
  */
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './config.js';
-import {FuelTrackV3DomainClient} from './fueltrack-v3-domain-client.js';
+import {FuelTrackV3DomainClient} from './fueltrack-v3-domain-client.js?v=cp-ft-ops-01a-m3-01-20261210';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BY_TYPE=Object.freeze({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'});

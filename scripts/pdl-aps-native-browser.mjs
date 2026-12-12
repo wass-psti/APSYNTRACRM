@@ -185,6 +185,8 @@ try{
  assert.equal(await stress.locator('.staging-reservation-card').count(),125);
  failReadback=false;
  await stress.getByRole('button',{name:'Refresh',exact:true}).click();
+ // Row zero already exists in the stale queue. Wait for the new first page.
+ await stress.getByRole('button',{name:'Load more reservations'}).waitFor({timeout:15000});
  await stress.getByText('Queue Synthetic 000').first().waitFor({timeout:15000});
  assert.equal(await stress.locator('.staging-reservation-card').count(),25);
  assert.deepEqual(stressErrors,[]);

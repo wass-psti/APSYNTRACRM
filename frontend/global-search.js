@@ -30,9 +30,8 @@ export function isGlobalSearchEditableTarget(target){
   target?.getAttribute?.('role')==='textbox';
 }
 
-function matchScore(value,query){
+function matchScore(value,query,tokens){
  const text=String(value||'').toLocaleLowerCase();
- const tokens=query.split(/\s+/).filter(Boolean);
  if(!tokens.length||!tokens.every(token=>text.includes(token)))return null;
  if(text===query)return 0;
  if(text.startsWith(query))return 1;
@@ -49,6 +48,7 @@ function result(type,title,subtitle,href,score,extra={}){
 export function buildGlobalSearchResults(query,{boards=[],modules=BOARD_MODULES,
  navigation=[],records=[],limit=GLOBAL_SEARCH_MAX_RESULTS}={}){
  const q=normalizeGlobalSearchQuery(query),out=[],seen=new Set();
+ const tokens=q.split(' ').filter(Boolean);
  const add=item=>{
   if(!item?.title||item.href==null)return;
   const key=item.type+'|'+item.id;
@@ -57,6 +57,19 @@ export function buildGlobalSearchResults(query,{boards=[],modules=BOARD_MODULES,
  };
  const visibleBoards=Array.isArray(boards)?boards.filter(board=>
   board&&typeof board.id==='string'&&['active','archived'].includes(board.status)):[];
+ // Resolve module links once per search, preserving first-match behavior
+ // for duplicate names without scanning every board for each module.
+ let boardsByName;
+ function moduleBoard(name){
+  if(!boardsByName){
+   boardsByName=new Map();
+   for(const board of visibleBoards){
+    const key=String(board.name||'').toLocaleLowerCase();
+    if(!boardsByName.has(key))boardsByName.set(key,board);
+   }
+  }
+  return boardsByName.get(String(name||'').toLocaleLowerCase());
+ }
  const nav=Array.isArray(navigation)?navigation:[];
  const moduleList=Array.isArray(modules)?modules:[];
  const recordList=Array.isArray(records)?records:[];
@@ -65,8 +78,7 @@ export function buildGlobalSearchResults(query,{boards=[],modules=BOARD_MODULES,
   for(const item of nav.slice(0,6))add(result('page',item.title,item.subtitle||'Go to page',
    item.href,0,{id:item.href,...(item.isApplication===true?{isApplication:true}:{})}));
   for(const module of moduleList.slice(0,6)){
-   const board=visibleBoards.find(entry=>String(entry.name||'').toLocaleLowerCase()===
-    String(module.name||'').toLocaleLowerCase());
+   const board=moduleBoard(module.name);
    add(result('module',module.name,module.recordType||module.description,
     board?'#/boards/'+board.id:'#/boards',0,{id:module.key,boardId:board?.id||null}));
   }
@@ -74,22 +86,21 @@ export function buildGlobalSearchResults(query,{boards=[],modules=BOARD_MODULES,
  }
 
  for(const module of moduleList){
-  const score=matchScore([module.name,module.description,module.recordType].join(' '),q);
+  const score=matchScore([module.name,module.description,module.recordType].join(' '),q,tokens);
   if(score===null)continue;
-  const board=visibleBoards.find(entry=>String(entry.name||'').toLocaleLowerCase()===
-   String(module.name||'').toLocaleLowerCase());
+  const board=moduleBoard(module.name);
   add(result('module',module.name,module.recordType||module.description,
    board?'#/boards/'+board.id:'#/boards',score,{id:module.key,boardId:board?.id||null}));
  }
 
  for(const item of nav){
-  const score=matchScore([item.title,item.subtitle].join(' '),q);
+  const score=matchScore([item.title,item.subtitle].join(' '),q,tokens);
   if(score!==null)add(result('page',item.title,item.subtitle||'Navigation',item.href,
    score,{id:item.href,...(item.isApplication===true?{isApplication:true}:{})}));
  }
 
  for(const board of visibleBoards){
-  const score=matchScore([board.name,board.description].join(' '),q);
+  const score=matchScore([board.name,board.description].join(' '),q,tokens);
   if(score===null)continue;
   const status=board.status==='archived'?'Archived board':'Board';
   add(result('board',board.name,[status,board.description].filter(Boolean).join(' · '),
@@ -99,7 +110,7 @@ export function buildGlobalSearchResults(query,{boards=[],modules=BOARD_MODULES,
  for(const row of recordList){
   if(row?.native===true&&typeof row.href==='string'&&row.href.startsWith('#/')){
    const score=Number.isFinite(row.score)?row.score:
-    matchScore([row.title,row.subtitle,row.excerpt].join(' '),q);
+    matchScore([row.title,row.subtitle,row.excerpt].join(' '),q,tokens);
    if(score===null)continue;
    add(result('native-record',row.title,row.subtitle,row.href,score,{
     id:row.id,application:row.application,applicationId:row.applicationId,
@@ -111,7 +122,7 @@ export function buildGlobalSearchResults(query,{boards=[],modules=BOARD_MODULES,
   }
   if(!row||typeof row.board_id!=='string'||typeof row.item_id!=='string')continue;
   const score=matchScore([row.item_title,row.board_name,row.group_title,
-   row.match_field,row.match_excerpt].join(' '),q)??2;
+   row.match_field,row.match_excerpt].join(' '),q,tokens)??2;
   const subtitle=[row.board_name,row.group_title,row.match_field].filter(Boolean).join(' · ');
   add(result('record',row.item_title||'Untitled record',subtitle,
    '#/boards/'+row.board_id+'/items',score,{
@@ -262,23 +273,26 @@ export function startGlobalSearch({root=globalThis.document?.body,
   if(key)key.textContent=mac?'⌘ K':'Ctrl K';
  });
  syncTriggers(false);
+ // Keep the same presentation objects during status and selection updates.
+ let reactResults=null,searchBusy=false;
+ const onSelect=index=>{void select(index);};
  function updateReact(){
   if(!reactMounted)return;
+  reactResults??=results.map(item=>({...item,kind:globalSearchResultKind(item)}));
   reactMounted.update({
-   open:opened,query,results:results.map(item=>({...item,kind:globalSearchResultKind(item)})),
-   status:statusText,activeIndex,shortcut:shortcutLabel(),
-   onQueryChange:value=>onInput(value),onClose:()=>close(),
-   onSelect:index=>{void select(index);}
+   open:opened,query,results:reactResults,
+   status:statusText,activeIndex,busy:searchBusy
   });
  }
- const setStatus=value=>{
+ const setStatus=(value,busy=false)=>{
+  searchBusy=busy;
   statusText=String(value||'');
   if(reactActive)updateReact();
   else status.textContent=statusText;
  };
  function render(){
   results=buildGlobalSearchResults(query,{boards,modules,navigation,records});
-  activeIndex=-1;
+  activeIndex=-1;reactResults=null;
   if(reactActive){updateReact();return;}
   input.value=query;
   list.replaceChildren();input.removeAttribute('aria-activedescendant');
@@ -330,12 +344,8 @@ export function startGlobalSearch({root=globalThis.document?.body,
  function scopeStillCurrent(){return opened&&currentScopeKey===currentScope();}
  async function runSearch(){
   const normalized=normalizeGlobalSearchQuery(query),serial=++requestSerial;
-  records=[];render();
-  if(normalized.length<GLOBAL_SEARCH_MIN_QUERY){
-   setStatus(normalized?'Enter one more character to search records.':'Search across the current workspace.');
-   return;
-  }
-  setStatus('Searching workspace records…');
+  // onInput already rendered the local matches for this query.
+  setStatus('Searching workspace records…',true);
   const scopeAtStart=currentScopeKey;
   try{
    const found=await searchRecords(normalized,{limit:GLOBAL_SEARCH_RECORD_LIMIT});
@@ -345,7 +355,6 @@ export function startGlobalSearch({root=globalThis.document?.body,
    setStatus(results.length?results.length+' results':'No matching applications, boards or records.');
   }catch(error){
    if(serial!==requestSerial||!scopeStillCurrent())return;
-   records=[];render();
    setStatus('Record search is temporarily unavailable. Navigation and board search remain available.');
    onError(error);
   }
@@ -359,15 +368,15 @@ export function startGlobalSearch({root=globalThis.document?.body,
    setStatus(normalized?'Enter one more character to search records.':'Search across the current workspace.');
    return;
   }
-  setStatus('Filtering applications and boards…');
+  setStatus('Filtering applications and boards…',true);
   debounceHandle=win.setTimeout(()=>{debounceHandle=null;void runSearch();},180);
  }
  function close({restoreFocus=true}={}){
   if(!opened)return;
   opened=false;requestSerial++;
   if(debounceHandle!==null){win.clearTimeout(debounceHandle);debounceHandle=null;}
-  query='';activeIndex=-1;results=[];records=[];boards=[];navigation=[];
-  statusText='Search across the current workspace.';
+  query='';activeIndex=-1;results=[];reactResults=null;records=[];boards=[];navigation=[];
+  statusText='Search across the current workspace.';searchBusy=false;
   if(reactActive)updateReact();
   else{
    fallbackBackdrop.hidden=true;input.setAttribute('aria-expanded','false');
@@ -386,14 +395,14 @@ export function startGlobalSearch({root=globalThis.document?.body,
   query='';records=[];boards=[];navigation=collectNavigation(doc,getNavigation());
   if(!reactActive)fallbackBackdrop.hidden=false;
   doc.body.classList.add('aps-global-search-open');syncTriggers(true);
-  render();setStatus('Loading workspace content…');
+  render();setStatus('Loading workspace content…',true);
   if(!reactActive)input.focus({preventScroll:true});
   const scopeAtStart=currentScopeKey;
   try{
    const found=await getBoards();
    if(!scopeStillCurrent()||scopeAtStart!==currentScopeKey)return true;
    boards=Array.isArray(found)?found:[];navigation=collectNavigation(doc,getNavigation());render();
-   setStatus('Search applications, boards and records.');
+   if(!query)setStatus('Search applications, boards and records.');
   }catch(error){
    if(scopeStillCurrent()){
     boards=[];render();setStatus('Workspace board search is temporarily unavailable.');onError(error);
@@ -414,12 +423,16 @@ export function startGlobalSearch({root=globalThis.document?.body,
    event.preventDefault();event.stopPropagation();void open();return;
   }
   if(opened){
+   if(event.isComposing)return;
    if(event.key==='Escape'){
     event.preventDefault();event.stopPropagation();close();return;
    }
+   // Leave Enter and Space on the close button to native activation.
+   if(event.target===closeButton&&event.key!=='Tab')return;
    if(event.key==='ArrowDown'||event.key==='ArrowUp'){
     event.preventDefault();event.stopPropagation();
-    setActive(activeIndex+(event.key==='ArrowDown'?1:-1));return;
+    const start=activeIndex<0&&event.key==='ArrowUp'?0:activeIndex;
+    setActive(start+(event.key==='ArrowDown'?1:-1));return;
    }
    if(event.key==='Enter'){
     if(results.length){event.preventDefault();event.stopPropagation();
@@ -465,8 +478,7 @@ export function startGlobalSearch({root=globalThis.document?.body,
  };
  void mountGlobalSearchReactHost(reactRoot,{
   open:opened,query,results:[],status:statusText,activeIndex,shortcut:shortcutLabel(),
-  onQueryChange:value=>onInput(value),onClose:()=>close(),
-  onSelect:index=>{void select(index);}
+  onQueryChange:onInput,onClose:()=>close(),onSelect
  }).then(async mounted=>{
   if(disposed){mounted?.dispose();return;}
   if(!mounted?.ready)throw new Error('Global Search React host did not return a readiness contract.');

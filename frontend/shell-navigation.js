@@ -6,6 +6,7 @@
  * - Account menu on the top-right avatar (profile, theme, log out).
  * Presentation only: routes, permissions and the signed host are unchanged.
  */
+import {sidebarIcon} from './sidebar-visuals.js?v=cp-chatroom-01a-20261207';
 import {showForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-02a2-20261205';
 import {registerDropdownTrigger,registerOpenDropdown} from './dropdown-manager.js?v=cp-crm-dropdown-02a2-20261205';
 
@@ -423,7 +424,17 @@ export function mountAccountMenu(host, {getTheme, setTheme}) {
       return;
     }
     trigger.setAttribute('aria-expanded', 'true');
-    items(menu)[0]?.focus();
+    // Measured popovers stay hidden until their first placement frame.
+    const focusFirst = () => {
+      if (openMenus.get(trigger) === entry && doc.activeElement === trigger) {
+        items(menu)[0]?.focus({preventScroll: true});
+      }
+    };
+    if (menu.classList.contains('aps-foreground-pending')) {
+      doc.defaultView.requestAnimationFrame(focusFirst);
+    } else {
+      items(menu)[0]?.focus();
+    }
   }
 
   function scan(node = host) {
@@ -541,12 +552,63 @@ export function mountDashboardSearch(host, {boardLimit = 40} = {}) {
   if (!host) return () => {};
   let query = '';
   let lastInput = null;
+  let layout = 'grid';
+  const labels = new WeakMap();
+  const listeners = new AbortController();
+
+  function matchItem(item, words) {
+    const label = item.dataset.dashboardText;
+    let cached = labels.get(item);
+    if (!cached || cached.label !== label) {
+      cached = {label, text: fold(label)};
+      labels.set(item, cached);
+    }
+    return words.every(word => cached.text.includes(word));
+  }
+
+  function setLayout(section) {
+    section.dataset.layout = layout;
+    for (const button of section.querySelectorAll('[data-app-layout]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.appLayout === layout));
+    }
+  }
+
+  // Presentation is local to this mounted shell. Keep the shared app order intact.
+  function mountLayout(section) {
+    const heading = section.querySelector('.overview-section-heading');
+    if (!heading) return;
+    if (!heading.querySelector('[data-app-layout]')) {
+      const controls = document.createElement('div');
+      controls.className = 'directory-layout';
+      controls.setAttribute('role', 'group');
+      controls.setAttribute('aria-label', 'Application layout');
+      for (const [value, label, icon] of [['grid', 'Grid', 'overview'], ['list', 'List', 'list']]) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.appLayout = value;
+        button.innerHTML = sidebarIcon(icon);
+        button.append(label);
+        controls.append(button);
+      }
+      heading.append(controls);
+    }
+    setLayout(section);
+  }
+
+  host.addEventListener('click', event => {
+    const button = event.target.closest?.('[data-app-layout]');
+    const section = button?.closest('[data-dashboard-section="apps"]');
+    if (!section) return;
+    layout = button.dataset.appLayout;
+    setLayout(section);
+  }, {signal: listeners.signal});
 
   function apply(root) {
     const input = root.querySelector('[data-dashboard-search]');
     if (!input) return;
 
     const term = query.trim();
+    const words = fold(term).split(/\s+/).filter(Boolean);
     const dashboard = input.closest('.aps-overview') || root;
     dashboard.classList.toggle('dash-searching', Boolean(term));
 
@@ -554,8 +616,9 @@ export function mountDashboardSearch(host, {boardLimit = 40} = {}) {
     let apps = 0;
     const appSection = dashboard.querySelector('[data-dashboard-section="apps"]');
     if (appSection) {
+      if (!appSection.dataset.layout) mountLayout(appSection);
       for (const item of appSection.querySelectorAll('[data-dashboard-item]')) {
-        const show = !term || matchesQuery(item.dataset.dashboardText, term);
+        const show = !term || matchItem(item, words);
         if (show) apps++;
         if (item.hidden !== !show) item.hidden = !show;
       }
@@ -570,7 +633,7 @@ export function mountDashboardSearch(host, {boardLimit = 40} = {}) {
 
     if (section) {
       for (const item of section.querySelectorAll('[data-dashboard-item]')) {
-        const matches = Boolean(term) && matchesQuery(item.dataset.dashboardText, term);
+        const matches = Boolean(term) && matchItem(item, words);
         if (matches) boards++;
 
         const show = matches && shownBoards < boardLimit;
@@ -596,11 +659,11 @@ export function mountDashboardSearch(host, {boardLimit = 40} = {}) {
     if (!event.target.matches?.('[data-dashboard-search]')) return;
     query = event.target.value;
     apply(host);
-  });
+  }, {signal: listeners.signal});
 
   host.addEventListener('keydown', (event) => {
     const input = event.target.closest?.('[data-dashboard-search]');
-    if (!input) return;
+    if (!input || event.isComposing) return;
 
     if (event.key === 'Escape' && input.value) {
       event.preventDefault();
@@ -617,7 +680,7 @@ export function mountDashboardSearch(host, {boardLimit = 40} = {}) {
         first.click();
       }
     }
-  });
+  }, {signal: listeners.signal});
 
   // "/" focuses the dashboard search unless the user is typing somewhere.
   document.addEventListener('keydown', (event) => {
@@ -629,16 +692,24 @@ export function mountDashboardSearch(host, {boardLimit = 40} = {}) {
       event.preventDefault();
       search.focus();
     }
-  });
+  }, {signal: listeners.signal});
 
   // Keep the query across dashboard re-renders (refresh, catalog updates).
   const observer = new MutationObserver(() => {
     const input = host.querySelector('[data-dashboard-search]');
-    if (!input || input === lastInput) return;
+    if (!input) {
+      lastInput = null;
+      return;
+    }
+    if (input === lastInput) return;
     lastInput = input;
     if (query && input.value !== query) input.value = query;
     apply(host);
   });
   observer.observe(host, {childList: true, subtree: true});
-  return () => observer.disconnect();
+  apply(host);
+  return () => {
+    observer.disconnect();
+    listeners.abort();
+  };
 }

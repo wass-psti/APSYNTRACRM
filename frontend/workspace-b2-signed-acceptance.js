@@ -4,7 +4,7 @@
  * This is deliberately separate from WS01_DISCOVERY_ENABLED (general UI).
  */
 import {validUuid} from './data.js';
-import {normalizeServerWorkspaceCatalog} from './workspace-ui.js';
+import {normalizeServerWorkspaceCatalog} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01';
 
 export const WS01_B2_CHECKPOINT='CP-WS-01C-B2-SIGNED-DISCOVERY';
 const CHECK_NAMES=new Set(['signed-identity','workspace-context',

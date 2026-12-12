@@ -7,7 +7,7 @@ import {createNativeSearchAdapter} from './global-search-adapters.js';
 import {createWorkAndProjectSearchAdapters,readWorkProjectSearchRecordDetail} from './global-search-auxiliary-work.js';
 import {createOperationalSearchAdapters,readOperationalSearchRecordDetail} from './global-search-auxiliary-operations.js';
 import {createChatroomSearchAdapters,readChatroomSearchRecordDetail} from './global-search-auxiliary-chatroom.js';
-import {createIntracomRepository} from './apps/Intracom/native-repository.js';
+import {createIntracomRepository} from './apps/Intracom/native-repository.js?v=cp-crm-notifications-01a6-20261211';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
 
 const MODULES=Object.freeze({

@@ -2,7 +2,7 @@
  * Never persists a role, reads Auth tokens into the report, or treats a missing
  * server RPC as a successful denial. Existing Supabase Auth is authoritative.
  */
-import {UserRoleManagementClient,APSYNTRA_CRM_PLATFORM_ROLES} from './user-role-management.js';
+import {UserRoleManagementClient,APSYNTRA_CRM_PLATFORM_ROLES} from './user-role-management.js?v=cp-native-access-split-02d';
 
 const OTHER_WORKSPACE='00000000-0000-4000-8000-000000000000';
 

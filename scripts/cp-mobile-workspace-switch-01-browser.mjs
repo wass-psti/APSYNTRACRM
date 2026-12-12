@@ -61,7 +61,10 @@ const server = createHttpServer((request, response) => {
     response.end(error ? String(error) : "Not found");
   });
 });
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({
+  headless: true,
+  executablePath: process.env.CHROME_BIN,
+});
 const checks = [];
 const check = (condition, message) => {
   assert.ok(condition, message);
