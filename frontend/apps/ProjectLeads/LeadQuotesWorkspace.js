@@ -1,6 +1,7 @@
 import {createElement as h,useEffect,useRef,useState} from "react";
 import {customerQuote,quoteFields,quoteReference,createQuotePdf} from "./lead-quotes.js";
 import {QuoteConfiguration} from "./QuoteConfiguration.js";
+import {NativeQuotationActions} from "./NativeQuotationActions.js";
 const button=(name,onClick,disabled=false)=>h("button",{type:"button",disabled,onClick},name);
 const field=(label,value,change,props={})=>h("label",{className:"pl-detail-field"},h("span",null,label),h(props.multiline?"textarea":"input",{...props,multiline:undefined,"aria-label":label,value,onChange:e=>change(e.target.value)}));
 function customerPanel(snapshot){
@@ -87,6 +88,7 @@ export function LeadQuotesWorkspace({repository,leadId,actor,onBusy,onSnapshot,d
      commercial&&row.status==="SENT"?button("Record accepted",()=>void run(()=>write("decide",row,{status:"ACCEPTED"})),disabled):null,
      commercial&&row.status==="SENT"?button("Record rejected",()=>void run(()=>write("decide",row,{status:"REJECTED"})),disabled):null),
     ...["pdf","docx"].map(format=>{const link=issuedLinks[row.id+":"+format];return link?h("a",{key:format,href:link.url,download:link.filename,rel:"noreferrer",referrerPolicy:"no-referrer"},"Download original "+link.filename):null;}),
+    repository.nativeQuotation?h(NativeQuotationActions,{key:leadId+":"+data.lead.version+":"+row.id+":"+row.version,adapter:repository.nativeQuotation,leadId,leadVersion:data.lead.version,row,commercial,disabled,run,onDelivered:async result=>{if(!mounted.current)return;snapshot.current(result.lead);setNotice("External quotation delivery recorded.");reset();await load();}}):null,
     detail===row.id?customerPanel(row.customerSnapshot):null)),
    h("div",{className:"pl-controls"},button("Previous page",()=>setOffset(v=>Math.max(0,v-25)),disabled||offset===0),button("Next page",()=>setOffset(v=>v+25),disabled||offset+25>=data.count)),
    !documentsOnly?h("h4",null,"Quotation follow-ups"):null,...(documentsOnly?[]:data.followUps).map(f=>h("article",{key:f.id,className:"pl-collaboration-card"},h("p",null,f.status+" · "+new Date(f.scheduledAt).toLocaleString("en-PH",{timeZone:"Asia/Manila"})),h("p",null,f.notes??""),
