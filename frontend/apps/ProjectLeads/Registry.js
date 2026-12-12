@@ -34,7 +34,7 @@ function RegistryTable({directory,items,onClientFilter,onClientDetail,onLeadDeta
   items.length===0?h("p",null,"No records found."):null);
 }
 
-export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,onReady,lifecycleEnabled=false}){
+export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,onReady,lifecycleEnabled=false,crmAdminVerified=false}){
  const [state,setState]=useState({loading:true,items:[],error:"",cursor:null,actor:null});
  const [drawer,setDrawer]=useState(null);
  const [directory,setDirectory]=useState("registry");
@@ -53,6 +53,8 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
  const [reload,setReload]=useState(0);
  const cursor=pages[pages.length-1];
  const roleView=directory==="roles";
+ const canManageRoles=state.actor?.role==="admin"&&!!accessRepository;
+ const canManageAccess=!!state.actor&&!!accessRepository&&crmAdminVerified===true;
  const homeView=directory==="home";
  const additionalView=additionalViews.includes(directory);
  const teamView=["team-directory","team-workload"].includes(directory);
@@ -104,9 +106,9 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
    h("option",{value:""},"All"),...options.map(item=>h("option",{key:item[optionValue],value:item[optionValue]},item.label||item.name))));
  }
  return h("section",{"aria-label":"Project Leads registry",className:"project-leads-registry","data-pl-react-root":""},
-  h(ProjectLeadsShell,{actor:state.actor?roleLabels[state.actor.role]:null,active:directory==="registry"&&view==="kanban"?"pipeline":directory,canManageRoles:state.actor?.role==="admin"&&!!accessRepository,catalogEnabled,rfqEnabled,teamEnabled,quotesEnabled,commercial:state.actor?.commercial===true,onNavigate:navigate},
-  roleView&&state.actor?.role==="admin"&&accessRepository?h(ProjectLeadsRoleEditor,{repository:accessRepository,actorUserId}):
-   roleView?null:additionalView?h(AdditionalWorkspace,{key:directory,kind:directory,repository,actor:state.actor,canManageRoles:state.actor?.role==="admin"&&!!accessRepository,onNavigate:navigate,onOpenLead:lifecycleEnabled?id=>setDrawer({id}):null}):teamView?(teamEnabled?h(TeamWorkspace,{key:directory+reload,repository,kind:directory,onOpenLead:lifecycleEnabled?id=>setDrawer({id}):null}):h("p",null,"Team workspace unavailable.")):homeView?h(HomeWorkspace,{key:reload,repository,onNavigate:navigate,onOpenLead:lifecycleEnabled?id=>setDrawer({id}):null,canCreateLead:lifecycleEnabled&&state.actor?.commercial===true,onCreateLead:()=>setDrawer({id:null})}):quoteView?(quotesEnabled?h(QuotationRegistry,{repository,onOpenLead:id=>setDrawer({id})}):h("p",null,"Quotation registry unavailable.")):rfqView?(rfqEnabled&&state.actor?.commercial?h(RfqWorkspace,{repository}):h("p",null,"Supplier RFQs unavailable.")):catalogView&&catalogEnabled?h(CatalogWorkspace,{key:directory,repository,kind:directory,actor:state.actor}):creatingClient?h(ClientMasterEditor,{repository,onSaved:row=>{setCreatingClient(false);setSelectedClient(row);},onCancel:()=>setCreatingClient(false),onOpenClient:row=>{setCreatingClient(false);setSelectedClient(row);}}):selectedClient?h(ClientDetail,{key:selectedClient.id,repository,clientId:selectedClient.id,onBack:()=>{setSelectedClient(null);setReload(v=>v+1);},onOpenClient:setSelectedClient,onFilter:()=>filterClient(selectedClient),onOpenLead:lifecycleEnabled?id=>setDrawer({id}):null}):h("div",null,
+  h(ProjectLeadsShell,{actor:state.actor?roleLabels[state.actor.role]:null,active:directory==="registry"&&view==="kanban"?"pipeline":directory,canManageRoles:canManageRoles||canManageAccess,catalogEnabled,rfqEnabled,teamEnabled,quotesEnabled,commercial:state.actor?.commercial===true,onNavigate:navigate},
+  roleView&&(canManageRoles||canManageAccess)?h(ProjectLeadsRoleEditor,{repository:accessRepository,actorUserId,canManageRoles,canManageAccess}):
+   roleView?null:additionalView?h(AdditionalWorkspace,{key:directory,kind:directory,repository,actor:state.actor,canManageRoles:canManageRoles||canManageAccess,onNavigate:navigate,onOpenLead:lifecycleEnabled?id=>setDrawer({id}):null}):teamView?(teamEnabled?h(TeamWorkspace,{key:directory+reload,repository,kind:directory,onOpenLead:lifecycleEnabled?id=>setDrawer({id}):null}):h("p",null,"Team workspace unavailable.")):homeView?h(HomeWorkspace,{key:reload,repository,onNavigate:navigate,onOpenLead:lifecycleEnabled?id=>setDrawer({id}):null,canCreateLead:lifecycleEnabled&&state.actor?.commercial===true,onCreateLead:()=>setDrawer({id:null})}):quoteView?(quotesEnabled?h(QuotationRegistry,{repository,onOpenLead:id=>setDrawer({id})}):h("p",null,"Quotation registry unavailable.")):rfqView?(rfqEnabled&&state.actor?.commercial?h(RfqWorkspace,{repository}):h("p",null,"Supplier RFQs unavailable.")):catalogView&&catalogEnabled?h(CatalogWorkspace,{key:directory,repository,kind:directory,actor:state.actor}):creatingClient?h(ClientMasterEditor,{repository,onSaved:row=>{setCreatingClient(false);setSelectedClient(row);},onCancel:()=>setCreatingClient(false),onOpenClient:row=>{setCreatingClient(false);setSelectedClient(row);}}):selectedClient?h(ClientDetail,{key:selectedClient.id,repository,clientId:selectedClient.id,onBack:()=>{setSelectedClient(null);setReload(v=>v+1);},onOpenClient:setSelectedClient,onFilter:()=>filterClient(selectedClient),onOpenLead:lifecycleEnabled?id=>setDrawer({id}):null}):h("div",null,
     lifecycleEnabled&&directory==="registry"&&state.actor?.commercial?h("button",{type:"button",className:"pl-add-lead",onClick:()=>setDrawer({id:null})},"Add lead"):null,
     directory==="registry"?h(RegistrySummary,{items:state.items,loading:state.loading,error:state.error}):null,
     directory==="clients"?h("div",{className:"pl-client-heading"},h("p",null,"Maintain client organizations, contacts, sites and linked opportunities."),canWriteClient(state.actor)?h("button",{className:"pl-add-lead",type:"button",onClick:()=>setCreatingClient(true)},"Add client"):null):null,
