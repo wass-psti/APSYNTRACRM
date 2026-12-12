@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {auxiliaryAccessModuleForState} from '../application-role-tabs.js';
+import {WORK_MANAGEMENT_APPLICATIONS} from '../workspace-application-ownership.js';
+import {nativeRoleModuleForApplication} from '../native-access-policy.js';
 
 test('six auxiliary entry routes resolve to their existing module identity only on the matching view',()=>{
  for(const [id,view] of Object.entries({'fm1-ticketing':'fm1','paseo-de-lomboy':'paseo','chatroom':'chatroom','daily-department-activity':'daily-department-activity','intracom':'intracom','inventory':'inventory'})){
@@ -29,4 +31,23 @@ test('Project Leads independently gates access configuration and preserves the s
  assert.match(editor,/persisted\.role!==selected\.role/);
  assert.match(editor,/reviewed\.revision!==selected\.revision/);
  assert.match(registry,/crmAdminVerified===true/);
+});
+
+test('all twenty registered application routes map to nineteen assignment identities',()=>{
+ const auxiliaryViews={'fm1-ticketing':'fm1','paseo-de-lomboy':'paseo','chatroom':'chatroom','daily-department-activity':'daily-department-activity','intracom':'intracom','inventory':'inventory'};
+ assert.equal(WORK_MANAGEMENT_APPLICATIONS.length,20);
+ const routes=WORK_MANAGEMENT_APPLICATIONS.map(app=>app.route.replace(':boardId',app.boardId||''));
+ assert.equal(new Set(routes).size,20);
+ const modules=WORK_MANAGEMENT_APPLICATIONS.map(app=>
+  app.id==='project-leads'?app.id:nativeRoleModuleForApplication(app)||
+  auxiliaryAccessModuleForState({view:auxiliaryViews[app.id]},app));
+ assert.ok(modules.every(Boolean));
+ assert.equal(new Set(modules).size,19);
+ assert.equal(modules.filter(id=>id==='toolbox-issues').length,2);
+});
+test('Tool Traceability separates CRM access configuration from operational admin controls',()=>{
+ const app=readFileSync('frontend/app.js','utf8');
+ assert.ok(app.includes("if(state.toolTraceabilityRoleAvailable===true)return 'tool-traceability';"));
+ assert.ok(app.includes("if(state.adminVerified!==true||applicationRouteRead)return null;"));
+ assert.ok(app.includes("toolRoleLaunch.hidden=state.toolTraceabilityRoleAvailable!==true"));
 });
