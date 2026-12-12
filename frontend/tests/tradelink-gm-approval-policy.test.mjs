@@ -154,8 +154,15 @@ test('saved revision exemption UI follows the current signed original creator ac
     type+' different editor sees primary review for '+scenario.policy);
    assert.match(other,/data-tl-review-stage="secondary"/,
     type+' different editor sees secondary review for '+scenario.policy);
-   assert.match(other,/Assigned reviewers are validated against their existing signed TradeLink accounts/,
-    type+' different editor sees standard reviewer guidance for '+scenario.policy);
+   if(type==='quotation'){
+    assert.match(other,/Permanent first-stage reviewer for standard policy/,
+     type+' different editor sees the standard quotation route for '+scenario.policy);
+    assert.match(other,/Secondary approver — Management/,
+     type+' different editor sees the management approver for '+scenario.policy);
+   }else{
+    assert.match(other,/Assigned reviewers are validated against their existing signed TradeLink accounts/,
+     type+' different editor sees standard reviewer guidance for '+scenario.policy);
+   }
    assert.doesNotMatch(other,/No approval action required for this revision|No reviewer validation is expected/,
     type+' different editor is not shown creator exemption for '+scenario.policy);
   }
