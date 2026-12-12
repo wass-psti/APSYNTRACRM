@@ -13755,6 +13755,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-admin-ed
 }
 #app .aps-board-shell .tt-native .tt-admin-editor[data-tt-edit-record][data-mode="single"] .tt-admin-editor-body{
  display:grid;flex:1 1 auto;min-width:0;min-height:0;width:100%;
+ max-height:calc(100dvh - 240px);
  padding:12px 29px 23px;gap:15px;background:var(--tt-edit-bg);
  overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;
  -webkit-overflow-scrolling:touch;
