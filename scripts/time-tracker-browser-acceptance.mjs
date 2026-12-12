@@ -1288,7 +1288,7 @@ try {
 
   // CP-TT-EDIT-MODAL-SCROLL-01: verify wheel, keyboard and fixed actions.
   const editScrollRegion = page.locator("[data-tt-edit-record-scroll-region]");
-  await page.setViewportSize({ width: 390, height: 640 });
+  await page.setViewportSize({ width: 390, height: 420 });
   const scrollLayout = await editScrollRegion.evaluate((region) => {
     const dialog = region.closest(".tt-admin-editor");
     const header = dialog
@@ -1332,6 +1332,25 @@ try {
   assert.ok(
     keyboardScrollTop >= wheelScrollTop,
     "keyboard End must scroll the focused editor body",
+  );
+  const fixedActions = await editScrollRegion.evaluate((region) => {
+    const dialog = region.closest(".tt-admin-editor");
+    return {
+      headerTop: dialog
+        .querySelector(".tt-admin-editor-head")
+        .getBoundingClientRect().top,
+      footerBottom: dialog
+        .querySelector(".tt-admin-editor-actions")
+        .getBoundingClientRect().bottom,
+    };
+  });
+  assert.ok(
+    fixedActions.headerTop >= 0,
+    "dialog header must remain visible after scrolling",
+  );
+  assert.ok(
+    fixedActions.footerBottom <= window.innerHeight,
+    "dialog actions must remain visible after scrolling",
   );
   await editScrollRegion.evaluate((region) => {
     region.scrollTop = 0;
