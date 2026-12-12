@@ -70,3 +70,27 @@ test('negative decision controls bind actual assigned identity and receipt',()=>
  }
  assert.equal(quotationDecisionAvailable({...row,workflowState:'rejected'},actorId),false);
 });
+
+test('configured exempt quotation has one prospective approval panel and consistent Save messaging',()=>{
+ const detail={board:{id:TRADELINK_BOARD_ID,workspace_id:ws,name:'TradeLink',description:'[APSYNTRA:MODULE:tradelink:v1]',status:'active'}};
+ const view={...initialTradeLinkDraftView('quotation'),quotationConfiguration:{enabled:true,documentId:null,creatorIsGm:true}};
+ const render=(actorEmail,actorModuleRole,documentStatus)=>renderTradeLinkDraftWorkspace({
+  detail,workspaceId:ws,view:{...view,formValues:{...view.formValues,documentStatus}},
+  canManage:true,actorId:doc,actorEmail,actorModuleRole
+ });
+ for(const status of ['for-approval','draft']){
+  const html=render('asenagan@watchdogautomation.com.ph','General Manager',status);
+  assert.equal((html.match(/data-tl-creator-approval-preview/g)||[]).length,1);
+  assert.match(html,/No required approvals — creator exemption/);
+  assert.match(html,/Explicit Draft selection keeps the document as Draft/);
+  assert.match(html,/Not saved. Save requests approval-free completion/);
+  assert.doesNotMatch(html,/data-tl-quotation-route-preview|Required approvers are assigned automatically|Not saved. Save creates a For Approval document/);
+  assert.match(html,new RegExp('value="'+status+'" selected'));
+ }
+ for(const [email,role] of [['other@example.test','General Manager'],['asenagan@watchdogautomation.com.ph','User']]){
+  const html=render(email,role,'for-approval');
+  assert.match(html,/data-tl-quotation-route-preview/);
+  assert.doesNotMatch(html,/data-tl-creator-approval-preview/);
+  assert.match(html,/Required approvers are assigned automatically/);
+ }
+});
