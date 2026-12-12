@@ -29,7 +29,7 @@ The retained history preserves milestone statuses but not the exact original lab
 | Milestone | Acceptance gate | Current evidence/status |
 |---|---|---|
 | M1 | Public repository, merged implementation and mainline continuity | **VERIFIED** — implementation PRs and subsequent mainline integration retained; repository remains public. |
-| M2 | Automated frontend, integration and regression baseline | **PENDING EXTENDED REPLAY** — existing regression workflows passed; this checkpoint adds a disposable LRM lifecycle fixture aligned with the December 11 production LRM contract. |
+| M2 | Automated frontend, integration and regression baseline | **VERIFIED** — GitHub Actions run `48933128268` passed; the LRM lifecycle fixture emitted `CP_TT_LRM_LIFECYCLE_PASS`, the M45 production schema fingerprint and object identities matched, and the retained artifact is `16599346468`. |
 | M3 | Production Worker release and Leave Manager asset parity | **VERIFIED** — previously captured Worker and asset fingerprint evidence retained; no new deployment. |
 | M4 | Production migration ledger and Leave Manager RPC contracts | **VERIFIED** — all six listed migrations are present exactly once in the production ledger; current production RPC definitions were inspected and match the HR-only filing, review/balance and System Admin read-visibility migrations. |
 | M5 | Bootstrap Administrator and System Admin continuity | **VERIFIED** — previously confirmed Bootstrap Administrators and existing System Admin access retained; no role or membership changes. |
