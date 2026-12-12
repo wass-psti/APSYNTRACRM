@@ -22,7 +22,7 @@ export function recordContext({ row, name, meta, status, completed }) {
     h("div", null, h("strong", null, name), h("small", null, meta)),
     h("span", { className: "tt-admin-record-status", "data-completed": completed }, status));
 }
-export function AdminForm({ title, description, eyebrow, modePill, busy, error, fieldsDisabled = busy, submitDisabled = busy, submitLabel, footnote, formProps = {}, backdropClass = "", headingClass = "", icon, warning, children }) {
+export function AdminForm({ title, description, eyebrow, modePill, busy, error, fieldsDisabled = busy, submitDisabled = busy, submitLabel, footnote, formProps = {}, bodyProps = {}, backdropClass = "", headingClass = "", icon, warning, children }) {
   const heading = h("div", { className: "tt-admin-editor-title-group" },
     eyebrow && h("span", { className: "tt-admin-eyebrow" }, eyebrow),
     modePill && h("span", { className: "tt-admin-mode-pill" }, modePill),
@@ -35,7 +35,7 @@ export function AdminForm({ title, description, eyebrow, modePill, busy, error, 
         h("button", { type: "button", className: "tt-admin-close", "data-action": "tt-log-admin-cancel", disabled: busy, "aria-label": "Close editor" }, "×")),
       error && h("p", { className: "tt-admin-error", role: "alert" }, error),
       warning,
-      h("fieldset", { className: "tt-admin-editor-fields", disabled: fieldsDisabled }, h("div", { className: "tt-admin-editor-body" }, children)),
+      h("fieldset", { className: "tt-admin-editor-fields", disabled: fieldsDisabled }, h("div", { className: "tt-admin-editor-body", ...bodyProps }, children)),
       h("footer", { className: "tt-admin-editor-actions" }, h("span", { className: "tt-admin-editor-footnote" }, footnote),
         h("div", null,
           h("button", { type: "button", className: "secondary", "data-action": "tt-log-admin-cancel", disabled: busy }, "Cancel"),

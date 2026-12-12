@@ -73,6 +73,12 @@ export function StandardAttendanceEditor({ editor, directory, departments, busy,
       submitDisabled: busy || editor.stale === true,
       backdropClass: "tt-edit-record-backdrop", headingClass: "tt-edit-record-heading", icon: "edit",
       formProps: { "data-mode": "single", "data-tt-edit-record": "", "aria-describedby": "tt-edit-record-subtitle" },
+      bodyProps: {
+        "data-tt-edit-record-scroll-region": "",
+        role: "region",
+        "aria-label": "Attendance record fields",
+        tabIndex: 0,
+      },
       submitLabel: busy ? "Saving changes…" : "Save changes", footnote: "Changes are saved to the existing attendance record."
     },
       h("div", { className: "tt-admin-grid tt-admin-grid-two tt-edit-record-identity" }, employeeField, departmentField, locationField, selectField("Status", "status", statuses, status)),

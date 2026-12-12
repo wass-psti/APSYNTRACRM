@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TimeTrackerLogScreen } from "../apps/TimeTracker/ui/components/TimeTrackerLogScreen.js";
+import { StandardAttendanceEditor } from "../apps/TimeTracker/ui/components/TimeTrackerLogCorrectionEditors.js";
 import { LogRecordDetails } from "../apps/TimeTracker/ui/components/TimeTrackerLogDetails.js";
 import { timeTrackerLogModel, renderTimeTrackerLog, timeTrackerLogCsv, timeTrackerLogDetailModel } from "../time-tracker-log.js";
 import * as hoursFx from "./fixtures/time-tracker-log-hours.mjs";
@@ -212,4 +213,64 @@ test("React Log details: hours, OT for the date, manual entry and activity", () 
   const pending = renderToStaticMarkup(h(LogRecordDetails, { row: hoursFx.active, modal: true, screen: { ...hoursFx.base } }));
   assert.match(pending, /OT pending approval[\s\S]*04:30:00 final/);
   assert.match(pending, /Clocked in by Dale Rusiana/);
+});
+
+test("individual Edit Attendance keeps advanced controls collapsed and exposes a keyboard scroll region", () => {
+  const renderEditor = currentEditor =>
+    renderToStaticMarkup(
+      h(StandardAttendanceEditor, {
+        editor: currentEditor,
+        directory: adminDirectory,
+        departments: adminDepartments,
+      }),
+    );
+  const editor = {
+    mode: "single",
+    recordIds: [person.id],
+    records: [record],
+  };
+  const collapsed = renderEditor(editor);
+  assert.ok(
+    collapsed.includes(
+      'class="tt-admin-editor-body" data-tt-edit-record-scroll-region="" role="region" aria-label="Attendance record fields" tabindex="0"',
+    ),
+  );
+  const detailsStart = collapsed.indexOf(
+    '<details class="tt-edit-record-advanced">',
+  );
+  const detailsEnd = collapsed.indexOf("</details>", detailsStart);
+  assert.ok(detailsStart >= 0 && detailsEnd > detailsStart);
+  const advanced = collapsed.slice(
+    detailsStart,
+    detailsEnd + "</details>".length,
+  );
+  assert.ok(advanced.includes('name="durationMode"'));
+  assert.ok(advanced.includes('name="durationHours"'));
+  assert.ok(advanced.includes("Working duration (advanced)"));
+
+  const manual = renderEditor({
+    ...editor,
+    records: [{ ...record, creditedMsOverride: 3600000 }],
+  });
+  assert.ok(
+    manual.includes(
+      '<details class="tt-edit-record-advanced" open="">',
+    ),
+  );
+  assert.ok(manual.includes('name="durationHours"'));
+
+  const css = readFileSync("frontend/time-tracker-log-admin.css", "utf8");
+  assert.ok(
+    css.includes(
+      ".tt-edit-record-advanced:not([open]) > :not(summary){display:none}",
+    ),
+  );
+  assert.ok(
+    css.includes(
+      ".tt-admin-editor-body[data-tt-edit-record-scroll-region]:focus-visible",
+    ),
+  );
+  assert.ok(
+    css.includes("flex:none;position:static;padding:17px 29px"),
+  );
 });
