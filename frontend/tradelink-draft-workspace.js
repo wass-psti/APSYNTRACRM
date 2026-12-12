@@ -725,7 +725,7 @@ function referenceAssignedPdfStage(field,value,label,stage,{
  actorEmail='',documentSaved=false,documentId='',workflowState='draft',reviewedAt=null,exempt=false,
  reviewRow=null,reviewBlocked=false
 }={}){
- if(exempt||documentSaved&&reviewRow?.approvalPolicy===GM_CREATOR_APPROVAL_FREE_POLICY)
+ if(exempt)
   return '<p class="tl-reference-assigned-account" role="status">Reviewer approval — Not Applicable for this saved revision.</p>';
  const planned=quotationApprovalAssignment(reviewRow?.quotationApproval,stage);
  const account=String(planned?.assignedName??(documentSaved?(stage==='primary'?reviewRow?.primaryEmail:reviewRow?.secondaryEmail)??value:value??'')).trim();
@@ -1522,7 +1522,9 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
  const savedPolicy=reviewRow?.approvalPolicy||null;
  const configuredCreatorExemption=automaticQuotationApproval&&tradeLinkApprovalFreeDraftPreview({
   executivePreview:tradeLinkGmApprovalPreview(actorEmail,actorModuleRole),actorId,record:editing?row:null});
- const approvalFreeControls=editing?savedPolicy===GM_CREATOR_APPROVAL_FREE_POLICY:approvalFree||configuredCreatorExemption;
+ // The saved policy describes the prior revision. A new revision's preview must
+ // use the current signed actor and the original creator identity.
+ const approvalFreeControls=approvalFree||configuredCreatorExemption;
  const singleApprovalControls=editing?savedPolicy===DSENAGAN_MANAGEMENT_SINGLE_POLICY:singleApproval;
  const contactEmailError=type==='quotation'&&
   tradeLinkDraftFieldForError(error)==='customerEmail'?error:'';

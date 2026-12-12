@@ -122,6 +122,54 @@ test('saved approval-free quotation and PO render no reviewer controls',()=>{
  }
 });
 
+test('saved revision exemption UI follows the current signed original creator across all six modules',()=>{
+ const otherActorId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+ const prefixes={esi:'ESI-',quotation:'Q-',packing:'PL-',delivery:'DR-',payment:'AR-',po:'PO-'};
+ const scenarios=[
+  {policy:GM_CREATOR_APPROVAL_FREE_POLICY,state:'approved'},
+  {policy:STANDARD_APPROVAL_POLICY,state:'for-approval'}
+ ];
+ for(const [type,prefix] of Object.entries(prefixes)){
+  const number=prefix+'000001';
+  for(const scenario of scenarios){
+   const record={...saved,document_type:type,document_number:number,
+    workflow_state:scenario.state,
+    content:{...content,documentType:type,documentNumber:number},
+    approval_policy:scenario.policy,
+    primary_reviewed_at:null,secondary_reviewed_at:null};
+   const reviewStages={documentId,revision:record.revision,state:record.workflow_state,
+    approvalPolicy:scenario.policy,primary:null,secondary:null};
+   const view={...initialTradeLinkDraftView(type),mode:'edit',
+    selected:{documentId,record},reviewStages};
+   const creator=renderTradeLinkDraftWorkspace({detail,workspaceId,view,canManage:true,
+    actorId,actorEmail:'asenagan@watchdogautomation.com.ph',actorModuleRole:'General Manager'});
+   assert.doesNotMatch(creator,/data-tl-review-stage="(?:primary|secondary)"/,
+    type+' original creator retains exemption for '+scenario.policy);
+   assert.match(creator,/No approval action required|No reviewer validation is expected/,
+    type+' original creator sees exemption preview for '+scenario.policy);
+
+   const other=renderTradeLinkDraftWorkspace({detail,workspaceId,view,canManage:true,
+    actorId:otherActorId,actorEmail:'other@example.test',actorModuleRole:'General Manager'});
+   assert.match(other,/data-tl-review-stage="primary"/,
+    type+' different editor sees primary review for '+scenario.policy);
+   assert.match(other,/data-tl-review-stage="secondary"/,
+    type+' different editor sees secondary review for '+scenario.policy);
+   if(type==='quotation'){
+    assert.match(other,/Permanent first-stage reviewer for standard policy/,
+     type+' different editor sees the standard quotation route for '+scenario.policy);
+    assert.match(other,/Secondary approver — Management/,
+     type+' different editor sees the management approver for '+scenario.policy);
+   }else{
+    assert.match(other,/Assigned reviewers are validated against their existing signed TradeLink accounts/,
+     type+' different editor sees standard reviewer guidance for '+scenario.policy);
+   }
+   assert.doesNotMatch(other,/No approval action required for this revision|No reviewer validation is expected/,
+    type+' different editor is not shown creator exemption for '+scenario.policy);
+  }
+ }
+});
+
+
 test('new GM supplier PO has no reviewer controls and standard user remains unchanged',()=>{
  const view=initialTradeLinkDraftView('po');
  const gm=renderTradeLinkDraftWorkspace({detail,workspaceId,view,canManage:true,actorId,actorEmail:'asenagan@watchdogautomation.com.ph',actorModuleRole:'General Manager'});
