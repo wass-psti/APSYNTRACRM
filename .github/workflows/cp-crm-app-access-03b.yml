@@ -9,6 +9,14 @@ on:
       - 'sql/tests/cp-crm-app-access-03b-setup.sql'
       - 'sql/tests/cp-crm-app-access-03b-acceptance.sql'
       - 'frontend/app.js'
+      - 'frontend/application-role-tabs.js'
+      - 'frontend/native-application-access-editor.js'
+      - 'frontend/apps/ProjectLeads/Registry.js'
+      - 'frontend/apps/ProjectLeads/RoleEditor.js'
+      - 'frontend/apps/ProjectLeads/host.js'
+      - 'frontend/project-leads-host.js'
+      - 'frontend/tests/cp-crm-app-access-03c.test.mjs'
+      - 'frontend/tests/cp-crm-app-access-03c1.test.mjs'
       - 'frontend/apps/Paseo/native-admin.js'
       - 'frontend/apsyntra-styles.bundle.css'
       - 'frontend/data.js'
@@ -53,6 +61,12 @@ jobs:
       - name: Check application-entry modules
         run: |
           node --check frontend/native-access-policy.js
+          node --check frontend/application-role-tabs.js
+          node --check frontend/native-application-access-editor.js
+          node --check frontend/apps/ProjectLeads/Registry.js
+          node --check frontend/apps/ProjectLeads/RoleEditor.js
+          node --check frontend/apps/ProjectLeads/host.js
+          node --check frontend/project-leads-host.js
           node --check frontend/native-application-role-assignment.js
           node --check frontend/user-role-batch.js
           node --check frontend/user-role-management.js
@@ -61,8 +75,8 @@ jobs:
           node --check frontend/apps/Paseo/native-admin.js
           node --check frontend/data.js
           node --check frontend/app.js
-      - name: Run registry and signed access contract tests
-        run: node --test frontend/tests/board-cache-channel.test.mjs frontend/tests/cp-crm-app-access-03a.test.mjs frontend/tests/cp-crm-app-access-03b.test.mjs frontend/tests/pdl-talkbox-native-ui-refinement.test.mjs frontend/tests/workspace-application-routing.test.mjs
+      - name: Run registry, unified access and application-local access contract tests
+        run: node --test frontend/tests/board-cache-channel.test.mjs frontend/tests/cp-crm-app-access-03a.test.mjs frontend/tests/cp-crm-app-access-03b.test.mjs frontend/tests/cp-crm-app-access-03c.test.mjs frontend/tests/cp-crm-app-access-03c1.test.mjs frontend/tests/pdl-talkbox-native-ui-refinement.test.mjs frontend/tests/workspace-application-routing.test.mjs
 
   disposable-postgres:
     runs-on: ubuntu-latest

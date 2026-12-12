@@ -27,12 +27,12 @@ export function createProjectLeadsHostSync({enabled=PROJECT_LEADS_ENABLED,lifecy
   const previous=active;active=null;
   previous?.host?.dispose();
  }
- return function sync({container,auth,api,workspaceId,isCurrent=()=>true}={}){
+ return function sync({container,auth,api,workspaceId,crmAdminVerified=false,isCurrent=()=>true}={}){
   if(!enabled||!container?.isConnected||!auth?.isSignedIn||!auth.userId||
      workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID||!isCurrent()){dispose();return Promise.resolve(false);}
-  if(active?.container===container&&active.auth===auth&&active.api===api&&active.userId===auth.userId&&active.workspaceId===workspaceId)return active.ready;
+  if(active?.container===container&&active.auth===auth&&active.api===api&&active.userId===auth.userId&&active.workspaceId===workspaceId&&active.crmAdminVerified===crmAdminVerified)return active.ready;
   dispose();
-  const request={container,auth,api,userId:auth.userId,workspaceId,host:null,ready:null};
+  const request={container,auth,api,userId:auth.userId,workspaceId,crmAdminVerified,host:null,ready:null};
   active=request;
   const valid=()=>active===request&&container.isConnected&&auth.isSignedIn&&auth.userId===request.userId&&isCurrent();
   container.textContent="Loading Project Leads…";
@@ -41,7 +41,7 @@ export function createProjectLeadsHostSync({enabled=PROJECT_LEADS_ENABLED,lifecy
    if(!valid())return false;
    const host=module.createProjectLeadsHost({enabled:true,lifecycleEnabled,...(documentBinding?{documentBinding}:{}),...(nativeTenderDocumentsEnabled?{nativeTenderDocumentsEnabled:true}:{}),...(nativeLeadDocumentsEnabled?{nativeLeadDocumentsEnabled:true}:{}),...(nativeProcurementEnabled?{nativeProcurementEnabled:true}:{})});
    request.host=host;
-   const mounted=host.sync({container,auth,api,workspaceId,isCurrent:valid});
+   const mounted=host.sync({container,auth,api,workspaceId,crmAdminVerified,isCurrent:valid});
    if(!mounted)return false;
    const ready=await mounted.ready;
    return valid()&&ready===true;

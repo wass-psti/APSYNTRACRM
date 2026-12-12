@@ -75,7 +75,7 @@ import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-vi
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
 import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209';
 import {nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js';
-import {applicationRoleModuleForState} from './application-role-tabs.js?v=cp-crm-role-ui-01';
+import {applicationRoleModuleForState,auxiliaryAccessModuleForState} from './application-role-tabs.js?v=cp-crm-app-access-03c1';
 import {BoardCacheChannel,invalidateBoardCacheFromHint} from './board/cache-channel.js';
 import {BoardTrashPermanentDeleteClient,eligibleTrashBoard} from './board/crud/trash-permanent-delete.js';
 import {modalRecoveryKind,installModalRecoveryAction} from './modal-recovery.js';
@@ -1566,15 +1566,24 @@ function currentNativeLocalRoleModule(){
 function currentNativeRoleTabModule(){
  const moduleId=currentNativeLocalRoleModule();
  if(moduleId)return moduleId;
+ if(state.adminVerified&&auth.isSignedIn&&state.context?.user_id===auth.userId&&
+    !state.workspaceTransitionPending&&!state.loading&&!applicationRouteRead){
+  const route=workspaceApplicationRouteAccess(location.hash,state.context?.workspace_id);
+  const auxiliaryModule=route.allowed?auxiliaryAccessModuleForState(state,route.application):null;
+  if(auxiliaryModule&&hasSeparatedNativeAccess(auxiliaryModule)&&
+     state.context?.auxiliary_application_access?.[auxiliaryModule]===true)return auxiliaryModule;
+ }
  if(!auth.isSignedIn||state.context?.user_id!==auth.userId||
     state.workspaceTransitionPending||state.loading||state.view!==TOOL_TRACEABILITY_SECTION||
-    state.toolTraceabilityRoleAvailable!==true||
     applicationRoleModuleForState(state)!=='tool-traceability')return null;
- return 'tool-traceability';
+ if(state.toolTraceabilityRoleAvailable===true)return 'tool-traceability';
+ if(state.adminVerified!==true||applicationRouteRead)return null;
+ const route=workspaceApplicationRouteAccess(location.hash,state.context?.workspace_id);
+ return route.allowed&&nativeRoleModuleForApplication(route.application)==='tool-traceability'?'tool-traceability':null;
 }
 function nativeRoleApplicationLabel(moduleId){
  return ROLE_MODULE_OPTIONS.find(([id])=>id===moduleId)?.[1]||
-  (moduleId==='tool-traceability'?'Tool Traceability':'Application');
+  (moduleId==='tool-traceability'?'Tool Traceability':workspaceApplicationRouteAccess(location.hash,state.context?.workspace_id).application?.label||'Application');
 }
 // CP-FT-UI-26: on desktop the Application / Role Configuration switch sits in the
 // topbar breadcrumb (no page height). The mobile shell hides the topbar at
@@ -1653,8 +1662,38 @@ function syncApplicationRoleTabs(shellElement){
    launch.dataset.action='native-local-roles';
    launch.dataset.moduleId=moduleId;
   }
-  rolePanel.append(heading,description,launch);
+  rolePanel.append(heading,description);
+  if(moduleId==='tool-traceability'||currentNativeLocalRoleModule()===moduleId)rolePanel.append(launch);
+  else description.textContent='Configure application entry. Existing operational roles and domain memberships remain unchanged.';
   content.after(rolePanel);
+ }
+
+ const toolRoleLaunch=rolePanel.querySelector('[data-action="tool-traceability-role-open"]');
+ if(toolRoleLaunch)toolRoleLaunch.hidden=state.toolTraceabilityRoleAvailable!==true;
+ const accessSection=rolePanel.querySelector('[data-application-access-section]');
+ if(!state.adminVerified){
+  accessSection?.remove();
+ }else if(!accessSection){
+  const access=document.createElement('section');
+  access.dataset.applicationAccessSection='true';
+  access.className='panel';
+  const accessHeading=document.createElement('h3');
+  accessHeading.className='panel-header';
+  accessHeading.textContent='Access Configuration';
+  const accessBody=document.createElement('div');
+  accessBody.className='panel-body';
+  const accessDescription=document.createElement('p');
+  accessDescription.textContent='Grant or revoke entry to this application without changing existing operational roles.';
+  const accessLaunch=document.createElement('button');
+  accessLaunch.type='button';
+  accessLaunch.className='secondary';
+  accessLaunch.textContent='Manage application access';
+  accessLaunch.dataset.action='native-local-access';
+  accessLaunch.dataset.moduleId=moduleId;
+  accessLaunch.setAttribute('aria-haspopup','dialog');
+  accessBody.append(accessDescription,accessLaunch);
+  access.append(accessHeading,accessBody);
+  rolePanel.append(access);
  }
  placeApplicationRoleTabs(main,nav,content);
  const label=nativeRoleApplicationLabel(moduleId);
@@ -3566,7 +3605,7 @@ function render(){
   else{
    shell(PROJECT_LEADS_HOST_MARKUP);
    const actor=auth.userId,workspaceId=state.context.workspace_id;
-   void syncProjectLeads({container:root.querySelector('#project-leads-native-host'),auth,api:db,workspaceId,
+   void syncProjectLeads({container:root.querySelector('#project-leads-native-host'),auth,api:db,workspaceId,crmAdminVerified:state.adminVerified===true,
     isCurrent:()=>state.view===PROJECT_LEADS_SECTION&&!state.workspaceTransitionPending&&state.context?.user_id===actor&&state.context?.workspace_id===workspaceId&&auth.userId===actor});
   }
  }
@@ -14482,6 +14521,61 @@ async function action(name,button){
    },{submitLabel:accessOnly?(enabled?'Grant access':'Confirm revoke access'):enabled?'Apply role change':'Confirm revoke access',destructive:!enabled});
    break;
  }
+ case 'native-local-access':{
+   const moduleId=currentNativeRoleTabModule();
+   if(!state.adminVerified||!moduleId||moduleId!==button.dataset.moduleId||
+      state.applicationRoleTab!=='roles'||state.userRoleBusy)break;
+   const workspaceId=state.context.workspace_id,actorId=state.context.user_id;
+   const assertScope=async()=>{
+    const actor=await auth.getVerifiedUser(),ctx=await db.context();
+    if(!state.adminVerified||actor?.id!==actorId||ctx.user_id!==actorId||ctx.workspace_id!==workspaceId||
+       currentNativeRoleTabModule()!==moduleId||state.applicationRoleTab!=='roles'||!(await roleConfig.adminVerified()))
+      throw new ApiError('Application access configuration context changed.',403);
+   };
+   const readSnapshot=()=>userRoleManager.snapshot(workspaceId,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true,includeAuxiliaryAccess:true});
+   await assertScope();
+   const editor=await import('./native-application-access-editor.js?v=cp-crm-app-access-03c');
+   const snapshot=await readSnapshot();
+   await assertScope();
+   openModal(nativeRoleApplicationLabel(moduleId)+' — Access Configuration',editor.renderLocalApplicationAccess(snapshot,moduleId,actorId),async fd=>{
+    await assertScope();
+    if(state.userRoleBusy)throw new ApiError('Another application assignment is in progress.',409);
+    const access=String(fd.get('access')||'');
+    if(!['grant','revoke'].includes(access))throw new ApiError('Choose an application access change.',400);
+    const target={moduleId,actorUserId:actorId,userId:String(fd.get('member')||''),enabled:access==='grant'};
+    const planned=editor.planLocalApplicationAccess(snapshot,target);
+    state.userRoleBusy=true;
+    try{
+     const current=await readSnapshot();
+     const fresh=editor.planLocalApplicationAccess(current,target);
+     if(JSON.stringify(planned)!==JSON.stringify(fresh))
+      throw new ApiError('Application assignment changed since review. Reopen Access Configuration.',409);
+     await assertScope();
+     if(!planned){toast('Application access is already in the requested state.');return;}
+     const writer=await import('./native-application-role-assignment.js?v=cp-native-access-split-02d');
+     try{
+      await writer.writeNativeApplicationRoleAssignment(userRoleManager,{
+       workspaceId,userId:planned.userId,moduleId,role:planned.role,enabled:planned.enabled,
+       expectedUpdatedAt:planned.expectedUpdatedAt,expectedRevision:planned.expectedRevision,
+       expectedProjectUserId:planned.expectedProjectUserId,snapshot:current,operation:'access'
+      });
+      const persisted=await readSnapshot();
+      if(!writer.nativeApplicationRoleAssignmentPersisted(persisted,{
+       userId:planned.userId,moduleId,role:planned.role,enabled:planned.enabled,
+       clientManaged:planned.clientManaged,expectedRevision:planned.expectedRevision===undefined?undefined:planned.expectedRevision+1,
+       expectedProjectUserId:planned.expectedProjectUserId
+      }))throw new ApiError('Application access write could not be verified. Reopen to refresh.',409);
+      await assertScope();
+     }catch(error){
+      if(!error?.status||error.status>=500||error.mayHaveCommitted)error.schemaOutcomeUncertain=true;
+      throw error;
+     }
+     toast('Application access saved and verified.');
+    }finally{state.userRoleBusy=false;}
+   },{submitLabel:'Apply access change',successMessage:'',disableOnConflict:true,recoveryLabel:'Close and reopen Access Configuration'});
+   break;
+ }
+
  case 'native-local-roles':{
    const moduleId=currentNativeLocalRoleModule();
    if(!moduleId||moduleId!==button.dataset.moduleId||state.userRoleBusy)break;

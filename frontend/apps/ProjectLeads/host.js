@@ -17,9 +17,9 @@ export function createProjectLeadsHost({enabled=PROJECT_LEADS_ENABLED,lifecycleE
   previous?.accessRepository.close();
   previous?.mounted.dispose();
  }
- function sync({container,auth,api,workspaceId,isCurrent=()=>true}={}){
+ function sync({container,auth,api,workspaceId,crmAdminVerified=false,isCurrent=()=>true}={}){
   if(!enabled||!container?.isConnected||!isCurrent()||!auth?.isSignedIn||!auth.userId||workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID){dispose();return null;}
-  if(active?.container===container&&active.auth===auth&&active.api===api&&active.userId===auth.userId&&active.workspaceId===workspaceId)return active.mounted;
+  if(active?.container===container&&active.auth===auth&&active.api===api&&active.userId===auth.userId&&active.workspaceId===workspaceId&&active.crmAdminVerified===crmAdminVerified)return active.mounted;
   dispose();
   const documentTransport=documentBinding?createClientDocumentTransport({...documentBinding,auth,workspaceId,isCurrent}):null;
   const tenderDocuments=nativeTenderDocumentsEnabled?createNativeTenderDocuments({auth,api,workspaceId,isCurrent}):null;
@@ -28,8 +28,8 @@ export function createProjectLeadsHost({enabled=PROJECT_LEADS_ENABLED,lifecycleE
   const repository=createRepository({auth,api,workspaceId,isCurrent,documentTransport,...(tenderDocuments?{tenderDocuments}:{}),...(leadDocuments?{leadDocuments}:{}),...(procurement?{procurement}:{})});
   const accessRepository=createAccessRepository({auth,api,workspaceId,isCurrent});
   try{
-   const mounted=mount(container,ProjectLeadsRegistry,{repository,accessRepository,actorUserId:auth.userId,lifecycleEnabled});
-   active={container,auth,api,workspaceId,userId:auth.userId,repository,accessRepository,mounted};
+   const mounted=mount(container,ProjectLeadsRegistry,{repository,accessRepository,actorUserId:auth.userId,lifecycleEnabled,crmAdminVerified});
+   active={container,auth,api,workspaceId,userId:auth.userId,repository,accessRepository,mounted,crmAdminVerified};
    return mounted;
   }catch(error){repository.close();accessRepository.close();throw error;}
  }
