@@ -110,10 +110,12 @@ if [[ -f "$ROOT/sql/candidates/cp-tl-quotation-approval-01b.sql" ]]; then
  done
  if [[ -f "$ROOT/sql/candidates/cp-tl-quotation-approval-01e-atomic.sql" ]]; then
   bash "$ROOT/scripts/cp-tl-quotation-release-disposable.sh" "$NAME" compare
-  for file in sql/candidates/cp-tl-gm-approval-recovery-01a.sql sql/tests/cp-tl-gm-approval-recovery-01a-disposable.sql; do
+  cmp -s "$ROOT/sql/candidates/cp-tl-gm-approval-recovery-01a.sql" "$ROOT/supabase/migrations/20261212045200_cp_tl_gm_approval_recovery_01a.sql" || { echo "Registered TradeLink migration differs from its qualified candidate" >&2; exit 1; }
+  for file in supabase/migrations/20261212045200_cp_tl_gm_approval_recovery_01a.sql sql/tests/cp-tl-gm-approval-recovery-01a-disposable.sql; do
    echo "== $file =="
    docker exec -i "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d quotation_release -q -f "/repo/$file"
   done
  fi
  bash "$ROOT/scripts/cp-tl-quotation-concurrency-disposable.sh" "$NAME"
+ echo CP_TL_GM_APPROVAL_RECOVERY_01A_DISPOSABLE_PASS
 fi
