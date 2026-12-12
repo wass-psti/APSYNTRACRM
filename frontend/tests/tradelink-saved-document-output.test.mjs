@@ -407,3 +407,35 @@ test('creator approval-free quotation replaces flat Not Applicable rows with the
   '.tl-quote-stage-authority p'
  ])assert.ok(css.includes(selector),'creator authority presentation rule: '+selector);
 });
+
+
+test('creator exemption preserves ESI, Packing, Delivery and Payment operational responsibility in saved output',()=>{
+ const responsibilities={
+  esi:{verifiedBy:'msenagan@watchdogautomation.com.ph',approvedBy:'asenagan@watchdogautomation.com.ph'},
+  packing:{verifiedBy:'packing-reviewer@example.test',approvedBy:'packing-approver@example.test'},
+  delivery:{checkedBy:'dsenagan@watchdogautomation.com.ph',deliveredBy:'rogang@watchdogautomation.com.ph',receivedBy:'Synthetic recipient'},
+  payment:{receivedBy:'msenagan@watchdogautomation.com.ph',verifiedBy:'asenagan@watchdogautomation.com.ph'}
+ };
+ for(const [type,values] of Object.entries(responsibilities)){
+  const content={...docs[type],...values};
+  const row={...record(type,content),workflow_state:'approved',
+   approval_policy:'gm-creator-approval-free-v1',
+   primary_reviewed_at:null,secondary_reviewed_at:null};
+  const html=renderTradeLinkSavedDocumentOutput(row,workspace,id,{creatorName:'Original TradeLink Creator'});
+  assert.match(html,/Workflow assignments \/ recorded responsibility/);
+  for(const value of Object.values(values))assert.ok(html.includes(value),type+' retains '+value);
+  assert.doesNotMatch(html,/Not Applicable/,type+' responsibility is not replaced by an approval label');
+ }
+});
+
+test('creator exemption keeps Quotation and PO reviewer assignments Not Applicable',()=>{
+ for(const type of ['quotation','po']){
+  const content={...docs[type],verifiedBy:'Historical reviewer',approvedBy:'Historical approver'};
+  const row={...record(type,content),workflow_state:'approved',
+   approval_policy:'gm-creator-approval-free-v1',
+   primary_reviewed_at:null,secondary_reviewed_at:null};
+  const html=renderTradeLinkSavedDocumentOutput(row,workspace,id,{creatorName:'Original TradeLink Creator'});
+  assert.match(html,/Not Applicable/);
+  assert.doesNotMatch(html,/Historical reviewer|Historical approver/);
+ }
+});
