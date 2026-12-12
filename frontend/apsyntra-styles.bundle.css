@@ -13798,6 +13798,8 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-admin-ed
 }
 #app .aps-board-shell .tt-native .tt-admin-editor[data-tt-edit-record][data-mode="single"] .tt-edit-record-advanced{border:1px solid var(--tt-edit-line);border-radius:10px;padding:9px 12px}
 #app .aps-board-shell .tt-native .tt-admin-editor[data-tt-edit-record][data-mode="single"] .tt-edit-record-advanced summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--tt-edit-ink)}
+/* Author grid styles override the browser default for closed details; keep advanced controls hidden until expanded. */
+#app .aps-board-shell .tt-native .tt-admin-editor[data-tt-edit-record][data-mode="single"] .tt-edit-record-advanced:not([open]) > :not(summary){display:none}
 #app .aps-board-shell .tt-native .tt-admin-editor[data-tt-edit-record][data-mode="single"] .tt-edit-record-advanced[open] summary{margin-bottom:12px}
 #app .aps-board-shell .tt-native .tt-admin-editor[data-tt-edit-record][data-mode="single"] .tt-edit-record-advanced p{margin-top:8px}
 #app .aps-board-shell .tt-native .tt-admin-editor[data-tt-edit-record][data-mode="single"] .tt-edit-record-optional{font-weight:400;color:var(--tt-edit-muted)}
