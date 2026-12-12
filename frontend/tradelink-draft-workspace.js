@@ -163,7 +163,7 @@ export function parseTradeLinkDraftForm(fields,{
  const value=k=>String(fields.get(k)??'').trim();
  const type=value('documentType');
  const automatic=automaticQuotationApproval===true&&type==='quotation';
- const approvalFree=!automatic&&approvalFreePreview&&['quotation','po'].includes(type);
+ const approvalFree=!automatic&&approvalFreePreview&&['esi','quotation','packing','delivery','payment','po'].includes(type);
  const singleApproval=!automatic&&singleApprovalPreview&&type==='quotation';
  const companyProfileId=value('vendorId')||TRADELINK_DEFAULT_COMPANY_PROFILE_ID;
  if(!isTradeLinkCompanyProfileId(companyProfileId))
@@ -465,7 +465,7 @@ export function prepareTradeLinkDraftCommand(view,fields,{
   throw new ApiError('A previous save may have succeeded. Refresh All Documents before changing this Draft.',409);
  return {documentId:id,expectedRevision,draft,
   ...(automaticQuotationApproval?{automaticQuotationApproval:true}:{}),
-  ...(approvalFreePreview&&['quotation','po'].includes(draft.documentType)?{approvalFreePreview:true}:{}),
+  ...(approvalFreePreview&&['esi','quotation','packing','delivery','payment','po'].includes(draft.documentType)?{approvalFreePreview:true}:{}),
   ...(singleApprovalPreview?{singleApprovalPreview:true}:{}),
   pendingCreateDraft:selected?null:pending||draft};
 }
@@ -797,15 +797,21 @@ function renderReferenceModuleWorkflow(type,fieldValue,data,creatorName,reviewCo
   return renderApprovalFreeWorkflow(creatorName,reviewContext.documentSaved);
  const {actorEmail='',documentSaved=false,documentId='',workflowState='draft',reviewStages=null,gmPreview=false,reviewRow=null,reviewBlocked=false}=reviewContext;
  const value=name=>fieldValue(name,data[name]||'');
- const stage=(field,stageName,label)=>referenceAssignedPdfStage(field,value(field),label,stageName,{
-  actorEmail,documentSaved,documentId,workflowState,reviewRow,reviewBlocked,
-  reviewedAt:reviewStages?.[stageName]?.recordedAt||null,
-  exempt:stageName==='primary'&&reviewStages?.approvalPolicy===GM_SALES_EXEMPT_POLICY
- });
+ const stage=(field,stageName,label)=>{
+  if(reviewContext.approvalFreePreview)
+   return '<p class="tl-reference-approval-exempt">No approval action required for this revision. '+escape(label)+' responsibility remains recorded.</p>';
+  return referenceAssignedPdfStage(field,value(field),label,stageName,{
+   actorEmail,documentSaved,documentId,workflowState,reviewRow,reviewBlocked,
+   reviewedAt:reviewStages?.[stageName]?.recordedAt||null,
+   exempt:stageName==='primary'&&reviewStages?.approvalPolicy===GM_SALES_EXEMPT_POLICY
+  });
+ };
  const person=(label,name,placeholder,required=false,stageName='primary')=>
   referencePersonField(label,name,value(name),TRADELINK_MODULE_ACCOUNT_OPTIONS[type][name],placeholder,{required})+
   stage(name,stageName,label);
- const help='<p class="tl-reference-workflow-disclaimer">Assigned reviewers are validated against their existing signed TradeLink accounts. Assignments do not grant roles or board permissions.</p>';
+ const help=reviewContext.approvalFreePreview?
+  '<p class="tl-reference-workflow-disclaimer">No reviewer action is required for this revision. Existing module responsibility fields remain available and are saved with the document.</p>':
+  '<p class="tl-reference-workflow-disclaimer">Assigned reviewers are validated against their existing signed TradeLink accounts. Assignments do not grant roles or board permissions.</p>';
  const group=(title,content)=>'<div class="tl-reference-approval-stage">'+
   '<h5>'+title+'</h5>'+content+'</div>';
  if(type==='packing')return '<section id="tl-section-approval" class="tl-reference-approval tl-reference-module-approval" aria-label="Packing List verification and approval">'+
@@ -943,10 +949,10 @@ function renderQuotationVerification(fieldValue,data,creatorName='',reviewContex
  }
  if(reviewContext.configuredCreatorExemption&&(!reviewContext.documentSaved||['draft','revision-required'].includes(reviewContext.workflowState)))
   return '<section id="tl-section-approval" class="tl-reference-approval" aria-label="Quotation approval workflow"><h4>Verification &amp; Approval Workflow</h4>'+referenceCreator(creatorName,reviewContext.documentSaved)+renderConfiguredCreatorApprovalPreview()+'</section>';
- if(reviewContext.automaticQuotationApproval&&(!reviewContext.documentSaved||['draft','revision-required'].includes(reviewContext.workflowState)))
-  return '<section id="tl-section-approval" class="tl-reference-approval" aria-label="Quotation approval workflow"><h4>Verification &amp; Approval Workflow</h4>'+referenceCreator(creatorName,reviewContext.documentSaved)+'<p>Required approvers are assigned automatically by the server when this revision is submitted.</p></section>';
  if(reviewContext.approvalFreePreview)
   return renderApprovalFreeWorkflow(creatorName,reviewContext.documentSaved);
+ if(reviewContext.automaticQuotationApproval&&(!reviewContext.documentSaved||['draft','revision-required'].includes(reviewContext.workflowState)))
+  return '<section id="tl-section-approval" class="tl-reference-approval" aria-label="Quotation approval workflow"><h4>Verification &amp; Approval Workflow</h4>'+referenceCreator(creatorName,reviewContext.documentSaved)+'<p>Required approvers are assigned automatically by the server when this revision is submitted.</p></section>';
  if(reviewContext.singleApprovalPreview)
   return renderSingleManagementApprovalWorkflow(creatorName,reviewContext.documentSaved,
    reviewContext.actorEmail,reviewContext.documentId,reviewContext.workflowState,reviewContext.reviewStages,
@@ -1508,7 +1514,7 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
  const selectedStatus=fieldValue('documentStatus',workflowState==='revision-required'?'for-approval':workflowState);
  const type=editing?data.documentType:fieldValue('documentType','quotation');
  const automaticQuotationApproval=type==='quotation'&&validQuotationConfiguration(quotationConfiguration,editing?row.id:null)&&quotationConfiguration.enabled;
- const approvalFree=!automaticQuotationApproval&&['quotation','po'].includes(type)&&tradeLinkApprovalFreeDraftPreview({
+ const approvalFree=!automaticQuotationApproval&&['esi','quotation','packing','delivery','payment','po'].includes(type)&&tradeLinkApprovalFreeDraftPreview({
   executivePreview:tradeLinkGmApprovalPreview(actorEmail,actorModuleRole),actorId,record:editing?row:null});
  const singleApproval=!automaticQuotationApproval&&type==='quotation'&&(
   row?.approval_policy===DSENAGAN_MANAGEMENT_SINGLE_POLICY||
