@@ -3407,8 +3407,8 @@
       "version": "20261212045200",
       "name": "cp_tl_gm_approval_recovery_01a",
       "file": "20261212045200_cp_tl_gm_approval_recovery_01a.sql",
-      "bytes": 7277,
-      "sha256": "43593f5f34a3cf7b610886211c47e8808c6595ae24fbdeb2d25406ef777d44b7"
+      "bytes": 7291,
+      "sha256": "6871c986bd0131de6517d280589b7ce4cb400a3083dc20c9043b341f79cf5342"
     }
   ],
   "applied_only": [
