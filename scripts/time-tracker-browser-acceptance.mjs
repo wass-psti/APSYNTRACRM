@@ -1354,7 +1354,7 @@ try {
     "dialog header must remain visible after scrolling",
   );
   assert.ok(
-    fixedActions.footerBottom <= window.innerHeight,
+    fixedActions.footerBottom <= scrollLayout.viewportHeight,
     "dialog actions must remain visible after scrolling",
   );
   await editScrollRegion.evaluate((region) => {
