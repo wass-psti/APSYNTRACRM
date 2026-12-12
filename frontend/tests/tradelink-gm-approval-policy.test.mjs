@@ -184,17 +184,7 @@ test('creator exemption UI covers all six modules and preserves operational resp
   const gm=renderTradeLinkDraftWorkspace({detail,workspaceId,view,canManage:true,actorId,
    actorEmail:'asenagan@watchdogautomation.com.ph',actorModuleRole:'General Manager'});
   assert.doesNotMatch(gm,/data-tl-review-stage="(?:primary|secondary)"/,type+' exemption hides review actions');
-  for(const field of responsibilityFields[type])assert.match(gm,new RegExp(field.replace(/[.*+?^${}()|[\]\\]/g,'\\test('approved receipt is scoped to quotation or PO completion, never Draft or unrelated module',async()=>{
- for(const type of ['quotation','po','esi']){
-  const prefix={quotation:'Q-',po:'PO-',esi:'ESI-'}[type];
-  const response={documentId,boardItemId,revision:1,documentNumber:prefix+'000001',state:'approved',operation:'create',idempotent:false};
-  const client=new TradeLinkDomainClient({auth:{},api:{rpc:async()=>response}});
-  client.session=async()=>({actorId,workspaceId,canManage:true});
-  const command={documentId,expectedRevision:0,operation:'create',draft:{documentType:type,documentNumber:''},initialState:'for-approval'};
-  if(type==='esi')await assert.rejects(()=>client.commit(command));else assert.equal((await client.commit(command)).state,'approved');
-  await assert.rejects(()=>client.commit({...command,initialState:'draft'}));
- }
-});')),type+' responsibility field remains');
+  for(const field of responsibilityFields[type])assert.ok(gm.includes(field),type+' responsibility field remains');
   const ordinary=renderTradeLinkDraftWorkspace({detail,workspaceId,view,canManage:true,actorId,
    actorEmail:'other@example.test',actorModuleRole:'User'});
   assert.match(ordinary,/data-tl-review-stage="(?:primary|secondary)"/,type+' standard review remains');
