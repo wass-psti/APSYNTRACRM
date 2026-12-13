@@ -47440,75 +47440,141 @@ html body #app#app .aps-boards-shell .boards-search-centre .search-input {
   padding: 0 !important;
 }
 
-/* Boards catalog: keep discovery tools together and the cards easy to scan. */
+/* Boards directory: the centered layout gets a distinct, branded frame. */
 #app#app .aps-boards-shell .aps-boards {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: 12px;
+  --boards-hero-surface: #eef2ff;
+  --boards-hero-ink: #182653;
+  --boards-hero-copy: #445575;
+  --boards-hero-line: #ccd7f2;
+  --boards-hero-orbit: #5168bd;
+  --boards-create: #25dbc4;
+  --boards-create-ink: #092b40;
+  --boards-create-hover: #58e6d3;
+}
+html[data-aps-monday-theme="dark"] #app#app .aps-boards-shell .aps-boards {
+  --boards-hero-surface: #222c48;
+  --boards-hero-ink: #f3f6ff;
+  --boards-hero-copy: #c1cde8;
+  --boards-hero-line: #435474;
+  --boards-hero-orbit: #97aafd;
 }
 #app#app .aps-boards-shell .boards-hero.boards-dash-hero {
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  padding: 16px 0 8px;
-  text-align: start;
+  isolation: isolate;
+  gap: 14px;
+  margin-block: 8px 16px;
+  padding: 26px 20px 24px;
+  overflow: hidden;
+  border: 1px solid var(--boards-hero-line);
+  border-radius: 20px;
+  background-color: var(--boards-hero-surface);
+  background-image: radial-gradient(
+    ellipse at 6% 0%,
+    color-mix(in srgb, var(--bo-accent) 12%, transparent),
+    transparent 59%
+  );
+  text-align: center;
+}
+#app#app .aps-boards-shell .boards-dash-hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: min(48%, 510px);
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--boards-hero-orbit) 36%, transparent) 1px,
+    transparent 1.3px
+  );
+  background-size: 15px 15px;
+  mask-image: linear-gradient(90deg, transparent 18%, #000a 100%);
+  pointer-events: none;
 }
 #app#app .aps-boards-shell .boards-dash-hero .boards-hero-copy {
-  min-width: 0;
-  justify-items: start;
-  gap: 4px;
+  gap: 6px;
+}
+#app#app .aps-boards-shell .boards-dash-hero .boards-dash-title {
+  color: var(--boards-hero-ink) !important;
+  font-size: clamp(30px, 3vw, 42px);
+  font-weight: 720;
+}
+#app#app .aps-boards-shell .boards-dash-hero .boards-hero-copy p {
+  color: var(--boards-hero-copy);
+  line-height: 1.5;
+}
+#app#app .aps-boards-shell .boards-dash-hero .boards-hero-decor {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto auto;
+  display: block;
+  width: min(43%, 470px);
+  height: auto;
+  color: var(--boards-hero-orbit);
+  pointer-events: none;
 }
 #app#app .aps-boards-shell .boards-dash-hero .boards-create-button {
   min-height: 44px;
-  white-space: nowrap;
+  padding-inline: 18px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: var(--boards-create);
+  color: var(--boards-create-ink);
+  box-shadow: 0 3px 8px #0b415124;
+  font-weight: 700;
+}
+#app#app .aps-boards-shell .boards-dash-hero .boards-create-button:hover {
+  background: var(--boards-create-hover);
+  color: var(--boards-create-ink);
 }
 #app#app .aps-boards-shell .boards-search-centre {
-  justify-content: start;
-  margin: 0;
+  margin-bottom: 12px;
 }
 #app#app
   .aps-boards-shell
   .boards-search-centre
   .search-wrap.boards-search-field {
-  flex: 1 1 auto;
-  width: 100%;
-  height: 50px;
+  flex-basis: 680px;
+  width: 680px;
+  height: 52px;
+  border-radius: 13px;
 }
 #app#app .aps-boards-shell .boards-filter-panel {
-  margin: 0;
+  margin-bottom: 20px;
 }
 #app#app .aps-boards-shell .boards-filter-panel .boards-toolbar {
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 #app#app .aps-boards-shell .boards-status-segments {
-  width: auto;
-  padding: 2px;
-  border-radius: 12px;
+  padding: 3px;
 }
 #app#app .aps-boards-shell .boards-status-segments .segment {
   min-height: 44px;
-  padding-inline: 14px;
 }
 #app#app .aps-boards-shell .boards-filter-panel .board-search-result {
-  min-width: 0;
-  padding: 6px 10px;
+  padding: 5px 9px;
   border: 1px solid var(--bo-line);
   border-radius: 999px;
   background: var(--bo-surface);
-  color: var(--bo-muted);
   font-variant-numeric: tabular-nums;
-  text-align: start;
 }
 #app#app .aps-boards-shell .boards-catalog-grid {
   gap: 14px;
 }
+#app#app .aps-boards-shell .boards-catalog-grid .board-card:not([hidden]) {
+  border-radius: 16px;
+  padding: 17px 18px;
+  min-height: 186px;
+}
 #app#app .aps-boards-shell .boards-catalog-grid .board-card-actions > summary {
   min-width: 44px;
   min-height: 44px;
+}
+#app#app .aps-boards-shell .boards-catalog-grid .board-card:hover,
+#app#app .aps-boards-shell .boards-catalog-grid .board-card:focus-within {
+  border-color: var(--bo-accent-line);
+  box-shadow: 0 7px 20px #19277115;
+}
+#app#app .aps-boards-shell .boards-catalog-grid .board-card .board-symbol {
+  border-radius: 12px;
 }
 #app#app .aps-boards-shell .boards-catalog-grid .board-card h3 {
   font-size: 15px;
@@ -47521,39 +47587,18 @@ html body #app#app .aps-boards-shell .boards-search-centre .search-input {
 #app#app .aps-boards-shell .boards-catalog-grid .board-card-footer {
   font-size: 12px;
 }
-@media (min-width: 1000px) {
-  #app#app .aps-boards-shell .aps-boards:not(:has(.boards-trash-bulk)) {
-    grid-template-columns: minmax(230px, 1fr) auto;
-    column-gap: 16px;
-  }
-  #app#app
-    .aps-boards-shell
-    .aps-boards
-    > :is(.boards-hero, #boards-catalog-grid, .board-search-no-results) {
-    grid-column: 1 / -1;
-  }
-}
 @media (max-width: 650px) {
-  #app#app .aps-boards-shell .boards-filter-panel .boards-toolbar {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  #app#app .aps-boards-shell .boards-status-segments {
-    width: 100%;
-  }
-  #app#app .aps-boards-shell .boards-status-segments .segment {
-    flex: 1 1 0;
-    padding-inline: 8px;
+  #app#app .aps-boards-shell .boards-hero.boards-dash-hero {
+    gap: 11px;
+    margin-top: 4px;
+    padding: 20px 14px 18px;
+    border-radius: 15px;
   }
   #app#app .aps-boards-shell .boards-catalog-grid {
     gap: 12px;
   }
-}
-@media (max-width: 410px) {
-  #app#app .aps-boards-shell .boards-hero.boards-dash-hero {
-    flex-wrap: wrap;
-    gap: 8px;
-    padding-top: 12px;
+  #app#app .aps-boards-shell .boards-status-segments .segment {
+    padding-inline: 8px;
   }
 }
 
