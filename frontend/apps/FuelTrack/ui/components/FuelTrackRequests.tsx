@@ -549,9 +549,20 @@ function SignedRequests({
     { label: "Rejected", key: "rejected", note: "Declined requests", tone: "rejected", icon: "x" },
   ] as const;
 
+  const sharedSummaryAvailable = snapshot.sharedSummaryStatus === "VERIFIED_SHARED_SUMMARY_READ";
+  const mineCount = Number(snapshot.mySummary?.total ?? (
+    snapshot.role === "User"
+      ? snapshot.summary.total
+      : snapshot.rows.filter((row) => row.is_mine === true).length
+  ));
+  const scopeWarning = !sharedSummaryAvailable
+    ? snapshot.role === "Admin"
+      ? "Shared summary unavailable. Showing the existing administrator read."
+      : "Shared summary unavailable. Showing only your existing personal requests."
+    : "";
   const scopes = [
-    { key: "all", label: "All Requests", count: Number(snapshot.summary.total || 0) },
-    { key: "mine", label: "My Requests", count: Number(snapshot.mySummary?.total || 0) },
+    { key: "all", label: "All Requests", count: Number(snapshot.summary.total || 0), disabled: !sharedSummaryAvailable && snapshot.role !== "Admin" },
+    { key: "mine", label: "My Requests", count: mineCount, disabled: !sharedSummaryAvailable && snapshot.role === "Admin" && !snapshot.rows.some((row) => row.is_mine === true) },
   ] as const;
 
   return (
@@ -605,6 +616,7 @@ function SignedRequests({
           {scopes.map((scope) => (
             <button
               type="button"
+              disabled={scope.disabled}
               className={cn("ft3-request-filter", model.filters.scope === scope.key && "is-active")}
               data-action="ft3-signed-request-scope"
               data-scope={scope.key}
@@ -616,6 +628,7 @@ function SignedRequests({
             </button>
           ))}
         </div>
+        {scopeWarning ? <p className="ft3-analytics-footnote" role="status">{scopeWarning}</p> : null}
 
         <div className="ft3-request-filters" aria-label="Request status filters">
           {signedStatuses.map((status) => (
