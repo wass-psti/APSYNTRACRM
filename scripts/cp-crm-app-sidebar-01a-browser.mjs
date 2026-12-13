@@ -31,9 +31,12 @@ import {FUELTRANS_BOARD_ID,parseFuelTransApplicationRoute} from '/frontend/fuelt
 import {syncFuelTrans as syncNativeFuelTrans} from '/frontend/fueltrans-native.js';
 import {mountEmployeeEvaluation} from '/frontend/apps/EmployeeEvaluation/pages/dashboard.js';
 import {employeeEvaluationHref,parseEmployeeEvaluationView} from '/frontend/employee-evaluation-route.js';
+import {materialSourcingView} from '/frontend/material-sourcing-route.js';
+import {renderNativeMaterialSourcing} from '/frontend/apps/MaterialSourcing/native-screen.js';
+import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,MATERIAL_SOURCING_EXISTING} from '/frontend/material-sourcing-schema-plan.js';
 const app=document.getElementById('app');
 const shell=app.querySelector('.shell');
-const names={'order-intake':'Order Intake','time-tracker':'TimeTracker','fund-tracker':'Fund Tracker','fueltrack':'FuelTrack+','tradelink':'TradeLink','fueltrans':'FuelTrans Support Portal','employee-evaluation':'Employee Evaluation'};
+const names={'order-intake':'Order Intake','time-tracker':'TimeTracker','fund-tracker':'Fund Tracker','fueltrack':'FuelTrack+','tradelink':'TradeLink','fueltrans':'FuelTrans Support Portal','employee-evaluation':'Employee Evaluation','material-sourcing':'Material Sourcing'};
 let saved=[];
 let fuelTrans=null,employeeEvaluation=null,evalController=null;
 const portalFixture=new URLSearchParams(location.search).has('portal');
@@ -58,6 +61,12 @@ if(portalFixture){
   onNavigation:next=>{if(JSON.stringify(next)!==JSON.stringify(fuelTrans)){fuelTrans=next;render();}}
  });
 }
+const materialFixture=new URLSearchParams(location.search).get('material');
+const materialWorkspace='00000000-0000-4000-8000-000000000001';
+const materialDetail={board:{id:MATERIAL_SOURCING_BOARD_ID,name:'Material Request Hub',status:'active',workspace_id:materialWorkspace},
+ groups:[MATERIAL_SOURCING_GROUP],columns:MATERIAL_SOURCING_EXISTING.map((field,i)=>({
+ id:'11111111-1111-4111-8111-'+String(i+1).padStart(12,'0'),name:field.name,data_type:field.type,visible:true
+ })),items:[],values:[]};
 const evaluationFixture=new URLSearchParams(location.search).get('evaluation');
 let acceptedEvaluationHash=location.hash;
 if(evaluationFixture){
@@ -80,6 +89,12 @@ if(evaluationFixture){
  window.fixtureEvaluation=evalController;
 }
 function render(){
+ const material=materialFixture?materialSourcingView(location.hash):null;
+ shell.querySelector('.ms-native-sourcing')?.remove();
+ if(material)shell.querySelector('.main-content').insertAdjacentHTML('beforeend',renderNativeMaterialSourcing(
+  materialDetail,{},new Date(),{view:material,workspaceId:materialWorkspace,featureCapabilities:{role:'ADMIN',canViewMaterials:true,
+  canOpenAddMaterial:materialFixture==='ready',canCreateMaterial:false,canImportMaterials:true,canBatchOperations:true,
+  canViewSupplierReferences:true}}));
  const order=location.hash.startsWith('#/order-intake')?location.hash:null;
  const tt=parseTimeTrackerSectionRoute(location.hash);
  const fund=location.hash.startsWith('#/fund-tracker')?parseFundTrackerApplicationRoute(location.hash):null;
@@ -103,9 +118,10 @@ function render(){
  }));
  const groups=sidebarPilotGroups({orderRoute:order,fundTracker:fund||{},
   tradeLink:trade?{selected:trade.section,canCreate:!restricted}:{},fuelTrans,employeeEvaluation,
+  materialSourcing:material?{selected:material,canOpenAdd:materialFixture==='ready',currentHash:location.hash}:null,
   fuelTrack:fuel?{...(fuel.section==='analytics'?fuel:{}),selected:fuel.section}:{},timeTracker:{selected:tt,leave:!restricted,team:!restricted,gps:!restricted,employees:!restricted}});
  const lines=Object.keys(names).map(key=>{
-  const name=names[key], active=key==='order-intake'?!!order:key==='time-tracker'?!!tt:key==='fund-tracker'?!!fund:key==='fueltrack'?!!fuel:key==='tradelink'?!!trade:key==='fueltrans'?portalFixture:!!evaluationFixture;
+  const name=names[key], active=key==='order-intake'?!!order:key==='time-tracker'?!!tt:key==='fund-tracker'?!!fund:key==='fueltrack'?!!fuel:key==='tradelink'?!!trade:key==='fueltrans'?portalFixture:key==='employee-evaluation'?!!evaluationFixture:!!materialFixture;
   const parent='<a class="nav-link '+(active?'active':'')+'" data-global-search-application="true" title="'+name+'" aria-label="'+name+'" href="#/'+key+'"'+(active?' aria-current="page"':'')+'><span class="nav-ico">'+sidebarIcon('clock')+'</span><span class="nav-label">'+name+'</span></a>';
   return groups[key]?renderSidebarPilotGroup({key,label:name,parent,group:groups[key],active,escape:String,chevron:sidebarIcon('chevron')}):parent;
  });
@@ -402,6 +418,31 @@ try{
   await call('Page.navigate',{url:url+'/?evaluation=personal#/employee-evaluation/analytics'});
   await wait(()=>evaluate("window.fixtureReady && location.hash==='#/employee-evaluation' && document.querySelector('.ee-app').dataset.eeView==='personal'"));
   assert.equal(await evaluate("Boolean(document.querySelector('[data-sidebar-app-group=employee-evaluation]'))"),false);
+  await call('Page.navigate',{url:url+'/?material=ready#/material-sourcing?q=fixture'});
+  await wait(()=>evaluate(`document.querySelector('[data-sidebar-app-group=material-sourcing] [aria-current]')?.textContent==='All items'`));
+  const material=await evaluate(`(()=>{
+   const shell=document.querySelector('.shell');
+   if(innerWidth<=810)shell.classList.add('sidebar-mobile-open');
+   const group=document.querySelector('[data-sidebar-app-group=material-sourcing]');
+   const native=document.querySelector('.ms-native-sourcing');
+   const viewButton=native.querySelector('.mrh-tracker-viewtabs [data-action="mrh-add-view"]');
+   const bulk=native.querySelector('[data-action="mrh-native-import"]');
+   const visible=node=>getComputedStyle(node).display!=='none'&&node.getBoundingClientRect().height>0;
+   const nativeInitially=visible(viewButton), bulkInitially=visible(bulk);
+   group.querySelector('button').click();
+   const nativeCollapsed=visible(viewButton);
+   group.querySelector('button').click();
+   const labels=[...group.querySelectorAll('[data-sidebar-child]')].map(a=>a.textContent);
+   group.querySelector('a[href^="#/material-sourcing/add"]').click();
+   return {labels,nativeInitially,nativeCollapsed,bulkInitially};
+  })()`);
+  assert.equal(material.nativeInitially,width<=810);
+  assert.equal(material.nativeCollapsed,true);
+  assert.equal(material.bulkInitially,true);
+  assert.deepEqual(material.labels,['All items','Add Material']);
+  await wait(()=>evaluate("location.hash==='#/material-sourcing/add?q=fixture' && document.querySelector('.ms-native-sourcing--add')"));
+  await evaluate("history.back()");
+  await wait(()=>evaluate("location.hash==='#/material-sourcing?q=fixture' && !document.querySelector('.ms-native-sourcing--add')"));
   console.log('APP_SIDEBAR_PILOT_BROWSER_PASS '+width);
  }
 }finally{

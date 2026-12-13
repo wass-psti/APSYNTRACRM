@@ -161,6 +161,7 @@ import {captureBoardGroupScroll,restoreBoardGroupScroll} from './board/scroll-st
 import {canRetainVisibleBoard,replaceVisibleBoardContent} from './board/services/background-update.js';
 import {renderBoardLoading,renderBoardLoadingError,setBoardLoadingVisibility} from './board/presentation/loading.js';
 import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,planMaterialSourcingSchema} from './material-sourcing-schema-plan.js';
+import {materialSourcingView,materialSourcingHref} from './material-sourcing-route.js';
 import {MATERIAL_TRACKER_DEFAULT_FILTERS,isMaterialTrackerBoard,materialTrackerRows,filterMaterialTrackerRows,materialTrackerPublicCsv} from './material-sourcing-tracker.js';
 import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-crm-11a2-cp-crm-fe-mod-02a';
 import {readMaterialSourcingEntry,ordinaryMaterialEntry} from './apps/MaterialSourcing/native-entry.js?v=cp-ms-crm-11a2';
@@ -1495,10 +1496,15 @@ function appSidebarPilotNavigation(){
  const fundTrackerReady=fundTrackerActive&&state.frtFinance?.status==='PASS';
  const signedScope=auth.isSignedIn&&!state.workspaceTransitionPending&&state.context?.user_id===auth.userId;
  const fuelTrackActive=state.view==='board'&&state.boardId===FUELTRACK_V3_ID&&state.tab==='fueltrack';
+ const materialReady=materialSourcingNavigationReady();
  const tradeLinkActive=state.view==='board'&&state.boardId===TRADELINK_BOARD_ID&&
   state.tab==='tradelink'&&isTradeLinkBoard(state.board?.board)&&
   state.board.board.workspace_id===state.context?.workspace_id;
  return sidebarPilotGroups({
+  materialSourcing:materialReady?{
+   selected:state.mrhAddView?'add':'list',currentHash:location.hash,busy:state.mrhAddBusy,
+   canOpenAdd:materialSourcingFeatureProjection().canOpenAddMaterial
+  }:null,
   employeeEvaluation:evaluationSidebarSnapshot?.key===evaluationSidebarScope()?evaluationSidebarSnapshot.data:null,
   fuelTrans:fuelTransSidebarSnapshot?.key===fuelTransSidebarScope()?fuelTransSidebarSnapshot.data:null,
   tradeLink:signedScope?(tradeLinkActive?{
@@ -1848,7 +1854,7 @@ function shell(body){
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,currentProjectLeadsNavigation()?.allowed,
   state.workspaceRelationSnapshot?.relation,workspaceName(),state.context?.auxiliary_application_access,
-  ['order-intake','time-tracker','fund-tracker','fueltrack','tradelink','fueltrans','employee-evaluation'].includes(currentSidebarNavigation())?currentSidebarNavigation():null,
+  ['order-intake','time-tracker','fund-tracker','fueltrack','tradelink','fueltrans','employee-evaluation','material-sourcing'].includes(currentSidebarNavigation())?currentSidebarNavigation():null,
   state.view==='order-intake-unavailable',appSidebarPilotNavigation(),
   state.boards.filter(board=>!isStandaloneApplicationBoard(board)).map(board=>[board.id,board.name]),
   state.boards.map(board=>[board.id,board.name])]);
@@ -3131,6 +3137,25 @@ function materialSourcingFeatureProjection(detail=state.board,boardEdit=state.ed
   boardView:detail?.materialBoardView===true,
   boardEdit:!ordinaryOnly&&boardEdit===true
  });
+}
+function materialSourcingNavigationReady(){
+ return auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
+  state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'&&
+  state.board?.board?.workspace_id===state.context?.workspace_id&&isMaterialTrackerBoard(state.board);
+}
+function writeMaterialSourcingView(view,mode='replace'){
+ if(!materialSourcingView(location.hash))return;
+ const href=materialSourcingHref(view,location.hash);
+ if(location.hash!==href)history[mode==='push'?'pushState':'replaceState'](null,'',location.pathname+location.search+href);
+ approvedRouteHash=href;
+}
+function selectMaterialSourcingView(view,{focusEditor=false}={}){
+ if(!materialSourcingNavigationReady()||state.mrhAddBusy||
+    (view==='add'&&materialSourcingFeatureProjection().canOpenAddMaterial!==true))return false;
+ const adding=view==='add';
+ if(state.mrhAddView!==adding){state.mrhAddView=adding;render();}
+ if(adding&&focusEditor)root.querySelector('#mrh-add-partNumber')?.focus({preventScroll:true});
+ return true;
 }
 let pendingMaterialRegistry=null;
 const preparedMaterialRegistryHosts=new WeakSet();
@@ -4967,7 +4992,7 @@ async function refreshMaterialSourcingView({background=false}={}){
   const modeChanged=ordinaryMaterialEntry(detail)!==ordinaryMaterialEntry(state.board);
   const rightsChanged=state.edit!==edit||state.boardManage!==manage;
   if(!modeChanged&&!rightsChanged&&background&&platformSyncEditInProgress())return false;
-  if(modeChanged||rightsChanged){hideModal();state.mrhAddView=false;}
+  if(modeChanged||rightsChanged){hideModal();state.mrhAddView=false;writeMaterialSourcingView('list');}
   const changed=modeChanged||rightsChanged||JSON.stringify(state.board)!==JSON.stringify(detail);
   state.board=detail;state.edit=edit;state.boardManage=manage;state.boardUi=boardUi;state.error=null;
   if(modeChanged||rightsChanged)render();
@@ -4977,7 +5002,7 @@ async function refreshMaterialSourcingView({background=false}={}){
  }catch(error){
   if(!current())return false;
   if([401,403,404].includes(Number(error?.status))||error?.code==='42501'||error?.code==='P0002'){
-   hideModal();state.board=null;state.boardUi=null;state.edit=false;state.boardManage=false;state.mrhAddView=false;
+   hideModal();state.board=null;state.boardUi=null;state.edit=false;state.boardManage=false;state.mrhAddView=false;writeMaterialSourcingView('list');
    state.error=errorMessage(error);render();return false;
   }
   if(!background)notice(error);
@@ -8490,7 +8515,11 @@ async function onRoute(){
  }
  if(parts[0]==='material-sourcing'){
   // Resolve the application entitlement; independently authorized board users retain the full sourcing path.
+  const requestedView=materialSourcingView(hash);
   await loadBoard(MATERIAL_SOURCING_BOARD_ID,'sourcing');
+  if(requestedView&&location.hash===hash){
+   if(!selectMaterialSourcingView(requestedView)&&requestedView==='add')writeMaterialSourcingView('list');
+  }
   await openPendingGlobalSearchItem(MATERIAL_SOURCING_BOARD_ID);
   await openPendingNativeSearchRecord(MATERIAL_SOURCING_BOARD_ID);
   return;
@@ -12740,7 +12769,7 @@ async function action(name,button){
     if(submit)submit.textContent='Retry original save';
     break;
    }
-   state.mrhAddView=false;db.invalidateBoardCache();
+   state.mrhAddView=false;writeMaterialSourcingView('list');db.invalidateBoardCache();
    await loadBoard(snapshot.boardId,'sourcing');
    if(!boardHistoryAuthorized(snapshot)||state.tab!=='sourcing')break;
    if(result.available&&state.board?.items?.some(item=>item.id===result.itemId&&
@@ -12753,21 +12782,16 @@ async function action(name,button){
  }
  case 'mrh-add-view':
  case 'mrh-show-items':{
-  if(state.view!=='board'||state.tab!=='sourcing'||!isMaterialTrackerBoard(state.board))break;
-  // All MRH viewers can discover Add Material; only the existing ADMIN +
-  // board EDIT contract receives the active create form and mutation contract.
-  if(state.mrhAddBusy||(name==='mrh-add-view'&&materialSourcingFeatureProjection().canOpenAddMaterial!==true))break;
-  state.mrhAddView=name==='mrh-add-view';
-  render();
-  if(state.mrhAddView)root.querySelector('#mrh-add-partNumber')?.focus({preventScroll:true});
+  // This only switches existing views; the signed mutation contract is unchanged.
+  const view=name==='mrh-add-view'?'add':'list';
+  if(selectMaterialSourcingView(view,{focusEditor:true}))writeMaterialSourcingView(view,'push');
   break;
  }
  case 'mrh-new-part':{
   if(!isMaterialSourcingBoard(state.board?.board)||!state.edit||
      !['items','sourcing'].includes(state.tab)||!activeBoardLayout())break;
   if(state.tab==='sourcing'){
-   state.mrhAddView=true;render();
-   root.querySelector('#mrh-add-partNumber')?.focus({preventScroll:true});
+   if(selectMaterialSourcingView('add',{focusEditor:true}))writeMaterialSourcingView('add','push');
    break;
   }
   const snapshot={boardId:state.boardId,userId:auth.userId,
@@ -17626,7 +17650,7 @@ root.addEventListener('submit',event=>{
     await createMaterialSourcingAtomic({api:db,auth,workspaceId:snapshot.workspaceId,requestId,plan});
    if(!authorized())return;
    db.invalidateBoardCache();
-   state.mrhAddView=false;
+   state.mrhAddView=false;writeMaterialSourcingView('list');
    await loadBoard(snapshot.boardId,'sourcing');
    if(!boardHistoryAuthorized(snapshot)||state.tab!=='sourcing')return;
    const reloaded=state.board?.items?.find(item=>item.id===created.itemId&&
@@ -18416,6 +18440,20 @@ window.addEventListener('hashchange',()=>{
  }
  checkpointTradeLinkRecovery();
  tradeLinkRecoveryEditor=null;
+ const materialView=materialSourcingView(nextHash);
+ if(materialView&&materialSourcingNavigationReady()&&!pendingGlobalSearchItem&&!pendingNativeSearchSelection&&
+    materialSourcingHref('list',nextHash)===materialSourcingHref('list',approvedRouteHash)&&
+    workspaceApplicationRouteAccess(nextHash,state.context?.workspace_id).allowed){
+  const previous=approvedRouteHash;
+  if(selectMaterialSourcingView(materialView)){
+   approvedRouteHash=nextHash;
+   sidebarMobileOpen=false;
+   syncSidebarLayout();
+  }else if(previous&&previous!==nextHash){
+   rejectedRouteHash=previous;location.replace(previous);
+  }
+  return;
+ }
  const evaluationView=parseEmployeeEvaluationView(nextHash);
  if(evaluationView&&evaluationSidebarScope()&&workspaceApplicationRouteAccess(nextHash,state.context?.workspace_id).allowed){
   const previous=approvedRouteHash;

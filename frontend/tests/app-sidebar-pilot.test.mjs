@@ -60,7 +60,7 @@ test('The shell pilot reuses the old signed transition and leaves in-content mob
  assert.match(app,/workspaceApplicationRouteAccess\(nextHash,state\.context\?\.workspace_id\)\.allowed/);
  assert.match(app,/selectTimeTrackerView\(sidebarView,\{hydrateCurrent:true\}\)/);
  assert.match(app,/state\.ttAttendance\?\.status==='VERIFIED_READ'/);
- assert.match(css,/@media \(min-width: 811px\)[\s\S]*?\.oi-tabs,[\s\S]*?\.tt-navigation,[\s\S]*?\.frt-ref-nav,[\s\S]*?\.ft3-app-tabs,[\s\S]*?\.tl-reference-portal-links,[\s\S]*?::part\(fueltrans-sidebar\),[\s\S]*?\[data-ee-tabs\]\s*\{/);
+ assert.match(css,/@media \(min-width: 811px\)[\s\S]*?\.oi-tabs,[\s\S]*?\.tt-navigation,[\s\S]*?\.frt-ref-nav,[\s\S]*?\.ft3-app-tabs,[\s\S]*?\.tl-reference-portal-links,[\s\S]*?::part\(fueltrans-sidebar\),[\s\S]*?\[data-ee-tabs\],[\s\S]*?\.mrh-tracker-viewtabs[\s\S]*?\{/);
  assert.match(css,/\.shell:not\(\.sidebar-user-collapsed\):has/);
 });
 
@@ -166,7 +166,7 @@ test('TradeLink sidebar href uses the real hash handler and cancel preserves the
   const tradeLinkDraftRoute=()=>true,tradeLinkDraftHasUnsavedChanges=draft=>draft.unsavedChanges;
   const confirm=()=>{asked++;return allow},unsavedTradeLinkWarning='fixture warning';
   const checkpointTradeLinkRecovery=()=>{recovery++},parseTimeTrackerSectionRoute=()=>null;
-  const parseFuelTransApplicationRoute=()=>null,parseEmployeeEvaluationView=()=>null;
+  const parseFuelTransApplicationRoute=()=>null,parseEmployeeEvaluationView=()=>null,materialSourcingView=()=>null;
   const onRoute=async()=>{opened++},notice=error=>{throw error};
   ${text.slice(start,end)}
   callback();
@@ -205,4 +205,42 @@ test('Employee Evaluation shows five bookmarkable views only after management ve
  for(const href of ['#/employee-evaluation/fake','#/employee-evaluation/gm/id','#/other','employee-evaluation/analytics'])
   assert.equal(parseEmployeeEvaluationView(href),null);
  assert.equal(employeeEvaluationHref('unknown'),'#/employee-evaluation');
+});
+
+
+test('Material Sourcing links only its two existing views, keeps query, scope and busy state',async()=>{
+ const {materialSourcingView,materialSourcingHref}=await import('../material-sourcing-route.js');
+ assert.equal(sidebarPilotGroups()['material-sourcing'],undefined);
+ const readonly=sidebarPilotGroups({materialSourcing:{selected:'list',canOpenAdd:false}})['material-sourcing'];
+ assert.deepEqual(readonly.items.map(item=>item.label),['All items']);
+ const ready=sidebarPilotGroups({materialSourcing:{selected:'add',canOpenAdd:true,busy:true,
+  currentHash:'#/material-sourcing/add?q=test%20filter'}})['material-sourcing'];
+ assert.deepEqual(ready.items.map(item=>[item.id,item.href,item.disabled]),[
+  ['list','#/material-sourcing?q=test%20filter',true],['add','#/material-sourcing/add?q=test%20filter',true]
+ ]);
+ assert.equal(materialSourcingView(ready.items[1].href),'add');
+ assert.equal(materialSourcingView('#/material-sourcing/record/fixture'),null);
+ assert.equal(materialSourcingHref('list','#/another?q=never-copy'),'#/material-sourcing');
+});
+
+test('Material Sourcing view controller preserves permission and in-flight action checks',()=>{
+ const text=readFileSync('frontend/app.js','utf8');
+ const start=text.indexOf('function selectMaterialSourcingView(');
+ const end=text.indexOf('let pendingMaterialRegistry=',start);
+ assert.ok(start>=0&&end>start);
+ const run=new Function('allowed','busy','ready','view',`
+  let focused=0,renders=0;
+  const state={mrhAddBusy:busy,mrhAddView:false};
+  const materialSourcingNavigationReady=()=>ready;
+  const materialSourcingFeatureProjection=()=>({canOpenAddMaterial:allowed});
+  const render=()=>{renders++};
+  const root={querySelector:()=>({focus:()=>{focused++}})};
+  ${text.slice(start,end)}
+  const accepted=selectMaterialSourcingView(view,{focusEditor:true});
+  return {accepted,adding:state.mrhAddView,renders,focused};
+ `);
+ for(const [allowed,busy,ready] of [[false,false,true],[true,true,true],[true,false,false]])
+  assert.deepEqual(run(allowed,busy,ready,'add'),{accepted:false,adding:false,renders:0,focused:0});
+ assert.deepEqual(run(true,false,true,'add'),{accepted:true,adding:true,renders:1,focused:1});
+ assert.deepEqual(run(false,false,true,'list'),{accepted:true,adding:false,renders:0,focused:0});
 });
