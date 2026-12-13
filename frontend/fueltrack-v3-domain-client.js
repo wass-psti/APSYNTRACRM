@@ -1,3 +1,5 @@
+import {verifyFuelTrackSharedSummary} from './fueltrack-v3-backend-projections.js';
+
 /** FuelTrack+ v3 authoritative backend boundary.
  * Uses the existing signed DomainApi RPC transport; no duplicate authentication,
  * browser-side persistence, role inference, or silent mock fallback.
@@ -89,7 +91,6 @@ export class FuelTrackV3DomainClient {
    throw new TypeError('Invalid shared summary page size');
   const result=await this.call('fueltrack_v3_shared_summary_read',
    {p_board_id:this.boardId,p_limit:limit});
-  const {verifyFuelTrackSharedSummary}=await import('./fueltrack-v3-backend-projections.js');
   const verified=verifyFuelTrackSharedSummary(result,this.boardId,this.workspaceId);
   if(!verified)throw new Error('Invalid signed FuelTrack shared summary response');
   return verified;
