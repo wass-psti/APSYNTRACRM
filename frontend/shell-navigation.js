@@ -144,6 +144,26 @@ function navigateSections(event) {
 export function mountSidebarTools(host) {
   if (!host) return () => {};
   let keyword = '';
+  const foldedScopes = new Set();
+  function updateDisclosure(sidebar) {
+    const title = sidebar.querySelector('[data-app-heading]');
+    if (!title) return;
+    let button = title.querySelector('button');
+    if (!button) {
+      button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.appDisclosure = '';
+      button.innerHTML = 'Applications<span class="rail-total"></span>' + sidebarIcon('chevron');
+      title.replaceChildren(button);
+    }
+    const count = button.querySelector('.rail-total');
+    const total = String(appLinks(sidebar).length);
+    if (count.textContent !== total) count.textContent = total;
+    const folded = !keyword.trim() && foldedScopes.has(sidebar.dataset.appOrderScope);
+    sidebar.toggleAttribute('data-apps-folded', folded);
+    button.setAttribute('aria-expanded', String(!folded));
+    button.disabled = Boolean(keyword.trim());
+  }
   let lastSidebar = null;
   let defaultKeys = [];
   let applying = false;
@@ -151,6 +171,15 @@ export function mountSidebarTools(host) {
   const controller = new AbortController();
   const {signal} = controller;
   const checkLabel = mountRailLabels(host, signal);
+  host.addEventListener('click', event => {
+    const button = event.target.closest?.('[data-app-disclosure]');
+    if (!button || button.disabled) return;
+    const sidebar = button.closest('.aps-sidebar');
+    const key = sidebar.dataset.appOrderScope;
+    if (foldedScopes.has(key)) foldedScopes.delete(key);
+    else foldedScopes.add(key);
+    updateDisclosure(sidebar);
+  }, {signal});
   host.addEventListener('keydown', navigateSections, {signal});
 
   // The workspace order arrives from the signed host on the sidebar element.
@@ -224,6 +253,7 @@ export function mountSidebarTools(host) {
   }
 
   function filter(sidebar) {
+    updateDisclosure(sidebar);
     const term = keyword.trim();
     const primary = [...sidebar.querySelectorAll('nav[aria-label="Primary"] a.nav-link')];
     const boards = [...sidebar.querySelectorAll('.sidebar-recent-list .sidebar-recent-link')];
@@ -272,7 +302,7 @@ export function mountSidebarTools(host) {
     slot.className = 'aps-board-search-v3 aps-sidebar-search';
     slot.setAttribute('role', 'search');
     slot.innerHTML = '<label class="aps-board-search-field">' +
-      '<input type="search" id="aps-sidebar-board-search" placeholder="Search apps and boards…" aria-label="Search apps and boards" data-aps-search-native="true" autocomplete="off" enterkeyhint="go"></label>' +
+      sidebarIcon('search') + '<input type="search" id="aps-sidebar-board-search" placeholder="Search apps and boards…" aria-label="Search apps and boards" data-aps-search-native="true" autocomplete="off" enterkeyhint="go"></label>' +
       '<p class="aps-sidebar-search-empty" data-sidebar-search-empty hidden role="status"></p>';
     if (switcher) switcher.before(slot);
     else sidebar.querySelector('.sidebar-brand-wrap')?.after(slot);
