@@ -5,7 +5,7 @@ import {ProfileAvatarClient} from './profile-avatar-client.js';
 import {mountAvatarImages} from './profile-avatar.js';
 let mounted=null;
 /** Retain form state across host redraws, dispose on identity/workspace/board exit. */
-export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,route='dashboard',base=null,refresh=false,onMutation}){
+export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,route='dashboard',base=null,refresh=false,onMutation,onNavigation}){
  const key=[boardId,workspaceId,userId].join(':');
  if(mounted&&(!container||mounted.key!==key)){
   mounted.dispose();mounted.disconnect();mounted=null;
@@ -50,6 +50,13 @@ export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,rou
  let avatarClient=null;
  try{if(typeof auth?.token==='function'&&typeof auth?.refresh==='function'&&typeof auth?.authorized==='function')avatarClient=new ProfileAvatarClient({auth});}catch{avatarClient=null;}
  const hydrateAvatars=target=>avatarClient&&context.isCurrent()?mountAvatarImages(target,avatarClient,null,null):undefined;
- const dispose=mountFuelTrans(root,{workspaceId,route,base:appBase,readRegisteredNames,hydrateAvatars});
+ const dispose=mountFuelTrans(root,{workspaceId,route,base:appBase,readRegisteredNames,hydrateAvatars,
+  onNavigation:snapshot=>{if(context.isCurrent())onNavigation?.(snapshot,{userId,workspaceId,boardId});}});
  mounted={key,element,root,disconnect,dispose,refresh:()=>root.dispatchEvent(new Event('apsyntra:refresh'))};
 }
+
+/** Reuse the mounted portal only for the current signed CRM scope. */
+syncFuelTrans.navigate=({boardId,workspaceId,userId,route})=>{
+ const key=[boardId,workspaceId,userId].join(':');
+ return mounted?.key===key&&mounted.element.isConnected?mounted.dispose.navigate(route):false;
+};

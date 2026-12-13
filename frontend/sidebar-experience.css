@@ -549,6 +549,19 @@
   background: var(--aps-sidebar-selected, var(--bo-accent-soft, #eae7fa));
   color: var(--aps-sidebar-accent, #4934a5);
 }
+#app .aps-sidebar .aps-sidebar-app-child:has(.aps-sidebar-child-badge) {
+  justify-content: space-between;
+  gap: 6px;
+}
+#app .aps-sidebar .aps-sidebar-child-badge {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--aps-sidebar-selected, #eae7fa);
+  color: var(--aps-sidebar-accent, #4934a5);
+  font-size: 11px;
+  white-space: nowrap;
+}
 #app .aps-sidebar .aps-sidebar-app-child.is-current {
   box-shadow: inset 2px 0 currentColor;
   font-weight: 650;
@@ -606,8 +619,22 @@ html[data-aps-monday-theme="dark"] #app .aps-sidebar .aps-sidebar-app-group {
       .aps-sidebar:not(.aps-sidebar-searching)
         [data-sidebar-app-group="tradelink"].is-current-app
         [aria-expanded="true"]
-    ) .main-content .tl-reference-portal-links {
+    ) .main-content .tl-reference-portal-links,
+  #app .shell:not(.sidebar-user-collapsed):has(
+      .aps-sidebar:not(.aps-sidebar-searching)
+        [data-sidebar-app-group="fueltrans"].is-current-app
+        [aria-expanded="true"]
+    ) #fueltrans-native-host > section::part(fueltrans-sidebar) {
     display: none !important;
+  }
+}
+@media (min-width: 811px) {
+  #app .shell:not(.sidebar-user-collapsed):has(
+      .aps-sidebar:not(.aps-sidebar-searching)
+        [data-sidebar-app-group="fueltrans"].is-current-app
+        [aria-expanded="true"]
+    ) #fueltrans-native-host > section::part(fueltrans-layout) {
+    grid-template-columns: minmax(0, 1fr) !important;
   }
 }
 @media (max-width: 810px) {
