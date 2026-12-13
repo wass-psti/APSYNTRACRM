@@ -2702,15 +2702,15 @@ html[data-aps-monday-theme="dark"] .tt-log-map-unavailable{background:repeating-
 
 @media (max-width: 810px) {
   #app .shell.apsm-shell {
-    --apsm-bg: #f4f7f8;
-    --apsm-panel: #fff;
-    --apsm-ink: #172b35;
-    --apsm-muted: #526671;
-    --apsm-stroke: #dbe4e7;
-    --apsm-accent: #00695e;
-    --apsm-tint: #dff3ee;
+    --apsm-bg: var(--ws-canvas);
+    --apsm-panel: var(--ws-surface);
+    --apsm-ink: var(--ws-ink);
+    --apsm-muted: var(--ws-muted);
+    --apsm-stroke: var(--ws-edge);
+    --apsm-accent: var(--ws-accent);
+    --apsm-tint: var(--ws-tint);
     --apsm-gold: #94610b;
-    --apsm-primary: #00695e;
+    --apsm-primary: var(--ws-action);
     display: block !important;
     grid-template-columns: minmax(0,1fr) !important;
     width: 100%;
@@ -2723,13 +2723,13 @@ html[data-aps-monday-theme="dark"] .tt-log-map-unavailable{background:repeating-
   }
 
   html[data-aps-monday-theme="dark"] #app .shell.apsm-shell {
-    --apsm-bg: #101a21;
-    --apsm-panel: #192831;
-    --apsm-ink: #f1f8fa;
-    --apsm-muted: #b4c7cf;
-    --apsm-stroke: #334750;
-    --apsm-accent: #77e6cd;
-    --apsm-tint: #17433f;
+    --apsm-bg: var(--ws-canvas);
+    --apsm-panel: var(--ws-surface);
+    --apsm-ink: var(--ws-ink);
+    --apsm-muted: var(--ws-muted);
+    --apsm-stroke: var(--ws-edge);
+    --apsm-accent: var(--ws-accent);
+    --apsm-tint: var(--ws-tint);
     --apsm-gold: #f7ca66;
   }
 
@@ -36832,26 +36832,35 @@ html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log-details-dialog .t
 /* frontend/workspace-system.css */
 /* Shared shell primitives. Keep native status colours and print layouts local. */
 :root {
-  --ws-canvas: #f3f7f8;
+  /* Sampled from the APSYNTRA ribbon. White-label controls use a deeper blue. */
+  --aps-navy: #04194d;
+  --aps-midnight: #02153e;
+  --aps-blue: #0165fc;
+  --aps-sky: #16a8fb;
+  --aps-cyan: #4cd6fa;
+  --aps-violet: #6b3ffb;
+  --aps-mint: #32eece;
+  --aps-banner: radial-gradient(ellipse at 100% 115%, #35328e, transparent 60%), linear-gradient(110deg, var(--aps-midnight), var(--aps-navy));
+  --ws-canvas: #f4f7ff;
   --ws-surface: #fff;
-  --ws-ink: #132f3b;
-  --ws-muted: #506777;
-  --ws-edge: #d8e3e6;
-  --ws-tint: #e1f4ef;
-  --ws-accent: #086d64;
-  --ws-action: #08766d;
-  --ws-focus: #0b887a;
+  --ws-ink: var(--aps-navy);
+  --ws-muted: #485979;
+  --ws-edge: #d8e1f3;
+  --ws-tint: #e8efff;
+  --ws-accent: #074ec6;
+  --ws-action: #0756d8;
+  --ws-focus: var(--aps-violet);
   --ws-radius: 14px;
 }
 html[data-aps-monday-theme="dark"] {
-  --ws-canvas: #0d151b;
-  --ws-surface: #15222b;
-  --ws-ink: #f0f6fa;
-  --ws-muted: #acc0cd;
-  --ws-edge: #31454f;
-  --ws-tint: #173b3a;
-  --ws-accent: #7ce3cc;
-  --ws-focus: #6ce3cc;
+  --ws-canvas: #060f25;
+  --ws-surface: #101f3d;
+  --ws-ink: #f1f6ff;
+  --ws-muted: #b4c5e4;
+  --ws-edge: #34466a;
+  --ws-tint: #192f58;
+  --ws-accent: var(--aps-cyan);
+  --ws-focus: var(--aps-mint);
 }
 
 @media screen {
@@ -36933,8 +36942,8 @@ html[data-aps-monday-theme="dark"] {
     --dash-hover: var(--ws-tint);
   }
   #app#app .shell :is(.aps-overview .dash-hero, .aps-boards .boards-dash-hero) {
-    background: radial-gradient(ellipse at 95% 130%, #12655e, transparent 62%), #102e3c;
-    border: 1px solid #214853;
+    background: var(--aps-banner);
+    border: 1px solid #283f78;
     border-radius: 18px;
     box-shadow: none;
     isolation: isolate;
@@ -36950,14 +36959,14 @@ html[data-aps-monday-theme="dark"] {
     letter-spacing: -.032em;
     text-wrap: balance;
   }
-  #app#app .shell :is(.dash-hero .overview-hero-copy, .boards-dash-hero .boards-hero-copy) p { color: #c0d9db; font-size: 14px; }
+  #app#app .shell :is(.dash-hero .overview-hero-copy, .boards-dash-hero .boards-hero-copy) p { color: #d4e5ff; font-size: 14px; }
   #app#app .shell .aps-overview .dash-hero .overview-hero-art {
     display: block;
     position: absolute;
     inset: auto 0 0 auto;
     width: 40%;
     height: auto;
-    color: #b5f4e3;
+    color: var(--aps-cyan);
     opacity: .8;
     pointer-events: none;
     z-index: -1;
@@ -36965,13 +36974,13 @@ html[data-aps-monday-theme="dark"] {
   #app#app .shell :is(.dash-hero .head-actions,.boards-dash-hero .boards-hero-actions) button {
     min-height: 38px;
     border-radius: 9px;
-    background: #b3f4df;
+    background: var(--aps-mint);
     border: 1px solid transparent;
-    color: #113b39;
+    color: var(--aps-midnight);
     box-shadow: none;
   }
-  #app#app .shell .dash-hero .head-actions .overview-refresh { background: #173e4a; color: white; border-color: #60818b; }
-  #app#app .shell :is(.dash-hero .head-actions,.boards-dash-hero .boards-hero-actions) button:hover { background: white; color: #0a4541; }
+  #app#app .shell .dash-hero .head-actions .overview-refresh { background: #162e68; color: white; border-color: #8399cc; }
+  #app#app .shell :is(.dash-hero .head-actions,.boards-dash-hero .boards-hero-actions) button:hover { background: white; color: var(--aps-navy); }
   #app#app .shell :is(.aps-overview .dash-search,.aps-boards .boards-search-centre) {
     position: relative;
     width: min(90%,660px);
@@ -37042,7 +37051,7 @@ html[data-aps-monday-theme="dark"] {
   .modal-backdrop .modal:has(> #modal-form) { max-height:calc(100dvh - 32px); overflow:auto; overscroll-behavior:contain; border-radius:var(--ws-radius); }
   #modal-form :is(input,textarea,select) { accent-color:var(--ws-action); }
   #modal-form .modal-actions .primary:not(:disabled) { background:var(--ws-action); color:#fff; border-color:transparent; }
-  #modal-form .modal-actions .primary:not(:disabled):hover { background:#095953; }
+  #modal-form .modal-actions .primary:not(:disabled):hover { background:#103da4; }
   #app#app :is(.aps-sidebar,.topbar,.aps-overview,.aps-boards,.aps-settings-shell,.aps-role-config-shell,.aps-user-roles-shell) :is(a,button,summary):focus-visible,
   #aps-monday-notifications :focus-visible, #modal-form :focus-visible {
     outline: 3px solid var(--ws-focus); outline-offset:2px;
@@ -37095,7 +37104,7 @@ html[data-aps-monday-theme="dark"] {
     --crm-line: var(--ws-edge);
     --crm-accent: var(--ws-action);
     --crm-accent-soft: var(--ws-tint);
-    --crm-accent-hover: #085950;
+    --crm-accent-hover: #103da4;
     --crm-focus: var(--ws-focus);
     --chatroom-accent: var(--ws-action);
   }
@@ -37150,11 +37159,11 @@ html[data-aps-monday-theme="dark"] {
     --line: var(--ws-edge);
     --acc: var(--ws-accent);
     --accbg: var(--ws-tint);
-    --sidebar-active: #11665e;
-    --sidebar-hover: #1d4653;
+    --sidebar-active: #0756d8;
+    --sidebar-hover: #192f58;
   }
   html[data-aps-monday-theme="dark"] #app .shell .project-leads-registry { color-scheme:dark; }
-  #app .shell .project-leads-registry .pl-original-sidebar { background:#102e3c; }
+  #app .shell .project-leads-registry .pl-original-sidebar { background:var(--aps-midnight); }
   #app .shell .project-leads-registry :is(.pl-kanban-column, thead th) { background:var(--ws-canvas); color:var(--ws-muted); }
   #app .shell .project-leads-registry td { border-color:var(--ws-edge); }
   #app .shell .project-leads-registry :is(.pl-original-content,.pl-lead-drawer) :is(button[type="submit"],.pl-add-lead) {
@@ -39985,31 +39994,31 @@ html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-rename-form inpu
 /* frontend/login-minimal.css */
 /* A single layout for sign-in, invitations, access requests and recovery. */
 #app .aps-auth-v2[data-auth-layout-mode] {
- --auth-ink:#102c37;
- --auth-muted:#506570;
- --auth-accent:#08766d;
- --auth-hover:#065e58;
+ --auth-ink:var(--ws-ink);
+ --auth-muted:var(--ws-muted);
+ --auth-accent:var(--ws-action);
+ --auth-hover:#103da4;
  --auth-outline:#a9bbc3;
- --auth-surface:#fff;
- --auth-canvas:#f5f8fa;
- --auth-tint:#ddf4ef;
+ --auth-surface:var(--ws-surface);
+ --auth-canvas:var(--ws-canvas);
+ --auth-tint:var(--ws-tint);
  --auth-on-accent:#fff;
- --auth-line:#d8e3e7;
+ --auth-line:var(--ws-edge);
  background:var(--auth-canvas);
  color:var(--auth-ink);
 }
 
 html[data-aps-monday-theme="dark"] #app .aps-auth-v2 {
- --auth-ink:#f0f7fa;
- --auth-muted:#b4c7cf;
- --auth-accent:#5edccc;
- --auth-hover:#8ceadd;
+ --auth-ink:var(--ws-ink);
+ --auth-muted:var(--ws-muted);
+ --auth-accent:var(--ws-accent);
+ --auth-hover:var(--aps-mint);
  --auth-outline:#6a8591;
- --auth-surface:#162b34;
- --auth-canvas:#0c1b23;
- --auth-tint:#1b3c42;
- --auth-on-accent:#0c232c;
- --auth-line:#34525b;
+ --auth-surface:var(--ws-surface);
+ --auth-canvas:var(--ws-canvas);
+ --auth-tint:var(--ws-tint);
+ --auth-on-accent:var(--aps-midnight);
+ --auth-line:var(--ws-edge);
  color-scheme:dark;
 }
 
@@ -40169,24 +40178,24 @@ html[data-aps-monday-theme="dark"] #app .aps-auth-v2 {
 
 /* The same static example is used across all modes, without live records. */
 #app .aps-auth-v2 .auth-right {
- background:radial-gradient(ellipse at 100% 0,#126255,transparent 70%),#102c37;
+ background:var(--aps-banner);
  border-left:0;
 }
-#app .aps-auth-v2 .auth-orbit-art {color:#a4f3df;opacity:.9}
+#app .aps-auth-v2 .auth-orbit-art {color:var(--aps-cyan);opacity:.9}
 #app .aps-auth-v2 .auth-pitch h2 {
  margin:0 0 16px;
  color:#fff;
  font-size:clamp(40px,4.4vw,62px);
  font-weight:650;
 }
-#app .aps-auth-v2 .auth-pitch h2 span {color:#83ecd7}
+#app .aps-auth-v2 .auth-pitch h2 span {color:var(--aps-mint)}
 #app .aps-auth-v2 .auth-pitch p {font-size:16px;color:#d4e8eb}
 #app .aps-auth-v2 .auth-plan {
  margin-top:36px;
  padding:22px 24px;
  border-radius:18px;
- background:#f5f8fa;
- color:#102c37;
+ background:#f4f7ff;
+ color:var(--aps-navy);
  box-shadow:0 24px 48px #00151d44;
 }
 #app .aps-auth-v2 .auth-plan-header {
@@ -40196,7 +40205,7 @@ html[data-aps-monday-theme="dark"] #app .aps-auth-v2 {
  font-size:16px;
  font-weight:650;
 }
-#app .aps-auth-v2 .auth-plan-header svg {color:#08766d}
+#app .aps-auth-v2 .auth-plan-header svg {color:var(--aps-blue)}
 #app .aps-auth-v2 .auth-plan-grid {
  display:grid;
  grid-template-columns:104px repeat(5,minmax(0,1fr));
@@ -40210,10 +40219,10 @@ html[data-aps-monday-theme="dark"] #app .aps-auth-v2 {
 #app .aps-auth-v2 .auth-plan-grid span:not(:first-child) {text-align:center}
 #app .aps-auth-v2 .auth-plan-grid strong {grid-column:1;font-weight:600}
 #app .aps-auth-v2 .auth-plan-grid i {height:16px;border-radius:5px;margin:0 3px}
-#app .aps-auth-v2 .auth-plan-survey {grid-column:2 / 4;background:#08766d}
-#app .aps-auth-v2 .auth-plan-estimate {grid-column:3 / 5;background:#278db5}
-#app .aps-auth-v2 .auth-plan-review {grid-column:4 / 6;background:#e2a452}
-#app .aps-auth-v2 .auth-plan-approval {grid-column:6;background:#4abfa9}
+#app .aps-auth-v2 .auth-plan-survey {grid-column:2 / 4;background:var(--aps-blue)}
+#app .aps-auth-v2 .auth-plan-estimate {grid-column:3 / 5;background:var(--aps-sky)}
+#app .aps-auth-v2 .auth-plan-review {grid-column:4 / 6;background:var(--aps-violet)}
+#app .aps-auth-v2 .auth-plan-approval {grid-column:6;background:var(--aps-mint)}
 #app .aps-auth-v2 .auth-plan small {
  color:#526873;
  font-size:10px;

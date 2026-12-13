@@ -1,30 +1,30 @@
 /* A single layout for sign-in, invitations, access requests and recovery. */
 #app .aps-auth-v2[data-auth-layout-mode] {
- --auth-ink:#102c37;
- --auth-muted:#506570;
- --auth-accent:#08766d;
- --auth-hover:#065e58;
+ --auth-ink:var(--ws-ink);
+ --auth-muted:var(--ws-muted);
+ --auth-accent:var(--ws-action);
+ --auth-hover:#103da4;
  --auth-outline:#a9bbc3;
- --auth-surface:#fff;
- --auth-canvas:#f5f8fa;
- --auth-tint:#ddf4ef;
+ --auth-surface:var(--ws-surface);
+ --auth-canvas:var(--ws-canvas);
+ --auth-tint:var(--ws-tint);
  --auth-on-accent:#fff;
- --auth-line:#d8e3e7;
+ --auth-line:var(--ws-edge);
  background:var(--auth-canvas);
  color:var(--auth-ink);
 }
 
 html[data-aps-monday-theme="dark"] #app .aps-auth-v2 {
- --auth-ink:#f0f7fa;
- --auth-muted:#b4c7cf;
- --auth-accent:#5edccc;
- --auth-hover:#8ceadd;
+ --auth-ink:var(--ws-ink);
+ --auth-muted:var(--ws-muted);
+ --auth-accent:var(--ws-accent);
+ --auth-hover:var(--aps-mint);
  --auth-outline:#6a8591;
- --auth-surface:#162b34;
- --auth-canvas:#0c1b23;
- --auth-tint:#1b3c42;
- --auth-on-accent:#0c232c;
- --auth-line:#34525b;
+ --auth-surface:var(--ws-surface);
+ --auth-canvas:var(--ws-canvas);
+ --auth-tint:var(--ws-tint);
+ --auth-on-accent:var(--aps-midnight);
+ --auth-line:var(--ws-edge);
  color-scheme:dark;
 }
 
@@ -184,24 +184,24 @@ html[data-aps-monday-theme="dark"] #app .aps-auth-v2 {
 
 /* The same static example is used across all modes, without live records. */
 #app .aps-auth-v2 .auth-right {
- background:radial-gradient(ellipse at 100% 0,#126255,transparent 70%),#102c37;
+ background:var(--aps-banner);
  border-left:0;
 }
-#app .aps-auth-v2 .auth-orbit-art {color:#a4f3df;opacity:.9}
+#app .aps-auth-v2 .auth-orbit-art {color:var(--aps-cyan);opacity:.9}
 #app .aps-auth-v2 .auth-pitch h2 {
  margin:0 0 16px;
  color:#fff;
  font-size:clamp(40px,4.4vw,62px);
  font-weight:650;
 }
-#app .aps-auth-v2 .auth-pitch h2 span {color:#83ecd7}
+#app .aps-auth-v2 .auth-pitch h2 span {color:var(--aps-mint)}
 #app .aps-auth-v2 .auth-pitch p {font-size:16px;color:#d4e8eb}
 #app .aps-auth-v2 .auth-plan {
  margin-top:36px;
  padding:22px 24px;
  border-radius:18px;
- background:#f5f8fa;
- color:#102c37;
+ background:#f4f7ff;
+ color:var(--aps-navy);
  box-shadow:0 24px 48px #00151d44;
 }
 #app .aps-auth-v2 .auth-plan-header {
@@ -211,7 +211,7 @@ html[data-aps-monday-theme="dark"] #app .aps-auth-v2 {
  font-size:16px;
  font-weight:650;
 }
-#app .aps-auth-v2 .auth-plan-header svg {color:#08766d}
+#app .aps-auth-v2 .auth-plan-header svg {color:var(--aps-blue)}
 #app .aps-auth-v2 .auth-plan-grid {
  display:grid;
  grid-template-columns:104px repeat(5,minmax(0,1fr));
@@ -225,10 +225,10 @@ html[data-aps-monday-theme="dark"] #app .aps-auth-v2 {
 #app .aps-auth-v2 .auth-plan-grid span:not(:first-child) {text-align:center}
 #app .aps-auth-v2 .auth-plan-grid strong {grid-column:1;font-weight:600}
 #app .aps-auth-v2 .auth-plan-grid i {height:16px;border-radius:5px;margin:0 3px}
-#app .aps-auth-v2 .auth-plan-survey {grid-column:2 / 4;background:#08766d}
-#app .aps-auth-v2 .auth-plan-estimate {grid-column:3 / 5;background:#278db5}
-#app .aps-auth-v2 .auth-plan-review {grid-column:4 / 6;background:#e2a452}
-#app .aps-auth-v2 .auth-plan-approval {grid-column:6;background:#4abfa9}
+#app .aps-auth-v2 .auth-plan-survey {grid-column:2 / 4;background:var(--aps-blue)}
+#app .aps-auth-v2 .auth-plan-estimate {grid-column:3 / 5;background:var(--aps-sky)}
+#app .aps-auth-v2 .auth-plan-review {grid-column:4 / 6;background:var(--aps-violet)}
+#app .aps-auth-v2 .auth-plan-approval {grid-column:6;background:var(--aps-mint)}
 #app .aps-auth-v2 .auth-plan small {
  color:#526873;
  font-size:10px;

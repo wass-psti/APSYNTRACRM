@@ -19,14 +19,14 @@
 /* The palette is mounted on body, outside the workspace theme container.
    Scope to the React overlay so the native fallback keeps its own layout. */
 #aps-search-palette {
-  --crm-global-search-surface: #fff;
-  --crm-global-search-ink: #132739;
-  --crm-global-search-muted: #506476;
-  --crm-global-search-border: #dce5e9;
-  --crm-global-search-hover: #eff4f6;
-  --crm-global-search-accent: #006b62;
-  --search-tint: #def5ed;
-  --search-footer: #f7fafb;
+  --crm-global-search-surface: var(--ws-surface, #fff);
+  --crm-global-search-ink: var(--ws-ink, #04194d);
+  --crm-global-search-muted: var(--ws-muted, #485979);
+  --crm-global-search-border: var(--ws-edge, #d8e1f3);
+  --crm-global-search-hover: var(--ws-canvas, #f4f7ff);
+  --crm-global-search-accent: var(--ws-accent, #074ec6);
+  --search-tint: var(--ws-tint, #e8efff);
+  --search-footer: var(--ws-canvas, #f4f7ff);
   position: fixed;
   inset: 0;
   z-index: 10020;
@@ -40,14 +40,14 @@
 }
 
 html[data-aps-monday-theme="dark"] #aps-search-palette {
-  --crm-global-search-surface: #142231;
-  --crm-global-search-ink: #eff6ff;
-  --crm-global-search-muted: #b1c3d4;
-  --crm-global-search-border: #33465a;
+  --crm-global-search-surface: var(--ws-surface, #101f3d);
+  --crm-global-search-ink: var(--ws-ink, #f1f6ff);
+  --crm-global-search-muted: var(--ws-muted, #b4c5e4);
+  --crm-global-search-border: var(--ws-edge, #34466a);
   --crm-global-search-hover: #223649;
-  --crm-global-search-accent: #72e4ca;
-  --search-tint: #173e3f;
-  --search-footer: #101d2a;
+  --crm-global-search-accent: var(--ws-accent, #4cd6fa);
+  --search-tint: var(--ws-tint, #192f58);
+  --search-footer: var(--ws-canvas, #060f25);
   background: rgb(1 9 17 / 74%);
 }
 

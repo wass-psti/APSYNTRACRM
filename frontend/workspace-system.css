@@ -1,25 +1,34 @@
 /* Shared shell primitives. Keep native status colours and print layouts local. */
 :root {
-  --ws-canvas: #f3f7f8;
+  /* Sampled from the APSYNTRA ribbon. White-label controls use a deeper blue. */
+  --aps-navy: #04194d;
+  --aps-midnight: #02153e;
+  --aps-blue: #0165fc;
+  --aps-sky: #16a8fb;
+  --aps-cyan: #4cd6fa;
+  --aps-violet: #6b3ffb;
+  --aps-mint: #32eece;
+  --aps-banner: radial-gradient(ellipse at 100% 115%, #35328e, transparent 60%), linear-gradient(110deg, var(--aps-midnight), var(--aps-navy));
+  --ws-canvas: #f4f7ff;
   --ws-surface: #fff;
-  --ws-ink: #132f3b;
-  --ws-muted: #506777;
-  --ws-edge: #d8e3e6;
-  --ws-tint: #e1f4ef;
-  --ws-accent: #086d64;
-  --ws-action: #08766d;
-  --ws-focus: #0b887a;
+  --ws-ink: var(--aps-navy);
+  --ws-muted: #485979;
+  --ws-edge: #d8e1f3;
+  --ws-tint: #e8efff;
+  --ws-accent: #074ec6;
+  --ws-action: #0756d8;
+  --ws-focus: var(--aps-violet);
   --ws-radius: 14px;
 }
 html[data-aps-monday-theme="dark"] {
-  --ws-canvas: #0d151b;
-  --ws-surface: #15222b;
-  --ws-ink: #f0f6fa;
-  --ws-muted: #acc0cd;
-  --ws-edge: #31454f;
-  --ws-tint: #173b3a;
-  --ws-accent: #7ce3cc;
-  --ws-focus: #6ce3cc;
+  --ws-canvas: #060f25;
+  --ws-surface: #101f3d;
+  --ws-ink: #f1f6ff;
+  --ws-muted: #b4c5e4;
+  --ws-edge: #34466a;
+  --ws-tint: #192f58;
+  --ws-accent: var(--aps-cyan);
+  --ws-focus: var(--aps-mint);
 }
 
 @media screen {
@@ -101,8 +110,8 @@ html[data-aps-monday-theme="dark"] {
     --dash-hover: var(--ws-tint);
   }
   #app#app .shell :is(.aps-overview .dash-hero, .aps-boards .boards-dash-hero) {
-    background: radial-gradient(ellipse at 95% 130%, #12655e, transparent 62%), #102e3c;
-    border: 1px solid #214853;
+    background: var(--aps-banner);
+    border: 1px solid #283f78;
     border-radius: 18px;
     box-shadow: none;
     isolation: isolate;
@@ -118,14 +127,14 @@ html[data-aps-monday-theme="dark"] {
     letter-spacing: -.032em;
     text-wrap: balance;
   }
-  #app#app .shell :is(.dash-hero .overview-hero-copy, .boards-dash-hero .boards-hero-copy) p { color: #c0d9db; font-size: 14px; }
+  #app#app .shell :is(.dash-hero .overview-hero-copy, .boards-dash-hero .boards-hero-copy) p { color: #d4e5ff; font-size: 14px; }
   #app#app .shell .aps-overview .dash-hero .overview-hero-art {
     display: block;
     position: absolute;
     inset: auto 0 0 auto;
     width: 40%;
     height: auto;
-    color: #b5f4e3;
+    color: var(--aps-cyan);
     opacity: .8;
     pointer-events: none;
     z-index: -1;
@@ -133,13 +142,13 @@ html[data-aps-monday-theme="dark"] {
   #app#app .shell :is(.dash-hero .head-actions,.boards-dash-hero .boards-hero-actions) button {
     min-height: 38px;
     border-radius: 9px;
-    background: #b3f4df;
+    background: var(--aps-mint);
     border: 1px solid transparent;
-    color: #113b39;
+    color: var(--aps-midnight);
     box-shadow: none;
   }
-  #app#app .shell .dash-hero .head-actions .overview-refresh { background: #173e4a; color: white; border-color: #60818b; }
-  #app#app .shell :is(.dash-hero .head-actions,.boards-dash-hero .boards-hero-actions) button:hover { background: white; color: #0a4541; }
+  #app#app .shell .dash-hero .head-actions .overview-refresh { background: #162e68; color: white; border-color: #8399cc; }
+  #app#app .shell :is(.dash-hero .head-actions,.boards-dash-hero .boards-hero-actions) button:hover { background: white; color: var(--aps-navy); }
   #app#app .shell :is(.aps-overview .dash-search,.aps-boards .boards-search-centre) {
     position: relative;
     width: min(90%,660px);
@@ -210,7 +219,7 @@ html[data-aps-monday-theme="dark"] {
   .modal-backdrop .modal:has(> #modal-form) { max-height:calc(100dvh - 32px); overflow:auto; overscroll-behavior:contain; border-radius:var(--ws-radius); }
   #modal-form :is(input,textarea,select) { accent-color:var(--ws-action); }
   #modal-form .modal-actions .primary:not(:disabled) { background:var(--ws-action); color:#fff; border-color:transparent; }
-  #modal-form .modal-actions .primary:not(:disabled):hover { background:#095953; }
+  #modal-form .modal-actions .primary:not(:disabled):hover { background:#103da4; }
   #app#app :is(.aps-sidebar,.topbar,.aps-overview,.aps-boards,.aps-settings-shell,.aps-role-config-shell,.aps-user-roles-shell) :is(a,button,summary):focus-visible,
   #aps-monday-notifications :focus-visible, #modal-form :focus-visible {
     outline: 3px solid var(--ws-focus); outline-offset:2px;
@@ -263,7 +272,7 @@ html[data-aps-monday-theme="dark"] {
     --crm-line: var(--ws-edge);
     --crm-accent: var(--ws-action);
     --crm-accent-soft: var(--ws-tint);
-    --crm-accent-hover: #085950;
+    --crm-accent-hover: #103da4;
     --crm-focus: var(--ws-focus);
     --chatroom-accent: var(--ws-action);
   }
@@ -318,11 +327,11 @@ html[data-aps-monday-theme="dark"] {
     --line: var(--ws-edge);
     --acc: var(--ws-accent);
     --accbg: var(--ws-tint);
-    --sidebar-active: #11665e;
-    --sidebar-hover: #1d4653;
+    --sidebar-active: #0756d8;
+    --sidebar-hover: #192f58;
   }
   html[data-aps-monday-theme="dark"] #app .shell .project-leads-registry { color-scheme:dark; }
-  #app .shell .project-leads-registry .pl-original-sidebar { background:#102e3c; }
+  #app .shell .project-leads-registry .pl-original-sidebar { background:var(--aps-midnight); }
   #app .shell .project-leads-registry :is(.pl-kanban-column, thead th) { background:var(--ws-canvas); color:var(--ws-muted); }
   #app .shell .project-leads-registry td { border-color:var(--ws-edge); }
   #app .shell .project-leads-registry :is(.pl-original-content,.pl-lead-drawer) :is(button[type="submit"],.pl-add-lead) {
