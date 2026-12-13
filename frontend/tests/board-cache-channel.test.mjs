@@ -196,7 +196,7 @@ test('all native global-search read RPCs preserve cached Board snapshots',async(
   'list_module_state','timetracker_ot_snapshot','timetracker_attendance_capabilities',
   'timetracker_board_private_snapshot','timetracker_team_directory_snapshot',
   'timetracker_gps_snapshot','timetracker_monitor_snapshot',
-  'has_module_access','list_module_directory','fueltrack_v3_read',
+  'has_module_access','list_module_directory','fueltrack_v3_read','fueltrack_v3_shared_summary_read',
   'tool_traceability_list_tools','tool_traceability_list_requests',
   'tool_traceability_get_item','toolbox_issues_list_issues','toolbox_issues_get_issue',
   'material_request_hub_list_requests','material_request_hub_get_request',
