@@ -29,11 +29,13 @@ import {renderTradeLinkApplication} from '/frontend/tradelink-application.js';
 import {TRADELINK_BOARD_ID} from '/frontend/tradelink-board-items.js';
 import {FUELTRANS_BOARD_ID,parseFuelTransApplicationRoute} from '/frontend/fueltrans-application-route.js';
 import {syncFuelTrans as syncNativeFuelTrans} from '/frontend/fueltrans-native.js';
+import {mountEmployeeEvaluation} from '/frontend/apps/EmployeeEvaluation/pages/dashboard.js';
+import {employeeEvaluationHref,parseEmployeeEvaluationView} from '/frontend/employee-evaluation-route.js';
 const app=document.getElementById('app');
 const shell=app.querySelector('.shell');
-const names={'order-intake':'Order Intake','time-tracker':'TimeTracker','fund-tracker':'Fund Tracker','fueltrack':'FuelTrack+','tradelink':'TradeLink','fueltrans':'FuelTrans Support Portal'};
+const names={'order-intake':'Order Intake','time-tracker':'TimeTracker','fund-tracker':'Fund Tracker','fueltrack':'FuelTrack+','tradelink':'TradeLink','fueltrans':'FuelTrans Support Portal','employee-evaluation':'Employee Evaluation'};
 let saved=[];
-let fuelTrans=null;
+let fuelTrans=null,employeeEvaluation=null,evalController=null;
 const portalFixture=new URLSearchParams(location.search).has('portal');
 const portalWorkspace='00000000-0000-4000-8000-000000000001',portalUser='00000000-0000-4000-8000-000000000002';
 const portalScope={workspaceId:portalWorkspace,userId:portalUser,boardId:FUELTRANS_BOARD_ID};
@@ -55,6 +57,27 @@ if(portalFixture){
    board:async()=>({board:{workspace_id:portalWorkspace,name:'FuelTrans Standalone'}}),rpc:async()=>true},
   onNavigation:next=>{if(JSON.stringify(next)!==JSON.stringify(fuelTrans)){fuelTrans=next;render();}}
  });
+}
+const evaluationFixture=new URLSearchParams(location.search).get('evaluation');
+let acceptedEvaluationHash=location.hash;
+if(evaluationFixture){
+ const holder=document.createElement('div');holder.id='employee-evaluation-native-host';
+ shell.querySelector('.main-content').append(holder);
+ const read=()=>parseEmployeeEvaluationView(location.hash);
+ const fixtureActor={id:'employee-fixture',name:'Fixture Account',department:'Engineering',role:'employee',active:true};
+ const snapshot={scope:evaluationFixture,actor:fixtureActor,employees:[],evaluations:[],settings:null};
+ evalController=mountEmployeeEvaluation(holder,{load:async()=>snapshot,isSnapshotCurrent:s=>s===snapshot},{
+  readView:read,
+  onNavigation:(next,mode)=>{
+   const href=employeeEvaluationHref(next.selected);
+   if(mode!=='none'){
+    if(location.hash!==href)history[mode==='push'?'pushState':'replaceState'](null,'',href);
+    acceptedEvaluationHash=href;
+   }
+   if(JSON.stringify(employeeEvaluation)!==JSON.stringify(next)){employeeEvaluation=next;render();}
+  }
+ });
+ window.fixtureEvaluation=evalController;
 }
 function render(){
  const order=location.hash.startsWith('#/order-intake')?location.hash:null;
@@ -79,10 +102,10 @@ function render(){
    description:'[APSYNTRA:MODULE:tradelink:v1]',workspace_id:tradeWorkspace},groups:[],items:[],columns:[]}
  }));
  const groups=sidebarPilotGroups({orderRoute:order,fundTracker:fund||{},
-  tradeLink:trade?{selected:trade.section,canCreate:!restricted}:{},fuelTrans,
+  tradeLink:trade?{selected:trade.section,canCreate:!restricted}:{},fuelTrans,employeeEvaluation,
   fuelTrack:fuel?{...(fuel.section==='analytics'?fuel:{}),selected:fuel.section}:{},timeTracker:{selected:tt,leave:!restricted,team:!restricted,gps:!restricted,employees:!restricted}});
  const lines=Object.keys(names).map(key=>{
-  const name=names[key], active=key==='order-intake'?!!order:key==='time-tracker'?!!tt:key==='fund-tracker'?!!fund:key==='fueltrack'?!!fuel:key==='tradelink'?!!trade:portalFixture;
+  const name=names[key], active=key==='order-intake'?!!order:key==='time-tracker'?!!tt:key==='fund-tracker'?!!fund:key==='fueltrack'?!!fuel:key==='tradelink'?!!trade:key==='fueltrans'?portalFixture:!!evaluationFixture;
   const parent='<a class="nav-link '+(active?'active':'')+'" data-global-search-application="true" title="'+name+'" aria-label="'+name+'" href="#/'+key+'"'+(active?' aria-current="page"':'')+'><span class="nav-ico">'+sidebarIcon('clock')+'</span><span class="nav-label">'+name+'</span></a>';
   return groups[key]?renderSidebarPilotGroup({key,label:name,parent,group:groups[key],active,escape:String,chevron:sidebarIcon('chevron')}):parent;
  });
@@ -100,6 +123,10 @@ window.addEventListener('hashchange',()=>{
  if(portalFixture){
   const route=parseFuelTransApplicationRoute(location.hash.slice(2).split('/'))?.route;
   if(route)syncNativeFuelTrans.navigate({...portalScope,route});
+ }else if(evalController){
+  const view=parseEmployeeEvaluationView(location.hash);
+  if(view&&evalController.selectView(view,{fromRoute:true})===false)
+   history.replaceState(null,'',acceptedEvaluationHash);
  }else render();
 });
 render();
@@ -341,6 +368,40 @@ try{
   await evaluate("history.back()");
   await wait(()=>evaluate("location.hash==='#/fueltrans/tickets' && document.querySelector('[data-sidebar-app-group=fueltrans] [aria-current=page]')?.getAttribute('href')==='#/fueltrans/tickets'"));
   assert.equal(await evaluate("document.querySelector('#fueltrans-native-host > section')===window.initialFuelPortal"),true);
+  await call('Page.navigate',{url:url+'/?evaluation=management#/employee-evaluation/analytics'});
+  await wait(()=>evaluate(`document.querySelector('[data-sidebar-app-group=employee-evaluation] [aria-current]')?.textContent==='HR Analytics'`));
+  const evaluation=await evaluate(`(()=>{
+   const shell=document.querySelector('.shell');
+   if(innerWidth<=810)shell.classList.add('sidebar-mobile-open');
+   const group=document.querySelector('[data-sidebar-app-group=employee-evaluation]');
+   const native=document.querySelector('.ee-app');
+   window.initialEvaluation=native;
+   const fallback=()=>getComputedStyle(native.querySelector('[data-ee-tabs]')).display!=='none';
+   const initial=fallback();
+   group.querySelector('button').click();
+   const collapsed=fallback();
+   group.querySelector('button').click();
+   const labels=[...group.querySelectorAll('[data-sidebar-child]')].map(a=>a.textContent);
+   const editor=native.querySelector('[data-ee-editor]');
+   editor.hidden=false;editor.showModal();
+   const denied=window.fixtureEvaluation.selectView('directory',{fromRoute:true})===false;
+   const kept=editor.open;
+   editor.close();editor.hidden=true;
+   group.querySelector('a[data-sidebar-child][href="#/employee-evaluation"]').click();
+   return {initial,collapsed,labels,denied,kept};
+  })()`);
+  assert.equal(evaluation.initial,width<=810);
+  assert.equal(evaluation.collapsed,true);
+  assert.deepEqual(evaluation.labels,['Employee Directory','Configuration','HR Analytics','GM','Supervisor']);
+  assert.equal(evaluation.denied,true);
+  assert.equal(evaluation.kept,true);
+  await wait(()=>evaluate("location.hash==='#/employee-evaluation' && document.querySelector('.ee-app').dataset.eeView==='directory'"));
+  await evaluate("history.back()");
+  await wait(()=>evaluate("location.hash==='#/employee-evaluation/analytics' && document.querySelector('.ee-app').dataset.eeView==='analytics'"));
+  assert.equal(await evaluate("window.initialEvaluation===document.querySelector('.ee-app')"),true);
+  await call('Page.navigate',{url:url+'/?evaluation=personal#/employee-evaluation/analytics'});
+  await wait(()=>evaluate("window.fixtureReady && location.hash==='#/employee-evaluation' && document.querySelector('.ee-app').dataset.eeView==='personal'"));
+  assert.equal(await evaluate("Boolean(document.querySelector('[data-sidebar-app-group=employee-evaluation]'))"),false);
   console.log('APP_SIDEBAR_PILOT_BROWSER_PASS '+width);
  }
 }finally{

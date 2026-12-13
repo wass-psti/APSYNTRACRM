@@ -1,3 +1,4 @@
+import {EMPLOYEE_EVALUATION_NAV,isEmployeeEvaluationView} from '../../../employee-evaluation-route.js';
 import {organizationLabel,organizationMatches,organizationOptions} from '../domain/organization.js';
 import {visibleSupervisors,visibleTeam,latestCompleted,currentPeriodCompleted,matchesEvaluationStatus,evaluationPeriodActions} from '../domain/reference-views.js';
 import {oiIcon} from '../../../order-intake-icons.js';
@@ -22,7 +23,7 @@ import {showEvaluationManual} from './manual.js';
 import {historyOptions,filterHistory} from '../domain/history.js';
 import {addEvaluationNotice,shouldRefreshEvaluation,evaluationSnapshotChanges} from '../domain/notices.js';
 const PAGE_SIZE=24;
-export function mountEmployeeEvaluation(container,repository,{loadAvatarReferences=async()=>new Map(),hydrateAvatars=()=>{}}={}){
+export function mountEmployeeEvaluation(container,repository,{loadAvatarReferences=async()=>new Map(),hydrateAvatars=()=>{},onNavigation,readView}={}){
   const doc=container.ownerDocument;
   const root=doc.createElement('section');
   root.className='ee-app';
@@ -34,7 +35,7 @@ export function mountEmployeeEvaluation(container,repository,{loadAvatarReferenc
     const node=doc.createElement(tag);node.textContent=String(value??'');node.className=className;parent.append(node);return node;
   };
   let snapshot=null,disposed=false,serial=0,page=0,saving=false,editorSerial=0,selectedView='directory',teamId=null,teamStatus='all';
-  let notices=[],noticeScope='',lastActivity=Date.now(),exportsInProgress=0,syncing=false;
+  let notices=[],noticeScope='',lastActivity=Date.now(),exportsInProgress=0,syncing=false,initialView=true;
   function renderNotices(){
     const area=find('notice-list');area.replaceChildren();
     add(area,'h2','Current-session notices');
@@ -191,7 +192,20 @@ export function mountEmployeeEvaluation(container,repository,{loadAvatarReferenc
       if (!disposed) for (const key of ['refresh','add','personnel']) find(key).disabled = false;
     }
   }
-  function showView() {
+  function publishNavigation(historyMode){
+    onNavigation?.({selected:selectedView,management:snapshot?.scope==='management'},historyMode);
+  }
+  function selectView(next,{fromRoute=false}={}){
+    if(!snapshot)return null; // Let the signed snapshot decide a cold direct link.
+    if(!isEmployeeEvaluationView(next)||saving||disposed||
+       (next!=='directory'&&snapshot.scope!=='management'))return false;
+    if(next===selectedView)return true;
+    if(fromRoute&&find('editor').open)return false;
+    selectedView=next;teamId=null;closeEditor();
+    showView(fromRoute?'replace':'push');
+    return true;
+  }
+  function showView(historyMode='replace') {
     const management = snapshot?.scope === 'management';
     if (!management) {selectedView = 'directory';teamId=null;}
     root.dataset.eeView=management?selectedView:snapshot?.scope==='team'?'own-team':'personal';
@@ -213,6 +227,7 @@ export function mountEmployeeEvaluation(container,repository,{loadAvatarReferenc
     find('tab-configuration').setAttribute('aria-pressed', String(config));
     find('analytics-tab').setAttribute('aria-pressed',String(analytics));
     if (config) showEvaluationConfiguration(find('configuration'), snapshot, savePeriod);
+    publishNavigation(historyMode);
   }
   function addStatusFilters(parent,selected,onChange){
     const controls=add(parent,'div','','ee-status-tabs');
@@ -275,7 +290,7 @@ export function mountEmployeeEvaluation(container,repository,{loadAvatarReferenc
       switchButton.addEventListener('click',()=>{if(!saving){closeEditor();teamId=null;renderReferenceView();}});
     }
     const back=add(actions,'button','Back');back.type='button';
-    back.addEventListener('click',()=>{if(saving)return;closeEditor();if(!gm&&teamId){teamId=null;renderReferenceView();}else{selectedView='directory';showView();}});
+    back.addEventListener('click',()=>{if(saving)return;closeEditor();if(!gm&&teamId){teamId=null;renderReferenceView();}else selectView('directory');});
     const rows=gm?supervisors:selected?visibleTeam(snapshot,selected.id):supervisors;
     if(gm||selected){
       const metrics=add(area,'div','','ee-metrics ee-reference-metrics');
@@ -646,7 +661,7 @@ find('add').hidden=!management;find('personnel').hidden=!management||typeof repo
   async function refresh({preservePage=false}={}){
     const request=++serial;
     const priorPage=page,prior=snapshot;
-    clearDirectory();find('sync-status').textContent='';
+    clearDirectory();publishNavigation('none');find('sync-status').textContent='';
     find('refresh').disabled=true;find('status').textContent='Loading employee records…';
     try{
       const result=await repository.load();
@@ -655,7 +670,13 @@ find('add').hidden=!management;find('personnel').hidden=!management||typeof repo
       if(noticeScope&&noticeScope!==scope)notices=[];
       noticeScope=scope;
       if(prior&&(prior.scope!==result.scope||prior.actor.id!==result.actor.id)){selectedView='directory';teamId=null;teamStatus='all';}
-      snapshot=result;page=preservePage?priorPage:0;render();showSnapshotStatus();
+      snapshot=result;
+      if(initialView){
+        initialView=false;
+        const requested=readView?.();
+        if(result.scope==='management'&&isEmployeeEvaluationView(requested))selectedView=requested;
+      }
+      page=preservePage?priorPage:0;render();showSnapshotStatus();
       if(prior&&!saving)noteSynchronization(evaluationSnapshotChanges(prior,result));
       return true;
     }catch{
@@ -674,13 +695,10 @@ find('add').hidden=!management;find('personnel').hidden=!management||typeof repo
   find('period-shortcut').addEventListener('click',openPeriodDialog);
   find('departments-shortcut').addEventListener('click',()=>void openDepartments());
   find('manual').addEventListener('click',()=>{if(snapshot&&!saving){closeEditor();showEvaluationManual(find('editor'),closeEditor,snapshot.settings);showModal();}});
-  find('analytics-tab').addEventListener('click',()=>{if(snapshot?.scope==='management'&&!saving){selectedView='analytics';closeEditor();showView();}});
+  for(const [id,,target] of EMPLOYEE_EVALUATION_NAV)find(target).addEventListener('click',()=>selectView(id));
   for(const [key,icon] of [['refresh','refresh-cw'],['period-shortcut','calendar-days'],['departments-shortcut','building-2'],['personnel','users'],['add','plus'],['gm','layout-dashboard'],['supervisor','users'],['tab-configuration','sliders-horizontal'],['analytics-tab','chart-no-axes-column'],['manual','book-open']]){
     const button=find(key);button.insertAdjacentHTML('afterbegin',oiIcon(icon,16));
   }
-  for(const key of ['gm','supervisor'])find(key).addEventListener('click',()=>{if(snapshot?.scope==='management'&&!saving){selectedView=key;teamId=null;closeEditor();showView();}});
-  find('tab-directory').addEventListener('click',()=>{if(!saving){selectedView='directory';closeEditor();showView();}});
-  find('tab-configuration').addEventListener('click',()=>{if(snapshot?.scope==='management'&&!saving){selectedView='configuration';closeEditor();showView();}});
   // Only refresh an idle visible directory. Never interrupt an editor, expanded
   // history, active download, mutation, or another view with local selections.
   const markActivity=()=>{lastActivity=Date.now();};
@@ -719,5 +737,5 @@ find('add').hidden=!management;find('personnel').hidden=!management||typeof repo
   const refreshIdle=()=>void synchronizeIdle();
   const timer=doc.defaultView.setInterval(refreshIdle,30000);
   doc.addEventListener('visibilitychange',refreshIdle);
-  return {ready:refresh(),dispose(){disposed=true;serial++;snapshot=null;doc.defaultView.clearInterval(timer);doc.removeEventListener('visibilitychange',refreshIdle);root.remove();}};
+  return {ready:refresh(),selectView,dispose(){disposed=true;serial++;snapshot=null;doc.defaultView.clearInterval(timer);doc.removeEventListener('visibilitychange',refreshIdle);root.remove();}};
 }
