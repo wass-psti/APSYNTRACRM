@@ -184,12 +184,12 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
   const expanded=r.id===m.filters.expandedId;
   const summaryOnly=r.summary_only===true;
   const name=String(r.requestor_name||'Member').trim();
-  const initials=name.split(/\\s+/).filter(Boolean).slice(0,2)
+  const initials=name.split(/\s+/).filter(Boolean).slice(0,2)
    .map(part=>part.slice(0,1)).join('').toUpperCase()||'M';
   const reference=ref(r);
   const purpose=summaryOnly?'':String(r.details?.purpose||'').trim();
   const type=r.kind==='vehicle'?'Vehicle':'Container';
-  const detailFields=summaryOnly?[
+  const detailFields=(summaryOnly?[
    ['Request ID',r.id],
    ['Requestor',r.requestor_name],
    ['Request type',type],
@@ -213,7 +213,7 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
     ['Responsible person',r.details?.responsiblePerson],
     ['Container count',r.details?.containerCount]
    ])
-  ].filter(([,value])=>value!==undefined&&value!==null&&String(value).trim()!=='');
+  ]).filter(([,value])=>value!==undefined&&value!==null&&String(value).trim()!=='');
   const detailMarkup=detailFields.map(([label,value])=>
    '<div class="ft3-request-detail-field"><small>'+esc(label)+
    '</small><strong>'+esc(value)+'</strong></div>'
