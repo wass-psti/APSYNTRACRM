@@ -92,7 +92,8 @@ export class FuelTrackV3DomainClient {
   const result=await this.call('fueltrack_v3_shared_summary_read',
    {p_board_id:this.boardId,p_limit:limit});
   const verified=verifyFuelTrackSharedSummary(result,this.boardId,this.workspaceId);
-  if(!verified)throw new Error('Invalid signed FuelTrack shared summary response');
+  if(!verified||verified.limit!==limit)
+   throw new Error('Invalid signed FuelTrack shared summary response');
   return verified;
  }
  async analytics({days=90}={}){
