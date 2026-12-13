@@ -2,6 +2,7 @@
 @import "tailwindcss/theme.css" layer(theme) prefix(tw);
 @import "tailwindcss/utilities.css" layer(utilities) prefix(tw) source(none);
 @source "./ui/Button.tsx";
+@source "../../../react/ui/Input.tsx";
 @theme {
   --color-primary: #075545;
   --color-primary-foreground: white;

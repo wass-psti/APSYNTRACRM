@@ -1,3 +1,4 @@
+import { Input } from "../../../../../react/ui/Input";
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import {
@@ -103,7 +104,7 @@ export function StagingAdminLoginPage() {
                   <circle cx="12" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.8" />
                   <path d="M5.5 20c.2-4.1 2.5-6.5 6.5-6.5s6.3 2.4 6.5 6.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
                 </svg>
-                <input id="staging-admin-user" type={sharedSupabaseAdminEnabled ? 'email' : 'text'}
+                <Input id="staging-admin-user" type={sharedSupabaseAdminEnabled ? 'email' : 'text'}
                   autoComplete="username" value={username} required
                   onChange={(event) => setUsername(event.target.value)} />
               </div>
@@ -115,7 +116,7 @@ export function StagingAdminLoginPage() {
                   <circle cx="8" cy="15" r="4" stroke="currentColor" strokeWidth="1.8" />
                   <path d="m11.1 12 7-7 2 2-2 2 1.6 1.6-2.1 2.1-1.6-1.6-2 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
-                <input id="staging-admin-password" type={passwordVisible ? 'text' : 'password'}
+                <Input id="staging-admin-password" type={passwordVisible ? 'text' : 'password'}
                   autoComplete="current-password" value={password} required
                   onChange={(event) => setPassword(event.target.value)} />
                 <button className="pdl-admin-password-visibility" type="button"

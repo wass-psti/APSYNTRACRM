@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Input, NativeSelect, Textarea } from "../../../react/ui/Input";
+import { useMemo, useState } from "react";
 import { Plus, Upload, Download, Pencil, Trash2, Search } from "lucide-react";
 import { Button } from "./ui/Button";
 import { addRows, download, parse } from "./csv";
@@ -11,17 +12,29 @@ export function Participants({ data, save }: Editor) {
     [paste, setPaste] = useState(""),
     [error, setError] = useState(""),
     [limit, setLimit] = useState(50);
-  const winners = new Set(data.history.map((d) => d.winner.id)),
-    pool = new Set(eligible(data).map((p) => p.id));
-  const shown = data.people.filter(
-    (p) =>
-      normalize(display(p)).includes(normalize(search)) &&
-      (filter === "All" ||
-        (filter === "Eligible"
-          ? pool.has(p.id)
-          : filter === "Excluded"
-            ? p.excluded
-            : winners.has(p.id))),
+  const winners = useMemo(
+    () => new Set(data.history.map((d) => d.winner.id)),
+    [data.history],
+  );
+  const pool = useMemo(() => new Set(eligible(data).map((p) => p.id)), [data]);
+  const labels = useMemo(
+    () => data.people.map((p) => normalize(display(p))),
+    [data.people],
+  );
+  const query = normalize(search);
+  const shown = useMemo(
+    () =>
+      data.people.filter(
+        (p, index) =>
+          labels[index].includes(query) &&
+          (filter === "All" ||
+            (filter === "Eligible"
+              ? pool.has(p.id)
+              : filter === "Excluded"
+                ? p.excluded
+                : winners.has(p.id))),
+      ),
+    [data.people, labels, query, filter, pool, winners],
   );
   async function upload(file: File) {
     setError("");
@@ -72,14 +85,14 @@ export function Participants({ data, save }: Editor) {
           }
         }}
       >
-        <input
+        <Input
           name="name"
           aria-label="Full name"
           placeholder="Full name"
           defaultValue={edit?.name}
           required
         />
-        <input
+        <Input
           name="ticket"
           aria-label="Ticket"
           placeholder="Ticket or label"
@@ -103,7 +116,7 @@ export function Participants({ data, save }: Editor) {
       </form>
       <details>
         <summary>Paste names or import CSV</summary>
-        <textarea
+        <Textarea
           rows={4}
           placeholder="One name per line"
           value={paste}
@@ -129,7 +142,7 @@ export function Participants({ data, save }: Editor) {
             <Upload />
             Import CSV
           </Button>
-          <input
+          <Input
             hidden
             id="file"
             type="file"
@@ -149,20 +162,22 @@ export function Participants({ data, save }: Editor) {
       </details>
       <div className="row">
         <Search />
-        <input
+        <Input
+          type="search"
+          aria-label="Search entries"
           placeholder="Search entries"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <select
-          aria-label="Filter"
+        <NativeSelect
+          aria-label="Filter entries"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         >
           {["All", "Eligible", "Excluded", "Winners"].map((x) => (
             <option key={x}>{x}</option>
           ))}
-        </select>
+        </NativeSelect>
         <Button
           aria-label="Export roster"
           title="Export roster"
@@ -193,7 +208,7 @@ export function Participants({ data, save }: Editor) {
             </small>
           </div>
           <label>
-            <input
+            <Input
               type="checkbox"
               checked={p.excluded}
               onChange={() =>

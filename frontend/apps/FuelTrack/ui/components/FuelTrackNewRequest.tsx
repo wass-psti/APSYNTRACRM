@@ -1,3 +1,4 @@
+import { Input, Textarea, NativeSelect } from "../../../../react/ui/Input";
 import { useState } from "react";
 import { FuelTrackIcon, type FuelTrackIconName } from "./FuelTrackIcon";
 import { Button } from "../../../../react/ui/Button";
@@ -26,7 +27,7 @@ function RequestMode({
 }) {
   return (
     <label className="ft3-new-option" htmlFor={"ft3-mode-" + id}>
-      <input
+      <Input
         type="radio"
         name="ft3-fuel-mode"
         id={"ft3-mode-" + id}
@@ -87,7 +88,7 @@ function TextInput({
   return (
     <label className="ft3-new-field" htmlFor={id}>
       <span>{label}{required ? <> <b aria-label="required">*</b></> : null}</span>
-      <input
+      <Input
         id={id}
         name={id}
         type={type}
@@ -117,13 +118,13 @@ function OptionSelect({
   return (
     <label className="ft3-new-field" htmlFor={id}>
       <span>{label} <b aria-label="required">*</b></span>
-      <select id={id} name={id} defaultValue="" aria-required="true">
+      <NativeSelect id={id} name={id} defaultValue="" aria-required="true">
         <option value="" disabled>{placeholder}</option>
         {options.map((option) => (
           <option value={String(option)} key={String(option)}>{option}</option>
         ))}
         {customCount ? <option value="custom">Custom number of containers</option> : null}
-      </select>
+      </NativeSelect>
     </label>
   );
 }
@@ -135,7 +136,7 @@ function PurposeField({ container = false }: { container?: boolean }) {
   return (
     <label className="ft3-new-field ft3-new-wide" htmlFor={id}>
       <span>{label} <b aria-label="required">*</b></span>
-      <textarea
+      <Textarea
         id={id}
         name={container ? "containerPurpose" : "purpose"}
         rows={4}
@@ -337,7 +338,7 @@ export function FuelTrackNewRequest({
               />
               <label className="ft3-new-field ft3-new-custom-count" htmlFor="ft3-custom-count">
                 <span>Custom number of containers</span>
-                <input
+                <Input
                   id="ft3-custom-count"
                   name="customCount"
                   type="number"

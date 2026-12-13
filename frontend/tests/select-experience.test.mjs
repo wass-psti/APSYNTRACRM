@@ -299,7 +299,7 @@ test('mock DOM: TimeTracker Location choice closes without reopening via the for
 
 test('enhanced selects register independent triggers and open surfaces without a global active-select lock',()=>{
  assert.match(source,/registerDropdownTrigger\(trigger\)/);
- assert.match(source,/registerOpenDropdown\(trigger,list/);
+ assert.match(source,/registerOpenDropdown\(trigger,panel/);
  assert.match(source,/stopManager=registerOpenDropdown/);
  assert.doesNotMatch(source,/let running=true,active=null/);
  assert.doesNotMatch(source,/doc\.addEventListener\('pointerdown',outside/);

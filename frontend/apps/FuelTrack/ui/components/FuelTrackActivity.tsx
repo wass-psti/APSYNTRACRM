@@ -1,3 +1,4 @@
+import { Input } from "../../../../react/ui/Input";
 import { FuelTrackIcon, type FuelTrackIconName } from "./FuelTrackIcon";
 import { Button } from "../../../../react/ui/Button";
 import { cn } from "../../../../react/ui/utils";
@@ -43,7 +44,7 @@ export function FuelTrackActivity({model,busy,error}:Props){
   </section>
   <div className="ft3-activity-layout"><main className="ft3-activity-feed">
    <section className="ft3-activity-explorer" aria-label="Search and filter audit events"><div className="ft3-activity-section-heading"><div><span>EVENT REGISTER</span><h3>Audit timeline</h3></div><small>{model?model.visible.length+" matching events":"Awaiting event data"}</small></div>
-    <label className="ft3-activity-search-label" htmlFor="ft3-activity-search">Search activity</label><div className="ft3-activity-search-wrap"><FuelTrackIcon name="search" /><input id="ft3-activity-search" type="search" placeholder="Search actor, event, vehicle or request reference…" maxLength={120} defaultValue={model?.query??""} disabled={!model}/></div>
+    <label className="ft3-activity-search-label" htmlFor="ft3-activity-search">Search activity</label><div className="ft3-activity-search-wrap"><FuelTrackIcon name="search" /><Input id="ft3-activity-search" type="search" placeholder="Search actor, event, vehicle or request reference…" maxLength={120} defaultValue={model?.query??""} disabled={!model}/></div>
     <div className="ft3-activity-filter-heading"><span>FILTER BY EVENT</span><small>Choose a status to narrow the timeline</small></div>
     <div className="ft3-activity-filters" aria-label="Activity type filters"><Filter type="all" label="All" count={model?model.counts.all:"—"} active={model?.type}/><Filter type="submitted" label="Submitted" count={model?model.counts.submitted:"—"} active={model?.type}/><Filter type="approved" label="Approved" count={model?model.counts.approved:"—"} active={model?.type}/><Filter type="rejected" label="Rejected" count={model?model.counts.rejected:"—"} active={model?.type}/><Filter type="completed" label="Completed" count={model?model.counts.completed:"—"} active={model?.type}/></div>
    </section>

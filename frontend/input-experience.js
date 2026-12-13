@@ -250,8 +250,9 @@ export function startInputExperience(root=globalThis.document?.body){
   const form=event.target;
   if(form?.tagName!=='FORM')return;
   queueMicrotask(()=>{
+   if(event.defaultPrevented)return;
    for(const controller of controllers.values())
-    if(form.contains?.(controller.control))controller.reset();
+    if(controller.control.form===form||form.contains?.(controller.control))controller.reset();
   });
  };
  doc.addEventListener('reset',reset,true);

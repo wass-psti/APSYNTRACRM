@@ -216,7 +216,7 @@ export function startSearchExperience(root=globalThis.document?.body){
     close();return;
    }
    const context=input.closest('.main-content')||root;
-   const matches=Array.from(context.querySelectorAll(source));
+   const matches=Array.prototype.slice.call(context.querySelectorAll(source),0,MAX_SEARCH_CANDIDATES);
    const found=localSearchOptions(matches,input.value);
    if(!found.length){status.textContent='No local suggestions';close();return;}
    const same=suggestions.length===found.length&&found.every((o,i)=>o.label===suggestions[i]?.label);
@@ -249,9 +249,12 @@ export function startSearchExperience(root=globalThis.document?.body){
     stopPosition=positionSuggestions(input,menu,()=>!menu.hidden&&input.isConnected);
    enterAnimation(menu,win);
   }
+  let queued=false;
   function queueUpdate(){
    // Update after the application's existing synchronous input/filter handling.
-   queueMicrotask(()=>{if(!disposed)update();});
+   if(queued)return;
+   queued=true;
+   queueMicrotask(()=>{queued=false;if(!disposed)update();});
   }
   function onKey(event){
    if(event.key==='Escape'){
