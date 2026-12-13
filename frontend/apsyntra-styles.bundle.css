@@ -4456,7 +4456,12 @@ html[data-aps-monday-theme="dark"] #app .aps-sidebar .aps-sidebar-app-group {
       .aps-sidebar:not(.aps-sidebar-searching)
         [data-sidebar-app-group="fueltrack"].is-current-app
         [aria-expanded="true"]
-    ) .main-content .ft3-app-tabs {
+    ) .main-content .ft3-app-tabs,
+  #app .shell:not(.sidebar-user-collapsed):has(
+      .aps-sidebar:not(.aps-sidebar-searching)
+        [data-sidebar-app-group="tradelink"].is-current-app
+        [aria-expanded="true"]
+    ) .main-content .tl-reference-portal-links {
     display: none !important;
   }
 }

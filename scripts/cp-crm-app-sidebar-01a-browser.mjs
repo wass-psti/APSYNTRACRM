@@ -24,9 +24,12 @@ import {parseFundTrackerApplicationRoute} from '/frontend/fund-tracker-applicati
 import {renderFRTFinanceReadOnly} from '/frontend/frt-finance-ui.js';
 import {parseFuelTrackApplicationRoute} from '/frontend/fueltrack-v3-application-route.js';
 import {FUELTRACK_V3_ID,renderFuelTrackV3Application} from '/frontend/fueltrack-v3-application.js';
+import {parseTradeLinkApplicationRoute} from '/frontend/tradelink-application-route.js';
+import {renderTradeLinkApplication} from '/frontend/tradelink-application.js';
+import {TRADELINK_BOARD_ID} from '/frontend/tradelink-board-items.js';
 const app=document.getElementById('app');
 const shell=app.querySelector('.shell');
-const names={'order-intake':'Order Intake','time-tracker':'TimeTracker','fund-tracker':'Fund Tracker','fueltrack':'FuelTrack+'};
+const names={'order-intake':'Order Intake','time-tracker':'TimeTracker','fund-tracker':'Fund Tracker','fueltrack':'FuelTrack+','tradelink':'TradeLink'};
 let saved=[];
 function render(){
  const order=location.hash.startsWith('#/order-intake')?location.hash:null;
@@ -42,10 +45,19 @@ function render(){
  shell.querySelector('.frt-ref')?.remove();
  if(fund)shell.querySelector('.main-content').insertAdjacentHTML('beforeend',renderFRTFinanceReadOnly({view:fund.view}));
  const restricted=new URLSearchParams(location.search).has('restricted');
+ const trade=parseTradeLinkApplicationRoute(location.hash.slice(2).split('/'));
+ const tradeWorkspace='00000000-0000-4000-8000-000000000001';
+ shell.querySelector('.tl-reference-portal')?.remove();
+ if(trade)shell.querySelector('.main-content').insertAdjacentHTML('beforeend',renderTradeLinkApplication({
+  workspaceId:tradeWorkspace,section:trade.section,canCreate:!restricted,
+  detail:{board:{id:TRADELINK_BOARD_ID,name:'TradeLink',status:'active',
+   description:'[APSYNTRA:MODULE:tradelink:v1]',workspace_id:tradeWorkspace},groups:[],items:[],columns:[]}
+ }));
  const groups=sidebarPilotGroups({orderRoute:order,fundTracker:fund||{},
+  tradeLink:trade?{selected:trade.section,canCreate:!restricted}:{},
   fuelTrack:fuel?{...(fuel.section==='analytics'?fuel:{}),selected:fuel.section}:{},timeTracker:{selected:tt,leave:!restricted,team:!restricted,gps:!restricted,employees:!restricted}});
  const lines=Object.keys(names).map(key=>{
-  const name=names[key], active=key==='order-intake'?!!order:key==='time-tracker'?!!tt:key==='fund-tracker'?!!fund:!!fuel;
+  const name=names[key], active=key==='order-intake'?!!order:key==='time-tracker'?!!tt:key==='fund-tracker'?!!fund:key==='fueltrack'?!!fuel:!!trade;
   const parent='<a class="nav-link '+(active?'active':'')+'" data-global-search-application="true" href="#/'+key+'"'+(active?' aria-current="page"':'')+'><span class="nav-ico">'+sidebarIcon('clock')+'</span><span class="nav-label">'+name+'</span></a>';
   return renderSidebarPilotGroup({key,label:name,parent,group:groups[key],active,escape:String,chevron:sidebarIcon('chevron')});
  });
@@ -146,7 +158,7 @@ try{
   assert.equal(result.localFallback,true);
   assert.deepEqual(result.childResult,['My Hours']);
   assert.equal(result.otherHidden,true);
-  assert.deepEqual(result.groupOrder,['time-tracker','order-intake','fund-tracker','fueltrack']);
+  assert.deepEqual(result.groupOrder,['time-tracker','order-intake','fund-tracker','fueltrack','tradelink']);
   assert.equal(result.href,'#/time-tracker/view/log');
   assert.equal(result.beforeNavigation,true);
   assert.equal(result.overflow,false);
@@ -216,6 +228,32 @@ try{
   await wait(()=>evaluate("location.hash==='#/fueltrack/new-request' && document.querySelector('.aps-sidebar [aria-current=page]')?.textContent==='New Fuel Request'"));
   await evaluate("history.back()");
   await wait(()=>evaluate("location.hash==='#/fueltrack/analytics/efficiency/month/spend' && document.querySelector('.aps-sidebar [aria-current=page]')?.textContent==='Analytics'"));
+  await call('Page.navigate',{url:url+'/?restricted=1#/tradelink/documents'});
+  await wait(()=>evaluate("window.fixtureReady===true && document.querySelector('[data-sidebar-app-group=tradelink].is-current-app')"));
+  const trade=await evaluate(`(()=>{
+   const app=document.getElementById('app'),shell=app.querySelector('.shell');
+   if(innerWidth<=810)shell.classList.add('sidebar-mobile-open');
+   const group=app.querySelector('[data-sidebar-app-group=tradelink]');
+   const menu=group.querySelector('ul');
+   const fallback=()=>getComputedStyle(app.querySelector('.tl-reference-portal-links')).display!=='none';
+   const initial=fallback();
+   const denied=menu.querySelector('[aria-disabled=true]')?.textContent;
+   const labels=[...menu.querySelectorAll('a')].map(a=>a.textContent);
+   group.querySelector('button').click();
+   const collapsed=fallback()&&menu.hidden;
+   group.querySelector('button').click();
+   menu.querySelector('a[href="#/tradelink/analytics"]').click();
+   return {denied,labels,initial,collapsed};
+  })()`);
+  assert.deepEqual(trade.labels,['All Documents','Activity','Analytics','User Manual']);
+  assert.equal(trade.denied,'Create New');
+  assert.equal(trade.initial,width<=810);
+  assert.equal(trade.collapsed,true);
+  await wait(()=>evaluate("location.hash==='#/tradelink/analytics' && document.querySelector('.aps-sidebar [aria-current=page]')?.textContent==='Analytics'"));
+  await evaluate("history.back()");
+  await wait(()=>evaluate("document.querySelector('.aps-sidebar [aria-current=page]')?.textContent==='All Documents'"));
+  await call('Page.navigate',{url:url+'/#/tradelink/documents'});
+  await wait(()=>evaluate("window.fixtureReady===true && document.querySelector('[data-sidebar-app-group=tradelink] a[href=\"#/tradelink/drafts/quotation\"]')"));
   console.log('APP_SIDEBAR_PILOT_BROWSER_PASS '+width);
  }
 }finally{
