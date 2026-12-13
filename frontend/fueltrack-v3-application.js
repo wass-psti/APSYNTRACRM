@@ -4,8 +4,8 @@
  */
 import {renderFuelTrackNewRequest} from './fueltrack-v3-new-request.js?v=cp-ft-new-request-redesign-01-20261126';
 import {WORK_MANAGEMENT_BOARD_IDS} from './workspace-application-ownership.js';
-import {FUELTRACK_V3_APPLICATION_ROUTE,fuelTrackApplicationHref} from './fueltrack-v3-application-route.js';
-export {FUELTRACK_V3_APPLICATION_ROUTE} from './fueltrack-v3-application-route.js';
+import {FUELTRACK_TABS,fuelTrackHref,normalizeFuelTrackSection} from './fueltrack-v3-application-route.js';
+export {FUELTRACK_TABS,FUELTRACK_V3_APPLICATION_ROUTE,fuelTrackHref,normalizeFuelTrackSection} from './fueltrack-v3-application-route.js';
 import {renderFuelTrackApprovals,fuelTrackApprovalModel} from './fueltrack-v3-approvals.js?v=cp-ft-ops-01a-m3-01-20261210';
 import {renderFuelTrackLightFuels,renderFuelTrackRefuelingDialog,fuelTrackLightFuelsModel} from './fueltrack-v3-lightfuels.js';
 import {renderFuelTrackActivity,fuelTrackActivityModel} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127';
@@ -17,15 +17,6 @@ const MARKER='[APSYNTRA:MODULE:fueltrack:v1]';
 const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
 const fmt=new Intl.NumberFormat('en-PH',{maximumFractionDigits:2});
 const escapeName=v=>h(String(v||'').trim().slice(0,240));
-export const FUELTRACK_TABS=Object.freeze([
- {key:'dashboard',label:'Dashboard',icon:'▦'},
- {key:'analytics',label:'Analytics',icon:'▥'},
- {key:'requests',label:'All Requests',icon:'▤'},
- {key:'new-request',label:'New Fuel Request',icon:'⊕'},
- {key:'approvals',label:'Approvals',icon:'♢'},
- {key:'lightfuels',label:'LightFuels',icon:'◇'},
- {key:'activity',label:'Activity',icon:'◷'}
-]);
 export function isFuelTrackV3ApplicationBoard(board){
  return board?.id===FUELTRACK_V3_ID&&board?.name==='FuelTrack+ v3'&&
   typeof board?.workspace_id==='string'&&
@@ -34,14 +25,6 @@ export function isFuelTrackV3ApplicationBoard(board){
 export function findFuelTrackV3Board(boards){
  return Array.isArray(boards)?boards.find(board=>board?.id===FUELTRACK_V3_ID&&
   board?.name==='FuelTrack+ v3'&&board.status!=='trashed')||null:null;
-}
-export function normalizeFuelTrackSection(section){
- return FUELTRACK_TABS.some(x=>x.key===section)?section:'dashboard';
-}
-export function fuelTrackHref(section='dashboard'){
- const normalized=normalizeFuelTrackSection(section);
- return normalized==='dashboard'?FUELTRACK_V3_APPLICATION_ROUTE:
-  fuelTrackApplicationHref(normalized);
 }
 function numericValue(value){
  const raw=value&&typeof value==='object'&&!Array.isArray(value)?

@@ -5,6 +5,19 @@ import {orderIntakeHref,parseOrderIntakeRoute,ORDER_INTAKE_NAV} from './order-in
 
 import {timeTrackerNavigationSections,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {FUND_TRACKER_NAV,fundTrackerApplicationHref} from './fund-tracker-application.js';
+import {FUELTRACK_TABS,fuelTrackHref,parseFuelTrackApplicationRoute} from './fueltrack-v3-application-route.js';
+
+function fuelTrackSidebarGroup(fuelTrack){
+ const {selected,analyticsView,analyticsRange,analyticsMetric}=fuelTrack;
+ const analytics=analyticsView&&analyticsRange&&analyticsMetric?
+  parseFuelTrackApplicationRoute(['fueltrack','analytics',analyticsView,analyticsRange,analyticsMetric]):null;
+ return {
+  selected:selected??null,
+  items:FUELTRACK_TABS.map(({key,label})=>({
+   id:key,label,href:key==='analytics'&&analytics?analytics.canonicalHash:fuelTrackHref(key)
+  }))
+ };
+}
 
 function fundTrackerSidebarGroup(fundTracker){
  const {view,companyCode,statusFilter,filingStatus,searchQuery,dateFrom,dateTo}=fundTracker;
@@ -24,7 +37,7 @@ function orderSidebarHref(id, filters){
  return id==='dashboard'?href.replace('#/order-intake','#/order-intake/dashboard'):href;
 }
 
-export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null}={}){
+export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null,fuelTrack=null}={}){
  const order=parseOrderIntakeRoute(orderRoute);
  return {
   'order-intake':{
@@ -32,6 +45,7 @@ export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null
    items:ORDER_INTAKE_NAV.map(([id,label])=>({id,label,href:orderSidebarHref(id,order?.filters)}))
   },
   ...(fundTracker?{'fund-tracker':fundTrackerSidebarGroup(fundTracker)}:{}),
+  ...(fuelTrack?{fueltrack:fuelTrackSidebarGroup(fuelTrack)}:{}),
   ...(timeTracker?{'time-tracker':{
    selected:timeTracker.selected,
    items:timeTrackerNavigationSections(timeTracker).map(([id,label])=>

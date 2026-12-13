@@ -22,20 +22,30 @@ import { sidebarIcon } from '/frontend/sidebar-visuals.js';
 import {parseTimeTrackerSectionRoute} from '/frontend/apps/TimeTracker/time-tracker-section-navigation.js';
 import {parseFundTrackerApplicationRoute} from '/frontend/fund-tracker-application.js';
 import {renderFRTFinanceReadOnly} from '/frontend/frt-finance-ui.js';
+import {parseFuelTrackApplicationRoute} from '/frontend/fueltrack-v3-application-route.js';
+import {FUELTRACK_V3_ID,renderFuelTrackV3Application} from '/frontend/fueltrack-v3-application.js';
 const app=document.getElementById('app');
 const shell=app.querySelector('.shell');
-const names={'order-intake':'Order Intake','time-tracker':'TimeTracker','fund-tracker':'Fund Tracker'};
+const names={'order-intake':'Order Intake','time-tracker':'TimeTracker','fund-tracker':'Fund Tracker','fueltrack':'FuelTrack+'};
 let saved=[];
 function render(){
  const order=location.hash.startsWith('#/order-intake')?location.hash:null;
  const tt=parseTimeTrackerSectionRoute(location.hash);
  const fund=location.hash.startsWith('#/fund-tracker')?parseFundTrackerApplicationRoute(location.hash):null;
+ const fuel=parseFuelTrackApplicationRoute(location.hash.slice(2).split('/'));
+ shell.querySelector('.ft3-app')?.remove();
+ if(fuel)shell.querySelector('.main-content').insertAdjacentHTML('beforeend',renderFuelTrackV3Application({section:fuel.section,detail:{
+  board:{id:FUELTRACK_V3_ID,name:'FuelTrack+ v3',status:'active',
+   workspace_id:'00000000-0000-4000-8000-000000000001',description:'[APSYNTRA:MODULE:fueltrack:v1] Fixture'},
+  items:[],columns:[],values:[]
+ }}));
  shell.querySelector('.frt-ref')?.remove();
  if(fund)shell.querySelector('.main-content').insertAdjacentHTML('beforeend',renderFRTFinanceReadOnly({view:fund.view}));
  const restricted=new URLSearchParams(location.search).has('restricted');
- const groups=sidebarPilotGroups({orderRoute:order,fundTracker:fund||{},timeTracker:{selected:tt,leave:!restricted,team:!restricted,gps:!restricted,employees:!restricted}});
+ const groups=sidebarPilotGroups({orderRoute:order,fundTracker:fund||{},
+  fuelTrack:fuel?{...(fuel.section==='analytics'?fuel:{}),selected:fuel.section}:{},timeTracker:{selected:tt,leave:!restricted,team:!restricted,gps:!restricted,employees:!restricted}});
  const lines=Object.keys(names).map(key=>{
-  const name=names[key], active=key==='order-intake'?!!order:key==='time-tracker'?!!tt:!!fund;
+  const name=names[key], active=key==='order-intake'?!!order:key==='time-tracker'?!!tt:key==='fund-tracker'?!!fund:!!fuel;
   const parent='<a class="nav-link '+(active?'active':'')+'" data-global-search-application="true" href="#/'+key+'"'+(active?' aria-current="page"':'')+'><span class="nav-ico">'+sidebarIcon('clock')+'</span><span class="nav-label">'+name+'</span></a>';
   return renderSidebarPilotGroup({key,label:name,parent,group:groups[key],active,escape:String,chevron:sidebarIcon('chevron')});
  });
@@ -136,7 +146,7 @@ try{
   assert.equal(result.localFallback,true);
   assert.deepEqual(result.childResult,['My Hours']);
   assert.equal(result.otherHidden,true);
-  assert.deepEqual(result.groupOrder,['time-tracker','order-intake','fund-tracker']);
+  assert.deepEqual(result.groupOrder,['time-tracker','order-intake','fund-tracker','fueltrack']);
   assert.equal(result.href,'#/time-tracker/view/log');
   assert.equal(result.beforeNavigation,true);
   assert.equal(result.overflow,false);
@@ -181,6 +191,31 @@ try{
   assert.equal(fundQuery.has('page'),false);
   await evaluate("history.back()");
   await wait(()=>evaluate("document.querySelector('.aps-sidebar [aria-current=page]')?.textContent==='Fund Tracker' && location.hash.includes('page=2')"));
+  await call('Page.navigate',{url:url+'/#/fueltrack/analytics/efficiency/month/spend'});
+  await wait(()=>evaluate("window.fixtureReady===true && document.querySelector('[data-sidebar-app-group=fueltrack].is-current-app')"));
+  const fuel=await evaluate(`(()=>{
+   const app=document.getElementById('app'),shell=app.querySelector('.shell');
+   if(innerWidth<=810)shell.classList.add('sidebar-mobile-open');
+   const group=app.querySelector('[data-sidebar-app-group=fueltrack]');
+   const menu=group.querySelector('ul');
+   const fallback=()=>getComputedStyle(app.querySelector('.ft3-app-tabs')).display!=='none';
+   const labels=[...menu.querySelectorAll('a')].map(a=>a.textContent);
+   const analytics=menu.querySelector('[aria-current=page]').getAttribute('href');
+   const initial=fallback();
+   group.querySelector('button').click();
+   const collapsed=fallback()&&menu.hidden;
+   group.querySelector('button').click();
+   const request=menu.querySelector('a[href="#/fueltrack/new-request"]');
+   request.click();
+   return {labels,analytics,initial,collapsed};
+  })()`);
+  assert.deepEqual(fuel.labels,['Dashboard','Analytics','All Requests','New Fuel Request','Approvals','LightFuels','Activity']);
+  assert.equal(fuel.analytics,'#/fueltrack/analytics/efficiency/month/spend');
+  assert.equal(fuel.initial,width<=810);
+  assert.equal(fuel.collapsed,true);
+  await wait(()=>evaluate("location.hash==='#/fueltrack/new-request' && document.querySelector('.aps-sidebar [aria-current=page]')?.textContent==='New Fuel Request'"));
+  await evaluate("history.back()");
+  await wait(()=>evaluate("location.hash==='#/fueltrack/analytics/efficiency/month/spend' && document.querySelector('.aps-sidebar [aria-current=page]')?.textContent==='Analytics'"));
   console.log('APP_SIDEBAR_PILOT_BROWSER_PASS '+width);
  }
 }finally{

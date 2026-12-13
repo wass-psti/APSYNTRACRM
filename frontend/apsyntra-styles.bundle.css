@@ -4451,7 +4451,12 @@ html[data-aps-monday-theme="dark"] #app .aps-sidebar .aps-sidebar-app-group {
       .aps-sidebar:not(.aps-sidebar-searching)
         [data-sidebar-app-group="fund-tracker"].is-current-app
         [aria-expanded="true"]
-    ) .main-content .frt-ref-nav {
+    ) .main-content .frt-ref-nav,
+  #app .shell:not(.sidebar-user-collapsed):has(
+      .aps-sidebar:not(.aps-sidebar-searching)
+        [data-sidebar-app-group="fueltrack"].is-current-app
+        [aria-expanded="true"]
+    ) .main-content .ft3-app-tabs {
     display: none !important;
   }
 }
