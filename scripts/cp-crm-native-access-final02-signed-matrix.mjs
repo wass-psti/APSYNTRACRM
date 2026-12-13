@@ -39,7 +39,7 @@ export const APPS = [
     label: "FuelTrack+",
     boardId: "7af78b3f-67bf-4600-9aa1-9006d19d486e",
     selector: "section.ft3-app",
-    domain: ["fueltrack_v3_read"],
+    domain: ["fueltrack_v3_read", "fueltrack_v3_shared_summary_read"],
   },
   {
     moduleId: "tradelink",
@@ -88,6 +88,10 @@ export function classifyApp(result) {
   )
     return "FAILED";
   if (!result.domainRpcs.some((r) => r.status === 200)) return "FAILED";
+  if (result.moduleId === "fueltrack-plus" &&
+      !["fueltrack_v3_read", "fueltrack_v3_shared_summary_read"].every((rpc) =>
+        result.domainRpcs.some((entry) => entry.rpc === rpc && entry.status === 200)
+      )) return "FAILED";
   if (result.httpErrors.length || result.pageErrors.length) return "FAILED";
   return "VERIFIED";
 }
