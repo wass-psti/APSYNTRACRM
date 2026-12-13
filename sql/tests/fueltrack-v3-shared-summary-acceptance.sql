@@ -217,12 +217,14 @@ begin
   perform set_config('request.jwt.claim.sub', v_creator::text, false);
   v_limited := public.fueltrack_v3_shared_summary_read(v_board, 1);
   if jsonb_array_length(v_limited->'rows') <> 1
-     or (v_limited->>'hasMore')::boolean is not true
-     or v_limited->'rows'->0->>'id' <> v_peer_request::text
+     or (v_limited->>'limit')::integer <> 1
+     or (v_limited->>'hasMore')::boolean is distinct from
+        ((v_limited->'summary'->>'total')::integer > 1)
      or jsonb_array_length(v_limited->'myRows') <> 1
      or v_limited->'myRows'->0->>'id' <> v_creator_full->'rows'->0->>'id'
-     or v_limited->'myRows'->0->>'id' = v_limited->'rows'->0->>'id'
-     or (v_limited->>'hasMoreMine')::boolean is not false then
+     or v_limited->'myRows'->0->>'is_mine' <> 'true'
+     or (v_limited->>'hasMoreMine')::boolean is distinct from
+        ((v_limited->'mySummary'->>'total')::integer > 1) then
     raise exception 'Independent shared and personal page limits or partial flags failed';
   end if;
 

@@ -328,7 +328,7 @@ test('shared detail rendering never exposes a non-owner plate, purpose, or recei
   });
 
   assert.match(html, /Shared request summary/);
-  assert.match(html, /Detailed request fields and receipts remain subject to their existing permissions/);
+  assert.match(html, /Detailed request fields and receipts remain subject to existing permissions/);
   assert.doesNotMatch(html, /PRIVATE-PLATE-OWNER/);
   assert.doesNotMatch(html, /Private fuel purpose/);
   assert.doesNotMatch(html, /receipt_number/i);
@@ -363,7 +363,10 @@ test('admin detail projections never promote a summary-only row into approval or
     }),
   ];
   shared.rows[1].is_mine = false;
-  shared.myRows = [shared.rows[2]];
+  shared.rows.sort((left, right) =>
+    right.created_at.localeCompare(left.created_at) || right.id.localeCompare(left.id),
+  );
+  shared.myRows = shared.rows.filter((row) => row.id === OTHER_ADMIN_ROW_ID);
   shared.summary = summary(3, 2, 1);
   shared.mySummary = summary(1, 1, 0);
 
