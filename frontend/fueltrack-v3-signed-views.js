@@ -227,14 +227,11 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
     ['Updated',fmtDate(r.updated_at)],
     ['Is mine',r.is_mine?'Yes':'No']
    ]:[
-    ['Request ID',reference],
     ['Requestor',r.requestor_name],
+    ['Reference',reference],
     ['Request type',type],
     ['Status',labels[r.state]||'Unknown'],
-    ['Revision',r.revision],
-    ['Created',fmtDate(r.created_at)],
-    ['Updated',fmtDate(r.updated_at)],
-    ['Is mine',r.is_mine?'Yes':'No'],
+    ['Submitted',fmtDate(r.created_at)],
     ['Purpose',r.details?.purpose],
     ...(r.kind==='vehicle'?[
      ['Vehicle plate',r.details?.plate],
