@@ -2,7 +2,7 @@
 -- backend, Board-receipt and M3 acceptance suites.
 \set ON_ERROR_STOP on
 
-do $
+do $$
 begin
   if has_function_privilege('anon', 'public.fueltrack_v3_shared_summary_read(uuid,integer)', 'EXECUTE') then
     raise exception 'Anonymous callers unexpectedly have shared summary execute permission';
@@ -11,7 +11,7 @@ begin
     raise exception 'Authenticated callers do not have shared summary execute permission';
   end if;
 end;
-$;
+$$;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',false);
