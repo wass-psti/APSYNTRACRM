@@ -5,6 +5,7 @@ import {serializeTradeLinkDocumentCsv} from '../tradelink-draft-workspace.js';
 import {normalizeTradeLinkAnalyticsSummary,summarizeTradeLinkAnalytics,
  renderTradeLinkAnalytics} from '../tradelink-analytics.js';
 import {normalizeTradeLinkSection,renderTradeLinkApplication} from '../tradelink-application.js';
+import {TRADELINK_BOARD_ID} from '../tradelink-board-items.js';
 import {TRADELINK_CURRENCIES} from '../tradelink-finance.js';
 
 const summary={
@@ -143,7 +144,11 @@ test('TradeLink analytics route is available without changing document routes',(
  assert.equal(normalizeTradeLinkSection('documents'),'documents');
  assert.equal(normalizeTradeLinkSection('quotation'),'quotation');
  const app=readFileSync('frontend/tradelink-application.js','utf8');
- assert.match(app,/data-tl-tab="analytics"/);
+ const workspaceId='00000000-0000-4000-8000-000000000001';
+ const board={id:TRADELINK_BOARD_ID,name:'TradeLink',status:'active',
+  description:'[APSYNTRA:MODULE:tradelink:v1]',workspace_id:workspaceId};
+ const html=renderTradeLinkApplication({workspaceId,section:'analytics',detail:{board,items:[],groups:[],columns:[]}});
+ assert.match(html,/data-tl-tab="analytics" href="#\/tradelink\/analytics" aria-current="page"/);
  assert.match(app,/renderTradeLinkAnalytics\(/);
  assert.match(app,/analyticsEnabled=false/);
 });

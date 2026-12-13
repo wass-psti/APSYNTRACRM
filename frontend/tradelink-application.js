@@ -193,8 +193,9 @@ export function renderTradeLinkApplication({detail,section='drafts',workspaceId=
      const marker='<span aria-hidden="true">'+icon+'</span> '+label;
      if(creator&&!canCreate)
       return '<span data-tl-tab="create" class="tl-reference-create" aria-disabled="true" title="Create New is available to the existing TradeLink User module role. Board management and approval controls remain separate.">'+marker+'</span>';
-     return '<a data-tl-tab="'+tab+'"'+(creator?' class="tl-reference-create'+(current==='drafts'?' active':'')+'"':'')+
-      currentAttr(id)+' href="'+tradeLinkApplicationHref(path)+'">'+marker+'</a>';
+     const href=' href="'+tradeLinkApplicationHref(path)+'"';
+     const createClass=' class="tl-reference-create'+(current==='drafts'?' active':'')+'"';
+     return '<a data-tl-tab="'+tab+'"'+(creator?createClass+currentAttr(id)+href:href+currentAttr(id))+'>'+marker+'</a>';
     }).join('')+
    '</nav>'+
   '</header>'+
