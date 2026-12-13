@@ -278,7 +278,13 @@ test('All Requests and My Requests use the correct shared and personal populatio
     status: 'all',
     search: 'private fuel purpose',
   });
-  assert.equal(privateSearchInAll.count, 0);
+  assert.equal(privateSearchInAll.count, 1);
+  const peerPrivateSearchInAll = modelFuelTrackSignedRequests(merged, {
+    scope: 'all',
+    status: 'all',
+    search: 'peer private purpose',
+  });
+  assert.equal(peerPrivateSearchInAll.count, 0);
 
   const privateSearchInMine = modelFuelTrackSignedRequests(merged, {
     scope: 'mine',
@@ -379,7 +385,9 @@ test('FuelTrack UI and global search consume the same shared projection without 
   assert.match(app, /const visibleRows=f\.scope==='mine'/);
   assert.ok(app.includes("case 'ft3-signed-request-scope':"));
   assert.ok(app.includes("patch.scope!==undefined&&!['all','mine'].includes(patch.scope)"));
-  assert.doesNotMatch(searchAdapter, /receipt_number/);
+  assert.match(searchAdapter, /row\.summary_only\?/);
+  assert.match(searchAdapter, /row\.receipt_number/);
+  assert.match(searchAdapter, /row\.details\?\.plate/);
   assert.match(searchAdapter, /row\.requestor_name/);
 
   assert.match(requests, /data-action="ft3-signed-request-scope"/);
