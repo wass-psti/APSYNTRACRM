@@ -186,15 +186,41 @@ test('signed requests preserve original filter, sort and expandable log interact
  assert.match(html,/data-action="ft3-signed-request-status"/);
  assert.match(html,/data-action="ft3-signed-request-sort"/);
  assert.match(html,/data-action="ft3-signed-request-expand"/);
- const searched=modelFuelTrackSignedRequests(snapshot,{search:'G42',status:'completed'});
+ const personalSnapshot={...snapshot,myRows:[{...a,is_mine:true}],
+  mySummary:{total:1,submitted:0,approved:0,rejected:0,refuelingDone:0,completed:1},
+  hasMore:false,hasMoreMine:false};
+ const searched=modelFuelTrackSignedRequests(personalSnapshot,{search:'G42',status:'completed',scope:'mine'});
  assert.equal(searched.count,1);
- const filtered=renderFuelTrackSignedRequestsRich(snapshot,{search:'G42',status:'completed',expandedId:a.id});
+ const filtered=renderFuelTrackSignedRequestsRich(personalSnapshot,{search:'G42',status:'completed',scope:'mine',expandedId:a.id});
  assert.match(filtered,/aria-expanded="true"/);
  assert.match(filtered,/Verified request details/);
  assert.match(filtered,/Site visit/);
  assert.doesNotMatch(filtered,/Refill supplies/);
  assert.doesNotMatch(filtered,/<b>/);
  assert.match(renderFuelTrackSignedRequestsRich(snapshot,{search:'nonexistent'}),/No matching requests/);
+});
+test('VIS-01 All Requests searches only shared fields while My Requests retains personal detail search',()=>{
+ const peer={
+  id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',kind:'vehicle',state:'submitted',revision:1,
+  requestor_name:'Peer Tester',created_at:'2026-11-12T10:00:00Z',
+  updated_at:'2026-11-12T10:00:00Z',is_mine:false,summary_only:true,details:{}
+ };
+ const own={...a,is_mine:true,summary_only:false};
+ const shared={...snapshot,rows:[own,peer],myRows:[own],
+  summary:{total:2,submitted:1,approved:0,rejected:0,refuelingDone:0,completed:1},
+  mySummary:{total:1,submitted:0,approved:0,rejected:0,refuelingDone:0,completed:1},
+  hasMore:false,hasMoreMine:false};
+ const allByName=modelFuelTrackSignedRequests(shared,{search:'Peer Tester'});
+ assert.equal(allByName.count,1);
+ const privateSharedSearch=modelFuelTrackSignedRequests(shared,{search:'PRIVATE-PEER-PLATE'});
+ assert.equal(privateSharedSearch.count,0);
+ const personalSearch=modelFuelTrackSignedRequests(shared,{scope:'mine',search:'G42'});
+ assert.equal(personalSearch.count,1);
+ assert.equal(personalSearch.summary.total,1);
+ const expanded=renderFuelTrackSignedRequestsRich(shared,{expandedId:peer.id});
+ assert.match(expanded,/data-action="ft3-signed-request-scope"/);
+ assert.match(expanded,/Shared request summary/);
+ assert.doesNotMatch(expanded,/PRIVATE-PEER-PLATE|Private peer purpose/);
 });
 test('three signed application routes all use the richer renderers instead of minimal fallback',()=>{
  for(const [section,expected] of [
@@ -206,6 +232,7 @@ test('three signed application routes all use the richer renderers instead of mi
  }
  const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(source,/case 'ft3-signed-request-status':/);
+ assert.match(source,/case 'ft3-signed-request-scope':/);
  assert.match(source,/case 'ft3-analytics-export':/);
  assert.match(source,/fuelTrackAnalyticsCsv/);
  assert.match(source,/id==='ft3-signed-request-search'/);
