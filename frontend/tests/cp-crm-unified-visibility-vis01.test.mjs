@@ -347,13 +347,18 @@ test('FuelTrack UI and global search consume the same shared projection without 
   const requests = readFile('../apps/FuelTrack/ui/components/FuelTrackRequests.tsx');
   const dashboard = readFile('../apps/FuelTrack/ui/components/FuelTrackDashboard.tsx');
   const filters = readFile('../fueltrack-v3-requests.js');
+  const api = readFile('../data.js');
+  const preflight = readFile('../fueltrack-v3-signed-preflight.js');
   const searchStart = app.indexOf('const fuelTrackNativeSearchAdapter=');
   const searchEnd = app.indexOf('const fuelTransNativeSearchAdapter=', searchStart);
   const searchAdapter = app.slice(searchStart, searchEnd);
 
   assert.ok(app.includes('mergeFuelTrackSharedSummary'));
-  assert.ok(app.includes("client.sharedSummary({limit:200})"));
+  assert.match(app, /async function readFuelTrackBackendSnapshot/);
+  assert.match(app, /client\.sharedSummary\(\{limit\}\)/);
   assert.ok(app.includes("sharedSummaryStatus:'UNAVAILABLE'"));
+  assert.match(app, /record\.summary_only/);
+  assert.match(app, /!row\.summary_only/);
   assert.ok(app.includes("case 'ft3-signed-request-scope':"));
   assert.ok(app.includes("patch.scope!==undefined&&!['all','mine'].includes(patch.scope)"));
   assert.doesNotMatch(searchAdapter, /receipt_number/);
@@ -369,4 +374,7 @@ test('FuelTrack UI and global search consume the same shared projection without 
   assert.match(dashboard, /sharedSummaryAvailable/);
   assert.match(dashboard, /row\.id\.replace\(\/-\/g, ""\)\.slice\(0, 12\)/);
   assert.match(filters, /scope:'all'/);
+  assert.match(api, /'fueltrack_v3_shared_summary_read'/);
+  assert.match(preflight, /client\.sharedSummary/);
+  assert.match(preflight, /WRONG_BOARD_SHARED_SUMMARY_DENIED/);
 });
