@@ -57,7 +57,8 @@ create function public.has_module_access(p_module_id text,p_user_id uuid)
  select p_module_id='fueltrack-plus' and p_user_id in
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid,
- 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid) $$;
+ 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid,
+ 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid) $;
 create function public.module_role_for(p_module_id text,p_user_id uuid)
  returns text language sql stable as $$
  select case when p_user_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid then 'Admin'
