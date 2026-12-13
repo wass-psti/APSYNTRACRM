@@ -53,10 +53,10 @@ import {mountAvatarImages} from './profile-avatar.js';
 import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
 import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-chatroom-01a-20261207';
-import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a';
+import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4';
-import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference} from './workspace-preference.js';
+import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference,syncWorkspacePreference} from './workspace-preference.js';
 import {WorkspaceInvitationClient,WS02D_INVITE_CLIENT_ENABLED} from './workspace-invitation-client.js';
 import {WorkspaceInvitationManagementClient} from './workspace-invitation-management.js';
 import {WorkspaceInvitationAcceptanceClient,captureInvitationLink,renderInvitationAcceptance} from './workspace-invitation-acceptance.js';
@@ -11013,6 +11013,11 @@ async function action(name,button){
          !validUuid(receipt.workspaceId))
        throw new ApiError('The verified workspace selection receipt is invalid.',409);
       const saved=writeWorkspacePreference(actor,receipt.workspaceId);
+      void syncWorkspacePreference(auth,actor,receipt.workspaceId).then(synced=>{
+       if(!synced&&auth.userId===actor&&
+          (state.workspaceTransitionTargetId===receipt.workspaceId||state.context?.workspace_id===receipt.workspaceId))
+        toast('Workspace switched. Account preference could not be synced.',true);
+      });
       if(!saved)toast('Workspace changed, but this browser could not save the preference.',true);
       clearOrderIntake();
       syncDda();

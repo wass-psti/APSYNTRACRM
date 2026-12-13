@@ -58,7 +58,7 @@ function render(){
   fuelTrack:fuel?{...(fuel.section==='analytics'?fuel:{}),selected:fuel.section}:{},timeTracker:{selected:tt,leave:!restricted,team:!restricted,gps:!restricted,employees:!restricted}});
  const lines=Object.keys(names).map(key=>{
   const name=names[key], active=key==='order-intake'?!!order:key==='time-tracker'?!!tt:key==='fund-tracker'?!!fund:key==='fueltrack'?!!fuel:!!trade;
-  const parent='<a class="nav-link '+(active?'active':'')+'" data-global-search-application="true" href="#/'+key+'"'+(active?' aria-current="page"':'')+'><span class="nav-ico">'+sidebarIcon('clock')+'</span><span class="nav-label">'+name+'</span></a>';
+  const parent='<a class="nav-link '+(active?'active':'')+'" data-global-search-application="true" title="'+name+'" aria-label="'+name+'" href="#/'+key+'"'+(active?' aria-current="page"':'')+'><span class="nav-ico">'+sidebarIcon('clock')+'</span><span class="nav-label">'+name+'</span></a>';
   return renderSidebarPilotGroup({key,label:name,parent,group:groups[key],active,escape:String,chevron:sidebarIcon('chevron')});
  });
  const sidebar=document.createElement('aside');
@@ -113,7 +113,7 @@ try{
   const msg=JSON.parse(String(event.data));const entry=pending.get(msg.id);if(!entry)return;
   pending.delete(msg.id);if(msg.error)entry.reject(Error(msg.error.message));else entry.resolve(msg.result);
  });
- await call('Runtime.enable');await call('Page.enable');
+ await call('Runtime.enable');await call('Page.enable');await call('Emulation.setFocusEmulationEnabled',{enabled:true});
  const url='http://127.0.0.1:'+server.address().port;
  for(const width of [1440,768,390,320]){
   await call('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<768});
@@ -137,20 +137,45 @@ try{
    toggle.click();
    const hides=tt.querySelector('ul').hidden, localFallback=fallback();
    toggle.click();
+   const press=(node,key)=>node.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+   toggle.focus();
+   press(toggle,'ArrowRight');
+   const entered=document.activeElement===children('time-tracker')[0];
+   press(document.activeElement,'ArrowDown');
+   const moved=document.activeElement===children('time-tracker')[1];
+   press(document.activeElement,'Escape');
+   const restored=document.activeElement===toggle && tt.dataset.sidebarAppExpanded==='false' && tt.querySelector('ul').hidden;
+   press(toggle,'ArrowRight');
+   const expanded=tt.dataset.sidebarAppExpanded==='true' && !tt.querySelector('ul').hidden;
    const search=app.querySelector('#aps-sidebar-board-search');
    search.value='my hours'; search.dispatchEvent(new Event('input'));
    const childResult=children('time-tracker').filter(node=>!node.closest('[hidden]')).map(n=>n.textContent);
    const otherHidden=order.classList.contains('aps-search-hidden');
+   search.focus();
+   press(search,'ArrowDown');
+   const firstResult=document.activeElement.textContent==='My Hours' && toggle.disabled;
    search.value=''; search.dispatchEvent(new Event('input'));
    const mover=tt.querySelector('a.nav-link');
+   shell.classList.add('sidebar-user-collapsed');
+   shell.classList.remove('sidebar-mobile-open');
+   mover.focus();
+   const tip=document.querySelector('.aps-rail-tooltip:popover-open');
+   const anchored=tip?.textContent==='TimeTracker' && tip.getBoundingClientRect().left>=mover.getBoundingClientRect().right;
+   press(mover,'Escape');
+   const dismissed=!document.querySelector('.aps-rail-tooltip') && mover.title==='TimeTracker';
+   shell.classList.remove('sidebar-user-collapsed');
+   if(innerWidth<=810)shell.classList.add('sidebar-mobile-open');
    mover.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',altKey:true,bubbles:true,cancelable:true}));
    const groupOrder=[...app.querySelectorAll('[data-sidebar-app-group]')].map(g=>g.dataset.sidebarAppGroup);
    const href=children('time-tracker').find(n=>n.textContent==='Log').getAttribute('href');
    const beforeNavigation=location.hash===initialHash;
    const overflow=document.documentElement.scrollWidth>innerWidth+1;
    children('time-tracker').find(n=>n.textContent==='Log').click();
-   return {count:selected.length,current,hides,initialFallback,localFallback,childResult,otherHidden,groupOrder,href,beforeNavigation,overflow,touchHeight,activeHeight,disclosure,openRotation};
+   return {entered,moved,restored,expanded,firstResult,anchored,dismissed,count:selected.length,current,hides,initialFallback,localFallback,childResult,otherHidden,groupOrder,href,beforeNavigation,overflow,touchHeight,activeHeight,disclosure,openRotation};
   })()`);
+  for(const key of ['entered','moved','restored','expanded','firstResult','anchored','dismissed']) {
+   assert.equal(result[key],true,key+' at '+width);
+  }
   assert.equal(result.count,1);
   assert.equal(result.current,'Clock');
   assert.equal(result.hides,true);
@@ -175,7 +200,7 @@ try{
   for(const disabled of ['Employees','Team','GPS','Leave Manager'])assert.equal(restricted.includes(disabled),false);
   await call('Page.navigate',{url:url+'/#/fund-tracker?company=WASS&status=pending&filing=FILED&search=fixture&page=2'});
   await wait(()=>evaluate("window.fixtureReady===true && document.querySelector('[data-sidebar-app-group=fund-tracker].is-current-app')"));
-  const fund=await evaluate(`(()=>{
+  const fund=await evaluate(`(async()=>{
    const app=document.getElementById('app'),shell=app.querySelector('.shell');
    if(innerWidth<=810)shell.classList.add('sidebar-mobile-open');
    const group=app.querySelector('[data-sidebar-app-group=fund-tracker].is-current-app');
@@ -187,7 +212,9 @@ try{
    const collapsed=fallback()&&menu.hidden;
    group.querySelector('button').click();
    document.documentElement.setAttribute('data-aps-monday-theme','dark');
-   const dark=getComputedStyle(menu.querySelector('[aria-current]')).color;
+   const current=menu.querySelector('[aria-current]');
+   await Promise.all(current.getAnimations().map(animation=>animation.finished));
+   const dark=getComputedStyle(current).color;
    document.documentElement.removeAttribute('data-aps-monday-theme');
    menu.querySelectorAll('a')[2].click();
    return {labels,initial,collapsed,dark};
@@ -195,7 +222,7 @@ try{
   assert.deepEqual(fund.labels,['Fund Tracker','Executive Dashboard','OPEX Analytics','User Manual']);
   assert.equal(fund.initial,width<=810);
   assert.equal(fund.collapsed,true);
-  assert.equal(fund.dark,'rgb(214, 212, 255)');
+  assert.equal(fund.dark,'rgb(212, 199, 255)');
   await wait(()=>evaluate("location.hash.includes('view=opex') && document.querySelector('.aps-sidebar [aria-current=page]')?.textContent==='OPEX Analytics'"));
   const fundQuery=new URLSearchParams((await evaluate('location.hash')).split('?')[1]);
   for(const [key,val] of [['company','WASS'],['status','pending'],['filing','FILED'],['search','fixture']])

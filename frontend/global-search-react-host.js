@@ -1,4 +1,5 @@
-const REACT_HOST_VERSION = "cp-crm-ui-redesign-01a-20261213-components01b";
+const REACT_HOST_VERSION =
+  "cp-crm-ui-redesign-01a-20261213-components01b-shell01";
 
 const loadGlobalSearchReactBundle = () =>
   import(
@@ -83,4 +84,12 @@ export async function mountGlobalSearchReactHost(container, props = {}) {
     throw new TypeError("Global Search React bundle has no mount function.");
   }
   return bundle.mountGlobalSearchReactHost(container, props);
+}
+
+export async function mountNotificationTools(container, props) {
+  const [bundle] = await Promise.all([
+    loadGlobalSearchReactBundle(),
+    loadGlobalSearchReactStylesheet(container),
+  ]);
+  return bundle.mountNotificationTools(container, props);
 }
