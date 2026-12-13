@@ -4,15 +4,16 @@ Base ffff8f8044c34d1718fd3b2cf3650ad2d3935361. Retain native field names, constr
 
 ## Inventory and boundaries
 
-Run node scripts/cp-crm-ui-components-01a-inventory.mjs > controls.csv from a Git checkout. The script lists candidate source lines and emits registry and coverage counts to stderr. The initial release scans 730 tracked source files and flags 3,200 lines in 286 files. Patterns include JSX, HTML templates, element factories, role attributes and interaction markers. Categories overlap. Generated artifacts, test fixtures, mocks and vendors are excluded. Computed tags and runtime-only controls require manual confirmation. Counts are not a census of mounted controls.
+Run node scripts/cp-crm-ui-components-01a-inventory.mjs > controls.csv from a Git checkout. The script lists candidate source lines and emits registry and coverage counts to stderr. The extended scan covers 787 tracked source files and flags 3,520 candidate lines in 310 files. It includes the Inventory package and preserved Material Sourcing reference source. The latter is not a second production application. Patterns include JSX, HTML templates, element factories, role attributes and interaction markers. Categories overlap. Generated artifacts, test fixtures, mocks and vendors are excluded. Computed tags and runtime-only controls require manual confirmation. Counts are not a census of mounted controls.
 
 | Surface | Shared implementation |
 | --- | --- |
 | CRM, boards, settings, access, dialogs, directory | Document-level form, dropdown and search adapters plus workspace tokens |
 | Toolbox Issues, Charter Navigator, APS AIMS | Board controls and native inline editor exceptions |
 | FM1, TimeTracker, Fund Tracker, TradeLink, TalkBox, Chatroom | In-document controls with source-owned editors, calendars and commands retained |
-| FuelTrans, Tool Traceability, Order Intake, Employee Evaluation, Material Sourcing | Shared field, menu, numeric, file and selection styling in the CRM document |
-| WorkTracer, IntraCom, WASS/PSTI Inventory, Project Leads | Shared layer in the host document, including dynamic routes |
+| Tool Traceability, Order Intake, Employee Evaluation, Material Sourcing | Shared field, menu, numeric, file and selection styling in the CRM document |
+| FuelTrans and WASS/PSTI Inventory | Shadow-root field rules inherit workspace tokens with standalone fallbacks, focus and error states, responsive sizing and native picker behavior |
+| WorkTracer, IntraCom, Project Leads | Shared layer in the host document, including dynamic routes |
 | FuelTrack+ | Typed inputs for request creation, approvals, filters, activity and refueling |
 | Paseo de Lomboy | Native administration plus typed fields in separate public booking and management bundles |
 | Grand Raffle | Separate participant search, filter, roster, upload and prize controls |

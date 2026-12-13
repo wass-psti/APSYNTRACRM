@@ -6,7 +6,14 @@ import { WORK_MANAGEMENT_APPLICATIONS } from "../frontend/workspace-application-
 
 const sources = execFileSync(
   "git",
-  ["ls-files", "-z", "frontend", "index.html"],
+  [
+    "ls-files",
+    "-z",
+    "frontend",
+    "packages/wass-psti-inventory",
+    "integrations/material-sourcing",
+    "index.html",
+  ],
   { encoding: "utf8" },
 )
   .split("\0")
