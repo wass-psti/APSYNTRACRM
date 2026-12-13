@@ -60,7 +60,7 @@ test('The shell pilot reuses the old signed transition and leaves in-content mob
  assert.match(app,/workspaceApplicationRouteAccess\(nextHash,state\.context\?\.workspace_id\)\.allowed/);
  assert.match(app,/selectTimeTrackerView\(sidebarView,\{hydrateCurrent:true\}\)/);
  assert.match(app,/state\.ttAttendance\?\.status==='VERIFIED_READ'/);
- assert.match(css,/@media \(min-width: 811px\)[\s\S]*?\.oi-tabs,[\s\S]*?\.tt-navigation,[\s\S]*?\.frt-ref-nav,[\s\S]*?\.ft3-app-tabs,[\s\S]*?\.tl-reference-portal-links,[\s\S]*?::part\(fueltrans-sidebar\)\s*\{/);
+ assert.match(css,/@media \(min-width: 811px\)[\s\S]*?\.oi-tabs,[\s\S]*?\.tt-navigation,[\s\S]*?\.frt-ref-nav,[\s\S]*?\.ft3-app-tabs,[\s\S]*?\.tl-reference-portal-links,[\s\S]*?::part\(fueltrans-sidebar\),[\s\S]*?\[data-ee-tabs\]\s*\{/);
  assert.match(css,/\.shell:not\(\.sidebar-user-collapsed\):has/);
 });
 
@@ -166,7 +166,7 @@ test('TradeLink sidebar href uses the real hash handler and cancel preserves the
   const tradeLinkDraftRoute=()=>true,tradeLinkDraftHasUnsavedChanges=draft=>draft.unsavedChanges;
   const confirm=()=>{asked++;return allow},unsavedTradeLinkWarning='fixture warning';
   const checkpointTradeLinkRecovery=()=>{recovery++},parseTimeTrackerSectionRoute=()=>null;
-  const parseFuelTransApplicationRoute=()=>null;
+  const parseFuelTransApplicationRoute=()=>null,parseEmployeeEvaluationView=()=>null;
   const onRoute=async()=>{opened++},notice=error=>{throw error};
   ${text.slice(start,end)}
   callback();
@@ -190,4 +190,19 @@ test('FuelTrans only mirrors allowed navigation and the verified ticket queue co
  assert.match(markup,/aria-current="page" aria-label="Ticket Queue, 120 active tickets in queue"/);
  assert.match(markup,/>99\+<\/span>/);
  assert.doesNotMatch(markup,/Users & Roles|Create Ticket|\/ticket\//);
+});
+
+
+test('Employee Evaluation shows five bookmarkable views only after management verification',async()=>{
+ const {EMPLOYEE_EVALUATION_NAV,employeeEvaluationHref,parseEmployeeEvaluationView}=await import('../employee-evaluation-route.js');
+ for(const input of [{},{employeeEvaluation:{selected:'directory',management:false}}]){
+  assert.equal(sidebarPilotGroups(input)['employee-evaluation'],undefined);
+ }
+ const group=sidebarPilotGroups({employeeEvaluation:{selected:'analytics',management:true}})['employee-evaluation'];
+ assert.deepEqual(group.items.map(({id,label})=>[id,label]),EMPLOYEE_EVALUATION_NAV.map(([id,label])=>[id,label]));
+ assert.equal(group.items[0].href,'#/employee-evaluation');
+ for(const item of group.items)assert.equal(parseEmployeeEvaluationView(item.href),item.id);
+ for(const href of ['#/employee-evaluation/fake','#/employee-evaluation/gm/id','#/other','employee-evaluation/analytics'])
+  assert.equal(parseEmployeeEvaluationView(href),null);
+ assert.equal(employeeEvaluationHref('unknown'),'#/employee-evaluation');
 });

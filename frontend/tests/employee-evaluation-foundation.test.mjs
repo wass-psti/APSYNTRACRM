@@ -278,3 +278,29 @@ test('evaluation avatars bind only the actor or verified management personnel li
  assert.equal(evaluationAvatarReferences(source,model,null,actorId).has('e2'),false);
  assert.equal(evaluationAvatarReferences(source,null,directory,actorId).size,0);
 });
+
+
+test('Employee Evaluation host selects only inside the mounted signed scope',async()=>{
+ let selections=0,latest,open;
+ const sync=createEmployeeEvaluationHostSync({load:async()=>({mountEmployeeEvaluationApplication(_holder,context){
+  open=context; return {ready:Promise.resolve(true),selectView(view,options){
+   assert.equal(options.fromRoute,true);selections++;return view==='analytics';
+  },dispose(){}};
+ }})});
+ const context={...fixture(),userId:'fixture-user',container:{isConnected:true,textContent:''},
+  onNavigation:(value,mode,scope)=>{latest={value,mode,scope};}};
+ const target={userId:context.userId,workspaceId:context.workspaceId,view:'analytics'};
+ assert.equal(sync.select(target),null);
+ assert.equal(await sync(context),true);
+ assert.equal(sync.select({...target,workspaceId:'foreign'}),null);
+ assert.equal(sync.select(target),true);
+ assert.equal(sync.select({...target,view:'gm'}),false);
+ const value={management:true,selected:'analytics'};
+ open.onNavigation(value,'push');
+ assert.deepEqual(latest,{value,mode:'push',scope:{userId:context.userId,workspaceId:context.workspaceId}});
+ context.auth.userId='changed';
+ assert.equal(sync.select(target),null);
+ open.onNavigation({management:false},'none');
+ assert.equal(latest.value,value);
+ assert.equal(selections,2);
+});
