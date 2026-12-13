@@ -83,6 +83,17 @@ export class FuelTrackV3DomainClient {
   return requireRead(await this.call('fueltrack_v3_read',
    {p_board_id:this.boardId,p_limit:limit}),this.boardId,this.workspaceId);
  }
+ async sharedSummary({limit=200}={}){
+  this.assertSigned();
+  if(!Number.isSafeInteger(limit)||limit<1||limit>200)
+   throw new TypeError('Invalid shared summary page size');
+  const result=await this.call('fueltrack_v3_shared_summary_read',
+   {p_board_id:this.boardId,p_limit:limit});
+  const {verifyFuelTrackSharedSummary}=await import('./fueltrack-v3-backend-projections.js');
+  const verified=verifyFuelTrackSharedSummary(result,this.boardId,this.workspaceId);
+  if(!verified)throw new Error('Invalid signed FuelTrack shared summary response');
+  return verified;
+ }
  async analytics({days=90}={}){
   this.assertSigned();
   if(!Number.isSafeInteger(days)||days<1||days>365)
