@@ -30,7 +30,9 @@ function dashboardHero(s,personalSummary,role,sharedAvailable){
   '<div class="ft3-dashboard-hero-top"><div>'+
    '<span class="ft3-dashboard-kicker">FUEL CONTROL / VERIFIED OPERATIONS</span>'+
    '<h2>Fuel operations at a glance</h2>'+
-   '<p>'+esc(sharedAvailable?'Shared workspace request status and authorized financial totals':\n    role==='Admin'?'Existing administrator request view; shared summary temporarily unavailable':\n    'Your request status and authorized financial totals')+'</p></div>'+
+   '<p>'+esc(sharedAvailable?'Shared workspace request status and authorized financial totals':
+    role==='Admin'?'Existing administrator request view; shared summary temporarily unavailable':
+    'Your request status and authorized financial totals')+'</p></div>'+
    '<span class="ft3-dashboard-live"><span aria-hidden="true"></span>Verified signed data</span></div>'+
   '<div class="ft3-dashboard-hero-main"><div class="ft3-dashboard-financials">'+
    '<article class="ft3-dashboard-financial-card"><span class="ft3-dashboard-financial-label">'+esc(spendLabel)+'</span>'+
@@ -75,7 +77,8 @@ function statusPanel(s,sharedAvailable,role){
    '<small class="ft3-dashboard-stage-percent">'+percent+'%</small></article>';
  }).join('');
  return '<section class="ft3-panel ft3-dashboard-pipeline"><header class="ft3-panel-head"><div>'+
-  '<h3>Request pipeline</h3><p>'+esc(sharedAvailable?'Shared workspace request status':\n   role==='Admin'?'Existing administrator request status':'Your request status')+'</p>'+
+  '<h3>Request pipeline</h3><p>'+esc(sharedAvailable?'Shared workspace request status':
+   role==='Admin'?'Existing administrator request status':'Your request status')+'</p>'+
   '</div><span class="ft3-dashboard-pipeline-total">'+num.format(total)+' classified</span></header>'+
   '<div class="ft3-dashboard-pipeline-body">'+
    '<svg class="ft3-dashboard-status-track" role="img" aria-label="Request status distribution: '+esc(accessible)+
@@ -87,7 +90,8 @@ function statusPanel(s,sharedAvailable,role){
 }
 function dashboardRecent(snapshot,sharedAvailable,role){
  return '<section class="ft3-panel ft3-dashboard-recent"><header class="ft3-panel-head"><div>'+
-  '<h3>Recent Fuel Requests</h3><p>'+esc(sharedAvailable?'Latest shared requests · up to 8 shown':\n   role==='Admin'?'Latest administrator-visible requests · up to 8 shown':'Your latest requests · up to 8 shown')+'</p></div>'+
+  '<h3>Recent Fuel Requests</h3><p>'+esc(sharedAvailable?'Latest shared requests · up to 8 shown':
+   role==='Admin'?'Latest administrator-visible requests · up to 8 shown':'Your latest requests · up to 8 shown')+'</p></div>'+
   '<a class="ft3-text-link" href="#/boards/'+esc(snapshot.boardId)+'/fueltrack/requests">View all requests</a>'+
   '</header>'+historyTable(snapshot.rows,true)+'</section>';
 }
