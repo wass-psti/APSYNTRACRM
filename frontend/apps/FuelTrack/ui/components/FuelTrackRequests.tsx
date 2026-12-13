@@ -455,14 +455,11 @@ function SignedRequestDetails({ row }: { row: FuelTrackSignedRequest }) {
         ["Is mine", row.is_mine ? "Yes" : "No"],
       ]
     : [
-        ["Request ID", reference],
         ["Requestor", row.requestor_name],
+        ["Reference", reference],
         ["Request type", type],
         ["Status", signedStateLabels[row.state] || "Unknown"],
-        ["Revision", row.revision],
-        ["Created", formatSignedDate(row.created_at)],
-        ["Updated", formatSignedDate(row.updated_at || row.created_at)],
-        ["Is mine", row.is_mine ? "Yes" : "No"],
+        ["Submitted", formatSignedDate(row.created_at)],
         ["Purpose", details.purpose],
         ...(row.kind === "vehicle"
           ? [
@@ -706,9 +703,9 @@ function SignedRequests({
               <thead>
                 <tr>
                   <th scope="col">Request</th>
-                  <th scope="col">Request type</th>
+                  <th scope="col">Type</th>
                   <th scope="col">Status</th>
-                  <th scope="col">Created</th>
+                  <th scope="col">Submitted</th>
                   <th scope="col"><span className="ft3-visually-hidden">Details</span></th>
                 </tr>
               </thead>
