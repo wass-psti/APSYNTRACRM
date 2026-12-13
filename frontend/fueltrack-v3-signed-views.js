@@ -13,13 +13,13 @@ const fmtDate=v=>Number.isFinite(Date.parse(v))?when.format(new Date(v)):'—';
 const card=(title,value,note,tone)=>'<article class="ft3-metric ft3-tone-'+tone+'"><div class="ft3-metric-label"><span>'+esc(title)+'</span></div><strong>'+esc(value)+'</strong><p>'+esc(note)+'</p></article>';
 const section=(title,note,body,extra='')=>'<section class="ft3-panel"><header class="ft3-panel-head"><div><h3>'+esc(title)+'</h3><p>'+esc(note)+'</p></div>'+extra+'</header>'+body+'</section>';
 const header=(title,subtitle)=>'<header class="ft3-dashboard-head"><div><span class="ft3-eyebrow">FUEL CONTROL / VERIFIED OPERATIONS</span><h2>'+esc(title)+'</h2><p>'+esc(subtitle)+'</p></div><div class="ft3-dashboard-actions"><button type="button" class="ft3-soft-action" data-action="refresh-board">↻ Refresh</button></div></header>';
-function dashboardHero(s,personalSummary,role){
+function dashboardHero(s,personalSummary,role,sharedAvailable){
  const total=Number(s.total||0),completed=Number(s.completed||0);
  const active=Number(s.submitted||0)+Number(s.approved||0)+Number(s.refuelingDone||0);
  const rejected=Number(s.rejected||0);
  const completion=total?Math.min(100,Math.round(completed/total*100)):0;
  const dash=(251.2*completion/100).toFixed(1);
- const finance=role==='Admin'?s:(personalSummary||{});
+ const finance=role==='Admin'?s:(personalSummary||s);
  const spendLabel=role==='Admin'?'Total spent':'My completed spend';
  const spendNote=role==='Admin'?'Completed workspace fuel transactions':'Your completed fuel transactions';
  const volumeLabel=role==='Admin'?'Fuel volume':'My completed fuel volume';
@@ -30,7 +30,7 @@ function dashboardHero(s,personalSummary,role){
   '<div class="ft3-dashboard-hero-top"><div>'+
    '<span class="ft3-dashboard-kicker">FUEL CONTROL / VERIFIED OPERATIONS</span>'+
    '<h2>Fuel operations at a glance</h2>'+
-   '<p>Shared workspace request status and authorized financial totals</p></div>'+
+   '<p>'+esc(sharedAvailable?'Shared workspace request status and authorized financial totals':\n    role==='Admin'?'Existing administrator request view; shared summary temporarily unavailable':\n    'Your request status and authorized financial totals')+'</p></div>'+
    '<span class="ft3-dashboard-live"><span aria-hidden="true"></span>Verified signed data</span></div>'+
   '<div class="ft3-dashboard-hero-main"><div class="ft3-dashboard-financials">'+
    '<article class="ft3-dashboard-financial-card"><span class="ft3-dashboard-financial-label">'+esc(spendLabel)+'</span>'+
@@ -51,7 +51,7 @@ function dashboardHero(s,personalSummary,role){
    '<div><span>Rejected</span><strong>'+num.format(rejected)+'</strong></div>'+
   '</div></section>';
 }
-function statusPanel(s){
+function statusPanel(s,sharedAvailable,role){
  const parts=order.map(key=>({
   key,label:labels[key],count:Number(s[key==='refueling_done'?'refuelingDone':key]||0)
  }));
@@ -75,7 +75,7 @@ function statusPanel(s){
    '<small class="ft3-dashboard-stage-percent">'+percent+'%</small></article>';
  }).join('');
  return '<section class="ft3-panel ft3-dashboard-pipeline"><header class="ft3-panel-head"><div>'+
-  '<h3>Request pipeline</h3><p>Every request across its current signed workflow status</p>'+
+  '<h3>Request pipeline</h3><p>'+esc(sharedAvailable?'Shared workspace request status':\n   role==='Admin'?'Existing administrator request status':'Your request status')+'</p>'+
   '</div><span class="ft3-dashboard-pipeline-total">'+num.format(total)+' classified</span></header>'+
   '<div class="ft3-dashboard-pipeline-body">'+
    '<svg class="ft3-dashboard-status-track" role="img" aria-label="Request status distribution: '+esc(accessible)+
@@ -85,9 +85,9 @@ function statusPanel(s){
    '<div class="ft3-dashboard-stage-grid" role="list">'+stages+'</div>'+
   '</div></section>';
 }
-function dashboardRecent(snapshot){
+function dashboardRecent(snapshot,sharedAvailable,role){
  return '<section class="ft3-panel ft3-dashboard-recent"><header class="ft3-panel-head"><div>'+
-  '<h3>Recent Fuel Requests</h3><p>Latest verified requests · up to 8 shown</p></div>'+
+  '<h3>Recent Fuel Requests</h3><p>'+esc(sharedAvailable?'Latest shared requests · up to 8 shown':\n   role==='Admin'?'Latest administrator-visible requests · up to 8 shown':'Your latest requests · up to 8 shown')+'</p></div>'+
   '<a class="ft3-text-link" href="#/boards/'+esc(snapshot.boardId)+'/fueltrack/requests">View all requests</a>'+
   '</header>'+historyTable(snapshot.rows,true)+'</section>';
 }
@@ -99,8 +99,11 @@ function historyTable(rows,compact=false){
 export function renderFuelTrackSignedDashboardRich(snapshot){
  if(!snapshot)return '<p class="ft3-approval-unavailable">Signed FuelTrack data unavailable.</p>';
  const s=snapshot.summary;
+ const sharedAvailable=snapshot.sharedSummaryStatus==='VERIFIED_SHARED_SUMMARY_READ';
  return '<div class="ft3-dashboard ft3-signed-rich ft3-dashboard-view">'+
-  dashboardHero(s,snapshot.personalSummary,snapshot.role)+statusPanel(s)+dashboardRecent(snapshot)+'</div>';
+  dashboardHero(s,snapshot.personalSummary,snapshot.role,sharedAvailable)+
+  statusPanel(s,sharedAvailable,snapshot.role)+
+  dashboardRecent(snapshot,sharedAvailable,snapshot.role)+'</div>';
 }
 const statuses=[['all','All'],['submitted','Pending'],['approved','Approved'],['refueling_done','Refueling Done'],['completed','Completed'],['rejected','Rejected']];
 function safeFilter(f={}){
@@ -114,9 +117,13 @@ function safeFilter(f={}){
 }
 export function modelFuelTrackSignedRequests(snapshot,filters={}){
  if(!snapshot)return null;
- const f=safeFilter(filters),needle=f.search.trim().toLocaleLowerCase();
+ const requested=safeFilter(filters);
+ const sharedAvailable=snapshot.sharedSummaryStatus==='VERIFIED_SHARED_SUMMARY_READ';
+ const f={...requested,scope:!sharedAvailable&&snapshot.role==='User'?'mine':requested.scope};
+ const needle=f.search.trim().toLocaleLowerCase();
  const sourceRows=f.scope==='mine'?
-  (Array.isArray(snapshot.myRows)?snapshot.myRows:snapshot.rows.filter(r=>r.is_mine===true)):
+  (Array.isArray(snapshot.myRows)?snapshot.myRows:
+   snapshot.role==='User'?snapshot.rows:snapshot.rows.filter(r=>r.is_mine===true)):
   snapshot.rows;
  const summary=f.scope==='mine'?(snapshot.mySummary||snapshot.summary):snapshot.summary;
  const rows=sourceRows.filter(r=>{
@@ -162,13 +169,18 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
    '<div class="ft3-request-stat-copy"><small>'+esc(label)+'</small>'+
     '<strong>'+num.format(value)+'</strong><span>'+esc(note)+'</span></div></article>'
  ).join('');
+ const sharedAvailable=snapshot.sharedSummaryStatus==='VERIFIED_SHARED_SUMMARY_READ';
  const allCount=Number(snapshot.summary?.total||0);
- const mineCount=Number(snapshot.mySummary?.total||0);
+ const mineCount=Number(snapshot.mySummary?.total??(snapshot.role==='User'?snapshot.summary?.total:
+  snapshot.rows.filter(r=>r.is_mine===true).length)||0);
+ const allDisabled=!sharedAvailable&&snapshot.role!=='Admin';
+ const mineDisabled=!sharedAvailable&&snapshot.role==='Admin'&&!snapshot.rows.some(r=>r.is_mine===true);
  const scopeMarkup=[['all','All Requests',allCount],['mine','My Requests',mineCount]].map(([key,label,count])=>
   '<button type="button" class="ft3-request-filter'+
    (m.filters.scope===key?' is-active':'')+
-   '" data-action="ft3-signed-request-scope" data-scope="'+key+
-   '" aria-pressed="'+(m.filters.scope===key?'true':'false')+'">'+
+   '" data-action="ft3-signed-request-scope" data-scope="'+key+'"'+
+   ((key==='all'&&allDisabled)||(key==='mine'&&mineDisabled)?' disabled':'')+
+   ' aria-pressed="'+(m.filters.scope===key?'true':'false')+'">'+
    '<span>'+label+'</span><strong class="ft3-request-filter-count">'+num.format(count)+'</strong></button>'
  ).join('');
  const filterMarkup=statuses.map(([key,label])=>
@@ -265,6 +277,10 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
  const scopeTitle=m.filters.scope==='mine'?'My Requests':'All Requests';
  const scopeDescription=m.filters.scope==='mine'?
   'Review the requests you submitted.':'Review shared request summaries and your authorized request details.';
+ const scopeWarning=!sharedAvailable?
+  (snapshot.role==='Admin'?'Shared summary unavailable. Showing the existing administrator read.':
+   'Shared summary unavailable. Showing only your existing personal requests.'):
+  '';
  const limitNote=m.serverHasMore?
   '<p class="ft3-analytics-footnote ft3-request-limit-note">'+
    (m.filters.scope==='mine'?'Showing your latest 200 requests. Older records require server pagination.':
@@ -286,7 +302,7 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
     '<h3>Find a request</h3><p>Filter the verified ledger without changing request records.</p>'+
    '</div><span class="ft3-request-workspace-count" aria-live="polite">'+
     num.format(m.count)+' matching in loaded records</span></div>'+
-   '<div class="ft3-request-filters ft3-request-scope" role="group" aria-label="Request ownership view">'+scopeMarkup+'</div>'+
+   '<div class="ft3-request-filters ft3-request-scope" role="group" aria-label="Request ownership view">'+scopeMarkup+'</div>'+\n   (scopeWarning?'<p class="ft3-analytics-footnote" role="status">'+esc(scopeWarning)+'</p>':'')+
    '<div class="ft3-request-filters" aria-label="Request status filters">'+filterMarkup+'</div>'+
    '<div class="ft3-requests-toolbar"><label class="ft3-request-search" for="ft3-signed-request-search">'+
     '<span aria-hidden="true">⌕</span><input id="ft3-signed-request-search" type="search" '+
