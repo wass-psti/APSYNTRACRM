@@ -55,7 +55,8 @@ try {
   }
   if(section==='requests'){
    assert.equal(await page.locator('.ft3-request-stat').count(),6);
-   assert.equal(await page.locator('.ft3-request-filter').count(),6);
+   assert.equal(await page.locator('.ft3-request-scope .ft3-request-filter').count(),2);
+   assert.equal(await page.locator('.ft3-request-filters[aria-label="Request status filters"] .ft3-request-filter').count(),6);
    assert.equal(await page.locator('.ft3-request-table tbody tr.ft3-request-row').count(),1);
    assert.equal(await page.locator('.ft3-request-view').count(),1);
    assert.match(await page.locator('.ft3-request-table').innerText(),/GAN 8289/);
