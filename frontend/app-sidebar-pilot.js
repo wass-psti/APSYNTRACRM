@@ -1,9 +1,22 @@
-/** Presentation data for the two application navigation pilots.
+/** Presentation data for the CRM application navigation pilots.
  * Callers supply existing signed view eligibility; this module grants no access.
  */
 import {orderIntakeHref,parseOrderIntakeRoute,ORDER_INTAKE_NAV} from './order-intake-route.js';
 
 import {timeTrackerNavigationSections,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
+import {FUND_TRACKER_NAV,fundTrackerApplicationHref} from './fund-tracker-application.js';
+
+function fundTrackerSidebarGroup(fundTracker){
+ const {view,companyCode,statusFilter,filingStatus,searchQuery,dateFrom,dateTo}=fundTracker;
+ return {
+  selected:view??null,
+  items:FUND_TRACKER_NAV.map(([id,label])=>({
+   id,label,
+   href:fundTrackerApplicationHref({view:id,companyCode,statusFilter,filingStatus,searchQuery,dateFrom,dateTo}),
+   disabled:fundTracker.busy===true
+  }))
+ };
+}
 
 function orderSidebarHref(id, filters){
  const href=orderIntakeHref(id,filters);
@@ -11,13 +24,14 @@ function orderSidebarHref(id, filters){
  return id==='dashboard'?href.replace('#/order-intake','#/order-intake/dashboard'):href;
 }
 
-export function sidebarPilotGroups({orderRoute,timeTracker=null}={}){
+export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null}={}){
  const order=parseOrderIntakeRoute(orderRoute);
  return {
   'order-intake':{
    selected:order?.section??null,
    items:ORDER_INTAKE_NAV.map(([id,label])=>({id,label,href:orderSidebarHref(id,order?.filters)}))
   },
+  ...(fundTracker?{'fund-tracker':fundTrackerSidebarGroup(fundTracker)}:{}),
   ...(timeTracker?{'time-tracker':{
    selected:timeTracker.selected,
    items:timeTrackerNavigationSections(timeTracker).map(([id,label])=>
@@ -42,7 +56,8 @@ export function renderSidebarPilotGroup({key,label,parent,group,active,escape,ch
    const selected=active&&item.id===group.selected;
    const focus=escape(key+':'+item.id);
    return '<li class="aps-sidebar-app-section">'+(item.disabled?
-    '<span class="aps-sidebar-app-child" aria-disabled="true">'+escape(item.label)+'</span>':
+    '<span class="aps-sidebar-app-child'+(selected?' is-current':'')+'" aria-disabled="true"'+
+     (selected?' aria-current="page"':'')+'>'+escape(item.label)+'</span>':
     '<a class="aps-sidebar-app-child'+(selected?' is-current':'')+'" href="'+escape(item.href)+
     '" data-sidebar-child data-sidebar-focus="'+focus+'"'+(selected?' aria-current="page"':'')+
     '>'+escape(item.label)+'</a>')+'</li>';

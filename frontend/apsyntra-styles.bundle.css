@@ -4356,6 +4356,7 @@ html[data-aps-monday-theme="dark"] .tt-log-map-unavailable{background:repeating-
   place-items: center;
   min-height: 42px;
   padding: 0;
+  cursor: pointer;
   border: 0;
   border-radius: 9px;
   background: transparent;
@@ -4364,16 +4365,19 @@ html[data-aps-monday-theme="dark"] .tt-log-map-unavailable{background:repeating-
 #app .aps-sidebar .aps-sidebar-app-toggle svg {
   width: 17px;
   height: 17px;
-  transform: rotate(-90deg);
+  transition: transform 150ms ease;
 }
 #app .aps-sidebar .aps-sidebar-app-toggle[aria-expanded="true"] svg {
-  transform: none;
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  #app .aps-sidebar .aps-sidebar-app-toggle svg { transition: none; }
 }
 #app .aps-sidebar .aps-sidebar-app-sections {
   display: grid;
-  gap: 2px;
-  margin: 3px 0 7px 21px;
-  padding: 2px 0 2px 10px;
+  gap: 1px;
+  margin: 3px 0 6px 23px;
+  padding: 2px 0 2px 8px;
   border-inline-start: 1px solid var(--bo-line, #dadcea);
   list-style: none;
 }
@@ -4385,7 +4389,7 @@ html[data-aps-monday-theme="dark"] .tt-log-map-unavailable{background:repeating-
 #app .aps-sidebar .aps-sidebar-app-child {
   display: flex;
   align-items: center;
-  min-height: 36px;
+  min-height: 30px;
   padding: 5px 10px;
   border-radius: 8px;
   color: var(--aps-sidebar-ink, #404763);
@@ -4399,6 +4403,13 @@ html[data-aps-monday-theme="dark"] .tt-log-map-unavailable{background:repeating-
 #app .aps-sidebar .aps-sidebar-app-toggle:hover {
   background: var(--aps-sidebar-selected, var(--bo-accent-soft, #eae7fa));
   color: var(--aps-sidebar-accent, #4934a5);
+}
+#app .aps-sidebar .aps-sidebar-app-child.is-current {
+  box-shadow: inset 2px 0 currentColor;
+  font-weight: 650;
+}
+#app .aps-sidebar .aps-sidebar-app-group.is-current-app > .aps-sidebar-app-row > .nav-link.active {
+  background: transparent;
 }
 #app .aps-sidebar .aps-sidebar-app-child[aria-disabled="true"] {
   opacity: 0.68;
@@ -4435,7 +4446,12 @@ html[data-aps-monday-theme="dark"] #app .aps-sidebar .aps-sidebar-app-group {
       .aps-sidebar:not(.aps-sidebar-searching)
         [data-sidebar-app-group="time-tracker"].is-current-app
         [aria-expanded="true"]
-    ) .main-content .tt-navigation {
+    ) .main-content .tt-navigation,
+  #app .shell:not(.sidebar-user-collapsed):has(
+      .aps-sidebar:not(.aps-sidebar-searching)
+        [data-sidebar-app-group="fund-tracker"].is-current-app
+        [aria-expanded="true"]
+    ) .main-content .frt-ref-nav {
     display: none !important;
   }
 }

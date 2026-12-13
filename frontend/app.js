@@ -1452,7 +1452,12 @@ function timeTrackerSidebarReady(){
 }
 function appSidebarPilotNavigation(){
  const shared=isSharedOjtActor()||state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN';
+ const fundTrackerActive=state.view==='board'&&state.boardId===FRT_BOARD_ID&&state.tab==='finance';
+ const fundTrackerReady=fundTrackerActive&&state.frtFinance?.status==='PASS';
  return sidebarPilotGroups({
+  fundTracker:auth.isSignedIn&&!state.workspaceTransitionPending&&state.context?.user_id===auth.userId?
+   (fundTrackerActive&&!fundTrackerReady?null:fundTrackerReady?
+    {...currentFundTrackerNavigationOptions(),busy:state.frtFinanceBusy}:{}):null,
   orderRoute:state.view==='order-intake'?orderIntakeRoute?.canonicalHash:null,
   timeTracker:timeTrackerSidebarReady()?{
    selected:state.ttView,busy:state.ttBusy||state.ttOjtBusy||state.ttOjtPending||state.ttLogAdminBusy||Boolean(state.ttLogAdminEditor),
@@ -1472,7 +1477,7 @@ function sidebar(){
   const key=application.navigationKey;
   const parent=sidebarNav(application.href,application.label,application.icon,active(key),{application:true});
   return pilot[key]&&!(key==='order-intake'&&state.view==='order-intake-unavailable')?renderSidebarPilotGroup({key,label:application.label,parent,group:pilot[key],
-   active:active(key),escape:e,chevron:sidebarIcon('chevron-down')}):parent;
+   active:active(key),escape:e,chevron:sidebarIcon('chevron')}):parent;
  }).join('');
  const applicationSection=applications.length?
   '<div class="side-section sidebar-nav-section">Application</div>'+applicationNav:'';
@@ -1784,7 +1789,7 @@ function shell(body){
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,currentProjectLeadsNavigation()?.allowed,
   state.workspaceRelationSnapshot?.relation,workspaceName(),state.context?.auxiliary_application_access,
-  ['order-intake','time-tracker'].includes(currentSidebarNavigation())?currentSidebarNavigation():null,
+  ['order-intake','time-tracker','fund-tracker'].includes(currentSidebarNavigation())?currentSidebarNavigation():null,
   state.view==='order-intake-unavailable',appSidebarPilotNavigation(),
   state.boards.filter(board=>!isStandaloneApplicationBoard(board)).map(board=>[board.id,board.name]),
   state.boards.map(board=>[board.id,board.name])]);

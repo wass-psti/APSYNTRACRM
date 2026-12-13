@@ -1,3 +1,4 @@
+import {FUND_TRACKER_NAV} from './fund-tracker-application.js';
 import {projectFundTrackerRegistry,statusTone,friendlyStatus,frtReferenceActions} from './apps/FundTracker/registry-model.js';
 import {lucideMarkup} from './lucide-icons.js';
 import {renderFRTComments,renderFRTActivityEvents} from './frt-collaboration-ui.js';
@@ -459,7 +460,7 @@ export function renderFRTFinanceReadOnly({
  statusFilter='all',view='tracker',searchQuery='',filingStatus='all',
  dateFrom='',dateTo='',page=0,onRegistryModel=null
 }={}){
- const selectedView=['tracker','executive','opex','manual'].includes(view)?view:'tracker';
+ const selectedView=FUND_TRACKER_NAV.some(([id])=>id===view)?view:'tracker';
  let html='<section class="frt-ref" aria-label="Fund Released Tracker application">'+
   '<header class="frt-ref-company"><div class="frt-ref-company-identity"><span class="frt-ref-icon" aria-hidden="true">'+frtReferenceIcon('building-2')+'</span>'+
   '<div><strong>Select Your Company</strong><small>Operating company for new requests, metrics and documents</small></div></div>';
@@ -475,8 +476,7 @@ export function renderFRTFinanceReadOnly({
    escape(result.companyCode)+'">'+frtReferenceIcon('building-2')+'Company Profile</button>';
  }
  html+='</header><nav class="frt-ref-nav" aria-label="Fund Tracker sections">'+
-  [['tracker','Fund Tracker','clipboard-list'],['executive','Executive Dashboard','layout-dashboard'],
-   ['opex','OPEX Analytics','chart-no-axes-column'],['manual','User Manual','book-open']].map(([key,label,icon])=>
+  FUND_TRACKER_NAV.map(([key,label,icon])=>
     '<button type="button" class="frt-ref-nav-button '+
     (selectedView===key?'frt-ref-nav-active':'')+'" data-action="frt-finance-view" data-view="'+key+'"'+
     (selectedView===key?' aria-current="page"':'')+'>'+frtReferenceIcon(icon)+label+'</button>').join('')+
