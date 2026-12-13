@@ -57,10 +57,14 @@ test('All Requests renders a redesigned signed ledger and every verified status 
 
 test('status filtering, searching, sorting and pagination preserve the signed read model',()=>{
  const snapshot=makeSnapshot(rows);
+ snapshot.myRows=[{...rows[0],is_mine:true}];
+ snapshot.mySummary={total:1,submitted:1,approved:0,rejected:0,refuelingDone:0,completed:0};
  const completed=modelFuelTrackSignedRequests(snapshot,{status:'completed'});
  assert.equal(completed.count,1);
  assert.equal(completed.rows[0].id,ROW_B);
- const search=modelFuelTrackSignedRequests(snapshot,{search:'equipment delivery'});
+ const sharedSearch=modelFuelTrackSignedRequests(snapshot,{search:'equipment delivery'});
+ assert.equal(sharedSearch.count,0);
+ const search=modelFuelTrackSignedRequests(snapshot,{search:'equipment delivery',scope:'mine'});
  assert.equal(search.count,1);
  assert.equal(search.rows[0].id,ROW_A);
  const oldest=modelFuelTrackSignedRequests(snapshot,{sort:'oldest'});
