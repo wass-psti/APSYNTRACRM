@@ -127,10 +127,11 @@ function render(){
  });
  const sidebar=document.createElement('aside');
  sidebar.className='sidebar aps-sidebar';
+ sidebar.dataset.adminRail='';
  sidebar.dataset.appOrderScope='fixture:work';
  sidebar.dataset.appOrderEditable='true';
  sidebar.dataset.appOrder=JSON.stringify(saved);
- sidebar.innerHTML='<div class="sidebar-brand-wrap">APSYNTRA CRM</div><div class="sidebar-nav-scroll" id="sidebar-navigation-content"><nav class="nav-list" aria-label="Primary"><div class="side-section">Application</div>'+lines.join('')+'</nav></div>';
+ sidebar.innerHTML='<div class="sidebar-brand-wrap">APSYNTRA CRM</div><div class="sidebar-nav-scroll" id="sidebar-navigation-content"><nav class="nav-list" aria-label="Primary"><div class="side-section" data-app-heading>Application</div>'+lines.join('')+'</nav></div>';
  const previous=shell.querySelector('.aps-sidebar');
  if(previous)previous.replaceWith(sidebar);else shell.prepend(sidebar);
 }
@@ -203,6 +204,11 @@ try{
    const initialHash=location.hash;
    const fallback=()=>getComputedStyle(app.querySelector('.tt-navigation')).display!=='none';
    const initialFallback=fallback(),toggle=tt.querySelector('button');
+   const fold=app.querySelector('[data-app-disclosure]');
+   fold.click();
+   const foldedFallback=fallback() && !tt.getClientRects().length;
+   fold.click();
+   const restoredGroup=tt.getClientRects().length>0 && !tt.querySelector('ul').hidden && fallback()===initialFallback;
    const touchHeight=toggle.getBoundingClientRect().height;
    const activeHeight=selected[0]?.getBoundingClientRect().height;
    const disclosure=toggle.querySelector('svg')?.dataset.lucideIcon;
@@ -244,9 +250,9 @@ try{
    const beforeNavigation=location.hash===initialHash;
    const overflow=document.documentElement.scrollWidth>innerWidth+1;
    children('time-tracker').find(n=>n.textContent==='Log').click();
-   return {entered,moved,restored,expanded,firstResult,anchored,dismissed,count:selected.length,current,hides,initialFallback,localFallback,childResult,otherHidden,groupOrder,href,beforeNavigation,overflow,touchHeight,activeHeight,disclosure,openRotation};
+   return {foldedFallback,restoredGroup,entered,moved,restored,expanded,firstResult,anchored,dismissed,count:selected.length,current,hides,initialFallback,localFallback,childResult,otherHidden,groupOrder,href,beforeNavigation,overflow,touchHeight,activeHeight,disclosure,openRotation};
   })()`);
-  for(const key of ['entered','moved','restored','expanded','firstResult','anchored','dismissed']) {
+  for(const key of ['foldedFallback','restoredGroup','entered','moved','restored','expanded','firstResult','anchored','dismissed']) {
    assert.equal(result[key],true,key+' at '+width);
   }
   assert.equal(result.count,1);
@@ -287,15 +293,16 @@ try{
    document.documentElement.setAttribute('data-aps-monday-theme','dark');
    const current=menu.querySelector('[aria-current]');
    await Promise.all(current.getAnimations().map(animation=>animation.finished));
-   const dark=getComputedStyle(current).color;
+   const dark=getComputedStyle(current).color, surface=getComputedStyle(current).backgroundColor;
    document.documentElement.removeAttribute('data-aps-monday-theme');
    menu.querySelectorAll('a')[2].click();
-   return {labels,initial,collapsed,dark};
+   return {labels,initial,collapsed,dark,surface};
   })()`);
   assert.deepEqual(fund.labels,['Fund Tracker','Executive Dashboard','OPEX Analytics','User Manual']);
   assert.equal(fund.initial,width<=810);
   assert.equal(fund.collapsed,true);
-  assert.equal(fund.dark,'rgb(212, 199, 255)');
+  assert.equal(fund.dark,'rgb(255, 255, 255)');
+  assert.equal(fund.surface,'rgb(19, 87, 206)');
   await wait(()=>evaluate("location.hash.includes('view=opex') && document.querySelector('.aps-sidebar [aria-current=page]')?.textContent==='OPEX Analytics'"));
   const fundQuery=new URLSearchParams((await evaluate('location.hash')).split('?')[1]);
   for(const [key,val] of [['company','WASS'],['status','pending'],['filing','FILED'],['search','fixture']])

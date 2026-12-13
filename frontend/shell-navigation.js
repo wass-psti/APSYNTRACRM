@@ -178,7 +178,7 @@ export function mountSidebarTools(host) {
     const key = sidebar.dataset.appOrderScope;
     if (foldedScopes.has(key)) foldedScopes.delete(key);
     else foldedScopes.add(key);
-    updateDisclosure(sidebar);
+    filter(sidebar);
   }, {signal});
   host.addEventListener('keydown', navigateSections, {signal});
 
@@ -238,7 +238,10 @@ export function mountSidebarTools(host) {
     const current = currentGroupKey(sidebar);
     const key = group.dataset.sidebarAppGroup;
     if (openOverride && (openOverride.scope !== scope || openOverride.current !== current)) openOverride = null;
-    const open = term ? visible : openOverride ? openOverride.open === key : key === current;
+    // Local tabs return while the parent is folded. Keep the user's last
+    // group choice so expanding Applications restores the same destination.
+    const expanded = openOverride ? openOverride.open === key : key === current;
+    const open = term ? visible : expanded && !sidebar.hasAttribute('data-apps-folded');
     const list = group.querySelector('.aps-sidebar-app-sections');
     const toggle = group.querySelector('[data-sidebar-app-toggle]');
     if (list && list.hidden === open) list.hidden = !open;
