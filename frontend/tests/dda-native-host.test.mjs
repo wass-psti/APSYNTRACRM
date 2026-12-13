@@ -79,3 +79,22 @@ test('DDA CRM shell wires native host after existing workspace route guard and d
  assert.ok(login.indexOf('syncDda();')>=0&&login.indexOf('syncDda();')<login.indexOf('root.innerHTML=renderAuthMarkup'));
  assert.match(app,/if\(!DDA_RELEASE_ENABLED\)shell/);
 });
+
+test('WorkTracer route preserves the signed native mount and a pending load takes the current view',async()=>{
+ const f=fixture(),wait=deferred(),views=[];
+ const sync=createDdaHostSync({load:()=>wait.promise});
+ const ready=sync({...f.context,view:'activities'});
+ assert.equal(sync.select({workspaceId:'foreign',userId:'user',view:'insights'}),null);
+ assert.equal(sync.select({workspaceId:'workspace',userId:'user',view:'insights'}),true);
+ wait.resolve({mountActivityRuntime(_host,options){
+  views.push(options.initialView);
+  return {ready:Promise.resolve(),dispose(){},setView(next){
+   if(next==='organization')return false;
+   views.push(next);return true;
+  }};
+ }});
+ assert.equal(await ready,true);
+ assert.equal(sync.select({workspaceId:'workspace',userId:'user',view:'organization'}),false);
+ assert.equal(sync.select({workspaceId:'workspace',userId:'user',view:'activities'}),true);
+ assert.deepEqual(views,['insights','activities']);
+});

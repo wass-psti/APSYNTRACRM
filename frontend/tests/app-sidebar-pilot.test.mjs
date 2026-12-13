@@ -244,3 +244,21 @@ test('Material Sourcing view controller preserves permission and in-flight actio
  assert.deepEqual(run(true,false,true,'add'),{accepted:true,adding:true,renders:1,focused:1});
  assert.deepEqual(run(false,false,true,'list'),{accepted:true,adding:false,renders:0,focused:0});
 });
+
+test('WorkTracer lists only the three existing top-level views and each route stays workspace-scoped',async()=>{
+ const {parseWorkTracerView,workTracerHref}=await import('../worktracer-route.js');
+ const {workspaceApplicationRouteAccess}=await import('../workspace-application-routing.js');
+ const {WORK_MANAGEMENT_WORKSPACE_ID}=await import('../workspace-identity.js');
+ const key='daily-department-activity';
+ assert.equal(sidebarPilotGroups()[key],undefined);
+ const group=sidebarPilotGroups({workTracer:{selected:'insights'}})[key];
+ assert.deepEqual(group.items.map(item=>item.label),['Tasks','Team Insights','Employee Setup']);
+ for(const item of group.items){
+  assert.equal(parseWorkTracerView(item.href),item.id);
+  assert.equal(workspaceApplicationRouteAccess(item.href,WORK_MANAGEMENT_WORKSPACE_ID).allowed,true);
+  assert.equal(workspaceApplicationRouteAccess(item.href,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa').allowed,false);
+ }
+ assert.equal(workTracerHref('activities'),'#/daily-department-activity');
+ assert.equal(parseWorkTracerView('#/daily-department-activity/personnel'),null);
+ assert.equal(parseWorkTracerView('#/daily-department-activity/insights/record'),null);
+});

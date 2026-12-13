@@ -32,11 +32,14 @@ import {syncFuelTrans as syncNativeFuelTrans} from '/frontend/fueltrans-native.j
 import {mountEmployeeEvaluation} from '/frontend/apps/EmployeeEvaluation/pages/dashboard.js';
 import {employeeEvaluationHref,parseEmployeeEvaluationView} from '/frontend/employee-evaluation-route.js';
 import {materialSourcingView} from '/frontend/material-sourcing-route.js';
+import {parseWorkTracerView,workTracerHref} from '/frontend/worktracer-route.js';
+import {createDdaHostSync} from '/frontend/dda-native-host.js';
+import {mountDailyDepartmentActivity} from '/frontend/apps/DailyDepartmentActivity/activity-screen.js';
 import {renderNativeMaterialSourcing} from '/frontend/apps/MaterialSourcing/native-screen.js';
 import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,MATERIAL_SOURCING_EXISTING} from '/frontend/material-sourcing-schema-plan.js';
 const app=document.getElementById('app');
 const shell=app.querySelector('.shell');
-const names={'order-intake':'Order Intake','time-tracker':'TimeTracker','fund-tracker':'Fund Tracker','fueltrack':'FuelTrack+','tradelink':'TradeLink','fueltrans':'FuelTrans Support Portal','employee-evaluation':'Employee Evaluation','material-sourcing':'Material Sourcing'};
+const names={'order-intake':'Order Intake','time-tracker':'TimeTracker','fund-tracker':'Fund Tracker','fueltrack':'FuelTrack+','tradelink':'TradeLink','fueltrans':'FuelTrans Support Portal','employee-evaluation':'Employee Evaluation','material-sourcing':'Material Sourcing','daily-department-activity':'WorkTracer Portal'};
 let saved=[];
 let fuelTrans=null,employeeEvaluation=null,evalController=null;
 const portalFixture=new URLSearchParams(location.search).has('portal');
@@ -60,6 +63,30 @@ if(portalFixture){
    board:async()=>({board:{workspace_id:portalWorkspace,name:'FuelTrans Standalone'}}),rpc:async()=>true},
   onNavigation:next=>{if(JSON.stringify(next)!==JSON.stringify(fuelTrans)){fuelTrans=next;render();}}
  });
+}
+const tracerFixture=new URLSearchParams(location.search).has('worktracer');
+let tracerView=tracerFixture?parseWorkTracerView(location.hash):null;
+let tracerScope=null,tracerSync=null;
+if(tracerFixture){
+ const container=document.createElement('div');container.id='dda-native-host';
+ shell.querySelector('.main-content').append(container);
+ tracerScope={userId:portalUser,workspaceId:portalWorkspace};
+ const directory={departments:[{id:'d',name:'Engineering'}],people:[{id:'p',name:'Fixture Employee',departmentId:'d'}]};
+ const snapshot={workspaceId:portalWorkspace,revision:1,directory,categories:[],records:[]};
+ const controller={load:async()=>snapshot,getRecords:()=>[],storeDraft(){},recoverDraft:()=>null,dispose(){}};
+ window.tracerMounts=0;
+ tracerSync=createDdaHostSync({load:async()=>({
+  mountActivityRuntime(node,options){
+   window.tracerMounts++;
+   return mountDailyDepartmentActivity(node,controller,options);
+  }
+ })});
+ void tracerSync({...tracerScope,container,view:tracerView,
+  auth:{userId:portalUser,isSignedIn:true},api:{},onViewChange(next){
+   tracerView=next;
+   history.pushState(null,'',workTracerHref(next));
+   render();
+  }});
 }
 const materialFixture=new URLSearchParams(location.search).get('material');
 const materialWorkspace='00000000-0000-4000-8000-000000000001';
@@ -118,10 +145,11 @@ function render(){
  }));
  const groups=sidebarPilotGroups({orderRoute:order,fundTracker:fund||{},
   tradeLink:trade?{selected:trade.section,canCreate:!restricted}:{},fuelTrans,employeeEvaluation,
+  workTracer:tracerFixture?{selected:tracerView}:null,
   materialSourcing:material?{selected:material,canOpenAdd:materialFixture==='ready',currentHash:location.hash}:null,
   fuelTrack:fuel?{...(fuel.section==='analytics'?fuel:{}),selected:fuel.section}:{},timeTracker:{selected:tt,leave:!restricted,team:!restricted,gps:!restricted,employees:!restricted}});
  const lines=Object.keys(names).map(key=>{
-  const name=names[key], active=key==='order-intake'?!!order:key==='time-tracker'?!!tt:key==='fund-tracker'?!!fund:key==='fueltrack'?!!fuel:key==='tradelink'?!!trade:key==='fueltrans'?portalFixture:key==='employee-evaluation'?!!evaluationFixture:!!materialFixture;
+  const name=names[key], active=key==='order-intake'?!!order:key==='time-tracker'?!!tt:key==='fund-tracker'?!!fund:key==='fueltrack'?!!fuel:key==='tradelink'?!!trade:key==='fueltrans'?portalFixture:key==='employee-evaluation'?!!evaluationFixture:key==='material-sourcing'?!!materialFixture:tracerFixture;
   const parent='<a class="nav-link '+(active?'active':'')+'" data-global-search-application="true" title="'+name+'" aria-label="'+name+'" href="#/'+key+'"'+(active?' aria-current="page"':'')+'><span class="nav-ico">'+sidebarIcon('clock')+'</span><span class="nav-label">'+name+'</span></a>';
   return groups[key]?renderSidebarPilotGroup({key,label:name,parent,group:groups[key],active,escape:String,chevron:sidebarIcon('chevron')}):parent;
  });
@@ -140,6 +168,10 @@ window.addEventListener('hashchange',()=>{
  if(portalFixture){
   const route=parseFuelTransApplicationRoute(location.hash.slice(2).split('/'))?.route;
   if(route)syncNativeFuelTrans.navigate({...portalScope,route});
+ }else if(tracerSync){
+  const next=parseWorkTracerView(location.hash)||'activities';
+  if(tracerSync.select({...tracerScope,view:next})===false)history.replaceState(null,'',workTracerHref(tracerView));
+  else{tracerView=next;render();}
  }else if(evalController){
   const view=parseEmployeeEvaluationView(location.hash);
   if(view&&evalController.selectView(view,{fromRoute:true})===false)
@@ -457,6 +489,46 @@ try{
   await wait(()=>evaluate("location.hash==='#/material-sourcing/add?q=fixture' && document.querySelector('.ms-native-sourcing--add')"));
   await evaluate("history.back()");
   await wait(()=>evaluate("location.hash==='#/material-sourcing?q=fixture' && !document.querySelector('.ms-native-sourcing--add')"));
+  await call('Page.navigate',{url:url+'/?worktracer=1#/daily-department-activity/insights'});
+  await wait(()=>evaluate("document.querySelector('.dda-app')?.dataset.view==='insights' && document.querySelector('[data-sidebar-app-group=daily-department-activity] [aria-current]')?.textContent==='Team Insights'"));
+  const tracer=await evaluate(`(()=>{
+   const shell=document.querySelector('.shell');
+   if(innerWidth<=810)shell.classList.add('sidebar-mobile-open');
+   const group=shell.querySelector('[data-sidebar-app-group=daily-department-activity]');
+   const native=shell.querySelector('.dda-view-nav');
+   const fallback=()=>getComputedStyle(native).display!=='none';
+   const initial=fallback();
+   group.querySelector('button').click();
+   const collapsed=fallback();
+   group.querySelector('button').click();
+   document.querySelector('[data-app-disclosure]').click();
+   const folded=fallback();
+   document.querySelector('[data-app-disclosure]').click();
+   const labels=[...group.querySelectorAll('[data-sidebar-child]')].map(a=>a.textContent);
+   group.querySelector('a[href="#/daily-department-activity"]').click();
+   return {labels,initial,collapsed,folded};
+  })()`);
+  assert.deepEqual(tracer.labels,['Tasks','Team Insights','Employee Setup']);
+  assert.equal(tracer.initial,width<=810);
+  assert.equal(tracer.collapsed,true);
+  assert.equal(tracer.folded,true);
+  await wait(()=>evaluate("location.hash==='#/daily-department-activity' && document.querySelector('.dda-app').dataset.view==='activities'"));
+  await evaluate("history.back()");
+  await wait(()=>evaluate("location.hash==='#/daily-department-activity/insights' && document.querySelector('.dda-app').dataset.view==='insights'"));
+  await evaluate("history.forward()");
+  await wait(()=>evaluate("location.hash==='#/daily-department-activity' && document.querySelector('.dda-app').dataset.view==='activities'"));
+  await evaluate(`(()=>{
+   document.querySelector('[data-dda-form=new] button').click();
+   const input=document.querySelector('dialog[data-dda-modal] [name=title]');
+   input.value='Keep this draft';input.dispatchEvent(new Event('input',{bubbles:true}));
+   location.hash='#/daily-department-activity/employee-setup';
+  })()`);
+  await wait(()=>evaluate("location.hash==='#/daily-department-activity' && document.querySelector('dialog[data-dda-modal] [name=title]')?.value==='Keep this draft'"));
+  await evaluate("document.querySelector('[data-dda-action=close-editor]').click()");
+  await evaluate(`document.querySelector('[data-sidebar-app-group=daily-department-activity] a[href="#/daily-department-activity/employee-setup"]').click()`);
+  await wait(()=>evaluate("document.querySelector('.dda-app').dataset.view==='organization'&&document.querySelector('[data-sidebar-app-group=daily-department-activity] [aria-current]')?.textContent==='Employee Setup'"));
+  assert.equal(await evaluate("window.tracerMounts"),1);
+  assert.equal(await evaluate("document.querySelectorAll('[data-dda-action=organization-view]').length"),3);
   console.log('APP_SIDEBAR_PILOT_BROWSER_PASS '+width);
  }
 }finally{

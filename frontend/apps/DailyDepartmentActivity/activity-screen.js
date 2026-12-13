@@ -1,5 +1,6 @@
 import {statuses,supervisorFor,searchPersonnel,teamMembers,departmentScope,filterActivities,taskDeadlineState,manilaCalendarDate,explicitTaskOwnerIds,effectiveTaskOwnerIds} from './activity-model.js';
 import {matchesActivityDraft} from './activity-repository.js';
+import {WORKTRACER_VIEWS as views} from '../../worktracer-route.js';
 
 // Task Traceability (formerly Daily Department Activity). Presentation only:
 // optional task metadata is enabled only by the authoritative snapshot capability.
@@ -43,11 +44,6 @@ const glyphs = {
 };
 const glyph = name => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+glyphs[name]+'</svg>';
 const heading = (title,description) => '<div class="dda-section-heading"><h2>'+title+'</h2><p>'+description+'</p></div>';
-const views = [
-  {id:'activities',label:'Tasks',icon:'tasks'},
-  {id:'insights',label:'Team Insights',icon:'insights'},
-  {id:'organization',label:'Employee Setup',short:'Setup',icon:'settings'}
-];
 // Day work (tasks, insights) is visually separated from employee configuration.
 function navigation(view,busy,available) {
   return '<nav class="dda-view-nav" aria-label="'+APP_TITLE+' views">'+views.map(item=>
@@ -433,11 +429,15 @@ export function renderActivityScreen({snapshot,records,filters,editor,fields,bus
 }
 
 // The CRM host owns the controller and must call dispose on route exit.
-export function mountDailyDepartmentActivity(host,controller,{today=manilaDate(),confirmDelete=()=>window.confirm('Delete this task?')}={}) {
+export function mountDailyDepartmentActivity(host,controller,{
+  today=manilaDate(),confirmDelete=()=>window.confirm('Delete this task?'),
+  initialView='activities',onViewChange=()=>{}
+}={}) {
   let snapshot=null,editor=null,fields=emptyFields(),notice='',error='',busy=false,disposed=false;
   let filters={date:today,departmentId:'',personId:'',status:'',categoryId:'',query:'',ownerId:'',deadline:'',today};
   let directoryFilters={query:'',departmentId:''};
-  let view='activities',organizationView='personnel',groupBy='person',setupEditor=null;
+  let view=views.some(item=>item.id===initialView)?initialView:'activities';
+  let organizationView='personnel',groupBy='person',setupEditor=null;
   function switchOrganizationView(next) {
     if(!snapshot||!organizationTabs.some(tab=>tab.id===next))return;
     organizationView=next;
@@ -446,7 +446,9 @@ export function mountDailyDepartmentActivity(host,controller,{today=manilaDate()
   }
   // Keep the mounted forms intact when changing views, including unsaved inputs.
   function switchView(next) {
-    if(!snapshot||!views.some(item=>item.id===next))return;
+    if(disposed||!views.some(item=>item.id===next))return false;
+    if(view===next)return true;
+    if(editor||setupEditor||(busy&&snapshot))return false;
     view=next;
     const app=host.querySelector('.dda-app');
     if(app)app.dataset.view=view;
@@ -456,6 +458,10 @@ export function mountDailyDepartmentActivity(host,controller,{today=manilaDate()
     for(const button of host.querySelectorAll('[data-dda-action="view"]')){
       button.setAttribute('aria-pressed',String(button.dataset.view===view));
     }
+    return true;
+  }
+  function selectLocalView(next) {
+    if(next!==view&&switchView(next))onViewChange(view);
   }
   function paint() {
     if (disposed) return;
@@ -640,8 +646,8 @@ export function mountDailyDepartmentActivity(host,controller,{today=manilaDate()
     const action=button.dataset.ddaAction;
     const record=snapshot?.records.find(row=>row.id===button.dataset.id);
     const knownDepartment=id=>id===''||snapshot?.directory.departments.some(row=>row.id===id);
-    if(action==='view'){switchView(button.dataset.view);return;}
-    if(action==='goto-view'){switchView(button.dataset.target);return;}
+    if(action==='view'){selectLocalView(button.dataset.view);return;}
+    if(action==='goto-view'){selectLocalView(button.dataset.target);return;}
     if(action==='organization-view'||action==='org-jump'){switchOrganizationView(button.dataset.orgView);return;}
     if(action==='setup-edit'&&snapshot&&['person','department','category'].includes(button.dataset.kind)){editor=null;setupEditor={kind:button.dataset.kind,id:button.dataset.id||''};error='';paint();host.querySelector('dialog[data-dda-modal] input:not([type=hidden]):not([readonly])')?.focus();return;}
     if(action==='clear-filters'){
@@ -657,7 +663,7 @@ export function mountDailyDepartmentActivity(host,controller,{today=manilaDate()
     else if(action==='group'&&['person','status'].includes(button.dataset.group)){groupBy=button.dataset.group;paint();}
     else if(action==='new-task')openNewTask(button.dataset.person||'');
     else if(action==='team'&&snapshot?.directory.departments.some(row=>row.id===button.dataset.id)){filters={...filters,departmentId:button.dataset.id,personId:''};paint();}
-    else if(action==='open-tasks'&&snapshot?.directory.departments.some(row=>row.id===button.dataset.id)){filters={...filters,departmentId:button.dataset.id,personId:''};view='activities';paint();}
+    else if(action==='open-tasks'&&snapshot?.directory.departments.some(row=>row.id===button.dataset.id)){filters={...filters,departmentId:button.dataset.id,personId:''};selectLocalView('activities');paint();}
     else if(action==='edit'&&record)openEditor({personId:record.personId,date:record.date,activityId:record.id},{title:record.title,details:record.details,status:record.status,categoryId:record.categoryId||'',...(snapshot.taskManagementEnabled?{ownerId:record.ownerId||'',dueDate:record.dueDate||'',...(snapshot.multiTaskOwnersEnabled?{ownerIds:explicitTaskOwnerIds(record)}:{})}:{})});
     else if(action==='close-editor')closeEditor();
     else if(action==='discard'&&editor){try{controller.discardDraft(editor);editor=null;fields=emptyFields();notice='Draft discarded.';}catch{error='Draft could not be discarded.';}paint();}
@@ -668,5 +674,5 @@ export function mountDailyDepartmentActivity(host,controller,{today=manilaDate()
   host.addEventListener('submit',onSubmit);
   host.addEventListener('click',onClick);
   const ready=run(async()=>{acceptLoaded(await controller.load());});
-  return {ready,dispose(){disposed=true;clearTimeout(searchTimer);host.removeEventListener('input',onInput);host.removeEventListener('change',onChange);host.removeEventListener('submit',onSubmit);host.removeEventListener('click',onClick);controller.dispose();host.replaceChildren();}};
+  return {ready,setView:switchView,currentView:()=>view,dispose(){disposed=true;clearTimeout(searchTimer);host.removeEventListener('input',onInput);host.removeEventListener('change',onChange);host.removeEventListener('submit',onSubmit);host.removeEventListener('click',onClick);controller.dispose();host.replaceChildren();}};
 }
