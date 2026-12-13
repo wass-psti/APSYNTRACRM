@@ -1413,6 +1413,12 @@ function renderPaseoNative(){
      <button class="pdl-crm-button pdl-crm-button-secondary" type="button" data-action="pdl-refresh">Refresh booking records</button>
     </div>
    </section>`}
+   <section class="pdl-crm-action">
+    <div class="pdl-crm-action-copy"><p class="pdl-crm-eyebrow">CHRISTMAS PARTY</p>
+     <h2>Grand Raffle</h2>
+     <p>Duyan-duyan · Run the draw and open the projector on this laptop.</p></div>
+    <a class="pdl-crm-button pdl-crm-button-primary" href="./frontend/apps/GrandRaffle/build/" target="_blank" rel="noopener">Open Grand Raffle</a>
+   </section>
   </div>
   ${summary}
  </section>`;

@@ -42,6 +42,7 @@ const rootFiles = new Set(['index.html', '404.html']);
 const extensions = /\.(js|mjs|css|html|webp|png|jpe?g|svg|woff2?|ttf|ico|json|txt)$/i;
 
 function isRuntime(path) {
+  if (path.startsWith('frontend/apps/GrandRaffle/')) return path.startsWith('frontend/apps/GrandRaffle/build/') && extensions.test(path);
   if (rootFiles.has(path)) return true;
   if (!/^(frontend|paseo)\//.test(path)) return false;
   if (/(^|\/)(tests|fixtures)(\/|$)/.test(path)) return false;
