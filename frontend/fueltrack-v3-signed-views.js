@@ -280,7 +280,9 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
   emptyMarkup;
  const scopeTitle=m.filters.scope==='mine'?'My Requests':'All Requests';
  const scopeDescription=m.filters.scope==='mine'?
-  'Review the requests you submitted.':'Review shared request summaries and your authorized request details.';
+  'Review the requests you submitted.':sharedAvailable?
+  'Review shared request summaries and your authorized request details.':
+  'Review the existing administrator request view; shared summary is temporarily unavailable.';
  const scopeWarning=!sharedAvailable?
   (snapshot.role==='Admin'?'Shared summary unavailable. Showing the existing administrator read.':
    'Shared summary unavailable. Showing only your existing personal requests.'):
