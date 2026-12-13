@@ -519,6 +519,7 @@ function SignedRequests({
   onFilterChange?: (patch: FuelTrackRequestFilterPatch) => void;
 }) {
   const summary = model.summary;
+  const sharedSummaryAvailable = snapshot.sharedSummaryStatus === "VERIFIED_SHARED_SUMMARY_READ";
   const counts: Record<string, number> = {
     all: Number(summary.total || 0),
     submitted: Number(summary.submitted || 0),
@@ -551,7 +552,6 @@ function SignedRequests({
     { label: "Rejected", key: "rejected", note: "Declined requests", tone: "rejected", icon: "x" },
   ] as const;
 
-  const sharedSummaryAvailable = snapshot.sharedSummaryStatus === "VERIFIED_SHARED_SUMMARY_READ";
   const mineCount = Number(snapshot.mySummary?.total ?? (
     snapshot.role === "User"
       ? snapshot.summary.total
