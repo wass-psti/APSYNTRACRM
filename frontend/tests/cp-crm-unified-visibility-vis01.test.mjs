@@ -266,6 +266,8 @@ test('admin detail projections never promote a summary-only row into approval or
   const adminPersonal = personalSnapshot('Admin');
   adminPersonal.rows[0].requestor_name = 'Admin Member';
   adminPersonal.rows[0].id = OTHER_ADMIN_ROW_ID;
+  adminPersonal.rows[0].created_at = '2026-12-12T10:00:00.000Z';
+  adminPersonal.rows[0].updated_at = '2026-12-12T10:00:00.000Z';
   adminPersonal.rows[0].details.plate = 'ADMIN-PLATE';
   adminPersonal.summary = {
     ...adminPersonal.summary,
