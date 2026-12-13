@@ -9,9 +9,13 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {renderAuthMarkup} from '../frontend/auth/markup.js';
 const root=process.cwd();
 const markup=renderAuthMarkup({emailValue:'person@example.com',message:'Sign-in unsuccessful'});
-const html='<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><div id="app">'+markup+'</div></body></html>';
+const html='<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><div id="app">'+markup+'</div><script type="module">import {startDarkAdapter} from "/frontend/dark-adapter.js";startDarkAdapter(document);window.adapterReady=true;</script></body></html>';
 const server=createServer((req,res)=>{
  if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end(html);return;}
+ if(req.url==='/frontend/dark-adapter.js'){
+  res.setHeader('Content-Type','text/javascript');
+  res.end(readFileSync(root+req.url));return;
+ }
  if(req.url==='/frontend/apsyntra-styles.bundle.css'){
   res.setHeader('Content-Type','text/css');
   res.end(readFileSync(root+'/frontend/apsyntra-styles.bundle.css'));return;
@@ -71,6 +75,15 @@ try{
   assert.notEqual(result.emailFocus,'none');
   assert.ok(result.links.every(link=>link.height>=34));
   assert.equal(result.submitVisible,true);
+  await wait(()=>evaluate("window.adapterReady===true"));
+  await evaluate("document.documentElement.dataset.apsMondayTheme='dark'");
+  // Allow the adapter to finish classifying the form after the theme change.
+  await delay(350);
+  const colors=await evaluate(`(()=>{
+   const button=document.querySelector('#login-submit');
+   return [getComputedStyle(button).backgroundColor,getComputedStyle(button.querySelector('span')).color];
+  })()`);
+  assert.deepEqual(colors,['rgb(76, 214, 250)','rgb(2, 21, 62)'],'dark sign-in contrast at '+width);
   console.log('LOGIN_BROWSER_PASS '+JSON.stringify(result));
  }
 }finally{
