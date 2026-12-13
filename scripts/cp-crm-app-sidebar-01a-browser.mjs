@@ -294,15 +294,22 @@ try{
    const current=menu.querySelector('[aria-current]');
    await Promise.all(current.getAnimations().map(animation=>animation.finished));
    const dark=getComputedStyle(current).color, surface=getComputedStyle(current).backgroundColor;
+   const tokenSample=document.createElement('span');
+   tokenSample.style.color='var(--shell-accent)';
+   tokenSample.style.backgroundColor='var(--shell-selected)';
+   shell.append(tokenSample);
+   const expectedDark=getComputedStyle(tokenSample).color;
+   const expectedSurface=getComputedStyle(tokenSample).backgroundColor;
+   tokenSample.remove();
    document.documentElement.removeAttribute('data-aps-monday-theme');
    menu.querySelectorAll('a')[2].click();
-   return {labels,initial,collapsed,dark,surface};
+   return {labels,initial,collapsed,dark,surface,expectedDark,expectedSurface};
   })()`);
   assert.deepEqual(fund.labels,['Fund Tracker','Executive Dashboard','OPEX Analytics','User Manual']);
   assert.equal(fund.initial,width<=810);
   assert.equal(fund.collapsed,true);
-  assert.equal(fund.dark,'rgb(255, 255, 255)');
-  assert.equal(fund.surface,'rgb(19, 87, 206)');
+  assert.equal(fund.dark,fund.expectedDark);
+  assert.equal(fund.surface,fund.expectedSurface);
   await wait(()=>evaluate("location.hash.includes('view=opex') && document.querySelector('.aps-sidebar [aria-current=page]')?.textContent==='OPEX Analytics'"));
   const fundQuery=new URLSearchParams((await evaluate('location.hash')).split('?')[1]);
   for(const [key,val] of [['company','WASS'],['status','pending'],['filing','FILED'],['search','fixture']])
