@@ -464,6 +464,20 @@ function SignedRequestDetails({ row }: { row: FuelTrackSignedRequest }) {
         ["Updated", formatSignedDate(row.updated_at || row.created_at)],
         ["Is mine", row.is_mine ? "Yes" : "No"],
         ["Purpose", details.purpose],
+        ...(row.kind === "vehicle"
+          ? [
+              ["Vehicle plate", details.plate],
+              ["Vehicle owner", details.owner],
+              ["Origin", details.origin],
+              ["Destination", details.destination],
+              ["Odometer", details.odometer],
+              ["Distance", details.distance],
+            ] as Array<[string, unknown]>
+          : [
+              ["Responsible person", details.responsiblePerson],
+              ["Container count", details.containerCount],
+            ] as Array<[string, unknown]>),
+      ];
 
   const visibleFields = fields.filter(([, value]) =>
     value !== undefined && value !== null && String(value).trim() !== ""
