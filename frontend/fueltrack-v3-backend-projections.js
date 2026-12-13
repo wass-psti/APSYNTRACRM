@@ -15,12 +15,19 @@ const validRow=r=>r&&uuid.test(r.id||'')&&allowed.has(r.state)&&
 const summaryKeys=['total','submitted','approved','rejected','refuelingDone','completed'];
 const validSummary=s=>s&&typeof s==='object'&&
  summaryKeys.every(k=>validCount(s[k]));
-const validSharedSummaryCounts=s=>validSummary(s)&&
+const validSharedSummaryCounts=s=>s&&typeof s==='object'&&
+ Object.keys(s).length===summaryKeys.length&&summaryKeys.every(k=>validCount(s[k]))&&
  Number(s.total)===Number(s.submitted)+Number(s.approved)+Number(s.rejected)+
  Number(s.refuelingDone)+Number(s.completed);
 const uniqueRows=rows=>Array.isArray(rows)&&rows.length<=200&&rows.every(validRow)&&
  new Set(rows.map(r=>r.id)).size===rows.length;
 const sharedRowKeys=['created_at','id','is_mine','kind','requestor_name','revision','state','updated_at'];
+const newestFirst=rows=>rows.every((row,index)=>{
+ if(index===0)return true;
+ const previous=rows[index-1];
+ return previous.created_at>row.created_at||
+  (previous.created_at===row.created_at&&previous.id.toLowerCase()>row.id.toLowerCase());
+});
 const validSharedRow=r=>r&&typeof r==='object'&&
  Object.keys(r).sort().join('|')===sharedRowKeys.join('|')&&
  uuid.test(r.id||'')&&allowed.has(r.state)&&['vehicle','container'].includes(r.kind)&&
@@ -42,9 +49,12 @@ export function verifyFuelTrackSharedSummary(snapshot,boardId,workspaceId){
    snapshot.rows.length!==Math.min(Number(snapshot.summary.total),snapshot.limit)||
    snapshot.myRows.length!==Math.min(Number(snapshot.mySummary.total),snapshot.limit)||
    !snapshot.rows.every(validSharedRow)||!snapshot.myRows.every(r=>validSharedRow(r)&&r.is_mine)||
+   !newestFirst(snapshot.rows)||!newestFirst(snapshot.myRows)||
    typeof snapshot.hasMore!=='boolean'||typeof snapshot.hasMoreMine!=='boolean'||
    Number(snapshot.summary.total)<snapshot.rows.length||
    Number(snapshot.mySummary.total)<snapshot.myRows.length||
+   Number(snapshot.mySummary.total)>Number(snapshot.summary.total)||
+   summaryKeys.some(key=>Number(snapshot.mySummary[key])>Number(snapshot.summary[key]))||
    snapshot.hasMore!==(Number(snapshot.summary.total)>snapshot.limit)||
    snapshot.hasMoreMine!==(Number(snapshot.mySummary.total)>snapshot.limit))return null;
  const rowIds=snapshot.rows.map(r=>r.id);
@@ -78,7 +88,8 @@ export function mergeFuelTrackSharedSummary(personal,shared){
   if(full&&(full.kind!==summaryRow.kind||full.state!==summaryRow.state||
     Number(full.revision)!==Number(summaryRow.revision)||full.created_at!==summaryRow.created_at||
     (full.is_mine!==undefined&&full.is_mine!==summaryRow.is_mine)))return null;
-  if(full)return {...full,is_mine:summaryRow.is_mine,summary_only:false,
+  if(full)return {...full,requestor_name:summaryRow.requestor_name,
+   is_mine:summaryRow.is_mine,summary_only:false,
    updated_at:full.updated_at??summaryRow.updated_at};
   return {...summaryRow,details:{},summary_only:true};
  };
