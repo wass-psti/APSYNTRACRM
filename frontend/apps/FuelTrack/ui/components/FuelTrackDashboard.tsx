@@ -54,7 +54,7 @@ function formatRequestDate(value: string): string {
 }
 
 function signedReference(row: FuelTrackSignedSnapshot["rows"][number]): string {
-  return "FT-" + row.id.slice(0, 8).toUpperCase();
+  return "FT-" + row.id.replace(/-/g, "").slice(0, 12).toUpperCase();
 }
 
 function MetricCard({
