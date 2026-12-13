@@ -1,3 +1,4 @@
+import {timeTrackerNavigationSections} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {isTimeTrackerHomeNoteRequired} from './time-tracker-offsite-note.js';
 import {formatTimeTrackerDurationMs} from './time-tracker-duration-format.js';
 import {formatTimeTrackerDateTime} from './time-tracker-time-format.js';
@@ -29,12 +30,6 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({
 const date=v=>v&&Number.isFinite(Date.parse(v))?
  formatTimeTrackerDateTime(v):'—';
 const hrs=formatTimeTrackerDurationMs;
-const sections=[
- ['overview','Overview',true],['clock','Clock',true],['employees','Employees',true],['log','Log',true],
- ['ot','OT',true],['leave','Leave Manager',true],['reports','Reports',true],['calendar','Calendar',true],
- ['hours','My Hours',true],['team','Team',true],
- ['monitor','Monitor',true],['gps','GPS',true]
-];
 const sectionMeta=Object.freeze({
  overview:['Overview','Daily attendance activity and operational summary.'],
  clock:['Clock','Start or end your attendance session using the existing clock workflow.'],
@@ -207,13 +202,10 @@ export function ownAttendanceCsv(records){
 function navigation(view,busy,bootstrapEligible=false,gpsEligible=false,employeesEligible=false,leaveEligible=false){
  return '<nav class="tt-navigation fm1-tabs" aria-label="TimeTracker sections">'+
   '<div class="tt-navigation-scroll" role="tablist" aria-label="TimeTracker views">'+
-  sections.filter(([key])=>(key!=='team'||bootstrapEligible===true)&&
-   (key!=='gps'||gpsEligible===true)&&
-   (key!=='employees'||employeesEligible===true)&&(key!=='leave'||leaveEligible===true)).map(([key,label,enabled])=>
+  timeTrackerNavigationSections({team:bootstrapEligible,gps:gpsEligible,employees:employeesEligible,leave:leaveEligible}).map(([key,label])=>
    '<button type="button" role="tab" class="tt-nav-tab fm1-tab'+(view===key?' is-current is-active':'')+
    '" aria-selected="'+(view===key)+'" data-action="tt-tab" data-target="'+key+'"'+
-   (!enabled||busy?' disabled aria-disabled="true"':'')+
-   (!enabled?' title="Awaiting native operational integration"':'')+
+   (busy?' disabled aria-disabled="true"':'')+
    '>'+esc(label)+'</button>'
   ).join('')+'</div></nav>';
 }

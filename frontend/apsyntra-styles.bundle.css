@@ -4337,6 +4337,114 @@ html[data-aps-monday-theme="dark"] .tt-log-map-unavailable{background:repeating-
  #app .aps-sidebar .sidebar-layout-toggle .sidebar-svg-icon{transition:none}
 }
 
+/* Application section disclosure: native page links, not an ARIA tablist. */
+#app .aps-sidebar .aps-sidebar-app-row {
+  display: flex;
+  align-items: stretch;
+  border-radius: 10px;
+}
+#app .aps-sidebar .aps-sidebar-app-row > .nav-link {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#app .aps-sidebar .aps-sidebar-app-group.is-current-app > .aps-sidebar-app-row {
+  background: var(--aps-sidebar-selected, var(--bo-accent-soft, #eae7fa));
+}
+#app .aps-sidebar .aps-sidebar-app-toggle {
+  display: grid;
+  flex: 0 0 42px;
+  place-items: center;
+  min-height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--aps-sidebar-muted, #545a76);
+}
+#app .aps-sidebar .aps-sidebar-app-toggle svg {
+  width: 17px;
+  height: 17px;
+  transform: rotate(-90deg);
+}
+#app .aps-sidebar .aps-sidebar-app-toggle[aria-expanded="true"] svg {
+  transform: none;
+}
+#app .aps-sidebar .aps-sidebar-app-sections {
+  display: grid;
+  gap: 2px;
+  margin: 3px 0 7px 21px;
+  padding: 2px 0 2px 10px;
+  border-inline-start: 1px solid var(--bo-line, #dadcea);
+  list-style: none;
+}
+#app .aps-sidebar .aps-sidebar-app-sections[hidden],
+#app .aps-sidebar .aps-sidebar-app-section[hidden],
+#app .aps-sidebar .aps-sidebar-app-group.aps-search-hidden {
+  display: none !important;
+}
+#app .aps-sidebar .aps-sidebar-app-child {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  color: var(--aps-sidebar-ink, #404763);
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.3;
+  text-decoration: none;
+}
+#app .aps-sidebar .aps-sidebar-app-child.is-current,
+#app .aps-sidebar .aps-sidebar-app-child:hover,
+#app .aps-sidebar .aps-sidebar-app-toggle:hover {
+  background: var(--aps-sidebar-selected, var(--bo-accent-soft, #eae7fa));
+  color: var(--aps-sidebar-accent, #4934a5);
+}
+#app .aps-sidebar .aps-sidebar-app-child[aria-disabled="true"] {
+  opacity: 0.68;
+}
+#app .aps-sidebar :is(.aps-sidebar-app-toggle, .aps-sidebar-app-child):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .aps-sidebar-app-group {
+  --aps-sidebar-muted: #b9c3df;
+  --aps-sidebar-ink: #d4dcf0;
+  --aps-sidebar-selected: #303b60;
+  --aps-sidebar-accent: #d6d4ff;
+}
+@media (min-width: 811px) {
+  #app .shell.sidebar-user-collapsed .aps-sidebar :is(.aps-sidebar-app-toggle, .aps-sidebar-app-sections) {
+    display: none;
+  }
+}
+@media (max-width: 810px) {
+  #app .aps-sidebar :is(.aps-sidebar-app-toggle, .aps-sidebar-app-child) {
+    min-height: 44px;
+  }
+}
+
+/* The content navigation remains a fallback whenever the desktop group is not visible. */
+@media (min-width: 811px) {
+  #app .shell:not(.sidebar-user-collapsed):has(
+      .aps-sidebar:not(.aps-sidebar-searching)
+        [data-sidebar-app-group="order-intake"].is-current-app
+        [aria-expanded="true"]
+    ) .main-content .oi-tabs,
+  #app .shell:not(.sidebar-user-collapsed):has(
+      .aps-sidebar:not(.aps-sidebar-searching)
+        [data-sidebar-app-group="time-tracker"].is-current-app
+        [aria-expanded="true"]
+    ) .main-content .tt-navigation {
+    display: none !important;
+  }
+}
+@media (max-width: 810px) {
+  #app .shell:not(.sidebar-mobile-open) .aps-sidebar :is(.aps-sidebar-app-toggle, .aps-sidebar-app-sections) {
+    display: none;
+  }
+}
+
 /* frontend/workspace-ui.css */
 /* APSYNTRA workspace controls. Signed backend authorization, not styling,
    determines workspace visibility and lifecycle operation availability. */

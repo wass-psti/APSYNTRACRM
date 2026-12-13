@@ -2,7 +2,7 @@ import {oiIcon} from './order-intake-icons.js';
 import {orderPageSize} from './order-intake-search.js';
 import {projectOrderIntakeRegistry} from './apps/OrderIntake/registry-model.js';
 import {bulkToolbar,bulkResults} from './order-intake-bulk-ui.js';
-import { orderIntakeHref } from './order-intake-route.js';
+import { orderIntakeHref,ORDER_INTAKE_NAV } from './order-intake-route.js';
 import { ORDER_INTAKE_STATUSES } from './order-intake-native.js';
 import { renderSalesDashboard } from './order-intake-dashboard.js';
 import { lifecycleActions,lifecycleControls,renderOrderActivity } from './order-intake-lifecycle.js';
@@ -195,7 +195,7 @@ function detail(record,route){
   (Number.isSafeInteger(row.revision)?'<section class="oi-drawer-section"><header><h3>'+oiIcon('bell')+'Notifications</h3></header><button type="button" class="secondary" data-oi-action="recipient" data-oi-id="'+esc(row.id)+'">'+oiIcon('users')+'Notification recipient</button></section>':'')+
   renderOrderActivity(record.activity)+'</aside>';
 }
-const navItems=[['dashboard','Dashboard','layout-dashboard'],['workflow','Workflow','columns-3'],['search','Search','search'],['all-orders','All Orders','clipboard-list'],['archived','Archived','archive']];
+const navItems=ORDER_INTAKE_NAV;
 export function renderOrderIntake({route,snapshot,record=null,tableState=null,onRegistryModel=null}){
  const model=projectOrderIntakeRegistry({route,snapshot,tableState});
  const {rows,filtered,partial,isTable,page,ready,selected,visibleRows,dashboard}=model;

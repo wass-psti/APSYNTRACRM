@@ -20,11 +20,18 @@ export function updateExistingApplicationShell({
 
  if (renderedSidebarSignature !== sidebarSignature) {
   const scroll = scrollTop;
+  const focused = existing.ownerDocument.activeElement;
+  const focusKey = focused?.closest('.aps-sidebar') === oldSidebar ? focused.dataset.sidebarFocus : null;
   const template = existing.ownerDocument.createElement('template');
   template.innerHTML = renderSidebar();
   oldSidebar?.replaceWith(template.content.firstElementChild);
   const navScroll = existing.querySelector('.sidebar-nav-scroll');
   if (navScroll) navScroll.scrollTop = scroll;
+  if (focusKey) {
+   const replacement = [...existing.querySelectorAll('.aps-sidebar [data-sidebar-focus]')]
+    .find(node=>node.dataset.sidebarFocus===focusKey&&!node.closest('[hidden]'));
+   replacement?.focus({preventScroll:true});
+  }
  } else {
   const activeHref = selectedNavigation.startsWith('recent:')
    ? '#/boards/' + selectedNavigation.slice(7)
@@ -33,7 +40,7 @@ export function updateExistingApplicationShell({
    const path = link.getAttribute('href') || '';
    const active = !!activeHref && path === activeHref;
    link.classList.toggle('active', active);
-   if (active) link.setAttribute('aria-current', 'page');
+   if (active && !link.closest('.aps-sidebar-app-group')?.querySelector('[data-sidebar-child][aria-current="page"]')) link.setAttribute('aria-current', 'page');
    else link.removeAttribute('aria-current');
   }
   if (oldNavScroll) oldNavScroll.scrollTop = scrollTop;

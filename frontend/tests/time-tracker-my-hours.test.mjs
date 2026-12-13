@@ -111,7 +111,7 @@ test('My Hours state/actions are wired and old write gates preserved',()=>{
  const ui=readFileSync('frontend/time-tracker-ui.js','utf8');
  const css=readFileSync('frontend/styles.css','utf8');
  assert.match(ui,/records:result\.records,access:result\.access/);
- assert.match(ui,/\['hours','My Hours',true\]/);
+ assert.match(readFileSync('frontend/apps/TimeTracker/time-tracker-section-navigation.js','utf8'),/\['hours','My Hours'\]/);
  for(const label of ['tt-hours-week-prev','tt-hours-week-next',
   'tt-hours-week-current','tt-hours-month-prev','tt-hours-month-next',
   'tt-hours-month-current','tt-hours-day'])assert.ok(app.includes(label),label);

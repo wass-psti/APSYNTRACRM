@@ -6,7 +6,7 @@ const app=readFileSync('frontend/app.js','utf8');
 const styles=readFileSync('frontend/apps/TimeTracker/time-tracker-refined.css','utf8');
 
 test('Employees entry keeps signed role guard and uses a targeted directory refresh on warm entry',()=>{
- const entry=app.slice(app.indexOf("case 'tt-tab':"),app.indexOf("case 'tt-map-fullscreen':"));
+ const entry=app.slice(app.indexOf("async function selectTimeTrackerView("),app.indexOf("async function onRoute()"));
  assert.ok(entry.indexOf("if(next==='employees'&&!canViewTimeTrackerEmployees(state.ttAttendance.access))return;")<entry.indexOf('state.ttView=next;'));
  assert.match(entry,/state\.ttEmployeesTab==='directory'&&state\.ttAttendance\?\.access\?\.employees&&/);
  assert.match(entry,/timeTrackerEmployeeDirectoryRefreshReady\(\)&&!ttEmployeeDirectoryInFlight/);
