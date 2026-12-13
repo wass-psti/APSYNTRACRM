@@ -268,7 +268,13 @@ function BoardDashboard({ model }: { model: FuelTrackDashboardModel }) {
   );
 }
 
-function SignedStatusPanel({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
+function SignedStatusPanel({
+  snapshot,
+  sharedSummaryAvailable,
+}: {
+  snapshot: FuelTrackSignedSnapshot;
+  sharedSummaryAvailable: boolean;
+}) {
   const parts = signedStatuses.map((status) => ({
     ...status,
     count: Number(snapshot.summary[
@@ -283,7 +289,9 @@ function SignedStatusPanel({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) 
       <header className="ft3-panel-head">
         <div>
           <h3>Request pipeline</h3>
-          <p>Every request across its current signed workflow status</p>
+          <p>{sharedSummaryAvailable
+            ? "Shared workspace request status"
+            : snapshot.role === "Admin" ? "Existing administrator request status" : "Your request status"}</p>
         </div>
         <span className="ft3-dashboard-pipeline-total">
           {numberFormat.format(total)} classified
@@ -356,6 +364,7 @@ function SignedStatusPanel({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) 
 
 function SignedDashboard({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
   const summary = snapshot.summary;
+  const sharedSummaryAvailable = snapshot.sharedSummaryStatus === "VERIFIED_SHARED_SUMMARY_READ";
   const financialSummary = snapshot.role === "Admin" ? summary : snapshot.personalSummary || summary;
   const spendLabel = snapshot.role === "Admin" ? "Total spent" : "My completed spend";
   const spendNote = snapshot.role === "Admin"
@@ -384,7 +393,11 @@ function SignedDashboard({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
           <div>
             <span className="ft3-dashboard-kicker">FUEL CONTROL / VERIFIED OPERATIONS</span>
             <h2>Fuel operations at a glance</h2>
-            <p>Shared workspace request status and authorized financial totals</p>
+            <p>{sharedSummaryAvailable
+              ? "Shared workspace request status and authorized financial totals"
+              : snapshot.role === "Admin"
+                ? "Existing administrator request status and authorized financial totals"
+                : "Your request status and authorized financial totals"}</p>
           </div>
           <span className="ft3-dashboard-live">
             <span aria-hidden="true" />
@@ -444,13 +457,22 @@ function SignedDashboard({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
         </div>
       </section>
 
-      <SignedStatusPanel snapshot={snapshot} />
+      {!sharedSummaryAvailable ? (
+        <p className="ft3-analytics-footnote" role="status">
+          Shared workspace summary unavailable. The figures below reflect only the existing authorized view.
+        </p>
+      ) : null}
+      <SignedStatusPanel snapshot={snapshot} sharedSummaryAvailable={sharedSummaryAvailable} />
 
       <section className="ft3-panel ft3-dashboard-recent">
         <header className="ft3-panel-head">
           <div>
             <h3>Recent Fuel Requests</h3>
-            <p>Latest verified requests · up to 8 shown</p>
+            <p>{sharedSummaryAvailable
+              ? "Latest shared requests · up to 8 shown"
+              : snapshot.role === "Admin"
+                ? "Latest administrator-visible requests · up to 8 shown"
+                : "Your latest requests · up to 8 shown"}</p>
           </div>
           <Button asChild variant="ghost" size="sm" className="ft3-text-link tw:h-auto tw:p-0"><a href="#/fueltrack/requests">View all requests <FuelTrackIcon name="arrow-right" /></a></Button>
         </header>
