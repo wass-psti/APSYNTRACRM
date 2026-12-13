@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { sidebarPilotGroups,renderSidebarPilotGroup } from '../app-sidebar-pilot.js';
+import { ORDER_INTAKE_SECTIONS,parseOrderIntakeRoute } from '../order-intake-route.js';
+import { TIME_TRACKER_NAV,parseTimeTrackerSectionRoute,timeTrackerNavigationSections,timeTrackerSectionHref } from '../apps/TimeTracker/time-tracker-section-navigation.js';
+
+const id='00000000-0000-4000-8000-000000000001';
+test('Order Intake sidebar destinations preserve filters without inheriting a record ID',()=>{
+ const oi=sidebarPilotGroups({orderRoute:'#/order-intake/all-orders/record/'+id+'?year=2026&status=Closed'})['order-intake'];
+ assert.equal(oi.selected,'all-orders');
+ assert.deepEqual(oi.items.map(i=>i.id),ORDER_INTAKE_SECTIONS);
+ for (const item of oi.items) {
+  const route=parseOrderIntakeRoute(item.href);
+  assert.equal(route.section,item.id);
+  assert.equal(route.filters.year,'2026');
+  assert.equal(route.filters.status,'Closed');
+  assert.equal(route.recordId,null);
+ }
+ assert.equal(sidebarPilotGroups()['order-intake'].items[0].href,'#/order-intake/dashboard');
+});
+
+test('TimeTracker requires signed eligibility and does not promote hidden or busy controls',()=>{
+ assert.equal(sidebarPilotGroups()['time-tracker'],undefined);
+ const regular=sidebarPilotGroups({timeTracker:{selected:'clock',leave:true}})['time-tracker'];
+ assert.deepEqual(regular.items.map(i=>i.id),['overview','clock','log','ot','leave','reports','calendar','hours','monitor']);
+ const staff=sidebarPilotGroups({timeTracker:{selected:'log',gps:true,employees:true,leave:true,busy:true}})['time-tracker'];
+ assert.equal(staff.items.some(i=>i.id==='team'),false);
+ assert.deepEqual(staff.items.filter(i=>!i.disabled).map(i=>i.id),['log']);
+ assert.deepEqual(timeTrackerNavigationSections({team:true,gps:true,employees:true,leave:true}),TIME_TRACKER_NAV);
+ assert.deepEqual(timeTrackerNavigationSections().map(([key])=>key),['overview','clock','log','ot','reports','calendar','hours','monitor']);
+});
+
+test('TimeTracker pilot namespaces view links and leaves old record and notification paths alone',()=>{
+ for(const [id] of TIME_TRACKER_NAV)assert.equal(parseTimeTrackerSectionRoute(timeTrackerSectionHref(id)),id);
+ for(const hash of ['#/time-tracker','#/time-tracker/ot','#/time-tracker/leave',
+  '#/time-tracker/attendance/'+id,'#/time-tracker/overtime/'+id,'#/time-tracker/view/admin',
+  '#/time-tracker/view/log/extra','#/time-tracker/view/log?record='+id])assert.equal(parseTimeTrackerSectionRoute(hash),null);
+ assert.equal(timeTrackerSectionHref('admin'),'#/time-tracker');
+});
+
+test('Pilot renderer separates disclosure from navigation and marks only its active child',()=>{
+ const parent='<a class="nav-link" href="#/order-intake" aria-current="page">Order Intake</a>';
+ const group=sidebarPilotGroups({orderRoute:'#/order-intake/archived'})['order-intake'];
+ const html=renderSidebarPilotGroup({key:'order-intake',label:'Order Intake',parent,group,active:true,escape:String,chevron:'<svg></svg>'});
+ assert.equal([...html.matchAll(/aria-current="page"/g)].length,1);
+ assert.match(html,/button[^>]+aria-expanded="true" aria-controls="aps-app-sections-order-intake"/);
+ assert.match(html,/href="#\/order-intake\/archived"[^>]*aria-current="page"/);
+ assert.doesNotMatch(html,/aria-selected|role="tablist"/);
+ assert.match(renderSidebarPilotGroup({key:'order-intake',label:'Order Intake',parent:parent.replace(' aria-current="page"',''),group,active:false,escape:String,chevron:''}),/<ul[^>]+hidden>/);
+});
+
+test('The shell pilot reuses the old signed transition and leaves in-content mobile fallback',()=>{
+ const app=readFileSync('frontend/app.js','utf8');
+ const css=readFileSync('frontend/sidebar-experience.css','utf8');
+ assert.match(app,/async function selectTimeTrackerView\(next/);
+ assert.match(app,/workspaceApplicationRouteAccess\(nextHash,state\.context\?\.workspace_id\)\.allowed/);
+ assert.match(app,/selectTimeTrackerView\(sidebarView,\{hydrateCurrent:true\}\)/);
+ assert.match(app,/state\.ttAttendance\?\.status==='VERIFIED_READ'/);
+ assert.match(css,/@media \(min-width: 811px\)[\s\S]*?\.oi-tabs,[\s\S]*?\.tt-navigation\s*\{/);
+ assert.match(css,/\.shell:not\(\.sidebar-user-collapsed\):has/);
+});

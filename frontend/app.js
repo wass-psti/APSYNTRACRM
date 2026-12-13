@@ -71,6 +71,8 @@ import {mountAuthExperience} from './auth/experience.js';
 import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sidebar-visuals.js?v=cp-chatroom-01a-20261207';
 import {boardIcon} from './board-icons.js?v=cp-crm-boards-icon-01-20261205';
 import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-inv-crm-01b';
+import {sidebarPilotGroups,renderSidebarPilotGroup} from './app-sidebar-pilot.js';
+import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
 import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209';
@@ -1440,16 +1442,38 @@ function renderPaseoNative(){
  </section>`;
 }
 
+function timeTrackerSidebarReady(){
+ const roster=state.ttAttendance?.ojtRoster?.mode;
+ return auth.isSignedIn&&state.context?.user_id===auth.userId&&
+  !state.workspaceTransitionPending&&state.ttStandalone===true&&state.view==='board'&&
+  state.tab==='attendance'&&state.ttAttendance?.status==='VERIFIED_READ'&&
+  (!['SHARED_LOGIN','SHARED_DISABLED','SERVICE_UNAVAILABLE','SETUP_REQUIRED'].includes(roster)||
+   (roster==='SHARED_LOGIN'&&Boolean(state.ttOjtSelected&&state.ttOjtSnapshot?.internId===state.ttOjtSelected.id)));
+}
+function appSidebarPilotNavigation(){
+ const shared=isSharedOjtActor()||state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN';
+ return sidebarPilotGroups({
+  orderRoute:state.view==='order-intake'?orderIntakeRoute?.canonicalHash:null,
+  timeTracker:timeTrackerSidebarReady()?{
+   selected:state.ttView,busy:state.ttBusy||state.ttOjtBusy||state.ttOjtPending||state.ttLogAdminBusy||Boolean(state.ttLogAdminEditor),
+   team:!shared&&state.roleVerified===true,gps:!shared&&timeTrackerGpsEvidenceEligible(),
+   employees:!shared&&canViewTimeTrackerEmployees(state.ttAttendance.access),leave:!shared
+  }:null
+ });
+}
 function sidebar(){
  const engineeringUi=showEngineeringDiagnostics(location.search,state.roleVerified===true);
  const recent=state.boards.filter(board=>!isStandaloneApplicationBoard(board));
  const selectedNav=currentSidebarNavigation();
  const active=key=>selectedNav===key;
  const applications=navigationApplications();
- const applicationNav=applications.map(application=>sidebarNav(
-  application.href,application.label,application.icon,
-  active(application.navigationKey),{application:true}
- )).join('');
+ const pilot=appSidebarPilotNavigation();
+ const applicationNav=applications.map(application=>{
+  const key=application.navigationKey;
+  const parent=sidebarNav(application.href,application.label,application.icon,active(key),{application:true});
+  return pilot[key]&&!(key==='order-intake'&&state.view==='order-intake-unavailable')?renderSidebarPilotGroup({key,label:application.label,parent,group:pilot[key],
+   active:active(key),escape:e,chevron:sidebarIcon('chevron-down')}):parent;
+ }).join('');
  const applicationSection=applications.length?
   '<div class="side-section sidebar-nav-section">Application</div>'+applicationNav:'';
  const nav=sidebarNav('#/overview','Overview','overview',active('overview'))+
@@ -1759,7 +1783,9 @@ function shell(body){
  const identity=[state.context?.user_id,state.context?.workspace_id].join('|');
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,currentProjectLeadsNavigation()?.allowed,
-  state.workspaceRelationSnapshot?.relation,workspaceName(),
+  state.workspaceRelationSnapshot?.relation,workspaceName(),state.context?.auxiliary_application_access,
+  ['order-intake','time-tracker'].includes(currentSidebarNavigation())?currentSidebarNavigation():null,
+  state.view==='order-intake-unavailable',appSidebarPilotNavigation(),
   state.boards.filter(board=>!isStandaloneApplicationBoard(board)).map(board=>[board.id,board.name]),
   state.boards.map(board=>[board.id,board.name])]);
  const route=[state.view,state.boardId,state.tab,state.ttStandalone,state.frtStandalone,state.tlStandalone,state.fuelTrackStandalone,state.fuelTransStandalone].join('|');
@@ -7922,6 +7948,57 @@ async function openPendingNativeSearchRecord(boardId){
  }
 }
 
+// One controller for legacy in-content controls and the sidebar route pilot.
+async function selectTimeTrackerView(next,{hydrateCurrent=false}={}){
+  if(state.ttBusy||state.ttOjtBusy||state.ttOjtPending||state.ttLogAdminBusy||state.ttLogAdminEditor||state.view!=='board'||state.tab!=='attendance'||
+     state.ttAttendance?.status!=='VERIFIED_READ')return false;
+  if(state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN'&&
+   (!state.ttOjtSelected||state.ttOjtSnapshot?.internId!==state.ttOjtSelected.id||['employees','team','gps','leave'].includes(next)))return false;
+  if(!['overview','clock','employees','log','reports','calendar','ot','leave','hours','team','monitor','gps'].includes(next))return false;
+  if(next==='leave'&&isSharedOjtActor())return false;
+  // Same rule as the GPS tab's visibility: HR, System Admin, Supervisor or bootstrap admin.
+  if(next==='gps'&&!timeTrackerGpsEvidenceEligible())return false;
+  if(next==='team'&&state.roleVerified!==true)return false;
+  if(next==='employees'&&!canViewTimeTrackerEmployees(state.ttAttendance.access))return false;
+  if(next!=='ot')state.ttOtModalOpen=false;
+  if(next===state.ttView){
+   if(hydrateCurrent&&next==='team'&&!state.ttTeam)await loadTimeTrackerTeam();
+   if(hydrateCurrent&&next==='monitor'&&!state.ttMonitor)await loadTimeTrackerMonitor();
+   if(hydrateCurrent&&next==='gps'&&!state.ttGpsData)await loadTimeTrackerGps();
+   return true;
+  }
+  state.ttGeoPromptVisible=false;state.ttGeoMessage='';
+  if(next!=='log'){state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogSelectedIds=[];state.ttLogAdminError='';state.ttLogAdminSuccess='';}
+  state.ttView=next;
+  saveTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{},next);
+  // Hydrate secondary views before displaying controls that require full signed data.
+  if(next==='leave'){render();return true;}
+  const requiresDetail=next!=='clock'&&state.ttAttendance?.ojtRoster?.mode!=='SHARED_LOGIN'&&state.ttAttendance?.clockOnly===true;
+  // Show the destination immediately while its first complete signed data is fetched.
+  if(requiresDetail&&['log','employees'].includes(next))render();
+  if(requiresDetail)await loadTimeTracker();
+  else render();
+  if(next==='clock'&&isSharedOjtActor()){
+   ttClockLastCheckAt=0;
+   void refreshCorrectedTimeTrackerClock({onFocus:true,force:true});
+  }
+  if(state.ttView===next&&state.tab==='attendance')
+   animateTabContent('.tt-secondary-content, .tt-clock-stage');
+  if(next==='employees'&&!requiresDetail){
+   // A full signed snapshot already contains the directory and OJT data. Refresh
+   // just the directory on entry, keeping the current page interactive.
+   if(state.ttEmployeesTab==='directory'&&state.ttAttendance?.access?.employees&&
+      timeTrackerEmployeeDirectoryRefreshReady()&&!ttEmployeeDirectoryInFlight)
+    void refreshTimeTrackerEmployeeDirectory({onEntry:true});
+   else await loadTimeTracker();
+  }
+  if(next==='team')await loadTimeTrackerTeam();
+  if(next==='monitor')await loadTimeTrackerMonitor();
+  if(next==='gps')await loadTimeTrackerGps();
+  if(next==='log')await loadTimeTrackerLogGps();
+ return true;
+}
+
 async function onRoute(){
  applicationRouteRead=null;state.nativeInitialRead=null;state.ttReadLoading=false;
  closeTradeLinkSavedDocumentOutput();
@@ -8313,6 +8390,20 @@ async function onRoute(){
    state.boardId=null;state.board=null;state.view='time-tracker';render();return;
   }
   await loadBoard(attendanceBoard.id,'attendance',null,null,timeTrackerContext);
+  const sidebarView=parseTimeTrackerSectionRoute(hash);
+  if(location.hash===hash&&timeTrackerSidebarReady()){
+   if(sidebarView){
+    const accepted=await selectTimeTrackerView(sidebarView,{hydrateCurrent:true});
+    if(!accepted&&location.hash===hash){
+     approvedRouteHash=timeTrackerSectionHref(state.ttView);
+     if(approvedRouteHash===hash)approvedRouteHash='#/time-tracker';
+     history.replaceState(null,'',location.pathname+location.search+approvedRouteHash);
+    }
+   }else if(hash==='#/time-tracker'){
+    approvedRouteHash=timeTrackerSectionHref(state.ttView);
+    history.replaceState(null,'',location.pathname+location.search+approvedRouteHash);
+   }
+  }
   return;
  }
  if(parts[0]==='material-sourcing'){
@@ -13383,49 +13474,12 @@ async function action(name,button){
   await loadTimeTracker();break;
  }
  case 'tt-tab':{
-  if(state.ttBusy||state.ttOjtBusy||state.ttOjtPending||state.ttLogAdminBusy||state.ttLogAdminEditor||state.view!=='board'||state.tab!=='attendance'||
-     state.ttAttendance?.status!=='VERIFIED_READ')return;
   const next=button.dataset.target;
-  if(state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN'&&
-   (!state.ttOjtSelected||state.ttOjtSnapshot?.internId!==state.ttOjtSelected.id||['employees','team','gps','leave'].includes(next)))return;
-  if(!['overview','clock','employees','log','reports','calendar','ot','leave','hours','team','monitor','gps'].includes(next))return;
-  if(next==='leave'&&isSharedOjtActor())return;
-  // Same rule as the GPS tab's visibility: HR, System Admin, Supervisor or bootstrap admin.
-  if(next==='gps'&&!timeTrackerGpsEvidenceEligible())return;
-  if(next==='team'&&state.roleVerified!==true)return;
-  if(next==='employees'&&!canViewTimeTrackerEmployees(state.ttAttendance.access))return;
-  if(next!=='ot')state.ttOtModalOpen=false;
-  if(next===state.ttView)return;
-  state.ttGeoPromptVisible=false;state.ttGeoMessage='';
-  if(next!=='log'){state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogSelectedIds=[];state.ttLogAdminError='';state.ttLogAdminSuccess='';}
-  state.ttView=next;
-  saveTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{},next);
-  // Hydrate secondary views before displaying controls that require full signed data.
-  if(next==='leave'){render();break;}
-  const requiresDetail=next!=='clock'&&state.ttAttendance?.ojtRoster?.mode!=='SHARED_LOGIN'&&state.ttAttendance?.clockOnly===true;
-  // Show the destination immediately while its first complete signed data is fetched.
-  if(requiresDetail&&['log','employees'].includes(next))render();
-  if(requiresDetail)await loadTimeTracker();
-  else render();
-  if(next==='clock'&&isSharedOjtActor()){
-   ttClockLastCheckAt=0;
-   void refreshCorrectedTimeTrackerClock({onFocus:true,force:true});
+  if(timeTrackerSidebarReady()&&parseTimeTrackerSectionRoute(location.hash)){
+   const href=timeTrackerSectionHref(next);
+   if(parseTimeTrackerSectionRoute(href)&&href!==location.hash){location.hash=href;break;}
   }
-  if(state.ttView===next&&state.tab==='attendance')
-   animateTabContent('.tt-secondary-content, .tt-clock-stage');
-  if(next==='employees'&&!requiresDetail){
-   // A full signed snapshot already contains the directory and OJT data. Refresh
-   // just the directory on entry, keeping the current page interactive.
-   if(state.ttEmployeesTab==='directory'&&state.ttAttendance?.access?.employees&&
-      timeTrackerEmployeeDirectoryRefreshReady()&&!ttEmployeeDirectoryInFlight)
-    void refreshTimeTrackerEmployeeDirectory({onEntry:true});
-   else await loadTimeTracker();
-  }
-  if(next==='team')await loadTimeTrackerTeam();
-  if(next==='monitor')await loadTimeTrackerMonitor();
-  if(next==='gps')await loadTimeTrackerGps();
-  if(next==='log')await loadTimeTrackerLogGps();
-  break;
+  await selectTimeTrackerView(next);break;
  }
  case 'tt-map-fullscreen':{
   if(!auth.isSignedIn||state.view!=='board'||state.tab!=='attendance'||
@@ -18275,6 +18329,23 @@ window.addEventListener('hashchange',()=>{
  }
  checkpointTradeLinkRecovery();
  tradeLinkRecoveryEditor=null;
+ const timeTrackerView=parseTimeTrackerSectionRoute(nextHash);
+ if(timeTrackerView&&timeTrackerSidebarReady()&&
+    workspaceApplicationRouteAccess(nextHash,state.context?.workspace_id).allowed){
+  const previous=approvedRouteHash;
+  approvedRouteHash=nextHash;
+  sidebarMobileOpen=false;
+  syncSidebarLayout();
+  void selectTimeTrackerView(timeTrackerView).then(accepted=>{
+   if(accepted||location.hash!==nextHash||approvedRouteHash!==nextHash)return;
+   approvedRouteHash=previous;
+   if(previous!==nextHash){
+    rejectedRouteHash=previous;
+    location.replace(previous);
+   }
+  }).catch(notice);
+  return;
+ }
  approvedRouteHash=nextHash;
  onRoute().catch(notice);
 });

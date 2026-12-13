@@ -53,6 +53,8 @@ export function parseAppOrder(result, workspaceId) {
 const appLinks = (sidebar) => [...sidebar.querySelectorAll('nav[aria-label="Primary"] a.nav-link[data-global-search-application="true"]')];
 const keyOf = (link) => link.getAttribute('href') || '';
 const labelOf = (link) => link.querySelector('.nav-label')?.textContent || link.getAttribute('aria-label') || link.textContent || '';
+const appGroup = (link) => link?.closest('.aps-sidebar-app-group') || null;
+const reorderNode = (link) => appGroup(link) || link;
 const attached = (link) => {
   const next = link.nextElementSibling;
   return next && next.matches('.tt-navigation') ? next : null;
@@ -64,6 +66,7 @@ export function mountSidebarTools(host) {
   let lastSidebar = null;
   let defaultKeys = [];
   let applying = false;
+  let openOverride = null;
 
   // The workspace order arrives from the signed host on the sidebar element.
   const sharedOrder = (sidebar) => {
@@ -73,7 +76,7 @@ export function mountSidebarTools(host) {
   const editable = (sidebar) => sidebar?.dataset.appOrderEditable === 'true';
   const heading = (sidebar) => {
     const first = appLinks(sidebar)[0];
-    let node = first?.previousElementSibling;
+    let node = reorderNode(first)?.previousElementSibling;
     while (node && !node.matches('.side-section')) node = node.previousElementSibling;
     return node || null;
   };
@@ -85,17 +88,46 @@ export function mountSidebarTools(host) {
     if (wanted.join('\n') === links.map(keyOf).join('\n')) return;
     const byKey = new Map(links.map((link) => [keyOf(link), link]));
     // Re-insert in place after the section heading, keeping each app's sub-menu attached.
-    let anchor = heading(sidebar) || links[0].previousElementSibling;
-    const parent = links[0].parentElement;
+    let anchor = heading(sidebar) || reorderNode(links[0]).previousElementSibling;
+    const parent = reorderNode(links[0]).parentElement;
     applying = true;
     for (const key of wanted) {
       const link = byKey.get(key);
+      const node = reorderNode(link);
       const sub = attached(link);
-      if (anchor) anchor.after(link); else parent.prepend(link);
-      anchor = link;
+      if (anchor) anchor.after(node); else parent.prepend(node);
+      anchor = node;
       if (sub) {link.after(sub);anchor = sub;}
     }
     applying = false;
+  }
+
+  function currentGroupKey(sidebar) {
+    return sidebar.querySelector('.aps-sidebar-app-group.is-current-app')?.dataset.sidebarAppGroup || '';
+  }
+
+  function filterGroup(sidebar, group, link, term) {
+    const ownMatch = matchesQuery(labelOf(link), term);
+    let childMatches = false;
+    for (const row of group.querySelectorAll('.aps-sidebar-app-section')) {
+      const child = row.querySelector('[data-sidebar-child]');
+      const match = Boolean(child && matchesQuery(labelOf(link) + ' ' + child.textContent, term));
+      if (match) childMatches = true;
+      row.hidden = Boolean(term) && !ownMatch && !match;
+    }
+    const visible = ownMatch || childMatches;
+    group.classList.toggle('aps-search-hidden', !visible);
+    link.toggleAttribute('data-sidebar-context-only', visible && !ownMatch);
+    const scope = sidebar.dataset.appOrderScope;
+    const current = currentGroupKey(sidebar);
+    const key = group.dataset.sidebarAppGroup;
+    if (openOverride && (openOverride.scope !== scope || openOverride.current !== current)) openOverride = null;
+    const open = term ? visible : openOverride ? openOverride.open === key : key === current;
+    const list = group.querySelector('.aps-sidebar-app-sections');
+    const toggle = group.querySelector('[data-sidebar-app-toggle]');
+    if (list) list.hidden = !open;
+    if (toggle && toggle.getAttribute('aria-expanded') !== String(open)) toggle.setAttribute('aria-expanded', String(open));
+    return visible;
   }
 
   function filter(sidebar) {
@@ -104,8 +136,9 @@ export function mountSidebarTools(host) {
     const boards = [...sidebar.querySelectorAll('.sidebar-recent-list .sidebar-recent-link')];
     let visible = 0;
     for (const link of [...primary, ...boards]) {
-      const match = matchesQuery(labelOf(link), term);
-      link.classList.toggle('aps-search-hidden', !match);
+      const group = appGroup(link);
+      const match = group ? filterGroup(sidebar, group, link, term) : matchesQuery(labelOf(link), term);
+      if (!group) link.classList.toggle('aps-search-hidden', !match);
       const sub = attached(link);
       if (sub) sub.classList.toggle('aps-search-hidden', !match);
       if (match) visible++;
@@ -114,7 +147,7 @@ export function mountSidebarTools(host) {
     for (const section of sidebar.querySelectorAll('nav[aria-label="Primary"] .side-section')) {
       let node = section.nextElementSibling, any = false;
       while (node && !node.matches('.side-section')) {
-        if (node.matches('a.nav-link') && !node.classList.contains('aps-search-hidden')) any = true;
+        if (node.matches('a.nav-link, .aps-sidebar-app-group') && !node.classList.contains('aps-search-hidden')) any = true;
         node = node.nextElementSibling;
       }
       section.classList.toggle('aps-search-hidden', Boolean(term) && !any);
@@ -135,8 +168,8 @@ export function mountSidebarTools(host) {
   }
 
   function firstMatch(sidebar) {
-    return [...sidebar.querySelectorAll('nav[aria-label="Primary"] a.nav-link, .sidebar-recent-list .sidebar-recent-link')]
-      .find((link) => !link.classList.contains('aps-search-hidden'));
+    return [...sidebar.querySelectorAll('nav[aria-label="Primary"] a.nav-link, nav[aria-label="Primary"] a[data-sidebar-child], .sidebar-recent-list .sidebar-recent-link')]
+      .find((link) => !link.closest('[hidden], .aps-search-hidden') && !link.hasAttribute('data-sidebar-context-only'));
   }
 
   function mountSearch(sidebar) {
@@ -172,15 +205,16 @@ export function mountSidebarTools(host) {
 
   function blockOf(link) {
     const sub = attached(link);
-    return sub ? [link, sub] : [link];
+    const node = reorderNode(link);
+    return sub ? [node, sub] : [node];
   }
   function moveBlock(link, before) {
     const nodes = blockOf(link);
-    if (before) for (const node of nodes) before.before(node);
+    if (before) for (const node of nodes) reorderNode(before).before(node);
     else {
       const links = appLinks(link.closest('.aps-sidebar')).filter((item) => item !== link);
       const last = links[links.length - 1];
-      let anchor = attached(last) || last;
+      let anchor = attached(last) || reorderNode(last);
       for (const node of nodes) {anchor.after(node);anchor = node;}
     }
   }
@@ -236,12 +270,12 @@ export function mountSidebarTools(host) {
     const others = appLinks(sidebar).filter((item) => item !== link);
     const target = others.find((item) => {const box = item.getBoundingClientRect();return clientY < box.top + box.height / 2;});
     if (target) {
-      if ((attached(link) || link).nextElementSibling === target) return; // already there
+      if ((attached(link) || reorderNode(link)).nextElementSibling === reorderNode(target)) return; // already there
       moveBlock(link, target);
       return;
     }
     const last = others[others.length - 1];
-    if (!last || (attached(last) || last).nextElementSibling === link) return; // already last
+    if (!last || (attached(last) || reorderNode(last)).nextElementSibling === reorderNode(link)) return; // already last
     moveBlock(link, null);
   }
   function endDrag(commit) {
@@ -284,6 +318,18 @@ export function mountSidebarTools(host) {
   host.addEventListener('click', (event) => {
     if (suppressClick && event.target.closest?.('a.nav-link[data-app-draggable]')) {event.preventDefault();event.stopImmediatePropagation();}
   }, true);
+  host.addEventListener('click', (event) => {
+    const toggle = event.target.closest?.('[data-sidebar-app-toggle]');
+    const sidebar = toggle?.closest('.aps-sidebar');
+    if (!sidebar || keyword.trim()) return;
+    const key = toggle.dataset.sidebarAppToggle;
+    openOverride = {
+      scope: sidebar.dataset.appOrderScope,
+      current: currentGroupKey(sidebar),
+      open: toggle.getAttribute('aria-expanded') === 'true' ? null : key
+    };
+    filter(sidebar);
+  });
   host.addEventListener('keydown', (event) => {
     if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
     const link = event.target.closest?.('a.nav-link[data-app-draggable]');

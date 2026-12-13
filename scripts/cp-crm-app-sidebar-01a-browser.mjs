@@ -1,0 +1,148 @@
+/** Isolated Chromium acceptance for pilot navigation; no signed or production data. */
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {existsSync,mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {isAbsolute,join,relative,resolve} from 'node:path';
+import {tmpdir} from 'node:os';
+import {spawn} from 'node:child_process';
+import {setTimeout as delay} from 'node:timers/promises';
+
+const root=process.cwd();
+const html=`<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head>
+<body><div id="app"><div class="shell"><main class="main"><div class="main-content">
+<nav class="oi-tabs" aria-label="Order Intake views">Order Intake fallback</nav>
+<nav class="tt-navigation" aria-label="TimeTracker sections">TimeTracker fallback</nav>
+</div></main></div></div>
+<script type="module">
+import { sidebarPilotGroups, renderSidebarPilotGroup } from '/frontend/app-sidebar-pilot.js';
+import { mountSidebarTools } from '/frontend/shell-navigation.js';
+import { sidebarIcon } from '/frontend/sidebar-visuals.js';
+import {parseTimeTrackerSectionRoute} from '/frontend/apps/TimeTracker/time-tracker-section-navigation.js';
+const app=document.getElementById('app');
+const shell=app.querySelector('.shell');
+const names={'order-intake':'Order Intake','time-tracker':'TimeTracker'};
+let saved=[];
+function render(){
+ const order=location.hash.startsWith('#/order-intake')?location.hash:null;
+ const tt=parseTimeTrackerSectionRoute(location.hash);
+ const restricted=new URLSearchParams(location.search).has('restricted');
+ const groups=sidebarPilotGroups({orderRoute:order,timeTracker:{selected:tt,leave:!restricted,team:!restricted,gps:!restricted,employees:!restricted}});
+ const lines=Object.keys(names).map(key=>{
+  const name=names[key], active=key==='order-intake'?!!order:!!tt;
+  const parent='<a class="nav-link '+(active?'active':'')+'" data-global-search-application="true" href="#/'+key+'"'+(active?' aria-current="page"':'')+'><span class="nav-ico">'+sidebarIcon('clock')+'</span><span class="nav-label">'+name+'</span></a>';
+  return renderSidebarPilotGroup({key,label:name,parent,group:groups[key],active,escape:String,chevron:sidebarIcon('chevron-down')});
+ });
+ const sidebar=document.createElement('aside');
+ sidebar.className='sidebar aps-sidebar';
+ sidebar.dataset.appOrderScope='fixture:work';
+ sidebar.dataset.appOrderEditable='true';
+ sidebar.dataset.appOrder=JSON.stringify(saved);
+ sidebar.innerHTML='<div class="sidebar-brand-wrap">APSYNTRA CRM</div><div class="sidebar-nav-scroll" id="sidebar-navigation-content"><nav class="nav-list" aria-label="Primary"><div class="side-section">Application</div>'+lines.join('')+'</nav></div>';
+ const previous=shell.querySelector('.aps-sidebar');
+ if(previous)previous.replaceWith(sidebar);else shell.prepend(sidebar);
+}
+app.addEventListener('aps:app-order-change',event=>{saved=event.detail.routes;window.savedOrder=saved});
+window.addEventListener('hashchange',render);
+render();
+mountSidebarTools(app);
+window.fixtureReady=true;
+</script></body></html>`;
+const server=createServer((req,res)=>{
+ const pathname=new URL(req.url,'http://127.0.0.1').pathname;
+ if(pathname==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html);return;}
+ const local=resolve(root,'.'+pathname), rel=relative(root,local);
+ if(isAbsolute(rel)||!rel.startsWith('frontend/')||!existsSync(local)||!/[.](?:js|css|woff2)$/.test(local)){res.writeHead(404).end();return;}
+ res.setHeader('Content-Type',local.endsWith('.css')?'text/css':local.endsWith('.woff2')?'font/woff2':'text/javascript');
+ res.end(readFileSync(local));
+});
+const chrome=[process.env.CHROMIUM_BIN,'/usr/bin/google-chrome','/usr/bin/chromium',
+ '/Applications/Chromium.app/Contents/MacOS/Chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome']
+ .filter(Boolean).find(existsSync);
+if(!chrome)throw Error('Set CHROMIUM_BIN to a Chromium installation');
+const profile=mkdtempSync(join(tmpdir(),'aps-sidebar-qol-'));
+const wait=async fn=>{for(let i=0;i<100;i++){try{const result=await fn();if(result)return result}catch{}await delay(100)}throw Error('Browser startup timeout')};
+let child,ws;const pending=new Map();let id=0;
+const call=(method,params={})=>new Promise((resolve,reject)=>{
+ const key=++id;const timeout=setTimeout(()=>{pending.delete(key);reject(Error('CDP timeout '+method))},12000);
+ pending.set(key,{resolve:v=>{clearTimeout(timeout);resolve(v)},reject:e=>{clearTimeout(timeout);reject(e)}});
+ ws.send(JSON.stringify({id:key,method,params}));
+});
+const evaluate=async expression=>{
+ const response=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
+ if(response.exceptionDetails)throw Error(response.exceptionDetails.text);
+ return response.result?.value;
+};
+try{
+ await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+ child=spawn(chrome,['--headless=new','--no-first-run','--disable-background-networking','--disable-extensions','--disable-sync','--no-sandbox','--user-data-dir='+profile,'--remote-debugging-port=0','about:blank'],{stdio:'ignore'});
+ const active=join(profile,'DevToolsActivePort');await wait(()=>existsSync(active));
+ const port=+readFileSync(active,'utf8').split('\n')[0];
+ const target=await(await fetch('http://127.0.0.1:'+port+'/json/new?about:blank',{method:'PUT'})).json();
+ ws=new WebSocket(target.webSocketDebuggerUrl);
+ await new Promise((ok,fail)=>{ws.addEventListener('open',ok,{once:true});ws.addEventListener('error',fail,{once:true})});
+ ws.addEventListener('message',event=>{
+  const msg=JSON.parse(String(event.data));const entry=pending.get(msg.id);if(!entry)return;
+  pending.delete(msg.id);if(msg.error)entry.reject(Error(msg.error.message));else entry.resolve(msg.result);
+ });
+ await call('Runtime.enable');await call('Page.enable');
+ const url='http://127.0.0.1:'+server.address().port;
+ for(const width of [1440,768,390,320]){
+  await call('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<768});
+  await call('Page.navigate',{url:url+'/#/time-tracker/view/clock'});
+  await wait(()=>evaluate("window.fixtureReady===true"));
+  const result=await evaluate(`(()=>{
+   const app=document.getElementById('app'), shell=app.querySelector('.shell');
+   if(innerWidth<=810)shell.classList.add('sidebar-mobile-open');
+   const group=key=>app.querySelector('[data-sidebar-app-group="'+key+'"]');
+   const children=key=>[...group(key).querySelectorAll('[data-sidebar-child]')];
+   const tt=group('time-tracker'), order=group('order-intake');
+   const selected=app.querySelectorAll('.aps-sidebar [aria-current="page"]');
+   const current=selected[0]?.textContent;
+   const initialHash=location.hash;
+   const fallback=()=>getComputedStyle(app.querySelector('.tt-navigation')).display!=='none';
+   const initialFallback=fallback(),toggle=tt.querySelector('button');
+   const touchHeight=toggle.getBoundingClientRect().height;
+   toggle.click();
+   const hides=tt.querySelector('ul').hidden, localFallback=fallback();
+   toggle.click();
+   const search=app.querySelector('#aps-sidebar-board-search');
+   search.value='my hours'; search.dispatchEvent(new Event('input'));
+   const childResult=children('time-tracker').filter(node=>!node.closest('[hidden]')).map(n=>n.textContent);
+   const otherHidden=order.classList.contains('aps-search-hidden');
+   search.value=''; search.dispatchEvent(new Event('input'));
+   const mover=tt.querySelector('a.nav-link');
+   mover.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',altKey:true,bubbles:true,cancelable:true}));
+   const groupOrder=[...app.querySelectorAll('[data-sidebar-app-group]')].map(g=>g.dataset.sidebarAppGroup);
+   const href=children('time-tracker').find(n=>n.textContent==='Log').getAttribute('href');
+   const beforeNavigation=location.hash===initialHash;
+   const overflow=document.documentElement.scrollWidth>innerWidth+1;
+   children('time-tracker').find(n=>n.textContent==='Log').click();
+   return {count:selected.length,current,hides,initialFallback,localFallback,childResult,otherHidden,groupOrder,href,beforeNavigation,overflow,touchHeight};
+  })()`);
+  assert.equal(result.count,1);
+  assert.equal(result.current,'Clock');
+  assert.equal(result.hides,true);
+  assert.equal(result.initialFallback,width<=810);
+  assert.equal(result.localFallback,true);
+  assert.deepEqual(result.childResult,['My Hours']);
+  assert.equal(result.otherHidden,true);
+  assert.deepEqual(result.groupOrder,['time-tracker','order-intake']);
+  assert.equal(result.href,'#/time-tracker/view/log');
+  assert.equal(result.beforeNavigation,true);
+  assert.equal(result.overflow,false);
+  assert.ok(result.touchHeight>=(width<=810?44:42));
+  await wait(()=>evaluate("document.querySelector('.aps-sidebar [aria-current=page]')?.textContent==='Log'"));
+  await evaluate("history.back()");
+  await wait(()=>evaluate("document.querySelector('.aps-sidebar [aria-current=page]')?.textContent==='Clock'"));
+  await call('Page.navigate',{url:url+'/?restricted=1#/time-tracker/view/clock'});
+  await wait(()=>evaluate("window.fixtureReady===true"));
+  const restricted=await evaluate("[...document.querySelectorAll('[data-sidebar-app-group=time-tracker] [data-sidebar-child]')].map(e=>e.textContent)");
+  for(const disabled of ['Employees','Team','GPS','Leave Manager'])assert.equal(restricted.includes(disabled),false);
+  console.log('APP_SIDEBAR_PILOT_BROWSER_PASS '+width);
+ }
+}finally{
+ ws?.close();child?.kill('SIGTERM');await new Promise(ok=>server.close(ok));await delay(350);
+ try{rmSync(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200})}catch{}
+}

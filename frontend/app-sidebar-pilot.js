@@ -1,0 +1,50 @@
+/** Presentation data for the two application navigation pilots.
+ * Callers supply existing signed view eligibility; this module grants no access.
+ */
+import {orderIntakeHref,parseOrderIntakeRoute,ORDER_INTAKE_NAV} from './order-intake-route.js';
+
+import {timeTrackerNavigationSections,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
+
+function orderSidebarHref(id, filters){
+ const href=orderIntakeHref(id,filters);
+ // The app root can restore a saved section. An explicit Dashboard click must not.
+ return id==='dashboard'?href.replace('#/order-intake','#/order-intake/dashboard'):href;
+}
+
+export function sidebarPilotGroups({orderRoute,timeTracker=null}={}){
+ const order=parseOrderIntakeRoute(orderRoute);
+ return {
+  'order-intake':{
+   selected:order?.section??null,
+   items:ORDER_INTAKE_NAV.map(([id,label])=>({id,label,href:orderSidebarHref(id,order?.filters)}))
+  },
+  ...(timeTracker?{'time-tracker':{
+   selected:timeTracker.selected,
+   items:timeTrackerNavigationSections(timeTracker).map(([id,label])=>
+    ({id,label,href:timeTrackerSectionHref(id),disabled:timeTracker.busy===true&&timeTracker.selected!==id}))
+  }}:{})
+ };
+}
+
+/** Only called for a visible application from the signed parent navigation list. */
+export function renderSidebarPilotGroup({key,label,parent,group,active,escape,chevron}){
+ const id='aps-app-sections-'+key;
+ const current=active&&group.items.some(item=>item.id===group.selected);
+ const home=current?parent.replace(' aria-current="page"',''):parent;
+ return '<div class="aps-sidebar-app-group'+(active?' is-current-app':'')+
+  '" data-sidebar-app-group="'+escape(key)+'" data-sidebar-app-expanded="'+active+'">'+
+  '<div class="aps-sidebar-app-row">'+home+
+  '<button class="aps-sidebar-app-toggle" type="button" data-sidebar-app-toggle="'+escape(key)+
+  '" data-sidebar-focus="'+escape(key)+':toggle" aria-label="'+escape(label+' sections')+
+  '" aria-expanded="'+active+'" aria-controls="'+id+'">'+chevron+'</button></div>'+
+  '<ul class="aps-sidebar-app-sections" id="'+id+'" aria-label="'+escape(label+' sections')+'"'+
+  (active?'':' hidden')+'>'+group.items.map(item=>{
+   const selected=active&&item.id===group.selected;
+   const focus=escape(key+':'+item.id);
+   return '<li class="aps-sidebar-app-section">'+(item.disabled?
+    '<span class="aps-sidebar-app-child" aria-disabled="true">'+escape(item.label)+'</span>':
+    '<a class="aps-sidebar-app-child'+(selected?' is-current':'')+'" href="'+escape(item.href)+
+    '" data-sidebar-child data-sidebar-focus="'+focus+'"'+(selected?' aria-current="page"':'')+
+    '>'+escape(item.label)+'</a>')+'</li>';
+  }).join('')+'</ul></div>';
+}

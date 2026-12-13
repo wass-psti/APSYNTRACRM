@@ -36,7 +36,7 @@ test('board-tab transition uses a single short fade without whole-page bounce',(
 });
 
 test('nested TimeTracker and role tabs do not animate repeated selection',()=>{
- assert.match(app,/if\(next===state\.ttView\)return/);
+ assert.match(app,/if\(next===state\.ttView\)\{[\s\S]*?return true;\s*\}/);
  assert.match(app,/animateTabContent\('\.tt-secondary-content, \.tt-clock-stage'\)/);
  assert.match(app,/tab!==state\.roleTab/);
  assert.match(app,/animateTabContent\('\.aps-role-configuration'\)/);
