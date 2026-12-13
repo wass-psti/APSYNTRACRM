@@ -60,7 +60,7 @@ test('The shell pilot reuses the old signed transition and leaves in-content mob
  assert.match(app,/workspaceApplicationRouteAccess\(nextHash,state\.context\?\.workspace_id\)\.allowed/);
  assert.match(app,/selectTimeTrackerView\(sidebarView,\{hydrateCurrent:true\}\)/);
  assert.match(app,/state\.ttAttendance\?\.status==='VERIFIED_READ'/);
- assert.match(css,/@media \(min-width: 811px\)[\s\S]*?\.oi-tabs,[\s\S]*?\.tt-navigation,[\s\S]*?\.frt-ref-nav,[\s\S]*?\.ft3-app-tabs\s*\{/);
+ assert.match(css,/@media \(min-width: 811px\)[\s\S]*?\.oi-tabs,[\s\S]*?\.tt-navigation,[\s\S]*?\.frt-ref-nav,[\s\S]*?\.ft3-app-tabs,[\s\S]*?\.tl-reference-portal-links\s*\{/);
  assert.match(css,/\.shell:not\(\.sidebar-user-collapsed\):has/);
 });
 
@@ -118,4 +118,62 @@ test('FuelTrack+ sidebar mirrors all seven existing sections without copying rec
   active:true,parent:'<a aria-current="page">FuelTrack+</a>',escape:String,chevron:sidebarIcon('chevron')});
  assert.equal([...markup.matchAll(/aria-current="page"/g)].length,1);
  assert.doesNotMatch(markup,/data-action|role="tablist"/);
+});
+
+
+test('TradeLink mirrors signed Create New and retains the existing top-level route contracts',async()=>{
+ const { TRADELINK_NAV,parseTradeLinkApplicationRoute }=await import('../tradelink-application-route.js');
+ assert.equal(sidebarPilotGroups().tradelink,undefined);
+ assert.equal(sidebarPilotGroups({tradeLink:{}}).tradelink.items.some(item=>item.id==='drafts'),false);
+ const creator=sidebarPilotGroups({tradeLink:{selected:'drafts',canCreate:true}}).tradelink;
+ assert.deepEqual(creator.items.map(({id,label})=>[id,label]),TRADELINK_NAV.map(({id,label})=>[id,label]));
+ assert.equal(creator.items[0].href,'#/tradelink/drafts/quotation');
+ assert.equal(creator.items[0].disabled,false);
+ const viewer=sidebarPilotGroups({tradeLink:{selected:'documents',canCreate:false}}).tradelink;
+ assert.deepEqual(viewer.items.filter(i=>i.disabled).map(i=>i.id),['drafts']);
+ const markup=renderSidebarPilotGroup({key:'tradelink',label:'TradeLink',group:viewer,
+  active:true,parent:'<a aria-current="page">TradeLink</a>',escape:String,chevron:sidebarIcon('chevron')});
+ assert.match(markup,/<span[^>]+aria-disabled="true">Create New<\/span>/);
+ assert.doesNotMatch(markup,/href="#\/tradelink\/drafts/);
+ for(const link of creator.items){
+  const route=parseTradeLinkApplicationRoute(link.href.slice(2).split('/'));
+  assert.equal(route.section,link.id);
+  assert.equal(route.recordId,null);
+  assert.equal(route.editId,null);
+ }
+ const existing=parseTradeLinkApplicationRoute(['tradelink','documents','record',id]);
+ assert.equal(existing.recordId,id);
+ const draft=parseTradeLinkApplicationRoute(['tradelink','drafts','edit',id]);
+ assert.equal(draft.editId,id);
+});
+
+test('TradeLink sidebar href uses the real hash handler and cancel preserves the dirty draft',()=>{
+ const text=readFileSync('frontend/app.js','utf8');
+ const start=text.indexOf("window.addEventListener('hashchange',()=>{");
+ const end=text.indexOf("window.addEventListener('pagehide'",start);
+ assert.ok(start>=0&&end>start);
+ const run=new Function('href','allow',`
+  const draftHash='#/tradelink/drafts/quotation';
+  let approvedRouteHash=draftHash,rejectedRouteHash=null,pendingInvitation=null;
+  let invitationAcceptanceStatus='',tradeLinkRecoveryEditor=null;
+  let opened=0, asked=0,recovery=0,callback;
+  const textBefore='fixture unsaved wording';
+  const state={context:{},tradeLinkDraft:{unsavedChanges:true,notes:textBefore}};
+  const window={addEventListener:(_event,fn)=>{callback=fn}};
+  const history={};
+  const location={hash:href,replace(next){this.hash=next}};
+  const closeBoardSharePreview=()=>{},closeBoardInviteDialog=()=>{},captureInvitationLink=()=>null;
+  const tradeLinkDraftRoute=()=>true,tradeLinkDraftHasUnsavedChanges=draft=>draft.unsavedChanges;
+  const confirm=()=>{asked++;return allow},unsavedTradeLinkWarning='fixture warning';
+  const checkpointTradeLinkRecovery=()=>{recovery++},parseTimeTrackerSectionRoute=()=>null;
+  const onRoute=async()=>{opened++},notice=error=>{throw error};
+  ${text.slice(start,end)}
+  callback();
+  if(!allow)callback(); // Restoring the route dispatches a second hashchange.
+  return {hash:location.hash,notes:state.tradeLinkDraft.notes,asked,opened,recovery};
+ `);
+ const href=sidebarPilotGroups({tradeLink:{selected:'drafts',canCreate:true}}).tradelink.items
+  .find(item=>item.id==='documents').href;
+ assert.deepEqual(run(href,false),{hash:'#/tradelink/drafts/quotation',notes:'fixture unsaved wording',asked:1,opened:0,recovery:0});
+ assert.deepEqual(run(href,true),{hash:href,notes:'fixture unsaved wording',asked:1,opened:1,recovery:1});
 });

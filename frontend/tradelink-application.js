@@ -11,7 +11,7 @@ import {renderTradeLinkAnalytics} from './tradelink-analytics.js';
 import {renderTradeLinkDraftWorkspace,renderTradeLinkDocumentRepository,
  initialTradeLinkDraftView,tradeLinkDraftEditHref} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210';
 import {TL03_DOMAIN_READS_ENABLED,TL03_DOMAIN_WRITES_ENABLED} from './tradelink-domain-client.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210';
-import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref} from './tradelink-application-route.js';
+import {TRADELINK_APPLICATION_ROUTE,TRADELINK_NAV,tradeLinkApplicationHref} from './tradelink-application-route.js';
 
 export const TRADELINK_SOURCE_MODULES=Object.freeze([
  Object.freeze({key:'esi',label:'Electronic SI',short:'ESI',
@@ -188,17 +188,15 @@ export function renderTradeLinkApplication({detail,section='drafts',workspaceId=
     '<span><strong>TradeLink</strong><small>PORTAL</small></span></a>'+
    '<nav class="tl-reference-portal-links" aria-label="TradeLink actions">'+
     '<span class="tl-reference-active-indicator" aria-hidden="true" hidden></span>'+
-    (canCreate?'<a data-tl-tab="create" class="tl-reference-create'+(current==='drafts'?' active':'')+'"'+currentAttr('drafts')+' href="'+base+'/drafts/quotation">'+
-     '<span aria-hidden="true">＋</span> Create New</a>':
-     '<span data-tl-tab="create" class="tl-reference-create" aria-disabled="true" title="Create New is available to the existing TradeLink User module role. Board management and approval controls remain separate.">'+
-     '<span aria-hidden="true">＋</span> Create New</span>')+
-    '<a data-tl-tab="documents" href="'+base+'/documents"'+currentAttr('documents')+'>'+
-     '<span aria-hidden="true">☷</span> All Documents</a>'+
-    '<a data-tl-tab="activity" href="'+base+'/activity"'+currentAttr('activity')+'>'+
-     '<span aria-hidden="true">◷</span> Activity</a>'+
-    '<a data-tl-tab="analytics" href="'+base+'/analytics"'+currentAttr('analytics')+'>'+
-     '<span aria-hidden="true">▥</span> Analytics</a>'+
-    '<a data-tl-tab="manual" href="'+base+'/manual"'+currentAttr('manual')+'><span aria-hidden="true">▤</span> User Manual</a>'+
+    TRADELINK_NAV.map(({id,tab,label,path,icon})=>{
+     const creator=id==='drafts';
+     const marker='<span aria-hidden="true">'+icon+'</span> '+label;
+     if(creator&&!canCreate)
+      return '<span data-tl-tab="create" class="tl-reference-create" aria-disabled="true" title="Create New is available to the existing TradeLink User module role. Board management and approval controls remain separate.">'+marker+'</span>';
+     const href=' href="'+tradeLinkApplicationHref(path)+'"';
+     const createClass=' class="tl-reference-create'+(current==='drafts'?' active':'')+'"';
+     return '<a data-tl-tab="'+tab+'"'+(creator?createClass+currentAttr(id)+href:href+currentAttr(id))+'>'+marker+'</a>';
+    }).join('')+
    '</nav>'+
   '</header>'+
   '<div class="tl-app-layout">'+
