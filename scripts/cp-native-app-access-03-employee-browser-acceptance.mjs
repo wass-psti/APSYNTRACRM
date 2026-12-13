@@ -49,7 +49,7 @@ const applications = [
     label: "FuelTrack+",
     moduleId: "fueltrack-plus",
     boardId: "7af78b3f-67bf-4600-9aa1-9006d19d486e",
-    domainRpcs: ["fueltrack_v3_read"],
+    domainRpcs: ["fueltrack_v3_read", "fueltrack_v3_shared_summary_read"],
     visible: "FuelTrack+",
     readyText: "Verified signed FuelTrack operations",
   },
