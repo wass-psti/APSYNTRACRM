@@ -113,7 +113,7 @@ test('invalid names, descriptions and stale signed receipt fail safely',async()=
 test('board card markup uses one stretched link and independent menu, preserving safe lifecycle actions',()=>{
  const app=readFileSync('frontend/app.js','utf8');
  const css=readFileSync('frontend/styles.css','utf8');
- const menuStart=app.indexOf('function boardCard(board,index){');
+ const menuStart=app.indexOf('function boardCard(board,index,catalog){');
  const menuEnd=app.indexOf('function empty(',menuStart);
  assert.ok(menuEnd>menuStart);
  const card=app.slice(menuStart,menuEnd);

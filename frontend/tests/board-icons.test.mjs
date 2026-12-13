@@ -52,7 +52,7 @@ test('icon selection is deterministic, uses safe fallbacks and does not inject b
 });
 
 test('all four board surfaces use the shared renderer instead of letter initials',()=>{
- const cardStart=app.indexOf('function boardCard(board,index){');
+ const cardStart=app.indexOf('function boardCard(board,index,catalog){');
  const cardEnd=app.indexOf('function empty(',cardStart);
  const resultsStart=app.indexOf('function dashboardBoardResults(');
  const resultsEnd=app.indexOf('\nfunction ',resultsStart+1);
@@ -71,7 +71,7 @@ test('all four board surfaces use the shared renderer instead of letter initials
  assert.doesNotMatch(card,/board\.name\|\|'B'\)\.slice\(0,1\)/);
  assert.doesNotMatch(results,/title\.slice\(0,1\)/);
  assert.doesNotMatch(sidebar,/title\.slice\(0,1\)/);
- assert.match(app,/items\.map\(boardCard\)\.join\(''\)/);
+ assert.match(app,/all\.map\(\(board,index\)=>boardCard\(board,index,\{hidden:!matches\.has\(board\)\}\)\)/);
  assert.match(app,/recent\.map\(boardCard\)/);
 });
 

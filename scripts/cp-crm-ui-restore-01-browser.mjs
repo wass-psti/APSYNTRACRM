@@ -84,7 +84,9 @@ function renderOverview(appSource, currentState) {
     "function boardsPage(){",
     overviewStart,
   );
-  const cardStart = appSource.indexOf("function boardCard(board,index){");
+  const cardStart = appSource.indexOf(
+    "function boardCard(board,index,catalog){",
+  );
   const emptyStart = appSource.indexOf("function empty(", cardStart);
   if (
     previewStart < 0 ||

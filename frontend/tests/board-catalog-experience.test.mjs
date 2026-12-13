@@ -10,8 +10,8 @@ const smoke=readFileSync('scripts/pages-smoke.mjs','utf8');
 const start=app.indexOf('function boardsPage(){');
 const end=app.indexOf('function groupRows(',start);
 const catalog=app.slice(start,end);
-const card=app.slice(app.indexOf('function boardCard(board,index){'),
- app.indexOf('function empty(',app.indexOf('function boardCard(board,index){')));
+const card=app.slice(app.indexOf('function boardCard(board,index,catalog){'),
+ app.indexOf('function empty(',app.indexOf('function boardCard(board,index,catalog){')));
 
 test('My boards catalogue is isolated to its own signed view and keeps the shared card renderer',()=>{
  assert.ok(start>0&&end>start);
@@ -20,7 +20,7 @@ test('My boards catalogue is isolated to its own signed view and keeps the share
  assert.match(app,/classList\.toggle\('aps-overview-shell',state\.view==='overview'\)/);
  assert.match(app,/mountBoardCatalogMotion\(root\.querySelector\('\.aps-boards'\),state\.view\)/);
  assert.match(app,/stopBoardCatalogMotion\(\)/);
- assert.match(catalog,/items\.map\(boardCard\)\.join\(''\)/);
+ assert.match(catalog,/all\.map\(\(board,index\)=>boardCard\(board,index,\{hidden:!matches\.has\(board\)\}\)\)/);
  assert.match(catalog,/class="card-grid boards-catalog-grid boards-entrance"/);
  assert.match(html,/frontend\/board-catalog-experience\.css/);
  assert.match(smoke,/'frontend\/board-catalog-experience\.css'/);
@@ -53,16 +53,16 @@ test('all ten requested areas retain exact functional hooks and signed state',()
 });
 
 test('tab filters, search and lifecycle authorization behavior remain unchanged',()=>{
- assert.match(catalog,/const items=cards\(\)\.filter\(b=>matchBoardSearch\(b,state\.boardSearch\)\)/);
+ assert.match(catalog,/const items=all\.filter\(b=>matchBoardSearch\(b,state\.boardSearch\)\)/);
  assert.match(catalog,/const active=!state\.showArchived&&!state\.showTrash/);
  assert.match(app,/case 'active-boards':\{trashBoardSelection\.clear\(\);state\.showArchived=false;state\.showTrash=false;render\(\);break;\}/);
  assert.match(app,/case 'archived-boards':\{trashBoardSelection\.clear\(\);state\.showArchived=true;state\.showTrash=false/);
  assert.match(app,/case 'trashed-boards':\{if\(!BOARD_CARD_LIFECYCLE_ENABLED\)return;/);
- assert.match(app,/if\(event\.target\.id==='board-search'\)state\.boardSearch=event\.target\.value\.slice\(0,160\)/);
+ assert.match(app,/if\(event\.target\.id==='board-search'\)\{\s*state\.boardSearch=event\.target\.value\.slice\(0,160\)/);
  assert.match(app,/row\.hidden=!row\.dataset\.searchable/);
  assert.match(app,/if\(result\)result\.textContent=boardCatalogResultLabel\(matched/);
- assert.match(app,/if\(hint\)hint\.hidden=matched!==0/);
- assert.match(catalog,/id="board-search-no-results" class="board-search-no-results" hidden/);
+ assert.match(app,/if\(hint\)hint\.hidden=!rows\.length\|\|matched!==0/);
+ assert.match(catalog,/id="board-search-no-results" class="board-search-no-results"/);
  assert.match(card,/boardCardActionState\(board\)/);
  assert.match(card,/status==='PROTECTED'/);
  assert.match(card,/class="board-card-actions"/);
