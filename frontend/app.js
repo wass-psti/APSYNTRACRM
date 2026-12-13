@@ -1454,8 +1454,17 @@ function appSidebarPilotNavigation(){
  const shared=isSharedOjtActor()||state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN';
  const fundTrackerActive=state.view==='board'&&state.boardId===FRT_BOARD_ID&&state.tab==='finance';
  const fundTrackerReady=fundTrackerActive&&state.frtFinance?.status==='PASS';
+ const signedScope=auth.isSignedIn&&!state.workspaceTransitionPending&&state.context?.user_id===auth.userId;
+ const fuelTrackActive=state.view==='board'&&state.boardId===FUELTRACK_V3_ID&&state.tab==='fueltrack';
  return sidebarPilotGroups({
-  fundTracker:auth.isSignedIn&&!state.workspaceTransitionPending&&state.context?.user_id===auth.userId?
+  fuelTrack:signedScope?(fuelTrackActive?{
+   selected:state.fuelTrackSection,
+   ...(state.fuelTrackSection==='analytics'?{
+    analyticsView:state.fuelTrackAnalyticsView,analyticsRange:state.fuelTrackAnalyticsRange,
+    analyticsMetric:state.fuelTrackAnalyticsMetric
+   }:{})
+  }:{}):null,
+  fundTracker:signedScope?
    (fundTrackerActive&&!fundTrackerReady?null:fundTrackerReady?
     {...currentFundTrackerNavigationOptions(),busy:state.frtFinanceBusy}:{}):null,
   orderRoute:state.view==='order-intake'?orderIntakeRoute?.canonicalHash:null,
@@ -1789,7 +1798,7 @@ function shell(body){
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,currentProjectLeadsNavigation()?.allowed,
   state.workspaceRelationSnapshot?.relation,workspaceName(),state.context?.auxiliary_application_access,
-  ['order-intake','time-tracker','fund-tracker'].includes(currentSidebarNavigation())?currentSidebarNavigation():null,
+  ['order-intake','time-tracker','fund-tracker','fueltrack'].includes(currentSidebarNavigation())?currentSidebarNavigation():null,
   state.view==='order-intake-unavailable',appSidebarPilotNavigation(),
   state.boards.filter(board=>!isStandaloneApplicationBoard(board)).map(board=>[board.id,board.name]),
   state.boards.map(board=>[board.id,board.name])]);

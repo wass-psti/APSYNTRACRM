@@ -4,9 +4,16 @@ import {validUuid} from '../../data.js';
 export const FUELTRACK_V3_APPLICATION_ROUTE = '#/fueltrack';
 export const FUELTRACK_V3_MODULE_ID = 'fueltrack';
 
-const sections = new Set([
-  'dashboard', 'analytics', 'requests', 'new-request', 'approvals', 'lightfuels', 'activity'
-]);
+export const FUELTRACK_TABS=Object.freeze([
+ {key:'dashboard',label:'Dashboard',icon:'▦'},
+ {key:'analytics',label:'Analytics',icon:'▥'},
+ {key:'requests',label:'All Requests',icon:'▤'},
+ {key:'new-request',label:'New Fuel Request',icon:'⊕'},
+ {key:'approvals',label:'Approvals',icon:'♢'},
+ {key:'lightfuels',label:'LightFuels',icon:'◇'},
+ {key:'activity',label:'Activity',icon:'◷'}
+].map(Object.freeze));
+const sections = new Set(FUELTRACK_TABS.map(({key})=>key));
 const analyticsViews = new Set(['fuel-price', 'efficiency', 'frequency', 'requestors', 'odometer']);
 const analyticsRanges = new Set(['all', 'six-months', 'month', 'week']);
 const analyticsMetrics = new Set(['spend', 'volume', 'both']);
@@ -48,4 +55,13 @@ export function parseFuelTrackApplicationRoute(parts) {
     analyticsMetric,
     canonicalHash: fuelTrackApplicationHref(suffix.join('/'))
   });
+}
+
+export function normalizeFuelTrackSection(section) {
+  return sections.has(section) ? section : 'dashboard';
+}
+
+export function fuelTrackHref(section = 'dashboard') {
+  const normalized = normalizeFuelTrackSection(section);
+  return normalized === 'dashboard' ? FUELTRACK_V3_APPLICATION_ROUTE : fuelTrackApplicationHref(normalized);
 }

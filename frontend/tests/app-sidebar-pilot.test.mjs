@@ -60,7 +60,7 @@ test('The shell pilot reuses the old signed transition and leaves in-content mob
  assert.match(app,/workspaceApplicationRouteAccess\(nextHash,state\.context\?\.workspace_id\)\.allowed/);
  assert.match(app,/selectTimeTrackerView\(sidebarView,\{hydrateCurrent:true\}\)/);
  assert.match(app,/state\.ttAttendance\?\.status==='VERIFIED_READ'/);
- assert.match(css,/@media \(min-width: 811px\)[\s\S]*?\.oi-tabs,[\s\S]*?\.tt-navigation,[\s\S]*?\.frt-ref-nav\s*\{/);
+ assert.match(css,/@media \(min-width: 811px\)[\s\S]*?\.oi-tabs,[\s\S]*?\.tt-navigation,[\s\S]*?\.frt-ref-nav,[\s\S]*?\.ft3-app-tabs\s*\{/);
  assert.match(css,/\.shell:not\(\.sidebar-user-collapsed\):has/);
 });
 
@@ -94,4 +94,28 @@ test('Fund Tracker lists only its four canonical read views and preserves the si
  const source=readFileSync('frontend/app.js','utf8');
  assert.match(source,/chevron:sidebarIcon\('chevron'\)/);
  assert.match(source,/state\.boardId===FRT_BOARD_ID&&state\.tab==='finance'/);
+});
+
+
+test('FuelTrack+ sidebar mirrors all seven existing sections without copying record actions',async()=>{
+ const { FUELTRACK_TABS, fuelTrackHref, parseFuelTrackApplicationRoute }=await import('../fueltrack-v3-application-route.js');
+ assert.equal(sidebarPilotGroups().fueltrack,undefined);
+ const initial=sidebarPilotGroups({fuelTrack:{}}).fueltrack;
+ assert.deepEqual(initial.items.map(item=>[item.id,item.label,item.href]),
+  FUELTRACK_TABS.map(({key,label})=>[key,label,fuelTrackHref(key)]));
+ const record=parseFuelTrackApplicationRoute(['fueltrack','requests','record',id]);
+ assert.equal(record.recordId,id);
+ const selected=sidebarPilotGroups({fuelTrack:{selected:record.section,recordId:record.recordId}}).fueltrack;
+ assert.equal(selected.selected,'requests');
+ assert.ok(selected.items.every(item=>!item.href.includes('/record/')&&!item.href.includes('?')));
+ const analytics=sidebarPilotGroups({fuelTrack:{selected:'analytics',analyticsView:'efficiency',
+  analyticsRange:'month',analyticsMetric:'spend'}}).fueltrack;
+ assert.equal(analytics.items.find(item=>item.id==='analytics').href,'#/fueltrack/analytics/efficiency/month/spend');
+ const sanitized=sidebarPilotGroups({fuelTrack:{selected:'analytics',analyticsView:'../../invalid',
+  analyticsRange:'bogus',analyticsMetric:'unknown'}}).fueltrack;
+ assert.equal(sanitized.items.find(item=>item.id==='analytics').href,'#/fueltrack/analytics/fuel-price/all/both');
+ const markup=renderSidebarPilotGroup({key:'fueltrack',label:'FuelTrack+',group:analytics,
+  active:true,parent:'<a aria-current="page">FuelTrack+</a>',escape:String,chevron:sidebarIcon('chevron')});
+ assert.equal([...markup.matchAll(/aria-current="page"/g)].length,1);
+ assert.doesNotMatch(markup,/data-action|role="tablist"/);
 });
