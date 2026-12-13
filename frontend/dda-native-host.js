@@ -1,12 +1,12 @@
 // Demand-load the DDA screen only after the host enters its native route.
-export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivity/activity-runtime.js?v=cp-wt-cert-01a-20261210')}={}){
+export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivity/activity-runtime.js?v=cp-crm-app-sidebar-01h')}={}){
   let active=null,module=null,pending=null;
   function dispose(){
     const previous=active;
     active=null;
     previous?.mounted?.dispose();
   }
-  function sync({container=null,auth,api,workspaceId,userId,storage,loadOrganization}={}){
+  function sync({container=null,auth,api,workspaceId,userId,storage,loadOrganization,view='activities',onViewChange}={}){
     if(!container||!auth?.isSignedIn||auth.userId!==userId||!workspaceId){
       dispose();
       return Promise.resolve(false);
@@ -15,7 +15,7 @@ export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivi
       return active.ready;
     }
     dispose();
-    const current={container,userId,workspaceId,auth,api,mounted:null,ready:null};
+    const current={container,userId,workspaceId,auth,api,view,mounted:null,ready:null};
     active=current;
     container.textContent='Loading Task Traceability…';
     if(!module&&!pending){
@@ -28,7 +28,8 @@ export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivi
     const stillCurrent=()=>active===current&&container.isConnected&&auth.isSignedIn&&auth.userId===userId;
     current.ready=(module?Promise.resolve(module):pending).then(async loaded=>{
       if(!stillCurrent())return false;
-      current.mounted=loaded.mountActivityRuntime(container,{auth,api,workspaceId,userId,storage,loadOrganization});
+      current.mounted=loaded.mountActivityRuntime(container,{auth,api,workspaceId,userId,storage,loadOrganization,initialView:current.view,
+        onViewChange:view=>{if(stillCurrent()){current.view=view;onViewChange?.(view);}}});
       await current.mounted.ready;
       return stillCurrent();
     }).catch(()=>{
@@ -40,6 +41,15 @@ export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivi
     });
     return current.ready;
   }
+  // Reuse the mounted host for signed same-app links. A pending initial
+  // load uses the most recent destination instead of mounting twice.
+  sync.select=({view,workspaceId,userId}={})=>{
+    if(!active?.container.isConnected||!active.auth.isSignedIn||active.auth.userId!==userId||
+       active.userId!==userId||active.workspaceId!==workspaceId)return null;
+    if(active.mounted?.setView?.(view)===false)return false;
+    active.view=view;
+    return true;
+  };
   return sync;
 }
 export const syncDda=createDdaHostSync();

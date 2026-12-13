@@ -19,7 +19,8 @@ import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-
 import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATION_HOST_MARKUP,employeeEvaluationHref,parseEmployeeEvaluationView} from './employee-evaluation-route.js';
 import {WORK_MANAGEMENT_BOARD_IDS,normalizeAuxiliaryApplicationAccess,isAuxiliaryAccessApplication} from './workspace-application-ownership.js?v=cp-chatroom-01a-20261207';
 import {TOOL_TRACEABILITY_SECTION,TOOL_TRACEABILITY_ROUTE,TOOL_TRACEABILITY_HOST_MARKUP} from './tool-traceability-route.js';
-import {syncDda} from './dda-native-host.js?v=cp-dda-ui-08-20261204';
+import {syncDda} from './dda-native-host.js?v=cp-crm-app-sidebar-01h';
+import {parseWorkTracerView,workTracerHref} from './worktracer-route.js';
 import {DDA_APPLICATION,DDA_RELEASE_ENABLED,DDA_ROUTE_SECTION,DDA_HOST_MARKUP} from './dda-release.js?v=cp-crm-sidebar-label-02a-20261205';
 import {OrderIntakeOperationalClient as OrderIntakeRegistryClient} from './order-intake-operational-client.js';
 import {buildConfirmation} from './order-intake-confirmation.js';
@@ -71,7 +72,7 @@ import {mountAuthExperience} from './auth/experience.js';
 import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sidebar-visuals.js?v=cp-chatroom-01a-20261207';
 import {boardIcon} from './board-icons.js?v=cp-crm-boards-icon-01-20261205';
 import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-inv-crm-01b';
-import {sidebarPilotGroups,renderSidebarPilotGroup} from './app-sidebar-pilot.js';
+import {sidebarPilotGroups,renderSidebarPilotGroup} from './app-sidebar-pilot.js?v=cp-crm-app-sidebar-01h';
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
@@ -1490,6 +1491,18 @@ function receiveEvaluationNavigation(data,mode,{userId,workspaceId}){
  evaluationSidebarSnapshot=snapshot;
  queueMicrotask(()=>{if(evaluationSidebarSnapshot===snapshot&&evaluationSidebarScope()===key)render();});
 }
+let workTracerView='activities';
+function writeWorkTracerView(view){
+ if(state.view!==DDA_ROUTE_SECTION||state.workspaceTransitionPending||
+    state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||
+    state.context?.user_id!==auth.userId||!auth.isSignedIn||
+    normalizeAuxiliaryApplicationAccess(state.context?.auxiliary_application_access)?.[DDA_ROUTE_SECTION]===false)return;
+ const href=workTracerHref(view);
+ if(location.hash!==href)history.pushState(null,'',location.pathname+location.search+href);
+ approvedRouteHash=href;
+ workTracerView=view;
+ render();
+}
 function appSidebarPilotNavigation(){
  const shared=isSharedOjtActor()||state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN';
  const fundTrackerActive=state.view==='board'&&state.boardId===FRT_BOARD_ID&&state.tab==='finance';
@@ -1501,6 +1514,8 @@ function appSidebarPilotNavigation(){
   state.tab==='tradelink'&&isTradeLinkBoard(state.board?.board)&&
   state.board.board.workspace_id===state.context?.workspace_id;
  return sidebarPilotGroups({
+  workTracer:signedScope&&DDA_RELEASE_ENABLED&&state.context?.workspace_id===WORK_MANAGEMENT_WORKSPACE_ID?
+   {selected:state.view===DDA_ROUTE_SECTION?workTracerView:null}:null,
   materialSourcing:materialReady?{
    selected:state.mrhAddView?'add':'list',currentHash:location.hash,busy:state.mrhAddBusy,
    canOpenAdd:materialSourcingFeatureProjection().canOpenAddMaterial
@@ -1854,7 +1869,7 @@ function shell(body){
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,currentProjectLeadsNavigation()?.allowed,
   state.workspaceRelationSnapshot?.relation,workspaceName(),state.context?.auxiliary_application_access,
-  ['order-intake','time-tracker','fund-tracker','fueltrack','tradelink','fueltrans','employee-evaluation','material-sourcing'].includes(currentSidebarNavigation())?currentSidebarNavigation():null,
+  ['order-intake','time-tracker','fund-tracker','fueltrack','tradelink','fueltrans','employee-evaluation','material-sourcing',DDA_ROUTE_SECTION].includes(currentSidebarNavigation())?currentSidebarNavigation():null,
   state.view==='order-intake-unavailable',appSidebarPilotNavigation(),
   state.boards.filter(board=>!isStandaloneApplicationBoard(board)).map(board=>[board.id,board.name]),
   state.boards.map(board=>[board.id,board.name])]);
@@ -3808,7 +3823,7 @@ function render(){
   else if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncDda();shell(sharedApplicationLoading());}
   else{
    shell(DDA_HOST_MARKUP);
-   void syncDda({container:root.querySelector('#dda-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,loadOrganization:loadOrganizationalReference});
+   void syncDda({container:root.querySelector('#dda-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,loadOrganization:loadOrganizationalReference,view:workTracerView,onViewChange:writeWorkTracerView});
   }
  }
  else if(state.view==='order-intake'&&orderIntakeRoute){
@@ -8256,8 +8271,14 @@ async function onRoute(){
   render();return;
  }
  if(parts[0]===DDA_ROUTE_SECTION){
-  if(hash!==DDA_APPLICATION.route)history.replaceState(null,'',location.pathname+location.search+DDA_APPLICATION.route);
-  if(state.view!==DDA_ROUTE_SECTION){routeSerial++;stopTimeTrackerClock();}
+  const requestedView=parseWorkTracerView(hash)||'activities';
+  const sameApp=state.view===DDA_ROUTE_SECTION;
+  const accepted=sameApp?syncDda.select({view:requestedView,userId:auth.userId,workspaceId:state.context?.workspace_id}):null;
+  if(accepted!==false)workTracerView=requestedView;
+  const target=workTracerHref(workTracerView);
+  if(hash!==target)history.replaceState(null,'',location.pathname+location.search+target);
+  approvedRouteHash=target;
+  if(!sameApp){routeSerial++;stopTimeTrackerClock();}
   state.view=DDA_ROUTE_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
   state.boardManage=false;state.edit=false;state.error='';
   render();await openPendingNativeSearchRecord(null);return;

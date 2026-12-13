@@ -631,6 +631,11 @@ html[data-aps-monday-theme="dark"] #app .aps-sidebar .aps-sidebar-app-group {
         [aria-expanded="true"]
     ) .main-content .ee-app [data-ee-tabs],
   #app .shell:not(.sidebar-user-collapsed):has(
+      .aps-sidebar:not(.aps-sidebar-searching):not([data-apps-folded])
+        [data-sidebar-app-group="daily-department-activity"].is-current-app
+        [aria-expanded="true"]
+    ) #dda-native-host .dda-view-nav,
+  #app .shell:not(.sidebar-user-collapsed):has(
       .aps-sidebar:not(.aps-sidebar-searching)
         [data-sidebar-app-group="material-sourcing"].is-current-app
         [aria-expanded="true"]
