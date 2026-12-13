@@ -175,8 +175,10 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
  ).join('');
  const sharedAvailable=snapshot.sharedSummaryStatus==='VERIFIED_SHARED_SUMMARY_READ';
  const allCount=Number(snapshot.summary?.total||0);
- const mineCount=Number(snapshot.mySummary?.total??(snapshot.role==='User'?snapshot.summary?.total:
-  snapshot.rows.filter(r=>r.is_mine===true).length)||0);
+ const mineTotal=snapshot.mySummary?.total??
+  (snapshot.role==='User'?snapshot.summary?.total:
+   snapshot.rows.filter(r=>r.is_mine===true).length);
+ const mineCount=Number(mineTotal||0);
  const allDisabled=!sharedAvailable&&snapshot.role!=='Admin';
  const mineDisabled=!sharedAvailable&&snapshot.role==='Admin'&&!snapshot.rows.some(r=>r.is_mine===true);
  const scopeMarkup=[['all','All Requests',allCount],['mine','My Requests',mineCount]].map(([key,label,count])=>
