@@ -20,8 +20,6 @@ import {
 const BOARD_ID = '11111111-1111-4111-8111-111111111111';
 const WORKSPACE_ID = '22222222-2222-4222-8222-222222222222';
 const OWNER_ID = '33333333-3333-4333-8333-333333333333';
-const PEER_ID = '44444444-4444-4444-8444-444444444444';
-const ADMIN_ID = '55555555-5555-4555-8555-555555555555';
 const OWNER_ROW_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const PEER_ROW_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const OTHER_ADMIN_ROW_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -173,7 +171,7 @@ test('signed domain client calls the new RPC with the exact board and bounded pa
   const api = {
     async rpc(name, args) {
       calls.push({ name, args });
-      return sharedSnapshot();
+      return { ...sharedSnapshot(), limit: args.p_limit };
     },
   };
   const client = new FuelTrackV3DomainClient({
@@ -190,6 +188,17 @@ test('signed domain client calls the new RPC with the exact board and bounded pa
     args: { p_board_id: BOARD_ID, p_limit: 100 },
   }]);
   await assert.rejects(() => client.sharedSummary({ limit: 0 }), /Invalid shared summary page size/);
+
+  const mismatchedClient = new FuelTrackV3DomainClient({
+    api: { rpc: async () => sharedSnapshot() },
+    auth,
+    boardId: BOARD_ID,
+    workspaceId: WORKSPACE_ID,
+  });
+  await assert.rejects(
+    () => mismatchedClient.sharedSummary({ limit: 100 }),
+    /Invalid signed FuelTrack shared summary response/,
+  );
 });
 
 test('shared summary merge keeps peer rows summary-only and retains the owner private detail', () => {
