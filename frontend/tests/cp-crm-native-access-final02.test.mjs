@@ -31,6 +31,30 @@ test("all four canonical native applications and stable native route DOM selecto
   assert.equal(new Set(APPS.map((a) => a.boardId)).size, 4);
   assert.equal(new Set(APPS.map((a) => a.route)).size, 4);
   assert.ok(APPS.every((a) => a.selector && a.domain.length));
+  assert.deepEqual(APPS.find((a) => a.moduleId === "fueltrack-plus").domain,
+    ["fueltrack_v3_read", "fueltrack_v3_shared_summary_read"]);
+});
+test("FuelTrack signed matrix requires both the existing full read and VIS-01 shared summary",()=>{
+  const app = APPS.find((entry) => entry.moduleId === "fueltrack-plus");
+  const base = {
+    state: "PENDING",
+    signed: true,
+    uiReady: true,
+    moduleId: app.moduleId,
+    boardId: app.boardId,
+    native: { status: 200, moduleId: app.moduleId, boardId: app.boardId },
+    domainRpcs: [
+      { rpc: "fueltrack_v3_read", status: 200 },
+      { rpc: "fueltrack_v3_shared_summary_read", status: 200 },
+    ],
+    httpErrors: [],
+    pageErrors: [],
+  };
+  assert.equal(classifyApp(base), "VERIFIED");
+  assert.equal(classifyApp({ ...base, domainRpcs: base.domainRpcs.slice(0, 1) }), "FAILED");
+  assert.equal(classifyApp({ ...base, domainRpcs: [
+    base.domainRpcs[0], { rpc: "fueltrack_v3_shared_summary_read", status: 404 }
+  ] }), "FAILED");
 });
 test("stale in-memory startup state is never sufficient to certify a signed session", () => {
   assert.equal(
