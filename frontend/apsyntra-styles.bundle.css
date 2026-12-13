@@ -47440,6 +47440,123 @@ html body #app#app .aps-boards-shell .boards-search-centre .search-input {
   padding: 0 !important;
 }
 
+/* Boards catalog: keep discovery tools together and the cards easy to scan. */
+#app#app .aps-boards-shell .aps-boards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 12px;
+}
+#app#app .aps-boards-shell .boards-hero.boards-dash-hero {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 0 8px;
+  text-align: start;
+}
+#app#app .aps-boards-shell .boards-dash-hero .boards-hero-copy {
+  min-width: 0;
+  justify-items: start;
+  gap: 4px;
+}
+#app#app .aps-boards-shell .boards-dash-hero .boards-create-button {
+  min-height: 44px;
+  white-space: nowrap;
+}
+#app#app .aps-boards-shell .boards-search-centre {
+  justify-content: start;
+  margin: 0;
+}
+#app#app
+  .aps-boards-shell
+  .boards-search-centre
+  .search-wrap.boards-search-field {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 50px;
+}
+#app#app .aps-boards-shell .boards-filter-panel {
+  margin: 0;
+}
+#app#app .aps-boards-shell .boards-filter-panel .boards-toolbar {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+#app#app .aps-boards-shell .boards-status-segments {
+  width: auto;
+  padding: 2px;
+  border-radius: 12px;
+}
+#app#app .aps-boards-shell .boards-status-segments .segment {
+  min-height: 44px;
+  padding-inline: 14px;
+}
+#app#app .aps-boards-shell .boards-filter-panel .board-search-result {
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--bo-line);
+  border-radius: 999px;
+  background: var(--bo-surface);
+  color: var(--bo-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+}
+#app#app .aps-boards-shell .boards-catalog-grid {
+  gap: 14px;
+}
+#app#app .aps-boards-shell .boards-catalog-grid .board-card-actions > summary {
+  min-width: 44px;
+  min-height: 44px;
+}
+#app#app .aps-boards-shell .boards-catalog-grid .board-card h3 {
+  font-size: 15px;
+  line-height: 1.35;
+}
+#app#app .aps-boards-shell .boards-catalog-grid .board-card p {
+  font-size: 13px;
+  line-height: 1.5;
+}
+#app#app .aps-boards-shell .boards-catalog-grid .board-card-footer {
+  font-size: 12px;
+}
+@media (min-width: 1000px) {
+  #app#app .aps-boards-shell .aps-boards:not(:has(.boards-trash-bulk)) {
+    grid-template-columns: minmax(230px, 1fr) auto;
+    column-gap: 16px;
+  }
+  #app#app
+    .aps-boards-shell
+    .aps-boards
+    > :is(.boards-hero, #boards-catalog-grid, .board-search-no-results) {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 650px) {
+  #app#app .aps-boards-shell .boards-filter-panel .boards-toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  #app#app .aps-boards-shell .boards-status-segments {
+    width: 100%;
+  }
+  #app#app .aps-boards-shell .boards-status-segments .segment {
+    flex: 1 1 0;
+    padding-inline: 8px;
+  }
+  #app#app .aps-boards-shell .boards-catalog-grid {
+    gap: 12px;
+  }
+}
+@media (max-width: 410px) {
+  #app#app .aps-boards-shell .boards-hero.boards-dash-hero {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 12px;
+  }
+}
+
 /* frontend/fueltrack-v3-all-requests-redesign.css */
 /* CP-FT-ALL-REQUESTS-REDESIGN-01 — premium, responsive signed request register. */
 #app .ft3-requests.ft3-signed-rich{display:grid;gap:17px;min-width:0}
