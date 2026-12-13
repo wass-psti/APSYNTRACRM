@@ -4642,93 +4642,247 @@ html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link::before { c
   margin: 0 0 0 10px;
   padding: 7px 11px;
   max-width: min(16rem, 60vw);
-  border: 1px solid #395277;
+  border: 1px solid GrayText;
   border-radius: 9px;
-  background: #061b49;
-  color: white;
-  box-shadow: 0 5px 15px #061b4926;
+  background: CanvasText;
+  color: Canvas;
+  box-shadow: 0 5px 15px rgb(0 0 0 / 15%);
   font: 600 13px/1.45 system-ui, sans-serif;
   overflow-wrap: anywhere;
   pointer-events: none;
 }
 
-/* Give the signed shell priority over legacy unlayered !important rules. */
+/* Signed navigation: share the existing CRM shell palette. Keep cascade
+   priority over legacy sidebar rules without restyling the rest of the shell. */
 @layer signed-navigation {
-/* Signed navigation. The rail stays navy in either content theme.
-   Limit overrides to the shell, leaving popup menus on their own surfaces. */
-#app .shell > .aps-sidebar[data-admin-rail] {
- --rail:#091e46;
- --rail-muted:#a8bde3;
- --rail-hover:#163766;
- --rail-line:#29436a;
- background:var(--rail)!important; color:#f5f9ff!important; border-right:1px solid var(--rail-line)!important;
- box-shadow:none!important;
- & :is(.sidebar-brand-wrap,.sidebar-nav-scroll,.nav-list,.aps-sidebar-search,.workspace-switcher,.brand) {
-   background:transparent!important; box-shadow:none!important; border-color:var(--rail-line)!important;
- }
- & :is(.brand-text,.workspace-name,.brand) {color:white!important}
- & .brand-text span {color:#60d9ff!important}
- & .brand-mark {border-radius:10px;box-shadow:0 0 0 1px #345184}
- & :is(.sidebar-layout-toggle,.ws01-switcher-button) {
-   background:#112e59!important; color:#eff6ff!important; border:1px solid #35517a!important; box-shadow:none!important;
- }
- & :is(.ws01-switcher-button,.sidebar-layout-toggle):hover {background:#224576!important}
- & .sidebar-layout-toggle-glyph, & .ws01-chevron {color:#b8d7ff!important}
- & .workspace-icon {background:#155be2!important;color:white!important}
- & .workspace-sub {color:#bdd1f1!important}
- & .aps-board-search-field {position:relative; background:#071938!important;border:1px solid #345179!important;border-radius:10px!important;box-shadow:none!important}
- & .aps-board-search-field::before, & .aps-board-search-field .aps-search-mark {display:none!important}
- & .aps-board-search-field svg {display:block!important;position:absolute;left:10px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:#adcbf6;pointer-events:none}
- & #aps-sidebar-board-search {background:transparent!important;border:none!important;box-shadow:none!important;color:white!important;padding-left:22px!important;font-size:12px!important}
- & #aps-sidebar-board-search::placeholder {color:#adc3e4!important;opacity:1}
- & .aps-board-search-field:focus-within {outline:2px solid #70daff}
- & :is(.aps-sidebar-search-empty,.sidebar-empty-recent,.board-nav-section-name,.board-nav-collapse,.board-nav-section-menu>summary) {color:#bed1ef!important}
- & .sidebar-nav-scroll {scrollbar-color:#375886 var(--rail)}
- & #sidebar-navigation-content {
-   & .side-section {color:var(--rail-muted)!important;letter-spacing:.1em!important;font:650 10px/1.4 system-ui!important;text-transform:uppercase!important;border-color:var(--rail-line)!important}
-   & .side-section:has([data-app-disclosure]) {padding-block:2px!important}
-   & [data-app-disclosure] {display:flex;align-items:center;gap:6px;width:100%;min-height:32px;border:0;background:transparent;color:inherit;cursor:pointer;padding:0;text-align:left;font:inherit;text-transform:inherit;letter-spacing:inherit}
-   & [data-app-disclosure] svg {margin-left:auto;width:16px;transform:rotate(90deg)}
-   & [data-app-disclosure][aria-expanded=false] svg {transform:none}
-   & [data-app-disclosure]:hover {color:white}
-   & :is(.rail-total,.nav-count,.sidebar-recent-count) {font:650 11px/18px system-ui!important;letter-spacing:0!important;color:#d7e7ff!important;background:#234574!important;padding-inline:6px!important;border-radius:8px!important}
-   & :is(.nav-link,.aps-sidebar-app-row,.aps-sidebar-app-group,.aps-sidebar-app-toggle,.aps-sidebar-app-sections,.aps-sidebar-app-child) {
-    background:transparent!important;box-shadow:none!important;color:#e4edff!important;border-color:transparent!important;
+ #app .shell > .aps-sidebar[data-admin-rail] {
+  --rail-surface: var(--shell-surface);
+  --rail-ink: var(--shell-ink);
+  --rail-muted: var(--shell-muted);
+  --rail-line: var(--shell-line);
+  --rail-accent: var(--shell-accent);
+  --rail-hover: var(--shell-hover);
+  --rail-selected: var(--shell-selected);
+
+  background: var(--rail-surface) !important;
+  color: var(--rail-ink) !important;
+  border-inline-end: 1px solid var(--rail-line) !important;
+  box-shadow: none !important;
+
+  & .sidebar-brand-wrap {
+   background: transparent !important;
+   border-color: var(--rail-line) !important;
+  }
+  & .brand {
+   color: var(--rail-ink) !important;
+   font-weight: 760 !important;
+   letter-spacing: -.025em !important;
+  }
+  & .brand-text .csp-u043 { color: var(--rail-accent) !important; }
+  & .brand-mark { box-shadow: none !important; }
+  & .sidebar-brand-subtitle {
+   color: var(--rail-muted) !important;
+   font-size: 9px !important;
+   letter-spacing: .09em !important;
+  }
+  & :is(.sidebar-layout-toggle, .ws01-switcher-button) {
+   background: var(--rail-surface) !important;
+   color: var(--rail-ink) !important;
+   border: 1px solid var(--rail-line) !important;
+   box-shadow: none !important;
+  }
+  & :is(.sidebar-layout-toggle, .ws01-switcher-button):hover {
+   background: var(--rail-hover) !important;
+  }
+  & .sidebar-layout-toggle-glyph, & .ws01-chevron { color: var(--rail-muted) !important; }
+  & .workspace-switcher { box-shadow: none !important; }
+  & .workspace-name { color: var(--rail-ink) !important; font-weight: 700 !important; }
+  & .workspace-icon {
+   background: var(--rail-selected) !important;
+   color: var(--rail-accent) !important;
+   box-shadow: none !important;
+  }
+
+  & .aps-board-search-field {
+   position: relative;
+   background: var(--rail-hover) !important;
+   border: 1px solid var(--rail-line) !important;
+   border-radius: 9px !important;
+   box-shadow: none !important;
+   padding-inline: 11px 6px !important;
+  }
+  & .aps-board-search-field::before, & .aps-board-search-field .aps-search-mark {
+   display: none !important;
+  }
+  & .aps-board-search-field svg {
+   display: block !important;
+   position: absolute;
+   inset-inline-start: 11px;
+   top: 50%;
+   transform: translateY(-50%);
+   width: 16px;
+   height: 16px;
+   color: var(--rail-muted);
+   pointer-events: none;
+  }
+  & #aps-sidebar-board-search {
+   background: transparent !important;
+   border: 0 !important;
+   box-shadow: none !important;
+   color: var(--rail-ink) !important;
+   padding-inline-start: 24px !important;
+   font-size: 13px !important;
+  }
+  & #aps-sidebar-board-search::placeholder { color: var(--rail-muted) !important; opacity: 1; }
+  & .aps-board-search-field:focus-within { outline: 2px solid var(--rail-accent); outline-offset: -2px; }
+  & :is(.aps-sidebar-search-empty, .sidebar-empty-recent, .board-nav-section-name, .board-nav-collapse, .board-nav-section-menu > summary) {
+   color: var(--rail-muted) !important;
+  }
+
+  & .sidebar-nav-scroll { scrollbar-color: var(--rail-line) var(--rail-surface); }
+  & #sidebar-navigation-content {
+   & .side-section {
+    color: var(--rail-muted) !important;
+    border-color: var(--rail-line) !important;
+    text-transform: uppercase !important;
+    font: 700 10.5px/1.4 system-ui !important;
+    letter-spacing: .08em !important;
    }
-   & .nav-label {font-weight:520!important;color:inherit!important}
-   & .nav-ico {background:none!important;color:#9ccaff!important;box-shadow:none!important}
-   & .nav-ico svg {color:inherit!important;stroke-width:1.8}
-   & :is(.nav-link,.aps-sidebar-app-row,.aps-sidebar-app-child) {border-radius:9px!important}
-   & :is(.nav-link,.aps-sidebar-app-row,.aps-sidebar-app-child):hover {background:var(--rail-hover)!important;color:white!important}
-   & :is(.nav-link.active,.aps-sidebar-app-group.is-current-app>.aps-sidebar-app-row,.aps-sidebar-app-child.is-current) {
-    background:#1357ce!important;color:#fff!important;box-shadow:inset 3px 0 #51f0d1!important;
+   & .side-section:has([data-app-disclosure]) { padding-block-end: 2px !important; }
+   & [data-app-disclosure] {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    min-height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
+    font: inherit;
+    text-transform: inherit;
+    letter-spacing: inherit;
    }
-   & .aps-sidebar-app-row > .nav-link {background:transparent!important;box-shadow:none!important}
-   & :is(.nav-link.active,.is-current-app) .nav-ico {color:white!important}
-   & .nav-link.active .nav-label {font-weight:720!important}
-   & .aps-sidebar-app-toggle:hover {background:#ffffff26!important}
-   & .aps-sidebar-app-sections {border-left-color:#436293!important}
-   & .aps-sidebar-app-child[aria-disabled=true] {color:#99accc!important}
-   & .sidebar-board-icon {color:#c7dbff!important;background:#203c68!important}
-   & .board-nav-section-header {background:transparent!important}
+   & [data-app-disclosure]:enabled:hover { color: var(--rail-accent); }
+   & [data-app-disclosure]:disabled { cursor: default; }
+   & [data-app-disclosure] svg { margin-inline-start: auto; width: 16px; transform: rotate(90deg); }
+   & [data-app-disclosure][aria-expanded=false] svg { transform: none; }
+   & :is(.rail-total, .nav-count, .sidebar-recent-count) {
+    color: var(--rail-muted) !important;
+    background: var(--rail-hover) !important;
+    border-radius: 6px !important;
+    padding-inline: 6px !important;
+    font: 650 11px/18px system-ui !important;
+    font-variant-numeric: tabular-nums !important;
+    letter-spacing: 0 !important;
+   }
+   & :is(.nav-link, .aps-sidebar-app-row, .aps-sidebar-app-toggle, .aps-sidebar-app-child) {
+    color: var(--rail-ink) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border-color: transparent !important;
+    border-radius: 8px !important;
+   }
+   & .nav-label { color: inherit !important; font-weight: 580 !important; }
+   & .nav-ico {
+    background: transparent !important;
+    color: var(--rail-muted) !important;
+    box-shadow: none !important;
+    flex-shrink: 0;
+   }
+   & .nav-ico svg { color: inherit !important; stroke-width: 1.8; }
+   @media (hover: hover) {
+    & :is(.nav-link, .aps-sidebar-app-row, a.aps-sidebar-app-child):hover {
+     background: var(--rail-hover) !important;
+    }
+    & .aps-sidebar-app-toggle:enabled:hover {
+     color: var(--rail-accent) !important;
+     background: var(--rail-selected) !important;
+    }
+   }
+   & :is(.nav-link.active, .aps-sidebar-app-child.is-current) {
+    color: var(--rail-accent) !important;
+    background: var(--rail-selected) !important;
+    box-shadow: inset 3px 0 var(--rail-accent) !important;
+   }
+   & .aps-sidebar-app-row > .nav-link { background: transparent !important; box-shadow: none !important; }
+   & .aps-sidebar-app-group.is-current-app > .aps-sidebar-app-row {
+    color: var(--rail-accent) !important;
+    background: var(--rail-hover) !important;
+   }
+   & .aps-sidebar-app-group.is-current-app:not(:has(.aps-sidebar-app-sections:not([hidden]) .is-current)) > .aps-sidebar-app-row {
+    background: var(--rail-selected) !important;
+    box-shadow: inset 3px 0 var(--rail-accent) !important;
+   }
+   & :is(.nav-link.active, .is-current-app) .nav-ico, & .is-current-app .aps-sidebar-app-toggle {
+    color: var(--rail-accent) !important;
+   }
+   & :is(.nav-link.active, .is-current-app) .nav-label { font-weight: 720 !important; }
+   & .aps-sidebar-app-sections { border-color: var(--rail-line) !important; }
+   & .aps-sidebar-app-child[aria-disabled=true] { color: var(--rail-muted) !important; }
+   & .board-nav-section-header { background: transparent !important; }
+  }
+  & :is(a, button, summary):focus-visible {
+   outline: 2px solid var(--rail-accent) !important;
+   outline-offset: -2px !important;
+  }
  }
- & :is(a,button,summary):focus-visible {outline:2px solid #77e1ff!important;outline-offset:-2px!important}
-}
-@media(min-width:811px){
- #app .shell:not(.sidebar-user-collapsed) > [data-admin-rail][data-apps-folded] #sidebar-navigation-content nav[aria-label=Primary] > :is([data-global-search-application],.aps-sidebar-app-group) {display:none!important}
-}
-@media(max-width:810px){
- #app .shell.sidebar-mobile-open > [data-admin-rail][data-apps-folded] #sidebar-navigation-content nav[aria-label=Primary] > :is([data-global-search-application],.aps-sidebar-app-group) {display:none!important}
- #app .shell.sidebar-mobile-open > [data-admin-rail] #sidebar-navigation-content [data-app-disclosure] {min-height:44px}
-}
-}
-@layer signed-navigation {
- #app .shell > [data-admin-rail] .sidebar-brand-subtitle {color:var(--rail-muted)!important}
- #app .shell > [data-admin-rail] .aps-board-search-field {padding-left:9px!important;padding-right:4px!important}
- #app .shell > [data-admin-rail] .nav-link .nav-ico {flex-shrink:0}
- #app .shell > [data-admin-rail] [data-app-disclosure]:disabled {cursor:default}
- @media (prefers-reduced-motion:no-preference) {
-  #app [data-app-disclosure] svg {transition:transform 140ms ease-out}
+ @media (min-width: 811px) and (pointer: fine) {
+  #app .shell:not(.sidebar-user-collapsed) > [data-admin-rail] {
+   & .sidebar-brand-wrap { padding: 16px 46px 13px 13px !important; }
+   & .brand { padding: 0 !important; gap: 8px !important; }
+   & .brand-text { font-size: 14px !important; }
+   & .brand-mark { width: 32px !important; height: 32px !important; }
+   & .sidebar-layout-toggle { inset-block-start: 16px; inset-inline-end: 12px; }
+   & .sidebar-nav-scroll { padding-block-start: 6px; }
+   & #sidebar-navigation-content .side-section { margin-inline: 14px !important; }
+   & #sidebar-navigation-content .nav-list .side-section { margin-inline: 5px !important; }
+   & #sidebar-navigation-content .nav-link { min-height: 38px !important; }
+   & #sidebar-navigation-content .aps-sidebar-app-toggle { min-height: 38px !important; flex-basis: 36px; }
+   & #sidebar-navigation-content .aps-sidebar-app-child { min-height: 34px !important; }
+  }
+ }
+ @media (min-width: 811px) {
+  #app .shell:not(.sidebar-user-collapsed) > [data-admin-rail][data-apps-folded] #sidebar-navigation-content nav[aria-label=Primary] > :is([data-global-search-application], .aps-sidebar-app-group) {
+   display: none !important;
+  }
+  #app .shell.sidebar-user-collapsed > [data-admin-rail] .aps-sidebar-app-group.is-current-app > .aps-sidebar-app-row {
+   background: var(--rail-selected) !important;
+   box-shadow: inset 3px 0 var(--rail-accent) !important;
+  }
+ }
+ @media (max-width: 810px) {
+  #app .shell.sidebar-mobile-open > [data-admin-rail][data-apps-folded] #sidebar-navigation-content nav[aria-label=Primary] > :is([data-global-search-application], .aps-sidebar-app-group) {
+   display: none !important;
+  }
+  #app .shell.sidebar-mobile-open > [data-admin-rail] {
+   & .aps-board-search-field { min-height: 44px; }
+   & :is(.sidebar-layout-toggle, .ws01-switcher-button) { min-height: 44px !important; }
+   & .sidebar-layout-toggle { min-width: 44px; }
+   & .sidebar-nav-scroll { padding-block-start: 4px; }
+   & #sidebar-navigation-content .side-section { margin-block: 12px 3px !important; }
+   & #sidebar-navigation-content .side-section:not(:first-child) { padding-block-start: 8px !important; }
+   & #sidebar-navigation-content [data-app-disclosure] { min-height: 44px; }
+  }
+  #app .shell:not(.sidebar-mobile-open) > [data-admin-rail] .aps-sidebar-app-group.is-current-app > .aps-sidebar-app-row {
+   background: var(--rail-selected) !important;
+   box-shadow: inset 3px 0 var(--rail-accent) !important;
+  }
+ }
+ @media (prefers-reduced-motion: no-preference) {
+  #app [data-app-disclosure] svg { transition: transform 140ms ease-out; }
+ }
+ @media (forced-colors: active) {
+  #app .shell > [data-admin-rail] :is(.nav-link.active, .aps-sidebar-app-child.is-current) {
+   outline: 1px solid Highlight !important;
+   outline-offset: -2px !important;
+  }
+  #app .shell > [data-admin-rail] :is(a, button, summary):focus-visible {
+   outline: 2px dashed Highlight !important;
+  }
  }
 }
 

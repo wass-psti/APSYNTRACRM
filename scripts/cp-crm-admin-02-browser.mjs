@@ -100,6 +100,16 @@ try {
         if (!url.startsWith(base) || route.request().method() !== "GET")
           return route.abort();
         const path = new URL(url).pathname.slice(new URL(base).pathname.length);
+        if (
+          !hosted &&
+          path === "apsyntra-styles.bundle.css" &&
+          process.env.RAIL_BASELINE_CSS
+        ) {
+          return route.fulfill({
+            path: process.env.RAIL_BASELINE_CSS,
+            contentType: "text/css",
+          });
+        }
         if (path === "fixture.html")
           return route.fulfill({
             contentType: "text/html",
@@ -157,6 +167,20 @@ try {
           active: getComputedStyle(link).backgroundColor,
           rail: rail.clientWidth,
           overflow: document.documentElement.scrollWidth - innerWidth,
+          surface: getComputedStyle(rail)
+            .getPropertyValue("--shell-surface")
+            .trim(),
+          selected: getComputedStyle(rail)
+            .getPropertyValue("--shell-selected")
+            .trim(),
+          accent: getComputedStyle(rail)
+            .getPropertyValue("--shell-accent")
+            .trim(),
+          ink: getComputedStyle(link).color,
+          marker: getComputedStyle(link).boxShadow,
+          brandClipped:
+            rail.querySelector(".brand-text").scrollWidth >
+            rail.querySelector(".brand-text").clientWidth + 1,
           controls: [
             ...document.querySelectorAll(".aps-sidebar button,.aps-sidebar a"),
           ].filter(
@@ -172,18 +196,65 @@ try {
         await page.close();
         continue;
       }
-      assert.equal(stats.background, "rgb(9, 30, 70)");
-      assert.equal(stats.active, "rgb(19, 87, 206)");
+      // These tokens are owned by the existing shared shell, not by the rail.
+      const normalizedColor = (value) =>
+        page.evaluate((value) => {
+          const sample = document.createElement("span");
+          sample.style.color = value;
+          document.body.append(sample);
+          const color = getComputedStyle(sample).color;
+          sample.remove();
+          return color;
+        }, value);
+      assert.equal(stats.background, await normalizedColor(stats.surface));
+      assert.equal(stats.active, await normalizedColor(stats.selected));
+      const accent = await normalizedColor(stats.accent);
+      assert.equal(stats.ink, accent);
+      assert.ok(stats.marker.includes(accent));
       assert.ok(stats.overflow <= 1);
       assert.equal(stats.controls, 0);
+      assert.equal(stats.brandClipped, false);
       if (width <= 810)
         await el(".shell").evaluate((n) =>
           n.classList.add("sidebar-mobile-open"),
         );
       await capture("-expanded");
+      const searchBox = el(".aps-board-search-field");
+      const searchInput = el("#aps-sidebar-board-search");
+      assert.ok(
+        (await searchBox.boundingBox()).height >= (width <= 810 ? 44 : 36),
+      );
+      await searchInput.focus();
+      assert.equal(
+        await searchBox.evaluate((n) => getComputedStyle(n).outlineColor),
+        accent,
+      );
+      await searchInput.blur();
       const group = el("[data-sidebar-app-toggle=tradelink]");
       await group.click();
-      assert.ok(await el("[data-sidebar-child]").isVisible());
+      const child = el("[data-sidebar-child]");
+      assert.ok(await child.isVisible());
+      // A selected child gets the indicator; its parent remains a distinct context row.
+      await group.evaluate((button) => {
+        const group = button.closest(".aps-sidebar-app-group");
+        group.classList.add("is-current-app");
+        group.querySelector("[data-sidebar-child]").classList.add("is-current");
+      });
+      assert.notEqual(
+        await child.evaluate((n) => getComputedStyle(n).backgroundColor),
+        await group.evaluate(
+          (n) => getComputedStyle(n.parentElement).backgroundColor,
+        ),
+      );
+      if (width <= 810) assert.ok((await child.boundingBox()).height >= 44);
+      await capture("-nested");
+      await group.evaluate((button) => {
+        const group = button.closest(".aps-sidebar-app-group");
+        group.classList.remove("is-current-app");
+        group
+          .querySelector("[data-sidebar-child]")
+          .classList.remove("is-current");
+      });
       await group.click();
       const fold = el("[data-app-disclosure]");
       await fold.click();
