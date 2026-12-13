@@ -458,4 +458,5 @@ if (app) {
 mountSidebarTools(app);
 mountBoardNavigationSections(app);
 mountAccountMenu(app, {getTheme: () => theme, setTheme});
+app?.addEventListener('apsyntra:appearance', event => setTheme(event.detail));
 mountDashboardSearch(app);

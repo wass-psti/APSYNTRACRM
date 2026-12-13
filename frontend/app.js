@@ -547,7 +547,7 @@ async function ensureTeamsController(){
  if(teamsController)return teamsController;
  // The Teams role-management editor is deliberately loaded only after the route
  // is opened, preserving the existing signed anonymous startup module budget.
- const {TeamsController}=await import('./teams/teams-controller.js?v=cp-crm-dropdown-02a2-20261205');
+ const {TeamsController}=await import('./teams/teams-controller.js?v=cp-crm-dropdown-02a2-20261205-admin02');
  if(!teamsController)teamsController=new TeamsController({api:db,auth,
    getContext:()=>state.workspaceTransitionPending?null:state.context,getBoards:()=>state.boards,
    loadDepartmentReferences:async()=>{
@@ -1536,7 +1536,7 @@ function sidebar(){
    active:active(key),escape:e,chevron:sidebarIcon('chevron')}):parent;
  }).join('');
  const applicationSection=applications.length?
-  '<div class="side-section sidebar-nav-section">Application</div>'+applicationNav:'';
+  '<div class="side-section sidebar-nav-section" data-app-heading>Application</div>'+applicationNav:'';
  const nav=sidebarNav('#/overview','Overview','overview',active('overview'))+
   sidebarNav('#/boards','Boards','boards',active('boards'),{count:state.boards.filter(board=>!isStandaloneApplicationBoard(board)).length})+
   applicationSection+
@@ -1547,7 +1547,7 @@ function sidebar(){
   '<div class="side-section sidebar-nav-section">Account</div>'+
   sidebarNav('#/settings','Settings','settings',active('settings'))+
   (engineeringUi?sidebarNav('#/acceptance','Pages acceptance','acceptance',active('acceptance')):'');
- return `<aside class="sidebar aps-sidebar" aria-label="Workspace sidebar" data-app-order-scope="${e(appOrderScope())}" data-board-nav-scope="${e(appOrderScope())}" data-app-order="${e(JSON.stringify(state.appOrder?.workspaceId===state.context?.workspace_id?state.appOrder.order:[]))}" data-app-order-editable="${state.appOrder?.workspaceId===state.context?.workspace_id&&state.appOrder.canEdit===true?'true':'false'}">
+ return `<aside class="sidebar aps-sidebar" aria-label="Workspace sidebar" data-admin-rail data-aps-dark-skip data-app-order-scope="${e(appOrderScope())}" data-board-nav-scope="${e(appOrderScope())}" data-app-order="${e(JSON.stringify(state.appOrder?.workspaceId===state.context?.workspace_id?state.appOrder.order:[]))}" data-app-order-editable="${state.appOrder?.workspaceId===state.context?.workspace_id&&state.appOrder.canEdit===true?'true':'false'}">
   <div class="sidebar-brand-wrap">
    <a href="#/overview" class="brand" aria-label="APSYNTRA CRM — Go to overview" title="Go to overview">
     <img class="brand-mark" src="./frontend/apsyntra-logo.webp" alt="" width="37" height="37" decoding="async"/>
@@ -1769,7 +1769,10 @@ function syncApplicationRoleTabs(shellElement){
    launch.dataset.action='native-local-roles';
    launch.dataset.moduleId=moduleId;
   }
-  rolePanel.append(heading,description);
+  const symbol=document.createElement('span');
+  symbol.className='application-role-symbol';
+  symbol.innerHTML=sidebarIcon('roles');
+  rolePanel.append(symbol,heading,description);
   if(moduleId==='tool-traceability'||currentNativeLocalRoleModule()===moduleId)rolePanel.append(launch);
   else description.textContent='Configure application entry. Existing operational roles and domain memberships remain unchanged.';
   content.after(rolePanel);
@@ -3435,8 +3438,15 @@ function settingsPage(){
   <details class="account-mobile-menu"><summary aria-label="Open navigation"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg></summary><div class="account-mobile-menu-content"><nav aria-label="Workspace navigation"><a href="#/overview">Dashboard</a><a href="#/boards">Boards</a><button type="button" data-action="ws01-open">Workspaces</button></nav><div class="settings-mobile-menu"></div></div></details>
   <strong>Settings</strong>${accountAvatar}
  </header>
- <section class="account-heading" aria-labelledby="settings-title"><h1 id="settings-title">Account</h1><p>Manage your profile and sign-in details.</p></section>
- <div class="account-layout account-layout-simple"><div class="account-cards">
+ <section class="account-heading" aria-labelledby="settings-title"><span class="account-symbol">${settingsIcon('settings')}</span><div><h1 id="settings-title">Account settings</h1><p>Manage your profile and sign-in details.</p></div></section>
+ <div class="account-layout account-layout-simple">
+ <nav class="settings-index" data-aps-dark-skip aria-label="Settings categories">
+ <button type="button" data-settings-go="account-profile">${settingsIcon('user')}Profile</button>
+ <button type="button" data-settings-go="account-appearance">${settingsIcon('palette')}Appearance</button>
+ <button type="button" data-settings-go="account-security">${settingsIcon('shield')}Security</button>
+ ${state.roleVerified===true?'<button type="button" data-settings-go="account-checks">'+settingsIcon('activity')+'Diagnostics</button>':''}
+ </nav>
+ <div class="account-cards">
  <section class="account-card account-profile" id="account-profile" aria-label="Profile">
   <div class="account-identity"><button type="button" class="account-avatar-edit" data-action="account-photo-open" aria-label="Change photo">${accountAvatar}<span class="account-avatar-pencil" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4 16-1 5 5-1L20 8l-4-4L4 16zM14 6l4 4"/></svg></span><span class="account-avatar-tooltip" role="tooltip">Change photo</span></button><div class="account-identity-copy"><h2>${e(name())}</h2><p>${e(role)}</p><div class="account-badges"><span class="account-status${active?' is-active':''}"><span aria-hidden="true">●</span> ${e(status)}</span>${verified?'<span class="account-verified">✓ Verified account</span>':''}</div></div></div>
   <section class="settings-profile-editor account-name-editor" aria-labelledby="settings-display-name-title">
@@ -3457,6 +3467,10 @@ function settingsPage(){
   <div class="account-row"><div class="account-row-copy"><span>Workspace</span><strong>${e(workspaceName())}</strong></div></div>
  </section>
  <dialog id="account-photo" class="account-photo account-photo-dialog" aria-labelledby="account-photo-heading"><div class="account-photo-modal-heading"><div><h2 id="account-photo-heading">Change profile photo</h2><p>Choose a photo to use across APSYNTRA CRM.</p></div><button type="button" class="account-button" data-action="account-photo-close" aria-label="Close">×</button></div>${photo}<div class="account-photo-modal-footer"><button type="button" class="secondary account-button" data-action="account-photo-close">Cancel</button><button type="button" class="primary" data-account-photo-submit disabled>Save photo</button></div></dialog>
+ <section class="account-card account-appearance" id="account-appearance" aria-label="Appearance">
+ <div><h2>Appearance</h2><p>Choose a theme for this browser.</p></div>
+ <div data-appearance-root data-aps-dark-skip><p>Theme options are also available in your account menu.</p></div>
+ </section>
  <section class="account-card account-security" id="account-security" aria-labelledby="account-security-heading">
  <h2 id="account-security-heading">Security</h2>
  <details class="account-password"><summary class="account-row"><div class="account-row-copy"><span>Password</span><strong class="account-password-closed">Change your sign-in password</strong><strong class="account-password-open">Choose a new password, then confirm it</strong></div><span class="account-button account-password-change">Change password</span></summary>
@@ -3469,7 +3483,7 @@ function settingsPage(){
  </form></details>
  <div class="account-row"><div class="account-row-copy"><span>This device</span><strong>Signed in as ${e(String(name()).trim().split(/\s+/)[0]||'Member')}</strong></div><button type="button" class="secondary account-button account-signout" data-action="logout">Sign out</button></div>
  </section>
- ${state.roleVerified===true?`<details class="account-diagnostics" ${state.performanceBusy||state.boardTtSignedBusy||state.acceptanceBusy||report||state.boardTtSignedResult||state.acceptance?'open':''}><summary>Advanced account diagnostics</summary><div class="account-diagnostics-content"><div class="account-row"><div class="account-row-copy"><span>Inherited identity role</span><strong>${e(p.platform_role||'unverified')}</strong></div></div><div class="account-row"><div class="account-row-copy"><span>Workspace relationship</span><strong>${e(workspaceRelationLabel(state.workspaceRelationSnapshot,state.context))}</strong></div></div><div class="account-row"><div class="account-row-copy"><span>User identifier</span><strong>${e(state.context.user_id)}</strong></div></div>${performancePanel}<section class="panel settings-session-panel settings-entrance" aria-labelledby="settings-session-heading"><div class="panel-header settings-panel-header"><div class="settings-panel-title"><span aria-hidden="true">${settingsIcon('lock')}</span><h3 id="settings-session-heading">Session security</h3></div><span class="settings-session-indicator"><span class="online-dot"></span>Authenticated</span></div>
+ ${state.roleVerified===true?`<details class="account-diagnostics" id="account-checks" ${state.performanceBusy||state.boardTtSignedBusy||state.acceptanceBusy||report||state.boardTtSignedResult||state.acceptance?'open':''}><summary>Advanced account diagnostics</summary><div class="account-diagnostics-content"><div class="account-row"><div class="account-row-copy"><span>Inherited identity role</span><strong>${e(p.platform_role||'unverified')}</strong></div></div><div class="account-row"><div class="account-row-copy"><span>Workspace relationship</span><strong>${e(workspaceRelationLabel(state.workspaceRelationSnapshot,state.context))}</strong></div></div><div class="account-row"><div class="account-row-copy"><span>User identifier</span><strong>${e(state.context.user_id)}</strong></div></div>${performancePanel}<section class="panel settings-session-panel settings-entrance" aria-labelledby="settings-session-heading"><div class="panel-header settings-panel-header"><div class="settings-panel-title"><span aria-hidden="true">${settingsIcon('lock')}</span><h3 id="settings-session-heading">Session security</h3></div><span class="settings-session-indicator"><span class="online-dot"></span>Authenticated</span></div>
  <div class="panel-body settings-panel-body"><div class="settings-session-intro"><span class="settings-session-intro-badge" aria-hidden="true">${settingsIcon('shield')}</span><p class="muted csp-u032" >Your login uses the existing Supabase Auth project. Your session refreshes automatically and is kept in this browser tab.</p></div>
  <div class="note settings-session-callout">${settingsIcon('shield')}<span>The application never requires a database password or privileged backend key. Permissions are enforced by the existing workspace RPCs and row-level security.</span></div>
  <div class="settings-detail settings-auth-detail"><label>Authentication</label><strong>Signed in and verified</strong></div>

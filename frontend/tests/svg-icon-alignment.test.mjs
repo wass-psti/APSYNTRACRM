@@ -57,7 +57,9 @@ test('shared CSS uses existing component scopes, without stretching decorative S
   assert.ok(!block.includes('position:'),path+' do not move icons out of layout');
   assert.ok(!block.includes('!important'),path+' avoid cascade inflation');
  }
- assert.match(readFileSync('frontend/role-configuration-ui.js','utf8'),/class="role-hero-art" viewBox="0 0 420 210"/);
+ // The role header uses a compact Lucide shield in place of wide decorative artwork.
+ assert.match(readFileSync('frontend/role-configuration-ui.js','utf8'),/class="rc-emblem".*roleConfigurationIcon\('shield'\)/);
+ assert.match(roleConfigurationIcon('shield'),/class="role-icon" viewBox="0 0 24 24"/);
  assert.match(readFileSync('frontend/pages-acceptance-ui.js','utf8'),/viewBox="0 0 300 210"/);
 });
 

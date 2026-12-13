@@ -93,3 +93,11 @@ export async function mountNotificationTools(container, props) {
   ]);
   return bundle.mountNotificationTools(container, props);
 }
+
+export async function mountAppearance(container, props) {
+  const [bundle] = await Promise.all([
+    loadGlobalSearchReactBundle(),
+    loadGlobalSearchReactStylesheet(container),
+  ]);
+  return bundle.mountAppearance(container, props);
+}
