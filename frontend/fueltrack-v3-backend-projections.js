@@ -11,7 +11,9 @@ const validRow=r=>r&&uuid.test(r.id||'')&&allowed.has(r.state)&&
  typeof r.created_at==='string'&&Number.isFinite(Date.parse(r.created_at))&&
  (r.is_mine===undefined||typeof r.is_mine==='boolean')&&
  (r.summary_only===undefined||typeof r.summary_only==='boolean')&&
- (r.summary_only!==true||Object.keys(r.details).length===0);
+ (r.summary_only!==true||(Object.keys(r.details).length===0&&
+  !['requested_by','board_item_id','actual_amount','fuel_liters','receipt_number','receipt']
+   .some(key=>Object.prototype.hasOwnProperty.call(r,key))));
 const summaryKeys=['total','submitted','approved','rejected','refuelingDone','completed'];
 const validSummary=s=>s&&typeof s==='object'&&
  summaryKeys.every(k=>validCount(s[k]));
