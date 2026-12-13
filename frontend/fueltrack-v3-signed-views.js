@@ -308,7 +308,8 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
     '<h3>Find a request</h3><p>Filter the verified ledger without changing request records.</p>'+
    '</div><span class="ft3-request-workspace-count" aria-live="polite">'+
     num.format(m.count)+' matching in loaded records</span></div>'+
-   '<div class="ft3-request-filters ft3-request-scope" role="group" aria-label="Request ownership view">'+scopeMarkup+'</div>'+\n   (scopeWarning?'<p class="ft3-analytics-footnote" role="status">'+esc(scopeWarning)+'</p>':'')+
+   '<div class="ft3-request-filters ft3-request-scope" role="group" aria-label="Request ownership view">'+scopeMarkup+'</div>'+
+   (scopeWarning?'<p class="ft3-analytics-footnote" role="status">'+esc(scopeWarning)+'</p>':'')+
    '<div class="ft3-request-filters" aria-label="Request status filters">'+filterMarkup+'</div>'+
    '<div class="ft3-requests-toolbar"><label class="ft3-request-search" for="ft3-signed-request-search">'+
     '<span aria-hidden="true">⌕</span><input id="ft3-signed-request-search" type="search" '+
