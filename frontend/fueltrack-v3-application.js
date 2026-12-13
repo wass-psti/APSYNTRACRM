@@ -9,9 +9,9 @@ export {FUELTRACK_V3_APPLICATION_ROUTE} from './fueltrack-v3-application-route.j
 import {renderFuelTrackApprovals,fuelTrackApprovalModel} from './fueltrack-v3-approvals.js?v=cp-ft-ops-01a-m3-01-20261210';
 import {renderFuelTrackLightFuels,renderFuelTrackRefuelingDialog,fuelTrackLightFuelsModel} from './fueltrack-v3-lightfuels.js';
 import {renderFuelTrackActivity,fuelTrackActivityModel} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127';
-import {renderFuelTrackSignedDashboardRich,renderFuelTrackSignedRequestsRich,renderFuelTrackSignedAnalyticsRich,fuelTrackSignedAnalyticsModel,modelFuelTrackSignedRequests} from './fueltrack-v3-signed-views.js?v=cp-ft-all-requests-redesign-02-20261126';
+import {renderFuelTrackSignedDashboardRich,renderFuelTrackSignedRequestsRich,renderFuelTrackSignedAnalyticsRich,fuelTrackSignedAnalyticsModel,modelFuelTrackSignedRequests} from './fueltrack-v3-signed-views.js?v=cp-ft-all-requests-redesign-02-20261126-cp-crm-unified-visibility-vis01-20261213';
 import {fuelTrackAnalyticsModel} from './fueltrack-v3-analytics.js';
-import {verifyFuelTrackBackendSnapshot,projectFuelTrackApprovals,projectFuelTrackLightFuels,renderFuelTrackSignedDashboard,renderFuelTrackSignedRequests,renderFuelTrackSignedAnalytics} from './fueltrack-v3-backend-projections.js';
+import {verifyFuelTrackBackendSnapshot,projectFuelTrackApprovals,projectFuelTrackLightFuels,renderFuelTrackSignedDashboard,renderFuelTrackSignedRequests,renderFuelTrackSignedAnalytics} from './fueltrack-v3-backend-projections.js?v=cp-crm-unified-visibility-vis01-20261213';
 export const FUELTRACK_V3_ID=WORK_MANAGEMENT_BOARD_IDS.fueltrack;
 const MARKER='[APSYNTRA:MODULE:fueltrack:v1]';
 const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));

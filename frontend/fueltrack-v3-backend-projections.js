@@ -8,18 +8,114 @@ const validRow=r=>r&&uuid.test(r.id||'')&&allowed.has(r.state)&&
  ['vehicle','container'].includes(r.kind)&&Number.isSafeInteger(Number(r.revision))&&
  Number(r.revision)>0&&r.details&&typeof r.details==='object'&&!Array.isArray(r.details)&&
  typeof r.requestor_name==='string'&&r.requestor_name.length<=200&&
- typeof r.created_at==='string'&&Number.isFinite(Date.parse(r.created_at));
-const reference=r=>r.kind==='vehicle'?String(r.details.plate||'').slice(0,100):
+ typeof r.created_at==='string'&&Number.isFinite(Date.parse(r.created_at))&&
+ (r.is_mine===undefined||typeof r.is_mine==='boolean')&&
+ (r.summary_only===undefined||typeof r.summary_only==='boolean')&&
+ (r.summary_only!==true||Object.keys(r.details).length===0);
+const summaryKeys=['total','submitted','approved','rejected','refuelingDone','completed'];
+const validSummary=s=>s&&typeof s==='object'&&
+ summaryKeys.every(k=>validCount(s[k]));
+const validSharedSummaryCounts=s=>s&&typeof s==='object'&&
+ Object.keys(s).length===summaryKeys.length&&summaryKeys.every(k=>validCount(s[k]))&&
+ Number(s.total)===Number(s.submitted)+Number(s.approved)+Number(s.rejected)+
+ Number(s.refuelingDone)+Number(s.completed);
+const uniqueRows=rows=>Array.isArray(rows)&&rows.length<=200&&rows.every(validRow)&&
+ new Set(rows.map(r=>r.id)).size===rows.length;
+const sharedRowKeys=['created_at','id','is_mine','kind','requestor_name','revision','state','updated_at'];
+const newestFirst=rows=>rows.every((row,index)=>{
+ if(index===0)return true;
+ const previous=rows[index-1];
+ return previous.created_at>row.created_at||
+  (previous.created_at===row.created_at&&previous.id.toLowerCase()>row.id.toLowerCase());
+});
+const validSharedRow=r=>r&&typeof r==='object'&&
+ Object.keys(r).sort().join('|')===sharedRowKeys.join('|')&&
+ uuid.test(r.id||'')&&allowed.has(r.state)&&['vehicle','container'].includes(r.kind)&&
+ Number.isSafeInteger(Number(r.revision))&&Number(r.revision)>0&&
+ typeof r.is_mine==='boolean'&&typeof r.requestor_name==='string'&&
+ r.requestor_name.length>0&&r.requestor_name.length<=200&&!r.requestor_name.includes('@')&&
+ typeof r.created_at==='string'&&Number.isFinite(Date.parse(r.created_at))&&
+ typeof r.updated_at==='string'&&Number.isFinite(Date.parse(r.updated_at));
+const reference=r=>r.summary_only?'Shared summary':r.kind==='vehicle'?
+ String(r.details.plate||'').slice(0,100):
  'Container × '+String(Number(r.details.containerCount)||0);
+export function verifyFuelTrackSharedSummary(snapshot,boardId,workspaceId){
+ if(!snapshot||snapshot.status!=='VERIFIED_SHARED_SUMMARY_READ'||
+   snapshot.boardId!==boardId||snapshot.workspaceId!==workspaceId||
+   !['Admin','User'].includes(snapshot.role)||!Array.isArray(snapshot.rows)||
+   !Array.isArray(snapshot.myRows)||!snapshot.summary||!snapshot.mySummary||
+   !validSharedSummaryCounts(snapshot.summary)||!validSharedSummaryCounts(snapshot.mySummary)||
+   !Number.isSafeInteger(snapshot.limit)||snapshot.limit<1||snapshot.limit>200||
+   snapshot.rows.length!==Math.min(Number(snapshot.summary.total),snapshot.limit)||
+   snapshot.myRows.length!==Math.min(Number(snapshot.mySummary.total),snapshot.limit)||
+   !snapshot.rows.every(validSharedRow)||!snapshot.myRows.every(r=>validSharedRow(r)&&r.is_mine)||
+   !newestFirst(snapshot.rows)||!newestFirst(snapshot.myRows)||
+   typeof snapshot.hasMore!=='boolean'||typeof snapshot.hasMoreMine!=='boolean'||
+   Number(snapshot.summary.total)<snapshot.rows.length||
+   Number(snapshot.mySummary.total)<snapshot.myRows.length||
+   Number(snapshot.mySummary.total)>Number(snapshot.summary.total)||
+   summaryKeys.some(key=>Number(snapshot.mySummary[key])>Number(snapshot.summary[key]))||
+   snapshot.hasMore!==(Number(snapshot.summary.total)>snapshot.limit)||
+   snapshot.hasMoreMine!==(Number(snapshot.mySummary.total)>snapshot.limit))return null;
+ const rowIds=snapshot.rows.map(r=>r.id);
+ const myIds=snapshot.myRows.map(r=>r.id);
+ return new Set(rowIds).size===rowIds.length&&new Set(myIds).size===myIds.length?snapshot:null;
+}
 export function verifyFuelTrackBackendSnapshot(snapshot,boardId,workspaceId){
  if(!snapshot||snapshot.status!=='VERIFIED_READ'||snapshot.boardId!==boardId||
    snapshot.workspaceId!==workspaceId||!['Admin','User'].includes(snapshot.role)||
-   !Array.isArray(snapshot.rows)||snapshot.rows.length>200||
-   !snapshot.rows.every(validRow)||!snapshot.summary||
-   !['total','submitted','approved','rejected','refuelingDone','completed']
-     .every(k=>validCount(snapshot.summary[k])))return null;
- const ids=snapshot.rows.map(r=>r.id);
- return new Set(ids).size===ids.length?snapshot:null;
+   !uniqueRows(snapshot.rows)||!validSummary(snapshot.summary))return null;
+ if(snapshot.myRows!==undefined&&
+   (!uniqueRows(snapshot.myRows)||!snapshot.myRows.every(r=>r.is_mine===true)))return null;
+ if(snapshot.mySummary!==undefined&&!validSummary(snapshot.mySummary))return null;
+ if(snapshot.personalSummary!==undefined&&
+   (!snapshot.personalSummary||typeof snapshot.personalSummary!=='object'))return null;
+ if(snapshot.hasMore!==undefined&&typeof snapshot.hasMore!=='boolean')return null;
+ if(snapshot.hasMoreMine!==undefined&&typeof snapshot.hasMoreMine!=='boolean')return null;
+ return snapshot;
+}
+/** Merge the safe shared projection with only the details already returned by
+ * the existing owner/Admin read. Missing full rows stay summary-only. */
+export function mergeFuelTrackSharedSummary(personal,shared){
+ if(!personal||personal.status!=='VERIFIED_READ'||
+   !['Admin','User'].includes(personal.role)||!Array.isArray(personal.rows)||
+   !verifyFuelTrackBackendSnapshot(personal,personal.boardId,personal.workspaceId))return null;
+ const verified=verifyFuelTrackSharedSummary(shared,personal.boardId,personal.workspaceId);
+ if(!verified||verified.role!==personal.role)return null;
+ const fullById=new Map(personal.rows.map(row=>[row.id,row]));
+ const mergeRow=summaryRow=>{
+  const full=fullById.get(summaryRow.id);
+  if(full&&(full.kind!==summaryRow.kind||full.state!==summaryRow.state||
+    Number(full.revision)!==Number(summaryRow.revision)||full.created_at!==summaryRow.created_at||
+    (full.is_mine!==undefined&&full.is_mine!==summaryRow.is_mine)))return null;
+  if(full)return {...full,requestor_name:summaryRow.requestor_name,
+   is_mine:summaryRow.is_mine,summary_only:false,
+   updated_at:full.updated_at??summaryRow.updated_at};
+  return {...summaryRow,details:{},summary_only:true};
+ };
+ const rows=verified.rows.map(mergeRow);
+ const myRows=verified.myRows.map(mergeRow);
+ if(rows.some(row=>!row)||myRows.some(row=>!row))return null;
+ const summary={...verified.summary};
+ if(personal.role==='Admin'&&personal.summary&&typeof personal.summary==='object'){
+  for(const key of ['totalAmount','totalLiters','approvedToday','rejectedToday',
+    'decisionsToday','pendingCount','activeQueue','completedToday','overdueCount']){
+   if(Object.prototype.hasOwnProperty.call(personal.summary,key))
+    summary[key]=personal.summary[key];
+  }
+ }
+ return verifyFuelTrackBackendSnapshot({
+  ...personal,
+  status:'VERIFIED_READ',
+  rows,
+  myRows,
+  summary,
+  mySummary:verified.mySummary,
+  personalSummary:personal.summary,
+  hasMore:verified.hasMore,
+  hasMoreMine:verified.hasMoreMine,
+  sharedSummaryStatus:verified.status
+ },personal.boardId,personal.workspaceId);
 }
 export function projectFuelTrackApprovals(snapshot){
  if(!snapshot||snapshot.role!=='Admin')return null;
@@ -28,7 +124,7 @@ export function projectFuelTrackApprovals(snapshot){
      .every(k=>validCount(summary[k])))return null;
  const text=(value,max)=>typeof value==='string'&&value.length<=max?value:null;
  const number=(value,max)=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=max?value:null;
- const pending=snapshot.rows.filter(r=>r.state==='submitted').map(r=>({
+ const pending=snapshot.rows.filter(r=>!r.summary_only&&r.state==='submitted').map(r=>({
   id:r.id,title:(reference(r)+' — '+r.requestor_name).slice(0,240),
   createdAt:r.created_at,revision:Number(r.revision),
   requestorName:text(r.requestor_name,200)||'Unknown requester',
@@ -50,13 +146,13 @@ export function projectFuelTrackLightFuels(snapshot){
  if(!snapshot||snapshot.role!=='Admin')return null;
  const summary=snapshot.summary;
  if(!['activeQueue','completed','completedToday','overdueCount'].every(k=>validCount(summary[k])))return null;
- const queue=snapshot.rows.filter(r=>['approved','refueling_done'].includes(r.state)).map(r=>({
+ const queue=snapshot.rows.filter(r=>!r.summary_only&&['approved','refueling_done'].includes(r.state)).map(r=>({
    id:r.id,requestor:r.requestor_name.slice(0,120),type:r.kind,revision:Number(r.revision),
    status:r.state==='approved'?'Awaiting Refueling':'Refueling Done',
    reference:reference(r).slice(0,120),createdAt:r.created_at,
    ...(typeof r.details?.purpose==='string'&&r.details.purpose.trim()?{purpose:r.details.purpose.slice(0,500)}:{})
  }));
- const recent=snapshot.rows.filter(r=>r.state==='completed').slice(0,100).map(r=>({
+ const recent=snapshot.rows.filter(r=>!r.summary_only&&r.state==='completed').slice(0,100).map(r=>({
   id:r.id,requestor:r.requestor_name.slice(0,120),
   reference:reference(r).slice(0,120),completedAt:r.completed_at
  }));
@@ -77,11 +173,14 @@ const statusLabel={submitted:'Submitted',approved:'Approved',rejected:'Rejected'
 export function renderFuelTrackSignedDashboard(snapshot){
  if(!snapshot)return '<p class="ft3-approval-unavailable">Signed FuelTrack data unavailable.</p>';
  const s=snapshot.summary;
+ const finance=snapshot.role==='Admin'?s:(snapshot.personalSummary||{});
+ const spendLabel=snapshot.role==='Admin'?'Completed Spending':'My Completed Spending';
+ const litersLabel=snapshot.role==='Admin'?'Completed Liters':'My Completed Liters';
  return '<section class="ft3-dashboard"><p class="ft3-new-boundary">Verified FuelTrack operations</p>'+
  '<div class="ft3-metrics">'+metric('Total Requests',s.total)+
  metric('Pending Approvals',s.submitted)+metric('Approved',s.approved)+
- metric('Completed',s.completed)+metric('Completed Liters',s.totalLiters??'—')+
- metric('Completed Spending',php(s.totalAmount))+'</div>'+
+ metric('Completed',s.completed)+metric(litersLabel,finance.totalLiters??'—')+
+ metric(spendLabel,php(finance.totalAmount))+'</div>'+
  renderFuelTrackSignedRequests(snapshot,true)+'</section>';
 }
 export function renderFuelTrackSignedRequests(snapshot,compact=false){

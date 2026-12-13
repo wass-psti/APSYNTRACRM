@@ -3409,6 +3409,13 @@
       "file": "20261212045200_cp_tl_gm_approval_recovery_01a.sql",
       "bytes": 7291,
       "sha256": "6871c986bd0131de6517d280589b7ce4cb400a3083dc20c9043b341f79cf5342"
+    },
+    {
+      "version": "20261213094658",
+      "name": "cp_crm_unified_visibility_vis01_fueltrack_shared_summary",
+      "file": "20261213094658_cp_crm_unified_visibility_vis01_fueltrack_shared_summary.sql",
+      "bytes": 5643,
+      "sha256": "537e09185e48e8343f804892aa0a1bf617741840c43add265e4f3b1c44c940a5"
     }
   ],
   "applied_only": [

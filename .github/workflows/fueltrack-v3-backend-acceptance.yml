@@ -5,8 +5,19 @@ on:
       - 'supabase/migrations/20261110021141_fueltrack_v3_backend_core.sql'
       - 'supabase/migrations/20261110021200_fueltrack_v3_board_receipts.sql'
       - 'supabase/migrations/20261110163848_fueltrack_v3_module_scoped_workflows.sql'
+      - 'supabase/migration-candidates/cp-crm-unified-visibility-vis01-fueltrack-shared-summary.sql'
+      - 'sql/tests/fueltrack-v3-shared-summary-acceptance.sql'
       - 'sql/tests/fueltrack-v3-*.sql'
       - 'scripts/fueltrack-v3-backend-disposable.sh'
+      - 'frontend/app.js'
+      - 'frontend/fueltrack-v3-*.js'
+      - 'frontend/fueltrack-react-host.js'
+      - 'frontend/apps/FuelTrack/ui/**'
+      - 'frontend/tests/cp-crm-unified-visibility-vis01.test.mjs'
+      - 'scripts/build-fueltrack-react-host.mjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
       - 'scripts/fueltrack-v3-signed-read-acceptance*.mjs'
       - 'scripts/fueltrack-v3-provider-backup-gate*.mjs'
       - 'scripts/ft3-recovery-archive-audit*.mjs'
@@ -44,3 +55,41 @@ jobs:
         run: node --test scripts/fueltrack-v3-signed-read-acceptance.test.mjs
       - name: Verify current production release policy and signed acceptance gates
         run: node --test scripts/ft3-release-readiness.test.mjs
+
+  frontend:
+    name: FuelTrack VIS-01 frontend and React build validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Check changed JavaScript modules
+        run: |
+          node --check frontend/app.js
+          node --check frontend/fueltrack-v3-domain-client.js
+          node --check frontend/fueltrack-v3-backend-projections.js
+          node --check frontend/fueltrack-v3-signed-views.js
+          node --check frontend/fueltrack-v3-application.js
+          node --check frontend/fueltrack-v3-ui.js
+          node --check frontend/fueltrack-v3-native.js
+      - name: Build the FuelTrack React host from TypeScript source
+        run: npm run build:fueltrack-react
+      - name: Type-check the platform
+        run: npm run typecheck
+      - name: Run VIS-01 and FuelTrack regression tests
+        run: |
+          node --test \
+            frontend/tests/cp-crm-unified-visibility-vis01.test.mjs \
+            frontend/tests/fueltrack-v3-domain-client.test.mjs \
+            frontend/tests/fueltrack-v3-backend-projections.test.mjs \
+            frontend/tests/fueltrack-v3-signed-views.test.mjs \
+            frontend/tests/fueltrack-v3-signed-rich-views.test.mjs \
+            frontend/tests/fueltrack-v3-application.test.mjs \
+            frontend/tests/fueltrack-react-host.test.mjs

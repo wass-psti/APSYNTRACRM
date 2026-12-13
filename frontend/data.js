@@ -154,7 +154,7 @@ const BOARD_READ_RPC=new Set([
  'tl03_documents_page','tl03_document_read','tl03_document_history','tl03_document_revision_bundle',
  // Assigned reviewer projection is read-only despite its VOLATILE PL/pgSQL wrapper.
  'tl03_assigned_documents',
- 'fueltrack_v3_read','fueltrack_v3_analytics','fueltrack_v3_audit_read',
+ 'fueltrack_v3_read','fueltrack_v3_shared_summary_read','fueltrack_v3_analytics','fueltrack_v3_audit_read',
  'fueltrack_v3_receipt_prepare','fueltrack_v3_receipt_read',
  // Existing application read contracts used by concurrent native search.
  // Project Leads registry and exact lead detail are STABLE signed read projections.
