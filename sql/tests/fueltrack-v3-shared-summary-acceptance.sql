@@ -2,6 +2,17 @@
 -- backend, Board-receipt and M3 acceptance suites.
 \set ON_ERROR_STOP on
 
+do $
+begin
+  if has_function_privilege('anon', 'public.fueltrack_v3_shared_summary_read(uuid,integer)', 'EXECUTE') then
+    raise exception 'Anonymous callers unexpectedly have shared summary execute permission';
+  end if;
+  if not has_function_privilege('authenticated', 'public.fueltrack_v3_shared_summary_read(uuid,integer)', 'EXECUTE') then
+    raise exception 'Authenticated callers do not have shared summary execute permission';
+  end if;
+end;
+$;
+
 set role authenticated;
 select set_config('request.jwt.claim.sub','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',false);
 select set_config(
@@ -156,8 +167,17 @@ begin
 
   -- Exact allowlist: no details, requester UUID, finance or receipt fields.
   for v_row in
-    select value
-      from jsonb_array_elements(v_creator_shared->'rows') as item(value)
+    select value from jsonb_array_elements(v_admin_shared->'rows') as item(value)
+    union all
+    select value from jsonb_array_elements(v_creator_shared->'rows') as item(value)
+    union all
+    select value from jsonb_array_elements(v_peer_shared->'rows') as item(value)
+    union all
+    select value from jsonb_array_elements(v_admin_shared->'myRows') as item(value)
+    union all
+    select value from jsonb_array_elements(v_creator_shared->'myRows') as item(value)
+    union all
+    select value from jsonb_array_elements(v_peer_shared->'myRows') as item(value)
   loop
     if (
       select array_agg(key order by key)
@@ -186,8 +206,9 @@ begin
     raise exception 'Shared summary counts differ across authorized readers';
   end if;
 
-  if (v_creator_shared->>'hasMore')::boolean
-     or (v_creator_shared->>'hasMoreMine')::boolean then
+  if (v_admin_shared->>'hasMore')::boolean or (v_admin_shared->>'hasMoreMine')::boolean
+     or (v_creator_shared->>'hasMore')::boolean or (v_creator_shared->>'hasMoreMine')::boolean
+     or (v_peer_shared->>'hasMore')::boolean or (v_peer_shared->>'hasMoreMine')::boolean then
     raise exception 'Unexpected partial state in the small disposable fixture';
   end if;
 
