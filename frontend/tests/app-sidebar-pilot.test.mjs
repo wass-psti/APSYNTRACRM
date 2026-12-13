@@ -5,6 +5,9 @@ import { sidebarPilotGroups,renderSidebarPilotGroup } from '../app-sidebar-pilot
 import { ORDER_INTAKE_SECTIONS,parseOrderIntakeRoute } from '../order-intake-route.js';
 import { TIME_TRACKER_NAV,parseTimeTrackerSectionRoute,timeTrackerNavigationSections,timeTrackerSectionHref } from '../apps/TimeTracker/time-tracker-section-navigation.js';
 
+import { FUND_TRACKER_NAV,fundTrackerApplicationHref,parseFundTrackerApplicationRoute } from '../fund-tracker-application.js';
+import { sidebarIcon } from '../sidebar-visuals.js';
+
 const id='00000000-0000-4000-8000-000000000001';
 test('Order Intake sidebar destinations preserve filters without inheriting a record ID',()=>{
  const oi=sidebarPilotGroups({orderRoute:'#/order-intake/all-orders/record/'+id+'?year=2026&status=Closed'})['order-intake'];
@@ -57,6 +60,38 @@ test('The shell pilot reuses the old signed transition and leaves in-content mob
  assert.match(app,/workspaceApplicationRouteAccess\(nextHash,state\.context\?\.workspace_id\)\.allowed/);
  assert.match(app,/selectTimeTrackerView\(sidebarView,\{hydrateCurrent:true\}\)/);
  assert.match(app,/state\.ttAttendance\?\.status==='VERIFIED_READ'/);
- assert.match(css,/@media \(min-width: 811px\)[\s\S]*?\.oi-tabs,[\s\S]*?\.tt-navigation\s*\{/);
+ assert.match(css,/@media \(min-width: 811px\)[\s\S]*?\.oi-tabs,[\s\S]*?\.tt-navigation,[\s\S]*?\.frt-ref-nav\s*\{/);
  assert.match(css,/\.shell:not\(\.sidebar-user-collapsed\):has/);
+});
+
+
+test('Fund Tracker lists only its four canonical read views and preserves the signed company and filters',()=>{
+ assert.equal(sidebarPilotGroups()['fund-tracker'],undefined);
+ const hash=fundTrackerApplicationHref({view:'tracker',companyCode:'WASS',recordCompanyCode:'PSTI',
+  recordId:id,action:'archive',section:'intercompany',page:3,filingStatus:'FILED',
+  statusFilter:'pending',searchQuery:'test filter',dateFrom:'2026-12-01',dateTo:'2026-12-13'});
+ const parsed=parseFundTrackerApplicationRoute(hash);
+ const group=sidebarPilotGroups({fundTracker:parsed})['fund-tracker'];
+ assert.deepEqual(group.items.map(({id,label})=>[id,label]),FUND_TRACKER_NAV.map(([id,label])=>[id,label]));
+ for(const link of group.items){
+  const route=parseFundTrackerApplicationRoute(link.href);
+  assert.equal(route.view,link.id);
+  for(const key of ['companyCode','filingStatus','statusFilter','searchQuery','dateFrom','dateTo'])
+   assert.equal(route[key],parsed[key],key);
+  assert.equal(route.page,0);
+  assert.equal(route.record,null);
+  assert.equal(route.action,'');
+  assert.equal(route.section,'');
+ }
+ const activeSearch=sidebarPilotGroups({fundTracker:{...parsed,busy:true}})['fund-tracker'];
+ assert.ok(activeSearch.items.every(item=>item.disabled));
+ const widget=renderSidebarPilotGroup({key:'fund-tracker',label:'Fund Tracker',
+  parent:'<a aria-current="page">Fund Tracker</a>',group:activeSearch,active:true,escape:String,chevron:sidebarIcon('chevron')});
+ assert.match(widget,/data-lucide-icon="chevron-right"/);
+ assert.doesNotMatch(widget,/data-lucide-icon="columns-3"/);
+ assert.match(widget,/aria-disabled="true" aria-current="page"/);
+ assert.equal([...widget.matchAll(/aria-current="page"/g)].length,1);
+ const source=readFileSync('frontend/app.js','utf8');
+ assert.match(source,/chevron:sidebarIcon\('chevron'\)/);
+ assert.match(source,/state\.boardId===FRT_BOARD_ID&&state\.tab==='finance'/);
 });

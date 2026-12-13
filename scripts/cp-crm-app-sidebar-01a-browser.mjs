@@ -20,19 +20,24 @@ import { sidebarPilotGroups, renderSidebarPilotGroup } from '/frontend/app-sideb
 import { mountSidebarTools } from '/frontend/shell-navigation.js';
 import { sidebarIcon } from '/frontend/sidebar-visuals.js';
 import {parseTimeTrackerSectionRoute} from '/frontend/apps/TimeTracker/time-tracker-section-navigation.js';
+import {parseFundTrackerApplicationRoute} from '/frontend/fund-tracker-application.js';
+import {renderFRTFinanceReadOnly} from '/frontend/frt-finance-ui.js';
 const app=document.getElementById('app');
 const shell=app.querySelector('.shell');
-const names={'order-intake':'Order Intake','time-tracker':'TimeTracker'};
+const names={'order-intake':'Order Intake','time-tracker':'TimeTracker','fund-tracker':'Fund Tracker'};
 let saved=[];
 function render(){
  const order=location.hash.startsWith('#/order-intake')?location.hash:null;
  const tt=parseTimeTrackerSectionRoute(location.hash);
+ const fund=location.hash.startsWith('#/fund-tracker')?parseFundTrackerApplicationRoute(location.hash):null;
+ shell.querySelector('.frt-ref')?.remove();
+ if(fund)shell.querySelector('.main-content').insertAdjacentHTML('beforeend',renderFRTFinanceReadOnly({view:fund.view}));
  const restricted=new URLSearchParams(location.search).has('restricted');
- const groups=sidebarPilotGroups({orderRoute:order,timeTracker:{selected:tt,leave:!restricted,team:!restricted,gps:!restricted,employees:!restricted}});
+ const groups=sidebarPilotGroups({orderRoute:order,fundTracker:fund||{},timeTracker:{selected:tt,leave:!restricted,team:!restricted,gps:!restricted,employees:!restricted}});
  const lines=Object.keys(names).map(key=>{
-  const name=names[key], active=key==='order-intake'?!!order:!!tt;
+  const name=names[key], active=key==='order-intake'?!!order:key==='time-tracker'?!!tt:!!fund;
   const parent='<a class="nav-link '+(active?'active':'')+'" data-global-search-application="true" href="#/'+key+'"'+(active?' aria-current="page"':'')+'><span class="nav-ico">'+sidebarIcon('clock')+'</span><span class="nav-label">'+name+'</span></a>';
-  return renderSidebarPilotGroup({key,label:name,parent,group:groups[key],active,escape:String,chevron:sidebarIcon('chevron-down')});
+  return renderSidebarPilotGroup({key,label:name,parent,group:groups[key],active,escape:String,chevron:sidebarIcon('chevron')});
  });
  const sidebar=document.createElement('aside');
  sidebar.className='sidebar aps-sidebar';
@@ -104,6 +109,9 @@ try{
    const fallback=()=>getComputedStyle(app.querySelector('.tt-navigation')).display!=='none';
    const initialFallback=fallback(),toggle=tt.querySelector('button');
    const touchHeight=toggle.getBoundingClientRect().height;
+   const activeHeight=selected[0]?.getBoundingClientRect().height;
+   const disclosure=toggle.querySelector('svg')?.dataset.lucideIcon;
+   const openRotation=getComputedStyle(toggle.querySelector('svg')).transform;
    toggle.click();
    const hides=tt.querySelector('ul').hidden, localFallback=fallback();
    toggle.click();
@@ -119,7 +127,7 @@ try{
    const beforeNavigation=location.hash===initialHash;
    const overflow=document.documentElement.scrollWidth>innerWidth+1;
    children('time-tracker').find(n=>n.textContent==='Log').click();
-   return {count:selected.length,current,hides,initialFallback,localFallback,childResult,otherHidden,groupOrder,href,beforeNavigation,overflow,touchHeight};
+   return {count:selected.length,current,hides,initialFallback,localFallback,childResult,otherHidden,groupOrder,href,beforeNavigation,overflow,touchHeight,activeHeight,disclosure,openRotation};
   })()`);
   assert.equal(result.count,1);
   assert.equal(result.current,'Clock');
@@ -128,11 +136,14 @@ try{
   assert.equal(result.localFallback,true);
   assert.deepEqual(result.childResult,['My Hours']);
   assert.equal(result.otherHidden,true);
-  assert.deepEqual(result.groupOrder,['time-tracker','order-intake']);
+  assert.deepEqual(result.groupOrder,['time-tracker','order-intake','fund-tracker']);
   assert.equal(result.href,'#/time-tracker/view/log');
   assert.equal(result.beforeNavigation,true);
   assert.equal(result.overflow,false);
   assert.ok(result.touchHeight>=(width<=810?44:42));
+  assert.ok(width<=810?result.activeHeight>=44:result.activeHeight<=34,'compact desktop, touch-safe mobile');
+  assert.equal(result.disclosure,'chevron-right');
+  assert.match(result.openRotation,/^matrix\(0, 1, -1, 0, /);
   await wait(()=>evaluate("document.querySelector('.aps-sidebar [aria-current=page]')?.textContent==='Log'"));
   await evaluate("history.back()");
   await wait(()=>evaluate("document.querySelector('.aps-sidebar [aria-current=page]')?.textContent==='Clock'"));
@@ -140,6 +151,36 @@ try{
   await wait(()=>evaluate("window.fixtureReady===true"));
   const restricted=await evaluate("[...document.querySelectorAll('[data-sidebar-app-group=time-tracker] [data-sidebar-child]')].map(e=>e.textContent)");
   for(const disabled of ['Employees','Team','GPS','Leave Manager'])assert.equal(restricted.includes(disabled),false);
+  await call('Page.navigate',{url:url+'/#/fund-tracker?company=WASS&status=pending&filing=FILED&search=fixture&page=2'});
+  await wait(()=>evaluate("window.fixtureReady===true && document.querySelector('[data-sidebar-app-group=fund-tracker].is-current-app')"));
+  const fund=await evaluate(`(()=>{
+   const app=document.getElementById('app'),shell=app.querySelector('.shell');
+   if(innerWidth<=810)shell.classList.add('sidebar-mobile-open');
+   const group=app.querySelector('[data-sidebar-app-group=fund-tracker].is-current-app');
+   const menu=group.querySelector('ul');
+   const fallback=()=>getComputedStyle(app.querySelector('.frt-ref-nav')).display!=='none';
+   const labels=[...menu.querySelectorAll('a')].map(a=>a.textContent);
+   const initial=fallback();
+   group.querySelector('button').click();
+   const collapsed=fallback()&&menu.hidden;
+   group.querySelector('button').click();
+   document.documentElement.setAttribute('data-aps-monday-theme','dark');
+   const dark=getComputedStyle(menu.querySelector('[aria-current]')).color;
+   document.documentElement.removeAttribute('data-aps-monday-theme');
+   menu.querySelectorAll('a')[2].click();
+   return {labels,initial,collapsed,dark};
+  })()`);
+  assert.deepEqual(fund.labels,['Fund Tracker','Executive Dashboard','OPEX Analytics','User Manual']);
+  assert.equal(fund.initial,width<=810);
+  assert.equal(fund.collapsed,true);
+  assert.equal(fund.dark,'rgb(214, 212, 255)');
+  await wait(()=>evaluate("location.hash.includes('view=opex') && document.querySelector('.aps-sidebar [aria-current=page]')?.textContent==='OPEX Analytics'"));
+  const fundQuery=new URLSearchParams((await evaluate('location.hash')).split('?')[1]);
+  for(const [key,val] of [['company','WASS'],['status','pending'],['filing','FILED'],['search','fixture']])
+   assert.equal(fundQuery.get(key),val);
+  assert.equal(fundQuery.has('page'),false);
+  await evaluate("history.back()");
+  await wait(()=>evaluate("document.querySelector('.aps-sidebar [aria-current=page]')?.textContent==='Fund Tracker' && location.hash.includes('page=2')"));
   console.log('APP_SIDEBAR_PILOT_BROWSER_PASS '+width);
  }
 }finally{
