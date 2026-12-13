@@ -13,7 +13,7 @@ test('CP-CRM-CONN-02G acceptance covers the four exact native module and canonic
     '264ca40d-6e4a-4e4f-97e6-3bd77c97cd88',
     'timetracker_ot_snapshot','timetracker_attendance_capabilities',
     'frt_bootstrap','frt_board_dashboard_safe','frt_board_list_safe',
-    'fueltrack_v3_read','tl03_assigned_documents',
+    'fueltrack_v3_read','fueltrack_v3_shared_summary_read','tl03_assigned_documents',
   ])assert.ok(script.includes(value),`missing acceptance contract: ${value}`);
   assert.match(script,/native_application_board_context/);
   assert.match(script,/context\?\.role,'Employee'/);
