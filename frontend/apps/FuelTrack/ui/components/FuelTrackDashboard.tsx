@@ -54,6 +54,7 @@ function formatRequestDate(value: string): string {
 }
 
 function signedReference(row: FuelTrackSignedSnapshot["rows"][number]): string {
+  if (row.summary_only) return "Shared summary";
   if (row.kind === "vehicle") {
     return String(row.details.plate || "Not recorded").slice(0, 100);
   }
@@ -360,6 +361,15 @@ function SignedStatusPanel({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) 
 
 function SignedDashboard({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
   const summary = snapshot.summary;
+  const financialSummary = snapshot.role === "Admin" ? summary : snapshot.personalSummary || {};
+  const spendLabel = snapshot.role === "Admin" ? "Total spent" : "My completed spend";
+  const spendNote = snapshot.role === "Admin"
+    ? "Completed workspace fuel transactions"
+    : "Your completed fuel transactions";
+  const volumeLabel = snapshot.role === "Admin" ? "Fuel volume" : "My completed fuel volume";
+  const volumeNote = snapshot.role === "Admin"
+    ? "Completed workspace refueling volume"
+    : "Your completed refueling volume";
   const total = Number(summary.total || 0);
   const completed = Number(summary.completed || 0);
   const active = Number(summary.submitted || 0)
@@ -368,8 +378,8 @@ function SignedDashboard({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
   const rejected = Number(summary.rejected || 0);
   const completion = total ? Math.min(100, Math.round(completed / total * 100)) : 0;
   const progress = 251.2 * completion / 100;
-  const volume = summary.totalLiters != null && Number.isFinite(Number(summary.totalLiters))
-    ? numberFormat.format(Number(summary.totalLiters)) + " L"
+  const volume = financialSummary.totalLiters != null && Number.isFinite(Number(financialSummary.totalLiters))
+    ? numberFormat.format(Number(financialSummary.totalLiters)) + " L"
     : "—";
 
   return (
@@ -379,7 +389,7 @@ function SignedDashboard({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
           <div>
             <span className="ft3-dashboard-kicker">FUEL CONTROL / VERIFIED OPERATIONS</span>
             <h2>Fuel operations at a glance</h2>
-            <p>Signed workspace fuel requests and operational performance</p>
+            <p>Shared workspace request status and authorized financial totals</p>
           </div>
           <span className="ft3-dashboard-live">
             <span aria-hidden="true" />
@@ -390,16 +400,16 @@ function SignedDashboard({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
         <div className="ft3-dashboard-hero-main">
           <div className="ft3-dashboard-financials">
             <article className="ft3-dashboard-financial-card">
-              <span className="ft3-dashboard-financial-label"><FuelTrackIcon name="wallet" /> Total spent</span>
+              <span className="ft3-dashboard-financial-label"><FuelTrackIcon name="wallet" /> {spendLabel}</span>
               <strong className="ft3-dashboard-financial-value">
-                {formatCurrency(summary.totalAmount)}
+                {formatCurrency(financialSummary.totalAmount)}
               </strong>
-              <small className="ft3-dashboard-financial-note">Completed fuel transactions</small>
+              <small className="ft3-dashboard-financial-note">{spendNote}</small>
             </article>
             <article className="ft3-dashboard-financial-card">
-              <span className="ft3-dashboard-financial-label"><FuelTrackIcon name="fuel" /> Fuel volume</span>
+              <span className="ft3-dashboard-financial-label"><FuelTrackIcon name="fuel" /> {volumeLabel}</span>
               <strong className="ft3-dashboard-financial-value">{volume}</strong>
-              <small className="ft3-dashboard-financial-note">Completed refueling volume</small>
+              <small className="ft3-dashboard-financial-note">{volumeNote}</small>
             </article>
           </div>
 
