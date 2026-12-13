@@ -328,7 +328,7 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
    '<div class="ft3-requests-toolbar"><label class="ft3-request-search" for="ft3-signed-request-search">'+
     '<span aria-hidden="true">⌕</span><input id="ft3-signed-request-search" type="search" '+
      'aria-label="Search verified fuel requests" maxlength="120" value="'+esc(m.filters.search)+'" '+
-     'placeholder="'+(m.filters.scope==='mine'?'Search your requests, plate, purpose or ID':'Search requestor, type, status or ID')+'">'+
+     'placeholder="'+(m.filters.scope==='mine'?'Search your requests, plate, purpose or ID':'Search requestor, type, status, ID or authorized details')+'">'+
    '</label><div class="ft3-request-toolbar-actions">'+
     '<button type="button" class="ft3-soft-action" data-action="ft3-signed-request-sort" '+
      'aria-label="Sort requests '+(m.filters.sort==='newest'?'oldest first':'newest first')+'">'+
