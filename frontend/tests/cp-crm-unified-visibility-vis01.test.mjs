@@ -222,7 +222,7 @@ test('a personal-only fallback never labels a creator-scoped list as All Request
   assert.equal(model.summary.total, 1);
   const html = renderFuelTrackSignedRequestsRich(personal, { scope: 'all', status: 'all', search: '' });
   assert.match(html, /My Requests/);
-  assert.match(html, /Shared summary unavailable\\. Showing only your existing personal requests\\./);
+  assert.match(html, /Shared summary unavailable\. Showing only your existing personal requests\./);
 });
 
 test('shared summary merge keeps peer rows summary-only and retains the owner private detail', () => {
