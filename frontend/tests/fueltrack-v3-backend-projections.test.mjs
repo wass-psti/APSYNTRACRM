@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {verifyFuelTrackBackendSnapshot,projectFuelTrackApprovals,projectFuelTrackLightFuels} from '../fueltrack-v3-backend-projections.js';
+import {verifyFuelTrackBackendSnapshot,verifyFuelTrackSharedSummary,mergeFuelTrackSharedSummary,
+ projectFuelTrackApprovals,projectFuelTrackLightFuels} from '../fueltrack-v3-backend-projections.js';
 import {fuelTrackApprovalModel} from '../fueltrack-v3-approvals.js';
 import {fuelTrackLightFuelsModel} from '../fueltrack-v3-lightfuels.js';
 const board='7af78b3f-67bf-4600-9aa1-9006d19d486e';
@@ -19,6 +20,61 @@ test('strict workspace and board evidence are required',()=>{
  assert.equal(verifyFuelTrackBackendSnapshot({...snap,status:'UNVERIFIED'},board,workspace),null);
  assert.equal(verifyFuelTrackBackendSnapshot({...snap,rows:[row,row]},board,workspace),null);
  assert.equal(verifyFuelTrackBackendSnapshot(snap,board,workspace),snap);
+});
+test('VIS-01 merges a safe shared summary with only the details in the existing signed read',()=>{
+ const peerId='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+ const updated='2026-11-09T10:30:00Z';
+ const own={...row,updated_at:updated,is_mine:true};
+ const ownSummary={id,kind:'vehicle',state:'submitted',revision:1,
+  requestor_name:'Person A',created_at:row.created_at,updated_at:updated,is_mine:true};
+ const peerSummary={id:peerId,kind:'vehicle',state:'submitted',revision:1,
+  requestor_name:'Peer Tester',created_at:'2026-11-09T11:00:00Z',
+  updated_at:'2026-11-09T11:00:00Z',is_mine:false};
+ const counts={total:2,submitted:2,approved:0,rejected:0,refuelingDone:0,completed:0};
+ const mine={total:1,submitted:1,approved:0,rejected:0,refuelingDone:0,completed:0};
+ const personal={...snap,role:'User',rows:[own],summary:{...summary,total:1}};
+ const shared={status:'VERIFIED_SHARED_SUMMARY_READ',boardId:board,workspaceId:workspace,
+  role:'User',rows:[ownSummary,peerSummary],myRows:[ownSummary],
+  summary:counts,mySummary:mine,hasMore:false,hasMoreMine:false,limit:200};
+ assert.equal(verifyFuelTrackSharedSummary(shared,board,workspace),shared);
+ const merged=mergeFuelTrackSharedSummary(personal,shared);
+ assert.ok(merged);
+ assert.equal(merged.summary.total,2);
+ assert.equal(merged.personalSummary.total,1);
+ assert.equal(merged.mySummary.total,1);
+ assert.equal(merged.myRows.length,1);
+ assert.equal(merged.myRows[0].is_mine,true);
+ const ownRow=merged.rows.find(item=>item.id===id);
+ const peerRow=merged.rows.find(item=>item.id===peerId);
+ assert.equal(ownRow.summary_only,false);
+ assert.equal(ownRow.details.plate,'GAN 8289');
+ assert.equal(peerRow.summary_only,true);
+ assert.deepEqual(peerRow.details,{});
+ assert.equal(peerRow.requestor_name,'Peer Tester');
+ assert.equal(Object.hasOwn(peerRow,'requested_by'),false);
+ assert.equal(verifyFuelTrackBackendSnapshot(merged,board,workspace),merged);
+ assert.equal(verifyFuelTrackSharedSummary({...shared,rows:[{...peerSummary,details:{plate:'SECRET'}}]},board,workspace),null);
+ assert.equal(verifyFuelTrackSharedSummary({...shared,rows:[{...peerSummary,requestor_name:'peer@example.test'}]},board,workspace),null);
+ assert.equal(verifyFuelTrackSharedSummary({...shared,myRows:[{...ownSummary,is_mine:false}]},board,workspace),null);
+});
+test('Admin action projections ignore shared rows that have no authorized full detail',()=>{
+ const peerId='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+ const ownSummary={id,kind:'vehicle',state:'submitted',revision:1,
+  requestor_name:'Person A',created_at:row.created_at,updated_at:row.created_at,is_mine:false};
+ const peerSummary={id:peerId,kind:'vehicle',state:'submitted',revision:1,
+  requestor_name:'Peer Tester',created_at:'2026-11-09T11:00:00Z',
+  updated_at:'2026-11-09T11:00:00Z',is_mine:false};
+ const shared={status:'VERIFIED_SHARED_SUMMARY_READ',boardId:board,workspaceId:workspace,
+  role:'Admin',rows:[ownSummary,peerSummary],myRows:[],
+  summary:{total:2,submitted:2,approved:0,rejected:0,refuelingDone:0,completed:0},
+  mySummary:{total:0,submitted:0,approved:0,rejected:0,refuelingDone:0,completed:0},
+  hasMore:false,hasMoreMine:false,limit:200};
+ const admin={...snap,rows:[row]};
+ const merged=mergeFuelTrackSharedSummary(admin,shared);
+ assert.ok(merged);
+ const projection=projectFuelTrackApprovals(merged);
+ assert.equal(projection.pending.length,1);
+ assert.equal(projection.pending[0].id,id);
 });
 test('Admin signed reads project correctly into existing Approvals model',()=>{
  const p=projectFuelTrackApprovals(verifyFuelTrackBackendSnapshot(snap,board,workspace));
