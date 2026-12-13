@@ -12,11 +12,18 @@ function harness(role='Admin',wrongBoardDenied=true){
  const client={
   auth,boardId:FUELTRACK_V3_ID,workspaceId:workspace,
   read:async()=>{calls.push('read');return {role,status:'VERIFIED_READ'};},
+  sharedSummary:async()=>{calls.push('shared-summary');return {
+   status:'VERIFIED_SHARED_SUMMARY_READ',boardId:FUELTRACK_V3_ID,workspaceId:workspace,role,
+   rows:[],myRows:[],summary:{total:0,submitted:0,approved:0,rejected:0,refuelingDone:0,completed:0},
+   mySummary:{total:0,submitted:0,approved:0,rejected:0,refuelingDone:0,completed:0},
+   hasMore:false,hasMoreMine:false,limit:1
+  };},
   analytics:async()=>{calls.push('analytics');return {};},
   audit:async()=>{calls.push('audit');if(role==='User')throw forbidden;return {};},
  };
  const api={auth,rpc:async(name,args)=>{calls.push(name);
-  if(name==='fueltrack_v3_read'&&args.p_board_id!=='7af78b3f-67bf-4600-9aa1-9006d19d486e'){
+  if(['fueltrack_v3_read','fueltrack_v3_shared_summary_read'].includes(name)&&
+     args.p_board_id!=='7af78b3f-67bf-4600-9aa1-9006d19d486e'){
    if(wrongBoardDenied)throw forbidden;
   }
   if(name==='fueltrack_v3_receipt_read'||name==='fueltrack_v3_receipt_prepare')throw forbidden;
@@ -30,11 +37,14 @@ test('same-session Admin verification performs only signed reads and a denied wr
  assert.equal(result.status,'READ_ONLY_PREFLIGHT_PASS');
  assert.equal(result.role,'Admin');
  assert.deepEqual(result.checks,[
-  'AUTH_IDENTITY_VERIFIED','SIGNED_READ_SCOPED','SIGNED_ANALYTICS_SCOPED',
-  'ADMIN_AUDIT_SCOPED','WRONG_BOARD_DENIED',
-  'UNKNOWN_RECEIPT_READ_DENIED','UNKNOWN_RECEIPT_PREPARE_DENIED'
+  'AUTH_IDENTITY_VERIFIED','SIGNED_READ_SCOPED','SIGNED_SHARED_SUMMARY_SCOPED',
+  'SIGNED_ANALYTICS_SCOPED','ADMIN_AUDIT_SCOPED','WRONG_BOARD_DENIED',
+  'WRONG_BOARD_SHARED_SUMMARY_DENIED','UNKNOWN_RECEIPT_READ_DENIED',
+  'UNKNOWN_RECEIPT_PREPARE_DENIED'
  ]);
- assert.deepEqual(h.calls,['auth-user','read','analytics','audit','fueltrack_v3_read','fueltrack_v3_receipt_read','fueltrack_v3_receipt_prepare']);
+ assert.deepEqual(h.calls,['auth-user','read','shared-summary','analytics','audit',
+  'fueltrack_v3_read','fueltrack_v3_shared_summary_read','fueltrack_v3_receipt_read',
+  'fueltrack_v3_receipt_prepare']);
  assert.ok(result.checks.includes('WRONG_BOARD_DENIED'));
 });
 test('User role must be denied audit; no token or mutation API is accepted',async()=>{
@@ -45,14 +55,17 @@ test('User role must be denied audit; no token or mutation API is accepted',asyn
  assert.ok(result.checks.includes('USER_AUDIT_DENIED'));
  assert.ok(result.checks.includes('UNKNOWN_RECEIPT_READ_DENIED'));
  assert.ok(result.checks.includes('UNKNOWN_RECEIPT_PREPARE_DENIED'));
- assert.deepEqual(h.calls,['auth-user','read','analytics','audit','fueltrack_v3_read','fueltrack_v3_receipt_read','fueltrack_v3_receipt_prepare']);
+ assert.deepEqual(h.calls,['auth-user','read','shared-summary','analytics','audit',
+  'fueltrack_v3_read','fueltrack_v3_shared_summary_read','fueltrack_v3_receipt_read',
+  'fueltrack_v3_receipt_prepare']);
 });
 test('a permissive wrong Board or receipt endpoint causes failure, never a claimed acceptance',async()=>{
  await assert.rejects(runFuelTrackSignedPreflight(harness('Admin',false)),/WRONG_BOARD_DENIED FAILED/);
  const h=harness();
  h.api.rpc=async(name,args)=>{
   h.calls.push(name);
-  if(name==='fueltrack_v3_read'&&args.p_board_id!=='7af78b3f-67bf-4600-9aa1-9006d19d486e')throw forbidden;
+  if(['fueltrack_v3_read','fueltrack_v3_shared_summary_read'].includes(name)&&
+    args.p_board_id!=='7af78b3f-67bf-4600-9aa1-9006d19d486e')throw forbidden;
   if(name==='fueltrack_v3_receipt_prepare')return {status:'VERIFIED_RECEIPT_PREPARE'};
   throw forbidden;
  };
