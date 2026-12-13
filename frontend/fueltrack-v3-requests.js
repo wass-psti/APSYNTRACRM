@@ -23,7 +23,7 @@ const STATUS_LABELS=Object.freeze([
 ]);
 export const FUELTRACK_REQUEST_PAGE_SIZE=25;
 export const FUELTRACK_REQUEST_FILTER_DEFAULTS=Object.freeze({
- search:'',status:'all',from:'',to:'',sort:'newest',limit:FUELTRACK_REQUEST_PAGE_SIZE,
+ search:'',status:'all',scope:'all',from:'',to:'',sort:'newest',limit:FUELTRACK_REQUEST_PAGE_SIZE,
  expandedId:null
 });
 export function fuelTrackRequestQuickDates(period,now=new Date()){
@@ -83,6 +83,7 @@ function safeFilters(filters){
  return {
   search:typeof f.search==='string'?f.search.slice(0,120):'',
   status:STATUS_LABELS.some(x=>x.key===f.status)?f.status:'all',
+  scope:f.scope==='mine'?'mine':'all',
   from:validFuelTrackDate(f.from)?f.from:'',
   to:validFuelTrackDate(f.to)?f.to:'',
   sort:f.sort==='oldest'?'oldest':'newest',
