@@ -491,7 +491,15 @@ function SignedDashboard({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
                 {snapshot.rows.slice(0, 8).map((row) => (
                   <tr key={row.id}>
                     <td><strong className="ft3-request-title">{row.requestor_name}</strong></td>
-                    <td>{signedReference(row)}</td>
+                    <td>
+                      <strong>{signedReference(row)}</strong>
+                      {!row.summary_only && row.kind === "vehicle" && row.details?.plate ? (
+                        <small>{String(row.details.plate)}</small>
+                      ) : null}
+                      {!row.summary_only && row.kind === "container" && row.details?.containerCount ? (
+                        <small>Container × {Number(row.details.containerCount)}</small>
+                      ) : null}
+                    </td>
                     <td>
                       <span className={"ft3-status-pill ft3-signed-status-" + row.state}>
                         {signedStatuses.find((status) => status.key === row.state)?.label || row.state}
