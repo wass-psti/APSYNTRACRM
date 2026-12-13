@@ -2,7 +2,7 @@
 
 Run `node scripts/cp-crm-ui-components-01b-coverage.mjs` at the repository root for the current matrix. Append `--csv` for the full owner, path, line, 01A markers and family IDs. The script reads tracked paths and current working files. Review unclassified lines marked `review` manually. Hidden submission values and input mode helpers are labeled separately.
 
-4023 candidate lines in 310 source files, including 01A markers and supplemental element factories and property assignments in those same files. Sources are mapped across the CRM, 20 registered applications and the standalone raffle. Counts are matching lines per family. A single line may contain several controls or match multiple columns.
+4025 candidate lines in 310 source files, including 01A markers and supplemental element factories and property assignments in those same files. Sources are mapped across the CRM, 20 registered applications and the standalone raffle. Counts are matching lines per family. A single line may contain several controls or match multiple columns.
 
 | Source | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | Example |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ Run `node scripts/cp-crm-ui-components-01b-coverage.mjs` at the repository root 
 | Paseo de Lomboy | 14 | 10 | 3 | 8 | 10 | 1 | 5 | 9 | 8 | 56 | 0 | 48 | [ManagedQrMethodCard.tsx L55](../frontend/apps/Paseo/source/src/admin/staging/ManagedQrMethodCard.tsx#L55) |
 | TalkBox | 3 | 2 | 1 | 0 | 2 | 1 | 0 | 0 | 3 | 5 | 2 | 26 | [talkbox-native.js L172](../frontend/talkbox-native.js#L172) |
 | Chatroom | 8 | 1 | 2 | 2 | 5 | 0 | 0 | 4 | 5 | 23 | 1 | 4 | [ChatroomApp.ts L341](../frontend/apps/Chatroom/ui/ChatroomApp.ts#L341) |
-| FuelTrans Support Portal | 30 | 26 | 4 | 15 | 26 | 7 | 4 | 17 | 3 | 47 | 3 | 91 | [analytics-audit01.js L245](../frontend/fueltrans/analytics-audit01.js#L245) |
+| FuelTrans Support Portal | 30 | 26 | 4 | 15 | 26 | 7 | 4 | 17 | 3 | 49 | 3 | 91 | [analytics-audit01.js L245](../frontend/fueltrans/analytics-audit01.js#L245) |
 | Tool Traceability | 6 | 3 | 1 | 0 | 3 | 1 | 0 | 2 | 0 | 6 | 0 | 8 | [dashboard.js L72](../frontend/apps/ToolTraceability/dashboard.js#L72) |
 | Toolbox Issues (shared) | 21 | 43 | 6 | 7 | 19 | 4 | 4 | 43 | 3 | 38 | 23 | 74 | [collaboration.js L49](../frontend/board/collaboration/collaboration.js#L49) |
 | Order Intake | 13 | 14 | 1 | 0 | 10 | 2 | 3 | 7 | 0 | 22 | 1 | 18 | [OrderTable.js L8](../frontend/apps/OrderIntake/ui/components/OrderTable.js#L8) |
