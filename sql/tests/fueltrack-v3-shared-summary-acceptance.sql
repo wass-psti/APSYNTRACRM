@@ -40,6 +40,9 @@ declare
   v_admin_ids uuid[];
   v_creator_ids uuid[];
   v_peer_ids uuid[];
+  v_admin_full_ids uuid[];
+  v_creator_full_ids uuid[];
+  v_peer_full_ids uuid[];
   v_creator_owned_ids uuid[];
   v_peer_owned_ids uuid[];
   v_row jsonb;
@@ -127,6 +130,22 @@ begin
 
   if v_peer_owned_ids is distinct from array[v_peer_request]::uuid[] then
     raise exception 'My Requests projection did not isolate the peer creator';
+  end if;
+
+  select coalesce(array_agg((value->>'id')::uuid order by (value->>'id')::uuid), array[]::uuid[])
+    into v_admin_full_ids
+    from jsonb_array_elements(v_admin_full->'rows') as item(value);
+  select coalesce(array_agg((value->>'id')::uuid order by (value->>'id')::uuid), array[]::uuid[])
+    into v_creator_full_ids
+    from jsonb_array_elements(v_creator_full->'rows') as item(value);
+  select coalesce(array_agg((value->>'id')::uuid order by (value->>'id')::uuid), array[]::uuid[])
+    into v_peer_full_ids
+    from jsonb_array_elements(v_peer_full->'rows') as item(value);
+
+  if v_admin_full_ids is distinct from v_admin_ids
+     or v_creator_full_ids is distinct from v_creator_owned_ids
+     or v_peer_full_ids is distinct from v_peer_owned_ids then
+    raise exception 'Existing full reads and shared/personal summary IDs did not reconcile';
   end if;
 
   if (v_peer_shared->'mySummary'->>'total')::integer <> 1
