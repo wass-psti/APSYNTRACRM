@@ -446,9 +446,15 @@ const fuelTrackNativeSearchAdapter=createNativeSearchAdapter({
  },
  getId:row=>row.id,
  getTitle:row=>'Fuel request · '+(row.kind==='vehicle'?'Vehicle':'Container'),
- getSubtitle:row=>[row.requestor_name,row.state].filter(Boolean).join(' · '),
+ getSubtitle:row=>row.summary_only?
+  [row.requestor_name,row.state].filter(Boolean).join(' · '):
+  [row.requestor_name,row.state,row.receipt_number?'Receipt '+row.receipt_number:''].filter(Boolean).join(' · '),
  getExcerpt:row=>String(row.created_at||'').slice(0,10),
- getSearchFields:row=>[row.id,row.kind,row.state,row.created_at,row.requestor_name],
+ getSearchFields:row=>row.summary_only?
+  [row.id,row.kind,row.state,row.created_at,row.requestor_name]:
+  [row.id,row.kind,row.state,row.created_at,row.requestor_name,row.receipt_number,
+   row.details?.plate,row.details?.purpose,row.details?.owner,row.details?.origin,
+   row.details?.destination,row.details?.responsiblePerson,row.details?.containerCount],
  getHref:row=>fuelTrackHref('requests')+'/record/'+encodeURIComponent(row.id)
 });
 
