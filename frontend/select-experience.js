@@ -92,9 +92,10 @@ function accessibleLabel(select){
 function animateOpen(panel,win){
  if(typeof panel.animate!=='function'||win.matchMedia?.(
   '(prefers-reduced-motion: reduce)')?.matches)return;
- panel.animate([{opacity:0,transform:'translateY(-6px) scale(.985)'},
-  {opacity:1,transform:'translateY(0) scale(1)'}],
-  {duration:150,easing:'cubic-bezier(.2,.8,.2,1)'});
+ // Placement reads the live bounds. Scaling here feeds smaller dimensions
+ // back to ResizeObserver and makes the surface jump on its first frames.
+ panel.animate([{opacity:.96},{opacity:1}],
+  {duration:90,easing:'cubic-bezier(.2,.8,.2,1)'});
 }
 export function startSelectExperience(root=globalThis.document?.body,{
  loadFloating=loadPinnedFloatingUI
@@ -364,7 +365,8 @@ export function startSelectExperience(root=globalThis.document?.body,{
    }
    popup=panel;anchor.append(panel);
    stopForeground=showForegroundPopover(panel,trigger,{
-    kind:'select',maxHeight:360,onDismiss:reason=>close(reason==='escape')
+    kind:'select',maxHeight:360,onDismiss:reason=>close(reason==='escape'),
+    onPlacementFailure:()=>close(false)
    });
    trigger.setAttribute('aria-controls',list.id);
    trigger.setAttribute('aria-expanded','true');
@@ -380,7 +382,7 @@ export function startSelectExperience(root=globalThis.document?.body,{
     stopPosition=lib.autoUpdate(trigger,panel,position,{
      ancestorScroll:true,ancestorResize:true,elementResize:true,layoutShift:true
     });
-    void position();
+    // autoUpdate performs its initial measurement synchronously.
    }
    animateOpen(panel,win);
    if(filter){

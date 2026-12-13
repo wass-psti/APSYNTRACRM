@@ -32,17 +32,19 @@ export function normalizeSearchQuery(value){
 }
 export function localSearchOptions(nodes,query,{limit=MAX_SEARCH_SUGGESTIONS}={}){
  const q=normalizeSearchQuery(query);
- if(!q||!Array.isArray(nodes))return [];
+ if(!q||!nodes?.length)return [];
  const out=[],seen=new Set();
- for(const node of nodes.slice(0,MAX_SEARCH_CANDIDATES)){
+ const count=Math.min(MAX_SEARCH_CANDIDATES,nodes.length);
+ for(let i=0;i<count;i++){
+  const node=nodes[i];
   if(!node||node.hidden||node.closest?.('[hidden],[aria-hidden="true"]'))continue;
   const haystack=String(node.getAttribute?.('data-searchable')||'').toLocaleLowerCase();
   if(!haystack.includes(q))continue;
   const visible=node.querySelector?.('h3,strong,.board-item-open,.board-heading-label');
   const label=String(visible?.textContent||'').replace(/\s+/g,' ').trim().slice(0,100);
-  if(!label||!label.toLocaleLowerCase().includes(q)||seen.has(label.toLocaleLowerCase()))
-   continue;
-  seen.add(label.toLocaleLowerCase());
+  const key=label.toLocaleLowerCase();
+  if(!key.includes(q)||seen.has(key))continue;
+  seen.add(key);
   out.push(Object.freeze({label}));
   if(out.length>=Math.max(1,Math.min(MAX_SEARCH_SUGGESTIONS,limit)))break;
  }
@@ -50,6 +52,7 @@ export function localSearchOptions(nodes,query,{limit=MAX_SEARCH_SUGGESTIONS}={}
 }
 export function nextSearchOption(options,current,direction=1){
  if(!options.length)return -1;
+ if(current<0&&direction<0)return options.length-1;
  return ((current+direction)%options.length+options.length)%options.length;
 }
 function accessibleName(input){
@@ -61,9 +64,7 @@ function accessibleName(input){
 function enterAnimation(node,win){
  if(typeof node.animate!=='function'||win?.matchMedia?.(
   '(prefers-reduced-motion: reduce)')?.matches)return;
- node.animate([{opacity:0,transform:'translateY(-5px) scale(.985)'},
-  {opacity:1,transform:'translateY(0) scale(1)'}],
-  {duration:140,easing:'cubic-bezier(.2,.8,.2,1)'});
+ node.animate([{opacity:.96},{opacity:1}],{duration:90,easing:'ease-out'});
 }
 function positionSuggestions(input,menu,stillOpen){
  let disposed=false,stop=null;
@@ -85,7 +86,6 @@ function positionSuggestions(input,menu,stillOpen){
   stop=lib.autoUpdate(input,menu,position,{
    ancestorScroll:true,ancestorResize:true,elementResize:true,layoutShift:true
   });
-  void position();
  }).catch(()=>{});
  return ()=>{disposed=true;stop?.();stop=null;};
 }
@@ -187,27 +187,34 @@ export function startSearchExperience(root=globalThis.document?.body){
    shell.remove();controls.delete(input);
   }
   function syncClear(){
-   clear.hidden=!input.value||input.disabled||input.readOnly;
+   const hidden=!input.value||input.disabled||input.readOnly;
+   if(clear.hidden!==hidden)clear.hidden=hidden;
   }
   function activate(index){
-   if(index<0||index>=suggestions.length)return;
+   if(index<0||index>=suggestions.length||index===cursor)return;
+   if(cursor>=0){
+    optionNodes[cursor].classList.remove('is-active');
+    optionNodes[cursor].setAttribute('aria-selected','false');
+   }
    cursor=index;
-   optionNodes.forEach((node,i)=>{
-    node.classList.toggle('is-active',i===index);
-    node.setAttribute('aria-selected',String(i===index));
-   });
+   optionNodes[index].classList.add('is-active');
+   optionNodes[index].setAttribute('aria-selected','true');
    input.setAttribute('aria-activedescendant',optionNodes[index].id);
    optionNodes[index].scrollIntoView?.({block:'nearest'});
   }
+  let accepting=false;
   function accept(index){
    if(!suggestions[index])return;
    const choice=suggestions[index].label;
    close();
-   if(input.value!==choice){
+   // Preserve the application's input event without reopening on our own selection.
+   accepting=true;
+   try{
+    const changed=input.value!==choice;
     input.value=choice;
     input.focus();
-    input.dispatchEvent(new Event('input',{bubbles:true}));
-   }else input.focus();
+    if(changed)input.dispatchEvent(new Event('input',{bubbles:true}));
+   }finally{accepting=false;syncClear();}
   }
   function update(){
    if(disposed||!input.isConnected)return;
@@ -216,14 +223,17 @@ export function startSearchExperience(root=globalThis.document?.body){
     close();return;
    }
    const context=input.closest('.main-content')||root;
-   const matches=Array.prototype.slice.call(context.querySelectorAll(source),0,MAX_SEARCH_CANDIDATES);
+   const matches=context.querySelectorAll(source);
    const found=localSearchOptions(matches,input.value);
    if(!found.length){status.textContent='No local suggestions';close();return;}
    const same=suggestions.length===found.length&&found.every((o,i)=>o.label===suggestions[i]?.label);
    if(same&&!menu.hidden)return;
-   close();
+   // Keep the same top-layer surface and positioning observers as the query changes.
+   const opening=menu.hidden;
+   if(cursor>=0)restore('aria-activedescendant',beforeActivedescendant);
+   cursor=-1;
    suggestions=found;
-   menu.replaceChildren();optionNodes=[];
+   optionNodes=[];
    for(let i=0;i<found.length;i++){
     const node=doc.createElement('span');
     node.id=id+'-option-'+i;
@@ -232,11 +242,16 @@ export function startSearchExperience(root=globalThis.document?.body){
     node.setAttribute('aria-selected','false');
     node.setAttribute('data-suggestion-index',String(i));
     node.textContent=found[i].label;
-    optionNodes.push(node);menu.append(node);
+    optionNodes.push(node);
    }
+   menu.replaceChildren(...optionNodes);
+   menu.scrollTop=0;
+   const message=String(found.length)+' local suggestion'+(found.length===1?'':'s');
+   if(status.textContent!==message)status.textContent=message;
+   if(!opening)return;
    menu.hidden=false;
    stopForeground=showForegroundPopover(menu,input,{
-    kind:'search',maxHeight:315,onDismiss:()=>close()
+    kind:'search',maxHeight:315,onDismiss:()=>close(),onPlacementFailure:close
    });
    if(!stopForeground){
     stopManager=registerOpenDropdown(input,menu,()=>close());
@@ -244,19 +259,19 @@ export function startSearchExperience(root=globalThis.document?.body){
    }
    input.setAttribute('aria-expanded','true');
    input.setAttribute('aria-controls',menu.id);
-   status.textContent=String(found.length)+' local suggestion'+(found.length===1?'':'s');
    if(!stopForeground)
     stopPosition=positionSuggestions(input,menu,()=>!menu.hidden&&input.isConnected);
    enterAnimation(menu,win);
   }
   let queued=false;
-  function queueUpdate(){
+  function queueUpdate(event){
    // Update after the application's existing synchronous input/filter handling.
-   if(queued)return;
+   if(queued||accepting||event?.isComposing)return;
    queued=true;
    queueMicrotask(()=>{queued=false;if(!disposed)update();});
   }
   function onKey(event){
+   if(event.isComposing)return;
    if(event.key==='Escape'){
     if(!menu.hidden){event.preventDefault();event.stopPropagation();close();}
     return;
@@ -279,6 +294,7 @@ export function startSearchExperience(root=globalThis.document?.body){
   }
   const controller={input,close,destroy,update};
   input.addEventListener('input',queueUpdate,{signal:abort.signal});
+  input.addEventListener('compositionend',queueUpdate,{signal:abort.signal});
   input.addEventListener('focus',queueUpdate,{signal:abort.signal});
   input.addEventListener('keydown',onKey,{signal:abort.signal});
   input.addEventListener('blur',()=>queueMicrotask(()=>{

@@ -90,7 +90,7 @@ test('length and range messages respect native limits but never interpolate ente
  ];
  const messages=inputs.map(describeFieldValidity);
  assert.deepEqual(messages,['Use at least 12 characters.','Use no more than 60 characters.',
-  'Enter a value on or after 1.','Enter a value on or before 2026-11-30.']);
+  'Enter 1 or more.','Enter a value on or before 2026-11-30.']);
  assert.ok(messages.every(x=>!x.includes(secret)));
 });
 test('feedback ids append once, remove only the generated id and preserve original help text',()=>{
@@ -239,8 +239,8 @@ class FakeNode{
   const list=this.listeners.get(event)||[];
   list.push(fn);this.listeners.set(event,list);
  }
- dispatch(event){
-  const e={type:event,prevented:false,preventDefault(){this.prevented=true;}};
+ dispatch(event,target=this){
+  const e={type:event,target,prevented:false,preventDefault(){this.prevented=true;}};
   for(const fn of this.listeners.get(event)||[])fn(e);
   return e;
  }
@@ -272,11 +272,20 @@ test('DOM integration: blur/invalid update ARIA without blocking native submit, 
   assert.equal(form.children.length,2);
   const feedback=form.children[1];
   assert.equal(feedback.hidden,true);
+  assert.equal(feedback.children.length,0,'no icon or message before the first error');
   assert.equal(input.hasAttribute('aria-invalid'),false);
   const nativeInvalid=input.dispatch('invalid');
   assert.equal(nativeInvalid.prevented,false,'native invalid event is not cancelled');
   assert.equal(feedback.hidden,false);
   assert.equal(input.getAttribute('aria-invalid'),'true');
+  const attributes=new Map(input.attributes);
+  let writes=0;
+  const write=input.setAttribute.bind(input);
+  input.setAttribute=(key,value)=>{writes++;write(key,value);};
+  input.dispatch('input');
+  assert.equal(writes,0,'identical errors do not reassign ARIA attributes');
+  assert.deepEqual(input.attributes,attributes);
+  input.setAttribute=write;
   assert.match(input.getAttribute('aria-describedby'),/original-help aps-field-validation-/);
   assert.equal(feedback.children.at(-1).textContent,'This field is required.');
   input.value='member@example.test';
@@ -319,9 +328,43 @@ test('DOM integration: blur/invalid update ARIA without blocking native submit, 
   form.append(search);
   observed.fn([{type:'childList',addedNodes:[search]}]);
   assert.equal(search.getAttribute('placeholder'),'Search attendance logs...');
+  input.disabled=true;
+  input.dispatch('invalid');
+  observed.fn([{type:'attributes',target:input,attributeName:'disabled'}]);
+  assert.equal(feedback.hidden,true);
+  input.disabled=false;
+  observed.fn([{type:'attributes',target:input,attributeName:'disabled'}]);
+  assert.equal(feedback.hidden,false,'re-enabled field recovers its touched state');
+  dynamic.remove();
+  observed.fn([{type:'childList',addedNodes:[],removedNodes:[dynamic]}]);
+  assert.equal(dynamic.classList.contains('aps-field-control'),false,'clean up removed fields');
+  assert.equal(form.children.length,3);
+  for(const type of ['file','checkbox','radio']){
+   const choice=doc.createElement('input');
+   choice.type=type;
+   choice.form=form;
+   choice.name='approval';
+   choice.validity={valid:false};
+   form.append(choice);
+   doc.body.dispatch('invalid',choice);
+   assert.equal(choice.getAttribute('aria-invalid'),'true');
+   assert.equal(form.children.length,4,'preserve label and control adjacency');
+   choice.validity={valid:true};
+   doc.body.dispatch('change',type==='radio'?{type,name:'approval',form}:choice);
+   assert.equal(choice.hasAttribute('aria-invalid'),false);
+   choice.validity={valid:false};
+   doc.body.dispatch('invalid',choice);
+   for(const resetFn of doc.listeners.get('reset')||[])resetFn({target:form});
+   await Promise.resolve();
+   assert.equal(choice.hasAttribute('aria-invalid'),false);
+   choice.setAttribute('aria-invalid','grammar');
+   doc.body.dispatch('invalid',choice);
+   assert.equal(choice.getAttribute('aria-invalid'),'grammar','keep application-owned feedback');
+   choice.remove();
+  }
   stop();
   assert.equal(input.classList.contains('aps-field-control'),false);
-  assert.equal(form.children.length,3);
+  assert.equal(form.children.length,2);
   assert.equal(doc.listeners.get('reset').length,0);
   assert.ok(observed);
  }finally{
@@ -330,4 +373,16 @@ test('DOM integration: blur/invalid update ARIA without blocking native submit, 
    else globalThis[key]=value;
   }
  }
+});
+
+test('numeric bounds, temporal limits and partial input use the correct guidance',()=>{
+ const issue=(type,flag,extra)=>describeFieldValidity(field(type,{
+  ...extra,validity:{valid:false,[flag]:true}
+ }));
+ assert.equal(issue('number','rangeOverflow',{max:'99.5'}),'Enter 99.5 or less.');
+ assert.equal(issue('number','rangeUnderflow',{min:'-3.25'}),'Enter -3.25 or more.');
+ assert.equal(issue('date','rangeUnderflow',{min:'2026-12-13'}),'Enter a value on or after 2026-12-13.');
+ assert.equal(describeFieldValidity(field('number',{
+  validity:{valid:false,badInput:true,valueMissing:true}
+ })),'Enter a valid number, date, or time.');
 });

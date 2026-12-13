@@ -33,10 +33,11 @@ const isObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const isTime=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
 const clockTime=v=>formatTimeTrackerClock(v);
 const shortTime=v=>formatTimeTrackerClock(v);
-const timeParts=v=>new Intl.DateTimeFormat('en-GB',{
+const manilaFormatter=new Intl.DateTimeFormat('en-GB',{
  timeZone:'Asia/Manila',year:'numeric',month:'2-digit',
  day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
-}).formatToParts(new Date(v)).reduce((obj,p)=>(obj[p.type]=p.value,obj),{});
+});
+const timeParts=v=>manilaFormatter.formatToParts(new Date(v)).reduce((obj,p)=>(obj[p.type]=p.value,obj),{});
 export const manilaDay=v=>{
  const p=timeParts(v);
  return p.year+'-'+p.month+'-'+p.day;

@@ -180,15 +180,20 @@ function createPlacementRule(doc, menu, maxHeight) {
   }
 
   let disposed = false;
+  let last = null;
   return {
     place(position) {
       if (disposed || !position) return false;
       try {
+        // Internal list scrolling must not invalidate the entire stylesheet.
+        if (last && last.top === position.top && last.left === position.left &&
+            last.width === position.width && last.maxHeight === position.maxHeight) return true;
         rule.style.setProperty('top', position.top + 'px', 'important');
         rule.style.setProperty('left', position.left + 'px', 'important');
         rule.style.setProperty('width', position.width + 'px', 'important');
         rule.style.setProperty('max-height',
           Math.min(position.maxHeight, limit) + 'px', 'important');
+        last = position;
         return true;
       } catch { return false; }
     },
@@ -216,6 +221,7 @@ export function supportsForegroundPopover(doc = globalThis.document) {
 export function showForegroundPopover(menu, trigger, {
   kind = 'menu',
   onDismiss = null,
+  onPlaced = null,
   onPlacementFailure = null,
   placement = null,
   gap = null,
@@ -297,7 +303,8 @@ export function showForegroundPopover(menu, trigger, {
     if (typeof onPlacementFailure === 'function') onPlacementFailure();
   }
 
-  function schedule() {
+  function schedule(event) {
+    if (event?.type === 'scroll' && menu.contains?.(event.target)) return;
     if (disposed || !canValidate || raf !== null) return;
     raf = win.requestAnimationFrame(() => {
       raf = null;
@@ -326,6 +333,9 @@ export function showForegroundPopover(menu, trigger, {
           isMenuInsideViewport(after, viewport);
       if (validPosition) {
         menu.classList.remove('aps-foreground-pending');
+        const ready = onPlaced;
+        onPlaced = null;
+        ready?.();
         return;
       }
       placementFailed();

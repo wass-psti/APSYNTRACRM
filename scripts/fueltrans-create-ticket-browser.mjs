@@ -153,6 +153,11 @@ try {
  await step(2);await gate(true);
  // Attachment constraints remain part of submission preflight.
  await pick('#create-evidence-files').setInputFiles({name:'invalid.exe',mimeType:'application/octet-stream',buffer:Buffer.from('invalid')});await gate(false);
+ assert.equal(await pick('#create-evidence-files').getAttribute('aria-invalid'),'true');
+ await pick('#create-evidence-files').setInputFiles({name:'sample.txt',mimeType:'text/plain',buffer:Buffer.from('sample')});
+ await gate(true);
+ assert.equal(await pick('#create-evidence-files').getAttribute('aria-invalid'),null);
+ assert.match(await pick('#create-evidence-status').textContent(),/6 bytes/);
  await pick('#create-evidence-files').setInputFiles([]);await gate(true);
  // Values persist across freely navigable stages without draft storage.
  await step(1);assert.equal(await pick('[name=category]').inputValue(),'Station Assistance');

@@ -705,10 +705,30 @@ function createForm(){
  clientSelect.addEventListener('change',syncClientCards);
  syncClientCards();
  const critical=form.querySelector('#critical-create-fields');const criticalInputs=[...critical.querySelectorAll('input,textarea')];
- const showCritical=()=>{const enabled=form.elements.priority.value==='Critical';critical.hidden=!enabled;for(const el of criticalInputs)el.required=enabled;};
+ const showCritical=()=>{
+  const enabled=form.elements.priority.value==='Critical';
+  if(critical.hidden===enabled)critical.hidden=!enabled;
+  for(const el of criticalInputs)if(el.required!==enabled)el.required=enabled;
+ };
  const evidencePicker=form.querySelector('#create-evidence-files');
  const selectedEvidence=()=>validateCreateEvidence(evidencePicker.files);
- evidencePicker.addEventListener('change',()=>{const el=document.getElementById('create-evidence-status');try{const files=selectedEvidence();el.textContent=files.length?`${files.length} file(s) selected, ${files.reduce((n,f)=>n+f.size,0)} bytes. Not uploaded yet.`:'No attachments selected.';}catch(error){el.textContent='Invalid selection: '+error.message;}});
+ // Avoid repeating the same live announcement when unrelated fields change.
+ function announce(id,message){
+  const element=document.getElementById(id);
+  if(element.textContent!==message)element.textContent=message;
+ }
+ evidencePicker.addEventListener('change',()=>{
+  try{
+   const files=selectedEvidence();
+   evidencePicker.removeAttribute('aria-invalid');
+   announce('create-evidence-status',files.length?
+    String(files.length)+' file(s) selected, '+files.reduce((n,f)=>n+f.size,0)+' bytes. Not uploaded yet.':
+    'No attachments selected.');
+  }catch(error){
+   evidencePicker.setAttribute('aria-invalid','true');
+   announce('create-evidence-status','Invalid selection: '+error.message);
+  }
+ });
  const readInput=()=>{const f=Object.fromEntries(new FormData(form));if(forced)f.client=forced;f.handoverFlag=false;return f;};
  const syncStep=()=>{stages.forEach((stage,i)=>stage.hidden=i!==step);document.getElementById('source-step-progress').querySelectorAll('[data-stage-label]').forEach((label,i)=>{label.classList.toggle('current',i===step);label.querySelector('button').setAttribute('aria-current',i===step?'step':'false');});document.getElementById('create-back').disabled=step===0;document.getElementById('create-next').hidden=step===stages.length-1;document.getElementById('create-submit').hidden=step!==stages.length-1;document.getElementById('source-create-step-count').textContent=`Step ${step+1} of ${stages.length}`;};
  // Capture creator context independently of the removed private draft controls.
@@ -720,8 +740,18 @@ function createForm(){
   if(!stillHere())throw Error('Form context changed during duplicate lookup.');
   return rows;
  };
- const syncChoices=()=>{for(const button of form.querySelectorAll('[data-choice-field]'))button.setAttribute('aria-pressed',String(form.elements[button.dataset.choiceField].value===button.dataset.choiceValue));};
- for(const button of form.querySelectorAll('[data-choice-field]'))button.onclick=()=>{const field=form.elements[button.dataset.choiceField];field.value=button.dataset.choiceValue;field.dispatchEvent(new Event('change',{bubbles:true}));};
+ const choices=form.querySelectorAll('[data-choice-field]');
+ function syncChoices(){
+  for(const button of choices){
+   const pressed=String(form.elements[button.dataset.choiceField].value===button.dataset.choiceValue);
+   if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);
+  }
+ }
+ for(const button of choices)button.onclick=()=>{
+  const field=form.elements[button.dataset.choiceField];
+  field.value=button.dataset.choiceValue;
+  field.dispatchEvent(new Event('change',{bubbles:true}));
+ };
  function syncSubmission(){
   showCritical();syncChoices();
   let message='All required fields are complete. Ready to submit.',valid=false;
@@ -734,9 +764,12 @@ function createForm(){
    valid=true;
   }catch(error){message='Complete all required fields to enable submission. '+error.message;}
   const pending=pendingUncertainTicket?.workspaceId===createWorkspace&&pendingUncertainTicket?.userId===createUser;
-  document.getElementById('create-submit').disabled=!valid||state.busy||submitted||pending;
-  document.getElementById('create-submit-status').textContent=pending?'Verify the previous uncertain submission before creating another ticket.':submitted?'Ticket submission has been processed.':state.busy?'Verifying and submitting ticket…':message;
-  document.getElementById('create-description-count').textContent=form.elements.description.value.length+' characters';
+  const submit=document.getElementById('create-submit');
+  const disabled=Boolean(!valid||state.busy||submitted||pending);
+  if(submit.disabled!==disabled)submit.disabled=disabled;
+  announce('create-submit-status',pending?'Verify the previous uncertain submission before creating another ticket.':
+   submitted?'Ticket submission has been processed.':state.busy?'Verifying and submitting ticket…':message);
+  announce('create-description-count',form.elements.description.value.length+' characters');
  }
  const navigate=(next)=>{step=Math.max(0,Math.min(stages.length-1,next));syncStep();syncSubmission();document.getElementById('create-heading-'+step).focus();};
  for(const button of document.querySelectorAll('[data-go-step]'))button.onclick=()=>navigate(Number(button.dataset.goStep));
