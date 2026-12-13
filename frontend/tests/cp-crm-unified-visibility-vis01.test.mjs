@@ -164,6 +164,18 @@ test('shared summary validates the exact field allowlist and signed board scope'
   invalidPartialFlag.hasMore = true;
   assert.equal(verifyFuelTrackSharedSummary(invalidPartialFlag, BOARD_ID, WORKSPACE_ID), null);
 
+  const extraSummaryField = structuredClone(value);
+  extraSummaryField.summary.totalAmount = 1250;
+  assert.equal(verifyFuelTrackSharedSummary(extraSummaryField, BOARD_ID, WORKSPACE_ID), null);
+
+  const invalidPersonalCounts = structuredClone(value);
+  invalidPersonalCounts.mySummary = summary(3, 3, 0);
+  assert.equal(verifyFuelTrackSharedSummary(invalidPersonalCounts, BOARD_ID, WORKSPACE_ID), null);
+
+  const unorderedRows = structuredClone(value);
+  unorderedRows.rows.reverse();
+  assert.equal(verifyFuelTrackSharedSummary(unorderedRows, BOARD_ID, WORKSPACE_ID), null);
+
   const independentMyPage = structuredClone(value);
   independentMyPage.limit = 2;
   independentMyPage.summary = summary(3, 2, 1);
@@ -230,6 +242,7 @@ test('a personal-only fallback never labels a creator-scoped list as All Request
 
 test('shared summary merge keeps peer rows summary-only and retains the owner private detail', () => {
   const personal = personalSnapshot('User');
+  personal.rows[0].requestor_name = 'owner@example.test';
   const merged = mergeFuelTrackSharedSummary(personal, sharedSnapshot('User'));
 
   assert.ok(verifyFuelTrackBackendSnapshot(merged, BOARD_ID, WORKSPACE_ID));
@@ -238,6 +251,7 @@ test('shared summary merge keeps peer rows summary-only and retains the owner pr
   assert.equal(merged.personalSummary.totalAmount, 1250);
   assert.equal(merged.rows.find((row) => row.id === OWNER_ROW_ID).summary_only, false);
   assert.equal(merged.rows.find((row) => row.id === OWNER_ROW_ID).details.plate, 'PRIVATE-PLATE-OWNER');
+  assert.equal(merged.rows.find((row) => row.id === OWNER_ROW_ID).requestor_name, 'Owner Member');
 
   const peer = merged.rows.find((row) => row.id === PEER_ROW_ID);
   assert.equal(peer.summary_only, true);
