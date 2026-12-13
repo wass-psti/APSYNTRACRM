@@ -1,5 +1,5 @@
 import { Input } from "../../../react/ui/Input";
-import { memo, useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { CornerDownLeft } from "lucide-react";
 import { AppIcon, type AppIconName } from "../../../react/ui/AppIcon";
 import { Button } from "../../../react/ui/Button";
@@ -130,22 +130,23 @@ export function GlobalSearchPalette({
     onReady?.();
   }, [onReady]);
 
-  useEffect(() => {
-    if (open) inputRef.current?.focus({ preventScroll: true });
+  useLayoutEffect(() => {
+    if (open && document.activeElement !== inputRef.current)
+      inputRef.current?.focus({ preventScroll: true });
   }, [open]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const list = resultsRef.current;
-    if (!list) return;
+    if (!open || !list) return;
     if (activeIndex < 0) {
-      list.scrollTop = 0;
+      if (list.scrollTop) list.scrollTop = 0;
       return;
     }
     const active = list.querySelector<HTMLElement>(
       '[data-result-index="' + activeIndex + '"]',
     );
     active?.scrollIntoView?.({ block: "nearest" });
-  }, [activeIndex, results]);
+  }, [open, activeIndex, results]);
 
   return (
     <div
@@ -190,10 +191,10 @@ export function GlobalSearchPalette({
             aria-label="Search applications, boards and records"
             aria-autocomplete="list"
             aria-haspopup="listbox"
-            aria-expanded={results.length > 0}
+            aria-expanded={open && results.length > 0}
             aria-controls="aps-global-search-results"
             aria-activedescendant={
-              activeIndex >= 0
+              open && activeIndex >= 0 && activeIndex < results.length
                 ? "aps-global-search-option-" + activeIndex
                 : undefined
             }

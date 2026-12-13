@@ -125,6 +125,7 @@ function installOneDetails(details) {
   return {
     details,
     panel,
+    onToggle,
     destroy() {
       if (disposed) return;
       disposed = true;
@@ -171,6 +172,8 @@ export function installForegroundDetailsMenus(root, {
     if (!running) return;
     for (const record of records) {
       if (record.type === 'childList') record.addedNodes.forEach(scan);
+      // Synchronize before paint, including rapid coalesced disclosure toggles.
+      if (record.attributeName === 'open') controllers.get(record.target)?.onToggle();
     }
     for (const [details, controller] of controllers) {
       if (!details.isConnected || !controller.panel.isConnected) {
@@ -180,7 +183,9 @@ export function installForegroundDetailsMenus(root, {
       }
     }
   });
-  observer.observe(root, {subtree: true, childList: true});
+  observer.observe(root, {
+    subtree: true, childList: true, attributes: true, attributeFilter: ['open']
+  });
   scan(root);
 
   const cleanup = () => {

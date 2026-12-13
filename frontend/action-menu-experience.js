@@ -132,9 +132,10 @@ function animateMenu(menu){
  const win=menu.ownerDocument?.defaultView||globalThis.window;
  if(typeof menu.animate!=='function'||win?.matchMedia?.(
   '(prefers-reduced-motion: reduce)')?.matches)return;
- menu.animate([{opacity:0,transform:'translateY(-5px) scale(.985)'},
-  {opacity:1,transform:'translateY(0) scale(1)'}],
-  {duration:145,easing:'cubic-bezier(.2,.8,.2,1)'});
+ // Placement reads the live bounds. Scaling here feeds smaller dimensions
+ // back to ResizeObserver and makes the surface jump on its first frames.
+ menu.animate([{opacity:.96},{opacity:1}],
+  {duration:90,easing:'cubic-bezier(.2,.8,.2,1)'});
 }
 function createKeyboardBehavior(trigger,menu,close){
  let typed='',lastType=0;
@@ -181,11 +182,24 @@ function createKeyboardBehavior(trigger,menu,close){
    if(to>=0){event.preventDefault();event.stopPropagation();focus(to);}
   }
  }
+ let pendingFocus=null;
+ function onPlaced(){
+  const focus=pendingFocus;
+  pendingFocus=null;
+  focus?.();
+ }
  function focusBoundary(edge='first'){
+  if(menu.classList.contains('aps-foreground-pending')){
+   const active=menu.ownerDocument.activeElement;
+   pendingFocus=()=>{
+    if(menu.ownerDocument.activeElement===active)focusBoundary(edge);
+   };
+   return;
+  }
   const opts=actions();
   focus(edge==='last'?nextActionIndex(opts,0,-1):nextActionIndex(opts,-1,1));
  }
- return {keydown,focusBoundary};
+ return {keydown,focusBoundary,onPlaced,cancelFocus(){pendingFocus=null;}};
 }
 /** Existing script CSP has no inline style attribute exemption.
  * Floating UI calculates collisions; predefined CSS classes position the menus.
@@ -211,7 +225,7 @@ function attachFloatingPosition(trigger,menu,alive){
   cleanup=lib.autoUpdate(trigger,menu,reposition,{
    ancestorScroll:true,ancestorResize:true,elementResize:true,layoutShift:true
   });
-  void reposition();
+  // autoUpdate already calls reposition on registration.
  }).catch(()=>{});
  return ()=>{disposed=true;cleanup?.();cleanup=null;};
 }
@@ -240,7 +254,7 @@ export function enhanceActionContextMenu(trigger,menu,{close=()=>{}}={}){
    queueMicrotask(()=>{if(menu.isConnected)close();});
  },{signal:abort.signal});
  const stopForeground=showForegroundPopover(menu,trigger,{
-  kind:'action',onDismiss:()=>close(),
+  kind:'action',onPlaced:keyboard.onPlaced,onDismiss:()=>close(),
   onPlacementFailure:()=>close()
  });
  // Column menus are attached directly to the board shell, so their local
@@ -295,7 +309,7 @@ export function startActionMenuExperience(root=globalThis.document?.body){
    if(focus&&trigger.isConnected)trigger.focus();
   };
   const keyboard=createKeyboardBehavior(trigger,menu,close);
-  const controller={details,close,destroy(){
+  const controller={details,close,sync,destroy(){
    stopPosition?.();stopPosition=null;
    stopForeground?.();stopForeground=null;
    stopManager?.();stopManager=null;
@@ -304,9 +318,10 @@ export function startActionMenuExperience(root=globalThis.document?.body){
   }};
   function sync(){
    const open=details.open;
+   if(shown===open&&trigger.getAttribute('aria-expanded')===String(open))return;
    trigger.setAttribute('aria-expanded',String(open));
    if(!open){
-    shown=false;
+    shown=false;keyboard.cancelFocus();
     stopPosition?.();stopPosition=null;
     stopForeground?.();stopForeground=null;
     stopManager?.();stopManager=null;
@@ -316,7 +331,7 @@ export function startActionMenuExperience(root=globalThis.document?.body){
     shown=true;
     if(hasItems){
      stopForeground=showForegroundPopover(menu,trigger,{
-      kind:'action',onDismiss:()=>close(false),
+      kind:'action',onDismiss:()=>close(false),onPlaced:keyboard.onPlaced,
       onPlacementFailure:()=>close(false)
      });
      if(!stopForeground){
@@ -374,6 +389,9 @@ export function startActionMenuExperience(root=globalThis.document?.body){
    if(record.type==='attributes'){
     const details=record.attributeName==='open'?
      record.target:record.target.parentElement;
+    // Native toggle events may arrive after the first paint. Promote the
+    // disclosure in this microtask so it never paints at its inline location.
+    if(record.attributeName==='open')controllers.get(details)?.sync();
     const summary=details?.querySelector(':scope > summary');
     // The native open attribute is authoritative. Correct an externally stale
     // ARIA mutation too, without changing a matching value or looping.
