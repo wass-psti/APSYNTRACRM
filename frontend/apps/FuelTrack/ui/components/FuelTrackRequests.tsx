@@ -84,12 +84,7 @@ function formatSignedDate(value: string): string {
 }
 
 function signedReference(row: FuelTrackSignedRequest): string {
-  if (row.kind === "vehicle") {
-    return textValue(row.details.plate, "Not recorded").slice(0, 100);
-  }
-
-  const count = Number(row.details.containerCount);
-  return "Container × " + (Number.isFinite(count) && count >= 0 ? count : 0);
+  return "FT-" + row.id.slice(0, 8).toUpperCase();
 }
 
 function signedInitials(name: string): string {
@@ -443,45 +438,58 @@ function BoardRequests({
 }
 
 function SignedRequestDetails({ row }: { row: FuelTrackSignedRequest }) {
+  const summaryOnly = row.summary_only === true;
   const reference = signedReference(row);
   const type = row.kind === "vehicle" ? "Vehicle" : "Container";
   const details = row.details || {};
-  const fields: Array<[string, unknown]> = [
-    ["Requestor", row.requestor_name],
-    ["Reference", reference],
-    ["Request type", type],
-    ["Status", signedStateLabels[row.state] || "Unknown"],
-    ["Submitted", formatSignedDate(row.created_at)],
-    ["Purpose", details.purpose],
-  ];
-
-  if (row.kind === "vehicle") {
-    fields.push(
-      ["Vehicle owner", details.owner],
-      ["Origin", details.origin],
-      ["Destination", details.destination],
-      ["Odometer", details.odometer],
-      ["Distance", details.distance],
-    );
-  } else {
-    fields.push(
-      ["Responsible person", details.responsiblePerson],
-      ["Container count", details.containerCount],
-    );
-  }
+  const fields: Array<[string, unknown]> = summaryOnly
+    ? [
+        ["Request ID", row.id],
+        ["Requestor", row.requestor_name],
+        ["Request type", type],
+        ["Status", signedStateLabels[row.state] || "Unknown"],
+        ["Submitted", formatSignedDate(row.created_at)],
+        ["Updated", formatSignedDate(row.updated_at || "")],
+        ["Revision", row.revision],
+      ]
+    : [
+        ["Requestor", row.requestor_name],
+        ["Reference", reference],
+        ["Request type", type],
+        ["Status", signedStateLabels[row.state] || "Unknown"],
+        ["Submitted", formatSignedDate(row.created_at)],
+        ["Purpose", details.purpose],
+        ...(row.kind === "vehicle"
+          ? [
+              ["Vehicle owner", details.owner],
+              ["Origin", details.origin],
+              ["Destination", details.destination],
+              ["Odometer", details.odometer],
+              ["Distance", details.distance],
+            ] as Array<[string, unknown]>
+          : [
+              ["Responsible person", details.responsiblePerson],
+              ["Container count", details.containerCount],
+            ] as Array<[string, unknown]>),
+      ];
 
   const visibleFields = fields.filter(([, value]) =>
     value !== undefined && value !== null && String(value).trim() !== ""
   );
 
   return (
-    <section className="ft3-request-detail" aria-label="Verified request details">
+    <section
+      className="ft3-request-detail"
+      aria-label={summaryOnly ? "Shared request summary" : "Verified request details"}
+    >
       <header className="ft3-request-detail-heading">
         <div>
-          <span>VERIFIED RECORD</span>
-          <h4>Verified request details</h4>
+          <span>{summaryOnly ? "SHARED SUMMARY" : "VERIFIED RECORD"}</span>
+          <h4>{summaryOnly ? "Shared request summary" : "Verified request details"}</h4>
         </div>
-        <span className="ft3-request-detail-reference">{reference}</span>
+        <span className="ft3-request-detail-reference">
+          {summaryOnly ? "Summary only" : reference}
+        </span>
       </header>
       <div className="ft3-request-detail-grid">
         {visibleFields.map(([label, value]) => (
@@ -491,9 +499,15 @@ function SignedRequestDetails({ row }: { row: FuelTrackSignedRequest }) {
           </div>
         ))}
       </div>
+      {summaryOnly ? (
+        <p className="ft3-analytics-footnote">
+          Detailed request fields and receipts remain subject to their existing permissions.
+        </p>
+      ) : null}
     </section>
   );
 }
+
 
 function SignedRequests({
   model,
@@ -504,7 +518,7 @@ function SignedRequests({
   snapshot: FuelTrackSignedSnapshot;
   onFilterChange?: (patch: FuelTrackRequestFilterPatch) => void;
 }) {
-  const summary = snapshot.summary;
+  const summary = model.summary;
   const counts: Record<string, number> = {
     all: Number(summary.total || 0),
     submitted: Number(summary.submitted || 0),
@@ -513,9 +527,21 @@ function SignedRequests({
     completed: Number(summary.completed || 0),
     rejected: Number(summary.rejected || 0),
   };
+  const scopeTitle = model.filters.scope === "mine" ? "My Requests" : "All Requests";
+  const scopeDescription = model.filters.scope === "mine"
+    ? "Review the requests you submitted."
+    : "Review shared request summaries and your authorized request details.";
+  const emptyTitle = Number(summary.total || 0) === 0
+    ? model.filters.scope === "mine" ? "No requests created by you yet" : "No requests yet"
+    : "No matching requests";
+  const emptyDescription = Number(summary.total || 0) === 0
+    ? model.filters.scope === "mine"
+      ? "Your submitted fuel requests will appear here."
+      : "Shared fuel requests will appear here after they are submitted."
+    : "Try another search term or select a different status.";
 
   const metrics = [
-    { label: "Total requests", key: "all", note: "All verified records", tone: "total", icon: "clipboard-list" },
+    { label: "Total requests", key: "all", note: model.filters.scope === "mine" ? "Your requests" : "Shared workspace records", tone: "total", icon: "clipboard-list" },
     { label: "Pending approval", key: "submitted", note: "Awaiting review", tone: "pending", icon: "clock" },
     { label: "Approved", key: "approved", note: "Awaiting refueling", tone: "approved", icon: "check" },
     { label: "Refueling done", key: "refueling_done", note: "Awaiting final receipt", tone: "refueling", icon: "fuel" },
@@ -523,13 +549,18 @@ function SignedRequests({
     { label: "Rejected", key: "rejected", note: "Declined requests", tone: "rejected", icon: "x" },
   ] as const;
 
+  const scopes = [
+    { key: "all", label: "All Requests", count: Number(snapshot.summary.total || 0) },
+    { key: "mine", label: "My Requests", count: Number(snapshot.mySummary?.total || 0) },
+  ] as const;
+
   return (
     <section className="ft3-requests ft3-signed-rich">
       <header className="ft3-requests-hero">
         <div className="ft3-requests-hero-copy">
           <span className="ft3-requests-kicker">FUEL CONTROL / REQUEST REGISTER</span>
-          <h2>All Requests</h2>
-          <p>Review every fuel request in your verified workspace.</p>
+          <h2>{scopeTitle}</h2>
+          <p>{scopeDescription}</p>
         </div>
         <div className="ft3-requests-hero-actions">
           <span className="ft3-requests-verified">
@@ -569,6 +600,23 @@ function SignedRequests({
             {numberFormat.format(model.count)} matching in loaded records
           </span>
         </div>
+
+        <div className="ft3-request-filters ft3-request-scope" role="group" aria-label="Request ownership view">
+          {scopes.map((scope) => (
+            <button
+              type="button"
+              className={cn("ft3-request-filter", model.filters.scope === scope.key && "is-active")}
+              data-action="ft3-signed-request-scope"
+              data-scope={scope.key}
+              aria-pressed={model.filters.scope === scope.key}
+              key={scope.key}
+            >
+              <span>{scope.label}</span>
+              <strong className="ft3-request-filter-count">{numberFormat.format(scope.count)}</strong>
+            </button>
+          ))}
+        </div>
+
         <div className="ft3-request-filters" aria-label="Request status filters">
           {signedStatuses.map((status) => (
             <button
@@ -586,6 +634,7 @@ function SignedRequests({
             </button>
           ))}
         </div>
+
         <div className="ft3-requests-toolbar">
           <label className="ft3-request-search" htmlFor="ft3-signed-request-search">
             <FuelTrackIcon name="search" />
@@ -595,7 +644,9 @@ function SignedRequests({
               aria-label="Search verified fuel requests"
               maxLength={120}
               value={model.filters.search}
-              placeholder="Search requestor, plate, status or purpose"
+              placeholder={model.filters.scope === "mine"
+                ? "Search your requests, plate, purpose or ID"
+                : "Search requestor, type, status or ID"}
               onChange={(event) => onFilterChange?.({
                 search: event.currentTarget.value,
                 limit: 25,
@@ -643,10 +694,13 @@ function SignedRequests({
               <tbody>
                 {model.rows.map((row) => {
                   const expanded = row.id === model.filters.expandedId;
+                  const summaryOnly = row.summary_only === true;
                   const name = textValue(row.requestor_name, "Member").trim();
                   const reference = signedReference(row);
                   const type = row.kind === "vehicle" ? "Vehicle" : "Container";
-                  const purpose = textValue(row.details?.purpose, "");
+                  const purpose = model.filters.scope === "mine" && !summaryOnly
+                    ? textValue(row.details?.purpose, "")
+                    : "";
 
                   return (
                     <Fragment key={row.id}>
@@ -684,9 +738,9 @@ function SignedRequests({
                             data-action="ft3-signed-request-expand"
                             data-id={row.id}
                             aria-expanded={expanded}
-                            aria-label={(expanded ? "Collapse" : "View") + " details for " + name}
+                            aria-label={(expanded ? "Collapse" : summaryOnly ? "View summary" : "View details") + " for " + name}
                           >
-                            <span>{expanded ? "Hide details" : "View details"}</span>
+                            <span>{expanded ? "Hide details" : summaryOnly ? "View summary" : "View details"}</span>
                             <span className="ft3-request-view-icon" aria-hidden="true">
                               <FuelTrackIcon name={expanded ? "chevron-left" : "chevron-right"} />
                             </span>
@@ -706,12 +760,8 @@ function SignedRequests({
           </div>
         ) : (
           <div className="ft3-empty ft3-request-empty">
-            <strong>{snapshot.rows.length === 0 ? "No requests yet" : "No matching requests"}</strong>
-            <p>
-              {snapshot.rows.length === 0
-                ? "New fuel requests will appear here after they are submitted."
-                : "Try another search term or select a different status."}
-            </p>
+            <strong>{emptyTitle}</strong>
+            <p>{emptyDescription}</p>
           </div>
         )}
 
@@ -727,15 +777,18 @@ function SignedRequests({
           </div>
         ) : null}
 
-        {snapshot.rows.length >= 200 ? (
+        {model.serverHasMore ? (
           <p className="ft3-analytics-footnote ft3-request-limit-note">
-            Showing the latest 200 authorized records. Older records require server pagination.
+            {model.filters.scope === "mine"
+              ? "Showing your latest 200 requests. Older records require server pagination."
+              : "Showing the latest 200 shared request summaries. Older records require server pagination."}
           </p>
         ) : null}
       </section>
     </section>
   );
 }
+
 
 export function FuelTrackRequests({
   boardModel,
