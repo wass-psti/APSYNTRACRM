@@ -218,31 +218,36 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
     (r.details?.containerCount!=null?'Container × '+String(Number(r.details.containerCount)) :'')):'';
   const type=r.kind==='vehicle'?'Vehicle':'Container';
   const detailFields=(summaryOnly?[
-   ['Request ID',r.id],
-   ['Requestor',r.requestor_name],
-   ['Request type',type],
-   ['Status',labels[r.state]||'Unknown'],
-   ['Submitted',fmtDate(r.created_at)],
-   ['Updated',fmtDate(r.updated_at)]
-  ]:[
-   ['Requestor',r.requestor_name],
-   ['Reference',reference],
-   ['Request type',type],
-   ['Status',labels[r.state]||'Unknown'],
-   ['Submitted',fmtDate(r.created_at)],
-   ['Purpose',r.details?.purpose],
-   ...(r.kind==='vehicle'?[
-    ['Vehicle plate',r.details?.plate],
-    ['Vehicle owner',r.details?.owner],
-    ['Origin',r.details?.origin],
-    ['Destination',r.details?.destination],
-    ['Odometer',r.details?.odometer],
-    ['Distance',r.details?.distance]
+    ['Request ID',reference],
+    ['Requestor',r.requestor_name],
+    ['Request type',type],
+    ['Status',labels[r.state]||'Unknown'],
+    ['Revision',r.revision],
+    ['Created',fmtDate(r.created_at)],
+    ['Updated',fmtDate(r.updated_at)],
+    ['Is mine',r.is_mine?'Yes':'No']
    ]:[
-    ['Responsible person',r.details?.responsiblePerson],
-    ['Container count',r.details?.containerCount]
-   ])
-  ]).filter(([,value])=>value!==undefined&&value!==null&&String(value).trim()!=='');
+    ['Request ID',reference],
+    ['Requestor',r.requestor_name],
+    ['Request type',type],
+    ['Status',labels[r.state]||'Unknown'],
+    ['Revision',r.revision],
+    ['Created',fmtDate(r.created_at)],
+    ['Updated',fmtDate(r.updated_at)],
+    ['Is mine',r.is_mine?'Yes':'No'],
+    ['Purpose',r.details?.purpose],
+    ...(r.kind==='vehicle'?[
+     ['Vehicle plate',r.details?.plate],
+     ['Vehicle owner',r.details?.owner],
+     ['Origin',r.details?.origin],
+     ['Destination',r.details?.destination],
+     ['Odometer',r.details?.odometer],
+     ['Distance',r.details?.distance]
+    ]:[
+     ['Responsible person',r.details?.responsiblePerson],
+     ['Container count',r.details?.containerCount]
+    ])
+   ]).filter(([,value])=>value!==undefined&&value!==null&&String(value).trim()!=='');
   const detailMarkup=detailFields.map(([label,value])=>
    '<div class="ft3-request-detail-field"><small>'+esc(label)+
    '</small><strong>'+esc(value)+'</strong></div>'
