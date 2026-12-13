@@ -440,9 +440,14 @@ const fuelTrackNativeSearchAdapter=createNativeSearchAdapter({
   if(snapshot?.status!=='VERIFIED_READ'||snapshot.boardId!==FUELTRACK_V3_ID||
      snapshot.workspaceId!==workspaceId)return [];
   const terms=String(query||'').toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  return snapshot.rows.slice(0,200).filter(row=>terms.every(term=>[
-   row.id,row.kind,row.state,row.created_at,row.requestor_name
-  ].some(value=>String(value||'').toLocaleLowerCase().includes(term)))).slice(0,limit);
+  return snapshot.rows.slice(0,200).filter(row=>terms.every(term=>{
+   const fields=row.summary_only?
+    [row.id,row.kind,row.state,row.created_at,row.requestor_name]:
+    [row.id,row.kind,row.state,row.created_at,row.requestor_name,row.receipt_number,
+     row.details?.plate,row.details?.purpose,row.details?.owner,row.details?.origin,
+     row.details?.destination,row.details?.responsiblePerson,row.details?.containerCount];
+   return fields.some(value=>String(value||'').toLocaleLowerCase().includes(term));
+  })).slice(0,limit);
  },
  getId:row=>row.id,
  getTitle:row=>'Fuel request · '+(row.kind==='vehicle'?'Vehicle':'Container'),
