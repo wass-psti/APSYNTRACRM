@@ -9,6 +9,7 @@ import {FUELTRACK_TABS,fuelTrackHref,parseFuelTrackApplicationRoute} from './fue
 import {TRADELINK_NAV,tradeLinkApplicationHref} from './tradelink-application-route.js';
 import {fuelTransApplicationHref} from './fueltrans-application-route.js';
 import {EMPLOYEE_EVALUATION_NAV,employeeEvaluationHref} from './employee-evaluation-route.js';
+import {MATERIAL_SOURCING_NAV,materialSourcingHref} from './material-sourcing-route.js';
 
 function fuelTransSidebarGroup({selected,links,count}){
  return {
@@ -60,7 +61,7 @@ function orderSidebarHref(id, filters){
  return id==='dashboard'?href.replace('#/order-intake','#/order-intake/dashboard'):href;
 }
 
-export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null,fuelTrack=null,tradeLink=null,fuelTrans=null,employeeEvaluation=null}={}){
+export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null,fuelTrack=null,tradeLink=null,fuelTrans=null,employeeEvaluation=null,materialSourcing=null}={}){
  const order=parseOrderIntakeRoute(orderRoute);
  return {
   'order-intake':{
@@ -71,6 +72,11 @@ export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null
   ...(fuelTrack?{fueltrack:fuelTrackSidebarGroup(fuelTrack)}:{}),
   ...(tradeLink?{tradelink:tradeLinkSidebarGroup(tradeLink)}:{}),
   ...(fuelTrans?.links?.length?{fueltrans:fuelTransSidebarGroup(fuelTrans)}:{}),
+  ...(materialSourcing?{'material-sourcing':{
+   selected:materialSourcing.selected,
+   items:MATERIAL_SOURCING_NAV.filter(([id])=>id!=='add'||materialSourcing.canOpenAdd===true)
+    .map(([id,label])=>({id,label,href:materialSourcingHref(id,materialSourcing.currentHash),disabled:materialSourcing.busy===true}))
+  }}:{}),
   ...(employeeEvaluation?.management?{'employee-evaluation':{
    selected:employeeEvaluation.selected,
    items:EMPLOYEE_EVALUATION_NAV.map(([id,label])=>({id,label,href:employeeEvaluationHref(id)}))

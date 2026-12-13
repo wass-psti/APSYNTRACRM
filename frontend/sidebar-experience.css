@@ -629,7 +629,17 @@ html[data-aps-monday-theme="dark"] #app .aps-sidebar .aps-sidebar-app-group {
       .aps-sidebar:not(.aps-sidebar-searching)
         [data-sidebar-app-group="employee-evaluation"].is-current-app
         [aria-expanded="true"]
-    ) .main-content .ee-app [data-ee-tabs] {
+    ) .main-content .ee-app [data-ee-tabs],
+  #app .shell:not(.sidebar-user-collapsed):has(
+      .aps-sidebar:not(.aps-sidebar-searching)
+        [data-sidebar-app-group="material-sourcing"].is-current-app
+        [aria-expanded="true"]
+    ) .main-content .mrh-tracker-viewtabs :is(.mrh-active-view,[data-action="mrh-add-view"],[data-action="mrh-show-items"]),
+  #app .shell:not(.sidebar-user-collapsed):has(
+      .aps-sidebar:not(.aps-sidebar-searching)
+        [data-sidebar-app-group="material-sourcing"].is-current-app
+        [aria-expanded="true"]
+    ) .main-content .mrh-tracker-viewtabs:not(:has(button:not([data-action="mrh-add-view"],[data-action="mrh-show-items"]))) {
     display: none !important;
   }
 }
