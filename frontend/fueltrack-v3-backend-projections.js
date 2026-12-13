@@ -15,6 +15,9 @@ const validRow=r=>r&&uuid.test(r.id||'')&&allowed.has(r.state)&&
 const summaryKeys=['total','submitted','approved','rejected','refuelingDone','completed'];
 const validSummary=s=>s&&typeof s==='object'&&
  summaryKeys.every(k=>validCount(s[k]));
+const validSharedSummaryCounts=s=>validSummary(s)&&
+ Number(s.total)===Number(s.submitted)+Number(s.approved)+Number(s.rejected)+
+ Number(s.refuelingDone)+Number(s.completed);
 const uniqueRows=rows=>Array.isArray(rows)&&rows.length<=200&&rows.every(validRow)&&
  new Set(rows.map(r=>r.id)).size===rows.length;
 const sharedRowKeys=['created_at','id','is_mine','kind','requestor_name','revision','state','updated_at'];
@@ -34,9 +37,10 @@ export function verifyFuelTrackSharedSummary(snapshot,boardId,workspaceId){
    snapshot.boardId!==boardId||snapshot.workspaceId!==workspaceId||
    !['Admin','User'].includes(snapshot.role)||!Array.isArray(snapshot.rows)||
    !Array.isArray(snapshot.myRows)||!snapshot.summary||!snapshot.mySummary||
-   !validSummary(snapshot.summary)||!validSummary(snapshot.mySummary)||
+   !validSharedSummaryCounts(snapshot.summary)||!validSharedSummaryCounts(snapshot.mySummary)||
    !Number.isSafeInteger(snapshot.limit)||snapshot.limit<1||snapshot.limit>200||
-   snapshot.rows.length>snapshot.limit||snapshot.myRows.length>snapshot.limit||
+   snapshot.rows.length!==Math.min(Number(snapshot.summary.total),snapshot.limit)||
+   snapshot.myRows.length!==Math.min(Number(snapshot.mySummary.total),snapshot.limit)||
    !snapshot.rows.every(validSharedRow)||!snapshot.myRows.every(r=>validSharedRow(r)&&r.is_mine)||
    typeof snapshot.hasMore!=='boolean'||typeof snapshot.hasMoreMine!=='boolean'||
    Number(snapshot.summary.total)<snapshot.rows.length||
@@ -45,14 +49,18 @@ export function verifyFuelTrackSharedSummary(snapshot,boardId,workspaceId){
    snapshot.hasMoreMine!==(Number(snapshot.mySummary.total)>snapshot.limit))return null;
  const rowIds=snapshot.rows.map(r=>r.id);
  const myIds=snapshot.myRows.map(r=>r.id);
- return new Set(rowIds).size===rowIds.length&&new Set(myIds).size===myIds.length?snapshot:null;
+ const rowIdSet=new Set(rowIds);
+ return new Set(rowIds).size===rowIds.length&&new Set(myIds).size===myIds.length&&
+  myIds.every(id=>rowIdSet.has(id))?snapshot:null;
 }
 export function verifyFuelTrackBackendSnapshot(snapshot,boardId,workspaceId){
  if(!snapshot||snapshot.status!=='VERIFIED_READ'||snapshot.boardId!==boardId||
    snapshot.workspaceId!==workspaceId||!['Admin','User'].includes(snapshot.role)||
    !uniqueRows(snapshot.rows)||!validSummary(snapshot.summary))return null;
- if(snapshot.myRows!==undefined&&
-   (!uniqueRows(snapshot.myRows)||!snapshot.myRows.every(r=>r.is_mine===true)))return null;
+ if(snapshot.myRows!==undefined){
+  const rowIds=new Set(snapshot.rows.map(row=>row.id));
+  if(!uniqueRows(snapshot.myRows)||!snapshot.myRows.every(r=>r.is_mine===true&&rowIds.has(r.id)))return null;
+ }
  if(snapshot.mySummary!==undefined&&!validSummary(snapshot.mySummary))return null;
  if(snapshot.personalSummary!==undefined&&
    (!snapshot.personalSummary||typeof snapshot.personalSummary!=='object'))return null;
@@ -64,14 +72,16 @@ export function verifyFuelTrackBackendSnapshot(snapshot,boardId,workspaceId){
  * the existing owner/Admin read. Missing full rows stay summary-only. */
 export function mergeFuelTrackSharedSummary(personal,shared){
  if(!personal||personal.status!=='VERIFIED_READ'||
-   !['Admin','User'].includes(personal.role)||!Array.isArray(personal.rows))return null;
+   !['Admin','User'].includes(personal.role)||!Array.isArray(personal.rows)||
+   !verifyFuelTrackBackendSnapshot(personal,personal.boardId,personal.workspaceId))return null;
  const verified=verifyFuelTrackSharedSummary(shared,personal.boardId,personal.workspaceId);
  if(!verified||verified.role!==personal.role)return null;
  const fullById=new Map(personal.rows.map(row=>[row.id,row]));
  const mergeRow=summaryRow=>{
   const full=fullById.get(summaryRow.id);
   if(full&&(full.kind!==summaryRow.kind||full.state!==summaryRow.state||
-    Number(full.revision)!==Number(summaryRow.revision)))return null;
+    Number(full.revision)!==Number(summaryRow.revision)||full.created_at!==summaryRow.created_at||
+    (full.is_mine!==undefined&&full.is_mine!==summaryRow.is_mine)))return null;
   if(full)return {...full,is_mine:summaryRow.is_mine,summary_only:false,
    updated_at:full.updated_at??summaryRow.updated_at};
   return {...summaryRow,details:{},summary_only:true};
