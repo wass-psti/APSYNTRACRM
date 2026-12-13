@@ -8,10 +8,15 @@ const id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const key='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const snapshot={status:'VERIFIED_READ',boardId:board,workspaceId:workspace,
  rows:[],summary:{total:0,submitted:0,approved:0,rejected:0,refuelingDone:0,completed:0}};
+const sharedSnapshot={status:'VERIFIED_SHARED_SUMMARY_READ',boardId:board,workspaceId:workspace,
+ role:'User',rows:[],myRows:[],
+ summary:{total:0,submitted:0,approved:0,rejected:0,refuelingDone:0,completed:0},
+ mySummary:{total:0,submitted:0,approved:0,rejected:0,refuelingDone:0,completed:0},
+ hasMore:false,hasMoreMine:false,limit:50};
 const calls=[];
 const auth={isSignedIn:true};
 const api={rpc:async(name,args)=>{calls.push({name,args});
- return name==='fueltrack_v3_read'?snapshot:{id,state:name==='fueltrack_v3_submit'?'submitted':
+ return name==='fueltrack_v3_read'?snapshot:name==='fueltrack_v3_shared_summary_read'?sharedSnapshot:{id,state:name==='fueltrack_v3_submit'?'submitted':
  name==='fueltrack_v3_decide'?'approved':name==='fueltrack_v3_mark_refueled'?'refueling_done':'completed',revision:1};}};
 const client=()=>new FuelTrackV3DomainClient({api,auth,workspaceId:workspace,boardId:board});
 test('signed request read checks exact authoritative workspace and board scopes',async()=>{
@@ -20,6 +25,19 @@ test('signed request read checks exact authoritative workspace and board scopes'
  assert.deepEqual(calls[0],{name:'fueltrack_v3_read',args:{p_board_id:board,p_limit:50}});
  const foreign=new FuelTrackV3DomainClient({api:{rpc:async()=>({...snapshot,workspaceId:id})},auth,workspaceId:workspace,boardId:board});
  await assert.rejects(foreign.read(),/Invalid signed/);
+});
+test('signed shared summary reader validates exact board scope and bounded page size',async()=>{
+ calls.length=0;
+ const result=await client().sharedSummary({limit:50});
+ assert.equal(result.status,'VERIFIED_SHARED_SUMMARY_READ');
+ assert.deepEqual(calls[0],{name:'fueltrack_v3_shared_summary_read',
+  args:{p_board_id:board,p_limit:50}});
+ await assert.rejects(client().sharedSummary({limit:201}),/Invalid shared summary page size/);
+ const foreign=new FuelTrackV3DomainClient({
+  api:{rpc:async()=>({...sharedSnapshot,workspaceId:id})},
+  auth,workspaceId:workspace,boardId:board
+ });
+ await assert.rejects(foreign.sharedSummary(),/Invalid signed FuelTrack shared summary response/);
 });
 test('submission forwards caller-preserved idempotency key, no generated identifiers',async()=>{
  calls.length=0;await client().submit({clientKey:key,kind:'vehicle',details:{plate:'GAN 8289'}});
@@ -110,12 +128,13 @@ test('FuelTrack signed reads preserve Board cache and successful writes invalida
  const domain=new DomainApi({authorized:async(url)=>{calls.push(url);return {ok:true};}});
  domain.boardReadCache.set(board,{value:{board:{updated_at:'2026-11-09T00:00:00Z'}}});
  await domain.rpc('fueltrack_v3_read',{p_board_id:board,p_limit:50});
+ await domain.rpc('fueltrack_v3_shared_summary_read',{p_board_id:board,p_limit:50});
  await domain.rpc('fueltrack_v3_analytics',{p_board_id:board,p_days:30});
  await domain.rpc('fueltrack_v3_audit_read',{p_board_id:board,p_limit:20});
  assert.equal(domain.boardReadCache.has(board),true);
  await domain.rpc('fueltrack_v3_submit',{p_board_id:board});
  assert.equal(domain.boardReadCache.has(board),false);
- assert.equal(calls.length,4);
+ assert.equal(calls.length,5);
 });
 
 test('signed submit postflight refuses missing or mismatched authoritative row',()=>{
