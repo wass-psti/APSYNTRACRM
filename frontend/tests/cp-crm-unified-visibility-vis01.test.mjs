@@ -335,6 +335,11 @@ test('shared detail rendering never exposes a non-owner plate, purpose, or recei
   const peerDetailHtml = html.slice(peerDetailStart, peerDetailEnd);
 
   assert.match(peerDetailHtml, /Shared request summary/);
+  assert.match(peerDetailHtml, /Request type/);
+  assert.match(peerDetailHtml, /Revision/);
+  assert.match(peerDetailHtml, /Created/);
+  assert.match(peerDetailHtml, /Updated/);
+  assert.match(peerDetailHtml, /Is mine/);
   assert.match(peerDetailHtml, /Detailed request fields and receipts remain subject to existing permissions/);
   assert.doesNotMatch(peerDetailHtml, /PRIVATE-PLATE-OWNER|Private fuel purpose|receipt_number/i);
   assert.match(html, /PRIVATE-PLATE-OWNER/);
@@ -395,6 +400,7 @@ test('admin detail projections never promote a summary-only row into approval or
 test('FuelTrack UI and global search consume the same shared projection without searching private fields', () => {
   const app = readFile('../app.js');
   const requests = readFile('../apps/FuelTrack/ui/components/FuelTrackRequests.tsx');
+  const signedViews = readFile('../fueltrack-v3-signed-views.js');
   const dashboard = readFile('../apps/FuelTrack/ui/components/FuelTrackDashboard.tsx');
   const filters = readFile('../fueltrack-v3-requests.js');
   const api = readFile('../data.js');
@@ -421,6 +427,10 @@ test('FuelTrack UI and global search consume the same shared projection without 
   assert.match(requests, /data-action="ft3-signed-request-scope"/);
   assert.match(requests, /model\.filters\.scope === "mine"/);
   assert.match(requests, /row\.summary_only/);
+  assert.match(requests, /\["Is mine", row\.is_mine \? "Yes" : "No"\]/);
+  assert.match(requests, /\["Revision", row\.revision\]/);
+  assert.match(signedViews, /\['Revision',r\.revision\]/);
+  assert.match(signedViews, /\['Is mine',r\.is_mine\?'Yes':'No'\]/);
   assert.match(requests, /scope\.disabled/);
   assert.match(requests, /scopeWarning/);
   assert.match(requests, /row\.id\.replace\(\/-\/g, ""\)\.slice\(0, 12\)/);
