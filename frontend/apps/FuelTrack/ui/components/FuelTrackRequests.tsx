@@ -530,7 +530,9 @@ function SignedRequests({
   const scopeTitle = model.filters.scope === "mine" ? "My Requests" : "All Requests";
   const scopeDescription = model.filters.scope === "mine"
     ? "Review the requests you submitted."
-    : "Review shared request summaries and your authorized request details.";
+    : sharedSummaryAvailable
+      ? "Review shared request summaries and your authorized request details."
+      : "Review the existing administrator request view; shared summary is temporarily unavailable.";
   const emptyTitle = Number(summary.total || 0) === 0
     ? model.filters.scope === "mine" ? "No requests created by you yet" : "No requests yet"
     : "No matching requests";
