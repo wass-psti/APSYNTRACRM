@@ -119,3 +119,13 @@ test('sidebar visuals never fetch, change permissions, create GPU loops or injec
  assert.doesNotMatch(source,/setAttribute\(\s*['"]style|\.style\s*\.|\.cssText\s*=/);
  assert.doesNotMatch(source,/auth\.|db\.|roleVerified|grant|permission|token/i);
 });
+
+test('the signed sidebar follows the existing workspace palette in both themes',()=>{
+ const signedLayer=css.slice(css.indexOf('@layer signed-navigation'));
+ for(const token of ['surface','ink','muted','line','accent','hover','selected']){
+  assert.ok(signedLayer.includes(`--rail-${token}: var(--shell-${token})`),token);
+ }
+ assert.doesNotMatch(signedLayer,/#(?:091e46|1357ce|51f0d1)\b/i);
+ assert.match(signedLayer,/\.aps-sidebar-app-child\.is-current/);
+ assert.match(signedLayer,/\.aps-sidebar-app-sections:not\(\[hidden\]\) \.is-current/);
+});
