@@ -193,6 +193,23 @@ test('shared summary validates the exact field allowlist and signed board scope'
   assert.equal(verifyFuelTrackSharedSummary(inconsistentCounts, BOARD_ID, WORKSPACE_ID), null);
 });
 
+test('shared and personal pages remain independently bounded', () => {
+  const shared = sharedSnapshot();
+  shared.limit = 1;
+  shared.rows = [shared.rows[0]];
+  shared.hasMore = true;
+
+  assert.equal(verifyFuelTrackSharedSummary(shared, BOARD_ID, WORKSPACE_ID), shared);
+
+  const merged = mergeFuelTrackSharedSummary(personalSnapshot('User'), shared);
+  assert.ok(merged);
+  assert.equal(merged.rows.length, 1);
+  assert.equal(merged.rows[0].id, PEER_ROW_ID);
+  assert.equal(merged.myRows.length, 1);
+  assert.equal(merged.myRows[0].id, OWNER_ROW_ID);
+  assert.equal(merged.myRows[0].summary_only, false);
+});
+
 test('signed domain client calls the new RPC with the exact board and bounded page size', async () => {
   const calls = [];
   const auth = { isSignedIn: true, userId: OWNER_ID };
