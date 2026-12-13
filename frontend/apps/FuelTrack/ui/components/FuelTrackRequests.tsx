@@ -662,7 +662,7 @@ function SignedRequests({
               value={model.filters.search}
               placeholder={model.filters.scope === "mine"
                 ? "Search your requests, plate, purpose or ID"
-                : "Search requestor, type, status or ID"}
+                : "Search requestor, type, status, ID or authorized details"}
               onChange={(event) => onFilterChange?.({
                 search: event.currentTarget.value,
                 limit: 25,
