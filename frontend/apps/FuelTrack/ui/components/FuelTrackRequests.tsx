@@ -445,35 +445,25 @@ function SignedRequestDetails({ row }: { row: FuelTrackSignedRequest }) {
   const details = row.details || {};
   const fields: Array<[string, unknown]> = summaryOnly
     ? [
-        ["Request ID", row.id],
+        ["Request ID", reference],
         ["Requestor", row.requestor_name],
         ["Request type", type],
         ["Status", signedStateLabels[row.state] || "Unknown"],
-        ["Submitted", formatSignedDate(row.created_at)],
-        ["Updated", formatSignedDate(row.updated_at || "")],
         ["Revision", row.revision],
+        ["Created", formatSignedDate(row.created_at)],
+        ["Updated", formatSignedDate(row.updated_at || row.created_at)],
+        ["Is mine", row.is_mine ? "Yes" : "No"],
       ]
     : [
+        ["Request ID", reference],
         ["Requestor", row.requestor_name],
-        ["Reference", reference],
         ["Request type", type],
         ["Status", signedStateLabels[row.state] || "Unknown"],
-        ["Submitted", formatSignedDate(row.created_at)],
+        ["Revision", row.revision],
+        ["Created", formatSignedDate(row.created_at)],
+        ["Updated", formatSignedDate(row.updated_at || row.created_at)],
+        ["Is mine", row.is_mine ? "Yes" : "No"],
         ["Purpose", details.purpose],
-        ...(row.kind === "vehicle"
-          ? [
-              ["Vehicle plate", details.plate],
-      ["Vehicle owner", details.owner],
-              ["Origin", details.origin],
-              ["Destination", details.destination],
-              ["Odometer", details.odometer],
-              ["Distance", details.distance],
-            ] as Array<[string, unknown]>
-          : [
-              ["Responsible person", details.responsiblePerson],
-              ["Container count", details.containerCount],
-            ] as Array<[string, unknown]>),
-      ];
 
   const visibleFields = fields.filter(([, value]) =>
     value !== undefined && value !== null && String(value).trim() !== ""
@@ -702,9 +692,9 @@ function SignedRequests({
               <thead>
                 <tr>
                   <th scope="col">Request</th>
-                  <th scope="col">Type</th>
+                  <th scope="col">Request type</th>
                   <th scope="col">Status</th>
-                  <th scope="col">Submitted</th>
+                  <th scope="col">Created</th>
                   <th scope="col"><span className="ft3-visually-hidden">Details</span></th>
                 </tr>
               </thead>
