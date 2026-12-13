@@ -311,6 +311,8 @@ test('admin detail projections never promote a summary-only row into approval or
   };
 
   const shared = sharedSnapshot('Admin');
+  shared.rows[0].state = 'submitted';
+  shared.rows[1].state = 'approved';
   shared.rows = [
     ...shared.rows,
     sharedRow({
@@ -337,6 +339,7 @@ test('admin detail projections never promote a summary-only row into approval or
   const lightFuels = projectFuelTrackLightFuels(merged);
   assert.ok(lightFuels);
   assert.equal(lightFuels.queue.some((row) => row.id === PEER_ROW_ID), false);
+  assert.equal(lightFuels.queue.some((row) => row.id === OWNER_ROW_ID), false);
 });
 
 test('FuelTrack UI and global search consume the same shared projection without searching private fields', () => {
