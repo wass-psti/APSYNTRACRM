@@ -427,9 +427,21 @@ const fuelTrackSearchSnapshot=createSnapshotReader(async({userId,workspaceId,boa
     await db.allowed(boardId,'view')!==true)throw new ApiError('FuelTrack search scope unavailable.',403);
  const client=new FuelTrackV3DomainClient({api:db,auth,boardId,workspaceId});
  const personalSnapshot=await client.read({limit:200});
- const sharedSummary=await client.sharedSummary({limit:200});
- const snapshot=mergeFuelTrackSharedSummary(personalSnapshot,sharedSummary);
- if(!snapshot)throw new ApiError('FuelTrack shared summary verification failed.',502);
+ if(!auth.isSignedIn||auth.userId!==userId||state.context?.user_id!==userId||
+    state.context?.workspace_id!==workspaceId)
+  throw new ApiError('FuelTrack search identity changed during the request.',409);
+ let snapshot=personalSnapshot;
+ try{
+  const sharedSummary=await client.sharedSummary({limit:200});
+  const merged=mergeFuelTrackSharedSummary(personalSnapshot,sharedSummary);
+  if(!merged)throw new ApiError('FuelTrack shared summary verification failed.',502);
+  snapshot=merged;
+ }catch(sharedError){
+  if(!auth.isSignedIn||auth.userId!==userId||state.context?.user_id!==userId||
+     state.context?.workspace_id!==workspaceId)
+   throw new ApiError('FuelTrack search identity changed during the request.',409);
+  snapshot={...personalSnapshot,sharedSummaryStatus:'UNAVAILABLE'};
+ }
  return snapshot;
 },{ttlMs:12000,maxEntries:4});
 const fuelTrackNativeSearchAdapter=createNativeSearchAdapter({
