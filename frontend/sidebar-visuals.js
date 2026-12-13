@@ -41,8 +41,8 @@ export function animateSidebarSelection(sidebar,view){
   const selected=sidebar.querySelector('.nav-link.active');
   if(typeof selected?.animate!=='function')return;
   currentAnimation=selected.animate([
-    {opacity:.76,transform:'translate3d(-5px,0,0)'},
-    {opacity:1,transform:'translate3d(0,0,0)'}
+    {filter:'brightness(1.06)'},
+    {filter:'brightness(1)'}
   ],{duration:190,easing:'cubic-bezier(.2,.85,.2,1)',fill:'none'});
 }
 export function stopSidebarSelection(){

@@ -642,3 +642,142 @@ html[data-aps-monday-theme="dark"] #app .aps-sidebar .aps-sidebar-app-group {
     display: none;
   }
 }
+
+
+/* Signed shell rail. Match the theme bundle's selector weight so application
+   styles cannot recolor navigation while a route is loading. */
+html body #app#app .shell > .sidebar.aps-sidebar {
+  --side-ink: #334765;
+  --side-heading: #061b49;
+  --side-muted: #556882;
+  --side-line: #dce5f2;
+  --side-accent: #135ce5;
+  --side-surface: #f6f9ff;
+  --side-hover: #eaf0fa;
+  --side-selected: #dfebff;
+  --side-selected-ink: #0c4bbc;
+  --side-detail: #603cc9;
+  --side-detail-bg: #eeeaff;
+  color: var(--side-ink) !important;
+  background: var(--side-surface) !important;
+  border-inline-end: 1px solid var(--side-line) !important;
+  box-shadow: none !important;
+}
+html[data-aps-monday-theme="dark"] body #app#app .shell > .sidebar.aps-sidebar {
+  --side-ink: #d2dff4;
+  --side-heading: #f2f7ff;
+  --side-muted: #a7bad8;
+  --side-line: #273e62;
+  --side-accent: #7fbaff;
+  --side-surface: #091a36;
+  --side-hover: #152c50;
+  --side-selected: #173866;
+  --side-selected-ink: #b8d9ff;
+  --side-detail: #d4c7ff;
+  --side-detail-bg: #302858;
+}
+html body #app#app .shell > .sidebar.aps-sidebar .brand,
+html body #app#app .shell > .sidebar.aps-sidebar .brand-text { color: var(--side-heading) !important; }
+html body #app#app .shell > .sidebar.aps-sidebar .brand-text .csp-u043 { color: var(--side-accent) !important; }
+html body #app#app .shell > .sidebar.aps-sidebar .sidebar-brand-wrap { border-color: var(--side-line) !important; }
+html body #app#app .shell > .sidebar.aps-sidebar :is(.side-section, .sidebar-recent-heading, .sidebar-brand-subtitle) {
+  font-size: 10.5px !important;
+  letter-spacing: .085em !important;
+  font-weight: 700 !important;
+  color: var(--side-muted) !important;
+}
+html body #app#app .shell > .sidebar.aps-sidebar .sidebar-nav-scroll {
+  scrollbar-color: var(--side-line) transparent;
+  scroll-padding-block: 8px;
+}
+html body #app#app .shell > .sidebar.aps-sidebar :is(.nav-link, .sidebar-recent-link, .aps-sidebar-app-child, .aps-sidebar-app-toggle, .sidebar-layout-toggle) {
+  color: var(--side-ink) !important;
+  transform: none !important;
+  transition: background-color 120ms ease, color 120ms ease !important;
+}
+html body #app#app .shell > .sidebar.aps-sidebar .nav-list :is(.nav-link, .aps-sidebar-app-row),
+html body #app#app .shell > .sidebar.aps-sidebar .sidebar-recent-link {
+  border-radius: 12px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link .nav-label {
+  color: inherit !important;
+  font-size: 13.5px !important;
+  font-weight: 550 !important;
+  letter-spacing: -.01em !important;
+}
+html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link .nav-ico {
+  color: var(--side-muted) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-count {
+  color: var(--side-detail) !important;
+  background: var(--side-detail-bg) !important;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+@media (hover: hover) {
+  html body #app#app .shell > .sidebar.aps-sidebar .nav-list :is(.nav-link, .aps-sidebar-app-row):hover,
+  html body #app#app .shell > .sidebar.aps-sidebar :is(.sidebar-recent-link, a.aps-sidebar-app-child, .sidebar-layout-toggle, .aps-sidebar-app-toggle:enabled):hover {
+    color: var(--side-heading) !important;
+    background: var(--side-hover) !important;
+  }
+  html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link:hover .nav-ico { color: var(--side-accent) !important; }
+}
+html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link.active,
+html body #app#app .shell > .sidebar.aps-sidebar .nav-list .aps-sidebar-app-group.is-current-app > .aps-sidebar-app-row,
+html body #app#app .shell > .sidebar.aps-sidebar .sidebar-recent-link[aria-current="page"] {
+  background: var(--side-selected) !important;
+  color: var(--side-selected-ink) !important;
+  box-shadow: inset 3px 0 var(--side-accent) !important;
+}
+html body #app#app .shell > .sidebar.aps-sidebar .nav-list .aps-sidebar-app-group > .aps-sidebar-app-row > .nav-link {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link.active .nav-ico,
+html body #app#app .shell > .sidebar.aps-sidebar .aps-sidebar-app-group.is-current-app .aps-sidebar-app-toggle {
+  color: var(--side-accent) !important;
+}
+html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link.active .nav-label { font-weight: 700 !important; }
+html body #app#app .shell > .sidebar.aps-sidebar .aps-sidebar-app-toggle:disabled { cursor: default; opacity: .65; }
+html body #app#app .shell > .sidebar.aps-sidebar .aps-sidebar-app-sections { border-color: var(--side-line) !important; }
+html body #app#app .shell > .sidebar.aps-sidebar .aps-sidebar-app-sections a.aps-sidebar-app-child.is-current {
+  color: var(--side-detail) !important;
+  background: var(--side-detail-bg) !important;
+  box-shadow: inset 2px 0 currentColor !important;
+}
+html body #app#app .shell > .sidebar.aps-sidebar :is(.nav-link, .sidebar-recent-link, .aps-sidebar-app-child, .aps-sidebar-app-toggle, .sidebar-layout-toggle):focus-visible {
+  outline: 2px solid var(--side-accent) !important;
+  outline-offset: -2px !important;
+}
+@media (max-width: 810px), (pointer: coarse) {
+  html body #app#app .shell > .sidebar.aps-sidebar .nav-list :is(.nav-link, .aps-sidebar-app-toggle, .aps-sidebar-app-child),
+  html body #app#app .shell > .sidebar.aps-sidebar .sidebar-recent-link { min-height: 44px !important; }
+  html body #app#app .shell > .sidebar.aps-sidebar .aps-sidebar-app-toggle { flex-basis: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body #app#app .shell > .sidebar.aps-sidebar :is(.nav-link, .sidebar-recent-link, .aps-sidebar-app-child, .aps-sidebar-app-toggle, .sidebar-layout-toggle) {
+    transition: none !important;
+  }
+}
+html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link::before { content: none !important; }
+.aps-rail-tooltip[popover] {
+  position: fixed;
+  position-area: right;
+  inset: auto;
+  margin: 0 0 0 10px;
+  padding: 7px 11px;
+  max-width: min(16rem, 60vw);
+  border: 1px solid #395277;
+  border-radius: 9px;
+  background: #061b49;
+  color: white;
+  box-shadow: 0 5px 15px #061b4926;
+  font: 600 13px/1.45 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}

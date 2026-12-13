@@ -47,6 +47,8 @@ jobs:
           grep -F 'WS01_CREATION_ENABLED=true' frontend/workspace-ui.js
           ! grep -E 'api\.rpc\(.wm_ws01_create|service_role|sb_secret_' frontend/workspace-ui.js
           echo 'WS01_CREATE_UI_DRAFT_ONLY_FAIL_CLOSED_PASS'
+      - name: Install locked dependencies for the full frontend suite
+        run: npm ci --no-audit --no-fund
       - name: Full frontend regression
         run: |
           set -euo pipefail

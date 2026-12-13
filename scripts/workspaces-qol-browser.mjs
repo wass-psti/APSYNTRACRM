@@ -1,4 +1,4 @@
-/** Credential-free Chromium acceptance for the public login presentation. */
+/** Credential-free Chromium acceptance for workspace navigation and invitation previews. */
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {existsSync,mkdtempSync,readFileSync,rmSync} from 'node:fs';
@@ -15,27 +15,35 @@ const html='<!doctype html><html><head><meta name="viewport" content="width=devi
  const catalog={status:'SIGNED_MEMBER_DISCOVERY',rows:[
   {id:current.id,name:current.name,relation:'member',privacy:'closed',active:true,verifiedScope:'SIGNED_MEMBER_RPC'},
   {id:'00000000-0000-4000-8000-000000000002',name:'Main Workspace',relation:'owner',privacy:'closed',active:false,verifiedScope:'SIGNED_MEMBER_RPC'}]};
- window.openFixture=()=>openWorkspaceSelector(current,{
+ window.calls={select:0,send:0,switched:0};
+ window.openFixture=(enabled=false)=>openWorkspaceSelector(current,{
   signedUserId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  switchingEnabled:false,invitationEnabled:false,
-  lifecycle:{discover:async()=>catalog}
+  switchingEnabled:enabled,invitationEnabled:enabled,
+  checkInvitationAvailability:async workspaceId=>({status:'SIGNED_INVITATION_READINESS',workspaceId,ready:true}),
+  sendInvitation:async()=>{window.calls.send++;return {invitationId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaab',state:'delivery-submitted'}},
+  onWorkspaceSwitched:()=>{window.calls.switched++},
+  lifecycle:{discover:async()=>catalog,select:async()=>{
+   window.calls.select++;
+   throw Object.assign(new Error('Fixture conflict'),{status:409});
+  }}
  });
- document.querySelector('#workspace-open').addEventListener('click',window.openFixture);
+ document.querySelector('#workspace-open').addEventListener('click',()=>window.openFixture());
  `+'</script></body></html>';
 const server=createServer((req,res)=>{
  if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end(html);return;}
  if(req.url==='/frontend/apsyntra-styles.bundle.css'){
   res.setHeader('Content-Type','text/css');res.end(readFileSync(root+'/frontend/apsyntra-styles.bundle.css'));return;
  }
- if(req.url?.startsWith('/frontend/')&&req.url.endsWith('.js')){
-  const file=join(root,req.url.slice(1));
+ const path=new URL(req.url,'http://127.0.0.1').pathname;
+ if(path.startsWith('/frontend/')&&path.endsWith('.js')){
+  const file=join(root,path.slice(1));
   if(file.startsWith(root+'/frontend/')&&existsSync(file)){
    res.setHeader('Content-Type','text/javascript');res.end(readFileSync(file));return;
   }
  }
  res.statusCode=404;res.end('not found');
 });
-const chrome=['/Applications/Chromium.app/Contents/MacOS/Chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
+const chrome=[process.env.CHROME_BIN,'/Applications/Chromium.app/Contents/MacOS/Chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(path=>path&&existsSync(path));
 if(!chrome)throw Error('Chromium not installed');
 const profile=mkdtempSync(join(tmpdir(),'aps-workspace-qol-'));
 const wait=async fn=>{for(let i=0;i<100;i++){try{const result=await fn();if(result)return result}catch{}await delay(100)}throw Error('Browser startup timeout')};
@@ -63,11 +71,15 @@ try{
   pending.delete(msg.id);if(msg.error)entry.reject(Error(msg.error.message));else entry.resolve(msg.result);
  });
  await call('Runtime.enable');await call('Page.enable');
- for(const width of [1440,768,390,320]){
+ const key=async(key,modifiers=0)=>{
+  await call('Input.dispatchKeyEvent',{type:'rawKeyDown',key,modifiers,windowsVirtualKeyCode:{Tab:9,Escape:27,ArrowDown:40,ArrowUp:38}[key]});
+  await call('Input.dispatchKeyEvent',{type:'keyUp',key,modifiers});
+ };
+ for(const theme of ['light','dark'])for(const width of [1440,768,390,320]){
   await call('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<768});
   await call('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'});
   await wait(()=>evaluate("document.readyState==='complete' && !!window.openFixture && !!window.stopSearchEnhancement"));
-  await evaluate("window.openFixture();true");
+  await evaluate("document.documentElement.dataset.apsMondayTheme='"+theme+"';document.querySelector('#workspace-open').focus();window.openFixture();true");
   await wait(()=>evaluate("document.querySelector('.ws01-menu-card') && document.querySelectorAll('.ws01-entry').length===2"));
   const inspect=()=>evaluate(`(()=>{
    const layer=document.querySelector('.ws01-overlay');
@@ -95,6 +107,18 @@ try{
   assert.equal(quick.modalInsideHeight,true);
   assert.equal(quick.rows,2);
   assert.equal(quick.badgeOverlap,false);
+  assert.equal(await evaluate("document.activeElement.id"),'ws01-menu-search');
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('.ws01-menu-card')).backgroundColor"),
+   theme==='dark'?'rgb(12, 28, 56)':'rgb(255, 255, 255)');
+  await key('ArrowDown');
+  assert.equal(await evaluate("document.activeElement.closest('.ws01-entry')?.dataset.current"),'true');
+  await key('ArrowUp');
+  assert.equal(await evaluate("document.activeElement.id"),'ws01-menu-search');
+  await key('Tab',8);
+  await key('Tab',8);
+  assert.equal(await evaluate("document.activeElement.dataset.ws01Action"),'invite');
+  await key('Tab');
+  assert.equal(await evaluate("document.activeElement.hasAttribute('data-ws01-close')"),true);
   const iconPosition=await evaluate(`(()=>{
    const input=document.querySelector('#ws01-menu-search');
    const icon=document.querySelector('.ws01-menu-search-icon');
@@ -179,23 +203,26 @@ try{
   assert.equal(browserFilter.pressed,'true');
   assert.equal(browserFilter.empty,true);
   assert.equal(browserFilter.shown,'0 shown');
-  await evaluate("document.querySelector('[data-ws01-action=create]').click();true");
-  await wait(()=>evaluate("!!document.querySelector('.ws01-create-card')"));
-  const create=await inspect();
-  assert.equal(create.type,'ws01-create-card');
-  assert.equal(create.pageOverflow,false);
-  assert.equal(create.modalInside,true);
-  assert.equal(create.modalInsideHeight,true);
-  assert.equal(await evaluate("document.querySelectorAll('#ws01-name').length"),1);
-  assert.equal(await evaluate("document.querySelectorAll('input[name=privacy]').length"),2);
-  const validation=await evaluate(`(()=>{
-   const form=document.querySelector('#ws01-proposal');
-   form.querySelector('#ws01-name').value='A';
-   form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
-   return form.querySelector('.ws01-form-feedback').textContent;
-  })()`);
-  assert.ok(validation.length>0,'invalid draft should show validation');
-  await evaluate("document.querySelector('[data-ws01-close]').click();window.openFixture();true");
+  // Creation is disabled by product policy. Exercise the signed directory instead.
+  assert.equal(await evaluate("!!document.querySelector('[data-ws01-action=create]')"),false);
+  await evaluate("const search=document.querySelector('#ws01-browser-search');search.value='Main';search.dispatchEvent(new Event('input',{bubbles:true}));search.focus();true");
+  await key('ArrowDown');
+  assert.equal(await evaluate("document.activeElement.dataset.ws01Action"),'details');
+  await evaluate("document.activeElement.click();true");
+  const details=await inspect();
+  assert.equal(details.type,'ws01-details-card');
+  assert.equal(details.pageOverflow,false);
+  assert.equal(details.modalInside,true);
+  assert.equal(details.modalInsideHeight,true);
+  assert.equal(await evaluate("document.activeElement.dataset.ws01Action"),'back');
+  assert.equal(await evaluate("!!document.querySelector('[data-ws01-action=select]')"),false);
+  await evaluate("document.activeElement.click();true");
+  assert.equal(await evaluate("document.activeElement.dataset.ws01Action"),'details');
+  assert.equal(await evaluate("document.querySelector('#ws01-browser-search').value"),'Main');
+  assert.equal(await evaluate("document.querySelector('[data-ws01-filter=owner]').ariaPressed"),'true');
+  await key('Escape');
+  assert.equal(await evaluate("document.activeElement.id"),'workspace-open');
+  await evaluate("window.openFixture();true");
   await wait(()=>evaluate("!!document.querySelector('.ws01-menu-card')"));
   await evaluate("document.querySelector('[data-ws01-action=invite]').click();true");
   await wait(()=>evaluate("!!document.querySelector('.ws02-invite-card')"));
@@ -204,21 +231,35 @@ try{
   assert.equal(invite.pageOverflow,false);
   assert.equal(invite.modalInside,true);
   assert.equal(invite.modalInsideHeight,true);
-  assert.equal(await evaluate("document.querySelector('[data-ws02-action=send]').disabled"),true);
-  const invitation=await evaluate(`(()=>{
+  assert.equal(await evaluate("document.querySelector('.ws02-send').disabled"),true);
+  await key('Escape');
+  await evaluate("window.openFixture(true);true");
+  await wait(()=>evaluate("document.querySelectorAll('.ws01-entry').length===2"));
+  await evaluate("document.querySelector('[data-current=false] button').click();document.querySelector('[data-ws01-action=select]').click();true");
+  await wait(()=>evaluate("document.querySelector('[data-ws01-switch-feedback]').textContent.includes('another session')"));
+  assert.equal(await evaluate("document.querySelector('[data-ws01-action=select]').disabled"),true);
+  assert.equal(await evaluate("document.activeElement.dataset.ws01Action"),'back');
+  await evaluate("document.activeElement.click();true");
+  await wait(()=>evaluate("document.querySelectorAll('.ws01-browser-grid .ws01-entry').length===2"));
+  await key('Escape');
+  await evaluate("window.openFixture(true);document.querySelector('[data-ws01-action=invite]').click();true");
+  const invalid=await evaluate(`(()=>{
    const form=document.querySelector('#ws02-invite-preview');
-   form.querySelector('#ws02-invite-email').value='invalid';
-   form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
-   const invalid=form.querySelector('.ws02-invite-feedback').textContent;
-   form.querySelector('#ws02-invite-email').value='member@example.invalid';
-   form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
-   return {invalid,valid:form.querySelector('.ws02-invite-feedback').textContent,
-    sendDisabled:form.querySelector('[data-ws02-action=send]').disabled};
+   const input=form.querySelector('#ws02-invite-email');
+   input.value='invalid';
+   form.requestSubmit();
+   const error=form.querySelector('.ws02-invite-feedback').textContent;
+   input.value='member@example.invalid';
+   input.dispatchEvent(new Event('input',{bubbles:true}));
+   form.requestSubmit();
+   form.requestSubmit();
+   return error;
   })()`);
-  assert.ok(invitation.invalid.length>0);
-  assert.match(invitation.valid,/validated|Member/i);
-  assert.equal(invitation.sendDisabled,true);
-  console.log('WORKSPACE_QOL_BROWSER_PASS '+JSON.stringify({width,quick,browse,create,invite}));
+  assert.ok(invalid.length>0);
+  await wait(()=>evaluate("document.querySelector('.ws02-invite-feedback').textContent.includes('accepted')"));
+  assert.equal(await evaluate("document.querySelector('.ws02-send').disabled"),true);
+  assert.deepEqual(await evaluate("window.calls"),{select:1,switched:0,send:1});
+  console.log('WORKSPACE_QOL_BROWSER_PASS '+JSON.stringify({width,theme,quick,browse,details,invite}));
 
  }
 }finally{

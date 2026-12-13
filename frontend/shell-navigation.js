@@ -12,12 +12,12 @@ import {registerDropdownTrigger,registerOpenDropdown} from './dropdown-manager.j
 
 const svg = (path, size = 16) => '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
 const ICONS = {
-  user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'),
-  team: svg('<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c2.6.1 4.3 1.7 4.9 4.8"/>'),
-  workspace: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>'),
+  user: sidebarIcon('user'),
+  team: sidebarIcon('users'),
+  workspace: sidebarIcon('building-2'),
   sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>'),
   moon: svg('<path d="M20.5 14.4A8.5 8.5 0 0 1 9.6 3.5 8.5 8.5 0 1 0 20.5 14.4z"/>'),
-  logout: svg('<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"/>')
+  logout: sidebarIcon('logout')
 };
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const fold = (value) => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase().trim();
@@ -60,6 +60,87 @@ const attached = (link) => {
   return next && next.matches('.tt-navigation') ? next : null;
 };
 
+// Keep collapsed labels outside the scrolling rail. Browsers without anchored
+// popovers retain the native title. The accessible name stays on the link.
+function mountRailLabels(host, signal) {
+  if (!CSS.supports('position-area', 'right') || !HTMLElement.prototype.showPopover) return () => {};
+  const tip = document.createElement('div');
+  tip.className = 'aps-rail-tooltip';
+  tip.popover = 'manual';
+  tip.setAttribute('aria-hidden', 'true');
+  let source = null;
+  function dismiss() {
+    if (!source) return;
+    source.title = tip.textContent;
+    tip.remove();
+    source = null;
+  }
+  function show(event) {
+    if (event.pointerType === 'touch') return;
+    const link = event.target.closest?.('.aps-sidebar a.nav-link');
+    if (!link || link === source || !link.title) return;
+    const shell = link.closest('.shell');
+    const collapsed = matchMedia('(max-width: 810px)').matches
+      ? !shell?.classList.contains('sidebar-mobile-open')
+      : shell?.classList.contains('sidebar-user-collapsed');
+    if (!collapsed) return;
+    dismiss();
+    source = link;
+    tip.textContent = link.title;
+    document.body.append(tip);
+    tip.showPopover({source: link});
+    // Some older popover implementations ignore the source option.
+    if (tip.getBoundingClientRect().left < link.getBoundingClientRect().right) dismiss();
+    else link.removeAttribute('title');
+  }
+  function leave(event) {
+    if (source?.contains(event.target) && !source.contains(event.relatedTarget)) dismiss();
+  }
+  host.addEventListener('pointerover', show, {signal});
+  host.addEventListener('focusin', show, {signal});
+  host.addEventListener('pointerout', leave, {signal});
+  host.addEventListener('focusout', leave, {signal});
+  host.addEventListener('pointerdown', dismiss, {signal});
+  host.addEventListener('scroll', dismiss, {capture: true, signal});
+  window.addEventListener('resize', dismiss, {signal});
+  document.addEventListener('keydown', (event) => {if (event.key === 'Escape') dismiss();}, {signal});
+  signal.addEventListener('abort', dismiss);
+  return () => {if (source && !source.isConnected) dismiss();};
+}
+
+function navigateSections(event) {
+  if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const item = event.target.closest?.('[data-sidebar-app-toggle], a[data-sidebar-child]');
+  const group = appGroup(item);
+  if (!group) return;
+  const toggle = group.querySelector('[data-sidebar-app-toggle]');
+  if (!toggle) return;
+  const open = toggle.getAttribute('aria-expanded') === 'true';
+  if (event.key === 'ArrowLeft' || event.key === 'Escape') {
+    if (!open || toggle.disabled) return;
+    event.preventDefault();
+    event.stopPropagation();
+    toggle.focus();
+    toggle.click();
+    return;
+  }
+  if (!['ArrowDown', 'ArrowUp', 'ArrowRight'].includes(event.key)) return;
+  if (!open) {
+    if (event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    toggle.click();
+    return;
+  }
+  if (item !== toggle && event.key === 'ArrowRight') return;
+  const items = [...group.querySelectorAll('a[data-sidebar-child]')].filter((link) => !link.closest('[hidden]'));
+  if (!toggle.disabled) items.unshift(toggle);
+  const next = items[items.indexOf(item) + (event.key === 'ArrowUp' ? -1 : 1)];
+  if (next) {
+    event.preventDefault();
+    next.focus();
+  }
+}
+
 export function mountSidebarTools(host) {
   if (!host) return () => {};
   let keyword = '';
@@ -67,6 +148,10 @@ export function mountSidebarTools(host) {
   let defaultKeys = [];
   let applying = false;
   let openOverride = null;
+  const controller = new AbortController();
+  const {signal} = controller;
+  const checkLabel = mountRailLabels(host, signal);
+  host.addEventListener('keydown', navigateSections, {signal});
 
   // The workspace order arrives from the signed host on the sidebar element.
   const sharedOrder = (sidebar) => {
@@ -107,13 +192,15 @@ export function mountSidebarTools(host) {
   }
 
   function filterGroup(sidebar, group, link, term) {
-    const ownMatch = matchesQuery(labelOf(link), term);
+    const label = labelOf(link);
+    const ownMatch = matchesQuery(label, term);
     let childMatches = false;
     for (const row of group.querySelectorAll('.aps-sidebar-app-section')) {
       const child = row.querySelector('[data-sidebar-child]');
-      const match = Boolean(child && matchesQuery(labelOf(link) + ' ' + child.textContent, term));
+      const match = Boolean(!ownMatch && child && matchesQuery(label + ' ' + child.textContent, term));
       if (match) childMatches = true;
-      row.hidden = Boolean(term) && !ownMatch && !match;
+      const hidden = Boolean(term) && !ownMatch && !match;
+      if (row.hidden !== hidden) row.hidden = hidden;
     }
     const visible = ownMatch || childMatches;
     group.classList.toggle('aps-search-hidden', !visible);
@@ -125,13 +212,19 @@ export function mountSidebarTools(host) {
     const open = term ? visible : openOverride ? openOverride.open === key : key === current;
     const list = group.querySelector('.aps-sidebar-app-sections');
     const toggle = group.querySelector('[data-sidebar-app-toggle]');
-    if (list) list.hidden = !open;
+    if (list && list.hidden === open) list.hidden = !open;
+    if (group.dataset.sidebarAppExpanded !== String(open)) group.dataset.sidebarAppExpanded = String(open);
+    if (toggle) {
+      if (toggle.disabled !== Boolean(term)) toggle.disabled = Boolean(term);
+      const hint = term ? 'Clear search to collapse sections' : (open ? 'Collapse ' : 'Expand ') + label + ' sections';
+      if (toggle.title !== hint) toggle.title = hint;
+    }
     if (toggle && toggle.getAttribute('aria-expanded') !== String(open)) toggle.setAttribute('aria-expanded', String(open));
     return visible;
   }
 
   function filter(sidebar) {
-    const term = keyword;
+    const term = keyword.trim();
     const primary = [...sidebar.querySelectorAll('nav[aria-label="Primary"] a.nav-link')];
     const boards = [...sidebar.querySelectorAll('.sidebar-recent-list .sidebar-recent-link')];
     let visible = 0;
@@ -187,6 +280,11 @@ export function mountSidebarTools(host) {
     input.value = keyword;
     input.addEventListener('input', () => {keyword = input.value;filter(sidebar);});
     input.addEventListener('keydown', (event) => {
+      if (event.isComposing) return;
+      if (event.key === 'ArrowDown' && keyword.trim()) {
+        const target = firstMatch(sidebar);
+        if (target) {event.preventDefault();target.focus();}
+      }
       if (event.key === 'Escape' && input.value) {event.preventDefault();input.value = '';keyword = '';filter(sidebar);}
       if (event.key === 'Enter') {
         const target = firstMatch(sidebar);
@@ -295,7 +393,7 @@ export function mountSidebarTools(host) {
     pending = {link, x: event.clientX, y: event.clientY, pointerId: event.pointerId, touch, timer: null};
     // Touch: press and hold, so a normal swipe still scrolls the sidebar.
     if (touch) pending.timer = setTimeout(startDrag, 320);
-  });
+  }, {signal});
   host.addEventListener('pointermove', (event) => {
     if (pending && event.pointerId === pending.pointerId) {
       const moved = Math.hypot(event.clientX - pending.x, event.clientY - pending.y);
@@ -303,21 +401,21 @@ export function mountSidebarTools(host) {
       else if (moved > 5) startDrag();
     }
     if (drag && event.pointerId === drag.pointerId) {event.preventDefault();dragTo(event.clientY);}
-  });
+  }, {signal});
   const release = (commit) => (event) => {
     if (pending && event.pointerId === pending.pointerId) {clearTimeout(pending.timer);pending = null;}
     if (drag && event.pointerId === drag.pointerId) endDrag(commit);
   };
-  host.addEventListener('pointerup', release(true));
-  host.addEventListener('pointercancel', release(false));
+  host.addEventListener('pointerup', release(true), {signal});
+  host.addEventListener('pointercancel', release(false), {signal});
   // While dragging on touch, stop the page from scrolling.
-  document.addEventListener('touchmove', (event) => {if (drag) event.preventDefault();}, {passive: false});
+  document.addEventListener('touchmove', (event) => {if (drag) event.preventDefault();}, {passive: false, signal});
   host.addEventListener('dragstart', (event) => {
     if (event.target.closest?.('a.nav-link[data-app-draggable]')) event.preventDefault();
-  });
+  }, {signal});
   host.addEventListener('click', (event) => {
     if (suppressClick && event.target.closest?.('a.nav-link[data-app-draggable]')) {event.preventDefault();event.stopImmediatePropagation();}
-  }, true);
+  }, {capture: true, signal});
   host.addEventListener('click', (event) => {
     const toggle = event.target.closest?.('[data-sidebar-app-toggle]');
     const sidebar = toggle?.closest('.aps-sidebar');
@@ -329,7 +427,7 @@ export function mountSidebarTools(host) {
       open: toggle.getAttribute('aria-expanded') === 'true' ? null : key
     };
     filter(sidebar);
-  });
+  }, {signal});
   host.addEventListener('keydown', (event) => {
     if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
     const link = event.target.closest?.('a.nav-link[data-app-draggable]');
@@ -345,9 +443,10 @@ export function mountSidebarTools(host) {
     link.focus();
     save(sidebar);
     announce(sidebar, link);
-  });
+  }, {signal});
 
   function sync() {
+    checkLabel();
     if (applying || drag) return;
     const sidebar = host.querySelector('.aps-sidebar');
     if (!sidebar) return;
@@ -375,7 +474,11 @@ export function mountSidebarTools(host) {
   });
   observer.observe(host, {childList: true, subtree: true});
   sync();
-  return () => observer.disconnect();
+  return () => {
+    observer.disconnect();
+    controller.abort();
+    clearTimeout(pending?.timer);
+  };
 }
 
 // ---------------------------------------------------------------- account menu

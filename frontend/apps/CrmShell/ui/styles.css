@@ -4,6 +4,7 @@
 @import "tailwindcss/utilities.css" layer(utilities) prefix(tw) source(none);
 @source "../../../react/ui";
 @source "./GlobalSearchPalette.tsx";
+@source "./NotificationTools.tsx";
 
 @theme inline {
   --color-primary: var(--crm-global-search-accent, #5263d8);
