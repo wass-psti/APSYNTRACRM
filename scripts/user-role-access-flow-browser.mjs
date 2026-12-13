@@ -1,4 +1,4 @@
-/** Credential-free Chromium acceptance for the public login presentation. */
+/** Credential-free Chromium acceptance for the role management access sections. */
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {existsSync,mkdtempSync,readFileSync,rmSync} from 'node:fs';
@@ -64,7 +64,8 @@ try{
    const visible=regions.filter(r=>r.getClientRects().length>0);
    const buttons=[...boards.querySelectorAll('.user-role-table td button')].filter(b=>!b.disabled);
    return {width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth+1,
-     nav:nav.length,active:nav.filter(n=>n.getAttribute('aria-pressed')==='true').length,
+     sections:nav.map(n=>n.dataset.section),
+     active:nav.filter(n=>n.getAttribute('aria-pressed')==='true').map(n=>n.dataset.section),
      boardsVisible:!boards.hidden,appsHidden:apps.hidden,visibleRegions:visible.length,
      focusable:visible.every(r=>r.tabIndex===0),
      inside:visible.every(r=>r.getBoundingClientRect().left>=-1&&r.getBoundingClientRect().right<=innerWidth+1),
@@ -74,8 +75,8 @@ try{
      tabHeights:nav.map(n=>Math.round(n.getBoundingClientRect().height))};
   })()`);
   assert.equal(result.overflow,false,'overflow at '+width);
-  assert.equal(result.nav,2);
-  assert.equal(result.active,1);
+  assert.deepEqual(result.sections,['applications','boards','system-admins']);
+  assert.deepEqual(result.active,['boards']);
   assert.equal(result.boardsVisible,true);
   assert.equal(result.appsHidden,true);
   assert.equal(result.visibleRegions,1);
