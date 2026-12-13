@@ -122,14 +122,19 @@ try{
    const search=document.querySelector('.boards-search-field').getBoundingClientRect();
    const filters=document.querySelector('.boards-filter-panel').getBoundingClientRect();
    const hero=document.querySelector('.boards-hero');
+   const title=hero.querySelector('h1');
+   const luminance=color=>{const rgb=color.match(/[\\d.]+/g).slice(0,3).map(v=>+v/255);const linear=rgb.map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*linear[0]+.7152*linear[1]+.0722*linear[2]};
+   const luminances=[luminance(getComputedStyle(title).color),luminance(getComputedStyle(hero).backgroundColor)].sort((a,b)=>b-a);
    const create=hero.querySelector('.boards-create-button').getBoundingClientRect();
    const card=document.querySelector('.boards-catalog-grid .board-card');
-   return {row:Math.abs(search.top-filters.top)<3,stacks:filters.top>=search.bottom-1,
+   return {stacks:filters.top>=search.bottom-1,centered:Math.abs((search.left+search.right)-(hero.getBoundingClientRect().left+hero.getBoundingClientRect().right))<=3,
+    contrast:(luminances[0]+.05)/(luminances[1]+.05),
     createHeight:create.height,cardTitle:parseFloat(getComputedStyle(card.querySelector('h3')).fontSize),
     cardSurface:getComputedStyle(card).backgroundColor,overflow:document.documentElement.scrollWidth>innerWidth+1};
   })()`);
   const verifyLayout=metrics=>{
-   assert.equal(width>=1000?metrics.row:metrics.stacks,true,'catalog controls at '+width);
+   assert.equal(metrics.stacks&&metrics.centered,true,'centered catalog controls at '+width);
+   assert.ok(metrics.contrast>=4.5,'Boards heading contrast on hero surface');
    assert.ok(metrics.createHeight>=44);
    assert.ok(metrics.cardTitle>=15);
    assert.equal(metrics.overflow,false);
