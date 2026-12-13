@@ -30,6 +30,7 @@ export function createLazyFuelTransSync({load=()=>import('./fueltrans-native.js'
    container.setAttribute('role','alert');
   });
  };
+ sync.navigate=options=>module?.syncFuelTrans.navigate?.(options)===true;
  return sync;
 }
 export const syncFuelTrans=createLazyFuelTransSync();

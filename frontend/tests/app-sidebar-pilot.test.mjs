@@ -60,7 +60,7 @@ test('The shell pilot reuses the old signed transition and leaves in-content mob
  assert.match(app,/workspaceApplicationRouteAccess\(nextHash,state\.context\?\.workspace_id\)\.allowed/);
  assert.match(app,/selectTimeTrackerView\(sidebarView,\{hydrateCurrent:true\}\)/);
  assert.match(app,/state\.ttAttendance\?\.status==='VERIFIED_READ'/);
- assert.match(css,/@media \(min-width: 811px\)[\s\S]*?\.oi-tabs,[\s\S]*?\.tt-navigation,[\s\S]*?\.frt-ref-nav,[\s\S]*?\.ft3-app-tabs,[\s\S]*?\.tl-reference-portal-links\s*\{/);
+ assert.match(css,/@media \(min-width: 811px\)[\s\S]*?\.oi-tabs,[\s\S]*?\.tt-navigation,[\s\S]*?\.frt-ref-nav,[\s\S]*?\.ft3-app-tabs,[\s\S]*?\.tl-reference-portal-links,[\s\S]*?::part\(fueltrans-sidebar\)\s*\{/);
  assert.match(css,/\.shell:not\(\.sidebar-user-collapsed\):has/);
 });
 
@@ -166,6 +166,7 @@ test('TradeLink sidebar href uses the real hash handler and cancel preserves the
   const tradeLinkDraftRoute=()=>true,tradeLinkDraftHasUnsavedChanges=draft=>draft.unsavedChanges;
   const confirm=()=>{asked++;return allow},unsavedTradeLinkWarning='fixture warning';
   const checkpointTradeLinkRecovery=()=>{recovery++},parseTimeTrackerSectionRoute=()=>null;
+  const parseFuelTransApplicationRoute=()=>null;
   const onRoute=async()=>{opened++},notice=error=>{throw error};
   ${text.slice(start,end)}
   callback();
@@ -176,4 +177,17 @@ test('TradeLink sidebar href uses the real hash handler and cancel preserves the
   .find(item=>item.id==='documents').href;
  assert.deepEqual(run(href,false),{hash:'#/tradelink/drafts/quotation',notes:'fixture unsaved wording',asked:1,opened:0,recovery:0});
  assert.deepEqual(run(href,true),{hash:href,notes:'fixture unsaved wording',asked:1,opened:1,recovery:1});
+});
+
+
+test('FuelTrans only mirrors allowed navigation and the verified ticket queue count',()=>{
+ assert.equal(sidebarPilotGroups().fueltrans,undefined);
+ const {fueltrans}=sidebarPilotGroups({fuelTrans:{selected:'tickets',count:120,
+  links:[{id:'dashboard',label:'Dashboard'},{id:'tickets',label:'Ticket Queue'}]}});
+ assert.deepEqual(fueltrans.items.map(x=>x.href),['#/fueltrans','#/fueltrans/tickets']);
+ const markup=renderSidebarPilotGroup({key:'fueltrans',label:'FuelTrans',group:fueltrans,
+  active:true,parent:'<a aria-current="page">FuelTrans</a>',escape:String,chevron:sidebarIcon('chevron')});
+ assert.match(markup,/aria-current="page" aria-label="Ticket Queue, 120 active tickets in queue"/);
+ assert.match(markup,/>99\+<\/span>/);
+ assert.doesNotMatch(markup,/Users & Roles|Create Ticket|\/ticket\//);
 });

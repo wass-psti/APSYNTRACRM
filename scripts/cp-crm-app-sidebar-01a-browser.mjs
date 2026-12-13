@@ -27,10 +27,35 @@ import {FUELTRACK_V3_ID,renderFuelTrackV3Application} from '/frontend/fueltrack-
 import {parseTradeLinkApplicationRoute} from '/frontend/tradelink-application-route.js';
 import {renderTradeLinkApplication} from '/frontend/tradelink-application.js';
 import {TRADELINK_BOARD_ID} from '/frontend/tradelink-board-items.js';
+import {FUELTRANS_BOARD_ID,parseFuelTransApplicationRoute} from '/frontend/fueltrans-application-route.js';
+import {syncFuelTrans as syncNativeFuelTrans} from '/frontend/fueltrans-native.js';
 const app=document.getElementById('app');
 const shell=app.querySelector('.shell');
-const names={'order-intake':'Order Intake','time-tracker':'TimeTracker','fund-tracker':'Fund Tracker','fueltrack':'FuelTrack+','tradelink':'TradeLink'};
+const names={'order-intake':'Order Intake','time-tracker':'TimeTracker','fund-tracker':'Fund Tracker','fueltrack':'FuelTrack+','tradelink':'TradeLink','fueltrans':'FuelTrans Support Portal'};
 let saved=[];
+let fuelTrans=null;
+const portalFixture=new URLSearchParams(location.search).has('portal');
+const portalWorkspace='00000000-0000-4000-8000-000000000001',portalUser='00000000-0000-4000-8000-000000000002';
+const portalScope={workspaceId:portalWorkspace,userId:portalUser,boardId:FUELTRANS_BOARD_ID};
+if(portalFixture){
+ window.fetch=async(input,options)=>{
+  const url=new URL(typeof input==='string'?input:input.url);
+  if(options?.method!=='GET')throw Error('Fixture must not mutate data');
+  const rows=url.pathname.endsWith('/fueltrans_memberships')?
+   [{workspace_id:portalWorkspace,user_id:portalUser,role:'viewer',client_code:null,enabled:true,status:'active',display_name:'Fixture Viewer'}]:[];
+  return new Response(JSON.stringify(rows),{headers:{'content-type':'application/json','content-range':'*/7'}});
+ };
+ const container=document.createElement('div');container.id='fueltrans-native-host';
+ shell.querySelector('.main-content').append(container);
+ window.fixtureFuelNavigate=opts=>syncNativeFuelTrans.navigate(opts);
+ syncNativeFuelTrans({container,...portalScope,base:'#/fueltrans',
+  route:parseFuelTransApplicationRoute(location.hash.slice(2).split('/'))?.route??'dashboard',
+  auth:{userId:portalUser,token:async()=>'fixture',getVerifiedUser:async()=>({id:portalUser,email:'viewer@example.test'})},
+  api:{allowed:async()=>true,context:async()=>({user_id:portalUser,workspace_id:portalWorkspace}),
+   board:async()=>({board:{workspace_id:portalWorkspace,name:'FuelTrans Standalone'}}),rpc:async()=>true},
+  onNavigation:next=>{if(JSON.stringify(next)!==JSON.stringify(fuelTrans)){fuelTrans=next;render();}}
+ });
+}
 function render(){
  const order=location.hash.startsWith('#/order-intake')?location.hash:null;
  const tt=parseTimeTrackerSectionRoute(location.hash);
@@ -54,12 +79,12 @@ function render(){
    description:'[APSYNTRA:MODULE:tradelink:v1]',workspace_id:tradeWorkspace},groups:[],items:[],columns:[]}
  }));
  const groups=sidebarPilotGroups({orderRoute:order,fundTracker:fund||{},
-  tradeLink:trade?{selected:trade.section,canCreate:!restricted}:{},
+  tradeLink:trade?{selected:trade.section,canCreate:!restricted}:{},fuelTrans,
   fuelTrack:fuel?{...(fuel.section==='analytics'?fuel:{}),selected:fuel.section}:{},timeTracker:{selected:tt,leave:!restricted,team:!restricted,gps:!restricted,employees:!restricted}});
  const lines=Object.keys(names).map(key=>{
-  const name=names[key], active=key==='order-intake'?!!order:key==='time-tracker'?!!tt:key==='fund-tracker'?!!fund:key==='fueltrack'?!!fuel:!!trade;
+  const name=names[key], active=key==='order-intake'?!!order:key==='time-tracker'?!!tt:key==='fund-tracker'?!!fund:key==='fueltrack'?!!fuel:key==='tradelink'?!!trade:portalFixture;
   const parent='<a class="nav-link '+(active?'active':'')+'" data-global-search-application="true" href="#/'+key+'"'+(active?' aria-current="page"':'')+'><span class="nav-ico">'+sidebarIcon('clock')+'</span><span class="nav-label">'+name+'</span></a>';
-  return renderSidebarPilotGroup({key,label:name,parent,group:groups[key],active,escape:String,chevron:sidebarIcon('chevron')});
+  return groups[key]?renderSidebarPilotGroup({key,label:name,parent,group:groups[key],active,escape:String,chevron:sidebarIcon('chevron')}):parent;
  });
  const sidebar=document.createElement('aside');
  sidebar.className='sidebar aps-sidebar';
@@ -71,7 +96,12 @@ function render(){
  if(previous)previous.replaceWith(sidebar);else shell.prepend(sidebar);
 }
 app.addEventListener('aps:app-order-change',event=>{saved=event.detail.routes;window.savedOrder=saved});
-window.addEventListener('hashchange',render);
+window.addEventListener('hashchange',()=>{
+ if(portalFixture){
+  const route=parseFuelTransApplicationRoute(location.hash.slice(2).split('/'))?.route;
+  if(route)syncNativeFuelTrans.navigate({...portalScope,route});
+ }else render();
+});
 render();
 mountSidebarTools(app);
 window.fixtureReady=true;
@@ -254,6 +284,36 @@ try{
   await wait(()=>evaluate("document.querySelector('.aps-sidebar [aria-current=page]')?.textContent==='All Documents'"));
   await call('Page.navigate',{url:url+'/#/tradelink/documents'});
   await wait(()=>evaluate("window.fixtureReady===true && document.querySelector('[data-sidebar-app-group=tradelink] a[href=\"#/tradelink/drafts/quotation\"]')"));
+  await call('Page.navigate',{url:url+'/?portal=1#/fueltrans/tickets'});
+  await wait(()=>evaluate(`document.querySelector('[data-sidebar-app-group=fueltrans] a[aria-label*="7 active tickets"]')`));
+  const trans=await evaluate(`(()=>{
+   const shell=document.querySelector('.shell');
+   if(innerWidth<=810)shell.classList.add('sidebar-mobile-open');
+   const group=document.querySelector('[data-sidebar-app-group=fueltrans]');
+   const native=document.querySelector('#fueltrans-native-host > section');
+   window.initialFuelPortal=native;
+   const fallback=()=>getComputedStyle(native.shadowRoot.querySelector('.ft-sidebar')).display!=='none';
+   const links=[...group.querySelectorAll('[data-sidebar-child]')].map(a=>a.getAttribute('href'));
+   const initial=fallback();
+   group.querySelector('button').click();
+   const collapsed=fallback();
+   group.querySelector('button').click();
+   const disallowed=window.fixtureFuelNavigate({workspaceId:'00000000-0000-4000-8000-000000000001',
+    userId:'00000000-0000-4000-8000-000000000002',boardId:'wrong-board',route:'users'});
+   group.querySelector('a[data-sidebar-child][href="#/fueltrans"]').click();
+   return {links,initial,collapsed,disallowed};
+  })()`);
+  assert.ok(trans.links.includes('#/fueltrans/tickets'));
+  assert.ok(trans.links.includes('#/fueltrans/reports'));
+  for(const excluded of ['admin','create-ticket','users','disaster-recovery'])
+   assert.ok(!trans.links.includes('#/fueltrans/'+excluded));
+  assert.equal(trans.initial,width<=810);
+  assert.equal(trans.collapsed,true);
+  assert.equal(trans.disallowed,false);
+  await wait(()=>evaluate("location.hash==='#/fueltrans' && document.querySelector('[data-sidebar-app-group=fueltrans] [aria-current=page]')?.textContent==='Dashboard'"));
+  await evaluate("history.back()");
+  await wait(()=>evaluate("location.hash==='#/fueltrans/tickets' && document.querySelector('[data-sidebar-app-group=fueltrans] [aria-current=page]')?.getAttribute('href')==='#/fueltrans/tickets'"));
+  assert.equal(await evaluate("document.querySelector('#fueltrans-native-host > section')===window.initialFuelPortal"),true);
   console.log('APP_SIDEBAR_PILOT_BROWSER_PASS '+width);
  }
 }finally{

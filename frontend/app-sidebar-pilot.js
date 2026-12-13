@@ -7,6 +7,18 @@ import {timeTrackerNavigationSections,timeTrackerSectionHref} from './apps/TimeT
 import {FUND_TRACKER_NAV,fundTrackerApplicationHref} from './fund-tracker-application.js';
 import {FUELTRACK_TABS,fuelTrackHref,parseFuelTrackApplicationRoute} from './fueltrack-v3-application-route.js';
 import {TRADELINK_NAV,tradeLinkApplicationHref} from './tradelink-application-route.js';
+import {fuelTransApplicationHref} from './fueltrans-application-route.js';
+
+function fuelTransSidebarGroup({selected,links,count}){
+ return {
+  selected,
+  items:links.map(({id,label})=>({
+   id,label,href:fuelTransApplicationHref(id==='dashboard'?'':id),
+   ...(id==='tickets'&&Number.isSafeInteger(count)&&count>=0?
+    {badge:count>99?'99+':String(count),badgeLabel:count+' active tickets in queue'}:{})
+  }))
+ };
+}
 
 function tradeLinkSidebarGroup({selected,canCreate}){
  return {
@@ -47,7 +59,7 @@ function orderSidebarHref(id, filters){
  return id==='dashboard'?href.replace('#/order-intake','#/order-intake/dashboard'):href;
 }
 
-export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null,fuelTrack=null,tradeLink=null}={}){
+export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null,fuelTrack=null,tradeLink=null,fuelTrans=null}={}){
  const order=parseOrderIntakeRoute(orderRoute);
  return {
   'order-intake':{
@@ -57,6 +69,7 @@ export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null
   ...(fundTracker?{'fund-tracker':fundTrackerSidebarGroup(fundTracker)}:{}),
   ...(fuelTrack?{fueltrack:fuelTrackSidebarGroup(fuelTrack)}:{}),
   ...(tradeLink?{tradelink:tradeLinkSidebarGroup(tradeLink)}:{}),
+  ...(fuelTrans?.links?.length?{fueltrans:fuelTransSidebarGroup(fuelTrans)}:{}),
   ...(timeTracker?{'time-tracker':{
    selected:timeTracker.selected,
    items:timeTrackerNavigationSections(timeTracker).map(([id,label])=>
@@ -85,6 +98,9 @@ export function renderSidebarPilotGroup({key,label,parent,group,active,escape,ch
      (selected?' aria-current="page"':'')+'>'+escape(item.label)+'</span>':
     '<a class="aps-sidebar-app-child'+(selected?' is-current':'')+'" href="'+escape(item.href)+
     '" data-sidebar-child data-sidebar-focus="'+focus+'"'+(selected?' aria-current="page"':'')+
-    '>'+escape(item.label)+'</a>')+'</li>';
+    (item.badge?' aria-label="'+escape(item.label+', '+item.badgeLabel)+'"':'')+
+    '><span class="aps-sidebar-child-label">'+escape(item.label)+'</span>'+
+    (item.badge?'<span class="aps-sidebar-child-badge" aria-hidden="true">'+escape(item.badge)+'</span>':'')+
+    '</a>')+'</li>';
   }).join('')+'</ul></div>';
 }
