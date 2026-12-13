@@ -146,6 +146,17 @@ function loginView(){root.innerHTML='<main class="auth"><div class="auth-card"><
 
 async function bootstrap(){++viewRevision;root.innerHTML=renderBoardLoading();try{const user=await verifiedUser();if(!user){loginView();return;}state.user=user;const q=new URLSearchParams({select:'workspace_id,user_id,role,client_code,enabled,status,display_name,email',workspace_id:`eq.${host.workspaceId}`,user_id:`eq.${user.id}`,enabled:'eq.true',status:'eq.active'});const memberships=(await select('fueltrans_memberships',q.toString())).filter(x=>permitted(x)&&x.user_id===user.id&&x.workspace_id===host.workspaceId);if(!memberships.length){root.innerHTML=`<main class="auth"><div class="auth-card"><h1>Access restricted</h1><p>Account has no active FuelTrans membership.</p>${HOST_EMBEDDED?'':'<button id="logout">Sign out</button>'}</div></main>`;if(!HOST_EMBEDDED)document.getElementById('logout').onclick=logout;return;}const id=state.active?.workspace_id;state.memberships=memberships;state.active=memberships.find(m=>m.workspace_id===id)||memberships[0];state.route=currentHash();if(!allowRoute(state.route))state.route='dashboard';await go(state.route);}catch(error){root.innerHTML=`<main class="auth"><div class="auth-card"><h1>Could not open FuelTrans</h1><p id="feedback" role="alert">${h(error.message)}</p><div class="button-row"><button id="retry">Retry</button>${HOST_EMBEDDED?'':'<button id="logout" class="secondary">Sign out</button>'}</div></div></main>`;document.getElementById('retry').onclick=bootstrap;if(!HOST_EMBEDDED)document.getElementById('logout').onclick=logout;}}
 async function logout(){try{await signOut();}catch{clearSession();}loginView();}
+function publishSidebarNavigation(){
+ if(disposed||!state.active||!host.onNavigation)return;
+ const active=state.route.startsWith('ticket/')?
+  (allowRoute(state.detailReturn)?state.detailReturn:'tickets'):state.route;
+ host.onNavigation({
+  selected:active,
+  count:Number.isSafeInteger(state.queueBadge)&&state.queueBadge>=0?state.queueBadge:null,
+  links:navigation.flatMap(group=>group.links).filter(([route])=>allowRoute(route))
+   .map(([id,label])=>({id,label}))
+ });
+}
 function layout(content){
  if(disposed)return;
  const memberName=state.active?.display_name||state.user?.email||'Support engineer';
@@ -157,9 +168,9 @@ function layout(content){
  }).join('')}</div>`).join('');
  if(state.active?.workspace_id&&state.route&&!state.route.startsWith('ticket/'))viewCache01.set(state.active.workspace_id+'|'+state.route,content);
  if(viewCache01.size>24)viewCache01.delete(viewCache01.keys().next().value);
- root.innerHTML=`<section class="ft-application">
+ root.innerHTML=`<section class="ft-application" part="fueltrans-layout">
   <a class="skip-to-content" href="#main-content">Skip to FuelTrans content</a>
-  <aside class="ft-sidebar" aria-label="FuelTrans application sidebar">
+  <aside class="ft-sidebar" part="fueltrans-sidebar" aria-label="FuelTrans application sidebar">
    <div class="ft-brand"><img class="ft-brand-logo" src="${FT_LOGO01}" alt="" width="34" height="34" decoding="async"><span><strong>Fueltrans Support</strong><small>OPERATIONS PORTAL</small></span></div>
    <nav class="ft-navigation" aria-label="FuelTrans views">${nav}</nav>
    <div class="ft-sidebar-footer">${ownAvatar01(initials,'ft-avatar')}<span><strong>${h(memberName)}</strong><small>${h(role().replaceAll('_',' '))}</small></span></div>
@@ -177,6 +188,7 @@ function layout(content){
  </section>`;
  document.getElementById('auto-refresh25').onchange=e=>{refreshMs25=normalizeRefresh25(e.target.value);try{localStorage.setItem('fueltrans-auto-refresh-ms-v1',String(refreshMs25));}catch{}scheduleAutoRefresh25();};
  const button=document.getElementById('refresh');if(button)button.onclick=()=>go(state.route);
+ publishSidebarNavigation();
  hydrateAvatars01();
  if(!ownRosterLoaded01&&state.active?.workspace_id){ownRosterLoaded01=true;const ws=state.active.workspace_id;
   readRoster01(ws).then(()=>{if(!disposed&&state.active?.workspace_id===ws&&ownMember01?.avatarPath&&!document.querySelector('.ft-sidebar-footer img[data-avatar-current]'))refreshOwnAvatar01();}).catch(()=>{});}
@@ -394,6 +406,7 @@ function markActiveNav01(route){
   link.classList.toggle('active',active);
   if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
  }
+ publishSidebarNavigation();
 }
 function skeleton(){
  const main=root.querySelector('.ft-application #main-content');
@@ -452,6 +465,7 @@ async function refreshQueueBadge(){
   badge.textContent=shown?(state.queueBadge>99?'99+':String(state.queueBadge)):'';
   badge.setAttribute('aria-label',shown?`${state.queueBadge} active tickets in queue`:'');
  }
+ publishSidebarNavigation();
 }
 const chip=(cls,label)=>`<span class="ft-chip ${cls}">${h(label)}</span>`;
 function clientMark(client){
@@ -1353,6 +1367,15 @@ async function loadTrustedHistory(ticket,revision,page=0){
 }
 function routeChanged(){if(state.active){let route=currentHash();if(!allowRoute(route)){location.hash='dashboard';return;}const notice=postCreateNotice;postCreateNotice=null;if(notice&&route===`ticket/${notice.ticketId}`){state.notice=notice.message;go(route,{preserveNotice:true});}else go(route);}}
 bootstrap();
-return ()=>{disposed=true;clearInterval(handoverTick01);viewCache01.clear();root.removeEventListener('apsyntra:refresh',refreshFromHost);dirtyControlTracker.dispose();++viewRevision;state.active=null;clearInterval(heartbeat);clearTimeout(autoRefreshHandle25);root.replaceChildren();};
+const dispose=()=>{disposed=true;clearInterval(handoverTick01);viewCache01.clear();root.removeEventListener('apsyntra:refresh',refreshFromHost);dirtyControlTracker.dispose();++viewRevision;state.active=null;clearInterval(heartbeat);clearTimeout(autoRefreshHandle25);root.replaceChildren();};
+dispose.navigate=route=>{
+ if(disposed||!state.active||typeof route!=='string'||
+    !(knownRoutes.has(route)||route.startsWith('ticket/'))||!allowRoute(route))return false;
+ if(route===routeHash&&route===state.route)return true;
+ routeHash=route;
+ queueMicrotask(()=>{if(!disposed&&routeHash===route)routeChanged();});
+ return true;
+};
+return dispose;
 }
 

@@ -1450,6 +1450,25 @@ function timeTrackerSidebarReady(){
   (!['SHARED_LOGIN','SHARED_DISABLED','SERVICE_UNAVAILABLE','SETUP_REQUIRED'].includes(roster)||
    (roster==='SHARED_LOGIN'&&Boolean(state.ttOjtSelected&&state.ttOjtSnapshot?.internId===state.ttOjtSelected.id)));
 }
+let fuelTransSidebarSnapshot=null;
+function fuelTransSidebarScope(){
+ return auth.isSignedIn&&!state.workspaceTransitionPending&&state.context?.user_id===auth.userId&&
+  state.view==='board'&&state.boardId===FUELTRANS_BOARD_ID&&state.tab==='fueltrans'&&state.fuelTransStandalone?
+  [state.context.user_id,state.context.workspace_id,state.boardId].join('|'):null;
+}
+function receiveFuelTransNavigation(data,{userId,workspaceId,boardId}){
+ const key=[userId,workspaceId,boardId].join('|');
+ if(key!==fuelTransSidebarScope())return;
+ if(location.hash===FUELTRANS_APPLICATION_ROUTE||location.hash.startsWith(FUELTRANS_APPLICATION_ROUTE+'/'))
+  approvedRouteHash=location.hash;
+ const signature=JSON.stringify(data);
+ if(fuelTransSidebarSnapshot?.key===key&&fuelTransSidebarSnapshot.signature===signature)return;
+ const snapshot={key,signature,data};
+ fuelTransSidebarSnapshot=snapshot;
+ queueMicrotask(()=>{
+  if(fuelTransSidebarSnapshot===snapshot&&fuelTransSidebarScope()===key)render();
+ });
+}
 function appSidebarPilotNavigation(){
  const shared=isSharedOjtActor()||state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN';
  const fundTrackerActive=state.view==='board'&&state.boardId===FRT_BOARD_ID&&state.tab==='finance';
@@ -1460,6 +1479,7 @@ function appSidebarPilotNavigation(){
   state.tab==='tradelink'&&isTradeLinkBoard(state.board?.board)&&
   state.board.board.workspace_id===state.context?.workspace_id;
  return sidebarPilotGroups({
+  fuelTrans:fuelTransSidebarSnapshot?.key===fuelTransSidebarScope()?fuelTransSidebarSnapshot.data:null,
   tradeLink:signedScope?(tradeLinkActive?{
    selected:state.tradeLinkSection,canCreate:tradeLinkCanCreate()
   }:{}):null,
@@ -1804,7 +1824,7 @@ function shell(body){
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,currentProjectLeadsNavigation()?.allowed,
   state.workspaceRelationSnapshot?.relation,workspaceName(),state.context?.auxiliary_application_access,
-  ['order-intake','time-tracker','fund-tracker','fueltrack','tradelink'].includes(currentSidebarNavigation())?currentSidebarNavigation():null,
+  ['order-intake','time-tracker','fund-tracker','fueltrack','tradelink','fueltrans'].includes(currentSidebarNavigation())?currentSidebarNavigation():null,
   state.view==='order-intake-unavailable',appSidebarPilotNavigation(),
   state.boards.filter(board=>!isStandaloneApplicationBoard(board)).map(board=>[board.id,board.name]),
   state.boards.map(board=>[board.id,board.name])]);
@@ -1847,6 +1867,8 @@ function shell(body){
  const preserveFuelTrackReact=body===FUELTRACK_REACT_HOST_MARKUP&&reusable&&shellRoute===route&&
   auth.isSignedIn===true&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
   !!existing.querySelector('#fueltrack-react-host');
+ const preserveFuelTrans=body==='<div id="fueltrans-native-host"></div>'&&reusable&&shellRoute===route&&
+  !!fuelTransSidebarScope()&&!!existing.querySelector('#fueltrans-native-host');
  const preserveTradeLinkReact=body===TRADELINK_REACT_HOST_MARKUP&&reusable&&
   auth.isSignedIn===true&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
   !!existing.querySelector('#tradelink-react-host');
@@ -1880,7 +1902,7 @@ function shell(body){
    breadcrumb:crumb,
    avatarMarkup:'<span data-avatar-initials aria-hidden="true">'+e(initials(name()))+'</span><img data-avatar-current alt="" hidden />',
    body,
-   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveChatroom||preserveLeave||preserveTeams||preserveInventory||preserveTimeTrackerReact||preserveProjectLeads||preserveFuelTrackReact||preserveTradeLinkReact
+   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveChatroom||preserveLeave||preserveTeams||preserveInventory||preserveTimeTrackerReact||preserveProjectLeads||preserveFuelTrackReact||preserveTradeLinkReact||preserveFuelTrans
   });
   if(scrollPositions)restoreBoardGroupScroll(existing.querySelector('.main-content'),scrollPositions);
  }else{
@@ -3787,7 +3809,7 @@ function render(){
   auth,api:db,boardId:state.boardId,workspaceId:state.context?.workspace_id,
   userId:state.context?.user_id,route:location.hash.split('?')[0].split('/').slice(2).join('/')||'dashboard',
   base:FUELTRANS_APPLICATION_ROUTE,
-  onMutation:()=>boardCacheChannel.publish(state.boardId,null)});
+  onNavigation:receiveFuelTransNavigation,onMutation:()=>boardCacheChannel.publish(state.boardId,null)});
  if(state.view==='board'&&state.tab==='items'){
   mountBoardWindows(root,syncBoardSelectionUi);
   applyBoardItemFilter(state.boardItemSearch);
@@ -4370,7 +4392,7 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
     syncFuelTrans({container:root.querySelector('#fueltrans-native-host'),auth,api:db,
      boardId,workspaceId,userId,route:location.hash.split('?')[0].split('/').slice(2).join('/')||'dashboard',
      base:FUELTRANS_APPLICATION_ROUTE,
-     refresh:true,onMutation:()=>boardCacheChannel.publish(boardId,null)});
+     refresh:true,onMutation:()=>boardCacheChannel.publish(boardId,null),onNavigation:receiveFuelTransNavigation});
    }else render();
   }
   return true;
@@ -8022,6 +8044,7 @@ async function selectTimeTrackerView(next,{hydrateCurrent=false}={}){
 async function onRoute(){
  applicationRouteRead=null;state.nativeInitialRead=null;state.ttReadLoading=false;
  closeTradeLinkSavedDocumentOutput();
+ fuelTransSidebarSnapshot=null;
  syncFuelTrans({container:null});
  if(!state.context||!auth.isSignedIn){syncToolTraceability();syncEmployeeEvaluation();}
  if(!state.context||!auth.isSignedIn){syncProjectLeads();syncDda();syncIntracom();syncInventory();syncChatroom();}
@@ -18349,6 +18372,16 @@ window.addEventListener('hashchange',()=>{
  }
  checkpointTradeLinkRecovery();
  tradeLinkRecoveryEditor=null;
+ const fuelTransRoute=parseFuelTransApplicationRoute(nextHash.split('?')[0].slice(2).split('/'));
+ if(fuelTransRoute&&fuelTransSidebarScope()&&
+    workspaceApplicationRouteAccess(nextHash,state.context?.workspace_id).allowed&&
+    syncFuelTrans.navigate({route:fuelTransRoute.route,boardId:state.boardId,
+     workspaceId:state.context.workspace_id,userId:auth.userId})){
+  approvedRouteHash=nextHash;
+  sidebarMobileOpen=false;
+  syncSidebarLayout();
+  return;
+ }
  const timeTrackerView=parseTimeTrackerSectionRoute(nextHash);
  if(timeTrackerView&&timeTrackerSidebarReady()&&
     workspaceApplicationRouteAccess(nextHash,state.context?.workspace_id).allowed){

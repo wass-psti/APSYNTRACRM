@@ -78,3 +78,20 @@ test('source integrates feature-only dynamic imports and preserves signed access
  assert.match(app,/if\(state\.boardId!==selected\|\|routeBoard\(\)!==selected\|\|/);
  assert.match(app,/syncFuelTrans\(\{container:null\}\)/);
 });
+
+
+test('sidebar navigation does not load a feature or cross an unmounted scope',async()=>{
+ let loads=0;
+ let mounted=null;
+ const feature=options=>{mounted=options.container?options.workspaceId:null;};
+ feature.navigate=({workspaceId,route})=>mounted!==null&&workspaceId===mounted&&route==='tickets';
+ const sync=createLazyFuelTransSync({load:()=>{loads++;return Promise.resolve({syncFuelTrans:feature});}});
+ const target={workspaceId:'test-workspace',route:'tickets'};
+ assert.equal(sync.navigate(target),false);assert.equal(loads,0);
+ sync({container:container(),workspaceId:target.workspaceId});
+ await flush();
+ assert.equal(sync.navigate(target),true);assert.equal(loads,1);
+ assert.equal(sync.navigate({...target,workspaceId:'old-workspace'}),false);
+ assert.equal(sync.navigate({...target,route:'users'}),false);
+ sync({container:null});assert.equal(sync.navigate(target),false);
+});
