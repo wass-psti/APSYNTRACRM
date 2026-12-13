@@ -2,7 +2,9 @@
 
 ## Status
 
-**IMPLEMENTED-UNVERIFIED — PR #1502 reconciled with public main `33217b9ac82c72c57913b38ab32c6351a58f4108`.** The VIS-01 request UI retains the shared React Input component and current React host cache epoch from merged PR #1500. It has not been merged, promoted to the production migrations directory, applied to production or deployed.
+**M5 APPROVED — M6 IN PROGRESS.** PR #1502 contains the owner-approved audience and exact shared field allowlist. The candidate SQL is promoted in this branch as `supabase/migrations/20261213094658_cp_crm_unified_visibility_vis01_fueltrack_shared_summary.sql`. It is not yet applied to production or deployed. The existing full read, mutation RPCs, receipt permissions and role mapping remain unchanged.
+
+**Owner approval (2026-12-13):** Existing authenticated FuelTrack+ Admin and User accounts that already pass the current workspace, module, canonical-board and board-view checks. The approved summary fields are Request ID, Request type (Vehicle or Container), Status, Revision, Requestor display name (never email), Created/Updated timestamps and Is mine. Non-owner summaries exclude financial amounts, detailed vehicle/container data, receipts/attachments, requester UUIDs, email addresses and audit/decision details.
 
 ## Confirmed production behavior
 
@@ -16,7 +18,7 @@ where r.workspace_id = v_ws
 
 The Admin sees the full board population. An ordinary User sees only records they created, and the aggregate counts are filtered by the same ownership condition. This confirms the VIS-01 gap remains in the current production contract.
 
-## Proposed shared contract
+## Approved shared contract
 
 A separate function, `public.fueltrack_v3_shared_summary_read(uuid,integer)`, is introduced in:
 
@@ -24,7 +26,7 @@ A separate function, `public.fueltrack_v3_shared_summary_read(uuid,integer)`, is
 
 It calls the existing `fueltrack_v3_guard(p_board_id,false,false)` and `module_role_for('fueltrack-plus', auth.uid())`. It does not change the existing guard, role mapping, table grants, RLS, full read, or any action RPC.
 
-### Exact fields proposed for shared readers
+### Exact approved fields for shared readers
 
 | Field | Purpose |
 |---|---|
@@ -40,11 +42,11 @@ The response includes separate shared and personal counts for total, submitted, 
 
 **Explicitly excluded:** `details`, `requested_by`, board item IDs, actual amount, fuel liters, receipt number, receipt contents, attachment metadata, approval/decision metadata and other protected financial fields.
 
-### Audience proposal
+### Approved audience
 
 Existing FuelTrack `Admin` and `User` module roles that pass the current FuelTrack guard for the exact board and current workspace. No access-only grant is converted into a role, and no other workspace or board is included.
 
-This implements the user's requested shared request visibility for existing FuelTrack Admin/User readers, limited to request ID, type, status, revision, display name and timestamps. It does not grant new module roles or action permissions. Production activation remains pending disposable acceptance and a three-profile signed comparison; the candidate migration is not applied by this PR.
+This implements the user's requested shared request visibility for existing FuelTrack Admin/User readers, limited to request ID, type, status, revision, display name and timestamps. It does not grant new module roles or action permissions. Production activation remains pending final CI, production migration application, signed Admin/creator/non-creator comparison, responsive/session acceptance and Worker reconciliation.
 
 ## Frontend reconciliation
 
