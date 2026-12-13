@@ -97,7 +97,14 @@ function dashboardRecent(snapshot,sharedAvailable,role){
 }
 function historyTable(rows,compact=false){
  return rows.length?'<div class="ft3-recent-scroll"><table class="ft3-recent-table ft3-signed-table"><thead><tr><th scope="col">Requestor</th><th scope="col">Reference</th><th scope="col">Status</th><th scope="col">Submitted</th></tr></thead><tbody>'+
- rows.slice(0,compact?8:200).map(r=>'<tr><td><strong class="ft3-request-title">'+esc(r.requestor_name)+'</strong></td><td>'+esc(ref(r))+'</td><td><span class="ft3-status-pill ft3-signed-status-'+esc(r.state)+'">'+esc(labels[r.state])+'</span></td><td><time datetime="'+esc(r.created_at)+'">'+esc(fmtDate(r.created_at))+'</time></td></tr>').join('')+'</tbody></table></div>':
+ rows.slice(0,compact?8:200).map(r=>{
+  const detailReference=!r.summary_only?
+   (r.kind==='vehicle'?String(r.details?.plate||'').trim():
+    (r.details?.containerCount!=null?'Container × '+String(Number(r.details.containerCount)):'')):'';
+  return '<tr><td><strong class="ft3-request-title">'+esc(r.requestor_name)+'</strong></td><td>'+esc(ref(r))+
+   (detailReference?'<small>'+esc(detailReference)+'</small>':'')+
+   '</td><td><span class="ft3-status-pill ft3-signed-status-'+esc(r.state)+'">'+esc(labels[r.state])+'</span></td><td><time datetime="'+esc(r.created_at)+'">'+esc(fmtDate(r.created_at))+'</time></td></tr>';
+ }).join('')+'</tbody></table></div>':
  '<div class="ft3-empty"><strong>No fuel requests in this signed response</strong><p>Submitted requests will appear after they are saved.</p></div>';
 }
 export function renderFuelTrackSignedDashboardRich(snapshot){
@@ -133,9 +140,10 @@ export function modelFuelTrackSignedRequests(snapshot,filters={}){
  const rows=sourceRows.filter(r=>{
   if(f.status!=='all'&&r.state!==f.status)return false;
   if(!needle)return true;
-  const fields=f.scope==='mine'?
+  const fields=f.scope==='mine'||!r.summary_only?
    [r.requestor_name,ref(r),r.kind,labels[r.state],r.details?.purpose,
-    r.details?.plate,r.details?.containerCount,r.id]:
+    r.details?.plate,r.details?.owner,r.details?.origin,r.details?.destination,
+    r.details?.responsiblePerson,r.details?.containerCount,r.receipt_number,r.id,r.created_at]:
    [r.requestor_name,ref(r),r.kind,labels[r.state],r.id,r.created_at];
   return fields.some(v=>String(v||'').toLocaleLowerCase().includes(needle));
  });
@@ -204,8 +212,10 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
   const initials=name.split(/\s+/).filter(Boolean).slice(0,2)
    .map(part=>part.slice(0,1)).join('').toUpperCase()||'M';
   const reference=ref(r);
-  const purpose=m.filters.scope==='mine'&&!summaryOnly?
-   String(r.details?.purpose||'').trim():'';
+  const purpose=!summaryOnly?String(r.details?.purpose||'').trim():'';
+  const authorizedReference=!summaryOnly?
+   (r.kind==='vehicle'?String(r.details?.plate||'').trim():
+    (r.details?.containerCount!=null?'Container × '+String(Number(r.details.containerCount)) :'')):'';
   const type=r.kind==='vehicle'?'Vehicle':'Container';
   const detailFields=(summaryOnly?[
    ['Request ID',r.id],
@@ -222,6 +232,7 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
    ['Submitted',fmtDate(r.created_at)],
    ['Purpose',r.details?.purpose],
    ...(r.kind==='vehicle'?[
+    ['Vehicle plate',r.details?.plate],
     ['Vehicle owner',r.details?.owner],
     ['Origin',r.details?.origin],
     ['Destination',r.details?.destination],
@@ -243,6 +254,7 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
     '<span class="ft3-request-avatar" aria-hidden="true">'+esc(initials)+'</span>'+
     '<span class="ft3-request-person-copy"><strong>'+esc(name)+'</strong>'+
      '<small>'+esc(reference)+'</small>'+
+     (authorizedReference?'<small>'+esc(authorizedReference)+'</small>':'')+
      (purpose?'<small class="ft3-request-purpose">'+esc(purpose)+'</small>':'')+
     '</span></div></td>'+
    '<td data-label="Type"><span class="ft3-request-type-badge">'+
