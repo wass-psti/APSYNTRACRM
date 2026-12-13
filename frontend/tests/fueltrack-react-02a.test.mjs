@@ -37,8 +37,8 @@ test("React styles cover responsive layouts, dark theme and reduced motion",()=>
  assert.match(css,/CP-FT-REACT-02A/);
 });
 
-// Preserve the original ordered action contracts in all seven workspaces and LightFuels fallback.
-test("shared FuelTrack UI preserves the 54 action occurrences",()=>{
+// Preserve the original action contracts and add the shared All/My Requests scope control.
+test("shared FuelTrack UI preserves existing actions and adds one scope action",()=>{
  const expected={
   "../apps/FuelTrack/ui/FuelTrackApp.tsx": [
     "ft3-signed-preflight"
@@ -92,6 +92,7 @@ test("shared FuelTrack UI preserves the 54 action occurrences",()=>{
     "ft3-request-expand",
     "ft3-request-more",
     "refresh-board",
+    "ft3-signed-request-scope",
     "ft3-signed-request-status",
     "ft3-signed-request-sort",
     "ft3-signed-request-clear",
@@ -120,5 +121,5 @@ test("shared FuelTrack UI preserves the 54 action occurrences",()=>{
   assert.deepEqual(actual,actions,path);
   total+=actual.length;
  }
- assert.equal(total,54);
+ assert.equal(total,55);
 });
