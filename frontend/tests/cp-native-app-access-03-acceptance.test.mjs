@@ -53,6 +53,7 @@ test("CP-03 covers Overview plus every exact canonical native application route"
     "timetracker_attendance_capabilities",
     "frt_board_dashboard_safe",
     "fueltrack_v3_read",
+    "fueltrack_v3_shared_summary_read",
     "tl03_assigned_documents",
   ])
     assert.ok(runner.includes(rpc), rpc);
