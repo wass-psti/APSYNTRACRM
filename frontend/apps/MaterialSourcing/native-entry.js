@@ -13,6 +13,7 @@ const fields=new Map([
 ]);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const invalid=()=>{throw new ApiError('Material Sourcing entry response is incomplete or changed. Refresh to retry.',409);};
+const sessionRenewed=Symbol('same-user session renewed');
 const denied=()=>{throw new ApiError('Material Sourcing application access changed.',403);};
 const nonnegative=value=>Number.isSafeInteger(value)&&value>=0;
 const compare=(a,b)=>a.position-b.position||(a.id<b.id?-1:a.id>b.id?1:0);
@@ -21,16 +22,32 @@ const validTime=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
 /** No client-granted permission: every entry and refresh uses the signed RPC.
  * Existing independent board viewers keep the established full board read.
  * Ordinary-only users never call generic board readers or commercial services. */
-export async function readMaterialSourcingEntry({api,auth,userId,workspaceId,readFullBoard,isCurrent=()=>true}){
+export async function readMaterialSourcingEntry(options){
+ for(let attempt=0;attempt<2;attempt++){
+  try{return await readEntrySnapshot(options);}
+  catch(error){if(error!==sessionRenewed)throw error;}
+ }
+ throw new ApiError('The session is refreshing. Try opening Material Sourcing again.',409);
+}
+async function readEntrySnapshot({api,auth,userId,workspaceId,readFullBoard,isCurrent=()=>true}){
  if(!uuid.test(userId||'')||workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID)denied();
  const token=auth.accessToken;
- const current=()=>isCurrent()&&auth.isSignedIn&&auth.userId===userId&&auth.accessToken===token;
- const check=()=>{if(!current())denied();};
+ const check=()=>{
+  if(!isCurrent()||!auth.isSignedIn||auth.userId!==userId)denied();
+  if(auth.accessToken!==token)throw sessionRenewed;
+ };
+ // Some signed RPCs renew the same session before returning a result.
+ // Restart from page one instead of mixing pages or reporting revocation.
+ const read=async work=>{
+  try{return await work();}
+  catch(error){check();throw error;}
+ };
+ const rpc=(name,args)=>read(()=>api.rpc(name,args));
  check();
  const items=[],values=[],seen=new Set();
  let cursor=null,columns=null,counts=null,role=null,board=null,roleCapabilities=null,materialRole=null,materialBoardView=false;
  while(true){
-  const page=await api.rpc('mrh_native_ordinary_page',{p_after_position:cursor?.position??null,p_after_id:cursor?.id??null,p_limit:200});
+  const page=await rpc('mrh_native_ordinary_page',{p_after_position:cursor?.position??null,p_after_id:cursor?.id??null,p_limit:200});
   check();
   if(page?.contract!=='mrh-native-ordinary-v1'||page.userId!==userId||page.workspaceId!==workspaceId||
      !['ADMIN','Admin','REQUESTOR','APPROVER','WAREHOUSE','VIEWER'].includes(page.role)||
@@ -40,7 +57,7 @@ export async function readMaterialSourcingEntry({api,auth,userId,workspaceId,rea
      page.groups[0].board_id!==MATERIAL_SOURCING_BOARD_ID||page.groups[0].title!==MATERIAL_SOURCING_GROUP.title)invalid();
   if(!roleCapabilities){
    let bootstrap=null,roleLookupUnavailable=false;
-   try{bootstrap=await api.rpc('material_request_hub_bootstrap',{p_workspace_id:workspaceId});}
+   try{bootstrap=await rpc('material_request_hub_bootstrap',{p_workspace_id:workspaceId});}
    catch(error){
     check();
     // The signed native-entry contract remains authoritative for application
@@ -66,12 +83,12 @@ export async function readMaterialSourcingEntry({api,auth,userId,workspaceId,rea
    }
   }else if(materialBoardView!==page.boardView)invalid();
   if(!cursor&&page.boardView){
-   const full=await readFullBoard();
+   const full=await read(readFullBoard);
    check();
    if(full?.board?.id!==MATERIAL_SOURCING_BOARD_ID||full.board.workspace_id!==workspaceId)invalid();
    // A second signed entry receipt prevents a grant revoked during full read
    // from being treated as a current application entry.
-   const receipt=await api.rpc('mrh_native_ordinary_page',{p_after_position:null,p_after_id:null,p_limit:1});
+   const receipt=await rpc('mrh_native_ordinary_page',{p_after_position:null,p_after_id:null,p_limit:1});
    check();
    if(receipt?.contract!=='mrh-native-ordinary-v1'||receipt.userId!==userId||
       receipt.workspaceId!==workspaceId||receipt.role!==page.role||receipt.boardView!==true||
