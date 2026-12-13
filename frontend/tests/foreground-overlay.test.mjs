@@ -211,7 +211,7 @@ test('select options retain their original native form and work outside clipped 
 });
 test('board, group and column action menus stay in the delegated click hierarchy',()=>{
  assert.match(action,/showForegroundPopover\(menu,trigger,\{/);
- assert.match(action,/kind:'action',onDismiss:\(\)=>close\(false\)/);
+ assert.match(action,/kind:'action',onDismiss:reason=>close\(reason==='escape'\)/);
  assert.match(action,/stopForeground\?\.\(\);stopForeground=null/);
  assert.match(action,/const stopForeground=showForegroundPopover\(menu,trigger/);
  assert.match(action,/if\(!stopForeground\)\{\s*queueMicrotask/);
