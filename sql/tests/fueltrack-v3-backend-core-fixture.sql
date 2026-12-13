@@ -58,13 +58,13 @@ create function public.has_module_access(p_module_id text,p_user_id uuid)
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid,
  'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid,
- 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid) $;
+ 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid) $$;
 create function public.module_role_for(p_module_id text,p_user_id uuid)
  returns text language sql stable as $$
  select case when p_user_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid then 'Admin'
  when p_user_id in ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid,
  'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid,
- 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid) then 'User' else null end $;
+ 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid) then 'User' else null end $$;
 create function public.work_board_access(p_board_id uuid,p_required text)
  returns boolean language sql stable as $$
  select p_board_id='7af78b3f-67bf-4600-9aa1-9006d19d486e'::uuid
