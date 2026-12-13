@@ -165,7 +165,7 @@ begin
     ) is distinct from array[
       'created_at','id','is_mine','kind','requestor_name','revision','state','updated_at'
     ]::text[] then
-      raise exception 'Shared summary returned a field outside the approved allowlist';
+      raise exception 'Shared summary returned a field outside the proposed allowlist';
     end if;
 
     if v_row ?| array[
