@@ -8,7 +8,7 @@ const when=new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',month:'short'
 const dayFormat=new Intl.DateTimeFormat('en-PH',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'});
 const labels={submitted:'Pending Approval',approved:'Awaiting Refueling',rejected:'Rejected',refueling_done:'Refueling Done',completed:'Completed'};
 const order=['submitted','approved','refueling_done','completed','rejected'];
-const ref=r=>'FT-'+String(r.id||'').slice(0,8).toUpperCase();
+const ref=r=>'FT-'+String(r.id||'').replace(/-/g,'').slice(0,12).toUpperCase();
 const fmtDate=v=>Number.isFinite(Date.parse(v))?when.format(new Date(v)):'—';
 const card=(title,value,note,tone)=>'<article class="ft3-metric ft3-tone-'+tone+'"><div class="ft3-metric-label"><span>'+esc(title)+'</span></div><strong>'+esc(value)+'</strong><p>'+esc(note)+'</p></article>';
 const section=(title,note,body,extra='')=>'<section class="ft3-panel"><header class="ft3-panel-head"><div><h3>'+esc(title)+'</h3><p>'+esc(note)+'</p></div>'+extra+'</header>'+body+'</section>';
