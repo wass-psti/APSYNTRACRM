@@ -5,6 +5,7 @@
 @source "../../../react/ui";
 @source "./GlobalSearchPalette.tsx";
 @source "./NotificationTools.tsx";
+@source "./Appearance.tsx";
 
 @theme inline {
   --color-primary: var(--crm-global-search-accent, #5263d8);
