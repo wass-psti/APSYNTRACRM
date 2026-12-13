@@ -6,14 +6,30 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {spawn} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
+import {matchBoardSearch} from '../frontend/board/selection.js';
+import {boardCatalogResultLabel} from '../frontend/board/presentation/catalog-results.js';
 const root=process.cwd();
 const app=readFileSync(root+'/frontend/app.js','utf8');
 const source=app.slice(app.indexOf('function boardsPage(){'),app.indexOf('function groupRows(',app.indexOf('function boardsPage(){')));
 const render=new Function('state','cards','matchBoardSearch','overviewIcon','boardCard','empty','e','BOARD_CARD_LIFECYCLE_ENABLED','boardCatalogResultLabel',source+'\nreturn boardsPage()');
-const boardData=Array.from({length:182},(_,i)=>({name:'Example board '+i,id:String(i),description:'Board description'}));
-const card=b=>'<article class="board-card" data-searchable="'+b.name.toLowerCase()+'"><div class="board-card-top"><details class="board-card-actions"><summary aria-label="Board actions">•••</summary></details></div><a class="board-card-main" href="#/boards/'+b.id+'"><h3>'+b.name+'</h3><p>Description</p><div class="board-card-footer"><span>1 item</span><span>Nov 13, 2026</span></div></a></article>';
-const markup=render({boardSearch:'',showArchived:false,showTrash:false},()=>boardData,()=>true,()=>'',card,()=>'',String,true,()=> '182 active boards');
-const html='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><div id="app"><main class="main aps-boards-shell"><div class="main-content">'+markup+'</div></main></div></body></html>';
+const boardData=Array.from({length:182},(_,i)=>({name:'Example board '+(i+1),id:String(i),description:'Board description'}));
+const card=(b,index,{hidden})=>'<article class="board-card" data-board-search-name="'+b.name+'" data-board-search-description="'+b.description+'"'+(hidden?' hidden':'')+'><div class="board-card-top"><details class="board-card-actions"><summary aria-label="Board actions">•••</summary></details></div><a class="board-card-main" href="#/boards/'+b.id+'"><h3>'+b.name+'</h3><p>Description</p><div class="board-card-footer"><span>1 item</span><span>Nov 13, 2026</span></div></a></article>';
+const state={boardSearch:'',showArchived:false,showTrash:false};
+const draw=()=>render(state,()=>boardData,matchBoardSearch,()=>'',card,()=>'',String,true,boardCatalogResultLabel);
+const start=app.indexOf(" if(event.target.id==='board-search'){\n  state.boardSearch=");
+const end=app.indexOf(" if(!event.target.matches('.search-input'))",start);
+assert.ok(start>0&&end>start);
+const client=`
+const state=${JSON.stringify(state)}, boardData=${JSON.stringify(boardData)};
+const render=${render.toString()}, card=${card.toString()};
+const matchBoardSearch=${matchBoardSearch.toString()}, boardCatalogResultLabel=${boardCatalogResultLabel.toString()};
+const root=document.getElementById('app');
+let host=root.querySelector('.main-content');
+const redraw=()=>{host.innerHTML=render(state,()=>boardData,matchBoardSearch,()=>'',card,()=>'',String,true,boardCatalogResultLabel)};
+root.addEventListener('input',event=>{${app.slice(start,end)}});
+window.redraw=redraw;
+`;
+const html='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><div id="app"><main class="main aps-boards-shell"><div class="main-content">'+draw()+'</div></main></div><script>'+client+'</script></body></html>';
 const server=createServer((req,res)=>{
  if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end(html);return;}
  if(req.url==='/frontend/apsyntra-styles.bundle.css'){
@@ -22,7 +38,7 @@ const server=createServer((req,res)=>{
  }
  res.statusCode=404;res.end('not found');
 });
-const chrome=['/Applications/Chromium.app/Contents/MacOS/Chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
+const chrome=[process.env.CHROMIUM_BIN,'/usr/bin/chromium','/Applications/Chromium.app/Contents/MacOS/Chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].filter(Boolean).find(existsSync);
 if(!chrome)throw Error('Chromium not installed');
 const profile=mkdtempSync(join(tmpdir(),'aps-boards-qol-'));
 const wait=async fn=>{for(let i=0;i<100;i++){try{const result=await fn();if(result)return result}catch{}await delay(100)}throw Error('Browser startup timeout')};
@@ -70,9 +86,34 @@ try{
   assert.equal(result.overflow,false,'overflow at '+width);
   assert.equal(result.cards,182);
   assert.equal(result.text,'182 active boards');
+
+  assert.equal(result.searchVisible,true);
+  const transitions=await evaluate(`(()=>{
+   const input=value=>{
+    const field=document.getElementById('board-search');
+    field.value=value;
+    field.dispatchEvent(new Event('input',{bubbles:true}));
+   };
+   const visible=()=>document.querySelectorAll('#boards-catalog-grid .board-card:not([hidden])').length;
+   const entry=()=>{
+    const row=document.querySelector('#boards-catalog-grid .board-card:not([hidden])');
+    return row?.querySelector('a')?.getAttribute('href');
+   };
+   input('Example board 182'); window.redraw();
+   const retained=[visible(),entry(),document.getElementById('board-search').value];
+   input('no matching board');window.redraw();
+   const empty=[visible(),document.getElementById('board-search-no-results').hidden];
+   input('Example board 12');
+   const broadened=visible();
+   input('');
+   return {retained,empty,broadened,cleared:visible(),count:document.getElementById('board-search-result').textContent};
+  })()`);
+  assert.deepEqual(transitions,{retained:[1,'#/boards/181','Example board 182'],empty:[0,false],
+   broadened:11,cleared:182,count:'182 active boards'});
+  console.log('BOARDS_SEARCH_BROWSER_PASS '+width);
+  if(process.argv.includes('--search-only'))continue;
   assert.ok(result.statusHeight>=44);
   assert.ok(result.summaryWidth>=44&&result.summaryHeight>=44);
-  assert.equal(result.searchVisible,true);
   console.log('BOARDS_BROWSER_PASS '+JSON.stringify(result));
  }
 }finally{

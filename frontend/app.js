@@ -1984,7 +1984,7 @@ function animateTabContent(selector){
   duration:170,easing:'cubic-bezier(.2,.75,.3,1)',fill:'none'
  });
 }
-function boardCard(board,index){
+function boardCard(board,index,catalog){
  const status=boardCardActionState(board),href='#/boards/'+e(board.id);
  const options=BOARD_CARD_LIFECYCLE_ENABLED?
   '<details class="board-card-actions"><summary aria-label="Board actions for '+e(board.name)+
@@ -2002,7 +2002,10 @@ function boardCard(board,index){
       'Only authorized board managers can edit or delete this board.')+'</p>')+
   '</div></details>':
   '<span class="board-menu" aria-label="Board management not yet activated">···</span>';
- return '<article class="board-card" data-searchable="'+e((board.name+' '+(board.description||'')).toLowerCase())+'">'+
+ const catalogAttributes=catalog?
+  ' data-board-search-name="'+e(board.name??'')+'" data-board-search-description="'+e(board.description??'')+'"'+
+  (catalog.hidden?' hidden':''):'';
+ return '<article class="board-card" data-searchable="'+e((board.name+' '+(board.description||'')).toLowerCase())+'"'+catalogAttributes+'>'+
   '<div class="board-card-top">'+(board.status==='trashed'&&status==='MANAGE'?
    '<label class="board-trash-select"><input type="checkbox" id="trash-board-select-'+e(board.id)+'" name="trash-board-select-'+e(board.id)+'" data-trash-board-select="'+e(board.id)+'" '+
     (trashBoardSelection.has(board.id)?'checked ':'')+(state.boardLifecycleBusy?'disabled ':'')+
@@ -2153,7 +2156,9 @@ function dashboardBoardResults(boards){
  </section>`;
 }
 function boardsPage(){
- const items=cards().filter(b=>matchBoardSearch(b,state.boardSearch));
+ const all=cards();
+ const items=all.filter(b=>matchBoardSearch(b,state.boardSearch));
+ const matches=new Set(items);
  const active=!state.showArchived&&!state.showTrash;
  const selectedStatus=state.showTrash?'Trash':state.showArchived?'Archived':'Active';
  // CP-SHELL-05: "Boards" follows the dashboard layout: centred Montserrat title,
@@ -2175,7 +2180,7 @@ function boardsPage(){
   <section class="boards-search-centre boards-entrance" role="search" aria-label="Find a board">
    <div class="search-wrap boards-search-field">
     <svg class="boards-search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-    <input type="search" class="search-input" id="board-search" placeholder="Search boards…" aria-label="Search boards" aria-controls="boards-catalog-grid" aria-describedby="board-search-result" value="`+e(state.boardSearch)+`" autocomplete="off" data-aps-search-native />
+    <input type="search" class="search-input" id="board-search" placeholder="Search boards…" aria-label="Search boards" aria-controls="boards-catalog-grid" aria-describedby="board-search-result" maxlength="160" value="`+e(state.boardSearch)+`" autocomplete="off" data-aps-search-native />
    </div>
   </section>
   <section class="boards-filter-panel boards-entrance" aria-label="Browse workspace boards">
@@ -2194,14 +2199,15 @@ function boardsPage(){
     '<button type="button" class="board-modal-danger" data-action="trash-board-bulk-permanent-delete" '+(!trashBoardSelection.size||state.boardLifecycleBusy?'disabled':'')+'>Delete selected permanently</button>'+
     '</div>':'')+`
   </section>
-  <p id="board-search-no-results" class="board-search-no-results" hidden>No boards match this search.</p>
-  `+(items.length?
-   '<div class="card-grid boards-catalog-grid boards-entrance" id="boards-catalog-grid">'+items.map(boardCard).join('')+'</div>':
+  <p id="board-search-no-results" class="board-search-no-results"`+(all.length&&!items.length?'':' hidden')+`>No boards match this search.</p>
+  `+(all.length?
+   '<div class="card-grid boards-catalog-grid boards-entrance" id="boards-catalog-grid">'+
+    all.map((board,index)=>boardCard(board,index,{hidden:!matches.has(board)})).join('')+'</div>':
    (state.boardCatalogError?
     '<div class="panel boards-empty-state" id="boards-catalog-grid" role="alert"><strong>Board catalog temporarily unavailable</strong><p>'+e(state.boardCatalogError)+'</p><p>Native applications remain available. Retry workspace refresh to restore the generic board catalog.</p><button type="button" class="secondary" data-action="refresh">Retry workspace refresh</button></div>':
     '<div class="panel boards-empty-state" id="boards-catalog-grid">'+
-    empty(state.boardSearch?'No matching boards':state.showTrash?'Trash is empty':state.showArchived?'No archived boards':'No boards available',
-     state.boardSearch?'Try another search term or clear the search.':state.showTrash?'Moved boards can be restored here.':state.showArchived?'You have no archived boards in this workspace.':'Only boards allowed by your organization appear here.','')+'</div>'))+`
+    empty(state.showTrash?'Trash is empty':state.showArchived?'No archived boards':'No boards available',
+     state.showTrash?'Moved boards can be restored here.':state.showArchived?'You have no archived boards in this workspace.':'Only boards allowed by your organization appear here.','')+'</div>'))+`
  </div>`;
 }
 /** Presentation-only typed cells. Original signed values and mutation contracts are unchanged. */
@@ -18105,20 +18111,28 @@ root.addEventListener('input',event=>{
   }
   return;
  }
- if(!event.target.matches('.search-input'))return;
- const value=event.target.value.toLocaleLowerCase().trim();
- if(event.target.id==='board-search')state.boardSearch=event.target.value.slice(0,160);
- let matched=0;
- for(const row of root.querySelectorAll('[data-searchable]')){
-  row.hidden=!row.dataset.searchable.toLocaleLowerCase().includes(value);
-  if(!row.hidden&&row.matches('.board-card'))matched++;
- }
  if(event.target.id==='board-search'){
+  state.boardSearch=event.target.value.slice(0,160);
+  const rows=root.querySelectorAll('#boards-catalog-grid [data-board-search-name]');
+  let matched=0;
+  for(const row of rows){
+   row.hidden=!matchBoardSearch({
+    name:row.dataset.boardSearchName,description:row.dataset.boardSearchDescription
+   },state.boardSearch);
+   if(!row.hidden)matched++;
+  }
   const result=root.querySelector('#board-search-result');
   if(result)result.textContent=boardCatalogResultLabel(matched,{query:state.boardSearch,status:state.showTrash?'Trash':state.showArchived?'Archived':'Active'});
   const hint=root.querySelector('#board-search-no-results');
-  if(hint)hint.hidden=matched!==0;
- }else if(event.target.id==='search-board-items')syncBoardSelectionUi();
+  if(hint)hint.hidden=!rows.length||matched!==0;
+  return;
+ }
+ if(!event.target.matches('.search-input'))return;
+ const value=event.target.value.toLocaleLowerCase().trim();
+ for(const row of root.querySelectorAll('[data-searchable]')){
+  row.hidden=!row.dataset.searchable.toLocaleLowerCase().includes(value);
+ }
+ if(event.target.id==='search-board-items')syncBoardSelectionUi();
 });
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)checkpointTradeLinkRecovery();

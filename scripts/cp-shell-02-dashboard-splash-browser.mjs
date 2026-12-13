@@ -21,7 +21,7 @@ const shots=process.env.CP_SHELL_SHOTS||'';
 const app=readFileSync(join(repo,'frontend/app.js'),'utf8');
 const slice=(from,to)=>app.slice(app.indexOf(from),app.indexOf(to,app.indexOf(from)));
 const view=slice('function overviewBoardPreview(','function boardsPage(){');
-const card=slice('function boardCard(board,index){','function empty(');
+const card=slice('function boardCard(board,index,catalog){','function empty(');
 const boardResultsStart=app.indexOf('function dashboardBoardResults(');
 const boardResultsEnd=app.indexOf('\nfunction ',boardResultsStart+1);
 const boardResults=app.slice(boardResultsStart,boardResultsEnd);

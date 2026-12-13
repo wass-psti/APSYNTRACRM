@@ -14,7 +14,7 @@ const previewStart=app.indexOf('function overviewBoardPreview(');
 const start=app.indexOf('function overview(){');
 const end=app.indexOf('function boardsPage(){',start);
 const view=app.slice(previewStart,end);
-const card=app.slice(app.indexOf('function boardCard(board,index){'),app.indexOf('function empty(',app.indexOf('function boardCard(board,index){')));
+const card=app.slice(app.indexOf('function boardCard(board,index,catalog){'),app.indexOf('function empty(',app.indexOf('function boardCard(board,index,catalog){')));
 
 test('overview is isolated from signed sidebar and other board views',()=>{
  assert.ok(start>0&&end>start);
