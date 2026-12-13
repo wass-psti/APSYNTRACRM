@@ -1,4 +1,4 @@
-const REACT_HOST_VERSION = "cp-crm-ui-redesign-01a-20261213";
+const REACT_HOST_VERSION = "cp-crm-ui-redesign-01a-20261213-components01";
 
 const loadGlobalSearchReactBundle = () =>
   import(

@@ -1,3 +1,4 @@
+import { Input } from "../../../react/ui/Input";
 import { ArrowUp, ArrowDown } from "lucide-react";
 import { Button } from "./ui/Button";
 import type { Round, Edit } from "./selection";
@@ -50,7 +51,7 @@ export function Prizes({ data, save }: Editor) {
               });
             }}
           >
-            <input
+            <Input
               aria-label={p.title}
               name="desc"
               disabled={i < count}
@@ -62,7 +63,7 @@ export function Prizes({ data, save }: Editor) {
         </article>
       ))}
       <label>
-        <input
+        <Input
           type="checkbox"
           checked={data.repeat}
           onChange={() =>

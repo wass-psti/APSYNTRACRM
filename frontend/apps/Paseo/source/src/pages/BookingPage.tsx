@@ -1,3 +1,4 @@
+import { NativeSelect } from "../../../../../react/ui/Input";
 import { useEffect, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import * as m from 'motion/react-m';
@@ -177,10 +178,10 @@ export function BookingPage() {
       <div className="booking-panel booking-scheduler">
         <div className="booking-scheduler-heading"><span>01 / BUILD YOUR SCHEDULE</span><span>PHILIPPINE TIME · ASIA/MANILA</span></div>
         <label className="field-label" htmlFor="court-picker">Select court</label>
-        <select className="field" id="court-picker" value={selectedCourt?.id ?? ''} onChange={(event) => changeCourt(event.target.value)}>
+        <NativeSelect className="field" id="court-picker" value={selectedCourt?.id ?? ''} onChange={(event) => changeCourt(event.target.value)}>
           <option value="">Choose a court</option>
           {courts.map((court) => <option value={court.id} key={court.id}>{court.name}</option>)}
-        </select>
+        </NativeSelect>
         <p className="selection-feedback" role="status"><strong>{selectedCourt ? `${selectedCourt.name} selected` : 'No court selected'}</strong></p>
 
         <h2 className="booking-heading">Choose a date</h2>

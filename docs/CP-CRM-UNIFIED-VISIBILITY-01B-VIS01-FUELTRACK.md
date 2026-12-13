@@ -2,7 +2,7 @@
 
 ## Status
 
-**IMPLEMENTED-UNVERIFIED — main-based candidate in PR #1502.** This implementation is based directly on current public main and does not depend on PR #1500. It has not been merged, promoted to the production migrations directory, applied to production or deployed.
+**IMPLEMENTED-UNVERIFIED — PR #1502 reconciled with public main `33217b9ac82c72c57913b38ab32c6351a58f4108`.** The VIS-01 request UI retains the shared React Input component and current React host cache epoch from merged PR #1500. It has not been merged, promoted to the production migrations directory, applied to production or deployed.
 
 ## Confirmed production behavior
 
@@ -52,7 +52,7 @@ This implements the user's requested shared request visibility for existing Fuel
 - `frontend/fueltrack-v3-backend-projections.js`: validates the exact summary allowlist and merges only full rows already returned by the existing owner/Admin read. Rows without an authorized full record remain `summary_only` with empty details.
 - `frontend/app.js`: uses one shared/personal readback helper for dashboard, register, Global Search, post-submit and post-mutation refresh; falls back to the existing signed personal/Admin read if the new RPC is not yet available; blocks actions and receipt attachment for summary-only rows.
 - `frontend/fueltrack-v3-signed-views.js`: provides All Requests and My Requests, uses shared status counts, and keeps User financial analytics personal.
-- `frontend/apps/FuelTrack/ui/components/FuelTrackRequests.tsx`: exposes explicit All Requests/My Requests controls and summary-only details.
+- `frontend/apps/FuelTrack/ui/components/FuelTrackRequests.tsx`: exposes explicit All Requests/My Requests controls and summary-only details while retaining the shared React Input component from the merged UI foundation.
 - `frontend/apps/FuelTrack/ui/components/FuelTrackDashboard.tsx`: uses shared request status counts while labeling User financial metrics as personal.
 - `frontend/fueltrack-v3-signed-preflight.js`: verifies shared-summary scope and wrong-board denial before the signed view is treated as ready.
 - `frontend/data.js`: classifies the new RPC as read-only so it does not invalidate board caches as a mutation.

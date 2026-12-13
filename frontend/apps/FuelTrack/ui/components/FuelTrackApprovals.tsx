@@ -1,3 +1,4 @@
+import { Input } from "../../../../react/ui/Input";
 import { FuelTrackIcon, type FuelTrackIconName } from "./FuelTrackIcon";
 import { Button } from "../../../../react/ui/Button";
 import type { FuelTrackApprovalModel, FuelTrackApprovalRequest } from "../types";
@@ -39,7 +40,7 @@ function ApprovalCard({request:r,index,actionEnabled}:{request:FuelTrackApproval
       <div className="ft3-approval-decision-copy"><span>REVIEW ACTION</span><strong>Record your decision</strong><p>Approve the request or provide a reason to reject it.</p></div>
       <div className="ft3-approval-controls">
         <label className="ft3-approval-reason" htmlFor={reasonId}><span>Rejection reason <b>Required to reject</b></span>
-          <input id={reasonId} maxLength={1000} placeholder="Enter the reason for rejection" autoComplete="off" aria-describedby={reasonId+"-hint"}/>
+          <Input id={reasonId} maxLength={1000} placeholder="Enter the reason for rejection" autoComplete="off" aria-describedby={reasonId+"-hint"}/>
           <small id={reasonId+"-hint"}>Up to 1,000 characters. Required before rejecting.</small>
         </label>
         <div className="ft3-approval-buttons">

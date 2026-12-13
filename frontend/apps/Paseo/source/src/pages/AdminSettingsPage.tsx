@@ -1,3 +1,4 @@
+import { Input, Textarea } from "../../../../../react/ui/Input";
 import { useEffect, useState, type FormEvent } from 'react';
 import { AdminShell } from '../components/admin/AdminShell';
 import { backendAdminFetch, sharedSupabaseAdminEnabled } from '../admin/staging/StagingAdminGate';
@@ -53,15 +54,15 @@ export function AdminSettingsPage() {
       <p className="page-lede">Manage booking lead time, arrival grace period and the venue notice. These values are for staff reference and are not automatically enforced during guest booking.</p>
       <form className="booking-panel fe08-settings-form" onSubmit={submit}>
         <label>Minimum lead time (hours)
-          <input type="number" min="0" max="72" step="1" value={policy.reservationLeadHours}
+          <Input type="number" min="0" max="72" step="1" value={policy.reservationLeadHours}
             onChange={event => setPolicy({ ...policy, reservationLeadHours: Number(event.target.value) })} required />
         </label>
         <label>Arrival grace period (minutes)
-          <input type="number" min="0" max="60" step="1" value={policy.arrivalGraceMinutes}
+          <Input type="number" min="0" max="60" step="1" value={policy.arrivalGraceMinutes}
             onChange={event => setPolicy({ ...policy, arrivalGraceMinutes: Number(event.target.value) })} required />
         </label>
         <label>Venue notice
-          <textarea maxLength={240} rows={3} value={policy.publicNotice}
+          <Textarea maxLength={240} rows={3} value={policy.publicNotice}
             onChange={event => setPolicy({ ...policy, publicNotice: event.target.value })} />
         </label>
         <button className="button button-primary" type="submit" disabled={!loaded || busy ||

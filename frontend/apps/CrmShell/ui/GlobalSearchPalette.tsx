@@ -1,3 +1,4 @@
+import { Input } from "../../../react/ui/Input";
 import { memo, useEffect, useMemo, useRef } from "react";
 import { CornerDownLeft } from "lucide-react";
 import { AppIcon, type AppIconName } from "../../../react/ui/AppIcon";
@@ -175,7 +176,7 @@ export function GlobalSearchPalette({
             size={21}
             className="aps-global-search-glyph"
           />
-          <input
+          <Input
             ref={inputRef}
             type="text"
             className="aps-global-search-input"

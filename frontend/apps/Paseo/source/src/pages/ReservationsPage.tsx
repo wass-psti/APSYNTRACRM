@@ -1,3 +1,4 @@
+import { Input } from "../../../../../react/ui/Input";
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { guestSubmissionConfigured } from '../guest/guestReservation';
@@ -106,7 +107,7 @@ export function ReservationsPage() {
                 <path d="M7 4.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V6A1.5 1.5 0 0 1 7.5 4.5Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
                 <path d="M14 4.8V9h4M9 13h6M9 16.5h6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
               </svg>
-              <input id="guest-receipt-number" type="text" required minLength={8} maxLength={128}
+              <Input id="guest-receipt-number" type="text" required minLength={8} maxLength={128}
                 value={receiptId} autoComplete="off" spellCheck={false}
                 aria-describedby="guest-receipt-help"
                 onChange={(event) => setReceiptId(event.target.value.trim())} />
@@ -120,7 +121,7 @@ export function ReservationsPage() {
                 <circle cx="8.5" cy="14.5" r="4" stroke="currentColor" strokeWidth="1.7" />
                 <path d="m11.5 11.5 7-7 2 2-2 2 1.5 1.5-2 2-1.5-1.5-2 2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-              <input id="guest-receipt-access" type="password" required minLength={16}
+              <Input id="guest-receipt-access" type="password" required minLength={16}
                 value={receiptToken} autoComplete="off"
                 aria-describedby="guest-receipt-help"
                 onChange={(event) => setReceiptToken(event.target.value)} />

@@ -198,14 +198,14 @@ test('only approved surface categories can use the shared top layer',()=>{
 });
 test('select options retain their original native form and work outside clipped board cells',()=>{
  assert.match(select,/import \{showForegroundPopover,supportsForegroundPopover\} from '\.\/foreground-overlay\.js(?:\?v=[^']+)?'/);
- assert.match(select,/stopForeground=showForegroundPopover\(list,trigger,\{/);
- assert.match(select,/kind:'select',maxHeight:360,onDismiss:\(\)=>close\(false\)/);
- assert.match(select,/if\(!stopForeground\)\{\s*stopManager=registerOpenDropdown\(trigger,list,\(\)=>close\(false\)\);\s*if\(!stopManager\)\{close\(false\);return;\}/);
+ assert.match(select,/stopForeground=showForegroundPopover\(panel,trigger,\{/);
+ assert.match(select,/kind:'select',maxHeight:360,onDismiss:reason=>close\(reason==='escape'\)/);
+ assert.match(select,/if\(!stopForeground\)\{\s*stopManager=registerOpenDropdown\(trigger,panel,reason=>close\(reason==='escape'\)\);\s*if\(!stopManager\)\{close\(false\);return;\}/);
  assert.match(select,/stopForeground\?\.\(\);stopForeground=null/);
  assert.match(select,/if\(win\.CSS\?\.supports&&!supportsForegroundPopover\(doc\)\)return/);
  assert.match(select,/select\.dispatchEvent\(new Event\('change',\{bubbles:true\}\)\)/);
  assert.match(select,/anchor\.append\(select,trigger\)/);
- assert.match(select,/anchor\.append\(list\)/);
+ assert.match(select,/anchor\.append\(panel\)/);
  assert.match(css,/\.aps-select-listbox\.aps-foreground-select:popover-open/);
  assert.match(css,/position-anchor:auto!important/);
 });

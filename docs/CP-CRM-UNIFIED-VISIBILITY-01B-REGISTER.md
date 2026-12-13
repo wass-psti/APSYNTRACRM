@@ -7,12 +7,13 @@
 
 ## Baseline reconciliation
 
-- Current public `main` is `ffff8f8044c34d1718fd3b2cf3650ad2d3935361`, identical to the assessment's recorded main revision.
+- Current public `main` is `33217b9ac82c72c57913b38ab32c6351a58f4108`. It includes the merged shared form-controls foundation (#1500), FuelTrans/Inventory shadow-control integration (#1503), and role-access browser verification (#1504).
 - The repository remains public. No mainline merge, production migration, production record mutation, role change or deployment was made for this work.
 - Current production `public.fueltrack_v3_read(uuid,integer)` still applies `(v_admin OR r.requested_by = v_user)` to both rows and aggregate counts. An ordinary FuelTrack User therefore receives their own full records only; Admin receives the full board population. This confirms VIS-01 remains applicable at the database contract level.
 - Open PR reconciliation:
-  - **#1500** (CP-CRM-UI-COMPONENTS-01A) remains an open main-based UI foundation candidate. The current VIS-01 implementation was rebuilt independently from main and does not depend on #1500; it reuses the existing React host and shared components already present in main.
-  - **#1501** is the earlier draft VIS-01 candidate stacked on #1500. It is superseded by the main-based implementation branch and is not merged or deployed.
+  - **#1500** (CP-CRM-UI-COMPONENTS-01A) is merged into public main. VIS-01 preserves its shared React Input component and cache epoch.
+  - **#1503** (FuelTrans/Inventory shadow controls) and **#1504** (role-access browser verification) are also merged into main.
+  - **#1501** is the earlier draft VIS-01 candidate stacked on the former UI foundation branch. It is superseded by PR #1502 and is not merged or deployed.
   - **#1348** (FuelTrack React Requests/Submission) and **#913** (legacy All Requests redesign) remain open but are based on older main revisions and are currently reported non-mergeable. Their overlapping UI work was not cherry-picked.
 - The selected signed browser tab currently displays Workspace Member / `admin_general_manager`, CRM role unverified, and Secure session Connecting. It is not sufficient evidence of a verified FuelTrack Admin, creator or non-creator session.
 
