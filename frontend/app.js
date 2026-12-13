@@ -426,23 +426,11 @@ const fuelTrackSearchSnapshot=createSnapshotReader(async({userId,workspaceId,boa
     state.context?.workspace_id!==workspaceId||boardId!==FUELTRACK_V3_ID||
     await db.allowed(boardId,'view')!==true)throw new ApiError('FuelTrack search scope unavailable.',403);
  const client=new FuelTrackV3DomainClient({api:db,auth,boardId,workspaceId});
- const personalSnapshot=await client.read({limit:200});
+ const visibility=await readFuelTrackBackendSnapshot(client,{limit:200});
  if(!auth.isSignedIn||auth.userId!==userId||state.context?.user_id!==userId||
     state.context?.workspace_id!==workspaceId)
   throw new ApiError('FuelTrack search identity changed during the request.',409);
- let snapshot=personalSnapshot;
- try{
-  const sharedSummary=await client.sharedSummary({limit:200});
-  const merged=mergeFuelTrackSharedSummary(personalSnapshot,sharedSummary);
-  if(!merged)throw new ApiError('FuelTrack shared summary verification failed.',502);
-  snapshot=merged;
- }catch(sharedError){
-  if(!auth.isSignedIn||auth.userId!==userId||state.context?.user_id!==userId||
-     state.context?.workspace_id!==workspaceId)
-   throw new ApiError('FuelTrack search identity changed during the request.',409);
-  snapshot={...personalSnapshot,sharedSummaryStatus:'UNAVAILABLE'};
- }
- return snapshot;
+ return visibility.snapshot;
 },{ttlMs:12000,maxEntries:4});
 const fuelTrackNativeSearchAdapter=createNativeSearchAdapter({
  id:'fueltrack-requests',applicationId:'fueltrack',name:'FuelTrack+',
@@ -2368,6 +2356,21 @@ function updateFuelTrackRequestFilters(patch){
  if(patch.scope!==undefined&&!['all','mine'].includes(patch.scope))return;
  state.fuelTrackRequestFilters={...state.fuelTrackRequestFilters,...patch};
  render();
+}
+async function readFuelTrackBackendSnapshot(client,{limit=200}={}){
+ const personalSnapshot=await client.read({limit});
+ try{
+  const sharedSummary=await client.sharedSummary({limit});
+  const snapshot=mergeFuelTrackSharedSummary(personalSnapshot,sharedSummary);
+  if(!snapshot)throw new ApiError('FuelTrack shared summary did not reconcile with the signed full read.',502);
+  return {snapshot,personalSnapshot,sharedSummaryAvailable:true};
+ }catch(error){
+  return {
+   snapshot:{...personalSnapshot,sharedSummaryStatus:'UNAVAILABLE'},
+   personalSnapshot,
+   sharedSummaryAvailable:false
+  };
+ }
 }
 function canRequestBulk(board){
  return auth.isSignedIn&&state.edit&&canBulkEditBoard(board)&&
@@ -6378,7 +6381,7 @@ async function attachFuelTrackReceipt(requestId,file){
  const snapshot=state.fuelTrackBackend?.snapshot;
  if(!same()||!validUuid(requestId)||state.fuelTrackBackendBusy||
     snapshot?.role!=='Admin'||
-    !snapshot.rows?.some(row=>row.id===requestId&&row.state==='completed'))return;
+    !snapshot.rows?.some(row=>row.id===requestId&&row.state==='completed'&&!row.summary_only))return;
  try{validFuelTrackReceiptFile(file);}
  catch(error){toast(errorMessage(error));return;}
  state.fuelTrackBackendBusy=true;
@@ -6422,7 +6425,7 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
  if(!same()||state.fuelTrackBackendBusy||
   !snapshot||snapshot.role!=='Admin')return;
  const record=snapshot.rows?.find(r=>r.id===requestId);
- if(!record||!Number.isSafeInteger(Number(record.revision))||Number(record.revision)<1)return;
+ if(!record||record.summary_only||!Number.isSafeInteger(Number(record.revision))||Number(record.revision)<1)return;
  if(operation==='decide'&&record.state!=='submitted')return;
  if(operation==='mark'&&record.state!=='approved')return;
  if(operation==='complete'&&record.state!=='refueling_done')return;
@@ -6451,13 +6454,14 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
    await client.complete({...params,actualAmount:amount,fuelLiters:liters,receiptNumber});
   }
   if(!same())return;
-  const next=await client.read({limit:200});
+  const visibility=await readFuelTrackBackendSnapshot(client,{limit:200});
   if(!same())return;
   if(operation==='decide')
-   verifyFuelTrackDecision(decisionResult,next,{requestId,
+   verifyFuelTrackDecision(decisionResult,visibility.personalSnapshot,{requestId,
     expectedRevision:params.expectedRevision,decision});
-  state.fuelTrackBackend={snapshot:next,analytics:null};
-  state.fuelTrackBackendError='';
+  state.fuelTrackBackend={snapshot:visibility.snapshot,analytics:null};
+  state.fuelTrackBackendError=visibility.sharedSummaryAvailable?'':
+   'Shared request summary is unavailable. Showing the existing signed request view.';
   if(operation==='mark'&&state.fuelTrackRefuelingDialog?.id===requestId)
    state.fuelTrackRefuelingDialog={id:requestId,stage:'details'};
   if(operation==='complete'&&state.fuelTrackRefuelingDialog?.id===requestId)
@@ -6470,9 +6474,11 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
    let refreshFailure='';
    if(operation==='decide'){
     try{
-     const refreshed=await client.read({limit:200});
+     const refreshed=await readFuelTrackBackendSnapshot(client,{limit:200});
      if(!same())return;
-     state.fuelTrackBackend={snapshot:refreshed,analytics:null};
+     state.fuelTrackBackend={snapshot:refreshed.snapshot,analytics:null};
+     state.fuelTrackBackendError=refreshed.sharedSummaryAvailable?'':
+      'Shared request summary is unavailable. Showing the existing signed request view.';
     }catch(refreshError){
      refreshFailure=' Approval queue refresh failed: '+errorMessage(refreshError);
     }
@@ -6509,23 +6515,18 @@ async function loadFuelTrackBackend(seq=routeSerial){
    throw new ApiError('FuelTrack native application workspace is unavailable.',403);
   if(!same())return;
   const client=new FuelTrackV3DomainClient({api:db,auth,boardId:FUELTRACK_V3_ID,workspaceId:ws});
-  const personalSnapshot=await client.read({limit:200});
-  if(!same())return;
-  let snapshot=personalSnapshot;
-  let sharedSummaryError='';
+  let snapshot;
+  let sharedSummaryAvailable=true;
   if(['dashboard','requests'].includes(state.fuelTrackSection)){
-   try{
-    const sharedSummary=await client.sharedSummary({limit:200});
-    if(!same())return;
-    snapshot=mergeFuelTrackSharedSummary(personalSnapshot,sharedSummary);
-    if(!snapshot)throw new ApiError('FuelTrack shared request summary could not be verified.',502);
-   }catch(sharedError){
-    if(!same())return;
-    snapshot={...personalSnapshot,sharedSummaryStatus:'UNAVAILABLE'};
-    sharedSummaryError=errorMessage(sharedError);
-    if(state.fuelTrackSection==='requests'&&personalSnapshot.role==='User')
-     state.fuelTrackRequestFilters={...FUELTRACK_REQUEST_FILTER_DEFAULTS,scope:'mine'};
-   }
+   const visibility=await readFuelTrackBackendSnapshot(client,{limit:200});
+   if(!same())return;
+   snapshot=visibility.snapshot;
+   sharedSummaryAvailable=visibility.sharedSummaryAvailable;
+   if(!sharedSummaryAvailable&&state.fuelTrackSection==='requests'&&snapshot.role==='User')
+    state.fuelTrackRequestFilters={...FUELTRACK_REQUEST_FILTER_DEFAULTS,scope:'mine'};
+  }else{
+   snapshot=await client.read({limit:200});
+   if(!same())return;
   }
   let analytics=null;
   if(state.fuelTrackSection==='analytics'){
@@ -6533,8 +6534,8 @@ async function loadFuelTrackBackend(seq=routeSerial){
    if(!same())return;
   }
   state.fuelTrackBackend={snapshot,analytics};
-  state.fuelTrackBackendError=sharedSummaryError?
-   'Shared request summary unavailable: '+sharedSummaryError:'';
+  state.fuelTrackBackendError=sharedSummaryAvailable?'':
+   'Shared request summary is unavailable. Showing the existing signed request view.';
   const pending=pendingNativeSearchSelection?.applicationId==='fueltrack'&&
    pendingNativeSearchSelection.userId===userId&&
    pendingNativeSearchSelection.workspaceId===ws&&
@@ -17549,25 +17550,15 @@ root.addEventListener('submit',event=>{
   const client=new FuelTrackV3DomainClient({api:db,auth,boardId:FUELTRACK_V3_ID,workspaceId});
   Promise.resolve(client.submit({clientKey:key,...payload})).then(async result=>{
    if(!same())return;
-   const personalSnapshot=await client.read({limit:200});
+   const visibility=await readFuelTrackBackendSnapshot(client,{limit:200});
    if(!same())return;
-   verifyFuelTrackSubmission(result,personalSnapshot);
-   let snapshot=personalSnapshot;
-   try{
-    const sharedSummary=await client.sharedSummary({limit:200});
-    if(!same())return;
-    const merged=mergeFuelTrackSharedSummary(personalSnapshot,sharedSummary);
-    if(!merged)throw new ApiError('FuelTrack shared request summary could not be verified.',502);
-    snapshot=merged;
-    state.fuelTrackBackendError='';
-   }catch(sharedError){
-    if(!same())return;
-    snapshot={...personalSnapshot,sharedSummaryStatus:'UNAVAILABLE'};
-    state.fuelTrackBackendError='Shared request summary unavailable: '+errorMessage(sharedError);
-    if(personalSnapshot.role==='User')
-     state.fuelTrackRequestFilters={...FUELTRACK_REQUEST_FILTER_DEFAULTS,scope:'mine'};
-   }
+   verifyFuelTrackSubmission(result,visibility.personalSnapshot);
+   const snapshot=visibility.snapshot;
    state.fuelTrackBackend={snapshot,analytics:null};
+   state.fuelTrackBackendError=visibility.sharedSummaryAvailable?'':
+    'Shared request summary is unavailable. Showing the existing signed request view.';
+   if(!visibility.sharedSummaryAvailable&&snapshot.role==='User')
+    state.fuelTrackRequestFilters={...FUELTRACK_REQUEST_FILTER_DEFAULTS,scope:'mine'};
    clearFuelTrackSubmissionKey({fingerprint,userId,workspaceId,boardId:FUELTRACK_V3_ID,key});
    state.fuelTrackPendingSubmission=null;
    form.reset();
