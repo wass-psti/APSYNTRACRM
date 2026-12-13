@@ -2,7 +2,7 @@
 
 ## Status
 
-**M5 APPROVED — M6 IN PROGRESS.** PR #1502 contains the owner-approved audience and exact shared field allowlist. The candidate SQL is promoted in this branch as `supabase/migrations/20261213094658_cp_crm_unified_visibility_vis01_fueltrack_shared_summary.sql`. It is not yet applied to production or deployed. The existing full read, mutation RPCs, receipt permissions and role mapping remain unchanged.
+**M5 APPROVED — M6 IN PROGRESS.** PR #1502 contains the owner-approved audience and exact shared field allowlist. The candidate SQL is promoted in this branch as `supabase/migrations/20261213101123_cp_crm_unified_visibility_vis01_fueltrack_shared_summary.sql`. It was applied exactly once to production as migration version 20261213101123; Worker deployment and hosted acceptance are tracked separately. The existing full read, mutation RPCs, receipt permissions and role mapping remain unchanged.
 
 **Owner approval (2026-12-13):** Existing authenticated FuelTrack+ Admin and User accounts that already pass the current workspace, module, canonical-board and board-view checks. The approved summary fields are Request ID, Request type (Vehicle or Container), Status, Revision, Requestor display name (never email), Created/Updated timestamps and Is mine. Non-owner summaries exclude financial amounts, detailed vehicle/container data, receipts/attachments, requester UUIDs, email addresses and audit/decision details.
 
