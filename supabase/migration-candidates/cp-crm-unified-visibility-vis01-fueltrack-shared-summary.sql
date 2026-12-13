@@ -44,105 +44,95 @@ begin
       using errcode = '42501';
   end if;
 
-  select count(*)
-    into v_total
+  -- Build the shared and personal projections from one materialized scoped read.
+  -- This avoids repeatedly scanning the same board for each aggregate and row page.
+  -- Never fall back to profiles.email when a display name is unavailable.
+  with scoped as materialized (
+    select
+      r.id,
+      r.kind,
+      r.state,
+      r.revision,
+      case
+        when nullif(btrim(p.display_name), '') is not null
+         and position('@' in btrim(p.display_name)) = 0
+          then btrim(p.display_name)
+        else 'Member'
+      end as requestor_name,
+      r.created_at,
+      coalesce(r.updated_at, r.created_at) as updated_at,
+      (r.requested_by = v_user) as is_mine
     from public.fueltrack_v3_requests r
-   where r.workspace_id = v_workspace
-     and r.board_id = p_board_id;
-
-  select count(*)
-    into v_my_total
-    from public.fueltrack_v3_requests r
-   where r.workspace_id = v_workspace
-     and r.board_id = p_board_id
-     and r.requested_by = v_user;
-
-  -- Only the proposed VIS-01 summary fields are returned. Production activation
-  -- remains gated on approval of this exact audience and field allowlist. In particular,
-  -- never fall back to profiles.email when a display name is unavailable.
-  select coalesce(
-    jsonb_agg(to_jsonb(page_row) order by page_row.created_at desc, page_row.id desc),
-    '[]'::jsonb
-  )
-    into v_rows
+    left join public.profiles p on p.id = r.requested_by
+    where r.workspace_id = v_workspace
+      and r.board_id = p_board_id
+  ),
+  counts as (
+    select
+      count(*)::bigint as total,
+      count(*) filter (where is_mine)::bigint as my_total,
+      count(*) filter (where state = 'submitted')::bigint as submitted,
+      count(*) filter (where state = 'approved')::bigint as approved,
+      count(*) filter (where state = 'rejected')::bigint as rejected,
+      count(*) filter (where state = 'refueling_done')::bigint as refueling_done,
+      count(*) filter (where state = 'completed')::bigint as completed,
+      count(*) filter (where is_mine and state = 'submitted')::bigint as my_submitted,
+      count(*) filter (where is_mine and state = 'approved')::bigint as my_approved,
+      count(*) filter (where is_mine and state = 'rejected')::bigint as my_rejected,
+      count(*) filter (where is_mine and state = 'refueling_done')::bigint as my_refueling_done,
+      count(*) filter (where is_mine and state = 'completed')::bigint as my_completed
+    from scoped
+  ),
+  shared_page as (
+    select coalesce(
+      jsonb_agg(to_jsonb(page_row) order by page_row.created_at desc, page_row.id desc),
+      '[]'::jsonb
+    ) as rows
     from (
-      select
-        r.id,
-        r.kind,
-        r.state,
-        r.revision,
-        case
-          when nullif(btrim(p.display_name), '') is not null
-           and position('@' in btrim(p.display_name)) = 0
-            then btrim(p.display_name)
-          else 'Member'
-        end as requestor_name,
-        r.created_at,
-        coalesce(r.updated_at, r.created_at) as updated_at,
-        (r.requested_by = v_user) as is_mine
-      from public.fueltrack_v3_requests r
-      left join public.profiles p on p.id = r.requested_by
-      where r.workspace_id = v_workspace
-        and r.board_id = p_board_id
-      order by r.created_at desc, r.id desc
+      select id, kind, state, revision, requestor_name, created_at, updated_at, is_mine
+      from scoped
+      order by created_at desc, id desc
       limit v_limit
-    ) as page_row;
-
-  select coalesce(
-    jsonb_agg(to_jsonb(page_row) order by page_row.created_at desc, page_row.id desc),
-    '[]'::jsonb
-  )
-    into v_my_rows
+    ) as page_row
+  ),
+  personal_page as (
+    select coalesce(
+      jsonb_agg(to_jsonb(page_row) order by page_row.created_at desc, page_row.id desc),
+      '[]'::jsonb
+    ) as rows
     from (
-      select
-        r.id,
-        r.kind,
-        r.state,
-        r.revision,
-        case
-          when nullif(btrim(p.display_name), '') is not null
-           and position('@' in btrim(p.display_name)) = 0
-            then btrim(p.display_name)
-          else 'Member'
-        end as requestor_name,
-        r.created_at,
-        coalesce(r.updated_at, r.created_at) as updated_at,
-        true as is_mine
-      from public.fueltrack_v3_requests r
-      left join public.profiles p on p.id = r.requested_by
-      where r.workspace_id = v_workspace
-        and r.board_id = p_board_id
-        and r.requested_by = v_user
-      order by r.created_at desc, r.id desc
+      select id, kind, state, revision, requestor_name, created_at, updated_at, true as is_mine
+      from scoped
+      where is_mine
+      order by created_at desc, id desc
       limit v_limit
-    ) as page_row;
-
-  select jsonb_build_object(
-    'total', count(*),
-    'submitted', count(*) filter (where r.state = 'submitted'),
-    'approved', count(*) filter (where r.state = 'approved'),
-    'rejected', count(*) filter (where r.state = 'rejected'),
-    'refuelingDone', count(*) filter (where r.state = 'refueling_done'),
-    'completed', count(*) filter (where r.state = 'completed')
+    ) as page_row
   )
-    into v_summary
-    from public.fueltrack_v3_requests r
-   where r.workspace_id = v_workspace
-     and r.board_id = p_board_id;
-
-  select jsonb_build_object(
-    'total', count(*),
-    'submitted', count(*) filter (where r.state = 'submitted'),
-    'approved', count(*) filter (where r.state = 'approved'),
-    'rejected', count(*) filter (where r.state = 'rejected'),
-    'refuelingDone', count(*) filter (where r.state = 'refueling_done'),
-    'completed', count(*) filter (where r.state = 'completed')
-  )
-    into v_my_summary
-    from public.fueltrack_v3_requests r
-   where r.workspace_id = v_workspace
-     and r.board_id = p_board_id
-     and r.requested_by = v_user;
+  select
+    counts.total,
+    counts.my_total,
+    shared_page.rows,
+    personal_page.rows,
+    jsonb_build_object(
+      'total', counts.total,
+      'submitted', counts.submitted,
+      'approved', counts.approved,
+      'rejected', counts.rejected,
+      'refuelingDone', counts.refueling_done,
+      'completed', counts.completed
+    ),
+    jsonb_build_object(
+      'total', counts.my_total,
+      'submitted', counts.my_submitted,
+      'approved', counts.my_approved,
+      'rejected', counts.my_rejected,
+      'refuelingDone', counts.my_refueling_done,
+      'completed', counts.my_completed
+    )
+  into v_total, v_my_total, v_rows, v_my_rows, v_summary, v_my_summary
+  from counts
+  cross join shared_page
+  cross join personal_page;
 
   return jsonb_build_object(
     'status', 'VERIFIED_SHARED_SUMMARY_READ',
