@@ -77,7 +77,7 @@ begin
           else 'Member'
         end as requestor_name,
         r.created_at,
-        r.updated_at,
+        coalesce(r.updated_at, r.created_at) as updated_at,
         (r.requested_by = v_user) as is_mine
       from public.fueltrack_v3_requests r
       left join public.profiles p on p.id = r.requested_by
@@ -105,7 +105,7 @@ begin
           else 'Member'
         end as requestor_name,
         r.created_at,
-        r.updated_at,
+        coalesce(r.updated_at, r.created_at) as updated_at,
         true as is_mine
       from public.fueltrack_v3_requests r
       left join public.profiles p on p.id = r.requested_by
