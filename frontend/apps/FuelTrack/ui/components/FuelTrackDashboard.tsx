@@ -361,7 +361,7 @@ function SignedStatusPanel({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) 
 
 function SignedDashboard({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
   const summary = snapshot.summary;
-  const financialSummary = snapshot.role === "Admin" ? summary : snapshot.personalSummary || {};
+  const financialSummary = snapshot.role === "Admin" ? summary : snapshot.personalSummary || summary;
   const spendLabel = snapshot.role === "Admin" ? "Total spent" : "My completed spend";
   const spendNote = snapshot.role === "Admin"
     ? "Completed workspace fuel transactions"
