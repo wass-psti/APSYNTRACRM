@@ -212,11 +212,18 @@ begin
     raise exception 'Unexpected partial state in the small disposable fixture';
   end if;
 
+  -- The shared page is latest-first across the board, while My Requests
+  -- is an independent latest-first page for the signed creator.
+  perform set_config('request.jwt.claim.sub', v_creator::text, false);
   v_limited := public.fueltrack_v3_shared_summary_read(v_board, 1);
   if jsonb_array_length(v_limited->'rows') <> 1
      or (v_limited->>'hasMore')::boolean is not true
-     or v_limited->'rows'->0->>'id' <> v_peer_request::text then
-    raise exception 'Stable latest-first summary limit or hasMore flag failed';
+     or v_limited->'rows'->0->>'id' <> v_peer_request::text
+     or jsonb_array_length(v_limited->'myRows') <> 1
+     or v_limited->'myRows'->0->>'id' <> v_creator_full->'rows'->0->>'id'
+     or v_limited->'myRows'->0->>'id' = v_limited->'rows'->0->>'id'
+     or (v_limited->>'hasMoreMine')::boolean is not false then
+    raise exception 'Independent shared and personal page limits or partial flags failed';
   end if;
 
   begin
