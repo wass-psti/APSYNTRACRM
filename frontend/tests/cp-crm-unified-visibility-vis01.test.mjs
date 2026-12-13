@@ -164,14 +164,17 @@ test('shared summary validates the exact field allowlist and signed board scope'
   invalidPartialFlag.hasMore = true;
   assert.equal(verifyFuelTrackSharedSummary(invalidPartialFlag, BOARD_ID, WORKSPACE_ID), null);
 
-  const outsideMyRows = structuredClone(value);
-  outsideMyRows.myRows = [sharedRow({
+  const independentMyPage = structuredClone(value);
+  independentMyPage.limit = 2;
+  independentMyPage.summary = summary(3, 2, 1);
+  independentMyPage.hasMore = true;
+  independentMyPage.myRows = [sharedRow({
     id: OTHER_ADMIN_ROW_ID,
-    requestor_name: 'Other Member',
-    created_at: OWNER_CREATED,
+    requestor_name: 'Older Owner Member',
+    created_at: '2026-12-11T08:00:00.000Z',
     is_mine: true,
   })];
-  assert.equal(verifyFuelTrackSharedSummary(outsideMyRows, BOARD_ID, WORKSPACE_ID), null);
+  assert.equal(verifyFuelTrackSharedSummary(independentMyPage, BOARD_ID, WORKSPACE_ID), independentMyPage);
 
   const inconsistentCounts = structuredClone(value);
   inconsistentCounts.summary.completed = 1;
