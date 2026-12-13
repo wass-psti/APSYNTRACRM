@@ -327,11 +327,18 @@ test('shared detail rendering never exposes a non-owner plate, purpose, or recei
     expandedId: PEER_ROW_ID,
   });
 
-  assert.match(html, /Shared request summary/);
-  assert.match(html, /Detailed request fields and receipts remain subject to existing permissions/);
-  assert.doesNotMatch(html, /PRIVATE-PLATE-OWNER/);
-  assert.doesNotMatch(html, /Private fuel purpose/);
-  assert.doesNotMatch(html, /receipt_number/i);
+  const peerRowStart = html.indexOf(`data-id="${PEER_ROW_ID}"`);
+  assert.notEqual(peerRowStart, -1);
+  const peerDetailStart = html.indexOf('<tr class="ft3-request-detail-row">', peerRowStart);
+  assert.notEqual(peerDetailStart, -1);
+  const peerDetailEnd = html.indexOf('</tr>', peerDetailStart);
+  const peerDetailHtml = html.slice(peerDetailStart, peerDetailEnd);
+
+  assert.match(peerDetailHtml, /Shared request summary/);
+  assert.match(peerDetailHtml, /Detailed request fields and receipts remain subject to existing permissions/);
+  assert.doesNotMatch(peerDetailHtml, /PRIVATE-PLATE-OWNER|Private fuel purpose|receipt_number/i);
+  assert.match(html, /PRIVATE-PLATE-OWNER/);
+  assert.match(html, /Private fuel purpose/);
   assert.match(html, /FT-BBBBBBBBBBBB/);
 });
 
