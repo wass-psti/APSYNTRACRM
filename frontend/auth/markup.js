@@ -30,7 +30,7 @@ export function renderAuthMarkup({message='',notice='',year=new Date().getFullYe
         <button type="button" class="eye-btn" data-action="toggle-password" aria-controls="password" aria-label="Show password" aria-pressed="false">Show</button>
        </div>
       </div>
-      <button class="primary wide auth-submit" type="submit" id="login-submit">
+      <button data-aps-dark-skip class="primary wide auth-submit" type="submit" id="login-submit">
        <span>Sign in to workspace</span>
        ${authIcon('arrow-right')}
       </button>
@@ -48,18 +48,18 @@ export function renderAuthMarkup({message='',notice='',year=new Date().getFullYe
       <div class="request-access-honeypot" aria-hidden="true"><label for="request-website">Leave blank</label><input id="request-website" name="_honey" type="text" tabindex="-1" autocomplete="off"/></div>
       <input type="hidden" name="_subject" value="APSYNTRA CRM account access request"/>
       <input type="hidden" name="_next" value="${escapeHtml(requestReceivedUrl)}"/>
-      <button type="submit" class="primary wide auth-submit" ${accessAction?'':'disabled '}aria-describedby="auth-registration-status">${accessAction?'Submit access request':'Request access — awaiting setup'}</button>
+      <button type="submit" data-aps-dark-skip class="primary wide auth-submit" ${accessAction?'':'disabled '}aria-describedby="auth-registration-status">${accessAction?'Submit access request':'Request access — awaiting setup'}</button>
      </form>`;
  const forgotForm=`<form id="forgot-form" aria-describedby="auth-login-description recovery-guidance">
       <p class="auth-form-explanation" id="recovery-guidance">If your email matches an eligible account, you’ll receive a recovery link.</p>
       <div class="field"><label for="recovery-email">Work email</label><input id="recovery-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" placeholder="you@company.com" required autofocus/></div>
-      <button type="submit" class="primary wide auth-submit">Send recovery instructions</button>
+      <button type="submit" data-aps-dark-skip class="primary wide auth-submit">Send recovery instructions</button>
      </form>`;
  const resetForm=`<form id="reset-form" aria-describedby="reset-guidance">
       <p id="reset-guidance" class="auth-form-explanation">Choose a new password with at least ${PASSWORD_MIN_LENGTH} characters, one letter, and one number. A verified recovery link is required.</p>
       <div class="field"><label for="reset-password">New password</label><div class="password-wrap"><input id="reset-password" name="password" type="password" autocomplete="new-password" minlength="${PASSWORD_MIN_LENGTH}" maxlength="${PASSWORD_MAX_LENGTH}" required placeholder="New password" ${resetReady?'':'disabled'}/><button type="button" class="eye-btn" data-action="toggle-password" data-password-target="reset-password" aria-controls="reset-password" aria-label="Show password" aria-pressed="false" ${resetReady?'':'disabled'}>Show</button></div></div>
       <div class="field"><label for="reset-confirm">Confirm new password</label><div class="password-wrap"><input id="reset-confirm" name="confirmation" type="password" autocomplete="new-password" minlength="${PASSWORD_MIN_LENGTH}" maxlength="${PASSWORD_MAX_LENGTH}" required placeholder="Repeat new password" ${resetReady?'':'disabled'}/><button type="button" class="eye-btn" data-action="toggle-password" data-password-target="reset-confirm" aria-controls="reset-confirm" aria-label="Show password" aria-pressed="false" ${resetReady?'':'disabled'}>Show</button></div></div>
-      <button type="submit" class="primary wide auth-submit" ${resetReady?'':'disabled'}>Update password</button>
+      <button type="submit" data-aps-dark-skip class="primary wide auth-submit" ${resetReady?'':'disabled'}>Update password</button>
       ${resetReady?'':'<p class="auth-form-explanation" role="alert">Your recovery link is unavailable or expired. <a href="#/forgot-password">Request a new link</a>.</p>'}
      </form>`;
  const view=['login','register','forgot','reset'].includes(mode)?mode:'login';
@@ -119,7 +119,7 @@ export function renderAuthMarkup({message='',notice='',year=new Date().getFullYe
    <section class="auth-pitch" aria-labelledby="auth-pitch-title">
     <h2 id="auth-pitch-title">From kickoff<br/>to <span>handover.</span></h2>
     <p>Follow your team’s assignments, deadlines and approvals in one workspace.</p>
-    <div class="auth-plan" aria-hidden="true">
+    <div data-aps-dark-skip class="auth-plan" aria-hidden="true">
      <div class="auth-plan-header">${authIcon('calendar')} Project timeline</div>
      <div class="auth-plan-grid">
       <span>Activity</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span>
