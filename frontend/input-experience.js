@@ -27,7 +27,7 @@ const SEARCH_LABELS=Object.freeze({
  'teams-content-search':'team content','apsm-home-search':'applications',
  'tl-manual-search-input':'manual topics','board-activity-search':'board activity',
  'board-hide-search':'columns','structure-column-search':'columns',
- 'tt-employees-search':'employees','tt-log-search':'attendance logs'
+ 'tt-employees-search':'employees'
 });
 function humanizeFieldName(value){
  return String(value||'').replace(/([a-z0-9])([A-Z])/g,'$1 $2')
@@ -91,7 +91,7 @@ export function isFormField(control){
 export function describeFieldValidity(control){
  const v=control?.validity;
  if(!v||v.valid)return '';
- if(v.valueMissing)return 'This field is required.';
+ if(v.valueMissing&&!v.badInput)return 'This field is required.';
  if(v.typeMismatch){
   if(control.type==='email')return 'Enter a valid email address.';
   if(control.type==='url')return 'Enter a valid web address.';
@@ -111,10 +111,12 @@ export function describeFieldValidity(control){
  }
  if(v.rangeUnderflow){
   const lower=String(control.min||'').slice(0,80);
+  if(lower&&control.type==='number')return 'Enter '+lower+' or more.';
   return lower?'Enter a value on or after '+lower+'.':'The value is below the allowed minimum.';
  }
  if(v.rangeOverflow){
   const upper=String(control.max||'').slice(0,80);
+  if(upper&&control.type==='number')return 'Enter '+upper+' or less.';
   return upper?'Enter a value on or before '+upper+'.':'The value exceeds the allowed maximum.';
  }
  if(v.stepMismatch)return 'Use an allowed increment.';
@@ -151,8 +153,7 @@ export function startInputExperience(root=globalThis.document?.body){
      !isFormField(control))return;
   const controllerAbort=new AbortController();
   const feedback=doc.createElement('span');
-  const message=doc.createElement('span');
-  const icon=createLucideActionIcon('circle-alert',doc);
+  let message;
   const id='aps-field-validation-'+(++feedbackId);
   feedback.id=id;
   feedback.className='aps-field-feedback';
@@ -162,47 +163,59 @@ export function startInputExperience(root=globalThis.document?.body){
   feedback.setAttribute('role','status');
   feedback.setAttribute('aria-live','polite');
   feedback.setAttribute('aria-atomic','true');
-  if(icon)feedback.append(icon);
-  message.className='aps-field-message';
-  feedback.append(message);
+  // Keep a live region mounted, but allocate its contents only on the first error.
+  function mountMessage(){
+   const icon=createLucideActionIcon('circle-alert',doc);
+   if(icon)feedback.append(icon);
+   message=doc.createElement('span');
+   message.className='aps-field-message';
+   feedback.append(message);
+  }
   control.insertAdjacentElement('afterend',feedback);
-  const originalInvalid=control.getAttribute('aria-invalid');
+  let originalInvalid;
   let interacted=false,shown=false,disposed=false,ownInvalid=false;
   control.classList.add('aps-field-control');
   function removeOwnDescription(){
-   const updated=removeDescriptionId(control.getAttribute('aria-describedby'),id);
+   const current=control.getAttribute('aria-describedby');
+   if(!current?.split(/\s+/).includes(id))return;
+   const updated=removeDescriptionId(current,id);
    if(updated)control.setAttribute('aria-describedby',updated);
    else control.removeAttribute('aria-describedby');
   }
   function restoreInvalid(){
    if(!ownInvalid)return;
+   ownInvalid=false;
+   if(control.getAttribute('aria-invalid')!=='true')return;
    if(originalInvalid===null)control.removeAttribute('aria-invalid');
    else control.setAttribute('aria-invalid',originalInvalid);
-   ownInvalid=false;
+  }
+  function clearFeedback(){
+   if(!shown)return;
+   shown=false;
+   feedback.hidden=true;
+   message.textContent='';
+   removeOwnDescription();
+   restoreInvalid();
   }
   function refresh(){
    if(disposed||!control.isConnected)return;
-   if(control.disabled||control.readOnly){
-    feedback.hidden=true;message.textContent='';shown=false;
-    removeOwnDescription();restoreInvalid();
-    control.classList.remove('aps-field-invalid','aps-field-valid');
-    return;
-   }
-   const needsCheck=interacted||ownInvalid;
+   const needsCheck=interacted&&!control.disabled&&!control.readOnly&&control.willValidate!==false;
    const error=needsCheck?describeFieldValidity(control):'';
    const invalid=!!error;
    control.classList.toggle('aps-field-invalid',invalid);
-   control.classList.toggle('aps-field-valid',
-    needsCheck&&!invalid&&String(control.value||'').length>0);
-   if(!invalid){
-    feedback.hidden=true;message.textContent='';shown=false;
-    removeOwnDescription();restoreInvalid();return;
+   control.classList.toggle('aps-field-valid',needsCheck&&!invalid&&!!control.value);
+   if(!invalid){clearFeedback();return;}
+   if(!message)mountMessage();
+   if(control.getAttribute('aria-invalid')!=='true'){
+    originalInvalid=control.getAttribute('aria-invalid');
+    control.setAttribute('aria-invalid','true');
+    ownInvalid=true;
    }
-   control.setAttribute('aria-invalid','true');ownInvalid=true;
-   control.setAttribute('aria-describedby',
-    appendDescriptionId(control.getAttribute('aria-describedby'),id));
+   const description=appendDescriptionId(control.getAttribute('aria-describedby'),id);
+   if(control.getAttribute('aria-describedby')!==description)
+    control.setAttribute('aria-describedby',description);
    if(message.textContent!==error)message.textContent=error;
-   feedback.hidden=false;
+   if(!shown)feedback.hidden=false;
    if(!shown){shown=true;showErrorAnimation(feedback,doc);}
   }
   function onInput(){if(interacted)refresh();}
@@ -213,16 +226,15 @@ export function startInputExperience(root=globalThis.document?.body){
    interacted=true;refresh();
   }
   function reset(){
-   interacted=false;shown=false;
-   removeOwnDescription();restoreInvalid();
+   interacted=false;
    refresh();
   }
   function destroy(){
    if(disposed)return;
    disposed=true;controllerAbort.abort();
+   clearFeedback();
    feedback.remove();
    control.classList.remove('aps-field-control','aps-field-invalid','aps-field-valid');
-   removeOwnDescription();restoreInvalid();
    controllers.delete(control);
   }
   control.addEventListener('input',onInput,{signal:controllerAbort.signal});
@@ -238,19 +250,66 @@ export function startInputExperience(root=globalThis.document?.body){
   if(node.matches?.(PLACEHOLDER_FIELD_SELECTOR))enhancePlaceholder(node);
   node.querySelectorAll?.(PLACEHOLDER_FIELD_SELECTOR).forEach(enhancePlaceholder);
  }
+ // Choice and upload controls keep their native labels, layout and validation.
+ // Track only errors we own. Radio changes fire on the newly checked member.
+ const nativeErrors=new Set();
+ function clearNative(control){
+  if(nativeErrors.delete(control)&&control.getAttribute('aria-invalid')==='true')
+   control.removeAttribute('aria-invalid');
+ }
+ function nativeInvalid({target}){
+  const choice=target.tagName==='INPUT'&&['file','checkbox','radio'].includes(target.type);
+  const multiple=target.tagName==='SELECT'&&target.multiple;
+  if((!choice&&!multiple)||
+     target.hasAttribute('aria-invalid')||target.closest('[data-aps-input-native]'))return;
+  nativeErrors.add(target);
+  target.setAttribute('aria-invalid','true');
+ }
+ function nativeChange({target}){
+  if(!nativeErrors.size)return;
+  if(target.type==='radio'){
+   for(const field of nativeErrors)
+    if(field.type==='radio'&&field.name===target.name&&field.form===target.form&&field.validity.valid)
+     clearNative(field);
+  }else if(nativeErrors.has(target)&&target.validity.valid)clearNative(target);
+ }
+ const nativeEvents=new AbortController();
+ const options={capture:true,signal:nativeEvents.signal};
+ root.addEventListener('invalid',nativeInvalid,options);
+ root.addEventListener('change',nativeChange,options);
  const observer=new MutationObserver(records=>{
   if(!running)return;
-  for(const record of records)
-   if(record.type==='childList')record.addedNodes.forEach(scan);
-  for(const controller of controllers.values())
-   if(!controller.control.isConnected)controller.destroy();
+  for(const record of records){
+   if(record.type==='attributes'){
+    const field=record.target;
+    if(nativeErrors.has(field)&&(!field.willValidate||field.validity.valid))clearNative(field);
+    if(!['INPUT','TEXTAREA'].includes(field.tagName))continue;
+    const controller=controllers.get(field);
+    if(controller)controller.refresh();
+    else scan(field);
+    continue;
+   }
+   record.addedNodes.forEach(scan);
+   // Inspect only removed subtrees. Moving a field inside the root keeps its state.
+   for(const node of record.removedNodes||[]){
+    if(node.nodeType!==1||root.contains(node))continue;
+    function release(field){
+     controllers.get(field)?.destroy();
+     clearNative(field);
+    }
+    release(node);
+    node.querySelectorAll('input,textarea,select').forEach(release);
+   }
+  }
  });
- observer.observe(root,{childList:true,subtree:true});
+ observer.observe(root,{childList:true,subtree:true,
+  attributeFilter:['disabled','readonly','required','min','max','minlength','maxlength','pattern','step']});
  const reset=event=>{
   const form=event.target;
   if(form?.tagName!=='FORM')return;
   queueMicrotask(()=>{
    if(event.defaultPrevented)return;
+   for(const control of nativeErrors)if(control.form===form)clearNative(control);
    for(const controller of controllers.values())
     if(controller.control.form===form||form.contains?.(controller.control))controller.reset();
   });
@@ -261,6 +320,8 @@ export function startInputExperience(root=globalThis.document?.body){
   if(!running)return;
   running=false;observer.disconnect();doc.removeEventListener('reset',reset,true);
   for(const controller of controllers.values())controller.destroy();
+  nativeEvents.abort();
+  for(const field of nativeErrors)clearNative(field);
   controllers.clear();
  };
 }
