@@ -40,7 +40,10 @@ test("catalog and board route remain on their existing renderers and shell scope
     app,
     /classList\.toggle\('aps-board-shell',state\.view==='board'\)/,
   );
-  assert.match(app, /all\.map\(\(board,index\)=>boardCard\(board,index,\{hidden:!matches\.has\(board\)\}\)\)/);
+  assert.match(
+    app,
+    /all\.map\(\(board,index\)=>boardCard\(board,index,\{hidden:!matches\.has\(board\)\}\)\)/,
+  );
   assert.match(app, /function boardCard\(board,index,catalog\)/);
   assert.match(app, /function boardsPage\(\)/);
   assert.match(app, /function boardPage\(\)/);
