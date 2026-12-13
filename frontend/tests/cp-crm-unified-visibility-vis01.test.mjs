@@ -163,6 +163,19 @@ test('shared summary validates the exact field allowlist and signed board scope'
   const invalidPartialFlag = structuredClone(value);
   invalidPartialFlag.hasMore = true;
   assert.equal(verifyFuelTrackSharedSummary(invalidPartialFlag, BOARD_ID, WORKSPACE_ID), null);
+
+  const outsideMyRows = structuredClone(value);
+  outsideMyRows.myRows = [sharedRow({
+    id: OTHER_ADMIN_ROW_ID,
+    requestor_name: 'Other Member',
+    created_at: OWNER_CREATED,
+    is_mine: true,
+  })];
+  assert.equal(verifyFuelTrackSharedSummary(outsideMyRows, BOARD_ID, WORKSPACE_ID), null);
+
+  const inconsistentCounts = structuredClone(value);
+  inconsistentCounts.summary.completed = 1;
+  assert.equal(verifyFuelTrackSharedSummary(inconsistentCounts, BOARD_ID, WORKSPACE_ID), null);
 });
 
 test('signed domain client calls the new RPC with the exact board and bounded page size', async () => {
@@ -199,6 +212,17 @@ test('signed domain client calls the new RPC with the exact board and bounded pa
     () => mismatchedClient.sharedSummary({ limit: 100 }),
     /Invalid signed FuelTrack shared summary response/,
   );
+});
+
+test('a personal-only fallback never labels a creator-scoped list as All Requests', () => {
+  const personal = personalSnapshot('User');
+  const model = modelFuelTrackSignedRequests(personal, { scope: 'all', status: 'all', search: '' });
+  assert.equal(model.filters.scope, 'mine');
+  assert.equal(model.count, 1);
+  assert.equal(model.summary.total, 1);
+  const html = renderFuelTrackSignedRequestsRich(personal, { scope: 'all', status: 'all', search: '' });
+  assert.match(html, /My Requests/);
+  assert.match(html, /Shared summary unavailable\\. Showing only your existing personal requests\\./);
 });
 
 test('shared summary merge keeps peer rows summary-only and retains the owner private detail', () => {
@@ -326,6 +350,7 @@ test('FuelTrack UI and global search consume the same shared projection without 
 
   assert.ok(app.includes('mergeFuelTrackSharedSummary'));
   assert.ok(app.includes("client.sharedSummary({limit:200})"));
+  assert.ok(app.includes("sharedSummaryStatus:'UNAVAILABLE'"));
   assert.ok(app.includes("case 'ft3-signed-request-scope':"));
   assert.ok(app.includes("patch.scope!==undefined&&!['all','mine'].includes(patch.scope)"));
   assert.doesNotMatch(searchAdapter, /receipt_number/);
@@ -334,8 +359,11 @@ test('FuelTrack UI and global search consume the same shared projection without 
   assert.match(requests, /data-action="ft3-signed-request-scope"/);
   assert.match(requests, /model\.filters\.scope === "mine"/);
   assert.match(requests, /row\.summary_only/);
+  assert.match(requests, /scope\.disabled/);
+  assert.match(requests, /scopeWarning/);
   assert.match(requests, /row\.id\.replace\(\/-\/g, ""\)\.slice\(0, 12\)/);
   assert.match(dashboard, /snapshot\.personalSummary/);
+  assert.match(dashboard, /sharedSummaryAvailable/);
   assert.match(dashboard, /row\.id\.replace\(\/-\/g, ""\)\.slice\(0, 12\)/);
   assert.match(filters, /scope:'all'/);
 });
