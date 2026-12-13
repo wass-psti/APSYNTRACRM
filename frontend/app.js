@@ -12731,7 +12731,12 @@ async function action(name,button){
    updateFuelTrackRequestFilters({...FUELTRACK_REQUEST_FILTER_DEFAULTS});
   }else{
    const id=button.dataset.id;
-   if(!state.fuelTrackBackend.snapshot.rows.some(r=>r.id===id))break;
+   const snapshot=state.fuelTrackBackend.snapshot;
+   const visibleRows=f.scope==='mine'?
+    (Array.isArray(snapshot.myRows)?snapshot.myRows:
+     snapshot.role==='User'?snapshot.rows:snapshot.rows.filter(r=>r.is_mine===true)):
+    snapshot.rows;
+   if(!visibleRows.some(r=>r.id===id))break;
    updateFuelTrackRequestFilters({expandedId:f.expandedId===id?null:id});
    root.querySelector('[data-action="ft3-signed-request-expand"][data-id="'+id+'"]')?.focus();
   }
