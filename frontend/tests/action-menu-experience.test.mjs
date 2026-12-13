@@ -181,8 +181,7 @@ test('lifecycle uses one observer and no recurring timers or telemetry',()=>{
  assert.doesNotMatch(app,/if\(event\.target\.open\)closeBoardCardMenus/);
  assert.match(source,/controller\.destroy\(\)/);
  assert.match(source,/stopPosition\?\.\(\)/);
- assert.match(source,/prefers-reduced-motion: reduce/);
- assert.match(source,/menu\.animate\(\[/);
+ assert.doesNotMatch(source,/menu\.animate\(|animateMenu\(/,'three-dot menus must open fully opaque');
  assert.doesNotMatch(source,/setInterval|setTimeout|requestAnimationFrame\(|sendBeacon|performance\.observer/i);
  assert.equal(typeof startActionMenuExperience(null),'function');
 });

@@ -128,15 +128,6 @@ function enhanceVisuals(trigger,menu,{replaceTrigger=false}={}){
   if(glyph)item.prepend(glyph);
  }
 }
-function animateMenu(menu){
- const win=menu.ownerDocument?.defaultView||globalThis.window;
- if(typeof menu.animate!=='function'||win?.matchMedia?.(
-  '(prefers-reduced-motion: reduce)')?.matches)return;
- // Placement reads the live bounds. Scaling here feeds smaller dimensions
- // back to ResizeObserver and makes the surface jump on its first frames.
- menu.animate([{opacity:.96},{opacity:1}],
-  {duration:90,easing:'cubic-bezier(.2,.8,.2,1)'});
-}
 function createKeyboardBehavior(trigger,menu,close){
  let typed='',lastType=0;
  const actions=()=>optionsFor(menu);
@@ -264,7 +255,6 @@ export function enhanceActionContextMenu(trigger,menu,{close=()=>{}}={}){
   queueMicrotask(()=>{if(menu.isConnected)close();});
   return ()=>{abort.abort();releaseTrigger();};
  }
- animateMenu(menu);
  keyboard.focusBoundary();
  return ()=>{abort.abort();stopForeground();releaseTrigger();};
 }
@@ -329,9 +319,10 @@ export function startActionMenuExperience(root=globalThis.document?.body){
      'aps-menu-compact','aps-menu-medium');
    }else if(!shown){
     shown=true;
-    if(hasItems){
+    // Read-only board notices need the same placement and dismissal as commands.
+    if(hasItems||menu.querySelector('.board-card-actions-info')){
      stopForeground=showForegroundPopover(menu,trigger,{
-      kind:'action',onDismiss:()=>close(false),onPlaced:keyboard.onPlaced,
+      kind:'action',onDismiss:reason=>close(reason==='escape'),onPlaced:keyboard.onPlaced,
       onPlacementFailure:()=>close(false)
      });
      if(!stopForeground){
@@ -340,7 +331,6 @@ export function startActionMenuExperience(root=globalThis.document?.body){
       stopPosition=attachFloatingPosition(trigger,menu,()=>details.open&&details.isConnected);
      }
     }
-    animateMenu(menu);
    }
   }
   trigger.addEventListener('keydown',event=>{

@@ -308,38 +308,42 @@ export function showForegroundPopover(menu, trigger, {
     if (disposed || !canValidate || raf !== null) return;
     raf = win.requestAnimationFrame(() => {
       raf = null;
-      if (disposed) return;
-      if (!menu.isConnected || !trigger.isConnected) {
-        cleanup();
-        return;
-      }
-      const anchor = trigger.getBoundingClientRect();
-      const before = menu.getBoundingClientRect();
-      const viewport = currentViewport(win);
-      if (placementRule) {
-        const position = calculateMenuPlacement(anchor, before, viewport, {
-          gap: resolvedGap, padding: resolvedPadding, maxHeight, align
-        });
-        if (!position || !placementRule.place(position)) {
-          placementFailed();
-          return;
-        }
-      }
-      const after = menu.getBoundingClientRect();
-      const validPosition = anchorFallback
-        ? isMenuAdjacentToAnchor(anchor, after) &&
-          isMenuInsideViewport(after, viewport)
-        : isForegroundPositionValid(anchor, after, viewport) &&
-          isMenuInsideViewport(after, viewport);
-      if (validPosition) {
-        menu.classList.remove('aps-foreground-pending');
-        const ready = onPlaced;
-        onPlaced = null;
-        ready?.();
-        return;
-      }
-      placementFailed();
+      measureAndReveal();
     });
+  }
+
+  function measureAndReveal() {
+    if (disposed) return;
+    if (!menu.isConnected || !trigger.isConnected) {
+      cleanup();
+      return;
+    }
+    const anchor = trigger.getBoundingClientRect();
+    const before = menu.getBoundingClientRect();
+    const viewport = currentViewport(win);
+    if (placementRule) {
+      const position = calculateMenuPlacement(anchor, before, viewport, {
+        gap: resolvedGap, padding: resolvedPadding, maxHeight, align
+      });
+      if (!position || !placementRule.place(position)) {
+        placementFailed();
+        return;
+      }
+    }
+    const after = menu.getBoundingClientRect();
+    const validPosition = anchorFallback
+      ? isMenuAdjacentToAnchor(anchor, after) &&
+        isMenuInsideViewport(after, viewport)
+      : isForegroundPositionValid(anchor, after, viewport) &&
+        isMenuInsideViewport(after, viewport);
+    if (validPosition) {
+      menu.classList.remove('aps-foreground-pending');
+      const ready = onPlaced;
+      onPlaced = null;
+      ready?.();
+      return;
+    }
+    placementFailed();
   }
 
   const dismiss = reason => {
@@ -380,7 +384,12 @@ export function showForegroundPopover(menu, trigger, {
       observer.observe(trigger);
       observer.observe(menu);
     }
-    schedule();
+    // Finish opening after the caller registers cleanup and before the first
+    // paint. Later resize and scroll updates still share one animation frame.
+    if (placementRule && (kind === 'action' || kind === 'menu') &&
+        typeof win.queueMicrotask === 'function')
+      win.queueMicrotask(measureAndReveal);
+    else schedule();
   }
   return cleanup;
 }
