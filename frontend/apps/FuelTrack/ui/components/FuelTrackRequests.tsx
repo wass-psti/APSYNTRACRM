@@ -461,7 +461,8 @@ function SignedRequestDetails({ row }: { row: FuelTrackSignedRequest }) {
         ["Purpose", details.purpose],
         ...(row.kind === "vehicle"
           ? [
-              ["Vehicle owner", details.owner],
+              ["Vehicle plate", details.plate],
+      ["Vehicle owner", details.owner],
               ["Origin", details.origin],
               ["Destination", details.destination],
               ["Odometer", details.odometer],
@@ -713,8 +714,13 @@ function SignedRequests({
                   const name = textValue(row.requestor_name, "Member").trim();
                   const reference = signedReference(row);
                   const type = row.kind === "vehicle" ? "Vehicle" : "Container";
-                  const purpose = model.filters.scope === "mine" && !summaryOnly
-                    ? textValue(row.details?.purpose, "")
+                  const purpose = !summaryOnly ? textValue(row.details?.purpose, "") : "";
+                  const authorizedReference = !summaryOnly
+                    ? row.kind === "vehicle"
+                      ? textValue(row.details?.plate, "")
+                      : row.details?.containerCount != null
+                        ? "Container × " + Number(row.details.containerCount)
+                        : ""
                     : "";
 
                   return (
@@ -728,6 +734,7 @@ function SignedRequests({
                             <span className="ft3-request-person-copy">
                               <strong>{name}</strong>
                               <small>{reference}</small>
+                              {authorizedReference ? <small>{authorizedReference}</small> : null}
                               {purpose ? <small className="ft3-request-purpose">{purpose}</small> : null}
                             </span>
                           </div>
