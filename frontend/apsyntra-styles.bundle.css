@@ -37209,6 +37209,170 @@ html[data-aps-monday-theme="dark"] {
   #app .shell .project-leads-registry :is(.pl-nav-item,.pl-detail-tabs > button) { scroll-snap-align:start; min-height:44px; }
 }
 
+/* Shared controls use the native element for submission and validation.
+   Include popup surfaces outside the shell, without changing print styles. */
+@media screen {
+  html:root {
+    --control-edge: #8697b5;
+    --control-danger: #b02543;
+    --control-warning: #fff1f4;
+    --aps-field-surface: var(--ws-surface);
+    --aps-field-ink: var(--ws-ink);
+    --aps-field-muted: var(--ws-muted);
+    --aps-field-outline: var(--control-edge);
+    --aps-field-hover: var(--ws-accent);
+    --aps-field-focus: var(--ws-focus);
+    --aps-field-error: var(--control-danger);
+    --aps-field-error-background: var(--control-warning);
+    --aps-select-surface: var(--ws-surface);
+    --aps-select-surface-hover: var(--ws-canvas);
+    --aps-select-ink: var(--ws-ink);
+    --aps-select-muted: var(--ws-muted);
+    --aps-select-border: var(--control-edge);
+    --aps-select-hover-border: var(--ws-accent);
+    --aps-select-highlight: var(--ws-tint);
+    --aps-select-highlight-ink: var(--ws-accent);
+    --aps-select-focus: var(--ws-focus);
+    --aps-search-surface: var(--ws-surface);
+    --aps-search-ink: var(--ws-ink);
+    --aps-search-muted: var(--ws-muted);
+    --aps-search-accent: var(--ws-accent);
+    --aps-search-border: var(--control-edge);
+    --aps-search-border-hover: var(--ws-accent);
+    --aps-search-focus: var(--ws-focus);
+    --aps-action-ink: var(--ws-ink);
+    --aps-action-soft: var(--ws-tint);
+    --aps-action-accent: var(--ws-accent);
+    --aps-action-border: var(--ws-edge);
+    --aps-action-danger: var(--control-danger);
+  }
+  html:root[data-aps-monday-theme="dark"] {
+    --control-edge: #7186aa;
+    --control-danger: #ffacc2;
+    --control-warning: #431d32;
+  }
+  :is(#app,.modal-backdrop) :is(.aps-field-control,.aps-select-trigger,.aps-search-source,select:not(.aps-select-source)) {
+    min-width:0;
+    max-width:100%;
+    font-size:14px;
+    line-height:1.45;
+    border-radius:10px;
+    box-shadow:none;
+  }
+  :is(#app,.modal-backdrop) :is(.aps-field-control,.aps-search-source):is(:hover,:read-only):not(.aps-field-invalid) {
+    background-color:var(--ws-surface);
+  }
+  :is(#app,.modal-backdrop) :is(.aps-field-control,.aps-select-trigger,.aps-search-source,select):focus-visible {
+    outline:2px solid var(--ws-focus);
+    outline-offset:2px;
+    border-color:var(--ws-focus);
+    box-shadow:none;
+  }
+  :is(#app,.modal-backdrop) :is(.aps-field-control,.aps-select-trigger,.aps-search-source,select)[aria-invalid="true"] {
+    border-color:var(--control-danger);
+    color:var(--ws-ink);
+    background:var(--control-warning);
+  }
+  :is(#app,.modal-backdrop) :is(input,select,textarea):disabled {cursor:not-allowed;}
+  :is(#app,.modal-backdrop) :is(input,select,textarea,[role="combobox"])[aria-busy="true"] {
+    cursor:progress;
+    border-style:dashed;
+  }
+  :is(#app,.modal-backdrop) :is(input[type="checkbox"],input[type="radio"],input[type="range"]) {
+    accent-color:var(--ws-action);
+  }
+  :is(#app,.modal-backdrop) :is(input[type="checkbox"],input[type="radio"],input[type="range"],input[type="file"],[role="switch"],[aria-sort] button,button[aria-haspopup]):focus-visible {
+    outline:2px solid var(--ws-focus);
+    outline-offset:3px;
+  }
+  :is(#app,.modal-backdrop) input[type="file"] {max-width:100%;font-size:14px;}
+  :is(#app,.modal-backdrop) input[type="file"]::file-selector-button {
+    margin-inline-end:10px;
+    padding:9px 14px;
+    border:1px solid var(--control-edge);
+    border-radius:9px;
+    background:var(--ws-tint);
+    color:var(--ws-accent);
+    font:inherit;
+    font-weight:600;
+  }
+  :is(#app,.modal-backdrop) input[type="file"]:enabled::file-selector-button:hover {
+    cursor:pointer;
+    border-color:var(--ws-accent);
+  }
+  :is(#app,.modal-backdrop) :is(select[multiple],select[size]):not(.aps-select-source) {
+    background:var(--ws-surface);
+    color:var(--ws-ink);
+    border:1px solid var(--control-edge);
+    padding:4px;
+  }
+  :is(#app,.modal-backdrop) select[multiple] option {padding:8px;border-radius:6px;}
+  :is(#app,.modal-backdrop) :is(input[type="number"],input[inputmode="decimal"],input[inputmode="numeric"],input[type="date"],input[type="time"]) {
+    font-variant-numeric:tabular-nums;
+  }
+  html[data-aps-monday-theme="dark"] :is(#app,.modal-backdrop) input.aps-field-control:is([type="date"],[type="time"],[type="datetime-local"],[type="week"],[type="month"],[type="number"]) {color-scheme:dark;}
+  :is(#app,.modal-backdrop) :is([aria-sort="ascending"],[aria-sort="descending"]) button,
+  :is(#app,.modal-backdrop) nav [aria-current="page"]:is(button) {
+    color:var(--ws-accent);
+    background-color:var(--ws-tint);
+  }
+  .aps-select-listbox.is-open {
+    border-color:var(--ws-edge);
+    background:var(--ws-surface);
+    scroll-padding-block-start:8px;
+  }
+  .aps-select-listbox:has(.aps-select-filter) {scroll-padding-block-start:62px;}
+  .aps-select-listbox.is-open .aps-select-option {
+    color:var(--ws-ink);
+    font-size:14px;
+    font-weight:500;
+    min-height:40px;
+  }
+  .aps-select-listbox.is-open .aps-select-option[hidden],
+  .aps-select-listbox.is-open .aps-select-group[hidden] {display:none;}
+  .aps-select-listbox.is-open .aps-select-option.is-active {
+    color:var(--ws-accent);
+    background:var(--ws-tint);
+    border-color:var(--ws-accent);
+  }
+  .aps-select-listbox .aps-select-option.is-active::after {color:currentColor;}
+  .aps-select-listbox.is-open input.aps-select-filter {
+    position:sticky;top:0;z-index:1;
+    display:block;box-sizing:border-box;
+    width:100%;min-width:0;min-height:40px;
+    margin:0;padding:8px 10px;
+    border:1px solid var(--control-edge);border-radius:8px;
+    color:var(--ws-ink);background:var(--ws-surface);
+    font:400 14px/1.4 system-ui,sans-serif;
+  }
+  .aps-select-listbox.is-open input.aps-select-filter:focus {
+    outline:2px solid var(--ws-focus);outline-offset:-2px;
+  }
+  .aps-select-count {padding:8px 10px;color:var(--ws-muted);font-weight:500;}
+  #app .aps-search-field .aps-search-suggestions,
+  #app .aps-board-shell .aps-action-popover[role="menu"] {
+    background:var(--ws-surface);
+    border-color:var(--ws-edge);
+    color:var(--ws-ink);
+  }
+  #app .aps-search-field .aps-search-option {color:var(--ws-ink);}
+  #app .aps-search-field .aps-search-option:is(:hover,.is-active) {
+    color:var(--ws-accent);background:var(--ws-tint);
+  }
+}
+@media screen and (max-width:720px) {
+  :is(#app,.modal-backdrop) :is(input.aps-field-control,textarea.aps-field-control,.aps-search-field .aps-search-source,.aps-select-trigger,select:not(.aps-select-source)),
+  .aps-select-listbox.is-open input.aps-select-filter {
+    font-size:16px;
+  }
+  .aps-select-listbox.is-open .aps-select-option,
+  .aps-select-listbox.is-open input.aps-select-filter,
+  :is(#app,.modal-backdrop) input[type="file"]::file-selector-button {min-height:44px;}
+}
+@media screen and (prefers-reduced-motion:reduce) {
+  :is(#app,.modal-backdrop) :is(.aps-field-control,.aps-select-trigger,.aps-search-source,.aps-field-feedback) {transition:none;}
+}
+
 /* frontend/monday-inspired-ui.css */
 /* APSYNTRA CRM / Monday-inspired UI — isolated presentation pass.
  * Boards and the workspace chrome only. No domain, auth, or RPC overrides.

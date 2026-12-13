@@ -1,3 +1,4 @@
+import { Input } from "../../../../react/ui/Input";
 import { FuelTrackIcon, type FuelTrackIconName } from "./FuelTrackIcon";
 import { Button } from "../../../../react/ui/Button";
 import { cn } from "../../../../react/ui/utils";
@@ -264,7 +265,7 @@ function BoardRequests({
         <label className="ft3-request-search-label" htmlFor="ft3-request-search">
           Search requests
         </label>
-        <input
+        <Input
           id="ft3-request-search"
           type="search"
           maxLength={120}
@@ -278,7 +279,7 @@ function BoardRequests({
               })}
         />
         <label htmlFor="ft3-request-from">Event date from</label>
-        <input
+        <Input
           id="ft3-request-from"
           type="date"
           value={filters.from}
@@ -289,7 +290,7 @@ function BoardRequests({
           })}
         />
         <label htmlFor="ft3-request-to">Event date to</label>
-        <input
+        <Input
           id="ft3-request-to"
           type="date"
           value={filters.to}
@@ -589,7 +590,7 @@ function SignedRequests({
         <div className="ft3-requests-toolbar">
           <label className="ft3-request-search" htmlFor="ft3-signed-request-search">
             <FuelTrackIcon name="search" />
-            <input
+            <Input
               id="ft3-signed-request-search"
               type="search"
               aria-label="Search verified fuel requests"

@@ -24,6 +24,7 @@ import { Participants } from "./Participants";
 import { Prizes } from "./Prizes";
 import { History, Export } from "./History";
 import "./style.css";
+import "../../../react/ui/standalone-controls.css";
 const query = new URLSearchParams(location.search);
 const projector = query.has("stage");
 const mode: Mode = query.get("mode") === "Live" ? "Live" : "Rehearsal";

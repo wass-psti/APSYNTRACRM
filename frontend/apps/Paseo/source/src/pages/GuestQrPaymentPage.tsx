@@ -1,3 +1,4 @@
+import { Input } from "../../../../../react/ui/Input";
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useBookingDraft } from '../booking/BookingDraftContext';
@@ -169,7 +170,7 @@ export function GuestQrPaymentPage() {
           <div className="guest-method-grid">
             {methods.map((value) => (
               <label key={value} className={method === value ? 'guest-method is-selected' : 'guest-method'}>
-                <input type="radio" name="guest-qr-method" checked={method === value} onChange={() => changeMethod(value)} />
+                <Input type="radio" name="guest-qr-method" checked={method === value} onChange={() => changeMethod(value)} />
                 {paymentQr[value].name}
               </label>
             ))}
@@ -202,13 +203,13 @@ export function GuestQrPaymentPage() {
           <form className="guest-proof-form" onSubmit={(event) => { void submit(event); }}>
             <h2>3. Attach payment receipt</h2>
             <label htmlFor="payment-proof">Payment receipt (JPG, PNG or PDF, up to 5 MB)</label>
-            <input ref={fileInput} id="payment-proof" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+            <Input ref={fileInput} id="payment-proof" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
               onChange={(event) => { void chooseProof(event.target.files?.[0] ?? null); }} />
             {checkingProof && <p role="status">Validating receipt format…</p>}
             {proofError && <p role="alert" className="form-error">{proofError}</p>}
             {proof && !proofError && <p className="booking-help">Selected: {proof.name} ({(proof.size / 1024).toFixed(1)} KB). This file has not been uploaded yet.</p>}
             <label htmlFor="transaction-reference">Transaction reference (optional)</label>
-            <input id="transaction-reference" type="text" maxLength={100} value={reference}
+            <Input id="transaction-reference" type="text" maxLength={100} value={reference}
               onChange={(event) => { setReference(event.target.value); attemptId.current = crypto.randomUUID(); }} placeholder="Reference displayed by your payment app" />
             <p className="booking-help">Submitting your booking will issue a reservation reference. Your payment receipt must still be reviewed before confirmation.</p>
             {error && <p role="alert" className="form-error">{error}</p>}

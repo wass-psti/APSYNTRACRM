@@ -1,3 +1,4 @@
+import { Input } from "../../../../../react/ui/Input";
 import { useState } from 'react';
 import { CourtCatalog } from '../components/courts/CourtCatalog';
 import { courts } from '../mocks/courts';
@@ -41,7 +42,7 @@ export function CourtsPage() {
               <circle cx="10.8" cy="10.8" r="6.8" />
               <path d="m16 16 5 5" />
             </svg>
-            <input
+            <Input
               id="court-search"
               type="search"
               value={searchText}
