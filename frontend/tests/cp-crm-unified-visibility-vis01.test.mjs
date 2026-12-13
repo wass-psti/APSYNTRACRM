@@ -405,6 +405,7 @@ test('FuelTrack UI and global search consume the same shared projection without 
   assert.match(searchAdapter, /row\.summary_only\?/);
   assert.match(searchAdapter, /row\.receipt_number/);
   assert.match(searchAdapter, /row\.details\?\.plate/);
+  assert.match(searchAdapter, /const fields=row\.summary_only\?/);
   assert.match(searchAdapter, /row\.requestor_name/);
 
   assert.match(requests, /data-action="ft3-signed-request-scope"/);
