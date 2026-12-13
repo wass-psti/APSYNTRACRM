@@ -109,7 +109,7 @@ import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,norma
 import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-03a-20261210-cp-ft-ui-01c8-20261211-analytics-fit';
 import {fuelTrackAnalyticsCsv} from './fueltrack-v3-signed-views.js?v=cp-ft-all-requests-redesign-02-20261126';
 import {FUELTRACK_V3_APPLICATION_ROUTE,parseFuelTrackApplicationRoute} from './fueltrack-v3-application-route.js';
-import {verifyFuelTrackBackendSnapshot} from './fueltrack-v3-backend-projections.js';
+import {mergeFuelTrackSharedSummary,verifyFuelTrackBackendSnapshot} from './fueltrack-v3-backend-projections.js';
 import {renderFuelTrackAnalytics,normalizeFuelTrackAnalyticsView,normalizeFuelTrackAnalyticsRange,normalizeFuelTrackAnalyticsMetric} from './fueltrack-v3-analytics.js';
 import {renderFuelTrackRequests,fuelTrackRequestsModel,fuelTrackRequestsSummary,fuelTrackRequestsCsv,fuelTrackRequestQuickDates,FUELTRACK_REQUEST_FILTER_DEFAULTS} from './fueltrack-v3-requests.js';
 import {FUELTRACK_ACTIVITY_FILTER_DEFAULTS,fuelTrackActivityModel,fuelTrackActivityCsv} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127';
@@ -421,11 +421,21 @@ const timeTrackerOvertimeSearchAdapter=createNativeSearchAdapter({
 });
 
 
+async function readFuelTrackBackendSnapshot(client,{limit=200}={}){
+ const personal=await client.read({limit});
+ const shared=await client.sharedSummary({limit});
+ const merged=mergeFuelTrackSharedSummary(personal,shared);
+ const verified=verifyFuelTrackBackendSnapshot(merged,client.boardId,client.workspaceId);
+ if(!verified)throw new Error('FuelTrack shared summary did not reconcile with the signed full read.');
+ return verified;
+}
+
 const fuelTrackSearchSnapshot=createSnapshotReader(async({userId,workspaceId,boardId})=>{
  if(!auth.isSignedIn||auth.userId!==userId||state.context?.user_id!==userId||
     state.context?.workspace_id!==workspaceId||boardId!==FUELTRACK_V3_ID||
     await db.allowed(boardId,'view')!==true)throw new ApiError('FuelTrack search scope unavailable.',403);
- return new FuelTrackV3DomainClient({api:db,auth,boardId,workspaceId}).read({limit:200});
+ return readFuelTrackBackendSnapshot(
+  new FuelTrackV3DomainClient({api:db,auth,boardId,workspaceId}),{limit:200});
 },{ttlMs:12000,maxEntries:4});
 const fuelTrackNativeSearchAdapter=createNativeSearchAdapter({
  id:'fueltrack-requests',applicationId:'fueltrack',name:'FuelTrack+',
@@ -436,14 +446,15 @@ const fuelTrackNativeSearchAdapter=createNativeSearchAdapter({
      snapshot.workspaceId!==workspaceId)return [];
   const terms=String(query||'').toLocaleLowerCase().split(/\s+/).filter(Boolean);
   return snapshot.rows.slice(0,200).filter(row=>terms.every(term=>[
-   row.id,row.kind,row.state,row.created_at,row.receipt_number
+   row.id,row.requestor_name,row.kind,row.state,row.created_at,row.receipt_number
   ].some(value=>String(value||'').toLocaleLowerCase().includes(term)))).slice(0,limit);
  },
  getId:row=>row.id,
  getTitle:row=>'Fuel request · '+(row.kind==='vehicle'?'Vehicle':'Container'),
- getSubtitle:row=>[row.state,row.receipt_number?'Receipt '+row.receipt_number:''].filter(Boolean).join(' · '),
- getExcerpt:row=>String(row.created_at||'').slice(0,10),
- getSearchFields:row=>[row.id,row.kind,row.state,row.created_at,row.receipt_number],
+ getSubtitle:row=>[row.requestor_name,row.state,
+  row.summary_only?'Shared summary':row.receipt_number?'Receipt '+row.receipt_number:''].filter(Boolean).join(' · '),
+ getExcerpt:row=>(row.summary_only?'Shared request summary · ':'')+String(row.created_at||'').slice(0,10),
+ getSearchFields:row=>[row.id,row.requestor_name,row.kind,row.state,row.created_at,row.receipt_number],
  getHref:row=>fuelTrackHref('requests')+'/record/'+encodeURIComponent(row.id)
 });
 
@@ -6404,7 +6415,7 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
  if(!same()||state.fuelTrackBackendBusy||
   !snapshot||snapshot.role!=='Admin')return;
  const record=snapshot.rows?.find(r=>r.id===requestId);
- if(!record||!Number.isSafeInteger(Number(record.revision))||Number(record.revision)<1)return;
+ if(!record||record.summary_only||!Number.isSafeInteger(Number(record.revision))||Number(record.revision)<1)return;
  if(operation==='decide'&&record.state!=='submitted')return;
  if(operation==='mark'&&record.state!=='approved')return;
  if(operation==='complete'&&record.state!=='refueling_done')return;
@@ -6433,7 +6444,7 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
    await client.complete({...params,actualAmount:amount,fuelLiters:liters,receiptNumber});
   }
   if(!same())return;
-  const next=await client.read({limit:200});
+  const next=await readFuelTrackBackendSnapshot(client,{limit:200});
   if(!same())return;
   if(operation==='decide')
    verifyFuelTrackDecision(decisionResult,next,{requestId,
@@ -6452,7 +6463,7 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
    let refreshFailure='';
    if(operation==='decide'){
     try{
-     const refreshed=await client.read({limit:200});
+     const refreshed=await readFuelTrackBackendSnapshot(client,{limit:200});
      if(!same())return;
      state.fuelTrackBackend={snapshot:refreshed,analytics:null};
     }catch(refreshError){
@@ -6491,7 +6502,7 @@ async function loadFuelTrackBackend(seq=routeSerial){
    throw new ApiError('FuelTrack native application workspace is unavailable.',403);
   if(!same())return;
   const client=new FuelTrackV3DomainClient({api:db,auth,boardId:FUELTRACK_V3_ID,workspaceId:ws});
-  const snapshot=await client.read({limit:200});
+  const snapshot=await readFuelTrackBackendSnapshot(client,{limit:200});
   if(!same())return;
   let analytics=null;
   if(state.fuelTrackSection==='analytics'){
@@ -12669,6 +12680,7 @@ async function action(name,button){
   break;
  }
   case 'ft3-signed-request-status':
+ case 'ft3-signed-request-scope':
  case 'ft3-signed-request-sort':
  case 'ft3-signed-request-more':
  case 'ft3-signed-request-clear':
@@ -12680,6 +12692,10 @@ async function action(name,button){
    const selected=button.dataset.status;
    if(!['all','submitted','approved','refueling_done','completed','rejected'].includes(selected))break;
    updateFuelTrackRequestFilters({status:selected,expandedId:null,limit:25});
+  }else if(name==='ft3-signed-request-scope'){
+   const scope=button.dataset.scope;
+   if(!['all','mine'].includes(scope))break;
+   updateFuelTrackRequestFilters({scope,expandedId:null,limit:25});
   }else if(name==='ft3-signed-request-sort'){
    updateFuelTrackRequestFilters({sort:f.sort==='newest'?'oldest':'newest',expandedId:null});
   }else if(name==='ft3-signed-request-more'){
@@ -12688,7 +12704,9 @@ async function action(name,button){
    updateFuelTrackRequestFilters({...FUELTRACK_REQUEST_FILTER_DEFAULTS});
   }else{
    const id=button.dataset.id;
-   if(!state.fuelTrackBackend.snapshot.rows.some(r=>r.id===id))break;
+   const visibleRows=f.scope==='mine'?
+    (state.fuelTrackBackend.snapshot.myRows||[]):state.fuelTrackBackend.snapshot.rows;
+   if(!visibleRows.some(r=>r.id===id))break;
    updateFuelTrackRequestFilters({expandedId:f.expandedId===id?null:id});
    root.querySelector('[data-action="ft3-signed-request-expand"][data-id="'+id+'"]')?.focus();
   }
@@ -17507,7 +17525,7 @@ root.addEventListener('submit',event=>{
   const client=new FuelTrackV3DomainClient({api:db,auth,boardId:FUELTRACK_V3_ID,workspaceId});
   Promise.resolve(client.submit({clientKey:key,...payload})).then(async result=>{
    if(!same())return;
-   const snapshot=await client.read({limit:200});
+   const snapshot=await readFuelTrackBackendSnapshot(client,{limit:200});
    if(!same())return;
    verifyFuelTrackSubmission(result,snapshot);
    state.fuelTrackBackend={snapshot,analytics:null};
