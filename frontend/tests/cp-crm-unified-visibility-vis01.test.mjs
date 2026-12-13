@@ -285,6 +285,7 @@ test('admin detail projections never promote a summary-only row into approval or
       is_mine: true,
     }),
   ];
+  shared.rows[1].is_mine = false;
   shared.myRows = [shared.rows[2]];
   shared.summary = summary(3, 2, 1);
   shared.mySummary = summary(1, 1, 0);
