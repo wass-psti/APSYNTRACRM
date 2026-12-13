@@ -160,3 +160,30 @@ test('deferred board refresh preserves an open Material Request lifecycle panel'
  assert.match(flush,/const lifecyclePanel=root\.querySelector\('\.ms-native-sourcing \[data-ms-request-lifecycle\]'\)/);
  assert.match(flush,/if\(lifecyclePanel&&!lifecyclePanel\.hidden\)return false/);
 });
+
+test('same-user token rotation restarts the signed entry from page one',async()=>{
+ const s=setup([page(1),page(2),page(1),page(2)]);
+ const rpc=s.opts.api.rpc;
+ s.opts.api.rpc=async (name,args)=>{
+  const result=await rpc(name,args);
+  if(name==='mrh_native_ordinary_page'&&args.p_after_id&&s.auth.accessToken==='signed-test-token'){
+   s.auth.accessToken='renewed-same-user';
+  }
+  return result;
+ };
+ const result=await readMaterialSourcingEntry(s.opts);
+ assert.deepEqual(result.items.map(item=>item.id),[id(1),id(2)]);
+ assert.deepEqual(s.calls.filter(c=>c.name==='mrh_native_ordinary_page').map(c=>c.args.p_after_id),[null,id(1),null,id(1)]);
+});
+
+test('a real identity change still rejects signed entry and never retries old scope',async()=>{
+ const s=setup([page(1),page(2)]);
+ const rpc=s.opts.api.rpc;
+ s.opts.api.rpc=async (name,args)=>{
+  const result=await rpc(name,args);
+  if(name==='mrh_native_ordinary_page')s.auth.userId=id(9);
+  return result;
+ };
+ await assert.rejects(readMaterialSourcingEntry(s.opts),error=>error.status===403);
+ assert.equal(s.calls.length,1);
+});
