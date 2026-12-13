@@ -49,18 +49,14 @@ export function verifyFuelTrackSharedSummary(snapshot,boardId,workspaceId){
    snapshot.hasMoreMine!==(Number(snapshot.mySummary.total)>snapshot.limit))return null;
  const rowIds=snapshot.rows.map(r=>r.id);
  const myIds=snapshot.myRows.map(r=>r.id);
- const rowIdSet=new Set(rowIds);
- return new Set(rowIds).size===rowIds.length&&new Set(myIds).size===myIds.length&&
-  myIds.every(id=>rowIdSet.has(id))?snapshot:null;
+ return new Set(rowIds).size===rowIds.length&&new Set(myIds).size===myIds.length?snapshot:null;
 }
 export function verifyFuelTrackBackendSnapshot(snapshot,boardId,workspaceId){
  if(!snapshot||snapshot.status!=='VERIFIED_READ'||snapshot.boardId!==boardId||
    snapshot.workspaceId!==workspaceId||!['Admin','User'].includes(snapshot.role)||
    !uniqueRows(snapshot.rows)||!validSummary(snapshot.summary))return null;
- if(snapshot.myRows!==undefined){
-  const rowIds=new Set(snapshot.rows.map(row=>row.id));
-  if(!uniqueRows(snapshot.myRows)||!snapshot.myRows.every(r=>r.is_mine===true&&rowIds.has(r.id)))return null;
- }
+ if(snapshot.myRows!==undefined&&
+   (!uniqueRows(snapshot.myRows)||!snapshot.myRows.every(r=>r.is_mine===true)))return null;
  if(snapshot.mySummary!==undefined&&!validSummary(snapshot.mySummary))return null;
  if(snapshot.personalSummary!==undefined&&
    (!snapshot.personalSummary||typeof snapshot.personalSummary!=='object'))return null;
