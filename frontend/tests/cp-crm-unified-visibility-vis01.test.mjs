@@ -376,6 +376,7 @@ test('FuelTrack UI and global search consume the same shared projection without 
   assert.ok(app.includes("sharedSummaryStatus:'UNAVAILABLE'"));
   assert.match(app, /record\.summary_only/);
   assert.match(app, /!row\.summary_only/);
+  assert.match(app, /const visibleRows=f\.scope==='mine'/);
   assert.ok(app.includes("case 'ft3-signed-request-scope':"));
   assert.ok(app.includes("patch.scope!==undefined&&!['all','mine'].includes(patch.scope)"));
   assert.doesNotMatch(searchAdapter, /receipt_number/);
