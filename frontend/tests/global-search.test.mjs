@@ -266,7 +266,10 @@ test('binds FRT, FuelTrack+ and TimeTracker through existing signed native clien
  assert.match(frt,/api\.rpc\('frt_board_list_safe'/);
  assert.match(app,/loadFRTFinanceDetail\(pending\.recordId,seq\)/);
  assert.match(app,/fuelTrackSearchSnapshot=createSnapshotReader/);
+ assert.match(app,/readFuelTrackBackendSnapshot/);
+ assert.match(app,/row\.requestor_name/);
  assert.match(fuelTrack,/async read\(\{limit=100\}/);
+ assert.match(fuelTrack,/fueltrack_v3_shared_summary_read/);
  assert.match(app,/fuelTrackSearchSnapshot\(\{userId,workspaceId,boardId:FUELTRACK_V3_ID\}\)/);
  assert.match(app,/receipt_number/);
  assert.match(app,/fuelTrackRequestFilters=\{\.\.\.FUELTRACK_REQUEST_FILTER_DEFAULTS/);
