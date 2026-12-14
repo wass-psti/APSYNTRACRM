@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { manualArticles, searchManual } from "../apps/CrmShell/ui/manual-catalog.ts";
+import { readFileSync } from "node:fs";
 
 const visibleApps = [
   {id:"fm1-ticketing",label:"FM1 Ticketing",href:"#/fm1"},
@@ -30,6 +31,17 @@ const apps = [
   {id:"evaluation", label:"Employee Evaluation", href:"#/employee-evaluation"},
   {id:"future", label:"Future application", href:"#/future"},
 ];
+
+test("the production HTML loads the versioned manual-aware shell and React host", () => {
+  const html=readFileSync("index.html","utf8");
+  const shell=readFileSync("frontend/monday-inspired-ui.js","utf8");
+  const tools=readFileSync("frontend/user-manual-tools.js","utf8");
+  const reactHost=readFileSync("frontend/global-search-react-host.js","utf8");
+  assert.match(html,/monday-inspired-ui\\.js\\?v=[^"]*cp-platform-user-manual-01a/);
+  assert.match(shell,/shell-navigation\\.js\\?v=[^']*cp-platform-user-manual-01a/);
+  assert.match(tools,/global-search-react-host\\.js\\?v=cp-platform-user-manual-01a/);
+  assert.match(reactHost,/global-search-react-host-01a/);
+});
 
 test("only current workspace application guidance and platform basics are indexed", () => {
   assert.deepEqual(manualArticles([]).map(a => a.id), ["platform-navigation"]);
@@ -82,7 +94,6 @@ test("expanded source-backed guides are searchable by application and workflow",
   assert.equal(searchManual(visibleApps,"FuelTrack Activity export audit")[0].id,"fueltrack-activity-center");
   assert.equal(searchManual(visibleApps,"Material Sourcing bulk import worksheet")[0].id,"materials-bulk-import");
   assert.equal(searchManual(visibleApps,"Material Sourcing batch archive restore")[0].id,"materials-batch-operations");
-  assert.equal(searchManual(visibleApps,"Requestor create register entry capability")[0].id,"materials-add-material-capability");
   const requestorGuide=searchManual(visibleApps,"Requestor create register entry capability")[0];
   assert.equal(requestorGuide.id,"materials-add-material-capability");
   assert.ok(requestorGuide.summary.includes("ordinary material fields"));
