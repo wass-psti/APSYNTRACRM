@@ -99,6 +99,11 @@ try{
   assert.equal(await page.getByRole('link',{name:'plain-app',exact:true}).count(),1);
  }
  await handle.waitFor();
+ // The grip occupies an explicit grid cell even before a width is set.
+ // Assert the original navigation and main pane remain in row one.
+ const defaults=await size();
+ assert.equal(defaults.rail,280);
+ await width(280);
  await chevrons();
  await byKey('order-intake').click();
  assert.equal(await byKey('order-intake').getAttribute('aria-expanded'),'false');
@@ -124,6 +129,10 @@ try{
  await handle.press('Shift+ArrowLeft');await width(340);
  await page.reload();await width(340);
  await page.evaluate(()=>window.fixture.markSettings());await width(340);
+ await handle.dblclick();await width(228);
+ await handle.press('End');await width(380);
+ for(let i=0;i<5;i++)await handle.press('ArrowLeft');
+ await width(340);
  await page.setViewportSize({width:1024,height:830});await width(340);
  await handle.press('End');await width(348);
  await page.setViewportSize({width:820,height:830});await width(280);
@@ -152,6 +161,8 @@ try{
  await page.evaluate(()=>document.documentElement.setAttribute('data-aps-monday-theme','dark'));await chevrons();
  await handle.dblclick();
  assert.equal(await page.evaluate(()=>localStorage.getItem('aps.crm.sidebar-width.v1:fixture-one')),null);
+ await width(228);
+ await page.evaluate(()=>window.fixture.markSettings());await width(280);
  await handle.press('End');await width(380);
  await page.evaluate(()=>{window.actor='fixture-two';window.fixture.sync();});
  assert.notEqual((await size()).rail,380,'A second signed account keeps its own preference.');

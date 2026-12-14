@@ -1065,16 +1065,20 @@ html body #app#app .shell > .sidebar.aps-sidebar .aps-sidebar-app-toggle {
  html body #app#app > .shell:not(.sidebar-user-collapsed)[data-sidebar-width-custom] {
   grid-template-columns: var(--crm-sidebar-width) minmax(0,1fr);
  }
+ /* The sticky grip overlays the sidebar's cell. Pin both real panes so
+    CSS Grid cannot auto-place them around the grip at the default width. */
+ html body #app#app > .shell:not(.sidebar-user-collapsed):has(> .aps-sidebar-resize:not([hidden])) > .aps-sidebar {
+  grid-area:1 / 1;
+ }
+ html body #app#app > .shell:not(.sidebar-user-collapsed):has(> .aps-sidebar-resize:not([hidden])) > .main {
+  grid-area:1 / 2;
+  min-width:0;
+ }
  html body #app#app > .shell:not(.sidebar-user-collapsed)[data-sidebar-width-custom] > .aps-sidebar {
   box-sizing:border-box;
-  grid-column:1;
   width:100%;
   min-width:0;
   max-width:100%;
- }
- html body #app#app > .shell:not(.sidebar-user-collapsed)[data-sidebar-width-custom] > .main {
-  grid-column:2;
-  min-width:0;
  }
  html body #app#app > .shell[data-sidebar-width-custom] > .aps-monday-rail { display:none; }
  #app > .shell:not(.sidebar-user-collapsed) > .aps-sidebar-resize:not([hidden]) {
