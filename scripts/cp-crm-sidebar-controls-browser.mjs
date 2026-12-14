@@ -75,6 +75,8 @@ try{
   await page.waitForFunction(n=>window.fixture.size().rail===n,value);
   const box=await size();
   assert.equal(box.edge,box.main,'The main track starts exactly at the sidebar edge.');
+  const grip=await handle.boundingBox();
+  assert.ok(grip&&Math.abs(grip.x+grip.width/2-box.edge)<=1,'The grip stays on the sidebar edge.');
   assert.equal(await handle.getAttribute('aria-valuenow'),String(value));
   assert.ok(box.scroll<=page.viewportSize().width,'No horizontal document overflow.');
  };

@@ -1,11 +1,12 @@
 // A presentation preference only. No application data, roles, or shared order are written.
 const MIN=220;
 const MAX=380;
+const WIDTH_STEP=4;
 const MIN_CONTENT=530;
 const KEY='aps.crm.sidebar-width.v1:';
 
 export function sidebarWidthBounds(shellWidth){
- return {min:MIN,max:Math.max(280,Math.min(MAX,Math.floor(shellWidth*.34),Math.floor(shellWidth-MIN_CONTENT)))};
+ return {min:MIN,max:Math.max(280,Math.min(MAX,Math.floor(Math.min(shellWidth*.34,shellWidth-MIN_CONTENT)/WIDTH_STEP)*WIDTH_STEP))};
 }
 
 export function createSidebarResize(host){
@@ -26,7 +27,7 @@ export function createSidebarResize(host){
    !shell.classList.contains('sidebar-user-collapsed');
  const clamp=value=>{
    const {min,max}=sidebarWidthBounds(shell.clientWidth);
-   return Math.round(Math.max(min,Math.min(max,value)));
+   return Math.max(min,Math.min(max,Math.round(value/WIDTH_STEP)*WIDTH_STEP));
  };
  function read(){
   try{
@@ -45,12 +46,10 @@ export function createSidebarResize(host){
   if(!active()){handle.hidden=true;return;}
   const custom=drag?.value??desired;
   const next=custom===null?null:clamp(custom);
-  if(next!==null)shell.style.setProperty('--crm-sidebar-width',next+'px');
-  else shell.style.removeProperty('--crm-sidebar-width');
-  shell.toggleAttribute('data-sidebar-width-custom',next!==null);
+  if(next!==null)shell.dataset.sidebarWidthCustom=String(next);
+  else delete shell.dataset.sidebarWidthCustom;
   const boundary=rail.getBoundingClientRect();
   const {min,max}=sidebarWidthBounds(shell.clientWidth);
-  handle.style.left=boundary.right+'px';
   handle.setAttribute('aria-valuemin',String(Math.min(min,Math.round(boundary.width))));
   handle.setAttribute('aria-valuemax',String(Math.max(max,Math.round(boundary.width))));
   handle.setAttribute('aria-valuenow',String(Math.round(boundary.width)));
