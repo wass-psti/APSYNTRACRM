@@ -37,6 +37,7 @@ try {
   await page.screenshot({path:"artifacts/user-manual-light-desktop.png",fullPage:true});
   assert.equal(await dialog.getByLabel("Application", {exact: true}).inputValue(), "materials");
   assert.equal(await dialog.locator('option[value="project-leads"]').count(), 0);
+  await dialog.getByRole("button", {name: "Open and navigate Material Sourcing", exact: true}).click();
   assert.ok(await dialog.getByText("Currently listed sections: All items, Add Material.", {exact:true}).isVisible());
   await page.evaluate(() => document.documentElement.dataset.apsMondayTheme = "dark");
   await page.setViewportSize({width:390,height:844});
@@ -51,6 +52,8 @@ try {
   await dialog.getByRole("button", {name: "Previous", exact: true}).click();
   assert.ok(await dialog.getByText("Step 1 of 5", {exact:true}).isVisible());
   await dialog.getByLabel("Application", {exact: true}).selectOption("all");
+  await dialog.getByLabel("Search documentation").fill("Requestor create register entry");
+  assert.ok(await dialog.getByRole("heading", {name:"Create a Material Sourcing register entry as a Requestor",exact:true}).isVisible());
   await dialog.getByLabel("Search documentation").fill("commercial CSV");
   assert.ok(await dialog.getByRole("heading", {name:"Export the loaded material register",exact:true}).isVisible());
   await dialog.getByLabel("Search documentation").fill("no such topic zzzz");
