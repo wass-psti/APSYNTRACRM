@@ -473,17 +473,17 @@ try {
   await page.getByText('Fixture relay updated',{exact:true}).first().waitFor();
   // Remount the same signed host: the fixture transport retains committed records.
   await page.evaluate(async()=>{const {syncInventory,auth,scope}=window.inventoryHarness;auth.isSignedIn=false;await syncInventory(scope);});
-  assert.equal(await page.locator('#host').evaluate(x=>x.shadowRoot.childNodes.length),0);
+  assert.equal(await page.locator('#inventory-native-host').evaluate(x=>x.shadowRoot.childNodes.length),0);
   await page.evaluate(async()=>{const {syncInventory,auth,scope}=window.inventoryHarness;auth.isSignedIn=true;await syncInventory(scope);});
   await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();
   await go('Inventory');await page.getByText('Fixture relay updated',{exact:true}).first().waitFor();
   for(const [width,hostWidth,direction] of [[1440,1068,'row'],[820,513,'column'],[390,366,'column']]){
-    await page.setViewportSize({width,height:900});await page.locator('#host').evaluate((node,w)=>{node.style.width=w+'px';},hostWidth);
+    await page.setViewportSize({width,height:900});await page.locator('#inventory-native-host').evaluate((node,w)=>{node.style.width=w+'px';},hostWidth);
     const layout=await page.locator('.inventory-root').evaluate(node=>({width:node.clientWidth,scroll:node.scrollWidth,direction:getComputedStyle(node.firstElementChild).flexDirection}));
     assert.equal(layout.width,hostWidth);assert.equal(layout.direction,direction);assert.ok(layout.scroll<=layout.width,'Inventory overflow');
     assert.equal(await page.locator('[data-mobile-stock]:visible').count(),direction==='column'?1:0);
   }
-  await page.setViewportSize({width:1440,height:900});await page.locator('#host').evaluate(node=>{node.style.width='1068px';});
+  await page.setViewportSize({width:1440,height:900});await page.locator('#inventory-native-host').evaluate(node=>{node.style.width='1068px';});
   await page.getByRole('row').filter({hasText:'QA-NATIVE-001'}).getByRole('button',{name:'View'}).click();await go('Archive item');await go('Confirm archive');
   await page.getByText('No matching item records.').first().waitFor();
   await page.getByLabel('Include archived items').check();await page.getByText('Fixture relay updated',{exact:true}).first().waitFor();
