@@ -1044,3 +1044,17 @@ html[data-aps-monday-theme="dark"] .mrh-detail-drawer .mrh-detail-source.import 
   .ms-native-sourcing .ms-ui-overview-chevron { transition: transform .15s ease; }
 }
 .ms-native-sourcing .ms-native-table thead th[aria-sort="ascending"] button .ms-ui-icon { transform: rotate(180deg); }
+/* Readable muted text, without changing the established palette. */
+html:not([data-aps-monday-theme="dark"]) .ms-native-sourcing.ms-native-sourcing--redesign {
+  --ms-muted: #4e5d72;
+}
+html:not([data-aps-monday-theme="dark"]) .ms-native-sourcing.ms-native-sourcing--redesign :is(.ms-native-note,.ms-native-archived-count,.mrh-add-head p,.ms-ui-overview-counts) {
+  color: var(--ms-muted);
+}
+html[data-aps-monday-theme="dark"] #app #mrh-add-material-form button[data-mrh-add-submit]:not(:disabled) {
+  color: #fff;
+  background: var(--ms-action);
+}
+html[data-aps-monday-theme="dark"] #app #mrh-add-material-form button[data-mrh-add-submit]:not(:disabled):hover {
+  background: var(--ms-action-hover);
+}

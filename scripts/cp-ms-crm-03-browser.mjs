@@ -24,6 +24,15 @@ const results=[];
 const visualDir=process.env.MS_VISUAL_DIR;
 if(visualDir)await mkdir(visualDir,{recursive:true});
 const check=(condition,name)=>{assert.ok(condition,name);results.push(name);console.log('PASS '+name);};
+function buttonTextContrast(button){
+ const style=getComputedStyle(button);
+ const luminance=color=>color.match(/\d+(?:\.\d+)?/g).slice(0,3).map(x=>Number(x)/255)
+  .map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+  .reduce((total,x,i)=>total+x*[.2126,.7152,.0722][i],0);
+ const fg=luminance(style.color),bg=luminance(style.backgroundColor);
+ return (Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05);
+}
+
 try{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const origin='http://127.0.0.1:'+server.address().port;
@@ -412,12 +421,8 @@ try{
  const after=await page.locator('.ms-native-metric').first().evaluate(n=>getComputedStyle(n).color);
  check(before!==after,'CRM dark theme updates the soft-line metrics strip');
  check(await page.evaluate(()=>document.documentElement.dataset.apsMondayTheme)==='dark','screen does not replace CRM theme');
- const colors=await page.locator('.ms-native-tabs [data-action="mrh-add-view"]').evaluate(n=>{
-  const color=getComputedStyle(n).color,background=getComputedStyle(n).backgroundColor;
-  const luminance=value=>{const rgb=value.match(/\d+(?:\.\d+)?/g).slice(0,3).map(x=>Number(x)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];};
-  const a=luminance(color),b=luminance(background);return {ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),color,background};
- });
- check(colors.ratio>=4.5,'dark Add Material action contrast '+colors.ratio.toFixed(2)+':1');
+ const contrast=await page.locator('.ms-native-tabs [data-action="mrh-add-view"]').evaluate(buttonTextContrast);
+ check(contrast>=4.5,'dark Add Material action contrast '+contrast.toFixed(2)+':1');
  const exportColor=await page.locator('.mrh-export-csv').evaluate(n=>getComputedStyle(n).backgroundColor);
  check(exportColor==='rgb(28, 36, 50)','dark CSV control uses native surface');
 
@@ -457,6 +462,9 @@ try{
   const bounds=await form.evaluate(n=>({width:n.getBoundingClientRect().width,scroll:document.documentElement.scrollWidth,viewport:innerWidth,
    clipped:[...n.querySelectorAll('input,select,textarea,button')].some(c=>c.getBoundingClientRect().right>innerWidth+1)}));
   check(bounds.width<=bounds.viewport&&bounds.scroll<=bounds.viewport+1&&!bounds.clipped,'Requestor form fits without clipped controls '+width+' '+theme);
+  const ratio=await form.locator('[data-mrh-add-submit]').evaluate(buttonTextContrast);
+  check(ratio>=4.5,'Requestor submit contrast '+ratio.toFixed(2)+':1 at '+width+' '+theme);
+
  }
  await requestorPage.getByLabel('Item name').fill('SYNTHETIC-NEW');
  await requestorPage.getByLabel('Source type').selectOption('Local');
