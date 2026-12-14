@@ -246,7 +246,9 @@ export function mountSidebarTools(host) {
     if (openOverride && (openOverride.scope !== scope || openOverride.current !== current)) openOverride = null;
     // Local tabs return while the parent is folded. Keep the user's last
     // group choice so expanding Applications restores the same destination.
-    const expanded = openOverride ? openOverride.open === key : key === current;
+    const prefersLocal=group.hasAttribute('data-sidebar-prefers-local-tablet')&&
+      sidebar.ownerDocument.defaultView?.matchMedia('(max-width:980px)').matches;
+    const expanded = openOverride ? openOverride.open === key : key === current&&!prefersLocal;
     const deferred = group.hasAttribute('data-sidebar-app-deferred');
     const compact = sidebarIsCompact(sidebar);
     const open = !deferred && !compact && (term ? visible : expanded && !sidebar.hasAttribute('data-apps-folded'));

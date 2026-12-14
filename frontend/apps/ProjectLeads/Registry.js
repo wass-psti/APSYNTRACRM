@@ -146,8 +146,8 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
  const signature=JSON.stringify({selected:activeView,items:menu,waiting:!!requestedView,...navigationEvent});
  useEffect(()=>{
   if(state.actor)navigation?.onNavigation(JSON.parse(signature));
-  else navigation?.onNavigation(null);
- },[navigation,signature,state.actor?.id]);
+  else navigation?.onNavigation(state.error?{unavailable:true}:null);
+ },[navigation,signature,state.actor?.id,state.error]);
  function changeFilter(key,value){setPages([null]);setFilters(previous=>({...previous,[key]:value}));}
  function filterClient(row){setRequestedView(null);setNavigationEvent({mode:"push",from:activeView});select("registry");setFilters({clientId:row.id});setClientName(row.name);}
  function selectFilter(label,key,options,optionValue="key"){

@@ -4,9 +4,9 @@ import { WORK_MANAGEMENT_WORKSPACE_ID } from "./workspace-identity.js";
 export const INTRACOM_NATIVE_ENABLED = true;
 
 const REACT_STYLESHEET_VERSION =
-  "cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i";
+  "cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i-cp-platform-initial-render-01b";
 const REACT_BUNDLE_VERSION =
-  "cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i";
+  "cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i-cp-platform-initial-render-01b";
 
 async function loadReactStylesheet(container) {
   const doc = container.ownerDocument;

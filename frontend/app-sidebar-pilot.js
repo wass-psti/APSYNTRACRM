@@ -1,3 +1,4 @@
+import {coordinatedApplication} from './application-first-render.js?v=cp-platform-initial-render-01b';
 import {intracomHref} from './intracom-route.js';
 import {INVENTORY_VIEWS,inventoryHref} from './inventory-route.js';
 import {projectLeadsHref} from './apps/ProjectLeads/navigation.js';
@@ -130,7 +131,8 @@ export function renderSidebarPilotGroup({key,label,parent,group,active,escape,ch
  const expanded=active&&!group.deferred;
  const home=current?parent.replace(' aria-current="page"',''):parent;
  return '<div class="aps-sidebar-app-group'+(active?' is-current-app':'')+
-  '" data-sidebar-app-group="'+escape(key)+'" data-sidebar-app-expanded="'+expanded+'"'+(group.deferred?' data-sidebar-app-deferred':'')+'>'+
+  '" data-sidebar-app-group="'+escape(key)+'" data-sidebar-app-expanded="'+expanded+'"'+(group.deferred?' data-sidebar-app-deferred':'')+
+  (coordinatedApplication(key)?' data-sidebar-prefers-local-tablet':'')+'>'+
   '<div class="aps-sidebar-app-row">'+home+
   '<button class="aps-sidebar-app-toggle" type="button" data-sidebar-app-toggle="'+escape(key)+
   '" data-sidebar-focus="'+escape(key)+':toggle" aria-label="'+escape(label+' sections')+

@@ -462,6 +462,7 @@ jobs:
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
           CHROME_BIN="$BROWSER" node scripts/cp-crm-sidebar-scroll-preservation-browser.mjs
           CHROME_BIN="$BROWSER" node scripts/cp-crm-sidebar-controls-browser.mjs
+          CHROME_BIN="$BROWSER" node scripts/cp-platform-initial-render-browser.mjs
 
       - name: Verify mobile Application navigation and theme acceptance
         run: |
