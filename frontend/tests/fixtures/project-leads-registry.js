@@ -166,8 +166,12 @@ function receive(data){
  if(!data){rail.replaceChildren();return;}
  if(!data.waiting){
   const href=projectLeadsHref(data.selected);
-  if(href!==location.hash)history[data.mode==="push"?"pushState":"replaceState"](null,"",href);
-  accepted=href;
+  const write=data.from&&location.hash===projectLeadsHref(data.from)&&
+   (data.mode==="replace"||data.mode==="push"&&accepted===location.hash);
+  if(location.hash===href||write){
+   if(href!==location.hash)history[data.mode==="push"?"pushState":"replaceState"](null,"",href);
+   accepted=href;
+  }
  }
  rail.innerHTML=renderSidebarPilotGroup({key:"project-leads",label:"Project Leads",parent:'<a href="#/project-leads">Project Leads</a>',
   active:true,escape:String,chevron:"",group:sidebarPilotGroups({projectLeads:data})["project-leads"]});

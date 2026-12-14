@@ -70,3 +70,30 @@ test("same-app hash navigation stays in the host and restores a declined transit
  assert.deepEqual(run("#/intracom",true).calls,[]);
  assert.deepEqual(run("#/project-leads/roles",true,false).calls,[]);
 });
+
+test("an older host report cannot overwrite a newer CRM sidebar URL",async()=>{
+ const source=await readFile(new URL("../app.js",import.meta.url),"utf8");
+ const a=source.indexOf("function receiveProjectLeadsNavigation(");
+ const b=source.indexOf("function handleProjectLeadsHash(",a);
+ const simulate=new Function("hash","accepted","data","parseProjectLeadsView","projectLeadsHref",`
+  let projectLeadsSidebarSnapshot=null,projectLeadsAcceptedHash=accepted,approvedRouteHash=accepted;
+  const projectLeadsSidebarScope=()=>"test|workspace";
+  const location={hash,pathname:"/APSYNTRACRM/",search:""};
+  let action=null;
+  const write=(method,href)=>{action=method;location.hash=href.slice(href.indexOf("#"));};
+  const history={replaceState(_a,_b,href){write("replace",href);},pushState(_a,_b,href){write("push",href);}};
+  const queueMicrotask=()=>{};
+  ${source.slice(a,b)}
+  receiveProjectLeadsNavigation(data,{userId:"test",workspaceId:"workspace"});
+  return {action,hash:location.hash};
+ `);
+ const run=(hash,accepted,data)=>simulate(hash,accepted,data,parseProjectLeadsView,projectLeadsHref);
+ assert.deepEqual(run("#/project-leads/projects","#/project-leads/clients",{selected:"clients",mode:"none"}),
+  {action:null,hash:"#/project-leads/projects"});
+ assert.deepEqual(run("#/project-leads/projects","#/project-leads/clients",{selected:"registry",mode:"push",from:"clients"}),
+  {action:null,hash:"#/project-leads/projects"});
+ assert.deepEqual(run("#/project-leads/clients","#/project-leads/clients",{selected:"registry",mode:"push",from:"clients"}),
+  {action:"push",hash:"#/project-leads"});
+ assert.deepEqual(run("#/project-leads/roles","#/project-leads",{selected:"registry",mode:"replace",from:"roles"}),
+  {action:"replace",hash:"#/project-leads"});
+});

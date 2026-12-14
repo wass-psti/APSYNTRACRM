@@ -41,7 +41,7 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
  const [directory,setDirectory]=useState("registry");
  const [view,setView]=useState("table");
  const [requestedView,setRequestedView]=useState(navigation?.initialView??null);
- const [navigationMode,setNavigationMode]=useState("none");
+ const [navigationEvent,setNavigationEvent]=useState({mode:"none",from:null});
  const registryRoot=useRef(null);
  const editedForms=useRef(new Set());
  const [selectedClient,setSelectedClient]=useState(null);
@@ -103,9 +103,11 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
  const menu=projectLeadsNavigation(capabilities).flatMap(([,items])=>items);
  function canChangeView(){
   // Do not dismiss a modal through the sidebar or Back while it is open.
-  if(registryRoot.current?.querySelector("dialog[open], [aria-busy='true']"))return false;
-  return ![...editedForms.current].some(form=>form.isConnected)||
-   window.confirm("Leave this Project Leads view and discard unsaved changes?");
+  if(registryRoot.current?.querySelector("dialog[open]"))return false;
+  const hasEdits=[...editedForms.current].some(form=>form.isConnected);
+  if(!hasEdits)return true;
+  if(registryRoot.current?.querySelector("[aria-busy='true']"))return false;
+  return window.confirm("Leave this Project Leads view and discard unsaved changes?");
  }
  function applyView(value){
   editedForms.current.clear();
@@ -116,7 +118,7 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
  }
  function navigate(value){
   if(value===activeView||!menu.some(item=>item.id===value&&!item.disabled)||!canChangeView())return;
-  setRequestedView(null);setNavigationMode("push");applyView(value);
+  setRequestedView(null);setNavigationEvent({mode:"push",from:activeView});applyView(value);
  }
  function waitingForView(value){
   if(!state.actor)return true;
@@ -137,17 +139,17 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
   if(!requestedView||waitingForView(requestedView))return;
   const allowed=menu.some(item=>item.id===requestedView&&!item.disabled);
   const target=allowed?requestedView:"registry";
-  setNavigationMode(allowed?"none":"replace");
+  setNavigationEvent({mode:allowed?"none":"replace",from:requestedView});
   if(target!==activeView)applyView(target);
   setRequestedView(null);
  });
- const signature=JSON.stringify({selected:activeView,items:menu,waiting:!!requestedView,mode:navigationMode});
+ const signature=JSON.stringify({selected:activeView,items:menu,waiting:!!requestedView,...navigationEvent});
  useEffect(()=>{
   if(state.actor)navigation?.onNavigation(JSON.parse(signature));
   else navigation?.onNavigation(null);
  },[navigation,signature,state.actor?.id]);
  function changeFilter(key,value){setPages([null]);setFilters(previous=>({...previous,[key]:value}));}
- function filterClient(row){setRequestedView(null);setNavigationMode("push");select("registry");setFilters({clientId:row.id});setClientName(row.name);}
+ function filterClient(row){setRequestedView(null);setNavigationEvent({mode:"push",from:activeView});select("registry");setFilters({clientId:row.id});setClientName(row.name);}
  function selectFilter(label,key,options,optionValue="key"){
   return h("label",{key},label,h("select",{"aria-label":label,value:filters[key]||"",onChange:e=>changeFilter(key,e.target.value)},
    h("option",{value:""},"All"),...options.map(item=>h("option",{key:item[optionValue],value:item[optionValue]},item.label||item.name))));
@@ -180,7 +182,7 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
       h("button",{type:"button",onClick:()=>setStageRequest(value=>value+1)},"Load stage filters")):null),
     directory==="registry"&&clientName?h("p",null,"Client: "+clientName+" ",h("button",{type:"button",onClick:()=>{changeFilter("clientId","");setClientName("");}},"Remove client filter")):null,
     directory==="registry"?h("nav",{className:"pl-controls","aria-label":"Lead presentation"},
-      ...[["table","Table"],["kanban","Kanban"],["calendar","Calendar"],["timeline","Timeline"]].map(([key,label])=>h("button",{key,type:"button","aria-pressed":view===key,onClick:()=>{setRequestedView(null);setNavigationMode("push");setView(key);if(key==="kanban"&&!configuration)setStageRequest(value=>value+1);}},label))):null,
+      ...[["table","Table"],["kanban","Kanban"],["calendar","Calendar"],["timeline","Timeline"]].map(([key,label])=>h("button",{key,type:"button","aria-pressed":view===key,onClick:()=>{setRequestedView(null);setNavigationEvent({mode:"push",from:activeView});setView(key);if(key==="kanban"&&!configuration)setStageRequest(value=>value+1);}},label))):null,
     stageError?h("p",{role:"alert"},stageError):null,
     state.error?h("p",{role:"alert"},state.error):state.loading?h("p",{role:"status"},"Loading…"):directory==="registry"&&view!=="table"?h(RegistryViews,{view,items:state.items,stages:configuration?.stages??[],onLeadDetail:lifecycleEnabled?id=>setDrawer({id}):null}):h(RegistryTable,{directory,items:state.items,onClientFilter:filterClient,onClientDetail:setSelectedClient,onLeadDetail:lifecycleEnabled?id=>setDrawer({id}):null}),
     h("div",{className:"pl-controls"},

@@ -1573,9 +1573,14 @@ function receiveProjectLeadsNavigation(data,{userId,workspaceId}){
  const current=location.hash;
  if(data?.selected&&!data.waiting&&parseProjectLeadsView(current)){
   const href=projectLeadsHref(data.selected);
-  if(current!==href)history[data.mode==='push'?'pushState':'replaceState'](null,'',location.pathname+location.search+href);
-  approvedRouteHash=href;
-  projectLeadsAcceptedHash=href;
+  // A React report for the previous view must not replace a newer Back or click.
+  const write=data.from&&current===projectLeadsHref(data.from)&&
+   (data.mode==='replace'||data.mode==='push'&&current===projectLeadsAcceptedHash);
+  if(current===href||write){
+   if(current!==href)history[data.mode==='push'?'pushState':'replaceState'](null,'',location.pathname+location.search+href);
+   approvedRouteHash=href;
+   projectLeadsAcceptedHash=href;
+  }
  }
  const signature=JSON.stringify(data);
  if(projectLeadsSidebarSnapshot?.key===key&&projectLeadsSidebarSnapshot.signature===signature)return;
