@@ -4438,7 +4438,7 @@ html[data-aps-monday-theme="dark"] #app .aps-sidebar .aps-sidebar-app-group {
   --aps-sidebar-accent: #d6d4ff;
 }
 @media (min-width: 811px) {
-  #app .shell.sidebar-user-collapsed .aps-sidebar :is(.aps-sidebar-app-toggle, .aps-sidebar-app-sections) {
+  #app .shell.sidebar-user-collapsed .aps-sidebar .aps-sidebar-app-sections {
     display: none;
   }
 }
@@ -4513,7 +4513,7 @@ html[data-aps-monday-theme="dark"] #app .aps-sidebar .aps-sidebar-app-group {
   }
 }
 @media (max-width: 810px) {
-  #app .shell:not(.sidebar-mobile-open) .aps-sidebar :is(.aps-sidebar-app-toggle, .aps-sidebar-app-sections) {
+  #app .shell:not(.sidebar-mobile-open) .aps-sidebar .aps-sidebar-app-sections {
     display: none;
   }
 }
@@ -4900,6 +4900,132 @@ html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link::before { c
     --inventory-local-nav-display: none;
   }
 }
+
+/* Workspace controls: persist the disclosure affordance even in icon rails. */
+#app .aps-sidebar .nav-list[aria-label="Primary"] { grid-template-columns:minmax(0,1fr); }
+#app .aps-sidebar :is(.aps-sidebar-app-group,.aps-sidebar-app-row) { min-width:0;max-width:100%; }
+
+html body #app#app .shell > .sidebar.aps-sidebar .aps-sidebar-app-toggle {
+ display: grid;
+ opacity: 1;
+ visibility: visible;
+ color: var(--rail-ink, var(--side-ink, currentColor)) !important;
+}
+#app .aps-sidebar .aps-sidebar-app-toggle svg {
+ display: block;
+ opacity: 1;
+ visibility: visible;
+}
+@media (min-width: 811px) {
+ html body #app#app > .shell:not(.sidebar-user-collapsed)[data-sidebar-width-custom] {
+  grid-template-columns: var(--crm-sidebar-width) minmax(0,1fr);
+ }
+ html body #app#app > .shell:not(.sidebar-user-collapsed)[data-sidebar-width-custom] > .aps-sidebar {
+  box-sizing:border-box;
+  grid-column:1;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+ }
+ html body #app#app > .shell:not(.sidebar-user-collapsed)[data-sidebar-width-custom] > .main {
+  grid-column:2;
+  min-width:0;
+ }
+ html body #app#app > .shell[data-sidebar-width-custom] > .aps-monday-rail { display:none; }
+ #app > .shell:not(.sidebar-user-collapsed) > .aps-sidebar-resize:not([hidden]) {
+  grid-column:1;
+  grid-row:1;
+  align-self:start;
+  justify-self:end;
+  position:sticky;
+  top:calc(50dvh - 33px);
+  margin-block-start:calc(50dvh - 33px);
+  transform:translateX(50%);
+  display:grid;
+  place-items:center;
+  width:18px;
+  height:66px;
+  color: var(--ws-muted, #4a4860);
+  z-index:40;
+  cursor:col-resize;
+  touch-action:none;
+  user-select:none;
+ }
+ #app > .shell > .aps-sidebar-resize::before {
+  content:"";
+  width:9px;
+  height:38px;
+  border-radius:6px;
+  border:1px solid currentColor;
+  background:var(--ws-surface,#fff);
+ }
+ #app > .shell > .aps-sidebar-resize:is(:hover,:focus-visible),
+ #app > .shell[data-sidebar-resizing] > .aps-sidebar-resize {
+  color:var(--ws-focus,#4f3fb8);
+ }
+ #app > .shell > .aps-sidebar-resize:focus-visible { outline:2px solid currentColor;outline-offset:2px; }
+ #app > .shell[data-sidebar-resizing] { cursor:col-resize;user-select:none; }
+}
+#app .aps-sidebar-resize { display:none; }
+@media (min-width: 811px) {
+ html body #app#app > .shell.sidebar-user-collapsed > .aps-sidebar .aps-sidebar-app-row > .nav-link {padding-inline:0;}
+ html body #app#app > .shell.sidebar-user-collapsed > .aps-sidebar .aps-sidebar-app-row .nav-ico {width:23px;max-width:100%;}
+ html body #app#app > .shell.sidebar-user-collapsed > .aps-sidebar .aps-sidebar-app-toggle {flex-basis:24px;}
+ html body #app#app > .shell.sidebar-user-collapsed > .aps-sidebar .aps-sidebar-app-toggle svg {width:13px;height:13px;}
+}
+@media (max-width: 810px) {
+ html body #app#app > .shell:not(.sidebar-mobile-open) > .aps-sidebar .aps-sidebar-app-row > .nav-link {padding-inline:0;}
+ html body #app#app > .shell:not(.sidebar-mobile-open) > .aps-sidebar .aps-sidebar-app-row .nav-ico {width:23px;max-width:100%;}
+ html body #app#app > .shell:not(.sidebar-mobile-open) > .aps-sidebar .aps-sidebar-app-toggle {flex-basis:24px;}
+ html body #app#app > .shell:not(.sidebar-mobile-open) > .aps-sidebar .aps-sidebar-app-toggle svg {width:13px;height:13px;}
+}
+@media (forced-colors: active) {
+ #app .aps-sidebar .aps-sidebar-app-toggle svg,
+ #app .aps-sidebar-resize {color:ButtonText;}
+}
+
+/* Finite increments keep the grip and track CSP-safe without inline styles. */
+#app > .shell[data-sidebar-width-custom="220"] {--crm-sidebar-width:220px;}
+#app > .shell[data-sidebar-width-custom="224"] {--crm-sidebar-width:224px;}
+#app > .shell[data-sidebar-width-custom="228"] {--crm-sidebar-width:228px;}
+#app > .shell[data-sidebar-width-custom="232"] {--crm-sidebar-width:232px;}
+#app > .shell[data-sidebar-width-custom="236"] {--crm-sidebar-width:236px;}
+#app > .shell[data-sidebar-width-custom="240"] {--crm-sidebar-width:240px;}
+#app > .shell[data-sidebar-width-custom="244"] {--crm-sidebar-width:244px;}
+#app > .shell[data-sidebar-width-custom="248"] {--crm-sidebar-width:248px;}
+#app > .shell[data-sidebar-width-custom="252"] {--crm-sidebar-width:252px;}
+#app > .shell[data-sidebar-width-custom="256"] {--crm-sidebar-width:256px;}
+#app > .shell[data-sidebar-width-custom="260"] {--crm-sidebar-width:260px;}
+#app > .shell[data-sidebar-width-custom="264"] {--crm-sidebar-width:264px;}
+#app > .shell[data-sidebar-width-custom="268"] {--crm-sidebar-width:268px;}
+#app > .shell[data-sidebar-width-custom="272"] {--crm-sidebar-width:272px;}
+#app > .shell[data-sidebar-width-custom="276"] {--crm-sidebar-width:276px;}
+#app > .shell[data-sidebar-width-custom="280"] {--crm-sidebar-width:280px;}
+#app > .shell[data-sidebar-width-custom="284"] {--crm-sidebar-width:284px;}
+#app > .shell[data-sidebar-width-custom="288"] {--crm-sidebar-width:288px;}
+#app > .shell[data-sidebar-width-custom="292"] {--crm-sidebar-width:292px;}
+#app > .shell[data-sidebar-width-custom="296"] {--crm-sidebar-width:296px;}
+#app > .shell[data-sidebar-width-custom="300"] {--crm-sidebar-width:300px;}
+#app > .shell[data-sidebar-width-custom="304"] {--crm-sidebar-width:304px;}
+#app > .shell[data-sidebar-width-custom="308"] {--crm-sidebar-width:308px;}
+#app > .shell[data-sidebar-width-custom="312"] {--crm-sidebar-width:312px;}
+#app > .shell[data-sidebar-width-custom="316"] {--crm-sidebar-width:316px;}
+#app > .shell[data-sidebar-width-custom="320"] {--crm-sidebar-width:320px;}
+#app > .shell[data-sidebar-width-custom="324"] {--crm-sidebar-width:324px;}
+#app > .shell[data-sidebar-width-custom="328"] {--crm-sidebar-width:328px;}
+#app > .shell[data-sidebar-width-custom="332"] {--crm-sidebar-width:332px;}
+#app > .shell[data-sidebar-width-custom="336"] {--crm-sidebar-width:336px;}
+#app > .shell[data-sidebar-width-custom="340"] {--crm-sidebar-width:340px;}
+#app > .shell[data-sidebar-width-custom="344"] {--crm-sidebar-width:344px;}
+#app > .shell[data-sidebar-width-custom="348"] {--crm-sidebar-width:348px;}
+#app > .shell[data-sidebar-width-custom="352"] {--crm-sidebar-width:352px;}
+#app > .shell[data-sidebar-width-custom="356"] {--crm-sidebar-width:356px;}
+#app > .shell[data-sidebar-width-custom="360"] {--crm-sidebar-width:360px;}
+#app > .shell[data-sidebar-width-custom="364"] {--crm-sidebar-width:364px;}
+#app > .shell[data-sidebar-width-custom="368"] {--crm-sidebar-width:368px;}
+#app > .shell[data-sidebar-width-custom="372"] {--crm-sidebar-width:372px;}
+#app > .shell[data-sidebar-width-custom="376"] {--crm-sidebar-width:376px;}
+#app > .shell[data-sidebar-width-custom="380"] {--crm-sidebar-width:380px;}
 
 /* frontend/workspace-ui.css */
 /* APSYNTRA workspace controls. Signed backend authorization, not styling,
