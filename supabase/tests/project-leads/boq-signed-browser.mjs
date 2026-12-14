@@ -4,6 +4,13 @@ import {spawnSync} from "node:child_process";
 import {readFile} from "node:fs/promises";
 import {createServer} from "vite";
 import {chromium} from "playwright";
+
+async function openDetailSection(drawer,label){
+ const picker=drawer.getByRole("combobox",{name:"Lead detail section",exact:true});
+ if(await picker.isVisible())await picker.selectOption(label);
+ else await drawer.getByRole("button",{name:label,exact:true}).click();
+}
+
 const [authPort,restPort,db]=process.argv.slice(2);
 assert.equal(process.env.CI,"true");
 assert.match(db,/^pl-boq-\d+-pg$/);
@@ -70,7 +77,7 @@ try{
   assert.equal(await page.evaluate(a=>window.plBoqFixture.open(a),account),true);
   await page.getByRole("button",{name:"BOQ populated",exact:true}).click();
   const drawer=page.getByRole("dialog");
-  await drawer.getByRole("button",{name:"BOQ",exact:true}).click();
+  await openDetailSection(drawer,"BOQ");
   const boq=drawer.getByRole("region",{name:"BOQ workspace"});
   await boq.getByText("Selling total: 1026.00 PHP",{exact:true}).waitFor();
   assert.equal(await boq.getByRole("columnheader",{name:"Buying price",exact:true}).count(),commercial?1:0);
@@ -97,7 +104,7 @@ try{
   }
   await drawer.getByRole("button",{name:"Close lead drawer",exact:true}).click();
   await page.getByRole("button",{name:"BOQ empty",exact:true}).click();
-  await drawer.getByRole("button",{name:"BOQ",exact:true}).click();
+  await openDetailSection(drawer,"BOQ");
   await boq.getByText("No BOQ lines recorded.",{exact:true}).waitFor();
   await boq.getByRole("button",{name:"Revision history",exact:true}).click();
   await boq.getByText("No BOQ revisions recorded.",{exact:true}).waitFor();
@@ -131,7 +138,7 @@ try{
   assert.equal(await page.evaluate(a=>window.plBoqFixture.open(a),account),true);
   await page.getByRole("button",{name:"BOQ populated",exact:true}).click();
   const drawer=page.getByRole("dialog");
-  await drawer.getByRole("button",{name:"Checklist",exact:true}).click();
+  await openDetailSection(drawer,"Checklist");
   const checklist=drawer.getByRole("region",{name:"Checklist workspace"});
   const toggle=checklist.getByRole("checkbox",{name:"Complete ACT-01 planned"});
   await toggle.waitFor();
@@ -147,11 +154,11 @@ try{
    const reopened=await progressRow(admin);assert.equal(reopened.status,"OPEN");assert.equal(reopened.completedAt,null);
    const stale=await progressWrite(sales,completed.version,"DONE");assert.equal(stale.status,409);
   }
-  await drawer.getByRole("button",{name:"History",exact:true}).click();
+  await openDetailSection(drawer,"History");
   const history=drawer.getByRole("region",{name:"History workspace"});
   await history.getByText("ACT-01 stage fixture",{exact:true}).waitFor();
   await history.getByText("ACT-01 assignment fixture",{exact:true}).waitFor();
-  await drawer.getByRole("button",{name:"Timeline",exact:true}).click();
+  await openDetailSection(drawer,"Timeline");
   const timeline=drawer.getByRole("region",{name:"Timeline workspace"});
   await timeline.getByText("ACT-01 unscheduled · Unscheduled",{exact:true}).waitFor();
   await timeline.getByLabel("Calendar month").fill("2026-12");
@@ -219,7 +226,7 @@ try{
  const page=await browser.newPage({viewport:{width:390,height:844}});page.on("pageerror",e=>errors.push(e.message));
  await page.goto(url);await page.waitForFunction(()=>window.plBoqFixtureReady===true);await page.evaluate(a=>window.plBoqFixture.open(a),admin);
  await page.getByRole("button",{name:"BOQ empty",exact:true}).click();
- const drawer=page.getByRole("dialog");await drawer.getByRole("button",{name:"BOQ",exact:true}).click();
+ const drawer=page.getByRole("dialog");await openDetailSection(drawer,"BOQ");
  const boq=drawer.getByRole("region",{name:"BOQ workspace"});await boq.getByText("Panel revised",{exact:true}).waitFor();
  await boq.getByRole("button",{name:"Add BOQ line",exact:true}).click();
  const form=boq.getByRole("form",{name:"BOQ line editor"});await form.getByLabel("Description",{exact:true}).fill("Browser added");
@@ -243,7 +250,7 @@ try{
  ordinary.on("pageerror",e=>errors.push(e.message));
  await ordinary.goto(url);await ordinary.waitForFunction(()=>window.plBoqFixtureReady===true);await ordinary.evaluate(a=>window.plBoqFixture.open(a),engineer);
  await ordinary.getByRole("button",{name:"BOQ empty",exact:true}).click();const od=ordinary.getByRole("dialog");
- await od.getByRole("button",{name:"BOQ",exact:true}).click();const ob=od.getByRole("region",{name:"BOQ workspace"});
+ await openDetailSection(od,"BOQ");const ob=od.getByRole("region",{name:"BOQ workspace"});
  await ob.getByRole("button",{name:"Edit Panel revised",exact:true}).click();const of=ob.getByRole("form",{name:"BOQ line editor"});
  assert.equal(await of.getByLabel("Description",{exact:true}).isDisabled(),true);assert.equal(await of.getByLabel("Quantity",{exact:true}).isDisabled(),true);
  assert.equal(await of.getByLabel("Buying price",{exact:true}).count(),0);assert.equal(await ob.getByRole("button",{name:"Add BOQ line",exact:true}).count(),0);
@@ -276,7 +283,7 @@ try{
  const configPage=await browser.newPage({viewport:{width:390,height:844}});configPage.on("pageerror",e=>errors.push(e.message));
  await configPage.goto(url);await configPage.waitForFunction(()=>window.plBoqFixtureReady===true);await configPage.evaluate(a=>window.plBoqFixture.open(a),admin);
  await configPage.getByRole("button",{name:"BOQ populated",exact:true}).click();
- const cd=configPage.getByRole("dialog");await cd.getByRole("button",{name:"BOQ",exact:true}).click();
+ const cd=configPage.getByRole("dialog");await openDetailSection(cd,"BOQ");
  const cb=cd.getByRole("region",{name:"BOQ workspace"});await cb.getByText("Selling total: 22.37 USD",{exact:true}).waitFor();
  await cb.getByRole("button",{name:"Commercial configuration",exact:true}).click();
  const settings=cb.getByRole("form",{name:"Pricing setting"});
@@ -323,7 +330,7 @@ try{
  const bulkPage=await browser.newPage({viewport:{width:390,height:844}});bulkPage.on("pageerror",e=>errors.push(e.message));
  await bulkPage.goto(url);await bulkPage.waitForFunction(()=>window.plBoqFixtureReady===true);await bulkPage.evaluate(a=>window.plBoqFixture.open(a),admin);
  await bulkPage.getByRole("button",{name:"BOQ empty",exact:true}).click();
- const bd=bulkPage.getByRole("dialog");await bd.getByRole("button",{name:"BOQ",exact:true}).click();
+ const bd=bulkPage.getByRole("dialog");await openDetailSection(bd,"BOQ");
  const bw=bd.getByRole("region",{name:"BOQ workspace"});
  await bw.getByRole("button",{name:"Import BOQ",exact:true}).click();
  const imp=bw.getByRole("region",{name:"BOQ import"});
@@ -436,7 +443,7 @@ try{
  for(const width of [390,768,1440]){await catalogPage.setViewportSize({width,height:844});assert.ok(await supplierWorkspace.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"Supplier overflow "+width);}
  await catalogPage.getByRole("button",{name:"All leads",exact:true}).click();
  await catalogPage.getByRole("button",{name:"BOQ empty",exact:true}).click();
- const catalogDrawer=catalogPage.getByRole("dialog");await catalogDrawer.getByRole("button",{name:"BOQ",exact:true}).click();
+ const catalogDrawer=catalogPage.getByRole("dialog");await openDetailSection(catalogDrawer,"BOQ");
  const catalogBoq=catalogDrawer.getByRole("region",{name:"BOQ workspace"});
  const catalogBefore=await rpc(admin,"project_leads_boq_v1",{p_workspace_id:workspace,p_lead_id:emptyId});
  await catalogBoq.getByRole("button",{name:"Add catalog product",exact:true}).click();
@@ -1226,7 +1233,7 @@ try{
   assert.equal(await page.evaluate(a=>window.plBoqFixture.open(a),account),true);
   await page.getByRole("button",{name:"BOQ populated",exact:true}).click();
   const drawer=page.getByRole("dialog");
-  await drawer.getByRole("button",{name:"Activity",exact:true}).click();
+  await openDetailSection(drawer,"Activity");
   const activity=drawer.getByRole("region",{name:"Activity workspace"});
   await activity.getByLabel("Search activity",{exact:true}).waitFor();
   assert.equal(await activity.getByRole("form",{name:"Activity editor"}).count(),index<3?1:0);
@@ -1283,7 +1290,7 @@ try{
  await postCard.getByRole("button",{name:"Convert to task",exact:true}).click();
  await ca.activity.getByText("Task created from update.",{exact:true}).waitFor();
  assert.equal((await collabWrite(sales,"convert",createdPost.id,null,{})).status,409);
- await ca.drawer.getByRole("button",{name:"Tasks",exact:true}).click();
+ await openDetailSection(ca.drawer,"Tasks");
  const taskPanel=ca.drawer.getByRole("region",{name:"Tasks workspace"});
  const converted=taskPanel.getByRole("article").filter({hasText:message+" revised"});
  await converted.getByRole("button",{name:"Edit task",exact:true}).click();
@@ -1309,13 +1316,13 @@ try{
  const children=await collabRead(admin,"tasks");
  const child=children.data.items.find(row=>row.title==="ACT-02 child review");assert.equal(child.parentTaskId,scheduled.id);
  assert.equal((await collabWrite(admin,"task_update",scheduled.id,scheduled.version,{title:scheduled.title,status:"OPEN",dependsOnTaskId:child.id})).status,400);
- await ca.drawer.getByRole("button",{name:"Timeline",exact:true}).click();
+ await openDetailSection(ca.drawer,"Timeline");
  const timeline02=ca.drawer.getByRole("region",{name:"Timeline workspace"});
  await timeline02.getByText("ACT-02 scheduled review",{exact:true}).first().waitFor();
  assert.ok(await timeline02.locator(".pl-progress-bar").count()>0);
  const [ics02]=await Promise.all([ca.page.waitForEvent("download"),timeline02.getByRole("button",{name:"Download calendar (.ics)"}).click()]);
  assert.match(await readFile(await ics02.path(),"utf8"),/SUMMARY:ACT-02 scheduled review/);
- await ca.drawer.getByRole("button",{name:"Checklist",exact:true}).click();
+ await openDetailSection(ca.drawer,"Checklist");
  await ca.drawer.getByRole("checkbox",{name:"Complete ACT-02 scheduled review"}).waitFor();
  const updatedTeam=await rpc(admin,"project_leads_team_v1",teamArgs);
  assert.equal(updatedTeam.status,200);
@@ -1323,7 +1330,7 @@ try{
  assert.equal((await collabRead(viewer,"tasks")).status,403);
  assert.equal((await collabWrite(viewer,"post",null,null,{body:"viewer denied"})).status,403);
  for(const [i,{page,drawer,activity}] of collabPages.entries()){
-  await drawer.getByRole("button",{name:"Activity",exact:true}).click();
+  await openDetailSection(drawer,"Activity");
   await activity.getByRole("button",{name:"Refresh Activity",exact:true}).click();
   await activity.getByText(message+" revised",{exact:true}).waitFor();
   for(const width of [390,768,1440]){
@@ -1331,7 +1338,7 @@ try{
    assert.ok(await drawer.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"ACT-02 Activity overflow "+roles[i]+" "+width);
   }
   if(i<3){
-   await drawer.getByRole("button",{name:"Tasks",exact:true}).click();
+   await openDetailSection(drawer,"Tasks");
    await drawer.getByRole("region",{name:"Tasks workspace"}).getByRole("article").getByText("ACT-02 scheduled review",{exact:true}).waitFor();
    for(const width of [390,768,1440]){
     await page.setViewportSize({width,height:844});
@@ -1357,7 +1364,7 @@ try{
  await page.goto(url);await page.waitForFunction(()=>window.plBoqFixtureReady===true);
  assert.equal(await page.evaluate(a=>window.plBoqFixture.open(a),admin),true);
  await page.getByRole("button",{name:"ACT-03 quotation fixture",exact:true}).click();
- const drawer=page.getByRole("dialog");await drawer.getByRole("button",{name:"Quotes",exact:true}).click();
+ const drawer=page.getByRole("dialog");await openDetailSection(drawer,"Quotes");
  const panel=drawer.getByRole("region",{name:"Quotes workspace"});
  const editor=panel.getByRole("form",{name:"Quotation editor"});
  await editor.getByLabel("Letterhead name",{exact:true}).fill("ACT03 Quotation Company");
@@ -1411,7 +1418,7 @@ try{
   await rolePage.goto(url);await rolePage.waitForFunction(()=>window.plBoqFixtureReady===true);
   assert.equal(await rolePage.evaluate(a=>window.plBoqFixture.open(a),account),true);
   await rolePage.getByRole("button",{name:"ACT-03 quotation fixture",exact:true}).click();
-  const roleDrawer=rolePage.getByRole("dialog");await roleDrawer.getByRole("button",{name:"Quotes",exact:true}).click();
+  const roleDrawer=rolePage.getByRole("dialog");await openDetailSection(roleDrawer,"Quotes");
   const rolePanel=roleDrawer.getByRole("region",{name:"Quotes workspace"});await rolePanel.getByText(reference,{exact:true}).waitFor();
   assert.equal(await rolePanel.getByRole("form",{name:"Quotation editor"}).count(),i<2?1:0);
   assert.equal(await rolePanel.getByRole("button",{name:"Download draft DOCX",exact:true}).count(),1);
