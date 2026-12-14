@@ -619,7 +619,7 @@ const articles: ManualArticle[] = [
     summary: "The request lifecycle supports My Requests, Request Queue and Release Queue with request details, comments, attachments and status actions.",
     prerequisites: "Material Sourcing is available and the existing signed request service exposes the required request capability.",
     steps: [
-      "Open Material Sourcing and choose My Requests, Request Queue or Release Queue, depending on the current navigation.",
+      "Open Material Sourcing and choose My Requests, Request Queue or Release Queue. Warehouse users see Release Queue in place of Request Queue.",
       "Select New request when the control is available.",
       "Enter the request name, request type, source inventory, invoice type, requested quantity and remarks as applicable.",
       "Submit the request and open it from the appropriate request list.",
