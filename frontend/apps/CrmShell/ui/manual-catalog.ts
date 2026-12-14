@@ -938,7 +938,7 @@ const articles: ManualArticle[] = [
       "Choose All networks or a specific network filter.",
       "Open a matching station to review its Site Details, hardware, FCC/dispenser, POS/business, site contact, deployment variables, Permit to Use and linked documents.",
       "Use the station tabs to review the relevant section. Use Sync to refresh the registry.",
-      "When Add Station or Edit Station is displayed, complete the required Site ID and station name fields and save.",
+      "When Add Station or Edit Station is displayed, complete the required Station ID, Company and Station name fields and save.",
       "Use the existing deployment-variable editor only when it is displayed and the required change has been confirmed."
     ],
     outcome: "The station list or selected station detail is displayed from the native FuelTrans station registry.",
