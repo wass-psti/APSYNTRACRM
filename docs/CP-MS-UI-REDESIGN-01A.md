@@ -16,7 +16,7 @@ The route retains its React and TypeScript build boundary. Its React controls re
 | Shared action presentation and native register | `frontend/apps/MaterialSourcing/presentation.js`, `native-screen.js`, `native-screen.css` |
 | React register | `ui/MaterialRegistry.js`, `ui/components/RegistryMetrics.js`, `ui/components/MaterialIcon.tsx`, `tsconfig.json` |
 | Forms, requests and overlays | `frontend/material-sourcing-add-material.js`, `frontend/apps/MaterialSourcing/request-lifecycle-ui.js`, `request-lifecycle.css`, route stylesheet |
-| Qualification | `scripts/cp-ms-crm-03-browser.mjs`, `frontend/tests/cp-crm-fe-mod-02a-react.test.mjs`, `material-sourcing-request-lifecycle.test.mjs` |
+| Qualification | `scripts/cp-ms-crm-03-browser.mjs`, `scripts/pages-smoke.mjs`, `frontend/tests/cloudflare-production-build.test.mjs`, `frontend/tests/cp-crm-fe-mod-02a-react.test.mjs`, `material-sourcing-request-lifecycle.test.mjs` |
 
 No database, authorization, calculation, schema, write, transport or workspace changes were made. Add Material for an existing Requestor still uses the create-only policy from #1535. No real records are needed for fixture acceptance.
 

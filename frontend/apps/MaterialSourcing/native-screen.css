@@ -711,3 +711,16 @@ html[data-aps-monday-theme="dark"] .mrh-detail-drawer {
 }
 html[data-aps-monday-theme="dark"] .mrh-detail-drawer .mrh-detail-source.local { color: #a4e8be; background: #173c2d; }
 html[data-aps-monday-theme="dark"] .mrh-detail-drawer .mrh-detail-source.import { color: #a6ccff; background: #1c3557; }
+.ms-native-sourcing .ms-native-brand .ms-native-eyebrow {
+  display: block; margin-bottom: 3px; color: var(--ms-accent);
+  font-size: 10px; font-weight: 750; line-height: 1.35; letter-spacing: .08em;
+}
+.ms-native-sourcing--add .ms-native-metrics-panel summary {
+  display: flex; justify-content: flex-start; align-items: center; flex-wrap: wrap;
+  gap: 5px 10px; padding: 8px; border: 1px solid var(--ms-line); border-radius: 10px;
+  background: var(--ms-surface); text-transform: none; letter-spacing: 0;
+}
+.ms-native-sourcing--add .ms-native-metrics-panel summary::-webkit-details-marker { display: none; }
+.ms-native-sourcing--add .ms-native-metrics-panel summary::before { content: ""; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(-45deg); margin-inline: 3px; }
+.ms-native-sourcing--add .ms-native-metrics-panel[open] summary::before { transform: rotate(45deg); }
+.ms-native-sourcing--add .ms-native-metrics-panel summary small { font-size: 11px; font-weight: 500; }
