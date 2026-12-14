@@ -1717,3 +1717,28 @@
     justify-content: flex-start;
   }
 }
+
+/* The CRM sidebar supplies the same signed destinations only while visible. */
+@media (min-width: 981px) {
+  #app
+    .shell:not(.sidebar-user-collapsed):has(
+      .aps-sidebar:not(.aps-sidebar-searching):not([data-apps-folded])
+        [data-sidebar-app-group="intracom"].is-current-app
+        [data-sidebar-app-toggle][aria-expanded="true"]
+    )
+    #intracom-native-host
+    .ic-portal[data-ic-renderer="react-native"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #app
+    .shell:not(.sidebar-user-collapsed):has(
+      .aps-sidebar:not(.aps-sidebar-searching):not([data-apps-folded])
+        [data-sidebar-app-group="intracom"].is-current-app
+        [data-sidebar-app-toggle][aria-expanded="true"]
+    )
+    #intracom-native-host
+    .ic-portal[data-ic-renderer="react-native"]
+    > .ic-portal__sidebar {
+    display: none;
+  }
+}

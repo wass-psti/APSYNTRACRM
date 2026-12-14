@@ -1,3 +1,4 @@
+import {intracomHref} from './intracom-route.js';
 /** Presentation data for the CRM application navigation pilots.
  * Callers supply existing signed view eligibility; this module grants no access.
  */
@@ -62,7 +63,7 @@ function orderSidebarHref(id, filters){
  return id==='dashboard'?href.replace('#/order-intake','#/order-intake/dashboard'):href;
 }
 
-export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null,fuelTrack=null,tradeLink=null,fuelTrans=null,employeeEvaluation=null,materialSourcing=null,workTracer=null}={}){
+export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null,fuelTrack=null,tradeLink=null,fuelTrans=null,employeeEvaluation=null,materialSourcing=null,workTracer=null,intracom=null}={}){
  const order=parseOrderIntakeRoute(orderRoute);
  return {
   'order-intake':{
@@ -73,6 +74,14 @@ export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null
   ...(fuelTrack?{fueltrack:fuelTrackSidebarGroup(fuelTrack)}:{}),
   ...(tradeLink?{tradelink:tradeLinkSidebarGroup(tradeLink)}:{}),
   ...(fuelTrans?.links?.length?{fueltrans:fuelTransSidebarGroup(fuelTrans)}:{}),
+  ...(intracom?.sections?.length?{'intracom':{
+   selected:intracom.selected,
+   items:intracom.sections.map(({id,label})=>({
+    id,label,href:intracomHref(id),
+    ...(id==='notifications'&&Number.isSafeInteger(intracom.unread)&&intracom.unread>0?
+      {badge:intracom.unread>99?'99+':String(intracom.unread),badgeLabel:intracom.unread+' unread notifications'}:{})
+   }))
+  }}:{}),
   ...(workTracer?{'daily-department-activity':{
    selected:workTracer.selected,
    items:WORKTRACER_VIEWS.map(({id,label})=>({id,label,href:workTracerHref(id)}))
