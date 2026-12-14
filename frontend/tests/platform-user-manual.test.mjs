@@ -37,9 +37,9 @@ test("the production HTML loads the versioned manual-aware shell and React host"
   const shell=readFileSync("frontend/monday-inspired-ui.js","utf8");
   const tools=readFileSync("frontend/user-manual-tools.js","utf8");
   const reactHost=readFileSync("frontend/global-search-react-host.js","utf8");
-  assert.match(html,/monday-inspired-ui\\.js\\?v=[^"]*cp-platform-user-manual-01a/);
-  assert.match(shell,/shell-navigation\\.js\\?v=[^']*cp-platform-user-manual-01a/);
-  assert.match(tools,/global-search-react-host\\.js\\?v=cp-platform-user-manual-01a/);
+  assert.match(html,/monday-inspired-ui\.js\?v=[^"]*cp-platform-user-manual-01a/);
+  assert.match(shell,/shell-navigation\.js\?v=[^']*cp-platform-user-manual-01a/);
+  assert.match(tools,/global-search-react-host\.js\?v=cp-platform-user-manual-01a/);
   assert.match(reactHost,/cp-crm-ui-redesign-01a-20261213-components01b-shell01-manual01a/);
 });
 
