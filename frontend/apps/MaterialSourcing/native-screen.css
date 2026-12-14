@@ -1043,3 +1043,4 @@ html[data-aps-monday-theme="dark"] .mrh-detail-drawer .mrh-detail-source.import 
 @media (prefers-reduced-motion: no-preference) {
   .ms-native-sourcing .ms-ui-overview-chevron { transition: transform .15s ease; }
 }
+.ms-native-sourcing .ms-native-table thead th[aria-sort="ascending"] button .ms-ui-icon { transform: rotate(180deg); }

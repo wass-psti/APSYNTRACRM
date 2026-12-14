@@ -51,7 +51,7 @@ export function RegistryTable({model}){
  return h('div',{className:'ms-native-table-scroll mrh-tracker-table-scroll',role:'region','aria-label':'Horizontally scrollable materials table',tabIndex:0},
   h('table',{ref:table,className:'ms-native-table mrh-tracker-table','data-ms-react-table':''},
    h('thead',null,h('tr',null,model.columns.map(([key,label,kind])=>h('th',{key,scope:'col','data-ms-col':key,'aria-sort':sort.key===key?(sort.ascending?'ascending':'descending'):undefined},
-    ['identity','public'].includes(kind)?h('button',{type:'button','data-action':'mrh-native-sort','data-column':key,'aria-label':'Sort by '+label},label,' ',h(MaterialIcon,{name:'arrow-down-up'})):label)))),
+    ['identity','public'].includes(kind)?h('button',{type:'button','data-action':'mrh-native-sort','data-column':key,'aria-label':'Sort by '+label},label,' ',h(MaterialIcon,{name:'chevrons-down'})):label)))),
    h('tbody',{'aria-label':model.projection.records[0]?.group||'Main group'},
     sort.rows.length?sort.rows.map(row=>h('tr',{key:row.record.id,'data-ms-item':row.record.id},model.columns.map(column=>h(RegistryCell,{key:column[0],row,column,model})))):h('tr',null,h('td',{className:'ms-native-empty-state',colSpan:model.columns.length},h('strong',null,'No matching materials'),h('span',null,'Adjust the search or filters to see more records.'))))));
 }

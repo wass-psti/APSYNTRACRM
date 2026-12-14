@@ -74,7 +74,7 @@ export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),op
  options={...options,canCreate:features.canCreateMaterial===true,canArchiveRestore:features.canArchiveRestore===true};
  const metricFilter=source=>adding?null:{source,active:filters.source===source};
  const headings=columns.map(([key,label,kind])=>'<th scope="col" data-ms-col="'+key+'">'+
-  (kind==='identity'||kind==='public'?'<button type="button" data-action="mrh-native-sort" data-column="'+key+'" aria-label="Sort by '+escape(label)+'">'+escape(label)+' '+materialIcon('arrow-down-up')+'</button>':escape(label))+'</th>').join('');
+  (kind==='identity'||kind==='public'?'<button type="button" data-action="mrh-native-sort" data-column="'+key+'" aria-label="Sort by '+escape(label)+'">'+escape(label)+' '+materialIcon('chevrons-down')+'</button>':escape(label))+'</th>').join('');
  const {views,tools}=materialNavigation({features,adding,count:fmt(all.length)});
  const controls=items=>items.map(({label,icon,badge,current,primary,attributes={}})=>{
   const body=materialIcon(icon)+'<span>'+escape(label)+'</span>'+
