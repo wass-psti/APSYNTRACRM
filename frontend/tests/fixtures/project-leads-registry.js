@@ -1,3 +1,5 @@
+import {sidebarPilotGroups,renderSidebarPilotGroup} from "../../app-sidebar-pilot.js";
+import {parseProjectLeadsView,projectLeadsHref} from "../../apps/ProjectLeads/navigation.js";
 import {createProjectLeadsHostSync} from "../../project-leads-host.js";
 import {WORK_MANAGEMENT_WORKSPACE_ID as workspaceId} from "../../workspace-identity.js";
 
@@ -9,6 +11,7 @@ const auth={isSignedIn:true,userId};
 const calls=[];
 const lifecycle=new URLSearchParams(location.search).get("lifecycle")==="1";
 const engineering=new URLSearchParams(location.search).get("engineering")==="1";
+const crmSidebar=new URLSearchParams(location.search).has("crmSidebar");
 const navigation=new URLSearchParams(location.search).get("navigation")==="1";
 const engineeringLifecycle=new URLSearchParams(location.search).get("engineeringLifecycle")==="1";
 const engineeringRows=new Map();
@@ -23,7 +26,7 @@ function related(client,kind){const key=client+":"+kind;if(!records.has(key))rec
 let row={userId:target,projectUserId:second,name:"Fixture Member",role:"viewer",enabled:false,revision:1};
 let hold=false,release=null;
 const api={async rpc(name,args){
- if(name==="project_leads_quotes_v1")throw Object.assign(Error("Optional quotes RPC not installed"),{code:"PGRST202"});
+ if(name==="project_leads_quotes_v1"&&!crmSidebar)throw Object.assign(Error("Optional quotes RPC not installed"),{code:"PGRST202"});
  if(name==="project_leads_collaboration_v1")throw Object.assign(Error("Optional collaboration RPC not installed"),{code:"PGRST202"});
  if(name==="project_leads_progress_v1")throw Object.assign(Error("Optional progress RPC not installed"),{code:"PGRST202"});
  calls.push({name,args});
@@ -38,9 +41,13 @@ const api={async rpc(name,args){
   return {...row,contract:"project-leads-membership-change-v1",workspaceId};
  }
  const base={workspaceId,crmUserId:userId,actor:{id,name:"Fixture Actor",role:actorRole,commercial:["admin","sales_estimator"].includes(actorRole)}};
+ if(crmSidebar&&name==="project_leads_team_v1")return {...base,contract:"project-leads-team-v1",limit:args.p_limit,offset:args.p_offset,count:0,disciplines:[],summary:{activeUsers:0,openLeadAssignments:0,assignedTasks:0,unassignedTasks:0,unavailableAssigneeTasks:0},items:[],unassigned:[]};
+ if(crmSidebar&&name==="project_leads_catalog_v1")return {...base,contract:"project-leads-catalog-v1",kind:args.p_kind,limit:args.p_limit,offset:args.p_offset,count:0,items:[],categories:[],suppliers:[],units:[],currencies:[]};
+ if(crmSidebar&&name==="project_leads_rfq_v1")return {...base,contract:"project-leads-rfq-v1",limit:args.p_limit,offset:args.p_offset,count:0,items:[]};
+ if(crmSidebar&&name==="project_leads_quotes_v1")return {...base,contract:"project-leads-quotes-v1",lead:null,limit:args.p_limit,offset:args.p_offset,count:0,items:[],followUps:[]};
  if(navigation&&name==="project_leads_native_lead_documents_v1")return {...base,contract:"project-leads-native-lead-documents-v1",leadId:args.p_lead_id,items:[{id:second,fileId:id,filename:"Reference fixture.pdf",category:"OTHER",mimeType:"application/pdf",sizeBytes:42,checksum:"a".repeat(64),fileVersion:1,createdAt:"2026-12-08T00:00:00Z",scannedAt:null,current:true,nativeAvailable:true,contentIndexed:false}],nextCursor:null};
  if(navigation&&name==="project_leads_handover_v1"){const lead=leadRows.get(args.p_lead_id);if(!lead)throw Error("Missing lead");return {...base,contract:"project-leads-handover-v1",lead:structuredClone(lead),editable:false,locked:lead.stage.key==="handed_over",checklist:[],managers:[],quotes:[],orders:[],handover:{id:lead.id,version:1,managerId:null,managerName:"Fixture Member",completedAt:lead.stage.key==="handed_over"?"2026-12-08T00:00:00Z":null},project:{id:lead.id,code:lead.id===id?"PRJ-001":"PRJ-002",status:"ACTIVE"},canComplete:false,canReopen:false,currencies:[],attachments:[],procurement:{blockers:[],generation:null,preview:null},blockers:[]};}
- if(name==="project_leads_configuration_v1")return {...base,contract:"project-leads-configuration-v1",...(engineering?{engineeringWorkspace:true,engineeringLifecycle}:{}),stages:[{key:"open",label:"Open"},...(lifecycle?[{key:"engineering",label:"Engineering"},{key:"stuck",label:"Stuck"}]:[])],types:[{key:"project",label:"Project"}],sources:[{key:"email",label:"Email"}],lostReasons:[],currencies:[{code:"PHP"},{code:"USD"}],assignees:[{id:second,name:"Fixture Member"}]};
+ if(name==="project_leads_configuration_v1")return {...base,contract:"project-leads-configuration-v1",...(engineering?{engineeringWorkspace:true,engineeringLifecycle}:{}),...(crmSidebar?{catalogLifecycle:true}:{}),stages:[{key:"open",label:"Open"},...(lifecycle?[{key:"engineering",label:"Engineering"},{key:"stuck",label:"Stuck"}]:[])],types:[{key:"project",label:"Project"}],sources:[{key:"email",label:"Email"}],lostReasons:[],currencies:[{code:"PHP"},{code:"USD"}],assignees:[{id:second,name:"Fixture Member"}]};
  if(engineering&&(["project_leads_engineering_v1","project_leads_save_engineering_brief_v1","project_leads_apply_engineering_template_v1"].includes(name)||(engineeringLifecycle&&/project_leads_(create|update)_engineering_(register|visit|deliverable)_v1|project_leads_save_engineering_review_policy_v1/.test(name)))){
   if(actorRole==="viewer")throw Error("Denied");
   const key=args.p_lead_id,lead=leadRows.get(key);if(!lead)throw Error("Missing lead");
@@ -139,7 +146,37 @@ const api={async rpc(name,args){
 }};
 const container=document.querySelector("#pl-root");
 const sync=createProjectLeadsHostSync({enabled:true,lifecycleEnabled:lifecycle,nativeLeadDocumentsEnabled:navigation});
-const input={container,auth,api,workspaceId};
+let rail,accepted=location.hash||projectLeadsHref("registry");
+const appRoot=container;
+if(crmSidebar){
+ const shell=document.createElement("div");
+ shell.className="shell";shell.id="app";
+ rail=document.createElement("aside");rail.className="aps-sidebar";
+ container.before(shell);shell.append(rail,container);
+ container.id="project-leads-native-host";
+ Object.assign(rail.style,{width:"240px",position:"fixed",height:"100vh",overflow:"auto",background:"#fff"});
+ container.style.marginLeft="248px";
+ if(!location.hash)history.replaceState(null,"",accepted);
+ window.addEventListener("hashchange",()=>{
+  const view=parseProjectLeadsView(location.hash);
+  if(view&&sync.select({view,userId,workspaceId})===false)history.replaceState(null,"",accepted);
+ });
+}
+function receive(data){
+ if(!data){rail.replaceChildren();return;}
+ if(!data.waiting){
+  const href=projectLeadsHref(data.selected);
+  const write=data.from&&location.hash===projectLeadsHref(data.from)&&
+   (data.mode==="replace"||data.mode==="push"&&accepted===location.hash);
+  if(location.hash===href||write){
+   if(href!==location.hash)history[data.mode==="push"?"pushState":"replaceState"](null,"",href);
+   accepted=href;
+  }
+ }
+ rail.innerHTML=renderSidebarPilotGroup({key:"project-leads",label:"Project Leads",parent:'<a href="#/project-leads">Project Leads</a>',
+  active:true,escape:String,chevron:"",group:sidebarPilotGroups({projectLeads:data})["project-leads"]});
+}
+const input={container:appRoot,auth,api,workspaceId,...(crmSidebar?{onNavigation:receive}:{})};
 window.plFixture={
  calls,async open(role="admin"){await sync();actorRole=role;return sync(input);},
  same:()=>sync(input),switchWorkspace:()=>sync({...input,workspaceId:second}),

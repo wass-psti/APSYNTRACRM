@@ -1,5 +1,6 @@
 import {intracomHref} from './intracom-route.js';
 import {INVENTORY_VIEWS,inventoryHref} from './inventory-route.js';
+import {projectLeadsHref} from './apps/ProjectLeads/navigation.js';
 /** Presentation data for the CRM application navigation pilots.
  * Callers supply existing signed view eligibility; this module grants no access.
  */
@@ -64,7 +65,7 @@ function orderSidebarHref(id, filters){
  return id==='dashboard'?href.replace('#/order-intake','#/order-intake/dashboard'):href;
 }
 
-export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null,fuelTrack=null,tradeLink=null,fuelTrans=null,employeeEvaluation=null,materialSourcing=null,workTracer=null,intracom=null,inventory=null}={}){
+export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null,fuelTrack=null,tradeLink=null,fuelTrans=null,employeeEvaluation=null,materialSourcing=null,workTracer=null,intracom=null,inventory=null,projectLeads=null}={}){
  const order=parseOrderIntakeRoute(orderRoute);
  return {
   'order-intake':{
@@ -75,6 +76,10 @@ export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null
   ...(fuelTrack?{fueltrack:fuelTrackSidebarGroup(fuelTrack)}:{}),
   ...(tradeLink?{tradelink:tradeLinkSidebarGroup(tradeLink)}:{}),
   ...(fuelTrans?.links?.length?{fueltrans:fuelTransSidebarGroup(fuelTrans)}:{}),
+  ...(projectLeads?.items?.length?{'project-leads':{
+   selected:projectLeads.selected,
+   items:projectLeads.items.map(({id,label,group,disabled})=>({id,label,group,disabled,href:projectLeadsHref(id)}))
+  }}:{}),
   ...(inventory?{inventory:{
    selected:inventory.selected,
    items:INVENTORY_VIEWS.map(({id,label})=>({id,label,href:inventoryHref(id)}))
@@ -120,10 +125,12 @@ export function renderSidebarPilotGroup({key,label,parent,group,active,escape,ch
   '" data-sidebar-focus="'+escape(key)+':toggle" aria-label="'+escape(label+' sections')+
   '" aria-expanded="'+active+'" aria-controls="'+id+'">'+chevron+'</button></div>'+
   '<ul class="aps-sidebar-app-sections" id="'+id+'" aria-label="'+escape(label+' sections')+'"'+
-  (active?'':' hidden')+'>'+group.items.map(item=>{
+  (active?'':' hidden')+'>'+group.items.map((item,index)=>{
    const selected=active&&item.id===group.selected;
    const focus=escape(key+':'+item.id);
-   return '<li class="aps-sidebar-app-section">'+(item.disabled?
+   const heading=item.group&&item.group!==group.items[index-1]?.group?
+    '<li class="aps-sidebar-child-group-label">'+escape(item.group)+'</li>':'';
+   return heading+'<li class="aps-sidebar-app-section">'+(item.disabled?
     '<span class="aps-sidebar-app-child'+(selected?' is-current':'')+'" aria-disabled="true"'+
      (selected?' aria-current="page"':'')+'>'+escape(item.label)+'</span>':
     '<a class="aps-sidebar-app-child'+(selected?' is-current':'')+'" href="'+escape(item.href)+
