@@ -9,7 +9,7 @@ import {ControllerText} from './components/ControllerText.js';
 const button=(action,label,attrs={})=>h(Button,{type:'button',variant:'outline','data-action':action,...attrs},label);
 function Header(){
  return h('header',{className:'ms-native-header'},h('div',{className:'ms-native-brand'},
-  h('span',{className:'ms-native-logo'},h(MaterialIcon,{name:'clipboard-list'})),h('div',null,h('span',{className:'ms-native-eyebrow'},'PROCUREMENT WORKSPACE'),h('h2',null,'Material Sourcing'),h('p',null,'Track materials, requests and procurement in one place.'))),
+  h('span',{className:'ms-native-logo'},h(MaterialIcon,{name:'clipboard-list'})),h('div',null,h('span',{className:'ms-native-eyebrow'},'Procurement workspace'),h('h2',null,'Material Sourcing'),h('p',null,'Manage your material register, requests, and supplier references.'))),
   h('div',{className:'ms-native-header-actions'},button('refresh-board',[h(MaterialIcon,{key:'icon',name:'refresh-cw'}),' Refresh'],{className:'secondary','aria-label':'Refresh Material Sourcing'})));
 }
 function Tabs({model}){
@@ -39,14 +39,13 @@ function Archive({model}){
   archivedRows.length?h('ul',null,archivedRows.map(row=>h('li',{key:row.id},h('span',null,h('strong',null,row.title),h('small',null,'Archived '+registryDate(row.archived_at))),features.canArchiveRestore===true?button('mrh-native-restore','Restore',{className:'secondary','data-id':row.id,'aria-label':'Restore material '+row.title}):null))):h('p',null,'No archived Main group materials in the loaded records.'));
 }
 function RegistryList({model,filters}){
- const {ordinaryOnly,records,all}=model;
+ const {ordinaryOnly}=model;
  return h('section',{className:'ms-native-list-panel','aria-label':'All items'},
-  h('div',{className:'ms-native-list-header'},h('div',null,h('span',{className:'ms-native-eyebrow'},'MATERIAL REGISTER'),h('h3',null,'All items'),h('p',null,ordinaryOnly?'Review material details, sourcing information and delivery requirements.':'Review material details, sourcing information, commercial values and delivery requirements.')),
-   h('div',{className:'ms-native-list-summary'},h('strong',null,fmt(records.length)),h('span',null,'shown of '+fmt(all.length)+' items'))),
+  h('div',{className:'ms-native-list-header'},h('div',null,h('h3',null,'Material register'),h('p',null,ordinaryOnly?'Search and filter material specifications and delivery requirements.':'Search material specifications, commercial values and delivery requirements.'))),
   // Native workflows own the descendants of these empty panels.
   h('section',{className:'ms-native-surface ms-procurement-workflow','aria-label':'RFQ and procurement workflow','data-ms-procurement-workflow':'',hidden:true}),
   h('div',{className:'ms-native-surface ms-native-list-surface'},h(Toolbar,{model,filters}),
-   h('div',{className:'ms-native-table-caption'},h('span',{className:'ms-native-table-caption-title'},'MAIN GROUP ',h('b',null,fmt(all.length))),h('small',null,ordinaryOnly?'Scroll horizontally to view material columns':'Scroll horizontally to view all sourcing and commercial columns')),
+   h('div',{className:'ms-native-table-caption'},h('span',{className:'ms-native-table-caption-title'},'Main group'),h('small',null,ordinaryOnly?'Scroll for more columns':'Scroll for sourcing and cost columns')),
    h(RegistryTable,{model})),
   h(Archive,{model}));
 }
@@ -58,8 +57,7 @@ export function MaterialRegistry({model,filters,onReady}){
   h('div',{className:'ms-native-body'},h(Tabs,{model}),
    h('section',{className:'ms-request-lifecycle','data-ms-request-lifecycle':'','aria-label':'Material requests',hidden:true}),
    h('section',{id:'ms-procurement-references',className:'ms-native-surface','aria-label':'Procurement references','data-ms-procurement-references':'',hidden:true}),
-   h(RegistryMetrics,{model,filters}),
-   features.canViewCommercial?h('div',{className:'ms-native-rates'},h('span',{className:'ms-native-rates-label'},'⇄ FOREX reference'),h(ControllerText,{as:'small','data-ms-fx-summary':'',initial:'Latest FOREX board rates have not loaded.'})):null,
+   h(RegistryMetrics,{model,filters},features.canViewCommercial?h('div',{className:'ms-native-rates'},h('span',{className:'ms-native-rates-label'},h(MaterialIcon,{name:'activity'}),' FOREX reference'),h(ControllerText,{as:'small','data-ms-fx-summary':'',initial:'Latest FOREX board rates have not loaded.'})):null),
    !projection.itemsComplete?warning('Partial board page: counts, filters and exports apply to loaded records only.'):null,
    projection.deferred.length?warning('Other-group or archived records are outside the current sourcing projection; their identities remain unchanged.'):null,
    projection.missingPublicFields.length?warning('Some sourcing fields are not available in this board projection.'):null,

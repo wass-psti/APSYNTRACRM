@@ -222,7 +222,7 @@ export function mountMaterialRequestLifecycle(host,{api,auth,workspaceId,role,ca
  const userId=auth?.userId,client=createRequestLifecycleClient({api,workspaceId,userId,role,capabilities});
  const state={view:'mine',items:[],cursor:null,selected:null,loading:false,error:'',role:String(role).toUpperCase(),capabilities:client.capabilities};
  const doc=host.ownerDocument,win=doc.defaultView;
- const styleHref=new URL('./request-lifecycle.css?v=cp-ms-ui-redesign-01a',import.meta.url).href;
+ const styleHref=new URL('./request-lifecycle.css?v=cp-ms-ui-redesign-02a',import.meta.url).href;
  if(![...doc.querySelectorAll('link[rel="stylesheet"]')].some(link=>link.href===styleHref)){
   const link=doc.createElement('link');link.rel='stylesheet';link.href=styleHref;doc.head.append(link);
  }
@@ -231,8 +231,13 @@ export function mountMaterialRequestLifecycle(host,{api,auth,workspaceId,role,ca
  let readSerial=0,writing=false,blockedForm=false,refreshTimer=null,listExtended=false;
  let lastRead=0,refreshing=false;
  const active=()=>panel.isConnected&&!panel.hidden&&isCurrent();
- const updateViewButtons=()=>host.querySelectorAll('[data-ms-request-view]').forEach(button=>
-  button.setAttribute('aria-pressed',String(!panel.hidden&&button.dataset.msRequestView===state.view)));
+ const updateViewButtons=()=>{
+  host.querySelectorAll('[data-ms-request-view]').forEach(button=>
+   button.setAttribute('aria-pressed',String(!panel.hidden&&button.dataset.msRequestView===state.view)));
+  const register=host.querySelector('.ms-ui-view-group .mrh-active-view');
+  if(panel.hidden)register?.setAttribute('aria-current','page');
+  else register?.removeAttribute('aria-current');
+ };
  const render=()=>{
   if(!active())return;
   const body=state.selected?.__form==='reject'?renderRejectForm():

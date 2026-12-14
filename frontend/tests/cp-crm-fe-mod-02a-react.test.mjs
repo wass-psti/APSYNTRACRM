@@ -27,5 +27,14 @@ test('React presentation retains delegated actions, table hooks, role column cou
   assert.equal(react.includes('data-ms-derived'),!ordinaryOnly);
   assert.match(react,/data-ms-request-lifecycle/);
   assert.match(react,/id="mrh-tracker-search"/);
+  for(const html of [native,react]){
+   assert.match(html,/<details class="ms-native-metrics-panel">/);
+   assert.match(html,/Sourcing overview/);
+   assert.match(html,/Material register/);
+  }
+  const opened={...input,overviewOpen:true};
+  assert.match(renderNativeMaterialSourcing(detail,{},now,opened),/<details class="ms-native-metrics-panel" open>/);
+  assert.match(renderToStaticMarkup(h(MaterialRegistry,{model:projectMaterialRegistry(detail,{},now,opened),filters:{},onReady(){}})),/<details class="ms-native-metrics-panel" open="">/);
+
  }
 });

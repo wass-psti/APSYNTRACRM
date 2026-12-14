@@ -40,3 +40,17 @@ html[data-aps-monday-theme="dark"] .ms-native-sourcing .ms-request-status.reject
 .ms-native-sourcing .ms-request-card p { margin: 0; color: var(--ms-muted); }
 .ms-native-sourcing .ms-request-lifecycle [data-ms-request-action="back"] { justify-self: start; }
 .ms-native-sourcing .ms-request-lifecycle .ms-request-form { padding: 14px; border-radius: 12px; border: 1px solid var(--ms-line); }
+
+/* CP-MS-UI-REDESIGN-02A — use the same hierarchy as the register and form. */
+.ms-native-sourcing .ms-request-toolbar { margin-bottom: 4px; }
+.ms-native-sourcing .ms-request-toolbar h3 { font-size: 18px; letter-spacing: -.022em; }
+.ms-native-sourcing .ms-request-card { padding: 12px; }
+.ms-native-sourcing .ms-request-card > div:first-child { align-items: center; }
+.ms-native-sourcing .ms-request-actions { justify-content: flex-start; }
+.ms-native-sourcing .ms-request-lifecycle .ms-request-form { background: var(--ms-bg); max-width: 800px; }
+.ms-native-sourcing .ms-request-lifecycle [data-ms-request-feedback]:not([hidden]) {
+  padding: 9px 12px;
+  border-inline-start: 3px solid var(--ms-alert);
+  border-radius: 7px;
+  background: var(--ms-control);
+}

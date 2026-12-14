@@ -1,4 +1,5 @@
 import {createElement as h} from 'react';
+import {materialOverview} from '../../presentation.js';
 import {MaterialIcon} from './MaterialIcon.tsx';
 import {ControllerText} from './ControllerText.js';
 
@@ -19,17 +20,23 @@ function Distribution({local,imported,unknown}){
    [['local','Local',local],['import','Import',imported],['unknown','Unspecified',unknown]].map(([tone,label,count])=>h('div',{key:tone,className:'ms-native-legend'},h('span',{className:'ms-native-dot-'+tone,'aria-hidden':true},'●'),' '+label+': ',h('b',null,fmt(count)))),
    h('small',null,'Record count, not cost')));
 }
-export function RegistryMetrics({model,filters}){
+export function RegistryMetrics({model,filters,children}){
  const {features,heading,all,local,imported,unknown}=model;
  const sourceFilter=source=>({source,active:filters.source===source});
- return h('details',{className:'ms-native-metrics-panel',open:true},
-  h('summary',null,h('span',null,'Key metrics'),h('small',null,'Current sourcing overview')),
-  h('div',{className:'ms-native-metrics'},
+ const overview=materialOverview(model);
+ return h('details',{className:'ms-native-metrics-panel',open:model.overviewOpen||undefined},
+  h('summary',null,
+   h('span',{className:'ms-ui-overview-title'},h(MaterialIcon,{name:'chart-no-axes-column'}),h('strong',null,overview.title)),
+   h('span',{className:'ms-ui-overview-counts'},
+    h('span',null,h('b',null,fmt(overview.total)),' '+overview.headline.toLowerCase()),
+    h('span',null,h('b',null,fmt(overview.local)),' local'),h('span',null,h('b',null,fmt(overview.imported)),' import')),
+   h('span',{className:'ms-ui-overview-chevron'},h(MaterialIcon,{name:'chevron-right'}))),
+  h('div',{className:'ms-ui-overview-content'},h('div',{className:'ms-native-metrics'},
    h(Metric,{label:heading,value:fmt(all.length),icon:'clipboard-list'}),
    features.canViewCommercial?h(Metric,{label:'Total buying (PHP)',value:'—',symbol:'₱',note:'Current complete pricing only',financialKey:'buying'}):null,
    h(Metric,{label:'Local',value:fmt(local),icon:'map-pin',sourceFilter:sourceFilter('Local')}),
    h(Metric,{label:'Import',value:fmt(imported),icon:'truck',sourceFilter:sourceFilter('Import')}),
    features.canViewCommercial?h(Metric,{label:'USD / PHP',value:'—',symbol:'$',note:'FOREX board',financialKey:'usd'}):null,
    features.canViewCommercial?h(Metric,{label:'EUR / PHP',value:'—',symbol:'€',note:'FOREX board',financialKey:'eur'}):null,
-   h(Distribution,{local,imported,unknown})));
+   h(Distribution,{local,imported,unknown})),children));
 }

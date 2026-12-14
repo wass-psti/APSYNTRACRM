@@ -103,7 +103,13 @@ try{
     if(empty)return {};
     return {'Buying Price':{value:123.45,revision:1},'Currency':{value:'USD',revision:1},'Vendor Details':{value:'<synthetic vendor>',revision:1},'Selling Price (VAT-EX)':{value:190,revision:2}};
    }};
-  const render=(nextFilters=filters,options={})=>{filters=nextFilters;host.innerHTML=native.renderNativeMaterialSourcing(detail,filters,new Date('2026-11-27T12:00:00Z'),{workspaceId,canCreate:true,...options});};
+  const render=(nextFilters=filters,options={})=>{
+   filters=nextFilters;
+   const previous=host.querySelector('.ms-native-sourcing');
+   const previousView=previous?.classList.contains('ms-native-sourcing--add')?'add':'list';
+   const overviewOpen=previousView===(options.view||'list')&&previous?.querySelector('.ms-native-metrics-panel')?.open===true;
+   host.innerHTML=native.renderNativeMaterialSourcing(detail,filters,new Date('2026-11-27T12:00:00Z'),{workspaceId,canCreate:true,overviewOpen,...options});
+  };
   host.addEventListener('click',e=>{
    const button=e.target.closest('button[data-action]');if(!button)return;
    if(button.dataset.action==='mrh-native-source'){
@@ -135,6 +141,19 @@ try{
  check(await rows.count()===3,'native projection displays all three synthetic UUID records');
  check(await page.locator('thead th[data-ms-col]').count()===24,'24 reference columns');
  check(await page.locator('.ms-native-list-panel').count()===1,'redesigned All items workspace is mounted');
+ const firstOverview=page.locator('.ms-native-metrics-panel').first();
+ const registerTop=()=>page.locator('.ms-native-list-toolbar').evaluate(el=>el.getBoundingClientRect().top+scrollY);
+ check(await firstOverview.locator('.ms-native-metrics').first().isHidden(),'initial register de-emphasizes expanded metrics');
+ const startingTop=await registerTop();
+ if(visualDir)await page.screenshot({path:resolve(visualDir,'02a-register-first-desktop.png'),fullPage:true});
+ await firstOverview.locator('summary').focus();
+ await page.keyboard.press('Space');
+ check(await firstOverview.locator('.ms-native-metrics').first().isVisible(),'keyboard expands the sourcing overview');
+ check((await registerTop())-startingTop>=140,'collapsed overview saves at least 140px above the register');
+ await page.keyboard.press('Space');
+ check(await firstOverview.locator('.ms-native-metrics').first().isHidden(),'keyboard collapses the overview without navigating');
+ await firstOverview.locator('summary').click();
+
  check(await page.locator('.ms-native-list-toolbar').count()===1,'redesigned toolbar retains the existing search and filter controls');
  const desktopLayout=await page.evaluate(()=>{
   const region=document.querySelector('.ms-native-table-scroll'),table=region?.querySelector('table');
@@ -289,6 +308,7 @@ try{
   if(visualDir)await page.screenshot({path:resolve(visualDir,'native-desktop-light.png'),fullPage:true});
  await page.locator('[data-action="mrh-native-source"][data-source="Local"]').click();
  check(await rows.count()===1&&(await rows.first().innerText()).includes('SYNTHETIC-B'),'reference Local card filters the list');
+ check(await firstOverview.locator('.ms-native-metrics').first().isVisible(),'overview stays expanded after filtering');
  await page.locator('[data-action="mrh-native-source"][data-source="Local"]').click();
  check(await rows.count()===3,'same card clears source filter');
  await page.locator('#mrh-tracker-source').selectOption('Unknown');
@@ -377,6 +397,7 @@ try{
   const layout=await page.evaluate(()=>{const host=document.querySelector('.ms-native-sourcing'),scroller=host.querySelector('.ms-native-table-scroll');return {host:host.getBoundingClientRect().width,scroll:scroller.scrollWidth,client:scroller.clientWidth,document:document.documentElement.scrollWidth,viewport:innerWidth};});
   check(layout.host<=width&&layout.scroll>layout.client&&layout.document<=width+1,'contained horizontal scroll at '+width+'px');
  }
+ if(await firstOverview.locator('.ms-native-metrics').first().isHidden())await firstOverview.locator('summary').click();
  const metricStrip=await page.locator('.ms-native-metrics').first().evaluate(n=>{
   const style=getComputedStyle(n),item=n.querySelector('.ms-native-metric'),itemStyle=item&&getComputedStyle(item);
   return {display:style.display,wrap:style.flexWrap,overflow:style.overflowX,scrollable:n.scrollWidth>n.clientWidth,
