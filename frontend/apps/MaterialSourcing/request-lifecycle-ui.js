@@ -1,3 +1,4 @@
+import {materialIcon} from './presentation.js';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from '../../config.js';
 
 const BUCKET='material-request-hub-attachments';
@@ -184,7 +185,7 @@ function renderRequestCard(request,capabilities){
 function renderRequestDetail(request,capabilities,userId,role){
  const status=statusValue(request.approvalStatus),isAdmin=String(role).toUpperCase()==='ADMIN';
  const canEdit=capabilities.canEdit&&(isAdmin||(own(request,userId)&&['pending','rejected'].includes(status)&&!request.releasedDate));
- return '<div class="ms-request-detail"><button type="button" data-ms-request-action="back">← Back to requests</button>'+
+ return '<div class="ms-request-detail"><button type="button" data-ms-request-action="back">'+materialIcon('arrow-left')+' Back to requests</button>'+
   '<button type="button" data-ms-request-action="refresh">Refresh request</button><h3>'+esc(request.name)+'</h3><p><span class="ms-request-status '+status+'">'+statusLabel(status)+'</span> · Version '+esc(request.version)+'</p>'+
   (status==='rejected'&&canEdit?'<p class="ms-request-note">This existing update operation saves corrections but does not return a rejected request to the pending approval queue.</p>':'')+
   '<dl><dt>Request ID</dt><dd>'+esc(request.id)+'</dd><dt>Requestor</dt><dd>'+esc(request.creator?.name||'—')+'</dd>'+
@@ -221,7 +222,7 @@ export function mountMaterialRequestLifecycle(host,{api,auth,workspaceId,role,ca
  const userId=auth?.userId,client=createRequestLifecycleClient({api,workspaceId,userId,role,capabilities});
  const state={view:'mine',items:[],cursor:null,selected:null,loading:false,error:'',role:String(role).toUpperCase(),capabilities:client.capabilities};
  const doc=host.ownerDocument,win=doc.defaultView;
- const styleHref=new URL('./request-lifecycle.css?v=cp-ms-crm-12a',import.meta.url).href;
+ const styleHref=new URL('./request-lifecycle.css?v=cp-ms-ui-redesign-01a',import.meta.url).href;
  if(![...doc.querySelectorAll('link[rel="stylesheet"]')].some(link=>link.href===styleHref)){
   const link=doc.createElement('link');link.rel='stylesheet';link.href=styleHref;doc.head.append(link);
  }

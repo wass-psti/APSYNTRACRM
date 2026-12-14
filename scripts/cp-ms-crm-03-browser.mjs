@@ -154,10 +154,10 @@ try{
   return {rootFits:!!root&&root.getBoundingClientRect().width<=innerWidth+1,
    scrollable:!!region&&region.clientWidth>0&&region.scrollWidth>region.clientWidth,
    firstSticky:!!first&&getComputedStyle(first).position==='sticky',
-   secondSticky:!!second&&getComputedStyle(second).position==='sticky'};
+   secondUnpinned:!!second&&getComputedStyle(second).left==='auto'};
  });
- check(mobileLayout.rootFits&&mobileLayout.scrollable&&mobileLayout.firstSticky&&mobileLayout.secondSticky,
-  'mobile layout remains contained with a scrollable table and sticky identity columns');
+ check(mobileLayout.rootFits&&mobileLayout.scrollable&&mobileLayout.firstSticky&&mobileLayout.secondUnpinned,
+  'mobile layout remains contained with a scrollable table and only the material name pinned');
  await page.setViewportSize({width:1440,height:900});
 
  check(await page.evaluate(()=>window.msFixture.reads())===0,'no commercial calls on initial render');
@@ -317,7 +317,10 @@ try{
  check(await rows.first().locator('[data-ms-commercial="buyingPrice"]').textContent()==='—','successful empty signed response is not an unavailable read');
  await page.getByRole('button',{name:/Add Material/}).click();
  check(await page.locator('#mrh-add-material-form').isVisible(),'existing add form reachable');
- check(await page.locator('.ms-native-metrics').isVisible(),'reference dashboard remains visible in Add Material');
+ check(!await page.locator('.ms-native-metrics').isVisible(),'Add Material puts the form before optional metrics');
+ await page.locator('.ms-native-metrics-panel summary').click();
+ check(await page.locator('.ms-native-metrics').isVisible(),'reference dashboard remains accessible in Add Material');
+ await page.locator('.ms-native-metrics-panel summary').click();
  check(await page.locator('.ms-native-header [data-action="refresh-board"]').count()===0,'Add Material does not expose a refresh action that could discard an unsaved form');
  if(visualDir)await page.screenshot({path:resolve(visualDir,'native-add-light.png'),fullPage:true});
  await page.getByRole('button',{name:/All items/i}).click();
@@ -379,9 +382,7 @@ try{
   return {display:style.display,wrap:style.flexWrap,overflow:style.overflowX,scrollable:n.scrollWidth>n.clientWidth,
    itemBorder:itemStyle?.borderWidth,background:itemStyle?.backgroundColor,lineTop:style.borderTopWidth,lineBottom:style.borderBottomWidth};
  });
- check(metricStrip.display==='flex'&&metricStrip.wrap==='nowrap'&&metricStrip.overflow==='auto'&&metricStrip.scrollable&&
-  metricStrip.itemBorder==='0px'&&metricStrip.lineTop==='1px'&&metricStrip.lineBottom==='1px',
-  'narrow CRM content uses a single horizontally scrollable soft-line metrics strip, not a card grid');
+ check(metricStrip.display==='grid'&&!metricStrip.scrollable,'narrow CRM content wraps all metric tiles without horizontal scrolling');
  if(visualDir)await page.screenshot({path:resolve(visualDir,'native-mobile-320-light.png'),fullPage:true});
  await page.setViewportSize({width:390,height:844});
  if(visualDir)await page.screenshot({path:resolve(visualDir,'native-mobile-light.png'),fullPage:true});
@@ -391,11 +392,11 @@ try{
  check(before!==after,'CRM dark theme updates the soft-line metrics strip');
  check(await page.evaluate(()=>document.documentElement.dataset.apsMondayTheme)==='dark','screen does not replace CRM theme');
  const colors=await page.locator('.ms-native-tabs [data-action="mrh-add-view"]').evaluate(n=>{
-  const color=getComputedStyle(n).color,background=getComputedStyle(n.parentElement).backgroundColor;
+  const color=getComputedStyle(n).color,background=getComputedStyle(n).backgroundColor;
   const luminance=value=>{const rgb=value.match(/\d+(?:\.\d+)?/g).slice(0,3).map(x=>Number(x)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];};
   const a=luminance(color),b=luminance(background);return {ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),color,background};
  });
- check(colors.ratio>=4.5,'dark inactive navigation text contrast '+colors.ratio.toFixed(2)+':1');
+ check(colors.ratio>=4.5,'dark Add Material action contrast '+colors.ratio.toFixed(2)+':1');
  const exportColor=await page.locator('.mrh-export-csv').evaluate(n=>getComputedStyle(n).backgroundColor);
  check(exportColor==='rgb(28, 36, 50)','dark CSV control uses native surface');
 
@@ -406,6 +407,45 @@ try{
  const formColors=await page.locator('#mrh-add-material-form').evaluate(n=>({background:getComputedStyle(n).backgroundColor,color:getComputedStyle(n).color}));
  check(formColors.background==='rgb(28, 36, 50)'&&formColors.color==='rgb(229, 237, 249)','existing Add Material form follows CRM dark theme');
  if(visualDir)await page.screenshot({path:resolve(visualDir,'native-add-dark.png'),fullPage:true});
+ // A Requestor without board EDIT still uses the live form's actual public field contracts.
+ const requestorPage=await browser.newPage({viewport:{width:390,height:844}});
+ await requestorPage.goto(origin);
+ await requestorPage.evaluate(async({detail,workspaceId})=>{
+  const native=await import('/frontend/apps/MaterialSourcing/native-screen.js');
+  const {projectMaterialSourcingFeatures}=await import('/frontend/apps/MaterialSourcing/feature-capabilities.js');
+  const {parseMaterialAddForm}=await import('/frontend/material-sourcing-add-material.js');
+  const link=native.ensureNativeMaterialSourcingStyles(document);
+  if(!link.sheet)await new Promise((resolve,reject)=>{link.addEventListener('load',resolve,{once:true});link.addEventListener('error',reject,{once:true});});
+  const featureCapabilities=projectMaterialSourcingFeatures({
+   role:'REQUESTOR',capabilities:['view','create'],requestorRegisterCreate:true,boardView:false,boardEdit:false
+  });
+  const host=document.querySelector('.main-content');
+  host.innerHTML=native.renderNativeMaterialSourcing(detail,{},new Date(),{workspaceId,view:'add',ordinaryOnly:true,featureCapabilities});
+  host.addEventListener('submit',event=>{
+   event.preventDefault();
+   window.requestorDraft=parseMaterialAddForm(detail,new FormData(event.target));
+  });
+ },{detail:fixture(),workspaceId});
+ for(const width of [1440,834,390,320])for(const theme of ['light','dark']){
+  await requestorPage.setViewportSize({width,height:844});
+  await requestorPage.evaluate(theme=>{document.documentElement.dataset.apsMondayTheme=theme},theme);
+  const form=requestorPage.locator('#mrh-add-material-form');
+  check(await form.isVisible()&&await requestorPage.locator('[data-mrh-add-submit]').isEnabled(),'Requestor create form available '+width+' '+theme);
+  check(await form.locator('[name="buying"],[name="currency"],[name="shipping"],[name="shippingCurrency"],[name="vendor"]').count()===0,
+   'Requestor form omits protected controls '+width+' '+theme);
+  const bounds=await form.evaluate(n=>({width:n.getBoundingClientRect().width,scroll:document.documentElement.scrollWidth,viewport:innerWidth,
+   clipped:[...n.querySelectorAll('input,select,textarea,button')].some(c=>c.getBoundingClientRect().right>innerWidth+1)}));
+  check(bounds.width<=bounds.viewport&&bounds.scroll<=bounds.viewport+1&&!bounds.clipped,'Requestor form fits without clipped controls '+width+' '+theme);
+ }
+ await requestorPage.getByLabel('Item name').fill('SYNTHETIC-NEW');
+ await requestorPage.getByLabel('Source type').selectOption('Local');
+ await requestorPage.getByLabel('Quantity').fill('2');
+ await requestorPage.locator('[data-mrh-add-submit]').click();
+ const draft=await requestorPage.evaluate(()=>window.requestorDraft);
+ check(draft?.partNumber==='SYNTHETIC-NEW'&&draft.protectedValues.length===0&&draft.ordinary.some(v=>v.name==='Quantity'&&v.value===2),
+  'Requestor form passes ordinary values through the existing parser without a write');
+ if(visualDir)await requestorPage.screenshot({path:resolve(visualDir,'native-requestor-add-320-dark.png'),fullPage:true});
+ await requestorPage.close();
  // Exercise B.5 with real DOM events and synthetic signed RPC receipts.
  await page.evaluate(async({workspaceId,userId,boardId,itemId})=>{
   const {mountNativePricingPanel,FX_PROVIDER}=await import('/frontend/apps/MaterialSourcing/pricing-panel.js');

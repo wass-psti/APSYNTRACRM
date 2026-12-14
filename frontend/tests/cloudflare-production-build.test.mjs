@@ -47,6 +47,7 @@ test('curated production package contains the required application and vendor en
     'frontend/app.js',
     'frontend/startup-guard.js',
     'frontend/apsyntra-styles.bundle.css',
+    'frontend/apps/MaterialSourcing/presentation.js',
     'frontend/vendor/supabase-auth.js',
     'frontend/vendor/frt-pdf-engine.js',
     'paseo/index.html',
