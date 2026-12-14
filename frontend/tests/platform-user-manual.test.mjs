@@ -40,7 +40,7 @@ test("the production HTML loads the versioned manual-aware shell and React host"
   assert.match(html,/monday-inspired-ui\\.js\\?v=[^"]*cp-platform-user-manual-01a/);
   assert.match(shell,/shell-navigation\\.js\\?v=[^']*cp-platform-user-manual-01a/);
   assert.match(tools,/global-search-react-host\\.js\\?v=cp-platform-user-manual-01a/);
-  assert.match(reactHost,/global-search-react-host-01a/);
+  assert.match(reactHost,/cp-crm-ui-redesign-01a-20261213-components01b-shell01-manual01a/);
 });
 
 test("only current workspace application guidance and platform basics are indexed", () => {
