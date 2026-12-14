@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>User Manual qualification</title></head>
+<body>
+<div id="app">
+  <div class="shell">
+    <aside class="aps-sidebar" data-app-order-scope="synthetic-workspace">
+      <nav aria-label="Primary">
+        <div class="aps-sidebar-app-group">
+          <a class="nav-link" data-global-search-application="true" href="#/material-sourcing"><span class="nav-label">Material Sourcing</span></a>
+          <a href="#/material-sourcing" data-sidebar-child>All items</a>
+          <a href="#/material-sourcing/add" data-sidebar-child>Add Material</a>
+        </div>
+        <a class="nav-link" data-global-search-application="true" href="#/fund-tracker"><span class="nav-label">Fund Tracker</span></a>
+        <a class="nav-link" data-global-search-application="true" href="#/tradelink"><span class="nav-label">TradeLink</span></a>
+        <a class="nav-link" data-global-search-application="true" href="#/future"><span class="nav-label">Future application</span></a>
+      </nav>
+    </aside>
+    <main>
+      <header class="topbar"><div class="top-actions"><button data-global-search-open>Search</button></div></header>
+      <p id="preserved-content">Existing application content</p>
+    </main>
+  </div>
+</div>
+<script type="module">
+import {mountUserManualTools} from "../../user-manual-tools.js";
+const app = document.querySelector("#app");
+const sidebar = app.querySelector(".aps-sidebar");
+const tools = mountUserManualTools(app);
+tools.sync(sidebar);
+window.__syncManual = () => tools.sync(sidebar);
+window.__manualStarted = true;
+</script>
+</body></html>
