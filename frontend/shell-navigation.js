@@ -216,6 +216,12 @@ export function mountSidebarTools(host) {
     applying = false;
   }
 
+  function sidebarIsCompact(sidebar) {
+    const shell=sidebar.closest('.shell');
+    return matchMedia('(max-width:810px)').matches ? !shell?.classList.contains('sidebar-mobile-open') :
+      shell?.classList.contains('sidebar-user-collapsed');
+  }
+
   function currentGroupKey(sidebar) {
     return sidebar.querySelector('.aps-sidebar-app-group.is-current-app')?.dataset.sidebarAppGroup || '';
   }
@@ -241,14 +247,17 @@ export function mountSidebarTools(host) {
     // Local tabs return while the parent is folded. Keep the user's last
     // group choice so expanding Applications restores the same destination.
     const expanded = openOverride ? openOverride.open === key : key === current;
-    const open = term ? visible : expanded && !sidebar.hasAttribute('data-apps-folded');
+    const deferred = group.hasAttribute('data-sidebar-app-deferred');
+    const compact = sidebarIsCompact(sidebar);
+    const open = !deferred && !compact && (term ? visible : expanded && !sidebar.hasAttribute('data-apps-folded'));
     const list = group.querySelector('.aps-sidebar-app-sections');
     const toggle = group.querySelector('[data-sidebar-app-toggle]');
     if (list && list.hidden === open) list.hidden = !open;
     if (group.dataset.sidebarAppExpanded !== String(open)) group.dataset.sidebarAppExpanded = String(open);
     if (toggle) {
-      if (toggle.disabled !== Boolean(term)) toggle.disabled = Boolean(term);
-      const hint = term ? 'Clear search to collapse sections' : (open ? 'Collapse ' : 'Expand ') + label + ' sections';
+      const disabled = Boolean(term) && !compact;
+      if (toggle.disabled !== disabled) toggle.disabled = disabled;
+      const hint = disabled ? 'Clear search to collapse sections' : (deferred ? 'Open ' : open ? 'Collapse ' : 'Expand ') + label + ' sections';
       if (toggle.title !== hint) toggle.title = hint;
     }
     if (toggle && toggle.getAttribute('aria-expanded') !== String(open)) toggle.setAttribute('aria-expanded', String(open));
@@ -452,12 +461,19 @@ export function mountSidebarTools(host) {
   host.addEventListener('click', (event) => {
     const toggle = event.target.closest?.('[data-sidebar-app-toggle]');
     const sidebar = toggle?.closest('.aps-sidebar');
-    if (!sidebar || keyword.trim()) return;
+    if (!sidebar) return;
     const key = toggle.dataset.sidebarAppToggle;
+    const compact = sidebarIsCompact(sidebar);
+    if (compact) host.dispatchEvent(new CustomEvent('aps:sidebar-expand'));
+    if (keyword.trim()) return;
+    if (toggle.closest('[data-sidebar-app-deferred]')) {
+      toggle.closest('.aps-sidebar-app-row')?.querySelector('a.nav-link')?.click();
+      return;
+    }
     openOverride = {
       scope: sidebar.dataset.appOrderScope,
       current: currentGroupKey(sidebar),
-      open: toggle.getAttribute('aria-expanded') === 'true' ? null : key
+      open: !compact && toggle.getAttribute('aria-expanded') === 'true' ? null : key
     };
     filter(sidebar);
   }, {signal});
@@ -506,6 +522,7 @@ export function mountSidebarTools(host) {
     if (sidebar !== lastSidebar || records.some((record) => sidebar?.contains(record.target))) sync();
   });
   observer.observe(host, {childList: true, subtree: true});
+  host.addEventListener('aps:sidebar-layout',sync,{signal});
   sync();
   return () => {
     observer.disconnect();

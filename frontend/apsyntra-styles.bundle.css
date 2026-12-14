@@ -4438,7 +4438,7 @@ html[data-aps-monday-theme="dark"] #app .aps-sidebar .aps-sidebar-app-group {
   --aps-sidebar-accent: #d6d4ff;
 }
 @media (min-width: 811px) {
-  #app .shell.sidebar-user-collapsed .aps-sidebar :is(.aps-sidebar-app-toggle, .aps-sidebar-app-sections) {
+  #app .shell.sidebar-user-collapsed .aps-sidebar .aps-sidebar-app-sections {
     display: none;
   }
 }
@@ -4513,7 +4513,7 @@ html[data-aps-monday-theme="dark"] #app .aps-sidebar .aps-sidebar-app-group {
   }
 }
 @media (max-width: 810px) {
-  #app .shell:not(.sidebar-mobile-open) .aps-sidebar :is(.aps-sidebar-app-toggle, .aps-sidebar-app-sections) {
+  #app .shell:not(.sidebar-mobile-open) .aps-sidebar .aps-sidebar-app-sections {
     display: none;
   }
 }
@@ -4899,6 +4899,81 @@ html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link::before { c
   ) #inventory-native-host {
     --inventory-local-nav-display: none;
   }
+}
+
+/* Workspace controls: persist the disclosure affordance even in icon rails. */
+html body #app#app .shell > .sidebar.aps-sidebar .aps-sidebar-app-toggle {
+ display: grid;
+ opacity: 1;
+ visibility: visible;
+ color: var(--rail-ink, var(--side-ink, currentColor)) !important;
+}
+#app .aps-sidebar .aps-sidebar-app-toggle svg {
+ display: block;
+ opacity: 1;
+ visibility: visible;
+}
+@media (min-width: 811px) {
+ html body #app#app > .shell:not(.sidebar-user-collapsed)[data-sidebar-width-custom] {
+  grid-template-columns: var(--crm-sidebar-width) minmax(0,1fr);
+ }
+ html body #app#app > .shell:not(.sidebar-user-collapsed)[data-sidebar-width-custom] > .aps-sidebar {
+  box-sizing:border-box;
+  grid-column:1;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+ }
+ html body #app#app > .shell:not(.sidebar-user-collapsed)[data-sidebar-width-custom] > .main {
+  grid-column:2;
+  min-width:0;
+ }
+ html body #app#app > .shell[data-sidebar-width-custom] > .aps-monday-rail { display:none; }
+ #app > .shell:not(.sidebar-user-collapsed) > .aps-sidebar-resize:not([hidden]) {
+  position:fixed;
+  top:50%;
+  transform:translate(-50%,-50%);
+  display:grid;
+  place-items:center;
+  width:18px;
+  height:66px;
+  color: var(--ws-muted, #4a4860);
+  z-index:40;
+  cursor:col-resize;
+  touch-action:none;
+  user-select:none;
+ }
+ #app > .shell > .aps-sidebar-resize::before {
+  content:"";
+  width:9px;
+  height:38px;
+  border-radius:6px;
+  border:1px solid currentColor;
+  background:var(--ws-surface,#fff);
+ }
+ #app > .shell > .aps-sidebar-resize:is(:hover,:focus-visible),
+ #app > .shell[data-sidebar-resizing] > .aps-sidebar-resize {
+  color:var(--ws-focus,#4f3fb8);
+ }
+ #app > .shell > .aps-sidebar-resize:focus-visible { outline:2px solid currentColor;outline-offset:2px; }
+ #app > .shell[data-sidebar-resizing] { cursor:col-resize;user-select:none; }
+}
+#app .aps-sidebar-resize { display:none; }
+@media (min-width: 811px) {
+ html body #app#app > .shell.sidebar-user-collapsed > .aps-sidebar .aps-sidebar-app-row > .nav-link {padding-inline:0;}
+ html body #app#app > .shell.sidebar-user-collapsed > .aps-sidebar .aps-sidebar-app-row .nav-ico {width:23px;max-width:100%;}
+ html body #app#app > .shell.sidebar-user-collapsed > .aps-sidebar .aps-sidebar-app-toggle {flex-basis:22px;}
+ html body #app#app > .shell.sidebar-user-collapsed > .aps-sidebar .aps-sidebar-app-toggle svg {width:13px;height:13px;}
+}
+@media (max-width: 810px) {
+ html body #app#app > .shell:not(.sidebar-mobile-open) > .aps-sidebar .aps-sidebar-app-row > .nav-link {padding-inline:0;}
+ html body #app#app > .shell:not(.sidebar-mobile-open) > .aps-sidebar .aps-sidebar-app-row .nav-ico {width:23px;max-width:100%;}
+ html body #app#app > .shell:not(.sidebar-mobile-open) > .aps-sidebar .aps-sidebar-app-toggle {flex-basis:22px;}
+ html body #app#app > .shell:not(.sidebar-mobile-open) > .aps-sidebar .aps-sidebar-app-toggle svg {width:13px;height:13px;}
+}
+@media (forced-colors: active) {
+ #app .aps-sidebar .aps-sidebar-app-toggle svg,
+ #app .aps-sidebar-resize {color:ButtonText;}
 }
 
 /* frontend/workspace-ui.css */

@@ -74,7 +74,8 @@ import {mountAuthExperience} from './auth/experience.js';
 import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sidebar-visuals.js?v=cp-chatroom-01a-20261207';
 import {boardIcon} from './board-icons.js?v=cp-crm-boards-icon-01-20261205';
 import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-inv-crm-01b';
-import {sidebarPilotGroups,renderSidebarPilotGroup} from './app-sidebar-pilot.js?v=cp-crm-app-sidebar-01k';
+import {sidebarPilotGroups,renderSidebarPilotGroup,sidebarGroupForApplication} from './app-sidebar-pilot.js?v=cp-crm-sidebar-controls-01';
+import {createSidebarResize} from './sidebar-resize.js';
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
@@ -1312,11 +1313,20 @@ function sidebarNav(href,label,icon,active,{count=null,application=false}={}){
 // Session-local navigation presentation. No permissions or routes are changed.
 let sidebarManualCollapsed=false;
 let sidebarMobileOpen=false;
+const sidebarResize=createSidebarResize(root);
+root.addEventListener('aps:sidebar-expand',()=>{
+ if(!state.context||!auth.isSignedIn)return;
+ if(window.matchMedia('(max-width:810px)').matches)sidebarMobileOpen=true;
+ else sidebarManualCollapsed=false;
+ syncSidebarLayout();
+});
 function syncSidebarLayout(){
  const shellElement=root.querySelector(':scope > .shell');
  if(!shellElement)return;
  shellElement.classList.toggle('sidebar-user-collapsed',sidebarManualCollapsed);
  shellElement.classList.toggle('sidebar-mobile-open',sidebarMobileOpen);
+ sidebarResize.sync(shellElement,state.context?.user_id);
+ root.dispatchEvent(new CustomEvent('aps:sidebar-layout'));
  const toggle=shellElement.querySelector('.sidebar-layout-toggle');
  if(toggle){
   const mobile=window.matchMedia('(max-width:810px)').matches;
@@ -1656,7 +1666,8 @@ function sidebar(){
  const applicationNav=applications.map(application=>{
   const key=application.navigationKey;
   const parent=sidebarNav(application.href,application.label,application.icon,active(key),{application:true});
-  return pilot[key]&&!(key==='order-intake'&&state.view==='order-intake-unavailable')?renderSidebarPilotGroup({key,label:application.label,parent,group:pilot[key],
+  const group=sidebarGroupForApplication(key,key==='order-intake'&&state.view==='order-intake-unavailable'?null:pilot[key]);
+  return group?renderSidebarPilotGroup({key,label:application.label,parent,group,
    active:active(key),escape:e,chevron:sidebarIcon('chevron')}):parent;
  }).join('');
  const applicationSection=applications.length?

@@ -113,19 +113,30 @@ export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null
  };
 }
 
+const SECTION_APPLICATIONS=new Set([
+ 'order-intake','time-tracker','fund-tracker','fueltrack','tradelink','fueltrans',
+ 'employee-evaluation','material-sourcing','daily-department-activity','intracom','inventory','project-leads'
+]);
+
+export function sidebarGroupForApplication(key,group){
+ // Keep the control while the signed section menu loads, without exposing child links.
+ return group??(SECTION_APPLICATIONS.has(key)?{selected:null,items:[],deferred:true}:null);
+}
+
 /** Only called for a visible application from the signed parent navigation list. */
 export function renderSidebarPilotGroup({key,label,parent,group,active,escape,chevron}){
  const id='aps-app-sections-'+key;
  const current=active&&group.items.some(item=>item.id===group.selected);
+ const expanded=active&&!group.deferred;
  const home=current?parent.replace(' aria-current="page"',''):parent;
  return '<div class="aps-sidebar-app-group'+(active?' is-current-app':'')+
-  '" data-sidebar-app-group="'+escape(key)+'" data-sidebar-app-expanded="'+active+'">'+
+  '" data-sidebar-app-group="'+escape(key)+'" data-sidebar-app-expanded="'+expanded+'"'+(group.deferred?' data-sidebar-app-deferred':'')+'>'+
   '<div class="aps-sidebar-app-row">'+home+
   '<button class="aps-sidebar-app-toggle" type="button" data-sidebar-app-toggle="'+escape(key)+
   '" data-sidebar-focus="'+escape(key)+':toggle" aria-label="'+escape(label+' sections')+
-  '" aria-expanded="'+active+'" aria-controls="'+id+'">'+chevron+'</button></div>'+
+  '" aria-expanded="'+expanded+'" aria-controls="'+id+'">'+chevron+'</button></div>'+
   '<ul class="aps-sidebar-app-sections" id="'+id+'" aria-label="'+escape(label+' sections')+'"'+
-  (active?'':' hidden')+'>'+group.items.map((item,index)=>{
+  (expanded?'':' hidden')+'>'+group.items.map((item,index)=>{
    const selected=active&&item.id===group.selected;
    const focus=escape(key+':'+item.id);
    const heading=item.group&&item.group!==group.items[index-1]?.group?
