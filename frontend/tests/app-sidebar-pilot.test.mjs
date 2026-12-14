@@ -166,7 +166,7 @@ test('TradeLink sidebar href uses the real hash handler and cancel preserves the
   const tradeLinkDraftRoute=()=>true,tradeLinkDraftHasUnsavedChanges=draft=>draft.unsavedChanges;
   const confirm=()=>{asked++;return allow},unsavedTradeLinkWarning='fixture warning';
   const checkpointTradeLinkRecovery=()=>{recovery++},parseTimeTrackerSectionRoute=()=>null;
-  const parseFuelTransApplicationRoute=()=>null,parseEmployeeEvaluationView=()=>null,materialSourcingView=()=>null;
+  const parseFuelTransApplicationRoute=()=>null,parseIntracomView=()=>null,parseEmployeeEvaluationView=()=>null,materialSourcingView=()=>null;
   const onRoute=async()=>{opened++},notice=error=>{throw error};
   ${text.slice(start,end)}
   callback();
@@ -261,4 +261,17 @@ test('WorkTracer lists only the three existing top-level views and each route st
  assert.equal(workTracerHref('activities'),'#/daily-department-activity');
  assert.equal(parseWorkTracerView('#/daily-department-activity/personnel'),null);
  assert.equal(parseWorkTracerView('#/daily-department-activity/insights/record'),null);
+});
+
+test('IntraCom mirrors the existing signed menu, unread badge, and keeps notification targets separate',async()=>{
+ const {INTRACOM_VIEWS,intracomHref,parseIntracomView}=await import('../intracom-route.js');
+ assert.equal(sidebarPilotGroups().intracom,undefined);
+ const standard=INTRACOM_VIEWS.filter(item=>item.id!=='reports');
+ const result=sidebarPilotGroups({intracom:{selected:'notifications',sections:standard,unread:7}}).intracom;
+ assert.deepEqual(result.items.map(({label})=>label),standard.map(({label})=>label));
+ assert.equal(result.items.find(item=>item.id==='notifications').badge,'7');
+ assert.ok(!result.items.some(({id})=>id==='new'||id==='reports'));
+ for(const item of INTRACOM_VIEWS)assert.equal(parseIntracomView(intracomHref(item.id)),item.id);
+ assert.equal(parseIntracomView('#/intracom?threadId=fixture&notificationId=fixture'),null);
+ assert.equal(parseIntracomView('#/intracom/notifications/thread/fixture'),null);
 });
