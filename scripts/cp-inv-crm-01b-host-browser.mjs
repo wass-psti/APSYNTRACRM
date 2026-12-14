@@ -8,7 +8,7 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
 const server=createServer(async(req,res)=>{
   try {
     const pathname=new URL(req.url,'http://localhost').pathname;
-    if(pathname==='/harness'){const html=await readFile(resolve(root,'APSYNTRACRM/index.html'),'utf8');const csp=html.match(/<meta http-equiv="Content-Security-Policy" content="[^"]+"\/>/)[0];res.writeHead(200,{'Content-Type':'text/html'}).end('<!doctype html><html lang="en"><head>'+csp+'<link rel="stylesheet" href="/APSYNTRACRM/frontend/inventory-navigation.css"></head><body><div class="shell"><aside class="aps-sidebar"></aside><div id="inventory-native-host"></div></div></body></html>');return;}
+    if(pathname==='/harness'){const html=await readFile(resolve(root,'APSYNTRACRM/index.html'),'utf8');const csp=html.match(/<meta http-equiv="Content-Security-Policy" content="[^"]+"\/>/)[0];res.writeHead(200,{'Content-Type':'text/html'}).end('<!doctype html><html lang="en"><head>'+csp+'<link rel="stylesheet" href="/APSYNTRACRM/frontend/apsyntra-styles.bundle.css"></head><body><div class="shell"><aside class="aps-sidebar"></aside><div id="inventory-native-host"></div></div></body></html>');return;}
     let path=resolve(root,'.'+decodeURIComponent(pathname));
     if(!path.startsWith(root+sep)){res.writeHead(404).end();return;}
     if((await stat(path)).isDirectory())path=resolve(path,'index.html');
@@ -393,7 +393,7 @@ try {
   await localNav.waitFor({state:'visible'});
   await rail.getByRole('link',{name:'Inventory',exact:true}).click();
   await header.filter({hasText:'Inventory'}).waitFor();
-  await page.getByLabel('Company',{exact:true}).selectOption('PSTI');
+  await page.getByRole('combobox',{name:'Company',exact:true}).selectOption('PSTI');
   await page.getByRole('button',{name:'New item',exact:true}).click();
   await fill('Item name','Unsaved sidebar fixture');
   page.once('dialog',event=>event.dismiss());
@@ -402,7 +402,7 @@ try {
   await dialog('New item').getByRole('button',{name:'Close',exact:true}).click();
   assert.equal(await scopedSelect('locations'),true);
   await header.filter({hasText:'Locations'}).waitFor();
-  assert.equal(await page.getByLabel('Company',{exact:true}).inputValue(),'PSTI');
+  assert.equal(await page.getByRole('combobox',{name:'Company',exact:true}).inputValue(),'PSTI');
   const checks=await page.evaluate(async()=>{
     const {syncInventory,scope,calls}=window.inventoryHarness;
     const writes=calls.filter(x=>/command|save|archive|set_/.test(x.name)).length;
