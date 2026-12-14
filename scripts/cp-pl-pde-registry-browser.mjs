@@ -232,7 +232,7 @@ try{
  for(const width of [390,768,1440]){
   await page.setViewportSize({width,height:844});
   const bounds=await drawer.boundingBox();
-  assert.ok(bounds&&Math.abs(bounds.width-Math.min(760,width))<=1,"original drawer width at "+width);
+  assert.ok(bounds&&Math.abs(bounds.width-(width>920?Math.min(1060,width-76):width))<=1,"responsive drawer width at "+width);
   assert.equal(await drawer.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true,"drawer overflow at "+width);
  }
  await drawer.getByRole("button",{name:"Close lead drawer"}).click();
@@ -494,5 +494,86 @@ try{
  assert.equal(await crm.locator("[aria-disabled=true]").getByText("Supplier RFQs",{exact:true}).count(),1);
  assert.deepEqual(errors,[]);
  console.log("PROJECT_LEADS_CRM_SIDEBAR_PASS",{views:15,viewports:4,roles:2});
+ // Qualify the same drawer markup with the real shared CRM theme styles applied.
+ const drawerUrl="http://127.0.0.1:"+address.port+"/frontend/tests/fixtures/project-leads-registry.html?lifecycle=1&engineering=1&crmSidebar=1&drawerUi=1";
+ await page.setViewportSize({width:1440,height:844});
+ await page.goto(drawerUrl);
+ await page.waitForFunction(()=>window.plFixtureReady===true);
+ assert.equal(await page.evaluate(()=>window.plFixture.open("admin")),true);
+ const recordLink=page.getByRole("button",{name:"First Lead",exact:true});
+ await recordLink.focus();
+ await page.keyboard.press("Enter");
+ await drawer.getByRole("heading",{name:"Lead information",exact:true}).waitFor();
+ const assignees=drawer.getByRole("region",{name:"Assignee list",exact:true});
+ const filter=drawer.getByRole("searchbox",{name:"Filter assignees",exact:true});
+ await filter.fill("Ada");
+ await filter.press("Enter");
+ assert.equal(await assignees.getByRole("checkbox",{name:"Ada Fixture",exact:true}).count(),1);
+ assert.equal(await assignees.getByRole("checkbox",{name:"Fixture Member",exact:true}).count(),0);
+ await filter.clear();
+ assert.equal(await assignees.getByRole("checkbox",{name:"Fixture Member",exact:true}).isChecked(),true);
+ const clients=drawer.getByRole("searchbox",{name:"Client search",exact:true});
+ await clients.fill("Fixture");
+ await clients.press("Enter");
+ await drawer.getByLabel("Client",{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>window.plFixture.calls.filter(c=>/_(?:write|create|update|set|merge|save|replace)_/.test(c.name)).length),0);
+ const scroller=drawer.locator(".pl-drawer-scroll");
+ const widths=[1440,1024,768,390,320];
+ const shots=process.env.PROJECT_LEADS_DRAWER_SHOTS;
+ const visual=[];
+ for(const mode of ["light","dark"]){
+  await page.evaluate(value=>document.documentElement.setAttribute("data-aps-monday-theme",value),mode);
+  for(const width of widths){
+   await page.setViewportSize({width,height:844});
+   await scroller.evaluate(element=>{element.scrollTop=0;});
+   const m=await drawer.evaluate(element=>{
+    const s=element.querySelector(".pl-drawer-scroll");
+    const field=element.querySelector('input[aria-label="Lead name"]');
+    const chip=element.querySelector(".pl-detail-assignee input");
+    const mobile=element.querySelector(".pl-drawer-section-picker");
+    const visible=e=>e.getBoundingClientRect().width>0;
+    return {
+     width:element.getBoundingClientRect().width,area:s.clientWidth,scroll:s.scrollWidth,
+     field:field.getBoundingClientRect().height,checkbox:chip.getBoundingClientRect().height,
+     scheme:getComputedStyle(element).colorScheme,compact:visible(mobile),
+     headerY:element.querySelector(".pl-drawer-header").getBoundingClientRect().top
+    };
+   });
+   assert.ok(Math.abs(m.width-(width>920?Math.min(1060,width-76):width))<=1);
+   assert.ok(m.scroll<=m.area+1,"drawer content clips at "+width+" in "+mode);
+   assert.ok(m.field>=38&&m.field<=48,"lead name must stay one normal-height control");
+   assert.ok(m.checkbox>=15&&m.checkbox<=20,"assignee checkbox must not stretch with the row");
+   assert.equal(m.scheme,mode);
+   assert.equal(m.compact,width<=650);
+   if(shots&&[1440,390].includes(width))await page.screenshot({path:shots+"/lead-drawer-"+width+"-"+mode+".png"});
+   await scroller.evaluate(element=>{element.scrollTop=element.scrollHeight;});
+   const sticky=await drawer.evaluate(element=>({
+    headerY:element.querySelector(".pl-drawer-header").getBoundingClientRect().top,
+    headerBottom:element.querySelector(".pl-drawer-header").getBoundingClientRect().bottom,
+    sectionY:element.querySelector(".pl-drawer-section-bar").getBoundingClientRect().top,
+    pos:element.querySelector(".pl-drawer-scroll").scrollTop
+   }));
+   assert.ok(sticky.pos>0);
+   assert.ok(Math.abs(sticky.headerY-m.headerY)<1);
+   assert.ok(sticky.sectionY>=sticky.headerBottom-1&&sticky.sectionY<=sticky.headerBottom+26);
+   visual.push(mode+":"+width);
+  }
+ }
+ await page.setViewportSize({width:390,height:844});
+ const picker=drawer.getByLabel("Lead detail section",{exact:true});
+ await picker.selectOption("Engineering");
+ await drawer.getByRole("region",{name:"Engineering workspace",exact:true}).waitFor();
+ await picker.selectOption("Overview");
+ await drawer.getByRole("heading",{name:"Lead information",exact:true}).waitFor();
+ await drawer.getByLabel("Lead name",{exact:true}).fill("Local draft should not disappear");
+ await picker.selectOption("Engineering");
+ await drawer.getByRole("alert").filter({hasText:"Save or reopen the lead before switching sections."}).waitFor();
+ assert.equal(await picker.inputValue(),"Overview");
+ assert.equal(await drawer.getByLabel("Lead name",{exact:true}).inputValue(),"Local draft should not disappear");
+ await page.keyboard.press("Escape");
+ await drawer.waitFor({state:"hidden"});
+ assert.equal(await recordLink.evaluate(el=>document.activeElement===el),true);
+ assert.deepEqual(errors,[]);
+ console.log("PROJECT_LEADS_DRAWER_REDESIGN_PASS "+visual.join(" "));
  console.log("PROJECT_LEADS_DISPOSABLE_CHROMIUM_PASS");
 }finally{await browser?.close();await server.close();}
