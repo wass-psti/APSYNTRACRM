@@ -30,16 +30,16 @@ This supersedes the older 18-entry snapshot in `docs/CP-CRM-FE-MOD-01A-APPLICATI
 | `paseo-de-lomboy` | Paseo de Lomboy | Courts, court details, booking, customer details, review, payment/QR payment, reservation status and receipt; admin routes are separately registered | Booking-selection guide documents the current payment setup/QR service conditions; it does not claim sample selections are reservations. |
 | `talkbox` | TalkBox | Issue overview, search/status filters, issue detail, assignment, time tracking, updates, attachments, subtasks, meeting sheets and meeting history | Issue lifecycle and meeting sheet guides. Hidden Toolbox board remains an internal dependency, not a separate app. |
 | `chatroom` | Chatroom | Chats, Contacts, Stories; All, Unread, @ Mentions and Groups filters; direct/group messaging, mentions and media | Direct conversation and group/media guides. Stories navigation is identified but no unverified story workflow is claimed. |
-| `fueltrans` | FuelTrans Support Portal | Create Ticket (three-stage form), Ticket Queue, My Claimed Tickets, Shift Handover, Station Manager, Analytics & Audit, Notifications, Administration | Ticket creation, queue filters and analytics/audit guides. Native rich-text formatting and authoritative personnel selection remain incomplete; hosted workflow acceptance pending. |
-| `tools` | Tool Traceability | Personnel, Catalog, New Request, Inspection Queue, My Requests and Traceability Log; request states Pending Approval, Borrowed, Returned and Rejected | Borrow-request and request lifecycle/inspection guides based on the actual model and repository. |
-| `orders` | Order Intake | Dashboard, Workflow, Search, All Orders, Archived | Search and filter guide grounded in the route contract. |
+| `fueltrans` | FuelTrans Support Portal | Create Ticket (three-stage form), Ticket Queue, My Claimed Tickets, Shift Handover, Station Manager, Analytics & Audit, Notifications, Administration | Ticket creation, queue filters, analytics/audit, Shift Handover and Station Manager guides. Native rich-text formatting and authoritative personnel selection remain incomplete; hosted workflow acceptance pending. |
+| `tools` | Tool Traceability | Personnel, Catalog, New Request, Inspection Queue, My Requests and Traceability Log; request states Pending Approval, Borrowed, Returned and Rejected | Borrow-request, request lifecycle/inspection, catalog search and traceability history guides. |
+| `orders` | Order Intake | Dashboard, Workflow, Search, All Orders, Archived; native New PO editor, live financial preview, status transitions, archive/restore, order activity and confirmation | Search/filter, native PO creation/readback and workflow/archive guides. Historical source records are documented as read-only. |
 | `evaluation` | Employee Evaluation | Employee Directory, Configuration, HR Analytics, GM and Supervisor views; existing nine-section manual | Manual open/download guide; current approved criteria and period conditions retained. |
 | `charter` | Charter Navigator | Board-backed shared CRM runtime | Navigation only; board-specific columns are not inferred. |
 | `aims` | APS AIMS | Board-backed shared CRM runtime | Navigation only; board-specific columns are not inferred. |
 | `materials` | Material Sourcing | All items, Add Material, Bulk Import, Batch operations, My Requests, Request Queue, Supplier & PO references; row-level procurement action | Search/filter, public-field export, procurement context, request lifecycle, bulk import, batch operations and signed Requestor register creation using ordinary fields only. Requestor creation is separate from Admin commercial fields and bulk/batch capabilities. |
-| `daily-department-activity` | WorkTracer Portal | Tasks, Team Insights, Employee Setup; task filters, date, grouping and assignment history | Task search/filter/create guide. |
-| `intracom` | IntraCom Portal | Discussion Feed, Notification Inbox, Daily Toolbox, Department Workspaces, New Thread, Management Reports | Thread creation and notification inbox guides. |
-| `inventory` | WASS/PSTI Inventory | Dashboard, Inventory, Locations, Reference directories, Stock Movements, Transfers, Requisitions, Purchasing, Reports | Item search guide. Financial valuation is not implemented; transaction/purchasing views may report unavailable when their native service data is absent. |
+| `daily-department-activity` | WorkTracer Portal | Tasks, Team Insights, Employee Setup; task filters, date, grouping, reporting and organizational setup | Task search/filter/create, Team Insights and Employee Setup guides. Reporting assignments are distinguished from Teams and historical activity sources. |
+| `intracom` | IntraCom Portal | Discussion Feed, Notification Inbox, Daily Toolbox, Department Workspaces, New Thread, Management Reports | Discussion search/reply, notification inbox, department workspace, Daily Toolbox and Management Reports guides. HR/reporting limitations and saved-vs-live briefing states are explicit. |
+| `inventory` | WASS/PSTI Inventory | Dashboard, Inventory, Locations, Reference directories, Stock Movements, Transfers, Requisitions, Purchasing, Reports | Item search, stock movements/counts, transfers/requisitions, purchasing and read-only reports guides. Financial valuation is not implemented; unavailable native services are not represented as completed workflows. |
 
 ## 3. Registered but not separately exposed
 
@@ -61,13 +61,13 @@ This supersedes the older 18-entry snapshot in `docs/CP-CRM-FE-MOD-01A-APPLICATI
 - **Chatroom:** `frontend/apps/Chatroom/ui/ChatroomApp.ts`, `messaging-service.ts`, `media-ui.ts`, `media-service.ts`.
 - **FuelTrans:** `frontend/fueltrans/app.js`, `create-ticket-view.js`, `ticket-create16.js`, `ticket-domain.js`, `queue-filters15.js`, `queue-view26.js`, `analytics-audit01.js`.
 - **Tool Traceability:** `frontend/apps/ToolTraceability/dashboard.js`, `management.js`, `model.js`, `repository.js`.
-- **Order Intake:** `frontend/order-intake-route.js`, `frontend/order-intake-application.js`.
+- **Order Intake:** `frontend/order-intake-route.js`, `frontend/order-intake-application.js`, `frontend/order-intake-ui.js`, `frontend/order-intake-editor.js`, `frontend/order-intake-lifecycle.js`, `frontend/order-intake-native.js`.
 - **Employee Evaluation:** `frontend/employee-evaluation-route.js`, `frontend/apps/EmployeeEvaluation/pages/manual.js`.
 - **Charter Navigator / APS AIMS:** `frontend/board/services/manifest.js`, `frontend/workspace-application-ownership.js`.
 - **Material Sourcing:** `frontend/apps/MaterialSourcing/native-screen.js`, `native-entry.js`, `feature-capabilities.js`, `registry-model.js`, `request-lifecycle-ui.js`, `bulk-import-ui.js`, `batch-operations-ui.js`, `frontend/material-sourcing-add-material.js`, `frontend/material-sourcing-atomic-create.js`, `docs/CP-MS-REGISTER-REQUESTOR-CREATE.md`.
-- **WorkTracer:** `frontend/worktracer-route.js`, `frontend/apps/DailyDepartmentActivity/activity-screen.js`, `activity-controller.js`.
-- **IntraCom:** `frontend/intracom-route.js`, `frontend/apps/Intracom/ui/NativePortal.js`, `notifications.js`.
-- **Inventory:** `frontend/inventory-route.js`, `packages/wass-psti-inventory/components/native-inventory-app.tsx`.
+- **WorkTracer:** `frontend/worktracer-route.js`, `frontend/apps/DailyDepartmentActivity/activity-screen.js`, `activity-controller.js` (Tasks, Team Insights and Employee Setup).
+- **IntraCom:** `frontend/intracom-route.js`, `frontend/apps/Intracom/ui/NativePortal.js`, `notifications.js` (Discussion Feed, Department Workspaces, Daily Toolbox, Notification Inbox and Management Reports).
+- **Inventory:** `frontend/inventory-route.js`, `packages/wass-psti-inventory/components/native-inventory-app.tsx`, `native-inventory-operations.tsx`, `native-purchasing.tsx`, `native-reports.tsx`, `lib/inventory-reports.ts`.
 
 ## 5. Acceptance status
 

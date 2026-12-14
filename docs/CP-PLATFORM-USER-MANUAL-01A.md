@@ -19,11 +19,12 @@ No new runtime dependency, database table, migration, API, role, RLS rule, authe
 
 The current source configuration contains 20 registered application records: 12 board-backed modules and 8 auxiliary registrations (including DDA/WorkTracer and Project Leads). The observed signed-in Work Management navigation displayed 18 user-facing apps. Toolbox Issues is an internal board dependency used by TalkBox and is not a separate visible app. Project Leads is registered and enabled in source but was not exposed in the observed signed-in navigation projection. Neither hidden entry is exposed by the manual directory.
 
-The 18 visible applications receive dynamic navigation starter guides. Source-backed detailed articles cover TimeTracker clock sessions, leave, manual attendance and OT; Fund Tracker request search; FuelTrack+ request, approval, LightFuels and Activity workflows; TradeLink manual access; Paseo booking; Chatroom conversations and groups; FuelTrans ticketing and analytics; TalkBox issues and meetings; Tool Traceability requests and inspections; Order Intake search; Employee Evaluation manual; WorkTracer tasks; IntraCom threads and notifications; Inventory search; and Material Sourcing request, import, batch and register workflows.
+The 18 visible applications receive dynamic navigation starter guides. Source-backed detailed articles cover TimeTracker clock/leave/attendance/OT; Fund Tracker request search; FuelTrack+ requests/approvals/LightFuels/activity; TradeLink manual entry; Paseo booking; Chatroom conversations/groups; FuelTrans ticketing/queue/analytics/shift/stations; TalkBox issues/meetings; Tool Traceability requests/catalog/history; Order Intake PO creation/workflow; Employee Evaluation manual; WorkTracer tasks/insights/setup; IntraCom discussions/notifications/workspaces/toolbox/reports; Inventory movements/transfers/purchasing/reports; and Material Sourcing register/request/import/batch workflows.
 
 See:
 - `docs/user-manual/README.md` — architecture, content standards and maintenance.
 - `docs/user-manual/coverage-ledger.md` — 20 registered / 18 visible reconciliation, application feature inventory, source references and acceptance gaps.
+- `docs/user-manual/maintenance-ledger.md` — initial application maintenance record, update triggers and evidence-backed status vocabulary.
 
 ## Material Sourcing Requestor register creation
 
@@ -54,7 +55,7 @@ No production data or live customer/employee details are used in screenshots.
 
 - Architecture and implementation: **IMPLEMENTED**.
 - Registry and application coverage reconciliation: **IMPLEMENTED**.
-- Catalog and synthetic browser tests: **IMPLEMENTED; latest full qualification rerun pending**.
+- Catalog and synthetic browser tests: **IMPLEMENTED; latest full qualification passed**.
 - Full feature-by-feature documentation across all applications: **PARTIAL**; navigation starters are not equivalent to complete workflow manuals.
 - Production merge and Worker deployment: **PENDING**.
 - Signed hosted production acceptance of the User Manual: **PENDING**.

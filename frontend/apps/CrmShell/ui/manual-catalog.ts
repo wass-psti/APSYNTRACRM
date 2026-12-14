@@ -687,7 +687,283 @@ const articles: ManualArticle[] = [
     outcome: "The requestor-specific workflow creates one material register entry using ordinary public fields and an idempotent receipt. It does not grant Admin or commercial-edit privileges.",
     troubleshooting: "If the Requestor form is not exposed, confirm the existing signed bootstrap role and registerCreate capability. If a public column is unavailable, use the existing schema activation workflow. Do not enter Buying Price, Currency, Shipping Cost or Vendor Details in the Requestor workflow; those fields are not part of its contract. Requestor creation does not enable bulk import, batch operations, archive/restore or Admin capabilities.",
     evidence: "docs/CP-MS-REGISTER-REQUESTOR-CREATE.md; frontend/apps/MaterialSourcing/native-entry.js; frontend/apps/MaterialSourcing/feature-capabilities.js; frontend/material-sourcing-add-material.js; frontend/material-sourcing-atomic-create.js; frontend/tests/material-sourcing-requestor-register.test.mjs; supabase/migrations/20261214042825_cp_ms_register_requestor_create.sql"
+  },
+
+  {
+    id: "order-intake-create-po", applicationId: "orders", module: "Purchase orders",
+    title: "Create and verify a new Order Intake purchase order",
+    summary: "The native New PO form groups basic information, financial details, assignment and vendor, and status and notes, with a live VAT and gross-profit preview.",
+    prerequisites: "Order Intake is available and the existing signed native Order Intake service is ready.",
+    steps: [
+      "Open Order Intake and select New PO.",
+      "In Basic Information, enter the PO number, client name, PO date, date received, delivery date and industry.",
+      "In Financial Details, select PHP, USD or EUR, enter the VAT-inclusive PO amount, VAT rate and procurement expenses. Review the live VAT-exclusive amount, VAT and gross-profit preview.",
+      "In Assignment & Vendor, enter the buyer in charge and end user in charge, then select the company and account manager.",
+      "Review the default status and add notes when needed.",
+      "Confirm that all three dates are valid, delivery date is not earlier than PO date, and the PO amount is greater than zero.",
+      "Save the order and wait for the native service response.",
+      "Open All Orders, refresh if needed, and open the new PO to verify the saved fields and financial values."
+    ],
+    outcome: "A native purchase order is created and read back from the existing Order Intake service. The financial preview is reconciled against the saved order.",
+    troubleshooting: "PO number, client name, company, industry and currency are required. If the save response is uncertain, check All Orders and reopen the record before creating another PO. Historical orders retain their original source data and are not editable through the native editor.",
+    evidence: "frontend/order-intake-ui.js; frontend/order-intake-editor.js; frontend/order-intake-native.js; frontend/order-intake-projections.js"
+  },
+  {
+    id: "order-intake-workflow", applicationId: "orders", module: "Order workflow",
+    title: "Track Order Intake workflow status and archive orders",
+    summary: "The workflow board groups purchase orders into intake, procurement, logistics, receiving and delivery, completed and cancelled stages.",
+    prerequisites: "Order Intake has loaded the current order snapshot and the relevant status or archive action is displayed for the selected record.",
+    steps: [
+      "Open Order Intake and select Workflow to review the pipeline.",
+      "Review the stage totals and the order cards in each status lane.",
+      "When a card is draggable, move it to the intended status lane. Otherwise open the order and select Change status when that action is available.",
+      "Use the displayed workflow status sequence: Working on it, Processed, PO Issued to Supplier, PO Acknowledged, Waiting for Delivery, In Transit, Customs Clearance, Delayed, Arrived, Receiving Report, Delivered, Collected and Closed. Cancelled is a terminal status.",
+      "Open the order detail to review the recorded progress and latest activity entries.",
+      "To remove an active order from the active list without deleting its history, choose Archive order when available.",
+      "Open Archived orders and use Restore order to return an archived record to the active registry with its existing status.",
+      "Refresh and reopen the record to verify the current status and archived state."
+    ],
+    outcome: "The native order lifecycle records the status or archive change and retains the order record and its activity history.",
+    troubleshooting: "Cancelled and Closed orders do not expose the normal status transition action. If a drag or save outcome is uncertain, refresh and reopen the order before retrying. Historical records may have different editable fields from native orders.",
+    evidence: "frontend/order-intake-ui.js; frontend/order-intake-lifecycle.js; frontend/order-intake-native.js"
+  },
+  {
+    id: "inventory-stock-movements", applicationId: "inventory", module: "Stock Movements",
+    title: "Record a WASS/PSTI stock movement or physical count",
+    summary: "Stock Movements records stock-in, stock-out, adjustments and physical counts, then displays location balances and the movement ledger.",
+    prerequisites: "WASS/PSTI Inventory has loaded the active item and location master data and the native stock movement service is available.",
+    steps: [
+      "Open WASS/PSTI Inventory and select Stock Movements.",
+      "Select the stock item and the location where the movement occurred.",
+      "For a normal movement, choose Stock in, Stock out or Adjustment (+/−). Enter the quantity and a reason. Add a reference when available.",
+      "For a physical count, select Physical stock count, choose the location and wait for the current balance to load.",
+      "Review the displayed observed on-hand and reserved quantities. Enter the actual physical total counted, not the difference.",
+      "Enter the count reason and select Reconcile physical count.",
+      "Wait for the saved transaction confirmation. Review On hand, Reserved and Available at each location and inspect the movement history.",
+      "Use Load more movements when additional ledger entries are available."
+    ],
+    outcome: "A committed movement or physical count is recorded in the native inventory ledger and reflected in the location balance.",
+    troubleshooting: "A stock item and location are required. Stock-out and stock-in quantities must be positive; an adjustment may be positive or negative. If the transaction result is uncertain, use the displayed retry-original-command flow before starting another transaction. If the native service is unavailable, do not treat the form as a completed movement.",
+    evidence: "packages/wass-psti-inventory/components/native-inventory-operations.tsx; packages/wass-psti-inventory/lib/native-inventory.ts"
+  },
+  {
+    id: "inventory-transfer-requisition", applicationId: "inventory", module: "Transfers and Requisitions",
+    title: "Create and process inventory transfers and department requisitions",
+    summary: "Transfers move compatible inventory between company/location destinations; requisitions record department purpose, approval, issue and return quantities. Both support multi-item documents.",
+    prerequisites: "Inventory items, units and locations are available, and the native Transfers or Requisitions service is ready.",
+    steps: [
+      "Open Inventory and select Transfers or Requisitions.",
+      "For a transfer, select the source item and source location, then select a compatible destination item and destination location. The source and destination items must use the same unit.",
+      "For a requisition, select the stock item and location, then enter the requesting department and purpose.",
+      "Enter a positive quantity. To create a multi-item document, select Multi-item document, add at least two lines and complete each line.",
+      "Select Create transfer or Create requisition and wait for the saved document confirmation.",
+      "Open the document register and review the document status and line quantities.",
+      "For a transfer, follow the displayed draft, submit, approve, dispatch and receive actions. Enter the received quantity for each line.",
+      "For a requisition, follow the requested, approve, issue and return actions. Enter the quantity for each issue or return.",
+      "Refresh the register and verify each document and line status."
+    ],
+    outcome: "The native document and its line-level quantities are recorded. Multi-item approval, dispatch and cancellation actions apply to the whole document; receipt, issue and return quantities are entered per line.",
+    troubleshooting: "Transfers require compatible source and destination item units and locations belonging to the selected companies. Multi-item documents require 2–50 lines. If an action result is uncertain, reconcile the existing command receipt before creating another document.",
+    evidence: "packages/wass-psti-inventory/components/native-inventory-operations.tsx; packages/wass-psti-inventory/lib/native-inventory.ts"
+  },
+  {
+    id: "inventory-purchasing", applicationId: "inventory", module: "Purchasing",
+    title: "Create a supplier purchase and receive a delivery",
+    summary: "Purchasing creates a draft against a selected company and supplier, supports multiple item lines and source context, and records delivery receipts separately from the purchase draft.",
+    prerequisites: "The Purchasing screen, supplier directory, active items and locations are available through the native inventory service.",
+    steps: [
+      "Open WASS/PSTI Inventory and select Purchasing, then choose New purchase.",
+      "Select the purchasing company and supplier.",
+      "Enter the purchase or fulfillment reference, currency, order date and expected delivery date.",
+      "Optionally link an existing supplier PO, RFQ quotation, customer PO context or Fund request context when the matching source record is available. A customer PO is context only, not receiving authority.",
+      "Add one or more purchase lines. For each line, select an active item and location, then enter a positive quantity and non-negative unit price.",
+      "Select Create purchase and verify the saved draft in the purchase register.",
+      "Use the available status actions shown for the current purchase.",
+      "When a delivery arrives, enter its delivery reference and the quantity received for each delivered line, leaving undelivered lines blank, then select Post receipt.",
+      "Review receipt history and the remaining outstanding quantity. Use the displayed close-remainder action only when the purchase workflow indicates it is available."
+    ],
+    outcome: "The supplier purchase draft and each posted delivery receipt are recorded separately. Received quantities and outstanding quantities are shown from the native purchase records.",
+    troubleshooting: "A supplier and at least one item line are required. Each line requires a location, positive quantity and valid unit price. Do not use an Order Intake customer PO as supplier receiving authority. If a receipt result is uncertain, refresh the purchase and receipt history before posting again.",
+    evidence: "packages/wass-psti-inventory/components/native-purchasing.tsx; packages/wass-psti-inventory/lib/native-inventory.ts"
+  },
+  {
+    id: "inventory-reports", applicationId: "inventory", module: "Reports",
+    title: "Run and export WASS/PSTI Inventory reports",
+    summary: "The read-only report catalog includes stock on hand, movements, purchases, receipts, transfers, requisitions, historical stock, monthly activity, categories, stocktakes and replenishment.",
+    prerequisites: "Inventory Reports is available and the selected report data is accessible from the native inventory service.",
+    steps: [
+      "Open WASS/PSTI Inventory and select Reports.",
+      "Choose a report type: Stock on hand, Stock movement ledger, Purchase and receiving register, Delivery receipt history, Intercompany transfers, Department requisitions and returns, Historical stock quantity, Monthly movement activity, Active items by category, Physical count reconciliation or Minimum-stock replenishment.",
+      "For report types that require a date range, enter From date and Through date in Philippine time. For historical stock, enter the Through date.",
+      "Select Run report and review the displayed report note, selected company and date scope.",
+      "Use Load more report rows to retrieve additional pages when available.",
+      "Select Print report, Export report CSV or Export report XLSX to produce the report using the displayed filters."
+    ],
+    outcome: "The selected read-only report is displayed and can be printed or exported with the same filter scope.",
+    troubleshooting: "Date fields appear only for report types that use date ranges. Some reports are current snapshots and do not accept dates. Inventory reports explicitly exclude financial valuation; replenishment suggestions do not create purchase orders.",
+    evidence: "packages/wass-psti-inventory/components/native-reports.tsx; packages/wass-psti-inventory/lib/inventory-reports.ts"
+  },
+  {
+    id: "worktracer-team-insights", applicationId: "daily-department-activity", module: "Team Insights",
+    title: "Review WorkTracer Team Insights",
+    summary: "Team Insights compares task volume, completion and individual contributions across departments using the current task filters.",
+    prerequisites: "WorkTracer Portal has loaded the task and organizational directory snapshots.",
+    steps: [
+      "Open WorkTracer Portal and select Team Insights.",
+      "Choose the reporting department or All departments and set the date scope using the date picker, Today or All dates.",
+      "Use Employee and Category filters to narrow the task set. Use Task owner and Deadline filters when those controls are displayed.",
+      "Review personnel in scope, matching tasks, active contributors and completion rate.",
+      "Compare the department cards for task totals, reporting contributors and completed tasks.",
+      "Select View team to review the selected department's people or Open tasks to return to its matching task list.",
+      "Review the personnel task overview table for total, pending, in-progress and completed tasks."
+    ],
+    outcome: "Team Insights displays department and employee counts derived from the selected filters and the current task snapshot.",
+    troubleshooting: "A completion rate is not calculated when there are no matching tasks. Task counts follow the applied filters; current organizational departments and reporting assignments are distinct sources and must not be treated as interchangeable.",
+    evidence: "frontend/apps/DailyDepartmentActivity/activity-screen.js; frontend/apps/DailyDepartmentActivity/activity-controller.js"
+  },
+  {
+    id: "worktracer-employee-setup", applicationId: "daily-department-activity", module: "Employee Setup",
+    title: "Maintain WorkTracer employees, departments and categories",
+    summary: "Employee Setup organizes reporting personnel, top-level departments and units, and task categories used to classify and filter work.",
+    prerequisites: "WorkTracer Portal has loaded the Employee Setup directory and the relevant edit or create control is visible.",
+    steps: [
+      "Open WorkTracer Portal and select Employee Setup.",
+      "Use Search setup to find an employee, department, unit or category.",
+      "In Employees, review assigned people and the Waiting for assignment list when it is present. Select Assign or Edit to update the reporting department, company, employee ID, position or supervisor status.",
+      "In Departments, review top-level departments and their units. Select New department or Edit when the control is available.",
+      "In Categories, select New category or Edit to maintain the labels used to classify and filter tasks.",
+      "Save the selected change and refresh Employee Setup to verify the updated directory.",
+      "When changing the supervisor, note that making someone the supervisor replaces the current supervisor of that department or unit."
+    ],
+    outcome: "Employee, department and category reference changes are reflected in the WorkTracer directory used by task assignment and reporting.",
+    troubleshooting: "Employee Setup reporting assignments affect Task Traceability only. The Teams organizational department and AGT/historical activity records remain separate. If a control is not displayed, do not assume that the underlying capability is available.",
+    evidence: "frontend/apps/DailyDepartmentActivity/activity-screen.js; frontend/apps/DailyDepartmentActivity/activity-controller.js"
+  },
+  {
+    id: "intracom-discussion-feed", applicationId: "intracom", module: "Discussion Feed",
+    title: "Find, follow and reply to an IntraCom discussion",
+    summary: "Discussion Feed searches discussion content and supports department, type, priority, status, owner and date filters, with a thread detail timeline and available reply actions.",
+    prerequisites: "IntraCom Portal has loaded its native discussion directory and thread list.",
+    steps: [
+      "Open IntraCom Portal and select Discussion Feed.",
+      "Enter a search term to find a discussion by reference, title, description, replies or resolution.",
+      "Set Department, Type, Priority, Status, Owner, From and To filters as needed, choose a sort order and select Apply filters.",
+      "Open a matching discussion to review its original post, owner, status, replies, timeline and resolution history.",
+      "Use Follow or Mark read/Mark unread when those controls are displayed.",
+      "Post a reply when the thread is open and the Post a reply form is available. You may quote a visible reply or mention a participant using the displayed controls.",
+      "Use Rename, Pin or Delete only when the corresponding action is displayed for the thread.",
+      "Return to Discussion Feed and refresh or load more results when needed."
+    ],
+    outcome: "The selected discussion and its recorded replies, timeline and resolution state are displayed from the native IntraCom repository.",
+    troubleshooting: "A closed thread does not display the normal reply form. Search filters must be applied before using the matching list. If a discussion action is unavailable, verify the thread's current state and the actions displayed for that thread.",
+    evidence: "frontend/apps/Intracom/ui/NativePortal.js; frontend/apps/Intracom/ui/messaging-service.js"
+  },
+  {
+    id: "intracom-department-workspaces", applicationId: "intracom", module: "Department Workspaces",
+    title: "Browse IntraCom Department Workspaces",
+    summary: "Department Workspaces lists the departments available to the signed CRM account and separates pinned, active and closed discussions.",
+    prerequisites: "IntraCom Portal has loaded its department directory and native discussions.",
+    steps: [
+      "Open IntraCom Portal and select Department Workspaces.",
+      "Select a department tile to open its discussion workspace.",
+      "Review Pinned threads, Active threads and Closed threads.",
+      "Open a thread to review its details and recorded activity.",
+      "Select New thread in this department when that control is displayed.",
+      "Use Load more to retrieve additional discussion records when available."
+    ],
+    outcome: "The selected department workspace displays its real native discussions and their current status groups.",
+    troubleshooting: "If a department is not listed, the current directory did not expose it to the signed CRM account. A New thread control is displayed only for departments that can post.",
+    evidence: "frontend/apps/Intracom/ui/NativePortal.js"
+  },
+  {
+    id: "intracom-daily-toolbox", applicationId: "intracom", module: "Daily Toolbox",
+    title: "Use the IntraCom Daily Toolbox briefing",
+    summary: "Daily Toolbox presents saved or live workload, status queues, department/owner scope and a presentation mode. Its schedule controls appear only when the current service exposes them.",
+    prerequisites: "IntraCom Daily Toolbox has loaded a saved briefing or the current live workload.",
+    steps: [
+      "Open IntraCom Portal and select Daily Toolbox.",
+      "Review the briefing date, status-as-of time, schedule and current mode: Morning briefing, Last successful briefing or Live workload.",
+      "Choose the briefing scope. Select All Group Workspaces or a listed workspace; HR & Administration appears only when the service exposes that scope.",
+      "Select an owner or All owners, then choose Apply scope.",
+      "Select a status queue to review the corresponding discussions and workload counts.",
+      "Select Open live view to switch to current workload. Select Return to saved briefing when a saved briefing is available.",
+      "Select Presentation mode to display the briefing, then Exit presentation to return to the normal view.",
+      "If the scheduled briefing reports an error or pending run, use the displayed last successful snapshot and its recorded timestamp rather than treating it as today's completed snapshot."
+    ],
+    outcome: "The briefing displays the selected saved or live workload scope and its recorded status queues.",
+    troubleshooting: "A saved snapshot and a live workload have different timestamps and should not be described as the same data. If schedule settings are displayed, use the existing start-time and workday controls and verify the saved schedule. The legacy fallback may show live workload only and does not provide scheduled snapshots.",
+    evidence: "frontend/apps/Intracom/ui/NativePortal.js; frontend/apps/Intracom/ui/messaging-service.js"
+  },
+  {
+    id: "intracom-management-reports", applicationId: "intracom", module: "Management Reports",
+    title: "Run IntraCom Management Reports",
+    summary: "Management Reports summarizes published group discussion activity by week, contributor, thread creator, replies and department.",
+    prerequisites: "The current IntraCom directory exposes the reporting view and its report snapshot has loaded.",
+    steps: [
+      "Open IntraCom Portal and select Management Reports.",
+      "Enter the Start and End dates for the reporting period.",
+      "Choose a Workspace or All Group Workspaces and select a Company or All companies.",
+      "Select Apply filters and review the refreshed contributor count and timestamp.",
+      "Review Weekly activity, Most Active Users, Most Thread Creators, Most Replies and Participation by Department."
+    ],
+    outcome: "The report displays the published activity snapshot for the selected date, workspace and company scope.",
+    troubleshooting: "Management Reports is unavailable when the native repository does not expose reporting capability. The current report excludes HR; office attribution and Monthly Top 3 finalization are not available and must not be inferred from the displayed rankings.",
+    evidence: "frontend/apps/Intracom/ui/NativePortal.js"
+  },
+  {
+    id: "fueltrans-shift-handover", applicationId: "fueltrans", module: "Shift Handover",
+    title: "Review the FuelTrans Shift Handover",
+    summary: "Shift Handover shows the Shift A coverage countdown, L1 and L2 roster, and tickets flagged for handover.",
+    prerequisites: "FuelTrans has loaded the signed ticket queue and role roster.",
+    steps: [
+      "Open FuelTrans Support Portal and select Shift Handover.",
+      "Review the current Shift A status and the countdown to the next handover.",
+      "Review the L1 Support and L2 Escalation rosters and the displayed on-shift availability.",
+      "Review the Flagged for Handover ticket list.",
+      "Open a flagged ticket to review its current details and activity.",
+      "Use the previous/next pager when additional flagged tickets are available."
+    ],
+    outcome: "The handover view displays the current roster and the ticket queue snapshot for the selected workspace.",
+    troubleshooting: "Shift A is 06:00–18:00 Asia/Manila. The current source explicitly states that there is no night-shift coverage; tickets resume next Shift A. Do not interpret the countdown as a separate night-shift service.",
+    evidence: "frontend/fueltrans/roles01.js; frontend/fueltrans/app.js; frontend/fueltrans/queue-view26.js"
+  },
+  {
+    id: "fueltrans-station-manager", applicationId: "fueltrans", module: "Station Manager",
+    title: "Find and review a FuelTrans station record",
+    summary: "Station Manager searches stations by Site ID or name, filters by network and presents site details, deployment categories and linked documents.",
+    prerequisites: "FuelTrans Station Manager is available and the station registry has loaded. If the registry is unavailable, the page displays that its database update is not installed.",
+    steps: [
+      "Open FuelTrans Support Portal and select Station Manager.",
+      "Enter a Site ID or station name in Search stations.",
+      "Choose All networks or a specific network filter.",
+      "Open a matching station to review its Site Details, hardware, FCC/dispenser, POS/business, site contact, deployment variables, Permit to Use and linked documents.",
+      "Use the station tabs to review the relevant section. Use Sync to refresh the registry.",
+      "When Add Station or Edit Station is displayed, complete the required Site ID and station name fields and save.",
+      "Use the existing deployment-variable editor only when it is displayed and the required change has been confirmed."
+    ],
+    outcome: "The station list or selected station detail is displayed from the native FuelTrans station registry.",
+    troubleshooting: "If the station registry is not installed, the page identifies the required migration and no station change can be completed. AnyDesk passwords are masked in the list; do not copy credentials into manuals, screenshots or shared messages.",
+    evidence: "frontend/fueltrans/station-manager01.js; frontend/fueltrans/station-lookup18.js; frontend/fueltrans/app.js"
+  },
+  {
+    id: "tool-traceability-catalog-log", applicationId: "tools", module: "Catalog and Traceability Log",
+    title: "Search the Tool Traceability catalog and review request history",
+    summary: "The catalog filters tools and equipment by search and category, while My Requests and Traceability Log show request states and linked tools.",
+    prerequisites: "Tool Traceability has loaded its personnel, tool catalog and request snapshot.",
+    steps: [
+      "Open Tool Traceability and review the personnel chips for Team Leaders and Team Members.",
+      "In the catalog, enter a tool or equipment search term and choose a category.",
+      "Select an available catalog item to add it to the New Request draft. Items that are unavailable or have no stock cannot be selected.",
+      "Open Traceability Log to review the request history, or switch to My Requests to review your own submissions.",
+      "Use the All, Pending Approval, Borrowed, Overdue, Extension Requested, Returned and Rejected filters to narrow the list.",
+      "Open View Details on a request to review its borrow window, linked tools, team and recorded activity.",
+      "Refresh the snapshot when a request or tool status may have changed."
+    ],
+    outcome: "The selected catalog items and request records are shown from the existing Tool Traceability repository.",
+    troubleshooting: "Overdue is a derived display state for a borrowed request past its return date. A returned item remains in Inspection Queue until the physical inspection and Release after inspection action are recorded.",
+    evidence: "frontend/apps/ToolTraceability/dashboard.js; frontend/apps/ToolTraceability/model.js; frontend/apps/ToolTraceability/repository.js"
   }
+
 ];
 
 export function manualArticles(applications: readonly ManualApplication[]): ManualArticle[] {
