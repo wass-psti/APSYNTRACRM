@@ -3,11 +3,12 @@
  * No storage, separate login, demo data, pricing fallback or write transport.
  * The Add Material form and Details/Tasks/Activity drawer remain CRM-owned.
  */
+import {materialIcon,materialNavigation} from './presentation.js';
 import {COMMERCIAL_FIELDS} from './reconcile.js';
 import {projectMaterialRegistry,nativeColumns,operationalColumns,publicCell,accountName,compareMaterialSortValues} from './registry-model.js';
 export {nativeColumns,operationalColumns};
 import {readProtectedSourcingItem} from '../../material-sourcing-application.js';
-import {renderMaterialSourcingAddMaterial} from '../../material-sourcing-add-material.js?v=cp-ms-crm-11a2-cp-ms-register-requestor';
+import {renderMaterialSourcingAddMaterial} from '../../material-sourcing-add-material.js?v=cp-ms-ui-redesign-01a';
 
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>new Intl.NumberFormat('en-PH').format(n);
@@ -58,7 +59,7 @@ function rowMarkup(record,overdue,canArchive,automatic=false,creatorId=null,crea
 // document retains its single deterministic stylesheet; only this route adds
 // the scoped reference styles, once per document.
 export function ensureNativeMaterialSourcingStyles(doc){
- const href=new URL('./native-screen.css?v=cp-ms-crm-10a-soft-lines',import.meta.url).href;
+ const href=new URL('./native-screen.css?v=cp-ms-ui-redesign-01a',import.meta.url).href;
  const existing=Array.from(doc.querySelectorAll('link[rel="stylesheet"]')).find(link=>link.href===href);
  if(existing)return existing;
  const link=doc.createElement('link');link.rel='stylesheet';link.href=href;doc.head.append(link);return link;
@@ -74,26 +75,28 @@ export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),op
  const metricFilter=source=>adding?null:{source,active:filters.source===source};
  const headings=columns.map(([key,label,kind])=>'<th scope="col" data-ms-col="'+key+'">'+
   (kind==='identity'||kind==='public'?'<button type="button" data-action="mrh-native-sort" data-column="'+key+'" aria-label="Sort by '+escape(label)+'">'+escape(label)+' <span aria-hidden="true">↕</span></button>':escape(label))+'</th>').join('');
+ const {views,tools}=materialNavigation({features,adding,count:fmt(all.length)});
+ const controls=items=>items.map(({label,icon,badge,current,primary,attributes={}})=>{
+  const body=materialIcon(icon)+'<span>'+escape(label)+'</span>'+
+   (badge===undefined?'':'<span class="ms-native-view-count">'+escape(badge)+'</span>');
+  if(current)return '<span class="mrh-active-view" aria-current="page">'+body+'</span>';
+  const attrs=Object.entries(attributes).map(([key,value])=>' '+key+'="'+escape(value)+'"').join('');
+  return '<button type="button"'+(primary?' class="ms-ui-primary"':'')+attrs+'>'+body+'</button>';
+ }).join('');
  const tabActions='<div class="ms-native-tabs mrh-tracker-viewtabs" role="group" aria-label="Material actions">'+
-  (adding?'<button type="button" data-action="mrh-show-items">All items</button><span class="mrh-active-view" aria-current="page">Add Material</span>':'<span class="mrh-active-view" aria-current="page">All items <span class="ms-native-view-count">'+fmt(all.length)+'</span></span>'+(features.canOpenAddMaterial?'<button type="button" data-action="mrh-add-view">+ Add Material</button>':''))+
-  (features.canImportMaterials===true&&!adding?'<button type="button" data-action="mrh-native-import">Bulk Import</button>':'')+
-  (features.canBatchOperations===true&&!adding?'<button type="button" data-action="mrh-native-batch">Batch operations</button>':'')+
-  (features.role&&features.canViewMaterials===true&&!adding?'<button type="button" data-ms-request-view="mine" aria-pressed="false">My Requests</button><button type="button" data-ms-request-view="queue" aria-pressed="false">'+(features.role==='WAREHOUSE'?'Release Queue':'Request Queue')+'</button>':'')+
-  (adding||!features.canViewSupplierReferences?'':'<button type="button" data-action="mrh-native-procurement-references" aria-expanded="false" aria-controls="ms-procurement-references">Supplier &amp; PO references</button>')+'</div>';
+  '<div class="ms-ui-view-group" role="group" aria-label="Material views">'+controls(views)+'</div>'+
+  (tools.length?'<div class="ms-ui-tool-group" role="group" aria-label="Register tools">'+controls(tools)+'</div>':'')+'</div>';
  const listContent=adding?
   '<div class="mrh-add-app ms-native-add"><div class="mrh-add-canvas">'+renderMaterialSourcingAddMaterial(detail,{canCreate:options.canCreate===true,requestorMode:features.canCreateRegisterAsRequestor===true,showSetup:false})+'</div></div>':
   '<section class="ms-native-list-panel" aria-label="All items">'+
    '<div class="ms-native-list-header"><div><span class="ms-native-eyebrow">MATERIAL REGISTER</span><h3>All items</h3><p>'+(ordinaryOnly?'Review material details, sourcing information and delivery requirements.':'Review material details, sourcing information, commercial values and delivery requirements.')+'</p></div>'+
    '<div class="ms-native-list-summary"><strong>'+fmt(records.length)+'</strong><span>shown of '+fmt(all.length)+' items</span></div></div>'+
-   tabActions+
-   '<section class="ms-request-lifecycle" data-ms-request-lifecycle aria-label="Material requests" hidden></section>'+
    '<section class="ms-native-surface ms-procurement-workflow" aria-label="RFQ and procurement workflow" data-ms-procurement-workflow hidden></section>'+
-   '<section id="ms-procurement-references" class="ms-native-surface" aria-label="Procurement references" data-ms-procurement-references hidden></section>'+
    '<div class="ms-native-surface ms-native-list-surface"><div class="mrh-tracker-controls ms-native-list-toolbar">'+
-   '<label class="mrh-search-field"><span class="sr-only">Search materials</span><input type="search" id="mrh-tracker-search" placeholder="Search materials, part numbers, brands or RFQs…" maxlength="120" value="'+escape(filters.search||'')+'"></label>'+
+   '<label class="mrh-search-field"><span class="sr-only">Search materials</span>'+materialIcon('search')+'<input type="search" id="mrh-tracker-search" placeholder="Search materials, part numbers, brands or RFQs…" maxlength="120" value="'+escape(filters.search||'')+'"></label>'+
    '<label class="mrh-source-filter"><span class="sr-only">Source Type</span><select id="mrh-tracker-source">'+filterOptions.map(([value,label])=>'<option value="'+value+'"'+((filters.source||'all')===value?' selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
    '<label class="mrh-tracker-overdue"><input type="checkbox" id="mrh-tracker-overdue"'+(filters.overdue?' checked':'')+'> <span>Overdue only</span></label>'+
-   '<button type="button" class="mrh-export-csv" data-action="mrh-export-csv" title="Export only loaded public fields">⇩ Export CSV</button>'+
+   '<button type="button" class="mrh-export-csv" data-action="mrh-export-csv" title="Export only loaded public fields">'+materialIcon('download')+' Export CSV</button>'+
    '<span class="mrh-loaded-count" role="status">'+records.length+' of '+all.length+' loaded</span></div>'+
    '<div class="ms-native-table-caption"><span class="ms-native-table-caption-title">MAIN GROUP <b>'+fmt(all.length)+'</b></span><small>'+(ordinaryOnly?'Scroll horizontally to view material columns':'Scroll horizontally to view all sourcing and commercial columns')+'</small></div>'+
    '<div class="ms-native-table-scroll mrh-tracker-table-scroll" role="region" aria-label="Horizontally scrollable materials table" tabindex="0"><table class="ms-native-table mrh-tracker-table"><thead><tr>'+headings+'</tr></thead><tbody>'+
@@ -104,22 +107,23 @@ export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),op
    (archivedRows.length?'<ul>'+archivedRows.map(row=>'<li><span><strong>'+escape(row.title)+'</strong><small>Archived '+escape(date(row.archived_at))+'</small></span>'+(options.canArchiveRestore===true?'<button type="button" class="secondary" data-action="mrh-native-restore" data-id="'+escape(row.id)+'" aria-label="Restore material '+escape(row.title)+'">Restore</button>':'')+'</li>').join('')+'</ul>':'<p>No archived Main group materials in the loaded records.</p>')+'</details>'+
   '</section>';
  return '<section class="mrh-tracker ms-native-sourcing ms-native-sourcing--redesign'+(adding?' ms-native-sourcing--add':'')+'" aria-label="Material Sourcing application">'+
-  '<header class="ms-native-header"><div class="ms-native-brand"><span class="ms-native-logo" aria-hidden="true">◈</span><div><span class="ms-native-eyebrow">PROCUREMENT WORKSPACE</span><h2>Material Sourcing</h2><p>Materials, supplier pricing and procurement tracking</p></div></div>'+
-  '<div class="ms-native-header-actions">'+(adding?'':'<button type="button" class="secondary" data-action="refresh-board" aria-label="Refresh Material Sourcing">↻ Refresh</button>')+'</div></header>'+
-  '<div class="ms-native-body"><details class="ms-native-metrics-panel" open><summary><span>Key metrics</span><small>Current sourcing overview</small></summary><div class="ms-native-metrics">'+
-  card(heading,fmt(all.length),'◇')+
+  '<header class="ms-native-header"><div class="ms-native-brand"><span class="ms-native-logo">'+materialIcon('clipboard-list')+'</span><div><span class="ms-native-eyebrow">PROCUREMENT WORKSPACE</span><h2>Material Sourcing</h2><p>Track materials, requests and procurement in one place.</p></div></div>'+
+  '<div class="ms-native-header-actions">'+(adding?'':'<button type="button" class="secondary" data-action="refresh-board" aria-label="Refresh Material Sourcing">'+materialIcon('refresh-cw')+' Refresh</button>')+'</div></header>'+
+  '<div class="ms-native-body">'+tabActions+(adding?'':
+   '<section class="ms-request-lifecycle" data-ms-request-lifecycle aria-label="Material requests" hidden></section>'+
+   '<section id="ms-procurement-references" class="ms-native-surface" aria-label="Procurement references" data-ms-procurement-references hidden></section>')+'<details class="ms-native-metrics-panel"'+(adding?'':' open')+'><summary><span>Key metrics</span><small>Current sourcing overview</small></summary><div class="ms-native-metrics">'+
+  card(heading,fmt(all.length),materialIcon('clipboard-list'))+
   (features.canViewCommercial?card('Total buying (PHP)','—','₱','Current complete pricing only',null,'buying'):'')+
-  card('Local',fmt(local),'L','',metricFilter('Local'))+card('Import',fmt(imported),'◎','',metricFilter('Import'))+
+  card('Local',fmt(local),materialIcon('map-pin'),'',metricFilter('Local'))+card('Import',fmt(imported),materialIcon('truck'),'',metricFilter('Import'))+
   (features.canViewCommercial?
    card(automatic?'USD / PHP':'Captured USD rate','—','$',automatic?'FOREX board':'Provider reference',null,'usd')+
    card(automatic?'EUR / PHP':'Captured EUR rate','—','€',automatic?'FOREX board':'Provider reference',null,'eur'):'')+
   sourceDistribution(local,imported,unknown)+'</div></details>'+
   (features.canViewCommercial?'<div class="ms-native-rates"><span class="ms-native-rates-label">⇄ FOREX reference</span><small data-ms-fx-summary>Latest FOREX board rates have not loaded.</small></div>':'')+
-  (adding||automatic||ordinaryOnly?'':'<section class="ms-native-surface" aria-label="Authoritative financial totals"><div class="ms-native-header-actions"><button type="button" class="secondary" data-action="mrh-native-pricing">Refresh pricing</button><span role="status" data-ms-pricing-status>Financial data not loaded.</span></div><p data-ms-coverage>Financial coverage not loaded.</p><div class="ms-native-metrics">'+card('Total shipping (PHP)','—','₱','',null,'shipping')+card('Total landed (PHP)','—','₱','',null,'landed')+card('Total selling (VAT-in)','—','₱','',null,'sellingVatIn')+'</div></section>')+
+  (adding||automatic||ordinaryOnly?'':'<section class="ms-native-surface ms-ui-financial-summary" aria-label="Authoritative financial totals"><div class="ms-native-header-actions"><button type="button" class="secondary" data-action="mrh-native-pricing">Refresh pricing</button><span role="status" data-ms-pricing-status>Financial data not loaded.</span></div><p data-ms-coverage>Financial coverage not loaded.</p><div class="ms-native-metrics">'+card('Total shipping (PHP)','—','₱','',null,'shipping')+card('Total landed (PHP)','—','₱','',null,'landed')+card('Total selling (VAT-in)','—','₱','',null,'sellingVatIn')+'</div></section>')+
   (!projection.itemsComplete?'<p class="mrh-data-warning ms-native-warning" role="status">Partial board page: counts, filters and exports apply to loaded records only.</p>':'')+
   (projection.deferred.length?'<p class="mrh-data-warning ms-native-warning" role="status">Other-group or archived records are outside the current sourcing projection; their identities remain unchanged.</p>':'')+
   (projection.missingPublicFields.length?'<p class="mrh-data-warning ms-native-warning" role="status">Some sourcing fields are not available in this board projection.</p>':'')+
-  (adding?tabActions:'')+
   listContent+
   '<p class="ms-native-note">'+(ordinaryOnly?'Ordinary material records. Commercial data and editing retain their existing independent access requirements.':automatic?'Totals reflect saved pricing. Stored USD/EUR rate columns show current Key Metrics FOREX references; the actual saved exchange rates remain in pricing history. Commercial values are not included in public CSV.':'Main group is preserved. Load costs reads only the selected item through the existing signed contract. Stored manual selling prices remain separate from calculated pricing. Refresh pricing for board-wide saved calculations. Bulk Import reviews CSV/XLSX rows before creating materials. Commercial values are not included in public CSV.')+'</p></div></section>';
 }/** DOM-only sorting of loaded public fields; no write, storage, or commercial sorting. */

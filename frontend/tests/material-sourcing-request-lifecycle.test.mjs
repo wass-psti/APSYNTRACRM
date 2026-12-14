@@ -122,9 +122,12 @@ test('request lifecycle module contains no model training or parameter-update ex
 test('warehouse request queue is presented as Release Queue',async()=>{
  const {readFileSync}=await import('node:fs');
  const module=readFileSync(new URL('../apps/MaterialSourcing/request-lifecycle-ui.js',import.meta.url),'utf8');
- const screen=readFileSync(new URL('../apps/MaterialSourcing/native-screen.js',import.meta.url),'utf8');
+ const {materialNavigation}=await import('../apps/MaterialSourcing/presentation.js');
  assert.match(module,/state\.role==='WAREHOUSE'\?'Release Queue':'Request Queue'/);
- assert.match(screen,/features\.role==='WAREHOUSE'\?'Release Queue':'Request Queue'/);
+ for(const [role,label] of [['WAREHOUSE','Release Queue'],['REQUESTOR','Request Queue']]){
+  const {views}=materialNavigation({features:{role,canViewMaterials:true}});
+  assert.equal(views.find(view=>view.attributes?.['data-ms-request-view']==='queue').label,label);
+ }
 });
 
 test('request attachments require matching supported extension and MIME type',()=>{

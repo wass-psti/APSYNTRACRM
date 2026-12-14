@@ -221,34 +221,9 @@ html[data-aps-monday-theme="dark"] .ms-native-sourcing--redesign:not(.ms-native-
 .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-summary strong{
  color:var(--ms-ink);font-size:17px;font-variant-numeric:tabular-nums;
 }
-.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-tabs{
- display:flex;align-items:center;gap:6px;max-width:100%;flex-wrap:wrap;margin:0 0 12px;padding:0;
- border:0;border-bottom:1px solid var(--ms-line);border-radius:0;background:transparent;
-}
-.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-tabs>*{
- display:inline-flex;align-items:center;gap:7px;min-height:38px;margin:0;padding:8px 12px;
- border:1px solid transparent;border-radius:9px;background:transparent;color:var(--ms-muted);
- font-size:12px;font-weight:650;text-decoration:none;
-}
-.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-tabs .mrh-active-view{
- position:relative;border-color:var(--ms-line);border-bottom-color:var(--ms-surface);
- border-radius:9px 9px 0 0;background:var(--ms-surface);color:var(--ms-accent);
-}
 .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-view-count{
  display:inline-grid;min-width:21px;height:20px;place-items:center;padding:0 6px;
  border-radius:6px;background:var(--ms-soft);color:var(--ms-accent);font-size:10px;font-weight:800;
-}
-.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-tabs button{
- cursor:pointer;white-space:normal;
-}
-.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-tabs button:hover{
- border-color:var(--ms-line);background:var(--ms-surface);color:var(--ms-ink);
-}
-.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-tabs button[data-action="mrh-add-view"]{
- border-color:var(--ms-accent);background:var(--ms-accent);color:#fff;
-}
-.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-tabs button[data-action="mrh-add-view"]:hover{
- background:var(--ms-accent-strong);color:#fff;
 }
 .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-surface{
  min-width:0;overflow:hidden;border:1px solid var(--ms-line);border-radius:15px;
@@ -464,7 +439,6 @@ html[data-aps-monday-theme="dark"] .ms-native-sourcing--redesign:not(.ms-native-
  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metric{min-height:72px}
  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table :is(th,td){padding:10px 11px}
  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="requestor"]{min-width:185px}
- .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-tabs>*{min-height:35px;padding:7px 9px;font-size:11px}
 }
 @media(max-width:760px){
  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-header{padding:20px}
@@ -493,7 +467,7 @@ html[data-aps-monday-theme="dark"] .ms-native-sourcing--redesign:not(.ms-native-
 }
 .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metric{
  flex:1 0 168px;min-width:0;min-height:78px;padding:14px 17px;
- border:0!important;border-radius:0!important;background:transparent!important;
+ border:1px solid var(--ms-line);border-radius:12px;background:var(--ms-surface);
  box-shadow:none!important;transform:none!important;
 }
 .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-distribution{
@@ -553,3 +527,187 @@ html[data-aps-monday-theme="dark"] .ms-native-sourcing--redesign:not(.ms-native-
  border:0!important;border-bottom:1px solid color-mix(in srgb,var(--ms-line) 68%,transparent)!important;
  background:transparent;color:var(--ms-muted);
 }
+
+/* CP-MS-UI-REDESIGN-01A. Route-owned presentation only; the CRM shell stays shared. */
+:is(.ms-native-sourcing,.mrh-detail-drawer,.ms-native-batch-dialog) {
+  --ms-control: #f7f8fc;
+  --ms-action: #5144d8;
+  --ms-action-hover: #4033bc;
+  --ms-focus: #6552e8;
+  --ms-highlight: #f0edff;
+  --ms-alert: #8a4a16;
+}
+html[data-aps-monday-theme="dark"] :is(.ms-native-sourcing,.mrh-detail-drawer,.ms-native-batch-dialog) {
+  --ms-control: #151d2a;
+  --ms-action: #6452dc;
+  --ms-action-hover: #5141c8;
+  --ms-focus: #b0a4ff;
+  --ms-highlight: #30294a;
+  --ms-alert: #ffd3a0;
+}
+.ms-ui-icon { vertical-align: middle; flex: none; }
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-header {
+  padding: clamp(16px, 3vw, 30px);
+  border-bottom: 1px solid var(--ms-line);
+  background: linear-gradient(112deg, var(--ms-surface) 48%, var(--ms-highlight));
+}
+.ms-native-sourcing .ms-native-brand { flex-wrap: nowrap; min-width: 0; }
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-brand h2 { font-size: clamp(22px, 2.2vw, 30px); line-height: 1.2; }
+.ms-native-sourcing .ms-native-brand p { margin-top: 6px; font-size: 13px; line-height: 1.5; }
+.ms-native-sourcing .ms-native-logo { width: 45px; height: 45px; flex: none; }
+.ms-native-sourcing .ms-native-logo .ms-ui-icon { width: 23px; height: 23px; }
+.ms-native-sourcing .ms-native-header-actions button,
+.ms-native-sourcing .mrh-export-csv { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; }
+.ms-native-sourcing--redesign .ms-native-tabs {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+  width: 100%; padding: 8px; margin-bottom: 14px; border: 1px solid var(--ms-line);
+  border-radius: 14px; background: var(--ms-surface);
+}
+.ms-native-sourcing .ms-native-tabs :is(.ms-ui-view-group,.ms-ui-tool-group) {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+  min-width: 0; padding: 0; min-height: 0; background: transparent; border: 0;
+}
+.ms-native-sourcing .ms-native-tabs :is(button,.mrh-active-view) {
+  display: inline-flex; align-items: center; gap: 7px; justify-content: flex-start;
+  min-height: 40px; min-width: 0; max-width: 100%; padding: 7px 10px;
+  border: 1px solid transparent; border-radius: 9px; text-align: left;
+  color: var(--ms-ink); font-size: 12px; line-height: 1.35;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.ms-native-sourcing .ms-native-tabs .ms-ui-icon { width: 16px; height: 16px; }
+.ms-native-sourcing .ms-native-tabs .ms-ui-tool-group button { border-color: var(--ms-line); }
+.ms-native-sourcing--redesign .ms-native-tabs :is(.mrh-active-view,[aria-pressed="true"],[aria-expanded="true"]),
+.ms-native-sourcing--redesign .ms-native-tabs button:not(.ms-ui-primary):hover {
+  background: var(--ms-highlight); color: var(--ms-accent); border-color: transparent;
+}
+.ms-native-sourcing--redesign .ms-native-tabs button.ms-ui-primary,
+.ms-native-sourcing .ms-native-add .mrh-add-actions button.primary,
+.ms-native-batch-dialog button.primary {
+  background: var(--ms-action); border-color: var(--ms-action); color: #fff;
+}
+.ms-native-sourcing--redesign .ms-native-tabs button.ms-ui-primary:hover,
+.ms-native-sourcing .ms-native-add .mrh-add-actions button.primary:hover,
+.ms-native-batch-dialog button.primary:not(:disabled):hover { background: var(--ms-action-hover); }
+.ms-native-sourcing .ms-native-list-toolbar .mrh-search-field { position: relative; }
+.ms-native-sourcing .ms-native-list-toolbar .mrh-search-field .ms-ui-icon {
+  position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--ms-muted);
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-list-toolbar .mrh-search-field input { padding-inline-start: 37px; }
+.ms-native-sourcing .ms-native-metrics-panel summary,
+.ms-native-sourcing .ms-native-archived summary { min-height: 38px; align-content: center; }
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  overflow: visible; gap: 8px; border-block: 0; background: transparent;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metric { min-height: 75px; }
+/* Six commercial metrics plus a double-width chart fill two balanced desktop rows. */
+.ms-native-sourcing .ms-native-metrics-panel:has([data-ms-financial-value="buying"]) .ms-native-distribution { grid-column: span 2 !important; }
+.ms-native-sourcing .ms-native-distribution { gap: 10px; }
+.ms-native-sourcing .ms-native-distribution .ms-native-legend { overflow-wrap: normal; }
+.ms-native-sourcing .ms-native-distribution svg { width: 48px; height: 48px; }
+.ms-native-sourcing .ms-ui-financial-summary { padding: 14px; margin-bottom: 16px; }
+.ms-native-sourcing .ms-ui-financial-summary .ms-native-header-actions { justify-content: flex-start; }
+.ms-native-sourcing .ms-ui-financial-summary .ms-native-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr)); }
+@container (max-width: 780px) {
+  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 345px) {
+  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metrics { grid-template-columns: minmax(0, 1fr); }
+  .ms-native-sourcing .ms-native-metrics-panel:has([data-ms-financial-value="buying"]) .ms-native-distribution { grid-column: auto !important; }
+}
+.ms-native-sourcing .ms-native-rates { background: var(--ms-control); }
+.ms-native-sourcing .ms-native-warning { border-inline-start: 3px solid var(--ms-alert); }
+.ms-native-sourcing :is(.ms-native-tabs,.mrh-add-form,.ms-request-lifecycle,.ms-procurement-workflow) :is(button,a,input,select,textarea,summary):focus-visible,
+:is(.mrh-detail-drawer,.ms-native-batch-dialog) :is(button,a,input,select,textarea,summary):focus-visible {
+  outline: 2px solid var(--ms-focus); outline-offset: 2px;
+}
+.ms-native-sourcing .ms-native-add .mrh-add-wrap { max-width: 960px; margin-inline: auto; }
+.ms-native-sourcing .ms-native-add :is(.mrh-add-form,.mrh-add-head,.mrh-add-actions,.mrh-add-unavailable) {
+  background: var(--ms-surface); color: var(--ms-ink); border-color: var(--ms-line);
+}
+.ms-native-sourcing .ms-native-add .mrh-add-head { gap: 14px; border-bottom: 1px solid var(--ms-line); }
+.ms-native-sourcing .ms-native-add .mrh-add-head h3 { color: var(--ms-ink); font-size: clamp(19px, 3vw, 25px); }
+.ms-native-sourcing .ms-native-add .mrh-add-logo { background: var(--ms-highlight); color: var(--ms-accent); }
+.ms-native-sourcing .ms-native-add .mrh-add-section { border-color: var(--ms-line); }
+.ms-native-sourcing .ms-native-add .mrh-add-fields { padding: 0; border: 0; }
+.ms-native-sourcing .ms-native-add .mrh-add-section h4 { color: var(--ms-accent); }
+.ms-native-sourcing .ms-native-add :is(.mrh-add-field label,.mrh-add-field small,.mrh-add-hint) {
+  color: var(--ms-muted); font-size: 12px; letter-spacing: normal; text-transform: none;
+}
+.ms-native-sourcing .ms-native-add .mrh-add-field :is(input,select,textarea) {
+  background: var(--ms-control); color: var(--ms-ink); border-color: var(--ms-line);
+  font-size: 14px; min-height: 42px; box-shadow: none;
+}
+.ms-native-sourcing .ms-native-add .mrh-add-field ::placeholder { color: var(--ms-muted); opacity: 1; }
+.ms-native-sourcing .ms-native-add .mrh-add-actions { border-top: 1px solid var(--ms-line); }
+.ms-native-sourcing .ms-native-add .mrh-add-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; }
+.ms-native-sourcing .ms-native-add [data-mrh-add-status] { color: var(--ms-alert); font-size: 13px; }
+
+.ms-native-sourcing :is(.ms-procurement-workflow,#ms-procurement-references),
+.ms-native-batch-dialog { padding: clamp(14px, 3vw, 24px); line-height: 1.55; }
+.ms-native-batch-dialog { max-height: 86dvh; border-radius: 18px; margin: auto; }
+.ms-native-batch-dialog h2 { margin: 0 0 6px; font-size: clamp(19px, 3vw, 23px); }
+.ms-native-batch-dialog button { min-height: 40px; }
+.ms-native-batch-dialog input[type="file"] { max-width: 100%; }
+.ms-native-batch-dialog [data-preview] { border-radius: 10px; background: var(--ms-control); }
+.ms-native-batch-dialog :is([data-status],[data-result]) { overflow-wrap: anywhere; }
+
+.mrh-detail-drawer {
+  --ms-drawer-surface: #fff; --ms-drawer-base: #f5f6fb;
+  --ms-drawer-line: #e0e4ee; --ms-drawer-accent: #5144d8;
+  width: min(560px, 100vw); background: var(--ms-drawer-base);
+}
+html[data-aps-monday-theme="dark"] .mrh-detail-drawer {
+  --ms-drawer-surface: #1c2432; --ms-drawer-base: #111722;
+  --ms-drawer-line: #354154; --ms-drawer-accent: #b5a8ff;
+  --mrh-drawer-ink: #e5edf9; --mrh-drawer-muted: #a6b4c9;
+  color-scheme: dark;
+}
+.mrh-detail-drawer :is(.board-item-drawer-header,.mrh-detail-identity,.mrh-detail-tabs,.mrh-detail-footer,.mrh-detail-section,.mrh-private-section,.ms-native-surface) {
+  background: var(--ms-drawer-surface); border-color: var(--ms-drawer-line); color: var(--mrh-drawer-ink);
+}
+.mrh-detail-drawer :is(.board-item-drawer-header h2,.mrh-detail-identity h2) {
+  color: var(--mrh-drawer-ink); overflow-wrap: anywhere;
+}
+.mrh-detail-drawer :is(.board-item-drawer-header .label-top,.modal-close,.mrh-detail-tabs button) { color: var(--mrh-drawer-muted); }
+.mrh-detail-drawer .modal-close:hover,
+.mrh-detail-drawer .mrh-detail-tabs button:hover,
+.mrh-detail-drawer .mrh-detail-tabs button[aria-selected="true"],
+.mrh-detail-drawer .mrh-detail-group-pill {
+  color: var(--ms-drawer-accent); border-color: var(--ms-drawer-line); background: var(--ms-highlight);
+}
+.mrh-detail-drawer .mrh-detail-tabs button { min-height: 42px; }
+.mrh-detail-drawer :is(.mrh-detail-section h3,.mrh-private-section h3) { color: var(--ms-drawer-accent); }
+.mrh-detail-drawer :is(.mrh-detail-field,.mrh-sourcing-field,.mrh-detail-footer) { border-color: var(--ms-drawer-line); }
+.mrh-detail-drawer :is(input,select,textarea) { background: var(--ms-control); color: var(--mrh-drawer-ink); border-color: var(--ms-drawer-line); }
+.mrh-detail-drawer .mrh-detail-scroll { scrollbar-color: var(--ms-drawer-line) transparent; }
+@container (max-width: 600px) {
+  .ms-native-sourcing .ms-native-tabs .ms-ui-tool-group { width: 100%; padding-top: 6px; border-top: 1px solid var(--ms-line); }
+  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table tbody [data-ms-col="created"] { position: static; z-index: auto; }
+  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table thead [data-ms-col="created"] { left: auto; z-index: 4; }
+  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="name"] { width: 145px; min-width: 145px; max-width: 145px; }
+}
+@container (max-width: 430px) {
+  .ms-native-sourcing .ms-native-add .mrh-add-fields { grid-template-columns: minmax(0, 1fr); }
+  .ms-native-sourcing .mrh-add-actions button.primary { width: 100%; }
+  .ms-native-sourcing .ms-native-tabs button { min-height: 44px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ms-native-sourcing :is(.ms-native-tabs button,.mrh-add-actions button),
+  .mrh-detail-drawer .mrh-detail-tabs button { transition: background-color .14s, border-color .14s, color .14s; }
+}
+.mrh-detail-drawer :is(.mrh-detail-field dt,.mrh-sourcing-value strong,[data-mrh-private-status],.mrh-private-edit-note,.mrh-save-feedback) {
+  color: var(--mrh-drawer-muted);
+}
+.mrh-detail-drawer :is(.mrh-detail-field dd,.mrh-sourcing-value p,[data-mrh-public-field],.mrh-sourcing-field input,.mrh-sourcing-field select) {
+  color: var(--mrh-drawer-ink);
+}
+.mrh-detail-drawer :is([data-mrh-public-field],.mrh-sourcing-field input,.mrh-sourcing-field select,.mrh-item-tasks-active form input,.mrh-item-tasks-active form select,.mrh-calculated-section p) {
+  background: var(--ms-control); border-color: var(--ms-drawer-line); color: var(--mrh-drawer-ink);
+}
+.mrh-detail-drawer :is(.mrh-item-tasks-active li,.mrh-item-activity-history li) {
+  background: var(--ms-drawer-base); border-color: var(--ms-drawer-line);
+}
+html[data-aps-monday-theme="dark"] .mrh-detail-drawer .mrh-detail-source.local { color: #a4e8be; background: #173c2d; }
+html[data-aps-monday-theme="dark"] .mrh-detail-drawer .mrh-detail-source.import { color: #a6ccff; background: #1c3557; }

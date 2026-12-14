@@ -1,11 +1,12 @@
 import {createElement as h} from 'react';
+import {MaterialIcon} from './MaterialIcon.tsx';
 import {ControllerText} from './ControllerText.js';
 
 export const fmt=n=>new Intl.NumberFormat('en-PH').format(n);
-function Metric({label,value,icon,note='',sourceFilter,financialKey}){
+function Metric({label,value,icon,symbol,note='',sourceFilter,financialKey}){
  const tag=sourceFilter?'button':'article';
  const attrs=sourceFilter?{type:'button','data-action':'mrh-native-source','data-source':sourceFilter.source,'aria-pressed':sourceFilter.active}:{};
- return h(tag,{className:'ms-native-metric',...attrs},h('i',{'aria-hidden':true},icon),
+ return h(tag,{className:'ms-native-metric',...attrs},h('i',{'aria-hidden':true},icon?h(MaterialIcon,{name:icon}):symbol),
   h('div',null,h('small',null,label),financialKey?h(ControllerText,{as:'strong','data-ms-financial-value':financialKey,initial:value}):h('strong',null,value),note?h('small',null,note):null));
 }
 function Distribution({local,imported,unknown}){
@@ -24,11 +25,11 @@ export function RegistryMetrics({model,filters}){
  return h('details',{className:'ms-native-metrics-panel',open:true},
   h('summary',null,h('span',null,'Key metrics'),h('small',null,'Current sourcing overview')),
   h('div',{className:'ms-native-metrics'},
-   h(Metric,{label:heading,value:fmt(all.length),icon:'◇'}),
-   features.canViewCommercial?h(Metric,{label:'Total buying (PHP)',value:'—',icon:'₱',note:'Current complete pricing only',financialKey:'buying'}):null,
-   h(Metric,{label:'Local',value:fmt(local),icon:'L',sourceFilter:sourceFilter('Local')}),
-   h(Metric,{label:'Import',value:fmt(imported),icon:'◎',sourceFilter:sourceFilter('Import')}),
-   features.canViewCommercial?h(Metric,{label:'USD / PHP',value:'—',icon:'$',note:'FOREX board',financialKey:'usd'}):null,
-   features.canViewCommercial?h(Metric,{label:'EUR / PHP',value:'—',icon:'€',note:'FOREX board',financialKey:'eur'}):null,
+   h(Metric,{label:heading,value:fmt(all.length),icon:'clipboard-list'}),
+   features.canViewCommercial?h(Metric,{label:'Total buying (PHP)',value:'—',symbol:'₱',note:'Current complete pricing only',financialKey:'buying'}):null,
+   h(Metric,{label:'Local',value:fmt(local),icon:'map-pin',sourceFilter:sourceFilter('Local')}),
+   h(Metric,{label:'Import',value:fmt(imported),icon:'truck',sourceFilter:sourceFilter('Import')}),
+   features.canViewCommercial?h(Metric,{label:'USD / PHP',value:'—',symbol:'$',note:'FOREX board',financialKey:'usd'}):null,
+   features.canViewCommercial?h(Metric,{label:'EUR / PHP',value:'—',symbol:'€',note:'FOREX board',financialKey:'eur'}):null,
    h(Distribution,{local,imported,unknown})));
 }

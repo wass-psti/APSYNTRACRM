@@ -2,14 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createElement as h} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {MaterialRegistry} from '../apps/MaterialSourcing/ui/MaterialRegistry.js';
+import {createServer} from 'vite';
 import {projectMaterialRegistry} from '../apps/MaterialSourcing/registry-model.js';
 import {renderNativeMaterialSourcing} from '../apps/MaterialSourcing/native-screen.js';
 import {fixture,workspaceId} from '../../scripts/fixtures/cp-ms-crm-03-fixture.mjs';
 
 const now=new Date('2026-11-27T12:00:00Z');
 const options={workspaceId,automatic:true,canCreate:true};
-test('React presentation retains delegated actions, table hooks, role column count and escaped content',()=>{
+test('React presentation retains delegated actions, table hooks, role column count and escaped content',async t=>{
+ const vite=await createServer({configFile:false,optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,watch:null,ws:false},appType:'custom'});
+ t.after(()=>vite.close());
+ const {MaterialRegistry}=await vite.ssrLoadModule('/frontend/apps/MaterialSourcing/ui/MaterialRegistry.js');
  const detail=fixture();detail.items[0].title='<synthetic material>';
  for(const ordinaryOnly of [false,true]){
   const input={...options,ordinaryOnly};

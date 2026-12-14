@@ -5,6 +5,7 @@
 import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,
  isApprovedPublicMaterialSourcingColumn} from './material-sourcing-schema-plan.js';
 import {parseProtectedSourcingValue} from './material-sourcing-application.js';
+import {materialIcon} from './apps/MaterialSourcing/presentation.js';
 import {ApiError} from './session.js';
 import {MATERIAL_SOURCING_DURABLE_CREATE_ENABLED} from './material-sourcing-atomic-create.js';
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({
@@ -41,7 +42,8 @@ export function materialAddPublicColumns(detail){
 function control(label,name,{placeholder='',type='text',required=false,
  choices=null,disabled=false,wide=false,value='',hint=''}={}){
  const id='mrh-add-'+name;
- const attrs=(required&&!disabled?' required':'')+(disabled?' disabled':'')+
+ const hasHelp=hint||disabled;
+ const attrs=(hasHelp?' aria-describedby="'+id+'-help"':'')+(required&&!disabled?' required':'')+(disabled?' disabled':'')+
   (type==='number'?' min="0" step="any"':'')+
   (type!=='date'?' maxlength="'+(name==='description'||name==='vendor'?2000:240)+'"':'');
  const input=choices?'<select name="'+escape(name)+'" id="'+id+'"'+attrs+'>'+
@@ -53,7 +55,7 @@ function control(label,name,{placeholder='',type='text',required=false,
    ' placeholder="'+escape(placeholder)+'" value="'+escape(value)+'">';
  return '<div class="mrh-add-field'+(wide?' mrh-add-wide':'')+'">'+
   '<label for="'+id+'">'+escape(label)+(required&&!disabled?' <span aria-hidden="true">*</span>':'')+'</label>'+
-  input+(hint?'<small>'+escape(hint)+'</small>':disabled?'<small>Column not activated</small>':'')+'</div>';
+  input+(hasHelp?'<small id="'+id+'-help">'+escape(hint||'Column not activated')+'</small>':'')+'</div>';
 }
 export function renderMaterialSourcingAddMaterial(detail,{canCreate=false,requestorMode=false,showSetup=true}={}){
  const valid=detail?.board?.id===MATERIAL_SOURCING_BOARD_ID&&
@@ -69,9 +71,9 @@ export function renderMaterialSourcingAddMaterial(detail,{canCreate=false,reques
  const missing=['sourceType','brand','description','lead','due','rfq'].filter(key=>!enabled(key));
  return '<section class="mrh-add-wrap" aria-label="Add Material form">'+
   '<form id="mrh-add-material-form" class="mrh-add-form" novalidate>'+
-   '<header class="mrh-add-head"><span class="mrh-add-logo" aria-hidden="true">◇</span><div>'+
-    '<h3>New Material</h3><p>Fill in the material details</p></div></header>'+
-   '<div class="mrh-add-section"><h4><span aria-hidden="true">◇</span> Identification</h4>'+
+   '<header class="mrh-add-head"><span class="mrh-add-logo">'+materialIcon('plus')+'</span><div>'+
+    '<h3>New Material</h3><p>Enter the specifications and timing for this register entry.</p></div></header>'+
+   '<div class="mrh-add-section"><h4>'+materialIcon('clipboard-list')+' Identification</h4>'+
     '<div class="mrh-add-fields">'+
       control('Item name','partNumber',{placeholder:'Part number',required:true})+
       control('Group','group',{value:'Main group',disabled:true,hint:'Original group is preserved'})+
@@ -79,7 +81,7 @@ export function renderMaterialSourcingAddMaterial(detail,{canCreate=false,reques
       control('Brand','brand',{placeholder:'Manufacturer',required:enabled('brand'),disabled:!enabled('brand')})+
       control('Material description','description',{type:'textarea',placeholder:'Full material specification…',wide:true,required:enabled('description'),disabled:!enabled('description')})+
     '</div></div>'+
-   '<div class="mrh-add-section"><h4>'+(requestorMode?'Quantity &amp; Lead Time':'<span aria-hidden="true">₱</span> Pricing &amp; Cost')+'</h4>'+
+   '<div class="mrh-add-section"><h4>'+materialIcon('sliders-horizontal')+' '+(requestorMode?'Quantity &amp; Lead Time':'Pricing &amp; Cost')+'</h4>'+
     '<div class="mrh-add-fields mrh-add-three">'+
      control('Quantity','quantity',{type:'number',placeholder:'0',required:enabled('quantity'),disabled:!enabled('quantity')})+
      (requestorMode?'':control('Buying price','buying',{type:'number',placeholder:'0.00'})+
@@ -88,7 +90,7 @@ export function renderMaterialSourcingAddMaterial(detail,{canCreate=false,reques
      control('Ship. currency','shippingCurrency',{choices:['PHP','USD','EUR'],value:'PHP'}))+
      control('Leadtime (weeks)','lead',{type:'number',placeholder:'e.g. 4',disabled:!enabled('lead')})+
     '</div>'+(requestorMode?'':'<p class="mrh-add-hint">Currency conversions are not calculated until verified exchange-rate data is available.</p>')+'</div>'+
-   '<div class="mrh-add-section"><h4>'+(requestorMode?'Schedule':'<span aria-hidden="true">▧</span> Supplier &amp; Schedule')+'</h4>'+
+   '<div class="mrh-add-section"><h4>'+materialIcon('calendar')+' '+(requestorMode?'Schedule':'Supplier &amp; Schedule')+'</h4>'+
     '<div class="mrh-add-fields">'+
      (requestorMode?'':control('Vendor details','vendor',{placeholder:'Supplier'}))+
      control('Date required','due',{type:'date',disabled:!enabled('due')})+
@@ -97,7 +99,7 @@ export function renderMaterialSourcingAddMaterial(detail,{canCreate=false,reques
    (missing.length&&showSetup?'<div class="mrh-add-activation-note" role="note">'+
     '<span>'+missing.length+' public sourcing fields need activation. This uses the existing signed board schema workflow.</span>'+
     '<button type="button" class="secondary" data-action="mrh-activate-public">Enable missing fields</button></div>':missing.length?'<p role="status">Some material fields are unavailable. Ask your board administrator to review the configured fields.</p>':'')+
-   '<footer class="mrh-add-actions"><button type="submit" class="primary" data-mrh-add-submit>＋ Add Material</button>'+
+   '<footer class="mrh-add-actions"><button type="submit" class="primary" data-mrh-add-submit>'+materialIcon('plus')+' Add Material</button>'+
     (MATERIAL_SOURCING_DURABLE_CREATE_ENABLED?'<button type="button" class="secondary" data-action="mrh-recover-create">Recover previous save</button>':'')+
     '<button type="button" class="secondary" data-action="mrh-show-items">Cancel</button>'+
     '<p role="status" aria-live="polite" data-mrh-add-status></p></footer>'+
