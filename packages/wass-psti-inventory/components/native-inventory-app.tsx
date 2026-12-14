@@ -1,5 +1,6 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useLayoutEffect,useRef,useState} from "react";
+import {INVENTORY_VIEWS} from "../../../frontend/inventory-route.js";
 import {Activity,BookOpen,ChartNoAxesColumnIncreasing,ClipboardList,LayoutDashboard,MapPin,Package,ShoppingCart,Truck,type LucideIcon} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {Dialog} from "@/components/ui/dialog";
@@ -15,8 +16,13 @@ import {NativeReports} from "@/components/native-reports";
 import {NativePurchasing} from "@/components/native-purchasing";
 import {NativeInventoryOperations,MovementHistory,type OperationState} from "@/components/native-inventory-operations";
 import {ItemEditor,ReferenceEditor,referenceLabels} from "@/components/native-inventory-editors";
-type Page="Dashboard"|"Inventory"|"Locations"|"Reference directories"|"Stock Movements"|"Transfers"|"Requisitions"|"Purchasing"|"Reports";
-const pages:Page[]=["Dashboard","Inventory","Locations","Reference directories","Stock Movements","Transfers","Requisitions","Purchasing","Reports"];
+export type InventoryView=(typeof INVENTORY_VIEWS)[number]["id"];
+type Page=(typeof INVENTORY_VIEWS)[number]["label"];
+export type InventoryNavigation={
+  initialView: InventoryView;
+  onViewChange?: (view:InventoryView)=>void;
+  register: (navigation:{select:(view:InventoryView)=>boolean}|null)=>void;
+};
 type Editor={kind:"item";record?:Item}|{kind:ReferenceKind;record?:ReferenceRecord};
 const currency=new Intl.NumberFormat("en-PH",{style:"currency",currency:"PHP",maximumFractionDigits:4});
 const pageIcons:Record<Page,LucideIcon>={
@@ -42,8 +48,11 @@ function exportItems(items:Item[],snapshot:Snapshot) {
   const url=URL.createObjectURL(new Blob([rows.map(row=>row.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
   const link=document.createElement("a");link.href=url;link.download="inventory-master-data.csv";link.click();URL.revokeObjectURL(url);
 }
-export function NativeInventoryApp({repository,hostTheme}:{repository:NativeInventoryRepository;hostTheme:"light"|"dark"}) {
-  const [page,setPage]=useState<Page>("Dashboard"),[company,setCompany]=useState<CompanyFilter>("ALL"),[search,setSearch]=useState("");
+export function NativeInventoryApp({repository,hostTheme,navigation}:{repository:NativeInventoryRepository;hostTheme:"light"|"dark";navigation?:InventoryNavigation}) {
+  const [view,setView]=useState<InventoryView>(navigation?.initialView??"dashboard");
+  const page=INVENTORY_VIEWS.find(item=>item.id===view)?.label??"Dashboard";
+  const selectedView=useRef(view);
+  const [company,setCompany]=useState<CompanyFilter>("ALL"),[search,setSearch]=useState("");
   const [scannerOpen,setScannerOpen]=useState(false);
   const [includeArchived,setIncludeArchived]=useState(false),[snapshot,setSnapshot]=useState<Snapshot|null>(null);
   const [loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState("");
@@ -54,6 +63,26 @@ export function NativeInventoryApp({repository,hostTheme}:{repository:NativeInve
   const [metricRevision,setMetricRevision]=useState(0),[operation,setOperation]=useState<OperationState>({pending:null,busy:false});
   const transactionPage=page==="Stock Movements"||page==="Transfers"||page==="Requisitions";
   const locked=busy||operation.busy||!!operation.pending;
+  const editedForms=useRef(new Set<HTMLFormElement>());
+  function canLeave(){
+    if(writing.current||locked)return false;
+    const edited=[...editedForms.current].some(form=>form.isConnected);
+    return !edited||window.confirm("Leave this Inventory view and discard unsaved changes?");
+  }
+  function selectView(next:InventoryView,fromHost=false){
+    if(!INVENTORY_VIEWS.some(item=>item.id===next))return false;
+    if(selectedView.current===next)return true;
+    if(!canLeave())return false;
+    editedForms.current.clear();
+    selectedView.current=next;
+    setView(next);closeEditor();setScannerOpen(false);
+    if(!fromHost)navigation?.onViewChange?.(next);
+    return true;
+  }
+  useLayoutEffect(()=>{
+    navigation?.register({select:next=>selectView(next,true)});
+    return()=>navigation?.register(null);
+  });
   useEffect(()=>{
     let active=true;setMetricsError("");
     if(!snapshot){setMetrics(null);return;}
@@ -90,7 +119,7 @@ export function NativeInventoryApp({repository,hostTheme}:{repository:NativeInve
     return()=>{active=false;};
   },[repository,company,snapshot,page,metrics]);
   function stockText(id:string){const row=overview.find(x=>x.item_id===id);return row?row.on_hand+" on hand · "+row.reserved+" reserved · "+row.available+" available · "+row.inbound_in_transit+" inbound · "+row.outbound_in_transit+" outbound":metrics?"Loading stock…":"Not yet available";}
-  function refreshMetrics(){setMetricRevision(v=>v+1);}
+  function refreshMetrics(){editedForms.current.clear();setMetricRevision(v=>v+1);}
   async function load(more=false) {
     const request=++generation.current;
     setLoading(true);setError("");
@@ -130,12 +159,17 @@ export function NativeInventoryApp({repository,hostTheme}:{repository:NativeInve
   }
   return <div data-theme={hostTheme} className="inventory-root min-h-screen bg-background text-foreground">
     <div className="inventory-layout mx-auto flex min-h-screen max-w-[1920px] flex-col md:flex-row">
-      <aside className="inventory-sidebar border-b border-border bg-card p-4 md:w-64 md:shrink-0 md:border-r md:border-b-0 md:p-6">
+      <aside className="inventory-sidebar inventory-local-nav border-b border-border bg-card p-4 md:w-64 md:shrink-0 md:border-r md:border-b-0 md:p-6">
         <div className="mb-5 flex items-center gap-3 md:mb-10"><div className="grid size-10 place-items-center rounded-xl bg-primary font-bold text-primary-foreground">W</div><div><p className="font-bold tracking-tight">WASS/PSTI</p><p className="text-xs tracking-[0.15em] text-muted-foreground">INVENTORY</p></div></div>
-        <nav aria-label="Inventory navigation" className="flex flex-wrap gap-2 md:flex-col">{pages.map(name=><Button key={name} disabled={locked} variant="ghost" aria-current={page===name?"page":undefined} className="justify-start inventory-nav" onClick={()=>{setPage(name);closeEditor();}}><NavIcon page={name}/>{name}</Button>)}</nav>
+        <nav aria-label="Inventory navigation" className="flex flex-wrap gap-2 md:flex-col">{INVENTORY_VIEWS.map(({id,label})=><Button key={id} disabled={locked} variant="ghost" aria-current={view===id?"page":undefined} className="justify-start inventory-nav" onClick={()=>selectView(id)}><NavIcon page={label}/>{label}</Button>)}</nav>
         <div className="mt-8 hidden border-t border-border pt-4 text-xs leading-6 text-muted-foreground md:block">Native workspace<br/>Persistent master data</div>
       </aside>
-      <main className="min-w-0 flex-1">
+      <main className="min-w-0 flex-1" onChangeCapture={event=>{
+        if(event.target instanceof HTMLElement&&(transactionPage||page==="Purchasing"||event.target.closest("dialog"))){
+          const form=event.target.closest("form");
+          if(form)editedForms.current.add(form);
+        }
+      }}>
         <header className="inventory-header flex flex-wrap items-center gap-3 border-b border-border bg-card px-4 py-5 md:px-8">
           <div className="mr-auto"><p className="text-xs font-medium text-muted-foreground">Work Management / Inventory</p><h1 className="text-2xl font-bold tracking-tight">{page}</h1></div>
           <label className="text-sm"><span className="sr-only">Company</span><Select value={company} disabled={locked||loading} onChange={e=>{generation.current++;setSnapshot(null);setLoading(true);setCompany(e.target.value as CompanyFilter);closeEditor();setNotice("");}}><option value="ALL">WASS + PSTI</option>{(snapshot?.companies??[]).map(c=><option key={c.id} value={c.code}>{c.code} — {c.name}</option>)}</Select></label>
@@ -150,9 +184,9 @@ export function NativeInventoryApp({repository,hostTheme}:{repository:NativeInve
           {snapshot&&page==="Dashboard"&&<>
             <div className="inventory-kpis grid grid-cols-2 gap-3 xl:grid-cols-4">{[["Company SKUs",metrics?.activeItems??snapshot.activeItemCount],["In stock",metrics?.inStock??"Not yet available"],["Low / out of stock",metrics?metrics.lowStock+metrics.outOfStock:"Not yet available"],["Open transfers",metrics?.openTransfers??"Not yet available"]].map(([label,count])=><Card key={label}><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-xl font-bold tracking-tight sm:text-3xl">{count}</p></Card>)}</div>
             <div className="grid gap-5 xl:grid-cols-[1.2fr_1fr]"><Card><h2 className="text-lg font-semibold">Inventory value by company</h2><p className="mt-3 text-sm text-muted-foreground">Financial valuation is not yet implemented. Physical stock quantities are tracked by the native transaction engine.</p></Card><Card><h2 className="text-lg font-semibold">Reorder alerts</h2><p className="mt-3 text-sm text-muted-foreground">{metrics?metrics.outOfStock+" out of stock · "+metrics.lowStock+" low stock · "+metrics.reservedItems+" reserved SKUs":"Not yet available until quantity balances are implemented."}</p></Card></div>
-            <Card><h2 className="text-lg font-semibold">Purchasing and incoming stock</h2>{purchaseMetrics?<div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">{[["Open orders",purchaseMetrics.openOrders],["Awaiting confirmation",purchaseMetrics.awaitingConfirmation],["Incoming SKUs",purchaseMetrics.incomingItems],["Overdue orders",purchaseMetrics.overdueOrders]].map(([label,count])=><div key={label}><p className="text-muted-foreground">{label}</p><p className="font-semibold text-lg">{count}</p></div>)}</div>:<p className="text-sm text-muted-foreground">Native purchasing metrics are not yet available.</p>}<Button variant="outline" className="mt-3" onClick={()=>setPage("Purchasing")}>Manage purchasing</Button></Card>
+            <Card><h2 className="text-lg font-semibold">Purchasing and incoming stock</h2>{purchaseMetrics?<div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">{[["Open orders",purchaseMetrics.openOrders],["Awaiting confirmation",purchaseMetrics.awaitingConfirmation],["Incoming SKUs",purchaseMetrics.incomingItems],["Overdue orders",purchaseMetrics.overdueOrders]].map(([label,count])=><div key={label}><p className="text-muted-foreground">{label}</p><p className="font-semibold text-lg">{count}</p></div>)}</div>:<p className="text-sm text-muted-foreground">Native purchasing metrics are not yet available.</p>}<Button variant="outline" className="mt-3" onClick={()=>selectView("purchasing")}>Manage purchasing</Button></Card>
             <OperationalDashboard repository={repository} company={company} revision={metricRevision}/>
-            <Card><h2 className="text-lg font-semibold">Reference directories</h2><p className="mt-3 text-sm">{snapshot.categories.length} categories · {snapshot.units.length} units · {snapshot.suppliers.length} suppliers · {snapshot.locations.length} locations</p><Button className="mt-3" variant="outline" onClick={()=>setPage("Reference directories")}>Manage references</Button></Card>
+            <Card><h2 className="text-lg font-semibold">Reference directories</h2><p className="mt-3 text-sm">{snapshot.categories.length} categories · {snapshot.units.length} units · {snapshot.suppliers.length} suppliers · {snapshot.locations.length} locations</p><Button className="mt-3" variant="outline" onClick={()=>selectView("references")}>Manage references</Button></Card>
             <Card><h2 className="text-lg font-semibold">Recent stock movements</h2>{metrics?<MovementHistory movements={metrics.recent} items={[...snapshot.items,...historyLabels]} locations={snapshot.locations}/>:<p className="mt-3 text-sm text-muted-foreground">Not yet available.</p>}</Card>
           </>}
           {snapshot&&page==="Inventory"&&<Card className="space-y-4">

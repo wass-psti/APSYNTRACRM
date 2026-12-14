@@ -1,4 +1,5 @@
 import {intracomHref} from './intracom-route.js';
+import {INVENTORY_VIEWS,inventoryHref} from './inventory-route.js';
 /** Presentation data for the CRM application navigation pilots.
  * Callers supply existing signed view eligibility; this module grants no access.
  */
@@ -63,7 +64,7 @@ function orderSidebarHref(id, filters){
  return id==='dashboard'?href.replace('#/order-intake','#/order-intake/dashboard'):href;
 }
 
-export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null,fuelTrack=null,tradeLink=null,fuelTrans=null,employeeEvaluation=null,materialSourcing=null,workTracer=null,intracom=null}={}){
+export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null,fuelTrack=null,tradeLink=null,fuelTrans=null,employeeEvaluation=null,materialSourcing=null,workTracer=null,intracom=null,inventory=null}={}){
  const order=parseOrderIntakeRoute(orderRoute);
  return {
   'order-intake':{
@@ -74,6 +75,10 @@ export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null
   ...(fuelTrack?{fueltrack:fuelTrackSidebarGroup(fuelTrack)}:{}),
   ...(tradeLink?{tradelink:tradeLinkSidebarGroup(tradeLink)}:{}),
   ...(fuelTrans?.links?.length?{fueltrans:fuelTransSidebarGroup(fuelTrans)}:{}),
+  ...(inventory?{inventory:{
+   selected:inventory.selected,
+   items:INVENTORY_VIEWS.map(({id,label})=>({id,label,href:inventoryHref(id)}))
+  }}:{}),
   ...(intracom?.sections?.length?{'intracom':{
    selected:intracom.selected,
    items:intracom.sections.map(({id,label})=>({

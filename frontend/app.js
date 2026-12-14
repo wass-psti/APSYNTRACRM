@@ -5,7 +5,8 @@ import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
 import {syncFuelTrans} from './fueltrans-lazy.js';
-import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3';
+import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3-cp-crm-app-sidebar-01j';
+import {inventoryHref,parseInventoryView} from './inventory-route.js';
 import {PROJECT_LEADS_ENABLED} from './apps/ProjectLeads/registration.js';
 import {createProjectLeadsRepository} from './apps/ProjectLeads/native-repository.js';
 import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS_HOST_MARKUP} from './project-leads-host.js';
@@ -72,7 +73,7 @@ import {mountAuthExperience} from './auth/experience.js';
 import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sidebar-visuals.js?v=cp-chatroom-01a-20261207';
 import {boardIcon} from './board-icons.js?v=cp-crm-boards-icon-01-20261205';
 import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-inv-crm-01b';
-import {sidebarPilotGroups,renderSidebarPilotGroup} from './app-sidebar-pilot.js?v=cp-crm-app-sidebar-01i';
+import {sidebarPilotGroups,renderSidebarPilotGroup} from './app-sidebar-pilot.js?v=cp-crm-app-sidebar-01j';
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
@@ -1527,6 +1528,37 @@ function receiveIntracomNavigation(data,{userId,workspaceId}){
  intracomSidebarSnapshot=snapshot;
  queueMicrotask(()=>{if(intracomSidebarSnapshot===snapshot&&intracomSidebarScope()===key)render();});
 }
+function inventoryNavigationReady(){
+ return state.view===INVENTORY_SECTION&&auth.isSignedIn&&!state.workspaceTransitionPending&&
+  state.context?.user_id===auth.userId&&state.context?.workspace_id===WORK_MANAGEMENT_WORKSPACE_ID&&
+  normalizeAuxiliaryApplicationAccess(state.context.auxiliary_application_access)?.[INVENTORY_SECTION]!==false;
+}
+function writeInventoryView(view){
+ if(!inventoryNavigationReady()||!parseInventoryView(location.hash))return;
+ const href=inventoryHref(view);
+ if(location.hash!==href)history.pushState(null,'',location.pathname+location.search+href);
+ approvedRouteHash=href;
+ render();
+}
+function handleInventoryHash(nextHash){
+ const inventoryRoute=inventoryNavigationReady()?workspaceApplicationRouteAccess(nextHash,state.context?.workspace_id):null;
+ if(inventoryRoute?.applicationId===INVENTORY_SECTION&&inventoryRoute.allowed&&
+    !pendingGlobalSearchItem&&!pendingNativeSearchSelection){
+  const view=parseInventoryView(nextHash)??'dashboard';
+  const accepted=syncInventory.select({view,userId:auth.userId,workspaceId:state.context.workspace_id});
+  if(accepted===false){
+   if(approvedRouteHash!==nextHash)history.replaceState(null,'',location.pathname+location.search+approvedRouteHash);
+   return true;
+  }
+  if(accepted===true){
+   const href=inventoryHref(view);
+   if(href!==nextHash)history.replaceState(null,'',location.pathname+location.search+href);
+   approvedRouteHash=href;sidebarMobileOpen=false;render();
+   return true;
+  }
+ }
+ return false;
+}
 function appSidebarPilotNavigation(){
  const shared=isSharedOjtActor()||state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN';
  const fundTrackerActive=state.view==='board'&&state.boardId===FRT_BOARD_ID&&state.tab==='finance';
@@ -1538,6 +1570,8 @@ function appSidebarPilotNavigation(){
   state.tab==='tradelink'&&isTradeLinkBoard(state.board?.board)&&
   state.board.board.workspace_id===state.context?.workspace_id;
  return sidebarPilotGroups({
+  inventory:signedScope&&state.context?.workspace_id===WORK_MANAGEMENT_WORKSPACE_ID?
+   {selected:state.view===INVENTORY_SECTION?parseInventoryView(location.hash):null}:null,
   intracom:intracomSidebarSnapshot?.key===intracomSidebarScope()?intracomSidebarSnapshot.data:null,
   workTracer:signedScope&&DDA_RELEASE_ENABLED&&state.context?.workspace_id===WORK_MANAGEMENT_WORKSPACE_ID?
    {selected:state.view===DDA_ROUTE_SECTION?workTracerView:null}:null,
@@ -1894,7 +1928,7 @@ function shell(body){
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,currentProjectLeadsNavigation()?.allowed,
   state.workspaceRelationSnapshot?.relation,workspaceName(),state.context?.auxiliary_application_access,
-  ['order-intake','time-tracker','fund-tracker','fueltrack','tradelink','fueltrans','employee-evaluation','material-sourcing',DDA_ROUTE_SECTION,INTRACOM_SECTION].includes(currentSidebarNavigation())?currentSidebarNavigation():null,
+  ['order-intake','time-tracker','fund-tracker','fueltrack','tradelink','fueltrans','employee-evaluation','material-sourcing',DDA_ROUTE_SECTION,INTRACOM_SECTION,INVENTORY_SECTION].includes(currentSidebarNavigation())?currentSidebarNavigation():null,
   state.view==='order-intake-unavailable',appSidebarPilotNavigation(),
   state.boards.filter(board=>!isStandaloneApplicationBoard(board)).map(board=>[board.id,board.name]),
   state.boards.map(board=>[board.id,board.name])]);
@@ -3802,7 +3836,7 @@ function render(){
  else if(state.view==='paseo')shell(renderPaseoNative());
  else if(state.view===INVENTORY_SECTION){
   if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncInventory();shell(sharedApplicationLoading());}
-  else{shell(INVENTORY_HOST_MARKUP);void syncInventory({container:root.querySelector('#inventory-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id});}
+  else{shell(INVENTORY_HOST_MARKUP);void syncInventory({container:root.querySelector('#inventory-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,onViewChange:writeInventoryView});}
  }
  else if(state.view===CHATROOM_SECTION){
   if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncChatroom();shell(sharedApplicationLoading());}
@@ -8258,7 +8292,9 @@ async function onRoute(){
    userId:auth.userId,workspaceId:state.context?.workspace_id};
  }else if(parts[0]==='fm1'&&pendingNativeSearchSelection?.applicationId==='fm1')pendingNativeSearchSelection=null;
  if(parts[0]===INVENTORY_SECTION){
-  if(hash!==INVENTORY_ROUTE)history.replaceState(null,'',location.pathname+location.search+INVENTORY_ROUTE);
+  const href=inventoryHref(parseInventoryView(hash));
+  if(hash!==href)history.replaceState(null,'',location.pathname+location.search+href);
+  approvedRouteHash=href;
   if(state.view!==INVENTORY_SECTION){routeSerial++;stopTimeTrackerClock();}
   state.view=INVENTORY_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
   state.boardManage=false;state.edit=false;state.error='';render();await openPendingNativeSearchRecord(null);return;
@@ -18507,6 +18543,7 @@ window.addEventListener('hashchange',()=>{
   }
   return;
  }
+ if(handleInventoryHash(nextHash))return;
  const intracomView=parseIntracomView(nextHash);
  if(intracomView&&intracomSidebarScope()&&workspaceApplicationRouteAccess(nextHash,state.context?.workspace_id).allowed){
   const accepted=syncIntracom.select({view:intracomView,userId:auth.userId,workspaceId:state.context.workspace_id});

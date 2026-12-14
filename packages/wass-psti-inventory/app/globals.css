@@ -84,3 +84,5 @@ input,select { min-width:0; }
   .inventory-root :is(input,select,textarea).control {font-size:16px;min-height:44px}
  }
 }
+
+.inventory-local-nav { display: var(--inventory-local-nav-display, block); }

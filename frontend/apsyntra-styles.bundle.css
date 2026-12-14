@@ -4890,6 +4890,16 @@ html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link::before { c
   }
  }
 }
+/* The shadow-root menu remains available when the CRM submenu is not visible. */
+@media (min-width: 981px) {
+  .shell:not(.sidebar-user-collapsed):has(
+    .aps-sidebar:not(.aps-sidebar-searching):not([data-apps-folded])
+      [data-sidebar-app-group="inventory"].is-current-app
+      [data-sidebar-app-toggle][aria-expanded="true"]
+  ) #inventory-native-host {
+    --inventory-local-nav-display: none;
+  }
+}
 
 /* frontend/workspace-ui.css */
 /* APSYNTRA workspace controls. Signed backend authorization, not styling,
