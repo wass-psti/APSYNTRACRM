@@ -81,13 +81,21 @@ try{
   assert.ok(box.scroll<=page.viewportSize().width,'No horizontal document overflow.');
  };
  async function chevrons(){
-  const rows=await page.locator('[data-sidebar-app-toggle]').evaluateAll(items=>items.map(el=>{
+  const read=()=>page.locator('[data-sidebar-app-toggle]').evaluateAll(items=>items.map(el=>{
    const svg=el.querySelector('svg'),icon=getComputedStyle(svg),box=svg.getBoundingClientRect();
-   return {visible:box.width>=12&&box.right<=el.closest('aside').getBoundingClientRect().right+1&&
-    icon.visibility==='visible'&&getComputedStyle(el).opacity==='1',display:icon.display};
+   const rail=el.closest('aside').getBoundingClientRect();
+   return {key:el.dataset.sidebarAppToggle,width:box.width,left:box.left,right:box.right,railLeft:rail.left,railRight:rail.right,
+    opacity:getComputedStyle(el).opacity,visibility:icon.visibility,display:icon.display};
   }));
+  const visible=x=>x.width>=12&&x.left>=x.railLeft-1&&x.right<=x.railRight+1&&x.visibility==='visible'&&x.opacity==='1'&&x.display!=='none';
+  let rows=await read();
+  // Some browser builds settle desktop scrollbar geometry after the first paint.
+  for(let count=0;count<15&&!(rows.length===12&&rows.every(visible));count++){
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));
+   rows=await read();
+  }
   assert.equal(rows.length,12);
-  assert.ok(rows.every(x=>x.visible&&x.display!=='none'));
+  assert.ok(rows.every(visible),JSON.stringify(rows.filter(x=>!visible(x))));
   assert.equal(await page.getByRole('link',{name:'plain-app',exact:true}).count(),1);
  }
  await handle.waitFor();

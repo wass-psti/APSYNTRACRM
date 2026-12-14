@@ -1047,6 +1047,9 @@ html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link::before { c
 }
 
 /* Workspace controls: persist the disclosure affordance even in icon rails. */
+#app .aps-sidebar .nav-list[aria-label="Primary"] { grid-template-columns:minmax(0,1fr); }
+#app .aps-sidebar :is(.aps-sidebar-app-group,.aps-sidebar-app-row) { min-width:0;max-width:100%; }
+
 html body #app#app .shell > .sidebar.aps-sidebar .aps-sidebar-app-toggle {
  display: grid;
  opacity: 1;
