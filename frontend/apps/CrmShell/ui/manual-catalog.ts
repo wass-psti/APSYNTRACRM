@@ -540,8 +540,7 @@ const articles: ManualArticle[] = [
     outcome: "The existing request lifecycle records the selected action. Returned equipment is not made Available until its inspection release is confirmed.",
     troubleshooting: "If an action is unavailable, review the request state and the controls shown for the current session. If a submission outcome is uncertain, refresh before retrying to avoid duplicate actions.",
     evidence: "frontend/apps/ToolTraceability/dashboard.js; frontend/apps/ToolTraceability/model.js; frontend/apps/ToolTraceability/repository.js"
-  }
-
+  },
   {
     id: "timetracker-clock-session", applicationId: "timetracker", module: "Clock",
     title: "Start and end a TimeTracker attendance session",
