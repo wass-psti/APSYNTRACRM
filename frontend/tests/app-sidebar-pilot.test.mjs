@@ -166,7 +166,7 @@ test('TradeLink sidebar href uses the real hash handler and cancel preserves the
   const tradeLinkDraftRoute=()=>true,tradeLinkDraftHasUnsavedChanges=draft=>draft.unsavedChanges;
   const confirm=()=>{asked++;return allow},unsavedTradeLinkWarning='fixture warning';
   const checkpointTradeLinkRecovery=()=>{recovery++},parseTimeTrackerSectionRoute=()=>null;
-  const handleInventoryHash=()=>false;
+  const handleInventoryHash=()=>false,handleProjectLeadsHash=()=>false;
   const parseFuelTransApplicationRoute=()=>null,parseIntracomView=()=>null,parseEmployeeEvaluationView=()=>null,materialSourcingView=()=>null;
   const onRoute=async()=>{opened++},notice=error=>{throw error};
   ${text.slice(start,end)}

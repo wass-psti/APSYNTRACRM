@@ -17,7 +17,7 @@ export function createProjectLeadsHost({enabled=PROJECT_LEADS_ENABLED,lifecycleE
   previous?.accessRepository.close();
   previous?.mounted.dispose();
  }
- function sync({container,auth,api,workspaceId,crmAdminVerified=false,isCurrent=()=>true}={}){
+ function sync({container,auth,api,workspaceId,crmAdminVerified=false,isCurrent=()=>true,initialView=null,onNavigation}={}){
   if(!enabled||!container?.isConnected||!isCurrent()||!auth?.isSignedIn||!auth.userId||workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID){dispose();return null;}
   if(active?.container===container&&active.auth===auth&&active.api===api&&active.userId===auth.userId&&active.workspaceId===workspaceId&&active.crmAdminVerified===crmAdminVerified)return active.mounted;
   dispose();
@@ -28,10 +28,24 @@ export function createProjectLeadsHost({enabled=PROJECT_LEADS_ENABLED,lifecycleE
   const repository=createRepository({auth,api,workspaceId,isCurrent,documentTransport,...(tenderDocuments?{tenderDocuments}:{}),...(leadDocuments?{leadDocuments}:{}),...(procurement?{procurement}:{})});
   const accessRepository=createAccessRepository({auth,api,workspaceId,isCurrent});
   try{
-   const mounted=mount(container,ProjectLeadsRegistry,{repository,accessRepository,actorUserId:auth.userId,lifecycleEnabled,crmAdminVerified});
-   active={container,auth,api,workspaceId,userId:auth.userId,repository,accessRepository,mounted,crmAdminVerified};
+   const navigation=onNavigation?{
+    initialView,onNavigation,
+    register:select=>{
+     navigation.select=select;
+     if(select&&navigation.pendingView){
+      const next=navigation.pendingView;navigation.pendingView=null;select(next);
+     }
+    },select:null,pendingView:null
+   }:null;
+   const mounted=mount(container,ProjectLeadsRegistry,{repository,accessRepository,actorUserId:auth.userId,lifecycleEnabled,crmAdminVerified,...(navigation?{navigation}:{})});
+   active={container,auth,api,workspaceId,userId:auth.userId,repository,accessRepository,mounted,crmAdminVerified,navigation,isCurrent};
    return mounted;
   }catch(error){repository.close();accessRepository.close();throw error;}
  }
- return {sync,dispose};
+ function select(view){
+  if(!active?.isCurrent()||!active.navigation)return null;
+  if(!active.navigation.select){active.navigation.pendingView=view;return true;}
+  return active.navigation.select(view);
+ }
+ return {sync,dispose,select};
 }

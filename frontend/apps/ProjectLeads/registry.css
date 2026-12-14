@@ -209,3 +209,32 @@
 .project-leads-registry .pl-handover-workspace .pl-detail-field input,
 .project-leads-registry .pl-handover-workspace .pl-detail-field select,
 .project-leads-registry .pl-handover-workspace .pl-detail-field textarea {box-sizing:border-box;max-width:100%}
+
+/* Preserve the native groups while avoiding duplicate navigation on desktop. */
+#app .aps-sidebar [data-sidebar-app-group="project-leads"] .aps-sidebar-child-group-label {
+ margin: 8px 0 3px;
+ padding-inline: 8px;
+ color: inherit;
+ opacity: .75;
+ font-size: .69rem;
+ font-weight: 600;
+}
+@media (min-width: 981px) {
+ .shell:not(.sidebar-user-collapsed):has(
+  .aps-sidebar:not(.aps-sidebar-searching):not([data-apps-folded])
+   [data-sidebar-app-group="project-leads"].is-current-app
+   [data-sidebar-app-toggle][aria-expanded="true"]
+ ) #project-leads-native-host .pl-original-shell {
+  grid-template-columns: minmax(0,1fr);
+ }
+ .shell:not(.sidebar-user-collapsed):has(
+  .aps-sidebar:not(.aps-sidebar-searching):not([data-apps-folded])
+   [data-sidebar-app-group="project-leads"].is-current-app
+   [data-sidebar-app-toggle][aria-expanded="true"]
+ ) #project-leads-native-host .pl-original-sidebar {
+  display: none;
+ }
+}
+#app .aps-sidebar.aps-sidebar-searching [data-sidebar-app-group="project-leads"] .aps-sidebar-child-group-label {
+ display: none;
+}

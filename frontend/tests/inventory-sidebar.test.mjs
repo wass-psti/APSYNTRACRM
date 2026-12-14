@@ -29,7 +29,7 @@ test('the CRM hash handler commits accepted views, restores cancelled views, and
  const {readFile}=await import('node:fs/promises');
  const source=await readFile(new URL('../app.js',import.meta.url),'utf8');
  const a=source.indexOf('function handleInventoryHash(');
- const b=source.indexOf('function appSidebarPilotNavigation(',a);
+ const b=source.indexOf('let projectLeadsSidebarSnapshot=',a);
  const run=new Function('ready','accepted','nextHash','workspaceApplicationRouteAccess','parseInventoryView','inventoryHref','workspaceId',`
    const INVENTORY_SECTION='inventory';
    let approvedRouteHash='#/inventory/items',sidebarMobileOpen=true,renders=0,requested=[];

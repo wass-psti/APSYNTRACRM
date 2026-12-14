@@ -426,5 +426,73 @@ try{
  assert.equal(await settings.getByRole("button",{name:"Open Role Configuration",exact:true}).count(),0);
  assert.deepEqual(errors,[]);
  console.log("PROJECT_LEADS_FOUR_SIDEBAR_WORKSPACES_PASS",{views:4,viewports:12,roles:2});
+ const sidebarUrl="http://127.0.0.1:"+address.port+"/frontend/tests/fixtures/project-leads-registry.html?lifecycle=1&navigation=1&crmSidebar=1";
+ await page.goto(sidebarUrl+"#/project-leads/pipeline");
+ await page.waitForFunction(()=>window.plFixtureReady===true);
+ assert.equal(await page.evaluate(()=>window.plFixture.open("admin")),true);
+ const crm=page.locator(".aps-sidebar");
+ const appMenu=page.locator(".pl-original-sidebar");
+ const click=label=>crm.getByRole("link",{name:label,exact:true}).click();
+ const check=async(label,heading=label)=>{
+  await page.locator(".pl-original-content > h2").getByText(heading,{exact:true}).waitFor();
+  assert.equal((await crm.locator('[aria-current="page"]').textContent()).trim(),label);
+ };
+ await check("Pipeline");
+ assert.equal(await crm.locator("a[data-sidebar-child]").count(),15);
+ for(const [label,heading] of [["Home","Home"],["All leads","All leads"],["Clients","Clients"],["Knowledge base","Knowledge base"],
+  ["Product catalog","Product catalog"],["Suppliers","Suppliers"],["Supplier RFQs","Supplier RFQs"],["Quotes","Quotation Registry"],
+  ["Projects","Projects"],["Dashboards","Dashboards"],["Team directory","Team directory"],["Team workload","Team workload"],
+  ["Settings","Settings"],["Role Configuration","Role configuration"],["Pipeline","Pipeline"]]){
+  await page.locator("#project-leads-native-host [aria-busy=true]").waitFor({state:"hidden"});
+  await click(label);await check(label,heading);
+ }
+ assert.deepEqual(await crm.locator(".aps-sidebar-child-group-label").allTextContents(),["Workspace","Commercial","Delivery","Insights","People","Administration"]);
+ await page.goBack();await check("Role Configuration","Role configuration");
+ await page.goForward();await check("Pipeline");
+ for(const width of [1440,1024,768,390]){
+  await page.setViewportSize({width,height:900});
+  await appMenu.waitFor({state:width>=981?"hidden":"visible"});
+ }
+ await appMenu.getByRole("button",{name:"All leads",exact:true}).click();
+ await page.waitForURL(url=>url.hash==="#/project-leads");
+ await check("All leads");
+ await page.setViewportSize({width:1440,height:900});
+ for(const variant of ["sidebar-user-collapsed","folded","searching","group"]){
+  await page.evaluate(value=>{
+   const shell=document.querySelector(".shell"),rail=shell.querySelector("aside");
+   shell.classList.toggle("sidebar-user-collapsed",value==="sidebar-user-collapsed");
+   rail.toggleAttribute("data-apps-folded",value==="folded");
+   rail.classList.toggle("aps-sidebar-searching",value==="searching");
+   rail.querySelector("[data-sidebar-app-toggle]").setAttribute("aria-expanded",String(value!=="group"));
+  },variant);
+  await appMenu.waitFor({state:"visible"});
+ }
+ await click("Clients");await check("Clients");
+ await page.getByRole("button",{name:"Add client",exact:true}).click();
+ const clientForm=page.getByRole("form",{name:"Add client form"});
+ await clientForm.getByLabel("Client name",{exact:true}).fill("Do not lose this draft");
+ page.once("dialog",prompt=>prompt.dismiss());
+ await page.evaluate(()=>{location.hash="#/project-leads/projects";});
+ await page.waitForURL(url=>url.hash==="#/project-leads/clients");
+ assert.equal(await clientForm.getByLabel("Client name",{exact:true}).inputValue(),"Do not lose this draft");
+ await clientForm.getByRole("button",{name:"Cancel",exact:true}).click();
+ await click("All leads");await check("All leads");
+ await page.getByRole("button",{name:"Add lead",exact:true}).click();
+ await page.locator("dialog.pl-lead-drawer[open]").waitFor();
+ await page.evaluate(()=>{location.hash="#/project-leads/projects";});
+ await page.waitForURL(url=>url.hash==="#/project-leads");
+ assert.equal(await page.locator("dialog.pl-lead-drawer[open]").count(),1);
+ await page.getByRole("button",{name:"Close lead drawer"}).click();
+ assert.equal(await page.evaluate(()=>window.plFixture.calls.filter(c=>/_(?:write|create|update|set|merge|save)_/.test(c.name)).length),0);
+ await page.goto(sidebarUrl+"#/project-leads/roles");
+ await page.waitForFunction(()=>window.plFixtureReady===true);
+ assert.equal(await page.evaluate(()=>window.plFixture.open("viewer")),true);
+ await check("All leads");
+ assert.equal(await crm.getByRole("link",{name:"Role Configuration",exact:true}).count(),0);
+ assert.equal(await crm.getByRole("link",{name:"Suppliers",exact:true}).count(),0);
+ assert.equal(await crm.getByRole("link",{name:"Supplier RFQs",exact:true}).count(),0);
+ assert.equal(await crm.locator("[aria-disabled=true]").getByText("Supplier RFQs",{exact:true}).count(),1);
+ assert.deepEqual(errors,[]);
+ console.log("PROJECT_LEADS_CRM_SIDEBAR_PASS",{views:15,viewports:4,roles:2});
  console.log("PROJECT_LEADS_DISPOSABLE_CHROMIUM_PASS");
 }finally{await browser?.close();await server.close();}
