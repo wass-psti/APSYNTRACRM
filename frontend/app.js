@@ -168,15 +168,15 @@ import {renderBoardLoading,renderBoardLoadingError,setBoardLoadingVisibility} fr
 import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,planMaterialSourcingSchema} from './material-sourcing-schema-plan.js';
 import {materialSourcingView,materialSourcingHref} from './material-sourcing-route.js';
 import {MATERIAL_TRACKER_DEFAULT_FILTERS,isMaterialTrackerBoard,materialTrackerRows,filterMaterialTrackerRows,materialTrackerPublicCsv} from './material-sourcing-tracker.js';
-import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-crm-11a2-cp-crm-fe-mod-02a';
-import {readMaterialSourcingEntry,ordinaryMaterialEntry} from './apps/MaterialSourcing/native-entry.js?v=cp-ms-crm-12a';
+import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-crm-11a2-cp-crm-fe-mod-02a-cp-ms-register-requestor';
+import {readMaterialSourcingEntry,ordinaryMaterialEntry} from './apps/MaterialSourcing/native-entry.js?v=cp-ms-crm-12a-cp-ms-register-requestor';
 import {prepareMaterialRegistryReact,mountMaterialRegistryReact,disposeMaterialRegistryReact} from './material-sourcing-react-host.js?v=cp-crm-fe-mod-02a-20261207';
 import {mountMaterialRequestLifecycle} from './apps/MaterialSourcing/request-lifecycle-ui.js?v=cp-ms-crm-12a';
-import {projectMaterialSourcingFeatures} from './apps/MaterialSourcing/feature-capabilities.js';
+import {projectMaterialSourcingFeatures} from './apps/MaterialSourcing/feature-capabilities.js?v=cp-ms-register-requestor';
 import {findLifecycleMaterial,setMaterialArchived} from './apps/MaterialSourcing/lifecycle.js?v=cp-ms-crm-05b-20261128';
 import {loadBoardPricing,loadOperationalBoardPricing} from './apps/MaterialSourcing/pricing-projection.js?v=cp-ms-crm-10c';
-import {parseMaterialAddForm,materialAddPublicColumns} from './material-sourcing-add-material.js?v=cp-ms-crm-11a2';
-import {createMaterialSourcingAtomic,retainMaterialCreatePlan,createMaterialWithRecovery,recoverMaterialCreation,MATERIAL_SOURCING_DURABLE_CREATE_ENABLED} from './material-sourcing-atomic-create.js';
+import {parseMaterialAddForm,materialAddPublicColumns} from './material-sourcing-add-material.js?v=cp-ms-crm-11a2-cp-ms-register-requestor';
+import {createMaterialSourcingAtomic,retainMaterialCreatePlan,createMaterialWithRecovery,recoverMaterialCreation,createRequestorRegisterEntry,recoverRequestorRegisterCreation,MATERIAL_SOURCING_DURABLE_CREATE_ENABLED} from './material-sourcing-atomic-create.js?v=cp-ms-register-requestor';
 import {showEngineeringDiagnostics} from './engineering-diagnostics-visibility.js';
 import {renderMaterialSourcingDetailTabs,renderMaterialSourcingPublicOverview,renderMaterialSourcingUnavailableDetails,classifyMaterialSourcingDetailError,selectMaterialSourcingDetailTab,materialSourcingItemAuditRows,renderMaterialSourcingItemActivity} from './material-sourcing-detail-tabs.js?v=cp-ms-crm-04b4';
 import {readMaterialBoardItemTasks,saveMaterialBoardItemTask,renderMaterialBoardItemTasks} from './material-sourcing-board-tasks.js';
@@ -3301,6 +3301,7 @@ function materialSourcingFeatureProjection(detail=state.board,boardEdit=state.ed
  return projectMaterialSourcingFeatures({
   role:detail?.materialRole,capabilities:detail?.materialCapabilities,
   boardView:detail?.materialBoardView===true,
+  requestorRegisterCreate:detail?.materialRequestorRegisterCreate===true,
   boardEdit:!ordinaryOnly&&boardEdit===true
  });
 }
@@ -3308,6 +3309,11 @@ function materialSourcingNavigationReady(){
  return auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
   state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'&&
   state.board?.board?.workspace_id===state.context?.workspace_id&&isMaterialTrackerBoard(state.board);
+}
+function materialRegisterCreateMode(){
+ if(!materialSourcingNavigationReady()||!state.mrhAddView)return null;
+ const features=materialSourcingFeatureProjection();
+ return features.canCreateMaterial?'admin':features.canCreateRegisterAsRequestor?'requestor':null;
 }
 function writeMaterialSourcingView(view,mode='replace'){
  if(!materialSourcingView(location.hash))return;
@@ -5164,7 +5170,9 @@ async function refreshMaterialSourcingView({background=false}={}){
   const [detail,edit,manage,boardUi]=await readMaterialSourcingState(current);
   if(!current())return false;
   const modeChanged=ordinaryMaterialEntry(detail)!==ordinaryMaterialEntry(state.board);
-  const rightsChanged=state.edit!==edit||state.boardManage!==manage;
+  const rightsChanged=state.edit!==edit||state.boardManage!==manage||
+   state.board?.materialRole!==detail.materialRole||
+   Boolean(state.board?.materialRequestorRegisterCreate)!==Boolean(detail.materialRequestorRegisterCreate);
   if(!modeChanged&&!rightsChanged&&background&&platformSyncEditInProgress())return false;
   if(modeChanged||rightsChanged){hideModal();state.mrhAddView=false;writeMaterialSourcingView('list');}
   const changed=modeChanged||rightsChanged||JSON.stringify(state.board)!==JSON.stringify(detail);
@@ -5405,7 +5413,7 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
    const [detail,edit,manage,boardUi]=await readMaterialSourcingState(materialCurrent);
    if(!materialCurrent())return;
    state.board=detail;state.edit=edit;state.boardManage=manage;state.boardUi=boardUi;
-   if(ordinaryMaterialEntry(detail))state.mrhAddView=false;
+   state.mrhAddView=materialSourcingView(location.hash)==='add';
   }catch(error){
    if(!materialCurrent())return;
    state.board=null;state.edit=false;state.boardManage=false;state.boardUi=null;state.error=errorMessage(error);
@@ -12943,8 +12951,8 @@ async function action(name,button){
   break;
  }
  case 'mrh-recover-create':{
-  if(!MATERIAL_SOURCING_DURABLE_CREATE_ENABLED||state.mrhAddBusy||!state.mrhAddView||
-     state.tab!=='sourcing'||!state.edit||!isMaterialTrackerBoard(state.board))break;
+  const createMode=materialRegisterCreateMode();
+  if(!MATERIAL_SOURCING_DURABLE_CREATE_ENABLED||state.mrhAddBusy||!createMode)break;
   const form=root.querySelector('#mrh-add-material-form');
   if(!form)break;
   const status=form.querySelector('[data-mrh-add-status]');
@@ -12953,7 +12961,8 @@ async function action(name,button){
   const current=()=>boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&state.mrhAddView&&form.isConnected;
   state.mrhAddBusy=true;button.disabled=true;if(submit)submit.disabled=true;
   try{
-   const result=await recoverMaterialCreation({api:db,auth,workspaceId:snapshot.workspaceId});
+   const recover=createMode==='requestor'?recoverRequestorRegisterCreation:recoverMaterialCreation;
+   const result=await recover({api:db,auth,workspaceId:snapshot.workspaceId});
    if(!current())break;
    if(result.status==='none'){if(status)status.textContent='No previous creation is pending in this browser.';break;}
    if(result.status==='unresolved'){
@@ -17812,9 +17821,8 @@ root.addEventListener('submit',event=>{
   event.preventDefault();
   const form=event.target,button=form.querySelector('[data-mrh-add-submit]');
   const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id,tab:'sourcing'};
-  const authorized=()=>boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&
-   state.mrhAddView&&state.edit&&auth.isSignedIn&&
-   isMaterialTrackerBoard(state.board);
+  const createMode=materialRegisterCreateMode();
+  const authorized=()=>!!createMode&&materialRegisterCreateMode()===createMode&&boardHistoryAuthorized(snapshot);
   if(!authorized()||state.mrhAddBusy||!button)return;
   const status=form.querySelector('[data-mrh-add-status]');
   let plan;
@@ -17837,9 +17845,10 @@ root.addEventListener('submit',event=>{
   if(!MATERIAL_SOURCING_DURABLE_CREATE_ENABLED)form.dataset.mrhRequestId=requestId;
   Promise.resolve().then(async()=>{
    if(!authorized())throw new ApiError('Signed material workspace changed.',403);
-   const created=MATERIAL_SOURCING_DURABLE_CREATE_ENABLED?
-    await createMaterialWithRecovery({api:db,auth,workspaceId:snapshot.workspaceId,form,
-     formRequestId,newRequestId:requestId,plan,onRequestId:id=>{form.dataset.mrhRequestId=id;}}):
+   const options={api:db,auth,workspaceId:snapshot.workspaceId,form,
+    formRequestId,newRequestId:requestId,plan,onRequestId:id=>{form.dataset.mrhRequestId=id;}};
+   const created=createMode==='requestor'?await createRequestorRegisterEntry(options):
+    MATERIAL_SOURCING_DURABLE_CREATE_ENABLED?await createMaterialWithRecovery(options):
     await createMaterialSourcingAtomic({api:db,auth,workspaceId:snapshot.workspaceId,requestId,plan});
    if(!authorized())return;
    db.invalidateBoardCache();
@@ -17851,6 +17860,12 @@ root.addEventListener('submit',event=>{
    if(!reloaded){
     toast(created.recovered?'Previous creation committed; its active Main group row is unavailable. No new material was created.':
      'Material saved, but its board row is not loaded yet. Refresh Material Sourcing to verify.');
+    return;
+   }
+   if(createMode==='requestor'&&!created.recovered&&plan.ordinary.some(field=>
+     !state.board.values?.some(cell=>cell.item_id===created.itemId&&cell.column_id===field.columnId&&
+      JSON.stringify(cell.value)===JSON.stringify(field.value)))){
+    toast('Material saved, but some fields could not be verified yet. Refresh Material Sourcing.',true);
     return;
    }
    await openBoardItemDetails(created.itemId);

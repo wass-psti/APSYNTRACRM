@@ -84,7 +84,7 @@ function recoveryScope({api,auth,workspaceId}){
  * tabs; without Web Locks use per-tab session storage for reload recovery. */
 async function withCreationRecovery(options,run){
  const {auth,workspaceId}=options,actor=auth?.userId;
- const key=materialCreationRecoveryKey(actor,workspaceId);
+ const key=materialCreationRecoveryKey(actor,workspaceId)+(options.requestorMode===true?':requestor':'');
  const locks=options.locks===undefined?globalThis.navigator?.locks:options.locks;
  let storage;
  try{
@@ -110,8 +110,8 @@ async function withCreationRecovery(options,run){
  const task=async()=>{
   const scope=recoveryScope(options);
   if(auth.userId!==actor)deny('Sourcing session changed.',403);
-  const verified=await authorizeMaterialSourcingItem({...scope,edit:true});
-  if(verified!==actor)deny('Sourcing session changed.',403);
+  if(options.requestorMode===true)await revalidateMaterialSourcingSession(scope,actor);
+  else if(await authorizeMaterialSourcingItem({...scope,edit:true})!==actor)deny('Sourcing session changed.',403);
   return run({scope,actor,access,save,clear});
  };
  return locks?.request?locks.request(key,task):task();
@@ -164,5 +164,48 @@ export async function createMaterialWithRecovery(options){
   const created=await createMaterialSourcingAtomic({...options,requestId,plan:retained});
   clear(requestId);
   return created;
+ });
+}
+
+async function requestorRegisterReceipt(scope,actor,requestId,plan=null){
+ if(!UUID.test(requestId??'')||(plan&&(!Array.isArray(plan.ordinary)||!Array.isArray(plan.protectedValues)||plan.protectedValues.length)))
+  deny('Only ordinary material fields may be submitted.',400);
+ const args={p_request_id:requestId,...(plan?{p_part_number:plan.partNumber,
+  p_public_fields:plan.ordinary.map(({name,value})=>({name,value}))}:{})};
+ const result=await scope.api.rpc('mrh_requestor_register_create_v1',args);
+ await revalidateMaterialSourcingSession(scope,actor);
+ if(result?.request_id!==requestId)deny('Material receipt could not be verified.');
+ if(!plan&&result.status==='unresolved'&&!Object.hasOwn(result,'item_id'))return {status:'unresolved',requestId};
+ if(result.status!=='committed'||!UUID.test(result.item_id??'')||typeof result.created!=='boolean'||
+    !(result.part_number===null||typeof result.part_number==='string'))
+  deny('Material receipt could not be verified.');
+ return {status:'committed',requestId,itemId:result.item_id,partNumber:result.part_number,
+  available:result.part_number!==null,recovered:!result.created};
+}
+
+export async function recoverRequestorRegisterCreation(options){
+ return withCreationRecovery({...options,requestorMode:true},async({scope,actor,access,clear})=>{
+  const requestId=access();
+  if(!requestId)return {status:'none'};
+  const receipt=await requestorRegisterReceipt(scope,actor,requestId);
+  if(receipt.status==='committed')clear(requestId);
+  return receipt;
+ });
+}
+
+export async function createRequestorRegisterEntry(options){
+ const {form,formRequestId,newRequestId,onRequestId,plan}=options;
+ if(!Array.isArray(plan?.protectedValues)||plan.protectedValues.length)
+  deny('Only ordinary material fields may be submitted.',400);
+ return withCreationRecovery({...options,requestorMode:true},async({scope,actor,access,save,clear})=>{
+  const pending=access();
+  if(pending&&pending!==formRequestId)deny('Recover the previous save before submitting another material.');
+  const requestId=pending||formRequestId||newRequestId;
+  const retained=retainMaterialCreatePlan(form,plan,actor+':'+scope.workspaceId+':requestor');
+  save(requestId);
+  onRequestId?.(requestId);
+  const result=await requestorRegisterReceipt(scope,actor,requestId,retained);
+  clear(requestId);
+  return result;
  });
 }

@@ -3416,6 +3416,13 @@
       "file": "20261213101123_cp_crm_unified_visibility_vis01_fueltrack_shared_summary.sql",
       "bytes": 5643,
       "sha256": "537e09185e48e8343f804892aa0a1bf617741840c43add265e4f3b1c44c940a5"
+    },
+    {
+      "version": "20261214042825",
+      "name": "cp_ms_register_requestor_create",
+      "file": "20261214042825_cp_ms_register_requestor_create.sql",
+      "bytes": 9716,
+      "sha256": "7bed57cbb0d1d666c555d753a5c12e9eea6114cffe815f7d629e025d967b1443"
     }
   ],
   "applied_only": [

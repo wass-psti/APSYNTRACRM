@@ -7,7 +7,7 @@ import {COMMERCIAL_FIELDS} from './reconcile.js';
 import {projectMaterialRegistry,nativeColumns,operationalColumns,publicCell,accountName,compareMaterialSortValues} from './registry-model.js';
 export {nativeColumns,operationalColumns};
 import {readProtectedSourcingItem} from '../../material-sourcing-application.js';
-import {renderMaterialSourcingAddMaterial} from '../../material-sourcing-add-material.js?v=cp-ms-crm-11a2';
+import {renderMaterialSourcingAddMaterial} from '../../material-sourcing-add-material.js?v=cp-ms-crm-11a2-cp-ms-register-requestor';
 
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>new Intl.NumberFormat('en-PH').format(n);
@@ -81,7 +81,7 @@ export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),op
   (features.role&&features.canViewMaterials===true&&!adding?'<button type="button" data-ms-request-view="mine" aria-pressed="false">My Requests</button><button type="button" data-ms-request-view="queue" aria-pressed="false">'+(features.role==='WAREHOUSE'?'Release Queue':'Request Queue')+'</button>':'')+
   (adding||!features.canViewSupplierReferences?'':'<button type="button" data-action="mrh-native-procurement-references" aria-expanded="false" aria-controls="ms-procurement-references">Supplier &amp; PO references</button>')+'</div>';
  const listContent=adding?
-  '<div class="mrh-add-app ms-native-add"><div class="mrh-add-canvas">'+renderMaterialSourcingAddMaterial(detail,{canCreate:options.canCreate===true,showSetup:false})+'</div></div>':
+  '<div class="mrh-add-app ms-native-add"><div class="mrh-add-canvas">'+renderMaterialSourcingAddMaterial(detail,{canCreate:options.canCreate===true,requestorMode:features.canCreateRegisterAsRequestor===true,showSetup:false})+'</div></div>':
   '<section class="ms-native-list-panel" aria-label="All items">'+
    '<div class="ms-native-list-header"><div><span class="ms-native-eyebrow">MATERIAL REGISTER</span><h3>All items</h3><p>'+(ordinaryOnly?'Review material details, sourcing information and delivery requirements.':'Review material details, sourcing information, commercial values and delivery requirements.')+'</p></div>'+
    '<div class="ms-native-list-summary"><strong>'+fmt(records.length)+'</strong><span>shown of '+fmt(all.length)+' items</span></div></div>'+

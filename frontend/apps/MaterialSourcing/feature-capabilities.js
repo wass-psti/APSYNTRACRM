@@ -5,7 +5,7 @@
 const ROLES=new Set(['ADMIN','REQUESTOR','APPROVER','WAREHOUSE','VIEWER']);
 const CAPABILITIES=new Set(['view','create','edit','approve','reject','release','comment','attach','admin']);
 
-export function projectMaterialSourcingFeatures({role,capabilities,boardView=false,boardEdit=false}={}){
+export function projectMaterialSourcingFeatures({role,capabilities,boardView=false,boardEdit=false,requestorRegisterCreate=false}={}){
  const normalized=String(role??'').trim().toUpperCase();
  const validBoardContext=typeof boardView==='boolean'&&typeof boardEdit==='boolean'&&(!boardEdit||boardView);
  const boardOnly=validBoardContext&&!normalized&&Array.isArray(capabilities)&&capabilities.length===0&&boardView===true;
@@ -14,7 +14,7 @@ export function projectMaterialSourcingFeatures({role,capabilities,boardView=fal
   new Set(capabilities).size===capabilities.length));
  if(!valid)return Object.freeze({
   role:null,capabilities:Object.freeze([]),canViewMaterials:false,canOpenAddMaterial:false,
-  canCreateMaterial:false,canImportMaterials:false,canBatchOperations:false,
+  canCreateMaterial:false,canCreateRegisterAsRequestor:false,canImportMaterials:false,canBatchOperations:false,
   canArchiveRestore:false,canViewCommercial:false,canViewProcurement:false,
   canViewSupplierReferences:false,canCreateRequests:false,canEditRequests:false,
   canApproveRequests:false,canRejectRequests:false,canReleaseRequests:false,
@@ -27,7 +27,8 @@ export function projectMaterialSourcingFeatures({role,capabilities,boardView=fal
  return Object.freeze({
   role:boardOnly?null:normalized,capabilities:Object.freeze([...capabilities]),
   canViewMaterials,canOpenAddMaterial:canViewMaterials,
-  canCreateMaterial,canImportMaterials:canCreateMaterial,
+  canCreateMaterial,canCreateRegisterAsRequestor:normalized==='REQUESTOR'&&requestorRegisterCreate===true&&canViewMaterials,
+  canImportMaterials:canCreateMaterial,
   canBatchOperations:canEditBoard,
   canArchiveRestore:canEditBoard,
   canViewCommercial:canViewMaterials&&boardView,
