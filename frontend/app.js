@@ -9,10 +9,10 @@ import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} f
 import {PROJECT_LEADS_ENABLED} from './apps/ProjectLeads/registration.js';
 import {createProjectLeadsRepository} from './apps/ProjectLeads/native-repository.js';
 import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS_HOST_MARKUP} from './project-leads-host.js';
-import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210';
+import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i';
 import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210';
 import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212';
-import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP} from './intracom-route.js';
+import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP,intracomHref,parseIntracomView} from './intracom-route.js';
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
 import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2';
@@ -72,7 +72,7 @@ import {mountAuthExperience} from './auth/experience.js';
 import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sidebar-visuals.js?v=cp-chatroom-01a-20261207';
 import {boardIcon} from './board-icons.js?v=cp-crm-boards-icon-01-20261205';
 import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-inv-crm-01b';
-import {sidebarPilotGroups,renderSidebarPilotGroup} from './app-sidebar-pilot.js?v=cp-crm-app-sidebar-01h';
+import {sidebarPilotGroups,renderSidebarPilotGroup} from './app-sidebar-pilot.js?v=cp-crm-app-sidebar-01i';
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
@@ -1503,6 +1503,30 @@ function writeWorkTracerView(view){
  workTracerView=view;
  render();
 }
+let intracomSidebarSnapshot=null;
+let intracomAcceptedHash=INTRACOM_ROUTE;
+function intracomSidebarScope(){
+ return auth.isSignedIn&&!state.workspaceTransitionPending&&state.view===INTRACOM_SECTION&&
+  state.context?.user_id===auth.userId&&state.context.workspace_id===WORK_MANAGEMENT_WORKSPACE_ID&&
+  normalizeAuxiliaryApplicationAccess(state.context.auxiliary_application_access)?.[INTRACOM_SECTION]!==false?
+   [state.context.user_id,state.context.workspace_id].join('|'):null;
+}
+function receiveIntracomNavigation(data,{userId,workspaceId}){
+ const key=[userId,workspaceId].join('|');
+ if(key!==intracomSidebarScope())return;
+ const current=location.hash;
+ if(data.selected&&parseIntracomView(current)){
+  const href=intracomHref(data.selected);
+  if(current!==href)history[intracomSidebarSnapshot?'pushState':'replaceState'](null,'',location.pathname+location.search+href);
+  approvedRouteHash=href;
+  intracomAcceptedHash=href;
+ }
+ const signature=JSON.stringify(data);
+ if(intracomSidebarSnapshot?.key===key&&intracomSidebarSnapshot.signature===signature)return;
+ const snapshot={key,signature,data};
+ intracomSidebarSnapshot=snapshot;
+ queueMicrotask(()=>{if(intracomSidebarSnapshot===snapshot&&intracomSidebarScope()===key)render();});
+}
 function appSidebarPilotNavigation(){
  const shared=isSharedOjtActor()||state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN';
  const fundTrackerActive=state.view==='board'&&state.boardId===FRT_BOARD_ID&&state.tab==='finance';
@@ -1514,6 +1538,7 @@ function appSidebarPilotNavigation(){
   state.tab==='tradelink'&&isTradeLinkBoard(state.board?.board)&&
   state.board.board.workspace_id===state.context?.workspace_id;
  return sidebarPilotGroups({
+  intracom:intracomSidebarSnapshot?.key===intracomSidebarScope()?intracomSidebarSnapshot.data:null,
   workTracer:signedScope&&DDA_RELEASE_ENABLED&&state.context?.workspace_id===WORK_MANAGEMENT_WORKSPACE_ID?
    {selected:state.view===DDA_ROUTE_SECTION?workTracerView:null}:null,
   materialSourcing:materialReady?{
@@ -1869,7 +1894,7 @@ function shell(body){
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,currentProjectLeadsNavigation()?.allowed,
   state.workspaceRelationSnapshot?.relation,workspaceName(),state.context?.auxiliary_application_access,
-  ['order-intake','time-tracker','fund-tracker','fueltrack','tradelink','fueltrans','employee-evaluation','material-sourcing',DDA_ROUTE_SECTION].includes(currentSidebarNavigation())?currentSidebarNavigation():null,
+  ['order-intake','time-tracker','fund-tracker','fueltrack','tradelink','fueltrans','employee-evaluation','material-sourcing',DDA_ROUTE_SECTION,INTRACOM_SECTION].includes(currentSidebarNavigation())?currentSidebarNavigation():null,
   state.view==='order-intake-unavailable',appSidebarPilotNavigation(),
   state.boards.filter(board=>!isStandaloneApplicationBoard(board)).map(board=>[board.id,board.name]),
   state.boards.map(board=>[board.id,board.name])]);
@@ -3800,7 +3825,7 @@ function render(){
   if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncIntracom();shell(sharedApplicationLoading());}
   else{
    shell(INTRACOM_HOST_MARKUP);
-   void syncIntracom({container:root.querySelector('#intracom-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,realtime:platformSync});
+   void syncIntracom({container:root.querySelector('#intracom-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,realtime:platformSync,initialView:parseIntracomView(location.hash),onNavigation:receiveIntracomNavigation});
   }
  }
  else if(state.view===EMPLOYEE_EVALUATION_SECTION){
@@ -8153,7 +8178,11 @@ async function onRoute(){
  }
  if(parts[0]!==INVENTORY_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncInventory();
  if(parts[0]!==PROJECT_LEADS_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncProjectLeads();
- if(parts[0]!==INTRACOM_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncIntracom();
+ if(parts[0]!==INTRACOM_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId){
+  intracomSidebarSnapshot=null;
+  intracomAcceptedHash=INTRACOM_ROUTE;
+  syncIntracom();
+ }
  if(parts[0]!==CHATROOM_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncChatroom();
  if(parts[0]!==TOOL_TRACEABILITY_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncToolTraceability();
  if(parts[0]!==EMPLOYEE_EVALUATION_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId){
@@ -8249,7 +8278,10 @@ async function onRoute(){
   state.boardManage=false;state.edit=false;state.error='';render();await openPendingNativeSearchRecord(null);return;
  }
  if(parts[0]===INTRACOM_SECTION){
-  if(routePath!==INTRACOM_ROUTE)history.replaceState(null,'',location.pathname+location.search+INTRACOM_ROUTE);
+  if(routePath!==INTRACOM_ROUTE&&!parseIntracomView(hash))
+   history.replaceState(null,'',location.pathname+location.search+INTRACOM_ROUTE);
+  intracomAcceptedHash=location.hash;
+  approvedRouteHash=location.hash;
   if(state.view!==INTRACOM_SECTION){routeSerial++;stopTimeTrackerClock();}
   state.view=INTRACOM_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
   state.boardManage=false;state.edit=false;state.error='';
@@ -18474,6 +18506,15 @@ window.addEventListener('hashchange',()=>{
    rejectedRouteHash=previous;location.replace(previous);
   }
   return;
+ }
+ const intracomView=parseIntracomView(nextHash);
+ if(intracomView&&intracomSidebarScope()&&workspaceApplicationRouteAccess(nextHash,state.context?.workspace_id).allowed){
+  const accepted=syncIntracom.select({view:intracomView,userId:auth.userId,workspaceId:state.context.workspace_id});
+  if(accepted!==null){
+   if(accepted){intracomAcceptedHash=nextHash;approvedRouteHash=nextHash;sidebarMobileOpen=false;syncSidebarLayout();}
+   else history.replaceState(null,'',location.pathname+location.search+intracomAcceptedHash);
+   return;
+  }
  }
  const evaluationView=parseEmployeeEvaluationView(nextHash);
  if(evaluationView&&evaluationSidebarScope()&&workspaceApplicationRouteAccess(nextHash,state.context?.workspace_id).allowed){
