@@ -7,6 +7,7 @@
  * Presentation only: routes, permissions and the signed host are unchanged.
  */
 import {sidebarIcon} from './sidebar-visuals.js?v=cp-chatroom-01a-20261207';
+import {mountUserManualTools} from './user-manual-tools.js';
 import {showForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-02a2-20261205';
 import {registerDropdownTrigger,registerOpenDropdown} from './dropdown-manager.js?v=cp-crm-dropdown-02a2-20261205';
 
@@ -143,6 +144,7 @@ function navigateSections(event) {
 
 export function mountSidebarTools(host) {
   if (!host) return () => {};
+  const manualTools = mountUserManualTools(host);
   let keyword = '';
   const foldedScopes = new Set();
   function updateDisclosure(sidebar) {
@@ -500,6 +502,7 @@ export function mountSidebarTools(host) {
     checkLabel();
     if (applying || drag) return;
     const sidebar = host.querySelector('.aps-sidebar');
+    manualTools.sync(sidebar);
     if (!sidebar) return;
     if (sidebar !== lastSidebar) {
       lastSidebar = sidebar;
@@ -528,6 +531,7 @@ export function mountSidebarTools(host) {
   sync();
   return () => {
     observer.disconnect();
+    manualTools.dispose();
     controller.abort();
     clearTimeout(pending?.timer);
   };

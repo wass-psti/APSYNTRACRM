@@ -1,5 +1,5 @@
 const REACT_HOST_VERSION =
-  "cp-crm-ui-redesign-01a-20261213-components01b-shell01";
+  "cp-crm-ui-redesign-01a-20261213-components01b-shell01-manual01a";
 
 const loadGlobalSearchReactBundle = () =>
   import(
@@ -100,4 +100,12 @@ export async function mountAppearance(container, props) {
     loadGlobalSearchReactStylesheet(container),
   ]);
   return bundle.mountAppearance(container, props);
+}
+
+export async function mountUserManual(container, props) {
+  const [bundle] = await Promise.all([
+    loadGlobalSearchReactBundle(),
+    loadGlobalSearchReactStylesheet(container),
+  ]);
+  return bundle.mountUserManual(container, props);
 }
