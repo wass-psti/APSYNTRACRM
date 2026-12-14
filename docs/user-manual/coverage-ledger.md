@@ -2,7 +2,7 @@
 
 **Assessment date:** 2026-12-14  
 **Live UI observation:** Work Management workspace, signed-in CRM browser, current Material Sourcing route.  
-**Repository baseline for application ownership:** `main` revision `173f627cce141ea2b141fa01468358ae31465ebc`.  
+**Repository baseline for application ownership:** `main` revision `232caa480ea98a5086bd172aec8ec2932e8e51df` (includes PR #1536 Material Sourcing UI Redesign).  
 **Scope:** current workspace navigation plus every registered application and its exposure state.
 
 ## 1. Registry reconciliation

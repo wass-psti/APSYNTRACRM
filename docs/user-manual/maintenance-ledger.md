@@ -4,13 +4,14 @@
 **Last source reconciliation:** 2026-12-14  
 **Repository:** `wass-psti/APSYNTRACRM` (public; default branch `main`)  
 **Candidate PR:** [#1534](https://github.com/wass-psti/APSYNTRACRM/pull/1534)  
-**Reconciled main baseline:** `173f627cce141ea2b141fa01468358ae31465ebc`  
+**Reconciled main baseline:** `232caa480ea98a5086bd172aec8ec2932e8e51df` (includes PR #1536 Material Sourcing UI Redesign)  
 **Candidate status:** source-reviewed; production deployment and signed hosted acceptance pending.
 
 ## 1. Initial maintenance record
 
 | Record | Date | Evidence | Result |
 |---|---|---|---|
+| Mainline reconciliation | 2026-12-14 | PR #1536 Material Sourcing UI Redesign, `frontend/apps/MaterialSourcing/native-screen.js`, `presentation.js`, `material-sourcing-add-material.js` | Material Sourcing navigation, Requestor Add Material form and Warehouse Release Queue were rechecked; guide wording matches the current mainline UI. |
 | Registry reconciliation | 2026-12-14 | `frontend/workspace-application-ownership.js`, `workspace-application-routing.js`, `shell-navigation.js` | 20 registered application records; 18 visible Work Management applications; Toolbox is an internal TalkBox dependency; Project Leads is registered but not in the observed navigation. |
 | Central entry point | 2026-12-14 | `frontend/user-manual-tools.js`, `frontend/apps/CrmShell/ui/UserManual.tsx` | Shared entry is injected into the current CRM shell and derives application choices from the current workspace navigation. |
 | Search and guide catalog | 2026-12-14 | `frontend/apps/CrmShell/ui/manual-catalog.ts` | Cross-application search, app filtering, prerequisites, ordered instructions, outcomes, troubleshooting and evidence references. |
