@@ -45,7 +45,7 @@ async function readEntrySnapshot({api,auth,userId,workspaceId,readFullBoard,isCu
  const rpc=(name,args)=>read(()=>api.rpc(name,args));
  check();
  const items=[],values=[],seen=new Set();
- let cursor=null,columns=null,counts=null,role=null,board=null,roleCapabilities=null,materialRole=null,materialBoardView=false;
+ let cursor=null,columns=null,counts=null,role=null,board=null,roleCapabilities=null,materialRole=null,materialBoardView=false,materialRequestorRegisterCreate=false;
  while(true){
   const page=await rpc('mrh_native_ordinary_page',{p_after_position:cursor?.position??null,p_after_id:cursor?.id??null,p_limit:200});
   check();
@@ -79,6 +79,7 @@ async function readEntrySnapshot({api,auth,userId,workspaceId,readFullBoard,isCu
        new Set(bootstrap.capabilities).size!==bootstrap.capabilities.length)invalid();
     roleCapabilities=[...bootstrap.capabilities];
     materialRole=bootstrapRole;
+    materialRequestorRegisterCreate=bootstrapRole==='REQUESTOR'&&bootstrap.registerCreate===true;
     materialBoardView=page.boardView;
    }
   }else if(materialBoardView!==page.boardView)invalid();
@@ -93,7 +94,7 @@ async function readEntrySnapshot({api,auth,userId,workspaceId,readFullBoard,isCu
    if(receipt?.contract!=='mrh-native-ordinary-v1'||receipt.userId!==userId||
       receipt.workspaceId!==workspaceId||receipt.role!==page.role||receipt.boardView!==true||
       receipt.board?.id!==MATERIAL_SOURCING_BOARD_ID)denied();
-   return {...full,materialEntryMode:'board',materialRole,materialCapabilities:roleCapabilities,materialBoardView:true};
+   return {...full,materialEntryMode:'board',materialRole,materialCapabilities:roleCapabilities,materialRequestorRegisterCreate,materialBoardView:true};
   }
   if(page.boardView||!Array.isArray(page.columns)||!Array.isArray(page.items)||
      !Array.isArray(page.values)||typeof page.has_more!=='boolean')invalid();
@@ -146,6 +147,6 @@ async function readEntrySnapshot({api,auth,userId,workspaceId,readFullBoard,isCu
  check();
  return {board,groups:[{id:MATERIAL_SOURCING_GROUP.id,title:MATERIAL_SOURCING_GROUP.title,board_id:board.id}],
   columns,items,values,members:[],pagination:{has_more:false,total_count:counts.total_count},
-  materialEntryMode:'ordinary',materialRole,materialCapabilities:roleCapabilities,materialBoardView};
+  materialEntryMode:'ordinary',materialRole,materialCapabilities:roleCapabilities,materialRequestorRegisterCreate,materialBoardView};
 }
 export const ordinaryMaterialEntry=detail=>detail?.materialEntryMode==='ordinary';

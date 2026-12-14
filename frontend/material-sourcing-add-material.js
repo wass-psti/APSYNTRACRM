@@ -55,14 +55,14 @@ function control(label,name,{placeholder='',type='text',required=false,
   '<label for="'+id+'">'+escape(label)+(required&&!disabled?' <span aria-hidden="true">*</span>':'')+'</label>'+
   input+(hint?'<small>'+escape(hint)+'</small>':disabled?'<small>Column not activated</small>':'')+'</div>';
 }
-export function renderMaterialSourcingAddMaterial(detail,{canCreate=false,showSetup=true}={}){
+export function renderMaterialSourcingAddMaterial(detail,{canCreate=false,requestorMode=false,showSetup=true}={}){
  const valid=detail?.board?.id===MATERIAL_SOURCING_BOARD_ID&&
  detail.board.name==='Material Request Hub'&&detail.board.status==='active'&&
  detail.groups?.some(g=>g.id===MATERIAL_SOURCING_GROUP.id&&g.title===MATERIAL_SOURCING_GROUP.title);
  if(!valid)return '<section role="alert">Original Material Sourcing group unavailable.</section>';
- if(!canCreate)return '<section class="mrh-add-unavailable" role="status">'+
+ if(!canCreate&&!requestorMode)return '<section class="mrh-add-unavailable" role="status">'+
   '<h3>Add Material</h3><p>This account can view materials, but material creation is not enabled for its current board permissions or Material Request Hub role.</p>'+
-  '<p>The existing creation workflow requires Material Request Hub ADMIN membership and board EDIT access. Review the current role and board assignment if creation is expected.</p>'+
+  '<p>This account cannot save a register entry. If you need a material request, go to My Requests from All items.</p>'+
   '<button type="button" class="secondary" data-action="mrh-show-items">Back to all items</button></section>';
  const columns=materialAddPublicColumns(detail);
  const enabled=name=>!!columns[name];
@@ -79,18 +79,18 @@ export function renderMaterialSourcingAddMaterial(detail,{canCreate=false,showSe
       control('Brand','brand',{placeholder:'Manufacturer',required:enabled('brand'),disabled:!enabled('brand')})+
       control('Material description','description',{type:'textarea',placeholder:'Full material specification…',wide:true,required:enabled('description'),disabled:!enabled('description')})+
     '</div></div>'+
-   '<div class="mrh-add-section"><h4><span aria-hidden="true">₱</span> Pricing &amp; Cost</h4>'+
+   '<div class="mrh-add-section"><h4>'+(requestorMode?'Quantity &amp; Lead Time':'<span aria-hidden="true">₱</span> Pricing &amp; Cost')+'</h4>'+
     '<div class="mrh-add-fields mrh-add-three">'+
      control('Quantity','quantity',{type:'number',placeholder:'0',required:enabled('quantity'),disabled:!enabled('quantity')})+
-     control('Buying price','buying',{type:'number',placeholder:'0.00'})+
+     (requestorMode?'':control('Buying price','buying',{type:'number',placeholder:'0.00'})+
      control('Currency','currency',{choices:['PHP','USD','EUR']})+
      control('Shipping cost','shipping',{type:'number',placeholder:'0.00'})+
-     control('Ship. currency','shippingCurrency',{choices:['PHP','USD','EUR'],value:'PHP'})+
+     control('Ship. currency','shippingCurrency',{choices:['PHP','USD','EUR'],value:'PHP'}))+
      control('Leadtime (weeks)','lead',{type:'number',placeholder:'e.g. 4',disabled:!enabled('lead')})+
-    '</div><p class="mrh-add-hint">Currency conversions are not calculated until verified exchange-rate data is available.</p></div>'+
-   '<div class="mrh-add-section"><h4><span aria-hidden="true">▧</span> Supplier &amp; Schedule</h4>'+
+    '</div>'+(requestorMode?'':'<p class="mrh-add-hint">Currency conversions are not calculated until verified exchange-rate data is available.</p>')+'</div>'+
+   '<div class="mrh-add-section"><h4>'+(requestorMode?'Schedule':'<span aria-hidden="true">▧</span> Supplier &amp; Schedule')+'</h4>'+
     '<div class="mrh-add-fields">'+
-     control('Vendor details','vendor',{placeholder:'Supplier'})+
+     (requestorMode?'':control('Vendor details','vendor',{placeholder:'Supplier'}))+
      control('Date required','due',{type:'date',disabled:!enabled('due')})+
      control('RFQ Ref No','rfq',{placeholder:'Reference number',wide:true,disabled:!enabled('rfq')})+
     '</div></div>'+
