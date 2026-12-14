@@ -27,3 +27,13 @@ export function materialNavigation({features,adding,count}){
  }
  return {views,tools};
 }
+
+// Keep the collapsed overview meaningful without exposing role-scoped financial data.
+export function materialOverview({all,local,imported,projection}){
+ return {
+  title:'Sourcing overview',
+  headline:projection.itemsComplete===false?'Loaded materials':'Materials in register',
+  total:all.length,
+  local,imported,
+ };
+}

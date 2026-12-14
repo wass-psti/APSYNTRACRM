@@ -168,17 +168,17 @@ import {renderBoardLoading,renderBoardLoadingError,setBoardLoadingVisibility} fr
 import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,planMaterialSourcingSchema} from './material-sourcing-schema-plan.js';
 import {materialSourcingView,materialSourcingHref} from './material-sourcing-route.js';
 import {MATERIAL_TRACKER_DEFAULT_FILTERS,isMaterialTrackerBoard,materialTrackerRows,filterMaterialTrackerRows,materialTrackerPublicCsv} from './material-sourcing-tracker.js';
-import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-ui-redesign-01a';
+import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-ui-redesign-02a';
 import {readMaterialSourcingEntry,ordinaryMaterialEntry} from './apps/MaterialSourcing/native-entry.js?v=cp-ms-crm-12a-cp-ms-register-requestor';
-import {prepareMaterialRegistryReact,mountMaterialRegistryReact,disposeMaterialRegistryReact} from './material-sourcing-react-host.js?v=cp-ms-ui-redesign-01a';
-import {mountMaterialRequestLifecycle} from './apps/MaterialSourcing/request-lifecycle-ui.js?v=cp-ms-ui-redesign-01a';
+import {prepareMaterialRegistryReact,mountMaterialRegistryReact,disposeMaterialRegistryReact} from './material-sourcing-react-host.js?v=cp-ms-ui-redesign-02a';
+import {mountMaterialRequestLifecycle} from './apps/MaterialSourcing/request-lifecycle-ui.js?v=cp-ms-ui-redesign-02a';
 import {projectMaterialSourcingFeatures} from './apps/MaterialSourcing/feature-capabilities.js?v=cp-ms-register-requestor';
 import {findLifecycleMaterial,setMaterialArchived} from './apps/MaterialSourcing/lifecycle.js?v=cp-ms-crm-05b-20261128';
 import {loadBoardPricing,loadOperationalBoardPricing} from './apps/MaterialSourcing/pricing-projection.js?v=cp-ms-crm-10c';
-import {parseMaterialAddForm,materialAddPublicColumns} from './material-sourcing-add-material.js?v=cp-ms-ui-redesign-01a';
+import {parseMaterialAddForm,materialAddPublicColumns} from './material-sourcing-add-material.js?v=cp-ms-ui-redesign-02a';
 import {createMaterialSourcingAtomic,retainMaterialCreatePlan,createMaterialWithRecovery,recoverMaterialCreation,createRequestorRegisterEntry,recoverRequestorRegisterCreation,MATERIAL_SOURCING_DURABLE_CREATE_ENABLED} from './material-sourcing-atomic-create.js?v=cp-ms-register-requestor';
 import {showEngineeringDiagnostics} from './engineering-diagnostics-visibility.js';
-import {renderMaterialSourcingDetailTabs,renderMaterialSourcingPublicOverview,renderMaterialSourcingUnavailableDetails,classifyMaterialSourcingDetailError,selectMaterialSourcingDetailTab,materialSourcingItemAuditRows,renderMaterialSourcingItemActivity} from './material-sourcing-detail-tabs.js?v=cp-ms-crm-04b4';
+import {renderMaterialSourcingDetailTabs,renderMaterialSourcingPublicOverview,renderMaterialSourcingUnavailableDetails,classifyMaterialSourcingDetailError,selectMaterialSourcingDetailTab,materialSourcingItemAuditRows,renderMaterialSourcingItemActivity} from './material-sourcing-detail-tabs.js?v=cp-ms-ui-redesign-02a';
 import {readMaterialBoardItemTasks,saveMaterialBoardItemTask,renderMaterialBoardItemTasks} from './material-sourcing-board-tasks.js';
 import {planMaterialSourcingPublicChanges,saveMaterialSourcingPublicChange,verifyMaterialSourcingPublicChanges,saveMaterialSourcingAtomic,MATERIAL_SOURCING_ATOMIC_EDIT_ENABLED} from './material-sourcing-public-edit.js';
 import {isMaterialSourcingBoard,readProtectedSourcingItem,writeProtectedSourcingField,planProtectedSourcingChanges,renderProtectedSourcingEditor,createMaterialSourcingPart} from './material-sourcing-application.js?v=cp-ms-crm-04b4';
@@ -3333,6 +3333,9 @@ let pendingMaterialRegistry=null;
 const preparedMaterialRegistryHosts=new WeakSet();
 function renderMaterialSourcingTracker(detail,filters,now,options){
  pendingMaterialRegistry=null;
+ const previous=root.querySelector('.ms-native-sourcing');
+ const previousView=previous?.classList.contains('ms-native-sourcing--add')?'add':'list';
+ const overviewOpen=previousView===(options.view||'list')&&previous?.querySelector('.ms-native-metrics-panel')?.open===true;
  const workspaceId=state.context?.workspace_id;
  if(!auth.isSignedIn||state.context?.user_id!==auth.userId||state.workspaceTransitionPending||
     detail?.board?.workspace_id!==workspaceId)
@@ -3341,7 +3344,7 @@ function renderMaterialSourcingTracker(detail,filters,now,options){
  const ordinaryOnly=ordinaryMaterialEntry(detail);
  const featureCapabilities=materialSourcingFeatureProjection(detail,options.canCreate===true);
  return renderNativeMaterialSourcing(detail,filters,now,{
-  ...options,workspaceId,automatic:true,ordinaryOnly,featureCapabilities,
+  ...options,overviewOpen,workspaceId,automatic:true,ordinaryOnly,featureCapabilities,
   canCreate:featureCapabilities.canCreateMaterial,
   canArchiveRestore:featureCapabilities.canArchiveRestore,
   onRegistryModel:model=>{
@@ -12841,7 +12844,7 @@ async function action(name,button){
   if(!isCurrent()||state.mrhAddBusy||state.mrhLifecycleBusy||state.mrhImportOpen)break;
   state.mrhImportOpen=true;
   try{
-   const {openMaterialBatch}=await import('./apps/MaterialSourcing/batch-operations-ui.js?v=cp-ms-crm-05c1-readback-20261128');
+   const {openMaterialBatch}=await import('./apps/MaterialSourcing/batch-operations-ui.js?v=cp-ms-ui-redesign-02a');
    if(!isCurrent())break;
    await openMaterialBatch({api:db,auth,workspaceId:snapshot.workspaceId,isCurrent,
     onComplete:async()=>{if(isCurrent())await loadBoard(snapshot.boardId,'sourcing');}});
@@ -12857,7 +12860,7 @@ async function action(name,button){
   if(!isCurrent()||state.mrhAddBusy||state.mrhLifecycleBusy||state.mrhImportOpen)break;
   state.mrhImportOpen=true;
   try{
-   const {openMaterialImport}=await import('./apps/MaterialSourcing/bulk-import-ui.js?v=cp-ms-crm-05c-20261128');
+   const {openMaterialImport}=await import('./apps/MaterialSourcing/bulk-import-ui.js?v=cp-ms-ui-redesign-02a');
    if(!isCurrent())break;
    await openMaterialImport({api:db,auth,workspaceId:snapshot.workspaceId,isCurrent,
     onComplete:async()=>{if(isCurrent())await loadBoard(snapshot.boardId,'sourcing');}});

@@ -1,10 +1,11 @@
 import {
-  ClipboardList, Download, Link, List, ListChecks, MapPin,
+  Activity, ChartNoAxesColumn, ChevronsDown, ChevronRight, ClipboardList, Download, Link, List, ListChecks, MapPin,
   Plus, RefreshCw, Search, SquareCheck, Truck, Upload,
 } from 'lucide-react';
 
 const icons = {
-  'clipboard-list': ClipboardList, download: Download, link: Link,
+  activity: Activity, 'chart-no-axes-column': ChartNoAxesColumn, 'chevron-right': ChevronRight,
+  'chevrons-down': ChevronsDown, 'clipboard-list': ClipboardList, download: Download, link: Link,
   list: List, 'list-checks': ListChecks, 'map-pin': MapPin,
   plus: Plus, 'refresh-cw': RefreshCw, search: Search,
   'square-check': SquareCheck, truck: Truck, upload: Upload,

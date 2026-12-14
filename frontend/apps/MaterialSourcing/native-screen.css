@@ -724,3 +724,337 @@ html[data-aps-monday-theme="dark"] .mrh-detail-drawer .mrh-detail-source.import 
 .ms-native-sourcing--add .ms-native-metrics-panel summary::before { content: ""; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(-45deg); margin-inline: 3px; }
 .ms-native-sourcing--add .ms-native-metrics-panel[open] summary::before { transform: rotate(45deg); }
 .ms-native-sourcing--add .ms-native-metrics-panel summary small { font-size: 11px; font-weight: 500; }
+
+/* CP-MS-UI-REDESIGN-02A — one register workspace, with progressive disclosure.
+   The CRM shell and data controllers are unchanged. */
+.ms-native-sourcing.ms-native-sourcing--redesign {
+  --ms-workspace-edge: clamp(12px, 1.8vw, 20px);
+  --ms-workspace-gap: 12px;
+  --ms-workspace-radius: 12px;
+  font-size: 14px;
+  border-radius: 16px;
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-header {
+  padding: 16px var(--ms-workspace-edge);
+  gap: 10px;
+  background: var(--ms-surface);
+  box-shadow: inset 3px 0 var(--ms-accent);
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-brand {
+  flex: 1 1 230px;
+  gap: 12px;
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-logo {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--ms-line);
+  border-radius: 10px;
+  background: var(--ms-control);
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-brand h2 {
+  font-size: clamp(21px, 2.15vw, 27px);
+  letter-spacing: -.038em;
+  line-height: 1.14;
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-brand .ms-native-eyebrow {
+  color: var(--ms-muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-brand p {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-body { padding: var(--ms-workspace-edge); }
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-tabs {
+  border-radius: var(--ms-workspace-radius);
+  margin-bottom: var(--ms-workspace-gap);
+  padding: 6px;
+  align-items: stretch;
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-ui-view-group {
+  flex: 1 1 auto;
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-tabs :is(button,.mrh-active-view) {
+  min-height: 38px;
+  font-size: 12px;
+  line-height: 1.25;
+  border-radius: 8px;
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-tabs .mrh-active-view:not([aria-current]) {
+  background: transparent;
+  color: var(--ms-muted);
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-tabs .ms-ui-tool-group {
+  gap: 6px;
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-tabs .ms-ui-tool-group button {
+  font-weight: 700;
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-metrics-panel {
+  margin: 0 0 var(--ms-workspace-gap);
+  border: 1px solid var(--ms-line);
+  border-radius: var(--ms-workspace-radius);
+  background: var(--ms-surface);
+  min-width: 0;
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-metrics-panel summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-height: 46px;
+  margin: 0;
+  padding: 9px 12px;
+  background: transparent;
+  border: 0;
+  color: var(--ms-muted);
+  line-height: 1.35;
+  letter-spacing: normal;
+  text-transform: none;
+  border-radius: var(--ms-workspace-radius);
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-metrics-panel summary::before,
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-metrics-panel summary::after,
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-metrics-panel summary::-webkit-details-marker { display: none; }
+.ms-native-sourcing .ms-ui-overview-title,
+.ms-native-sourcing .ms-ui-overview-counts {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 7px;
+}
+.ms-native-sourcing .ms-ui-overview-title { color: var(--ms-ink); }
+.ms-native-sourcing .ms-ui-overview-title .ms-ui-icon { color: var(--ms-accent); }
+.ms-native-sourcing .ms-ui-overview-counts {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-inline-start: auto;
+  font-size: 11px;
+}
+.ms-native-sourcing .ms-ui-overview-counts > span {
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--ms-control);
+}
+.ms-native-sourcing .ms-ui-overview-counts b {
+  color: var(--ms-ink);
+  font-variant-numeric: tabular-nums;
+}
+.ms-native-sourcing .ms-ui-overview-chevron {
+  display: grid;
+  place-items: center;
+  color: var(--ms-accent);
+  margin-inline-start: auto;
+}
+.ms-native-sourcing .ms-native-metrics-panel[open] .ms-ui-overview-chevron { transform: rotate(90deg); }
+.ms-native-sourcing .ms-ui-overview-content {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border-top: 1px solid var(--ms-line);
+  background: var(--ms-bg);
+}
+.ms-native-sourcing .ms-ui-overview-content :is(.ms-native-rates,.ms-ui-financial-summary) { margin: 0; }
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-metrics-panel:not([open]) .ms-ui-overview-content { display: none; }
+.ms-native-sourcing .ms-ui-overview-content .ms-native-metric { min-height: 66px; }
+.ms-native-sourcing .ms-native-body:has(.ms-request-lifecycle:not([hidden])) > .ms-native-metrics-panel { display: none; }
+
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-list-panel { margin-top: 0; }
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-list-header:not([hidden]) {
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 13px 14px;
+  border: 1px solid var(--ms-line);
+  border-bottom: 0;
+  border-radius: var(--ms-workspace-radius) var(--ms-workspace-radius) 0 0;
+  background: var(--ms-surface);
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-list-header h3 {
+  font-size: 18px;
+  letter-spacing: -.02em;
+  line-height: 1.25;
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-list-header p {
+  margin-top: 4px;
+  line-height: 1.35;
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-list-surface {
+  border-radius: 0 0 var(--ms-workspace-radius) var(--ms-workspace-radius);
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-list-toolbar {
+  padding: 9px 12px;
+  gap: 7px;
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-table-caption {
+  padding: 7px 12px;
+  background: var(--ms-surface);
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-table-caption-title {
+  letter-spacing: .02em;
+  font-size: 11px;
+}
+.ms-native-sourcing .ms-native-table thead button .ms-ui-icon { width: 13px; height: 13px; }
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-table thead th {
+  letter-spacing: .015em;
+  text-transform: none;
+  font-size: 11px;
+  padding-block: 10px;
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-table tbody tr[data-ms-item] td {
+  padding-block: 9px;
+  font-size: 12px;
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-table td .mrh-part-link {
+  font-size: 13px;
+  line-height: 1.3;
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-table tbody [data-ms-col="name"] .ms-native-item-actions {
+  column-gap: 5px;
+  row-gap: 4px;
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-archived {
+  margin-top: var(--ms-workspace-gap);
+}
+.ms-native-sourcing.ms-native-sourcing--redesign .ms-native-note {
+  margin: 9px 0 0;
+  line-height: 1.5;
+}
+
+.ms-native-sourcing .ms-native-add .mrh-add-wrap { max-width: 850px; }
+.ms-native-sourcing .mrh-add-form { display: block; }
+.ms-native-sourcing .ms-native-add .mrh-add-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 16px;
+}
+.ms-native-sourcing .ms-native-add .mrh-add-head h3 { margin: 0; }
+.ms-native-sourcing .ms-native-add .mrh-add-head p { margin: 4px 0 0; }
+.ms-native-sourcing .ms-ui-form-legend {
+  margin-inline-start: auto;
+  color: var(--ms-muted);
+  font-size: 12px;
+}
+.ms-native-sourcing .ms-native-add .mrh-add-section {
+  margin: 12px;
+  border: 1px solid var(--ms-line);
+  border-radius: var(--ms-workspace-radius);
+  padding: 12px;
+  background: var(--ms-surface);
+}
+.ms-native-sourcing .ms-native-add .mrh-add-section h4 {
+  margin: 0 0 12px;
+  color: var(--ms-ink);
+  font-size: 14px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.ms-native-sourcing .ms-native-add .mrh-add-section h4 .ms-ui-icon { color: var(--ms-accent); }
+.ms-native-sourcing .ms-native-add .mrh-add-fields { gap: 10px 12px; }
+.ms-native-sourcing .ms-native-add .mrh-add-actions {
+  padding: 13px 16px;
+  background: var(--ms-bg);
+}
+
+.ms-native-sourcing .ms-request-lifecycle:not([hidden]),
+.ms-native-sourcing :is(.ms-procurement-workflow,#ms-procurement-references):not([hidden]) {
+  margin-block: 0 var(--ms-workspace-gap);
+  border-top: 2px solid var(--ms-accent);
+  border-radius: var(--ms-workspace-radius);
+}
+.ms-native-sourcing :is(.ms-procurement-workflow,#ms-procurement-references) :is(h3,h4) {
+  line-height: 1.25;
+}
+.ms-native-sourcing :is(.ms-procurement-workflow,#ms-procurement-references) :is(input:not([type="checkbox"]),select,textarea) {
+  max-width: 100%;
+  border-radius: 7px;
+}
+.ms-native-batch-dialog :is(.ms-ui-dialog-head,.ms-ui-dialog-footer) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.ms-native-batch-dialog .ms-ui-dialog-head {
+  padding-bottom: 11px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+.ms-native-batch-dialog .ms-ui-dialog-head small { opacity: .77; }
+.ms-native-batch-dialog .ms-ui-dialog-head h2 { margin: 0; }
+.ms-native-batch-dialog .ms-ui-dialog-icon {
+  display: grid;
+  width: 37px;
+  height: 37px;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--ms-highlight);
+  color: var(--ms-focus);
+}
+.ms-native-batch-dialog :is(.ms-ui-dialog-inputs,[data-edit],[data-targets]) {
+  margin-block: 9px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 9px;
+  padding: 9px;
+  min-width: 0;
+  background: var(--ms-control);
+}
+.ms-native-batch-dialog [data-edit][hidden] { display: none; }
+.ms-native-batch-dialog .ms-ui-dialog-footer {
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  padding-top: 10px;
+}
+.mrh-detail-drawer .mrh-detail-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+.mrh-detail-drawer .mrh-detail-tabs button .ms-ui-icon { width: 15px; height: 15px; }
+.mrh-detail-drawer :is(.mrh-detail-section,.mrh-private-section) {
+  margin: 11px;
+  padding: 14px;
+  border: 1px solid var(--ms-drawer-line);
+  border-radius: 12px;
+}
+.mrh-detail-drawer :is(.mrh-detail-section h3,.mrh-private-section h3) {
+  margin-bottom: 12px;
+  color: var(--mrh-drawer-ink);
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+@container (max-width: 560px) {
+  .ms-native-sourcing.ms-native-sourcing--redesign .ms-ui-tool-group { flex-basis: 100%; }
+  .ms-native-sourcing.ms-native-sourcing--redesign .ms-native-tabs :is(button,.mrh-active-view) { min-height: 44px; }
+  .ms-native-sourcing .ms-ui-overview-counts { order: 3; flex-basis: 100%; margin: 0; }
+  .ms-native-sourcing.ms-native-sourcing--redesign .ms-native-list-toolbar .mrh-search-field { flex-basis: 100%; }
+  .ms-native-sourcing .ms-native-add .mrh-add-field :is(input,select,textarea) { font-size: 16px; }
+}
+@media (max-width: 380px) {
+  .mrh-detail-drawer .mrh-detail-tabs button { gap: 4px; }
+  .mrh-detail-drawer :is(.mrh-detail-field-grid,.mrh-private-grid) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ms-native-sourcing .ms-ui-overview-chevron { transition: transform .15s ease; }
+}
+.ms-native-sourcing .ms-native-table thead th[aria-sort="ascending"] button .ms-ui-icon { transform: rotate(180deg); }
+/* Readable muted text, without changing the established palette. */
+html:not([data-aps-monday-theme="dark"]) .ms-native-sourcing.ms-native-sourcing--redesign {
+  --ms-muted: #4e5d72;
+}
+html:not([data-aps-monday-theme="dark"]) .ms-native-sourcing.ms-native-sourcing--redesign :is(.ms-native-note,.ms-native-archived-count,.mrh-add-head p,.ms-ui-overview-counts) {
+  color: var(--ms-muted);
+}
+html[data-aps-monday-theme="dark"] #app #mrh-add-material-form button[data-mrh-add-submit]:not(:disabled) {
+  color: #fff;
+  background: var(--ms-action);
+}
+html[data-aps-monday-theme="dark"] #app #mrh-add-material-form button[data-mrh-add-submit]:not(:disabled):hover {
+  background: var(--ms-action-hover);
+}

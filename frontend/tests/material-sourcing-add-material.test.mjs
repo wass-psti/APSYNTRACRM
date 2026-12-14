@@ -13,7 +13,7 @@ test('reference Add Material uses a real form with three sections, no bulk impor
  const html=renderMaterialSourcingTracker(detail,{},new Date(),{canCreate:true,view:'add'});
  for(const title of ['Material Sourcing','New Material','Identification','Pricing &amp; Cost',
   'Supplier &amp; Schedule','Item name','Source type','Material description',
-  'Buying price','Currency','Shipping cost','Leadtime (weeks)',
+  'Buying price','Currency','Shipping cost','Lead time (weeks)',
   'Vendor details','Date required','RFQ Ref No','Add Material','Main group'])
   assert.ok(html.includes(title),title);
  assert.match(html,/id="mrh-add-material-form"/);
@@ -22,7 +22,7 @@ test('reference Add Material uses a real form with three sections, no bulk impor
  assert.match(html,/Column not activated/);
 });
 test('required signing and Main group are unchanged and non-edit users have no inputs',()=>{
- assert.match(renderMaterialSourcingAddMaterial(detail,{canCreate:true}),/Original group is preserved/);
+ assert.match(renderMaterialSourcingAddMaterial(detail,{canCreate:true}),/New entries are saved here/);
  const html=renderMaterialSourcingTracker(detail,{},new Date(),{canCreate:false,view:'add'});
  assert.doesNotMatch(html,/data-mrh-add-submit|id="mrh-add-partNumber"/);
  assert.match(html,/creation is not enabled for its current board permissions/);

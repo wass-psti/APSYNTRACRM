@@ -72,11 +72,11 @@ export function renderMaterialSourcingAddMaterial(detail,{canCreate=false,reques
  return '<section class="mrh-add-wrap" aria-label="Add Material form">'+
   '<form id="mrh-add-material-form" class="mrh-add-form" novalidate>'+
    '<header class="mrh-add-head"><span class="mrh-add-logo">'+materialIcon('plus')+'</span><div>'+
-    '<h3>New Material</h3><p>Enter the specifications and timing for this register entry.</p></div></header>'+
+    '<h3>New Material</h3><p>Add a new entry to the material register.</p></div><span class="ms-ui-form-legend">* Required fields</span></header>'+
    '<div class="mrh-add-section"><h4>'+materialIcon('clipboard-list')+' Identification</h4>'+
     '<div class="mrh-add-fields">'+
-      control('Item name','partNumber',{placeholder:'Part number',required:true})+
-      control('Group','group',{value:'Main group',disabled:true,hint:'Original group is preserved'})+
+      control('Item name','partNumber',{placeholder:'Enter the item name or part number',required:true})+
+      control('Group','group',{value:'Main group',disabled:true,hint:'New entries are saved here'})+
       control('Source type','sourceType',{choices:['Local','Import'],required:enabled('sourceType'),disabled:!enabled('sourceType')})+
       control('Brand','brand',{placeholder:'Manufacturer',required:enabled('brand'),disabled:!enabled('brand')})+
       control('Material description','description',{type:'textarea',placeholder:'Full material specification…',wide:true,required:enabled('description'),disabled:!enabled('description')})+
@@ -88,7 +88,7 @@ export function renderMaterialSourcingAddMaterial(detail,{canCreate=false,reques
      control('Currency','currency',{choices:['PHP','USD','EUR']})+
      control('Shipping cost','shipping',{type:'number',placeholder:'0.00'})+
      control('Ship. currency','shippingCurrency',{choices:['PHP','USD','EUR'],value:'PHP'}))+
-     control('Leadtime (weeks)','lead',{type:'number',placeholder:'e.g. 4',disabled:!enabled('lead')})+
+     control('Lead time (weeks)','lead',{type:'number',placeholder:'e.g. 4',disabled:!enabled('lead')})+
     '</div>'+(requestorMode?'':'<p class="mrh-add-hint">Currency conversions are not calculated until verified exchange-rate data is available.</p>')+'</div>'+
    '<div class="mrh-add-section"><h4>'+materialIcon('calendar')+' '+(requestorMode?'Schedule':'Supplier &amp; Schedule')+'</h4>'+
     '<div class="mrh-add-fields">'+
