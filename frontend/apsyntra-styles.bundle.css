@@ -5031,6 +5031,33 @@ html body #app#app .shell > .sidebar.aps-sidebar .aps-sidebar-app-toggle {
 #app > .shell[data-sidebar-width-custom="376"] {--crm-sidebar-width:376px;}
 #app > .shell[data-sidebar-width-custom="380"] {--crm-sidebar-width:380px;}
 
+/* Position the signed renderer without painting or focusing it until its
+   navigation surface is committed. The rest of the workspace stays usable. */
+.aps-first-render-frame[data-app-first-render="pending"] {
+ position: relative;
+ overflow: clip;
+}
+.aps-first-render-frame[data-app-first-render="pending"] > .aps-first-render-content {
+ position: absolute;
+ inset: 0 0 auto;
+ visibility: hidden;
+ opacity: 0;
+ pointer-events: none;
+}
+.aps-first-render-status {
+ display: grid;
+ place-items: center;
+ min-block-size: clamp(14rem, 44svh, 27rem);
+ padding: 1rem;
+ color: var(--muted);
+ align-content: center;
+ gap: .75rem;
+}
+.aps-first-render-frame:not([data-app-first-render="pending"]),
+.aps-first-render-frame:not([data-app-first-render="pending"]) > .aps-first-render-content {
+ display: contents;
+}
+
 /* frontend/workspace-ui.css */
 /* APSYNTRA workspace controls. Signed backend authorization, not styling,
    determines workspace visibility and lifecycle operation availability. */

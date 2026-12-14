@@ -9,9 +9,9 @@ import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} f
 import {inventoryHref,parseInventoryView} from './inventory-route.js';
 import {PROJECT_LEADS_ENABLED} from './apps/ProjectLeads/registration.js';
 import {createProjectLeadsRepository} from './apps/ProjectLeads/native-repository.js';
-import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS_HOST_MARKUP} from './project-leads-host.js?v=cp-crm-app-sidebar-01k-cp-pl-lead-drawer-01';
+import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS_HOST_MARKUP} from './project-leads-host.js?v=cp-crm-app-sidebar-01k-cp-pl-lead-drawer-01-cp-platform-initial-render-01b';
 import {parseProjectLeadsView,projectLeadsHref} from './apps/ProjectLeads/navigation.js';
-import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i';
+import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i-cp-platform-initial-render-01b';
 import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210';
 import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP,intracomHref,parseIntracomView} from './intracom-route.js';
@@ -74,7 +74,8 @@ import {mountAuthExperience} from './auth/experience.js';
 import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sidebar-visuals.js?v=cp-chatroom-01a-20261207';
 import {boardIcon} from './board-icons.js?v=cp-crm-boards-icon-01-20261205';
 import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-inv-crm-01b';
-import {sidebarPilotGroups,renderSidebarPilotGroup,sidebarGroupForApplication} from './app-sidebar-pilot.js?v=cp-crm-sidebar-controls-01';
+import {sidebarPilotGroups,renderSidebarPilotGroup,sidebarGroupForApplication} from './app-sidebar-pilot.js?v=cp-platform-initial-render-01b';
+import {coordinatedApplication,applicationFirstRenderFrame,revealApplicationEntry,observeApplicationEntry,patchApplicationSections} from './application-first-render.js?v=cp-platform-initial-render-01b';
 import {createSidebarResize} from './sidebar-resize.js';
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
@@ -1523,21 +1524,22 @@ function intracomSidebarScope(){
   normalizeAuxiliaryApplicationAccess(state.context.auxiliary_application_access)?.[INTRACOM_SECTION]!==false?
    [state.context.user_id,state.context.workspace_id].join('|'):null;
 }
-function receiveIntracomNavigation(data,{userId,workspaceId}){
+function receiveIntracomNavigation(data,{userId,workspaceId},container){
  const key=[userId,workspaceId].join('|');
- if(key!==intracomSidebarScope())return;
+ if(!container?.isConnected||key!==intracomSidebarScope())return;
  const current=location.hash;
- if(data.selected&&parseIntracomView(current)){
+ if(data?.selected&&parseIntracomView(current)){
   const href=intracomHref(data.selected);
   if(current!==href)history[intracomSidebarSnapshot?'pushState':'replaceState'](null,'',location.pathname+location.search+href);
   approvedRouteHash=href;
   intracomAcceptedHash=href;
  }
  const signature=JSON.stringify(data);
- if(intracomSidebarSnapshot?.key===key&&intracomSidebarSnapshot.signature===signature)return;
- const snapshot={key,signature,data};
- intracomSidebarSnapshot=snapshot;
- queueMicrotask(()=>{if(intracomSidebarSnapshot===snapshot&&intracomSidebarScope()===key)render();});
+ if(intracomSidebarSnapshot?.container!==container||intracomSidebarSnapshot.signature!==signature){
+  intracomSidebarSnapshot={key,signature,data,container};
+  syncCoordinatedSidebar('intracom');
+ }
+ presentCoordinatedApplication('intracom',intracomSidebarSnapshot);
 }
 function inventoryNavigationReady(){
  return state.view===INVENTORY_SECTION&&auth.isSignedIn&&!state.workspaceTransitionPending&&
@@ -1577,9 +1579,9 @@ function projectLeadsSidebarScope(){
   state.context?.user_id===auth.userId&&state.context?.workspace_id===WORK_MANAGEMENT_WORKSPACE_ID&&
   currentProjectLeadsNavigation()?.allowed!==false?[state.context.user_id,state.context.workspace_id].join('|'):null;
 }
-function receiveProjectLeadsNavigation(data,{userId,workspaceId}){
+function receiveProjectLeadsNavigation(data,{userId,workspaceId},container){
  const key=[userId,workspaceId].join('|');
- if(key!==projectLeadsSidebarScope())return;
+ if(!container?.isConnected||key!==projectLeadsSidebarScope())return;
  const current=location.hash;
  if(data?.selected&&!data.waiting&&parseProjectLeadsView(current)){
   const href=projectLeadsHref(data.selected);
@@ -1593,10 +1595,11 @@ function receiveProjectLeadsNavigation(data,{userId,workspaceId}){
   }
  }
  const signature=JSON.stringify(data);
- if(projectLeadsSidebarSnapshot?.key===key&&projectLeadsSidebarSnapshot.signature===signature)return;
- const snapshot={key,signature,data};
- projectLeadsSidebarSnapshot=snapshot;
- queueMicrotask(()=>{if(projectLeadsSidebarSnapshot===snapshot&&projectLeadsSidebarScope()===key)render();});
+ if(projectLeadsSidebarSnapshot?.container!==container||projectLeadsSidebarSnapshot.signature!==signature){
+  projectLeadsSidebarSnapshot={key,signature,data,container};
+  syncCoordinatedSidebar('project-leads');
+ }
+ presentCoordinatedApplication('project-leads',projectLeadsSidebarSnapshot);
 }
 function handleProjectLeadsHash(nextHash){
  if(!projectLeadsSidebarScope()||pendingGlobalSearchItem||pendingNativeSearchSelection||
@@ -1623,10 +1626,12 @@ function appSidebarPilotNavigation(){
   state.tab==='tradelink'&&isTradeLinkBoard(state.board?.board)&&
   state.board.board.workspace_id===state.context?.workspace_id;
  return sidebarPilotGroups({
-  projectLeads:projectLeadsSidebarSnapshot?.key===projectLeadsSidebarScope()?projectLeadsSidebarSnapshot.data:null,
+  projectLeads:projectLeadsSidebarSnapshot?.container.isConnected&&
+   projectLeadsSidebarSnapshot.key===projectLeadsSidebarScope()?projectLeadsSidebarSnapshot.data:null,
   inventory:signedScope&&state.context?.workspace_id===WORK_MANAGEMENT_WORKSPACE_ID?
    {selected:state.view===INVENTORY_SECTION?parseInventoryView(location.hash):null}:null,
-  intracom:intracomSidebarSnapshot?.key===intracomSidebarScope()?intracomSidebarSnapshot.data:null,
+  intracom:intracomSidebarSnapshot?.container.isConnected&&
+   intracomSidebarSnapshot.key===intracomSidebarScope()?intracomSidebarSnapshot.data:null,
   workTracer:signedScope&&DDA_RELEASE_ENABLED&&state.context?.workspace_id===WORK_MANAGEMENT_WORKSPACE_ID?
    {selected:state.view===DDA_ROUTE_SECTION?workTracerView:null}:null,
   materialSourcing:materialReady?{
@@ -1655,6 +1660,33 @@ function appSidebarPilotNavigation(){
    employees:!shared&&canViewTimeTrackerEmployees(state.ttAttendance.access),leave:!shared
   }:null
  });
+}
+function sidebarApplicationEntry(application,selectedNav,pilot){
+ const key=application.navigationKey;
+ const active=selectedNav===key;
+ const parent=sidebarNav(application.href,application.label,application.icon,active,{application:true});
+ const group=sidebarGroupForApplication(key,key==='order-intake'&&state.view==='order-intake-unavailable'?null:pilot[key]);
+ return group?renderSidebarPilotGroup({key,label:application.label,parent,group,
+  active,escape:e,chevron:sidebarIcon('chevron')}):parent;
+}
+function syncCoordinatedSidebar(key){
+ const application=navigationApplications().find(item=>item.navigationKey===key);
+ if(!application)return;
+ const sidebarElement=root.querySelector(':scope > .shell .aps-sidebar');
+ const markup=sidebarApplicationEntry(application,currentSidebarNavigation(),appSidebarPilotNavigation());
+ if(patchApplicationSections(sidebarElement,key,markup))
+  root.dispatchEvent(new CustomEvent('aps:sidebar-layout'));
+}
+function presentCoordinatedApplication(key,snapshot){
+ if(!snapshot?.container.isConnected||!snapshot.data||snapshot.data.waiting)return;
+ const {data,container}=snapshot;
+ const scope=key==='project-leads'?projectLeadsSidebarScope():intracomSidebarScope();
+ if(snapshot.key!==scope)return;
+ // A cold Project Leads link can finish its own load before the signed CRM
+ // parent is admitted. Keep the prepared frame until that parent is present.
+ const hasSections=(data.items??data.sections)?.length>0;
+ if(hasSections&&!root.querySelector('.aps-sidebar [data-sidebar-app-group="'+key+'"]:not([data-sidebar-app-deferred])'))return;
+ revealApplicationEntry(container,data.unavailable?'unavailable':'ready');
 }
 function sidebar(){
  const engineeringUi=showEngineeringDiagnostics(location.search,state.roleVerified===true);
@@ -1984,7 +2016,8 @@ function shell(body){
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,currentProjectLeadsNavigation()?.allowed,
   state.workspaceRelationSnapshot?.relation,workspaceName(),state.context?.auxiliary_application_access,
   ['order-intake','time-tracker','fund-tracker','fueltrack','tradelink','fueltrans','employee-evaluation','material-sourcing',DDA_ROUTE_SECTION,INTRACOM_SECTION,INVENTORY_SECTION,PROJECT_LEADS_SECTION].includes(currentSidebarNavigation())?currentSidebarNavigation():null,
-  state.view==='order-intake-unavailable',appSidebarPilotNavigation(),
+  state.view==='order-intake-unavailable',
+  Object.fromEntries(Object.entries(appSidebarPilotNavigation()).filter(([key])=>!coordinatedApplication(key))),
   state.boards.filter(board=>!isStandaloneApplicationBoard(board)).map(board=>[board.id,board.name]),
   state.boards.map(board=>[board.id,board.name])]);
  const route=[state.view,state.boardId,state.tab,state.ttStandalone,state.frtStandalone,state.tlStandalone,state.fuelTrackStandalone,state.fuelTransStandalone].join('|');
@@ -1992,6 +2025,8 @@ function shell(body){
  const scrollPositions=state.view==='board'&&shellIdentity===identity&&shellRoute===route?
   captureBoardGroupScroll(root.querySelector(':scope > .shell .main-content')):null;
  disposeTimeTrackerMaps();
+ const initialLabel=body===PROJECT_LEADS_HOST_MARKUP?'Project Leads':body===INTRACOM_HOST_MARKUP?'IntraCom':null;
+ const shellBody=initialLabel?applicationFirstRenderFrame(body,initialLabel):body;
  const existing=root.querySelector(':scope > .shell');
  const reusable=existing&&shellIdentity===identity;
  const existingLeave=existing?.querySelector('#tt-lrm-host');
@@ -2060,7 +2095,7 @@ function shell(body){
    selectedNavigation:currentSidebarNavigation(),
    breadcrumb:crumb,
    avatarMarkup:'<span data-avatar-initials aria-hidden="true">'+e(initials(name()))+'</span><img data-avatar-current alt="" hidden />',
-   body,
+   body:shellBody,
    preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveChatroom||preserveLeave||preserveTeams||preserveInventory||preserveTimeTrackerReact||preserveProjectLeads||preserveFuelTrackReact||preserveTradeLinkReact||preserveFuelTrans
   });
   if(scrollPositions)restoreBoardGroupScroll(existing.querySelector('.main-content'),scrollPositions);
@@ -2070,7 +2105,7 @@ function shell(body){
    root.innerHTML=`<div class="shell">${sidebar()}<main class="main">
  <header class="topbar"><div class="breadcrumb"><span>Workspace</span><span>›</span><strong>${e(crumb)}</strong></div>
  <div class="top-actions"><button type="button" class="aps-global-search-trigger" data-global-search-open aria-haspopup="dialog" aria-expanded="false" aria-label="Search APSYNTRA CRM"><span class="aps-global-search-trigger-icon" aria-hidden="true">${overviewIcon('search')}</span><span class="aps-global-search-trigger-label">Search</span><kbd data-global-search-key>⌘ K</kbd></button><span class="top-pill"><span class="online-dot"></span> Secure session</span><button type="button" class="aps-sync" data-action="platform-sync-verify" data-sync-state="connecting" aria-label="Checking synchronization status" title="Checking signed workspace updates"><span class="aps-sync-orbit" aria-hidden="true"></span><span class="aps-sync-caption">Connecting</span></button><a href="#/settings" class="avatar top-avatar" title="Account" aria-haspopup="menu" aria-expanded="false" data-account-menu-trigger data-account-name="${e(name())}" data-account-email="${e(state.context?.profile?.email||'')}" data-account-workspace="${e(workspaceName())}" data-account-teams="${state.adminVerified===true?'true':'false'}"><span data-avatar-initials aria-hidden="true">${e(initials(name()))}</span><img data-avatar-current alt="" hidden /></a></div></header>
- <div class="main-content">${body}</div></main></div>`;
+ <div class="main-content">${shellBody}</div></main></div>`;
  }
  // Discard previously mounted tabs before relocating the freshly rendered, signed tab set.
  const shellElement=root.querySelector(':scope > .shell');
@@ -2169,6 +2204,8 @@ function shell(body){
   }
  }
  syncSidebarLayout();
+ if(body===PROJECT_LEADS_HOST_MARKUP)presentCoordinatedApplication('project-leads',projectLeadsSidebarSnapshot);
+ if(body===INTRACOM_HOST_MARKUP)presentCoordinatedApplication('intracom',intracomSidebarSnapshot);
  const previousRoute=shellRoute;
  shellIdentity=identity;
  shellSidebarSignature=sidebarSignature;
@@ -3906,15 +3943,21 @@ function render(){
   else{
    shell(PROJECT_LEADS_HOST_MARKUP);
    const actor=auth.userId,workspaceId=state.context.workspace_id;
-   void syncProjectLeads({container:root.querySelector('#project-leads-native-host'),auth,api:db,workspaceId,crmAdminVerified:state.adminVerified===true,onNavigation:receiveProjectLeadsNavigation,
+   const container=root.querySelector('#project-leads-native-host');
+   const ready=syncProjectLeads({container,auth,api:db,workspaceId,crmAdminVerified:state.adminVerified===true,
+    onNavigation:(data,scope)=>receiveProjectLeadsNavigation(data,scope,container),
     isCurrent:()=>state.view===PROJECT_LEADS_SECTION&&!state.workspaceTransitionPending&&state.context?.user_id===actor&&state.context?.workspace_id===workspaceId&&auth.userId===actor});
+   observeApplicationEntry(container,ready);
   }
  }
  else if(state.view===INTRACOM_SECTION){
   if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncIntracom();shell(sharedApplicationLoading());}
   else{
    shell(INTRACOM_HOST_MARKUP);
-   void syncIntracom({container:root.querySelector('#intracom-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,realtime:platformSync,initialView:parseIntracomView(location.hash),onNavigation:receiveIntracomNavigation});
+   const container=root.querySelector('#intracom-native-host');
+   const ready=syncIntracom({container,auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,realtime:platformSync,
+    initialView:parseIntracomView(location.hash),onNavigation:(data,scope)=>receiveIntracomNavigation(data,scope,container)});
+   observeApplicationEntry(container,ready);
   }
  }
  else if(state.view===EMPLOYEE_EVALUATION_SECTION){

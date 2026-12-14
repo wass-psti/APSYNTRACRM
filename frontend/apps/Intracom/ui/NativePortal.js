@@ -4024,7 +4024,13 @@ export function NativePortal({
   // The outer sidebar mirrors the existing signed menu, never record links
   // or the New Thread write form. Keep the existing view controller in charge.
   useEffect(() => {
-    if (!navigation || loading || loadError || !directory || !active()) return;
+    if (!navigation || !active()) return;
+    if (!directory) {
+      if (!loading && loadError) onNavigation?.({ unavailable: true });
+      return;
+    }
+    // The signed directory owns menu eligibility. Feed and unread count may
+    // arrive later without holding the first usable navigation or app frame.
     const sections = navItems.filter((item) => item.id !== "new");
     const select = (next) => {
       if (!sections.some((item) => item.id === next)) return false;

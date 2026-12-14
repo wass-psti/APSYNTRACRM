@@ -84,7 +84,9 @@ test("an older host report cannot overwrite a newer CRM sidebar URL",async()=>{
   const history={replaceState(_a,_b,href){write("replace",href);},pushState(_a,_b,href){write("push",href);}};
   const queueMicrotask=()=>{};
   ${source.slice(a,b)}
-  receiveProjectLeadsNavigation(data,{userId:"test",workspaceId:"workspace"});
+  const syncCoordinatedSidebar=()=>{};
+  const presentCoordinatedApplication=()=>{};
+  receiveProjectLeadsNavigation(data,{userId:"test",workspaceId:"workspace"},{isConnected:true});
   return {action,hash:location.hash};
  `);
  const run=(hash,accepted,data)=>simulate(hash,accepted,data,parseProjectLeadsView,projectLeadsHref);
