@@ -7,6 +7,7 @@ import {chromium} from "playwright";
 
 async function openDetailSection(drawer,label){
  const picker=drawer.getByRole("combobox",{name:"Lead detail section",exact:true});
+ await drawer.locator(".pl-drawer-section-picker select").waitFor({state:"attached"});
  if(await picker.isVisible())await picker.selectOption(label);
  else await drawer.getByRole("button",{name:label,exact:true}).click();
 }
