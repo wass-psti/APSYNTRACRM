@@ -266,7 +266,12 @@ test("directory rejects invalid workspace before invoking RPC", async () => {
 test("Chatroom CSS supports desktop, tablet, mobile, dark and reduced-motion modes", () => {
   const css = readFileSync("frontend/apps/Chatroom/ui/styles.css", "utf8");
 
-  assert.match(css, /grid-template-columns: 58px/);
+  assert.match(
+    css,
+    /grid-template-columns: minmax\(310px, 32%\) minmax\(0, 1fr\)/,
+  );
+  assert.match(css, /\.chatroom-nav \{[^}]+grid-template-columns: repeat\(3,/);
+  assert.doesNotMatch(css, /\.chatroom-rail\b/);
   assert.match(css, /@media \(max-width: 1020px\)/);
   assert.match(css, /@media \(max-width: 680px\)/);
   assert.match(css, /data-aps-monday-theme="dark"/);
