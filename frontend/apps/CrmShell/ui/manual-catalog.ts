@@ -797,7 +797,7 @@ const articles: ManualArticle[] = [
       "For report types that require a date range, enter From date and Through date in Philippine time. For historical stock, enter the Through date.",
       "Select Run report and review the displayed report note, selected company and date scope.",
       "Use Load more report rows to retrieve additional pages when available.",
-      "Select Print report, Export report CSV or Export report XLSX to produce the report using the displayed filters."
+      "Select Print report, Export report CSV or Export report XLSX (Excel workbook) to produce the report using the displayed filters."
     ],
     outcome: "The selected read-only report is displayed and can be printed or exported with the same filter scope.",
     troubleshooting: "Date fields appear only for report types that use date ranges. Some reports are current snapshots and do not accept dates. Inventory reports explicitly exclude financial valuation; replenishment suggestions do not create purchase orders.",
