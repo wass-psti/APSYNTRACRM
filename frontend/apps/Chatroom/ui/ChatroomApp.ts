@@ -1,3 +1,12 @@
+import { Fragment, type KeyboardEvent } from "react";
+import {
+  Image as ImageIcon,
+  Pencil,
+  Trash2,
+  Search,
+  SquarePen,
+} from "lucide-react";
+import { ThreadSearch } from "./thread-search.ts";
 import {
   createElement as h,
   useCallback,
@@ -131,34 +140,20 @@ function mergeMessages(
   );
 }
 
-function formatTime(value: string | null): string {
-  if (!value) {
-    return "";
-  }
-
+const clock = new Intl.DateTimeFormat(undefined, {
+  hour: "numeric",
+  minute: "2-digit",
+});
+const calendar = new Intl.DateTimeFormat(undefined, {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+function formatTime(value: string | null, formatter = clock) {
+  if (!value) return "";
   const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) {
-    return "";
-  }
-
-  return new Intl.DateTimeFormat(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date);
-}
-
-function formatMessageTime(value: string): string {
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) {
-    return "";
-  }
-
-  return new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date);
+  return Number.isFinite(date.getTime()) ? formatter.format(date) : "";
 }
 
 function conversationTitle(conversation: ChatroomConversation): string {
@@ -194,6 +189,8 @@ function messageReceipt(message: ChatroomMessage): string {
 }
 
 function Icon({ name, size = 18 }: { name: string; size?: number }) {
+  if (name === "image") return h(ImageIcon, { size, "aria-hidden": true });
+  if (name === "plus") return h(SquarePen, { size, "aria-hidden": true });
   const nodes = readLucideNodes(ICON_ALIASES[name] ?? name).map(
     ([tag, attributes], index) => h(tag, { ...attributes, key: index }),
   );
@@ -230,6 +227,7 @@ function Avatar({ name, large = false }: { name: string; large?: boolean }) {
   return h(
     "span",
     {
+      "data-tone": (name.charCodeAt(0) || 0) % 4,
       className: "chatroom-avatar" + (large ? " chatroom-avatar--large" : ""),
       "aria-hidden": true,
     },
@@ -431,7 +429,7 @@ function MessageBubble({
       h(
         "span",
         { className: "chatroom-message-time" },
-        formatMessageTime(message.createdAt),
+        formatTime(message.createdAt),
         message.editedAt && !message.deletedAt ? " · Edited" : "",
       ),
       onEdit && onDelete && !message.deletedAt
@@ -441,6 +439,7 @@ function MessageBubble({
             h(
               "button",
               { type: "button", onClick: onEdit, "aria-label": "Edit message" },
+              h(Pencil, { size: 14, "aria-hidden": true }),
               "Edit",
             ),
             h(
@@ -450,6 +449,7 @@ function MessageBubble({
                 onClick: onDelete,
                 "aria-label": "Delete message",
               },
+              h(Trash2, { size: 14, "aria-hidden": true }),
               "Delete",
             ),
           )
@@ -539,11 +539,42 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
   const [openContactId, setOpenContactId] = useState<string | null>(null);
+  const [finding, setFinding] = useState(false);
+  const findButton = useRef<HTMLButtonElement>(null);
+  const detailPanel = useRef<HTMLElement>(null);
   const [showDetails, setShowDetails] = useState(false);
+  useEffect(() => {
+    if (!showDetails) return;
+    const trigger = document.activeElement;
+    const panel = detailPanel.current;
+    panel?.querySelector("button")?.focus();
+    return () => {
+      if (
+        trigger instanceof HTMLElement &&
+        trigger.isConnected &&
+        document.activeElement === document.body
+      )
+        trigger.focus();
+    };
+  }, [showDetails]);
   const [groupDialogOpen, setGroupDialogOpen] = useState(false);
   const [groupTitle, setGroupTitle] = useState("");
   const [groupParticipantIds, setGroupParticipantIds] = useState<string[]>([]);
   const [groupError, setGroupError] = useState("");
+  const [groupQuery, setGroupQuery] = useState("");
+  const groupPanel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!groupDialogOpen) {
+      setGroupQuery("");
+      return;
+    }
+    const trigger = document.activeElement;
+    groupPanel.current?.querySelector("input")?.focus();
+    return () => {
+      if (trigger instanceof HTMLElement && trigger.isConnected)
+        trigger.focus();
+    };
+  }, [groupDialogOpen]);
   const [creatingGroup, setCreatingGroup] = useState(false);
   const [managementAction, setManagementAction] =
     useState<ManagementAction | null>(null);
@@ -610,6 +641,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const changeThread = useCallback(
     (id: string | null) => {
       if (selectedConversationRef.current !== id) {
+        setFinding(false);
         const previous = selectedConversationRef.current;
         const pending = pendingMessageRef.current;
         if (auth && previous && pending?.media && !sendInFlight.current)
@@ -1318,7 +1350,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     setMessageReload((current) => current + 1);
   }
 
-  function openManagement(action: ManagementAction) {
+  const openManagement = useCallback((action: ManagementAction) => {
     if (
       managementInFlight.current ||
       selectedConversationRef.current !== action.conversationId
@@ -1326,7 +1358,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       return;
     setManagementError("");
     setManagementAction(action);
-  }
+  }, []);
 
   async function executeManagement(
     action: ManagementAction,
@@ -1442,34 +1474,43 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     setDraftMentions(mentions);
   }
 
-  function openMention(conversationId: string, mention: UnreadMention) {
-    setSection("chats");
-    changeThread(conversationId);
-    setMobilePanel("conversation");
-    setShowDetails(false);
-    setMentionError("");
-    setHighlightedMention(null);
-    setMentionTarget({ conversationId, mention, minReload: messageReload + 1 });
-    shouldScrollToBottomRef.current = false;
-    oldestLoadedSequence.current = Math.min(
-      oldestLoadedSequence.current ?? mention.sequence,
-      mention.sequence,
-    );
-    setMessageReload((current) => current + 1);
-  }
-
-  function selectConversation(conversationId: string) {
-    const unread = mentionInbox.rows[conversationId];
-    if (filter === "mentions" && unread?.length) {
-      openMention(conversationId, unread[unread.length - 1]);
-      return;
-    }
-    setSection("chats");
-    changeThread(conversationId);
-    setMobilePanel("conversation");
-    setShowDetails(false);
-    shouldScrollToBottomRef.current = true;
-  }
+  const openMention = useCallback(
+    (conversationId: string, mention: UnreadMention) => {
+      setSection("chats");
+      changeThread(conversationId);
+      setMobilePanel("conversation");
+      setShowDetails(false);
+      setMentionError("");
+      setHighlightedMention(null);
+      setMentionTarget({
+        conversationId,
+        mention,
+        minReload: messageReload + 1,
+      });
+      shouldScrollToBottomRef.current = false;
+      oldestLoadedSequence.current = Math.min(
+        oldestLoadedSequence.current ?? mention.sequence,
+        mention.sequence,
+      );
+      setMessageReload((current) => current + 1);
+    },
+    [changeThread, messageReload],
+  );
+  const selectConversation = useCallback(
+    (conversationId: string) => {
+      const unread = mentionInbox.rows[conversationId];
+      if (filter === "mentions" && unread?.length) {
+        openMention(conversationId, unread[unread.length - 1]);
+        return;
+      }
+      setSection("chats");
+      changeThread(conversationId);
+      setMobilePanel("conversation");
+      setShowDetails(false);
+      shouldScrollToBottomRef.current = true;
+    },
+    [changeThread, filter, mentionInbox.rows, openMention],
+  );
 
   function toggleGroupParticipant(participantId: string, checked: boolean) {
     setGroupParticipantIds((current) => {
@@ -1488,6 +1529,33 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     : "Chatroom";
   const isMessagingSection = section === "chats" || section === "contacts";
 
+  function sectionNavigation(mobile: boolean) {
+    return h(
+      "nav",
+      {
+        className: mobile ? "chatroom-mobile-nav" : "chatroom-nav",
+        "aria-label": "Chatroom sections",
+      },
+      NAV_ITEMS.map((item) =>
+        h(
+          "button",
+          {
+            key: item.id,
+            type: "button",
+            className:
+              "chatroom-nav-item" +
+              (mobile ? " chatroom-nav-item--mobile" : "") +
+              (section === item.id ? " is-active" : ""),
+            "aria-label": item.label,
+            "aria-current": section === item.id ? "page" : undefined,
+            onClick: () => navigateSection(item.id),
+          },
+          h(Icon, { name: item.icon }),
+          h("span", { className: "chatroom-nav-label" }, item.label),
+        ),
+      ),
+    );
+  }
   const listHeader =
     section === "contacts"
       ? "Contacts"
@@ -1495,6 +1563,40 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         ? "Stories"
         : "Messages";
 
+  const groupChoices = useMemo(
+    () =>
+      groupDialogOpen
+        ? contacts.filter(
+            (c) =>
+              c.id !== userId &&
+              [c.name, c.departmentName, c.position]
+                .join(" ")
+                .toLocaleLowerCase()
+                .includes(groupQuery.trim().toLocaleLowerCase()),
+          )
+        : [],
+    [contacts, userId, groupDialogOpen, groupQuery],
+  );
+  const conversationRows = useMemo(
+    () =>
+      filteredConversations.map((conversation) =>
+        h(ConversationRow, {
+          key: conversation.id,
+          conversation,
+          currentUserId: userId,
+          active: conversation.id === selectedConversationId,
+          mentionCount: mentionInbox.rows[conversation.id]?.length ?? 0,
+          onSelect: () => selectConversation(conversation.id),
+        }),
+      ),
+    [
+      filteredConversations,
+      userId,
+      selectedConversationId,
+      mentionInbox.rows,
+      selectConversation,
+    ],
+  );
   const listContent: ReactNode =
     section === "chats"
       ? conversationStatus === "loading" && conversations.length === 0
@@ -1519,16 +1621,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               ),
             })
           : filteredConversations.length > 0
-            ? filteredConversations.map((conversation) =>
-                h(ConversationRow, {
-                  key: conversation.id,
-                  conversation,
-                  currentUserId: userId,
-                  active: conversation.id === selectedConversationId,
-                  mentionCount: mentionInbox.rows[conversation.id]?.length ?? 0,
-                  onSelect: () => selectConversation(conversation.id),
-                }),
-              )
+            ? conversationRows
             : h(EmptyState, {
                 icon: "messages-square",
                 title:
@@ -1539,15 +1632,29 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   query || filter !== "all"
                     ? "Try another search or conversation filter."
                     : "Start a private chat from Contacts or create a group conversation.",
-                action: h(
-                  "button",
-                  {
-                    type: "button",
-                    className: "chatroom-secondary-button",
-                    onClick: () => navigateSection("contacts"),
-                  },
-                  "Find people",
-                ),
+                action:
+                  query || filter !== "all"
+                    ? h(
+                        "button",
+                        {
+                          type: "button",
+                          className: "chatroom-secondary-button",
+                          onClick: () => {
+                            setQuery("");
+                            setFilter("all");
+                          },
+                        },
+                        "Clear filters",
+                      )
+                    : h(
+                        "button",
+                        {
+                          type: "button",
+                          className: "chatroom-secondary-button",
+                          onClick: () => navigateSection("contacts"),
+                        },
+                        "Find people",
+                      ),
               })
       : section === "contacts"
         ? directoryStatus === "loading" && contacts.length === 0
@@ -1595,6 +1702,70 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               "Chatroom supports persistent private and group messaging, including voice messages.",
           });
 
+  const timelineRows = useMemo(() => {
+    if (!selectedConversation) return null;
+    let previous = "";
+    return messages.map((message) => {
+      const day = formatTime(message.createdAt, calendar);
+      const divider = day !== previous;
+      previous = day;
+      return h(
+        Fragment,
+        { key: message.id },
+        divider ? h("div", { className: "chatroom-date-divider" }, day) : null,
+        h(MessageBubble, {
+          key: message.id,
+          message,
+          outgoing: message.senderId === userId,
+          group: selectedConversation.kind === "group",
+          mentionTarget: highlightedMention === message.id,
+          media:
+            message.media && !message.deletedAt && auth
+              ? h(MediaContent, {
+                  key: message.media.objectPath,
+                  media: message.media,
+                  auth,
+                  workspaceId,
+                  conversationId: selectedConversation.id,
+                  senderId: message.senderId,
+                })
+              : undefined,
+          onEdit:
+            selectedConversation.managementVersion &&
+            message.senderId === userId &&
+            message.revision !== null &&
+            !message.deletedAt
+              ? () =>
+                  openManagement({
+                    kind: "edit-message",
+                    conversationId: selectedConversation.id,
+                    message,
+                  })
+              : undefined,
+          onDelete:
+            selectedConversation.managementVersion &&
+            message.senderId === userId &&
+            message.revision !== null &&
+            !message.deletedAt
+              ? () =>
+                  openManagement({
+                    kind: "delete-message",
+                    conversationId: selectedConversation.id,
+                    message,
+                  })
+              : undefined,
+        }),
+      );
+    });
+  }, [
+    selectedConversation,
+    messages,
+    userId,
+    highlightedMention,
+    auth,
+    workspaceId,
+    openManagement,
+  ]);
   const threadContent = !isMessagingSection
     ? h(EmptyState, {
         icon: "circle-dot",
@@ -1659,6 +1830,19 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               h(
                 "div",
                 { className: "chatroom-thread-actions" },
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    className: "chatroom-icon-button",
+                    ref: findButton,
+                    title: "Search loaded messages",
+                    "aria-label": "Search loaded messages",
+                    "aria-expanded": finding,
+                    onClick: () => setFinding((value) => !value),
+                  },
+                  h(Search, { size: 18, "aria-hidden": true }),
+                ),
                 h(IconButton, {
                   label: "Conversation details",
                   icon: "info",
@@ -1672,6 +1856,16 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                 }),
               ),
             ),
+            finding
+              ? h(ThreadSearch, {
+                  key: "find-" + selectedConversation.id,
+                  messages,
+                  close: () => {
+                    setFinding(false);
+                    findButton.current?.focus();
+                  },
+                })
+              : null,
             selectedMentions.length > 0
               ? h(
                   "button",
@@ -1755,50 +1949,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                       "Messages you send here will be saved to this conversation.",
                   })
                 : null,
-              messages.map((message) =>
-                h(MessageBubble, {
-                  key: message.id,
-                  message,
-                  outgoing: message.senderId === userId,
-                  group: selectedConversation.kind === "group",
-                  mentionTarget: highlightedMention === message.id,
-                  media:
-                    message.media && !message.deletedAt && auth
-                      ? h(MediaContent, {
-                          key: message.media.objectPath,
-                          media: message.media,
-                          auth,
-                          workspaceId,
-                          conversationId: selectedConversation.id,
-                          senderId: message.senderId,
-                        })
-                      : undefined,
-                  onEdit:
-                    selectedConversation.managementVersion &&
-                    message.senderId === userId &&
-                    message.revision !== null &&
-                    !message.deletedAt
-                      ? () =>
-                          openManagement({
-                            kind: "edit-message",
-                            conversationId: selectedConversation.id,
-                            message,
-                          })
-                      : undefined,
-                  onDelete:
-                    selectedConversation.managementVersion &&
-                    message.senderId === userId &&
-                    message.revision !== null &&
-                    !message.deletedAt
-                      ? () =>
-                          openManagement({
-                            kind: "delete-message",
-                            conversationId: selectedConversation.id,
-                            message,
-                          })
-                      : undefined,
-                }),
-              ),
+              timelineRows,
             ),
             selectedConversation.mediaSupported && auth
               ? h(MediaComposer, {
@@ -1877,42 +2028,6 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       "data-conversation-state": conversationStatus,
     },
     h(
-      "aside",
-      { className: "chatroom-rail", "aria-label": "Chatroom navigation" },
-      h(
-        "div",
-        { className: "chatroom-brand" },
-        h(Icon, { name: "message-circle", size: 22 }),
-      ),
-      h(
-        "nav",
-        { className: "chatroom-nav" },
-        NAV_ITEMS.map((item) =>
-          h(
-            "button",
-            {
-              key: item.id,
-              type: "button",
-              className:
-                "chatroom-nav-item" + (section === item.id ? " is-active" : ""),
-              onClick: () => {
-                navigateSection(item.id);
-              },
-              "aria-label": item.label,
-              "aria-current": section === item.id ? "page" : undefined,
-              title: item.label,
-            },
-            h(Icon, { name: item.icon, size: 19 }),
-          ),
-        ),
-      ),
-      h(
-        "div",
-        { className: "chatroom-rail-footer" },
-        h("span", { className: "chatroom-rail-avatar" }, "CRM"),
-      ),
-    ),
-    h(
       "section",
       { className: "chatroom-conversation-list" },
       h(
@@ -1921,7 +2036,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         h(
           "div",
           null,
-          h("p", { className: "chatroom-eyebrow" }, "APSYNTRA CRM"),
+          h("p", { className: "chatroom-eyebrow" }, "Chatroom"),
           h("h1", null, listHeader),
         ),
         h(
@@ -1957,6 +2072,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               : null,
         ),
       ),
+      sectionNavigation(false),
       isMessagingSection
         ? h(
             "label",
@@ -1965,6 +2081,10 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
             h("input", {
               type: "search",
               value: query,
+              "data-aps-search-native": "true",
+              onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
+                if (event.key === "Escape") setQuery("");
+              },
               onChange: (event: ChangeEvent<HTMLInputElement>) =>
                 setQuery(event.target.value),
               placeholder:
@@ -1984,6 +2104,29 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
             {
               className: "chatroom-filters",
               role: "tablist",
+              onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
+                const tabs = Array.from(
+                  event.currentTarget.querySelectorAll<HTMLButtonElement>(
+                    '[role="tab"]',
+                  ),
+                );
+                const active = tabs.indexOf(
+                  document.activeElement as HTMLButtonElement,
+                );
+                const next = (
+                  {
+                    Home: 0,
+                    End: tabs.length - 1,
+                    ArrowRight: (active + 1) % tabs.length,
+                    ArrowLeft: (active + tabs.length - 1) % tabs.length,
+                  } as Record<string, number>
+                )[event.key];
+                if (typeof next === "number") {
+                  event.preventDefault();
+                  tabs[next].focus();
+                  tabs[next].click();
+                }
+              },
               "aria-label": "Conversation filters",
             },
             FILTER_ITEMS.filter(
@@ -1995,6 +2138,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   key: item.id,
                   type: "button",
                   role: "tab",
+                  tabIndex: filter === item.id ? 0 : -1,
                   "aria-selected": filter === item.id,
                   className:
                     "chatroom-filter" +
@@ -2055,7 +2199,17 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     showDetails && selectedConversation
       ? h(
           "aside",
-          { className: "chatroom-details" },
+          {
+            className: "chatroom-details",
+            ref: detailPanel,
+            "aria-label": "Conversation details",
+            onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+              if (event.key === "Escape") {
+                event.stopPropagation();
+                setShowDetails(false);
+              }
+            },
+          },
           h(
             "header",
             { className: "chatroom-details-header" },
@@ -2156,27 +2310,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           ),
         )
       : null,
-    h(
-      "nav",
-      { className: "chatroom-mobile-nav", "aria-label": "Chatroom sections" },
-      NAV_ITEMS.map((item) =>
-        h(
-          "button",
-          {
-            key: item.id,
-            type: "button",
-            className:
-              "chatroom-nav-item chatroom-nav-item--mobile" +
-              (section === item.id ? " is-active" : ""),
-            "aria-label": item.label,
-            "aria-current": section === item.id ? "page" : undefined,
-            onClick: () => navigateSection(item.id),
-          },
-          h(Icon, { name: item.icon }),
-          h("span", { className: "chatroom-nav-label" }, item.label),
-        ),
-      ),
-    ),
+    sectionNavigation(true),
     managementAction && selectedConversation
       ? h(ManagementDialog, {
           action: managementAction,
@@ -2214,7 +2348,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               target: EventTarget | null;
               currentTarget: EventTarget | null;
             }) => {
-              if (event.target === event.currentTarget) {
+              if (!creatingGroup && event.target === event.currentTarget) {
                 setGroupDialogOpen(false);
               }
             },
@@ -2223,6 +2357,34 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
             "section",
             {
               className: "chatroom-group-dialog",
+              ref: groupPanel,
+              tabIndex: -1,
+              onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+                if (event.key === "Escape") {
+                  event.stopPropagation();
+                  if (!creatingGroup) setGroupDialogOpen(false);
+                  return;
+                }
+                if (event.key !== "Tab") return;
+                const items = event.currentTarget.querySelectorAll<HTMLElement>(
+                  "button:enabled,input:enabled",
+                );
+                const first = items[0],
+                  last = items[items.length - 1];
+                if (!first) {
+                  event.preventDefault();
+                  event.currentTarget.focus();
+                  return;
+                }
+                if (
+                  event.shiftKey
+                    ? event.target === first
+                    : event.target === last
+                ) {
+                  event.preventDefault();
+                  (event.shiftKey ? last : first).focus();
+                }
+              },
               role: "dialog",
               "aria-modal": true,
               "aria-labelledby": "chatroom-group-title",
@@ -2233,6 +2395,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               h("h2", { id: "chatroom-group-title" }, "New group conversation"),
               h(IconButton, {
                 label: "Close group dialog",
+                disabled: creatingGroup,
                 icon: "x",
                 onClick: () => setGroupDialogOpen(false),
               }),
@@ -2264,50 +2427,71 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                 h("strong", null, "Add participants"),
                 h("span", null, `${groupParticipantIds.length} selected`),
               ),
+              h("input", {
+                className: "chatroom-group-name-input",
+                type: "search",
+                "aria-label": "Filter participants",
+                placeholder: "Find by name, department or role",
+                value: groupQuery,
+                onChange: (event: ChangeEvent<HTMLInputElement>) =>
+                  setGroupQuery(event.target.value),
+                onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
+                  if (event.key === "Enter") event.preventDefault();
+                  if (event.key === "Escape" && groupQuery) {
+                    event.stopPropagation();
+                    event.preventDefault();
+                    setGroupQuery("");
+                  }
+                },
+              }),
               h(
                 "div",
                 { className: "chatroom-group-contact-list" },
-                contacts.length === 0
-                  ? h(
-                      "p",
-                      { className: "chatroom-list-state" },
-                      "Loading active CRM accounts…",
-                    )
-                  : contacts
-                      .filter((contact) => contact.id !== userId)
-                      .map((contact) =>
-                        h(
-                          "label",
-                          {
-                            className: "chatroom-group-contact-option",
-                            key: contact.id,
-                          },
-                          h("input", {
-                            type: "checkbox",
-                            checked: groupParticipantIds.includes(contact.id),
-                            onChange: (event: ChangeEvent<HTMLInputElement>) =>
-                              toggleGroupParticipant(
-                                contact.id,
-                                event.target.checked,
-                              ),
-                          }),
-                          h(Avatar, { name: contact.name }),
+                directoryError
+                  ? h("p", { role: "alert" }, directoryError)
+                  : contacts.length === 0 && directoryStatus === "loading"
+                    ? h(
+                        "p",
+                        { className: "chatroom-list-state" },
+                        "Loading active CRM accounts…",
+                      )
+                    : !groupChoices.length
+                      ? h("p", { role: "status" }, "No matching participants")
+                      : groupChoices.map((contact) =>
                           h(
-                            "span",
-                            null,
-                            h("strong", null, contact.name),
+                            "label",
+                            {
+                              className: "chatroom-group-contact-option",
+                              key: contact.id,
+                            },
+                            h("input", {
+                              type: "checkbox",
+                              checked: groupParticipantIds.includes(contact.id),
+                              onChange: (
+                                event: ChangeEvent<HTMLInputElement>,
+                              ) =>
+                                toggleGroupParticipant(
+                                  contact.id,
+                                  event.target.checked,
+                                ),
+                            }),
+                            h(Avatar, { name: contact.name }),
                             h(
-                              "small",
+                              "span",
                               null,
-                              contact.hasPersonnel
-                                ? [contact.position, contact.departmentName]
-                                    .filter(Boolean)
-                                    .join(" · ") || "DDA linked"
-                                : "Active CRM account",
+                              h("strong", null, contact.name),
+                              h(
+                                "small",
+                                null,
+                                contact.hasPersonnel
+                                  ? [contact.position, contact.departmentName]
+                                      .filter(Boolean)
+                                      .join(" · ") || "DDA linked"
+                                  : "Active CRM account",
+                              ),
                             ),
                           ),
                         ),
-                      ),
               ),
               groupError
                 ? h(

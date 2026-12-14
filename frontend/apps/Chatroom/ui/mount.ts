@@ -1,4 +1,5 @@
 import "./styles.css";
+import "./dialogs.css";
 import { mountCrmReactHost } from "../../../react/host/mount-crm-react-host.ts";
 import { createCrmRuntime } from "../../../react/platform/crm-runtime.ts";
 import type {
