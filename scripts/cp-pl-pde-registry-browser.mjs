@@ -232,7 +232,7 @@ try{
  for(const width of [390,768,1440]){
   await page.setViewportSize({width,height:844});
   const bounds=await drawer.boundingBox();
-  assert.ok(bounds&&Math.abs(bounds.width-(width>920?Math.min(1060,width-76):width))<=1,"responsive drawer width at "+width);
+  assert.ok(bounds&&Math.abs(bounds.width-(width>920?Math.min(1152,width-48):width))<=1,"responsive drawer width at "+width);
   assert.equal(await drawer.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true,"drawer overflow at "+width);
  }
  await drawer.getByRole("button",{name:"Close lead drawer"}).click();
