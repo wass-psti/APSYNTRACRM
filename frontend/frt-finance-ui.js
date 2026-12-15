@@ -472,7 +472,7 @@ export function renderFRTFinanceReadOnly({
   html+='<div class="frt-ref-company-switch" role="group" aria-label="Select authorized FRT company">'+
    result.companies.map(c=>'<button type="button" class="frt-ref-company-choice '+
     (c.code===result.companyCode?'is-active':'')+'" data-action="frt-finance-company" data-code="'+
-    escape(c.code)+'" title="'+escape((c.short_name||c.code)+' — '+c.name)+'" aria-label="Select '+escape(c.code)+' company, '+escape(c.short_name||c.name)+'" aria-pressed="'+String(c.code===result.companyCode)+'" '+(busy?'disabled':'')+'>'+escape(c.code)+
+    escape(c.code)+'" title="'+escape(c.name)+'" aria-label="Select '+escape(c.code)+' company, '+escape(c.short_name||c.name)+'" aria-pressed="'+String(c.code===result.companyCode)+'" '+(busy?'disabled':'')+'>'+escape(c.code)+
     (c.code===result.companyCode?frtReferenceIcon('check'):'')+'</button>').join('')+'</div>';
  }
  if(result?.status==='PASS'&&result.companyCode){
