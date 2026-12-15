@@ -83,7 +83,7 @@ jobs:
       - name: CP-FRT-FLOW-03C PostgreSQL 17 accounting and profile acceptance
         run: bash scripts/cp-frt-flow03c-disposable-acceptance.sh
       - name: Install Chromium for PDF browser acceptance
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - name: Accounting editor, PDF, download, print and reprint browser acceptance
         run: |
           npm run dev -- --host 127.0.0.1 > /tmp/frt-flow03c-vite.log 2>&1 &
