@@ -248,6 +248,8 @@ function validateSource() {
       ...postBaselineAppliedOnlyVersions,
       // Explicitly excluded from the frozen 2026-12-05 production-ledger replay.
       // The source-manifest digest is still verified below before exclusion.
+      '20261215104946', // CP-FRT-OI PO linkage, applied after frozen baseline; independently rehearsed
+      '20261215105000', // CP-FRT-OI VAT classification, applied after frozen baseline; independently rehearsed
       '20261215120000', // CP-TT-OT department approval authority (PR #1550)
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
