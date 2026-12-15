@@ -55,5 +55,7 @@ statements.push(
  migration('20261215090000_cp_tt_unified_ojt_persistent_credit'),
  read('sql/tests/ojt-persistent-policy-credit.sql'),
  migration('20261215100000_cp_tt_unified_ojt_admin_parity'),
- read('sql/tests/ojt-admin-policy-parity.sql'));
+ read('sql/tests/ojt-admin-policy-parity.sql'),
+ migration('20261215110000_cp_tt_unified_ojt_hr_parity'),
+ read('sql/tests/ojt-hr-policy-parity.sql'));
 process.stdout.write(statements.join('\n'));
