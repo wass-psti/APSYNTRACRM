@@ -48,13 +48,29 @@ const attendanceRevisionConflictError=(message='Attendance records changed. Refr
 };
 const isRecord=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const safeTime=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
-/** Background reads cannot replace newer or more complete view snapshots. */
+/** Stable visible-data fingerprint; server evaluation timestamps alone are not UI changes. */
+export function timeTrackerBackgroundSnapshotSignature(snapshot){
+ if(snapshot?.status!=='VERIFIED_READ')return '';
+ const autoClockout=snapshot.autoClockout?{...snapshot.autoClockout}:null;
+ if(autoClockout)delete autoClockout.lastEvaluatedAt;
+ return JSON.stringify({...snapshot,autoClockout},(_key,value)=>
+  value instanceof Map?[...value.entries()]:
+  value instanceof Set?[...value]:value);
+}
+/** Background reads cannot replace newer, differently scoped or more complete snapshots. */
 export function canApplyTimeTrackerBackgroundSnapshot({
  snapshotAtRead,currentSnapshot,viewAtRead,currentView,runAtRead,currentRun,fresh
 }){
- return snapshotAtRead===currentSnapshot&&viewAtRead===currentView&&
-  runAtRead===currentRun&&fresh?.status==='VERIFIED_READ'&&
-  (fresh.clockOnly!==true||currentView==='clock');
+ if(snapshotAtRead!==currentSnapshot||viewAtRead!==currentView||runAtRead!==currentRun||
+    fresh?.status!=='VERIFIED_READ'||(fresh.clockOnly===true&&currentView!=='clock'))return false;
+ const next=fresh.access,previous=currentSnapshot?.access;
+ if(!next?.userId||!next?.workspaceId||!next?.boardId)return false;
+ if(previous&&(next.userId!==previous.userId||next.workspaceId!==previous.workspaceId||
+    next.boardId!==previous.boardId))return false;
+ const nextRevision=Number(fresh.revision),previousRevision=Number(currentSnapshot?.revision||0);
+ if(!Number.isSafeInteger(nextRevision)||!Number.isSafeInteger(previousRevision)||
+    nextRevision<previousRevision)return false;
+ return true;
 }
 export function attendanceClassification(record){
  if(record?.clockOut?.status==='administratively_closed'||record?.reconciliation?.type==='legacy_duplicate_session')

@@ -255,7 +255,7 @@ import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './f
 import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
 import {renderFRTCompanyProfileEditor,hydrateFRTCompanyProfileForm} from './frt-company-profile.js';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
-import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-db-cpu-19a-20261209';
+import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-db-cpu-19a-20261209';
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-request-optional-payee-20261209';
@@ -4559,7 +4559,7 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
    state.boards=nextBoards;
   }
   const changed=JSON.stringify(state.board)!==JSON.stringify(detail);
-  const presentationBefore=JSON.stringify([state.edit,state.boardManage,state.boardUi,state.ttBoardAttendance,state.frtFinance]);
+  const presentationBefore=JSON.stringify([state.edit,state.boardManage,state.boardUi,state.ttBoardAttendance,state.frtFinance,timeTrackerBackgroundSnapshotSignature(state.ttAttendance)]);
   state.board=detail;state.edit=edit;state.boardManage=manage;state.boardUi=boardUi;
    if(nativeModuleId==='tradelink')state.tradeLinkModuleRole=resolvedNative?.role||'';
   if(tab==='issues')state.issues=await db.issues(boardId,workspaceId);
@@ -4646,7 +4646,7 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   }
   if(!isCurrent()||platformSyncEditInProgress())return false;
   if(tab==='sourcing')mountSourcingOperationalReads(true,!changed);
-  const presentationChanged=presentationBefore!==JSON.stringify([state.edit,state.boardManage,state.boardUi,state.ttBoardAttendance,state.frtFinance]);
+  const presentationChanged=presentationBefore!==JSON.stringify([state.edit,state.boardManage,state.boardUi,state.ttBoardAttendance,state.frtFinance,timeTrackerBackgroundSnapshotSignature(state.ttAttendance)]);
   if(changed||changedBoards||reason!=='broadcast'||tab!=='items'){
    if(['items','sourcing'].includes(tab)){
     if(changed||changedBoards||presentationChanged)deferVisibleBoardContent();
@@ -4658,6 +4658,9 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
      boardId,workspaceId,userId,route:location.hash.split('?')[0].split('/').slice(2).join('/')||'dashboard',
      base:FUELTRANS_APPLICATION_ROUTE,
      refresh:true,onMutation:()=>boardCacheChannel.publish(boardId,null),onNavigation:receiveFuelTransNavigation});
+   }else if(tab==='attendance'&&moduleByBoardName(detail.board.name)?.key==='timetracker'){
+    // An unchanged TimeTracker broadcast is a no-op; changed data updates the mounted view.
+    if(changed||changedBoards||presentationChanged||reason!=='broadcast')renderBackground();
    }else renderBackground();
   }
   return true;
