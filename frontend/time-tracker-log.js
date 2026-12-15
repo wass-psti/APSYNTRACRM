@@ -42,7 +42,10 @@ export function timeTrackerLogRowsForSnapshot(snapshot){
    workNote:typeof r.workNote==='string'?r.workNote.slice(0,500):'',
    creditedMs:r.clockOut?(r.shiftPolicy?.creditedTotalMs??creditedAttendanceMs(r.clockIn,r.clockOut)):null,
    ...(r.clockOut&&Number.isSafeInteger(r.shiftPolicy?.creditedTotalMs)?{workDurationMs:r.shiftPolicy.creditedTotalMs}:{}),
-   revision:Number.isSafeInteger(Number(r.revision))?Number(r.revision):null,
+   revision:Number.isSafeInteger(r.revision)&&r.revision>=1?r.revision:null,
+   ...(r.manualEntry?{manualEntry:r.manualEntry}:{}),
+   ...(Array.isArray(r.noteHistory)?{noteHistory:r.noteHistory}:{}),
+   noteCorrectionAvailable:r.noteCorrectionAvailable===true,
    isOjt:true
   }));
  return [...standard,...ojtRows];
@@ -301,7 +304,8 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
   // CP-TT-LOG-02: two independent columns so cards stack without gaps; the
   // offsite work note sits directly under the shift summary.
   const note=(row.location==='Offsite (Home)'||row.noteHistory?.length)&&row.workNote?
-   '<section class="tt-record-card tt-record-note-card"><h4>Offsite work note</h4><p class="tt-record-note-text">'+esc(row.workNote)+'</p></section>':'';
+   '<section class="tt-record-card tt-record-note-card"><h4>Offsite work note</h4><p class="tt-record-note-text">'+esc(row.workNote)+'</p>'+
+   (row.isOjt&&row.location==='Offsite (Home)'&&row.noteCorrectionAvailable&&adminCanCreate&&!row.isReadOnly?'<button type="button" data-action="tt-ojt-note-correct" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'>Correct offsite note</button>':'')+'</section>':'';
   const hoursCard=row.isOjt?'':logHoursCard(row,otDays);
   const otCard=row.isOjt?'':logOvertimeCard(otDayFor(row,otDays));
   return '<div class="tt-record-grid tt-record-columns">'+
