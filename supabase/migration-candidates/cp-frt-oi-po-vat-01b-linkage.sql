@@ -62,6 +62,33 @@ BEGIN
 END $fn$;
 REVOKE ALL ON FUNCTION private.frt_po_expense_link(uuid,jsonb,text,uuid,text) FROM PUBLIC,anon,authenticated;
 
+-- Search through the existing invoker registry; no additional record visibility.
+CREATE FUNCTION public.frt_po_expense_options(p_workspace_id uuid,p_search text DEFAULT '',p_limit integer DEFAULT 30)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $fn$
+DECLARE result jsonb;
+BEGIN
+ IF auth.uid() IS NULL OR p_workspace_id IS DISTINCT FROM public.current_workspace_id(auth.uid())
+ OR NOT private.frt_has_membership(p_workspace_id) THEN
+  RAISE EXCEPTION 'FRT workspace unavailable' USING ERRCODE='42501';
+ END IF;
+ IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 50 OR length(coalesce(p_search,''))>180 THEN
+  RAISE EXCEPTION 'Invalid PO search' USING ERRCODE='22023';
+ END IF;
+ SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.po_number,q.record_kind,q.id),'[]'::jsonb)
+ INTO result FROM (
+  SELECT r.id,r.record_kind,r.po_number,r.company,r.currency,r.date_received,
+   coalesce(r.client_name,r.historical_client_name) AS client_name
+  FROM public.order_intake_operational_registry r
+  WHERE r.workspace_id=p_workspace_id AND r.archived IS NOT TRUE
+   AND length(btrim(r.po_number)) BETWEEN 1 AND 180
+   AND strpos(lower(r.po_number),lower(btrim(coalesce(p_search,''))))>0
+  ORDER BY r.po_number,r.record_kind,r.id LIMIT p_limit
+ ) q;
+ RETURN jsonb_build_object('workspaceId',p_workspace_id,'items',result);
+END $fn$;
+REVOKE ALL ON FUNCTION public.frt_po_expense_options(uuid,text,integer) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.frt_po_expense_options(uuid,text,integer) TO authenticated;
+
 -- Order Intake readers receive only the total, count and currency of requests
 -- linked to an already-readable order; never expose individual FRT records.
 -- Use a fresh sum of committed request totals, not incremental counters.
