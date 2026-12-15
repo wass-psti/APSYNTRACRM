@@ -69,6 +69,18 @@ export async function mountFRTPoExpensePicker(view,{api,workspaceId,isCurrent=()
   }
   select.value=kind.value&&id.value?kind.value+':'+id.value:'';
  };
+ async function showSummary(){
+  if(!id.value||!kind.value)return;
+  const ticket=++generation,orderId=id.value,recordKind=kind.value;
+  try{
+   const result=validatePoExpenseSummary(await api.rpc('order_intake_linked_expenses',{
+    p_workspace_id:workspaceId,p_order_id:orderId,p_record_kind:recordKind}),{workspaceId,orderId,recordKind});
+   if(ticket!==generation||!current())return;
+   status.textContent='Linked requested expenses: PHP '+result.total+' · '+result.requestCount+' saved request(s).';
+  }catch{
+   if(ticket===generation&&current())status.textContent='PO linked. Expense total unavailable; retry selection to refresh.';
+  }
+ }
  async function lookup(search,initial=false){
   const ticket=++generation;
   try{
@@ -80,6 +92,7 @@ export async function mountFRTPoExpensePicker(view,{api,workspaceId,isCurrent=()
    status.textContent=id.value?'Linked to the selected Order Intake record.':
     rows.length?'Select a matching PO, or retain the entered reference.':
     'No available matching order. Manual entry is supported.';
+   if(id.value)void showSummary();
    return true;
   }catch{
    if(ticket!==generation||!current())return false;
@@ -103,6 +116,7 @@ export async function mountFRTPoExpensePicker(view,{api,workspaceId,isCurrent=()
   input.value=row.poExpenseNumber;id.value=row.poExpenseOrderId;kind.value=row.poExpenseRecordKind;
   status.textContent='Linked to the selected Order Intake record.';
   input.dispatchEvent(new Event('change',{bubbles:true}));
+  void showSummary();
  });
  return true;
 }
