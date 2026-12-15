@@ -5,7 +5,7 @@ import {currentOrganizationalDepartment} from './organization/department-directo
 import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
-import {syncFuelTrans} from './fueltrans-lazy.js';
+import {syncFuelTrans} from './fueltrans-lazy.js?v=cp-crm-fluid-layout-fueltrans-01';
 import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3-cp-crm-app-sidebar-01j';
 import {inventoryHref,parseInventoryView} from './inventory-route.js';
 import {PROJECT_LEADS_ENABLED} from './apps/ProjectLeads/registration.js';

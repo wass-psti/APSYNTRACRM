@@ -167,7 +167,7 @@ try {
  await page.screenshot({path:join(artifacts,'step-3-ready-desktop.png'),fullPage:true});
  for(const theme of ['light','dark']){
   await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
-  for(const width of [1440,768,390,320]){
+  for(const width of [1440,1024,834,768,390,320]){
    await page.setViewportSize({width,height:900});
    for(const index of [0,1,2]){
     await step(index);
@@ -175,6 +175,19 @@ try {
     const metrics=await pick('.source-create-panel').evaluate(el=>({width:el.getBoundingClientRect().width,scroll:el.scrollWidth,client:el.clientWidth,background:getComputedStyle(el).backgroundColor}));
     assert.ok(metrics.scroll<=metrics.client+1,`${theme} step ${index+1}, ${width}px panel overflow`);
     assert.equal(metrics.background,theme==='dark'?'rgb(27, 38, 56)':'rgb(252, 252, 255)');
+    const labels=await pick('#source-step-progress').evaluate(list=>{
+     return [...list.querySelectorAll('button span:last-child')].map(label=>{
+      const range=document.createRange();
+      range.selectNodeContents(label);
+      const text=range.getBoundingClientRect();
+      const button=label.closest('button').getBoundingClientRect();
+      return {name:label.textContent,lines:range.getClientRects().length,fits:text.left>=button.left-1&&text.right<=button.right+1};
+     });
+    });
+    for(const label of labels){
+     assert.equal(label.lines,1,`${theme} ${width}px: ${label.name} stays on one line`);
+     assert.ok(label.fits,`${theme} ${width}px: ${label.name} fits inside its step`);
+    }
     if(width===390)await page.screenshot({path:join(artifacts,`step-${index+1}-${theme}-mobile.png`),fullPage:true});
    }
   }
@@ -200,7 +213,7 @@ try {
  assert.equal(created.payload.reportingChannel,'Phone Call');
  for(const value of ['Affected Terminals/Lanes: 2','Est. Affected Transactions: 12'])assert.ok(created.payload.issueDetails.includes(value),value);
  assert.deepEqual(pageErrors,[],'no browser errors');
- console.log('PASS: three steps, unrestricted empty/keyboard navigation, complete-form submit gating, critical/evidence constraints, absent legacy controls, in-form value persistence, all four logos, unchanged payload/preflight, and light/dark layouts at 1440/768/390/320px. Fixture only; no live writes.');
+ console.log('PASS: three steps, unrestricted empty/keyboard navigation, complete-form submit gating, critical/evidence constraints, absent legacy controls, in-form value persistence, all four logos, unchanged payload/preflight, and light/dark layouts at 1440/1024/834/768/390/320px. Fixture only; no live writes.');
 } finally {
  await browser.close();
 }

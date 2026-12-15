@@ -29,6 +29,8 @@ on:
       - 'scripts/cp-crm-dropdown-02a-browser.mjs'
       - 'scripts/cp-crm-modal-dropdown-browser.mjs'
       - 'scripts/cp-crm-fluid-layout-browser.mjs'
+      - 'scripts/fueltrans-create-ticket-browser.mjs'
+      - 'frontend/fueltrans/operational-design02.css'
       - 'frontend/select-experience.css'
       - 'frontend/board/collaboration/invite.js'
       - 'frontend/board-invite.css'
@@ -65,6 +67,8 @@ on:
       - 'scripts/cp-crm-dropdown-02a-browser.mjs'
       - 'scripts/cp-crm-modal-dropdown-browser.mjs'
       - 'scripts/cp-crm-fluid-layout-browser.mjs'
+      - 'scripts/fueltrans-create-ticket-browser.mjs'
+      - 'frontend/fueltrans/operational-design02.css'
       - 'frontend/select-experience.css'
       - 'frontend/board/collaboration/invite.js'
       - 'frontend/board-invite.css'
@@ -139,3 +143,5 @@ jobs:
         run: |
           node scripts/cp-crm-modal-dropdown-browser.mjs
           node scripts/cp-crm-fluid-layout-browser.mjs
+      - name: Check FuelTrans ticket controls in Chromium
+        run: node scripts/fueltrans-create-ticket-browser.mjs

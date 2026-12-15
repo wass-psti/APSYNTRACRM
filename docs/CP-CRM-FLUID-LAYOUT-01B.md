@@ -31,7 +31,7 @@ acceptance. “On main” also does not establish the active deployment.
 | Paseo de Lomboy | Disposable native schedule/booking/admin browser contract | Signed compact booking and admin screens |
 | TalkBox | Disposable desktop/tablet/phone meeting entry, issue rows and detail drawer sections | Signed issue editing and assignment layouts |
 | Chatroom | Wider participant pickers (#1559, hosted asset verified); fixture at 1440/834/390 px | Signed picker and conversation/attachment dialogs at compact widths |
-| FuelTrans | Create Ticket browser fixture covered all three steps and both themes | Signed queue, filters, ticket and admin layouts |
+| FuelTrans | Signed Create Ticket reproduced a wrapped Client & Location label at 390 and 320 px. The candidate keeps complete step buttons together; disposable Chromium verifies all three stages at six widths in both themes. | Signed ticket creation layout after deploy; signed queue, filters, ticket and admin layouts |
 | Tool Traceability | Review Request, Request Details and Add Personnel dialogs at six widths in both themes | Signed request and checkout/return action layouts |
 | Toolbox Issues | Actual board renderer fixture: toolbar within viewport and table-local scrolling at phone widths | Signed issue editor/details |
 | Order Intake | React dashboard and registry in both themes, dedicated editor retained as a control | Signed PO editor, actions and lifecycle dialogs |
