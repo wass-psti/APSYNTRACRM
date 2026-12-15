@@ -68,6 +68,7 @@ import {startInitialization,setInitializationPhase,finishInitialization} from '.
 import {resolveApplicationLoadingState,isCurrentApplicationRouteRead} from './application-loading.js';
 import {updateExistingApplicationShell} from './application-shell-dom.js';
 import {preserveNavigation} from './navigation/navigation-state.js';
+import {canRetainRegistryPresentation} from './navigation/stable-registry-presentation.js';
 import {renderAuthMarkup} from './auth/markup.js';
 import {validateAccessRequest} from './request-access.js';
 import {captureAuthReturn,
@@ -778,11 +779,11 @@ const orderIntakeCurrent=scope=>!state.workspaceTransitionPending&&auth.isSigned
  state.view==='order-intake'&&Boolean(parseOrderIntakeRoute(location.hash))&&scope===orderIntakeScope();
 const orderIntakeRead=createOrderIntakeReadState({
  clientFor:scope=>new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]}),
- isCurrent:orderIntakeCurrent,onChange:()=>render()
+ isCurrent:orderIntakeCurrent,onChange:()=>renderBackground()
 });
 const orderIntakeArchived=createOrderIntakeReadState({
  clientFor:scope=>({list:options=>new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]}).list({...options,archived:true})}),
- isCurrent:orderIntakeCurrent,onChange:()=>render()
+ isCurrent:orderIntakeCurrent,onChange:()=>renderBackground()
 });
 const currentOrderIntakeRead=()=>orderIntakeRoute?.section==='archived'?orderIntakeArchived:orderIntakeRead;
 const completeOrderIntakeView=()=>Boolean(orderIntakeRoute);
@@ -2040,7 +2041,9 @@ function shell(body){
  const existing=root.querySelector(':scope > .shell');
  const reusable=existing&&shellIdentity===identity;
  const unchangedBackground=backgroundPresentation&&reusable&&shellRoute===route&&shellLocation===location.hash&&shellBodyMarkup===shellBody;
- if(!unchangedBackground){disposeOrderIntakeRegistryReact();disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();}
+ const sameBackground=backgroundPresentation&&reusable&&shellRoute===route&&shellLocation===location.hash&&auth.isSignedIn&&auth.userId===state.context?.user_id&&!state.workspaceTransitionPending;
+ const stableRegistry=sameBackground&&canRetainRegistryPresentation(existing.querySelector('.main-content'),shellBody,shellBodyMarkup);
+ if(!unchangedBackground&&!stableRegistry){disposeOrderIntakeRegistryReact();disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();}
  const existingLeave=existing?.querySelector('#tt-lrm-host');
  const leaveRole=state.ttAttendance?.access?.moduleRole||'';
  const preserveLeave=!!existingLeave&&reusable&&shellRoute===route&&
@@ -2108,7 +2111,7 @@ function shell(body){
    breadcrumb:crumb,
    avatarMarkup:'<span data-avatar-initials aria-hidden="true">'+e(initials(name()))+'</span><img data-avatar-current alt="" hidden />',
    body:shellBody,
-   preserveContent:unchangedBackground||preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveChatroom||preserveLeave||preserveTeams||preserveInventory||preserveTimeTrackerReact||preserveProjectLeads||preserveFuelTrackReact||preserveTradeLinkReact||preserveFuelTrans
+   preserveContent:unchangedBackground||stableRegistry||preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveChatroom||preserveLeave||preserveTeams||preserveInventory||preserveTimeTrackerReact||preserveProjectLeads||preserveFuelTrackReact||preserveTradeLinkReact||preserveFuelTrans
   });
   if(scrollPositions)restoreBoardGroupScroll(existing.querySelector('.main-content'),scrollPositions);
  }else{
@@ -3224,6 +3227,7 @@ function mountFundTrackerPresentation(){
   state.context?.workspace_id===candidate.workspaceId&&state.boardId===candidate.boardId&&
   state.frtFinance===candidate.result;
  if(!current())return;
+ if(container.hasAttribute('data-frt-react-root')&&mountFundTrackerRegistryReact({container,...candidate,auth,api:db}))return;
  // A delayed bundle must not replace a native form the user has begun editing.
  let interacted=false;
  const events=['pointerdown','focusin','input','change','keydown'];
@@ -3376,7 +3380,7 @@ function mountSourcingOperationalReads(force=false,pricingOnly=false){
   state.context?.user_id===snapshot.userId&&state.context?.workspace_id===snapshot.workspaceId&&
   state.boardId===snapshot.boardId&&state.tab==='sourcing'&&!state.workspaceTransitionPending;
  // Mount before any native hydration starts, and never replace a live hydrated host.
- if(!preparedMaterialRegistryHosts.has(host)){
+ if(!preparedMaterialRegistryHosts.has(host)||host.hasAttribute('data-ms-react-root')){
   preparedMaterialRegistryHosts.add(host);
   if(requestCurrent()&&candidate?.detail===state.board&&candidate.workspaceId===snapshot.workspaceId&&
      candidate.userId===snapshot.userId){
@@ -5149,9 +5153,13 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
     root.querySelector('[data-board-live-content] details[open],'+
      '[data-board-live-content] :popover-open')||
     (!afterLocalSave&&focusedEditor))return false;
+ const nextBody=boardPage();
  const updated=preserveNavigation(root,()=>{
+ if(state.tab==='sourcing'&&canRetainRegistryPresentation(root.querySelector('.main-content'),nextBody,shellBodyMarkup)){
+  mountSourcingOperationalReads();shellBodyMarkup=nextBody;return true;
+ }
  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
- return replaceVisibleBoardContent(root,boardPage(),{
+ return replaceVisibleBoardContent(root,nextBody,{
   onMounted:()=>{
    mountSourcingOperationalReads();
    mountFundTrackerPresentation();
@@ -8057,7 +8065,7 @@ async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=state
   }
  }finally{
   if(runId===state.frtFinanceRunId&&seq===routeSerial){
-   state.frtFinanceBusy=false;render();
+   state.frtFinanceBusy=false;renderBackground();
   }
  }
 }
