@@ -253,7 +253,7 @@ import {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidation
 import {renderFRTActionReview} from './frt-finance-ui.js?v=cp-frt-company-management-01a-20261216';
 import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './frt-archive-ui.js';
 import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
-import {renderFRTCompanyProfileEditor,renderFRTCompanyManagementTabs,hydrateFRTCompanyProfileForm} from './frt-company-profile.js?v=cp-frt-company-management-01a-20261216';
+import {renderFRTCompanyProfileEditor,renderFRTCompanyManagementTabs,hydrateFRTCompanyProfileForm,hasUnsavedFRTCompanyProfileChanges,switchFRTCompanyProfile} from './frt-company-profile.js?v=cp-frt-company-management-01a-20261216';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
 import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216';
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
@@ -9473,14 +9473,10 @@ async function openFRTCompanyProfileDialog(initialCompanyCode){
  const hasUnsavedChanges=()=>{
   const form=editorHost?.querySelector('[data-frt-company-profile-form]');
   if(!form||!profile)return false;
-  const values=new FormData(form);
-  return Boolean(pendingLogoFile||removeLogo)||
-   String(values.get('shortName')||'').trim()!==profile.shortName||
-   String(values.get('legalName')||'').trim()!==profile.legalName||
-   String(values.get('registeredAddress')||'').trim()!==profile.registeredAddress||
-   String(values.get('contactPhone')||'').trim()!==profile.contactPhone||
-   String(values.get('contactEmail')||'').trim()!==profile.contactEmail||
-   String(values.get('taxIdNumber')||'').trim()!==profile.taxIdNumber;
+  return hasUnsavedFRTCompanyProfileChanges({
+   values:Object.fromEntries(new FormData(form)),
+   profile,pendingLogoFile,removeLogo
+  });
  };
  const setStatus=(status,message,isError=false)=>{
   if(!status)return;
@@ -9499,9 +9495,11 @@ async function openFRTCompanyProfileDialog(initialCompanyCode){
   const button=event.target.closest('[data-frt-company-profile-select]');
   if(!button||!host.contains(button)||busy)return;
   const nextCode=button.dataset.code;
-  if(!companies.some(company=>company.code===nextCode)||nextCode===companyCode)return;
-  if(hasUnsavedChanges()&&!window.confirm('Discard unsaved changes to '+companyCode+' and open '+nextCode+'?'))return;
-  await loadCompanyProfile(nextCode);
+  await switchFRTCompanyProfile({
+   nextCode,currentCode:companyCode,companies,busy,hasUnsavedChanges,
+   confirmDiscard:()=>window.confirm('Discard unsaved changes to '+companyCode+' and open '+nextCode+'?'),
+   loadCompanyProfile
+  });
  });
  const bindProfileEditor=()=>{
   const form=editorHost.querySelector('[data-frt-company-profile-form]');
