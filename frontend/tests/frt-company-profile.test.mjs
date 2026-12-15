@@ -10,6 +10,8 @@ import {
   renderFRTCompanyProfileEditor,
   renderFRTCompanyManagementTabs,
   hydrateFRTCompanyProfileForm,
+  hasUnsavedFRTCompanyProfileChanges,
+  switchFRTCompanyProfile,
 } from "../frt-company-profile.js";
 import { projectFRTVoucherSnapshot } from "../frt-voucher.js";
 import { renderFRTVoucherDocument } from "../frt-voucher-document.js";
@@ -716,4 +718,97 @@ test("Manage Companies tabs render WAO, WASS and PSTI in source order with the s
   assert.match(html, /data-code="PSTI" aria-pressed="false"/);
   assert.match(html, /WASS Sales/);
   assert.match(html, /Saving a profile does not change the active company/);
+});
+
+
+test("company profile dirty-state detection covers every editable field and logo changes", () => {
+  const profile = {
+    shortName: "WASS Sales",
+    legalName: "Watchdog Automation Sales & Services",
+    registeredAddress: "Mandaue City, Cebu",
+    contactPhone: "+63 32 555 0100",
+    contactEmail: "finance@example.test",
+    taxIdNumber: "000-000-000-000",
+  };
+  const values = { ...profile };
+  assert.equal(
+    hasUnsavedFRTCompanyProfileChanges({ values, profile }),
+    false,
+  );
+  for (const field of Object.keys(profile)) {
+    assert.equal(
+      hasUnsavedFRTCompanyProfileChanges({
+        values: { ...values, [field]: profile[field] + " changed" },
+        profile,
+      }),
+      true,
+      field + " changes must be detected",
+    );
+  }
+  assert.equal(
+    hasUnsavedFRTCompanyProfileChanges({
+      values,
+      profile,
+      pendingLogoFile: { name: "new-logo.png" },
+    }),
+    true,
+  );
+  assert.equal(
+    hasUnsavedFRTCompanyProfileChanges({ values, profile, removeLogo: true }),
+    true,
+  );
+  assert.equal(
+    hasUnsavedFRTCompanyProfileChanges({ values, profile: null }),
+    false,
+  );
+});
+
+test("company profile switching requires explicit discard confirmation when edits or logo changes are pending", async () => {
+  const companies = [{ code: "WAO" }, { code: "WASS" }, { code: "PSTI" }];
+  const loaded = [];
+  const base = {
+    nextCode: "PSTI",
+    currentCode: "WASS",
+    companies,
+    loadCompanyProfile: async (code) => loaded.push(code),
+  };
+  const cancelled = await switchFRTCompanyProfile({
+    ...base,
+    hasUnsavedChanges: () => true,
+    confirmDiscard: () => false,
+  });
+  assert.equal(cancelled, false);
+  assert.deepEqual(loaded, []);
+
+  const confirmed = await switchFRTCompanyProfile({
+    ...base,
+    hasUnsavedChanges: () => true,
+    confirmDiscard: () => true,
+  });
+  assert.equal(confirmed, true);
+  assert.deepEqual(loaded, ["PSTI"]);
+});
+
+test("company profile switching ignores same-company, unknown-company and busy requests", async () => {
+  const companies = [{ code: "WAO" }, { code: "WASS" }, { code: "PSTI" }];
+  const loaded = [];
+  const options = {
+    companies,
+    currentCode: "WASS",
+    hasUnsavedChanges: () => false,
+    loadCompanyProfile: async (code) => loaded.push(code),
+  };
+  assert.equal(
+    await switchFRTCompanyProfile({ ...options, nextCode: "WASS" }),
+    false,
+  );
+  assert.equal(
+    await switchFRTCompanyProfile({ ...options, nextCode: "OTHER" }),
+    false,
+  );
+  assert.equal(
+    await switchFRTCompanyProfile({ ...options, nextCode: "PSTI", busy: true }),
+    false,
+  );
+  assert.deepEqual(loaded, []);
 });
