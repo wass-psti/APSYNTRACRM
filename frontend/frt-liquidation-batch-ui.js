@@ -26,7 +26,7 @@ export function renderFRTBatchSelection(requests = [], companyCode = "") {
     return '<p class="note">There are no requests in the current company register.</p>';
 
   return (
-    '<p class="note">Select one or more requests from ' +
+    '<p class="note">Select one or more requests for company ' +
     escape(companyCode) +
     ". The existing signed liquidation snapshot determines eligibility; no status is inferred from the register label.</p>" +
     '<div class="frt-liquidation-workspace frt-batch-selection-list" role="group" aria-label="Requests to liquidate">' +
