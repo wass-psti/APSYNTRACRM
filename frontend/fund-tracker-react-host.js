@@ -1,4 +1,4 @@
-const HOST_VERSION='cp-frt-ui-03b-20261211';
+const HOST_VERSION='cp-frt-attachments-01a-20261215';
 const HOST_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-react-host.js?v='+HOST_VERSION,import.meta.url).href;
 const STYLES_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-react-host.css?v='+HOST_VERSION,import.meta.url).href;
 

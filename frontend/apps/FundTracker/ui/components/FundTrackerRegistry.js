@@ -1,7 +1,7 @@
 import {createElement as h} from 'react';
 import {Button} from '../../../../react/ui/Button.tsx';
 import {AppIcon} from '../../../../react/ui/AppIcon.tsx';
-import {statusTone,friendlyStatus,frtReferenceActions} from '../../registry-model.js';
+import {statusTone,friendlyStatus,frtReferenceActions,frtReferenceAttachmentActions} from '../../registry-model.js?v=cp-frt-attachments-01a-20261215';
 import {lucideNodes} from '../../../../lucide-icons.js';
 import {frtRoleDisplayLabel} from '../../../../frt-role-choices.js';
 
@@ -33,9 +33,8 @@ function RegistryFilters({model,searchQuery}){
 
 function RequestActions({row,role,detailBusy,foreign}){
  const id=row.requestId||'';
- if(foreign)return button('Open in '+row.companyCode,{
-  className:'frt-ref-action','data-action':'frt-finance-detail','data-request-id':id,disabled:detailBusy});
- const actions=frtReferenceActions(row,role,detailBusy);
+ const actions=foreign?frtReferenceAttachmentActions(row,role,detailBusy):
+  frtReferenceActions(row,role,detailBusy);
  const action=(item,quick=false)=>button(
   quick?actionIcon(item.icon):h('span',{className:'frt-reference-menu-label'},actionIcon(item.icon),h('span',null,item.label)),{
    key:item.label,className:'frt-reference-action'+(item.tone?' is-'+item.tone:''),
@@ -43,6 +42,8 @@ function RequestActions({row,role,detailBusy,foreign}){
    'data-frt-section':item.section,disabled:item.disabled===true,
    title:item.title||item.label,'aria-label':item.ariaLabel||item.label});
  return h('div',{className:'frt-ref-row-actions'},
+  foreign?button('Open in '+row.companyCode,{
+   className:'frt-ref-action','data-action':'frt-finance-detail','data-request-id':id,disabled:detailBusy}):null,
   actions.quick.map(item=>action(item,true)),
   h('details',{className:'frt-ref-more'},
    h('summary',{'aria-label':'Request actions'},actionIcon('ellipsis-vertical',true)),
@@ -80,8 +81,8 @@ export function FundTrackerRegistry({result,model,searchQuery,detailBusy}){
     h('tr',null,h('td',{colSpan:columns.length,className:'frt-ref-empty'},empty))))),
   h('footer',{className:'frt-ref-table-footer'},
    h('div',null,'Showing '+(filteredRows.length?currentPage*pageSize+1:0)+'–'+Math.min((currentPage+1)*pageSize,filteredRows.length)+' of '+filteredRows.length+' matching requests. '+
-    (unified?'Open a request in its originating company to use existing row actions. ':'')+
-    'Request actions, comments and audit history use existing signed backend contracts. General request-file attachment upload remains a separate workflow.'),
+    (unified?'Attachment upload and download are available directly on all company rows; other actions open in the originating company. ':'')+
+    'Request actions, comments and audit history use existing signed backend contracts.'),
    h('nav',{className:'frt-ref-pagination','aria-label':'Fund request pages'},
     button('Previous',{className:'frt-ref-action','data-action':'frt-finance-page','data-page':Math.max(0,currentPage-1),disabled:currentPage===0}),
     h('span',null,'Page '+(currentPage+1)+' of '+pageCount),

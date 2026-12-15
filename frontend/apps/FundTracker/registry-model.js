@@ -75,7 +75,7 @@ export function frtReferenceActions(row,role,detailBusy=false){
  const hasId=typeof row.requestId==='string'&&row.requestId.length>0;
  const editable=canEditFRTRequest(row,role);
  const item=(label,icon,action='',props={})=>({label,icon,action,...props});
- const unavailable='Attachment transfer is not yet qualified';
+ const unavailable='Attachment metadata unavailable — refresh to retry';
  const knownCount=Number.isSafeInteger(row.attachmentCount)&&row.attachmentCount>=0;
  return {
   quick:[
@@ -93,5 +93,17 @@ export function frtReferenceActions(row,role,detailBusy=false){
    item('Archive Request','archive','frt-archive-review',{tone:'orange',disabled:!hasId||role!=='GENERAL_MANAGER'||detailBusy,title:'Review archive eligibility and confirm'}),
    item('Delete Request','trash-2','',{tone:'red',disabled:true,title:'Financial records cannot be deleted using an unverified contract'})
   ]
+ };
+}
+
+
+/** Keep cross-company row actions limited to signed attachment operations. */
+export function frtReferenceAttachmentActions(row,role,detailBusy=false){
+ if(!['FINANCE_MANAGER','FINANCE_APPROVER'].includes(role))
+  return {quick:[],menu:[]};
+ const actions=frtReferenceActions(row,role,detailBusy);
+ return {
+  quick:actions.quick.filter(item=>item.label==='Upload attachments'),
+  menu:actions.menu.filter(item=>['View Attachments','Download All Attachments'].includes(item.label))
  };
 }
