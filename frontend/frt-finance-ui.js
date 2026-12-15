@@ -1,6 +1,7 @@
 import {FUND_TRACKER_NAV} from './fund-tracker-application.js';
 import {projectFundTrackerRegistry,statusTone,friendlyStatus,frtReferenceActions} from './apps/FundTracker/registry-model.js';
 import {lucideMarkup} from './lucide-icons.js';
+import {frtRoleDisplayLabel} from './frt-role-choices.js';
 import {renderFRTComments,renderFRTActivityEvents} from './frt-collaboration-ui.js';
 import {projectFRTWorkflowProgress} from './frt-workflow-progress.js';
 /** FRT signed safe reads; only existing server-authorized date corrections mutate. */
@@ -536,7 +537,7 @@ export function renderFRTFinanceReadOnly({
     'All-company register unavailable — refresh to retry'):
     count(summary.total_requests)+' requests in '+escape(result.companyCode)+' · '+filteredRows.length+
     ' match the current filters · '+rows.length+' recent requests loaded')+'</small></div><span class="frt-ref-role">'+
-  escape(result.role)+'</span></header>'+
+  escape(frtRoleDisplayLabel(result.role))+'</span></header>'+
   (registerAvailable&&result.register.limitedCompanies.length?'<p class="frt-lifecycle-note" role="status">Reached the '+count(result.register.visibleLimitPerCompany)+'-request retrieval limit for '+escape(result.register.limitedCompanies.join(', '))+'. Additional requests may exist; refine the search.</p>':'')+
   '<form class="frt-ref-filters" data-frt-search-form>'+
   '<label for="frt-request-search">Search</label><input id="frt-request-search" name="search" type="search" maxlength="120" '+

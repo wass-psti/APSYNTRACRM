@@ -72,7 +72,8 @@ try {
   const heading = page.locator(".frt-app-header h1");
   await heading.waitFor({ state: "visible" });
   assert.match(await heading.innerText(), /Fund Tracker/);
-  assert.equal(await page.locator(".frt-app-role").innerText(), "GENERAL_MANAGER");
+  assert.equal(await page.locator(".frt-app-role").innerText(), "System Admin");
+  assert.equal(await page.locator(".frt-ref-role").innerText(), "System Admin");
   assert.equal(
     await page.locator(".frt-app-context strong").innerText(),
     "Watchdog Automation Sales & Services",

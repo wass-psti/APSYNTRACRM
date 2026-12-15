@@ -2,14 +2,14 @@
  * The signed CRM administrator snapshot and existing writer retain their
  * original authority. Tool Traceability uses its established native editor.
  */
-import {MODULE_ROLE_OPTIONS,FUELTRANS_WORKSPACE_ROLES,moduleRoleDisplayLabel} from './user-role-management.js';
+import {MODULE_ROLE_OPTIONS,FUELTRANS_WORKSPACE_ROLES,moduleRoleDisplayLabel,moduleRoleChoices,moduleRoleForSelection} from './user-role-management.js';
 import {planUserRoleBatch} from './user-role-batch.js';
 import {isIneffectiveCharterLegacy} from './native-access-policy.js';
 import {roleConfigurationIcon} from './role-configuration-visuals.js';
 import {registeredRoleName} from './registered-role-name.js';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function optionsFor(moduleId){return moduleId==='fueltrans'?FUELTRANS_WORKSPACE_ROLES:MODULE_ROLE_OPTIONS[moduleId]||[];}
+function optionsFor(moduleId){return moduleId==='fueltrans'?FUELTRANS_WORKSPACE_ROLES:moduleRoleChoices(moduleId,MODULE_ROLE_OPTIONS[moduleId]||[]);}
 export function nativeRoleTargets(snapshot,moduleId,actorUserId){
  if(!optionsFor(moduleId).length||moduleId==='tool-traceability')return [];
  return snapshot.users.filter(user=>!user.protected&&user.id!==actorUserId).map(user=>{
@@ -29,10 +29,11 @@ export function planNativeLocalRoleChange(snapshot,{moduleId,userId,actorUserId,
  const options=optionsFor(moduleId);
  if(!options.includes(role))throw Error('Select a supported application role.');
  // Run existing target and workspace checks even for an unchanged role.
- planUserRoleBatch(snapshot,{userIds:[userId],actorUserId,scope:'module',resourceId:moduleId,role,enabled:true});
  const record=target.record;
- if(record.role===role)return null;
- return {userId,resourceId:moduleId,role,enabled:record.enabled,expectedUpdatedAt:record.updatedAt??null};
+ const storedRole=moduleRoleForSelection(moduleId,role,record.role);
+ planUserRoleBatch(snapshot,{userIds:[userId],actorUserId,scope:'module',resourceId:moduleId,role:storedRole,enabled:true});
+ if(record.role===storedRole)return null;
+ return {userId,resourceId:moduleId,role:storedRole,enabled:record.enabled,expectedUpdatedAt:record.updatedAt??null};
 }
 export function renderNativeLocalRoleEditor(snapshot,moduleId,actorUserId){
  const targets=nativeRoleTargets(snapshot,moduleId,actorUserId);

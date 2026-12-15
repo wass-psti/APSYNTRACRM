@@ -3,6 +3,7 @@ import {Button} from '../../../../react/ui/Button.tsx';
 import {AppIcon} from '../../../../react/ui/AppIcon.tsx';
 import {statusTone,friendlyStatus,frtReferenceActions} from '../../registry-model.js';
 import {lucideNodes} from '../../../../lucide-icons.js';
+import {frtRoleDisplayLabel} from '../../../../frt-role-choices.js';
 
 const count=value=>Number.isSafeInteger(value)&&value>=0?String(value):'—';
 const button=(label,props={})=>h('button',{type:'button',...props},label);
@@ -69,7 +70,7 @@ export function FundTrackerRegistry({result,model,searchQuery,detailBusy}){
  const columns=['Request Name',...(unified?['Company']:[]),'Amount','Voucher','Status','Liquidation','BPI BizLink','Date','Requestor','Actions'];
  const empty=unified?(registerAvailable?'No requests found across sister companies for the current filters.':'All-company request retrieval is unavailable. Refresh to retry.'):'No requests found for the current company and filters.';
  return h('section',{className:'frt-ref-table-card','data-frt-react-registry':''},
-  h('header',{className:'frt-ref-table-heading'},h('div',null,h('h3',null,'Fund Requests'),h('small',null,subtitle)),h('span',{className:'frt-ref-role'},result.role)),
+  h('header',{className:'frt-ref-table-heading'},h('div',null,h('h3',null,'Fund Requests'),h('small',null,subtitle)),h('span',{className:'frt-ref-role'},frtRoleDisplayLabel(result.role))),
   registerAvailable&&result.register.limitedCompanies.length?h('p',{className:'frt-lifecycle-note',role:'status'},
    'Reached the '+count(result.register.visibleLimitPerCompany)+'-request retrieval limit for '+result.register.limitedCompanies.join(', ')+'. Additional requests may exist; refine the search.'):null,
   h(RegistryFilters,{model,searchQuery}),
