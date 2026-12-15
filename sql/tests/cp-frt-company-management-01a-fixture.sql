@@ -9,6 +9,50 @@ ALTER TABLE public.frt_companies
   ADD COLUMN IF NOT EXISTS logo_path text,
   ADD COLUMN IF NOT EXISTS tax_id_number text;
 
+-- Mirror the existing production bootstrap read contract used by the UI.
+-- Production defines this in 20260929015312_frt_workspace_integration.sql.
+CREATE OR REPLACE FUNCTION public.frt_bootstrap(p_workspace_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'private', 'pg_temp'
+AS $bootstrap$
+DECLARE
+  m public.frt_memberships;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required';
+  END IF;
+
+  SELECT *
+    INTO m
+    FROM public.frt_memberships
+   WHERE workspace_id = p_workspace_id
+     AND user_id = auth.uid()
+     AND enabled = true
+     AND status = 'active';
+
+  IF m.user_id IS NULL THEN
+    RAISE EXCEPTION 'Active Fund Released Tracker membership is required';
+  END IF;
+
+  RETURN jsonb_build_object(
+    'membership', to_jsonb(m),
+    'companies', (
+      SELECT coalesce(
+        jsonb_agg(to_jsonb(c) ORDER BY c.display_order),
+        '[]'::jsonb
+      )
+        FROM public.frt_companies c
+       WHERE c.workspace_id = p_workspace_id
+    )
+  );
+END
+$bootstrap$;
+
+REVOKE ALL ON FUNCTION public.frt_bootstrap(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.frt_bootstrap(uuid) TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.frt_update_company_profile(
   p_workspace_id uuid,
   p_company_code text,
