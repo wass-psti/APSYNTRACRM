@@ -6,6 +6,11 @@ on:
       - "frontend/app.js"
       - "frontend/fund-tracker-*.js"
       - "frontend/frt-finance-ui.js"
+      - "frontend/frt-liquidation*.js"
+      - "frontend/tests/frt-liquidation*.test.mjs"
+      - "supabase/migration-candidates/cp-frt-liquidation-01a2.sql"
+      - "sql/tests/cp-frt-liquidation-01a2-*.sql"
+      - "scripts/cp-frt-flow03g-disposable-lifecycle-acceptance.sh"
       - "frontend/apps/FundTracker/**"
       - "frontend/tests/fund-tracker-*.test.mjs"
       - "scripts/cp-crm-fe-mod-03a-worker-browser.mjs"
@@ -52,6 +57,8 @@ jobs:
         run: node scripts/build-priority5-styles.mjs --check
       - name: Run complete frontend unit and contract regression suite
         run: npm test
+      - name: Qualify Fund Tracker lifecycle and extended liquidation in disposable PostgreSQL
+        run: bash scripts/cp-frt-flow03g-disposable-lifecycle-acceptance.sh
       - name: Install Chromium for native renderer browser acceptance
         run: npx playwright install --with-deps chromium
       - name: Verify Fund Tracker native renderer and responsive layout in Chromium
