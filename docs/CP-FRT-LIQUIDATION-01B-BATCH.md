@@ -34,4 +34,5 @@ Add a multi-request liquidation workflow to Fund Tracker using the existing sing
 6. Every successful request has a matching signed readback; retries of the same request use the same idempotency key and unchanged payload.
 7. A partial batch reports each saved, failed, and unattempted request without deleting or reversing successful submissions.
 8. Existing single-request liquidation tests and workflows remain unchanged.
-9. Full frontend regression, production build, Cloudflare package parity, and hosted authenticated acceptance pass.
+9. After partial completion, users refresh and reopen the batch so outstanding requests use fresh signed snapshots and new idempotency keys.
+10. Full frontend regression, production build, Cloudflare package parity, and hosted authenticated acceptance pass.
