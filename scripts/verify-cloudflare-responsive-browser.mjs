@@ -33,7 +33,38 @@ try {
     const page = await context.newPage();
     const response = await page.goto(base + '/APSYNTRACRM/', { waitUntil: 'domcontentloaded' });
     assert.equal(response?.status(), 200, viewport.name + ' CRM entry must return HTTP 200');
-    await page.locator('input[type="email"]').waitFor({ state: 'visible', timeout: 15000 });
+    const authPageErrors = [];
+    page.on('pageerror', error => authPageErrors.push(error.message));
+    page.on('console', message => {
+      if (message.type() === 'error') authPageErrors.push(message.text());
+    });
+    try {
+      await page.locator('#app .aps-auth-v2').waitFor({ state: 'visible', timeout: 20000 });
+      await page.locator('#app .aps-auth-v2 #login-form input#email[type="email"]').waitFor({
+        state: 'visible',
+        timeout: 20000,
+      });
+    } catch (error) {
+      const diagnostic = await page.evaluate(() => ({
+        url: location.href,
+        title: document.title,
+        appText: document.querySelector('#app')?.innerText?.slice(0, 1200) ?? '',
+        appMarkup: document.querySelector('#app')?.innerHTML?.slice(0, 5000) ?? '',
+        authNodes: Array.from(document.querySelectorAll('#app input[type="email"]')).map(input => ({
+          id: input.id,
+          form: input.form?.id ?? '',
+          visible: !!(input.getClientRects().length && getComputedStyle(input).visibility !== 'hidden'),
+          display: getComputedStyle(input).display,
+        })),
+      }));
+      console.error('RESPONSIVE_AUTH_DIAGNOSTIC ' + JSON.stringify({
+        viewport: viewport.name,
+        error: error.message,
+        pageErrors: authPageErrors,
+        ...diagnostic,
+      }));
+      throw error;
+    }
 
     const layout = await page.evaluate(() => ({
       title: document.title,
@@ -41,6 +72,7 @@ try {
       documentWidth: document.documentElement.scrollWidth,
       bodyWidth: document.body?.scrollWidth ?? document.documentElement.scrollWidth,
       viewportMeta: document.querySelector('meta[name="viewport"]')?.getAttribute('content') ?? '',
+      loginFormVisible: !!document.querySelector('#app .aps-auth-v2 #login-form input#email'),
       signInVisible: Array.from(document.querySelectorAll('button'))
         .some(button => /sign in to workspace/i.test(button.textContent ?? '')),
     }));
