@@ -4660,7 +4660,7 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
      refresh:true,onMutation:()=>boardCacheChannel.publish(boardId,null),onNavigation:receiveFuelTransNavigation});
    }else if(tab==='attendance'&&moduleByBoardName(detail.board.name)?.key==='timetracker'){
     // An unchanged TimeTracker broadcast is a no-op; changed data updates the mounted view.
-    if(changed||changedBoards||presentationChanged||reason!=='broadcast')renderBackground();
+    if(changed||changedBoards||presentationChanged)renderBackground();
    }else renderBackground();
   }
   return true;

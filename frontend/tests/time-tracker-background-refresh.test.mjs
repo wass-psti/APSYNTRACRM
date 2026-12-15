@@ -128,6 +128,6 @@ test('platform-sync integration rerenders only when the TimeTracker presentation
   const app=readFileSync('frontend/app.js','utf8');
   assert.ok(app.includes('timeTrackerBackgroundSnapshotSignature(state.ttAttendance)'));
   assert.ok(app.includes("tab==='attendance'&&moduleByBoardName(detail.board.name)?.key==='timetracker'"));
-  assert.ok(app.includes("changed||changedBoards||presentationChanged||reason!=='broadcast')"));
+  assert.ok(app.includes("changed||changedBoards||presentationChanged)renderBackground()"));
   assert.ok(app.includes('platformSyncEditInProgress()||!canApplyTimeTrackerBackgroundSnapshot'));
 });
