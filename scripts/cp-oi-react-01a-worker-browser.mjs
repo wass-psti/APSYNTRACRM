@@ -87,11 +87,13 @@ try {
             disposeOrderIntakeRegistryReact,
           },
           { reconcileRegistryPresentation },
+          { shouldRenderOrderIntakeReadChange },
         ] = await Promise.all([
           import("./frontend/order-intake-ui.js"),
           import("./frontend/order-intake-route.js"),
           import("./frontend/order-intake-react-host.js"),
           import("./frontend/navigation/stable-registry-presentation.js"),
+          import("./frontend/order-intake-read-state.js"),
         ]);
         const route = parseOrderIntakeRoute(
           "#/order-intake/all-orders/record/" +
@@ -196,6 +198,10 @@ try {
               "Unchanged update remounted Order Intake at cycle " + cycle,
             );
         }
+        const busySnapshot = { ...snapshot, busy: true, refreshing: true };
+        const busyRenderSkipped = !shouldRenderOrderIntakeReadChange(busySnapshot);
+        if (!busyRenderSkipped || container.querySelector("[data-oi-react-table]") !== table)
+          throw Error("Order Intake intermediate refresh replaced the mounted presentation");
         const changedRows = rows.map((row, index) =>
           index === 0
             ? { ...row, client_name: "SYNTHETIC-UPDATED-CLIENT", revision: row.revision + 1 }
@@ -226,6 +232,7 @@ try {
         );
         const updatedScroll = container.querySelector(".oi-table-scroll");
         const state = {
+          busyRenderSkipped,
           hostSame: slot.querySelector("[data-oi-react-host]") === container,
           tableSame: container.querySelector("[data-oi-react-table]") === table,
           rowSame: updatedRow === firstRow,
@@ -253,6 +260,7 @@ try {
             document.documentElement.scrollWidth > innerWidth + 1,
         };
         if (
+          !state.busyRenderSkipped ||
           !state.hostSame ||
           !state.tableSame ||
           !state.rowSame ||
