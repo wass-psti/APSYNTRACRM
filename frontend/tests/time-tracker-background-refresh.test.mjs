@@ -127,6 +127,7 @@ test('stale, cross-scope, invalid and wrong-view clock-only snapshots are reject
 test('platform-sync integration rerenders only when the TimeTracker presentation changes',()=>{
   const app=readFileSync('frontend/app.js','utf8');
   assert.ok(app.includes('timeTrackerBackgroundSnapshotSignature(state.ttAttendance)'));
+  assert.ok(app.includes("time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216"));
   assert.ok(app.includes("tab==='attendance'&&moduleByBoardName(detail.board.name)?.key==='timetracker'"));
   assert.ok(app.includes("changed||changedBoards||presentationChanged)renderBackground()"));
   assert.ok(app.includes('platformSyncEditInProgress()||!canApplyTimeTrackerBackgroundSnapshot'));
