@@ -1,3 +1,4 @@
+import {tradeLinkDisplayRevision} from './tradelink/revision-display.js';
 import {beginTradeLinkActivityRequest,finishTradeLinkActivityRequest} from './tradelink-activity-request.js';
 import './brand-fonts.js?v=cp-shell-04-20261204';
 import {currentOrganizationalDepartment} from './organization/department-directory.js';
@@ -5840,7 +5841,7 @@ async function openTradeLinkDocument(documentId,revision=null,verifiedListRow=nu
   state.tradeLinkDraft.error='';
   state.tradeLinkDraft.message=bundle.historyAvailable===false?
    'Showing the current signed document. Historical revision history is not yet deployed.':
-   'Showing immutable revision '+record.revision+
+   'Showing immutable revision '+tradeLinkDisplayRevision(record.revision,record.created_at)+
    (bundle.revisions.find(row=>row.revision===record.revision)?.approved?
     ' · approved and eligible for reprinting.':' · not approved for printing.');
  }catch{
@@ -5930,7 +5931,7 @@ async function mutateTradeLinkAttachment(documentId,{
    documentPreview:{documentId,record:verified.record,
     attachments:verified.attachments,events:verified.events},
    message:'Signed file '+(file?'uploaded':'removed from access')+
-    '; document, Board and audit confirmed at revision '+receipt.revision+'.'};
+    '; document, Board and audit confirmed at revision '+tradeLinkDisplayRevision(receipt.revision,listed.createdAt)+'.'};
   toast(file?'TradeLink attachment registered.':'Attachment access removed.');
  }catch{
   if(same())state.tradeLinkDraft.error=committed?
@@ -6069,7 +6070,7 @@ async function commitTradeLinkDraft(form){
  const previous=state.tradeLinkDraft.pendingSave;
  const saved=state.tradeLinkDraft.selected?.record;
  if(!previous&&state.tradeLinkDraft.mode==='edit'){
-  if(!saved||!await confirmTradeLinkRevision(form,saved.revision))return;
+  if(!saved||!await confirmTradeLinkRevision(form,saved.revision,saved.created_at))return;
   const current=state.tradeLinkDraft.selected?.record;
   if(!same()||!form.isConnected||!tradeLinkDraftReady()||!tradeLinkCanSave()||state.tradeLinkDraft.busy||
      state.tradeLinkDraft.pendingSave||state.tradeLinkDraft.mode!=='edit'||
@@ -6173,7 +6174,7 @@ async function commitTradeLinkDraft(form){
   }
   state.tradeLinkDraft={...initialTradeLinkDraftView(),
    status:'AUTHORIZED_READ',rows:verifiedList.rows,
-   message:'Saved '+(workflowState==='draft'?'Draft':workflowState==='approved'?'Approved document':'For Approval document')+' revision '+receipt.revision+'; TradeLink, Board items and All Documents are synchronized.'};
+   message:'Saved '+(workflowState==='draft'?'Draft':workflowState==='approved'?'Approved document':'For Approval document')+' revision '+tradeLinkDisplayRevision(receipt.revision,record.created_at)+'; TradeLink, Board items and All Documents are synchronized.'};
   toast('Document '+savedDraft.documentNumber+' saved. Board item and All Documents verified.');
   if(receipt.quotationApproval)void notificationHost.refresh();
   location.hash=tradeLinkApplicationHref('documents');
@@ -6245,7 +6246,7 @@ async function submitTradeLinkDocument(documentId){
    !['draft','revision-required'].includes(listed.workflowState)||
    !Number.isSafeInteger(listed.revision)||listed.revision<1)return;
  if(!confirm('Submit saved TradeLink '+listed.documentType+
-  ' document '+listed.documentNumber+' at revision '+listed.revision+
+  ' document '+listed.documentNumber+' at revision '+tradeLinkDisplayRevision(listed.revision,listed.createdAt)+
   '? Submission changes the authoritative workflow state.'))return;
  const seq=routeSerial,actor=auth.userId,ws=state.context.workspace_id;
  const same=()=>seq===routeSerial&&tradeLinkAuthorizedListRoute()&&
@@ -6280,7 +6281,7 @@ async function submitTradeLinkDocument(documentId){
       updatedAt:record.updated_at})))
    throw new ApiError('TradeLink submitted state or Board verification incomplete.',409);
   state.tradeLinkDraft={...initialTradeLinkDraftView(),...list,
-   message:'TradeLink '+receipt.state+' at revision '+receipt.revision+
+   message:'TradeLink '+receipt.state+' at revision '+tradeLinkDisplayRevision(receipt.revision,listed.createdAt)+
     ' verified against the signed document and Board.'};
   toast('TradeLink submission verified.');
   if(receipt.quotationApproval)void notificationHost.refresh();
@@ -6316,7 +6317,7 @@ async function reviewTradeLinkDocument(documentId,action){
    render();return;
   }
  }else if(!confirm('Record signed TradeLink review of '+
-  listed.documentNumber+' at revision '+listed.revision+'?'))return;
+  listed.documentNumber+' at revision '+tradeLinkDisplayRevision(listed.revision,listed.createdAt)+'?'))return;
  const seq=routeSerial,actor=auth.userId,ws=state.context.workspace_id;
  const same=()=>seq===routeSerial&&tradeLinkAuthorizedListRoute()&&
   state.tradeLinkSection==='documents'&&state.context?.workspace_id===ws&&
@@ -6354,7 +6355,7 @@ async function reviewTradeLinkDocument(documentId,action){
    throw new ApiError('Signed TradeLink review/audit synchronization incomplete.',409);
   state.tradeLinkDraft={...initialTradeLinkDraftView(),...list,
    message:'Signed '+receipt.state+' workflow decision verified at revision '+
-    receipt.revision+' in document, Board and audit history.'};
+    tradeLinkDisplayRevision(receipt.revision,listed.createdAt)+' in document, Board and audit history.'};
   toast('TradeLink signed workflow decision verified.');
  }catch(err){
   if(same())state.tradeLinkDraft.error=committed?
@@ -6379,7 +6380,7 @@ async function decideTradeLinkQuotation(documentId,action){
  const listed=editor?savedReviewRow(view.selected.record,view.reviewStages,actorEmail,actor):
   view.rows.find(row=>row.documentId===documentId);
  if(!quotationDecisionAvailable(listed,actor))return;
- const entered=prompt((action==='reject'?'Reject ':'Request revision for ')+listed.documentNumber+' at revision '+listed.revision+'. Enter a reason (3–1500 characters):','');
+ const entered=prompt((action==='reject'?'Reject ':'Request revision for ')+listed.documentNumber+' at revision '+tradeLinkDisplayRevision(listed.revision,listed.createdAt)+'. Enter a reason (3–1500 characters):','');
  if(entered===null)return;
  const reason=entered.trim();
  if(reason.length<3||reason.length>1500||/[\x00-\x1f\x7f]/.test(entered)){
@@ -6408,7 +6409,7 @@ async function decideTradeLinkQuotation(documentId,action){
    board?.board?.workspace_id!==ws||!board.items?.some(item=>tradeLinkBoardProjectionMatches(item,{
     boardItemId:receipt.boardItemId,documentNumber:listed.documentNumber,updatedAt:record.updated_at})))
    throw new ApiError('Quotation decision or Board projection could not be verified.',409);
-  const message='Signed quotation '+(action==='reject'?'rejection':'revision request')+' verified at revision '+receipt.revision+'.';
+  const message='Signed quotation '+(action==='reject'?'rejection':'revision request')+' verified at revision '+tradeLinkDisplayRevision(receipt.revision,listed.createdAt)+'.';
   void notificationHost.refresh();
   if(editor){
    state.tradeLinkDraft={...state.tradeLinkDraft,selected:{documentId,record:{...record,approval_policy:metadata.approvalPolicy}},
@@ -6453,7 +6454,7 @@ async function decideTradeLinkDocument(documentId,action){
    render();return;
   }
  }else if(!confirm('Approve saved TradeLink '+listed.documentType+' '+
-  listed.documentNumber+' at revision '+listed.revision+
+  listed.documentNumber+' at revision '+tradeLinkDisplayRevision(listed.revision,listed.createdAt)+
   '? Only the signed, assigned approver with required verification may approve.'))return;
  const seq=routeSerial,actor=auth.userId,ws=state.context.workspace_id;
  const same=()=>seq===routeSerial&&tradeLinkAuthorizedListRoute()&&
@@ -6496,7 +6497,7 @@ async function decideTradeLinkDocument(documentId,action){
    throw new ApiError('Signed TradeLink decision/audit/Board reconciliation incomplete.',409);
   state.tradeLinkDraft={...initialTradeLinkDraftView(),...list,
    message:'Signed '+receipt.state+' decision verified at revision '+
-     receipt.revision+' against document, Board and audit.'};
+     tradeLinkDisplayRevision(receipt.revision,listed.createdAt)+' against document, Board and audit.'};
   toast('TradeLink '+receipt.state+' decision verified.');
  }catch(err){
   if(same())state.tradeLinkDraft.error=committed?
@@ -6542,7 +6543,7 @@ async function operateTradeLinkDocument(documentId,action){
   }
  }else if(!confirm(
   (action==='complete'?'Mark completed':action.replace('record-','Record signed '))+
-  ' on '+listed.documentNumber+' at revision '+listed.revision+
+  ' on '+listed.documentNumber+' at revision '+tradeLinkDisplayRevision(listed.revision,listed.createdAt)+
   '? Only authoritative signed workflow evidence will be saved.'))return;
  const seq=routeSerial,actor=auth.userId,ws=state.context.workspace_id;
  const same=()=>seq===routeSerial&&tradeLinkAuthorizedListRoute()&&
@@ -6589,7 +6590,7 @@ async function operateTradeLinkDocument(documentId,action){
    throw new ApiError('Signed TradeLink operational/Board/audit reconciliation incomplete.',409);
   state.tradeLinkDraft={...initialTradeLinkDraftView(),...list,
    message:'Signed '+operation+' verified at revision '+
-    receipt.revision+' in document, Board and audit history.'};
+    tradeLinkDisplayRevision(receipt.revision,listed.createdAt)+' in document, Board and audit history.'};
   toast('TradeLink operational action verified.');
  }catch(err){
   if(same())state.tradeLinkDraft.error=committed?
@@ -6689,7 +6690,7 @@ async function changeTradeLinkDraftState(documentId,operation){
     board?.board?.workspace_id!==ws)
    throw new ApiError('TradeLink document state reconciliation incomplete.',409);
   state.tradeLinkDraft={...initialTradeLinkDraftView(),...list,
-   message:'Signed Draft '+operation+' confirmed at revision '+receipt.revision+'.'};
+   message:'Signed Draft '+operation+' confirmed at revision '+tradeLinkDisplayRevision(receipt.revision,updated.created_at)+'.'};
   toast('TradeLink Draft '+operation+' confirmed.');
   if(state.tradeLinkSection==='drafts')
    location.hash=tradeLinkApplicationHref('documents');

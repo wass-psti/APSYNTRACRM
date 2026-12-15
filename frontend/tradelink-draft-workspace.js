@@ -1,3 +1,4 @@
+import {tradeLinkDisplayRevision} from './tradelink/revision-display.js';
 /** Signed TradeLink Draft operations using the existing DomainClient.
  * No local persistence, fabricated records, second login, or write bypass.
  */
@@ -492,7 +493,7 @@ export function serializeTradeLinkDocumentCsv(records){
    typeof row.createdAt!=='string'||!Number.isFinite(Date.parse(row.createdAt))||
    typeof row.updatedAt!=='string'||!Number.isFinite(Date.parse(row.updatedAt)))
    throw new ApiError('Selected TradeLink document metadata is invalid.',409);
-  return columns.map(([key])=>quote(row[key])).join(',');
+  return columns.map(([key])=>quote(key==='revision'?tradeLinkDisplayRevision(row.revision,row.createdAt):row[key])).join(',');
  });
  return [columns.map(([,label])=>quote(label)).join(','),...rows].join('\r\n')+'\r\n';
 }
@@ -1599,7 +1600,7 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
      '<label class="tl-draft-field"><span>Document date</span>'+
       '<input name="date" type="date" value="'+escape(fieldValue('date',data.date||(!editing?localDateInput:'')))+'"></label>'+
      '<div class="tl-reference-static-field tl-reference-revision"><span>Revision No.</span>'+
-      '<output>'+(editing?escape(row?.revision??'—'):'0 · Local preview')+'</output></div>'+
+      '<output>'+(editing?escape(tradeLinkDisplayRevision(row?.revision,row?.created_at)??'—'):'0 · Local preview')+'</output></div>'+
      '<label class="tl-draft-field tl-reference-company-profile"><span>Company / legal entity</span>'+
       '<select name="vendorId"'+(companyProfileLocked?' disabled':'')+'>'+
       options(TRADELINK_COMPANY_PROFILE_OPTIONS,selectedCompanyProfileId)+'</select>'+
@@ -1697,7 +1698,7 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
    '<div class="tl-draft-actions">'+
     '<button type="button" class="secondary" data-action="tradelink-draft-clear">Clear form</button>'+
    '</div><p data-tradelink-draft-preview-status data-validation="pending" role="status" aria-live="polite" aria-atomic="true">'+
-    (editing?'Saved revision '+escape(row?.revision??'—')+
+    (editing?'Saved revision '+escape(tradeLinkDisplayRevision(row?.revision,row?.created_at)??'—')+
      ' loaded. Changes remain local until Save Changes.':
      (approvalFree||configuredCreatorExemption)?'Not saved. Save requests approval-free completion; choose Draft explicitly when needed.':
       singleApproval?'Not saved. One Management approval by asenagan is required. Choose Draft explicitly when needed.':
@@ -1723,7 +1724,7 @@ const draftVisibilityModes=Object.freeze([
 ]);
 const draftSortFields=Object.freeze([
  ['createdAt','Date created'],['documentNumber','Document number'],
- ['documentType','Document module'],['revision','Revision'],['updatedAt','Last updated']
+ ['documentType','Document module'],['revision','Save sequence'],['updatedAt','Last updated']
 ]);
 const draftSortDirections=Object.freeze([['asc','Ascending'],['desc','Descending']]);
 const matchAllowed=(list,value,fallback)=>list.some(([key])=>key===value)?value:fallback;
@@ -1965,13 +1966,13 @@ export function renderTradeLinkSavedDocumentPreview(record,workspaceId,documentI
   'aria-labelledby="tl-saved-document-title">'+
   '<div class="tl-panel-heading"><div><p class="tl-eyebrow">Authoritative saved record</p>'+
   '<h3 id="tl-saved-document-title">Saved document · '+escape(row.document_number)+'</h3>'+
-  '</div><span class="tl-draft-badge">Revision '+escape(row.revision)+'</span></div>'+
+  '</div><span class="tl-draft-badge">Revision '+escape(tradeLinkDisplayRevision(row.revision,row.created_at))+'</span></div>'+
   '<p class="muted">This document was retrieved from the signed TradeLink server. '+
   'The revision, identity and Board association are server-owned; viewing is not approval.</p>'+
   '<dl class="tl-draft-summary-rows">'+
   [['Document module',type],['Workflow state',row.workflow_state],
    ['Document ID',row.id],['Linked Board item',row.board_item_id],
-   ['Revision',row.revision],['Archived',row.archived_at?'Yes':'No'],
+   ['Revision',tradeLinkDisplayRevision(row.revision,row.created_at)],['Archived',row.archived_at?'Yes':'No'],
    ['Created',tradeLinkTimestamp(row.created_at)===null?'—':row.created_at],
    ['Last updated',row.updated_at??'—'],...details.map(([key,label])=>
     [label,(key==='remarks'||key==='customerAddress'||key==='dueDate')?
@@ -2118,7 +2119,7 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
       '<td class="tl-ref-updated-at">'+renderTradeLinkTimestamp(row.updatedAt)+'</td>'+
       '<td class="tl-ref-workflow-status">'+renderTradeLinkWorkflowBadge(row.workflowState,row.archived)+'</td>'+
       (canManage?'<td class="tl-ref-visibility-column">'+renderTradeLinkVisibilityBadge(row.hidden)+'</td>':'')+
-      '<td class="tl-ref-revision-column"><span class="tl-ref-revision">'+escape(row.revision)+'</span></td>'+
+      '<td class="tl-ref-revision-column"><span class="tl-ref-revision">'+escape(tradeLinkDisplayRevision(row.revision,row.createdAt))+'</span></td>'+
       (readOnly?'<td class="tl-ref-actions-cell">'+(
        '<button type="button" class="tl-ref-row-action-trigger" data-aps-popover-target="tl-doc-menu-'+escape(row.documentId)+'" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for '+escape(row.documentNumber)+'" title="Document actions">⋯</button>'+
        '<div popover="manual" data-tradelink-action-menu id="tl-doc-menu-'+escape(row.documentId)+'" class="tl-ref-actions-menu">'+
@@ -2252,7 +2253,7 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
 /** Verified signed audit rows only. Never synthesize a workflow history from
  * a document's status or from local preview fields.
  */
-export function renderTradeLinkSavedWorkflowHistory(events){
+export function renderTradeLinkSavedWorkflowHistory(events,documentCreatedAt){
  if(!Array.isArray(events)||!events.length)return '';
  const items=events.slice(0,25).filter(event=>
   Number.isSafeInteger(event?.revision)&&event.revision>=1&&
@@ -2266,7 +2267,7 @@ export function renderTradeLinkSavedWorkflowHistory(events){
   '<thead><tr><th scope="col">Revision</th><th scope="col">Event</th>'+
   '<th scope="col">Time</th><th scope="col">Signed actor ID</th>'+
   '<th scope="col">Reason</th></tr></thead><tbody>'+
-  items.map(e=>'<tr><td>'+escape(e.revision)+'</td><td>'+escape(e.operation)+
+  items.map(e=>'<tr><td>'+escape(tradeLinkDisplayRevision(e.revision,documentCreatedAt))+'</td><td>'+escape(e.operation)+
    '</td><td><time datetime="'+escape(e.at)+'">'+escape(e.at)+'</time></td>'+
    '<td><code>'+escape(e.actorId)+'</code></td><td>'+
    escape(typeof e.metadata?.reason==='string'?e.metadata.reason:'—')+
@@ -2327,7 +2328,7 @@ export function renderTradeLinkDocumentAttachments(attachments,{
   '</section>';
 }
 function renderTradeLinkRevisionHistory(revisions,{
- documentId,selectedRevision,canManage=false,busy=false
+ documentId,selectedRevision,documentCreatedAt,canManage=false,busy=false
 }={}){
  if(!Array.isArray(revisions)||!revisions.length)return '';
  return '<section class="tl-document-revision-history" aria-labelledby="tl-revision-history-title">'+
@@ -2340,7 +2341,7 @@ function renderTradeLinkRevisionHistory(revisions,{
    const warning=row.snapshotSource==='baseline'&&row.revision>1?
     '<p class="tl-revision-history-warning">Earlier revisions were not retained before revision history activation.</p>':'';
    return '<li class="tl-revision-history-item'+(row.revision===selectedRevision?' is-selected':'')+'">'+
-    '<div class="tl-revision-history-meta"><strong>Revision '+escape(row.revision)+'</strong>'+
+    '<div class="tl-revision-history-meta"><strong>Revision '+escape(tradeLinkDisplayRevision(row.revision,documentCreatedAt))+'</strong>'+
      '<span class="tl-revision-state'+(row.approved?' is-approved':'')+'">'+escape(state)+'</span>'+
      (current?'<span class="tl-revision-current">Current</span>':'')+
      '<small>'+escape(stamp)+'</small></div>'+
@@ -2412,7 +2413,7 @@ export function renderTradeLinkDocumentRepository({detail,workspaceId,
        'Preview/Edit'+'</a></p>':'')+
      '<div class="tl-document-preview-close"><button type="button" class="secondary" data-action="tradelink-document-preview-close">Close document preview</button></div>'+
      renderTradeLinkRevisionHistory(selection.revisions,{
-      documentId:selection.documentId,selectedRevision:selectedRecord.revision,
+      documentId:selection.documentId,selectedRevision:selectedRecord.revision,documentCreatedAt:selectedRecord.created_at,
       canManage:canManage||(creatorMode&&linked?.createdByActor===true),busy:view.busy
      })+selectedPreview+
      (linked&&canManage&&selectedRecord.revision===linked.revision?
@@ -2424,7 +2425,7 @@ export function renderTradeLinkDocumentRepository({detail,workspaceId,
        busy:view.busy
       }):'')+
      (linked&&canManage&&selectedRecord.revision===latestRecord.revision?
-      renderTradeLinkSavedWorkflowHistory(selection?.events):'')+
+      renderTradeLinkSavedWorkflowHistory(selection?.events,selectedRecord.created_at):'')+
    '</section>':'')+'</section>';
 }
 export function renderTradeLinkDraftWorkspace({detail,workspaceId,view=initialTradeLinkDraftView(),canManage=false,canCreate=canManage,actorId='',actorName='',actorEmail='',showModuleTabs=true,actorModuleRole='',moduleNavigation=''}={}){
