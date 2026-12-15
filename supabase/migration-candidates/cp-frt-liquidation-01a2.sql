@@ -36,7 +36,7 @@ BEGIN
  FROM public.frt_liquidation_items i
  WHERE i.workspace_id=p_workspace_id AND i.liquidation_id=v_liquidation.id;
  SELECT COALESCE(jsonb_agg(jsonb_build_object(
-  'id',a.id,'name',a.file_name,'type',a.mime_type,'size',a.file_size,
+  'id',a.id,'name',a.file_name,'type',a.mime_type,'size',a.file_size,'path',a.object_path,
   'available',EXISTS(SELECT 1 FROM storage.objects o WHERE o.bucket_id='frt-attachments'
    AND o.name=a.object_path AND o.metadata->>'size'=a.file_size::text)
  ) ORDER BY a.created_at,a.id),'[]'::jsonb) INTO v_attachments
