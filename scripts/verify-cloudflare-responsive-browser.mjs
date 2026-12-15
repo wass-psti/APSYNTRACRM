@@ -31,13 +31,23 @@ try {
       hasTouch: viewport.hasTouch,
     });
     const page = await context.newPage();
-    const response = await page.goto(base + '/APSYNTRACRM/', { waitUntil: 'domcontentloaded' });
-    assert.equal(response?.status(), 200, viewport.name + ' CRM entry must return HTTP 200');
     const authPageErrors = [];
     page.on('pageerror', error => authPageErrors.push(error.message));
     page.on('console', message => {
       if (message.type() === 'error') authPageErrors.push(message.text());
     });
+    page.on('requestfailed', request => {
+      if (request.url().includes('/frontend/')) {
+        authPageErrors.push('REQUEST_FAILED ' + request.url() + ' ' + (request.failure()?.errorText || 'unknown'));
+      }
+    });
+    page.on('response', response => {
+      if (response.status() >= 400 && response.url().includes('/frontend/')) {
+        authPageErrors.push('HTTP_' + response.status() + ' ' + response.url());
+      }
+    });
+    const response = await page.goto(base + '/APSYNTRACRM/', { waitUntil: 'domcontentloaded' });
+    assert.equal(response?.status(), 200, viewport.name + ' CRM entry must return HTTP 200');
     try {
       await page.locator('#app .aps-auth-v2').waitFor({ state: 'visible', timeout: 20000 });
       await page.locator('#app .aps-auth-v2 #login-form input#email[type="email"]').waitFor({
