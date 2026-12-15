@@ -170,7 +170,7 @@ test("ordinary CRM routes and user-created board routes remain unaffected", () =
     "#/overview",
     "#/boards",
     "#/settings",
-    "#/role-configuration",
+    "#/native-application-access",
     "#/boards/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/items",
   ]) {
     const result = workspaceApplicationRouteAccess(route, otherWorkspaceId);
