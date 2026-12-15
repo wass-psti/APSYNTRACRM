@@ -31,7 +31,7 @@ function renderSupportingDocuments(attachments){
    '<li class="frt-collab-comment"><strong>'+escape(file.name)+'</strong><p>'+escape(file.size)+' bytes · '+escape(file.type)+'</p>'+
    '<button type="button" class="secondary" data-frt-liquidation-download="'+escape(file.id)+'"'+(file.available?'':' disabled')+'>'+icon('download')+'Download</button>'+
    (file.available?'':' <span>Stored file unavailable</span>')+'</li>').join('')+'</ul>':'<p>No saved supporting documents.</p>')+
-  '<label class="field">Add supporting documents<input type="file" accept="image/*,application/pdf,.pdf" multiple data-frt-liquidation-files'+(attachments.length>=FRT_LIQUIDATION_FILE_LIMIT?' disabled':'')+'></label>'+
+  '<label class="field">Add supporting documents<input id="frt-liquidation-documents" name="frtLiquidationDocuments" type="file" accept="image/*,application/pdf,.pdf" multiple data-frt-liquidation-files'+(attachments.length>=FRT_LIQUIDATION_FILE_LIMIT?' disabled':'')+'></label>'+
   '<ul class="frt-collab-thread" data-frt-staged-files></ul><p role="status" aria-live="polite" data-frt-file-status>'+attachments.length+' of 20 documents</p></fieldset>';
 }
 export function renderFRTLiquidationForm(snapshot){
