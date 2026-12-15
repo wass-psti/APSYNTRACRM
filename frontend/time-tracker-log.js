@@ -9,7 +9,7 @@ import {manilaDay} from './time-tracker-overview.js';
 import {TT_REGULAR_WORK_MINUTES} from './time-tracker-duration-overtime-policy.js';
 import {mapFrame} from './time-tracker-map.js';
 import {renderTimeTrackerAdminEditor,renderTimeTrackerAdminDeleteDialog,renderTimeTrackerManualClockOut,TT_ADMIN_RECORD_LIMIT} from './time-tracker-record-management.js';
-import {ojtClosureLabel} from './apps/TimeTracker/time-tracker-ojt.js';
+import {ojtClosureLabel,projectOjtAttendanceMetadata} from './apps/TimeTracker/time-tracker-ojt.js';
 import {renderTimeTrackerOjtAdminEditor} from './apps/TimeTracker/time-tracker-ojt-admin-editor.js';
 import {memberAvatarContent} from './member-avatars.js';
 
@@ -43,9 +43,8 @@ export function timeTrackerLogRowsForSnapshot(snapshot){
    creditedMs:r.clockOut?(r.shiftPolicy?.creditedTotalMs??creditedAttendanceMs(r.clockIn,r.clockOut)):null,
    ...(r.clockOut&&Number.isSafeInteger(r.shiftPolicy?.creditedTotalMs)?{workDurationMs:r.shiftPolicy.creditedTotalMs}:{}),
    revision:Number.isSafeInteger(r.revision)&&r.revision>=1?r.revision:null,
-   ...(r.manualEntry?{manualEntry:r.manualEntry}:{}),
-   ...(Array.isArray(r.noteHistory)?{noteHistory:r.noteHistory}:{}),
-   noteCorrectionAvailable:r.noteCorrectionAvailable===true,
+   ...projectOjtAttendanceMetadata(r.attendanceMetadata||r),
+   noteCorrectionAvailable:r.noteCorrectionAvailable===true||Number.isSafeInteger(r.attendanceMetadata?.revision),
    isOjt:true
   }));
  return [...standard,...ojtRows];
