@@ -90,6 +90,14 @@ test("company profile projection preserves nullable metadata and uses existing l
   );
 });
 
+test("newly provisioned company rows without a short name fall back to their company code", () => {
+  const result = projectFRTCompanyProfile(company({ short_name: null }), {
+    workspaceId,
+    companyCode,
+  });
+  assert.equal(result.shortName, "WASS");
+});
+
 test("signed company profile read works with the existing FRT REQUESTOR membership", async () => {
   const row = company({ registered_address: "Mandaue City, Cebu" });
   const result = await loadFRTCompanyProfile({
