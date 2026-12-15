@@ -1,5 +1,5 @@
 import {FUND_TRACKER_NAV} from './fund-tracker-application.js';
-import {projectFundTrackerRegistry,statusTone,friendlyStatus,frtReferenceActions,frtReferenceAttachmentActions} from './apps/FundTracker/registry-model.js';
+import {projectFundTrackerRegistry,statusTone,friendlyStatus,frtReferenceActions,frtReferenceAttachmentActions} from './apps/FundTracker/registry-model.js?v=cp-frt-attachments-01a-20261215';
 import {lucideMarkup} from './lucide-icons.js';
 import {frtRoleDisplayLabel} from './frt-role-choices.js';
 import {renderFRTComments,renderFRTActivityEvents} from './frt-collaboration-ui.js';
