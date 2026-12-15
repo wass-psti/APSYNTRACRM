@@ -3500,6 +3500,13 @@
       "file": "20261215160000_cp_tt_log_time_correction_attribution.sql",
       "bytes": 11233,
       "sha256": "9a8297a065f07a9014771bd4190007c631b35c79b28b2805b8d7981d9262b36e"
+    },
+    {
+      "version": "20261215170000",
+      "name": "cp_tt_ot_strict_approval_authority",
+      "file": "20261215170000_cp_tt_ot_strict_approval_authority.sql",
+      "bytes": 17307,
+      "sha256": "2b11320601d8aed9d98e5d6d2b97d1a8c6f456c2dc73fb7b86c483b9dc84c4e7"
     }
   ],
   "applied_only": [

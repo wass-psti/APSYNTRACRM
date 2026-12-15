@@ -203,7 +203,7 @@ export function validateManualOvertimeDraft({
 /** Employees from the live TimeTracker directory plus active interns (OJT),
  * both supplied by signed server reads. Intern ids are prefixed 'ojt:'. */
 export function timeTrackerOtManualRoster(access={}){
- const people=(Array.isArray(access.overviewDirectory)?access.overviewDirectory:[])
+ const people=(Array.isArray(access.otDirectory)?access.otDirectory:Array.isArray(access.overviewDirectory)?access.overviewDirectory:[])
   .filter(u=>u&&u.status==='active'&&typeof u.id==='string')
   .map(u=>({id:u.id,status:'active',label:String(u.display_name||'Workforce member'),intern:false}));
  const interns=(Array.isArray(access.ojtInterns)?access.ojtInterns:[])
@@ -402,7 +402,7 @@ export function timeTrackerOtMetrics(rows=[],filters={},at=new Date()){
 const row=(r,access,query='',expandedRequestIds=[],otContractActive=false)=>{
  const initials=r.name.trim().split(/\s+/).slice(0,2).map(v=>v[0]||'').join('').toUpperCase();
  const canReview=r.status==='Submitted'&&r.canReviewOt===true;
- const directory=Array.isArray(access?.overviewDirectory)?access.overviewDirectory:[];
+ const directory=Array.isArray(access?.otDirectory)?access.otDirectory:Array.isArray(access?.overviewDirectory)?access.overviewDirectory:[];
  const decider=r.reviewerName||directory.find(u=>u.id===r.decidedBy)?.display_name;
  const filer=r.filedByName||(r.isManual?(access?.manualOtManager===true?r.submittedByName:''):r.submittedByName||(!r.submittedBy||r.ownerId==='cloud:'+r.submittedBy?r.name:''));
  const decisionLabel=r.status==='Approved'?'Approved by':r.status==='Rejected'?'Rejected by':'Decision';
@@ -553,7 +553,7 @@ function requestForm({date='',reason='',durationMinutes=null,recordId=''}={},now
   '</section></div>';
 }
 function manualRequestForm({employeeId=null,date='',durationMinutes=null,reason=''}={},access={},now=new Date(),busy=false,requests=[],selfName=''){
- const directory=Array.isArray(access.overviewDirectory)?access.overviewDirectory:[];
+ const directory=Array.isArray(access.otDirectory)?access.otDirectory:Array.isArray(access.overviewDirectory)?access.overviewDirectory:[];
  const canManage=access.manualOtManager===true;
  if(!canManage)return '';
  const filing=timeTrackerOtFilingAvailability(access,busy,true);

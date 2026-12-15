@@ -257,10 +257,12 @@ export class TimeTrackerNativeClient{
   const ctx=await checkIdentity(auth,api,{
    userId:who.id,workspaceId:native.workspaceId
   },boardId);
-  const overviewDirectory=includeDirectory?users.filter(u=>u&&u.status==='active'&&
-    typeof u.id==='string'&&(u.id===who.id||TT_TEAM_OVERVIEW_ROLES.includes(moduleRole)))
-    .map(u=>Object.freeze({id:u.id,status:'active',
+  // The signed directory may include peers for roster-authorized OT reviewers
+  // whose attendance view still has Employee scope. Keep the two projections separate.
+  const otDirectory=includeDirectory?users.filter(u=>u&&u.status==='active'&&
+    uuid.test(u.id||'')).map(u=>Object.freeze({id:u.id,status:'active',
       display_name:String(u.display_name||'Workforce member').slice(0,100)})):[];
+  const overviewDirectory=otDirectory.filter(u=>u.id===who.id||TT_TEAM_OVERVIEW_ROLES.includes(moduleRole));
   // The employee directory is loaded only for views that render it or use it
   // for team/overview projections. Clock needs only the signed module role.
   let employees=null;
@@ -273,7 +275,7 @@ export class TimeTrackerNativeClient{
     platformRole:ctx.profile?.platform_role||'Unassigned',
     moduleRole,name:String(self?.display_name||'Signed user').slice(0,100),
     email:typeof who.email==='string'?who.email.trim().toLowerCase():'',
-    overviewDirectory:Object.freeze(overviewDirectory),employees});
+    overviewDirectory:Object.freeze(overviewDirectory),otDirectory:Object.freeze(otDirectory),employees});
 
  }
  /** Only a current signed, board-scoped server v2 capability can unlock Clock. */
@@ -425,7 +427,7 @@ export class TimeTrackerNativeClient{
    if(response.scope==='AUTHORIZED_WORKSPACE_TEAM'&&
       response.bootstrapApprover!==true&&!durationOtApprover&&!manualOtManager)
     deny('Team OT access is not authorized by the signed workspace role');
-   const allowed=new Set(access.overviewDirectory.map(u=>'cloud:'+u.id));
+   const allowed=new Set((departmentOtApprover||manualOtManager?access.otDirectory:access.overviewDirectory).map(u=>'cloud:'+u.id));
    const projected=projectTimeTrackerOtRows(response.rows).filter(row=>
     row.ownerId==='cloud:'+access.userId||
     (response.scope==='AUTHORIZED_WORKSPACE_TEAM'&&

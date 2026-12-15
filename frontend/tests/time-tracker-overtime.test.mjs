@@ -183,6 +183,33 @@ test('filing-only System Admin can load the team OT roster without gaining decis
  assert.match(html,/tt-ot-manual-open/);
  assert.doesNotMatch(html,/data-action="tt-ot-(approve|reject|edit)"/);
 });
+test('Employee-role department head retains signed peer review capabilities without broad attendance scope',async()=>{
+ const request={...rows[0],id:'50000000-0000-4000-8000-000000000001',canReviewOt:true,
+  canReviewDuration:true,otPolicy:'duration-v1'};
+ const snapshot={mode:'ACTIVE',actorId:admin,workspaceId:workspace,
+  scope:'AUTHORIZED_WORKSPACE_TEAM',bootstrapApprover:false,manualOtManager:false,
+  durationOtContract:'tt-duration-ot-1',durationOtApprover:true,
+  durationOtHrApprover:false,departmentOtApprover:true,otSelfApprover:true,
+  otApprovalDepartments:['Engineering'],rows:[request]};
+ const result=await setup({role:'Employee',snapshot}).snapshot(board);
+ assert.equal(result.access.overviewDirectory.length,1);
+ assert.equal(result.access.otDirectory.length,2);
+ assert.equal(result.otRequests.length,1);
+ assert.equal(result.otRequests[0].canReviewOt,true);
+ assert.match(renderAll({requests:result.otRequests,access:result.access,now}),/data-action="tt-ot-approve"/);
+});
+test('IT Administrator filing-only roster remains separate from decision capability',async()=>{
+ const snapshot={mode:'ACTIVE',actorId:admin,workspaceId:workspace,
+  scope:'AUTHORIZED_WORKSPACE_TEAM',bootstrapApprover:false,manualOtManager:true,
+  durationOtContract:'tt-duration-ot-1',durationOtApprover:false,
+  departmentOtApprover:false,rows:[{...rows[0],canReviewOt:false}]};
+ const result=await setup({role:'IT Administrator',platformRole:'employee',snapshot}).snapshot(board);
+ assert.equal(result.access.manualOtManager,true);
+ assert.equal(result.access.durationOtApprover,false);
+ const html=renderAll({requests:result.otRequests,access:result.access,modalOpen:'manual',now});
+ assert.match(html,/Worker One/);
+ assert.doesNotMatch(html,/data-action="tt-ot-approve"/);
+});
 test('legacy signed OT snapshots remain readable before the manual-OT migration is activated',async()=>{
  const snapshot={mode:'ACTIVE',actorId:admin,workspaceId:workspace,
   scope:'OWN_OT_ONLY',bootstrapApprover:false,rows:[]};
