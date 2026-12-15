@@ -80,7 +80,7 @@ test('candidate native route preserves the canonical board dependency, ownership
  assert.ok(app.indexOf('const applicationRoute=workspaceApplicationRouteAccess')<app.indexOf('if(parts[0]===EMPLOYEE_EVALUATION_SECTION)'));
  assert.match(app,/moduleId==='employee-eval'&&state.view===EMPLOYEE_EVALUATION_SECTION/);
  assert.match(app,/parts\[1\]===WORK_MANAGEMENT_BOARD_IDS\.evaluation&&!parts\[2\]/);
- assert.match(app,/preserveContent:preserveDda\|\|preserveToolTraceability\|\|preserveEmployeeEvaluation/);
+ assert.match(app,/preserveContent:unchangedBackground\|\|stableRegistry\|\|preserveDda\|\|preserveToolTraceability\|\|preserveEmployeeEvaluation/);
 });
 test('all actual department values reconcile with employee count, including nonstandard and unassigned',()=>{
  const rows=[{...employee,department:'Engineering'},{...second,department:'QA ONLY'},

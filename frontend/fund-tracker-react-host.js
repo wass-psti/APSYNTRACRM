@@ -43,14 +43,23 @@ export function createFundTrackerRegistryHost({loadHost=loadFundTrackerHost}={})
  function mount({container,result,model,busy,detailBusy,searchQuery,auth,api,userId,workspaceId}={}){
   if(!loaded||!container?.isConnected||result?.status!=='PASS'||!model||busy||!api||
      !auth?.isSignedIn||auth.userId!==userId||!userId||!workspaceId)return false;
-  if(active?.container===container&&active.result===result&&active.model===model&&active.userId===userId&&active.workspaceId===workspaceId)return true;
+  const presentation={result,model,busy,detailBusy,searchQuery};
+  const signature=JSON.stringify(presentation);
+  if(active?.container===container&&active.userId===userId&&active.workspaceId===workspaceId&&active.auth===auth&&active.api===api){
+   if(active.signature===signature)return true;
+   if(typeof active.mounted.update==='function'){
+    if(active.mounted.update(presentation)===false)return false;
+    active.signature=signature;
+    return true;
+   }
+  }
   dispose();
   const fallback=container.innerHTML;
   let mounted;
   try{
    mounted=loaded.mountFundTrackerHost(container,{result,model,busy,detailBusy,searchQuery,auth,api,userId,workspaceId});
    if(!container.querySelector('[data-frt-react-table]'))throw Error('Fund Tracker register did not render');
-   active={container,mounted,result,model,userId,workspaceId};
+   active={container,mounted,auth,api,signature,result,model,userId,workspaceId};
    container.setAttribute('data-frt-react-root','true');
    const navigation=container.closest?.('.frt-ref')?.querySelector('[data-frt-detail-navigation]');
    if(navigation&&typeof loaded.mountFundTrackerDetailNavigation==='function'){

@@ -107,7 +107,7 @@ test('app shell delegates same-scope DOM reconciliation to the tested helper',()
  assert.match(shell,/sidebarSignature,/);
  assert.match(shell,/renderSidebar:sidebar/);
  assert.match(shell,/selectedNavigation:currentSidebarNavigation\(\)/);
- assert.match(shell,/preserveContent:preserveDda/);
+ assert.match(shell,/preserveContent:unchangedBackground\|\|stableRegistry\|\|preserveDda/);
  assert.match(shell,/shellIdentity=identity/);
  assert.match(shell,/shellSidebarSignature=sidebarSignature/);
 });
@@ -137,7 +137,9 @@ test('route completion uses the tested stale-response guard and hash navigation 
 test('the shell DOM helper updates content without replacing the shell, sidebar, or header',()=>{
  assert.equal(typeof updateExistingApplicationShell,'function');
  const source = readFileSync('frontend/application-shell-dom.js','utf8');
- assert.match(source,/existing\.querySelector\('\.main-content'\)\.innerHTML\s*=\s*body/);
- assert.match(source,/existing\.querySelector\('\.breadcrumb strong'\)\.textContent\s*=\s*breadcrumb/);
+ assert.match(source,/if \(!preserveContent\) existing\.querySelector\('\.main-content'\)\.innerHTML = body/);
+ assert.match(source,/const crumb=existing\.querySelector\('\.breadcrumb strong'\)/);
+ assert.match(source,/if\(crumb\.textContent!==breadcrumb\)crumb\.textContent=breadcrumb/);
+
  assert.match(source,/aria-current/);
 });

@@ -408,7 +408,7 @@ test('empty add-user search explains why a registered member is excluded',()=>{
 test('shared shell retains same-scope Teams host and background refresh uses quiet controller path',()=>{
  const app=readFileSync('frontend/app.js','utf8');
  assert.match(app,/const preserveTeams=body===/);
- assert.match(app,/preserveContent:preserveDda[^\n]+\|\|preserveTeams/);
+ assert.match(app,/preserveContent:unchangedBackground\|\|stableRegistry\|\|preserveDda[^\n]+\|\|preserveTeams/);
  assert.match(app,/teamsController\.load\(\{background:true\}\)/);
  assert.match(app,/teamsController\?\.hasPendingEdit\(\)/);
  assert.match(app,/function invalidateSignedSyncView[^\n]+\n teamsController\?\.unmount\(\)/);

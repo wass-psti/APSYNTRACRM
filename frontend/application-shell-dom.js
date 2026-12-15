@@ -46,7 +46,9 @@ export function updateExistingApplicationShell({
   if (oldNavScroll) oldNavScroll.scrollTop = scrollTop;
  }
 
- existing.querySelector('.breadcrumb strong').textContent = breadcrumb;
- existing.querySelector('.top-avatar').innerHTML = avatarMarkup;
+ const crumb=existing.querySelector('.breadcrumb strong');
+ if(crumb.textContent!==breadcrumb)crumb.textContent=breadcrumb;
+ const avatar=existing.querySelector('.top-avatar');
+ if(avatar.innerHTML!==avatarMarkup)avatar.innerHTML=avatarMarkup;
  if (!preserveContent) existing.querySelector('.main-content').innerHTML = body;
 }
