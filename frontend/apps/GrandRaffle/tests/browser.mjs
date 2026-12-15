@@ -148,6 +148,19 @@ try {
     await click(a, "Export results");
     const csv = await readFile(await (await download).path(), "utf8");
     assert.equal(csv.match(/Completed/g).length, 3);
+    await a.setViewportSize({ width: 320, height: 700 });
+    const resetGeometry = await btn(a, reset).evaluate((button) => {
+      const text = [...button.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+      const range = document.createRange();
+      range.selectNode(text);
+      const bounds = button.getBoundingClientRect();
+      const lines = [...range.getClientRects()].filter((rect) => rect.width > 0);
+      return {
+        oneLine: lines.length === 1,
+        insideViewport: bounds.left >= 0 && bounds.right <= innerWidth + 1,
+      };
+    });
+    assert.deepEqual(resetGeometry, { oneLine: true, insideViewport: true });
     await click(a, reset);
     await click(a, "Confirm reset");
     await s.getByText("4 eligible entries").waitFor();
