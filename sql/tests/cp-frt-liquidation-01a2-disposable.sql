@@ -84,6 +84,9 @@ BEGIN
  old_items:=jsonb_build_array(jsonb_build_object('description','Legacy','receiptDate',CURRENT_DATE::text,'amount','25.00'));
  old_result:=public.frt_submit_liquidation_v2(ws,legacy_req,jsonb_build_object('items',old_items,'submissionKey',key));
  IF old_result->>'spentAmount'<>'25.00' THEN RAISE EXCEPTION 'Legacy submission changed'; END IF;
+ INSERT INTO public.frt_memberships(workspace_id,user_id,role,enabled,status)
+ VALUES(ws,outsider,'REQUESTOR',true,'active')
+ ON CONFLICT (workspace_id,user_id) DO UPDATE SET role='REQUESTOR',enabled=true,status='active';
  PERFORM set_config('request.jwt.claim.sub',outsider::text,true);
  caught:=false;
  BEGIN
