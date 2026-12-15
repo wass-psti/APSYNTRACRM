@@ -129,7 +129,11 @@ export function collectFRTBatchLiquidationForm(modal) {
   return cards
     .filter((card) => {
       const state = cardState.get(card);
-      return state?.include.checked && card.dataset.frtBatchCompleted !== "true";
+      return (
+        state?.include.checked &&
+        card.dataset.frtBatchCompleted !== "true" &&
+        card.dataset.frtBatchNeedsRefresh !== "true"
+      );
     })
     .map((card) => ({
       requestId: card.dataset.requestId,
@@ -152,11 +156,16 @@ export function updateFRTBatchRequestStatus(modal, result) {
     return;
   }
 
+  card.dataset.frtBatchNeedsRefresh = "true";
+  const state = cardState.get(card);
+  if (state) state.include.checked = false;
   if (status) {
     const prefix =
       result.status === "NOT_ATTEMPTED" ? "Not attempted" : "Not confirmed";
     status.textContent =
-      prefix + (result.message ? ": " + String(result.message).slice(0, 180) : ".");
+      prefix +
+      (result.message ? ": " + String(result.message).slice(0, 150) : ".") +
+      " Refresh and reopen before retrying.";
   }
 }
 
@@ -166,7 +175,9 @@ export function setFRTBatchLiquidationBusy(modal, busy) {
     const state = cardState.get(card);
     if (!state) continue;
 
-    const completed = card.dataset.frtBatchCompleted === "true";
+    const completed =
+      card.dataset.frtBatchCompleted === "true" ||
+      card.dataset.frtBatchNeedsRefresh === "true";
     if (busy) {
       state.include.disabled = true;
       state.controls.forEach((control) => {
