@@ -23,6 +23,7 @@ export function historicalEditorMarkup(row){
  if(!historicalEditable(row))throw Error('Historical detail editing is not available for this record.');
  const field=([key,label])=>{
   const value=esc(row[key]);
+  if(key==='vat_rate')return '<label>'+label+'<input type="text" name="vat_rate" value="'+value+'" inputmode="decimal" list="oi-history-vat-rates" placeholder="Unknown" autocomplete="off"><datalist id="oi-history-vat-rates"><option value="12" label="12% VAT"></option><option value="0" label="0% — no VAT charged"></option></datalist></label>';
   if(key==='notes')return '<label>'+label+'<textarea name="'+key+'" rows="3" maxlength="12000">'+value+'</textarea></label>';
   return '<label>'+label+'<input type="text" name="'+key+'" value="'+value+'" maxlength="'+maxLength(key)+'"'+
    (dates.has(key)?' placeholder="YYYY-MM-DD"':money.has(key)?' inputmode="decimal"':key==='currency'?' list="oi-history-currencies" placeholder="Unknown"':'')+'></label>';
