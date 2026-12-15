@@ -37,7 +37,7 @@ export function renderFRTBatchSelection(requests = [], companyCode = "") {
           escape(request.requestId) +
           '"> <strong>' +
           escape(request.title || "Untitled request") +
-          "</strong></label></legend><p class="note">" +
+          "</strong></label></legend><p class=\"note\">" +
           escape(request.voucher || "No voucher") +
           " · " +
           escape(request.status || "Status unavailable") +
