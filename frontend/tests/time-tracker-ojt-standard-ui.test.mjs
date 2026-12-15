@@ -75,3 +75,26 @@ test('signed shared-read completion overrides a stale active personal snapshot',
  assert.equal(view.active,null);
  assert.equal(view.records[0].status,'Completed');
 });
+
+
+test('signed OJT policy supplies the same shift-start indicator and cutoff without borrowing a shared-account policy',()=>{
+ const policy={rule:'standard',shiftCreditStart:'2026-11-30T00:00:00.000Z',
+  regularShiftEnd:'2026-11-30T10:00:00.000Z',scheduledCutoff:'2026-11-30T14:30:00.000Z',
+  requestedOtMinutes:300,paidOtMinutes:270,scheduledRegularMs:32400000,
+  scheduledOtMs:16200000,scheduledTotalMs:48600000};
+ const row={...cliveRow,clockIn:'2026-11-29T23:46:33.000Z',shiftPolicy:policy};
+ const attendance=reconcileOjtAttendanceSnapshot(personalEmpty,{...sharedRead,internAttendance:[row,otherRow]},internA);
+ const view=projectTimeTrackerOjtView(result,selected,attendance,now);
+ assert.equal(view.active.shiftPolicy.shiftCreditStart,policy.shiftCreditStart);
+ assert.equal(view.autoClockout.cutoffAt,policy.scheduledCutoff);
+ assert.equal(view.autoClockout.overtimeCutoffAt,policy.scheduledCutoff);
+ const html=renderTimeTrackerNative({result,ojtSelected:selected,ojtAttendance:attendance,now});
+ assert.match(html,/data-tt-ojt-shift-start>9-Hour Shift Starts At:/);
+ assert.match(html,/9-Hour Shift Starts At: <strong>0?8:00\s*AM/i);
+});
+test('missing or invalid signed OJT policy does not invent a shift start',()=>{
+ const row={...cliveRow,shiftPolicy:{rule:'standard',shiftCreditStart:'invalid'}};
+ const attendance=reconcileOjtAttendanceSnapshot(personalEmpty,{...sharedRead,internAttendance:[row]},internA);
+ const html=renderTimeTrackerNative({result,ojtSelected:selected,ojtAttendance:attendance,now});
+ assert.match(html,/9-Hour Shift Starts At: <strong>Policy unavailable/);
+});
