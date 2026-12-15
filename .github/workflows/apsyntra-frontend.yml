@@ -584,37 +584,8 @@ jobs:
           WRANGLER_SEND_METRICS: 'false'
         run: |
           set -euo pipefail
-          versions_json="$(npx --yes wrangler@4.166.0 versions list --name apsyntracrm --json)"
-          version_id="$(printf '%s' "$versions_json" | node -e '
-            let input = "";
-            process.stdin.on("data", chunk => input += chunk);
-            process.stdin.on("end", () => {
-              const data = JSON.parse(input);
-              const isId = value => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
-              function findVersion(value) {
-                if (Array.isArray(value)) {
-                  for (const item of value) {
-                    const id = item?.id ?? item?.version_id ?? item?.versionId;
-                    if (isId(id)) return id;
-                    const nested = findVersion(item);
-                    if (nested) return nested;
-                  }
-                } else if (value && typeof value === "object") {
-                  for (const key of ["items", "versions", "result", "data"]) {
-                    const nested = findVersion(value[key]);
-                    if (nested) return nested;
-                  }
-                }
-                return null;
-              }
-              const id = findVersion(data);
-              if (!id) {
-                console.error("No prior production Worker version was found; deployment is blocked.");
-                process.exit(1);
-              }
-              process.stdout.write(id);
-            });
-          ')"
+          deployment_json="$(npx --yes wrangler@4.166.0 deployments status --name apsyntracrm --json)"
+          version_id="$(printf '%s' "$deployment_json" | node scripts/cloudflare-active-rollback-version.mjs)"
           echo "version_id=$version_id" >> "$GITHUB_OUTPUT"
           npx --yes wrangler@4.166.0 versions deploy "${version_id}@100%" --name apsyntracrm --dry-run --yes
           base='https://apsyntracrm.watchdog-521.workers.dev'
