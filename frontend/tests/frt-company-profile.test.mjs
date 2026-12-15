@@ -489,7 +489,7 @@ test("company profile logo is linked before signed readback and voucher reuse", 
   const api = apiFor([row]);
   const originalRpc = api.rpc;
   api.rpc = async (name, args) => {
-    if (name === "frt_update_company_profile") events.push("profile-save");
+    if (name === "frt_update_company_profile_v2") events.push("profile-save");
     return originalRpc(name, args);
   };
   const png = Object.assign(
@@ -565,7 +565,7 @@ test("company profile save failure removes only the newly uploaded unlinked logo
         membership: { user_id: userId, workspace_id: workspaceId, enabled: true, status: "active", role: "REQUESTOR" },
         companies: [row],
       };
-    if (name === "frt_update_company_profile") {
+    if (name === "frt_update_company_profile_v2") {
       events.push("profile-save");
       throw new Error("profile save failed");
     }
