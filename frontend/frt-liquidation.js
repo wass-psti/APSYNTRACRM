@@ -47,6 +47,21 @@ export function projectFRTDraftReconciliation(requestedAmount,items){
   balanceAmount:money(difference<0n?-difference:difference)
  };
 }
+/** Allocations are descriptive; only the signed request amount drives settlement. */
+export function projectFRTExpenseAllocation(requestedAmount,items){
+ const signedAmount=String(requestedAmount??'').trim();
+ if(!amount.test(signedAmount))throw err('Requested amount is unavailable.');
+ const {items:parsed}=validateFRTReceipts(items,{extended:true});
+ const allocated=parsed.reduce((sum,row)=>sum+(row.requestedAmount===null?0n:cents(row.requestedAmount)),0n);
+ const difference=cents(signedAmount)-allocated;
+ return {allocatedAmount:money(allocated),allocationDifference:money(difference<0n?-difference:difference),
+  allocationLabel:difference===0n?'Fully allocated':difference>0n?'Unallocated':'Above request',
+  rows:parsed.map(row=>{
+   if(row.requestedAmount===null)return null;
+   const d=cents(row.requestedAmount)-cents(row.amount);
+   return {label:d===0n?'Balanced':d>0n?'To Return':'Excess',amount:money(d<0n?-d:d)};
+  })};
+}
 async function signed({auth,api,workspaceId}){
  const user=await auth?.getVerifiedUser();
  const context=await api?.context();
@@ -75,7 +90,7 @@ export async function loadFRTLiquidation({auth,api,workspaceId,requestId,allowed
  if(data.detailVersion!==undefined&&data.detailVersion!==1)throw err('Liquidation details contract is unsupported.',409);
  if(data.detailVersion===1){
   validateLiquidationAttachmentSnapshot(data.attachments,workspaceId,requestId);
-  if(data.items.length)validateFRTReceipts(data.items,{extended:true});
+  // Historical receipts may predate mandatory receipt dates; preserve their existing read access.
  }
  return data;
 }
@@ -83,7 +98,7 @@ export async function downloadFRTLiquidationAttachment({auth,api,transport,works
  const snapshot=await loadFRTLiquidation({auth,api,workspaceId,requestId,allowedRequestIds});
  const row=snapshot.attachments?.find(item=>item.id===attachmentId);
  if(!row)throw err('Supporting document is not linked to this liquidation.',404);
- const actor=auth.userId;
+ const actor=await signed({auth,api,workspaceId});
  const result=await readLiquidationFile({transport,row});
  if(await signed({auth,api,workspaceId})!==actor)throw err('Signed workspace changed during download.',409);
  return result;
