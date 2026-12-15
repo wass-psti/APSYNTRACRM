@@ -297,6 +297,7 @@ jobs:
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01e2-worker-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-02a-worker-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-03a-worker-browser.mjs "$base"
+          CHROME_BIN="$BROWSER" node scripts/cp-oi-react-01a-worker-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01b-responsive-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01c-management-browser.mjs "$base"
