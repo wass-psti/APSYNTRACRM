@@ -34,7 +34,9 @@ try{
     document.documentElement.dataset.apsMondayTheme=theme;
     const {renderFundTrackerNative}=await import('./frontend/fund-tracker-ui.js');
     const adapter=await import('./frontend/fund-tracker-react-host.js');
+    const {reconcileRegistryPresentation}=await import('./frontend/navigation/stable-registry-presentation.js');
     const slot=document.querySelector('.main-content');
+    let lastStablePresentation=null;
     if(innerWidth<=570)document.querySelector('.shell').classList.add('apsm-shell','apsm-destination-route');
     const auth={isSignedIn:true,userId};
     let rpcCalls=0;
@@ -68,13 +70,16 @@ try{
      adapter.disposeFundTrackerRegistryReact();
      let bridge;
      const start=performance.now();
-     slot.innerHTML=renderFundTrackerNative({result,...filters,onRegistryModel:value=>{bridge=value;}});
+     const markup=renderFundTrackerNative({result,...filters,onRegistryModel:value=>{bridge=value;}});
+     slot.innerHTML=markup;
      const host=slot.querySelector('[data-frt-react-host]');
      if(!host||!bridge)throw Error('Missing native model bridge');
      const nativeMs=performance.now()-start;
      const expected=signature(host);
      const mountStart=performance.now();
-     if(react&&!adapter.mountFundTrackerRegistryReact({container:host,...bridge,auth,api,userId,workspaceId}))throw Error('React mount failed');
+     const props={container:host,...bridge,auth,api,userId,workspaceId};
+     if(react&&!adapter.mountFundTrackerRegistryReact(props))throw Error('React mount failed');
+     if(react)lastStablePresentation={host,bridge,result,filters,markup,props};
      const mountMs=performance.now()-mountStart;
      if(react){
       same(expected,signature(host),result.role+' '+result.companyCode);
@@ -92,6 +97,45 @@ try{
       if(controls.length!==5||controls.some(control=>{const box=control.getBoundingClientRect();return box.left<bounds.left-1||box.right>bounds.right+1||box.width<=0;}))throw Error('Filter controls overflow the available workspace');
      }
      return {host,bridge,nativeMs,mountMs,overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth)};
+    }
+    function stableRefreshCheck(){
+     const current=lastStablePresentation;
+     if(!current||current.host.getAttribute('data-frt-react-root')!=='true')throw Error('No mounted Fund Tracker React presentation');
+     const host=current.host,table=host.querySelector('[data-frt-react-table]');
+     const firstRow=host.querySelector('tr[data-frt-react-request]'),requestId=firstRow?.dataset.frtReactRequest;
+     const search=host.querySelector('input[name="search"]'),scroll=host.querySelector('.frt-ref-table-scroll');
+     const drawer=slot.querySelector('[data-frt-detail-root]');
+     if(!table||!firstRow||!requestId||!search||!scroll||!drawer)throw Error('Fund Tracker stable refresh controls missing');
+     const menu=host.querySelector('details');if(menu)menu.open=true;
+     search.value='UNSAVED-FRT-SEARCH';search.focus();
+     scroll.scrollLeft=Math.min(100,Math.max(0,scroll.scrollWidth-scroll.clientWidth));
+     const horizontalBefore=scroll.scrollLeft;
+     const maxScroll=Math.max(0,document.documentElement.scrollHeight-innerHeight);
+     window.scrollTo(0,Math.min(160,maxScroll));
+     const scrollBefore=window.scrollY,rowTopBefore=firstRow.getBoundingClientRect().top;
+     for(let cycle=0;cycle<20;cycle++){
+      if(!adapter.mountFundTrackerRegistryReact(current.props))throw Error('Fund Tracker unchanged update failed at cycle '+cycle);
+      if(host.querySelector('[data-frt-react-table]')!==table||host.querySelector('tr[data-frt-react-request]')!==firstRow)throw Error('Fund Tracker remounted during unchanged cycle '+cycle);
+     }
+     const updateRequest=request=>request.requestId===requestId?{...request,title:'SYNTHETIC-UPDATED-REQUEST'}:request;
+     const changedResult={...current.result,requests:current.result.requests.map(updateRequest)};
+     if(current.result.register?.requests)changedResult.register={...current.result.register,requests:current.result.register.requests.map(updateRequest)};
+     let changedBridge=null;
+     const changedMarkup=renderFundTrackerNative({result:changedResult,...current.filters,onRegistryModel:value=>{changedBridge=value;}});
+     if(!changedBridge||!reconcileRegistryPresentation(slot,changedMarkup,current.markup))throw Error('Fund Tracker native presentation reconciliation failed');
+     const changedProps={container:host,...changedBridge,auth,api,userId,workspaceId};
+     if(!adapter.mountFundTrackerRegistryReact(changedProps))throw Error('Fund Tracker changed-data update failed');
+     const updatedRow=host.querySelector('tr[data-frt-react-request="'+requestId+'"]');
+     const state={cycles:20,remounts:0,tableSame:host.querySelector('[data-frt-react-table]')===table,rowSame:updatedRow===firstRow,
+      changedData:updatedRow?.innerText.includes('SYNTHETIC-UPDATED-REQUEST')===true,
+      drawerSame:slot.querySelector('[data-frt-detail-root]')===drawer,searchSame:host.querySelector('input[name="search"]')===search,
+      searchValue:search.value,focusPreserved:document.activeElement===search,menuOpen:menu?menu.open:null,
+      horizontalBefore,horizontalAfter:scroll.scrollLeft,scrollBefore,scrollAfter:window.scrollY,
+      rowTopBefore,rowTopAfter:updatedRow?.getBoundingClientRect().top};
+     if(!state.tableSame||!state.rowSame||!state.changedData||!state.drawerSame||!state.searchSame||state.searchValue!=='UNSAVED-FRT-SEARCH'||!state.focusPreserved||
+        state.horizontalBefore!==state.horizontalAfter||state.scrollBefore!==state.scrollAfter||Math.abs(state.rowTopBefore-state.rowTopAfter)>1||menu&&!state.menuOpen)
+      throw Error('Fund Tracker state preservation failed: '+JSON.stringify(state));
+     return state;
     }
     const presentation=[];
     for(const mode of ['unified','local']){
@@ -282,6 +326,11 @@ try{
     const reviewBox=review.querySelector('.modal').getBoundingClientRect();
     if(reviewBox.left<0||reviewBox.right>innerWidth+1)throw Error('Approval review overflow');
     review.remove();
+    }
+    if(theme==='light'){
+     render(full,{detailResult:details,selectedRequestId:requests[0].requestId});
+     const stable=stableRefreshCheck();
+     if(stable.cycles!==20||stable.remounts!==0)throw Error('Fund Tracker stable refresh acceptance failed');
     }
     return {presentation,roleFixtures,filterFixtures:cases.length+2,medianMountMs:median};
    },{companies,requests,summary,aging,userId,workspaceId,theme});
