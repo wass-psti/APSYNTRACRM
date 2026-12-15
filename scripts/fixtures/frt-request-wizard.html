@@ -15,9 +15,8 @@
         <button type="button" class="modal-close" aria-label="Close">×</button>
       </div>
       <form id="modal-form">
-        <div id="fields"></div>
         <div class="modal-actions">
-          <button type="button" class="secondary">Cancel</button>
+          <button type="button" class="secondary" data-dismiss>Cancel</button>
           <button type="submit" class="primary">Submit Fund Request</button>
         </div>
       </form>
@@ -36,14 +35,14 @@
       { code: "PSTI", name: "PLC Systems Technik, Inc." },
       { code: "WAO", name: "Watchdog Automation OPC" },
     ];
-    document.querySelector("#fields").innerHTML = renderFRTRequestWizard({
+    document.querySelector("#modal-form").insertAdjacentHTML("afterbegin", renderFRTRequestWizard({
       companies,
       selectedCompany: "WASS",
       requestDate: "2026-12-03",
-    });
+    }));
 
     const view = document.querySelector(".frt-wizard-backdrop");
-    enhanceFRTRequestWizard(view);
+    window.__setWizardStep = enhanceFRTRequestWizard(view).setStep;
     document.querySelector("#modal-form").addEventListener("submit", (event) => {
       event.preventDefault();
       window.__submitted = collectFRTWizardRequest(new FormData(event.currentTarget));
