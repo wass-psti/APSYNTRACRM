@@ -39,3 +39,61 @@ test('paperclip shown only for verified positive counts; metadata action uses ex
   if(count!==undefined)assert.equal(actions.menu[1].section,'attachments');
  }
 });
+
+const companyRows=[
+ {code:'WASS',name:'Watchdog Automation Sales & Services'},
+ {code:'WAO',name:'Watchdog Automation OPC'},
+ {code:'PSTI',name:'PLC Systems Technik, Inc.'}
+];
+test('unified attachment counts are loaded for each originating company',async()=>{
+ const calls=[];
+ const ids={
+  WASS:'11111111-1111-4111-8111-111111111111',
+  WAO:'33333333-3333-4333-8333-333333333333',
+  PSTI:'44444444-4444-4444-8444-444444444444'
+ };
+ const api={rpc:async(name,args)=>{
+  calls.push({name,args});
+  return [{request_id:ids[args.p_company],count:args.p_company==='PSTI'?0:1}];
+ }};
+ const result=await loadFRTAttachmentCountsByCompany({
+  api,workspaceId,companies:companyRows,
+  requests:Object.entries(ids).map(([companyCode,requestId])=>({companyCode,requestId})),
+  fallbackCompanyCode:'WASS'
+ });
+ assert.deepEqual(calls.map(call=>call.args.p_company).sort(),['PSTI','WAO','WASS']);
+ assert.equal(result.counts[ids.WASS],1);
+ assert.equal(result.counts[ids.WAO],1);
+ assert.equal(result.counts[ids.PSTI],0);
+ assert.deepEqual(result.unavailableCompanies,[]);
+});
+test('one company metadata outage does not disable other companies',async()=>{
+ const ids={WASS:requestId,WAO:other,PSTI:id};
+ const result=await loadFRTAttachmentCountsByCompany({
+  api:{rpc:async(name,args)=>{
+   if(args.p_company==='WAO')throw Error('WAO metadata temporarily unavailable');
+   return [{request_id:ids[args.p_company],count:args.p_company==='PSTI'?0:2}];
+  }},
+  workspaceId,companies:companyRows,
+  requests:Object.entries(ids).map(([companyCode,requestId])=>({companyCode,requestId}))
+ });
+ assert.equal(result.counts[requestId],2);
+ assert.equal(result.counts[id],0);
+ assert.equal(result.counts[other],undefined);
+ assert.deepEqual(result.unavailableCompanies,['WAO']);
+});
+test('attachment actions resolve the request company from the unified register',()=>{
+ const report={companyCode:'WASS',companies:companyRows,
+  requests:[{requestId,title:'WASS request'}],
+  register:{status:'PASS',requests:[
+   {requestId:other,companyCode:'WAO',title:'WAO request'},
+   {requestId:id,companyCode:'PSTI',title:'PSTI request'}
+  ]}};
+ assert.deepEqual(resolveFRTAttachmentRequest(report,other),
+  {requestId:other,companyCode:'WAO',title:'WAO request'});
+ assert.deepEqual(resolveFRTAttachmentRequest(report,id),
+  {requestId:id,companyCode:'PSTI',title:'PSTI request'});
+ assert.equal(resolveFRTAttachmentRequest(report,requestId).companyCode,'WASS');
+ assert.equal(resolveFRTAttachmentRequest(report,'55555555-5555-4555-8555-555555555555'),null);
+ assert.equal(resolveFRTAttachmentRequest({...report,companies:[companyRows[0]]},other),null);
+});
