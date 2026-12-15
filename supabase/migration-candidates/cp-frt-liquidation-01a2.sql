@@ -120,7 +120,9 @@ BEGIN
    length(COALESCE(v_item->>'vendorAddress',''))>500 OR
    length(COALESCE(v_item->>'vendorTin',''))>100 OR
    (NULLIF(v_item->>'requestedAmount','') IS NOT NULL AND
-    v_item->>'requestedAmount' !~ '^[0-9]{1,12}([.][0-9]{1,2})?
+    v_item->>'requestedAmount' !~ '^[0-9]{1,12}([.][0-9]{1,2})?$')
+  ) THEN RAISE EXCEPTION 'Invalid extended receipt details' USING errcode='22023'; END IF;
+  v_date:=(v_item->>'receiptDate')::date;
   v_amount:=(v_item->>'amount')::numeric;
   IF v_amount<=0 THEN RAISE EXCEPTION 'Receipt amount must be positive' USING errcode='22023'; END IF;
   v_total:=v_total+v_amount;
@@ -146,7 +148,7 @@ BEGIN
   (l.id IS NOT NULL AND (v_revision IS NULL OR v_revision<>l.updated_at::text)) THEN
   RAISE EXCEPTION 'Stale liquidation revision' USING errcode='40001';
  END IF;
- -- Existing receipts must not be silently stripped by a stale frontend.
+ -- Existing details must not be silently stripped by a stale frontend.
  IF NOT v_extended AND l.id IS NOT NULL AND EXISTS(
   SELECT 1 FROM public.frt_liquidation_items i
   WHERE i.liquidation_id=l.id AND i.workspace_id=p_workspace_id
@@ -162,291 +164,11 @@ BEGIN
  END IF;
  FOR v_file IN SELECT value FROM jsonb_array_elements(v_files) LOOP
   IF jsonb_typeof(v_file)<>'object'
-   OR COALESCE(v_file->>'path','') !~ ('^'||p_workspace_id::text||'/'||p_request_id::text||'/[0-9a-fA-F-]{36}([.][A-Za-z0-9]{1,12})?
-   workspace_id,fund_request_id,submitted_by,submitted_at,notes,total_spent,
-   excess_or_deficit,submission_key,submission_hash,submission_revision
-  ) VALUES (p_workspace_id,p_request_id,auth.uid(),now(),
-   NULLIF(p_payload->>'notes',''),v_total,r.total_amount-v_total,v_key,v_hash,now())
-  RETURNING * INTO l;
- ELSE
-  v_new_revision:=GREATEST(now(),l.updated_at+interval '1 microsecond');
-  UPDATE public.frt_liquidations SET submitted_by=auth.uid(),submitted_at=now(),
-   notes=NULLIF(p_payload->>'notes',''),total_spent=v_total,
-   excess_or_deficit=r.total_amount-v_total,reviewed_by=NULL,reviewed_at=NULL,
-   updated_at=v_new_revision,submission_revision=v_new_revision,
-   submission_key=v_key,submission_hash=v_hash
-  WHERE id=l.id RETURNING * INTO l;
-  DELETE FROM public.frt_liquidation_items
-  WHERE workspace_id=p_workspace_id AND liquidation_id=l.id;
- END IF;
- FOR v_item IN SELECT value FROM jsonb_array_elements(v_items) LOOP
-  INSERT INTO public.frt_liquidation_items(
-   workspace_id,liquidation_id,description,vendor,or_invoice_no,receipt_date,amount,
-   requested_amount,vendor_address,vendor_tin
-  ) VALUES (p_workspace_id,l.id,trim(v_item->>'description'),
-   NULLIF(v_item->>'vendor',''),NULLIF(v_item->>'orInvoiceNo',''),
-   (v_item->>'receiptDate')::date,(v_item->>'amount')::numeric,
-   CASE WHEN v_extended THEN NULLIF(v_item->>'requestedAmount','')::numeric END,
-   CASE WHEN v_extended THEN NULLIF(v_item->>'vendorAddress','') END,
-   CASE WHEN v_extended THEN NULLIF(v_item->>'vendorTin','') END);
- END LOOP;
- -- Register and link only after the request/revision and every binary have been validated.
- -- The existing attachment RPC and audit path execute in this same database transaction.
- FOR v_file IN SELECT value FROM jsonb_array_elements(v_files) LOOP
-  v_attachment:=public.frt_register_attachment(p_workspace_id,p_request_id,
-   v_file->>'path',v_file->>'name',v_file->>'type',(v_file->>'size')::bigint,'liquidation_receipt');
-  UPDATE public.frt_attachments SET liquidation_id=l.id
-  WHERE id=(v_attachment->>'id')::uuid AND workspace_id=p_workspace_id AND fund_request_id=p_request_id;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Supporting document registration failed'; END IF;
- END LOOP;
- UPDATE public.frt_requests SET liquidation_status='SUBMITTED',updated_at=now()
- WHERE workspace_id=p_workspace_id AND id=p_request_id;
- INSERT INTO public.frt_audit_logs(workspace_id,fund_request_id,user_id,action,details)
- VALUES(p_workspace_id,p_request_id,auth.uid(),'LIQUIDATION_SUBMITTED',
- jsonb_build_object('total',v_total,'receiptCount',jsonb_array_length(v_items)));
- RETURN jsonb_build_object('ok',true,'replayed',false,'revision',l.updated_at::text,
-  'spentAmount',v_total::text,'remainingAmount',(r.total_amount-v_total)::text);
-END $fn$;
-)
-  ) THEN RAISE EXCEPTION 'Invalid extended receipt details' USING errcode='22023'; END IF;
-  v_date:=(v_item->>'receiptDate')::date;
-  v_amount:=(v_item->>'amount')::numeric;
-  IF v_amount<=0 THEN RAISE EXCEPTION 'Receipt amount must be positive' USING errcode='22023'; END IF;
-  v_total:=v_total+v_amount;
- END LOOP;
- v_hash:=md5(jsonb_build_object('items',v_items,'notes',COALESCE(p_payload->>'notes',''))::text);
- SELECT * INTO l FROM public.frt_liquidations
- WHERE workspace_id=p_workspace_id AND fund_request_id=p_request_id FOR UPDATE;
- IF FOUND AND l.submission_key=v_key THEN
-  IF l.submission_revision IS DISTINCT FROM l.updated_at THEN
-   RAISE EXCEPTION 'Stale liquidation revision' USING errcode='40001';
-  END IF;
-  IF l.submission_hash<>v_hash THEN
-   RAISE EXCEPTION 'Submission key reused with different content' USING errcode='23505';
-  END IF;
-  RETURN jsonb_build_object('ok',true,'replayed',true,'revision',l.updated_at::text,
-   'spentAmount',l.total_spent::text,'remainingAmount',l.excess_or_deficit::text);
- END IF;
- IF (l.id IS NULL AND v_revision IS NOT NULL) OR
-  (l.id IS NOT NULL AND (v_revision IS NULL OR v_revision<>l.updated_at::text)) THEN
-  RAISE EXCEPTION 'Stale liquidation revision' USING errcode='40001';
- END IF;
- IF l.id IS NULL THEN
-  INSERT INTO public.frt_liquidations(
-   workspace_id,fund_request_id,submitted_by,submitted_at,notes,total_spent,
-   excess_or_deficit,submission_key,submission_hash,submission_revision
-  ) VALUES (p_workspace_id,p_request_id,auth.uid(),now(),
-   NULLIF(p_payload->>'notes',''),v_total,r.total_amount-v_total,v_key,v_hash,now())
-  RETURNING * INTO l;
- ELSE
-  v_new_revision:=GREATEST(now(),l.updated_at+interval '1 microsecond');
-  UPDATE public.frt_liquidations SET submitted_by=auth.uid(),submitted_at=now(),
-   notes=NULLIF(p_payload->>'notes',''),total_spent=v_total,
-   excess_or_deficit=r.total_amount-v_total,reviewed_by=NULL,reviewed_at=NULL,
-   updated_at=v_new_revision,submission_revision=v_new_revision,
-   submission_key=v_key,submission_hash=v_hash
-  WHERE id=l.id RETURNING * INTO l;
-  DELETE FROM public.frt_liquidation_items
-  WHERE workspace_id=p_workspace_id AND liquidation_id=l.id;
- END IF;
- FOR v_item IN SELECT value FROM jsonb_array_elements(v_items) LOOP
-  INSERT INTO public.frt_liquidation_items(
-   workspace_id,liquidation_id,description,vendor,or_invoice_no,receipt_date,amount
-  ) VALUES (p_workspace_id,l.id,trim(v_item->>'description'),
-   NULLIF(v_item->>'vendor',''),NULLIF(v_item->>'orInvoiceNo',''),
-   (v_item->>'receiptDate')::date,(v_item->>'amount')::numeric);
- END LOOP;
- UPDATE public.frt_requests SET liquidation_status='SUBMITTED',updated_at=now()
- WHERE workspace_id=p_workspace_id AND id=p_request_id;
- INSERT INTO public.frt_audit_logs(workspace_id,fund_request_id,user_id,action,details)
- VALUES(p_workspace_id,p_request_id,auth.uid(),'LIQUIDATION_SUBMITTED',
- jsonb_build_object('total',v_total,'receiptCount',jsonb_array_length(v_items)));
- RETURN jsonb_build_object('ok',true,'replayed',false,'revision',l.updated_at::text,
-  'spentAmount',v_total::text,'remainingAmount',(r.total_amount-v_total)::text);
-END $fn$;
-)
+   OR COALESCE(v_file->>'path','') !~ ('^'||p_workspace_id::text||'/'||p_request_id::text||'/[0-9a-fA-F-]{36}([.][A-Za-z0-9]{1,12})?$')
    OR length(trim(COALESCE(v_file->>'name',''))) NOT BETWEEN 1 AND 250
    OR strpos(v_file->>'name','/')>0 OR strpos(v_file->>'name',chr(92))>0
-   OR COALESCE(v_file->>'type','') !~ '^(image/[A-Za-z0-9.+-]+|application/pdf)
-   workspace_id,fund_request_id,submitted_by,submitted_at,notes,total_spent,
-   excess_or_deficit,submission_key,submission_hash,submission_revision
-  ) VALUES (p_workspace_id,p_request_id,auth.uid(),now(),
-   NULLIF(p_payload->>'notes',''),v_total,r.total_amount-v_total,v_key,v_hash,now())
-  RETURNING * INTO l;
- ELSE
-  v_new_revision:=GREATEST(now(),l.updated_at+interval '1 microsecond');
-  UPDATE public.frt_liquidations SET submitted_by=auth.uid(),submitted_at=now(),
-   notes=NULLIF(p_payload->>'notes',''),total_spent=v_total,
-   excess_or_deficit=r.total_amount-v_total,reviewed_by=NULL,reviewed_at=NULL,
-   updated_at=v_new_revision,submission_revision=v_new_revision,
-   submission_key=v_key,submission_hash=v_hash
-  WHERE id=l.id RETURNING * INTO l;
-  DELETE FROM public.frt_liquidation_items
-  WHERE workspace_id=p_workspace_id AND liquidation_id=l.id;
- END IF;
- FOR v_item IN SELECT value FROM jsonb_array_elements(v_items) LOOP
-  INSERT INTO public.frt_liquidation_items(
-   workspace_id,liquidation_id,description,vendor,or_invoice_no,receipt_date,amount
-  ) VALUES (p_workspace_id,l.id,trim(v_item->>'description'),
-   NULLIF(v_item->>'vendor',''),NULLIF(v_item->>'orInvoiceNo',''),
-   (v_item->>'receiptDate')::date,(v_item->>'amount')::numeric);
- END LOOP;
- UPDATE public.frt_requests SET liquidation_status='SUBMITTED',updated_at=now()
- WHERE workspace_id=p_workspace_id AND id=p_request_id;
- INSERT INTO public.frt_audit_logs(workspace_id,fund_request_id,user_id,action,details)
- VALUES(p_workspace_id,p_request_id,auth.uid(),'LIQUIDATION_SUBMITTED',
- jsonb_build_object('total',v_total,'receiptCount',jsonb_array_length(v_items)));
- RETURN jsonb_build_object('ok',true,'replayed',false,'revision',l.updated_at::text,
-  'spentAmount',v_total::text,'remainingAmount',(r.total_amount-v_total)::text);
-END $fn$;
-)
-  ) THEN RAISE EXCEPTION 'Invalid extended receipt details' USING errcode='22023'; END IF;
-  v_date:=(v_item->>'receiptDate')::date;
-  v_amount:=(v_item->>'amount')::numeric;
-  IF v_amount<=0 THEN RAISE EXCEPTION 'Receipt amount must be positive' USING errcode='22023'; END IF;
-  v_total:=v_total+v_amount;
- END LOOP;
- v_hash:=md5(jsonb_build_object('items',v_items,'notes',COALESCE(p_payload->>'notes',''))::text);
- SELECT * INTO l FROM public.frt_liquidations
- WHERE workspace_id=p_workspace_id AND fund_request_id=p_request_id FOR UPDATE;
- IF FOUND AND l.submission_key=v_key THEN
-  IF l.submission_revision IS DISTINCT FROM l.updated_at THEN
-   RAISE EXCEPTION 'Stale liquidation revision' USING errcode='40001';
-  END IF;
-  IF l.submission_hash<>v_hash THEN
-   RAISE EXCEPTION 'Submission key reused with different content' USING errcode='23505';
-  END IF;
-  RETURN jsonb_build_object('ok',true,'replayed',true,'revision',l.updated_at::text,
-   'spentAmount',l.total_spent::text,'remainingAmount',l.excess_or_deficit::text);
- END IF;
- IF (l.id IS NULL AND v_revision IS NOT NULL) OR
-  (l.id IS NOT NULL AND (v_revision IS NULL OR v_revision<>l.updated_at::text)) THEN
-  RAISE EXCEPTION 'Stale liquidation revision' USING errcode='40001';
- END IF;
- IF l.id IS NULL THEN
-  INSERT INTO public.frt_liquidations(
-   workspace_id,fund_request_id,submitted_by,submitted_at,notes,total_spent,
-   excess_or_deficit,submission_key,submission_hash,submission_revision
-  ) VALUES (p_workspace_id,p_request_id,auth.uid(),now(),
-   NULLIF(p_payload->>'notes',''),v_total,r.total_amount-v_total,v_key,v_hash,now())
-  RETURNING * INTO l;
- ELSE
-  v_new_revision:=GREATEST(now(),l.updated_at+interval '1 microsecond');
-  UPDATE public.frt_liquidations SET submitted_by=auth.uid(),submitted_at=now(),
-   notes=NULLIF(p_payload->>'notes',''),total_spent=v_total,
-   excess_or_deficit=r.total_amount-v_total,reviewed_by=NULL,reviewed_at=NULL,
-   updated_at=v_new_revision,submission_revision=v_new_revision,
-   submission_key=v_key,submission_hash=v_hash
-  WHERE id=l.id RETURNING * INTO l;
-  DELETE FROM public.frt_liquidation_items
-  WHERE workspace_id=p_workspace_id AND liquidation_id=l.id;
- END IF;
- FOR v_item IN SELECT value FROM jsonb_array_elements(v_items) LOOP
-  INSERT INTO public.frt_liquidation_items(
-   workspace_id,liquidation_id,description,vendor,or_invoice_no,receipt_date,amount
-  ) VALUES (p_workspace_id,l.id,trim(v_item->>'description'),
-   NULLIF(v_item->>'vendor',''),NULLIF(v_item->>'orInvoiceNo',''),
-   (v_item->>'receiptDate')::date,(v_item->>'amount')::numeric);
- END LOOP;
- UPDATE public.frt_requests SET liquidation_status='SUBMITTED',updated_at=now()
- WHERE workspace_id=p_workspace_id AND id=p_request_id;
- INSERT INTO public.frt_audit_logs(workspace_id,fund_request_id,user_id,action,details)
- VALUES(p_workspace_id,p_request_id,auth.uid(),'LIQUIDATION_SUBMITTED',
- jsonb_build_object('total',v_total,'receiptCount',jsonb_array_length(v_items)));
- RETURN jsonb_build_object('ok',true,'replayed',false,'revision',l.updated_at::text,
-  'spentAmount',v_total::text,'remainingAmount',(r.total_amount-v_total)::text);
-END $fn$;
-
-   OR COALESCE(v_file->>'size','') !~ '^[0-9]{1,8}
-   workspace_id,fund_request_id,submitted_by,submitted_at,notes,total_spent,
-   excess_or_deficit,submission_key,submission_hash,submission_revision
-  ) VALUES (p_workspace_id,p_request_id,auth.uid(),now(),
-   NULLIF(p_payload->>'notes',''),v_total,r.total_amount-v_total,v_key,v_hash,now())
-  RETURNING * INTO l;
- ELSE
-  v_new_revision:=GREATEST(now(),l.updated_at+interval '1 microsecond');
-  UPDATE public.frt_liquidations SET submitted_by=auth.uid(),submitted_at=now(),
-   notes=NULLIF(p_payload->>'notes',''),total_spent=v_total,
-   excess_or_deficit=r.total_amount-v_total,reviewed_by=NULL,reviewed_at=NULL,
-   updated_at=v_new_revision,submission_revision=v_new_revision,
-   submission_key=v_key,submission_hash=v_hash
-  WHERE id=l.id RETURNING * INTO l;
-  DELETE FROM public.frt_liquidation_items
-  WHERE workspace_id=p_workspace_id AND liquidation_id=l.id;
- END IF;
- FOR v_item IN SELECT value FROM jsonb_array_elements(v_items) LOOP
-  INSERT INTO public.frt_liquidation_items(
-   workspace_id,liquidation_id,description,vendor,or_invoice_no,receipt_date,amount
-  ) VALUES (p_workspace_id,l.id,trim(v_item->>'description'),
-   NULLIF(v_item->>'vendor',''),NULLIF(v_item->>'orInvoiceNo',''),
-   (v_item->>'receiptDate')::date,(v_item->>'amount')::numeric);
- END LOOP;
- UPDATE public.frt_requests SET liquidation_status='SUBMITTED',updated_at=now()
- WHERE workspace_id=p_workspace_id AND id=p_request_id;
- INSERT INTO public.frt_audit_logs(workspace_id,fund_request_id,user_id,action,details)
- VALUES(p_workspace_id,p_request_id,auth.uid(),'LIQUIDATION_SUBMITTED',
- jsonb_build_object('total',v_total,'receiptCount',jsonb_array_length(v_items)));
- RETURN jsonb_build_object('ok',true,'replayed',false,'revision',l.updated_at::text,
-  'spentAmount',v_total::text,'remainingAmount',(r.total_amount-v_total)::text);
-END $fn$;
-)
-  ) THEN RAISE EXCEPTION 'Invalid extended receipt details' USING errcode='22023'; END IF;
-  v_date:=(v_item->>'receiptDate')::date;
-  v_amount:=(v_item->>'amount')::numeric;
-  IF v_amount<=0 THEN RAISE EXCEPTION 'Receipt amount must be positive' USING errcode='22023'; END IF;
-  v_total:=v_total+v_amount;
- END LOOP;
- v_hash:=md5(jsonb_build_object('items',v_items,'notes',COALESCE(p_payload->>'notes',''))::text);
- SELECT * INTO l FROM public.frt_liquidations
- WHERE workspace_id=p_workspace_id AND fund_request_id=p_request_id FOR UPDATE;
- IF FOUND AND l.submission_key=v_key THEN
-  IF l.submission_revision IS DISTINCT FROM l.updated_at THEN
-   RAISE EXCEPTION 'Stale liquidation revision' USING errcode='40001';
-  END IF;
-  IF l.submission_hash<>v_hash THEN
-   RAISE EXCEPTION 'Submission key reused with different content' USING errcode='23505';
-  END IF;
-  RETURN jsonb_build_object('ok',true,'replayed',true,'revision',l.updated_at::text,
-   'spentAmount',l.total_spent::text,'remainingAmount',l.excess_or_deficit::text);
- END IF;
- IF (l.id IS NULL AND v_revision IS NOT NULL) OR
-  (l.id IS NOT NULL AND (v_revision IS NULL OR v_revision<>l.updated_at::text)) THEN
-  RAISE EXCEPTION 'Stale liquidation revision' USING errcode='40001';
- END IF;
- IF l.id IS NULL THEN
-  INSERT INTO public.frt_liquidations(
-   workspace_id,fund_request_id,submitted_by,submitted_at,notes,total_spent,
-   excess_or_deficit,submission_key,submission_hash,submission_revision
-  ) VALUES (p_workspace_id,p_request_id,auth.uid(),now(),
-   NULLIF(p_payload->>'notes',''),v_total,r.total_amount-v_total,v_key,v_hash,now())
-  RETURNING * INTO l;
- ELSE
-  v_new_revision:=GREATEST(now(),l.updated_at+interval '1 microsecond');
-  UPDATE public.frt_liquidations SET submitted_by=auth.uid(),submitted_at=now(),
-   notes=NULLIF(p_payload->>'notes',''),total_spent=v_total,
-   excess_or_deficit=r.total_amount-v_total,reviewed_by=NULL,reviewed_at=NULL,
-   updated_at=v_new_revision,submission_revision=v_new_revision,
-   submission_key=v_key,submission_hash=v_hash
-  WHERE id=l.id RETURNING * INTO l;
-  DELETE FROM public.frt_liquidation_items
-  WHERE workspace_id=p_workspace_id AND liquidation_id=l.id;
- END IF;
- FOR v_item IN SELECT value FROM jsonb_array_elements(v_items) LOOP
-  INSERT INTO public.frt_liquidation_items(
-   workspace_id,liquidation_id,description,vendor,or_invoice_no,receipt_date,amount
-  ) VALUES (p_workspace_id,l.id,trim(v_item->>'description'),
-   NULLIF(v_item->>'vendor',''),NULLIF(v_item->>'orInvoiceNo',''),
-   (v_item->>'receiptDate')::date,(v_item->>'amount')::numeric);
- END LOOP;
- UPDATE public.frt_requests SET liquidation_status='SUBMITTED',updated_at=now()
- WHERE workspace_id=p_workspace_id AND id=p_request_id;
- INSERT INTO public.frt_audit_logs(workspace_id,fund_request_id,user_id,action,details)
- VALUES(p_workspace_id,p_request_id,auth.uid(),'LIQUIDATION_SUBMITTED',
- jsonb_build_object('total',v_total,'receiptCount',jsonb_array_length(v_items)));
- RETURN jsonb_build_object('ok',true,'replayed',false,'revision',l.updated_at::text,
-  'spentAmount',v_total::text,'remainingAmount',(r.total_amount-v_total)::text);
-END $fn$;
-
+   OR COALESCE(v_file->>'type','') !~ '^(image/[A-Za-z0-9.+-]+|application/pdf)$'
+   OR COALESCE(v_file->>'size','') !~ '^[0-9]{1,8}$'
   THEN RAISE EXCEPTION 'Invalid supporting document' USING errcode='22023'; END IF;
   IF (v_file->>'size')::bigint NOT BETWEEN 1 AND 15728640
    OR NOT EXISTS(SELECT 1 FROM storage.objects o WHERE o.bucket_id='frt-attachments'
@@ -474,67 +196,22 @@ END $fn$;
  END IF;
  FOR v_item IN SELECT value FROM jsonb_array_elements(v_items) LOOP
   INSERT INTO public.frt_liquidation_items(
-   workspace_id,liquidation_id,description,vendor,or_invoice_no,receipt_date,amount
+   workspace_id,liquidation_id,description,vendor,or_invoice_no,receipt_date,amount,
+   requested_amount,vendor_address,vendor_tin
   ) VALUES (p_workspace_id,l.id,trim(v_item->>'description'),
    NULLIF(v_item->>'vendor',''),NULLIF(v_item->>'orInvoiceNo',''),
-   (v_item->>'receiptDate')::date,(v_item->>'amount')::numeric);
+   (v_item->>'receiptDate')::date,(v_item->>'amount')::numeric,
+   CASE WHEN v_extended THEN NULLIF(v_item->>'requestedAmount','')::numeric END,
+   CASE WHEN v_extended THEN NULLIF(v_item->>'vendorAddress','') END,
+   CASE WHEN v_extended THEN NULLIF(v_item->>'vendorTin','') END);
  END LOOP;
- UPDATE public.frt_requests SET liquidation_status='SUBMITTED',updated_at=now()
- WHERE workspace_id=p_workspace_id AND id=p_request_id;
- INSERT INTO public.frt_audit_logs(workspace_id,fund_request_id,user_id,action,details)
- VALUES(p_workspace_id,p_request_id,auth.uid(),'LIQUIDATION_SUBMITTED',
- jsonb_build_object('total',v_total,'receiptCount',jsonb_array_length(v_items)));
- RETURN jsonb_build_object('ok',true,'replayed',false,'revision',l.updated_at::text,
-  'spentAmount',v_total::text,'remainingAmount',(r.total_amount-v_total)::text);
-END $fn$;
-)
-  ) THEN RAISE EXCEPTION 'Invalid extended receipt details' USING errcode='22023'; END IF;
-  v_date:=(v_item->>'receiptDate')::date;
-  v_amount:=(v_item->>'amount')::numeric;
-  IF v_amount<=0 THEN RAISE EXCEPTION 'Receipt amount must be positive' USING errcode='22023'; END IF;
-  v_total:=v_total+v_amount;
- END LOOP;
- v_hash:=md5(jsonb_build_object('items',v_items,'notes',COALESCE(p_payload->>'notes',''))::text);
- SELECT * INTO l FROM public.frt_liquidations
- WHERE workspace_id=p_workspace_id AND fund_request_id=p_request_id FOR UPDATE;
- IF FOUND AND l.submission_key=v_key THEN
-  IF l.submission_revision IS DISTINCT FROM l.updated_at THEN
-   RAISE EXCEPTION 'Stale liquidation revision' USING errcode='40001';
-  END IF;
-  IF l.submission_hash<>v_hash THEN
-   RAISE EXCEPTION 'Submission key reused with different content' USING errcode='23505';
-  END IF;
-  RETURN jsonb_build_object('ok',true,'replayed',true,'revision',l.updated_at::text,
-   'spentAmount',l.total_spent::text,'remainingAmount',l.excess_or_deficit::text);
- END IF;
- IF (l.id IS NULL AND v_revision IS NOT NULL) OR
-  (l.id IS NOT NULL AND (v_revision IS NULL OR v_revision<>l.updated_at::text)) THEN
-  RAISE EXCEPTION 'Stale liquidation revision' USING errcode='40001';
- END IF;
- IF l.id IS NULL THEN
-  INSERT INTO public.frt_liquidations(
-   workspace_id,fund_request_id,submitted_by,submitted_at,notes,total_spent,
-   excess_or_deficit,submission_key,submission_hash,submission_revision
-  ) VALUES (p_workspace_id,p_request_id,auth.uid(),now(),
-   NULLIF(p_payload->>'notes',''),v_total,r.total_amount-v_total,v_key,v_hash,now())
-  RETURNING * INTO l;
- ELSE
-  v_new_revision:=GREATEST(now(),l.updated_at+interval '1 microsecond');
-  UPDATE public.frt_liquidations SET submitted_by=auth.uid(),submitted_at=now(),
-   notes=NULLIF(p_payload->>'notes',''),total_spent=v_total,
-   excess_or_deficit=r.total_amount-v_total,reviewed_by=NULL,reviewed_at=NULL,
-   updated_at=v_new_revision,submission_revision=v_new_revision,
-   submission_key=v_key,submission_hash=v_hash
-  WHERE id=l.id RETURNING * INTO l;
-  DELETE FROM public.frt_liquidation_items
-  WHERE workspace_id=p_workspace_id AND liquidation_id=l.id;
- END IF;
- FOR v_item IN SELECT value FROM jsonb_array_elements(v_items) LOOP
-  INSERT INTO public.frt_liquidation_items(
-   workspace_id,liquidation_id,description,vendor,or_invoice_no,receipt_date,amount
-  ) VALUES (p_workspace_id,l.id,trim(v_item->>'description'),
-   NULLIF(v_item->>'vendor',''),NULLIF(v_item->>'orInvoiceNo',''),
-   (v_item->>'receiptDate')::date,(v_item->>'amount')::numeric);
+ -- Register and link only after every binary and the request revision have been validated.
+ FOR v_file IN SELECT value FROM jsonb_array_elements(v_files) LOOP
+  v_attachment:=public.frt_register_attachment(p_workspace_id,p_request_id,
+   v_file->>'path',v_file->>'name',v_file->>'type',(v_file->>'size')::bigint,'liquidation_receipt');
+  UPDATE public.frt_attachments SET liquidation_id=l.id
+  WHERE id=(v_attachment->>'id')::uuid AND workspace_id=p_workspace_id AND fund_request_id=p_request_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Supporting document registration failed'; END IF;
  END LOOP;
  UPDATE public.frt_requests SET liquidation_status='SUBMITTED',updated_at=now()
  WHERE workspace_id=p_workspace_id AND id=p_request_id;
