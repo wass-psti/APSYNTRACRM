@@ -103,6 +103,24 @@ test('valid company switching sends exact workspace/company filters to existing 
  assert.deepEqual(f.calls.filter(x=>typeof x==='object'&&x.name==='frt_board_list_safe')[0].args,
   {p_workspace_id:ws,p_company:'WASS',p_search:''});
 });
+
+test('finance company selector carries persisted short names and falls back for legacy rows',async()=>{
+ const f=fixture({rows:[],companies:[
+  {code:'PSTI',name:'Process Solutions Technology Inc.',short_name:'PSTI Solutions'},
+  {code:'WASS',name:'Watchdog Automation Sales & Services',short_name:'WASS Sales'}
+ ]});
+ const report=await loadFRTFinanceReadOnly(f);
+ assert.equal(report.status,'PASS');
+ assert.equal(report.companies[0].short_name,'PSTI Solutions');
+ assert.equal(report.companies[1].short_name,'WASS Sales');
+ const html=renderFRTFinanceReadOnly({result:report});
+ assert.match(html,/aria-label="Select PSTI company, PSTI Solutions"/);
+ assert.match(html,/aria-label="Select WASS company, WASS Sales"/);
+
+ const legacy=await loadFRTFinanceReadOnly(fixture({rows:[]}));
+ assert.equal(legacy.status,'PASS');
+ assert.equal(legacy.companies[0].short_name,'PSTI');
+});
 test('signed denial and mismatched membership fail closed',async()=>{
  const denied=await loadFRTFinanceReadOnly(fixture({denied:true}));
  assert.equal(denied.status,'BLOCKED');
