@@ -20,10 +20,12 @@ test('background refresh retains existing rows while loading and reconciles the 
   isCurrent:value=>value===scope,onChange:()=>{}
  });
  const initial=reader.open(scope,true);
+ await Promise.resolve();
  pending[0].resolve({items:[row('one','PO-1')],hasMore:false});
  await initial;
  assert.deepEqual(reader.read(scope).rows,[row('one','PO-1')]);
  const refresh=reader.refresh(scope,true);
+ await Promise.resolve();
  assert.equal(reader.read(scope).busy,true);
  assert.deepEqual(reader.read(scope).rows,[row('one','PO-1')]);
  pending[1].resolve({items:[row('one','PO-1 updated'),row('two','PO-2')],hasMore:false});
@@ -62,6 +64,7 @@ test('failed background refresh retains the last successful rows',async()=>{
  pending[0].resolve({items:[row('one','PO-1')],hasMore:false});
  await initial;
  const refresh=reader.refresh(scope,true);
+ await Promise.resolve();
  pending[1].reject(new Error('synthetic network failure'));
  await refresh;
  assert.equal(reader.read(scope).busy,false);
