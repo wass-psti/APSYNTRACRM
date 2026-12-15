@@ -198,7 +198,7 @@ try {
         }
         const changedRows = rows.map((row, index) =>
           index === 0
-            ? { ...row, status: "Collected", revision: row.revision + 1 }
+            ? { ...row, client_name: "SYNTHETIC-UPDATED-CLIENT", revision: row.revision + 1 }
             : row,
         );
         const changedSnapshot = { ...snapshot, rows: changedRows };
@@ -229,10 +229,10 @@ try {
           hostSame: slot.querySelector("[data-oi-react-host]") === container,
           tableSame: container.querySelector("[data-oi-react-table]") === table,
           rowSame: updatedRow === firstRow,
-          changedStatus: updatedRow?.innerText.includes("Collected") === true,
+          changedData: updatedRow?.querySelector(".oi-client-cell")?.innerText.includes("SYNTHETIC-UPDATED-CLIENT") === true,
           drawerSame: updatedDrawer === beforeDrawer,
           drawerUpdated:
-            updatedDrawer?.innerText.includes("Collected") === true,
+            updatedDrawer?.innerText.includes("SYNTHETIC-UPDATED-CLIENT") === true,
           detailsSame: firstRow.querySelector("details.oi-row-menu") === menu,
           detailsOpen: menu.open,
           firstSelected: checkbox.checked,
@@ -256,7 +256,7 @@ try {
           !state.hostSame ||
           !state.tableSame ||
           !state.rowSame ||
-          !state.changedStatus ||
+          !state.changedData ||
           !state.drawerSame ||
           !state.drawerUpdated ||
           !state.detailsSame ||
