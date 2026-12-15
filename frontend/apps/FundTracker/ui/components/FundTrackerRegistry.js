@@ -1,7 +1,7 @@
 import {createElement as h} from 'react';
 import {Button} from '../../../../react/ui/Button.tsx';
 import {AppIcon} from '../../../../react/ui/AppIcon.tsx';
-import {statusTone,friendlyStatus,frtReferenceActions,frtReferenceAttachmentActions} from '../../registry-model.js';
+import {statusTone,friendlyStatus,frtReferenceActions,frtReferenceAttachmentActions} from '../../registry-model.js?v=cp-frt-attachments-01a-20261215';
 import {lucideNodes} from '../../../../lucide-icons.js';
 import {frtRoleDisplayLabel} from '../../../../frt-role-choices.js';
 
