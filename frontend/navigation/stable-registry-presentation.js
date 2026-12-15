@@ -45,7 +45,10 @@ export function reconcileRegistryPresentation(container,nextMarkup,previousMarku
   // Fast path: unchanged native markup, even if native widgets have hydrated.
   before.replaceChildren();after.replaceChildren();
   if(previous.innerHTML===next.innerHTML)return true;
-  if(plan(previous.content,next.content,container)&&found){
+  const oldChildren=previous.content.childNodes,newChildren=next.content.childNodes;
+  const compatible=oldChildren.length===newChildren.length&&oldChildren.length===container.childNodes.length&&
+   Array.from(oldChildren).every((node,index)=>plan(node,newChildren[index],container.childNodes[index]));
+  if(compatible&&found){
    for(const [node,value] of patches)node.data=value;
    return true;
   }
