@@ -56,5 +56,5 @@ test('board patch defers during unsaved editors and keeps the shell, sidebar and
  assert.match(app,/<div data-board-live-content>/);
  assert.match(app,/document\.addEventListener\('focusout'/);
  assert.match(app,/flushVisibleBoardContent\(\{afterLocalSave:true\}\)/);
- assert.match(app,/if\(\['items','sourcing'\]\.includes\(tab\)\)deferVisibleBoardContent\(\)/);
+ assert.match(app,/if\(\['items','sourcing'\]\.includes\(tab\)\)\{[\s\S]*?if\(changed\|\|changedBoards\|\|presentationChanged\)deferVisibleBoardContent\(\)/);
 });
