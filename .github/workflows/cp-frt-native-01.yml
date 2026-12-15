@@ -6,6 +6,14 @@ on:
       - "frontend/app.js"
       - "frontend/fund-tracker-*.js"
       - "frontend/frt-finance-ui.js"
+      - "frontend/frt-liquidation*.js"
+      - "frontend/tests/frt-liquidation*.test.mjs"
+      - "supabase/migration-candidates/cp-frt-liquidation-01a2.sql"
+      - "supabase/migrations/20261215073808_cp_frt_liquidation_01a2_persistent_expense_details.sql"
+      - "supabase/migration-source-manifest.json"
+      - "scripts/verify-migration-source-manifest.mjs"
+      - "sql/tests/cp-frt-liquidation-01a2-*.sql"
+      - "scripts/cp-frt-flow03g-disposable-lifecycle-acceptance.sh"
       - "frontend/apps/FundTracker/**"
       - "frontend/tests/fund-tracker-*.test.mjs"
       - "scripts/cp-crm-fe-mod-03a-worker-browser.mjs"
@@ -50,8 +58,12 @@ jobs:
           node --check scripts/fund-tracker-native-browser-acceptance.mjs
       - name: Verify generated stylesheet matches the ordered manifest
         run: node scripts/build-priority5-styles.mjs --check
+      - name: Verify registered Supabase migration source hashes and ledger mapping
+        run: node scripts/verify-migration-source-manifest.mjs
       - name: Run complete frontend unit and contract regression suite
         run: npm test
+      - name: Qualify Fund Tracker lifecycle and extended liquidation in disposable PostgreSQL
+        run: bash scripts/cp-frt-flow03g-disposable-lifecycle-acceptance.sh
       - name: Install Chromium for native renderer browser acceptance
         run: npx playwright install --with-deps chromium
       - name: Verify Fund Tracker native renderer and responsive layout in Chromium

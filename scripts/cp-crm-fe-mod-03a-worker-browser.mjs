@@ -234,19 +234,47 @@ try{
     liquidationHost.innerHTML='<section class="modal"><form>'+liquidation.renderFRTLiquidationForm({requestedAmount:'100.00',spentAmount:'0.00',remainingAmount:'100.00',reconciliationState:'NOT_SUBMITTED',items:[{description:'Synthetic receipt',receiptDate:'2026-12-11',amount:'18.25'}]})+'<div class="modal-actions"><button type="submit">Submit liquidation</button></div></form></section>';
     document.body.append(liquidationHost);liquidation.enhanceFRTLiquidationForm(liquidationHost);
     const total=()=>liquidationHost.querySelector('[data-frt-liquidation-draft-total]').textContent;
-    if(total()!=='₱18.25')throw Error('Liquidation saved draft total');
+    const balance=()=>liquidationHost.querySelector('[data-frt-liquidation-draft-balance]').textContent;
+    if(total()!=='₱18.25'||balance()!=='To Return — ₱81.75')throw Error('Liquidation saved draft total');
+    if(!liquidationHost.querySelector('[data-frt-receipt-remove]').disabled)throw Error('Only receipt can be removed');
     liquidationHost.querySelector('[data-frt-receipt-add]').click();
-    if(total()!=='Incomplete receipts')throw Error('Incomplete receipt total');
+    if(total()!=='Incomplete receipts'||balance()!=='Incomplete receipts')throw Error('Incomplete receipt total');
     const row=liquidationHost.querySelectorAll('.frt-receipt-row')[1];
     for(const [name,value] of Object.entries({description:'Second receipt',receiptDate:'2026-12-11',amount:'31.75'})){
      const input=row.querySelector('[data-frt-receipt="'+name+'"]');input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));
     }
     if(total()!=='₱50.00'||liquidation.collectFRTLiquidationForm(liquidationHost).items.length!==2)throw Error('Liquidation exact receipt reconciliation changed');
+    const amount=row.querySelector('[data-frt-receipt="amount"]');
+    for(const [value,expected] of [['81.75','Balanced — ₱0.00'],['81.76','Excess — ₱0.01']]){
+     amount.value=value;amount.dispatchEvent(new Event('input',{bubbles:true}));
+     if(balance()!==expected)throw Error('Draft variance mismatch '+expected);
+    }
     const box=liquidationHost.querySelector('.modal').getBoundingClientRect();
     if(box.left<0||box.right>innerWidth+1||liquidationHost.querySelector('.modal').scrollWidth>liquidationHost.querySelector('.modal').clientWidth+2)throw Error('Liquidation workspace overflow');
     row.querySelector('[data-frt-receipt-remove]').click();
-    if(total()!=='₱18.25')throw Error('Liquidation remove failed');
+    if(total()!=='₱18.25'||balance()!=='To Return — ₱81.75')throw Error('Liquidation remove failed');
     liquidationHost.remove();
+    const extendedHost=document.createElement('div');extendedHost.className='modal-backdrop';
+    const savedId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';let downloaded=null;
+    extendedHost.innerHTML='<section class="modal"><form>'+liquidation.renderFRTLiquidationForm({detailVersion:1,requestedAmount:'100.00',spentAmount:'18.25',remainingAmount:'81.75',reconciliationState:'UNLIQUIDATED',items:[{description:'Extended receipt',receiptDate:'2026-12-15',amount:'18.25',requestedAmount:'20.00',vendorAddress:'Cebu City',vendorTin:'001-002-003'}],attachments:[{id:savedId,name:'Saved receipt.pdf',type:'application/pdf',size:14,available:true}]})+'<div class="modal-actions"><button type="submit">Submit liquidation</button></div></form></section>';
+    document.body.append(extendedHost);
+    liquidation.enhanceFRTLiquidationForm(extendedHost,{downloadAttachment:async id=>{downloaded=id;}});
+    if(extendedHost.querySelector('[data-frt-receipt="vendorTin"]').value!=='001-002-003'||extendedHost.querySelector('[data-frt-receipt="vendorAddress"]').value!=='Cebu City')throw Error('Persistent vendor details were not hydrated');
+    if(!extendedHost.querySelector('[data-frt-allocation-total]').textContent.includes('₱80.00')||!extendedHost.querySelector('[data-frt-expense-variance]').textContent.includes('₱1.75'))throw Error('Allocation variance incorrect');
+    extendedHost.querySelector('[data-frt-liquidation-download]').click();
+    await Promise.resolve();
+    if(downloaded!==savedId)throw Error('Saved document download action not bound');
+    const fileInput=extendedHost.querySelector('[data-frt-liquidation-files]');
+    const selectFiles=files=>{const transfer=new DataTransfer();files.forEach(file=>transfer.items.add(file));fileInput.files=transfer.files;fileInput.dispatchEvent(new Event('change',{bubbles:true}));};
+    selectFiles([new File(['%PDF-1.4'],'receipt.pdf',{type:'application/pdf'})]);
+    if(liquidation.collectFRTLiquidationForm(extendedHost).files.length!==1)throw Error('Supporting document staging failed');
+    selectFiles(Array.from({length:19},(_,i)=>new File(['%PDF-1.4'],'extra-'+i+'.pdf',{type:'application/pdf'})));
+    if(liquidation.collectFRTLiquidationForm(extendedHost).files.length!==1||!extendedHost.querySelector('[data-frt-file-status]').textContent.includes('20'))throw Error('Document limit not enforced');
+    extendedHost.querySelector('[data-frt-remove-file]').click();
+    if(liquidation.collectFRTLiquidationForm(extendedHost).files.length!==0)throw Error('Staged document removal failed');
+    const extendedBox=extendedHost.querySelector('.modal').getBoundingClientRect();
+    if(extendedBox.left<0||extendedBox.right>innerWidth+1||extendedHost.querySelector('.modal').scrollWidth>extendedHost.querySelector('.modal').clientWidth+2)throw Error('Extended liquidation workspace overflow');
+    extendedHost.remove();
     const review=document.createElement('div');review.className='modal-backdrop';
     review.innerHTML='<section class="modal"><form>'+finance.renderFRTActionReview({label:'Finance approval',title:'<Synthetic>',voucher:'DV-FIXTURE',status:'PENDING_APPROVAL',payloadMarkup:'<input name="reason" value="Fixture">'})+'<button type="submit">Confirm Finance approval</button></form></section>';
     document.body.append(review);
