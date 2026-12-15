@@ -99,6 +99,8 @@ export function frtReferenceActions(row,role,detailBusy=false){
 
 /** Keep cross-company row actions limited to signed attachment operations. */
 export function frtReferenceAttachmentActions(row,role,detailBusy=false){
+ if(!['FINANCE_MANAGER','FINANCE_APPROVER'].includes(role))
+  return {quick:[],menu:[]};
  const actions=frtReferenceActions(row,role,detailBusy);
  return {
   quick:actions.quick.filter(item=>item.label==='Upload attachments'),
