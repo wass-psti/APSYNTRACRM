@@ -68,6 +68,14 @@ AS $$
    WHERE a.workspace_id=p_workspace AND a.user_id=p_actor AND a.enabled AND a.scope='all');
 $$;
 
+-- Existing OJT edit and delete RPCs both call this helper.
+CREATE OR REPLACE FUNCTION private.tt_ojt_ot_manager(ws uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
+AS $$
+ SELECT private.tt_ot_can_decide_ojt(auth.uid(),ws);
+$$;
+REVOKE ALL ON FUNCTION private.tt_ojt_ot_manager(uuid) FROM PUBLIC,anon,authenticated,service_role;
+
 -- Filing is independent. Technical admin rights are retained for submission.
 CREATE FUNCTION private.tt_ot_can_file_on_behalf(p_actor uuid,p_workspace uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
@@ -134,10 +142,18 @@ BEGIN
   $o$'manualOtManager',(v_manual_admin OR v_hr),$o$,
   $n$'manualOtManager',private.tt_ot_can_file_on_behalf(v_user,v_ws),$n$),
  ('public.timetracker_ot_snapshot(uuid)',
+  $o$(v_manual_admin AND r.submission_source='manual_admin')$o$,
+  $n$(private.tt_ot_can_file_on_behalf(v_user,v_ws) AND r.submission_source='manual_admin')$n$),
+ ('public.timetracker_ot_snapshot(uuid)',
   $o$CASE WHEN v_bootstrap OR v_ot_approver THEN 'AUTHORIZED_WORKSPACE_TEAM'$o$,
   $n$CASE WHEN v_ot_approver OR private.tt_ot_can_file_on_behalf(v_user,v_ws) THEN 'AUTHORIZED_WORKSPACE_TEAM'$n$),
  ('public.timetracker_ot_snapshot(uuid)',
-  $o$OR (v_ot_approver AND r.submission_source='manual_admin')$o$,
+  $o$WHERE r.workspace_id=v_ws AND r.status<>'Withdrawn' AND (
+   v_bootstrap$o$,
+  $n$WHERE r.workspace_id=v_ws AND r.status<>'Withdrawn' AND (
+   private.tt_ot_can_file_on_behalf(v_user,v_ws)$n$),
+ ('public.timetracker_ot_snapshot(uuid)',
+  $o$OR (private.tt_ot_can_decide(v_user,v_ws,r.owner_id) AND r.submission_source='manual_admin')$o$,
   $n$OR (r.submission_source='manual_admin' AND (private.tt_ot_can_file_on_behalf(v_user,v_ws) OR private.tt_ot_can_decide(v_user,v_ws,r.owner_id)))$n$),
  ('public.timetracker_ot_snapshot(uuid)',
   $o$(wm.user_id IS NOT NULL AND (r.owner_id=v_user OR private.tt_ot_can_decide(v_user,v_ws,r.owner_id)))$o$,
@@ -149,16 +165,18 @@ BEGIN
   $o$'ojtOvertime',CASE WHEN v_ot_approver THEN$o$,
   $n$'ojtOvertime',CASE WHEN v_ot_approver OR private.tt_ot_can_file_on_behalf(v_user,v_ws) THEN$n$),
  ('public.timetracker_ot_submit_manual_duration(uuid,uuid,date,integer,text)',
-  $o$COALESCE(private.tt_role_in_workspace(v_actor,v_ws) IN ('System Admin','HR'),false)$o$,
+  $o$COALESCE(private.tt_role_in_workspace(v_actor,v_ws) IN ('System Admin','HR'),false)
+    OR COALESCE(public.is_platform_admin(v_actor),false)$o$,
   $n$private.tt_ot_can_file_on_behalf(v_actor,v_ws)$n$),
  ('public.timetracker_ot_submit_manual_interval(uuid,uuid,date,time,time,text)',
-  $o$COALESCE(private.tt_role_in_workspace(v_actor,v_ws)='System Admin',false)$o$,
+  $o$COALESCE(private.tt_role_in_workspace(v_actor,v_ws)='System Admin',false) OR COALESCE(public.is_platform_admin(v_actor),false)$o$,
   $n$private.tt_ot_can_file_on_behalf(v_actor,v_ws)$n$),
  ('public.timetracker_ot_submit_manual(uuid,uuid,date,time,time,text)',
   $o$public.module_role_for('time-tracker',v_actor) IS DISTINCT FROM 'System Admin'$o$,
   $n$NOT private.tt_ot_can_file_on_behalf(v_actor,v_ws)$n$),
  ('public.timetracker_ojt_file_ot_admin(uuid,uuid,date,integer,text)',
-  $o$COALESCE(private.tt_role_in_workspace(v_actor,ws) IN ('HR','System Admin'),false)$o$,
+  $o$COALESCE(private.tt_role_in_workspace(v_actor,ws) IN ('HR','System Admin'),false)
+  OR COALESCE(public.is_platform_admin(v_actor),false) OR COALESCE(public.apsyntra_role_is_bootstrap(),false)$o$,
   $n$private.tt_ot_can_file_on_behalf(v_actor,ws)$n$),
  ('public.timetracker_ojt_decide_ot(uuid,uuid,text,timestamptz,text)',
   $o$IF NOT (COALESCE(private.tt_role_in_workspace(auth.uid(),ws) IN ('HR','System Admin'),false)
@@ -167,11 +185,21 @@ BEGIN
  ('private.tt_ojt_ot_rows(uuid,uuid,boolean)',
   $o$review AND r.status$o$,
   $n$review AND private.tt_ot_can_decide_ojt(auth.uid(),ws) AND r.status$n$),
+ ('private.tt_ojt_ot_rows(uuid,uuid,boolean)',
+  $o$'canEditRequest',review, 'canDeleteRequest',review$o$,
+  $n$'canEditRequest',(review AND private.tt_ot_can_decide_ojt(auth.uid(),ws)), 'canDeleteRequest',(review AND private.tt_ot_can_decide_ojt(auth.uid(),ws))$n$),
  ('public.timetracker_ot_edit_request(uuid,uuid,text,integer,text)',
   $o$IF NOT FOUND THEN RAISE EXCEPTION 'OT request unavailable' USING ERRCODE='42501'; END IF;$o$,
   $n$IF NOT FOUND THEN RAISE EXCEPTION 'OT request unavailable' USING ERRCODE='42501'; END IF;
  v_approver:=private.tt_ot_can_decide(v_actor,v_ws,v_owner);$n$),
  ('public.timetracker_ot_edit_request(uuid,uuid,text,integer,text)',
+  $o$(v_req.status='Submitted' OR v_req.owner_id<>v_actor OR v_bootstrap)$o$,
+  $n$(v_req.status='Submitted' OR v_req.owner_id<>v_actor OR private.tt_ot_authority_may_self_decide(v_actor,v_ws))$n$),
+ ('public.timetracker_ot_place_request(uuid,uuid,text,integer,time)',
+  $o$IF NOT FOUND THEN RAISE EXCEPTION 'OT request unavailable' USING ERRCODE='42501'; END IF;$o$,
+  $n$IF NOT FOUND THEN RAISE EXCEPTION 'OT request unavailable' USING ERRCODE='42501'; END IF;
+ v_approver:=private.tt_ot_can_decide(v_actor,v_ws,v_owner);$n$),
+ ('public.timetracker_ot_place_request(uuid,uuid,text,integer,time)',
   $o$(v_req.status='Submitted' OR v_req.owner_id<>v_actor OR v_bootstrap)$o$,
   $n$(v_req.status='Submitted' OR v_req.owner_id<>v_actor OR private.tt_ot_authority_may_self_decide(v_actor,v_ws))$n$),
  ('public.timetracker_ot_delete_request(uuid,uuid,text)',
@@ -216,12 +244,22 @@ BEGIN
   'public.timetracker_ot_decide_duration(uuid,uuid,text)',
   'public.timetracker_ot_decide_manual_duration(uuid,uuid,text)',
   'public.timetracker_ot_edit_decision(uuid,uuid,text,timestamptz,text)',
-  'public.timetracker_ot_snapshot(uuid)']
+  'public.timetracker_ot_snapshot(uuid)',
+  'public.timetracker_ot_edit_request(uuid,uuid,text,integer,text)',
+  'public.timetracker_ot_delete_request(uuid,uuid,text)',
+  'public.timetracker_ot_place_request(uuid,uuid,text,integer,time)',
+  'public.timetracker_notifications(uuid)']
  LOOP
   IF pg_catalog.pg_get_functiondef(f::regprocedure) NOT LIKE '%tt_ot_can_decide%' THEN
    RAISE EXCEPTION 'Missing roster authorization in %',f USING ERRCODE='55000';
   END IF;
  END LOOP;
+ IF pg_catalog.pg_get_functiondef('public.timetracker_ojt_edit_ot(uuid,uuid,text,integer,text)'::regprocedure)
+     NOT LIKE '%tt_ojt_ot_manager%'
+ OR pg_catalog.pg_get_functiondef('public.timetracker_ojt_delete_ot(uuid,uuid,text)'::regprocedure)
+     NOT LIKE '%tt_ojt_ot_manager%' THEN
+  RAISE EXCEPTION 'OJT edit/delete authorization source drift' USING ERRCODE='55000';
+ END IF;
  IF pg_catalog.has_function_privilege('authenticated',
   'public.timetracker_ot_authority_set(uuid,uuid,text,text,boolean,boolean,text)','EXECUTE') THEN
   RAISE EXCEPTION 'App users can still mutate approval authority' USING ERRCODE='55000';
