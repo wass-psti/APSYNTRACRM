@@ -9,8 +9,8 @@ const mode = process.argv[3];
 assert.ok(mode === undefined || mode === '--pre-deployment-baseline', 'Unknown responsive acceptance mode');
 const preDeploymentBaseline = mode === '--pre-deployment-baseline';
 const sanitizeAuthDiagnosticText = value => String(value || '')
-  .replace(/([?&](?:access_token|refresh_token|token|code|invite_token|invitation_token)=)[^&\\s"'<>]+/gi, '$1[redacted]')
-  .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[redacted-email]');
+  .replace(/([?&](?:access_token|refresh_token|token|code|invite_token|invitation_token)=)[^&\s"'<>]+/gi, '$1[redacted]')
+  .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]');
 const executablePath = process.env.CHROME_BIN;
 assert.ok(executablePath, 'CHROME_BIN must point to an installed Chromium browser');
 
