@@ -15,8 +15,8 @@ import {renderTimeTrackerOverview,projectTimeTrackerOverview} from './time-track
 import {renderTimeTrackerLog,timeTrackerLogRowsForSnapshot} from './time-tracker-log.js';
 import {renderTimeTrackerReports} from './time-tracker-reports.js';
 import {renderTimeTrackerCalendar} from './time-tracker-calendar.js';
-import {ojtClosureLabel} from './apps/TimeTracker/time-tracker-ojt.js';
-import {renderTimeTrackerOvertime} from './time-tracker-overtime.js';
+import {ojtClosureLabel,timeTrackerOjtArrival} from './apps/TimeTracker/time-tracker-ojt.js';
+import {renderTimeTrackerOvertime,timeTrackerOtDurationLabel} from './time-tracker-overtime.js';
 import {renderTimeTrackerMyHours} from './time-tracker-my-hours.js';
 import {renderTimeTrackerTeam} from './time-tracker-team.js';
 import {renderTimeTrackerEmployees,canViewTimeTrackerEmployees} from './time-tracker-application.js';
@@ -785,7 +785,7 @@ export function renderTimeTrackerOjtSharedRead(sharedRead){
    r.name,r.department,date(r.clockIn),date(r.clockOut),r.status]))+'</details>'+
   '<details><summary>Overtime ('+ot.length+')</summary>'+
   table(['Employee','Date','Requested Hours','Status'],ot.map(r=>[
-   r.name,r.date,r.durationMinutes===null?'—':String(r.durationMinutes/60),r.status==='Submitted'?'Pending':r.status]))+
+   r.name,r.date,timeTrackerOtDurationLabel(r.durationMinutes),r.status==='Submitted'?'Pending':r.status]))+
   '</details></section>';
 }
 /** Presentation-only projection. Never use the projected access for an RPC or a write. */
@@ -795,7 +795,7 @@ export function projectTimeTrackerOjtView(result,selected,attendance,now=new Dat
   !result.ojtRoster.interns?.some(row=>row.id===selected.id))return null;
  const records=attendance.records.map(row=>({
   ...row,id:'ojt:'+row.id,ownerId:'cloud:'+selected.id,name:row.name||attendance.name,
-  department:'OJT',classification:new Date(Date.parse(row.clockIn)+8*3600000).toISOString().slice(11,16)>'08:00'?'Late':'On time',
+  department:'OJT',...timeTrackerOjtArrival(row.clockIn,row.shiftPolicy),
   creditedMs:row.clockOut?(row.shiftPolicy?.creditedTotalMs??creditedAttendanceMs(row.clockIn,row.clockOut)):null,
   ...(row.clockOut&&Number.isSafeInteger(row.shiftPolicy?.creditedTotalMs)?{workDurationMs:row.shiftPolicy.creditedTotalMs}:{}),isOjt:true
  }));
