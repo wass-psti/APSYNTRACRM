@@ -51,6 +51,9 @@ try {
   let markup = modal(3);
   await page.route(base + "/fluid-fixture", (route) =>
     route.fulfill({ contentType: "text/html", body: fixturePage(markup) }));
+  const projectScrollbarPage = await scrollbarBrowser.newPage({ reducedMotion: "reduce" });
+  projectScrollbarPage.setDefaultTimeout(7000);
+  projectScrollbarPage.on("pageerror", (error) => errors.push(error.message));
   const notificationPage = await scrollbarBrowser.newPage({ reducedMotion: "reduce" });
   notificationPage.setDefaultTimeout(7000);
   notificationPage.on("pageerror", (error) => errors.push(error.message));
@@ -120,6 +123,37 @@ try {
     }
     await drawer.getByRole("button", { name: "Close lead drawer" }).click();
     await drawer.waitFor({ state: "hidden" });
+
+    await projectScrollbarPage.goto(base + "/frontend/tests/fixtures/project-leads-registry.html?lifecycle=1&engineering=1&crmSidebar=1&drawerUi=1");
+    await projectScrollbarPage.addStyleTag({
+      content: "html{overflow-y:scroll}html::-webkit-scrollbar{width:15px}",
+    });
+    await projectScrollbarPage.waitForFunction(() => window.plFixtureReady);
+    await projectScrollbarPage.evaluate((theme) => {
+      document.documentElement.dataset.apsMondayTheme = theme;
+      window.plFixture.open("admin");
+    }, theme);
+    await projectScrollbarPage.getByRole("button", { name: "First Lead", exact: true }).focus();
+    await projectScrollbarPage.keyboard.press("Enter");
+    const scrollbarDrawer = projectScrollbarPage.locator(".pl-lead-drawer[open]");
+    for (const width of sizes.filter((width) => width <= 920)) {
+      await projectScrollbarPage.setViewportSize({ width, height: 850 });
+      await projectScrollbarPage.waitForFunction((width) => innerWidth === width, width);
+      const geometry = await scrollbarDrawer.evaluate((element) => {
+        const viewport = document.documentElement.clientWidth;
+        const box = element.getBoundingClientRect();
+        return {
+          gutter: innerWidth - viewport, left: box.left, right: box.right, viewport,
+          contentFits: element.scrollWidth <= element.clientWidth + 1,
+        };
+      });
+      const label = theme + " Project Leads drawer with classic scrollbar at " + width;
+      assert.ok(geometry.gutter > 0, "fixture must use a classic page scrollbar: " + label);
+      assert.ok(Math.abs(geometry.left) <= 1 && Math.abs(geometry.right - geometry.viewport) <= 1, label);
+      assert.ok(geometry.contentFits, label + " (drawer content)");
+    }
+    await scrollbarDrawer.getByRole("button", { name: "Close lead drawer" }).click();
+    await scrollbarDrawer.waitFor({ state: "hidden" });
 
     for (const width of [320, 390, 768, 1440]) {
       await notificationPage.setViewportSize({ width, height: 850 });
