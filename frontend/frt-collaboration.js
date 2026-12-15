@@ -1,4 +1,4 @@
-import {projectFRTAging} from './frt-finance-readonly.js';
+import {projectFRTAging} from './frt-finance-readonly.js?v=cp-frt-company-management-01a-20261216';
 /** FRT operational collaboration reads and comment writes using existing contracts. */
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const companyPattern=/^[A-Za-z0-9_-]{1,32}$/;
