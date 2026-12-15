@@ -153,8 +153,8 @@ try {
       ).overflowY,
     };
   });
-  assert.ok(bounds.width <= 760 && bounds.width > 400);
-  assert.ok(bounds.height <= 730 && bounds.height >= 450);
+  assert.equal(bounds.width, 928);
+  assert.equal(bounds.height, 764);
   assert.equal(bounds.overflow, "auto");
 
   const restored = await page.evaluate(() =>
@@ -210,6 +210,67 @@ try {
   });
   assert.ok(mobile.width <= 390 && mobile.width >= 300);
   assert.equal(mobile.columns, 1);
+  const layoutCases = [
+    [1440, 900, 928, 2],
+    [1280, 800, 928, 2],
+    [834, 720, 798, 2],
+    [621, 540, 585, 2],
+    [620, 680, 602, 1],
+    [390, 780, 372, 1],
+    [320, 568, 302, 1],
+  ];
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset.apsMondayTheme = value;
+    }, theme);
+    for (const [width, height, expectedWidth, columns] of layoutCases) {
+      await page.setViewportSize({ width, height });
+      for (const stage of [1, 2, 3]) {
+        const layout = await page.locator(".frt-wizard-modal").evaluate((dialog, stage) => {
+          window.__setWizardStep(stage);
+          const rect = dialog.getBoundingClientRect();
+          const header = dialog.querySelector(".modal-head").getBoundingClientRect();
+          const scroller = dialog.querySelector(".frt-wizard-scroll");
+          const body = scroller.getBoundingClientRect();
+          const footer = dialog.querySelector(".modal-actions").getBoundingClientRect();
+          const grid = dialog.querySelector("[data-frt-step]:not([hidden]) .frt-wizard-grid");
+          const inBox = (box, outer) => box.left >= outer.left - 1 && box.right <= outer.right + 1;
+          const buttonsFit = [...dialog.querySelectorAll(".modal-actions button:not([hidden])")]
+            .every((button) => {
+              const box = button.getBoundingClientRect();
+              const range = document.createRange();
+              range.selectNodeContents(button);
+              return inBox(box, footer) && inBox(range.getBoundingClientRect(), box);
+            });
+          const rowCount = new Set(
+            [...dialog.querySelectorAll(".modal-actions button:not([hidden])")]
+              .map((button) => Math.round(button.getBoundingClientRect().top)),
+          ).size;
+          return {
+            width: Math.round(rect.width),
+            columns: getComputedStyle(grid).gridTemplateColumns.split(" ").length,
+            fitsViewport: rect.left >= 0 && rect.right <= innerWidth + 1 &&
+              rect.top >= 0 && rect.bottom <= innerHeight + 1,
+            onlyBodyScrolls: header.bottom <= body.top && body.height > 100 &&
+              footer.top >= body.bottom && footer.bottom <= rect.bottom + 1 &&
+              scroller.scrollWidth <= scroller.clientWidth + 1 &&
+              document.documentElement.scrollWidth <= innerWidth,
+            buttonsFit,
+            rowCount,
+            debug: [header.bottom, body.top, body.bottom, body.height, footer.top, footer.bottom, rect.bottom, scroller.scrollWidth, scroller.clientWidth, document.documentElement.scrollWidth],
+            over: [...scroller.querySelectorAll("*")].filter(e=>e.getBoundingClientRect().right>body.right).slice(0,8).map(e=>[e.localName,e.className,e.getBoundingClientRect().right,body.right]),
+          };
+        }, stage);
+        const label = theme + " " + width + "x" + height + " step " + stage;
+        assert.equal(layout.width, expectedWidth, label);
+        assert.equal(layout.columns, columns, label);
+        assert.equal(layout.fitsViewport && layout.onlyBodyScrolls && layout.buttonsFit, true,
+          label + " " + JSON.stringify(layout));
+        if (width >= 621) assert.equal(layout.rowCount, 1, label);
+      }
+    }
+  }
+
   assert.deepEqual(errors, []);
 
   process.stdout.write(
