@@ -250,15 +250,15 @@ import {FRTAttachmentTransfer} from './frt-attachment-transfer.js';
 import {validateFRTEditSnapshot,hydrateFRTEditWizard,collectFRTEditPayload} from './frt-request-edit.js';
 import {canEditFRTRequest} from './apps/FundTracker/registry-model.js';
 import {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidationForm} from './frt-liquidation-ui.js';
-import {renderFRTActionReview} from './frt-finance-ui.js?v=cp-frt-attachments-01a-20261215';
+import {renderFRTActionReview} from './frt-finance-ui.js?v=cp-frt-company-management-01a-20261216';
 import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './frt-archive-ui.js';
 import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
-import {renderFRTCompanyProfileEditor,hydrateFRTCompanyProfileForm} from './frt-company-profile.js';
+import {renderFRTCompanyProfileEditor,renderFRTCompanyManagementTabs,hydrateFRTCompanyProfileForm} from './frt-company-profile.js?v=cp-frt-company-management-01a-20261216';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
 import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216';
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
-import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-request-optional-payee-20261209';
+import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-company-management-01a-20261216';
 import {createFRTNativeContextCache,reuseFRTNativeContext} from './frt-native-context-cache.js?v=cp-frt-ui-03b5-context-20261211';
 import {renderFundTrackerNative} from './fund-tracker-ui.js';
 import {prepareFundTrackerRegistryReact,mountFundTrackerRegistryReact,disposeFundTrackerRegistryReact,createFRTAttachmentZip} from './fund-tracker-react-host.js?v=cp-frt-attachments-01a-20261215';
@@ -9449,67 +9449,98 @@ async function openFRTDiscussionDialog(requestId,request){
   }
  });
 }
-async function openFRTCompanyProfileDialog(companyCode){
+async function openFRTCompanyProfileDialog(initialCompanyCode){
  const workspaceId=state.context?.workspace_id,boardId=state.boardId;
  const userId=auth.userId,seq=routeSerial;
- if(!workspaceId||!userId||state.frtFinance?.status!=='PASS'||
-  !state.frtFinance?.companies?.some(company=>company.code===companyCode))return;
- const view=openFRTCollabPanel('Company Profile · '+companyCode,
-  '<div class="frt-collab-empty" role="status">Loading persisted company profile…</div>');
+ const companies=(state.frtFinance?.companies||[]).filter(company=>
+  ['WAO','WASS','PSTI'].includes(company?.code));
+ if(!workspaceId||!userId||state.frtFinance?.status!=='PASS'||!companies.length)return;
+ let companyCode=companies.some(company=>company.code===initialCompanyCode)
+  ?initialCompanyCode:companies[0].code;
+ const view=openFRTCollabPanel('Manage Companies',
+  renderFRTCompanyManagementTabs(companies,companyCode));
  const host=view.querySelector('[data-frt-panel-body]');
+ const editorHost=host?.querySelector('[data-frt-company-profile-editor]');
  const current=()=>frtPanelIsCurrent(view,{seq,workspaceId,boardId,userId});
- let profile=null,pendingLogoFile=null,previewUrl='',removeLogo=false,busy=false;
+ let profile=null,pendingLogoFile=null,previewUrl='',removeLogo=false,busy=false,profileLoadSerial=0;
  const revokePreview=()=>{if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl='';}};
- view.addEventListener('click',event=>{
-  if(event.target===view||event.target.closest('[data-frt-collab-close]'))revokePreview();
- });
- try{
-  profile=await fundTracker.loadCompanyProfile({auth,api:db,workspaceId,companyCode});
-  if(profile.logoPath)profile.logoDataUrl=await fundTracker.loadCompanyLogoDataUrl({
-   auth,api:db,workspaceId,companyCode,logoPath:profile.logoPath
+ const setTabs=()=>{
+  host?.querySelectorAll('[data-frt-company-profile-select]').forEach(button=>{
+   button.setAttribute('aria-pressed',String(button.dataset.code===companyCode));
+   button.disabled=busy;
   });
-  if(!current())return;
-  host.innerHTML=renderFRTCompanyProfileEditor(profile);
-  const form=host.querySelector('[data-frt-company-profile-form]');
-  // Persisted company data is authoritative; never retain browser-restored values.
+ };
+ const hasUnsavedChanges=()=>{
+  const form=editorHost?.querySelector('[data-frt-company-profile-form]');
+  if(!form||!profile)return false;
+  const values=new FormData(form);
+  return Boolean(pendingLogoFile||removeLogo)||
+   String(values.get('shortName')||'').trim()!==profile.shortName||
+   String(values.get('legalName')||'').trim()!==profile.legalName||
+   String(values.get('registeredAddress')||'').trim()!==profile.registeredAddress||
+   String(values.get('contactPhone')||'').trim()!==profile.contactPhone||
+   String(values.get('contactEmail')||'').trim()!==profile.contactEmail||
+   String(values.get('taxIdNumber')||'').trim()!==profile.taxIdNumber;
+ };
+ const setStatus=(status,message,isError=false)=>{
+  if(!status)return;
+  status.textContent=message;
+  status.setAttribute('role',isError?'alert':'status');
+ };
+ view.addEventListener('click',event=>{
+  if(event.target===view||event.target.closest('[data-frt-collab-close]')){
+   profileLoadSerial++;revokePreview();
+  }
+ });
+ view.addEventListener('keydown',event=>{
+  if(event.key==='Escape'){profileLoadSerial++;revokePreview();}
+ });
+ host?.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-frt-company-profile-select]');
+  if(!button||!host.contains(button)||busy)return;
+  const nextCode=button.dataset.code;
+  if(!companies.some(company=>company.code===nextCode)||nextCode===companyCode)return;
+  if(hasUnsavedChanges()&&!window.confirm('Discard unsaved changes to '+companyCode+' and open '+nextCode+'?'))return;
+  await loadCompanyProfile(nextCode);
+ });
+ const bindProfileEditor=()=>{
+  const form=editorHost.querySelector('[data-frt-company-profile-form]');
   hydrateFRTCompanyProfileForm(form,profile);
-  const status=host.querySelector('[data-frt-company-profile-status]');
-  const submit=host.querySelector('[data-frt-company-profile-save]');
+  const status=editorHost.querySelector('[data-frt-company-profile-status]');
+  const submit=editorHost.querySelector('[data-frt-company-profile-save]');
   const logoInput=form.querySelector('[name="companyLogo"]');
-  const logoPreview=host.querySelector('[data-frt-company-logo-preview]');
-  const removeButton=host.querySelector('[data-frt-company-logo-remove]');
-  const setStatus=(message,isError=false)=>{
-   if(!status)return;
-   status.textContent=message;
-   status.setAttribute('role',isError?'alert':'status');
-  };
+  const logoPreview=editorHost.querySelector('[data-frt-company-logo-preview]');
+  const removeButton=editorHost.querySelector('[data-frt-company-logo-remove]');
   logoInput.addEventListener('change',()=>{
    pendingLogoFile=logoInput.files?.[0]||null;
    removeLogo=false;revokePreview();
    if(pendingLogoFile){
     previewUrl=URL.createObjectURL(pendingLogoFile);
     logoPreview.innerHTML='<img src="'+e(previewUrl)+'" alt="Selected company logo preview">';
-    setStatus('Logo selected. It will be uploaded when the profile is saved.');
+    setStatus(status,'Logo selected. It will be uploaded when the profile is saved.');
    }else{
     logoPreview.innerHTML=profile.logoDataUrl?
      '<img src="'+e(profile.logoDataUrl)+'" alt="'+e(profile.legalName)+' logo">':
      '<span>No company logo configured</span>';
-    setStatus('');
+    setStatus(status,'');
    }
   });
   removeButton.addEventListener('click',()=>{
    pendingLogoFile=null;removeLogo=true;logoInput.value='';revokePreview();
    logoPreview.innerHTML='<span>Company logo will be removed when saved</span>';
-   setStatus('Logo removal selected. Save the profile to apply it.');
+   setStatus(status,'Logo removal selected. Save the profile to apply it.');
   });
   form.addEventListener('submit',async event=>{
    event.preventDefault();
    if(busy||!current())return;
-   busy=true;submit.disabled=true;setStatus('Saving company profile…');
+   const savingCompanyCode=companyCode;
+   busy=true;submit.disabled=true;setTabs();
+   setStatus(status,'Saving company profile…');
    try{
     const formData=new FormData(form);
-    const saved=await fundTracker.saveCompanyProfileWithLogo({auth,api:db,workspaceId,companyCode,
-     file:pendingLogoFile,removeLogo,profile:{
+    const saved=await fundTracker.saveCompanyProfileWithLogo({auth,api:db,workspaceId,
+     companyCode:savingCompanyCode,file:pendingLogoFile,removeLogo,profile:{
+      shortName:String(formData.get('shortName')||''),
       legalName:String(formData.get('legalName')||''),
       registeredAddress:String(formData.get('registeredAddress')||''),
       contactPhone:String(formData.get('contactPhone')||''),
@@ -9517,29 +9548,54 @@ async function openFRTCompanyProfileDialog(companyCode){
       taxIdNumber:String(formData.get('taxIdNumber')||''),
       logoPath:profile.logoPath
      }});
-    if(!current())return;
+    if(!current()||savingCompanyCode!==companyCode)return;
     pendingLogoFile=null;removeLogo=false;logoInput.value='';revokePreview();
     profile=saved;
     state.frtFinance.companies=state.frtFinance.companies.map(company=>
-     company.code===companyCode?{...company,name:profile.legalName}:company);
+     company.code===savingCompanyCode
+      ?{...company,name:profile.legalName,short_name:profile.shortName}:company);
+    const tabName=host.querySelector('[data-frt-company-profile-select][data-code="'+savingCompanyCode+'"] [data-frt-company-tab-name]');
+    if(tabName)tabName.textContent=profile.shortName;
     render();
-    setStatus(saved.logoLoadError?
-     'Company profile saved and read back. The saved logo preview is unavailable: '+saved.logoLoadError:
-     'Company profile saved and read back successfully. Voucher previews and PDFs will use the saved information.');
-    logoPreview.innerHTML=profile.logoDataUrl?
-     '<img src="'+e(profile.logoDataUrl)+'" alt="'+e(profile.legalName)+' logo">':
-     '<span>No company logo configured</span>';
+    setStatus(status,saved.logoLoadError
+     ?'Company profile saved and read back. The saved logo preview is unavailable: '+saved.logoLoadError
+     :'Company profile saved and read back successfully. Voucher previews and PDFs will use the saved information.');
+    logoPreview.innerHTML=profile.logoDataUrl
+     ?'<img src="'+e(profile.logoDataUrl)+'" alt="'+e(profile.legalName)+' logo">'
+     :'<span>No company logo configured</span>';
    }catch(error){
-    if(current())setStatus(error?.message||'Company profile could not be saved.',true);
+    if(current())setStatus(status,error?.message||'Company profile could not be saved.',true);
    }finally{
     busy=false;
     if(current())submit.disabled=false;
+    setTabs();
    }
   });
- }catch(error){
-  if(current())host.innerHTML='<div class="frt-collab-empty" role="alert">Company profile could not be loaded: '+
-   e(error?.message||'Refresh the company and try again.')+'</div>';
+ };
+ async function loadCompanyProfile(nextCode){
+  const loadSerial=++profileLoadSerial;
+  companyCode=nextCode;profile=null;pendingLogoFile=null;removeLogo=false;revokePreview();
+  busy=true;setTabs();
+  editorHost.innerHTML='<div class="frt-collab-empty" role="status">Loading '+e(companyCode)+' company profile…</div>';
+  try{
+   const loaded=await fundTracker.loadCompanyProfile({auth,api:db,workspaceId,companyCode});
+   if(loaded.logoPath)loaded.logoDataUrl=await fundTracker.loadCompanyLogoDataUrl({
+    auth,api:db,workspaceId,companyCode,logoPath:loaded.logoPath
+   });
+   if(!current()||loadSerial!==profileLoadSerial)return;
+   profile=loaded;
+   editorHost.innerHTML=renderFRTCompanyProfileEditor(profile);
+   bindProfileEditor();
+  }catch(error){
+   if(current()&&loadSerial===profileLoadSerial)
+    editorHost.innerHTML='<div class="frt-collab-empty" role="alert">Company profile could not be loaded: '+
+     e(error?.message||'Refresh the company and try again.')+'</div>';
+  }finally{
+   if(current()&&loadSerial===profileLoadSerial){busy=false;setTabs();}
+  }
  }
+ if(!host||!editorHost)return;
+ await loadCompanyProfile(companyCode);
 }
 async function openFRTVoucherDialog(requestId,request){
  const workspaceId=state.context?.workspace_id,boardId=state.boardId;
