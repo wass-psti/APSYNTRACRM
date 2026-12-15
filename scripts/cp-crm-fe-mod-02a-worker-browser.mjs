@@ -37,6 +37,8 @@ try{
     if(!await hostAdapter.prepareMaterialRegistryReact())throw Error('React bundle unavailable');
     const slot=document.querySelector('.main-content'),now=new Date('2026-11-27T12:00:00Z');
     const calls=[];
+    const {reconcileRegistryPresentation}=await import('./frontend/navigation/stable-registry-presentation.js');
+    let lastStablePresentation=null;
     const auth={isSignedIn:true,userId,getVerifiedUser:async()=>({id:userId})};
     const active=detail.items.filter(row=>!row.archived_at);
     const costs={php:'10.00',shipPhp:'2.00',landed:'12.00',totalLanded:'30.00',selling:'20.28',vatIn:'56.78'};
@@ -64,10 +66,48 @@ try{
      const opts={workspaceId,automatic:true,ordinaryOnly:!boardView,featureCapabilities:features};
      hostAdapter.disposeMaterialRegistryReact();
      let model;
-     slot.innerHTML=native.renderNativeMaterialSourcing(rows,filters,now,{...opts,onRegistryModel:value=>{model=value}});
+     const markup=native.renderNativeMaterialSourcing(rows,filters,now,{...opts,onRegistryModel:value=>{model=value}});
+     slot.innerHTML=markup;
      const element=host(),expected=signature(element);
-     if(react&&!hostAdapter.mountMaterialRegistryReact({container:element,model,filters,auth,api,userId,workspaceId}))throw Error('Registry mount failed');
+     const props={container:element,model,filters,auth,api,userId,workspaceId};
+     if(react&&!hostAdapter.mountMaterialRegistryReact(props))throw Error('Registry mount failed');
+     if(react)lastStablePresentation={element,model,filters,auth,api,userId,workspaceId,props,markup,rows,opts};
      return {expected,actual:signature(element),root:element.hasAttribute('data-ms-react-root'),overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth)};
+    }
+    function stableRefreshCheck(){
+     const current=lastStablePresentation;
+     if(!current||!current.element.hasAttribute('data-ms-react-root'))throw Error('No mounted Material Sourcing React presentation');
+     const element=current.element,table=element.querySelector('[data-ms-react-table]');
+     const firstRow=element.querySelector('tr[data-ms-item]'),rowId=firstRow?.dataset.msItem;
+     const search=element.querySelector('#mrh-tracker-search');
+     if(!table||!firstRow||!rowId||!search)throw Error('Material Sourcing stable refresh controls missing');
+     const horizontal=[...element.querySelectorAll('*')].find(node=>node.scrollWidth>node.clientWidth+2&&/auto|scroll/.test(getComputedStyle(node).overflowX));
+     const details=element.querySelector('details');if(details)details.open=true;
+     search.value='UNSAVED-MS-SEARCH';search.focus();
+     if(horizontal)horizontal.scrollLeft=Math.min(100,horizontal.scrollWidth-horizontal.clientWidth);
+     const horizontalBefore=horizontal?.scrollLeft??0;
+     const maxScroll=Math.max(0,document.documentElement.scrollHeight-innerHeight);
+     window.scrollTo(0,Math.min(120,maxScroll));
+     const scrollBefore=window.scrollY,rowTopBefore=firstRow.getBoundingClientRect().top;
+     for(let cycle=0;cycle<20;cycle++){
+      if(!hostAdapter.mountMaterialRegistryReact(current.props))throw Error('Material Sourcing unchanged update failed at cycle '+cycle);
+      if(host()!==element||element.querySelector('[data-ms-react-table]')!==table||element.querySelector('tr[data-ms-item]')!==firstRow)throw Error('Material Sourcing remounted during unchanged cycle '+cycle);
+     }
+     const changedRows={...current.rows,items:current.rows.items.map(item=>item.id===rowId?{...item,title:'SYNTHETIC-UPDATED-MATERIAL'}:item)};
+     let changedModel=null;
+     const changedMarkup=native.renderNativeMaterialSourcing(changedRows,current.filters,now,{...current.opts,onRegistryModel:value=>{changedModel=value}});
+     if(!changedModel||!reconcileRegistryPresentation(slot,changedMarkup,current.markup))throw Error('Material Sourcing native reconciliation failed');
+     if(!hostAdapter.mountMaterialRegistryReact({...current.props,model:changedModel}))throw Error('Material Sourcing changed-data update failed');
+     const updatedRow=element.querySelector('tr[data-ms-item="'+rowId+'"]');
+     const state={cycles:20,remounts:0,tableSame:element.querySelector('[data-ms-react-table]')===table,rowSame:updatedRow===firstRow,
+      changedData:updatedRow?.querySelector('.mrh-part-link')?.textContent.includes('SYNTHETIC-UPDATED-MATERIAL')===true,
+      searchSame:element.querySelector('#mrh-tracker-search')===search,searchValue:search.value,focusPreserved:document.activeElement===search,
+      detailsOpen:details?details.open:null,horizontalBefore,horizontalAfter:horizontal?.scrollLeft??0,scrollBefore,scrollAfter:window.scrollY,
+      rowTopBefore,rowTopAfter:updatedRow?.getBoundingClientRect().top};
+     if(!state.tableSame||!state.rowSame||!state.changedData||!state.searchSame||state.searchValue!=='UNSAVED-MS-SEARCH'||!state.focusPreserved||
+        state.horizontalBefore!==state.horizontalAfter||state.scrollBefore!==state.scrollAfter||Math.abs(state.rowTopBefore-state.rowTopAfter)>1||details&&!state.detailsOpen)
+      throw Error('Material Sourcing state preservation failed: '+JSON.stringify(state));
+     return state;
     }
     async function hydrate(){
      const element=host(),scope={api,auth,workspaceId,boardId,isCurrent:()=>element.isConnected};
@@ -98,7 +138,7 @@ try{
      const median=values=>{const a=[...values].sort((x,y)=>x-y);return (a[2]+a[3])/2};
      return {nativeMs:median(samples.native),reactMs:median(samples.react),samples};
     }
-    window.registryFixture={render,hydrate,sortCheck,dispose,benchmark};
+    window.registryFixture={render,hydrate,sortCheck,dispose,benchmark,stableRefreshCheck};
    },{detail,workspaceId,userId,boardId,roles,theme});
    for(const boardView of [false,true]){
     const result=await page.evaluate(boardView=>window.registryFixture.render(boardView?'ADMIN':'REQUESTOR',boardView,boardView),boardView);
@@ -132,6 +172,11 @@ try{
      const perf=await page.evaluate(()=>window.registryFixture.benchmark());
      console.log('CP_CRM_FE_MOD_02A_PERFORMANCE',JSON.stringify(perf));
      assert.ok(perf.reactMs-perf.nativeMs<=50,'Small fixture rendering regression exceeds 50 ms');
+    }
+    if(theme==='light'&&boardView){
+     const stable=await page.evaluate(()=>window.registryFixture.stableRefreshCheck());
+     assert.equal(stable.cycles,20);
+     assert.equal(stable.remounts,0);
     }
     assert.equal(await page.evaluate(()=>window.registryFixture.dispose()),true);
     results.push({width,height,theme,mode:boardView?'operational':'ordinary'});
