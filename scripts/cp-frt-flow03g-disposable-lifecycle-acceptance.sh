@@ -71,4 +71,5 @@ psql_in -q < sql/tests/cp-frt-liquidation-01a2-disposable.sql
 # Company Management short-name contract, exercised only in disposable PostgreSQL.
 psql_in -q < sql/tests/cp-frt-company-management-01a-fixture.sql
 psql_in -q < supabase/migrations/20261216020000_cp_frt_company_management_short_name.sql
-psql_in -1 < sql/tests/cp-frt-company-management-01a-disposable.sql
+psql_in < sql/tests/cp-frt-company-management-01a-disposable.sql
+echo "CP-FRT-COMPANY-MANAGEMENT-01A disposable acceptance passed."
