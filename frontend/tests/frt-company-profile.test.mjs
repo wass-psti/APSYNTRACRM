@@ -634,7 +634,7 @@ test("company profile readback uses one shared recovery and does not replay a co
   let writes = 0;
   const originalRpc = api.rpc;
   api.rpc = (name, args) => {
-    if (name === "frt_update_company_profile") writes += 1;
+    if (name === "frt_update_company_profile_v2") writes += 1;
     return originalRpc(name, args);
   };
   const signed = new DomainApi({...auth, accessToken:"fixture-token",
