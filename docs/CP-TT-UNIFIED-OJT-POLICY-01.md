@@ -1,6 +1,6 @@
 # CP-TT-UNIFIED-OJT-POLICY-01 — draft implementation plan
 
-**Not deployable yet.** The foundation migration is additive. It does not switch the OJT scheduler, change regular employee functions, or rewrite existing attendance. Do not merge/apply until the signed reads, lifecycle paths and UI are completed and tested together.
+**Not deployable yet.** The draft now includes proposed OJT scheduler/OT lifecycle integration and signed active-policy reads, plus the active Clock shift-start indicator. No changes have been deployed. Do not merge/apply until remaining lifecycle paths, closed-record credits and UI are completed and tested together. Regular employee functions and historical rows are not bulk rewritten.
 
 ## Verified production baseline (D.1.2/D.1.3)
 
@@ -34,3 +34,10 @@ The migration includes eleven executable calculation assertions (not yet execute
 ## Rollout
 
 Keep PR draft until all blockers pass. Apply a single reviewed new migration in staging first. Verify scheduler and UI together, then production preflight and deploy. No existing migrations or historical regular attendance should be changed. Do not run the foundation migration in production now.
+
+## Second implementation increment
+
+- `20261215084000_cp_tt_unified_ojt_scheduler_lifecycle.sql`: cutoff uses intern-scoped policy; scheduler evaluates open sessions without an elapsed-nine-hour gate, isolates errors, checks overlap, and binds uniquely eligible approved requests with audit. Approval/rejection routes to the same reconciliation as editing/deletion. Existing role gates and request revision checks remain. Explicit OT changes to old automatic OJT logs can recalculate them under the new policy; migration must not be deployed until effective policy versioning/historical handling is resolved.
+- `20261215085000_cp_tt_unified_ojt_signed_active_policy.sql`: adds active-only signed shift policy to the three existing read RPCs, without expanding scopes. Missing/ambiguous policy returns unavailable; completed historical rows are intentionally excluded.
+- OJT personal/shared projections validate the policy payload; the active Clock displays **9-Hour Shift Starts At** and uses the signed scheduled cutoff when present. Two frontend regression cases cover signed policy and missing/invalid data.
+- Outstanding: credited progress/totals across live and closed records, administrator clock-in corrections and historical manual entries, per-intern policy management and effective policy snapshots, all remaining UI parity and duration formatting, full lifecycle integration tests and migration replay. Tests have not been executed locally. Do not merge.
