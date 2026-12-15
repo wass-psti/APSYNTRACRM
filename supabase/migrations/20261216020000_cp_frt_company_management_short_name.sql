@@ -49,13 +49,9 @@ DECLARE
   v_result jsonb;
   v_short_name text := nullif(btrim(p_short_name), '');
 BEGIN
-  IF v_short_name IS NULL OR char_length(v_short_name) > 80 THEN
-    RAISE EXCEPTION 'Short company name must contain 1 to 80 characters'
-      USING errcode = '22023';
-  END IF;
-
   -- Delegate existing validation, membership scope, locking and profile writes
   -- to the original RPC so its established behavior remains authoritative.
+  -- The new field is validated only after that established contract succeeds.
   v_result := public.frt_update_company_profile(
     p_workspace_id,
     p_company_code,
@@ -66,6 +62,11 @@ BEGIN
     p_logo_path,
     p_tax_id_number
   );
+
+  IF v_short_name IS NULL OR char_length(v_short_name) > 80 THEN
+    RAISE EXCEPTION 'Short company name must contain 1 to 80 characters'
+      USING errcode = '22023';
+  END IF;
 
   UPDATE public.frt_companies
      SET short_name = v_short_name
