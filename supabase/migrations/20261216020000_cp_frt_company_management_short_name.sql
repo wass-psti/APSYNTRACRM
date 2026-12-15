@@ -30,7 +30,7 @@ $constraint$;
 COMMENT ON COLUMN public.frt_companies.short_name IS
   'Editable short company name shown in Fund Tracker company management; defaults to the company code.';
 
-CREATE OR REPLACE FUNCTION public.frt_update_company_profile(
+CREATE OR REPLACE FUNCTION public.frt_update_company_profile_v2(
   p_workspace_id uuid,
   p_company_code text,
   p_legal_name text,
@@ -86,10 +86,10 @@ BEGIN
 END
 $fn$;
 
-REVOKE ALL ON FUNCTION public.frt_update_company_profile(
+REVOKE ALL ON FUNCTION public.frt_update_company_profile_v2(
   uuid, text, text, text, text, text, text, text, text
 ) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.frt_update_company_profile(
+GRANT EXECUTE ON FUNCTION public.frt_update_company_profile_v2(
   uuid, text, text, text, text, text, text, text, text
 ) TO authenticated;
 
