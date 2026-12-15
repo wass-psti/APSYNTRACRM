@@ -149,6 +149,9 @@ try {
     const csv = await readFile(await (await download).path(), "utf8");
     assert.equal(csv.match(/Completed/g).length, 3);
     await a.setViewportSize({ width: 320, height: 700 });
+    const scrollbar = await a.addStyleTag({
+      content: "html{scrollbar-gutter:stable!important;overflow-y:scroll!important}::-webkit-scrollbar{width:15px}",
+    });
     const resetGeometry = await btn(a, reset).evaluate((button) => {
       const text = [...button.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
       const range = document.createRange();
@@ -157,10 +160,12 @@ try {
       const lines = [...range.getClientRects()].filter((rect) => rect.width > 0);
       return {
         oneLine: lines.length === 1,
-        insideViewport: bounds.left >= 0 && bounds.right <= innerWidth + 1,
+        insideViewport: bounds.left >= 0 && bounds.right <= document.body.clientWidth + 1,
+        classicGutter: innerWidth - document.body.clientWidth >= 14,
       };
     });
-    assert.deepEqual(resetGeometry, { oneLine: true, insideViewport: true });
+    assert.deepEqual(resetGeometry, { oneLine: true, insideViewport: true, classicGutter: true });
+    await scrollbar.evaluate((element) => element.remove());
     await click(a, reset);
     await click(a, "Confirm reset");
     await s.getByText("4 eligible entries").waitFor();
