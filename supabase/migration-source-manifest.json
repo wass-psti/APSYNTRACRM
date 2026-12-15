@@ -3512,8 +3512,8 @@
       "version": "20261216020000",
       "name": "cp_frt_company_management_short_name",
       "file": "20261216020000_cp_frt_company_management_short_name.sql",
-      "bytes": 2735,
-      "sha256": "d9c047217eb582660f9001c3ef5daa5e614855e091a8107e526c3876a7c07ad7"
+      "bytes": 2780,
+      "sha256": "81c8c1ca134a8433f98b9606fdd594c327c315bdd32e1b967e0b5d7d58ff4797"
     }
   ],
   "applied_only": [
