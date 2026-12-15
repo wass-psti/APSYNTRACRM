@@ -217,7 +217,7 @@ function formDraft(form, step) {
     department: String(data.get('department') || ''),
     description: String(data.get('description') || ''),
     orderIntakeNo: String(data.get('orderIntakeNo') || ''),
-    ...Object.fromEntries(['poExpenseNumber','poExpenseOrderId','poExpenseRecordKind'].filter(key=>data.has(key)).map(key=>[key,String(data.get(key)||'')])),
+    ...Object.fromEntries(['poExpenseNumber','poExpenseOrderId','poExpenseRecordKind'].filter(key=>data.has(key)||form.elements?.namedItem(key)?.value).map(key=>[key,String(data.get(key)??form.elements?.namedItem(key)?.value??'')])),
     recipientName: String(data.get('recipientName') || ''),
     recipientBank: String(data.get('recipientBank') || ''),
     items: data.getAll('expenseCategory').map((category, index) => ({

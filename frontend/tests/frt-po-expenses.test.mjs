@@ -42,3 +42,12 @@ test('new field has no optional or required marker and is disabled before migrat
  assert.match(markup,/data-frt-po-expense hidden/);
  assert.match(markup,/name="poExpenseNumber"[^>]*disabled/);
 });
+
+test('restored PO references cannot silently disappear while lookup is unavailable',async()=>{
+ const {ensurePoExpenseReferenceReady,formatLinkedExpenseValue}=await import('../frt-po-expenses.js');
+ assert.throws(()=>ensurePoExpenseReferenceReady({querySelector:()=>({disabled:true,value:'PO-001'})}),/Saved PO reference/);
+ assert.doesNotThrow(()=>ensurePoExpenseReferenceReady({querySelector:()=>({disabled:false,value:'PO-001'})}));
+ assert.doesNotThrow(()=>ensurePoExpenseReferenceReady({querySelector:()=>({disabled:true,value:''})}));
+ assert.equal(formatLinkedExpenseValue({total:'9007199254740993.25'}),'₱ 9,007,199,254,740,993.25');
+ assert.equal(formatLinkedExpenseValue(null),'Unavailable');
+});

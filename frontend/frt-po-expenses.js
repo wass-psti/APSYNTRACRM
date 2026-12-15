@@ -39,6 +39,19 @@ export function validatePoExpenseSummary(value,{workspaceId,orderId,recordKind})
  return {currency:'PHP',requestCount:value.requestCount,total:value.total};
 }
 
+export function formatLinkedExpenseValue(summary){
+ if(!summary)return 'Unavailable';
+ return '₱ '+summary.total.replace(/\B(?=(\d{3})+(?!\d)\.)/g,',');
+}
+export function formatLinkedExpenseStatus(summary,orderCurrency){
+ if(!summary)return 'Linked request total unavailable; refreshing automatically.';
+ return summary.requestCount+' active linked request(s) · PHP'+
+  (orderCurrency!=='PHP'?' · No currency conversion applied.':' · Recorded source figures preserved.');
+}
+export function ensurePoExpenseReferenceReady(view){
+ const input=view?.querySelector('[name="poExpenseNumber"]');
+ if(input?.disabled&&input.value.trim())throw Error('Saved PO reference is still unavailable. Retry the lookup or reopen before submitting.');
+}
 export function renderPoExpenseField(){
  return '<div class="frt-wizard-field" data-frt-po-expense hidden>'+
   '<label for="frt-po-expense-number">PO # Expenses</label>'+
@@ -102,7 +115,14 @@ export async function mountFRTPoExpensePicker(view,{api,workspaceId,isCurrent=()
  }
  // Until the corresponding signed contract is available, leave the controls
  // disabled so a pre-migration deployment cannot silently drop the reference.
- if(!await lookup(input.value,true))return false;
+ if(!await lookup(input.value,true)){
+  if(!current())return false;
+  if(input.value.trim()){
+   host.hidden=false;
+   status.textContent='Saved PO reference could not be loaded. Reopen the form to retry before saving.';
+  }
+  return false;
+ }
  input.addEventListener('input',()=>{
   id.value='';kind.value='';select.value='';
   ++generation;clearTimeout(timer);

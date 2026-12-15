@@ -25,8 +25,10 @@ import {TOOL_TRACEABILITY_SECTION,TOOL_TRACEABILITY_ROUTE,TOOL_TRACEABILITY_HOST
 import {syncDda} from './dda-native-host.js?v=cp-crm-app-sidebar-01h';
 import {parseWorkTracerView,workTracerHref} from './worktracer-route.js';
 import {DDA_APPLICATION,DDA_RELEASE_ENABLED,DDA_ROUTE_SECTION,DDA_HOST_MARKUP} from './dda-release.js?v=cp-crm-sidebar-label-02a-20261205';
+import {createLinkedExpenseRefresh} from './order-intake-expense-refresh.js';
+import {formatLinkedExpenseValue,formatLinkedExpenseStatus} from './frt-po-expenses.js';
 import {bindVatTreatment} from './order-intake-vat-treatment.js';
-import {mountFRTPoExpensePicker} from './frt-po-expenses.js';
+import {mountFRTPoExpensePicker,ensurePoExpenseReferenceReady} from './frt-po-expenses.js';
 import {OrderIntakeOperationalClient as OrderIntakeRegistryClient} from './order-intake-operational-client.js';
 import {buildConfirmation} from './order-intake-confirmation.js';
 import {confirmationFields,bindConfirmationForm,readConfirmationForm} from './order-intake-confirmation-ui.js';
@@ -771,7 +773,7 @@ function applicationReadPending(){
   (state.view==='talkbox'&&talkBoxState.busy===true&&!talkBoxState.page)||
   tradeLinkInitialRead;
 }
-let orderIntakeRoute=null,orderIntakeRecord=null,orderIntakeRecordRun=0;
+let orderIntakeRoute=null,orderIntakeRecord=null,orderIntakeRecordRun=0,orderIntakeExpenseRefresh=null;
 let orderIntakeActionRun=0;
 let orderIntakeCreateSave=null,orderIntakeCreateScope=null,orderIntakeEditorGeneration=0;
 const orderIntakeScope=()=>[state.context?.user_id,state.context?.workspace_id].join('|');
@@ -794,6 +796,7 @@ function orderIntakeMatching(){const snapshot=currentOrderIntakeRead().read(orde
 function orderIntakeTableReady(){const scope=orderIntakeScope(),snapshot=currentOrderIntakeRead().read(scope);return orderIntakeCurrent(scope)&&snapshot&&!snapshot.busy&&!snapshot.hasMore&&!snapshot.error&&!orderIntakeTable.busy&&!orderIntakeLifecycleBusy;}
 let resetOrderIntakeDrag=()=>{};
 function clearOrderIntake(){
+ orderIntakeExpenseRefresh?.stop();orderIntakeExpenseRefresh=null;
  disposeOrderIntakeRegistryReact();
  orderIntakeActionRun++;
  if(modal?.dataset.oiEditor)hideModal();
@@ -801,6 +804,7 @@ function clearOrderIntake(){
  orderIntakeRead.clear();orderIntakeArchived.clear();resetOrderIntakeTable();orderIntakeLifecycleBusy=false;resetOrderIntakeDrag();orderIntakeRecordRun++;orderIntakeRecord=null;orderIntakeRoute=null;
 }
 async function loadOrderIntakeRecord(route,scope){
+ orderIntakeExpenseRefresh?.stop();orderIntakeExpenseRefresh=null;
  const run=++orderIntakeRecordRun;
  orderIntakeRecord=null;
  if(!route.recordId)return;
@@ -815,7 +819,24 @@ async function loadOrderIntakeRecord(route,scope){
     error?.code==='PGRST202'||Number(error?.status)===404?{}:{linkedExpensesError:true})
   ]);
   if(row.id!==route.recordId||row.workspace_id!==state.context?.workspace_id)throw new Error('Order record unavailable.');
-  if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope))orderIntakeRecord={row,activity,...expenseResult};
+  if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope)){
+   orderIntakeRecord={row,activity,...expenseResult};
+   if(expenseResult.linkedExpenses||expenseResult.linkedExpensesError){
+    const current=()=>run===orderIntakeRecordRun&&orderIntakeCurrent(scope)&&orderIntakeRoute?.recordId===row.id;
+    orderIntakeExpenseRefresh=createLinkedExpenseRefresh({
+     read:()=>client.linkedExpenses(row),isCurrent:current,isVisible:()=>!document.hidden,
+     apply:({summary,error})=>{
+      if(!current())return;
+      orderIntakeRecord={...orderIntakeRecord,linkedExpenses:summary||null,linkedExpensesError:!!error};
+      const value=root.querySelector('[data-oi-linked-expense-value]');
+      const status=root.querySelector('[data-oi-linked-expense-status]');
+      if(value)value.textContent=formatLinkedExpenseValue(summary);
+      if(status)status.textContent=formatLinkedExpenseStatus(summary,row.currency);
+     }
+    });
+    orderIntakeExpenseRefresh.start();
+   }
+  }
  }catch(error){
   if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope))orderIntakeRecord={error:errorMessage(error)};
  }
@@ -868,7 +889,7 @@ async function queueOrderIntakeRecordAction(action,id,trigger){
   }else if(action==='row-confirmation')openOrderIntakeConfirmation(row,returnFocus);
  }catch(error){if(current())notice(error);}
 }
-function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.row,returnFocus=null){
+async function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.row,returnFocus=null){
  const scope=orderIntakeScope();
  if(!orderIntakeCurrent(scope)||orderIntakeTable.busy)return;
  const row=edit?selectedRow:null;
@@ -882,10 +903,17 @@ function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.row,ret
   (orderIntakeCreateSave??=createOrderEditorSave({client,isCurrent:current}));
  // Suggest values only from workspace-scoped active and archived registry rows; all fields remain editable.
  const suggestionRows=[...(orderIntakeRead.read(scope)?.rows||[]),...(orderIntakeArchived.read(scope)?.rows||[])];
+ let vatClassificationAvailable=suggestionRows.some(item=>Object.hasOwn(item,'vat_classification'));
+ if(!edit&&!vatClassificationAvailable){
+  const actionRun=orderIntakeActionRun;
+  try{vatClassificationAvailable=await client.supportsVatClassification();}
+  catch(error){if(current()&&actionRun===orderIntakeActionRun)notice(error);return;}
+  if(!current()||actionRun!==orderIntakeActionRun||modal)return;
+ }
  const suggestionColumns={clientName:'client_name',company:'company',industry:'industry',accountManager:'account_manager',buyerInCharge:'buyer_in_charge',endUserInCharge:'end_user_in_charge'};
  const suggestions=Object.fromEntries(Object.entries(suggestionColumns).map(([key,column])=>[key,suggestionRows.map(item=>key==='clientName'?(item.client_name||item.historical_client_name):item[column])]));
  let view;
- openModal(edit?'Edit '+row.po_number:'New purchase order',historical?historicalEditorMarkup(row):orderEditorMarkup(save.pendingDraft()||orderEditorDraft(row,{vatClassificationAvailable:suggestionRows.some(item=>Object.hasOwn(item,'vat_classification'))}),suggestions),async fd=>{
+ openModal(edit?'Edit '+row.po_number:'New purchase order',historical?historicalEditorMarkup(row):orderEditorMarkup(save.pendingDraft()||orderEditorDraft(row,{vatClassificationAvailable:vatClassificationAvailable}),suggestions),async fd=>{
   const feedback=view.querySelector('[data-oi-editor-error]');
   feedback.textContent='';
   try{
@@ -15553,6 +15581,7 @@ async function action(name,button){
        await fundTracker.updateRequestDate({workspaceId,requestId,companyCode,expectedRole:role,
         expectedDate:snapshot.dateNeeded,nextDate:String(form.get('dateNeeded')||''),listedRequestIds:report.requests.map(r=>r.requestId)});
       }else{
+       ensurePoExpenseReferenceReady(modal);
        const payload=collectFRTEditPayload(form,modal,snapshot);
        uncertain=true;
        const receipt=validateFRTEditSnapshot(await db.rpc('frt_edit_request_cas',{...args,
@@ -15638,6 +15667,7 @@ async function action(name,button){
        auth.userId!==actor||state.context?.workspace_id!==workspaceId||
        state.frtFinance?.companyCode!==companyCode||state.frtFinance.role!==role)
       throw new ApiError('FRT company or session changed. Reopen request creation.',409);
+     ensurePoExpenseReferenceReady(modal);
      const payload=collectFRTWizardRequest(form);
      if(!state.frtFinance.companies.some(c=>c.code===payload.companyCode))
       throw new ApiError('Choose an authorized FRT company.',403);
@@ -18794,13 +18824,14 @@ root.addEventListener('input',event=>{
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)checkpointTradeLinkRecovery();
  platformSync.visibilityChanged();
+ orderIntakeExpenseRefresh?.wake();
  setBoardLoadingVisibility(root,document.hidden);
  if(!document.hidden)resumeTimeTrackerClock();
  if(!document.hidden)void refreshTimeTrackerEmployeeDirectory({onFocus:true});
 });
 // Window focus is distinct from document visibility: switching between two
 // visible application windows may not emit visibilitychange in either one.
-window.addEventListener('focus',()=>platformSync.focusChanged());
+window.addEventListener('focus',()=>{platformSync.focusChanged();orderIntakeExpenseRefresh?.wake();});
 window.addEventListener('focus',()=>{
  if(state.view==='board'&&state.tab==='items'&&state.board?.board?.id===state.boardId&&
     state.context?.user_id===auth.userId)

@@ -162,6 +162,7 @@ const BOARD_READ_RPC=new Set([
  'frt_bootstrap','frt_board_list_safe','frt_board_dashboard_safe',
  'frt_liquidation_aging_company','frt_restricted_request_detail','frt_ic_snapshot','frt_bank_execution_snapshot',
  'frt_archive_list','frt_reference_read','frt_edit_request_snapshot',
+ 'frt_po_expense_options','order_intake_linked_expenses',
  'charter_dispatch',
  'has_module_access','list_module_directory','list_module_state',
  // Signed STABLE, self-only FuelTrans edit receipt; never invalidate board reads.

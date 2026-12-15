@@ -14,6 +14,17 @@ export class OrderIntakeOperationalClient extends OrderIntakeRegistryClient {
   if(!Array.isArray(rows))throw Error('Invalid operational registry response');
   rows.forEach(row=>this.validateReadRow(row));return rows;
  }
+ async supportsVatClassification(){
+  const params=new URLSearchParams({workspace_id:'eq.'+this.workspaceId,select:'vat_classification',limit:'1'});
+  try{
+   const result=await this.request(()=>this.auth.authorized('/rest/v1/order_intake_operational_registry?'+params,{retryableRead:true}));
+   if(!Array.isArray(result)||result.length>1||result.some(row=>!Object.hasOwn(row,'vat_classification')))throw Error('Invalid VAT schema response.');
+   return true;
+  }catch(error){
+   if(['42703','PGRST204'].includes(error?.code))return false;
+   throw error;
+  }
+ }
  async linkedExpenses(row){
   const value=await this.request(()=>this.api.rpc('order_intake_linked_expenses',{
    p_workspace_id:this.workspaceId,p_order_id:row.id,p_record_kind:row.record_kind}));
