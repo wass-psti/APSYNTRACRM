@@ -52,6 +52,24 @@ export function timeTrackerNoteHistory(record){
  })));
 }
 
+/** CP-TT-LOG-EDIT-01: administrative clock-in / clock-out corrections,
+ * oldest first. Each entry carries what moved, who moved it and why, so a
+ * corrected time is never mistaken for the employee's own clock-in. */
+export function timeTrackerTimeHistory(record){
+ const history=isObject(record)&&Array.isArray(record.timeHistory)?record.timeHistory:[];
+ return Object.freeze(history.slice(-20).filter(isObject)
+  .filter(h=>h.field==='clockIn'||h.field==='clockOut')
+  .map(h=>Object.freeze({
+   field:h.field,
+   previous:isTime(h.previous)?h.previous:null,
+   next:isTime(h.next)?h.next:null,
+   reason:typeof h.reason==='string'?h.reason.slice(0,500):'',
+   changedByName:text(h.changedByName,100).trim()||'TimeTracker administrator',
+   changedByRole:text(h.changedByRole,40).trim(),
+   changedAt:isTime(h.changedAt)?h.changedAt:null
+  })));
+}
+
 /** Project all dates, not just the current day's Overview.
  * Nonmanagement users retain self-only history unless the signed shared-read contract is supplied.
  * Personnel absent from the authorized active directory are excluded, not guessed.
@@ -117,7 +135,8 @@ export function projectTimeTrackerLog({value,directory=[],userId,moduleRole,shar
    workDurationMs:outTime?completedLogWorkDurationMs(inTime,outTime,record.creditedMsOverride):null,
    manualEntry:timeTrackerManualEntry(record),
    overtimeMinutes:outTime?timeTrackerLogOvertimeMinutes(record):0,
-   noteHistory:timeTrackerNoteHistory(record)
+   noteHistory:timeTrackerNoteHistory(record),
+  timeHistory:timeTrackerTimeHistory(record)
   }));
  }
  rows.sort((a,b)=>Date.parse(b.clockIn)-Date.parse(a.clockIn));
