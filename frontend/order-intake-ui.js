@@ -173,7 +173,8 @@ function detail(record,route){
   ['PO amount · VAT-inclusive',money(row.po_amount,row.currency),'primary'],
   ['VAT-exclusive',money(row.vat_exclusive_amount,row.currency),''],
   [history(row)?'Reported VAT':'VAT',money(row.vat_amount,row.currency),''],
-  ['Procurement expenses',money(row.procurement_expenses,row.currency),''],
+  [record.linkedExpenses?'Stored procurement expenses':'Procurement expenses',money(row.procurement_expenses,row.currency),''],
+  ...(record.linkedExpenses?[['Reported Procurement Expenses · linked requests (PHP)',money(record.linkedExpenses.total,'PHP'),'primary']]:record.linkedExpensesError?[['Reported Procurement Expenses · linked requests','Unavailable','']]:[]),
   [history(row)?'Reported gross profit':'Gross profit',money(row.gross_profit,row.currency),'']
  ];
  const details=[
