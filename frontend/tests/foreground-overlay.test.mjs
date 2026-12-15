@@ -126,6 +126,24 @@ test('foreground overlay is top-layer, keeps native DOM ancestry and cleans up a
  assert.equal(f.menu.classList.contains('aps-foreground-menu'),false);
  assert.doesNotThrow(stop);
 });
+test('only measured popovers explicitly disable native anchor geometry',()=>{
+ const measured=fixture();
+ const release=showForegroundPopover(measured.menu,measured.trigger,{kind:'menu',allowAnchorFallback:true});
+ assert.match(measured.rules[0].cssText,/position-anchor:none!important/);
+ assert.match(measured.rules[0].cssText,/position-area:none!important/);
+ assert.match(measured.rules[0].cssText,/position-try-fallbacks:none!important/);
+ release();
+ assert.equal(measured.rules.length,0);
+
+ const anchorFallback=fixture({cssom:false});
+ const releaseFallback=showForegroundPopover(anchorFallback.menu,anchorFallback.trigger,{
+  kind:'menu',allowAnchorFallback:true
+ });
+ assert.equal(anchorFallback.open,true);
+ assert.equal(anchorFallback.rules.length,0);
+ releaseFallback();
+});
+
 test('opening another surface preserves both independent popovers and their state',()=>{
  const first=fixture(),second=fixture();
  // Both surfaces share one document and stylesheet.
