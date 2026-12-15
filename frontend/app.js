@@ -25,6 +25,7 @@ import {TOOL_TRACEABILITY_SECTION,TOOL_TRACEABILITY_ROUTE,TOOL_TRACEABILITY_HOST
 import {syncDda} from './dda-native-host.js?v=cp-crm-app-sidebar-01h';
 import {parseWorkTracerView,workTracerHref} from './worktracer-route.js';
 import {DDA_APPLICATION,DDA_RELEASE_ENABLED,DDA_ROUTE_SECTION,DDA_HOST_MARKUP} from './dda-release.js?v=cp-crm-sidebar-label-02a-20261205';
+import {bindVatTreatment} from './order-intake-vat-treatment.js';
 import {mountFRTPoExpensePicker} from './frt-po-expenses.js';
 import {OrderIntakeOperationalClient as OrderIntakeRegistryClient} from './order-intake-operational-client.js';
 import {buildConfirmation} from './order-intake-confirmation.js';
@@ -884,7 +885,7 @@ function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.row,ret
  const suggestionColumns={clientName:'client_name',company:'company',industry:'industry',accountManager:'account_manager',buyerInCharge:'buyer_in_charge',endUserInCharge:'end_user_in_charge'};
  const suggestions=Object.fromEntries(Object.entries(suggestionColumns).map(([key,column])=>[key,suggestionRows.map(item=>key==='clientName'?(item.client_name||item.historical_client_name):item[column])]));
  let view;
- openModal(edit?'Edit '+row.po_number:'New purchase order',historical?historicalEditorMarkup(row):orderEditorMarkup(save.pendingDraft()||orderEditorDraft(row),suggestions),async fd=>{
+ openModal(edit?'Edit '+row.po_number:'New purchase order',historical?historicalEditorMarkup(row):orderEditorMarkup(save.pendingDraft()||orderEditorDraft(row,{vatClassificationAvailable:suggestionRows.some(item=>Object.hasOwn(item,'vat_classification'))}),suggestions),async fd=>{
   const feedback=view.querySelector('[data-oi-editor-error]');
   feedback.textContent='';
   try{
@@ -907,6 +908,7 @@ function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.row,ret
  view.querySelector('.modal')?.classList.add('oi-editor-modal');
  const form=view.querySelector('form');
  form.addEventListener('input',()=>updateOrderEditorPreview(form));
+ bindVatTreatment(form,{classificationName:historical?'vat_classification':'vatClassification',rateName:historical?'vat_rate':'vatRate',onChange:()=>updateOrderEditorPreview(form)});
  updateOrderEditorPreview(form);
 }
 function openOrderIntakeLifecycle(action,id,target=null){

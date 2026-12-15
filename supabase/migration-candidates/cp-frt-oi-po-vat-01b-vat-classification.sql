@@ -286,7 +286,11 @@ BEGIN
   END IF;
  END LOOP;
  IF patch='{}'::jsonb THEN RETURN r; END IF;
- IF patch ? 'vat_rate' AND NOT (p_patch ? 'vat_classification') THEN patch:=patch||jsonb_build_object('vat_classification',NULL); END IF;
+ IF patch ? 'vat_rate' AND NOT (p_patch ? 'vat_classification') AND r.vat_classification IS NOT NULL AND (
+  patch->>'vat_rate' IS NULL OR (r.vat_classification='VATable' AND (patch->>'vat_rate')::numeric<=0) OR
+  (r.vat_classification IN ('Zero-rated','VAT-exempt') AND (patch->>'vat_rate')::numeric<>0)) THEN
+  patch:=patch||jsonb_build_object('vat_classification',NULL);
+ END IF;
  effective:=to_jsonb(r)||patch;
  IF effective->>'vat_classification' IS NOT NULL AND (
   effective->>'vat_rate' IS NULL OR

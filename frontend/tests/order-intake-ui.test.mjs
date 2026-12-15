@@ -99,7 +99,7 @@ test('host wiring retains scope cleanup and workspace-derived editor suggestions
   assert.match(src,/currentOrderIntakeRead\(\).open\(scope,completeOrderIntakeView\(\)\)/);
   assert.match(src,/clearOrderIntake\(\);\s*trashBoardSelection.clear/);
   assert.match(src,/suggestionRows/);
-  assert.match(src,/orderEditorMarkup\(save.pendingDraft\(\)\|\|orderEditorDraft\(row\),suggestions\)/);
+  assert.match(src,/orderEditorMarkup\(save.pendingDraft\(\)\|\|orderEditorDraft\(row,\{vatClassificationAvailable:/);
   assert.match(src,/data-oi-action/);
 });
 
