@@ -489,7 +489,6 @@ html[data-aps-monday-theme="dark"] {
     background:var(--ws-surface);
     scroll-padding-block-start:8px;
   }
-  .aps-select-listbox:has(.aps-select-filter) {scroll-padding-block-start:62px;}
   .aps-select-listbox.is-open .aps-select-option {
     color:var(--ws-ink);
     font-size:14px;
@@ -505,7 +504,6 @@ html[data-aps-monday-theme="dark"] {
   }
   .aps-select-listbox .aps-select-option.is-active::after {color:currentColor;}
   .aps-select-listbox.is-open input.aps-select-filter {
-    position:sticky;top:0;z-index:1;
     display:block;box-sizing:border-box;
     width:100%;min-width:0;min-height:40px;
     margin:0;padding:8px 10px;

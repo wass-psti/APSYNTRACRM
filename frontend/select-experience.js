@@ -197,6 +197,19 @@ export function startSelectExperience(root=globalThis.document?.body,{
       opt.text!==items[i].text||opt.value!==items[i].value||
       opt.disabled!==items[i].disabled||opt.group!==items[i].group))close(false);
   }
+  // Never use scrollIntoView here: it can scroll the enclosing modal while
+  // the popover is being measured offscreen.
+  function revealActiveOption(){
+   const active=nodes[cursor];
+   if(!popup||!active)return;
+   const scroller=filter?popup.querySelector('[role="listbox"]'):popup;
+   if(!scroller?.clientHeight)return;
+   const top=scroller.getBoundingClientRect().top+scroller.clientTop;
+   const row=active.getBoundingClientRect();
+   if(row.top<top)scroller.scrollTop+=row.top-top;
+   else if(row.bottom>top+scroller.clientHeight)
+    scroller.scrollTop+=row.bottom-top-scroller.clientHeight;
+  }
   function activate(index){
    if(index<0||items[index]?.disabled||!nodes[index])return;
    if(nodes[cursor]){
@@ -207,7 +220,7 @@ export function startSelectExperience(root=globalThis.document?.body,{
    nodes[index].setAttribute('aria-selected','true');
    nodes[index].classList.add('is-active');
    (filter||trigger).setAttribute('aria-activedescendant',nodes[index].id);
-   nodes[index].scrollIntoView?.({block:'nearest'});
+   revealActiveOption();
   }
   function choose(index,focus=true){
    const item=items[index];
@@ -360,12 +373,14 @@ export function startSelectExperience(root=globalThis.document?.body,{
     choose(Number(option.getAttribute('data-option-index')));
    },{signal:openEvents.signal});
    if(panel!==list){
+    panel.classList.add('aps-select-filtered');
     panel.setAttribute('data-aps-dark-skip','');
     addFilter(panel,list);
    }
    popup=panel;anchor.append(panel);
    stopForeground=showForegroundPopover(panel,trigger,{
     kind:'select',maxHeight:360,onDismiss:reason=>close(reason==='escape'),
+    onPlaced:revealActiveOption,
     onPlacementFailure:()=>close(false)
    });
    trigger.setAttribute('aria-controls',list.id);

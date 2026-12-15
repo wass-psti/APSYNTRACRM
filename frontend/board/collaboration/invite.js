@@ -3,6 +3,7 @@
  * and the existing signed BS09 viewer grant/revoke transport.
  * This module never writes a database table or enables a permission flag.
  */
+import {showForegroundPopover} from '../../foreground-overlay.js?v=cp-crm-dropdown-02a2-20261205';
 import {avatarImageMarkup} from '../../profile-avatar.js';
 import {boardInviteCount} from './people.js';
 export {boardInviteCount,boardInviteControl} from './people.js';
@@ -110,9 +111,10 @@ export function renderBoardInviteDialog({people,directory,teamDirectory=null,wor
 let active=null;
 export function closeBoardInviteDialog(){
  if(!active)return;
- const {overlay,previous,keyHandler}=active;
+ const {overlay,previous,keyHandler,releaseSuggestions}=active;
  active=null;
  document.removeEventListener('keydown',keyHandler,true);
+ releaseSuggestions();
  overlay.remove();
  if(previous?.isConnected)previous.focus({preventScroll:true});
 }
@@ -124,6 +126,10 @@ export function openBoardInviteDialog(options={}){
  overlay.className='aps-invite-overlay';
  let directory=options.peopleDirectory,people=options.people,teamDirectory=options.teamDirectory;
  let query='',highlightId=null,working=false,searchToken=0,searchTimer=null;
+ let stopSuggestions=null;
+ const releaseSuggestions=()=>{
+  stopSuggestions?.();stopSuggestions=null;
+ };
  const manage=options.manage===true,accessEnabled=manage&&options.accessEnabled===true;
  overlay.innerHTML=renderBoardInviteDialog({people,directory,workspaceName:options.workspaceName,
   manage,accessEnabled,teamDirectory,teamInviteEnabled:options.teamInviteEnabled,currentUserId:options.currentUserId});
@@ -134,6 +140,7 @@ export function openBoardInviteDialog(options={}){
  const repaint=(focus=false)=>{
   const existing=overlay.querySelector('.aps-invite-dialog');
   if(!existing||!overlay.isConnected)return;
+  releaseSuggestions();
   existing.outerHTML=renderBoardInviteDialog({people,directory,workspaceName:options.workspaceName,
    manage,accessEnabled,teamDirectory,teamInviteEnabled:options.teamInviteEnabled,query,highlightId,currentUserId:options.currentUserId});
   options.onMountAvatars?.(overlay);
@@ -144,11 +151,24 @@ export function openBoardInviteDialog(options={}){
  };
  const setCandidates=()=>{
   const host=overlay.querySelector('[data-aps-invite-suggestions]');
-  if(host){
-   host.innerHTML=query.trim()?suggestions(directory,query,{enabled:accessEnabled})+
-     teamSuggestions(teamDirectory,query,{enabled:manage&&options.teamInviteEnabled===true}):'';
-   overlay.querySelector('#aps-invite-search')?.setAttribute('aria-expanded',String(Boolean(query.trim())));
-  }
+  const field=overlay.querySelector('#aps-invite-search');
+  if(!host||!field)return;
+  releaseSuggestions();
+  host.innerHTML=query.trim()?suggestions(directory,query,{enabled:accessEnabled})+
+    teamSuggestions(teamDirectory,query,{enabled:manage&&options.teamInviteEnabled===true}):'';
+  field.setAttribute('aria-expanded',String(Boolean(query.trim())));
+  if(!host.firstElementChild)return;
+  const dismiss=()=>{
+   stopSuggestions=null;
+   host.replaceChildren();
+   field.setAttribute('aria-expanded','false');
+   // Ignore a lookup still in flight after dismissal.
+   searchToken++;
+   if(searchTimer!==null)clearTimeout(searchTimer);
+  };
+  stopSuggestions=showForegroundPopover(host,field,{
+   kind:'search',maxHeight:315,onDismiss:dismiss
+  });
  };
  const reconcile=async()=>{
   const updatedDirectory=await options.onRefreshDirectory?.();
@@ -277,7 +297,7 @@ export function openBoardInviteDialog(options={}){
  };
  document.addEventListener('keydown',keyHandler,true);
  document.body.append(overlay);
- active={overlay,previous,keyHandler};
+ active={overlay,previous,keyHandler,releaseSuggestions};
  options.onMountAvatars?.(overlay);
  const field=overlay.querySelector('#aps-invite-search');
  (field&&!field.disabled?field:overlay.querySelector('[data-aps-invite-close]'))?.focus();

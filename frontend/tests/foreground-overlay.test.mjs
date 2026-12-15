@@ -205,6 +205,19 @@ test('modal and command menu existing popover state is restored on cleanup',()=>
  assert.equal(f.menu.getAttribute('popover'),'auto');
  assert.equal(f.menu.classList.contains('aps-foreground-surface'),false);
 });
+test('dialogs mounted next to the CRM shell receive an isolated measured rule',()=>{
+ const f=fixture();
+ const dialog={};
+ f.menu.closest=selector=>selector.includes('[role="dialog"]')?dialog:null;
+ const stop=showForegroundPopover(f.menu,f.trigger,{kind:'select'});
+ assert.equal(typeof stop,'function');
+ assert.match(f.rules[0].cssText,/^:root #aps-action-menu-fixture#aps-action-menu-fixture:popover-open/);
+ stop();
+ assert.equal(f.rules.length,0);
+ const unmanaged=fixture();
+ unmanaged.menu.closest=()=>null;
+ assert.equal(showForegroundPopover(unmanaged.menu,unmanaged.trigger,{kind:'select'}),null);
+});
 test('only approved surface categories can use the shared top layer',()=>{
  const f=fixture();
  assert.equal(showForegroundPopover(f.menu,f.trigger,{kind:'tooltip'}),null);

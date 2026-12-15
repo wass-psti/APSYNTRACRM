@@ -27,6 +27,17 @@ html[data-aps-monday-theme="dark"] .aps-invite-overlay{--invite-bg:#292a2e;--inv
 .aps-invite-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .aps-invite-search-results{position:relative}
 .aps-invite-suggestions{z-index:2;position:absolute;top:0;left:0;right:0;border:1px solid var(--invite-border);background:var(--invite-bg);border-radius:0 0 8px 8px;box-shadow:0 12px 24px #0003;padding:7px;max-height:290px;overflow-y:auto}
+.aps-invite-search-results:popover-open{
+ width:min(560px,calc(100vw - 52px));box-sizing:border-box;margin:0;padding:7px;
+ border:1px solid var(--invite-border);border-radius:8px;background:var(--invite-bg);
+ color:var(--invite-text);box-shadow:0 12px 24px #0003;
+}
+.aps-invite-search-results:popover-open > .aps-invite-suggestions{
+ position:static;max-height:none;overflow:visible;padding:0;border:0;box-shadow:none;
+}
+.aps-invite-search-results:popover-open > .aps-invite-suggestions + .aps-invite-suggestions{
+ margin-top:6px;padding-top:5px;border-top:1px solid var(--invite-border);
+}
 .aps-invite-suggestion-head{font-size:11px;font-weight:750;color:var(--invite-muted);padding:6px 10px 8px}
 .aps-invite-candidate{width:100%;display:flex;align-items:center;gap:10px;border:0;border-radius:6px;background:transparent;color:var(--invite-text);text-align:left;cursor:pointer;padding:6px 8px;font:inherit;min-height:45px}
 .aps-invite-candidate:hover:not(:disabled),.aps-invite-candidate:focus-visible{background:var(--invite-hover)}

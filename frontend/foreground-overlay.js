@@ -155,8 +155,15 @@ function validMenuId(menu) {
 function createPlacementRule(doc, menu, maxHeight) {
   const sheet = getPlacementSheet(doc);
   const id = validMenuId(menu);
-  if (!sheet || !id || !menu.closest?.('#app')) return null;
-  const selector = '#app #' + id + ':popover-open';
+  if (!sheet || !id) return null;
+  const inApp = menu.closest?.('#app');
+  const dialog = menu.closest?.('dialog,[role="dialog"],.modal-backdrop');
+  if (!inApp && !dialog) return null;
+  // CRM form dialogs are rendered beside #app, not inside it. Use the same
+  // viewport positioning without moving descendants out of their modal.
+  const selector = inApp
+    ? '#app #' + id + ':popover-open'
+    : ':root #' + id + '#' + id + ':popover-open';
   const limit = Math.max(80, Math.min(1000, Number(maxHeight) || 370));
   // Measured viewport coordinates must not inherit an anchor area's containing
   // block or its flips; only the native-anchor fallback uses those properties.
