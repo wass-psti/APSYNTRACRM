@@ -28,6 +28,18 @@ export function validateFRTReceipts(items){
  });
  return {items:parsed,total:money(total)};
 }
+/** Draft-only reconciliation against the signed request total, never a new financial write. */
+export function projectFRTDraftReconciliation(requestedAmount,items){
+ const requested=String(requestedAmount??'').trim();
+ if(!amount.test(requested))throw err('Requested amount is unavailable.');
+ const {total}=validateFRTReceipts(items);
+ const difference=cents(requested)-cents(total);
+ return {
+  totalSpent:total,
+  balanceLabel:difference>0n?'To Return':difference<0n?'Excess':'Balanced',
+  balanceAmount:money(difference<0n?-difference:difference)
+ };
+}
 async function signed({auth,api,workspaceId}){
  const user=await auth?.getVerifiedUser();
  const context=await api?.context();
