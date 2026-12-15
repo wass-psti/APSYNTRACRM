@@ -3479,6 +3479,20 @@
       "file": "20261215120000_cp_tt_ot_department_approval_authority.sql",
       "bytes": 31092,
       "sha256": "09fcb24c87da576ff138152ddd910dad8d7bc5e2640a2ac1aacbb8317b8f6638"
+    },
+    {
+      "version": "20261215140000",
+      "name": "cp_tt_ot_shared_read_filed_at",
+      "file": "20261215140000_cp_tt_ot_shared_read_filed_at.sql",
+      "bytes": 3115,
+      "sha256": "a520c1ac0556156db8d69e4bbe7bbe7aa79986c519817bc27bbd1247bcaf008b"
+    },
+    {
+      "version": "20261215150000",
+      "name": "cp_tt_geofence_01_sites_and_enforcement",
+      "file": "20261215150000_cp_tt_geofence_01_sites_and_enforcement.sql",
+      "bytes": 28287,
+      "sha256": "99b59598532c10655fdbe7e82a2806dc0e46a0ac7ce5fd2c9c905795dece55ca"
     }
   ],
   "applied_only": [
