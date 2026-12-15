@@ -57,8 +57,27 @@ export function timeTrackerBackgroundSnapshotSignature(snapshot){
   'attendanceMetadata','classification','creditedMs','workDurationMs','automatic','adminRecorded',
   'closureMethod','scheduledCutoff','canWithdraw','canReviewOt','canReviewDuration',
   'canEditDecision','isManual','submittedBy','decisionNote','lateMinutes','isOjt',
-  'clockOutMethod','clockOutBasis','manualEntry','overtimeMinutes','noteHistory','timeHistory'];
+  'clockOutMethod','clockOutBasis','manualEntry','overtimeMinutes'];
  const rows=values=>Array.isArray(values)?values.map(row=>rowFields.map(field=>row?.[field]??null)):null;
+ // Keep the 25k-row Log fingerprint bounded: histories are append-only and capped
+ // at 20 entries, so count plus the newest visible entry detects new activity.
+ const historySummary=values=>{
+  if(!Array.isArray(values))return null;
+  const latest=values[values.length-1];
+  return [values.length,latest?[
+   latest.field??null,latest.previous??null,latest.next??null,latest.note??null,
+   latest.reason??null,latest.changedAt??null,latest.changedByName??null,
+   latest.changedByRole??null
+  ]:null];
+ };
+ const logRows=values=>Array.isArray(values)?values.map(row=>[
+  row?.id??null,row?.ownerId??null,row?.name??null,row?.status??null,
+  row?.clockIn??null,row?.clockOut??null,row?.department??null,row?.location??null,
+  row?.classification??null,row?.clockOutMethod??null,row?.clockOutBasis??null,
+  row?.workNote??null,row?.creditedMs??null,row?.workDurationMs??null,
+  row?.manualEntry??null,row?.overtimeMinutes??null,
+  historySummary(row?.noteHistory),historySummary(row?.timeHistory)
+ ]):null;
  const people=values=>Array.isArray(values)?values.map(row=>[
   row?.id??null,row?.display_name??null,row?.name??null,row?.status??null,
   row?.role??null,row?.module_role??null,row?.department??null
@@ -70,7 +89,7 @@ export function timeTrackerBackgroundSnapshotSignature(snapshot){
   status:snapshot.status,clockOnly:snapshot.clockOnly,revision:snapshot.revision,
   active:rows(snapshot.active?[snapshot.active]:[]),
   records:rows(snapshot.records),
-  log:snapshot.log?{scope:snapshot.log.scope,rows:rows(snapshot.log.rows)}:null,
+  log:snapshot.log?{scope:snapshot.log.scope,rows:logRows(snapshot.log.rows)}:null,
   overview:snapshot.overview?{
    scope:snapshot.overview.scope,day:snapshot.overview.day,
    peopleCount:snapshot.overview.peopleCount,activeCount:snapshot.overview.activeCount,
