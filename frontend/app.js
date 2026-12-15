@@ -25,6 +25,7 @@ import {TOOL_TRACEABILITY_SECTION,TOOL_TRACEABILITY_ROUTE,TOOL_TRACEABILITY_HOST
 import {syncDda} from './dda-native-host.js?v=cp-crm-app-sidebar-01h';
 import {parseWorkTracerView,workTracerHref} from './worktracer-route.js';
 import {DDA_APPLICATION,DDA_RELEASE_ENABLED,DDA_ROUTE_SECTION,DDA_HOST_MARKUP} from './dda-release.js?v=cp-crm-sidebar-label-02a-20261205';
+import {mountFRTPoExpensePicker} from './frt-po-expenses.js';
 import {OrderIntakeOperationalClient as OrderIntakeRegistryClient} from './order-intake-operational-client.js';
 import {buildConfirmation} from './order-intake-confirmation.js';
 import {confirmationFields,bindConfirmationForm,readConfirmationForm} from './order-intake-confirmation-ui.js';
@@ -807,9 +808,13 @@ async function loadOrderIntakeRecord(route,scope){
   const client=new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]});
   const row=await client.detail(route.recordId,{includeArchived:route.section==='archived'});
   if(route.section==='archived'&&row.archived!==true)throw new Error('This order is no longer archived. Open All Orders.');
-  const activity=await client.operationalActivity(row).catch(error=>({error:errorMessage(error)}));
+  const [activity,expenseResult]=await Promise.all([
+   client.operationalActivity(row).catch(error=>({error:errorMessage(error)})),
+   client.linkedExpenses(row).then(linkedExpenses=>({linkedExpenses})).catch(error=>
+    error?.code==='PGRST202'||Number(error?.status)===404?{}:{linkedExpensesError:true})
+  ]);
   if(row.id!==route.recordId||row.workspace_id!==state.context?.workspace_id)throw new Error('Order record unavailable.');
-  if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope))orderIntakeRecord={row,activity};
+  if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope))orderIntakeRecord={row,activity,...expenseResult};
  }catch(error){
   if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope))orderIntakeRecord={error:errorMessage(error)};
  }
@@ -15550,7 +15555,10 @@ async function action(name,button){
        uncertain=true;
        const receipt=validateFRTEditSnapshot(await db.rpc('frt_edit_request_cas',{...args,
         p_expected_revision:snapshot.revision,p_payload:payload}),scope);
-       if(receipt.ok!==true||receipt.dateNeeded!==payload.dateNeeded||receipt.description!==payload.description.trim())
+       if(receipt.ok!==true||receipt.dateNeeded!==payload.dateNeeded||receipt.description!==payload.description.trim()||
+          (Object.hasOwn(payload,'poExpenseNumber')&&(
+           String(receipt.poExpenseNumber??'').trim().toLowerCase()!==payload.poExpenseNumber.toLowerCase()||
+           (payload.poExpenseOrderId&&(receipt.poExpenseOrderId!==payload.poExpenseOrderId||receipt.poExpenseRecordKind!==payload.poExpenseRecordKind)))))
         throw new Error('Edit result not verified. Refresh before retrying.');
       }
       await loadFRTFinance(companyCode);
@@ -15559,6 +15567,8 @@ async function action(name,button){
       modal.querySelector('[data-dismiss]')?.click();toast('Could not prefill the selected request.');return;
      }
      enhanceFRTRequestWizard(modal);
+     const editView=modal;
+     void mountFRTPoExpensePicker(editView,{api:db,workspaceId,editable:snapshot.canEditFinancial,isCurrent:()=>modal===editView&&current()});
     }catch(error){notice(error);}
     break;
    }
@@ -15677,6 +15687,9 @@ async function action(name,button){
      draftController=mountFRTRequestDraft(modal,{store:draftStore,
       companies:state.frtFinance.companies,wizard});
     }
+    const requestView=modal;
+    void mountFRTPoExpensePicker(requestView,{api:db,workspaceId,isCurrent:()=>modal===requestView&&seq===routeSerial&&
+     auth.isSignedIn&&auth.userId===actor&&state.context?.workspace_id===workspaceId});
     const wizardForm=modal.querySelector('#modal-form');
     const resetDuplicateConfirmation=()=>{
      duplicateConfirmed=false;
