@@ -70,13 +70,24 @@ test('unchanged signed snapshots have a stable presentation signature',()=>{
   );
 });
 
-test('attendance, overtime, directory and late-policy changes alter the presentation signature',()=>{
+test('same-revision attendance, overview, log, overtime, directory and late-policy changes alter the presentation signature',()=>{
   const current=snapshot();
   assert.notEqual(
     timeTrackerBackgroundSnapshotSignature(current),
     timeTrackerBackgroundSnapshotSignature(snapshot({
-      revision:5,
-      records:[{id:'record-1',status:'Completed'}]
+      records:[{...current.records[0],status:'Completed'}]
+    }))
+  );
+  assert.notEqual(
+    timeTrackerBackgroundSnapshotSignature(current),
+    timeTrackerBackgroundSnapshotSignature(snapshot({
+      overview:{...current.overview,rows:[{id:'record-1',status:'Late'}]}
+    }))
+  );
+  assert.notEqual(
+    timeTrackerBackgroundSnapshotSignature(current),
+    timeTrackerBackgroundSnapshotSignature(snapshot({
+      log:{...current.log,rows:[{id:'record-1',status:'Completed'}]}
     }))
   );
   assert.notEqual(
