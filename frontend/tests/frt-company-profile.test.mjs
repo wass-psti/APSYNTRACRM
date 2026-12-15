@@ -8,6 +8,7 @@ import {
   saveFRTCompanyProfileWithLogo,
   loadFRTCompanyLogoDataUrl,
   renderFRTCompanyProfileEditor,
+  renderFRTCompanyManagementTabs,
   hydrateFRTCompanyProfileForm,
 } from "../frt-company-profile.js";
 import { projectFRTVoucherSnapshot } from "../frt-voucher.js";
@@ -22,6 +23,7 @@ const company = (overrides = {}) => ({
   workspace_id: workspaceId,
   code: companyCode,
   name: "Watchdog Automation Sales & Services",
+  short_name: "WASS",
   registered_address: null,
   contact_phone: null,
   contact_email: null,
@@ -53,17 +55,18 @@ const apiFor = (companies) => ({
         },
         companies,
       };
-    if (name === "frt_update_company_profile") {
+    if (name === "frt_update_company_profile_v2") {
       const row = companies.find((item) => item.code === args.p_company_code);
       Object.assign(row, {
         name: args.p_legal_name,
+        short_name: args.p_short_name,
         registered_address: args.p_registered_address || null,
         contact_phone: args.p_contact_phone || null,
         contact_email: args.p_contact_email || null,
         tax_id_number: args.p_tax_id_number || null,
         logo_path: args.p_logo_path,
       });
-      return { saved: true, company: { code: row.code } };
+      return { saved: true, company: { code: row.code, shortName: row.short_name } };
     }
     throw new Error("Unexpected RPC " + name);
   },
@@ -75,6 +78,7 @@ test("company profile projection preserves nullable metadata and uses existing l
     companyCode,
   });
   assert.equal(result.legalName, "Watchdog Automation Sales & Services");
+  assert.equal(result.shortName, "WASS");
   assert.equal(result.registeredAddress, "");
   assert.equal(result.logoPath, null);
   assert.equal(
@@ -106,6 +110,7 @@ test("company profile save persists and verifies exact readback without a new ro
     workspaceId,
     companyCode,
     profile: {
+      shortName: "WASS Sales",
       legalName: "WASS Legal Entity",
       registeredAddress: "Cebu, Philippines",
       contactPhone: "+63 32 555 0100",
@@ -114,6 +119,7 @@ test("company profile save persists and verifies exact readback without a new ro
       logoPath: null,
     },
   });
+  assert.equal(result.shortName, "WASS Sales");
   assert.equal(result.legalName, "WASS Legal Entity");
   assert.equal(result.contactEmail, "finance@example.com");
   assert.equal(result.taxIdNumber, "211-258-356-00000");
@@ -251,7 +257,7 @@ test("private logo retrieval creates a short-lived signed URL and returns a vali
 
 test("company profile form hydration overwrites browser-restored values with persisted company data", () => {
   const values = new Map(
-    ["legalName", "registeredAddress", "contactPhone", "contactEmail", "taxIdNumber"].map(
+    ["shortName", "legalName", "registeredAddress", "contactPhone", "contactEmail", "taxIdNumber"].map(
       (name) => [name, { value: "browser-restored-value" }],
     ),
   );
@@ -262,6 +268,7 @@ test("company profile form hydration overwrites browser-restored values with per
   };
   assert.equal(
     hydrateFRTCompanyProfileForm(form, {
+      shortName: "Watchdog OPC",
       legalName: "Watchdog Automation OPC",
       registeredAddress: "",
       contactPhone: "+63 917 888 3003",
@@ -274,6 +281,7 @@ test("company profile form hydration overwrites browser-restored values with per
   assert.deepEqual(
     Object.fromEntries([...values].map(([name, field]) => [name, field.value])),
     {
+      shortName: "Watchdog OPC",
       legalName: "Watchdog Automation OPC",
       registeredAddress: "",
       contactPhone: "+63 917 888 3003",
@@ -286,6 +294,7 @@ test("company profile form hydration overwrites browser-restored values with per
 test("company profile editor escapes persisted values and exposes all required fields", () => {
   const html = renderFRTCompanyProfileEditor({
     companyCode: "WASS",
+    shortName: "WASS",
     legalName: "WASS <script>",
     registeredAddress: "Cebu & Mandaue",
     contactPhone: "",
@@ -296,6 +305,8 @@ test("company profile editor escapes persisted values and exposes all required f
   });
   assert.doesNotMatch(html, /<script>/);
   assert.match(html, /WASS &lt;script&gt;/);
+  assert.match(html, /Short company name/);
+  assert.match(html, /name="shortName" autocomplete="off"/);
   assert.match(html, /Company address/);
   assert.match(html, /data-frt-company-profile-form autocomplete="off"/);
   for (const field of ["legalName", "registeredAddress", "contactPhone", "contactEmail"])
@@ -637,4 +648,64 @@ test("company profile readback retries one transient signed-context generation c
   assert.equal(saved.contactPhone, "+63 917 888 3003");
   assert.equal(saved.contactEmail, "info@example.com");
   assert.equal(contextCalls, 3);
+});
+
+test("short company name is required and bounded to 80 characters", async () => {
+  const row = company();
+  await assert.rejects(
+    saveFRTCompanyProfile({
+      auth,
+      api: apiFor([row]),
+      workspaceId,
+      companyCode,
+      profile: {
+        shortName: "   ",
+        legalName: "Valid Legal Name",
+        registeredAddress: "",
+        contactPhone: "",
+        contactEmail: "",
+        taxIdNumber: "",
+        logoPath: null,
+      },
+    }),
+    /Short company name must contain 1 to 80 characters/,
+  );
+  await assert.rejects(
+    saveFRTCompanyProfile({
+      auth,
+      api: apiFor([row]),
+      workspaceId,
+      companyCode,
+      profile: {
+        shortName: "x".repeat(81),
+        legalName: "Valid Legal Name",
+        registeredAddress: "",
+        contactPhone: "",
+        contactEmail: "",
+        taxIdNumber: "",
+        logoPath: null,
+      },
+    }),
+    /Short company name must contain 1 to 80 characters/,
+  );
+});
+
+test("Manage Companies tabs render WAO, WASS and PSTI in source order with the selected company", () => {
+  const html = renderFRTCompanyManagementTabs(
+    [
+      { code: "PSTI", name: "Process Solutions Technology Inc.", short_name: "PSTI Name" },
+      { code: "WASS", name: "Watchdog Automation Sales & Services", short_name: "WASS Sales" },
+      { code: "WAO", name: "Watchdog Automation OPC", short_name: "WAO Operations" },
+    ],
+    "WASS",
+  );
+  const wao = html.indexOf('data-code="WAO"');
+  const wass = html.indexOf('data-code="WASS"');
+  const psti = html.indexOf('data-code="PSTI"');
+  assert.ok(wao >= 0 && wass > wao && psti > wass);
+  assert.match(html, /data-code="WAO" aria-pressed="false"/);
+  assert.match(html, /data-code="WASS" aria-pressed="true"/);
+  assert.match(html, /data-code="PSTI" aria-pressed="false"/);
+  assert.match(html, /WASS Sales/);
+  assert.match(html, /Saving a profile does not change the active company/);
 });
