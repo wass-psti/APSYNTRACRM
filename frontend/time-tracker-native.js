@@ -52,10 +52,11 @@ const safeTime=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
 export function timeTrackerBackgroundSnapshotSignature(snapshot){
  if(snapshot?.status!=='VERIFIED_READ')return '';
  const access=snapshot.access||{},policy=access.latePolicy||{};
- const rowFields=['id','ownerId','status','clockIn','clockOut','date','start','end',
-  'durationMinutes','decidedAt','task','location','department','workNote',
-  'classification','creditedMs','workDurationMs','automatic','adminRecorded',
-  'closureMethod','scheduledCutoff'];
+ const rowFields=['id','ownerId','internId','name','status','clockIn','clockOut','date','start','end',
+  'durationMinutes','decidedAt','task','location','department','workNote','shiftPolicy',
+  'attendanceMetadata','classification','creditedMs','workDurationMs','automatic','adminRecorded',
+  'closureMethod','scheduledCutoff','canWithdraw','canReviewOt','canReviewDuration',
+  'canEditDecision','isManual','submittedBy','decisionNote'];
  const rows=values=>Array.isArray(values)?values.map(row=>rowFields.map(field=>row?.[field]??null)):null;
  const people=values=>Array.isArray(values)?values.map(row=>[
   row?.id??null,row?.display_name??null,row?.name??null,row?.status??null,

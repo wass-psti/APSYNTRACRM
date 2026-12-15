@@ -102,6 +102,39 @@ test('attendance, overtime, directory and late-policy changes alter the presenta
   );
 });
 
+test('OJT shared attendance changes are detected without serializing duplicate main attendance rows',()=>{
+  const current=snapshot({
+    sharedRead:{
+      internId:null,
+      ojtParity:true,
+      directory:[{id:'intern-1',display_name:'OJT Member',status:'active'}],
+      internAttendance:[{
+        id:'session-1',internId:'intern-1',name:'OJT Member',
+        clockIn:'2026-12-15T00:00:00Z',clockOut:null,
+        location:'Office',shiftPolicy:{start:'08:00'}
+      }],
+      overtime:[]
+    }
+  });
+  const changed=snapshot({
+    sharedRead:{
+      internId:null,
+      ojtParity:true,
+      directory:[{id:'intern-1',display_name:'OJT Member',status:'active'}],
+      internAttendance:[{
+        id:'session-1',internId:'intern-1',name:'OJT Member',
+        clockIn:'2026-12-15T00:00:00Z',clockOut:null,
+        location:'Office',shiftPolicy:{start:'09:00'}
+      }],
+      overtime:[]
+    }
+  });
+  assert.notEqual(
+    timeTrackerBackgroundSnapshotSignature(current),
+    timeTrackerBackgroundSnapshotSignature(changed)
+  );
+});
+
 test('same-scope signed background snapshots can be applied without replacing the route',()=>{
   const current=snapshot();
   assert.equal(canApply(current,snapshot({revision:5})),true);
