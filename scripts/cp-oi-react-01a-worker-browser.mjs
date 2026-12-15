@@ -102,7 +102,7 @@ try {
           page: 0,
           selected: new Set([rows[0].id]),
           busy: false,
-          results: null,
+          results: [],
         };
         const snapshot = { rows, busy: false, hasMore: false, error: "" };
         const record = { row: rows[0], activity: { rows: [] } };
