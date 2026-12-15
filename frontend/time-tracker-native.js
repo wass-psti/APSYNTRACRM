@@ -392,7 +392,7 @@ export class TimeTrackerNativeClient{
   let otRequests=clockOnly?[]:projectOwnOvertime(otRow?.value||{version:1,requests:[]},access.userId)
    .map(row=>Object.freeze({...row,ownerId:'cloud:'+access.userId,name:access.name}));
   let otAccess=Object.freeze({scope:'OWN_OT_ONLY',
-   bootstrapApprover:false,manualOtManager:false,otContractActive:false,durationOtContractActive:false,exactPlacementOtContractActive:false,durationOtApprover:false,durationOtHrApprover:false,ojtInterns:Object.freeze([])});
+   bootstrapApprover:false,manualOtManager:false,otContractActive:false,durationOtContractActive:false,exactPlacementOtContractActive:false,durationOtApprover:false,durationOtHrApprover:false,departmentOtApprover:false,otSelfApprover:false,otApprovalDepartments:Object.freeze([]),ojtInterns:Object.freeze([])});
   // The signed snapshot is the source of OT scope and manual-management capability.
   try{
    if(!clockOnly){
@@ -408,7 +408,17 @@ export class TimeTrackerNativeClient{
    const durationOtContractActive=response.durationOtContract==='tt-duration-ot-1';
    const durationOtApprover=durationOtContractActive&&response.durationOtApprover===true;
    const durationOtHrApprover=durationOtApprover&&response.durationOtHrApprover===true;
-   if(durationOtApprover&&!['HR','System Admin'].includes(access.moduleRole)&&access.platformRole!=='admin_general_manager')
+   // Department heads hold OT approval through the signed authority roster, not
+   // through a TimeTracker workspace role, so the role assertion below does not
+   // apply to them. Their per-row capability is still decided by the server.
+   const departmentOtApprover=durationOtApprover&&response.departmentOtApprover===true;
+   const otSelfApprover=departmentOtApprover&&response.otSelfApprover===true;
+   const otApprovalDepartments=departmentOtApprover&&Array.isArray(response.otApprovalDepartments)?
+    Object.freeze(response.otApprovalDepartments
+     .filter(d=>typeof d==='string'&&d.trim().length>=2&&d.trim().length<=60)
+     .slice(0,100).map(d=>d.trim())):Object.freeze([]);
+   if(durationOtApprover&&!departmentOtApprover&&
+      !['HR','System Admin'].includes(access.moduleRole)&&access.platformRole!=='admin_general_manager')
     deny('Signed OT approver role does not match the TimeTracker workspace role');
    if(response.scope==='AUTHORIZED_WORKSPACE_TEAM'&&
       response.bootstrapApprover!==true&&!durationOtApprover)
@@ -431,7 +441,8 @@ export class TimeTrackerNativeClient{
     bootstrapApprover:response.bootstrapApprover,
     manualOtManager,otContractActive:true,durationOtContractActive,
     exactPlacementOtContractActive:durationOtContractActive&&response.exactPlacementOtContract==='tt-ot-exact-placement-1',
-    durationOtApprover,durationOtHrApprover,ojtInterns});
+    durationOtApprover,durationOtHrApprover,
+    departmentOtApprover,otSelfApprover,otApprovalDepartments,ojtInterns});
    }
   }catch(error){
    // Only missing RPC is an expected predeployment state. All other errors
