@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectTimeTrackerOjtView,renderTimeTrackerNative} from '../time-tracker-ui.js';
+import {projectTimeTrackerOjtView,renderTimeTrackerNative,timeTrackerOjtLiveCredit,timeTrackerSessionElapsed,timeTrackerGoalRemaining} from '../time-tracker-ui.js';
 import {reconcileOjtAttendanceSnapshot} from '../apps/TimeTracker/time-tracker-ojt.js';
 
 const internA='21000000-0000-4000-8000-000000000001';
@@ -97,4 +97,22 @@ test('missing or invalid signed OJT policy does not invent a shift start',()=>{
  const attendance=reconcileOjtAttendanceSnapshot(personalEmpty,{...sharedRead,internAttendance:[row]},internA);
  const html=renderTimeTrackerNative({result,ojtSelected:selected,ojtAttendance:attendance,now});
  assert.match(html,/9-Hour Shift Starts At: <strong>Policy unavailable/);
+});
+
+
+test('OJT live credit excludes pre-shift time and lunch and stops at signed cutoff',()=>{
+ const p={shiftCreditStart:'2026-11-30T00:00:00Z',regularShiftEnd:'2026-11-30T10:00:00Z',
+  scheduledCutoff:'2026-11-30T14:30:00Z',scheduledTotalMs:48600000};
+ const inAt='2026-11-29T23:46:33Z';
+ assert.equal(timeTrackerOjtLiveCredit(p,'2026-11-29T23:55:00Z'),0);
+ assert.equal(timeTrackerOjtLiveCredit(p,'2026-11-30T04:30:00Z'),4*3600000);
+ assert.equal(timeTrackerOjtLiveCredit(p,'2026-11-30T16:00:00Z'),48600000);
+ assert.equal(timeTrackerSessionElapsed(inAt,'2026-11-30T10:00:00Z',p.scheduledTotalMs,p).progress,2/3);
+ assert.equal(timeTrackerGoalRemaining(inAt,'2026-11-30T10:00:00Z',p.scheduledTotalMs,p),'4h 30m to goal');
+});
+test('signed late and long-OT goals are not forced into regular 9–15 hour display range',()=>{
+ const late={shiftCreditStart:'2026-11-30T01:00:00Z',scheduledCutoff:'2026-11-30T10:00:00Z'};
+ assert.equal(timeTrackerSessionElapsed(late.shiftCreditStart,late.scheduledCutoff,8*3600000,late).progress,1);
+ const long={shiftCreditStart:'2026-11-30T00:00:00Z',scheduledCutoff:'2026-12-01T06:30:00Z'};
+ assert.equal(timeTrackerGoalRemaining(long.shiftCreditStart,'2026-11-30T10:00:00Z',28.5*3600000,long),'19h 30m to goal');
 });
