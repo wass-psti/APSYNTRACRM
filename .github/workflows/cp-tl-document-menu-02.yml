@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "frontend/foreground-overlay.js"
       - "frontend/tradelink-draft-workspace.js"
       - "frontend/tradelink-reference-ui.css"
       - "frontend/apsyntra-styles.bundle.css"
@@ -11,9 +12,15 @@ on:
       - "frontend/tests/tradelink-reference-ui.test.mjs"
       - "frontend/tests/tradelink-documents-page.test.mjs"
       - "frontend/tests/tradelink-*.test.mjs"
+      - "scripts/cp-tl-document-actions-browser.mjs"
       - ".github/workflows/cp-tl-document-menu-02.yml"
   pull_request:
     paths:
+      - "frontend/foreground-overlay.js"
+      - "frontend/dropdown-experience.js"
+      - "frontend/tradelink-draft-workspace.js"
+      - "frontend/tradelink-reference-ui.css"
+      - "scripts/cp-tl-document-actions-browser.mjs"
       - ".github/workflows/cp-tl-document-menu-02.yml"
   workflow_dispatch:
 permissions:
@@ -22,7 +29,7 @@ jobs:
   document-menu:
     name: Renderer, interaction contracts and bundled CSS
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -39,4 +46,7 @@ jobs:
       - name: Verify generated stylesheet bundle
         run: node scripts/build-priority5-styles.mjs --check
       - name: Run the complete TradeLink regression suite
-        run: node --test --test-reporter=dot frontend/tests/tradelink-*.test.mjs
+        run: node --test --test-reporter=dot frontend/tests/tradelink-*.test.mjs      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Verify rendered document actions across viewports
+        run: node scripts/cp-tl-document-actions-browser.mjs

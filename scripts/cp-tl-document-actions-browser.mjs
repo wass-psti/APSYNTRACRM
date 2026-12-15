@@ -1,0 +1,289 @@
+/** Render real All Documents rows; exercise clicks without a backend or real records. */
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { chromium } from "playwright";
+import { renderTradeLinkApplication } from "../frontend/tradelink-application.js";
+import { initialTradeLinkDraftView } from "../frontend/tradelink-draft-workspace.js";
+import { TRADELINK_BOARD_ID } from "../frontend/tradelink-board-items.js";
+
+const base = "http://localhost/APSYNTRACRM/";
+const workspaceId = "00000000-0000-4000-8000-000000000001";
+const detail = {
+  board: {
+    id: TRADELINK_BOARD_ID,
+    workspace_id: workspaceId,
+    name: "TradeLink",
+    status: "active",
+    description: "[APSYNTRA:MODULE:tradelink:v1]",
+  },
+  groups: [],
+  items: [],
+  columns: [],
+};
+const rows = Array.from({ length: 12 }, (_, index) => ({
+  documentId: "bbbbbbbb-bbbb-4bbb-8bbb-" + String(index + 1).padStart(12, "0"),
+  documentNumber: "Q-ACTIONS-" + index,
+  clientName: "Synthetic client",
+  documentType: "quotation",
+  workflowState: index === 1 ? "approved" : "draft",
+  revision: 1,
+  archived: false,
+  hidden: false,
+  updatedAt: "2026-12-01T00:00:00Z",
+}));
+const draftView = {
+  ...initialTradeLinkDraftView(),
+  status: "AUTHORIZED_READ",
+  rows,
+  listPage: {
+    server: true,
+    appliedFilters: {},
+    pageIndex: 0,
+    history: [],
+    hasMore: false,
+  },
+};
+const render = (canManage) =>
+  renderTradeLinkApplication({
+    detail,
+    workspaceId,
+    section: "documents",
+    draftView: { ...draftView, sharedVisibility: !canManage },
+    canManage,
+  });
+
+const browser = await chromium.launch({
+  headless: true,
+  executablePath: process.env.CHROME_BIN,
+});
+let actionClicks = 0;
+try {
+  for (const width of [1440, 834, 390, 320]) {
+    for (const theme of ["light", "dark"]) {
+      const touch = width < 500;
+      const page = await browser.newPage({
+        viewport: { width, height: 750 },
+        hasTouch: touch,
+      });
+      const errors = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("console", (message) => {
+        if (
+          message.type() === "error" &&
+          /Content Security Policy/.test(message.text())
+        )
+          errors.push(message.text());
+      });
+      const main = render(true);
+      const ordinary = render(false);
+      await page.route("**/*", async (route) => {
+        const url = route.request().url();
+        if (!url.startsWith(base)) return route.abort();
+        if (url === base)
+          return route.fulfill({
+            contentType: "text/html",
+            headers: {
+              "content-security-policy":
+                "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'none'",
+            },
+            body:
+              '<!doctype html><html data-aps-monday-theme="' +
+              theme +
+              '"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+              '<link rel="stylesheet" href="frontend/apsyntra-styles.bundle.css">' +
+              '<main id="app"><button id="outside">Outside</button><div class="main-content">' +
+              main +
+              "</div></main></html>",
+          });
+        const path = new URL(url).pathname.slice("/APSYNTRACRM/".length);
+        if (!/^frontend\/[a-z0-9.-]+\.(?:js|css)$/.test(path))
+          return route.abort();
+        try {
+          return await route.fulfill({
+            body: await readFile(path),
+            contentType: path.endsWith(".js") ? "text/javascript" : "text/css",
+          });
+        } catch {
+          return route.fulfill({ status: 404 });
+        }
+      });
+      await page.goto(base);
+      await page.evaluate(async () => {
+        const { startForegroundDropdownExperience } =
+          await import("./frontend/dropdown-experience.js?v=cp-crm-dropdown-02a2-20261205");
+        startForegroundDropdownExperience(document.body);
+        window.actions = [];
+        document.addEventListener("click", (event) => {
+          const element = event.target.closest(
+            "[data-tradelink-action-menu] :is(button,a)",
+          );
+          if (!element) return;
+          window.actions.push({
+            action: element.dataset.action,
+            id: element.dataset.id,
+            label: element.textContent.trim(),
+            href: element.getAttribute("href"),
+            status: element
+              .closest("[data-tradelink-action-menu]")
+              .querySelector("[data-tradelink-status-select]")?.value,
+          });
+        });
+      });
+
+      const buttons = page.locator(".tl-ref-row-action-trigger");
+      const menus = page.locator("[data-tradelink-action-menu]");
+      const visibleMenus = page.locator(
+        "[data-tradelink-action-menu]:popover-open",
+      );
+      const activate = (el) =>
+        touch ? el.tap({ timeout: 2500 }) : el.click({ timeout: 2500 });
+      const open = async (index) => {
+        await activate(buttons.nth(index));
+        await menus.nth(index).waitFor({ state: "visible", timeout: 2500 });
+        assert.equal(
+          await buttons.nth(index).getAttribute("aria-expanded"),
+          "true",
+        );
+        assert.equal(await visibleMenus.count(), 1);
+        assert.ok(
+          await menus.nth(index).evaluate((node) => {
+            const rect = node.getBoundingClientRect();
+            const anchor = node.previousElementSibling.getBoundingClientRect();
+            const gap = Math.min(
+              Math.abs(rect.top - anchor.bottom),
+              Math.abs(anchor.top - rect.bottom),
+            );
+            return (
+              rect.left >= 0 &&
+              rect.top >= 0 &&
+              rect.right <= innerWidth + 1 &&
+              rect.bottom <= innerHeight + 1 &&
+              gap <= 12 &&
+              rect.left < anchor.right &&
+              rect.right > anchor.left
+            );
+          }),
+          "The open popover must fit and stay beside the clicked row.",
+        );
+      };
+      const closed = async (index) => {
+        await menus.nth(index).waitFor({ state: "hidden", timeout: 2500 });
+        assert.equal(
+          await buttons.nth(index).getAttribute("aria-expanded"),
+          "false",
+        );
+      };
+
+      await open(0);
+      await activate(buttons.first());
+      await closed(0);
+      await open(0);
+      await activate(page.locator("#outside"));
+      await closed(0);
+      await activate(buttons.first());
+      await page.keyboard.press("Tab");
+      assert.ok(
+        await menus
+          .first()
+          .evaluate((menu) => menu.contains(document.activeElement)),
+      );
+      await page.keyboard.press("Escape");
+      await closed(0);
+      assert.ok(
+        await buttons
+          .first()
+          .evaluate((button) => button === document.activeElement),
+      );
+
+      // Move deep into the table, then verify the scrolling/clipping ancestors
+      // do not obscure the menu and that row replacement removes old state.
+      await open(11);
+      await page.locator(".main-content").evaluate((node, markup) => {
+        node.innerHTML = markup;
+      }, main);
+      assert.equal(await visibleMenus.count(), 0);
+      await open(0);
+      await page.keyboard.press("Escape");
+
+      // Reach every enabled action of the representative draft and approved
+      // rows via actual pointer/touch events. Confirm delegated routing and
+      // native link navigation; no request is sent to a production API.
+      for (const index of [0, 1]) {
+        await open(index);
+        const actions = menus
+          .nth(index)
+          .locator(":is(button[data-action]:enabled,a[href])");
+        const count = await actions.count();
+        assert.ok(count >= 3);
+        for (let i = 0; i < count; i++) {
+          if (i) await open(index);
+          const action = actions.nth(i);
+          const expected = await action.evaluate((element) => ({
+            id: element.dataset.id,
+            action: element.dataset.action,
+            label: element.textContent.trim(),
+            href: element.getAttribute("href"),
+          }));
+          let selectedStatus;
+          if (expected.action === "tradelink-document-status-update") {
+            const select = menus
+              .nth(index)
+              .locator("[data-tradelink-status-select]");
+            selectedStatus = await select
+              .locator("option")
+              .last()
+              .getAttribute("value");
+            await select.selectOption(selectedStatus);
+            assert.equal(await visibleMenus.count(), 1);
+          }
+          const prior = await page.evaluate(() => window.actions.length);
+          await activate(action);
+          await closed(index);
+          const events = await page.evaluate(() => window.actions.slice(-1));
+          assert.equal(
+            await page.evaluate(() => window.actions.length),
+            prior + 1,
+          );
+          assert.equal(events[0].id, expected.id);
+          assert.equal(events[0].label, expected.label);
+          assert.equal(events[0].action, expected.action);
+          if (selectedStatus !== undefined)
+            assert.equal(events[0].status, selectedStatus);
+          if (expected.href)
+            assert.equal(new URL(page.url()).hash, expected.href);
+          actionClicks++;
+        }
+      }
+
+      await page.locator(".main-content").evaluate((node, markup) => {
+        node.innerHTML = markup;
+      }, ordinary);
+      await open(0);
+      assert.equal(
+        await menus
+          .first()
+          .getByRole("button", { name: "Print PDF" })
+          .isDisabled(),
+        true,
+      );
+      await activate(menus.first().getByText("Revision history & details"));
+      await closed(0);
+      assert.deepEqual(errors, []);
+      console.log(
+        "PASS:",
+        width,
+        theme,
+        touch ? "touch" : "mouse",
+        "with keyboard dismissal",
+      );
+      await page.close();
+    }
+  }
+} finally {
+  await browser.close();
+}
+console.log(
+  "Verified 8 responsive presentations and " +
+    actionClicks +
+    " enabled action clicks.",
+);

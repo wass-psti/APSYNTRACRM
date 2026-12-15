@@ -158,7 +158,10 @@ function createPlacementRule(doc, menu, maxHeight) {
   if (!sheet || !id || !menu.closest?.('#app')) return null;
   const selector = '#app #' + id + ':popover-open';
   const limit = Math.max(80, Math.min(1000, Number(maxHeight) || 370));
+  // Measured viewport coordinates must not inherit an anchor area's containing
+  // block or its flips; only the native-anchor fallback uses those properties.
   const ruleText = selector + '{position:fixed!important;position-anchor:none!important;' +
+    'position-area:none!important;position-try-fallbacks:none!important;' +
     'inset:auto!important;left:-10000px!important;top:-10000px!important;' +
     'right:auto!important;bottom:auto!important;margin:0!important;' +
     'box-sizing:border-box!important;overflow-y:auto!important;' +
