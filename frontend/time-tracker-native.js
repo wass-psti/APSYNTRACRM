@@ -56,7 +56,8 @@ export function timeTrackerBackgroundSnapshotSignature(snapshot){
   'durationMinutes','decidedAt','task','location','department','workNote','shiftPolicy',
   'attendanceMetadata','classification','creditedMs','workDurationMs','automatic','adminRecorded',
   'closureMethod','scheduledCutoff','canWithdraw','canReviewOt','canReviewDuration',
-  'canEditDecision','isManual','submittedBy','decisionNote'];
+  'canEditDecision','isManual','submittedBy','decisionNote','name','lateMinutes','isOjt',
+  'clockOutMethod','clockOutBasis','manualEntry','overtimeMinutes','noteHistory','timeHistory'];
  const rows=values=>Array.isArray(values)?values.map(row=>rowFields.map(field=>row?.[field]??null)):null;
  const people=values=>Array.isArray(values)?values.map(row=>[
   row?.id??null,row?.display_name??null,row?.name??null,row?.status??null,
@@ -68,6 +69,20 @@ export function timeTrackerBackgroundSnapshotSignature(snapshot){
  const presentation={
   status:snapshot.status,clockOnly:snapshot.clockOnly,revision:snapshot.revision,
   active:rows(snapshot.active?[snapshot.active]:[]),
+  records:rows(snapshot.records),
+  log:snapshot.log?{scope:snapshot.log.scope,rows:rows(snapshot.log.rows)}:null,
+  overview:snapshot.overview?{
+   scope:snapshot.overview.scope,day:snapshot.overview.day,
+   peopleCount:snapshot.overview.peopleCount,activeCount:snapshot.overview.activeCount,
+   completedCount:snapshot.overview.completedCount,lateCount:snapshot.overview.lateCount,
+   onsiteCount:snapshot.overview.onsiteCount,onTimeRate:snapshot.overview.onTimeRate,
+   averageCreditedMs:snapshot.overview.averageCreditedMs,
+   arrivalBeforeEight:snapshot.overview.arrivalBeforeEight,
+   stagnantCount:snapshot.overview.stagnantCount,
+   locations:snapshot.overview.locations,departmentCounts:snapshot.overview.departmentCounts,
+   hourly:snapshot.overview.hourly,
+   rows:rows(snapshot.overview.rows),people:rows(snapshot.overview.people)
+  }:null,
   access:{
    userId:access.userId,workspaceId:access.workspaceId,boardId:access.boardId,
    platformRole:access.platformRole,moduleRole:access.moduleRole,
