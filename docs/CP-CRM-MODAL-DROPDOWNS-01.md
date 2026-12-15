@@ -20,6 +20,7 @@ options also shared a sticky scrolling area.
   scrolls the parent modal. Native controls remain the value source.
 - Keep existing viewport clamping, above/below placement, nesting, outside
   click and Escape handling. No application access or data change.
+- Board Invite people and teams now share one foreground results surface instead of stacking two absolutely positioned lists in the clipped dialog.
 
 ## Audit scope and verification
 
@@ -33,7 +34,7 @@ selection) are not forced into the overlay engine.
 
 | Family | Evidence |
 | --- | --- |
-| New Fund Request, body-mounted CRM modals, native dialogs | `node scripts/cp-crm-modal-dropdown-browser.mjs`: actual wizard category filter, select/submit-value contract, separate option scrolling, native dialog option selection and Escape in eight width/theme presentations. |
+| New Fund Request, body-mounted CRM modals, native dialogs | `node scripts/cp-crm-modal-dropdown-browser.mjs`: actual wizard category filter, select/submit-value contract, separate option scrolling, native dialog option selection and Escape, and Board Invite people/team stacking in eight width/theme presentations. |
 | CRM actions, filters and nested overlays | `node scripts/cp-crm-dropdown-02a-browser.mjs`: independent, nested and viewport-constrained top-layer surfaces in 18 width/theme presentations under strict style-attribute CSP. |
 | Other native/standalone and bespoke application controls | Inventory reviewed; unchanged native controls, inline disclosures and app-owned menus are outside the shared repair unless they use the shared engine. The tests do not claim signed production coverage for every role, module and standalone application. |
 

@@ -63,7 +63,9 @@ try {
         });
       }, theme);
       const category = page
-        .locator('.aps-select-anchor:has(>[name="expenseCategory"]) > .aps-select-trigger')
+        .locator(
+          '.aps-select-anchor:has(>[name="expenseCategory"]) > .aps-select-trigger',
+        )
         .first();
       await category.scrollIntoViewIfNeeded();
       await category.click({ timeout: 5000 });
@@ -121,7 +123,9 @@ try {
       assert.equal(await layer.count(), 0);
 
       const reopened = page
-        .locator('.aps-select-anchor:has(>[name="expenseCategory"]) > .aps-select-trigger')
+        .locator(
+          '.aps-select-anchor:has(>[name="expenseCategory"]) > .aps-select-trigger',
+        )
         .first();
       await reopened.click();
       await layer.waitFor();
@@ -158,8 +162,72 @@ try {
         true,
       );
       assert.equal(await layer.count(), 0);
+      await page.evaluate(async () => {
+        document.querySelector("#qa-native-dialog").close();
+        const { openBoardInviteDialog } =
+          await import("/frontend/board/collaboration/invite.js");
+        openBoardInviteDialog({
+          manage: true,
+          accessEnabled: true,
+          teamInviteEnabled: true,
+          people: { status: "SIGNED_MEMBERSHIP", people: [] },
+          peopleDirectory: {
+            status: "VERIFIED_SIGNED_CANDIDATES",
+            members: [
+              {
+                id: "00000000-0000-4000-8000-000000000007",
+                name: "Sample Person",
+                email: "qa@example.test",
+              },
+            ],
+          },
+          teamDirectory: {
+            status: "VERIFIED_BOARD_TEAM_CANDIDATES",
+            teams: [
+              {
+                teamId: "00000000-0000-4000-8000-000000000008",
+                name: "Sample Team",
+                memberCount: 1,
+              },
+            ],
+          },
+        });
+      });
+      await page.locator("#aps-invite-search").fill("Sample");
+      const invitePanel = page.locator(
+        ".aps-invite-search-results:popover-open",
+      );
+      await invitePanel.waitFor({ timeout: 5000 });
+      const inviteGeometry = await invitePanel.evaluate((panel) => {
+        const people = panel
+          .querySelector("#aps-invite-matches")
+          .getBoundingClientRect();
+        const teams = panel
+          .querySelector("#aps-invite-team-matches")
+          .getBoundingClientRect();
+        const viewport = panel.getBoundingClientRect();
+        return (
+          people.bottom <= teams.top + 1 &&
+          viewport.left >= 0 &&
+          viewport.right <= innerWidth + 1
+        );
+      });
+      assert.equal(
+        inviteGeometry,
+        true,
+        "People and Teams must not overlap or clip horizontally",
+      );
+      await page.locator("#aps-invite-search").press("ArrowDown");
+      assert.ok(
+        await page
+          .locator("[data-aps-invite-assign]")
+          .evaluate((node) => document.activeElement === node),
+      );
+      await page.keyboard.press("Escape");
+      assert.equal(await invitePanel.count(), 0);
+      assert.equal(await page.locator(".aps-invite-dialog").count(), 0);
       assert.deepEqual(errors, []);
-      console.log("PASS", width, theme, "Fund Request and native dialog");
+      console.log("PASS", width, theme, "Fund Request, native dialog, and Board Invite");
       await page.close();
     }
   }
