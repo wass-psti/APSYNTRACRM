@@ -1,4 +1,4 @@
-import {createElement as h,useLayoutEffect,useRef,useState} from 'react';
+import {createElement as h,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {flushSync} from 'react-dom';
 import {publicCell,sortMaterialRegistryRows} from '../../registry-model.js';
 import {MaterialIcon} from './MaterialIcon.tsx';
@@ -33,25 +33,24 @@ function RegistryCell({row,column,model}){
 }
 export function RegistryTable({model}){
  const table=useRef(null);
- const [sort,setSort]=useState(()=>({rows:model.records,key:null,ascending:false}));
+ const [sort,setSort]=useState(()=>({key:null,ascending:false}));
  useLayoutEffect(()=>{
   const element=table.current;
   const handle=event=>{
    const key=event.detail?.key;
    if(!model.columns.some(([name,,kind])=>name===key&&['identity','public'].includes(kind)))return;
    event.preventDefault();
-   flushSync(()=>setSort(previous=>{
-    const ascending=previous.key!==key||!previous.ascending;
-    return {rows:sortMaterialRegistryRows(previous.rows,key,ascending),key,ascending};
-   }));
+   flushSync(()=>setSort(previous=>({key,ascending:previous.key!==key||!previous.ascending})));
   };
   element.addEventListener('ms-registry-sort',handle);
   return ()=>element.removeEventListener('ms-registry-sort',handle);
  },[model]);
+ const rows=useMemo(()=>sort.key?sortMaterialRegistryRows(model.records,sort.key,sort.ascending):model.records,
+  [model.records,sort.key,sort.ascending]);
  return h('div',{className:'ms-native-table-scroll mrh-tracker-table-scroll',role:'region','aria-label':'Horizontally scrollable materials table',tabIndex:0},
   h('table',{ref:table,className:'ms-native-table mrh-tracker-table','data-ms-react-table':''},
    h('thead',null,h('tr',null,model.columns.map(([key,label,kind])=>h('th',{key,scope:'col','data-ms-col':key,'aria-sort':sort.key===key?(sort.ascending?'ascending':'descending'):undefined},
     ['identity','public'].includes(kind)?h('button',{type:'button','data-action':'mrh-native-sort','data-column':key,'aria-label':'Sort by '+label},label,' ',h(MaterialIcon,{name:'chevrons-down'})):label)))),
    h('tbody',{'aria-label':model.projection.records[0]?.group||'Main group'},
-    sort.rows.length?sort.rows.map(row=>h('tr',{key:row.record.id,'data-ms-item':row.record.id},model.columns.map(column=>h(RegistryCell,{key:column[0],row,column,model})))):h('tr',null,h('td',{className:'ms-native-empty-state',colSpan:model.columns.length},h('strong',null,'No matching materials'),h('span',null,'Adjust the search or filters to see more records.'))))));
+    rows.length?rows.map(row=>h('tr',{key:row.record.id,'data-ms-item':row.record.id},model.columns.map(column=>h(RegistryCell,{key:column[0],row,column,model})))):h('tr',null,h('td',{className:'ms-native-empty-state',colSpan:model.columns.length},h('strong',null,'No matching materials'),h('span',null,'Adjust the search or filters to see more records.'))))));
 }

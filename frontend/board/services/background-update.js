@@ -22,7 +22,7 @@ export function replaceVisibleBoardContent(root,html,{onMounted=()=>{}}={}){
  const win=doc.defaultView,top=win?.scrollY;
  existing.replaceWith(replacement);
  restoreBoardGroupScroll(replacement,priorScroll);
- if(Number.isFinite(top)&&win?.scrollY!==top)win.scrollTo(0,top);
  onMounted();
+ if(Number.isFinite(top)&&win?.scrollY!==top)win.scrollTo(0,top);
  return true;
 }

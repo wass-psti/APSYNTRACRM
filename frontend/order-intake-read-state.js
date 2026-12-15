@@ -1,4 +1,8 @@
 import {createAmountFilter,sortOrderRows} from './order-intake-search.js';
+
+export function shouldRenderOrderIntakeReadChange(snapshot) {
+  return snapshot?.refreshing !== true;
+}
 /** Shared read state; bounded pages and stale-response protection. */
 export function createOrderIntakeReadState({ clientFor, isCurrent, onChange }) {
   let generation = 0;
@@ -15,7 +19,7 @@ export function createOrderIntakeReadState({ clientFor, isCurrent, onChange }) {
     const previous = same(scope) ? snapshot : null;
     const run = ++generation;
     const rows = more ? previous.rows.slice() : [];
-    emit({ scope, rows: previous?.rows || [], busy: true, hasMore: previous?.hasMore ?? true, error: '' });
+    emit({ scope, rows: previous?.rows || [], busy: true, refreshing: refresh && Boolean(previous?.rows?.length), hasMore: previous?.hasMore ?? true, error: '' });
     const fetchPages = async () => {
       try {
         if (!current(scope, run)) return;
@@ -33,9 +37,9 @@ export function createOrderIntakeReadState({ clientFor, isCurrent, onChange }) {
           }
           hasMore = page.hasMore;
         } while (complete && hasMore);
-        emit({ scope, rows, busy: false, hasMore, error: '' });
+        emit({ scope, rows, busy: false, refreshing: false, hasMore, error: '' });
       } catch (error) {
-        if (current(scope, run)) emit({ scope, rows: previous?.rows || [], busy: false,
+        if (current(scope, run)) emit({ scope, rows: previous?.rows || [], busy: false, refreshing: false,
           hasMore: previous?.hasMore ?? true, error: error?.message || 'Order retrieval failed' });
       } finally {
         if (completeRun?.run === run) completeRun = null;
