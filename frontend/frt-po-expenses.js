@@ -44,7 +44,7 @@ export function renderPoExpenseField(){
   '<label for="frt-po-expense-number">PO # Expenses</label>'+
   '<input id="frt-po-expense-number" name="poExpenseNumber" maxlength="180" placeholder="Enter or search PO number" autocomplete="off" disabled>'+
   '<input type="hidden" name="poExpenseOrderId" disabled><input type="hidden" name="poExpenseRecordKind" disabled>'+
-  '<select data-frt-po-options aria-label="Choose Order Intake purchase order" disabled><option value="">Search or select a purchase order</option></select>'+
+  '<select id="frt-po-expense-options" data-frt-po-options aria-label="Choose Order Intake purchase order" disabled><option value="">Search or select a purchase order</option></select>'+
   '<p data-frt-po-status role="status" aria-live="polite" class="frt-wizard-helper"></p></div>';
 }
 
