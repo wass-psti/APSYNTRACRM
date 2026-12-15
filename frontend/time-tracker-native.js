@@ -48,13 +48,113 @@ const attendanceRevisionConflictError=(message='Attendance records changed. Refr
 };
 const isRecord=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const safeTime=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
-/** Background reads cannot replace newer or more complete view snapshots. */
+/** Stable visible-data fingerprint without serializing duplicated attendance projections. */
+export function timeTrackerBackgroundSnapshotSignature(snapshot){
+ if(snapshot?.status!=='VERIFIED_READ')return '';
+ const access=snapshot.access||{},policy=access.latePolicy||{};
+ const rowFields=['id','ownerId','internId','name','status','clockIn','clockOut','date','start','end',
+  'durationMinutes','decidedAt','task','location','department','workNote','shiftPolicy',
+  'attendanceMetadata','classification','creditedMs','workDurationMs','automatic','adminRecorded',
+  'closureMethod','scheduledCutoff','canWithdraw','canReviewOt','canReviewDuration',
+  'canEditDecision','isManual','submittedBy','decisionNote','lateMinutes','isOjt',
+  'clockOutMethod','clockOutBasis','manualEntry','overtimeMinutes'];
+ const rows=values=>Array.isArray(values)?values.map(row=>rowFields.map(field=>row?.[field]??null)):null;
+ const attendanceRows=values=>Array.isArray(values)?values.map(row=>[
+  row?.id??null,row?.ownerId??null,row?.clockIn??null,row?.clockOut??null,
+  row?.location??null,row?.department??null,row?.workNote??null,row?.status??null,
+  row?.classification??null,row?.creditedMs??null,row?.workDurationMs??null,
+  row?.automatic??null,row?.adminRecorded??null
+ ]):null;
+ // Keep the 25k-row Log fingerprint bounded: histories are append-only and capped
+ // at 20 entries, so count plus the newest visible entry detects new activity.
+ const historySummary=values=>{
+  if(!Array.isArray(values))return null;
+  const latest=values[values.length-1];
+  return [values.length,latest?[
+   latest.field??null,latest.previous??null,latest.next??null,latest.note??null,
+   latest.reason??null,latest.changedAt??null,latest.changedByName??null,
+   latest.changedByRole??null
+  ]:null];
+ };
+ const logRows=values=>Array.isArray(values)?values.map(row=>[
+  row?.id??null,row?.ownerId??null,row?.name??null,row?.status??null,
+  row?.clockIn??null,row?.clockOut??null,row?.department??null,row?.location??null,
+  row?.classification??null,row?.clockOutMethod??null,row?.clockOutBasis??null,
+  row?.workNote??null,row?.creditedMs??null,row?.workDurationMs??null,
+  row?.automatic??null,row?.adminRecorded??null,row?.lateMinutes??null,
+  row?.manualEntry??null,row?.overtimeMinutes??null,
+  historySummary(row?.noteHistory),historySummary(row?.timeHistory)
+ ]):null;
+ const people=values=>Array.isArray(values)?values.map(row=>[
+  row?.id??null,row?.display_name??null,row?.name??null,row?.status??null,
+  row?.role??null,row?.module_role??null,row?.department??null
+ ]):null;
+ const autoClockout=snapshot.autoClockout?{...snapshot.autoClockout}:null;
+ if(autoClockout)delete autoClockout.lastEvaluatedAt;
+ const shared=snapshot.sharedRead;
+ const presentation={
+  status:snapshot.status,clockOnly:snapshot.clockOnly,revision:snapshot.revision,
+  active:rows(snapshot.active?[snapshot.active]:[]),
+  records:attendanceRows(snapshot.records),
+  log:snapshot.log?{scope:snapshot.log.scope,rows:logRows(snapshot.log.rows)}:null,
+  overview:snapshot.overview?{
+   scope:snapshot.overview.scope,day:snapshot.overview.day,
+   peopleCount:snapshot.overview.peopleCount,activeCount:snapshot.overview.activeCount,
+   completedCount:snapshot.overview.completedCount,lateCount:snapshot.overview.lateCount,
+   onsiteCount:snapshot.overview.onsiteCount,onTimeRate:snapshot.overview.onTimeRate,
+   averageCreditedMs:snapshot.overview.averageCreditedMs,
+   arrivalBeforeEight:snapshot.overview.arrivalBeforeEight,
+   stagnantCount:snapshot.overview.stagnantCount,
+   locations:snapshot.overview.locations,departmentCounts:snapshot.overview.departmentCounts,
+   hourly:snapshot.overview.hourly,
+   lateRows:Array.isArray(snapshot.overview.rows)?snapshot.overview.rows.map(row=>[row?.id??null,row?.lateMinutes??null]):null
+  }:null,
+  access:{
+   userId:access.userId,workspaceId:access.workspaceId,boardId:access.boardId,
+   platformRole:access.platformRole,moduleRole:access.moduleRole,
+   attendanceWritesAccepted:access.attendanceWritesAccepted,
+   employeeDepartment:access.employeeDepartment,
+   employees:people(access.employees),
+   overviewDirectory:people(access.overviewDirectory),
+   otDirectory:people(access.otDirectory),
+   departmentCatalog:access.departmentCatalog,
+   latePolicy:{revision:policy.revision,byUser:policy.byUser},
+   otScope:access.scope,bootstrapApprover:access.bootstrapApprover,
+   manualOtManager:access.manualOtManager,otContractActive:access.otContractActive,
+   durationOtContractActive:access.durationOtContractActive,
+   exactPlacementOtContractActive:access.exactPlacementOtContractActive,
+   durationOtApprover:access.durationOtApprover,durationOtHrApprover:access.durationOtHrApprover,
+   departmentOtApprover:access.departmentOtApprover,otSelfApprover:access.otSelfApprover,
+   otApprovalDepartments:access.otApprovalDepartments,ojtInterns:access.ojtInterns
+  },
+  otRequests:rows(snapshot.otRequests),autoClockout,autoClockoutUnavailable:snapshot.autoClockoutUnavailable,
+  sharedRead:shared?{
+   internId:shared.internId,ojtParity:shared.ojtParity,directory:people(shared.directory),
+   internAttendance:rows(shared.internAttendance),overtime:rows(shared.overtime)
+  }:null,
+  ojtSharedAttendance:rows(snapshot.ojtSharedAttendance),
+  ojtPeerReadUnavailable:snapshot.ojtPeerReadUnavailable,
+  ojtRoster:snapshot.ojtRoster,ojtAdmin:snapshot.ojtAdmin,
+  ojtAdminAttendance:snapshot.ojtAdminAttendance
+ };
+ return JSON.stringify(presentation,(_key,value)=>
+  value instanceof Map?[...value.entries()]:
+  value instanceof Set?[...value]:value);
+}
+/** Background reads cannot replace newer, differently scoped or more complete snapshots. */
 export function canApplyTimeTrackerBackgroundSnapshot({
  snapshotAtRead,currentSnapshot,viewAtRead,currentView,runAtRead,currentRun,fresh
 }){
- return snapshotAtRead===currentSnapshot&&viewAtRead===currentView&&
-  runAtRead===currentRun&&fresh?.status==='VERIFIED_READ'&&
-  (fresh.clockOnly!==true||currentView==='clock');
+ if(snapshotAtRead!==currentSnapshot||viewAtRead!==currentView||runAtRead!==currentRun||
+    fresh?.status!=='VERIFIED_READ'||(fresh.clockOnly===true&&currentView!=='clock'))return false;
+ const next=fresh.access,previous=currentSnapshot?.access;
+ if(!next?.userId||!next?.workspaceId||!next?.boardId)return false;
+ if(previous&&(next.userId!==previous.userId||next.workspaceId!==previous.workspaceId||
+    next.boardId!==previous.boardId))return false;
+ const nextRevision=Number(fresh.revision),previousRevision=Number(currentSnapshot?.revision||0);
+ if(!Number.isSafeInteger(nextRevision)||!Number.isSafeInteger(previousRevision)||
+    nextRevision<previousRevision)return false;
+ return true;
 }
 export function attendanceClassification(record){
  if(record?.clockOut?.status==='administratively_closed'||record?.reconciliation?.type==='legacy_duplicate_session')

@@ -8,6 +8,9 @@ const base = String(process.argv[2] || 'http://127.0.0.1:8791').replace(/\/+$/, 
 const mode = process.argv[3];
 assert.ok(mode === undefined || mode === '--pre-deployment-baseline', 'Unknown responsive acceptance mode');
 const preDeploymentBaseline = mode === '--pre-deployment-baseline';
+const sanitizeAuthDiagnosticText = value => String(value || '')
+  .replace(/([?&](?:access_token|refresh_token|token|code|invite_token|invitation_token)=)[^&\s"'<>]+/gi, '$1[redacted]')
+  .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]');
 const executablePath = process.env.CHROME_BIN;
 assert.ok(executablePath, 'CHROME_BIN must point to an installed Chromium browser');
 
@@ -31,9 +34,54 @@ try {
       hasTouch: viewport.hasTouch,
     });
     const page = await context.newPage();
+    const authPageErrors = [];
+    page.on('pageerror', error => authPageErrors.push(error.message));
+    page.on('console', message => {
+      if (message.type() === 'error') authPageErrors.push(message.text());
+    });
+    page.on('requestfailed', request => {
+      if (request.url().includes('/frontend/')) {
+        authPageErrors.push('REQUEST_FAILED ' + request.url() + ' ' + (request.failure()?.errorText || 'unknown'));
+      }
+    });
+    page.on('response', response => {
+      if (response.status() >= 400 && response.url().includes('/frontend/')) {
+        authPageErrors.push('HTTP_' + response.status() + ' ' + response.url());
+      }
+    });
     const response = await page.goto(base + '/APSYNTRACRM/', { waitUntil: 'domcontentloaded' });
     assert.equal(response?.status(), 200, viewport.name + ' CRM entry must return HTTP 200');
-    await page.locator('input[type="email"]').waitFor({ state: 'visible', timeout: 15000 });
+    try {
+      await page.locator('#app .aps-auth-v2').waitFor({ state: 'visible', timeout: 20000 });
+      await page.locator('#app .aps-auth-v2 #login-form input#email[type="email"]').waitFor({
+        state: 'visible',
+        timeout: 20000,
+      });
+    } catch (error) {
+      const diagnostic = await page.evaluate(() => ({
+        pathname: location.pathname,
+        title: document.title,
+        authRootCount: document.querySelectorAll('#app .aps-auth-v2').length,
+        authForms: Array.from(document.querySelectorAll('#app .aps-auth-v2 form')).map(form => ({
+          id: form.id,
+          visible: !!(form.getClientRects().length && getComputedStyle(form).visibility !== 'hidden'),
+          fields: Array.from(form.querySelectorAll('input')).map(input => ({
+            id: input.id,
+            name: input.name,
+            type: input.type,
+            visible: !!(input.getClientRects().length && getComputedStyle(input).visibility !== 'hidden'),
+            hasValue: Boolean(input.value),
+          })),
+        })),
+      }));
+      console.error('RESPONSIVE_AUTH_DIAGNOSTIC ' + JSON.stringify({
+        viewport: viewport.name,
+        error: sanitizeAuthDiagnosticText(error.message),
+        pageErrors: authPageErrors.map(sanitizeAuthDiagnosticText),
+        ...diagnostic,
+      }));
+      throw error;
+    }
 
     const layout = await page.evaluate(() => ({
       title: document.title,
@@ -41,6 +89,7 @@ try {
       documentWidth: document.documentElement.scrollWidth,
       bodyWidth: document.body?.scrollWidth ?? document.documentElement.scrollWidth,
       viewportMeta: document.querySelector('meta[name="viewport"]')?.getAttribute('content') ?? '',
+      loginFormVisible: !!document.querySelector('#app .aps-auth-v2 #login-form input#email'),
       signInVisible: Array.from(document.querySelectorAll('button'))
         .some(button => /sign in to workspace/i.test(button.textContent ?? '')),
     }));
