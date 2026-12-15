@@ -234,18 +234,25 @@ try{
     liquidationHost.innerHTML='<section class="modal"><form>'+liquidation.renderFRTLiquidationForm({requestedAmount:'100.00',spentAmount:'0.00',remainingAmount:'100.00',reconciliationState:'NOT_SUBMITTED',items:[{description:'Synthetic receipt',receiptDate:'2026-12-11',amount:'18.25'}]})+'<div class="modal-actions"><button type="submit">Submit liquidation</button></div></form></section>';
     document.body.append(liquidationHost);liquidation.enhanceFRTLiquidationForm(liquidationHost);
     const total=()=>liquidationHost.querySelector('[data-frt-liquidation-draft-total]').textContent;
-    if(total()!=='₱18.25')throw Error('Liquidation saved draft total');
+    const balance=()=>liquidationHost.querySelector('[data-frt-liquidation-draft-balance]').textContent;
+    if(total()!=='₱18.25'||balance()!=='To Return — ₱81.75')throw Error('Liquidation saved draft total');
+    if(!liquidationHost.querySelector('[data-frt-receipt-remove]').disabled)throw Error('Only receipt can be removed');
     liquidationHost.querySelector('[data-frt-receipt-add]').click();
-    if(total()!=='Incomplete receipts')throw Error('Incomplete receipt total');
+    if(total()!=='Incomplete receipts'||balance()!=='Incomplete receipts')throw Error('Incomplete receipt total');
     const row=liquidationHost.querySelectorAll('.frt-receipt-row')[1];
     for(const [name,value] of Object.entries({description:'Second receipt',receiptDate:'2026-12-11',amount:'31.75'})){
      const input=row.querySelector('[data-frt-receipt="'+name+'"]');input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));
     }
     if(total()!=='₱50.00'||liquidation.collectFRTLiquidationForm(liquidationHost).items.length!==2)throw Error('Liquidation exact receipt reconciliation changed');
+    const amount=row.querySelector('[data-frt-receipt="amount"]');
+    for(const [value,expected] of [['81.75','Balanced — ₱0.00'],['81.76','Excess — ₱0.01']]){
+     amount.value=value;amount.dispatchEvent(new Event('input',{bubbles:true}));
+     if(balance()!==expected)throw Error('Draft variance mismatch '+expected);
+    }
     const box=liquidationHost.querySelector('.modal').getBoundingClientRect();
     if(box.left<0||box.right>innerWidth+1||liquidationHost.querySelector('.modal').scrollWidth>liquidationHost.querySelector('.modal').clientWidth+2)throw Error('Liquidation workspace overflow');
     row.querySelector('[data-frt-receipt-remove]').click();
-    if(total()!=='₱18.25')throw Error('Liquidation remove failed');
+    if(total()!=='₱18.25'||balance()!=='To Return — ₱81.75')throw Error('Liquidation remove failed');
     liquidationHost.remove();
     const review=document.createElement('div');review.className='modal-backdrop';
     review.innerHTML='<section class="modal"><form>'+finance.renderFRTActionReview({label:'Finance approval',title:'<Synthetic>',voucher:'DV-FIXTURE',status:'PENDING_APPROVAL',payloadMarkup:'<input name="reason" value="Fixture">'})+'<button type="submit">Confirm Finance approval</button></form></section>';
