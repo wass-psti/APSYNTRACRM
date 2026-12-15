@@ -3449,8 +3449,8 @@
       "version": "20261215090000",
       "name": "cp_tt_unified_ojt_persistent_credit",
       "file": "20261215090000_cp_tt_unified_ojt_persistent_credit.sql",
-      "bytes": 14320,
-      "sha256": "bebba74c66fe8a96ef35ead8fea6bd81ef598fadabb166b0527bf2d738164ae5"
+      "bytes": 15389,
+      "sha256": "8ec06a6f4579e900f94ed2fec45f2683b47a99cb4cd352756ec5f8ca3d11fe19"
     }
   ],
   "applied_only": [
