@@ -32,6 +32,9 @@ function prepareBatchRequest(request, workspaceId, allowedRequestIds, seenReques
   if (typeof notes !== "string" || notes.length > 2000 || !Array.isArray(files))
     throw fail("Batch notes or supporting documents are invalid.");
 
+  if (snapshot.detailVersion !== undefined && snapshot.detailVersion !== 1)
+    throw fail("The selected request uses an unsupported liquidation detail version. Refresh Fund Tracker.", 409);
+
   const extended = snapshot.detailVersion === 1;
   const validated = validateFRTReceipts(request.items, { extended });
 
