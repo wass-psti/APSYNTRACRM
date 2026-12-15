@@ -56,7 +56,7 @@ export function timeTrackerBackgroundSnapshotSignature(snapshot){
   'durationMinutes','decidedAt','task','location','department','workNote','shiftPolicy',
   'attendanceMetadata','classification','creditedMs','workDurationMs','automatic','adminRecorded',
   'closureMethod','scheduledCutoff','canWithdraw','canReviewOt','canReviewDuration',
-  'canEditDecision','isManual','submittedBy','decisionNote','name','lateMinutes','isOjt',
+  'canEditDecision','isManual','submittedBy','decisionNote','lateMinutes','isOjt',
   'clockOutMethod','clockOutBasis','manualEntry','overtimeMinutes','noteHistory','timeHistory'];
  const rows=values=>Array.isArray(values)?values.map(row=>rowFields.map(field=>row?.[field]??null)):null;
  const people=values=>Array.isArray(values)?values.map(row=>[
