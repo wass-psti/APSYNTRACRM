@@ -800,11 +800,11 @@ function clearOrderIntake(){
  orderIntakeEditorGeneration++;orderIntakeCreateSave=null;orderIntakeCreateScope=null;
  orderIntakeRead.clear();orderIntakeArchived.clear();resetOrderIntakeTable();orderIntakeLifecycleBusy=false;resetOrderIntakeDrag();orderIntakeRecordRun++;orderIntakeRecord=null;orderIntakeRoute=null;
 }
-async function loadOrderIntakeRecord(route,scope){
+async function loadOrderIntakeRecord(route,scope,{background=false}={}){
  const run=++orderIntakeRecordRun;
- orderIntakeRecord=null;
- if(!route.recordId)return;
- orderIntakeRecord={busy:true};render();
+ if(!route.recordId){orderIntakeRecord=null;return;}
+ if(!background){orderIntakeRecord={busy:true};render();}
+ else if(!orderIntakeRecord)orderIntakeRecord={busy:true};
  try{
   const client=new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]});
   const row=await client.detail(route.recordId,{includeArchived:route.section==='archived'});
@@ -815,7 +815,9 @@ async function loadOrderIntakeRecord(route,scope){
  }catch(error){
   if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope))orderIntakeRecord={error:errorMessage(error)};
  }
- if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope))render();
+ if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope)){
+  if(background)renderBackground();else render();
+ }
 }
 // A record action is not a navigation request. Load fresh details without
 // changing the registry route, opening a drawer or resetting table state.
@@ -8037,14 +8039,21 @@ function finishFundTrackerRouteActions(){
   history.replaceState(null,'',location.pathname+location.search+clean);
  }
 }
-async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=state.frtSearchQuery||''){
+async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=state.frtSearchQuery||'',{background=false}={}){
  if(state.view!=='board'||state.tab!=='finance'||
     moduleByBoardName(state.board?.board?.name)?.key!=='frt')return;
  void prepareFundTrackerRegistryReact();
  const runId=++state.frtFinanceRunId;
  const identity=state.context?.user_id;
  const workspace=state.context?.workspace_id;
- state.frtFinanceBusy=true;state.frtFinance=null;state.frtFinanceScopeKey='';state.frtFinanceDetail=null;state.frtFinanceDetailId=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailRevision++;render();
+ const preserveCurrent=background&&state.frtFinance?.status==='PASS'&&
+  state.frtFinanceScopeKey===identity+'|'+workspace&&state.frtFinance.companyCode===companyCode;
+ state.frtFinanceBusy=true;
+ if(!preserveCurrent){
+  state.frtFinance=null;state.frtFinanceScopeKey='';state.frtFinanceDetail=null;
+  state.frtFinanceDetailId=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailRevision++;
+ }
+ if(preserveCurrent)renderBackground();else render();
  try{
   let result=await fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery,
    includeAllCompanies:state.frtFinanceView==='tracker'});
@@ -15955,7 +15964,7 @@ async function action(name,button){
  }
  case 'frt-finance-refresh':{
    if(state.frtFinanceBusy||state.tab!=='finance'||!auth.isSignedIn)return;
-   await loadFRTFinance(state.frtFinance?.companyCode||null);
+   await loadFRTFinance(state.frtFinance?.companyCode||null,routeSerial,state.frtSearchQuery,{background:true});
    break;
  }
  case 'frt-finance-company':{
@@ -17347,9 +17356,9 @@ root.addEventListener('click',event=>{
   else if(orderAction.dataset.oiAction==='inbox')void openOrderIntakeInbox();
   else if(['status','archive','restore'].includes(orderAction.dataset.oiAction))openOrderIntakeLifecycle(orderAction.dataset.oiAction,orderAction.dataset.oiId);
   else if(orderAction.dataset.oiAction==='refresh'){
-   orderIntakeTable.selected.clear();
    void currentOrderIntakeRead().refresh(scope,completeOrderIntakeView());
-   void loadOrderIntakeRecord(orderIntakeRoute,scope);
+   if(orderIntakeRoute.recordId)
+    void loadOrderIntakeRecord(orderIntakeRoute,scope,{background:true});
   }else if(orderAction.dataset.oiAction==='more')void currentOrderIntakeRead().more(scope);
   return;
  }
