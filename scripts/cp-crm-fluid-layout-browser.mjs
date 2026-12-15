@@ -168,8 +168,10 @@ try {
       const geometry = await panel.evaluate((drawer) => {
         const viewport = document.documentElement.clientWidth;
         const box = drawer.getBoundingClientRect();
-        return { gutter: innerWidth - viewport, left: box.left, right: box.right, width: box.width, viewport };
+        const pageFits = document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1;
+        return { pageFits, gutter: innerWidth - viewport, left: box.left, right: box.right, width: box.width, viewport };
       });
+      assert.ok(geometry.pageFits, theme + " CRM shell fits the usable viewport at " + width);
       const label = theme + " notification drawer at " + width;
       assert.ok(geometry.gutter > 0, "fixture must use a classic page scrollbar: " + label);
       assert.ok(geometry.left >= -1 && Math.abs(geometry.right - geometry.viewport) <= 1, label);
