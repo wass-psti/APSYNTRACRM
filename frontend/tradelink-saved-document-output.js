@@ -1,3 +1,4 @@
+import {tradeLinkDisplayRevision} from './tradelink/revision-display.js';
 import {renderTradeLinkQuotationPrint} from './tradelink/quotation-print.js?v=cp-tl-account-approval-01-20261202-01';
 import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEMENT_SINGLE_POLICY} from './tradelink/approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
 /**
@@ -158,7 +159,7 @@ function renderApproval(data,row,creatorName){
    '<p>'+safe(dateLabel(row.created_at))+'</p></div>'+
   '<div class="tl-official-approval-stamp '+(state?'is-approved':'is-not-approved')+'">'+
    '<strong>'+label+'</strong><span>'+(state?'WORKFLOW APPROVED · PDF NOT ISSUED':
-    'NOT APPROVED · PDF NOT ISSUED')+'</span><span>'+(state?'Approved revision '+safe(row.revision):
+    'NOT APPROVED · PDF NOT ISSUED')+'</span><span>'+(state?'Approved revision '+safe(tradeLinkDisplayRevision(row.revision,row.created_at)):
     'This print view does not approve the document')+'</span></div>'+
   (assignments.length?'<div class="tl-official-assignees"><h3>Workflow assignments / recorded responsibility</h3><dl>'+
    assignments.map(([key,label])=>pair(label,row.approval_policy===GM_CREATOR_APPROVAL_FREE_POLICY&&['quotation','po'].includes(row.document_type)?'Not Applicable':key==='verifiedBy'&&row.approval_policy===GM_SALES_EXEMPT_POLICY?'Sales Supervisor approval — Exempted':
@@ -215,7 +216,7 @@ export function renderTradeLinkSavedDocumentOutput(record,workspaceId,documentId
   '<p>Tel: '+display(company.phone)+'</p><p>Email: '+display(company.email)+'</p>'+
   '<p>Website: '+display(company.website)+'</p><p>TIN: '+display(company.tin)+'</p></div></div>'+
   '<div class="tl-official-document-title"><h2>'+safe(pdfTitle(row.document_type))+'</h2><dl>'+
-   pair('No.',row.document_number)+pair('Rev.',row.revision)+
+   pair('No.',row.document_number)+pair('Rev.',tradeLinkDisplayRevision(row.revision,row.created_at))+
    pair('Date',dateLabel(data.date||row.created_at))+
   '</dl></div></header>';
  const partyFields=[['Address',data.customerAddress],['Contact Person',data.customerContact],
@@ -237,7 +238,7 @@ export function renderTradeLinkSavedDocumentOutput(record,workspaceId,documentId
  const workflowLine='<div class="tl-official-workflow-line"><span>'+
   (row.workflow_state==='approved'?'APPROVED':
    safe(row.workflow_state).replaceAll('-',' ').toUpperCase())+'</span>'+
-  '<span>Revision '+safe(row.revision)+'</span></div>';
+  '<span>Revision '+safe(tradeLinkDisplayRevision(row.revision,row.created_at))+'</span></div>';
  const mainHeaderContent=companyHeader+workflowLine+party;
  const mainBodyContent=commercial+payment+renderItems(data,row.document_type,currency)+
   renderFinancial(data,row.document_type,currency)+remarks+renderApproval(data,row,resolvedCreatorName);

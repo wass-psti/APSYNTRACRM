@@ -1,3 +1,4 @@
+import {tradeLinkDisplayRevision} from './revision-display.js';
 // Reference quotation layouts: print-only presentation of an already verified revision.
 import {isQuotationApprovalPolicy,quotationApprovalStageLabel,validQuotationApprovalProjection} from './quotation-approval-projection.js';
 import {calculateTradeLinkAmounts,formatTradeLinkAmount} from '../tradelink-finance.js';
@@ -142,10 +143,10 @@ export function renderTradeLinkQuotationPrint({row,company,template,currency,ter
    escape(phone)+'</p><p>Email: '+escape(company.email)+
    '</p><p>Website: http://'+escape(company.website)+'</p><p>TIN: '+
    escape(company.tin)+'</p></div><div class="tl-quote-meta"><h2>QUOTATION</h2>'+
-   label('No',row.document_number)+label('Rev',row.revision)+
+   label('No',row.document_number)+label('Rev',tradeLinkDisplayRevision(row.revision,row.created_at))+
    label('Date',date(d.date||row.created_at))+'</div></header>'+
   '<section class="tl-quote-workflow-line"><span>'+escape(workflow)+
-   '</span><span>Revision '+escape(row.revision)+'</span></section>'+
+   '</span><span>Revision '+escape(tradeLinkDisplayRevision(row.revision,row.created_at))+'</span></section>'+
   '<section class="tl-quote-parties">'+client+commercial+'</section>'+
   itemTable(d.items||[],currency)+totals(d,currency)+
   (d.remarks?'<section class="tl-quote-remarks"><h3>Additional notes</h3><p>'+
