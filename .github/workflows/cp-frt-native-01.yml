@@ -4,6 +4,10 @@ on:
     paths:
       - "index.html"
       - "frontend/app.js"
+      - "frontend/frt-company-profile.js"
+      - "frontend/tests/frt-company-profile.test.mjs"
+      - "frontend/frt-collaboration.css"
+      - "docs/CP-FRT-COMPANY-MANAGEMENT-01A.md"
       - "frontend/fund-tracker-*.js"
       - "frontend/frt-finance-ui.js"
       - "frontend/frt-attachment-metadata.js"
