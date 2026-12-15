@@ -809,6 +809,7 @@ export function renderTimeTrackerLog({
       iconButton('tt-log-admin-bulk-delete','Delete selected','delete',!standardSelected.length||adminBusy,'tt-log-admin-delete')+
       iconButton('tt-log-admin-clear-selection','Clear selection','clear',!selectedIds.length||adminBusy)+'</div></div>':'<span></span>')+
     '<div class="tt-log-reference-actions">'+
+     (adminCanCreate?'<button type="button" data-action="tt-ojt-late-rules"'+(adminBusy?' disabled':'')+'>Intern late rules</button>':'')+
      (adminFullAccess||adminCanCreate?'<button type="button" class="tt-log-add" data-action="tt-log-admin-add"'+(adminBusy||adminEditor||adminDeleteConfirm?' disabled':'')+'>'+icons.add+'Add Log</button>':'')+
      iconButton('tt-log-export','Export CSV','export',busy||!visible.length)+
      iconButton('tt-refresh','Refresh attendance','refresh',busy)+
