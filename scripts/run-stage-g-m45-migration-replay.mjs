@@ -246,6 +246,9 @@ function validateSource() {
       ...ledger.unapplied_repository_versions,
       ledger.candidate.version,
       ...postBaselineAppliedOnlyVersions,
+      // Explicitly excluded from the frozen 2026-12-05 production-ledger replay.
+      // The source-manifest digest is still verified below before exclusion.
+      '20261215120000', // CP-TT-OT department approval authority (PR #1550)
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))
