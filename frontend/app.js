@@ -13567,12 +13567,20 @@ async function action(name,button){
   break;
  }
  case 'tt-ojt-late-rules':{
-  const scope=timeTrackerOjtAdminScope();
+  const ruleScope=()=>{
+   const rosterScope=timeTrackerOjtAdminScope();if(rosterScope)return rosterScope;
+   const a=state.ttAttendance?.access;
+   if(state.ttAttendance?.status!=='VERIFIED_READ'||state.ttView!=='log'||state.view!=='board'||state.tab!=='attendance'||
+    !['System Admin','HR'].includes(a?.moduleRole)||!auth.isSignedIn||a.userId!==auth.userId||
+    a.workspaceId!==state.context?.workspace_id||a.boardId!==state.boardId)return null;
+   return {userId:a.userId,workspaceId:a.workspaceId,boardId:a.boardId};
+  };
+  const scope=ruleScope();
   if(!scope||state.ttOjtBusy)break;
   const seq=routeSerial;
   try{
    const rows=await timeTrackerOjt.lateRules(scope);
-   if(seq!==routeSerial||!timeTrackerOjtAdminScope())break;
+   if(seq!==routeSerial||!ruleScope())break;
    if(!rows.length){toast('No active interns.');break;}
    openModal('Manage intern late rules',
     '<p class="note">Changes apply to new sessions. Existing sessions retain their effective policy.</p>'+
@@ -13580,7 +13588,7 @@ async function action(name,button){
     select('New late rule','rule',[['standard','Standard — late after 8:00 AM'],['extended','Extended — late after 10:00 AM'],['flexible','Flexible — never late']],'standard')+
     '<label>Reason<textarea name="reason" required maxlength="500"></textarea></label>',
     async fd=>{
-     const current=timeTrackerOjtAdminScope();
+     const current=ruleScope();
      if(seq!==routeSerial||!current||current.boardId!==scope.boardId||current.userId!==scope.userId||current.workspaceId!==scope.workspaceId)
       throw Error('Signed TimeTracker scope changed');
      const intern=rows.find(i=>i.id===String(fd.get('internId')));
