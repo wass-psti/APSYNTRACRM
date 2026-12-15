@@ -19,6 +19,7 @@ test('signed sidebar preserves the required route vocabulary and active semantic
  assert.match(sidebar,/sidebarNav\('#\/foundation','12-board foundation','foundation'/);
  assert.match(sidebar,/sidebarNav\('#\/security','Access acceptance','security'/);
  assert.match(sidebar,/sidebarNav\('#\/settings','Settings','settings'/);
+ assert.match(sidebar,/sidebarNav\('#\/native-application-access','Native Application Access','roles'/);
  assert.match(sidebar,/sidebarNav\('#\/acceptance','Pages acceptance','acceptance'/);
  assert.doesNotMatch(sidebar,/sidebarNav\('#\/role-configuration','Role Configuration','roles'/);
  assert.match(sidebar,/sidebarNav\('#\/user-role-management','Teams','users'/);
