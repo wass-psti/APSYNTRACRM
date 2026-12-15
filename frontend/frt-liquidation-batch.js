@@ -61,8 +61,8 @@ function prepareBatchRequest(request, workspaceId, allowedRequestIds, seenReques
  *
  * All selected payloads are validated before the first financial write. A
  * request-level failure does not roll back prior submissions or prevent later
- * requests from being attempted. Authentication/membership failures stop the
- * remaining queue. No automatic retry is performed.
+ * requests from being attempted. There is intentionally no cross-request transaction.
+ * Authentication/membership failures stop the remaining queue. No automatic retry is performed.
  */
 export async function submitFRTLiquidationBatch({
   auth,
