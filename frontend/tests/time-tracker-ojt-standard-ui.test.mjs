@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {projectTimeTrackerOjtView,renderTimeTrackerNative,timeTrackerOjtLiveCredit,timeTrackerSessionElapsed,timeTrackerGoalRemaining} from '../time-tracker-ui.js';
-import {timeTrackerLogHours,timeTrackerLogRowsForSnapshot} from '../time-tracker-log.js';
+import {timeTrackerLogHours,timeTrackerLogRowsForSnapshot,timeTrackerLogCsv,timeTrackerLogOtDays,timeTrackerLogOtState,timeTrackerLogApprovedOtRecords} from '../time-tracker-log.js';
+import {mergeTimeTrackerOjtOverview,projectTimeTrackerOverview,timeTrackerOverviewCsv} from '../time-tracker-overview.js';
+import {renderReferenceReports,renderReferenceHours} from '../time-tracker-reference-pages.js';
+import {formatTimeTrackerHoursMinutes} from '../time-tracker-duration-format.js';
+import {renderTimeTrackerOjtSharedRead} from '../time-tracker-ui.js';
 import {projectOjtAttendanceMetadata,projectOjtShiftPolicy,reconcileOjtAttendanceSnapshot} from '../apps/TimeTracker/time-tracker-ojt.js';
 
 const internA='21000000-0000-4000-8000-000000000001';
@@ -168,4 +172,62 @@ test('OJT attendance audit metadata is display-only and limited to twenty note c
  assert.equal(rows[0].noteHistory.length,20);
  assert.equal(rows[0].revision,3);
  assert.equal(rows[0].noteCorrectionAvailable,true);
+});
+
+
+test('signed late rules and finalized credit agree across Log, Overview, My Hours, Reports and CSV',()=>{
+ const policy={rule:'extended',shiftCreditStart:'2026-11-30T01:00:00Z',regularShiftEnd:'2026-11-30T11:00:00Z',
+  scheduledCutoff:'2026-11-30T15:30:00Z',requestedOtMinutes:300,paidOtMinutes:270,
+  scheduledRegularMs:32400000,scheduledOtMs:16200000,scheduledTotalMs:48600000,
+  policyVersion:'CP-TT-UNIFIED-OJT-POLICY-01',creditedRegularMs:32400000,creditedOtMs:7200000,creditedTotalMs:39600000};
+ const completed={...cliveRow,clockIn:'2026-11-30T01:00:00Z',clockOut:'2026-11-30T13:00:00Z',shiftPolicy:policy};
+ const req={id:'ojt:request-a',ownerId:'ojt:'+internA,attendanceRecordId:'ojt:'+completed.id,
+  name:selected.name,date:'2026-11-30',status:'Approved',durationMinutes:300};
+ const signed={...sharedRead,ojtParity:true,internAttendance:[completed,otherRow],overtime:[req]};
+ const attendance=reconcileOjtAttendanceSnapshot(personalEmpty,signed,internA);
+ const at=new Date('2026-11-30T14:00:00Z');
+ const view=projectTimeTrackerOjtView(result,selected,attendance,at);
+ assert.equal(view.records[0].classification,'On time');
+ assert.equal(view.overview.peopleCount,1);
+ assert.equal(view.overview.rows[0].creditedMs,39600000);
+ assert.equal(view.overview.rows[0].lateMinutes,0);
+ const row=timeTrackerLogRowsForSnapshot(view).find(r=>r.ownerId==='ojt:'+internA);
+ assert.deepEqual([timeTrackerLogHours(row).regularMs,timeTrackerLogHours(row).overtimeMs,timeTrackerLogHours(row).totalMs],
+  [32400000,7200000,39600000]);
+ assert.match(timeTrackerLogCsv([row],timeTrackerLogOtDays([req])),/"09:00:00","02:00:00"/);
+ assert.match(timeTrackerOverviewCsv(view.overview.rows),/"11:00:00"/);
+ assert.match(renderReferenceReports(view,at,'all',{ownerId:'ojt:'+internA}),/11:00:00/);
+ assert.match(renderReferenceHours(view,at,0,'2026-11','2026-11-30'),/5h 00m/);
+ assert.match(renderTimeTrackerOjtSharedRead(signed),/5 hr 00 min/);
+ const days=timeTrackerLogOtDays([req]);
+ assert.equal(timeTrackerLogOtState(row,days),'approved');
+ assert.equal(timeTrackerLogOtState({...row,ownerId:'ojt:'+internB},days),'');
+ assert.equal(timeTrackerLogOtState({...row,id:'ojt:another-record'},days),'');
+ assert.equal(formatTimeTrackerHoursMinutes(1265),'21h 05m');
+ assert.equal(formatTimeTrackerHoursMinutes(null),'—');
+});
+
+test('workspace Overview includes signed interns without broadening a personal scope',()=>{
+ const at=new Date('2026-11-30T07:21:00Z');
+ const user='31000000-0000-4000-8000-000000000001';
+ const props={value:{version:1,records:[]},directory:[{id:user,display_name:'Manager',status:'active'}],userId:user,now:at};
+ const base=projectTimeTrackerOverview({...props,moduleRole:'System Admin'});
+ const p={rule:'standard',shiftCreditStart:'2026-11-30T00:00:00Z',regularShiftEnd:'2026-11-30T10:00:00Z',
+  scheduledCutoff:'2026-11-30T10:00:00Z',requestedOtMinutes:0,paidOtMinutes:0,scheduledRegularMs:32400000,scheduledOtMs:0,scheduledTotalMs:32400000};
+ const row={...cliveRow,clockIn:'2026-11-29T23:46:33Z',shiftPolicy:p};
+ const broad=mergeTimeTrackerOjtOverview(base,[row,otherRow,row],at);
+ assert.equal(broad.peopleCount,2);
+ assert.equal(broad.activeCount,1);
+ assert.equal(broad.rows.find(r=>r.ownerId==='ojt:'+internA).creditedMs,22860000);
+ assert.equal(broad.rows.find(r=>r.ownerId==='ojt:'+internA).classification,'On time');
+ const personal=projectTimeTrackerOverview({...props,moduleRole:'Employee'});
+ assert.equal(mergeTimeTrackerOjtOverview(personal,[row,otherRow],at),personal);
+});
+
+test('a late OJT with actual credited overtime below a nine-hour total still shows OT',()=>{
+ const row={id:'ojt:'+cliveRow.id,ownerId:'ojt:'+internA,isOjt:true,status:'Completed',
+  clockIn:'2026-11-30T02:00:00Z',clockOut:'2026-11-30T11:00:00Z',classification:'Late',
+  workDurationMs:28800000,shiftPolicy:{policyVersion:'CP-TT-UNIFIED-OJT-POLICY-01',creditedOtMs:3600000}};
+ const req={ownerId:row.ownerId,attendanceRecordId:row.id,date:'2026-11-30',status:'Approved',durationMinutes:60};
+ assert.equal(timeTrackerLogApprovedOtRecords([row],[req],true).has(row),true);
 });
