@@ -112,6 +112,25 @@ try {
         const { startForegroundDropdownExperience } =
           await import("./frontend/dropdown-experience.js?v=cp-crm-dropdown-02a2-20261205");
         startForegroundDropdownExperience(document.body);
+        const { startSelectExperience } =
+          await import("./frontend/select-experience.js");
+        // Measured popovers must not call Floating UI or require the CDN.
+        const unexpectedFallback = () => {
+          throw new Error("Expected measured select placement");
+        };
+        startSelectExperience(document.body, {
+          loadFloating: async () =>
+            Object.fromEntries(
+              [
+                "computePosition",
+                "autoUpdate",
+                "offset",
+                "flip",
+                "shift",
+                "size",
+              ].map((name) => [name, unexpectedFallback]),
+            ),
+        });
         window.actions = [];
         document.addEventListener("click", (event) => {
           const element = event.target.closest(
@@ -180,7 +199,9 @@ try {
       await open(0);
       await activate(page.locator("#outside"));
       await closed(0);
-      await activate(buttons.first());
+      await buttons.first().focus();
+      await page.keyboard.press("Enter");
+      await menus.first().waitFor({ state: "visible", timeout: 2500 });
       await page.keyboard.press("Tab");
       assert.ok(
         await menus
@@ -233,7 +254,20 @@ try {
               .locator("option")
               .last()
               .getAttribute("value");
-            await select.selectOption(selectedStatus);
+            await activate(
+              menus
+                .nth(index)
+                .locator('.tl-reference-status-action [role="combobox"]'),
+            );
+            const list = menus
+              .nth(index)
+              .locator(".aps-select-listbox:popover-open");
+            await activate(
+              list
+                .locator('[role="option"]:not([aria-disabled="true"])')
+                .last(),
+            );
+            assert.equal(await select.inputValue(), selectedStatus);
             assert.equal(await visibleMenus.count(), 1);
           }
           const prior = await page.evaluate(() => window.actions.length);

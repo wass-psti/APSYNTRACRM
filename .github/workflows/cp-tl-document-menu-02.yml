@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - "frontend/foreground-overlay.js"
+      - "frontend/select-experience.js"
       - "frontend/tradelink-draft-workspace.js"
       - "frontend/tradelink-reference-ui.css"
       - "frontend/apsyntra-styles.bundle.css"
@@ -17,6 +18,7 @@ on:
   pull_request:
     paths:
       - "frontend/foreground-overlay.js"
+      - "frontend/select-experience.js"
       - "frontend/dropdown-experience.js"
       - "frontend/tradelink-draft-workspace.js"
       - "frontend/tradelink-reference-ui.css"
@@ -46,7 +48,8 @@ jobs:
       - name: Verify generated stylesheet bundle
         run: node scripts/build-priority5-styles.mjs --check
       - name: Run the complete TradeLink regression suite
-        run: node --test --test-reporter=dot frontend/tests/tradelink-*.test.mjs      - name: Install Chromium
+        run: node --test --test-reporter=dot frontend/tests/tradelink-*.test.mjs
+      - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Verify rendered document actions across viewports
         run: node scripts/cp-tl-document-actions-browser.mjs

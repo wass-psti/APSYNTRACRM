@@ -12,7 +12,7 @@ The CSSOM rule now opts measured popovers out of native anchor areas and native 
 
 ## Repeat the checks
 
-- `node scripts/cp-tl-document-actions-browser.mjs` renders All Documents with fixture rows using the bundled stylesheet and a production-style CSP. It checks mouse/touch, toggle, outside click, Tab/Escape, row replacement, viewport placement, ordinary-role restrictions, and delegated actions on draft and approved rows across four widths and both themes. Its local HTTP routes never contact the production API.
+- `node scripts/cp-tl-document-actions-browser.mjs` renders All Documents with fixture rows using the bundled stylesheet and a production-style CSP. It checks mouse/touch, toggle, outside click, Tab/Escape, row replacement, nested Change status, viewport placement, ordinary-role restrictions, and delegated actions on draft and approved rows across four widths and both themes. Its local HTTP routes never contact the production API.
 - `node scripts/cp-crm-dropdown-02a-browser.mjs` covers shared overlay placement, listener cleanup, independent menus, and nested dismissal.
 - `npm run build:tradelink-react && node scripts/cp-tl-react-02a-browser.mjs` checks the React host and its existing detail action and dialog.
 - Install the configured Chromium with `npx playwright install chromium`, or set `CHROME_BIN` to an available Chromium binary. The TradeLink document-menu GitHub workflow runs the targeted browser regression on changes to the menu and shared positioning implementation.
