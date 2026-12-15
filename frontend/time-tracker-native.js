@@ -48,12 +48,54 @@ const attendanceRevisionConflictError=(message='Attendance records changed. Refr
 };
 const isRecord=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const safeTime=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
-/** Stable visible-data fingerprint; server evaluation timestamps alone are not UI changes. */
+/** Stable visible-data fingerprint without serializing duplicated attendance projections. */
 export function timeTrackerBackgroundSnapshotSignature(snapshot){
  if(snapshot?.status!=='VERIFIED_READ')return '';
+ const access=snapshot.access||{},policy=access.latePolicy||{};
+ const rowFields=['id','ownerId','status','clockIn','clockOut','date','start','end',
+  'durationMinutes','decidedAt','task','location','department','workNote',
+  'classification','creditedMs','workDurationMs','automatic','adminRecorded',
+  'closureMethod','scheduledCutoff'];
+ const rows=values=>Array.isArray(values)?values.map(row=>rowFields.map(field=>row?.[field]??null)):null;
+ const people=values=>Array.isArray(values)?values.map(row=>[
+  row?.id??null,row?.display_name??null,row?.name??null,row?.status??null,
+  row?.role??null,row?.module_role??null,row?.department??null
+ ]):null;
  const autoClockout=snapshot.autoClockout?{...snapshot.autoClockout}:null;
  if(autoClockout)delete autoClockout.lastEvaluatedAt;
- return JSON.stringify({...snapshot,autoClockout},(_key,value)=>
+ const shared=snapshot.sharedRead;
+ const presentation={
+  status:snapshot.status,clockOnly:snapshot.clockOnly,revision:snapshot.revision,
+  active:rows(snapshot.active?[snapshot.active]:[]),
+  access:{
+   userId:access.userId,workspaceId:access.workspaceId,boardId:access.boardId,
+   platformRole:access.platformRole,moduleRole:access.moduleRole,
+   attendanceWritesAccepted:access.attendanceWritesAccepted,
+   employeeDepartment:access.employeeDepartment,
+   employees:people(access.employees),
+   overviewDirectory:people(access.overviewDirectory),
+   otDirectory:people(access.otDirectory),
+   departmentCatalog:access.departmentCatalog,
+   latePolicy:{revision:policy.revision,byUser:policy.byUser},
+   otScope:access.scope,bootstrapApprover:access.bootstrapApprover,
+   manualOtManager:access.manualOtManager,otContractActive:access.otContractActive,
+   durationOtContractActive:access.durationOtContractActive,
+   exactPlacementOtContractActive:access.exactPlacementOtContractActive,
+   durationOtApprover:access.durationOtApprover,durationOtHrApprover:access.durationOtHrApprover,
+   departmentOtApprover:access.departmentOtApprover,otSelfApprover:access.otSelfApprover,
+   otApprovalDepartments:access.otApprovalDepartments,ojtInterns:access.ojtInterns
+  },
+  otRequests:rows(snapshot.otRequests),autoClockout,autoClockoutUnavailable:snapshot.autoClockoutUnavailable,
+  sharedRead:shared?{
+   internId:shared.internId,ojtParity:shared.ojtParity,directory:people(shared.directory),
+   internAttendance:rows(shared.internAttendance),overtime:rows(shared.overtime)
+  }:null,
+  ojtSharedAttendance:rows(snapshot.ojtSharedAttendance),
+  ojtPeerReadUnavailable:snapshot.ojtPeerReadUnavailable,
+  ojtRoster:snapshot.ojtRoster,ojtAdmin:snapshot.ojtAdmin,
+  ojtAdminAttendance:snapshot.ojtAdminAttendance
+ };
+ return JSON.stringify(presentation,(_key,value)=>
   value instanceof Map?[...value.entries()]:
   value instanceof Set?[...value]:value);
 }
