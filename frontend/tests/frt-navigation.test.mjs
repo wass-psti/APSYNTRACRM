@@ -311,7 +311,7 @@ function unifiedReport(){
 test("unified table includes all companies on stable pages, with appropriate row action contexts",()=>{
  const r=unifiedReport();
  for(const c of r.companies){
-  const result={...r,companyCode:c.code,requests:r.register.requests.filter(row=>row.companyCode===c.code)};
+  const result={...r,companyCode:c.code,role:'FINANCE_MANAGER',requests:r.register.requests.filter(row=>row.companyCode===c.code)};
   const first=renderFRTFinanceReadOnly({result,page:0});
   const second=renderFRTFinanceReadOnly({result,page:1});
   assert.match(first,/<th>Company<\/th>/);
