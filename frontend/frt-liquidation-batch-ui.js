@@ -172,6 +172,7 @@ export function updateFRTBatchRequestStatus(modal, result) {
 }
 
 export function setFRTBatchLiquidationBusy(modal, busy) {
+  if (!modal || typeof modal.querySelectorAll !== "function") return;
   modalBusy.set(modal, busy === true);
   const cards = [...(modal?.querySelectorAll("[data-frt-batch-request-card]") || [])];
   for (const card of cards) {
