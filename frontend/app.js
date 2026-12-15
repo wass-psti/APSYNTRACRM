@@ -37,7 +37,7 @@ import {bulkFields} from './order-intake-bulk-ui.js';
 import {lifecycleActions,lifecycleFields,saveLifecycle,bindWorkflowDrag} from './order-intake-lifecycle.js';
 import {readOrderIntakePreference,saveOrderIntakePreference} from './order-intake-preference.js';
 import {parseOrderIntakeRoute,orderIntakeHref} from './order-intake-route.js';
-import {createOrderIntakeReadState,filterOrderIntakeRows} from './order-intake-read-state.js';
+import {createOrderIntakeReadState,filterOrderIntakeRows,shouldRenderOrderIntakeReadChange} from './order-intake-read-state.js';
 import {renderOrderIntake} from './order-intake-ui.js';
 import {prepareOrderIntakeRegistryReact,mountOrderIntakeRegistryReact,disposeOrderIntakeRegistryReact} from './order-intake-react-host.js?v=cp-crm-fe-mod-04a-20261208';
 import {oiIcon,oiSubmitIcon} from './order-intake-icons.js';
@@ -779,11 +779,11 @@ const orderIntakeCurrent=scope=>!state.workspaceTransitionPending&&auth.isSigned
  state.view==='order-intake'&&Boolean(parseOrderIntakeRoute(location.hash))&&scope===orderIntakeScope();
 const orderIntakeRead=createOrderIntakeReadState({
  clientFor:scope=>new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]}),
- isCurrent:orderIntakeCurrent,onChange:()=>renderBackground()
+ isCurrent:orderIntakeCurrent,onChange:()=>{if(shouldRenderOrderIntakeReadChange(orderIntakeRead.read(orderIntakeScope())))renderBackground();}
 });
 const orderIntakeArchived=createOrderIntakeReadState({
  clientFor:scope=>({list:options=>new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]}).list({...options,archived:true})}),
- isCurrent:orderIntakeCurrent,onChange:()=>renderBackground()
+ isCurrent:orderIntakeCurrent,onChange:()=>{if(shouldRenderOrderIntakeReadChange(orderIntakeArchived.read(orderIntakeScope())))renderBackground();}
 });
 const currentOrderIntakeRead=()=>orderIntakeRoute?.section==='archived'?orderIntakeArchived:orderIntakeRead;
 const completeOrderIntakeView=()=>Boolean(orderIntakeRoute);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createOrderIntakeReadState} from '../order-intake-read-state.js';
+import {createOrderIntakeReadState,shouldRenderOrderIntakeReadChange} from '../order-intake-read-state.js';
 
 const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
 
@@ -87,4 +87,13 @@ test('Order Intake refresh keeps selections and refreshes record details without
  const recordEnd=app.indexOf('// A record action is not a navigation request.',recordStart);
  const loader=app.slice(recordStart,recordEnd);
  assert.match(loader,/if\(background\)renderBackground\(\);else render\(\)/);
+});
+
+
+test('background refresh does not publish an intermediate retained snapshot to the mounted UI',()=>{
+  assert.equal(shouldRenderOrderIntakeReadChange({busy:true,refreshing:true,rows:[row('one','PO-1')]}),false);
+  assert.equal(shouldRenderOrderIntakeReadChange({busy:true,refreshing:false,rows:[]}),true);
+  assert.equal(shouldRenderOrderIntakeReadChange({busy:true,refreshing:false,rows:[row('one','PO-1')]}),true);
+  assert.equal(shouldRenderOrderIntakeReadChange({busy:false,refreshing:false,rows:[row('one','PO-1')]}),true);
+  assert.equal(shouldRenderOrderIntakeReadChange(null),true);
 });
