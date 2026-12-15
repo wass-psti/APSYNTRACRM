@@ -78,7 +78,7 @@ export function renderFRTBatchLiquidationForm(candidates = [], excluded = []) {
           '<section class="frt-reference-card frt-batch-request-card" data-frt-batch-request-card data-request-id="' +
           requestId +
           '">' +
-          '<header class="frt-reference-card-head"><div><label class="frt-batch-include"><input type="checkbox" data-frt-batch-include checked><strong>' +
+          '<header class="frt-reference-card-head"><div><label class="frt-batch-include"><input type="checkbox" id="frt-batch-include-' + requestId + '" name="frtBatchInclude-' + requestId + '" data-frt-batch-include checked><strong>' +
           escape(request.title || "Untitled request") +
           "</strong></label><p>" +
           escape(request.voucher || "No voucher") +
