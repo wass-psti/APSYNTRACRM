@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {projectTimeTrackerOjtView,renderTimeTrackerNative,timeTrackerOjtLiveCredit,timeTrackerSessionElapsed,timeTrackerGoalRemaining} from '../time-tracker-ui.js';
 import {timeTrackerLogHours,timeTrackerLogRowsForSnapshot} from '../time-tracker-log.js';
-import {projectOjtShiftPolicy,reconcileOjtAttendanceSnapshot} from '../apps/TimeTracker/time-tracker-ojt.js';
+import {projectOjtAttendanceMetadata,projectOjtShiftPolicy,reconcileOjtAttendanceSnapshot} from '../apps/TimeTracker/time-tracker-ojt.js';
 
 const internA='21000000-0000-4000-8000-000000000001';
 const internB='21000000-0000-4000-8000-000000000002';
@@ -150,4 +150,22 @@ test('completed OJT projections use frozen signed Regular, OT and Total instead 
   shiftStartAt:Date.parse(p.shiftCreditStart),otStartAt:Date.parse(p.regularShiftEnd)});
  assert.equal(projectOjtShiftPolicy({...p,creditedTotalMs:39600001}),null);
  assert.equal(projectOjtShiftPolicy({...p,creditedOtMs:18000000,creditedTotalMs:50400000}),null);
+});
+
+
+test('OJT attendance audit metadata is display-only and limited to twenty note changes',()=>{
+ const metadata=projectOjtAttendanceMetadata({revision:3,
+  manualEntry:{addedByName:'Administrator',addedByRole:'System Admin',reason:'Verified entry',addedAt:'2026-11-30T00:00:00Z',actor_id:'private-id'},
+  noteHistory:Array.from({length:25},(_,i)=>({previous:'Before '+i,note:'After '+i,changedByName:'HR reviewer',changedByRole:'HR',changedAt:'2026-11-30T01:00:00Z',actor_id:'private-id'}))});
+ assert.equal(metadata.revision,3);
+ assert.equal(metadata.noteCorrectionAvailable,true);
+ assert.equal(metadata.manualEntry.reason,'Verified entry');
+ assert.equal(metadata.noteHistory.length,20);
+ assert.equal(metadata.noteHistory[0].previous,'Before 5');
+ assert.ok(!JSON.stringify(metadata).includes('private-id'));
+ const rows=timeTrackerLogRowsForSnapshot({status:'VERIFIED_READ',access:{moduleRole:'HR'},sharedRead:{internAttendance:[{...cliveRow,...metadata}],log:{rows:[]}}});
+ assert.equal(rows[0].manualEntry.addedByRole,'System Admin');
+ assert.equal(rows[0].noteHistory.length,20);
+ assert.equal(rows[0].revision,3);
+ assert.equal(rows[0].noteCorrectionAvailable,true);
 });
