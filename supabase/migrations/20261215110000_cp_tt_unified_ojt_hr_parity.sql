@@ -102,7 +102,7 @@ GRANT EXECUTE ON FUNCTION public.timetracker_ojt_note_correct(uuid,uuid,bigint,t
 CREATE FUNCTION private.tt_ojt_attendance_metadata(a private.tt_ojt_attendance)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path=''
 AS $f$
- SELECT jsonb_build_object(
+ SELECT jsonb_build_object('revision',a.revision,
  'manualEntry',(SELECT jsonb_build_object('addedByName',COALESCE(h.actor_display_name,'Historical administrator'),
   'addedByRole',h.actor_module_role,'reason',h.reason,'addedAt',h.created_at)
   FROM private.tt_ojt_audit h WHERE h.workspace_id=a.workspace_id AND h.board_id=a.board_id
