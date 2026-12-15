@@ -67,6 +67,7 @@ import {WorkspaceInvitationAcceptanceClient,captureInvitationLink,renderInvitati
 import {startInitialization,setInitializationPhase,finishInitialization} from './initialization-core.js';
 import {resolveApplicationLoadingState,isCurrentApplicationRouteRead} from './application-loading.js';
 import {updateExistingApplicationShell} from './application-shell-dom.js';
+import {preserveNavigation} from './navigation/navigation-state.js';
 import {renderAuthMarkup} from './auth/markup.js';
 import {validateAccessRequest} from './request-access.js';
 import {captureAuthReturn,
@@ -1110,7 +1111,7 @@ async function refreshTimeTrackerEmployeeDirectory({onFocus=false,onEntry=false}
      JSON.stringify(fresh.overviewDirectory)===JSON.stringify(before.access.overviewDirectory))return;
   state.ttAttendance={...before,access:{...before.access,employees:fresh.employees,
    departmentCatalog:fresh.departmentCatalog,overviewDirectory:fresh.overviewDirectory}};
-  render();
+  renderBackground();
  }catch{
   // On entry, fall back to the full signed read on rejection or a changed role.
   // Polling retains the last verified view; writes independently reauthorize.
@@ -1818,6 +1819,15 @@ let boardItemFilterScope='';
 let shellIdentity=null;
 let shellSidebarSignature=null;
 let shellRoute=null;
+let shellLocation=null;
+let shellBodyMarkup=null;
+let backgroundPresentation=false;
+function renderBackground(){
+ const scope=[state.context?.user_id,state.context?.workspace_id].join('|');
+ if(!auth.isSignedIn||state.workspaceTransitionPending||scope!==shellIdentity||location.hash!==shellLocation)return render();
+ backgroundPresentation=true;
+ try{return preserveNavigation(root,render);}finally{backgroundPresentation=false;}
+}
 // The same signed CRM administrative authority is exposed only within the
 // current application's existing shell. No new authorization is granted.
 function currentNativeLocalRoleModule(){
@@ -2010,8 +2020,6 @@ function syncApplicationRoleTabs(shellElement){
 }
 function shell(body){
  stopAuthVisuals();
- disposeOrderIntakeRegistryReact();
- disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
  const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===PROJECT_LEADS_SECTION?'Project Leads Pre-Design Engineering':state.view===INTRACOM_SECTION?'IntraCom Portal':state.view===CHATROOM_SECTION?'Chatroom':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'Boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='native-application-access'?'Native Application Access':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
  const identity=[state.context?.user_id,state.context?.workspace_id].join('|');
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
@@ -2031,6 +2039,8 @@ function shell(body){
  const shellBody=initialLabel?applicationFirstRenderFrame(body,initialLabel):body;
  const existing=root.querySelector(':scope > .shell');
  const reusable=existing&&shellIdentity===identity;
+ const unchangedBackground=backgroundPresentation&&reusable&&shellRoute===route&&shellLocation===location.hash&&shellBodyMarkup===shellBody;
+ if(!unchangedBackground){disposeOrderIntakeRegistryReact();disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();}
  const existingLeave=existing?.querySelector('#tt-lrm-host');
  const leaveRole=state.ttAttendance?.access?.moduleRole||'';
  const preserveLeave=!!existingLeave&&reusable&&shellRoute===route&&
@@ -2098,7 +2108,7 @@ function shell(body){
    breadcrumb:crumb,
    avatarMarkup:'<span data-avatar-initials aria-hidden="true">'+e(initials(name()))+'</span><img data-avatar-current alt="" hidden />',
    body:shellBody,
-   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveChatroom||preserveLeave||preserveTeams||preserveInventory||preserveTimeTrackerReact||preserveProjectLeads||preserveFuelTrackReact||preserveTradeLinkReact||preserveFuelTrans
+   preserveContent:unchangedBackground||preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveChatroom||preserveLeave||preserveTeams||preserveInventory||preserveTimeTrackerReact||preserveProjectLeads||preserveFuelTrackReact||preserveTradeLinkReact||preserveFuelTrans
   });
   if(scrollPositions)restoreBoardGroupScroll(existing.querySelector('.main-content'),scrollPositions);
  }else{
@@ -2212,6 +2222,8 @@ function shell(body){
  shellIdentity=identity;
  shellSidebarSignature=sidebarSignature;
  shellRoute=route;
+ shellLocation=location.hash;
+ shellBodyMarkup=shellBody;
  // Full-page routes have their own entrance effects. Avoid stacking motion.
  const previousBoard=previousRoute?.split('|');
  if(reusable&&previousBoard?.[0]==='board'&&state.view==='board'&&
@@ -4541,6 +4553,7 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
    state.boards=nextBoards;
   }
   const changed=JSON.stringify(state.board)!==JSON.stringify(detail);
+  const presentationBefore=JSON.stringify([state.edit,state.boardManage,state.boardUi,state.ttBoardAttendance,state.frtFinance]);
   state.board=detail;state.edit=edit;state.boardManage=manage;state.boardUi=boardUi;
    if(nativeModuleId==='tradelink')state.tradeLinkModuleRole=resolvedNative?.role||'';
   if(tab==='issues')state.issues=await db.issues(boardId,workspaceId);
@@ -4588,7 +4601,7 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   // signed projections explicitly so a cross-window board hint cannot leave
   // FuelTrack or TradeLink showing an old list/activity/detail revision.
   if(tab==='fueltrack'&&boardId===FUELTRACK_V3_ID){
-   if(!state.fuelTrackBackendBusy)await loadFuelTrackBackend(serial);
+   if(!state.fuelTrackBackendBusy)await loadFuelTrackBackend(serial,{background:true});
    if(!isCurrent()||platformSyncEditInProgress())return false;
    if(state.fuelTrackSection==='activity'&&!state.fuelTrackActivityBusy)
     await loadFuelTrackActivity(serial);
@@ -4627,8 +4640,11 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   }
   if(!isCurrent()||platformSyncEditInProgress())return false;
   if(tab==='sourcing')mountSourcingOperationalReads(true,!changed);
+  const presentationChanged=presentationBefore!==JSON.stringify([state.edit,state.boardManage,state.boardUi,state.ttBoardAttendance,state.frtFinance]);
   if(changed||changedBoards||reason!=='broadcast'||tab!=='items'){
-   if(['items','sourcing'].includes(tab))deferVisibleBoardContent();
+   if(['items','sourcing'].includes(tab)){
+    if(changed||changedBoards||presentationChanged)deferVisibleBoardContent();
+   }
    else if(tab==='fueltrans'){
     // Refresh the mounted shadow-DOM module in place. Rebuilding the parent
     // shell here would detach focused controls and risk losing local form edits.
@@ -4636,7 +4652,7 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
      boardId,workspaceId,userId,route:location.hash.split('?')[0].split('/').slice(2).join('/')||'dashboard',
      base:FUELTRANS_APPLICATION_ROUTE,
      refresh:true,onMutation:()=>boardCacheChannel.publish(boardId,null),onNavigation:receiveFuelTransNavigation});
-   }else render();
+   }else renderBackground();
   }
   return true;
  }
@@ -4653,7 +4669,7 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
  if(view==='boards'&&state.showArchived)state.archived=await db.boards('archived');
  if(view==='boards'&&state.showTrash)state.trashed=await db.boards('trashed');
  if(!isCurrent()||platformSyncEditInProgress())return false;
- if(changedBoards||roleChanged||reason!=='broadcast')render();
+ if(changedBoards||roleChanged||reason!=='broadcast')renderBackground();
  return true;
 }
 
@@ -4682,7 +4698,7 @@ async function refreshSignedWorkspaceRelation(){
      error?.code==='WORKSPACE_CONTEXT_CHANGED')state.workspaceNameSnapshot=null;
  }
  if(generation===workspaceRelationReadGeneration&&state.context?.user_id===actor&&
-    state.context?.workspace_id===workspace&&!platformSyncEditInProgress())render();
+    state.context?.workspace_id===workspace&&!platformSyncEditInProgress())renderBackground();
 }
 let crmRoleReadGeneration=0;
 let crmRoleLastReadAt=0;
@@ -4703,7 +4719,7 @@ async function refreshMemberAvatars(workspace=state.context?.workspace_id){
   setMemberAvatars(model);
   addOwnMemberAvatar(state.context?.user_id,state.context?.profile?.avatar_path);
   memberAvatarRead={workspace,at:Date.now()};
-  if(model?.paths.size)render();
+  if(model?.paths.size)renderBackground();
  }catch{
   // Not deployed yet or not permitted: everyone keeps initials.
   if(state.context?.workspace_id===workspace){setMemberAvatars(null);memberAvatarRead={workspace,at:Date.now()};}
@@ -4799,7 +4815,7 @@ async function refreshSignedCrmRole({force=false}={}){
   state.crmRoleSnapshot=null;
  }
  if(generation===crmRoleReadGeneration&&state.context?.user_id===actor&&
-    state.context?.workspace_id===workspace&&!platformSyncEditInProgress())render();
+    state.context?.workspace_id===workspace&&!platformSyncEditInProgress())renderBackground();
 }
 async function restoreSavedWorkspacePreference(){
  return restoreWorkspacePreference({auth,lifecycle:workspaceLifecycleClient,api:db});
@@ -5133,8 +5149,9 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
     root.querySelector('[data-board-live-content] details[open],'+
      '[data-board-live-content] :popover-open')||
     (!afterLocalSave&&focusedEditor))return false;
+ const updated=preserveNavigation(root,()=>{
  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
- const updated=replaceVisibleBoardContent(root,boardPage(),{
+ return replaceVisibleBoardContent(root,boardPage(),{
   onMounted:()=>{
    mountSourcingOperationalReads();
    mountFundTrackerPresentation();
@@ -5147,8 +5164,9 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
    }
   }
  });
+ });
  pendingBoardContent=null;
- if(!updated)render();
+ if(!updated)renderBackground();
  return true;
 }
 /** Routine same-board updates never replace the signed board with a loader.
@@ -6840,7 +6858,7 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
  }
 }
 
-async function loadFuelTrackBackend(seq=routeSerial){
+async function loadFuelTrackBackend(seq=routeSerial,{background=false}={}){
  const userId=state.context?.user_id,ws=state.context?.workspace_id;
  const same=()=>seq===routeSerial&&auth.isSignedIn&&auth.userId===userId&&
   state.context?.user_id===userId&&state.context?.workspace_id===ws&&
@@ -6848,9 +6866,9 @@ async function loadFuelTrackBackend(seq=routeSerial){
   isFuelTrackV3ApplicationBoard(state.board?.board)&&
   state.board?.board?.workspace_id===ws;
  if(!same())return;
- state.fuelTrackBackend=null;
+ if(!background)state.fuelTrackBackend=null;
  state.fuelTrackBackendError='';
- state.fuelTrackBackendBusy=true;render();
+ state.fuelTrackBackendBusy=true;if(!background)render();
  try{
   const native=await db.nativeApplicationBoardContext('fueltrack-plus');
   if(native?.board?.id!==FUELTRACK_V3_ID||native.workspaceId!==ws)
@@ -6891,10 +6909,10 @@ async function loadFuelTrackBackend(seq=routeSerial){
   }
  }catch(err){
   if(same()){
-   state.fuelTrackBackend=null;
+   if(!background||[401,403,404].includes(Number(err?.status)))state.fuelTrackBackend=null;
    state.fuelTrackBackendError=errorMessage(err);
   }
- }finally{if(same()){state.fuelTrackBackendBusy=false;render();}}
+ }finally{if(same()){state.fuelTrackBackendBusy=false;if(background)renderBackground();else render();}}
 }
 
 async function loadFuelTrackActivity(seq=routeSerial){

@@ -107,7 +107,9 @@ export function createFuelTrackReactHostSync({
       active.userId === userId &&
       active.workspaceId === workspaceId
     ) {
-      active.html = typeof html === "string" ? html : "";
+      const nextHtml = typeof html === "string" ? html : "";
+      if(active.html===nextHtml&&active.screen===screen)return active.promise || active.mounted?.ready || true;
+      active.html = nextHtml;
       active.screen = screen;
       try {
         active.mounted?.update?.({ screen: active.screen });
