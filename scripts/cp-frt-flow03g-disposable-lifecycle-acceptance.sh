@@ -64,3 +64,7 @@ psql_in -1 < sql/tests/cp-frt-wf03-disposable.sql
 psql_in -1 < sql/tests/cp-frt-wf04-disposable.sql
 psql_in < sql/tests/cp-frt-flow03g-disposable-lifecycle.sql
 echo "CP-FRT-FLOW-03G disposable PostgreSQL lifecycle acceptance passed."
+# Qualify the additive liquidation candidate only after the legacy lifecycle has passed.
+psql_in -q < sql/tests/cp-frt-liquidation-01a2-fixture.sql
+psql_in -q < supabase/migration-candidates/cp-frt-liquidation-01a2.sql
+psql_in -q < sql/tests/cp-frt-liquidation-01a2-disposable.sql
