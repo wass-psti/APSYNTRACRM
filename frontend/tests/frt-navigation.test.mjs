@@ -247,7 +247,6 @@ test("unsupported reference-only navigation features are explicitly deferred wit
     "sortable columns",
     "row checkboxes and bulk-action bar",
     "progressive server-side “Load More 50”",
-    "general request attachment upload, preview and download-all",
     "permanent archive deletion",
     "bulk mark-all-read and clear-all notification actions",
     "mobile card-based request-list conversion",
@@ -355,4 +354,12 @@ test("unified register warns when capped or unavailable and escapes company meta
  const incomplete=renderFRTFinanceReadOnly({result:{...r,register:{status:"UNAVAILABLE",requests:[],limitedCompanies:[],visibleLimitPerCompany:100}}});
  assert.match(incomplete,/All-company register unavailable/);
  assert.doesNotMatch(incomplete,/Request 01|No requests found across sister companies/);
+});
+
+test("unified register attachment actions retain the originating company scope",()=>{
+ assert.match(app,/loadFRTAttachmentCountsByCompany/);
+ assert.match(app,/resolveFRTAttachmentRequest\(state\.frtFinance,requestId\)/);
+ assert.match(app,/const selectedCompanyCode=state\.frtFinance\.companyCode,companyCode=request\.companyCode\|\|selectedCompanyCode/);
+ assert.match(app,/report\.register\.requests\.filter\(row=>row\.companyCode===companyCode\)/);
+ assert.doesNotMatch(scopeDocument,/general request attachment upload, preview and download-all/);
 });
