@@ -3507,6 +3507,13 @@
       "file": "20261215170000_cp_tt_ot_strict_approval_authority.sql",
       "bytes": 17307,
       "sha256": "2b11320601d8aed9d98e5d6d2b97d1a8c6f456c2dc73fb7b86c483b9dc84c4e7"
+    },
+    {
+      "version": "20261216020000",
+      "name": "cp_frt_company_management_short_name",
+      "file": "20261216020000_cp_frt_company_management_short_name.sql",
+      "bytes": 2647,
+      "sha256": "643921a67c60def8934975b2de1c0f91c3b5ed9b4286ff754fc2a53d7adcf6de"
     }
   ],
   "applied_only": [
