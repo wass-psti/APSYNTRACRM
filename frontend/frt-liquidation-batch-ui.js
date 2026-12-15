@@ -98,6 +98,7 @@ export function renderFRTBatchLiquidationForm(candidates = [], excluded = []) {
 }
 
 const cardState = new WeakMap();
+const modalBusy = new WeakMap();
 
 export function enhanceFRTBatchLiquidationForm(modal, { downloadAttachment } = {}) {
   const cards = [...(modal?.querySelectorAll("[data-frt-batch-request-card]") || [])];
@@ -119,6 +120,9 @@ export function enhanceFRTBatchLiquidationForm(modal, { downloadAttachment } = {
       controls.map((control) => [control, control.disabled]),
     );
     cardState.set(card, { include, controls, originalDisabled });
+    include.addEventListener("change", () =>
+      setFRTBatchLiquidationBusy(modal, modalBusy.get(modal) === true),
+    );
   }
 
   setFRTBatchLiquidationBusy(modal, false);
@@ -170,6 +174,7 @@ export function updateFRTBatchRequestStatus(modal, result) {
 }
 
 export function setFRTBatchLiquidationBusy(modal, busy) {
+  modalBusy.set(modal, busy === true);
   const cards = [...(modal?.querySelectorAll("[data-frt-batch-request-card]") || [])];
   for (const card of cards) {
     const state = cardState.get(card);
