@@ -95,3 +95,13 @@ export function frtReferenceActions(row,role,detailBusy=false){
   ]
  };
 }
+
+
+/** Keep cross-company row actions limited to signed attachment operations. */
+export function frtReferenceAttachmentActions(row,role,detailBusy=false){
+ const actions=frtReferenceActions(row,role,detailBusy);
+ return {
+  quick:actions.quick.filter(item=>item.label==='Upload attachments'),
+  menu:actions.menu.filter(item=>['View Attachments','Download All Attachments'].includes(item.label))
+ };
+}
