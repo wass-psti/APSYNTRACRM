@@ -9,7 +9,7 @@ import {manilaDay} from './time-tracker-overview.js';
 import {TT_REGULAR_WORK_MINUTES} from './time-tracker-duration-overtime-policy.js';
 import {mapFrame} from './time-tracker-map.js';
 import {renderTimeTrackerAdminEditor,renderTimeTrackerAdminDeleteDialog,renderTimeTrackerManualClockOut,TT_ADMIN_RECORD_LIMIT} from './time-tracker-record-management.js';
-import {ojtClosureLabel} from './apps/TimeTracker/time-tracker-ojt.js';
+import {ojtClosureLabel,projectOjtAttendanceMetadata} from './apps/TimeTracker/time-tracker-ojt.js';
 import {renderTimeTrackerOjtAdminEditor} from './apps/TimeTracker/time-tracker-ojt-admin-editor.js';
 import {memberAvatarContent} from './member-avatars.js';
 
@@ -42,7 +42,9 @@ export function timeTrackerLogRowsForSnapshot(snapshot){
    workNote:typeof r.workNote==='string'?r.workNote.slice(0,500):'',
    creditedMs:r.clockOut?(r.shiftPolicy?.creditedTotalMs??creditedAttendanceMs(r.clockIn,r.clockOut)):null,
    ...(r.clockOut&&Number.isSafeInteger(r.shiftPolicy?.creditedTotalMs)?{workDurationMs:r.shiftPolicy.creditedTotalMs}:{}),
-   revision:Number.isSafeInteger(Number(r.revision))?Number(r.revision):null,
+   revision:Number.isSafeInteger(r.revision)&&r.revision>=1?r.revision:null,
+   ...projectOjtAttendanceMetadata(r.attendanceMetadata||r),
+   noteCorrectionAvailable:r.noteCorrectionAvailable===true||Number.isSafeInteger(r.attendanceMetadata?.revision),
    isOjt:true
   }));
  return [...standard,...ojtRows];
@@ -301,7 +303,8 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
   // CP-TT-LOG-02: two independent columns so cards stack without gaps; the
   // offsite work note sits directly under the shift summary.
   const note=(row.location==='Offsite (Home)'||row.noteHistory?.length)&&row.workNote?
-   '<section class="tt-record-card tt-record-note-card"><h4>Offsite work note</h4><p class="tt-record-note-text">'+esc(row.workNote)+'</p></section>':'';
+   '<section class="tt-record-card tt-record-note-card"><h4>Offsite work note</h4><p class="tt-record-note-text">'+esc(row.workNote)+'</p>'+
+   (row.isOjt&&row.location==='Offsite (Home)'&&row.noteCorrectionAvailable&&adminCanCreate&&!row.isReadOnly?'<button type="button" data-action="tt-ojt-note-correct" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'>Correct offsite note</button>':'')+'</section>':'';
   const hoursCard=row.isOjt?'':logHoursCard(row,otDays);
   const otCard=row.isOjt?'':logOvertimeCard(otDayFor(row,otDays));
   return '<div class="tt-record-grid tt-record-columns">'+
@@ -805,6 +808,7 @@ export function renderTimeTrackerLog({
       iconButton('tt-log-admin-bulk-delete','Delete selected','delete',!standardSelected.length||adminBusy,'tt-log-admin-delete')+
       iconButton('tt-log-admin-clear-selection','Clear selection','clear',!selectedIds.length||adminBusy)+'</div></div>':'<span></span>')+
     '<div class="tt-log-reference-actions">'+
+     (adminCanCreate?'<button type="button" data-action="tt-ojt-late-rules"'+(adminBusy?' disabled':'')+'>Intern late rules</button>':'')+
      (adminFullAccess||adminCanCreate?'<button type="button" class="tt-log-add" data-action="tt-log-admin-add"'+(adminBusy||adminEditor||adminDeleteConfirm?' disabled':'')+'>'+icons.add+'Add Log</button>':'')+
      iconButton('tt-log-export','Export CSV','export',busy||!visible.length)+
      iconButton('tt-refresh','Refresh attendance','refresh',busy)+

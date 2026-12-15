@@ -100,3 +100,14 @@ For newly created historical manual records without a supplied clock-out, use th
 The actual fifth migration is appended to the disposable OJT suite with tests for preapproved OT, manual creation and retry, explicit early departure, cross-date binding guard, automatic clock-in correction, overlap prevention and legacy protection. The integrity manifest and historical repository-only exclusion set are updated; this does not certify deployment. New acceptance results are pending.
 
 Remaining production gates: authorized intern late-rule management, manual-entry attribution and offsite note history, report/export/OT-format acceptance, confirmation of manual unapproved-time credit cap, controlled deployment and separate historical repair authorization. Do not execute the five migrations individually in production. No data corrections have been performed.
+
+
+## Increment 05 — administrative and HR metadata parity
+
+PR #1541 is merged; its final head reported 27 successful workflows, including OJT acceptance. The sixth candidate migration, 20261215110000, adds signed per-intern late-rule list/set for System Admin, IT Administrator and HR, with expected-rule CAS, reason, scoped intern lock and append-only audit. Default Standard; Extended/Flexible do not mutate an existing frozen session. System/IT can reach the rule dialog via Employees → OJT interns; HR via the Log toolbar without roster write access. The existing authorization remains server-enforced.
+
+HR and System Admin have a narrow revision-checked offsite note correction RPC and Log detail action. Nonempty text up to 500 characters and a reason are required; no clock time, location, GPS or credit changes are accepted through this endpoint. IT remains time-only. Manual-entry attribution and newest 20 note changes are projected from private audit evidence through the signed readers. New audit events capture the actor name and role at event time. Older events without these fields are labeled Historical administrator rather than claiming the actor's current role applied in the past. No historical audit rows are rewritten, no raw before/after audit payload or actor UUID is exposed.
+
+New frontend and disposable SQL acceptance cases check actor redaction, frozen policy, individual identity isolation, CAS and denial of unauthorized changes. The sixth actual migration is included in the OJT disposable runner and registered in the source integrity manifest and historical replay exclusion list. CI and browser interaction are not yet verified.
+
+Remaining: final frontend/report/export/OT-format review, HR confirmation of unapproved late manual time treatment, controlled deployment of the complete validated migration sequence, and explicitly authorized historical repairs. The production database has not been changed by this increment. Do not install the candidate migrations separately.
