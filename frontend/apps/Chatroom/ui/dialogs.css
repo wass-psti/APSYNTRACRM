@@ -20,6 +20,18 @@
   color: var(--chatroom-ink);
 }
 
+/* Wide participant workspaces, without enlarging simple confirmations. */
+.chatroom-root .chatroom-group-dialog:has(.chatroom-group-contact-list) {
+  width: min(44rem, 100%);
+}
+
+@media (min-width: 720px) {
+  .chatroom-root .chatroom-group-dialog:has(.chatroom-group-contact-list)
+    .chatroom-group-dialog-actions button {
+    white-space: nowrap;
+  }
+}
+
 .chatroom-group-dialog[data-destructive="true"] {
   --dialog-tone: var(--chatroom-danger);
 }
