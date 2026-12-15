@@ -31,7 +31,7 @@ test('history and application transitions switch selection without retaining sta
   ['#/time-tracker','time-tracker'],['#/fund-tracker','fund-tracker'],
   ['#/fueltrack/requests','fueltrack'],['#/boards','boards'],
   ['#/boards/ordinary-board/items','recent:ordinary-board'],
-  ['#/settings','settings'],['#/user-role-management','user-role-management'],
+  ['#/settings','settings'],['#/native-application-access','native-application-access'],['#/user-role-management','user-role-management'],
   ['#/tradelink/drafts/quotation','tradelink']
  ];
  for(const [route,expected] of journey)assert.equal(selected(route),expected,route);
@@ -44,6 +44,7 @@ test('legacy Board routes select only their matching standalone application',()=
  assert.equal(selected('#/boards/ordinary-board/items'),'recent:ordinary-board');
  assert.equal(selected('#/boards/non-recent/items'),'');
  assert.equal(selected('#/invitations/accept'),'');
+ assert.equal(selected('#/role-configuration'),'','retired global route is not an active sidebar destination');
  assert.equal(selected('#/tradelink-unknown'),'');
 });
 

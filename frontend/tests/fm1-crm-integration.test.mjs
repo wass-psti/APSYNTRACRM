@@ -122,7 +122,7 @@ test("FM1 browser UI does not introduce a new role or permission gate", () => {
   );
   assert.match(
     app,
-    /if\(\['role-configuration','foundation','acceptance'\]\.includes\(state\.view\)\)/,
+    /if\(\['native-application-access','foundation','acceptance'\]\.includes\(state\.view\)\)/,
   );
 });
 
