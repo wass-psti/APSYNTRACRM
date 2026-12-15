@@ -56,23 +56,6 @@ export function projectFRTCompanyProfile(
   };
 }
 
-async function readStableWorkspaceContext({ auth, api, userId } = {}) {
-  try {
-    return await api.context();
-  } catch (error) {
-    if (
-      error?.message !== "Signed workspace context changed during loading." ||
-      auth.userId !== userId ||
-      !auth.isSignedIn
-    )
-      throw error;
-    // A session/token refresh can invalidate an overlapping context read even
-    // when the signed user is unchanged. Retry once; the exact workspace and
-    // user are still checked by signedCompanyScope below.
-    return api.context();
-  }
-}
-
 async function signedCompanyScope({
   auth,
   api,
@@ -87,7 +70,7 @@ async function signedCompanyScope({
   )
     fail("Invalid FRT workspace or company.");
   const user = await auth.getVerifiedUser(),
-    context = await readStableWorkspaceContext({ auth, api, userId: user?.id });
+    context = await api.context({expectedWorkspaceId:workspaceId,source:"company-profile"});
   if (
     !uuid.test(user?.id || "") ||
     auth.userId !== user.id ||

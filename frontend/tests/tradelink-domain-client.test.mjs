@@ -124,22 +124,22 @@ test('analytics retries one transient invalidated context read for the same sign
   quotationPerformance:[],quotationCommercialStatus:[],taxSummary:[],
   aging:{available:true,reason:'No qualifying invoices.',buckets:[],
    unallocatedReceipts:[],excessPayments:[],pendingChequeReceipts:[],excludedWithoutDueDate:0}};
- const auth={userId:id,getVerifiedUser:async()=>({id})};
- const api={
-  context:async()=>{
+ const auth={userId:id,isSignedIn:true,accessToken:'fixture-token',getVerifiedUser:async()=>({id}),
+  authorized:async()=>{
    contextCalls++;
-   if(contextCalls===1){
-    const error=new Error('Signed workspace context changed during loading.');
-    error.status=409;throw error;
-   }
+   if(contextCalls===1)signed.invalidateBoardCache();
    return {user_id:id,workspace_id:workspace,profile:{status:'active'}};
-  },
+  }
+ };
+ const signed=new DomainApi(auth);
+ const api={
+  context:options=>signed.context(options),
   board:async()=>{boardCalls++;throw new Error('Analytics must not load full board pages');},
   allowed:async()=>true,
   rpc:async(name,args)=>{rpcCalls.push({name,args});return summary;}
  };
  const client=new TradeLinkDomainClient({auth,api});
- const result=await client.analyticsSummary();
+ const result=await client.analyticsSummary({expectedWorkspaceId:workspace});
  assert.deepEqual(result.documentCounts,[]);
  assert.equal(contextCalls,2,'only the invalidated context read is retried');
  assert.equal(boardCalls,0,'the retry remains shell-free for Analytics');

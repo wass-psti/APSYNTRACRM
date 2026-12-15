@@ -161,3 +161,97 @@ test('existing write and unknown operation invalidation remain in place',async()
   assert.ok(declaration,name+' must retain its reviewed STABLE declaration');
  }
 });
+
+test('initial startup can recover once only if the original signed workspace is confirmed again',async()=>{
+ for(const scope of [workspace,foreign]){
+  const {api,reads}=fixture();
+  const pending=api.context({allowInitialRecovery:true,source:'startup'});
+  const outcome=pending.then(value=>({value}),error=>({error}));
+  api.invalidateBoardCache(null,{reason:'uncategorized-operation'});
+  reads[0].resolve(ctx(workspace,'discarded'));await tick();
+  assert.equal(reads.length,2);
+  reads[1].resolve(ctx(scope));
+  const result=await outcome;
+  if(scope===workspace)assert.deepEqual(result.value,ctx());
+  else assert.equal(result.error?.code,'WORKSPACE_CONTEXT_CHANGED');
+ }
+});
+
+test('normal scoped reads reject a different workspace without a recovery attempt',async()=>{
+ const {api,reads}=fixture();
+ const pending=api.context(expected);
+ const rejected=assert.rejects(pending,error=>error.code==='WORKSPACE_CONTEXT_CHANGED');
+ reads[0].resolve(ctx(foreign));await rejected;
+ assert.equal(reads.length,1);
+});
+
+test('identity replacement and token replacement on invalidation have distinct machine codes',async()=>{
+ for(const change of ['identity','token']){
+  const {api,auth,reads}=fixture();
+  const pending=api.context(expected);
+  const code=change==='identity'?'SIGNED_CONTEXT_IDENTITY_CHANGED':'SIGNED_CONTEXT_SESSION_CHANGED';
+  const rejected=assert.rejects(pending,error=>error.status===409&&error.code===code);
+  api.invalidateBoardCache();
+  if(change==='identity')auth.userId=other;
+  else auth.accessToken='rotated-fixture-token';
+  reads[0].resolve(ctx());await rejected;
+  assert.equal(reads.length,1);
+ }
+});
+
+test('native recovery keeps the original signed workspace and does not retry a denied board RPC',async()=>{
+ const {api,reads}=fixture();
+ const pending=api.nativeApplicationBoardContext('tradelink');
+ const denied=Object.assign(new Error('board denied'),{status:403});
+ const rejected=assert.rejects(pending,error=>error===denied);
+ api.invalidateBoardCache();
+ reads[0].resolve(ctx());
+ reads[1].reject(denied);
+ await rejected;
+ assert.equal(reads.length,2);
+
+ const next=api.nativeApplicationBoardContext('tradelink');
+ const moved=assert.rejects(next,error=>error.code==='WORKSPACE_CONTEXT_CHANGED');
+ api.invalidateBoardCache();
+ reads[2].resolve(ctx());
+ reads[3].resolve({});
+ await tick();
+ assert.equal(reads.length,6);
+ reads[4].resolve(ctx(foreign));
+ reads[5].resolve({});
+ await moved;
+ assert.equal(reads.length,6);
+});
+
+test('verified workspace selection invalidates old loads at commit without retrying selection',async()=>{
+ const {api,reads}=fixture();
+ const read=api.context();
+ const rejected=assert.rejects(read,error=>error.code==='SIGNED_CONTEXT_INVALIDATED');
+ const epoch=api.contextReadGeneration;
+ const select=api.rpc('wm_ws01_select',{});
+ assert.equal(api.contextReadGeneration,epoch);
+ reads[1].resolve({switched:true});
+ await select;
+ assert.equal(api.contextReadGeneration,epoch+1);
+ reads[0].resolve(ctx());await rejected;
+ assert.equal(reads.map(entry=>entry.name).filter(name=>name==='wm_ws01_select').length,1);
+ const unchanged=api.rpc('wm_ws01_select',{});
+ reads[2].resolve({switched:false});await unchanged;
+ assert.equal(api.contextReadGeneration,epoch+1);
+});
+
+test('workspace diagnostics have bounded allowlisted fields and no user, token or workspace identifiers',async()=>{
+ const {api,reads}=fixture();
+ for(let i=0;i<35;i++){
+  const pending=api.context({source:'untrusted:'+user});
+  reads[i].resolve(ctx());
+  await pending;
+ }
+ const reported=api.getWorkspaceContextDiagnostics();
+ assert.equal(reported.length,32);
+ assert.ok(reported.every(check=>check.source==='context'&&check.outcome==='verified'));
+ const serialized=JSON.stringify(reported);
+ for(const privateValue of [user,workspace,'fixture-token','untrusted:'])assert.ok(!serialized.includes(privateValue));
+ reported[0].outcome='edited';
+ assert.equal(api.getWorkspaceContextDiagnostics()[0].outcome,'verified');
+});

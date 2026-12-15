@@ -273,10 +273,12 @@ export class DomainApi {
   this.readRequests=new Map();
   this.effectiveAccessPending=new Map();
   this.contextPending=new Map();
+  this.contextDiagnostics=[];
+  this.contextInvalidationReason='none';
   this.onBoardMutation=null;
   this.extendedRefsSupported=null;
  }
- invalidateBoardCache(boardId=null,{revision=null,invalidateContext=true}={}){
+ invalidateBoardCache(boardId=null,{revision=null,invalidateContext=true,reason='explicit-reset'}={}){
   if(boardId!==null){
    if(!validUuid(boardId))return false;
    const prior=this.boardReadCache.get(boardId);
@@ -294,6 +296,7 @@ export class DomainApi {
   if(boardId===null){
    if(invalidateContext===true){
     this.contextReadGeneration++;
+    this.contextInvalidationReason=['workspace-transition','session-reset','uncategorized-operation','cross-tab','explicit-reset'].includes(reason)?reason:'explicit-reset';
     this.contextPending.clear();
    }
    this.boardReadCache.clear();
@@ -442,7 +445,7 @@ export class DomainApi {
    const mutates=boardMutates||DOMAIN_MUTATION_RPC.has(name);
    const knownRead=BOARD_READ_RPC.has(name);
    // Unknown calls may mutate: preserve the original fail-closed behavior.
-   if(!mutates&&!knownRead&&!NON_BOARD_DOMAIN_RPC.has(name))this.invalidateBoardCache();
+   if(!mutates&&!knownRead&&!NON_BOARD_DOMAIN_RPC.has(name))this.invalidateBoardCache(null,{reason:'uncategorized-operation'});
    const requestPath='/rest/v1/rpc/'+name;
    const requestOptions={method:'POST',body:args,...options,
     requestKind:mutates?'mutation':knownRead?'read':(options.requestKind||'unknown'),
@@ -469,9 +472,11 @@ export class DomainApi {
    return Promise.resolve(request).then(result=>{
     // Commit-time invalidation avoids evicting valid snapshots on denied writes.
     // A missing board identifier invalidates all boards rather than guessing.
-    if(boardMutates){
-     const boardId=validUuid(args?.p_board_id)?args.p_board_id:null;
-     this.invalidateBoardCache(boardId);
+    const workspaceSelection=name==='wm_ws01_select';
+    const selectionChanged=result?.switched===true&&this.auth?.isSignedIn===true&&this.auth.userId===userId;
+    if(boardMutates&&(!workspaceSelection||selectionChanged)){
+     const boardId=!workspaceSelection&&validUuid(args?.p_board_id)?args.p_board_id:null;
+     this.invalidateBoardCache(boardId,workspaceSelection?{reason:'workspace-transition'}:undefined);
      try{
       const revision=typeof result?.board?.updated_at==='string'?result.board.updated_at:null;
       this.onBoardMutation?.({boardId,revision});
@@ -506,13 +511,28 @@ export class DomainApi {
     throw new ApiError('Signed effective-access context changed during loading.',409);
    return structuredClone(data);
  }
- async context({expectedWorkspaceId=null}={}){
+ getWorkspaceContextDiagnostics(){
+   return this.contextDiagnostics.map(event=>({...event}));
+ }
+ async context({expectedWorkspaceId=null,allowInitialRecovery=false,retryInvalidated=true,source='context'}={}){
    const userId=this.auth?.userId;
    const token=this.auth?.accessToken;
    const generation=this.contextReadGeneration;
-   // Production sessions carry both values. Legacy/test adapters without an
-   // access token retain their existing single-call behavior and are not
-   // eligible for request sharing.
+   const startedAt=Date.now();
+   const sameSession=()=>this.auth?.isSignedIn===true&&this.auth.userId===userId&&
+    typeof token==='string'&&token.length>0&&this.auth.accessToken===token;
+   const validScope=ctx=>ctx?.profile?.status==='active'&&validUuid(ctx.workspace_id)&&ctx.user_id===userId;
+   const record=(outcome,scopeChanged=false)=>{
+    const label=['startup','background','native-app','company-profile','tradelink-analytics','context'].includes(source)?source:'context';
+    this.contextDiagnostics.push(Object.freeze({
+     source:label,outcome,elapsedMs:Math.max(0,Date.now()-startedAt),generation,
+     generationChanged:this.contextReadGeneration!==generation,
+     invalidationReason:this.contextReadGeneration!==generation?this.contextInvalidationReason:'none',
+     userChanged:this.auth?.userId!==userId,tokenChanged:this.auth?.accessToken!==token,scopeChanged
+    }));
+    if(this.contextDiagnostics.length>32)this.contextDiagnostics.shift();
+   };
+   const changedScope=()=>new ApiError('Signed workspace scope changed during request.',409,'WORKSPACE_CONTEXT_CHANGED');
    const key=validUuid(userId)&&typeof token==='string'&&token.length>0?
     JSON.stringify([userId,token,generation]):null;
    let pending=key?this.contextPending.get(key):null;
@@ -520,38 +540,48 @@ export class DomainApi {
     pending=this.rpc('wm_auth_access_context');
     if(key){
      this.contextPending.set(key,pending);
-     const cleanup=()=>{
-      if(this.contextPending.get(key)===pending)
-       this.contextPending.delete(key);
-     };
+     const cleanup=()=>{if(this.contextPending.get(key)===pending)this.contextPending.delete(key);};
      Promise.resolve(pending).then(cleanup,cleanup);
     }
    }
-   const ctx=await pending;
-   if(this.auth?.userId!==userId)
-    throw new ApiError('Signed workspace context changed during loading.',409);
+   let ctx;
+   try{ctx=await pending;}
+   catch(error){record('rpc-rejected');throw error;}
+   if(this.auth?.userId!==userId||this.auth?.isSignedIn===false){
+    record('identity-changed');
+    throw new ApiError('Signed workspace context changed during loading.',409,'SIGNED_CONTEXT_IDENTITY_CHANGED');
+   }
    if(this.contextReadGeneration!==generation){
-    const invalidated=new ApiError('Signed workspace context changed during loading.',409,'SIGNED_CONTEXT_INVALIDATED');
-    // Only a local generation conflict is recoverable. An explicit intended
-    // workspace, unchanged signed actor/token and valid original scope are
-    // mandatory. Never retry an RPC rejection or reuse its discarded response.
-    const sameSession=()=>this.auth?.isSignedIn===true&&this.auth.userId===userId&&
-      typeof token==='string'&&token.length>0&&this.auth.accessToken===token;
-    if(!validUuid(expectedWorkspaceId)||!validUuid(userId)||!sameSession()||
-       ctx?.user_id!==userId||ctx?.workspace_id!==expectedWorkspaceId||
-       ctx?.profile?.status!=='active')throw invalidated;
-    // No expected scope on the nested call: at most one authoritative reread.
-    const fresh=await this.context();
-    if(!sameSession())throw invalidated;
-    if(fresh.user_id!==userId||fresh.workspace_id!==expectedWorkspaceId)
-     throw new ApiError('Signed workspace scope changed during request.',409,'WORKSPACE_CONTEXT_CHANGED');
+    const invalidated=new ApiError('Signed workspace context changed during loading.',409,
+     sameSession()?'SIGNED_CONTEXT_INVALIDATED':'SIGNED_CONTEXT_SESSION_CHANGED');
+    const originalScope=validScope(ctx)?ctx.workspace_id:null;
+    const intendedScope=validUuid(expectedWorkspaceId)?expectedWorkspaceId:(allowInitialRecovery?originalScope:null);
+    // Native initialization owns the retry for its paired context/board reads.
+    // Only a validated original workspace can be carried to that fresh pair.
+    if(originalScope)Object.defineProperty(invalidated,'originalWorkspaceId',{value:originalScope});
+    if(!retryInvalidated||!intendedScope||!sameSession()||originalScope!==intendedScope){
+     record(sameSession()?'superseded':'session-changed',!!intendedScope&&!!originalScope&&intendedScope!==originalScope);
+     throw invalidated;
+    }
+    record('superseded-retrying');
+    const fresh=await this.context({expectedWorkspaceId:intendedScope,retryInvalidated:false,source});
+    if(!sameSession()){
+     record('session-changed');
+     throw new ApiError('Signed workspace context changed during loading.',409,'SIGNED_CONTEXT_SESSION_CHANGED');
+    }
+    record('recovered');
     return fresh;
    }
-   if(!ctx||ctx.profile?.status!=='active'||!validUuid(ctx.workspace_id)||
-      ctx.user_id!==userId)
+   if(!validScope(ctx)){
+    record('access-unverified');
     throw new ApiError('Your account has no active workspace access.',403);
-   // Coalesce only overlapping reads. Every later call obtains a fresh
-   // server-authoritative context; each caller receives an isolated object.
+   }
+   if(validUuid(expectedWorkspaceId)&&ctx.workspace_id!==expectedWorkspaceId){
+    record('workspace-changed',true);
+    throw changedScope();
+   }
+   // No completed authorization cache; each caller receives an isolated result.
+   record('verified');
    return structuredClone(ctx);
  }
  async searchWorkspaceContent(query,limit=40){
@@ -593,32 +623,35 @@ export class DomainApi {
    if(!Array.isArray(data))throw new ApiError('Unexpected board list response.');
    return structuredClone(data);
  }
- async nativeApplicationBoardContext(moduleId,{retryInvalidated=true}={}){
+ async nativeApplicationBoardContext(moduleId,{retryInvalidated=true,expectedWorkspaceId=null}={}){
    const userId=this.auth?.userId;
    const token=this.auth?.accessToken;
    const generation=this.contextReadGeneration;
    if(!validUuid(userId)||typeof token!=='string'||!token)
     throw new ApiError('Signed native application context is unavailable.',403);
-   const sameSession=()=>this.auth?.userId===userId&&this.auth?.accessToken===token;
+   const sameSession=()=>this.auth?.isSignedIn!==false&&this.auth?.userId===userId&&this.auth?.accessToken===token;
    // A cross-tab refresh may invalidate only the context generation while
    // these read-only requests are in flight. Re-read once in that case; never
    // reuse a response from a changed signed user or access token.
-   const retryFresh=()=>this.nativeApplicationBoardContext(moduleId,{retryInvalidated:false});
-   let context,payload;
-   try{
-    [context,payload]=await Promise.all([
-     this.context(),
-     this.rpc('native_application_board_context',{p_module_id:moduleId})
-    ]);
-   }catch(error){
-    if(retryInvalidated&&sameSession()&&this.contextReadGeneration!==generation)
-     return retryFresh();
+   const retryFresh=workspaceId=>this.nativeApplicationBoardContext(moduleId,{retryInvalidated:false,expectedWorkspaceId:workspaceId});
+   const [contextResult,boardResult]=await Promise.allSettled([
+    this.context({expectedWorkspaceId,retryInvalidated:false,source:'native-app'}),
+    this.rpc('native_application_board_context',{p_module_id:moduleId})
+   ]);
+   // A board RPC rejection is authoritative even if the context raced too.
+   if(boardResult.status==='rejected')throw boardResult.reason;
+   if(contextResult.status==='rejected'){
+    const error=contextResult.reason;
+    if(retryInvalidated&&sameSession()&&error?.code==='SIGNED_CONTEXT_INVALIDATED'&&
+       validUuid(error.originalWorkspaceId)&&(!expectedWorkspaceId||expectedWorkspaceId===error.originalWorkspaceId))
+     return retryFresh(error.originalWorkspaceId);
     throw error;
    }
+   const context=contextResult.value,payload=boardResult.value;
    if(!sameSession())
     throw new ApiError('Signed native application context changed during resolution.',409);
    if(this.contextReadGeneration!==generation){
-    if(retryInvalidated)return retryFresh();
+    if(retryInvalidated&&validUuid(context?.workspace_id))return retryFresh(context.workspace_id);
     throw new ApiError('Signed native application context changed during resolution.',409);
    }
    if(context?.user_id!==userId||context?.profile?.status!=='active')

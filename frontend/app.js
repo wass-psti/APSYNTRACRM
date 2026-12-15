@@ -83,7 +83,7 @@ import {createSidebarResize} from './sidebar-resize.js';
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
-import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209';
+import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a';
 import {nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js';
 import {applicationRoleModuleForState,auxiliaryAccessModuleForState} from './application-role-tabs.js?v=cp-crm-app-access-03c1';
 import {BoardCacheChannel,invalidateBoardCacheFromHint} from './board/cache-channel.js';
@@ -96,7 +96,7 @@ import {normalizeSignedBoardCandidates,normalizeAdminBoardCandidates,adminBoardC
  BOARD_GROUP_ACCESS_ENABLED} from './workspace-board-groups.js';
 import {CreatorAccessClient,WS10_CREATOR_POLICY_ACTIVE} from './ws10-ownership.js';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './config.js';
-import {PlatformSync,shouldRefreshWorkspaceBoardList,shouldRecheckWorkspaceRoles,shouldResumeDeferredReconciliation,shouldPreserveSignedSessionOnContextFailure} from './platform-sync.js?v=cp-chatroom-01h-no-live-calls-20261209-intracom-06a1-cp-chatroom-02a3-inbox';
+import {PlatformSync,shouldRefreshWorkspaceBoardList,shouldRecheckWorkspaceRoles,shouldResumeDeferredReconciliation,shouldPreserveSignedSessionOnContextFailure} from './platform-sync.js?v=cp-chatroom-01h-no-live-calls-20261209-intracom-06a1-cp-chatroom-02a3-inbox-cp-signed-context-01a';
 import {APP_NAME} from './config.js';
 import {runReadOnlyAcceptance,summarizeAcceptance} from './acceptance.js';
 import {runPagesPersistenceAcceptance,QA_BOARD_NAME} from './pages-persistence.js';
@@ -147,7 +147,7 @@ import {TradeLinkDraftWorkspace,initialTradeLinkDraftView,resetTradeLinkDraftFor
  prepareTradeLinkDraftCommand,tradeLinkApprovalFreeDraftPreview,
  renderTradeLinkDraftLineItem,snapshotTradeLinkDraftLineItems,insertTradeLinkDraftLine,moveTradeLinkDraftLine,removeTradeLinkDraftLine,restoreTradeLinkPendingSave,updateTradeLinkDraftLocalAmounts,
  updateTradeLinkLineRowTotals,updateTradeLinkDraftInputCurrencyLabels,updateTradeLinkDraftLocalSummary,
- normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210';
+ normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a';
 import {withoutQuotationManualApprovers,quotationDecisionAvailable} from './tradelink/quotation-approval-projection.js';
 import {reviewStageOriginalAt,reviewStageAvailable,savedReviewRow,savedReviewMetadata,readCurrentReview,verifiedReviewOutcome} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210-cp-tl-use-time-03a-20261210';
 import {summarizeTradeLinkSubmitReadiness} from './tradelink-submit-readiness.js';
@@ -224,8 +224,8 @@ import {normalizeBoardPeople,renderBoardPeople,boardInviteControl,renderMentionD
 import {BoardPreferenceStore} from './board/services/preferences-idb.js';
 import {createStartupCriticalPath} from './performance-critical-path.js';
 import {summarizeEntryWaterfall} from './performance-entry-waterfall.js';
-import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account-recognition-01';
-import {startupVerifiedRead,startupFailureDescription} from './startup-recovery-policy.js';
+import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account-recognition-01-cp-signed-context-01a';
+import {startupVerifiedRead,startupFailureDescription} from './startup-recovery-policy.js?v=cp-signed-context-01a';
 import {boardTable,boardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
  normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth} from './board/presentation/presentation.js';
 import {runSignedNegativeBoardAcceptance,sanitizeNegativeReport} from './board/acceptance/negative-acceptance.js';
@@ -253,7 +253,7 @@ import {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidation
 import {renderFRTActionReview} from './frt-finance-ui.js?v=cp-frt-attachments-01a-20261215';
 import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './frt-archive-ui.js';
 import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
-import {renderFRTCompanyProfileEditor,hydrateFRTCompanyProfileForm} from './frt-company-profile.js';
+import {renderFRTCompanyProfileEditor,hydrateFRTCompanyProfileForm} from './frt-company-profile.js?v=cp-signed-context-01a';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
 import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216';
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
@@ -346,7 +346,7 @@ const platformSync=new PlatformSync({
  onStatus:updatePlatformSyncIndicator,onInvalidate:async event=>{
   if(event.reason==='broadcast'&&event.boardIds?.length){
    for(const id of event.boardIds)db.invalidateBoardCache(id);
-  }else db.invalidateBoardCache(null,{invalidateContext:event.reason==='cross-tab'});
+  }else db.invalidateBoardCache(null,{invalidateContext:event.reason==='cross-tab',reason:'cross-tab'});
   return reconcilePlatformSync(event);
  }
 });
@@ -3634,6 +3634,9 @@ async function readMobileHomeClock(){
 function settingsPage(){
  const p=state.context.profile;
  const report=state.performanceReport;
+ const workspaceChecks=db.getWorkspaceContextDiagnostics();
+ const workspaceCheckList=workspaceChecks.slice(-8).reverse().map(check=>
+  '<li>'+e(check.source)+' · '+e(check.outcome)+' · '+e(check.invalidationReason)+' · '+check.elapsedMs+' ms</li>').join('');
  const performancePanel=`<section class="settings-performance-panel panel" aria-labelledby="settings-performance-heading">
   <div class="panel-header"><h3 id="settings-performance-heading">On-demand browser performance</h3></div>
   <div class="panel-body"><p class="muted">Optional 5-second local frame sample. No network requests, recordings, account data, documents, or stored reports. For representative results, run it on a board while scrolling.</p>
@@ -3644,6 +3647,7 @@ function settingsPage(){
   ${report.startup?.phases?.length?`<p class="muted">Signed startup after JavaScript entry: ${report.startup.totalMs} ms (entry observed ${report.startup.entryFromNavigationMs} ms after navigation; signed route ready at ${report.startup.signedReadyFromNavigationMs} ms). ${report.startup.phases.map(step=>`${e(step.phase)} ${step.durationMs} ms`).join('; ')}. Each phase includes its awaited network and JavaScript work; not server-only RPC processing time or HTML/module download.</p>`:'<p class="muted">Signed startup phases unavailable in this tab. Reload while signed in and measure again.</p>'}`:''}
   ${report?.entryWaterfall?`<p class="muted">Navigation-to-entry public resource waterfall (same-origin, completed before entry): ${report.entryWaterfall.entryMs} ms to JavaScript entry; ${report.entryWaterfall.groups.javascript.count} JavaScript assets (${report.entryWaterfall.groups.javascript.decodedBytes} decoded bytes; last response ${report.entryWaterfall.groups.javascript.latestEndMs??'—'} ms, last-response request started ${report.entryWaterfall.groups.javascript.latestResponseStartMs??'—'} ms, elapsed ${report.entryWaterfall.groups.javascript.latestResponseDurationMs??'—'} ms, latest request start ${report.entryWaterfall.groups.javascript.latestStartMs??'—'} ms); ${report.entryWaterfall.groups.stylesheet.count} CSS assets (${report.entryWaterfall.groups.stylesheet.decodedBytes} decoded bytes; last response ${report.entryWaterfall.groups.stylesheet.latestEndMs??'—'} ms, last-response request started ${report.entryWaterfall.groups.stylesheet.latestResponseStartMs??'—'} ms, elapsed ${report.entryWaterfall.groups.stylesheet.latestResponseDurationMs??'—'} ms, latest request start ${report.entryWaterfall.groups.stylesheet.latestStartMs??'—'} ms); ${report.entryWaterfall.groups.other.count} other public assets; residual after latest public asset response ${report.entryWaterfall.afterLatestPublicResourceMs??'—'} ms. Request elapsed time includes browser queueing and network work; it is not server-only timing. Latest request start may refer to a different asset than the last response. Residual is not proof of parse, execution or scheduling time; 0 decoded bytes can mean unavailable browser reporting. No URLs, account data or RPC requests collected.</p>`:''}
   ${report?.startup?.reads?.length?`<p class="muted">Workspace signed RPC read durations (network-inclusive; not server-only): ${report.startup.reads.map(read=>`${e(read.operation)} ${read.durationMs} ms`).join('; ')}. Reads are instrumented after the verified session; board and role reads overlap. These durations are not additive.</p>`:''}
+  ${workspaceCheckList?'<details><summary>Recent signed workspace checks</summary><p class="muted">Local-only result and timing. No account identifiers, tokens, or record contents.</p><ul>'+workspaceCheckList+'</ul></details>':''}
   </div></section>`;
 
  const role=signedCrmRoleLabel(state.crmRoleSnapshot,state.context);
@@ -4426,7 +4430,7 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
  }
  let current;
  try{
-  current=await db.context({expectedWorkspaceId:workspaceId});
+  current=await db.context({expectedWorkspaceId:workspaceId,source:'background'});
  }catch(error){
   // A workspace RPC denial or SQL permission error is not an Auth sign-out.
   if(isCurrent()&&(error?.code==='WORKSPACE_CONTEXT_CHANGED'||shouldPreserveSignedSessionOnContextFailure(error,{
@@ -4829,15 +4833,38 @@ async function refreshSignedCrmRole({force=false}={}){
 async function restoreSavedWorkspacePreference(){
  return restoreWorkspacePreference({auth,lifecycle:workspaceLifecycleClient,api:db});
 }
+let workspaceRefreshInFlight=null;
 async function refreshWorkspace(){
+ const actor=auth.userId;
+ const target=state.workspaceTransitionPending?state.workspaceTransitionTargetId:null;
+ const workspace=state.context?.workspace_id??null;
+ const active=workspaceRefreshInFlight;
+ if(active?.actor===actor&&active.target===target&&(active.workspace===workspace||active.committedWorkspace===workspace))
+  return active.promise;
+ const request={actor,target,workspace};
+ const promise=Promise.resolve().then(()=>refreshVerifiedWorkspace(request));
+ request.promise=promise;
+ workspaceRefreshInFlight=request;
+ try{return await promise;}
+ finally{if(workspaceRefreshInFlight===request)workspaceRefreshInFlight=null;}
+}
+async function refreshVerifiedWorkspace(request){
  const priorIdentity=state.context?.user_id,priorWorkspace=state.context?.workspace_id;
- const incomingContext=await startupCriticalPath.measure('workspace-context',()=>db.context({expectedWorkspaceId:state.workspaceTransitionPending?state.workspaceTransitionTargetId:null}));
- // A transient context-read failure must not tear down the existing signed
- // board sync or invalidate the active board cache. Rotate only after the
- // authoritative context has resolved; identity/scope resets follow below.
- boardCacheChannel.stop();db.invalidateBoardCache();
+ const incomingContext=await startupCriticalPath.measure('workspace-context',()=>db.context({
+  expectedWorkspaceId:request.target,allowInitialRecovery:!priorWorkspace,source:'startup'
+ }));
+ if(workspaceRefreshInFlight!==request||!auth.isSignedIn||auth.userId!==request.actor||
+  incomingContext.user_id!==request.actor||
+  (state.workspaceTransitionPending?state.workspaceTransitionTargetId:null)!==request.target)
+  throw new ApiError('A newer signed workspace refresh is in progress.',409,'WORKSPACE_REFRESH_SUPERSEDED');
+ // An ordinary same-scope refresh must not cancel another valid signed read.
+ // Keep board invalidation and full scope-transition teardown authoritative.
+ const incomingScopeChanged=priorIdentity!==incomingContext.user_id||priorWorkspace!==incomingContext.workspace_id;
+ if(incomingScopeChanged)boardCacheChannel.stop();
+ db.invalidateBoardCache(null,{invalidateContext:incomingScopeChanged,reason:'workspace-transition'});
  if(priorIdentity!==incomingContext?.user_id)initialAccountRoleReadPending=true;
  state.context=mergeProfileAvatarContext(state.context,incomingContext);
+ request.committedWorkspace=state.context.workspace_id;
  const workspaceIdentityChanged=priorIdentity!==state.context?.user_id||
   priorWorkspace!==state.context?.workspace_id;
  if(workspaceIdentityChanged){
@@ -4910,7 +4937,7 @@ async function refreshWorkspace(){
   verifyBootstrap:()=>startupCriticalPath.measure('bootstrap-role',()=>roleConfig.bootstrapVerified()),
   verifyAdmin:()=>startupCriticalPath.measure('admin-role',()=>roleConfig.adminVerified()),
   isCurrent:()=>auth.isSignedIn&&auth.userId===signedId&&
-    state.context?.user_id===signedId&&state.context?.workspace_id===signedWorkspace,
+    state.context?.user_id===signedId&&state.context?.workspace_id===signedWorkspace&&workspaceRefreshInFlight===request,
   allowBoardListFailure
  });
  state.boardCatalogError=boardCatalogError?errorMessage(boardCatalogError):'';
@@ -7010,7 +7037,7 @@ async function loadTradeLinkAnalytics(seq=routeSerial){
   if(!same())return;
   // The existing signed TradeLink manager session is revalidated by the
   // domain client; avoid duplicate permission round-trips here.
-  const summary=await tradeLinkDraftWorkspace.analyticsSummary();
+  const summary=await tradeLinkDraftWorkspace.analyticsSummary({expectedWorkspaceId:workspaceId});
   if(!same())return;
   state.tradeLinkAnalytics=summary;
  }catch(err){
@@ -9001,6 +9028,7 @@ let startupRecoveryActive=false;
 let startupBusy=false;
 let startupRecoveryStage='authentication';
 function renderBootstrapFailure(error){
+ if(error?.code==='WORKSPACE_REFRESH_SUPERSEDED'&&state.context?.user_id===auth.userId&&root.querySelector('#sidebar-navigation-content'))return;
  teamsController?.unmount();
  syncDda();
  syncToolTraceability();
@@ -11419,7 +11447,7 @@ async function action(name,button){
       routeSerial++;
       crmRoleReadGeneration++;crmRoleLastReadAt=0;
       workspaceRelationReadGeneration++;
-      boardCacheChannel.stop();db.invalidateBoardCache();
+      boardCacheChannel.stop();db.invalidateBoardCache(null,{reason:'workspace-transition'});
       state.boards=[];state.archived=[];state.trashed=[];
       state.showArchived=false;state.showTrash=false;
       state.boardId=null;state.board=null;state.boardUi=null;
@@ -11449,6 +11477,22 @@ async function action(name,button){
         }
        }
       }catch(error){
+       if(auth.userId!==actor||state.workspaceTransitionTargetId!==receipt.workspaceId)return;
+       // If another signed selection already won, read its verified scope.
+       // This is a new reconciliation, never a second selection RPC.
+       if(error?.code==='WORKSPACE_CONTEXT_CHANGED'){
+        state.workspaceTransitionPending=false;
+        state.workspaceTransitionTargetId=null;
+        state.workspaceTransitionTargetName='';
+        try{
+         await refreshWorkspace();
+         await onRoute();
+         closeWorkspacePanels();
+         return;
+        }catch{
+         if(auth.userId!==actor||state.workspaceTransitionPending||state.context?.workspace_id!==previousWorkspaceId)return;
+        }
+       }
        // The server selection is already committed. Keep the previous scope
        // hidden and let the existing Refresh action retry the signed context read.
        syncDda();
@@ -13032,7 +13076,7 @@ async function action(name,button){
     api:db,auth,acknowledgement:MATERIAL_SOURCING_ACTIVATION_ACK
    });
    if(!boardHistoryAuthorized(snapshot))break;
-   db.invalidateBoardCache();
+   db.invalidateBoardCache(null,{invalidateContext:false});
    await loadBoard(snapshot.boardId,'sourcing');
    state.mrhAddView=true;
    render();
@@ -13066,7 +13110,7 @@ async function action(name,button){
     if(submit)submit.textContent='Retry original save';
     break;
    }
-   state.mrhAddView=false;writeMaterialSourcingView('list');db.invalidateBoardCache();
+   state.mrhAddView=false;writeMaterialSourcingView('list');db.invalidateBoardCache(null,{invalidateContext:false});
    await loadBoard(snapshot.boardId,'sourcing');
    if(!boardHistoryAuthorized(snapshot)||state.tab!=='sourcing')break;
    if(result.available&&state.board?.items?.some(item=>item.id===result.itemId&&
@@ -13102,7 +13146,7 @@ async function action(name,button){
      partNumber:fd.get('partNumber')
     });
     if(!boardHistoryAuthorized(snapshot))return;
-    db.invalidateBoardCache();
+    db.invalidateBoardCache(null,{invalidateContext:false});
     await loadBoard(snapshot.boardId,snapshot.tab);
     if(!boardHistoryAuthorized(snapshot)||state.tab!==snapshot.tab)return;
     toast('Part number '+created.partNumber+' created and reloaded in Main group. Select the part number for protected details.');
@@ -18049,7 +18093,7 @@ root.addEventListener('submit',event=>{
     MATERIAL_SOURCING_DURABLE_CREATE_ENABLED?await createMaterialWithRecovery(options):
     await createMaterialSourcingAtomic({api:db,auth,workspaceId:snapshot.workspaceId,requestId,plan});
    if(!authorized())return;
-   db.invalidateBoardCache();
+   db.invalidateBoardCache(null,{invalidateContext:false});
    state.mrhAddView=false;writeMaterialSourcingView('list');
    await loadBoard(snapshot.boardId,'sourcing');
    if(!boardHistoryAuthorized(snapshot)||state.tab!=='sourcing')return;
@@ -19008,7 +19052,7 @@ window.addEventListener('keydown',event=>{
   if(state.groupEditId&&!state.groupEditBusy){state.groupEditId=null;render();}
   if(state.ttOtModalOpen){state.ttOtModalOpen=false;render();}
 }});
-auth.onExpired=()=>{boardCacheChannel.stop();db.invalidateBoardCache();boardPreferences.clearMemory();ttWorkNoteDraft.clear();clearTimeTrackerGpsDiagnostics();mobileAccountChoices.clear();clearOrderIntake();mobileAccountEmail='';mobileClockRead=null;paseoReadRunId++;state.paseoManagement=null;timeTrackerPendingRecovery.clear(state.ttClockPending||timeTrackerClockScope());state.ttClockPending=null;globalSearchController?.close({restoreFocus:false});pendingGlobalSearchItem=null;pendingNativeSearchSelection=null;startupCriticalPath.clear();performanceProfileAbort?.abort();performanceProfileAbort=null;state.performanceBusy=false;state.performanceReport=null;invitationAcceptanceStatus='';// Keep an open invitation through session expiry so the user can sign in again.
+auth.onExpired=()=>{boardCacheChannel.stop();db.invalidateBoardCache(null,{reason:'session-reset'});boardPreferences.clearMemory();ttWorkNoteDraft.clear();clearTimeTrackerGpsDiagnostics();mobileAccountChoices.clear();clearOrderIntake();mobileAccountEmail='';mobileClockRead=null;paseoReadRunId++;state.paseoManagement=null;timeTrackerPendingRecovery.clear(state.ttClockPending||timeTrackerClockScope());state.ttClockPending=null;globalSearchController?.close({restoreFocus:false});pendingGlobalSearchItem=null;pendingNativeSearchSelection=null;startupCriticalPath.clear();performanceProfileAbort?.abort();performanceProfileAbort=null;state.performanceBusy=false;state.performanceReport=null;invitationAcceptanceStatus='';// Keep an open invitation through session expiry so the user can sign in again.
  startupRecoveryActive=false;clearWs02dB3ForeignRlsFixture();state.ws02dB3RevokeArmed=false;closeWorkspacePanels();state.context=null;state.b4QaRunId++;state.b4QaBusy=false;state.b4QaReport=null;state.phaseBDenialRunId++;state.phaseBDenialBusy=false;state.phaseBDenialReport=null;state.frtSecurityResult=null;state.sec07Result=null;state.ws01B2RunId++;state.ws01B2Busy=false;state.ws01B2Result=null;state.ws02dB3RunId++;state.ws02dB3Busy=false;state.ws02dB3Report=null;state.ws02dB3HttpsRunId++;state.ws02dB3HttpsBusy=false;state.ws02dB3HttpsReport=null;state.ws02dB3RlsRunId++;state.ws02dB3RlsBusy=false;state.ws02dB3RlsReport=null;state.sec09Result=null;state.sec09RunId++;state.sec10Result=null;state.sec10RunId++;state.effectiveAccessResult=null;state.effectiveAccessRunId++;state.effectiveAccessBusy=false;state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.roleVerified=false;state.adminVerified=false;state.roleData=null;state.userRoleData=null;state.systemAdminData=null;state.systemAdminError='';state.boards=[];platformSync.stop();stopTimeTrackerClock();state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_INITIAL_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.ttGeofenceRunId++;state.ttGeofence=null;state.ttGeofenceDraft={};state.ttGeofenceAssignDraft={};state.ttGeofenceBusy=false;state.ttGeofenceError='';state.ttGeofenceSuccess='';state.inlineCell=null;state.inlineAddBusy=false;state.inlineCellBusy=false;clearBulkActivation();renderLogin('Session expired. Please sign in again.');};
 let workspacePreferenceSyncPending=false;
 let workspacePreferenceSyncQueued=null;
