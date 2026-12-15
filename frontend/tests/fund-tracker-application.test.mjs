@@ -147,7 +147,7 @@ test("native renderer keeps semantic application structure and existing FRT dele
 
 test("Fund Tracker route reuses the existing board host, adapter, renderer and delegated event state", () => {
   for (const fragment of [
-    "import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-request-optional-payee-20261209'",
+    "import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-company-management-01a-20261216'",
     "import {renderFundTrackerNative} from './fund-tracker-ui.js'",
     "db.nativeApplicationBoardContext('fund-released-tracker')",
     "if(parts[0]==='fund-tracker'){",
