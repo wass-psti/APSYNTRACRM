@@ -84,7 +84,7 @@ export function renderFRTBatchLiquidationForm(candidates = [], excluded = []) {
           escape(request.voucher || "No voucher") +
           " · " +
           escape(request.status || "Status unavailable") +
-          "</p></div><span class="frt-ref-status is-working" data-frt-batch-status role="status" aria-live="polite">Ready to submit</span></header>" +
+          '</p></div><span class="frt-ref-status is-working" data-frt-batch-status role="status" aria-live="polite">Ready to submit</span></header>' +
           '<div class="frt-reference-card-body">' +
           renderFRTLiquidationForm(snapshot) +
           "</div></section>"
