@@ -10,8 +10,8 @@ test('all four native views retain navigation and selected-company semantics wit
   for(const key of ['tracker','executive','opex','manual'])
    assert.match(html,new RegExp('data-action="frt-finance-view" data-view="'+key+'"[^>]*><svg'));
   assert.match(html,new RegExp('data-view="'+view+'" aria-current="page"'));
-  assert.match(html,/data-code="WASS" title="WASS" aria-pressed="true"/);
-  assert.match(html,/data-code="WAO" title="WAO" aria-pressed="false"/);
+  assert.match(html,/data-code="WASS" title="WASS" aria-label="Select WASS company, WASS" aria-pressed="true"/);
+  assert.match(html,/data-code="WAO" title="WAO" aria-label="Select WAO company, WAO" aria-pressed="false"/);
   assert.match(html,/class="frt-app-mark" aria-hidden="true"><svg/);
  }
 });
