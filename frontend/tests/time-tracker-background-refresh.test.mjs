@@ -93,6 +93,24 @@ test('same-revision attendance, overview, log, overtime, directory and late-poli
   assert.notEqual(
     timeTrackerBackgroundSnapshotSignature(current),
     timeTrackerBackgroundSnapshotSignature(snapshot({
+      log:{...current.log,rows:[{
+        ...current.log.rows[0],
+        noteHistory:[{note:'Updated note',changedAt:'2026-12-15T09:30:00Z',changedByName:'Admin'}]
+      }]}
+    }))
+  );
+  assert.notEqual(
+    timeTrackerBackgroundSnapshotSignature(current),
+    timeTrackerBackgroundSnapshotSignature(snapshot({
+      log:{...current.log,rows:[{
+        ...current.log.rows[0],
+        timeHistory:[{field:'clockOut',previous:null,next:'2026-12-15T10:00:00Z',changedAt:'2026-12-15T09:31:00Z'}]
+      }]}
+    }))
+  );
+  assert.notEqual(
+    timeTrackerBackgroundSnapshotSignature(current),
+    timeTrackerBackgroundSnapshotSignature(snapshot({
       otRequests:[{id:'ot-1',status:'Approved'}]
     }))
   );
