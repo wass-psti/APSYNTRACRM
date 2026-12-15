@@ -810,6 +810,7 @@ REVOKE EXECUTE ON FUNCTION public.timetracker_ot_authority_set(uuid,uuid,text,te
 -- Abort atomically if any expected anchor has drifted.
 DO $patch$
 DECLARE d text; target text; old text; replacement text; found integer;
+ expected_count integer; pattern text; c text; pos integer; in_space boolean;
 BEGIN
  FOR target,old,replacement IN VALUES
  ('public.timetracker_ot_decide(uuid,uuid,text)',
@@ -836,11 +837,13 @@ BEGIN
  ('public.timetracker_ot_snapshot(uuid)',
   $o$CASE WHEN v_bootstrap OR v_ot_approver THEN 'AUTHORIZED_WORKSPACE_TEAM'$o$,
   $n$CASE WHEN v_ot_approver OR private.tt_ot_can_file_on_behalf(v_user,v_ws) THEN 'AUTHORIZED_WORKSPACE_TEAM'$n$),
+ -- Do not match the multi-line WHERE clause: function formatting can drift.
+ -- The legacy flag is used only for OT snapshot metadata/visibility/self flags.
+ -- Row decisions remain governed by tt_ot_can_decide; filing has its own
+ -- explicit visibility predicates below.
  ('public.timetracker_ot_snapshot(uuid)',
-  $o$WHERE r.workspace_id=v_ws AND r.status<>'Withdrawn' AND (
-   v_bootstrap$o$,
-  $n$WHERE r.workspace_id=v_ws AND r.status<>'Withdrawn' AND (
-   private.tt_ot_can_file_on_behalf(v_user,v_ws)$n$),
+  $o$v_bootstrap:=COALESCE(public.apsyntra_role_is_bootstrap(),false);$o$,
+  $n$v_bootstrap:=false;$n$),
  ('public.timetracker_ot_snapshot(uuid)',
   $o$OR (private.tt_ot_can_decide(v_user,v_ws,r.owner_id) AND r.submission_source='manual_admin')$o$,
   $n$OR (r.submission_source='manual_admin' AND (private.tt_ot_can_file_on_behalf(v_user,v_ws) OR private.tt_ot_can_decide(v_user,v_ws,r.owner_id)))$n$),
@@ -913,12 +916,42 @@ BEGIN
   $n$WHERE r.workspace_id=v_ws AND r.board_id=p_board_id AND r.status='Submitted'
     AND private.tt_ot_can_decide_ojt(v_actor,v_ws)$n$)
  LOOP
-  d:=pg_catalog.replace(pg_catalog.pg_get_functiondef(target::regprocedure),E'\r\n',E'\n');
+  -- Normalize both the source AND the SQL-editor-supplied anchor. If only
+  -- whitespace differs, match the literal tokens exactly with a bounded
+  -- whitespace-tolerant regex. Never ignore missing or ambiguous anchors.
+  d:=pg_catalog.replace(pg_catalog.pg_get_functiondef(target::regprocedure),pg_catalog.chr(13),'');
+  old:=pg_catalog.replace(old,pg_catalog.chr(13),'');
+  replacement:=pg_catalog.replace(replacement,pg_catalog.chr(13),'');
+  expected_count:=CASE
+   WHEN old=$o$(v_manual_admin AND r.submission_source='manual_admin')$o$ THEN 3
+   WHEN old=$o$review AND r.status$o$ THEN 2
+   ELSE 1 END;
   found:=pg_catalog.cardinality(pg_catalog.string_to_array(d,old))-1;
-  IF found<1 THEN
-   RAISE EXCEPTION 'Strict OT approval anchor drift in %: %',target,old USING ERRCODE='55000';
+  IF found=expected_count THEN
+   EXECUTE pg_catalog.replace(d,old,replacement);
+  ELSE
+   pattern:=''; in_space:=false;
+   FOR pos IN 1..pg_catalog.char_length(old) LOOP
+    c:=pg_catalog.substr(old,pos,1);
+    IF c ~ '[[:space:]]' THEN
+     IF NOT in_space THEN pattern:=pattern||'[[:space:]]+'; END IF;
+     in_space:=true;
+    ELSE
+     in_space:=false;
+     IF pg_catalog.strpos(pg_catalog.chr(92)||'.^$|()[]{}*+?',c)>0 THEN
+      pattern:=pattern||pg_catalog.chr(92);
+     END IF;
+     pattern:=pattern||c;
+    END IF;
+   END LOOP;
+   SELECT count(*)::integer INTO found FROM pg_catalog.regexp_matches(d,pattern,'g');
+   IF found<>expected_count THEN
+    RAISE EXCEPTION 'Strict OT approval anchor drift in % (expected %, found %): %',
+     target,expected_count,found,old USING ERRCODE='55000';
+   END IF;
+   EXECUTE pg_catalog.regexp_replace(d,pattern,
+    pg_catalog.replace(replacement,pg_catalog.chr(92),pg_catalog.chr(92)||pg_catalog.chr(92)),'g');
   END IF;
-  EXECUTE pg_catalog.replace(d,old,replacement);
  END LOOP;
 END;
 $patch$;
