@@ -4,7 +4,7 @@ BEGIN;
 
 DO $test$
 DECLARE
-  v_workspace uuid;
+  v_workspace uuid := '00000000-0000-4000-8000-000000000001';
   v_actor uuid := '00000000-0000-4000-8000-000000000002';
   v_code text;
   v_short_name text;
@@ -13,10 +13,9 @@ DECLARE
   v_result jsonb;
   v_count integer;
 BEGIN
-  SELECT id INTO STRICT v_workspace
-    FROM public.workspaces
-   ORDER BY id
-   LIMIT 1;
+  IF NOT EXISTS (SELECT 1 FROM public.workspaces WHERE id = v_workspace) THEN
+    RAISE EXCEPTION 'Disposable workspace fixture is missing';
+  END IF;
 
   INSERT INTO public.frt_memberships(workspace_id, user_id, role, enabled, status)
   VALUES (v_workspace, v_actor, 'REQUESTOR', true, 'active')
