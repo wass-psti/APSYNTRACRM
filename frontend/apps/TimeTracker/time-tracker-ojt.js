@@ -154,7 +154,8 @@ export function projectOjtAdminAttendance(raw,scope){
     fail('Invalid OJT admin attendance row');
   ids.add(x.id);
   return Object.freeze({id:x.id,internId:x.internId,name:x.name,
-   clockIn:x.clockIn,clockOut:x.clockOut,...(x.closureMethod?{closureMethod:x.closureMethod}:{}),location:String(x.location||''),
+   clockIn:x.clockIn,clockOut:x.clockOut,...(x.closureMethod?{closureMethod:x.closureMethod}:{}),
+   ...(x.shiftPolicy!=null?{shiftPolicy:projectOjtShiftPolicy(x.shiftPolicy)}:{}),location:String(x.location||''),
     workNote:typeof x.workNote==='string'?x.workNote.slice(0,500):'',
     revision:Number.isSafeInteger(x.revision)&&x.revision>=1?x.revision:null});
  }))});

@@ -41,3 +41,38 @@ Keep PR draft until all blockers pass. Apply a single reviewed new migration in 
 - `20261215085000_cp_tt_unified_ojt_signed_active_policy.sql`: adds active-only signed shift policy to the three existing read RPCs, without expanding scopes. Missing/ambiguous policy returns unavailable; completed historical rows are intentionally excluded.
 - OJT personal/shared projections validate the policy payload; the active Clock displays **9-Hour Shift Starts At** and uses the signed scheduled cutoff when present. Two frontend regression cases cover signed policy and missing/invalid data.
 - Outstanding: credited progress/totals across live and closed records, administrator clock-in corrections and historical manual entries, per-intern policy management and effective policy snapshots, all remaining UI parity and duration formatting, full lifecycle integration tests and migration replay. Tests have not been executed locally. Do not merge.
+
+
+## Follow-up after #1538 merged (2026-12-15)
+
+All 31 reported workflows passed on the final #1538 head. The historical baseline replay explicitly excludes the three new OJT migrations as repository-only, so green CI does **not** establish that those migrations ran successfully. Production deployment is not established by the GitHub merge.
+
+This follow-up is frontend-only: live credited work for an active OJT with signed policy starts at the credited shift, excludes lunch, caps at the scheduled cutoff and uses the signed target (including shortened late shifts and long approved OT). Wall-clock elapsed time remains distinct. The signed active policy is also retained by the admin Log projection and displayed in active Log shift/OT start labels. Historical completed OJT durations are not changed; no new migration is included.
+
+Before applying #1538's SQL, run the read-only catalog and ledger preflight below in production. Do not execute any candidate migrations or historical attendance updates until the effective-policy history, admin correction paths and disposable database integration are complete. If some migrations are already installed, report the exact result rather than rerunning them.
+
+```sql
+SELECT
+  EXISTS (SELECT 1 FROM supabase_migrations.schema_migrations
+          WHERE version = '20261215083000') AS foundation_registered,
+  EXISTS (SELECT 1 FROM supabase_migrations.schema_migrations
+          WHERE version = '20261215084000') AS scheduler_registered,
+  EXISTS (SELECT 1 FROM supabase_migrations.schema_migrations
+          WHERE version = '20261215085000') AS signed_policy_registered,
+  to_regprocedure('private.tt_calculate_shift_policy(timestamptz,text,bigint,integer)')
+    IS NOT NULL AS foundation_exists,
+  to_regprocedure('private.tt_ojt_active_policy(private.tt_ojt_attendance)')
+    IS NOT NULL AS active_policy_exists,
+  COALESCE(strpos(pg_get_functiondef(
+    to_regprocedure('private.tt_ojt_cutoff(private.tt_ojt_attendance)')),
+    'tt_ojt_policy_preview') > 0,false) AS cutoff_uses_unified_policy,
+  COALESCE(strpos(pg_get_functiondef(
+    to_regprocedure('private.tt_process_ojt_auto_clockouts()')),
+    'tt_ojt_policy_preview') > 0,false) AS scheduler_uses_unified_policy,
+  (SELECT count(*) FROM private.tt_ojt_attendance
+    WHERE clock_out_at IS NULL) AS active_ojt_sessions,
+  (SELECT count(*) FROM private.tt_ojt_attendance
+    WHERE clock_out_at IS NOT NULL) AS completed_ojt_sessions;
+```
+
+Remaining merge/deployment gates: policy versioning, explicit intern exemption management, manual/admin corrections, signed finalized regular/OT/total credits and their historical protection, all reports and OT hours/minutes formatting, manual attribution/offsite history, actual disposable lifecycle replay and separate historical review. The three migrations from #1538 have not been amended.
