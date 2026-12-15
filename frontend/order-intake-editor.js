@@ -31,7 +31,7 @@ export function orderEditorDraft(row=null) {
  if(row&&!nativeEditable(row))throw new Error('Historical orders retain their original source data.');
  if(row)return Object.fromEntries(fields.map(([key,column])=>[key,String(row[column]??'')]));
  return {poNumber:'',clientName:'',poDate:'',dateReceived:'',deliveryDate:'',company:'',industry:'',
-  accountManager:'',buyerInCharge:'',endUserInCharge:'',currency:'',poAmount:'',vatRate:'12',
+  accountManager:'',buyerInCharge:'',endUserInCharge:'',currency:'',poAmount:'',vatRate:'',
   procurementExpenses:'0.00',status:'Working on it',notes:''};
 }
 function validDate(value) {
@@ -74,7 +74,8 @@ function editorField(key,draft,suggestions) {
   const placeholder=key==='currency'?'<option value="">Select currency</option>':'';
   return title+'<select name="'+key+'"'+(marked?' required':'')+'>'+placeholder+values.map(option=>'<option value="'+esc(option)+'"'+(draft[key]===option?' selected':'')+'>'+esc(option)+'</option>').join('')+'</select></label>';
  }
- const numeric=money.has(key)||key==='vatRate';
+ if(key==='vatRate')return title+'<input name="vatRate" type="text" inputmode="decimal" value="'+value+'" list="oi-vat-rates" placeholder="Select or enter VAT rate" autocomplete="off" required><datalist id="oi-vat-rates"><option value="12" label="12% VAT"></option><option value="0" label="0% — no VAT charged"></option></datalist></label>';
+ const numeric=money.has(key);
  const type=dates.has(key)?'date':'text';
  const suggestionsList=suggestionValues(key,suggestions);
  const listId='oi-suggestions-'+key;
