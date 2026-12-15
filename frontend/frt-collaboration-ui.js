@@ -1,4 +1,4 @@
-import {frtActorLabel,frtEventLabel,frtAuditDetailEntries} from './frt-collaboration.js';
+import {frtActorLabel,frtEventLabel,frtAuditDetailEntries} from './frt-collaboration.js?v=cp-frt-company-management-01a-20261216';
 import {lucideMarkup} from './lucide-icons.js';
 const e=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 export function canSubmitFRTComment(value,busy=false){
