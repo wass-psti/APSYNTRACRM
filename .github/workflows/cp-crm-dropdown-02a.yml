@@ -27,6 +27,9 @@ on:
       - 'frontend/tests/board-toolbar-popovers.test.mjs'
       - 'scripts/priority5-style-browser.mjs'
       - 'scripts/cp-crm-dropdown-02a-browser.mjs'
+      - 'scripts/cp-crm-modal-dropdown-browser.mjs'
+      - 'frontend/select-experience.css'
+      - 'frontend/workspace-system.css'
       - 'docs/CP-CRM-DROPDOWN-02A.md'
       - 'package.json'
       - '.github/workflows/cp-crm-dropdown-02a.yml'
@@ -57,6 +60,9 @@ on:
       - 'frontend/tests/board-toolbar-popovers.test.mjs'
       - 'scripts/priority5-style-browser.mjs'
       - 'scripts/cp-crm-dropdown-02a-browser.mjs'
+      - 'scripts/cp-crm-modal-dropdown-browser.mjs'
+      - 'frontend/select-experience.css'
+      - 'frontend/workspace-system.css'
       - 'docs/CP-CRM-DROPDOWN-02A.md'
       - 'package.json'
       - '.github/workflows/cp-crm-dropdown-02a.yml'
@@ -119,3 +125,7 @@ jobs:
         run: node scripts/build-priority5-styles.mjs --check
       - name: Run real Chromium dropdown acceptance
         run: node scripts/cp-crm-dropdown-02a-browser.mjs
+      - name: Build the existing New Fund Request presentation
+        run: npm run build:fund-tracker-react
+      - name: Verify dropdowns above CRM and native dialogs
+        run: node scripts/cp-crm-modal-dropdown-browser.mjs

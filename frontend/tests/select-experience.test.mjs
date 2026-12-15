@@ -76,7 +76,8 @@ test('pinned version-correct Floating UI and semantic select-only WAI-ARIA roles
   "'Escape'","'Enter'","'Tab'"])
   assert.ok(source.includes(key),key);
  assert.match(source,/event\.stopPropagation\(\);close\(true\)/);
- assert.match(source,/scrollIntoView\?\.\(\{block:'nearest'\}\)/);
+ assert.match(source,/scroller.scrollTop/);
+ assert.doesNotMatch(source,/nodes[index].scrollIntoView/);
 });
 test('native select stays the source of truth for form validation and delegated updates',()=>{
  assert.match(source,/select\.value=item\.value/);

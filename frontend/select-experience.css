@@ -101,6 +101,13 @@ select.aps-select-source{
  scrollbar-width:thin;scrollbar-color:#a5b5d8 transparent;
 }
 .aps-select-listbox.is-open{visibility:visible;}
+/* Keep the filter and result count outside the options scroller. */
+.aps-select-listbox.aps-select-filtered.is-open{display:flex;flex-direction:column;}
+.aps-select-filtered > :is(.aps-select-filter,.aps-select-count){flex:none;}
+.aps-select-filtered > [role="listbox"]{
+ flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
+ overscroll-behavior:contain;scrollbar-width:thin;
+}
 .aps-select-listbox.aps-select-above{top:auto;bottom:calc(100% + 7px);}
 .aps-select-listbox.aps-select-end{left:auto;right:0;}
 .aps-select-listbox.aps-select-compact{max-height:120px;}
