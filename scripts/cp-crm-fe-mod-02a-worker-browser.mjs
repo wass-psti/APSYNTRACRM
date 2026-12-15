@@ -322,6 +322,13 @@ try {
               throw Error("No mounted Material Sourcing React presentation");
             const element = current.element,
               table = element.querySelector("[data-ms-react-table]");
+            if (!table) throw Error("Material Sourcing React table is missing");
+            table.dispatchEvent(
+              new CustomEvent("ms-registry-sort", {
+                detail: { key: "created" },
+                cancelable: true,
+              }),
+            );
             const firstRow = element.querySelector("tr[data-ms-item]"),
               rowId = firstRow?.dataset.msItem;
             const search = element.querySelector("#mrh-tracker-search");
@@ -407,6 +414,8 @@ try {
               remounts: 0,
               tableSame:
                 element.querySelector("[data-ms-react-table]") === table,
+              sortPreserved:
+                table.querySelector('th[data-ms-col="created"]')?.getAttribute("aria-sort") === "ascending",
               rowSame: updatedRow === firstRow,
               changedData:
                 updatedRow
@@ -426,6 +435,7 @@ try {
             };
             if (
               !state.tableSame ||
+              !state.sortPreserved ||
               !state.rowSame ||
               !state.changedData ||
               !state.searchSame ||
