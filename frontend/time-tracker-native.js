@@ -10,7 +10,7 @@ import {validateTimeTrackerGps} from './time-tracker-gps.js';
 import {beginTimeTrackerGpsCapture,observeTimeTrackerGpsPermission,
  observeTimeTrackerGpsLifecycle,gpsPositionFailureReason,recordTimeTrackerGpsDiagnostic}
  from './time-tracker-gps-diagnostics.js';
-import {projectOjtRoster,projectOjtAdmin,projectOjtAdminAttendance,TIMETRACKER_SHARED_OJT_USER_ID} from './apps/TimeTracker/time-tracker-ojt.js';
+import {projectOjtRoster,projectOjtAdmin,projectOjtAdminAttendance,projectOjtShiftPolicy,TIMETRACKER_SHARED_OJT_USER_ID} from './apps/TimeTracker/time-tracker-ojt.js';
 import {projectTimeTrackerLatePolicy,setTimeTrackerLatePolicy,timeTrackerArrival} from './apps/TimeTracker/time-tracker-late-policy.js';
 /**
  * TimeTracker native APSYNTRA adapter. Source reference: TimeTracker v2.0.14.
@@ -207,6 +207,7 @@ export function projectTimeTrackerSharedRead(response,access,internId=null){
   return Object.freeze({id:row.id,internId:row.internId,name:row.name.trim(),
    clockIn:row.clockIn,clockOut:row.clockOut,location:row.location,
    closureMethod:row.closureMethod,scheduledCutoff:row.scheduledCutoff,
+   ...(row.shiftPolicy!=null?{shiftPolicy:projectOjtShiftPolicy(row.shiftPolicy)}:{}),
    workNote:typeof row.workNote==='string'?row.workNote:''});
  });
  const log=projectTimeTrackerLog({value:response.attendance,directory:response.directory,
