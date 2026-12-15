@@ -8,6 +8,9 @@ const base = String(process.argv[2] || 'http://127.0.0.1:8791').replace(/\/+$/, 
 const mode = process.argv[3];
 assert.ok(mode === undefined || mode === '--pre-deployment-baseline', 'Unknown responsive acceptance mode');
 const preDeploymentBaseline = mode === '--pre-deployment-baseline';
+const sanitizeAuthDiagnosticText = value => String(value || '')
+  .replace(/([?&](?:access_token|refresh_token|token|code|invite_token|invitation_token)=)[^&\\s"'<>]+/gi, '$1[redacted]')
+  .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[redacted-email]');
 const executablePath = process.env.CHROME_BIN;
 assert.ok(executablePath, 'CHROME_BIN must point to an installed Chromium browser');
 
@@ -56,21 +59,25 @@ try {
       });
     } catch (error) {
       const diagnostic = await page.evaluate(() => ({
-        url: location.href,
+        pathname: location.pathname,
         title: document.title,
-        appText: document.querySelector('#app')?.innerText?.slice(0, 1200) ?? '',
-        appMarkup: document.querySelector('#app')?.innerHTML?.slice(0, 5000) ?? '',
-        authNodes: Array.from(document.querySelectorAll('#app input[type="email"]')).map(input => ({
-          id: input.id,
-          form: input.form?.id ?? '',
-          visible: !!(input.getClientRects().length && getComputedStyle(input).visibility !== 'hidden'),
-          display: getComputedStyle(input).display,
+        authRootCount: document.querySelectorAll('#app .aps-auth-v2').length,
+        authForms: Array.from(document.querySelectorAll('#app .aps-auth-v2 form')).map(form => ({
+          id: form.id,
+          visible: !!(form.getClientRects().length && getComputedStyle(form).visibility !== 'hidden'),
+          fields: Array.from(form.querySelectorAll('input')).map(input => ({
+            id: input.id,
+            name: input.name,
+            type: input.type,
+            visible: !!(input.getClientRects().length && getComputedStyle(input).visibility !== 'hidden'),
+            hasValue: Boolean(input.value),
+          })),
         })),
       }));
       console.error('RESPONSIVE_AUTH_DIAGNOSTIC ' + JSON.stringify({
         viewport: viewport.name,
-        error: error.message,
-        pageErrors: authPageErrors,
+        error: sanitizeAuthDiagnosticText(error.message),
+        pageErrors: authPageErrors.map(sanitizeAuthDiagnosticText),
         ...diagnostic,
       }));
       throw error;
