@@ -38,6 +38,7 @@ export function timeTrackerLogRowsForSnapshot(snapshot){
    location:TT_LOCATIONS.includes(r.location)?r.location:'Unspecified',
    status:r.clockOut?'Completed':'Active',
    classification:timeTrackerArrival('ojt:'+r.internId,r.clockIn),
+   ...(r.shiftPolicy?{shiftPolicy:r.shiftPolicy}:{}),
    workNote:typeof r.workNote==='string'?r.workNote.slice(0,500):'',
    creditedMs:r.clockOut?creditedAttendanceMs(r.clockIn,r.clockOut):null,
    revision:Number.isSafeInteger(Number(r.revision))?Number(r.revision):null,
@@ -590,6 +591,12 @@ export function timeTrackerLogWorkDuration(row){
 export function timeTrackerLogHours(row,otDays=null){
  const empty={regularMs:null,overtimeMs:null,totalMs:null,otStartAt:null,shiftStartAt:null};
  if(!row||!validTime(row.clockIn))return empty;
+ // Historical OJT rows have no frozen policy yet; do not reconstruct it from today's rules.
+ if(row.isOjt&&row.status==='Active'&&row.shiftPolicy){
+  const policy=row.shiftPolicy;
+  return {...empty,shiftStartAt:validTime(policy.shiftCreditStart)?Date.parse(policy.shiftCreditStart):null,
+   otStartAt:policy.paidOtMinutes>0&&validTime(policy.regularShiftEnd)?Date.parse(policy.regularShiftEnd):null};
+ }
  const split=!row.isOjt&&row.classification!=='Administrative closure';
  const shiftStartAt=split?timeTrackerShiftCreditStart(row.ownerId,row.clockIn):null;
  const otStart=split?timeTrackerOtStartAt(row.ownerId,row.clockIn):null;
