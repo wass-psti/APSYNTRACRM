@@ -306,7 +306,7 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
    '<section class="tt-record-card tt-record-note-card"><h4>Offsite work note</h4><p class="tt-record-note-text">'+esc(row.workNote)+'</p>'+
    (row.isOjt&&row.location==='Offsite (Home)'&&row.noteCorrectionAvailable&&adminCanCreate&&!row.isReadOnly?'<button type="button" data-action="tt-ojt-note-correct" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'>Correct offsite note</button>':'')+'</section>':'';
   const hoursCard=row.isOjt&&!row.shiftPolicy?'':logHoursCard(row,otDays);
-  const otCard=logOvertimeCard(otDayFor(row,otDays));
+  const otCard=logOvertimeCard(otDayFor(row,otDays),row.isOjt);
   return '<div class="tt-record-grid tt-record-columns">'+
    '<div class="tt-record-column tt-record-column-main">'+
    '<section class="tt-record-card tt-record-shift"><div class="tt-record-card-head"><h4>Shift</h4><span>'+esc(validTime(row.clockIn)?logRowDate(row.clockIn):'—')+'</span></div>'+
@@ -430,18 +430,18 @@ const logHoursCard=(row,otDays)=>{
   '<div class="tt-record-hours-grid">'+cell('Regular',hoursText(h.regularMs))+
   cell('OT',hoursText(h.overtimeMs),h.overtimeMs>0?'has-ot':'')+cell('Total',hoursText(h.totalMs),'is-total')+'</div></section>';
 };
-const otLine=(item,status)=>'<li><strong>'+esc(durationLabel(item.paidMinutes*60000))+' final</strong>'+
+const otLine=(item,status,ojt=false)=>'<li><strong>'+esc(durationLabel(item.paidMinutes*60000))+(ojt?' paid entitlement':' final')+'</strong>'+
  '<span> · '+esc(durationLabel(item.requestedMinutes*60000))+' requested</span>'+
  (status==='approved'&&item.reviewerName?'<small> · approved by '+esc(item.reviewerName)+(item.decidedAt?' · '+esc(dateTime(item.decidedAt)):'')+'</small>':'')+'</li>';
 /** CP-TT-LOG-03: OT filed for this employee and date (pending / approved). */
-const logOvertimeCard=day=>{
+const logOvertimeCard=(day,ojt=false)=>{
  if(!day||(!day.approved.length&&!day.pending.length))return '';
  const chip=day.approved.length?'<span class="tt-record-chip tt-record-chip-green">Approved OT</span>':
   '<span class="tt-record-chip tt-record-chip-amber">OT pending approval</span>';
  return '<section class="tt-record-card tt-record-ot" data-tt-log-ot><div class="tt-record-card-head"><h4>Overtime for this date</h4>'+chip+'</div>'+
-  (day.approved.length?'<ul class="tt-record-ot-list is-approved">'+day.approved.map(i=>otLine(i,'approved')).join('')+'</ul>':'')+
-  (day.pending.length?'<p class="tt-record-ot-label">Pending approval</p><ul class="tt-record-ot-list is-pending">'+day.pending.map(i=>otLine(i,'pending')).join('')+'</ul>':'')+
-  '<p class="tt-record-ot-policy">'+esc(TT_LOG_OT_POLICY_NOTE)+'</p></section>';
+  (day.approved.length?'<ul class="tt-record-ot-list is-approved">'+day.approved.map(i=>otLine(i,'approved',ojt)).join('')+'</ul>':'')+
+  (day.pending.length?'<p class="tt-record-ot-label">Pending approval</p><ul class="tt-record-ot-list is-pending">'+day.pending.map(i=>otLine(i,'pending',ojt)).join('')+'</ul>':'')+
+  '<p class="tt-record-ot-policy">'+esc(ojt?'Approved paid entitlement is not necessarily actual OT worked. See finalized OT in Hours.':TT_LOG_OT_POLICY_NOTE)+'</p></section>';
 };
 /** CP-TT-LOG-03: who did what to this log, oldest first. Visible to every account. */
 export function timeTrackerLogActivity(row,day=null){
@@ -632,7 +632,7 @@ export function timeTrackerLogOtDays(otRequests=[]){
  for(const r of Array.isArray(otRequests)?otRequests:[]){
   if(!r||!['Submitted','Approved'].includes(r.status)||typeof r.ownerId!=='string'||
      !/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')||!Number.isInteger(r.durationMinutes)||r.durationMinutes<=0)continue;
-  const key=r.ownerId.startsWith('ojt:')?(r.attendanceRecordId?.startsWith('ojt:')?'record:'+r.attendanceRecordId:null):r.ownerId+'|'+r.date;
+  const key=r.ownerId.startsWith('ojt:')?(r.attendanceRecordId?.startsWith('ojt:')?'record:'+r.ownerId+'|'+r.date+'|'+r.attendanceRecordId:null):r.ownerId+'|'+r.date;
   if(!key)continue;
   const day=days.get(key)||{pending:[],approved:[]};
   (r.status==='Approved'?day.approved:day.pending).push({
@@ -644,7 +644,7 @@ export function timeTrackerLogOtDays(otRequests=[]){
  }
  return days;
 }
-const otDayFor=(row,otDays)=>row?otDays?.get(row.isOjt?'record:'+row.id:row.ownerId+'|'+manilaDay(row.clockIn))||null:null;
+const otDayFor=(row,otDays)=>row?otDays?.get(row.isOjt?'record:'+row.ownerId+'|'+manilaDay(row.clockIn)+'|'+row.id:row.ownerId+'|'+manilaDay(row.clockIn))||null:null;
 const arrivalLabel=classification=>classification==='Late'?'Late':
  ['On time','Flexible'].includes(classification)?'On-Time':'—';
 const hoursText=ms=>Number.isFinite(ms)?durationLabel(ms):'—';
