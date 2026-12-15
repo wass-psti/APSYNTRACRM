@@ -9,9 +9,6 @@ UPDATE public.frt_companies
    SET short_name = code
  WHERE nullif(btrim(short_name), '') IS NULL;
 
-ALTER TABLE public.frt_companies
-  ALTER COLUMN short_name SET NOT NULL;
-
 DO $constraint$
 BEGIN
   IF NOT EXISTS (
@@ -22,13 +19,16 @@ BEGIN
   ) THEN
     ALTER TABLE public.frt_companies
       ADD CONSTRAINT frt_companies_short_name_length_check
-      CHECK (char_length(btrim(short_name)) BETWEEN 1 AND 80);
+      CHECK (
+        short_name IS NULL
+        OR char_length(btrim(short_name)) BETWEEN 1 AND 80
+      );
   END IF;
 END
 $constraint$;
 
 COMMENT ON COLUMN public.frt_companies.short_name IS
-  'Editable short company name shown in Fund Tracker company management; defaults to the company code.';
+  'Editable short company name shown in Fund Tracker company management; existing rows are initialized from the company code and new rows may remain unconfigured until edited.';
 
 CREATE OR REPLACE FUNCTION public.frt_update_company_profile_v2(
   p_workspace_id uuid,
