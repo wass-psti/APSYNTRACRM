@@ -9,7 +9,7 @@ import {manilaDay} from './time-tracker-overview.js';
 import {TT_REGULAR_WORK_MINUTES} from './time-tracker-duration-overtime-policy.js';
 import {mapFrame} from './time-tracker-map.js';
 import {renderTimeTrackerAdminEditor,renderTimeTrackerAdminDeleteDialog,renderTimeTrackerManualClockOut,TT_ADMIN_RECORD_LIMIT} from './time-tracker-record-management.js';
-import {ojtClosureLabel,projectOjtAttendanceMetadata} from './apps/TimeTracker/time-tracker-ojt.js';
+import {ojtClosureLabel,projectOjtAttendanceMetadata,timeTrackerOjtArrival} from './apps/TimeTracker/time-tracker-ojt.js';
 import {renderTimeTrackerOjtAdminEditor} from './apps/TimeTracker/time-tracker-ojt-admin-editor.js';
 import {memberAvatarContent} from './member-avatars.js';
 
@@ -37,7 +37,7 @@ export function timeTrackerLogRowsForSnapshot(snapshot){
    clockOutBasis:r.clockOut?ojtClosureLabel(r.closureMethod):'',
    location:TT_LOCATIONS.includes(r.location)?r.location:'Unspecified',
    status:r.clockOut?'Completed':'Active',
-   classification:timeTrackerArrival('ojt:'+r.internId,r.clockIn),
+   ...timeTrackerOjtArrival(r.clockIn,r.shiftPolicy),
    ...(r.shiftPolicy?{shiftPolicy:r.shiftPolicy}:{}),
    workNote:typeof r.workNote==='string'?r.workNote.slice(0,500):'',
    creditedMs:r.clockOut?(r.shiftPolicy?.creditedTotalMs??creditedAttendanceMs(r.clockIn,r.clockOut)):null,
@@ -305,8 +305,8 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
   const note=(row.location==='Offsite (Home)'||row.noteHistory?.length)&&row.workNote?
    '<section class="tt-record-card tt-record-note-card"><h4>Offsite work note</h4><p class="tt-record-note-text">'+esc(row.workNote)+'</p>'+
    (row.isOjt&&row.location==='Offsite (Home)'&&row.noteCorrectionAvailable&&adminCanCreate&&!row.isReadOnly?'<button type="button" data-action="tt-ojt-note-correct" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'>Correct offsite note</button>':'')+'</section>':'';
-  const hoursCard=row.isOjt?'':logHoursCard(row,otDays);
-  const otCard=row.isOjt?'':logOvertimeCard(otDayFor(row,otDays));
+  const hoursCard=row.isOjt&&!row.shiftPolicy?'':logHoursCard(row,otDays);
+  const otCard=logOvertimeCard(otDayFor(row,otDays),row.isOjt);
   return '<div class="tt-record-grid tt-record-columns">'+
    '<div class="tt-record-column tt-record-column-main">'+
    '<section class="tt-record-card tt-record-shift"><div class="tt-record-card-head"><h4>Shift</h4><span>'+esc(validTime(row.clockIn)?logRowDate(row.clockIn):'—')+'</span></div>'+
@@ -430,18 +430,18 @@ const logHoursCard=(row,otDays)=>{
   '<div class="tt-record-hours-grid">'+cell('Regular',hoursText(h.regularMs))+
   cell('OT',hoursText(h.overtimeMs),h.overtimeMs>0?'has-ot':'')+cell('Total',hoursText(h.totalMs),'is-total')+'</div></section>';
 };
-const otLine=(item,status)=>'<li><strong>'+esc(durationLabel(item.paidMinutes*60000))+' final</strong>'+
+const otLine=(item,status,ojt=false)=>'<li><strong>'+esc(durationLabel(item.paidMinutes*60000))+(ojt?' paid entitlement':' final')+'</strong>'+
  '<span> · '+esc(durationLabel(item.requestedMinutes*60000))+' requested</span>'+
  (status==='approved'&&item.reviewerName?'<small> · approved by '+esc(item.reviewerName)+(item.decidedAt?' · '+esc(dateTime(item.decidedAt)):'')+'</small>':'')+'</li>';
 /** CP-TT-LOG-03: OT filed for this employee and date (pending / approved). */
-const logOvertimeCard=day=>{
+const logOvertimeCard=(day,ojt=false)=>{
  if(!day||(!day.approved.length&&!day.pending.length))return '';
  const chip=day.approved.length?'<span class="tt-record-chip tt-record-chip-green">Approved OT</span>':
   '<span class="tt-record-chip tt-record-chip-amber">OT pending approval</span>';
  return '<section class="tt-record-card tt-record-ot" data-tt-log-ot><div class="tt-record-card-head"><h4>Overtime for this date</h4>'+chip+'</div>'+
-  (day.approved.length?'<ul class="tt-record-ot-list is-approved">'+day.approved.map(i=>otLine(i,'approved')).join('')+'</ul>':'')+
-  (day.pending.length?'<p class="tt-record-ot-label">Pending approval</p><ul class="tt-record-ot-list is-pending">'+day.pending.map(i=>otLine(i,'pending')).join('')+'</ul>':'')+
-  '<p class="tt-record-ot-policy">'+esc(TT_LOG_OT_POLICY_NOTE)+'</p></section>';
+  (day.approved.length?'<ul class="tt-record-ot-list is-approved">'+day.approved.map(i=>otLine(i,'approved',ojt)).join('')+'</ul>':'')+
+  (day.pending.length?'<p class="tt-record-ot-label">Pending approval</p><ul class="tt-record-ot-list is-pending">'+day.pending.map(i=>otLine(i,'pending',ojt)).join('')+'</ul>':'')+
+  '<p class="tt-record-ot-policy">'+esc(ojt?'Approved paid entitlement is not necessarily actual OT worked. See finalized OT in Hours.':TT_LOG_OT_POLICY_NOTE)+'</p></section>';
 };
 /** CP-TT-LOG-03: who did what to this log, oldest first. Visible to every account. */
 export function timeTrackerLogActivity(row,day=null){
@@ -632,7 +632,8 @@ export function timeTrackerLogOtDays(otRequests=[]){
  for(const r of Array.isArray(otRequests)?otRequests:[]){
   if(!r||!['Submitted','Approved'].includes(r.status)||typeof r.ownerId!=='string'||
      !/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')||!Number.isInteger(r.durationMinutes)||r.durationMinutes<=0)continue;
-  const key=r.ownerId+'|'+r.date;
+  const key=r.ownerId.startsWith('ojt:')?(r.attendanceRecordId?.startsWith('ojt:')?'record:'+r.ownerId+'|'+r.date+'|'+r.attendanceRecordId:null):r.ownerId+'|'+r.date;
+  if(!key)continue;
   const day=days.get(key)||{pending:[],approved:[]};
   (r.status==='Approved'?day.approved:day.pending).push({
    requestedMinutes:r.durationMinutes,
@@ -643,7 +644,7 @@ export function timeTrackerLogOtDays(otRequests=[]){
  }
  return days;
 }
-const otDayFor=(row,otDays)=>row&&!row.isOjt?otDays?.get(row.ownerId+'|'+manilaDay(row.clockIn))||null:null;
+const otDayFor=(row,otDays)=>row?otDays?.get(row.isOjt?'record:'+row.ownerId+'|'+manilaDay(row.clockIn)+'|'+row.id:row.ownerId+'|'+manilaDay(row.clockIn))||null:null;
 const arrivalLabel=classification=>classification==='Late'?'Late':
  ['On time','Flexible'].includes(classification)?'On-Time':'—';
 const hoursText=ms=>Number.isFinite(ms)?durationLabel(ms):'—';
@@ -695,6 +696,10 @@ export function timeTrackerLogApprovedOtRecords(records=[],otRequests=[],otContr
   if(request.attendanceClockInAt!=null&&
      (!validTime(request.attendanceClockInAt)||Date.parse(request.attendanceClockInAt)!==Date.parse(row.clockIn)))continue;
   if(row.status!=='Completed'||row.classification==='Administrative closure'||!validTime(row.clockOut))continue;
+  if(row.isOjt&&row.shiftPolicy?.policyVersion){
+   if(row.shiftPolicy.creditedOtMs>0)matched.add(row);
+   continue;
+  }
   const regularMs=TT_REGULAR_WORK_MINUTES*60000;
   if(creditedAttendanceMs(row.clockIn,row.clockOut)<=regularMs||
      (Number.isSafeInteger(row.workDurationMs)&&row.workDurationMs<=regularMs))continue;
@@ -710,7 +715,7 @@ const sessionRow=(r,query='',now=new Date(),gpsOptions={})=>{
  const done=r.status==='Completed';
  const state=r.classification==='Administrative closure'?
   'Administrative closure':done?'Completed':r.status==='Active'?'Active':'Unknown';
- const approvedOt=gpsOptions.approvedOtRecords?.has(r)===true||r.overtimeMinutes>0;
+ const approvedOt=r.isOjt&&r.shiftPolicy?.policyVersion?r.shiftPolicy.creditedOtMs>0:gpsOptions.approvedOtRecords?.has(r)===true||r.overtimeMinutes>0;
  const clockOutText=validTime(r.clockOut)?formatTimeTrackerClock(r.clockOut,{seconds:true})+(approvedOt?' - OT':''):'—';
  const hours=timeTrackerLogHours(r,gpsOptions.otDays);
  const otState=otStateFor(r,gpsOptions.otDays);

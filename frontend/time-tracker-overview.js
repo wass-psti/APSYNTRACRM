@@ -5,6 +5,7 @@ import {formatTimeTrackerClock,formatTimeTrackerDateTime} from './time-tracker-t
  */
 import {TT_LOCATIONS,creditedAttendanceMs,creditedAttendanceRecordMs} from './time-tracker-policy.js';
 import {memberAvatarContent} from './member-avatars.js';
+import {projectOjtShiftPolicy,timeTrackerOjtArrival} from './apps/TimeTracker/time-tracker-ojt.js';
 import {timeTrackerArrival,timeTrackerLateMinutes} from './apps/TimeTracker/time-tracker-late-policy.js';
 export const timeTrackerClockParts=value=>{
  const t=new Date(value);
@@ -109,6 +110,9 @@ export function projectTimeTrackerOverview({
    },now)
   }));
  }
+ return summarizeOverviewRows(rows,today,broad,now);
+}
+function summarizeOverviewRows(rows,today,broad,now){
  rows.sort((a,b)=>Date.parse(b.clockIn)-Date.parse(a.clockIn));
  // Count each employee only once for the headcount/whereabouts distribution.
  const latestByOwner=new Map();
@@ -146,6 +150,33 @@ export function projectTimeTrackerOverview({
    .map(([hour,count])=>({hour,count})),
   rows,people
  });
+}
+/** Extend the existing signed overview only with already-authorized intern rows.
+ * Personal Clock/Hours scope is unchanged. IDs remain distinct from cloud users.
+ * For a selected intern the caller supplies only that intern's rows and local
+ * presentation owner ID, preserving the personal My Hours/roster contract. */
+export function mergeTimeTrackerOjtOverview(base,internRows=[],now=new Date(),selectedInternId=null){
+ if(!base||!Array.isArray(internRows)||!internRows.length)return base;
+ const broad=base.scope==='AUTHORIZED_WORKSPACE_TEAM';
+ if(!broad&&!selectedInternId)return base;
+ const today=manilaDay(now),rows=new Map((base.rows||[]).map(row=>[row.id,row]));
+ let changed=false;
+ for(const r of internRows){
+  if(!r||typeof r.id!=='string'||typeof r.internId!=='string'||typeof r.name!=='string'||
+   !isTime(r.clockIn)||manilaDay(r.clockIn)!==today||
+   (r.clockOut!==null&&(!isTime(r.clockOut)||Date.parse(r.clockOut)<Date.parse(r.clockIn)))||
+   (selectedInternId&&r.internId!==selectedInternId))continue;
+  const id=r.id.startsWith('ojt:')?r.id:'ojt:'+r.id;
+  const p=projectOjtShiftPolicy(r.shiftPolicy);
+  const end=p?new Date(Math.min(Date.parse(now),Date.parse(p.scheduledCutoff))).toISOString():now;
+  const creditedMs=r.clockOut?(p?.creditedTotalMs??creditedAttendanceMs(r.clockIn,r.clockOut)):
+   p?creditedAttendanceMs(p.shiftCreditStart,end):creditedAttendanceMs(r.clockIn,now);
+  rows.set(id,Object.freeze({id,ownerId:(selectedInternId?'cloud:':'ojt:')+r.internId,name:safeText(r.name,100),department:'OJT',
+   location:allLocations.includes(r.location)?r.location:'Unspecified',clockIn:r.clockIn,clockOut:r.clockOut,
+   status:r.clockOut?'Completed':'Active',...timeTrackerOjtArrival(r.clockIn,p),creditedMs,isOjt:true}));
+  changed=true;
+ }
+ return changed?summarizeOverviewRows([...rows.values()],today,broad,now):base;
 }
 export function filterTimeTrackerOverviewRows(rows=[],{
  search='',location='all',department='all',status='all',sort='newest'

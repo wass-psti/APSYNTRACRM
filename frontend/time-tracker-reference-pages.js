@@ -3,7 +3,7 @@ import {manilaDay,filterTimeTrackerOverviewRows} from './time-tracker-overview.j
 import {filterTimeTrackerReportRows,summarizeTimeTrackerReports} from './time-tracker-reports.js';
 import {timeTrackerCalendarData} from './time-tracker-calendar.js';
 import {timeTrackerMyHoursData,TT_MY_HOURS_WEEK_TARGET} from './time-tracker-my-hours.js';
-import {formatTimeTrackerDurationMs as hours} from './time-tracker-duration-format.js';
+import {formatTimeTrackerDurationMs as hours,formatTimeTrackerHoursMinutes} from './time-tracker-duration-format.js';
 import {formatTimeTrackerClock as clock,formatTimeTrackerDateTime} from './time-tracker-time-format.js';
 import {classifyTimeTrackerMonitor,formatMonitorDuration,summarizeTimeTrackerMonitorHistory} from './time-tracker-monitor.js';
 import {memberAvatarContent} from './member-avatars.js';
@@ -58,8 +58,8 @@ const statusOf=r=>r.status==='Active'?(r.lateMinutes?'Late':'Working'):r.status=
 const peopleRows=people=>people.map(r=>[avatar(r.name,r),chip(statusOf(r),r.status==='Active'?(r.lateMinutes?'warn':'good'):'neutral'),esc(r.clockIn?clock(r.clockIn):'—'),'<strong>'+esc(Number.isFinite(r.creditedMs)?hours(r.creditedMs):'—')+'</strong>']);
 const pending=s=>(s.otRequests||[]).filter(r=>r.status==='Submitted');
 const otRows=(s,start,end,owner)=>s.access?.otContractActive===true?(s.otRequests||[]).filter(r=>r.status==='Approved'&&(!owner||r.ownerId===owner)&&(!start||r.date>=start)&&(!end||r.date<=end)):null;
-const otMinutes=rs=>rs&&rs.every(r=>Number.isFinite(r.durationMinutes)&&r.durationMinutes>=0)?rs.reduce((n,r)=>n+r.durationMinutes,0):null;
-const otText=rs=>{const n=otMinutes(rs);return n===null?'—':hours(n*60000);};
+const otMinutes=rs=>rs&&rs.every(r=>Number.isSafeInteger(r.durationMinutes)&&r.durationMinutes>=0)?rs.reduce((n,r)=>n+r.durationMinutes,0):null;
+const otText=rs=>{const n=otMinutes(rs);return n===null?'—':formatTimeTrackerHoursMinutes(n);};
 /** Structured, read-only model shared by the React Reference Overview. */
 export function timeTrackerReferenceOverviewModel(snapshot,now,filters={}){
  const overview=snapshot?.overview;
@@ -144,7 +144,7 @@ export function renderReferenceReports(snapshot,now,period,filters={},busy=false
  const weekly=[...weeks].sort((a,b)=>a[0].localeCompare(b[0])).slice(-12).map(([d,v])=>({label:short(d)+'–'+short(dayAt(d,6)),value:v/H,display:hours(v)}));
  const breakdown=[{label:'On time',value:onTime},{label:'Late',value:late},{label:'Unclassified',value:unclassified}];
  const body=header('Reports','Review attendance and hours worked.',btn('↓ Export report','tt-export',rs.length&&!busy?'':'disabled',true))+
- fields+metrics([['Total hours',hours(credited),'Completed credited hours'],['Approved overtime',otText(ot),'Approved requests'],['Late arrivals',late,'Recorded arrivals'],['On-time rate',summary.onTimeRate===null?'—':summary.onTimeRate+'%','Classified arrivals only']])+
+ fields+metrics([['Total hours',hours(credited),'Completed credited hours'],['Approved overtime',otText(ot),'Requested duration · not actual worked OT'],['Late arrivals',late,'Recorded arrivals'],['On-time rate',summary.onTimeRate===null?'—':summary.onTimeRate+'%','Classified arrivals only']])+
  '<div class="ttr-grid ttr-grid-wide">'+panel('Hours per week',weekly.length?bars(weekly):'<p class="ttr-note">No attendance in this range.</p>','<span>Credited hours</span>')+
  panel('Status breakdown',rs.length?donut(breakdown,rs.length,'records'):'<p class="ttr-note">No matching attendance records.</p>','<span>'+rs.length+' records</span>')+'</div>'+
  '<section class="ttr-panel ttr-report-records" aria-label="Attendance records">'+table(['Employee','Date ↓','Clock in','Clock out','Hours','Status'],rs.map(r=>{
@@ -171,11 +171,11 @@ export function renderReferenceCalendar(snapshot,now,month,selectedDay){
 export function renderReferenceHours(snapshot,now,weekOffset,month,selectedDay){
  const model=timeTrackerMyHoursData({records:snapshot.records||[],userId:snapshot.access.userId,weekOffset,month,at:now});
  const byDay=model.week.days.map(d=>{const rows=model.weekRows.filter(r=>manilaDay(r.clockIn)===d),v=sum(rows);return {d,rows,v,label:dayLabel(d).split(',')[0],value:v/H,display:v?hours(v):'—'};});
- const owner='cloud:'+snapshot.access.userId,ot=otRows(snapshot,model.week.start,model.week.end,owner);
+ const owner=(Array.isArray(snapshot.access.internSessions)?'ojt:':'cloud:')+snapshot.access.userId,ot=otRows(snapshot,model.week.start,model.week.end,owner);
  const recent=Array.from({length:4},(_,i)=>{const m=timeTrackerMyHoursData({records:snapshot.records||[],userId:snapshot.access.userId,weekOffset:Math.max(-104,weekOffset-3+i),at:now});return {label:m.week.label,value:m.weekCreditedMs/H,display:m.weekCreditedMs?hours(m.weekCreditedMs):'—'};});
  const onTime=model.weekRows.filter(r=>r.classification==='On time').length;
  const body=header('My Hours','Your time and attendance this week.',refresh()+btn('+ File Overtime','tt-tab','data-target="ot"',true))+
- metrics([['Hours this week',hours(model.weekCreditedMs),'of '+TT_MY_HOURS_WEEK_TARGET+'h expected'],['Overtime this week',otText(ot),ot?ot.length+' approved requests':'OT unavailable'],['Days present',byDay.filter(x=>x.rows.length).length,'Recorded attendance days'],['On-time arrivals',onTime,'of '+(onTime+model.late)+' classified arrivals']])+
+ metrics([['Hours this week',hours(model.weekCreditedMs),'of '+TT_MY_HOURS_WEEK_TARGET+'h expected'],['Overtime this week',otText(ot),ot?ot.length+' approved requests · requested duration':'OT unavailable'],['Days present',byDay.filter(x=>x.rows.length).length,'Recorded attendance days'],['On-time arrivals',onTime,'of '+(onTime+model.late)+' classified arrivals']])+
  '<div class="ttr-grid">'+panel('Daily hours',bars(byDay),'<span>Target: 9h</span>')+panel('Last 4 weeks',bars(recent),'<span>Target: '+TT_MY_HOURS_WEEK_TARGET+'h</span>')+'</div>'+
  '<section class="ttr-panel"><header><div class="ttr-calendar-nav">'+btn('‹','tt-hours-week-prev','aria-label="Previous week"')+'<h3>'+esc(model.week.label)+'</h3>'+btn('›','tt-hours-week-next','aria-label="Next week"')+btn('This Week','tt-hours-week-current')+'</div></header>'+table(['Day','Clock in','Clock out','Lunch','Hours','Status'],byDay.map(x=>{const r=x.rows[0];const active=x.rows.some(y=>y.status==='Active');return ['<strong>'+esc(dayLabel(x.d))+'</strong>',esc(r?clock(r.clockIn):'—'),esc(active?'Working now':r?.clockOut?clock(r.clockOut):'—'),'—',esc(x.v?hours(x.v):'—'),chip(active?'Working':r?'Present':x.d>model.today?'Upcoming':'No record',active||r?'good':'neutral')];}))+'<p class="ttr-note">Credited hours use the existing unpaid-break and attendance policy. Active sessions are not finalized.</p></section>';
  const offset=new Date(dayMs(model.month+'-01')).getUTCDay();

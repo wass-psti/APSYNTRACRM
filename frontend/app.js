@@ -14087,7 +14087,7 @@ async function action(name,button){
   const snapshot=timeTrackerDisplaySnapshot();
   const rows=filterTimeTrackerLogRows(timeTrackerLogRowsForSnapshot(snapshot),state.ttLogFilters);
   if(!rows.length)return;
-  const blob=new Blob([timeTrackerLogCsv(rows,timeTrackerLogOtDays(snapshot?.overtime||[]))],{type:'text/csv;charset=utf-8'});
+  const blob=new Blob([timeTrackerLogCsv(rows,timeTrackerLogOtDays(snapshot?.otRequests||[]))],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob);
   try{const link=document.createElement('a');link.href=url;
    link.download='timetracker-authorized-filtered-log.csv';link.click();}
@@ -14103,7 +14103,7 @@ async function action(name,button){
    {period:state.ttReportPeriod,filters:state.ttReportFilters}
   );
   if(!records.length)return;
-  const blob=new Blob([timeTrackerLogCsv(records,timeTrackerLogOtDays(reportSnapshot?.overtime||[]))],{type:'text/csv;charset=utf-8'});
+  const blob=new Blob([timeTrackerLogCsv(records,timeTrackerLogOtDays(reportSnapshot?.otRequests||[]))],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob);
   try{const link=document.createElement('a');link.href=url;
    link.download='timetracker-authorized-reports.csv';link.click();}
