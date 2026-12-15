@@ -306,7 +306,7 @@ import {renderRoleConfiguration,ROLE_MODULE_OPTIONS} from './role-configuration-
 import {mountRoleConfigurationMotion,stopRoleConfigurationMotion} from './role-configuration-visuals.js';
 import {mountUserRoleMotion,stopUserRoleMotion} from './user-role-visuals.js';
 import {settingsIcon,mountSettingsMotion,stopSettingsMotion} from './settings-visuals.js';
-import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,renderUserRoleManagement,selectDefaultUserRoleTarget,defaultModuleRoleForAssignment,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES,moduleRoleDisplayLabel,nativeBatchRole} from './user-role-management.js?v=cp-native-access-split-02d';
+import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,renderUserRoleManagement,selectDefaultUserRoleTarget,defaultModuleRoleForAssignment,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES,moduleRoleDisplayLabel,nativeBatchRole,moduleRoleChoices,moduleRoleSelectedChoice,moduleRoleForSelection} from './user-role-management.js?v=cp-native-access-split-02d-cp-frt-role-01a1';
 import {nativeAccessModuleOptions,nativeAccessRoleOptions,nativeAccessSelectableModuleIds,hasSeparatedNativeAccess,nativeAccessRole,nativeAccessEnabled,nativeRoleModuleForApplication,isIneffectiveCharterLegacy,fueltransClientAccessAllowed} from './native-access-policy.js?v=cp-native-access-split-02d';
 import {parseSignedCrmRole,signedCrmRoleLabel,signedCrmIdentityLabel,currentSignedCrmRole} from './crm-role-context.js';
 import {workspaceRelationFromCatalog,workspaceRelationLabel,workspaceDisplayName} from './workspace-relation-context.js?v=cp-inv-crm-01b4';
@@ -14541,8 +14541,8 @@ async function action(name,button){
    const choices=scope==='module'?ROLE_MODULE_OPTIONS:data.boards.map(b=>[b.id,b.name]);
    const resourceId=choices.some(([id])=>id===state.userRoleBatchResource)?
      state.userRoleBatchResource:choices[0]?.[0];
-   const roles=scope==='module'?(resourceId==='fueltrans'?(data.fueltransWorkspaceAvailable===true?FUELTRANS_WORKSPACE_ROLES:[]):MODULE_ROLE_OPTIONS[resourceId]||[]):['viewer','editor'];
-   const role=roles.includes(state.userRoleBatchRole)?state.userRoleBatchRole:roles[0];
+   const roles=scope==='module'?(resourceId==='fueltrans'?(data.fueltransWorkspaceAvailable===true?FUELTRANS_WORKSPACE_ROLES:[]):moduleRoleChoices(resourceId,MODULE_ROLE_OPTIONS[resourceId]||[])):['viewer','editor'];
+   const role=moduleRoleSelectedChoice(resourceId,state.userRoleBatchRole,roles);
    const selected=[];
    for(const user of data.users){
     if(user.protected||user.id===state.context?.user_id)continue;
@@ -14699,8 +14699,8 @@ async function action(name,button){
      snapshot.boards.map(board=>[board.id,board.name]);
    const resourceId=choices.some(([id])=>id===state.userRoleBatchResource)?
      state.userRoleBatchResource:choices[0]?.[0];
-   const roles=scope==='module'?(resourceId==='fueltrans'?(snapshot.fueltransWorkspaceAvailable===true?FUELTRANS_WORKSPACE_ROLES:[]):MODULE_ROLE_OPTIONS[resourceId]||[]):['viewer','editor'];
-   const role=roles.includes(state.userRoleBatchRole)?state.userRoleBatchRole:roles[0];
+   const roles=scope==='module'?(resourceId==='fueltrans'?(snapshot.fueltransWorkspaceAvailable===true?FUELTRANS_WORKSPACE_ROLES:[]):moduleRoleChoices(resourceId,MODULE_ROLE_OPTIONS[resourceId]||[])):['viewer','editor'];
+   const role=moduleRoleSelectedChoice(resourceId,state.userRoleBatchRole,roles);
    const enabled=state.userRoleBatchAction!=='revoke';
    const selectedIds=[...state.userRoleBatchSelected];
    const plan=planUserRoleBatch(snapshot,{userIds:selectedIds,
@@ -15006,10 +15006,12 @@ async function action(name,button){
    const label=scope==='module'?nativeAccessModuleOptions(ROLE_MODULE_OPTIONS,state.userRoleData).find(m=>m[0]===resourceId)?.[1]:
       state.userRoleData.boards.find(b=>b.id===resourceId)?.name;
    if(!label)throw new ApiError('Unknown board or application.');
+   const roleChoices=scope==='module'?moduleRoleChoices(resourceId,options):options;
+   const selectedChoice=resourceId==='fund-released-tracker'?moduleRoleSelectedChoice(resourceId,record?.role,roleChoices):current;
    const fields='<div class="note">Target: '+e(user.name||user.email)+' / '+e(label)+
        '. The change is enforced immediately by the existing central backend and recorded in immutable audit history.</div>'+
       (accessOnly?(isAuxiliaryAccessApplication(resourceId)?'<p>Only application entry is changed. Existing operational roles and domain memberships are retained.</p>':resourceId==='project-leads'?'<p>The existing mapped role is retained. Manage roles inside Project Leads.</p>':'<p>Existing supported application roles are retained. First-time grants use '+e(moduleRoleDisplayLabel(resourceId,current))+'. Manage roles inside the application.</p>')+(isIneffectiveCharterLegacy(resourceId,record)?'<p>The old Employee entry is not an effective Charter role. This grant creates a workspace user membership without changing the legacy record.</p>':''):
-       enabled?select('Role','role',options.map(r=>[r,moduleRoleDisplayLabel(resourceId,r)]),current):'');
+       enabled?select('Role','role',roleChoices.map(r=>[r,moduleRoleDisplayLabel(resourceId,r)]),selectedChoice):'');
    const reviewedWorkspace=state.context?.workspace_id,reviewedActor=state.context?.user_id;
    openModal(accessOnly?(enabled?'Grant application access':'Revoke application access'):(enabled?'Assign / modify':'Revoke')+' role',fields,async fd=>{
       if(accessOnly&&(state.view!=='role-configuration'||state.roleTab!=='application-access'||state.context?.workspace_id!==reviewedWorkspace||state.context?.user_id!==reviewedActor||state.userRoleSelected!==userId))throw new ApiError('Application access context changed. Reopen the confirmation.',409);
@@ -15022,7 +15024,7 @@ async function action(name,button){
          throw new ApiError('Application membership changed since review. Reopen the confirmation.',409);
         state.userRoleData=fresh;
        }
-       await applyUserRoleChange({userId,scope,resourceId,role:accessOnly?current:enabled?String(fd.get('role')):current,
+       await applyUserRoleChange({userId,scope,resourceId,role:accessOnly?current:enabled?moduleRoleForSelection(resourceId,String(fd.get('role')),record?.role):current,
         enabled,expectedUpdatedAt:record?.updatedAt||null,expectedRevision:record?.revision,expectedProjectUserId:record?.projectUserId,operation:accessOnly?'access':'legacy'});}
       finally{state.userRoleBusy=false;render();}
    },{submitLabel:accessOnly?(enabled?'Grant access':'Confirm revoke access'):enabled?'Apply role change':'Confirm revoke access',destructive:!enabled});
@@ -15095,7 +15097,7 @@ async function action(name,button){
    };
    const readSnapshot=()=>userRoleManager.snapshot(workspaceId,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true,includeAuxiliaryAccess:true});
    await assertScope();
-   const editor=await import('./native-application-role-editor.js?v=cp-native-access-split-02d');
+   const editor=await import('./native-application-role-editor.js?v=cp-native-access-split-02d-cp-frt-role-01a1');
    const snapshot=await readSnapshot();
    await assertScope();
    const label=ROLE_MODULE_OPTIONS.find(([id])=>id===moduleId)?.[1];
