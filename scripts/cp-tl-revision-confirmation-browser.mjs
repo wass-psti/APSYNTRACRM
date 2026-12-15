@@ -46,7 +46,13 @@ const view = (existing) => ({
     ? {
         selected: {
           documentId: id,
-          record: { ...fixture, workflow_state: existing },
+          record: {
+            ...fixture,
+            ...(existing === "approved"
+              ? { created_at: "2026-12-15T03:00:00Z" }
+              : {}),
+            workflow_state: existing,
+          },
         },
       }
     : {}),
@@ -69,6 +75,7 @@ assert.ok(start >= 0 && end > start);
 const handler = app.slice(start, end);
 const harness = (existing) => `
 import {confirmTradeLinkRevision} from './frontend/tradelink-revision-confirmation.js';
+import {tradeLinkDisplayRevision} from './frontend/tradelink/revision-display.js';
 import {createTradeLinkReactSync} from './frontend/tradelink-react-host.js';
 import {initialTradeLinkDraftView,reconcileTradeLinkSavedListing} from './frontend/tradelink-draft-workspace.js';
 const state={context:{workspace_id:${JSON.stringify(workspace)}},tradeLinkDraft:${JSON.stringify(view(existing))}};
@@ -240,7 +247,9 @@ try {
       await dialog.waitFor();
       assert.match(
         await dialog.innerText(),
-        /increase the revision number from 4 to 5/,
+        existing === "approved"
+          ? /increase the revision number from 3 to 4/
+          : /increase the revision number from 4 to 5/,
       );
       assert.equal(
         await dialog

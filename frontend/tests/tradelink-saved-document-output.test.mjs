@@ -439,3 +439,12 @@ test('creator exemption keeps Quotation and PO reviewer assignments Not Applicab
   assert.doesNotMatch(html,/Historical reviewer|Historical approver/);
  }
 });
+
+test('first official output for a new-series record shows Rev. 0 in all six modules',()=>{
+ for(const type of Object.keys(docs)){
+  const initialized={...record(type),created_at:'2026-12-15T03:00:00Z',revision:1};
+  const html=renderTradeLinkSavedDocumentOutput(initialized,workspace,id);
+  assert.match(html,type==='quotation'?/Rev:<\/b> 0/:/>Rev\.<\/dt><dd>0<\/dd>/,type);
+  assert.match(html,/Revision 0/,type);
+ }
+});

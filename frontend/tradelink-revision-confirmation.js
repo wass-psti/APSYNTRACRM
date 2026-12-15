@@ -1,7 +1,8 @@
+import {tradeLinkDisplayRevision} from './tradelink/revision-display.js';
 const activeDialogs = new WeakSet();
 
 /** Confirm a new revision without submitting or changing the open editor. */
-export function confirmTradeLinkRevision(form, revision) {
+export function confirmTradeLinkRevision(form, revision, documentCreatedAt) {
   const doc = form?.ownerDocument;
   const win = doc?.defaultView;
   if (
@@ -15,7 +16,7 @@ export function confirmTradeLinkRevision(form, revision) {
     return Promise.resolve(false);
   }
 
-  const description = `Saving will increase the revision number from ${revision} to ${revision + 1}. Cancel keeps the current revision and leaves your edits open.`;
+  const description = `Saving will increase the revision number from ${tradeLinkDisplayRevision(revision, documentCreatedAt)} to ${tradeLinkDisplayRevision(revision + 1, documentCreatedAt)}. Cancel keeps the current revision and leaves your edits open.`;
   const dialog = doc.createElement("dialog");
   if (typeof dialog.showModal !== "function") {
     return Promise.resolve(win.confirm(description));
