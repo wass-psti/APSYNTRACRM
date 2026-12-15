@@ -1554,7 +1554,7 @@ html[data-aps-monday-theme="dark"] .tl-react-document-editor
   color: var(--tl-ui-muted);
 }
 
-:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-action-button {
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-action-button:not(.tl-reference-new-draft) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
