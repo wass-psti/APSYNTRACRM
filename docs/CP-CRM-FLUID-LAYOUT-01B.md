@@ -22,7 +22,7 @@ acceptance. “On main” also does not establish the active deployment.
 
 | Surface | Fixture or implementation evidence | Still to verify |
 | --- | --- | --- |
-| Shared CRM | Shared multi-field forms (#1557); Boards catalog search/reset and centered controls, nested board navigation, Teams, and role/workspace fixtures | Signed Settings, search and notifications layouts; remaining admin dialog and sidebar widths |
+| Shared CRM | Shared multi-field forms (#1557); Boards catalog search/reset and centered controls, nested board navigation, Teams, and role/workspace fixtures | Settings signed route and Global Search drawer checked at desktop, tablet and phone widths; notification drawer scrollbar clipping fixed and signed geometry prototype tested; final hosted app-owned dialogs, sidebar widths and keyboard checks remain |
 | FM1 Ticketing | Native fixture covered queue filters and paging, incident form, detail and responsive/axe checks | Representative signed layouts |
 | TimeTracker | Edit Attendance individual/bulk, File Overtime, and Leave Manager File/Approve/Reject/Adjust dialog fixtures | Signed role-specific log, leave and overtime layouts |
 | Fund Tracker | New Fund Request wizard (#1555, hosted asset verified); Submit Liquidation add/remove receipt fixture; voucher toolbar layout passed focused browser checks (#1567); full PDF gate handled by CI | Signed edit/release/liquidation/voucher geometry; no submission of real records |
