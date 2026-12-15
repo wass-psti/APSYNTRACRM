@@ -46,11 +46,11 @@ export function captureNavigation(root){
  });
  const active=doc.activeElement;
  const focus=root.contains(active)&&active.id?{node:active,id:active.id,start:active.selectionStart,end:active.selectionEnd}:null;
- return {entries,focus,x:win.scrollX,y:win.scrollY,anchor:win.scrollY>0?anchor(root,0,win.innerHeight):null};
+ return {entries,focus,route:win.location?.href,x:win.scrollX,y:win.scrollY,anchor:win.scrollY>0?anchor(root,0,win.innerHeight):null};
 }
 export function restoreNavigation(root,snapshot){
  const doc=root?.ownerDocument,win=doc?.defaultView;
- if(!win||!snapshot||!root.isConnected)return;
+ if(!win||!snapshot||!root.isConnected||snapshot.route!==win.location?.href)return;
  const available=regionList(root);
  for(const saved of snapshot.entries){
   let node=saved.node.isConnected&&root.contains(saved.node)?saved.node:null;
@@ -81,5 +81,13 @@ export function restoreNavigation(root,snapshot){
 }
 export function preserveNavigation(root,commit){
  const snapshot=captureNavigation(root);
- try{return commit();}finally{restoreNavigation(root,snapshot);}
+ const doc=root?.ownerDocument;
+ let interacted=false;
+ const markInteraction=event=>{if(event.isTrusted)interacted=true;};
+ const events=['wheel','touchstart','pointerdown','keydown','focusin'];
+ for(const type of events)doc?.addEventListener(type,markInteraction,true);
+ try{return commit();}finally{
+  for(const type of events)doc?.removeEventListener(type,markInteraction,true);
+  if(!interacted)restoreNavigation(root,snapshot);
+ }
 }
