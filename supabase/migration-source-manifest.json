@@ -3465,6 +3465,13 @@
       "file": "20261215110000_cp_tt_unified_ojt_hr_parity.sql",
       "bytes": 9840,
       "sha256": "0e8fa55af6ae9acc52561d32570a36619faffcd54290a07f6753e03fd993b545"
+    },
+    {
+      "version": "20261215120000",
+      "name": "cp_tt_ot_department_approval_authority",
+      "file": "20261215120000_cp_tt_ot_department_approval_authority.sql",
+      "bytes": 31092,
+      "sha256": "09fcb24c87da576ff138152ddd910dad8d7bc5e2640a2ac1aacbb8317b8f6638"
     }
   ],
   "applied_only": [
