@@ -3423,6 +3423,27 @@
       "file": "20261214042825_cp_ms_register_requestor_create.sql",
       "bytes": 9716,
       "sha256": "7bed57cbb0d1d666c555d753a5c12e9eea6114cffe815f7d629e025d967b1443"
+    },
+    {
+      "version": "20261215083000",
+      "name": "cp_tt_unified_ojt_policy_01_foundation",
+      "file": "20261215083000_cp_tt_unified_ojt_policy_01_foundation.sql",
+      "bytes": 7417,
+      "sha256": "5ce4e23de22e81d5c6b2e951e259dcfb9efacf4cc2267647334e64c5be4a45ca"
+    },
+    {
+      "version": "20261215084000",
+      "name": "cp_tt_unified_ojt_scheduler_lifecycle",
+      "file": "20261215084000_cp_tt_unified_ojt_scheduler_lifecycle.sql",
+      "bytes": 10955,
+      "sha256": "e3d7af703fba9c9400a2ba319d5850e5bd8007773b2de354814515d1ddb338c9"
+    },
+    {
+      "version": "20261215085000",
+      "name": "cp_tt_unified_ojt_signed_active_policy",
+      "file": "20261215085000_cp_tt_unified_ojt_signed_active_policy.sql",
+      "bytes": 1788,
+      "sha256": "bb5ca4170b77998b07a38998bb3185cdfaf2d01b349c56bae7bc9e2df09a0c8e"
     }
   ],
   "applied_only": [
