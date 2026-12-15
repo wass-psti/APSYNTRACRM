@@ -155,6 +155,15 @@ try {
   );
   console.log("Fund Tracker Manage Companies: three company profiles, fields, responsive layout and active state verified.");
 
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setContent(
+    '<!doctype html><html><head><meta charset="utf-8"></head><body>' +
+      '<div id="app"><div class="aps-board-shell">' + html + "</div></div>" +
+      "</body></html>",
+    { waitUntil: "domcontentloaded" },
+  );
+  await page.addStyleTag({ content: styles });
+
   const register = page.locator(".frt-ref-table");
   assert.equal(await register.locator("tbody tr").count(), 3);
   assert.equal((await register.locator("thead th").nth(1).innerText()).toUpperCase(), "COMPANY");
