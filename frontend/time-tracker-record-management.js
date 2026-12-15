@@ -43,8 +43,10 @@ export function timeTrackerAdminDateTimeLocal(value,{seconds=false}={}){
 
 export function parseTimeTrackerAdminDateTime(value,{seconds=false}={}){
   const original=String(value??'').trim();
-  const raw=/^\d{4}-\d{2}-\d{2}T/.test(original)
+  let raw=/^\d{4}-\d{2}-\d{2}T/.test(original)
     ?original:parseTimeTrackerAdminWallDateTime(original,{seconds});
+  // Legacy combined minute-only inputs remain accepted in second-precision mode.
+  if(seconds&&/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(raw))raw+=':00';
   const shape=seconds
     ?/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/
     :/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -193,10 +195,10 @@ const inputField=(label,name,value,{type='text',step=null,min=null,max=null,plac
 // Presentation fields for time-only corrections; legacy combined input remains supported.
 const referenceAvatar=(name,userId)=>'<span class="tt-admin-record-avatar" aria-hidden="true">'+memberAvatarContent(String(name||'Employee').trim().split(/\s+/).slice(0,2).map(part=>part[0]||'').join('').toUpperCase(),userId)+'</span>';
 function referenceDateFields(label,prefix,timestamp){
- const local=timeTrackerAdminDateTimeLocal(timestamp);
+ const local=timeTrackerAdminDateTimeLocal(timestamp,{seconds:true});
  const formatted=formatTimeTrackerAdminWallDateTime(local);
  return inputField(label+' date',prefix+'Date',local.slice(0,10),{type:'date',required:true})+
- inputField(label+' time',prefix+'At',formatted.slice(11),{placeholder:'08:19 AM',required:true});
+ inputField(label+' time',prefix+'At',formatted.slice(11),{placeholder:'08:19:00 AM',required:true});
 }
 
 function gpsFields(record,kind,{bulk=false,reference=false}={}){

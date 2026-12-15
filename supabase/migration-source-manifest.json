@@ -3465,6 +3465,13 @@
       "file": "20261215110000_cp_tt_unified_ojt_hr_parity.sql",
       "bytes": 9840,
       "sha256": "0e8fa55af6ae9acc52561d32570a36619faffcd54290a07f6753e03fd993b545"
+    },
+    {
+      "version": "20261215160000",
+      "name": "cp_tt_log_time_correction_attribution",
+      "file": "20261215160000_cp_tt_log_time_correction_attribution.sql",
+      "bytes": 11233,
+      "sha256": "9a8297a065f07a9014771bd4190007c631b35c79b28b2805b8d7981d9262b36e"
     }
   ],
   "applied_only": [
