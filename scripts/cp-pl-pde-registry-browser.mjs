@@ -525,6 +525,21 @@ try{
   await page.evaluate(value=>document.documentElement.setAttribute("data-aps-monday-theme",value),mode);
   for(const width of widths){
    await page.setViewportSize({width,height:844});
+   // CP-CRM-FLUID-LAYOUT-01B: this fixture loads the shared CRM stylesheet.
+   // Desktop drawers use 72rem (1152px) with a 48px viewport inset;
+   // tablets and phones remain full width. Match the dedicated fluid-layout test.
+   const expectedWidth=width>920?Math.min(1152,width-48):width;
+   // Chromium may acknowledge viewport changes before responsive CSS has laid out.
+   // Wait for the actual geometry, keeping the exact width contract mandatory.
+   await page.waitForFunction(({width,expectedWidth,mode})=>{
+    const element=document.querySelector("dialog.pl-lead-drawer[open]");
+    return innerWidth===width&&element&&
+     Math.abs(element.getBoundingClientRect().width-expectedWidth)<=1&&
+     getComputedStyle(element).colorScheme===mode;
+   },{width,expectedWidth,mode},{timeout:5000}).catch(async error=>{
+    const actual=await drawer.evaluate(element=>({width:element.getBoundingClientRect().width,viewport:innerWidth,scheme:getComputedStyle(element).colorScheme}));
+    throw new Error(`Drawer layout did not settle: expected ${expectedWidth}px at ${width}px in ${mode}; actual ${JSON.stringify(actual)}`,{cause:error});
+   });
    await scroller.evaluate(element=>{element.scrollTop=0;});
    const m=await drawer.evaluate(element=>{
     const s=element.querySelector(".pl-drawer-scroll");
@@ -539,7 +554,7 @@ try{
      headerY:element.querySelector(".pl-drawer-header").getBoundingClientRect().top
     };
    });
-   assert.ok(Math.abs(m.width-(width>920?Math.min(1060,width-76):width))<=1);
+   assert.ok(Math.abs(m.width-expectedWidth)<=1,`drawer width ${m.width}; expected ${expectedWidth} at ${width}px in ${mode}`);
    assert.ok(m.scroll<=m.area+1,"drawer content clips at "+width+" in "+mode);
    assert.ok(m.field>=38&&m.field<=48,"lead name must stay one normal-height control");
    assert.ok(m.checkbox>=15&&m.checkbox<=20,"assignee checkbox must not stretch with the row");

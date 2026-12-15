@@ -50,7 +50,7 @@ test('admin date-time display is 12-hour and converts to same server instant',()
   clockIn:{timestamp:'2026-11-20T10:05:00.000Z'},clockOut:null
  }]},timeOnly:true});
  assert.match(html,/name="clockInDate" type="date" value="2026-11-20"/);
- assert.match(html,/name="clockInAt" type="text" value="06:05 PM"/);
+ assert.match(html,/name="clockInAt" type="text" value="06:05:00 PM"/);
  const form=new FormData();
  form.set('clockInDate','2026-11-20');
  form.set('clockInAt','06:06 PM');
