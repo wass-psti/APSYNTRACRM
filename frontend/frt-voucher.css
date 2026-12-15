@@ -118,5 +118,5 @@
 .modal-backdrop .frt-voucher-table-scroll:focus-visible{outline:2px solid #3479ed;outline-offset:2px}
 .modal-backdrop .frt-voucher-paper .frt-voucher-items:not(.frt-voucher-accounting){min-width:400px}
 .modal-backdrop .frt-voucher-paper .frt-voucher-section h3{font-size:14px;letter-spacing:0}
-@media(max-width:760px){.modal-backdrop .frt-voucher-document .frt-voucher-toolbar button,.modal-backdrop .frt-voucher-document .frt-voucher-navigation button{flex:1 1 130px}.modal-backdrop .frt-voucher-document .frt-accounting-editor{padding:12px}.modal-backdrop .frt-voucher-overview{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.modal-backdrop .frt-voucher-document :is(.frt-voucher-toolbar,.frt-voucher-navigation) button{box-sizing:border-box;flex:1 0 max-content}.modal-backdrop .frt-voucher-document .frt-accounting-editor{padding:12px}.modal-backdrop .frt-voucher-overview{grid-template-columns:minmax(0,1fr)}}
 @media print{.modal-backdrop .frt-voucher-overview,.modal-backdrop .frt-voucher-navigation{display:none!important}.modal-backdrop .frt-voucher-table-scroll{overflow:visible}}

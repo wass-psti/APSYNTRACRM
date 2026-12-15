@@ -33,11 +33,17 @@ function isContained(element) {
     element.scrollWidth <= element.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1;
 }
 
-let browser;
+let browser, scrollbarBrowser;
 try {
   await server.listen();
   const base = "http://127.0.0.1:" + server.httpServer.address().port;
-  browser = await chromium.launch({ ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : {}) });
+  const browserOptions = process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : {};
+  browser = await chromium.launch(browserOptions);
+  scrollbarBrowser = await chromium.launch({
+    ...browserOptions,
+    ignoreDefaultArgs: ["--hide-scrollbars"],
+    args: ["--disable-features=OverlayScrollbar"],
+  });
   const page = await browser.newPage({ reducedMotion: "reduce" });
   page.setDefaultTimeout(7000);
   const errors = [];
@@ -45,6 +51,17 @@ try {
   let markup = modal(3);
   await page.route(base + "/fluid-fixture", (route) =>
     route.fulfill({ contentType: "text/html", body: fixturePage(markup) }));
+  const notificationPage = await scrollbarBrowser.newPage({ reducedMotion: "reduce" });
+  notificationPage.setDefaultTimeout(7000);
+  notificationPage.on("pageerror", (error) => errors.push(error.message));
+  await notificationPage.route(base + "/notification-layout-fixture", (route) => route.fulfill({
+    contentType: "text/html",
+    body: '<!doctype html><meta name="viewport" content="width=device-width">' +
+      '<style>html{overflow-y:scroll}html::-webkit-scrollbar{width:15px}</style>' +
+      '<link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css">' +
+      '<div id="app"><div class="shell"><main class="main-content"><header class="topbar">' +
+      '<div class="top-actions"></div></header></main></div></div>',
+  }));
   for (const theme of ["light", "dark"]) {
     for (const width of sizes) {
       await page.setViewportSize({ width, height: width <= 390 ? 620 : 850 });
@@ -103,10 +120,34 @@ try {
     }
     await drawer.getByRole("button", { name: "Close lead drawer" }).click();
     await drawer.waitFor({ state: "hidden" });
+
+    for (const width of [320, 390, 768, 1440]) {
+      await notificationPage.setViewportSize({ width, height: 850 });
+      await notificationPage.goto(base + "/notification-layout-fixture");
+      await notificationPage.evaluate(async (theme) => {
+        localStorage.setItem("apsyntra.monday-ui-theme", theme);
+        await import("/frontend/monday-inspired-ui.js");
+      }, theme);
+      await notificationPage.locator("[data-aps-monday-notifications]").click();
+      const panel = notificationPage.locator("#aps-monday-notifications");
+      await panel.waitFor();
+      const geometry = await panel.evaluate((drawer) => {
+        const viewport = document.documentElement.clientWidth;
+        const box = drawer.getBoundingClientRect();
+        return { gutter: innerWidth - viewport, left: box.left, right: box.right, width: box.width, viewport };
+      });
+      const label = theme + " notification drawer at " + width;
+      assert.ok(geometry.gutter > 0, "fixture must use a classic page scrollbar: " + label);
+      assert.ok(geometry.left >= -1 && Math.abs(geometry.right - geometry.viewport) <= 1, label);
+      assert.ok(Math.abs(geometry.width - Math.min(560, geometry.viewport)) <= 1, label);
+      await panel.getByRole("button", { name: "Close notifications" }).click();
+      await panel.waitFor({ state: "hidden" });
+    }
   }
   assert.deepEqual(errors, []);
-  console.log("FLUID_LAYOUT_PASS: shared working dialogs, Material Sourcing, Project Leads; 6 widths × 2 themes plus compact and specialized dialog controls");
+  console.log("FLUID_LAYOUT_PASS: shared dialogs, Material Sourcing, Project Leads, notification drawer with a classic scrollbar");
 } finally {
+  await scrollbarBrowser?.close();
   await browser?.close();
   await server.close();
 }

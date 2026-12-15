@@ -19543,7 +19543,7 @@ html[data-aps-monday-theme="dark"] .frt-collab-summary-card.is-overdue .frt-coll
 .modal-backdrop .frt-voucher-table-scroll:focus-visible{outline:2px solid #3479ed;outline-offset:2px}
 .modal-backdrop .frt-voucher-paper .frt-voucher-items:not(.frt-voucher-accounting){min-width:400px}
 .modal-backdrop .frt-voucher-paper .frt-voucher-section h3{font-size:14px;letter-spacing:0}
-@media(max-width:760px){.modal-backdrop .frt-voucher-document .frt-voucher-toolbar button,.modal-backdrop .frt-voucher-document .frt-voucher-navigation button{flex:1 1 130px}.modal-backdrop .frt-voucher-document .frt-accounting-editor{padding:12px}.modal-backdrop .frt-voucher-overview{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.modal-backdrop .frt-voucher-document :is(.frt-voucher-toolbar,.frt-voucher-navigation) button{box-sizing:border-box;flex:1 0 max-content}.modal-backdrop .frt-voucher-document .frt-accounting-editor{padding:12px}.modal-backdrop .frt-voucher-overview{grid-template-columns:minmax(0,1fr)}}
 @media print{.modal-backdrop .frt-voucher-overview,.modal-backdrop .frt-voucher-navigation{display:none!important}.modal-backdrop .frt-voucher-table-scroll{overflow:visible}}
 
 /* frontend/fund-tracker-application.css */
@@ -38914,7 +38914,7 @@ html[data-aps-monday-theme="dark"] body > .board-history-backdrop > .board-histo
 }
 .aps-monday-notifications {
   position: fixed; inset: 0 0 0 auto; z-index: 9501;
-  width: min(540px, 100vw);
+  width: min(540px, 100%);
   display: flex; flex-direction: column;
   background: #fff; color: #252a35;
   border-left: 1px solid #dfe2ea;
@@ -40577,7 +40577,8 @@ html body .aps-monday-notifications {
   --nt-ink: #191e3b; --nt-muted: #606a7e; --nt-line: #e2e5ee; --nt-surface: #fff; --nt-page: #f7f7fb;
   --nt-hover: #f3f1fb; --nt-accent: #4c37c8; --nt-selected: #eae5fa; --nt-title: #2b2170;
   --nt-ot: #a86a12; --nt-ot-bg: #fdf1db; --nt-leave: #0e7f62; --nt-leave-bg: #dff4ec;
-  width: min(560px, 100vw); background: var(--nt-page); color: var(--nt-ink);
+  /* The fixed-position container excludes a classic page scrollbar. */
+  width: min(560px, 100%); background: var(--nt-page); color: var(--nt-ink);
   border-left: 1px solid var(--nt-line); box-shadow: -18px 0 48px #1d1b4b2e; font-size: 13.5px;
 }
 html[data-aps-monday-theme="dark"] body .aps-monday-notifications {
