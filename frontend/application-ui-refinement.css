@@ -360,8 +360,14 @@ body > .modal-backdrop:not([data-oi-editor], .frt-wizard-backdrop) > .modal:has(
   }
 }
 
-/* Project Leads retains its existing full-width tablet/phone drawer and
-   section picker. Use more room on desktops for the detailed workspace. */
+/* Fit the fixed drawer to the usable viewport, excluding a classic scrollbar. */
+@media (max-width: 920px) {
+  .project-leads-registry.project-leads-registry .pl-lead-drawer {
+    width: 100%;
+  }
+}
+
+/* Keep the existing desktop width and compact section picker. */
 @media (min-width: 921px) {
   .project-leads-registry.project-leads-registry .pl-lead-drawer {
     width: min(var(--aps-working-drawer-width), calc(100vw - 48px));

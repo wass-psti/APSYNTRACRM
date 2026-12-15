@@ -45,6 +45,15 @@ acceptance. “On main” also does not establish the active deployment.
 | Project Leads | Wider drawer (#1557, hosted asset verified); browser registry, drawer, sidebar and engineering lifecycle | Signed lead detail, BOQ, RFQ and handover layouts |
 | Grand Raffle (linked) | Reset-control fit and disposable draw/export/reset/recovery (#1563, on main) | Exact hosted assets; compact committee/prize and projector geometry |
 
+## Compact Project Leads drawer
+
+The signed New Lead drawer exposed a 15 px left crop with a classic scrollbar
+at 834, 768, 390 and 320 px. A viewport-width unit included the scrollbar
+even though the fixed drawer was anchored to the usable viewport. The compact
+drawer now uses the containing width; desktop sizing and the section picker
+are unchanged. The regression suite checks both themes and the real drawer
+with a classic scrollbar. Hosted acceptance remains separate.
+
 ## Completion criteria
 
 For each applicable screen and role, verify usable Chrome layouts at 320,
