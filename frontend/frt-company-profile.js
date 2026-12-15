@@ -38,6 +38,7 @@ export function projectFRTCompanyProfile(
     !optionalText(raw.contact_phone, 120) ||
     !optionalText(raw.contact_email, 180) ||
     !optionalText(raw.tax_id_number, 32) ||
+    !optionalText(raw.short_name, 80) ||
     !optionalText(raw.logo_path, 500)
   )
     return null;
@@ -47,6 +48,7 @@ export function projectFRTCompanyProfile(
   return {
     workspaceId,
     companyCode: raw.code,
+    shortName: raw.short_name?.trim() || raw.code,
     legalName: raw.name,
     registeredAddress: raw.registered_address || "",
     contactPhone: raw.contact_phone || "",
@@ -134,9 +136,10 @@ export async function loadFRTCompanyProfile({
   return profile;
 }
 
-function normalizeProfile(profile) {
+function normalizeProfile(profile, companyCode) {
   if (!profile || typeof profile !== "object")
     fail("Company profile is required.");
+  const shortName = String(profile.shortName ?? companyCode ?? "").trim();
   const legalName = String(profile.legalName ?? "").trim();
   const registeredAddress = String(profile.registeredAddress ?? "").trim();
   const contactPhone = String(profile.contactPhone ?? "").trim();
@@ -148,6 +151,8 @@ function normalizeProfile(profile) {
     profile.logoPath === ""
       ? null
       : String(profile.logoPath);
+  if (shortName.length < 1 || shortName.length > 80)
+    fail("Short company name must contain 1 to 80 characters.");
   if (legalName.length < 2 || legalName.length > 180)
     fail("Legal company name must contain 2 to 180 characters.");
   if (registeredAddress.length > 500)
@@ -164,7 +169,15 @@ function normalizeProfile(profile) {
     fail("Tax identification number must not exceed 32 characters.");
   if (logoPath !== null && logoPath.length > 500)
     fail("Company logo reference is invalid.");
-  return { legalName, registeredAddress, contactPhone, contactEmail, taxIdNumber, logoPath };
+  return {
+    shortName,
+    legalName,
+    registeredAddress,
+    contactPhone,
+    contactEmail,
+    taxIdNumber,
+    logoPath,
+  };
 }
 
 export async function saveFRTCompanyProfile({
@@ -175,8 +188,8 @@ export async function saveFRTCompanyProfile({
   profile,
 } = {}) {
   await signedCompanyScope({ auth, api, workspaceId, companyCode });
-  const values = normalizeProfile(profile);
-  const result = await api.rpc("frt_update_company_profile", {
+  const values = normalizeProfile(profile, companyCode);
+  const result = await api.rpc("frt_update_company_profile_v2", {
     p_workspace_id: workspaceId,
     p_company_code: companyCode,
     p_legal_name: values.legalName,
@@ -185,8 +198,13 @@ export async function saveFRTCompanyProfile({
     p_contact_email: values.contactEmail,
     p_logo_path: values.logoPath,
     p_tax_id_number: values.taxIdNumber,
+    p_short_name: values.shortName,
   });
-  if (result?.saved !== true || result?.company?.code !== companyCode)
+  if (
+    result?.saved !== true ||
+    result?.company?.code !== companyCode ||
+    result?.company?.shortName !== values.shortName
+  )
     fail(
       "Company profile save was not confirmed. Refresh before retrying.",
       409,
@@ -204,6 +222,7 @@ export async function saveFRTCompanyProfile({
     saved.contactPhone !== values.contactPhone ||
     saved.contactEmail !== values.contactEmail ||
     saved.taxIdNumber !== values.taxIdNumber ||
+    saved.shortName !== values.shortName ||
     saved.logoPath !== values.logoPath
   )
     fail(
@@ -533,10 +552,57 @@ const escapeHtml = (value) =>
         "'": "&#39;",
       })[char],
   );
+export function renderFRTCompanyManagementTabs(companies, selectedCode) {
+  const order = ["WAO", "WASS", "PSTI"];
+  const rows = Array.isArray(companies)
+    ? companies
+        .filter((company) => order.includes(company?.code))
+        .sort((left, right) => order.indexOf(left.code) - order.indexOf(right.code))
+    : [];
+  if (!rows.length)
+    return '<p class="frt-collab-empty" role="status">No Fund Tracker companies are configured.</p>';
+
+  const tabs = rows
+    .map((company) => {
+      const code = String(company.code);
+      const shortName = String(company.short_name || company.shortName || code);
+      const legalName = String(company.name || code);
+      const active = code === selectedCode;
+      return (
+        '<button type="button" class="frt-company-management-tab" data-frt-company-profile-select data-code="' +
+        escapeHtml(code) +
+        '" aria-pressed="' +
+        String(active) +
+        '" title="' +
+        escapeHtml(legalName) +
+        '">' +
+        '<span data-frt-company-tab-name>' +
+        escapeHtml(shortName) +
+        "</span>" +
+        "<small>" +
+        escapeHtml(code) +
+        "</small></button>"
+      );
+    })
+    .join("");
+
+  return (
+    '<section class="frt-company-management" data-frt-company-management>' +
+    '<p class="frt-company-management-intro">Manage company details independently for WAO, WASS and PSTI. Saving a profile does not change the active company in the Fund Tracker register.</p>' +
+    '<div class="frt-company-management-tabs" role="group" aria-label="Company profiles">' +
+    tabs +
+    "</div>" +
+    '<div class="frt-company-management-editor" data-frt-company-profile-editor role="region" aria-label="Selected company profile">' +
+    '<div class="frt-collab-empty" role="status">Loading persisted company profile…</div>' +
+    "</div></section>"
+  );
+}
+
 export function hydrateFRTCompanyProfileForm(form, profile) {
   if (!form || !profile || typeof form.setAttribute !== "function") return false;
   form.setAttribute("autocomplete", "off");
   for (const [field, value] of Object.entries({
+    shortName: profile.shortName,
     legalName: profile.legalName,
     registeredAddress: profile.registeredAddress,
     contactPhone: profile.contactPhone,
@@ -564,6 +630,10 @@ export function renderFRTCompanyProfileEditor(profile) {
     escapeHtml(profile.companyCode) +
     " FRT company record and reused by Disbursement Voucher previews and PDFs.</p>" +
     '<div class="frt-company-profile-grid">' +
+    '<label class="frt-company-profile-field">Short company name' +
+    '<input id="frt-company-short-name" name="shortName" autocomplete="off" maxlength="80" minlength="1" required value="' +
+    escapeHtml(profile.shortName) +
+    '"></label>' +
     '<label class="frt-company-profile-field">Legal company name' +
     '<input id="frt-company-legal-name" name="legalName" autocomplete="off" maxlength="180" minlength="2" required value="' +
     escapeHtml(profile.legalName) +

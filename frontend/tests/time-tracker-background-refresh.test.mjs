@@ -191,6 +191,7 @@ test('platform-sync integration rerenders only when the TimeTracker presentation
   assert.ok(app.includes('timeTrackerBackgroundSnapshotSignature(state.ttAttendance)'));
   assert.ok(app.includes("time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216"));
   assert.ok(app.includes("tab==='attendance'&&moduleByBoardName(detail.board.name)?.key==='timetracker'"));
-  assert.ok(app.includes("changed||changedBoards||presentationChanged)renderBackground()"));
+  assert.ok(app.includes("changed||changedBoards||presentationChanged)deferVisibleBoardContent()"));
+  assert.ok(app.includes("function deferVisibleBoardContent()"));
   assert.ok(app.includes('platformSyncEditInProgress()||!canApplyTimeTrackerBackgroundSnapshot'));
 });

@@ -3,6 +3,10 @@ import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { renderFundTrackerNative } from "../frontend/fund-tracker-ui.js";
 import { renderFRTArchive } from "../frontend/frt-archive-ui.js";
+import {
+  renderFRTCompanyManagementTabs,
+  renderFRTCompanyProfileEditor,
+} from "../frontend/frt-company-profile.js";
 
 const requestId = "33333333-3333-4333-8333-333333333333";
 const report = {
@@ -10,9 +14,9 @@ const report = {
   role: "GENERAL_MANAGER",
   companyCode: "WASS",
   companies: [
-    { code: "WASS", name: "Watchdog Automation Sales & Services" },
-    { code: "PSTI", name: "Process Solutions Technology Inc." },
-    { code: "WAO", name: "Watchdog Automation OPC" },
+    { code: "WASS", name: "Watchdog Automation Sales & Services", short_name: "WASS Sales" },
+    { code: "PSTI", name: "Process Solutions Technology Inc.", short_name: "PSTI" },
+    { code: "WAO", name: "Watchdog Automation OPC", short_name: "WAO" },
   ],
   summary: {
     total_requests: 40,
@@ -88,6 +92,77 @@ try {
   assert.equal(await page.locator('[data-action="frt-finance-page"]').count(), 2);
   assert.ok(await page.locator('[data-action="frt-finance-filter-status"]').count() >= 6);
   assert.ok(await page.locator('[data-action="frt-finance-detail"]').count() >= 1);
+
+  const managerProfile = renderFRTCompanyProfileEditor({
+    companyCode: "WASS",
+    shortName: "WASS Sales",
+    legalName: "Watchdog Automation Sales & Services",
+    registeredAddress: "Mandaue City, Cebu",
+    contactPhone: "+63 32 555 0100",
+    contactEmail: "finance@example.test",
+    taxIdNumber: "000-000-000-000",
+    logoPath: null,
+    logoDataUrl: null,
+  });
+  const managerTabs = renderFRTCompanyManagementTabs(report.companies, "WASS")
+    .replace(
+      '<div class="frt-collab-empty" role="status">Loading persisted company profile…</div>',
+      managerProfile,
+    );
+  await page.setContent(
+    '<!doctype html><html><head><meta charset="utf-8"></head><body>' +
+      '<div class="frt-collab-panel"><div class="frt-collab-panel-body">' +
+      managerTabs +
+      "</div></div></body></html>",
+    { waitUntil: "domcontentloaded" },
+  );
+  await page.addStyleTag({ content: styles });
+  const companyTabs = page.locator("[data-frt-company-profile-select]");
+  assert.equal(await companyTabs.count(), 3, "Manage Companies exposes WAO, WASS and PSTI");
+  assert.deepEqual(await companyTabs.locator("[data-frt-company-tab-name]").allTextContents(), [
+    "WAO",
+    "WASS Sales",
+    "PSTI",
+  ]);
+  assert.equal(await companyTabs.nth(0).getAttribute("aria-pressed"), "false");
+  assert.equal(await companyTabs.nth(1).getAttribute("aria-pressed"), "true");
+  assert.equal(await companyTabs.nth(2).getAttribute("aria-pressed"), "false");
+  for (const field of ["shortName", "legalName", "registeredAddress", "contactPhone", "contactEmail", "taxIdNumber"]) {
+    assert.equal(await page.locator('[data-frt-company-profile-form] [name="' + field + '"]').count(), 1);
+  }
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 768, height: 1024 },
+    { width: 390, height: 844 },
+    { width: 320, height: 640 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const geometry = await page.locator(".frt-company-management").evaluate((element) => ({
+      left: element.getBoundingClientRect().left,
+      right: element.getBoundingClientRect().right,
+      width: innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+    }));
+    assert.ok(geometry.left >= -1 && geometry.right <= geometry.width + 1);
+    assert.ok(geometry.documentWidth <= geometry.width + 1);
+  }
+  await page.locator("html").evaluate((element) =>
+    element.setAttribute("data-aps-monday-theme", "dark"),
+  );
+  assert.ok(
+    await page.locator(".frt-company-management-tab[aria-pressed=true]").count() === 1,
+    "Manage Companies retains one active company in dark mode",
+  );
+  console.log("Fund Tracker Manage Companies: three company profiles, fields, responsive layout and active state verified.");
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setContent(
+    '<!doctype html><html><head><meta charset="utf-8"></head><body>' +
+      '<div id="app"><div class="aps-board-shell">' + html + "</div></div>" +
+      "</body></html>",
+    { waitUntil: "domcontentloaded" },
+  );
+  await page.addStyleTag({ content: styles });
 
   const register = page.locator(".frt-ref-table");
   assert.equal(await register.locator("tbody tr").count(), 3);
