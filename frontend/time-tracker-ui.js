@@ -589,6 +589,7 @@ export function syncTimeTrackerClockView(root,{
  if(!current||result?.status!=='VERIFIED_READ')return false;
 
  const active=result.active||null;
+ const ojtMode=active?.isOjt===true||result.ojtRoster?.mode==='SHARED_LOGIN';
  const currentLayout=current.querySelector('.tt-command-layout');
  const currentIsActive=currentLayout?.dataset.sessionState==='active';
  const nextIsActive=Boolean(active);
@@ -599,7 +600,7 @@ export function syncTimeTrackerClockView(root,{
   const template=document.createElement('template');
   template.innerHTML=clockPage(result,false,now,clockPending,clockPendingAction,
    locationPreference,{success,clockCorrectionNotice,geoPromptVisible,geoPermission,
-    geoMessage,clockStage,workPlanDraft,displayName,referenceShell,gpsDiagnosticsAvailable});
+    geoMessage,clockStage,workPlanDraft,displayName,referenceShell,gpsDiagnosticsAvailable,ojtMode});
   const next=template.content.firstElementChild;
   if(!next||!next.classList.contains('tt-clock-stage'))return false;
   morphClockNode(current,next);
@@ -618,6 +619,20 @@ export function syncTimeTrackerClockView(root,{
   if(goal)goal.dataset.ttGoalRemaining=String(active.clockIn||'');
   const total=current.querySelector('[data-tt-live-total]');
   if(total)total.dataset.ttLiveTotal=String(active.clockIn||'');
+ }
+ if(ojtMode){
+  const policy=active.shiftPolicy||null;
+  const goalTarget=policy?normalizedGoalMs(policy.scheduledTotalMs,true):TT_POLICY.requiredWorkMs;
+  const goal=current.querySelector('[data-tt-goal-remaining]');
+  const total=current.querySelector('[data-tt-live-total]');
+  for(const node of [elapsed,goal,total])if(node){
+   if(policy){node.dataset.ttCreditStart=policy.shiftCreditStart;node.dataset.ttCreditCutoff=policy.scheduledCutoff;}
+   else{delete node.dataset.ttCreditStart;delete node.dataset.ttCreditCutoff;}
+  }
+  if(elapsed)elapsed.dataset.goalTargetMs=String(goalTarget);
+  if(goal)goal.dataset.ttGoalTargetMs=String(goalTarget);
+  updateClockText(current.querySelector('.tt-session-goal'),'of '+timeTrackerGoalLabel(goalTarget,!!policy));
+  updateClockText(current.querySelector('[data-tt-ojt-shift-start] strong'),policy?formatTimeTrackerAutoClockoutTime(policy.shiftCreditStart):'Policy unavailable');
  }
  syncTimeTrackerClock(root,now);
 
