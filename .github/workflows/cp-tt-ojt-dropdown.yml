@@ -23,6 +23,8 @@ on:
       - "supabase/migrations/*_cp_tt_ojt_attendance_parity.sql"
       - "sql/tests/ojt-*.sql"
       - "frontend/tests/time-tracker-ojt-parity.test.mjs"
+      - "frontend/tests/time-tracker-ojt-standard-ui.test.mjs"
+      - "supabase/migrations/*_cp_tt_unified_ojt_*.sql"
       - "docs/CP-TT-OJT-01-SHARED-LOGIN.md"
       - ".github/workflows/cp-tt-ojt-dropdown.yml"
   push:
@@ -49,6 +51,8 @@ on:
       - "supabase/migrations/*_cp_tt_ojt_attendance_parity.sql"
       - "sql/tests/ojt-*.sql"
       - "frontend/tests/time-tracker-ojt-parity.test.mjs"
+      - "frontend/tests/time-tracker-ojt-standard-ui.test.mjs"
+      - "supabase/migrations/*_cp_tt_unified_ojt_*.sql"
       - "docs/CP-TT-OJT-01-SHARED-LOGIN.md"
       - ".github/workflows/cp-tt-ojt-dropdown.yml"
   workflow_dispatch:
@@ -88,7 +92,7 @@ jobs:
       - name: Test dropdown-only OJT identity and existing attendance contracts
         run: node --test frontend/tests/time-tracker-ojt-shared-login.test.mjs frontend/tests/time-tracker-ojt-gps-log-reliability.test.mjs frontend/tests/time-tracker-ojt-admin-management.test.mjs
       - name: Test intern filing and credited hours
-        run: node --test frontend/tests/time-tracker-ojt-parity.test.mjs
+        run: node --test frontend/tests/time-tracker-ojt-parity.test.mjs frontend/tests/time-tracker-ojt-standard-ui.test.mjs
       - name: Verify recovered migration source manifest
         run: node scripts/verify-migration-source-manifest.mjs
 
