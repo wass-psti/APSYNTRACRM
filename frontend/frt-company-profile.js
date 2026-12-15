@@ -615,6 +615,54 @@ export function renderFRTCompanyManagementTabs(companies, selectedCode) {
   );
 }
 
+
+export function hasUnsavedFRTCompanyProfileChanges({
+  values,
+  profile,
+  pendingLogoFile = null,
+  removeLogo = false,
+} = {}) {
+  if (!profile || !values || typeof values !== "object") return false;
+  const fields = [
+    ["shortName", "shortName"],
+    ["legalName", "legalName"],
+    ["registeredAddress", "registeredAddress"],
+    ["contactPhone", "contactPhone"],
+    ["contactEmail", "contactEmail"],
+    ["taxIdNumber", "taxIdNumber"],
+  ];
+  return Boolean(
+    pendingLogoFile ||
+      removeLogo ||
+      fields.some(([field, profileField]) =>
+        String(values[field] || "").trim() !==
+        String(profile[profileField] || "").trim(),
+      ),
+  );
+}
+
+export async function switchFRTCompanyProfile({
+  nextCode,
+  currentCode,
+  companies,
+  busy = false,
+  hasUnsavedChanges = () => false,
+  confirmDiscard = () => false,
+  loadCompanyProfile,
+} = {}) {
+  if (
+    busy ||
+    nextCode === currentCode ||
+    !Array.isArray(companies) ||
+    !companies.some((company) => company?.code === nextCode) ||
+    typeof loadCompanyProfile !== "function"
+  )
+    return false;
+  if (hasUnsavedChanges() && !confirmDiscard()) return false;
+  await loadCompanyProfile(nextCode);
+  return true;
+}
+
 export function hydrateFRTCompanyProfileForm(form, profile) {
   if (!form || !profile || typeof form.setAttribute !== "function") return false;
   form.setAttribute("autocomplete", "off");
