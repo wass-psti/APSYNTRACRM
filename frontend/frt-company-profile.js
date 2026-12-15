@@ -179,7 +179,7 @@ function normalizeProfile(profile, companyCode) {
   if (
     contactEmail.length > 180 ||
     (contactEmail &&
-      !/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}$/i.test(contactEmail))
+      !/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(contactEmail))
   )
     fail("Enter a valid contact email address.");
   if (taxIdNumber.length > 32)
