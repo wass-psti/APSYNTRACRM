@@ -111,3 +111,20 @@ HR and System Admin have a narrow revision-checked offsite note correction RPC a
 New frontend and disposable SQL acceptance cases check actor redaction, frozen policy, individual identity isolation, CAS and denial of unauthorized changes. The sixth actual migration is included in the OJT disposable runner and registered in the source integrity manifest and historical replay exclusion list. CI and browser interaction are not yet verified.
 
 Remaining: final frontend/report/export/OT-format review, HR confirmation of unapproved late manual time treatment, controlled deployment of the complete validated migration sequence, and explicitly authorized historical repairs. The production database has not been changed by this increment. Do not install the candidate migrations separately.
+
+
+## Increment 06 — final presentation and reporting parity
+
+PR #1542 is merged and the reported final-head workflows succeeded. This follow-up is frontend-only. The existing signed OJT attendance sources now feed the same effective arrival classification, finalized credits and live cutoff-aware credit into the workspace Overview and selected intern Overview. Workspace merging only includes already-authorized rows, deduplicates by prefixed attendance ID, and leaves personal scope restricted to the selected intern. Log/Reports/Calendar use the same signed attendance projection; My Hours retains personal attendance scope and uses the intern-specific OT owner key.
+
+The Log hours detail now shows frozen Regular/OT/Total for versioned OJT sessions. Approved paid entitlement and finalized actual overtime are distinct. OJT request indicators match intern ID, Philippine date and exact attendance binding, not an arbitrary date-only request. The OT marker uses actual signed OT even when a late session's total is below nine hours. Log and Reports CSV use the same authorized OT request collection as their displayed rows. Overtime-only summaries display hours/minutes rather than decimal hours or clock-style aggregates. Existing precise HH:MM:SS attendance durations and CSV columns remain unchanged to preserve seconds and compatibility. The old own-OT compatibility projection accepts the current 1,200-minute upper bound rather than 960 minutes. No regular employee calculation or database schema is changed.
+
+New regression cases exercise the same frozen total across Log, Overview, Reports, My Hours and CSV, identity-bound OT matching, long duration formatting, scoped Overview, and late-session credited OT. CI results and physical production browser interaction remain unverified for this candidate. Existing signed read limits are unchanged; no broader permission or complete historical export capability is claimed.
+
+### Production release gates (not deployment authorization)
+
+1. Verify the latest candidate CI and actual disposable PostgreSQL acceptance on main. Confirm the production migration ledger and function catalog have not changed since D.2.1.
+2. Confirm HR's treatment of unapproved time beyond the regular shift and the historical correction effective dates. Preserve intentional manual closures and the abnormal November 23 record pending HR verification.
+3. Prepare a controlled deployment with recoverable schema/data backup, scheduler/attendance maintenance coordination, and all six reviewed migrations in order: 20261215083000, 20261215084000, 20261215085000, 20261215090000, 20261215100000, 20261215110000. Do not apply them individually while the OJT worker is running.
+4. Verify ledger, schema, function definitions, grants, scheduler health, actual active/closed credits, signed reads, scoped UI permissions and OT lifecycle. Reconcile historical records only in a separate, explicitly authorized revision-checked repair with before/after audit.
+5. Confirm production browser acceptance with System Admin, HR, IT Administrator and a selected OJT identity; check Clock, Log, Overview, Reports, Calendar, My Hours, OT filing/decision/edit/delete and CSV. No historical timestamps are changed by this frontend increment.
