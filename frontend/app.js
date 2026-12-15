@@ -68,7 +68,7 @@ import {startInitialization,setInitializationPhase,finishInitialization} from '.
 import {resolveApplicationLoadingState,isCurrentApplicationRouteRead} from './application-loading.js';
 import {updateExistingApplicationShell} from './application-shell-dom.js';
 import {preserveNavigation} from './navigation/navigation-state.js';
-import {canRetainRegistryPresentation} from './navigation/stable-registry-presentation.js';
+import {reconcileRegistryPresentation} from './navigation/stable-registry-presentation.js';
 import {renderAuthMarkup} from './auth/markup.js';
 import {validateAccessRequest} from './request-access.js';
 import {captureAuthReturn,
@@ -2042,7 +2042,7 @@ function shell(body){
  const reusable=existing&&shellIdentity===identity;
  const unchangedBackground=backgroundPresentation&&reusable&&shellRoute===route&&shellLocation===location.hash&&shellBodyMarkup===shellBody;
  const sameBackground=backgroundPresentation&&reusable&&shellRoute===route&&shellLocation===location.hash&&auth.isSignedIn&&auth.userId===state.context?.user_id&&!state.workspaceTransitionPending;
- const stableRegistry=sameBackground&&canRetainRegistryPresentation(existing.querySelector('.main-content'),shellBody,shellBodyMarkup);
+ const stableRegistry=sameBackground&&reconcileRegistryPresentation(existing.querySelector('.main-content'),shellBody,shellBodyMarkup);
  if(!unchangedBackground&&!stableRegistry){disposeOrderIntakeRegistryReact();disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();}
  const existingLeave=existing?.querySelector('#tt-lrm-host');
  const leaveRole=state.ttAttendance?.access?.moduleRole||'';
@@ -5155,7 +5155,7 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
     (!afterLocalSave&&focusedEditor))return false;
  const nextBody=boardPage();
  const updated=preserveNavigation(root,()=>{
- if(state.tab==='sourcing'&&canRetainRegistryPresentation(root.querySelector('.main-content'),nextBody,shellBodyMarkup)){
+ if(state.tab==='sourcing'&&reconcileRegistryPresentation(root.querySelector('.main-content'),nextBody,shellBodyMarkup)){
   mountSourcingOperationalReads();shellBodyMarkup=nextBody;return true;
  }
  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
