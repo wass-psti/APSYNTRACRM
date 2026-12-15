@@ -13566,6 +13566,52 @@ async function action(name,button){
   finally{state.ttOjtBusy=false;render();}
   break;
  }
+ case 'tt-ojt-late-rules':{
+  const scope=timeTrackerOjtAdminScope();
+  if(!scope||state.ttOjtBusy)break;
+  const seq=routeSerial;
+  try{
+   const rows=await timeTrackerOjt.lateRules(scope);
+   if(seq!==routeSerial||!timeTrackerOjtAdminScope())break;
+   if(!rows.length){toast('No active interns.');break;}
+   openModal('Manage intern late rules',
+    '<p class="note">Changes apply to new sessions. Existing sessions retain their effective policy.</p>'+
+    select('Intern','internId',rows.map(i=>[i.id,i.name+' · '+i.rule]),rows[0].id)+
+    select('New late rule','rule',[['standard','Standard — late after 8:00 AM'],['extended','Extended — late after 10:00 AM'],['flexible','Flexible — never late']],'standard')+
+    '<label>Reason<textarea name="reason" required maxlength="500"></textarea></label>',
+    async fd=>{
+     const current=timeTrackerOjtAdminScope();
+     if(seq!==routeSerial||!current||current.boardId!==scope.boardId||current.userId!==scope.userId||current.workspaceId!==scope.workspaceId)
+      throw Error('Signed TimeTracker scope changed');
+     const intern=rows.find(i=>i.id===String(fd.get('internId')));
+     if(!intern)throw Error('Select an active intern');
+     await timeTrackerOjt.setLateRule(scope,{internId:intern.id,expectedRule:intern.rule,rule:String(fd.get('rule')),reason:String(fd.get('reason')||'')});
+     await loadTimeTracker();toast('Intern late rule saved for new sessions.');
+    },{submitLabel:'Save late rule'});
+  }catch(err){notice(err);}
+  break;
+ }
+ case 'tt-ojt-note-correct':{
+  const access=state.ttAttendance?.access;
+  if(state.ttAttendance?.status!=='VERIFIED_READ'||state.ttView!=='log'||state.view!=='board'||state.tab!=='attendance'||
+    !['System Admin','HR'].includes(access?.moduleRole)||!auth.isSignedIn||access.userId!==auth.userId||
+    access.workspaceId!==state.context?.workspace_id||access.boardId!==state.boardId||state.ttLogAdminBusy)break;
+  const row=timeTrackerLogRowsForSnapshot(state.ttAttendance).find(r=>r.id===button.dataset.recordId);
+  if(!row?.isOjt||!row.noteCorrectionAvailable||row.location!=='Offsite (Home)'||!Number.isSafeInteger(row.revision))break;
+  const seq=routeSerial,scope={userId:access.userId,workspaceId:access.workspaceId,boardId:access.boardId};
+  openModal('Correct offsite note · '+row.name,
+   '<p class="note">Only the work note changes. The original and corrected text are retained in audit history.</p>'+
+   '<label>Work note<textarea name="note" required maxlength="500">'+e(row.workNote||'')+'</textarea></label>'+
+   '<label>Reason<textarea name="reason" required maxlength="500"></textarea></label>',
+   async fd=>{
+    if(seq!==routeSerial||state.ttView!=='log'||state.boardId!==scope.boardId||auth.userId!==scope.userId||
+     state.context?.workspace_id!==scope.workspaceId||!['System Admin','HR'].includes(state.ttAttendance?.access?.moduleRole))
+     throw Error('Signed TimeTracker scope changed');
+    await timeTrackerOjt.correctNote(scope,{recordId:row.id.slice(4),revision:row.revision,note:String(fd.get('note')||''),reason:String(fd.get('reason')||'')});
+    await loadTimeTracker();toast('Offsite note corrected.');
+   },{submitLabel:'Save note'});
+  break;
+ }
  case 'tt-ojt-intern-add':
  case 'tt-ojt-intern-edit':{
   const scope=timeTrackerOjtAdminScope(),userId=button.dataset.ojtUser,
