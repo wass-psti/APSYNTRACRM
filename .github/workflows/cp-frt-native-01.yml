@@ -9,7 +9,7 @@ on:
       - "frontend/frt-liquidation*.js"
       - "frontend/tests/frt-liquidation*.test.mjs"
       - "supabase/migration-candidates/cp-frt-liquidation-01a2.sql"
-      - "supabase/migrations/20261215072127_cp_frt_liquidation_01a2_persistent_expense_details.sql"
+      - "supabase/migrations/20261215073808_cp_frt_liquidation_01a2_persistent_expense_details.sql"
       - "supabase/migration-source-manifest.json"
       - "scripts/verify-migration-source-manifest.mjs"
       - "sql/tests/cp-frt-liquidation-01a2-*.sql"

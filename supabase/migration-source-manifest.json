@@ -3425,9 +3425,9 @@
       "sha256": "7bed57cbb0d1d666c555d753a5c12e9eea6114cffe815f7d629e025d967b1443"
     },
     {
-      "version": "20261215072127",
+      "version": "20261215073808",
       "name": "cp_frt_liquidation_01a2_persistent_expense_details",
-      "file": "20261215072127_cp_frt_liquidation_01a2_persistent_expense_details.sql",
+      "file": "20261215073808_cp_frt_liquidation_01a2_persistent_expense_details.sql",
       "bytes": 13085,
       "sha256": "9bae9f24daaf76324b030224894c34f4942ca027b243224a577e8dd1837a9829"
     },
