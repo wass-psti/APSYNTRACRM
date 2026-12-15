@@ -34,7 +34,7 @@ import {
   loadFRTCompanyProfile,
   saveFRTCompanyProfileWithLogo,
   loadFRTCompanyLogoDataUrl,
-} from "./frt-company-profile.js";
+} from "./frt-company-profile.js?v=cp-frt-company-management-01a-20261216";
 import { mountFRTAccountingEditor } from "./frt-accounting.js";
 import { FRTRecipientClient } from "./frt-recipient-client.js";
 
