@@ -188,6 +188,15 @@ BEGIN
   RETURN;
  END IF;
 $new$||anchor);
+ -- Different requested durations can produce the same paid cutoff (210 vs 240).
+ -- Refresh the finalized snapshot even when the timestamps do not change.
+ IF pg_catalog.cardinality(pg_catalog.string_to_array(d,' IF a.clock_out_at IS DISTINCT FROM deadline OR a.closure_method IS DISTINCT FROM method THEN'))<>2
+ OR pg_catalog.cardinality(pg_catalog.string_to_array(d,'SET clock_out_at=deadline,closure_method=method,clock_out_actor=NULL,'))<>2
+ THEN RAISE EXCEPTION 'OJT finalization refresh baseline drift' USING ERRCODE='55000'; END IF;
+ d:=pg_catalog.replace(d,' IF a.clock_out_at IS DISTINCT FROM deadline OR a.closure_method IS DISTINCT FROM method THEN',
+  ' IF a.clock_out_at IS DISTINCT FROM deadline OR a.closure_method IS DISTINCT FROM method OR (a.policy_version IS NOT NULL AND a.clock_out_at IS NOT NULL AND a.policy_snapshot IS DISTINCT FROM policy) THEN');
+ d:=pg_catalog.replace(d,'SET clock_out_at=deadline,closure_method=method,clock_out_actor=NULL,',
+  'SET clock_out_at=deadline,closure_method=method,clock_out_actor=NULL,policy_snapshot=NULL,');
  EXECUTE d;
 END;
 $reconcile$;
