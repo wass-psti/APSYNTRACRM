@@ -15,7 +15,7 @@ import { updateFRTRequestDate } from "./frt-board-date-edit.js";
 import { loadFRTPayeeCorrection, saveFRTPayeeCorrection } from "./frt-payee-correction.js";
 import { loadFRTPersonAssignment, saveFRTPersonAssignment } from "./frt-board-person-assignment.js";
 import { executeFRTDomainAction, frtActionSpec } from "./frt-board-domain-actions.js";
-import { loadFRTLiquidation, submitFRTLiquidation } from "./frt-liquidation.js";
+import { loadFRTLiquidation, submitFRTLiquidation, downloadFRTLiquidationAttachment } from "./frt-liquidation.js";
 import { loadFRTBankExecution, recordFRTBankExecution } from "./frt-bank-execution.js";
 import {
   loadFRTComments,
@@ -122,7 +122,11 @@ export class FundTrackerNativeClient {
   }
 
   submitLiquidation(args = {}) {
-    return submitFRTLiquidation({ ...args, auth: this.auth, api: this.api });
+    return submitFRTLiquidation({ ...args, auth: this.auth, api: this.api, transport: this.recipients });
+  }
+
+  downloadLiquidationAttachment(args = {}) {
+    return downloadFRTLiquidationAttachment({ ...args, auth: this.auth, api: this.api, transport: this.recipients });
   }
 
   loadBankExecution(args = {}) {

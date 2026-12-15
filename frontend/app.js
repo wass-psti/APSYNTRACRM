@@ -15778,12 +15778,27 @@ async function action(name,button){
        auth.userId!==actor||state.context?.workspace_id!==workspaceId||
        state.frtFinance?.companyCode!==companyCode)
      throw new ApiError('FRT session or company changed. Reopen liquidation.',409);
-    const fields=collectFRTLiquidationForm(modal);
-    await fundTracker.submitLiquidation({auth,api:db,workspaceId,requestId,allowedRequestIds,
-     snapshot,submissionKey,...fields});
-    await loadFRTFinance(companyCode);
+    const fields=collectFRTLiquidationForm(liquidationModal);
+    const controls=[...liquidationModal.querySelectorAll('input,textarea,button')].filter(control=>
+     !control.disabled&&!control.matches('[type="submit"],[data-dismiss]'));
+    controls.forEach(control=>control.disabled=true);
+    try{
+     await fundTracker.submitLiquidation({auth,api:db,workspaceId,requestId,allowedRequestIds,
+      snapshot,submissionKey,...fields});
+     await loadFRTFinance(companyCode);
+    }finally{if(modal===liquidationModal)controls.forEach(control=>control.disabled=false);}
    },{submitLabel:'Submit liquidation',successMessage:'Liquidation saved and verified by signed readback.'});
-   enhanceFRTLiquidationForm(modal);
+   const liquidationModal=modal;
+   enhanceFRTLiquidationForm(liquidationModal,{downloadAttachment:async attachmentId=>{
+    const current=()=>modal===liquidationModal&&seq===routeSerial&&state.boardId===boardId&&
+     state.tab==='finance'&&auth.userId===actor&&state.context?.workspace_id===workspaceId&&
+     state.frtFinance?.companyCode===companyCode;
+    if(!current())throw new ApiError('FRT session or company changed. Reopen liquidation.',409);
+    const file=await fundTracker.downloadLiquidationAttachment({workspaceId,requestId,allowedRequestIds,attachmentId});
+    if(!current())return;
+    const url=URL.createObjectURL(new Blob([file.bytes],{type:file.type})),link=document.createElement('a');
+    link.href=url;link.download=file.name;document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+   }});
    break;
  }
  case 'frt-finance-action':{

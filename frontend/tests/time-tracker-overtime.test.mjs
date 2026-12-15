@@ -399,7 +399,7 @@ test('employee OT filing collects date, requested hours and reason only',()=>{
  assert.match(html,/You can file before, during or after your shift/);
  assert.doesNotMatch(html,/tt-ot-start|tt-ot-end|Overtime starts|Overtime ends/);
  assert.match(html,/data-tt-ot-duration-progress/);
- assert.match(html,/authorized OT approval queue for System Admin, Admin, or HR review/);
+ assert.match(html,/authorized OT approval queue for your department head, HR, or Admin review/);
  assert.match(html,/maxlength="500"/);
  assert.match(html,/Provide at least 10 characters/);
 });

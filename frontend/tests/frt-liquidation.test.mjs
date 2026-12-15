@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {validateFRTReceipts,loadFRTLiquidation,submitFRTLiquidation} from '../frt-liquidation.js';
+import {validateFRTReceipts,loadFRTLiquidation,submitFRTLiquidation,projectFRTDraftReconciliation} from '../frt-liquidation.js';
 import {renderFRTLiquidationForm} from '../frt-liquidation-ui.js';
 const actor='11111111-1111-4111-8111-111111111111';
 const ws='22222222-2222-4222-8222-222222222222';
@@ -88,4 +88,25 @@ test('migration enforces transaction, row lock, exact replay, revision and signe
   'frt_liquidation_snapshot','frt_submit_liquidation_v2'])
   assert.ok(sql.includes(required),required);
  assert.doesNotMatch(sql,/REVOKE EXECUTE ON FUNCTION public\.frt_submit_liquidation\(/);
+});
+
+test('draft reconciliation preserves signed amount and exact cent arithmetic',()=>{
+ for(const [requested,label,balance] of [
+  ['100.00','To Return','50.00'],['50.00','Balanced','0.00'],['49.99','Excess','0.01']
+ ]){
+  assert.deepEqual(projectFRTDraftReconciliation(requested,items),
+   {totalSpent:'50.00',balanceLabel:label,balanceAmount:balance});
+ }
+ assert.throws(()=>projectFRTDraftReconciliation('invalid',items));
+ assert.throws(()=>projectFRTDraftReconciliation('50.00',[{...items[0],amount:'1.234'}]));
+ assert.deepEqual(projectFRTDraftReconciliation('0.30',[
+  {...items[0],amount:'0.10'},{...items[1],amount:'0.20'}
+ ]),{totalSpent:'0.30',balanceLabel:'Balanced',balanceAmount:'0.00'});
+});
+test('draft balance markup is distinct from saved balance and escapes source data',()=>{
+ const html=renderFRTLiquidationForm({...snapshot,requestedAmount:'100.00'});
+ assert.match(html,/data-frt-liquidation-requested="100.00"/);
+ assert.match(html,/data-frt-liquidation-draft-balance/);
+ assert.match(html,/Authoritative request amount/);
+ assert.match(html,/Saved liquidation/);
 });
