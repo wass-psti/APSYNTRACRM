@@ -3451,6 +3451,13 @@
       "file": "20261215090000_cp_tt_unified_ojt_persistent_credit.sql",
       "bytes": 15389,
       "sha256": "8ec06a6f4579e900f94ed2fec45f2683b47a99cb4cd352756ec5f8ca3d11fe19"
+    },
+    {
+      "version": "20261215100000",
+      "name": "cp_tt_unified_ojt_admin_parity",
+      "file": "20261215100000_cp_tt_unified_ojt_admin_parity.sql",
+      "bytes": 7190,
+      "sha256": "ef0d35ac43ab4bdb78cc67bc8f1ef0896e6a6f9b924d41ecaa6466e7763ef80a"
     }
   ],
   "applied_only": [
