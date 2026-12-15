@@ -20,7 +20,7 @@ ALTER TABLE private.tt_ojt_attendance
  ADD CONSTRAINT tt_ojt_policy_credit_complete CHECK (
   (policy_version IS NULL AND effective_late_rule IS NULL AND policy_previous_paid_ot_minutes IS NULL
    AND policy_snapshot IS NULL AND credited_regular_ms IS NULL AND credited_ot_ms IS NULL AND credit_calculated_at IS NULL)
-  OR (policy_version='CP-TT-UNIFIED-OJT-POLICY-01' AND effective_late_rule IS NOT NULL
+  OR (policy_version IS NOT NULL AND policy_version='CP-TT-UNIFIED-OJT-POLICY-01' AND effective_late_rule IS NOT NULL
    AND policy_previous_paid_ot_minutes IS NOT NULL AND policy_snapshot IS NOT NULL
    AND jsonb_typeof(policy_snapshot)='object' AND
     ((clock_out_at IS NULL AND credited_regular_ms IS NULL AND credited_ot_ms IS NULL AND credit_calculated_at IS NULL)
@@ -180,7 +180,7 @@ BEGIN
  END IF;
  IF a.clock_out_at IS NOT NULL AND a.policy_version IS NOT NULL
   AND NOT (COALESCE(a.closure_method IN ('nine_credited_hours','approved_overtime'),false)
-   OR (a.closure_method IS NULL AND a.clock_out_actor IS NULL AND a.clock_out_geo->>'source'='server-auto-clockout')) THEN
+   OR (a.closure_method IS NULL AND a.clock_out_actor IS NULL AND COALESCE(a.clock_out_geo->>'source','')='server-auto-clockout')) THEN
   PERFORM private.tt_ojt_bind_approved_ot(a,auth.uid());
   UPDATE private.tt_ojt_attendance SET policy_snapshot=NULL WHERE id=a.id RETURNING * INTO revised;
   INSERT INTO private.tt_ojt_audit(workspace_id,board_id,intern_id,record_id,actor_id,action,before_row,after_row,reason)
