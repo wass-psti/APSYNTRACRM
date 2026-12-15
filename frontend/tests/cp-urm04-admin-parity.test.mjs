@@ -19,7 +19,10 @@ test('CRM role management uses Admin tier; bootstrap-only diagnostics retain ide
  assert.match(app,/roleConfig\.adminVerified\(\)/);
  assert.match(app,/teamsController\?\.mount\(root\.querySelector\('#teams-route-host'\)\)/);
  assert.match(app,/if\(state\.view==='user-role-management'\)/);
- assert.match(app,/renderRoleConfiguration\(\{verified:state\.adminVerified/);
+ assert.match(app,/if\(parts\[0\]==='role-configuration'\)[\s\S]*?const destination='#\/native-application-access'/);
+ assert.match(app,/else if\(state\.view==='native-application-access'\)shell\(renderUserRoleManagement\(/);
+ assert.match(app,/applicationAccessOnly:true/);
+ assert.doesNotMatch(app,/else if\(state\.view==='role-configuration'\)shell\(renderRoleConfiguration/);
  assert.match(app,/state\.roleVerified=bootstrapVerified/);
  assert.match(app,/showEngineeringDiagnostics\(location\.search,state\.roleVerified===true\)/);
  assert.match(app,/if\(state\.adminVerified!==true\|\|!\(await roleConfig\.adminVerified\(\)\)\)/);
