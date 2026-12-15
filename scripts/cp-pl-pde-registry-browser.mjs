@@ -536,10 +536,25 @@ try{
      width:element.getBoundingClientRect().width,area:s.clientWidth,scroll:s.scrollWidth,
      field:field.getBoundingClientRect().height,checkbox:chip.getBoundingClientRect().height,
      scheme:getComputedStyle(element).colorScheme,compact:visible(mobile),
-     headerY:element.querySelector(".pl-drawer-header").getBoundingClientRect().top
+     headerY:element.querySelector(".pl-drawer-header").getBoundingClientRect().top,
+     // Resolved from the design token rather than copied, so widening the
+     // drawer in CSS does not silently leave this expectation behind.
+     maxWidth:(()=>{
+      const probe=document.createElement("div");
+      probe.style.cssText="position:absolute;visibility:hidden;width:var(--aps-working-drawer-width,72rem)";
+      document.body.appendChild(probe);
+      const resolved=probe.getBoundingClientRect().width;
+      probe.remove();
+      return resolved;
+     })()
     };
    });
-   assert.ok(Math.abs(m.width-(width>920?Math.min(1060,width-76):width))<=1);
+   // CP-CRM-FLUID-LAYOUT-01B widened the desktop drawer to
+   // min(--aps-working-drawer-width, 100vw - 48px) above 920; at or below 920
+   // it still fills the viewport.
+   assert.ok(Math.abs(m.width-(width>920?Math.min(m.maxWidth,width-48):width))<=1,
+    "lead drawer is "+m.width+" at "+width+" in "+mode+", expected "+
+    (width>920?Math.min(m.maxWidth,width-48):width));
    assert.ok(m.scroll<=m.area+1,"drawer content clips at "+width+" in "+mode);
    assert.ok(m.field>=38&&m.field<=48,"lead name must stay one normal-height control");
    assert.ok(m.checkbox>=15&&m.checkbox<=20,"assignee checkbox must not stretch with the row");
