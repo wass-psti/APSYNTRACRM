@@ -17,8 +17,11 @@ export function validateLiquidationFiles(files,savedCount=0){
  }
  return files;
 }
-const sameBytes=(a,b)=>a instanceof ArrayBuffer&&b instanceof ArrayBuffer&&
- a.byteLength===b.byteLength&&new Uint8Array(a).every((value,index)=>value===new Uint8Array(b)[index]);
+function sameBytes(a,b){
+ if(!(a instanceof ArrayBuffer)||!(b instanceof ArrayBuffer)||a.byteLength!==b.byteLength)return false;
+ const left=new Uint8Array(a),right=new Uint8Array(b);
+ return left.every((value,index)=>value===right[index]);
+}
 async function stableFileId(submissionKey,file,bytes){
  // The same submission and bytes produce the same object name on an exact retry.
  const digest=await globalThis.crypto.subtle.digest('SHA-256',bytes);
