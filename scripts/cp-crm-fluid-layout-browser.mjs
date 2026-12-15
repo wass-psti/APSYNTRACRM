@@ -136,20 +136,40 @@ try {
     await projectScrollbarPage.getByRole("button", { name: "First Lead", exact: true }).focus();
     await projectScrollbarPage.keyboard.press("Enter");
     const scrollbarDrawer = projectScrollbarPage.locator(".pl-lead-drawer[open]");
+    await scrollbarDrawer.waitFor({ state: "visible" });
     for (const width of sizes.filter((width) => width <= 920)) {
       await projectScrollbarPage.setViewportSize({ width, height: 850 });
       await projectScrollbarPage.waitForFunction((width) => innerWidth === width, width);
-      const geometry = await scrollbarDrawer.evaluate((element) => {
-        const viewport = document.documentElement.clientWidth;
-        const box = element.getBoundingClientRect();
-        return {
-          gutter: innerWidth - viewport, left: box.left, right: box.right, viewport,
-          contentFits: element.scrollWidth <= element.clientWidth + 1,
+      const geometry = await scrollbarDrawer.evaluate(async (element) => {
+        const measure = () => {
+          const viewport = document.documentElement.clientWidth;
+          const box = element.getBoundingClientRect();
+          return {
+            gutter: innerWidth - viewport, left: box.left, right: box.right, viewport,
+            contentFits: element.scrollWidth <= element.clientWidth + 1,
+          };
         };
+        // A resized dialog and its classic scrollbar can settle on separate frames.
+        // Wait for stability, not for the geometry we expect the assertions to prove.
+        let previous = measure();
+        let stableFrames = 0;
+        for (let frame = 0; frame < 16; frame++) {
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          const current = measure();
+          const unchanged = current.viewport === previous.viewport &&
+            current.gutter === previous.gutter && current.contentFits === previous.contentFits &&
+            Math.abs(current.left - previous.left) < 0.1 &&
+            Math.abs(current.right - previous.right) < 0.1;
+          stableFrames = unchanged ? stableFrames + 1 : 0;
+          if (stableFrames === 2) return current;
+          previous = current;
+        }
+        throw new Error("Project Leads drawer geometry did not settle: " + JSON.stringify(previous));
       });
       const label = theme + " Project Leads drawer with classic scrollbar at " + width;
       assert.ok(geometry.gutter > 0, "fixture must use a classic page scrollbar: " + label);
-      assert.ok(Math.abs(geometry.left) <= 1 && Math.abs(geometry.right - geometry.viewport) <= 1, label);
+      assert.ok(Math.abs(geometry.left) <= 1 && Math.abs(geometry.right - geometry.viewport) <= 1,
+        label + ": " + JSON.stringify(geometry));
       assert.ok(geometry.contentFits, label + " (drawer content)");
     }
     await scrollbarDrawer.getByRole("button", { name: "Close lead drawer" }).click();
@@ -168,8 +188,10 @@ try {
       const geometry = await panel.evaluate((drawer) => {
         const viewport = document.documentElement.clientWidth;
         const box = drawer.getBoundingClientRect();
-        return { gutter: innerWidth - viewport, left: box.left, right: box.right, width: box.width, viewport };
+        const pageFits = document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1;
+        return { pageFits, gutter: innerWidth - viewport, left: box.left, right: box.right, width: box.width, viewport };
       });
+      assert.ok(geometry.pageFits, theme + " CRM shell fits the usable viewport at " + width);
       const label = theme + " notification drawer at " + width;
       assert.ok(geometry.gutter > 0, "fixture must use a classic page scrollbar: " + label);
       assert.ok(geometry.left >= -1 && Math.abs(geometry.right - geometry.viewport) <= 1, label);
