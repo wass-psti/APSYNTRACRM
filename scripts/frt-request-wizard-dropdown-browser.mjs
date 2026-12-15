@@ -103,6 +103,18 @@ try {
   await page.locator('[name="expenseCategory"]').nth(1).selectOption("Freight In");
   await page.locator('[name="expenseAmount"]').nth(1).fill("85.25");
 
+  const po=page.locator('[name="poExpenseNumber"]');
+  assert.equal(await po.evaluate(element=>element.required),false);
+  assert.equal(await page.locator('[data-frt-po-options] option').count(),3);
+  await page.locator('[data-frt-po-options]').selectOption('legacy:cccccccc-cccc-4ccc-8ccc-cccccccccccc');
+  assert.equal(await po.inputValue(),'PO-001');
+  await page.waitForFunction(()=>document.querySelector('[data-frt-po-status]').textContent.includes('1234.56'));
+  await po.fill('MANUAL-PO');
+  await page.waitForFunction(()=>document.querySelector('[data-frt-po-options]').options.length===1);
+  assert.equal(await page.locator('[name="poExpenseOrderId"]').inputValue(),'');
+  await po.fill('PO-001');
+  await page.waitForFunction(()=>document.querySelector('[data-frt-po-options]').options.length===3);
+  await page.locator('[data-frt-po-options]').selectOption('native:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
   await page.locator(".frt-wizard-next").click();
   assert.equal(await step(), "2");
   await page.locator(".frt-wizard-back").click();
@@ -142,6 +154,10 @@ try {
     { category: "Freight In", amount: "85.25" },
   ]);
   assert.equal(submitted.recipientName, "");
+  assert.equal(submitted.poExpenseNumber,'PO-001');
+  assert.equal(submitted.poExpenseOrderId,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+  assert.equal(submitted.poExpenseRecordKind,'native');
+  assert.equal(submitted.orderIntakeNo,'OI-2026-01');
 
   const bounds = await page.locator(".frt-wizard-modal").evaluate((element) => {
     const rect = element.getBoundingClientRect();
@@ -258,13 +274,14 @@ try {
               document.documentElement.scrollWidth <= innerWidth,
             buttonsFit,
             sameRow,
+            poFits: stage!==1||[...dialog.querySelectorAll('[data-frt-po-expense] input:not([type=hidden]),[data-frt-po-options]')].every(control=>inBox(control.getBoundingClientRect(),body)),
             debug: [header.bottom, body.top, body.bottom, body.height, footer.top, footer.bottom, rect.bottom, scroller.scrollWidth, scroller.clientWidth, document.documentElement.scrollWidth],
           };
         }, stage);
         const label = theme + " " + width + "x" + height + " step " + stage;
         assert.equal(layout.width, expectedWidth, label);
         assert.equal(layout.columns, columns, label);
-        assert.equal(layout.fitsViewport && layout.onlyBodyScrolls && layout.buttonsFit, true,
+        assert.equal(layout.fitsViewport && layout.onlyBodyScrolls && layout.buttonsFit && layout.poFits, true,
           label + " " + JSON.stringify(layout));
         if (width >= 621) assert.equal(layout.sameRow, true, label + " " + JSON.stringify(layout));
       }

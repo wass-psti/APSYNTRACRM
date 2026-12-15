@@ -774,6 +774,9 @@ function applicationReadPending(){
   tradeLinkInitialRead;
 }
 let orderIntakeRoute=null,orderIntakeRecord=null,orderIntakeRecordRun=0,orderIntakeExpenseRefresh=null;
+// Keep domain-specific foreground refresh independent of platform and TimeTracker handlers.
+document.addEventListener('visibilitychange',()=>orderIntakeExpenseRefresh?.wake());
+window.addEventListener('focus',()=>orderIntakeExpenseRefresh?.wake());
 let orderIntakeActionRun=0;
 let orderIntakeCreateSave=null,orderIntakeCreateScope=null,orderIntakeEditorGeneration=0;
 const orderIntakeScope=()=>[state.context?.user_id,state.context?.workspace_id].join('|');
@@ -18824,14 +18827,13 @@ root.addEventListener('input',event=>{
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)checkpointTradeLinkRecovery();
  platformSync.visibilityChanged();
- orderIntakeExpenseRefresh?.wake();
  setBoardLoadingVisibility(root,document.hidden);
  if(!document.hidden)resumeTimeTrackerClock();
  if(!document.hidden)void refreshTimeTrackerEmployeeDirectory({onFocus:true});
 });
 // Window focus is distinct from document visibility: switching between two
 // visible application windows may not emit visibilitychange in either one.
-window.addEventListener('focus',()=>{platformSync.focusChanged();orderIntakeExpenseRefresh?.wake();});
+window.addEventListener('focus',()=>platformSync.focusChanged());
 window.addEventListener('focus',()=>{
  if(state.view==='board'&&state.tab==='items'&&state.board?.board?.id===state.boardId&&
     state.context?.user_id===auth.userId)

@@ -69,7 +69,7 @@ export async function mountFRTPoExpensePicker(view,{api,workspaceId,isCurrent=()
  const kind=host.querySelector('[name="poExpenseRecordKind"]');
  const select=host.querySelector('[data-frt-po-options]');
  const status=host.querySelector('[data-frt-po-status]');
- let generation=0,timer,options=[];
+ let generation=0,timer,options=[],lookupUnavailable=false;
  const current=()=>view.isConnected&&isCurrent();
  const render=rows=>{
   options=rows;
@@ -107,8 +107,9 @@ export async function mountFRTPoExpensePicker(view,{api,workspaceId,isCurrent=()
     'No available matching order. Manual entry is supported.';
    if(id.value)void showSummary();
    return true;
-  }catch{
+  }catch(error){
    if(ticket!==generation||!current())return false;
+   if(initial)lookupUnavailable=!['PGRST202','42883'].includes(error?.code)&&Number(error?.status)!==404;
    if(!initial){render([]);status.textContent='PO lookup unavailable. Manual entry is supported.';}
    return false;
   }
@@ -117,11 +118,16 @@ export async function mountFRTPoExpensePicker(view,{api,workspaceId,isCurrent=()
  // disabled so a pre-migration deployment cannot silently drop the reference.
  if(!await lookup(input.value,true)){
   if(!current())return false;
-  if(input.value.trim()){
-   host.hidden=false;
-   status.textContent='Saved PO reference could not be loaded. Reopen the form to retry before saving.';
+  if(lookupUnavailable){
+   host.hidden=false;input.disabled=id.disabled=kind.disabled=select.disabled=false;
+   status.textContent='PO lookup unavailable. Enter a reference manually or type to retry.';
+  }else{
+   if(input.value.trim()){
+    host.hidden=false;
+    status.textContent='Saved PO reference could not be loaded. Reopen the form to retry before saving.';
+   }
+   return false;
   }
-  return false;
  }
  input.addEventListener('input',()=>{
   id.value='';kind.value='';select.value='';
