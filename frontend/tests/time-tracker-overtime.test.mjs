@@ -165,6 +165,24 @@ test('signed OT snapshot accepts workspace-authorized HR, System Admin and boots
  await assert.rejects(()=>setup({role:'Employee',snapshot:{...valid,durationOtApprover:false}}).snapshot(board),
   /Team OT access is not authorized/);
 });
+test('filing-only System Admin can load the team OT roster without gaining decision controls',async()=>{
+ const snapshot={mode:'ACTIVE',actorId:admin,workspaceId:workspace,
+  scope:'AUTHORIZED_WORKSPACE_TEAM',bootstrapApprover:false,manualOtManager:true,
+  durationOtContract:'tt-duration-ot-1',durationOtApprover:false,
+  durationOtHrApprover:false,departmentOtApprover:false,otSelfApprover:false,
+  rows:[{...rows[0],canReviewOt:false,canReviewDuration:false,canEditDecision:false}],
+  ojtInterns:[{id:'00000000-0000-4000-8000-000000000009',name:'Intern One'}],
+  ojtOvertime:[]};
+ const result=await setup({role:'System Admin',snapshot}).snapshot(board);
+ assert.equal(result.access.manualOtManager,true);
+ assert.equal(result.access.durationOtApprover,false);
+ assert.equal(result.otRequests.length,1);
+ assert.equal(result.otRequests[0].canReviewOt,false);
+ assert.equal(result.access.ojtInterns.length,1);
+ const html=renderAll({requests:result.otRequests,access:result.access,now});
+ assert.match(html,/tt-ot-manual-open/);
+ assert.doesNotMatch(html,/data-action="tt-ot-(approve|reject|edit)"/);
+});
 test('legacy signed OT snapshots remain readable before the manual-OT migration is activated',async()=>{
  const snapshot={mode:'ACTIVE',actorId:admin,workspaceId:workspace,
   scope:'OWN_OT_ONLY',bootstrapApprover:false,rows:[]};

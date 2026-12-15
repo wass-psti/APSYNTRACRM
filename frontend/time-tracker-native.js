@@ -420,20 +420,21 @@ export class TimeTrackerNativeClient{
    if(durationOtApprover&&!departmentOtApprover&&
       !['HR','System Admin'].includes(access.moduleRole)&&access.platformRole!=='admin_general_manager')
     deny('Signed OT approver role does not match the TimeTracker workspace role');
-   if(response.scope==='AUTHORIZED_WORKSPACE_TEAM'&&
-      response.bootstrapApprover!==true&&!durationOtApprover)
-    deny('Team OT access is not authorized by the signed workspace role');
    const manualOtManager=response.manualOtManager===true;
+   // Administrative submission and review are separate signed capabilities.
+   if(response.scope==='AUTHORIZED_WORKSPACE_TEAM'&&
+      response.bootstrapApprover!==true&&!durationOtApprover&&!manualOtManager)
+    deny('Team OT access is not authorized by the signed workspace role');
    const allowed=new Set(access.overviewDirectory.map(u=>'cloud:'+u.id));
    const projected=projectTimeTrackerOtRows(response.rows).filter(row=>
     row.ownerId==='cloud:'+access.userId||
     (response.scope==='AUTHORIZED_WORKSPACE_TEAM'&&
      (response.bootstrapApprover===true||
-      (durationOtApprover&&(allowed.has(row.ownerId)||row.isManual)))));
-   otRequests=durationOtApprover&&Array.isArray(response.ojtOvertime)?
+      ((durationOtApprover||manualOtManager)&&(allowed.has(row.ownerId)||row.isManual)))));
+   otRequests=(durationOtApprover||manualOtManager)&&Array.isArray(response.ojtOvertime)?
     [...projected,...projectTimeTrackerOtRows(response.ojtOvertime)]:projected;
    // Active interns for the System Admin / HR OT employee picker.
-   const ojtInterns=durationOtApprover&&Array.isArray(response.ojtInterns)?
+   const ojtInterns=(durationOtApprover||manualOtManager)&&Array.isArray(response.ojtInterns)?
     Object.freeze(response.ojtInterns.filter(i=>isRecord(i)&&uuid.test(i.id||'')&&
      typeof i.name==='string'&&i.name.trim().length>=2&&i.name.length<=100)
      .slice(0,2000).map(i=>Object.freeze({id:i.id,name:i.name.trim()}))):Object.freeze([]);
@@ -1056,7 +1057,7 @@ export class TimeTrackerNativeClient{
   const before=await this.snapshot(boardId);
   if(before.access.otContractActive!==true||before.access.durationOtContractActive!==true||
      before.access.manualOtManager!==true)
-   deny('System Admin / HR manual duration OT submission is unavailable');
+   deny('System Admin / HR manual duration OT submission is unavailable (includes authorized IT filing)');
   const roster=timeTrackerOtManualRoster(before.access);
   const form=String(draft?.employeeId||'').startsWith('ojt:')?
    validateManualDurationOvertimeDraft(draft,roster):validatePlacedManualOvertimeDraft(draft,roster);
