@@ -11,6 +11,7 @@ on:
       - "supabase/migration-candidates/cp-frt-liquidation-01a2.sql"
       - "supabase/migrations/20261215072127_cp_frt_liquidation_01a2_persistent_expense_details.sql"
       - "supabase/migration-source-manifest.json"
+      - "scripts/verify-migration-source-manifest.mjs"
       - "sql/tests/cp-frt-liquidation-01a2-*.sql"
       - "scripts/cp-frt-flow03g-disposable-lifecycle-acceptance.sh"
       - "frontend/apps/FundTracker/**"
@@ -57,6 +58,8 @@ jobs:
           node --check scripts/fund-tracker-native-browser-acceptance.mjs
       - name: Verify generated stylesheet matches the ordered manifest
         run: node scripts/build-priority5-styles.mjs --check
+      - name: Verify registered Supabase migration source hashes and ledger mapping
+        run: node scripts/verify-migration-source-manifest.mjs
       - name: Run complete frontend unit and contract regression suite
         run: npm test
       - name: Qualify Fund Tracker lifecycle and extended liquidation in disposable PostgreSQL
