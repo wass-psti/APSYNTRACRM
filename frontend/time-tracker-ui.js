@@ -11,7 +11,7 @@ import {
 } from './time-tracker-native.js?v=cp-db-cpu-19a-20261209';
 import {timeTrackerManilaDay} from './time-tracker-policy.js';
 import {formatTimeTrackerAutoClockoutTime} from './time-tracker-auto-clockout.js';
-import {renderTimeTrackerOverview,projectTimeTrackerOverview} from './time-tracker-overview.js';
+import {renderTimeTrackerOverview,projectTimeTrackerOverview,mergeTimeTrackerOjtOverview} from './time-tracker-overview.js';
 import {renderTimeTrackerLog,timeTrackerLogRowsForSnapshot} from './time-tracker-log.js';
 import {renderTimeTrackerReports} from './time-tracker-reports.js';
 import {renderTimeTrackerCalendar} from './time-tracker-calendar.js';
@@ -800,13 +800,14 @@ export function projectTimeTrackerOjtView(result,selected,attendance,now=new Dat
   ...(row.clockOut&&Number.isSafeInteger(row.shiftPolicy?.creditedTotalMs)?{workDurationMs:row.shiftPolicy.creditedTotalMs}:{}),isOjt:true
  }));
  const directory=[{id:selected.id,display_name:attendance.name,status:'active'}];
- const overview=projectTimeTrackerOverview({
+ const baseOverview=projectTimeTrackerOverview({
   value:{version:1,records:records.map(row=>({
    id:row.id,ownerId:row.ownerId,clockIn:{timestamp:row.clockIn,location:row.location,department:row.department},
    clockOut:row.clockOut?{timestamp:row.clockOut}:null,
    ...(Number.isSafeInteger(row.workDurationMs)?{creditedMsOverride:row.workDurationMs}:{})
   }))},directory,userId:selected.id,moduleRole:'Employee',now
  });
+ const overview=mergeTimeTrackerOjtOverview(baseOverview,records.map(row=>({...row,internId:selected.id})),now,selected.id);
  const signed=attendance.sharedRead;
  const ownLog=records.map(row=>({...row,ownerId:'ojt:'+selected.id,clockOutBasis:row.clockOut?ojtClosureLabel(row.closureMethod):''}));
  const peerRows=signed?timeTrackerLogRowsForSnapshot({status:'VERIFIED_READ',sharedRead:signed}):[];
