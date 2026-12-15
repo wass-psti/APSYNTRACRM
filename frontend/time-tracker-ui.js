@@ -796,13 +796,15 @@ export function projectTimeTrackerOjtView(result,selected,attendance,now=new Dat
  const records=attendance.records.map(row=>({
   ...row,id:'ojt:'+row.id,ownerId:'cloud:'+selected.id,name:row.name||attendance.name,
   department:'OJT',classification:new Date(Date.parse(row.clockIn)+8*3600000).toISOString().slice(11,16)>'08:00'?'Late':'On time',
-  creditedMs:row.clockOut?creditedAttendanceMs(row.clockIn,row.clockOut):null,isOjt:true
+  creditedMs:row.clockOut?(row.shiftPolicy?.creditedTotalMs??creditedAttendanceMs(row.clockIn,row.clockOut)):null,
+  ...(row.clockOut&&Number.isSafeInteger(row.shiftPolicy?.creditedTotalMs)?{workDurationMs:row.shiftPolicy.creditedTotalMs}:{}),isOjt:true
  }));
  const directory=[{id:selected.id,display_name:attendance.name,status:'active'}];
  const overview=projectTimeTrackerOverview({
   value:{version:1,records:records.map(row=>({
    id:row.id,ownerId:row.ownerId,clockIn:{timestamp:row.clockIn,location:row.location,department:row.department},
-   clockOut:row.clockOut?{timestamp:row.clockOut}:null
+   clockOut:row.clockOut?{timestamp:row.clockOut}:null,
+   ...(Number.isSafeInteger(row.workDurationMs)?{creditedMsOverride:row.workDurationMs}:{})
   }))},directory,userId:selected.id,moduleRole:'Employee',now
  });
  const signed=attendance.sharedRead;
