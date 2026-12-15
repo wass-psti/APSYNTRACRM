@@ -1,7 +1,7 @@
 import {isTimeTrackerHomeNoteRequired} from './time-tracker-offsite-note.js';
 import {TT_LOCATIONS,creditedAttendanceMs,creditedAttendanceRecordMs,completedLogWorkDurationMs,manilaClockMinutes,TT_PHT_OFFSET_MS} from './time-tracker-policy.js';
 export {TT_LOCATIONS,creditedAttendanceMs} from './time-tracker-policy.js';
-import {projectTimeTrackerOverview,TT_TEAM_OVERVIEW_ROLES} from './time-tracker-overview.js';
+import {projectTimeTrackerOverview,mergeTimeTrackerOjtOverview,TT_TEAM_OVERVIEW_ROLES} from './time-tracker-overview.js';
 import {projectTimeTrackerLog} from './time-tracker-history.js';
 import {projectTimeTrackerOtRows,legacyPlacedOtMinutes,canPlaceHistoricalOvertime,validateHistoricalOvertimePlacement,validatePlacedEmployeeOvertimeDraft,validatePlacedManualOvertimeDraft,validateManualDurationOvertimeDraft,validateOvertimeRequestEdit,timeTrackerOtManualRoster,TT_OT_WRITES_ACCEPTED} from './time-tracker-overtime.js';
 import {projectTimeTrackerTeamDirectory,projectTimeTrackerTeamDepartments,TT_TEAM_DEPARTMENTS,validTimeTrackerDepartmentName} from './time-tracker-team.js';
@@ -112,7 +112,7 @@ export function projectOwnOvertime(value,userId){
    start:typeof x.start==='string'?x.start.slice(0,5):'—',
    end:typeof x.end==='string'?x.end.slice(0,5):'—',
    durationMinutes:Number.isInteger(x.durationMinutes)&&x.durationMinutes>=0&&
-    x.durationMinutes<=960?x.durationMinutes:null,
+    x.durationMinutes<=1200?x.durationMinutes:null,
    task:String(x.task||'').slice(0,160)
  }))
  .sort((a,b)=>b.date.localeCompare(a.date)).slice(0,200);
@@ -565,7 +565,8 @@ export class TimeTrackerNativeClient{
    ojtRoster,ojtAdmin,ojtAdminAttendance,
    records,otRequests,autoClockout,autoClockoutUnavailable,
    // Public Overview: everyone's attendance today, read-only, for non-admin roles.
-   overview:sharedRead?.overview||overview,log,
+   overview:mergeTimeTrackerOjtOverview(sharedRead?.overview||overview,
+    ojtAdminAttendance?.records||sharedRead?.internAttendance||ojtSharedAttendance||[]),log,
    revision:row?Number(row.revision):0,active:records.find(x=>x.status==='Active')||null};
  }
  /** Set (or clear, rule=null) one employee's late rule, then verify by signed readback. */
