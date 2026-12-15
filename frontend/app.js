@@ -243,12 +243,12 @@ import {getFRTBrowserStorage,createFRTRequestDraftStore,createFRTDuplicateGuard,
 import {mountFRTRecipientUI} from './frt-recipient-ui.js';
 import {renderFRTBoardSignedSnapshot} from './frt-board-signed-snapshot.js';
 import {canSubmitFRTComment,renderFRTComments,renderFRTActivityEvents,renderFRTActivityFilters,renderFRTNotifications,renderFRTNotificationSummary} from './frt-collaboration-ui.js';
-import {loadFRTAttachmentCounts,loadFRTAttachmentCountsByCompany,loadFRTAttachmentPage,resolveFRTAttachmentRequest} from './frt-attachment-metadata.js';
+import {loadFRTAttachmentCounts,loadFRTAttachmentCountsByCompany,loadFRTAttachmentPage,resolveFRTAttachmentRequest} from './frt-attachment-metadata.js?v=cp-frt-attachments-01a-20261215';
 import {FRTAttachmentTransfer} from './frt-attachment-transfer.js';
 import {validateFRTEditSnapshot,hydrateFRTEditWizard,collectFRTEditPayload} from './frt-request-edit.js';
 import {canEditFRTRequest} from './apps/FundTracker/registry-model.js';
 import {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidationForm} from './frt-liquidation-ui.js';
-import {renderFRTActionReview} from './frt-finance-ui.js';
+import {renderFRTActionReview} from './frt-finance-ui.js?v=cp-frt-attachments-01a-20261215';
 import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './frt-archive-ui.js';
 import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
 import {renderFRTCompanyProfileEditor,hydrateFRTCompanyProfileForm} from './frt-company-profile.js';
@@ -259,7 +259,7 @@ import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
 import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-request-optional-payee-20261209';
 import {createFRTNativeContextCache,reuseFRTNativeContext} from './frt-native-context-cache.js?v=cp-frt-ui-03b5-context-20261211';
 import {renderFundTrackerNative} from './fund-tracker-ui.js';
-import {prepareFundTrackerRegistryReact,mountFundTrackerRegistryReact,disposeFundTrackerRegistryReact,createFRTAttachmentZip} from './fund-tracker-react-host.js?v=cp-crm-fe-mod-03a-20261207';
+import {prepareFundTrackerRegistryReact,mountFundTrackerRegistryReact,disposeFundTrackerRegistryReact,createFRTAttachmentZip} from './fund-tracker-react-host.js?v=cp-frt-attachments-01a-20261215';
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref} from './fund-tracker-application.js';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js';
 import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js';
