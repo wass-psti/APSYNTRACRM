@@ -20,14 +20,23 @@ export function createMaterialRegistryHost({loadHost=()=>import(HOST_URL)}={}){
  function mount({container,model,filters={},auth,api,userId,workspaceId}={}){
   if(!loaded||!container?.isConnected||!model?.automatic||model.adding||!api||
      !auth?.isSignedIn||auth.userId!==userId||!userId||model.projection.scope.workspaceId!==workspaceId)return false;
-  if(active?.container===container&&active.userId===userId&&active.workspaceId===workspaceId)return true;
+  const presentation={model,filters};
+  const signature=JSON.stringify(presentation);
+  if(active?.container===container&&active.userId===userId&&active.workspaceId===workspaceId&&active.auth===auth&&active.api===api){
+   if(active.signature===signature)return true;
+   if(typeof active.mounted.update==='function'){
+    if(active.mounted.update(presentation)===false)return false;
+    active.signature=signature;
+    return true;
+   }
+  }
   dispose();
   const fallback=container.innerHTML;
   let mounted;
   try{
    mounted=loaded.mountMaterialRegistryHost(container,{model,filters,auth,api,userId,workspaceId});
    if(!container.querySelector('[data-ms-react-table]'))throw Error('Registry did not render');
-   active={container,mounted,userId,workspaceId};
+   active={container,mounted,auth,api,signature,userId,workspaceId};
    container.setAttribute('data-ms-react-root','true');
    return true;
   }catch(error){
