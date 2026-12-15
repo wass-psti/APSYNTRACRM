@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {projectTimeTrackerOjtView,renderTimeTrackerNative,timeTrackerOjtLiveCredit,timeTrackerSessionElapsed,timeTrackerGoalRemaining} from '../time-tracker-ui.js';
+import {timeTrackerLogHours,timeTrackerLogRowsForSnapshot} from '../time-tracker-log.js';
 import {reconcileOjtAttendanceSnapshot} from '../apps/TimeTracker/time-tracker-ojt.js';
 
 const internA='21000000-0000-4000-8000-000000000001';
@@ -115,4 +116,20 @@ test('signed late and long-OT goals are not forced into regular 9–15 hour disp
  assert.equal(timeTrackerSessionElapsed(late.shiftCreditStart,late.scheduledCutoff,8*3600000,late).progress,1);
  const long={shiftCreditStart:'2026-11-30T00:00:00Z',scheduledCutoff:'2026-12-01T06:30:00Z'};
  assert.equal(timeTrackerGoalRemaining(long.shiftCreditStart,'2026-11-30T10:00:00Z',28.5*3600000,long),'19h 30m to goal');
+});
+
+
+test('active OJT Log receives signed shift and OT start from admin or shared snapshot',()=>{
+ const policy={shiftCreditStart:'2026-11-30T00:00:00Z',regularShiftEnd:'2026-11-30T10:00:00Z',
+  scheduledCutoff:'2026-11-30T14:30:00Z',paidOtMinutes:270};
+ const row={...cliveRow,shiftPolicy:policy};
+ for(const snapshot of [
+  {status:'VERIFIED_READ',access:{moduleRole:'System Admin'},ojtAdminAttendance:{records:[row]}},
+  {status:'VERIFIED_READ',access:{moduleRole:'Employee'},sharedRead:{internAttendance:[row],log:{rows:[]}}}
+ ]){
+  const hours=timeTrackerLogHours(timeTrackerLogRowsForSnapshot(snapshot)[0]);
+  assert.equal(hours.shiftStartAt,Date.parse(policy.shiftCreditStart));
+  assert.equal(hours.otStartAt,Date.parse(policy.regularShiftEnd));
+  assert.equal(hours.totalMs,null);
+ }
 });
