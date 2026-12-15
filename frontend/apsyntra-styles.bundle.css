@@ -49237,7 +49237,13 @@ html[data-aps-monday-theme="dark"] #app .ft3-request-load-more{border-top-color:
 #app .ft3-new-retry:hover{background:#e9f5f2}
 @media(max-width:980px){#app .ft3-new-composer{grid-template-columns:minmax(0,1fr)}#app .ft3-new-vehicle,#app .ft3-new-container,#app .ft3-new-next-steps{grid-column:1}}
 @media(max-width:640px){#app .ft3-new-request{padding:17px 10px 28px}#app .ft3-new-title{padding:21px 18px;border-radius:17px}#app .ft3-new-title::after{content:none}#app .ft3-new-title h2{font-size:24px}#app .ft3-new-title p{max-width:100%;font-size:11px}#app .ft3-new-progress{gap:7px;margin-bottom:13px}#app .ft3-new-progress li{padding:9px 10px;font-size:9px}#app .ft3-new-progress li::before{width:1.5625rem;height:1.5625rem}#app .ft3-new-panel{padding:14px;border-radius:14px}#app .ft3-new-type{padding:14px}#app .ft3-new-options{grid-template-columns:1fr}#app .ft3-new-option-body{min-height:4.75rem;padding:12px}#app .ft3-new-fields,#app .ft3-new-vehicle,#app .ft3-new-container{grid-template-columns:minmax(0,1fr)}#app .ft3-new-vehicle>.ft3-new-panel:last-child,#app .ft3-new-container>.ft3-new-panel:last-child{grid-column:1}#app .ft3-new-next-steps{padding:15px}#app .ft3-new-submit{min-height:3rem}}
-@media(max-width:380px){#app .ft3-new-progress li{gap:8px;padding:8px}#app .ft3-new-progress li::before{width:1.4375rem;height:1.4375rem}}
+/* Let each phone step use the width of its label. Move the whole step
+   to another row if the available space or font cannot fit all three. */
+@media(max-width:440px){
+ #app .ft3-new-progress{display:flex;flex-flow:row wrap;gap:7px}
+ #app .ft3-new-progress li{box-sizing:border-box;flex:1 0 max-content;max-width:100%;flex-direction:column;gap:5px;padding:8px 4px;text-align:center;justify-content:flex-start}
+ #app .ft3-new-progress li::before{width:1.4375rem;height:1.4375rem}
+}
 html[data-aps-monday-theme="dark"] #app .ft3-new-request{color:var(--crm-native-ink)}
 html[data-aps-monday-theme="dark"] #app .ft3-new-title{border-color:var(--crm-native-border);background:linear-gradient(125deg,#1b303b 0%,#1d3441 100%);box-shadow:none}
 html[data-aps-monday-theme="dark"] #app .ft3-new-title h2{color:var(--crm-native-ink)}

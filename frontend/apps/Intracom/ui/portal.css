@@ -1,6 +1,6 @@
 .ic-react-root .ic-portal {
   display: grid;
-  grid-template-columns: 14.5rem minmax(0, 1fr);
+  grid-template-columns: 16.5rem minmax(0, 1fr);
   min-width: 0;
   min-height: 42rem;
   overflow: hidden;
@@ -105,8 +105,9 @@
 }
 
 .ic-react-root .ic-portal__nav-label {
-  min-width: 0;
-  flex: 1 1 auto;
+  min-width: max-content;
+  flex: 1 0 auto;
+  white-space: nowrap;
 }
 
 .ic-react-root .ic-portal__nav-count {
@@ -906,7 +907,8 @@
   }
 
   .ic-react-root .ic-portal__nav-item {
-    width: auto;
+    flex: 0 0 auto;
+    width: max-content;
     min-width: max-content;
     min-height: 2.4rem;
   }
