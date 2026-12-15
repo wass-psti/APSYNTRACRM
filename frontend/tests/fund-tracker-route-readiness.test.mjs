@@ -13,5 +13,5 @@ test('Fund Tracker same-board navigation never publishes a new view with the pre
   assert.doesNotMatch(route.slice(0, route.indexOf('await loadFRTFinance')), /\brender\s*\(/);
   const load = app.slice(app.indexOf('async function loadFRTFinance('), app.indexOf('// Reuse the existing signed collaboration contracts'));
   assert.match(load, /state\.frtFinanceBusy=true;state\.frtFinance=null;[^\n]*render\(\)/);
-  assert.match(load, /state\.frtFinanceBusy=false;render\(\)/);
+  assert.match(load, /state\.frtFinanceBusy=false;renderBackground\(\)/);
 });

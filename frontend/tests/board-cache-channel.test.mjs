@@ -185,7 +185,7 @@ test('overview board item totals use the refreshed signed board-list snapshot',a
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/let changedBoards=refreshBoardCatalog&&!nativeModuleId&&JSON\.stringify\(state\.boards\)!==JSON\.stringify\(boards\)/);
  assert.match(app,/if\(refreshBoardCatalog&&!nativeModuleId\)state\.boards=boards/);
- assert.match(app,/if\(changedBoards\|\|roleChanged\|\|reason!=='broadcast'\)render\(\)/);
+ assert.match(app,/if\(changedBoards\|\|roleChanged\|\|reason!=='broadcast'\)renderBackground\(\)/);
 });
 test('all native global-search read RPCs preserve cached Board snapshots',async()=>{
  const names=[
@@ -297,7 +297,7 @@ test('UI hooks source-cache invalidation into signed reconciliation and lifecycl
  assert.match(app,/window\.addEventListener\('focus',\(\)=>platformSync\.focusChanged\(\)\)/);
  assert.match(app,/window\.addEventListener\('pageshow',event=>\{\s*if\(event\.persisted\)platformSync\.focusChanged\(\)/);
  assert.doesNotMatch(app,/if\(state\.view==='board'&&\(boardId===null\|\|boardId===state\.boardId\)\)/);
- assert.match(app,/if\(tab==='fueltrack'&&boardId===FUELTRACK_V3_ID\)\{[\s\S]*?await loadFuelTrackBackend\(serial\)[\s\S]*?await loadFuelTrackActivity\(serial\)/);
+ assert.match(app,/if\(tab==='fueltrack'&&boardId===FUELTRACK_V3_ID\)\{[\s\S]*?await loadFuelTrackBackend\(serial,\{background:true\}\)[\s\S]*?await loadFuelTrackActivity\(serial\)/);
  assert.match(app,/if\(tab==='tradelink'&&boardId===TRADELINK_BOARD_ID\)\{/);
  assert.match(app,/await loadTradeLinkActivity\(serial\)/);
  assert.match(app,/await loadTradeLinkDrafts\(serial\)/);
