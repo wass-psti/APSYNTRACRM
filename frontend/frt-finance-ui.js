@@ -472,12 +472,12 @@ export function renderFRTFinanceReadOnly({
   html+='<div class="frt-ref-company-switch" role="group" aria-label="Select authorized FRT company">'+
    result.companies.map(c=>'<button type="button" class="frt-ref-company-choice '+
     (c.code===result.companyCode?'is-active':'')+'" data-action="frt-finance-company" data-code="'+
-    escape(c.code)+'" title="'+escape(c.name)+'" aria-pressed="'+String(c.code===result.companyCode)+'" '+(busy?'disabled':'')+'>'+escape(c.code)+
+    escape(c.code)+'" title="'+escape(c.name)+'" aria-label="Select '+escape(c.code)+' company, '+escape(c.short_name||c.name)+'" aria-pressed="'+String(c.code===result.companyCode)+'" '+(busy?'disabled':'')+'>'+escape(c.code)+
     (c.code===result.companyCode?frtReferenceIcon('check'):'')+'</button>').join('')+'</div>';
  }
  if(result?.status==='PASS'&&result.companyCode){
   html+='<button type="button" class="frt-ref-company-profile" data-action="frt-company-profile-open" data-code="'+
-   escape(result.companyCode)+'">'+frtReferenceIcon('building-2')+'Company Profile</button>';
+   escape(result.companyCode)+'" aria-label="Manage company profiles for WAO, WASS and PSTI">'+frtReferenceIcon('building-2')+'Manage Companies</button>';
  }
  html+='</header><nav class="frt-ref-nav" aria-label="Fund Tracker sections">'+
   FUND_TRACKER_NAV.map(([key,label,icon])=>
