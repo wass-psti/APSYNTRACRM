@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
 import {createOrderIntakeReadState} from '../order-intake-read-state.js';
 
 function deferred(){
@@ -64,4 +67,19 @@ test('failed background refresh retains the last successful rows',async()=>{
  assert.equal(reader.read(scope).busy,false);
  assert.match(reader.read(scope).error,/synthetic network failure/);
  assert.deepEqual(reader.read(scope).rows,[row('one','PO-1')]);
+});
+
+
+test('Order Intake refresh keeps selections and refreshes record details without a foreground redraw',()=>{
+ const start=app.indexOf("else if(orderAction.dataset.oiAction==='refresh'){");
+ const end=app.indexOf("}else if(orderAction.dataset.oiAction==='more')",start);
+ const refresh=app.slice(start,end);
+ assert.ok(start>=0&&end>start);
+ assert.doesNotMatch(refresh,/orderIntakeTable\.selected\.clear/);
+ assert.match(refresh,/currentOrderIntakeRead\(\)\.refresh\(scope,completeOrderIntakeView\(\)\)/);
+ assert.match(refresh,/loadOrderIntakeRecord\(orderIntakeRoute,scope,\{background:true\}\)/);
+ const recordStart=app.indexOf('async function loadOrderIntakeRecord(');
+ const recordEnd=app.indexOf('// A record action is not a navigation request.',recordStart);
+ const loader=app.slice(recordStart,recordEnd);
+ assert.match(loader,/if\(background\)renderBackground\(\);else render\(\)/);
 });
