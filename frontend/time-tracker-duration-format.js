@@ -18,3 +18,9 @@ export function parseTimeTrackerDuration(value,{maxHours=744}={}){
  const result=(hours*3600+minutes*60+seconds)*1000;
  return Number.isSafeInteger(result)&&result<=maxHours*3600000?result:null;
 }
+
+/** Whole-minute overtime display for totals, including multi-day aggregates. */
+export function formatTimeTrackerHoursMinutes(minutes){
+ if(!Number.isSafeInteger(minutes)||minutes<0)return '—';
+ return Math.floor(minutes/60)+'h '+String(minutes%60).padStart(2,'0')+'m';
+}
