@@ -137,9 +137,9 @@ test('route completion uses the tested stale-response guard and hash navigation 
 test('the shell DOM helper updates content without replacing the shell, sidebar, or header',()=>{
  assert.equal(typeof updateExistingApplicationShell,'function');
  const source = readFileSync('frontend/application-shell-dom.js','utf8');
- assert.match(source,/if\(!preserveContent\)existing\.querySelector\('\.main-content'\)\.innerHTML=body/);
+ assert.match(source,/if \(!preserveContent\) existing\.querySelector\('\.main-content'\)\.innerHTML = body/);
  assert.match(source,/const crumb=existing\.querySelector\('\.breadcrumb strong'\)/);
- assert.match(source,/if\(crumb&&crumb\.textContent!==breadcrumb\)crumb\.textContent=breadcrumb/);
+ assert.match(source,/if\(crumb\.textContent!==breadcrumb\)crumb\.textContent=breadcrumb/);
 
  assert.match(source,/aria-current/);
 });
