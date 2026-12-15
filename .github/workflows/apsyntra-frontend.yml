@@ -1,4 +1,5 @@
 name: APSYNTRA CRM Frontend Validation
+# CP-FRT-LIQUIDATION-01B runs the full frontend regression on its feature branch.
 # CP-FT-DROPDOWN-01B validates the shared saved-account catalog.
 # CP-CRM-BOARDS-ICON-01 validates semantic Lucide board rendering on all board surfaces.
 concurrency:
