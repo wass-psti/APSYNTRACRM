@@ -70,7 +70,7 @@ jobs:
       - name: Qualify Fund Tracker lifecycle and extended liquidation in disposable PostgreSQL
         run: bash scripts/cp-frt-flow03g-disposable-lifecycle-acceptance.sh
       - name: Install Chromium for native renderer browser acceptance
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - name: Verify Fund Tracker native renderer and responsive layout in Chromium
         run: node scripts/fund-tracker-native-browser-acceptance.mjs
       - name: Build GitHub Pages production assets
