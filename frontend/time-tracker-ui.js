@@ -827,7 +827,7 @@ export function projectTimeTrackerOjtView(result,selected,attendance,now=new Dat
 }
 export function renderTimeTrackerNative({
  result=null,displayName='',referenceShell=false,busy=false,clockPending=false,clockPendingAction='clock-out',locationPreference='',workPlanDraft='',ojtWorkPlanDraft='',geoPromptVisible=false,geoPermission='unknown',geoMessage='',clockStage='idle',clockCorrectionNotice='',error='',success='',period='all',view='clock',now=new Date(),employeesSearch='',employeesTab='directory',employeesDepartment='',overviewFilters={},logFilters={},reportFilters={},calendarMonth='',calendarSelectedDay='',otFilters={},otManualVisibleCount=50,otExpandedRequestIds=[],otModalOpen=false,otDraft={},hoursWeekOffset=0,hoursMonth='',hoursSelectedDay='',teamEligible=false,teamDirectory=null,teamFilters={},teamBusy=false,teamError='',monitorResult=null,monitorHistory=[],monitorBusy=false,monitorError='',
- logGpsEligible=false,logGpsData=null,logGpsBusy=false,logGpsError='',logGpsErrorRecordId='',logExpandedRecordIds=[],mapEnabled=false,mapTheme='map',gpsEligible=false,gpsData=null,gpsView='map',gpsFilters={},gpsBusy=false,gpsError='',
+ logGpsEligible=false,logGpsData=null,logGpsBusy=false,logGpsError='',logGpsErrorRecordId='',logExpandedRecordIds=[],mapEnabled=false,mapTheme='map',gpsEligible=false,gpsData=null,gpsView='map',gpsFilters={},gpsBusy=false,gpsError='',geofence=null,geofenceDraft={},geofenceAssignDraft={},geofenceBusy=false,geofenceError='',geofenceSuccess='',
  adminEligible=false,adminFullAccess=adminEligible,adminCanCreate=adminFullAccess,adminDirectory=[],adminSelectedIds=[],adminEditor=null,adminDeleteConfirm=null,adminBusy=false,adminError='',adminSuccess='',
  ojtSelected=null,ojtAttendance=null,ojtBusy=false,ojtPending=false,ojtError='',ojtSuccess='',
  ojtLocationSelection='Office-Base Duty',ojtGeoProgress='',gpsDiagnosticsAvailable=false
@@ -943,7 +943,9 @@ export function renderTimeTrackerNative({
  });
  if(selected==='gps')html+=renderTimeTrackerGps({
   data:gpsData,eligible:gpsEligible,view:gpsView,filters:gpsFilters,
-  loading:gpsBusy,error:gpsError,now,mapEnabled
+  loading:gpsBusy,error:gpsError,now,mapEnabled,
+  geofence,geofenceDraft,geofenceAssignDraft,geofenceBusy,geofenceError,geofenceSuccess,
+  directory:result?.access?.overviewDirectory||[]
  });
  if(selected==='monitor'){
   html+=referencePage?renderReferenceMonitor({result:monitorResult,history:monitorHistory,loading:monitorBusy,error:monitorError,now}):renderTimeTrackerMonitor({

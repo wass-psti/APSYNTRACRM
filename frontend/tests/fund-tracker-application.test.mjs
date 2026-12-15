@@ -133,7 +133,7 @@ test("native renderer keeps semantic application structure and existing FRT dele
     '<main class="frt-app-content">',
     '<footer class="frt-app-footer">',
     "Fund Tracker",
-    "GENERAL_MANAGER",
+    "System Admin",
     "Watchdog Automation Sales &amp; Services",
     'data-action="frt-finance-view" data-view="tracker"',
     'data-action="frt-finance-view" data-view="executive"',

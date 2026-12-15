@@ -2,6 +2,7 @@
  * The backend remains the final authorization authority for each individual write.
  */
 import {MODULE_ROLE_OPTIONS,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS} from './user-role-management.js';
+import {FRT_MODULE_ID,frtRoleForSelection} from './frt-role-choices.js';
 import {nativeAccessRoleOptions,hasSeparatedNativeAccess,nativeAccessRole,isIneffectiveCharterLegacy,fueltransClientAccessAllowed,isFueltransClientRole,isAuxiliaryAccessApplication} from './native-access-policy.js?v=cp-native-access-split-02d';
 
 export function planUserRoleBatch(data,{userIds=[],actorUserId=null,scope,resourceId,role,enabled=true,nativeAccessOnly=false}={}){
@@ -63,8 +64,12 @@ export function planUserRoleBatch(data,{userIds=[],actorUserId=null,scope,resour
    throw Error('Protected board owner cannot be modified: '+user.email);
   const isActive=scope==='board'?Boolean(record):Boolean(record?.enabled);
   if(!enabled&&!isActive){unchanged.push(userId);continue;}
-  if(enabled&&isActive&&record.role===role){unchanged.push(userId);continue;}
-  operations.push(Object.freeze({userId,scope,resourceId,role:enabled?role:record.role,
+  // Preserve the exact legacy Finance Approver code when Finance / Executive
+  // is selected again. Access-only grants continue to use the stored role.
+  const selectedRole=scope==='module'&&resourceId===FRT_MODULE_ID&&role==='FINANCE_MANAGER'
+   ?frtRoleForSelection(role,record?.role):role;
+  if(enabled&&isActive&&record.role===selectedRole){unchanged.push(userId);continue;}
+  operations.push(Object.freeze({userId,scope,resourceId,role:enabled?selectedRole:record.role,
    enabled,expectedUpdatedAt:record?.updatedAt||null,
    ...(resourceId==='project-leads'?{expectedRevision:record.revision,expectedProjectUserId:record.projectUserId}:{}),
    ...(resourceId==='fueltrans'&&record?.clientManaged===true?{clientManaged:true}:{})}));

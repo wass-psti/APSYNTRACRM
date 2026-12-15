@@ -97,10 +97,10 @@ test('GPS app wiring retains privacy and clears state on logout and expiry',()=>
  assert.match(app,/state\.ttGpsRunId\+\+/);
  assert.match(app,/function timeTrackerGpsEvidenceEligible\(\)/);
  assert.match(app,/\['Supervisor','HR','System Admin'\]\.includes\(state\.ttAttendance\?\.access\?\.moduleRole\)/);
- assert.match(app,/logGpsEligible:timeTrackerGpsEvidenceEligible\(\)/);
+ assert.match(app,/logGpsEligible:timeTrackerLogGpsEligible\(\)/);
  assert.match(app,/gpsEligible:timeTrackerGpsEvidenceEligible\(\)/);
- assert.match(app,/mapEnabled:auth\.isSignedIn&&state\.ttAttendance\?\.status==='VERIFIED_READ'&&timeTrackerGpsEvidenceEligible\(\)/);
- assert.match(app,/timeTrackerSignedMapConfigs\(\)[\s\S]*?timeTrackerGpsEvidenceEligible\(\)/);
+ assert.match(app,/mapEnabled:auth\.isSignedIn&&state\.ttAttendance\?\.status==='VERIFIED_READ'&&timeTrackerMapEligible\(\)/);
+ assert.match(app,/timeTrackerSignedMapConfigs\(\)[\s\S]*?!timeTrackerMapEligible\(\)/);
 });
 
 test('GPS reference redesign renders accessible mapped tabs, counters and filters',()=>{
