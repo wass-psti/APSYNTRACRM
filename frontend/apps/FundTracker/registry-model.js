@@ -75,7 +75,7 @@ export function frtReferenceActions(row,role,detailBusy=false){
  const hasId=typeof row.requestId==='string'&&row.requestId.length>0;
  const editable=canEditFRTRequest(row,role);
  const item=(label,icon,action='',props={})=>({label,icon,action,...props});
- const unavailable='Attachment transfer is not yet qualified';
+ const unavailable='Attachment metadata unavailable — refresh to retry';
  const knownCount=Number.isSafeInteger(row.attachmentCount)&&row.attachmentCount>=0;
  return {
   quick:[
