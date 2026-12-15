@@ -3493,6 +3493,13 @@
       "file": "20261215150000_cp_tt_geofence_01_sites_and_enforcement.sql",
       "bytes": 28287,
       "sha256": "99b59598532c10655fdbe7e82a2806dc0e46a0ac7ce5fd2c9c905795dece55ca"
+    },
+    {
+      "version": "20261215160000",
+      "name": "cp_tt_ot_strict_approval_authority",
+      "file": "20261215160000_cp_tt_ot_strict_approval_authority.sql",
+      "bytes": 17307,
+      "sha256": "f285019a783c256625c6f022ec3d3c553c073640d6dbf338cd04c4d34d63c30b"
     }
   ],
   "applied_only": [
