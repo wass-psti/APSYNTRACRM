@@ -169,6 +169,34 @@ try {
     );
   }
   await nativeRoot.getByRole("button", { name: "Exit presentation" }).click();
+  for (const width of [1440, 834, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const labels = nativeRoot.locator(".ic-portal__nav-label");
+    assert.ok((await labels.count()) > 3);
+    await page.waitForFunction((width) => innerWidth === width, width);
+    assert.equal(
+      await labels.evaluateAll((elements) =>
+        elements.every((label) => {
+          const range = document.createRange();
+          range.selectNodeContents(label);
+          const content = range.getBoundingClientRect();
+          const button = label.closest("button").getBoundingClientRect();
+          const lineTops = new Set(
+            [...range.getClientRects()]
+              .filter((rect) => rect.width > 0)
+              .map((rect) => Math.round(rect.top)),
+          );
+          return (
+            lineTops.size === 1 &&
+            content.left >= button.left - 1 &&
+            content.right <= button.right + 1
+          );
+        }),
+      ),
+      true,
+      "Portal navigation labels must fit without wrapping at " + width,
+    );
+  }
   await page.setViewportSize({ width: 1440, height: 900 });
 
   const gallery = page.locator(".ic-ui-preview");

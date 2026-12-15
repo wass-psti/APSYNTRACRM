@@ -42573,6 +42573,55 @@ html[data-aps-monday-theme="dark"] #app#app .main.aps-app-reference {
 #app#app .aps-app-reference .ic-react-root .ic-portal__sidebar-footer {
   flex: 1 1 100%; justify-content: flex-end; padding: 6px 4px 0; border-top: 1px solid var(--ref-line);
 }
+/* CP-CRM-FLUID-LAYOUT-01B: expand working surfaces, not the words inside controls. */
+:root {
+  --aps-working-dialog-width: 46rem;
+  --aps-working-drawer-width: 72rem;
+}
+
+/* Multi-field dialogs opened by the common CRM shell. Keep confirmations and
+   dedicated editors (Order Intake and Fund Tracker) at their own dimensions. */
+body > .modal-backdrop:not([data-oi-editor], .frt-wizard-backdrop) > .modal:has(> #modal-form > .field ~ .field ~ .field) {
+  max-width: var(--aps-working-dialog-width);
+}
+
+body > .modal-backdrop:not([data-oi-editor], .frt-wizard-backdrop) > .modal:has(> #modal-form > .field ~ .field ~ .field) > #modal-form > .modal-actions {
+  flex-wrap: wrap;
+}
+
+@media (min-width: 720px) {
+  body > .modal-backdrop:not([data-oi-editor], .frt-wizard-backdrop) > .modal:has(> #modal-form > .field ~ .field ~ .field) > #modal-form > .modal-actions > button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
+/* Material Sourcing shares the same controls between native and React views.
+   At desktop panel widths the search can take the remaining room, rather than
+   forcing other controls onto a second line. Keep compact reflow unchanged. */
+@container (min-width: 780px) {
+  .ms-native-sourcing.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-toolbar {
+    flex-wrap: nowrap;
+  }
+
+  .ms-native-sourcing.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-toolbar > .mrh-search-field {
+    flex: 1 1 260px;
+    max-width: none;
+  }
+
+  .ms-native-sourcing.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-toolbar > :not(.mrh-search-field) {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
+/* Project Leads retains its existing full-width tablet/phone drawer and
+   section picker. Use more room on desktops for the detailed workspace. */
+@media (min-width: 921px) {
+  .project-leads-registry.project-leads-registry .pl-lead-drawer {
+    width: min(var(--aps-working-drawer-width), calc(100vw - 48px));
+  }
+}
 
 /* frontend/application-role-tabs.css */
 /* CP-CRM-ROLE-UI-01 — application-local role configuration navigation.
@@ -49188,7 +49237,13 @@ html[data-aps-monday-theme="dark"] #app .ft3-request-load-more{border-top-color:
 #app .ft3-new-retry:hover{background:#e9f5f2}
 @media(max-width:980px){#app .ft3-new-composer{grid-template-columns:minmax(0,1fr)}#app .ft3-new-vehicle,#app .ft3-new-container,#app .ft3-new-next-steps{grid-column:1}}
 @media(max-width:640px){#app .ft3-new-request{padding:17px 10px 28px}#app .ft3-new-title{padding:21px 18px;border-radius:17px}#app .ft3-new-title::after{content:none}#app .ft3-new-title h2{font-size:24px}#app .ft3-new-title p{max-width:100%;font-size:11px}#app .ft3-new-progress{gap:7px;margin-bottom:13px}#app .ft3-new-progress li{padding:9px 10px;font-size:9px}#app .ft3-new-progress li::before{width:1.5625rem;height:1.5625rem}#app .ft3-new-panel{padding:14px;border-radius:14px}#app .ft3-new-type{padding:14px}#app .ft3-new-options{grid-template-columns:1fr}#app .ft3-new-option-body{min-height:4.75rem;padding:12px}#app .ft3-new-fields,#app .ft3-new-vehicle,#app .ft3-new-container{grid-template-columns:minmax(0,1fr)}#app .ft3-new-vehicle>.ft3-new-panel:last-child,#app .ft3-new-container>.ft3-new-panel:last-child{grid-column:1}#app .ft3-new-next-steps{padding:15px}#app .ft3-new-submit{min-height:3rem}}
-@media(max-width:380px){#app .ft3-new-progress li{gap:8px;padding:8px}#app .ft3-new-progress li::before{width:1.4375rem;height:1.4375rem}}
+/* Let each phone step use the width of its label. Move the whole step
+   to another row if the available space or font cannot fit all three. */
+@media(max-width:440px){
+ #app .ft3-new-progress{display:flex;flex-flow:row wrap;gap:7px}
+ #app .ft3-new-progress li{box-sizing:border-box;flex:1 0 max-content;max-width:100%;flex-direction:column;gap:5px;padding:8px 4px;text-align:center;justify-content:flex-start}
+ #app .ft3-new-progress li::before{width:1.4375rem;height:1.4375rem}
+}
 html[data-aps-monday-theme="dark"] #app .ft3-new-request{color:var(--crm-native-ink)}
 html[data-aps-monday-theme="dark"] #app .ft3-new-title{border-color:var(--crm-native-border);background:linear-gradient(125deg,#1b303b 0%,#1d3441 100%);box-shadow:none}
 html[data-aps-monday-theme="dark"] #app .ft3-new-title h2{color:var(--crm-native-ink)}

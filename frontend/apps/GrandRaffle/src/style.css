@@ -597,6 +597,12 @@ footer [aria-pressed="true"] {
     width: min(78vw, 36vh);
   }
 }
+/* Make room for the full reset label before the phone layout wraps it. */
+@media (max-width: 380px) {
+  .bottom {
+    padding-inline: 7px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;

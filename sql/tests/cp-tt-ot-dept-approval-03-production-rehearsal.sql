@@ -797,7 +797,7 @@ WITH changed AS (
 INSERT INTO private.tt_ot_approval_authority_audit
  (workspace_id,actor_id,target_user_id,action,scope,department,may_self_approve,enabled,details)
 SELECT workspace_id,NULL,user_id,'update',scope,department,may_self_approve,enabled,
- pg_catalog.jsonb_build_object('migration','20261215160000','reason','HR self-approval policy')
+ pg_catalog.jsonb_build_object('migration','20261215170000','reason','HR self-approval policy')
 FROM changed;
 
 -- Until a separate business-authority management policy is approved, do not

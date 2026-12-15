@@ -132,6 +132,8 @@ export function timeTrackerLogSummary(rows=[],now=new Date()){
 
 
 const dateTime=value=>validTime(value)?formatTimeTrackerShortDateTime(value):'—';
+// Corrections are judged to the second, so they are never abbreviated.
+const exactDateTime=value=>validTime(value)?formatTimeTrackerDateTime(value,{seconds:true}):'—';
 const durationLabel=formatTimeTrackerDurationMs;
 const ratio=(num,total)=>total?Math.round(100*num/total):0;
 const widthBucket=percent=>'tt-log-width-'+Math.max(0,Math.min(100,
@@ -328,8 +330,9 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
     '<div class="tt-record-location-access">'+locationEvidence+'</div></section>'+
    '<section class="tt-record-card tt-record-evidence"><div class="tt-record-card-head"><h4>Evidence</h4><span class="tt-record-chip tt-record-chip-amber">Not independently verified</span></div>'+
     '<div class="tt-record-evidence-list">'+evidence('GPS',gpsStatus,available?'green':'neutral')+evidence('Timing','Recorded','green')+
-    evidence('Edits','Not verified','amber')+evidence('Device','Unavailable')+evidence('Audit score','N/A')+'</div>'+
-    '<p class="tt-record-disclaimer">Read-only view. Offsite note changes are listed under Activity; time corrections stay in the private audit trail.</p></section>'+
+    evidence('Edits',row.timeHistory?.length?(row.timeHistory.length===1?'1 time correction':row.timeHistory.length+' time corrections'):'None recorded',
+     row.timeHistory?.length?'amber':'neutral')+evidence('Device','Unavailable')+evidence('Audit score','N/A')+'</div>'+
+    '<p class="tt-record-disclaimer">Read-only view. Offsite note changes and time corrections are listed under Activity, each with who made it and why.</p></section>'+
    '</div>'+
    (adminActions?'<div class="tt-record-admin">'+adminActions+'</div>':'')+
    '</div>';
@@ -403,7 +406,8 @@ function renderTimeTrackerLogDetailDialog({row,now,gpsEligible=false,gpsData=nul
     '<button type="button" class="tt-record-close" data-action="tt-log-detail-close" aria-label="Close attendance details">'+logIcon('<path d="M6 6l12 12M18 6L6 18"/>')+'</button>'+
     '<div class="tt-record-chips">'+chip(status,status==='Completed'?'green':status==='Active'?'accent':'neutral')+
     chip(arrival==='Late'?'Late arrival':arrival,arrival==='Late'?'amber':arrival==='On time'?'green':'neutral')+
-    chip(row.location||'Unspecified','neutral')+(row.manualEntry?chip('Manual entry','accent'):'')+'</div></header>'+
+    chip(row.location||'Unspecified','neutral')+(row.manualEntry?chip('Manual entry','accent'):'')+
+    (row.timeHistory?.length?chip(row.timeHistory.length===1?'Time edited':'Time edited ('+row.timeHistory.length+')','amber'):'')+'</div></header>'+
    '<div class="tt-record-body">'+details+'</div>'+
    '<footer class="tt-record-footer"><span class="tt-record-footnote">'+(row.isOjt?'Shared-login OJT attendance · Admin corrections are audited':'Signed attendance details')+'</span>'+
     // Viewing never selects; selection is the row checkbox only (CP-TT-LOG-02).
@@ -461,13 +465,23 @@ export function timeTrackerLogActivity(row,day=null){
  for(const h of row.noteHistory||[])
   add(h.changedAt,(h.note?'Offsite note changed':'Offsite note removed')+' · '+h.changedByName+(h.changedByRole?' ('+h.changedByRole+')':''),
    (h.previous?'From “'+h.previous+'”':'No previous note')+(h.note?' to “'+h.note+'”':''));
+ // CP-TT-LOG-EDIT-01: a corrected time is an administrative act, not the
+ // employee's own clock-in, and the log has to say so.
+ for(const h of row.timeHistory||[]){
+  const label=h.field==='clockIn'?'Clock-in time':'Clock-out time';
+  const moved=!h.previous?label+' set':!h.next?label+' cleared':label+' corrected';
+  add(h.changedAt,moved+' · '+h.changedByName+(h.changedByRole?' ('+h.changedByRole+')':''),
+   (h.previous&&h.next?'From '+exactDateTime(h.previous)+' to '+exactDateTime(h.next):
+    h.next?'Set to '+exactDateTime(h.next):'Previously '+exactDateTime(h.previous))+
+   (h.reason?' · Reason: '+h.reason:' · No reason given'));
+ }
  for(const item of day?.approved||[])
   if(item.decidedAt)add(item.decidedAt,'Overtime approved'+(item.reviewerName?' by '+item.reviewerName:''),
    durationLabel(item.paidMinutes*60000)+' final · '+durationLabel(item.requestedMinutes*60000)+' requested');
  items.sort((a,b)=>(a.at?Date.parse(a.at):0)-(b.at?Date.parse(b.at):0));
  return items;
 }
-export const TT_LOG_ACTIVITY_NOTE='Only HR and System Admin can change the offsite note. Every change is listed here.';
+export const TT_LOG_ACTIVITY_NOTE='Only HR and System Admin can change the offsite note or correct a recorded time. Every change is listed here, with who made it and the reason they gave.';
 export const TT_LOG_OT_POLICY_NOTE='Requests of 4 hours or more are paid 30 minutes less (break). Only final OT is added to the log.';
 const logActivityCard=(row,day)=>{
  const items=timeTrackerLogActivity(row,day);

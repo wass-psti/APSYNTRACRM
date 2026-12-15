@@ -318,3 +318,52 @@ html[data-aps-monday-theme="dark"] #app#app .main.aps-app-reference {
 #app#app .aps-app-reference .ic-react-root .ic-portal__sidebar-footer {
   flex: 1 1 100%; justify-content: flex-end; padding: 6px 4px 0; border-top: 1px solid var(--ref-line);
 }
+/* CP-CRM-FLUID-LAYOUT-01B: expand working surfaces, not the words inside controls. */
+:root {
+  --aps-working-dialog-width: 46rem;
+  --aps-working-drawer-width: 72rem;
+}
+
+/* Multi-field dialogs opened by the common CRM shell. Keep confirmations and
+   dedicated editors (Order Intake and Fund Tracker) at their own dimensions. */
+body > .modal-backdrop:not([data-oi-editor], .frt-wizard-backdrop) > .modal:has(> #modal-form > .field ~ .field ~ .field) {
+  max-width: var(--aps-working-dialog-width);
+}
+
+body > .modal-backdrop:not([data-oi-editor], .frt-wizard-backdrop) > .modal:has(> #modal-form > .field ~ .field ~ .field) > #modal-form > .modal-actions {
+  flex-wrap: wrap;
+}
+
+@media (min-width: 720px) {
+  body > .modal-backdrop:not([data-oi-editor], .frt-wizard-backdrop) > .modal:has(> #modal-form > .field ~ .field ~ .field) > #modal-form > .modal-actions > button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
+/* Material Sourcing shares the same controls between native and React views.
+   At desktop panel widths the search can take the remaining room, rather than
+   forcing other controls onto a second line. Keep compact reflow unchanged. */
+@container (min-width: 780px) {
+  .ms-native-sourcing.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-toolbar {
+    flex-wrap: nowrap;
+  }
+
+  .ms-native-sourcing.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-toolbar > .mrh-search-field {
+    flex: 1 1 260px;
+    max-width: none;
+  }
+
+  .ms-native-sourcing.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-toolbar > :not(.mrh-search-field) {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
+/* Project Leads retains its existing full-width tablet/phone drawer and
+   section picker. Use more room on desktops for the detailed workspace. */
+@media (min-width: 921px) {
+  .project-leads-registry.project-leads-registry .pl-lead-drawer {
+    width: min(var(--aps-working-drawer-width), calc(100vw - 48px));
+  }
+}

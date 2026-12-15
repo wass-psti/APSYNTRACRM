@@ -10,7 +10,7 @@ BEGIN
  IF pg_catalog.to_regclass('private.tt_ot_approval_authority') IS NOT NULL
  OR pg_catalog.to_regclass('private.tt_ot_approval_authority_audit') IS NOT NULL
  OR pg_catalog.to_regprocedure('private.tt_ot_can_decide(uuid,uuid,uuid)') IS NOT NULL
- OR EXISTS(SELECT 1 FROM supabase_migrations.schema_migrations WHERE version IN ('20261215120000','20261215160000')) THEN
+ OR EXISTS(SELECT 1 FROM supabase_migrations.schema_migrations WHERE version IN ('20261215120000','20261215170000')) THEN
   RAISE EXCEPTION 'Unexpected existing authority objects or migration ledger entry; stop and inspect';
  END IF;
  EXECUTE $rehearsal_stmt_1$
@@ -789,7 +789,7 @@ WITH changed AS (
 INSERT INTO private.tt_ot_approval_authority_audit
  (workspace_id,actor_id,target_user_id,action,scope,department,may_self_approve,enabled,details)
 SELECT workspace_id,NULL,user_id,'update',scope,department,may_self_approve,enabled,
- pg_catalog.jsonb_build_object('migration','20261215160000','reason','HR self-approval policy')
+ pg_catalog.jsonb_build_object('migration','20261215170000','reason','HR self-approval policy')
 FROM changed;
 $rehearsal_stmt_47$;
  EXECUTE $rehearsal_stmt_48$

@@ -33,6 +33,38 @@ try{
  await page.goto(origin);await page.waitForFunction(()=>typeof window.syncFuelTrackReact==="function");
  for(const section of ["dashboard","analytics","requests","new-request","approvals","lightfuels","activity"]){
   await mount(section);
+  if(section==="new-request"){
+   const steps=page.locator(".ft3-new-progress li");
+   assert.equal(await steps.count(),3);
+   for(const width of [390,320]){
+    await page.setViewportSize({width,height:900});
+    await page.waitForFunction(w=>innerWidth===w,width);
+    for(const theme of ["light","dark"]){
+     await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+     for(const largerText of [false,true]){
+      const sizeOverride=largerText
+       ? await page.addStyleTag({content:"#app .ft3-new-progress li{font-size:12px!important}"})
+       : null;
+      try{
+       const layout=await steps.evaluateAll(items=>items.map(item=>{
+        const text=[...item.childNodes].find(node=>node.nodeType===Node.TEXT_NODE&&node.textContent.trim());
+        const range=document.createRange();
+        range.selectNodeContents(text);
+        const lines=[...range.getClientRects()].filter(rect=>rect.width>0);
+        const bounds=item.getBoundingClientRect();
+        return {label:text.textContent.trim(),fits:lines.length===1&&lines[0].left>=bounds.left-1&&lines[0].right<=bounds.right+1};
+       }));
+       assert.ok(layout.every(step=>step.fits),`request step labels at ${width}px in ${theme}: ${JSON.stringify(layout)}`);
+       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+       checks+=2;
+      }finally{
+       await sizeOverride?.evaluate(style=>style.remove());
+      }
+     }
+    }
+   }
+   await page.evaluate(()=>delete document.documentElement.dataset.apsMondayTheme);
+  }
   const iconSelector={dashboard:".ft3-dashboard-financial-label",analytics:".ft3-analytics-section-nav",requests:".ft3-request-stat-icon","new-request":".ft3-new-option-icon",approvals:".ft3-approval-metric-icon",lightfuels:".ft3-light-card-icon",activity:".ft3-activity-pulse-icon"}[section];
   assert.ok(await page.locator(iconSelector+" svg.ft3-lucide").count()>0,section+" renders native Lucide icons");checks++;
   assert.ok(await page.locator(iconSelector+" svg.ft3-lucide[data-app-icon]").count()>0,section+" uses shared AppIcon");

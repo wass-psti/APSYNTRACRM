@@ -12,8 +12,8 @@ import {PROJECT_LEADS_ENABLED} from './apps/ProjectLeads/registration.js';
 import {createProjectLeadsRepository} from './apps/ProjectLeads/native-repository.js';
 import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS_HOST_MARKUP} from './project-leads-host.js?v=cp-crm-app-sidebar-01k-cp-pl-lead-drawer-01-cp-platform-initial-render-01b';
 import {parseProjectLeadsView,projectLeadsHref} from './apps/ProjectLeads/navigation.js';
-import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i-cp-platform-initial-render-01b';
-import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210';
+import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i-cp-platform-initial-render-01b-cp-crm-fluid-layout-01d';
+import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210-fluid-layout-01c';
 import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP,intracomHref,parseIntracomView} from './intracom-route.js';
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
@@ -74,7 +74,7 @@ import {captureAuthReturn,
 import {mountAuthExperience} from './auth/experience.js';
 import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sidebar-visuals.js?v=cp-chatroom-01a-20261207';
 import {boardIcon} from './board-icons.js?v=cp-crm-boards-icon-01-20261205';
-import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-inv-crm-01b';
+import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-crm-role-config-consolidation-02a';
 import {sidebarPilotGroups,renderSidebarPilotGroup,sidebarGroupForApplication} from './app-sidebar-pilot.js?v=cp-platform-initial-render-01b';
 import {coordinatedApplication,applicationFirstRenderFrame,revealApplicationEntry,observeApplicationEntry,patchApplicationSections} from './application-first-render.js?v=cp-platform-initial-render-01b';
 import {createSidebarResize} from './sidebar-resize.js';
@@ -1711,7 +1711,7 @@ function sidebar(){
   applicationSection+
   (engineeringUi?sidebarNav('#/foundation','12-board foundation','foundation',active('foundation')):'')+
   (engineeringUi?sidebarNav('#/security','Access acceptance','security',active('security')):'')+
-  (state.adminVerified===true?'<div class="side-section sidebar-nav-section">Administration</div>':'')+
+  (state.adminVerified===true?'<div class="side-section sidebar-nav-section">Administration</div>'+sidebarNav('#/native-application-access','Native Application Access','roles',active('native-application-access')):'')+
    sidebarNav('#/user-role-management','Teams','users',active('user-role-management'))+
   '<div class="side-section sidebar-nav-section">Account</div>'+
   sidebarNav('#/settings','Settings','settings',active('settings'))+
@@ -2012,7 +2012,7 @@ function shell(body){
  stopAuthVisuals();
  disposeOrderIntakeRegistryReact();
  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
- const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===PROJECT_LEADS_SECTION?'Project Leads Pre-Design Engineering':state.view===INTRACOM_SECTION?'IntraCom Portal':state.view===CHATROOM_SECTION?'Chatroom':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'Boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='role-configuration'?'Role Configuration':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
+ const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===PROJECT_LEADS_SECTION?'Project Leads Pre-Design Engineering':state.view===INTRACOM_SECTION?'IntraCom Portal':state.view===CHATROOM_SECTION?'Chatroom':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'Boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='native-application-access'?'Native Application Access':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
  const identity=[state.context?.user_id,state.context?.workspace_id].join('|');
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,currentProjectLeadsNavigation()?.allowed,
@@ -2239,8 +2239,7 @@ function shell(body){
  root.querySelector('.main')?.classList.toggle('aps-boards-shell',state.view==='boards');
  root.querySelector('.main')?.classList.toggle('aps-foundation-shell',state.view==='foundation');
  root.querySelector('.main')?.classList.toggle('aps-security-shell',state.view==='security');
- root.querySelector('.main')?.classList.toggle('aps-role-config-shell',state.view==='role-configuration');
- root.querySelector('.main')?.classList.toggle('aps-user-roles-shell',state.view==='user-role-management');
+ root.querySelector('.main')?.classList.toggle('aps-user-roles-shell',state.view==='user-role-management'||state.view==='native-application-access');
  root.querySelector('.main')?.classList.toggle('aps-settings-shell',state.view==='settings');
  root.querySelector('.main')?.classList.toggle('aps-pages-shell',state.view==='acceptance');
  animateSidebarSelection(root.querySelector('.aps-sidebar'),currentSidebarNavigation());
@@ -3918,15 +3917,15 @@ function render(){
    canProvision:state.roleVerified===true&&state.context?.profile?.platform_role==='admin_general_manager'
  }));
  else if(state.view==='security')shell(renderSecurityAcceptance({context:state.context,report:state.securityResult,busy:state.securityBusy,progress:state.securityProgress,writeResult:state.securityWriteResult,writeBusy:state.securityWriteBusy,frtResult:state.frtSecurityResult,frtBusy:state.frtSecurityBusy,ci07Result:state.ci07Result,ci07Busy:state.ci07Busy,sec14Result:state.sec14Result,sec14Busy:state.sec14Busy,sec14DenialResult:state.sec14DenialResult,sec14DenialBusy:state.sec14DenialBusy,sec07Result:state.sec07Result,sec07Busy:state.sec07Busy,sec09Result:state.sec09Result,sec09Busy:state.sec09Busy,sec10Result:state.sec10Result,sec10Busy:state.sec10Busy,sec10Boards:state.boards,sec10IsBootstrap:state.roleVerified===true,effectiveAccessResult:state.effectiveAccessResult,effectiveAccessBusy:state.effectiveAccessBusy,sec10BoardsError:state.securityBoardsError})+renderTradeLinkStageAAcceptance({busy:state.tl03ReadBusy,report:state.tl03ReadResult})+renderTradeLinkSessionRevocation({armed:state.tl03RevokeArmed,report:state.tl03RevokedReport})+renderWs01B2SignedAcceptance({busy:state.ws01B2Busy,report:state.ws01B2Result})+renderWs02dB3SignedPreflight({busy:state.ws02dB3Busy,report:state.ws02dB3Report})+renderWs02dB3DeployedHttpsAcceptance({busy:state.ws02dB3HttpsBusy,result:state.ws02dB3HttpsReport})+renderWs02dB3ForeignRlsDenial({busy:state.ws02dB3RlsBusy,result:state.ws02dB3RlsReport,hasFixture:hasWs02dB3ForeignRlsFixture()})+renderWs02dB3LocalRevocation({armed:state.ws02dB3RevokeArmed,report:state.ws02dB3RevokedReport})+renderB2SignedQaFixture({busy:state.b2QaBusy,result:state.b2QaReport})+renderB4SignedRecoveryPreflight({busy:state.b4QaBusy,report:state.b4QaReport})+renderPhaseBSignedDenial({busy:state.phaseBDenialBusy,report:state.phaseBDenialReport}));
- else if(state.view==='role-configuration')shell(renderRoleConfiguration({verified:state.adminVerified,loading:state.roleBusy,data:state.roleData,tab:state.roleTab,error:state.roleError,
-  nativeApplicationAccess:state.roleTab==='application-access'?renderUserRoleManagement({
-   verified:state.adminVerified,data:state.userRoleData,selectedUserId:state.userRoleSelected,
-   actorUserId:state.context?.user_id,busy:state.userRoleBusy||state.roleBusy,error:state.userRoleError,
-   batchMode:state.userRoleBatchMode,batchSelected:state.userRoleBatchSelected,
-   batchMemberSearch:state.userRoleBatchMemberSearch,applicationSearch:state.userRoleApplicationSearch,applicationAccessOnly:true,
-   batchModulesSelected:state.userRoleBatchModulesSelected,batchModuleRoles:state.userRoleBatchModuleRoles,
-   batchAction:state.userRoleBatchAction,nativeBatchResults:state.userRoleNativeBatchResults
-  }):''}));
+ else if(state.view==='native-application-access')shell(renderUserRoleManagement({
+  verified:state.adminVerified,data:state.userRoleData,selectedUserId:state.userRoleSelected,
+  actorUserId:state.context?.user_id,busy:state.userRoleBusy,error:state.userRoleError,
+  batchMode:state.userRoleBatchMode,batchSelected:state.userRoleBatchSelected,
+  batchMemberSearch:state.userRoleBatchMemberSearch,applicationSearch:state.userRoleApplicationSearch,
+  applicationAccessOnly:true,batchModulesSelected:state.userRoleBatchModulesSelected,
+  batchModuleRoles:state.userRoleBatchModuleRoles,batchAction:state.userRoleBatchAction,
+  nativeBatchResults:state.userRoleNativeBatchResults
+ }));
  else if(state.view==='user-role-management'){shell('<div id="teams-route-host"></div>');teamsController?.mount(root.querySelector('#teams-route-host'));}
  else if(state.view==='invitation')shell(renderInvitationAcceptance({
   pending:pendingInvitation,enabled:true,
@@ -4473,7 +4472,7 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   ]);
   if(!isCurrent())return false;
   if(admin!==null&&admin!==state.adminVerified){state.adminVerified=admin;state.roleData=null;state.userRoleData=null;}
-  if(admin===false&&view==='role-configuration'){
+  if(admin===false&&view==='native-application-access'){
    location.hash='#/overview';return false;
   }
   if(verified!==null&&verified!==state.roleVerified){
@@ -4648,8 +4647,8 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   if(changedBoards||roleChanged)render();
   return refreshed===true;
  }
- if(view==='role-configuration'&&state.adminVerified===true)
-  await loadRoleConfiguration();
+ if(view==='native-application-access'&&state.adminVerified===true)
+  await loadUserRoleManagement();
  if(view==='foundation'&&sensitive)await refreshFoundation();
  if(view==='boards'&&state.showArchived)state.archived=await db.boards('archived');
  if(view==='boards'&&state.showTrash)state.trashed=await db.boards('trashed');
@@ -4788,7 +4787,7 @@ async function refreshSignedCrmRole({force=false}={}){
       state.context?.user_id!==actor||state.context?.workspace_id!==workspace)return;
    if(admin!==null&&admin!==state.adminVerified){
     state.adminVerified=admin;state.roleData=null;state.userRoleData=null;
-    if(!admin&&state.view==='role-configuration'){
+    if(!admin&&state.view==='native-application-access'){
      location.hash='#/overview';
     }
    }
@@ -8353,6 +8352,12 @@ async function onRoute(){
  const routePath=hash.split('?')[0];
  const routeQuery=new URLSearchParams(hash.split('?')[1]||'').get('q')||'';
  const parts=routePath.replace(/^#\/?/,'').split('/');
+ if(parts[0]==='role-configuration'){
+  const destination='#/native-application-access';
+  history.replaceState(null,'',location.pathname+location.search+destination);
+  approvedRouteHash=destination;
+  return onRoute();
+ }
  if(parts[0]!=='fund-tracker'&&state.frtFinanceBusy){
   state.frtFinanceRunId++;
   state.frtFinanceBusy=false;
@@ -8852,10 +8857,10 @@ async function onRoute(){
   return;
  }
  pendingGlobalSearchItem=null;
- routeSerial++;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttView='clock';state.boardId=null;state.board=null;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.view=parts[0]==='boards'?'boards':parts[0]==='fm1'?'fm1':parts[0]==='time-tracker'?'time-tracker':parts[0]==='settings'?'settings':parts[0]==='acceptance'?'acceptance':parts[0]==='foundation'?'foundation':parts[0]==='security'?'security':parts[0]==='role-configuration'?'role-configuration':parts[0]==='user-role-management'?'user-role-management':'overview';
- if(['role-configuration','foundation','acceptance'].includes(state.view)){
+ routeSerial++;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttView='clock';state.boardId=null;state.board=null;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.view=parts[0]==='boards'?'boards':parts[0]==='fm1'?'fm1':parts[0]==='time-tracker'?'time-tracker':parts[0]==='settings'?'settings':parts[0]==='acceptance'?'acceptance':parts[0]==='foundation'?'foundation':parts[0]==='security'?'security':parts[0]==='native-application-access'?'native-application-access':parts[0]==='user-role-management'?'user-role-management':'overview';
+ if(['native-application-access','foundation','acceptance'].includes(state.view)){
    // Independent signed server checks; bootstrap is an identity label only.
-   const roleAdmin=['role-configuration','user-role-management'].includes(state.view);
+   const roleAdmin=['native-application-access','user-role-management'].includes(state.view);
    if(roleAdmin){try{state.adminVerified=await roleConfig.adminVerified();}
     catch{state.adminVerified=false;}}
    else{try{state.roleVerified=await roleConfig.bootstrapVerified();}
@@ -8872,10 +8877,10 @@ async function onRoute(){
      state.context?.user_id!==actor||state.context?.workspace_id!==workspace)return;
   controller.bindGlobal();render();await controller.load();
  }
- if(state.view==='role-configuration'){
-   state.roleBusy=true;render();
-   try{await loadRoleConfiguration();}catch(err){state.roleError=errorMessage(err);}
-   finally{state.roleBusy=false;}
+ if(state.view==='native-application-access'){
+   state.userRoleBusy=true;state.userRoleError='';render();
+   try{await loadUserRoleManagement();}catch(err){state.userRoleError=errorMessage(err);}
+   finally{state.userRoleBusy=false;}
  }
  if(state.view==='security'){
    // Re-read existing authenticated board grants whenever security is opened.
@@ -14576,7 +14581,7 @@ async function action(name,button){
  }
  case 'user-role-mode':{
    if(!state.adminVerified||state.userRoleBusy||
-      !(state.view==='user-role-management'||(state.view==='role-configuration'&&state.roleTab==='application-access')))break;
+      !(state.view==='user-role-management'||state.view==='native-application-access'))break;
    const mode=button.dataset.mode;
    if(!['individual','batch'].includes(mode))break;
    state.userRoleBatchMode=mode==='batch';
@@ -14589,7 +14594,7 @@ async function action(name,button){
  case 'user-role-batch-select-eligible':{
    if(!state.adminVerified||state.userRoleBusy||!state.userRoleBatchMode||
       !state.userRoleData)break;
-   if(state.view==='role-configuration'&&state.roleTab==='application-access'){
+   if(state.view==='native-application-access'){
     state.userRoleBatchSelected=state.userRoleData.users.filter(user=>
      !user.protected&&user.id!==state.context?.user_id).map(user=>user.id);
     render();break;
@@ -14616,16 +14621,14 @@ async function action(name,button){
  case 'user-role-native-select-all':
  case 'user-role-native-clear-all':{
    if(!state.adminVerified||state.userRoleBusy||!state.userRoleData||
-      !state.userRoleBatchMode||state.view!=='role-configuration'||
-      state.roleTab!=='application-access')break;
+      !state.userRoleBatchMode||state.view!=='native-application-access')break;
    state.userRoleBatchModulesSelected=name==='user-role-native-select-all'?
     nativeAccessSelectableModuleIds(ROLE_MODULE_OPTIONS,state.userRoleData):[];
    render();break;
  }
  case 'user-role-native-batch-review':{
    if(!state.adminVerified||state.userRoleBusy||!state.userRoleData||
-      !state.userRoleBatchMode||state.view!=='role-configuration'||
-      state.roleTab!=='application-access')break;
+      !state.userRoleBatchMode||state.view!=='native-application-access')break;
    const {planNativeApplicationBatch}=await import('./user-role-batch.js?v=cp-native-access-split-02d');
    const snapshot=state.userRoleData;
    const selectedIds=[...state.userRoleBatchSelected];
@@ -14662,7 +14665,7 @@ async function action(name,button){
     '<p class="muted">The operation records an individual result for each member/application pair. Successful writes are not silently rolled back if another pair fails.</p>';
    openModal(enabled?'Review native application assignments':'Review native application revocations',fields,async()=>{
     if(!state.adminVerified||state.userRoleBusy||state.userRoleData!==snapshot||
-       state.view!=='role-configuration'||state.roleTab!=='application-access')
+       state.view!=='native-application-access')
      throw new ApiError('Application assignments changed. Reopen and review the batch again.',409);
     const actor=await auth.getVerifiedUser(),ctx=await db.context();
     if(actor?.id!==ctx.user_id||ctx.user_id!==state.context?.user_id||
@@ -14749,10 +14752,10 @@ async function action(name,button){
  case 'user-role-batch-review':{
    if(!state.adminVerified||state.userRoleBusy||!state.userRoleData||
       !state.userRoleBatchMode||!(state.view==='user-role-management'||
-       (state.view==='role-configuration'&&state.roleTab==='application-access')))break;
+       (state.view==='native-application-access')))break;
    const {planUserRoleBatch,unverifiedBatchRoleAssignments}=await import('./user-role-batch.js?v=cp-native-access-split-02d');
    const snapshot=state.userRoleData;
-   const scope=state.view==='role-configuration'?'module':state.userRoleBatchScope;
+   const scope=state.userRoleBatchScope;
    const choices=scope==='module'?ROLE_MODULE_OPTIONS:
      snapshot.boards.map(board=>[board.id,board.name]);
    const resourceId=choices.some(([id])=>id===state.userRoleBatchResource)?
@@ -15020,7 +15023,7 @@ async function action(name,button){
    if(userId===state.context?.user_id)
     throw new ApiError('The signed-in administrator cannot assign application or board roles to their own account.',403);
    const enabled=!name.includes('revoke');
-   const accessOnly=scope==='module'&&state.view==='role-configuration'&&state.roleTab==='application-access'&&hasSeparatedNativeAccess(resourceId);
+   const accessOnly=scope==='module'&&state.view==='native-application-access'&&hasSeparatedNativeAccess(resourceId);
    if(scope==='module'){
      const workspaceCount=user.activeWorkspaceCount;
      if(!Number.isInteger(workspaceCount)||workspaceCount<1)
@@ -15072,7 +15075,7 @@ async function action(name,button){
        enabled?select('Role','role',roleChoices.map(r=>[r,moduleRoleDisplayLabel(resourceId,r)]),selectedChoice):'');
    const reviewedWorkspace=state.context?.workspace_id,reviewedActor=state.context?.user_id;
    openModal(accessOnly?(enabled?'Grant application access':'Revoke application access'):(enabled?'Assign / modify':'Revoke')+' role',fields,async fd=>{
-      if(accessOnly&&(state.view!=='role-configuration'||state.roleTab!=='application-access'||state.context?.workspace_id!==reviewedWorkspace||state.context?.user_id!==reviewedActor||state.userRoleSelected!==userId))throw new ApiError('Application access context changed. Reopen the confirmation.',409);
+      if(accessOnly&&(state.view!=='native-application-access'||state.context?.workspace_id!==reviewedWorkspace||state.context?.user_id!==reviewedActor||state.userRoleSelected!==userId))throw new ApiError('Application access context changed. Reopen the confirmation.',409);
       state.userRoleBusy=true;
       try{
        if(accessOnly){
@@ -17685,7 +17688,7 @@ root.addEventListener('change',event=>{
   }
   return;
  }
- if((state.view==='user-role-management'||(state.view==='role-configuration'&&state.roleTab==='application-access'))&&
+ if((state.view==='user-role-management'||state.view==='native-application-access')&&
    state.adminVerified&&state.userRoleBatchMode&&!state.userRoleBusy&&state.userRoleData){
   const element=event.target;
   if(element.matches('[data-user-role-batch-member]')){
@@ -17701,7 +17704,7 @@ root.addEventListener('change',event=>{
    if(count)count.textContent=ids.size+' selected of '+eligibleCount+' available workspace members';
    const summaryCount=root.querySelector('#user-role-batch-summary-count');
    if(summaryCount)summaryCount.textContent=ids.size+' selected';
-   const nativeAccess=state.view==='role-configuration'&&state.roleTab==='application-access';
+   const nativeAccess=state.view==='native-application-access';
    const review=root.querySelector(nativeAccess?
     '[data-action="user-role-native-batch-review"]':'[data-action="user-role-batch-review"]');
    if(review){
@@ -17715,7 +17718,7 @@ root.addEventListener('change',event=>{
    return;
   }
   if(element.matches('[data-user-role-batch-app]')&&
-     state.view==='role-configuration'&&state.roleTab==='application-access'){
+     state.view==='native-application-access'){
    const moduleId=String(element.value||'');
    if(!nativeAccessSelectableModuleIds(ROLE_MODULE_OPTIONS,state.userRoleData).includes(moduleId))return;
    const selected=new Set(state.userRoleBatchModulesSelected);
@@ -17736,7 +17739,7 @@ root.addEventListener('change',event=>{
    return;
   }
   if(element.matches('[data-user-role-batch-app-role]')&&
-     state.view==='role-configuration'&&state.roleTab==='application-access'){
+     state.view==='native-application-access'){
    const moduleId=String(element.dataset.moduleId||'');
    const options=moduleId==='fueltrans'&&state.userRoleData.fueltransWorkspaceAvailable===true?
     FUELTRANS_WORKSPACE_ROLES:MODULE_ROLE_OPTIONS[moduleId]||[];
@@ -17939,7 +17942,7 @@ root.addEventListener('change',event=>{
   }
  }
  if(event.target.id==='managed-user'&&state.adminVerified&&state.userRoleData&&
-    (state.view==='user-role-management'||(state.view==='role-configuration'&&state.roleTab==='application-access'))){
+    (state.view==='user-role-management'||state.view==='native-application-access')){
   const id=event.target.value;
   if(state.userRoleData.users.some(u=>u.id===id)){
     state.userRoleSelected=id;render();
@@ -18580,8 +18583,7 @@ root.addEventListener('input',event=>{
    row.hidden=!row.dataset.boardHideOption.includes(query);
   return;
  }
- if(event.target.id==='user-role-application-search'&&state.view==='role-configuration'&&
-    state.roleTab==='application-access'&&state.adminVerified){
+ if(event.target.id==='user-role-application-search'&&state.view==='native-application-access'&&state.adminVerified){
   const query=String(event.target.value).slice(0,120);
   state.userRoleApplicationSearch=query;
   const needle=query.trim().toLocaleLowerCase();
@@ -18590,7 +18592,7 @@ root.addEventListener('input',event=>{
   return;
  }
  if(event.target.id==='user-role-batch-member-search'&&
-    (state.view==='user-role-management'||(state.view==='role-configuration'&&state.roleTab==='application-access'))&&
+    (state.view==='user-role-management'||state.view==='native-application-access')&&
     state.adminVerified&&state.userRoleBatchMode){
   const query=String(event.target.value).slice(0,120);
   state.userRoleBatchMemberSearch=query;
