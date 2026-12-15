@@ -243,12 +243,12 @@ import {getFRTBrowserStorage,createFRTRequestDraftStore,createFRTDuplicateGuard,
 import {mountFRTRecipientUI} from './frt-recipient-ui.js';
 import {renderFRTBoardSignedSnapshot} from './frt-board-signed-snapshot.js';
 import {canSubmitFRTComment,renderFRTComments,renderFRTActivityEvents,renderFRTActivityFilters,renderFRTNotifications,renderFRTNotificationSummary} from './frt-collaboration-ui.js';
-import {loadFRTAttachmentCounts,loadFRTAttachmentPage} from './frt-attachment-metadata.js';
+import {loadFRTAttachmentCounts,loadFRTAttachmentCountsByCompany,loadFRTAttachmentPage,resolveFRTAttachmentRequest} from './frt-attachment-metadata.js?v=cp-frt-attachments-01a-20261215';
 import {FRTAttachmentTransfer} from './frt-attachment-transfer.js';
 import {validateFRTEditSnapshot,hydrateFRTEditWizard,collectFRTEditPayload} from './frt-request-edit.js';
 import {canEditFRTRequest} from './apps/FundTracker/registry-model.js';
 import {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidationForm} from './frt-liquidation-ui.js';
-import {renderFRTActionReview} from './frt-finance-ui.js';
+import {renderFRTActionReview} from './frt-finance-ui.js?v=cp-frt-attachments-01a-20261215';
 import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './frt-archive-ui.js';
 import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
 import {renderFRTCompanyProfileEditor,hydrateFRTCompanyProfileForm} from './frt-company-profile.js';
@@ -259,7 +259,7 @@ import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
 import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-request-optional-payee-20261209';
 import {createFRTNativeContextCache,reuseFRTNativeContext} from './frt-native-context-cache.js?v=cp-frt-ui-03b5-context-20261211';
 import {renderFundTrackerNative} from './fund-tracker-ui.js';
-import {prepareFundTrackerRegistryReact,mountFundTrackerRegistryReact,disposeFundTrackerRegistryReact,createFRTAttachmentZip} from './fund-tracker-react-host.js?v=cp-crm-fe-mod-03a-20261207';
+import {prepareFundTrackerRegistryReact,mountFundTrackerRegistryReact,disposeFundTrackerRegistryReact,createFRTAttachmentZip} from './fund-tracker-react-host.js?v=cp-frt-attachments-01a-20261215';
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref} from './fund-tracker-application.js';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js';
 import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js';
@@ -8024,9 +8024,11 @@ async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=state
    includeAllCompanies:state.frtFinanceView==='tracker'});
   if(result?.status==='PASS'&&state.frtFinanceView==='tracker'){
    try{
-    const attachmentCounts=await loadFRTAttachmentCounts({api:db,workspaceId:workspace,companyCode:result.companyCode,
-     requestIds:result.requests.map(row=>row.requestId)});
-    result={...result,attachmentCounts};
+    const attachmentRequests=result.register?.status==='PASS'?result.register.requests:
+     result.requests.map(row=>({...row,companyCode:row.companyCode||result.companyCode}));
+    const attachmentRead=await loadFRTAttachmentCountsByCompany({api:db,workspaceId:workspace,
+     companies:result.companies,requests:attachmentRequests,fallbackCompanyCode:result.companyCode});
+    result={...result,attachmentCounts:attachmentRead.counts};
    }catch{/* Unknown attachment availability is not represented as zero. */}
   }
   if(runId===state.frtFinanceRunId&&seq===routeSerial&&auth.isSignedIn&&
@@ -9199,8 +9201,11 @@ async function submitFRTDetailComment(form){
 }
 async function openFRTAttachmentsDialog(requestId,request,mode='attachments'){
  const workspaceId=state.context?.workspace_id,boardId=state.boardId,userId=auth.userId,seq=routeSerial;
- const companyCode=state.frtFinance.companyCode,role=state.frtFinance.role;
- if(!workspaceId||!userId||!state.frtFinance.requests.some(row=>row.requestId===requestId))return;
+ const selectedCompanyCode=state.frtFinance.companyCode,companyCode=request.companyCode||selectedCompanyCode;
+ const role=state.frtFinance.role;
+ const isListed=()=>resolveFRTAttachmentRequest(state.frtFinance,requestId)?.companyCode===companyCode;
+ if(!workspaceId||!userId||!isListed()||
+    !state.frtFinance.companies.some(company=>company.code===companyCode))return;
  const scope={workspaceId,companyCode,requestId,role};
  const transfer=new FRTAttachmentTransfer({api:db,transport:fundTracker.recipients});
  const view=openFRTCollabPanel('View Attachments',
@@ -9217,7 +9222,8 @@ async function openFRTAttachmentsDialog(requestId,request,mode='attachments'){
  const all=view.querySelector('[data-frt-attachments-all]'),form=view.querySelector('[data-frt-attachment-upload]');
  const input=form.querySelector('input'),upload=form.querySelector('button');
  let busy=false,offset=0,page=null,uncertain=false;
- const current=()=>frtPanelIsCurrent(view,{seq,workspaceId,boardId,userId})&&state.frtFinance?.companyCode===companyCode;
+ const current=()=>frtPanelIsCurrent(view,{seq,workspaceId,boardId,userId})&&
+  state.frtFinance?.companyCode===selectedCompanyCode&&state.frtFinance?.role===role&&isListed();
  function controls(){
   prev.disabled=busy||!page||offset===0;next.disabled=busy||!page?.hasMore;
   upload.disabled=busy||uncertain||!page||!input.files.length;
@@ -9282,9 +9288,16 @@ async function openFRTAttachmentsDialog(requestId,request,mode='attachments'){
    await refresh(0);
    if(!current())return;
    try{
-    const counts=await loadFRTAttachmentCounts({api:db,workspaceId,companyCode,requestIds:state.frtFinance.requests.map(row=>row.requestId)});
+    const report=state.frtFinance;
+    const companyRequests=report.register?.status==='PASS'?
+     report.register.requests.filter(row=>row.companyCode===companyCode):
+     report.requests.map(row=>({...row,companyCode:row.companyCode||selectedCompanyCode}))
+      .filter(row=>row.companyCode===companyCode);
+    const counts=await loadFRTAttachmentCounts({api:db,workspaceId,companyCode,
+     requestIds:companyRequests.map(row=>row.requestId)});
     if(current()){
-     state.frtFinance={...state.frtFinance,attachmentCounts:counts};
+     state.frtFinance={...state.frtFinance,
+      attachmentCounts:{...(state.frtFinance.attachmentCounts||{}),...counts}};
      if(!state.frtFinanceDetailId)render();
     }
    }catch{/* Metadata has already been verified; registry counts refresh on reload. */}
@@ -15513,7 +15526,7 @@ async function action(name,button){
    const section=String(button?.dataset?.frtSection||'');
    if(['attachments','attachment-upload','attachment-download-all'].includes(section)){
     const requestId=String(button?.dataset?.requestId||'');
-    const request=state.frtFinance.requests.find(row=>row.requestId===requestId);
+    const request=resolveFRTAttachmentRequest(state.frtFinance,requestId);
     if(request)await openFRTAttachmentsDialog(requestId,request,section);
     break;
    }

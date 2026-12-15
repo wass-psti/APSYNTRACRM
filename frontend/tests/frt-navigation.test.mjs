@@ -47,6 +47,8 @@ const report = {
 };
 
 const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+const nativeUi = readFileSync(new URL("../frt-finance-ui.js", import.meta.url), "utf8");
+const reactRegistry = readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerRegistry.js", import.meta.url), "utf8");
 const globalSearch = readFileSync(new URL("../global-search.js", import.meta.url), "utf8");
 const dashboardCss = readFileSync(new URL("../frt-reference-dashboard.css", import.meta.url), "utf8");
 const styleBundle = readFileSync(new URL("../apsyntra-styles.bundle.css", import.meta.url), "utf8");
@@ -247,7 +249,6 @@ test("unsupported reference-only navigation features are explicitly deferred wit
     "sortable columns",
     "row checkboxes and bulk-action bar",
     "progressive server-side “Load More 50”",
-    "general request attachment upload, preview and download-all",
     "permanent archive deletion",
     "bulk mark-all-read and clear-all notification actions",
     "mobile card-based request-list conversion",
@@ -303,13 +304,14 @@ test("cross-company details retain originating company and parent register conte
 function unifiedReport(){
  const globalRequests=report.requests.map((r,i)=>({...r,
   companyCode:report.companies[i%3].code,companyName:report.companies[i%3].name}));
- return {...report,requests:report.requests.filter((_,i)=>i%3===0),
+ const attachmentCounts=Object.fromEntries(globalRequests.map(row=>[row.requestId,0]));
+ return {...report,requests:report.requests.filter((_,i)=>i%3===0),attachmentCounts,
   register:{status:"PASS",requests:globalRequests,limitedCompanies:[],visibleLimitPerCompany:100}};
 }
 test("unified table includes all companies on stable pages, with appropriate row action contexts",()=>{
  const r=unifiedReport();
  for(const c of r.companies){
-  const result={...r,companyCode:c.code,requests:r.register.requests.filter(row=>row.companyCode===c.code)};
+  const result={...r,companyCode:c.code,role:'FINANCE_MANAGER',requests:r.register.requests.filter(row=>row.companyCode===c.code)};
   const first=renderFRTFinanceReadOnly({result,page:0});
   const second=renderFRTFinanceReadOnly({result,page:1});
   assert.match(first,/<th>Company<\/th>/);
@@ -325,6 +327,8 @@ test("unified table includes all companies on stable pages, with appropriate row
   const foreignRow=first.split("<tr>").find(row=>row.includes('data-request-id="'+foreign.requestId+'"'));
   assert.ok(foreignRow);
   assert.ok(foreignRow.includes("Open in "+foreign.companyCode));
+  assert.ok(foreignRow.includes('data-frt-section="attachment-upload"'));
+  assert.ok(foreignRow.includes('data-action="frt-ui-dialog"'));
   assert.doesNotMatch(foreignRow,/frt-filing-toggle|frt-date-edit|frt-payee-correct|frt-person-edit/);
   const own=r.register.requests.find(row=>row.companyCode===c.code);
   const ownRow=first.split("<tr>").find(row=>row.includes('data-request-id="'+own.requestId+'"'));
@@ -355,4 +359,19 @@ test("unified register warns when capped or unavailable and escapes company meta
  const incomplete=renderFRTFinanceReadOnly({result:{...r,register:{status:"UNAVAILABLE",requests:[],limitedCompanies:[],visibleLimitPerCompany:100}}});
  assert.match(incomplete,/All-company register unavailable/);
  assert.doesNotMatch(incomplete,/Request 01|No requests found across sister companies/);
+});
+
+test("unified register attachment actions retain the originating company scope",()=>{
+ assert.match(app,/loadFRTAttachmentCountsByCompany/);
+ assert.match(app,/resolveFRTAttachmentRequest\(state\.frtFinance,requestId\)/);
+ assert.match(app,/const selectedCompanyCode=state\.frtFinance\.companyCode,companyCode=request\.companyCode\|\|selectedCompanyCode/);
+ assert.match(app,/report\.register\.requests\.filter\(row=>row\.companyCode===companyCode\)/);
+ assert.match(scopeDocument,/attachment preview/);
+ assert.doesNotMatch(scopeDocument,/general request attachment upload, preview and download-all/);
+});
+
+test("React and native unified registries expose attachment actions for foreign company rows",()=>{
+ assert.match(reactRegistry,/frtReferenceAttachmentActions\(row,role,detailBusy\)/);
+ assert.match(nativeUi,/renderFRTReferenceActions\(r,result\.role,detailBusy,true\)/);
+ assert.match(nativeUi,/frtReferenceAttachmentActions\(row,role,detailBusy\)/);
 });
