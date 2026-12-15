@@ -59,6 +59,12 @@ export function timeTrackerBackgroundSnapshotSignature(snapshot){
   'canEditDecision','isManual','submittedBy','decisionNote','lateMinutes','isOjt',
   'clockOutMethod','clockOutBasis','manualEntry','overtimeMinutes'];
  const rows=values=>Array.isArray(values)?values.map(row=>rowFields.map(field=>row?.[field]??null)):null;
+ const attendanceRows=values=>Array.isArray(values)?values.map(row=>[
+  row?.id??null,row?.ownerId??null,row?.clockIn??null,row?.clockOut??null,
+  row?.location??null,row?.department??null,row?.workNote??null,row?.status??null,
+  row?.classification??null,row?.creditedMs??null,row?.workDurationMs??null,
+  row?.automatic??null,row?.adminRecorded??null
+ ]):null;
  // Keep the 25k-row Log fingerprint bounded: histories are append-only and capped
  // at 20 entries, so count plus the newest visible entry detects new activity.
  const historySummary=values=>{
@@ -75,6 +81,7 @@ export function timeTrackerBackgroundSnapshotSignature(snapshot){
   row?.clockIn??null,row?.clockOut??null,row?.department??null,row?.location??null,
   row?.classification??null,row?.clockOutMethod??null,row?.clockOutBasis??null,
   row?.workNote??null,row?.creditedMs??null,row?.workDurationMs??null,
+  row?.automatic??null,row?.adminRecorded??null,row?.lateMinutes??null,
   row?.manualEntry??null,row?.overtimeMinutes??null,
   historySummary(row?.noteHistory),historySummary(row?.timeHistory)
  ]):null;
@@ -88,7 +95,7 @@ export function timeTrackerBackgroundSnapshotSignature(snapshot){
  const presentation={
   status:snapshot.status,clockOnly:snapshot.clockOnly,revision:snapshot.revision,
   active:rows(snapshot.active?[snapshot.active]:[]),
-  records:rows(snapshot.records),
+  records:attendanceRows(snapshot.records),
   log:snapshot.log?{scope:snapshot.log.scope,rows:logRows(snapshot.log.rows)}:null,
   overview:snapshot.overview?{
    scope:snapshot.overview.scope,day:snapshot.overview.day,
@@ -100,7 +107,7 @@ export function timeTrackerBackgroundSnapshotSignature(snapshot){
    stagnantCount:snapshot.overview.stagnantCount,
    locations:snapshot.overview.locations,departmentCounts:snapshot.overview.departmentCounts,
    hourly:snapshot.overview.hourly,
-   rows:rows(snapshot.overview.rows),people:rows(snapshot.overview.people)
+   lateRows:Array.isArray(snapshot.overview.rows)?snapshot.overview.rows.map(row=>[row?.id??null,row?.lateMinutes??null]):null
   }:null,
   access:{
    userId:access.userId,workspaceId:access.workspaceId,boardId:access.boardId,
