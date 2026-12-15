@@ -29,9 +29,15 @@ export function projectOjtShiftPolicy(raw){
   !Number.isSafeInteger(raw.scheduledRegularMs)||raw.scheduledRegularMs<0||
   raw.scheduledOtMs!==raw.paidOtMinutes*60000||
   raw.scheduledTotalMs!==raw.scheduledRegularMs+raw.scheduledOtMs)return null;
+ const hasFinal=raw.policyVersion!=null||raw.creditedRegularMs!=null||raw.creditedOtMs!=null||raw.creditedTotalMs!=null;
+ if(hasFinal&&(raw.policyVersion!=='CP-TT-UNIFIED-OJT-POLICY-01'||
+  !Number.isSafeInteger(raw.creditedRegularMs)||raw.creditedRegularMs<0||raw.creditedRegularMs>raw.scheduledRegularMs||
+  !Number.isSafeInteger(raw.creditedOtMs)||raw.creditedOtMs<0||raw.creditedOtMs>raw.scheduledOtMs||
+  !Number.isSafeInteger(raw.creditedTotalMs)||raw.creditedTotalMs!==raw.creditedRegularMs+raw.creditedOtMs))return null;
  return Object.freeze({rule:raw.rule,shiftCreditStart:raw.shiftCreditStart,regularShiftEnd:raw.regularShiftEnd,
   scheduledCutoff:raw.scheduledCutoff,requestedOtMinutes:raw.requestedOtMinutes,paidOtMinutes:raw.paidOtMinutes,
-  scheduledRegularMs:raw.scheduledRegularMs,scheduledOtMs:raw.scheduledOtMs,scheduledTotalMs:raw.scheduledTotalMs});
+  scheduledRegularMs:raw.scheduledRegularMs,scheduledOtMs:raw.scheduledOtMs,scheduledTotalMs:raw.scheduledTotalMs,
+  ...(hasFinal?{policyVersion:raw.policyVersion,creditedRegularMs:raw.creditedRegularMs,creditedOtMs:raw.creditedOtMs,creditedTotalMs:raw.creditedTotalMs}:{})});
 }
 const same=(r,s)=>r?.actorId===s.userId&&r?.workspaceId===s.workspaceId&&
  r?.boardId===s.boardId;

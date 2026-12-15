@@ -3444,6 +3444,13 @@
       "file": "20261215085000_cp_tt_unified_ojt_signed_active_policy.sql",
       "bytes": 1788,
       "sha256": "bb5ca4170b77998b07a38998bb3185cdfaf2d01b349c56bae7bc9e2df09a0c8e"
+    },
+    {
+      "version": "20261215090000",
+      "name": "cp_tt_unified_ojt_persistent_credit",
+      "file": "20261215090000_cp_tt_unified_ojt_persistent_credit.sql",
+      "bytes": 15389,
+      "sha256": "8ec06a6f4579e900f94ed2fec45f2683b47a99cb4cd352756ec5f8ca3d11fe19"
     }
   ],
   "applied_only": [

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {projectTimeTrackerOjtView,renderTimeTrackerNative,timeTrackerOjtLiveCredit,timeTrackerSessionElapsed,timeTrackerGoalRemaining} from '../time-tracker-ui.js';
 import {timeTrackerLogHours,timeTrackerLogRowsForSnapshot} from '../time-tracker-log.js';
-import {reconcileOjtAttendanceSnapshot} from '../apps/TimeTracker/time-tracker-ojt.js';
+import {projectOjtShiftPolicy,reconcileOjtAttendanceSnapshot} from '../apps/TimeTracker/time-tracker-ojt.js';
 
 const internA='21000000-0000-4000-8000-000000000001';
 const internB='21000000-0000-4000-8000-000000000002';
@@ -132,4 +132,22 @@ test('active OJT Log receives signed shift and OT start from admin or shared sna
   assert.equal(hours.otStartAt,Date.parse(policy.regularShiftEnd));
   assert.equal(hours.totalMs,null);
  }
+});
+
+
+test('completed OJT projections use frozen signed Regular, OT and Total instead of raw elapsed time',()=>{
+ const p={rule:'standard',shiftCreditStart:'2026-11-30T00:00:00Z',regularShiftEnd:'2026-11-30T10:00:00Z',
+  scheduledCutoff:'2026-11-30T14:30:00Z',requestedOtMinutes:300,paidOtMinutes:270,
+  scheduledRegularMs:32400000,scheduledOtMs:16200000,scheduledTotalMs:48600000,
+  policyVersion:'CP-TT-UNIFIED-OJT-POLICY-01',creditedRegularMs:32400000,creditedOtMs:7200000,creditedTotalMs:39600000};
+ const row={...cliveRow,clockIn:'2026-11-29T23:46:33Z',clockOut:'2026-11-30T12:00:00Z',shiftPolicy:p};
+ const attendance=reconcileOjtAttendanceSnapshot(personalEmpty,{...sharedRead,internAttendance:[row]},internA);
+ const view=projectTimeTrackerOjtView(result,selected,attendance,now);
+ assert.equal(view.records[0].creditedMs,39600000);
+ assert.equal(view.records[0].workDurationMs,39600000);
+ const hours=timeTrackerLogHours(view.log.rows.find(r=>r.id==='ojt:'+row.id));
+ assert.deepEqual(hours,{regularMs:32400000,overtimeMs:7200000,totalMs:39600000,
+  shiftStartAt:Date.parse(p.shiftCreditStart),otStartAt:Date.parse(p.regularShiftEnd)});
+ assert.equal(projectOjtShiftPolicy({...p,creditedTotalMs:39600001}),null);
+ assert.equal(projectOjtShiftPolicy({...p,creditedOtMs:18000000,creditedTotalMs:50400000}),null);
 });
