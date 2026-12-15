@@ -757,6 +757,74 @@ export class TimeTrackerNativeClient{
    deny('GPS authorization was revoked during the request');
   return data;
  }
+ /** CP-TT-GEOFENCE-01: the enforced clock-in sites and who is pinned to them.
+  * Every TimeTracker member may read it; only the snapshot's canManage flag
+  * (decided by the server) unlocks the editing RPCs below. */
+ async geofence(boardId){
+  const access=await this.access(boardId);
+  const result=await this.api.rpc('timetracker_geofence_snapshot',{p_board_id:boardId});
+  if(!isRecord(result)||result.contract!=='tt-geofence-1'||
+     result.actorId!==access.userId||result.workspaceId!==access.workspaceId||
+     result.boardId!==boardId||!Array.isArray(result.sites)||
+     !Array.isArray(result.assignments)||!Array.isArray(result.myAssignments)||
+     typeof result.canManage!=='boolean'||typeof result.enforced!=='boolean')
+   deny('Signed geofence snapshot identity or schema mismatch');
+  const site=x=>isRecord(x)&&uuid.test(x.id||'')&&typeof x.name==='string'&&
+   ['office','field'].includes(x.kind)&&
+   Number.isFinite(Number(x.latitude))&&Math.abs(Number(x.latitude))<=90&&
+   Number.isFinite(Number(x.longitude))&&Math.abs(Number(x.longitude))<=180&&
+   Number.isInteger(Number(x.radiusM))&&Number(x.radiusM)>=50&&Number(x.radiusM)<=50000;
+  if(!result.sites.every(site))deny('Signed geofence site contract invalid');
+  return Object.freeze({...result,
+   sites:Object.freeze(result.sites.map(x=>Object.freeze({
+    id:x.id,name:String(x.name).slice(0,80),kind:x.kind,
+    latitude:Number(x.latitude),longitude:Number(x.longitude),
+    radiusM:Number(x.radiusM),enabled:x.enabled===true,
+    assignedCount:Number(x.assignedCount)||0}))),
+   assignments:Object.freeze(result.assignments.filter(isRecord).map(x=>Object.freeze({
+    userId:String(x.userId||''),name:String(x.name||'').slice(0,100),
+    workLocation:String(x.workLocation||''),siteId:String(x.siteId||''),
+    siteName:String(x.siteName||'').slice(0,80)}))),
+   myAssignments:Object.freeze(result.myAssignments.filter(isRecord).map(x=>Object.freeze({
+    workLocation:String(x.workLocation||''),siteName:String(x.siteName||'').slice(0,80),
+    latitude:Number(x.latitude),longitude:Number(x.longitude),
+    radiusM:Number(x.radiusM)})))});
+ }
+ /** Create or update one site. The server re-checks the caller's authority. */
+ async geofenceSiteSet(boardId,{id=null,name,kind,latitude,longitude,radiusM,enabled=true}={}){
+  const access=await this.access(boardId);
+  if(id!==null&&!uuid.test(id))deny('Geofence site id invalid');
+  const label=String(name??'').trim();
+  if(label.length<2||label.length>80)deny('Give the site a name of 2 to 80 characters');
+  if(!['office','field'].includes(kind))deny('Choose Office or Field works');
+  const lat=Number(latitude),lon=Number(longitude),radius=Number(radiusM);
+  if(!Number.isFinite(lat)||Math.abs(lat)>90)deny('Latitude must be between -90 and 90');
+  if(!Number.isFinite(lon)||Math.abs(lon)>180)deny('Longitude must be between -180 and 180');
+  if(!Number.isInteger(radius)||radius<50||radius>50000)
+   deny('Radius must be a whole number of metres between 50 and 50000');
+  await checkIdentity(this.auth,this.api,access,boardId);
+  return this.api.rpc('timetracker_geofence_site_set',{
+   p_board_id:boardId,p_site_id:id,p_name:label,p_kind:kind,
+   p_latitude:lat,p_longitude:lon,p_radius_m:radius,p_enabled:enabled===true});
+ }
+ async geofenceSiteDelete(boardId,siteId){
+  const access=await this.access(boardId);
+  if(!uuid.test(siteId||''))deny('Geofence site id invalid');
+  await checkIdentity(this.auth,this.api,access,boardId);
+  return this.api.rpc('timetracker_geofence_site_delete',{
+   p_board_id:boardId,p_site_id:siteId});
+ }
+ /** siteId null clears the pin for that work location. */
+ async geofenceAssign(boardId,userId,workLocation,siteId=null){
+  const access=await this.access(boardId);
+  if(!uuid.test(userId||''))deny('Choose an employee');
+  if(!['Office-Base Duty','Local Field Works'].includes(workLocation))
+   deny('Assignments cover Office-Base Duty and Local Field Works only');
+  if(siteId!==null&&!uuid.test(siteId))deny('Geofence site id invalid');
+  await checkIdentity(this.auth,this.api,access,boardId);
+  return this.api.rpc('timetracker_geofence_assign',{
+   p_board_id:boardId,p_user_id:userId,p_work_location:workLocation,p_site_id:siteId});
+ }
  /** Read selected full attendance records for the System Admin editor only. */
  async attendanceAdminRecords(boardId,recordIds=[]){
   const access=await this.access(boardId);
