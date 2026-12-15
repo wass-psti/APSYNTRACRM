@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createOrderIntakeReadState} from '../order-intake-read-state.js';
 
 const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
-import {createOrderIntakeReadState} from '../order-intake-read-state.js';
 
 function deferred(){
  let resolve,reject;
@@ -41,6 +41,7 @@ test('superseded refresh responses cannot replace a newer reconciliation',async(
   isCurrent:value=>value===scope,onChange:()=>{}
  });
  const initial=reader.open(scope,true);
+ await Promise.resolve();
  pending[0].resolve({items:[row('one','PO-1')],hasMore:false});
  await initial;
  const stale=reader.refresh(scope,true);
@@ -61,6 +62,7 @@ test('failed background refresh retains the last successful rows',async()=>{
   isCurrent:value=>value===scope,onChange:()=>{}
  });
  const initial=reader.open(scope,true);
+ await Promise.resolve();
  pending[0].resolve({items:[row('one','PO-1')],hasMore:false});
  await initial;
  const refresh=reader.refresh(scope,true);
