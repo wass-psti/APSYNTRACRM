@@ -52,6 +52,41 @@ const render = (canManage) =>
     canManage,
   });
 
+const reviewerRows = rows.map((row, index) =>
+  index
+    ? row
+    : {
+        ...row,
+        workflowState: "for-approval",
+        approvalPolicy: "quotation-foreign-gm-v1",
+        assignedStage: "gm",
+        repeatValidation: true,
+        quotationApproval: {
+          policy: "quotation-foreign-gm-v1",
+          revision: 1,
+          phpTotalCentavos: null,
+          complete: false,
+          decision: null,
+          assignments: [
+            {
+              stage: "gm",
+              actorId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+              assignedName: "Fixture reviewer",
+              assignedEmail: "reviewer@example.test",
+              recordedAt: null,
+              latestValidation: null,
+            },
+          ],
+        },
+      },
+);
+const reviewer = renderTradeLinkApplication({
+  detail,
+  workspaceId,
+  section: "documents",
+  canReview: true,
+  draftView: { ...draftView, rows: reviewerRows },
+});
 const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.CHROME_BIN,
@@ -61,6 +96,7 @@ try {
   for (const width of [1440, 834, 390, 320]) {
     for (const theme of ["light", "dark"]) {
       const touch = width < 500;
+      const react = width !== 320;
       const page = await browser.newPage({
         viewport: { width, height: 750 },
         hasTouch: touch,
@@ -91,12 +127,12 @@ try {
               theme +
               '"><meta name="viewport" content="width=device-width,initial-scale=1">' +
               '<link rel="stylesheet" href="frontend/apsyntra-styles.bundle.css">' +
-              '<main id="app"><button id="outside">Outside</button><div class="main-content">' +
+              '<main id="app"><button id="outside">Outside</button><div class="aps-app-reference"><div class="main-content">' +
               main +
-              "</div></main></html>",
+              "</div></div></main></html>",
           });
         const path = new URL(url).pathname.slice("/APSYNTRACRM/".length);
-        if (!/^frontend\/[a-z0-9.-]+\.(?:js|css)$/.test(path))
+        if (!/^frontend\/[a-z0-9./-]+\.(?:js|css)$/i.test(path))
           return route.abort();
         try {
           return await route.fulfill({
@@ -108,46 +144,74 @@ try {
         }
       });
       await page.goto(base);
-      await page.evaluate(async () => {
-        const { startForegroundDropdownExperience } =
-          await import("./frontend/dropdown-experience.js?v=cp-crm-dropdown-02a2-20261205");
-        startForegroundDropdownExperience(document.body);
-        const { startSelectExperience } =
-          await import("./frontend/select-experience.js");
-        // Measured popovers must not call Floating UI or require the CDN.
-        const unexpectedFallback = () => {
-          throw new Error("Expected measured select placement");
-        };
-        startSelectExperience(document.body, {
-          loadFloating: async () =>
-            Object.fromEntries(
-              [
-                "computePosition",
-                "autoUpdate",
-                "offset",
-                "flip",
-                "shift",
-                "size",
-              ].map((name) => [name, unexpectedFallback]),
-            ),
-        });
-        window.actions = [];
-        document.addEventListener("click", (event) => {
-          const element = event.target.closest(
-            "[data-tradelink-action-menu] :is(button,a)",
-          );
-          if (!element) return;
-          window.actions.push({
-            action: element.dataset.action,
-            id: element.dataset.id,
-            label: element.textContent.trim(),
-            href: element.getAttribute("href"),
-            status: element
-              .closest("[data-tradelink-action-menu]")
-              .querySelector("[data-tradelink-status-select]")?.value,
+      await page.evaluate(
+        async ({ react, main }) => {
+          const container = document.querySelector(".main-content");
+          let serial = 0;
+          let sync;
+          if (react) {
+            const { createTradeLinkReactSync } =
+              await import("./frontend/tradelink-react-host.js");
+            sync = createTradeLinkReactSync();
+          }
+          window.mountTradeLinkActions = async (markup) => {
+            if (!sync) {
+              container.innerHTML = markup;
+              return;
+            }
+            if (
+              !(await sync({
+                container,
+                html: markup,
+                screen: "documents:" + ++serial,
+                userId: "qa",
+                workspaceId: "qa",
+              }))
+            )
+              throw new Error("TradeLink React host did not mount");
+          };
+          await window.mountTradeLinkActions(main);
+          const { startForegroundDropdownExperience } =
+            await import("./frontend/dropdown-experience.js?v=cp-crm-dropdown-02a2-20261205");
+          startForegroundDropdownExperience(document.body);
+          const { startSelectExperience } =
+            await import("./frontend/select-experience.js");
+          // Measured popovers must not call Floating UI or require the CDN.
+          const unexpectedFallback = () => {
+            throw new Error("Expected measured select placement");
+          };
+          startSelectExperience(document.body, {
+            loadFloating: async () =>
+              Object.fromEntries(
+                [
+                  "computePosition",
+                  "autoUpdate",
+                  "offset",
+                  "flip",
+                  "shift",
+                  "size",
+                ].map((name) => [name, unexpectedFallback]),
+              ),
           });
-        });
-      });
+          window.actions = [];
+          document.addEventListener("click", (event) => {
+            const element = event.target.closest(
+              "[data-tradelink-action-menu] :is(button,a)",
+            );
+            if (!element) return;
+            window.actions.push({
+              action: element.dataset.action,
+              id: element.dataset.id,
+              label: element.textContent.trim(),
+              href: element.getAttribute("href"),
+              status: element
+                .closest("[data-tradelink-action-menu]")
+                .querySelector("[data-tradelink-status-select]")?.value,
+            });
+          });
+        },
+        { react, main },
+      );
 
       const buttons = page.locator(".tl-ref-row-action-trigger");
       const menus = page.locator("[data-tradelink-action-menu]");
@@ -164,6 +228,29 @@ try {
           "true",
         );
         assert.equal(await visibleMenus.count(), 1);
+        assert.ok(
+          await menus.nth(index).evaluate((menu) => {
+            const width = menu.clientWidth;
+            const rect = menu.getBoundingClientRect();
+            const actions = [
+              ...menu.querySelectorAll(
+                ":scope > :is(a,button), .tl-draft-actions > button, .tl-reference-status-action [role=combobox]",
+              ),
+            ];
+            return (
+              getComputedStyle(menu).display === "grid" &&
+              menu.scrollWidth <= width + 1 &&
+              actions.every((action) => {
+                const bounds = action.getBoundingClientRect();
+                return (
+                  bounds.left >= rect.left - 1 && bounds.right <= rect.right + 1
+                );
+              })
+            );
+          }),
+          "Menu contents must fit the pane without horizontal clipping.",
+        );
+
         assert.ok(
           await menus.nth(index).evaluate((node) => {
             const rect = node.getBoundingClientRect();
@@ -219,9 +306,10 @@ try {
       // Move deep into the table, then verify the scrolling/clipping ancestors
       // do not obscure the menu and that row replacement removes old state.
       await open(11);
-      await page.locator(".main-content").evaluate((node, markup) => {
-        node.innerHTML = markup;
-      }, main);
+      await page.evaluate(
+        (markup) => window.mountTradeLinkActions(markup),
+        main,
+      );
       assert.equal(await visibleMenus.count(), 0);
       await open(0);
       await page.keyboard.press("Escape");
@@ -289,9 +377,10 @@ try {
         }
       }
 
-      await page.locator(".main-content").evaluate((node, markup) => {
-        node.innerHTML = markup;
-      }, ordinary);
+      await page.evaluate(
+        (markup) => window.mountTradeLinkActions(markup),
+        ordinary,
+      );
       await open(0);
       assert.equal(
         await menus
@@ -302,6 +391,35 @@ try {
       );
       await activate(menus.first().getByText("Revision history & details"));
       await closed(0);
+      // Exercise the same nested reviewer controls visible in the reported menu.
+      await page.evaluate(
+        (markup) => window.mountTradeLinkActions(markup),
+        reviewer,
+      );
+      await open(0);
+      assert.equal(
+        await menus
+          .first()
+          .getByRole("button", { name: "Save status" })
+          .isDisabled(),
+        true,
+      );
+      assert.equal(
+        await menus
+          .first()
+          .getByRole("button", { name: "Use Time Now" })
+          .isEnabled(),
+        true,
+      );
+      for (const name of ["Request revision", "Reject quotation"]) {
+        const decision = menus.first().getByRole("button", { name });
+        await activate(decision);
+        await closed(0);
+        const last = await page.evaluate(() => window.actions.at(-1));
+        assert.equal(last.label, name);
+        await open(0);
+      }
+      await page.keyboard.press("Escape");
       assert.deepEqual(errors, []);
       console.log(
         "PASS:",

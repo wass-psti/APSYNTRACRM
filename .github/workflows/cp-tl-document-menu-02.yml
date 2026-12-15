@@ -62,9 +62,9 @@ jobs:
         run: node --test --test-reporter=dot frontend/tests/tradelink-*.test.mjs
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Verify rendered document actions across viewports
-        run: node scripts/cp-tl-document-actions-browser.mjs
       - name: Build TradeLink React editor
         run: npm run build:tradelink-react
+      - name: Verify rendered document actions across viewports
+        run: node scripts/cp-tl-document-actions-browser.mjs
       - name: Verify saved revision confirmation and editor navigation
         run: node scripts/cp-tl-revision-confirmation-browser.mjs
