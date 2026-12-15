@@ -247,3 +247,18 @@ test("Fund Tracker hosted release must match all seven exact public asset finger
   }
   await assert.rejects(verifyFundTrackerHosted(manifest, "https://example.invalid", async () => new Response("", { status: 404 })), /Hosted response/);
 });
+
+
+test("Manage Companies profile switching stays separate from the active register company", () => {
+  const app = readFileSync("frontend/app.js", "utf8");
+  const start = app.indexOf("async function openFRTCompanyProfileDialog");
+  const end = app.indexOf("async function openFRTVoucherDialog", start);
+  assert.ok(start >= 0 && end > start, "Manage Companies controller is present");
+  const controller = app.slice(start, end);
+  assert.match(controller, /let companyCode=/);
+  assert.match(controller, /switchFRTCompanyProfile\(/);
+  assert.match(controller, /confirmDiscard:\(\)=>window\.confirm\(/);
+  assert.match(controller, /companyCode:savingCompanyCode/);
+  assert.match(controller, /company\.code===savingCompanyCode/);
+  assert.doesNotMatch(controller, /state\.frtFinance\.companyCode\s*=/);
+});
