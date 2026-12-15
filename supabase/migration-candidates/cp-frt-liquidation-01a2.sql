@@ -1,4 +1,5 @@
--- CP-FRT-LIQUIDATION-01A.2 candidate; disposable qualification before activation.
+-- CP-FRT-LIQUIDATION-01A.2 qualified disposable mirror.
+-- Canonical migration: supabase/migrations/20261215072127_cp_frt_liquidation_01a2_persistent_expense_details.sql
 -- Existing request eligibility, approval, role resolver, storage policies and RPC grants are preserved.
 BEGIN;
 ALTER TABLE public.frt_liquidation_items
