@@ -36,6 +36,7 @@ export const FRT_EXPENSE_CATEGORY_GROUPS = freezeStringGroups([
       "Advertising & Promotional Expense",
       "Amortization Expense",
       "Bank Charges",
+      "Christmas Party Expenses",
       "Commission Expense",
       "Consultancy Fees",
       "Custom Duties",

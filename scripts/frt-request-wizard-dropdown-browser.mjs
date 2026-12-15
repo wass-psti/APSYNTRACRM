@@ -42,8 +42,8 @@ try {
   );
   assert.equal(
     await page.locator('[name="expenseCategory"] option').count(),
-    71,
-    "placeholder plus 70 canonical expense categories",
+    72,
+    "placeholder plus 71 canonical expense categories",
   );
   assert.equal(
     await page.locator('[name="department"] option').count(),
@@ -96,8 +96,9 @@ try {
 
   await page
     .locator('[name="expenseCategory"]')
-    .selectOption("DC Supplies & Materials Expense");
+    .selectOption("Christmas Party Expenses");
   await page.locator('[name="expenseAmount"]').fill("120.50");
+  assert.equal(await page.locator('[name="expenseCategory"] optgroup[label="EXPENSES"] option[value="Christmas Party Expenses"]').count(), 1);
   await page.locator("[data-frt-add-expense]").click();
   assert.equal(await page.locator('[name="expenseCategory"]').count(), 2);
   await page.locator('[name="expenseCategory"]').nth(1).selectOption("Freight In");
@@ -109,7 +110,7 @@ try {
   assert.equal(await step(), "1");
   assert.equal(
     await page.locator('[name="expenseCategory"]').nth(0).inputValue(),
-    "DC Supplies & Materials Expense",
+    "Christmas Party Expenses",
   );
   assert.equal(
     await page.locator('[name="expenseCategory"]').nth(1).inputValue(),
@@ -123,7 +124,7 @@ try {
   assert.equal(await step(), "3");
 
   assert.equal(await page.locator('[name="requestName"]').inputValue(),
-    "DC Supplies & Materials Expense, Freight In - WASS - 205.75");
+    "Christmas Party Expenses, Freight In - WASS - 205.75");
   await page.locator('[name="department"]').selectOption("Engineering");
   await page
     .locator('[name="description"]')
@@ -136,9 +137,9 @@ try {
   assert.equal(submitted.companyCode, "WASS");
   assert.equal(submitted.fundSource, "CASH IN BANK – WASS – BPI");
   assert.equal(submitted.department, "Engineering");
-  assert.equal(submitted.title, "DC Supplies & Materials Expense, Freight In - WASS - 205.75");
+  assert.equal(submitted.title, "Christmas Party Expenses, Freight In - WASS - 205.75");
   assert.deepEqual(submitted.items, [
-    { category: "DC Supplies & Materials Expense", amount: "120.50" },
+    { category: "Christmas Party Expenses", amount: "120.50" },
     { category: "Freight In", amount: "85.25" },
   ]);
   assert.equal(submitted.recipientName, "");
@@ -276,7 +277,7 @@ try {
   process.stdout.write(
     "CP_FT_DROPDOWN_01A_BROWSER_PASS: " +
       JSON.stringify({
-        canonicalCategories: 70,
+        canonicalCategories: 71,
         canonicalFundSources: 13,
         canonicalDepartments: 6,
         legacyExpenseAndFundSourceValues: true,
