@@ -69,7 +69,7 @@ test('embedded FuelTrans refresh preserves active editing and disposes its refre
 });
 test('source integrates feature-only dynamic imports and preserves signed access checks',()=>{
  const app=readFileSync('frontend/app.js','utf8');
- assert.match(app,/import \{syncFuelTrans\} from '\.\/fueltrans-lazy\.js'/);
+ assert.match(app,/import \{syncFuelTrans\} from '\.\/fueltrans-lazy\.js(?:\?v=[^']+)?'/);
  assert.doesNotMatch(app,/from '\.\/fueltrans-native\.js'/);
  assert.doesNotMatch(app,/from '\.\/board-import-ui\.js'/);
  assert.doesNotMatch(app,/from '\.\/board-operational-qa\.js'/);

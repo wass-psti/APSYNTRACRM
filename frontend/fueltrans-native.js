@@ -20,7 +20,7 @@ export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,rou
  const referenceStyles=document.createElement('link');referenceStyles.rel='stylesheet';
  referenceStyles.href=new URL('./fueltrans/reference-design.css',import.meta.url).href;
  const operationalStyles=document.createElement('link');operationalStyles.rel='stylesheet';
- operationalStyles.href=new URL('./fueltrans/operational-design02.css',import.meta.url).href;
+ operationalStyles.href=new URL('./fueltrans/operational-design02.css?v=cp-crm-fluid-layout-fueltrans-01',import.meta.url).href;
  const stationStyles=document.createElement('link');stationStyles.rel='stylesheet';
  stationStyles.href=new URL('./fueltrans/station-design03.css',import.meta.url).href;
  const reconcileStyles=document.createElement('link');reconcileStyles.rel='stylesheet';
