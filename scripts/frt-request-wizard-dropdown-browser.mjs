@@ -242,10 +242,11 @@ try {
               range.selectNodeContents(button);
               return inBox(box, footer) && inBox(range.getBoundingClientRect(), box);
             });
-          const rowCount = new Set(
-            [...dialog.querySelectorAll(".modal-actions button:not([hidden])")]
-              .map((button) => Math.round(button.getBoundingClientRect().top)),
-          ).size;
+          // Different button heights can share a centered flex row.
+          const boxes = [...dialog.querySelectorAll(".modal-actions button:not([hidden])")]
+            .map((button) => button.getBoundingClientRect());
+          const sameRow = Math.max(...boxes.map((box) => box.top)) <
+            Math.min(...boxes.map((box) => box.bottom));
           return {
             width: Math.round(rect.width),
             columns: getComputedStyle(grid).gridTemplateColumns.split(" ").length,
@@ -256,9 +257,8 @@ try {
               scroller.scrollWidth <= scroller.clientWidth + 1 &&
               document.documentElement.scrollWidth <= innerWidth,
             buttonsFit,
-            rowCount,
+            sameRow,
             debug: [header.bottom, body.top, body.bottom, body.height, footer.top, footer.bottom, rect.bottom, scroller.scrollWidth, scroller.clientWidth, document.documentElement.scrollWidth],
-            over: [...scroller.querySelectorAll("*")].filter(e=>e.getBoundingClientRect().right>body.right).slice(0,8).map(e=>[e.localName,e.className,e.getBoundingClientRect().right,body.right]),
           };
         }, stage);
         const label = theme + " " + width + "x" + height + " step " + stage;
@@ -266,7 +266,7 @@ try {
         assert.equal(layout.columns, columns, label);
         assert.equal(layout.fitsViewport && layout.onlyBodyScrolls && layout.buttonsFit, true,
           label + " " + JSON.stringify(layout));
-        if (width >= 621) assert.equal(layout.rowCount, 1, label);
+        if (width >= 621) assert.equal(layout.sameRow, true, label + " " + JSON.stringify(layout));
       }
     }
   }
