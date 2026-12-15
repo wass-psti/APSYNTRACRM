@@ -45,7 +45,7 @@ BEGIN
     END IF;
 
     v_short_name := v_code || ' Management';
-    v_result := public.frt_update_company_profile(
+    v_result := public.frt_update_company_profile_v2(
       v_workspace,
       v_code,
       'CP-FRT ' || v_code || ' Legal Name',
@@ -94,7 +94,7 @@ BEGIN
 
   -- Empty short names are rejected without introducing another role tier.
   BEGIN
-    PERFORM public.frt_update_company_profile(
+    PERFORM public.frt_update_company_profile_v2(
       v_workspace,
       'WASS',
       'Valid Legal Name',
@@ -112,7 +112,7 @@ BEGIN
 
   IF NOT has_function_privilege(
     'authenticated',
-    'public.frt_update_company_profile(uuid,text,text,text,text,text,text,text,text)',
+    'public.frt_update_company_profile_v2(uuid,text,text,text,text,text,text,text,text)',
     'EXECUTE'
   ) THEN
     RAISE EXCEPTION 'Authenticated role lost the established company-profile RPC access';
@@ -120,7 +120,7 @@ BEGIN
 
   IF has_function_privilege(
     'anon',
-    'public.frt_update_company_profile(uuid,text,text,text,text,text,text,text,text)',
+    'public.frt_update_company_profile_v2(uuid,text,text,text,text,text,text,text,text)',
     'EXECUTE'
   ) THEN
     RAISE EXCEPTION 'Anonymous role unexpectedly received company-profile RPC access';
