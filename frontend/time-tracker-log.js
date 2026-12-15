@@ -40,7 +40,8 @@ export function timeTrackerLogRowsForSnapshot(snapshot){
    classification:timeTrackerArrival('ojt:'+r.internId,r.clockIn),
    ...(r.shiftPolicy?{shiftPolicy:r.shiftPolicy}:{}),
    workNote:typeof r.workNote==='string'?r.workNote.slice(0,500):'',
-   creditedMs:r.clockOut?creditedAttendanceMs(r.clockIn,r.clockOut):null,
+   creditedMs:r.clockOut?(r.shiftPolicy?.creditedTotalMs??creditedAttendanceMs(r.clockIn,r.clockOut)):null,
+   ...(r.clockOut&&Number.isSafeInteger(r.shiftPolicy?.creditedTotalMs)?{workDurationMs:r.shiftPolicy.creditedTotalMs}:{}),
    revision:Number.isSafeInteger(Number(r.revision))?Number(r.revision):null,
    isOjt:true
   }));
@@ -591,6 +592,13 @@ export function timeTrackerLogWorkDuration(row){
 export function timeTrackerLogHours(row,otDays=null){
  const empty={regularMs:null,overtimeMs:null,totalMs:null,otStartAt:null,shiftStartAt:null};
  if(!row||!validTime(row.clockIn))return empty;
+ // Frozen signed OJT credit wins. Never use current policy to reconstruct legacy rows.
+ if(row.isOjt&&row.status==='Completed'&&validTime(row.clockOut)&&Date.parse(row.clockOut)>=Date.parse(row.clockIn)&&
+  row.shiftPolicy?.policyVersion==='CP-TT-UNIFIED-OJT-POLICY-01'){
+  const p=row.shiftPolicy;
+  return {regularMs:p.creditedRegularMs,overtimeMs:p.creditedOtMs,totalMs:p.creditedTotalMs,
+   shiftStartAt:Date.parse(p.shiftCreditStart),otStartAt:p.creditedOtMs>0?Date.parse(p.regularShiftEnd):null};
+ }
  // Historical OJT rows have no frozen policy yet; do not reconstruct it from today's rules.
  if(row.isOjt&&row.status==='Active'&&row.shiftPolicy){
   const policy=row.shiftPolicy;
