@@ -91,8 +91,14 @@ try {
     const drawer = page.locator(".pl-lead-drawer[open]");
     for (const width of sizes) {
       await page.setViewportSize({ width, height: 850 });
-      assert.equal(await drawer.evaluate(isContained), true, theme + " Project Leads " + width);
       const expectedWidth = width <= 920 ? width : Math.min(1152, width - 48);
+      // Chromium can acknowledge a new viewport before the next CSS layout frame.
+      await page.waitForFunction(({ width, expectedWidth }) => {
+        const openDrawer = document.querySelector(".pl-lead-drawer[open]");
+        return innerWidth === width &&
+          Math.abs((openDrawer?.getBoundingClientRect().width ?? 0) - expectedWidth) <= 1;
+      }, { width, expectedWidth }, { timeout: 5000 });
+      assert.equal(await drawer.evaluate(isContained), true, theme + " Project Leads " + width);
       assert.equal(Math.round((await drawer.boundingBox()).width), expectedWidth, "drawer expands at " + width);
     }
     await drawer.getByRole("button", { name: "Close lead drawer" }).click();
