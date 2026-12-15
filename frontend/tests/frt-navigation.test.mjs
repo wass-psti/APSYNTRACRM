@@ -361,5 +361,6 @@ test("unified register attachment actions retain the originating company scope",
  assert.match(app,/resolveFRTAttachmentRequest\(state\.frtFinance,requestId\)/);
  assert.match(app,/const selectedCompanyCode=state\.frtFinance\.companyCode,companyCode=request\.companyCode\|\|selectedCompanyCode/);
  assert.match(app,/report\.register\.requests\.filter\(row=>row\.companyCode===companyCode\)/);
- assert.match(scopeDocument,/attachment preview/);\n assert.doesNotMatch(scopeDocument,/general request attachment upload, preview and download-all/);
+ assert.match(scopeDocument,/attachment preview/);
+ assert.doesNotMatch(scopeDocument,/general request attachment upload, preview and download-all/);
 });
