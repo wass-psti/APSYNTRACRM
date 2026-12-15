@@ -62,6 +62,6 @@ test('app protects audit with same signed item dialog and revalidation',()=>{
 test('material part created from either board or tracker only via existing signed RPC',()=>{
  const s=app();
  assert.match(s,/!\['items','sourcing'\]\.includes\(state\.tab\)/);
- assert.match(s,/db\.invalidateBoardCache\(\);\s*await loadBoard\(snapshot\.boardId,snapshot\.tab\)/);
+ assert.match(s,/db\.invalidateBoardCache\(null,\{invalidateContext:false\}\);\s*await loadBoard\(snapshot\.boardId,snapshot\.tab\)/);
  assert.match(s,/createMaterialSourcingPart\(\{/);
 });

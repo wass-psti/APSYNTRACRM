@@ -61,7 +61,7 @@ test("platform reconciliation isolates Auth identity verification from workspace
   );
 
   assert.match(reconcile, /who=await auth\.getVerifiedUser\(\)/);
-  assert.match(reconcile, /current=await db\.context\(\{expectedWorkspaceId:workspaceId\}\)/);
+  assert.match(reconcile, /current=await db\.context\(\{expectedWorkspaceId:workspaceId,source:'background'\}\)/);
   assert.match(
     reconcile,
     /if\(isCurrent\(\)&&\[401,403\]\.includes\(Number\(error\?\.status\)\)\)\s*invalidateSignedSyncView\(\)/,
@@ -122,6 +122,6 @@ test("genuine Auth identity denial retains the existing sign-in recovery path", 
   );
   assert.match(
     reconcile,
-    /current=await db\.context\(\{expectedWorkspaceId:workspaceId\}\)[\s\S]*?invalidateSignedSyncView\(\{preserveAuth:true,error\}\)/,
+    /current=await db\.context\(\{expectedWorkspaceId:workspaceId,source:'background'\}\)[\s\S]*?invalidateSignedSyncView\(\{preserveAuth:true,error\}\)/,
   );
 });

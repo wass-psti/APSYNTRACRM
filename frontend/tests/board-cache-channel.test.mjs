@@ -139,12 +139,12 @@ test('all reviewed board and module write RPCs publish cross-window invalidation
   'apsyntra_role_manage_user_access','apsyntra_role_configuration_propose','update_own_profile'
  ];
  const events=[];
- const auth={userId:user,accessToken:'token',authorized:async()=>({ok:true})};
+ const auth={userId:user,accessToken:'token',isSignedIn:true,authorized:async(path)=>({ok:true,switched:path.endsWith('/wm_ws01_select')})};
  const api=new DomainApi(auth);
  api.onBoardMutation=event=>events.push(event);
  for(const name of writes)await api.rpc(name,{p_board_id:boardId});
  assert.equal(events.length,writes.length);
- assert.ok(events.every(event=>event.boardId===boardId&&event.revision===null));
+ assert.deepEqual(events,writes.map(name=>({boardId:name==='wm_ws01_select'?null:boardId,revision:null})));
 });
 test('native issue Edge Function writes publish only after every signed receipt is verified',async()=>{
  const events=[];let calls=0;
