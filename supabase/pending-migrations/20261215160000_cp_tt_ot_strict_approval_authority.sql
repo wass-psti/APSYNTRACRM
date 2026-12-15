@@ -166,7 +166,7 @@ BEGIN
   $n$'ojtOvertime',CASE WHEN v_ot_approver OR private.tt_ot_can_file_on_behalf(v_user,v_ws) THEN$n$),
  ('public.timetracker_ot_submit_manual_duration(uuid,uuid,date,integer,text)',
   $o$COALESCE(private.tt_role_in_workspace(v_actor,v_ws) IN ('System Admin','HR'),false)
-    OR COALESCE(public.is_platform_admin(v_actor),false)$o$,
+   OR COALESCE(public.is_platform_admin(v_actor),false)$o$,
   $n$private.tt_ot_can_file_on_behalf(v_actor,v_ws)$n$),
  ('public.timetracker_ot_submit_manual_interval(uuid,uuid,date,time,time,text)',
   $o$COALESCE(private.tt_role_in_workspace(v_actor,v_ws)='System Admin',false) OR COALESCE(public.is_platform_admin(v_actor),false)$o$,
