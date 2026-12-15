@@ -32,6 +32,17 @@ BEGIN
     RAISE EXCEPTION 'Expected WAO, WASS and PSTI company fixtures; found %', v_count;
   END IF;
 
+  IF (
+    SELECT attnotnull
+      FROM pg_attribute
+     WHERE attrelid = 'public.frt_companies'::regclass
+       AND attname = 'short_name'
+       AND attnum > 0
+       AND NOT attisdropped
+  ) THEN
+    RAISE EXCEPTION 'Short name must remain nullable for existing workspace company provisioning';
+  END IF;
+
   FOR v_code IN
     SELECT code
       FROM public.frt_companies
