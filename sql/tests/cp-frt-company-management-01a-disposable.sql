@@ -11,6 +11,7 @@ DECLARE
   v_readback text;
   v_legal_name text;
   v_result jsonb;
+  v_bootstrap jsonb;
   v_count integer;
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.workspaces WHERE id = v_workspace) THEN
@@ -78,6 +79,17 @@ BEGIN
      WHERE workspace_id = v_workspace AND code = v_code;
     IF v_readback <> v_short_name THEN
       RAISE EXCEPTION 'Short-name persistence mismatch for %', v_code;
+    END IF;
+
+    -- The signed bootstrap is the actual frontend read path for company profiles.
+    v_bootstrap := public.frt_bootstrap(v_workspace);
+    IF NOT EXISTS (
+      SELECT 1
+        FROM jsonb_array_elements(v_bootstrap->'companies') AS company_row
+       WHERE company_row->>'code' = v_code
+         AND company_row->>'short_name' = v_short_name
+    ) THEN
+      RAISE EXCEPTION 'Signed bootstrap did not return the persisted short name for %', v_code;
     END IF;
   END LOOP;
 
