@@ -359,7 +359,8 @@ export function renderTimeTrackerOjtAdmin({admin=null,attendance=null,employees=
  const edit='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5H5v14h14v-7M13 11l6-6 2 2-6 6-4 1z"/></svg>';
  return '<section class="tt-ojt-admin" aria-label="OJT intern roster management">'+
   '<div class="tt-ojt-admin-head"><h4>OJT Interns</h4>'+
-   '<p>Interns pick their name from a shared login before clocking in.</p></div>'+
+   '<p>Interns pick their name from a shared login before clocking in.</p>'+
+   '<button type="button" data-action="tt-ojt-late-rules"'+disabled+'>Manage intern late rules</button></div>'+
   '<div class="tt-ojt-unconfigured">'+
    users.filter(x=>!configured.has(x.id)).map(x=>
     '<div><strong>'+esc(x.name)+'</strong>'+
