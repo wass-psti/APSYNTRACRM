@@ -53,6 +53,16 @@ export function projectOjtAttendanceMetadata(raw){
  return {...(manualEntry?{manualEntry}:{}),noteHistory,
   ...(Number.isSafeInteger(raw.revision)&&raw.revision>=1?{revision:raw.revision,noteCorrectionAvailable:true}:{})};
 }
+/** Same arrival classification as regular employees; signed intern rules take priority.
+ * Legacy rows retain the prior Standard arrival convention, not today's roster rule. */
+export function timeTrackerOjtArrival(clockIn,policy){
+ const t=Date.parse(clockIn);
+ if(!Number.isFinite(t))return {classification:'Unknown',lateMinutes:0};
+ const pht=new Date(t+8*3600000),minute=pht.getUTCHours()*60+pht.getUTCMinutes();
+ if(policy?.rule==='flexible')return {classification:'Flexible',lateMinutes:0};
+ const cutoff=policy?.rule==='extended'?600:480;
+ return {classification:minute>cutoff?'Late':'On time',lateMinutes:Math.max(0,minute-cutoff)};
+}
 const same=(r,s)=>r?.actorId===s.userId&&r?.workspaceId===s.workspaceId&&
  r?.boardId===s.boardId;
 const scoped=a=>a&&uuid.test(a.userId||'')&&uuid.test(a.workspaceId||'')&&uuid.test(a.boardId||'');
