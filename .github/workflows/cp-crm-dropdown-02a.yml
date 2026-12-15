@@ -131,8 +131,10 @@ jobs:
         run: node scripts/build-priority5-styles.mjs --check
       - name: Run real Chromium dropdown acceptance
         run: node scripts/cp-crm-dropdown-02a-browser.mjs
-      - name: Build the existing New Fund Request presentation
-        run: npm run build:fund-tracker-react
+      - name: Build the existing Fund Tracker and Project Leads presentations
+        run: |
+          npm run build:fund-tracker-react
+          npm run build:project-leads-react
       - name: Verify dropdowns above CRM and native dialogs
         run: |
           node scripts/cp-crm-modal-dropdown-browser.mjs
