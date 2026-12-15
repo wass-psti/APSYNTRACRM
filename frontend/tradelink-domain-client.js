@@ -444,7 +444,7 @@ export class TradeLinkDomainClient{
   this.api=api;this.auth=auth;
   this.automaticNumberingEnabled=automaticNumberingEnabled===true;
  }
- async session({verifyBoard=true,allowCreateUser=false,expectedWorkspaceId=null}={}){
+ async session({verifyBoard=true,allowCreateUser=false,expectedWorkspaceId=null,contextSource="context"}={}){
   if(!this.api?.context||
     (verifyBoard&&!this.api?.board&&!this.api?.boardCached&&!this.api?.nativeApplicationBoardContext)||
     !this.api?.allowed||!this.api?.rpc||!this.auth?.getVerifiedUser)
@@ -456,7 +456,7 @@ export class TradeLinkDomainClient{
   // No document operation runs until every identity, workspace and permission
   // check below succeeds; the mutation RPC remains authoritative as before.
   const [actor,context,canManage]=await Promise.all([
-   this.auth.getVerifiedUser(),this.api.context(expectedWorkspaceId?{expectedWorkspaceId}:undefined),
+   this.auth.getVerifiedUser(),this.api.context(expectedWorkspaceId||contextSource!=="context"?{expectedWorkspaceId,source:contextSource}:undefined),
    this.api.allowed(TRADELINK_BOARD_ID,'manage')
   ]);
   if(!validUuid(actor?.id)||actor.id!==this.auth.userId||
@@ -537,25 +537,14 @@ export class TradeLinkDomainClient{
    deny('Invalid or unavailable signed TradeLink document projection.',409);
   return {board,items:[item]};
  }
- async analyticsSummary({from=null,to=null}={}){
+ async analyticsSummary({from=null,to=null,expectedWorkspaceId=null}={}){
   if(!TL03_ANALYTICS_ENABLED)
    deny('TradeLink analytics aggregate is awaiting database activation.',503);
   const validBound=value=>value===null||typeof value==='string'&&
    /^\d{4}-\d{2}-\d{2}T/.test(value)&&Number.isFinite(Date.parse(value));
   if(!validBound(from)||!validBound(to)||(from&&to&&Date.parse(to)<=Date.parse(from)))
    deny('Invalid TradeLink analytics reporting period.',400);
-  const signedActorId=this.auth?.userId;
-  try{
-   await this.session({verifyBoard:false});
-  }catch(error){
-   // A concurrent authoritative workspace refresh can invalidate an
-   // overlapping context read. Retry that exact transient 409 once for the
-   // same signed user; identity changes and unrelated failures remain unchanged.
-   if(error?.status!==409||
-      error?.message!=='Signed workspace context changed during loading.'||
-      this.auth?.userId!==signedActorId)throw error;
-   await this.session({verifyBoard:false});
-  }
+  await this.session({verifyBoard:false,expectedWorkspaceId,contextSource:'tradelink-analytics'});
   const result=await this.api.rpc('tl03_analytics_summary',{
    p_board_id:TRADELINK_BOARD_ID,p_from:from,p_to:to});
   try{return normalizeTradeLinkAnalyticsSummary(result);}

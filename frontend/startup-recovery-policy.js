@@ -38,6 +38,12 @@ export async function startupVerifiedRead(read,{
  throw new Error('Startup read exhausted.'); // unreachable
 }
 export function startupFailureDescription(error,stage='authentication'){
+ if(error?.code==='SIGNED_CONTEXT_INVALIDATED'||error?.code==='WORKSPACE_REFRESH_SUPERSEDED')
+  return 'A newer workspace check replaced this one. Retry the connection to load the current signed workspace.';
+ if(error?.code==='WORKSPACE_CONTEXT_CHANGED')
+  return 'The active workspace changed while loading. Retry the connection to verify the current workspace.';
+ if(error?.code==='SIGNED_CONTEXT_IDENTITY_CHANGED'||error?.code==='SIGNED_CONTEXT_SESSION_CHANGED')
+  return 'Your sign-in changed while loading. Retry the connection to verify the current signed session.';
  if(error?.status===403)
   return 'The signed account has no verified access to the requested workspace. Contact your administrator if your membership should be active.';
  const operation=stage==='workspace'?'workspace-context':

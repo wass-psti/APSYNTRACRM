@@ -3,9 +3,9 @@
 <p>Isolated synthetic signed-session browser test. No production credentials or APIs.</p>
 <script type="module">
 import {DomainApi} from '../../data.js';
-import {BoardCacheChannel} from '../../board/cache-channel.js';
+import {BoardCacheChannel,invalidateBoardCacheFromHint} from '../../board/cache-channel.js';
 const BOARD='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88';
-let context=null,identity=null,auth=null,api=null,channel=null;
+let identity=null,auth=null,api=null,channel=null,contextRead=null,releaseRead=null,readCount=0;
 const activity={updates:[],errors:[],serverReads:0,lastBoard:null};
 function scope(userId,workspaceId){return {userId,workspaceId};}
 function setup(userId,workspaceId,token='synthetic-token'){
@@ -13,6 +13,11 @@ function setup(userId,workspaceId,token='synthetic-token'){
  identity=scope(userId,workspaceId);
  auth={userId,accessToken:token,isSignedIn:true,
   authorized:async (path,{body}={})=>{
+   if(path.endsWith('/wm_auth_access_context')){
+    readCount++;
+    if(readCount===1)await new Promise(resolve=>{releaseRead=resolve;});
+    return {user_id:identity.userId,workspace_id:identity.workspaceId,profile:{status:'active'}};
+   }
    const response=await fetch('/fixture/rpc/'+path.split('/').at(-1),{
     method:'POST',headers:{'Content-Type':'application/json',
      'X-Synthetic-User':auth.userId,'X-Synthetic-Workspace':identity.workspaceId},
@@ -23,7 +28,7 @@ function setup(userId,workspaceId,token='synthetic-token'){
  api=new DomainApi(auth);
  api.extendedRefsSupported=false; // Import-only extended references are not needed in this fixture.
  channel=new BoardCacheChannel({auth,onInvalidate:({boardId,revision})=>{
-  if(!api.invalidateBoardCache(boardId,{revision}))return;
+  if(!invalidateBoardCacheFromHint(api,{boardId,revision}))return;
   activity.updates.push({boardId,revision});
   if(!boardId||boardId===BOARD)void navigate().catch(error=>activity.errors.push(error.message));
  }});
@@ -45,5 +50,19 @@ async function mutate(){return api.rpc('wm_board_group_cas',{p_board_id:BOARD,p_
 function stats(){return {...activity,revision:activity.lastBoard?.board?.updated_at||null,
   data:activity.lastBoard?.board?.name||null};}
 function signOut(){channel?.stop();api?.invalidateBoardCache();auth.isSignedIn=false;return true;}
-window.acceptance={setup,navigate,directRead,mutate,stats,signOut,scope:()=>identity};
+function startContext(){
+ readCount=0;
+ releaseRead=null;
+ contextRead=api.context({expectedWorkspaceId:identity.workspaceId});
+ return readCount;
+}
+async function finishContext(){
+ releaseRead();
+ const result=await contextRead;
+ return {workspaceId:result.workspace_id,reads:readCount};
+}
+window.acceptance={setup,navigate,directRead,mutate,stats,signOut,scope:()=>identity,
+ startContext,finishContext,publishWideHint:()=>channel.publish(null),
+ invalidateContext:()=>api.invalidateBoardCache(null,{reason:'workspace-transition'}),
+ contextGeneration:()=>api.contextReadGeneration};
 </script></body></html>

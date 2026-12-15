@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { DomainApi } from "../data.js";
 import {
   projectFRTCompanyProfile,
   loadFRTCompanyProfile,
@@ -607,20 +608,24 @@ test("company profile save failure removes only the newly uploaded unlinked logo
 });
 
 
-test("company profile readback retries one transient signed-context generation change", async () => {
+test("company profile readback uses one shared recovery and does not replay a committed write", async () => {
   const row = company();
   const api = apiFor([row]);
   let contextCalls = 0;
-  api.context = async () => {
-    contextCalls += 1;
-    if (contextCalls === 2)
-      throw new Error("Signed workspace context changed during loading.");
-    return {
-      user_id: userId,
-      workspace_id: workspaceId,
-      profile: { status: "active" },
-    };
+  let writes = 0;
+  const originalRpc = api.rpc;
+  api.rpc = (name, args) => {
+    if (name === "frt_update_company_profile") writes += 1;
+    return originalRpc(name, args);
   };
+  const signed = new DomainApi({...auth, accessToken:"fixture-token",
+    authorized: async () => {
+      contextCalls += 1;
+      if (contextCalls === 2) signed.invalidateBoardCache();
+      return {user_id:userId,workspace_id:workspaceId,profile:{status:"active"}};
+    }
+  });
+  api.context = options => signed.context(options);
   const saved = await saveFRTCompanyProfile({
     auth,
     api,
@@ -637,4 +642,5 @@ test("company profile readback retries one transient signed-context generation c
   assert.equal(saved.contactPhone, "+63 917 888 3003");
   assert.equal(saved.contactEmail, "info@example.com");
   assert.equal(contextCalls, 3);
+  assert.equal(writes, 1);
 });

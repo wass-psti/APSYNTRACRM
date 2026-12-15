@@ -123,7 +123,8 @@ test('synthetic 300ms catalog, 700ms bootstrap and 500ms admin reads overlap',as
 test('application keeps authoritative context read before overlapping the independent reads',()=>{
  const app=readFileSync('frontend/app.js','utf8');
  const scope=app.slice(app.indexOf('async function refreshWorkspace(){'),app.indexOf('async function loadUserRoleManagement(){'));
- assert.ok(scope.indexOf("await startupCriticalPath.measure('workspace-context',()=>db.context())")<scope.indexOf('await readWorkspaceStartup('));
+ const context=scope.indexOf("await startupCriticalPath.measure('workspace-context',()=>db.context(");
+ assert.ok(context>=0&&context<scope.indexOf('await readWorkspaceStartup('));
  assert.match(scope,/listBoards:\(\)=>startupCriticalPath\.measure\('board-list',\(\)=>db\.boards\('active'\)\)/);
  assert.match(scope,/verifyBootstrap:\(\)=>startupCriticalPath\.measure\('bootstrap-role',\(\)=>roleConfig\.bootstrapVerified\(\)\)/);
  assert.match(scope,/verifyAdmin:\(\)=>startupCriticalPath\.measure\('admin-role',\(\)=>roleConfig\.adminVerified\(\)\)/);
@@ -222,12 +223,9 @@ test("context read completes before cache sync teardown to preserve visible Boar
   const start = app.indexOf("async function refreshWorkspace(){");
   const end = app.indexOf("async function loadUserRoleManagement(){");
   const block = app.slice(start, end);
-  const context = block.indexOf(
-    "const incomingContext=await startupCriticalPath.measure('workspace-context',()=>db.context({expectedWorkspaceId:state.workspaceTransitionPending?state.workspaceTransitionTargetId:null}));",
-  );
-  const stop = block.indexOf(
-    "boardCacheChannel.stop();db.invalidateBoardCache();",
-  );
+  const context = block.indexOf("const incomingContext=await startupCriticalPath.measure('workspace-context',()=>db.context(");
+  const stop = block.indexOf('if(incomingScopeChanged)boardCacheChannel.stop();');
+  assert.match(block,/invalidateBoardCache\(null,\{invalidateContext:incomingScopeChanged/);
   const commit = block.indexOf("state.context=mergeProfileAvatarContext(");
   assert.ok(
     context >= 0 && stop > context && commit > stop,

@@ -184,6 +184,18 @@ async function run(){
   // The same browser session but foreign workspace cannot reuse cached data.
   await b.evaluate(`acceptance.setup('${USER}','${FOREIGN_WS}')`);
   await assert.rejects(()=>b.evaluate('acceptance.navigate()'),/browser exception|Uncaught|denied/);
+  await b.evaluate(`acceptance.setup('${USER}','${WS}')`);
+  const scopeGeneration=await b.evaluate('acceptance.contextGeneration()');
+  assert.equal(await b.evaluate('acceptance.startContext()'),1);
+  await a.evaluate('acceptance.publishWideHint()');
+  await until(async()=> (await b.evaluate('acceptance.stats().updates')).some(event=>event.boardId===null));
+  assert.equal(await b.evaluate('acceptance.contextGeneration()'),scopeGeneration);
+  assert.deepEqual(await b.evaluate('acceptance.finishContext()'),{workspaceId:WS,reads:1});
+  assert.equal(await b.evaluate('acceptance.startContext()'),1);
+  await b.evaluate('acceptance.invalidateContext()');
+  assert.deepEqual(await b.evaluate('acceptance.finishContext()'),{workspaceId:WS,reads:2});
+  console.log('WORKSPACE_CONTEXT_PASS: same-scope hint preserved the pending read; real invalidation re-read once');
+  await b.evaluate(`acceptance.setup('${USER}','${FOREIGN_WS}')`);
   const previousEvents=(await b.evaluate('acceptance.stats().updates')).length;
   await a.evaluate('acceptance.mutate()');
   await sleep(350);
