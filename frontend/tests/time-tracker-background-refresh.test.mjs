@@ -25,7 +25,7 @@ function snapshot(overrides={}) {
     },
     records:[{id:'record-1',clockIn:'2026-12-15T00:00:00Z',clockOut:null,status:'Active'}],
     active:{id:'record-1',clockIn:'2026-12-15T00:00:00Z'},
-    overview:{rows:[{id:'record-1',status:'On time'}]},
+    overview:{rows:[{id:'record-1',status:'On time',lateMinutes:0}]},
     log:{rows:[{id:'record-1',status:'Active'}]},
     otRequests:[{id:'ot-1',status:'Submitted'}],
     autoClockout:{
@@ -81,7 +81,7 @@ test('same-revision attendance, overview, log, overtime, directory and late-poli
   assert.notEqual(
     timeTrackerBackgroundSnapshotSignature(current),
     timeTrackerBackgroundSnapshotSignature(snapshot({
-      overview:{...current.overview,rows:[{id:'record-1',status:'Late'}]}
+      overview:{...current.overview,rows:[{id:'record-1',status:'On time',lateMinutes:15}]}
     }))
   );
   assert.notEqual(
