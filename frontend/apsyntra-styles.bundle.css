@@ -23809,6 +23809,64 @@ html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-doc-visibility-statu
 html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-doc-visibility-status--hidden{background:#1d1f23!important;color:#c9d1d9!important;border-color:#3b4047!important}
 }
 
+/* Saved-document navigation and revision confirmation. */
+.tl-reference-portal .tl-saved-document-navigation,
+.tl-revision-confirmation {
+ --tl-revision-bg:#fff;--tl-revision-text:#1e293b;--tl-revision-muted:#475569;
+ --tl-revision-line:#cbd5e1;--tl-revision-soft:#eef4ff;
+ --tl-revision-accent:#1d4ed8;--tl-revision-hover:#1e40af;--tl-revision-on-accent:#fff;
+}
+html[data-aps-monday-theme="dark"] :is(.tl-reference-portal .tl-saved-document-navigation,.tl-revision-confirmation){
+ --tl-revision-bg:#172131;--tl-revision-text:#f1f5f9;--tl-revision-muted:#d0dae6;
+ --tl-revision-line:#53647a;--tl-revision-soft:#263956;
+ --tl-revision-accent:#9bbcff;--tl-revision-hover:#b9d0ff;--tl-revision-on-accent:#14223a;
+}
+.tl-reference-portal .tl-saved-document-navigation{
+ display:flex;align-items:center;flex-wrap:wrap;gap:8px;
+ margin:0;padding:9px 10px;border:1px solid var(--tl-revision-line);
+ border-radius:12px;background:var(--tl-revision-soft);
+}
+.tl-reference-portal .tl-saved-document-navigation :is(.tl-reference-back-documents,.tl-reference-new-draft),
+.tl-revision-confirmation-actions button{
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ box-sizing:border-box;min-height:44px;max-width:100%;padding:8px 14px;
+ border:1px solid var(--tl-revision-line);border-radius:9px;
+ color:var(--tl-revision-text);background:var(--tl-revision-bg);
+ font:inherit;font-weight:680;text-align:center;text-decoration:none;cursor:pointer;
+}
+.tl-reference-portal .tl-saved-document-navigation .tl-reference-back-documents,
+.tl-revision-confirmation-actions .tl-revision-confirmation-submit{
+ border-color:var(--tl-revision-accent);background:var(--tl-revision-accent);
+ color:var(--tl-revision-on-accent);
+}
+.tl-reference-portal .tl-saved-document-navigation .tl-reference-back-documents:hover,
+.tl-revision-confirmation-actions .tl-revision-confirmation-submit:hover{
+ background:var(--tl-revision-hover);border-color:var(--tl-revision-hover);
+ color:var(--tl-revision-on-accent);
+}
+.tl-reference-portal .tl-saved-document-navigation .tl-reference-new-draft{
+ border-color:var(--tl-revision-accent);color:var(--tl-revision-accent);
+}
+.tl-reference-portal .tl-saved-document-navigation .tl-reference-new-draft:hover,
+.tl-revision-confirmation-actions button:not(.tl-revision-confirmation-submit):hover{
+ background:var(--tl-revision-soft);
+}
+.tl-reference-portal .tl-saved-document-navigation :is(a,button):focus-visible,
+.tl-revision-confirmation-actions button:focus-visible{
+ outline:2px solid var(--tl-revision-accent);outline-offset:2px;
+}
+.tl-revision-confirmation{
+ box-sizing:border-box;width:min(440px,calc(100% - 28px));
+ max-height:calc(100dvh - 28px);overflow:auto;
+ padding:clamp(16px,5vw,24px);border:1px solid var(--tl-revision-line);
+ border-radius:15px;background:var(--tl-revision-bg);color:var(--tl-revision-text);
+ box-shadow:0 20px 64px #10182855;font:inherit;font-size:15px;
+}
+.tl-revision-confirmation::backdrop{background:#0f172a99}
+.tl-revision-confirmation h2{margin:0 0 10px;font-size:1.25rem;line-height:1.3;color:inherit}
+.tl-revision-confirmation p{margin:0;line-height:1.55;color:var(--tl-revision-muted)}
+.tl-revision-confirmation-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:20px}
+
 /* frontend/tradelink-ui-refresh.css */
 /* CP-TL-UI-REFRESH-01 — clearer document drafting, responsive line items,
    section navigation and persistent save access. Presentation only. */

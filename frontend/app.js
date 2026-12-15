@@ -130,7 +130,8 @@ import {TRADELINK_BOARD_ID,tradeLinkSetupStatus,configureTradeLinkColumns,
 import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkApplicationRoute} from './tradelink-application-route.js';
 import {normalizeTradeLinkSection,renderTradeLinkApplication,filterTradeLinkRenderedRows,
  searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210';
-import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211';
+import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-revision-confirmation-01';
+import {confirmTradeLinkRevision} from './tradelink-revision-confirmation.js?v=cp-tl-revision-confirmation-01';
 import {renderTradeLinkSavedDocumentOutput,mountTradeLinkSavedDocumentOutput,
  closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210';
 import {TradeLinkAttachmentClient,TL03_ATTACHMENTS_ENABLED}
@@ -6063,8 +6064,18 @@ async function commitTradeLinkDraft(form){
  const seq=routeSerial,actor=auth.userId,ws=state.context.workspace_id;
  const same=()=>seq===routeSerial&&tradeLinkDraftRoute()&&
   auth.userId===actor&&state.context.workspace_id===ws;
- // Keep the complete original command and receipt in memory until reconciled.
+ // Confirm every fresh update of a saved document, including Save Changes.
+ // A retry keeps the already-confirmed original command; a first save starts at revision 0.
  const previous=state.tradeLinkDraft.pendingSave;
+ const saved=state.tradeLinkDraft.selected?.record;
+ if(!previous&&state.tradeLinkDraft.mode==='edit'){
+  if(!saved||!await confirmTradeLinkRevision(form,saved.revision))return;
+  const current=state.tradeLinkDraft.selected?.record;
+  if(!same()||!form.isConnected||!tradeLinkDraftReady()||!tradeLinkCanSave()||state.tradeLinkDraft.busy||
+     state.tradeLinkDraft.pendingSave||state.tradeLinkDraft.mode!=='edit'||
+     current?.id!==saved.id||current?.revision!==saved.revision)return;
+ }
+ // Keep the complete original command and receipt in memory until reconciled.
  let recoveryId=tradeLinkRecoveryEnabled&&state.tradeLinkDraft.mode==='create'?tradeLinkRecoveryEditor?.id:null;
  let pending=previous;
  if(!pending){

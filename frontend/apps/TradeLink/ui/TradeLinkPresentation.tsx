@@ -126,6 +126,10 @@ export function renderTradeLinkPresentation(
     return h(tag, props, <AppIcon name={icon} size={node.matches(".tl-module-short") ? 19 : 17} />);
   }
 
+  if (tag === "a" && node.matches(".tl-reference-back-documents")) {
+    return h(tag, props, <AppIcon name="arrow-left" size={16} />, ...children);
+  }
+
   if (tag !== "button") return undefined;
 
   const action = node.getAttribute("data-action") || "";

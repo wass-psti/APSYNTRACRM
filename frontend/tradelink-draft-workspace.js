@@ -1555,10 +1555,10 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
   moduleNavigation+
   (error&&!contactEmailError?'<p class="tl-draft-feedback" role="alert">'+escape(error)+'</p>':'')+
   (message?'<p class="tl-draft-feedback" role="status">'+escape(message)+'</p>':'')+
-  (editing?'<div class="tl-draft-editor-navigation">'+
-   '<a class="secondary" href="'+tradeLinkApplicationHref('documents')+'">Back to All Documents</a> '+
+  (editing?'<nav class="tl-draft-editor-navigation tl-saved-document-navigation" aria-label="Saved document navigation">'+
+   '<a class="secondary tl-reference-back-documents" href="'+tradeLinkApplicationHref('documents')+'">Back to All Documents</a> '+
    (canCreate?'<button type="button" class="secondary tl-reference-new-draft" data-action="tradelink-draft-new">New Draft</button>':'')+
-   '</div>':'')+
+   '</nav>':'')+
   (mode==='edit'&&!editing?'<p role="alert">This record cannot be edited with the bounded Phase 1 editor.</p>':'')+
   (draftNotice?'<p class="tl-draft-feedback" role="status">'+escape(draftNotice)+'</p>':'')+
   '<div data-tradelink-recovery-choices></div>'+
@@ -2449,7 +2449,8 @@ export function renderTradeLinkDraftWorkspace({detail,workspaceId,view=initialTr
     'role="'+(view.error?'alert':'status')+'">'+
     '<h2>Open saved Draft</h2><p>'+
     escape(view.error||'Verifying the signed document and its latest revision…')+
-    '</p><a class="secondary" href="'+tradeLinkApplicationHref('documents')+'">Back to All Documents</a></section>':
+    '</p><nav class="tl-saved-document-navigation" aria-label="Saved document navigation">'+
+    '<a class="secondary tl-reference-back-documents" href="'+tradeLinkApplicationHref('documents')+'">Back to All Documents</a></nav></section>':
    renderEditor(selected?.record,view.mode,canManage,
    view.mode==='edit'&&!selected?null:view.formValues,view.draftNotice||'',
    view.error||'',view.message||'',draftLineItems,actorName,actorEmail,view.reviewStages||null,showModuleTabs,
