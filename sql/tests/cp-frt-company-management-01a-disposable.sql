@@ -9,6 +9,7 @@ DECLARE
   v_code text;
   v_short_name text;
   v_readback text;
+  v_legal_name text;
   v_result jsonb;
   v_count integer;
 BEGIN
@@ -109,6 +110,13 @@ BEGIN
   EXCEPTION WHEN SQLSTATE '22023' THEN
     NULL;
   END;
+
+  SELECT name INTO STRICT v_legal_name
+    FROM public.frt_companies
+   WHERE workspace_id = v_workspace AND code = 'WASS';
+  IF v_legal_name <> 'Legacy WASS Legal Name' THEN
+    RAISE EXCEPTION 'Rejected short-name update did not roll back the delegated profile update';
+  END IF;
 
   IF NOT has_function_privilege(
     'authenticated',
