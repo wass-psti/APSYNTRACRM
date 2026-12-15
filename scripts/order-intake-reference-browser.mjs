@@ -71,6 +71,8 @@ const integrationFixture=fixture+
    pages:candidate?.model.page?.pages??null,page:candidate?.model.page?.page??null};
  };
  window.showLinkedFinancialFixture=()=>{
+  hideModal();disposeOrderIntakeRegistryReact();
+  document.querySelectorAll('.modal-backdrop').forEach(element=>element.remove());
   const native={...rows[0],vat_classification:'VATable'};
   const route=parseOrderIntakeRoute(orderIntakeHref('all-orders',{},native.id));
   root.innerHTML=renderOrderIntake({route,snapshot:{rows:[native],hasMore:false},
@@ -78,7 +80,7 @@ const integrationFixture=fixture+
  };
  window.showClassifiedEditorFixture=()=>{
   hideModal();
-  const view=document.createElement('div');view.className='modal-backdrop';
+  const view=document.createElement('div');view.className='modal-backdrop';view.id='classified-vat-fixture';
   view.innerHTML='<section class="modal oi-editor-modal" role="dialog"><form>'+
    orderEditorMarkup(orderEditorDraft(null,{vatClassificationAvailable:true}))+
    '<div class="modal-actions"><button type="button">Close</button></div></form></section>';
@@ -135,7 +137,7 @@ class Page{
  }
  async evaluate(expression){const value=await this.call('Runtime.evaluate',
   {expression,awaitPromise:true,returnByValue:true});
-  if(value.exceptionDetails)throw Error(value.exceptionDetails.text);
+  if(value.exceptionDetails)throw Error(value.exceptionDetails.exception?.description||value.exceptionDetails.text);
   return value.result?.value;
  }
  close(){this.ws.close();}
@@ -431,9 +433,9 @@ async function run(){
    const financial=await page.evaluate("(()=>({value:document.querySelector('[data-oi-linked-expense-value]').textContent,source:document.querySelector('[data-oi-linked-expense-status]').textContent,contained:document.documentElement.scrollWidth<=innerWidth+1}))()");
    assert.equal(financial.value,'₱ 1,234.56');assert.match(financial.source,/2 active linked request/);assert.ok(financial.contained);
    await page.evaluate("window.showClassifiedEditorFixture()");
-   const result=await page.evaluate("(()=>{const form=document.querySelector('.oi-editor-modal form'),v=form.elements.vatClassification,r=form.elements.vatRate;v.value='Zero-rated';v.dispatchEvent(new Event('change',{bubbles:true}));const zero=r.value==='0'&&r.readOnly;v.value='VAT-exempt';v.dispatchEvent(new Event('change',{bubbles:true}));const exempt=r.value==='0'&&r.readOnly;v.value='VATable';v.dispatchEvent(new Event('change',{bubbles:true}));return {zero,exempt,standard:r.value==='12'&&!r.readOnly,contained:document.documentElement.scrollWidth<=innerWidth+1};})()");
+   const result=await page.evaluate("(()=>{const form=document.querySelector('#classified-vat-fixture form'),v=form.elements.namedItem('vatClassification'),r=form.elements.namedItem('vatRate');if(!v||!r)throw Error('Classified VAT controls missing from dedicated fixture');v.value='Zero-rated';v.dispatchEvent(new Event('change',{bubbles:true}));const zero=r.value==='0'&&r.readOnly;v.value='VAT-exempt';v.dispatchEvent(new Event('change',{bubbles:true}));const exempt=r.value==='0'&&r.readOnly;v.value='VATable';v.dispatchEvent(new Event('change',{bubbles:true}));return {zero,exempt,standard:r.value==='12'&&!r.readOnly,contained:document.documentElement.scrollWidth<=innerWidth+1};})()");
    assert.deepEqual(result,{zero:true,exempt:true,standard:true,contained:true});
-   await page.evaluate("document.querySelector('.modal-backdrop')?.remove()");
+   await page.evaluate("document.querySelector('#classified-vat-fixture')?.remove()");
   }
   console.log('ORDER_INTAKE_REACT_BROWSER_PASS: dashboard and registry at desktop, tablet and mobile in light and dark themes');
 
