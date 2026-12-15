@@ -44,12 +44,13 @@ The parser validates route values, and the company remains subject to the existi
 8. Request details provide direct access to existing comments, Activity Log, voucher and liquidation interfaces.
 9. OPEX exposes a direct shortcut to the existing Intercompany Ledger, including its existing unavailable-state panel.
 10. Mobile request details use a full-screen reading surface; the request table and application navigation remain horizontally accessible.
+11. Unified-register attachment actions resolve the originating company for each request. Attachment counts, upload, view and download-all reuse the existing signed FRT RPCs and private `frt-attachments` bucket; a metadata outage in one company does not disable the other companies.
 
 ## Explicitly deferred
 
 The following reference-only features remain deferred because the current signed FRT contracts do not expose the required data or operations. This release adds no placeholder controls or backend operations for them:
 
-- **Register and workflow:** Bulk Import; role-perspective and requestor filters; sortable columns; row checkboxes and bulk-action bar; progressive server-side “Load More 50”; general request attachment upload, preview and download-all; Repeat Request; full request editing; request deletion; permanent archive deletion; batch approval, archive or liquidation; and overdue-liquidation KPI drilldown.
+- **Register and workflow:** Bulk Import; role-perspective and requestor filters; sortable columns; row checkboxes and bulk-action bar; progressive server-side “Load More 50”; Repeat Request; full request editing; request deletion; permanent archive deletion; batch approval, archive or liquidation; and overdue-liquidation KPI drilldown.
 - **Shell and notifications:** system-health/payee-storage status indicator; bulk mark-all-read and clear-all notification actions; mobile card-based request-list conversion; and secondary-toolbar collapse into a More menu.
 - **OPEX analytics:** date presets and OPEX-specific date-range queries; auto-refresh; saved views; general financial and OPEX CSV/Excel/PDF exports; anomaly and budget-variance alerts; category transaction drilldown; department allocation; company-wide expenditure distribution; and bulk liquidation reminders.
 
