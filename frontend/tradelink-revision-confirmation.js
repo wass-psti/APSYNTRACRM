@@ -15,12 +15,7 @@ export function confirmTradeLinkRevision(form, revision) {
     return Promise.resolve(false);
   }
 
-  const description =
-    "Saving will increase the revision number from " +
-    revision +
-    " to " +
-    (revision + 1) +
-    ". Cancel keeps the current revision and leaves your edits open.";
+  const description = `Saving will increase the revision number from ${revision} to ${revision + 1}. Cancel keeps the current revision and leaves your edits open.`;
   const dialog = doc.createElement("dialog");
   if (typeof dialog.showModal !== "function") {
     return Promise.resolve(win.confirm(description));
