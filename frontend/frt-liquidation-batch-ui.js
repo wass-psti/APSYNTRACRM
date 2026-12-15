@@ -29,23 +29,21 @@ export function renderFRTBatchSelection(requests = [], companyCode = "") {
     '<p class="note">Select one or more requests from ' +
     escape(companyCode) +
     ". The existing signed liquidation snapshot determines eligibility; no status is inferred from the register label.</p>" +
-    '<div class="frt-batch-selection-list" role="group" aria-label="Requests to liquidate">' +
+    '<div class="frt-liquidation-workspace frt-batch-selection-list" role="group" aria-label="Requests to liquidate">' +
     rows
       .map(
         (request) =>
-          '<label class="frt-batch-request-option">' +
-          '<input type="checkbox" name="requestIds" value="' +
+          '<fieldset class="frt-receipt-row frt-batch-request-option"><legend><label><input type="checkbox" name="requestIds" value="' +
           escape(request.requestId) +
-          '">' +
-          '<span><strong>' +
+          '"> <strong>' +
           escape(request.title || "Untitled request") +
-          "</strong><small>" +
+          "</strong></label></legend><p class="note">" +
           escape(request.voucher || "No voucher") +
           " · " +
           escape(request.status || "Status unavailable") +
           " · Needed " +
           escape(request.dateNeeded || "—") +
-          "</small></span></label>",
+          "</p></fieldset>",
       )
       .join("") +
     "</div>" +
@@ -86,7 +84,7 @@ export function renderFRTBatchLiquidationForm(candidates = [], excluded = []) {
           escape(request.voucher || "No voucher") +
           " · " +
           escape(request.status || "Status unavailable") +
-          "</p></div><span data-frt-batch-status role="status" aria-live="polite">Ready to submit</span></header>" +
+          "</p></div><span class="frt-ref-status is-working" data-frt-batch-status role="status" aria-live="polite">Ready to submit</span></header>" +
           '<div class="frt-reference-card-body">' +
           renderFRTLiquidationForm(snapshot) +
           "</div></section>"
