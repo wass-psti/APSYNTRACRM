@@ -158,6 +158,6 @@ test('structured attendance conflict codes invalidate both editor and deletion f
 
 test('CP-DB-CPU-19A cache-busts the app and TimeTracker native module',()=>{
  const index=readFileSync('index.html','utf8');
- assert.match(app,/from '\.\/time-tracker-native\.js\?v=cp-db-cpu-19a-20261209'/);
- assert.match(index,/frontend\/app\.js\?v=[^"]*cp-db-cpu-19a-20261209/);
+ assert.match(app,/from '\.\/time-tracker-native\.js\?v=cp-platform-auto-refresh-01b6-20261216'/);
+ assert.match(index,/frontend\/app\.js\?v=[^"]*cp-platform-auto-refresh-01b6-20261216/);
 });
