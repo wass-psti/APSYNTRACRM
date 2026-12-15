@@ -119,4 +119,6 @@ test('foreign company rows expose only attachment actions for Finance / Executiv
  const unavailable=frtReferenceAttachmentActions({...row,attachmentCount:undefined},'FINANCE_MANAGER');
  assert.equal(unavailable.quick[0].disabled,true);
  assert.equal(unavailable.menu[0].disabled,true);
+ assert.deepEqual(frtReferenceAttachmentActions(row,'GENERAL_MANAGER'),{quick:[],menu:[]});
+ assert.deepEqual(frtReferenceAttachmentActions(row,'REQUESTOR'),{quick:[],menu:[]});
 });
