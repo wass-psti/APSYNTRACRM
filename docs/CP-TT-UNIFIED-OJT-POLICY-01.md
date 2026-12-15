@@ -1,0 +1,43 @@
+# CP-TT-UNIFIED-OJT-POLICY-01 — draft implementation plan
+
+**Not deployable yet.** The draft now includes proposed OJT scheduler/OT lifecycle integration and signed active-policy reads, plus the active Clock shift-start indicator. No changes have been deployed. Do not merge/apply until remaining lifecycle paths, closed-record credits and UI are completed and tested together. Regular employee functions and historical rows are not bulk rewritten.
+
+## Verified production baseline (D.1.2/D.1.3)
+
+- OJT cutoff uses the actual-clock-in legacy threshold and passes requested OT minutes directly.
+- The worker has a nine-hour elapsed-time prefilter and derives its closure method from the legacy threshold.
+- Admin clock-in correction and historical default closure also call legacy helpers.
+- One linked OT request per attendance record; the intern UUID, workspace and board are the identity scope. Never use the shared login as the policy subject.
+- OJT snapshots expose actual timestamps and scheduled cutoff, but not the credited shift start or credited regular/OT duration.
+- Existing regular employee policy and verified historical corrections must not be rewritten by this change.
+
+## Policy contract
+
+Preserve current minute-level clock-in rules (including 08:00:52 being on time), Manila noon lunch, previous-day grace at 540 approved paid OT minutes, and requested-duration break of 30 minutes at 240 or more. Standard by default; explicit Extended/Flexible overrides must be keyed to the intern, not inherited from shared login. Arrival classification and next-day grace are separate concepts. The foundation supports a single request up to 1200 minutes; regular cumulative entitlement adapters need separate handling so multiple requests each receive their own break deduction.
+
+The preview resolves a bound approved OT first; an unbound approved request is only eligible if its date/session association is unambiguous. It deliberately errors on ambiguous binding; the runtime worker must isolate/report ambiguity and continue other interns rather than fail a whole batch.
+
+## Remaining integration (merge blockers)
+
+- Extract/refactor regular employee wrappers to use the shared primitives without changing results; test existing regression fixtures, cumulative requests and partial/manual closures.
+- Implement intern-specific policy storage and authorized management, with standard default. Establish snapshot/effective-policy semantics so later edits do not silently recalculate closed historical attendance.
+- Wire OJT cutoff, worker eligibility and closure method, OT approval/rejection/edit/delete, admin clock-in correction, historical manual creation/approved OT. Preserve intern locks, revision checks, request binding, overlaps, audit and actor scope. Bind date-based OT atomically and ensure no request extends two sessions.
+- Return signed authoritative shiftCreditStart, regularShiftEnd, otStart, scheduledCutoff, paid/requested OT and actual credited duration components through personal/admin/shared OJT reads. No GPS or privileged identity leakage. Preserve intentional manual closures.
+- Update frontend projectOjtAttendance and reconcileOjtAttendanceSnapshot, the shared-read projection in time-tracker-native.js, and projectTimeTrackerOjtView in time-tracker-ui.js. They currently discard or recompute policy fields. Display **9-Hour Shift Starts At** on the same Clock card as employees; use signed credited start for progress, signed cutoff for countdown, and signed actual credit for Log/Overview/My Hours/Reports. Show policy unavailable if required data is absent rather than inventing a shift. OT entry/list/approval/export should use hours and minutes, retaining integer minutes in storage.
+- Verify manual attribution, offsite history and read-only permissions independently. Preserve existing OJT identity chooser and access scope.
+- Historical OJT reconciliation is separate, read-only inventory first, review manually closed/admin-edited/ambiguous records, then guarded backups and audits if authorized.
+
+## Test gates
+
+The migration includes eleven executable calculation assertions (not yet executed). Run full database replay and frontend tests; additionally test identity isolation, two interns sharing a login with different exemptions, early/late arrival, 239/240/1200-minute OT, grace 539/540, lunch and overnight, approve/reject/edit/delete, unbound request binding, manual early exit, overlap rejection, concurrent worker and reviewer, stale revisions, signed scope, and employee regression. Confirm displayed Regular + OT = Total at stored precision and hours/minutes format.
+
+## Rollout
+
+Keep PR draft until all blockers pass. Apply a single reviewed new migration in staging first. Verify scheduler and UI together, then production preflight and deploy. No existing migrations or historical regular attendance should be changed. Do not run the foundation migration in production now.
+
+## Second implementation increment
+
+- `20261215084000_cp_tt_unified_ojt_scheduler_lifecycle.sql`: cutoff uses intern-scoped policy; scheduler evaluates open sessions without an elapsed-nine-hour gate, isolates errors, checks overlap, and binds uniquely eligible approved requests with audit. Approval/rejection routes to the same reconciliation as editing/deletion. Existing role gates and request revision checks remain. Explicit OT changes to old automatic OJT logs can recalculate them under the new policy; migration must not be deployed until effective policy versioning/historical handling is resolved.
+- `20261215085000_cp_tt_unified_ojt_signed_active_policy.sql`: adds active-only signed shift policy to the three existing read RPCs, without expanding scopes. Missing/ambiguous policy returns unavailable; completed historical rows are intentionally excluded.
+- OJT personal/shared projections validate the policy payload; the active Clock displays **9-Hour Shift Starts At** and uses the signed scheduled cutoff when present. Two frontend regression cases cover signed policy and missing/invalid data.
+- Outstanding: credited progress/totals across live and closed records, administrator clock-in corrections and historical manual entries, per-intern policy management and effective policy snapshots, all remaining UI parity and duration formatting, full lifecycle integration tests and migration replay. Tests have not been executed locally. Do not merge.

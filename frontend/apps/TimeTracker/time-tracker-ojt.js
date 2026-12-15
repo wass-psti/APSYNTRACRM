@@ -18,6 +18,21 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({
 }[c]));
 const fail=m=>{throw Error(m)};
 const validTime=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
+/** Read-only server-derived policy. No fallback to the shared login's policy. */
+export function projectOjtShiftPolicy(raw){
+ if(!raw||!['standard','extended','flexible'].includes(raw.rule)||
+  !validTime(raw.shiftCreditStart)||!validTime(raw.regularShiftEnd)||!validTime(raw.scheduledCutoff)||
+  Date.parse(raw.shiftCreditStart)>Date.parse(raw.regularShiftEnd)||
+  Date.parse(raw.regularShiftEnd)>Date.parse(raw.scheduledCutoff)||
+  !Number.isInteger(raw.requestedOtMinutes)||raw.requestedOtMinutes<0||raw.requestedOtMinutes>1200||
+  !Number.isInteger(raw.paidOtMinutes)||raw.paidOtMinutes<0||raw.paidOtMinutes>raw.requestedOtMinutes||
+  !Number.isSafeInteger(raw.scheduledRegularMs)||raw.scheduledRegularMs<0||
+  raw.scheduledOtMs!==raw.paidOtMinutes*60000||
+  raw.scheduledTotalMs!==raw.scheduledRegularMs+raw.scheduledOtMs)return null;
+ return Object.freeze({rule:raw.rule,shiftCreditStart:raw.shiftCreditStart,regularShiftEnd:raw.regularShiftEnd,
+  scheduledCutoff:raw.scheduledCutoff,requestedOtMinutes:raw.requestedOtMinutes,paidOtMinutes:raw.paidOtMinutes,
+  scheduledRegularMs:raw.scheduledRegularMs,scheduledOtMs:raw.scheduledOtMs,scheduledTotalMs:raw.scheduledTotalMs});
+}
 const same=(r,s)=>r?.actorId===s.userId&&r?.workspaceId===s.workspaceId&&
  r?.boardId===s.boardId;
 const scoped=a=>a&&uuid.test(a.userId||'')&&uuid.test(a.workspaceId||'')&&uuid.test(a.boardId||'');
@@ -77,6 +92,7 @@ export function projectOjtAttendance(raw,scope,internId){
    fail('Invalid intern attendance record');
   seen.add(x.id);
   return Object.freeze({id:x.id,clockIn:x.clockIn,clockOut:x.clockOut,closureMethod:x.closureMethod,scheduledCutoff:x.scheduledCutoff,
+   ...(x.shiftPolicy!=null?{shiftPolicy:projectOjtShiftPolicy(x.shiftPolicy)}:{}),
    location:x.location,workNote:x.workNote||'',status:x.clockOut?'Completed':'Active'});
  });
  if(records.filter(x=>x.status==='Active').length>1)
@@ -103,6 +119,7 @@ export function reconcileOjtAttendanceSnapshot(personal,sharedRead,internId){
    fail('Invalid signed intern Clock record');
   return Object.freeze({id:row.id,name:row.name,clockIn:row.clockIn,
    clockOut:row.clockOut,closureMethod:row.closureMethod,scheduledCutoff:row.scheduledCutoff,location:row.location,workNote:row.workNote||'',
+   ...(row.shiftPolicy!=null?{shiftPolicy:projectOjtShiftPolicy(row.shiftPolicy)}:{}),
    status:row.clockOut?'Completed':'Active'});
  });
  records.sort((a,b)=>Date.parse(b.clockIn)-Date.parse(a.clockIn));

@@ -14,6 +14,10 @@ assert.match(dbName, /^cpic03a1-\d+-pg$/);
 const authBase = "http://127.0.0.1:" + authPort,
   restBase = "http://127.0.0.1:" + restPort;
 const password = randomBytes(24).toString("base64url") + "Aa1!";
+// Keep unrelated lifecycle/browser fixtures outside the due-or-overdue window.
+// The dedicated toolbox fixture below is the only intentionally overdue thread.
+const nonOverdueFixtureDate = new Date(Date.now() + 8 * 3600000 + 7 * 86400000)
+  .toISOString().slice(0, 10);
 async function call(base, path, { method = "GET", body, token } = {}) {
   const res = await fetch(base + path, {
     method,
@@ -691,7 +695,7 @@ const update = {
     status: "In Progress",
     priority: "High",
     ownerId: eng.id,
-    targetDate: "2026-12-15",
+    targetDate: nonOverdueFixtureDate,
     nextAction: "Complete cross-company review",
   },
 };
@@ -1312,7 +1316,7 @@ try {
   await q.getByText(/Engineering · Topic · Normal · Open/).waitFor();
   await q.getByLabel("Status", { exact: true }).selectOption("In Progress");
   await q.getByLabel("Priority", { exact: true }).selectOption("High");
-  await q.getByLabel("Target date", { exact: true }).fill("2026-12-15");
+  await q.getByLabel("Target date", { exact: true }).fill(nonOverdueFixtureDate);
   await q
     .getByLabel("Next action", { exact: true })
     .fill("Complete browser acceptance");

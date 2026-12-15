@@ -423,6 +423,7 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
        '<span>Elapsed this session</span><strong id="tt-session-elapsed" data-clock-in="'+
         esc(active.clockIn)+'" data-goal-target-ms="'+goalTargetMs+'">'+session.label+'</strong>'+
        '<span class="tt-session-goal">of '+goalLabel+'</span></div></div>'+
+       (ojtMode?'<p class="tt-clock-hint" data-tt-ojt-shift-start>9-Hour Shift Starts At: <strong>'+esc(active.shiftPolicy?formatTimeTrackerAutoClockoutTime(active.shiftPolicy.shiftCreditStart):'Policy unavailable')+'</strong></p>':'')+
        '<p class="tt-active-copy">Started '+esc(formatTimeTrackerAutoClockoutTime(active.clockIn))+
        '<span data-tt-auto-clockout-inline'+(autoDeadline?'':' hidden')+'>'+
         ' · auto clock-out <strong data-tt-auto-clockout-inline-time>'+
@@ -783,8 +784,8 @@ export function projectTimeTrackerOjtView(result,selected,attendance,now=new Dat
  const byId=new Map(peerRows.map(row=>[row.id,row]));
  for(const row of ownLog)byId.set(row.id,row);
  const active=records.find(row=>row.status==='Active');
- const cutoff=active?.scheduledCutoff;
- const overtime=active&&signed?.overtime?.some(r=>r.status==='Approved'&&r.attendanceRecordId===active.id);
+ const cutoff=active?.shiftPolicy?.scheduledCutoff||active?.scheduledCutoff;
+ const overtime=active&&(active.shiftPolicy?active.shiftPolicy.paidOtMinutes>0:signed?.overtime?.some(r=>r.status==='Approved'&&r.attendanceRecordId===active.id));
  return {...result,clockOnly:false,sharedRead:null,autoClockout:active&&cutoff?{recordId:active.id,status:'MONITORING',cutoffAt:cutoff,overtimeCutoffAt:overtime?cutoff:null}:null,autoClockoutUnavailable:false,
   access:{...result.access,userId:selected.id,name:attendance.name,moduleRole:'Employee',employeeDepartment:'OJT',
    overviewDirectory:directory,attendanceWritesAccepted:false,manualOtManager:false,
