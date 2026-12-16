@@ -16,11 +16,11 @@ The GM-only verification boundary is unchanged. Existing bank execution remains 
 
 ## Implementation
 
-- Forward migration `20261216162514_cp_frt_approval_workflow_01a6_finance_manager_parity.sql` replaces only `frt_request_action` and `frt_restricted_request_detail`.
+- Forward migration `20261216180001_cp_frt_approval_workflow_01a6_finance_manager_parity.sql` replaces only `frt_request_action` and `frt_restricted_request_detail`.
 - Existing `FINANCE_MANAGER`, `FINANCE_APPROVER`, and `GENERAL_MANAGER` values remain intact.
 - The migration adds no table DDL, financial DML, role assignments, GRANT/REVOKE statements, RLS changes, Storage changes, or new RPCs.
 - Frontend workflow projection and approval notification eligibility include `FINANCE_MANAGER`; GM verification remains exclusive to `GENERAL_MANAGER`.
-- The disposable PostgreSQL runner applies the existing approval migration first, then this forward migration, before role/lifecycle and concurrency acceptance.
+- The migration version follows the current mainline TimeTracker migration `20261216180000`; the disposable PostgreSQL runner applies the existing approval migration first, then this forward migration, before role/lifecycle and concurrency acceptance.
 
 ## Acceptance criteria
 
