@@ -133,6 +133,34 @@ for(const actor of Object.values(actors)){
 }
 console.log('SIGNED_IDENTITIES_LINKED_TO_ISOLATED_MEMBERSHIP PASS');
 
+ // CP-FT-CREATE-33 browser fixture: one synthetic Station Manager row exists
+ // only in this disposable PostgreSQL workspace. No production station data
+ // or production records are read or changed by this acceptance.
+ const browserStationId=randomUUID();
+ sql("insert into private.fueltrans_stations (id,workspace_id,network,site_id,name,created_by,updated_by) values ('"+
+  browserStationId+"','"+workspaceId+"','UNIOIL','TEST07','SYNTHETIC TEST STATION','"+actors.call_center_specialist.id+"','"+actors.call_center_specialist.id+"')");
+ console.log('DISPOSABLE_STATION_MANAGER_BROWSER_FIXTURE PASS');
+if(process.env.CP_FT_REPORTER_STATIONS==='1'){
+ sql("insert into public.work_boards (id,workspace_id,name,status) values ('"+
+  randomUUID()+"','"+workspaceId+"','FuelTrans Standalone','active')");
+ for(const [network,siteId] of [['ARAMCO','TEST08'],['REPHIL','TEST09'],['PETRON','TEST10']]){
+  sql("insert into private.fueltrans_stations (workspace_id,network,site_id,name,created_by,updated_by) values ('"+
+   workspaceId+"','"+network+"','"+siteId+"','Local isolation station','"+actors.call_center_specialist.id+"','"+actors.call_center_specialist.id+"')");
+ }
+ const signedOptions=(actor,ws=workspaceId,endpoint='fueltrans_ticket_station_options_v1')=>
+  rest('rpc/'+endpoint,'',{method:'POST',token:actor.token,body:{p_workspace_id:ws}});
+ const options=await requireStatus(signedOptions(actors.unioil),200,'client reporter ticket station options');
+ assert.deepEqual(options,{contract:'fueltrans-ticket-stations-v1',workspaceId,clientCode:'UNIOIL',
+  stations:[{siteId:'TEST07',name:'SYNTHETIC TEST STATION'}]});
+ const other=await requireStatus(signedOptions(actors.aramco),200,'other client ticket station options');
+ assert.deepEqual(other.stations.map(row=>row.siteId),['TEST08']);
+ await requireStatus(signedOptions(actors.unioil,otherWorkspaceId),403,'reporter wrong workspace');
+ await requireStatus(signedOptions(actors.client_manager),403,'viewer ticket station options');
+ await requireStatus(signedOptions(actors.unioil,workspaceId,'fueltrans_station_list_v1'),403,'client reporter Station Manager denied');
+ console.log('GOTRUE_REPORTER_STATIONS_CLIENT_PROJECTION_AND_MANAGER_DENIAL PASS');
+}
+
+
 const reporter=actors.unioil,l1=actors.global_l1_support,l2=actors.local_l2_support,other=actors.aramco,foreign=actors.foreign,admin=actors.admin,callCenter=actors.call_center_specialist,clientManager=actors.client_manager,secondL1=actors.global_l1_competitor;
 const valid=validateSourceTicketDraft({
  client:'UNIOIL',title:'Disposable POS transaction test',

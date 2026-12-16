@@ -88,6 +88,24 @@ docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres \
  -f /tmp/fueltrans-stations.sql
 echo 'FUELTRANS_STATION_MANAGER_MIGRATION PASS'
 
+# The reporter candidate is installed only into this disposable DB, never by
+# the production migration ledger. Use the existing CRM session gate with
+# synthetic workspace/board entitlements, not a stubbed station response.
+if [ -f "$ROOT/supabase/migration-candidates/cp-ft-reporter-station-options-01.sql" ]; then
+ docker cp "$ROOT/sql/tests/cp-ft-reporter-station-go-true-host.sql" "$DB:/tmp/reporter-host.sql"
+ docker cp "$ROOT/supabase/migration-candidates/cp-ft-reporter-station-options-01.sql" "$DB:/tmp/reporter-stations.sql"
+ awk 'tolower($0) ~ /^create function private\.fueltrans_crm_access\(/ { keep=1 }
+      keep { print }
+      keep && /^END \$gate\$;/ { keep=0 }' \
+   "$ROOT/supabase/migrations/20261108185116_fueltrans_crm_board_boundary.sql" |
+   docker exec -i "$DB" sh -c 'cat >/tmp/reporter-crm-gate.sql'
+ docker exec "$DB" sh -c 'test -s /tmp/reporter-crm-gate.sql'
+ docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres \
+  -f /tmp/reporter-host.sql -f /tmp/reporter-crm-gate.sql -f /tmp/reporter-stations.sql
+ CP_FT_REPORTER_STATIONS=1
+ export CP_FT_REPORTER_STATIONS
+fi
+
 # Existing test roles are not broadened; this is PostgREST's disposable connection role.
 docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres \
  -c "create role authenticator login password '$DB_PASSWORD'; grant authenticated, anon to authenticator;"
