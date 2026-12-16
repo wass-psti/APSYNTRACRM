@@ -353,10 +353,33 @@ function drawStations01(){
  const again=focused&&root.querySelector('#'+CSS.escape(focused));
  if(again){again.focus({preventScroll:true});if(again.id==='sm-search'){const n=again.value.length;again.setSelectionRange(n,n);}}
 }
-function stationFail01(error){stationUi01.error=error?.message||String(error);drawStations01();}
+// A completed or cancelled station edit is an intentional view change.
+// Leave the shared background-refresh guard intact for all other drafts.
+function finishStationEdit01(form){
+ if(!form||!root.contains(form))return;
+ const active=root.getRootNode().activeElement;
+ if(form.contains(active))active.blur();
+ dirtyControlTracker.clearWithin(form);
+}
+function stationFail01(error){
+ stationUi01.error=error?.message||String(error);
+ const form=root.querySelector('.sm-page [data-sm-form]');
+ if(!form)return drawStations01();
+ let alert=form.querySelector('.sm-error');
+ if(!alert){
+  alert=form.ownerDocument.createElement('p');
+  alert.className='sm-error';alert.setAttribute('role','alert');
+  form.prepend(alert);
+ }
+ alert.textContent=stationUi01.error;
+}
 async function stationMutate01(work,{after,apply}={}){
  if(stationBusy01)return;stationBusy01=true;
- for(const b of root.querySelectorAll('.sm-page button[type="submit"],.sm-page [data-sm]'))if(b.tagName==='BUTTON')b.disabled=true;
+ const form=root.querySelector('.sm-page [data-sm-form]');
+ const controls=[...root.querySelectorAll('.sm-page button, .sm-page [data-sm-form] input, .sm-page [data-sm-form] select, .sm-page [data-sm-form] textarea')].filter(el=>!el.disabled);
+ const labels=[...root.querySelectorAll('.sm-page button[type="submit"]')].map(b=>[b,b.textContent]);
+ for(const el of controls)el.disabled=true;
+ let keepDraft=false;
  // Immediate feedback while the authorized write is in flight.
  for(const b of root.querySelectorAll('.sm-page button[type="submit"]')){b.setAttribute('aria-busy','true');b.textContent='Saving…';}
  try{
@@ -367,9 +390,19 @@ async function stationMutate01(work,{after,apply}={}){
   if(apply){try{applied=apply(result);}catch{applied=false;}}
   if(!applied)await loadStations01();
   after?.(result);stationUi01.error='';
+  finishStationEdit01(form);
  }
- catch(error){stationUi01.error=error?.message||String(error);if(!stationUi01.editing)say(stationUi01.error);}
- finally{stationBusy01=false;drawStations01();}
+ catch(error){
+  keepDraft=Boolean(form&&root.contains(form));
+  if(keepDraft)stationFail01(error);
+  else{stationUi01.error=error?.message||String(error);say(stationUi01.error);}
+ }
+ finally{
+  stationBusy01=false;
+  for(const el of controls)el.disabled=false;
+  for(const [button,label] of labels){button.removeAttribute('aria-busy');button.textContent=label;}
+  if(!keepDraft)drawStations01();
+ }
 }
 function applySavedStation01(saved){
  const ws=state.active?.workspace_id;
@@ -454,6 +487,7 @@ function bindStations01(){
  const search=root.querySelector('#sm-search');
  if(search)search.oninput=()=>{
   stationUi01.search=search.value;
+  dirtyControlTracker.clearWithin(search);
   const fresh=document.createElement('template');fresh.innerHTML=renderStationList(stationRegistry01,stationUi01,{h});
   const next=fresh.content.querySelector('.sm-table-wrap'),current=root.querySelector('.sm-table-wrap');
   if(next&&current)current.replaceWith(next);
@@ -464,6 +498,7 @@ function bindStations01(){
   if(row&&e.target===row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();row.click();}
  };
  page.onchange=async e=>{
+  if(e.target===search){dirtyControlTracker.clearWithin(search);return;}
   const input=e.target.closest?.('[data-sm-upload]');if(!input)return;
   const kind=input.dataset.smUpload;let file=input.files?.[0];input.value='';if(!file)return;
   try{
@@ -474,6 +509,7 @@ function bindStations01(){
  };
  page.onsubmit=async e=>{
   const form=e.target.closest('[data-sm-form]');if(!form)return;e.preventDefault();
+  if(stationBusy01)return;
   const kind=form.dataset.smForm,values=formValues01(form),s=stationOf01(stationUi01.id);
   if(kind==='new'){
    stationUi01.draft={...values,anydeskPassword:''};
@@ -518,7 +554,7 @@ function bindStations01(){
    if(action==='list'){Object.assign(stationUi01,{view:'list',editing:null,error:'',deploymentDraft:null,revealed:null});return drawStations01();}
    if(action==='new'){Object.assign(stationUi01,{editing:'new',draft:{},error:''});drawStations01();root.querySelector('[data-sm-modal]')?.classList.add('is-opening');root.querySelector('#sm-new-site')?.focus();return;}
    if(action==='variables'){Object.assign(stationUi01,{editing:'variables',error:'',variablesDraft:stationRegistry01.variables.map(c=>({key:c.key,label:c.label,fields:c.fields.map(f=>({...f}))}))});return drawStations01();}
-   if(action==='cancel'){Object.assign(stationUi01,{editing:null,draft:null,deploymentDraft:null,variablesDraft:null,error:''});return drawStations01();}
+   if(action==='cancel'){finishStationEdit01(page.querySelector('[data-sm-form]'));Object.assign(stationUi01,{editing:null,draft:null,deploymentDraft:null,variablesDraft:null,error:''});return drawStations01();}
    if(action==='tab'){stationUi01.tab=el.dataset.tab;stationUi01.error='';return drawStations01();}
    if(action==='category'){captureDeployment01();stationUi01.category=el.dataset.key;return drawStations01();}
    if(action==='edit'&&s){Object.assign(stationUi01,{editing:el.dataset.part,error:'',deploymentDraft:el.dataset.part==='deployment'?{...s.deployment}:null});return drawStations01();}
