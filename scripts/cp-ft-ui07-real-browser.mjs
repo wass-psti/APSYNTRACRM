@@ -7,7 +7,8 @@ import {chromium} from 'playwright';
 import {createPresenceWriteGuard,isFuelTransPresenceWrite,runFuelTransPerformance} from './cp-crm-perf-01b-fueltrans.mjs';
 
 export async function verifyFuelTransTwoSessionBrowser({restPort,workspaceId,actors}){
- if(!/^\d{2,5}$/.test(restPort)||!actors?.unioil?.token||!actors?.global_l1_support?.token||!actors?.local_l2_support?.token)
+ if(!/^\d{2,5}$/.test(restPort)||!actors?.unioil?.token||!actors?.call_center_specialist?.token||
+  !actors?.global_l1_support?.token||!actors?.local_l2_support?.token||!actors?.aramco?.token)
   throw Error('Disposable GoTrue browser fixture arguments are missing.');
  const base='http://127.0.0.1:'+restPort;
  const boardId='77777777-7777-4777-8777-777777777777';
@@ -113,12 +114,26 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
    assert.deepEqual(errors,[],'No browser module errors during benchmark');
    return;
   }
-  const reporter=await openActor(actors.unioil,'create-ticket');
+  // CP-FT-CREATE-33 intentionally removed manual station entry. Confirm the
+  // existing client-role registry boundary without attempting a write.
+  const clientReporter=await openActor(actors.unioil,'create-ticket');
+  await clientReporter.pick('#ticket-form').waitFor();
+  assert.equal(await clientReporter.pick('[data-station-select]').isVisible(),true,'Client reporter sees the Station Manager selector');
+  assert.equal(await clientReporter.pick('[data-station-select]').isDisabled(),true,'Client reporter cannot use the internal Station Manager registry');
+  assert.match(await clientReporter.pick('[data-station-note]').innerText(),/Your role cannot read the station registry/);
+  assert.equal(clientReporter.stationReads(),0,'Client reporter must not call the internal Station Manager RPC');
+  console.log('GOTRUE_CLIENT_REPORTER_STATION_REGISTRY_BOUNDARY PASS');
+
+  // call_center_specialist is an existing registry reader and ticket creator.
+  // Use a disposable Station Manager row so the real UI can exercise the
+  // registry-only create flow without inventing production station data.
+  const reporter=await openActor(actors.call_center_specialist,'create-ticket');
   await reporter.pick('#ticket-form').waitFor();
-  assert.equal(await reporter.pick('[data-station-manual]').isVisible(),true,'Reporter starts with manual Station ID entry');
-  assert.equal(await reporter.pick('[data-station-select]').isVisible(),false,'Reporter does not get the restricted station picker');
-  await reporter.pick('input[name=stationId]').fill('TEST07');
-  await reporter.pick('input[name=stationName]').fill('SYNTHETIC TEST STATION');
+  await reporter.pick('[data-client-choice="UNIOIL"]').click();
+  await reporter.pick('[data-station-select] option[value="TEST07"]').waitFor({timeout:12000});
+  await reporter.pick('[data-station-select]').selectOption('TEST07');
+  assert.equal(await reporter.pick('[data-station-name]').inputValue(),'SYNTHETIC TEST STATION');
+  assert.equal(await reporter.pick('[data-station-name]').getAttribute('readonly'),'');
   await reporter.pick('#create-next').click();
   // The native form renders these fields as visible choice buttons;
   // their backing <select> elements are intentionally hidden.
@@ -186,7 +201,8 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
    const overflow=await l2.page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
    assert.equal(overflow,false,'FuelTrans browser module overflows at '+width);
   }
-  assert.equal(reporter.stationReads(),0,'Reporter must not call the Station Manager RPC');
+  assert.equal(reporter.stationReads(),1,'Internal reporter must load the Station Manager registry once');
+  assert.equal(clientReporter.stationReads(),0,'Client reporter must not call the internal Station Manager RPC');
   assert.deepEqual(errors,[],'No browser module errors');
   console.log('PASS CP-FT-UI-07 real local GoTrue browser reporter/L1/L2 sessions with live ticket writes and post-resolution readback; CRM host handshake emulated, not certified.');
  }finally{
