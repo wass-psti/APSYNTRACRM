@@ -25,9 +25,9 @@ const archivedBoard={id:'10000000-0000-4000-8000-000000000002',name:'Archived Pr
  description:'Old project records',status:'archived'};
 const trashedBoard={id:'10000000-0000-4000-8000-000000000003',name:'Trashed Board',
  description:'Unavailable',status:'trashed'};
-const modules=[{key:'tools',name:'Tool Traceability',description:'Tool custody and stock movement',recordType:'Tool'}];
 const navigation=[{title:'Boards',subtitle:'Navigation',href:'#/boards'},
- {title:'Settings',subtitle:'Navigation',href:'#/settings'}];
+ {title:'Settings',subtitle:'Navigation',href:'#/settings'},
+ {title:'Tool Traceability',subtitle:'Tool custody and stock movement',href:'#/tool-traceability',isApplication:true}];
 const record={board_id:activeBoard.id,board_name:activeBoard.name,board_status:'active',
  item_id:'20000000-0000-4000-8000-000000000001',item_title:'Wrench 204',
  group_title:'Available tools',item_status:'working',is_archived:false,
@@ -63,22 +63,22 @@ test('avoids intercepting keyboard shortcuts while editing text or selecting val
  assert.equal(isGlobalSearchEditableTarget({tagName:'BUTTON'}),false);
 });
 
-test('finds modules, navigation pages, active and archived boards, and board records',()=>{
+test('finds native applications, navigation pages, active and archived boards, and board records',()=>{
  const results=buildGlobalSearchResults('tool traceability',{
-  boards:[activeBoard,archivedBoard,trashedBoard],modules,navigation,records:[record]
+  boards:[activeBoard,archivedBoard,trashedBoard],navigation,records:[record]
  });
- assert.ok(results.some(row=>row.type==='module'&&row.id==='tools'));
+ assert.ok(results.some(row=>row.isApplication&&row.href==='#/tool-traceability'));
  assert.ok(results.some(row=>row.type==='board'&&row.boardId===activeBoard.id));
  assert.ok(!results.some(row=>row.title==='Trashed Board'));
  const recordResults=buildGlobalSearchResults('tool-204',{
-  boards:[activeBoard],modules,navigation,records:[record]
+  boards:[activeBoard],navigation,records:[record]
  });
  assert.equal(recordResults.length,1);
  assert.equal(recordResults[0].type,'record');
  assert.equal(recordResults[0].itemId,record.item_id);
  assert.equal(recordResults[0].href,'#/boards/'+activeBoard.id+'/items');
  const crossFieldResults=buildGlobalSearchResults('tool traceability wrench',{
-  boards:[],modules:[],navigation:[],records:[record]
+  boards:[],navigation:[],records:[record]
  });
  assert.equal(crossFieldResults.length,1,'server-matched tokens across separate fields must remain visible');
  assert.equal(crossFieldResults[0].itemId,record.item_id);
@@ -86,7 +86,7 @@ test('finds modules, navigation pages, active and archived boards, and board rec
 
 test('keeps quick navigation available before typing and limits result volume',()=>{
  const results=buildGlobalSearchResults('',{
-  boards:[activeBoard,archivedBoard],modules,navigation
+  boards:[activeBoard,archivedBoard],navigation
  });
  assert.ok(results.length>0);
  assert.ok(results.length<=GLOBAL_SEARCH_MAX_RESULTS);
@@ -115,7 +115,7 @@ test('uses textContent, bounded live queries, stale-response suppression and acc
 });
 
 test('preserves app routing and opens a selected record after loading additional board pages as needed',()=>{
- assert.match(app,/import \{startGlobalSearch\} from '\.\/global-search\.js'/);
+ assert.match(app,/import \{startGlobalSearch\} from '\.\/global-search\.js\?v=cp-native-application-discovery-01a'/);
  assert.match(app,/globalSearchController=startGlobalSearch\(/);
  assert.match(app,/data-global-search-open/);
  assert.match(app,/navigateGlobalSearchResult/);
@@ -187,7 +187,7 @@ test('normalizes native records into application-aware deep links and relevance 
  assert.equal(row.href,'#/boards/'+activeBoard.id+'/items');
  assert.equal(row.score,1);
  const merged=buildGlobalSearchResults('hydraulic pump',{
-  modules:[],boards:[],navigation:[],records:[row]
+  boards:[],navigation:[],records:[row]
  });
  assert.equal(merged[0].type,'native-record');
  assert.equal(merged[0].applicationId,'toolbox-issues');
@@ -327,15 +327,14 @@ test('specialized native search results retain exact record identity in refresha
 test('application identification is presentation-only and distinguishes same-name records and boards',()=>{
  const navigation=[{title:'TimeTracker',subtitle:'Navigation',href:'#/time-tracker',isApplication:true},
   {title:'TimeTracker help',subtitle:'Navigation',href:'#/help'}];
- const modules=[{key:'timetracker',name:'TimeTracker',description:'Attendance',recordType:'Attendance session'}];
  const boards=[{id:activeBoard.id,name:'TimeTracker',status:'active'}];
  const records=[{...record,item_title:'TimeTracker',board_name:'TimeTracker'},
   {native:true,id:'qa-session',title:'TimeTracker',subtitle:'Attendance',href:'#/time-tracker/attendance/qa',recordType:'Attendance session',score:0}];
- const options={navigation,modules,boards,records};
+ const options={navigation,boards,records};
  const results=buildGlobalSearchResults('TimeTracker',options);
- assert.equal(results.length,6);
+ assert.equal(results.length,5);
  for(const row of results){
-  const expected={module:'Application',page:row.href==='#/time-tracker'?'Application':'Page',board:'Board',record:'Record','native-record':'Attendance session'};
+  const expected={page:row.href==='#/time-tracker'?'Application':'Page',board:'Board',record:'Record','native-record':'Attendance session'};
   assert.equal(globalSearchResultKind(row),expected[row.type]);
  }
  const plain=buildGlobalSearchResults('TimeTracker',{...options,navigation:navigation.map(({isApplication,...row})=>row)});
@@ -344,7 +343,6 @@ test('application identification is presentation-only and distinguishes same-nam
  assert.equal(globalSearchResultKind({type:'board',isApplication:true}),'Board');
  const quick=buildGlobalSearchResults('',options);
  assert.equal(globalSearchResultKind(quick.find(row=>row.href==='#/time-tracker')),'Application');
- assert.equal(globalSearchResultKind(quick.find(row=>row.type==='module')),'Application');
 });
 
 test('global search owns the platform shortcut and refocuses an already open palette',()=>{
@@ -353,4 +351,12 @@ test('global search owns the platform shortcut and refocuses an already open pal
  assert.match(source,/if\(opened\)\{input\.focus\(\{preventScroll:true\}\);return true;\}/);
  assert.match(source,/!event\.target\?\.matches\?\.\('\[data-aps-search-native\]'\)/);
  assert.match(source,/if\(!reactActive\)input\.focus\(\{preventScroll:true\}\);\n  const scopeAtStart/);
+});
+
+test('native application discovery does not require its board or synthesize legacy module links',()=>{
+ const found=buildGlobalSearchResults('fund released',{navigation:[
+  {title:'Fund Tracker',subtitle:'Fund Released Tracker',href:'#/fund-tracker',isApplication:true}
+ ]});
+ assert.deepEqual(found.map(row=>[row.href,globalSearchResultKind(row)]),[['#/fund-tracker','Application']]);
+ assert.equal(buildGlobalSearchResults('Fund Tracker',{boards:[]}).length,0);
 });

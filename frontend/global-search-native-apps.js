@@ -113,7 +113,7 @@ export function createRemainingNativeSearchAdapters({auth,api,getBoards}={}){
  };
  const scope=async(applicationId,context)=>{
   const identity=await identityScope(context);
-  if(applicationId==='fm1')return {...identity,boardId:null};
+  if(applicationId==='fm1'||applicationId==='orders')return identity;
   const moduleName=MODULES[applicationId];
   const board=array(getBoards()).find(item=>item?.name===moduleName&&item?.status!=='trashed');
   if(!board?.id)throw new Error('The application board is not available in this workspace.');
