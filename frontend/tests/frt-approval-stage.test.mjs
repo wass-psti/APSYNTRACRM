@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {projectFRTApprovalStage} from '../apps/FundTracker/approval-stage.js';
 
-const pending = {status:'PENDING_APPROVAL',financeApproved:false,transferConfirmed:false};
-const finance = {...pending,status:'DONE',financeApproved:true};
-const gm = {...finance,transferConfirmed:true};
+const pending = {status:'PENDING_APPROVAL',financeApproved:false,financeApprovedAt:null,transferConfirmed:false,transferConfirmedAt:null};
+const finance = {...pending,status:'DONE',financeApproved:true,financeApprovedAt:'2026-11-30T00:00:00Z'};
+const gm = {...finance,transferConfirmed:true,transferConfirmedAt:'2026-12-01T00:00:00Z'};
 const noBank = {recorded:false,source:'NO_BANK_EXECUTION',executedAt:null,deadlineAt:null};
-const bank = {recorded:true,source:'STAFF_RECORDED_BANK_EVIDENCE',executedAt:'2026-12-01T00:00:00Z',deadlineAt:'2026-12-04T00:00:00Z'};
+const bank = {recorded:true,source:'STAFF_RECORDED_BANK_EVIDENCE',executedAt:'2026-12-02T00:00:00Z',deadlineAt:'2026-12-05T00:00:00Z'};
 
 test('legacy DONE after finance does not mean released',()=>{
   assert.equal(projectFRTApprovalStage(pending,noBank),'pending_finance_approval');
@@ -19,6 +19,9 @@ test('unknown or contradictory bank evidence never implies release',()=>{
   assert.equal(projectFRTApprovalStage(gm,{...bank,source:'UNKNOWN'}),null);
   assert.equal(projectFRTApprovalStage(gm,{...bank,deadlineAt:'2026-12-03T00:00:00Z'}),null);
   assert.equal(projectFRTApprovalStage(finance,bank),null);
+  assert.equal(projectFRTApprovalStage(gm,{...bank,executedAt:'2026-11-29T23:59:59Z',deadlineAt:'2026-12-02T23:59:59Z'}),null);
+  assert.equal(projectFRTApprovalStage(gm,{...bank,executedAt:'2026-11-30T23:59:59Z',deadlineAt:'2026-12-03T23:59:59Z'}),null);
+  assert.equal(projectFRTApprovalStage({...gm,transferConfirmedAt:'2026-11-29T00:00:00Z'},bank),null);
   assert.equal(projectFRTApprovalStage({...pending,transferConfirmed:true},noBank),null);
 });
 test('terminal and blocked states are preserved',()=>{
