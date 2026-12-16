@@ -1,4 +1,4 @@
-# CP-PLATFORM-RENDER-STABILITY-01A.5 — Scope-Aware Cache Invalidation and Bounded Context Recovery
+# CP-PLATFORM-RENDER-STABILITY-01A.6 — Scope-Aware Cache Invalidation and Bounded Context Recovery
 
 ## Objective
 Prevent unrelated Fund Tracker, Material Sourcing, Order Intake, and board-domain operations from cancelling an in-flight signed workspace-context read, while preserving authoritative rejection when the signed actor, session, or workspace changes.
@@ -21,6 +21,8 @@ Prevent unrelated Fund Tracker, Material Sourcing, Order Intake, and board-domai
 5. Make platform board refresh and ordinary stale-view teardown context-neutral. Explicitly invalidate context only for confirmed session/actor changes or confirmed workspace transitions; temporary context failures do not advance the context generation.
 6. Permit exactly one fresh signed-context read after an uncategorized-operation invalidation once the unknown operation settles, or after an explicit cache reset when the caller supplies a valid expected workspace (or explicitly opts into initial recovery). The original and fresh responses must confirm the same workspace and signed session. No mutation is retried.
 7. Preserve conservative invalidation for truly unknown RPCs and terminal handling for session/actor changes, workspace changes, denials, and a second generation change.
+8. Treat an explicit cache reset as recoverable only when the caller supplies the expected workspace (or explicitly opts into initial recovery). Treat workspace-transition and session-reset invalidations as terminal even when a stale response happens to contain the old workspace.
+9. Keep the browser fixture honest: same-scope reset uses explicit-reset; a real workspace transition changes the fixture's authoritative workspace before the pending read completes.
 
 ## Acceptance criteria
 - All newly classified STABLE reads use requestKind: read, remain retryable only under the existing bounded read policy, and do not advance contextReadGeneration.
@@ -29,6 +31,17 @@ Prevent unrelated Fund Tracker, Material Sourcing, Order Intake, and board-domai
 - Board writes without p_board_id never invalidate signed context.
 - A normal signed context request racing an unknown RPC, or an explicit reset with a valid expected workspace, can recover with at most two context reads. Unknown operations must settle first; original and fresh responses must confirm the same workspace and unchanged actor/token.
 - A different workspace, changed actor/token, sign-out, actual workspace transition, server denial, or repeated invalidation is not accepted or retried beyond the single read recovery.
+- An explicit same-scope reset completes with exactly two context reads total; a fresh response for a different workspace is rejected.
+- The real two-tab Chromium fixture separately verifies explicit-reset recovery, actual workspace change, actor change, token change, and sign-out; all transition cases terminate after one read.
 - Platform board refresh and ordinary stale-view teardown remain context-neutral; confirmed session/actor changes and workspace transitions explicitly invalidate context.
 - Existing Order Intake contracts and all Fund Tracker liquidation/company workflows remain unchanged.
 - No database migration, RLS/grant change, role/permission change, new dependency, training loop, gradient descent, backpropagation, or model-parameter update is introduced.
+
+
+## 01A.6 correction record
+
+The previous two-tab fixture labeled a same-scope cache reset as `workspace-transition`, then expected it to recover. That fixture conflated an explicit reset with an actual signed workspace change. The production transition behavior was intentionally terminal; the test setup was incorrect.
+
+The corrected fixture uses `explicit-reset` for same-user, same-token, same-workspace recovery. It changes the authoritative fixture workspace for the real transition scenario and separately exercises actor, token, and sign-out changes. The implementation retains the one-retry bound and never replays an unknown or financial mutation.
+
+No production database migration, permission, role, authorization, or financial workflow change is required.
