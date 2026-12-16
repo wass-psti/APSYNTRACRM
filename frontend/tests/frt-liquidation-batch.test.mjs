@@ -108,25 +108,30 @@ function fixture({ failures = new Map() } = {}) {
             });
 
           const items = args.p_payload.items;
-        const totalCents = items.reduce((sum, item) => {
+          const totalCents = items.reduce((sum, item) => {
           const [whole, fraction = ""] = item.amount.split(".");
           return sum + BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
-        }, 0n);
-        const spentAmount =
-          (totalCents / 100n).toString() +
-          "." +
-          (totalCents % 100n).toString().padStart(2, "0");
-        const revision = "2026-12-15T23:00:00.000Z";
-        const previous = saved.get(requestId);
-        saved.set(requestId, {
-          ...previous,
-          revision,
-          items,
-          spentAmount,
-          remainingAmount: "90.00",
-          reconciliationState: "UNLIQUIDATED",
-          attachments: [],
-        });
+          }, 0n);
+          const spentAmount =
+            (totalCents / 100n).toString() +
+            "." +
+            (totalCents % 100n).toString().padStart(2, "0");
+          const remainingCents = 10000n - totalCents;
+          const remainingAmount =
+            (remainingCents / 100n).toString() +
+            "." +
+            (remainingCents % 100n).toString().padStart(2, "0");
+          const revision = "2026-12-15T23:00:00.000Z";
+          const previous = saved.get(requestId);
+          saved.set(requestId, {
+            ...previous,
+            revision,
+            items,
+            spentAmount,
+            remainingAmount,
+            reconciliationState: "UNLIQUIDATED",
+            attachments: [],
+          });
           return { ok: true, revision, spentAmount };
         } finally {
           activeWrites -= 1;

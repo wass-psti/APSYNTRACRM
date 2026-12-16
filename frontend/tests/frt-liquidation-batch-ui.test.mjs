@@ -55,6 +55,7 @@ test("batch review keeps independent receipt forms and shows excluded requests",
   assert.match(html, /Not included in this batch/);
   assert.match(html, /Signed snapshot unavailable/);
   assert.equal((html.match(/data-frt-batch-request-card/g) || []).length, 2);
-  const ids = [...html.matchAll(/\\sid="([^"]+)"/g)].map((match) => match[1]);
+  const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
+  assert.equal(ids.length, 4, "each request has a unique include and document control ID");
   assert.equal(new Set(ids).size, ids.length, "every batch form control ID must be unique");
 });
