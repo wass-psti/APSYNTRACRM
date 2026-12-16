@@ -236,4 +236,174 @@ BEGIN
  );
 END $function$;
 
+CREATE OR REPLACE FUNCTION public.frt_record_bank_execution(
+ p_workspace_id uuid,p_request_id uuid,p_payload jsonb
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'public','private','pg_temp'
+AS $fn$
+DECLARE v_role text; r public.frt_requests; b public.frt_bank_executions;
+ v_executed timestamptz; v_bank text; v_reference text; v_details text;
+BEGIN
+ v_role:=private.frt_current_role(p_workspace_id);
+ IF auth.uid() IS NULL OR v_role IS NULL OR v_role NOT IN ('FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER') THEN
+  RAISE EXCEPTION 'FRT bank recording denied' USING errcode='42501';
+ END IF;
+ SELECT * INTO r FROM public.frt_requests
+ WHERE workspace_id=p_workspace_id AND id=p_request_id AND archived_at IS NULL FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Request unavailable' USING errcode='42501'; END IF;
+ IF r.finance_approved_at IS NULL OR (r.total_amount>=100000.00 AND r.transfer_confirmed_at IS NULL)
+    OR r.status IN ('CLOSED','REJECTED') THEN
+  RAISE EXCEPTION 'Required release authorization must precede bank recording' USING errcode='23514';
+ END IF;
+ IF jsonb_typeof(p_payload) IS DISTINCT FROM 'object'
+   OR coalesce(p_payload->>'executedAt','') !~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2}) THEN
+  RAISE EXCEPTION 'Actual execution timestamp with timezone is required' USING errcode='22023';
+ END IF;
+ IF p_payload ? 'confirmationDetails' THEN
+  IF v_role NOT IN ('FINANCE_MANAGER','FINANCE_APPROVER') THEN
+   RAISE EXCEPTION 'Finance confirms actual fund transfer' USING errcode='42501';
+  END IF;
+  IF jsonb_typeof(p_payload->'confirmationDetails') IS DISTINCT FROM 'string'
+    OR coalesce(length(btrim(p_payload->>'confirmationDetails')),0)=0
+    OR p_payload ? 'bankName' OR p_payload ? 'transactionReference' THEN
+   RAISE EXCEPTION 'Provide complete transfer confirmation details only' USING errcode='22023';
+  END IF;
+  v_details:=p_payload->>'confirmationDetails';
+ ELSE
+  IF length(coalesce(p_payload->>'bankName','')) NOT BETWEEN 1 AND 120
+    OR length(coalesce(p_payload->>'transactionReference','')) NOT BETWEEN 1 AND 180 THEN
+   RAISE EXCEPTION 'Legacy bank evidence requires bank and reference' USING errcode='22023';
+  END IF;
+  v_bank:=trim(p_payload->>'bankName');
+  v_reference:=trim(p_payload->>'transactionReference');
+  IF v_bank='' OR v_reference='' THEN RAISE EXCEPTION 'Bank evidence cannot be blank' USING errcode='22023'; END IF;
+ END IF;
+ v_executed:=(p_payload->>'executedAt')::timestamptz;
+ IF v_executed>clock_timestamp()+interval '5 minutes' OR
+   v_executed<r.created_at OR v_executed<r.finance_approved_at OR
+   (r.transfer_confirmed_at IS NOT NULL AND v_executed<r.transfer_confirmed_at) THEN
+  RAISE EXCEPTION 'Bank execution timestamp must follow Finance approval and GM verification' USING errcode='22023';
+ END IF;
+ SELECT * INTO b FROM public.frt_bank_executions
+ WHERE workspace_id=p_workspace_id AND fund_request_id=p_request_id FOR UPDATE;
+ IF FOUND THEN
+  IF b.executed_at=v_executed AND b.bank_name IS NOT DISTINCT FROM v_bank AND
+     b.transaction_reference IS NOT DISTINCT FROM v_reference AND
+     b.confirmation_details IS NOT DISTINCT FROM v_details THEN
+   RETURN jsonb_build_object('ok',true,'replayed',true,'executedAt',b.executed_at,
+    'deadlineAt',b.executed_at+interval '3 days');
+  END IF;
+  RAISE EXCEPTION 'Bank execution already recorded; use an audited correction workflow' USING errcode='23505';
+ END IF;
+ INSERT INTO public.frt_bank_executions(workspace_id,fund_request_id,executed_at,bank_name,transaction_reference,confirmation_details,recorded_by)
+ VALUES(p_workspace_id,p_request_id,v_executed,v_bank,v_reference,v_details,auth.uid())
+ RETURNING * INTO b;
+ UPDATE public.frt_requests SET status='DONE',updated_at=clock_timestamp()
+ WHERE workspace_id=p_workspace_id AND id=p_request_id;
+ INSERT INTO public.frt_audit_logs(workspace_id,fund_request_id,user_id,action,details)
+ VALUES(p_workspace_id,p_request_id,auth.uid(),'BANK_EXECUTION_RECORDED',
+ jsonb_build_object('executedAt',v_executed,'bankName',v_bank,
+ 'transactionReference',v_reference,'confirmationDetails',v_details,'bankSource','STAFF_RECORDED_BANK_EVIDENCE'));
+ RETURN jsonb_build_object('ok',true,'replayed',false,'executedAt',b.executed_at,
+  'deadlineAt',b.executed_at+interval '3 days');
+END $fn$;
+
+CREATE OR REPLACE FUNCTION public.frt_bank_execution_snapshot(p_workspace_id uuid, p_request_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'private', 'pg_temp'
+AS $function$
+DECLARE v_role text; r public.frt_requests; b public.frt_bank_executions; l public.frt_liquidations; v_remaining numeric(14,2); v_settled boolean; v_submission_count integer;
+BEGIN
+ v_role:=private.frt_current_role(p_workspace_id);
+ IF auth.uid() IS NULL OR v_role IS NULL THEN RAISE EXCEPTION 'FRT access denied' USING errcode='42501'; END IF;
+ SELECT * INTO r FROM public.frt_requests
+ WHERE workspace_id=p_workspace_id AND id=p_request_id AND archived_at IS NULL;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Request unavailable' USING errcode='42501'; END IF;
+ IF v_role='REQUESTOR' AND r.requestor_id<>auth.uid() THEN
+  RAISE EXCEPTION 'Request unavailable' USING errcode='42501';
+ END IF;
+ SELECT * INTO b FROM public.frt_bank_executions
+ WHERE workspace_id=p_workspace_id AND fund_request_id=p_request_id;
+ SELECT * INTO l FROM public.frt_liquidations WHERE workspace_id=p_workspace_id AND fund_request_id=p_request_id;
+ v_remaining:=r.total_amount-COALESCE(l.total_spent,0); v_settled:=COALESCE(l.total_spent,0)>=r.total_amount;
+ SELECT count(*) INTO v_submission_count FROM public.frt_liquidation_submissions WHERE workspace_id=p_workspace_id AND fund_request_id=p_request_id;
+ RETURN jsonb_build_object(
+  'workspaceId',p_workspace_id,'requestId',p_request_id,
+  'financeApproved',r.finance_approved_at IS NOT NULL,
+  'gmVerified',r.transfer_confirmed_at IS NOT NULL,
+  'gmApprovalRequired',r.total_amount>=100000.00,
+  'eligible',r.finance_approved_at IS NOT NULL AND (r.total_amount<100000.00 OR r.transfer_confirmed_at IS NOT NULL)
+      AND r.status NOT IN ('CLOSED','REJECTED'),
+  'recorded',b.id IS NOT NULL,
+  'executedAt',b.executed_at,'bankName',b.bank_name,
+  'transactionReference',b.transaction_reference,
+  'confirmationDetails',b.confirmation_details,'recordedBy',b.recorded_by,
+  'recordedAt',b.recorded_at,
+  'deadlineAt',CASE WHEN b.id IS NULL THEN NULL ELSE b.executed_at+interval '3 days' END,
+  'liquidationStatus',r.liquidation_status,
+  'liquidationSettled',v_settled,'submissionCount',v_submission_count,
+  'reconciliationState',CASE WHEN v_submission_count=0 THEN 'NOT_SUBMITTED'
+   WHEN v_remaining=0 THEN 'BALANCED' WHEN v_remaining<0 THEN 'OVERAGE_RECORDED'
+   ELSE 'UNLIQUIDATED' END,
+  'overdue',CASE WHEN b.id IS NULL OR v_settled THEN false ELSE (b.executed_at+interval '3 days')<now() END,
+  'source',CASE WHEN b.id IS NULL THEN 'NO_BANK_EXECUTION' ELSE 'STAFF_RECORDED_BANK_EVIDENCE' END
+ );
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.frt_board_list_safe(p_workspace_id uuid, p_company text, p_search text DEFAULT ''::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE v_rows jsonb; v_role text;
+BEGIN
+ v_role:=private.frt_current_role(p_workspace_id);
+ IF v_role IS NULL THEN
+  RAISE EXCEPTION 'FRT access denied' USING ERRCODE='42501';
+ END IF;
+ IF p_company IS NULL OR p_company !~ '^[A-Za-z0-9_-]{1,32}
+ OR
+    length(coalesce(p_search,''))>120 THEN
+  RAISE EXCEPTION 'Invalid FRT list filters' USING ERRCODE='22023';
+ END IF;
+ SELECT coalesce(jsonb_agg(jsonb_build_object(
+  'id',q.id,'workspace_id',p_workspace_id,'company_code',p_company,
+  'voucher_no',q.voucher_no,'title',q.title,
+  'date_needed',q.date_needed,'status',q.status,
+  'liquidation_status',q.liquidation_status,'filing_status',q.filing_status,'approval_stage',q.approval_stage)
+  || CASE WHEN q.can_edit_own THEN jsonb_build_object('can_edit_own',true) ELSE '{}'::jsonb END
+  ORDER BY q.created_at DESC,q.id DESC),'[]'::jsonb)
+ INTO v_rows
+ FROM (
+  SELECT r.id,r.voucher_no,r.title,to_char(r.date_needed,'YYYY-MM-DD') date_needed,
+         r.status,r.liquidation_status,r.filing_status,r.created_at,
+         CASE WHEN r.status='REJECTED' THEN 'rejected'
+          WHEN r.status='BLOCKED' THEN 'blocked'
+          WHEN r.finance_approved_at IS NULL AND r.transfer_confirmed_at IS NULL AND b.id IS NULL AND r.status<>'CLOSED' THEN 'pending_finance_approval'
+          WHEN r.finance_approved_at IS NOT NULL AND r.total_amount>=100000.00 AND r.transfer_confirmed_at IS NULL AND b.id IS NULL AND r.status<>'CLOSED' THEN 'pending_gm_approval'
+          WHEN r.finance_approved_at IS NOT NULL AND (r.total_amount<100000.00 OR r.transfer_confirmed_at IS NOT NULL) AND (r.transfer_confirmed_at IS NULL OR r.transfer_confirmed_at>=r.finance_approved_at) AND b.id IS NULL AND r.status<>'CLOSED' THEN 'approved_for_release'
+          WHEN r.finance_approved_at IS NOT NULL AND (r.total_amount<100000.00 OR r.transfer_confirmed_at IS NOT NULL) AND (r.transfer_confirmed_at IS NULL OR r.transfer_confirmed_at>=r.finance_approved_at) AND b.id IS NOT NULL AND b.executed_at>=r.finance_approved_at AND (r.transfer_confirmed_at IS NULL OR b.executed_at>=r.transfer_confirmed_at) THEN CASE WHEN r.status='CLOSED' THEN 'closed' ELSE 'released' END
+          ELSE 'unknown' END AS approval_stage,
+         (v_role='REQUESTOR' AND r.requestor_id=auth.uid() AND r.status='PENDING_APPROVAL'
+          AND r.finance_approved_at IS NULL AND r.transfer_confirmed_at IS NULL
+          AND r.closed_at IS NULL AND r.liquidation_status='NOT_SUBMITTED'
+          AND NOT EXISTS(SELECT 1 FROM public.frt_request_accounting_lines a WHERE a.workspace_id=r.workspace_id AND a.fund_request_id=r.id)
+          AND NOT EXISTS(SELECT 1 FROM public.frt_bank_executions b WHERE b.workspace_id=r.workspace_id AND b.fund_request_id=r.id)
+          AND NOT EXISTS(SELECT 1 FROM public.frt_liquidations x WHERE x.workspace_id=r.workspace_id AND x.fund_request_id=r.id)) AS can_edit_own
+  FROM public.frt_requests AS r
+  JOIN public.frt_companies AS c ON c.id=r.company_id
+       AND c.workspace_id=r.workspace_id
+  LEFT JOIN public.frt_bank_executions b ON b.workspace_id=r.workspace_id AND b.fund_request_id=r.id
+  WHERE r.workspace_id=p_workspace_id AND c.code=p_company
+   AND r.archived_at IS NULL
+   AND (coalesce(p_search,'')='' OR r.title ILIKE '%'||p_search||'%'
+        OR r.voucher_no ILIKE '%'||p_search||'%')
+  ORDER BY r.created_at DESC,r.id DESC LIMIT 100
+ ) AS q;
+ RETURN v_rows;
+END $function$;
+
 COMMIT;
