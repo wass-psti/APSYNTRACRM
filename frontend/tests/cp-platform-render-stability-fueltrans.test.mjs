@@ -40,3 +40,10 @@ test('host-triggered FuelTrans refresh remains suppressed while an editor is act
  assert.match(refresh,/focused\?\.matches\?\.\('input,textarea,select,\[contenteditable="true"\]'\)/);
  assert.match(refresh,/dirtyControlTracker\.hasDirtyControls\(\)/);
 });
+
+test('FuelTrans resets scroll on explicit route changes but preserves it for same-route refreshes',()=>{
+ assert.match(layout,/const scrollTop=routeChanged\?0:currentMain\.scrollTop/);
+ assert.match(layout,/const scrollLeft=routeChanged\?0:currentMain\.scrollLeft/);
+ assert.match(layout,/const focusKey=!routeChanged&&active/);
+ assert.match(layout,/if\(routeChanged\|\|markupChanged\)/);
+});
