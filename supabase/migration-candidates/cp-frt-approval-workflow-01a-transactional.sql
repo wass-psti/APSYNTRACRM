@@ -278,4 +278,59 @@ BEGIN
 END $function$;
 
 
+-- Additive bounded registry projection; retain existing signature and grants.
+CREATE OR REPLACE FUNCTION public.frt_board_list_safe(p_workspace_id uuid, p_company text, p_search text DEFAULT ''::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE v_rows jsonb; v_role text;
+BEGIN
+ v_role:=private.frt_current_role(p_workspace_id);
+ IF v_role IS NULL THEN
+  RAISE EXCEPTION 'FRT access denied' USING ERRCODE='42501';
+ END IF;
+ IF p_company IS NULL OR p_company !~ '^[A-Za-z0-9_-]{1,32}
+ OR
+    length(coalesce(p_search,''))>120 THEN
+  RAISE EXCEPTION 'Invalid FRT list filters' USING ERRCODE='22023';
+ END IF;
+ SELECT coalesce(jsonb_agg(jsonb_build_object(
+  'id',q.id,'workspace_id',p_workspace_id,'company_code',p_company,
+  'voucher_no',q.voucher_no,'title',q.title,
+  'date_needed',q.date_needed,'status',q.status,
+  'liquidation_status',q.liquidation_status,'filing_status',q.filing_status,'approval_stage',q.approval_stage)
+  || CASE WHEN q.can_edit_own THEN jsonb_build_object('can_edit_own',true) ELSE '{}'::jsonb END
+  ORDER BY q.created_at DESC,q.id DESC),'[]'::jsonb)
+ INTO v_rows
+ FROM (
+  SELECT r.id,r.voucher_no,r.title,to_char(r.date_needed,'YYYY-MM-DD') date_needed,
+         r.status,r.liquidation_status,r.filing_status,r.created_at,
+         CASE WHEN r.status='REJECTED' THEN 'rejected'
+          WHEN r.status='BLOCKED' THEN 'blocked'
+          WHEN r.finance_approved_at IS NULL AND r.transfer_confirmed_at IS NULL AND b.id IS NULL AND r.status<>'CLOSED' THEN 'pending_finance_approval'
+          WHEN r.finance_approved_at IS NOT NULL AND r.transfer_confirmed_at IS NULL AND b.id IS NULL AND r.status<>'CLOSED' THEN 'pending_gm_approval'
+          WHEN r.finance_approved_at IS NOT NULL AND r.transfer_confirmed_at IS NOT NULL AND b.id IS NULL AND r.status<>'CLOSED' THEN 'approved_for_release'
+          WHEN r.finance_approved_at IS NOT NULL AND r.transfer_confirmed_at IS NOT NULL AND b.id IS NOT NULL THEN CASE WHEN r.status='CLOSED' THEN 'closed' ELSE 'released' END
+          ELSE 'unknown' END AS approval_stage,
+         (v_role='REQUESTOR' AND r.requestor_id=auth.uid() AND r.status='PENDING_APPROVAL'
+          AND r.finance_approved_at IS NULL AND r.transfer_confirmed_at IS NULL
+          AND r.closed_at IS NULL AND r.liquidation_status='NOT_SUBMITTED'
+          AND NOT EXISTS(SELECT 1 FROM public.frt_request_accounting_lines a WHERE a.workspace_id=r.workspace_id AND a.fund_request_id=r.id)
+          AND NOT EXISTS(SELECT 1 FROM public.frt_bank_executions b WHERE b.workspace_id=r.workspace_id AND b.fund_request_id=r.id)
+          AND NOT EXISTS(SELECT 1 FROM public.frt_liquidations x WHERE x.workspace_id=r.workspace_id AND x.fund_request_id=r.id)) AS can_edit_own
+  FROM public.frt_requests AS r
+  JOIN public.frt_companies AS c ON c.id=r.company_id
+       AND c.workspace_id=r.workspace_id
+  LEFT JOIN public.frt_bank_executions b ON b.workspace_id=r.workspace_id AND b.fund_request_id=r.id
+  WHERE r.workspace_id=p_workspace_id AND c.code=p_company
+   AND r.archived_at IS NULL
+   AND (coalesce(p_search,'')='' OR r.title ILIKE '%'||p_search||'%'
+        OR r.voucher_no ILIKE '%'||p_search||'%')
+  ORDER BY r.created_at DESC,r.id DESC LIMIT 100
+ ) AS q;
+ RETURN v_rows;
+END $function$
+
 COMMIT;

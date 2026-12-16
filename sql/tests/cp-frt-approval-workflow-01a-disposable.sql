@@ -47,6 +47,7 @@ BEGIN
  IF NOT denied THEN RAISE EXCEPTION 'Released reversal accepted'; END IF;
  PERFORM public.frt_record_bank_execution(ws,req,jsonb_build_object('bankName','QA bank','transactionReference','QA reference','executedAt',stamp));
  IF (SELECT count(*) FROM public.frt_bank_executions WHERE workspace_id=ws AND fund_request_id=req)<>1 THEN RAISE EXCEPTION 'Duplicate bank evidence'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.frt_board_list_safe(ws,company.code,'Approval QA')) row WHERE row->>'id'=req::text AND row->>'approval_stage'='released') THEN RAISE EXCEPTION 'Signed registry release stage mismatch'; END IF;
  n:=n+1;
  END LOOP;
  IF n<>3 THEN RAISE EXCEPTION 'Expected three company workflows, got %',n; END IF;

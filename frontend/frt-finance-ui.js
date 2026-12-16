@@ -564,7 +564,7 @@ export function renderFRTFinanceReadOnly({
    'value="'+escape(searchQuery)+'" placeholder="Request or voucher">'+
   '<label for="frt-status-filter">Status</label><select id="frt-status-filter" name="status" aria-label="Filter FRT requests by status">'+
    uniqueStatusOptions.map(([value,label])=>'<option value="'+escape(value)+'"'+(filter===value?' selected':'')+'>'+
-    escape(label==='all'||allowedGroups.includes(value)?label:friendlyStatus(label))+'</option>').join('')+
+    escape(label==='all'||allowedGroups.includes(value)||value!==value.toUpperCase()?label:friendlyStatus(label))+'</option>').join('')+
   '</select><label for="frt-filing-filter">Filing</label><select id="frt-filing-filter" name="filing">'+
    '<option value="all"'+(filingFilter==='all'?' selected':'')+'>All filing states</option>'+
    '<option value="FILED"'+(filingFilter==='FILED'?' selected':'')+'>Filed</option>'+
