@@ -369,7 +369,7 @@ test("unified register warns when capped or unavailable and escapes company meta
 test("unified register attachment actions retain the originating company scope",()=>{
  // The app now hydrates signed snapshots through the exported integration entrypoint;
  // the metadata module's company-by-company helper is covered by its own contract tests.
- assert.match(app,/import \\{[^}]*hydrateFRTAttachmentCounts[^}]*\\} from '\\.\\/frt-attachment-metadata\\.js/);
+ assert.match(app,/hydrateFRTAttachmentCounts[^;]*frt-attachment-metadata\.js/);
  assert.match(app,/resolveFRTAttachmentRequest\(state\.frtFinance,requestId\)/);
  assert.match(app,/const selectedCompanyCode=state\.frtFinance\.companyCode,companyCode=request\.companyCode\|\|selectedCompanyCode/);
  assert.match(app,/report\.register\.requests\.filter\(row=>row\.companyCode===companyCode\)/);
