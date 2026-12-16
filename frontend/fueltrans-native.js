@@ -38,7 +38,7 @@ export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,rou
  const motionStyles=document.createElement('link');motionStyles.rel='stylesheet';
  motionStyles.href=new URL('./fueltrans/view-motion32.css?v=cp-ft-create-33a-20261216',import.meta.url).href;
  const createFormStyles=document.createElement('link');createFormStyles.rel='stylesheet';
- createFormStyles.href=new URL('./fueltrans/create-form33.css?v=cp-ft-create-33a-20261216',import.meta.url).href;
+ createFormStyles.href=new URL('./fueltrans/create-form33.css?v=cp-ft-create-35-20261216',import.meta.url).href;
  const loaderStyles=document.createElement('link');loaderStyles.rel='stylesheet';
  loaderStyles.href=new URL('./board-loading.css',import.meta.url).href;
  const root=document.createElement('div');root.className='ft-root';shadow.append(stylesheet,referenceStyles,operationalStyles,stationStyles,reconcileStyles,queueStyles,analyticsStyles,rolesStyles,motionStyles,createFormStyles,loaderStyles,root);container.replaceChildren(element);
