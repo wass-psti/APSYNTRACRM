@@ -30,7 +30,8 @@ const rows = Array.from({ length: 12 }, (_, index) => ({
   revision: 1,
   archived: false,
   hidden: false,
-  updatedAt: "2026-12-01T00:00:00Z",
+  createdAt: new Date(Date.UTC(2026, 11, 16 - index)).toISOString(),
+  updatedAt: new Date(Date.UTC(2026, 11, 16 - index)).toISOString(),
 }));
 const draftView = {
   ...initialTradeLinkDraftView(),
