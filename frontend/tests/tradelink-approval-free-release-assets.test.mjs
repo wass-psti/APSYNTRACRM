@@ -13,7 +13,7 @@ test('TradeLink approval-free release uses consistent browser asset identities',
  const imports=[
   ['index.html','./frontend/app.js'],
   ['frontend/app.js','./tradelink-ui.js',selection+'-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a'],
-  ['frontend/app.js','./tradelink-draft-workspace.js',snapshotRelease+'-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a'],
+  ['frontend/app.js','./tradelink-draft-workspace.js',snapshotRelease+'-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a'],
   ['frontend/app.js','./tradelink-native.js',snapshotRelease+'-cp-tl-use-time-03a-20261210-cp-signed-context-01a'],
   ['frontend/app.js','./tradelink-saved-document-output.js',snapshotRelease+'-cp-tl-use-time-03a-20261210-cp-signed-context-01a'],
   ['frontend/tradelink-ui.js','./tradelink-application.js',selection+'-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a'],
