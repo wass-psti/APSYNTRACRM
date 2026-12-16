@@ -145,3 +145,15 @@ test('platform board refresh and local stale-view teardown remain context-neutra
  const refreshEnd=app.indexOf('async function loadUserRoleManagement()',refreshStart);
  const refresh=app.slice(refreshStart,refreshEnd);assert.match(refresh,/invalidateContext:incomingScopeChanged/);
 });
+
+test('context recovery waits for an unknown operation to settle before issuing the fresh read',async()=>{
+ const {api,reads}=fixture();const pending=api.context({expectedWorkspaceId:workspace});
+ const outcome=pending.then(value=>({value}),error=>({error}));
+ const unknown=api.rpc('future_unreviewed_domain_rpc',{});
+ reads[0].resolve(ctx(workspace,'before-commit'));await tick();
+ assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,1);
+ reads[1].resolve({ok:true});await unknown;await tick();
+ assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,2);
+ reads[2].resolve(ctx(workspace,'after-commit'));
+ const result=await outcome;assert.deepEqual(result.value,ctx(workspace,'after-commit'));
+});
