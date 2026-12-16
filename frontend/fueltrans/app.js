@@ -31,6 +31,7 @@ import {canViewClaimed,defaultListFilters,buildListQuery,countQuery,buildActiveB
 import {stationOptionsFor,findStationOption,stationPickerMode,stationSelectOptions,registryFallbackNote,STATION_MANUAL_VALUE} from './station-select27.js';
 import {defaultClaimScope,normalizeClaimScope,claimantDirectory,matchClaimants,claimScopeClause,assigneeSearchClause,applyClaimScope,claimScopeLabel} from './queue-claimed28.js';
 import {buildTicketNotifications,unreadCount} from './ticket-notify29.js';
+import {isActivityViewMissing,projectActivity,legacyAuditRow,activityCounts} from './activity-audit30.js';
 import {newSessionId,summarizePresence,sessionState,presenceLabel,sinceLabel,HEARTBEAT_MS} from './presence29.js';
 import {STATUS,CLIENTS,PRIORITIES,pageSize,escapeHTML as h,permitted,clientForMembership,canCreate,canChangeStatus,titleOf,statusOf,priorityOf,friendlyTime,validateTicketForm,createTicketRecord,buildTicketQuery,parseTotal,csvQuote} from './ticket-domain.js';
 /** Mounted into the CRM board; all state and timers die with this view. */
@@ -941,6 +942,37 @@ function bindStationPicker27(form,member,currentClient){
 // already saved by this point, so a failure here is swallowed: a missing
 // notification must never turn a created ticket into a reported failure, and the
 // write must never be retried automatically.
+// CP-FT-AUDIT-01: Audit Logs over public.fueltrans_activity_v1, the union of the
+// role/station audit table and the ticket event log. Where the view is not
+// installed yet the page falls back to the audit table alone and says so, so
+// merging the frontend before the migration degrades rather than breaks.
+const ACTIVITY_FIELDS30='id,source,occurred_at,actor_user_id,event_type,action,subject,ticket_id';
+async function auditPage30(ws,pg,limit,revision){
+ let rows=[],unified=true;
+ try{
+  rows=await readCollection('fueltrans_activity_v1',ws,{selectFields:ACTIVITY_FIELDS30,page:pg,limit,extra:{order:'occurred_at.desc'}});
+ }catch(error){
+  if(!isActivityViewMissing(error))throw error;
+  unified=false;
+  const legacy=await readCollection('fueltrans_audit_events',ws,{selectFields:'id,actor_user_id,event_type,action,user_name,occurred_at',page:pg,limit,extra:{order:'occurred_at.desc'}});
+  rows=legacy.map(r=>({...legacyAuditRow(r),workspace_id:ws}));
+ }
+ const directory=await loadClaimDirectory28(ws);
+ if(revision!==viewRevision)return;
+ const names=new Map(directory.map(p=>[p.userId.toLowerCase(),p.name]));
+ const items=projectActivity(rows,{names});
+ const counts=activityCounts(items);
+ const sourceChip=r=>`<span class="ft-chip ft-chip-${r.source==='ticket'?'system':'handover'}">${r.source==='ticket'?'Ticket':'Admin'}</span>`;
+ const row=r=>`<tr><td>${h(friendlyTime(r.occurredAt))}</td><td>${sourceChip(r)}</td><td>${h(r.actor)}${r.actorKnown?'':'<small class="muted">unresolved account</small>'}</td><td>${h(r.event)}</td><td>${h(r.action)}${r.subject?`<small class="muted">${h(r.subject)}</small>`:''}</td><td>${r.ticketId?`<a href="${host.base}/ticket/${encodeURIComponent(r.ticketId)}">${h(r.ticketId)}</a>`:'—'}</td></tr>`;
+ layout(`${pageHeader('Audit Logs','Every recorded activity in FuelTrans Support, newest first. Server-scoped; access is controlled by Supabase RLS.')}
+  ${unified?'':'<p class="notice">Showing administrative events only. The unified activity view is not installed in this workspace yet, so ticket history is not included here.</p>'}
+  <section class="stat-grid"><div class="stat-card"><small>Events on this page</small><strong>${counts.total}</strong></div><div class="stat-card"><small>Ticket activity</small><strong>${counts.ticket}</strong></div><div class="stat-card"><small>Administrative</small><strong>${counts.audit}</strong></div></section>
+  <div class="panel"><div class="table-wrap"><table><thead><tr><th>Time</th><th>Source</th><th>Actor</th><th>Event</th><th>Detail</th><th>Ticket</th></tr></thead><tbody>${items.map(row).join('')||`<tr><td colspan="6" class="empty">No accessible records.</td></tr>`}</tbody></table></div>
+  <div class="pager"><button class="secondary" id="aux-prev" ${pg===0?'disabled':''}>← Previous</button><span>Page ${pg+1}</span><button class="secondary" id="aux-next" ${rows.length<limit?'disabled':''}>Next →</button></div></div>`);
+ document.getElementById('aux-prev').onclick=()=>{state.viewPage=Math.max(0,state.viewPage-1);go('audit');};
+ document.getElementById('aux-next').onclick=()=>{state.viewPage++;go('audit');};
+}
+
 // CP-FT-PRESENCE-29: one session row per mounted tab, refreshed while visible.
 // Nothing wrote to fueltrans_sessions before, so the Sessions page was always
 // empty. Presence expires from last_activity rather than relying on a clean
@@ -1433,6 +1465,7 @@ async function auxiliary(route,revision){
  }
  const mapping={memberships:['fueltrans_memberships','workspace_id,user_id,display_name,email,role,client_code,status,enabled,updated_at','Client & Membership Status'],sessions:['fueltrans_sessions','session_id,user_id,created_at,last_activity,terminated_at','Sessions'],audit:['fueltrans_audit_events','id,actor_user_id,event_type,action,occurred_at','Audit Logs'],notifications:['fueltrans_notifications','id,recipient_user_id,recipient_scope,ticket_id,message,created_at,read_at','Notifications']};
  if(route==='sessions'){await presencePage29(ws,pg,limit,revision);return;}
+ if(route==='audit'){await auditPage30(ws,pg,limit,revision);return;}
  const [table,fields,title]=mapping[route];let extra={};
  if(route==='sessions')extra.order='last_activity.desc';
  if(route==='audit')extra.order='occurred_at.desc';
