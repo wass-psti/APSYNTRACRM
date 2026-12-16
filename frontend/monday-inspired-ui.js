@@ -8,7 +8,7 @@ import {mountBoardNavigationSections} from './board-navigation-sections.js?v=cp-
 import {startDarkAdapter} from './dark-adapter.js?v=cp-dash-dark-01-20261205';
 import {lucideMarkup} from './lucide-icons.js?v=cp-chatroom-01a-20261207';
 import {mountNotificationTools} from './global-search-react-host.js';
-import {renderNotificationInbox, SOURCE_LABELS} from './notification-inbox-ui.js?v=cp-crm-notifications-01a6-20261211-ui01a-shell01';
+import {renderNotificationInbox, SOURCE_LABELS} from './notification-inbox-ui.js?v=cp-crm-notifications-01a6-20261211-ui01a-shell01-ft-bell39';
 import {notificationBadgeCount} from './notification-inbox.js';
 const app = document.getElementById('app');
 const THEME_KEY = 'apsyntra.monday-ui-theme';

@@ -1,5 +1,5 @@
-import { createNotificationSources } from "./notification-sources.js?v=cp-crm-notifications-01a6-20261211";
-import { aggregateNotificationSources } from "./notification-inbox.js?v=cp-crm-notifications-01a6-20261211";
+import { createNotificationSources } from "./notification-sources.js?v=cp-crm-notifications-01a6-20261211-ft-bell39";
+import { aggregateNotificationSources } from "./notification-inbox.js?v=cp-crm-notifications-01a6-20261211-ft-bell39";
 
 function emit(target, name, detail) {
   const EventType = target.CustomEvent || globalThis.CustomEvent;
@@ -184,6 +184,35 @@ export function startNotificationHost({
     }
   }
 
+  // While the drawer is closed, poll just FuelTrans. Never replay stale source
+  // data over a newer full refresh or across a workspace / identity change.
+  let polling = false;
+  async function pollFuelTrans() {
+    const scope = currentScope(), previous = snapshot, epoch = generation;
+    if (!scope || !previous || polling || inFlight || !sourceClient?.loadFuelTrans ||
+        eventTarget.document?.visibilityState === "hidden" ||
+        previous.workspaceId !== scope.workspaceId || previous.userId !== scope.userId) return;
+    polling = true;
+    try {
+      const fresh = await sourceClient.loadFuelTrans();
+      if (!isCurrent(scope, epoch) || previous !== snapshot || inFlight) return;
+      const sources = previous.sources.filter(s => s.source !== "fueltrans").map(s => ({
+        ...s, items: previous.items.filter(item => item.source === s.source),
+      }));
+      if (fresh) sources.push({source:"fueltrans", status:"success", ...fresh});
+      const next = aggregate({...previous, sources});
+      if (JSON.stringify(next) === JSON.stringify(previous)) return;
+      snapshot = next;
+      emit(eventTarget, "apsyntra:notifications:update", snapshot);
+    } catch {
+      // Preserve the last signed snapshot on transient failures. Full refresh reports source errors.
+    } finally {
+      polling = false;
+    }
+  }
+  const pollTimer = eventTarget.setInterval?.(pollFuelTrans, 30000);
+  eventTarget.addEventListener("apsyntra:fueltrans:created", pollFuelTrans);
+
   function handleRefresh() {
     void refresh();
   }
@@ -224,6 +253,8 @@ export function startNotificationHost({
   function dispose() {
     if (disposed) return;
     disposed = true;
+    eventTarget.clearInterval?.(pollTimer);
+    eventTarget.removeEventListener("apsyntra:fueltrans:created", pollFuelTrans);
     eventTarget.removeEventListener("apsyntra:notifications:refresh", handleRefresh);
     eventTarget.removeEventListener("apsyntra:notifications:refresh-data", handleRefresh);
     eventTarget.removeEventListener("apsyntra:notifications:mark-read", handleMarkRead);

@@ -10,7 +10,7 @@ const SOURCE_ORDER = Object.freeze([
   "chatroom",
   "fm1",
 ]);
-const SOURCE_NAMES = new Set([...SOURCE_ORDER,'tradelink']);
+const SOURCE_NAMES = new Set([...SOURCE_ORDER,'tradelink','fueltrans']);
 const FILTERS = new Set(["all", "unread", "action"]);
 
 function compareNotifications(left, right) {
@@ -134,7 +134,7 @@ export function aggregateNotificationSources(snapshot) {
   }
 
   const itemsById = new Map();
-  const availableOrder=sourceResults.has('tradelink')?[...SOURCE_ORDER,'tradelink']:SOURCE_ORDER;
+  const availableOrder=[...SOURCE_ORDER,...['tradelink','fueltrans'].filter(name=>sourceResults.has(name))];
   const sources = availableOrder.map((sourceName) => {
     const sourceResult = sourceResults.get(sourceName);
     const normalized = sourceResult
