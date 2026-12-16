@@ -34,6 +34,11 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
   await context.route('**/*',async routeObject=>{
    const url=new URL(routeObject.request().url());
    if(url.origin!==base){await routeObject.abort('blockedbyclient');return;}
+   // The core-ticket fixture predates the optional sidebar roster read.
+   if(url.pathname==='/rest/v1/rpc/fueltrans_role_roster_v1'&&routeObject.request().method()==='GET'){
+    assert.equal(url.searchParams.get('p_workspace_id'),workspaceId);
+    await routeObject.fulfill({json:{contract:'fueltrans-role-roster-v1',workspaceId,members:[]}});return;
+   }
    // These two OPTIONAL read-only services are outside the disposable core-ticket DB fixture.
    // Stub empty results; this acceptance does NOT certify Storage or the later audit schema.
    if(url.pathname==='/storage/v1/object/list/fueltrans-evidence'||
