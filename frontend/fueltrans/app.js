@@ -266,6 +266,8 @@ function layout(content){
    currentFeedback.hidden=nextFeedback.hidden;
   }
  }
+ const renderedApp=root.querySelector('.ft-application');
+ if(renderedApp)renderedApp.dataset.ftRoute=state.route;
  const refreshSelect=root.querySelector('#auto-refresh25');
  if(refreshSelect){
   refreshSelect.value=String(refreshMs25);
