@@ -98,6 +98,12 @@ BEGIN
  PERFORM public.frt_request_action(ws,gm_req,'transfer','{"remarks":"GM QA","reference":"GM-SELF-QA"}');
  d:=public.frt_restricted_request_detail(ws,gm_req);
  IF d->>'transfer_confirmed_at' IS NULL THEN RAISE EXCEPTION 'Existing GM requestor verification was blocked'; END IF;
+ PERFORM set_config('request.jwt.claim.sub',finance::text,true);
+ d:=public.frt_restricted_request_detail(ws,gm_req);
+ IF d->'workflow'->4->>'eligible' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'Finance Manager incorrectly received GM revocation preview'; END IF;
+ denied:=false;
+ BEGIN PERFORM public.frt_request_action(ws,gm_req,'transfer/revoke','{"reason":"NOT-GM"}'); EXCEPTION WHEN raise_exception THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'Finance Manager incorrectly received GM verification revocation'; END IF;
  -- Finance Manager can revoke an existing Finance decision.
  INSERT INTO public.frt_requests(workspace_id,company_id,requestor_id,voucher_no,title,department,fund_source,date_needed,description,total_amount)
  VALUES(ws,company.id,requester,'DV-MANAGER-REVOKE-'||gen_random_uuid(),'Manager revoke QA','IT','OPEX',CURRENT_DATE,'Disposable only',100.00)
