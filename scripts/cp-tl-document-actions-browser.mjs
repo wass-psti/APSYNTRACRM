@@ -301,8 +301,7 @@ try {
       await menuFor(0).waitFor({ state: "visible", timeout: 2500 });
       await page.keyboard.press("Tab");
       assert.ok(
-        await menus
-          .first()
+        await menuFor(0)
           .evaluate((menu) => menu.contains(document.activeElement)),
       );
       await page.keyboard.press("Escape");
@@ -344,8 +343,7 @@ try {
       // native link navigation; no request is sent to a production API.
       for (const index of [0, 1]) {
         await open(index);
-        const actions = menus
-          .nth(index)
+        const actions = menuFor(index)
           .locator(":is(button[data-action]:enabled,a[href])");
         const count = await actions.count();
         assert.ok(count >= 3);
@@ -360,20 +358,17 @@ try {
           }));
           let selectedStatus;
           if (expected.action === "tradelink-document-status-update") {
-            const select = menus
-              .nth(index)
+            const select = menuFor(index)
               .locator("[data-tradelink-status-select]");
             selectedStatus = await select
               .locator("option")
               .last()
               .getAttribute("value");
             await activate(
-              menus
-                .nth(index)
+              menuFor(index)
                 .locator('.tl-reference-status-action [role="combobox"]'),
             );
-            const list = menus
-              .nth(index)
+            const list = menuFor(index)
               .locator(".aps-select-listbox:popover-open");
             await activate(
               list
@@ -414,8 +409,7 @@ try {
       await closed(1);
       await open(0);
       assert.equal(
-        await menus
-          .first()
+        await menuFor(0)
           .getByRole("button", { name: "Print PDF" })
           .isDisabled(),
         true,
@@ -429,15 +423,13 @@ try {
       );
       await open(0);
       assert.equal(
-        await menus
-          .first()
+        await menuFor(0)
           .getByRole("button", { name: "Save status" })
           .isDisabled(),
         true,
       );
       assert.equal(
-        await menus
-          .first()
+        await menuFor(0)
           .getByRole("button", { name: "Use Time Now" })
           .isEnabled(),
         true,
