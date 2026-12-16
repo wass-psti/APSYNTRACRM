@@ -146,7 +146,7 @@ test('a genuine workspace transition does not use the unscoped unknown-RPC recov
  assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,1);
 });
 
-test('platform board refresh is context-neutral while signed-view teardown and workspace transitions invalidate context',()=>{
+test('platform refresh and stale-view teardown are context-neutral; confirmed session and workspace transitions invalidate context',()=>{
  const app=readFileSync('frontend/app.js','utf8');
  const syncStart=app.indexOf('const platformSync=new PlatformSync({');
  const syncEnd=app.indexOf('const boardStructureClient=',syncStart);
@@ -157,9 +157,12 @@ test('platform board refresh is context-neutral while signed-view teardown and w
  const teardown=app.slice(viewStart,viewEnd);
  assert.match(teardown,/invalidateContext:contextReason!==null/);
  assert.match(teardown,/contextReason\|\|'stale-view-teardown'/);
- assert.match(teardown,/contextReason:'session-reset'/);
- assert.match(teardown,/contextReason:scopeChanged\?'workspace-transition'/);
- assert.match(teardown,/current\.user_id!==userId\?'session-reset':'workspace-transition'/);
+ const reconcileStart=viewEnd;
+ const reconcileEnd=app.indexOf('async function loadUserRoleManagement()',reconcileStart);
+ const reconcile=app.slice(reconcileStart,reconcileEnd);
+ assert.match(reconcile,/invalidateSignedSyncView\(\{contextReason:'session-reset'\}\)/);
+ assert.match(reconcile,/contextReason:scopeChanged\?'workspace-transition'/);
+ assert.match(reconcile,/current\.user_id!==userId\?'session-reset':'workspace-transition'/);
  const refreshStart=app.indexOf('async function refreshVerifiedWorkspace(request){');
  const refreshEnd=app.indexOf('async function loadUserRoleManagement()',refreshStart);
  const refresh=app.slice(refreshStart,refreshEnd);assert.match(refresh,/invalidateContext:incomingScopeChanged/);
