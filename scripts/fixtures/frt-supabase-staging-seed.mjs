@@ -71,6 +71,17 @@ export async function seed(db, api, adminKey) {
     $$ SELECT jsonb_build_object('user_id',p.id,'workspace_id',public.current_workspace_id(p.id),'profile',to_jsonb(p)) FROM public.profiles p WHERE p.id=auth.uid() $$;
     REVOKE ALL ON FUNCTION public.wm_auth_access_context() FROM PUBLIC,anon;
     GRANT EXECUTE ON FUNCTION public.wm_auth_access_context() TO authenticated;
+    -- The sign-in screen redirects to the generic Overview first, whose shell
+    -- expects a signed, empty Board catalog and the two host role predicates.
+    -- None grants a CRM role and the browser still rejects catalog reads on FRT routes.
+    CREATE FUNCTION public.wm_list_boards(p_status text) RETURNS jsonb
+    LANGUAGE sql STABLE AS $ SELECT '[]'::jsonb $;
+    CREATE FUNCTION public.apsyntra_role_is_bootstrap() RETURNS boolean
+    LANGUAGE sql STABLE AS $ SELECT false $;
+    CREATE FUNCTION public.apsyntra_role_is_admin() RETURNS boolean
+    LANGUAGE sql STABLE AS $ SELECT false $;
+    REVOKE ALL ON FUNCTION public.wm_list_boards(text), public.apsyntra_role_is_bootstrap(), public.apsyntra_role_is_admin() FROM PUBLIC,anon;
+    GRANT EXECUTE ON FUNCTION public.wm_list_boards(text), public.apsyntra_role_is_bootstrap(), public.apsyntra_role_is_admin() TO authenticated;
     ${baseline.slice(baseline.indexOf('create table if not exists public.frt_comments'),baseline.indexOf('create table if not exists public.frt_audit_logs'))}
     ${baseline.slice(baseline.indexOf('insert into storage.buckets(id,name,public,file_size_limit)'))}
     REVOKE ALL ON FUNCTION public.frt_register_attachment(uuid,uuid,text,text,text,bigint,text) FROM PUBLIC,anon;
