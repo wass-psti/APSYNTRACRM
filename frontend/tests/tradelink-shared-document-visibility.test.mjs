@@ -78,9 +78,9 @@ test('ordinary shared readers can print Approved documents without creator, revi
  const approvedButton=html.match(new RegExp('<button[^>]*data-action="tradelink-document-print"[^>]*data-id="'+firstId+'"[^>]*>'))?.[0];
  const draftButton=html.match(new RegExp('<button[^>]*data-action="tradelink-document-print"[^>]*data-id="'+secondId+'"[^>]*>'))?.[0];
  assert.ok(approvedButton,'shared reader receives the Approved document print action');
- assert.doesNotMatch(approvedButton,/(?:^|\\s)disabled(?:\\s|=|>)/);
+ assert.doesNotMatch(approvedButton,/disabled/);
  assert.ok(draftButton,'shared reader still sees the unapproved document action');
- assert.match(draftButton,/(?:^|\\s)disabled(?:\\s|=|>)/);
+ assert.match(draftButton,/disabled/);
  assert.doesNotMatch(html,/Delete Selected|Hide Selected|Unhide Selected/);
 });
 
