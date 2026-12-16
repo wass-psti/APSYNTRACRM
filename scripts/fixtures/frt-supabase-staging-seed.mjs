@@ -75,11 +75,11 @@ export async function seed(db, api, adminKey) {
     -- expects a signed, empty Board catalog and the two host role predicates.
     -- None grants a CRM role and the browser still rejects catalog reads on FRT routes.
     CREATE FUNCTION public.wm_list_boards(p_status text) RETURNS jsonb
-    LANGUAGE sql STABLE AS $ SELECT '[]'::jsonb $;
+    LANGUAGE sql STABLE RETURN '[]'::jsonb;
     CREATE FUNCTION public.apsyntra_role_is_bootstrap() RETURNS boolean
-    LANGUAGE sql STABLE AS $ SELECT false $;
+    LANGUAGE sql STABLE RETURN false;
     CREATE FUNCTION public.apsyntra_role_is_admin() RETURNS boolean
-    LANGUAGE sql STABLE AS $ SELECT false $;
+    LANGUAGE sql STABLE RETURN false;
     REVOKE ALL ON FUNCTION public.wm_list_boards(text), public.apsyntra_role_is_bootstrap(), public.apsyntra_role_is_admin() FROM PUBLIC,anon;
     GRANT EXECUTE ON FUNCTION public.wm_list_boards(text), public.apsyntra_role_is_bootstrap(), public.apsyntra_role_is_admin() TO authenticated;
     ${baseline.slice(baseline.indexOf('create table if not exists public.frt_comments'),baseline.indexOf('create table if not exists public.frt_audit_logs'))}
