@@ -9387,7 +9387,7 @@ async function openFRTAttachmentsDialog(requestId,request,mode='attachments'){
   if(!host||!current())return;
   clearPreview();host.hidden=false;
   const heading=document.createElement('div');
-  heading.className='frt-collab-comment';
+  heading.className='frt-collab-comment frt-attachment-preview-heading';
   const title=document.createElement('strong');title.textContent='Quick View · '+file.name;
   const close=document.createElement('button');close.type='button';close.className='secondary';
   close.textContent='Close preview';close.addEventListener('click',clearPreview);

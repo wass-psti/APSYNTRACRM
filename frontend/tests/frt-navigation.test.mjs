@@ -377,7 +377,7 @@ test("unified register attachment actions retain the originating company scope",
 test("initial and background Fund Tracker snapshot replacements both hydrate attachment metadata",()=>{
  assert.match(app,/hydrateFRTAttachmentCounts\(\{api:db,workspaceId:workspace,result\}\)/);
  assert.match(app,/hydrateFRTAttachmentCounts\(\{api:db,workspaceId,result:signed\}\)/);
- assert.match(app,/financeRunAtRead===state\.frtFinanceRunId/);
+ assert.match(app,/state\.frtFinanceRunId===financeRunAtRead/);
 });
 test("attachment dialog exposes Quick View and Download using the same verified original bytes",()=>{
  assert.match(app,/data-frt-preview-id/);
