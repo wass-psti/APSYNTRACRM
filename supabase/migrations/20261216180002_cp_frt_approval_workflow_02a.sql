@@ -256,7 +256,7 @@ BEGIN
   RAISE EXCEPTION 'Required release authorization must precede bank recording' USING errcode='23514';
  END IF;
  IF jsonb_typeof(p_payload) IS DISTINCT FROM 'object'
-   OR coalesce(p_payload->>'executedAt','') !~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2}) THEN
+   OR coalesce(p_payload->>'executedAt','') !~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$' THEN
   RAISE EXCEPTION 'Actual execution timestamp with timezone is required' USING errcode='22023';
  END IF;
  IF p_payload ? 'confirmationDetails' THEN
@@ -279,6 +279,14 @@ BEGIN
   IF v_bank='' OR v_reference='' THEN RAISE EXCEPTION 'Bank evidence cannot be blank' USING errcode='22023'; END IF;
  END IF;
  v_executed:=(p_payload->>'executedAt')::timestamptz;
+ IF v_details IS NOT NULL THEN
+  IF split_part(v_details,E'\n',1) !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$' THEN
+   RAISE EXCEPTION 'Transfer confirmation must begin with an execution timestamp' USING errcode='22023';
+  END IF;
+  IF split_part(v_details,E'\n',1)::timestamptz IS DISTINCT FROM v_executed THEN
+   RAISE EXCEPTION 'Transfer confirmation timestamp does not match actual execution time' USING errcode='22023';
+  END IF;
+ END IF;
  IF v_executed>clock_timestamp()+interval '5 minutes' OR
    v_executed<r.created_at OR v_executed<r.finance_approved_at OR
    (r.transfer_confirmed_at IS NOT NULL AND v_executed<r.transfer_confirmed_at) THEN
@@ -291,7 +299,7 @@ BEGIN
      b.transaction_reference IS NOT DISTINCT FROM v_reference AND
      b.confirmation_details IS NOT DISTINCT FROM v_details THEN
    RETURN jsonb_build_object('ok',true,'replayed',true,'executedAt',b.executed_at,
-    'deadlineAt',b.executed_at+interval '3 days');
+    'deadlineAt',b.executed_at+interval '72 hours');
   END IF;
   RAISE EXCEPTION 'Bank execution already recorded; use an audited correction workflow' USING errcode='23505';
  END IF;
@@ -305,7 +313,7 @@ BEGIN
  jsonb_build_object('executedAt',v_executed,'bankName',v_bank,
  'transactionReference',v_reference,'confirmationDetails',v_details,'bankSource','STAFF_RECORDED_BANK_EVIDENCE'));
  RETURN jsonb_build_object('ok',true,'replayed',false,'executedAt',b.executed_at,
-  'deadlineAt',b.executed_at+interval '3 days');
+  'deadlineAt',b.executed_at+interval '72 hours');
 END $fn$;
 
 CREATE OR REPLACE FUNCTION public.frt_bank_execution_snapshot(p_workspace_id uuid, p_request_id uuid)
@@ -341,13 +349,13 @@ BEGIN
   'transactionReference',b.transaction_reference,
   'confirmationDetails',b.confirmation_details,'recordedBy',b.recorded_by,
   'recordedAt',b.recorded_at,
-  'deadlineAt',CASE WHEN b.id IS NULL THEN NULL ELSE b.executed_at+interval '3 days' END,
+  'deadlineAt',CASE WHEN b.id IS NULL THEN NULL ELSE b.executed_at+interval '72 hours' END,
   'liquidationStatus',r.liquidation_status,
   'liquidationSettled',v_settled,'submissionCount',v_submission_count,
   'reconciliationState',CASE WHEN v_submission_count=0 THEN 'NOT_SUBMITTED'
    WHEN v_remaining=0 THEN 'BALANCED' WHEN v_remaining<0 THEN 'OVERAGE_RECORDED'
    ELSE 'UNLIQUIDATED' END,
-  'overdue',CASE WHEN b.id IS NULL OR v_settled THEN false ELSE (b.executed_at+interval '3 days')<now() END,
+  'overdue',CASE WHEN b.id IS NULL OR v_settled THEN false ELSE (b.executed_at+interval '72 hours')<now() END,
   'source',CASE WHEN b.id IS NULL THEN 'NO_BANK_EXECUTION' ELSE 'STAFF_RECORDED_BANK_EVIDENCE' END
  );
 END $function$;
@@ -364,7 +372,7 @@ BEGIN
  IF v_role IS NULL THEN
   RAISE EXCEPTION 'FRT access denied' USING ERRCODE='42501';
  END IF;
- IF p_company IS NULL OR p_company !~ '^[A-Za-z0-9_-]{1,32}
+ IF p_company IS NULL OR p_company !~ '^[A-Za-z0-9_-]{1,32}$'
  OR
     length(coalesce(p_search,''))>120 THEN
   RAISE EXCEPTION 'Invalid FRT list filters' USING ERRCODE='22023';

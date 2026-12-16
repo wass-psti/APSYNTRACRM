@@ -35,6 +35,13 @@ BEGIN
  BEGIN PERFORM public.frt_record_bank_execution(ws,req,payload); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'GM recorded new-format evidence'; END IF;
  PERFORM set_config('request.jwt.claim.sub',finance::text,true);
+ denied:=false;
+ BEGIN PERFORM public.frt_record_bank_execution(ws,req,payload||jsonb_build_object('confirmationDetails','2000-01-01T00:00:00Z'||E'\nContradictory evidence')); EXCEPTION WHEN invalid_parameter_value THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'Contradictory timestamp accepted'; END IF;
+ denied:=false;
+ BEGIN PERFORM public.frt_record_bank_execution(ws,req,payload||jsonb_build_object('confirmationDetails','Invalid timestamp')); EXCEPTION WHEN invalid_parameter_value THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'Invalid first-line timestamp accepted'; END IF;
+ IF EXISTS(SELECT 1 FROM public.frt_bank_executions WHERE fund_request_id=req) THEN RAISE EXCEPTION 'Invalid evidence persisted'; END IF;
  reply:=public.frt_record_bank_execution(ws,req,payload);
  snap:=public.frt_bank_execution_snapshot(ws,req);
  IF snap->>'confirmationDetails' IS DISTINCT FROM details OR snap->>'recordedBy' IS DISTINCT FROM finance::text OR (snap->>'executedAt')::timestamptz IS DISTINCT FROM stamp::timestamptz OR snap->>'bankName' IS NOT NULL OR snap->>'transactionReference' IS NOT NULL OR (snap->>'deadlineAt')::timestamptz-(snap->>'executedAt')::timestamptz IS DISTINCT FROM interval '72 hours' THEN RAISE EXCEPTION 'Transfer persistence mismatch: %',amount; END IF;

@@ -3568,8 +3568,8 @@
       "version": "20261216180002",
       "name": "cp_frt_approval_workflow_02a",
       "file": "20261216180002_cp_frt_approval_workflow_02a.sql",
-      "bytes": 27307,
-      "sha256": "a6c26ea7c48cbc2f75fcdc35adf27506515df54e8c4b1a82f6e34aa204956863"
+      "bytes": 27815,
+      "sha256": "832c9bf80a3f90dd7315c3f64ce665351778ccd38eaee1cca4dbf4f7b81151a5"
     }
   ],
   "applied_only": [
