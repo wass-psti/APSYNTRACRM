@@ -108,6 +108,16 @@ export class FRTAttachmentTransfer{
     if(registrationRejected){
      await this.removeUploadedObject(scope,actor,path);
      storageWriteAttempted=false;
+    }else{
+     // A lost response may follow a committed registration. Reconcile by the
+     // unique object path before reporting uncertainty or allowing another upload.
+     try{
+      const committed=(await this.list(scope,actor)).find(row=>row.path===path);
+      if(committed&&committed.name===file.name&&committed.type===type&&committed.size===file.size){
+       registered=true;
+       return committed;
+      }
+     }catch{/* Keep the object when the commit outcome cannot be established. */}
     }
     throw error;
    }

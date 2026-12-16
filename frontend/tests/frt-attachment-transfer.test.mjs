@@ -6,15 +6,19 @@ const userId='33333333-3333-4333-8333-333333333333',id='44444444-4444-4444-8444-
 const nonce='55555555-5555-4555-8555-555555555555',scope={workspaceId,requestId,companyCode:'WASS',role:'GENERAL_MANAGER'};
 const path=workspaceId+'/'+requestId+'/'+nonce+'.txt';
 const bytes=new Uint8Array([65,66,67]);
-function fixture({mismatch=false,registerFails=false,registerStatus=null,readUnavailable=false}={}){
+function fixture({mismatch=false,registerFails=false,registerStatus=null,registerCommitsThenFails=false,readUnavailable=false}={}){
  const calls=[],rows=[];
  const api={rpc:async(name,args)=>{
   calls.push([name,args]);
   if(name==='frt_reference_read'){if(readUnavailable)throw Error('RPC unavailable');return rows;}
   if(name==='frt_register_attachment'){
-   if(registerFails){const error=Error('Network interrupted');if(registerStatus)error.status=registerStatus;throw error;}
-   rows.push({id,workspace_id:workspaceId,fund_request_id:requestId,file_name:args.p_file_name,mime_type:args.p_mime_type,
-    file_size:args.p_file_size,category:args.p_category,created_at:'2026-12-11T00:00:00Z',object_path:args.p_object_path});
+   const savedRow={id,workspace_id:workspaceId,fund_request_id:requestId,file_name:args.p_file_name,mime_type:args.p_mime_type,
+    file_size:args.p_file_size,category:args.p_category,created_at:'2026-12-11T00:00:00Z',object_path:args.p_object_path};
+   if(registerFails){
+    if(registerCommitsThenFails)rows.push(savedRow);
+    const error=Error('Network interrupted');if(registerStatus)error.status=registerStatus;throw error;
+   }
+   rows.push(savedRow);
    return {id,file_name:args.p_file_name};
   }
   throw Error(name);
@@ -56,6 +60,14 @@ test('verified byte mismatch cleans up the unregistered object; ambiguous regist
   error.schemaOutcomeUncertain===true&&error.objectPath===path);
  assert.equal(ambiguous.calls.filter(c=>c[0]==='frt_register_attachment').length,1);
  assert.equal(ambiguous.calls.some(c=>c[0]==='DELETE'),false);
+});
+test('ambiguous registration response reconciles an already committed attachment without a duplicate',async()=>{
+ const f=fixture({registerFails:true,registerCommitsThenFails:true});
+ const saved=await f.client.upload(scope,f.file);
+ assert.equal(saved.path,path);
+ assert.equal(f.rows.length,1);
+ assert.equal(f.calls.filter(c=>c[0]==='frt_register_attachment').length,1);
+ assert.equal(f.calls.some(c=>c[0]==='DELETE'),false);
 });
 test('definitive registration rejection removes the unreferenced Storage object',async()=>{
  const f=fixture({registerFails:true,registerStatus:400});
