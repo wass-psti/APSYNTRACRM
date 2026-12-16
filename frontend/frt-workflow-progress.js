@@ -4,7 +4,7 @@ const validLiquidation=new Set(['NOT_SUBMITTED','SUBMITTED','UNDER_REVIEW','APPR
 const step=(title,state,detail)=>Object.freeze({title,state,detail});
 export function projectFRTWorkflowProgress(detail){
  if(!detail||!validStatuses.has(detail.status)||!validLiquidation.has(detail.liquidationStatus)||
-    typeof detail.financeApproved!=='boolean'||
+    typeof detail.financeApproved!=='boolean'||typeof detail.liquidationSettled!=='boolean'||
     typeof detail.transferConfirmed!=='boolean'||typeof detail.closed!=='boolean')
   return null;
  const stopped=detail.status==='REJECTED',blocked=detail.status==='BLOCKED';
@@ -17,7 +17,8 @@ export function projectFRTWorkflowProgress(detail){
   step('General Manager verification',stopped?'not-applicable':'pending',
    stopped?'Not applicable after rejection':'Verification not recorded');
  const liquidation=detail.liquidationStatus==='APPROVED'?
-  step('Liquidation','complete','Liquidation approved'):
+  (detail.liquidationSettled?step('Liquidation','complete','Liquidation fully reconciled and approved'):
+   step('Liquidation','in-progress','Partial liquidation approved; an outstanding balance remains')):
   detail.liquidationStatus==='UNDER_REVIEW'?
    step('Liquidation','in-progress','Submitted liquidation under review'):
   detail.liquidationStatus==='SUBMITTED'?
