@@ -249,7 +249,7 @@ test('All Documents enables Print PDF for managers, creators and existing shared
  const assertEnabled=html=>{
   const button=html.match(/<button[^>]*data-action="tradelink-document-print"[^>]*>/)?.[0];
   assert.ok(button,'Print PDF action is rendered');
-  assert.doesNotMatch(button,/(?:^|\\s)disabled(?:\\s|=|>)/);
+  assert.doesNotMatch(button,/disabled/);
  };
  assertEnabled(render({canManage:true}));
  assertEnabled(render({canCreate:true,createdByActor:true}));
@@ -257,7 +257,7 @@ test('All Documents enables Print PDF for managers, creators and existing shared
  const pending=render({sharedVisibility:true,workflowState:'for-approval'});
  const pendingButton=pending.match(/<button[^>]*data-action="tradelink-document-print"[^>]*>/)?.[0];
  assert.ok(pendingButton);
- assert.match(pendingButton,/(?:^|\\s)disabled(?:\\s|=|>)/);
+ assert.match(pendingButton,/disabled/);
  const foreign=renderTradeLinkDocumentRepository({detail,
   workspaceId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   view:{...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',sharedVisibility:true,rows:[row]},
