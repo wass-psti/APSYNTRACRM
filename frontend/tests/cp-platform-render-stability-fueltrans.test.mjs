@@ -61,3 +61,16 @@ test('FuelTrans treats user, workspace, client and role changes as a new present
  assert.match(layout,/if\(!sameLinks\|\|scopeChanged\)currentNav\.innerHTML=nextNav\.innerHTML/);
  assert.match(layout,/renderedApp\.dataset\.ftScope=layoutScope/);
 });
+
+test('successful FuelTrans workflow submissions clear their own dirty controls before rerender',()=>{
+ const start=source.indexOf('function openWorkflowReasonDialog(');
+ const end=source.indexOf('function evidencePanel(',start);
+ const workflow=source.slice(start,end);
+ assert.match(workflow,/dirtyControlTracker\.clearWithin\(form\)/);
+ assert.match(workflow,/submitTicketAction\(t,'status:'\+status,text,form\)/);
+ assert.match(workflow,/submitTicketAction\(t,'note',text,f\)/);
+ const actionStart=source.indexOf('async function submitTicketAction(');
+ const actionEnd=source.indexOf('function evidencePanel(',actionStart);
+ const action=source.slice(actionStart,actionEnd);
+ assert.ok(action.indexOf('dirtyControlTracker.clearWithin(sourceForm)')<action.indexOf('await go(`ticket/'));
+});
