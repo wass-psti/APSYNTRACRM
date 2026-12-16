@@ -105,3 +105,10 @@ test('cold Fund Tracker entry defers the board catalog and refresh returns befor
   assert.ok(sync.indexOf("if(view==='fund-tracker'){") < sync.indexOf("await db.allowed(boardId,'view')"));
   assert.doesNotMatch(route, /nativeApplicationBoardContext|loadBoard\(/);
 });
+
+test('committed navigation dismisses the previous request attachment panel, not refresh', () => {
+  const handler = app.slice(app.indexOf("window.addEventListener('hashchange'"));
+  const close = "if(state.frtStandalone===true&&nextHash!==approvedRouteHash&&modal?.querySelector('[data-frt-attachment-upload]'))hideModal();";
+  assert.ok(handler.includes(close));
+  assert.ok(handler.indexOf(close) > handler.indexOf('!confirm(unsavedTradeLinkWarning)'));
+});

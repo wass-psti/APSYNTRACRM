@@ -135,7 +135,9 @@ function stableRequestValue(value){
 const BOARD_READ_RPC=new Set([
  'wm_get_board_shell','wm_get_board_items_page',
  'wm_auth_access_context','work_board_access','wm_list_boards',
- 'native_application_board_context','tl03_board_projection','tl03_native_activity',
+ 'native_application_board_context','native_fund_tracker_context','tl03_board_projection','tl03_native_activity',
+ // These STABLE inbox reads overlap native route initialization on a cold session.
+ 'intracom_list_v1','tl03_quotation_pending_approvals',
  // Signed workspace discovery is a read-only lifecycle contract.
  'wm_ws01_list',
  // CP-INV-CRM-01B.4: reviewed STABLE presentation RPCs must not invalidate context.
