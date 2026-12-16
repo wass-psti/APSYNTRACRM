@@ -168,7 +168,7 @@ function layout(content){
  }).join('')}</div>`).join('');
  if(state.active?.workspace_id&&state.route&&!state.route.startsWith('ticket/'))viewCache01.set(state.active.workspace_id+'|'+state.route,content);
  if(viewCache01.size>24)viewCache01.delete(viewCache01.keys().next().value);
- root.innerHTML=`<section class="ft-application" part="fueltrans-layout">
+ const markup=`<section class="ft-application" part="fueltrans-layout">
   <a class="skip-to-content" href="#main-content">Skip to FuelTrans content</a>
   <aside class="ft-sidebar" part="fueltrans-sidebar" aria-label="FuelTrans application sidebar">
    <div class="ft-brand"><img class="ft-brand-logo" src="${FT_LOGO01}" alt="" width="34" height="34" decoding="async"><span><strong>Fueltrans Support</strong><small>OPERATIONS PORTAL</small></span></div>
@@ -186,8 +186,108 @@ function layout(content){
    <main id="main-content" class="content" tabindex="-1">${content}<p id="feedback" role="status" aria-live="polite" ${state.notice?'':'hidden'}>${h(state.notice)}</p></main>
   </div>
  </section>`;
- document.getElementById('auto-refresh25').onchange=e=>{refreshMs25=normalizeRefresh25(e.target.value);try{localStorage.setItem('fueltrans-auto-refresh-ms-v1',String(refreshMs25));}catch{}scheduleAutoRefresh25();};
- const button=document.getElementById('refresh');if(button)button.onclick=()=>go(state.route);
+ const layoutScope=[state.user?.id||'',state.active?.workspace_id||'',
+  state.active?.client_code||'',state.active?.role||''].join('|');
+ const existing=root.querySelector('.ft-application');
+ if(!existing){
+  root.innerHTML=markup;
+ }else{
+  const doc=root.ownerDocument||root;
+  const template=doc.createElement('template');
+  template.innerHTML=markup;
+  const next=template.content.querySelector('.ft-application');
+  const currentMain=existing.querySelector('#main-content');
+  const nextMain=next?.querySelector('#main-content');
+  const previousRoute=existing.dataset.ftRoute||'';
+  const previousScope=existing.dataset.ftScope||'';
+  const routeChanged=previousRoute!==state.route;
+  const scopeChanged=previousScope!==layoutScope;
+  const presentationChanged=routeChanged||scopeChanged;
+  const active=root.activeElement||doc.activeElement;
+  const editing=!presentationChanged&&currentMain?.contains(active)&&
+   active?.matches?.('input,textarea,select,[contenteditable="true"]');
+  const dirty=!presentationChanged&&dirtyControlTracker.hasDirtyControls();
+  if(currentMain&&nextMain&&!editing&&!dirty){
+   const markupChanged=currentMain.innerHTML!==nextMain.innerHTML;
+   const scrollTop=presentationChanged?0:currentMain.scrollTop;
+   const scrollLeft=presentationChanged?0:currentMain.scrollLeft;
+   const pageTop=presentationChanged?0:doc.defaultView?.scrollY;
+   const focusKey=!presentationChanged&&active&&currentMain.contains(active)?{
+    id:active.id||'',action:active.dataset?.action||'',dataId:active.dataset?.id||'',
+    href:active.getAttribute?.('href')||'',name:active.getAttribute?.('name')||''
+   }:null;
+   if(markupChanged)currentMain.innerHTML=nextMain.innerHTML;
+   if(presentationChanged||markupChanged){
+    currentMain.scrollTop=scrollTop;currentMain.scrollLeft=scrollLeft;
+    if(Number.isFinite(pageTop)&&doc.defaultView?.scrollY!==pageTop)doc.defaultView?.scrollTo?.(0,pageTop);
+   }
+   if(focusKey&&markupChanged){
+    const focusables=[...currentMain.querySelectorAll('button,a,input,select,textarea,[tabindex]')];
+    const target=focusables.find(element=>focusKey.id&&element.id===focusKey.id)||
+     focusables.find(element=>focusKey.action&&element.dataset.action===focusKey.action&&
+      (!focusKey.dataId||element.dataset.id===focusKey.dataId))||
+     focusables.find(element=>focusKey.href&&element.getAttribute('href')===focusKey.href)||
+     focusables.find(element=>focusKey.name&&element.getAttribute('name')===focusKey.name);
+    target?.focus?.({preventScroll:true});
+   }
+  }
+  existing.dataset.ftRoute=state.route;
+  const currentNav=existing.querySelector('.ft-navigation');
+  const nextNav=next?.querySelector('.ft-navigation');
+  if(currentNav&&nextNav){
+   const currentLinks=[...currentNav.querySelectorAll('a[href]')];
+   const nextLinks=[...nextNav.querySelectorAll('a[href]')];
+   const sameLinks=currentLinks.length===nextLinks.length&&
+    currentLinks.every((link,index)=>link.getAttribute('href')===nextLinks[index].getAttribute('href'));
+   if(!sameLinks||scopeChanged)currentNav.innerHTML=nextNav.innerHTML;
+   else for(let index=0;index<currentLinks.length;index++){
+    const currentLink=currentLinks[index],nextLink=nextLinks[index];
+    currentLink.className=nextLink.className;
+    if(nextLink.hasAttribute('aria-current'))currentLink.setAttribute('aria-current',nextLink.getAttribute('aria-current'));
+    else currentLink.removeAttribute('aria-current');
+    const currentBadge=currentLink.querySelector('[data-queue-badge]');
+    const nextBadge=nextLink.querySelector('[data-queue-badge]');
+    if(currentBadge&&nextBadge){
+     currentBadge.hidden=nextBadge.hidden;currentBadge.dataset.tone=nextBadge.dataset.tone||'idle';
+     currentBadge.textContent=nextBadge.textContent;
+     currentBadge.setAttribute('aria-label',nextBadge.getAttribute('aria-label')||'');
+    }
+   }
+  }
+  const title=existing.querySelector('.ft-toolbar-title');
+  const nextTitle=next?.querySelector('.ft-toolbar-title');
+  if(title&&nextTitle)title.textContent=nextTitle.textContent;
+  const shift=existing.querySelector('.ft-shift-indicator');
+  const nextShift=next?.querySelector('.ft-shift-indicator');
+  const shiftText=shift&&[...shift.childNodes].find(node=>node.nodeType===3);
+  const nextShiftText=nextShift&&[...nextShift.childNodes].find(node=>node.nodeType===3);
+  if(shiftText&&nextShiftText)shiftText.textContent=nextShiftText.textContent;
+  const footerName=existing.querySelector('.ft-sidebar-footer strong');
+  const nextFooterName=next?.querySelector('.ft-sidebar-footer strong');
+  const footerRole=existing.querySelector('.ft-sidebar-footer small');
+  const nextFooterRole=next?.querySelector('.ft-sidebar-footer small');
+  if(footerName&&nextFooterName)footerName.textContent=nextFooterName.textContent;
+  if(footerRole&&nextFooterRole)footerRole.textContent=nextFooterRole.textContent;
+  const currentFeedback=existing.querySelector('#feedback');
+  const nextFeedback=next?.querySelector('#feedback');
+  if(currentFeedback&&nextFeedback){
+   currentFeedback.textContent=nextFeedback.textContent;
+   currentFeedback.hidden=nextFeedback.hidden;
+  }
+ }
+ const renderedApp=root.querySelector('.ft-application');
+ if(renderedApp){renderedApp.dataset.ftRoute=state.route;renderedApp.dataset.ftScope=layoutScope;}
+ const refreshSelect=root.querySelector('#auto-refresh25');
+ if(refreshSelect){
+  refreshSelect.value=String(refreshMs25);
+  refreshSelect.onchange=event=>{
+   refreshMs25=normalizeRefresh25(event.target.value);
+   try{localStorage.setItem('fueltrans-auto-refresh-ms-v1',String(refreshMs25));}catch{}
+   scheduleAutoRefresh25();
+  };
+ }
+ const button=root.querySelector('#refresh');
+ if(button)button.onclick=()=>go(state.route);
  publishSidebarNavigation();
  hydrateAvatars01();
  if(!ownRosterLoaded01&&state.active?.workspace_id){ownRosterLoaded01=true;const ws=state.active.workspace_id;
