@@ -205,7 +205,8 @@ function layout(content){
   const presentationChanged=routeChanged||scopeChanged;
   const active=root.activeElement||doc.activeElement;
   const editing=!presentationChanged&&currentMain?.contains(active)&&
-   active?.matches?.('input,textarea,select,[contenteditable="true"]');
+   active?.matches?.('input,textarea,select,[contenteditable="true"]')&&
+   !active?.closest?.('dialog:not([open])');
   const dirty=!presentationChanged&&dirtyControlTracker.hasDirtyControls();
   if(currentMain&&nextMain&&!editing&&!dirty){
    const markupChanged=currentMain.innerHTML!==nextMain.innerHTML;
@@ -1098,7 +1099,7 @@ function openWorkflowReasonDialog(status){
  const textarea=document.getElementById('workflow-reason-text');
  const isResolution=status==='Resolved';
  if(!dialog||!form||!textarea)return;
- dialog.dataset.status=status;textarea.value='';textarea.minLength=isResolution?15:3;textarea.maxLength=isResolution?4000:500;
+ dialog.dataset.status=status;textarea.minLength=isResolution?15:3;textarea.maxLength=isResolution?4000:500;
  document.getElementById('workflow-reason-title').textContent=isResolution?'Resolve Ticket':'Escalate Ticket to L2';
  document.getElementById('workflow-reason-help').textContent=isResolution?'Document the root cause and corrective action. At least 15 characters are required.':'Explain why this ticket needs L2 support. Provide a reason of at least 3 characters.';
  document.getElementById('workflow-reason-label-text').textContent=isResolution?'Resolution Details *':'Escalation Reason *';
@@ -1115,18 +1116,21 @@ function bindTicketActions(t){
  const dialog=document.getElementById('workflow-reason-dialog');
  const form=document.getElementById('workflow-reason-form');
  if(dialog&&form){
-  document.getElementById('workflow-reason-cancel').onclick=()=>dialog.close();
+  dialog.oncancel=()=>{dirtyControlTracker.clearWithin(form);form.reset();};
+  document.getElementById('workflow-reason-cancel').onclick=()=>{
+   dialog.close();dirtyControlTracker.clearWithin(form);form.reset();
+  };
   form.onsubmit=e=>{
    e.preventDefault();const status=dialog.dataset.status;
    const text=String(new FormData(form).get('reason')||'').trim();
    const minimum=status==='Resolved'?15:3,maximum=status==='Resolved'?4000:500;
    if(text.length<minimum||text.length>maximum){document.getElementById('workflow-reason-error').textContent=status==='Resolved'?'Resolution details must contain 15–4,000 characters.':'Escalation reason must contain 3–500 characters.';return;}
-   dialog.close();submitTicketAction(t,'status:'+status,text);
+   dialog.close();submitTicketAction(t,'status:'+status,text,form);
   };
  }
- const f=document.getElementById('ticket-note');if(f)f.onsubmit=e=>{e.preventDefault();const text=String(new FormData(f).get('note')||'');submitTicketAction(t,'note',text);};
+ const f=document.getElementById('ticket-note');if(f)f.onsubmit=e=>{e.preventDefault();const text=String(new FormData(f).get('note')||'');submitTicketAction(t,'note',text,f);};
 }
-async function submitTicketAction(t,action,note=''){
+async function submitTicketAction(t,action,note='',sourceForm=null){
  if(state.busy)return;
  if(action==='archive'&&!confirm('Archive this resolved ticket?'))return;
  if(action==='delete-recoverable'&&!confirm('Remove this ticket from active views? The ticket, history and evidence will be retained for administrator restoration.'))return;
@@ -1147,6 +1151,7 @@ async function submitTicketAction(t,action,note=''){
   }
   const next=buildChange(liveTicket,liveMember,state.user,action,{note});
   await updateTicket({workspaceId:t.workspace_id,id:t.id,expectedUpdatedAt:t.updated_at,patch:{updated_at:next.updated_at,status:next.status,archived:next.archived,assigned_l1:next.assigned_l1,assigned_l2:next.assigned_l2,payload:next.payload}});
+  dirtyControlTracker.clearWithin(sourceForm);sourceForm?.reset?.();
   await go(`ticket/${t.id}`,{preserveNotice:true});say('Ticket updated successfully.');
  }catch(e){say(e.message);}finally{state.busy=false;document.querySelectorAll('[data-ticket-action],#ticket-note button').forEach(b=>b.disabled=false);}
 }

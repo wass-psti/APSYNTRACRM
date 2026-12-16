@@ -442,12 +442,14 @@ jobs:
       # CP-CRM-CF-04G: exercise the real FuelTrans module with disposable GoTrue,
       # PostgREST, and PostgreSQL services. No production credentials or data.
       - name: Verify FuelTrans two-session, token-refresh, and browser lifecycle in disposable services
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         run: |
           set -euo pipefail
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
-          CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev" --pre-deployment-baseline
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev" --pre-deployment-baseline
+          fi
           FT_UI07_BROWSER=1 CHROME_BIN="$BROWSER" bash scripts/cp-ft-ui06-gotrue-postgrest.sh
 
       - name: Verify CP-CRM-LOAD-01D in-place application navigation in Chromium
