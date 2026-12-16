@@ -59,8 +59,12 @@ BEGIN
  IF reply2->>'submissionTotal'<>'20.20' OR reply2->>'spentAmount'<>'50.30' OR reply2->>'remainingAmount'<>'49.70'
   OR snap->>'spentAmount'<>'50.30' OR snap->>'remainingAmount'<>'49.70' OR snap->>'submissionCount'<>'2'
   OR jsonb_array_length(snap->'submissions')<>2
+  OR snap->>'requestedAmount'<>'100.00'
   OR snap->'submissions'->0->>'totalSpent'<>'30.10'
   OR snap->'submissions'->1->>'totalSpent'<>'20.20'
+  OR snap->'submissions'->0->'items'->0->>'description'<>'First receipt'
+  OR jsonb_array_length(snap->'submissions'->0->'attachments')<>1
+  OR jsonb_array_length(snap->'attachments')<>1
   OR snap->'submissions'->0->>'reviewedAt' IS NULL
   OR snap->'submissions'->1->>'reviewedAt' IS NOT NULL
   OR (snap->'submissions'->0->>'submittedAt')::timestamptz >= (snap->'submissions'->1->>'submittedAt')::timestamptz
@@ -90,7 +94,12 @@ BEGIN
  IF reply3->>'submissionTotal'<>'49.70' OR reply3->>'spentAmount'<>'100.00' OR reply3->>'remainingAmount'<>'0.00'
   OR snap->>'spentAmount'<>'100.00' OR snap->>'remainingAmount'<>'0.00' OR snap->>'settled'<>'true'
   OR snap->>'eligible'<>'false' OR snap->>'reconciliationState'<>'BALANCED' OR snap->>'submissionCount'<>'3'
+  OR snap->>'requestedAmount'<>'100.00'
+  OR (SELECT total_amount FROM public.frt_requests WHERE workspace_id=ws AND id=req)<>100.00
   OR jsonb_array_length(snap->'submissions')<>3
+  OR jsonb_array_length(snap->'submissions'->0->'attachments')<>1
+  OR jsonb_array_length(snap->'attachments')<>1
+  OR (snap->'submissions'->1->>'submittedAt')::timestamptz >= (snap->'submissions'->2->>'submittedAt')::timestamptz
  THEN RAISE EXCEPTION 'Final partial balance did not reconcile: %',snap; END IF;
 
  replay:=public.frt_submit_liquidation_v2(ws,req,payload1);
