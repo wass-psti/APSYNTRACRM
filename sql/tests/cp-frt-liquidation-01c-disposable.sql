@@ -67,7 +67,7 @@ BEGIN
   OR jsonb_array_length(snap->'attachments')<>1
   OR snap->'submissions'->0->>'reviewedAt' IS NULL
   OR snap->'submissions'->1->>'reviewedAt' IS NOT NULL
-  OR (snap->'submissions'->0->>'submittedAt')::timestamptz >= (snap->'submissions'->1->>'submittedAt')::timestamptz
+  OR (snap->'submissions'->1->>'submittedAt')::timestamptz-(snap->'submissions'->0->>'submittedAt')::timestamptz < interval '1 millisecond'
  THEN RAISE EXCEPTION 'Cumulative second partial submission failed: %',snap; END IF;
 
  PERFORM public.frt_request_action(ws,req,'liquidation/approve','{}'::jsonb);
