@@ -353,6 +353,24 @@ try {
       assert.equal(await detail.locator('.frt-reference-lifecycle li').count(),5);
       assert.equal(await detail.locator('[data-frt-detail-section]').count(),4);
       assert.equal(await detail.locator('.frt-detail-grid').evaluate(grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length),viewport.width>1000?2:1);
+      const releaseButton=detail.getByRole('button',{name:'Approve for Release',exact:true});
+      const releaseWidth=await releaseButton.evaluate(button=>button.getBoundingClientRect().width);
+      const lowDetailResult={...companyDetailResult,detail:{...companyDetailResult.detail,gmApprovalRequired:false,workflow:[]},bankRelease:{...companyDetailResult.bankRelease,eligible:true}};
+      await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body><div id="app">'+
+        renderFundTrackerNative({result:{...companyReport,role:"FINANCE_APPROVER"},view:"tracker",detailResult:lowDetailResult,selectedRequestId:companyRequest.requestId})+'</div></body></html>');
+      await page.addStyleTag({content:styles});
+      const lowDetail=page.getByRole('dialog',{name:'Fund Request Details'});
+      assert.equal(await lowDetail.locator('[data-frt-approval-stage]').getAttribute('data-frt-approval-stage'),'approved_for_release');
+      assert.equal(await lowDetail.getByLabel('GM Approval Notes').count(),0);
+      assert.equal(await lowDetail.getByRole('button',{name:'Approve for Release',exact:true}).count(),0);
+      assert.equal(await lowDetail.getByText('Release authorized by Finance. GM approval is not required.',{exact:true}).count(),1);
+      const confirmButton=lowDetail.getByRole('button',{name:'Confirm Fund Transfer',exact:true});
+      assert.equal(await confirmButton.isEnabled(),true);
+      assert.equal(await confirmButton.getAttribute('class'),'primary frt-reference-primary');
+      assert.equal(await lowDetail.getByLabel('Transfer Confirmation Details').count(),1);
+      const confirmGeometry=await confirmButton.evaluate(button=>{const rect=button.getBoundingClientRect();return {width:rect.width,left:rect.left,right:rect.right,viewport:innerWidth};});
+      assert.ok(confirmGeometry.width>0&&confirmGeometry.left>=-1&&confirmGeometry.right<=confirmGeometry.viewport+1,company.code+" "+viewport.name+" transfer button fits viewport");
+      assert.ok(Math.abs(confirmGeometry.width-releaseWidth)<=2,company.code+" "+viewport.name+" primary button widths match");
       responsiveCombinations++;
     }
   }
@@ -618,13 +636,33 @@ try {
   const confirmationDetails="2026-12-16T15:30:00+08:00\nSynthetic transfer evidence\nReference: QA-ONLY";
   assert.equal(await approval.getByLabel("Transfer Confirmation Details").count(),1);
   await approval.getByLabel("Transfer Confirmation Details").fill(confirmationDetails);
-  await approval.getByRole("button",{name:"Confirm Fund Transfer"}).click();
+  const confirmTransfer=approval.getByRole("button",{name:"Confirm Fund Transfer"});
+  const approveRelease=approval.getByRole("button",{name:"Approve for Release",exact:true});
+  assert.equal(await confirmTransfer.getAttribute("class"),await approveRelease.getAttribute("class"));
+  assert.equal(await confirmTransfer.isEnabled(),true);
+  await confirmTransfer.click();
   assert.deepEqual((await page.evaluate(()=>window.__approvalActions)).at(-1),{action:"frt-bank-record",code:null,requestId,remarks:"",confirmationDetails});
   await page.evaluate(props=>window.__approvalMount.update(props),{...approvalProps,financeEligible:false,gmEligible:false,bankInfo:"Recorded evidence"});
   assert.equal(await approval.getByRole("button",{name:"Confirm Fund Transfer"}).count(),0);
   assert.equal(await approval.getByText("Recorded evidence",{exact:true}).count(),1);
+  await page.evaluate(props=>window.__approvalMount.update(props),{...approvalProps,gmApprovalRequired:false,financeEligible:true});
+  assert.equal(await approval.getByLabel("GM Approval Notes").count(),0);
+  assert.equal(await approval.getByRole("button",{name:"Approve for Release",exact:true}).count(),0);
+  assert.equal(await approval.getByRole("button",{name:"Approve Fund Request",exact:true}).isEnabled(),true);
+  assert.equal(await approval.getByText("GM approval is not required for this request.",{exact:true}).count(),1);
+  assert.equal(await approval.getByRole("button",{name:"Confirm Fund Transfer"}).count(),0);
+  await page.evaluate(props=>window.__approvalMount.update(props),{...approvalProps,gmApprovalRequired:false,financeEligible:false,bankEligible:true,financeReleaseNote:"Release authorized by Finance. GM approval is not required."});
+  assert.equal(await approval.getByLabel("GM Approval Notes").count(),0);
+  assert.equal(await approval.getByRole("button",{name:"Approve for Release",exact:true}).count(),0);
+  assert.equal(await approval.getByText("Release authorized by Finance. GM approval is not required.",{exact:true}).count(),1);
+  const lowTransfer=approval.getByRole("button",{name:"Confirm Fund Transfer"});
+  assert.equal(await lowTransfer.isEnabled(),true);
+  assert.match(await lowTransfer.getAttribute("class"),/frt-reference-primary/);
+  await approval.getByLabel("Transfer Confirmation Details").fill(confirmationDetails);
+  await lowTransfer.click();
+  assert.deepEqual((await page.evaluate(()=>window.__approvalActions)).at(-1),{action:"frt-bank-record",code:null,requestId,remarks:"",confirmationDetails});
   await page.evaluate(()=>window.__approvalMount.dispose());
-  console.log("Fund Tracker React approval cards: delegated payloads, limits, stage updates and draft retention verified.");
+  console.log("Fund Tracker React approval cards: delegated payloads, limits, stage updates, Finance-only release and draft retention verified.");
 
   console.log("Fund Tracker native Chromium acceptance: PASS");
 } finally {

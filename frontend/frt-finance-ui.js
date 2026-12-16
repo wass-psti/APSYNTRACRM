@@ -347,8 +347,8 @@ function renderFRTWorkflowTimeline(detail){
    '><span class="frt-reference-step-icon">'+frtReferenceIcon(icons[index])+'</span><strong>'+labels[index]+'</strong></li>').join('')+
   '</ol></section>';
 }
-function frtDetailButton(label,action,requestId,icon='',extra=''){
- return '<button type="button" class="secondary" data-action="'+action+'"'+
+function frtDetailButton(label,action,requestId,icon='',extra='',primary=false){
+ return '<button type="button" class="'+(primary?'primary frt-reference-primary':'secondary')+'" data-action="'+action+'"'+
   (requestId?' data-request-id="'+escape(requestId)+'"':'')+extra+'>'+
   (icon?frtReferenceIcon(icon):'')+escape(label)+'</button>';
 }
@@ -407,12 +407,16 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
   ' · Due (72h): '+escape(bank.deadlineAt)+(bank.confirmationDetails!=null?' · Transfer details: '+escape(bank.confirmationDetails):' · Bank: '+escape(bank.bankName))+' · Recorded evidence, not independently bank-verified.</p>':
   '<p class="frt-lifecycle-note">'+escape(detailResult.bankReleaseError||'No recorded bank execution; liquidation due date unavailable.')+'</p>';
  const bankAction=bank&&!bank.recorded&&bank.eligible&&['FINANCE_MANAGER','FINANCE_APPROVER'].includes(result.role)?
-  '<label for="frt-transfer-details">Transfer Confirmation Details</label><textarea id="frt-transfer-details" rows="5" placeholder="Actual execution timestamp (ISO 8601 with timezone), then transfer details"></textarea>'+frtDetailButton('Confirm Fund Transfer','frt-bank-record',selectedRequestId,'receipt'):'';
- const transfer='<div data-frt-gm-card>'+
+  '<label for="frt-transfer-details">Transfer Confirmation Details</label><textarea id="frt-transfer-details" rows="5" placeholder="Actual execution timestamp (ISO 8601 with timezone), then transfer details"></textarea>'+frtDetailButton('Confirm Fund Transfer','frt-bank-record',selectedRequestId,'receipt','',true):'';
+ const financeReleaseNote=['approved_for_release','released','closed'].includes(approvalStage)?'Release authorized by Finance. GM approval is not required.':'GM approval is not required for this request.';
+ const gmControls=d.gmApprovalRequired===false?
+  '<p class="frt-lifecycle-note" data-frt-finance-release-note>'+escape(financeReleaseNote)+'</p>':
+  '<div data-frt-gm-card>'+
   '<label for="frt-gm-remarks">GM Approval Notes</label><textarea id="frt-gm-remarks" data-frt-approval-remarks maxlength="500"'+(gm?'':' disabled')+'></textarea>'+
   '<button type="button" class="primary frt-reference-primary"'+
-  (gm?' data-action="frt-finance-action" data-request-id="'+id+'" data-frt-action="transfer"':' disabled')+'>'+frtReferenceIcon('send')+'Approve for Release</button></div>'+
-  '<p class="frt-lifecycle-note">GM verification is not proof of bank transfer. The liquidation deadline is calculated only from separately recorded bank-execution evidence.</p>'+
+  (gm?' data-action="frt-finance-action" data-request-id="'+id+'" data-frt-action="transfer"':' disabled')+'>'+frtReferenceIcon('send')+'Approve for Release</button></div>';
+ const transfer=gmControls+
+  '<p class="frt-lifecycle-note">'+(d.gmApprovalRequired===false?'Finance authorization is not proof of bank transfer.':'GM verification is not proof of bank transfer.')+' The liquidation deadline is calculated only from separately recorded bank-execution evidence.</p>'+
   '<h4>Bank execution information</h4>'+bankInfo+bankAction;
  const actions='<details class="frt-reference-workflow"><summary>Other financial workflow actions</summary><p class="muted">Financial workflow contract: informational role-and-state assessment only. The server determines whether execution is permitted.</p>'+
   '<div class="table-scroll"><table class="board-table"><thead><tr><th>Existing backend action</th><th>Role and request state</th><th>Execution authority</th></tr></thead><tbody>'+
