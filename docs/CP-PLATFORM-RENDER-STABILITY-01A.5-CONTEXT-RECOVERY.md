@@ -1,0 +1,34 @@
+# CP-PLATFORM-RENDER-STABILITY-01A.5 — Scope-Aware Cache Invalidation and Bounded Context Recovery
+
+## Objective
+Prevent unrelated Fund Tracker, Material Sourcing, Order Intake, and board-domain operations from cancelling an in-flight signed workspace-context read, while preserving authoritative rejection when the signed actor, session, or workspace changes.
+
+## Verified current-source findings
+- frt_request_assignment is a PostgreSQL STABLE read, but it was listed in BOARD_MUTATION_RPC. Its successful read therefore ran the mutation commit invalidation path.
+- FRT STABLE reads frt_assignable_people, frt_liquidation_snapshot, and frt_list_saved_recipients were not classified as reads. They took the conservative unknown-RPC path and invalidated signed context before execution.
+- The signed company-profile writer frt_update_company_profile_v2 was not classified as a domain mutation.
+- Material Sourcing had unclassified STABLE reads for task, pricing, procurement, FX, and quote projections. It also had unclassified writes for atomic material/pricing edits, FX capture, and procurement revisions.
+- mrh_material_create_receipt is a VOLATILE receipt lookup because it takes a transaction advisory lock. It is not eligible for read coalescing/retry, but it does not need to invalidate signed context.
+- Board mutation RPCs without p_board_id cleared every board snapshot by calling the default full invalidation, which also advanced the unrelated signed-context generation.
+- The current Material Sourcing item-scoped invalidations and refreshWorkspace same-scope path already preserve context; those corrections remain unchanged.
+- frt_sec14_auto_foreign_denials has no applied SQL declaration in the repository snapshot and is intentionally left on the conservative unknown-operation path until its deployed contract can be verified.
+
+## Implementation
+1. Add verified PostgreSQL STABLE FRT and Material Sourcing projections to BOARD_READ_RPC; move frt_request_assignment out of the mutation set.
+2. Classify FRT company-profile and Material Sourcing FX/procurement writers as non-board domain mutations.
+3. Classify Material Sourcing atomic item/pricing writers as board mutations. Their successful commit invalidates board snapshots and publishes the existing board hint, but does not invalidate signed context when no board ID is supplied.
+4. Keep the VOLATILE material receipt lookup non-board and non-retryable.
+5. Make platform board refresh and local stale-view teardown context-neutral. Actual sign-out/session reset and confirmed workspace transitions continue to invalidate context.
+6. Permit exactly one fresh signed-context read after an uncategorized-operation invalidation when the original response identifies a valid workspace and the signed session is unchanged. The fresh response must confirm that same workspace. No mutation is retried.
+7. Preserve conservative invalidation for truly unknown RPCs and terminal handling for session/actor changes, workspace changes, denials, and a second generation change.
+
+## Acceptance criteria
+- All newly classified STABLE reads use requestKind: read, remain retryable only under the existing bounded read policy, and do not advance contextReadGeneration.
+- The volatile receipt lookup remains non-retryable and does not invalidate context.
+- Known board writes invalidate board snapshots only after a successful receipt; known non-board writes do not flush board snapshots.
+- Board writes without p_board_id never invalidate signed context.
+- A normal signed context request racing an unknown RPC can recover with at most two context reads, only when the original and fresh responses confirm the same workspace and the actor/token remain unchanged.
+- A different workspace, changed actor/token, sign-out, actual workspace transition, server denial, or repeated invalidation is not accepted or retried beyond the single read recovery.
+- Platform board refresh remains context-neutral; real session and workspace transitions remain explicit.
+- Existing Order Intake contracts and all Fund Tracker liquidation/company workflows remain unchanged.
+- No database migration, RLS/grant change, role/permission change, new dependency, training loop, gradient descent, backpropagation, or model-parameter update is introduced.
