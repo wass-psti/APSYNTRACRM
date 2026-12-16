@@ -255,7 +255,7 @@ import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './f
 import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
 import {renderFRTCompanyProfileEditor,renderFRTCompanyManagementTabs,hydrateFRTCompanyProfileForm} from './frt-company-profile.js?v=cp-frt-company-management-01a-20261216-cp-signed-context-01a';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
-import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216';
+import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a';
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-company-management-01a-20261216';
@@ -264,7 +264,7 @@ import {renderFundTrackerNative} from './fund-tracker-ui.js';
 import {prepareFundTrackerRegistryReact,mountFundTrackerRegistryReact,disposeFundTrackerRegistryReact,createFRTAttachmentZip} from './fund-tracker-react-host.js?v=cp-frt-attachments-01a-20261215';
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref} from './fund-tracker-application.js';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js';
-import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js';
+import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-ot-performance-01a';
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft} from './time-tracker-offsite-note.js';
 import {mountTimeTrackerPixi,stopTimeTrackerPixi} from './time-tracker-pixi-scene.js';
 import {startSelectExperience} from './select-experience.js?v=cp-crm-dropdown-02a2-20261205';
@@ -4572,6 +4572,7 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
    const snapshotAtRead=state.ttAttendance,viewAtRead=state.ttView,runAtRead=state.ttRunId;
    const fresh=await timeTracker.snapshot(boardId,{
     clockOnly:timeTrackerClockOnlyForRoute(userId,workspaceId,boardId),
+    otOnly:viewAtRead==='ot'&&snapshotAtRead?.otOnly===true,
     nativeContext:nativeModuleId==='time-tracker'?resolvedNative:null
    });
    if(!isCurrent()||platformSyncEditInProgress()||!canApplyTimeTrackerBackgroundSnapshot({
@@ -5344,7 +5345,7 @@ async function loadMoreBoardItems(){
 function timeTrackerViewStorage(){
  try{return globalThis.sessionStorage??null;}catch{return null;}
 }
-async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null){
+async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null,{timeTrackerView=null}={}){
  const enteringTimeTracker=state.boardId!==boardId||state.tab!=='attendance';
  const nativeModuleId=nativeApplicationModuleForBoardRoute(boardId,tab);
  const materialRoute=boardId===MATERIAL_SOURCING_BOARD_ID&&tab==='sourcing';
@@ -5597,6 +5598,10 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
    state.ttView=pendingTimeTrackerView||readTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{});
    pendingTimeTrackerView=null;
   }
+  // Ordinary signed OT bookmarks can request OT data directly instead of first
+  // loading the remembered Clock or another unrelated section.
+  if(nativeModuleId==='time-tracker'&&timeTrackerView==='ot'&&!isSharedOjtActor())
+   state.ttView='ot';
   await loadTimeTracker(seq,nativeModuleId==='time-tracker'?nativeContext:null);
   if(seq===routeSerial&&state.ttView==='log'&&state.ttAttendance?.status==='VERIFIED_READ')
    await loadTimeTrackerLogGps();
@@ -7084,7 +7089,7 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
  state.ttReadLoading=true;state.ttBusy=true;state.ttError='';render();
  try{
   const snapshot=await timeTracker.snapshot(state.boardId,{
-   clockOnly,nativeContext
+   clockOnly,otOnly:state.ttView==='ot'&&!isSharedOjtActor(),nativeContext
   });
   if(run===state.ttRunId&&seq===routeSerial&&auth.isSignedIn&&
     state.context?.user_id===identity&&state.context?.workspace_id===ws)
@@ -8359,9 +8364,10 @@ async function selectTimeTrackerView(next,{hydrateCurrent=false}={}){
   saveTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{},next);
   // Hydrate secondary views before displaying controls that require full signed data.
   if(next==='leave'){render();return true;}
-  const requiresDetail=next!=='clock'&&state.ttAttendance?.ojtRoster?.mode!=='SHARED_LOGIN'&&state.ttAttendance?.clockOnly===true;
+  const requiresDetail=next!=='clock'&&state.ttAttendance?.ojtRoster?.mode!=='SHARED_LOGIN'&&state.ttAttendance?.clockOnly===true||
+   (next!=='ot'&&state.ttAttendance?.otOnly===true);
   // Show the destination immediately while its first complete signed data is fetched.
-  if(requiresDetail&&['log','employees'].includes(next))render();
+  if(requiresDetail&&(next==='log'||(next==='employees'&&!state.ttAttendance?.otOnly)))render();
   if(requiresDetail)await loadTimeTracker();
   else render();
   if(next==='clock'&&isSharedOjtActor()){
@@ -8805,11 +8811,13 @@ async function onRoute(){
    state.ttError='The canonical TimeTracker Attendance application board is unavailable in this workspace.';
    state.boardId=null;state.board=null;state.view='time-tracker';render();return;
   }
-  await loadBoard(attendanceBoard.id,'attendance',null,null,timeTrackerContext);
   const sidebarView=parseTimeTrackerSectionRoute(hash);
+  await loadBoard(attendanceBoard.id,'attendance',null,null,timeTrackerContext,{timeTrackerView:sidebarView});
   if(location.hash===hash&&timeTrackerSidebarReady()){
    if(sidebarView){
     const accepted=await selectTimeTrackerView(sidebarView,{hydrateCurrent:true});
+    if(accepted&&sidebarView==='ot'&&location.hash===hash)
+     saveTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{},'ot');
     if(!accepted&&location.hash===hash){
      approvedRouteHash=timeTrackerSectionHref(state.ttView);
      if(approvedRouteHash===hash)approvedRouteHash='#/time-tracker';

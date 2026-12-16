@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {TimeTrackerNativeClient,projectOwnAttendance,creditedAttendanceMs,
+import {TimeTrackerNativeClient,canApplyTimeTrackerBackgroundSnapshot,projectOwnAttendance,creditedAttendanceMs,
  attendanceClassification,captureAttendanceGeo,TT_LOCATIONS,TT_DEPARTMENTS,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,projectOwnOvertime,filterMyAttendancePeriod}
  from '../time-tracker-native.js';
 import {renderTimeTrackerNative,ownAttendanceCsv,timeTrackerClockParts,syncTimeTrackerClock} from '../time-tracker-ui.js';
 import {timeTrackerLogRowsForSnapshot} from '../time-tracker-log.js';
+import {TIMETRACKER_SHARED_OJT_USER_ID} from '../apps/TimeTracker/time-tracker-ojt.js';
 
 const user='a1208d7e-8d27-4f77-947a-9c6fcd742ed0';
 const other='ed2ef1bc-50ea-4eea-8b83-2d6ec8434797';
@@ -375,7 +376,7 @@ test('initial and background TimeTracker routes use Clock-only mode unless a rec
  assert.match(app,/pending\?\.applicationId==='timetracker'/);
  assert.match(app,/\['Attendance session','Overtime request'\]\.includes\(pending\.recordType\)/);
  assert.match(app,/const clockOnly=timeTrackerClockOnlyForRoute\(identity,ws,state\.boardId\)/);
- assert.match(app,/timeTracker\.snapshot\(state\.boardId,\{\s*clockOnly,nativeContext\s*\}\)/);
+ assert.match(app,/timeTracker\.snapshot\(state\.boardId,\{\s*clockOnly,otOnly:state\.ttView==='ot'&&!isSharedOjtActor\(\),nativeContext\s*\}\)/);
  assert.match(app,/clockOnly:timeTrackerClockOnlyForRoute\(userId,workspaceId,boardId\)/);
 });
 
@@ -990,7 +991,7 @@ test('Clock-only snapshot opens Log with honest loading feedback instead of part
  assert.match(html,/Loading attendance sessions…/);
  assert.doesNotMatch(html,/No authorized attendance sessions|tt-log-table|data-action="tt-log-admin-add"/);
  const app=readFileSync('frontend/app.js','utf8');
- assert.match(app,/if\(requiresDetail&&\['log','employees'\]\.includes\(next\)\)render\(\);\s*if\(requiresDetail\)await loadTimeTracker\(\);/);
+ assert.match(app,/if\(requiresDetail&&\(next==='log'\|\|\(next==='employees'&&!state\.ttAttendance\?\.otOnly\)\)\)render\(\);\s*if\(requiresDetail\)await loadTimeTracker\(\);/);
 });
 test('independent signed history reads are dispatched before awaiting the attendance state',()=>{
  const source=readFileSync('frontend/time-tracker-native.js','utf8');
@@ -1000,4 +1001,73 @@ test('independent signed history reads are dispatched before awaiting the attend
  for(const name of ['const ojtAdminRead','const ojtAttendanceRead','const sharedReadRequest'])
   assert.ok(snapshot.indexOf(name)>snapshot.indexOf('const access=await this.access')&&snapshot.indexOf(name)<readStart);
  assert.match(snapshot,/await checkIdentity\(this.auth,this.api,access,boardId\)/);
+});
+
+test('OT-only read skips unrelated admin data but preserves the signed OT and automatic clock-out models',async()=>{
+ const unrelated=['timetracker_department_catalog_snapshot','timetracker_employee_department_directory_snapshot',
+  'timetracker_ojt_admin_snapshot','timetracker_ojt_admin_attendance'];
+ for(const role of ['System Admin','IT Administrator','HR','Employee','Supervisor']){
+  const fixture=()=> {
+   const s=setup({role,records:[example()],writeReady:true});
+   const rpc=s.api.rpc;
+   s.api.rpc=async(name,args)=>name==='timetracker_ot_snapshot'?
+    {mode:'ACTIVE',actorId:user,workspaceId:workspace,scope:'OWN_OT_ONLY',bootstrapApprover:false,
+     manualOtManager:role==='System Admin',durationOtContract:'tt-duration-ot-1',
+     exactPlacementOtContract:'tt-ot-exact-placement-1',
+     rows:[{id:'ot-owned',ownerId:'cloud:'+user,date:'2026-11-02',start:stamp(17),end:stamp(18),
+      status:'Submitted',durationMinutes:60,task:'Synthetic OT'}]}:rpc(name,args);
+   return s;
+  };
+  const baseline=fixture(),pilot=fixture();
+  const full=await baseline.client.snapshot(board);
+  const ot=await pilot.client.snapshot(board,{otOnly:true});
+  assert.equal(ot.otOnly,true);
+  assert.equal(ot.log,null);
+  assert.equal(ot.overview,null);
+  assert.deepEqual(ot.otRequests,full.otRequests);
+  assert.equal(ot.otRequests.length,1);
+  assert.equal(ot.otRequests[0].id,'ot-owned');
+  for(const key of ['manualOtManager','durationOtContractActive','exactPlacementOtContractActive',
+    'scope','otDirectory','overviewDirectory','attendanceWritesAccepted','employeeDepartment']){
+   assert.deepEqual(ot.access[key],full.access[key],role+': '+key);
+  }
+  for(const key of ['active','records','revision','autoClockout','autoClockoutUnavailable']){
+   assert.deepEqual(ot[key],full[key],role+': '+key);
+  }
+  for(const name of unrelated){
+   assert.equal(pilot.rpcCalls(name),0);
+   assert.equal(baseline.rpcCalls(name),['System Admin','IT Administrator'].includes(role)?1:0);
+  }
+ }
+});
+
+test('a narrowed OT background response cannot replace a different view or scope',async()=>{
+ const {client}=setup();
+ const full=await client.snapshot(board);
+ const fresh=await client.snapshot(board,{otOnly:true});
+ const adopt=(view,result=fresh)=>canApplyTimeTrackerBackgroundSnapshot({
+  snapshotAtRead:full,currentSnapshot:full,viewAtRead:view,currentView:view,
+  runAtRead:4,currentRun:4,fresh:result
+ });
+ assert.equal(adopt('ot'),true);
+ assert.equal(adopt('log'),false);
+ assert.equal(adopt('clock'),false);
+ assert.equal(adopt('ot',{...fresh,access:{...fresh.access,workspaceId:foreign}}),false);
+ const log=renderTimeTrackerNative({result:fresh,view:'log'});
+ assert.match(log,/Loading attendance sessions/);
+});
+
+test('OT bookmark carries the parsed route into the first signed TimeTracker load',()=>{
+ const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ assert.match(source,/const sidebarView=parseTimeTrackerSectionRoute\(hash\);\s*await loadBoard\(attendanceBoard\.id,'attendance',null,null,timeTrackerContext,\{timeTrackerView:sidebarView\}\)/);
+ assert.match(source,/timeTrackerView==='ot'&&!isSharedOjtActor\(\)\)\s*state\.ttView='ot';\s*await loadTimeTracker\(/);
+ assert.match(source,/next!=='ot'&&state\.ttAttendance\?\.otOnly===true/);
+});
+
+test('shared OJT keeps the full signed roster path even if OT mode is requested',async()=>{
+ const {client,rpcCalls}=setup({activeUser:TIMETRACKER_SHARED_OJT_USER_ID,role:'OJT'});
+ const result=await client.snapshot(board,{otOnly:true});
+ assert.equal(result.otOnly,false);
+ assert.equal(rpcCalls('timetracker_ojt_roster'),1);
+ assert.ok(result.log);
 });

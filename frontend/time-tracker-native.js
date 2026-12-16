@@ -93,7 +93,7 @@ export function timeTrackerBackgroundSnapshotSignature(snapshot){
  if(autoClockout)delete autoClockout.lastEvaluatedAt;
  const shared=snapshot.sharedRead;
  const presentation={
-  status:snapshot.status,clockOnly:snapshot.clockOnly,revision:snapshot.revision,
+  status:snapshot.status,clockOnly:snapshot.clockOnly,otOnly:snapshot.otOnly,revision:snapshot.revision,
   active:rows(snapshot.active?[snapshot.active]:[]),
   records:attendanceRows(snapshot.records),
   log:snapshot.log?{scope:snapshot.log.scope,rows:logRows(snapshot.log.rows)}:null,
@@ -146,7 +146,8 @@ export function canApplyTimeTrackerBackgroundSnapshot({
  snapshotAtRead,currentSnapshot,viewAtRead,currentView,runAtRead,currentRun,fresh
 }){
  if(snapshotAtRead!==currentSnapshot||viewAtRead!==currentView||runAtRead!==currentRun||
-    fresh?.status!=='VERIFIED_READ'||(fresh.clockOnly===true&&currentView!=='clock'))return false;
+    fresh?.status!=='VERIFIED_READ'||(fresh.clockOnly===true&&currentView!=='clock')||
+    (fresh.otOnly===true&&currentView!=='ot'))return false;
  const next=fresh.access,previous=currentSnapshot?.access;
  if(!next?.userId||!next?.workspaceId||!next?.boardId)return false;
  if(previous&&(next.userId!==previous.userId||next.workspaceId!==previous.workspaceId||
@@ -408,9 +409,13 @@ export class TimeTrackerNativeClient{
    throw error;
   }
  }
- async snapshot(boardId,{clockOnly=false,nativeContext=null}={}){
+ async snapshot(boardId,{clockOnly=false,otOnly=false,nativeContext=null}={}){
   const access=await this.access(boardId,{nativeContext,includeDirectory:!clockOnly});
+  const designatedSharedOjt=access.userId===TIMETRACKER_SHARED_OJT_USER_ID;
+  // The shared intern view depends on its existing complete signed projection.
+  otOnly=otOnly===true&&!clockOnly&&!designatedSharedOjt;
   const canManageOjt=['System Admin','IT Administrator'].includes(access.moduleRole);
+  const includeAdminDetails=!clockOnly&&!otOnly&&canManageOjt;
   // Late rules label Late / On time / Flexible. A missing or denied read keeps
   // the standard 8:00 AM rule; it never blocks attendance.
   const latePolicyRead=clockOnly?Promise.resolve(null):
@@ -427,10 +432,10 @@ export class TimeTrackerNativeClient{
   const clockRead=this.attendanceCapability(boardId,access);
   // Department is a signed, workspace-scoped employee record, not a browser field.
   // A missing deployment leaves Clock In unavailable rather than guessing.
-  const catalogRead=!clockOnly&&canManageOjt?
+  const catalogRead=includeAdminDetails?
    this.api.rpc('timetracker_department_catalog_snapshot',{p_board_id:boardId})
     .then(response=>({response}),error=>({error})):Promise.resolve(null);
-  const employeeDepartmentsRead=!clockOnly&&canManageOjt?
+  const employeeDepartmentsRead=includeAdminDetails?
    this.api.rpc('timetracker_employee_department_directory_snapshot',{p_board_id:boardId})
     .then(response=>({response}),error=>({error})):Promise.resolve(null);
   const departmentRead=this.api.rpc('timetracker_employee_department_for_clock',{
@@ -438,11 +443,10 @@ export class TimeTrackerNativeClient{
   }).then(response=>({response}),error=>({error}));
   // Start independent signed history reads now instead of serializing them
   // behind Clock capability, department, OT and attendance-state requests.
-  const designatedSharedOjt=access.userId===TIMETRACKER_SHARED_OJT_USER_ID;
-  const ojtAdminRead=!clockOnly&&canManageOjt?
+  const ojtAdminRead=includeAdminDetails?
    this.api.rpc('timetracker_ojt_admin_snapshot',{p_board_id:boardId})
     .then(response=>({response}),error=>({error})):Promise.resolve(null);
-  const ojtAttendanceRead=!clockOnly&&canManageOjt?
+  const ojtAttendanceRead=includeAdminDetails?
    this.api.rpc('timetracker_ojt_admin_attendance',{p_board_id:boardId})
     .then(response=>({response}),error=>({error})):Promise.resolve(null);
   // Every role without full attendance access gets the signed workspace-wide read view.
@@ -480,12 +484,12 @@ export class TimeTrackerNativeClient{
     typeof row.value!=='string'))deny('Invalid authoritative attendance revision');
   const latePolicy=await latePolicyRead;
   const records=projectOwnAttendance(row?row.value:{version:1,records:[]},access.userId);
-  const overview=clockOnly?null:projectTimeTrackerOverview({
+  const overview=clockOnly||otOnly?null:projectTimeTrackerOverview({
    value:row?row.value:{version:1,records:[]},
    directory:access.overviewDirectory,userId:access.userId,
    moduleRole:access.moduleRole
   });
-  const log=clockOnly?null:projectTimeTrackerLog({
+  const log=clockOnly||otOnly?null:projectTimeTrackerLog({
    value:row?row.value:{version:1,records:[]},
    directory:access.overviewDirectory,userId:access.userId,
    moduleRole:access.moduleRole
@@ -640,7 +644,7 @@ export class TimeTrackerNativeClient{
     ojtRoster={mode:'SERVICE_UNAVAILABLE',interns:[]};
    }
   }
-  if(!clockOnly&&canManageOjt){
+  if(includeAdminDetails){
    try{
     const adminReply=await ojtAdminRead;
     if(adminReply.error)throw adminReply.error;
@@ -672,14 +676,14 @@ export class TimeTrackerNativeClient{
    ojtSharedAttendance=reply.error?null:reply.response?.internAttendance||null;
   }
   await checkIdentity(this.auth,this.api,access,boardId);
-  return {status:'VERIFIED_READ',clockOnly:clockOnly===true,sharedRead,ojtSharedAttendance,ojtPeerReadUnavailable,
+  return {status:'VERIFIED_READ',clockOnly:clockOnly===true,otOnly,sharedRead,ojtSharedAttendance,ojtPeerReadUnavailable,
    access:{...access,...otAccess,
     attendanceWritesAccepted:designatedSharedOjt?false:attendanceWritesAccepted,
     employeeDepartment,employees,departmentCatalog,latePolicy},
    ojtRoster,ojtAdmin,ojtAdminAttendance,
    records,otRequests,autoClockout,autoClockoutUnavailable,
    // Public Overview: everyone's attendance today, read-only, for non-admin roles.
-   overview:mergeTimeTrackerOjtOverview(sharedRead?.overview||overview,
+   overview:otOnly?null:mergeTimeTrackerOjtOverview(sharedRead?.overview||overview,
     ojtAdminAttendance?.records||sharedRead?.internAttendance||ojtSharedAttendance||[]),log,
    revision:row?Number(row.revision):0,active:records.find(x=>x.status==='Active')||null};
  }
