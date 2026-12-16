@@ -186,6 +186,8 @@ function layout(content){
    <main id="main-content" class="content" tabindex="-1">${content}<p id="feedback" role="status" aria-live="polite" ${state.notice?'':'hidden'}>${h(state.notice)}</p></main>
   </div>
  </section>`;
+ const layoutScope=[state.user?.id||'',state.active?.workspace_id||'',
+  state.active?.client_code||'',state.active?.role||''].join('|');
  const existing=root.querySelector('.ft-application');
  if(!existing){
   root.innerHTML=markup;
@@ -198,8 +200,6 @@ function layout(content){
   const nextMain=next?.querySelector('#main-content');
   const previousRoute=existing.dataset.ftRoute||'';
   const previousScope=existing.dataset.ftScope||'';
-  const layoutScope=[state.user?.id||'',state.active?.workspace_id||'',
-   state.active?.client_code||'',state.active?.role||''].join('|');
   const routeChanged=previousRoute!==state.route;
   const scopeChanged=previousScope!==layoutScope;
   const presentationChanged=routeChanged||scopeChanged;
