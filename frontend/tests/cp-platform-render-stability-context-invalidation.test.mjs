@@ -171,6 +171,19 @@ test('a genuine workspace transition does not use the unscoped unknown-RPC recov
  assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,1);
 });
 
+test('explicit session and workspace transitions never recover an invalidated expected-scope read',async()=>{
+ for(const reason of ['session-reset','workspace-transition']){
+  const {api,reads}=fixture();
+  const pending=api.context({expectedWorkspaceId:workspace});
+  const outcome=pending.then(value=>({value}),error=>({error}));
+  api.invalidateBoardCache(null,{reason});
+  reads[0].resolve(ctx(workspace,reason));
+  const result=await outcome;
+  assert.equal(result.error?.code,'SIGNED_CONTEXT_INVALIDATED',reason);
+  assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,1,reason);
+ }
+});
+
 test('platform refresh and stale-view teardown are context-neutral; confirmed session and workspace transitions invalidate context',()=>{
  const app=readFileSync('frontend/app.js','utf8');
  const syncStart=app.indexOf('const platformSync=new PlatformSync({');
