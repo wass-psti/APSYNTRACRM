@@ -6,13 +6,13 @@ const userId='33333333-3333-4333-8333-333333333333',id='44444444-4444-4444-8444-
 const nonce='55555555-5555-4555-8555-555555555555',scope={workspaceId,requestId,companyCode:'WASS',role:'GENERAL_MANAGER'};
 const path=workspaceId+'/'+requestId+'/'+nonce+'.txt';
 const bytes=new Uint8Array([65,66,67]);
-function fixture({mismatch=false,registerFails=false,registerStatus=null,registerCommitsThenFails=false,readUnavailable=false}={}){
+function fixture({mismatch=false,storageUploadFailsAfterWrite=false,storageUploadConflict=false,registerFails=false,registerStatus=null,registerCommitsThenFails=false,readUnavailable=false}={}){
  const calls=[],rows=[];let registerCalls=0,readCount=0;
  const api={rpc:async(name,args)=>{
   calls.push([name,args]);
   if(name==='frt_reference_read'){if(readUnavailable)throw Error('RPC unavailable');readCount++;if(registerCommitsThenFails&&readCount===2)return [];return rows;}
   if(name==='frt_register_attachment'){
-   const savedRow={id,workspace_id:workspaceId,fund_request_id:requestId,file_name:args.p_file_name,mime_type:args.p_mime_type,
+   const savedRow={id,workspace_id:workspaceId,fund_request_id:args.p_request_id,file_name:args.p_file_name,mime_type:args.p_mime_type,
     file_size:args.p_file_size,category:args.p_category,created_at:'2026-12-11T00:00:00Z',object_path:args.p_object_path};
    if(registerFails){
     registerCalls++;
@@ -37,7 +37,10 @@ function fixture({mismatch=false,registerFails=false,registerStatus=null,registe
    if(!objectExists){const error=Error('Storage object not found');error.status=404;throw error;}
    return (mismatch?new Uint8Array([65,66,68]):bytes).buffer;
   }
-  objectExists=true;return {};
+  objectExists=true;
+  if(storageUploadFailsAfterWrite)throw Error('Storage response lost after write');
+  if(storageUploadConflict){const error=Error('Storage object already exists');error.status=409;throw error;}
+  return {};
  }};
  const client=new FRTAttachmentTransfer({api,transport,randomId:()=>nonce});
  return {client,api,transport,calls,rows,file:new File([bytes],'receipt.txt',{type:'text/plain'})};
@@ -54,6 +57,41 @@ test('unavailable read contract blocks all writes',async()=>{
  const f=fixture({readUnavailable:true});
  await assert.rejects(f.client.upload(scope,f.file),/RPC unavailable/);
  assert.equal(f.calls.some(c=>c[0]==='POST'||c[0]==='frt_register_attachment'),false);
+});
+test('same-byte Storage conflict recovers the existing object without replacing it',async()=>{
+ const f=fixture({storageUploadConflict:true});
+ const saved=await f.client.upload(scope,f.file);
+ assert.equal(saved.path,path);
+ assert.equal(f.calls.filter(c=>c[0]==='frt_register_attachment').length,1);
+ assert.equal(f.calls.some(c=>c[0]==='DELETE'),false);
+});
+test('upload maps each WAO, WASS and PSTI request to its own registered attachment',async()=>{
+ const requestIds={
+  WAO:'66666666-6666-4666-8666-666666666666',
+  WASS:requestId,
+  PSTI:'77777777-7777-4777-8777-777777777777'
+ };
+ for(const [companyCode,companyRequestId] of Object.entries(requestIds)){
+  const f=fixture(),companyScope={...scope,companyCode,requestId:companyRequestId};
+  const saved=await f.client.upload(companyScope,f.file);
+  const registration=f.calls.find(call=>call[0]==='frt_register_attachment')?.[1];
+  assert.equal(registration?.p_request_id,companyRequestId);
+  assert.ok(saved.path.includes('/'+companyRequestId+'/'));
+ }
+});
+test('lost Storage upload response is recovered by verifying the exact original bytes',async()=>{
+ const f=fixture({storageUploadFailsAfterWrite:true});
+ const saved=await f.client.upload(scope,f.file);
+ assert.equal(saved.path,path);
+ assert.equal(f.calls.filter(c=>c[0]==='frt_register_attachment').length,1);
+ assert.equal(f.calls.some(c=>c[0]==='DELETE'),false);
+});
+test('Storage path conflict with different bytes never deletes an existing object',async()=>{
+ const f=fixture({storageUploadConflict:true,mismatch:true});
+ await assert.rejects(f.client.upload(scope,f.file),error=>
+  error.schemaOutcomeUncertain===true&&error.cleanupCompleted===false);
+ assert.equal(f.calls.filter(c=>c[0]==='frt_register_attachment').length,0);
+ assert.equal(f.calls.some(c=>c[0]==='DELETE'),false);
 });
 test('verified byte mismatch cleans up the unregistered object; ambiguous registration retries once without deleting',async()=>{
  const mismatch=fixture({mismatch:true});

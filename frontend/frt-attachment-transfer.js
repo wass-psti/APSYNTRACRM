@@ -29,12 +29,16 @@ export class FRTAttachmentTransfer{
   }
   throw Error('Attachment list exceeds supported pagination.');
  }
+ async readStorageObject(scope,actor,path,size){
+  await this.scope(scope,actor);
+  const bytes=await this.transport.storageRequest(pathFor(path,true),{method:'GET',contentType:null,responseType:'bytes'});
+  await this.scope(scope,actor);
+  if(!(bytes instanceof ArrayBuffer)||bytes.byteLength!==size)throw Error('Downloaded bytes do not match registered size.');
+  return bytes;
+ }
  async readFile(scope,actor,row){
   if(!row?.path)throw Error('Registered file is unavailable.');
-  await this.scope(scope,actor);
-  const bytes=await this.transport.storageRequest(pathFor(row.path,true),{method:'GET',contentType:null,responseType:'bytes'});
-  await this.scope(scope,actor);
-  if(!(bytes instanceof ArrayBuffer)||bytes.byteLength!==row.size)throw Error('Downloaded bytes do not match registered size.');
+  const bytes=await this.readStorageObject(scope,actor,row.path,row.size);
   return {name:row.name,type:row.type,bytes};
  }
  async removeUploadedObject(scope,actor,path){
@@ -77,7 +81,7 @@ export class FRTAttachmentTransfer{
    typeof file.arrayBuffer!=='function')throw Error('Choose a valid file up to 15 MiB.');
   const actor=await this.scope(scope);
   // A missing production read contract must block before any file is written.
-  await this.list(scope,actor);
+  const existingItems=await this.list(scope,actor);
   if(scope.role==='REQUESTOR'){
    const own=await this.api.rpc('frt_request_assignment',{p_workspace_id:scope.workspaceId,p_request_id:scope.requestId});
    if(own?.requestId!==scope.requestId)throw Error('Request ownership could not be verified.');
@@ -89,13 +93,33 @@ export class FRTAttachmentTransfer{
   const ext=/\.([A-Za-z0-9]{1,12})$/.exec(file.name)?.[1];
   const path=scope.workspaceId+'/'+scope.requestId+'/'+nonce+(ext?'.'+ext:'');
   const type=/^[\w.+-]+\/[\w.+-]+$/.test(file.type||'')?file.type:'application/octet-stream';
+  const existing=existingItems.find(row=>row.path===path);
+  if(existing){
+   if(existing.name===file.name&&existing.type===type&&existing.size===file.size)return existing;
+   throw Error('Attachment identifier already exists. Refresh before retrying.');
+  }
   await this.scope(scope,actor);
-  let storageWriteAttempted=false,registrationAttempted=false,registrationRejected=false,registered=false;
+  let storageWriteConfirmed=false,storageOutcomeUncertain=false;
+  let registrationAttempted=false,registrationRejected=false,registered=false;
   try{
-   storageWriteAttempted=true;
-   await this.transport.storageRequest(pathFor(path),{body:file,contentType:type});
-   const verified=await this.readFile(scope,actor,{name:file.name,type,path,size:file.size});
-   if(!sameBytes(original,verified.bytes))throw Error('Stored file differs from original bytes.');
+   try{
+    await this.transport.storageRequest(pathFor(path),{body:file,contentType:type});
+    storageWriteConfirmed=true;
+   }catch(uploadError){
+    // Recover a lost upload response only when the same object path contains
+    // the exact original bytes. Never delete an object whose ownership is unclear.
+    try{
+     const existingBytes=await this.readStorageObject(scope,actor,path,file.size);
+     if(!sameBytes(original,existingBytes))throw Error('Existing Storage object differs from original bytes.');
+     storageWriteConfirmed=true;
+    }catch(recoveryError){
+     storageOutcomeUncertain=Number(recoveryError?.status)!==404;
+     if(uploadError&&typeof uploadError==='object')uploadError.recoveryError=recoveryError;
+     throw uploadError;
+    }
+   }
+   const verified=await this.readStorageObject(scope,actor,path,file.size);
+   if(!sameBytes(original,verified))throw Error('Stored file differs from original bytes.');
    await this.scope(scope,actor);
    registrationAttempted=true;
    let receipt;
@@ -104,10 +128,21 @@ export class FRTAttachmentTransfer{
      p_object_path:path,p_file_name:file.name,p_mime_type:type,p_file_size:file.size,p_category:'supporting_document'});
    }catch(error){
     const status=Number(error?.status);
-    registrationRejected=status>=400&&status<500;
+    if(status===409){
+     try{
+      const existing=(await this.list(scope,actor)).find(row=>row.path===path);
+      if(existing){
+       if(existing.name===file.name&&existing.type===type&&existing.size===file.size){
+        registered=true;
+        return existing;
+       }
+       registered=true;
+      }else registrationRejected=true;
+     }catch{/* Do not delete while a conflicting registration remains uncertain. */}
+    }else registrationRejected=status>=400&&status<500;
     if(registrationRejected){
      await this.removeUploadedObject(scope,actor,path);
-     storageWriteAttempted=false;
+     storageWriteConfirmed=false;
     }else{
      // Reuse the unique object path for one idempotent retry. The existing
      // database UNIQUE(object_path) index serializes concurrent registration.
@@ -147,18 +182,18 @@ export class FRTAttachmentTransfer{
     throw Error('Attachment registration was not verified.');
    return saved;
   }catch(cause){
-   if(storageWriteAttempted&&(!registrationAttempted||registrationRejected)){
+   if(storageWriteConfirmed&&(!registrationAttempted||registrationRejected)){
     try{
      await this.removeUploadedObject(scope,actor,path);
-     storageWriteAttempted=false;
+     storageWriteConfirmed=false;
     }catch(cleanupError){
      if(cause&&typeof cause==='object')cause.cleanupError=cleanupError;
     }
    }
    const failure=new Error('Attachment upload may be incomplete. Refresh the list and reconcile before retrying.');
    failure.schemaOutcomeUncertain=registered||(registrationAttempted&&!registrationRejected)||
-    (storageWriteAttempted&&!registered);
-   failure.cleanupCompleted=!storageWriteAttempted;
+    (storageWriteConfirmed&&!registered)||storageOutcomeUncertain;
+   failure.cleanupCompleted=!storageWriteConfirmed&&!storageOutcomeUncertain;
    failure.objectPath=path;failure.cause=cause;throw failure;
   }
  }
