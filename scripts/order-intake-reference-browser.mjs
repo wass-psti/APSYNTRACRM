@@ -16,6 +16,7 @@ function hostBlock(start,end){
  return host.slice(from,to);
 }
 const integrationFixture=fixture+
+ "\nimport {FORM_DISMISS_EVENT,isOverlayDismissClick} from '/frontend/form-dismissal.js';"+
  "\nimport {nativeEditable,createOrderEditorSave} from '/frontend/order-intake-editor.js';"+
  "\nimport {historicalEditable} from '/frontend/order-intake-historical-editor.js';"+
  "\nimport {bindVatTreatment} from '/frontend/order-intake-vat-treatment.js';"+
@@ -253,6 +254,11 @@ async function run(){
      })()`);
      assert.deepEqual(hiddenControl,{display:'none',rects:0},'hidden modal submit must remain invisible');
 
+     assert.equal(await page.evaluate(`(()=>{
+      const backdrop=document.querySelector('.modal-backdrop[data-oi-editor]');
+      backdrop.click();
+      return backdrop.isConnected;
+     })()`),true,'clicking the shared editor backdrop must not dismiss it');
      await clickVisible(page,'.modal-actions [data-dismiss]');
      assert.equal(await page.evaluate('location.hash'),origin);
      assert.equal(await page.evaluate("document.activeElement.matches('.oi-row-menu summary,[data-oi-action=row-confirmation]')"),true);

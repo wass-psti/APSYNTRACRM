@@ -115,7 +115,10 @@ try {
  assert.equal(await pick('[data-create-stage="0"]:visible').count(),1,'keyboard step navigation');
  await page.screenshot({path:join(artifacts,'step-1-desktop.png'),fullPage:true});
  await pick('[data-client-choice="UNIOIL"]').click();
- await pick('[name=stationId]').fill('UNI-001');
+ const manualStation=pick('input[name=stationId]');
+ assert.equal(await manualStation.isVisible(),true,'manual station entry is visible');
+ assert.equal(await pick('select[name=stationId]').isVisible(),false,'the unavailable registry picker stays hidden');
+ await manualStation.fill('UNI-001');
  await pick('[name=stationName]').fill('Airport Road');
  await step(1);
  await choose('category','Station Assistance');await choose('systemType','POS');await choose('priority','Medium');
