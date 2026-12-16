@@ -133,7 +133,7 @@ export function frtActorLabel(userId,{currentUserId='',currentUserName=''}={}){
 export function frtEventLabel(action){return actionLabels[action]||String(action||'FRT activity').replaceAll('_',' ').toLowerCase().replace(/^./,c=>c.toUpperCase());}
 const detailLabels=Object.freeze({voucher:'Voucher',company:'Company',total:'Total',reason:'Reason',reference:'Reference',stage:'Approval stage',decision:'Decision',remarks:'Approval remarks',
  gmVerificationCleared:'GM verification cleared',executedAt:'Executed at',bankName:'Bank',
- transactionReference:'Bank reference',bankSource:'Bank evidence',expectedStatus:'Previous status',
+ transactionReference:'Bank reference',confirmationDetails:'Transfer Confirmation Details',recordedBy:'Recorded by',recordedAt:'Recorded at',gmApprovalRequired:'GM approval required',approvedAmount:'Approved amount',bankSource:'Bank evidence',expectedStatus:'Previous status',
  nextStatus:'New status',filingStatus:'Filing status',from:'Previous value',to:'New value'});
 export function frtAuditDetailEntries(details){
  if(!validObject(details))return [];
