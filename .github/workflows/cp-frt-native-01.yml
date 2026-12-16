@@ -6,6 +6,11 @@ on:
       - "frontend/app.js"
       - "frontend/fund-tracker-*.js"
       - "frontend/frt-finance-ui.js"
+      - "frontend/frt-finance-workflow.js"
+      - "frontend/frt-workflow-progress.js"
+      - "frontend/frt-bank-execution.js"
+      - "frontend/frt-board-domain-actions.js"
+      - "frontend/frt-reference-dashboard.css"
       - "frontend/frt-attachment-metadata.js"
       - "frontend/tests/frt-attachment-metadata.test.mjs"
       - "frontend/tests/frt-navigation.test.mjs"
@@ -14,10 +19,15 @@ on:
       - "supabase/migration-candidates/cp-frt-liquidation-01a2.sql"
       - "supabase/migrations/20261215073808_cp_frt_liquidation_01a2_persistent_expense_details.sql"
       - "supabase/migrations/20261216020000_cp_frt_company_management_short_name.sql"
+      - "supabase/migrations/20261216103324_cp_frt_liquidation_01c_cumulative_partial_submissions.sql"
       - "sql/tests/cp-frt-company-management-01a-*.sql"
       - "supabase/migration-source-manifest.json"
       - "scripts/verify-migration-source-manifest.mjs"
       - "sql/tests/cp-frt-liquidation-01a2-*.sql"
+      - "sql/tests/cp-frt-liquidation-01c-*.sql"
+      - "frontend/tests/frt-finance-workflow.test.mjs"
+      - "frontend/tests/frt-bank-execution.test.mjs"
+      - "frontend/tests/frt-monday-workflow.test.mjs"
       - "scripts/cp-frt-flow03g-disposable-lifecycle-acceptance.sh"
       - "frontend/apps/FundTracker/**"
       - "frontend/tests/fund-tracker-*.test.mjs"
@@ -65,8 +75,19 @@ jobs:
         run: node scripts/build-priority5-styles.mjs --check
       - name: Verify registered Supabase migration source hashes and ledger mapping
         run: node scripts/verify-migration-source-manifest.mjs
-      - name: Run complete frontend unit and contract regression suite
-        run: npm test
+      - name: Run focused cumulative liquidation regressions
+        run: |
+          node --experimental-strip-types --test --test-reporter=spec \
+            frontend/tests/frt-liquidation.test.mjs \
+            frontend/tests/frt-liquidation-01a2.test.mjs \
+            frontend/tests/frt-liquidation-batch.test.mjs \
+            frontend/tests/frt-finance-workflow.test.mjs \
+            frontend/tests/frt-bank-execution.test.mjs \
+            frontend/tests/frt-monday-workflow.test.mjs
+      - name: Build shared test hosts
+        run: npm run pretest
+      - name: Run complete frontend regression suite
+        run: node --experimental-strip-types --test --test-reporter=dot frontend/tests/*.test.mjs
       - name: Qualify Fund Tracker lifecycle and extended liquidation in disposable PostgreSQL
         run: bash scripts/cp-frt-flow03g-disposable-lifecycle-acceptance.sh
       - name: Install Chromium for native renderer browser acceptance

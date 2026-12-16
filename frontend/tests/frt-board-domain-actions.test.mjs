@@ -8,7 +8,9 @@ const id='33333333-3333-4333-8333-333333333333';
 const codes=['approve','approve/revoke','reject','transfer','transfer/revoke','close','archive','liquidation/approve'];
 const raw={id,workspace_id:ws,company_code:'PSTI',voucher_no:'FRT-1',title:'Test FRT',
  date_needed:'2026-11-12',status:'PENDING_APPROVAL',liquidation_status:'NOT_SUBMITTED',
- finance_approved_at:null,transfer_confirmed_at:null,closed_at:null,archived_at:null,
+ finance_approved_at:null,transfer_confirmed_at:null,closed_at:null, archived_at:null,liquidation_settled:false,
+ liquidation_balance:{requested_amount:'100.00',cumulative_spent_amount:'0.00',
+  remaining_amount:'100.00',submission_count:0,settled:false},
  workflow:codes.map(code=>({code,eligible:['approve','reject'].includes(code),
  authority:'SERVER_ROLE_AND_LIFECYCLE_PREVIEW_ONLY'}))};
 const existingDetail=projectFRTRequestDetail(raw,{requestId:id,companyCode:'PSTI',workspaceId:ws,role:'FINANCE_APPROVER'});
