@@ -82,6 +82,100 @@ export function mergeTradeLinkCreatedAndAssignedRows(createdRows,assignedRows){
   b.documentId.localeCompare(a.documentId));
 }
 
+
+const TRADELINK_REPEATABLE_STATES=new Set([
+ 'for-approval','revision-required','submitted','under-review','approved','rejected','completed','cancelled',
+ 'under-negotiation','expired','on-hold','won','lost','delivered','closed'
+]);
+export function tradeLinkCanRepeatDocument(row){
+ return !!row&&validUuid(row.documentId)&&validUuid(row.boardItemId)&&
+  typeLabels.some(([id])=>id===row.documentType)&&
+  typeof row.documentNumber==='string'&&row.documentNumber.trim().length>0&&
+  TRADELINK_REPEATABLE_STATES.has(row.workflowState);
+}
+function tradeLinkLocalDateInput(){
+ const now=new Date();
+ return [now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),
+  String(now.getDate()).padStart(2,'0')].join('-');
+}
+/** Prepare an editable new-document copy from a verified submitted record.
+ * Document identity, workflow evidence, operational sign-offs and file links
+ * belong to the source record and are deliberately never carried forward.
+ */
+export function prepareTradeLinkRepeatDraft(record,{
+ today=tradeLinkLocalDateInput(),lineId=()=>globalThis.crypto?.randomUUID?.()
+}={}){
+ const row={
+  documentId:record?.id,boardItemId:record?.board_item_id,
+  documentNumber:record?.document_number,documentType:record?.document_type,
+  workflowState:record?.workflow_state
+ };
+ if(!tradeLinkCanRepeatDocument(row)||!Number.isSafeInteger(record?.revision)||
+  record.revision<1||!record.content||typeof record.content!=='object'||
+  Array.isArray(record.content)||record.content.documentType!==record.document_type||
+  record.content.documentNumber!==record.document_number)
+  throw new ApiError('Only a verified submitted TradeLink document can be repeated.',409);
+ if(typeof today!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(today)||
+  !Number.isFinite(Date.parse(today+'T00:00:00.000Z'))||
+  new Date(today+'T00:00:00.000Z').toISOString().slice(0,10)!==today)
+  throw new ApiError('A valid new document date is required.',400);
+ const source=JSON.parse(JSON.stringify(record.content));
+ const formValues={...source};
+ for(const key of [
+  'id','workflow','status','revision','revisionNo','history','createdBy',
+  'updatedBy','approvedAt','verifiedAt','attachments','createdById',
+  'updatedById','board_id','workspace_id','role','accessControl',
+  'documentId','boardItemId','board_item_id','workflowState','workflow_state',
+  'approvalPolicy','approval_policy','quotationApproval','primary_reviewed_at',
+  'secondary_reviewed_at','created_at','updated_at','archived_at','events',
+  'audit','repeatValidation'
+ ])delete formValues[key];
+ delete formValues.items;
+ formValues.documentType=record.document_type;
+ formValues.documentNumber='';
+ formValues.date=today;
+ formValues.documentStatus='for-approval';
+ for(const key of [
+  'verifiedBy','verifiedByEmail','approvedBy','approvedByEmail',
+  'checkedBy','deliveredBy','receivedBy','signedBy','signature',
+  'signatureData'
+ ])formValues[key]='';
+ if(record.document_type==='quotation')formValues.quoteStatus='Working on it';
+ if(record.document_type==='payment')formValues.chequeNumber='';
+ if(record.document_type==='po')formValues.poNumber='';
+ const items=source.items??[];
+ if(!Array.isArray(items)||items.length>TRADELINK_MAX_ITEMS)
+  throw new ApiError('The source document has invalid line items and cannot be repeated.',409);
+ const seen=new Set();
+ const lineDrafts=items.map((item,index)=>{
+  if(!item||typeof item!=='object'||Array.isArray(item)||
+   (item.kind!=null&&!['item','note'].includes(item.kind))||
+   typeof item.description!=='string'||!item.description.trim())
+   throw new ApiError('The source document contains an invalid line item.',409);
+  const id=String(lineId(index)??'');
+  if(!id||id.length>120||seen.has(id))
+   throw new ApiError('A new line-item identity could not be generated.',409);
+  seen.add(id);
+  const kind=item.kind==='note'?'note':'item';
+  return {
+   id,kind,description:item.description,
+   quantity:kind==='note'?'':String(item.quantity??''),
+   unitPrice:kind==='note'?'':String(item.unitPrice??''),
+   unit:kind==='note'?'':String(item.unit??''),
+   serialNumber:String(item.serialNumber??'')
+  };
+ });
+ const label=typeLabels.find(([id])=>id===record.document_type)?.[1]||'document';
+ return {
+  documentType:record.document_type,formValues,lineDrafts,
+  message:'Based on document '+record.document_number+
+   '. This is a new unsaved '+label+' with a fresh document number and date. '+
+   'Original approvals, reviewer assignments, sign-offs, attachments and '+
+   (record.document_type==='payment'?'cheque number':record.document_type==='po'?'supplier PO number':'workflow history')+
+   ' are not copied. Review the copied details before saving.'
+ };
+}
+
 export function initialTradeLinkDraftView(documentType=null){
  // The route may request only one of the existing six source document types.
  // This is transient UI state, never browser or server persistence.
@@ -2142,6 +2236,11 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
         actions.push('<button type="button" class="secondary" data-action="tradelink-document-open" '+
          'data-id="'+escape(row.documentId)+'"'+(view.busy?' disabled':'')+
          '>Revision history &amp; details</button>');
+        if(canCreate&&TL03_DOMAIN_WRITES_ENABLED&&tradeLinkCanRepeatDocument(row)){
+         actions.push('<button type="button" class="secondary" data-action="tradelink-document-repeat" '+
+          'data-id="'+escape(row.documentId)+'"'+(view.busy?' disabled':'')+
+          '>Repeat This Document</button>');
+        }
         actions.push('<button type="button" class="secondary" data-action="tradelink-document-print" '+
          'data-id="'+escape(row.documentId)+'"'+
          (view.busy||!canPrint?' disabled title="'+
