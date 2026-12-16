@@ -465,7 +465,7 @@ try {
   process.stdout.write(
     "::error title=TradeLink responsive acceptance failure::" +
       diagnostic +
-      "\\n",
+      "\n",
   );
   throw error;
 } finally {
