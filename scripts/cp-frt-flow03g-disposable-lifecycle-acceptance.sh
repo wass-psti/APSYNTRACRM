@@ -106,3 +106,11 @@ echo "CP-FRT-APPROVAL-WORKFLOW-01A disposable acceptance passed."
 
 # Run the two-connection race cases before the disposable container is destroyed.
 source scripts/cp-frt-approval-concurrency.sh
+
+# Preserve historical evidence across the forward candidate, then qualify new policy.
+legacy_before="$(scalar "SELECT md5(coalesce(string_agg(to_jsonb(b)::text,',' ORDER BY id),'')) FROM public.frt_bank_executions b")"
+psql_in -q < supabase/migrations/20261216180002_cp_frt_approval_workflow_02a.sql
+legacy_after="$(scalar "SELECT md5(coalesce(string_agg((to_jsonb(b)-'confirmation_details')::text,',' ORDER BY id),'')) FROM public.frt_bank_executions b")"
+[[ "$legacy_before" == "$legacy_after" ]]
+psql_in < sql/tests/cp-frt-approval-workflow-02a-disposable.sql
+echo "CP-FRT-APPROVAL-WORKFLOW-02A eight threshold and persistence cases passed."
