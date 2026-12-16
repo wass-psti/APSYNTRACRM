@@ -10,6 +10,7 @@ import {
   fundTrackerRecordHref,
   FUND_TRACKER_APPLICATION_ROUTE,
   parseFundTrackerRecordRoute,
+  fundTrackerReadCompanyCode,
 } from "../fund-tracker-application.js";
 import { renderFundTrackerNative } from "../fund-tracker-ui.js";
 
@@ -246,4 +247,47 @@ test("Fund Tracker hosted release must match all seven exact public asset finger
     }), /Hosted SHA-256 mismatch/);
   }
   await assert.rejects(verifyFundTrackerHosted(manifest, "https://example.invalid", async () => new Response("", { status: 404 })), /Hosted response/);
+});
+
+test("standalone Fund Tracker routes override stale company snapshots during initial board reads", () => {
+  assert.equal(fundTrackerReadCompanyCode({
+    standalone: true,
+    routeCompanyCode: "PSTI",
+    currentCompanyCode: "WAO",
+  }), "PSTI");
+  assert.equal(fundTrackerReadCompanyCode({
+    standalone: true,
+    routeCompanyCode: "WASS",
+    currentCompanyCode: "WAO",
+  }), "WASS");
+  assert.equal(fundTrackerReadCompanyCode({
+    standalone: true,
+    routeCompanyCode: null,
+    currentCompanyCode: "WAO",
+  }), null);
+});
+
+test("ordinary Fund Tracker board navigation preserves its current signed company", () => {
+  assert.equal(fundTrackerReadCompanyCode({
+    standalone: false,
+    routeCompanyCode: "PSTI",
+    currentCompanyCode: "WASS",
+  }), "WASS");
+  assert.equal(fundTrackerReadCompanyCode({
+    standalone: false,
+    routeCompanyCode: null,
+    currentCompanyCode: "PSTI",
+  }), "PSTI");
+  assert.equal(fundTrackerReadCompanyCode({
+    standalone: false,
+    routeCompanyCode: "PSTI",
+    currentCompanyCode: "../WAO",
+  }), null);
+});
+
+test("the FRT board hydration uses the route-aware company selection helper", () => {
+  assert.match(app, /fundTrackerReadCompanyCode\(\{/);
+  assert.match(app, /standalone:state\.frtStandalone===true/);
+  assert.match(app, /routeCompanyCode:state\.frtRouteCompanyCode/);
+  assert.match(app, /currentCompanyCode:state\.frtFinance\?\.status==='PASS'\?state\.frtFinance\.companyCode:null/);
 });
