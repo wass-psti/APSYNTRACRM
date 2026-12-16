@@ -250,7 +250,8 @@ import {FRTAttachmentTransfer} from './frt-attachment-transfer.js';
 import {validateFRTEditSnapshot,hydrateFRTEditWizard,collectFRTEditPayload} from './frt-request-edit.js';
 import {canEditFRTRequest} from './apps/FundTracker/registry-model.js';
 import {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidationForm} from './frt-liquidation-ui.js';
-import {renderFRTActionReview} from './frt-finance-ui.js?v=cp-frt-company-management-01a-20261216';
+import {renderFRTBatchSelection,renderFRTBatchLiquidationForm,enhanceFRTBatchLiquidationForm,collectFRTBatchLiquidationForm,updateFRTBatchRequestStatus,setFRTBatchLiquidationBusy} from './frt-liquidation-batch-ui.js?v=cp-frt-liquidation-01b-20261216';
+import {renderFRTActionReview} from './frt-finance-ui.js?v=cp-frt-liquidation-01b-20261216';
 import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './frt-archive-ui.js';
 import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
 import {renderFRTCompanyProfileEditor,renderFRTCompanyManagementTabs,hydrateFRTCompanyProfileForm} from './frt-company-profile.js?v=cp-frt-company-management-01a-20261216-cp-signed-context-01a';
@@ -258,11 +259,11 @@ import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATU
 import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a';
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
-import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-company-management-01a-20261216';
+import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-liquidation-01b-20261216';
 import {createFRTNativeContextCache,reuseFRTNativeContext} from './frt-native-context-cache.js?v=cp-frt-ui-03b5-context-20261211';
 import {renderFundTrackerNative} from './fund-tracker-ui.js';
-import {prepareFundTrackerRegistryReact,mountFundTrackerRegistryReact,disposeFundTrackerRegistryReact,createFRTAttachmentZip} from './fund-tracker-react-host.js?v=cp-frt-attachments-01a-20261215';
-import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref} from './fund-tracker-application.js';
+import {prepareFundTrackerRegistryReact,mountFundTrackerRegistryReact,disposeFundTrackerRegistryReact,createFRTAttachmentZip} from './fund-tracker-react-host.js?v=cp-frt-liquidation-01b-20261216';
+import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js';
 import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-ot-performance-01a';
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft} from './time-tracker-offsite-note.js';
@@ -1816,7 +1817,7 @@ function timeTrackerSignedMapConfigs(){
 }
 async function mountSignedTimeTrackerMaps(){
  const configs=timeTrackerSignedMapConfigs();
- if(configs.length)await mountTimeTrackerMaps(root,configs);
+ await mountTimeTrackerMaps(root,configs);
 }
 let boardItemFilterScope='';
 let shellIdentity=null;
@@ -2037,11 +2038,14 @@ function shell(body){
  // Preserve each group's horizontal position only across same-signed-view renders.
  const scrollPositions=state.view==='board'&&shellIdentity===identity&&shellRoute===route?
   captureBoardGroupScroll(root.querySelector(':scope > .shell .main-content')):null;
- disposeTimeTrackerMaps();
- const initialLabel=body===PROJECT_LEADS_HOST_MARKUP?'Project Leads':body===INTRACOM_HOST_MARKUP?'IntraCom':null;
- const shellBody=initialLabel?applicationFirstRenderFrame(body,initialLabel):body;
  const existing=root.querySelector(':scope > .shell');
  const reusable=existing&&shellIdentity===identity;
+ // Retain same-route map instances during background presentation updates.
+ // Reconciliation below disposes only detached hosts or changed signed points.
+ const sameRoutePresentation=Boolean(reusable&&shellRoute===route&&shellLocation===location.hash);
+ if(!sameRoutePresentation)disposeTimeTrackerMaps();
+ const initialLabel=body===PROJECT_LEADS_HOST_MARKUP?'Project Leads':body===INTRACOM_HOST_MARKUP?'IntraCom':null;
+ const shellBody=initialLabel?applicationFirstRenderFrame(body,initialLabel):body;
  const unchangedBackground=backgroundPresentation&&reusable&&shellRoute===route&&shellLocation===location.hash&&shellBodyMarkup===shellBody;
  const sameBackground=backgroundPresentation&&reusable&&shellRoute===route&&shellLocation===location.hash&&auth.isSignedIn&&auth.userId===state.context?.user_id&&!state.workspaceTransitionPending;
  const stableRegistry=sameBackground&&reconcileRegistryPresentation(existing.querySelector('.main-content'),shellBody,shellBodyMarkup);
@@ -4601,7 +4605,11 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
    }
   }
   if(['items','finance'].includes(tab)&&moduleByBoardName(detail.board.name)?.key==='frt'){
-   const selected=state.frtFinance?.status==='PASS'?state.frtFinance.companyCode:null;
+   const selected=fundTrackerReadCompanyCode({
+     standalone:state.frtStandalone===true,
+     routeCompanyCode:state.frtRouteCompanyCode,
+     currentCompanyCode:state.frtFinance?.status==='PASS'?state.frtFinance.companyCode:null
+    });
    const signed=await fundTracker.snapshot({companyCode:selected,
     includeAllCompanies:tab==='finance'&&state.frtFinanceView==='tracker',
     includeIntercompany:tab==='finance'&&state.frtFinanceView==='opex',
@@ -5185,8 +5193,11 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
     (!afterLocalSave&&focusedEditor))return false;
  const nextBody=boardPage();
  const updated=preserveNavigation(root,()=>{
- if(state.tab==='sourcing'&&reconcileRegistryPresentation(root.querySelector('.main-content'),nextBody,shellBodyMarkup)){
-  mountSourcingOperationalReads();shellBodyMarkup=nextBody;return true;
+ const stablePresentation=shellBodyMarkup===nextBody||
+  reconcileRegistryPresentation(root.querySelector('.main-content'),nextBody,shellBodyMarkup);
+ if(stablePresentation){
+  if(state.tab==='sourcing')mountSourcingOperationalReads();
+  shellBodyMarkup=nextBody;return true;
  }
  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
  return replaceVisibleBoardContent(root,nextBody,{
@@ -15914,6 +15925,93 @@ async function action(name,button){
      executedAt:String(form.get('executedAt')||'')});
     await loadFRTFinance(company);
    },{submitLabel:'Record bank execution',successMessage:'Bank evidence saved and verified by signed readback.'});
+   break;
+ }
+ case 'frt-batch-liquidate':{
+   if(state.tab!=='finance'||state.frtFinanceBusy||
+      state.frtFinance?.status!=='PASS'||!auth.isSignedIn)return;
+   const requests=Array.isArray(state.frtFinance.requests)?state.frtFinance.requests:[];
+   const allowedRequestIds=[...new Set(requests.map(row=>row?.requestId).filter(Boolean))];
+   if(!requests.length||!allowedRequestIds.length){toast('There are no requests in the current company register.');break;}
+   const workspaceId=state.context?.workspace_id,companyCode=state.frtFinance.companyCode;
+   const boardId=state.boardId,actor=auth.userId,seq=routeSerial;
+   const selectionCurrent=()=>modal===selectionModal&&seq===routeSerial&&
+    state.boardId===boardId&&state.tab==='finance'&&auth.userId===actor&&
+    state.context?.workspace_id===workspaceId&&state.frtFinance?.companyCode===companyCode;
+   openModal('Select requests for batch liquidation',renderFRTBatchSelection(requests,companyCode),async form=>{
+    if(!selectionCurrent())throw new ApiError('FRT session or company changed. Reopen batch liquidation.',409);
+    const selectedIds=[...new Set(form.getAll('requestIds').map(value=>String(value)))];
+    if(!selectedIds.length)throw new ApiError('Select at least one request.',400);
+    const selectedRequests=selectedIds.map(id=>requests.find(row=>row.requestId===id)).filter(Boolean);
+    if(selectedRequests.length!==selectedIds.length)
+     throw new ApiError('One or more selected requests are no longer in the current company register. Refresh and try again.',409);
+
+    const candidates=[],excluded=[];
+    for(const request of selectedRequests){
+     if(!selectionCurrent())throw new ApiError('FRT session or company changed while loading liquidation snapshots.',409);
+     try{
+      const snapshot=await fundTracker.loadLiquidation({workspaceId,requestId:request.requestId,allowedRequestIds});
+      if(snapshot.eligible)candidates.push({request,snapshot});
+      else excluded.push({request,reason:'The existing signed liquidation snapshot reports that this request is not eligible.'});
+     }catch(error){
+      if(error?.status===401||error?.status===403)throw error;
+      excluded.push({request,reason:error?.message||'The signed liquidation snapshot is unavailable.'});
+     }
+    }
+    if(!selectionCurrent())throw new ApiError('FRT session or company changed. Refresh before continuing.',409);
+    if(!candidates.length)
+     throw new ApiError('None of the selected requests is currently eligible. No financial records were changed.',409);
+
+    const candidatesById=new Map(candidates.map(item=>[item.request.requestId,item]));
+    const submissionKeys=new Map(candidates.map(item=>[item.request.requestId,crypto.randomUUID()]));
+    openModal('Batch Liquidate · '+companyCode,renderFRTBatchLiquidationForm(candidates,excluded),async()=>{
+     const batchCurrent=()=>modal===batchModal&&seq===routeSerial&&state.boardId===boardId&&
+      state.tab==='finance'&&auth.userId===actor&&state.context?.workspace_id===workspaceId&&
+      state.frtFinance?.companyCode===companyCode;
+     if(!batchCurrent())throw new ApiError('FRT session or company changed. Reopen batch liquidation.',409);
+     const fields=collectFRTBatchLiquidationForm(batchModal);
+     if(!fields.length)throw new ApiError('Select at least one eligible request to submit.',400);
+     const submissions=fields.map(item=>{
+      const candidate=candidatesById.get(item.requestId);
+      if(!candidate||!submissionKeys.has(item.requestId))
+       throw new ApiError('A selected request is no longer part of this batch. Refresh and reopen.',409);
+      return {...item,snapshot:candidate.snapshot,submissionKey:submissionKeys.get(item.requestId)};
+     });
+     setFRTBatchLiquidationBusy(batchModal,true);
+     try{
+      const outcome=await fundTracker.submitLiquidationBatch({
+       workspaceId,allowedRequestIds,requests:submissions,
+       shouldContinue:batchCurrent,
+       onResult:result=>{
+        updateFRTBatchRequestStatus(batchModal,result);
+       }
+      });
+      if(batchCurrent())await loadFRTFinance(companyCode);
+      if(!outcome.complete){
+       throw new ApiError(
+        'Batch finished with '+outcome.succeeded.length+' saved and verified, '+
+        outcome.failed.length+' not confirmed, and '+outcome.notAttempted.length+
+        ' not attempted. Close this dialog, refresh, and inspect the saved receipts before deciding whether to resubmit.',
+        409
+       );
+      }
+     }finally{
+      if(modal===batchModal)setFRTBatchLiquidationBusy(batchModal,false);
+     }
+    },{submitLabel:'Submit All ('+candidates.length+')',successMessage:'All selected liquidations were saved and verified.'});
+    const batchModal=modal;
+    enhanceFRTBatchLiquidationForm(batchModal,{downloadAttachment:async(requestId,attachmentId)=>{
+     const current=()=>modal===batchModal&&seq===routeSerial&&state.boardId===boardId&&
+      state.tab==='finance'&&auth.userId===actor&&state.context?.workspace_id===workspaceId&&
+      state.frtFinance?.companyCode===companyCode;
+     if(!current())throw new ApiError('FRT session or company changed. Reopen batch liquidation.',409);
+     const file=await fundTracker.downloadLiquidationAttachment({workspaceId,requestId,allowedRequestIds,attachmentId});
+     if(!current())return;
+     const url=URL.createObjectURL(new Blob([file.bytes],{type:file.type})),link=document.createElement('a');
+     link.href=url;link.download=file.name;document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+    }});
+   },{submitLabel:'Continue',successMessage:''});
+   const selectionModal=modal;
    break;
  }
  case 'frt-liquidation-open':{

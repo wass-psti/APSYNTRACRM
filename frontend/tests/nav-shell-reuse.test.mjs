@@ -58,3 +58,15 @@ test('existing session-sensitive route and map cleanup remain intact',()=>{
  assert.match(app,/auth\.onExpired=/);
  assert.match(app,/window\.addEventListener\('hashchange'/);
 });
+
+test('TimeTracker maps survive same-route shell refreshes and reconcile changed or removed hosts',()=>{
+ const start=app.indexOf('function shell(body){');
+ const end=app.indexOf('function animateTabContent(selector){',start);
+ const source=app.slice(start,end);
+ assert.match(source,/const sameRoutePresentation=Boolean\(reusable&&shellRoute===route&&shellLocation===location\.hash\)/);
+ assert.match(source,/if\(!sameRoutePresentation\)disposeTimeTrackerMaps\(\)/);
+ assert.doesNotMatch(source,/^\s*disposeTimeTrackerMaps\(\);\s*$/m);
+ const mountStart=app.indexOf('async function mountSignedTimeTrackerMaps(){');
+ const mountEnd=app.indexOf('let boardItemFilterScope=',mountStart);
+ assert.match(app.slice(mountStart,mountEnd),/await mountTimeTrackerMaps\(root,configs\)/);
+});

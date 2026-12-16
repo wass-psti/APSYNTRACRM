@@ -28,6 +28,8 @@ test('new appearance matrix is mandatory on candidate and deployed Worker, not p
  assert.match(calls[1],/--pre-deployment-baseline$/);
  assert.match(calls[2],/https:\/\/apsyntracrm\.watchdog-521\.workers\.dev"$/);
  const pre=workflow.indexOf('name: Verify FuelTrans two-session');
+ const fuelStepEnd=workflow.indexOf('run: |',pre);
+ assert.match(workflow.slice(pre,fuelStepEnd),/startsWith\(github\.ref, 'refs\/heads\/feat\/cp-frt-route-company-'\)/);
  const deploy=workflow.indexOf('name: Deploy the validated package');
  const hosted=workflow.indexOf('name: Verify shared responsive shell');
  assert.ok(pre<workflow.indexOf('--pre-deployment-baseline')&&workflow.indexOf('--pre-deployment-baseline')<deploy&&deploy<hosted);

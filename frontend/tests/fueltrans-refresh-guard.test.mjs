@@ -46,3 +46,23 @@ test('dirty-control event listeners are removed on module disposal',()=>{
  tracker.dispose();
  assert.equal(root.listeners.size,0);
 });
+
+test('successful form submission clears only that form dirty controls',()=>{
+ const first=control('TEXTAREA'),second=control('INPUT');
+ const firstForm={querySelectorAll:()=>[first]},secondForm={querySelectorAll:()=>[second]};
+ const root=new FakeRoot([first,second]),tracker=createDirtyControlTracker(root);
+ root.dispatch('input',first);root.dispatch('input',second);
+ assert.equal(tracker.hasDirtyControls(),true);
+ tracker.clearWithin(firstForm);
+ assert.equal(tracker.hasDirtyControls(),true,'unrelated form remains protected');
+ tracker.clearWithin(secondForm);
+ assert.equal(tracker.hasDirtyControls(),false,'submitted forms can refresh after successful save');
+ tracker.dispose();
+});
+test('clearWithin also clears a control passed directly',()=>{
+ const field=control('INPUT'),root=new FakeRoot([field]),tracker=createDirtyControlTracker(root);
+ root.dispatch('input',field);
+ tracker.clearWithin(field);
+ assert.equal(tracker.hasDirtyControls(),false);
+ tracker.dispose();
+});

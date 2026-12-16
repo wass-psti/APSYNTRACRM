@@ -21,6 +21,27 @@ const isPoint=p=>p&&['in','out'].includes(p.kind)&&
  Number.isFinite(p.accuracyM)&&p.accuracyM>=0&&p.accuracyM<=100000&&
  typeof p.timestamp==='string'&&Number.isFinite(Date.parse(p.timestamp))&&
  typeof p.userId==='string'&&typeof p.recordId==='string';
+function mapPointsSignature(points){
+ return JSON.stringify((Array.isArray(points)?points:[]).filter(isPoint).slice(0,500).map(point=>[
+  point.userId,point.recordId,point.kind,point.timestamp,
+  point.latitude,point.longitude,point.accuracyM
+ ]));
+}
+export function timeTrackerMapPointsSignature(points){return mapPointsSignature(points);}
+export function shouldReuseTimeTrackerMap({hostConnected,rootContains,config,previousSignature}={}){
+ return hostConnected===true&&rootContains===true&&Array.isArray(config?.points)&&
+  config.points.length>0&&previousSignature===mapPointsSignature(config.points);
+}
+function disposeMapEntry(host,entry){
+ entry.disposed=true;entry.resize?.disconnect();entry.fullscreenCleanup?.();
+ try{entry.map.remove()}catch{}
+ instances.delete(host);
+}
+function mapConfigForHost(host,configs){
+ return configs.find(config=>host.dataset.mapScope==='log'?
+  config.scope==='log'&&config.elementId===host.closest('[data-record-id]')?.dataset.recordId:
+  config.scope==='hub')||null;
+}
 
 /** Retain the authoritative owner/date/record checks from the restricted RPC. */
 export function signedMapPoints(data,{type='hub',record=null,points=[]}={}){
@@ -137,7 +158,7 @@ function initMap(host,config,L){
  const map=L.map(host,{preferCanvas:true,zoomControl:true,attributionControl:true,
   scrollWheelZoom:false,zoomAnimation:false,fadeAnimation:false,
   markerZoomAnimation:false,worldCopyJump:false});
- const entry={map,layer:null,points,theme:config.theme==='dark'?'dark':'map',
+ const entry={map,layer:null,points,pointsSignature:mapPointsSignature(points),theme:config.theme==='dark'?'dark':'map',
   bounds:null,disposed:false,resize:null,errors:0};
  instances.set(host,entry);
  host.classList.toggle('tt-leaflet-dark',entry.theme==='dark');
@@ -213,22 +234,28 @@ function initMap(host,config,L){
  }
 }
 export function disposeTimeTrackerMaps(){
- for(const entry of instances.values()){
-  entry.disposed=true;entry.resize?.disconnect();entry.fullscreenCleanup?.();
-  try{entry.map.remove()}catch{}
- }
- instances.clear();
+ for(const [host,entry] of [...instances])disposeMapEntry(host,entry);
 }
 /** Lazy on expanded audit sections and GPS tab; in-flight asset reads deduped. */
 export async function mountTimeTrackerMaps(root,configs=[]){
  if(typeof document==='undefined'||!root)return;
  const hosts=[...root.querySelectorAll('.tt-map-host')].filter(host=>
   host.isConnected&&(!host.closest('details')||host.closest('details').open));
- const matching=hosts.map(host=>({
-  host,config:configs.find(c=>host.dataset.mapScope==='log'?
-   c.scope==='log'&&c.elementId===host.closest('[data-record-id]')?.dataset.recordId:
-   c.scope==='hub')
- })).filter(x=>x.config?.points?.length&&!instances.has(x.host));
+ // Keep a live map only while its host and signed point set remain identical.
+ // Detached hosts, empty projections and changed evidence are disposed cleanly.
+ for(const [host,entry] of [...instances]){
+  const config=host.isConnected&&root.contains?.(host)===true?mapConfigForHost(host,configs):null;
+  if(!shouldReuseTimeTrackerMap({
+   hostConnected:host.isConnected,rootContains:Boolean(config),config,
+   previousSignature:entry.pointsSignature
+  }))disposeMapEntry(host,entry);
+  else if((config.theme==='dark'?'dark':'map')!==entry.theme){
+   entry.theme=config.theme==='dark'?'dark':'map';
+   host.classList.toggle('tt-leaflet-dark',entry.theme==='dark');
+  }
+ }
+ const matching=hosts.map(host=>({host,config:mapConfigForHost(host,configs)}))
+  .filter(x=>x.config?.points?.length&&!instances.has(x.host));
  if(!matching.length)return;
  let L;
  try{L=await loadLeaflet()}catch{
