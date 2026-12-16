@@ -22,7 +22,7 @@ import {renderTimeTrackerTeam} from './time-tracker-team.js';
 import {renderTimeTrackerEmployees,canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {renderTimeTrackerMonitor} from './time-tracker-monitor.js';
 import {renderTimeTrackerGps} from './time-tracker-gps.js';
-import {renderReferenceOverview,renderReferenceReports,renderReferenceCalendar,renderReferenceHours,renderReferenceMonitor} from './time-tracker-reference-pages.js';
+import {renderReferenceOverview,renderReferenceReports,renderReferenceCalendar,renderReferenceHours,renderReferenceMonitor} from './time-tracker-reference-pages.js?v=cp-tt-reports-regular-ot-40-20261216';
 
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
