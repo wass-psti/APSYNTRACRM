@@ -386,10 +386,11 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
  const balance=d.liquidationBalance;
  const balanceLabel=balance?(balance.remainingAmount.startsWith('-')?'Excess':balance.remainingAmount==='0.00'?'Balanced':'To Return'):'';
  const balanceValue=balance?balance.remainingAmount.replace(/^-/,''):'';
+ const balanceTone=balance?(balance.remainingAmount==='0.00'?'is-green':'is-orange'):'';
  const balanceFields=balance?
   field('Original request','₱'+balance.requestedAmount,'wallet')+
   field('Cumulative submitted','₱'+balance.cumulativeSpentAmount,'receipt')+
-  field(balanceLabel,'₱'+balanceValue,'calculator',balance.settled?'is-green':'is-orange')+
+  field(balanceLabel,'₱'+balanceValue,'calculator',balanceTone)+
   field('Submission history',String(balance.submissionCount),'history'):'';
  const info='<div class="frt-reference-info-grid">'+
   field('Requestor',metadata?.requestor,'user','is-blue')+
