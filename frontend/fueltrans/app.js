@@ -32,6 +32,7 @@ import {stationOptionsFor,findStationOption,stationSelectOptions,registryFallbac
 import {defaultClaimScope,normalizeClaimScope,claimantDirectory,matchClaimants,claimScopeClause,assigneeSearchClause,applyClaimScope,claimScopeLabel} from './queue-claimed28.js';
 import {buildTicketNotifications,unreadCount} from './ticket-notify29.js';
 import {isActivityViewMissing,projectActivity,legacyAuditRow,activityCounts} from './activity-audit30.js';
+import {markViewEnter} from './view-motion32.js';
 import {newSessionId,summarizePresence,sessionState,ONLINE_WINDOW_MS,sinceLabel,HEARTBEAT_MS} from './presence29.js';
 import {STATUS,CLIENTS,PRIORITIES,pageSize,escapeHTML as h,permitted,clientForMembership,canCreate,canChangeStatus,titleOf,statusOf,priorityOf,friendlyTime,validateTicketForm,createTicketRecord,buildTicketQuery,parseTotal,csvQuote} from './ticket-domain.js';
 /** Mounted into the CRM board; all state and timers die with this view. */
@@ -195,6 +196,8 @@ function layout(content){
  const existing=root.querySelector('.ft-application');
  if(!existing){
   root.innerHTML=markup;
+  // CP-FT-MOTION-32: play the first view in, as the original does on open.
+  markViewEnter(root.querySelector('#main-content'),state.route);
  }else{
   const doc=root.ownerDocument||root;
   const template=doc.createElement('template');
@@ -222,6 +225,10 @@ function layout(content){
     href:active.getAttribute?.('href')||'',name:active.getAttribute?.('name')||''
    }:null;
    if(markupChanged)currentMain.innerHTML=nextMain.innerHTML;
+   // CP-FT-MOTION-32: only a navigation plays the entrance. The children are new
+   // nodes, so the class starts the animation exactly once; an ordinary data
+   // refresh rewrites them without it and therefore does not replay it.
+   if(presentationChanged&&markupChanged)markViewEnter(currentMain,state.route);
    if(presentationChanged||markupChanged){
     currentMain.scrollTop=scrollTop;currentMain.scrollLeft=scrollLeft;
     if(Number.isFinite(pageTop)&&doc.defaultView?.scrollY!==pageTop)doc.defaultView?.scrollTo?.(0,pageTop);
