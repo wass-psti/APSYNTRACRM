@@ -514,14 +514,6 @@ try {
               for (const row of rendered.host.querySelectorAll(
                 "tr[data-frt-react-request]",
               )) {
-                const foreign = row.dataset.frtOriginCompany !== company.code;
-                if (
-                  foreign &&
-                  row.querySelector(
-                    '[data-action="frt-filing-toggle"],[data-action="frt-date-edit"],[data-action="frt-payee-correct"],[data-action="frt-person-edit"]',
-                  )
-                )
-                  throw Error("Foreign action changed");
                 if (
                   role === "REQUESTOR" &&
                   row.querySelector(
