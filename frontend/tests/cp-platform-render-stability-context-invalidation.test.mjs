@@ -154,7 +154,12 @@ test('platform board refresh is context-neutral while signed-view teardown and w
  const viewStart=app.indexOf('function invalidateSignedSyncView(');
  const viewEnd=app.indexOf('async function reconcilePlatformSync(',viewStart);
  assert.ok(viewStart>=0&&viewEnd>viewStart);
- assert.ok(app.slice(viewStart,viewEnd).includes('db.invalidateBoardCache();'));
+ const teardown=app.slice(viewStart,viewEnd);
+ assert.match(teardown,/invalidateContext:contextReason!==null/);
+ assert.match(teardown,/contextReason\|\|'stale-view-teardown'/);
+ assert.match(teardown,/contextReason:'session-reset'/);
+ assert.match(teardown,/contextReason:scopeChanged\?'workspace-transition'/);
+ assert.match(teardown,/current\.user_id!==userId\?'session-reset':'workspace-transition'/);
  const refreshStart=app.indexOf('async function refreshVerifiedWorkspace(request){');
  const refreshEnd=app.indexOf('async function loadUserRoleManagement()',refreshStart);
  const refresh=app.slice(refreshStart,refreshEnd);assert.match(refresh,/invalidateContext:incomingScopeChanged/);
