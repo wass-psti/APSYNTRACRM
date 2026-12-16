@@ -109,16 +109,12 @@ test('Finance / Executive roles retain upload actions for WAO and PSTI rows',()=
  }
 });
 
-test('foreign company rows expose only attachment actions for Finance / Executive roles',()=>{
+test('company selection never reduces available request actions',()=>{
  const row={requestId,title:'WAO request',attachmentCount:2};
- for(const role of ['FINANCE_MANAGER','FINANCE_APPROVER']){
-  const actions=frtReferenceAttachmentActions(row,role);
-  assert.deepEqual(actions.quick.map(item=>item.label),['Upload attachments']);
-  assert.deepEqual(actions.menu.map(item=>item.label),['View Attachments','Download All Attachments']);
+ for(const role of ['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER','REQUESTOR']){
+  assert.deepEqual(frtReferenceAttachmentActions(row,role),frtReferenceActions(row,role));
  }
  const unavailable=frtReferenceAttachmentActions({...row,attachmentCount:undefined},'FINANCE_MANAGER');
- assert.equal(unavailable.quick[0].disabled,true);
- assert.equal(unavailable.menu[0].disabled,true);
- assert.deepEqual(frtReferenceAttachmentActions(row,'GENERAL_MANAGER'),{quick:[],menu:[]});
- assert.deepEqual(frtReferenceAttachmentActions(row,'REQUESTOR'),{quick:[],menu:[]});
+ assert.equal(unavailable.quick[1].disabled,true);
+ assert.equal(unavailable.menu[1].disabled,true);
 });

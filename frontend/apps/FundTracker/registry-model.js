@@ -103,13 +103,7 @@ export function frtReferenceActions(row,role,detailBusy=false){
 }
 
 
-/** Keep cross-company row actions limited to signed attachment operations. */
+/** Compatibility alias: company selection never reduces request actions. */
 export function frtReferenceAttachmentActions(row,role,detailBusy=false){
- if(!['FINANCE_MANAGER','FINANCE_APPROVER'].includes(role))
-  return {quick:[],menu:[]};
- const actions=frtReferenceActions(row,role,detailBusy);
- return {
-  quick:actions.quick.filter(item=>item.label==='Upload attachments'),
-  menu:actions.menu.filter(item=>['View Attachments','Download All Attachments'].includes(item.label))
- };
+ return frtReferenceActions(row,role,detailBusy);
 }

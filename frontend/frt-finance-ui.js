@@ -1,5 +1,5 @@
 import {FUND_TRACKER_NAV} from './fund-tracker-application.js';
-import {projectFundTrackerRegistry,statusTone,friendlyStatus,registryStatusLabel,registryStatusTone,frtReferenceActions,frtReferenceAttachmentActions} from './apps/FundTracker/registry-model.js?v=cp-frt-attachments-01a-20261215';
+import {projectFundTrackerRegistry,statusTone,friendlyStatus,registryStatusLabel,registryStatusTone,frtReferenceActions} from './apps/FundTracker/registry-model.js?v=cp-frt-attachments-01a-20261215';
 import {lucideMarkup} from './lucide-icons.js';
 import {frtRoleDisplayLabel} from './frt-role-choices.js';
 import {renderFRTComments,renderFRTActivityEvents} from './frt-collaboration-ui.js';
@@ -323,17 +323,14 @@ function frtReferenceIcon(name,ellipsis=false){
  return '<svg class="aps-action-icon frt-reference-icon'+(ellipsis?' aps-ellipsis-icon':'')+
   '" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+lucideMarkup(name)+'</svg>';
 }
-function renderFRTReferenceActions(row,role,detailBusy,attachmentsOnly=false){
- const actions=attachmentsOnly?frtReferenceAttachmentActions(row,role,detailBusy):
-  frtReferenceActions(row,role,detailBusy);
+function renderFRTReferenceActions(row,role,detailBusy){
+ const actions=frtReferenceActions(row,role,detailBusy);
  const button=(item,quick=false)=>'<button type="button" class="frt-reference-action'+
   (item.tone?' is-'+item.tone:'')+'"'+(item.action?' data-action="'+escape(item.action)+'" data-request-id="'+escape(row.requestId)+'"':'')+
   (item.section?' data-frt-section="'+escape(item.section)+'"':'')+
   ' title="'+escape(item.title||item.label)+'" aria-label="'+escape(item.ariaLabel||item.label)+'"'+(item.disabled?' disabled':'')+'>'+
   (quick?frtReferenceIcon(item.icon):'<span class="frt-reference-menu-label">'+frtReferenceIcon(item.icon)+'<span>'+escape(item.label)+'</span></span>')+'</button>';
- const openCompany=attachmentsOnly?'<button type="button" class="frt-ref-action" data-action="frt-finance-detail" data-request-id="'+
-  escape(row.requestId)+'" '+(detailBusy?'disabled':'')+'>Open in '+escape(row.companyCode)+'</button>':'';
- return '<div class="frt-ref-row-actions">'+openCompany+actions.quick.map(item=>button(item,true)).join('')+
+ return '<div class="frt-ref-row-actions">'+actions.quick.map(item=>button(item,true)).join('')+
   '<details class="frt-ref-more"><summary aria-label="Request actions">'+frtReferenceIcon('ellipsis-vertical',true)+'</summary>'+
   '<div class="frt-ref-more-menu">'+actions.menu.map(item=>button(item)).join('')+'</div></details></div>';
 }
@@ -378,7 +375,7 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
  const tone=approvalStage==='released'?'DONE':approvalStage==='closed'?'CLOSED':approvalStage==='rejected'?'REJECTED':approvalStage==='blocked'?'BLOCKED':approvalStage==='pending_finance_approval'?'PENDING_APPROVAL':'IN_PROGRESS';
  const header='<span class="frt-reference-status is-'+statusTone(tone)+'" data-frt-approval-stage="'+escape(approvalStage||'unknown')+'">'+escape(status)+'</span>'+
   '<p class="frt-reference-detail-subtitle">'+escape(d.title)+'</p>'+
-  '<p class="frt-detail-context">'+escape(result.companyCode)+' · '+escape(d.voucher||'—')+'</p>';
+  '<p class="frt-detail-context">'+escape(detailResult.companyCode||result.companyCode)+' · '+escape(d.voucher||'—')+'</p>';
  const overview='<div class="frt-detail-overview"><h3>Request progress</h3>'+renderFRTWorkflowTimeline(d)+
   (metadata?.categories?.length?'<div class="frt-reference-categories">'+metadata.categories.map(category=>'<span>'+escape(category)+'</span>').join('')+'</div>':'')+'</div>';
  const field=(label,value,icon,tone='')=>'<div class="frt-reference-field '+tone+'"><span>'+escape(label)+'</span><strong>'+
@@ -580,14 +577,6 @@ export function renderFRTFinanceReadOnly({
  html+=shown.map(r=>{
   const requestId=escape(r.requestId||'');
   const companyCell=unified?'<td title="'+escape(r.companyName)+'">'+escape(r.companyCode)+'</td>':'';
-  if(unified&&r.companyCode!==result.companyCode){
-   return '<tr><td class="frt-ref-request-name"><button type="button" class="frt-ref-request-open" data-action="frt-finance-detail" data-request-id="'+
-    requestId+'" '+(detailBusy?'disabled':'')+'>'+escape(r.title)+'</button></td>'+companyCell+
-    '<td class="frt-ref-private">—</td><td class="frt-ref-voucher">'+escape(r.voucher)+
-    '</td><td><span class="frt-ref-status is-'+registryStatusTone(r)+'">'+escape(registryStatusLabel(r))+
-    '</span></td><td>—</td><td>'+(r.filingStatus==='FILED'?'✓ Filed':'Not Filed')+'</td><td>'+escape(r.dateNeeded)+
-    '</td><td class="frt-ref-private">—</td><td>'+renderFRTReferenceActions(r,result.role,detailBusy,true)+'</td></tr>';
-  }
   return '<tr><td class="frt-ref-request-name"><button type="button" class="frt-ref-request-open" data-action="frt-finance-detail" data-request-id="'+
    requestId+'" '+(detailBusy?'disabled':'')+'>'+escape(r.title)+'</button></td>'+companyCell+'<td class="frt-ref-private">—</td>'+
    '<td class="frt-ref-voucher">'+escape(r.voucher)+'</td><td><span class="frt-ref-status is-'+registryStatusTone(r)+'">'+
@@ -597,7 +586,7 @@ export function renderFRTFinanceReadOnly({
    (unified?(registerAvailable?'No requests found across sister companies for the current filters.':'All-company request retrieval is unavailable. Refresh to retry.'):'No requests found for the current company and filters.')+'</td></tr>';
  html+='</tbody></table></div><footer class="frt-ref-table-footer">'+
   '<div>Showing '+(filteredRows.length?currentPage*pageSize+1:0)+'–'+Math.min((currentPage+1)*pageSize,filteredRows.length)+
-  ' of '+filteredRows.length+' matching requests. '+(unified?'Attachment upload and download are available directly on all company rows; other actions open in the originating company. ':'')+
+  ' of '+filteredRows.length+' matching requests. '+(unified?'All request actions remain available on every company row and use the request’s originating company. ':'')+
   'Request actions, comments and audit history use existing signed backend contracts.</div>'+
   '<nav class="frt-ref-pagination" aria-label="Fund request pages">'+
   '<button type="button" class="frt-ref-action" data-action="frt-finance-page" data-page="'+Math.max(0,currentPage-1)+'" '+
