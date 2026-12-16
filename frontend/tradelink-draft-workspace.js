@@ -168,7 +168,7 @@ export function prepareTradeLinkRepeatDraft(record,{
  const label=typeLabels.find(([id])=>id===record.document_type)?.[1]||'document';
  return {
   documentType:record.document_type,formValues,lineDrafts,
-  message:'Repeated from '+record.document_number+
+  message:'Based on document '+record.document_number+
    '. This is a new unsaved '+label+' with a fresh document number and date. '+
    'Original approvals, reviewer assignments, sign-offs, attachments and '+
    (record.document_type==='payment'?'cheque number':record.document_type==='po'?'supplier PO number':'workflow history')+
