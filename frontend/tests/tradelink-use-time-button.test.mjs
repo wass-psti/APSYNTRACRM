@@ -35,6 +35,7 @@ test('new appearance matrix is mandatory on candidate and deployed Worker, not p
  assert.ok(pre<fueltrans&&fueltrans<deploy);
  assert.match(workflow.slice(pre,workflow.indexOf('run: |',pre)),/if: github\.ref == 'refs\/heads\/main'/);
  assert.match(workflow.slice(fueltrans,workflow.indexOf('run: |',fueltrans)),/github\.event_name == 'workflow_dispatch'/);
+ assert.match(workflow.slice(fueltrans,workflow.indexOf('run: |',fueltrans)),/startsWith\(github\.ref, 'refs\/heads\/feat\/cp-frt-route-company-'\)/);
  assert.match(script,/const preDeploymentBaseline = mode === '--pre-deployment-baseline'/);
  assert.match(script,/if \(preDeploymentBaseline\) \{[\s\S]*?\} else \{[\s\S]*?PASS CP-TL-USE-TIME-UI-01/);
  assert.match(script,/assert\.equal\(control\.background, 'rgb\(37, 99, 235\)'\)/);
