@@ -128,7 +128,8 @@ test('definitive registration rejection never deletes an object recovered after 
    error.cleanupSkippedPreservedExistingObject===true);
   assert.equal(f.calls.filter(c=>c[0]==='frt_register_attachment').length,1);
   assert.equal(f.calls.some(c=>c[0]==='DELETE'),false);
-  assert.equal(f.transport.storageRequest?true:false,true);
+  const retained=await f.client.readStorageObject(scope,userId,path,bytes.byteLength);
+  assert.deepEqual(new Uint8Array(retained),bytes);
  }
 });
 test('bulk retrieval refuses unavailable registered binary',async()=>{
