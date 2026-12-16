@@ -213,6 +213,7 @@ test('approval audit retains structured decision fields and notifications distin
 test('approval notifications use current signed stage and existing role without inferring release',()=>{
  const requests=[{requestId:'finance',approvalStage:'pending_finance_approval',voucher:'A',title:'Finance'},{requestId:'gm',approvalStage:'pending_gm_approval',voucher:'B',title:'GM'},{requestId:'legacy',status:'DONE',voucher:'C',title:'Legacy'}];
  assert.deepEqual(projectFRTNotifications({requests,approvalRole:'GENERAL_MANAGER'}).map(n=>n.requestId),['finance','gm']);
+ assert.deepEqual(projectFRTNotifications({requests,approvalRole:'FINANCE_MANAGER'}).map(n=>n.requestId),['finance']);
  assert.deepEqual(projectFRTNotifications({requests,approvalRole:'FINANCE_APPROVER'}).map(n=>n.requestId),['finance']);
  assert.deepEqual(projectFRTNotifications({requests,approvalRole:'REQUESTOR'}),[]);
 });
