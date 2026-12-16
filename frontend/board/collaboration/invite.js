@@ -1,3 +1,4 @@
+import {isOverlayDismissClick} from '../../form-dismissal.js';
 /**
  * Board-level Invite dialog. Uses only authenticated, exact-board snapshots
  * and the existing signed BS09 viewer grant/revoke transport.
@@ -226,7 +227,7 @@ export function openBoardInviteDialog(options={}){
   }
  });
  overlay.addEventListener('click',async event=>{
-  if(event.target===overlay||event.target.closest?.('[data-aps-invite-close]')){
+  if(isOverlayDismissClick(event,overlay,'[data-aps-invite-close]')){
    closeBoardInviteDialog();return;
   }
   if(event.target.closest?.('[data-aps-invite-workspace]')){

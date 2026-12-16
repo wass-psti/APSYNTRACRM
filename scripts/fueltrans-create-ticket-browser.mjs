@@ -115,7 +115,10 @@ try {
  assert.equal(await pick('[data-create-stage="0"]:visible').count(),1,'keyboard step navigation');
  await page.screenshot({path:join(artifacts,'step-1-desktop.png'),fullPage:true});
  await pick('[data-client-choice="UNIOIL"]').click();
- await pick('[name=stationId]').fill('UNI-001');
+ const manualStation=pick('input[name=stationId]');
+ assert.equal(await manualStation.isVisible(),true,'manual station entry is visible');
+ assert.equal(await pick('select[name=stationId]').isVisible(),false,'the unavailable registry picker stays hidden');
+ await manualStation.fill('UNI-001');
  await pick('[name=stationName]').fill('Airport Road');
  await step(1);
  await choose('category','Station Assistance');await choose('systemType','POS');await choose('priority','Medium');
@@ -133,10 +136,11 @@ try {
  // Revisit each earlier required field and prove that editing it invalidates Submit.
  for(const [index,name,value] of [[0,'client','UNIOIL'],[0,'stationId','UNI-001'],[0,'stationName','Airport Road'],[1,'category','Station Assistance'],[1,'systemType','POS'],[1,'priority','Medium'],[1,'impactLevel','Minor Degradation'],[2,'title','Terminal cannot connect'],[2,'reportingChannel','Phone Call']]){
   await step(index);
-  await pick(`[name="${name}"]`).evaluate(el=>{el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));});
+  const field=name==='stationId'?manualStation:pick(`[name="${name}"]`);
+  await field.evaluate(el=>{el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));});
   await step(2);await gate(false);
   await step(index);
-  await pick(`[name="${name}"]`).evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));},value);
+  await field.evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));},value);
   await step(2);await gate(true);
  }
  await step(1);await choose('priority','Critical');
