@@ -146,7 +146,7 @@ BEGIN
  -- Requestors retain the existing restricted detail projection (no individual financial balance).
  UPDATE public.frt_memberships SET role='REQUESTOR' WHERE workspace_id=ws AND user_id=actor;
  detail:=public.frt_restricted_request_detail(ws,req);
- IF detail->'liquidation_balance' IS NOT NULL OR detail->>'liquidation_settled'<>'true'
+ IF COALESCE(detail->'liquidation_balance','null'::jsonb)<>'null'::jsonb OR detail->>'liquidation_settled'<>'true'
  THEN RAISE EXCEPTION 'Request detail balance visibility changed for requestor'; END IF;
 
  RAISE NOTICE 'CP-FRT-LIQUIDATION-01C SQL PASS: cumulative cents, partial after approval, receipt history, attachments, idempotency, stale revision, overage, close guard, legacy compatibility';
