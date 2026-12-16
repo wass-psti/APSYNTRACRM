@@ -627,8 +627,24 @@ try {
   await page.evaluate(props=>window.__approvalMount.update(props),{...approvalProps,financeEligible:false,gmEligible:false,bankInfo:"Recorded evidence"});
   assert.equal(await approval.getByRole("button",{name:"Confirm Fund Transfer"}).count(),0);
   assert.equal(await approval.getByText("Recorded evidence",{exact:true}).count(),1);
+  await page.evaluate(props=>window.__approvalMount.update(props),{...approvalProps,gmApprovalRequired:false,financeEligible:true});
+  assert.equal(await approval.getByLabel("GM Approval Notes").count(),0);
+  assert.equal(await approval.getByRole("button",{name:"Approve for Release",exact:true}).count(),0);
+  assert.equal(await approval.getByRole("button",{name:"Approve Fund Request",exact:true}).isEnabled(),true);
+  assert.equal(await approval.getByText("GM approval is not required for this request.",{exact:true}).count(),1);
+  assert.equal(await approval.getByRole("button",{name:"Confirm Fund Transfer"}).count(),0);
+  await page.evaluate(props=>window.__approvalMount.update(props),{...approvalProps,gmApprovalRequired:false,financeEligible:false,bankEligible:true,financeReleaseNote:"Release authorized by Finance. GM approval is not required."});
+  assert.equal(await approval.getByLabel("GM Approval Notes").count(),0);
+  assert.equal(await approval.getByRole("button",{name:"Approve for Release",exact:true}).count(),0);
+  assert.equal(await approval.getByText("Release authorized by Finance. GM approval is not required.",{exact:true}).count(),1);
+  const lowTransfer=approval.getByRole("button",{name:"Confirm Fund Transfer"});
+  assert.equal(await lowTransfer.isEnabled(),true);
+  assert.match(await lowTransfer.getAttribute("class"),/frt-reference-primary/);
+  await approval.getByLabel("Transfer Confirmation Details").fill(confirmationDetails);
+  await lowTransfer.click();
+  assert.deepEqual((await page.evaluate(()=>window.__approvalActions)).at(-1),{action:"frt-bank-record",code:null,requestId,remarks:"",confirmationDetails});
   await page.evaluate(()=>window.__approvalMount.dispose());
-  console.log("Fund Tracker React approval cards: delegated payloads, limits, stage updates and draft retention verified.");
+  console.log("Fund Tracker React approval cards: delegated payloads, limits, stage updates, Finance-only release and draft retention verified.");
 
   console.log("Fund Tracker native Chromium acceptance: PASS");
 } finally {

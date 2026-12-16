@@ -1,7 +1,7 @@
 import {Button} from '../../../../react/ui/Button.tsx';
 import {AppIcon} from '../../../../react/ui/AppIcon.tsx';
-type Props={requestId:string;financeEligible:boolean;gmEligible:boolean;bankEligible:boolean;bankInfo:string;gmApprovalRequired?:boolean};
-export function FundTrackerApprovalCards({requestId,financeEligible,gmEligible,bankEligible,bankInfo,gmApprovalRequired=true}:Props){
+type Props={requestId:string;financeEligible:boolean;gmEligible:boolean;bankEligible:boolean;bankInfo:string;gmApprovalRequired?:boolean;financeReleaseNote?:string};
+export function FundTrackerApprovalCards({requestId,financeEligible,gmEligible,bankEligible,bankInfo,gmApprovalRequired=true,financeReleaseNote='GM approval is not required for this request.'}:Props){
  return <div data-frt-react-approval className="tw:flex tw:flex-col tw:gap-3">
  {financeEligible&&<section className="frt-reference-card tw:rounded-lg tw:border tw:p-4" data-frt-approval-card>
  <h3 className="tw:flex tw:items-center tw:gap-2"><AppIcon name="circle-check" size={18}/>Finance Approval Required</h3>
@@ -12,10 +12,10 @@ export function FundTrackerApprovalCards({requestId,financeEligible,gmEligible,b
  </section>}
  <section className="frt-reference-card frt-reference-transfer tw:rounded-lg tw:border tw:p-4" data-frt-gm-card>
  <h3 className="tw:flex tw:items-center tw:gap-2"><AppIcon name="send" size={18}/>Fund Release & Transfer</h3>
- <label htmlFor="frt-gm-remarks">GM Approval Notes</label>
+ {gmApprovalRequired?<><label htmlFor="frt-gm-remarks">GM Approval Notes</label>
  <textarea id="frt-gm-remarks" data-frt-approval-remarks="" maxLength={500} disabled={!gmEligible} className="tw:w-full tw:rounded-md tw:border tw:p-2"/>
- <Button type="button" className="primary frt-reference-primary tw:w-full" disabled={!gmEligible} data-action="frt-finance-action" data-request-id={requestId} data-frt-action="transfer"><AppIcon name="send" size={16}/>Approve for Release</Button>
- <p className="frt-lifecycle-note">GM verification is not proof of bank transfer. The liquidation deadline is calculated only from separately recorded bank-execution evidence.</p>
+ <Button type="button" className="primary frt-reference-primary tw:w-full" disabled={!gmEligible} data-action="frt-finance-action" data-request-id={requestId} data-frt-action="transfer"><AppIcon name="send" size={16}/>Approve for Release</Button></>:<p className="frt-lifecycle-note" data-frt-finance-release-note>{financeReleaseNote}</p>}
+ <p className="frt-lifecycle-note">{gmApprovalRequired?"GM verification is not proof of bank transfer.":"Finance authorization is not proof of bank transfer."} The liquidation deadline is calculated only from separately recorded bank-execution evidence.</p>
  </section>
  <section className="frt-reference-card tw:rounded-lg tw:border tw:p-4">
  <h3 className="tw:flex tw:items-center tw:gap-2"><AppIcon name="receipt" size={18}/>Bank execution information</h3>

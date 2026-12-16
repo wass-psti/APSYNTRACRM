@@ -57,8 +57,30 @@ test('repeat draft copies supported new-request fields, not payment identifiers 
 
 test('transfer confirmation uses the same primary style as release approval without changing its action',()=>{
  const result={status:'PASS',role:'FINANCE_APPROVER',companyCode:'WASS',companies:[{code:'WASS',name:'WASS'}],requests:[row],summary:{total_requests:1,pending:0,in_progress:1,completed:0,pending_liquidation_count:0}};
- const html=renderFRTFinanceReadOnly({result,selectedRequestId:id,detailResult:{status:'PASS',detail:{...row,workflow:[],gmApprovalRequired:false},bankRelease:{recorded:false,eligible:true}}});
+ const html=renderFRTFinanceReadOnly({result,selectedRequestId:id,detailResult:{status:'PASS',detail:{...row,workflow:[],gmApprovalRequired:false,financeApproved:true,financeApprovedAt:'2026-12-16T00:00:00Z',transferConfirmed:false,transferConfirmedAt:null},bankRelease:{recorded:false,eligible:true,source:'NO_BANK_EXECUTION',executedAt:null,deadlineAt:null}}});
  assert.match(html,/<button type="button" class="primary frt-reference-primary" data-action="frt-bank-record" data-request-id="33333333-3333-4333-8333-333333333333">/);
- assert.match(html,/<button type="button" class="primary frt-reference-primary" disabled>/);
+ assert.match(html,/data-frt-finance-release-note>Release authorized by Finance\. GM approval is not required\./);
+ assert.doesNotMatch(html,/GM Approval Notes|data-frt-action="transfer"|>Approve for Release<\/button>/);
  assert.doesNotMatch(html,/class="secondary" data-action="frt-bank-record"/);
+});
+
+test('release presentation follows the signed policy, preserving GM and unknown-policy workflows',()=>{
+ const result={status:'PASS',role:'FINANCE_APPROVER',companyCode:'WASS',companies:[{code:'WASS',name:'WASS'}],requests:[row],summary:{total_requests:1,pending:0,in_progress:1,completed:0,pending_liquidation_count:0}};
+ const pending={...row,status:'PENDING_APPROVAL',financeApproved:false,financeApprovedAt:null,transferConfirmed:false,transferConfirmedAt:null};
+ const approved={...pending,status:'DONE',financeApproved:true,financeApprovedAt:'2026-12-16T00:00:00Z'};
+ const bank={recorded:false,eligible:false,source:'NO_BANK_EXECUTION',executedAt:null,deadlineAt:null};
+ const render=(state,policy,evidence=bank,workflow=[])=>renderFRTFinanceReadOnly({result,selectedRequestId:id,detailResult:{status:'PASS',detail:{...state,gmApprovalRequired:policy,workflow},bankRelease:evidence}});
+ const lowPending=render(pending,false,bank,[{code:'approve',candidate:true,label:'Finance approval'}]);
+ assert.match(lowPending,/Approve Fund Request/);
+ assert.match(lowPending,/GM approval is not required for this request/);
+ assert.doesNotMatch(lowPending,/Release authorized by Finance|GM Approval Notes|data-action="frt-bank-record"/);
+ for(const policy of [true,undefined]){
+  const high=render(approved,policy);
+  assert.match(high,/GM Approval Notes/);
+  assert.match(high,/>Approve for Release<\/button>/);
+  assert.doesNotMatch(high,/Release authorized by Finance|data-action="frt-bank-record"/);
+ }
+ const lowReleased=render(approved,false,{recorded:true,source:'STAFF_RECORDED_BANK_EVIDENCE',executedAt:'2026-12-16T01:00:00Z',deadlineAt:'2026-12-19T01:00:00Z',confirmationDetails:'Recorded test evidence'});
+ assert.match(lowReleased,/Release authorized by Finance/);
+ assert.doesNotMatch(lowReleased,/GM Approval Notes|data-action="frt-bank-record"/);
 });
