@@ -8,9 +8,8 @@
 //
 // Pure projection only. The registry read is authorized server-side by
 // private.fueltrans_station_role(workspace_id,'read'); roles that cannot read it
-// keep the free-text field, and so does a workspace whose registry is empty or
-// whose Station Manager migration has not been applied. The submitted form
-// fields (stationId, stationName) and validateSourceTicketDraft are unchanged.
+// keep free text. Authorized users can explicitly choose manual entry when
+// no station is available. The submitted fields are unchanged.
 import {CLIENTS} from './ticket-domain.js';
 
 /** Registry networks use the same four codes as ticket clients. */
@@ -43,14 +42,6 @@ export function findStationOption(options, siteId) {
  return (Array.isArray(options) ? options : []).find(o => o.siteId.toLowerCase() === key) || null;
 }
 
-/**
- * Whether the picker should offer a dropdown for this client.
- * An empty registry keeps free text rather than showing an empty select.
- */
-export function stationPickerMode(options) {
- return (Array.isArray(options) ? options : []).length ? 'select' : 'manual';
-}
-
 export const STATION_MANUAL_VALUE = '__manual__';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -64,17 +55,14 @@ export function stationSelectOptions(options, selected = '') {
   `<option value="${STATION_MANUAL_VALUE}" ${chosen === STATION_MANUAL_VALUE ? 'selected' : ''}>Station not listed — enter manually</option>`;
 }
 
-/**
- * A registry read failure must never block ticket creation: the form falls back
- * to free text. Distinguishes the cases only to explain the fallback in the UI.
- */
+/** Explain why the user might need to retry or enter a station manually. */
 export function registryFallbackNote(error) {
  const message = String(error?.message || '');
  if (error?.code === 'PGRST202' || /could not find the function|schema cache/i.test(message)) {
-  return 'Station Manager is not installed in this workspace, so Station ID is entered manually.';
+  return 'Station Manager is not installed in this workspace. Choose “Station not listed” to enter one manually.';
  }
  if (error?.code === '42501' || Number(error?.status) === 403 || /not permitted|permission/i.test(message)) {
-  return 'Your role cannot read the station registry, so Station ID is entered manually.';
+  return 'Your role cannot read the station registry. Choose “Station not listed” to enter one manually.';
  }
- return 'The station registry could not be reached, so Station ID is entered manually.';
+ return 'The station registry could not be reached. Choose “Station not listed” to enter one manually.';
 }
