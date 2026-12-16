@@ -135,9 +135,9 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
   assert.equal(await reporter.pick('[data-station-name]').inputValue(),'SYNTHETIC TEST STATION');
   assert.equal(await reporter.pick('[data-station-name]').getAttribute('readonly'),'');
   await reporter.pick('#create-next').click();
-  // The native form renders these fields as visible choice buttons;
-  // their backing <select> elements are intentionally hidden.
-  await reporter.pick('.source-choice[data-choice-field="category"][data-choice-value="POS Software Issue"]').click();
+  // Category is a visible native select; System Type and Priority remain
+  // visible choice buttons with hidden backing selects.
+  await reporter.pick('select[name=category]').selectOption('POS Software Issue');
   await reporter.pick('.source-choice[data-choice-field="systemType"][data-choice-value="POS"]').click();
   await reporter.pick('.source-choice[data-choice-field="priority"][data-choice-value="Medium"]').click();
   await reporter.pick('select[name=impactLevel]').selectOption({index:1});
