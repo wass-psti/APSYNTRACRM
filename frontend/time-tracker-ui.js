@@ -8,7 +8,7 @@ import {formatTimeTrackerDateTime} from './time-tracker-time-format.js';
 import {
  TT_LOCATIONS,creditedAttendanceMs,filterMyAttendancePeriod,
  TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_POLICY,timeTrackerAdminRecordedToday
-} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216';
+} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a';
 import {timeTrackerManilaDay} from './time-tracker-policy.js';
 import {formatTimeTrackerAutoClockoutTime} from './time-tracker-auto-clockout.js';
 import {renderTimeTrackerOverview,projectTimeTrackerOverview,mergeTimeTrackerOjtOverview} from './time-tracker-overview.js';
@@ -902,8 +902,7 @@ export function renderTimeTrackerNative({
    ojtAttendance:result.ojtAdminAttendance,ojtBusy
   });
  }
- // A Clock-only snapshot is not a verified Log history. Never display it as
- // an empty or partial attendance list, or enable record actions against it.
+ // A Clock-only snapshot is not a verified Log history.
  if(selected==='log'&&result.clockOnly===true){
   html+='<section class="tt-log tt-log-command" aria-label="Attendance Log" data-tt-log-reference aria-busy="true">'+
    '<header class="tt-log-reference-header"><h2>Attendance Log</h2></header>'+

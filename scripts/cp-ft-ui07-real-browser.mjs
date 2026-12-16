@@ -74,6 +74,10 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
    await routeObject.fulfill({status:404,body:'Not available'});
   });
   const page=await context.newPage();
+  let stationReads=0;
+  page.on('request',request=>{
+   if(new URL(request.url()).pathname.replace(/^\/rest\/v1(?=\/)/,'')==='/rpc/fueltrans_station_list_v1')stationReads++;
+  });
   if(observe)observe.attach(page);
   page.on('pageerror',error=>errors.push(error.message));
   page.on('console',msg=>{if(msg.type()==='error')errors.push('console '+(msg.location()?.url||'?')+': '+msg.text());});
@@ -96,7 +100,7 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
    }));
    throw error;
   }
-  return {page,pick,actor};
+  return {page,pick,actor,stationReads:()=>stationReads};
  }
  try{
   if(process.env.CP_CRM_PERF_01B_FUELTRANS==='1'){
@@ -106,6 +110,8 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
   }
   const reporter=await openActor(actors.unioil,'create-ticket');
   await reporter.pick('#ticket-form').waitFor();
+  assert.equal(await reporter.pick('[data-station-manual]').isVisible(),true,'Reporter starts with manual Station ID entry');
+  assert.equal(await reporter.pick('[data-station-select]').isVisible(),false,'Reporter does not get the restricted station picker');
   await reporter.pick('input[name=stationId]').fill('TEST07');
   await reporter.pick('input[name=stationName]').fill('SYNTHETIC TEST STATION');
   await reporter.pick('#create-next').click();
@@ -175,6 +181,7 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
    const overflow=await l2.page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
    assert.equal(overflow,false,'FuelTrans browser module overflows at '+width);
   }
+  assert.equal(reporter.stationReads(),0,'Reporter must not call the Station Manager RPC');
   assert.deepEqual(errors,[],'No browser module errors');
   console.log('PASS CP-FT-UI-07 real local GoTrue browser reporter/L1/L2 sessions with live ticket writes and post-resolution readback; CRM host handshake emulated, not certified.');
  }finally{

@@ -932,15 +932,10 @@ function bindStationPicker27(form,member,currentClient){
    useManual();
   }
  };
- // Client roles without registry access retain manual entry without a known-denied request.
- // Server authorization still governs eligible registry reads.
- if(!STATION_ROLES01.includes(member.role)){
-  fallbackNote='Your role cannot read the station registry, so Station ID is entered manually.';
-  useManual();
-  return {refresh(){useManual();}};
- }
- // Free text until the registry answers; the field is usable throughout.
+ // Start with manual entry. Client reporters already use that fallback
+ // because the signed Station Manager RPC does not serve their roles.
  useManual();
+ if(!STATION_ROLES01.includes(member.role))return {refresh(){}};
  void load().then(render);
  return {refresh(){if(registry||fallbackNote)render();else void load().then(render);}};
 }
