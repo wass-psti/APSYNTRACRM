@@ -71,3 +71,23 @@ test('registry stage filters preserve labels, company scope and legacy rows',asy
  const unified=projectFundTrackerRegistry({result:{...result,register:{status:'PASS',requests:[...result.requests,foreign]}},statusFilter:'released'});
  assert.deepEqual(unified.filteredRows,[rows[3],foreign]);
 });
+
+
+test('explicit Finance-only policy authorizes release without fictitious GM evidence',()=>{
+  const low={...finance,gmApprovalRequired:false};
+  assert.equal(projectFRTApprovalStage({...pending,gmApprovalRequired:false},noBank),'pending_finance_approval');
+  assert.equal(projectFRTApprovalStage(low,noBank),'approved_for_release');
+  assert.equal(projectFRTApprovalStage(low,bank),'released');
+  assert.equal(projectFRTApprovalStage({...low,status:'CLOSED'},bank),'closed');
+  assert.equal(projectFRTApprovalStage(low,null),null);
+  assert.equal(projectFRTApprovalStage(low,{...bank,executedAt:'2026-11-29T00:00:00Z',deadlineAt:'2026-12-02T00:00:00Z'}),null);
+  assert.equal(projectFRTApprovalStage(low,{...bank,deadlineAt:'2026-12-03T00:00:00Z'}),null);
+});
+test('GM-required and unknown policy retain existing approval evidence requirements',()=>{
+  assert.equal(projectFRTApprovalStage({...finance,gmApprovalRequired:true},noBank),'pending_gm_approval');
+  assert.equal(projectFRTApprovalStage({...finance,gmApprovalRequired:true},bank),null);
+  assert.equal(projectFRTApprovalStage(finance,noBank),'pending_gm_approval');
+  assert.equal(projectFRTApprovalStage({...finance,gmApprovalRequired:'false'},noBank),null);
+  assert.equal(projectFRTApprovalStage({...gm,gmApprovalRequired:true},bank),'released');
+  assert.equal(projectFRTApprovalStage({...gm,gmApprovalRequired:false},bank),'released');
+});

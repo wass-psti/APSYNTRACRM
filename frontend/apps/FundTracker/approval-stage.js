@@ -13,7 +13,11 @@ export function projectFRTApprovalStage(detail, bank) {
       detail.transferConfirmed !== Number.isFinite(transferAt) ||
       (detail.transferConfirmed && (!detail.financeApproved || transferAt < financeAt))) return null;
   if (!detail.financeApproved) return detail.transferConfirmed || bank?.recorded === true || detail.status === 'CLOSED' ? null : 'pending_finance_approval';
-  if (!detail.transferConfirmed) return bank?.recorded === true || detail.status === 'CLOSED' ? null : 'pending_gm_approval';
+  // Only an explicit signed policy projection may waive GM verification.
+  // Missing policy data retains the legacy GM-required workflow.
+  if (detail.gmApprovalRequired !== undefined && typeof detail.gmApprovalRequired !== 'boolean') return null;
+  const gmRequired = detail.gmApprovalRequired !== false;
+  if (gmRequired && !detail.transferConfirmed) return bank?.recorded === true || detail.status === 'CLOSED' ? null : 'pending_gm_approval';
   if (!bank || typeof bank.recorded !== 'boolean') return null;
   if (!bank.recorded) return bank.source === 'NO_BANK_EXECUTION' && bank.executedAt === null && bank.deadlineAt === null && detail.status !== 'CLOSED' ? 'approved_for_release' : null;
   if (bank.source !== 'STAFF_RECORDED_BANK_EVIDENCE' ||
@@ -22,6 +26,6 @@ export function projectFRTApprovalStage(detail, bank) {
   const deadline = Date.parse(bank.deadlineAt);
   if (!Number.isFinite(executed) || !Number.isFinite(deadline) ||
       deadline - executed !== 72 * 60 * 60 * 1000 ||
-      executed < financeAt || executed < transferAt) return null;
+      executed < financeAt || (detail.transferConfirmed && executed < transferAt)) return null;
   return detail.status === 'CLOSED' ? 'closed' : 'released';
 }

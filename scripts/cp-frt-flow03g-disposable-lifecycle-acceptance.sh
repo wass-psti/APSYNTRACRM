@@ -106,3 +106,30 @@ echo "CP-FRT-APPROVAL-WORKFLOW-01A disposable acceptance passed."
 
 # Run the two-connection race cases before the disposable container is destroyed.
 source scripts/cp-frt-approval-concurrency.sh
+
+# Preserve historical evidence across the forward candidate, then qualify new policy.
+legacy_before="$(scalar "SELECT md5(coalesce(string_agg(to_jsonb(b)::text,',' ORDER BY id),'')) FROM public.frt_bank_executions b")"
+psql_in -q < supabase/migrations/20261216180002_cp_frt_approval_workflow_02a.sql
+legacy_after="$(scalar "SELECT md5(coalesce(string_agg((to_jsonb(b)-'confirmation_details')::text,',' ORDER BY id),'')) FROM public.frt_bank_executions b")"
+[[ "$legacy_before" == "$legacy_after" ]]
+psql_in < sql/tests/cp-frt-approval-workflow-02a-disposable.sql
+echo "CP-FRT-APPROVAL-WORKFLOW-02A eight threshold and persistence cases passed."
+
+# Reuse the proven two-session contention harness with Finance-only multiline evidence.
+bank02a(){
+ printf "public.frt_record_bank_execution('%s','%s',jsonb_build_object('executedAt','%s','confirmationDetails','%s'||chr(10)||'%s'))" "$ws" "$req" "$stamp" "$stamp" "$1"
+}
+for scenario in identical-bank conflicting-bank release-versus-reversal; do
+ req="$(new_request)"
+ signed "$finance" "$(action approve '{}')"
+ stamp="$(scalar "SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')")"
+ case "$scenario" in
+  identical-bank) race "$finance" "$(bank02a identical)" "$(bank02a identical)" success identical-bank ;;
+  conflicting-bank) race "$finance" "$(bank02a winner)" "$(bank02a conflicting)" 'Bank execution already recorded' conflicting-bank ;;
+  release-versus-reversal) race "$finance" "$(bank02a winner)" "$(action approve/revoke '{"reason":"QA reversal"}')" 'Recorded bank execution requires an audited correction' release-versus-reversal ;;
+ esac
+ count_event BANK_EXECUTION_RECORDED
+ [[ "$(scalar "SELECT count(*) FROM public.frt_bank_executions WHERE workspace_id='$ws' AND fund_request_id='$req' AND confirmation_details IS NOT NULL AND recorded_by='$finance'")" == 1 ]]
+ [[ "$(scalar "SELECT count(*) FROM public.frt_requests WHERE id='$req' AND status='DONE' AND finance_approved_at IS NOT NULL AND transfer_confirmed_at IS NULL")" == 1 ]]
+ echo "02A new-format concurrency PASS: $scenario"
+done
