@@ -537,6 +537,49 @@ try {
   }
   console.log("Fund Tracker native/React approval registry parity: all stages, legacy, unknown and company scope verified.");
 
+
+  // Use the production bundle to exercise the actual React approval controls.
+  await page.setContent('<div id="approval"></div>');
+  await page.evaluate(async source=>{
+    const url=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));
+    try{window.__approvalModule=await import(url);}finally{URL.revokeObjectURL(url);}
+    window.__approvalActions=[];
+    document.querySelector("#approval").addEventListener("click",event=>{
+      const button=event.target.closest("button[data-action]");
+      if(!button||button.disabled)return;
+      const card=button.closest("[data-frt-approval-card], [data-frt-gm-card]");
+      window.__approvalActions.push({action:button.dataset.action,code:button.dataset.frtAction||null,
+        requestId:button.dataset.requestId,remarks:card?.querySelector("[data-frt-approval-remarks]")?.value||"",
+        reference:card?.querySelector("#frt-transfer-reference")?.value||""});
+    });
+  },reactBundle);
+  const approvalProps={requestId,financeEligible:true,gmEligible:false,bankEligible:false,bankInfo:"No recorded bank execution"};
+  await page.evaluate(props=>{window.__approvalMount=window.__approvalModule.mountFundTrackerApprovalCards(document.querySelector("#approval"),props);},approvalProps);
+  const approval=page.locator("#approval");
+  await approval.getByRole("heading",{name:"Finance Approval Required"}).waitFor();
+  await approval.getByLabel("Approval Notes",{exact:true}).fill("Finance reviewed");
+  assert.equal(await approval.getByLabel("Approval Notes",{exact:true}).getAttribute("maxlength"),"500");
+  assert.equal(await approval.getByRole("button",{name:"Approve for Release",exact:true}).isDisabled(),true);
+  await approval.getByRole("button",{name:"Approve & Endorse to GM"}).click();
+  assert.deepEqual(await page.evaluate(()=>window.__approvalActions),[{action:"frt-finance-action",code:"approve",requestId,remarks:"Finance reviewed",reference:""}]);
+  await page.evaluate(props=>window.__approvalMount.update(props),approvalProps);
+  assert.equal(await approval.getByLabel("Approval Notes",{exact:true}).inputValue(),"Finance reviewed");
+  await page.evaluate(props=>window.__approvalMount.update(props),{...approvalProps,financeEligible:false,gmEligible:true});
+  assert.equal(await approval.getByRole("heading",{name:"Finance Approval Required"}).count(),0);
+  await approval.getByLabel("GM Approval Notes").fill("GM reviewed");
+  await approval.getByLabel("Transfer Confirmation Details").fill("GM-reference");
+  assert.equal(await approval.getByLabel("Transfer Confirmation Details").getAttribute("maxlength"),"120");
+  await approval.getByRole("button",{name:"Approve for Release",exact:true}).click();
+  assert.deepEqual((await page.evaluate(()=>window.__approvalActions)).at(-1),{action:"frt-finance-action",code:"transfer",requestId,remarks:"GM reviewed",reference:"GM-reference"});
+  await page.evaluate(props=>window.__approvalMount.update(props),{...approvalProps,financeEligible:false,gmEligible:false,bankEligible:true});
+  await approval.getByRole("button",{name:"Record actual bank execution"}).click();
+  assert.deepEqual((await page.evaluate(()=>window.__approvalActions)).at(-1),{action:"frt-bank-record",code:null,requestId,remarks:"",reference:""});
+  await page.evaluate(props=>window.__approvalMount.update(props),{...approvalProps,financeEligible:false,gmEligible:false,bankInfo:"Recorded evidence"});
+  assert.equal(await approval.getByRole("button",{name:"Record actual bank execution"}).count(),0);
+  assert.equal(await approval.getByText("Recorded evidence",{exact:true}).count(),1);
+  await page.evaluate(()=>window.__approvalMount.dispose());
+  console.log("Fund Tracker React approval cards: delegated payloads, limits, stage updates and draft retention verified.");
+
   console.log("Fund Tracker native Chromium acceptance: PASS");
 } finally {
   await browser.close();
