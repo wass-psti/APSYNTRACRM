@@ -1,7 +1,7 @@
 name: CP-CRM-PERF-01B Signed Application Baseline
 on:
   push:
-    branches: [main]
+    branches: [main, fix/cp-ft-release-31]
     paths:
       - '.github/workflows/cp-crm-perf-01b.yml'
       - 'scripts/cp-crm-perf-01b-fueltrans.mjs'

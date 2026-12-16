@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {join,extname} from 'node:path';
 import {chromium} from 'playwright';
-import {runFuelTransPerformance} from './cp-crm-perf-01b-fueltrans.mjs';
+import {createPresenceWriteGuard,runFuelTransPerformance} from './cp-crm-perf-01b-fueltrans.mjs';
 
 export async function verifyFuelTransTwoSessionBrowser({restPort,workspaceId,actors}){
  if(!/^\d{2,5}$/.test(restPort)||!actors?.unioil?.token||!actors?.global_l1_support?.token||!actors?.local_l2_support?.token)
@@ -18,6 +18,7 @@ export async function verifyFuelTransTwoSessionBrowser({restPort,workspaceId,act
  async function openActor(actor,route,{viewport={width:1200,height:860},observe=null}={}){
   const context=await browser.newContext({viewport,serviceWorkers:'block'});
   contexts.push(context);
+  const allowPresenceWrite=observe?createPresenceWriteGuard({workspaceId,userId:actor.id}):null;
   const user={id:actor.id,email:actor.email};
   const boot=`import {syncFuelTrans} from '/frontend/fueltrans-native.js';
 const u=${JSON.stringify(user)},jwt=${JSON.stringify(actor.token)};
@@ -40,7 +41,13 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
    }
    // CRM normally routes /rest/v1 through Kong; local PostgREST serves tables at /.
    if(url.pathname.startsWith('/rest/v1/')){
-    if(observe&&routeObject.request().method()!=='GET'){observe.blockedWrites++;await routeObject.abort('blockedbyclient');return;}
+    if(observe&&routeObject.request().method()!=='GET'){
+      const request=routeObject.request();
+      let body;try{body=request.postDataJSON();}catch{/* Invalid payload remains denied. */}
+      if(!allowPresenceWrite({url:request.url(),method:request.method(),body})){
+       observe.blockedWrites++;await routeObject.abort('blockedbyclient');return;
+      }
+     }
     await routeObject.continue({url:base+url.pathname.slice('/rest/v1'.length)+url.search});return;
    }
    if(url.pathname==='/fixture'){await routeObject.fulfill({body:html,contentType:'text/html'});return;}
@@ -62,7 +69,9 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
   page.on('pageerror',error=>errors.push(error.message));
   page.on('console',msg=>{if(msg.type()==='error')errors.push('console '+(msg.location()?.url||'?')+': '+msg.text());});
   page.on('requestfailed',request=>errors.push('failed '+new URL(request.url()).pathname+': '+request.failure()?.errorText));
+  const presenceReady=observe?page.waitForResponse(response=>new URL(response.url()).pathname==='/rest/v1/fueltrans_sessions'&&response.request().method()==='POST',{timeout:12000}):null;
   await page.goto(base+'/fixture#/boards/'+boardId+'/fueltrans/'+route);
+  if(presenceReady){const response=await presenceReady;assert.equal(response.status(),201,'Signed tab presence must be created in disposable PostgREST');}
   const pick=selector=>page.locator('#host '+selector);
   try{await pick('.ft-navigation').waitFor({timeout:12000});}
   catch(error){
