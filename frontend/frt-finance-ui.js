@@ -407,9 +407,8 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
   ' · Due (72h): '+escape(bank.deadlineAt)+(bank.confirmationDetails!=null?' · Transfer details: '+escape(bank.confirmationDetails):' · Bank: '+escape(bank.bankName))+' · Recorded evidence, not independently bank-verified.</p>':
   '<p class="frt-lifecycle-note">'+escape(detailResult.bankReleaseError||'No recorded bank execution; liquidation due date unavailable.')+'</p>';
  const bankAction=bank&&!bank.recorded&&bank.eligible&&['FINANCE_MANAGER','FINANCE_APPROVER'].includes(result.role)?
-  frtDetailButton('Confirm Fund Transfer','frt-bank-record',selectedRequestId,'receipt'):'';
- const transfer='<div data-frt-gm-card><label for="frt-transfer-reference">GM Verification Reference (optional)</label>'+
-  '<textarea id="frt-transfer-reference" maxlength="120" placeholder="Verification reference (optional)"'+(gm?'':' disabled')+'></textarea>'+
+  '<label for="frt-transfer-details">Transfer Confirmation Details</label><textarea id="frt-transfer-details" rows="5" placeholder="Actual execution timestamp (ISO 8601 with timezone), then transfer details"></textarea>'+frtDetailButton('Confirm Fund Transfer','frt-bank-record',selectedRequestId,'receipt'):'';
+ const transfer='<div data-frt-gm-card>'+
   '<label for="frt-gm-remarks">GM Approval Notes</label><textarea id="frt-gm-remarks" data-frt-approval-remarks maxlength="500"'+(gm?'':' disabled')+'></textarea>'+
   '<button type="button" class="primary frt-reference-primary"'+
   (gm?' data-action="frt-finance-action" data-request-id="'+id+'" data-frt-action="transfer"':' disabled')+'>'+frtReferenceIcon('send')+'Approve for Release</button></div>'+
