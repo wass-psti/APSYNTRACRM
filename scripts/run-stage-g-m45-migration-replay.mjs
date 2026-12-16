@@ -252,6 +252,7 @@ function validateSource() {
       '20261215160000', // CP-TT-LOG-EDIT-01 correction attribution (PR #1556)
       '20261215170000', // Strict OT authority (PR #1566); not in the frozen production ledger
       '20261216020000', // FRT company short name (PR #1581); not in the frozen production ledger
+      '20261216090000', // FuelTrans unified audit activity view (PR #1597); not in the frozen production ledger
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))
