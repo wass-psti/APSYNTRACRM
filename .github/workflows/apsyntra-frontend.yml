@@ -439,6 +439,14 @@ jobs:
           fi
           tail -n 20 /tmp/apsyntra-frontend-tests.log
 
+      - name: Verify the existing production Worker browser baseline
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev" --pre-deployment-baseline
+
       # CP-CRM-CF-04G: exercise the real FuelTrans module with disposable GoTrue,
       # PostgREST, and PostgreSQL services. No production credentials or data.
       - name: Verify FuelTrans two-session, token-refresh, and browser lifecycle in disposable services
@@ -447,7 +455,6 @@ jobs:
           set -euo pipefail
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
-          CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev" --pre-deployment-baseline
           FT_UI07_BROWSER=1 CHROME_BIN="$BROWSER" bash scripts/cp-ft-ui06-gotrue-postgrest.sh
 
       - name: Verify CP-CRM-LOAD-01D in-place application navigation in Chromium
