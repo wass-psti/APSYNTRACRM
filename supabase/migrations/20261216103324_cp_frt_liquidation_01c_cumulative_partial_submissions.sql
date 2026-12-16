@@ -69,7 +69,7 @@ DECLARE v_role text; r public.frt_requests; l public.frt_liquidations; v_existin
  v_reply jsonb; v_legacy_payload jsonb; v_key uuid; v_hash text; v_partial boolean; v_replace boolean:=false;
  v_submission_count integer; v_previous numeric(14,2):=0; v_submission_total numeric(14,2):=0;
  v_cumulative numeric(14,2):=0; v_remaining numeric(14,2):=0; v_submission_id uuid;
- v_revision timestamptz; v_submission_at timestamptz; v_latest_submitted_at timestamptz;
+ v_revision timestamptz; v_expected_revision timestamptz; v_submission_at timestamptz; v_latest_submitted_at timestamptz;
  v_items jsonb; v_attachments jsonb; v_files jsonb; v_legacy_hash text;
 BEGIN
  v_role:=private.frt_current_role(p_workspace_id);
@@ -102,6 +102,25 @@ BEGIN
  IF r.finance_approved_at IS NULL OR r.status IN ('CLOSED','REJECTED') OR (v_partial AND COALESCE(l.total_spent,0)>=r.total_amount)
   OR (NOT v_partial AND r.liquidation_status='APPROVED') THEN RAISE EXCEPTION 'Request not eligible for liquidation' USING errcode='23514'; END IF;
  SELECT count(*),max(submitted_at) INTO v_submission_count,v_latest_submitted_at FROM public.frt_liquidation_submissions WHERE workspace_id=p_workspace_id AND fund_request_id=p_request_id;
+ -- The request row is already locked. Compare the signed revision against the
+ -- latest parent revision before any partial write so concurrent submissions
+ -- with the same snapshot cannot both append.
+ IF v_partial THEN
+  IF l.id IS NULL THEN
+   IF NULLIF(p_payload->>'expectedRevision','') IS NOT NULL THEN
+    RAISE EXCEPTION 'Liquidation changed; refresh before submitting' USING errcode='40001';
+   END IF;
+  ELSE
+   BEGIN
+    v_expected_revision:=NULLIF(p_payload->>'expectedRevision','')::timestamptz;
+   EXCEPTION WHEN OTHERS THEN
+    RAISE EXCEPTION 'Liquidation changed; refresh before submitting' USING errcode='40001';
+   END;
+   IF v_expected_revision IS NULL OR v_expected_revision IS DISTINCT FROM l.updated_at THEN
+    RAISE EXCEPTION 'Liquidation changed; refresh before submitting' USING errcode='40001';
+   END IF;
+  END IF;
+ END IF;
  IF NOT v_partial THEN
   IF v_submission_count>1 THEN RAISE EXCEPTION 'Refresh Fund Tracker to preserve cumulative liquidation history' USING errcode='40001'; END IF;
   IF v_submission_count=1 THEN
