@@ -21,6 +21,8 @@ import {validateCreateEvidence,uploadCreatedTicketEvidence,creationEvidenceMessa
 import {validateBatchStations,stationTicketTitle,runSequentialTicketBatch,batchOutcomeMessage} from './batch-create19.js';
 import {reconcileUncertainTicket,validateUncertainReceipt} from './ticket-reconcile21.js';
 import {TICKET_DELETION_ROLES,executeSoftDelete,executeRestore} from './ticket-delete23.js';
+import {readNextTicketId} from './ticket-id39.js';
+import {lucideMarkup} from '../lucide-icons.js?v=cp-ft-layout-39-20261216';
 import {callTicketDeletionRpc,callStationRpc,callAnalyticsRpc,readRecentTicketEvents,insertTicketNotifications,startSession29,touchSession29} from './supabase-client.js';
 import {isRegistryMissing,unavailableRegistry,parseStationRegistry,mergeStationIntoRegistry,missingStationFields,renderStationManager,renderStationList,validateStationHeader,validateAnyDesk,validateDocumentLink,validateDocumentFile,readVariablesForm,validateVariables,STATION_DOCUMENT_MAX_BYTES} from './station-manager01.js';
 import {bulkDelete,recoveryPage} from './ticket-bulk24.js';
@@ -162,6 +164,35 @@ function publishSidebarNavigation(){
    .map(([id,label])=>({id,label}))
  });
 }
+// CP-FT-LAYOUT-39: below the drawer breakpoint the sidebar collapses behind a
+// burger button, as in the original. Bound once per shell element.
+function setDrawer39(app,open){
+ if(!app)return;
+ app.toggleAttribute('data-nav-open',open);
+ const toggle=app.querySelector('[data-ft-menu]');
+ toggle?.setAttribute('aria-expanded',String(open));
+ toggle?.setAttribute('aria-label',open?'Close navigation':'Open navigation');
+}
+function bindDrawer39(app){
+ if(!app||app.dataset.drawer39)return;
+ app.dataset.drawer39='1';
+ app.addEventListener('click',event=>{
+  const open=app.hasAttribute('data-nav-open');
+  if(event.target.closest('[data-ft-menu]')){
+   setDrawer39(app,!open);
+   if(!open)app.querySelector('.ft-sidebar a[aria-current="page"],.ft-sidebar a')?.focus({preventScroll:true});
+   return;
+  }
+  if(!open)return;
+  if(event.target.closest('.ft-sidebar a[href]')){setDrawer39(app,false);return;}
+  if(!event.target.closest('.ft-sidebar')){event.preventDefault();event.stopPropagation();setDrawer39(app,false);}
+ },true);
+ app.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&app.hasAttribute('data-nav-open')){
+   setDrawer39(app,false);app.querySelector('[data-ft-menu]')?.focus();
+  }
+ });
+}
 function layout(content){
  if(disposed)return;
  const memberName=state.active?.display_name||state.user?.email||'Support engineer';
@@ -175,14 +206,14 @@ function layout(content){
  if(viewCache01.size>24)viewCache01.delete(viewCache01.keys().next().value);
  const markup=`<section class="ft-application" part="fueltrans-layout">
   <a class="skip-to-content" href="#main-content">Skip to FuelTrans content</a>
-  <aside class="ft-sidebar" part="fueltrans-sidebar" aria-label="FuelTrans application sidebar">
+  <aside class="ft-sidebar" id="ft-sidebar" part="fueltrans-sidebar" aria-label="FuelTrans application sidebar">
    <div class="ft-brand"><img class="ft-brand-logo" src="${FT_LOGO01}" alt="" width="34" height="34" decoding="async"><span><strong>Fueltrans Support</strong><small>OPERATIONS PORTAL</small></span></div>
    <nav class="ft-navigation" aria-label="FuelTrans views">${nav}</nav>
    <div class="ft-sidebar-footer">${ownAvatar01(initials,'ft-avatar')}<span><strong>${h(memberName)}</strong><small>${h(role().replaceAll('_',' '))}</small></span></div>
   </aside>
   <div class="ft-main">
    <header class="ft-toolbar">
-    <div class="ft-toolbar-identity"><img class="ft-toolbar-logo" src="${WASS_LOGO01}" alt="Watchdog Automation" width="30" height="30" decoding="async"><span><small>Watchdog Automation</small><strong class="ft-toolbar-title">${h(pageLabel01(state.route))}</strong></span></div>
+    <div class="ft-toolbar-identity"><button type="button" class="ft-menu-toggle" data-ft-menu aria-label="Open navigation" aria-controls="ft-sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${lucideMarkup('menu')}</svg></button><img class="ft-toolbar-logo" src="${WASS_LOGO01}" alt="Watchdog Automation" width="30" height="30" decoding="async"><span><small>Watchdog Automation</small><strong class="ft-toolbar-title">${h(pageLabel01(state.route))}</strong></span></div>
     <div class="ft-toolbar-actions"><span class="ft-shift-indicator"><span class="ft-live-dot" aria-hidden="true"></span>${h(activeShift())}</span>
      <label class="refresh-setting25">Auto refresh<select id="auto-refresh25" aria-label="Automatic data refresh interval">${REFRESH_OPTIONS25.map(ms=>`<option value="${ms}" ${refreshMs25===ms?'selected':''}>${refreshLabel25(ms)}</option>`).join('')}</select></label>
      <span class="ft-toolbar-avatar" role="img" aria-label="${h(memberName)}">${ownAvatar01(initials,'')}</span>
@@ -289,6 +320,7 @@ function layout(content){
  }
  const renderedApp=root.querySelector('.ft-application');
  if(renderedApp){renderedApp.dataset.ftRoute=state.route;renderedApp.dataset.ftScope=layoutScope;}
+ bindDrawer39(renderedApp);
  const refreshSelect=root.querySelector('#auto-refresh25');
  if(refreshSelect){
   refreshSelect.value=String(refreshMs25);
@@ -1170,6 +1202,23 @@ function createForm(){
  };
  clientSelect.addEventListener('change',syncClientCards);
  syncClientCards();
+ // CP-FT-TICKET-ID-39: preview the next client/year reference. The database
+ // assigns the real one on insert, so a stale preview can never duplicate.
+ const idInput=form.querySelector('[data-ticket-id-preview]'),idHelp=form.querySelector('[data-ticket-id-help]');
+ let idRun=0;
+ const previewTicketId=async()=>{
+  const client=clientSelect.value,run=++idRun;
+  if(!client){idInput.value='Auto-generated';idHelp.textContent='Will auto-generate when client is selected.';return;}
+  idHelp.textContent='Generating…';
+  try{
+   const next=await readNextTicketId(select,client);
+   if(run!==idRun||!form.isConnected)return;
+   idInput.value=next||'Auto-generated';
+   idHelp.textContent=next?'Next ID for '+client+'. Confirmed on submit.':'Assigned automatically when the ticket is submitted.';
+  }catch{if(run===idRun){idInput.value='Auto-generated';idHelp.textContent='Assigned automatically when the ticket is submitted.';}}
+ };
+ clientSelect.addEventListener('change',previewTicketId);
+ previewTicketId();
  const stationPicker=bindStationPicker27(form,m,()=>clientSelect.value);
  clientSelect.addEventListener('change',()=>stationPicker.refresh());
  const critical=form.querySelector('#critical-create-fields');const criticalInputs=[...critical.querySelectorAll('input,textarea')];
