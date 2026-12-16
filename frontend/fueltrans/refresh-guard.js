@@ -14,11 +14,13 @@ export function createDirtyControlTracker(root){
  root.addEventListener('change',markDirty,true);
  return Object.freeze({
   hasDirtyControls(){
-   return [...root.querySelectorAll(EDITABLE_CONTROL_SELECTOR)].some(control=>
-    dirty.has(control)&&!control.closest?.('dialog:not([open])')
-   );
+   return [...root.querySelectorAll(EDITABLE_CONTROL_SELECTOR)].some(control=>dirty.has(control));
   },
-  clear(control){if(control)dirty.delete(control);},
+  clearWithin(container){
+   if(!container)return;
+   if(container.matches?.(EDITABLE_CONTROL_SELECTOR))dirty.delete(container);
+   for(const control of container.querySelectorAll?.(EDITABLE_CONTROL_SELECTOR)||[])dirty.delete(control);
+  },
   dispose(){
    root.removeEventListener('input',markDirty,true);
    root.removeEventListener('change',markDirty,true);
