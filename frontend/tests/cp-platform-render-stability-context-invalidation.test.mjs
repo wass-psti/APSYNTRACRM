@@ -1,0 +1,147 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {DomainApi} from '../data.js';
+
+const user='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const workspace='00000000-0000-4000-8000-000000000001';
+const foreign='00000000-0000-4000-8000-000000000002';
+const ctx=(scope=workspace,marker='fresh')=>({user_id:user,workspace_id:scope,profile:{status:'active'},marker});
+function fixture(){
+ const reads=[];
+ const auth={userId:user,isSignedIn:true,accessToken:'fixture-token',getVerifiedUser:async()=>({id:user}),
+  authorized:(path,options)=>{
+   let resolve,reject;
+   const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});
+   reads.push({name:path.split('/').at(-1),options,resolve,reject});
+   return promise;
+  }};
+ return {auth,api:new DomainApi(auth),reads};
+}
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+
+test('verified Fund Tracker and Material Sourcing STABLE reads do not invalidate an in-flight signed context',async()=>{
+ const {api,reads}=fixture();
+ const pendingContext=api.context({expectedWorkspaceId:workspace});
+ const names=['frt_assignable_people','frt_request_assignment','frt_liquidation_snapshot','frt_list_saved_recipients',
+  'mrh_board_item_tasks_read','mrh_pricing_board_projection','mrh_pricing_context','mrh_procurement_read',
+  'mrh_read_forex_board_rates','mrh_read_quote_pricing_links','mrh_review_selected_quote_pricing'];
+ for(const name of names){
+  const generation=api.contextReadGeneration;
+  const pending=api.rpc(name,{});
+  const call=reads.at(-1);
+  assert.equal(call.name,name);
+  assert.equal(call.options.requestKind,'read',name);
+  assert.equal(call.options.retryableRead,true,name);
+  assert.equal(api.contextReadGeneration,generation,name);
+  call.resolve({});await pending;
+ }
+ reads[0].resolve(ctx());
+ assert.deepEqual(await pendingContext,ctx());
+ assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,1);
+});
+
+test('FRT and Material Sourcing board writes invalidate board snapshots only after success',async()=>{
+ const {api,reads}=fixture();const hints=[];api.onBoardMutation=hint=>hints.push(hint);
+ const operations=[['frt_create_request',{p_workspace_id:workspace,p_payload:{}}],
+  ['mrh_edit_material_atomic',{p_item_id:'44444444-4444-4444-8444-444444444444',p_public_changes:[],p_private_changes:[{}]}],
+  ['mrh_save_pricing_atomic',{p_item:'44444444-4444-4444-8444-444444444444'}],
+  ['mrh_save_selected_quote_pricing',{p_item:'44444444-4444-4444-8444-444444444444'}]];
+ for(const [name,args] of operations){
+  const contextGeneration=api.contextReadGeneration,boardGeneration=api.boardReadGeneration;
+  const pending=api.rpc(name,args),call=reads.at(-1);
+  assert.equal(call.name,name);assert.equal(call.options.requestKind,'mutation',name);
+  assert.equal(call.options.retryableRead,false,name);
+  call.resolve({ok:true});await pending;
+  assert.equal(api.contextReadGeneration,contextGeneration,name);
+  assert.equal(api.boardReadGeneration,boardGeneration+1,name);
+  assert.deepEqual(hints.at(-1),{boardId:null,revision:null},name);
+ }
+});
+
+test('FRT company-profile and Material Sourcing FX/procurement writes are non-board mutations',async()=>{
+ const {api,reads}=fixture();
+ for(const name of ['frt_update_company_profile_v2','mrh_capture_forex_board_fx','mrh_capture_latest_fx','mrh_procurement_apply']){
+  const contextGeneration=api.contextReadGeneration,boardGeneration=api.boardReadGeneration;
+  const pending=api.rpc(name,{}),call=reads.at(-1);
+  assert.equal(call.name,name);assert.equal(call.options.requestKind,'mutation',name);
+  assert.equal(call.options.retryableRead,false,name);
+  call.resolve({ok:true});await pending;
+  assert.equal(api.contextReadGeneration,contextGeneration,name);
+  assert.equal(api.boardReadGeneration,boardGeneration,name);
+ }
+});
+
+test('volatile Material Sourcing receipt lookup is not retried but cannot invalidate signed context',async()=>{
+ const {api,reads}=fixture();const context=api.context({expectedWorkspaceId:workspace});
+ const generation=api.contextReadGeneration;
+ const receipt=api.rpc('mrh_material_create_receipt',{p_request_id:'55555555-5555-4555-8555-555555555555'});
+ const call=reads.at(-1);
+ assert.equal(call.name,'mrh_material_create_receipt');assert.equal(call.options.requestKind,'unknown');
+ assert.equal(call.options.retryableRead,false);assert.equal(api.contextReadGeneration,generation);
+ call.resolve({status:'committed'});await receipt;reads[0].resolve(ctx());
+ assert.deepEqual(await context,ctx());
+});
+
+test('unreviewed RPCs retain conservative invalidation before execution',async()=>{
+ const {api,reads}=fixture();const generation=api.contextReadGeneration;
+ const pending=api.rpc('future_unreviewed_domain_rpc',{});
+ assert.equal(api.contextReadGeneration,generation+1);
+ assert.equal(reads[0].options.requestKind,'unknown');assert.equal(reads[0].options.retryableRead,false);
+ reads[0].resolve({ok:true});await pending;
+});
+
+test('uncategorized invalidation permits one fresh read only when the original signed workspace is confirmed',async()=>{
+ const {api,reads}=fixture();const pending=api.context();
+ const outcome=pending.then(value=>({value}),error=>({error}));
+ const unknown=api.rpc('future_unreviewed_domain_rpc',{});reads[1].resolve({ok:true});await unknown;
+ reads[0].resolve(ctx(workspace,'discarded'));await tick();
+ assert.equal(reads.length,3);assert.equal(reads[2].name,'wm_auth_access_context');
+ reads[2].resolve(ctx(workspace,'fresh'));
+ const result=await outcome;assert.deepEqual(result.value,ctx(workspace,'fresh'));
+ assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,2);
+ const outcomes=api.getWorkspaceContextDiagnostics().map(event=>event.outcome);
+ assert.ok(outcomes.includes('superseded-retrying'));assert.ok(outcomes.includes('recovered'));
+});
+
+test('unscoped recovery rejects a fresh workspace change and does not perform a third read',async()=>{
+ const {api,reads}=fixture();const pending=api.context();
+ const outcome=pending.then(value=>({value}),error=>({error}));
+ const unknown=api.rpc('future_unreviewed_domain_rpc',{});reads[1].resolve({ok:true});await unknown;
+ reads[0].resolve(ctx(workspace,'discarded'));await tick();assert.equal(reads.length,3);
+ reads[2].resolve(ctx(foreign,'changed'));
+ const result=await outcome;assert.equal(result.error?.code,'WORKSPACE_CONTEXT_CHANGED');
+ assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,2);
+});
+
+test('a second invalidation terminates bounded recovery without another signed read',async()=>{
+ const {api,reads}=fixture();const pending=api.context();
+ const outcome=pending.then(value=>({value}),error=>({error}));
+ const unknown=api.rpc('future_unreviewed_domain_rpc',{});reads[1].resolve({ok:true});await unknown;
+ reads[0].resolve(ctx());await tick();assert.equal(reads.length,3);
+ api.invalidateBoardCache(null,{reason:'workspace-transition'});reads[2].resolve(ctx());
+ const result=await outcome;assert.equal(result.error?.code,'SIGNED_CONTEXT_INVALIDATED');
+ assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,2);
+});
+
+test('a genuine workspace transition does not use the unscoped unknown-RPC recovery path',async()=>{
+ const {api,reads}=fixture();const pending=api.context();
+ const outcome=pending.then(value=>({value}),error=>({error}));
+ api.invalidateBoardCache(null,{reason:'workspace-transition'});reads[0].resolve(ctx());
+ const result=await outcome;assert.equal(result.error?.code,'SIGNED_CONTEXT_INVALIDATED');
+ assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,1);
+});
+
+test('platform board refresh and local stale-view teardown remain context-neutral while workspace transitions remain explicit',()=>{
+ const app=readFileSync('frontend/app.js','utf8');
+ const syncStart=app.indexOf('const platformSync=new PlatformSync({');
+ const syncEnd=app.indexOf('const boardStructureClient=',syncStart);
+ const sync=app.slice(syncStart,syncEnd);assert.match(sync,/invalidateContext:false/);
+ const viewStart=app.indexOf('function invalidateSignedSyncView(');
+ const viewEnd=app.indexOf('async function reconcilePlatformSync(',viewStart);
+ assert.ok(viewStart>=0&&viewEnd>viewStart);
+ assert.match(app.slice(viewStart,viewEnd),/db.invalidateBoardCache(null,{invalidateContext:false})/);
+ const refreshStart=app.indexOf('async function refreshVerifiedWorkspace(request){');
+ const refreshEnd=app.indexOf('async function loadUserRoleManagement()',refreshStart);
+ const refresh=app.slice(refreshStart,refreshEnd);assert.match(refresh,/invalidateContext:incomingScopeChanged/);
+});
