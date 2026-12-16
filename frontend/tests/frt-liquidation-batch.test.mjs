@@ -326,6 +326,45 @@ test("presentation callback errors cannot interrupt or change financial outcomes
   assert.equal(f.maxConcurrentWrites, 1);
 });
 
+
+test("company, workspace, or application context changes stop remaining writes", async () => {
+  const f = fixture();
+  let checks = 0;
+  const result = await submitFRTLiquidationBatch({
+    auth: f.auth,
+    api: f.api,
+    workspaceId,
+    allowedRequestIds: requestIds,
+    requests: makeRequests(),
+    shouldContinue: () => {
+      checks += 1;
+      return checks === 1;
+    },
+  });
+
+  assert.deepEqual(f.writes, [requestIds[0]]);
+  assert.deepEqual(result.succeeded.map((item) => item.requestId), [requestIds[0]]);
+  assert.deepEqual(result.notAttempted.map((item) => item.requestId), [
+    requestIds[1],
+    requestIds[2],
+  ]);
+  assert.match(result.notAttempted[0].message, /application context changed/);
+
+  const stale = fixture();
+  const stopped = await submitFRTLiquidationBatch({
+    auth: stale.auth,
+    api: stale.api,
+    workspaceId,
+    allowedRequestIds: requestIds,
+    requests: makeRequests(),
+    shouldContinue: () => {
+      throw new Error("Context check unavailable");
+    },
+  });
+  assert.deepEqual(stale.writes, []);
+  assert.equal(stopped.notAttempted.length, 3);
+});
+
 test("request outside the signed list is rejected before any write", async () => {
   const f = fixture();
   await assert.rejects(

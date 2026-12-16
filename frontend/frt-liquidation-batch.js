@@ -62,7 +62,7 @@ function prepareBatchRequest(request, workspaceId, allowedRequestIds, seenReques
  * All selected payloads are validated before the first financial write. A
  * request-level failure does not roll back prior submissions or prevent later
  * requests from being attempted. There is intentionally no cross-request transaction.
- * Authentication/membership failures stop the remaining queue. No automatic retry is performed.
+ * Authentication/membership failures or stale application context stop the remaining queue. No automatic retry is performed.
  */
 export async function submitFRTLiquidationBatch({
   auth,
@@ -72,6 +72,7 @@ export async function submitFRTLiquidationBatch({
   allowedRequestIds,
   requests,
   onResult,
+  shouldContinue,
 } = {}) {
   if (!uuid.test(workspaceId || "") || !Array.isArray(requests) || requests.length < 1)
     throw fail("Select at least one valid request for batch liquidation.");
@@ -84,6 +85,7 @@ export async function submitFRTLiquidationBatch({
 
   const results = [];
   let stopQueue = false;
+  let stopReason = "";
 
   const notify = async (result) => {
     if (typeof onResult !== "function") return;
@@ -101,11 +103,37 @@ export async function submitFRTLiquidationBatch({
       const result = {
         requestId: request.requestId,
         status: "NOT_ATTEMPTED",
-        message: "Not attempted because the signed session or membership check failed for an earlier request.",
+        message: stopReason || "Not attempted because the signed session or membership check failed for an earlier request.",
       };
       results.push(result);
       await notify(result);
       continue;
+    }
+
+    if (typeof shouldContinue === "function") {
+      let canContinue = false;
+      try {
+        canContinue = (await shouldContinue({
+          requestId: request.requestId,
+          index,
+        })) === true;
+      } catch {
+        canContinue = false;
+      }
+
+      if (!canContinue) {
+        stopQueue = true;
+        stopReason =
+          "Not attempted because the current company, workspace, or application context changed.";
+        const result = {
+          requestId: request.requestId,
+          status: "NOT_ATTEMPTED",
+          message: stopReason,
+        };
+        results.push(result);
+        await notify(result);
+        continue;
+      }
     }
 
     try {
@@ -134,7 +162,11 @@ export async function submitFRTLiquidationBatch({
       };
       results.push(result);
       await notify(result);
-      if (error?.status === 401 || error?.status === 403) stopQueue = true;
+      if (error?.status === 401 || error?.status === 403) {
+        stopQueue = true;
+        stopReason =
+          "Not attempted because the signed session or membership check failed for an earlier request.";
+      }
     }
   }
 

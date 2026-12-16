@@ -15973,6 +15973,7 @@ async function action(name,button){
      try{
       const outcome=await fundTracker.submitLiquidationBatch({
        workspaceId,allowedRequestIds,requests:submissions,
+       shouldContinue:batchCurrent,
        onResult:result=>{
         updateFRTBatchRequestStatus(batchModal,result);
        }
