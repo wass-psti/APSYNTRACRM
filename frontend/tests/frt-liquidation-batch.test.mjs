@@ -59,8 +59,8 @@ function makeRequests(ids = requestIds) {
   }));
 }
 
-function fixture({ failures = new Map() } = {}) {
-  const saved = new Map(requestIds.map((id) => [id, snapshot(id)]));
+function fixture({ failures = new Map(), initialSaved = new Map() } = {}) {
+  const saved = new Map(requestIds.map((id) => [id, initialSaved.get(id) || snapshot(id)]));
   const writes = [];
   const payloads = [];
   let activeWrites = 0;
@@ -120,7 +120,6 @@ function fixture({ failures = new Map() } = {}) {
             (totalCents / 100n).toString() +
             "." +
             (totalCents % 100n).toString().padStart(2, "0");
-          const remainingCents = 10000n - totalCents;
           const remainingAmount =
             (remainingCents / 100n).toString() +
             "." +
@@ -209,6 +208,7 @@ test("one, two, and multiple requests submit sequentially with distinct idempote
     const keys = f.payloads.map((item) => item.submissionKey);
     assert.equal(new Set(keys).size, count, "each request needs its own idempotency key");
     assert.deepEqual(keys, submissionKeys.slice(0, count));
+    assert.ok(f.payloads.every((item) => item.payload.submissionMode === "PARTIAL"));
   }
 });
 
@@ -411,4 +411,72 @@ test("request outside the signed list is rejected before any write", async () =>
     /not in the signed company register/,
   );
   assert.deepEqual(f.writes, []);
+});
+
+test("a later batch submission adds to the saved cumulative balance and retains prior history", async () => {
+  const priorId = "bbbbbbbb-bbbb-4bbb-8bbb-000000000001";
+  const prior = {
+    id: priorId,
+    revision: "2026-12-14T10:00:00.000Z",
+    submittedAt: "2026-12-14T10:00:00.000Z",
+    totalSpent: "30.00",
+    cumulativeSpentAmount: "30.00",
+    remainingAmount: "70.00",
+    reviewedAt: "2026-12-14T11:00:00.000Z",
+    items: [receipt("30.00")],
+    attachments: [],
+  };
+  const initial = {
+    ...snapshot(requestIds[0]),
+    spentAmount: "30.00",
+    remainingAmount: "70.00",
+    reconciliationState: "UNLIQUIDATED",
+    submissionCount: 1,
+    latestSubmissionId: priorId,
+    submissions: [prior],
+  };
+  const f = fixture({ initialSaved: new Map([[requestIds[0], initial]]) });
+  const requests = makeRequests([requestIds[0]]);
+  requests[0].snapshot = initial;
+  const result = await submitFRTLiquidationBatch({
+    auth: f.auth,
+    api: f.api,
+    workspaceId,
+    allowedRequestIds: requestIds,
+    requests,
+  });
+  const saved = f.saved.get(requestIds[0]);
+  assert.equal(result.complete, true);
+  assert.equal(saved.spentAmount, "40.00");
+  assert.equal(saved.remainingAmount, "60.00");
+  assert.equal(saved.submissionCount, 2);
+  assert.equal(saved.submissions[0].id, priorId);
+  assert.equal(saved.submissions[0].reviewedAt, prior.reviewedAt);
+  assert.equal(saved.submissions[1].totalSpent, "10.00");
+  assert.equal(saved.submissions[1].cumulativeSpentAmount, "40.00");
+});
+
+test("settled or zero-balance requests are rejected before any batch write", async () => {
+  for (const invalid of [
+    { settled: true, eligible: false, remainingAmount: "0.00" },
+    { settled: false, eligible: true, remainingAmount: "0.00" },
+  ]) {
+    const f = fixture();
+    const requests = makeRequests(requestIds.slice(0, 2));
+    requests[1] = {
+      ...requests[1],
+      snapshot: { ...requests[1].snapshot, ...invalid },
+    };
+    await assert.rejects(
+      () => submitFRTLiquidationBatch({
+        auth: f.auth,
+        api: f.api,
+        workspaceId,
+        allowedRequestIds: requestIds,
+        requests,
+      }),
+      /not eligible|identity is invalid/,
+    );
+    assert.deepEqual(f.writes, []);
+  }
 });
