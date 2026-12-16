@@ -27,10 +27,14 @@ test('new appearance matrix is mandatory on candidate and deployed Worker, not p
  assert.match(calls[0],/"\$base"$/);
  assert.match(calls[1],/--pre-deployment-baseline$/);
  assert.match(calls[2],/https:\/\/apsyntracrm\.watchdog-521\.workers\.dev"$/);
- const pre=workflow.indexOf('name: Verify FuelTrans two-session');
+ const pre=workflow.indexOf('name: Verify the existing production Worker browser baseline');
+ const fueltrans=workflow.indexOf('name: Verify FuelTrans two-session');
  const deploy=workflow.indexOf('name: Deploy the validated package');
  const hosted=workflow.indexOf('name: Verify shared responsive shell');
  assert.ok(pre<workflow.indexOf('--pre-deployment-baseline')&&workflow.indexOf('--pre-deployment-baseline')<deploy&&deploy<hosted);
+ assert.ok(pre<fueltrans&&fueltrans<deploy);
+ assert.match(workflow.slice(pre,workflow.indexOf('run: |',pre)),/if: github\.ref == 'refs\/heads\/main'/);
+ assert.match(workflow.slice(fueltrans,workflow.indexOf('run: |',fueltrans)),/github\.event_name == 'workflow_dispatch'/);
  assert.match(script,/const preDeploymentBaseline = mode === '--pre-deployment-baseline'/);
  assert.match(script,/if \(preDeploymentBaseline\) \{[\s\S]*?\} else \{[\s\S]*?PASS CP-TL-USE-TIME-UI-01/);
  assert.match(script,/assert\.equal\(control\.background, 'rgb\(37, 99, 235\)'\)/);
