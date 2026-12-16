@@ -10,7 +10,7 @@ test('five reference pages render escaped signed data without duplicate legacy l
  const pages=[renderReferenceOverview(s,now),renderReferenceReports(s,now,'all',{}),renderReferenceCalendar(s,now,'2026-11','2026-11-25','legacy'),renderReferenceHours(s,now,0,'2026-11','','legacy'),renderReferenceMonitor({},'legacy')];
  for(const html of pages){assert.match(html,/tt-reference-pages/);assert.match(html,/ttr-metrics/);assert.doesNotMatch(html,/ttr-legacy|>legacy</);assert.doesNotMatch(html,/<operator>/);assert.doesNotMatch(html,/>Other<\/(?:strong|option)>|value="cloud:other"/);}
  assert.match(pages[0],/Leave data unavailable/);
- assert.match(pages[1],/Approved overtime/);assert.match(pages[1],/id="tt-report-employee"/);
+ assert.match(pages[1],/Overtime hours/);assert.match(pages[1],/id="tt-report-employee"/);
  assert.match(pages[2],/data-action="tt-calendar-day"/);
  assert.match(pages[3],/45h expected/);
  assert.match(pages[4],/data-action="tt-monitor-refresh"/);
@@ -53,6 +53,19 @@ test('report reference has one filter toolbar, compact records and real classifi
  const html=renderReferenceReports(s,now,'all',{});
  assert.equal((html.match(/class="ttr-filterbar ttr-report-toolbar"/g)||[]).length,1);
  assert.match(html,/id="tt-report-period"/);assert.match(html,/Status breakdown/);
- assert.match(html,/On-time rate/);assert.match(html,/100%/);
- assert.match(html,/Date ↓/);assert.doesNotMatch(html,/Overtime by employee|<th scope="col">Regular/);
+ assert.match(html,/100% on time/);
+ assert.match(html,/Date ↓/);assert.doesNotMatch(html,/Overtime by employee/);
+ // CP-TT-REPORTS-40: Hours split into Regular, OT and Total, as in the Log.
+ assert.match(html,/<th scope="col">Regular<\/th><th scope="col">OT<\/th><th scope="col">Total<\/th>/);
+ assert.match(html,/Regular hours/);assert.match(html,/Overtime hours/);
+});
+
+test('report Regular + OT always equals Total, matching the Log split',async()=>{
+ const {timeTrackerLogHours,timeTrackerLogOtDays}=await import('../time-tracker-log.js');
+ const html=renderReferenceReports(s,now,'all',{});
+ const rows=[...html.matchAll(/<tr><td><span class="ttr-avatar">[\s\S]*?<\/tr>/g)].map(m=>[...m[0].matchAll(/<td>(?:<strong>)?([0-9]{2}:[0-9]{2}:[0-9]{2})(?:<\/strong>)?<\/td>/g)].map(x=>x[1]));
+ const secs=t=>t.split(':').reduce((n,x)=>n*60+Number(x),0);
+ assert.ok(rows.length>0);
+ for(const [regular,ot,total] of rows)assert.equal(secs(regular)+secs(ot),secs(total));
+ assert.equal(typeof timeTrackerLogHours,'function');assert.equal(typeof timeTrackerLogOtDays,'function');
 });
