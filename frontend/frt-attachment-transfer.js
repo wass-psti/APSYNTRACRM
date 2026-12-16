@@ -141,7 +141,7 @@ export class FRTAttachmentTransfer{
        registered=true;
       }else registrationRejected=true;
      }catch{/* Do not delete while a conflicting registration remains uncertain. */}
-    }else registrationRejected=status>=400&&status<500;
+    }else registrationRejected=status>=400&&status<500&&![408,425,429].includes(status);
     if(registrationRejected){
      if(storageObjectCreatedByAttempt){
       await this.removeUploadedObject(scope,actor,path);

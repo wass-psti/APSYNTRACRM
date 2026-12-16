@@ -113,6 +113,15 @@ test('ambiguous registration response reconciles an already committed attachment
  assert.equal(f.calls.filter(c=>c[0]==='frt_register_attachment').length,2);
  assert.equal(f.calls.some(c=>c[0]==='DELETE'),false);
 });
+test('ambiguous registration HTTP statuses reconcile without deleting the uploaded object',async()=>{
+ for(const status of [408,425,429]){
+  const f=fixture({registerFails:true,registerStatus:status});
+  await assert.rejects(f.client.upload(scope,f.file),error=>
+   error.schemaOutcomeUncertain===true&&error.cleanupCompleted===false);
+  assert.equal(f.calls.filter(c=>c[0]==='frt_register_attachment').length,2);
+  assert.equal(f.calls.some(c=>c[0]==='DELETE'),false);
+ }
+});
 test('definitive registration rejection removes the unreferenced Storage object',async()=>{
  const f=fixture({registerFails:true,registerStatus:400});
  await assert.rejects(f.client.upload(scope,f.file),error=>
