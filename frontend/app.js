@@ -1816,7 +1816,7 @@ function timeTrackerSignedMapConfigs(){
 }
 async function mountSignedTimeTrackerMaps(){
  const configs=timeTrackerSignedMapConfigs();
- if(configs.length)await mountTimeTrackerMaps(root,configs);
+ await mountTimeTrackerMaps(root,configs);
 }
 let boardItemFilterScope='';
 let shellIdentity=null;
@@ -2037,11 +2037,14 @@ function shell(body){
  // Preserve each group's horizontal position only across same-signed-view renders.
  const scrollPositions=state.view==='board'&&shellIdentity===identity&&shellRoute===route?
   captureBoardGroupScroll(root.querySelector(':scope > .shell .main-content')):null;
- disposeTimeTrackerMaps();
- const initialLabel=body===PROJECT_LEADS_HOST_MARKUP?'Project Leads':body===INTRACOM_HOST_MARKUP?'IntraCom':null;
- const shellBody=initialLabel?applicationFirstRenderFrame(body,initialLabel):body;
  const existing=root.querySelector(':scope > .shell');
  const reusable=existing&&shellIdentity===identity;
+ // Retain same-route map instances during background presentation updates.
+ // Reconciliation below disposes only detached hosts or changed signed points.
+ const sameRoutePresentation=Boolean(reusable&&shellRoute===route&&shellLocation===location.hash);
+ if(!sameRoutePresentation)disposeTimeTrackerMaps();
+ const initialLabel=body===PROJECT_LEADS_HOST_MARKUP?'Project Leads':body===INTRACOM_HOST_MARKUP?'IntraCom':null;
+ const shellBody=initialLabel?applicationFirstRenderFrame(body,initialLabel):body;
  const unchangedBackground=backgroundPresentation&&reusable&&shellRoute===route&&shellLocation===location.hash&&shellBodyMarkup===shellBody;
  const sameBackground=backgroundPresentation&&reusable&&shellRoute===route&&shellLocation===location.hash&&auth.isSignedIn&&auth.userId===state.context?.user_id&&!state.workspaceTransitionPending;
  const stableRegistry=sameBackground&&reconcileRegistryPresentation(existing.querySelector('.main-content'),shellBody,shellBodyMarkup);
