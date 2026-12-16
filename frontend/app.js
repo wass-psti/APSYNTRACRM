@@ -263,7 +263,7 @@ import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATU
 import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a';
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
-import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-liquidation-01b-20261216';
+import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-company-short-name-01a-20261216';
 import {createFRTNativeContextCache,reuseFRTNativeContext} from './frt-native-context-cache.js?v=cp-frt-ui-03b5-context-20261211';
 import {renderFundTrackerNative} from './fund-tracker-ui.js';
 import {prepareFundTrackerRegistryReact,mountFundTrackerRegistryReact,disposeFundTrackerRegistryReact,createFRTAttachmentZip} from './fund-tracker-react-host.js?v=cp-frt-liquidation-01b-20261216';

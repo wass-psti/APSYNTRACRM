@@ -127,7 +127,7 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
    if(!companyPattern.test(c?.code||'')||!short(c?.name,maxName)||
       seen.has(c.code))return denied('FRT_COMPANIES_INVALID');
    seen.add(c.code);
-   companies.push({code:c.code,name:c.name});
+   companies.push({code:c.code,name:c.name,short_name:short(c?.short_name,80)?.trim()||c.code});
   }
   if(!companies.length)return {...result,status:'PASS',reason:null,
    role:membership.role,companies,summary:null,companyCode:null};

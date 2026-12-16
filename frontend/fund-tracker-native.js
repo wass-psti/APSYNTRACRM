@@ -9,7 +9,7 @@ import {
   loadFRTFinanceReadOnly,
   projectFRTAging,
   searchFRTRequestsReadOnly,
-} from "./frt-finance-readonly.js";
+} from "./frt-finance-readonly.js?v=cp-frt-company-short-name-01a-20261216";
 import { createSignedFRTRequest, updateSignedFRTFiling } from "./frt-filing-workflow.js?v=cp-frt-request-optional-payee-20261209";
 import { updateFRTRequestDate } from "./frt-board-date-edit.js";
 import { loadFRTPayeeCorrection, saveFRTPayeeCorrection } from "./frt-payee-correction.js";
