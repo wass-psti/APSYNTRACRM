@@ -11,7 +11,7 @@ import {beginTimeTrackerGpsCapture,observeTimeTrackerGpsPermission,
  observeTimeTrackerGpsLifecycle,gpsPositionFailureReason,recordTimeTrackerGpsDiagnostic}
  from './time-tracker-gps-diagnostics.js';
 import {projectOjtRoster,projectOjtAdmin,projectOjtAdminAttendance,projectOjtShiftPolicy,projectOjtAttendanceMetadata,TIMETRACKER_SHARED_OJT_USER_ID} from './apps/TimeTracker/time-tracker-ojt.js';
-import {projectTimeTrackerLatePolicy,setTimeTrackerLatePolicy,timeTrackerArrival} from './apps/TimeTracker/time-tracker-late-policy.js';
+import {expectedShift,projectShiftChanges,projectTimeTrackerLatePolicy,setTimeTrackerLatePolicy,timeTrackerArrival} from './apps/TimeTracker/time-tracker-late-policy.js';
 /**
  * TimeTracker native APSYNTRA adapter. Source reference: TimeTracker v2.0.14.
  * No standalone app, storage shim, local JWT, synthetic rows, or privileged key.
@@ -118,6 +118,7 @@ export function timeTrackerBackgroundSnapshotSignature(snapshot){
    overviewDirectory:people(access.overviewDirectory),
    otDirectory:people(access.otDirectory),
    departmentCatalog:access.departmentCatalog,
+   shiftChanges:[...(access.shiftChanges||[])],
    latePolicy:{revision:policy.revision,byUser:policy.byUser},
    otScope:access.scope,bootstrapApprover:access.bootstrapApprover,
    manualOtManager:access.manualOtManager,otContractActive:access.otContractActive,
@@ -156,14 +157,16 @@ export function canApplyTimeTrackerBackgroundSnapshot({
     nextRevision<previousRevision)return false;
  return true;
 }
-export function attendanceClassification(record){
+export function attendanceClassification(record,shiftChanges){
  if(record?.clockOut?.status==='administratively_closed'||record?.reconciliation?.type==='legacy_duplicate_session')
   return 'Administrative closure';
  if(!safeTime(record?.clockIn?.timestamp))return 'Unknown';
  // Per-employee late rule (CP-TT-LATE-POLICY-01); standard 8:00 AM without a signed policy.
+ const planned=expectedShift(record.ownerId,record.clockIn.timestamp,{shiftChanges});
+ if(planned)return manilaClockMinutes(record.clockIn.timestamp)>manilaClockMinutes(planned)?'Late':'On time';
  return timeTrackerArrival(record.ownerId,record.clockIn.timestamp);
 }
-export function projectOwnAttendance(value,userId){
+export function projectOwnAttendance(value,userId,shiftChanges){
  if(!uuid.test(userId||''))deny('A verified user is required');
  let state;
  try{state=typeof value==='string'?JSON.parse(value):value;}
@@ -182,7 +185,7 @@ export function projectOwnAttendance(value,userId){
    location:String(x.clockIn.location||'—').slice(0,100),
    department:String(x.clockIn.department||'—').slice(0,100),
    workNote:typeof x.clockIn.workNote==='string'?x.clockIn.workNote.slice(0,500):'',
-   status:label,classification:attendanceClassification(x),
+   status:label,classification:attendanceClassification(x,shiftChanges),
    creditedMs:out?creditedAttendanceRecordMs(x,x.clockIn.timestamp,out.timestamp):null,
    workDurationMs:out?completedLogWorkDurationMs(x.clockIn.timestamp,out.timestamp,x.creditedMsOverride):null,
    automatic:out?.automatic===true,
@@ -413,6 +416,7 @@ export class TimeTrackerNativeClient{
   const canManageOjt=['System Admin','IT Administrator'].includes(access.moduleRole);
   // Late rules label Late / On time / Flexible. A missing or denied read keeps
   // the standard 8:00 AM rule; it never blocks attendance.
+  let shiftChanges=new Map();
   const latePolicyRead=clockOnly?Promise.resolve(null):
    this.api.rpc('timetracker_late_policy_snapshot',{p_board_id:boardId})
     .then(response=>projectTimeTrackerLatePolicy(response,access),()=>null)
@@ -463,6 +467,7 @@ export class TimeTrackerNativeClient{
    try{
     const response=await this.api.rpc('timetracker_clock_snapshot',{p_board_id:boardId});
     row=normalizeClockSnapshot(response,access,boardId);
+    shiftChanges=projectShiftChanges(response.shiftChanges);
    }catch(error){
     // Keep the current Clock functional during a staged backend rollout. Only
     // a genuinely missing RPC falls back; permission, scope and data errors do not.
@@ -479,7 +484,8 @@ export class TimeTrackerNativeClient{
   if(row&&(!Number.isSafeInteger(Number(row.revision))||Number(row.revision)<1||
     typeof row.value!=='string'))deny('Invalid authoritative attendance revision');
   const latePolicy=await latePolicyRead;
-  const records=projectOwnAttendance(row?row.value:{version:1,records:[]},access.userId);
+  if(latePolicy)shiftChanges=latePolicy.shiftChanges;
+  const records=projectOwnAttendance(row?row.value:{version:1,records:[]},access.userId,shiftChanges);
   const overview=clockOnly?null:projectTimeTrackerOverview({
    value:row?row.value:{version:1,records:[]},
    directory:access.overviewDirectory,userId:access.userId,
@@ -675,13 +681,29 @@ export class TimeTrackerNativeClient{
   return {status:'VERIFIED_READ',clockOnly:clockOnly===true,sharedRead,ojtSharedAttendance,ojtPeerReadUnavailable,
    access:{...access,...otAccess,
     attendanceWritesAccepted:designatedSharedOjt?false:attendanceWritesAccepted,
-    employeeDepartment,employees,departmentCatalog,latePolicy},
+    employeeDepartment,employees,departmentCatalog,latePolicy,shiftChanges},
    ojtRoster,ojtAdmin,ojtAdminAttendance,
    records,otRequests,autoClockout,autoClockoutUnavailable,
    // Public Overview: everyone's attendance today, read-only, for non-admin roles.
    overview:mergeTimeTrackerOjtOverview(sharedRead?.overview||overview,
     ojtAdminAttendance?.records||sharedRead?.internAttendance||ojtSharedAttendance||[]),log,
    revision:row?Number(row.revision):0,active:records.find(x=>x.status==='Active')||null};
+ }
+ async changeShift(boardId,actor,workspace,time,geo){
+  const access=await this.access(boardId,{includeDirectory:false});
+  if(access.userId!==actor||access.workspaceId!==workspace||access.userId===TIMETRACKER_SHARED_OJT_USER_ID||
+   geo?.source!=='browser-geolocation'||geo.status!=='captured'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
+   deny('Invalid shift request. Refresh attendance.');
+  const day=new Date(Date.now()+TT_PHT_OFFSET_MS).toISOString().slice(0,10);
+  const expected=new Date(day+'T'+time+':00+08:00');
+  if(expected.getTime()<=Date.now())deny('Choose a future time today in Philippine time.');
+  await checkIdentity(this.auth,this.api,access,boardId);
+  const receipt=await this.api.rpc('timetracker_change_shift',{
+   p_board_id:boardId,p_actor_id:actor,p_expected_at:expected.toISOString(),
+   p_captured_at:geo.capturedAt,p_latitude:geo.latitude,p_longitude:geo.longitude,p_accuracy:geo.accuracy
+  },{retryUnauthorized:false});
+  if(receipt?.actorId!==actor||receipt.workspaceId!==workspace||Date.parse(receipt.expectedAt)!==expected.getTime())
+   deny('Shift could not be verified. Refresh before retrying.');
  }
  /** Set (or clear, rule=null) one employee's late rule, then verify by signed readback. */
  async setLateRule(boardId,userId,rule){

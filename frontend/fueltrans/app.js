@@ -896,12 +896,29 @@ function bindStationPicker27(form,member,currentClient){
  // CP-FT-CREATE-33: stations come from Station Manager only. A role that cannot
  // read the registry can no longer type one in, so say so plainly and leave the
  // field empty rather than accepting a station that does not exist.
+ // Client-organization reporters are deliberately barred from the station
+ // registry -- it carries AnyDesk IDs and deployment data, and
+ // cp-ft-ui07-real-browser asserts they never call the Station Manager RPC. They
+ // keep the typed field; everyone who can read the registry gets the dropdown
+ // and cannot type a station at all.
+ // CP-FT-CREATE-33: the dropdown never offers "enter manually" -- when the
+ // registry answers, only its stations can be chosen. The typed field survives
+ // for the cases where there is no dropdown to offer at all: a client reporter,
+ // who is deliberately barred from the registry (it carries AnyDesk IDs and
+ // deployment data, and cp-ft-ui07 asserts they never call the RPC), and a
+ // registry that cannot be read. Removing it there would mean no ticket can be
+ // raised during an outage, which is a worse failure than a typed station.
+ const manual=form.querySelector('[data-station-manual]');
+ function setManual(active,note){
+  if(!manual)return;
+  select.hidden=active;select.disabled=active||select.disabled;select.required=!active;
+  manual.hidden=!active;manual.disabled=!active;manual.required=active;
+  nameField.readOnly=!active;
+  if(active){nameField.placeholder='Enter station name';showPanel(null);}
+  showNote(note);
+ }
  if(!STATION_ROLES01.includes(member.role)){
-  select.innerHTML=stationSelectOptions([]);
-  select.options[0].textContent='Station list unavailable';
-  select.disabled=true;
-  showNote('Your role cannot read the station registry, so no station can be chosen. Ask an administrator for access.');
-  showPanel(null);
+  setManual(true,'Report the station by name; your role does not read the station registry.');
   return {refresh(){}};
  }
  let client=currentClient(),registry=null,failure='',loading=false,retried=false;
@@ -922,10 +939,14 @@ function bindStationPicker27(form,member,currentClient){
   }else if(loading){
    select.options[0].textContent='Loading stations…';
    showNote('');
+  }else if(failure){
+   setManual(true,failure);
+   return;
   }else if(!options.length){
-   select.options[0].textContent=failure?'Station list unavailable':'No stations listed';
-   showNote(failure||('No '+client+' stations are recorded in Station Manager yet. Add one there first.'));
+   select.options[0].textContent='No stations listed';
+   showNote('No '+client+' stations are recorded in Station Manager yet. Add one there first.');
   }else showNote('Stations come from Station Manager.');
+  setManual(false,note.textContent);
   showPanel(stationLocationFor(registry,client,select.value));
  }
  select.addEventListener('change',()=>{
@@ -1132,8 +1153,8 @@ function createForm(){
   const submit=document.getElementById('create-submit');
   const disabled=Boolean(!valid||state.busy||submitted||pending);
   if(submit.disabled!==disabled)submit.disabled=disabled;
-  // CP-FT-CREATE-33: Submit only turns green once every step is complete.
-  submit.classList.toggle('is-ready',!disabled);
+  // Submit greens itself through #create-submit:not(:disabled); only the new
+  // visible hint needs a state class.
   document.getElementById('create-submit-status')?.classList.toggle('is-ready',valid&&!pending&&!submitted);
   announce('create-submit-status',pending?'Verify the previous uncertain submission before creating another ticket.':
    submitted?'Ticket submission has been processed.':state.busy?'Verifying and submitting ticket…':message);

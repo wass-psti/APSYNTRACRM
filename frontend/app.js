@@ -7,7 +7,7 @@ import {currentOrganizationalDepartment} from './organization/department-directo
 import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
-import {syncFuelTrans} from './fueltrans-lazy.js?v=cp-crm-fluid-layout-fueltrans-01-ft-station-reporter-fallback-01';
+import {syncFuelTrans} from './fueltrans-lazy.js?v=cp-ft-create-33a-20261216';
 import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3-cp-crm-app-sidebar-01j';
 import {inventoryHref,parseInventoryView} from './inventory-route.js';
 import {PROJECT_LEADS_ENABLED} from './apps/ProjectLeads/registration.js';
@@ -509,6 +509,7 @@ const auxiliaryNativeSearchAdapters=createAuxiliaryNativeSearchAdapters({auth,ap
 const nativeSearchRegistry=createNativeSearchRegistry([tradeLinkNativeSearchAdapter,frtNativeSearchAdapter,timeTrackerAttendanceSearchAdapter,timeTrackerOvertimeSearchAdapter,fuelTrackNativeSearchAdapter,fuelTransNativeSearchAdapter,...remainingNativeSearchAdapters,...auxiliaryNativeSearchAdapters]);
 const tradeLinkAttachments=new TradeLinkAttachmentClient({auth,api:db});
 const row01BootId=crypto.randomUUID();
+import {changeShiftDialog} from './apps/TimeTracker/change-shift.js';
 const timeTracker=new TimeTrackerNativeClient({auth,api:db});
 const timeTrackerOjt=new TimeTrackerOjtClient({auth,api:db});
 const ojtIdentityGate=new OjtIdentityGate({client:timeTrackerOjt,storage:(()=>{try{return window.sessionStorage;}catch{return null;}})()});
@@ -13967,6 +13968,22 @@ async function action(name,button){
      await loadTimeTracker();toast(existing?'Intern updated.':'Intern profile added.');
     }finally{state.ttOjtBusy=false;render();}
    },{submitLabel:existing?'Save intern':'Add intern'});
+  break;
+ }
+ case 'tt-change-shift':{
+  const board=state.boardId, snapshot=state.ttAttendance;
+  if(state.ttBusy||state.ttClockPending||snapshot?.status!=='VERIFIED_READ'||snapshot.active||
+   snapshot.access?.attendanceWritesAccepted!==true)break;
+  const actor=snapshot.access.userId,workspace=snapshot.access.workspaceId;
+  const same=()=>state.boardId===board&&state.context?.user_id===actor&&
+   state.context?.workspace_id===workspace&&state.tab==='attendance'&&state.ttView==='clock';
+  const saved=await changeShiftDialog(
+   ()=>captureAttendanceGeo(navigator.geolocation,{freshOnly:true,diagnosticContext:{action:'change-shift'}}),
+   async (time,geo)=>{
+    if(!same()||state.ttAttendance?.active)throw Error('Session changed. Refresh attendance.');
+    await timeTracker.changeShift(board,actor,workspace,time,geo);
+   });
+  if(saved&&same())await loadTimeTracker();
   break;
  }
  case 'tt-clock-verify':{await verifyTimeTrackerAttendance();break;}

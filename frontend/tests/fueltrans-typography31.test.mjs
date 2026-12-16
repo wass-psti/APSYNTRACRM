@@ -76,7 +76,7 @@ test('a missing document or href is a no-op, not a crash', () => {
 
 test('the mount registers the fonts and still scopes every other sheet to the shadow root', () => {
  const js = readFileSync('frontend/fueltrans-native.js', 'utf8');
- assert.match(js, /ensureFuelTransFonts\(new URL\('\.\/fueltrans\/typography31\.css'/);
+ assert.match(js, /ensureFuelTransFonts\(new URL\('\.\/fueltrans\/typography31\.css(\?v=[\w.-]+)?'/);
  // The font sheet must not be appended to the shadow root as well.
  assert.doesNotMatch(js, /shadow\.append\([^)]*typography31/);
  assert.match(js, /shadow\.append\(stylesheet,/);

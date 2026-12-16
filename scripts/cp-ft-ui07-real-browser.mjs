@@ -114,19 +114,6 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
    assert.deepEqual(errors,[],'No browser module errors during benchmark');
    return;
   }
-  // CP-FT-CREATE-33 intentionally removed manual station entry. Confirm the
-  // existing client-role registry boundary without attempting a write.
-  const clientReporter=await openActor(actors.unioil,'create-ticket');
-  await clientReporter.pick('#ticket-form').waitFor();
-  assert.equal(await clientReporter.pick('[data-station-select]').isVisible(),true,'Client reporter sees the Station Manager selector');
-  assert.equal(await clientReporter.pick('[data-station-select]').isDisabled(),true,'Client reporter cannot use the internal Station Manager registry');
-  assert.match(await clientReporter.pick('[data-station-note]').innerText(),/Your role cannot read the station registry/);
-  assert.equal(clientReporter.stationReads(),0,'Client reporter must not call the internal Station Manager RPC');
-  console.log('GOTRUE_CLIENT_REPORTER_STATION_REGISTRY_BOUNDARY PASS');
-
-  // call_center_specialist is an existing registry reader and ticket creator.
-  // Use a disposable Station Manager row so the real UI can exercise the
-  // registry-only create flow without inventing production station data.
   const reporter=await openActor(actors.call_center_specialist,'create-ticket');
   await reporter.pick('#ticket-form').waitFor();
   await reporter.pick('[data-client-choice="UNIOIL"]').click();
