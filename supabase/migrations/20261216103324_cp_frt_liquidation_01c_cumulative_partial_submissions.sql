@@ -69,7 +69,7 @@ DECLARE v_role text; r public.frt_requests; l public.frt_liquidations; v_existin
  v_reply jsonb; v_legacy_payload jsonb; v_key uuid; v_hash text; v_partial boolean; v_replace boolean:=false;
  v_submission_count integer; v_previous numeric(14,2):=0; v_submission_total numeric(14,2):=0;
  v_cumulative numeric(14,2):=0; v_remaining numeric(14,2):=0; v_submission_id uuid;
- v_revision timestamptz; v_items jsonb; v_attachments jsonb; v_files jsonb;
+ v_revision timestamptz; v_items jsonb; v_attachments jsonb; v_files jsonb; v_legacy_hash text;
 BEGIN
  v_role:=private.frt_current_role(p_workspace_id);
  IF auth.uid() IS NULL OR v_role IS NULL THEN RAISE EXCEPTION 'FRT access denied' USING errcode='42501'; END IF;
@@ -80,12 +80,13 @@ BEGIN
  IF p_payload ? 'submissionMode' AND NOT v_partial THEN RAISE EXCEPTION 'Unsupported liquidation submission mode' USING errcode='22023'; END IF;
  v_files:=COALESCE(p_payload->'attachments','[]'::jsonb);
  IF jsonb_typeof(v_files)<>'array' THEN RAISE EXCEPTION 'Invalid liquidation attachment list' USING errcode='22023'; END IF;
+ v_legacy_hash:=md5((CASE WHEN p_payload->>'detailVersion'='1' THEN jsonb_build_object('items',p_payload->'items','notes',COALESCE(p_payload->>'notes',''),'detailVersion',1,'attachments',v_files)
+  ELSE jsonb_build_object('items',p_payload->'items','notes',COALESCE(p_payload->>'notes','')) END)::text);
  IF v_partial THEN
   v_hash:=md5(jsonb_build_object('items',p_payload->'items','notes',COALESCE(p_payload->>'notes',''),
    'detailVersion',CASE WHEN p_payload->>'detailVersion'='1' THEN 1 ELSE NULL END,'attachments',v_files,'submissionMode','PARTIAL')::text);
  ELSE
-  v_hash:=md5((CASE WHEN p_payload->>'detailVersion'='1' THEN jsonb_build_object('items',p_payload->'items','notes',COALESCE(p_payload->>'notes',''),'detailVersion',1,'attachments',v_files)
-   ELSE jsonb_build_object('items',p_payload->'items','notes',COALESCE(p_payload->>'notes','')) END)::text);
+  v_hash:=v_legacy_hash;
  END IF;
  SELECT * INTO r FROM public.frt_requests WHERE workspace_id=p_workspace_id AND id=p_request_id AND archived_at IS NULL FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Request unavailable' USING errcode='42501'; END IF;
@@ -93,7 +94,7 @@ BEGIN
  SELECT * INTO l FROM public.frt_liquidations WHERE workspace_id=p_workspace_id AND fund_request_id=p_request_id FOR UPDATE;
  SELECT * INTO v_existing FROM public.frt_liquidation_submissions WHERE workspace_id=p_workspace_id AND submission_key=v_key FOR UPDATE;
  IF FOUND THEN
-  IF v_existing.fund_request_id<>p_request_id OR v_existing.submission_hash IS DISTINCT FROM v_hash THEN RAISE EXCEPTION 'Submission key reused with different content' USING errcode='23505'; END IF;
+  IF v_existing.fund_request_id<>p_request_id OR (v_existing.submission_hash IS DISTINCT FROM v_hash AND (NOT v_partial OR v_existing.submission_hash IS DISTINCT FROM v_legacy_hash)) THEN RAISE EXCEPTION 'Submission key reused with different content' USING errcode='23505'; END IF;
   RETURN jsonb_build_object('ok',true,'replayed',true,'submissionId',v_existing.id,'revision',v_existing.submission_revision::text,
    'submissionTotal',v_existing.total_spent::text,'spentAmount',v_existing.cumulative_spent::text,'remainingAmount',v_existing.remaining_amount::text);
  END IF;
