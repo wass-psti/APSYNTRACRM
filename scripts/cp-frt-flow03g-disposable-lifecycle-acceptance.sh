@@ -26,6 +26,11 @@ CREATE TABLE public.frt_memberships(
  user_id uuid NOT NULL REFERENCES auth.users(id),
  role text NOT NULL,enabled boolean NOT NULL DEFAULT true,
  status text NOT NULL DEFAULT 'active',
+ department text,
+ display_name text,
+ email text,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ updated_at timestamptz NOT NULL DEFAULT now(),
  PRIMARY KEY(workspace_id,user_id)
 );
 CREATE OR REPLACE FUNCTION auth.uid()
