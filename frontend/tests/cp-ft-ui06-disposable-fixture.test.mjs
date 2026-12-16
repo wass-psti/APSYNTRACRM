@@ -11,15 +11,17 @@ test('CP-FT-UI06 disposable PostgREST fixture applies the existing Station Manag
   const migration = script.indexOf(
     '20261205093000_cp_ft_stations_01_station_manager.sql',
   );
-  const copy = script.indexOf('docker cp', migration);
-  const apply = script.indexOf('-f /tmp/fueltrans-stations.sql', copy);
+  const copy = script.indexOf(
+    'docker cp "$ROOT/supabase/migrations/20261205093000_cp_ft_stations_01_station_manager.sql" "$DB:/tmp/fueltrans-stations.sql"',
+  );
+  const apply = script.indexOf('-f /tmp/fueltrans-stations.sql', migration);
   const postgrest = script.indexOf(
     'docker run -d --network "$NETWORK" --name "$REST"',
   );
 
   assert.ok(migration >= 0, 'existing Station Manager migration is included');
-  assert.ok(copy > migration, 'migration is copied into the disposable database');
-  assert.ok(apply > copy, 'migration is applied after it is copied');
+  assert.ok(copy >= 0 && migration > copy, 'migration is copied into the disposable database');
+  assert.ok(apply > migration, 'migration is applied after it is copied');
   assert.ok(postgrest > apply, 'PostgREST starts after the RPC exists');
   assert.match(script, /FUELTRANS_STATION_MANAGER_MIGRATION PASS/);
 });

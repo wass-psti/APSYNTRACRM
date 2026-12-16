@@ -5,7 +5,7 @@ import {currentOrganizationalDepartment} from './organization/department-directo
 import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
-import {syncFuelTrans} from './fueltrans-lazy.js?v=cp-crm-fluid-layout-fueltrans-01';
+import {syncFuelTrans} from './fueltrans-lazy.js?v=cp-crm-fluid-layout-fueltrans-01-ft-station-reporter-fallback-01';
 import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3-cp-crm-app-sidebar-01j';
 import {inventoryHref,parseInventoryView} from './inventory-route.js';
 import {PROJECT_LEADS_ENABLED} from './apps/ProjectLeads/registration.js';
@@ -256,7 +256,7 @@ import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './f
 import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
 import {renderFRTCompanyProfileEditor,renderFRTCompanyManagementTabs,hydrateFRTCompanyProfileForm} from './frt-company-profile.js?v=cp-frt-company-management-01a-20261216-cp-signed-context-01a';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
-import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216';
+import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a';
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-liquidation-01b-20261216';
@@ -265,7 +265,7 @@ import {renderFundTrackerNative} from './fund-tracker-ui.js';
 import {prepareFundTrackerRegistryReact,mountFundTrackerRegistryReact,disposeFundTrackerRegistryReact,createFRTAttachmentZip} from './fund-tracker-react-host.js?v=cp-frt-liquidation-01b-20261216';
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js';
-import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js';
+import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-ot-performance-01a';
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft} from './time-tracker-offsite-note.js';
 import {mountTimeTrackerPixi,stopTimeTrackerPixi} from './time-tracker-pixi-scene.js';
 import {startSelectExperience} from './select-experience.js?v=cp-crm-dropdown-02a2-20261205';
@@ -3097,7 +3097,8 @@ function renderTimeTrackerApplication(){
   const snapshot=sharedOjtOverview
    ?projectTimeTrackerOjtView(state.ttAttendance,timeTrackerOjtScope()?state.ttOjtSelected:null,timeTrackerOjtScope()?state.ttOjtSnapshot:null,now)
    :timeTrackerDisplaySnapshot();
-  if(snapshot?.status==='VERIFIED_READ'){
+  // The loading shell, not the React toolbar, owns Log until its signed data arrives.
+  if(snapshot?.status==='VERIFIED_READ'&&snapshot.clockOnly!==true){
    const ojtMode=sharedOjtOverview&&state.ttAttendance.ojtRoster.mode==='SHARED_LOGIN';
    const records=timeTrackerLogRowsForSnapshot(snapshot);
    const avatarPaths=new Map();
@@ -5357,6 +5358,7 @@ function timeTrackerViewStorage(){
 }
 async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null){
  const enteringTimeTracker=state.boardId!==boardId||state.tab!=='attendance';
+ const timeTrackerView=tab==='attendance'?parseTimeTrackerSectionRoute(location.hash):null;
  const nativeModuleId=nativeApplicationModuleForBoardRoute(boardId,tab);
  const materialRoute=boardId===MATERIAL_SOURCING_BOARD_ID&&tab==='sourcing';
  const preserveFRTNavigation=tab==='finance'&&state.frtStandalone===true;
@@ -5608,6 +5610,10 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
    state.ttView=pendingTimeTrackerView||readTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{});
    pendingTimeTrackerView=null;
   }
+  // Open OT directly with the complete signed attendance snapshot. Loading
+  // only OT here would make the next visit to Log repeat the signed reads.
+  if(nativeModuleId==='time-tracker'&&timeTrackerView==='ot'&&!isSharedOjtActor())
+   state.ttView='ot';
   await loadTimeTracker(seq,nativeModuleId==='time-tracker'?nativeContext:null);
   if(seq===routeSerial&&state.ttView==='log'&&state.ttAttendance?.status==='VERIFIED_READ')
    await loadTimeTrackerLogGps();
@@ -8821,6 +8827,8 @@ async function onRoute(){
   if(location.hash===hash&&timeTrackerSidebarReady()){
    if(sidebarView){
     const accepted=await selectTimeTrackerView(sidebarView,{hydrateCurrent:true});
+    if(accepted&&sidebarView==='ot'&&location.hash===hash)
+     saveTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{},'ot');
     if(!accepted&&location.hash===hash){
      approvedRouteHash=timeTrackerSectionHref(state.ttView);
      if(approvedRouteHash===hash)approvedRouteHash='#/time-tracker';
