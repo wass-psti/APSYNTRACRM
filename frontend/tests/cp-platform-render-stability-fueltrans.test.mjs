@@ -19,9 +19,9 @@ test('FuelTrans creates its shell once and updates the existing main content onl
 
 test('same-route FuelTrans refresh preserves active editing controls and dirty forms',()=>{
  assert.match(layout,/const routeChanged=previousRoute!==state\.route/);
- assert.match(layout,/const editing=!routeChanged&&currentMain\?\.contains\(active\)/);
+ assert.match(layout,/const editing=!presentationChanged&&currentMain\?\.contains\(active\)/);
  assert.match(layout,/active\?\.matches\?\.\('input,textarea,select,\[contenteditable="true"\]'\)/);
- assert.match(layout,/const dirty=!routeChanged&&dirtyControlTracker\.hasDirtyControls\(\)/);
+ assert.match(layout,/const dirty=!presentationChanged&&dirtyControlTracker\.hasDirtyControls\(\)/);
  assert.match(layout,/!editing&&!dirty/);
 });
 
@@ -43,10 +43,10 @@ test('host-triggered FuelTrans refresh remains suppressed while an editor is act
 });
 
 test('FuelTrans resets scroll on explicit route changes but preserves it for same-route refreshes',()=>{
- assert.match(layout,/const scrollTop=routeChanged\?0:currentMain\.scrollTop/);
- assert.match(layout,/const scrollLeft=routeChanged\?0:currentMain\.scrollLeft/);
+ assert.match(layout,/const scrollTop=presentationChanged\?0:currentMain\.scrollTop/);
+ assert.match(layout,/const scrollLeft=presentationChanged\?0:currentMain\.scrollLeft/);
  assert.match(layout,/const focusKey=!presentationChanged&&active/);
- assert.match(layout,/if\(routeChanged\|\|markupChanged\)/);
+ assert.match(layout,/if\(presentationChanged\|\|markupChanged\)/);
 });
 
 test('FuelTrans application module remains syntactically valid',()=>{
