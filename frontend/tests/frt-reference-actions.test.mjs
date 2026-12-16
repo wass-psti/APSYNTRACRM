@@ -31,7 +31,7 @@ test('metadata projection rejects mismatched scope and excludes unrelated vouche
 test('details render escaped signed values and preserve bank and discussion semantics',()=>{
  const result={status:'PASS',role:'GENERAL_MANAGER',companyCode:'WASS',companies:[{code:'WASS',name:'WASS'}],requests:[row],summary:{total_requests:1,pending:0,in_progress:1,completed:0,pending_liquidation_count:0}};
  const html=renderFRTFinanceReadOnly({result,selectedRequestId:id,detailResult:{status:'PASS',detail:{...row,workflow:[]},presentation:{requestor:'<script>bad</script>',fundSource:'Test Account',categories:['Office']}}});
- for(const label of ['Fund Request Details','Fund Request Information','GM Fund Transfer','Activity Timeline','Add Comment','Export Audit Trail','Approve for Release','GM Approval Notes','Post Comment','Test Account','Office'])assert.ok(html.includes(label),label);
+ for(const label of ['Fund Request Details','Fund Request Information','Fund Release &amp; Transfer','Activity Timeline','Add Comment','Export Audit Trail','Approve for Release','GM Approval Notes','Post Comment','Test Account','Office'])assert.ok(html.includes(label),label);
  assert.match(html,/role="dialog" aria-modal="true"/);
  assert.doesNotMatch(html,/<script>bad<\/script>/);
  assert.match(html,/GM verification is not proof of bank transfer/);
