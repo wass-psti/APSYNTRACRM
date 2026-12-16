@@ -216,12 +216,13 @@ test('TradeLink document menu correction is delivered through versioned applicat
  const application=readFileSync(new URL('../tradelink-application.js',import.meta.url),'utf8');
  const creator='cp-tl-creator-attribution-01-20261127-01';
  const selection='cp-tl-account-approval-01-20261202-01';
+ const repeatRelease='cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a';
  const entryVersion=index.split('frontend/app.js?v=')[1]?.split('"')[0];
  assert.ok(entryVersion?.includes(creator)&&entryVersion?.includes(selection));
- assert.ok(app.includes('tradelink-ui.js?v='+selection));
- assert.ok(app.includes('tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01'));
- assert.ok(ui.includes('tradelink-application.js?v='+selection));
- assert.ok(application.includes('tradelink-draft-workspace.js?v='+selection));
+ assert.ok(app.includes('tradelink-ui.js?v='+selection+'-'+repeatRelease));
+ assert.ok(app.includes('tradelink-draft-workspace.js?v='+selection+'-'+repeatRelease));
+ assert.ok(ui.includes('tradelink-application.js?v='+selection+'-'+repeatRelease));
+ assert.ok(application.includes('tradelink-draft-workspace.js?v='+selection+'-'+repeatRelease));
 });
 
 test('shared reconciliation and deep links use shared read without altering paged rows',()=>{
