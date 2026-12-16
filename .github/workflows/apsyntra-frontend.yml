@@ -442,7 +442,7 @@ jobs:
       # CP-CRM-CF-04G: exercise the real FuelTrans module with disposable GoTrue,
       # PostgREST, and PostgreSQL services. No production credentials or data.
       - name: Verify FuelTrans two-session, token-refresh, and browser lifecycle in disposable services
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         run: |
           set -euo pipefail
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
