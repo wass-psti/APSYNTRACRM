@@ -69,7 +69,8 @@ DECLARE v_role text; r public.frt_requests; l public.frt_liquidations; v_existin
  v_reply jsonb; v_legacy_payload jsonb; v_key uuid; v_hash text; v_partial boolean; v_replace boolean:=false;
  v_submission_count integer; v_previous numeric(14,2):=0; v_submission_total numeric(14,2):=0;
  v_cumulative numeric(14,2):=0; v_remaining numeric(14,2):=0; v_submission_id uuid;
- v_revision timestamptz; v_items jsonb; v_attachments jsonb; v_files jsonb; v_legacy_hash text;
+ v_revision timestamptz; v_submission_at timestamptz; v_latest_submitted_at timestamptz;
+ v_items jsonb; v_attachments jsonb; v_files jsonb; v_legacy_hash text;
 BEGIN
  v_role:=private.frt_current_role(p_workspace_id);
  IF auth.uid() IS NULL OR v_role IS NULL THEN RAISE EXCEPTION 'FRT access denied' USING errcode='42501'; END IF;
@@ -100,7 +101,7 @@ BEGIN
  END IF;
  IF r.finance_approved_at IS NULL OR r.status IN ('CLOSED','REJECTED') OR (v_partial AND COALESCE(l.total_spent,0)>=r.total_amount)
   OR (NOT v_partial AND r.liquidation_status='APPROVED') THEN RAISE EXCEPTION 'Request not eligible for liquidation' USING errcode='23514'; END IF;
- SELECT count(*) INTO v_submission_count FROM public.frt_liquidation_submissions WHERE workspace_id=p_workspace_id AND fund_request_id=p_request_id;
+ SELECT count(*),max(submitted_at) INTO v_submission_count,v_latest_submitted_at FROM public.frt_liquidation_submissions WHERE workspace_id=p_workspace_id AND fund_request_id=p_request_id;
  IF NOT v_partial THEN
   IF v_submission_count>1 THEN RAISE EXCEPTION 'Refresh Fund Tracker to preserve cumulative liquidation history' USING errcode='40001'; END IF;
   IF v_submission_count=1 THEN
@@ -120,7 +121,9 @@ BEGIN
  v_submission_total:=COALESCE((v_reply->>'spentAmount')::numeric,0); v_revision:=(v_reply->>'revision')::timestamptz;
  v_cumulative:=v_previous+v_submission_total; v_remaining:=r.total_amount-v_cumulative;
  SELECT * INTO l FROM public.frt_liquidations WHERE workspace_id=p_workspace_id AND fund_request_id=p_request_id;
- UPDATE public.frt_liquidations SET total_spent=v_cumulative,excess_or_deficit=v_remaining,submission_hash=v_hash
+ v_submission_at:=GREATEST(clock_timestamp(),COALESCE(v_latest_submitted_at+interval '1 microsecond','-infinity'::timestamptz));
+ UPDATE public.frt_liquidations SET total_spent=v_cumulative,excess_or_deficit=v_remaining,
+  submission_hash=v_hash,submitted_at=v_submission_at
  WHERE workspace_id=p_workspace_id AND fund_request_id=p_request_id;
  SELECT COALESCE(jsonb_agg(jsonb_build_object('description',i.description,'vendor',i.vendor,'orInvoiceNo',i.or_invoice_no,'receiptDate',i.receipt_date,'amount',i.amount::text,'requestedAmount',i.requested_amount::text,'vendorAddress',i.vendor_address,'vendorTin',i.vendor_tin) ORDER BY i.created_at,i.id),'[]'::jsonb)
  INTO v_items FROM public.frt_liquidation_items i WHERE i.workspace_id=p_workspace_id AND i.liquidation_id=l.id;
@@ -128,14 +131,14 @@ BEGIN
  INTO v_attachments FROM public.frt_attachments a WHERE a.workspace_id=p_workspace_id AND a.fund_request_id=p_request_id AND a.liquidation_id=l.id
   AND a.object_path IN (SELECT x->>'path' FROM jsonb_array_elements(v_files) x);
  IF v_replace THEN
-  UPDATE public.frt_liquidation_submissions SET submitted_by=auth.uid(),submitted_at=l.submitted_at,notes=l.notes,total_spent=v_submission_total,
+  UPDATE public.frt_liquidation_submissions SET submitted_by=auth.uid(),submitted_at=v_submission_at,notes=l.notes,total_spent=v_submission_total,
    cumulative_spent=v_cumulative,remaining_amount=v_remaining,submission_key=v_key,submission_hash=v_hash,submission_revision=v_revision,
    items=v_items,attachments=COALESCE(v_existing.attachments,'[]'::jsonb)||v_attachments,reviewed_by=NULL,reviewed_at=NULL
   WHERE id=v_submission_id AND workspace_id=p_workspace_id;
  ELSE
   INSERT INTO public.frt_liquidation_submissions(workspace_id,liquidation_id,fund_request_id,submitted_by,submitted_at,notes,total_spent,cumulative_spent,
    remaining_amount,submission_key,submission_hash,submission_revision,items,attachments)
-  VALUES(p_workspace_id,l.id,p_request_id,auth.uid(),l.submitted_at,l.notes,v_submission_total,v_cumulative,v_remaining,v_key,v_hash,v_revision,v_items,v_attachments)
+  VALUES(p_workspace_id,l.id,p_request_id,auth.uid(),v_submission_at,l.notes,v_submission_total,v_cumulative,v_remaining,v_key,v_hash,v_revision,v_items,v_attachments)
   RETURNING id INTO v_submission_id;
  END IF;
  SELECT count(*) INTO v_submission_count FROM public.frt_liquidation_submissions WHERE workspace_id=p_workspace_id AND fund_request_id=p_request_id;
