@@ -249,7 +249,7 @@ test("Fund Tracker hosted release must match all seven exact public asset finger
   await assert.rejects(verifyFundTrackerHosted(manifest, "https://example.invalid", async () => new Response("", { status: 404 })), /Hosted response/);
 });
 
-test("standalone Fund Tracker routes override stale company snapshots during initial board reads", () => {
+test("standalone Fund Tracker routes override stale company snapshots during background board refreshes", () => {
   assert.equal(fundTrackerReadCompanyCode({
     standalone: true,
     routeCompanyCode: "PSTI",
@@ -285,7 +285,7 @@ test("ordinary Fund Tracker board navigation preserves its current signed compan
   }), null);
 });
 
-test("the FRT board hydration uses the route-aware company selection helper", () => {
+test("the FRT background reconciliation uses the route-aware company selection helper", () => {
   assert.match(app, /fundTrackerReadCompanyCode\(\{/);
   assert.match(app, /standalone:state\.frtStandalone===true/);
   assert.match(app, /routeCompanyCode:state\.frtRouteCompanyCode/);
