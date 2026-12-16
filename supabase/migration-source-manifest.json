@@ -3556,6 +3556,13 @@
       "file": "20261216180000_cp_tt_change_shift.sql",
       "bytes": 6418,
       "sha256": "770521dfacde88ae394e88058ff372a3d6e20d15069e73c1497c7eb95ee44e73"
+    },
+    {
+      "version": "20261216180001",
+      "name": "cp_frt_approval_workflow_01a6_finance_manager_parity",
+      "file": "20261216180001_cp_frt_approval_workflow_01a6_finance_manager_parity.sql",
+      "bytes": 16352,
+      "sha256": "f60d0d9f0456aab7e2fef09f6b1b7e2bcb566a381f985c6a2535b6d42b23f151"
     }
   ],
   "applied_only": [
