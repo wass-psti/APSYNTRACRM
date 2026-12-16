@@ -30,3 +30,19 @@ test('terminal and blocked states are preserved',()=>{
 test('partial liquidation does not change the recorded release stage',()=>{
   assert.equal(projectFRTApprovalStage({...gm,liquidationSettled:false,liquidationStatus:'APPROVED'},bank),'released');
 });
+
+test('request details present evidence-based stages and retain signed action routing',async()=>{
+  const {renderFRTFinanceReadOnly}=await import('../frt-finance-ui.js');
+  const id='11111111-1111-4111-8111-111111111111';
+  const result={status:'PASS',companyCode:'WASS',role:'FINANCE_APPROVER',companies:[{code:'WASS',name:'WASS'}],summary:{total_requests:1,completed:0,in_progress:0,pending:1,pending_liquidation_count:0},requests:[{requestId:id,title:'Test request',voucher:'DV-WASS-2026-001',dateNeeded:'2026-12-01',status:'PENDING_APPROVAL',filingStatus:'NOT_FILED'}]};
+  const render=(state,evidence,workflow=[])=>renderFRTFinanceReadOnly({result,selectedRequestId:id,detailResult:{status:'PASS',detail:{...state,voucher:'DV-WASS-2026-001',title:'Test request',dateNeeded:'2026-12-01',liquidationStatus:'NOT_SUBMITTED',liquidationSettled:false,closed:false,workflow},bankRelease:evidence},view:'tracker'});
+  const html=render(pending,noBank,[{code:'approve',label:'Finance approval',candidate:true}]);
+  assert.match(html,/data-frt-approval-stage="pending_finance_approval"/);
+  assert.match(html,/Finance Approval Required/);
+  assert.match(html,/Approve &amp; Endorse to GM/);
+  assert.doesNotMatch(render(pending,noBank),/Finance Approval Required/);
+  assert.match(render(finance,noBank),/data-frt-approval-stage="pending_gm_approval"/);
+  assert.match(render(gm,noBank),/data-frt-approval-stage="approved_for_release"/);
+  assert.match(render(gm,bank),/data-frt-approval-stage="released"/);
+  assert.match(render(gm,null),/data-frt-approval-stage="unknown"/);
+});
