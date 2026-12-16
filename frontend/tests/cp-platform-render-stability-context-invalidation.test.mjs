@@ -132,7 +132,7 @@ test('a genuine workspace transition does not use the unscoped unknown-RPC recov
  assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,1);
 });
 
-test('platform board refresh and local stale-view teardown remain context-neutral while workspace transitions remain explicit',()=>{
+test('platform board refresh is context-neutral while signed-view teardown and workspace transitions invalidate context',()=>{
  const app=readFileSync('frontend/app.js','utf8');
  const syncStart=app.indexOf('const platformSync=new PlatformSync({');
  const syncEnd=app.indexOf('const boardStructureClient=',syncStart);
@@ -140,7 +140,7 @@ test('platform board refresh and local stale-view teardown remain context-neutra
  const viewStart=app.indexOf('function invalidateSignedSyncView(');
  const viewEnd=app.indexOf('async function reconcilePlatformSync(',viewStart);
  assert.ok(viewStart>=0&&viewEnd>viewStart);
- assert.ok(app.slice(viewStart,viewEnd).includes('db.invalidateBoardCache(null,{invalidateContext:false})'));
+ assert.ok(app.slice(viewStart,viewEnd).includes('db.invalidateBoardCache();'));
  const refreshStart=app.indexOf('async function refreshVerifiedWorkspace(request){');
  const refreshEnd=app.indexOf('async function loadUserRoleManagement()',refreshStart);
  const refresh=app.slice(refreshStart,refreshEnd);assert.match(refresh,/invalidateContext:incomingScopeChanged/);
