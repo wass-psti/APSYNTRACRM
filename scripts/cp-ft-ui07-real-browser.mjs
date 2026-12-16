@@ -116,6 +116,11 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
   }
   const reporter=await openActor(actors.call_center_specialist,'create-ticket');
   await reporter.pick('#ticket-form').waitFor();
+  const clientReporter=await openActor(actors.unioil,'create-ticket');
+  await clientReporter.pick('#ticket-form').waitFor();
+  assert.equal(await clientReporter.pick('[data-station-manual]').isVisible(),true,'Client reporter retains the typed station field');
+  assert.equal(await clientReporter.pick('[data-station-select]').isVisible(),false,'Client reporter does not receive the restricted station registry picker');
+  assert.equal(clientReporter.stationReads(),0,'Client reporter must not call the internal Station Manager RPC');
   await reporter.pick('[data-client-choice="UNIOIL"]').click();
   assert.equal(await reporter.pick('[data-station-select] option[value="TEST07"]').count(),1,'Disposable Station Manager row is present in the select');
   await reporter.pick('[data-station-select]').selectOption('TEST07',{timeout:12000});
