@@ -278,7 +278,8 @@ BEGIN
   'id',r.id,'workspace_id',r.workspace_id,'company_code',r.company_code,
   'voucher_no',r.voucher_no,'title',r.title,'status',r.status,
   'liquidation_status',r.liquidation_status,
-  'liquidation_balance',jsonb_build_object('requested_amount',r.total_amount::text,'cumulative_spent_amount',v_cumulative::text,'remaining_amount',v_remaining::text,'submission_count',v_submission_count,'settled',v_settled),
+  'liquidation_settled',v_settled,
+  'liquidation_balance',CASE WHEN v_role IN ('FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER') THEN jsonb_build_object('requested_amount',r.total_amount::text,'cumulative_spent_amount',v_cumulative::text,'remaining_amount',v_remaining::text,'submission_count',v_submission_count,'settled',v_settled) ELSE NULL END,
   'date_needed',r.date_needed,
   'finance_approved_at',r.finance_approved_at,
   'transfer_confirmed_at',r.transfer_confirmed_at,
@@ -383,7 +384,6 @@ BEGIN
   'recordedAt',b.recorded_at,
   'deadlineAt',CASE WHEN b.id IS NULL THEN NULL ELSE b.executed_at+interval '3 days' END,
   'liquidationStatus',r.liquidation_status,
-  'cumulativeSpentAmount',COALESCE(l.total_spent,0)::text,'remainingAmount',v_remaining::text,
   'liquidationSettled',v_settled,'submissionCount',v_submission_count,
   'overdue',CASE WHEN b.id IS NULL OR v_settled THEN false ELSE (b.executed_at+interval '3 days')<now() END,
   'source',CASE WHEN b.id IS NULL THEN 'NO_BANK_EXECUTION' ELSE 'STAFF_RECORDED_BANK_EVIDENCE' END
