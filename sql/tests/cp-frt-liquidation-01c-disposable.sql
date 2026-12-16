@@ -142,6 +142,13 @@ BEGIN
  IF old_reply->>'spentAmount'<>'30.00' OR snap->>'spentAmount'<>'30.00' OR snap->>'submissionCount'<>'1'
   OR snap->'submissions'->0->>'totalSpent'<>'30.00'
  THEN RAISE EXCEPTION 'Legacy single-submission replacement compatibility changed'; END IF;
+ replay:=public.frt_submit_liquidation_v2(ws,legacy_req,jsonb_build_object('detailVersion',1,
+  'items',jsonb_build_array(jsonb_build_object('description','Legacy corrected','receiptDate',CURRENT_DATE::text,'amount','30.00')),
+  'attachments','[]'::jsonb,'submissionKey',legacy_key2,'expectedRevision',snap->>'revision','submissionMode','PARTIAL'));
+ IF replay->>'replayed'<>'true' OR replay->>'submissionId'<>snap->'submissions'->0->>'id'
+  OR replay->>'submissionTotal'<>'30.00'
+  OR (SELECT count(*) FROM public.frt_liquidation_submissions WHERE workspace_id=ws AND fund_request_id=legacy_req)<>1
+ THEN RAISE EXCEPTION 'Pre-migration idempotent replay was not preserved when new client enables partial mode'; END IF;
 
  -- Requestors retain the existing restricted detail projection (no individual financial balance).
  UPDATE public.frt_memberships SET role='REQUESTOR' WHERE workspace_id=ws AND user_id=actor;
