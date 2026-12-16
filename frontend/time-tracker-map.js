@@ -22,7 +22,7 @@ const isPoint=p=>p&&['in','out'].includes(p.kind)&&
  typeof p.timestamp==='string'&&Number.isFinite(Date.parse(p.timestamp))&&
  typeof p.userId==='string'&&typeof p.recordId==='string';
 function mapPointsSignature(points){
- return JSON.stringify((Array.isArray(points)?points:[]).filter(isPoint).map(point=>[
+ return JSON.stringify((Array.isArray(points)?points:[]).filter(isPoint).slice(0,500).map(point=>[
   point.userId,point.recordId,point.kind,point.timestamp,
   point.latitude,point.longitude,point.accuracyM
  ]));
