@@ -74,6 +74,8 @@ const bundle = readFileSync("frontend/apsyntra-styles.bundle.css", "utf8");
 const htmlEntry = readFileSync("index.html", "utf8");
 const pagesSmoke = readFileSync("scripts/pages-smoke.mjs", "utf8");
 const native = readFileSync("frontend/fund-tracker-native.js", "utf8");
+const reactOverview = readFileSync("frontend/apps/FundTracker/ui/components/FundTrackerOverview.js", "utf8");
+const reactHost = readFileSync("frontend/fund-tracker-react-host.js", "utf8");
 const routeModule = readFileSync("frontend/fund-tracker-application.js", "utf8");
 
 test("Fund Tracker resolves only the existing authoritative board and never provisions a replacement", () => {
@@ -112,7 +114,7 @@ test("native adapter composes the existing signed FRT domain APIs instead of int
   for (const method of [
     "createRequest(", "updateFiling(", "updateRequestDate(",
     "loadPersonAssignment(", "savePersonAssignment(", "executeAction(",
-    "loadLiquidation(", "submitLiquidation(", "loadBankExecution(",
+    "loadLiquidation(", "submitLiquidation(", "submitLiquidationBatch(", "loadBankExecution(",
     "recordBankExecution(", "loadComments(", "addComment(", "loadAuditPage(",
     "auditCsv(", "projectNotifications(", "loadDeadlineSnapshots(",
     "loadAgingSummary(", "loadArchive(", "restoreRequest(", "loadVoucher(",
@@ -124,6 +126,9 @@ test("native adapter composes the existing signed FRT domain APIs instead of int
   for (const projection of ["projectFRTAccountingSnapshot","projectFRTCompanyProfile","projectFRTWorkflowProgress","projectFRTVoucherSnapshot","validateFRTReceipts","describeFRTBankExecution"]) assert.ok(native.includes(projection), projection);
   assert.equal(native.includes("createClient"), false);
   assert.equal(native.includes(".rpc("), false);
+  assert.ok(reactOverview.includes("frt-batch-liquidate"));
+  assert.ok(reactOverview.includes("clipboard-list"));
+  assert.ok(reactHost.includes("cp-frt-liquidation-01b-20261216"));
 });
 
 test("native renderer keeps semantic application structure and existing FRT delegated actions", () => {
@@ -139,6 +144,7 @@ test("native renderer keeps semantic application structure and existing FRT dele
     'data-action="frt-finance-view" data-view="tracker"',
     'data-action="frt-finance-view" data-view="executive"',
     'data-action="frt-finance-refresh"',
+    'data-action="frt-batch-liquidate"',
     'data-frt-section="new"',
     'data-frt-section="archive"',
     'data-frt-section="activity"',
@@ -148,7 +154,7 @@ test("native renderer keeps semantic application structure and existing FRT dele
 
 test("Fund Tracker route reuses the existing board host, adapter, renderer and delegated event state", () => {
   for (const fragment of [
-    "import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-company-management-01a-20261216'",
+    "import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-liquidation-01b-20261216'",
     "import {renderFundTrackerNative} from './fund-tracker-ui.js'",
     "db.nativeApplicationBoardContext('fund-released-tracker')",
     "if(parts[0]==='fund-tracker'){",
@@ -160,6 +166,7 @@ test("Fund Tracker route reuses the existing board host, adapter, renderer and d
     "fundTracker.searchRequests(query,{limit})",
     "getHref:row=>fundTrackerRecordHref(row.companyCode,row.requestId)",
     "workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards)",
+    "case 'frt-batch-liquidate':",
     "case 'frt-finance-view':",
     "case 'frt-finance-detail':",
     "case 'frt-finance-action':",
@@ -175,7 +182,7 @@ test("Fund Tracker route reuses the existing board host, adapter, renderer and d
     "fundTracker.createRequest(", "fundTracker.updateFiling(",
     "fundTracker.updateRequestDate(", "fundTracker.loadPersonAssignment(",
     "fundTracker.savePersonAssignment(", "fundTracker.executeAction(",
-    "fundTracker.loadLiquidation(", "fundTracker.submitLiquidation(",
+    "fundTracker.loadLiquidation(", "fundTracker.submitLiquidation(", "fundTracker.submitLiquidationBatch(",
     "fundTracker.loadBankExecution(", "fundTracker.recordBankExecution(",
     "fundTracker.loadComments(", "fundTracker.addComment(",
     "fundTracker.loadAuditPage(", "fundTracker.loadDeadlineSnapshots(",
