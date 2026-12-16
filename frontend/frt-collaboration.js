@@ -161,7 +161,7 @@ export function projectFRTNotifications({events=[],requests=[],bankSnapshots=[],
  }
  for(const request of requests){
   const stage=request.approvalStage;
-  const title=stage==='pending_finance_approval'&&['FINANCE_APPROVER','GENERAL_MANAGER'].includes(approvalRole)?'Finance approval awaiting review':stage==='pending_gm_approval'&&approvalRole==='GENERAL_MANAGER'?'GM approval awaiting review':null;
+  const title=stage==='pending_finance_approval'&&['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'].includes(approvalRole)?'Finance approval awaiting review':stage==='pending_gm_approval'&&approvalRole==='GENERAL_MANAGER'?'GM approval awaiting review':null;
   if(title)notifications.push({id:'approval-'+request.requestId,type:'event',title,message:request.voucher+' · '+request.title,requestId:request.requestId,createdAt:null,sortAt:Number.MAX_SAFE_INTEGER-2});
  }
  for(const entry of bankSnapshots){
