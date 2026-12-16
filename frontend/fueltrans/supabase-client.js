@@ -60,7 +60,7 @@ async function request(url,{method='GET',token=null,body,extra={},timeout=15000,
  const isCurrent=()=>Boolean(context&&context.isCurrent()&&(!mountedContext||host===context));
  if(!isCurrent())throw Error('FuelTrans view is no longer active.');
  if(parsed.pathname.startsWith('/rest/')){
-  const workspace=body?.workspace_id||body?.p_workspace_id||parsed.searchParams.get('workspace_id')?.replace(/^eq\./,'')||(/^\/rest\/v1\/rpc\/fueltrans_(station_|technician_analytics_|downtime_rates_)/.test(parsed.pathname)?parsed.searchParams.get('p_workspace_id'):undefined);
+  const workspace=body?.workspace_id||body?.p_workspace_id||parsed.searchParams.get('workspace_id')?.replace(/^eq\./,'')||(/^\/rest\/v1\/rpc\/fueltrans_(station_|technician_analytics_|downtime_rates_|role_roster_v1$)/.test(parsed.pathname)?parsed.searchParams.get('p_workspace_id'):undefined);
   if(workspace!==context.workspaceId)throw Error('FuelTrans workspace does not match the active board.');
   if(method!=='GET'&&!await fuelTransPermission(context,parsed.pathname.endsWith('/fueltrans_memberships')?'manage':'edit'))throw Error('Board editing permission is required.');
   if(!isCurrent())throw Error('FuelTrans access changed.');

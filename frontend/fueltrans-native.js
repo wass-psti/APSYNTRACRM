@@ -1,4 +1,4 @@
-import {mountFuelTrans} from './fueltrans/app.js?v=ft-station-reporter-fallback-01';
+import {mountFuelTrans} from './fueltrans/app.js?v=ft-station-picker-32';
 import {connectFuelTrans} from './fueltrans/supabase-client.js';
 import {registeredRoleNameMap} from './registered-role-name.js';
 import {ProfileAvatarClient} from './profile-avatar-client.js';
