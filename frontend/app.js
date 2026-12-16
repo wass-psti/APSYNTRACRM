@@ -4378,7 +4378,7 @@ function invalidateSignedSyncView({preserveAuth=false,error=null}={}){
  performanceProfileAbort?.abort();performanceProfileAbort=null;
  state.performanceReport=null;state.performanceBusy=false;
  boardPreferences.clearMemory();
- boardCacheChannel.stop();db.invalidateBoardCache(null,{invalidateContext:false});
+ boardCacheChannel.stop();db.invalidateBoardCache();
  crmRoleReadGeneration++;crmRoleLastReadAt=0;state.crmRoleSnapshot=null;state.appOrder=null;setMemberAvatars(null);memberAvatarRead={workspace:null,at:0};
  workspaceRelationReadGeneration++;state.workspaceRelationSnapshot=null;state.workspaceNameSnapshot=null;
  state.board=null;state.boardUi=null;state.boards=[];state.tradeLinkDraft=initialTradeLinkDraftView();
