@@ -15,7 +15,6 @@ declare r public.frt_requests; reason text; reference text; remarks text; gm_cle
  if p_action='approve' then
    if not private.frt_has_role(p_workspace_id,'FINANCE_APPROVER','GENERAL_MANAGER') then raise exception 'Insufficient permissions'; end if;
    if r.status<>'PENDING_APPROVAL' then raise exception 'Request is not eligible for approval'; end if;
-   if r.requestor_id=auth.uid() then raise exception 'Self approval is not permitted' using errcode='42501'; end if;
    remarks:=nullif(trim(coalesce(p_payload->>'remarks','')),'');
    if length(remarks)>500 then raise exception 'Approval remarks exceed 500 characters' using errcode='22023'; end if;
    update public.frt_requests set status='IN_PROGRESS',finance_approved_by=auth.uid(),finance_approved_at=now(),updated_at=now() where workspace_id=p_workspace_id and id=p_request_id;
@@ -39,7 +38,6 @@ declare r public.frt_requests; reason text; reference text; remarks text; gm_cle
  elsif p_action='transfer' then
    if not private.frt_has_role(p_workspace_id,'GENERAL_MANAGER') then raise exception 'Insufficient permissions'; end if;
    if r.finance_approved_at is null or r.transfer_confirmed_at is not null or r.status in ('CLOSED','REJECTED') then raise exception 'Request is not eligible for General Manager verification'; end if;
-   if r.requestor_id=auth.uid() then raise exception 'Self approval is not permitted' using errcode='42501'; end if;
    reference:=nullif(trim(coalesce(p_payload->>'reference','')),'');
    remarks:=nullif(trim(coalesce(p_payload->>'remarks','')),'');
    if length(remarks)>500 or length(reference)>120 then raise exception 'Invalid GM approval remarks or reference' using errcode='22023'; end if;
@@ -190,10 +188,10 @@ BEGIN
    'authority','SERVER_ROLE_AND_LIFECYCLE_PREVIEW_ONLY'
   ) ORDER BY a.ord)
   FROM (VALUES
-   (1,'approve',(v_role IN ('FINANCE_APPROVER','GENERAL_MANAGER') AND r.status='PENDING_APPROVAL' AND r.requestor_id IS DISTINCT FROM auth.uid())),
+   (1,'approve',(v_role IN ('FINANCE_APPROVER','GENERAL_MANAGER') AND r.status='PENDING_APPROVAL')),
    (2,'approve/revoke',(v_role IN ('FINANCE_APPROVER','GENERAL_MANAGER') AND r.finance_approved_at IS NOT NULL AND r.status NOT IN ('CLOSED','REJECTED') AND r.liquidation_status='NOT_SUBMITTED' AND NOT v_bank_recorded)),
    (3,'reject',(v_role IN ('FINANCE_APPROVER','GENERAL_MANAGER') AND r.status='PENDING_APPROVAL')),
-   (4,'transfer',(v_role='GENERAL_MANAGER' AND r.finance_approved_at IS NOT NULL AND r.transfer_confirmed_at IS NULL AND r.status NOT IN ('CLOSED','REJECTED') AND r.requestor_id IS DISTINCT FROM auth.uid())),
+   (4,'transfer',(v_role='GENERAL_MANAGER' AND r.finance_approved_at IS NOT NULL AND r.transfer_confirmed_at IS NULL AND r.status NOT IN ('CLOSED','REJECTED'))),
    (5,'transfer/revoke',(v_role='GENERAL_MANAGER' AND r.transfer_confirmed_at IS NOT NULL AND r.status NOT IN ('CLOSED','REJECTED') AND NOT v_bank_recorded)),
    (6,'close',(v_role IN ('FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER') AND r.finance_approved_at IS NOT NULL AND r.status NOT IN ('CLOSED','REJECTED') AND r.liquidation_status='APPROVED' AND v_settled)),
    (7,'archive',(v_role='GENERAL_MANAGER' AND r.archived_at IS NULL)),
