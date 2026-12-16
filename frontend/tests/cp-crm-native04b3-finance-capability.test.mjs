@@ -56,7 +56,7 @@ test("existing active workspace/domain memberships determine potential actors", 
     assert.ok(source.includes(`'${gate}'`), gate);
 });
 
-test("GENERAL_MANAGER already has finance approval, liquidation and closure in existing contracts", () => {
+test("Finance Manager and Finance Approver share Finance-stage capabilities while GM verification stays exclusive", () => {
   const approve = /v_role IN \('FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'\)/;
   const close =
     /v_role IN \('FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'\)/;
@@ -69,6 +69,10 @@ test("GENERAL_MANAGER already has finance approval, liquidation and closure in e
   assert.match(
     source,
     /role IN \('FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'\) AS may_close/,
+  );
+  assert.match(
+    source,
+    /role IN \\('FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'\\) AS may_approve_liquidation/,
   );
   assert.match(
     domain,
