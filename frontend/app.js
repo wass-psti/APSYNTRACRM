@@ -9397,16 +9397,14 @@ async function openFRTAttachmentsDialog(requestId,request,mode='attachments'){
   if(mime==='application/pdf'||imageTypes.has(mime)){
    frtAttachmentPreviewUrl=URL.createObjectURL(new Blob([file.bytes],{type:mime}));
    if(mime==='application/pdf'){
-    const frame=document.createElement('iframe');frame.src=frtAttachmentPreviewUrl;
-    frame.title='Preview of '+file.name;frame.style.width='100%';frame.style.height='65vh';
-    frame.style.border='0';frame.style.background='white';host.append(frame);
+    const frame=document.createElement('iframe');frame.className='frt-attachment-preview-frame';
+    frame.src=frtAttachmentPreviewUrl;frame.title='Preview of '+file.name;host.append(frame);
    }else{
-    const image=document.createElement('img');image.src=frtAttachmentPreviewUrl;image.alt='Preview of '+file.name;
-    image.style.display='block';image.style.maxWidth='100%';image.style.maxHeight='65vh';
-    image.style.objectFit='contain';host.append(image);
+    const image=document.createElement('img');image.className='frt-attachment-preview-image';
+    image.src=frtAttachmentPreviewUrl;image.alt='Preview of '+file.name;host.append(image);
    }
   }else if(['text/plain','text/csv'].includes(mime)){
-   const pre=document.createElement('pre');pre.style.maxHeight='50vh';pre.style.overflow='auto';
+   const pre=document.createElement('pre');pre.className='frt-attachment-preview-text';
    if(file.bytes.byteLength<=2*1024*1024)pre.textContent=await new Blob([file.bytes]).text();
    else pre.textContent='Text preview is limited to 2 MiB. Download the original file to view the complete contents.';
    if(current())host.append(pre);
