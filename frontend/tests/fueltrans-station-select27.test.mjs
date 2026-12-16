@@ -150,3 +150,29 @@ test('the real ticket picker gives reporters a registry selection without callin
  select.value='U01';callbacks.change();
  assert.equal(name.value,'Unioil Site');assert.equal(panel.hidden,false);
 });
+
+test('real station transport allows the new reporter RPC only as a signed same-workspace GET',async()=>{
+ const {callStationRpc,connectFuelTrans}=await import('../fueltrans/supabase-client.js');
+ const workspaceId='11111111-1111-4111-8111-111111111111',userId='22222222-2222-4222-8222-222222222222';
+ const context={workspaceId,userId,boardId:'33333333-3333-4333-8333-333333333333',isCurrent:()=>true,
+  auth:{getVerifiedUser:async()=>({id:userId}),token:async()=> 'test-token'},
+  api:{context:async()=>({user_id:userId,workspace_id:workspaceId}),
+   board:async()=>({board:{workspace_id:workspaceId,name:'FuelTrans Standalone'}}),
+   allowed:async(_,required)=>required==='view',rpc:async()=>true}};
+ const disconnect=connectFuelTrans(context),originalFetch=globalThis.fetch,requests=[];
+ globalThis.fetch=async(url,options)=>{
+  requests.push([new URL(url),options]);
+  return new Response(JSON.stringify({contract:'fueltrans-ticket-stations-v1',workspaceId,clientCode:'UNIOIL',stations:[]}),{headers:{'content-type':'application/json'}});
+ };
+ try{
+  const data=await callStationRpc('fueltrans_ticket_station_options_v1',{p_workspace_id:workspaceId});
+  assert.equal(data.contract,'fueltrans-ticket-stations-v1');
+  assert.equal(requests[0][0].pathname,'/rest/v1/rpc/fueltrans_ticket_station_options_v1');
+  assert.equal(requests[0][0].searchParams.get('p_workspace_id'),workspaceId);
+  assert.equal(requests[0][1].method,'GET');
+  assert.equal(requests[0][1].headers.Authorization,'Bearer test-token');
+  await assert.rejects(callStationRpc('fueltrans_ticket_station_options_v1',{p_workspace_id:userId}),/workspace does not match/);
+  await assert.rejects(callStationRpc('fueltrans_ticket_station_options_v1',{p_workspace_id:workspaceId,p_client:'ARAMCO'}),/Unexpected station request/);
+  assert.equal(requests.length,1);
+ }finally{globalThis.fetch=originalFetch;disconnect();}
+});
