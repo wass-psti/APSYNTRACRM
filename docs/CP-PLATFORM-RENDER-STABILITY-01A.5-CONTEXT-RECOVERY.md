@@ -19,7 +19,7 @@ Prevent unrelated Fund Tracker, Material Sourcing, Order Intake, and board-domai
 3. Classify Material Sourcing atomic item/pricing writers as board mutations. Their successful commit invalidates board snapshots and publishes the existing board hint, but does not invalidate signed context when no board ID is supplied.
 4. Keep the VOLATILE material receipt lookup non-board and non-retryable.
 5. Make platform board refresh and local stale-view teardown context-neutral. Actual sign-out/session reset and confirmed workspace transitions continue to invalidate context.
-6. Permit exactly one fresh signed-context read after an uncategorized-operation invalidation when the original response identifies a valid workspace and the signed session is unchanged. The fresh response must confirm that same workspace. No mutation is retried.
+6. Permit exactly one fresh signed-context read after an uncategorized-operation invalidation when the original response identifies a valid workspace and the signed session is unchanged. Wait for the in-flight unknown operation to settle first. The fresh response must confirm that same workspace. No mutation is retried.
 7. Preserve conservative invalidation for truly unknown RPCs and terminal handling for session/actor changes, workspace changes, denials, and a second generation change.
 
 ## Acceptance criteria
@@ -27,7 +27,7 @@ Prevent unrelated Fund Tracker, Material Sourcing, Order Intake, and board-domai
 - The volatile receipt lookup remains non-retryable and does not invalidate context.
 - Known board writes invalidate board snapshots only after a successful receipt; known non-board writes do not flush board snapshots.
 - Board writes without p_board_id never invalidate signed context.
-- A normal signed context request racing an unknown RPC can recover with at most two context reads, only when the original and fresh responses confirm the same workspace and the actor/token remain unchanged.
+- A normal signed context request racing an unknown RPC can recover with at most two context reads, only after the unknown operation settles and when the original and fresh responses confirm the same workspace and the actor/token remain unchanged.
 - A different workspace, changed actor/token, sign-out, actual workspace transition, server denial, or repeated invalidation is not accepted or retried beyond the single read recovery.
 - Platform board refresh remains context-neutral; real session and workspace transitions remain explicit.
 - Existing Order Intake contracts and all Fund Tracker liquidation/company workflows remain unchanged.
