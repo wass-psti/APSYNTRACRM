@@ -190,7 +190,7 @@ async function run(){
   await a.evaluate('acceptance.publishWideHint()');
   await until(async()=> (await b.evaluate('acceptance.stats().updates')).some(event=>event.boardId===null));
   assert.equal(await b.evaluate('acceptance.contextGeneration()'),scopeGeneration);
-  assert.deepEqual(await b.evaluate('acceptance.finishContext()'),{workspaceId:WS,reads:1});
+  assert.deepEqual(await b.evaluate('acceptance.finishContext()'),{ok:true,workspaceId:WS,reads:1});
   assert.equal(await b.evaluate('acceptance.startContext()'),1);
   await b.evaluate('acceptance.invalidateContext()');
   assert.deepEqual(await b.evaluate('acceptance.finishContext()'),{ok:true,workspaceId:WS,reads:2});
