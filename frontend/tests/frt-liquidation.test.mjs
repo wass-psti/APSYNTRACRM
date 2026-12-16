@@ -11,27 +11,33 @@ const items=[
  {description:'Travel expenses',receiptDate:'2026-11-12',amount:'18.25',orInvoiceNo:'OR-1'},
  {description:'Materials',receiptDate:'2026-11-13',amount:'31.75',orInvoiceNo:'INV-2'}
 ];
-const snapshot={workspaceId:ws,requestId,eligible:true,revision:null,
- requestedAmount:'100.00',spentAmount:'0.00',remainingAmount:'100.00',reconciliationState:'NOT_SUBMITTED',items:[]};
+const snapshot={workspaceId:ws,requestId,eligible:true,settled:false,revision:null,
+ requestedAmount:'100.00',spentAmount:'0.00',remainingAmount:'100.00',reconciliationState:'NOT_SUBMITTED',
+ submissionCount:0,latestSubmissionId:null,submissions:[],items:[],detailVersion:1,attachments:[]};
 function fixture({foreign=false,denied=false,stale=false,readOnly=false}={}){
- const calls=[];let stored=snapshot,revisionCount=0,receiptKey='';
+ const calls=[];let stored={...snapshot},receiptKey='',savedReply=null;
  const auth={userId:actor,async getVerifiedUser(){return {id:actor};}};
  const api={async context(){return {user_id:actor,workspace_id:ws,profile:{status:'active'}};},
  async rpc(name,args){calls.push(name);
-  if(name==='frt_bootstrap')return {membership:{user_id:actor,workspace_id:ws,
-   status:'active',enabled:true,role:'REQUESTOR'}};
+  if(name==='frt_bootstrap')return {membership:{user_id:actor,workspace_id:ws,status:'active',enabled:true,role:'REQUESTOR'}};
   if(name==='frt_liquidation_snapshot')return foreign?{...stored,workspaceId:actor}:stored;
   if(name==='frt_submit_liquidation_v2'){
    if(denied)throw Object.assign(new Error('Forbidden'),{status:403});
    if(stale)throw Object.assign(new Error('Stale'),{code:'40001'});
    if(readOnly)throw Error('Uncertain');
-   if(receiptKey!==args.p_payload.submissionKey){
-    revisionCount++;receiptKey=args.p_payload.submissionKey;
-    stored={...stored,revision:'2026-11-13 12:00:00+00',items:args.p_payload.items,
-     spentAmount:'50.00',remainingAmount:'50.00',reconciliationState:'UNLIQUIDATED',liquidationStatus:'SUBMITTED'};
-   }
-   return {ok:true,revision:stored.revision,spentAmount:stored.spentAmount,
-    remainingAmount:stored.remainingAmount,replayed:revisionCount!==1};
+   if(receiptKey===args.p_payload.submissionKey)return {...savedReply,replayed:true};
+   receiptKey=args.p_payload.submissionKey;
+   const revision='2026-11-13 12:00:00+00';
+   const submissionId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+   const entry={id:submissionId,revision,submittedAt:'2026-11-13T12:00:00Z',
+    totalSpent:'50.00',cumulativeSpentAmount:'50.00',remainingAmount:'50.00',reviewedAt:null,
+    items:args.p_payload.items,attachments:[]};
+   stored={...stored,revision,items:args.p_payload.items,spentAmount:'50.00',remainingAmount:'50.00',
+    settled:false,eligible:true,reconciliationState:'UNLIQUIDATED',liquidationStatus:'SUBMITTED',
+    submissionCount:1,latestSubmissionId:submissionId,submissions:[entry]};
+   savedReply={ok:true,submissionId,revision,submissionTotal:'50.00',spentAmount:'50.00',
+    remainingAmount:'50.00',replayed:false,submissionCount:1};
+   return savedReply;
   }
   throw Error('Unexpected RPC '+name);
  }};
@@ -76,8 +82,9 @@ test('foreign workspace response, unlisted request, signed denial, and stale rev
  assert.equal(missing.calls.length,0);
 });
 test('HTML escapes receipt purpose and does not invent banking release',()=>{
- const html=renderFRTLiquidationForm({...snapshot,items:[{...items[0],description:'<img src=x>'}]});
+ const html=renderFRTLiquidationForm({...snapshot,submissions:[{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',revision:'2026-11-13T12:00:00Z',submittedAt:'2026-11-13T12:00:00Z',totalSpent:'1.00',cumulativeSpentAmount:'1.00',remainingAmount:'99.00',reviewedAt:null,items:[{...items[0],amount:'1.00',description:'<img src=x>'}],attachments:[]}]});
  assert.doesNotMatch(html,/<img src=x>/);
+ assert.match(html,/Submission history/);
  assert.match(html,/&lt;img src=x&gt;/);
  assert.doesNotMatch(html,/Bank transferred|Released amount/i);
 });
@@ -102,11 +109,14 @@ test('draft reconciliation preserves signed amount and exact cent arithmetic',()
  assert.deepEqual(projectFRTDraftReconciliation('0.30',[
   {...items[0],amount:'0.10'},{...items[1],amount:'0.20'}
  ]),{totalSpent:'0.30',balanceLabel:'Balanced',balanceAmount:'0.00'});
+ assert.deepEqual(projectFRTDraftReconciliation('100.00',[{...items[0],amount:'20.00'}],'30.00'),
+  {totalSpent:'20.00',balanceLabel:'To Return',balanceAmount:'50.00'});
 });
 test('draft balance markup is distinct from saved balance and escapes source data',()=>{
  const html=renderFRTLiquidationForm({...snapshot,requestedAmount:'100.00'});
  assert.match(html,/data-frt-liquidation-requested="100.00"/);
  assert.match(html,/data-frt-liquidation-draft-balance/);
- assert.match(html,/Authoritative request amount/);
- assert.match(html,/Saved liquidation/);
+ assert.match(html,/Original request/);
+ assert.match(html,/Cumulative submitted/);
+ assert.match(html,/data-frt-liquidation-previous-spent="0.00"/);
 });
