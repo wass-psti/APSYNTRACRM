@@ -893,17 +893,23 @@ function bindStationPicker27(form,member,currentClient){
   panel.innerHTML=renderStationLocation(location);
   panel.hidden=!location;
  };
- // Client reporters use the ticket-only station projection, not Station Manager.
+ // The reporter list never exposes Station Manager data. Keep the mainline
+ // emergency fallback only when the ticket-only service is unavailable.
  const reporterClient=clientForMembership(member);
+ const manual=form.querySelector('[data-station-manual]');
+ function setManual(active,note){
+  if(!manual)return;
+  select.hidden=active;select.disabled=active||select.disabled;select.required=!active;
+  manual.hidden=!active;manual.disabled=!active;manual.required=active;
+  nameField.readOnly=!active;
+  if(active){nameField.placeholder='Enter station name';showPanel(null);}
+  showNote(note);
+ }
  if(!reporterClient&&!STATION_ROLES01.includes(member.role)){
-  select.innerHTML=stationSelectOptions([]);
-  select.options[0].textContent='Station list unavailable';
-  select.disabled=true;
-  showNote('No station list is available for your role.');
-  showPanel(null);
+  setManual(true,'Report the station by name; your role does not read the station registry.');
   return {refresh(){}};
  }
- let client=currentClient(),registry=null,failure='',loading=false,retried=false;
+ let client=currentClient(),registry=null,failure='',loading=false,retried=false,manualFallback=false;
  note.setAttribute('aria-live','polite');
  function setName(value){
   nameField.value=value;
@@ -921,10 +927,14 @@ function bindStationPicker27(form,member,currentClient){
   }else if(loading){
    select.options[0].textContent='Loading stations…';
    showNote('');
+  }else if(failure){
+   setManual(!reporterClient||manualFallback,failure);
+   return;
   }else if(!options.length){
-   select.options[0].textContent=failure?'Station list unavailable':'No stations listed';
-   showNote(failure||('No '+client+' stations are recorded in Station Manager yet. Add one there first.'));
+   select.options[0].textContent='No stations listed';
+   showNote('No '+client+' stations are recorded in Station Manager yet. Add one there first.');
   }else showNote('Stations come from Station Manager.');
+  setManual(false,note.textContent);
   showPanel(stationLocationFor(registry,client,select.value));
  }
  select.addEventListener('change',()=>{
@@ -934,25 +944,27 @@ function bindStationPicker27(form,member,currentClient){
  });
  async function load(){
   if(loading)return;
-  loading=true;failure='';render();
+  loading=true;failure='';manualFallback=false;render();
   try{
    if(reporterClient){
-    const options=await callStationRpc('fueltrans_ticket_station_options_v1',{p_workspace_id:workspaceId});
-    registry=parseReporterStationRegistry(options,workspaceId,reporterClient);
+    registry=parseReporterStationRegistry(await callStationRpc('fueltrans_ticket_station_options_v1',
+     {p_workspace_id:workspaceId}),workspaceId,reporterClient);
    }else{
     registry=parseStationRegistry(await callStationRpc('fueltrans_station_list_v1',{p_workspace_id:workspaceId}),workspaceId);
    }
-   failure='';
-  }
-  catch(error){
+  }catch(error){
    registry=null;
-   failure=reporterClient?'The ticket station list is unavailable. Ask FuelTrans support if the problem continues.':
+   manualFallback=error?.code==='PGRST202'||Number(error?.status)>=500||
+    error?.name==='TypeError'||/timed out/i.test(String(error?.message||''));
+   failure=reporterClient?
+    (manualFallback?'The ticket station list is temporarily unavailable. Enter the station ID and name.':
+     'The ticket station list could not be verified. Ask FuelTrans support.'):
     registryFallbackNote(error);
   }
   loading=false;render();
   // One silent retry in place of the removed Retry button: a transient network
   // failure must not strand a form that no longer has a way to type a station.
-  if(failure&&!retried){retried=true;setTimeout(()=>{if(form.isConnected&&!registry)void load();},1500);}
+  if(failure&&!retried){retried=true;setTimeout(()=>{if(form.isConnected&&!registry&&!manual?.value&&!nameField.value)void load();},1500);}
  }
  void load();
  return {refresh(){
@@ -1143,8 +1155,8 @@ function createForm(){
   const submit=document.getElementById('create-submit');
   const disabled=Boolean(!valid||state.busy||submitted||pending);
   if(submit.disabled!==disabled)submit.disabled=disabled;
-  // CP-FT-CREATE-33: Submit only turns green once every step is complete.
-  submit.classList.toggle('is-ready',!disabled);
+  // Submit greens itself through #create-submit:not(:disabled); only the new
+  // visible hint needs a state class.
   document.getElementById('create-submit-status')?.classList.toggle('is-ready',valid&&!pending&&!submitted);
   announce('create-submit-status',pending?'Verify the previous uncertain submission before creating another ticket.':
    submitted?'Ticket submission has been processed.':state.busy?'Verifying and submitting ticket…':message);

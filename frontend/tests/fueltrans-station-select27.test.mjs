@@ -131,7 +131,8 @@ test('the real ticket picker gives reporters a registry selection without callin
  const name={value:'',dispatchEvent(){}};
  const note={hidden:true,textContent:'',setAttribute(){}};
  const panel={hidden:true,innerHTML:''};
- const elements={'[data-station-select]':select,'[data-station-name]':name,'[data-station-note]':note,'[data-station-location]':panel};
+ const manual={hidden:true,disabled:true,value:''};
+ const elements={'[data-station-select]':select,'[data-station-name]':name,'[data-station-note]':note,'[data-station-location]':panel,'[data-station-manual]':manual};
  const scope={form:{querySelector:selector=>elements[selector],isConnected:true},
   member:{role:'unioil',workspace_id:'ws'},state:{active:{workspace_id:'ws'}},
   clientForMembership:()=> 'UNIOIL',STATION_ROLES01:['admin'],
@@ -146,9 +147,25 @@ test('the real ticket picker gives reporters a registry selection without callin
  await new Promise(resolve=>setImmediate(resolve));
  assert.deepEqual(calls,[['fueltrans_ticket_station_options_v1','ws']]);
  assert.equal(select.disabled,false);
+ assert.equal(manual.hidden,true);
+ assert.equal(name.readOnly,true);
  assert.match(markup,/<option value="U01"/);
  select.value='U01';callbacks.change();
  assert.equal(name.value,'Unioil Site');assert.equal(panel.hidden,false);
+ // An unavailable RPC during staged rollout keeps the released emergency path.
+ scope.callStationRpc=async()=>{throw Object.assign(new Error('Not installed'),{code:'PGRST202'});};
+ scope.setTimeout=()=>0;
+ runInNewContext(app.slice(start,end)+'\nbindStationPicker27(form,member,()=>"UNIOIL");',scope);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(manual.hidden,false);
+ assert.equal(manual.disabled,false);
+ assert.equal(select.hidden,true);
+ // An authorization or malformed-response error does not unlock fallback.
+ scope.callStationRpc=async()=>{throw Object.assign(new Error('Permission denied'),{status:403});};
+ runInNewContext(app.slice(start,end)+'\nbindStationPicker27(form,member,()=>"UNIOIL");',scope);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(manual.hidden,true);
+ assert.equal(select.disabled,true);
 });
 
 test('real station transport allows the new reporter RPC only as a signed same-workspace GET',async()=>{

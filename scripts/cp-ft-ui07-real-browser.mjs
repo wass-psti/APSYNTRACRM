@@ -117,24 +117,21 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
    return;
   }
   const useReporterFeed=process.env.CP_FT_REPORTER_STATIONS==='1';
-  const clientReporter=await openActor(actors.unioil,'create-ticket');
-  await clientReporter.pick('#ticket-form').waitFor();
-  const reporter=useReporterFeed?clientReporter:await openActor(actors.call_center_specialist,'create-ticket');
-  if(!useReporterFeed){
-   assert.equal(await clientReporter.pick('[data-station-select]').isDisabled(),true,'Client reporter cannot use the internal registry');
-   assert.match(await clientReporter.pick('[data-station-note]').innerText(),/Your role cannot read the station registry/);
-   await reporter.pick('#ticket-form').waitFor();
-   await reporter.pick('[data-client-choice="UNIOIL"]').click();
-  }
-  assert.equal(await reporter.pick('[data-station-select]').isVisible(),true);
-  await reporter.pick('[data-station-select]').selectOption('TEST07',{timeout:12000});
+  const reporter=await openActor(actors.unioil,'create-ticket');
+  await reporter.pick('#ticket-form').waitFor();
   if(useReporterFeed){
+   await reporter.pick('[data-station-select]').selectOption('TEST07',{timeout:12000});
    assert.equal(await reporter.pick('[data-station-select] option[value="TEST08"]').count(),0,'Other client station is absent');
-   assert.equal(await reporter.pick('[data-station-manual]').count(),0,'Manual station entry stays retired');
+   assert.equal(await reporter.pick('[data-station-manual]').isVisible(),false,'Manual input stays hidden with a verified registry');
+   assert.equal(await reporter.pick('[data-station-name]').getAttribute('readonly'),'');
    assert.equal(reporter.ticketStationReads(),1,'Client reporter reads the ticket-only list once');
+  }else{
+   assert.equal(await reporter.pick('[data-station-manual]').isVisible(),true,'Released fallback stays available without new RPC');
+   assert.equal(await reporter.pick('[data-station-select]').isVisible(),false);
+   await reporter.pick('[data-station-manual]').fill('TEST07');
+   await reporter.pick('[data-station-name]').fill('SYNTHETIC TEST STATION');
   }
   assert.equal(await reporter.pick('[data-station-name]').inputValue(),'SYNTHETIC TEST STATION');
-  assert.equal(await reporter.pick('[data-station-name]').getAttribute('readonly'),'');
   await reporter.pick('#create-next').click();
   // Category is a visible native select; System Type and Priority remain
   // visible choice buttons with hidden backing selects.
@@ -202,8 +199,7 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
    const overflow=await l2.page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
    assert.equal(overflow,false,'FuelTrans browser module overflows at '+width);
   }
-  assert.equal(reporter.stationReads(),useReporterFeed?0:1,'Only an internal reporter uses the Station Manager registry');
-  assert.equal(clientReporter.stationReads(),0,'Client reporter must not call the internal Station Manager RPC');
+  assert.equal(reporter.stationReads(),0,'Client reporter must not call the internal Station Manager RPC');
   assert.deepEqual(errors,[],'No browser module errors');
   console.log('PASS CP-FT-UI-07 real local GoTrue browser reporter/L1/L2 sessions with live ticket writes and post-resolution readback; CRM host handshake emulated, not certified.');
  }finally{

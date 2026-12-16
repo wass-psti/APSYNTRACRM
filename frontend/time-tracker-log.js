@@ -3,7 +3,7 @@ import {formatTimeTrackerDurationMs} from './time-tracker-duration-format.js';
 import {formatTimeTrackerClock,formatTimeTrackerShortDateTime,formatTimeTrackerDateTime} from './time-tracker-time-format.js';
 /** Native signed TimeTracker Log. System Admin mutations use the dedicated signed RPC; other roles remain read-only. */
 import {TT_LOCATIONS,creditedAttendanceMs,completedLogWorkDurationMs,manilaClockMinutes} from './time-tracker-policy.js';
-import {timeTrackerArrival,timeTrackerLateMinutes,timeTrackerOtStartAt,timeTrackerShiftCreditStart} from './apps/TimeTracker/time-tracker-late-policy.js';
+import {expectedShift,timeTrackerArrival,timeTrackerLateMinutes,timeTrackerOtStartAt,timeTrackerShiftCreditStart} from './apps/TimeTracker/time-tracker-late-policy.js';
 import {filterMyAttendancePeriod} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a';
 import {manilaDay} from './time-tracker-overview.js';
 import {TT_REGULAR_WORK_MINUTES} from './time-tracker-duration-overtime-policy.js';
@@ -635,6 +635,8 @@ export function timeTrackerLogHours(row,otDays=null){
  if(split){
   overtime=Number.isInteger(row.overtimeMinutes)&&row.overtimeMinutes>0?row.overtimeMinutes*60000:approvedMs;
  }
+ if(split&&expectedShift(row.ownerId,row.clockIn))
+  overtime=Math.min(overtime,Math.max(0,total-9*3600000),creditedAttendanceMs(otStart,row.clockOut));
  overtime=Math.min(Math.max(overtime,0),total);
  return {regularMs:total-overtime,overtimeMs:overtime,totalMs:total,shiftStartAt,
   otStartAt:overtime>0?otStart:null};
