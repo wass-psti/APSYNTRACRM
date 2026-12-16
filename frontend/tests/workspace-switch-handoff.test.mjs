@@ -118,7 +118,7 @@ test('workspace switch forwards the verified receipt and target to the in-place 
  const app=readFileSync('frontend/app.js','utf8');
  assert.match(ui,/await options\.onWorkspaceSwitched\(selectionReceipt,row\)/);
  assert.match(ui,/await options\.onWorkspaceSwitched\?\.\(selectionReceipt,target\)/);
- assert.match(app,/state\.workspaceTransitionPending\?\[\]:/);
+ assert.match(app,/if\(state\.workspaceTransitionPending\)return \[\];/);
  assert.match(app,/state\.workspaceTransitionTargetId=receipt\.workspaceId/);
  assert.match(app,/Switching to '\+\(state\.workspaceTransitionTargetName/);
  assert.match(app,/if\(state\.workspaceTransitionPending\)return false/);

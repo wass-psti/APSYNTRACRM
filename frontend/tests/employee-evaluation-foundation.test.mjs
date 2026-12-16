@@ -78,7 +78,9 @@ test('candidate native route preserves the canonical board dependency, ownership
  }
  const app=readFileSync('frontend/app.js','utf8');
  assert.ok(app.indexOf('const applicationRoute=workspaceApplicationRouteAccess')<app.indexOf('if(parts[0]===EMPLOYEE_EVALUATION_SECTION)'));
- assert.match(app,/moduleId==='employee-eval'&&state.view===EMPLOYEE_EVALUATION_SECTION/);
+ assert.match(app,/nativeRoleModuleForMountedRoute\(state,route\.application,location\.hash\)/);
+ const roleTabs=readFileSync('frontend/application-role-tabs.js','utf8');
+ assert.match(roleTabs,/moduleId==='employee-eval'&&state\?\.view===EMPLOYEE_EVALUATION_SECTION/);
  assert.match(app,/parts\[1\]===WORK_MANAGEMENT_BOARD_IDS\.evaluation&&!parts\[2\]/);
  assert.match(app,/preserveContent:unchangedBackground\|\|stableRegistry\|\|preserveDda\|\|preserveToolTraceability\|\|preserveEmployeeEvaluation/);
 });

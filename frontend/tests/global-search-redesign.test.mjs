@@ -5,33 +5,15 @@ import {
   startGlobalSearch,
 } from "../global-search.js";
 
-test("module lookup indexes visible boards once and keeps the first matching route", () => {
-  let reads = 0;
+test("native application shortcuts preserve same-name standalone boards", () => {
   const boards = ["trashed", "archived", "active"].map((status) => ({
-    id: status,
-    status,
-    get name() {
-      reads++;
-      return "Field Service";
-    },
+    id: status, status, name: "Field Service",
   }));
-  const modules = Array.from({ length: 6 }, (_, index) => ({
-    name: index === 0 ? "FIELD SERVICE" : "Field Service " + index,
-    key: String(index),
-  }));
-  const shortcuts = buildGlobalSearchResults("", { boards, modules });
-  assert.equal(reads, 2);
-  assert.equal(shortcuts[0].href, "#/boards/archived");
-  assert.equal(shortcuts[1].href, "#/boards");
-  const matches = buildGlobalSearchResults("  fIEld    SERVICE  ", {
-    boards,
-    modules,
-  });
-  assert.equal(matches[0].href, "#/boards/archived");
-  assert.deepEqual(
-    matches.filter((item) => item.type === "board").map((item) => item.id),
-    ["archived", "active"],
-  );
+  const navigation = [{title: "Field Service", href: "#/field-service", isApplication: true}];
+  assert.deepEqual(buildGlobalSearchResults("", {boards,navigation}).map(row=>row.href),["#/field-service"]);
+  const found=buildGlobalSearchResults("field service",{boards,navigation});
+  assert.equal(found[0].href,"#/field-service");
+  assert.deepEqual(found.filter(row=>row.type==="board").map(row=>row.id),["archived","active"]);
 });
 
 // Exercise the real document-level handlers while the native fallback is
@@ -102,7 +84,6 @@ test("search wraps to the final item and preserves IME and close button activati
   const controller = startGlobalSearch({
     root: doc.body,
     getScope: () => ({ userId: "u", workspaceId: "w" }),
-    modules: [],
     getNavigation: () =>
       ["first", "second", "third"].map((title) => ({
         title,

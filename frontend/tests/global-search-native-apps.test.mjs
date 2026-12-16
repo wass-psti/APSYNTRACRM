@@ -136,3 +136,14 @@ test('native detail rendering escapes all values and keeps bounded field output'
  assert.match(html,/&lt;script&gt;/);
  assert.ok(html.length<4000);
 });
+
+test('Order Intake reads native records without the legacy board under the verified workspace',async()=>{
+ const {auth,api,calls}=makeClients();
+ const adapter=createRemainingNativeSearchAdapters({auth,api,getBoards:()=>[]}).find(item=>item.id==='order-intake');
+ const registry=createNativeSearchRegistry([adapter]);
+ const found=await registry.search('pump',{userId:user,workspaceId:workspace});
+ assert.deepEqual(found.results.map(row=>row.href),['#/order-intake/all-orders/record/'+ids.order]);
+ const denied=await registry.search('pump',{userId:user,workspaceId:'other-workspace'});
+ assert.deepEqual(denied.results,[]);
+ assert.equal(calls.filter(call=>call[0]==='authorized').length,1);
+});

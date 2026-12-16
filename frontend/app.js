@@ -62,7 +62,7 @@ import {mountAvatarImages} from './profile-avatar.js';
 
 import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01-cp-form-dismissal-01a';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
-import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-chatroom-01a-20261207';
+import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-native-application-discovery-01a';
 import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a';
@@ -91,7 +91,7 @@ import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-vi
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
 import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a';
 import {nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js';
-import {applicationRoleModuleForState,auxiliaryAccessModuleForState} from './application-role-tabs.js?v=cp-crm-app-access-03c1';
+import {applicationRoleModuleForState,auxiliaryAccessModuleForState,nativeRoleModuleForMountedRoute} from './application-role-tabs.js?v=cp-native-application-discovery-01a';
 import {BoardCacheChannel,invalidateBoardCacheFromHint} from './board/cache-channel.js';
 import {BoardTrashPermanentDeleteClient,eligibleTrashBoard} from './board/crud/trash-permanent-delete.js';
 import {modalRecoveryKind,installModalRecoveryAction} from './modal-recovery.js';
@@ -278,9 +278,9 @@ import {mountTimeTrackerPixi,stopTimeTrackerPixi} from './time-tracker-pixi-scen
 import {startSelectExperience} from './select-experience.js?v=cp-crm-dropdown-02a2-20261205';
 import {startActionMenuExperience,enhanceActionContextMenu} from './action-menu-experience.js?v=cp-crm-dropdown-02a2-20261205';
 import {startSearchExperience} from './search-experience.js?v=cp-crm-dropdown-02a2-20261205';
-import {startGlobalSearch} from './global-search.js';
+import {startGlobalSearch} from './global-search.js?v=cp-native-application-discovery-01a';
 import {createNativeSearchAdapter,createNativeSearchRegistry,createSnapshotReader} from './global-search-adapters.js';
-import {createRemainingNativeSearchAdapters,createAuxiliaryNativeSearchAdapters,readNativeSearchRecordDetail,renderNativeSearchRecordDetail} from './global-search-native-apps.js';
+import {createRemainingNativeSearchAdapters,createAuxiliaryNativeSearchAdapters,readNativeSearchRecordDetail,renderNativeSearchRecordDetail} from './global-search-native-apps.js?v=cp-native-application-discovery-01a';
 import {startInputExperience} from './input-experience.js';
 import {startMetricsExperience} from './metrics-experience.js';
 import {applyTimeTrackerOverviewFilters,filterTimeTrackerOverviewRows,syncTimeTrackerOverviewClock,timeTrackerOverviewCsv} from './time-tracker-overview.js';
@@ -1809,9 +1809,17 @@ function currentProjectLeadsNavigation(){
 }
 function navigationApplications(){
  const projectLeadsAccess=currentProjectLeadsNavigation()?.allowed===true;
- return state.workspaceTransitionPending?[]:state.crmRoleSnapshot?
+ if(state.workspaceTransitionPending)return [];
+ if(!state.crmRoleSnapshot&&!projectLeadsAccess&&!state.context?.auxiliary_application_access)
+  return workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards);
+ return state.crmRoleSnapshot?
   workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards,{
-   projectLeadsAccess,auxiliaryAccess:state.context?.auxiliary_application_access,materialAccess:state.crmRoleSnapshot?.userId===state.context?.user_id&&
+   projectLeadsAccess,auxiliaryAccess:state.context?.auxiliary_application_access,
+   orderIntakeAccess:state.crmRoleSnapshot?.userId===state.context?.user_id&&
+    state.crmRoleSnapshot?.workspaceId===state.context?.workspace_id&&
+    state.crmRoleSnapshot?.identityRole===state.context?.profile?.platform_role?
+    state.crmRoleSnapshot?.orderIntakeAccess??null:null,
+   materialAccess:state.crmRoleSnapshot?.userId===state.context?.user_id&&
     state.crmRoleSnapshot?.workspaceId===state.context?.workspace_id&&
     state.crmRoleSnapshot?.identityRole===state.context?.profile?.platform_role?
     state.crmRoleSnapshot?.materialAccess??null:null
@@ -1887,17 +1895,10 @@ function currentNativeLocalRoleModule(){
  if(!route.allowed)return null;
  const moduleId=nativeRoleModuleForApplication(route.application);
  if(!moduleId||moduleId==='tool-traceability')return null;
- if(route.application?.boardId&&state.view==='board'&&state.board?.board?.id===route.application.boardId)return moduleId;
- if(moduleId==='time-tracker'&&state.ttStandalone)return moduleId;
- if(moduleId==='fund-released-tracker'&&state.frtStandalone)return moduleId;
- if(moduleId==='tradelink'&&state.tlStandalone)return moduleId;
- if(moduleId==='fueltrack-plus'&&state.fuelTrackStandalone)return moduleId;
- if(moduleId==='fueltrans'&&state.fuelTransStandalone)return moduleId;
- if(moduleId==='toolbox-issues'&&state.view==='talkbox')return moduleId;
- if(moduleId==='order-intake'&&state.view==='order-intake')return moduleId;
- if(moduleId==='employee-eval'&&state.view===EMPLOYEE_EVALUATION_SECTION&&
-    state.boards.some(board=>board.id===WORK_MANAGEMENT_BOARD_IDS.evaluation))return moduleId;
- return null;
+ // Unmigrated board surfaces retain their existing local role panel.
+ if(route.application.routeKind==='board')
+  return state.view==='board'&&state.board?.board?.id===route.application.boardId?moduleId:null;
+ return nativeRoleModuleForMountedRoute(state,route.application,location.hash);
 }
 function currentNativeRoleTabModule(){
  const moduleId=currentNativeLocalRoleModule();
@@ -4869,7 +4870,9 @@ async function refreshSignedCrmRole({force=false}={}){
      auth.userId!==actor||auth.accessToken!==token||
      state.context?.user_id!==actor||state.context?.workspace_id!==workspace)return;
   const material=Array.isArray(raw.modules)?raw.modules.find(module=>module.moduleId==='material-request-hub'):null;
-  state.crmRoleSnapshot={...role,materialAccess:typeof material?.allowed==='boolean'?material.allowed:null};
+  const orders=Array.isArray(raw.modules)?raw.modules.find(module=>module.moduleId==='order-intake'):null;
+  state.crmRoleSnapshot={...role,materialAccess:typeof material?.allowed==='boolean'?material.allowed:null,
+   orderIntakeAccess:typeof orders?.allowed==='boolean'?orders.allowed:null};
   if(force&&PROJECT_LEADS_ENABLED){
    await refreshProjectLeadsNavigation({actor,workspace,token,generation});
    if(generation!==crmRoleReadGeneration||!auth.isSignedIn||auth.userId!==actor||auth.accessToken!==token||state.context?.workspace_id!==workspace)return;
@@ -8303,12 +8306,8 @@ function navigateGlobalSearchResult(item){
  }
  if(item.native===true&&item.applicationId==='timetracker'&&
    ['Attendance session','Overtime request'].includes(item.recordType)&&item.recordId){
-  const board=findTimeTrackerAttendanceBoard(state.boards,moduleByBoardName);
-  if(!board?.id)return;
-  pendingNativeSearchSelection={applicationId:'timetracker',recordId:item.recordId,
-   recordType:item.recordType,boardId:board.id,userId:auth.userId,
-   workspaceId:state.context?.workspace_id};
-  const target=item.href||('#/time-tracker/attendance/'+encodeURIComponent(item.recordId));
+  const section=item.recordType==='Overtime request'?'overtime':'attendance';
+  const target='#/time-tracker/'+section+'/'+encodeURIComponent(item.recordId);
   if(location.hash===target)void onRoute().catch(error=>notice(error));
   else location.hash=target;
   return;
@@ -19625,8 +19624,12 @@ globalSearchController=startGlobalSearch({
   userId:state.context.user_id,workspaceId:state.context.workspace_id
  }:null,
  getNavigation:()=>{
-  const applications=workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards);
-  if(!applications.some(application=>application.id==='frt'))return [];
+  const registered=navigationApplications();
+  const applications=registered.map(application=>({
+   title:application.label,subtitle:application.name!==application.label?application.name:'Application',
+   href:application.href,isApplication:true
+  }));
+  if(!registered.some(application=>application.id==='frt'))return applications;
   const hasCurrentFRTSnapshot=state.frtFinance?.status==='PASS'&&
    state.frtFinanceScopeKey===String(state.context?.user_id||'')+'|'+
     String(state.context?.workspace_id||'');
@@ -19650,11 +19653,14 @@ globalSearchController=startGlobalSearch({
     commands.push({id:'frt-company-'+company.code,title:'Switch company: '+company.code,
      subtitle:company.name,href:route({view:state.frtFinanceView||'tracker',companyCode:company.code})});
   }
-  return commands;
+  return [...applications,...commands];
  },
  getBoards:async()=>{
   const archived=await db.boards('archived').catch(()=>[]);
-  return [...state.boards,...archived].filter(board=>!isStandaloneApplicationBoard(board));
+  // Canonical app shells are not standalone Boards. Do not filter by display name.
+  const nativeIds=new Set(['orders','materials','evaluation','toolbox',...STANDALONE_APPLICATION_MODULE_KEYS]
+   .map(key=>WORK_MANAGEMENT_BOARD_IDS[key]));
+  return [...state.boards,...archived].filter(board=>!nativeIds.has(board.id));
  },
  searchRecords:async(query)=>{
   const [workspace,native]=await Promise.allSettled([
