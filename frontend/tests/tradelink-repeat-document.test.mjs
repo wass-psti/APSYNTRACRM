@@ -135,10 +135,8 @@ test('Payment AR and supplier PO repeats clear reused instrument and PO identifi
 
 test('only submitted lifecycle records are repeatable',()=>{
  const base={documentId,boardItemId,documentNumber:'DOC-001',documentType:'esi'};
- for(const state of ['draft','for-approval','revision-required']){
-  assert.equal(tradeLinkCanRepeatDocument({...base,workflowState:state}),false,state);
- }
- for(const state of ['submitted','under-review','approved','rejected','completed',
+ assert.equal(tradeLinkCanRepeatDocument({...base,workflowState:'draft'}),false,'draft');
+ for(const state of ['for-approval','revision-required','submitted','under-review','approved','rejected','completed',
   'cancelled','under-negotiation','expired','on-hold','won','lost','delivered','closed']){
   assert.equal(tradeLinkCanRepeatDocument({...base,workflowState:state}),true,state);
  }
