@@ -40,7 +40,7 @@ export function renderCreateTicketForm({forced}) {
  <div class="form-grid">
  <label>Ticket ID<input value="Auto-generated" readonly aria-describedby="create-ticket-id-help"><small id="create-ticket-id-help" class="muted">Assigned automatically when the ticket is submitted.</small></label>
  <label>Station ID *<select name="stationId" id="create-station-select" data-station-select required aria-label="Station ID" aria-describedby="create-station-note"></select><input name="stationId" id="create-station-manual" data-station-manual hidden disabled minlength="3" maxlength="120" autocomplete="off" placeholder="Enter station ID" aria-label="Station ID"><small class="muted" id="create-station-note" data-station-note hidden></small></label>
- <label class="full">Station Name *<input name="stationName" data-station-name minlength="3" maxlength="160" required readonly placeholder="Filled from the chosen station" aria-describedby="create-station-name-help"><small class="muted" id="create-station-name-help">Taken from Station Manager when a station is chosen.</small></label>
+ <label class="full" data-station-name-field hidden>Station Name *<input name="stationName" data-station-name minlength="3" maxlength="160" required readonly placeholder="Enter station name"></label>
  </div>
  </section>
  <section id="create-stage-1" data-create-stage="1" class="source-create-stage" aria-labelledby="create-heading-1" hidden><h2 id="create-heading-1" tabindex="-1" class="source-visually-hidden">Classification</h2><div class="form-grid">
@@ -48,7 +48,7 @@ export function renderCreateTicketForm({forced}) {
  ${choices('systemType', 'System Type', SYSTEM_TYPES)}
  ${choices('priority', 'Priority Level', PRIORITIES)}
  <label class="full">Operational Impact *<select name="impactLevel" required>${options(IMPACTS, 'Select impact level…')}</select></label>
- <label>Estimated Downtime (minutes) <small class="muted">Optional</small><input type="number" name="downtimeMinutes" min="0" max="525600" step="any" placeholder="e.g., 45"></label>
+ <label class="full">Estimated Downtime (minutes) <small class="muted">Optional</small><input type="number" name="downtimeMinutes" min="0" max="525600" step="any" placeholder="e.g., 45"></label>
  <div class="full" id="critical-create-fields" hidden><div class="source-critical"><h3>Critical priority — additional information required</h3><label>Escalation Justification *<textarea name="escalationJustification" maxlength="500" minlength="10" rows="3"></textarea></label><label>Estimated Affected Transactions *<input name="affectedTransactions" type="number" min="1" max="100000000" step="1"></label></div></div>
  </div></section>
  <section id="create-stage-2" data-create-stage="2" class="source-create-stage" aria-labelledby="create-heading-2" hidden><h2 id="create-heading-2" tabindex="-1" class="source-visually-hidden">Issue Details</h2><div class="form-grid">
