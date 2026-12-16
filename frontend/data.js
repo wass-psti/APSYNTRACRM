@@ -588,17 +588,19 @@ export class DomainApi {
      throw changedScope();
     }
     const recoverUnscopedInvalidation=this.contextInvalidationReason==='uncategorized-operation';
+    const recoverInitialReset=allowInitialRecovery&&this.contextInvalidationReason==='explicit-reset';
+    const recoverableInvalidation=recoverUnscopedInvalidation||recoverInitialReset;
     const singleUncategorizedInvalidation=this.contextReadGeneration===generation+1;
     const unresolvedUncategorized=this.uncategorizedPending.size>0;
     const intendedScope=validUuid(expectedWorkspaceId)?expectedWorkspaceId:
-     (allowInitialRecovery||recoverUnscopedInvalidation?originalScope:null);
+     (recoverableInvalidation?originalScope:null);
     // A conservative unknown-RPC invalidation may race an unrelated signed
     // read. Recover once only against the workspace returned by that read;
     // the fresh authoritative response must still confirm the same scope.
     // Native initialization owns the retry for its paired context/board reads.
     // Only a validated original workspace can be carried to that fresh pair.
     if(originalScope)Object.defineProperty(invalidated,'originalWorkspaceId',{value:originalScope});
-    if(!retryInvalidated||!intendedScope||originalScope!==intendedScope||
+    if(!retryInvalidated||!recoverableInvalidation||!intendedScope||originalScope!==intendedScope||
        unresolvedUncategorized||(recoverUnscopedInvalidation&&!singleUncategorizedInvalidation)){
      record('superseded',!!intendedScope&&!!originalScope&&intendedScope!==originalScope);
      throw invalidated;
