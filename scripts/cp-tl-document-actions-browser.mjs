@@ -330,13 +330,15 @@ try {
         await menuFor(0).getByRole("button", { name: "Repeat This Document", exact: true }).count(),
         0,
       );
-      await closed(0);
+      await page.keyboard.press("Escape");
+       await closed(0);
       await open(1);
       assert.equal(
         await menuFor(1).getByRole("button", { name: "Repeat This Document", exact: true }).count(),
         1,
       );
-      await closed(1);
+      await page.keyboard.press("Escape");
+       await closed(1);
 
       // Reach every enabled action of the representative draft and approved
       // rows via actual pointer/touch events. Confirm delegated routing and
