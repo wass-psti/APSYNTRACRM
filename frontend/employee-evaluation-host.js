@@ -2,7 +2,7 @@
 export function createEmployeeEvaluationHostSync({load=()=>import('./employee-evaluation-application.js?v=cp-ee-crm-02a2')}={}){
   let active=null;
   function dispose(){const previous=active;active=null;previous?.mounted?.dispose();}
-  function sync({container,auth,api,workspaceId,userId,loadOrganization,readView,onNavigation}={}){
+  return function sync({container,auth,api,workspaceId,userId,loadOrganization}={}){
     if(!container||!auth?.isSignedIn||auth.userId!==userId||!workspaceId){dispose();return Promise.resolve(false);}
     if(active?.container===container&&active.auth===auth&&active.api===api&&active.userId===userId&&active.workspaceId===workspaceId)return active.ready;
     dispose();
@@ -11,8 +11,7 @@ export function createEmployeeEvaluationHostSync({load=()=>import('./employee-ev
     const stillCurrent=()=>active===current&&container.isConnected&&auth.isSignedIn&&auth.userId===userId;
     current.ready=Promise.resolve().then(load).then(async module=>{
       if(!stillCurrent())return false;
-      current.mounted=module.mountEmployeeEvaluationApplication(container,{auth,api,workspaceId,userId,loadOrganization,readView,
-        onNavigation:(data,mode)=>{if(stillCurrent())onNavigation?.(data,mode,{userId,workspaceId});}});
+      current.mounted=module.mountEmployeeEvaluationApplication(container,{auth,api,workspaceId,userId,loadOrganization});
       const result=await current.mounted.ready;
       return stillCurrent()&&result===true;
     }).catch(()=>{
@@ -20,12 +19,6 @@ export function createEmployeeEvaluationHostSync({load=()=>import('./employee-ev
       dispose();container.textContent='Employee Evaluation could not load. Reopen the application to retry.';return false;
     });
     return current.ready;
-  }
-  sync.select=({userId,workspaceId,view})=>{
-    if(!active||active.userId!==userId||active.workspaceId!==workspaceId||!active.container.isConnected||
-       !active.auth.isSignedIn||active.auth.userId!==userId)return null;
-    return active.mounted?.selectView?.(view,{fromRoute:true})??null;
   };
-  return sync;
 }
 export const syncEmployeeEvaluation=createEmployeeEvaluationHostSync();

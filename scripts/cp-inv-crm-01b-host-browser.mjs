@@ -8,7 +8,7 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
 const server=createServer(async(req,res)=>{
   try {
     const pathname=new URL(req.url,'http://localhost').pathname;
-    if(pathname==='/harness'){const html=await readFile(resolve(root,'APSYNTRACRM/index.html'),'utf8');const csp=html.match(/<meta http-equiv="Content-Security-Policy" content="[^"]+"\/>/)[0];res.writeHead(200,{'Content-Type':'text/html'}).end('<!doctype html><html lang="en"><head>'+csp+'<link rel="stylesheet" href="/APSYNTRACRM/frontend/apsyntra-styles.bundle.css"></head><body><div class="shell"><aside class="aps-sidebar"></aside><div id="inventory-native-host"></div></div></body></html>');return;}
+    if(pathname==='/harness'){const html=await readFile(resolve(root,'APSYNTRACRM/index.html'),'utf8');const csp=html.match(/<meta http-equiv="Content-Security-Policy" content="[^"]+"\/>/)[0];res.writeHead(200,{'Content-Type':'text/html'}).end('<!doctype html><html lang="en"><head>'+csp+'</head><body><div id="host"></div></body></html>');return;}
     let path=resolve(root,'.'+decodeURIComponent(pathname));
     if(!path.startsWith(root+sep)){res.writeHead(404).end();return;}
     if((await stat(path)).isDirectory())path=resolve(path,'index.html');
@@ -18,7 +18,7 @@ const server=createServer(async(req,res)=>{
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 let browser;
 try {
-  browser=await chromium.launch({headless:true,...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{})});
+  browser=await chromium.launch({headless:true});
   const page=await browser.newPage({viewport:{width:1200,height:900}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error'&&/Content Security Policy|violat/i.test(m.text()))errors.push(m.text());});
@@ -316,7 +316,7 @@ try {
       }
       throw Error('unexpected RPC '+name);
     }};
-    const api=new DomainApi(auth),container=document.querySelector('#inventory-native-host'),scope={container,auth,api,userId:u,workspaceId:w};
+    const api=new DomainApi(auth),container=document.querySelector('#host'),scope={container,auth,api,userId:u,workspaceId:w};
     window.inventoryHarness={syncInventory,scope,auth,state,calls};
     return {foreign:await syncInventory({...scope,workspaceId:'foreign'}),unsigned:await syncInventory({...scope,auth:{...auth,isSignedIn:false}}),mounted:await syncInventory(scope)};
   });
@@ -336,93 +336,6 @@ try {
   assert.equal(navigationIcons.length,9);
   assert.equal(new Set(navigationIcons.map(item=>item.iconClass)).size,9,'Each navigation item must use a distinct Lucide icon.');
   assert.ok(navigationIcons.every(item=>item.iconClass.includes('lucide')&&item.ariaHidden==='true'),'Navigation icons must be Lucide SVGs hidden from assistive technology because button labels provide the accessible names.');
-  // Exercise the same generated sidebar links, scoped bridge and shadow CSS used by CRM.
-  await page.evaluate(async()=>{
-    const {sidebarPilotGroups,renderSidebarPilotGroup}=await import('/APSYNTRACRM/frontend/app-sidebar-pilot.js');
-    const {parseInventoryView}=await import('/APSYNTRACRM/frontend/inventory-route.js');
-    const {scope,syncInventory}=window.inventoryHarness;
-    const rail=document.querySelector('.aps-sidebar');
-    const select=view=>syncInventory.select({view,userId:scope.userId,workspaceId:scope.workspaceId});
-    window.inventorySelect=select;
-    function render(view){
-      rail.innerHTML=renderSidebarPilotGroup({key:'inventory',label:'WASS/PSTI Inventory',active:true,
-        escape:String,parent:'<a href="#/inventory">WASS/PSTI Inventory</a>',chevron:'',
-        group:sidebarPilotGroups({inventory:{selected:view}}).inventory});
-    }
-    history.replaceState(null,'','#/inventory');
-    render('dashboard');
-    window.addEventListener('hashchange',()=>{
-      const view=parseInventoryView(location.hash);
-      if(view&&select(view))render(view);
-    });
-  });
-  const rail=page.locator('.aps-sidebar');
-  const localNav=page.getByRole('navigation',{name:'Inventory navigation',includeHidden:true});
-  const header=page.locator('.inventory-header h1');
-  const scopedSelect=view=>page.evaluate(id=>window.inventorySelect(id),view);
-  for (const width of [1440,1024,768,390]) {
-    await page.setViewportSize({width,height:960});
-    await localNav.waitFor({state:width>=981?'hidden':'visible'});
-  }
-  await page.setViewportSize({width:1440,height:960});
-  for (const label of navigationIcons.map(item=>item.label)) {
-    await rail.getByRole('link',{name:label,exact:true}).click();
-    await header.filter({hasText:label}).waitFor();
-    assert.equal((await rail.locator('a[aria-current="page"]').textContent()).trim(),label);
-  }
-  await page.goBack();
-  await header.filter({hasText:'Purchasing'}).waitFor();
-  await page.goForward();
-  await header.filter({hasText:'Reports'}).waitFor();
-  await page.evaluate(()=>document.querySelector('.shell').classList.add('sidebar-user-collapsed'));
-  await localNav.waitFor({state:'visible'});
-  await page.evaluate(()=>{
-    document.querySelector('.shell').classList.remove('sidebar-user-collapsed');
-    document.querySelector('.aps-sidebar').setAttribute('data-apps-folded','');
-  });
-  await localNav.waitFor({state:'visible'});
-  await page.evaluate(()=>{
-    document.querySelector('.aps-sidebar').removeAttribute('data-apps-folded');
-    document.querySelector('.aps-sidebar').classList.add('aps-sidebar-searching');
-  });
-  await localNav.waitFor({state:'visible'});
-  await page.evaluate(()=>{
-    document.querySelector('.aps-sidebar').classList.remove('aps-sidebar-searching');
-    document.querySelector('[data-sidebar-app-toggle="inventory"]').setAttribute('aria-expanded','false');
-  });
-  await localNav.waitFor({state:'visible'});
-  await rail.getByRole('link',{name:'Inventory',exact:true}).click();
-  await header.filter({hasText:'Inventory'}).waitFor();
-  await page.getByRole('combobox',{name:'Company',exact:true}).selectOption('PSTI');
-  await page.getByRole('button',{name:'New item',exact:true}).click();
-  await fill('Item name','Unsaved sidebar fixture');
-  page.once('dialog',event=>event.dismiss());
-  assert.equal(await scopedSelect('locations'),false);
-  assert.equal(await page.getByLabel('Item name',{exact:true}).inputValue(),'Unsaved sidebar fixture');
-  await dialog('New item').getByRole('button',{name:'Close',exact:true}).click();
-  assert.equal(await scopedSelect('locations'),true);
-  await header.filter({hasText:'Locations'}).waitFor();
-  assert.equal(await page.getByRole('combobox',{name:'Company',exact:true}).inputValue(),'PSTI');
-  const checks=await page.evaluate(async()=>{
-    const {syncInventory,scope,calls}=window.inventoryHarness;
-    const writes=calls.filter(x=>/command|save|archive|set_/.test(x.name)).length;
-    const foreign=syncInventory.select({view:'reports',userId:'wrong actor',workspaceId:scope.workspaceId});
-    document.querySelector('.aps-sidebar').replaceChildren();
-    history.replaceState(null,'','#/inventory/reports');
-    await syncInventory();
-    await syncInventory(scope);
-    return {writes,foreign};
-  });
-  assert.deepEqual(checks,{writes:0,foreign:null});
-  await header.filter({hasText:'Reports'}).waitFor();
-  await page.evaluate(async()=>{
-    const {syncInventory,scope}=window.inventoryHarness;
-    history.replaceState(null,'','#/inventory');
-    await syncInventory();
-    await syncInventory(scope);
-  });
-  await header.filter({hasText:'Dashboard'}).waitFor();
-  await page.setViewportSize({width:1200,height:900});
   await page.getByText('Native Inventory · persistent master data.',{exact:true}).waitFor();
   await page.getByText('Not yet available',{exact:true}).first().waitFor();
   await page.evaluate(()=>document.documentElement.setAttribute('data-aps-monday-theme','dark'));
@@ -473,17 +386,17 @@ try {
   await page.getByText('Fixture relay updated',{exact:true}).first().waitFor();
   // Remount the same signed host: the fixture transport retains committed records.
   await page.evaluate(async()=>{const {syncInventory,auth,scope}=window.inventoryHarness;auth.isSignedIn=false;await syncInventory(scope);});
-  assert.equal(await page.locator('#inventory-native-host').evaluate(x=>x.shadowRoot.childNodes.length),0);
+  assert.equal(await page.locator('#host').evaluate(x=>x.shadowRoot.childNodes.length),0);
   await page.evaluate(async()=>{const {syncInventory,auth,scope}=window.inventoryHarness;auth.isSignedIn=true;await syncInventory(scope);});
   await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();
   await go('Inventory');await page.getByText('Fixture relay updated',{exact:true}).first().waitFor();
   for(const [width,hostWidth,direction] of [[1440,1068,'row'],[820,513,'column'],[390,366,'column']]){
-    await page.setViewportSize({width,height:900});await page.locator('#inventory-native-host').evaluate((node,w)=>{node.style.width=w+'px';},hostWidth);
+    await page.setViewportSize({width,height:900});await page.locator('#host').evaluate((node,w)=>{node.style.width=w+'px';},hostWidth);
     const layout=await page.locator('.inventory-root').evaluate(node=>({width:node.clientWidth,scroll:node.scrollWidth,direction:getComputedStyle(node.firstElementChild).flexDirection}));
     assert.equal(layout.width,hostWidth);assert.equal(layout.direction,direction);assert.ok(layout.scroll<=layout.width,'Inventory overflow');
     assert.equal(await page.locator('[data-mobile-stock]:visible').count(),direction==='column'?1:0);
   }
-  await page.setViewportSize({width:1440,height:900});await page.locator('#inventory-native-host').evaluate(node=>{node.style.width='1068px';});
+  await page.setViewportSize({width:1440,height:900});await page.locator('#host').evaluate(node=>{node.style.width='1068px';});
   await page.getByRole('row').filter({hasText:'QA-NATIVE-001'}).getByRole('button',{name:'View'}).click();await go('Archive item');await go('Confirm archive');
   await page.getByText('No matching item records.').first().waitFor();
   await page.getByLabel('Include archived items').check();await page.getByText('Fixture relay updated',{exact:true}).first().waitFor();

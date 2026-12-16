@@ -133,11 +133,11 @@ test("INTRACOM production assets use the React rework cache version", () => {
   );
   assert.match(
     intracomHostSource,
-    /REACT_BUNDLE_VERSION\s*=\s*"cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i-cp-platform-initial-render-01b"/,
+    /REACT_BUNDLE_VERSION\s*=\s*"cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210"/,
   );
   assert.match(
     intracomHostSource,
-    /REACT_STYLESHEET_VERSION\s*=\s*"cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i-cp-platform-initial-render-01b-cp-crm-fluid-layout-01d"/,
+    /REACT_STYLESHEET_VERSION\s*=\s*"cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210"/,
   );
   assert.doesNotMatch(
     intracomHostSource,
@@ -453,48 +453,4 @@ test("a failed host mount exposes retry and a later attempt recovers", async () 
   } finally {
     console.error = originalConsoleError;
   }
-});
-
-test("sidebar requests only target the matching signed native host and never remount it", async () => {
-  const { WORK_MANAGEMENT_WORKSPACE_ID: workspaceId } =
-    await import("../workspace-identity.js");
-  const auth = { isSignedIn: true, userId: "signed-fixture" };
-  const container = { isConnected: true, textContent: "", dataset: {} };
-  const seen = [];
-  let release;
-  const loaded = new Promise((resolve) => {
-    release = resolve;
-  });
-  const sync = createIntracomHostSync({
-    load: () => loaded,
-    mount: async ({ props }) => {
-      seen.push(props.navigation.pending);
-      props.navigation.select = (next) => next === "departments";
-      props.onNavigation({ selected: "departments" });
-      return { dispose() {}, ready: Promise.resolve() };
-    },
-  });
-  const pending = sync({
-    container,
-    auth,
-    workspaceId,
-    userId: auth.userId,
-    initialView: "feed",
-    onNavigation: (nav, scope) => seen.push([nav.selected, scope.userId]),
-  });
-  assert.equal(
-    sync.select({ workspaceId, userId: "different", view: "reports" }),
-    null,
-  );
-  assert.equal(
-    sync.select({ workspaceId, userId: auth.userId, view: "departments" }),
-    true,
-  );
-  release(null);
-  assert.equal(await pending, true);
-  assert.equal(
-    sync.select({ workspaceId, userId: auth.userId, view: "reports" }),
-    false,
-  );
-  assert.deepEqual(seen, ["departments", ["departments", auth.userId]]);
 });

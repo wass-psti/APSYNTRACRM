@@ -36,5 +36,5 @@ export function mountEmployeeEvaluationApplication(container,context){
     if(!repository.isSnapshotCurrent(source))return new Map();
     return evaluationAvatarReferences(source,model,directory,context.userId??context.auth.userId);
   }
-  return mountEmployeeEvaluation(container,repository,{loadAvatarReferences,readView:context.readView,onNavigation:context.onNavigation,hydrateAvatars:root=>client?mountAvatarImages(root,client,null,null):undefined});
+  return mountEmployeeEvaluation(container,repository,{loadAvatarReferences,hydrateAvatars:root=>client?mountAvatarImages(root,client,null,null):undefined});
 }

@@ -1,0 +1,5 @@
+# Revision 39 — Discussion card and emoji skin tone refinements
+
+Based on Revision 38. Removes the disabled Add to update feed icon from each discussion card header; reminder and More options remain. The emoji footer now displays a single circular skin tone swatch by default (yellow); selecting it expands six inline swatches, with a selection indicator. Choosing a tone updates the footer hand, compatible emoji variants, and collapses the palette. The discussion close button is shifted left 13px to align its visible stroke with the heading. The six-column grid and emoji catalog are unchanged.
+
+Verification: 41/41 existing Node tests passed against the supplied CRM archive; isolated Chromium fixture checks at 1560x860, 390x780, 320x500, and 260x400 confirmed close alignment, palette geometry, default/medium color selection, toned emoji insertion and remaining card controls. The browser fixture uses stubbed avatar helpers and the supplied bundled stylesheet. No live authenticated testing. No backend changes.

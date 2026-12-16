@@ -141,19 +141,3 @@ test('native tab and app handlers are wired without enabling Clock writes',()=>{
  assert.match(html,/Employee Two|ATTENDANCE CALENDAR/);
  assert.doesNotMatch(html,/value="clock-in"[^>]*disabled/); // Calendar has no clock form
 });
-
-test('monthly buckets retain source order, Manila boundaries and daily order without mutating rows',()=>{
- const session=(id,clockIn)=>Object.freeze({id,ownerId:'same',clockIn});
- const rows=Object.freeze([
-  session('later','2024-02-29T15:59:59Z'),session('march','2024-02-29T16:00:00Z'),
-  session('start','2024-01-31T16:00:00Z'),session('earlier','2024-02-28T16:00:00Z'),
-  null,session('invalid','invalid')
- ]);
- const data=timeTrackerCalendarData(rows,'2024-02',new Date('2024-03-01T01:00:00Z'));
- assert.deepEqual(data.rows.map(r=>r.id),['later','start','earlier']);
- assert.equal(data.entries.length,29);
- assert.equal(data.entries[0].count,1);
- assert.deepEqual(data.entries[28].records.map(r=>r.id),['earlier','later']);
- assert.equal(data.entries[28].people,1);
- assert.ok(Object.isFrozen(data.entries[28].records));
-});

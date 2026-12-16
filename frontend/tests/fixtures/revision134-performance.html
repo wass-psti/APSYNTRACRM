@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>Revision 134 isolated board performance fixture</title>
+<style>body{margin:0}#app{margin:0 0 0 100px;padding:0 0 0 30px;width:620px} .mb-board-grid{width:600px;border-collapse:collapse}tr{height:36px}td{padding:0}.mb129-row-float{position:fixed;width:24px;height:24px;padding:0}.mb129-row-float[hidden]{display:none} .mb129-row-key{opacity:0}</style>
+<div id="app"><table class="mb-board-grid"><tbody></tbody></table></div>
+<script type="module">
+import {installItemRowMenu,rowMenuButton} from '../../board/presentation/item-experience.js';
+import {registerBoardWindow,mountBoardWindows,resetBoardWindows} from '../../board/presentation/window.js';
+const root=document.querySelector('#app'), tbody=root.querySelector('tbody');
+tbody.innerHTML=Array.from({length:100},(_,i)=>`<tr data-bulk-row="${i}"><td>${rowMenuButton(String(i),'Row '+i)}<span>Row ${i}</span></td></tr>`).join('');
+let options=0,rects=0,opened=[],enabled=true;
+const rect=Element.prototype.getBoundingClientRect;
+Element.prototype.getBoundingClientRect=function(){rects++;return rect.call(this);};
+const controller=installItemRowMenu(root,{getOptions:id=>{options++;return id!=='2';},open:(_,id)=>opened.push(id),enabled:()=>enabled});
+const frame=()=>new Promise(r=>requestAnimationFrame(r));const settle=async()=>{await frame();await frame();};
+const pointer=(target,x,y)=>target.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:x,clientY:y,pointerType:'mouse'}));
+const button=document.querySelector('.mb129-row-float');
+window.revision134={
+ async burst(count=1000){controller.reset();options=rects=0;const row=tbody.rows[0],target=row.querySelector('span');const start=performance.now();for(let i=0;i<count;i++)pointer(target,160,18);const dispatchMs=performance.now()-start;await settle();return {options,rects,dispatchMs,hidden:button.hidden,label:button.getAttribute('aria-label')};},
+ async hover(){controller.reset();const out=[];for(const y of [18,54,90,18]){pointer(root,115,y);await settle();out.push({hidden:button.hidden,label:button.getAttribute('aria-label')});if(!button.hidden)button.click();}return {out,opened:[...opened]};},
+ async cancel(){controller.reset();pointer(tbody.rows[0],160,18);controller.reset();await settle();return button.hidden;},
+ async disabled(){controller.reset();enabled=false;options=rects=0;pointer(tbody.rows[0],160,18);await settle();enabled=true;return {hidden:button.hidden,options,rects};},
+ async virtual(){controller.reset();resetBoardWindows();const rows=Array.from({length:200},(_,i)=>({itemId:String(i),search:'Row '+i}));const render=(list)=>list.map(r=>`<tr aria-rowindex="${Number(r.itemId)+2}"><td>${r.itemId}</td></tr>`).join('');root.innerHTML='<table data-board-virtual="true" data-group-id="v"><tbody>'+registerBoardWindow('v',rows,render,1)+'</tbody></table>';let updates=0;mountBoardWindows(root,()=>updates++);await settle();const initial=updates;for(let i=0;i<10;i++){window.dispatchEvent(new Event('scroll'));await settle();}const unchanged=updates-initial;window.scrollTo(0,1500);await settle();const changed=updates-initial-unchanged;resetBoardWindows();return {initial,unchanged,changed};}
+};
+</script>

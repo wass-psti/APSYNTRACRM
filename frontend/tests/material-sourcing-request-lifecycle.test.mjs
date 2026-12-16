@@ -122,12 +122,9 @@ test('request lifecycle module contains no model training or parameter-update ex
 test('warehouse request queue is presented as Release Queue',async()=>{
  const {readFileSync}=await import('node:fs');
  const module=readFileSync(new URL('../apps/MaterialSourcing/request-lifecycle-ui.js',import.meta.url),'utf8');
- const {materialNavigation}=await import('../apps/MaterialSourcing/presentation.js');
+ const screen=readFileSync(new URL('../apps/MaterialSourcing/native-screen.js',import.meta.url),'utf8');
  assert.match(module,/state\.role==='WAREHOUSE'\?'Release Queue':'Request Queue'/);
- for(const [role,label] of [['WAREHOUSE','Release Queue'],['REQUESTOR','Request Queue']]){
-  const {views}=materialNavigation({features:{role,canViewMaterials:true}});
-  assert.equal(views.find(view=>view.attributes?.['data-ms-request-view']==='queue').label,label);
- }
+ assert.match(screen,/features\.role==='WAREHOUSE'\?'Release Queue':'Request Queue'/);
 });
 
 test('request attachments require matching supported extension and MIME type',()=>{
@@ -145,28 +142,4 @@ test('uncertain attachment registration preserves the uploaded object for reconc
  assert.equal(shouldRemoveUnregisteredAttachment(uncertain),false,'unknown registration state must preserve the object');
  assert.equal(shouldRemoveUnregisteredAttachment(uncertain,true),false,'committed metadata must preserve the object');
  assert.equal(shouldRemoveUnregisteredAttachment(uncertain,false),true,'confirmed absent metadata permits cleanup');
-});
-
-test('legacy paging scans through empty local matches without premature empty results',async()=>{
- const cursors=[];
- const api={rpc:async(_name,args)=>{
-  cursors.push(args.p_cursor);
-  assert.deepEqual(args.p_sort,{materialRequestView:'mine'});
-  return cursors.length===3?{items:[request],cursor:null}:
-   {items:[{...request,creator:{id:otherId}}],cursor:String(cursors.length*50)};
- }};
- const client=createRequestLifecycleClient({api,workspaceId,userId,role:'REQUESTOR',capabilities:projection('REQUESTOR')});
- const found=await client.list({view:'mine'});
- assert.deepEqual(cursors,[null,'50','100']);
- assert.deepEqual(found,{items:[request],cursor:null});
-});
-
-test('legacy scan stays bounded and detects a no-progress response',async()=>{
- let calls=0;
- const api={rpc:async()=>({items:[],cursor:String(++calls*50)})};
- const client=createRequestLifecycleClient({api,workspaceId,userId,role:'REQUESTOR',capabilities:projection('REQUESTOR')});
- assert.deepEqual(await client.list(),{items:[],cursor:'200'});
- assert.equal(calls,4);
- api.rpc=async()=>({items:[],cursor:'200'});
- await assert.rejects(client.list({cursor:'200'}),/invalid response/);
 });

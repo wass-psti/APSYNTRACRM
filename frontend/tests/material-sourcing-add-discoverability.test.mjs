@@ -21,14 +21,12 @@ test('authorized editors can still access and submit the existing atomic materia
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/case 'mrh-add-view'/);
  assert.doesNotMatch(app,/if\(name==='mrh-add-view'&&!state.edit\)break/);
- assert.match(app,/createMode==='requestor'\?await createRequestorRegisterEntry\(options\):\s*MATERIAL_SOURCING_DURABLE_CREATE_ENABLED\?await createMaterialWithRecovery\(options\):/);
+ assert.match(app,/const created=MATERIAL_SOURCING_DURABLE_CREATE_ENABLED\?/);
  assert.match(app,/await createMaterialWithRecovery\(/);
  assert.match(app,/await createMaterialSourcingAtomic\(/);
- const featureProjection=readFileSync(new URL('../apps/MaterialSourcing/feature-capabilities.js',import.meta.url),'utf8');
- assert.match(featureProjection,/const canCreateMaterial=canViewMaterials&&!boardOnly&&normalized==='ADMIN'&&canEditBoard/);
- assert.match(app,/materialRegisterCreateMode\(\)===createMode&&boardHistoryAuthorized\(snapshot\)/);
+ assert.match(app,/state.mrhAddView&&state.edit&&auth.isSignedIn/);
 });
-test('Requestor addition retains the existing Admin atomic write contract',()=>{
+test('read-only UI change never modifies the production write contract',()=>{
  const source=readFileSync(new URL('../material-sourcing-atomic-create.js',import.meta.url),'utf8');
  assert.match(source,/authorizeMaterialSourcingItem\(\{\.\.\.scope,edit:true\}\)/);
  assert.match(source,/mrh_create_material_atomic/);

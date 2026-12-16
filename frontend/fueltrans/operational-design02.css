@@ -722,12 +722,9 @@
 }
 @container fueltrans (max-width:440px) {
  .ft-main .source-create-panel {padding:16px}
- /* Let complete step buttons move to the next row before their labels wrap. */
- .ft-main .source-step-progress {display:flex;flex-wrap:wrap}
- .ft-main .source-step-progress li {flex:1 0 max-content}
  .ft-main #source-step-progress button {font-size:.75rem;gap:10px}
  .ft-main .source-step-number {width:38px;height:38px}
- .ft-main .source-step-progress li:not(:last-child)::after {display:none}
+ .ft-main .source-step-progress li:not(:last-child)::after {top:22px;left:calc(50% + 25px);right:calc(-50% + 25px)}
  .ft-main .source-client-cards {gap:10px}
  .ft-main .source-client-card {min-height:108px;padding:12px 8px}
  .ft-main .source-choices-category,.ft-main .source-choices-priority {grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -737,44 +734,4 @@
  .ft-main .source-create-nav button {flex:1}
  .ft-main .source-draft-actions .button-row {flex-wrap:wrap}
  .ft-main .source-draft-actions button {width:auto;flex:1}
-}
-
-/* Shadow DOM inherits workspace tokens, but not the document field rules. */
-@media screen {
- :host-context([data-aps-monday-theme="dark"]) .source-create-panel {
-  color-scheme:dark;
-  --create-surface:var(--ws-surface,#101f3d);
-  --create-subtle:var(--ws-canvas,#060f25);
-  --create-text:var(--ws-ink,#f1f6ff);
-  --create-muted:var(--ws-muted,#b4c5e4);
-  --create-border:var(--control-edge,#7186aa);
-  --create-selected:var(--ws-tint,#192f58);
-  --create-accent:var(--ws-accent,#4cd6fa);
- }
- .ft-main :is(input,textarea,select):not([type=hidden],[type=checkbox],[type=radio],[type=range],[type=file]) {
-  max-width:100%;
-  min-width:0;
-  border-radius:10px;
-  border-color:var(--control-edge,var(--create-border,#8697b5));
-  background-color:var(--ws-surface,var(--create-surface,#fff));
-  color:var(--ws-ink,var(--create-text,#04194d));
-  font-variant-numeric:tabular-nums;
- }
- .ft-main :is(input,select,textarea):enabled:hover {border-color:var(--ws-accent,#0756d8)}
- .ft-main :is(input,select,textarea,button):focus-visible {
-  outline:2px solid var(--ws-focus,#6b3ffb);
-  outline-offset:2px;
- }
- .ft-main :is(input,select,textarea):is([aria-invalid=true],:user-invalid) {
-  border-color:var(--control-danger,#b02543);
-  background-color:var(--control-warning,#fff1f4);
- }
- .ft-main :is(input,textarea,select):disabled {cursor:not-allowed;opacity:.68}
- .ft-main :is(input[type=checkbox],input[type=radio]) {accent-color:var(--ws-action,#0756d8)}
- @container fueltrans (max-width:700px) {
-  .ft-main :is(input,select,textarea):not([type=hidden],[type=checkbox],[type=radio],[type=range],[type=file]) {
-   font-size:16px;
-   min-height:44px;
-  }
- }
 }

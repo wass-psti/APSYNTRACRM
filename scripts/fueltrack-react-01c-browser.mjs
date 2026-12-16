@@ -486,8 +486,7 @@ try {
   assert.match(await page.locator(".ft3-app-body").innerText(), /Verified signed data/);
   assert.match(await page.locator(".ft3-app-body").innerText(), /React Requestor/);
   assert.equal(await page.locator(".ft3-request-stat").count(), 6);
-  assert.equal(await page.locator(".ft3-request-scope .ft3-request-filter").count(), 2);
-  assert.equal(await page.locator('.ft3-request-filters[aria-label="Request status filters"] .ft3-request-filter').count(), 6);
+  assert.equal(await page.locator(".ft3-request-filter").count(), 6);
   assert.equal(await page.locator(".ft3-request-row").count(), 25);
   assert.match(await page.locator(".ft3-request-detail").innerText(), /Cebu City/);
   assert.equal(await page.locator("#ft3-signed-request-search").count(), 1);

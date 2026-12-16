@@ -19,7 +19,6 @@ test('signed sidebar preserves the required route vocabulary and active semantic
  assert.match(sidebar,/sidebarNav\('#\/foundation','12-board foundation','foundation'/);
  assert.match(sidebar,/sidebarNav\('#\/security','Access acceptance','security'/);
  assert.match(sidebar,/sidebarNav\('#\/settings','Settings','settings'/);
- assert.match(sidebar,/sidebarNav\('#\/native-application-access','Native Application Access','roles'/);
  assert.match(sidebar,/sidebarNav\('#\/acceptance','Pages acceptance','acceptance'/);
  assert.doesNotMatch(sidebar,/sidebarNav\('#\/role-configuration','Role Configuration','roles'/);
  assert.match(sidebar,/sidebarNav\('#\/user-role-management','Teams','users'/);
@@ -119,14 +118,4 @@ test('sidebar visuals never fetch, change permissions, create GPU loops or injec
  assert.doesNotMatch(source,/WebGL|requestAnimationFrame|fetch\(|XMLHttpRequest|new Worker/);
  assert.doesNotMatch(source,/setAttribute\(\s*['"]style|\.style\s*\.|\.cssText\s*=/);
  assert.doesNotMatch(source,/auth\.|db\.|roleVerified|grant|permission|token/i);
-});
-
-test('the signed sidebar follows the existing workspace palette in both themes',()=>{
- const signedLayer=css.slice(css.indexOf('@layer signed-navigation'));
- for(const token of ['surface','ink','muted','line','accent','hover','selected']){
-  assert.ok(signedLayer.includes(`--rail-${token}: var(--shell-${token})`),token);
- }
- assert.doesNotMatch(signedLayer,/#(?:091e46|1357ce|51f0d1)\b/i);
- assert.match(signedLayer,/\.aps-sidebar-app-child\.is-current/);
- assert.match(signedLayer,/\.aps-sidebar-app-sections:not\(\[hidden\]\) \.is-current/);
 });

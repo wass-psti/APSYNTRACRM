@@ -31,7 +31,7 @@ test('history and application transitions switch selection without retaining sta
   ['#/time-tracker','time-tracker'],['#/fund-tracker','fund-tracker'],
   ['#/fueltrack/requests','fueltrack'],['#/boards','boards'],
   ['#/boards/ordinary-board/items','recent:ordinary-board'],
-  ['#/settings','settings'],['#/native-application-access','native-application-access'],['#/user-role-management','user-role-management'],
+  ['#/settings','settings'],['#/user-role-management','user-role-management'],
   ['#/tradelink/drafts/quotation','tradelink']
  ];
  for(const [route,expected] of journey)assert.equal(selected(route),expected,route);
@@ -44,7 +44,6 @@ test('legacy Board routes select only their matching standalone application',()=
  assert.equal(selected('#/boards/ordinary-board/items'),'recent:ordinary-board');
  assert.equal(selected('#/boards/non-recent/items'),'');
  assert.equal(selected('#/invitations/accept'),'');
- assert.equal(selected('#/role-configuration'),'','retired global route is not an active sidebar destination');
  assert.equal(selected('#/tradelink-unknown'),'');
 });
 
@@ -59,12 +58,12 @@ test('sidebar uses one route-selected key for primary and recent links, with mat
  assert.match(app,/selectedNavigation:currentSidebarNavigation\(\)/);
  assert.match(shellDom,/const active = !!activeHref && path === activeHref/);
  assert.doesNotMatch(sidebar,/location\.hash\.startsWith\(TRADELINK_APPLICATION_ROUTE\+'\/'\)/);
- assert.match(sidebar,/const key=application\.navigationKey;[\s\S]*?active\(key\)/);
+ assert.match(sidebar,/active\(application\.navigationKey\)/);
  const tradeLink=workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,[]).find(application=>application.id==='tradelink');
  assert.equal(tradeLink?.navigationKey,'tradelink');
  assert.equal(tradeLink?.icon,'link');
  assert.match(sidebar,/const selected=active\?' aria-current="page"':''/);
- assert.match(shellDom,/if \(active && [^\n]+\) link\.setAttribute\('aria-current', 'page'\);\s*else link\.removeAttribute\('aria-current'\)/);
+ assert.match(shellDom,/if \(active\) link\.setAttribute\('aria-current', 'page'\);\s*else link\.removeAttribute\('aria-current'\)/);
  assert.doesNotMatch(sidebar,/sidebarNav\([^\n]*,state\.tlStandalone===true\)/);
  const routeHandler=app.slice(app.indexOf('async function onRoute()'),app.indexOf('async function submitRecoveryRequest('));
  assert.match(routeHandler,/state\.ttStandalone=false;state\.frtStandalone=false;state\.tlStandalone=false;state\.fuelTrackStandalone=false/);

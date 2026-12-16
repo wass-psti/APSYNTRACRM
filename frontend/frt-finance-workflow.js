@@ -3,7 +3,7 @@
  * It is NEVER proof of effective authorization, and this module never invokes
  * frt_request_action or creates a mutation button.
  */
-const financeApprover=new Set(['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER']);
+const financeApprover=new Set(['FINANCE_APPROVER','GENERAL_MANAGER']);
 const financeClose=new Set(['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER']);
 const generalManager=new Set(['GENERAL_MANAGER']);
 const terminal=new Set(['CLOSED','REJECTED']);
@@ -16,11 +16,11 @@ const entries=Object.freeze([
  {code:'reject',label:'Reject request',roles:financeApprover,
   eligible:r=>r.status==='PENDING_APPROVAL'},
  {code:'transfer',label:'General Manager verification',roles:generalManager,
-  eligible:r=>r.gmApprovalRequired!==false&&r.financeApproved&&!r.transferConfirmed&&!terminal.has(r.status)},
+  eligible:r=>r.financeApproved&&!r.transferConfirmed&&!terminal.has(r.status)},
  {code:'transfer/revoke',label:'Revoke GM verification',roles:generalManager,
   eligible:r=>r.transferConfirmed&&!terminal.has(r.status)},
  {code:'close',label:'Close request',roles:financeClose,
-  eligible:r=>r.financeApproved&&!terminal.has(r.status)&&r.liquidationStatus==='APPROVED'&&r.liquidationSettled},
+  eligible:r=>r.financeApproved&&!terminal.has(r.status)&&r.liquidationStatus==='APPROVED'},
  {code:'archive',label:'Archive request',roles:generalManager,
   eligible:r=>r.archived===false},
  {code:'liquidation/approve',label:'Approve liquidation',roles:financeApprover,
@@ -31,10 +31,6 @@ const liquidationSet=new Set(['NOT_SUBMITTED','SUBMITTED','UNDER_REVIEW','APPROV
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const date=/^\d{4}-\d{2}-\d{2}$/;
 const short=(s,max)=>typeof s==='string'&&s.length<=max;
-const amountPattern=/^\d{1,12}(?:\.\d{1,2})?$/;
-const signedAmountPattern=/^-?\d{1,12}(?:\.\d{1,2})?$/;
-const cents=value=>{const [whole,fraction='']=value.split('.');return BigInt(whole)*100n+BigInt(fraction.padEnd(2,'0'));};
-const signedCents=value=>{const negative=value.startsWith('-');return (negative?-1n:1n)*cents(negative?value.slice(1):value);};
 const timeOrNull=x=>x===null||(typeof x==='string'&&x.length<80&&!Number.isNaN(Date.parse(x)));
 const fail=reason=>({status:'BLOCKED',reason,detail:null,writesAttempted:0});
 
@@ -47,40 +43,13 @@ export function projectFRTRequestDetail(raw,{requestId,companyCode,workspaceId,r
     !date.test(raw.date_needed||'')||
     !statusSet.has(raw.status)||!liquidationSet.has(raw.liquidation_status)||
     !timeOrNull(raw.finance_approved_at)||!timeOrNull(raw.transfer_confirmed_at)||
-    (raw.gm_approval_required!==undefined&&typeof raw.gm_approval_required!=='boolean')||
-    !timeOrNull(raw.closed_at)||!timeOrNull(raw.archived_at)||typeof raw.liquidation_settled!=='boolean')
+    !timeOrNull(raw.closed_at)||!timeOrNull(raw.archived_at))
   return fail('FRT_REQUEST_DETAIL_CONTRACT_INVALID');
- // No raw request amount, banking, recipient, requestor, attachment, item,
- // audit, or liquidation payload is exposed. Finance roles receive only the
- // validated cumulative balance summary below.
- const financeRole=financeClose.has(role);
- let liquidationBalance=null;
- if(financeRole){
-  const b=raw.liquidation_balance;
-  if(!b||typeof b.requested_amount!=='string'||!amountPattern.test(b.requested_amount)||
-   typeof b.cumulative_spent_amount!=='string'||!amountPattern.test(b.cumulative_spent_amount)||
-   typeof b.remaining_amount!=='string'||!signedAmountPattern.test(b.remaining_amount)||
-   !Number.isInteger(b.submission_count)||b.submission_count<0||typeof b.settled!=='boolean')
-   return fail('FRT_LIQUIDATION_BALANCE_CONTRACT_INVALID');
-  const requested=cents(b.requested_amount),cumulative=cents(b.cumulative_spent_amount),remaining=signedCents(b.remaining_amount);
-  if(requested-cumulative!==remaining||b.settled!==(cumulative>=requested)||b.settled!==raw.liquidation_settled)
-   return fail('FRT_LIQUIDATION_BALANCE_CONTRACT_INVALID');
-  liquidationBalance={requestedAmount:b.requested_amount,cumulativeSpentAmount:b.cumulative_spent_amount,
-   remainingAmount:b.remaining_amount,submissionCount:b.submission_count,settled:b.settled};
- }else if(raw.liquidation_balance!==null&&raw.liquidation_balance!==undefined){
-  return fail('FRT_LIQUIDATION_BALANCE_VISIBILITY_INVALID');
- }
- const financeApprovedAt=raw.finance_approved_at;
- const transferConfirmedAt=raw.transfer_confirmed_at;
- const financeAt=financeApprovedAt===null?null:Date.parse(financeApprovedAt);
- const transferAt=transferConfirmedAt===null?null:Date.parse(transferConfirmedAt);
- if(transferAt!==null&&(financeAt===null||transferAt<financeAt))
-  return fail('FRT_APPROVAL_TIMESTAMP_ORDER_INVALID');
+ // No amount, banking, recipient, requestor, attachment, item, audit,
+ // liquidation payload, UUID, or raw RPC result is included in the projection.
  const state={
   status:raw.status,
   liquidationStatus:raw.liquidation_status,
-  liquidationSettled:raw.liquidation_settled,
-  gmApprovalRequired:raw.gm_approval_required!==false,
   financeApproved:isTime(raw.finance_approved_at),
   transferConfirmed:isTime(raw.transfer_confirmed_at),
   archived:isTime(raw.archived_at)
@@ -104,10 +73,8 @@ export function projectFRTRequestDetail(raw,{requestId,companyCode,workspaceId,r
  return {status:'PASS',reason:null,writesAttempted:0,
   detail:{voucher:raw.voucher_no,title:raw.title,dateNeeded:raw.date_needed,
    status:state.status,liquidationStatus:state.liquidationStatus,
-   liquidationSettled:state.liquidationSettled,liquidationBalance,
-   ...(raw.gm_approval_required===undefined?{}:{gmApprovalRequired:state.gmApprovalRequired}),
-   financeApproved:state.financeApproved,financeApprovedAt,
-   transferConfirmed:state.transferConfirmed,transferConfirmedAt,
+   financeApproved:state.financeApproved,
+   transferConfirmed:state.transferConfirmed,
    closed:isTime(raw.closed_at),workflow}};
 }
 

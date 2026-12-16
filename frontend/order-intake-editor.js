@@ -1,4 +1,3 @@
-import {validateVatTreatment,vatTreatmentMarkup} from './order-intake-vat-treatment.js';
 import {oiIcon} from './order-intake-icons.js';
 import { ORDER_INTAKE_STATUSES } from './order-intake-native.js';
 import { previewOrderFinancials } from './order-intake-projections.js';
@@ -28,17 +27,12 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<'
 export function nativeEditable(row) {
  return row?.record_kind==='native' && row.archived===false && Number.isSafeInteger(row.revision) && row.revision>0;
 }
-export function orderEditorDraft(row=null,{vatClassificationAvailable=false}={}) {
+export function orderEditorDraft(row=null) {
  if(row&&!nativeEditable(row))throw new Error('Historical orders retain their original source data.');
- if(row){
-  const draft=Object.fromEntries(fields.map(([key,column])=>[key,String(row[column]??'')]));
-  if(Object.hasOwn(row,'vat_classification'))draft.vatClassification=String(row.vat_classification??'');
-  return draft;
- }
+ if(row)return Object.fromEntries(fields.map(([key,column])=>[key,String(row[column]??'')]));
  return {poNumber:'',clientName:'',poDate:'',dateReceived:'',deliveryDate:'',company:'',industry:'',
-  accountManager:'',buyerInCharge:'',endUserInCharge:'',currency:'',poAmount:'',vatRate:'',
-  procurementExpenses:'0.00',status:'Working on it',notes:'',
-  ...(vatClassificationAvailable?{vatClassification:'',vatClassificationRequired:true}:{})};
+  accountManager:'',buyerInCharge:'',endUserInCharge:'',currency:'',poAmount:'',vatRate:'12',
+  procurementExpenses:'0.00',status:'Working on it',notes:''};
 }
 function validDate(value) {
  if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
@@ -60,7 +54,6 @@ export function validateOrderDraft(draft) {
  if(Number(order.dateReceived.slice(0,4))<1900||Number(order.dateReceived.slice(0,4))>2300)throw new Error('Date received must be within fiscal years 1900–2300.');
  if(!ORDER_CURRENCIES.includes(order.currency)||!ORDER_INTAKE_STATUSES.includes(order.status))throw new Error('Select a supported currency and status.');
  if(BigInt(order.poAmount.replace('.',''))===0n)throw new Error('PO amount must be greater than zero.');
- if(Object.hasOwn(draft,'vatClassification'))order.vatClassification=validateVatTreatment(draft.vatClassification,order.vatRate);
  const preview=previewOrderFinancials({amount:order.poAmount,vatRate:order.vatRate,expenses:order.procurementExpenses});
  return {order,preview};
 }
@@ -81,8 +74,7 @@ function editorField(key,draft,suggestions) {
   const placeholder=key==='currency'?'<option value="">Select currency</option>':'';
   return title+'<select name="'+key+'"'+(marked?' required':'')+'>'+placeholder+values.map(option=>'<option value="'+esc(option)+'"'+(draft[key]===option?' selected':'')+'>'+esc(option)+'</option>').join('')+'</select></label>';
  }
- if(key==='vatRate')return title+'<input name="vatRate" type="text" inputmode="decimal" value="'+value+'" list="oi-vat-rates" placeholder="Select or enter VAT rate" autocomplete="off" required><datalist id="oi-vat-rates"><option value="12" label="12% VAT"></option><option value="0" label="0% — no VAT charged"></option></datalist></label>';
- const numeric=money.has(key);
+ const numeric=money.has(key)||key==='vatRate';
  const type=dates.has(key)?'date':'text';
  const suggestionsList=suggestionValues(key,suggestions);
  const listId='oi-suggestions-'+key;
@@ -92,7 +84,7 @@ function editorField(key,draft,suggestions) {
 }
 export function orderEditorMarkup(draft,suggestions={}) {
  return '<div class="oi-editor-layout">'+groups.map(([heading,keys])=>
-  '<section class="oi-editor-section"><h3>'+oiIcon(({ 'Basic Information':'clipboard-list','Financial Details':'wallet','Assignment & Vendor':'users','Status & Notes':'file-text'})[heading])+esc(heading)+'</h3><div class="oi-editor">'+keys.map(key=>(key==='vatRate'&&Object.hasOwn(draft,'vatClassification')?vatTreatmentMarkup(draft.vatClassification,{required:draft.vatClassificationRequired}):'')+editorField(key,draft,suggestions)).join('')+'</div>'+
+  '<section class="oi-editor-section"><h3>'+oiIcon(({ 'Basic Information':'clipboard-list','Financial Details':'wallet','Assignment & Vendor':'users','Status & Notes':'file-text'})[heading])+esc(heading)+'</h3><div class="oi-editor">'+keys.map(key=>editorField(key,draft,suggestions)).join('')+'</div>'+
   (heading==='Financial Details'?'<section class="oi-editor-preview" aria-live="polite"><h3>'+oiIcon('receipt')+'Live financial preview</h3><div data-oi-preview></div></section>':'')+'</section>'
  ).join('')+'<p role="alert" data-oi-editor-error></p></div>';
 }
@@ -115,7 +107,7 @@ const normalizedDecimal = value => {
  return m ? BigInt(m[1]).toString()+'.'+(m[2]||'').replace(/0+$/,'') : String(value);
 };
 export function matchesSavedOrder(row,order) {
- return nativeEditable(row)&&(!Object.hasOwn(order,'vatClassification')||String(row.vat_classification??'')===order.vatClassification)&&fields.every(([key,column])=>{
+ return nativeEditable(row)&&fields.every(([key,column])=>{
   const expected=key==='accountManager'?(order[key]||'Unassigned'):order[key];
   return money.has(key)||key==='vatRate'?normalizedDecimal(row[column])===normalizedDecimal(expected):String(row[column]??'')===expected;
  });

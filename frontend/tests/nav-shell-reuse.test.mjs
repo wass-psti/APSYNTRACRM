@@ -36,7 +36,7 @@ test('board-tab transition uses a single short fade without whole-page bounce',(
 });
 
 test('nested TimeTracker and role tabs do not animate repeated selection',()=>{
- assert.match(app,/if\(next===state\.ttView\)\{[\s\S]*?return true;\s*\}/);
+ assert.match(app,/if\(next===state\.ttView\)return/);
  assert.match(app,/animateTabContent\('\.tt-secondary-content, \.tt-clock-stage'\)/);
  assert.match(app,/tab!==state\.roleTab/);
  assert.match(app,/animateTabContent\('\.aps-role-configuration'\)/);
@@ -57,16 +57,4 @@ test('existing session-sensitive route and map cleanup remain intact',()=>{
  assert.match(app,/function renderLogin\(/);
  assert.match(app,/auth\.onExpired=/);
  assert.match(app,/window\.addEventListener\('hashchange'/);
-});
-
-test('TimeTracker maps survive same-route shell refreshes and reconcile changed or removed hosts',()=>{
- const start=app.indexOf('function shell(body){');
- const end=app.indexOf('function animateTabContent(selector){',start);
- const source=app.slice(start,end);
- assert.match(source,/const sameRoutePresentation=Boolean\(reusable&&shellRoute===route&&shellLocation===location\.hash\)/);
- assert.match(source,/if\(!sameRoutePresentation\)disposeTimeTrackerMaps\(\)/);
- assert.doesNotMatch(source,/^\s*disposeTimeTrackerMaps\(\);\s*$/m);
- const mountStart=app.indexOf('async function mountSignedTimeTrackerMaps(){');
- const mountEnd=app.indexOf('let boardItemFilterScope=',mountStart);
- assert.match(app.slice(mountStart,mountEnd),/await mountTimeTrackerMaps\(root,configs\)/);
 });

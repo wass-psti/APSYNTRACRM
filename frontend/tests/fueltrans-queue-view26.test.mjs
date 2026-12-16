@@ -119,15 +119,13 @@ test('activity timeline is newest first with origin/latest markers and merged me
  assert.deepEqual(activityTimeline({}),[]);
 });
 
-test('L1 Workspace, L2 Dispatch and My Claimed Tickets are retired; the queue carries the claim scope',()=>{
+test('Global L1 Workspace and Local L2 Dispatch are retired; My Claimed Tickets replaces them',()=>{
  const app=readFileSync('frontend/fueltrans/app.js','utf8');
  assert.doesNotMatch(app,/l1-workspace|l2-dispatch|Global L1 Workspace|Local L2 Dispatch/);
- // CP-FT-QUEUE-CLAIMED-28 retired the separate page; the queue carries the scope.
- assert.doesNotMatch(app,/\['my-claimed','My Claimed Tickets'/);
- assert.match(app,/if\(route==='my-claimed'\)\{state\.lists\.queue\.claim=\{scope:'mine'/);
+ assert.match(app,/\['my-claimed','My Claimed Tickets'/);
+ assert.match(app,/if\(r==='my-claimed'\)return canViewClaimed\(state\.active\)/);
  assert.match(app,/queueBadgeMarkup\(\)/);
- assert.ok(!AUTO_ROUTES25.includes('my-claimed'));
- assert.ok(AUTO_ROUTES25.includes('tickets'));
+ assert.ok(AUTO_ROUTES25.includes('my-claimed'));
  assert.ok(!AUTO_ROUTES25.includes('l1-workspace'));
  assert.throws(()=>buildWorkflowQuery({workspaceId:WS,route:'l1-workspace'}));
  assert.equal(params(buildWorkflowQuery({workspaceId:WS,route:'handover'})).get('payload->>handoverFlag'),'eq.true');

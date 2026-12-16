@@ -1,14 +1,3 @@
-import {
-  Download,
-  Expand,
-  Eye,
-  FileText,
-  Image as ImageIcon,
-  Mic,
-  Paperclip,
-  Square,
-  X,
-} from "lucide-react";
 import { isPortableImageMime } from "./portable-image-preview.ts";
 import {
   createElement as h,
@@ -67,36 +56,6 @@ function useDraftUrl(draft: MediaDraft | null) {
   return url;
 }
 
-// One layout for the pending draft and the delivered attachment.
-function AttachmentLabel({
-  kind,
-  name,
-  bytes,
-}: {
-  kind: MediaDraft["kind"];
-  name: string;
-  bytes: number;
-}) {
-  const Symbol =
-    kind === "image" ? ImageIcon : kind === "voice" ? Mic : FileText;
-  return h(
-    "div",
-    { className: "chatroom-attachment-label" },
-    h(Symbol, { size: 19, "aria-hidden": true }),
-    h(
-      "span",
-      null,
-      h("strong", { title: name }, name),
-      h(
-        "small",
-        null,
-        bytes >= 1048576
-          ? (bytes / 1048576).toFixed(1) + " MiB"
-          : Math.max(1, Math.round(bytes / 1024)) + " KB",
-      ),
-    ),
-  );
-}
 export function MediaComposer({
   draft,
   disabled,
@@ -284,7 +243,7 @@ export function MediaComposer({
   const busy = disabled || phase !== "idle" || !!draft;
   return h(
     "div",
-    { className: "chatroom-media-composer", "data-recording": phase },
+    { className: "chatroom-media-composer" },
     h("input", {
       ref: filePicker,
       type: "file",
@@ -304,22 +263,17 @@ export function MediaComposer({
     }),
     h(
       "div",
-      {
-        className: "chatroom-media-actions",
-        role: "group",
-        "aria-label": "Message attachments",
-      },
+      { className: "chatroom-media-actions" },
       h(
         "button",
         {
           type: "button",
           disabled: busy,
           "aria-label": "Attach file",
-          title: "Attach file",
           onClick: () => filePicker.current?.click(),
         },
-        icons?.file ?? h(Paperclip, { size: 16, "aria-hidden": true }),
-        h("span", null, "Attach file"),
+        icons?.file,
+        "Attach file",
       ),
       h(
         "button",
@@ -327,11 +281,10 @@ export function MediaComposer({
           type: "button",
           disabled: busy,
           "aria-label": "Attach image",
-          title: "Attach image",
           onClick: () => imagePicker.current?.click(),
         },
-        icons?.image ?? h(ImageIcon, { size: 16, "aria-hidden": true }),
-        h("span", null, "Image"),
+        icons?.image,
+        "Image",
       ),
       h(
         "button",
@@ -339,11 +292,10 @@ export function MediaComposer({
           type: "button",
           disabled: busy,
           "aria-label": "Record voice message",
-          title: "Record voice message",
           onClick: () => void recordVoice(),
         },
-        icons?.voice ?? h(Mic, { size: 16, "aria-hidden": true }),
-        h("span", null, "Voice message"),
+        icons?.voice,
+        "Voice message",
       ),
       phase === "recording" || phase === "stopping"
         ? h(
@@ -362,7 +314,6 @@ export function MediaComposer({
         ? h(
             "button",
             { type: "button", onClick: () => finishRecording(false) },
-            h(Square, { size: 14, "aria-hidden": true }),
             "Stop",
           )
         : null,
@@ -377,11 +328,7 @@ export function MediaComposer({
     draft
       ? h(
           "div",
-          {
-            className: "chatroom-media-draft",
-            role: "group",
-            "aria-label": "Attachment ready to send",
-          },
+          { className: "chatroom-media-draft" },
           draft.kind === "image" && preview
             ? h("img", { src: preview, alt: "Selected image preview" })
             : null,
@@ -393,11 +340,14 @@ export function MediaComposer({
                 "aria-label": "Preview voice recording",
               })
             : null,
-          h(AttachmentLabel, {
-            kind: draft.kind,
-            name: draft.file.name,
-            bytes: draft.file.size,
-          }),
+          h(
+            "span",
+            null,
+            draft.file.name,
+            " · ",
+            Math.max(1, Math.round(draft.file.size / 1024)),
+            " KB",
+          ),
           h(
             "button",
             {
@@ -406,7 +356,6 @@ export function MediaComposer({
               onClick: onDiscard,
               "aria-label": "Remove attachment draft",
             },
-            h(X, { size: 15, "aria-hidden": true }),
             "Remove",
           ),
         )
@@ -502,12 +451,15 @@ export function MediaContent({
 
   return h(
     "div",
-    { className: "chatroom-media-content", ref: hostRef, "aria-busy": loading },
-    h(AttachmentLabel, {
-      kind: media.kind,
-      name: media.name,
-      bytes: media.sizeBytes,
-    }),
+    { className: "chatroom-media-content", ref: hostRef },
+    h(
+      "span",
+      null,
+      media.name,
+      " · ",
+      Math.max(1, Math.round(media.sizeBytes / 1024)),
+      " KB",
+    ),
     url && isNativeImage && !inlineError
       ? h("img", {
           src: url,
@@ -534,7 +486,6 @@ export function MediaContent({
             },
             "aria-label": isImage ? "Enlarge image" : "Preview attachment",
           },
-          h(isImage ? Expand : Eye, { size: 15, "aria-hidden": true }),
           isImage ? "Enlarge image" : "Preview",
         )
       : null,
@@ -556,12 +507,7 @@ export function MediaContent({
         })
       : null,
     url
-      ? h(
-          "a",
-          { href: url, download: media.name },
-          h(Download, { size: 15, "aria-hidden": true }),
-          "Download",
-        )
+      ? h("a", { href: url, download: media.name }, "Download")
       : h(
           "button",
           { type: "button", disabled: loading, onClick: () => void load() },

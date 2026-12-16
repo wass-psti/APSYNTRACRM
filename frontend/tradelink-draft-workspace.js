@@ -1,4 +1,3 @@
-import {tradeLinkDisplayRevision} from './tradelink/revision-display.js';
 /** Signed TradeLink Draft operations using the existing DomainClient.
  * No local persistence, fabricated records, second login, or write bypass.
  */
@@ -24,7 +23,7 @@ import {TradeLinkNativeClient,TL03_DOMAIN_READS_ENABLED,
  TL03_WORKFLOW_REVIEW_ENABLED,TL03_WORKFLOW_DECISION_ENABLED,
  TL03_WORKFLOW_OPERATIONAL_ENABLED,TL03_DUAL_REVIEW_ENABLED,
  validateTradeLinkDraftEnvelope,
- normalizeTradeLinkDomainRow} from './tradelink-native.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a';
+ normalizeTradeLinkDomainRow} from './tradelink-native.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210';
 
 export const TL03_DRAFT_INTERFACE_ENABLED=true; // presentation only
 const typeLabels=Object.freeze([
@@ -80,100 +79,6 @@ export function mergeTradeLinkCreatedAndAssignedRows(createdRows,assignedRows){
  return [...merged.values()].sort((a,b)=>
   Date.parse(b.createdAt)-Date.parse(a.createdAt)||
   b.documentId.localeCompare(a.documentId));
-}
-
-
-const TRADELINK_REPEATABLE_STATES=new Set([
- 'for-approval','revision-required','submitted','under-review','approved','rejected','completed','cancelled',
- 'under-negotiation','expired','on-hold','won','lost','delivered','closed'
-]);
-export function tradeLinkCanRepeatDocument(row){
- return !!row&&validUuid(row.documentId)&&validUuid(row.boardItemId)&&
-  typeLabels.some(([id])=>id===row.documentType)&&
-  typeof row.documentNumber==='string'&&row.documentNumber.trim().length>0&&
-  TRADELINK_REPEATABLE_STATES.has(row.workflowState);
-}
-function tradeLinkLocalDateInput(){
- const now=new Date();
- return [now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),
-  String(now.getDate()).padStart(2,'0')].join('-');
-}
-/** Prepare an editable new-document copy from a verified submitted record.
- * Document identity, workflow evidence, operational sign-offs and file links
- * belong to the source record and are deliberately never carried forward.
- */
-export function prepareTradeLinkRepeatDraft(record,{
- today=tradeLinkLocalDateInput(),lineId=()=>globalThis.crypto?.randomUUID?.()
-}={}){
- const row={
-  documentId:record?.id,boardItemId:record?.board_item_id,
-  documentNumber:record?.document_number,documentType:record?.document_type,
-  workflowState:record?.workflow_state
- };
- if(!tradeLinkCanRepeatDocument(row)||!Number.isSafeInteger(record?.revision)||
-  record.revision<1||!record.content||typeof record.content!=='object'||
-  Array.isArray(record.content)||record.content.documentType!==record.document_type||
-  record.content.documentNumber!==record.document_number)
-  throw new ApiError('Only a verified submitted TradeLink document can be repeated.',409);
- if(typeof today!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(today)||
-  !Number.isFinite(Date.parse(today+'T00:00:00.000Z'))||
-  new Date(today+'T00:00:00.000Z').toISOString().slice(0,10)!==today)
-  throw new ApiError('A valid new document date is required.',400);
- const source=JSON.parse(JSON.stringify(record.content));
- const formValues={...source};
- for(const key of [
-  'id','workflow','status','revision','revisionNo','history','createdBy',
-  'updatedBy','approvedAt','verifiedAt','attachments','createdById',
-  'updatedById','board_id','workspace_id','role','accessControl',
-  'documentId','boardItemId','board_item_id','workflowState','workflow_state',
-  'approvalPolicy','approval_policy','quotationApproval','primary_reviewed_at',
-  'secondary_reviewed_at','created_at','updated_at','archived_at','events',
-  'audit','repeatValidation'
- ])delete formValues[key];
- delete formValues.items;
- formValues.documentType=record.document_type;
- formValues.documentNumber='';
- formValues.date=today;
- formValues.documentStatus='for-approval';
- for(const key of [
-  'verifiedBy','verifiedByEmail','approvedBy','approvedByEmail',
-  'checkedBy','deliveredBy','receivedBy','signedBy','signature',
-  'signatureData'
- ])formValues[key]='';
- if(record.document_type==='quotation')formValues.quoteStatus='Working on it';
- if(record.document_type==='payment')formValues.chequeNumber='';
- if(record.document_type==='po')formValues.poNumber='';
- const items=source.items??[];
- if(!Array.isArray(items)||items.length>TRADELINK_MAX_ITEMS)
-  throw new ApiError('The source document has invalid line items and cannot be repeated.',409);
- const seen=new Set();
- const lineDrafts=items.map((item,index)=>{
-  if(!item||typeof item!=='object'||Array.isArray(item)||
-   (item.kind!=null&&!['item','note'].includes(item.kind))||
-   typeof item.description!=='string'||!item.description.trim())
-   throw new ApiError('The source document contains an invalid line item.',409);
-  const id=String(lineId(index)??'');
-  if(!id||id.length>120||seen.has(id))
-   throw new ApiError('A new line-item identity could not be generated.',409);
-  seen.add(id);
-  const kind=item.kind==='note'?'note':'item';
-  return {
-   id,kind,description:item.description,
-   quantity:kind==='note'?'':String(item.quantity??''),
-   unitPrice:kind==='note'?'':String(item.unitPrice??''),
-   unit:kind==='note'?'':String(item.unit??''),
-   serialNumber:String(item.serialNumber??'')
-  };
- });
- const label=typeLabels.find(([id])=>id===record.document_type)?.[1]||'document';
- return {
-  documentType:record.document_type,formValues,lineDrafts,
-  message:'Based on document '+record.document_number+
-   '. This is a new unsaved '+label+' with a fresh document number and date. '+
-   'Original approvals, reviewer assignments, sign-offs, attachments and '+
-   (record.document_type==='payment'?'cheque number':record.document_type==='po'?'supplier PO number':'workflow history')+
-   ' are not copied. Review the copied details before saving.'
- };
 }
 
 export function initialTradeLinkDraftView(documentType=null){
@@ -587,7 +492,7 @@ export function serializeTradeLinkDocumentCsv(records){
    typeof row.createdAt!=='string'||!Number.isFinite(Date.parse(row.createdAt))||
    typeof row.updatedAt!=='string'||!Number.isFinite(Date.parse(row.updatedAt)))
    throw new ApiError('Selected TradeLink document metadata is invalid.',409);
-  return columns.map(([key])=>quote(key==='revision'?tradeLinkDisplayRevision(row.revision,row.createdAt):row[key])).join(',');
+  return columns.map(([key])=>quote(row[key])).join(',');
  });
  return [columns.map(([,label])=>quote(label)).join(','),...rows].join('\r\n')+'\r\n';
 }
@@ -1650,10 +1555,10 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
   moduleNavigation+
   (error&&!contactEmailError?'<p class="tl-draft-feedback" role="alert">'+escape(error)+'</p>':'')+
   (message?'<p class="tl-draft-feedback" role="status">'+escape(message)+'</p>':'')+
-  (editing?'<nav class="tl-draft-editor-navigation tl-saved-document-navigation" aria-label="Saved document navigation">'+
-   '<a class="secondary tl-reference-back-documents" href="'+tradeLinkApplicationHref('documents')+'">Back to All Documents</a> '+
+  (editing?'<div class="tl-draft-editor-navigation">'+
+   '<a class="secondary" href="'+tradeLinkApplicationHref('documents')+'">Back to All Documents</a> '+
    (canCreate?'<button type="button" class="secondary tl-reference-new-draft" data-action="tradelink-draft-new">New Draft</button>':'')+
-   '</nav>':'')+
+   '</div>':'')+
   (mode==='edit'&&!editing?'<p role="alert">This record cannot be edited with the bounded Phase 1 editor.</p>':'')+
   (draftNotice?'<p class="tl-draft-feedback" role="status">'+escape(draftNotice)+'</p>':'')+
   '<div data-tradelink-recovery-choices></div>'+
@@ -1694,7 +1599,7 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
      '<label class="tl-draft-field"><span>Document date</span>'+
       '<input name="date" type="date" value="'+escape(fieldValue('date',data.date||(!editing?localDateInput:'')))+'"></label>'+
      '<div class="tl-reference-static-field tl-reference-revision"><span>Revision No.</span>'+
-      '<output>'+(editing?escape(tradeLinkDisplayRevision(row?.revision,row?.created_at)??'—'):'0 · Local preview')+'</output></div>'+
+      '<output>'+(editing?escape(row?.revision??'—'):'0 · Local preview')+'</output></div>'+
      '<label class="tl-draft-field tl-reference-company-profile"><span>Company / legal entity</span>'+
       '<select name="vendorId"'+(companyProfileLocked?' disabled':'')+'>'+
       options(TRADELINK_COMPANY_PROFILE_OPTIONS,selectedCompanyProfileId)+'</select>'+
@@ -1792,7 +1697,7 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
    '<div class="tl-draft-actions">'+
     '<button type="button" class="secondary" data-action="tradelink-draft-clear">Clear form</button>'+
    '</div><p data-tradelink-draft-preview-status data-validation="pending" role="status" aria-live="polite" aria-atomic="true">'+
-    (editing?'Saved revision '+escape(tradeLinkDisplayRevision(row?.revision,row?.created_at)??'—')+
+    (editing?'Saved revision '+escape(row?.revision??'—')+
      ' loaded. Changes remain local until Save Changes.':
      (approvalFree||configuredCreatorExemption)?'Not saved. Save requests approval-free completion; choose Draft explicitly when needed.':
       singleApproval?'Not saved. One Management approval by asenagan is required. Choose Draft explicitly when needed.':
@@ -1818,7 +1723,7 @@ const draftVisibilityModes=Object.freeze([
 ]);
 const draftSortFields=Object.freeze([
  ['createdAt','Date created'],['documentNumber','Document number'],
- ['documentType','Document module'],['revision','Save sequence'],['updatedAt','Last updated']
+ ['documentType','Document module'],['revision','Revision'],['updatedAt','Last updated']
 ]);
 const draftSortDirections=Object.freeze([['asc','Ascending'],['desc','Descending']]);
 const matchAllowed=(list,value,fallback)=>list.some(([key])=>key===value)?value:fallback;
@@ -2060,13 +1965,13 @@ export function renderTradeLinkSavedDocumentPreview(record,workspaceId,documentI
   'aria-labelledby="tl-saved-document-title">'+
   '<div class="tl-panel-heading"><div><p class="tl-eyebrow">Authoritative saved record</p>'+
   '<h3 id="tl-saved-document-title">Saved document · '+escape(row.document_number)+'</h3>'+
-  '</div><span class="tl-draft-badge">Revision '+escape(tradeLinkDisplayRevision(row.revision,row.created_at))+'</span></div>'+
+  '</div><span class="tl-draft-badge">Revision '+escape(row.revision)+'</span></div>'+
   '<p class="muted">This document was retrieved from the signed TradeLink server. '+
   'The revision, identity and Board association are server-owned; viewing is not approval.</p>'+
   '<dl class="tl-draft-summary-rows">'+
   [['Document module',type],['Workflow state',row.workflow_state],
    ['Document ID',row.id],['Linked Board item',row.board_item_id],
-   ['Revision',tradeLinkDisplayRevision(row.revision,row.created_at)],['Archived',row.archived_at?'Yes':'No'],
+   ['Revision',row.revision],['Archived',row.archived_at?'Yes':'No'],
    ['Created',tradeLinkTimestamp(row.created_at)===null?'—':row.created_at],
    ['Last updated',row.updated_at??'—'],...details.map(([key,label])=>
     [label,(key==='remarks'||key==='customerAddress'||key==='dueDate')?
@@ -2213,13 +2118,14 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
       '<td class="tl-ref-updated-at">'+renderTradeLinkTimestamp(row.updatedAt)+'</td>'+
       '<td class="tl-ref-workflow-status">'+renderTradeLinkWorkflowBadge(row.workflowState,row.archived)+'</td>'+
       (canManage?'<td class="tl-ref-visibility-column">'+renderTradeLinkVisibilityBadge(row.hidden)+'</td>':'')+
-      '<td class="tl-ref-revision-column"><span class="tl-ref-revision">'+escape(tradeLinkDisplayRevision(row.revision,row.createdAt))+'</span></td>'+
+      '<td class="tl-ref-revision-column"><span class="tl-ref-revision">'+escape(row.revision)+'</span></td>'+
       (readOnly?'<td class="tl-ref-actions-cell">'+(
        '<button type="button" class="tl-ref-row-action-trigger" data-aps-popover-target="tl-doc-menu-'+escape(row.documentId)+'" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for '+escape(row.documentNumber)+'" title="Document actions">⋯</button>'+
        '<div popover="manual" data-tradelink-action-menu id="tl-doc-menu-'+escape(row.documentId)+'" class="tl-ref-actions-menu">'+
        (()=>{
         const statusTargets=tradeLinkStatusUpdateTargets(row.workflowState);
-        const canPrint=row.workflowState==='approved';
+        const canPrint=(canManage||(creatorMode&&row.createdByActor===true))&&
+         row.workflowState==='approved';
         const stage=row.assignedStage;
         const reviewerStage=canReview&&(!canManage||row.repeatValidation===true)&&reviewStageAvailable(row,stage);
         const actions=[];
@@ -2235,14 +2141,11 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
         actions.push('<button type="button" class="secondary" data-action="tradelink-document-open" '+
          'data-id="'+escape(row.documentId)+'"'+(view.busy?' disabled':'')+
          '>Revision history &amp; details</button>');
-        if(canCreate&&TL03_DOMAIN_WRITES_ENABLED&&tradeLinkCanRepeatDocument(row)){
-         actions.push('<button type="button" class="secondary" data-action="tradelink-document-repeat" '+
-          'data-id="'+escape(row.documentId)+'"'+(view.busy?' disabled':'')+
-          '>Repeat This Document</button>');
-        }
         actions.push('<button type="button" class="secondary" data-action="tradelink-document-print" '+
          'data-id="'+escape(row.documentId)+'"'+
-         (view.busy||!canPrint?' disabled title="PDF printing is available only after approval"':'')+
+         (view.busy||!canPrint?' disabled title="'+
+          (row.workflowState!=='approved'?'PDF printing is available only after approval':
+           'PDF printing is available only to the document creator or manager')+'"':'')+
          '>Print PDF</button>');
         if(!row.archived&&statusTargets.length){
          const statusDisabled=!canManage||view.busy;
@@ -2349,7 +2252,7 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
 /** Verified signed audit rows only. Never synthesize a workflow history from
  * a document's status or from local preview fields.
  */
-export function renderTradeLinkSavedWorkflowHistory(events,documentCreatedAt){
+export function renderTradeLinkSavedWorkflowHistory(events){
  if(!Array.isArray(events)||!events.length)return '';
  const items=events.slice(0,25).filter(event=>
   Number.isSafeInteger(event?.revision)&&event.revision>=1&&
@@ -2363,7 +2266,7 @@ export function renderTradeLinkSavedWorkflowHistory(events,documentCreatedAt){
   '<thead><tr><th scope="col">Revision</th><th scope="col">Event</th>'+
   '<th scope="col">Time</th><th scope="col">Signed actor ID</th>'+
   '<th scope="col">Reason</th></tr></thead><tbody>'+
-  items.map(e=>'<tr><td>'+escape(tradeLinkDisplayRevision(e.revision,documentCreatedAt))+'</td><td>'+escape(e.operation)+
+  items.map(e=>'<tr><td>'+escape(e.revision)+'</td><td>'+escape(e.operation)+
    '</td><td><time datetime="'+escape(e.at)+'">'+escape(e.at)+'</time></td>'+
    '<td><code>'+escape(e.actorId)+'</code></td><td>'+
    escape(typeof e.metadata?.reason==='string'?e.metadata.reason:'—')+
@@ -2424,7 +2327,7 @@ export function renderTradeLinkDocumentAttachments(attachments,{
   '</section>';
 }
 function renderTradeLinkRevisionHistory(revisions,{
- documentId,selectedRevision,documentCreatedAt,canPrintApprovedRevisions=false,busy=false
+ documentId,selectedRevision,canManage=false,busy=false
 }={}){
  if(!Array.isArray(revisions)||!revisions.length)return '';
  return '<section class="tl-document-revision-history" aria-labelledby="tl-revision-history-title">'+
@@ -2437,7 +2340,7 @@ function renderTradeLinkRevisionHistory(revisions,{
    const warning=row.snapshotSource==='baseline'&&row.revision>1?
     '<p class="tl-revision-history-warning">Earlier revisions were not retained before revision history activation.</p>':'';
    return '<li class="tl-revision-history-item'+(row.revision===selectedRevision?' is-selected':'')+'">'+
-    '<div class="tl-revision-history-meta"><strong>Revision '+escape(tradeLinkDisplayRevision(row.revision,documentCreatedAt))+'</strong>'+
+    '<div class="tl-revision-history-meta"><strong>Revision '+escape(row.revision)+'</strong>'+
      '<span class="tl-revision-state'+(row.approved?' is-approved':'')+'">'+escape(state)+'</span>'+
      (current?'<span class="tl-revision-current">Current</span>':'')+
      '<small>'+escape(stamp)+'</small></div>'+
@@ -2445,7 +2348,7 @@ function renderTradeLinkRevisionHistory(revisions,{
      '<button type="button" class="secondary" data-action="tradelink-document-revision-open"'+
       ' data-id="'+escape(documentId)+'" data-revision="'+escape(row.revision)+'"'+
       (busy||row.revision===selectedRevision?' disabled':'')+'>View</button>'+
-     (canPrintApprovedRevisions&&row.approved?
+     (canManage&&row.approved?
       '<button type="button" class="secondary" data-action="tradelink-document-revision-print"'+
        ' data-id="'+escape(documentId)+'" data-revision="'+escape(row.revision)+'"'+
        (busy?' disabled':'')+'>Print PDF</button>':'')+
@@ -2509,8 +2412,8 @@ export function renderTradeLinkDocumentRepository({detail,workspaceId,
        'Preview/Edit'+'</a></p>':'')+
      '<div class="tl-document-preview-close"><button type="button" class="secondary" data-action="tradelink-document-preview-close">Close document preview</button></div>'+
      renderTradeLinkRevisionHistory(selection.revisions,{
-      documentId:selection.documentId,selectedRevision:selectedRecord.revision,documentCreatedAt:selectedRecord.created_at,
-      canPrintApprovedRevisions:!!linked&&view.status==='AUTHORIZED_READ',busy:view.busy
+      documentId:selection.documentId,selectedRevision:selectedRecord.revision,
+      canManage:canManage||(creatorMode&&linked?.createdByActor===true),busy:view.busy
      })+selectedPreview+
      (linked&&canManage&&selectedRecord.revision===linked.revision?
       renderTradeLinkChequeClearance(selectedRecord,selection.chequeClearance,view.busy):'')+
@@ -2521,7 +2424,7 @@ export function renderTradeLinkDocumentRepository({detail,workspaceId,
        busy:view.busy
       }):'')+
      (linked&&canManage&&selectedRecord.revision===latestRecord.revision?
-      renderTradeLinkSavedWorkflowHistory(selection?.events,selectedRecord.created_at):'')+
+      renderTradeLinkSavedWorkflowHistory(selection?.events):'')+
    '</section>':'')+'</section>';
 }
 export function renderTradeLinkDraftWorkspace({detail,workspaceId,view=initialTradeLinkDraftView(),canManage=false,canCreate=canManage,actorId='',actorName='',actorEmail='',showModuleTabs=true,actorModuleRole='',moduleNavigation=''}={}){
@@ -2546,8 +2449,7 @@ export function renderTradeLinkDraftWorkspace({detail,workspaceId,view=initialTr
     'role="'+(view.error?'alert':'status')+'">'+
     '<h2>Open saved Draft</h2><p>'+
     escape(view.error||'Verifying the signed document and its latest revision…')+
-    '</p><nav class="tl-saved-document-navigation" aria-label="Saved document navigation">'+
-    '<a class="secondary tl-reference-back-documents" href="'+tradeLinkApplicationHref('documents')+'">Back to All Documents</a></nav></section>':
+    '</p><a class="secondary" href="'+tradeLinkApplicationHref('documents')+'">Back to All Documents</a></section>':
    renderEditor(selected?.record,view.mode,canManage,
    view.mode==='edit'&&!selected?null:view.formValues,view.draftNotice||'',
    view.error||'',view.message||'',draftLineItems,actorName,actorEmail,view.reviewStages||null,showModuleTabs,

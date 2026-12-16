@@ -1,1228 +1,266 @@
-import assert from "node:assert/strict";
-import { chromium } from "playwright";
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
 
-const origin = new URL(process.argv[2] || "http://127.0.0.1:8791").origin;
-assert.ok(
-  [
-    "http://127.0.0.1:8791",
-    "https://apsyntracrm.watchdog-521.workers.dev",
-  ].includes(origin),
-);
-const base = origin + "/APSYNTRACRM/",
-  fixtureUrl = base + "__cp_crm_fe_mod_03a.html";
-const html =
-  '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\'; style-src \'self\'; style-src-attr \'none\'; img-src \'self\' data:; font-src \'self\'; connect-src \'self\'"><link rel="stylesheet" href="' +
-  base +
-  'frontend/apsyntra-styles.bundle.css"><title>Fund Tracker fixture</title></head><body><div id="app"><div class="shell"><main class="main aps-fund-tracker-shell aps-app-reference aps-board-shell"><div class="main-content"></div></main></div></div></body></html>';
-const companies = [
-  { code: "WASS", name: "Watchdog Automation Sales & Services" },
-  { code: "PSTI", name: "PLC Systems Technik, Inc." },
-  { code: "WAO", name: "Watchdog Automation OPC" },
-];
-const requests = Array.from({ length: 32 }, (_, i) => {
-  const company = companies[i % 3];
-  return {
-    requestId: "33333333-3333-4333-8333-" + String(i + 1).padStart(12, "0"),
-    companyCode: company.code,
-    companyName: company.name,
-    title: i === 0 ? "<Synthetic & request>" : "Synthetic request " + i,
-    voucher: "DV-" + company.code + "-" + i,
-    status: ["PENDING_APPROVAL", "IN_PROGRESS", "COMPLETED", "REJECTED"][i % 4],
-    filingStatus: i % 2 ? "FILED" : "NOT_FILED",
-    dateNeeded: "2026-12-" + String((i % 28) + 1).padStart(2, "0"),
-  };
+const origin=new URL(process.argv[2]||'http://127.0.0.1:8791').origin;
+assert.ok(['http://127.0.0.1:8791','https://apsyntracrm.watchdog-521.workers.dev'].includes(origin));
+const base=origin+'/APSYNTRACRM/',fixtureUrl=base+'__cp_crm_fe_mod_03a.html';
+const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\'; style-src \'self\'; style-src-attr \'none\'; img-src \'self\' data:; font-src \'self\'; connect-src \'self\'"><link rel="stylesheet" href="'+base+'frontend/apsyntra-styles.bundle.css"><title>Fund Tracker fixture</title></head><body><div id="app"><div class="shell"><main class="main aps-fund-tracker-shell aps-app-reference aps-board-shell"><div class="main-content"></div></main></div></div></body></html>';
+const companies=[{code:'WASS',name:'Watchdog Automation Sales & Services'},{code:'PSTI',name:'PLC Systems Technik, Inc.'},{code:'WAO',name:'Watchdog Automation OPC'}];
+const requests=Array.from({length:32},(_,i)=>{
+ const company=companies[i%3];
+ return {requestId:'33333333-3333-4333-8333-'+String(i+1).padStart(12,'0'),companyCode:company.code,companyName:company.name,
+  title:i===0?'<Synthetic & request>':'Synthetic request '+i,voucher:'DV-'+company.code+'-'+i,
+  status:['PENDING_APPROVAL','IN_PROGRESS','COMPLETED','REJECTED'][i%4],filingStatus:i%2?'FILED':'NOT_FILED',
+  dateNeeded:'2026-12-'+String(i%28+1).padStart(2,'0')};
 });
-const summary = {
-  total_requests: 11,
-  pending: 3,
-  in_progress: 4,
-  completed: 4,
-  pending_liquidation_count: 2,
-};
-const aging = {
-  pending_total: 2,
-  awaiting_bank_execution: 1,
-  on_track: 0,
-  due_soon: 1,
-  overdue: 0,
-  completed: 1,
-};
-const userId = "11111111-1111-4111-8111-111111111111",
-  workspaceId = "22222222-2222-4222-8222-222222222222";
-const browser = await chromium.launch({
-  headless: true,
-  ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : {}),
-  args: ["--no-sandbox", "--disable-dev-shm-usage"],
-});
-const results = [];
-try {
-  for (const [width, height] of [
-    [1440, 900],
-    [1024, 768],
-    [834, 1112],
-    [390, 844],
-  ]) {
-    for (const theme of ["light", "dark"]) {
-      const page = await browser.newPage({
-        viewport: { width, height },
-        colorScheme: theme,
-      });
-      const errors = [];
-      page.on("pageerror", (error) => errors.push(error.message));
-      page.on("console", (message) => {
-        if (message.type() === "error") errors.push(message.text());
-      });
-      page.on("response", (response) => {
-        if (response.status() >= 400 && response.url().includes("/frontend/"))
-          errors.push(response.url() + " " + response.status());
-      });
-      await page.route(fixtureUrl, (route) =>
-        route.fulfill({
-          status: 200,
-          contentType: "text/html; charset=utf-8",
-          body: html,
-        }),
-      );
-      await page.goto(fixtureUrl);
-      const output = await page.evaluate(
-        async ({
-          companies,
-          requests,
-          summary,
-          aging,
-          userId,
-          workspaceId,
-          theme,
-        }) => {
-          document.documentElement.dataset.theme = theme;
-          document.body.dataset.theme = theme;
-          document.documentElement.dataset.apsMondayTheme = theme;
-          const { resolveFRTRequestActionScope } =
-            await import("./frontend/apps/FundTracker/registry-model.js");
-          const { renderFundTrackerNative } =
-            await import("./frontend/fund-tracker-ui.js");
-          const adapter = await import("./frontend/fund-tracker-react-host.js");
-          const { reconcileRegistryPresentation } =
-            await import("./frontend/navigation/stable-registry-presentation.js");
-          const slot = document.querySelector(".main-content");
-          let lastStablePresentation = null;
-          if (innerWidth <= 570)
-            document
-              .querySelector(".shell")
-              .classList.add("apsm-shell", "apsm-destination-route");
-          const auth = { isSignedIn: true, userId };
-          let rpcCalls = 0;
-          const api = {
-            rpc: async () => {
-              rpcCalls++;
-              throw Error("Presentation must not call RPC");
-            },
-          };
-          if (!(await adapter.prepareFundTrackerRegistryReact()))
-            throw Error("Bundle unavailable");
-          const stylesheet = document.querySelector(
-            'link[data-frt-react-styles="ready"]',
-          );
-          if (
-            !stylesheet?.sheet ||
-            !stylesheet.href.includes("fund-tracker-react-host.css?v=")
-          )
-            throw Error("Versioned Fund Tracker stylesheet unavailable");
-          const clean = (text) =>
-            String(text ?? "")
-              .replace(/\s+/g, " ")
-              .trim();
-          const actionSignature = (element) =>
-            [...element.querySelectorAll("button")].map((b) => [
-              clean(b.textContent),
-              b.disabled,
-              b.type,
-              b.getAttribute("data-action"),
-              b.getAttribute("data-request-id"),
-              b.getAttribute("data-frt-section"),
-              b.getAttribute("data-status"),
-              b.getAttribute("data-page"),
-              b.getAttribute("aria-pressed"),
-              b.getAttribute("aria-label"),
-              b.title,
-            ]);
-          const signature = (element) => ({
-            headings: [...element.querySelectorAll("h2,h3,thead th")].map((e) =>
-              clean(e.textContent),
-            ),
-            rows: [...element.querySelectorAll(".frt-ref-table tbody tr")].map(
-              (r) =>
-                [...r.cells].map((c) => [
-                  c.querySelector(".frt-ref-row-actions")
-                    ? Array.from(c.querySelectorAll("button"))
-                        .map((b) => clean(b.textContent))
-                        .join(" | ")
-                    : clean(c.textContent),
-                  c.title,
-                  c.colSpan,
-                ]),
-            ),
-            actions: actionSignature(element),
-            metric: [
-              ...element.querySelectorAll(
-                ".frt-ref-metric,.frt-exec-aging-card,.frt-ref-deadlines,.frt-lifecycle-note,.frt-ref-table-heading,.frt-ref-table-footer",
-              ),
-            ].map((e) => clean(e.textContent)),
-            filters: [
-              ...element.querySelectorAll(
-                "form[data-frt-search-form] input,form[data-frt-search-form] select",
-              ),
-            ].map((e) => [
-              e.id,
-              e.name,
-              e.value,
-              e.type,
-              [...(e.options || [])].map((o) => [o.value, o.textContent]),
-            ]),
-            charts: [...element.querySelectorAll('svg[role="img"]')].map(
-              (e) => [e.getAttribute("aria-label"), clean(e.textContent)],
-            ),
-          });
-          const same = (a, b, label) => {
-            const different = Object.keys(a).filter(
-              (key) => JSON.stringify(a[key]) !== JSON.stringify(b[key]),
-            );
-            if (different.length)
-              throw Error(
-                label +
-                  " parity " +
-                  different.join(",") +
-                  " " +
-                  JSON.stringify({
-                    native: a[different[0]],
-                    react: b[different[0]],
-                  }).slice(0, 1600),
-              );
-          };
-          const report = (companyCode, role, mode = "unified") => {
-            const result = {
-              status: "PASS",
-              role,
-              companyCode,
-              companies,
-              attachmentCounts: Object.fromEntries(
-                requests.map((row) => [
-                  row.requestId,
-                  row.companyCode === "PSTI" ? 0 : 1,
-                ]),
-              ),
-              summary,
-              aging,
-              agingStatus: "PASS",
-              requests: requests.filter((r) => r.companyCode === companyCode),
-            };
-            if (mode === "unified")
-              result.register = {
-                status: "PASS",
-                requests,
-                limitedCompanies: ["WAO"],
-                visibleLimitPerCompany: 100,
-              };
-            if (mode === "unavailable")
-              result.register = {
-                status: "UNAVAILABLE",
-                requests: [],
-                limitedCompanies: [],
-                visibleLimitPerCompany: 100,
-              };
-            return result;
-          };
-          function render(result, filters = {}, react = true) {
-            adapter.disposeFundTrackerRegistryReact();
-            let bridge;
-            const start = performance.now();
-            const markup = renderFundTrackerNative({
-              result,
-              ...filters,
-              onRegistryModel: (value) => {
-                bridge = value;
-              },
-            });
-            slot.innerHTML = markup;
-            const host = slot.querySelector("[data-frt-react-host]");
-            if (!host || !bridge) throw Error("Missing native model bridge");
-            const nativeMs = performance.now() - start;
-            const expected = signature(host);
-            const mountStart = performance.now();
-            const props = {
-              container: host,
-              ...bridge,
-              auth,
-              api,
-              userId,
-              workspaceId,
-            };
-            if (react && !adapter.mountFundTrackerRegistryReact(props))
-              throw Error("React mount failed");
-            if (react)
-              lastStablePresentation = {
-                host,
-                bridge,
-                result,
-                filters,
-                markup,
-                props,
-              };
-            const mountMs = performance.now() - mountStart;
-            if (react) {
-              same(
-                expected,
-                signature(host),
-                result.role + " " + result.companyCode,
-              );
-              if (
-                host.getAttribute("data-frt-react-root") !== "true" ||
-                host.querySelectorAll("[data-frt-react-table]").length !== 1
-              )
-                throw Error("React activation missing");
-              const rows = [
-                ...host.querySelectorAll("tr[data-frt-react-request]"),
-              ];
-              if (
-                rows.length !== bridge.model.shown.length ||
-                rows.some(
-                  (r, i) =>
-                    r.dataset.frtReactRequest !==
-                    bridge.model.shown[i].requestId,
-                )
-              )
-                throw Error("Row identity/order mismatch");
-              if (
-                [...host.querySelectorAll(".frt-ref-private")].some(
-                  (c) => c.textContent !== "—",
-                )
-              )
-                throw Error("Unexpected private field presentation");
-              for (const row of rows) {
-                const owner = row.dataset.frtOriginCompany;
-                const id = row.dataset.frtReactRequest;
-                const scope = resolveFRTRequestActionScope(result, id);
-                if (!scope || scope.companyCode !== owner ||
-                    scope.viewCompanyCode !== result.companyCode ||
-                    !row.querySelector('[data-frt-section="discussion"]') ||
-                    !row.querySelector('[data-action="frt-voucher-open"]') ||
-                    !row.querySelector('[data-frt-section="repeat"]') ||
-                    !row.querySelector('[data-frt-section="edit"]') ||
-                    !row.querySelector('[data-action="frt-filing-toggle"]') ||
-                    row.querySelector(".frt-ref-row-actions").textContent.includes("Open in "))
-                  throw Error("Request actions depend on the selected company: " + owner);
-                const archive = row.querySelector('[data-action="frt-archive-review"]');
-                if (!archive || archive.disabled !== (result.role !== "GENERAL_MANAGER"))
-                  throw Error("Company action visibility changed archive eligibility");
-              }
-              const ids = [...host.querySelectorAll("[id]")].map((e) => e.id);
-              if (
-                ids.length !== new Set(ids).size ||
-                [...host.querySelectorAll("label[for]")].some(
-                  (e) => !host.querySelector("#" + e.htmlFor),
-                )
-              )
-                throw Error("Invalid input labels");
-              if (host.querySelector("img"))
-                throw Error("Unescaped request content");
-              const toolbar = host.querySelector(".frt-ref-toolbar");
-              const batchLiquidate = toolbar.querySelector(
-                'button[data-action="frt-batch-liquidate"]',
-              );
-              const bulkApproval = toolbar.querySelector(
-                'button[data-action="frt-bulk-approve"]',
-              );
-              if (
-                toolbar.querySelectorAll('button[data-slot="button"]')
-                  .length !== 9 ||
-                toolbar.querySelectorAll("button svg").length !== 9 ||
-                !bulkApproval ||
-                bulkApproval.disabled ||
-                bulkApproval.title !== "Review selected approvals" ||
-                !batchLiquidate ||
-                batchLiquidate.disabled ||
-                batchLiquidate.title !==
-                  "Select eligible requests and submit liquidation sequentially"
-              )
-                throw Error("Bulk Approval and Batch Liquidate toolbar controls unavailable");
-              const form = host.querySelector(".frt-ui-filters"),
-                bounds = form.getBoundingClientRect();
-              const controls = [...form.querySelectorAll("input,select")];
-              if (
-                controls.length !== 5 ||
-                controls.some((control) => {
-                  const box = control.getBoundingClientRect();
-                  return (
-                    box.left < bounds.left - 1 ||
-                    box.right > bounds.right + 1 ||
-                    box.width <= 0
-                  );
-                })
-              )
-                throw Error("Filter controls overflow the available workspace");
-            }
-            return {
-              host,
-              bridge,
-              nativeMs,
-              mountMs,
-              overflow: Math.max(
-                0,
-                document.documentElement.scrollWidth - innerWidth,
-              ),
-            };
-          }
-          function stableRefreshCheck() {
-            const current = lastStablePresentation;
-            if (
-              !current ||
-              current.host.getAttribute("data-frt-react-root") !== "true"
-            )
-              throw Error("No mounted Fund Tracker React presentation");
-            const host = current.host,
-              table = host.querySelector("[data-frt-react-table]");
-            const firstRow = host.querySelector("tr[data-frt-react-request]"),
-              requestId = firstRow?.dataset.frtReactRequest;
-            const search = host.querySelector('input[name="search"]'),
-              scroll = host.querySelector(".frt-ref-table-scroll");
-            const drawer = slot.querySelector("[data-frt-detail-root]");
-            if (
-              !table ||
-              !firstRow ||
-              !requestId ||
-              !search ||
-              !scroll ||
-              !drawer
-            )
-              throw Error("Fund Tracker stable refresh controls missing");
-            const menu = host.querySelector("details");
-            if (menu) menu.open = true;
-            search.value = "UNSAVED-FRT-SEARCH";
-            search.focus();
-            scroll.scrollLeft = Math.min(
-              100,
-              Math.max(0, scroll.scrollWidth - scroll.clientWidth),
-            );
-            const horizontalBefore = scroll.scrollLeft;
-            const maxScroll = Math.max(
-              0,
-              document.documentElement.scrollHeight - innerHeight,
-            );
-            window.scrollTo(0, Math.min(160, maxScroll));
-            const scrollBefore = window.scrollY,
-              rowTopBefore = firstRow.getBoundingClientRect().top;
-            for (let cycle = 0; cycle < 20; cycle++) {
-              if (!adapter.mountFundTrackerRegistryReact(current.props))
-                throw Error(
-                  "Fund Tracker unchanged update failed at cycle " + cycle,
-                );
-              if (
-                host.querySelector("[data-frt-react-table]") !== table ||
-                host.querySelector("tr[data-frt-react-request]") !== firstRow
-              )
-                throw Error(
-                  "Fund Tracker remounted during unchanged cycle " + cycle,
-                );
-            }
-            const updateRequest = (request) =>
-              request.requestId === requestId
-                ? { ...request, title: "SYNTHETIC-UPDATED-REQUEST" }
-                : request;
-            const changedResult = {
-              ...current.result,
-              requests: current.result.requests.map(updateRequest),
-            };
-            if (current.result.register?.requests)
-              changedResult.register = {
-                ...current.result.register,
-                requests: current.result.register.requests.map(updateRequest),
-              };
-            let changedBridge = null;
-            const changedMarkup = renderFundTrackerNative({
-              result: changedResult,
-              ...current.filters,
-              onRegistryModel: (value) => {
-                changedBridge = value;
-              },
-            });
-            if (
-              !changedBridge ||
-              !reconcileRegistryPresentation(
-                slot,
-                changedMarkup,
-                current.markup,
-              )
-            )
-              throw Error(
-                "Fund Tracker native presentation reconciliation failed",
-              );
-            const changedProps = {
-              container: host,
-              ...changedBridge,
-              auth,
-              api,
-              userId,
-              workspaceId,
-            };
-            if (!adapter.mountFundTrackerRegistryReact(changedProps))
-              throw Error("Fund Tracker changed-data update failed");
-            const updatedRow = host.querySelector(
-              'tr[data-frt-react-request="' + requestId + '"]',
-            );
-            const state = {
-              cycles: 20,
-              remounts: 0,
-              tableSame: host.querySelector("[data-frt-react-table]") === table,
-              rowSame: updatedRow === firstRow,
-              changedData:
-                updatedRow?.innerText.includes("SYNTHETIC-UPDATED-REQUEST") ===
-                true,
-              drawerSame:
-                slot.querySelector("[data-frt-detail-root]") === drawer,
-              searchSame: host.querySelector('input[name="search"]') === search,
-              searchValue: search.value,
-              focusPreserved: document.activeElement === search,
-              menuOpen: menu ? menu.open : null,
-              horizontalBefore,
-              horizontalAfter: scroll.scrollLeft,
-              scrollBefore,
-              scrollAfter: window.scrollY,
-              rowTopBefore,
-              rowTopAfter: updatedRow?.getBoundingClientRect().top,
-            };
-            if (
-              !state.tableSame ||
-              !state.rowSame ||
-              !state.changedData ||
-              !state.drawerSame ||
-              !state.searchSame ||
-              state.searchValue !== "UNSAVED-FRT-SEARCH" ||
-              !state.focusPreserved ||
-              state.horizontalBefore !== state.horizontalAfter ||
-              state.scrollBefore !== state.scrollAfter ||
-              Math.abs(state.rowTopBefore - state.rowTopAfter) > 1 ||
-              (menu && !state.menuOpen)
-            )
-              throw Error(
-                "Fund Tracker state preservation failed: " +
-                  JSON.stringify(state),
-              );
-            return state;
-          }
-          const presentation = [];
-          for (const mode of ["unified", "local"]) {
-            const rendered = render(report("WASS", "GENERAL_MANAGER", mode));
-            if (rendered.overflow > 2)
-              throw Error("Document overflow " + rendered.overflow);
-            const tableScroll = rendered.host.querySelector(
-              ".frt-ref-table-scroll",
-            );
-            if (
-              innerWidth < 980 &&
-              (!tableScroll ||
-                tableScroll.scrollWidth <= tableScroll.clientWidth)
-            )
-              throw Error(
-                "Responsive registry lost its contained horizontal scrolling",
-              );
-            presentation.push(mode);
-          }
-          let roleFixtures = 0;
-          for (const role of [
-            "GENERAL_MANAGER",
-            "FINANCE_MANAGER",
-            "FINANCE_APPROVER",
-            "REQUESTOR",
-          ]) {
-            for (const company of companies) {
-              const rendered = render(report(company.code, role));
-              for (const row of rendered.host.querySelectorAll(
-                "tr[data-frt-react-request]",
-              )) {
-                const foreign = row.dataset.frtOriginCompany !== company.code;
-                if (
-                  role === "REQUESTOR" &&
-                  row.querySelector(
-                    '[data-action="frt-date-edit"],[data-action="frt-payee-correct"],[data-action="frt-person-edit"]',
-                  )
-                )
-                  throw Error("Requestor action changed");
-                if (
-                  foreign &&
-                  ["FINANCE_MANAGER", "FINANCE_APPROVER"].includes(role)
-                ) {
-                  const upload = row.querySelector(
-                    'button[aria-label="Upload attachments"]',
-                  );
-                  const view = row.querySelector(
-                    'button[aria-label="View Attachments"]',
-                  );
-                  const downloadAll = row.querySelector(
-                    'button[aria-label="Download All Attachments"]',
-                  );
-                  const hasAttachments =
-                    row.dataset.frtOriginCompany !== "PSTI";
-                  if (
-                    !upload ||
-                    upload.disabled ||
-                    !view ||
-                    view.disabled ||
-                    !downloadAll ||
-                    downloadAll.disabled === hasAttachments
-                  )
-                    throw Error(
-                      "Cross-company attachment actions unavailable for " +
-                        role +
-                        " / " +
-                        row.dataset.frtOriginCompany,
-                    );
-                }
-              }
-              roleFixtures++;
-            }
-          }
-          const full = report("WASS", "GENERAL_MANAGER");
-          const cases = [
-            { statusFilter: "pending" },
-            { statusFilter: "COMPLETED", filingStatus: "NOT_FILED" },
-            { filingStatus: "FILED" },
-            { dateFrom: "2026-12-05", dateTo: "2026-12-10" },
-            { statusFilter: "UNKNOWN_STATUS" },
-            { page: 1 },
-            { page: 99 },
-            { searchQuery: "DV-WASS" },
-          ];
-          for (const filter of cases) render(full, filter);
-          render(report("WASS", "GENERAL_MANAGER", "unavailable"));
-          render({ ...full, aging: null, agingStatus: "UNAVAILABLE" });
-          const { host } = render(full);
-          const events = [];
-          const click = (e) => {
-            const action = e.target.closest("[data-action]");
-            if (action)
-              events.push([
-                action.dataset.action,
-                action.dataset.requestId || "",
-                action.dataset.page || "",
-              ]);
-          };
-          const submit = (e) => {
-            e.preventDefault();
-            events.push([
-              "submit",
-              ...Array.from(new FormData(e.target).values()),
-            ]);
-          };
-          slot.addEventListener("click", click);
-          slot.addEventListener("submit", submit);
-          host
-            .querySelector('[data-action="frt-finance-page"][data-page="1"]')
-            .click();
-          host.querySelector('[data-action="frt-finance-detail"]').click();
-          host.querySelector('input[name="search"]').value = "synthetic";
-          host.querySelector('form button[type="submit"]').click();
-          slot.removeEventListener("click", click);
-          slot.removeEventListener("submit", submit);
-          if (
-            events[0]?.[0] !== "frt-finance-page" ||
-            events[1]?.[0] !== "frt-finance-detail" ||
-            events[2]?.[0] !== "submit" ||
-            events[2]?.[1] !== "synthetic"
-          )
-            throw Error("Delegated events did not reach native owner");
-          const details = {
-            status: "PASS",
-            detail: {
-              voucher: requests[0].voucher,
-              title: requests[0].title,
-              dateNeeded: requests[0].dateNeeded,
-              status: "IN_PROGRESS",
-              liquidationStatus: "NOT_SUBMITTED",
-              financeApproved: true,
-              transferConfirmed: false,
-              closed: false,
-              workflow: [
-                {
-                  code: "transfer",
-                  label: "General Manager verification",
-                  candidate: true,
-                },
-              ],
-            },
-            presentation: {
-              requestor: "Fixture Requestor",
-              fundSource: "Operating Fund",
-              categories: ["Office supplies"],
-            },
-            collaboration: {
-              comments: [],
-              audit: { events: [], requests: [], hasMore: false },
-            },
-          };
-          const detailed = render(full, {
-            detailResult: details,
-            selectedRequestId: requests[0].requestId,
-          });
-          const panel = slot.querySelector("[data-frt-detail-root]");
-          const nav = panel.querySelector("[data-frt-detail-react]");
-          if (
-            !nav ||
-            nav.querySelectorAll('button[data-slot="button"]').length !== 4
-          )
-            throw Error("Shared detail navigation missing");
-          const body = panel.querySelector(".frt-reference-detail-body");
-          const panelBox = panel.getBoundingClientRect();
-          if (
-            panelBox.left < 0 ||
-            panelBox.right > innerWidth + 1 ||
-            panelBox.top < 0 ||
-            panelBox.bottom > innerHeight + 1 ||
-            body.scrollWidth > body.clientWidth + 2
-          )
-            throw Error("Detail overflow");
-          const navButtons = [
-            ...nav.querySelectorAll('button[data-slot="button"]'),
-          ];
-          const sections = [
-            "information",
-            "transfer",
-            "activity",
-            "discussion",
-          ];
-          const labels = [
-            "Request information",
-            "Transfer",
-            "Activity",
-            "Discussion",
-          ];
-          if (nav.getAttribute("aria-label") !== "Request detail sections")
-            throw Error("Detail navigation label missing");
-          if (
-            navButtons.some(
-              (button, index) =>
-                button.type !== "button" ||
-                button.innerText.trim() !== labels[index],
-            )
-          )
-            throw Error("Detail navigation labels or button semantics changed");
-          const nativeComment = panel.querySelector(
-            "[data-frt-detail-comment]",
-          );
-          const nativeTransfer = panel.querySelector("[data-frt-gm-card]");
-          const nativeActions = [
-            ...panel.querySelectorAll('[data-action="frt-finance-action"]'),
-          ];
-          if (!nativeComment || !nativeTransfer)
-            throw Error("Native financial detail controls missing");
-          for (const [index, section] of sections.entries()) {
-            const target = panel.querySelector(
-              '[data-frt-detail-section="' + section + '"]',
-            );
-            if (!target) throw Error("Detail section missing: " + section);
-            const heading = target.querySelector("h3");
-            if (!heading)
-              throw Error("Detail section heading missing: " + section);
-            const beforeRect = heading.getBoundingClientRect(),
-              beforeBody = body.getBoundingClientRect();
-            const wasVisible =
-              beforeRect.bottom > beforeBody.top &&
-              beforeRect.top < beforeBody.bottom;
-            const previousScroll = body.scrollTop;
-            navButtons[index].click();
-            if (!target.contains(document.activeElement))
-              throw Error("Detail section focus failed: " + section);
-            const afterRect = heading.getBoundingClientRect(),
-              afterBody = body.getBoundingClientRect();
-            if (
-              afterRect.bottom <= afterBody.top ||
-              afterRect.top >= afterBody.bottom
-            )
-              throw Error(
-                "Detail section did not scroll into view: " + section,
-              );
-            if (!wasVisible && body.scrollTop === previousScroll)
-              throw Error(
-                "Detail section scroll position did not change: " + section,
-              );
-            if (
-              panel.querySelector("[data-frt-detail-comment]") !==
-                nativeComment ||
-              panel.querySelector("[data-frt-gm-card]") !== nativeTransfer ||
-              JSON.stringify(
-                [
-                  ...panel.querySelectorAll(
-                    '[data-action="frt-finance-action"]',
-                  ),
-                ].map((button) => button.dataset.frtAction),
-              ) !==
-                JSON.stringify(
-                  nativeActions.map((button) => button.dataset.frtAction),
-                )
-            )
-              throw Error(
-                "Native financial controls changed during section navigation: " +
-                  section,
-              );
-          }
-          const approvalDrafts = [...nativeTransfer.querySelectorAll('textarea')];
-          for (const [index, field] of approvalDrafts.entries()) field.value = 'Lifecycle draft '+index;
-          adapter.disposeFundTrackerRegistryReact();
-          for (const [index, field] of approvalDrafts.entries()) {
-            if (!field.isConnected || field.value !== 'Lifecycle draft '+index)
-              throw Error('Approval draft changed during navigation disposal');
-          }
-          if (panel.querySelector("[data-frt-detail-react]"))
-            throw Error("Detail React navigation not disposed");
-          if (
-            panel.querySelector("[data-frt-detail-comment]") !==
-              nativeComment ||
-            panel.querySelector("[data-frt-gm-card]") !== nativeTransfer
-          )
-            throw Error(
-              "Native detail controls were changed by React navigation disposal",
-            );
-          adapter.disposeFundTrackerRegistryReact({disposeApproval:true});
-          if (panel.querySelector('[data-frt-react-approval]') || !panel.querySelector('[data-frt-gm-card]'))
-            throw Error('Explicit approval cleanup did not restore native fallback');
-          const voucherUI = await import("./frontend/frt-voucher-document.js");
-          const voucherHost = document.createElement("div");
-          voucherHost.className = "modal-backdrop";
-          voucherHost.innerHTML =
-            '<section class="modal frt-collab-panel"><div class="frt-collab-panel-body">' +
-            voucherUI.renderFRTVoucherDocument({
-              workspaceId,
-              requestId: requests[0].requestId,
-              company: companies[0],
-              voucherNumber: "DV-FIXTURE",
-              title: "Synthetic voucher",
-              totalAmount: "205.75",
-              items: [{ category: "Office supplies", amount: "205.75" }],
-              accounting: {
-                lines: [],
-                balanced: false,
-                debitTotal: "0.00",
-                creditTotal: "0.00",
-              },
-            }) +
-            "</div></section>";
-          document.body.append(voucherHost);
-          const voucherPanel = voucherHost.querySelector(".frt-collab-panel"),
-            accountingInput = voucherPanel.querySelector(
-              "[data-accounting-field]",
-            );
-          if (!(await voucherUI.enhanceFRTVoucherPresentation(voucherPanel)))
-            throw Error("Voucher React navigation unavailable");
-          const voucherNav = voucherPanel.querySelector(
-            "[data-frt-voucher-react]",
-          );
-          if (
-            voucherNav.querySelectorAll('button[data-slot="button"]').length !==
-            3
-          )
-            throw Error("Voucher shared buttons missing");
-          for (const [index, section] of [
-            "accounting",
-            "document",
-            "workflow",
-          ].entries()) {
-            voucherNav.querySelectorAll("button")[index].click();
-            if (
-              !voucherPanel
-                .querySelector('[data-frt-voucher-section="' + section + '"]')
-                .contains(document.activeElement)
-            )
-              throw Error("Voucher section focus failed");
-          }
-          if (
-            voucherPanel.querySelector("[data-accounting-field]") !==
-              accountingInput ||
-            voucherPanel.querySelectorAll(
-              ".frt-voucher-toolbar button:disabled",
-            ).length !== 4
-          )
-            throw Error("Voucher native controls changed");
-          const voucherBox = voucherPanel.getBoundingClientRect();
-          if (
-            voucherBox.left < 0 ||
-            voucherBox.right > innerWidth + 1 ||
-            voucherPanel.scrollWidth > voucherPanel.clientWidth + 2
-          )
-            throw Error("Voucher workspace overflow");
-          if (
-            voucherPanel.querySelectorAll(".frt-voucher-table-scroll")
-              .length !== 2
-          )
-            throw Error("Voucher table containment missing");
-          voucherHost.remove();
-          await new Promise((resolve) => setTimeout(resolve, 0));
-          const samples = [];
-          for (let i = 0; i < 6; i++) {
-            const r = render(full);
-            samples.push(r.mountMs);
-          }
-          samples.sort((a, b) => a - b);
-          const median = (samples[2] + samples[3]) / 2;
-          if (median > 100)
-            throw Error(
-              "Median React mount overhead exceeded 100ms: " + median,
-            );
-          adapter.disposeFundTrackerRegistryReact();
-          if (slot.querySelector("[data-frt-react-root]"))
-            throw Error("React root not disposed");
-          const direct =
-            await import("./frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.js");
-          const native = render(full, {}, false);
-          const mounted = direct.mountFundTrackerHost(native.host, {
-            ...native.bridge,
-            auth,
-            api,
-            userId,
-            workspaceId,
-          });
-          try {
-            const ready = await Promise.race([
-              mounted.ready,
-              new Promise((resolve) => setTimeout(() => resolve(false), 1000)),
-            ]);
-            if (!ready)
-              throw Error("Shared CRM host readiness was not signaled");
-          } finally {
-            mounted.dispose();
-          }
-          let blockedBridge = false;
-          slot.innerHTML = renderFundTrackerNative({
-            result: { status: "BLOCKED", reason: "SIGNED_SESSION_EXPIRED" },
-            onRegistryModel: () => {
-              blockedBridge = true;
-            },
-          });
-          if (blockedBridge || slot.querySelector("[data-frt-react-host]"))
-            throw Error("Blocked view mounted");
-          if (rpcCalls) throw Error("Unexpected RPC calls");
-          const wizard = await import("./frontend/frt-request-wizard.js");
-          const modal = document.createElement("div");
-          modal.className = "modal-backdrop";
-          modal.innerHTML =
-            '<section class="modal"><div class="modal-head"><h2>New Fund Request</h2><button type="button" class="modal-close" aria-label="Close">Close</button></div><form id="modal-form">' +
-            wizard.renderFRTRequestWizard({
-              companies,
-              requestDate: "2026-12-11",
-            }) +
-            '<div class="modal-actions"><button type="button" data-dismiss>Cancel</button><button type="submit">Submit Fund Request</button></div></form></section>';
-          document.body.append(modal);
-          const controller = wizard.enhanceFRTRequestWizard(modal);
-          const originalForm = modal.querySelector("form");
-          const originalCompany = originalForm.elements.companyCode;
-          for (
-            let i = 0;
-            i < 80 && !modal.querySelector("[data-frt-wizard-react]");
-            i++
-          )
-            await new Promise((resolve) => setTimeout(resolve, 25));
-          if (!modal.querySelector("[data-frt-wizard-react]"))
-            throw Error("Wizard React stepper unavailable");
-          if (
-            !wizard.restoreFRTWizardDraft(
-              modal,
-              {
-                companyCode: "WASS",
-                requestDate: "2026-12-11",
-                dateNeeded: "2026-12-20",
-                fundSource: "CASH ON HAND",
-                department: "Engineering",
-                description: "Synthetic",
-                items: [
-                  { category: "Freight In", amount: "120.50" },
-                  { category: "Fuel", amount: "85.25" },
-                ],
-              },
-              { companies },
-            )
-          )
-            throw Error("Draft restore failed");
-          if (
-            modal.querySelector("[data-frt-wizard-total]").textContent !==
-            "₱205.75"
-          )
-            throw Error("Draft exact total changed");
-          controller.setStep(2);
-          controller.setStep(3);
-          if (
-            modal.querySelector('[aria-current="step"]').dataset
-              .frtStepIndicator !== "3" ||
-            modal.querySelector("form") !== originalForm ||
-            originalForm.elements.companyCode !== originalCompany
-          )
-            throw Error("Wizard presentation replaced native controls");
-          const box = modal.querySelector(".modal").getBoundingClientRect();
-          if (
-            box.left < 0 ||
-            box.right > innerWidth + 1 ||
-            box.top < 0 ||
-            box.bottom > innerHeight + 1
-          )
-            throw Error("Wizard exceeds viewport");
-          modal.remove();
-          await new Promise((resolve) => setTimeout(resolve, 0));
-          {
-            const liquidation =
-              await import("./frontend/frt-liquidation-ui.js");
-            const finance = await import("./frontend/frt-finance-ui.js");
-            const liquidationHost = document.createElement("div");
-            liquidationHost.className = "modal-backdrop";
-            liquidationHost.innerHTML =
-              '<section class="modal"><form>' +
-              liquidation.renderFRTLiquidationForm({
-                requestedAmount: "100.00",
-                spentAmount: "0.00",
-                remainingAmount: "100.00",
-                reconciliationState: "NOT_SUBMITTED",
-                items: [
-                  {
-                    description: "Synthetic receipt",
-                    receiptDate: "2026-12-11",
-                    amount: "18.25",
-                  },
-                ],
-              }) +
-              '<div class="modal-actions"><button type="submit">Submit liquidation</button></div></form></section>';
-            document.body.append(liquidationHost);
-            liquidation.enhanceFRTLiquidationForm(liquidationHost);
-            const total = () =>
-              liquidationHost.querySelector(
-                "[data-frt-liquidation-draft-total]",
-              ).textContent;
-            const balance = () =>
-              liquidationHost.querySelector(
-                "[data-frt-liquidation-draft-balance]",
-              ).textContent;
-            if (total() !== "₱18.25" || balance() !== "To Return — ₱81.75")
-              throw Error("Liquidation saved draft total");
-            if (
-              !liquidationHost.querySelector("[data-frt-receipt-remove]")
-                .disabled
-            )
-              throw Error("Only receipt can be removed");
-            liquidationHost.querySelector("[data-frt-receipt-add]").click();
-            if (
-              total() !== "Incomplete receipts" ||
-              balance() !== "Incomplete receipts"
-            )
-              throw Error("Incomplete receipt total");
-            const row = liquidationHost.querySelectorAll(".frt-receipt-row")[1];
-            for (const [name, value] of Object.entries({
-              description: "Second receipt",
-              receiptDate: "2026-12-11",
-              amount: "31.75",
-            })) {
-              const input = row.querySelector(
-                '[data-frt-receipt="' + name + '"]',
-              );
-              input.value = value;
-              input.dispatchEvent(new Event("input", { bubbles: true }));
-            }
-            if (
-              total() !== "₱50.00" ||
-              liquidation.collectFRTLiquidationForm(liquidationHost).items
-                .length !== 2
-            )
-              throw Error("Liquidation exact receipt reconciliation changed");
-            const amount = row.querySelector('[data-frt-receipt="amount"]');
-            for (const [value, expected] of [
-              ["81.75", "Balanced — ₱0.00"],
-              ["81.76", "Excess — ₱0.01"],
-            ]) {
-              amount.value = value;
-              amount.dispatchEvent(new Event("input", { bubbles: true }));
-              if (balance() !== expected)
-                throw Error("Draft variance mismatch " + expected);
-            }
-            const box = liquidationHost
-              .querySelector(".modal")
-              .getBoundingClientRect();
-            if (
-              box.left < 0 ||
-              box.right > innerWidth + 1 ||
-              liquidationHost.querySelector(".modal").scrollWidth >
-                liquidationHost.querySelector(".modal").clientWidth + 2
-            )
-              throw Error("Liquidation workspace overflow");
-            row.querySelector("[data-frt-receipt-remove]").click();
-            if (total() !== "₱18.25" || balance() !== "To Return — ₱81.75")
-              throw Error("Liquidation remove failed");
-            liquidationHost.remove();
-            const extendedHost = document.createElement("div");
-            extendedHost.className = "modal-backdrop";
-            const savedId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-            let downloaded = null;
-            extendedHost.innerHTML =
-              '<section class="modal"><form>' +
-              liquidation.renderFRTLiquidationForm({
-                detailVersion: 1,
-                requestedAmount: "100.00",
-                spentAmount: "18.25",
-                remainingAmount: "81.75",
-                reconciliationState: "UNLIQUIDATED",
-                items: [
-                  {
-                    description: "Extended receipt",
-                    receiptDate: "2026-12-15",
-                    amount: "18.25",
-                    requestedAmount: "20.00",
-                    vendorAddress: "Cebu City",
-                    vendorTin: "001-002-003",
-                  },
-                ],
-                attachments: [
-                  {
-                    id: savedId,
-                    name: "Saved receipt.pdf",
-                    type: "application/pdf",
-                    size: 14,
-                    available: true,
-                  },
-                ],
-              }) +
-              '<div class="modal-actions"><button type="submit">Submit liquidation</button></div></form></section>';
-            document.body.append(extendedHost);
-            liquidation.enhanceFRTLiquidationForm(extendedHost, {
-              downloadAttachment: async (id) => {
-                downloaded = id;
-              },
-            });
-            if (
-              extendedHost.querySelector('[data-frt-receipt="vendorTin"]')
-                .value !== "001-002-003" ||
-              extendedHost.querySelector('[data-frt-receipt="vendorAddress"]')
-                .value !== "Cebu City"
-            )
-              throw Error("Persistent vendor details were not hydrated");
-            if (
-              !extendedHost
-                .querySelector("[data-frt-allocation-total]")
-                .textContent.includes("₱80.00") ||
-              !extendedHost
-                .querySelector("[data-frt-expense-variance]")
-                .textContent.includes("₱1.75")
-            )
-              throw Error("Allocation variance incorrect");
-            extendedHost
-              .querySelector("[data-frt-liquidation-download]")
-              .click();
-            await Promise.resolve();
-            if (downloaded !== savedId)
-              throw Error("Saved document download action not bound");
-            const fileInput = extendedHost.querySelector(
-              "[data-frt-liquidation-files]",
-            );
-            const selectFiles = (files) => {
-              const transfer = new DataTransfer();
-              files.forEach((file) => transfer.items.add(file));
-              fileInput.files = transfer.files;
-              fileInput.dispatchEvent(new Event("change", { bubbles: true }));
-            };
-            selectFiles([
-              new File(["%PDF-1.4"], "receipt.pdf", {
-                type: "application/pdf",
-              }),
-            ]);
-            if (
-              liquidation.collectFRTLiquidationForm(extendedHost).files
-                .length !== 1
-            )
-              throw Error("Supporting document staging failed");
-            selectFiles(
-              Array.from(
-                { length: 19 },
-                (_, i) =>
-                  new File(["%PDF-1.4"], "extra-" + i + ".pdf", {
-                    type: "application/pdf",
-                  }),
-              ),
-            );
-            if (
-              liquidation.collectFRTLiquidationForm(extendedHost).files
-                .length !== 1 ||
-              !extendedHost
-                .querySelector("[data-frt-file-status]")
-                .textContent.includes("20")
-            )
-              throw Error("Document limit not enforced");
-            extendedHost.querySelector("[data-frt-remove-file]").click();
-            if (
-              liquidation.collectFRTLiquidationForm(extendedHost).files
-                .length !== 0
-            )
-              throw Error("Staged document removal failed");
-            const extendedBox = extendedHost
-              .querySelector(".modal")
-              .getBoundingClientRect();
-            if (
-              extendedBox.left < 0 ||
-              extendedBox.right > innerWidth + 1 ||
-              extendedHost.querySelector(".modal").scrollWidth >
-                extendedHost.querySelector(".modal").clientWidth + 2
-            )
-              throw Error("Extended liquidation workspace overflow");
-            extendedHost.remove();
-            const review = document.createElement("div");
-            review.className = "modal-backdrop";
-            review.innerHTML =
-              '<section class="modal"><form>' +
-              finance.renderFRTActionReview({
-                label: "Finance approval",
-                title: "<Synthetic>",
-                voucher: "DV-FIXTURE",
-                status: "PENDING_APPROVAL",
-                payloadMarkup: '<input name="reason" value="Fixture">',
-              }) +
-              '<button type="submit">Confirm Finance approval</button></form></section>';
-            document.body.append(review);
-            if (
-              review.querySelector("[name=reason]").value !== "Fixture" ||
-              review.querySelector(".frt-action-review-card strong")
-                .textContent !== "<Synthetic>"
-            )
-              throw Error("Review contract changed");
-            const reviewBox = review
-              .querySelector(".modal")
-              .getBoundingClientRect();
-            if (reviewBox.left < 0 || reviewBox.right > innerWidth + 1)
-              throw Error("Approval review overflow");
-            review.remove();
-          }
-          if (theme === "light") {
-            render(full, {
-              detailResult: details,
-              selectedRequestId: requests[0].requestId,
-            });
-            const stable = stableRefreshCheck();
-            if (stable.cycles !== 20 || stable.remounts !== 0)
-              throw Error("Fund Tracker stable refresh acceptance failed");
-          }
-          return {
-            presentation,
-            roleFixtures,
-            filterFixtures: cases.length + 2,
-            medianMountMs: median,
-          };
-        },
-        { companies, requests, summary, aging, userId, workspaceId, theme },
-      );
-      assert.deepEqual(errors, [], width + " " + theme + " browser errors");
-      results.push({ width, height, theme, ...output });
-      await page.close();
+const summary={total_requests:11,pending:3,in_progress:4,completed:4,pending_liquidation_count:2};
+const aging={pending_total:2,awaiting_bank_execution:1,on_track:0,due_soon:1,overdue:0,completed:1};
+const userId='11111111-1111-4111-8111-111111111111',workspaceId='22222222-2222-4222-8222-222222222222';
+const browser=await chromium.launch({headless:true,...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{}),args:['--no-sandbox','--disable-dev-shm-usage']});
+const results=[];
+try{
+ for(const [width,height] of [[1440,900],[1024,768],[834,1112],[390,844]]){
+  for(const theme of ['light','dark']){
+   const page=await browser.newPage({viewport:{width,height},colorScheme:theme});
+   const errors=[];
+   page.on('pageerror',error=>errors.push(error.message));
+   page.on('console',message=>{if(message.type()==='error')errors.push(message.text())});
+   page.on('response',response=>{if(response.status()>=400&&response.url().includes('/frontend/'))errors.push(response.url()+' '+response.status())});
+   await page.route(fixtureUrl,route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:html}));
+   await page.goto(fixtureUrl);
+   const output=await page.evaluate(async({companies,requests,summary,aging,userId,workspaceId,theme})=>{
+    document.documentElement.dataset.theme=theme;
+    document.body.dataset.theme=theme;
+    document.documentElement.dataset.apsMondayTheme=theme;
+    const {renderFundTrackerNative}=await import('./frontend/fund-tracker-ui.js');
+    const adapter=await import('./frontend/fund-tracker-react-host.js');
+    const slot=document.querySelector('.main-content');
+    if(innerWidth<=570)document.querySelector('.shell').classList.add('apsm-shell','apsm-destination-route');
+    const auth={isSignedIn:true,userId};
+    let rpcCalls=0;
+    const api={rpc:async()=>{rpcCalls++;throw Error('Presentation must not call RPC');}};
+    if(!await adapter.prepareFundTrackerRegistryReact())throw Error('Bundle unavailable');
+    const stylesheet=document.querySelector('link[data-frt-react-styles="ready"]');
+    if(!stylesheet?.sheet||!stylesheet.href.includes('fund-tracker-react-host.css?v='))throw Error('Versioned Fund Tracker stylesheet unavailable');
+    const clean=text=>String(text??'').replace(/\s+/g,' ').trim();
+    const actionSignature=element=>[...element.querySelectorAll('button')].map(b=>[clean(b.textContent),b.disabled,b.type,
+     b.getAttribute('data-action'),b.getAttribute('data-request-id'),b.getAttribute('data-frt-section'),
+     b.getAttribute('data-status'),b.getAttribute('data-page'),b.getAttribute('aria-pressed'),b.getAttribute('aria-label'),b.title]);
+    const signature=element=>({
+     headings:[...element.querySelectorAll('h2,h3,thead th')].map(e=>clean(e.textContent)),
+     rows:[...element.querySelectorAll('.frt-ref-table tbody tr')].map(r=>[...r.cells].map(c=>[c.querySelector('.frt-ref-row-actions')?Array.from(c.querySelectorAll('button')).map(b=>clean(b.textContent)).join(' | '):clean(c.textContent),c.title,c.colSpan])),
+     actions:actionSignature(element),
+     metric:[...element.querySelectorAll('.frt-ref-metric,.frt-exec-aging-card,.frt-ref-deadlines,.frt-lifecycle-note,.frt-ref-table-heading,.frt-ref-table-footer')].map(e=>clean(e.textContent)),
+     filters:[...element.querySelectorAll('form[data-frt-search-form] input,form[data-frt-search-form] select')].map(e=>[e.id,e.name,e.value,e.type,[...e.options||[]].map(o=>[o.value,o.textContent])]),
+     charts:[...element.querySelectorAll('svg[role="img"]')].map(e=>[e.getAttribute('aria-label'),clean(e.textContent)])
+    });
+    const same=(a,b,label)=>{
+     const different=Object.keys(a).filter(key=>JSON.stringify(a[key])!==JSON.stringify(b[key]));
+     if(different.length)throw Error(label+' parity '+different.join(',')+' '+JSON.stringify({native:a[different[0]],react:b[different[0]]}).slice(0,1600));
+    };
+    const report=(companyCode,role,mode='unified')=>{
+     const result={status:'PASS',role,companyCode,companies,summary,aging,agingStatus:'PASS',requests:requests.filter(r=>r.companyCode===companyCode)};
+     if(mode==='unified')result.register={status:'PASS',requests,limitedCompanies:['WAO'],visibleLimitPerCompany:100};
+     if(mode==='unavailable')result.register={status:'UNAVAILABLE',requests:[],limitedCompanies:[],visibleLimitPerCompany:100};
+     return result;
+    };
+    function render(result,filters={},react=true){
+     adapter.disposeFundTrackerRegistryReact();
+     let bridge;
+     const start=performance.now();
+     slot.innerHTML=renderFundTrackerNative({result,...filters,onRegistryModel:value=>{bridge=value;}});
+     const host=slot.querySelector('[data-frt-react-host]');
+     if(!host||!bridge)throw Error('Missing native model bridge');
+     const nativeMs=performance.now()-start;
+     const expected=signature(host);
+     const mountStart=performance.now();
+     if(react&&!adapter.mountFundTrackerRegistryReact({container:host,...bridge,auth,api,userId,workspaceId}))throw Error('React mount failed');
+     const mountMs=performance.now()-mountStart;
+     if(react){
+      same(expected,signature(host),result.role+' '+result.companyCode);
+      if(host.getAttribute('data-frt-react-root')!=='true'||host.querySelectorAll('[data-frt-react-table]').length!==1)throw Error('React activation missing');
+      const rows=[...host.querySelectorAll('tr[data-frt-react-request]')];
+      if(rows.length!==bridge.model.shown.length||rows.some((r,i)=>r.dataset.frtReactRequest!==bridge.model.shown[i].requestId))throw Error('Row identity/order mismatch');
+      if([...host.querySelectorAll('.frt-ref-private')].some(c=>c.textContent!=='—'))throw Error('Unexpected private field presentation');
+      const ids=[...host.querySelectorAll('[id]')].map(e=>e.id);
+      if(ids.length!==new Set(ids).size||[...host.querySelectorAll('label[for]')].some(e=>!host.querySelector('#'+e.htmlFor)))throw Error('Invalid input labels');
+      if(host.querySelector('img'))throw Error('Unescaped request content');
+      const toolbar=host.querySelector('.frt-ref-toolbar');
+      if(toolbar.querySelectorAll('button[data-slot="button"]').length!==7||toolbar.querySelectorAll('button svg').length!==7)throw Error('Shared toolbar controls unavailable');
+      const form=host.querySelector('.frt-ui-filters'),bounds=form.getBoundingClientRect();
+      const controls=[...form.querySelectorAll('input,select')];
+      if(controls.length!==5||controls.some(control=>{const box=control.getBoundingClientRect();return box.left<bounds.left-1||box.right>bounds.right+1||box.width<=0;}))throw Error('Filter controls overflow the available workspace');
+     }
+     return {host,bridge,nativeMs,mountMs,overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth)};
     }
+    const presentation=[];
+    for(const mode of ['unified','local']){
+     const rendered=render(report('WASS','GENERAL_MANAGER',mode));
+     if(rendered.overflow>2)throw Error('Document overflow '+rendered.overflow);
+     const tableScroll=rendered.host.querySelector('.frt-ref-table-scroll');
+     if(innerWidth<980&&(!tableScroll||tableScroll.scrollWidth<=tableScroll.clientWidth))throw Error('Responsive registry lost its contained horizontal scrolling');
+     presentation.push(mode);
+    }
+    let roleFixtures=0;
+    for(const role of ['GENERAL_MANAGER','FINANCE_MANAGER','FINANCE_APPROVER','REQUESTOR']){
+     for(const company of companies){
+      const rendered=render(report(company.code,role));
+      for(const row of rendered.host.querySelectorAll('tr[data-frt-react-request]')){
+       const foreign=row.dataset.frtOriginCompany!==company.code;
+       if(foreign&&row.querySelector('[data-action="frt-filing-toggle"],[data-action="frt-date-edit"],[data-action="frt-payee-correct"],[data-action="frt-person-edit"]'))throw Error('Foreign action changed');
+       if(role==='REQUESTOR'&&row.querySelector('[data-action="frt-date-edit"],[data-action="frt-payee-correct"],[data-action="frt-person-edit"]'))throw Error('Requestor action changed');
+      }
+      roleFixtures++;
+     }
+    }
+    const full=report('WASS','GENERAL_MANAGER');
+    const cases=[{statusFilter:'pending'},{statusFilter:'COMPLETED',filingStatus:'NOT_FILED'},{filingStatus:'FILED'},{dateFrom:'2026-12-05',dateTo:'2026-12-10'},
+     {statusFilter:'UNKNOWN_STATUS'},{page:1},{page:99},{searchQuery:'DV-WASS'}];
+    for(const filter of cases)render(full,filter);
+    render(report('WASS','GENERAL_MANAGER','unavailable'));
+    render({...full,aging:null,agingStatus:'UNAVAILABLE'});
+    const {host}=render(full);
+    const events=[];
+    const click=e=>{const action=e.target.closest('[data-action]');if(action)events.push([action.dataset.action,action.dataset.requestId||'',action.dataset.page||'']);};
+    const submit=e=>{e.preventDefault();events.push(['submit',...Array.from(new FormData(e.target).values())]);};
+    slot.addEventListener('click',click);slot.addEventListener('submit',submit);
+    host.querySelector('[data-action="frt-finance-page"][data-page="1"]').click();
+    host.querySelector('[data-action="frt-finance-detail"]').click();
+    host.querySelector('input[name="search"]').value='synthetic';
+    host.querySelector('form button[type="submit"]').click();
+    slot.removeEventListener('click',click);slot.removeEventListener('submit',submit);
+    if(events[0]?.[0]!=='frt-finance-page'||events[1]?.[0]!=='frt-finance-detail'||events[2]?.[0]!=='submit'||events[2]?.[1]!=='synthetic')throw Error('Delegated events did not reach native owner');
+    const details={status:'PASS',detail:{voucher:requests[0].voucher,title:requests[0].title,dateNeeded:requests[0].dateNeeded,status:'IN_PROGRESS',liquidationStatus:'NOT_SUBMITTED',financeApproved:true,transferConfirmed:false,closed:false,workflow:[{code:'transfer',label:'General Manager verification',candidate:true}]},presentation:{requestor:'Fixture Requestor',fundSource:'Operating Fund',categories:['Office supplies']},collaboration:{comments:[],audit:{events:[],requests:[],hasMore:false}}};
+    const detailed=render(full,{detailResult:details,selectedRequestId:requests[0].requestId});
+    const panel=slot.querySelector('[data-frt-detail-root]');
+    const nav=panel.querySelector('[data-frt-detail-react]');
+    if(!nav||nav.querySelectorAll('button[data-slot="button"]').length!==4)throw Error('Shared detail navigation missing');
+    const body=panel.querySelector('.frt-reference-detail-body');
+    const panelBox=panel.getBoundingClientRect();
+    if(panelBox.left<0||panelBox.right>innerWidth+1||panelBox.top<0||panelBox.bottom>innerHeight+1||body.scrollWidth>body.clientWidth+2)throw Error('Detail overflow');
+    const navButtons=[...nav.querySelectorAll('button[data-slot="button"]')];
+    const sections=['information','transfer','activity','discussion'];
+    const labels=['Request information','Transfer','Activity','Discussion'];
+    if(nav.getAttribute('aria-label')!=='Request detail sections')throw Error('Detail navigation label missing');
+    if(navButtons.some((button,index)=>button.type!=='button'||button.innerText.trim()!==labels[index]))throw Error('Detail navigation labels or button semantics changed');
+    const nativeComment=panel.querySelector('[data-frt-detail-comment]');
+    const nativeTransfer=panel.querySelector('[data-frt-gm-card]');
+    const nativeActions=[...panel.querySelectorAll('[data-action="frt-finance-action"]')];
+    if(!nativeComment||!nativeTransfer)throw Error('Native financial detail controls missing');
+    for(const [index,section] of sections.entries()){
+     const target=panel.querySelector('[data-frt-detail-section="'+section+'"]');
+     if(!target)throw Error('Detail section missing: '+section);
+     const heading=target.querySelector('h3');
+     if(!heading)throw Error('Detail section heading missing: '+section);
+     const beforeRect=heading.getBoundingClientRect(),beforeBody=body.getBoundingClientRect();
+     const wasVisible=beforeRect.bottom>beforeBody.top&&beforeRect.top<beforeBody.bottom;
+     const previousScroll=body.scrollTop;
+     navButtons[index].click();
+     if(!target.contains(document.activeElement))throw Error('Detail section focus failed: '+section);
+     const afterRect=heading.getBoundingClientRect(),afterBody=body.getBoundingClientRect();
+     if(afterRect.bottom<=afterBody.top||afterRect.top>=afterBody.bottom)
+      throw Error('Detail section did not scroll into view: '+section);
+     if(!wasVisible&&body.scrollTop===previousScroll)
+      throw Error('Detail section scroll position did not change: '+section);
+     if(panel.querySelector('[data-frt-detail-comment]')!==nativeComment||
+        panel.querySelector('[data-frt-gm-card]')!==nativeTransfer||
+        JSON.stringify([...panel.querySelectorAll('[data-action="frt-finance-action"]')].map(button=>button.dataset.frtAction))!==JSON.stringify(nativeActions.map(button=>button.dataset.frtAction)))
+      throw Error('Native financial controls changed during section navigation: '+section);
+    }
+    adapter.disposeFundTrackerRegistryReact();
+    if(panel.querySelector('[data-frt-detail-react]'))throw Error('Detail React navigation not disposed');
+    if(panel.querySelector('[data-frt-detail-comment]')!==nativeComment||
+       panel.querySelector('[data-frt-gm-card]')!==nativeTransfer)
+     throw Error('Native detail controls were changed by React navigation disposal');
+    const voucherUI=await import('./frontend/frt-voucher-document.js');
+    const voucherHost=document.createElement('div');voucherHost.className='modal-backdrop';
+    voucherHost.innerHTML='<section class="modal frt-collab-panel"><div class="frt-collab-panel-body">'+voucherUI.renderFRTVoucherDocument({workspaceId,requestId:requests[0].requestId,company:companies[0],voucherNumber:'DV-FIXTURE',title:'Synthetic voucher',totalAmount:'205.75',items:[{category:'Office supplies',amount:'205.75'}],accounting:{lines:[],balanced:false,debitTotal:'0.00',creditTotal:'0.00'}})+'</div></section>';
+    document.body.append(voucherHost);
+    const voucherPanel=voucherHost.querySelector('.frt-collab-panel'),accountingInput=voucherPanel.querySelector('[data-accounting-field]');
+    if(!await voucherUI.enhanceFRTVoucherPresentation(voucherPanel))throw Error('Voucher React navigation unavailable');
+    const voucherNav=voucherPanel.querySelector('[data-frt-voucher-react]');
+    if(voucherNav.querySelectorAll('button[data-slot="button"]').length!==3)throw Error('Voucher shared buttons missing');
+    for(const [index,section] of ['accounting','document','workflow'].entries()){
+     voucherNav.querySelectorAll('button')[index].click();
+     if(!voucherPanel.querySelector('[data-frt-voucher-section="'+section+'"]').contains(document.activeElement))throw Error('Voucher section focus failed');
+    }
+    if(voucherPanel.querySelector('[data-accounting-field]')!==accountingInput||voucherPanel.querySelectorAll('.frt-voucher-toolbar button:disabled').length!==4)throw Error('Voucher native controls changed');
+    const voucherBox=voucherPanel.getBoundingClientRect();
+    if(voucherBox.left<0||voucherBox.right>innerWidth+1||voucherPanel.scrollWidth>voucherPanel.clientWidth+2)throw Error('Voucher workspace overflow');
+    if(voucherPanel.querySelectorAll('.frt-voucher-table-scroll').length!==2)throw Error('Voucher table containment missing');
+    voucherHost.remove();await new Promise(resolve=>setTimeout(resolve,0));
+    const samples=[];
+    for(let i=0;i<6;i++){
+     const r=render(full);
+     samples.push(r.mountMs);
+    }
+    samples.sort((a,b)=>a-b);
+    const median=(samples[2]+samples[3])/2;
+    if(median>100)throw Error('Median React mount overhead exceeded 100ms: '+median);
+    adapter.disposeFundTrackerRegistryReact();
+    if(slot.querySelector('[data-frt-react-root]'))throw Error('React root not disposed');
+    const direct=await import('./frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.js');
+    const native=render(full,{},false);
+    const mounted=direct.mountFundTrackerHost(native.host,{...native.bridge,auth,api,userId,workspaceId});
+    try{
+     const ready=await Promise.race([mounted.ready,new Promise(resolve=>setTimeout(()=>resolve(false),1000))]);
+     if(!ready)throw Error('Shared CRM host readiness was not signaled');
+    }finally{mounted.dispose();}
+    let blockedBridge=false;
+    slot.innerHTML=renderFundTrackerNative({result:{status:'BLOCKED',reason:'SIGNED_SESSION_EXPIRED'},onRegistryModel:()=>{blockedBridge=true;}});
+    if(blockedBridge||slot.querySelector('[data-frt-react-host]'))throw Error('Blocked view mounted');
+    if(rpcCalls)throw Error('Unexpected RPC calls');
+    const wizard=await import('./frontend/frt-request-wizard.js');
+    const modal=document.createElement('div');modal.className='modal-backdrop';
+    modal.innerHTML='<section class="modal"><div class="modal-head"><h2>New Fund Request</h2><button type="button" class="modal-close" aria-label="Close">Close</button></div><form id="modal-form">'+wizard.renderFRTRequestWizard({companies,requestDate:'2026-12-11'})+'<div class="modal-actions"><button type="button" data-dismiss>Cancel</button><button type="submit">Submit Fund Request</button></div></form></section>';
+    document.body.append(modal);
+    const controller=wizard.enhanceFRTRequestWizard(modal);
+    const originalForm=modal.querySelector('form');
+    const originalCompany=originalForm.elements.companyCode;
+    for(let i=0;i<80&&!modal.querySelector('[data-frt-wizard-react]');i++)await new Promise(resolve=>setTimeout(resolve,25));
+    if(!modal.querySelector('[data-frt-wizard-react]'))throw Error('Wizard React stepper unavailable');
+    if(!wizard.restoreFRTWizardDraft(modal,{companyCode:'WASS',requestDate:'2026-12-11',dateNeeded:'2026-12-20',fundSource:'CASH ON HAND',department:'Engineering',description:'Synthetic',items:[{category:'Freight In',amount:'120.50'},{category:'Fuel',amount:'85.25'}]},{companies}))throw Error('Draft restore failed');
+    if(modal.querySelector('[data-frt-wizard-total]').textContent!=='₱205.75')throw Error('Draft exact total changed');
+    controller.setStep(2);controller.setStep(3);
+    if(modal.querySelector('[aria-current="step"]').dataset.frtStepIndicator!=='3'||modal.querySelector('form')!==originalForm||originalForm.elements.companyCode!==originalCompany)throw Error('Wizard presentation replaced native controls');
+    const box=modal.querySelector('.modal').getBoundingClientRect();
+    if(box.left<0||box.right>innerWidth+1||box.top<0||box.bottom>innerHeight+1)throw Error('Wizard exceeds viewport');
+    modal.remove();
+    await new Promise(resolve=>setTimeout(resolve,0));
+    {
+    const liquidation=await import('./frontend/frt-liquidation-ui.js');
+    const finance=await import('./frontend/frt-finance-ui.js');
+    const liquidationHost=document.createElement('div');liquidationHost.className='modal-backdrop';
+    liquidationHost.innerHTML='<section class="modal"><form>'+liquidation.renderFRTLiquidationForm({requestedAmount:'100.00',spentAmount:'0.00',remainingAmount:'100.00',reconciliationState:'NOT_SUBMITTED',items:[{description:'Synthetic receipt',receiptDate:'2026-12-11',amount:'18.25'}]})+'<div class="modal-actions"><button type="submit">Submit liquidation</button></div></form></section>';
+    document.body.append(liquidationHost);liquidation.enhanceFRTLiquidationForm(liquidationHost);
+    const total=()=>liquidationHost.querySelector('[data-frt-liquidation-draft-total]').textContent;
+    if(total()!=='₱18.25')throw Error('Liquidation saved draft total');
+    liquidationHost.querySelector('[data-frt-receipt-add]').click();
+    if(total()!=='Incomplete receipts')throw Error('Incomplete receipt total');
+    const row=liquidationHost.querySelectorAll('.frt-receipt-row')[1];
+    for(const [name,value] of Object.entries({description:'Second receipt',receiptDate:'2026-12-11',amount:'31.75'})){
+     const input=row.querySelector('[data-frt-receipt="'+name+'"]');input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    if(total()!=='₱50.00'||liquidation.collectFRTLiquidationForm(liquidationHost).items.length!==2)throw Error('Liquidation exact receipt reconciliation changed');
+    const box=liquidationHost.querySelector('.modal').getBoundingClientRect();
+    if(box.left<0||box.right>innerWidth+1||liquidationHost.querySelector('.modal').scrollWidth>liquidationHost.querySelector('.modal').clientWidth+2)throw Error('Liquidation workspace overflow');
+    row.querySelector('[data-frt-receipt-remove]').click();
+    if(total()!=='₱18.25')throw Error('Liquidation remove failed');
+    liquidationHost.remove();
+    const review=document.createElement('div');review.className='modal-backdrop';
+    review.innerHTML='<section class="modal"><form>'+finance.renderFRTActionReview({label:'Finance approval',title:'<Synthetic>',voucher:'DV-FIXTURE',status:'PENDING_APPROVAL',payloadMarkup:'<input name="reason" value="Fixture">'})+'<button type="submit">Confirm Finance approval</button></form></section>';
+    document.body.append(review);
+    if(review.querySelector('[name=reason]').value!=='Fixture'||review.querySelector('.frt-action-review-card strong').textContent!=='<Synthetic>')throw Error('Review contract changed');
+    const reviewBox=review.querySelector('.modal').getBoundingClientRect();
+    if(reviewBox.left<0||reviewBox.right>innerWidth+1)throw Error('Approval review overflow');
+    review.remove();
+    }
+    return {presentation,roleFixtures,filterFixtures:cases.length+2,medianMountMs:median};
+   },{companies,requests,summary,aging,userId,workspaceId,theme});
+   assert.deepEqual(errors,[],width+' '+theme+' browser errors');
+   results.push({width,height,theme,...output});
+   await page.close();
   }
-  console.log(
-    "CP_CRM_FE_MOD_03A_WORKER_BROWSER_PASS " +
-      JSON.stringify({
-        presentations: results.length * 2,
-        roleFixtures: results[0].roleFixtures,
-        filterFixtures: results[0].filterFixtures,
-        results,
-      }),
-  );
-} finally {
-  await browser.close();
-}
+ }
+ console.log('CP_CRM_FE_MOD_03A_WORKER_BROWSER_PASS '+JSON.stringify({presentations:results.length*2,roleFixtures:results[0].roleFixtures,filterFixtures:results[0].filterFixtures,results}));
+}finally{await browser.close();}

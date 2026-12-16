@@ -97,26 +97,18 @@ export function renderShiftHandover01({roster,shift,flaggedCount,flaggedHtml,que
  </section>`;
 }
 
-// Normalize the authorized snapshot only once per mounted directory.
-export function indexRoleMember01(member){
- return {member,name:member.name.toLowerCase(),email:String(member.email||'').toLowerCase()};
-}
-
-export function matchesRoleMember01({member,name,email},filter,query){
- if(query&&!name.includes(query)&&!email.includes(query))return false;
- if(filter==='assigned')return member.enabled;
- if(filter==='l1')return member.enabled&&member.role==='global_l1_support';
- if(filter==='l2')return member.enabled&&member.role==='local_l2_support';
- if(filter==='admin')return member.enabled&&member.role==='admin';
- if(filter==='none')return !member.enabled;
- return true;
-}
-
 /** System Admin role editor. Protected system admins and client-managed accounts are read-only. */
 export function renderRoleConfiguration01(roster,actorId,{filter='all',search=''}={}){
  const q=search.trim().toLowerCase();
- const visible=filter==='all'&&!q?roster.members:
-  roster.members.filter(m=>matchesRoleMember01(indexRoleMember01(m),filter,q));
+ const visible=roster.members.filter(m=>{
+  if(q&&!(m.name.toLowerCase().includes(q)||String(m.email||'').toLowerCase().includes(q)))return false;
+  if(filter==='assigned')return m.enabled;
+  if(filter==='l1')return m.enabled&&m.role==='global_l1_support';
+  if(filter==='l2')return m.enabled&&m.role==='local_l2_support';
+  if(filter==='admin')return m.enabled&&m.role==='admin';
+  if(filter==='none')return !m.enabled;
+  return true;
+ });
  const {l1,l2,admins}=engineers01(roster.members);
  const row=m=>{
   const locked=!roster.canManage||m.protected||m.userId===actorId||m.clientManaged;
@@ -124,7 +116,7 @@ export function renderRoleConfiguration01(roster,actorId,{filter='all',search=''
   const current=m.enabled?m.role:'';
   const control=locked?`<span class="ft-role-badge ft-role-${esc(current||'none')}">${esc(roleLabel01(current))}</span>${why?`<small class="muted">${esc(why)}</small>`:''}`:
    `<form class="ft-role-form" data-role-user="${esc(m.userId)}"><select name="role" aria-label="FuelTrans role for ${esc(m.name)}"><option value="" ${current?'':'selected'}>No access</option>${ROLE_OPTIONS01.map(([v,l])=>`<option value="${v}" ${v===current?'selected':''}>${esc(l)}</option>`).join('')}</select><button type="submit" class="secondary" disabled>Save</button></form>`;
-  return `<tr data-role-member="${esc(m.userId)}"><td><span class="ft-role-person">${avatar01(m)}<span><strong>${esc(m.name)}</strong>${m.email?`<small>${esc(m.email)}</small>`:''}</span></span></td><td>${m.enabled?'<span class="ft-role-access is-on">Active</span>':'<span class="ft-role-access">No access</span>'}</td><td>${control}</td></tr>`;
+  return `<tr><td><span class="ft-role-person">${avatar01(m)}<span><strong>${esc(m.name)}</strong>${m.email?`<small>${esc(m.email)}</small>`:''}</span></span></td><td>${m.enabled?'<span class="ft-role-access is-on">Active</span>':'<span class="ft-role-access">No access</span>'}</td><td>${control}</td></tr>`;
  };
  const chip=(id,label,count)=>`<button type="button" class="ft-role-filter${filter===id?' is-active':''}" data-role-filter="${id}" aria-pressed="${filter===id}">${esc(label)}${count===undefined?'':` <span>${count}</span>`}</button>`;
  return `<section class="ft-roles01" aria-label="Role Configuration">
@@ -133,6 +125,6 @@ export function renderRoleConfiguration01(roster,actorId,{filter='all',search=''
   <div class="panel"><div class="ft-roles01-tools">${chip('all','All')}${chip('assigned','With access')}${chip('l1','L1',l1.length)}${chip('l2','L2',l2.length)}${chip('admin','Admins',admins.length)}${chip('none','No access')}
    <input type="search" id="ft-role-search" placeholder="Search name or email" value="${esc(search)}" aria-label="Search members"></div>
    <p class="muted">Members come from this APSYNTRA CRM workspace. Changes apply immediately and are recorded in Audit Logs. System Admins Lex and Lucky are protected.</p>
-   <div class="table-wrap"><table class="ft-roles01-table"><thead><tr><th>Member</th><th>FuelTrans access</th><th>Role</th></tr></thead><tbody>${visible.map(row).join('')}<tr data-role-empty${visible.length?' hidden':''}><td colspan="3" class="empty">No members match this filter.</td></tr></tbody></table></div></div>
+   <div class="table-wrap"><table class="ft-roles01-table"><thead><tr><th>Member</th><th>FuelTrans access</th><th>Role</th></tr></thead><tbody>${visible.map(row).join('')||'<tr><td colspan="3" class="empty">No members match this filter.</td></tr>'}</tbody></table></div></div>
  </section>`;
 }

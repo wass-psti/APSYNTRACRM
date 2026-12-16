@@ -10,19 +10,7 @@ import {ROLE_MODULE_OPTIONS} from './role-configuration-ui.js';
 import {roleConfigurationIcon} from './role-configuration-visuals.js';
 import {TOOL_ROLE_LABELS} from './apps/ToolTraceability/role-policy.js';
 import {hasSeparatedNativeAccess,nativeAccessEnabled,isIneffectiveCharterLegacy,NATIVE_SEPARATED_MEMBERSHIP_CONTRACT,fueltransClientAccessAllowed} from './native-access-policy.js?v=cp-native-access-split-02d';
-import {FRT_MODULE_ID,FRT_ROLE_CHOICES,frtRoleDisplayLabel,frtRoleChoice,frtRoleForSelection} from './frt-role-choices.js';
-export const moduleRoleDisplayLabel=(moduleId,role)=>moduleId===FRT_MODULE_ID?frtRoleDisplayLabel(role):moduleId==='tool-traceability'?(TOOL_ROLE_LABELS[role]??role):role;
-// Role choices differ from the signed compatibility vocabulary only for FRT.
-export function moduleRoleChoices(moduleId,options=[]){
- return moduleId===FRT_MODULE_ID?FRT_ROLE_CHOICES.filter(role=>options.includes(role)):options;
-}
-export function moduleRoleSelectedChoice(moduleId,role,options=[]){
- const choice=moduleId===FRT_MODULE_ID?frtRoleChoice(role):role;
- return options.includes(choice)?choice:moduleId===FRT_MODULE_ID&&options.includes('REQUESTOR')?'REQUESTOR':options[0]||'';
-}
-export function moduleRoleForSelection(moduleId,choice,storedRole){
- return moduleId===FRT_MODULE_ID?frtRoleForSelection(choice,storedRole):choice;
-}
+export const moduleRoleDisplayLabel=(moduleId,role)=>moduleId==='tool-traceability'?(TOOL_ROLE_LABELS[role]??role):role;
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -657,8 +645,8 @@ export function renderUserRoleManagement({verified=false,data=null,selectedUserI
   const resource=resourceEntries.some(([id])=>id===batchResource)?batchResource:resourceEntries[0]?.[0]||'';
   const roles=batchScope==='module'?
    (resource==='fueltrans'?(data.fueltransWorkspaceAvailable?FUELTRANS_WORKSPACE_ROLES:[]):
-    moduleRoleChoices(resource,MODULE_ROLE_OPTIONS[resource]||[])):['viewer','editor'];
-  const currentRole=moduleRoleSelectedChoice(resource,batchRole,roles);
+    MODULE_ROLE_OPTIONS[resource]||[]):['viewer','editor'];
+  const currentRole=roles.includes(batchRole)?batchRole:roles[0]||'';
   const memberQuery=String(batchMemberSearch||'').trim().toLocaleLowerCase().slice(0,120);
   const visibleMemberCount=allowed.filter(member=>
    (String(member.name||'')+' '+String(member.email||'')).toLocaleLowerCase().includes(memberQuery)).length;
@@ -687,7 +675,7 @@ export function renderUserRoleManagement({verified=false,data=null,selectedUserI
    '<label>Application or board<select id="user-role-batch-resource">'+resourceEntries.map(([id,name])=>
     '<option value="'+esc(id)+'"'+(id===resource?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>'+
    '<label>Role<select id="user-role-batch-role">'+roles.map(role=>
-    '<option value="'+esc(role)+'"'+(role===currentRole?' selected':'')+'>'+esc(moduleRoleDisplayLabel(resource,role))+'</option>').join('')+'</select></label>'+
+    '<option value="'+esc(role)+'"'+(role===currentRole?' selected':'')+'>'+esc(role)+'</option>').join('')+'</select></label>'+
    '<label>Change<select id="user-role-batch-action"><option value="assign"'+(batchAction==='assign'?' selected':'')+'>Assign or change</option><option value="revoke"'+(batchAction==='revoke'?' selected':'')+'>Revoke existing access</option></select></label></div>'+
    '</div><aside class="user-role-batch-summary" aria-label="Batch review summary">'+
    '<div class="user-role-batch-summary-top"><span class="user-role-batch-step">03</span><strong>Review &amp; apply</strong></div>'+
@@ -758,7 +746,7 @@ export function renderUserRoleManagement({verified=false,data=null,selectedUserI
   const frtScoped=id==='fund-released-tracker'&&data.frtWorkspaceAvailable===true;
   const sixScoped=SCOPED_SIX_MODULE_IDS.includes(id)&&data.scopedSixAvailable===true;
   const charterScoped=id==='charter-navigator'&&data.charterWorkspaceAvailable===true;
-  const status=(id==='tool-traceability'||id===FRT_MODULE_ID)&&a&&opt.includes(a.role)?(a.enabled?'Active: ':'Disabled: ')+moduleRoleDisplayLabel(id,a.role):effectiveModuleRoleLabel(a,opt);
+  const status=id==='tool-traceability'&&a&&opt.includes(a.role)?(a.enabled?'Active: ':'Disabled: ')+moduleRoleDisplayLabel(id,a.role):effectiveModuleRoleLabel(a,opt);
   const note=fueltransScoped?'Workspace FuelTrans membership':
    id==='tool-traceability'&&data.toolTraceabilityWorkspaceAvailable?'Workspace Tool Traceability membership':
    frtScoped?'Workspace Fund Tracker membership':

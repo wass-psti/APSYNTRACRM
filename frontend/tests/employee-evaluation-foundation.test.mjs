@@ -78,11 +78,9 @@ test('candidate native route preserves the canonical board dependency, ownership
  }
  const app=readFileSync('frontend/app.js','utf8');
  assert.ok(app.indexOf('const applicationRoute=workspaceApplicationRouteAccess')<app.indexOf('if(parts[0]===EMPLOYEE_EVALUATION_SECTION)'));
- assert.match(app,/nativeRoleModuleForMountedRoute\(state,route\.application,location\.hash\)/);
- const roleTabs=readFileSync('frontend/application-role-tabs.js','utf8');
- assert.match(roleTabs,/moduleId==='employee-eval'&&state\?\.view===EMPLOYEE_EVALUATION_SECTION/);
+ assert.match(app,/moduleId==='employee-eval'&&state.view===EMPLOYEE_EVALUATION_SECTION/);
  assert.match(app,/parts\[1\]===WORK_MANAGEMENT_BOARD_IDS\.evaluation&&!parts\[2\]/);
- assert.match(app,/preserveContent:unchangedBackground\|\|stableRegistry\|\|preserveDda\|\|preserveToolTraceability\|\|preserveEmployeeEvaluation/);
+ assert.match(app,/preserveContent:preserveDda\|\|preserveToolTraceability\|\|preserveEmployeeEvaluation/);
 });
 test('all actual department values reconcile with employee count, including nonstandard and unassigned',()=>{
  const rows=[{...employee,department:'Engineering'},{...second,department:'QA ONLY'},
@@ -279,30 +277,4 @@ test('evaluation avatars bind only the actor or verified management personnel li
  assert.deepEqual([...evaluationAvatarReferences({...source,scope:'team'},model,directory,actorId)],[['e1',{path:'actor-photo',userId:actorId}]]);
  assert.equal(evaluationAvatarReferences(source,model,null,actorId).has('e2'),false);
  assert.equal(evaluationAvatarReferences(source,null,directory,actorId).size,0);
-});
-
-
-test('Employee Evaluation host selects only inside the mounted signed scope',async()=>{
- let selections=0,latest,open;
- const sync=createEmployeeEvaluationHostSync({load:async()=>({mountEmployeeEvaluationApplication(_holder,context){
-  open=context; return {ready:Promise.resolve(true),selectView(view,options){
-   assert.equal(options.fromRoute,true);selections++;return view==='analytics';
-  },dispose(){}};
- }})});
- const context={...fixture(),userId:'fixture-user',container:{isConnected:true,textContent:''},
-  onNavigation:(value,mode,scope)=>{latest={value,mode,scope};}};
- const target={userId:context.userId,workspaceId:context.workspaceId,view:'analytics'};
- assert.equal(sync.select(target),null);
- assert.equal(await sync(context),true);
- assert.equal(sync.select({...target,workspaceId:'foreign'}),null);
- assert.equal(sync.select(target),true);
- assert.equal(sync.select({...target,view:'gm'}),false);
- const value={management:true,selected:'analytics'};
- open.onNavigation(value,'push');
- assert.deepEqual(latest,{value,mode:'push',scope:{userId:context.userId,workspaceId:context.workspaceId}});
- context.auth.userId='changed';
- assert.equal(sync.select(target),null);
- open.onNavigation({management:false},'none');
- assert.equal(latest.value,value);
- assert.equal(selections,2);
 });

@@ -69,7 +69,7 @@ test('DDA failed module load can be retried without remounting stale module',asy
 test('DDA CRM shell wires native host after existing workspace route guard and disposes on identity changes',()=>{
  const app=readFileSync('frontend/app.js','utf8');
  assert.match(app,/const preserveDda=body===DDA_HOST_MARKUP/);
- assert.match(app,/preserveContent:unchangedBackground\|\|stableRegistry\|\|preserveDda/);
+ assert.match(app,/preserveContent:preserveDda/);
  const shellDom=readFileSync('frontend/application-shell-dom.js','utf8');
  assert.match(shellDom,/if \(!preserveContent\) existing\.querySelector\('\.main-content'\)\.innerHTML = body/);
  const route=app.slice(app.indexOf('async function onRoute(){'));
@@ -78,23 +78,4 @@ test('DDA CRM shell wires native host after existing workspace route guard and d
  const login=app.slice(app.indexOf('function renderLogin('),app.indexOf('function sidebarNav('));
  assert.ok(login.indexOf('syncDda();')>=0&&login.indexOf('syncDda();')<login.indexOf('root.innerHTML=renderAuthMarkup'));
  assert.match(app,/if\(!DDA_RELEASE_ENABLED\)shell/);
-});
-
-test('WorkTracer route preserves the signed native mount and a pending load takes the current view',async()=>{
- const f=fixture(),wait=deferred(),views=[];
- const sync=createDdaHostSync({load:()=>wait.promise});
- const ready=sync({...f.context,view:'activities'});
- assert.equal(sync.select({workspaceId:'foreign',userId:'user',view:'insights'}),null);
- assert.equal(sync.select({workspaceId:'workspace',userId:'user',view:'insights'}),true);
- wait.resolve({mountActivityRuntime(_host,options){
-  views.push(options.initialView);
-  return {ready:Promise.resolve(),dispose(){},setView(next){
-   if(next==='organization')return false;
-   views.push(next);return true;
-  }};
- }});
- assert.equal(await ready,true);
- assert.equal(sync.select({workspaceId:'workspace',userId:'user',view:'organization'}),false);
- assert.equal(sync.select({workspaceId:'workspace',userId:'user',view:'activities'}),true);
- assert.deepEqual(views,['insights','activities']);
 });

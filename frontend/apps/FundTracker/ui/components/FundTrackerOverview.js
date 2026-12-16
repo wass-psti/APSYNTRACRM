@@ -60,8 +60,6 @@ export function FundTrackerOverview({result,model,busy}){
  const {summary,filter,selectedCompany}=model;
  const actions=[
   ['New Fund Request','plus','new','Create an authorized fund request',' is-primary'],
-  ['Bulk Approval','circle-check',null,'Review selected approvals','','frt-bulk-approve'],
-  ['Batch Liquidate','clipboard-list',null,'Select eligible requests and submit liquidation sequentially','','frt-batch-liquidate'],
   ['Bulk Import','upload',null,'Bulk fund-request import is not connected',''],
   ['Activity Log','activity','activity','View the activity-log panel',''],
   ['Notifications','bell','notifications','View request notifications and liquidation reminders',''],
@@ -76,8 +74,8 @@ export function FundTrackerOverview({result,model,busy}){
    h('div',{className:'frt-ref-toolbar',role:'group','aria-label':'Fund Tracker actions'},
     h('span',{className:'frt-ref-pill',title:'Signed FRT company'},result.companyCode),
     h('span',{className:'frt-ref-company-name'},selectedCompany?.name||''),
-    actions.map(([label,name,section,title,variant,action])=>actionButton(label,name,{key:label,className:'frt-ref-action'+variant,title,
-     ...(action?{'data-action':action,disabled:busy||!result.requests?.length}:section?{'data-action':'frt-ui-dialog','data-frt-section':section}:{disabled:true})})),
+    actions.map(([label,name,section,title,variant])=>actionButton(label,name,{key:label,className:'frt-ref-action'+variant,title,
+     ...(section?{'data-action':'frt-ui-dialog','data-frt-section':section}:{disabled:true})})),
     actionButton('Refresh','refresh',{className:'frt-ref-action frt-ref-refresh','data-action':'frt-finance-refresh',disabled:busy,'aria-label':'Refresh Fund Released Tracker'}))),
   h('p',{className:'frt-lifecycle-note'},'Company-specific metrics: '+result.companyCode+' · Status shortcuts filter the request register below.'),
   h('div',{className:'frt-ref-metrics'},metrics.map(([label,key,tone,symbol,status])=>button([

@@ -203,7 +203,7 @@ export function validateManualOvertimeDraft({
 /** Employees from the live TimeTracker directory plus active interns (OJT),
  * both supplied by signed server reads. Intern ids are prefixed 'ojt:'. */
 export function timeTrackerOtManualRoster(access={}){
- const people=(Array.isArray(access.otDirectory)?access.otDirectory:Array.isArray(access.overviewDirectory)?access.overviewDirectory:[])
+ const people=(Array.isArray(access.overviewDirectory)?access.overviewDirectory:[])
   .filter(u=>u&&u.status==='active'&&typeof u.id==='string')
   .map(u=>({id:u.id,status:'active',label:String(u.display_name||'Workforce member'),intern:false}));
  const interns=(Array.isArray(access.ojtInterns)?access.ojtInterns:[])
@@ -402,7 +402,7 @@ export function timeTrackerOtMetrics(rows=[],filters={},at=new Date()){
 const row=(r,access,query='',expandedRequestIds=[],otContractActive=false)=>{
  const initials=r.name.trim().split(/\s+/).slice(0,2).map(v=>v[0]||'').join('').toUpperCase();
  const canReview=r.status==='Submitted'&&r.canReviewOt===true;
- const directory=Array.isArray(access?.otDirectory)?access.otDirectory:Array.isArray(access?.overviewDirectory)?access.overviewDirectory:[];
+ const directory=Array.isArray(access?.overviewDirectory)?access.overviewDirectory:[];
  const decider=r.reviewerName||directory.find(u=>u.id===r.decidedBy)?.display_name;
  const filer=r.filedByName||(r.isManual?(access?.manualOtManager===true?r.submittedByName:''):r.submittedByName||(!r.submittedBy||r.ownerId==='cloud:'+r.submittedBy?r.name:''));
  const decisionLabel=r.status==='Approved'?'Approved by':r.status==='Rejected'?'Rejected by':'Decision';
@@ -546,14 +546,14 @@ function requestForm({date='',reason='',durationMinutes=null,recordId=''}={},now
      '<span class="tt-ot-reason-meta"><small id="tt-ot-reason-help">Provide at least 10 characters, up to 500.</small>'+
       '<small data-tt-ot-reason-count aria-live="polite">'+String(reason).length+' / 500</small></span></label></div>'+
    '<p class="tt-ot-gate" role="status">'+esc(filing.reason||
-     'Your request will be sent to the authorized OT approval queue for your department head, HR, or Admin review.')+'</p>'+
+     'Your request will be sent to the authorized OT approval queue for System Admin, Admin, or HR review.')+'</p>'+
     (!busy&&!filing.canSubmit?'<button type="button" data-action="tt-refresh">Refresh overtime</button>':'')+
    '<footer class="tt-ot-modal-footer"><button type="button" data-action="tt-ot-close"'+(busy?' disabled':'')+'>Cancel</button>'+
     '<button type="submit"'+(disabled?' disabled':'')+'>'+(busy?'Submitting…':'File Overtime')+'</button></footer></form>'+
   '</section></div>';
 }
 function manualRequestForm({employeeId=null,date='',durationMinutes=null,reason=''}={},access={},now=new Date(),busy=false,requests=[],selfName=''){
- const directory=Array.isArray(access.otDirectory)?access.otDirectory:Array.isArray(access.overviewDirectory)?access.overviewDirectory:[];
+ const directory=Array.isArray(access.overviewDirectory)?access.overviewDirectory:[];
  const canManage=access.manualOtManager===true;
  if(!canManage)return '';
  const filing=timeTrackerOtFilingAvailability(access,busy,true);
@@ -663,10 +663,6 @@ export function renderTimeTrackerOvertime({
  const metric=(label,value,detail,cls='')=>'<article class="tt-ot-reference-metric '+cls+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(detail)+'</small></article>';
  return '<section class="tt-overtime tt-overtime-command tt-ot-reference" aria-label="TimeTracker overtime requests">'+
  '<header class="tt-ot-reference-header"><div><h3>Overtime</h3><p>Review and file overtime requests.</p></div></header>'+
- (Array.isArray(access.otApprovalDepartments)&&access.otApprovalDepartments.length
-  ?'<p class="tt-ot-gate" role="note"><strong>Department approval</strong> You approve overtime for '+
-   esc(access.otApprovalDepartments.join(', '))+
-   (access.otSelfApprover===true?', and your own requests.':'.')+'</p>':'')+
  '<div class="tt-ot-file-bar">'+
  '<button type="button" class="tt-ot-reference-primary tt-ot-file-button" data-action="'+(canManage?'tt-ot-manual-open':'tt-ot-open')+'"'+
   disabled(canManage?manualFiling:filing)+'>+ File Overtime</button>'+

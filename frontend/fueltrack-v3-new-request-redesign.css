@@ -1,5 +1,5 @@
 /* CP-FT-NEW-REQUEST-01 — request composition redesign; payload and submit contracts unchanged. */
-#app .ft3-new-request{max-width:1160px;margin:0 auto;padding:28px 20px 44px;color:#243b48;container:ft3-request / inline-size}
+#app .ft3-new-request{max-width:1160px;margin:0 auto;padding:28px 20px 44px;color:#243b48}
 #app .ft3-new-title{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;gap:7px;margin:0 0 18px;padding:27px 30px;border:1px solid #d7e7e8;border-radius:22px;background:linear-gradient(125deg,#f5fbfa 0%,#eef6fa 100%);box-shadow:0 10px 26px rgba(30,68,82,.055)}
 #app .ft3-new-title::after{content:none}
 #app .ft3-new-eyebrow,#app .ft3-new-aside-kicker{color:#218c87;font-size:9px;font-weight:850;letter-spacing:.17em}
@@ -68,18 +68,7 @@
 #app .ft3-new-retry:hover{background:#e9f5f2}
 @media(max-width:980px){#app .ft3-new-composer{grid-template-columns:minmax(0,1fr)}#app .ft3-new-vehicle,#app .ft3-new-container,#app .ft3-new-next-steps{grid-column:1}}
 @media(max-width:640px){#app .ft3-new-request{padding:17px 10px 28px}#app .ft3-new-title{padding:21px 18px;border-radius:17px}#app .ft3-new-title::after{content:none}#app .ft3-new-title h2{font-size:24px}#app .ft3-new-title p{max-width:100%;font-size:11px}#app .ft3-new-progress{gap:7px;margin-bottom:13px}#app .ft3-new-progress li{padding:9px 10px;font-size:9px}#app .ft3-new-progress li::before{width:1.5625rem;height:1.5625rem}#app .ft3-new-panel{padding:14px;border-radius:14px}#app .ft3-new-type{padding:14px}#app .ft3-new-options{grid-template-columns:1fr}#app .ft3-new-option-body{min-height:4.75rem;padding:12px}#app .ft3-new-fields,#app .ft3-new-vehicle,#app .ft3-new-container{grid-template-columns:minmax(0,1fr)}#app .ft3-new-vehicle>.ft3-new-panel:last-child,#app .ft3-new-container>.ft3-new-panel:last-child{grid-column:1}#app .ft3-new-next-steps{padding:15px}#app .ft3-new-submit{min-height:3rem}}
-/* The expanded CRM sidebar can make a tablet-width request panel narrow. */
-@container ft3-request (max-width:560px){
- #app .ft3-new-progress{display:flex;flex-wrap:wrap}
- #app .ft3-new-progress li{box-sizing:border-box;flex:1 0 max-content;max-width:100%}
-}
-/* Let each phone step use the width of its label. Move the whole step
-   to another row if the available space or font cannot fit all three. */
-@media(max-width:440px){
- #app .ft3-new-progress{display:flex;flex-flow:row wrap;gap:7px}
- #app .ft3-new-progress li{box-sizing:border-box;flex:1 0 max-content;max-width:100%;flex-direction:column;gap:5px;padding:8px 4px;text-align:center;justify-content:flex-start}
- #app .ft3-new-progress li::before{width:1.4375rem;height:1.4375rem}
-}
+@media(max-width:380px){#app .ft3-new-progress li{gap:8px;padding:8px}#app .ft3-new-progress li::before{width:1.4375rem;height:1.4375rem}}
 html[data-aps-monday-theme="dark"] #app .ft3-new-request{color:var(--crm-native-ink)}
 html[data-aps-monday-theme="dark"] #app .ft3-new-title{border-color:var(--crm-native-border);background:linear-gradient(125deg,#1b303b 0%,#1d3441 100%);box-shadow:none}
 html[data-aps-monday-theme="dark"] #app .ft3-new-title h2{color:var(--crm-native-ink)}

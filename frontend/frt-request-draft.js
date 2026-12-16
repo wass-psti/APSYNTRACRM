@@ -1,4 +1,3 @@
-import {FORM_DISMISS_EVENT} from './form-dismissal.js';
 /** Local-only FRT request draft recovery and duplicate-warning support. */
 import {restoreFRTWizardDraft} from './frt-request-wizard.js?v=cp-ft-dropdown-01a-department-restore-20261209';
 
@@ -49,9 +48,6 @@ function projectDraft(value) {
   const fields = {};
   for (const [key, max] of Object.entries(safeFields)) {
     fields[key] = boundedText(value[key], max);
-  }
-  for(const [key,max] of Object.entries({poExpenseNumber:180,poExpenseOrderId:36,poExpenseRecordKind:6})){
-    if(typeof value[key]==='string')fields[key]=boundedText(value[key],max);
   }
   fields.companyCode = value.companyCode;
   fields.items = value.items.map(item => ({
@@ -218,7 +214,6 @@ function formDraft(form, step) {
     department: String(data.get('department') || ''),
     description: String(data.get('description') || ''),
     orderIntakeNo: String(data.get('orderIntakeNo') || ''),
-    ...Object.fromEntries(['poExpenseNumber','poExpenseOrderId','poExpenseRecordKind'].filter(key=>data.has(key)||form.elements?.namedItem(key)?.value).map(key=>[key,String(data.get(key)??form.elements?.namedItem(key)?.value??'')])),
     recipientName: String(data.get('recipientName') || ''),
     recipientBank: String(data.get('recipientBank') || ''),
     items: data.getAll('expenseCategory').map((category, index) => ({
@@ -270,9 +265,17 @@ export function mountFRTRequestDraft(view, {store, companies = [], wizard = null
     }, Math.max(0, Number(delay) || 0));
   };
   const onInput = () => schedule();
-  const onClose = () => {
-    flush();
-    dispose();
+  const onClose = event => {
+    if (event.target === view || event.target?.closest?.('[data-dismiss]')) {
+      flush();
+      dispose();
+    }
+  };
+  const onKeydown = event => {
+    if (event.key === 'Escape') {
+      flush();
+      dispose();
+    }
   };
   const onPageHide = () => flush();
 
@@ -292,7 +295,8 @@ export function mountFRTRequestDraft(view, {store, companies = [], wizard = null
   form.addEventListener('input', onInput);
   form.addEventListener('change', onInput);
   form.addEventListener('submit', flush, true);
-  view.addEventListener(FORM_DISMISS_EVENT, onClose);
+  view.addEventListener('click', onClose);
+  view.addEventListener('keydown', onKeydown);
   pageTarget?.addEventListener('pagehide', onPageHide);
 
   function dispose() {
@@ -303,7 +307,8 @@ export function mountFRTRequestDraft(view, {store, companies = [], wizard = null
     form.removeEventListener('input', onInput);
     form.removeEventListener('change', onInput);
     form.removeEventListener('submit', flush, true);
-    view.removeEventListener(FORM_DISMISS_EVENT, onClose);
+    view.removeEventListener('click', onClose);
+    view.removeEventListener('keydown', onKeydown);
     pageTarget?.removeEventListener('pagehide', onPageHide);
   }
 
@@ -313,15 +318,7 @@ export function mountFRTRequestDraft(view, {store, companies = [], wizard = null
     clear() {
       if (timer !== null) clearTimeout(timer);
       timer = null;
-      let cleared = false;
-      try {
-        cleared = store.clear();
-      } catch {
-        cleared = false;
-      }
-      // A successful submission ends draft tracking. Do not let the modal's
-      // later dismissal flush the submitted request back into local storage.
-      dispose();
+      const cleared = store.clear();
       setStatus(cleared ? 'Draft cleared after successful request creation.' : 'Request created; local draft could not be cleared.');
       return cleared;
     },

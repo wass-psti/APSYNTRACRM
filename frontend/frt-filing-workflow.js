@@ -1,5 +1,4 @@
 /** Signed FRT creation and atomic filing-state persistence. No privileged browser client. */
-import {normalizePoExpenseReference} from './frt-po-expenses.js';
 import {ApiError} from './session.js';
 import {validFRTDate} from './frt-board-date-edit.js';
 import {generateFRTRequestName} from './frt-request-name.js?v=cp-frt-request-optional-payee-20261209';
@@ -71,7 +70,6 @@ function normalizeRequest(data,companyCode){
  }
  return {title,department,fundSource,description,requestDate,dateNeeded,items,
   recipientName,recipientAccount,
-  ...(Object.hasOwn(data,'poExpenseNumber')?normalizePoExpenseReference(data):{}),
   ...Object.fromEntries(Object.entries(optional).filter(([,v])=>v!==''))};
 }
 export async function createSignedFRTRequest({auth,api,workspaceId,companyCode,role,
@@ -93,10 +91,7 @@ export async function createSignedFRTRequest({auth,api,workspaceId,companyCode,r
  }
  if(!uuid.test(row?.id||'')||row.workspace_id!==workspaceId||
     row.requestor_id!==actor||row.title!==payload.title||
-    row.filing_status!=='NOT_FILED'||
-    (Object.hasOwn(payload,'poExpenseNumber')&&(
-     String(row.po_expense_number??'').trim().toLowerCase()!==payload.poExpenseNumber.toLowerCase()||
-     (payload.poExpenseOrderId&&(row.po_expense_order_id!==payload.poExpenseOrderId||row.po_expense_record_kind!==payload.poExpenseRecordKind))))){
+    row.filing_status!=='NOT_FILED'){
   throw uncertain('FRT creation outcome is uncertain. Refresh requests before trying again.');
  }
  let list;

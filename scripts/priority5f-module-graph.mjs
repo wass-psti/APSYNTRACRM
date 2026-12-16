@@ -34,10 +34,9 @@ export function inspectStaticModuleGraph({appSource=readFileSync(appFile,'utf8')
   modules:[...seen].map(file=>relative(repo,file).split(sep).join('/')).sort()};
 }
 export function originalImportBaseline(source=readFileSync(appFile,'utf8')){
- const lazyImport=/import \{syncFuelTrans\} from '\.\/fueltrans-lazy\.js(?:\?v=[^']+)?';/;
- if(!lazyImport.test(source))
+ if(!source.includes("import {syncFuelTrans} from './fueltrans-lazy.js';"))
   throw Error('Expected the scoped Priority 5F lazy feature integration');
- return source.replace(lazyImport,
+ return source.replace("import {syncFuelTrans} from './fueltrans-lazy.js';",
   "import {syncFuelTrans} from './fueltrans-native.js';")+
   "\nimport {openBoardImportWizard} from './board/import/import-ui.js';"+
   "\nimport {runTwelveBoardQa} from './board/acceptance/operational-qa.js';\n"+

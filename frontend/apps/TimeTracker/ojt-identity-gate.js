@@ -1,3 +1,4 @@
+import {brandLogoUrl} from '../../brand-logo.js';
 /**
  * Application-level attribution for the shared OJT account.
  * This is not authentication: the existing signed OJT RPCs remain authoritative.
@@ -109,7 +110,7 @@ export function renderOjtIdentityGate(gate, scope) {
   const busy = ["idle", "loading", "confirming"].includes(status);
   const options = roster.map((intern) => '<option value="' + escape(intern.id) + '">' + escape(intern.name) + "</option>").join("");
   return '<main class="access-denied ojt-identity-gate"><section class="denied-panel" aria-labelledby="ojt-identity-heading">' +
-    '<img class="brand-mark" src="./frontend/apsyntra-logo.webp" alt="APSYNTRA CRM" width="37" height="37">' +
+    '<img class="brand-mark" src="'+escape(brandLogoUrl)+'" alt="APSYNTRA CRM" width="37" height="37">' +
     '<h1 id="ojt-identity-heading">Confirm your identity</h1>' +
     '<p>You are signed in using the shared intern account. Select your name to continue to APSYNTRA CRM.</p>' +
     (status === "select" && roster.length ? '<div class="field"><label for="ojt-app-identity">Intern name</label><select id="ojt-app-identity"><option value="">Select your name</option>' + options + '</select></div><button type="button" class="primary wide" data-action="ojt-app-confirm">Continue to workspace</button>' : "") +

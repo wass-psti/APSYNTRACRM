@@ -3,10 +3,6 @@ import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { renderFundTrackerNative } from "../frontend/fund-tracker-ui.js";
 import { renderFRTArchive } from "../frontend/frt-archive-ui.js";
-import {
-  renderFRTCompanyManagementTabs,
-  renderFRTCompanyProfileEditor,
-} from "../frontend/frt-company-profile.js";
 
 const requestId = "33333333-3333-4333-8333-333333333333";
 const report = {
@@ -14,9 +10,9 @@ const report = {
   role: "GENERAL_MANAGER",
   companyCode: "WASS",
   companies: [
-    { code: "WASS", name: "Watchdog Automation Sales & Services", short_name: "WASS Sales" },
-    { code: "PSTI", name: "Process Solutions Technology Inc.", short_name: "PSTI" },
-    { code: "WAO", name: "Watchdog Automation OPC", short_name: "WAO" },
+    { code: "WASS", name: "Watchdog Automation Sales & Services" },
+    { code: "PSTI", name: "Process Solutions Technology Inc." },
+    { code: "WAO", name: "Watchdog Automation OPC" },
   ],
   summary: {
     total_requests: 40,
@@ -76,8 +72,7 @@ try {
   const heading = page.locator(".frt-app-header h1");
   await heading.waitFor({ state: "visible" });
   assert.match(await heading.innerText(), /Fund Tracker/);
-  assert.equal(await page.locator(".frt-app-role").innerText(), "System Admin");
-  assert.equal(await page.locator(".frt-ref-role").innerText(), "System Admin");
+  assert.equal(await page.locator(".frt-app-role").innerText(), "GENERAL_MANAGER");
   assert.equal(
     await page.locator(".frt-app-context strong").innerText(),
     "Watchdog Automation Sales & Services",
@@ -93,90 +88,13 @@ try {
   assert.ok(await page.locator('[data-action="frt-finance-filter-status"]').count() >= 6);
   assert.ok(await page.locator('[data-action="frt-finance-detail"]').count() >= 1);
 
-  const managerProfile = renderFRTCompanyProfileEditor({
-    companyCode: "WASS",
-    shortName: "WASS Sales",
-    legalName: "Watchdog Automation Sales & Services",
-    registeredAddress: "Mandaue City, Cebu",
-    contactPhone: "+63 32 555 0100",
-    contactEmail: "finance@example.test",
-    taxIdNumber: "000-000-000-000",
-    logoPath: null,
-    logoDataUrl: null,
-  });
-  const managerTabs = renderFRTCompanyManagementTabs(report.companies, "WASS")
-    .replace(
-      '<div class="frt-collab-empty" role="status">Loading persisted company profile…</div>',
-      managerProfile,
-    );
-  await page.setContent(
-    '<!doctype html><html><head><meta charset="utf-8"></head><body>' +
-      '<div class="frt-collab-panel"><div class="frt-collab-panel-body">' +
-      managerTabs +
-      "</div></div></body></html>",
-    { waitUntil: "domcontentloaded" },
-  );
-  await page.addStyleTag({ content: styles });
-  const companyTabs = page.locator("[data-frt-company-profile-select]");
-  assert.equal(await companyTabs.count(), 3, "Manage Companies exposes WAO, WASS and PSTI");
-  assert.deepEqual(await companyTabs.locator("[data-frt-company-tab-name]").allTextContents(), [
-    "WAO",
-    "WASS Sales",
-    "PSTI",
-  ]);
-  assert.equal(await companyTabs.nth(0).getAttribute("aria-pressed"), "false");
-  assert.equal(await companyTabs.nth(1).getAttribute("aria-pressed"), "true");
-  assert.equal(await companyTabs.nth(2).getAttribute("aria-pressed"), "false");
-  for (const field of ["shortName", "legalName", "registeredAddress", "contactPhone", "contactEmail", "taxIdNumber"]) {
-    assert.equal(await page.locator('[data-frt-company-profile-form] [name="' + field + '"]').count(), 1);
-  }
-  for (const viewport of [
-    { width: 1440, height: 900 },
-    { width: 768, height: 1024 },
-    { width: 390, height: 844 },
-    { width: 320, height: 640 },
-  ]) {
-    await page.setViewportSize(viewport);
-    const geometry = await page.locator(".frt-company-management").evaluate((element) => ({
-      left: element.getBoundingClientRect().left,
-      right: element.getBoundingClientRect().right,
-      width: innerWidth,
-      documentWidth: document.documentElement.scrollWidth,
-    }));
-    assert.ok(geometry.left >= -1 && geometry.right <= geometry.width + 1);
-    assert.ok(geometry.documentWidth <= geometry.width + 1);
-  }
-  await page.locator("html").evaluate((element) =>
-    element.setAttribute("data-aps-monday-theme", "dark"),
-  );
-  assert.ok(
-    await page.locator(".frt-company-management-tab[aria-pressed=true]").count() === 1,
-    "Manage Companies retains one active company in dark mode",
-  );
-  console.log("Fund Tracker Manage Companies: three company profiles, fields, responsive layout and active state verified.");
-
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.setContent(
-    '<!doctype html><html><head><meta charset="utf-8"></head><body>' +
-      '<div id="app"><div class="aps-board-shell">' + html + "</div></div>" +
-      "</body></html>",
-    { waitUntil: "domcontentloaded" },
-  );
-  await page.addStyleTag({ content: styles });
-
   const register = page.locator(".frt-ref-table");
   assert.equal(await register.locator("tbody tr").count(), 3);
   assert.equal((await register.locator("thead th").nth(1).innerText()).toUpperCase(), "COMPANY");
   assert.deepEqual(await register.locator("tbody tr td:nth-child(2)").allTextContents(), ["WASS","PSTI","WAO"]);
-  for (const [index, company] of ["WASS","PSTI","WAO"].entries()){
-    const row=register.locator("tbody tr").nth(index);
-    assert.equal(await row.getByRole("button", {name:"Open in "+company}).count(),0);
-    assert.equal(await row.locator('[data-action="frt-filing-toggle"]').count(),1);
-    await row.getByLabel("Request actions").click();
-    assert.ok(await row.getByRole("button",{name:"View Details"}).isVisible());
-    assert.ok(await row.getByRole("button",{name:"Editable Disbursement Voucher"}).isEnabled());
-    await row.getByLabel("Request actions").click();
-  }
+  assert.equal(await register.locator("tbody tr").nth(1).getByRole("button", {name:"Open in PSTI"}).count(), 1);
+  assert.equal(await register.locator("tbody tr").nth(1).locator('[data-action="frt-filing-toggle"]').count(), 0);
+  assert.equal(await register.locator("tbody tr").first().locator('[data-action="frt-filing-toggle"]').count(), 1);
 
   const agingPanel = page.locator(".frt-exec-aging");
   const agingGrid = page.locator(".frt-exec-aging-grid");
@@ -283,81 +201,43 @@ try {
   assert.deepEqual(await register.locator("tbody tr td:nth-child(2)").allTextContents(), ["WASS","PSTI","WAO"]);
   assert.ok(await page.locator(".frt-ref-table-scroll").evaluate(element=>element.scrollWidth > element.clientWidth),
     "Narrow mobile retains horizontal access to all register columns");
-  const wao=register.locator("tbody tr").nth(2);
-  await wao.getByLabel("Request actions").click();
-  assert.ok(await wao.getByRole("button",{name:"Repeat This Request"}).isEnabled());
+  assert.equal(await register.locator("tbody tr").nth(2).getByRole("button",{name:"Open in WAO"}).count(),1);
 
   const detailResult={status:'PASS',detail:{
     voucher:report.requests[0].voucher,title:report.requests[0].title,dateNeeded:report.requests[0].dateNeeded,
-    status:'IN_PROGRESS',liquidationStatus:'NOT_SUBMITTED',financeApproved:true,financeApprovedAt:'2026-12-01T00:00:00Z',liquidationSettled:false,transferConfirmed:false,transferConfirmedAt:null,closed:false,
+    status:'IN_PROGRESS',liquidationStatus:'NOT_SUBMITTED',financeApproved:true,transferConfirmed:false,closed:false,
     workflow:[{code:'transfer',label:'General Manager verification',candidate:true}]
-  },bankRelease:{workspaceId:'22222222-2222-4222-8222-222222222222',requestId,recorded:false,eligible:false,source:'NO_BANK_EXECUTION',executedAt:null,deadlineAt:null,liquidationSettled:false,submissionCount:0,reconciliationState:'NOT_SUBMITTED'},presentation:{requestor:'Fixture Requestor',fundSource:'Operating Fund',categories:['Office supplies']},
+  },presentation:{requestor:'Fixture Requestor',fundSource:'Operating Fund',categories:['Office supplies']},
   collaboration:{comments:[],audit:{events:[],requests:[],hasMore:false}}};
-  const responsiveCompanies=["WAO","WASS","PSTI"];
-  const responsiveViewports=[
-    {name:"desktop",width:1440,height:900},
-    {name:"tablet",width:768,height:1024},
-    {name:"mobile",width:360,height:844}
-  ];
-  let responsiveCombinations=0;
-  for(const companyCode of responsiveCompanies){
-    const company=report.companies.find(item=>item.code===companyCode);
-    assert.ok(company,"Missing responsive company fixture "+companyCode);
-    const companyRequest={
-      ...report.requests[0],
-      companyCode:company.code,
-      companyName:company.name,
-      voucher:"DV-"+company.code+"-RESPONSIVE",
-      title:company.code+" responsive approval detail"
-    };
-    const companyReport={
-      ...report,
-      companyCode:company.code,
-      requests:[companyRequest],
-      register:{...report.register,requests:[companyRequest]}
-    };
-    const companyDetailResult={
-      ...detailResult,
-      companyCode:company.code,
-      detail:{...detailResult.detail,voucher:companyRequest.voucher,title:companyRequest.title},
-      bankRelease:{...detailResult.bankRelease,requestId:companyRequest.requestId}
-    };
-    for(const viewport of responsiveViewports){
-      await page.setViewportSize({width:viewport.width,height:viewport.height});
-      await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body><div id="app">'+
-        renderFundTrackerNative({result:companyReport,view:"tracker",detailResult:companyDetailResult,selectedRequestId:companyRequest.requestId})+'</div></body></html>');
-      await page.addStyleTag({content:styles});
-      const detail=page.getByRole('dialog',{name:'Fund Request Details'});
-      assert.equal(await detail.count(),1,company.code+" "+viewport.name+" detail is rendered");
-      assert.ok((await detail.locator('.frt-detail-context').innerText()).includes(company.code),
-        company.code+" "+viewport.name+" company context is visible");
-      const geometry=await detail.evaluate(panel=>{
-        const box=panel.getBoundingClientRect(),body=panel.querySelector('.frt-reference-detail-body');
-        const head=panel.querySelector('.frt-reference-detail-head'),foot=panel.querySelector('.frt-reference-detail-footer');
-        const before=[head.getBoundingClientRect().top,foot.getBoundingClientRect().bottom];
-        body.scrollTop=body.scrollHeight;
-        return {left:box.left,right:box.right,top:box.top,bottom:box.bottom,width:innerWidth,height:innerHeight,
-          scrollable:body.scrollHeight>body.clientHeight,scrolled:body.scrollTop>0,
-          fixed:before[0]===head.getBoundingClientRect().top&&before[1]===foot.getBoundingClientRect().bottom};
-      });
-      assert.ok(geometry.left>=-1&&geometry.top>=-1&&geometry.right<=geometry.width+1&&geometry.bottom<=geometry.height+1,
-        company.code+" "+viewport.name+" detail fits viewport");
-      assert.ok(geometry.scrollable&&geometry.scrolled&&geometry.fixed,
-        company.code+" "+viewport.name+" detail scrolls independently with fixed header/footer");
-      for(const label of ['Fund Request Information','Fund Release & Transfer','Activity Timeline','Add Comment'])
-        assert.equal(await detail.getByRole('heading',{name:label,exact:true}).count(),1);
-      assert.equal(await detail.locator('[data-frt-approval-stage]').getAttribute('data-frt-approval-stage'),'pending_gm_approval');
-      assert.equal(await detail.getByRole('button',{name:'Approve for Release',exact:true}).isEnabled(),true);
-      assert.equal(await detail.getByRole('button',{name:'Post Comment',exact:true}).isDisabled(),true);
-      assert.equal(await detail.getByRole('button',{name:'Export Audit Trail',exact:true}).isDisabled(),true);
-      assert.equal(await detail.locator('.frt-reference-lifecycle li').count(),5);
-      assert.equal(await detail.locator('[data-frt-detail-section]').count(),4);
-      assert.equal(await detail.locator('.frt-detail-grid').evaluate(grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length),viewport.width>1000?2:1);
-      responsiveCombinations++;
-    }
+  for(const viewport of [{width:1440,height:900},{width:768,height:1024},{width:360,height:844}]){
+    await page.setViewportSize(viewport);
+    await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body><div id="app">'+
+      renderFundTrackerNative({result:report,view:"tracker",detailResult,selectedRequestId:requestId})+'</div></body></html>');
+    await page.addStyleTag({content:styles});
+    const detail=page.getByRole('dialog',{name:'Fund Request Details'});
+    assert.equal(await detail.count(),1);
+    const geometry=await detail.evaluate(panel=>{
+      const box=panel.getBoundingClientRect(),body=panel.querySelector('.frt-reference-detail-body');
+      const head=panel.querySelector('.frt-reference-detail-head'),foot=panel.querySelector('.frt-reference-detail-footer');
+      const before=[head.getBoundingClientRect().top,foot.getBoundingClientRect().bottom];
+      body.scrollTop=body.scrollHeight;
+      return {left:box.left,right:box.right,top:box.top,bottom:box.bottom,width:innerWidth,height:innerHeight,
+        scrollable:body.scrollHeight>body.clientHeight,scrolled:body.scrollTop>0,
+        fixed:before[0]===head.getBoundingClientRect().top&&before[1]===foot.getBoundingClientRect().bottom};
+    });
+    assert.ok(geometry.left>=-1&&geometry.top>=-1&&geometry.right<=geometry.width+1&&geometry.bottom<=geometry.height+1,
+      'Rendered detail fits viewport '+viewport.width);
+    assert.ok(geometry.scrollable&&geometry.scrolled&&geometry.fixed,'Independent scroll with fixed header/footer '+viewport.width);
+    for(const label of ['Fund Request Information','GM Fund Transfer','Activity Timeline','Add Comment'])
+      assert.equal(await detail.getByRole('heading',{name:label,exact:true}).count(),1);
+    assert.equal(await detail.getByRole('button',{name:'Confirm Transfer',exact:true}).isEnabled(),true);
+    assert.equal(await detail.getByRole('button',{name:'Post Comment',exact:true}).isDisabled(),true);
+    assert.equal(await detail.getByRole('button',{name:'Export Audit Trail',exact:true}).isDisabled(),true);
+    assert.equal(await detail.locator('.frt-reference-lifecycle li').count(),5);
+    assert.equal(await detail.locator('[data-frt-detail-section]').count(),4);
+    assert.equal(await detail.locator('.frt-detail-grid').evaluate(grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length),viewport.width>1000?2:1);
   }
-  assert.equal(responsiveCombinations,9,"All WAO/WASS/PSTI × desktop/tablet/mobile combinations are covered");
-  console.log('Fund Tracker reference detail: all nine WAO/WASS/PSTI desktop, tablet and mobile combinations verified.');
+  console.log('Fund Tracker reference detail: desktop, tablet, mobile geometry and controls verified.');
 
   await page.setContent(
     '<!doctype html><html><head><meta charset="utf-8"></head><body>' +
@@ -529,102 +409,6 @@ try {
   await page.addStyleTag({ content: styles });
   assert.equal(await page.getByRole("alert").innerText(), "Signed archive read unavailable");
   console.log("Fund Tracker Archive Storage: desktop, tablet, mobile, dark theme, read-only and empty/error states verified.");
-
-
-  // Compare the actual production-built React island with the native renderer.
-  const {projectFundTrackerRegistry}=await import("../frontend/apps/FundTracker/registry-model.js");
-  const {execFileSync}=await import("node:child_process");
-  execFileSync(process.execPath,["scripts/build-fund-tracker-react-host.mjs"],{stdio:"inherit"});
-  const reactBundle=readFileSync("frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.js","utf8");
-  const stageCases=[
-    ["pending_finance_approval","PENDING_APPROVAL","Pending Finance Approval"],
-    ["pending_gm_approval","IN_PROGRESS","Pending GM Approval"],
-    ["approved_for_release","IN_PROGRESS","Approved for Release"],
-    ["released","DONE","Released"],
-    [undefined,"DONE","Done"],
-    ["unknown","DONE","Approval stage unavailable"],
-  ];
-  const stageRows=stageCases.map(([approvalStage,status],i)=>({
-    ...report.register.requests[i%3],requestId:"44444444-4444-4444-8444-"+String(i).padStart(12,"0"),
-    title:"Stage fixture "+i,status,...(approvalStage===undefined?{}:{approvalStage}),
-  }));
-  const stageReport={...report,requests:stageRows.filter(row=>row.companyCode==="WASS"),
-    register:{...report.register,requests:stageRows}};
-  for(const filter of ["all",...stageCases.slice(0,4).map(row=>row[0]),"unknown"]){
-    const model=projectFundTrackerRegistry({result:stageReport,statusFilter:filter});
-    const expected=stageCases.filter(([stage])=>filter==="all"||stage===filter).map(row=>row[2]);
-    await page.setContent('<div id="native">'+renderFundTrackerNative({result:stageReport,statusFilter:filter,view:"tracker"})+'</div><div id="react"></div>');
-    await page.evaluate(async source=>{const url=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));try{window.__mountStageRegistry=(await import(url)).mountFundTrackerHost;}finally{URL.revokeObjectURL(url);}},reactBundle);
-    await page.waitForFunction(()=>typeof window.__mountStageRegistry==="function");
-    await page.evaluate(({result,model})=>{
-      window.__stageMount=window.__mountStageRegistry(document.querySelector("#react"),{
-        result,model,busy:false,detailBusy:false,searchQuery:"",
-        auth:{isSignedIn:true,userId:"11111111-1111-4111-8111-111111111111"},
-        api:{},userId:"11111111-1111-4111-8111-111111111111",workspaceId:"22222222-2222-4222-8222-222222222222"
-      });
-    },{result:stageReport,model});
-    const native=page.locator("#native .frt-ref-table"),react=page.locator("#react [data-frt-react-table]");
-    await react.waitFor();
-    assert.deepEqual(await native.locator(".frt-ref-status").allTextContents(),expected);
-    assert.deepEqual(await react.locator(".frt-ref-status").allTextContents(),expected);
-    assert.deepEqual(await native.locator(".frt-ref-status").evaluateAll(nodes=>nodes.map(node=>node.className)),
-      await react.locator(".frt-ref-status").evaluateAll(nodes=>nodes.map(node=>node.className)));
-    assert.deepEqual(await native.locator("tbody tr td:nth-child(2)").allTextContents(),model.shown.map(row=>row.companyCode));
-    assert.deepEqual(await react.locator("tbody tr td:nth-child(2)").allTextContents(),model.shown.map(row=>row.companyCode));
-    for(const root of ["#native","#react"]){
-      const select=page.locator(root+' select[name="status"]');
-      assert.equal(await select.inputValue(),filter);
-      if(filter!=="all")assert.equal(await select.locator("option:checked").textContent(),expected[0]);
-    }
-    await page.evaluate(()=>{window.__stageMount.dispose();delete window.__mountStageRegistry;});
-  }
-  console.log("Fund Tracker native/React approval registry parity: all stages, legacy, unknown and company scope verified.");
-
-
-  // Use the production bundle to exercise the actual React approval controls.
-  await page.setContent('<div id="approval"></div>');
-  await page.evaluate(async source=>{
-    const url=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));
-    try{window.__approvalModule=await import(url);}finally{URL.revokeObjectURL(url);}
-    window.__approvalActions=[];
-    document.querySelector("#approval").addEventListener("click",event=>{
-      const button=event.target.closest("button[data-action]");
-      if(!button||button.disabled)return;
-      const card=button.closest("[data-frt-approval-card], [data-frt-gm-card]");
-      window.__approvalActions.push({action:button.dataset.action,code:button.dataset.frtAction||null,
-        requestId:button.dataset.requestId,remarks:card?.querySelector("[data-frt-approval-remarks]")?.value||"",
-        confirmationDetails:document.querySelector("#approval #frt-transfer-details")?.value||""});
-    });
-  },reactBundle);
-  const approvalProps={requestId,financeEligible:true,gmEligible:false,bankEligible:false,bankInfo:"No recorded bank execution"};
-  await page.evaluate(props=>{window.__approvalMount=window.__approvalModule.mountFundTrackerApprovalCards(document.querySelector("#approval"),props);},approvalProps);
-  const approval=page.locator("#approval");
-  await approval.getByRole("heading",{name:"Finance Approval Required"}).waitFor();
-  await approval.getByLabel("Approval Notes",{exact:true}).fill("Finance reviewed");
-  assert.equal(await approval.getByLabel("Approval Notes",{exact:true}).getAttribute("maxlength"),"500");
-  assert.equal(await approval.getByRole("button",{name:"Approve for Release",exact:true}).isDisabled(),true);
-  await approval.getByRole("button",{name:"Approve & Endorse to GM"}).click();
-  assert.deepEqual(await page.evaluate(()=>window.__approvalActions),[{action:"frt-finance-action",code:"approve",requestId,remarks:"Finance reviewed",confirmationDetails:""}]);
-  await page.evaluate(props=>window.__approvalMount.update(props),approvalProps);
-  assert.equal(await approval.getByLabel("Approval Notes",{exact:true}).inputValue(),"Finance reviewed");
-  await page.evaluate(props=>window.__approvalMount.update(props),{...approvalProps,financeEligible:false,gmEligible:true});
-  assert.equal(await approval.getByRole("heading",{name:"Finance Approval Required"}).count(),0);
-  await approval.getByLabel("GM Approval Notes").fill("GM reviewed");
-  assert.equal(await approval.getByLabel("Transfer Confirmation Details").count(),0);
-  assert.equal(await approval.getByLabel("GM Approval Notes").getAttribute("maxlength"),"500");
-  await approval.getByRole("button",{name:"Approve for Release",exact:true}).click();
-  assert.deepEqual((await page.evaluate(()=>window.__approvalActions)).at(-1),{action:"frt-finance-action",code:"transfer",requestId,remarks:"GM reviewed",confirmationDetails:""});
-  await page.evaluate(props=>window.__approvalMount.update(props),{...approvalProps,financeEligible:false,gmEligible:false,bankEligible:true});
-  const confirmationDetails="2026-12-16T15:30:00+08:00\nSynthetic transfer evidence\nReference: QA-ONLY";
-  assert.equal(await approval.getByLabel("Transfer Confirmation Details").count(),1);
-  await approval.getByLabel("Transfer Confirmation Details").fill(confirmationDetails);
-  await approval.getByRole("button",{name:"Confirm Fund Transfer"}).click();
-  assert.deepEqual((await page.evaluate(()=>window.__approvalActions)).at(-1),{action:"frt-bank-record",code:null,requestId,remarks:"",confirmationDetails});
-  await page.evaluate(props=>window.__approvalMount.update(props),{...approvalProps,financeEligible:false,gmEligible:false,bankInfo:"Recorded evidence"});
-  assert.equal(await approval.getByRole("button",{name:"Confirm Fund Transfer"}).count(),0);
-  assert.equal(await approval.getByText("Recorded evidence",{exact:true}).count(),1);
-  await page.evaluate(()=>window.__approvalMount.dispose());
-  console.log("Fund Tracker React approval cards: delegated payloads, limits, stage updates and draft retention verified.");
 
   console.log("Fund Tracker native Chromium acceptance: PASS");
 } finally {

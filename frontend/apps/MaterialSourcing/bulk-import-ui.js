@@ -1,4 +1,3 @@
-import {materialIcon} from './presentation.js';
 // Explicit review and confirmation. Re-select the same file after interruption.
 import {parseImportFile} from '../../board/import/import-parse.js';
 import {authorizeMaterialSourcingItem} from '../../material-sourcing-application.js';
@@ -16,12 +15,12 @@ export async function openMaterialImport({api,auth,workspaceId,isCurrent,onCompl
  const dialog=document.createElement('dialog');
  dialog.className='panel ms-native-batch-dialog';
  dialog.setAttribute('aria-label','Bulk material import');
- dialog.innerHTML='<header class="ms-ui-dialog-head"><span class="ms-ui-dialog-icon">'+materialIcon('upload')+'</span><div><small>Register tools</small><h2>Bulk material import</h2></div></header><p>CSV/XLSX · one material per row · up to '+IMPORT_LIMIT+' rows. Each material is saved atomically; a workbook may partially complete.</p>'+
+ dialog.innerHTML='<h2>Bulk material import</h2><p>CSV/XLSX · one material per row · up to '+IMPORT_LIMIT+' rows. Each material is saved atomically; a workbook may partially complete.</p>'+
  '<p>Existing part numbers (including archived materials) and repeated part numbers in the file are skipped. Invalid rows are rejected. No existing material is overwritten.</p>'+
- '<div class="ms-ui-dialog-inputs"><button type="button" data-template>Download CSV template</button> <label>Choose workbook <input type="file" accept=".csv,.xlsx" data-file></label>'+
- '<label>Worksheet <select data-sheet disabled></select></label><button type="button" data-review disabled>Preview import</button></div>'+
+ '<button type="button" data-template>Download CSV template</button> <label>Choose workbook <input type="file" accept=".csv,.xlsx" data-file></label>'+
+ '<label>Worksheet <select data-sheet disabled></select></label><button type="button" data-review disabled>Preview import</button>'+
  '<p role="status" aria-live="polite" data-status></p><div data-preview></div>'+
- '<footer class="ms-ui-dialog-footer"><button type="button" class="primary" data-commit disabled>Import reviewed new materials</button> <button type="button" data-close>Close</button></footer>';
+ '<button type="button" class="primary" data-commit disabled>Import reviewed new materials</button> <button type="button" data-close>Close</button>';
  const el=s=>dialog.querySelector(s);
  const status=message=>{el('[data-status]').textContent=message;};
  let workbook=null,review=null,digest=null,busy=false,marker=null;

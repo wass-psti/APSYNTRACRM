@@ -1,36 +1,31 @@
-import {runFRTBulkApproval,refreshFRTBulkResults} from './frt-bulk-approval.js';
-import {FORM_DISMISS_EVENT,isOverlayDismissClick} from './form-dismissal.js';
-import {tradeLinkDisplayRevision} from './tradelink/revision-display.js';
+import {brandLogoUrl} from './brand-logo.js';
 import {beginTradeLinkActivityRequest,finishTradeLinkActivityRequest} from './tradelink-activity-request.js';
 import './brand-fonts.js?v=cp-shell-04-20261204';
 import {currentOrganizationalDepartment} from './organization/department-directory.js';
+import {rowMenuButton,installItemRowMenu,openItemMenu,closeItemMenu,itemDrawerMarkup,itemActivityRows,membersMarkup,itemIcon,itemUpdatesXlsx,bindItemDrawerWidth} from './board/presentation/item-experience.js';
+import {openColumnDescription,closeColumnDescription,columnDescriptionRequest,readColumnDescriptions} from './board/presentation/column-description.js';
+import {itemIdCandidate,itemIdSettings,itemIdCell,itemIdHref,saveItemId,openItemIdSettings} from './board/columns/item-id.js';
+import {openStatusPicker,closeStatusPicker,positionQuickColumnPicker,newStatusConfig,statusPaint,DEFAULT_STATUS_ID} from './board/presentation/status-picker.js';
 import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
-import {syncFuelTrans} from './fueltrans-lazy.js?v=cp-ft-layout-ticketid-39b-20261216';
-import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3-cp-crm-app-sidebar-01j';
-import {inventoryHref,parseInventoryView} from './inventory-route.js';
+import {syncFuelTrans} from './fueltrans-lazy.js';
+import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3';
 import {PROJECT_LEADS_ENABLED} from './apps/ProjectLeads/registration.js';
 import {createProjectLeadsRepository} from './apps/ProjectLeads/native-repository.js';
-import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS_HOST_MARKUP} from './project-leads-host.js?v=cp-crm-app-sidebar-01k-cp-pl-lead-drawer-01-cp-platform-initial-render-01b';
-import {parseProjectLeadsView,projectLeadsHref} from './apps/ProjectLeads/navigation.js';
-import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i-cp-platform-initial-render-01b-cp-crm-fluid-layout-01d';
-import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210-fluid-layout-01c-cp-form-dismissal-01a';
+import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS_HOST_MARKUP} from './project-leads-host.js';
+import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210';
+import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210';
 import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212';
-import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP,intracomHref,parseIntracomView} from './intracom-route.js';
+import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP} from './intracom-route.js';
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
 import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2';
-import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATION_HOST_MARKUP,employeeEvaluationHref,parseEmployeeEvaluationView} from './employee-evaluation-route.js';
+import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATION_HOST_MARKUP} from './employee-evaluation-route.js';
 import {WORK_MANAGEMENT_BOARD_IDS,normalizeAuxiliaryApplicationAccess,isAuxiliaryAccessApplication} from './workspace-application-ownership.js?v=cp-chatroom-01a-20261207';
 import {TOOL_TRACEABILITY_SECTION,TOOL_TRACEABILITY_ROUTE,TOOL_TRACEABILITY_HOST_MARKUP} from './tool-traceability-route.js';
-import {syncDda} from './dda-native-host.js?v=cp-crm-app-sidebar-01h-cp-form-dismissal-01a';
-import {parseWorkTracerView,workTracerHref} from './worktracer-route.js';
+import {syncDda} from './dda-native-host.js?v=cp-dda-ui-08-20261204';
 import {DDA_APPLICATION,DDA_RELEASE_ENABLED,DDA_ROUTE_SECTION,DDA_HOST_MARKUP} from './dda-release.js?v=cp-crm-sidebar-label-02a-20261205';
-import {createLinkedExpenseRefresh} from './order-intake-expense-refresh.js';
-import {formatLinkedExpenseValue,formatLinkedExpenseStatus} from './frt-po-expenses.js';
-import {bindVatTreatment} from './order-intake-vat-treatment.js';
-import {mountFRTPoExpensePicker,ensurePoExpenseReferenceReady} from './frt-po-expenses.js';
 import {OrderIntakeOperationalClient as OrderIntakeRegistryClient} from './order-intake-operational-client.js';
 import {buildConfirmation} from './order-intake-confirmation.js';
 import {confirmationFields,bindConfirmationForm,readConfirmationForm} from './order-intake-confirmation-ui.js';
@@ -43,7 +38,7 @@ import {bulkFields} from './order-intake-bulk-ui.js';
 import {lifecycleActions,lifecycleFields,saveLifecycle,bindWorkflowDrag} from './order-intake-lifecycle.js';
 import {readOrderIntakePreference,saveOrderIntakePreference} from './order-intake-preference.js';
 import {parseOrderIntakeRoute,orderIntakeHref} from './order-intake-route.js';
-import {createOrderIntakeReadState,filterOrderIntakeRows,shouldRenderOrderIntakeReadChange} from './order-intake-read-state.js';
+import {createOrderIntakeReadState,filterOrderIntakeRows} from './order-intake-read-state.js';
 import {renderOrderIntake} from './order-intake-ui.js';
 import {prepareOrderIntakeRegistryReact,mountOrderIntakeRegistryReact,disposeOrderIntakeRegistryReact} from './order-intake-react-host.js?v=cp-crm-fe-mod-04a-20261208';
 import {oiIcon,oiSubmitIcon} from './order-intake-icons.js';
@@ -60,21 +55,19 @@ import {avatarPreviewMarkup,mountAvatarPreview,stopAvatarPreview,mergeProfileAva
 import {ProfileAvatarClient} from './profile-avatar-client.js';
 import {mountAvatarImages} from './profile-avatar.js';
 
-import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01-cp-form-dismissal-01a';
+import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
-import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-native-application-discovery-01a';
-import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01';
+import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-chatroom-01a-20261207';
+import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId} from './member-avatars.js';
-import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a';
-import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference,syncWorkspacePreference} from './workspace-preference.js';
+import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4';
+import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference} from './workspace-preference.js';
 import {WorkspaceInvitationClient,WS02D_INVITE_CLIENT_ENABLED} from './workspace-invitation-client.js';
 import {WorkspaceInvitationManagementClient} from './workspace-invitation-management.js';
 import {WorkspaceInvitationAcceptanceClient,captureInvitationLink,renderInvitationAcceptance} from './workspace-invitation-acceptance.js';
 import {startInitialization,setInitializationPhase,finishInitialization} from './initialization-core.js';
 import {resolveApplicationLoadingState,isCurrentApplicationRouteRead} from './application-loading.js';
 import {updateExistingApplicationShell} from './application-shell-dom.js';
-import {preserveNavigation} from './navigation/navigation-state.js';
-import {reconcileRegistryPresentation} from './navigation/stable-registry-presentation.js';
 import {renderAuthMarkup} from './auth/markup.js';
 import {validateAccessRequest} from './request-access.js';
 import {captureAuthReturn,
@@ -82,16 +75,12 @@ import {captureAuthReturn,
 import {mountAuthExperience} from './auth/experience.js';
 import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sidebar-visuals.js?v=cp-chatroom-01a-20261207';
 import {boardIcon} from './board-icons.js?v=cp-crm-boards-icon-01-20261205';
-import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-crm-role-config-consolidation-02a';
-import {sidebarPilotGroups,renderSidebarPilotGroup,sidebarGroupForApplication} from './app-sidebar-pilot.js?v=cp-platform-initial-render-01b-cp-ft-layout-ticketid-39-20261216';
-import {coordinatedApplication,applicationFirstRenderFrame,revealApplicationEntry,observeApplicationEntry,patchApplicationSections} from './application-first-render.js?v=cp-platform-initial-render-01b';
-import {createSidebarResize} from './sidebar-resize.js';
-import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
+import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-inv-crm-01b';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
-import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39';
+import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209';
 import {nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js';
-import {applicationRoleModuleForState,auxiliaryAccessModuleForState,nativeRoleModuleForMountedRoute} from './application-role-tabs.js?v=cp-native-application-discovery-01a';
+import {applicationRoleModuleForState,auxiliaryAccessModuleForState} from './application-role-tabs.js?v=cp-crm-app-access-03c1';
 import {BoardCacheChannel,invalidateBoardCacheFromHint} from './board/cache-channel.js';
 import {BoardTrashPermanentDeleteClient,eligibleTrashBoard} from './board/crud/trash-permanent-delete.js';
 import {modalRecoveryKind,installModalRecoveryAction} from './modal-recovery.js';
@@ -102,7 +91,7 @@ import {normalizeSignedBoardCandidates,normalizeAdminBoardCandidates,adminBoardC
  BOARD_GROUP_ACCESS_ENABLED} from './workspace-board-groups.js';
 import {CreatorAccessClient,WS10_CREATOR_POLICY_ACTIVE} from './ws10-ownership.js';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './config.js';
-import {PlatformSync,shouldRefreshWorkspaceBoardList,shouldRecheckWorkspaceRoles,shouldResumeDeferredReconciliation,shouldPreserveSignedSessionOnContextFailure} from './platform-sync.js?v=cp-chatroom-01h-no-live-calls-20261209-intracom-06a1-cp-chatroom-02a3-inbox-cp-signed-context-01a';
+import {PlatformSync,shouldRefreshWorkspaceBoardList,shouldRecheckWorkspaceRoles,shouldResumeDeferredReconciliation,shouldPreserveSignedSessionOnContextFailure} from './platform-sync.js?v=cp-chatroom-01h-no-live-calls-20261209-intracom-06a1-cp-chatroom-02a3-inbox';
 import {APP_NAME} from './config.js';
 import {runReadOnlyAcceptance,summarizeAcceptance} from './acceptance.js';
 import {runPagesPersistenceAcceptance,QA_BOARD_NAME} from './pages-persistence.js';
@@ -118,18 +107,20 @@ import {inspectFoundation,provisionMissingBoards} from './board/foundation/found
 import {renderFoundation} from './board/presentation/foundation-ui.js';
 import {mountFoundationMotion,stopFoundationMotion} from './foundation-visuals.js';
 import {boardGrid,boardGridColumns,prepareBoardGrid} from './board/presentation/grid.js';
-import {boardGroupArchiveSuffix} from './board/presentation/group-counts.js';
+import {renderGroupMenu} from './board/presentation/group-menu.js';
+import {normalizeGroupAccent,applyGroupAccent,applyStoredGroupAccents,groupColorAttribute,renderGroupColorPicker,installGroupColorPicker} from './board/presentation/group-color.js';
+import {boardGroupArchiveSuffix,boardGroupCountLabel,boardGroupChevron} from './board/presentation/group-counts.js';
 import {renderBoardCollapsedRollup} from './board/presentation/group-rollups.js';
 import {BoardGroupStateClient} from './board/preferences/group-state-client.js';
-import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,fuelTrackV3ApplicationView} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210-cp-ft-react-01c-20261210-cp-ft-react-02a-20261210-cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213';
-import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-03a-20261210-cp-ft-ui-01c8-20261211-analytics-fit-components01-cp-crm-unified-visibility-vis01-20261213';
-import {fuelTrackAnalyticsCsv} from './fueltrack-v3-signed-views.js?v=cp-ft-all-requests-redesign-02-20261126-cp-crm-unified-visibility-vis01-20261213';
+import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,fuelTrackV3ApplicationView} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210-cp-ft-react-01c-20261210-cp-ft-react-02a-20261210-cp-ft-ops-01a-m3-01-20261210';
+import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-03a-20261210-cp-ft-ui-01c8-20261211-analytics-fit';
+import {fuelTrackAnalyticsCsv} from './fueltrack-v3-signed-views.js';
 import {FUELTRACK_V3_APPLICATION_ROUTE,parseFuelTrackApplicationRoute} from './fueltrack-v3-application-route.js';
-import {verifyFuelTrackBackendSnapshot,mergeFuelTrackSharedSummary} from './fueltrack-v3-backend-projections.js?v=cp-crm-unified-visibility-vis01-20261213';
+import {verifyFuelTrackBackendSnapshot} from './fueltrack-v3-backend-projections.js';
 import {renderFuelTrackAnalytics,normalizeFuelTrackAnalyticsView,normalizeFuelTrackAnalyticsRange,normalizeFuelTrackAnalyticsMetric} from './fueltrack-v3-analytics.js';
-import {renderFuelTrackRequests,fuelTrackRequestsModel,fuelTrackRequestsSummary,fuelTrackRequestsCsv,fuelTrackRequestQuickDates,FUELTRACK_REQUEST_FILTER_DEFAULTS} from './fueltrack-v3-requests.js?v=cp-crm-unified-visibility-vis01-20261213';
+import {renderFuelTrackRequests,fuelTrackRequestsModel,fuelTrackRequestsSummary,fuelTrackRequestsCsv,fuelTrackRequestQuickDates,FUELTRACK_REQUEST_FILTER_DEFAULTS} from './fueltrack-v3-requests.js';
 import {FUELTRACK_ACTIVITY_FILTER_DEFAULTS,fuelTrackActivityModel,fuelTrackActivityCsv} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127';
-import {FuelTrackV3DomainClient,verifyFuelTrackSubmission,verifyFuelTrackDecision} from './fueltrack-v3-native.js?v=cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213';
+import {FuelTrackV3DomainClient,verifyFuelTrackSubmission,verifyFuelTrackDecision} from './fueltrack-v3-native.js?v=cp-ft-ops-01a-m3-01-20261210';
 import {getFuelTrackSubmissionKey,clearFuelTrackSubmissionKey} from './fueltrack-v3-submission-key.js?v=cp-ft-ops-01a-m2-idempotency-01-20261210';
 import {runFuelTrackSignedPreflight} from './fueltrack-v3-signed-preflight.js';
 import {fuelTrackNewRequestPayload} from './fueltrack-v3-new-request.js?v=cp-ft-new-request-redesign-01-20261126';
@@ -137,17 +128,14 @@ import {FuelTrackV3ReceiptStorageClient,validFuelTrackReceiptFile} from './fuelt
 import {TRADELINK_BOARD_ID,tradeLinkSetupStatus,configureTradeLinkColumns,
  isTradeLinkBoard} from './tradelink-board-items.js';
 import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkApplicationRoute} from './tradelink-application-route.js';
-import {TL03_DOMAIN_WRITES_ENABLED} from './tradelink-domain-client.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a';
 import {normalizeTradeLinkSection,renderTradeLinkApplication,filterTradeLinkRenderedRows,
- searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216';
-import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-revision-confirmation-01-cp-tl-repeat-document-01a';
-import {confirmTradeLinkRevision} from './tradelink-revision-confirmation.js?v=cp-tl-revision-confirmation-01';
+ searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210';
+import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211';
 import {renderTradeLinkSavedDocumentOutput,mountTradeLinkSavedDocumentOutput,
- closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a';
+ closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210';
 import {TradeLinkAttachmentClient,TL03_ATTACHMENTS_ENABLED}
  from './tradelink-attachments.js';
 import {TradeLinkDraftWorkspace,initialTradeLinkDraftView,resetTradeLinkDraftForm,parseTradeLinkDraftForm,
- prepareTradeLinkRepeatDraft,tradeLinkCanRepeatDocument,
  tradeLinkDraftValidationMessage,tradeLinkDraftReady,tradeLinkDraftSaveFailureMessage,
  tradeLinkDraftHasUnsavedChanges,reconcileTradeLinkSavedListing,
  tradeLinkSaveDefinitelyRejected,
@@ -155,17 +143,17 @@ import {TradeLinkDraftWorkspace,initialTradeLinkDraftView,resetTradeLinkDraftFor
  prepareTradeLinkDraftCommand,tradeLinkApprovalFreeDraftPreview,
  renderTradeLinkDraftLineItem,snapshotTradeLinkDraftLineItems,insertTradeLinkDraftLine,moveTradeLinkDraftLine,removeTradeLinkDraftLine,restoreTradeLinkPendingSave,updateTradeLinkDraftLocalAmounts,
  updateTradeLinkLineRowTotals,updateTradeLinkDraftInputCurrencyLabels,updateTradeLinkDraftLocalSummary,
- normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216';
+ normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210';
 import {withoutQuotationManualApprovers,quotationDecisionAvailable} from './tradelink/quotation-approval-projection.js';
 import {reviewStageOriginalAt,reviewStageAvailable,savedReviewRow,savedReviewMetadata,readCurrentReview,verifiedReviewOutcome} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210-cp-tl-use-time-03a-20261210';
 import {summarizeTradeLinkSubmitReadiness} from './tradelink-submit-readiness.js';
 import {TL03_DOMAIN_READS_ENABLED,TL03_ANALYTICS_ENABLED,TL03_WORKFLOW_SUBMIT_ENABLED,
  TL03_WORKFLOW_REVIEW_ENABLED,TL03_WORKFLOW_DECISION_ENABLED,
  TL03_WORKFLOW_OPERATIONAL_ENABLED,TL03_DUAL_REVIEW_ENABLED,
- tradeLinkBoardProjectionMatches,tradeLinkSavedDraftMatches,tradeLinkQuotationReceiptMatchesBundle} from './tradelink-native.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a';
+ tradeLinkBoardProjectionMatches,tradeLinkSavedDraftMatches,tradeLinkQuotationReceiptMatchesBundle} from './tradelink-native.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210';
 import {runTradeLinkStageASignedReadOnly,renderTradeLinkStageAAcceptance,sanitizeTradeLinkStageAReport} from './tradelink-stage-a-signed-acceptance.js';
 import {runTradeLinkLocalSessionRevocation,renderTradeLinkSessionRevocation,renderTradeLinkSignedOutRevocationResult,sanitizeTradeLinkRevocationReport} from './tradelink-revoked-session-acceptance.js';
-import {runWs01B2SignedDiscovery,renderWs01B2SignedAcceptance,sanitizeWs01B2Report} from './workspace-b2-signed-acceptance.js?v=cp-form-dismissal-01a';
+import {runWs01B2SignedDiscovery,renderWs01B2SignedAcceptance,sanitizeWs01B2Report} from './workspace-b2-signed-acceptance.js';
 import {runWs02dB3SignedReadPreflight,renderWs02dB3SignedPreflight,sanitizeWs02dB3SignedReport} from './workspace-b3-signed-read-preflight.js';
 import {runWs02dB3DeployedHttpsAcceptance,renderWs02dB3DeployedHttpsAcceptance,sanitizeWs02dB3DeployedHttpsReport} from './workspace-b3-deployed-https-acceptance.js';
 import {captureWs02dB3OwnerRlsFixture,verifyWs02dB3ForeignRlsDenial,clearWs02dB3ForeignRlsFixture,hasWs02dB3ForeignRlsFixture,renderWs02dB3ForeignRlsDenial,sanitizeWs02dB3ForeignRlsReport} from './workspace-b3-foreign-rls-denial.js';
@@ -178,19 +166,18 @@ import {captureBoardGroupScroll,restoreBoardGroupScroll} from './board/scroll-st
 import {canRetainVisibleBoard,replaceVisibleBoardContent} from './board/services/background-update.js';
 import {renderBoardLoading,renderBoardLoadingError,setBoardLoadingVisibility} from './board/presentation/loading.js';
 import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,planMaterialSourcingSchema} from './material-sourcing-schema-plan.js';
-import {materialSourcingView,materialSourcingHref} from './material-sourcing-route.js';
 import {MATERIAL_TRACKER_DEFAULT_FILTERS,isMaterialTrackerBoard,materialTrackerRows,filterMaterialTrackerRows,materialTrackerPublicCsv} from './material-sourcing-tracker.js';
-import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-ui-redesign-02a';
-import {readMaterialSourcingEntry,ordinaryMaterialEntry} from './apps/MaterialSourcing/native-entry.js?v=cp-ms-crm-12a-cp-ms-register-requestor';
-import {prepareMaterialRegistryReact,mountMaterialRegistryReact,disposeMaterialRegistryReact} from './material-sourcing-react-host.js?v=cp-ms-ui-redesign-02a';
-import {mountMaterialRequestLifecycle} from './apps/MaterialSourcing/request-lifecycle-ui.js?v=cp-ms-ui-redesign-02a';
-import {projectMaterialSourcingFeatures} from './apps/MaterialSourcing/feature-capabilities.js?v=cp-ms-register-requestor';
+import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-crm-11a2-cp-crm-fe-mod-02a';
+import {readMaterialSourcingEntry,ordinaryMaterialEntry} from './apps/MaterialSourcing/native-entry.js?v=cp-ms-crm-11a2';
+import {prepareMaterialRegistryReact,mountMaterialRegistryReact,disposeMaterialRegistryReact} from './material-sourcing-react-host.js?v=cp-crm-fe-mod-02a-20261207';
+import {mountMaterialRequestLifecycle} from './apps/MaterialSourcing/request-lifecycle-ui.js?v=cp-ms-crm-11a3';
+import {projectMaterialSourcingFeatures} from './apps/MaterialSourcing/feature-capabilities.js';
 import {findLifecycleMaterial,setMaterialArchived} from './apps/MaterialSourcing/lifecycle.js?v=cp-ms-crm-05b-20261128';
 import {loadBoardPricing,loadOperationalBoardPricing} from './apps/MaterialSourcing/pricing-projection.js?v=cp-ms-crm-10c';
-import {parseMaterialAddForm,materialAddPublicColumns} from './material-sourcing-add-material.js?v=cp-ms-ui-redesign-02a';
-import {createMaterialSourcingAtomic,retainMaterialCreatePlan,createMaterialWithRecovery,recoverMaterialCreation,createRequestorRegisterEntry,recoverRequestorRegisterCreation,MATERIAL_SOURCING_DURABLE_CREATE_ENABLED} from './material-sourcing-atomic-create.js?v=cp-ms-register-requestor';
+import {parseMaterialAddForm,materialAddPublicColumns} from './material-sourcing-add-material.js?v=cp-ms-crm-11a2';
+import {createMaterialSourcingAtomic,retainMaterialCreatePlan,createMaterialWithRecovery,recoverMaterialCreation,MATERIAL_SOURCING_DURABLE_CREATE_ENABLED} from './material-sourcing-atomic-create.js';
 import {showEngineeringDiagnostics} from './engineering-diagnostics-visibility.js';
-import {renderMaterialSourcingDetailTabs,renderMaterialSourcingPublicOverview,renderMaterialSourcingUnavailableDetails,classifyMaterialSourcingDetailError,selectMaterialSourcingDetailTab,materialSourcingItemAuditRows,renderMaterialSourcingItemActivity} from './material-sourcing-detail-tabs.js?v=cp-ms-ui-redesign-02a';
+import {renderMaterialSourcingDetailTabs,renderMaterialSourcingPublicOverview,renderMaterialSourcingUnavailableDetails,classifyMaterialSourcingDetailError,selectMaterialSourcingDetailTab,materialSourcingItemAuditRows,renderMaterialSourcingItemActivity} from './material-sourcing-detail-tabs.js?v=cp-ms-crm-04b4';
 import {readMaterialBoardItemTasks,saveMaterialBoardItemTask,renderMaterialBoardItemTasks} from './material-sourcing-board-tasks.js';
 import {planMaterialSourcingPublicChanges,saveMaterialSourcingPublicChange,verifyMaterialSourcingPublicChanges,saveMaterialSourcingAtomic,MATERIAL_SOURCING_ATOMIC_EDIT_ENABLED} from './material-sourcing-public-edit.js';
 import {isMaterialSourcingBoard,readProtectedSourcingItem,writeProtectedSourcingField,planProtectedSourcingChanges,renderProtectedSourcingEditor,createMaterialSourcingPart} from './material-sourcing-application.js?v=cp-ms-crm-04b4';
@@ -209,6 +196,12 @@ import {resolveInlineColumn,columnStoredValueCount,prepareInlineColumnUpdate,
 import {isQaBoardRecoveryInterfaceAllowed,canStartB4QaRecoveryDeletion,BoardColumnRecoveryClient,BoardColumnOperationalRecoveryClient,renderBoardColumnRecoveryList,explainColumnDeleteError} from './board/columns/column-recovery.js';
 import {planBoardColumnRemoval} from './board/columns/column-removal-plan.js';
 import {cmp02CreationConfig} from './board/inline/typed-cmp02.js';
+import {defaultFilters,filterColumns,filterCount,matchesFilters,updateFilters,renderFilterPanel,installFilterMenu,restoreFilterPanel} from './board/presentation/toolbar-filter.js';
+import {defaultDisplay,updateDisplay,installDisplayMenu,showDisplayPanel} from './board/presentation/toolbar-display-options.js';
+import {pinChoices,nextPinThrough,renderPinMenu,showPinPanel,installPinMenu,observePinOffsets} from './board/presentation/toolbar-pin-columns.js';
+import {groupingColumns,projectGroups,groupRowsWithinTable,renderGroupPanel,installGroupingPanel,renderGroupedProjection} from './board/presentation/toolbar-group-by.js';
+import {installSortRuleDragging} from './board/presentation/toolbar-sort-drag.js';
+import {toolbarIcon as toolbar71Icon,searchColumns,createSearchIndex,matchesBoardColumns,sortBoardRows,renderColumnSearch,renderSortPanel,renderSearchEmpty,setSearchPanel,filterColumnChoices,syncSearchChecks,positionToolbarPanel,installSortDropdowns} from './board/presentation/toolbar-search-sort.js';
 import {resetBoardWindows,mountBoardWindows,filterBoardWindows,visibleBoardWindowIds} from './board/presentation/window.js';
 import {mountBoardPagination,renderBoardPagination} from './board/presentation/pagination-ui.js?v=cp-board-import-sync-01-20261115';
 import {canManuallyEditBoard,genericBoardColumns,cellColumn,expectedCellValue,visibleValue,editableCellButton,renderInlineCellEditor,renderGroupAddRow,groupColumnSummaries,parseCellForm,configuredStatus,statusColorClass} from './board/inline/inline-items.js';
@@ -218,23 +211,30 @@ import {createItemOnlyBoard,enableItemOnlyBoard,isItemOnlyBoard,itemOnlyColumnKe
 import {deleteOneAuthorizedItem,selectedDeleteCandidates} from './board/crud/single-delete.js';
 import {moveTabInOrder,reorderManagedTimeTrackerTabs} from './board/services/tab-order.js';
 import {publicBoardDescription} from './board/foundation/public-copy.js';
+import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
+import {renderBoardOptions} from './board/presentation/board-options.js';
+import {openBoardExcel,closeInvalidBoardExcel,boardExcelXlsx} from './board/presentation/board-excel.js';
+import {configureBoardArchiveHistory,closeInvalidArchiveHistory} from './board/presentation/board-archive-history.js';
+import {configureBoardTerminology,closeInvalidBoardTerminology} from './board/presentation/board-terminology.js';
+import {readRecoveryHistory,readTrashHistory,readEmptyGroupHistory,mutateEmptyGroup} from './board/services/recovery-history.js';
 import {MANAGED_TT_GROUP_DELETE_ENABLED,isManagedTimeTrackerBoard,
  canSafelyHideEmptyTimeTrackerGroup,isRedundantEmptyTimeTrackerGroup,
  readHiddenEmptyGroups,hideEmptyTimeTrackerGroup,
  restoreHiddenTimeTrackerGroups,deleteEmptyManagedTimeTrackerGroup} from './managed-time-tracker-groups.js';
 import {isRow01Fixture,readRow01Pending,prepareRow01Acceptance,finalizeRow01Acceptance,sanitizeRow01Report} from './board/acceptance/row01-signed-acceptance.js';
-import {normalizeBoardActivity,renderBoardActivityResults,boardItemSummary} from './board/presentation/activity-ui.js';
+import {normalizeBoardActivity,renderBoardActivityResults,boardItemSummary,installBoardActivityInteractions} from './board/presentation/activity-ui.js';
 import {BOARD_COL01_AUDIT_CURSOR_ENABLED,BOARD_COL01_AUDIT_MAX_PAGES,
  loadBoardInvitableDirectory,renderBoardInvitableDirectory,
  loadBoardAuditCursorPage,renderBoardAuditCursorPage} from './board/columns/col01-readers.js';
+import {loadRevision142Updates,postRevision142Update} from './board/collaboration/revision142-updates.js';
 import {loadBoardCollaboration,renderBoardCollaboration} from './board/collaboration/collaboration.js';
-import {normalizeBoardPeople,renderBoardPeople,boardInviteControl,renderMentionDraft,mentionCandidates,insertMention,renderMentionOptions} from './board/collaboration/people.js';
+import {normalizeBoardPeople,renderBoardPeople,boardInviteControl,renderBoardHeaderQuickActions,renderMentionDraft,mentionCandidates,insertMention,renderMentionOptions} from './board/collaboration/people.js';
 import {BoardPreferenceStore} from './board/services/preferences-idb.js';
 import {createStartupCriticalPath} from './performance-critical-path.js';
 import {summarizeEntryWaterfall} from './performance-entry-waterfall.js';
-import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account-recognition-01-cp-signed-context-01a';
-import {startupVerifiedRead,startupFailureDescription} from './startup-recovery-policy.js?v=cp-signed-context-01a';
-import {boardTable,boardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
+import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account-recognition-01';
+import {startupVerifiedRead,startupFailureDescription} from './startup-recovery-policy.js';
+import {boardTable,boardColumnMenu,hideColumnKeys,reorderHideColumns,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
  normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth} from './board/presentation/presentation.js';
 import {runSignedNegativeBoardAcceptance,sanitizeNegativeReport} from './board/acceptance/negative-acceptance.js';
 import {renderSecurityAcceptance} from './board/acceptance/security-ui.js';
@@ -249,39 +249,39 @@ import {runSEC14SignedRead,sanitizeSEC14SignedRead} from './frt-sec14-signed-acc
 import {runSEC14SignedDenials,sanitizeSEC14SignedDenials} from './frt-sec14-signed-denials.js';
 
 import {renderFRTRequestWizard,enhanceFRTRequestWizard,collectFRTWizardRequest,restoreFRTWizardDraft,buildFRTRepeatDraft} from './frt-request-wizard.js?v=cp-ft-dropdown-01a-department-restore-20261209';
-import {getFRTBrowserStorage,createFRTRequestDraftStore,createFRTDuplicateGuard,mountFRTRequestDraft} from './frt-request-draft.js?v=cp-ft-dropdown-01a-department-restore-20261209-cp-form-dismissal-01a';
+import {getFRTBrowserStorage,createFRTRequestDraftStore,createFRTDuplicateGuard,mountFRTRequestDraft} from './frt-request-draft.js?v=cp-ft-dropdown-01a-department-restore-20261209';
 import {mountFRTRecipientUI} from './frt-recipient-ui.js';
 import {renderFRTBoardSignedSnapshot} from './frt-board-signed-snapshot.js';
 import {canSubmitFRTComment,renderFRTComments,renderFRTActivityEvents,renderFRTActivityFilters,renderFRTNotifications,renderFRTNotificationSummary} from './frt-collaboration-ui.js';
-import {loadFRTAttachmentCounts,loadFRTAttachmentPage,resolveFRTAttachmentRequest,hydrateFRTAttachmentCounts} from './frt-attachment-metadata.js?v=cp-frt-cross-company-attachments-01a-20261216-ft-bell39';
-import {FRTAttachmentTransfer} from './frt-attachment-transfer.js?v=cp-frt-cross-company-attachments-01a-20261216';
+import {loadFRTAttachmentCounts,loadFRTAttachmentPage} from './frt-attachment-metadata.js';
+import {FRTAttachmentTransfer} from './frt-attachment-transfer.js';
 import {validateFRTEditSnapshot,hydrateFRTEditWizard,collectFRTEditPayload} from './frt-request-edit.js';
-import {canEditFRTRequest,resolveFRTRequestActionScope} from './apps/FundTracker/registry-model.js?v=cp-frt-approval-workflow-01a-20261216';
+import {canEditFRTRequest} from './apps/FundTracker/registry-model.js';
 import {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidationForm} from './frt-liquidation-ui.js';
-import {renderFRTBatchSelection,renderFRTBatchLiquidationForm,enhanceFRTBatchLiquidationForm,collectFRTBatchLiquidationForm,updateFRTBatchRequestStatus,setFRTBatchLiquidationBusy} from './frt-liquidation-batch-ui.js?v=cp-frt-liquidation-01b-20261216';
-import {renderFRTActionReview} from './frt-finance-ui.js?v=cp-frt-approval-workflow-01a-20261216';
+import {renderFRTActionReview} from './frt-finance-ui.js';
 import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './frt-archive-ui.js';
 import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
-import {renderFRTCompanyProfileEditor,renderFRTCompanyManagementTabs,hydrateFRTCompanyProfileForm} from './frt-company-profile.js?v=cp-frt-company-management-01a-20261216-cp-signed-context-01a';
+import {renderFRTCompanyProfileEditor,hydrateFRTCompanyProfileForm} from './frt-company-profile.js';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
-import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a';
+import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-db-cpu-19a-20261209';
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
-import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-liquidation-01b-20261216';
+import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-request-optional-payee-20261209';
 import {createFRTNativeContextCache,reuseFRTNativeContext} from './frt-native-context-cache.js?v=cp-frt-ui-03b5-context-20261211';
-import {renderFundTrackerNative} from './fund-tracker-ui.js?v=cp-frt-approval-workflow-01a-20261216';
-import {prepareFundTrackerRegistryReact,mountFundTrackerRegistryReact,disposeFundTrackerRegistryReact,createFRTAttachmentZip} from './fund-tracker-react-host.js?v=cp-frt-approval-workflow-01a-20261216';
-import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js';
+import {renderFundTrackerNative} from './fund-tracker-ui.js';
+import {prepareFundTrackerRegistryReact,mountFundTrackerRegistryReact,disposeFundTrackerRegistryReact,createFRTAttachmentZip} from './fund-tracker-react-host.js?v=cp-crm-fe-mod-03a-20261207';
+import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref} from './fund-tracker-application.js';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js';
-import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-reports-regular-ot-40-20261216';
+import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js';
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft} from './time-tracker-offsite-note.js';
 import {mountTimeTrackerPixi,stopTimeTrackerPixi} from './time-tracker-pixi-scene.js';
 import {startSelectExperience} from './select-experience.js?v=cp-crm-dropdown-02a2-20261205';
 import {startActionMenuExperience,enhanceActionContextMenu} from './action-menu-experience.js?v=cp-crm-dropdown-02a2-20261205';
 import {startSearchExperience} from './search-experience.js?v=cp-crm-dropdown-02a2-20261205';
-import {startGlobalSearch} from './global-search.js?v=cp-native-application-discovery-01a';
+import {renderColumnHeaderMenu,installColumnHeaderMenu} from './board/presentation/column-header-menu.js';
+import {startGlobalSearch} from './global-search.js';
 import {createNativeSearchAdapter,createNativeSearchRegistry,createSnapshotReader} from './global-search-adapters.js';
-import {createRemainingNativeSearchAdapters,createAuxiliaryNativeSearchAdapters,readNativeSearchRecordDetail,renderNativeSearchRecordDetail} from './global-search-native-apps.js?v=cp-native-application-discovery-01a';
+import {createRemainingNativeSearchAdapters,createAuxiliaryNativeSearchAdapters,readNativeSearchRecordDetail,renderNativeSearchRecordDetail} from './global-search-native-apps.js';
 import {startInputExperience} from './input-experience.js';
 import {startMetricsExperience} from './metrics-experience.js';
 import {applyTimeTrackerOverviewFilters,filterTimeTrackerOverviewRows,syncTimeTrackerOverviewClock,timeTrackerOverviewCsv} from './time-tracker-overview.js';
@@ -300,10 +300,10 @@ import {TT_BOARD_GPS_PROJECTION_ENABLED,loadTimeTrackerBoardGps,renderTimeTracke
 import {renderTimeTrackerMainGroup} from './time-tracker-main-group.js';
 import {findTimeTrackerAttendanceBoard,TIMETRACKER_APPLICATION_ROUTE} from './time-tracker-application.js';
 import {projectTimeTrackerNotifications} from './time-tracker-notifications.js?v=cp-crm-notifications-01a6-20261211';
-import {startNotificationHost} from './notification-host.js?v=cp-crm-notifications-01a6-20261211-ft-bell39';
+import {startNotificationHost} from './notification-host.js?v=cp-crm-notifications-01a6-20261211';
 import {canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {FUELTRANS_APPLICATION_ROUTE,FUELTRANS_BOARD_ID,fuelTransApplicationHref,parseFuelTransApplicationRoute} from './fueltrans-application-route.js';
-import {openTimeTrackerAddDepartmentModal} from './apps/TimeTracker/time-tracker-add-department-modal.js?v=cp-form-dismissal-01a';
+import {openTimeTrackerAddDepartmentModal} from './apps/TimeTracker/time-tracker-add-department-modal.js';
 import {TimeTrackerOjtClient,isEligibleTimeTrackerSharedOjtAccount,TIMETRACKER_SHARED_OJT_USER_ID,
  reconcileOjtAttendanceSnapshot,isCurrentOjtClockRead} from './apps/TimeTracker/time-tracker-ojt.js';
 import {buildTimeTrackerOjtAdminPatch} from './apps/TimeTracker/time-tracker-ojt-admin-editor.js';
@@ -317,7 +317,7 @@ import {renderRoleConfiguration,ROLE_MODULE_OPTIONS} from './role-configuration-
 import {mountRoleConfigurationMotion,stopRoleConfigurationMotion} from './role-configuration-visuals.js';
 import {mountUserRoleMotion,stopUserRoleMotion} from './user-role-visuals.js';
 import {settingsIcon,mountSettingsMotion,stopSettingsMotion} from './settings-visuals.js';
-import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,renderUserRoleManagement,selectDefaultUserRoleTarget,defaultModuleRoleForAssignment,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES,moduleRoleDisplayLabel,nativeBatchRole,moduleRoleChoices,moduleRoleSelectedChoice,moduleRoleForSelection} from './user-role-management.js?v=cp-native-access-split-02d-cp-frt-role-01a1';
+import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,renderUserRoleManagement,selectDefaultUserRoleTarget,defaultModuleRoleForAssignment,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES,moduleRoleDisplayLabel,nativeBatchRole} from './user-role-management.js?v=cp-native-access-split-02d';
 import {nativeAccessModuleOptions,nativeAccessRoleOptions,nativeAccessSelectableModuleIds,hasSeparatedNativeAccess,nativeAccessRole,nativeAccessEnabled,nativeRoleModuleForApplication,isIneffectiveCharterLegacy,fueltransClientAccessAllowed} from './native-access-policy.js?v=cp-native-access-split-02d';
 import {parseSignedCrmRole,signedCrmRoleLabel,signedCrmIdentityLabel,currentSignedCrmRole} from './crm-role-context.js';
 import {workspaceRelationFromCatalog,workspaceRelationLabel,workspaceDisplayName} from './workspace-relation-context.js?v=cp-inv-crm-01b4';
@@ -355,7 +355,7 @@ const platformSync=new PlatformSync({
  onStatus:updatePlatformSyncIndicator,onInvalidate:async event=>{
   if(event.reason==='broadcast'&&event.boardIds?.length){
    for(const id of event.boardIds)db.invalidateBoardCache(id);
-  }else db.invalidateBoardCache(null,{invalidateContext:false,reason:'cross-tab'});
+  }else db.invalidateBoardCache(null,{invalidateContext:event.reason==='cross-tab'});
   return reconcilePlatformSync(event);
  }
 });
@@ -446,41 +446,25 @@ const fuelTrackSearchSnapshot=createSnapshotReader(async({userId,workspaceId,boa
  if(!auth.isSignedIn||auth.userId!==userId||state.context?.user_id!==userId||
     state.context?.workspace_id!==workspaceId||boardId!==FUELTRACK_V3_ID||
     await db.allowed(boardId,'view')!==true)throw new ApiError('FuelTrack search scope unavailable.',403);
- const client=new FuelTrackV3DomainClient({api:db,auth,boardId,workspaceId});
- const visibility=await readFuelTrackBackendSnapshot(client,{limit:200});
- if(!auth.isSignedIn||auth.userId!==userId||state.context?.user_id!==userId||
-    state.context?.workspace_id!==workspaceId)
-  throw new ApiError('FuelTrack search identity changed during the request.',409);
- return visibility.snapshot;
+ return new FuelTrackV3DomainClient({api:db,auth,boardId,workspaceId}).read({limit:200});
 },{ttlMs:12000,maxEntries:4});
 const fuelTrackNativeSearchAdapter=createNativeSearchAdapter({
  id:'fueltrack-requests',applicationId:'fueltrack',name:'FuelTrack+',
- recordType:'Fuel request summary',
+ recordType:'Fuel request / receipt reference',
  read:async(query,{userId,workspaceId,limit=20}={})=>{
   const snapshot=await fuelTrackSearchSnapshot({userId,workspaceId,boardId:FUELTRACK_V3_ID});
   if(snapshot?.status!=='VERIFIED_READ'||snapshot.boardId!==FUELTRACK_V3_ID||
      snapshot.workspaceId!==workspaceId)return [];
   const terms=String(query||'').toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  return snapshot.rows.slice(0,200).filter(row=>terms.every(term=>{
-   const fields=row.summary_only?
-    [row.id,row.kind,row.state,row.created_at,row.requestor_name]:
-    [row.id,row.kind,row.state,row.created_at,row.requestor_name,row.receipt_number,
-     row.details?.plate,row.details?.purpose,row.details?.owner,row.details?.origin,
-     row.details?.destination,row.details?.responsiblePerson,row.details?.containerCount];
-   return fields.some(value=>String(value||'').toLocaleLowerCase().includes(term));
-  })).slice(0,limit);
+  return snapshot.rows.slice(0,200).filter(row=>terms.every(term=>[
+   row.id,row.kind,row.state,row.created_at,row.receipt_number
+  ].some(value=>String(value||'').toLocaleLowerCase().includes(term)))).slice(0,limit);
  },
  getId:row=>row.id,
  getTitle:row=>'Fuel request · '+(row.kind==='vehicle'?'Vehicle':'Container'),
- getSubtitle:row=>row.summary_only?
-  [row.requestor_name,row.state].filter(Boolean).join(' · '):
-  [row.requestor_name,row.state,row.receipt_number?'Receipt '+row.receipt_number:''].filter(Boolean).join(' · '),
+ getSubtitle:row=>[row.state,row.receipt_number?'Receipt '+row.receipt_number:''].filter(Boolean).join(' · '),
  getExcerpt:row=>String(row.created_at||'').slice(0,10),
- getSearchFields:row=>row.summary_only?
-  [row.id,row.kind,row.state,row.created_at,row.requestor_name]:
-  [row.id,row.kind,row.state,row.created_at,row.requestor_name,row.receipt_number,
-   row.details?.plate,row.details?.purpose,row.details?.owner,row.details?.origin,
-   row.details?.destination,row.details?.responsiblePerson,row.details?.containerCount],
+ getSearchFields:row=>[row.id,row.kind,row.state,row.created_at,row.receipt_number],
  getHref:row=>fuelTrackHref('requests')+'/record/'+encodeURIComponent(row.id)
 });
 
@@ -511,7 +495,6 @@ const auxiliaryNativeSearchAdapters=createAuxiliaryNativeSearchAdapters({auth,ap
 const nativeSearchRegistry=createNativeSearchRegistry([tradeLinkNativeSearchAdapter,frtNativeSearchAdapter,timeTrackerAttendanceSearchAdapter,timeTrackerOvertimeSearchAdapter,fuelTrackNativeSearchAdapter,fuelTransNativeSearchAdapter,...remainingNativeSearchAdapters,...auxiliaryNativeSearchAdapters]);
 const tradeLinkAttachments=new TradeLinkAttachmentClient({auth,api:db});
 const row01BootId=crypto.randomUUID();
-import {changeShiftDialog} from './apps/TimeTracker/change-shift.js';
 const timeTracker=new TimeTrackerNativeClient({auth,api:db});
 const timeTrackerOjt=new TimeTrackerOjtClient({auth,api:db});
 const ojtIdentityGate=new OjtIdentityGate({client:timeTrackerOjt,storage:(()=>{try{return window.sessionStorage;}catch{return null;}})()});
@@ -530,7 +513,7 @@ async function getSystemAdminClient(){
 let performanceProfileAbort=null;
 const startupCriticalPath=createStartupCriticalPath();
 const state={workspaceTransitionPending:false,workspaceTransitionTargetId:null,workspaceTransitionTargetName:'',performanceBusy:false,performanceReport:null,context:null,boardCatalogError:'',crmRoleSnapshot:null,workspaceRelationSnapshot:null,workspaceNameSnapshot:null,avatarMutationBusy:false,user:null,boards:[],archived:[],trashed:[],showArchived:false,showTrash:false,boardSearch:'',boardItemSearch:'',mrhTrackerFilters:{...MATERIAL_TRACKER_DEFAULT_FILTERS},mrhTrackerScope:'',mrhAddView:false,mrhAddBusy:false,groupEditId:null,groupEditBusy:false,inlineCell:null,inlineCellBusy:false,inlineAddBusy:false,row01Busy:false,row01Result:null,bulk02Busy:false,bulk02Result:null,bulk02Access:null,boardLifecycleBusy:false,columnOrderBusy:false,board:null,boardUi:null,boardPageBusy:false,boardPageError:'',issues:[],edit:false,boardManage:false,
-  view:'overview',boardId:null,tab:'items',fuelTrackSection:'dashboard',fuelTrackAnalyticsView:'fuel-price',fuelTrackAnalyticsRange:'all',fuelTrackAnalyticsMetric:'both',fuelTrackRequestFilters:{...FUELTRACK_REQUEST_FILTER_DEFAULTS},fuelTrackRequestScope:'',fuelTrackBackend:null,fuelTrackBackendBusy:false,fuelTrackBackendError:'',fuelTrackPreflight:null,fuelTrackPreflightBusy:false,fuelTrackPendingSubmission:null,fuelTrackReceiptLink:null,fuelTrackRefuelingDialog:null,fuelTrackActivity:null,fuelTrackActivityBusy:false,fuelTrackActivityError:'',fuelTrackActivityFilters:{...FUELTRACK_ACTIVITY_FILTER_DEFAULTS},loading:false,loadingIssues:false,frtFinance:null,frtFinanceBusy:false,frtFinanceRunId:0,frtFinanceView:'tracker',frtStatusFilter:'all',frtSearchQuery:'',frtFilingFilter:'all',frtDateFrom:'',frtDateTo:'',frtPage:0,frtRouteCompanyCode:null,frtRouteAction:'',frtRouteSection:'',frtReturnScrollTop:0,frtFinanceScopeKey:'',ttStandalone:false,frtStandalone:false,tlStandalone:false,fuelTrackStandalone:false,fuelTransStandalone:false,ttBoardGpsEligible:false,ttBoardAttendance:null,ttAttendance:null,ttOjtSelected:null,ttOjtSnapshot:null,ttOjtBusy:false,ttOjtError:'',ttOjtSuccess:'',ttOjtPending:false,ttClockPending:null,ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,ttBusy:false,ttError:'',ttSuccess:'',ttClockCorrectionNotice:'',ttClockStage:'idle',ttGeoPromptVisible:false,ttGeoPermission:'unknown',ttGeoMessage:'',ttRunId:0,ttReportPeriod:'all',ttReportFilters:{...TT_REPORT_DEFAULT_FILTERS},ttCalendarMonth:'',ttCalendarSelectedDay:'',ttOtFilters:{...TT_OT_DEFAULT_FILTERS},ttOtManualVisibleCount:50,ttOtExpandedRequestIds:[],ttOtModalOpen:false,ttOtDraft:{},ttHoursWeekOffset:0,ttHoursMonth:'',ttHoursSelectedDay:'',ttTeam:null,ttTeamBusy:false,ttTeamError:'',ttTeamRunId:0,ttTeamFilters:{search:'',role:'All',layout:'list'},ttMonitor:null,ttMonitorHistory:[],ttMonitorBusy:false,ttMonitorError:'',ttMonitorRunId:0,ttLogGpsData:null,ttLogGpsBusy:false,ttLogGpsError:'',ttLogGpsErrorRecordId:'',ttLogGpsRunId:0,ttLogGpsCacheAt:0,ttLogExpandedIds:[],ttLogSelectedIds:[],ttLogAdminEditor:null,ttLogAdminDeleteConfirm:null,ttLogAdminBusy:false,ttLogAdminError:'',ttLogAdminSuccess:'',ttGpsData:null,ttGpsBusy:false,ttGpsError:'',ttGpsRunId:0,ttGpsCacheAt:0,ttGpsView:'map',ttGpsFilters:{},ttGeofence:null,ttGeofenceDraft:{},ttGeofenceAssignDraft:{},ttGeofenceBusy:false,ttGeofenceError:'',ttGeofenceSuccess:'',ttGeofenceRunId:0,ttMapConsent:true,ttMapConsentIdentity:'',ttView:'clock',ttEmployeesSearch:'',ttEmployeesTab:'directory',ttEmployeesDepartment:'',ttOverviewFilters:{search:'',location:'all',department:'all',status:'all',sort:'newest'},ttLogFilters:{...TT_LOG_INITIAL_FILTERS},frtFinanceDetail:null,frtFinanceDetailBusy:false,frtFinanceDetailId:null,frtFinanceDetailRevision:0,filter:'',error:null,authBusy:false,acceptance:null,acceptanceBusy:false,boardTtSignedResult:null,boardTtSignedBusy:false,pagesAcceptance:null,pagesBusy:false,nativeAcceptance:null,nativeBusy:false,foundationRows:[],foundationBusy:false,provisionBusy:false,foundationLog:[],foundationError:'',foundationTesting:false,foundationTestResult:null,securityBusy:false,securityResult:null,securityProgress:[],securityWriteBusy:false,securityWriteResult:null,frtSecurityBusy:false,frtSecurityResult:null,ci07Busy:false,ci07Result:null,ci07RunId:0,sec14Busy:false,sec14Result:null,sec14RunId:0,sec14DenialBusy:false,sec14DenialResult:null,sec14DenialRunId:0,sec07Busy:false,sec07Result:null,sec09Busy:false,sec09Result:null,sec09RunId:0,sec10Busy:false,sec10Result:null,sec10RunId:0,effectiveAccessBusy:false,effectiveAccessResult:null,effectiveAccessRunId:0,securityBoardsError:'',tradeLinkSetupBusy:false,tl03ReadBusy:false,tl03ReadResult:null,tl03ReadRunId:0,tl03RevokeArmed:false,tl03RevokedReport:null,ws01B2Busy:false,ws01B2Result:null,ws01B2RunId:0,ws02dB3Busy:false,ws02dB3Report:null,ws02dB3RunId:0,ws02dB3HttpsBusy:false,ws02dB3HttpsReport:null,ws02dB3HttpsRunId:0,ws02dB3RlsBusy:false,ws02dB3RlsReport:null,ws02dB3RlsRunId:0,ws02dB3HandoffPending:false,ws02dB3RevokeArmed:false,ws02dB3RevokedReport:null,b2QaBusy:false,b2QaReport:null,b2QaRunId:0,b4QaBusy:false,b4QaReport:null,b4QaRunId:0,phaseBDenialBusy:false,phaseBDenialReport:null,phaseBDenialRunId:0,tradeLinkSection:'overview',tradeLinkModuleRole:'',tradeLinkActivity:null,tradeLinkActivityBusy:false,tradeLinkActivityRunId:0,tradeLinkActivityError:'',tradeLinkAnalytics:null,tradeLinkAnalyticsBusy:false,tradeLinkAnalyticsRunId:0,tradeLinkAnalyticsError:'',tradeLinkDraft:initialTradeLinkDraftView(),roleVerified:false,adminVerified:false,roleData:null,roleTab:'roles',applicationRoleTabModule:null,applicationRoleTab:'application',toolTraceabilityRoleAvailable:false,roleBusy:false,roleError:'',userRoleData:null,userRoleSelected:null,userRoleSection:'applications',userRoleBoardSearch:'',userRoleBatchMode:false,userRoleBatchSelected:[],userRoleBatchMemberSearch:'',userRoleApplicationSearch:'',userRoleBatchIdentity:'',userRoleBatchScope:'module',userRoleBatchResource:'',userRoleBatchRole:'',userRoleBatchAction:'assign',userRoleBatchModulesSelected:[],userRoleBatchModuleRoles:{},userRoleNativeBatchResults:[],userRoleBusy:false,userRoleError:'',systemAdminData:null,systemAdminBusy:false,systemAdminError:''};
+  view:'overview',boardId:null,tab:'items',fuelTrackSection:'dashboard',fuelTrackAnalyticsView:'fuel-price',fuelTrackAnalyticsRange:'all',fuelTrackAnalyticsMetric:'both',fuelTrackRequestFilters:{...FUELTRACK_REQUEST_FILTER_DEFAULTS},fuelTrackRequestScope:'',fuelTrackBackend:null,fuelTrackBackendBusy:false,fuelTrackBackendError:'',fuelTrackPreflight:null,fuelTrackPreflightBusy:false,fuelTrackPendingSubmission:null,fuelTrackReceiptLink:null,fuelTrackRefuelingDialog:null,fuelTrackActivity:null,fuelTrackActivityBusy:false,fuelTrackActivityError:'',fuelTrackActivityFilters:{...FUELTRACK_ACTIVITY_FILTER_DEFAULTS},loading:false,loadingIssues:false,frtFinance:null,frtFinanceBusy:false,frtFinanceRunId:0,frtFinanceView:'tracker',frtStatusFilter:'all',frtSearchQuery:'',frtFilingFilter:'all',frtDateFrom:'',frtDateTo:'',frtPage:0,frtRouteCompanyCode:null,frtRouteAction:'',frtRouteSection:'',frtReturnScrollTop:0,frtFinanceScopeKey:'',ttStandalone:false,frtStandalone:false,tlStandalone:false,fuelTrackStandalone:false,fuelTransStandalone:false,ttBoardGpsEligible:false,ttBoardAttendance:null,ttAttendance:null,ttOjtSelected:null,ttOjtSnapshot:null,ttOjtBusy:false,ttOjtError:'',ttOjtSuccess:'',ttOjtPending:false,ttClockPending:null,ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,ttBusy:false,ttError:'',ttSuccess:'',ttClockCorrectionNotice:'',ttClockStage:'idle',ttGeoPromptVisible:false,ttGeoPermission:'unknown',ttGeoMessage:'',ttRunId:0,ttReportPeriod:'all',ttReportFilters:{...TT_REPORT_DEFAULT_FILTERS},ttCalendarMonth:'',ttCalendarSelectedDay:'',ttOtFilters:{...TT_OT_DEFAULT_FILTERS},ttOtManualVisibleCount:50,ttOtExpandedRequestIds:[],ttOtModalOpen:false,ttOtDraft:{},ttHoursWeekOffset:0,ttHoursMonth:'',ttHoursSelectedDay:'',ttTeam:null,ttTeamBusy:false,ttTeamError:'',ttTeamRunId:0,ttTeamFilters:{search:'',role:'All',layout:'list'},ttMonitor:null,ttMonitorHistory:[],ttMonitorBusy:false,ttMonitorError:'',ttMonitorRunId:0,ttLogGpsData:null,ttLogGpsBusy:false,ttLogGpsError:'',ttLogGpsErrorRecordId:'',ttLogGpsRunId:0,ttLogGpsCacheAt:0,ttLogExpandedIds:[],ttLogSelectedIds:[],ttLogAdminEditor:null,ttLogAdminDeleteConfirm:null,ttLogAdminBusy:false,ttLogAdminError:'',ttLogAdminSuccess:'',ttGpsData:null,ttGpsBusy:false,ttGpsError:'',ttGpsRunId:0,ttGpsCacheAt:0,ttGpsView:'map',ttGpsFilters:{},ttMapConsent:true,ttMapConsentIdentity:'',ttView:'clock',ttEmployeesSearch:'',ttEmployeesTab:'directory',ttEmployeesDepartment:'',ttOverviewFilters:{search:'',location:'all',department:'all',status:'all',sort:'newest'},ttLogFilters:{...TT_LOG_INITIAL_FILTERS},frtFinanceDetail:null,frtFinanceDetailBusy:false,frtFinanceDetailId:null,frtFinanceDetailRevision:0,filter:'',error:null,authBusy:false,acceptance:null,acceptanceBusy:false,boardTtSignedResult:null,boardTtSignedBusy:false,pagesAcceptance:null,pagesBusy:false,nativeAcceptance:null,nativeBusy:false,foundationRows:[],foundationBusy:false,provisionBusy:false,foundationLog:[],foundationError:'',foundationTesting:false,foundationTestResult:null,securityBusy:false,securityResult:null,securityProgress:[],securityWriteBusy:false,securityWriteResult:null,frtSecurityBusy:false,frtSecurityResult:null,ci07Busy:false,ci07Result:null,ci07RunId:0,sec14Busy:false,sec14Result:null,sec14RunId:0,sec14DenialBusy:false,sec14DenialResult:null,sec14DenialRunId:0,sec07Busy:false,sec07Result:null,sec09Busy:false,sec09Result:null,sec09RunId:0,sec10Busy:false,sec10Result:null,sec10RunId:0,effectiveAccessBusy:false,effectiveAccessResult:null,effectiveAccessRunId:0,securityBoardsError:'',tradeLinkSetupBusy:false,tl03ReadBusy:false,tl03ReadResult:null,tl03ReadRunId:0,tl03RevokeArmed:false,tl03RevokedReport:null,ws01B2Busy:false,ws01B2Result:null,ws01B2RunId:0,ws02dB3Busy:false,ws02dB3Report:null,ws02dB3RunId:0,ws02dB3HttpsBusy:false,ws02dB3HttpsReport:null,ws02dB3HttpsRunId:0,ws02dB3RlsBusy:false,ws02dB3RlsReport:null,ws02dB3RlsRunId:0,ws02dB3HandoffPending:false,ws02dB3RevokeArmed:false,ws02dB3RevokedReport:null,b2QaBusy:false,b2QaReport:null,b2QaRunId:0,b4QaBusy:false,b4QaReport:null,b4QaRunId:0,phaseBDenialBusy:false,phaseBDenialReport:null,phaseBDenialRunId:0,tradeLinkSection:'overview',tradeLinkModuleRole:'',tradeLinkActivity:null,tradeLinkActivityBusy:false,tradeLinkActivityRunId:0,tradeLinkActivityError:'',tradeLinkAnalytics:null,tradeLinkAnalyticsBusy:false,tradeLinkAnalyticsRunId:0,tradeLinkAnalyticsError:'',tradeLinkDraft:initialTradeLinkDraftView(),roleVerified:false,adminVerified:false,roleData:null,roleTab:'roles',applicationRoleTabModule:null,applicationRoleTab:'application',toolTraceabilityRoleAvailable:false,roleBusy:false,roleError:'',userRoleData:null,userRoleSelected:null,userRoleSection:'applications',userRoleBoardSearch:'',userRoleBatchMode:false,userRoleBatchSelected:[],userRoleBatchMemberSearch:'',userRoleApplicationSearch:'',userRoleBatchIdentity:'',userRoleBatchScope:'module',userRoleBatchResource:'',userRoleBatchRole:'',userRoleBatchAction:'assign',userRoleBatchModulesSelected:[],userRoleBatchModuleRoles:{},userRoleNativeBatchResults:[],userRoleBusy:false,userRoleError:'',systemAdminData:null,systemAdminBusy:false,systemAdminError:''};
 // Reuse the current signed Fund Tracker board context only for same-session route transitions.
 let frtNativeContextCache=null;
 // A work plan is an unsaved, signed-scope draft until Clock In succeeds.
@@ -563,11 +546,12 @@ async function loadOrganizationalReference(){
   return buildOrganizationalReference(validateOrganizationalTeamsSnapshot(raw,scope),departments,scope);
  }catch{return null;}
 }
+let teamsReturnRoute=null;
 async function ensureTeamsController(){
  if(teamsController)return teamsController;
  // The Teams role-management editor is deliberately loaded only after the route
  // is opened, preserving the existing signed anonymous startup module budget.
- const {TeamsController}=await import('./teams/teams-controller.js?v=cp-crm-dropdown-02a2-20261205-admin02-cp-form-dismissal-01a');
+ const {TeamsController}=await import('./teams/teams-controller.js?v=cp-crm-dropdown-02a2-20261205');
  if(!teamsController)teamsController=new TeamsController({api:db,auth,
    getContext:()=>state.workspaceTransitionPending?null:state.context,getBoards:()=>state.boards,
    loadDepartmentReferences:async()=>{
@@ -588,7 +572,7 @@ async function ensureTeamsController(){
      throw Error('Canonical department editor unavailable in this workspace.');
     return timeTracker.assignEmployeeDepartment(boardId,userId,department);
    },
-   onClose:()=>{location.hash='#/overview';},
+   onClose:()=>{const r=teamsReturnRoute;teamsReturnRoute=null;location.hash=r?.userId===auth.userId&&r?.workspaceId===state.context?.workspace_id?r.hash:'#/overview';},
    onToast:(message,failed=false)=>toast(message,failed)});
  return teamsController;
 }
@@ -616,10 +600,6 @@ let pendingInvitation=null;
 let invitationAcceptanceBusy=false;
 let invitationAcceptanceStatus='';
 let modal=null;
-let frtAttachmentPreviewUrl=null;
-function clearFRTAttachmentPreviewUrl(){
- if(frtAttachmentPreviewUrl){URL.revokeObjectURL(frtAttachmentPreviewUrl);frtAttachmentPreviewUrl=null;}
-}
 let globalSearchController=null;
 let pendingGlobalSearchItem=null;
 let pendingNativeSearchSelection=null;
@@ -785,10 +765,7 @@ function applicationReadPending(){
   (state.view==='talkbox'&&talkBoxState.busy===true&&!talkBoxState.page)||
   tradeLinkInitialRead;
 }
-let orderIntakeRoute=null,orderIntakeRecord=null,orderIntakeRecordRun=0,orderIntakeExpenseRefresh=null;
-// Keep domain-specific foreground refresh independent of platform and TimeTracker handlers.
-document.addEventListener('visibilitychange',()=>orderIntakeExpenseRefresh?.wake());
-window.addEventListener('focus',()=>orderIntakeExpenseRefresh?.wake());
+let orderIntakeRoute=null,orderIntakeRecord=null,orderIntakeRecordRun=0;
 let orderIntakeActionRun=0;
 let orderIntakeCreateSave=null,orderIntakeCreateScope=null,orderIntakeEditorGeneration=0;
 const orderIntakeScope=()=>[state.context?.user_id,state.context?.workspace_id].join('|');
@@ -796,11 +773,11 @@ const orderIntakeCurrent=scope=>!state.workspaceTransitionPending&&auth.isSigned
  state.view==='order-intake'&&Boolean(parseOrderIntakeRoute(location.hash))&&scope===orderIntakeScope();
 const orderIntakeRead=createOrderIntakeReadState({
  clientFor:scope=>new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]}),
- isCurrent:orderIntakeCurrent,onChange:()=>{if(shouldRenderOrderIntakeReadChange(orderIntakeRead.read(orderIntakeScope())))renderBackground();}
+ isCurrent:orderIntakeCurrent,onChange:()=>render()
 });
 const orderIntakeArchived=createOrderIntakeReadState({
  clientFor:scope=>({list:options=>new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]}).list({...options,archived:true})}),
- isCurrent:orderIntakeCurrent,onChange:()=>{if(shouldRenderOrderIntakeReadChange(orderIntakeArchived.read(orderIntakeScope())))renderBackground();}
+ isCurrent:orderIntakeCurrent,onChange:()=>render()
 });
 const currentOrderIntakeRead=()=>orderIntakeRoute?.section==='archived'?orderIntakeArchived:orderIntakeRead;
 const completeOrderIntakeView=()=>Boolean(orderIntakeRoute);
@@ -811,53 +788,28 @@ function orderIntakeMatching(){const snapshot=currentOrderIntakeRead().read(orde
 function orderIntakeTableReady(){const scope=orderIntakeScope(),snapshot=currentOrderIntakeRead().read(scope);return orderIntakeCurrent(scope)&&snapshot&&!snapshot.busy&&!snapshot.hasMore&&!snapshot.error&&!orderIntakeTable.busy&&!orderIntakeLifecycleBusy;}
 let resetOrderIntakeDrag=()=>{};
 function clearOrderIntake(){
- orderIntakeExpenseRefresh?.stop();orderIntakeExpenseRefresh=null;
  disposeOrderIntakeRegistryReact();
  orderIntakeActionRun++;
  if(modal?.dataset.oiEditor)hideModal();
  orderIntakeEditorGeneration++;orderIntakeCreateSave=null;orderIntakeCreateScope=null;
  orderIntakeRead.clear();orderIntakeArchived.clear();resetOrderIntakeTable();orderIntakeLifecycleBusy=false;resetOrderIntakeDrag();orderIntakeRecordRun++;orderIntakeRecord=null;orderIntakeRoute=null;
 }
-async function loadOrderIntakeRecord(route,scope,{background=false}={}){
- orderIntakeExpenseRefresh?.stop();orderIntakeExpenseRefresh=null;
+async function loadOrderIntakeRecord(route,scope){
  const run=++orderIntakeRecordRun;
- if(!route.recordId){orderIntakeRecord=null;return;}
- if(!background){orderIntakeRecord={busy:true};render();}
- else if(!orderIntakeRecord)orderIntakeRecord={busy:true};
+ orderIntakeRecord=null;
+ if(!route.recordId)return;
+ orderIntakeRecord={busy:true};render();
  try{
   const client=new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]});
   const row=await client.detail(route.recordId,{includeArchived:route.section==='archived'});
   if(route.section==='archived'&&row.archived!==true)throw new Error('This order is no longer archived. Open All Orders.');
-  const [activity,expenseResult]=await Promise.all([
-   client.operationalActivity(row).catch(error=>({error:errorMessage(error)})),
-   client.linkedExpenses(row).then(linkedExpenses=>({linkedExpenses})).catch(error=>
-    error?.code==='PGRST202'||Number(error?.status)===404?{}:{linkedExpensesError:true})
-  ]);
+  const activity=await client.operationalActivity(row).catch(error=>({error:errorMessage(error)}));
   if(row.id!==route.recordId||row.workspace_id!==state.context?.workspace_id)throw new Error('Order record unavailable.');
-  if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope)){
-   orderIntakeRecord={row,activity,...expenseResult};
-   if(expenseResult.linkedExpenses||expenseResult.linkedExpensesError){
-    const current=()=>run===orderIntakeRecordRun&&orderIntakeCurrent(scope)&&orderIntakeRoute?.recordId===row.id;
-    orderIntakeExpenseRefresh=createLinkedExpenseRefresh({
-     read:()=>client.linkedExpenses(row),isCurrent:current,isVisible:()=>!document.hidden,
-     apply:({summary,error})=>{
-      if(!current())return;
-      orderIntakeRecord={...orderIntakeRecord,linkedExpenses:summary||null,linkedExpensesError:!!error};
-      const value=root.querySelector('[data-oi-linked-expense-value]');
-      const status=root.querySelector('[data-oi-linked-expense-status]');
-      if(value)value.textContent=formatLinkedExpenseValue(summary);
-      if(status)status.textContent=formatLinkedExpenseStatus(summary,row.currency);
-     }
-    });
-    orderIntakeExpenseRefresh.start();
-   }
-  }
+  if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope))orderIntakeRecord={row,activity};
  }catch(error){
   if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope))orderIntakeRecord={error:errorMessage(error)};
  }
- if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope)){
-  if(background)renderBackground();else render();
- }
+ if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope))render();
 }
 // A record action is not a navigation request. Load fresh details without
 // changing the registry route, opening a drawer or resetting table state.
@@ -906,7 +858,7 @@ async function queueOrderIntakeRecordAction(action,id,trigger){
   }else if(action==='row-confirmation')openOrderIntakeConfirmation(row,returnFocus);
  }catch(error){if(current())notice(error);}
 }
-async function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.row,returnFocus=null){
+function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.row,returnFocus=null){
  const scope=orderIntakeScope();
  if(!orderIntakeCurrent(scope)||orderIntakeTable.busy)return;
  const row=edit?selectedRow:null;
@@ -920,17 +872,10 @@ async function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.r
   (orderIntakeCreateSave??=createOrderEditorSave({client,isCurrent:current}));
  // Suggest values only from workspace-scoped active and archived registry rows; all fields remain editable.
  const suggestionRows=[...(orderIntakeRead.read(scope)?.rows||[]),...(orderIntakeArchived.read(scope)?.rows||[])];
- let vatClassificationAvailable=suggestionRows.some(item=>Object.hasOwn(item,'vat_classification'));
- if(!edit&&!vatClassificationAvailable){
-  const actionRun=orderIntakeActionRun;
-  try{vatClassificationAvailable=await client.supportsVatClassification();}
-  catch(error){if(current()&&actionRun===orderIntakeActionRun)notice(error);return;}
-  if(!current()||actionRun!==orderIntakeActionRun||modal)return;
- }
  const suggestionColumns={clientName:'client_name',company:'company',industry:'industry',accountManager:'account_manager',buyerInCharge:'buyer_in_charge',endUserInCharge:'end_user_in_charge'};
  const suggestions=Object.fromEntries(Object.entries(suggestionColumns).map(([key,column])=>[key,suggestionRows.map(item=>key==='clientName'?(item.client_name||item.historical_client_name):item[column])]));
  let view;
- openModal(edit?'Edit '+row.po_number:'New purchase order',historical?historicalEditorMarkup(row):orderEditorMarkup(save.pendingDraft()||orderEditorDraft(row,{vatClassificationAvailable:vatClassificationAvailable}),suggestions),async fd=>{
+ openModal(edit?'Edit '+row.po_number:'New purchase order',historical?historicalEditorMarkup(row):orderEditorMarkup(save.pendingDraft()||orderEditorDraft(row),suggestions),async fd=>{
   const feedback=view.querySelector('[data-oi-editor-error]');
   feedback.textContent='';
   try{
@@ -953,7 +898,6 @@ async function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.r
  view.querySelector('.modal')?.classList.add('oi-editor-modal');
  const form=view.querySelector('form');
  form.addEventListener('input',()=>updateOrderEditorPreview(form));
- bindVatTreatment(form,{classificationName:historical?'vat_classification':'vatClassification',rateName:historical?'vat_rate':'vatRate',onChange:()=>updateOrderEditorPreview(form)});
  updateOrderEditorPreview(form);
 }
 function openOrderIntakeLifecycle(action,id,target=null){
@@ -1162,7 +1106,7 @@ async function refreshTimeTrackerEmployeeDirectory({onFocus=false,onEntry=false}
      JSON.stringify(fresh.overviewDirectory)===JSON.stringify(before.access.overviewDirectory))return;
   state.ttAttendance={...before,access:{...before.access,employees:fresh.employees,
    departmentCatalog:fresh.departmentCatalog,overviewDirectory:fresh.overviewDirectory}};
-  renderBackground();
+  render();
  }catch{
   // On entry, fall back to the full signed read on rejection or a changed role.
   // Polling retains the last verified view; writes independently reauthorize.
@@ -1316,6 +1260,9 @@ function stopAuthVisuals(){
 }
 function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''}={}){
  teamsController?.unmount();
+ document.querySelector('dialog.mb-ah-dialog[open]')?.close();
+ document.querySelector('.mb-board-term')?.remove();
+ configureBoardArchiveHistory(document,null);configureBoardTerminology(document,null);
  stopTimeTrackerClock();
  stopTimeTrackerPixi();
  // Clear detached protected item values on every signed-out transition.
@@ -1347,7 +1294,7 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
   void syncFuelTrackReact({container:null});
   void syncTradeLinkReact({container:null});
   tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
-  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact({disposeApproval:true});
+  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
   root.innerHTML=renderAuthMarkup({message,emailValue,notice:notice||(formsubmitReturn?
   'Returned from FormSubmit. If the provider confirmed success, the request was sent for administrator review. No account has been created.':''),mode,resetReady:mode==='reset'&&!!recoveryContext,invitationPending:pendingInvitation?.status==='ready'});
  if(state.tl03RevokedReport&&!auth.isSignedIn)
@@ -1368,20 +1315,11 @@ function sidebarNav(href,label,icon,active,{count=null,application=false}={}){
 // Session-local navigation presentation. No permissions or routes are changed.
 let sidebarManualCollapsed=false;
 let sidebarMobileOpen=false;
-const sidebarResize=createSidebarResize(root);
-root.addEventListener('aps:sidebar-expand',()=>{
- if(!state.context||!auth.isSignedIn)return;
- if(window.matchMedia('(max-width:810px)').matches)sidebarMobileOpen=true;
- else sidebarManualCollapsed=false;
- syncSidebarLayout();
-});
 function syncSidebarLayout(){
  const shellElement=root.querySelector(':scope > .shell');
  if(!shellElement)return;
  shellElement.classList.toggle('sidebar-user-collapsed',sidebarManualCollapsed);
  shellElement.classList.toggle('sidebar-mobile-open',sidebarMobileOpen);
- sidebarResize.sync(shellElement,state.context?.user_id);
- root.dispatchEvent(new CustomEvent('aps:sidebar-layout'));
  const toggle=shellElement.querySelector('.sidebar-layout-toggle');
  if(toggle){
   const mobile=window.matchMedia('(max-width:810px)').matches;
@@ -1500,278 +1438,37 @@ function renderPaseoNative(){
      <button class="pdl-crm-button pdl-crm-button-secondary" type="button" data-action="pdl-refresh">Refresh booking records</button>
     </div>
    </section>`}
-   <section class="pdl-crm-action">
-    <div class="pdl-crm-action-copy"><p class="pdl-crm-eyebrow">CHRISTMAS PARTY</p>
-     <h2>Grand Raffle</h2>
-     <p>Duyan-duyan · Run the draw and open the projector on this laptop.</p></div>
-    <a class="pdl-crm-button pdl-crm-button-primary" href="./frontend/apps/GrandRaffle/build/" target="_blank" rel="noopener">Open Grand Raffle</a>
-   </section>
   </div>
   ${summary}
  </section>`;
 }
 
-function timeTrackerSidebarReady(){
- const roster=state.ttAttendance?.ojtRoster?.mode;
- return auth.isSignedIn&&state.context?.user_id===auth.userId&&
-  !state.workspaceTransitionPending&&state.ttStandalone===true&&state.view==='board'&&
-  state.tab==='attendance'&&state.ttAttendance?.status==='VERIFIED_READ'&&
-  (!['SHARED_LOGIN','SHARED_DISABLED','SERVICE_UNAVAILABLE','SETUP_REQUIRED'].includes(roster)||
-   (roster==='SHARED_LOGIN'&&Boolean(state.ttOjtSelected&&state.ttOjtSnapshot?.internId===state.ttOjtSelected.id)));
-}
-let fuelTransSidebarSnapshot=null;
-function fuelTransSidebarScope(){
- return auth.isSignedIn&&!state.workspaceTransitionPending&&state.context?.user_id===auth.userId&&
-  state.view==='board'&&state.boardId===FUELTRANS_BOARD_ID&&state.tab==='fueltrans'&&state.fuelTransStandalone?
-  [state.context.user_id,state.context.workspace_id,state.boardId].join('|'):null;
-}
-function receiveFuelTransNavigation(data,{userId,workspaceId,boardId}){
- const key=[userId,workspaceId,boardId].join('|');
- if(key!==fuelTransSidebarScope())return;
- if(location.hash===FUELTRANS_APPLICATION_ROUTE||location.hash.startsWith(FUELTRANS_APPLICATION_ROUTE+'/'))
-  approvedRouteHash=location.hash;
- const signature=JSON.stringify(data);
- if(fuelTransSidebarSnapshot?.key===key&&fuelTransSidebarSnapshot.signature===signature)return;
- const snapshot={key,signature,data};
- fuelTransSidebarSnapshot=snapshot;
- queueMicrotask(()=>{
-  if(fuelTransSidebarSnapshot===snapshot&&fuelTransSidebarScope()===key)render();
- });
-}
-let evaluationSidebarSnapshot=null;
-function evaluationSidebarScope(){
- return auth.isSignedIn&&!state.workspaceTransitionPending&&state.context?.user_id===auth.userId&&
-  state.view===EMPLOYEE_EVALUATION_SECTION&&state.context?.workspace_id===WORK_MANAGEMENT_WORKSPACE_ID?
-  [state.context.user_id,state.context.workspace_id].join('|'):null;
-}
-function receiveEvaluationNavigation(data,mode,{userId,workspaceId}){
- const key=[userId,workspaceId].join('|');
- if(key!==evaluationSidebarScope()||!parseEmployeeEvaluationView(location.hash))return;
- if(mode!=='none'){
-  const href=employeeEvaluationHref(data.selected);
-  if(location.hash!==href)history[mode==='push'?'pushState':'replaceState'](null,'',location.pathname+location.search+href);
-  approvedRouteHash=href;
- }
- const signature=JSON.stringify(data);
- if(evaluationSidebarSnapshot?.key===key&&evaluationSidebarSnapshot.signature===signature)return;
- const snapshot={key,signature,data};
- evaluationSidebarSnapshot=snapshot;
- queueMicrotask(()=>{if(evaluationSidebarSnapshot===snapshot&&evaluationSidebarScope()===key)render();});
-}
-let workTracerView='activities';
-function writeWorkTracerView(view){
- if(state.view!==DDA_ROUTE_SECTION||state.workspaceTransitionPending||
-    state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||
-    state.context?.user_id!==auth.userId||!auth.isSignedIn||
-    normalizeAuxiliaryApplicationAccess(state.context?.auxiliary_application_access)?.[DDA_ROUTE_SECTION]===false)return;
- const href=workTracerHref(view);
- if(location.hash!==href)history.pushState(null,'',location.pathname+location.search+href);
- approvedRouteHash=href;
- workTracerView=view;
- render();
-}
-let intracomSidebarSnapshot=null;
-let intracomAcceptedHash=INTRACOM_ROUTE;
-function intracomSidebarScope(){
- return auth.isSignedIn&&!state.workspaceTransitionPending&&state.view===INTRACOM_SECTION&&
-  state.context?.user_id===auth.userId&&state.context.workspace_id===WORK_MANAGEMENT_WORKSPACE_ID&&
-  normalizeAuxiliaryApplicationAccess(state.context.auxiliary_application_access)?.[INTRACOM_SECTION]!==false?
-   [state.context.user_id,state.context.workspace_id].join('|'):null;
-}
-function receiveIntracomNavigation(data,{userId,workspaceId},container){
- const key=[userId,workspaceId].join('|');
- if(!container?.isConnected||key!==intracomSidebarScope())return;
- const current=location.hash;
- if(data?.selected&&parseIntracomView(current)){
-  const href=intracomHref(data.selected);
-  if(current!==href)history[intracomSidebarSnapshot?'pushState':'replaceState'](null,'',location.pathname+location.search+href);
-  approvedRouteHash=href;
-  intracomAcceptedHash=href;
- }
- const signature=JSON.stringify(data);
- if(intracomSidebarSnapshot?.container!==container||intracomSidebarSnapshot.signature!==signature){
-  intracomSidebarSnapshot={key,signature,data,container};
-  syncCoordinatedSidebar('intracom');
- }
- presentCoordinatedApplication('intracom',intracomSidebarSnapshot);
-}
-function inventoryNavigationReady(){
- return state.view===INVENTORY_SECTION&&auth.isSignedIn&&!state.workspaceTransitionPending&&
-  state.context?.user_id===auth.userId&&state.context?.workspace_id===WORK_MANAGEMENT_WORKSPACE_ID&&
-  normalizeAuxiliaryApplicationAccess(state.context.auxiliary_application_access)?.[INVENTORY_SECTION]!==false;
-}
-function writeInventoryView(view){
- if(!inventoryNavigationReady()||!parseInventoryView(location.hash))return;
- const href=inventoryHref(view);
- if(location.hash!==href)history.pushState(null,'',location.pathname+location.search+href);
- approvedRouteHash=href;
- render();
-}
-function handleInventoryHash(nextHash){
- const inventoryRoute=inventoryNavigationReady()?workspaceApplicationRouteAccess(nextHash,state.context?.workspace_id):null;
- if(inventoryRoute?.applicationId===INVENTORY_SECTION&&inventoryRoute.allowed&&
-    !pendingGlobalSearchItem&&!pendingNativeSearchSelection){
-  const view=parseInventoryView(nextHash)??'dashboard';
-  const accepted=syncInventory.select({view,userId:auth.userId,workspaceId:state.context.workspace_id});
-  if(accepted===false){
-   if(approvedRouteHash!==nextHash)history.replaceState(null,'',location.pathname+location.search+approvedRouteHash);
-   return true;
-  }
-  if(accepted===true){
-   const href=inventoryHref(view);
-   if(href!==nextHash)history.replaceState(null,'',location.pathname+location.search+href);
-   approvedRouteHash=href;sidebarMobileOpen=false;render();
-   return true;
-  }
- }
- return false;
-}
-let projectLeadsSidebarSnapshot=null;
-let projectLeadsAcceptedHash=PROJECT_LEADS_ROUTE;
-function projectLeadsSidebarScope(){
- return PROJECT_LEADS_ENABLED&&auth.isSignedIn&&!state.workspaceTransitionPending&&state.view===PROJECT_LEADS_SECTION&&
-  state.context?.user_id===auth.userId&&state.context?.workspace_id===WORK_MANAGEMENT_WORKSPACE_ID&&
-  currentProjectLeadsNavigation()?.allowed!==false?[state.context.user_id,state.context.workspace_id].join('|'):null;
-}
-function receiveProjectLeadsNavigation(data,{userId,workspaceId},container){
- const key=[userId,workspaceId].join('|');
- if(!container?.isConnected||key!==projectLeadsSidebarScope())return;
- const current=location.hash;
- if(data?.selected&&!data.waiting&&parseProjectLeadsView(current)){
-  const href=projectLeadsHref(data.selected);
-  // A React report for the previous view must not replace a newer Back or click.
-  const write=data.from&&current===projectLeadsHref(data.from)&&
-   (data.mode==='replace'||data.mode==='push'&&current===projectLeadsAcceptedHash);
-  if(current===href||write){
-   if(current!==href)history[data.mode==='push'?'pushState':'replaceState'](null,'',location.pathname+location.search+href);
-   approvedRouteHash=href;
-   projectLeadsAcceptedHash=href;
-  }
- }
- const signature=JSON.stringify(data);
- if(projectLeadsSidebarSnapshot?.container!==container||projectLeadsSidebarSnapshot.signature!==signature){
-  projectLeadsSidebarSnapshot={key,signature,data,container};
-  syncCoordinatedSidebar('project-leads');
- }
- presentCoordinatedApplication('project-leads',projectLeadsSidebarSnapshot);
-}
-function handleProjectLeadsHash(nextHash){
- if(!projectLeadsSidebarScope()||pendingGlobalSearchItem||pendingNativeSearchSelection||
-    workspaceApplicationRouteAccess(nextHash,state.context.workspace_id).applicationId!==PROJECT_LEADS_SECTION)return false;
- const view=parseProjectLeadsView(nextHash)??'registry';
- const selected=syncProjectLeads.select({view,userId:auth.userId,workspaceId:state.context.workspace_id});
- if(selected===null)return false;
- if(selected===false){
-  if(nextHash!==projectLeadsAcceptedHash)history.replaceState(null,'',location.pathname+location.search+projectLeadsAcceptedHash);
-  return true;
- }
- if(!parseProjectLeadsView(nextHash))history.replaceState(null,'',location.pathname+location.search+PROJECT_LEADS_ROUTE);
- sidebarMobileOpen=false;syncSidebarLayout();
- return true;
-}
-function appSidebarPilotNavigation(){
- const shared=isSharedOjtActor()||state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN';
- const fundTrackerActive=state.view==='board'&&state.boardId===FRT_BOARD_ID&&state.tab==='finance';
- const fundTrackerReady=fundTrackerActive&&state.frtFinance?.status==='PASS';
- const signedScope=auth.isSignedIn&&!state.workspaceTransitionPending&&state.context?.user_id===auth.userId;
- const fuelTrackActive=state.view==='board'&&state.boardId===FUELTRACK_V3_ID&&state.tab==='fueltrack';
- const materialReady=materialSourcingNavigationReady();
- const tradeLinkActive=state.view==='board'&&state.boardId===TRADELINK_BOARD_ID&&
-  state.tab==='tradelink'&&isTradeLinkBoard(state.board?.board)&&
-  state.board.board.workspace_id===state.context?.workspace_id;
- return sidebarPilotGroups({
-  projectLeads:projectLeadsSidebarSnapshot?.container.isConnected&&
-   projectLeadsSidebarSnapshot.key===projectLeadsSidebarScope()?projectLeadsSidebarSnapshot.data:null,
-  inventory:signedScope&&state.context?.workspace_id===WORK_MANAGEMENT_WORKSPACE_ID?
-   {selected:state.view===INVENTORY_SECTION?parseInventoryView(location.hash):null}:null,
-  intracom:intracomSidebarSnapshot?.container.isConnected&&
-   intracomSidebarSnapshot.key===intracomSidebarScope()?intracomSidebarSnapshot.data:null,
-  workTracer:signedScope&&DDA_RELEASE_ENABLED&&state.context?.workspace_id===WORK_MANAGEMENT_WORKSPACE_ID?
-   {selected:state.view===DDA_ROUTE_SECTION?workTracerView:null}:null,
-  materialSourcing:materialReady?{
-   selected:state.mrhAddView?'add':'list',currentHash:location.hash,busy:state.mrhAddBusy,
-   canOpenAdd:materialSourcingFeatureProjection().canOpenAddMaterial
-  }:null,
-  employeeEvaluation:evaluationSidebarSnapshot?.key===evaluationSidebarScope()?evaluationSidebarSnapshot.data:null,
-  fuelTrans:fuelTransSidebarSnapshot?.key===fuelTransSidebarScope()?fuelTransSidebarSnapshot.data:null,
-  tradeLink:signedScope?(tradeLinkActive?{
-   selected:state.tradeLinkSection,canCreate:tradeLinkCanCreate()
-  }:{}):null,
-  fuelTrack:signedScope?(fuelTrackActive?{
-   selected:state.fuelTrackSection,
-   ...(state.fuelTrackSection==='analytics'?{
-    analyticsView:state.fuelTrackAnalyticsView,analyticsRange:state.fuelTrackAnalyticsRange,
-    analyticsMetric:state.fuelTrackAnalyticsMetric
-   }:{})
-  }:{}):null,
-  fundTracker:signedScope?
-   (fundTrackerActive&&!fundTrackerReady?null:fundTrackerReady?
-    {...currentFundTrackerNavigationOptions(),busy:state.frtFinanceBusy}:{}):null,
-  orderRoute:state.view==='order-intake'?orderIntakeRoute?.canonicalHash:null,
-  timeTracker:timeTrackerSidebarReady()?{
-   selected:state.ttView,busy:state.ttBusy||state.ttOjtBusy||state.ttOjtPending||state.ttLogAdminBusy||Boolean(state.ttLogAdminEditor),
-   team:!shared&&state.roleVerified===true,gps:!shared&&timeTrackerGpsEvidenceEligible(),
-   employees:!shared&&canViewTimeTrackerEmployees(state.ttAttendance.access),leave:!shared
-  }:null
- });
-}
-function sidebarApplicationEntry(application,selectedNav,pilot){
- const key=application.navigationKey;
- const active=selectedNav===key;
- const parent=sidebarNav(application.href,application.label,application.icon,active,{application:true});
- const group=sidebarGroupForApplication(key,key==='order-intake'&&state.view==='order-intake-unavailable'?null:pilot[key]);
- return group?renderSidebarPilotGroup({key,label:application.label,parent,group,
-  active,escape:e,chevron:sidebarIcon('chevron')}):parent;
-}
-function syncCoordinatedSidebar(key){
- const application=navigationApplications().find(item=>item.navigationKey===key);
- if(!application)return;
- const sidebarElement=root.querySelector(':scope > .shell .aps-sidebar');
- const markup=sidebarApplicationEntry(application,currentSidebarNavigation(),appSidebarPilotNavigation());
- if(patchApplicationSections(sidebarElement,key,markup))
-  root.dispatchEvent(new CustomEvent('aps:sidebar-layout'));
-}
-function presentCoordinatedApplication(key,snapshot){
- if(!snapshot?.container.isConnected||!snapshot.data||snapshot.data.waiting)return;
- const {data,container}=snapshot;
- const scope=key==='project-leads'?projectLeadsSidebarScope():intracomSidebarScope();
- if(snapshot.key!==scope)return;
- // A cold Project Leads link can finish its own load before the signed CRM
- // parent is admitted. Keep the prepared frame until that parent is present.
- const hasSections=(data.items??data.sections)?.length>0;
- if(hasSections&&!root.querySelector('.aps-sidebar [data-sidebar-app-group="'+key+'"]:not([data-sidebar-app-deferred])'))return;
- revealApplicationEntry(container,data.unavailable?'unavailable':'ready');
-}
 function sidebar(){
  const engineeringUi=showEngineeringDiagnostics(location.search,state.roleVerified===true);
  const recent=state.boards.filter(board=>!isStandaloneApplicationBoard(board));
  const selectedNav=currentSidebarNavigation();
  const active=key=>selectedNav===key;
  const applications=navigationApplications();
- const pilot=appSidebarPilotNavigation();
- const applicationNav=applications.map(application=>{
-  const key=application.navigationKey;
-  const parent=sidebarNav(application.href,application.label,application.icon,active(key),{application:true});
-  const group=sidebarGroupForApplication(key,key==='order-intake'&&state.view==='order-intake-unavailable'?null:pilot[key]);
-  return group?renderSidebarPilotGroup({key,label:application.label,parent,group,
-   active:active(key),escape:e,chevron:sidebarIcon('chevron')}):parent;
- }).join('');
+ const applicationNav=applications.map(application=>sidebarNav(
+  application.href,application.label,application.icon,
+  active(application.navigationKey),{application:true}
+ )).join('');
  const applicationSection=applications.length?
-  '<div class="side-section sidebar-nav-section" data-app-heading>Application</div>'+applicationNav:'';
+  '<div class="side-section sidebar-nav-section">Application</div>'+applicationNav:'';
  const nav=sidebarNav('#/overview','Overview','overview',active('overview'))+
   sidebarNav('#/boards','Boards','boards',active('boards'),{count:state.boards.filter(board=>!isStandaloneApplicationBoard(board)).length})+
   applicationSection+
   (engineeringUi?sidebarNav('#/foundation','12-board foundation','foundation',active('foundation')):'')+
   (engineeringUi?sidebarNav('#/security','Access acceptance','security',active('security')):'')+
-  (state.adminVerified===true?'<div class="side-section sidebar-nav-section">Administration</div>'+sidebarNav('#/native-application-access','Native Application Access','roles',active('native-application-access')):'')+
+  (state.adminVerified===true?'<div class="side-section sidebar-nav-section">Administration</div>':'')+
    sidebarNav('#/user-role-management','Teams','users',active('user-role-management'))+
   '<div class="side-section sidebar-nav-section">Account</div>'+
   sidebarNav('#/settings','Settings','settings',active('settings'))+
   (engineeringUi?sidebarNav('#/acceptance','Pages acceptance','acceptance',active('acceptance')):'');
- return `<aside class="sidebar aps-sidebar" aria-label="Workspace sidebar" data-admin-rail data-aps-dark-skip data-app-order-scope="${e(appOrderScope())}" data-board-nav-scope="${e(appOrderScope())}" data-app-order="${e(JSON.stringify(state.appOrder?.workspaceId===state.context?.workspace_id?state.appOrder.order:[]))}" data-app-order-editable="${state.appOrder?.workspaceId===state.context?.workspace_id&&state.appOrder.canEdit===true?'true':'false'}">
+ return `<aside class="sidebar aps-sidebar" aria-label="Workspace sidebar" data-app-order-scope="${e(appOrderScope())}" data-board-nav-scope="${e(appOrderScope())}" data-app-order="${e(JSON.stringify(state.appOrder?.workspaceId===state.context?.workspace_id?state.appOrder.order:[]))}" data-app-order-editable="${state.appOrder?.workspaceId===state.context?.workspace_id&&state.appOrder.canEdit===true?'true':'false'}">
   <div class="sidebar-brand-wrap">
    <a href="#/overview" class="brand" aria-label="APSYNTRA CRM — Go to overview" title="Go to overview">
-    <img class="brand-mark" src="./frontend/apsyntra-logo.webp" alt="" width="37" height="37" decoding="async"/>
+    <img class="brand-mark" src="${e(brandLogoUrl)}" alt="" width="37" height="37" decoding="async"/>
     <span class="brand-text">APSYNTRA <span class="csp-u043">CRM</span></span>
    </a>
    <span class="sidebar-brand-subtitle" aria-hidden="true">WORKSPACE OPERATIONS</span>
@@ -1810,17 +1507,9 @@ function currentProjectLeadsNavigation(){
 }
 function navigationApplications(){
  const projectLeadsAccess=currentProjectLeadsNavigation()?.allowed===true;
- if(state.workspaceTransitionPending)return [];
- if(!state.crmRoleSnapshot&&!projectLeadsAccess&&!state.context?.auxiliary_application_access)
-  return workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards);
- return state.crmRoleSnapshot?
+ return state.workspaceTransitionPending?[]:state.crmRoleSnapshot?
   workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards,{
-   projectLeadsAccess,auxiliaryAccess:state.context?.auxiliary_application_access,
-   orderIntakeAccess:state.crmRoleSnapshot?.userId===state.context?.user_id&&
-    state.crmRoleSnapshot?.workspaceId===state.context?.workspace_id&&
-    state.crmRoleSnapshot?.identityRole===state.context?.profile?.platform_role?
-    state.crmRoleSnapshot?.orderIntakeAccess??null:null,
-   materialAccess:state.crmRoleSnapshot?.userId===state.context?.user_id&&
+   projectLeadsAccess,auxiliaryAccess:state.context?.auxiliary_application_access,materialAccess:state.crmRoleSnapshot?.userId===state.context?.user_id&&
     state.crmRoleSnapshot?.workspaceId===state.context?.workspace_id&&
     state.crmRoleSnapshot?.identityRole===state.context?.profile?.platform_role?
     state.crmRoleSnapshot?.materialAccess??null:null
@@ -1872,21 +1561,12 @@ function timeTrackerSignedMapConfigs(){
 }
 async function mountSignedTimeTrackerMaps(){
  const configs=timeTrackerSignedMapConfigs();
- await mountTimeTrackerMaps(root,configs);
+ if(configs.length)await mountTimeTrackerMaps(root,configs);
 }
 let boardItemFilterScope='';
 let shellIdentity=null;
 let shellSidebarSignature=null;
 let shellRoute=null;
-let shellLocation=null;
-let shellBodyMarkup=null;
-let backgroundPresentation=false;
-function renderBackground(){
- const scope=[state.context?.user_id,state.context?.workspace_id].join('|');
- if(!auth.isSignedIn||state.workspaceTransitionPending||scope!==shellIdentity||location.hash!==shellLocation)return render();
- backgroundPresentation=true;
- try{return preserveNavigation(root,render);}finally{backgroundPresentation=false;}
-}
 // The same signed CRM administrative authority is exposed only within the
 // current application's existing shell. No new authorization is granted.
 function currentNativeLocalRoleModule(){
@@ -1896,10 +1576,17 @@ function currentNativeLocalRoleModule(){
  if(!route.allowed)return null;
  const moduleId=nativeRoleModuleForApplication(route.application);
  if(!moduleId||moduleId==='tool-traceability')return null;
- // Unmigrated board surfaces retain their existing local role panel.
- if(route.application.routeKind==='board')
-  return state.view==='board'&&state.board?.board?.id===route.application.boardId?moduleId:null;
- return nativeRoleModuleForMountedRoute(state,route.application,location.hash);
+ if(route.application?.boardId&&state.view==='board'&&state.board?.board?.id===route.application.boardId)return moduleId;
+ if(moduleId==='time-tracker'&&state.ttStandalone)return moduleId;
+ if(moduleId==='fund-released-tracker'&&state.frtStandalone)return moduleId;
+ if(moduleId==='tradelink'&&state.tlStandalone)return moduleId;
+ if(moduleId==='fueltrack-plus'&&state.fuelTrackStandalone)return moduleId;
+ if(moduleId==='fueltrans'&&state.fuelTransStandalone)return moduleId;
+ if(moduleId==='toolbox-issues'&&state.view==='talkbox')return moduleId;
+ if(moduleId==='order-intake'&&state.view==='order-intake')return moduleId;
+ if(moduleId==='employee-eval'&&state.view===EMPLOYEE_EVALUATION_SECTION&&
+    state.boards.some(board=>board.id===WORK_MANAGEMENT_BOARD_IDS.evaluation))return moduleId;
+ return null;
 }
 function currentNativeRoleTabModule(){
  const moduleId=currentNativeLocalRoleModule();
@@ -2000,10 +1687,7 @@ function syncApplicationRoleTabs(shellElement){
    launch.dataset.action='native-local-roles';
    launch.dataset.moduleId=moduleId;
   }
-  const symbol=document.createElement('span');
-  symbol.className='application-role-symbol';
-  symbol.innerHTML=sidebarIcon('roles');
-  rolePanel.append(symbol,heading,description);
+  rolePanel.append(heading,description);
   if(moduleId==='tool-traceability'||currentNativeLocalRoleModule()===moduleId)rolePanel.append(launch);
   else description.textContent='Configure application entry. Existing operational roles and domain memberships remain unchanged.';
   content.after(rolePanel);
@@ -2072,32 +1756,22 @@ function syncApplicationRoleTabs(shellElement){
 }
 function shell(body){
  stopAuthVisuals();
- const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===PROJECT_LEADS_SECTION?'Project Leads Pre-Design Engineering':state.view===INTRACOM_SECTION?'IntraCom Portal':state.view===CHATROOM_SECTION?'Chatroom':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'Boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='native-application-access'?'Native Application Access':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
+ disposeOrderIntakeRegistryReact();
+ disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
+ const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===PROJECT_LEADS_SECTION?'Project Leads Pre-Design Engineering':state.view===INTRACOM_SECTION?'IntraCom Portal':state.view===CHATROOM_SECTION?'Chatroom':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'Boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='role-configuration'?'Role Configuration':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
  const identity=[state.context?.user_id,state.context?.workspace_id].join('|');
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,currentProjectLeadsNavigation()?.allowed,
-  state.workspaceRelationSnapshot?.relation,workspaceName(),state.context?.auxiliary_application_access,
-  ['order-intake','time-tracker','fund-tracker','fueltrack','tradelink','fueltrans','employee-evaluation','material-sourcing',DDA_ROUTE_SECTION,INTRACOM_SECTION,INVENTORY_SECTION,PROJECT_LEADS_SECTION].includes(currentSidebarNavigation())?currentSidebarNavigation():null,
-  state.view==='order-intake-unavailable',
-  Object.fromEntries(Object.entries(appSidebarPilotNavigation()).filter(([key])=>!coordinatedApplication(key))),
+  state.workspaceRelationSnapshot?.relation,workspaceName(),
   state.boards.filter(board=>!isStandaloneApplicationBoard(board)).map(board=>[board.id,board.name]),
   state.boards.map(board=>[board.id,board.name])]);
  const route=[state.view,state.boardId,state.tab,state.ttStandalone,state.frtStandalone,state.tlStandalone,state.fuelTrackStandalone,state.fuelTransStandalone].join('|');
  // Preserve each group's horizontal position only across same-signed-view renders.
  const scrollPositions=state.view==='board'&&shellIdentity===identity&&shellRoute===route?
   captureBoardGroupScroll(root.querySelector(':scope > .shell .main-content')):null;
+ disposeTimeTrackerMaps();
  const existing=root.querySelector(':scope > .shell');
  const reusable=existing&&shellIdentity===identity;
- // Retain same-route map instances during background presentation updates.
- // Reconciliation below disposes only detached hosts or changed signed points.
- const sameRoutePresentation=Boolean(reusable&&shellRoute===route&&shellLocation===location.hash);
- if(!sameRoutePresentation)disposeTimeTrackerMaps();
- const initialLabel=body===PROJECT_LEADS_HOST_MARKUP?'Project Leads':body===INTRACOM_HOST_MARKUP?'IntraCom':null;
- const shellBody=initialLabel?applicationFirstRenderFrame(body,initialLabel):body;
- const unchangedBackground=backgroundPresentation&&reusable&&shellRoute===route&&shellLocation===location.hash&&shellBodyMarkup===shellBody;
- const sameBackground=backgroundPresentation&&reusable&&shellRoute===route&&shellLocation===location.hash&&auth.isSignedIn&&auth.userId===state.context?.user_id&&!state.workspaceTransitionPending;
- const stableRegistry=sameBackground&&reconcileRegistryPresentation(existing.querySelector('.main-content'),shellBody,shellBodyMarkup);
- if(!unchangedBackground&&!stableRegistry){disposeOrderIntakeRegistryReact();disposeMaterialRegistryReact();disposeFundTrackerRegistryReact({disposeApproval:true});}
  const existingLeave=existing?.querySelector('#tt-lrm-host');
  const leaveRole=state.ttAttendance?.access?.moduleRole||'';
  const preserveLeave=!!existingLeave&&reusable&&shellRoute===route&&
@@ -2130,8 +1804,6 @@ function shell(body){
  const preserveFuelTrackReact=body===FUELTRACK_REACT_HOST_MARKUP&&reusable&&shellRoute===route&&
   auth.isSignedIn===true&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
   !!existing.querySelector('#fueltrack-react-host');
- const preserveFuelTrans=body==='<div id="fueltrans-native-host"></div>'&&reusable&&shellRoute===route&&
-  !!fuelTransSidebarScope()&&!!existing.querySelector('#fueltrans-native-host');
  const preserveTradeLinkReact=body===TRADELINK_REACT_HOST_MARKUP&&reusable&&
   auth.isSignedIn===true&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
   !!existing.querySelector('#tradelink-react-host');
@@ -2164,8 +1836,8 @@ function shell(body){
    selectedNavigation:currentSidebarNavigation(),
    breadcrumb:crumb,
    avatarMarkup:'<span data-avatar-initials aria-hidden="true">'+e(initials(name()))+'</span><img data-avatar-current alt="" hidden />',
-   body:shellBody,
-   preserveContent:unchangedBackground||stableRegistry||preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveChatroom||preserveLeave||preserveTeams||preserveInventory||preserveTimeTrackerReact||preserveProjectLeads||preserveFuelTrackReact||preserveTradeLinkReact||preserveFuelTrans
+   body,
+   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveChatroom||preserveLeave||preserveTeams||preserveInventory||preserveTimeTrackerReact||preserveProjectLeads||preserveFuelTrackReact||preserveTradeLinkReact
   });
   if(scrollPositions)restoreBoardGroupScroll(existing.querySelector('.main-content'),scrollPositions);
  }else{
@@ -2174,7 +1846,7 @@ function shell(body){
    root.innerHTML=`<div class="shell">${sidebar()}<main class="main">
  <header class="topbar"><div class="breadcrumb"><span>Workspace</span><span>›</span><strong>${e(crumb)}</strong></div>
  <div class="top-actions"><button type="button" class="aps-global-search-trigger" data-global-search-open aria-haspopup="dialog" aria-expanded="false" aria-label="Search APSYNTRA CRM"><span class="aps-global-search-trigger-icon" aria-hidden="true">${overviewIcon('search')}</span><span class="aps-global-search-trigger-label">Search</span><kbd data-global-search-key>⌘ K</kbd></button><span class="top-pill"><span class="online-dot"></span> Secure session</span><button type="button" class="aps-sync" data-action="platform-sync-verify" data-sync-state="connecting" aria-label="Checking synchronization status" title="Checking signed workspace updates"><span class="aps-sync-orbit" aria-hidden="true"></span><span class="aps-sync-caption">Connecting</span></button><a href="#/settings" class="avatar top-avatar" title="Account" aria-haspopup="menu" aria-expanded="false" data-account-menu-trigger data-account-name="${e(name())}" data-account-email="${e(state.context?.profile?.email||'')}" data-account-workspace="${e(workspaceName())}" data-account-teams="${state.adminVerified===true?'true':'false'}"><span data-avatar-initials aria-hidden="true">${e(initials(name()))}</span><img data-avatar-current alt="" hidden /></a></div></header>
- <div class="main-content">${shellBody}</div></main></div>`;
+ <div class="main-content">${body}</div></main></div>`;
  }
  // Discard previously mounted tabs before relocating the freshly rendered, signed tab set.
  const shellElement=root.querySelector(':scope > .shell');
@@ -2273,14 +1945,10 @@ function shell(body){
   }
  }
  syncSidebarLayout();
- if(body===PROJECT_LEADS_HOST_MARKUP)presentCoordinatedApplication('project-leads',projectLeadsSidebarSnapshot);
- if(body===INTRACOM_HOST_MARKUP)presentCoordinatedApplication('intracom',intracomSidebarSnapshot);
  const previousRoute=shellRoute;
  shellIdentity=identity;
  shellSidebarSignature=sidebarSignature;
  shellRoute=route;
- shellLocation=location.hash;
- shellBodyMarkup=shellBody;
  // Full-page routes have their own entrance effects. Avoid stacking motion.
  const previousBoard=previousRoute?.split('|');
  if(reusable&&previousBoard?.[0]==='board'&&state.view==='board'&&
@@ -2308,7 +1976,8 @@ function shell(body){
  root.querySelector('.main')?.classList.toggle('aps-boards-shell',state.view==='boards');
  root.querySelector('.main')?.classList.toggle('aps-foundation-shell',state.view==='foundation');
  root.querySelector('.main')?.classList.toggle('aps-security-shell',state.view==='security');
- root.querySelector('.main')?.classList.toggle('aps-user-roles-shell',state.view==='user-role-management'||state.view==='native-application-access');
+ root.querySelector('.main')?.classList.toggle('aps-role-config-shell',state.view==='role-configuration');
+ root.querySelector('.main')?.classList.toggle('aps-user-roles-shell',state.view==='user-role-management');
  root.querySelector('.main')?.classList.toggle('aps-settings-shell',state.view==='settings');
  root.querySelector('.main')?.classList.toggle('aps-pages-shell',state.view==='acceptance');
  animateSidebarSelection(root.querySelector('.aps-sidebar'),currentSidebarNavigation());
@@ -2334,7 +2003,7 @@ function animateTabContent(selector){
   duration:170,easing:'cubic-bezier(.2,.75,.3,1)',fill:'none'
  });
 }
-function boardCard(board,index,catalog){
+function boardCard(board,index){
  const status=boardCardActionState(board),href='#/boards/'+e(board.id);
  const options=BOARD_CARD_LIFECYCLE_ENABLED?
   '<details class="board-card-actions"><summary aria-label="Board actions for '+e(board.name)+
@@ -2352,10 +2021,7 @@ function boardCard(board,index,catalog){
       'Only authorized board managers can edit or delete this board.')+'</p>')+
   '</div></details>':
   '<span class="board-menu" aria-label="Board management not yet activated">···</span>';
- const catalogAttributes=catalog?
-  ' data-board-search-name="'+e(board.name??'')+'" data-board-search-description="'+e(board.description??'')+'"'+
-  (catalog.hidden?' hidden':''):'';
- return '<article class="board-card" data-searchable="'+e((board.name+' '+(board.description||'')).toLowerCase())+'"'+catalogAttributes+'>'+
+ return '<article class="board-card" data-searchable="'+e((board.name+' '+(board.description||'')).toLowerCase())+'">'+
   '<div class="board-card-top">'+(board.status==='trashed'&&status==='MANAGE'?
    '<label class="board-trash-select"><input type="checkbox" id="trash-board-select-'+e(board.id)+'" name="trash-board-select-'+e(board.id)+'" data-trash-board-select="'+e(board.id)+'" '+
     (trashBoardSelection.has(board.id)?'checked ':'')+(state.boardLifecycleBusy?'disabled ':'')+
@@ -2506,9 +2172,7 @@ function dashboardBoardResults(boards){
  </section>`;
 }
 function boardsPage(){
- const all=cards();
- const items=all.filter(b=>matchBoardSearch(b,state.boardSearch));
- const matches=new Set(items);
+ const items=cards().filter(b=>matchBoardSearch(b,state.boardSearch));
  const active=!state.showArchived&&!state.showTrash;
  const selectedStatus=state.showTrash?'Trash':state.showArchived?'Archived':'Active';
  // CP-SHELL-05: "Boards" follows the dashboard layout: centred Montserrat title,
@@ -2530,7 +2194,7 @@ function boardsPage(){
   <section class="boards-search-centre boards-entrance" role="search" aria-label="Find a board">
    <div class="search-wrap boards-search-field">
     <svg class="boards-search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-    <input type="search" class="search-input" id="board-search" placeholder="Search boards…" aria-label="Search boards" aria-controls="boards-catalog-grid" aria-describedby="board-search-result" maxlength="160" value="`+e(state.boardSearch)+`" autocomplete="off" data-aps-search-native />
+    <input type="search" class="search-input" id="board-search" placeholder="Search boards…" aria-label="Search boards" aria-controls="boards-catalog-grid" aria-describedby="board-search-result" value="`+e(state.boardSearch)+`" autocomplete="off" data-aps-search-native />
    </div>
   </section>
   <section class="boards-filter-panel boards-entrance" aria-label="Browse workspace boards">
@@ -2549,15 +2213,14 @@ function boardsPage(){
     '<button type="button" class="board-modal-danger" data-action="trash-board-bulk-permanent-delete" '+(!trashBoardSelection.size||state.boardLifecycleBusy?'disabled':'')+'>Delete selected permanently</button>'+
     '</div>':'')+`
   </section>
-  <p id="board-search-no-results" class="board-search-no-results"`+(all.length&&!items.length?'':' hidden')+`>No boards match this search.</p>
-  `+(all.length?
-   '<div class="card-grid boards-catalog-grid boards-entrance" id="boards-catalog-grid">'+
-    all.map((board,index)=>boardCard(board,index,{hidden:!matches.has(board)})).join('')+'</div>':
+  <p id="board-search-no-results" class="board-search-no-results" hidden>No boards match this search.</p>
+  `+(items.length?
+   '<div class="card-grid boards-catalog-grid boards-entrance" id="boards-catalog-grid">'+items.map(boardCard).join('')+'</div>':
    (state.boardCatalogError?
     '<div class="panel boards-empty-state" id="boards-catalog-grid" role="alert"><strong>Board catalog temporarily unavailable</strong><p>'+e(state.boardCatalogError)+'</p><p>Native applications remain available. Retry workspace refresh to restore the generic board catalog.</p><button type="button" class="secondary" data-action="refresh">Retry workspace refresh</button></div>':
     '<div class="panel boards-empty-state" id="boards-catalog-grid">'+
-    empty(state.showTrash?'Trash is empty':state.showArchived?'No archived boards':'No boards available',
-     state.showTrash?'Moved boards can be restored here.':state.showArchived?'You have no archived boards in this workspace.':'Only boards allowed by your organization appear here.','')+'</div>'))+`
+    empty(state.boardSearch?'No matching boards':state.showTrash?'Trash is empty':state.showArchived?'No archived boards':'No boards available',
+     state.boardSearch?'Try another search term or clear the search.':state.showTrash?'Moved boards can be restored here.':state.showArchived?'You have no archived boards in this workspace.':'Only boards allowed by your organization appear here.','')+'</div>'))+`
  </div>`;
 }
 /** Presentation-only typed cells. Original signed values and mutation contracts are unchanged. */
@@ -2585,6 +2248,7 @@ function boardReadableCell(value,definition,detail){
  if(value===null||value===undefined||value==='')return '<span class="board-empty-cell" aria-label="Empty cell"></span>';
  const type=definition?.data_type||'text',plain=visibleValue(value,type,definition?.config);
  if(type==='people')return boardMemberCell(value,detail);
+ if(type==='date'&&definition?.id&&definition.system_key==null)return '<span class="board-custom-date">'+(boardFriendlyDate(value)||e(plain))+'</span>';
  if(type==='date')return boardFriendlyDate(value)||'<span class="board-wrap-cell">'+e(plain)+'</span>';
  if(type==='number'&&typeof value==='number'&&Number.isFinite(value))
   return '<span class="board-number-cell">'+e(value.toLocaleString('en-US',{maximumFractionDigits:12}))+'</span>';
@@ -2611,19 +2275,20 @@ function boardReadableCell(value,definition,detail){
 function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle='Record',detail=state.board,columnLabels={},primaryEditable=false){
  const minimal=isItemOnlyBoard(detail,state.boardUi);
  const columns=genericBoardColumns(detail,{primaryTitle,columnLabels,minimal,
-  hiddenVirtual:state.boardUi?.hiddenVirtual});
+  hiddenVirtual:state.boardUi?.hiddenVirtual}).map(c=>c.key.startsWith('col:')&&detail?.columnDescriptions?.[c.key.slice(4)]?{...c,description:detail.columnDescriptions[c.key.slice(4)]}:c);
  const writable=canManuallyEditBoard(detail?.board,allowEdit);
  const rows=items.map(item=>{
   const editable=writable&&!item.archived_at,cell={};
   const display=(key,content)=>{
    if(state.inlineCell?.itemId===item.id&&state.inlineCell?.key===key)
-    return renderInlineCellEditor({item,key,detail,members:detail?.members||[]});
+    return renderInlineCellEditor({item,key,detail,members:detail?.members||[],flatTitle:enhancedBoardSearch()});
    return editableCellButton({key,item,detail,
     writable:editable&&(!cellColumn(detail,key)?.virtual||canBulkEditBoard(detail?.board)),
     cellContent:content});
   };
-  cell.record='<button class="board-item-open" type="button" data-action="board-item-detail" data-id="'+e(item.id)+'" aria-label="Open '+e(item.title||'Untitled')+' details">▥</button> '+
-   display('record','<span class="board-wrap-cell" title="'+e(item.title||'Untitled')+'">'+e(item.title||'Untitled')+'</span>');
+  cell.record='<button class="board-item-open" type="button" data-action="board-item-detail" data-id="'+e(item.id)+'" aria-label="Open '+e(item.title||'Untitled')+' details"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 1-8 8 8 8 0 0 1-3-.6L4 20l1.6-5A8 8 0 1 1 20 11Z M12 8v6m-3-3h6"/></svg></button> '+
+   display('record','<span class="board-wrap-cell" title="'+e(item.title||'Untitled')+'">'+e(item.title||'Untitled')+'</span>'+(enhancedBoardSearch()&&!item.archived_at?'<span class="r135-count" hidden></span>':''))+
+   (enhancedBoardSearch()&&!item.archived_at?'<button type="button" class="r135-toggle" data-r135-toggle="'+e(item.id)+'" aria-expanded="false" aria-label="Expand subitems" data-aps-board-tip="Expand subitems" data-aps-board-tip-side="top"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>':'');
   cell.status=display('status','<span class="status '+statusClass(item.status)+'">'+e(item.status||'Planned')+'</span>');
   cell.owner=display('owner',boardReadableCell(item.assignee_id,{data_type:'people'},detail));
   cell.due=display('due',boardReadableCell(item.due_date,{data_type:'date'},detail));
@@ -2632,10 +2297,10 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
    const value=expectedCellValue(detail,item,column.key);
    const status=def?.data_type==='status'?configuredStatus(value,def.config):null;
    const formatted=status?
-    '<span class="board-configured-status '+statusColorClass(status.color)+'">'+
-     e(status.label)+'</span>':
+    '<span class="board-configured-status '+statusColorClass(status.color)+'" data-mb107-paint="'+statusPaint(status.color)+'">'+
+     (value==null||value===''||value===DEFAULT_STATUS_ID?'':e(status.label))+'</span>':
     boardReadableCell(value,def,detail);
-   cell[column.key]=display(column.key,formatted);
+   if(def?.data_type==='item_id'){const id=itemIdCell(detail,item.id,def);cell[column.key]=id?'<button type="button" class="mb114-id-cell" data-action="board-copy-item-id" data-id="'+e(item.id)+'" data-key="'+e(column.key)+'" data-aps-board-tip="Copy '+(itemIdSettings(def).copy==='url'?'item URL':'Item ID')+'">'+e(id)+'</button>':'<span class="board-empty-cell" aria-label="Item ID unavailable"></span>';}else cell[column.key]=display(column.key,formatted);
   }
   cell.actions=editable?'<button class="icon-button" data-action="edit-item" data-id="'+
    e(item.id)+'" title="Edit item name inline">✎ Edit</button>':'';
@@ -2644,14 +2309,15 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
    return def?.data_type==='status'&&(!def.virtual||canBulkEditBoard(detail?.board));
   }).map(c=>c.key):[];
   return {itemId:item.archived_at?null:item.id,search:String(item.title||'').toLowerCase(),
-   cells:cell,statusKeys};
+   cells:cell,statusKeys,itemMenu:enhancedBoardSearch()&&!item.archived_at?rowMenuButton(item.id,item.title||'Untitled'):'',itemExpand:enhancedBoardSearch()&&!item.archived_at?'<button type="button" class="mb129-item-expand" data-action="board-item-detail" data-id="'+e(item.id)+'" aria-label="Open Item page" data-aps-board-tip="Open Item page" data-aps-board-tip-side="top">'+itemIcon('open')+'</button>':''};
  });
- return boardTable({columns,rows,layout,groupId,
+ return boardTable({columns,rows,layout,groupId,groupAccent:enhancedBoardSearch()?normalizeGroupAccent(detail?.groups?.find(g=>g.id===groupId)?.accent_color):null,
   empty:'No items in this group yet',selection:{enabled:true,selected:itemSelection.ids},
   footer:renderGroupAddRow({groupId,enabled:writable,busy:state.inlineAddBusy}),
   summaries:detail?.pagination?.loaded!==true||detail?.pagination?.has_more===true?null:groupColumnSummaries({items,columns,detail}),
   addColumn:writable&&state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED,minimal,
-  virtualize:true,primaryEditable});
+  virtualize:true,primaryEditable,editableColumnKeys:primaryEditable&&enhancedBoardSearch()&&canManuallyEditBoard(detail?.board,true)?
+   describeBoardColumns(detail).filter(c=>c.deletable&&!c.immutable&&c.kind==='custom').map(c=>c.key):[]});
 }
 
 function bulkReadyFor(board){
@@ -2704,24 +2370,8 @@ function fuelTrackRequestReady(){
 }
 function updateFuelTrackRequestFilters(patch){
  if(!fuelTrackRequestReady())return;
- if(patch.scope!==undefined&&!['all','mine'].includes(patch.scope))return;
  state.fuelTrackRequestFilters={...state.fuelTrackRequestFilters,...patch};
  render();
-}
-async function readFuelTrackBackendSnapshot(client,{limit=200}={}){
- const personalSnapshot=await client.read({limit});
- try{
-  const sharedSummary=await client.sharedSummary({limit});
-  const snapshot=mergeFuelTrackSharedSummary(personalSnapshot,sharedSummary);
-  if(!snapshot)throw new ApiError('FuelTrack shared summary did not reconcile with the signed full read.',502);
-  return {snapshot,personalSnapshot,sharedSummaryAvailable:true};
- }catch(error){
-  return {
-   snapshot:{...personalSnapshot,sharedSummaryStatus:'UNAVAILABLE'},
-   personalSnapshot,
-   sharedSummaryAvailable:false
-  };
- }
 }
 function canRequestBulk(board){
  return auth.isSignedIn&&state.edit&&canBulkEditBoard(board)&&
@@ -2730,6 +2380,24 @@ function canRequestBulk(board){
 /** Non-destructive loaded-row filters, isolated to the current signed board. */
 const boardViewFilter={person:'',status:'',sort:'board'};
 let boardViewFilterScope='';
+let boardFilters=defaultFilters(),boardFilterMode='quick',boardFilterColumns=[];
+let boardQuickPanelView=null;
+let boardPinThrough='',boardPinKeys=[],disposePinOffsets=null,boardDisplay=defaultDisplay();
+let boardGrouping={key:'',direction:'asc',showEmpty:false,scope:'board'},boardGroupingColumns=[];
+let boardSearchKeys=null,boardSortKey='',boardSortDirection='asc',boardSearchColumns=[],boardSortRules=[],boardSortRuleSeq=1;
+function enhancedBoardSearch(){return !!state.board?.board&&!moduleByBoardName(state.board.board.name)&&!isProtectedBoard(state.board.board);}
+function makeBoardSortRule(key='',direction='asc'){return {id:'sr'+boardSortRuleSeq++,key,direction:direction==='desc'?'desc':'asc'};}
+function ensureBoardSortRules(){if(!Array.isArray(boardSortRules)||!boardSortRules.length)boardSortRules=[makeBoardSortRule(boardSortKey||'',boardSortDirection||'asc')];for(const rule of boardSortRules){rule.key=rule.key||'';rule.direction=rule.direction==='desc'?'desc':'asc';if(!rule.id)rule.id='sr'+boardSortRuleSeq++;}return boardSortRules;}
+function syncBoardSortFromRules(){ensureBoardSortRules();const active=boardSortRules.find(r=>r.key)||boardSortRules[0]||{key:'',direction:'asc'};boardSortKey=active.key||'';boardSortDirection=active.direction==='desc'?'desc':'asc';boardViewFilter.sort='board';}
+function openBoardSortMenu(focusSelector=''){const details=root?.querySelector?.('details[name="mb-board-toolbar"]:has(.mb71-sort-panel)');if(details){details.open=true;if(focusSelector){const el=details.querySelector(focusSelector);el?.focus?.({preventScroll:true});}}return details;}
+function reorderBoardSortRules(ids){const lookup=new Map(ensureBoardSortRules().map(r=>[r.id,r]));boardSortRules=ids.map(id=>lookup.get(id)).filter(Boolean);for(const rule of lookup.values())if(!boardSortRules.includes(rule))boardSortRules.push(rule);syncBoardSortFromRules();}
+function restoreBoardSearch({panel=false,find='',focus='search',caret=null}={}){
+ const host=root.querySelector('.mb71-search');if(!host)return;setSearchPanel(host,panel);syncSearchChecks(host);
+ if(panel){host.querySelector('[data-mb71-find]').value=find;filterColumnChoices(host,find);}
+ const input=focus==='find'?host.querySelector('[data-mb71-find]'):host.querySelector('#search-board-items');
+ input?.focus({preventScroll:true});if(input&&caret!==null)input.setSelectionRange(caret,caret);
+}
+
 function applyBoardViewFilter(rows){
  const filtered=rows.filter(item=>
   (!boardViewFilter.person||String(item.assignee_id||'')===boardViewFilter.person)&&
@@ -2751,6 +2419,10 @@ const boardGroupCollapsedByScope=new Map();
 const boardGroupTransientExpanded=new Set();
 const boardGroupRevisions=new Map();
 const boardGroupSaveBusy=new Set();
+// Personal, in-tab preference; no shared board mutation.
+const boardGroupCountAlwaysByScope=new Set();
+function groupPreviewColor(groupId){return normalizeGroupAccent(state.board?.groups?.find(g=>g.id===groupId)?.accent_color);}
+function groupCountScope(){return boardGroupCollapseKey('count-visibility');}
 function boardGroupCollapseKey(groupId){
  return [state.context?.user_id,state.context?.workspace_id,state.boardId,groupId].join('|');
 }
@@ -2787,6 +2459,7 @@ async function readBoardGroupPreferences(snapshot){
 function boardGroupCollapsed(groupId,count){
  const search=String(state.boardItemSearch||'').trim().toLowerCase();
  const viewFiltered=!!(boardViewFilter.person||boardViewFilter.status);
+ if((search||filterCount(boardFilters)>0)&&enhancedBoardSearch())return false;
  if((search||viewFiltered)&&(state.board?.items||[]).some(i=>
    i.group_id===groupId&&(!search||String(i.title||'').toLowerCase().includes(search))&&
    (!boardViewFilter.person||i.assignee_id===boardViewFilter.person)&&
@@ -2867,46 +2540,72 @@ function groupHeading(group,count){
  const activeCount=Number.isSafeInteger(group.active_item_count)?group.active_item_count:null;
  const archivedCount=Number.isSafeInteger(group.archived_item_count)?group.archived_item_count:null;
  const archiveSuffix=boardGroupArchiveSuffix(activeCount,archivedCount);
- const groupCountLabel=persistedCount===null?
+ const ordinaryHeading=enhancedBoardSearch();
+ const groupCountLabel=ordinaryHeading?boardGroupCountLabel({count,persistedCount,
+  partial:state.board?.pagination?.has_more===true,
+  label:state.boardUi?.status==='VERIFIED_READ'?state.boardUi.primaryLabel:'Item',archiveSuffix}):persistedCount===null?
   count+' item'+(count===1?'':'s')+(state.board?.pagination?.has_more===true?' shown':''):
   count===persistedCount?persistedCount+' items'+archiveSuffix:
    'Showing '+count+' of '+persistedCount+' items'+archiveSuffix;
+ const hoverOnly=!boardGroupCountAlwaysByScope.has(groupCountScope());
+ const groupMenu=ordinaryHeading?renderGroupMenu({id:group.id,title:group.title||'Group',label:state.boardUi?.status==='VERIFIED_READ'?state.boardUi.primaryLabel:'Item',collapsed,
+  allCollapsed:(state.board.groups||[]).every(g=>boardGroupCollapsed(g.id,0)),hoverOnly,
+  editable:state.edit&&canManuallyEditBoard(state.board.board,true),canDelete:ordinaryDelete&&persistedCount!==null,canArchive:ordinaryDelete&&persistedCount!==null,
+  canSelect:!collapsed&&items.length>0,allSelectable:state.board.pagination?.loaded===true&&state.board.pagination?.has_more===false&&activeCount===count&&archivedCount===0,
+  canExport:canManuallyEditBoard(state.board.board,true),isTop:state.board.groups?.[0]?.id===group.id,
+  canReorder:state.edit&&canManuallyEditBoard(state.board.board,true)&&!isStandaloneApplicationBoard(state.board.board),
+  canCollapseSubitems:true,
+  groupOperations:state.edit&&canManuallyEditBoard(state.board.board,true)&&!isStandaloneApplicationBoard(state.board.board),
+  canTransfer:state.boardManage===true,
+  boards:state.boards.filter(b=>b.id!==state.boardId&&b.status==='active'&&b.member_role==='owner'&&!isProtectedBoard(b)&&!isStandaloneApplicationBoard(b)&&!moduleByBoardName(b.name)).map(b=>({id:b.id,name:b.name,description:b.description,board_type:b.board_type}))}):'';
  const fuelTrackEditable=state.edit&&state.board?.board?.id===FUELTRACK_V3_ID&&
   state.board?.board?.name==='FuelTrack+ v3'&&
   String(state.board.board.description||'').startsWith('[APSYNTRA:MODULE:fueltrack:v1]');
- if(editing)return '<div class="group-heading board-group-editing" data-group-id="'+id+'">'+
+ const tone=ordinaryHeading?Array.from(String(group.id)).reduce((sum,ch)=>sum+ch.charCodeAt(0),0)%6:Math.max(0,(state.board?.groups||[]).findIndex(g=>g.id===group.id))%6;
+ const previewColor=ordinaryHeading?groupPreviewColor(group.id):null;
+ const previewAttr=groupColorAttribute(previewColor);
+ if(editing&&ordinaryHeading)return '<div class="group-heading board-group-editing mb122-group-heading mb123-group-editing mb124-inline-group" data-group-id="'+id+'" data-mb-edit-tone="'+tone+'" data-group-collapsed="'+collapsed+'"'+previewAttr+'>'+
+  '<span class="mb124-group-menu-space" aria-hidden="true"></span><span class="board-group-toggle mb124-edit-chevron" aria-hidden="true">'+boardGroupChevron(collapsed)+'</span>'+
+  '<form class="board-group-inline-form mb124-group-form" data-group-inline-form="'+id+'" data-mb124-inline-rename data-aps-input-native>'+
+  '<label class="sr-only" for="group-title-'+id+'">Group name</label>'+renderGroupColorPicker(previewColor,state.groupEditBusy)/* mb124-group-color */+
+  '<input id="group-title-'+id+'" name="title" required maxlength="120" autocomplete="off" value="'+title+'"'+(state.groupEditBusy?' readonly':'')+' />'+
+  '</form>'+(state.board?.pagination?.loaded===true?'<small>'+e(groupCountLabel)+'</small>':'')+'</div>';
+ if(editing)return '<div class="group-heading board-group-editing'+(ordinaryHeading?' mb123-group-editing':'')+'" data-group-id="'+id+'">'+
   '<form class="board-group-inline-form" data-group-inline-form="'+id+'">'+
   '<label class="sr-only" for="group-title-'+id+'">Group name</label>'+
   '<input id="group-title-'+id+'" name="title" required maxlength="120" value="'+title+'"'+(state.groupEditBusy?' disabled':'')+' />'+
   '<button type="submit" class="primary"'+(state.groupEditBusy?' disabled':'')+'>Save</button>'+
   '<button type="button" class="secondary" data-action="group-inline-cancel"'+(state.groupEditBusy?' disabled':'')+'>Cancel</button>'+
-  '</form></div>';
- const tone=Math.max(0,(state.board?.groups||[]).findIndex(g=>g.id===group.id))%6;
+  '</form>'+(ordinaryHeading&&state.board?.pagination?.loaded===true?'<small>'+e(groupCountLabel)+'</small>':'')+'</div>';
  if(collapsed){
   const complete=state.board?.pagination?.loaded===true&&
    state.board?.pagination?.has_more!==true;
   const totalCount=persistedCount??count;
-  return '<section class="board-collapsed-group board-group-tone-'+tone+'" data-group-id="'+id+'" data-group-collapsed="true">'+
+  return '<section class="board-collapsed-group board-group-tone-'+tone+(ordinaryHeading?' mb123-collapsed':'')+'" data-group-id="'+id+'" data-group-collapsed="true"'+previewAttr+'>'+
    renderBoardCollapsedRollup({detail:state.board,items,columns,layout,complete,
-    groupId:group.id,groupTitle:group.title||'Group',itemCount:totalCount})+
-   (state.edit?'<details class="board-group-actions board-collapsed-group-menu"><summary aria-label="Actions for '+displayTitle+'">⋯</summary>'+
+    groupId:group.id,groupTitle:group.title||'Group',itemCount:totalCount,...(ordinaryHeading?{countLabel:groupCountLabel,ordinary:true}: {})})+
+   (ordinaryHeading?groupMenu:state.edit?'<details class="board-group-actions board-collapsed-group-menu"><summary aria-label="Actions for '+displayTitle+'">⋯</summary>'+
     '<div class="board-group-actions-list"><button type="button" data-action="group-inline-edit" data-id="'+id+'">Edit name inline</button>'+
     '<button type="button" data-action="board-group-toggle" data-id="'+id+'">Expand group</button>'+
     '<button type="button" data-action="group-select-visible" data-id="'+id+'">Select visible records</button>'+
-    (ordinaryDelete?'<button type="button" data-action="group-delete-empty" data-id="'+id+'">Delete group</button>':
+    (ordinaryDelete&&persistedCount!==null?'<button type="button" data-action="group-delete-empty" data-id="'+id+'">Delete group</button><button type="button" data-action="group-archive-empty" data-id="'+id+'">Archive group</button>':
      managedDelete?'<button type="button" data-action="managed-group-delete-empty" data-id="'+id+'">Delete empty group</button>':
      managedEmpty?'<button type="button" data-action="group-hide-empty" data-id="'+id+'">Hide empty group (reversible)</button>':'')+
     '</div></details>':'')+'</section>';
  }
- return '<div class="group-heading'+(collapsed?' is-collapsed':'')+'" data-group-id="'+id+'" data-group-collapsed="'+collapsed+'">'+
-  '<button type="button" class="board-group-toggle" data-action="board-group-toggle" data-id="'+id+'" aria-expanded="'+(!collapsed)+'" aria-label="'+(collapsed?'Expand ':'Collapse ')+displayTitle+' group">'+(collapsed?'▸':'▾')+'</button><h3>'+displayTitle+'</h3>'+
+ if(ordinaryHeading)return '<div class="group-heading mb122-group-heading mb123-group-heading'+(hoverOnly?' mb123-count-hover':'')+'" data-group-id="'+id+'" data-group-collapsed="false"'+previewAttr+'>'+groupMenu+
+  '<button type="button" class="board-group-toggle" data-action="board-group-toggle" data-id="'+id+'" aria-expanded="true" aria-label="Collapse '+displayTitle+' group" data-aps-board-tip="Collapse group" data-aps-board-tip-side="top">'+boardGroupChevron(collapsed)+'</button><h3>'+
+  (state.edit?'<button type="button" class="mb123-group-title" data-action="group-inline-edit" data-id="'+id+'">'+displayTitle+'</button>':displayTitle)+'</h3>'+
+  (state.board?.pagination?.loaded===true?'<small>'+e(groupCountLabel)+'</small>':'')+'</div>';
+ return '<div class="group-heading'+(ordinaryHeading?' mb122-group-heading':'')+(collapsed?' is-collapsed':'')+'" data-group-id="'+id+'" data-group-collapsed="'+collapsed+'">'+
+  '<button type="button" class="board-group-toggle" data-action="board-group-toggle" data-id="'+id+'" aria-expanded="'+(!collapsed)+'" aria-label="'+(collapsed?'Expand ':'Collapse ')+displayTitle+' group">'+(ordinaryHeading?boardGroupChevron(collapsed):(collapsed?'▸':'▾'))+'</button><h3>'+displayTitle+'</h3>'+
   (fuelTrackEditable?'<button type="button" class="board-group-rename-trigger" data-action="group-inline-edit" data-id="'+id+'" aria-label="Edit name inline for '+displayTitle+'" title="Edit name inline">✎ <span>Edit name</span></button>':'')+
-  (state.board?.pagination?.loaded===true?'<small>'+groupCountLabel+'</small>':'')+
+  (state.board?.pagination?.loaded===true?'<small>'+e(groupCountLabel)+'</small>':'')+
   (state.edit?'<details class="board-group-actions"><summary aria-label="Actions for '+displayTitle+
    '" title="Group actions">⋮</summary><div class="board-group-actions-list">'+
    '<button type="button" data-action="group-inline-edit" data-id="'+id+'">Edit name inline</button>'+
    '<button type="button" data-action="group-select-visible" data-id="'+id+'">Select visible records</button>'+
-   (ordinaryDelete?'<button type="button" data-action="group-delete-empty" data-id="'+id+'">Delete group</button>':
+   (ordinaryDelete&&persistedCount!==null?'<button type="button" data-action="group-delete-empty" data-id="'+id+'">Delete group</button><button type="button" data-action="group-archive-empty" data-id="'+id+'">Archive group</button>':
     managedDelete?'<button type="button" data-action="managed-group-delete-empty" data-id="'+id+'">Delete empty group</button>':
     managedEmpty?'<button type="button" data-action="group-hide-empty" data-id="'+id+'">Hide empty group (reversible)</button>':'')+
    '</div></details>':'')+'</div>';
@@ -2971,7 +2670,7 @@ function renderAppOjtGate(){
   void syncFuelTrackReact({container:null});
   void syncTradeLinkReact({container:null});
   tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
-  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact({disposeApproval:true});
+  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
   root.innerHTML=markup;
 }
 async function prepareAppOjtGate(force=false){
@@ -3145,8 +2844,7 @@ function renderTimeTrackerApplication(){
   const snapshot=sharedOjtOverview
    ?projectTimeTrackerOjtView(state.ttAttendance,timeTrackerOjtScope()?state.ttOjtSelected:null,timeTrackerOjtScope()?state.ttOjtSnapshot:null,now)
    :timeTrackerDisplaySnapshot();
-  // The loading shell, not the React toolbar, owns Log until its signed data arrives.
-  if(snapshot?.status==='VERIFIED_READ'&&snapshot.clockOnly!==true){
+  if(snapshot?.status==='VERIFIED_READ'){
    const ojtMode=sharedOjtOverview&&state.ttAttendance.ojtRoster.mode==='SHARED_LOGIN';
    const records=timeTrackerLogRowsForSnapshot(snapshot);
    const avatarPaths=new Map();
@@ -3223,7 +2921,7 @@ function renderTimeTrackerApplication(){
   mapEnabled:auth.isSignedIn&&state.ttAttendance?.status==='VERIFIED_READ'&&timeTrackerMapEligible(),
   mapTheme:state.ttGpsFilters.theme==='dark'?'dark':'map',
   gpsEligible:timeTrackerGpsEvidenceEligible(),
-  gpsData:state.ttGpsData,gpsView:state.ttGpsView,gpsFilters:state.ttGpsFilters,geofence:state.ttGeofence,geofenceDraft:state.ttGeofenceDraft,geofenceAssignDraft:state.ttGeofenceAssignDraft,geofenceBusy:state.ttGeofenceBusy,geofenceError:state.ttGeofenceError,geofenceSuccess:state.ttGeofenceSuccess,
+  gpsData:state.ttGpsData,gpsView:state.ttGpsView,gpsFilters:state.ttGpsFilters,
   gpsBusy:state.ttGpsBusy,gpsError:state.ttGpsError,
   gpsDiagnosticsAvailable:getTimeTrackerGpsDiagnostics().events.length>0
  });
@@ -3282,18 +2980,16 @@ function mountFundTrackerPresentation(){
   state.context?.workspace_id===candidate.workspaceId&&state.boardId===candidate.boardId&&
   state.frtFinance===candidate.result;
  if(!current())return;
- if(container.hasAttribute('data-frt-react-root')&&mountFundTrackerRegistryReact({container,...candidate,auth,api:db}))return;
  // A delayed bundle must not replace a native form the user has begun editing.
  let interacted=false;
  const events=['pointerdown','focusin','input','change','keydown'];
  const retainNative=()=>{interacted=true;};
- const interactionScope=container.closest('.frt-ref')||container;
- for(const event of events)interactionScope.addEventListener(event,retainNative,{capture:true,once:true});
+ for(const event of events)container.addEventListener(event,retainNative,{capture:true,once:true});
  void prepareFundTrackerRegistryReact().then(ready=>{
-  if(ready&&current()&&!interacted&&!interactionScope.contains(document.activeElement))
+  if(ready&&current()&&!interacted&&!container.contains(document.activeElement))
    mountFundTrackerRegistryReact({container,...candidate,auth,api:db});
  }).finally(()=>{
-  for(const event of events)interactionScope.removeEventListener(event,retainNative,true);
+  for(const event of events)container.removeEventListener(event,retainNative,true);
  });
 }
  let fuelTrackReactScreen = null;
@@ -3374,41 +3070,13 @@ function materialSourcingFeatureProjection(detail=state.board,boardEdit=state.ed
  return projectMaterialSourcingFeatures({
   role:detail?.materialRole,capabilities:detail?.materialCapabilities,
   boardView:detail?.materialBoardView===true,
-  requestorRegisterCreate:detail?.materialRequestorRegisterCreate===true,
   boardEdit:!ordinaryOnly&&boardEdit===true
  });
-}
-function materialSourcingNavigationReady(){
- return auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
-  state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'&&
-  state.board?.board?.workspace_id===state.context?.workspace_id&&isMaterialTrackerBoard(state.board);
-}
-function materialRegisterCreateMode(){
- if(!materialSourcingNavigationReady()||!state.mrhAddView)return null;
- const features=materialSourcingFeatureProjection();
- return features.canCreateMaterial?'admin':features.canCreateRegisterAsRequestor?'requestor':null;
-}
-function writeMaterialSourcingView(view,mode='replace'){
- if(!materialSourcingView(location.hash))return;
- const href=materialSourcingHref(view,location.hash);
- if(location.hash!==href)history[mode==='push'?'pushState':'replaceState'](null,'',location.pathname+location.search+href);
- approvedRouteHash=href;
-}
-function selectMaterialSourcingView(view,{focusEditor=false}={}){
- if(!materialSourcingNavigationReady()||state.mrhAddBusy||
-    (view==='add'&&materialSourcingFeatureProjection().canOpenAddMaterial!==true))return false;
- const adding=view==='add';
- if(state.mrhAddView!==adding){state.mrhAddView=adding;render();}
- if(adding&&focusEditor)root.querySelector('#mrh-add-partNumber')?.focus({preventScroll:true});
- return true;
 }
 let pendingMaterialRegistry=null;
 const preparedMaterialRegistryHosts=new WeakSet();
 function renderMaterialSourcingTracker(detail,filters,now,options){
  pendingMaterialRegistry=null;
- const previous=root.querySelector('.ms-native-sourcing');
- const previousView=previous?.classList.contains('ms-native-sourcing--add')?'add':'list';
- const overviewOpen=previousView===(options.view||'list')&&previous?.querySelector('.ms-native-metrics-panel')?.open===true;
  const workspaceId=state.context?.workspace_id;
  if(!auth.isSignedIn||state.context?.user_id!==auth.userId||state.workspaceTransitionPending||
     detail?.board?.workspace_id!==workspaceId)
@@ -3417,7 +3085,7 @@ function renderMaterialSourcingTracker(detail,filters,now,options){
  const ordinaryOnly=ordinaryMaterialEntry(detail);
  const featureCapabilities=materialSourcingFeatureProjection(detail,options.canCreate===true);
  return renderNativeMaterialSourcing(detail,filters,now,{
-  ...options,overviewOpen,workspaceId,automatic:true,ordinaryOnly,featureCapabilities,
+  ...options,workspaceId,automatic:true,ordinaryOnly,featureCapabilities,
   canCreate:featureCapabilities.canCreateMaterial,
   canArchiveRestore:featureCapabilities.canArchiveRestore,
   onRegistryModel:model=>{
@@ -3436,7 +3104,7 @@ function mountSourcingOperationalReads(force=false,pricingOnly=false){
   state.context?.user_id===snapshot.userId&&state.context?.workspace_id===snapshot.workspaceId&&
   state.boardId===snapshot.boardId&&state.tab==='sourcing'&&!state.workspaceTransitionPending;
  // Mount before any native hydration starts, and never replace a live hydrated host.
- if(!preparedMaterialRegistryHosts.has(host)||host.hasAttribute('data-ms-react-root')){
+ if(!preparedMaterialRegistryHosts.has(host)){
   preparedMaterialRegistryHosts.add(host);
   if(requestCurrent()&&candidate?.detail===state.board&&candidate.workspaceId===snapshot.workspaceId&&
      candidate.userId===snapshot.userId){
@@ -3489,7 +3157,7 @@ function boardPage(){
    analytics:state.tradeLinkAnalytics,analyticsBusy:state.tradeLinkAnalyticsBusy,
    analyticsError:state.tradeLinkAnalyticsError,analyticsEnabled:TL03_ANALYTICS_ENABLED,
    draftView:state.tradeLinkDraft,canManage:state.boardManage,canReview:!state.boardManage,
-   canCreate:tradeLinkCanCreate(),actorId:state.context?.user_id||'',
+   canCreate:state.boardManage||state.tradeLinkModuleRole==='User',actorId:state.context?.user_id||'',
    actorName:name(),actorEmail:state.context?.profile?.email||'',actorModuleRole:state.tradeLinkModuleRole
   });
   return TRADELINK_REACT_HOST_MARKUP;
@@ -3501,6 +3169,7 @@ function boardPage(){
  if(boardViewFilterScope!==viewFilterScope){
   boardViewFilterScope=viewFilterScope;
   boardViewFilter.person='';boardViewFilter.status='';boardViewFilter.sort='board';
+  boardSearchKeys=null;boardSortKey='';boardSortDirection='asc';boardSortRules=[];boardGrouping={key:'',direction:'asc',showEmpty:false,scope:'board'};boardGroupingColumns=[];boardPinThrough='';boardPinKeys=[];boardDisplay=defaultDisplay();boardFilters=defaultFilters();boardFilterMode='quick';boardFilterColumns=[];boardQuickPanelView=null;
  }
  // TradeLink Draft archives retain signed Board/audit records, but are not
  // active Board items. Other boards keep their established archive presentation.
@@ -3555,8 +3224,46 @@ function boardPage(){
  const columns=moduleKey?boardGridColumns(state.board,{primaryTitle,columnLabels,allowCustom}):
   genericBoardColumns(state.board,{primaryTitle,columnLabels,minimal,
    hiddenVirtual:state.boardUi?.hiddenVirtual});
+ const enhancedSearch=enhancedBoardSearch()&&state.tab==='items';
+ const searchable=enhancedSearch?searchColumns(state.board,columns):[];
+ boardSearchColumns=searchable;
+ const groupingIndex=enhancedSearch?createSearchIndex(state.board,searchable):null;
+ const filterGroupMap=new Map(groups.map(g=>[g.id,g]));
+ boardFilterColumns=enhancedSearch?filterColumns(searchable):[];
+ if(enhancedSearch){const allowed=new Set(boardFilterColumns.map(c=>c.key));boardFilters.quick=boardFilters.quick.filter(f=>allowed.has(f.key));for(const g of boardFilters.groups)for(const r of g.rules)if(r.key&&!allowed.has(r.key)){r.key='';r.op='';r.value='';}}
+ const filtering=enhancedSearch&&filterCount(boardFilters)>0;
+ if(enhancedSearch){
+  const allowed=searchable.map(c=>c.key);
+  if(boardSearchKeys!==null)boardSearchKeys=boardSearchKeys.filter(k=>allowed.includes(k));
+  if(!allowed.includes(boardSortKey))boardSortKey='';
+  if(state.boardItemSearch.trim()||boardSortKey||filtering){
+   const index=groupingIndex,keys=boardSearchKeys??allowed;
+   const project=rows=>sortBoardRows(rows.filter(i=>matchesBoardColumns(index,i.id,keys,state.boardItemSearch)&&matchesFilters(i,boardFilters,boardFilterColumns,index,filterGroupMap)),index,boardSortKey,boardSortDirection);
+   for(const [id,rows] of groupedItems)groupedItems.set(id,project(rows));
+   ungroupedItems.splice(0,ungroupedItems.length,...project(ungroupedItems));
+  }
+ }
+ boardGroupingColumns=enhancedSearch?groupingColumns(state.board,searchable,groupingIndex):[];
+ const groupingColumn=boardGroupingColumns.find(c=>c.key===boardGrouping.key);
+ if(enhancedSearch&&!groupingColumn)boardGrouping={key:'',direction:'asc',showEmpty:false,scope:'board'};
+ const groupingActive=!!groupingColumn;
+ const groupingWithinTables=groupingActive&&boardGrouping.scope==='column';
+ const boardWideGrouping=groupingActive&&!groupingWithinTables;
+ if(groupingWithinTables){
+  const cluster=rows=>groupRowsWithinTable({detail:state.board,rows,index:groupingIndex,column:groupingColumn,direction:boardGrouping.direction});
+  for(const [id,rows] of groupedItems)groupedItems.set(id,cluster(rows));
+  ungroupedItems.splice(0,ungroupedItems.length,...cluster(ungroupedItems));
+ }
+ const projectedGroups=boardWideGrouping?projectGroups({detail:state.board,allRows:items,rows:[...groupedItems.values()].flat().concat(ungroupedItems),index:groupingIndex,column:groupingColumn,direction:boardGrouping.direction,showEmpty:boardGrouping.showEmpty}):[];
+ const searching=enhancedSearch&&!!state.boardItemSearch.trim();
+ const displayGroups=(searching||filtering)?shownGroups.filter(g=>groupedItems.get(g.id)?.length):shownGroups;
+ const noSearchResults=(searching||filtering)&&!displayGroups.length&&!ungroupedItems.length;
  const layout=loadBoardLayout(state.context,b.id,tabSpecs.map(t=>t.key),columns.map(c=>c.key),boardPreferences);
  if(minimal)layout.columns=itemOnlyColumnKeys(columns,state.boardUi);
+ const pinColumns=columns.map(c=>({...c,type:searchable.find(x=>x.key===c.key)?.type||state.board.columns?.find(x=>c.key==='col:'+x.id)?.data_type}));
+ boardPinKeys=enhancedSearch?pinChoices(pinColumns,layout).map(c=>c.key):[];
+ if(enhancedSearch&&!boardPinKeys.includes(boardPinThrough))boardPinThrough='';
+ if(enhancedSearch&&!boardWideGrouping){layout.pinThrough=boardPinThrough;layout.displayOptions=boardDisplay;layout.colorIndex=groupingIndex;layout.headerSort={key:boardSortKey,direction:boardSortDirection,keys:searchable.map(c=>c.key)};}
  const tabLookup=new Map(tabSpecs.map(t=>[t.key,t]));
  const tabOrder=applyBoardViewSettings(moduleKey==='timetracker'?tabSpecs:
   layout.tabs.map(k=>tabLookup.get(k)).filter(Boolean),state.boardUi);
@@ -3566,11 +3273,37 @@ function boardPage(){
  const preparedGrid=moduleKey&&state.tab==='items'?
   prepareBoardGrid(state.board,{primaryTitle,columnLabels,allowCustom}):null;
 
- const boardToolbarMore = `<details class="board-actions-menu"><summary aria-label="More board actions" title="More board actions">⋯</summary><div class="board-actions-popover"><button type="button" data-action="board-activity">Activity history</button><button type="button" data-action="board-members">People &amp; members</button><button type="button" data-action="board-structure">Advanced board settings &amp; views</button>${engineeringUi?'<button type="button" data-action="profile-rendering">Profile board rendering (5 seconds)</button>':''}<button type="button" data-action="board-layout-reset">Reset board layout</button><button type="button" data-action="refresh-board">Refresh board</button>${state.tab==='items'?'<button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button>':''}${state.edit&&canManuallyEditBoard(b,true)?'<button type="button" data-action="board-import">Import CSV/XLSX</button>':''}</div></details>`;
+ configureBoardRecoveryHosts();
+ const boardToolbarMore = renderBoardOptions({canExport:state.tab==='items'&&canManuallyEditBoard(b,true),canImport:state.edit&&canManuallyEditBoard(b,true),canRename:BOARD_CARD_LIFECYCLE_ENABLED&&state.boardManage===true&&!isProtectedBoard(b),canFavorite:!!state.context?.user_id,canTerminology:state.boardManage===true&&state.boardUi?.status==='VERIFIED_READ'&&state.tab==='items'&&BOARD_STRUCTURE_ADMIN_ENABLED,items:state.tab==='items',engineering:engineeringUi});
+ const boardToolbarIcon=(kind)=>({
+  plus:'<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 4.25v11.5M4.25 10h11.5"/></svg>',
+  chevron:'<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5.75 7.5 4.25 4.25 4.25-4.25"/></svg>',
+  search:'<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.4" cy="8.4" r="6"/><path d="m12.8 12.8 4.3 4.3"/></svg>',
+  person:'<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><circle cx="10" cy="7.2" r="2.6"/><path d="M4.8 15.8a5.8 5.8 0 0 1 10.4 0"/></svg>',
+  filter:'<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h16l-6 7v5l-4 2v-7z"/></svg>',
+  sort:'<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17V3m-3 3 3-3 3 3m5-3v14m-3-3 3 3 3-3"/></svg>',
+  hide:'<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.75 10s2.9-5 8.25-5 8.25 5 8.25 5-2.9 5-8.25 5-8.25-5-8.25-5Z"/><circle cx="10" cy="10" r="2.4"/></svg>',
+  group:'<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3.5" width="16" height="13" rx="1"/><path d="M6 4v12"/><rect x="9" y="7" width="5.5" height="6" rx=".4" fill="currentColor" stroke="none"/></svg>',
+  more:'<svg viewBox="0 0 20 20" width="15" height="15" fill="currentColor" aria-hidden="true"><circle cx="4.2" cy="10" r="1.35"/><circle cx="10" cy="10" r="1.35"/><circle cx="15.8" cy="10" r="1.35"/></svg>'
+ }[kind]||'');
+ const noun=String(primaryTitle||'item').trim().toLowerCase();
+ const plural=noun.endsWith('s')?noun:/[^aeiou]y$/.test(noun)?noun.slice(0,-1)+'ies':noun+'s';
+ const toolbarPrimaryLabel='New '+noun;
+ const toolbarPersonOptions=(state.board.members||[]).filter(m=>m.user_id).map(m=>'<option value="'+e(m.user_id)+'"'+(boardViewFilter.person===m.user_id?' selected':'')+'>'+e(m.display_name||m.email||'Member')+'</option>').join('');
+ const toolbarStatusOptions=boardStatusOptions.map(s=>'<option value="'+e(s)+'"'+(boardViewFilter.status===s?' selected':'')+'>'+e(s)+'</option>').join('');
+ const toolbarSortOptions=[['board','Board order'],['title_asc','Item A–Z'],['title_desc','Item Z–A'],['due_asc','Due date ↑'],['due_desc','Due date ↓']].map(([value,label])=>'<option value="'+value+'"'+(boardViewFilter.sort===value?' selected':'')+'>'+label+'</option>').join('');
+ const toolbarMarkup=''+
+  (state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)&&boardWideGrouping?'<button type="button" class="primary" disabled>'+e(toolbarPrimaryLabel)+' '+boardToolbarIcon('chevron')+'</button>':state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)?'<div class="board-toolbar-split board-toolbar-primary-split"><button class="primary board-toolbar-primary-main" data-action="new-item"><span>'+e(toolbarPrimaryLabel)+'</span></button><details class="board-tool-menu board-new-menu" name="mb-board-toolbar"><summary class="board-toolbar-primary-caret" aria-label="New item options">'+boardToolbarIcon('chevron')+'</summary><div class="board-tool-menu-panel"><button type="button" data-action="new-group">'+toolbar71Icon('group')+'<span>New group of '+e(plural)+'</span></button><button type="button" data-action="board-import">'+toolbar71Icon('import')+'<span>Import '+e(plural)+'</span></button></div></details></div>':'')+
+  (enhancedSearch?renderColumnSearch(searchable,boardSearchKeys??searchable.map(c=>c.key),state.boardItemSearch):'<label class="search-wrap board-toolbar-search" data-aps-search-native><span class="board-toolbar-search-icon">'+boardToolbarIcon('search')+'</span><input id="search-board-items" class="search-input" aria-label="Search board items" placeholder="Search" value="'+e(state.boardItemSearch)+'" /></label>')+
+  '<details class="board-tool-menu" name="mb-board-toolbar"><summary data-aps-board-tip="Filter board by person"><span class="board-tool-summary-inner"><span class="board-tool-icon">'+boardToolbarIcon('person')+'</span><span>Person</span></span></summary><div class="board-tool-menu-panel"><label for="board-person-filter">Assigned person</label><select id="board-person-filter" name="board-person-filter"><option value="">All people</option>'+toolbarPersonOptions+'</select></div></details>'+
+  (enhancedSearch?'<details class="board-tool-menu board-tool-menu-split mb90-filter'+(filtering?' mb90-active':'')+'" name="mb-board-toolbar"><summary data-aps-board-tip="Filter board by anything"><span class="board-tool-summary-split"><span class="split-main"><span class="board-tool-icon">'+boardToolbarIcon('filter')+'</span><span>Filter'+(filtering?' / '+filterCount(boardFilters):'')+'</span></span><span class="split-caret" role="button" tabindex="0" aria-label="Advanced filters">'+boardToolbarIcon('chevron')+'</span></span></summary>'+renderFilterPanel({columns:boardFilterColumns,all:items,visible:[...groupedItems.values()].flat().concat(ungroupedItems),index:groupingIndex,groups:filterGroupMap,cfg:boardFilters,noun,plural,partial:state.board.pagination?.has_more===true||state.board.pagination?.loaded!==true,mode:boardFilterMode})+'</details>':'<details class="board-tool-menu board-tool-menu-split" name="mb-board-toolbar"><summary data-aps-board-tip="Filter board by anything"><span class="board-tool-summary-split"><span class="split-main"><span class="board-tool-icon">'+boardToolbarIcon('filter')+'</span><span>Filter</span></span><span class="split-caret">'+boardToolbarIcon('chevron')+'</span></span></summary><div class="board-tool-menu-panel"><label for="board-status-filter">Status</label><select id="board-status-filter" name="board-status-filter"><option value="">All statuses</option>'+toolbarStatusOptions+'</select></div></details>')+
+  '<details class="board-tool-menu" name="mb-board-toolbar"><summary data-aps-board-tip="Sort board by any column"><span class="board-tool-summary-inner"><span class="board-tool-icon">'+boardToolbarIcon('sort')+'</span><span>Sort</span></span></summary>'+(enhancedSearch?renderSortPanel(searchable,ensureBoardSortRules()):'<div class="board-tool-menu-panel"><label for="board-sort-mode">Sort displayed rows</label><select id="board-sort-mode" name="board-sort-mode">'+toolbarSortOptions+'</select></div>')+'</details>'+
+  '';
  return `<div class="page-head"><div><span class="label-top">Workspace / ${e(workspaceName())} / Board</span>
- <h1>${e(b.name)}</h1><p>${e(publicBoardDescription(b))}</p></div>
+ ${renderBoardTitleInfo(state.board,{people:normalizeBoardPeople(state.board,{boardId:b.id,workspaceId:b.workspace_id}),context:state.context,canEdit:BOARD_CARD_LIFECYCLE_ENABLED&&state.boardManage===true&&!isProtectedBoard(b),onSave:boardTitleInlineWriter(b,state.context)})}<p>${e(publicBoardDescription(b))}</p></div>
  <div class="head-actions">
  ${isMaterialSourcingBoard(b)&&state.edit&&['items','sourcing'].includes(state.tab)?'<button class="primary" data-action="mrh-new-part">＋ New part number</button>':''}
+ ${renderBoardHeaderQuickActions(state.context)}
  ${boardInviteControl(normalizeBoardPeople(state.board,{boardId:b.id,workspaceId:b.workspace_id}))}
  ${boardToolbarMore}
  </div></div>
@@ -3583,16 +3316,12 @@ function boardPage(){
   '>'+t.label+'</a></div>').join('')}</div>
 
 <div data-board-live-content>
-${state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)?renderMaterialSourcingTracker(state.board,state.mrhTrackerFilters,new Date(),{canCreate:state.edit===true,view:state.mrhAddView?'add':'list'}):state.tab==='fueltrack'&&isFuelTrackV3ApplicationBoard(b)?renderFuelTrackV3Application({detail:state.board,section:state.fuelTrackSection,actorName:name(),analyticsRenderer:renderFuelTrackAnalytics,analyticsView:state.fuelTrackAnalyticsView,analyticsRange:state.fuelTrackAnalyticsRange,analyticsMetric:state.fuelTrackAnalyticsMetric,requestsRenderer:renderFuelTrackRequests,requestsFilters:state.fuelTrackRequestFilters,activity:{snapshot:state.fuelTrackActivity,boardId:state.boardId,workspaceId:state.context?.workspace_id,filters:state.fuelTrackActivityFilters,busy:state.fuelTrackActivityBusy,error:state.fuelTrackActivityError},backend:{snapshot:state.fuelTrackBackend?.snapshot||null,analytics:state.fuelTrackBackend?.analytics||null,busy:state.fuelTrackBackendBusy,message:state.fuelTrackBackendError,error:state.fuelTrackBackendError,receiptLink:state.fuelTrackReceiptLink,refuelingDialog:state.fuelTrackRefuelingDialog,preflight:state.fuelTrackPreflight,preflightBusy:state.fuelTrackPreflightBusy}}):state.tab==='fueltrans'&&moduleKey==='fueltrans'?'<div id="fueltrans-native-host"></div>':state.tab==='finance'&&moduleByBoardName(b.name)?.key==='frt'?renderFundTrackerApplication():state.tab==='attendance'&&moduleByBoardName(b.name)?.key==='timetracker'?renderTimeTrackerNative({result:state.ttAttendance,busy:state.ttBusy,clockPending:!!state.ttClockPending,otExpandedRequestIds:state.ttOtExpandedRequestIds,clockPendingAction:state.ttClockPending?.action||'clock-out',error:state.ttError,success:state.ttSuccess,period:state.ttReportPeriod,view:state.ttView,employeesSearch:state.ttEmployeesSearch,employeesTab:state.ttEmployeesTab,employeesDepartment:state.ttEmployeesDepartment,overviewFilters:state.ttOverviewFilters,logFilters:state.ttLogFilters,reportFilters:state.ttReportFilters,calendarMonth:state.ttCalendarMonth,calendarSelectedDay:state.ttCalendarSelectedDay,otFilters:state.ttOtFilters,otManualVisibleCount:state.ttOtManualVisibleCount,otModalOpen:state.ttOtModalOpen,otDraft:state.ttOtDraft,hoursWeekOffset:state.ttHoursWeekOffset,hoursMonth:state.ttHoursMonth,hoursSelectedDay:state.ttHoursSelectedDay,teamEligible:state.roleVerified===true,teamDirectory:state.ttTeam,teamFilters:state.ttTeamFilters,teamBusy:state.ttTeamBusy,teamError:state.ttTeamError,monitorResult:state.ttMonitor,monitorHistory:state.ttMonitorHistory,monitorBusy:state.ttMonitorBusy,monitorError:state.ttMonitorError,logGpsEligible:timeTrackerLogGpsEligible(),logGpsData:state.ttLogGpsData,logGpsBusy:state.ttLogGpsBusy,logGpsError:state.ttLogGpsError,logGpsErrorRecordId:state.ttLogGpsErrorRecordId,logExpandedRecordIds:state.ttLogExpandedIds,adminEligible:state.ttAttendance?.access?.moduleRole==='System Admin',adminDirectory:state.ttLogAdminEditor?.directory||state.ttAttendance?.access?.overviewDirectory||[],adminSelectedIds:state.ttLogSelectedIds,adminEditor:state.ttLogAdminEditor,adminBusy:state.ttLogAdminBusy,adminError:state.ttLogAdminError,adminSuccess:state.ttLogAdminSuccess,mapEnabled:auth.isSignedIn&&state.ttAttendance?.status==='VERIFIED_READ'&&timeTrackerMapEligible(),mapTheme:state.ttGpsFilters.theme==='dark'?'dark':'map',
- gpsEligible:timeTrackerGpsEvidenceEligible(),gpsData:state.ttGpsData,gpsView:state.ttGpsView,gpsFilters:state.ttGpsFilters,geofence:state.ttGeofence,geofenceDraft:state.ttGeofenceDraft,geofenceAssignDraft:state.ttGeofenceAssignDraft,geofenceBusy:state.ttGeofenceBusy,geofenceError:state.ttGeofenceError,geofenceSuccess:state.ttGeofenceSuccess,gpsBusy:state.ttGpsBusy,gpsError:state.ttGpsError}):state.tab==='tradelink'&&moduleKey==='tradelink'?renderTradeLinkApplication({detail:state.board,section:state.tradeLinkSection,workspaceId:state.context?.workspace_id,activity:{events:state.tradeLinkActivity,busy:state.tradeLinkActivityBusy,error:state.tradeLinkActivityError},analytics:state.tradeLinkAnalytics,analyticsBusy:state.tradeLinkAnalyticsBusy,analyticsError:state.tradeLinkAnalyticsError,analyticsEnabled:TL03_ANALYTICS_ENABLED,draftView:state.tradeLinkDraft,canManage:state.boardManage,canReview:!state.boardManage,canCreate:tradeLinkCanCreate(),actorId:state.context?.user_id||'',actorName:name(),actorEmail:state.context?.profile?.email||'',actorModuleRole:state.tradeLinkModuleRole}):state.tab==='issues'?issuesPage():`
+${state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)?renderMaterialSourcingTracker(state.board,state.mrhTrackerFilters,new Date(),{canCreate:state.edit===true,view:state.mrhAddView?'add':'list'}):state.tab==='fueltrack'&&isFuelTrackV3ApplicationBoard(b)?renderFuelTrackV3Application({detail:state.board,section:state.fuelTrackSection,actorName:name(),analyticsRenderer:renderFuelTrackAnalytics,analyticsView:state.fuelTrackAnalyticsView,analyticsRange:state.fuelTrackAnalyticsRange,analyticsMetric:state.fuelTrackAnalyticsMetric,requestsRenderer:renderFuelTrackRequests,requestsFilters:state.fuelTrackRequestFilters,activity:{snapshot:state.fuelTrackActivity,boardId:state.boardId,workspaceId:state.context?.workspace_id,filters:state.fuelTrackActivityFilters,busy:state.fuelTrackActivityBusy,error:state.fuelTrackActivityError},backend:{snapshot:state.fuelTrackBackend?.snapshot||null,analytics:state.fuelTrackBackend?.analytics||null,busy:state.fuelTrackBackendBusy,message:state.fuelTrackBackendError,error:state.fuelTrackBackendError,receiptLink:state.fuelTrackReceiptLink,refuelingDialog:state.fuelTrackRefuelingDialog,preflight:state.fuelTrackPreflight,preflightBusy:state.fuelTrackPreflightBusy}}):state.tab==='fueltrans'&&moduleKey==='fueltrans'?'<div id="fueltrans-native-host"></div>':state.tab==='finance'&&moduleByBoardName(b.name)?.key==='frt'?renderFundTrackerApplication():state.tab==='attendance'&&moduleByBoardName(b.name)?.key==='timetracker'?renderTimeTrackerNative({result:state.ttAttendance,busy:state.ttBusy,clockPending:!!state.ttClockPending,otExpandedRequestIds:state.ttOtExpandedRequestIds,clockPendingAction:state.ttClockPending?.action||'clock-out',error:state.ttError,success:state.ttSuccess,period:state.ttReportPeriod,view:state.ttView,employeesSearch:state.ttEmployeesSearch,employeesTab:state.ttEmployeesTab,employeesDepartment:state.ttEmployeesDepartment,overviewFilters:state.ttOverviewFilters,logFilters:state.ttLogFilters,reportFilters:state.ttReportFilters,calendarMonth:state.ttCalendarMonth,calendarSelectedDay:state.ttCalendarSelectedDay,otFilters:state.ttOtFilters,otManualVisibleCount:state.ttOtManualVisibleCount,otModalOpen:state.ttOtModalOpen,otDraft:state.ttOtDraft,hoursWeekOffset:state.ttHoursWeekOffset,hoursMonth:state.ttHoursMonth,hoursSelectedDay:state.ttHoursSelectedDay,teamEligible:state.roleVerified===true,teamDirectory:state.ttTeam,teamFilters:state.ttTeamFilters,teamBusy:state.ttTeamBusy,teamError:state.ttTeamError,monitorResult:state.ttMonitor,monitorHistory:state.ttMonitorHistory,monitorBusy:state.ttMonitorBusy,monitorError:state.ttMonitorError,logGpsEligible:timeTrackerGpsEvidenceEligible(),logGpsData:state.ttLogGpsData,logGpsBusy:state.ttLogGpsBusy,logGpsError:state.ttLogGpsError,logGpsErrorRecordId:state.ttLogGpsErrorRecordId,logExpandedRecordIds:state.ttLogExpandedIds,adminEligible:state.ttAttendance?.access?.moduleRole==='System Admin',adminDirectory:state.ttLogAdminEditor?.directory||state.ttAttendance?.access?.overviewDirectory||[],adminSelectedIds:state.ttLogSelectedIds,adminEditor:state.ttLogAdminEditor,adminBusy:state.ttLogAdminBusy,adminError:state.ttLogAdminError,adminSuccess:state.ttLogAdminSuccess,mapEnabled:auth.isSignedIn&&state.ttAttendance?.status==='VERIFIED_READ'&&timeTrackerGpsEvidenceEligible(),mapTheme:state.ttGpsFilters.theme==='dark'?'dark':'map',
+ gpsEligible:timeTrackerGpsEvidenceEligible(),gpsData:state.ttGpsData,gpsView:state.ttGpsView,gpsFilters:state.ttGpsFilters,gpsBusy:state.ttGpsBusy,gpsError:state.ttGpsError}):state.tab==='tradelink'&&moduleKey==='tradelink'?renderTradeLinkApplication({detail:state.board,section:state.tradeLinkSection,workspaceId:state.context?.workspace_id,activity:{events:state.tradeLinkActivity,busy:state.tradeLinkActivityBusy,error:state.tradeLinkActivityError},analytics:state.tradeLinkAnalytics,analyticsBusy:state.tradeLinkAnalyticsBusy,analyticsError:state.tradeLinkAnalyticsError,analyticsEnabled:TL03_ANALYTICS_ENABLED,draftView:state.tradeLinkDraft,canManage:state.boardManage,canReview:!state.boardManage,canCreate:state.boardManage||state.tradeLinkModuleRole==='User',actorId:state.context?.user_id||'',actorName:name(),actorEmail:state.context?.profile?.email||'',actorModuleRole:state.tradeLinkModuleRole}):state.tab==='issues'?issuesPage():`
  <div class="toolbar board-customize-toolbar">
- ${state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)?'<button class="primary" data-action="new-item">＋ New item</button>':''}
- <div class="search-wrap board-toolbar-search"><svg class="board-toolbar-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path></svg><input id="search-board-items" class="search-input" aria-label="Search board items" placeholder="Search" value="${e(state.boardItemSearch)}" /></div>
- <details class="board-tool-menu"><summary>♙ Person</summary><div class="board-tool-menu-panel"><label for="board-person-filter">Assigned person</label><select id="board-person-filter" name="board-person-filter"><option value="">All people</option>${(state.board.members||[]).filter(m=>m.user_id).map(m=>'<option value="'+e(m.user_id)+'"'+(boardViewFilter.person===m.user_id?' selected':'')+'>'+e(m.display_name||m.email||'Member')+'</option>').join('')}</select></div></details>
- <details class="board-tool-menu"><summary>▽ Filter</summary><div class="board-tool-menu-panel"><label for="board-status-filter">Status</label><select id="board-status-filter" name="board-status-filter"><option value="">All statuses</option>${boardStatusOptions.map(s=>'<option value="'+e(s)+'"'+(boardViewFilter.status===s?' selected':'')+'>'+e(s)+'</option>').join('')}</select></div></details>
- <details class="board-tool-menu"><summary>⇅ Sort</summary><div class="board-tool-menu-panel"><label for="board-sort-mode">Sort displayed rows</label><select id="board-sort-mode" name="board-sort-mode">${[['board','Board order'],['title_asc','Item A–Z'],['title_desc','Item Z–A'],['due_asc','Due date ↑'],['due_desc','Due date ↓']].map(([value,label])=>'<option value="'+value+'"'+(boardViewFilter.sort===value?' selected':'')+'>'+label+'</option>').join('')}</select></div></details>
- ${boardColumnMenu(columns,layout)}
- <details class="board-tool-menu"><summary>▣ Group by</summary><div class="board-tool-menu-panel" role="note"><strong>Saved board groups</strong><p>Items remain in their authorized group. Re-grouping will be enabled after a verified projection is available.</p></div></details>
+ ${toolbarMarkup}${boardColumnMenu(columns.map(c=>({...c,type:searchable.find(x=>x.key===c.key)?.type||state.board.columns?.find(x=>c.key==='col:'+x.id)?.data_type})),layout,{canReorder:!minimal||state.boardManage===true})}
+ <details class="board-tool-menu mb80-group-menu${groupingActive?' mb80-group-active':''}" name="mb-board-toolbar"><summary data-aps-board-tip="Group items by column"><span class="board-tool-summary-inner"><span class="board-tool-icon">${boardToolbarIcon('group')}</span><span>Group by${groupingActive?' / 1':''}</span></span></summary>${enhancedSearch?renderGroupPanel(boardGroupingColumns,boardGrouping):'<div class="board-tool-menu-panel" role="note"><strong>Saved board groups</strong><p>Column grouping is unavailable on application-managed boards.</p></div>'}</details>
+ <details class="board-tool-menu board-toolbar-overflow${enhancedSearch?' mb81-overflow':''}" name="mb-board-toolbar"><summary class="board-toolbar-more-button" aria-label="More board actions">${boardToolbarIcon('more')}</summary>${enhancedSearch?renderPinMenu(pinColumns,layout,boardPinThrough,{available:!boardWideGrouping,display:boardDisplay,colorColumns:searchable,index:groupingIndex}):`<div class="board-tool-menu-panel"><button type="button" data-action="refresh-board">Refresh board</button>${state.tab==='items'?'<button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button>':''}</div>`}</details>
 
  ${moduleKey==='tradelink'&&state.boardManage&&!tradeLinkSetupStatus(state.board).ready?'<button type="button" class="secondary" data-action="tradelink-configure" '+(state.tradeLinkSetupBusy?'disabled':'')+'>'+(state.tradeLinkSetupBusy?'Configuring TradeLink…':'Configure TradeLink columns')+'</button>':''}
   ${moduleKey==='timetracker'&&TT_BOARD_GPS_PROJECTION_ENABLED&&(state.roleVerified===true||state.ttBoardGpsEligible===true)?'<button type="button" class="secondary" data-action="tt-board-gps">Restricted attendance GPS</button>':''}
@@ -3621,8 +3350,8 @@ ${state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)?renderMaterialSour
  <button type="button" class="secondary" data-action="bulk-actions" ${canRequestBulk(b)||bulkReadyFor(b)?'':'disabled title="Bulk changes require an authorized ordinary board and 1–50 records"'}>Bulk actions…</button>
  <button type="button" class="secondary board-delete-one" data-action="delete-selected-item" ${itemSelection.size>0&&state.edit&&canManuallyEditBoard(b,true)?'':'disabled title="Select an editable ordinary-board item"'}>${itemSelection.size>1?'Delete one of '+itemSelection.size+'…':'Delete item'}</button>
  <span class="muted">${!canBulkEditBoard(b)?'Protected application records: selection and export only; domain-specific bulk writes require separate server authorization.':bulkReadyFor(b)?'Max 50 records per atomic batch.':'Bulk actions verify this signed session before changes; unsupported field edits and multi-delete are unavailable.'}</span></div>
- ${shownGroups.length?shownGroups.map(g=>`${groupHeading(g,groupedItems.get(g.id)?.length||0,{columns,layout,items:groupedItems.get(g.id)||[]})}
- ${boardGroupCollapsed(g.id,groupedItems.get(g.id)?.length||0)?'':(moduleKey==='timetracker'&&String(g.title||'').trim().toLowerCase()==='main group'?
+ ${boardWideGrouping?renderGroupedProjection(projectedGroups,columns,layout,groupingIndex,{noun,plural,partial:state.board.pagination?.has_more===true||state.board.pagination?.loaded!==true}):`${noSearchResults?(!searching?'<section class="mb71-no-results"><h3>'+ (state.board.pagination?.has_more===true||state.board.pagination?.loaded!==true?'No matching loaded items':'No results found')+'</h3><p>Change or clear your board filters.</p></section>':renderSearchEmpty((boardSearchKeys??searchable).length,searchable.length,state.board.pagination?.has_more===true||state.board.pagination?.loaded!==true)):displayGroups.length?displayGroups.map(g=>`${groupHeading(g,groupedItems.get(g.id)?.length||0,{columns,layout,items:groupedItems.get(g.id)||[]})}
+ ${!searching&&!filtering&&boardGroupCollapsed(g.id,groupedItems.get(g.id)?.length||0)?'':(moduleKey==='timetracker'&&String(g.title||'').trim().toLowerCase()==='main group'?
   renderTimeTrackerMainGroup({groupId:g.id,groupItems:groupedItems.get(g.id)||[],
    boardColumns:state.board.columns||[],boardValues:state.board.values||[],
    projection:state.ttBoardAttendance,userId:state.context?.user_id,
@@ -3633,8 +3362,8 @@ ${state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)?renderMaterialSour
     (groupedItems.get(g.id).length+' loaded / '+g.total_item_count+' total'+
      (g.archived_item_count>0?' · '+g.active_item_count+' active · '+g.archived_item_count+' archived':'')):
     groupedItems.get(g.id).length+(state.board.pagination?.has_more?' loaded':' records')}}):groupRows(groupedItems.get(g.id)||[],state.edit,layout,g.id,primaryTitle,state.board,columnLabels,primaryEditable))}`).join(''):
- `<div class="panel">${empty('Your board is ready','Create a group to start adding and organizing items.',state.edit?'<button class="primary" data-action="new-group">＋ Add your first group</button>':'')}</div>`}
- ${ungroupedItems.length?`<div class="group-heading"><h3>Ungrouped</h3></div>${moduleByBoardName(b.name)?boardGrid({...state.board,items:ungroupedItems},{layout,primaryTitle,columnLabels,allowCustom,prepared:preparedGrid,selection:{enabled:true,selected:itemSelection.ids},primaryEditable}):groupRows(ungroupedItems,state.edit,layout,'ungrouped',primaryTitle,state.board,columnLabels,primaryEditable)}`:''}`}${state.tab==='items'&&state.edit?'<button type="button" class="secondary board-add-group-bottom" data-action="new-group">＋ Add new group</button>':''}
+ searching?'':`<div class="panel">${empty('Your board is ready','Create a group to start adding and organizing items.',state.edit?'<button class="primary" data-action="new-group">＋ Add your first group</button>':'')}</div>`}
+ ${ungroupedItems.length?`<div class="group-heading"><h3>Ungrouped</h3></div>${moduleByBoardName(b.name)?boardGrid({...state.board,items:ungroupedItems},{layout,primaryTitle,columnLabels,allowCustom,prepared:preparedGrid,selection:{enabled:true,selected:itemSelection.ids},primaryEditable}):groupRows(ungroupedItems,state.edit,layout,'ungrouped',primaryTitle,state.board,columnLabels,primaryEditable)}`:''}`}`}${state.tab==='items'&&state.edit&&!noSearchResults&&!boardWideGrouping?'<button type="button" class="secondary board-add-group-bottom" data-action="new-group">＋ Add new group</button>':''}
  ${state.tab==='items'?renderBoardPagination(state.board.pagination,{busy:state.boardPageBusy,error:state.boardPageError}):''}
  ${state.tab==='items'?'<div class="board-horizontal-rail-slot" data-board-horizontal-rail-slot><div class="board-horizontal-rail" data-board-horizontal-rail role="region" tabindex="0" aria-label="Board horizontal scrollbar"><div class="board-horizontal-rail-spacer" data-board-horizontal-rail-spacer aria-hidden="true"></div></div></div>':''}</div>`;
 }
@@ -3688,9 +3417,6 @@ async function readMobileHomeClock(){
 function settingsPage(){
  const p=state.context.profile;
  const report=state.performanceReport;
- const workspaceChecks=report?.workspaceChecks??[];
- const workspaceCheckList=workspaceChecks.slice(-8).reverse().map(check=>
-  '<li>'+e(check.source)+' · '+e(check.outcome)+' · '+e(check.invalidationReason)+' · '+check.elapsedMs+' ms</li>').join('');
  const performancePanel=`<section class="settings-performance-panel panel" aria-labelledby="settings-performance-heading">
   <div class="panel-header"><h3 id="settings-performance-heading">On-demand browser performance</h3></div>
   <div class="panel-body"><p class="muted">Optional 5-second local frame sample. No network requests, recordings, account data, documents, or stored reports. For representative results, run it on a board while scrolling.</p>
@@ -3701,7 +3427,6 @@ function settingsPage(){
   ${report.startup?.phases?.length?`<p class="muted">Signed startup after JavaScript entry: ${report.startup.totalMs} ms (entry observed ${report.startup.entryFromNavigationMs} ms after navigation; signed route ready at ${report.startup.signedReadyFromNavigationMs} ms). ${report.startup.phases.map(step=>`${e(step.phase)} ${step.durationMs} ms`).join('; ')}. Each phase includes its awaited network and JavaScript work; not server-only RPC processing time or HTML/module download.</p>`:'<p class="muted">Signed startup phases unavailable in this tab. Reload while signed in and measure again.</p>'}`:''}
   ${report?.entryWaterfall?`<p class="muted">Navigation-to-entry public resource waterfall (same-origin, completed before entry): ${report.entryWaterfall.entryMs} ms to JavaScript entry; ${report.entryWaterfall.groups.javascript.count} JavaScript assets (${report.entryWaterfall.groups.javascript.decodedBytes} decoded bytes; last response ${report.entryWaterfall.groups.javascript.latestEndMs??'—'} ms, last-response request started ${report.entryWaterfall.groups.javascript.latestResponseStartMs??'—'} ms, elapsed ${report.entryWaterfall.groups.javascript.latestResponseDurationMs??'—'} ms, latest request start ${report.entryWaterfall.groups.javascript.latestStartMs??'—'} ms); ${report.entryWaterfall.groups.stylesheet.count} CSS assets (${report.entryWaterfall.groups.stylesheet.decodedBytes} decoded bytes; last response ${report.entryWaterfall.groups.stylesheet.latestEndMs??'—'} ms, last-response request started ${report.entryWaterfall.groups.stylesheet.latestResponseStartMs??'—'} ms, elapsed ${report.entryWaterfall.groups.stylesheet.latestResponseDurationMs??'—'} ms, latest request start ${report.entryWaterfall.groups.stylesheet.latestStartMs??'—'} ms); ${report.entryWaterfall.groups.other.count} other public assets; residual after latest public asset response ${report.entryWaterfall.afterLatestPublicResourceMs??'—'} ms. Request elapsed time includes browser queueing and network work; it is not server-only timing. Latest request start may refer to a different asset than the last response. Residual is not proof of parse, execution or scheduling time; 0 decoded bytes can mean unavailable browser reporting. No URLs, account data or RPC requests collected.</p>`:''}
   ${report?.startup?.reads?.length?`<p class="muted">Workspace signed RPC read durations (network-inclusive; not server-only): ${report.startup.reads.map(read=>`${e(read.operation)} ${read.durationMs} ms`).join('; ')}. Reads are instrumented after the verified session; board and role reads overlap. These durations are not additive.</p>`:''}
-  ${workspaceCheckList?'<details><summary>Recent signed workspace checks</summary><p class="muted">Local-only result and timing. No account identifiers, tokens, or record contents.</p><ul>'+workspaceCheckList+'</ul></details>':''}
   </div></section>`;
 
  const role=signedCrmRoleLabel(state.crmRoleSnapshot,state.context);
@@ -3715,15 +3440,8 @@ function settingsPage(){
   <details class="account-mobile-menu"><summary aria-label="Open navigation"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg></summary><div class="account-mobile-menu-content"><nav aria-label="Workspace navigation"><a href="#/overview">Dashboard</a><a href="#/boards">Boards</a><button type="button" data-action="ws01-open">Workspaces</button></nav><div class="settings-mobile-menu"></div></div></details>
   <strong>Settings</strong>${accountAvatar}
  </header>
- <section class="account-heading" aria-labelledby="settings-title"><span class="account-symbol">${settingsIcon('settings')}</span><div><h1 id="settings-title">Account settings</h1><p>Manage your profile and sign-in details.</p></div></section>
- <div class="account-layout account-layout-simple">
- <nav class="settings-index" data-aps-dark-skip aria-label="Settings categories">
- <button type="button" data-settings-go="account-profile">${settingsIcon('user')}Profile</button>
- <button type="button" data-settings-go="account-appearance">${settingsIcon('palette')}Appearance</button>
- <button type="button" data-settings-go="account-security">${settingsIcon('shield')}Security</button>
- ${state.roleVerified===true?'<button type="button" data-settings-go="account-checks">'+settingsIcon('activity')+'Diagnostics</button>':''}
- </nav>
- <div class="account-cards">
+ <section class="account-heading" aria-labelledby="settings-title"><h1 id="settings-title">Account</h1><p>Manage your profile and sign-in details.</p></section>
+ <div class="account-layout account-layout-simple"><div class="account-cards">
  <section class="account-card account-profile" id="account-profile" aria-label="Profile">
   <div class="account-identity"><button type="button" class="account-avatar-edit" data-action="account-photo-open" aria-label="Change photo">${accountAvatar}<span class="account-avatar-pencil" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4 16-1 5 5-1L20 8l-4-4L4 16zM14 6l4 4"/></svg></span><span class="account-avatar-tooltip" role="tooltip">Change photo</span></button><div class="account-identity-copy"><h2>${e(name())}</h2><p>${e(role)}</p><div class="account-badges"><span class="account-status${active?' is-active':''}"><span aria-hidden="true">●</span> ${e(status)}</span>${verified?'<span class="account-verified">✓ Verified account</span>':''}</div></div></div>
   <section class="settings-profile-editor account-name-editor" aria-labelledby="settings-display-name-title">
@@ -3744,10 +3462,6 @@ function settingsPage(){
   <div class="account-row"><div class="account-row-copy"><span>Workspace</span><strong>${e(workspaceName())}</strong></div></div>
  </section>
  <dialog id="account-photo" class="account-photo account-photo-dialog" aria-labelledby="account-photo-heading"><div class="account-photo-modal-heading"><div><h2 id="account-photo-heading">Change profile photo</h2><p>Choose a photo to use across APSYNTRA CRM.</p></div><button type="button" class="account-button" data-action="account-photo-close" aria-label="Close">×</button></div>${photo}<div class="account-photo-modal-footer"><button type="button" class="secondary account-button" data-action="account-photo-close">Cancel</button><button type="button" class="primary" data-account-photo-submit disabled>Save photo</button></div></dialog>
- <section class="account-card account-appearance" id="account-appearance" aria-label="Appearance">
- <div><h2>Appearance</h2><p>Choose a theme for this browser.</p></div>
- <div data-appearance-root data-aps-dark-skip><p>Theme options are also available in your account menu.</p></div>
- </section>
  <section class="account-card account-security" id="account-security" aria-labelledby="account-security-heading">
  <h2 id="account-security-heading">Security</h2>
  <details class="account-password"><summary class="account-row"><div class="account-row-copy"><span>Password</span><strong class="account-password-closed">Change your sign-in password</strong><strong class="account-password-open">Choose a new password, then confirm it</strong></div><span class="account-button account-password-change">Change password</span></summary>
@@ -3760,7 +3474,7 @@ function settingsPage(){
  </form></details>
  <div class="account-row"><div class="account-row-copy"><span>This device</span><strong>Signed in as ${e(String(name()).trim().split(/\s+/)[0]||'Member')}</strong></div><button type="button" class="secondary account-button account-signout" data-action="logout">Sign out</button></div>
  </section>
- ${state.roleVerified===true?`<details class="account-diagnostics" id="account-checks" ${state.performanceBusy||state.boardTtSignedBusy||state.acceptanceBusy||report||state.boardTtSignedResult||state.acceptance?'open':''}><summary>Advanced account diagnostics</summary><div class="account-diagnostics-content"><div class="account-row"><div class="account-row-copy"><span>Inherited identity role</span><strong>${e(p.platform_role||'unverified')}</strong></div></div><div class="account-row"><div class="account-row-copy"><span>Workspace relationship</span><strong>${e(workspaceRelationLabel(state.workspaceRelationSnapshot,state.context))}</strong></div></div><div class="account-row"><div class="account-row-copy"><span>User identifier</span><strong>${e(state.context.user_id)}</strong></div></div>${performancePanel}<section class="panel settings-session-panel settings-entrance" aria-labelledby="settings-session-heading"><div class="panel-header settings-panel-header"><div class="settings-panel-title"><span aria-hidden="true">${settingsIcon('lock')}</span><h3 id="settings-session-heading">Session security</h3></div><span class="settings-session-indicator"><span class="online-dot"></span>Authenticated</span></div>
+ ${state.roleVerified===true?`<details class="account-diagnostics" ${state.performanceBusy||state.boardTtSignedBusy||state.acceptanceBusy||report||state.boardTtSignedResult||state.acceptance?'open':''}><summary>Advanced account diagnostics</summary><div class="account-diagnostics-content"><div class="account-row"><div class="account-row-copy"><span>Inherited identity role</span><strong>${e(p.platform_role||'unverified')}</strong></div></div><div class="account-row"><div class="account-row-copy"><span>Workspace relationship</span><strong>${e(workspaceRelationLabel(state.workspaceRelationSnapshot,state.context))}</strong></div></div><div class="account-row"><div class="account-row-copy"><span>User identifier</span><strong>${e(state.context.user_id)}</strong></div></div>${performancePanel}<section class="panel settings-session-panel settings-entrance" aria-labelledby="settings-session-heading"><div class="panel-header settings-panel-header"><div class="settings-panel-title"><span aria-hidden="true">${settingsIcon('lock')}</span><h3 id="settings-session-heading">Session security</h3></div><span class="settings-session-indicator"><span class="online-dot"></span>Authenticated</span></div>
  <div class="panel-body settings-panel-body"><div class="settings-session-intro"><span class="settings-session-intro-badge" aria-hidden="true">${settingsIcon('shield')}</span><p class="muted csp-u032" >Your login uses the existing Supabase Auth project. Your session refreshes automatically and is kept in this browser tab.</p></div>
  <div class="note settings-session-callout">${settingsIcon('shield')}<span>The application never requires a database password or privileged backend key. Permissions are enforced by the existing workspace RPCs and row-level security.</span></div>
  <div class="settings-detail settings-auth-detail"><label>Authentication</label><strong>Signed in and verified</strong></div>
@@ -3927,7 +3641,17 @@ function mountOrderIntakePresentation(candidate,scope,snapshot,route){
   if(ready&&current()&&!interacted&&!container.contains(document.activeElement))mountOrderIntakeRegistryReact(props);
  }).finally(()=>{for(const event of events)container.removeEventListener(event,retainNative,true);});
 }
+let boardQuickPicker=null,boardQuickPickerTrigger=null,itemRowController=null;
+let r135Panel=null,r135Request=0;
 function render(){
+ itemRowController?.reset();
+ if(modal?.dataset.mb129Item&&!modal.mb129Authorized?.())hideModal();
+ closeColumnDescription(document);
+ closeStatusPicker();closeBoardQuickColumnPicker();closeBoardColumnContext();
+ if(modal?.dataset.mb101Profile&&!modal.mb101Authorized?.())hideModal();
+ disposePinOffsets?.();disposePinOffsets=null;
+ closeInvalidArchiveHistory(document);closeInvalidBoardTerminology(document);closeInvalidBoardExcel(document);
+ if(modal?.querySelector('[data-board-activity-results]')&&!boardHistoryAuthorized(boardHistory)){hideModal();boardHistory=null;}
  refreshNotificationScope();
  if(!PROJECT_LEADS_ENABLED||!auth.isSignedIn||state.view!==PROJECT_LEADS_SECTION||state.workspaceTransitionPending||state.context?.user_id!==auth.userId||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID)syncProjectLeads();
  if(!auth.isSignedIn&&ojtIdentityGate.key)ojtIdentityGate.reset({forget:true});
@@ -3958,15 +3682,16 @@ function render(){
      state.boardId!==MATERIAL_SOURCING_BOARD_ID||
      state.context?.user_id!==modal.dataset.mrhActor||
      state.context?.workspace_id!==modal.dataset.mrhWorkspace))hideModal();
+ if(r135Panel){r135Panel.close();r135Panel=null;r135Request++;if(modal?.dataset.r135Drawer)hideModal();}
  disposeBoardPagination?.();disposeBoardPagination=null;
  resetBoardWindows();
  const filterScope=[state.context?.user_id,state.context?.workspace_id,state.boardId].join('|');
  if(filterScope!==boardItemFilterScope){
   state.boardItemSearch='';state.boardItemSearchBoard=null;
-  boardItemFilterScope=filterScope;
+  boardItemFilterScope=filterScope;boardSearchKeys=null;boardSortKey='';boardSortDirection='asc';boardSortRules=[];boardGrouping={key:'',direction:'asc',showEmpty:false,scope:'board'};boardGroupingColumns=[];boardPinThrough='';boardPinKeys=[];boardDisplay=defaultDisplay();boardFilters=defaultFilters();boardFilterMode='quick';boardFilterColumns=[];boardQuickPanelView=null;
  }
  if(!state.context){syncIntracom();syncChatroom();applicationRouteRead=null;fm1Module?.unmountFm1Application();closeTradeLinkSavedDocumentOutput();renderLogin();return;}
- if(initialAccountRoleReadPending){disposeMaterialRegistryReact();disposeFundTrackerRegistryReact({disposeApproval:true});}
+ if(initialAccountRoleReadPending){disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();}
  if(initialAccountRoleReadPending){
   void syncTradeLinkReact({container:null});
   tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
@@ -3984,7 +3709,7 @@ function render(){
  if(state.view!=='fm1')fm1Module?.unmountFm1Application();
  preserveTimeTrackerLogExpansion();
  captureTradeLinkTabMotion(root);
- if(state.view==='board')shell(boardPage());
+ if(state.view==='board'){shell(boardPage());applyStoredGroupAccents(root);disposePinOffsets=observePinOffsets(root);}
  else if(state.view==='acceptance'&&state.roleVerified===true)shell(renderPagesAcceptance({qaBoard:state.boards.find(b=>b.name===QA_BOARD_NAME),result:state.pagesAcceptance,running:state.pagesBusy,nativeResult:state.nativeAcceptance,nativeRunning:state.nativeBusy}));
  else if(state.view==='foundation'&&state.roleVerified===true)shell(renderFoundation({
    rows:state.foundationRows,loading:state.foundationBusy,provisioning:state.provisionBusy,
@@ -3993,15 +3718,15 @@ function render(){
    canProvision:state.roleVerified===true&&state.context?.profile?.platform_role==='admin_general_manager'
  }));
  else if(state.view==='security')shell(renderSecurityAcceptance({context:state.context,report:state.securityResult,busy:state.securityBusy,progress:state.securityProgress,writeResult:state.securityWriteResult,writeBusy:state.securityWriteBusy,frtResult:state.frtSecurityResult,frtBusy:state.frtSecurityBusy,ci07Result:state.ci07Result,ci07Busy:state.ci07Busy,sec14Result:state.sec14Result,sec14Busy:state.sec14Busy,sec14DenialResult:state.sec14DenialResult,sec14DenialBusy:state.sec14DenialBusy,sec07Result:state.sec07Result,sec07Busy:state.sec07Busy,sec09Result:state.sec09Result,sec09Busy:state.sec09Busy,sec10Result:state.sec10Result,sec10Busy:state.sec10Busy,sec10Boards:state.boards,sec10IsBootstrap:state.roleVerified===true,effectiveAccessResult:state.effectiveAccessResult,effectiveAccessBusy:state.effectiveAccessBusy,sec10BoardsError:state.securityBoardsError})+renderTradeLinkStageAAcceptance({busy:state.tl03ReadBusy,report:state.tl03ReadResult})+renderTradeLinkSessionRevocation({armed:state.tl03RevokeArmed,report:state.tl03RevokedReport})+renderWs01B2SignedAcceptance({busy:state.ws01B2Busy,report:state.ws01B2Result})+renderWs02dB3SignedPreflight({busy:state.ws02dB3Busy,report:state.ws02dB3Report})+renderWs02dB3DeployedHttpsAcceptance({busy:state.ws02dB3HttpsBusy,result:state.ws02dB3HttpsReport})+renderWs02dB3ForeignRlsDenial({busy:state.ws02dB3RlsBusy,result:state.ws02dB3RlsReport,hasFixture:hasWs02dB3ForeignRlsFixture()})+renderWs02dB3LocalRevocation({armed:state.ws02dB3RevokeArmed,report:state.ws02dB3RevokedReport})+renderB2SignedQaFixture({busy:state.b2QaBusy,result:state.b2QaReport})+renderB4SignedRecoveryPreflight({busy:state.b4QaBusy,report:state.b4QaReport})+renderPhaseBSignedDenial({busy:state.phaseBDenialBusy,report:state.phaseBDenialReport}));
- else if(state.view==='native-application-access')shell(renderUserRoleManagement({
-  verified:state.adminVerified,data:state.userRoleData,selectedUserId:state.userRoleSelected,
-  actorUserId:state.context?.user_id,busy:state.userRoleBusy,error:state.userRoleError,
-  batchMode:state.userRoleBatchMode,batchSelected:state.userRoleBatchSelected,
-  batchMemberSearch:state.userRoleBatchMemberSearch,applicationSearch:state.userRoleApplicationSearch,
-  applicationAccessOnly:true,batchModulesSelected:state.userRoleBatchModulesSelected,
-  batchModuleRoles:state.userRoleBatchModuleRoles,batchAction:state.userRoleBatchAction,
-  nativeBatchResults:state.userRoleNativeBatchResults
- }));
+ else if(state.view==='role-configuration')shell(renderRoleConfiguration({verified:state.adminVerified,loading:state.roleBusy,data:state.roleData,tab:state.roleTab,error:state.roleError,
+  nativeApplicationAccess:state.roleTab==='application-access'?renderUserRoleManagement({
+   verified:state.adminVerified,data:state.userRoleData,selectedUserId:state.userRoleSelected,
+   actorUserId:state.context?.user_id,busy:state.userRoleBusy||state.roleBusy,error:state.userRoleError,
+   batchMode:state.userRoleBatchMode,batchSelected:state.userRoleBatchSelected,
+   batchMemberSearch:state.userRoleBatchMemberSearch,applicationSearch:state.userRoleApplicationSearch,applicationAccessOnly:true,
+   batchModulesSelected:state.userRoleBatchModulesSelected,batchModuleRoles:state.userRoleBatchModuleRoles,
+   batchAction:state.userRoleBatchAction,nativeBatchResults:state.userRoleNativeBatchResults
+  }):''}));
  else if(state.view==='user-role-management'){shell('<div id="teams-route-host"></div>');teamsController?.mount(root.querySelector('#teams-route-host'));}
  else if(state.view==='invitation')shell(renderInvitationAcceptance({
   pending:pendingInvitation,enabled:true,
@@ -4014,7 +3739,7 @@ function render(){
  else if(state.view==='paseo')shell(renderPaseoNative());
  else if(state.view===INVENTORY_SECTION){
   if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncInventory();shell(sharedApplicationLoading());}
-  else{shell(INVENTORY_HOST_MARKUP);void syncInventory({container:root.querySelector('#inventory-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,onViewChange:writeInventoryView});}
+  else{shell(INVENTORY_HOST_MARKUP);void syncInventory({container:root.querySelector('#inventory-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id});}
  }
  else if(state.view===CHATROOM_SECTION){
   if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncChatroom();shell(sharedApplicationLoading());}
@@ -4029,29 +3754,22 @@ function render(){
   else{
    shell(PROJECT_LEADS_HOST_MARKUP);
    const actor=auth.userId,workspaceId=state.context.workspace_id;
-   const container=root.querySelector('#project-leads-native-host');
-   const ready=syncProjectLeads({container,auth,api:db,workspaceId,crmAdminVerified:state.adminVerified===true,
-    onNavigation:(data,scope)=>receiveProjectLeadsNavigation(data,scope,container),
+   void syncProjectLeads({container:root.querySelector('#project-leads-native-host'),auth,api:db,workspaceId,crmAdminVerified:state.adminVerified===true,
     isCurrent:()=>state.view===PROJECT_LEADS_SECTION&&!state.workspaceTransitionPending&&state.context?.user_id===actor&&state.context?.workspace_id===workspaceId&&auth.userId===actor});
-   observeApplicationEntry(container,ready);
   }
  }
  else if(state.view===INTRACOM_SECTION){
   if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncIntracom();shell(sharedApplicationLoading());}
   else{
    shell(INTRACOM_HOST_MARKUP);
-   const container=root.querySelector('#intracom-native-host');
-   const ready=syncIntracom({container,auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,realtime:platformSync,
-    initialView:parseIntracomView(location.hash),onNavigation:(data,scope)=>receiveIntracomNavigation(data,scope,container)});
-   observeApplicationEntry(container,ready);
+   void syncIntracom({container:root.querySelector('#intracom-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,realtime:platformSync});
   }
  }
  else if(state.view===EMPLOYEE_EVALUATION_SECTION){
   if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncEmployeeEvaluation();shell(sharedApplicationLoading());}
   else{
    shell(EMPLOYEE_EVALUATION_HOST_MARKUP);
-   void syncEmployeeEvaluation({container:root.querySelector('#employee-evaluation-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,loadOrganization:loadOrganizationalReference,
-    readView:()=>parseEmployeeEvaluationView(location.hash),onNavigation:receiveEvaluationNavigation});
+   void syncEmployeeEvaluation({container:root.querySelector('#employee-evaluation-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,loadOrganization:loadOrganizationalReference});
   }
  }
  else if(state.view===TOOL_TRACEABILITY_SECTION){
@@ -4066,7 +3784,7 @@ function render(){
   else if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncDda();shell(sharedApplicationLoading());}
   else{
    shell(DDA_HOST_MARKUP);
-   void syncDda({container:root.querySelector('#dda-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,loadOrganization:loadOrganizationalReference,view:workTracerView,onViewChange:writeWorkTracerView});
+   void syncDda({container:root.querySelector('#dda-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,loadOrganization:loadOrganizationalReference});
   }
  }
  else if(state.view==='order-intake'&&orderIntakeRoute){
@@ -4128,12 +3846,13 @@ function render(){
   auth,api:db,boardId:state.boardId,workspaceId:state.context?.workspace_id,
   userId:state.context?.user_id,route:location.hash.split('?')[0].split('/').slice(2).join('/')||'dashboard',
   base:FUELTRANS_APPLICATION_ROUTE,
-  onNavigation:receiveFuelTransNavigation,onMutation:()=>boardCacheChannel.publish(state.boardId,null)});
+  onMutation:()=>boardCacheChannel.publish(state.boardId,null)});
  if(state.view==='board'&&state.tab==='items'){
-  mountBoardWindows(root,syncBoardSelectionUi);
+  mountBoardWindows(root,()=>{if(r135Panel&&!r135Panel.active()){r135Panel.close();r135Panel=null;}syncBoardSelectionUi();});
   applyBoardItemFilter(state.boardItemSearch);
   syncBoardSelectionUi();
   mountBoardPaginationUi();
+  const searchHost=root.querySelector('.mb71-search');if(searchHost)syncSearchChecks(searchHost);
  }
  mountBoardHorizontalRail(root);
  mountSourcingOperationalReads();
@@ -4165,6 +3884,27 @@ function closeBoardCardMenus(except=null){
   if(menu!==except)menu.open=false;
  }
 }
+// Board Info inline metadata editor — uses the existing signed lifecycle CAS service.
+function boardTitleInlineWriter(board,context){
+ const snapshot={...board},actor=context?.user_id,workspace=context?.workspace_id,route=routeSerial;
+ const current=()=>auth.isSignedIn&&auth.userId===actor&&state.context?.user_id===actor&&state.context?.workspace_id===workspace&&state.view==='board'&&state.boardId===snapshot.id&&state.board?.board?.id===snapshot.id&&routeSerial===route;
+ return async ({name,description})=>{
+  if(!current()||!BOARD_CARD_LIFECYCLE_ENABLED||!state.boardManage||isProtectedBoard(snapshot)||state.boardLifecycleBusy)
+   throw new ApiError('Board management is unavailable. Refresh and retry.',403);
+  state.boardLifecycleBusy=true;
+  try{
+   const receipt=await boardCardLifecycle.edit(snapshot,{name,description});
+   if(!current())return;
+   // Only update the verified board after a validated mutation receipt.
+   state.board={...state.board,board:{...state.board.board,name,description,updated_at:receipt.updatedAt}};
+   try{await refreshBoardCardLists();}catch{if(current())toast('Board saved. The board list could not refresh; reload to reconcile.',true);}
+   if(!current())return;
+   const reopen=Boolean(root.querySelector('#mb-board-info:popover-open'));
+   render();
+   if(reopen)root.querySelector('#mb-board-info')?.showPopover();
+  }finally{state.boardLifecycleBusy=false;}
+ };
+}
 async function authorizeBoardCardAction(id){
  if(!BOARD_CARD_LIFECYCLE_ENABLED||state.boardLifecycleBusy)
   throw new ApiError('Board actions are unavailable.');
@@ -4185,7 +3925,130 @@ function visibleSelectionOrder(){
  return [...root.querySelectorAll('table[data-group-id]')].flatMap(table=>
   visibleGroupSelectionIds(table.dataset.groupId));
 }
+// Revision 71: delegated controls survive board rerenders without attaching per-row listeners.
+installSortDropdowns(root,document);
+installPinMenu(root,(key,checked)=>{if(!enhancedBoardSearch()||!activeBoardLayout()||state.tab!=='items'||(boardGrouping.key&&boardGrouping.scope!=='column')||!boardPinKeys.includes(key))return;boardPinThrough=nextPinThrough(boardPinKeys,boardPinThrough,key,checked);const prior=root.querySelector('.mb81-list')?.scrollTop||0;render();const menu=root.querySelector('.mb81-overflow');if(menu){menu.open=true;showPinPanel(menu);positionToolbarPanel(menu.querySelector('.mb81-panel'),menu);menu.querySelector('.mb81-list').scrollTop=prior;[...menu.querySelectorAll('[data-mb81-key]')].find(b=>b.dataset.mb81Key===key)?.focus({preventScroll:true});}},menu=>positionToolbarPanel(menu.querySelector('.mb81-panel'),menu));
+function reopenBoardFilter(view){const menu=root.querySelector('.mb90-filter');if(!menu)return;menu.open=true;positionToolbarPanel(menu.querySelector('.mb90-panel'),menu);restoreFilterPanel(menu,view);}
+installFilterMenu(root,(action,view)=>{if(!enhancedBoardSearch()||!activeBoardLayout()||state.tab!=='items')return;if(boardFilterMode==='quick')boardQuickPanelView=view;boardFilters=updateFilters(boardFilters,action,boardFilterColumns);render();reopenBoardFilter(boardFilterMode==='quick'?boardQuickPanelView:null);},(mode,view)=>{if(!enhancedBoardSearch()||!activeBoardLayout()||state.tab!=='items')return;if(boardFilterMode==='quick'&&root.querySelector('.mb90-filter')?.open)boardQuickPanelView=view;boardFilterMode=mode;render();reopenBoardFilter(mode==='quick'?boardQuickPanelView:null);},positionToolbarPanel);
+installDisplayMenu(root,(action,mode)=>{if(!enhancedBoardSearch()||!activeBoardLayout()||state.tab!=='items'||(boardGrouping.key&&boardGrouping.scope!=='column'))return;boardDisplay=updateDisplay(boardDisplay,action,boardSearchColumns);render();const menu=root.querySelector('.mb81-overflow');if(menu){menu.open=true;showDisplayPanel(menu,mode,d=>positionToolbarPanel(d.querySelector('.mb81-panel'),d));}},menu=>positionToolbarPanel(menu.querySelector('.mb81-panel'),menu));
+installGroupingPanel(root,patch=>{if(!enhancedBoardSearch()||!activeBoardLayout())return;if(patch.key&&!boardGroupingColumns.some(c=>c.key===patch.key))return;boardGrouping={...boardGrouping,...patch,...(Object.hasOwn(patch,'key')?{scope:'board'}:{})};itemSelection.clear();state.inlineCell=null;render();const menu=root.querySelector('.mb80-group-menu');if(menu)menu.open=true;});
+// Revision 77: personal visibility and guarded column ordering from Display columns.
+function filterHidePanel(panel,value=''){
+ if(!panel)return;const q=String(value).trim().toLocaleLowerCase();let n=0;
+ for(const row of panel.querySelectorAll('[data-board-hide-option]')){row.hidden=!row.dataset.boardHideOption.includes(q);if(!row.hidden)n++;}
+ for(const row of panel.querySelectorAll('.mb77-all,.mb77-item-all,.mb77-subitems'))row.hidden=!!q;
+ const empty=panel.querySelector('.mb77-empty');empty.hidden=n>0;empty.textContent=q?'No results found':'No configurable item columns';
+ panel.querySelector('[data-mb77-clear]').hidden=!value;
+}
+function syncHidePanel(panel){if(!panel)return;const boxes=[...panel.querySelectorAll('[data-board-column-toggle]')],n=boxes.filter(x=>x.checked).length;for(const b of panel.querySelectorAll('[data-mb77-all]')){b.checked=boxes.length>0&&n===boxes.length;b.indeterminate=n>0&&n<boxes.length;}panel.querySelector('.mb77-count').textContent=n+' selected';}
+function captureHidePanel(){const panel=root.querySelector('.mb77-panel');return {query:panel?.querySelector('#board-hide-search')?.value||'',scroll:panel?.querySelector('.mb77-list')?.scrollTop||0,focus:document.activeElement?.id||'',boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id};}
+function restoreHidePanel(view){if(!view||view.boardId!==state.boardId||view.userId!==auth.userId||view.workspaceId!==state.context?.workspace_id||!activeBoardLayout())return;const details=root.querySelector('.mb77-hide'),panel=details?.querySelector('.mb77-panel');if(!panel)return;details.open=true;const input=panel.querySelector('#board-hide-search');input.value=view.query;filterHidePanel(panel,view.query);syncHidePanel(panel);panel.querySelector('.mb77-list').scrollTop=view.scroll;const focused=view.focus&&document.getElementById(view.focus);if(focused&&panel.contains(focused))focused.focus({preventScroll:true});positionToolbarPanel(panel,details);}
+root.addEventListener('toggle',event=>{const d=event.target;if(d.matches?.('.mb77-hide')&&d.open){const p=d.querySelector('.mb77-panel');syncHidePanel(p);positionToolbarPanel(p,d);}},true);
+itemRowController=installItemRowMenu(root,{getOptions:ordinaryItemOptions,open:openOrdinaryItemMenu,enabled:()=>hasActiveBoardLayoutScope()&&state.tab==='items'&&enhancedBoardSearch()});
+// Child records are loaded only after explicit expansion, never during board startup.
+function r135Scope(parentId){
+ if(state.workspaceTransitionPending)return null;
+ const options=ordinaryItemOptions(parentId);if(!options)return null;
+ const boardId=state.boardId,userId=auth.userId,workspaceId=state.context.workspace_id;
+ const people=normalizeBoardPeople(state.board,{boardId,workspaceId,context:state.context,actorId:userId});
+ return {parentId,boardId,userId,workspaceId,title:options.item.title,editable:options.remove,manage:state.boardManage===true,people:people.people};
+}
+async function toggleR135Subitems(trigger){
+ const parentId=trigger.dataset.r135Toggle,scope=r135Scope(parentId);if(!scope)return;
+ const ticket=++r135Request;
+ if(r135Panel?.active()&&r135Panel.parentId===parentId){r135Panel.close();r135Panel=null;flushVisibleBoardContent();return;}
+ r135Panel?.close();r135Panel=null;
+ try{
+  const ui=await import('./board/presentation/subitems.js');
+  const now=r135Scope(parentId);if(ticket!==r135Request||!trigger.isConnected||!now||now.boardId!==scope.boardId||now.userId!==scope.userId||now.workspaceId!==scope.workspaceId)return;
+  r135Panel=ui.mountSubitems({root,trigger,scope,getScope:r135Scope,api:db,
+   mountAvatars:node=>void mountAvatarImages(node,profileAvatarClient,null,null),
+   openDrawer:options=>{
+    if(!options.active())return;hideModal();if(!options.active())return;
+    const host=document.createElement('div');modal=host;host.className='modal-backdrop board-detail-backdrop mb129-backdrop';host.dataset.mb129Item=options.row.id;host.dataset.r135Drawer='true';host.mb129Authorized=()=>modal===host&&options.active();document.body.append(host);
+    const close=()=>{if(modal===host)hideModal();};
+    host.mb132Dispose=ui.mountSubitemDrawer(host,{...options,close,board:root.querySelector('.aps-board-shell')});
+    root.querySelectorAll('.r135-record').forEach(row=>row.classList.toggle('mb129-open-row',row.dataset.r135Id===options.row.id));
+    void mountAvatarImages(host,profileAvatarClient,null,null);
+   }});
+ }catch(err){notice(err);}
+}
+root.addEventListener('click',event=>{const b=event.target.closest?.('[data-r135-toggle]');if(!b)return;event.preventDefault();event.stopImmediatePropagation();void toggleR135Subitems(b);},true);
+
+root.addEventListener('click',event=>{const clear=event.target.closest?.('[data-mb77-clear]');if(clear){const panel=clear.closest('.mb77-panel'),input=panel.querySelector('#board-hide-search');input.value='';filterHidePanel(panel,'');input.focus();}});
+let hideDrag=null;
+function clearHideDrag(){if(!hideDrag)return;hideDrag.row.classList.remove('mb77-dragging');hideDrag.panel.querySelectorAll('.mb77-drop-before,.mb77-drop-after').forEach(r=>r.classList.remove('mb77-drop-before','mb77-drop-after'));hideDrag=null;}
+async function moveHideRow(from,to,after,view){if(view.boardId!==state.boardId||view.userId!==auth.userId||view.workspaceId!==state.context?.workspace_id||!activeBoardLayout()||state.tab!=='items')return;try{await moveBoardPresentation('column',from,to,after);restoreHidePanel(view);}catch(error){notice(error);restoreHidePanel(view);}}
+root.addEventListener('dragstart',event=>{const grip=event.target.closest?.('.mb77-grip[draggable="true"]');if(!grip||!activeBoardLayout()||state.tab!=='items')return;const row=grip.closest('.mb77-choice'),panel=row.closest('.mb77-panel');if(!event.dataTransfer)return;clearHideDrag();hideDrag={row,panel,view:captureHidePanel()};row.classList.add('mb77-dragging');event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain','APSYNTRA display column');event.dataTransfer.setDragImage(row,8,16);});
+root.addEventListener('dragover',event=>{if(!hideDrag)return;const row=event.target.closest?.('.mb77-choice');hideDrag.panel.querySelectorAll('.mb77-drop-before,.mb77-drop-after').forEach(r=>r.classList.remove('mb77-drop-before','mb77-drop-after'));if(!row||row===hideDrag.row||!hideDrag.panel.contains(row))return;event.preventDefault();const r=row.getBoundingClientRect();row.classList.add(event.clientY>r.top+r.height/2?'mb77-drop-after':'mb77-drop-before');if(event.dataTransfer)event.dataTransfer.dropEffect='move';});
+root.addEventListener('drop',event=>{if(!hideDrag)return;const row=event.target.closest?.('.mb77-choice'),drag=hideDrag;if(!row||row===drag.row||!drag.panel.contains(row)){clearHideDrag();return;}event.preventDefault();const r=row.getBoundingClientRect(),after=event.clientY>r.top+r.height/2;clearHideDrag();void moveHideRow(drag.row.dataset.mb77Key,row.dataset.mb77Key,after,drag.view);});
+root.addEventListener('dragend',clearHideDrag);
+root.addEventListener('keydown',event=>{const grip=event.target.closest?.('.mb77-grip');if(!grip||!event.altKey||!['ArrowUp','ArrowDown'].includes(event.key)||!activeBoardLayout()||state.tab!=='items')return;event.preventDefault();const row=grip.closest('.mb77-choice'),rows=[...row.parentElement.querySelectorAll('.mb77-choice:not([hidden])')],i=rows.indexOf(row),after=event.key==='ArrowDown',target=rows[i+(after?1:-1)];if(target)void moveHideRow(row.dataset.mb77Key,target.dataset.mb77Key,after,captureHidePanel());});
+
+root.addEventListener('click',event=>{
+ const sortButton=event.target.closest?.('[data-mb74-clear-column],[data-mb74-remove-sort],.mb74-save-view,.mb74-new-sort');
+ if(sortButton&&enhancedBoardSearch()&&activeBoardLayout()){
+  ensureBoardSortRules();
+  const rowId=sortButton.dataset.mb76RowId||sortButton.closest?.('[data-mb76-row-id]')?.dataset.mb76RowId||'';
+  if(sortButton.matches('[data-mb74-clear-column]')){
+   event.preventDefault();event.stopPropagation();
+   const rule=boardSortRules.find(r=>r.id===rowId);if(rule){rule.key='';rule.direction='asc';}
+   syncBoardSortFromRules();render();openBoardSortMenu();return;
+  }
+  if(sortButton.matches('[data-mb74-remove-sort]')){
+   event.preventDefault();event.stopPropagation();
+   boardSortRules=boardSortRules.filter(r=>r.id!==rowId);
+   if(!boardSortRules.length)boardSortRules=[makeBoardSortRule('', 'asc')];
+   syncBoardSortFromRules();render();openBoardSortMenu();return;
+  }
+  if(sortButton.matches('.mb74-new-sort')){event.preventDefault();boardSortRules.push(makeBoardSortRule('', 'asc'));syncBoardSortFromRules();render();openBoardSortMenu();return;}
+  if(sortButton.matches('.mb74-save-view')){event.preventDefault();return;}
+ }
+ const b=event.target.closest?.('[data-mb71-clear],[data-mb71-options],[data-mb71-find-clear],[data-mb71-open-options],[data-mb71-global]');
+ if(!b||!enhancedBoardSearch()||!activeBoardLayout())return;
+ const host=root.querySelector('.mb71-search');if(!host)return;
+ if(b.hasAttribute('data-mb71-global')){void globalSearchController?.open(state.boardItemSearch);return;}
+ if(b.hasAttribute('data-mb71-clear')){state.boardItemSearch='';render();restoreBoardSearch();return;}
+ if(b.hasAttribute('data-mb71-find-clear')){const input=host.querySelector('[data-mb71-find]');input.value='';filterColumnChoices(host,'');input.focus();return;}
+ const open=b.hasAttribute('data-mb71-open-options')||!host.classList.contains('options-open');
+ if(open)for(const menu of root.querySelectorAll('details[name="mb-board-toolbar"][open]'))menu.open=false;
+ setSearchPanel(host,open);if(open)host.querySelector('[data-mb71-find]').focus({preventScroll:true});else host.querySelector('#search-board-items').focus({preventScroll:true});
+});
+root.addEventListener('input',event=>{const input=event.target.closest?.('[data-mb71-find]');if(input)filterColumnChoices(input.closest('.mb71-search'),input.value);});
+root.addEventListener('change',event=>{
+ const el=event.target;if(!enhancedBoardSearch()||!activeBoardLayout())return;
+ if(el.matches('[data-mb71-key],[data-mb71-all]')){
+  const host=el.closest('.mb71-search'),find=host.querySelector('[data-mb71-find]').value;
+  if(el.hasAttribute('data-mb71-all'))boardSearchKeys=el.checked?boardSearchColumns.map(c=>c.key):[];
+  else boardSearchKeys=[...host.querySelectorAll('[data-mb71-key]:checked')].map(b=>b.dataset.mb71Key);
+  const scroll=host.querySelector('.mb71-columns').scrollTop;render();restoreBoardSearch({panel:true,find,focus:'find'});const list=root.querySelector('.mb71-columns');if(list)list.scrollTop=scroll;
+  return;
+ }
+ if(el.id?.startsWith('mb71-sort-column-')||el.id?.startsWith('mb71-sort-direction-')){
+  ensureBoardSortRules();
+  const rowId=el.dataset.mb76RowId||el.id.replace(/^mb71-sort-(?:column|direction)-/,'');
+  const rule=boardSortRules.find(r=>r.id===rowId);
+  if(rule){
+   if(el.id.startsWith('mb71-sort-column-')){const key=el.value;if(key&&!boardSearchColumns.some(c=>c.key===key))return;rule.key=key;}
+   else rule.direction=el.value==='desc'?'desc':'asc';
+  }
+  syncBoardSortFromRules();
+  const id=el.id;render();const control=root.querySelector('#'+CSS.escape(id));if(control){control.closest('details').open=true;control.closest('.mb73-dropdown')?.querySelector('.mb73-trigger')?.focus({preventScroll:true});}
+ }
+});
+installSortRuleDragging(root,{
+ canDrag:()=>enhancedBoardSearch()&&!!activeBoardLayout(),
+ onReorder:ids=>{reorderBoardSortRules(ids);render();openBoardSortMenu();}
+});
+document.addEventListener('pointerdown',event=>{const host=root.querySelector('.mb71-search.options-open');if(host&&!host.contains(event.target)&&!event.target.closest?.('[data-mb71-open-options]'))setSearchPanel(host,false);},true);
+root.addEventListener('focusin',event=>{const host=event.target.closest?.('.mb71-search');if(host)host.querySelector('#search-board-items').placeholder='Search this board';});
+root.addEventListener('focusout',event=>{const host=event.target.closest?.('.mb71-search');if(host&&!host.contains(event.relatedTarget)){if(host.classList.contains('options-open'))setSearchPanel(host,false);if(!host.classList.contains('has-query'))host.querySelector('#search-board-items').placeholder='Search';}});
+root.addEventListener('toggle',event=>{const el=event.target;if(!el?.open)return;const panel=el.querySelector?.('.mb71-sort-panel,.mb80-group-panel,.board-new-menu > .board-tool-menu-panel');if(panel)positionToolbarPanel(panel,el,panel.classList.contains('mb71-sort-panel')?-240:0);},true);
+root.addEventListener('pointermove',event=>{const el=event.target.closest?.('.mb71-select');if(el){const r=el.getBoundingClientRect();el.classList.toggle('arrow-hover',event.clientX>=r.right-28);}});
+root.addEventListener('pointerout',event=>{const el=event.target.closest?.('.mb71-select');if(el&&!el.contains(event.relatedTarget))el.classList.remove('arrow-hover');});
+root.addEventListener('keydown',event=>{const host=event.target.closest?.('.mb71-search.options-open');if(host&&event.key==='Escape'){event.preventDefault();setSearchPanel(host,false);host.querySelector('#search-board-items').focus();}});
 function applyBoardItemFilter(query){
+ if(enhancedBoardSearch())return; // ordinary board rows already projected by column
  const needle=String(query||'').toLocaleLowerCase().trim();
  filterBoardWindows(needle);
  for(const table of root.querySelectorAll('table[data-group-id]:not([data-board-virtual])')){
@@ -4206,7 +4069,7 @@ function syncBoardSelectionUi(){
   checkbox.indeterminate=rows.some(el=>itemSelection.has(el.dataset.boardSelectItem))&&!checkbox.checked;
  }
  const toolbar=root.querySelector('#board-bulk-toolbar');if(toolbar)toolbar.hidden=itemSelection.size===0;
- const count=root.querySelector('#board-selected-count');if(count)count.textContent=itemSelection.size+' selected';
+ const count=root.querySelector('#board-selected-count'),countText=itemSelection.size+' selected';if(count&&count.textContent!==countText)count.textContent=countText;
  for(const name of ['bulk-status','bulk-archive']){
   const control=root.querySelector('[data-action="'+name+'"]');
   if(control)control.disabled=!canRequestBulk(state.board?.board);
@@ -4215,11 +4078,10 @@ function syncBoardSelectionUi(){
  if(del){
   del.disabled=itemSelection.size===0||!state.edit||
    !canManuallyEditBoard(state.board?.board,true);
-  del.textContent=itemSelection.size>1?
-   'Delete one of '+itemSelection.size+'…':'Delete item';
-  del.title=itemSelection.size>1?
-   'Choose one of '+itemSelection.size+' selected items to permanently delete':
-   'Delete the selected item after confirmation';
+  const label=itemSelection.size>1?'Delete one of '+itemSelection.size+'…':'Delete item';
+  const title=itemSelection.size>1?'Choose one of '+itemSelection.size+' selected items to permanently delete':'Delete the selected item after confirmation';
+  if(del.textContent!==label)del.textContent=label;
+  if(del.title!==title)del.title=title;
  }
 }
 async function applySelectedBulk(action,status=null){
@@ -4294,21 +4156,46 @@ async function addBoardRowInline(form){
  }
 }
 async function startBoardInlineEdit(itemId,key){
- if(!validUuid(itemId)||!activeBoardLayout()||
+ if(state.inlineCellBusy||!validUuid(itemId)||!activeBoardLayout()||
   !canManuallyEditBoard(state.board?.board,state.edit))return;
  const boardId=state.boardId,item=state.board.items?.find(x=>x.id===itemId);
  const col=cellColumn(state.board,key);
- if(!item||item.archived_at||!col)return;
+ if(!item||item.archived_at||!col||col.data_type==='item_id')return;
  if(col.virtual&&!await ensureSignedBulkReady(state.board.board))return;
  // Opening a select is a local, nonmutating UI action. Keep the same signed
  // preflight for normal fields, but open a physical status picker synchronously
  // during its user gesture; showPicker requires transient browser activation.
- if(col.data_type!=='status'||col.virtual)await verifyOrdinaryItemWrite(boardId);
+ // An ordinary title editor only exposes the already-authorized visible value.
+ // Open it on the click itself; the signed preflight and CAS still gate saving.
+ const immediateTitle=key==='record'&&enhancedBoardSearch()&&auth.isSignedIn&&
+  auth.userId===state.context?.user_id&&state.board.board.workspace_id===state.context?.workspace_id&&state.tab==='items';
+ if(!immediateTitle&&(col.data_type!=='status'||col.virtual))await verifyOrdinaryItemWrite(boardId);
  if(state.boardId!==boardId)return;
  state.inlineCell={boardId,itemId,key,expected:expectedCellValue(state.board,item,key)};
  preserveInlineScroll();
  const editor=root.querySelector('[data-inline-cell-form] input,[data-inline-cell-form] select,[data-inline-cell-form] textarea');
  editor?.focus();
+ const titleForm=editor?.closest('[data-r137-title-edit]');
+ if(titleForm){
+  const editing=state.inlineCell;
+  editor.setSelectionRange(editor.value.length,editor.value.length);
+  editor.addEventListener('keydown',event=>{
+   if(event.isComposing)return;
+   if(event.key==='Escape'){
+    event.preventDefault();event.stopPropagation();
+    if(!state.inlineCellBusy&&state.inlineCell===editing){state.inlineCell=null;preserveInlineScroll();}
+   }
+  });
+  editor.addEventListener('input',()=>editor.setCustomValidity(''));
+  editor.addEventListener('blur',()=>{
+   if(!titleForm.isConnected||state.inlineCell!==editing||state.inlineCellBusy)return;
+   if(editor.value.trim()!==String(editing.expected??'')){
+    if(!editor.value.trim()){editor.setCustomValidity('Item name cannot be empty.');editor.reportValidity();return;}
+    titleForm.requestSubmit();
+   }
+   else setTimeout(()=>{if(titleForm.isConnected&&state.inlineCell===editing&&!state.inlineCellBusy&&!titleForm.contains(document.activeElement))titleForm.requestSubmit();},0);
+  });
+ }
  if(col.data_type==='status'&&editor?.tagName==='SELECT'){
   try{editor.showPicker?.();}catch{/* Native picker may require a fresh gesture; focus remains usable. */}
  }
@@ -4333,6 +4220,8 @@ async function saveBoardInlineCell(form){
  }
  state.inlineCellBusy=true;
  const button=form.querySelector('button[type=submit]');
+ const titleField=form.querySelector('[data-r137-title-edit] input')|| (form.matches('[data-r137-title-edit]')?form.elements.namedItem('value'):null);
+ if(titleField)titleField.readOnly=true;
  if(button){button.disabled=true;button.textContent='Saving…';}
  try{
   const fresh=await verifyOrdinaryItemWrite(boardId);
@@ -4352,7 +4241,82 @@ async function saveBoardInlineCell(form){
   state.inlineCellBusy=false;
   flushVisibleBoardContent({afterLocalSave:true});
   if(button?.isConnected){button.disabled=false;button.textContent='Save';}
+  if(titleField?.isConnected)titleField.readOnly=false;
  }
+}
+// Revision 140: existing signed group RPCs, with verified board scope and readback.
+// Add-below is two commits; a placement failure never retries creation or deletes the new group.
+let r140GroupBusy=false;
+async function r140GroupCommand(groupId,kind){
+ if(r140GroupBusy||state.groupEditBusy||!activeBoardLayout()||state.tab!=='items'||!enhancedBoardSearch()||!canManuallyEditBoard(state.board?.board,state.edit)||isStandaloneApplicationBoard(state.board.board))return;
+ const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context.workspace_id};
+ const displayed=state.board.groups?.find(g=>g.id===groupId);
+ if(!displayed||!validUuid(groupId))return;
+ const {boardId,userId,workspaceId}=snapshot;
+ const current=()=>boardHistoryAuthorized(snapshot)&&state.tab==='items'&&state.edit&&!state.workspaceTransitionPending;
+ const check=()=>{if(!current())throw new ApiError('Board context changed. Refresh before retrying.',409);};
+ const shell=async()=>{const fresh=await db.rpc('wm_get_board_shell',{p_board_id:boardId});check();if(fresh?.board?.id!==boardId||fresh.board.workspace_id!==workspaceId||!canManuallyEditBoard(fresh.board,true)||isStandaloneApplicationBoard(fresh.board)||!Array.isArray(fresh.groups))throw new ApiError('Signed board group scope is unavailable.',403);return fresh;};
+ r140GroupBusy=true;let created=null;
+ try{
+  const actor=await auth.getVerifiedUser(),ctx=await db.context();check();
+  if(actor?.id!==userId||ctx?.user_id!==userId||ctx?.workspace_id!==workspaceId||!await db.allowed(boardId,'edit'))throw new ApiError('Verified board editing is required.',403);
+  check();let fresh=await shell();const anchor=fresh.groups.find(g=>g.id===groupId);
+  if(!anchor||anchor.updated_at!==displayed.updated_at||!Number.isInteger(anchor.position)||anchor.position!==displayed.position)throw new ApiError('Group changed. Refresh before retrying.',409);
+  if(kind==='top'){
+   if(anchor.position===0)return;
+   await db.moveGroup(groupId,0);check();fresh=await shell();
+   if(fresh.groups.find(g=>g.id===groupId)?.position!==0)throw new ApiError('Group move could not be verified. Refresh before retrying.',409);
+  }else if(kind==='below'){
+   created=await db.addGroup(boardId,'New Group');
+   if(!validUuid(created))throw new ApiError('Group creation receipt is uncertain. Refresh before retrying.',409);
+   check();fresh=await shell();const original=fresh.groups.find(g=>g.id===groupId),added=fresh.groups.find(g=>g.id===created);
+   if(!original||!added||original.updated_at!==anchor.updated_at||original.position!==anchor.position||!Number.isInteger(added.position))throw new ApiError('Group created, but placement could not be verified. Refresh before retrying.',409);
+   if(added.position!==original.position+1){check();await db.moveGroup(created,original.position+1);check();fresh=await shell();}
+   const newAnchor=fresh.groups.find(g=>g.id===groupId),newGroup=fresh.groups.find(g=>g.id===created);
+   if(!newAnchor||!newGroup||newGroup.position!==newAnchor.position+1)throw new ApiError('Group created, but placement could not be verified. Refresh before retrying.',409);
+  }
+  if(current()){await loadBoard(boardId,'items');if(current())toast(kind==='top'?'Group moved to top.':'Group added below.');}
+ }catch(error){if(created&&current()){try{await loadBoard(boardId,'items');}catch{}throw new ApiError('A new group may already exist. Refresh and check its position before trying again. '+(error?.message||''),409);}throw error;}
+ finally{r140GroupBusy=false;}
+}
+// Revision 141 — signed, atomic group commands. No fallback to per-item writes.
+let r141GroupBusy=false;
+function r141GroupScope(groupId){
+ if(!activeBoardLayout()||state.tab!=='items'||!enhancedBoardSearch()||!canManuallyEditBoard(state.board?.board,state.edit)||isStandaloneApplicationBoard(state.board.board)||state.workspaceTransitionPending)return null;
+ const group=state.board.groups?.find(g=>g.id===groupId);
+ if(!validUuid(groupId)||!group||!Number.isFinite(Date.parse(group.updated_at)))return null;
+ return {boardId:state.boardId,userId:auth.userId,workspaceId:state.context.workspace_id,group};
+}
+const r141Current=scope=>boardHistoryAuthorized(scope)&&state.tab==='items'&&state.edit&&!state.workspaceTransitionPending;
+root.addEventListener('aps-group-destinations',async event=>{
+ event.preventDefault();const {groupId,finish}=event.detail||{};if(typeof finish!=='function')return;
+ const scope=r141GroupScope(groupId);
+ if(!scope||state.boardManage!==true){finish({error:'Board manager permission required.'});return;}
+ try{
+  const result=await db.rpc('wm_group_destinations_v1',{p_board_id:scope.boardId,p_group_id:groupId});
+  if(!r141Current(scope))return;
+  if(result?.boardId!==scope.boardId||result?.groupId!==groupId||!Array.isArray(result.destinations)||!result.destinations.every(validUuid))throw new ApiError('Invalid destination receipt.',409);
+  finish({ids:result.destinations,reason:typeof result.reason==='string'?result.reason:null});
+ }catch(error){if(r141Current(scope))finish({error:error?.code==='PGRST202'||error?.status===404?'Group transfer backend is not activated.':String(error?.message||'Could not verify destinations.')});}
+});
+async function r141GroupCommand(groupId,action,destination=null){
+ if(r141GroupBusy||r140GroupBusy||state.groupEditBusy)return;
+ const scope=r141GroupScope(groupId);if(!scope)return;
+ const move=action==='move';
+ if(!['move','items','updates'].includes(action))return;
+ const target=move?state.boards.find(b=>b.id===destination&&b.status==='active'&&b.member_role==='owner'&&!isProtectedBoard(b)&&!isStandaloneApplicationBoard(b)&&!moduleByBoardName(b.name)):null;
+ if(move&&(!target||state.boardManage!==true||destination===scope.boardId))throw new ApiError('Authorized destination required.',403);
+ if(move&&!window.confirm('Move "'+scope.group.title+'" to "'+target.name+'"? All included records and text updates will become visible to authorized members of the destination board.'))return;
+ if(!r141Current(scope))return;
+ r141GroupBusy=true;
+ try{
+  const result=await db.rpc('wm_group_operation_v1',{p_board_id:scope.boardId,p_group_id:groupId,p_expected_updated_at:scope.group.updated_at,p_action:action,p_destination_id:move?destination:null});
+  if(result?.boardId!==scope.boardId||result?.sourceGroupId!==groupId||result?.action!==action||result?.destinationId!==(move?destination:scope.boardId)||!validUuid(result?.groupId)||(move?result.groupId!==groupId:result.groupId===groupId))throw new ApiError('Group operation receipt is uncertain. Refresh before retrying.',409);
+  if(r141Current(scope)){await loadBoard(scope.boardId,'items');if(r141Current(scope))toast(move?'Group moved.':'Group duplicated.');}
+ }catch(error){
+  if(error?.code==='PGRST202'||error?.status===404)throw new ApiError('Group operations backend is not activated. Ask your administrator to validate and activate the Revision 141 migration.',409);
+  throw new ApiError((error?.message||'Group operation failed.')+' Refresh and check the board before retrying.',error?.status||409);
+ }finally{r141GroupBusy=false;}
 }
 async function saveGroupInline(form){
  if(state.groupEditBusy||state.groupEditId!==form.dataset.groupInlineForm||
@@ -4360,7 +4324,9 @@ async function saveGroupInline(form){
  const id=state.groupEditId,group=state.board.groups?.find(g=>g.id===id);
  const title=String(new FormData(form).get('title')||'').trim();
  if(!group||title.length<1||title.length>120)throw new ApiError('Group name must contain 1–120 characters.');
- if(title===group.title){state.groupEditId=null;render();return;}
+ const accent=normalizeGroupAccent(form.dataset.r142Accent);
+ const colorChanged=accent!==null&&accent!==normalizeGroupAccent(group.accent_color);
+ if(title===group.title&&!colorChanged){state.groupEditId=null;render();return;}
  state.groupEditBusy=true;
  const boardId=state.boardId,identity=state.context?.user_id,workspace=state.context?.workspace_id;
  try{
@@ -4372,16 +4338,49 @@ async function saveGroupInline(form){
   if(!await db.allowed(boardId,'edit'))throw new ApiError('Group editing is not permitted.',403);
   // Use the signed, revision-protected group writer for every board type.
   // The older updateGroup RPC is not a compare-and-swap operation.
-  await db.updateGroupCas(boardId,original,title);
+  if(colorChanged){
+   const receipt=await db.rpc('wm_r142_group_appearance_v1',{p_board_id:boardId,p_group_id:id,p_expected_updated_at:original.updated_at,p_title:title,p_accent_color:accent});
+   if(receipt?.boardId!==boardId||receipt?.groupId!==id||receipt?.accentColor!==accent||receipt?.title!==title||!Number.isFinite(Date.parse(receipt?.updatedAt)))throw new ApiError('Group appearance receipt uncertain. Reload before retrying.',409);
+  }else await db.updateGroupCas(boardId,original,title);
   if(state.boardId!==boardId||state.context?.user_id!==identity||
     state.context?.workspace_id!==workspace)return;
   const confirmed=await db.board(boardId);
   const saved=confirmed.groups?.find(g=>g.id===id);
-  if(saved?.title!==title)throw new ApiError(
+  if(saved?.title!==title||(colorChanged&&normalizeGroupAccent(saved?.accent_color)!==accent))throw new ApiError(
    'The group rename could not be verified. Reload this board before trying again.',409);
-  state.groupEditId=null;await loadBoard(boardId,'items');toast('Group renamed.');
+  state.groupEditId=null;await loadBoard(boardId,'items');toast(colorChanged?'Group appearance saved.':'Group renamed.');
  }finally{state.groupEditBusy=false;flushVisibleBoardContent({afterLocalSave:true});}
 }
+
+// Ordinary group titles commit on Enter or leaving the field; Escape keeps
+// the existing cancel path. Both interactions use the same signed CAS writer.
+async function commitOrdinaryGroupTitle(form){
+ if(!form?.isConnected||state.groupEditBusy||state.groupEditId!==form.dataset.groupInlineForm)return;
+ const field=form.elements.namedItem('title');
+ if(!field)return;
+ if(!field.value.trim()){field.setCustomValidity('Group name must contain 1–120 characters.');field.reportValidity();return;}
+ field.setCustomValidity('');
+ field.readOnly=true;form.setAttribute('aria-busy','true');
+ try{await saveGroupInline(form);}catch(error){notice(error);}
+ finally{if(form.isConnected){field.readOnly=false;form.removeAttribute('aria-busy');}}
+}
+installGroupColorPicker(root,{
+ canChoose:form=>!state.groupEditBusy&&state.edit&&enhancedBoardSearch()&&!!activeBoardLayout()&&state.groupEditId===form.dataset.groupInlineForm&&state.board.groups?.some(g=>g.id===state.groupEditId),
+ onChoose:(form,hex)=>{form.dataset.r142Accent=hex;const heading=form.closest('.mb124-inline-group');heading.dataset.mb125Color=hex;applyGroupAccent(heading,hex);}
+});
+root.addEventListener('input',event=>{
+ if(event.target.matches?.('[data-mb124-inline-rename] input[name="title"]'))event.target.setCustomValidity('');
+});
+root.addEventListener('focusout',event=>{
+ const form=event.target.closest?.('[data-mb124-inline-rename]');
+ if(!form||form.contains(event.relatedTarget))return;
+ // Capture changed text before another click can replace this form. Unchanged
+ // text closes after the originating focus transition instead of saving.
+ const field=form.elements.namedItem('title');
+ const group=state.board?.groups?.find(g=>g.id===form.dataset.groupInlineForm);
+ if(field&&group&&(field.value.trim()!==group.title||!!form.dataset.r142Accent)){void commitOrdinaryGroupTitle(form);return;}
+ setTimeout(()=>{if(form.isConnected&&!form.contains(document.activeElement))void commitOrdinaryGroupTitle(form);},0);
+});
 
 /** Status is patched in-place; a heartbeat never triggers a page render. */
 function updatePlatformSyncIndicator(status){
@@ -4406,7 +4405,7 @@ function platformSyncEditInProgress(){
  return !!(modal?.isConnected||(state.view==='user-role-management'&&teamsController?.hasPendingEdit())||
   state.avatarMutationBusy||state.ttBusy||state.ttClockPending||
   state.inlineCell||state.inlineCellBusy||state.inlineAddBusy||
-  state.groupEditId||state.groupEditBusy||state.userRoleBusy||state.roleBusy||
+  state.groupEditId||state.groupEditBusy||r140GroupBusy||state.userRoleBusy||state.roleBusy||
   state.ttOtModalOpen||state.ttLogAdminDeleteConfirm||state.loading||state.loadingIssues||
   state.fuelTrackBackendBusy||state.fuelTrackActivityBusy||
   state.fuelTrackPendingSubmission||state.fuelTrackRefuelingDialog||
@@ -4421,16 +4420,14 @@ function platformSyncEditInProgress(){
  * Workspace-context failures get the normal bounded startup retry surface;
  * only an independently failed Auth identity check returns to sign-in.
  */
-function invalidateSignedSyncView({preserveAuth=false,error=null,contextReason=null}={}){
+function invalidateSignedSyncView({preserveAuth=false,error=null}={}){
  teamsController?.unmount();
  clearOrderIntake();
  startupCriticalPath.clear();
  performanceProfileAbort?.abort();performanceProfileAbort=null;
  state.performanceReport=null;state.performanceBusy=false;
  boardPreferences.clearMemory();
- boardCacheChannel.stop();db.invalidateBoardCache(null,{
-  invalidateContext:contextReason!==null,reason:contextReason||'stale-view-teardown'
- });
+ boardCacheChannel.stop();db.invalidateBoardCache();
  crmRoleReadGeneration++;crmRoleLastReadAt=0;state.crmRoleSnapshot=null;state.appOrder=null;setMemberAvatars(null);memberAvatarRead={workspace:null,at:0};
  workspaceRelationReadGeneration++;state.workspaceRelationSnapshot=null;state.workspaceNameSnapshot=null;
  state.board=null;state.boardUi=null;state.boards=[];state.tradeLinkDraft=initialTradeLinkDraftView();
@@ -4471,13 +4468,13 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
  }catch(error){
   // Only a failure from the Auth identity endpoint can expire the Auth session.
   if(isCurrent()&&[401,403].includes(Number(error?.status)))
-   invalidateSignedSyncView({contextReason:'session-reset'});
+   invalidateSignedSyncView();
   throw error;
  }
  if(!isCurrent())return false;
  if(who?.id!==userId){
   invalidateSignedSyncView({
-   preserveAuth:auth.isSignedIn,contextReason:'session-reset',
+   preserveAuth:auth.isSignedIn,
    error:new ApiError(
     'The authenticated identity changed during workspace synchronization. Retry to restore the current workspace.',
     503,'SIGNED_IDENTITY_CHANGED')
@@ -4486,22 +4483,18 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
  }
  let current;
  try{
-  current=await db.context({expectedWorkspaceId:workspaceId,source:'background'});
+  current=await db.context({expectedWorkspaceId:workspaceId});
  }catch(error){
   // A workspace RPC denial or SQL permission error is not an Auth sign-out.
-  const scopeChanged=error?.code==='WORKSPACE_CONTEXT_CHANGED';
-  const sessionChanged=['SIGNED_CONTEXT_SESSION_CHANGED','SIGNED_CONTEXT_IDENTITY_CHANGED'].includes(error?.code);
-  if(isCurrent()&&(scopeChanged||sessionChanged||shouldPreserveSignedSessionOnContextFailure(error,{
+  if(isCurrent()&&(error?.code==='WORKSPACE_CONTEXT_CHANGED'||shouldPreserveSignedSessionOnContextFailure(error,{
    authSignedIn:auth.isSignedIn
-  })))invalidateSignedSyncView({preserveAuth:true,error,
-   contextReason:scopeChanged?'workspace-transition':sessionChanged?'session-reset':null});
+  })))invalidateSignedSyncView({preserveAuth:true,error});
   throw error;
  }
  if(!isCurrent())return false;
  if(current.user_id!==userId||current.workspace_id!==workspaceId){
   invalidateSignedSyncView({
    preserveAuth:auth.isSignedIn,
-   contextReason:current.user_id!==userId?'session-reset':'workspace-transition',
    error:new ApiError(
     'The active workspace context changed during synchronization. Retry to load the current workspace.',
     503,'WORKSPACE_CONTEXT_CHANGED')
@@ -4554,7 +4547,7 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   ]);
   if(!isCurrent())return false;
   if(admin!==null&&admin!==state.adminVerified){state.adminVerified=admin;state.roleData=null;state.userRoleData=null;}
-  if(admin===false&&view==='native-application-access'){
+  if(admin===false&&view==='role-configuration'){
    location.hash='#/overview';return false;
   }
   if(verified!==null&&verified!==state.roleVerified){
@@ -4623,7 +4616,6 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
    state.boards=nextBoards;
   }
   const changed=JSON.stringify(state.board)!==JSON.stringify(detail);
-  const presentationBefore=JSON.stringify([state.edit,state.boardManage,state.boardUi,state.ttBoardAttendance,state.frtFinance,timeTrackerBackgroundSnapshotSignature(state.ttAttendance)]);
   state.board=detail;state.edit=edit;state.boardManage=manage;state.boardUi=boardUi;
    if(nativeModuleId==='tradelink')state.tradeLinkModuleRole=resolvedNative?.role||'';
   if(tab==='issues')state.issues=await db.issues(boardId,workspaceId);
@@ -4660,33 +4652,18 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
    }
   }
   if(['items','finance'].includes(tab)&&moduleByBoardName(detail.board.name)?.key==='frt'){
-   const selected=fundTrackerReadCompanyCode({
-     standalone:state.frtStandalone===true,
-     routeCompanyCode:state.frtRouteCompanyCode,
-     currentCompanyCode:state.frtFinance?.status==='PASS'?state.frtFinance.companyCode:null
-    });
-   const financeViewAtRead=state.frtFinanceView;
-   const searchAtRead=tab==='finance'?state.frtSearchQuery:'';
-   const financeRunAtRead=state.frtFinanceRunId;
+   const selected=state.frtFinance?.status==='PASS'?state.frtFinance.companyCode:null;
    const signed=await fundTracker.snapshot({companyCode:selected,
-    includeAllCompanies:tab==='finance'&&financeViewAtRead==='tracker',
-    includeIntercompany:tab==='finance'&&financeViewAtRead==='opex',
-    searchQuery:tab==='finance'?searchAtRead:''});
-   let refreshed=signed;
-   if(signed?.status==='PASS'&&tab==='finance'&&financeViewAtRead==='tracker'){
-    try{refreshed=await hydrateFRTAttachmentCounts({api:db,workspaceId,result:signed});}
-    catch{/* Unknown attachment availability is not represented as zero. */}
-   }
-   if(isCurrent()&&state.frtFinanceRunId===financeRunAtRead&&
-      state.frtFinanceView===financeViewAtRead&&
-      (tab!=='finance'||state.frtSearchQuery===searchAtRead))
-    state.frtFinance=refreshed;
+    includeAllCompanies:tab==='finance'&&state.frtFinanceView==='tracker',
+    includeIntercompany:tab==='finance'&&state.frtFinanceView==='opex',
+    searchQuery:tab==='finance'?state.frtSearchQuery:''});
+   if(isCurrent())state.frtFinance=signed;
   }
   // Module-owned records are not all part of the board snapshot. Refresh their
   // signed projections explicitly so a cross-window board hint cannot leave
   // FuelTrack or TradeLink showing an old list/activity/detail revision.
   if(tab==='fueltrack'&&boardId===FUELTRACK_V3_ID){
-   if(!state.fuelTrackBackendBusy)await loadFuelTrackBackend(serial,{background:true});
+   if(!state.fuelTrackBackendBusy)await loadFuelTrackBackend(serial);
    if(!isCurrent()||platformSyncEditInProgress())return false;
    if(state.fuelTrackSection==='activity'&&!state.fuelTrackActivityBusy)
     await loadFuelTrackActivity(serial);
@@ -4725,19 +4702,16 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   }
   if(!isCurrent()||platformSyncEditInProgress())return false;
   if(tab==='sourcing')mountSourcingOperationalReads(true,!changed);
-  const presentationChanged=presentationBefore!==JSON.stringify([state.edit,state.boardManage,state.boardUi,state.ttBoardAttendance,state.frtFinance,timeTrackerBackgroundSnapshotSignature(state.ttAttendance)]);
   if(changed||changedBoards||reason!=='broadcast'||tab!=='items'){
-   if(['items','sourcing'].includes(tab)){
-    if(changed||changedBoards||presentationChanged)deferVisibleBoardContent();
-   }
+   if(['items','sourcing'].includes(tab))deferVisibleBoardContent();
    else if(tab==='fueltrans'){
     // Refresh the mounted shadow-DOM module in place. Rebuilding the parent
     // shell here would detach focused controls and risk losing local form edits.
     syncFuelTrans({container:root.querySelector('#fueltrans-native-host'),auth,api:db,
      boardId,workspaceId,userId,route:location.hash.split('?')[0].split('/').slice(2).join('/')||'dashboard',
      base:FUELTRANS_APPLICATION_ROUTE,
-     refresh:true,onMutation:()=>boardCacheChannel.publish(boardId,null),onNavigation:receiveFuelTransNavigation});
-   }else renderBackground();
+     refresh:true,onMutation:()=>boardCacheChannel.publish(boardId,null)});
+   }else render();
   }
   return true;
  }
@@ -4748,13 +4722,13 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   if(changedBoards||roleChanged)render();
   return refreshed===true;
  }
- if(view==='native-application-access'&&state.adminVerified===true)
-  await loadUserRoleManagement();
+ if(view==='role-configuration'&&state.adminVerified===true)
+  await loadRoleConfiguration();
  if(view==='foundation'&&sensitive)await refreshFoundation();
  if(view==='boards'&&state.showArchived)state.archived=await db.boards('archived');
  if(view==='boards'&&state.showTrash)state.trashed=await db.boards('trashed');
  if(!isCurrent()||platformSyncEditInProgress())return false;
- if(changedBoards||roleChanged||reason!=='broadcast')renderBackground();
+ if(changedBoards||roleChanged||reason!=='broadcast')render();
  return true;
 }
 
@@ -4783,7 +4757,7 @@ async function refreshSignedWorkspaceRelation(){
      error?.code==='WORKSPACE_CONTEXT_CHANGED')state.workspaceNameSnapshot=null;
  }
  if(generation===workspaceRelationReadGeneration&&state.context?.user_id===actor&&
-    state.context?.workspace_id===workspace&&!platformSyncEditInProgress())renderBackground();
+    state.context?.workspace_id===workspace&&!platformSyncEditInProgress())render();
 }
 let crmRoleReadGeneration=0;
 let crmRoleLastReadAt=0;
@@ -4804,7 +4778,7 @@ async function refreshMemberAvatars(workspace=state.context?.workspace_id){
   setMemberAvatars(model);
   addOwnMemberAvatar(state.context?.user_id,state.context?.profile?.avatar_path);
   memberAvatarRead={workspace,at:Date.now()};
-  if(model?.paths.size)renderBackground();
+  if(model?.paths.size)render();
  }catch{
   // Not deployed yet or not permitted: everyone keeps initials.
   if(state.context?.workspace_id===workspace){setMemberAvatars(null);memberAvatarRead={workspace,at:Date.now()};}
@@ -4851,9 +4825,7 @@ async function refreshProjectLeadsNavigation({actor,workspace,token,generation})
  if(!isCurrent())return;
  const previous=state.projectLeadsNavigation;
  state.projectLeadsNavigation=next;
- if(previous?.userId===actor&&previous?.workspaceId===workspace&&(previous.allowed!==next.allowed||previous.role!==next.role)){
-  projectLeadsSidebarSnapshot=null;syncProjectLeads();
- }
+ if(previous?.userId===actor&&previous?.workspaceId===workspace&&(previous.allowed!==next.allowed||previous.role!==next.role))syncProjectLeads();
 }
 async function refreshSignedCrmRole({force=false}={}){
  const ctx=state.context,actor=ctx?.user_id,workspace=ctx?.workspace_id;
@@ -4871,9 +4843,7 @@ async function refreshSignedCrmRole({force=false}={}){
      auth.userId!==actor||auth.accessToken!==token||
      state.context?.user_id!==actor||state.context?.workspace_id!==workspace)return;
   const material=Array.isArray(raw.modules)?raw.modules.find(module=>module.moduleId==='material-request-hub'):null;
-  const orders=Array.isArray(raw.modules)?raw.modules.find(module=>module.moduleId==='order-intake'):null;
-  state.crmRoleSnapshot={...role,materialAccess:typeof material?.allowed==='boolean'?material.allowed:null,
-   orderIntakeAccess:typeof orders?.allowed==='boolean'?orders.allowed:null};
+  state.crmRoleSnapshot={...role,materialAccess:typeof material?.allowed==='boolean'?material.allowed:null};
   if(force&&PROJECT_LEADS_ENABLED){
    await refreshProjectLeadsNavigation({actor,workspace,token,generation});
    if(generation!==crmRoleReadGeneration||!auth.isSignedIn||auth.userId!==actor||auth.accessToken!==token||state.context?.workspace_id!==workspace)return;
@@ -4890,7 +4860,7 @@ async function refreshSignedCrmRole({force=false}={}){
       state.context?.user_id!==actor||state.context?.workspace_id!==workspace)return;
    if(admin!==null&&admin!==state.adminVerified){
     state.adminVerified=admin;state.roleData=null;state.userRoleData=null;
-    if(!admin&&state.view==='native-application-access'){
+    if(!admin&&state.view==='role-configuration'){
      location.hash='#/overview';
     }
    }
@@ -4902,43 +4872,20 @@ async function refreshSignedCrmRole({force=false}={}){
   state.crmRoleSnapshot=null;
  }
  if(generation===crmRoleReadGeneration&&state.context?.user_id===actor&&
-    state.context?.workspace_id===workspace&&!platformSyncEditInProgress())renderBackground();
+    state.context?.workspace_id===workspace&&!platformSyncEditInProgress())render();
 }
 async function restoreSavedWorkspacePreference(){
  return restoreWorkspacePreference({auth,lifecycle:workspaceLifecycleClient,api:db});
 }
-let workspaceRefreshInFlight=null;
 async function refreshWorkspace(){
- const actor=auth.userId;
- const target=state.workspaceTransitionPending?state.workspaceTransitionTargetId:null;
- const workspace=state.context?.workspace_id??null;
- const active=workspaceRefreshInFlight;
- if(active?.actor===actor&&active.target===target&&(active.workspace===workspace||active.committedWorkspace===workspace))
-  return active.promise;
- const request={actor,target,workspace};
- const promise=Promise.resolve().then(()=>refreshVerifiedWorkspace(request));
- request.promise=promise;
- workspaceRefreshInFlight=request;
- try{return await promise;}
- finally{if(workspaceRefreshInFlight===request)workspaceRefreshInFlight=null;}
-}
-async function refreshVerifiedWorkspace(request){
  const priorIdentity=state.context?.user_id,priorWorkspace=state.context?.workspace_id;
- const incomingContext=await startupCriticalPath.measure('workspace-context',()=>db.context({
-  expectedWorkspaceId:request.target,allowInitialRecovery:!priorWorkspace,source:'startup'
- }));
- if(workspaceRefreshInFlight!==request||!auth.isSignedIn||auth.userId!==request.actor||
-  incomingContext.user_id!==request.actor||
-  (state.workspaceTransitionPending?state.workspaceTransitionTargetId:null)!==request.target)
-  throw new ApiError('A newer signed workspace refresh is in progress.',409,'WORKSPACE_REFRESH_SUPERSEDED');
- // An ordinary same-scope refresh must not cancel another valid signed read.
- // Keep board invalidation and full scope-transition teardown authoritative.
- const incomingScopeChanged=priorIdentity!==incomingContext.user_id||priorWorkspace!==incomingContext.workspace_id;
- if(incomingScopeChanged)boardCacheChannel.stop();
- db.invalidateBoardCache(null,{invalidateContext:incomingScopeChanged,reason:'workspace-transition'});
+ const incomingContext=await startupCriticalPath.measure('workspace-context',()=>db.context({expectedWorkspaceId:state.workspaceTransitionPending?state.workspaceTransitionTargetId:null}));
+ // A transient context-read failure must not tear down the existing signed
+ // board sync or invalidate the active board cache. Rotate only after the
+ // authoritative context has resolved; identity/scope resets follow below.
+ boardCacheChannel.stop();db.invalidateBoardCache();
  if(priorIdentity!==incomingContext?.user_id)initialAccountRoleReadPending=true;
  state.context=mergeProfileAvatarContext(state.context,incomingContext);
- request.committedWorkspace=state.context.workspace_id;
  const workspaceIdentityChanged=priorIdentity!==state.context?.user_id||
   priorWorkspace!==state.context?.workspace_id;
  if(workspaceIdentityChanged){
@@ -4998,7 +4945,7 @@ async function refreshVerifiedWorkspace(request){
    state.boardTtSignedResult=null;state.boardTtSignedBusy=false;
    state.roleData=null;state.userRoleData=null;state.userRoleSelected=null;
    state.frtSecurityResult=null;state.sec07Result=null;state.sec09Result=null;state.sec09RunId++;state.sec10Result=null;state.sec10RunId++;state.effectiveAccessResult=null;state.effectiveAccessRunId++;state.effectiveAccessBusy=false;
-   state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttClockPending=null;state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_INITIAL_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.ttGeofenceRunId++;state.ttGeofence=null;state.ttGeofenceDraft={};state.ttGeofenceAssignDraft={};state.ttGeofenceBusy=false;state.ttGeofenceError='';state.ttGeofenceSuccess='';state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;
+   state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttClockPending=null;state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_INITIAL_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;
  }
  // Both signed reads depend on the freshly validated access context, not
  // on each other. Parallelize only after context and recheck identity/scope
@@ -5011,7 +4958,7 @@ async function refreshVerifiedWorkspace(request){
   verifyBootstrap:()=>startupCriticalPath.measure('bootstrap-role',()=>roleConfig.bootstrapVerified()),
   verifyAdmin:()=>startupCriticalPath.measure('admin-role',()=>roleConfig.adminVerified()),
   isCurrent:()=>auth.isSignedIn&&auth.userId===signedId&&
-    state.context?.user_id===signedId&&state.context?.workspace_id===signedWorkspace&&workspaceRefreshInFlight===request,
+    state.context?.user_id===signedId&&state.context?.workspace_id===signedWorkspace,
   allowBoardListFailure
  });
  state.boardCatalogError=boardCatalogError?errorMessage(boardCatalogError):'';
@@ -5219,10 +5166,19 @@ async function readVisibleBoardSnapshot(boardId,tab,{itemCount=BOARD_ITEM_PAGE_S
  const scope={userId:state.context?.user_id,workspaceId:state.context?.workspace_id};
  if(['attendance','finance','fueltrans','issues','talkbox'].includes(tab))
   return db.boardCached(boardId,{...scope,includeItems:false});
- return db.boardCachedThrough(boardId,scope,{
+ const detail=await db.boardCachedThrough(boardId,scope,{
   itemCount:['sourcing','fueltrack','tradelink'].includes(tab)?
    Infinity:Math.max(BOARD_ITEM_PAGE_SIZE,itemCount||0)
  });
+ return tab==='items'?hydrateBoardColumnDescriptions(detail,scope):detail;
+}
+// Optional metadata must never prevent an otherwise authorized board from loading.
+async function hydrateBoardColumnDescriptions(detail,scope){
+ if(!canManuallyEditBoard(detail?.board,true)||detail.board.workspace_id!==scope.workspaceId||!auth.isSignedIn||auth.userId!==scope.userId)return detail;
+ let columnDescriptions={};
+ try{columnDescriptions=await readColumnDescriptions(db,detail);}catch{/* Missing migration, stale revision or unavailable metadata: fail closed. */}
+ if(!auth.isSignedIn||auth.userId!==scope.userId||state.context?.user_id!==scope.userId||state.context?.workspace_id!==scope.workspaceId)return detail;
+ return {...detail,columnDescriptions};
 }
 function mountBoardPaginationUi(){
  disposeBoardPagination?.();disposeBoardPagination=null;
@@ -5253,37 +5209,32 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
   '[data-board-live-content] [contenteditable="true"]');
  const lifecyclePanel=root.querySelector('.ms-native-sourcing [data-ms-request-lifecycle]');
  if(lifecyclePanel&&!lifecyclePanel.hidden)return false;
- if(modal?.isConnected||state.inlineCell||state.inlineCellBusy||
-    state.inlineAddBusy||state.groupEditId||state.groupEditBusy||
+ const descriptionEditor=document.querySelector('.mb117-description');
+ if(descriptionEditor&&!descriptionEditor.mb119Authorized?.())closeColumnDescription(document);
+ if(modal?.isConnected||document.querySelector('.mb117-description')||r135Panel?.editing()||state.inlineCell||state.inlineCellBusy||
+    state.inlineAddBusy||state.groupEditId||state.groupEditBusy||r140GroupBusy||
     state.mrhAddBusy||state.mrhAddView&&state.tab==='sourcing'||state.ttBusy||
     root.querySelector('[data-board-live-content] details[open],'+
-     '[data-board-live-content] :popover-open')||
+     '[data-board-live-content] :popover-open,[data-board-live-content] .mb71-search.options-open')||
     (!afterLocalSave&&focusedEditor))return false;
- const nextBody=boardPage();
- const updated=preserveNavigation(root,()=>{
- const stablePresentation=shellBodyMarkup===nextBody||
-  reconcileRegistryPresentation(root.querySelector('.main-content'),nextBody,shellBodyMarkup);
- if(stablePresentation){
-  if(state.tab==='sourcing')mountSourcingOperationalReads();
-  shellBodyMarkup=nextBody;return true;
- }
- disposeMaterialRegistryReact();disposeFundTrackerRegistryReact({disposeApproval:true});
- return replaceVisibleBoardContent(root,nextBody,{
+ if(r135Panel){r135Panel.close();r135Panel=null;r135Request++;}
+ disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
+ const updated=replaceVisibleBoardContent(root,boardPage(),{
   onMounted:()=>{
    mountSourcingOperationalReads();
    mountFundTrackerPresentation();
    if(state.tab==='items'){
-    mountBoardWindows(root,syncBoardSelectionUi);
+    mountBoardWindows(root,()=>{if(r135Panel&&!r135Panel.active()){r135Panel.close();r135Panel=null;}syncBoardSelectionUi();});
     applyBoardItemFilter(state.boardItemSearch);
     syncBoardSelectionUi();
     mountBoardPaginationUi();
     mountBoardHorizontalRail(root);
+    const searchHost=root.querySelector('.mb71-search');if(searchHost)syncSearchChecks(searchHost);
    }
   }
  });
- });
  pendingBoardContent=null;
- if(!updated)renderBackground();
+ if(!updated)render();
  return true;
 }
 /** Routine same-board updates never replace the signed board with a loader.
@@ -5309,11 +5260,9 @@ async function refreshMaterialSourcingView({background=false}={}){
   const [detail,edit,manage,boardUi]=await readMaterialSourcingState(current);
   if(!current())return false;
   const modeChanged=ordinaryMaterialEntry(detail)!==ordinaryMaterialEntry(state.board);
-  const rightsChanged=state.edit!==edit||state.boardManage!==manage||
-   state.board?.materialRole!==detail.materialRole||
-   Boolean(state.board?.materialRequestorRegisterCreate)!==Boolean(detail.materialRequestorRegisterCreate);
+  const rightsChanged=state.edit!==edit||state.boardManage!==manage;
   if(!modeChanged&&!rightsChanged&&background&&platformSyncEditInProgress())return false;
-  if(modeChanged||rightsChanged){hideModal();state.mrhAddView=false;writeMaterialSourcingView('list');}
+  if(modeChanged||rightsChanged){hideModal();state.mrhAddView=false;}
   const changed=modeChanged||rightsChanged||JSON.stringify(state.board)!==JSON.stringify(detail);
   state.board=detail;state.edit=edit;state.boardManage=manage;state.boardUi=boardUi;state.error=null;
   if(modeChanged||rightsChanged)render();
@@ -5323,7 +5272,7 @@ async function refreshMaterialSourcingView({background=false}={}){
  }catch(error){
   if(!current())return false;
   if([401,403,404].includes(Number(error?.status))||error?.code==='42501'||error?.code==='P0002'){
-   hideModal();state.board=null;state.boardUi=null;state.edit=false;state.boardManage=false;state.mrhAddView=false;writeMaterialSourcingView('list');
+   hideModal();state.board=null;state.boardUi=null;state.edit=false;state.boardManage=false;state.mrhAddView=false;
    state.error=errorMessage(error);render();return false;
   }
   if(!background)notice(error);
@@ -5391,12 +5340,16 @@ async function loadMoreBoardItems(){
   },{itemCount:snapshot.loadedCount});
   if(!current())return false;
   if(detail.pagination?.has_more!==true){
+   detail=await hydrateBoardColumnDescriptions(detail,snapshot);
+   if(!current())return false;
    state.board=detail;
    return true;
   }
   detail=await db.boardNextPage(snapshot.boardId,{
    userId:snapshot.userId,workspaceId:snapshot.workspaceId
   });
+  if(!current())return false;
+  detail=await hydrateBoardColumnDescriptions(detail,snapshot);
   if(!current())return false;
   state.board=detail;
   return true;
@@ -5426,7 +5379,6 @@ function timeTrackerViewStorage(){
 }
 async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null){
  const enteringTimeTracker=state.boardId!==boardId||state.tab!=='attendance';
- const timeTrackerView=tab==='attendance'?parseTimeTrackerSectionRoute(location.hash):null;
  const nativeModuleId=nativeApplicationModuleForBoardRoute(boardId,tab);
  const materialRoute=boardId===MATERIAL_SOURCING_BOARD_ID&&tab==='sourcing';
  const preserveFRTNavigation=tab==='finance'&&state.frtStandalone===true;
@@ -5506,20 +5458,9 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
  state.groupEditId=null;state.groupEditBusy=false;state.inlineCell=null;state.inlineCellBusy=false;state.ttBoardGpsEligible=false;state.ttBoardAttendance=tab==='items'?{status:'LOADING'}:null;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';
  if(state.boardId!==boardId||state.tab!=='attendance'){
   state.ttAutoClockoutRunId++;state.ttAutoClockoutBusy=false;
-  state.ttView='clock';state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.ttGeofenceRunId++;state.ttGeofence=null;state.ttGeofenceDraft={};state.ttGeofenceAssignDraft={};state.ttGeofenceBusy=false;state.ttGeofenceError='';state.ttGeofenceSuccess='';
+  state.ttView='clock';state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};
  }
  state.tradeLinkDraft=initialTradeLinkDraftView(tab==='tradelink'&&state.tradeLinkSection==='drafts'?draftType:null);
- if(pendingTradeLinkRepeat){
-  const pending=pendingTradeLinkRepeat;
-  pendingTradeLinkRepeat=null;
-  if(tab==='tradelink'&&state.tradeLinkSection==='drafts'&&
-   draftType===pending.documentType&&auth.userId===pending.actorId&&
-   state.context?.workspace_id===pending.workspaceId){
-   state.tradeLinkDraft={...state.tradeLinkDraft,mode:'create',
-    formValues:pending.formValues,lineDrafts:pending.lineDrafts,
-    unsavedChanges:true,draftNotice:pending.message};
-  }
- }
  // No saved content is trusted from the route. A deep-linked edit ID must
  // load the current signed list and be verified by the server before editing.
  if(tab==='tradelink'&&state.tradeLinkSection==='drafts'&&validUuid(draftEditId))
@@ -5564,7 +5505,7 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
    const [detail,edit,manage,boardUi]=await readMaterialSourcingState(materialCurrent);
    if(!materialCurrent())return;
    state.board=detail;state.edit=edit;state.boardManage=manage;state.boardUi=boardUi;
-   state.mrhAddView=materialSourcingView(location.hash)==='add';
+   if(ordinaryMaterialEntry(detail))state.mrhAddView=false;
   }catch(error){
    if(!materialCurrent())return;
    state.board=null;state.edit=false;state.boardManage=false;state.boardUi=null;state.error=errorMessage(error);
@@ -5689,10 +5630,6 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
    state.ttView=pendingTimeTrackerView||readTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{});
    pendingTimeTrackerView=null;
   }
-  // Open OT directly with the complete signed attendance snapshot. Loading
-  // only OT here would make the next visit to Log repeat the signed reads.
-  if(nativeModuleId==='time-tracker'&&timeTrackerView==='ot'&&!isSharedOjtActor())
-   state.ttView='ot';
   await loadTimeTracker(seq,nativeModuleId==='time-tracker'?nativeContext:null);
   if(seq===routeSerial&&state.ttView==='log'&&state.ttAttendance?.status==='VERIFIED_READ')
    await loadTimeTrackerLogGps();
@@ -5764,7 +5701,6 @@ async function readTradeLinkManagementAccess(){
 }
 // All Documents requires the unified server repository. Cache only a confirmed
 // missing-function response; never label a partial legacy page as global results.
-let pendingTradeLinkRepeat=null;
 let tradeLinkDocumentsQueryRpcUnavailable=false;
 async function loadTradeLinkDrafts(seq=routeSerial,pageRequest=null){
  if(!tradeLinkAuthorizedListRoute()||!TL03_DOMAIN_READS_ENABLED||
@@ -5856,47 +5792,6 @@ async function loadTradeLinkDrafts(seq=routeSerial,pageRequest=null){
    error:'Signed Draft list unavailable. No records were cached.'};
  }finally{if(same()){state.tradeLinkDraft.busy=false;render();}}
 }
-async function repeatTradeLinkDocument(documentId){
- if(!tradeLinkAuthorizedListRoute()||state.tradeLinkSection!=='documents'||
-  !tradeLinkCanCreate()||!TL03_DOMAIN_WRITES_ENABLED||
-  state.tradeLinkDraft.busy||state.tradeLinkDraft.status!=='AUTHORIZED_READ')return;
- const listed=state.tradeLinkDraft.rows.find(row=>row.documentId===documentId);
- if(!tradeLinkCanRepeatDocument(listed))return;
- const seq=routeSerial,actor=auth.userId,workspace=state.context?.workspace_id;
- const same=()=>seq===routeSerial&&tradeLinkAuthorizedListRoute()&&
-  state.tradeLinkSection==='documents'&&auth.isSignedIn&&auth.userId===actor&&
-  state.context?.workspace_id===workspace;
- state.tradeLinkDraft={...state.tradeLinkDraft,busy:true,error:'',
-  message:'Loading the verified source document…'};
- render();
- try{
-  const record=await tradeLinkDraftWorkspace.read(documentId);
-  if(!same())return;
-  if(!record||record.id!==documentId||
-   record.board_item_id!==listed.boardItemId||
-   record.revision!==listed.revision||
-   record.document_number!==listed.documentNumber||
-   record.document_type!==listed.documentType||
-   record.workflow_state!==listed.workflowState||
-   record.content?.documentNumber!==record.document_number||
-   record.content?.documentType!==record.document_type)
-   throw new ApiError('The source document changed or could not be verified. Refresh All Documents and try again.',409);
-  const prepared=prepareTradeLinkRepeatDraft(record);
-  pendingTradeLinkRepeat={
-   ...prepared,actorId:actor,workspaceId:workspace,
-   documentType:record.document_type
-  };
-  state.tradeLinkDraft={...state.tradeLinkDraft,busy:false,error:'',message:''};
-  location.hash=tradeLinkApplicationHref('drafts/'+record.document_type);
- }catch(error){
-  if(same()){
-   state.tradeLinkDraft={...state.tradeLinkDraft,busy:false,
-    error:errorMessage(error)||'The source document could not be repeated.',message:''};
-   render();
-  }
- }
-}
-
 async function openTradeLinkDraft(documentId){
  if(!tradeLinkDraftRoute()||!TL03_DOMAIN_READS_ENABLED||!tradeLinkCanEditExisting()||
    state.tradeLinkDraft.busy||state.tradeLinkDraft.status!=='AUTHORIZED_READ')return;
@@ -6033,7 +5928,7 @@ async function openTradeLinkDocument(documentId,revision=null,verifiedListRow=nu
   state.tradeLinkDraft.error='';
   state.tradeLinkDraft.message=bundle.historyAvailable===false?
    'Showing the current signed document. Historical revision history is not yet deployed.':
-   'Showing immutable revision '+tradeLinkDisplayRevision(record.revision,record.created_at)+
+   'Showing immutable revision '+record.revision+
    (bundle.revisions.find(row=>row.revision===record.revision)?.approved?
     ' · approved and eligible for reprinting.':' · not approved for printing.');
  }catch{
@@ -6123,7 +6018,7 @@ async function mutateTradeLinkAttachment(documentId,{
    documentPreview:{documentId,record:verified.record,
     attachments:verified.attachments,events:verified.events},
    message:'Signed file '+(file?'uploaded':'removed from access')+
-    '; document, Board and audit confirmed at revision '+tradeLinkDisplayRevision(receipt.revision,listed.createdAt)+'.'};
+    '; document, Board and audit confirmed at revision '+receipt.revision+'.'};
   toast(file?'TradeLink attachment registered.':'Attachment access removed.');
  }catch{
   if(same())state.tradeLinkDraft.error=committed?
@@ -6201,13 +6096,14 @@ async function openTradeLinkAssignedDocument(documentId){
 }
 async function printTradeLinkDocument(documentId,revision=null){
  if(!tradeLinkAuthorizedListRoute()||state.tradeLinkSection!=='documents'||
-  !TL03_DOMAIN_READS_ENABLED||state.tradeLinkDraft.busy||
+  !TL03_DOMAIN_READS_ENABLED||!tradeLinkCanCreate()||state.tradeLinkDraft.busy||
   state.tradeLinkDraft.status!=='AUTHORIZED_READ')return;
  const preview=state.tradeLinkDraft.documentPreview;
  const listed=state.tradeLinkDraft.rows.find(row=>row.documentId===documentId)||
   (preview?.documentId===documentId?preview.verifiedListRow:null);
  const targetRevision=revision??listed?.revision;
- if(!listed||!Number.isSafeInteger(targetRevision)||targetRevision<1)return;
+ if(!listed||(!state.boardManage&&listed.createdByActor!==true)||
+  !Number.isSafeInteger(targetRevision)||targetRevision<1)return;
  const seq=routeSerial,actor=auth.userId,ws=state.context.workspace_id;
  const same=()=>seq===routeSerial&&tradeLinkAuthorizedListRoute()&&
   state.tradeLinkSection==='documents'&&state.context?.workspace_id===ws&&
@@ -6256,18 +6152,8 @@ async function commitTradeLinkDraft(form){
  const seq=routeSerial,actor=auth.userId,ws=state.context.workspace_id;
  const same=()=>seq===routeSerial&&tradeLinkDraftRoute()&&
   auth.userId===actor&&state.context.workspace_id===ws;
- // Confirm every fresh update of a saved document, including Save Changes.
- // A retry keeps the already-confirmed original command; a first save starts at revision 0.
- const previous=state.tradeLinkDraft.pendingSave;
- const saved=state.tradeLinkDraft.selected?.record;
- if(!previous&&state.tradeLinkDraft.mode==='edit'){
-  if(!saved||!await confirmTradeLinkRevision(form,saved.revision,saved.created_at))return;
-  const current=state.tradeLinkDraft.selected?.record;
-  if(!same()||!form.isConnected||!tradeLinkDraftReady()||!tradeLinkCanSave()||state.tradeLinkDraft.busy||
-     state.tradeLinkDraft.pendingSave||state.tradeLinkDraft.mode!=='edit'||
-     current?.id!==saved.id||current?.revision!==saved.revision)return;
- }
  // Keep the complete original command and receipt in memory until reconciled.
+ const previous=state.tradeLinkDraft.pendingSave;
  let recoveryId=tradeLinkRecoveryEnabled&&state.tradeLinkDraft.mode==='create'?tradeLinkRecoveryEditor?.id:null;
  let pending=previous;
  if(!pending){
@@ -6365,7 +6251,7 @@ async function commitTradeLinkDraft(form){
   }
   state.tradeLinkDraft={...initialTradeLinkDraftView(),
    status:'AUTHORIZED_READ',rows:verifiedList.rows,
-   message:'Saved '+(workflowState==='draft'?'Draft':workflowState==='approved'?'Approved document':'For Approval document')+' revision '+tradeLinkDisplayRevision(receipt.revision,record.created_at)+'; TradeLink, Board items and All Documents are synchronized.'};
+   message:'Saved '+(workflowState==='draft'?'Draft':workflowState==='approved'?'Approved document':'For Approval document')+' revision '+receipt.revision+'; TradeLink, Board items and All Documents are synchronized.'};
   toast('Document '+savedDraft.documentNumber+' saved. Board item and All Documents verified.');
   if(receipt.quotationApproval)void notificationHost.refresh();
   location.hash=tradeLinkApplicationHref('documents');
@@ -6437,7 +6323,7 @@ async function submitTradeLinkDocument(documentId){
    !['draft','revision-required'].includes(listed.workflowState)||
    !Number.isSafeInteger(listed.revision)||listed.revision<1)return;
  if(!confirm('Submit saved TradeLink '+listed.documentType+
-  ' document '+listed.documentNumber+' at revision '+tradeLinkDisplayRevision(listed.revision,listed.createdAt)+
+  ' document '+listed.documentNumber+' at revision '+listed.revision+
   '? Submission changes the authoritative workflow state.'))return;
  const seq=routeSerial,actor=auth.userId,ws=state.context.workspace_id;
  const same=()=>seq===routeSerial&&tradeLinkAuthorizedListRoute()&&
@@ -6472,7 +6358,7 @@ async function submitTradeLinkDocument(documentId){
       updatedAt:record.updated_at})))
    throw new ApiError('TradeLink submitted state or Board verification incomplete.',409);
   state.tradeLinkDraft={...initialTradeLinkDraftView(),...list,
-   message:'TradeLink '+receipt.state+' at revision '+tradeLinkDisplayRevision(receipt.revision,listed.createdAt)+
+   message:'TradeLink '+receipt.state+' at revision '+receipt.revision+
     ' verified against the signed document and Board.'};
   toast('TradeLink submission verified.');
   if(receipt.quotationApproval)void notificationHost.refresh();
@@ -6508,7 +6394,7 @@ async function reviewTradeLinkDocument(documentId,action){
    render();return;
   }
  }else if(!confirm('Record signed TradeLink review of '+
-  listed.documentNumber+' at revision '+tradeLinkDisplayRevision(listed.revision,listed.createdAt)+'?'))return;
+  listed.documentNumber+' at revision '+listed.revision+'?'))return;
  const seq=routeSerial,actor=auth.userId,ws=state.context.workspace_id;
  const same=()=>seq===routeSerial&&tradeLinkAuthorizedListRoute()&&
   state.tradeLinkSection==='documents'&&state.context?.workspace_id===ws&&
@@ -6546,7 +6432,7 @@ async function reviewTradeLinkDocument(documentId,action){
    throw new ApiError('Signed TradeLink review/audit synchronization incomplete.',409);
   state.tradeLinkDraft={...initialTradeLinkDraftView(),...list,
    message:'Signed '+receipt.state+' workflow decision verified at revision '+
-    tradeLinkDisplayRevision(receipt.revision,listed.createdAt)+' in document, Board and audit history.'};
+    receipt.revision+' in document, Board and audit history.'};
   toast('TradeLink signed workflow decision verified.');
  }catch(err){
   if(same())state.tradeLinkDraft.error=committed?
@@ -6571,7 +6457,7 @@ async function decideTradeLinkQuotation(documentId,action){
  const listed=editor?savedReviewRow(view.selected.record,view.reviewStages,actorEmail,actor):
   view.rows.find(row=>row.documentId===documentId);
  if(!quotationDecisionAvailable(listed,actor))return;
- const entered=prompt((action==='reject'?'Reject ':'Request revision for ')+listed.documentNumber+' at revision '+tradeLinkDisplayRevision(listed.revision,listed.createdAt)+'. Enter a reason (3–1500 characters):','');
+ const entered=prompt((action==='reject'?'Reject ':'Request revision for ')+listed.documentNumber+' at revision '+listed.revision+'. Enter a reason (3–1500 characters):','');
  if(entered===null)return;
  const reason=entered.trim();
  if(reason.length<3||reason.length>1500||/[\x00-\x1f\x7f]/.test(entered)){
@@ -6600,7 +6486,7 @@ async function decideTradeLinkQuotation(documentId,action){
    board?.board?.workspace_id!==ws||!board.items?.some(item=>tradeLinkBoardProjectionMatches(item,{
     boardItemId:receipt.boardItemId,documentNumber:listed.documentNumber,updatedAt:record.updated_at})))
    throw new ApiError('Quotation decision or Board projection could not be verified.',409);
-  const message='Signed quotation '+(action==='reject'?'rejection':'revision request')+' verified at revision '+tradeLinkDisplayRevision(receipt.revision,listed.createdAt)+'.';
+  const message='Signed quotation '+(action==='reject'?'rejection':'revision request')+' verified at revision '+receipt.revision+'.';
   void notificationHost.refresh();
   if(editor){
    state.tradeLinkDraft={...state.tradeLinkDraft,selected:{documentId,record:{...record,approval_policy:metadata.approvalPolicy}},
@@ -6645,7 +6531,7 @@ async function decideTradeLinkDocument(documentId,action){
    render();return;
   }
  }else if(!confirm('Approve saved TradeLink '+listed.documentType+' '+
-  listed.documentNumber+' at revision '+tradeLinkDisplayRevision(listed.revision,listed.createdAt)+
+  listed.documentNumber+' at revision '+listed.revision+
   '? Only the signed, assigned approver with required verification may approve.'))return;
  const seq=routeSerial,actor=auth.userId,ws=state.context.workspace_id;
  const same=()=>seq===routeSerial&&tradeLinkAuthorizedListRoute()&&
@@ -6688,7 +6574,7 @@ async function decideTradeLinkDocument(documentId,action){
    throw new ApiError('Signed TradeLink decision/audit/Board reconciliation incomplete.',409);
   state.tradeLinkDraft={...initialTradeLinkDraftView(),...list,
    message:'Signed '+receipt.state+' decision verified at revision '+
-     tradeLinkDisplayRevision(receipt.revision,listed.createdAt)+' against document, Board and audit.'};
+     receipt.revision+' against document, Board and audit.'};
   toast('TradeLink '+receipt.state+' decision verified.');
  }catch(err){
   if(same())state.tradeLinkDraft.error=committed?
@@ -6734,7 +6620,7 @@ async function operateTradeLinkDocument(documentId,action){
   }
  }else if(!confirm(
   (action==='complete'?'Mark completed':action.replace('record-','Record signed '))+
-  ' on '+listed.documentNumber+' at revision '+tradeLinkDisplayRevision(listed.revision,listed.createdAt)+
+  ' on '+listed.documentNumber+' at revision '+listed.revision+
   '? Only authoritative signed workflow evidence will be saved.'))return;
  const seq=routeSerial,actor=auth.userId,ws=state.context.workspace_id;
  const same=()=>seq===routeSerial&&tradeLinkAuthorizedListRoute()&&
@@ -6781,7 +6667,7 @@ async function operateTradeLinkDocument(documentId,action){
    throw new ApiError('Signed TradeLink operational/Board/audit reconciliation incomplete.',409);
   state.tradeLinkDraft={...initialTradeLinkDraftView(),...list,
    message:'Signed '+operation+' verified at revision '+
-    tradeLinkDisplayRevision(receipt.revision,listed.createdAt)+' in document, Board and audit history.'};
+    receipt.revision+' in document, Board and audit history.'};
   toast('TradeLink operational action verified.');
  }catch(err){
   if(same())state.tradeLinkDraft.error=committed?
@@ -6881,7 +6767,7 @@ async function changeTradeLinkDraftState(documentId,operation){
     board?.board?.workspace_id!==ws)
    throw new ApiError('TradeLink document state reconciliation incomplete.',409);
   state.tradeLinkDraft={...initialTradeLinkDraftView(),...list,
-   message:'Signed Draft '+operation+' confirmed at revision '+tradeLinkDisplayRevision(receipt.revision,updated.created_at)+'.'};
+   message:'Signed Draft '+operation+' confirmed at revision '+receipt.revision+'.'};
   toast('TradeLink Draft '+operation+' confirmed.');
   if(state.tradeLinkSection==='drafts')
    location.hash=tradeLinkApplicationHref('documents');
@@ -6915,7 +6801,7 @@ async function attachFuelTrackReceipt(requestId,file){
  const snapshot=state.fuelTrackBackend?.snapshot;
  if(!same()||!validUuid(requestId)||state.fuelTrackBackendBusy||
     snapshot?.role!=='Admin'||
-    !snapshot.rows?.some(row=>row.id===requestId&&row.state==='completed'&&!row.summary_only))return;
+    !snapshot.rows?.some(row=>row.id===requestId&&row.state==='completed'))return;
  try{validFuelTrackReceiptFile(file);}
  catch(error){toast(errorMessage(error));return;}
  state.fuelTrackBackendBusy=true;
@@ -6959,7 +6845,7 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
  if(!same()||state.fuelTrackBackendBusy||
   !snapshot||snapshot.role!=='Admin')return;
  const record=snapshot.rows?.find(r=>r.id===requestId);
- if(!record||record.summary_only||!Number.isSafeInteger(Number(record.revision))||Number(record.revision)<1)return;
+ if(!record||!Number.isSafeInteger(Number(record.revision))||Number(record.revision)<1)return;
  if(operation==='decide'&&record.state!=='submitted')return;
  if(operation==='mark'&&record.state!=='approved')return;
  if(operation==='complete'&&record.state!=='refueling_done')return;
@@ -6988,14 +6874,13 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
    await client.complete({...params,actualAmount:amount,fuelLiters:liters,receiptNumber});
   }
   if(!same())return;
-  const visibility=await readFuelTrackBackendSnapshot(client,{limit:200});
+  const next=await client.read({limit:200});
   if(!same())return;
   if(operation==='decide')
-   verifyFuelTrackDecision(decisionResult,visibility.personalSnapshot,{requestId,
+   verifyFuelTrackDecision(decisionResult,next,{requestId,
     expectedRevision:params.expectedRevision,decision});
-  state.fuelTrackBackend={snapshot:visibility.snapshot,analytics:null};
-  state.fuelTrackBackendError=visibility.sharedSummaryAvailable?'':
-   'Shared request summary is unavailable. Showing the existing signed request view.';
+  state.fuelTrackBackend={snapshot:next,analytics:null};
+  state.fuelTrackBackendError='';
   if(operation==='mark'&&state.fuelTrackRefuelingDialog?.id===requestId)
    state.fuelTrackRefuelingDialog={id:requestId,stage:'details'};
   if(operation==='complete'&&state.fuelTrackRefuelingDialog?.id===requestId)
@@ -7008,11 +6893,9 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
    let refreshFailure='';
    if(operation==='decide'){
     try{
-     const refreshed=await readFuelTrackBackendSnapshot(client,{limit:200});
+     const refreshed=await client.read({limit:200});
      if(!same())return;
-     state.fuelTrackBackend={snapshot:refreshed.snapshot,analytics:null};
-     state.fuelTrackBackendError=refreshed.sharedSummaryAvailable?'':
-      'Shared request summary is unavailable. Showing the existing signed request view.';
+     state.fuelTrackBackend={snapshot:refreshed,analytics:null};
     }catch(refreshError){
      refreshFailure=' Approval queue refresh failed: '+errorMessage(refreshError);
     }
@@ -7032,7 +6915,7 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
  }
 }
 
-async function loadFuelTrackBackend(seq=routeSerial,{background=false}={}){
+async function loadFuelTrackBackend(seq=routeSerial){
  const userId=state.context?.user_id,ws=state.context?.workspace_id;
  const same=()=>seq===routeSerial&&auth.isSignedIn&&auth.userId===userId&&
   state.context?.user_id===userId&&state.context?.workspace_id===ws&&
@@ -7040,36 +6923,23 @@ async function loadFuelTrackBackend(seq=routeSerial,{background=false}={}){
   isFuelTrackV3ApplicationBoard(state.board?.board)&&
   state.board?.board?.workspace_id===ws;
  if(!same())return;
- if(!background)state.fuelTrackBackend=null;
+ state.fuelTrackBackend=null;
  state.fuelTrackBackendError='';
- state.fuelTrackBackendBusy=true;if(!background)render();
+ state.fuelTrackBackendBusy=true;render();
  try{
   const native=await db.nativeApplicationBoardContext('fueltrack-plus');
   if(native?.board?.id!==FUELTRACK_V3_ID||native.workspaceId!==ws)
    throw new ApiError('FuelTrack native application workspace is unavailable.',403);
   if(!same())return;
   const client=new FuelTrackV3DomainClient({api:db,auth,boardId:FUELTRACK_V3_ID,workspaceId:ws});
-  let snapshot;
-  let sharedSummaryAvailable=true;
-  if(['dashboard','requests'].includes(state.fuelTrackSection)){
-   const visibility=await readFuelTrackBackendSnapshot(client,{limit:200});
-   if(!same())return;
-   snapshot=visibility.snapshot;
-   sharedSummaryAvailable=visibility.sharedSummaryAvailable;
-   if(!sharedSummaryAvailable&&state.fuelTrackSection==='requests'&&snapshot.role==='User')
-    state.fuelTrackRequestFilters={...FUELTRACK_REQUEST_FILTER_DEFAULTS,scope:'mine'};
-  }else{
-   snapshot=await client.read({limit:200});
-   if(!same())return;
-  }
+  const snapshot=await client.read({limit:200});
+  if(!same())return;
   let analytics=null;
   if(state.fuelTrackSection==='analytics'){
    analytics=await client.analytics({days:({'week':7,'month':30,'six-months':180,'all':365}[state.fuelTrackAnalyticsRange]||365)});
    if(!same())return;
   }
   state.fuelTrackBackend={snapshot,analytics};
-  state.fuelTrackBackendError=sharedSummaryAvailable?'':
-   'Shared request summary is unavailable. Showing the existing signed request view.';
   const pending=pendingNativeSearchSelection?.applicationId==='fueltrack'&&
    pendingNativeSearchSelection.userId===userId&&
    pendingNativeSearchSelection.workspaceId===ws&&
@@ -7077,16 +6947,15 @@ async function loadFuelTrackBackend(seq=routeSerial,{background=false}={}){
   if(pending&&snapshot.rows.some(row=>row.id===pending.recordId)){
    state.fuelTrackSection='requests';
    state.fuelTrackRequestFilters={...FUELTRACK_REQUEST_FILTER_DEFAULTS,
-    search:'',status:'all',expandedId:pending.recordId,
-    scope:snapshot.sharedSummaryStatus==='VERIFIED_SHARED_SUMMARY_READ'?'all':'mine'};
+    search:'',status:'all',expandedId:pending.recordId};
    pendingNativeSearchSelection=null;
   }
  }catch(err){
   if(same()){
-   if(!background||[401,403,404].includes(Number(err?.status)))state.fuelTrackBackend=null;
+   state.fuelTrackBackend=null;
    state.fuelTrackBackendError=errorMessage(err);
   }
- }finally{if(same()){state.fuelTrackBackendBusy=false;if(background)renderBackground();else render();}}
+ }finally{if(same()){state.fuelTrackBackendBusy=false;render();}}
 }
 
 async function loadFuelTrackActivity(seq=routeSerial){
@@ -7171,7 +7040,7 @@ async function loadTradeLinkAnalytics(seq=routeSerial){
   if(!same())return;
   // The existing signed TradeLink manager session is revalidated by the
   // domain client; avoid duplicate permission round-trips here.
-  const summary=await tradeLinkDraftWorkspace.analyticsSummary({expectedWorkspaceId:workspaceId});
+  const summary=await tradeLinkDraftWorkspace.analyticsSummary();
   if(!same())return;
   state.tradeLinkAnalytics=summary;
  }catch(err){
@@ -7217,7 +7086,7 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
   state.ttClockPending.workspaceId!==ws||state.ttClockPending.boardId!==state.boardId))
   state.ttClockPending=null;
  state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';
- state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.ttGeofenceRunId++;state.ttGeofence=null;state.ttGeofenceDraft={};state.ttGeofenceAssignDraft={};state.ttGeofenceBusy=false;state.ttGeofenceError='';state.ttGeofenceSuccess='';
+ state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};
  state.ttReadLoading=true;state.ttBusy=true;state.ttError='';render();
  try{
   const snapshot=await timeTracker.snapshot(state.boardId,{
@@ -7688,29 +7557,6 @@ async function confirmTimeTrackerAdminDeletion(){
 }
 
 /** Privileged attendance Log GPS. Never sourced from broad, redacted attendance state. */
-/** CP-TT-GEOFENCE-01: the enforced sites and assignments for the GPS page.
- * Readable by every TimeTracker member; the snapshot decides who may edit. */
-async function loadTimeTrackerGeofence(seq=routeSerial,{force=false}={}){
- if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='gps'||
-    state.ttAttendance?.status!=='VERIFIED_READ'||!auth.isSignedIn||
-    state.ttBusy||state.ttGeofenceBusy)return;
- if(!force&&state.ttGeofence)return;
- const run=++state.ttGeofenceRunId,boardId=state.boardId;
- state.ttGeofenceBusy=true;state.ttGeofenceError='';
- render();
- try{
-  const data=await timeTracker.geofence(boardId);
-  if(run===state.ttGeofenceRunId&&seq===routeSerial)state.ttGeofence=data;
- }catch(error){
-  const message=String(error?.message||error);
-  if(run===state.ttGeofenceRunId&&seq===routeSerial)
-   // Predeployment is the one expected failure: the rest surface as written.
-   state.ttGeofenceError=/PGRST202|Could not find the function/.test(message)
-    ?'Geofence sites are not deployed to this database yet.':message;
- }finally{
-  if(run===state.ttGeofenceRunId){state.ttGeofenceBusy=false;render();}
- }
-}
 async function loadTimeTrackerLogGps(seq=routeSerial,record=null,{force=false}={}){
  if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='log'||
     state.ttAttendance?.status!=='VERIFIED_READ'||!auth.isSignedIn||
@@ -8203,27 +8049,23 @@ function finishFundTrackerRouteActions(){
   history.replaceState(null,'',location.pathname+location.search+clean);
  }
 }
-async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=state.frtSearchQuery||'',{background=false}={}){
+async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=state.frtSearchQuery||''){
  if(state.view!=='board'||state.tab!=='finance'||
     moduleByBoardName(state.board?.board?.name)?.key!=='frt')return;
  void prepareFundTrackerRegistryReact();
  const runId=++state.frtFinanceRunId;
  const identity=state.context?.user_id;
  const workspace=state.context?.workspace_id;
- const preserveCurrent=background&&state.frtFinance?.status==='PASS'&&
-  state.frtFinanceScopeKey===identity+'|'+workspace&&state.frtFinance.companyCode===companyCode;
- state.frtFinanceBusy=true;
- if(!preserveCurrent){
-  state.frtFinance=null;state.frtFinanceScopeKey='';state.frtFinanceDetail=null;
-  state.frtFinanceDetailId=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailRevision++;
- }
- if(preserveCurrent)renderBackground();else render();
+ state.frtFinanceBusy=true;state.frtFinance=null;state.frtFinanceScopeKey='';state.frtFinanceDetail=null;state.frtFinanceDetailId=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailRevision++;render();
  try{
   let result=await fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery,
    includeAllCompanies:state.frtFinanceView==='tracker'});
   if(result?.status==='PASS'&&state.frtFinanceView==='tracker'){
-   try{result=await hydrateFRTAttachmentCounts({api:db,workspaceId:workspace,result});}
-   catch{/* Unknown attachment availability is not represented as zero. */}
+   try{
+    const attachmentCounts=await loadFRTAttachmentCounts({api:db,workspaceId:workspace,companyCode:result.companyCode,
+     requestIds:result.requests.map(row=>row.requestId)});
+    result={...result,attachmentCounts};
+   }catch{/* Unknown attachment availability is not represented as zero. */}
   }
   if(runId===state.frtFinanceRunId&&seq===routeSerial&&auth.isSignedIn&&
      state.context?.user_id===identity&&state.context?.workspace_id===workspace){
@@ -8235,7 +8077,7 @@ async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=state
   }
  }finally{
   if(runId===state.frtFinanceRunId&&seq===routeSerial){
-   state.frtFinanceBusy=false;renderBackground();
+   state.frtFinanceBusy=false;render();
   }
  }
 }
@@ -8306,8 +8148,12 @@ function navigateGlobalSearchResult(item){
  }
  if(item.native===true&&item.applicationId==='timetracker'&&
    ['Attendance session','Overtime request'].includes(item.recordType)&&item.recordId){
-  const section=item.recordType==='Overtime request'?'overtime':'attendance';
-  const target='#/time-tracker/'+section+'/'+encodeURIComponent(item.recordId);
+  const board=findTimeTrackerAttendanceBoard(state.boards,moduleByBoardName);
+  if(!board?.id)return;
+  pendingNativeSearchSelection={applicationId:'timetracker',recordId:item.recordId,
+   recordType:item.recordType,boardId:board.id,userId:auth.userId,
+   workspaceId:state.context?.workspace_id};
+  const target=item.href||('#/time-tracker/attendance/'+encodeURIComponent(item.recordId));
   if(location.hash===target)void onRoute().catch(error=>notice(error));
   else location.hash=target;
   return;
@@ -8396,7 +8242,9 @@ async function openPendingGlobalSearchItem(boardId){
     userId:pending.userId,workspaceId:pending.workspaceId
    });
    if(!current())return;
-   state.board=next;
+   const hydrated=state.tab==='items'?await hydrateBoardColumnDescriptions(next,pending):next;
+   if(!current())return;
+   state.board=hydrated;
   }
   if(!current())return;
   pendingGlobalSearchItem=null;
@@ -8462,62 +8310,9 @@ async function openPendingNativeSearchRecord(boardId){
  }
 }
 
-// One controller for legacy in-content controls and the sidebar route pilot.
-async function selectTimeTrackerView(next,{hydrateCurrent=false}={}){
-  if(state.ttBusy||state.ttOjtBusy||state.ttOjtPending||state.ttLogAdminBusy||state.ttLogAdminEditor||state.view!=='board'||state.tab!=='attendance'||
-     state.ttAttendance?.status!=='VERIFIED_READ')return false;
-  if(state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN'&&
-   (!state.ttOjtSelected||state.ttOjtSnapshot?.internId!==state.ttOjtSelected.id||['employees','team','gps','leave'].includes(next)))return false;
-  if(!['overview','clock','employees','log','reports','calendar','ot','leave','hours','team','monitor','gps'].includes(next))return false;
-  if(next==='leave'&&isSharedOjtActor())return false;
-  // Same rule as the GPS tab's visibility: HR, System Admin, Supervisor or bootstrap admin.
-  if(next==='gps'&&!timeTrackerGpsEvidenceEligible())return false;
-  if(next==='team'&&state.roleVerified!==true)return false;
-  if(next==='employees'&&!canViewTimeTrackerEmployees(state.ttAttendance.access))return false;
-  if(next!=='ot')state.ttOtModalOpen=false;
-  if(next===state.ttView){
-   if(hydrateCurrent&&next==='team'&&!state.ttTeam)await loadTimeTrackerTeam();
-   if(hydrateCurrent&&next==='monitor'&&!state.ttMonitor)await loadTimeTrackerMonitor();
-   if(hydrateCurrent&&next==='gps'&&!state.ttGpsData)await loadTimeTrackerGps();
-   return true;
-  }
-  state.ttGeoPromptVisible=false;state.ttGeoMessage='';
-  if(next!=='log'){state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogSelectedIds=[];state.ttLogAdminError='';state.ttLogAdminSuccess='';}
-  state.ttView=next;
-  saveTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{},next);
-  // Hydrate secondary views before displaying controls that require full signed data.
-  if(next==='leave'){render();return true;}
-  const requiresDetail=next!=='clock'&&state.ttAttendance?.ojtRoster?.mode!=='SHARED_LOGIN'&&state.ttAttendance?.clockOnly===true;
-  // Show the destination immediately while its first complete signed data is fetched.
-  if(requiresDetail&&['log','employees'].includes(next))render();
-  if(requiresDetail)await loadTimeTracker();
-  else render();
-  if(next==='clock'&&isSharedOjtActor()){
-   ttClockLastCheckAt=0;
-   void refreshCorrectedTimeTrackerClock({onFocus:true,force:true});
-  }
-  if(state.ttView===next&&state.tab==='attendance')
-   animateTabContent('.tt-secondary-content, .tt-clock-stage');
-  if(next==='employees'&&!requiresDetail){
-   // A full signed snapshot already contains the directory and OJT data. Refresh
-   // just the directory on entry, keeping the current page interactive.
-   if(state.ttEmployeesTab==='directory'&&state.ttAttendance?.access?.employees&&
-      timeTrackerEmployeeDirectoryRefreshReady()&&!ttEmployeeDirectoryInFlight)
-    void refreshTimeTrackerEmployeeDirectory({onEntry:true});
-   else await loadTimeTracker();
-  }
-  if(next==='team')await loadTimeTrackerTeam();
-  if(next==='monitor')await loadTimeTrackerMonitor();
-  if(next==='gps')await loadTimeTrackerGps();
-  if(next==='log')await loadTimeTrackerLogGps();
- if(next==='gps')await loadTimeTrackerGeofence();
- return true;
-}
-
 async function onRoute(){
  applicationRouteRead=null;state.nativeInitialRead=null;state.ttReadLoading=false;
  closeTradeLinkSavedDocumentOutput();
- fuelTransSidebarSnapshot=null;
  syncFuelTrans({container:null});
  if(!state.context||!auth.isSignedIn){syncToolTraceability();syncEmployeeEvaluation();}
  if(!state.context||!auth.isSignedIn){syncProjectLeads();syncDda();syncIntracom();syncInventory();syncChatroom();}
@@ -8544,33 +8339,19 @@ async function onRoute(){
  const routePath=hash.split('?')[0];
  const routeQuery=new URLSearchParams(hash.split('?')[1]||'').get('q')||'';
  const parts=routePath.replace(/^#\/?/,'').split('/');
- if(parts[0]==='role-configuration'){
-  const destination='#/native-application-access';
-  history.replaceState(null,'',location.pathname+location.search+destination);
-  approvedRouteHash=destination;
-  return onRoute();
- }
  if(parts[0]!=='fund-tracker'&&state.frtFinanceBusy){
   state.frtFinanceRunId++;
   state.frtFinanceBusy=false;
  }
  if(parts[0]!==INVENTORY_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncInventory();
- if(parts[0]!==PROJECT_LEADS_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId){
-  projectLeadsSidebarSnapshot=null;projectLeadsAcceptedHash=PROJECT_LEADS_ROUTE;syncProjectLeads();
- }
- if(parts[0]!==INTRACOM_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId){
-  intracomSidebarSnapshot=null;
-  intracomAcceptedHash=INTRACOM_ROUTE;
-  syncIntracom();
- }
+ if(parts[0]!==PROJECT_LEADS_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncProjectLeads();
+ if(parts[0]!==INTRACOM_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncIntracom();
  if(parts[0]!==CHATROOM_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncChatroom();
  if(parts[0]!==TOOL_TRACEABILITY_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncToolTraceability();
- if(parts[0]!==EMPLOYEE_EVALUATION_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId){
-  evaluationSidebarSnapshot=null;syncEmployeeEvaluation();
- }
+ if(parts[0]!==EMPLOYEE_EVALUATION_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncEmployeeEvaluation();
  if(parts[0]!==DDA_ROUTE_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncDda();
  if(parts[0]!=='order-intake')clearOrderIntake();
- if(parts[0]!=='user-role-management')teamsController?.unmount();
+ if(parts[0]!=='user-role-management'){teamsController?.unmount();teamsReturnRoute=null;}
  state.ttStandalone=false;state.frtStandalone=false;state.tlStandalone=false;state.fuelTrackStandalone=false;state.fuelTransStandalone=false;
  if(parts[0]!=='tradelink'){
   state.tradeLinkModuleRole='';
@@ -8638,9 +8419,7 @@ async function onRoute(){
    userId:auth.userId,workspaceId:state.context?.workspace_id};
  }else if(parts[0]==='fm1'&&pendingNativeSearchSelection?.applicationId==='fm1')pendingNativeSearchSelection=null;
  if(parts[0]===INVENTORY_SECTION){
-  const href=inventoryHref(parseInventoryView(hash));
-  if(hash!==href)history.replaceState(null,'',location.pathname+location.search+href);
-  approvedRouteHash=href;
+  if(hash!==INVENTORY_ROUTE)history.replaceState(null,'',location.pathname+location.search+INVENTORY_ROUTE);
   if(state.view!==INVENTORY_SECTION){routeSerial++;stopTimeTrackerClock();}
   state.view=INVENTORY_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
   state.boardManage=false;state.edit=false;state.error='';render();await openPendingNativeSearchRecord(null);return;
@@ -8654,26 +8433,20 @@ async function onRoute(){
  }
  if(parts[0]===PROJECT_LEADS_SECTION){
   if(!PROJECT_LEADS_ENABLED){if(pendingNativeSearchSelection?.applicationId==='project-leads')pendingNativeSearchSelection=null;history.replaceState(null,'',location.pathname+location.search+routeHome);approvedRouteHash=routeHome;state.view='overview';render();return;}
-  if(!parseProjectLeadsView(hash))history.replaceState(null,'',location.pathname+location.search+PROJECT_LEADS_ROUTE);
-  if(state.view!==PROJECT_LEADS_SECTION)projectLeadsAcceptedHash=location.hash;
-  approvedRouteHash=location.hash;
+  if(hash!==PROJECT_LEADS_ROUTE)history.replaceState(null,'',location.pathname+location.search+PROJECT_LEADS_ROUTE);
   if(state.view!==PROJECT_LEADS_SECTION){routeSerial++;stopTimeTrackerClock();}
   state.view=PROJECT_LEADS_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
   state.boardManage=false;state.edit=false;state.error='';render();await openPendingNativeSearchRecord(null);return;
  }
  if(parts[0]===INTRACOM_SECTION){
-  if(routePath!==INTRACOM_ROUTE&&!parseIntracomView(hash))
-   history.replaceState(null,'',location.pathname+location.search+INTRACOM_ROUTE);
-  intracomAcceptedHash=location.hash;
-  approvedRouteHash=location.hash;
+  if(routePath!==INTRACOM_ROUTE)history.replaceState(null,'',location.pathname+location.search+INTRACOM_ROUTE);
   if(state.view!==INTRACOM_SECTION){routeSerial++;stopTimeTrackerClock();}
   state.view=INTRACOM_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
   state.boardManage=false;state.edit=false;state.error='';
   render();await openPendingNativeSearchRecord(null);return;
  }
  if(parts[0]===EMPLOYEE_EVALUATION_SECTION){
-  const evaluationHref=employeeEvaluationHref(parseEmployeeEvaluationView(hash));
-  if(hash!==evaluationHref)history.replaceState(null,'',location.pathname+location.search+evaluationHref);
+  if(hash!==EMPLOYEE_EVALUATION_ROUTE)history.replaceState(null,'',location.pathname+location.search+EMPLOYEE_EVALUATION_ROUTE);
   if(state.view!==EMPLOYEE_EVALUATION_SECTION){routeSerial++;stopTimeTrackerClock();}
   state.view=EMPLOYEE_EVALUATION_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
   state.boardManage=false;state.edit=false;state.error='';
@@ -8687,14 +8460,8 @@ async function onRoute(){
   render();return;
  }
  if(parts[0]===DDA_ROUTE_SECTION){
-  const requestedView=parseWorkTracerView(hash)||'activities';
-  const sameApp=state.view===DDA_ROUTE_SECTION;
-  const accepted=sameApp?syncDda.select({view:requestedView,userId:auth.userId,workspaceId:state.context?.workspace_id}):null;
-  if(accepted!==false)workTracerView=requestedView;
-  const target=workTracerHref(workTracerView);
-  if(hash!==target)history.replaceState(null,'',location.pathname+location.search+target);
-  approvedRouteHash=target;
-  if(!sameApp){routeSerial++;stopTimeTrackerClock();}
+  if(hash!==DDA_APPLICATION.route)history.replaceState(null,'',location.pathname+location.search+DDA_APPLICATION.route);
+  if(state.view!==DDA_ROUTE_SECTION){routeSerial++;stopTimeTrackerClock();}
   state.view=DDA_ROUTE_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
   state.boardManage=false;state.edit=false;state.error='';
   render();await openPendingNativeSearchRecord(null);return;
@@ -8934,31 +8701,11 @@ async function onRoute(){
    state.boardId=null;state.board=null;state.view='time-tracker';render();return;
   }
   await loadBoard(attendanceBoard.id,'attendance',null,null,timeTrackerContext);
-  const sidebarView=parseTimeTrackerSectionRoute(hash);
-  if(location.hash===hash&&timeTrackerSidebarReady()){
-   if(sidebarView){
-    const accepted=await selectTimeTrackerView(sidebarView,{hydrateCurrent:true});
-    if(accepted&&sidebarView==='ot'&&location.hash===hash)
-     saveTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{},'ot');
-    if(!accepted&&location.hash===hash){
-     approvedRouteHash=timeTrackerSectionHref(state.ttView);
-     if(approvedRouteHash===hash)approvedRouteHash='#/time-tracker';
-     history.replaceState(null,'',location.pathname+location.search+approvedRouteHash);
-    }
-   }else if(hash==='#/time-tracker'){
-    approvedRouteHash=timeTrackerSectionHref(state.ttView);
-    history.replaceState(null,'',location.pathname+location.search+approvedRouteHash);
-   }
-  }
   return;
  }
  if(parts[0]==='material-sourcing'){
   // Resolve the application entitlement; independently authorized board users retain the full sourcing path.
-  const requestedView=materialSourcingView(hash);
   await loadBoard(MATERIAL_SOURCING_BOARD_ID,'sourcing');
-  if(requestedView&&location.hash===hash){
-   if(!selectMaterialSourcingView(requestedView)&&requestedView==='add')writeMaterialSourcingView('list');
-  }
   await openPendingGlobalSearchItem(MATERIAL_SOURCING_BOARD_ID);
   await openPendingNativeSearchRecord(MATERIAL_SOURCING_BOARD_ID);
   return;
@@ -9046,15 +8793,17 @@ async function onRoute(){
     navigationScope:parts[5]||'',boardId:parts[1],userId:auth.userId,workspaceId:state.context?.workspace_id};
   }
   await loadBoard(parts[1],requested);
+  const linkedItem=new URLSearchParams(hash.split('?')[1]||'').get('item');
+  if(requested==='items'&&validUuid(linkedItem)&&location.hash===hash&&state.boardId===parts[1]&&(enhancedBoardSearch()||canManuallyEditBoard(state.board?.board,true))){pendingGlobalSearchItem={boardId:parts[1],itemId:linkedItem,userId:auth.userId,workspaceId:state.context?.workspace_id};}
   await openPendingGlobalSearchItem(parts[1]);
   await openPendingNativeSearchRecord(parts[1]);
   return;
  }
  pendingGlobalSearchItem=null;
- routeSerial++;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttView='clock';state.boardId=null;state.board=null;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.view=parts[0]==='boards'?'boards':parts[0]==='fm1'?'fm1':parts[0]==='time-tracker'?'time-tracker':parts[0]==='settings'?'settings':parts[0]==='acceptance'?'acceptance':parts[0]==='foundation'?'foundation':parts[0]==='security'?'security':parts[0]==='native-application-access'?'native-application-access':parts[0]==='user-role-management'?'user-role-management':'overview';
- if(['native-application-access','foundation','acceptance'].includes(state.view)){
+ routeSerial++;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttView='clock';state.boardId=null;state.board=null;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.view=parts[0]==='boards'?'boards':parts[0]==='fm1'?'fm1':parts[0]==='time-tracker'?'time-tracker':parts[0]==='settings'?'settings':parts[0]==='acceptance'?'acceptance':parts[0]==='foundation'?'foundation':parts[0]==='security'?'security':parts[0]==='role-configuration'?'role-configuration':parts[0]==='user-role-management'?'user-role-management':'overview';
+ if(['role-configuration','foundation','acceptance'].includes(state.view)){
    // Independent signed server checks; bootstrap is an identity label only.
-   const roleAdmin=['native-application-access','user-role-management'].includes(state.view);
+   const roleAdmin=['role-configuration','user-role-management'].includes(state.view);
    if(roleAdmin){try{state.adminVerified=await roleConfig.adminVerified();}
     catch{state.adminVerified=false;}}
    else{try{state.roleVerified=await roleConfig.bootstrapVerified();}
@@ -9071,10 +8820,10 @@ async function onRoute(){
      state.context?.user_id!==actor||state.context?.workspace_id!==workspace)return;
   controller.bindGlobal();render();await controller.load();
  }
- if(state.view==='native-application-access'){
-   state.userRoleBusy=true;state.userRoleError='';render();
-   try{await loadUserRoleManagement();}catch(err){state.userRoleError=errorMessage(err);}
-   finally{state.userRoleBusy=false;}
+ if(state.view==='role-configuration'){
+   state.roleBusy=true;render();
+   try{await loadRoleConfiguration();}catch(err){state.roleError=errorMessage(err);}
+   finally{state.roleBusy=false;}
  }
  if(state.view==='security'){
    // Re-read existing authenticated board grants whenever security is opened.
@@ -9155,7 +8904,6 @@ let startupRecoveryActive=false;
 let startupBusy=false;
 let startupRecoveryStage='authentication';
 function renderBootstrapFailure(error){
- if(error?.code==='WORKSPACE_REFRESH_SUPERSEDED'&&state.context?.user_id===auth.userId&&root.querySelector('#sidebar-navigation-content'))return;
  teamsController?.unmount();
  syncDda();
  syncToolTraceability();
@@ -9173,10 +8921,10 @@ function renderBootstrapFailure(error){
   void syncFuelTrackReact({container:null});
   void syncTradeLinkReact({container:null});
   tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
-  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact({disposeApproval:true});
+  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
   root.innerHTML='<div class="access-denied" role="alert">'+
   '<div class="denied-panel">'+
-   '<img class="brand-mark csp-u059" src="./frontend/apsyntra-logo.webp" alt="" width="37" height="37" decoding="async"/>'+
+   '<img class="brand-mark csp-u059" src="'+e(brandLogoUrl)+'" alt="" width="37" height="37" decoding="async"/>'+
    '<h1>'+(denied?'Workspace access unavailable':'Connection interrupted')+'</h1>'+
    '<p>'+description+'</p>'+
    '<div class="startup-recovery-actions">'+
@@ -9215,7 +8963,7 @@ async function login(form){
  }
  finally{state.authBusy=false;}
 }
-function hideModal(){if(typeof clearFRTAttachmentPreviewUrl==='function')clearFRTAttachmentPreviewUrl();if(modal){const closing=modal;closing.dispatchEvent(new Event(FORM_DISMISS_EVENT));closing.remove();modal=null;}flushVisibleBoardContent();}
+function hideModal(){if(modal){if(modal.dataset.mb129Item){modal.mb132Dispose?.();closeItemMenu();root.querySelectorAll('.mb129-open-row').forEach(r=>r.classList.remove('mb129-open-row'));}modal.remove();modal=null;}flushVisibleBoardContent();}
 function openModal(title,fields,submit,{submitLabel='Save changes',submitDisabled=false,
  successMessage='Changes saved.',destructive=false,disableOnConflict=false,
  recoveryLabel='Close and refresh board',partialRecoveryLabel='Close and refresh Trash',
@@ -9240,20 +8988,12 @@ function openModal(title,fields,submit,{submitLabel='Save changes',submitDisable
    root.querySelector('.head-actions button');
   target?.focus?.();
  };
- const dismissEditor=()=>{
-  if(modal!==view)return;
-  closeAndRestore();
- };
- view.addEventListener('pointerdown',event=>{
-  if(event.target===view)event.preventDefault();
- });
  view.addEventListener('click',event=>{
-  if(isOverlayDismissClick(event,view,'[data-dismiss]'))dismissEditor();
+  if(event.target===view||event.target.closest('[data-dismiss]'))closeAndRestore();
  });
  view.addEventListener('keydown',event=>{
-  if(event.defaultPrevented||event.isComposing)return;
   if(event.key==='Escape'){
-   event.preventDefault();event.stopPropagation();dismissEditor();return;
+   event.preventDefault();event.stopPropagation();closeAndRestore();return;
   }
   if(event.key!=='Tab')return;
   const focusable=[...view.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled])')]
@@ -9312,7 +9052,7 @@ function openModal(title,fields,submit,{submitLabel='Save changes',submitDisable
  (orderIntake?view.querySelector('.modal-close'):destructive?view.querySelector('.modal-actions [data-dismiss]'):
   view.querySelector('input,select,textarea')||view.querySelector('.modal-actions [data-dismiss]'))?.focus();
 }
-function openFRTCollabPanel(title,body,{editor=false}={}){
+function openFRTCollabPanel(title,body){
  const previousFocus=document.activeElement;
  hideModal();
  const view=document.createElement('div');
@@ -9329,7 +9069,7 @@ function openFRTCollabPanel(title,body,{editor=false}={}){
   target?.focus?.();
  };
  view.addEventListener('click',event=>{
-  if(isOverlayDismissClick(event,view,'[data-frt-collab-close]',{allowBackdrop:!editor}))close();
+  if(event.target===view||event.target.closest('[data-frt-collab-close]'))close();
  });
  view.addEventListener('keydown',event=>{
   if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();return;}
@@ -9402,72 +9142,30 @@ async function submitFRTDetailComment(form){
 }
 async function openFRTAttachmentsDialog(requestId,request,mode='attachments'){
  const workspaceId=state.context?.workspace_id,boardId=state.boardId,userId=auth.userId,seq=routeSerial;
- const selectedCompanyCode=state.frtFinance.companyCode,companyCode=request.companyCode||selectedCompanyCode;
- const role=state.frtFinance.role;
- const isListed=()=>resolveFRTAttachmentRequest(state.frtFinance,requestId)?.companyCode===companyCode;
- if(!workspaceId||!userId||!isListed()||
-    !state.frtFinance.companies.some(company=>company.code===companyCode))return;
+ const companyCode=state.frtFinance.companyCode,role=state.frtFinance.role;
+ if(!workspaceId||!userId||!state.frtFinance.requests.some(row=>row.requestId===requestId))return;
  const scope={workspaceId,companyCode,requestId,role};
  const transfer=new FRTAttachmentTransfer({api:db,transport:fundTracker.recipients});
  const view=openFRTCollabPanel('View Attachments',
   '<p class="frt-collab-intro">'+e(request.voucher)+' · '+e(request.title)+'</p>'+
   '<form data-frt-attachment-upload><label for="frt-attachment-file">Attach a file (up to 15 MiB)</label>'+
   '<input id="frt-attachment-file" type="file" required><button type="submit" class="primary" disabled>Upload attachment</button></form>'+
-  '<div data-frt-attachment-preview hidden></div>'+
   '<div data-frt-attachments role="region" aria-label="Registered attachments"></div>'+
   '<div class="modal-actions"><button type="button" class="secondary" data-frt-attachments-prev disabled>Previous</button>'+
   '<button type="button" class="secondary" data-frt-attachments-next disabled>Next</button>'+
   '<button type="button" class="secondary" data-frt-attachments-all disabled>Download All Attachments</button></div>'+
-  '<p class="frt-collab-status" data-frt-attachments-status role="status"></p>',{editor:true});
+  '<p class="frt-collab-status" data-frt-attachments-status role="status"></p>');
  const list=view.querySelector('[data-frt-attachments]'),status=view.querySelector('[data-frt-attachments-status]');
  const prev=view.querySelector('[data-frt-attachments-prev]'),next=view.querySelector('[data-frt-attachments-next]');
  const all=view.querySelector('[data-frt-attachments-all]'),form=view.querySelector('[data-frt-attachment-upload]');
  const input=form.querySelector('input'),upload=form.querySelector('button');
  let busy=false,offset=0,page=null,uncertain=false;
- const current=()=>frtPanelIsCurrent(view,{seq,workspaceId,boardId,userId})&&
-  state.frtFinance?.companyCode===selectedCompanyCode&&state.frtFinance?.role===role&&isListed();
+ const current=()=>frtPanelIsCurrent(view,{seq,workspaceId,boardId,userId})&&state.frtFinance?.companyCode===companyCode;
  function controls(){
   prev.disabled=busy||!page||offset===0;next.disabled=busy||!page?.hasMore;
   upload.disabled=busy||uncertain||!page||!input.files.length;
   all.disabled=busy||!page||(!page.items.length&&!offset);
-  for(const button of list.querySelectorAll('[data-frt-download-id],[data-frt-preview-id]'))
-   button.disabled=busy||button.dataset.unavailable==='true';
- }
- function clearPreview(){
-  clearFRTAttachmentPreviewUrl();
-  const host=view.querySelector('[data-frt-attachment-preview]');
-  if(host){host.hidden=true;host.replaceChildren();}
- }
- async function showPreview(file,item){
-  const host=view.querySelector('[data-frt-attachment-preview]');
-  if(!host||!current())return;
-  clearPreview();host.hidden=false;
-  const heading=document.createElement('div');
-  heading.className='frt-collab-comment frt-attachment-preview-heading';
-  const title=document.createElement('strong');title.textContent='Quick View · '+file.name;
-  const close=document.createElement('button');close.type='button';close.className='secondary';
-  close.textContent='Close preview';close.addEventListener('click',clearPreview);
-  heading.append(title,close);host.append(heading);
-  const mime=String(file.type||item?.type||'').toLowerCase();
-  const imageTypes=new Set(['image/png','image/jpeg','image/gif','image/webp','image/avif']);
-  if(mime==='application/pdf'||imageTypes.has(mime)){
-   frtAttachmentPreviewUrl=URL.createObjectURL(new Blob([file.bytes],{type:mime}));
-   if(mime==='application/pdf'){
-    const frame=document.createElement('iframe');frame.className='frt-attachment-preview-frame';
-    frame.src=frtAttachmentPreviewUrl;frame.title='Preview of '+file.name;host.append(frame);
-   }else{
-    const image=document.createElement('img');image.className='frt-attachment-preview-image';
-    image.src=frtAttachmentPreviewUrl;image.alt='Preview of '+file.name;host.append(image);
-   }
-  }else if(['text/plain','text/csv'].includes(mime)){
-   const pre=document.createElement('pre');pre.className='frt-attachment-preview-text';
-   if(file.bytes.byteLength<=2*1024*1024)pre.textContent=await new Blob([file.bytes]).text();
-   else pre.textContent='Text preview is limited to 2 MiB. Download the original file to view the complete contents.';
-   if(current())host.append(pre);
-  }else{
-   const note=document.createElement('p');note.textContent='Quick View is not available for this file type. Download the original file instead.';
-   host.append(note);
-  }
+  for(const button of list.querySelectorAll('[data-frt-download-id]'))button.disabled=busy||button.dataset.unavailable==='true';
  }
  async function refresh(target){
   page=await loadFRTAttachmentPage({api:db,...scope,offset:target});
@@ -9476,7 +9174,6 @@ async function openFRTAttachmentsDialog(requestId,request,mode='attachments'){
   list.innerHTML=page.items.length?'<ul class="frt-collab-thread">'+page.items.map(item=>
    '<li class="frt-collab-comment"><strong>'+e(item.name)+'</strong><p>'+e(item.size)+' bytes · '+e(item.type)+'</p>'+
    '<small>'+e(item.createdAt)+(item.path?'':' · Stored file unavailable')+'</small>'+
-   '<button type="button" class="secondary" data-frt-preview-id="'+e(item.id)+'" data-unavailable="'+(!item.path)+'">Quick View</button>'+
    '<button type="button" class="secondary" data-frt-download-id="'+e(item.id)+'" data-unavailable="'+(!item.path)+'">Download</button></li>').join('')+'</ul>':
    '<p class="frt-collab-empty">No registered attachments on this page.</p>';
   status.textContent='Page '+(Math.floor(offset/page.limit)+1);
@@ -9507,21 +9204,12 @@ async function openFRTAttachmentsDialog(requestId,request,mode='attachments'){
  next.addEventListener('click',()=>void run(()=>refresh(offset+50)));
  all.addEventListener('click',()=>void run(downloadAll));
  list.addEventListener('click',event=>{
-  const previewButton=event.target.closest('[data-frt-preview-id]');
-  const downloadButton=event.target.closest('[data-frt-download-id]');
-  const button=previewButton||downloadButton;
+  const button=event.target.closest('[data-frt-download-id]');
   if(!button||button.disabled)return;
   void run(async()=>{
-   const attachmentId=previewButton?button.dataset.frtPreviewId:button.dataset.frtDownloadId;
-   const file=await transfer.download(scope,attachmentId);
+   const file=await transfer.download(scope,button.dataset.frtDownloadId);
    if(!current())return;
-   if(previewButton){
-    const item=page?.items.find(row=>row.id===attachmentId);
-    await showPreview(file,item);
-    if(current())status.textContent='Quick View prepared.';
-   }else{
-    save(file.bytes,file.name,file.type);status.textContent='Download prepared.';
-   }
+   save(file.bytes,file.name);status.textContent='Download prepared.';
   });
  });
  form.addEventListener('submit',event=>{
@@ -9537,16 +9225,9 @@ async function openFRTAttachmentsDialog(requestId,request,mode='attachments'){
    await refresh(0);
    if(!current())return;
    try{
-    const report=state.frtFinance;
-    const companyRequests=report.register?.status==='PASS'?
-     report.register.requests.filter(row=>row.companyCode===companyCode):
-     report.requests.map(row=>({...row,companyCode:row.companyCode||selectedCompanyCode}))
-      .filter(row=>row.companyCode===companyCode);
-    const counts=await loadFRTAttachmentCounts({api:db,workspaceId,companyCode,
-     requestIds:companyRequests.map(row=>row.requestId)});
+    const counts=await loadFRTAttachmentCounts({api:db,workspaceId,companyCode,requestIds:state.frtFinance.requests.map(row=>row.requestId)});
     if(current()){
-     state.frtFinance={...state.frtFinance,
-      attachmentCounts:{...(state.frtFinance.attachmentCounts||{}),...counts}};
+     state.frtFinance={...state.frtFinance,attachmentCounts:counts};
      if(!state.frtFinanceDetailId)render();
     }
    }catch{/* Metadata has already been verified; registry counts refresh on reload. */}
@@ -9611,7 +9292,7 @@ async function openFRTMentionPicker(form,requestId,current){
 async function openFRTDiscussionDialog(requestId,request){
  const workspaceId=state.context?.workspace_id,boardId=state.boardId;
  const userId=auth.userId,seq=routeSerial;
- if(!workspaceId||!userId||!resolveFRTRequestActionScope(state.frtFinance,requestId))return;
+ if(!workspaceId||!userId||!state.frtFinance.requests.some(row=>row.requestId===requestId))return;
  const view=openFRTCollabPanel('Discussion',
   '<p class="frt-collab-intro">'+e(request.voucher)+' · '+e(request.title)+
   '<br>Comments are saved to this fund request and appear in the request activity history.</p>'+
@@ -9620,7 +9301,7 @@ async function openFRTDiscussionDialog(requestId,request){
   '<textarea id="frt-comment-body" name="body" maxlength="4000" required placeholder="Write a comment for this request…"></textarea>'+
   '<button type="button" class="secondary" data-frt-mention-toggle>Mention User</button><div data-frt-mention-options hidden></div>'+
   '<div class="frt-collab-status" data-frt-comment-status role="status" aria-live="polite"></div>'+
-  '<div class="modal-actions"><button type="submit" class="primary" data-frt-comment-submit disabled>Post comment</button></div></form>',{editor:true});
+  '<div class="modal-actions"><button type="submit" class="primary" data-frt-comment-submit disabled>Post comment</button></div></form>');
  const thread=view.querySelector('[data-frt-comment-thread]');
  const status=view.querySelector('[data-frt-comment-status]');
  const form=view.querySelector('[data-frt-comment-form]');
@@ -9660,98 +9341,67 @@ async function openFRTDiscussionDialog(requestId,request){
   }
  });
 }
-async function openFRTCompanyProfileDialog(initialCompanyCode){
+async function openFRTCompanyProfileDialog(companyCode){
  const workspaceId=state.context?.workspace_id,boardId=state.boardId;
  const userId=auth.userId,seq=routeSerial;
- const companies=(state.frtFinance?.companies||[]).filter(company=>
-  ['WAO','WASS','PSTI'].includes(company?.code));
- if(!workspaceId||!userId||state.frtFinance?.status!=='PASS'||!companies.length)return;
- let companyCode=companies.some(company=>company.code===initialCompanyCode)
-  ?initialCompanyCode:companies[0].code;
- const view=openFRTCollabPanel('Manage Companies',
-  renderFRTCompanyManagementTabs(companies,companyCode),{editor:true});
+ if(!workspaceId||!userId||state.frtFinance?.status!=='PASS'||
+  !state.frtFinance?.companies?.some(company=>company.code===companyCode))return;
+ const view=openFRTCollabPanel('Company Profile · '+companyCode,
+  '<div class="frt-collab-empty" role="status">Loading persisted company profile…</div>');
  const host=view.querySelector('[data-frt-panel-body]');
- const editorHost=host?.querySelector('[data-frt-company-profile-editor]');
  const current=()=>frtPanelIsCurrent(view,{seq,workspaceId,boardId,userId});
- let profile=null,pendingLogoFile=null,previewUrl='',removeLogo=false,busy=false,profileLoadSerial=0;
+ let profile=null,pendingLogoFile=null,previewUrl='',removeLogo=false,busy=false;
  const revokePreview=()=>{if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl='';}};
- const setTabs=()=>{
-  host?.querySelectorAll('[data-frt-company-profile-select]').forEach(button=>{
-   button.setAttribute('aria-pressed',String(button.dataset.code===companyCode));
-   button.disabled=busy;
-  });
- };
- const hasUnsavedChanges=()=>{
-  const form=editorHost?.querySelector('[data-frt-company-profile-form]');
-  if(!form||!profile)return false;
-  const values=new FormData(form);
-  return Boolean(pendingLogoFile||removeLogo)||
-   String(values.get('shortName')||'').trim()!==profile.shortName||
-   String(values.get('legalName')||'').trim()!==profile.legalName||
-   String(values.get('registeredAddress')||'').trim()!==profile.registeredAddress||
-   String(values.get('contactPhone')||'').trim()!==profile.contactPhone||
-   String(values.get('contactEmail')||'').trim()!==profile.contactEmail||
-   String(values.get('taxIdNumber')||'').trim()!==profile.taxIdNumber;
- };
- const setStatus=(status,message,isError=false)=>{
-  if(!status)return;
-  status.textContent=message;
-  status.setAttribute('role',isError?'alert':'status');
- };
  view.addEventListener('click',event=>{
-  if(isOverlayDismissClick(event,view,'[data-frt-collab-close]')){
-   profileLoadSerial++;revokePreview();
-  }
+  if(event.target===view||event.target.closest('[data-frt-collab-close]'))revokePreview();
  });
- view.addEventListener('keydown',event=>{
-  if(event.key==='Escape'){profileLoadSerial++;revokePreview();}
- });
- host?.addEventListener('click',async event=>{
-  const button=event.target.closest('[data-frt-company-profile-select]');
-  if(!button||!host.contains(button)||busy)return;
-  const nextCode=button.dataset.code;
-  if(!companies.some(company=>company.code===nextCode)||nextCode===companyCode)return;
-  if(hasUnsavedChanges()&&!window.confirm('Discard unsaved changes to '+companyCode+' and open '+nextCode+'?'))return;
-  await loadCompanyProfile(nextCode);
- });
- const bindProfileEditor=()=>{
-  const form=editorHost.querySelector('[data-frt-company-profile-form]');
+ try{
+  profile=await fundTracker.loadCompanyProfile({auth,api:db,workspaceId,companyCode});
+  if(profile.logoPath)profile.logoDataUrl=await fundTracker.loadCompanyLogoDataUrl({
+   auth,api:db,workspaceId,companyCode,logoPath:profile.logoPath
+  });
+  if(!current())return;
+  host.innerHTML=renderFRTCompanyProfileEditor(profile);
+  const form=host.querySelector('[data-frt-company-profile-form]');
+  // Persisted company data is authoritative; never retain browser-restored values.
   hydrateFRTCompanyProfileForm(form,profile);
-  const status=editorHost.querySelector('[data-frt-company-profile-status]');
-  const submit=editorHost.querySelector('[data-frt-company-profile-save]');
+  const status=host.querySelector('[data-frt-company-profile-status]');
+  const submit=host.querySelector('[data-frt-company-profile-save]');
   const logoInput=form.querySelector('[name="companyLogo"]');
-  const logoPreview=editorHost.querySelector('[data-frt-company-logo-preview]');
-  const removeButton=editorHost.querySelector('[data-frt-company-logo-remove]');
+  const logoPreview=host.querySelector('[data-frt-company-logo-preview]');
+  const removeButton=host.querySelector('[data-frt-company-logo-remove]');
+  const setStatus=(message,isError=false)=>{
+   if(!status)return;
+   status.textContent=message;
+   status.setAttribute('role',isError?'alert':'status');
+  };
   logoInput.addEventListener('change',()=>{
    pendingLogoFile=logoInput.files?.[0]||null;
    removeLogo=false;revokePreview();
    if(pendingLogoFile){
     previewUrl=URL.createObjectURL(pendingLogoFile);
     logoPreview.innerHTML='<img src="'+e(previewUrl)+'" alt="Selected company logo preview">';
-    setStatus(status,'Logo selected. It will be uploaded when the profile is saved.');
+    setStatus('Logo selected. It will be uploaded when the profile is saved.');
    }else{
     logoPreview.innerHTML=profile.logoDataUrl?
      '<img src="'+e(profile.logoDataUrl)+'" alt="'+e(profile.legalName)+' logo">':
      '<span>No company logo configured</span>';
-    setStatus(status,'');
+    setStatus('');
    }
   });
   removeButton.addEventListener('click',()=>{
    pendingLogoFile=null;removeLogo=true;logoInput.value='';revokePreview();
    logoPreview.innerHTML='<span>Company logo will be removed when saved</span>';
-   setStatus(status,'Logo removal selected. Save the profile to apply it.');
+   setStatus('Logo removal selected. Save the profile to apply it.');
   });
   form.addEventListener('submit',async event=>{
    event.preventDefault();
    if(busy||!current())return;
-   const savingCompanyCode=companyCode;
-   busy=true;submit.disabled=true;setTabs();
-   setStatus(status,'Saving company profile…');
+   busy=true;submit.disabled=true;setStatus('Saving company profile…');
    try{
     const formData=new FormData(form);
-    const saved=await fundTracker.saveCompanyProfileWithLogo({auth,api:db,workspaceId,
-     companyCode:savingCompanyCode,file:pendingLogoFile,removeLogo,profile:{
-      shortName:String(formData.get('shortName')||''),
+    const saved=await fundTracker.saveCompanyProfileWithLogo({auth,api:db,workspaceId,companyCode,
+     file:pendingLogoFile,removeLogo,profile:{
       legalName:String(formData.get('legalName')||''),
       registeredAddress:String(formData.get('registeredAddress')||''),
       contactPhone:String(formData.get('contactPhone')||''),
@@ -9759,61 +9409,35 @@ async function openFRTCompanyProfileDialog(initialCompanyCode){
       taxIdNumber:String(formData.get('taxIdNumber')||''),
       logoPath:profile.logoPath
      }});
-    if(!current()||savingCompanyCode!==companyCode)return;
+    if(!current())return;
     pendingLogoFile=null;removeLogo=false;logoInput.value='';revokePreview();
     profile=saved;
     state.frtFinance.companies=state.frtFinance.companies.map(company=>
-     company.code===savingCompanyCode
-      ?{...company,name:profile.legalName,short_name:profile.shortName}:company);
-    const tabName=host.querySelector('[data-frt-company-profile-select][data-code="'+savingCompanyCode+'"] [data-frt-company-tab-name]');
-    if(tabName)tabName.textContent=profile.shortName;
+     company.code===companyCode?{...company,name:profile.legalName}:company);
     render();
-    setStatus(status,saved.logoLoadError
-     ?'Company profile saved and read back. The saved logo preview is unavailable: '+saved.logoLoadError
-     :'Company profile saved and read back successfully. Voucher previews and PDFs will use the saved information.');
-    logoPreview.innerHTML=profile.logoDataUrl
-     ?'<img src="'+e(profile.logoDataUrl)+'" alt="'+e(profile.legalName)+' logo">'
-     :'<span>No company logo configured</span>';
+    setStatus(saved.logoLoadError?
+     'Company profile saved and read back. The saved logo preview is unavailable: '+saved.logoLoadError:
+     'Company profile saved and read back successfully. Voucher previews and PDFs will use the saved information.');
+    logoPreview.innerHTML=profile.logoDataUrl?
+     '<img src="'+e(profile.logoDataUrl)+'" alt="'+e(profile.legalName)+' logo">':
+     '<span>No company logo configured</span>';
    }catch(error){
-    if(current())setStatus(status,error?.message||'Company profile could not be saved.',true);
+    if(current())setStatus(error?.message||'Company profile could not be saved.',true);
    }finally{
     busy=false;
     if(current())submit.disabled=false;
-    setTabs();
    }
   });
- };
- async function loadCompanyProfile(nextCode){
-  const loadSerial=++profileLoadSerial;
-  companyCode=nextCode;profile=null;pendingLogoFile=null;removeLogo=false;revokePreview();
-  busy=true;setTabs();
-  editorHost.innerHTML='<div class="frt-collab-empty" role="status">Loading '+e(companyCode)+' company profile…</div>';
-  try{
-   const loaded=await fundTracker.loadCompanyProfile({auth,api:db,workspaceId,companyCode});
-   if(loaded.logoPath)loaded.logoDataUrl=await fundTracker.loadCompanyLogoDataUrl({
-    auth,api:db,workspaceId,companyCode,logoPath:loaded.logoPath
-   });
-   if(!current()||loadSerial!==profileLoadSerial)return;
-   profile=loaded;
-   editorHost.innerHTML=renderFRTCompanyProfileEditor(profile);
-   bindProfileEditor();
-  }catch(error){
-   if(current()&&loadSerial===profileLoadSerial)
-    editorHost.innerHTML='<div class="frt-collab-empty" role="alert">Company profile could not be loaded: '+
-     e(error?.message||'Refresh the company and try again.')+'</div>';
-  }finally{
-   if(current()&&loadSerial===profileLoadSerial){busy=false;setTabs();}
-  }
+ }catch(error){
+  if(current())host.innerHTML='<div class="frt-collab-empty" role="alert">Company profile could not be loaded: '+
+   e(error?.message||'Refresh the company and try again.')+'</div>';
  }
- if(!host||!editorHost)return;
- await loadCompanyProfile(companyCode);
 }
 async function openFRTVoucherDialog(requestId,request){
  const workspaceId=state.context?.workspace_id,boardId=state.boardId;
- const userId=auth.userId,seq=routeSerial;
- const target=resolveFRTRequestActionScope(state.frtFinance,requestId);
- if(!target)return;
- const {companyCode,role:expectedRole,listedRequestIds:allowedRequestIds}=target;
+ const userId=auth.userId,seq=routeSerial,companyCode=state.frtFinance?.companyCode;
+ const expectedRole=state.frtFinance?.role;
+ const allowedRequestIds=(state.frtFinance?.requests||[]).map(row=>row.requestId);
  if(!workspaceId||!userId||!companyCode||!allowedRequestIds.includes(requestId))return;
  const view=openFRTCollabPanel('Disbursement Voucher',
   '<div class="frt-voucher-status" role="status">Retrieving persisted voucher and expense details…</div>');
@@ -9842,7 +9466,7 @@ async function openFRTVoucherDialog(requestId,request){
   fundTracker.mountAccountingEditor({host,api:db,workspaceId,requestId,getVoucher:()=>voucher,onSaved:async()=>{
    const fresh=await readVoucher({auth,api:db,workspaceId,requestId,companyCode,expectedRole,
     expectedVoucher:request.voucher,expectedTitle:request.title,
-    allowedRequestIds});
+    allowedRequestIds:(state.frtFinance?.requests||[]).map(row=>row.requestId)});
    if(!current())return null;
    voucher=fresh.voucher;revokePreview();host.innerHTML=renderFRTVoucherDocument(voucher);void enhanceFRTVoucherPresentation(host);
    return voucher;
@@ -9870,7 +9494,7 @@ async function openFRTVoucherDialog(requestId,request){
     if(reprint){
      const fresh=await readVoucher({auth,api:db,workspaceId,requestId,companyCode,
       expectedRole,expectedVoucher:request.voucher,expectedTitle:request.title,
-      allowedRequestIds});
+      allowedRequestIds:(state.frtFinance?.requests||[]).map(row=>row.requestId)});
      if(!current()){printWindow.close();return;}
      documentVoucher=fresh.voucher;
      if(documentVoucher.voucherNumber!==voucher.voucherNumber)
@@ -9991,7 +9615,7 @@ async function openFRTNotificationsDialog(){
    ]);
    const snapshots=await fundTracker.loadDeadlineSnapshots({api:db,workspaceId,requests:page.requests,concurrency:6});
    if(!current())return;
-   const notifications=fundTracker.projectNotifications({events:page.events,requests:page.requests,approvalRole:state.frtFinance.role,
+   const notifications=fundTracker.projectNotifications({events:page.events,requests:page.requests,
     bankSnapshots:snapshots.filter(item=>item.snapshot).map(item=>({requestId:item.requestId,snapshot:item.snapshot}))});
    const failed=snapshots.filter(item=>item.error).length;
    host.innerHTML=(agingResult.aging?renderFRTNotificationSummary(agingResult.aging):
@@ -10040,10 +9664,13 @@ async function moveManagedTimeTrackerTab(from,to){
   state.tabMoveBusy=false;
  }
 }
-function activeBoardLayout(){
- if(state.view!=='board'||!auth.isSignedIn||auth.userId!==state.context?.user_id||
+function hasActiveBoardLayoutScope(){
+ return !(state.view!=='board'||!auth.isSignedIn||auth.userId!==state.context?.user_id||
     state.board?.board?.id!==state.boardId||
-    state.board?.board?.workspace_id!==state.context?.workspace_id)return null;
+    state.board?.board?.workspace_id!==state.context?.workspace_id);
+}
+function activeBoardLayout(){
+ if(!hasActiveBoardLayoutScope())return null;
  const moduleKey=moduleByBoardName(state.board.board.name)?.key;
  const tabs=['items','issues',...(isMaterialTrackerBoard(state.board)?['sourcing']:[]),
   ...(moduleKey==='fueltrans'?['fueltrans']:[])];
@@ -10082,7 +9709,8 @@ function redrawBoardHistory({focus=false}={}){
   void mountAvatarImages(host,profileAvatarClient,null,null);
   return;
  }
- const results=renderBoardActivityResults(boardHistory.rows,boardHistory);
+ const openMenu=host.querySelector('[data-mb-activity-menu][open]')?.dataset.mbActivityMenu||'';
+ const results=renderBoardActivityResults(boardHistory.rows,{...boardHistory,openMenu});
  boardHistory.page=results.page;
  host.innerHTML=renderBoardColumnRecoveryList(boardHistory.recoveries)+results.html;
  void mountAvatarImages(host,profileAvatarClient,null,null);
@@ -10124,13 +9752,13 @@ async function openBoardActivity(){
  boardHistory=cursorMode?
   {...snapshot,recoveries,avatarPaths:actorAvatars,mode:'cursor',pages:[events],index:0,busy:false,error:''}:
   {...snapshot,recoveries,avatarPaths:actorAvatars,rows:normalizeBoardActivity(events),limit:100,
-   search:'',type:'all',actor:'all',page:0,busy:false,error:''};
+   search:'',type:'all',actor:'all',time:'all',group:'all',column:'all',tab:'activity',groupNames:new Map((state.board.groups||[]).map(g=>[g.id,g.title||g.name||g.id])),page:0,busy:false,error:''};
  hideModal();modal=document.createElement('div');
- modal.className='modal-backdrop board-history-backdrop';
- modal.innerHTML='<section class="modal board-history-modal" role="dialog" aria-modal="true" aria-labelledby="board-activity-title">'+
-  '<div class="modal-head"><h2 id="board-activity-title">Board activity history</h2>'+
+ modal.className='modal-backdrop board-history-backdrop'+(cursorMode?'':' mb-activity-backdrop');
+ modal.innerHTML='<section class="modal board-history-modal'+(cursorMode?'':' mb-activity-drawer')+'" role="dialog" aria-modal="true" aria-labelledby="board-activity-title">'+
+  '<div class="modal-head"><h2 id="board-activity-title">'+e(state.board.board.name)+' <span>Log</span></h2>'+
   '<button type="button" data-dismiss class="modal-close" aria-label="Close activity history">×</button></div>'+
-  '<p class="muted">'+(cursorMode?'Signed server-paginated board events. Older pages use a protected audit cursor.':'Read-only signed board events. Filters apply to records retrieved from the authoritative server.')+'</p>'+
+  (cursorMode?'<p class="muted">Signed server-paginated board events. Older pages use a protected audit cursor.</p>':'')+
   '<div data-board-activity-results></div></section>';
  document.body.append(modal);
  modal.addEventListener('click',async event=>{
@@ -10216,7 +9844,86 @@ async function openBoardActivity(){
   else return;
   boardHistory.page=0;redrawBoardHistory();
  });
+ /* MB-ACTIVITY-REV14 */
+ if(!cursorMode)installBoardActivityInteractions(modal,{getState:()=>boardHistory,authorized:boardHistoryAuthorized,redraw:redrawBoardHistory});
  redrawBoardHistory();modal.querySelector('[data-dismiss]')?.focus();
+}
+function ordinaryItemOptions(id){
+ if(!hasActiveBoardLayoutScope()||state.tab!=='items'||!enhancedBoardSearch()||state.board.board.status!=='active')return null;
+ const item=state.board.items?.find(x=>x.id===id&&!x.archived_at);if(!item)return null;
+ return {item,label:state.boardUi?.status==='VERIFIED_READ'?state.boardUi.primaryLabel:'Item',archive:state.edit&&canBulkEditBoard(state.board.board),remove:canManuallyEditBoard(state.board.board,state.edit)};
+}
+function openOrdinaryItemMenu(trigger,id,drawer=false,onMembers=null,collaboration=null){
+ const options=ordinaryItemOptions(id);if(!options)return;
+ const scope={boardId:state.boardId,userId:auth.userId,workspaceId:state.context.workspace_id};
+ const current=()=>boardHistoryAuthorized(scope)&&!!ordinaryItemOptions(id);
+ openItemMenu(trigger,{...options,subitems:!drawer,drawer,exportUpdates:drawer&&collaboration?.status==='VERIFIED_READ',authorized:current,onAction:key=>{
+  if(!current())return;
+  if(key==='tab'){window.open(itemIdHref(scope.boardId,id,location.href),'_blank','noopener,noreferrer');return;}
+  if(key==='link'){if(!navigator.clipboard){toast('Clipboard unavailable.',true);return;}navigator.clipboard.writeText(itemIdHref(scope.boardId,id,location.href)).then(()=>{if(current())toast('Item link copied. Existing permissions still apply.');}).catch(()=>toast('Clipboard unavailable.',true));return;}
+  if(key==='members'){onMembers?.();return;}
+  if(key==='subitem'){const b=[...root.querySelectorAll('[data-r135-toggle]')].find(el=>el.dataset.r135Toggle===id);if(b&&b.getAttribute('aria-expanded')!=='true')void toggleR135Subitems(b);return;}
+  void (async()=>{
+   if(key==='open'){await openBoardItemDetails(id);return;}
+   if(key==='export'&&drawer&&collaboration?.status==='VERIFIED_READ'){
+    if(!current()||await db.allowed(scope.boardId,'view')!==true||!current())return;
+    const fresh=await loadBoardCollaboration(db,id);if(!current())return;
+    const bytes=itemUpdatesXlsx(fresh),url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    const a=document.createElement('a');a.href=url;a.download='item-updates-'+id+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return;
+   }
+   if(key==='archive'&&options.archive){
+    if(!confirm('Archive this item? Its history will be preserved.'))return;
+    if(!await ensureSignedBulkReady(state.board.board)||!current())return;
+    const fresh=await verifyOrdinaryItemWrite(scope.boardId);if(!current())return;
+    const target=fresh.items?.find(x=>x.id===id&&!x.archived_at);if(!target)throw new ApiError('Item changed. Refresh before archiving.',409);
+    try{await boardBulkClient.apply(fresh.board,'archive',[target]);}catch(error){if(error?.bulkOutcomeUncertain){clearBulkActivation();if(current()){hideModal();await loadBoard(scope.boardId,'items');}}throw error;}
+    if(current()){hideModal();await loadBoard(scope.boardId,'items');toast('Item archived.');}return;
+   }
+   if(key==='delete'&&options.remove){const board=state.board.board,target=options.item;
+    openModal('Permanently delete item','<p class="muted">This operation is permanent. File-backed items are blocked. Type the exact item name to confirm: '+e(target.title)+'</p>'+input('Item name','confirmTitle'),async fd=>{
+     if(!current())throw new ApiError('Board context changed.',403);
+     const receipt=await deleteOneAuthorizedItem({api:db,auth,board,item:target,confirmTitle:String(fd.get('confirmTitle')||'')});
+     if(boardHistoryAuthorized(scope)){await loadBoard(scope.boardId,'items');if(receipt.audit!=='VERIFIED')toast('Item deleted; audit verification unavailable.',true);}
+    },{submitLabel:'Delete item permanently'});
+   }
+  })().catch(notice);
+ }});
+}
+function openOrdinaryItemDrawer(item,snapshot,collaboration,group){
+ const options=ordinaryItemOptions(item.id);if(!options)return;
+ const people=normalizeBoardPeople(state.board,{boardId:snapshot.boardId,workspaceId:snapshot.workspaceId,context:state.context,actorId:snapshot.userId});
+ const person=people.people.find(p=>p.id===item.assignee_id);
+ hideModal();const host=document.createElement('div');modal=host;host.className='modal-backdrop board-detail-backdrop mb129-backdrop';host.dataset.mb129Item=item.id;
+ const current=()=>modal===host&&boardHistoryAuthorized(snapshot)&&!!ordinaryItemOptions(item.id);host.mb129Authorized=current;
+ host.innerHTML=itemDrawerMarkup({item,person,editable:options.remove,collaboration,summary:boardItemSummary(item,{groupTitle:group?.title||'Ungrouped'})});document.body.append(host);host.mb132Dispose=bindItemDrawerWidth(host,root.querySelector('.aps-board-shell'));
+ const mark=()=>{for(const row of root.querySelectorAll('tr[data-bulk-row]'))row.classList.toggle('mb129-open-row',row.dataset.bulkRow===item.id);};mark();
+ const title=host.querySelector('[data-mb129-title]'),status=host.querySelector('.mb129-title-status');let expected=item.title,busy=false,activityLoaded=false,members=null,profile=null;
+ let posting=false,postUncertain=false;
+ const saveTitle=async()=>{if(busy||title.readOnly||!current())return;const fd=new FormData();fd.set('value',title.value);let value;try{value=parseCellForm(cellColumn(state.board,'record'),fd);}catch(err){status.hidden=false;status.textContent=err.message;return;}if(value===expected){title.value=expected;return;}busy=true;title.readOnly=true;status.hidden=false;status.textContent='Saving…';try{const fresh=await verifyOrdinaryItemWrite(snapshot.boardId),target=fresh.items?.find(x=>x.id===item.id&&!x.archived_at);if(!current()||!target||target.title!==expected)throw new ApiError('Item title changed. Close and reopen.',409);await db.setBoardCellCas(item.id,null,value,expected);if(!current())return;expected=value;await loadBoard(snapshot.boardId,'items');if(current()){title.value=value;mark();status.hidden=true;}}catch(err){if(current()){status.textContent='Title save not verified. Close and reopen before retrying.';title.value=expected;title.dataset.mb129Locked='true';}}finally{busy=false;if(current()&&!title.dataset.mb129Locked)title.readOnly=false;}};
+ const composer=host.querySelector('[data-r142-update-form]');
+ if(composer){const field=composer.elements.namedItem('body'),button=composer.querySelector('[data-r142-post]'),message=host.querySelector('[data-r142-update-status]');
+  const sync=()=>{button.disabled=posting||postUncertain||!current()||!ordinaryItemOptions(item.id)?.remove||!field.value.trim()||Array.from(field.value.trim()).length>5000;};
+  field.addEventListener('input',sync);sync();
+  composer.addEventListener('submit',async ev=>{ev.preventDefault();sync();if(button.disabled||collaboration?.canPost!==true)return;
+   posting=true;field.readOnly=true;sync();message.textContent='Posting…';
+   try{const fresh=await verifyOrdinaryItemWrite(snapshot.boardId);if(!current()||!fresh.items?.some(x=>x.id===item.id&&!x.archived_at))throw new ApiError('Item is no longer available.',409);
+    const posted=await postRevision142Update(db,snapshot.boardId,item.id,field.value);
+    if(!current())return;
+    collaboration.updates=[posted,...collaboration.updates.filter(u=>u.id!==posted.id)].slice(0,50);
+    const list=host.querySelector('[data-r142-update-list]');list.replaceChildren();
+    for(const u of collaboration.updates){const li=document.createElement('li'),time=document.createElement('small');li.textContent=u.body;time.textContent=u.createdAt;li.append(time);list.append(li);}
+    host.querySelector('[data-r142-empty]')?.remove();field.value='';message.textContent='Update posted.';
+   }catch(err){if(current()){postUncertain=true;message.textContent='Posting not verified. Reopen the item and check its updates before retrying. '+String(err?.message||'');}}
+   finally{posting=false;if(current()){field.readOnly=postUncertain;sync();}}
+  });
+ }
+ title.addEventListener('blur',()=>void saveTitle());title.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();title.blur();}else if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();title.value=expected;title.blur();}});
+ const closeMembers=()=>{members?.remove();members=null;host.querySelector('[data-mb129-members]')?.focus();};
+ const showMembers=()=>{if(!current()||members)return;const wrap=document.createElement('div');wrap.innerHTML=membersMarkup(people.people,item.assignee_id);members=wrap.firstElementChild;host.append(members);const search=members.querySelector('[data-mb129-member-search]'),list=members.querySelector('.mb129-member-list');
+  const filter=()=>{list.hidden=false;let count=0;for(const b of list.querySelectorAll('[data-mb129-name]')){b.hidden=!b.dataset.mb129Name.includes(search.value.trim().toLocaleLowerCase());if(!b.hidden)count++;}list.querySelector('[data-mb129-no-people]').hidden=count>0;};
+  search.addEventListener('focus',filter);search.addEventListener('input',filter);members.addEventListener('pointerdown',ev=>{if(!list.contains(ev.target)&&ev.target!==search)list.hidden=true;});members.addEventListener('focusout',ev=>{if(ev.relatedTarget!==search&&!list.contains(ev.relatedTarget))list.hidden=true;});members.addEventListener('click',ev=>{if(!current())return;if(ev.target===members||ev.target.closest('[data-mb129-members-close]')){closeMembers();return;}const b=ev.target.closest('[data-mb129-person]');if(!b)return;const p=people.people.find(x=>x.id===b.dataset.mb129Person);if(!p)return;void (async()=>{const {renderCreatorProfile,bindCreatorProfile}=await import('./board/presentation/creator-profile.js');if(!current()||!members||profile)return;profile=document.createElement('div');profile.className='mb101-backdrop mb129-profile';profile.innerHTML=renderCreatorProfile({...p,self:false,email:p.id===snapshot.userId&&state.context?.user_id===p.id?state.context.profile?.email||'':'',department:p.id===snapshot.userId&&state.context?.user_id===p.id?state.context.profile?.department||'':''},undefined,{itemProfile:true});host.append(profile);const close=()=>{profile?.remove();profile=null;b.focus();};bindCreatorProfile(profile,{authorized:()=>current()&&!!profile,close,exploreTeams:()=>{if(current()){hideModal();location.hash='#/user-role-management';}}});void mountAvatarImages(profile,profileAvatarClient,null,null);})().catch(notice);});void mountAvatarImages(members,profileAvatarClient,null,null);members.querySelector('[data-mb129-members-close]').focus();};
+ host.addEventListener('click',ev=>{if(!current())return;const b=ev.target.closest('button');if(ev.target===host||b?.hasAttribute('data-mb129-close')){if(!busy&&!posting)hideModal();return;}if(b?.hasAttribute('data-mb129-members'))showMembers();if(b?.hasAttribute('data-mb129-drawer-menu'))openOrdinaryItemMenu(b,item.id,true,showMembers,collaboration);if(b?.dataset.mb129Tab){const tab=b.dataset.mb129Tab;for(const t of host.querySelectorAll('[data-mb129-tab]'))t.setAttribute('aria-selected',String(t===b));for(const page of host.querySelectorAll('[data-mb129-page]'))page.hidden=page.dataset.mb129Page!==tab;if(tab==='activity'&&!activityLoaded){activityLoaded=true;const output=host.querySelector('[data-mb129-activity]');void (async()=>{try{const rows=await db.boardEvents(snapshot.boardId,200);if(!current()||await db.allowed(snapshot.boardId,'view')!==true||!current())return;const events=normalizeBoardActivity(itemActivityRows(rows,item.id));output.innerHTML=events.length?'<ul class="mb129-events">'+events.map(r=>'<li>'+e(r.message)+'<small>'+e(r.actorName)+' · '+e(r.createdAt)+'</small></li>').join('')+'</ul>':'No matching item activity in the latest 200 board events.';}catch{if(current()){output.textContent='Item activity could not be loaded.';activityLoaded=false;}}})();}}});
+ host.addEventListener('keydown',ev=>{if(profile)return;if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();if(members){closeMembers();return;}if(!busy&&!posting)hideModal();}if(ev.key==='Tab'){const scope=members||host;const controls=[...scope.querySelectorAll('button:not([disabled]),input:not([disabled]),textarea:not([disabled]),summary,[tabindex="0"]')].filter(n=>!n.closest('[hidden]'));if(!controls.length)return;if(ev.shiftKey&&document.activeElement===controls[0]){ev.preventDefault();controls.at(-1).focus();}else if(!ev.shiftKey&&document.activeElement===controls.at(-1)){ev.preventDefault();controls[0].focus();}}});void mountAvatarImages(host,profileAvatarClient,null,null);host.querySelector('[data-mb129-close]').focus();
 }
 async function openBoardItemDetails(itemId){
  if(state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'){
@@ -10244,8 +9951,9 @@ async function openBoardItemDetails(itemId){
  const group=state.board.groups?.find(x=>x.id===item.group_id);
  const sourcing=isMaterialSourcingBoard(state.board?.board);
  const sourcingPublic=sourcing?materialTrackerRows(state.board).find(row=>row.id===itemId):null;
- const collaboration=sourcing?null:await loadBoardCollaboration(db,itemId).catch(()=>({status:'ERROR'}));
+ const collaboration=sourcing?null:enhancedBoardSearch()&&state.tab==='items'&&!restricted&&!isProtectedBoard(state.board.board)&&!isStandaloneApplicationBoard(state.board.board)&&!item.archived_at?await loadRevision142Updates(db,snapshot.boardId,itemId).catch(()=>({status:'ERROR'})):await loadBoardCollaboration(db,itemId).catch(()=>({status:'ERROR'}));
  if(!boardHistoryAuthorized(snapshot))return;
+ if(enhancedBoardSearch()&&state.tab==='items'){openOrdinaryItemDrawer(item,snapshot,collaboration,group);return;}
  hideModal();modal=document.createElement('div');
  modal.className='modal-backdrop board-detail-backdrop';
  modal.innerHTML='<aside class="board-item-drawer'+(sourcing?' mrh-detail-drawer':'')+
@@ -10269,10 +9977,7 @@ async function openBoardItemDetails(itemId){
     renderBoardCollaboration(collaboration))+
   '</aside>';
  document.body.append(modal);
- const detailView=modal;
- detailView.addEventListener('click',event=>{
-  if(isOverlayDismissClick(event,detailView,'[data-dismiss]',{allowBackdrop:!sourcing&&!detailView.querySelector('form')}))hideModal();
- });
+ modal.addEventListener('click',event=>{if(event.target===modal||event.target.closest('[data-dismiss]'))hideModal();});
  const privateHost=modal.querySelector('[data-mrh-private-host]');
  const publicHost=modal.querySelector('[data-mrh-public-host]');
  if(privateHost){
@@ -10698,7 +10403,7 @@ async function openBoardMembers(){
   if(host)host.innerHTML=renderBoardInvitableDirectory(result);
  });
  view.addEventListener('click',async event=>{
-  if(isOverlayDismissClick(event,view,'[data-dismiss]')){hideModal();return;}
+  if(event.target===view||event.target.closest('[data-dismiss]')){hideModal();return;}
   if(!boardHistoryAuthorized(snapshot)||view!==modal)return;
   const mention=event.target.closest('[data-bs02-mention-id]');
   if(mention&&editor){
@@ -10821,12 +10526,74 @@ async function savePrimaryHeaderLabel(label,origin){
  deferVisibleBoardContent();
  return verified;
 }
+/** Revision 55: per-render signed host callbacks; modal captures scope at open. */
+function configureBoardRecoveryHosts(){
+ const origin={boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id,
+  route:routeSerial,tab:state.tab,revision:state.boardUi?.revision,displayedLabel:state.boardUi?.primaryLabel||'Item'};
+ const current=()=>auth.isSignedIn&&auth.userId===origin.userId&&state.context?.user_id===origin.userId&&
+  state.context?.workspace_id===origin.workspaceId&&state.view==='board'&&state.boardId===origin.boardId&&
+  state.board?.board?.id===origin.boardId&&state.board?.board?.workspace_id===origin.workspaceId&&routeSerial===origin.route&&!state.workspaceTransitionPending;
+ const assertCurrent=()=>{if(!current())throw new ApiError('Signed board scope changed.',403);};
+ const verify=async()=>{
+  assertCurrent();const [actor,ctx]=await Promise.all([auth.getVerifiedUser(),db.context({expectedWorkspaceId:origin.workspaceId})]);assertCurrent();
+  if(actor?.id!==origin.userId||ctx?.user_id!==origin.userId||ctx?.workspace_id!==origin.workspaceId||ctx?.profile?.status!=='active')
+   throw new ApiError('Signed recovery workspace changed.',403);
+ };
+ configureBoardArchiveHistory(document,async filter=>{
+  await verify();const rows=filter.tab==='trash'?await readTrashHistory(db,{workspaceId:origin.workspaceId,workspaceName:workspaceName(),canMutate:BOARD_CARD_LIFECYCLE_ENABLED,protectedBoard:isProtectedBoard,verify}):await readRecoveryHistory(db,filter);await verify();const groups=await readEmptyGroupHistory(db,filter,origin.workspaceId,workspaceName());await verify();return [...rows,...groups].sort((a,b)=>Date.parse(b.occurred_at)-Date.parse(a.occurred_at));
+ },async row=>{
+  await verify();if(row.can_restore!==true||!validUuid(row.id)||!validUuid(row.board_id))throw new ApiError('Restore permission required.',403);
+  if(row.type==='Boards'){
+   const status=row.tab==='archive'?'archived':'trashed';
+   const list=await db.boards(status);assertCurrent();
+   const board=list.find(b=>b.id===row.id);
+   if(!board||board.status!==status||board.updated_at!==row.updated_at||isProtectedBoard(board)||!BOARD_CARD_LIFECYCLE_ENABLED||state.boardLifecycleBusy)
+    throw new ApiError('Recovery record changed or is protected. Refresh first.',409);
+   if(!await db.allowed(board.id,'manage'))throw new ApiError('Board management required.',403);
+   await verify();state.boardLifecycleBusy=true;
+   try{await boardCardLifecycle.restore(board);}finally{state.boardLifecycleBusy=false;}
+  }else if(row.type==='Groups'&&['archive','trash'].includes(row.tab)){
+   await mutateEmptyGroup(db,{workspaceId:origin.workspaceId,boardId:row.board_id,groupId:row.id,revision:row.updated_at,action:'restore'});
+  }else if(row.type==='Items'&&row.tab==='archive'){
+   const detail=await db.board(row.board_id,{complete:false,includeItems:false});assertCurrent();
+   const board=detail?.board;
+   if(!canBulkEditBoard(board)||board.id!==row.board_id||board.workspace_id!==origin.workspaceId)
+    throw new ApiError('Generic item restoration is prohibited on this board.',403);
+   // Preserve the existing signed deployment-readiness gate, rather than enabling bulk globally.
+   const probe=await probeBulk02SignedSession({auth,api:db,board});await verify();
+   if(!probe.ready||probe.userId!==origin.userId||probe.workspaceId!==origin.workspaceId)
+    throw new ApiError('Signed bulk restore readiness is not verified.',403);
+   const client=new BoardBulkClient(db,{enabled:true});
+   const receipt=await client.apply(board,'restore',[{id:row.id,board_id:row.board_id,updated_at:row.updated_at}]);
+   if(receipt.items[0]?.archived!==false)throw new ApiError('Restore receipt could not be verified.',409);
+  }else throw new ApiError('Unsupported recovery record.',400);
+  await verify();await refreshBoardCardLists();assertCurrent();
+  if(row.board_id===origin.boardId)await loadBoard(origin.boardId,state.tab);else render();
+ },current,{deleteRecord:async row=>{
+  await verify();
+  if(row.tab!=='trash'||row.type!=='Boards'||row.can_delete!==true||!validUuid(row.id)||row.id!==row.board_id||!BOARD_CARD_LIFECYCLE_ENABLED||state.boardLifecycleBusy)throw new ApiError('Permanent deletion is not available.',403);
+  const list=await db.boards('trashed');assertCurrent();const board=list.find(b=>b.id===row.id);
+  if(!eligibleTrashBoard(board)||board.updated_at!==row.updated_at||board.name!==row.title)throw new ApiError('Trash record changed. Refresh first.',409);
+  await verify();state.boardLifecycleBusy=true;
+  try{await trashPermanentDelete.delete(board);trashBoardSelection.delete(board.id);await refreshBoardCardLists();assertCurrent();render();}finally{state.boardLifecycleBusy=false;}
+ },initialBoard:{id:origin.boardId,name:state.board?.board?.name},loadBoards:async()=>{
+  await verify();const lists=await Promise.all(['active','archived','trashed'].map(status=>db.boards(status)));await verify();
+  return [...new Map(lists.flat().filter(b=>validUuid(b?.id)&&typeof b.name==='string').map(b=>[b.id,{id:b.id,name:b.name}])).values()];
+ }});
+ const termCurrent=()=>current()&&state.tab==='items'&&state.boardManage===true&&
+  state.boardUi?.status==='VERIFIED_READ'&&BOARD_STRUCTURE_ADMIN_ENABLED;
+ configureBoardTerminology(document,termCurrent()?{value:origin.displayedLabel,authorized:termCurrent,
+  save:async term=>{if(!termCurrent())throw new ApiError('Board management required.',403);
+   await savePrimaryHeaderLabel(term,origin);if(!termCurrent())throw new ApiError('Board scope changed.',403);
+   flushVisibleBoardContent({afterLocalSave:true});toast('Primary column renamed.');}}:null);
+}
 function beginPrimaryHeaderEdit(button){
  if(!button?.isConnected||!state.boardManage||
     state.boardUi?.status!=='VERIFIED_READ'||state.tab!=='items'||
     !BOARD_STRUCTURE_ADMIN_ENABLED)return;
  const th=button.closest('th[data-column-key="record"]');
  if(!th||root.querySelector('[data-board-primary-label-editor]'))return;
+ const flatHeader=enhancedBoardSearch();
  const previous=button.textContent.trim();
  const origin={boardId:state.boardId,userId:auth.userId,
   workspaceId:state.context?.workspace_id,revision:state.boardUi.revision,
@@ -10836,6 +10603,7 @@ function beginPrimaryHeaderEdit(button){
  input.className='board-primary-label-input';
  input.setAttribute('data-board-primary-label-editor','');
  input.setAttribute('aria-label','Primary column name');
+ if(flatHeader){input.setAttribute('data-r137-header-edit','');input.setAttribute('data-aps-input-native','');}
  const restore=()=>{if(input.isConnected)input.replaceWith(button);};
  let busy=false,cancelled=false;
  const commit=async()=>{
@@ -10860,12 +10628,13 @@ function beginPrimaryHeaderEdit(button){
  });
  // Blur saves the value, with Escape offering a non-mutating cancellation.
  input.addEventListener('blur',()=>{if(!cancelled&&!busy)void commit();});
- button.replaceWith(input);input.focus();input.select();
+ button.replaceWith(input);input.focus();if(flatHeader)input.setSelectionRange(input.value.length,input.value.length);else input.select();
 }
 function contextualColumnEditor(key){
  const snapshot=inlineColumnSnapshot();
  if(!snapshot||!state.boardManage)return;
  const column=resolveInlineColumn(state.board,key,{canManage:state.boardManage});
+ if(column.type==='item_id'){openBoardItemIdSettings(key,root.querySelector('th[data-column-key="'+key+'"] [data-column-key]')||root.querySelector('th[data-column-key="'+key+'"]'));return;}
  if(column.kind==='primary'){
   beginPrimaryHeaderEdit(root.querySelector('th[data-column-key="record"] .board-primary-label-button'));
   return;
@@ -10977,34 +10746,52 @@ async function contextualColumnDelete(key){
 }
 
 /** Header-adjacent picker: no speculative writes or new server schema. */
-let boardQuickPicker=null,boardQuickPickerTrigger=null;
+function repositionBoardQuickPicker(event){if(boardQuickPicker?.isConnected&&boardQuickPickerTrigger?.isConnected&&!(event.target instanceof Node&&boardQuickPicker.contains(event.target)))positionQuickColumnPicker(boardQuickPicker,boardQuickPickerTrigger);}
+window.addEventListener('resize',repositionBoardQuickPicker);document.addEventListener('scroll',repositionBoardQuickPicker,true);
 const boardRecentColumnTypes=[];
-const boardPlannedColumnTypes=[
- ['Files','▣'],['Doc','▤'],['Connect boards','⇄'],['Formula','ƒx'],
- ['Accounts','▣'],['Contacts','♧'],['Time tracking','◷']
-];
+const boardColumnGlyphs={
+ status:'<rect x="4" y="3" width="16" height="18" rx="2" fill="currentColor" stroke="none"/><path d="M7 8h10M7 12h10M7 16h7" stroke="#00c875" stroke-width="1.7"/>',
+ dropdown:'<rect x="3" y="7" width="18" height="10" rx="2" fill="currentColor" stroke="none"/><path d="M6 12h6m3-1 2 2 2-2" stroke="#00c875" stroke-width="1.5"/>',
+ text:'<path d="M5 5h14M12 5v14M8 19h8"/>',
+ date:'<rect x="4" y="5" width="16" height="15" rx="2" fill="currentColor" stroke="none"/><path d="M4 9h16" stroke="#9954d1"/><path d="M8 3v4m8-4v4"/>',
+ people:'<circle cx="12" cy="7" r="3.5" fill="currentColor" stroke="none"/><path d="M4 20v-2a8 8 0 0 1 16 0v2Z" fill="currentColor" stroke="none"/>',
+ number:'<g fill="currentColor" stroke="none" font-family="Arial,sans-serif" font-size="9" font-weight="600"><text x="3" y="10">1</text><text x="10" y="15">2</text><text x="16" y="21">3</text></g>',
+ files:'<rect x="4" y="4" width="12" height="15" rx="1" fill="currentColor" stroke="none"/><path d="M19 7v14H7"/><path d="M7 8h6M7 11h6" stroke="#ff7575"/>',
+ timeline:'<path d="M4 6h9M10 12h10M4 18h10" stroke-width="3"/>',
+ checkbox:'<rect x="3" y="3" width="18" height="18" rx="3" fill="currentColor" stroke="none"/><path d="m7 12 3 3 7-7" stroke="#fdab3d" stroke-width="2.2"/>',
+ formula:'<path d="M14 4h-2c-2 0-3 2-3 4L7 18c-.3 1-1 2-3 2M5 10h9m1 3 5 6m0-6-5 6"/>',
+ 'connect-boards':'<rect x="3" y="4" width="8" height="7" rx="1" fill="currentColor" stroke="none"/><rect x="13" y="13" width="8" height="7" rx="1" fill="currentColor" stroke="none"/><path d="M11 7h6v6M13 17H7v-6"/>',
+ 'monday-doc':'<rect x="5" y="3" width="14" height="18" rx="2" fill="currentColor" stroke="none"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#ff7575"/>',
+ accounts:'<circle cx="9" cy="12" r="6" fill="#72e1de" stroke="none"/><circle cx="15" cy="12" r="6" fill="#009e9e" stroke="none"/>',
+ contacts:'<circle cx="9" cy="12" r="6" fill="#72e1de" stroke="none"/><circle cx="15" cy="12" r="6" fill="#009e9e" stroke="none"/>'};
+const boardPlannedColumnTypes=[['Files','▣'],['monday Doc','▤'],['Connect boards','⇄'],['Formula','ƒx'],['Accounts','▣'],['Contacts','♧']];
 function closeBoardQuickColumnPicker({restoreFocus=false}={}){
  const previous=boardQuickPickerTrigger;
  boardQuickPicker?.remove();
  boardQuickPicker=null;boardQuickPickerTrigger=null;
  previous?.classList.remove('board-add-column-anchor');
+ if(previous?.matches('[data-action="board-add-column"]')){
+  previous.setAttribute('aria-expanded','false');previous.removeAttribute('aria-controls');
+  previous.setAttribute('aria-label','Add a new board column');previous.setAttribute('data-aps-board-tip','Add column');
+ }
  if(restoreFocus&&previous?.isConnected)previous.focus();
 }
 function boardQuickTypeTile(entry,{disabled=false}={}){
- const type=entry.type||'',label=entry.label||'';
+ const type=entry.type||'',label=entry.label||'',slug=type||label.toLowerCase().replaceAll(' ','-');
+ const glyph=boardColumnGlyphs[slug];
  return '<button class="board-quick-type-choice" type="button"'+
   (disabled?' disabled title="Requires a separately activated storage and UI contract"':' data-board-quick-type="'+e(type)+'"')+
   ' data-board-type-search="'+e((label+' '+(entry.keywords||'')+' '+(entry.description||'')).toLowerCase())+'"'+
   ' data-type="'+e(type||label.toLowerCase().replaceAll(' ','-'))+'">'+
-  '<span class="board-quick-type-icon" aria-hidden="true">'+e(entry.icon||'▤')+'</span>'+
+  '<span class="board-quick-type-icon" aria-hidden="true">'+(glyph?'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+glyph+'</svg>':e(entry.icon||'▤'))+'</span>'+
   '<span class="board-quick-type-info"><strong>'+e(label)+'</strong>'+
-  (disabled?'<small>Not enabled</small>':'')+'</span></button>';
+  ''+'</span></button>';
 }
 document.addEventListener('pointerdown',event=>{
  if(boardQuickPicker?.isConnected&&!boardQuickPicker.contains(event.target)&&
     !boardQuickPickerTrigger?.contains(event.target))closeBoardQuickColumnPicker();
 },true);
-function openBoardQuickColumnPicker(trigger){
+function openBoardQuickColumnPicker(trigger,rightOf=null){
  if(!trigger?.isConnected||!activeBoardLayout()||!state.boardManage||
     !BOARD_STRUCTURE_ADMIN_ENABLED||!canManuallyEditBoard(state.board?.board,true))return;
  if(boardQuickPicker?.isConnected&&boardQuickPickerTrigger===trigger){
@@ -11012,26 +10799,22 @@ function openBoardQuickColumnPicker(trigger){
  }
  closeBoardQuickColumnPicker();
  const catalog=BOARD_STANDARD_COLUMN_CATALOG;
- const recent=boardRecentColumnTypes.map(type=>catalog.find(entry=>entry.type===type)).filter(Boolean);
- const tileGroup=(title,entries,disabled=false)=>entries.length?
-  '<section class="board-quick-type-section" data-board-quick-group><h4>'+e(title)+'</h4>'+
-  '<div class="board-quick-type-grid">'+entries.map(entry=>boardQuickTypeTile(entry,{disabled})).join('')+'</div></section>':'';
  const picker=document.createElement('section');
- picker.className='board-quick-column-picker';picker.setAttribute('role','dialog');
+ picker.className='board-quick-column-picker';picker.setAttribute('role','dialog');picker.id='board-quick-column-picker';
  picker.setAttribute('aria-label','Add a board column');
- picker.innerHTML='<div class="board-quick-picker-heading"><div><strong>Add a column</strong>'+
-  '<p>Choose a supported field type</p></div>'+
-  '<button type="button" data-board-picker-close aria-label="Close column picker">×</button></div>'+
-  '<input type="search" id="board-quick-column-search" data-board-picker-search aria-label="Search column types" placeholder="Search or describe your column" autocomplete="off">'+
-  '<div class="board-quick-picker-list">'+
-   tileGroup('Recently used',recent)+
-   tileGroup('Essentials',catalog.filter(x=>x.group==='Essentials'))+
-   tileGroup('Super useful',catalog.filter(x=>x.group==='Super useful'))+
-   tileGroup('Additional types — planned',boardPlannedColumnTypes.map(([label,icon])=>({label,icon})),true)+
-  '</div><button type="button" class="board-quick-picker-more" data-board-picker-more>More columns &amp; settings…</button>';
+ const entry=type=>catalog.find(x=>x.type===type);
+ const planned=label=>{const pair=boardPlannedColumnTypes.find(x=>x[0]===label);return {label,icon:pair?.[1]||'▤'};};
+ const grouped=(title,entries)=>'<section class="board-quick-type-section" data-board-quick-group><h4>'+title+'</h4><div class="board-quick-type-grid">'+entries.map(x=>boardQuickTypeTile(x,{disabled:!x.type})).join('')+'</div></section>';
+ picker.innerHTML='<button type="button" class="mb107-column-close" data-board-picker-close aria-label="Close column picker" data-aps-board-tip="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button><div class="mb107-column-search" data-aps-search-native data-aps-input-native><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input type="search" id="board-quick-column-search" data-board-picker-search aria-label="Search column types" placeholder="Search or describe your column" autocomplete="off"></div><div class="board-quick-picker-list">'+
+ grouped('Essentials',['status','dropdown','text','date','people','number'].map(entry))+grouped('Super useful',[planned('Files'),entry('timeline'),planned('monday Doc'),entry('checkbox'),planned('Connect boards'),planned('Formula'),planned('Accounts'),planned('Contacts'),entry('item_id')])+ '<p class="mb107-column-empty" hidden>No results found</p></div><button type="button" class="board-quick-picker-more" data-board-picker-more>More columns</button>';
  (trigger.closest('.aps-board-shell')||root).append(picker);
  boardQuickPicker=picker;boardQuickPickerTrigger=trigger;
  trigger.classList.add('board-add-column-anchor');
+ if(trigger.matches('[data-action="board-add-column"]')){
+  trigger.setAttribute('aria-expanded','true');trigger.setAttribute('aria-controls',picker.id);
+  trigger.setAttribute('aria-label','Close column picker');trigger.setAttribute('data-aps-board-tip','Close');
+ }
+ positionQuickColumnPicker(picker,trigger);
  const search=picker.querySelector('[data-board-picker-search]');
  search.addEventListener('input',()=>{
   const terms=search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -11043,6 +10826,7 @@ function openBoardQuickColumnPicker(trigger){
    }
    group.hidden=visible===0;
   }
+  picker.querySelector('.mb107-column-empty').hidden=!!picker.querySelector('[data-board-quick-group]:not([hidden])');
  });
  picker.addEventListener('keydown',event=>{
   if(event.key==='Escape'){event.preventDefault();closeBoardQuickColumnPicker({restoreFocus:true});return;}
@@ -11068,11 +10852,11 @@ function openBoardQuickColumnPicker(trigger){
   if(!tile)return;
   const type=tile.dataset.boardQuickType;
   closeBoardQuickColumnPicker();
-  void createBoardQuickColumn(type).catch(notice);
+  void createBoardQuickColumn(type,rightOf).catch(notice);
  });
  search.focus({preventScroll:true});
 }
-async function createBoardQuickColumn(type){
+async function createBoardQuickColumn(type,rightOf=null){
  if(!BOARD_STANDARD_COLUMN_CATALOG.some(x=>x.type===type))return;
  const snapshot=inlineColumnSnapshot();
  if(!snapshot||!state.boardManage||!BOARD_STRUCTURE_ADMIN_ENABLED||
@@ -11083,12 +10867,12 @@ async function createBoardQuickColumn(type){
  const used=new Set((detail.columns||[]).map(x=>String(x.name||'').trim().toLowerCase()));
  let name=base,index=2;
  while(used.has(name.toLowerCase()))name=base+' '+index++;
- const defaults=type==='status'?'Not started\nWorking on it\nStuck\nDone':
+ const defaults=type==='status'?'Done\nWorking on it\nStuck\nDefault Label':
   type==='dropdown'?'Option 1\nOption 2':'';
  const selection=resolveColumnTypeSelection(type,defaults);
  const receipt=await boardStructureClient.mutate(detail,{
   action:'create',name,type:selection.type,
-  config:parseChoiceConfig(selection.type,selection.options)
+  config:type==='status'?newStatusConfig():parseChoiceConfig(selection.type,selection.options)
  },{verifiedManagerPreflight:true});
  if(state.boardId!==snapshot.boardId||state.context?.user_id!==snapshot.userId||
     state.context?.workspace_id!==snapshot.workspaceId)return;
@@ -11096,24 +10880,33 @@ async function createBoardQuickColumn(type){
  boardRecentColumnTypes.splice(5);
  await loadBoard(snapshot.boardId,'items');
  if(state.boardId===snapshot.boardId&&state.context?.user_id===snapshot.userId){
+  const newKey='col:'+receipt.column_id;
+  if(rightOf){try{if(!await moveBoardPresentation('column',newKey,rightOf,true))throw new Error('Column order unavailable');}catch(error){toast('Column created, but positioning it to the right failed. Refresh and reorder it manually.',true);return;}}
   toast(name+' column added. Rename it in place.');
-  beginBoardQuickColumnRename('col:'+receipt.column_id);
+  beginBoardQuickColumnRename(newKey);
  }
 }
-function beginBoardQuickColumnRename(key){
- if(!state.boardManage||!key?.startsWith('col:')||state.tab!=='items')return;
- const header=[...root.querySelectorAll('th[data-column-key]')]
-  .find(th=>th.dataset.columnKey===key);
+function beginBoardQuickColumnRename(key,clickedHeader=null){
+ if(!state.boardManage||!key?.startsWith('col:')||state.tab!=='items'||!BOARD_STRUCTURE_ADMIN_ENABLED)return;
+ const snapshot=inlineColumnSnapshot();
+ if(!snapshot)return;
+ const sameScope=()=>auth.isSignedIn&&auth.userId===snapshot.userId&&state.view==='board'&&
+  state.tab==='items'&&state.boardManage&&state.boardId===snapshot.boardId&&
+  state.context?.user_id===snapshot.userId&&state.context?.workspace_id===snapshot.workspaceId;
+ if(!sameScope())return;
+ const header=clickedHeader?.isConnected&&clickedHeader.dataset.columnKey===key?clickedHeader:
+  [...root.querySelectorAll('th[data-column-key]')].find(th=>th.dataset.columnKey===key);
  const label=header?.querySelector('.board-heading-label');
  if(!label||label.querySelector('input'))return;
  const column=resolveInlineColumn(state.board,key,{canManage:true});
  if(column.kind!=='custom')return;
  const oldName=column.name,field=document.createElement('input');
  field.type='text';field.className='board-quick-column-rename';
- field.maxLength=80;field.value=oldName;field.setAttribute('aria-label','Rename new column');
- label.textContent='';label.append(field);
+ field.maxLength=80;field.value=oldName;field.setAttribute('aria-label','Rename column');
+ if(enhancedBoardSearch()){field.setAttribute('data-r137-header-edit','');field.setAttribute('data-aps-input-native','');}
+ const previousHeading=[...label.childNodes];label.textContent='';label.append(field);
  let cancelled=false,busy=false;
- const restore=()=>{if(label.isConnected)label.textContent=oldName;};
+ const restore=()=>{if(label.isConnected)label.replaceChildren(...previousHeading);};
  const commit=async()=>{
   if(cancelled||busy||!field.isConnected)return;
   const name=field.value.trim();
@@ -11121,26 +10914,28 @@ function beginBoardQuickColumnRename(key){
   if(!name||name.length>80){field.setCustomValidity('Name must contain 1–80 characters');field.reportValidity();return;}
   busy=true;field.disabled=true;
   try{
-   const snapshot=inlineColumnSnapshot();
+   if(!sameScope())throw new ApiError('Board context changed. Reopen the column editor.',409);
    const fresh=await verifyInlineColumnBoard(snapshot);
+   if(!sameScope())throw new ApiError('Board context changed. Reopen the column editor.',409);
    const target=resolveInlineColumn(fresh,key,{canManage:true});
    if(target.name!==oldName)throw new ApiError('Column name changed elsewhere. Refresh.',409);
    await boardStructureClient.mutate(fresh,{action:'update',columnId:target.id,
     name,type:target.type,config:target.config,visible:target.visible},
     {verifiedManagerPreflight:true});
-   await loadBoard(snapshot.boardId,'items');
-   toast('Column renamed.');
+   if(sameScope()){await loadBoard(snapshot.boardId,'items');toast('Column renamed.');}
   }catch(error){
    if(field.isConnected){field.disabled=false;field.focus();field.select();}
    notice(error);
   }finally{busy=false;}
  };
+ field.addEventListener('input',()=>field.setCustomValidity(''));
  field.addEventListener('keydown',event=>{
+  if(event.isComposing)return;
   if(event.key==='Enter'){event.preventDefault();void commit();}
   else if(event.key==='Escape'){event.preventDefault();cancelled=true;restore();}
  });
  field.addEventListener('blur',()=>{if(!cancelled&&!busy)void commit();});
- field.focus({preventScroll:true});field.select();
+ field.focus({preventScroll:true});if(enhancedBoardSearch())field.setSelectionRange(field.value.length,field.value.length);else field.select();
 }
 
 function contextualColumnCreate(){
@@ -11191,7 +10986,7 @@ async function openBoardStructure(){
  pending.querySelector('[data-dismiss]')?.focus();
  const current=()=>modal===pending&&boardHistoryAuthorized(snapshot);
  pending.addEventListener('click',event=>{
-  if(isOverlayDismissClick(event,pending,'[data-dismiss]')){
+  if(event.target===pending||event.target.closest('[data-dismiss]')){
    if(modal===pending)hideModal();
   }else if(event.target.closest('[data-board-structure-retry]')&&current()){
    void openBoardStructure();
@@ -11333,7 +11128,7 @@ async function openBoardStructure(){
   }
  });
  view.addEventListener('click',async event=>{
-  if(isOverlayDismissClick(event,view,'[data-dismiss]')){
+  if(event.target===view||event.target.closest('[data-dismiss]')){
    if(authorized())hideModal();
    return;
   }
@@ -11390,6 +11185,7 @@ async function openBoardStructure(){
   const column=describeBoardColumns(detail).find(c=>c.id===id&&c.deletable);
   if(!column)return;
   if(edit){
+   if(column.type==='item_id'){hideModal();const key='col:'+column.id;const trigger=root.querySelector('th[data-column-key="'+key+'"]');if(trigger)openBoardItemIdSettings(key,trigger);else toast('Show this column on the board to configure its Item ID settings.',true);return;}
    openModal('Edit custom column',input('Column name','name',column.name)+
     select('Column type','type',BOARD_STRUCTURE_TYPES.map(t=>[t,t]),column.type)+
     '<div class="field"><label for="modal-column-options">Choice options (Status / Dropdown only; one per line)</label>'+
@@ -11489,7 +11285,7 @@ async function action(name,button){
       workspace!==state.context?.workspace_id||controller.signal.aborted)break;
    if(profile.status==='COMPLETE'){
     const startup=startupCriticalPath.snapshot();
-    state.performanceReport={...profile,startup,workspaceChecks:db.getWorkspaceContextDiagnostics(),
+    state.performanceReport={...profile,startup,
      entryWaterfall:startup?summarizeEntryWaterfall({entryMs:startup.entryFromNavigationMs}):null};
     toast('Local frame sample complete. Review results in Account settings.');
    }else toast('Performance sampling unavailable or interrupted.',true);
@@ -11516,7 +11312,7 @@ async function action(name,button){
   void syncFuelTrackReact({container:null});
   void syncTradeLinkReact({container:null});
   tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
-    disposeMaterialRegistryReact();disposeFundTrackerRegistryReact({disposeApproval:true});
+    disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
     root.innerHTML='<div class="access-denied" role="status">'+
      '<div class="denied-panel"><h1>Retrying verified startup…</h1>'+
      '<p>Checking your existing session and authorized workspace.</p></div></div>';
@@ -11636,7 +11432,7 @@ async function action(name,button){
       state.ws02dB3HandoffPending=true;
       await auth.signOut({scope:'local'});
     }
-    clearOrderIntake();paseoReadRunId++;state.paseoManagement=null;    state.row01Busy=false;state.row01Result=null;state.inlineCell=null;state.inlineAddBusy=false;state.inlineCellBusy=false;if(!isB3LocalRevoke&&!isTl03LocalRevoke&&!isB3RlsHandoff)await auth.signOut({scope:'local'});ttWorkNoteDraft.clear();clearTimeTrackerGpsDiagnostics();timeTrackerPendingRecovery.clear(state.ttClockPending||timeTrackerClockScope());state.ttClockPending=null;stopTimeTrackerClock();state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_INITIAL_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtExpandedRequestIds=[];state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.ttGeofenceRunId++;state.ttGeofence=null;state.ttGeofenceDraft={};state.ttGeofenceAssignDraft={};state.ttGeofenceBusy=false;state.ttGeofenceError='';state.ttGeofenceSuccess='';boardCacheChannel.stop();db.invalidateBoardCache();state.tradeLinkActivity=null;state.tradeLinkActivityError='';state.tradeLinkActivityBusy=false;state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkAnalyticsRunId++;state.tradeLinkAnalyticsBusy=false;state.tl03ReadRunId++;state.tl03ReadBusy=false;state.tl03ReadResult=null;state.context=null;state.ws01B2RunId++;state.ws01B2Busy=false;state.ws01B2Result=null;state.ws02dB3RunId++;state.ws02dB3Busy=false;state.ws02dB3Report=null;state.ws02dB3HttpsRunId++;state.ws02dB3HttpsBusy=false;state.ws02dB3HttpsReport=null;state.ws02dB3RlsRunId++;state.ws02dB3RlsBusy=false;state.ws02dB3RlsReport=null;state.ws02dB3RevokeArmed=false;state.ws02dB3RevokedReport=revoked;state.b2QaRunId++;state.b2QaBusy=false;state.b2QaReport=null;state.b4QaRunId++;state.b4QaBusy=false;state.b4QaReport=null;state.phaseBDenialRunId++;state.phaseBDenialBusy=false;state.phaseBDenialReport=null;state.roleVerified=false;state.adminVerified=false;state.roleData=null;state.userRoleData=null;state.systemAdminData=null;state.systemAdminError='';state.boards=[];state.board=null;state.securityResult=null;state.securityProgress=[];state.securityWriteResult=null;state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.frtSecurityResult=null;state.sec07Result=null;state.sec09Result=null;state.sec09RunId++;state.sec10Result=null;state.sec10RunId++;state.effectiveAccessResult=null;state.effectiveAccessRunId++;state.effectiveAccessBusy=false;location.hash='#/login';state.tl03RevokeArmed=false;state.tl03RevokedReport=isTl03LocalRevoke?state.tl03RevokedReport:null;renderLogin();toast(isB3RlsHandoff?'Local sign-out complete. Sign in as another existing user in another workspace; then click B3 Step 2 without refreshing.':
+    clearOrderIntake();paseoReadRunId++;state.paseoManagement=null;    state.row01Busy=false;state.row01Result=null;state.inlineCell=null;state.inlineAddBusy=false;state.inlineCellBusy=false;if(!isB3LocalRevoke&&!isTl03LocalRevoke&&!isB3RlsHandoff)await auth.signOut({scope:'local'});ttWorkNoteDraft.clear();clearTimeTrackerGpsDiagnostics();timeTrackerPendingRecovery.clear(state.ttClockPending||timeTrackerClockScope());state.ttClockPending=null;stopTimeTrackerClock();state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_INITIAL_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtExpandedRequestIds=[];state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};boardCacheChannel.stop();db.invalidateBoardCache();state.tradeLinkActivity=null;state.tradeLinkActivityError='';state.tradeLinkActivityBusy=false;state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkAnalyticsRunId++;state.tradeLinkAnalyticsBusy=false;state.tl03ReadRunId++;state.tl03ReadBusy=false;state.tl03ReadResult=null;state.context=null;state.ws01B2RunId++;state.ws01B2Busy=false;state.ws01B2Result=null;state.ws02dB3RunId++;state.ws02dB3Busy=false;state.ws02dB3Report=null;state.ws02dB3HttpsRunId++;state.ws02dB3HttpsBusy=false;state.ws02dB3HttpsReport=null;state.ws02dB3RlsRunId++;state.ws02dB3RlsBusy=false;state.ws02dB3RlsReport=null;state.ws02dB3RevokeArmed=false;state.ws02dB3RevokedReport=revoked;state.b2QaRunId++;state.b2QaBusy=false;state.b2QaReport=null;state.b4QaRunId++;state.b4QaBusy=false;state.b4QaReport=null;state.phaseBDenialRunId++;state.phaseBDenialBusy=false;state.phaseBDenialReport=null;state.roleVerified=false;state.adminVerified=false;state.roleData=null;state.userRoleData=null;state.systemAdminData=null;state.systemAdminError='';state.boards=[];state.board=null;state.securityResult=null;state.securityProgress=[];state.securityWriteResult=null;state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.frtSecurityResult=null;state.sec07Result=null;state.sec09Result=null;state.sec09RunId++;state.sec10Result=null;state.sec10RunId++;state.effectiveAccessResult=null;state.effectiveAccessRunId++;state.effectiveAccessBusy=false;location.hash='#/login';state.tl03RevokeArmed=false;state.tl03RevokedReport=isTl03LocalRevoke?state.tl03RevokedReport:null;renderLogin();toast(isB3RlsHandoff?'Local sign-out complete. Sign in as another existing user in another workspace; then click B3 Step 2 without refreshing.':
      isTl03LocalRevoke?'Signed out of this session only. TradeLink revocation: '+(state.tl03RevokedReport?.status||'BLOCKED')+'.':
      isB3LocalRevoke?'Signed out of this session only. B3 revocation: '+(revoked?.status||'BLOCKED')+'.':isMobileSwitch?'Sign in to the existing account to continue.':'Signed out successfully.');break;}
  case 'ws01-open':{
@@ -11671,11 +11467,6 @@ async function action(name,button){
          !validUuid(receipt.workspaceId))
        throw new ApiError('The verified workspace selection receipt is invalid.',409);
       const saved=writeWorkspacePreference(actor,receipt.workspaceId);
-      void syncWorkspacePreference(auth,actor,receipt.workspaceId).then(synced=>{
-       if(!synced&&auth.userId===actor&&
-          (state.workspaceTransitionTargetId===receipt.workspaceId||state.context?.workspace_id===receipt.workspaceId))
-        toast('Workspace switched. Account preference could not be synced.',true);
-      });
       if(!saved)toast('Workspace changed, but this browser could not save the preference.',true);
       clearOrderIntake();
       syncDda();
@@ -11690,7 +11481,7 @@ async function action(name,button){
       routeSerial++;
       crmRoleReadGeneration++;crmRoleLastReadAt=0;
       workspaceRelationReadGeneration++;
-      boardCacheChannel.stop();db.invalidateBoardCache(null,{reason:'workspace-transition'});
+      boardCacheChannel.stop();db.invalidateBoardCache();
       state.boards=[];state.archived=[];state.trashed=[];
       state.showArchived=false;state.showTrash=false;
       state.boardId=null;state.board=null;state.boardUi=null;
@@ -11720,22 +11511,6 @@ async function action(name,button){
         }
        }
       }catch(error){
-       if(auth.userId!==actor||state.workspaceTransitionTargetId!==receipt.workspaceId)return;
-       // If another signed selection already won, read its verified scope.
-       // This is a new reconciliation, never a second selection RPC.
-       if(error?.code==='WORKSPACE_CONTEXT_CHANGED'){
-        state.workspaceTransitionPending=false;
-        state.workspaceTransitionTargetId=null;
-        state.workspaceTransitionTargetName='';
-        try{
-         await refreshWorkspace();
-         await onRoute();
-         closeWorkspacePanels();
-         return;
-        }catch{
-         if(auth.userId!==actor||state.workspaceTransitionPending||state.context?.workspace_id!==previousWorkspaceId)return;
-        }
-       }
        // The server selection is already committed. Keep the previous scope
        // hidden and let the existing Refresh action retry the signed context read.
        syncDda();
@@ -11800,6 +11575,26 @@ async function action(name,button){
  case 'refresh':{try{await refreshWorkspace();render();toast(state.boardCatalogError?
   'Native application access refreshed; board catalog remains unavailable.':'Workspace refreshed.');}catch(err){notice(err);}break;}
  case 'board-activity':{await openBoardActivity();break;}
+ case 'group-export-excel':
+ case 'board-export-excel':{
+  if(!activeBoardLayout()||state.tab!=='items'||!canManuallyEditBoard(state.board?.board,true))break;
+  const scope={boardId:state.boardId,userId:auth.userId,workspaceId:state.context.workspace_id};
+  const groupId=name==='group-export-excel'?button.dataset.id:null;
+  if(groupId&&(!enhancedBoardSearch()||!state.board.groups?.some(g=>g.id===groupId)))return;
+  const authorized=()=>boardHistoryAuthorized(scope)&&state.tab==='items'&&canManuallyEditBoard(state.board?.board,true)&&location.hash.match(/^#\/boards\/([0-9a-f-]{36})(?:\/|$)/i)?.[1]===scope.boardId;
+  const filters={toolbarFilters:enhancedBoardSearch()?structuredClone(boardFilters):null,query:state.boardItemSearch,searchKeys:boardSearchKeys??boardSearchColumns.map(c=>c.key),person:boardViewFilter.person,status:boardViewFilter.status,primaryTitle:state.boardUi?.primaryLabel||'Item',columnLabels:state.boardUi?.columnLabels||{},minimal:isItemOnlyBoard(state.board,state.boardUi),hiddenVirtual:state.boardUi?.hiddenVirtual};
+  openBoardExcel(document,{authorized,load:async options=>{
+   if(options.email||options.subitems||options.updates||!authorized())throw new ApiError('Export options or board scope unavailable.',403);
+   const actor=await auth.getVerifiedUser();
+   if(actor.id!==scope.userId||!authorized()||!await db.allowed(scope.boardId,'view'))throw new ApiError('Export access denied.',403);
+   const fresh=await db.board(scope.boardId);
+   if(!authorized()||fresh?.board?.id!==scope.boardId||fresh.board.workspace_id!==scope.workspaceId||!canManuallyEditBoard(fresh.board,true)||fresh.pagination?.loaded!==true||fresh.pagination?.has_more!==false||!await db.allowed(scope.boardId,'view')||!authorized())throw new ApiError('Export scope changed.',403);
+   if(groupId&&!fresh.groups?.some(g=>g.id===groupId))throw new ApiError('Group no longer available.',409);
+   const exportDetail=groupId?{...fresh,items:fresh.items.filter(i=>i.group_id===groupId)}:fresh;
+   return {bytes:boardExcelXlsx(exportDetail,filters),filename:groupId?'apsyntra-group-'+groupId.slice(0,8)+'.xlsx':'apsyntra-board-'+scope.boardId.slice(0,8)+'.xlsx'};
+  }});break;
+ }
+
  case 'board-import':{
   if(!activeBoardLayout()||!canManuallyEditBoard(state.board?.board,state.edit))
    throw new ApiError('Import is limited to signed ordinary-board editors.',403);
@@ -11810,7 +11605,7 @@ async function action(name,button){
   const routeBoard=()=>location.hash.match(/^#\/boards\/([0-9a-f-]{36})(?:\/|$)/i)?.[1];
   if(routeBoard()!==selected)
    throw new ApiError('Board navigation is still updating. Retry import after the destination loads.',409);
-  const {openBoardImportWizard}=await import('./board/import/import-ui.js?v=cp-board-import-sync-01-20261115-cp-form-dismissal-01a');
+  const {openBoardImportWizard}=await import('./board/import/import-ui.js?v=cp-board-import-sync-01-20261115');
   if(state.boardId!==selected||routeBoard()!==selected||
      !auth.isSignedIn||!canManuallyEditBoard(state.board?.board,state.edit))
    throw new ApiError('Board access changed before import opened.',403);
@@ -12318,9 +12113,6 @@ async function action(name,button){
  }
  case 'tradelink-draft-open':{
   await openTradeLinkDraft(button.dataset.id);break;
- }
- case 'tradelink-document-repeat':{
-  await repeatTradeLinkDocument(button.dataset.id);break;
  }
  case 'tradelink-document-open':{
   await openTradeLinkDocument(button.dataset.id);break;
@@ -12948,6 +12740,22 @@ async function action(name,button){
   }catch{toast('Board link could not be copied.',true);}
   break;
  }
+ case 'board-creator-profile':{
+  if(!auth.isSignedIn||state.view!=='board'||state.context?.user_id!==auth.userId||state.board?.board?.id!==state.boardId)break;
+  const boardId=state.boardId,workspaceId=state.context.workspace_id,userId=auth.userId,creatorId=state.board.board.created_by;
+  const current=()=>auth.isSignedIn&&auth.userId===userId&&state.context?.user_id===userId&&state.context?.workspace_id===workspaceId&&state.view==='board'&&state.boardId===boardId&&state.board?.board?.id===boardId&&state.board.board.workspace_id===workspaceId&&state.board.board.created_by===creatorId;
+  if(!current()||await db.allowed(boardId,'view')!==true||!current())break;
+  const {creatorProfileModel,renderCreatorProfile,bindCreatorProfile}=await import('./board/presentation/creator-profile.js');
+  if(!current())break;
+  const people=normalizeBoardPeople(state.board,{boardId,workspaceId,context:state.context,actorId:userId});
+  const profile=creatorProfileModel(state.board,people,state.context);if(!profile)break;
+  root.querySelector('#mb-board-info')?.hidePopover?.();hideModal();
+  modal=document.createElement('div');modal.className='mb101-backdrop';modal.dataset.mb101Profile='true';
+  const view=modal;view.mb101Authorized=()=>current()&&normalizeBoardPeople(state.board,{boardId,workspaceId}).people.some(p=>p.id===creatorId);
+  view.innerHTML=renderCreatorProfile(profile);document.body.append(view);
+  bindCreatorProfile(view,{authorized:()=>modal===view&&view.mb101Authorized(),exploreTeams:()=>{if(modal!==view||!view.mb101Authorized())return;teamsReturnRoute={hash:location.hash,userId,workspaceId};hideModal();location.hash='#/user-role-management';},close:()=>{if(modal===view){hideModal();root.querySelector('.mb-title-trigger')?.focus();}}});
+  void mountAvatarImages(view,profileAvatarClient,null,null);break;
+ }
  case 'board-share-preview':{
   if(!auth.isSignedIn||!state.context||!state.board?.board||!state.boardId)break;
   const board=state.board.board;
@@ -12995,9 +12803,9 @@ async function action(name,button){
     }
   }
   if(!currentBoard())break;
-  const people=normalizeBoardPeople(state.board,{boardId,workspaceId});
+  const people=normalizeBoardPeople(state.board,{boardId,workspaceId,context:state.context,actorId:userId});
   const {openBoardInviteDialog,closeBoardInviteDialog:closeInvite}=
-    await import('./board/collaboration/invite.js?v=cp-form-dismissal-01a');
+    await import('./board/collaboration/invite.js');
   if(!currentBoard())break;
   closeBoardInviteDialog=closeInvite;
   const assertManager=async()=>{
@@ -13109,7 +12917,8 @@ async function action(name,button){
     onRefreshMembers:async()=>{
       if(!currentBoard())throw new ApiError('Board scope changed.',403);
       const fresh=await db.board(boardId,{complete:false,includeItems:false});
-      const verified=normalizeBoardPeople(fresh,{boardId,workspaceId});
+      if(!currentBoard())throw new ApiError('Board scope changed.',403);
+      const verified=normalizeBoardPeople(fresh,{boardId,workspaceId,context:state.context,actorId:userId});
       if(verified.status!=='SIGNED_MEMBERSHIP')
         throw new ApiError('Signed board membership unavailable.',409);
       if(currentBoard())state.board.members=fresh.members;
@@ -13226,7 +13035,7 @@ async function action(name,button){
   if(!isCurrent()||state.mrhAddBusy||state.mrhLifecycleBusy||state.mrhImportOpen)break;
   state.mrhImportOpen=true;
   try{
-   const {openMaterialBatch}=await import('./apps/MaterialSourcing/batch-operations-ui.js?v=cp-ms-ui-redesign-02a');
+   const {openMaterialBatch}=await import('./apps/MaterialSourcing/batch-operations-ui.js?v=cp-ms-crm-05c1-readback-20261128');
    if(!isCurrent())break;
    await openMaterialBatch({api:db,auth,workspaceId:snapshot.workspaceId,isCurrent,
     onComplete:async()=>{if(isCurrent())await loadBoard(snapshot.boardId,'sourcing');}});
@@ -13242,7 +13051,7 @@ async function action(name,button){
   if(!isCurrent()||state.mrhAddBusy||state.mrhLifecycleBusy||state.mrhImportOpen)break;
   state.mrhImportOpen=true;
   try{
-   const {openMaterialImport}=await import('./apps/MaterialSourcing/bulk-import-ui.js?v=cp-ms-ui-redesign-02a');
+   const {openMaterialImport}=await import('./apps/MaterialSourcing/bulk-import-ui.js?v=cp-ms-crm-05c-20261128');
    if(!isCurrent())break;
    await openMaterialImport({api:db,auth,workspaceId:snapshot.workspaceId,isCurrent,
     onComplete:async()=>{if(isCurrent())await loadBoard(snapshot.boardId,'sourcing');}});
@@ -13322,7 +13131,7 @@ async function action(name,button){
     api:db,auth,acknowledgement:MATERIAL_SOURCING_ACTIVATION_ACK
    });
    if(!boardHistoryAuthorized(snapshot))break;
-   db.invalidateBoardCache(null,{invalidateContext:false});
+   db.invalidateBoardCache();
    await loadBoard(snapshot.boardId,'sourcing');
    state.mrhAddView=true;
    render();
@@ -13336,8 +13145,8 @@ async function action(name,button){
   break;
  }
  case 'mrh-recover-create':{
-  const createMode=materialRegisterCreateMode();
-  if(!MATERIAL_SOURCING_DURABLE_CREATE_ENABLED||state.mrhAddBusy||!createMode)break;
+  if(!MATERIAL_SOURCING_DURABLE_CREATE_ENABLED||state.mrhAddBusy||!state.mrhAddView||
+     state.tab!=='sourcing'||!state.edit||!isMaterialTrackerBoard(state.board))break;
   const form=root.querySelector('#mrh-add-material-form');
   if(!form)break;
   const status=form.querySelector('[data-mrh-add-status]');
@@ -13346,8 +13155,7 @@ async function action(name,button){
   const current=()=>boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&state.mrhAddView&&form.isConnected;
   state.mrhAddBusy=true;button.disabled=true;if(submit)submit.disabled=true;
   try{
-   const recover=createMode==='requestor'?recoverRequestorRegisterCreation:recoverMaterialCreation;
-   const result=await recover({api:db,auth,workspaceId:snapshot.workspaceId});
+   const result=await recoverMaterialCreation({api:db,auth,workspaceId:snapshot.workspaceId});
    if(!current())break;
    if(result.status==='none'){if(status)status.textContent='No previous creation is pending in this browser.';break;}
    if(result.status==='unresolved'){
@@ -13356,7 +13164,7 @@ async function action(name,button){
     if(submit)submit.textContent='Retry original save';
     break;
    }
-   state.mrhAddView=false;writeMaterialSourcingView('list');db.invalidateBoardCache(null,{invalidateContext:false});
+   state.mrhAddView=false;db.invalidateBoardCache();
    await loadBoard(snapshot.boardId,'sourcing');
    if(!boardHistoryAuthorized(snapshot)||state.tab!=='sourcing')break;
    if(result.available&&state.board?.items?.some(item=>item.id===result.itemId&&
@@ -13369,16 +13177,21 @@ async function action(name,button){
  }
  case 'mrh-add-view':
  case 'mrh-show-items':{
-  // This only switches existing views; the signed mutation contract is unchanged.
-  const view=name==='mrh-add-view'?'add':'list';
-  if(selectMaterialSourcingView(view,{focusEditor:true}))writeMaterialSourcingView(view,'push');
+  if(state.view!=='board'||state.tab!=='sourcing'||!isMaterialTrackerBoard(state.board))break;
+  // All MRH viewers can discover Add Material; only the existing ADMIN +
+  // board EDIT contract receives the active create form and mutation contract.
+  if(state.mrhAddBusy||(name==='mrh-add-view'&&materialSourcingFeatureProjection().canOpenAddMaterial!==true))break;
+  state.mrhAddView=name==='mrh-add-view';
+  render();
+  if(state.mrhAddView)root.querySelector('#mrh-add-partNumber')?.focus({preventScroll:true});
   break;
  }
  case 'mrh-new-part':{
   if(!isMaterialSourcingBoard(state.board?.board)||!state.edit||
      !['items','sourcing'].includes(state.tab)||!activeBoardLayout())break;
   if(state.tab==='sourcing'){
-   if(selectMaterialSourcingView('add',{focusEditor:true}))writeMaterialSourcingView('add','push');
+   state.mrhAddView=true;render();
+   root.querySelector('#mrh-add-partNumber')?.focus({preventScroll:true});
    break;
   }
   const snapshot={boardId:state.boardId,userId:auth.userId,
@@ -13392,13 +13205,14 @@ async function action(name,button){
      partNumber:fd.get('partNumber')
     });
     if(!boardHistoryAuthorized(snapshot))return;
-    db.invalidateBoardCache(null,{invalidateContext:false});
+    db.invalidateBoardCache();
     await loadBoard(snapshot.boardId,snapshot.tab);
     if(!boardHistoryAuthorized(snapshot)||state.tab!==snapshot.tab)return;
     toast('Part number '+created.partNumber+' created and reloaded in Main group. Select the part number for protected details.');
    },{submitLabel:'Create part'});
   break;
  }
+ case 'board-copy-item-id':{const item=state.board?.items?.find(x=>x.id===button.dataset.id),col=cellColumn(state.board,button.dataset.key||'');if(!item||col?.data_type!=='item_id'||!activeBoardLayout())break;const text=itemIdSettings(col).copy==='url'?itemIdHref(state.boardId,item.id,location.href):itemIdCell(state.board,item.id,col);if(text){try{await navigator.clipboard.writeText(text);toast('Copied to clipboard.');}catch{toast('Clipboard access unavailable.',true);}}break;}
  case 'board-item-detail':{await openBoardItemDetails(button.dataset.id);break;}
  case 'board-columns-hide-all':
  case 'board-columns-show-all':{
@@ -13418,6 +13232,11 @@ async function action(name,button){
   resetBoardLayout(state.context,state.boardId,boardPreferences);render();break;
  }
  case 'board-primary-label-edit':{beginPrimaryHeaderEdit(button);break;}
+ case 'board-column-title-edit':{
+  if(enhancedBoardSearch()&&state.boardUi?.status==='VERIFIED_READ')
+   beginBoardQuickColumnRename(button.dataset.columnKey,button.closest('th[data-column-key]'));
+  break;
+ }
  case 'board-column-context':{
   openBoardColumnContext(button);break;
  }
@@ -13512,8 +13331,7 @@ async function action(name,button){
   }finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
   break;
  }
-  case 'ft3-signed-request-scope':
- case 'ft3-signed-request-status':
+  case 'ft3-signed-request-status':
  case 'ft3-signed-request-sort':
  case 'ft3-signed-request-more':
  case 'ft3-signed-request-clear':
@@ -13521,11 +13339,7 @@ async function action(name,button){
   if(state.view!=='board'||state.tab!=='fueltrack'||state.fuelTrackSection!=='requests'||
    !verifyFuelTrackBackendSnapshot(state.fuelTrackBackend?.snapshot,state.boardId,state.context?.workspace_id))break;
   const f=state.fuelTrackRequestFilters;
-  if(name==='ft3-signed-request-scope'){
-   const selected=button.dataset.scope;
-   if(!['all','mine'].includes(selected))break;
-   updateFuelTrackRequestFilters({scope:selected,expandedId:null,limit:25});
-  }else if(name==='ft3-signed-request-status'){
+  if(name==='ft3-signed-request-status'){
    const selected=button.dataset.status;
    if(!['all','submitted','approved','refueling_done','completed','rejected'].includes(selected))break;
    updateFuelTrackRequestFilters({status:selected,expandedId:null,limit:25});
@@ -13537,12 +13351,7 @@ async function action(name,button){
    updateFuelTrackRequestFilters({...FUELTRACK_REQUEST_FILTER_DEFAULTS});
   }else{
    const id=button.dataset.id;
-   const snapshot=state.fuelTrackBackend.snapshot;
-   const visibleRows=f.scope==='mine'?
-    (Array.isArray(snapshot.myRows)?snapshot.myRows:
-     snapshot.role==='User'?snapshot.rows:snapshot.rows.filter(r=>r.is_mine===true)):
-    snapshot.rows;
-   if(!visibleRows.some(r=>r.id===id))break;
+   if(!state.fuelTrackBackend.snapshot.rows.some(r=>r.id===id))break;
    updateFuelTrackRequestFilters({expandedId:f.expandedId===id?null:id});
    root.querySelector('[data-action="ft3-signed-request-expand"][data-id="'+id+'"]')?.focus();
   }
@@ -13948,60 +13757,6 @@ async function action(name,button){
   finally{state.ttOjtBusy=false;render();}
   break;
  }
- case 'tt-ojt-late-rules':{
-  const ruleScope=()=>{
-   const rosterScope=timeTrackerOjtAdminScope();if(rosterScope)return rosterScope;
-   const a=state.ttAttendance?.access;
-   if(state.ttAttendance?.status!=='VERIFIED_READ'||state.ttView!=='log'||state.view!=='board'||state.tab!=='attendance'||
-    !['System Admin','HR'].includes(a?.moduleRole)||!auth.isSignedIn||a.userId!==auth.userId||
-    a.workspaceId!==state.context?.workspace_id||a.boardId!==state.boardId)return null;
-   return {userId:a.userId,workspaceId:a.workspaceId,boardId:a.boardId};
-  };
-  const scope=ruleScope();
-  if(!scope||state.ttOjtBusy)break;
-  const seq=routeSerial;
-  try{
-   const rows=await timeTrackerOjt.lateRules(scope);
-   if(seq!==routeSerial||!ruleScope())break;
-   if(!rows.length){toast('No active interns.');break;}
-   openModal('Manage intern late rules',
-    '<p class="note">Changes apply to new sessions. Existing sessions retain their effective policy.</p>'+
-    select('Intern','internId',rows.map(i=>[i.id,i.name+' · '+i.rule]),rows[0].id)+
-    select('New late rule','rule',[['standard','Standard — late after 8:00 AM'],['extended','Extended — late after 10:00 AM'],['flexible','Flexible — never late']],'standard')+
-    '<label>Reason<textarea name="reason" required maxlength="500"></textarea></label>',
-    async fd=>{
-     const current=ruleScope();
-     if(seq!==routeSerial||!current||current.boardId!==scope.boardId||current.userId!==scope.userId||current.workspaceId!==scope.workspaceId)
-      throw Error('Signed TimeTracker scope changed');
-     const intern=rows.find(i=>i.id===String(fd.get('internId')));
-     if(!intern)throw Error('Select an active intern');
-     await timeTrackerOjt.setLateRule(scope,{internId:intern.id,expectedRule:intern.rule,rule:String(fd.get('rule')),reason:String(fd.get('reason')||'')});
-     await loadTimeTracker();toast('Intern late rule saved for new sessions.');
-    },{submitLabel:'Save late rule'});
-  }catch(err){notice(err);}
-  break;
- }
- case 'tt-ojt-note-correct':{
-  const access=state.ttAttendance?.access;
-  if(state.ttAttendance?.status!=='VERIFIED_READ'||state.ttView!=='log'||state.view!=='board'||state.tab!=='attendance'||
-    !['System Admin','HR'].includes(access?.moduleRole)||!auth.isSignedIn||access.userId!==auth.userId||
-    access.workspaceId!==state.context?.workspace_id||access.boardId!==state.boardId||state.ttLogAdminBusy)break;
-  const row=timeTrackerLogRowsForSnapshot(state.ttAttendance).find(r=>r.id===button.dataset.recordId);
-  if(!row?.isOjt||!row.noteCorrectionAvailable||row.location!=='Offsite (Home)'||!Number.isSafeInteger(row.revision))break;
-  const seq=routeSerial,scope={userId:access.userId,workspaceId:access.workspaceId,boardId:access.boardId};
-  openModal('Correct offsite note · '+row.name,
-   '<p class="note">Only the work note changes. The original and corrected text are retained in audit history.</p>'+
-   '<label>Work note<textarea name="note" required maxlength="500">'+e(row.workNote||'')+'</textarea></label>'+
-   '<label>Reason<textarea name="reason" required maxlength="500"></textarea></label>',
-   async fd=>{
-    if(seq!==routeSerial||state.ttView!=='log'||state.boardId!==scope.boardId||auth.userId!==scope.userId||
-     state.context?.workspace_id!==scope.workspaceId||!['System Admin','HR'].includes(state.ttAttendance?.access?.moduleRole))
-     throw Error('Signed TimeTracker scope changed');
-    await timeTrackerOjt.correctNote(scope,{recordId:row.id.slice(4),revision:row.revision,note:String(fd.get('note')||''),reason:String(fd.get('reason')||'')});
-    await loadTimeTracker();toast('Offsite note corrected.');
-   },{submitLabel:'Save note'});
-  break;
- }
  case 'tt-ojt-intern-add':
  case 'tt-ojt-intern-edit':{
   const scope=timeTrackerOjtAdminScope(),userId=button.dataset.ojtUser,
@@ -14024,22 +13779,6 @@ async function action(name,button){
      await loadTimeTracker();toast(existing?'Intern updated.':'Intern profile added.');
     }finally{state.ttOjtBusy=false;render();}
    },{submitLabel:existing?'Save intern':'Add intern'});
-  break;
- }
- case 'tt-change-shift':{
-  const board=state.boardId, snapshot=state.ttAttendance;
-  if(state.ttBusy||state.ttClockPending||snapshot?.status!=='VERIFIED_READ'||snapshot.active||
-   snapshot.access?.attendanceWritesAccepted!==true)break;
-  const actor=snapshot.access.userId,workspace=snapshot.access.workspaceId;
-  const same=()=>state.boardId===board&&state.context?.user_id===actor&&
-   state.context?.workspace_id===workspace&&state.tab==='attendance'&&state.ttView==='clock';
-  const saved=await changeShiftDialog(
-   ()=>captureAttendanceGeo(navigator.geolocation,{freshOnly:true,diagnosticContext:{action:'change-shift'}}),
-   async (time,geo)=>{
-    if(!same()||state.ttAttendance?.active)throw Error('Session changed. Refresh attendance.');
-    await timeTracker.changeShift(board,actor,workspace,time,geo);
-   });
-  if(saved&&same())await loadTimeTracker();
   break;
  }
  case 'tt-clock-verify':{await verifyTimeTrackerAttendance();break;}
@@ -14242,12 +13981,49 @@ async function action(name,button){
   await loadTimeTracker();break;
  }
  case 'tt-tab':{
+  if(state.ttBusy||state.ttOjtBusy||state.ttOjtPending||state.ttLogAdminBusy||state.ttLogAdminEditor||state.view!=='board'||state.tab!=='attendance'||
+     state.ttAttendance?.status!=='VERIFIED_READ')return;
   const next=button.dataset.target;
-  if(timeTrackerSidebarReady()&&parseTimeTrackerSectionRoute(location.hash)){
-   const href=timeTrackerSectionHref(next);
-   if(parseTimeTrackerSectionRoute(href)&&href!==location.hash){location.hash=href;break;}
+  if(state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN'&&
+   (!state.ttOjtSelected||state.ttOjtSnapshot?.internId!==state.ttOjtSelected.id||['employees','team','gps','leave'].includes(next)))return;
+  if(!['overview','clock','employees','log','reports','calendar','ot','leave','hours','team','monitor','gps'].includes(next))return;
+  if(next==='leave'&&isSharedOjtActor())return;
+  // Same rule as the GPS tab's visibility: HR, System Admin, Supervisor or bootstrap admin.
+  if(next==='gps'&&!timeTrackerGpsEvidenceEligible())return;
+  if(next==='team'&&state.roleVerified!==true)return;
+  if(next==='employees'&&!canViewTimeTrackerEmployees(state.ttAttendance.access))return;
+  if(next!=='ot')state.ttOtModalOpen=false;
+  if(next===state.ttView)return;
+  state.ttGeoPromptVisible=false;state.ttGeoMessage='';
+  if(next!=='log'){state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogSelectedIds=[];state.ttLogAdminError='';state.ttLogAdminSuccess='';}
+  state.ttView=next;
+  saveTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{},next);
+  // Hydrate secondary views before displaying controls that require full signed data.
+  if(next==='leave'){render();break;}
+  const requiresDetail=next!=='clock'&&state.ttAttendance?.ojtRoster?.mode!=='SHARED_LOGIN'&&state.ttAttendance?.clockOnly===true;
+  // Show the destination immediately while its first complete signed data is fetched.
+  if(requiresDetail&&['log','employees'].includes(next))render();
+  if(requiresDetail)await loadTimeTracker();
+  else render();
+  if(next==='clock'&&isSharedOjtActor()){
+   ttClockLastCheckAt=0;
+   void refreshCorrectedTimeTrackerClock({onFocus:true,force:true});
   }
-  await selectTimeTrackerView(next);break;
+  if(state.ttView===next&&state.tab==='attendance')
+   animateTabContent('.tt-secondary-content, .tt-clock-stage');
+  if(next==='employees'&&!requiresDetail){
+   // A full signed snapshot already contains the directory and OJT data. Refresh
+   // just the directory on entry, keeping the current page interactive.
+   if(state.ttEmployeesTab==='directory'&&state.ttAttendance?.access?.employees&&
+      timeTrackerEmployeeDirectoryRefreshReady()&&!ttEmployeeDirectoryInFlight)
+    void refreshTimeTrackerEmployeeDirectory({onEntry:true});
+   else await loadTimeTracker();
+  }
+  if(next==='team')await loadTimeTrackerTeam();
+  if(next==='monitor')await loadTimeTrackerMonitor();
+  if(next==='gps')await loadTimeTrackerGps();
+  if(next==='log')await loadTimeTrackerLogGps();
+  break;
  }
  case 'tt-map-fullscreen':{
   if(!auth.isSignedIn||state.view!=='board'||state.tab!=='attendance'||
@@ -14485,7 +14261,7 @@ async function action(name,button){
   const snapshot=timeTrackerDisplaySnapshot();
   const rows=filterTimeTrackerLogRows(timeTrackerLogRowsForSnapshot(snapshot),state.ttLogFilters);
   if(!rows.length)return;
-  const blob=new Blob([timeTrackerLogCsv(rows,timeTrackerLogOtDays(snapshot?.otRequests||[]))],{type:'text/csv;charset=utf-8'});
+  const blob=new Blob([timeTrackerLogCsv(rows,timeTrackerLogOtDays(snapshot?.overtime||[]))],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob);
   try{const link=document.createElement('a');link.href=url;
    link.download='timetracker-authorized-filtered-log.csv';link.click();}
@@ -14501,7 +14277,7 @@ async function action(name,button){
    {period:state.ttReportPeriod,filters:state.ttReportFilters}
   );
   if(!records.length)return;
-  const blob=new Blob([timeTrackerLogCsv(records,timeTrackerLogOtDays(reportSnapshot?.otRequests||[]))],{type:'text/csv;charset=utf-8'});
+  const blob=new Blob([timeTrackerLogCsv(records,timeTrackerLogOtDays(reportSnapshot?.overtime||[]))],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob);
   try{const link=document.createElement('a');link.href=url;
    link.download='timetracker-authorized-reports.csv';link.click();}
@@ -14582,40 +14358,6 @@ async function action(name,button){
   state.ttGpsFilters={...state.ttGpsFilters,from,to,userId,referenceId:''};
   await loadTimeTrackerGps(routeSerial,{force:true});break;
  }
- case 'tt-fence-edit':{
-  if(state.ttView!=='gps'||state.ttGeofenceBusy)return;
-  const site=(state.ttGeofence?.sites||[]).find(x=>x.id===button.dataset.site);
-  if(!site)return;
-  state.ttGeofenceDraft={id:site.id,name:site.name,kind:site.kind,
-   latitude:site.latitude,longitude:site.longitude,radiusM:site.radiusM,
-   enabled:site.enabled?'true':'false'};
-  state.ttGeofenceError='';state.ttGeofenceSuccess='';
-  render();break;
- }
- case 'tt-fence-cancel':{
-  if(state.ttView!=='gps')return;
-  state.ttGeofenceDraft={};state.ttGeofenceError='';state.ttGeofenceSuccess='';
-  render();break;
- }
- case 'tt-fence-delete':{
-  if(state.ttView!=='gps'||state.ttGeofenceBusy)return;
-  const site=(state.ttGeofence?.sites||[]).find(x=>x.id===button.dataset.site);
-  if(!site)return;
-  if(!confirm('Delete "'+site.name+'"? Employees pinned to it stop being checked '+
-   'against it. Attendance history is not changed.'))return;
-  state.ttGeofenceBusy=true;state.ttGeofenceError='';state.ttGeofenceSuccess='';render();
-  try{
-   await timeTracker.geofenceSiteDelete(state.boardId,site.id);
-   state.ttGeofenceDraft={};
-   state.ttGeofenceSuccess='Removed '+site.name+'.';
-   state.ttGeofenceBusy=false;
-   await loadTimeTrackerGeofence(routeSerial,{force:true});
-  }catch(error){
-   state.ttGeofenceError=String(error?.message||error);
-   state.ttGeofenceBusy=false;render();
-  }
-  break;
- }
  case 'tt-gps-compare':{
   if(state.ttView!=='gps'||state.ttGpsView!=='geofence'||
      !state.ttGpsData||state.ttGpsBusy)return;
@@ -14634,7 +14376,7 @@ async function action(name,button){
  }
  case 'tt-monitor-clear':{
   if(state.ttView!=='monitor'||state.ttAttendance?.status!=='VERIFIED_READ')return;
-  state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.ttGeofenceRunId++;state.ttGeofence=null;state.ttGeofenceDraft={};state.ttGeofenceAssignDraft={};state.ttGeofenceBusy=false;state.ttGeofenceError='';state.ttGeofenceSuccess='';
+  state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};
   state.ttMonitorBusy=false;render();break;
  }
  case 'tt-team-department-edit':{
@@ -14938,7 +14680,7 @@ async function action(name,button){
  }
  case 'user-role-mode':{
    if(!state.adminVerified||state.userRoleBusy||
-      !(state.view==='user-role-management'||state.view==='native-application-access'))break;
+      !(state.view==='user-role-management'||(state.view==='role-configuration'&&state.roleTab==='application-access')))break;
    const mode=button.dataset.mode;
    if(!['individual','batch'].includes(mode))break;
    state.userRoleBatchMode=mode==='batch';
@@ -14951,7 +14693,7 @@ async function action(name,button){
  case 'user-role-batch-select-eligible':{
    if(!state.adminVerified||state.userRoleBusy||!state.userRoleBatchMode||
       !state.userRoleData)break;
-   if(state.view==='native-application-access'){
+   if(state.view==='role-configuration'&&state.roleTab==='application-access'){
     state.userRoleBatchSelected=state.userRoleData.users.filter(user=>
      !user.protected&&user.id!==state.context?.user_id).map(user=>user.id);
     render();break;
@@ -14961,8 +14703,8 @@ async function action(name,button){
    const choices=scope==='module'?ROLE_MODULE_OPTIONS:data.boards.map(b=>[b.id,b.name]);
    const resourceId=choices.some(([id])=>id===state.userRoleBatchResource)?
      state.userRoleBatchResource:choices[0]?.[0];
-   const roles=scope==='module'?(resourceId==='fueltrans'?(data.fueltransWorkspaceAvailable===true?FUELTRANS_WORKSPACE_ROLES:[]):moduleRoleChoices(resourceId,MODULE_ROLE_OPTIONS[resourceId]||[])):['viewer','editor'];
-   const role=moduleRoleSelectedChoice(resourceId,state.userRoleBatchRole,roles);
+   const roles=scope==='module'?(resourceId==='fueltrans'?(data.fueltransWorkspaceAvailable===true?FUELTRANS_WORKSPACE_ROLES:[]):MODULE_ROLE_OPTIONS[resourceId]||[]):['viewer','editor'];
+   const role=roles.includes(state.userRoleBatchRole)?state.userRoleBatchRole:roles[0];
    const selected=[];
    for(const user of data.users){
     if(user.protected||user.id===state.context?.user_id)continue;
@@ -14978,14 +14720,16 @@ async function action(name,button){
  case 'user-role-native-select-all':
  case 'user-role-native-clear-all':{
    if(!state.adminVerified||state.userRoleBusy||!state.userRoleData||
-      !state.userRoleBatchMode||state.view!=='native-application-access')break;
+      !state.userRoleBatchMode||state.view!=='role-configuration'||
+      state.roleTab!=='application-access')break;
    state.userRoleBatchModulesSelected=name==='user-role-native-select-all'?
     nativeAccessSelectableModuleIds(ROLE_MODULE_OPTIONS,state.userRoleData):[];
    render();break;
  }
  case 'user-role-native-batch-review':{
    if(!state.adminVerified||state.userRoleBusy||!state.userRoleData||
-      !state.userRoleBatchMode||state.view!=='native-application-access')break;
+      !state.userRoleBatchMode||state.view!=='role-configuration'||
+      state.roleTab!=='application-access')break;
    const {planNativeApplicationBatch}=await import('./user-role-batch.js?v=cp-native-access-split-02d');
    const snapshot=state.userRoleData;
    const selectedIds=[...state.userRoleBatchSelected];
@@ -15022,7 +14766,7 @@ async function action(name,button){
     '<p class="muted">The operation records an individual result for each member/application pair. Successful writes are not silently rolled back if another pair fails.</p>';
    openModal(enabled?'Review native application assignments':'Review native application revocations',fields,async()=>{
     if(!state.adminVerified||state.userRoleBusy||state.userRoleData!==snapshot||
-       state.view!=='native-application-access')
+       state.view!=='role-configuration'||state.roleTab!=='application-access')
      throw new ApiError('Application assignments changed. Reopen and review the batch again.',409);
     const actor=await auth.getVerifiedUser(),ctx=await db.context();
     if(actor?.id!==ctx.user_id||ctx.user_id!==state.context?.user_id||
@@ -15109,16 +14853,16 @@ async function action(name,button){
  case 'user-role-batch-review':{
    if(!state.adminVerified||state.userRoleBusy||!state.userRoleData||
       !state.userRoleBatchMode||!(state.view==='user-role-management'||
-       (state.view==='native-application-access')))break;
+       (state.view==='role-configuration'&&state.roleTab==='application-access')))break;
    const {planUserRoleBatch,unverifiedBatchRoleAssignments}=await import('./user-role-batch.js?v=cp-native-access-split-02d');
    const snapshot=state.userRoleData;
-   const scope=state.userRoleBatchScope;
+   const scope=state.view==='role-configuration'?'module':state.userRoleBatchScope;
    const choices=scope==='module'?ROLE_MODULE_OPTIONS:
      snapshot.boards.map(board=>[board.id,board.name]);
    const resourceId=choices.some(([id])=>id===state.userRoleBatchResource)?
      state.userRoleBatchResource:choices[0]?.[0];
-   const roles=scope==='module'?(resourceId==='fueltrans'?(snapshot.fueltransWorkspaceAvailable===true?FUELTRANS_WORKSPACE_ROLES:[]):moduleRoleChoices(resourceId,MODULE_ROLE_OPTIONS[resourceId]||[])):['viewer','editor'];
-   const role=moduleRoleSelectedChoice(resourceId,state.userRoleBatchRole,roles);
+   const roles=scope==='module'?(resourceId==='fueltrans'?(snapshot.fueltransWorkspaceAvailable===true?FUELTRANS_WORKSPACE_ROLES:[]):MODULE_ROLE_OPTIONS[resourceId]||[]):['viewer','editor'];
+   const role=roles.includes(state.userRoleBatchRole)?state.userRoleBatchRole:roles[0];
    const enabled=state.userRoleBatchAction!=='revoke';
    const selectedIds=[...state.userRoleBatchSelected];
    const plan=planUserRoleBatch(snapshot,{userIds:selectedIds,
@@ -15380,7 +15124,7 @@ async function action(name,button){
    if(userId===state.context?.user_id)
     throw new ApiError('The signed-in administrator cannot assign application or board roles to their own account.',403);
    const enabled=!name.includes('revoke');
-   const accessOnly=scope==='module'&&state.view==='native-application-access'&&hasSeparatedNativeAccess(resourceId);
+   const accessOnly=scope==='module'&&state.view==='role-configuration'&&state.roleTab==='application-access'&&hasSeparatedNativeAccess(resourceId);
    if(scope==='module'){
      const workspaceCount=user.activeWorkspaceCount;
      if(!Number.isInteger(workspaceCount)||workspaceCount<1)
@@ -15424,15 +15168,13 @@ async function action(name,button){
    const label=scope==='module'?nativeAccessModuleOptions(ROLE_MODULE_OPTIONS,state.userRoleData).find(m=>m[0]===resourceId)?.[1]:
       state.userRoleData.boards.find(b=>b.id===resourceId)?.name;
    if(!label)throw new ApiError('Unknown board or application.');
-   const roleChoices=scope==='module'?moduleRoleChoices(resourceId,options):options;
-   const selectedChoice=resourceId==='fund-released-tracker'?moduleRoleSelectedChoice(resourceId,record?.role,roleChoices):current;
    const fields='<div class="note">Target: '+e(user.name||user.email)+' / '+e(label)+
        '. The change is enforced immediately by the existing central backend and recorded in immutable audit history.</div>'+
       (accessOnly?(isAuxiliaryAccessApplication(resourceId)?'<p>Only application entry is changed. Existing operational roles and domain memberships are retained.</p>':resourceId==='project-leads'?'<p>The existing mapped role is retained. Manage roles inside Project Leads.</p>':'<p>Existing supported application roles are retained. First-time grants use '+e(moduleRoleDisplayLabel(resourceId,current))+'. Manage roles inside the application.</p>')+(isIneffectiveCharterLegacy(resourceId,record)?'<p>The old Employee entry is not an effective Charter role. This grant creates a workspace user membership without changing the legacy record.</p>':''):
-       enabled?select('Role','role',roleChoices.map(r=>[r,moduleRoleDisplayLabel(resourceId,r)]),selectedChoice):'');
+       enabled?select('Role','role',options.map(r=>[r,moduleRoleDisplayLabel(resourceId,r)]),current):'');
    const reviewedWorkspace=state.context?.workspace_id,reviewedActor=state.context?.user_id;
    openModal(accessOnly?(enabled?'Grant application access':'Revoke application access'):(enabled?'Assign / modify':'Revoke')+' role',fields,async fd=>{
-      if(accessOnly&&(state.view!=='native-application-access'||state.context?.workspace_id!==reviewedWorkspace||state.context?.user_id!==reviewedActor||state.userRoleSelected!==userId))throw new ApiError('Application access context changed. Reopen the confirmation.',409);
+      if(accessOnly&&(state.view!=='role-configuration'||state.roleTab!=='application-access'||state.context?.workspace_id!==reviewedWorkspace||state.context?.user_id!==reviewedActor||state.userRoleSelected!==userId))throw new ApiError('Application access context changed. Reopen the confirmation.',409);
       state.userRoleBusy=true;
       try{
        if(accessOnly){
@@ -15442,7 +15184,7 @@ async function action(name,button){
          throw new ApiError('Application membership changed since review. Reopen the confirmation.',409);
         state.userRoleData=fresh;
        }
-       await applyUserRoleChange({userId,scope,resourceId,role:accessOnly?current:enabled?moduleRoleForSelection(resourceId,String(fd.get('role')),record?.role):current,
+       await applyUserRoleChange({userId,scope,resourceId,role:accessOnly?current:enabled?String(fd.get('role')):current,
         enabled,expectedUpdatedAt:record?.updatedAt||null,expectedRevision:record?.revision,expectedProjectUserId:record?.projectUserId,operation:accessOnly?'access':'legacy'});}
       finally{state.userRoleBusy=false;render();}
    },{submitLabel:accessOnly?(enabled?'Grant access':'Confirm revoke access'):enabled?'Apply role change':'Confirm revoke access',destructive:!enabled});
@@ -15515,7 +15257,7 @@ async function action(name,button){
    };
    const readSnapshot=()=>userRoleManager.snapshot(workspaceId,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true,includeAuxiliaryAccess:true});
    await assertScope();
-   const editor=await import('./native-application-role-editor.js?v=cp-native-access-split-02d-cp-frt-role-01a1');
+   const editor=await import('./native-application-role-editor.js?v=cp-native-access-split-02d');
    const snapshot=await readSnapshot();
    await assertScope();
    const label=ROLE_MODULE_OPTIONS.find(([id])=>id===moduleId)?.[1];
@@ -15755,13 +15497,12 @@ async function action(name,button){
    if(state.tab!=='finance'||state.frtFinanceBusy||state.frtFinance?.status!=='PASS'||
       !auth.isSignedIn)return;
    const requestId=String(button?.dataset?.requestId||'');
-   const scope=resolveFRTRequestActionScope(state.frtFinance,requestId);
-   const request=scope?.row;
+   const request=state.frtFinance.requests.find(r=>r.requestId===requestId);
    if(!request||!['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'].includes(state.frtFinance.role))return;
-   const companyCode=scope.companyCode,role=state.frtFinance.role;
+   const companyCode=state.frtFinance.companyCode,role=state.frtFinance.role;
    const workspaceId=state.context?.workspace_id,boardId=state.boardId;
    const userId=auth.userId,seq=routeSerial;
-   const listedRequestIds=scope.listedRequestIds;
+   const listedRequestIds=state.frtFinance.requests.map(r=>r.requestId);
    try{
     const snapshot=await fundTracker.loadPersonAssignment({auth,api:db,requestId,workspaceId,
      companyCode,role,listedRequestIds});
@@ -15776,14 +15517,13 @@ async function action(name,button){
      '<select id="frt-assignee" name="assignee">'+options+'</select></div>',async fd=>{
       if(seq!==routeSerial||state.boardId!==boardId||state.tab!=='finance'||
          auth.userId!==userId||state.context?.workspace_id!==workspaceId||
-         state.frtFinance?.companyCode!==scope.viewCompanyCode||
-         resolveFRTRequestActionScope(state.frtFinance,requestId)?.companyCode!==companyCode)
+         state.frtFinance?.companyCode!==companyCode)
        throw new ApiError('FRT view changed. Reopen person assignment.',409);
       const raw=String(fd.get('assignee')||'');
       await fundTracker.savePersonAssignment({auth,api:db,snapshot,
        nextAssigneeId:raw||null,listedRequestIds:
-        scope.listedRequestIds});
-      await loadFRTFinance(scope.viewCompanyCode);
+        state.frtFinance.requests.map(r=>r.requestId)});
+      await loadFRTFinance(companyCode);
      },{submitLabel:'Save person',successMessage:'FRT person assignment saved and verified.'});
    }catch(error){notice(error);}
    break;
@@ -15791,15 +15531,14 @@ async function action(name,button){
  case 'frt-payee-correct':{
    if(state.tab!=='finance'||state.frtFinanceBusy||state.frtFinance?.status!=='PASS'||!auth.isSignedIn)return;
    const requestId=String(button?.dataset?.requestId||'');
-   const scope=resolveFRTRequestActionScope(state.frtFinance,requestId);
-   const row=scope?.row;
+   const row=state.frtFinance.requests.find(r=>r.requestId===requestId);
    if(!row||row.status!=='PENDING_APPROVAL'||
       !['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'].includes(state.frtFinance.role))return;
-   const workspaceId=state.context?.workspace_id,companyCode=scope.companyCode,
+   const workspaceId=state.context?.workspace_id,companyCode=state.frtFinance.companyCode,
     role=state.frtFinance.role,boardId=state.boardId,actorId=auth.userId,seq=routeSerial;
    try{
     const snapshot=await fundTracker.loadPayeeCorrection({requestId,workspaceId,companyCode,
-     role,expectedVoucher:row.voucher,listedRequestIds:scope.listedRequestIds});
+     role,expectedVoucher:row.voucher,listedRequestIds:state.frtFinance.requests.map(r=>r.requestId)});
     if(seq!==routeSerial||state.boardId!==boardId||state.tab!=='finance'||
       auth.userId!==actorId||state.context?.workspace_id!==workspaceId)return;
     openModal('Correct actual payee',
@@ -15809,12 +15548,11 @@ async function action(name,button){
      '<input id="frt-payee-correction" name="payee" maxlength="180" required value="'+e(snapshot.expectedPayee)+'" autocomplete="off"></div>',async fd=>{
       if(seq!==routeSerial||state.boardId!==boardId||state.tab!=='finance'||
         auth.userId!==actorId||state.context?.workspace_id!==workspaceId||
-        state.frtFinance?.companyCode!==scope.viewCompanyCode||
-         resolveFRTRequestActionScope(state.frtFinance,requestId)?.companyCode!==companyCode)
+        state.frtFinance?.companyCode!==companyCode)
        throw new ApiError('FRT view changed. Reopen payee correction.',409);
       await fundTracker.savePayeeCorrection({snapshot,nextPayee:String(fd.get('payee')||''),
-       listedRequestIds:scope.listedRequestIds});
-      await loadFRTFinance(scope.viewCompanyCode);
+       listedRequestIds:state.frtFinance.requests.map(r=>r.requestId)});
+      await loadFRTFinance(companyCode);
      },{submitLabel:'Save corrected payee',successMessage:'Payee saved and verified against the original voucher.'});
    }catch(error){notice(error);}
    break;
@@ -15823,24 +15561,22 @@ async function action(name,button){
    if(state.tab!=='finance'||state.frtFinanceBusy||state.frtFinance?.status!=='PASS'||
       !auth.isSignedIn)return;
    const requestId=String(button?.dataset?.requestId||'');
-   const scope=resolveFRTRequestActionScope(state.frtFinance,requestId);
-   const row=scope?.row;
+   const row=state.frtFinance.requests.find(r=>r.requestId===requestId);
    if(!row||!['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'].includes(state.frtFinance.role))return;
    const expectedDate=row.dateNeeded==='—'?null:row.dateNeeded,workspaceId=state.context?.workspace_id,
-    companyCode=scope.companyCode,expectedRole=state.frtFinance.role,
+    companyCode=state.frtFinance.companyCode,expectedRole=state.frtFinance.role,
     boardId=state.boardId,actorId=auth.userId,seq=routeSerial;
    openModal('Change request date',
     '<p class="note">'+e(row.title)+' — '+e(row.voucher)+'</p>'+
     input('Date needed','dateNeeded',expectedDate??'','date'),async fd=>{
      if(seq!==routeSerial||state.boardId!==boardId||state.tab!=='finance'||
         auth.userId!==actorId||state.context?.workspace_id!==workspaceId||
-        state.frtFinance?.companyCode!==scope.viewCompanyCode||
-         resolveFRTRequestActionScope(state.frtFinance,requestId)?.companyCode!==companyCode)
+        state.frtFinance?.companyCode!==companyCode)
       throw new ApiError('FRT view changed. Reopen this request.',409);
      await fundTracker.updateRequestDate({auth,api:db,requestId,workspaceId,companyCode,
       expectedRole,expectedDate,nextDate:String(fd.get('dateNeeded')||''),
-      listedRequestIds:scope.listedRequestIds});
-     await loadFRTFinance(scope.viewCompanyCode);
+      listedRequestIds:state.frtFinance.requests.map(r=>r.requestId)});
+     await loadFRTFinance(companyCode);
     },{submitLabel:'Save date',successMessage:'FRT request date saved and refreshed.'});
    break;
  }
@@ -15848,11 +15584,10 @@ async function action(name,button){
    if(state.tab!=='finance'||state.frtFinanceBusy||!auth.isSignedIn||
       state.frtFinance?.status!=='PASS')return;
    const requestId=String(button?.dataset?.requestId||'');
-   const scope=resolveFRTRequestActionScope(state.frtFinance,requestId);
-   const row=scope?.row;
+   const row=state.frtFinance.requests.find(r=>r.requestId===requestId);
    if(!row||!['NOT_FILED','FILED'].includes(row.filingStatus))return;
    const expectedStatus=row.filingStatus,nextStatus=expectedStatus==='NOT_FILED'?'FILED':'NOT_FILED';
-   const workspaceId=state.context?.workspace_id,companyCode=scope.companyCode,
+   const workspaceId=state.context?.workspace_id,companyCode=state.frtFinance.companyCode,
     role=state.frtFinance.role,boardId=state.boardId,actor=auth.userId,seq=routeSerial;
    openModal('Update request filing status',
     '<p class="note">'+e(row.title)+' — '+e(row.voucher)+'</p>'+
@@ -15861,13 +15596,12 @@ async function action(name,button){
     async()=>{
      if(seq!==routeSerial||state.boardId!==boardId||state.tab!=='finance'||
        auth.userId!==actor||state.context?.workspace_id!==workspaceId||
-       state.frtFinance?.companyCode!==scope.viewCompanyCode||state.frtFinance.role!==role||
-       resolveFRTRequestActionScope(state.frtFinance,requestId)?.companyCode!==companyCode)
+       state.frtFinance?.companyCode!==companyCode||state.frtFinance.role!==role)
       throw new ApiError('FRT view changed. Reopen filing status.',409);
      await fundTracker.updateFiling({auth,api:db,workspaceId,companyCode,role,
       requestId,expectedStatus,nextStatus,
-      listedRequestIds:scope.listedRequestIds});
-     await loadFRTFinance(scope.viewCompanyCode);
+      listedRequestIds:state.frtFinance.requests.map(r=>r.requestId)});
+     await loadFRTFinance(companyCode);
     },{submitLabel:'Save filing status',
        successMessage:'Filing status saved and verified.'});
    break;
@@ -15878,13 +15612,13 @@ async function action(name,button){
    const section=String(button?.dataset?.frtSection||'');
    if(['attachments','attachment-upload','attachment-download-all'].includes(section)){
     const requestId=String(button?.dataset?.requestId||'');
-    const request=resolveFRTAttachmentRequest(state.frtFinance,requestId);
+    const request=state.frtFinance.requests.find(row=>row.requestId===requestId);
     if(request)await openFRTAttachmentsDialog(requestId,request,section);
     break;
    }
    if(section==='discussion'){
     const requestId=String(button?.dataset?.requestId||'');
-    const request=resolveFRTRequestActionScope(state.frtFinance,requestId)?.row;
+    const request=state.frtFinance.requests.find(row=>row.requestId===requestId);
     if(request)await openFRTDiscussionDialog(requestId,request);
     break;
    }
@@ -15892,17 +15626,15 @@ async function action(name,button){
    if(section==='notifications'){await openFRTNotificationsDialog();break;}
    if(section==='edit'){
     const requestId=String(button?.dataset?.requestId||''),report=state.frtFinance;
-    const target=resolveFRTRequestActionScope(report,requestId);
-    const selected=target?.row;
-    const workspaceId=state.context?.workspace_id,companyCode=target?.companyCode,role=report.role;
+    const selected=report.requests.find(row=>row.requestId===requestId);
+    const workspaceId=state.context?.workspace_id,companyCode=report.companyCode,role=report.role;
     const actor=auth.userId,seq=routeSerial,boardId=state.boardId;
     if(!selected||modal||!canEditFRTRequest(selected,role))return;
     const scope={workspaceId,requestId,companyCode,voucherNumber:selected.voucher};
     const args={p_workspace_id:workspaceId,p_request_id:requestId,p_company:companyCode};
     const current=()=>seq===routeSerial&&state.boardId===boardId&&state.tab==='finance'&&
       auth.isSignedIn&&auth.userId===actor&&state.context?.workspace_id===workspaceId&&
-      state.frtFinance?.companyCode===target.viewCompanyCode&&state.frtFinance?.role===role&&
-      resolveFRTRequestActionScope(state.frtFinance,requestId)?.companyCode===companyCode;
+      state.frtFinance?.companyCode===companyCode&&state.frtFinance?.role===role;
     try{
      const snapshot=validateFRTEditSnapshot(await db.rpc('frt_edit_request_snapshot',args),scope);
      if(!current()||modal)return;
@@ -15914,37 +15646,29 @@ async function action(name,button){
       if(!current()||uncertain)throw new ApiError('Request changed or save outcome is uncertain. Reopen the edit form.',409);
       if(!snapshot.canEditFinancial){
        await fundTracker.updateRequestDate({workspaceId,requestId,companyCode,expectedRole:role,
-        expectedDate:snapshot.dateNeeded,nextDate:String(form.get('dateNeeded')||''),listedRequestIds:target.listedRequestIds});
+        expectedDate:snapshot.dateNeeded,nextDate:String(form.get('dateNeeded')||''),listedRequestIds:report.requests.map(r=>r.requestId)});
       }else{
-       ensurePoExpenseReferenceReady(modal);
        const payload=collectFRTEditPayload(form,modal,snapshot);
        uncertain=true;
        const receipt=validateFRTEditSnapshot(await db.rpc('frt_edit_request_cas',{...args,
         p_expected_revision:snapshot.revision,p_payload:payload}),scope);
-       if(receipt.ok!==true||receipt.dateNeeded!==payload.dateNeeded||receipt.description!==payload.description.trim()||
-          (Object.hasOwn(payload,'poExpenseNumber')&&(
-           String(receipt.poExpenseNumber??'').trim().toLowerCase()!==payload.poExpenseNumber.toLowerCase()||
-           (payload.poExpenseOrderId&&(receipt.poExpenseOrderId!==payload.poExpenseOrderId||receipt.poExpenseRecordKind!==payload.poExpenseRecordKind)))))
+       if(receipt.ok!==true||receipt.dateNeeded!==payload.dateNeeded||receipt.description!==payload.description.trim())
         throw new Error('Edit result not verified. Refresh before retrying.');
       }
-      await loadFRTFinance(target.viewCompanyCode);
+      await loadFRTFinance(companyCode);
      },{submitLabel:'Save Changes',successMessage:'Selected fund request updated.'});
      if(!hydrateFRTEditWizard(modal,snapshot,report.companies)){
       modal.querySelector('[data-dismiss]')?.click();toast('Could not prefill the selected request.');return;
      }
      enhanceFRTRequestWizard(modal);
-     const editView=modal;
-     void mountFRTPoExpensePicker(editView,{api:db,workspaceId,editable:snapshot.canEditFinancial,isCurrent:()=>modal===editView&&current()});
     }catch(error){notice(error);}
     break;
    }
-   const requestId=String(button?.dataset?.requestId||'');
-   const viewCompanyCode=state.frtFinance.companyCode;
-   const target=resolveFRTRequestActionScope(state.frtFinance,requestId);
-   const companyCode=section==='repeat'?target?.companyCode:viewCompanyCode;
+   const companyCode=state.frtFinance.companyCode;
    const company=state.frtFinance.companies.find(c=>c.code===companyCode);
    if(!company)return;
-   const selected=target?.row;
+   const requestId=String(button?.dataset?.requestId||'');
+   const selected=state.frtFinance.requests.find(r=>r.requestId===requestId);
    if(section==='discussion'&&!selected)return;
    let title='',body='',repeatDraft=null;
    const repeating=section==='repeat';
@@ -15960,7 +15684,7 @@ async function action(name,button){
      try{
       const result=await fundTracker.loadVoucher({workspaceId,requestId,companyCode,
        expectedRole:report.role,expectedVoucher:selected.voucher,expectedTitle:selected.title,
-       allowedRequestIds:target.listedRequestIds});
+       allowedRequestIds:report.requests.map(row=>row.requestId)});
       if(seq!==routeSerial||auth.userId!==actor||state.context?.workspace_id!==workspaceId||
          state.frtFinance!==report||state.tab!=='finance'||modal)return;
       repeatDraft=buildFRTRepeatDraft(result.voucher,requestDate);
@@ -16002,9 +15726,8 @@ async function action(name,button){
     openModal(title,body,async form=>{
      if(seq!==routeSerial||state.boardId!==boardId||state.tab!=='finance'||
        auth.userId!==actor||state.context?.workspace_id!==workspaceId||
-       state.frtFinance?.companyCode!==viewCompanyCode||state.frtFinance.role!==role)
+       state.frtFinance?.companyCode!==companyCode||state.frtFinance.role!==role)
       throw new ApiError('FRT company or session changed. Reopen request creation.',409);
-     ensurePoExpenseReferenceReady(modal);
      const payload=collectFRTWizardRequest(form);
      if(!state.frtFinance.companies.some(c=>c.code===payload.companyCode))
       throw new ApiError('Choose an authorized FRT company.',403);
@@ -16041,7 +15764,7 @@ async function action(name,button){
      }
      duplicateGuard.record(payload);
      draftController?.clear();
-     await loadFRTFinance(viewCompanyCode);
+     await loadFRTFinance(payload.companyCode);
     },{submitLabel:'Submit Fund Request',
      successMessage:'Fund request saved with Not Filed status.'});
     const wizard=enhanceFRTRequestWizard(modal);
@@ -16056,9 +15779,6 @@ async function action(name,button){
      draftController=mountFRTRequestDraft(modal,{store:draftStore,
       companies:state.frtFinance.companies,wizard});
     }
-    const requestView=modal;
-    void mountFRTPoExpensePicker(requestView,{api:db,workspaceId,isCurrent:()=>modal===requestView&&seq===routeSerial&&
-     auth.isSignedIn&&auth.userId===actor&&state.context?.workspace_id===workspaceId});
     const wizardForm=modal.querySelector('#modal-form');
     const resetDuplicateConfirmation=()=>{
      duplicateConfirmed=false;
@@ -16119,146 +15839,24 @@ async function action(name,button){
    const ws=state.context?.workspace_id,company=state.frtFinance.companyCode;
    const boardId=state.boardId,actor=auth.userId,seq=routeSerial;
    const ids=state.frtFinance.requests.map(r=>r.requestId);
-   const field=button?.closest('[data-frt-approval-island]')?.querySelector('#frt-transfer-details');
-   const confirmationDetails=field?.value;
-   if(typeof confirmationDetails!=='string'||!confirmationDetails.trim()){toast('Enter Transfer Confirmation Details.');field?.focus();break;}
    let snapshot;
    try{snapshot=await fundTracker.loadBankExecution({auth,api:db,workspaceId:ws,requestId,allowedRequestIds:ids});}
    catch(error){notice(error);break;}
    if(!snapshot.eligible||snapshot.recorded){toast('Bank execution is not eligible or was already recorded.');break;}
-   if(seq!==routeSerial||state.boardId!==boardId||state.tab!=='finance'||
-      auth.userId!==actor||state.context?.workspace_id!==ws||
-      state.frtFinance?.companyCode!==company||state.frtFinanceDetailId!==requestId)return;
-   if(button.disabled)return;
-   button.disabled=true;
-   try{
+   const fields='<p class="note">Record evidence of an actual bank-executed disbursement. This does not initiate a transfer or verify it with the bank. The liquidation deadline is 72 hours after the execution timestamp.</p>'+
+    input('Executing bank','bankName')+input('Bank transaction reference','transactionReference')+
+    '<div class="field"><label>Bank-executed date and time (with timezone)</label><input type="datetime-local" name="executedAt" required></div>';
+   openModal('Record bank execution evidence',fields,async form=>{
+    if(seq!==routeSerial||state.boardId!==boardId||state.tab!=='finance'||
+       auth.userId!==actor||state.context?.workspace_id!==ws||
+       state.frtFinance?.companyCode!==company)
+     throw new ApiError('Financial session changed; reopen bank recording.',409);
     await fundTracker.recordBankExecution({auth,api:db,workspaceId:ws,requestId,allowedRequestIds:ids,
-     snapshot,confirmationDetails});
+     snapshot,bankName:String(form.get('bankName')||''),
+     transactionReference:String(form.get('transactionReference')||''),
+     executedAt:String(form.get('executedAt')||'')});
     await loadFRTFinance(company);
-    toast('Transfer evidence saved and verified by signed readback.');
-   }catch(error){notice(error);}
-   finally{if(button.isConnected)button.disabled=false;}
-   break;
- }
- case 'frt-bulk-approve':{
-   if(state.tab!=='finance'||state.frtFinanceBusy||state.frtFinance?.status!=='PASS'||!auth.isSignedIn)return;
-   const result=state.frtFinance,role=result.role;
-   const workspaceId=state.context?.workspace_id,companyCode=result.companyCode,boardId=state.boardId,userId=auth.userId,seq=routeSerial;
-   const source=result.register?.status==='PASS'?result.register.requests:result.requests;
-   const rows=source.filter(row=>['pending_finance_approval','pending_gm_approval'].includes(row.approvalStage));
-   if(!rows.length){toast('No requests awaiting approval in this company.');break;}
-   const allowedRequestIds=source.map(row=>row.requestId);
-   const requestCompanies=new Map(source.map(row=>[row.requestId,row.companyCode||companyCode]));
-   const view=openFRTCollabPanel('Bulk approval · '+(result.register?.status==='PASS'?'All companies':companyCode),
-    '<form data-frt-bulk-form><p>Select requests and one approval operation. Each request is independently revalidated. GM approval does not record bank execution.</p>'+
-    '<label>Operation <select name="action"><option value="approve">Finance endorsement</option><option value="transfer">GM approval for release</option></select></label>'+
-    '<fieldset><legend>Requests awaiting approval</legend>'+rows.map(row=>'<label><input type="checkbox" name="requestId" value="'+e(row.requestId)+'"> '+e(requestCompanies.get(row.requestId))+' · '+e(row.voucher)+' · '+e(row.title)+' · '+e(row.approvalStage)+'</label><br>').join('')+'</fieldset>'+
-    '<label>GM verification reference (optional)<input name="reference" maxlength="120"></label>'+
-    '<label>Approval remarks<textarea name="remarks" maxlength="500"></textarea></label>'+
-    '<button type="submit" class="primary">Confirm selected approvals</button></form><div data-frt-bulk-outcomes role="status"></div>',{editor:true});
-   const current=()=>frtPanelIsCurrent(view,{seq,workspaceId,boardId,userId})&&state.frtFinance?.companyCode===companyCode;
-   const form=view.querySelector('[data-frt-bulk-form]'),out=view.querySelector('[data-frt-bulk-outcomes]');
-   let running=false;
-   form.addEventListener('submit',async event=>{
-    event.preventDefault();if(running||!current())return;
-    const fields=new FormData(form),requestIds=fields.getAll('requestId');
-    if(!requestIds.length){out.textContent='Select at least one request.';return;}
-    running=true;for(const field of form.elements)field.disabled=true;
-    try{
-     const outcomes=await runFRTBulkApproval({auth,api:db,workspaceId,companyCode,role,allowedRequestIds,requestIds,requestCompanies,reference:String(fields.get('reference')||''),action:String(fields.get('action')),remarks:String(fields.get('remarks')||''),isCurrent:current});
-     if(!current())return;
-     out.innerHTML='<ul>'+outcomes.map(item=>'<li>'+e(rows.find(row=>row.requestId===item.requestId)?.voucher||item.requestId)+': '+e(item.status)+'</li>').join('')+'</ul><p>Uncertain outcomes must be checked, not retried automatically.</p>';
-     const refreshed=await refreshFRTBulkResults(()=>loadFRTFinance(companyCode),()=>state.frtFinance?.status==='PASS'&&state.frtFinance.companyCode===companyCode);
-     if(current())out.insertAdjacentHTML('beforeend',refreshed?'<p>Register refreshed. Review current stages before another operation.</p>':'<p role="alert">Register refresh unavailable. Financial outcomes above remain unchanged. Refresh manually before another operation.</p>');
-    }catch(error){if(current())out.textContent=error.message||'Bulk approval unavailable.';}
-   });
-   break;
- }
- case 'frt-batch-liquidate':{
-   if(state.tab!=='finance'||state.frtFinanceBusy||
-      state.frtFinance?.status!=='PASS'||!auth.isSignedIn)return;
-   const requests=Array.isArray(state.frtFinance.requests)?state.frtFinance.requests:[];
-   const allowedRequestIds=[...new Set(requests.map(row=>row?.requestId).filter(Boolean))];
-   if(!requests.length||!allowedRequestIds.length){toast('There are no requests in the current company register.');break;}
-   const workspaceId=state.context?.workspace_id,companyCode=state.frtFinance.companyCode;
-   const boardId=state.boardId,actor=auth.userId,seq=routeSerial;
-   const selectionCurrent=()=>modal===selectionModal&&seq===routeSerial&&
-    state.boardId===boardId&&state.tab==='finance'&&auth.userId===actor&&
-    state.context?.workspace_id===workspaceId&&state.frtFinance?.companyCode===companyCode;
-   openModal('Select requests for batch liquidation',renderFRTBatchSelection(requests,companyCode),async form=>{
-    if(!selectionCurrent())throw new ApiError('FRT session or company changed. Reopen batch liquidation.',409);
-    const selectedIds=[...new Set(form.getAll('requestIds').map(value=>String(value)))];
-    if(!selectedIds.length)throw new ApiError('Select at least one request.',400);
-    const selectedRequests=selectedIds.map(id=>requests.find(row=>row.requestId===id)).filter(Boolean);
-    if(selectedRequests.length!==selectedIds.length)
-     throw new ApiError('One or more selected requests are no longer in the current company register. Refresh and try again.',409);
-
-    const candidates=[],excluded=[];
-    for(const request of selectedRequests){
-     if(!selectionCurrent())throw new ApiError('FRT session or company changed while loading liquidation snapshots.',409);
-     try{
-      const snapshot=await fundTracker.loadLiquidation({workspaceId,requestId:request.requestId,allowedRequestIds});
-      if(snapshot.eligible)candidates.push({request,snapshot});
-      else excluded.push({request,reason:'The existing signed liquidation snapshot reports that this request is not eligible.'});
-     }catch(error){
-      if(error?.status===401||error?.status===403)throw error;
-      excluded.push({request,reason:error?.message||'The signed liquidation snapshot is unavailable.'});
-     }
-    }
-    if(!selectionCurrent())throw new ApiError('FRT session or company changed. Refresh before continuing.',409);
-    if(!candidates.length)
-     throw new ApiError('None of the selected requests is currently eligible. No financial records were changed.',409);
-
-    const candidatesById=new Map(candidates.map(item=>[item.request.requestId,item]));
-    const submissionKeys=new Map(candidates.map(item=>[item.request.requestId,crypto.randomUUID()]));
-    openModal('Batch Liquidate · '+companyCode,renderFRTBatchLiquidationForm(candidates,excluded),async()=>{
-     const batchCurrent=()=>modal===batchModal&&seq===routeSerial&&state.boardId===boardId&&
-      state.tab==='finance'&&auth.userId===actor&&state.context?.workspace_id===workspaceId&&
-      state.frtFinance?.companyCode===companyCode;
-     if(!batchCurrent())throw new ApiError('FRT session or company changed. Reopen batch liquidation.',409);
-     const fields=collectFRTBatchLiquidationForm(batchModal);
-     if(!fields.length)throw new ApiError('Select at least one eligible request to submit.',400);
-     const submissions=fields.map(item=>{
-      const candidate=candidatesById.get(item.requestId);
-      if(!candidate||!submissionKeys.has(item.requestId))
-       throw new ApiError('A selected request is no longer part of this batch. Refresh and reopen.',409);
-      return {...item,snapshot:candidate.snapshot,submissionKey:submissionKeys.get(item.requestId)};
-     });
-     setFRTBatchLiquidationBusy(batchModal,true);
-     try{
-      const outcome=await fundTracker.submitLiquidationBatch({
-       workspaceId,allowedRequestIds,requests:submissions,
-       shouldContinue:batchCurrent,
-       onResult:result=>{
-        updateFRTBatchRequestStatus(batchModal,result);
-       }
-      });
-      if(batchCurrent())await loadFRTFinance(companyCode);
-      if(!outcome.complete){
-       throw new ApiError(
-        'Batch finished with '+outcome.succeeded.length+' saved and verified, '+
-        outcome.failed.length+' not confirmed, and '+outcome.notAttempted.length+
-        ' not attempted. Close this dialog, refresh, and inspect the saved receipts before deciding whether to resubmit.',
-        409
-       );
-      }
-     }finally{
-      if(modal===batchModal)setFRTBatchLiquidationBusy(batchModal,false);
-     }
-    },{submitLabel:'Submit All ('+candidates.length+')',successMessage:'All selected liquidations were saved and verified.'});
-    const batchModal=modal;
-    enhanceFRTBatchLiquidationForm(batchModal,{downloadAttachment:async(requestId,attachmentId)=>{
-     const current=()=>modal===batchModal&&seq===routeSerial&&state.boardId===boardId&&
-      state.tab==='finance'&&auth.userId===actor&&state.context?.workspace_id===workspaceId&&
-      state.frtFinance?.companyCode===companyCode;
-     if(!current())throw new ApiError('FRT session or company changed. Reopen batch liquidation.',409);
-     const file=await fundTracker.downloadLiquidationAttachment({workspaceId,requestId,allowedRequestIds,attachmentId});
-     if(!current())return;
-     const url=URL.createObjectURL(new Blob([file.bytes],{type:file.type})),link=document.createElement('a');
-     link.href=url;link.download=file.name;document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
-    }});
-   },{submitLabel:'Continue',successMessage:''});
-   const selectionModal=modal;
+   },{submitLabel:'Record bank execution',successMessage:'Bank evidence saved and verified by signed readback.'});
    break;
  }
  case 'frt-liquidation-open':{
@@ -16284,27 +15882,12 @@ async function action(name,button){
        auth.userId!==actor||state.context?.workspace_id!==workspaceId||
        state.frtFinance?.companyCode!==companyCode)
      throw new ApiError('FRT session or company changed. Reopen liquidation.',409);
-    const fields=collectFRTLiquidationForm(liquidationModal);
-    const controls=[...liquidationModal.querySelectorAll('input,textarea,button')].filter(control=>
-     !control.disabled&&!control.matches('[type="submit"],[data-dismiss]'));
-    controls.forEach(control=>control.disabled=true);
-    try{
-     await fundTracker.submitLiquidation({auth,api:db,workspaceId,requestId,allowedRequestIds,
-      snapshot,submissionKey,...fields});
-     await loadFRTFinance(companyCode);
-    }finally{if(modal===liquidationModal)controls.forEach(control=>control.disabled=false);}
+    const fields=collectFRTLiquidationForm(modal);
+    await fundTracker.submitLiquidation({auth,api:db,workspaceId,requestId,allowedRequestIds,
+     snapshot,submissionKey,...fields});
+    await loadFRTFinance(companyCode);
    },{submitLabel:'Submit liquidation',successMessage:'Liquidation saved and verified by signed readback.'});
-   const liquidationModal=modal;
-   enhanceFRTLiquidationForm(liquidationModal,{downloadAttachment:async attachmentId=>{
-    const current=()=>modal===liquidationModal&&seq===routeSerial&&state.boardId===boardId&&
-     state.tab==='finance'&&auth.userId===actor&&state.context?.workspace_id===workspaceId&&
-     state.frtFinance?.companyCode===companyCode;
-    if(!current())throw new ApiError('FRT session or company changed. Reopen liquidation.',409);
-    const file=await fundTracker.downloadLiquidationAttachment({workspaceId,requestId,allowedRequestIds,attachmentId});
-    if(!current())return;
-    const url=URL.createObjectURL(new Blob([file.bytes],{type:file.type})),link=document.createElement('a');
-    link.href=url;link.download=file.name;document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
-   }});
+   enhanceFRTLiquidationForm(modal);
    break;
  }
  case 'frt-finance-action':{
@@ -16320,14 +15903,12 @@ async function action(name,button){
    const companyCode=state.frtFinance.companyCode,role=state.frtFinance.role;
    const workspaceId=state.context?.workspace_id,boardId=state.boardId;
    const userId=auth.userId,seq=routeSerial;
-   const approvalCard=button?.closest('[data-frt-approval-card], [data-frt-gm-card]');
-   const verificationReference=String(approvalCard?.querySelector('#frt-transfer-reference')?.value||'');
-   const approvalRemarks=String(approvalCard?.querySelector('[data-frt-approval-remarks]')?.value||'');
-   const remarksMarkup=code==='approve'||code==='transfer'?input('Approval notes (optional)','remarks',approvalRemarks,'text',false):'';
+   const verificationReference=button?.closest('[data-frt-gm-card]')?
+    String(button.closest('[data-frt-gm-card]').querySelector('textarea')?.value||'').slice(0,180):'';
    const fields=renderFRTActionReview({label:spec.label,title:existing.detail.title,
     voucher:existing.detail.voucher,status:existing.detail.status,
-    payloadMarkup:(spec.payload==='reason'?input('Reason','reason'):
-      spec.payload==='reference'?input('Verification reference (optional)','reference',verificationReference,'text',false):'')+remarksMarkup});
+    payloadMarkup:spec.payload==='reason'?input('Reason','reason'):
+      spec.payload==='reference'?input('Verification reference (optional)','reference',verificationReference,'text',false):''});
    openModal('Confirm FRT financial action',fields,async form=>{
     if(seq!==routeSerial||state.boardId!==boardId||state.tab!=='finance'||
        auth.userId!==userId||state.context?.workspace_id!==workspaceId||
@@ -16335,7 +15916,7 @@ async function action(name,button){
      throw new ApiError('Request view changed. Reopen action confirmation.',409);
     await fundTracker.executeAction({auth,api:db,requestId,workspaceId,
      companyCode,role,existingDetail:existing,action:code,
-     reason:String(form.get('reason')||''),reference:String(form.get('reference')||''),remarks:String(form.get('remarks')||''),
+     reason:String(form.get('reason')||''),reference:String(form.get('reference')||''),
      allowedRequestIds:state.frtFinance.requests.map(r=>r.requestId)});
     await loadFRTFinance(companyCode);
    },{submitLabel:'Confirm '+spec.label,destructive:true,
@@ -16354,7 +15935,7 @@ async function action(name,button){
    if(state.frtFinanceBusy||state.tab!=='finance'||!auth.isSignedIn||
       state.frtFinance?.status!=='PASS')return;
    const requestId=String(button?.dataset?.requestId||'');
-   const request=resolveFRTRequestActionScope(state.frtFinance,requestId)?.row;
+   const request=state.frtFinance.requests.find(row=>row.requestId===requestId);
    if(!request)return;
    await openFRTVoucherDialog(requestId,request);
    break;
@@ -16363,34 +15944,13 @@ async function action(name,button){
   if(state.frtFinanceBusy||state.frtFinanceDetailBusy||state.tab!=='finance'||
      !auth.isSignedIn||state.frtFinance?.status!=='PASS')return;
   const requestId=String(button?.dataset?.requestId||'');
-  const scope=resolveFRTRequestActionScope(state.frtFinance,requestId);
-  if(!scope||scope.role!=='GENERAL_MANAGER'||modal)return;
-  const {companyCode,role,listedRequestIds:allowedRequestIds}=scope;
-  const seq=routeSerial,userId=auth.userId,workspaceId=state.context?.workspace_id,boardId=state.boardId;
-  const current=()=>seq===routeSerial&&auth.isSignedIn&&auth.userId===userId&&
-   state.boardId===boardId&&state.tab==='finance'&&state.context?.workspace_id===workspaceId&&
-   state.frtFinance?.companyCode===scope.viewCompanyCode&&state.frtFinance?.role===role&&
-   resolveFRTRequestActionScope(state.frtFinance,requestId)?.companyCode===companyCode;
-  try{
-   const existing=await fundTracker.loadRequestDetail({
-    auth,api:db,requestId,workspaceId,companyCode,expectedRole:role,allowedRequestIds
-   });
-   if(!current()||modal)break;
-   const spec=fundTracker.actionSpec('archive');
-   if(!spec||existing.status!=='PASS'||!existing.detail.workflow.some(w=>w.code==='archive'&&w.candidate)){
-    toast('Archive is unavailable for this request.');break;
-   }
-   const fields=renderFRTActionReview({label:spec.label,title:existing.detail.title,
-    voucher:existing.detail.voucher,status:existing.detail.status,
-    payloadMarkup:spec.payload==='reason'?input('Reason','reason'):''});
-   openModal('Confirm FRT financial action',fields,async form=>{
-    if(!current())throw new ApiError('Request view changed. Reopen action confirmation.',409);
-    await fundTracker.executeAction({auth,api:db,requestId,workspaceId,companyCode,role,
-     existingDetail:existing,action:'archive',reason:String(form.get('reason')||''),allowedRequestIds});
-    await loadFRTFinance(scope.viewCompanyCode);
-   },{submitLabel:'Confirm '+spec.label,destructive:true,
-    successMessage:'FRT action acknowledged by the server. Request list refreshed.'});
-  }catch(error){if(current())notice(error);}
+  const seq=routeSerial,revision=state.frtFinanceDetailRevision+1;
+  await loadFRTFinanceDetail(requestId,seq);
+  if(seq!==routeSerial||revision!==state.frtFinanceDetailRevision||
+     state.frtFinanceDetailId!==requestId||state.frtFinanceDetail?.status!=='PASS')break;
+  const archive=root.querySelector('[data-frt-detail-root] [data-frt-action="archive"]');
+  if(archive&&!archive.disabled)archive.click();
+  else toast('Archive is unavailable for this request.');
   break;
  }
  case 'frt-detail-audit-export':{
@@ -16453,7 +16013,7 @@ async function action(name,button){
  }
  case 'frt-finance-refresh':{
    if(state.frtFinanceBusy||state.tab!=='finance'||!auth.isSignedIn)return;
-   await loadFRTFinance(state.frtFinance?.companyCode||null,routeSerial,state.frtSearchQuery,{background:true});
+   await loadFRTFinance(state.frtFinance?.companyCode||null);
    break;
  }
  case 'frt-finance-company':{
@@ -16771,7 +16331,8 @@ async function action(name,button){
     try{
      await boardCardLifecycle.edit(board,{name:String(fd.get('name')||''),
       description:String(fd.get('description')||'')});
-     await refreshBoardCardLists();render();
+     await refreshBoardCardLists();
+    if(state.view==='board'&&state.boardId===board.id)await loadBoard(board.id,state.tab);else render();
     }finally{state.boardLifecycleBusy=false;}
    },{disableOnConflict:true,recoveryAction:refreshBoardCardListsAfterRecovery,
      recoveryLabel:'Close and refresh boards'});
@@ -16888,6 +16449,7 @@ async function action(name,button){
   }finally{state.boardLifecycleBusy=false;}
   break;
  }
+case 'group-color-edit':
 case 'group-inline-edit':{
  // Open immediately during the originating user gesture. Waiting for a second
  // permission RPC here can leave the menu dismissed with no visible editor.
@@ -16899,8 +16461,15 @@ case 'group-inline-edit':{
  state.groupEditId=groupId;
  render();
  const editor=root.querySelector('[data-group-inline-form="'+groupId+'"] input');
- editor?.focus();editor?.select();
+ editor?.focus();
+ if(editor?.closest('[data-mb124-inline-rename]'))editor.setSelectionRange(editor.value.length,editor.value.length);
+ else editor?.select();
+ if(name==='group-color-edit'&&enhancedBoardSearch())editor?.closest('form')?.querySelector('[data-mb125-trigger]')?.click();
  break;
+}
+case 'group-count-visibility':{
+ if(!activeBoardLayout()||!enhancedBoardSearch())return;
+ const key=groupCountScope();if(boardGroupCountAlwaysByScope.has(key))boardGroupCountAlwaysByScope.delete(key);else boardGroupCountAlwaysByScope.add(key);render();break;
 }
 case 'group-inline-cancel':{if(!state.groupEditBusy){state.groupEditId=null;render();}break;}
 case 'group-select-visible':{
@@ -17094,39 +16663,32 @@ case 'managed-group-delete-empty':{
   'Group deleted; verify the audit log.',result.audit!=='VERIFIED');
  break;
 }
+case 'group-archive-empty':
 case 'group-delete-empty':{
  if(!activeBoardLayout()||!state.boardManage)return;
- const boardId=state.boardId,board=state.board?.board;
- if(!board||isProtectedBoard(board)||moduleByBoardName(board.name))return;
+ const boardId=state.boardId,board=state.board?.board,action=button.dataset.action==='group-archive-empty'?'archive':'trash';
+ if(!board||isProtectedBoard(board)||moduleByBoardName(board.name)||isStandaloneApplicationBoard(board))return;
  const group=state.board.groups?.find(g=>g.id===button.dataset.id);
  if(!group)return;
- // One authoritative signed board read verifies the group and all records,
- // including archived records omitted by the displayed row count.
  const snapshot={boardId,userId:auth.userId,workspaceId:state.context.workspace_id};
  const fresh=await db.board(boardId);
- if(!boardHistoryAuthorized(snapshot)||fresh.board?.id!==boardId||
-    fresh.board.workspace_id!==snapshot.workspaceId||
-    isProtectedBoard(fresh.board)||moduleByBoardName(fresh.board.name))return;
+ if(!boardHistoryAuthorized(snapshot)||fresh.board?.id!==boardId||fresh.board.workspace_id!==snapshot.workspaceId||isProtectedBoard(fresh.board)||moduleByBoardName(fresh.board.name))return;
  const candidate=fresh.groups?.find(g=>g.id===group.id);
- if(!candidate||candidate.updated_at!==group.updated_at)
-  throw new ApiError('Group has changed. Refresh the board before deleting.',409);
- if(fresh.groups.length<=1)
-  throw new ApiError('The last group cannot be deleted. Add another group first.',400);
- if(fresh.items?.some(item=>item.group_id===candidate.id))
-  throw new ApiError('Group contains records, including archived records. Move or remove them before deleting the group.',409);
- if(!confirm('Permanently delete the empty group "'+candidate.title+'"? This cannot be undone.'))return;
- if(!boardHistoryAuthorized(snapshot))return;
- // The server revalidates signed manage access, workspace, emptiness and revision
- // while holding the board lock. Never call the legacy cascading delete RPC.
- await db.deleteEmptyGroupCas(boardId,candidate);
- if(!boardHistoryAuthorized(snapshot))return;
- const persisted=await db.board(boardId);
- if(!boardHistoryAuthorized(snapshot))return;
- if(persisted.board?.workspace_id!==snapshot.workspaceId||
-    persisted.groups?.some(g=>g.id===candidate.id))
-  throw new ApiError('Delete result could not be verified. Refresh before retrying.',409);
- await loadBoard(boardId,'items');
- if(boardHistoryAuthorized(snapshot))toast('Group deleted and verified.');
+ if(!candidate||candidate.updated_at!==group.updated_at)throw new ApiError('Group changed. Refresh the board.',409);
+ if(fresh.groups.length<=1)throw new ApiError('Keep at least one active group.',400);
+ if(!Number.isSafeInteger(candidate.total_item_count)||candidate.total_item_count<0||fresh.pagination?.has_more!==false||fresh.items?.filter(item=>item.group_id===candidate.id).length!==candidate.total_item_count)throw new ApiError('Complete group item count unavailable. Refresh the board.',409);
+ const label=action==='archive'?'Archive':'Delete',target=action==='archive'?'Archive':'Trash';
+ openModal(label+' this group?','<p class="mb126-delete-message">This group and all '+candidate.total_item_count+' items (including archived items) will move to '+target+'. You can restore it from recovery history.</p>',async()=>{
+  if(!boardHistoryAuthorized(snapshot)||!state.boardManage)throw new ApiError('Board context changed.',403);
+  await mutateEmptyGroup(db,{workspaceId:snapshot.workspaceId,boardId,groupId:candidate.id,revision:candidate.updated_at,action,expectedItemCount:candidate.total_item_count});
+  if(!boardHistoryAuthorized(snapshot))return;
+  const persisted=await db.board(boardId);
+  if(!boardHistoryAuthorized(snapshot))return;
+  if(persisted.board?.workspace_id!==snapshot.workspaceId||persisted.groups?.some(g=>g.id===candidate.id))throw new ApiError('Group recovery result uncertain. Refresh before retrying.',409);
+  await loadBoard(boardId,'items');
+  if(boardHistoryAuthorized(snapshot))toast('Group moved to '+target+'.');
+ },{submitLabel:label+' group',successMessage:'',disableOnConflict:true});
+ modal?.classList.add('mb126-delete-backdrop');
  break;
 }
 case 'bulk-clear':{itemSelection.clear();syncBoardSelectionUi();break;}
@@ -17146,6 +16708,16 @@ case 'bulk-export':{
  a.download='apsyntra-selected-'+before.board.slice(0,8)+'.csv';
  document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
  toast('Selected authorized board records exported.');break;
+}
+case 'group-duplicate':{await r141GroupCommand(button.dataset.id,button.dataset.mode);break;}
+case 'group-move-board':{await r141GroupCommand(button.dataset.id,'move',button.dataset.destination);break;}
+case 'group-move-top':{await r140GroupCommand(button.dataset.id,'top');break;}
+case 'group-add-below':{await r140GroupCommand(button.dataset.id,'below');break;}
+case 'group-collapse-subitems':{
+ if(!activeBoardLayout()||!enhancedBoardSearch()||!r135Panel?.active())return;
+ if(!state.board.items?.some(i=>i.id===r135Panel.parentId&&i.group_id===button.dataset.id))return;
+ if(r135Panel.editing()){toast('Finish editing the subitem before collapsing.',true);return;}
+ ++r135Request;r135Panel.close();r135Panel=null;flushVisibleBoardContent();break;
 }
 case 'new-group':{
    await writeGuard();
@@ -17169,7 +16741,17 @@ case 'new-group':{
  }
  case 'edit-item':{await startBoardInlineEdit(button.dataset.id,'record');break;}
  case 'inline-cell-start':{
-  await startBoardInlineEdit(button.dataset.itemId,button.dataset.columnKey);break;
+  const itemId=button.dataset.itemId,key=button.dataset.columnKey,col=cellColumn(state.board,key);
+  if(col?.data_type==='status'&&!col.virtual&&key.startsWith('col:')&&activeBoardLayout()&&canManuallyEditBoard(state.board?.board,state.edit)&&!state.inlineCellBusy){
+   const snapshot=inlineColumnSnapshot(),item=state.board.items?.find(x=>x.id===itemId);
+   if(!item||item.archived_at||!snapshot)break;
+   const expected=expectedCellValue(state.board,item,key),sameScope=()=>state.boardId===snapshot.boardId&&state.context?.user_id===snapshot.userId&&state.context?.workspace_id===snapshot.workspaceId&&state.tab==='items';
+   openStatusPicker(button,{column:col,value:expected,canManage:state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED&&col.system_key==null,
+    onChoose:async value=>{if(!sameScope()||state.inlineCellBusy)throw new ApiError('Board context changed.',409);state.inlineCellBusy=true;try{const fresh=await verifyOrdinaryItemWrite(snapshot.boardId),current=fresh.items?.find(x=>x.id===itemId),definition=cellColumn(fresh,key);if(!sameScope()||!current||current.archived_at||definition?.id!==col.id||definition.data_type!=='status'||JSON.stringify(expectedCellValue(fresh,current,key))!==JSON.stringify(expected))throw new ApiError('This cell changed. Refresh before saving.',409);const fd=new FormData();fd.set('value',value??'');const parsed=parseCellForm(definition,fd);if(JSON.stringify(parsed)!==JSON.stringify(expected))await db.setBoardCellCas(itemId,col.id,parsed,expected);if(sameScope())await loadBoard(snapshot.boardId,'items');}finally{state.inlineCellBusy=false;flushVisibleBoardContent({afterLocalSave:true});}},
+    onApply:async(labels,defaultId)=>{const fresh=await verifyInlineColumnBoard(snapshot),definition=cellColumn(fresh,key);if(!sameScope()||definition?.id!==col.id||definition.data_type!=='status'||definition.system_key!=null)throw new ApiError('Status column changed.',409);let result;try{result=await db.rpc('wm_set_board_status_labels',{p_column_id:col.id,p_labels:labels,p_default_label_id:defaultId});}catch(error){const code=Number(error?.status);if(!Number.isInteger(code)||code<400||code>=500){throw new ApiError('Status label save outcome is uncertain. Refresh before retrying.',409);}throw error;}if(!Array.isArray(result?.labels)||result.labels.length!==labels.length||labels.some(l=>!result.labels.some(x=>x.id===l.id&&x.name===l.name&&x.color===l.color&&x.active===l.active&&String(x.description||'')===l.description))){throw new ApiError('Status label save outcome is uncertain. Refresh before retrying.',409);}if(sameScope())await loadBoard(snapshot.boardId,'items');}
+   });break;
+  }
+  await startBoardInlineEdit(itemId,key);break;
  }
  case 'inline-cell-cancel':{
   if(!state.inlineCellBusy){state.inlineCell=null;preserveInlineScroll();}
@@ -17310,6 +16892,25 @@ root.addEventListener('toggle',event=>{
 },true);
 
 let boardColumnMenuNode=null,boardColumnMenuTrigger=null,boardColumnMenuCleanup=null;
+function applyHeaderSort(key,clear=false){
+ if(!enhancedBoardSearch()||!activeBoardLayout()||!boardSearchColumns.some(c=>c.key===key))return;
+ const direction=boardSortKey===key&&boardSortDirection==='asc'?'desc':'asc';
+ boardSortRules=[makeBoardSortRule(clear?'':key,clear?'asc':direction)];syncBoardSortFromRules();render();
+}
+root.addEventListener('click',event=>{const b=event.target.closest?.('[data-mb109-sort]');if(!b)return;event.preventDefault();event.stopPropagation();applyHeaderSort(b.dataset.key,b.dataset.mb109Sort==='clear');});
+
+function openBoardItemIdSettings(key,trigger,adopt=false){
+ const snapshot=inlineColumnSnapshot(),col=cellColumn(state.board,key);if(!snapshot||!state.boardManage||!col||!(adopt?itemIdCandidate(col):col.data_type==='item_id'))return;
+ const authorized=()=>auth.isSignedIn&&auth.userId===snapshot.userId&&state.boardId===snapshot.boardId&&state.context?.user_id===snapshot.userId&&state.context?.workspace_id===snapshot.workspaceId&&state.boardManage===true&&state.tab==='items'&&canManuallyEditBoard(state.board?.board,true);
+ const item=state.board.items?.[0];openItemIdSettings(document,trigger,{name:col.name,settings:itemIdSettings(col),adopt,authorized,previewUrl:item?itemIdHref(snapshot.boardId,item.id,location.href):'',onSave:async settings=>{const fresh=await verifyInlineColumnBoard(snapshot);if(!authorized())throw new ApiError('Board context changed.',403);const target=cellColumn(fresh,key);if(!target||target.id!==col.id||!(adopt?itemIdCandidate(target):target.data_type==='item_id'))throw new ApiError('Column changed. Refresh.',409);await saveItemId(db,fresh,{action:adopt?'adopt':'settings',columnId:col.id,settings});if(authorized()){await loadBoard(snapshot.boardId,'items');toast('Item ID settings saved.');}}});
+}
+function openBoardColumnDescription(key,trigger){
+ const snapshot=inlineColumnSnapshot(),col=cellColumn(state.board,key);
+ if(!snapshot||!col?.id)return;
+ const authorized=()=>auth.isSignedIn&&auth.userId===snapshot.userId&&state.view==='board'&&state.tab==='items'&&state.boardId===snapshot.boardId&&state.context?.user_id===snapshot.userId&&state.context?.workspace_id===snapshot.workspaceId&&state.boardManage===true&&BOARD_STRUCTURE_ADMIN_ENABLED&&canManuallyEditBoard(state.board?.board,true)&&describeBoardColumns(state.board).some(c=>c.id===col.id&&c.deletable)&&!col.required;
+ const verified=async()=>{if(!authorized())throw new ApiError('Board context changed.',403);const fresh=await verifyInlineColumnBoard(snapshot);if(!authorized()||cellColumn(fresh,key)?.id!==col.id)throw new ApiError('Column context changed.',409);return fresh;};
+ openColumnDescription(document,trigger,{authorized,onRead:async()=>columnDescriptionRequest(db,await verified(),col.id),onSave:async text=>{const fresh=await verified();await columnDescriptionRequest(db,fresh,col.id,'save',text);if(authorized()){db.invalidateBoardCache(snapshot.boardId);toast('Column description saved.');void loadBoard(snapshot.boardId,'items');}}});
+}
 function closeBoardColumnContext({restoreFocus=false}={}){
  boardColumnMenuCleanup?.();boardColumnMenuCleanup=null;
  const trigger=boardColumnMenuTrigger;
@@ -17333,6 +16934,33 @@ function openBoardColumnContext(trigger){
  const editableCustom=state.boardManage&&customId&&
   describeBoardColumns(state.board).some(c=>c.id===customId&&c.deletable);
  const manageable=state.boardManage&&(key==='record'||editableCustom);
+ if(enhancedBoardSearch()&&state.tab==='items'){
+  const sortable=boardSearchColumns.some(c=>c.key===key),filterable=boardFilterColumns.some(c=>c.key===key),groupable=boardGroupingColumns.some(c=>c.key===key);
+  const hideable=!BOARD_REQUIRED_COLUMNS.includes(key)&&key!=='actions';
+  const canAdd=!!(state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED&&canManuallyEditBoard(state.board?.board,true)&&hideable);
+  const definition=cellColumn(state.board,key);const canDescribe=!!(editableCustom&&definition&&!definition.required&&BOARD_STRUCTURE_ADMIN_ENABLED&&canManuallyEditBoard(state.board?.board,true));const type=definition?.data_type||'';const adoptItemId=!!(editableCustom&&itemIdCandidate(definition)&&canManuallyEditBoard(state.board?.board,true));
+  const tiles=['status','text','people','timeline','date','tags','number','item_id'].map(t=>{const entry=BOARD_STANDARD_COLUMN_CATALOG.find(x=>x.type===t);return boardQuickTypeTile(entry||{label:'Tags',icon:'#'},{disabled:!canAdd||!entry});}).join('');
+  const node=document.createElement('div');node.className='mb109-column-menu';node.id='board-header-context-menu';
+  node.innerHTML=renderColumnHeaderMenu({name,type,adoptItemId,canDescribe,sortable,sorted:boardSortKey===key,filterable,groupable,manageable,editableCustom:!!editableCustom,hideable,canAdd,tiles,summaryHidden:boardDisplay.hiddenSummaries?.includes(key),collapsed:boardDisplay.collapsedColumns?.includes(key)});
+  root.append(node);boardColumnMenuNode=node;boardColumnMenuTrigger=trigger;trigger.setAttribute('aria-expanded','true');trigger.setAttribute('aria-controls',node.id);trigger.classList.add('board-column-anchor-open');
+  boardColumnMenuCleanup=installColumnHeaderMenu(node,trigger,{close:()=>closeBoardColumnContext(),action:action=>{
+   if(!activeBoardLayout()?.columns.includes(key)||!enhancedBoardSearch())return;
+   if(action==='description'&&canDescribe){openBoardColumnDescription(key,trigger);return;}
+   if(action==='sort'&&sortable){applyHeaderSort(key);return;}
+   if(action==='filter'&&filterable){boardFilterMode='advanced';let g=boardFilters.groups[0];let ri=g.rules.findIndex(r=>!r.key);if(ri<0&&g.rules.length<20){boardFilters=updateFilters(boardFilters,{kind:'new',group:0},boardFilterColumns);ri=boardFilters.groups[0].rules.length-1;}if(ri>=0)boardFilters=updateFilters(boardFilters,{kind:'key',group:0,rule:ri,value:key},boardFilterColumns);render();reopenBoardFilter(null);return;}
+   if(action==='group'&&groupable&&!adoptItemId&&type!=='item_id'){boardGrouping={key,direction:'asc',showEmpty:false,scope:'column'};itemSelection.clear();state.inlineCell=null;render();return;}
+   if(action==='collapse'&&hideable){const keys=boardDisplay.collapsedColumns||[];boardDisplay={...boardDisplay,collapsedColumns:keys.includes(key)?keys.filter(k=>k!==key):[...keys,key]};render();return;}
+   if(action==='summary'&&hideable&&!adoptItemId&&type!=='item_id'){const keys=boardDisplay.hiddenSummaries||[];boardDisplay={...boardDisplay,hiddenSummaries:keys.includes(key)?keys.filter(k=>k!==key):[...keys,key]};render();return;}
+   if(action==='hide'&&hideable){persistBoardLayout(p=>({...p,hidden:[...new Set([...p.hidden,key])]}));render();return;}
+   if(action==='rename'&&manageable){if(key==='record')beginPrimaryHeaderEdit(trigger.closest('th')?.querySelector('.board-primary-label-button'));else beginBoardQuickColumnRename(key,trigger.closest('th[data-column-key]'));return;}
+   if((action==='adopt-item-id'&&adoptItemId)||(action==='configure'&&editableCustom&&type==='item_id')){openBoardItemIdSettings(key,trigger,action==='adopt-item-id');return;}
+   if(action==='configure'&&editableCustom&&type==='formula'){closeBoardColumnContext();openFormulaBuilder(key,trigger);return;}
+   if(action==='configure'&&editableCustom&&type!=='formula'){contextualColumnEditor(key);return;}
+   if(action==='delete'&&editableCustom&&type!=='item_id'){void contextualColumnDelete(key).catch(notice);return;}
+   if(action==='more'&&canAdd){openBoardQuickColumnPicker(trigger,key);return;}
+   if(action.startsWith('add:')&&canAdd){void createBoardQuickColumn(action.slice(4),key).catch(notice);}
+  }});return;
+ }
  const make=(action,label)=>'<button type="button" role="menuitem" data-action="'+action+
   '" data-key="'+e(key)+'">'+e(label)+'</button>';
  const node=document.createElement('div');
@@ -17354,6 +16982,119 @@ function openBoardColumnContext(trigger){
  });
  node.querySelector('[role="menuitem"]')?.focus();
 }
+
+const FORMULA_RESOURCE_SECTIONS=[
+ {id:'functions',label:'Functions & constants',items:[
+  {category:'Date and Time',entries:[
+   {id:'DATE',label:'DATE',description:'Returns the date value for the given parameters.',example:'DATE(2024, 12, 8)',insert:'DATE()'},
+   {id:'DAYS',label:'DAYS',description:'Returns the number of days between the two dates.',example:'DAYS({End Date}, {Start Date})',insert:'DAYS()'},
+   {id:'WORKDAYS',label:'WORKDAYS',description:'Returns the number of working days between two dates.',example:'WORKDAYS({TO_DATE}, {FROM_DATE})',insert:'WORKDAYS()'},
+   {id:'TODAY',label:'TODAY',description:'Gets the current date (client time) - same as NOW().',example:'TODAY()',insert:'TODAY()'},
+   {id:'FORMAT_DATE',label:'FORMAT_DATE',description:'Returns a formatted date.',example:'FORMAT_DATE({Date Column}, "YYYY-MM-DD")',insert:'FORMAT_DATE()'},
+   {id:'YEAR',label:'YEAR',description:'Returns the year of a given date.',example:'YEAR({Date Column})',insert:'YEAR()'},
+   {id:'MONTH',label:'MONTH',description:'Returns the month of a given date.',example:'MONTH({Date Column})',insert:'MONTH()'},
+   {id:'WEEKNUM',label:'WEEKNUM',description:'Returns the week number for a given date.',example:'WEEKNUM({Date Column})',insert:'WEEKNUM()'},
+   {id:'ISOWEEKNUM',label:'ISOWEEKNUM',description:'Returns the ISO week number for a given date.',example:'ISOWEEKNUM({Date Column})',insert:'ISOWEEKNUM()'}
+  ]}
+ ]},
+ {id:'columns',label:'Columns & labels',items:[]}
+];
+let formulaBuilderState=null,formulaBuilderNode=null,formulaBuilderTrigger=null;
+function formulaBuilderColumns(){
+ try{
+  return genericBoardColumns(state.board,{minimal:true}).map(col=>({
+   id:col.key,label:col.name||col.label||col.key,insert:'{'+(col.name||col.label||col.key)+'}'
+  })).filter(col=>col.id!=='actions');
+ }catch{return [];}
+}
+function ensureFormulaBuilderColumns(){
+ const section=FORMULA_RESOURCE_SECTIONS.find(section=>section.id==='columns');
+ section.items=[{category:'Board columns',entries:formulaBuilderColumns().map(col=>({id:col.id,label:col.label,description:'References this board column in the formula.',example:'{'+col.label+'}',insert:col.insert}))}];
+}
+function formulaEntryMatches(entry,query){
+ const q=query.trim().toLowerCase();
+ if(!q)return true;
+ return [entry.label,entry.description,entry.example].filter(Boolean).some(value=>String(value).toLowerCase().includes(q));
+}
+function formulaBuilderRender(){
+ if(!formulaBuilderNode||!formulaBuilderState)return;
+ ensureFormulaBuilderColumns();
+ const query=(formulaBuilderState.search||'').trim().toLowerCase();
+ const selectedTab=formulaBuilderState.tab||'resources';
+ const editorValue=formulaBuilderState.editor||'';
+ const sections=FORMULA_RESOURCE_SECTIONS.map(section=>{
+  const expanded=formulaBuilderState.expanded?.[section.id]!==false;
+  const categories=section.items.map(group=>({
+   ...group,
+   entries:(group.entries||[]).filter(entry=>formulaEntryMatches(entry,query))
+  })).filter(group=>group.entries.length);
+  const hasAny=categories.some(group=>group.entries.length);
+  return {section,expanded,categories,hasAny};
+ });
+ const found=sections.some(section=>section.hasAny);
+ const hovered=sections.flatMap(section=>section.categories.flatMap(category=>category.entries)).find(entry=>entry.id===formulaBuilderState.hovered) || null;
+ formulaBuilderNode.innerHTML=`<div class="mb112-formula-backdrop" data-action="formula-close"></div>
+  <section class="mb112-formula-dialog" role="dialog" aria-modal="true" aria-label="Formula builder">
+   <header class="mb112-formula-header"><h2>Formula builder</h2><div class="mb112-formula-head-icons"><button type="button" class="mb112-icon-button" aria-label="Help"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9a2.5 2.5 0 1 1 4.24 1.77c-.62.62-1.24 1.1-1.24 2.23"></path><circle cx="12" cy="17" r="1"></circle></svg></button><button type="button" class="mb112-icon-button" data-action="formula-close" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 6 12 12M18 6 6 18"></path></svg></button></div></header>
+   <div class="mb112-formula-body">
+    <aside class="mb112-formula-sidebar">
+     <div class="mb112-formula-tabs"><button type="button" class="mb112-tab ${selectedTab==='assistant'?'is-active':''}" data-action="formula-tab" data-tab="assistant">AI assistant</button><button type="button" class="mb112-tab ${selectedTab==='resources'?'is-active':''}" data-action="formula-tab" data-tab="resources"><span class="mb112-fx-inline">ƒx</span> Resources</button></div>
+     ${selectedTab==='resources'?`<div class="mb112-formula-search"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="6"></circle><path d="m15 15 5 5"></path></svg><input type="search" value="${e(formulaBuilderState.search||'')}" placeholder="Search" aria-label="Search formula resources" data-formula-search>${formulaBuilderState.search?`<button type="button" class="mb112-clear-search" data-action="formula-clear" aria-label="Clear">×</button>`:''}</div>`:`<div class="mb112-formula-assistant-empty">Formula AI assistance is not connected in this local preview.</div>`}
+     ${selectedTab==='resources'?`<div class="mb112-formula-sections">${sections.map(({section,expanded,categories})=>`<section class="mb112-accordion ${expanded?'is-open':''}"><button type="button" class="mb112-accordion-button" data-action="formula-toggle" data-section="${section.id}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m8 10 4 4 4-4"></path></svg><span>${e(section.label)}</span></button>${expanded?`<div class="mb112-accordion-panel">${categories.length?categories.map(group=>`<div class="mb112-formula-category"><h4>${e(group.category)}</h4>${group.entries.map(entry=>`<button type="button" class="mb112-resource-item ${formulaBuilderState.hovered===entry.id?'is-hovered':''}" data-action="formula-hover" data-entry="${e(entry.id)}">${e(entry.label)}</button>`).join('')}</div>`).join(''):(query?'<p class="mb112-formula-empty">No results found</p>':'')}</div>`:''}</section>`).join('')}${!found&&query?'<p class="mb112-formula-empty mb112-formula-empty-standalone">No results found</p>':''}</div>`:''}
+    </aside>
+    <div class="mb112-formula-editor-wrap"><div class="mb112-formula-editor" contenteditable="true" spellcheck="false" data-formula-editor>${e(editorValue)}</div>${hovered?`<aside class="mb112-formula-popover"><div class="mb112-formula-popover-title"><span class="mb112-fx-inline">ƒx</span> ${e(hovered.label)}</div><p>${e(hovered.description||'')}</p><div class="mb112-formula-example"><strong>Examples:</strong><br>${e(hovered.example||'')}</div><button type="button" class="mb112-insert-button" data-action="formula-insert" data-entry="${e(hovered.id)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3" width="10" height="14" rx="2"></rect><path d="M5 7h10"></path><path d="M5 21h10a2 2 0 0 0 2-2v-2"></path></svg>Insert</button></aside>`:''}</div>
+   </div>
+   <footer class="mb112-formula-footer"><button type="button" class="btn secondary" data-action="formula-close">Cancel</button><button type="button" class="btn primary" data-action="formula-save">Set formula</button></footer>
+  </section>`;
+ const search=formulaBuilderNode.querySelector('[data-formula-search]');
+ if(search){search.focus(); search.setSelectionRange(search.value.length,search.value.length);}
+ const editor=formulaBuilderNode.querySelector('[data-formula-editor]');
+ if(editor && editor.textContent!==editorValue)editor.textContent=editorValue;
+}
+function closeFormulaBuilder({restoreFocus=true}={}){
+ formulaBuilderState=null;
+ formulaBuilderNode?.remove();
+ formulaBuilderNode=null;
+ if(restoreFocus&&formulaBuilderTrigger?.isConnected)formulaBuilderTrigger.focus();
+ formulaBuilderTrigger=null;
+}
+function formulaEntryById(id){
+ for(const section of FORMULA_RESOURCE_SECTIONS)for(const group of section.items||[])for(const entry of group.entries||[])if(entry.id===id)return entry;
+ return null;
+}
+function openFormulaBuilder(columnKey,trigger){
+ closeFormulaBuilder({restoreFocus:false});
+ formulaBuilderTrigger=trigger||null;
+ formulaBuilderState={columnKey,tab:'resources',search:'',editor:'',hovered:null,expanded:{functions:true,columns:false}};
+ formulaBuilderNode=document.createElement('div');
+ formulaBuilderNode.className='mb112-formula-modal';
+ root.append(formulaBuilderNode);
+ formulaBuilderNode.addEventListener('click',event=>{
+  const button=event.target.closest('[data-action]');
+  if(!button)return;
+  const action=button.dataset.action;
+  if(action==='formula-close'){event.preventDefault();closeFormulaBuilder();return;}
+  if(action==='formula-tab'){formulaBuilderState.tab=button.dataset.tab;formulaBuilderRender();return;}
+  if(action==='formula-clear'){formulaBuilderState.search='';formulaBuilderRender();return;}
+  if(action==='formula-toggle'){const key=button.dataset.section;formulaBuilderState.expanded[key]=!(formulaBuilderState.expanded[key]!==false);formulaBuilderRender();return;}
+  if(action==='formula-hover'){formulaBuilderState.hovered=button.dataset.entry;formulaBuilderRender();return;}
+  if(action==='formula-insert'){const entry=formulaEntryById(button.dataset.entry);const value=entry?.insert||'';formulaBuilderState.editor=(formulaBuilderState.editor||'')+value;formulaBuilderRender();return;}
+  if(action==='formula-save'){notice({message:'Formula saving is not connected to an authorized service.'});closeFormulaBuilder();return;}
+ });
+ formulaBuilderNode.addEventListener('input',event=>{
+  if(event.target.matches('[data-formula-search]')){formulaBuilderState.search=event.target.value;formulaBuilderRender();return;}
+  if(event.target.matches('[data-formula-editor]')){formulaBuilderState.editor=event.target.textContent||'';}
+ });
+ formulaBuilderNode.addEventListener('mouseover',event=>{
+  const item=event.target.closest('[data-entry]');
+  if(item?.dataset.entry && item.dataset.action==='formula-hover' && formulaBuilderState.hovered!==item.dataset.entry){formulaBuilderState.hovered=item.dataset.entry;formulaBuilderRender();}
+ });
+ formulaBuilderNode.addEventListener('keydown',event=>{
+  if(event.key==='Escape'){event.preventDefault();closeFormulaBuilder();}
+ });
+ formulaBuilderRender();
+}
+
 let boardDrag=null,boardResize=null,boardTouch=null,boardSuppressedClick=false;
 function boardColumnWidthLimits(key){
  if(key==='record')return {min:200,max:600,default:300};
@@ -17436,7 +17177,7 @@ async function persistItemOnlyColumnOrder(keys){
   return true;
  }finally{state.columnOrderBusy=false;}
 }
-async function moveBoardPresentation(kind,from,to){
+async function moveBoardPresentation(kind,from,to,after=false){
  if(!from||!to||from===to||!activeBoardLayout())return false;
  if(kind==='tab'){
   const c=activeBoardLayout();
@@ -17452,17 +17193,17 @@ async function moveBoardPresentation(kind,from,to){
   if(!movable.includes(from)||!movable.includes(to))return false;
   if(isItemOnlyBoard(state.board,state.boardUi)){
    if(!state.boardManage)return false;
-   return persistItemOnlyColumnOrder(reorderVisible(movable,from,to));
+   return persistItemOnlyColumnOrder(reorderHideColumns(movable,from,to,after));
   }
   persistBoardLayout(p=>({...p,columns:[
    ...p.columns.filter(k=>BOARD_REQUIRED_COLUMNS.includes(k)),
-   ...reorderVisible(movable,from,to)]}));
+   ...reorderHideColumns(movable,from,to,after)]}));
  }else return false;
  render();return true;
 }
 root.addEventListener('dragstart',event=>{
  // Interactive header controls must never start a column drag.
- if(event.target.closest('.board-column-more,.board-column-resize,input,textarea,select,[contenteditable]')){
+ if(event.target.closest('.board-column-more,.board-column-resize,.mb109-sort-tools,.mb118-column-info,input,textarea,select,[contenteditable]')){
   event.preventDefault();return;
  }
  if(!activeBoardLayout())return;
@@ -17598,7 +17339,7 @@ root.addEventListener('dblclick',event=>{
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
  if(!ctx)return;
  ctx.font=getComputedStyle(header).font||'13px sans-serif';
- let max=ctx.measureText(header.querySelector('.board-heading-label')?.textContent||'').width+48;
+ let max=ctx.measureText(header.querySelector('.board-heading-label')?.textContent||'').width+48+(header.querySelector('.mb118-column-info')?22:0);
  for(const table of root.querySelectorAll('table.board-table-custom')){
   for(const row of [...table.tBodies[0]?.rows||[]].slice(0,150)){
    const cell=row.cells[position];
@@ -17652,7 +17393,7 @@ document.addEventListener('keydown',event=>{
  if(event.key==='Escape'){
   event.preventDefault();closeBoardColumnContext({restoreFocus:true});return;
  }
- if(!['ArrowDown','ArrowUp'].includes(event.key)||
+ if(boardColumnMenuNode.classList.contains('mb109-column-menu')||!['ArrowDown','ArrowUp'].includes(event.key)||
     !boardColumnMenuNode.contains(document.activeElement))return;
  const options=[...boardColumnMenuNode.querySelectorAll('[role="menuitem"]')];
  const idx=options.indexOf(document.activeElement);
@@ -17660,10 +17401,9 @@ document.addEventListener('keydown',event=>{
  event.preventDefault();
  options[(idx+(event.key==='ArrowDown'?1:-1)+options.length)%options.length].focus();
 });
-window.addEventListener('scroll',()=>closeBoardColumnContext(),true);
+window.addEventListener('scroll',event=>{if(!boardColumnMenuNode?.contains(event.target))closeBoardColumnContext();},true);
 window.addEventListener('resize',()=>closeBoardColumnContext());
 root.addEventListener('keydown',event=>{
- if(event.defaultPrevented||event.isComposing)return;
  const overtimeDialog=root.querySelector('.tt-ot-modal');
  if(overtimeDialog){
   if(event.key==='Escape'){
@@ -17846,9 +17586,9 @@ root.addEventListener('click',event=>{
   else if(orderAction.dataset.oiAction==='inbox')void openOrderIntakeInbox();
   else if(['status','archive','restore'].includes(orderAction.dataset.oiAction))openOrderIntakeLifecycle(orderAction.dataset.oiAction,orderAction.dataset.oiId);
   else if(orderAction.dataset.oiAction==='refresh'){
+   orderIntakeTable.selected.clear();
    void currentOrderIntakeRead().refresh(scope,completeOrderIntakeView());
-   if(orderIntakeRoute.recordId)
-    void loadOrderIntakeRecord(orderIntakeRoute,scope,{background:true});
+   void loadOrderIntakeRecord(orderIntakeRoute,scope);
   }else if(orderAction.dataset.oiAction==='more')void currentOrderIntakeRead().more(scope);
   return;
  }
@@ -17859,7 +17599,12 @@ root.addEventListener('click',event=>{
  const checkbox=event.target.closest('[data-board-select-item]');
  if(checkbox)checkbox.dataset.shiftSelect=event.shiftKey?'true':'false';
  if(event.target.matches?.('[data-tt-ot-backdrop]')){
-  event.preventDefault();return;
+  event.preventDefault();
+  if(!state.ttBusy&&state.ttOtModalOpen){
+   state.ttOtModalOpen=false;state.ttOtDraft={};render();
+   root.querySelector('[data-action="tt-ot-open"]')?.focus();
+  }
+  return;
  }
  if(event.target.matches?.('[data-tt-log-detail-backdrop]')){
   event.preventDefault();Promise.resolve(action('tt-log-detail-close',event.target)).catch(notice);
@@ -18208,7 +17953,7 @@ root.addEventListener('change',event=>{
   }
   return;
  }
- if((state.view==='user-role-management'||state.view==='native-application-access')&&
+ if((state.view==='user-role-management'||(state.view==='role-configuration'&&state.roleTab==='application-access'))&&
    state.adminVerified&&state.userRoleBatchMode&&!state.userRoleBusy&&state.userRoleData){
   const element=event.target;
   if(element.matches('[data-user-role-batch-member]')){
@@ -18224,7 +17969,7 @@ root.addEventListener('change',event=>{
    if(count)count.textContent=ids.size+' selected of '+eligibleCount+' available workspace members';
    const summaryCount=root.querySelector('#user-role-batch-summary-count');
    if(summaryCount)summaryCount.textContent=ids.size+' selected';
-   const nativeAccess=state.view==='native-application-access';
+   const nativeAccess=state.view==='role-configuration'&&state.roleTab==='application-access';
    const review=root.querySelector(nativeAccess?
     '[data-action="user-role-native-batch-review"]':'[data-action="user-role-batch-review"]');
    if(review){
@@ -18238,7 +17983,7 @@ root.addEventListener('change',event=>{
    return;
   }
   if(element.matches('[data-user-role-batch-app]')&&
-     state.view==='native-application-access'){
+     state.view==='role-configuration'&&state.roleTab==='application-access'){
    const moduleId=String(element.value||'');
    if(!nativeAccessSelectableModuleIds(ROLE_MODULE_OPTIONS,state.userRoleData).includes(moduleId))return;
    const selected=new Set(state.userRoleBatchModulesSelected);
@@ -18259,7 +18004,7 @@ root.addEventListener('change',event=>{
    return;
   }
   if(element.matches('[data-user-role-batch-app-role]')&&
-     state.view==='native-application-access'){
+     state.view==='role-configuration'&&state.roleTab==='application-access'){
    const moduleId=String(element.dataset.moduleId||'');
    const options=moduleId==='fueltrans'&&state.userRoleData.fueltransWorkspaceAvailable===true?
     FUELTRANS_WORKSPACE_ROLES:MODULE_ROLE_OPTIONS[moduleId]||[];
@@ -18359,12 +18104,16 @@ root.addEventListener('change',event=>{
   const visible=visibleGroupSelectionIds(input.dataset.boardSelectAll);
   itemSelection.selectVisible(visible,{checked:input.checked});syncBoardSelectionUi();return;
  }
- if(event.target.matches('[data-board-column-toggle]')){
+ if(event.target.matches('[data-board-column-toggle],[data-mb77-all]')){
   const c=activeBoardLayout(),key=event.target.dataset.boardColumnToggle;
-  if(!c||!c.columns.includes(key)||BOARD_REQUIRED_COLUMNS.includes(key))return;
-  persistBoardLayout(p=>({...p,hidden:event.target.checked?
-   p.hidden.filter(x=>x!==key):[...p.hidden,key]}));
-  render();root.querySelector('.board-hide-columns')?.setAttribute('open','');return;
+  if(!c||state.tab!=='items')return;
+  const keys=hideColumnKeys(c.columns);
+  const affected=event.target.hasAttribute('data-mb77-all')?keys:keys.filter(k=>k===key);
+  if(!affected.length)return;
+  const view=captureHidePanel();
+  if(!persistBoardLayout(p=>({...p,hidden:event.target.checked?
+   p.hidden.filter(x=>!affected.includes(x)):[...new Set([...p.hidden,...affected])]}))){toast('Column preference could not be saved.');}
+  render();restoreHidePanel(view);return;
  }
 
  if(['tt-overview-location','tt-overview-department','tt-overview-status','tt-overview-sort'].includes(event.target.id)&&
@@ -18462,7 +18211,7 @@ root.addEventListener('change',event=>{
   }
  }
  if(event.target.id==='managed-user'&&state.adminVerified&&state.userRoleData&&
-    (state.view==='user-role-management'||state.view==='native-application-access')){
+    (state.view==='user-role-management'||(state.view==='role-configuration'&&state.roleTab==='application-access'))){
   const id=event.target.value;
   if(state.userRoleData.users.some(u=>u.id===id)){
     state.userRoleSelected=id;render();
@@ -18488,8 +18237,9 @@ root.addEventListener('submit',event=>{
   event.preventDefault();
   const form=event.target,button=form.querySelector('[data-mrh-add-submit]');
   const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id,tab:'sourcing'};
-  const createMode=materialRegisterCreateMode();
-  const authorized=()=>!!createMode&&materialRegisterCreateMode()===createMode&&boardHistoryAuthorized(snapshot);
+  const authorized=()=>boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&
+   state.mrhAddView&&state.edit&&auth.isSignedIn&&
+   isMaterialTrackerBoard(state.board);
   if(!authorized()||state.mrhAddBusy||!button)return;
   const status=form.querySelector('[data-mrh-add-status]');
   let plan;
@@ -18512,14 +18262,13 @@ root.addEventListener('submit',event=>{
   if(!MATERIAL_SOURCING_DURABLE_CREATE_ENABLED)form.dataset.mrhRequestId=requestId;
   Promise.resolve().then(async()=>{
    if(!authorized())throw new ApiError('Signed material workspace changed.',403);
-   const options={api:db,auth,workspaceId:snapshot.workspaceId,form,
-    formRequestId,newRequestId:requestId,plan,onRequestId:id=>{form.dataset.mrhRequestId=id;}};
-   const created=createMode==='requestor'?await createRequestorRegisterEntry(options):
-    MATERIAL_SOURCING_DURABLE_CREATE_ENABLED?await createMaterialWithRecovery(options):
+   const created=MATERIAL_SOURCING_DURABLE_CREATE_ENABLED?
+    await createMaterialWithRecovery({api:db,auth,workspaceId:snapshot.workspaceId,form,
+     formRequestId,newRequestId:requestId,plan,onRequestId:id=>{form.dataset.mrhRequestId=id;}}):
     await createMaterialSourcingAtomic({api:db,auth,workspaceId:snapshot.workspaceId,requestId,plan});
    if(!authorized())return;
-   db.invalidateBoardCache(null,{invalidateContext:false});
-   state.mrhAddView=false;writeMaterialSourcingView('list');
+   db.invalidateBoardCache();
+   state.mrhAddView=false;
    await loadBoard(snapshot.boardId,'sourcing');
    if(!boardHistoryAuthorized(snapshot)||state.tab!=='sourcing')return;
    const reloaded=state.board?.items?.find(item=>item.id===created.itemId&&
@@ -18527,12 +18276,6 @@ root.addEventListener('submit',event=>{
    if(!reloaded){
     toast(created.recovered?'Previous creation committed; its active Main group row is unavailable. No new material was created.':
      'Material saved, but its board row is not loaded yet. Refresh Material Sourcing to verify.');
-    return;
-   }
-   if(createMode==='requestor'&&!created.recovered&&plan.ordinary.some(field=>
-     !state.board.values?.some(cell=>cell.item_id===created.itemId&&cell.column_id===field.columnId&&
-      JSON.stringify(cell.value)===JSON.stringify(field.value)))){
-    toast('Material saved, but some fields could not be verified yet. Refresh Material Sourcing.',true);
     return;
    }
    await openBoardItemDetails(created.itemId);
@@ -18612,15 +18355,10 @@ root.addEventListener('submit',event=>{
   const client=new FuelTrackV3DomainClient({api:db,auth,boardId:FUELTRACK_V3_ID,workspaceId});
   Promise.resolve(client.submit({clientKey:key,...payload})).then(async result=>{
    if(!same())return;
-   const visibility=await readFuelTrackBackendSnapshot(client,{limit:200});
+   const snapshot=await client.read({limit:200});
    if(!same())return;
-   verifyFuelTrackSubmission(result,visibility.personalSnapshot);
-   const snapshot=visibility.snapshot;
+   verifyFuelTrackSubmission(result,snapshot);
    state.fuelTrackBackend={snapshot,analytics:null};
-   state.fuelTrackBackendError=visibility.sharedSummaryAvailable?'':
-    'Shared request summary is unavailable. Showing the existing signed request view.';
-   if(!visibility.sharedSummaryAvailable&&snapshot.role==='User')
-    state.fuelTrackRequestFilters={...FUELTRACK_REQUEST_FILTER_DEFAULTS,scope:'mine'};
    clearFuelTrackSubmissionKey({fingerprint,userId,workspaceId,boardId:FUELTRACK_V3_ID,key});
    state.fuelTrackPendingSubmission=null;
    form.reset();
@@ -18713,58 +18451,9 @@ root.addEventListener('submit',event=>{
   event.preventDefault();Promise.resolve(saveBoardInlineCell(event.target)).catch(notice);return;
  }
  if(event.target.matches('[data-group-inline-form]')){
-  event.preventDefault();Promise.resolve(saveGroupInline(event.target)).catch(notice);return;
- }
- if(event.target.id==='tt-fence-site-form'){
   event.preventDefault();
-  if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='gps'||
-     state.ttGeofenceBusy||state.ttGeofence?.canManage!==true)return;
-  const form=event.target;
-  const payload={
-   id:state.ttGeofenceDraft?.id||null,
-   name:form.elements.namedItem('name')?.value||'',
-   kind:form.elements.namedItem('kind')?.value||'office',
-   latitude:form.elements.namedItem('latitude')?.value,
-   longitude:form.elements.namedItem('longitude')?.value,
-   radiusM:Number(form.elements.namedItem('radius')?.value),
-   enabled:form.elements.namedItem('enabled')?.checked===true
-  };
-  state.ttGeofenceBusy=true;state.ttGeofenceError='';state.ttGeofenceSuccess='';render();
-  Promise.resolve(timeTracker.geofenceSiteSet(state.boardId,payload))
-   .then(async()=>{
-    state.ttGeofenceDraft={};
-    state.ttGeofenceSuccess='Saved '+payload.name+'.';
-    state.ttGeofenceBusy=false;
-    await loadTimeTrackerGeofence(routeSerial,{force:true});
-   })
-   .catch(error=>{
-    state.ttGeofenceError=String(error?.message||error);
-    state.ttGeofenceBusy=false;render();
-   });
-  return;
- }
- if(event.target.id==='tt-fence-assign-form'){
-  event.preventDefault();
-  if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='gps'||
-     state.ttGeofenceBusy||state.ttGeofence?.canManage!==true)return;
-  const form=event.target;
-  const userId=form.elements.namedItem('userId')?.value||'';
-  const workLocation=form.elements.namedItem('workLocation')?.value||'';
-  const siteId=form.elements.namedItem('siteId')?.value||'';
-  if(!userId){toast('Choose an employee first.',true);return;}
-  state.ttGeofenceBusy=true;state.ttGeofenceError='';state.ttGeofenceSuccess='';render();
-  Promise.resolve(timeTracker.geofenceAssign(state.boardId,userId,workLocation,siteId||null))
-   .then(async()=>{
-    state.ttGeofenceAssignDraft={};
-    state.ttGeofenceSuccess=siteId?'Assignment saved.':'Assignment cleared.';
-    state.ttGeofenceBusy=false;
-    await loadTimeTrackerGeofence(routeSerial,{force:true});
-   })
-   .catch(error=>{
-    state.ttGeofenceError=String(error?.message||error);
-    state.ttGeofenceBusy=false;render();
-   });
-  return;
+  if(event.target.matches('[data-mb124-inline-rename]'))void commitOrdinaryGroupTitle(event.target);
+  else Promise.resolve(saveGroupInline(event.target)).catch(notice);return;
  }
  if(event.target.id==='tt-ot-range-form'){
   event.preventDefault();
@@ -19028,16 +18717,6 @@ function preserveManualClockOutDraft(event){
  return true;
 }
 root.addEventListener('change',event=>{
- // The site list is filtered by work location, so a change re-renders the form.
- if(event.target?.id==='tt-fence-location'){
-  if(state.ttView!=='gps'||state.ttGeofenceBusy)return;
-  const form=event.target.closest('#tt-fence-assign-form');
-  state.ttGeofenceAssignDraft={
-   userId:form?.elements.namedItem('userId')?.value||'',
-   workLocation:event.target.value,siteId:''
-  };
-  render();return;
- }
  if(!preserveManualClockOutDraft(event))preserveManualAttendanceDraft(event);
 });
 root.addEventListener('invalid',event=>{
@@ -19098,12 +18777,11 @@ root.addEventListener('input',event=>{
   return;
  }
  if(event.target.matches('[data-board-hide-search]')){
-  const query=String(event.target.value||'').trim().toLocaleLowerCase();
-  for(const row of root.querySelectorAll('[data-board-hide-option]'))
-   row.hidden=!row.dataset.boardHideOption.includes(query);
+  filterHidePanel(event.target.closest('.mb77-panel'),event.target.value);
   return;
  }
- if(event.target.id==='user-role-application-search'&&state.view==='native-application-access'&&state.adminVerified){
+ if(event.target.id==='user-role-application-search'&&state.view==='role-configuration'&&
+    state.roleTab==='application-access'&&state.adminVerified){
   const query=String(event.target.value).slice(0,120);
   state.userRoleApplicationSearch=query;
   const needle=query.trim().toLocaleLowerCase();
@@ -19112,7 +18790,7 @@ root.addEventListener('input',event=>{
   return;
  }
  if(event.target.id==='user-role-batch-member-search'&&
-    (state.view==='user-role-management'||state.view==='native-application-access')&&
+    (state.view==='user-role-management'||(state.view==='role-configuration'&&state.roleTab==='application-access'))&&
     state.adminVerified&&state.userRoleBatchMode){
   const query=String(event.target.value).slice(0,120);
   state.userRoleBatchMemberSearch=query;
@@ -19253,6 +18931,7 @@ root.addEventListener('input',event=>{
  }
  if(event.target.id==='search-board-items'&&state.view==='board'&&state.tab==='items'){
   state.boardItemSearch=String(event.target.value).slice(0,160);
+  if(event.target.closest('.mb71-search')){const caret=event.target.selectionStart;const host=event.target.closest('.mb71-search');const panel=host.classList.contains('options-open'),find=host.querySelector('[data-mb71-find]').value;render();restoreBoardSearch({panel,find,caret});return;}
   // Matching groups may open temporarily; this never changes the saved preference.
   // Only reconstruct the board when a collapsed/expanded boundary actually changes.
   const requiresGroupUpdate=[...root.querySelectorAll('.board-collapsed-group,.group-heading[data-group-collapsed]')]
@@ -19275,28 +18954,20 @@ root.addEventListener('input',event=>{
   }
   return;
  }
+ if(!event.target.matches('.search-input'))return;
+ const value=event.target.value.toLocaleLowerCase().trim();
+ if(event.target.id==='board-search')state.boardSearch=event.target.value.slice(0,160);
+ let matched=0;
+ for(const row of root.querySelectorAll('[data-searchable]')){
+  row.hidden=!row.dataset.searchable.toLocaleLowerCase().includes(value);
+  if(!row.hidden&&row.matches('.board-card'))matched++;
+ }
  if(event.target.id==='board-search'){
-  state.boardSearch=event.target.value.slice(0,160);
-  const rows=root.querySelectorAll('#boards-catalog-grid [data-board-search-name]');
-  let matched=0;
-  for(const row of rows){
-   row.hidden=!matchBoardSearch({
-    name:row.dataset.boardSearchName,description:row.dataset.boardSearchDescription
-   },state.boardSearch);
-   if(!row.hidden)matched++;
-  }
   const result=root.querySelector('#board-search-result');
   if(result)result.textContent=boardCatalogResultLabel(matched,{query:state.boardSearch,status:state.showTrash?'Trash':state.showArchived?'Archived':'Active'});
   const hint=root.querySelector('#board-search-no-results');
-  if(hint)hint.hidden=!rows.length||matched!==0;
-  return;
- }
- if(!event.target.matches('.search-input'))return;
- const value=event.target.value.toLocaleLowerCase().trim();
- for(const row of root.querySelectorAll('[data-searchable]')){
-  row.hidden=!row.dataset.searchable.toLocaleLowerCase().includes(value);
- }
- if(event.target.id==='search-board-items')syncBoardSelectionUi();
+  if(hint)hint.hidden=matched!==0;
+ }else if(event.target.id==='search-board-items')syncBoardSelectionUi();
 });
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)checkpointTradeLinkRecovery();
@@ -19375,72 +19046,6 @@ window.addEventListener('hashchange',()=>{
  }
  checkpointTradeLinkRecovery();
  tradeLinkRecoveryEditor=null;
- const materialView=materialSourcingView(nextHash);
- if(materialView&&materialSourcingNavigationReady()&&!pendingGlobalSearchItem&&!pendingNativeSearchSelection&&
-    materialSourcingHref('list',nextHash)===materialSourcingHref('list',approvedRouteHash)&&
-    workspaceApplicationRouteAccess(nextHash,state.context?.workspace_id).allowed){
-  const previous=approvedRouteHash;
-  if(selectMaterialSourcingView(materialView)){
-   approvedRouteHash=nextHash;
-   sidebarMobileOpen=false;
-   syncSidebarLayout();
-  }else if(previous&&previous!==nextHash){
-   rejectedRouteHash=previous;location.replace(previous);
-  }
-  return;
- }
- if(handleInventoryHash(nextHash)||handleProjectLeadsHash(nextHash))return;
- const intracomView=parseIntracomView(nextHash);
- if(intracomView&&intracomSidebarScope()&&workspaceApplicationRouteAccess(nextHash,state.context?.workspace_id).allowed){
-  const accepted=syncIntracom.select({view:intracomView,userId:auth.userId,workspaceId:state.context.workspace_id});
-  if(accepted!==null){
-   if(accepted){intracomAcceptedHash=nextHash;approvedRouteHash=nextHash;sidebarMobileOpen=false;syncSidebarLayout();}
-   else history.replaceState(null,'',location.pathname+location.search+intracomAcceptedHash);
-   return;
-  }
- }
- const evaluationView=parseEmployeeEvaluationView(nextHash);
- if(evaluationView&&evaluationSidebarScope()&&workspaceApplicationRouteAccess(nextHash,state.context?.workspace_id).allowed){
-  const previous=approvedRouteHash;
-  const selected=syncEmployeeEvaluation.select({userId:auth.userId,workspaceId:state.context.workspace_id,view:evaluationView});
-  if(selected===true){
-   approvedRouteHash=location.hash;
-   sidebarMobileOpen=false;
-   syncSidebarLayout();
-   return;
-  }
-  if(selected===false){
-   if(previous!==nextHash){rejectedRouteHash=previous;location.replace(previous);}
-   return;
-  }
- }
- const fuelTransRoute=parseFuelTransApplicationRoute(nextHash.split('?')[0].slice(2).split('/'));
- if(fuelTransRoute&&fuelTransSidebarScope()&&
-    workspaceApplicationRouteAccess(nextHash,state.context?.workspace_id).allowed&&
-    syncFuelTrans.navigate({route:fuelTransRoute.route,boardId:state.boardId,
-     workspaceId:state.context.workspace_id,userId:auth.userId})){
-  approvedRouteHash=nextHash;
-  sidebarMobileOpen=false;
-  syncSidebarLayout();
-  return;
- }
- const timeTrackerView=parseTimeTrackerSectionRoute(nextHash);
- if(timeTrackerView&&timeTrackerSidebarReady()&&
-    workspaceApplicationRouteAccess(nextHash,state.context?.workspace_id).allowed){
-  const previous=approvedRouteHash;
-  approvedRouteHash=nextHash;
-  sidebarMobileOpen=false;
-  syncSidebarLayout();
-  void selectTimeTrackerView(timeTrackerView).then(accepted=>{
-   if(accepted||location.hash!==nextHash||approvedRouteHash!==nextHash)return;
-   approvedRouteHash=previous;
-   if(previous!==nextHash){
-    rejectedRouteHash=previous;
-    location.replace(previous);
-   }
-  }).catch(notice);
-  return;
- }
  approvedRouteHash=nextHash;
  onRoute().catch(notice);
 });
@@ -19454,7 +19059,6 @@ window.addEventListener('beforeunload',event=>{
  }
 });
 window.addEventListener('keydown',event=>{
- if(event.defaultPrevented||event.isComposing)return;
  const ft3Dialog=root.querySelector('.ft3-refuel-dialog');
  if(ft3Dialog&&event.key==='Tab'){
   const focusable=[...ft3Dialog.querySelectorAll('button:not([disabled]),input:not([disabled])')];
@@ -19479,7 +19083,7 @@ window.addEventListener('keydown',event=>{
   if(state.ttOtModalOpen){state.ttOtModalOpen=false;render();}
 }});
 auth.onExpired=()=>{boardCacheChannel.stop();db.invalidateBoardCache();boardPreferences.clearMemory();ttWorkNoteDraft.clear();clearTimeTrackerGpsDiagnostics();mobileAccountChoices.clear();clearOrderIntake();mobileAccountEmail='';mobileClockRead=null;paseoReadRunId++;state.paseoManagement=null;timeTrackerPendingRecovery.clear(state.ttClockPending||timeTrackerClockScope());state.ttClockPending=null;globalSearchController?.close({restoreFocus:false});pendingGlobalSearchItem=null;pendingNativeSearchSelection=null;startupCriticalPath.clear();performanceProfileAbort?.abort();performanceProfileAbort=null;state.performanceBusy=false;state.performanceReport=null;invitationAcceptanceStatus='';// Keep an open invitation through session expiry so the user can sign in again.
- startupRecoveryActive=false;clearWs02dB3ForeignRlsFixture();state.ws02dB3RevokeArmed=false;closeWorkspacePanels();state.context=null;state.b4QaRunId++;state.b4QaBusy=false;state.b4QaReport=null;state.phaseBDenialRunId++;state.phaseBDenialBusy=false;state.phaseBDenialReport=null;state.frtSecurityResult=null;state.sec07Result=null;state.ws01B2RunId++;state.ws01B2Busy=false;state.ws01B2Result=null;state.ws02dB3RunId++;state.ws02dB3Busy=false;state.ws02dB3Report=null;state.ws02dB3HttpsRunId++;state.ws02dB3HttpsBusy=false;state.ws02dB3HttpsReport=null;state.ws02dB3RlsRunId++;state.ws02dB3RlsBusy=false;state.ws02dB3RlsReport=null;state.sec09Result=null;state.sec09RunId++;state.sec10Result=null;state.sec10RunId++;state.effectiveAccessResult=null;state.effectiveAccessRunId++;state.effectiveAccessBusy=false;state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.roleVerified=false;state.adminVerified=false;state.roleData=null;state.userRoleData=null;state.systemAdminData=null;state.systemAdminError='';state.boards=[];platformSync.stop();stopTimeTrackerClock();state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_INITIAL_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.ttGeofenceRunId++;state.ttGeofence=null;state.ttGeofenceDraft={};state.ttGeofenceAssignDraft={};state.ttGeofenceBusy=false;state.ttGeofenceError='';state.ttGeofenceSuccess='';state.inlineCell=null;state.inlineAddBusy=false;state.inlineCellBusy=false;clearBulkActivation();renderLogin('Session expired. Please sign in again.');};
+ startupRecoveryActive=false;clearWs02dB3ForeignRlsFixture();state.ws02dB3RevokeArmed=false;closeWorkspacePanels();state.context=null;state.b4QaRunId++;state.b4QaBusy=false;state.b4QaReport=null;state.phaseBDenialRunId++;state.phaseBDenialBusy=false;state.phaseBDenialReport=null;state.frtSecurityResult=null;state.sec07Result=null;state.ws01B2RunId++;state.ws01B2Busy=false;state.ws01B2Result=null;state.ws02dB3RunId++;state.ws02dB3Busy=false;state.ws02dB3Report=null;state.ws02dB3HttpsRunId++;state.ws02dB3HttpsBusy=false;state.ws02dB3HttpsReport=null;state.ws02dB3RlsRunId++;state.ws02dB3RlsBusy=false;state.ws02dB3RlsReport=null;state.sec09Result=null;state.sec09RunId++;state.sec10Result=null;state.sec10RunId++;state.effectiveAccessResult=null;state.effectiveAccessRunId++;state.effectiveAccessBusy=false;state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.roleVerified=false;state.adminVerified=false;state.roleData=null;state.userRoleData=null;state.systemAdminData=null;state.systemAdminError='';state.boards=[];platformSync.stop();stopTimeTrackerClock();state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_INITIAL_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.inlineCell=null;state.inlineAddBusy=false;state.inlineCellBusy=false;clearBulkActivation();renderLogin('Session expired. Please sign in again.');};
 let workspacePreferenceSyncPending=false;
 let workspacePreferenceSyncQueued=null;
 let pendingExternalSignIn=false;
@@ -19625,12 +19229,8 @@ globalSearchController=startGlobalSearch({
   userId:state.context.user_id,workspaceId:state.context.workspace_id
  }:null,
  getNavigation:()=>{
-  const registered=navigationApplications();
-  const applications=registered.map(application=>({
-   title:application.label,subtitle:application.name!==application.label?application.name:'Application',
-   href:application.href,isApplication:true
-  }));
-  if(!registered.some(application=>application.id==='frt'))return applications;
+  const applications=workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards);
+  if(!applications.some(application=>application.id==='frt'))return [];
   const hasCurrentFRTSnapshot=state.frtFinance?.status==='PASS'&&
    state.frtFinanceScopeKey===String(state.context?.user_id||'')+'|'+
     String(state.context?.workspace_id||'');
@@ -19654,14 +19254,11 @@ globalSearchController=startGlobalSearch({
     commands.push({id:'frt-company-'+company.code,title:'Switch company: '+company.code,
      subtitle:company.name,href:route({view:state.frtFinanceView||'tracker',companyCode:company.code})});
   }
-  return [...applications,...commands];
+  return commands;
  },
  getBoards:async()=>{
   const archived=await db.boards('archived').catch(()=>[]);
-  // Canonical app shells are not standalone Boards. Do not filter by display name.
-  const nativeIds=new Set(['orders','materials','evaluation','toolbox',...STANDALONE_APPLICATION_MODULE_KEYS]
-   .map(key=>WORK_MANAGEMENT_BOARD_IDS[key]));
-  return [...state.boards,...archived].filter(board=>!nativeIds.has(board.id));
+  return [...state.boards,...archived].filter(board=>!isStandaloneApplicationBoard(board));
  },
  searchRecords:async(query)=>{
   const [workspace,native]=await Promise.allSettled([

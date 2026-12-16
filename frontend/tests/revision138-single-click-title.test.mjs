@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {boardTable} from '../board/presentation/presentation.js';
+import {editableCellButton} from '../board/inline/inline-items.js';
+const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+const key='col:33333333-3333-4333-8333-333333333333';
+const columns=[{key:'record',title:'Item'},{key,title:'<Date & time>',description:'Date info'},{key:'status',title:'Status'}];
+const args={columns,rows:[],virtualize:false,selection:{enabled:true,selected:new Set()}};
+test('editable custom text is a native single-click button separate from info and menu controls',()=>{
+ const html=boardTable({...args,primaryEditable:true,editableColumnKeys:[key,'status']});
+ assert.match(html,/data-action="board-primary-label-edit"/);
+ assert.match(html,/data-action="board-column-title-edit" data-column-key="col:33333333-3333-4333-8333-333333333333" aria-label="Rename column &lt;Date &amp; time&gt;">&lt;Date &amp; time&gt;<\/button>/);
+ assert.equal((html.match(/data-action="board-column-title-edit"/g)||[]).length,1);
+ assert.match(html,/class="mb118-column-info"/);
+ assert.match(html,/data-action="board-column-context"/);
+ assert.doesNotMatch(boardTable(args),/board-column-title-edit|board-primary-label-edit/);
+});
+test('ordinary item title remains a single-click action and uses immediate local opening only for signed scope',()=>{
+ const html=editableCellButton({key:'record',item:{id:'x',title:'Example'},detail:{columns:[]},writable:true,cellContent:'<span>Example</span>'});
+ assert.match(html,/data-action="inline-cell-start"/);
+ const fn=app.slice(app.indexOf('async function startBoardInlineEdit('),app.indexOf('async function saveBoardInlineCell('));
+ assert.match(fn,/const immediateTitle=key==='record'&&enhancedBoardSearch\(\)&&auth\.isSignedIn/);
+ assert.match(fn,/if\(!immediateTitle&&\(col\.data_type!=='status'\|\|col\.virtual\)\)await verifyOrdinaryItemWrite\(boardId\)/);
+ assert.match(fn,/editor\?\.focus\(\)/);
+ const save=app.slice(app.indexOf('async function saveBoardInlineCell('),app.indexOf('async function saveGroupInline('));
+ assert.match(save,/const fresh=await verifyOrdinaryItemWrite\(boardId\)/);
+ assert.match(save,/await db\.setBoardCellCas\(item\.id,col\.id,value,stateCell\.expected\)/);
+});
+test('custom header edits the clicked group and keeps signed scope and revision checks on commit',()=>{
+ assert.match(app,/editableColumnKeys:primaryEditable&&enhancedBoardSearch\(\)&&canManuallyEditBoard/);
+ assert.match(app,/case 'board-column-title-edit':[\s\S]{0,250}button\.closest\('th\[data-column-key\]'\)/);
+ const fn=app.slice(app.indexOf('function beginBoardQuickColumnRename('),app.indexOf('function contextualColumnCreate('));
+ assert.match(fn,/clickedHeader\?\.isConnected&&clickedHeader\.dataset\.columnKey===key\?clickedHeader/);
+ assert.match(fn,/const snapshot=inlineColumnSnapshot\(\)/);
+ assert.match(fn,/const fresh=await verifyInlineColumnBoard\(snapshot\);\s*if\(!sameScope\(\)\)/);
+ assert.match(fn,/await boardStructureClient\.mutate/);
+ assert.match(fn,/event\.key==='Enter'/);
+ assert.match(fn,/event\.key==='Escape'/);
+ assert.match(fn,/field\.addEventListener\('blur'/);
+});

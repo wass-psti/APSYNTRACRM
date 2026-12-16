@@ -42,8 +42,8 @@ try {
   );
   assert.equal(
     await page.locator('[name="expenseCategory"] option').count(),
-    72,
-    "placeholder plus 71 canonical expense categories",
+    71,
+    "placeholder plus 70 canonical expense categories",
   );
   assert.equal(
     await page.locator('[name="department"] option').count(),
@@ -96,33 +96,20 @@ try {
 
   await page
     .locator('[name="expenseCategory"]')
-    .selectOption("Christmas Party Expenses");
+    .selectOption("DC Supplies & Materials Expense");
   await page.locator('[name="expenseAmount"]').fill("120.50");
-  assert.equal(await page.locator('[name="expenseCategory"] optgroup[label="EXPENSES"] option[value="Christmas Party Expenses"]').count(), 1);
   await page.locator("[data-frt-add-expense]").click();
   assert.equal(await page.locator('[name="expenseCategory"]').count(), 2);
   await page.locator('[name="expenseCategory"]').nth(1).selectOption("Freight In");
   await page.locator('[name="expenseAmount"]').nth(1).fill("85.25");
 
-  const po=page.locator('[name="poExpenseNumber"]');
-  assert.equal(await po.evaluate(element=>element.required),false);
-  assert.equal(await page.locator('[data-frt-po-options] option').count(),3);
-  await page.locator('[data-frt-po-options]').selectOption('legacy:cccccccc-cccc-4ccc-8ccc-cccccccccccc');
-  assert.equal(await po.inputValue(),'PO-001');
-  await page.waitForFunction(()=>document.querySelector('[data-frt-po-status]').textContent.includes('1234.56'));
-  await po.fill('MANUAL-PO');
-  await page.waitForFunction(()=>document.querySelector('[data-frt-po-options]').options.length===1);
-  assert.equal(await page.locator('[name="poExpenseOrderId"]').inputValue(),'');
-  await po.fill('PO-001');
-  await page.waitForFunction(()=>document.querySelector('[data-frt-po-options]').options.length===3);
-  await page.locator('[data-frt-po-options]').selectOption('native:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
   await page.locator(".frt-wizard-next").click();
   assert.equal(await step(), "2");
   await page.locator(".frt-wizard-back").click();
   assert.equal(await step(), "1");
   assert.equal(
     await page.locator('[name="expenseCategory"]').nth(0).inputValue(),
-    "Christmas Party Expenses",
+    "DC Supplies & Materials Expense",
   );
   assert.equal(
     await page.locator('[name="expenseCategory"]').nth(1).inputValue(),
@@ -136,7 +123,7 @@ try {
   assert.equal(await step(), "3");
 
   assert.equal(await page.locator('[name="requestName"]').inputValue(),
-    "Christmas Party Expenses, Freight In - WASS - 205.75");
+    "DC Supplies & Materials Expense, Freight In - WASS - 205.75");
   await page.locator('[name="department"]').selectOption("Engineering");
   await page
     .locator('[name="description"]')
@@ -149,16 +136,12 @@ try {
   assert.equal(submitted.companyCode, "WASS");
   assert.equal(submitted.fundSource, "CASH IN BANK – WASS – BPI");
   assert.equal(submitted.department, "Engineering");
-  assert.equal(submitted.title, "Christmas Party Expenses, Freight In - WASS - 205.75");
+  assert.equal(submitted.title, "DC Supplies & Materials Expense, Freight In - WASS - 205.75");
   assert.deepEqual(submitted.items, [
-    { category: "Christmas Party Expenses", amount: "120.50" },
+    { category: "DC Supplies & Materials Expense", amount: "120.50" },
     { category: "Freight In", amount: "85.25" },
   ]);
   assert.equal(submitted.recipientName, "");
-  assert.equal(submitted.poExpenseNumber,'PO-001');
-  assert.equal(submitted.poExpenseOrderId,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
-  assert.equal(submitted.poExpenseRecordKind,'native');
-  assert.equal(submitted.orderIntakeNo,'OI-2026-01');
 
   const bounds = await page.locator(".frt-wizard-modal").evaluate((element) => {
     const rect = element.getBoundingClientRect();
@@ -170,8 +153,8 @@ try {
       ).overflowY,
     };
   });
-  assert.equal(bounds.width, 928);
-  assert.equal(bounds.height, 764);
+  assert.ok(bounds.width <= 760 && bounds.width > 400);
+  assert.ok(bounds.height <= 730 && bounds.height >= 450);
   assert.equal(bounds.overflow, "auto");
 
   const restored = await page.evaluate(() =>
@@ -227,74 +210,12 @@ try {
   });
   assert.ok(mobile.width <= 390 && mobile.width >= 300);
   assert.equal(mobile.columns, 1);
-  const layoutCases = [
-    [1440, 900, 928, 2],
-    [1280, 800, 928, 2],
-    [834, 720, 798, 2],
-    [621, 540, 585, 2],
-    [620, 680, 602, 1],
-    [390, 780, 372, 1],
-    [320, 568, 302, 1],
-  ];
-  for (const theme of ["light", "dark"]) {
-    await page.evaluate((value) => {
-      document.documentElement.dataset.apsMondayTheme = value;
-    }, theme);
-    for (const [width, height, expectedWidth, columns] of layoutCases) {
-      await page.setViewportSize({ width, height });
-      for (const stage of [1, 2, 3]) {
-        const layout = await page.locator(".frt-wizard-modal").evaluate((dialog, stage) => {
-          window.__setWizardStep(stage);
-          const rect = dialog.getBoundingClientRect();
-          const header = dialog.querySelector(".modal-head").getBoundingClientRect();
-          const scroller = dialog.querySelector(".frt-wizard-scroll");
-          const body = scroller.getBoundingClientRect();
-          const footer = dialog.querySelector(".modal-actions").getBoundingClientRect();
-          const grid = dialog.querySelector("[data-frt-step]:not([hidden]) .frt-wizard-grid");
-          const inBox = (box, outer) => box.left >= outer.left - 1 && box.right <= outer.right + 1;
-          const buttonsFit = [...dialog.querySelectorAll(".modal-actions button:not([hidden])")]
-            .every((button) => {
-              const box = button.getBoundingClientRect();
-              const range = document.createRange();
-              range.selectNodeContents(button);
-              return inBox(box, footer) && inBox(range.getBoundingClientRect(), box);
-            });
-          // Different button heights can share a centered flex row.
-          const boxes = [...dialog.querySelectorAll(".modal-actions button:not([hidden])")]
-            .map((button) => button.getBoundingClientRect());
-          const sameRow = Math.max(...boxes.map((box) => box.top)) <
-            Math.min(...boxes.map((box) => box.bottom));
-          return {
-            width: Math.round(rect.width),
-            columns: getComputedStyle(grid).gridTemplateColumns.split(" ").length,
-            fitsViewport: rect.left >= 0 && rect.right <= innerWidth + 1 &&
-              rect.top >= 0 && rect.bottom <= innerHeight + 1,
-            onlyBodyScrolls: header.bottom <= body.top && body.height > 100 &&
-              footer.top >= body.bottom && footer.bottom <= rect.bottom + 1 &&
-              scroller.scrollWidth <= scroller.clientWidth + 1 &&
-              document.documentElement.scrollWidth <= innerWidth,
-            buttonsFit,
-            sameRow,
-            poFits: stage!==1||[...dialog.querySelectorAll('[data-frt-po-expense] input:not([type=hidden]),[data-frt-po-options]')].every(control=>inBox(control.getBoundingClientRect(),body)),
-            debug: [header.bottom, body.top, body.bottom, body.height, footer.top, footer.bottom, rect.bottom, scroller.scrollWidth, scroller.clientWidth, document.documentElement.scrollWidth],
-          };
-        }, stage);
-        const label = theme + " " + width + "x" + height + " step " + stage;
-        assert.equal(layout.width, expectedWidth, label);
-        assert.equal(layout.columns, columns, label);
-        assert.equal(layout.fitsViewport && layout.onlyBodyScrolls && layout.buttonsFit && layout.poFits, true,
-          label + " " + JSON.stringify(layout));
-        if (width >= 621) assert.equal(layout.sameRow, true, label + " " + JSON.stringify(layout));
-      }
-    }
-  }
-
   assert.deepEqual(errors, []);
 
   process.stdout.write(
     "CP_FT_DROPDOWN_01A_BROWSER_PASS: " +
       JSON.stringify({
-        canonicalCategories: 71,
+        canonicalCategories: 70,
         canonicalFundSources: 13,
         canonicalDepartments: 6,
         legacyExpenseAndFundSourceValues: true,

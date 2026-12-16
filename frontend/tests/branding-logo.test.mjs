@@ -2,6 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {brandLogoUrl} from '../brand-logo.js';
+import {renderAuthMarkup} from '../auth/markup.js';
+import {renderOjtIdentityGate} from '../apps/TimeTracker/ojt-identity-gate.js';
 
 const logoPath='frontend/apsyntra-logo.webp';
 const bytes=readFileSync(logoPath);
@@ -20,23 +24,31 @@ test('uploaded brand asset is a small, valid WebP image',()=>{
 });
 
 test('sidebar, login, access denied and browser favicon retain uploaded branding',()=>{
- const ref='src="./frontend/apsyntra-logo.webp"';
- assert.equal(((app+login).match(/src="\.\/frontend\/apsyntra-logo\.webp"/g)||[]).length,3);
+ const resolver=readFileSync('frontend/brand-logo.js','utf8');
+ const ojt=readFileSync('frontend/apps/TimeTracker/ojt-identity-gate.js','utf8');
+ assert.match(resolver,/new URL\('\.\/apsyntra-logo\.webp', import\.meta\.url\)\.href/);
  assert.doesNotMatch(app,/<span class="brand-mark(?: csp-u059)?"[^>]*>A<\/span>/);
- assert.match(app,/class="brand-mark" src="\.\/frontend\/apsyntra-logo\.webp" alt=""/);
- assert.match(login,/class="brand-mark" src="\.\/frontend\/apsyntra-logo\.webp" alt=""/);
- assert.match(app,/class="brand-mark csp-u059" src="\.\/frontend\/apsyntra-logo\.webp" alt=""/);
+ assert.ok(app.includes('class="brand-mark" src="${e(brandLogoUrl)}"'));
+ assert.ok(login.includes('class="brand-mark" src="${escapeHtml(brandLogoUrl)}"'));
+ assert.ok(app.includes(`class="brand-mark csp-u059" src="'+e(brandLogoUrl)+'"`));
+ assert.ok(ojt.includes(`class="brand-mark" src="'+escape(brandLogoUrl)+'"`));
+ assert.doesNotMatch(app+login+ojt,/src="\.\/frontend\/apsyntra-logo\.webp"/);
  assert.doesNotMatch(html,/aps-init-brand-icon/);
  assert.doesNotMatch(loadingCss,/aps-init-brand-icon/);
  assert.match(html,/id="apsyntra-init"/);
  assert.match(html,/class="aps-init-name"/);
  assert.match(html,/<link rel="icon" href="\.\/frontend\/apsyntra-logo\.webp" type="image\/webp"\/>/);
  assert.ok(css.includes('.brand-mark{display:block;'));
- assert.ok(app.includes(ref));
 });
 
 test('live Pages smoke verifies the new same-origin brand asset and WebP content type',()=>{
  assert.ok(smoke.includes("'frontend/apsyntra-logo.webp'"));
  assert.match(smoke,/suffix==='webp'\?type\.includes\('image\/webp'\)/);
  assert.doesNotMatch(html,/https?:\/\/[^"]*logo\.(?:png|webp)/);
+});
+
+test('runtime logo resolver uses the real original asset and markup uses the resolved URL',()=>{
+ assert.deepEqual(readFileSync(fileURLToPath(brandLogoUrl)),bytes);
+ assert.ok(renderAuthMarkup().includes(`src="${brandLogoUrl}"`));
+ assert.ok(renderOjtIdentityGate({current:()=>false},null).includes(`src="${brandLogoUrl}"`));
 });

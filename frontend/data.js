@@ -1,3 +1,4 @@
+import {isItemId,itemIdSettings} from './board/columns/item-id.js';
 import {ApiError} from './session.js';
 import {normalizeNativeApplicationBoardContext} from './native-application-access.js';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -133,7 +134,9 @@ function stableRequestValue(value){
 // never broadcast invalidations or cache completed permission decisions.
 // Unknown RPCs remain conservative: invalidate locally before execution.
 const BOARD_READ_RPC=new Set([
- 'wm_get_board_shell','wm_get_board_items_page',
+ 'wm_r142_item_updates_read_v1',
+ 'wm_group_destinations_v1',
+ 'wm_get_board_shell','wm_get_board_items_page','wm_board_subitems_read_v1',
  'wm_auth_access_context','work_board_access','wm_list_boards',
  'native_application_board_context','tl03_board_projection','tl03_native_activity',
  // Signed workspace discovery is a read-only lifecycle contract.
@@ -142,7 +145,7 @@ const BOARD_READ_RPC=new Set([
  'apsyntra_app_order_read','apsyntra_workspace_member_avatars','timetracker_notifications',
  'wm_search_workspace_content',
  'wm_board_ui_read','wm_list_board_events','wm_list_board_events_page',
- 'wm_import_extended_refs_read',
+ 'wm_import_extended_refs_read','wm_board_recovery_history','wm_r143_group_history_v2','wm_board_item_id_read','wm_board_column_descriptions_read',
  'apsyntra_crm_my_effective_access',
  'apsyntra_role_is_admin','apsyntra_role_is_bootstrap',
  // Signed STABLE role snapshots are verified reads, not unknown operations.
@@ -154,7 +157,7 @@ const BOARD_READ_RPC=new Set([
  'tl03_documents_page','tl03_document_read','tl03_document_history','tl03_document_revision_bundle',
  // Assigned reviewer projection is read-only despite its VOLATILE PL/pgSQL wrapper.
  'tl03_assigned_documents',
- 'fueltrack_v3_read','fueltrack_v3_shared_summary_read','fueltrack_v3_analytics','fueltrack_v3_audit_read',
+ 'fueltrack_v3_read','fueltrack_v3_analytics','fueltrack_v3_audit_read',
  'fueltrack_v3_receipt_prepare','fueltrack_v3_receipt_read',
  // Existing application read contracts used by concurrent native search.
  // Project Leads registry and exact lead detail are STABLE signed read projections.
@@ -162,10 +165,6 @@ const BOARD_READ_RPC=new Set([
  'frt_bootstrap','frt_board_list_safe','frt_board_dashboard_safe',
  'frt_liquidation_aging_company','frt_restricted_request_detail','frt_ic_snapshot','frt_bank_execution_snapshot',
  'frt_archive_list','frt_reference_read','frt_edit_request_snapshot',
- 'frt_po_expense_options','order_intake_linked_expenses',
- 'frt_assignable_people','frt_request_assignment','frt_liquidation_snapshot','frt_list_saved_recipients',
- 'mrh_board_item_tasks_read','mrh_pricing_board_projection','mrh_pricing_context',
- 'mrh_procurement_read','mrh_read_forex_board_rates','mrh_read_quote_pricing_links','mrh_review_selected_quote_pricing',
  'charter_dispatch',
  'has_module_access','list_module_directory','list_module_state',
  // Signed STABLE, self-only FuelTrans edit receipt; never invalidate board reads.
@@ -186,7 +185,6 @@ const BOARD_READ_RPC=new Set([
  'mrh_sourcing_board_viewer_read',
  'employee_evaluation_management_snapshot','employee_evaluation_my_snapshot','employee_evaluation_personnel_snapshot_v1',
  'fm1_service_status_v1','fm1_list_tickets_v1','fm1_ticket_detail_v1',
- 'fueltrans_notification_inbox_v1',
  'fm1_notification_inbox_v1','fm1_deadline_warning_policy_v1','fm1_operational_report_v1',
  'inventory_snapshot_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_metrics_v1','inventory_batches_v1','inventory_stock_overview_v1','inventory_item_labels_v1','inventory_purchases_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1','inventory_purchase_context_v1','inventory_report_v1','inventory_operational_summary_v1','inventory_identifier_lookup_v1','inventory_replenishment_policy_v1',
  'chatroom_directory_v1','chatroom_list_conversations_v1','chatroom_list_messages_v1',
@@ -195,12 +193,13 @@ const BOARD_READ_RPC=new Set([
 // can silently miss full RPC names, preventing successful writes from
 // publishing cross-window invalidation hints.
 const BOARD_MUTATION_RPC=new Set([
+ 'wm_r142_group_appearance_v1','wm_r142_item_update_post_v1',
  // Core board structure, item and import writes.
- 'wm_add_board_group','wm_add_board_item','wm_create_board','wm_create_board_configured',
+ 'wm_r143_group_lifecycle_v2','wm_group_operation_v1','wm_add_board_group','wm_move_board_group','wm_add_board_item','wm_create_board','wm_create_board_configured',
  'wm_delete_board_item','wm_delete_board_permanently','wm_import_board_wizard_atomic','wm_managed_board_delete_empty_group',
  'wm_set_board_cell_if_current','wm_set_board_status_labels',
- 'wm_update_board_group','wm_update_board_item','wm_board_bulk_mutate',
- 'wm_board_card_mutate','wm_board_group_cas','wm_board_schema_mutate','wm_board_ui_save',
+ 'wm_update_board_group','wm_update_board_item','wm_board_bulk_mutate','wm_board_subitems_mutate_v1',
+ 'wm_board_card_mutate','wm_board_group_cas','wm_board_schema_mutate','wm_board_ui_save','wm_board_item_id_configure','wm_board_column_description',
  // Workspace lifecycle mutations.
  'wm_ws01_config_update','wm_ws01_create','wm_ws01_select',
  // Collaboration and module writes rendered inside CRM board workspaces.
@@ -212,9 +211,7 @@ const BOARD_MUTATION_RPC=new Set([
  'toolbox_issues_reply_update','toolbox_issues_unregister_attachment',
  'toolbox_issues_confirm_attachment_purged',
  'toolbox_issues_timer_start','toolbox_issues_timer_stop',
- 'mrh_board_item_tasks_write','mrh_create_material_atomic','mrh_edit_material_atomic',
- 'mrh_save_pricing_atomic','mrh_save_selected_quote_pricing',
- 'mrh_requestor_register_create_v1','mrh_sourcing_sensitive_write',
+ 'mrh_board_item_tasks_write','mrh_create_material_atomic','mrh_sourcing_sensitive_write',
  'fueltrack_v3_submit','fueltrack_v3_decide',
  'fueltrack_v3_mark_refueled','fueltrack_v3_complete','fueltrack_v3_attach_receipt',
  'timetracker_attendance_commit_v2',
@@ -229,7 +226,7 @@ const BOARD_MUTATION_RPC=new Set([
  // Fund Release Tracker, role and profile writes.
  'frt_add_comment','frt_assign_request_person','frt_create_request','frt_ic_create_obligation',
  'frt_ic_record_settlement','frt_record_bank_execution','frt_request_action',
- 'frt_restore_request','frt_save_recipient','frt_set_recipient_qr',
+ 'frt_request_assignment','frt_restore_request','frt_save_recipient','frt_set_recipient_qr',
  'frt_set_request_filing_status','frt_submit_liquidation_v2','frt_update_request_date_cas',
  'frt_correct_request_payee_cas','frt_register_attachment','frt_edit_request_cas',
  'apsyntra_crm_platform_role_set','apsyntra_role_manage_user_access',
@@ -243,8 +240,7 @@ const BOARD_MUTATION_RPC=new Set([
 // Domain writes outside the board data model must not flush unrelated board
 // snapshots or publish board mutation broadcasts.
 const DOMAIN_MUTATION_RPC=new Set([
- 'apsyntra_org_teams_change','frt_update_company_profile_v2',
- 'mrh_capture_forex_board_fx','mrh_capture_latest_fx','mrh_procurement_apply',
+ 'apsyntra_org_teams_change',
  // This catalog RPC lazily initializes the existing department catalog.
  // It is VOLATILE in production and must not receive read retries/coalescing.
  'timetracker_department_catalog_snapshot',
@@ -257,16 +253,12 @@ const DOMAIN_MUTATION_RPC=new Set([
 ]);
 
 const NON_BOARD_DOMAIN_RPC=new Set([
- // Volatile receipt lookup takes a transaction advisory lock; do not coalesce
- // or retry it, but it must not invalidate an unrelated signed workspace read.
- 'mrh_material_create_receipt',
  'material_request_hub_bootstrap','material_request_hub_directory',
  'material_request_hub_list_requests','material_request_hub_get_request',
  'fm1_service_status_v1','fm1_list_tickets_v1','fm1_ticket_detail_v1',
  'fm1_create_ticket_v1','fm1_transition_ticket_v1','fm1_record_milestone_v1',
  'fm1_record_priority_v1','fm1_request_hold_v1','fm1_validate_hold_v1',
  'fm1_end_hold_v1','fm1_assign_ticket_v1','fm1_add_conversation_v1',
- 'fueltrans_notification_read_v1',
  'fm1_notification_inbox_v1','fm1_notification_mark_read_v1',
  'order_intake_legacy_change','order_intake_legacy_update_details','order_intake_recipient_options',
  'order_intake_bind_recipient','order_intake_notification_read','order_intake_record_confirmation',
@@ -285,13 +277,10 @@ export class DomainApi {
   this.readRequests=new Map();
   this.effectiveAccessPending=new Map();
   this.contextPending=new Map();
-  this.uncategorizedPending=new Set();
-  this.contextDiagnostics=[];
-  this.contextInvalidationReason='none';
   this.onBoardMutation=null;
   this.extendedRefsSupported=null;
  }
- invalidateBoardCache(boardId=null,{revision=null,invalidateContext=true,reason='explicit-reset'}={}){
+ invalidateBoardCache(boardId=null,{revision=null,invalidateContext=true}={}){
   if(boardId!==null){
    if(!validUuid(boardId))return false;
    const prior=this.boardReadCache.get(boardId);
@@ -309,7 +298,6 @@ export class DomainApi {
   if(boardId===null){
    if(invalidateContext===true){
     this.contextReadGeneration++;
-    this.contextInvalidationReason=['workspace-transition','session-reset','uncategorized-operation','cross-tab','explicit-reset'].includes(reason)?reason:'explicit-reset';
     this.contextPending.clear();
    }
    this.boardReadCache.clear();
@@ -457,9 +445,8 @@ export class DomainApi {
    const boardMutates=BOARD_MUTATION_RPC.has(name);
    const mutates=boardMutates||DOMAIN_MUTATION_RPC.has(name);
    const knownRead=BOARD_READ_RPC.has(name);
-   const uncategorized=!mutates&&!knownRead&&!NON_BOARD_DOMAIN_RPC.has(name);
    // Unknown calls may mutate: preserve the original fail-closed behavior.
-   if(uncategorized)this.invalidateBoardCache(null,{reason:'uncategorized-operation'});
+   if(!mutates&&!knownRead&&!NON_BOARD_DOMAIN_RPC.has(name))this.invalidateBoardCache();
    const requestPath='/rest/v1/rpc/'+name;
    const requestOptions={method:'POST',body:args,...options,
     requestKind:mutates?'mutation':knownRead?'read':(options.requestKind||'unknown'),
@@ -482,24 +469,17 @@ export class DomainApi {
      request=pending;
     }
    }
-   if(uncategorized){
-    const tracked=Promise.resolve(request);
-    this.uncategorizedPending.add(tracked);
-    const cleanup=()=>this.uncategorizedPending.delete(tracked);
-    tracked.then(cleanup,cleanup);
-   }
    if(!mutates)return request;
    return Promise.resolve(request).then(result=>{
     // Commit-time invalidation avoids evicting valid snapshots on denied writes.
     // A missing board identifier invalidates all boards rather than guessing.
-    const workspaceSelection=name==='wm_ws01_select';
-    const selectionChanged=result?.switched===true&&this.auth?.isSignedIn===true&&this.auth.userId===userId;
-    if(boardMutates&&(!workspaceSelection||selectionChanged)){
-     const boardId=!workspaceSelection&&validUuid(args?.p_board_id)?args.p_board_id:null;
-     // A successful board/domain write can invalidate board snapshots, but
-     // only a confirmed workspace selection changes signed context.
-     this.invalidateBoardCache(boardId,workspaceSelection
-      ?{reason:'workspace-transition'}:{invalidateContext:false});
+    if(boardMutates){
+     const boardId=validUuid(args?.p_board_id)?args.p_board_id:null;
+     this.invalidateBoardCache(boardId);
+     if(name==='wm_group_operation_v1'&&validUuid(args?.p_destination_id)&&args.p_destination_id!==boardId){
+      this.invalidateBoardCache(args.p_destination_id);
+      try{this.onBoardMutation?.({boardId:args.p_destination_id,revision:null});}catch{}
+     }
      try{
       const revision=typeof result?.board?.updated_at==='string'?result.board.updated_at:null;
       this.onBoardMutation?.({boardId,revision});
@@ -534,28 +514,13 @@ export class DomainApi {
     throw new ApiError('Signed effective-access context changed during loading.',409);
    return structuredClone(data);
  }
- getWorkspaceContextDiagnostics(){
-   return this.contextDiagnostics.map(event=>({...event}));
- }
- async context({expectedWorkspaceId=null,allowInitialRecovery=false,retryInvalidated=true,source='context'}={}){
+ async context({expectedWorkspaceId=null}={}){
    const userId=this.auth?.userId;
    const token=this.auth?.accessToken;
    const generation=this.contextReadGeneration;
-   const startedAt=Date.now();
-   const sameSession=()=>this.auth?.isSignedIn===true&&this.auth.userId===userId&&
-    typeof token==='string'&&token.length>0&&this.auth.accessToken===token;
-   const validScope=ctx=>ctx?.profile?.status==='active'&&validUuid(ctx.workspace_id)&&ctx.user_id===userId;
-   const record=(outcome,scopeChanged=false)=>{
-    const label=['startup','background','native-app','company-profile','tradelink-analytics','context'].includes(source)?source:'context';
-    this.contextDiagnostics.push(Object.freeze({
-     source:label,outcome,elapsedMs:Math.max(0,Date.now()-startedAt),generation,
-     generationChanged:this.contextReadGeneration!==generation,
-     invalidationReason:this.contextReadGeneration!==generation?this.contextInvalidationReason:'none',
-     userChanged:this.auth?.userId!==userId,tokenChanged:this.auth?.accessToken!==token,scopeChanged
-    }));
-    if(this.contextDiagnostics.length>32)this.contextDiagnostics.shift();
-   };
-   const changedScope=()=>new ApiError('Signed workspace scope changed during request.',409,'WORKSPACE_CONTEXT_CHANGED');
+   // Production sessions carry both values. Legacy/test adapters without an
+   // access token retain their existing single-call behavior and are not
+   // eligible for request sharing.
    const key=validUuid(userId)&&typeof token==='string'&&token.length>0?
     JSON.stringify([userId,token,generation]):null;
    let pending=key?this.contextPending.get(key):null;
@@ -563,71 +528,38 @@ export class DomainApi {
     pending=this.rpc('wm_auth_access_context');
     if(key){
      this.contextPending.set(key,pending);
-     const cleanup=()=>{if(this.contextPending.get(key)===pending)this.contextPending.delete(key);};
+     const cleanup=()=>{
+      if(this.contextPending.get(key)===pending)
+       this.contextPending.delete(key);
+     };
      Promise.resolve(pending).then(cleanup,cleanup);
     }
    }
-   let ctx;
-   try{ctx=await pending;}
-   catch(error){record('rpc-rejected');throw error;}
-   if(this.auth?.userId!==userId||this.auth?.isSignedIn===false){
-    record('identity-changed');
-    throw new ApiError('Signed workspace context changed during loading.',409,'SIGNED_CONTEXT_IDENTITY_CHANGED');
-   }
+   const ctx=await pending;
+   if(this.auth?.userId!==userId)
+    throw new ApiError('Signed workspace context changed during loading.',409);
    if(this.contextReadGeneration!==generation){
-    const invalidated=new ApiError('Signed workspace context changed during loading.',409,
-     sameSession()?'SIGNED_CONTEXT_INVALIDATED':'SIGNED_CONTEXT_SESSION_CHANGED');
-    const originalScope=validScope(ctx)?ctx.workspace_id:null;
-    if(this.contextInvalidationReason==='uncategorized-operation'){
-     const pendingUncategorized=[...this.uncategorizedPending];
-     if(pendingUncategorized.length)await Promise.allSettled(pendingUncategorized);
-    }
-    if(!sameSession()){
-     record('session-changed');
-     throw new ApiError('Signed workspace context changed during loading.',409,'SIGNED_CONTEXT_SESSION_CHANGED');
-    }
-    if(originalScope&&validUuid(expectedWorkspaceId)&&originalScope!==expectedWorkspaceId){
-     record('workspace-changed',true);
-     throw changedScope();
-    }
-    const recoverUnscopedInvalidation=this.contextInvalidationReason==='uncategorized-operation';
-    const recoverExplicitReset=this.contextInvalidationReason==='explicit-reset'&&
-     (allowInitialRecovery||validUuid(expectedWorkspaceId));
-    const recoverableInvalidation=recoverUnscopedInvalidation||recoverExplicitReset;
-    const singleContextInvalidation=this.contextReadGeneration===generation+1;
-    const unresolvedUncategorized=this.uncategorizedPending.size>0;
-    const intendedScope=validUuid(expectedWorkspaceId)?expectedWorkspaceId:
-     (recoverableInvalidation?originalScope:null);
-    // A conservative unknown-RPC invalidation may race an unrelated signed
-    // read. Recover once only against the workspace returned by that read;
-    // the fresh authoritative response must still confirm the same scope.
-    // Native initialization owns the retry for its paired context/board reads.
-    // Only a validated original workspace can be carried to that fresh pair.
-    if(originalScope)Object.defineProperty(invalidated,'originalWorkspaceId',{value:originalScope});
-    if(!retryInvalidated||!recoverableInvalidation||!intendedScope||originalScope!==intendedScope||
-       unresolvedUncategorized||!singleContextInvalidation){
-     record('superseded',!!intendedScope&&!!originalScope&&intendedScope!==originalScope);
-     throw invalidated;
-    }
-    record('superseded-retrying');
-    const fresh=await this.context({expectedWorkspaceId:intendedScope,retryInvalidated:false,source});
-    if(!sameSession()){
-     record('session-changed');
-     throw new ApiError('Signed workspace context changed during loading.',409,'SIGNED_CONTEXT_SESSION_CHANGED');
-    }
-    record('recovered');
+    const invalidated=new ApiError('Signed workspace context changed during loading.',409,'SIGNED_CONTEXT_INVALIDATED');
+    // Only a local generation conflict is recoverable. An explicit intended
+    // workspace, unchanged signed actor/token and valid original scope are
+    // mandatory. Never retry an RPC rejection or reuse its discarded response.
+    const sameSession=()=>this.auth?.isSignedIn===true&&this.auth.userId===userId&&
+      typeof token==='string'&&token.length>0&&this.auth.accessToken===token;
+    if(!validUuid(expectedWorkspaceId)||!validUuid(userId)||!sameSession()||
+       ctx?.user_id!==userId||ctx?.workspace_id!==expectedWorkspaceId||
+       ctx?.profile?.status!=='active')throw invalidated;
+    // No expected scope on the nested call: at most one authoritative reread.
+    const fresh=await this.context();
+    if(!sameSession())throw invalidated;
+    if(fresh.user_id!==userId||fresh.workspace_id!==expectedWorkspaceId)
+     throw new ApiError('Signed workspace scope changed during request.',409,'WORKSPACE_CONTEXT_CHANGED');
     return fresh;
    }
-   if(!validScope(ctx)){
-    record('access-unverified');
+   if(!ctx||ctx.profile?.status!=='active'||!validUuid(ctx.workspace_id)||
+      ctx.user_id!==userId)
     throw new ApiError('Your account has no active workspace access.',403);
-   }
-   if(validUuid(expectedWorkspaceId)&&ctx.workspace_id!==expectedWorkspaceId){
-    record('workspace-changed',true);
-    throw changedScope();
-   }
-   // No completed authorization cache; each caller receives an isolated result.
-   record('verified');
+   // Coalesce only overlapping reads. Every later call obtains a fresh
+   // server-authoritative context; each caller receives an isolated object.
    return structuredClone(ctx);
  }
  async searchWorkspaceContent(query,limit=40){
@@ -669,35 +601,32 @@ export class DomainApi {
    if(!Array.isArray(data))throw new ApiError('Unexpected board list response.');
    return structuredClone(data);
  }
- async nativeApplicationBoardContext(moduleId,{retryInvalidated=true,expectedWorkspaceId=null}={}){
+ async nativeApplicationBoardContext(moduleId,{retryInvalidated=true}={}){
    const userId=this.auth?.userId;
    const token=this.auth?.accessToken;
    const generation=this.contextReadGeneration;
    if(!validUuid(userId)||typeof token!=='string'||!token)
     throw new ApiError('Signed native application context is unavailable.',403);
-   const sameSession=()=>this.auth?.isSignedIn!==false&&this.auth?.userId===userId&&this.auth?.accessToken===token;
+   const sameSession=()=>this.auth?.userId===userId&&this.auth?.accessToken===token;
    // A cross-tab refresh may invalidate only the context generation while
    // these read-only requests are in flight. Re-read once in that case; never
    // reuse a response from a changed signed user or access token.
-   const retryFresh=workspaceId=>this.nativeApplicationBoardContext(moduleId,{retryInvalidated:false,expectedWorkspaceId:workspaceId});
-   const [contextResult,boardResult]=await Promise.allSettled([
-    this.context({expectedWorkspaceId,retryInvalidated:false,source:'native-app'}),
-    this.rpc('native_application_board_context',{p_module_id:moduleId})
-   ]);
-   // A board RPC rejection is authoritative even if the context raced too.
-   if(boardResult.status==='rejected')throw boardResult.reason;
-   if(contextResult.status==='rejected'){
-    const error=contextResult.reason;
-    if(retryInvalidated&&sameSession()&&error?.code==='SIGNED_CONTEXT_INVALIDATED'&&
-       validUuid(error.originalWorkspaceId)&&(!expectedWorkspaceId||expectedWorkspaceId===error.originalWorkspaceId))
-     return retryFresh(error.originalWorkspaceId);
+   const retryFresh=()=>this.nativeApplicationBoardContext(moduleId,{retryInvalidated:false});
+   let context,payload;
+   try{
+    [context,payload]=await Promise.all([
+     this.context(),
+     this.rpc('native_application_board_context',{p_module_id:moduleId})
+    ]);
+   }catch(error){
+    if(retryInvalidated&&sameSession()&&this.contextReadGeneration!==generation)
+     return retryFresh();
     throw error;
    }
-   const context=contextResult.value,payload=boardResult.value;
    if(!sameSession())
     throw new ApiError('Signed native application context changed during resolution.',409);
    if(this.contextReadGeneration!==generation){
-    if(retryInvalidated&&validUuid(context?.workspace_id))return retryFresh(context.workspace_id);
+    if(retryInvalidated)return retryFresh();
     throw new ApiError('Signed native application context changed during resolution.',409);
    }
    if(context?.user_id!==userId||context?.profile?.status!=='active')
@@ -712,6 +641,18 @@ export class DomainApi {
      'INVALID_NATIVE_APPLICATION_CONTEXT');
    }
    return resolved;
+ }
+ async hydrateItemIdSequences(boardId,columns,items,values,readOptions={}){
+  const idColumns=new Set(columns.filter(c=>isItemId(c)&&itemIdSettings(c).mode==='custom').map(c=>c.id));
+  if(!idColumns.size||!items.length)return;
+  const allColumns=new Set(columns.filter(isItemId).map(c=>c.id));
+  const map=new Map(values.filter(v=>idColumns.has(v.column_id)).map(v=>[v.item_id+':'+v.column_id,v]));
+  for(let at=0;at<items.length;at+=200){
+   const ids=items.slice(at,at+200).map(i=>i.id),allowedIds=new Set(ids);
+   const rows=await this.rpc('wm_board_item_id_read',{p_board_id:boardId,p_item_ids:ids},readOptions);
+   if(!Array.isArray(rows)||rows.length>ids.length*columns.length)throw new ApiError('Invalid Item ID sequence response.',409);
+   const seen=new Set();for(const row of rows){const key=row?.item_id+':'+row?.column_id;if(!allowedIds.has(row?.item_id)||!allColumns.has(row?.column_id)||!Number.isSafeInteger(row?.ordinal)||row.ordinal<1||seen.has(key))throw new ApiError('Invalid Item ID sequence entry.',409);seen.add(key);const v=map.get(key);if(v)v.item_id_sequence=row.ordinal;}
+  }
  }
  async board(boardId,{includeExtendedRefs=false,importVerification=false,complete=true,includeItems=true}={}){
    requireUuid(boardId);
@@ -785,6 +726,7 @@ export class DomainApi {
      remaining_count:Math.max(0,pageCounts.total_count-items.length)
     });
     const detail={...shell,board,groups,items,values,pagination};
+    await this.hydrateItemIdSequences(boardId,shell.columns,items,values,readOptions);
     if(includeRefs&&this.extendedRefsSupported!==false){
      try{
       const refs=await this.rpc('wm_import_extended_refs_read',{p_board_id:boardId},readOptions);
@@ -841,6 +783,10 @@ export class DomainApi {
    const rows=await this.rpc('wm_list_board_events',{p_board_id:requireUuid(boardId),p_limit:Math.min(limit,200)});
    if(!Array.isArray(rows))throw new ApiError('Unexpected authoritative board-event response.');
    return rows;
+ }
+ async moveGroup(groupId,position){
+  if(!Number.isSafeInteger(position)||position<0)throw new ApiError('Invalid group position.',400);
+  return this.rpc('wm_move_board_group',{p_group_id:requireUuid(groupId),p_position:position});
  }
  async addGroup(boardId,title){return this.rpc('wm_add_board_group',{p_board_id:requireUuid(boardId),p_title:title.trim()});}
  async updateGroup(groupId,title){

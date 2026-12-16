@@ -68,8 +68,8 @@ export function renderFRTVoucherDocument(voucher,{previewUrl=''}={}){
  const bank=voucher.bankExecution?.recorded?
   '<section class="frt-voucher-approval"><h3>Bank execution evidence</h3>'+
   field('Execution date',dateTime(voucher.bankExecution.executedAt))+
-  (voucher.bankExecution.confirmationDetails!=null?field('Transfer Confirmation Details',voucher.bankExecution.confirmationDetails):field('Bank',voucher.bankExecution.bankName)+
-  field('Transaction reference',voucher.bankExecution.transactionReference))+
+  field('Bank',voucher.bankExecution.bankName)+
+  field('Transaction reference',voucher.bankExecution.transactionReference)+
   field('Evidence recorded at',dateTime(voucher.bankExecution.recordedAt))+
   '<p class="frt-voucher-note">Staff-recorded bank execution evidence; not independently verified by the bank.</p></section>':
   '<section class="frt-voucher-approval"><h3>Bank execution</h3><p>'+

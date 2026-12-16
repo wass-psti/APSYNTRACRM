@@ -128,21 +128,3 @@ test("client writes use scoped revisions and reject unexpected mutation readback
  await assert.rejects(r.writeClient("update",{id,version:1.5}),/Invalid client mutation/);
  bad=true;await assert.rejects(r.writeClient("update",{id,version:1}),/Invalid client mutation response/);
 });
-
-test("latest Project Leads subsection is queued while its signed bundle loads",async()=>{
- const f=fixture(),container={isConnected:true,textContent:""};
- let finish, initialView;
- const load=()=>new Promise(resolve=>{finish=resolve;});
- const sync=createProjectLeadsHostSync({load});
- const pending=sync({container,auth:f.auth,api:f.api,workspaceId,onNavigation:()=>{}});
- await Promise.resolve();
- assert.equal(sync.select({view:"clients",userId:user,workspaceId}),true);
- assert.equal(sync.select({view:"projects",userId:user,workspaceId}),true);
- assert.equal(sync.select({view:"roles",userId:id,workspaceId}),null);
- finish({createProjectLeadsHost:()=>({
-  sync:options=>{initialView=options.initialView;return {ready:Promise.resolve(true)};},
-  dispose:()=>{}
- })});
- assert.equal(await pending,true);
- assert.equal(initialView,"projects");
-});

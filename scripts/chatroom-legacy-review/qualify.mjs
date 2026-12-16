@@ -12,7 +12,7 @@ const evidence = resolve(process.argv[3]);
 const output = join(evidence, "bundle");
 await mkdir(evidence, { recursive: true });
 const pkg = join(deps, "node_modules/reamkit");
-assert.equal(JSON.parse(await readFile(join(pkg, "package.json"), "utf8")).version, "1.36.1");
+assert.equal(JSON.parse(await readFile(join(pkg, "package.json"), "utf8")).version, "1.37.1");
 await build({
   configFile: false, root: process.cwd(), logLevel: "warn",
   resolve: { alias: { reamkit: join(pkg, "dist/esm/index.js") } },

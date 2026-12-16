@@ -29,7 +29,7 @@ test('native application section is generated from the canonical manifest for Wo
  assert.match(sidebar,/materialAccess:state\.crmRoleSnapshot\?\.userId===state\.context\?\.user_id/);
  assert.match(sidebar,/const applicationNav=applications\.map/);
  assert.match(sidebar,/const applicationSection=applications\.length\?/);
- assert.match(sidebar,/const key=application\.navigationKey;[\s\S]*?active\(key\)/);
+ assert.match(sidebar,/active\(application\.navigationKey\)/);
  assert.match(sidebar,/sidebar-recent-list/);
  assert.match(sidebar,/!isStandaloneApplicationBoard\(board\)/);
  const boards=WORK_MANAGEMENT_BOARD_APPLICATIONS.map(application=>({id:application.boardId,name:application.name}));

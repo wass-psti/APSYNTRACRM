@@ -69,29 +69,12 @@ test('embedded FuelTrans refresh preserves active editing and disposes its refre
 });
 test('source integrates feature-only dynamic imports and preserves signed access checks',()=>{
  const app=readFileSync('frontend/app.js','utf8');
- assert.match(app,/import \{syncFuelTrans\} from '\.\/fueltrans-lazy\.js(?:\?v=[^']+)?'/);
+ assert.match(app,/import \{syncFuelTrans\} from '\.\/fueltrans-lazy\.js'/);
  assert.doesNotMatch(app,/from '\.\/fueltrans-native\.js'/);
  assert.doesNotMatch(app,/from '\.\/board-import-ui\.js'/);
  assert.doesNotMatch(app,/from '\.\/board-operational-qa\.js'/);
- assert.match(app,/const \{openBoardImportWizard\}=await import\('\.\/board\/import\/import-ui\.js\?v=cp-board-import-sync-01-20261115-cp-form-dismissal-01a'\)/);
+ assert.match(app,/const \{openBoardImportWizard\}=await import\('\.\/board\/import\/import-ui\.js\?v=cp-board-import-sync-01-20261115'\)/);
  assert.match(app,/const \{runTwelveBoardQa\}=await import\('\.\/board\/acceptance\/operational-qa\.js'\)/);
  assert.match(app,/if\(state\.boardId!==selected\|\|routeBoard\(\)!==selected\|\|/);
  assert.match(app,/syncFuelTrans\(\{container:null\}\)/);
-});
-
-
-test('sidebar navigation does not load a feature or cross an unmounted scope',async()=>{
- let loads=0;
- let mounted=null;
- const feature=options=>{mounted=options.container?options.workspaceId:null;};
- feature.navigate=({workspaceId,route})=>mounted!==null&&workspaceId===mounted&&route==='tickets';
- const sync=createLazyFuelTransSync({load:()=>{loads++;return Promise.resolve({syncFuelTrans:feature});}});
- const target={workspaceId:'test-workspace',route:'tickets'};
- assert.equal(sync.navigate(target),false);assert.equal(loads,0);
- sync({container:container(),workspaceId:target.workspaceId});
- await flush();
- assert.equal(sync.navigate(target),true);assert.equal(loads,1);
- assert.equal(sync.navigate({...target,workspaceId:'old-workspace'}),false);
- assert.equal(sync.navigate({...target,route:'users'}),false);
- sync({container:null});assert.equal(sync.navigate(target),false);
 });

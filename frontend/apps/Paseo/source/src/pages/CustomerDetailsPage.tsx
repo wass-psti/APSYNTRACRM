@@ -1,4 +1,3 @@
-import { Input } from "../../../../../react/ui/Input";
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useNavigate } from 'react-router-dom';
@@ -36,19 +35,19 @@ export function CustomerDetailsPage() {
       <form className="booking-panel customer-form" onSubmit={handleSubmit(submitDetails)} noValidate>
         <div className="form-field">
           <label htmlFor="customer-name">Full name</label>
-          <Input id="customer-name" autoComplete="name" aria-invalid={!!errors.fullName}
+          <input id="customer-name" autoComplete="name" aria-invalid={!!errors.fullName}
             aria-describedby={errors.fullName ? 'name-error' : undefined} {...register('fullName')} />
           {errors.fullName && <p className="form-error" id="name-error" role="alert">{errors.fullName.message}</p>}
         </div>
         <div className="form-field">
           <label htmlFor="customer-email">Email address</label>
-          <Input id="customer-email" type="email" autoComplete="email" aria-invalid={!!errors.email}
+          <input id="customer-email" type="email" autoComplete="email" aria-invalid={!!errors.email}
             aria-describedby={errors.email ? 'email-error' : undefined} {...register('email')} />
           {errors.email && <p className="form-error" id="email-error" role="alert">{errors.email.message}</p>}
         </div>
         <div className="form-field">
           <label htmlFor="customer-phone">Phone number</label>
-          <Input id="customer-phone" type="tel" autoComplete="tel" aria-invalid={!!errors.phone}
+          <input id="customer-phone" type="tel" autoComplete="tel" aria-invalid={!!errors.phone}
             aria-describedby={errors.phone ? 'phone-error' : undefined} {...register('phone')} />
           {errors.phone && <p className="form-error" id="phone-error" role="alert">{errors.phone.message}</p>}
         </div>

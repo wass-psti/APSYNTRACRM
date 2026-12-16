@@ -1,4 +1,4 @@
-const REACT_HOST_VERSION = "cp-ft-react-03a-20261210-cp-ft-ui-01c8-20261211-analytics-fit-components01-cp-crm-unified-visibility-vis01-20261213";
+const REACT_HOST_VERSION = "cp-ft-react-03a-20261210-cp-ft-ui-01c8-20261211-analytics-fit";
 const REACT_HOST_URL = new URL(
   "./apps/FuelTrack/ui/generated/fueltrack-react-host.js?v=" + REACT_HOST_VERSION,
   import.meta.url,
@@ -107,9 +107,7 @@ export function createFuelTrackReactHostSync({
       active.userId === userId &&
       active.workspaceId === workspaceId
     ) {
-      const nextHtml = typeof html === "string" ? html : "";
-      if(active.html===nextHtml&&active.screen===screen)return active.promise || active.mounted?.ready || true;
-      active.html = nextHtml;
+      active.html = typeof html === "string" ? html : "";
       active.screen = screen;
       try {
         active.mounted?.update?.({ screen: active.screen });

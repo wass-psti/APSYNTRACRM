@@ -48,24 +48,11 @@ test('board patch defers during unsaved editors and keeps the shell, sidebar and
  assert.match(handler,/state\.groupEditId\|\|state\.groupEditBusy/);
  assert.match(handler,/focusedEditor/);
  assert.match(handler,/details\[open\]/);
- assert.match(handler,/const nextBody=boardPage\(\)/);
- assert.match(handler,/reconcileRegistryPresentation\(root\.querySelector\('\.main-content'\),nextBody,shellBodyMarkup\)/);
- assert.match(handler,/replaceVisibleBoardContent\(root,nextBody,\{/);
+ assert.match(handler,/replaceVisibleBoardContent\(root,boardPage\(\)/);
  assert.match(handler,/mountBoardWindows\(root,syncBoardSelectionUi\)/);
  assert.match(handler,/applyBoardItemFilter\(state\.boardItemSearch\)/);
  assert.match(app,/<div data-board-live-content>/);
  assert.match(app,/document\.addEventListener\('focusout'/);
  assert.match(app,/flushVisibleBoardContent\(\{afterLocalSave:true\}\)/);
- assert.match(app,/if\(\['items','sourcing'\]\.includes\(tab\)\)\{[\s\S]*?if\(changed\|\|changedBoards\|\|presentationChanged\)deferVisibleBoardContent\(\)/);
-});
-
-test('background board refresh avoids identical replacement and reconciles compatible registry markup before disposal',()=>{
- const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- const handler=app.slice(app.indexOf('function deferVisibleBoardContent('),app.indexOf('async function refreshVisibleBoard('));
- assert.match(handler,/const stablePresentation=shellBodyMarkup===nextBody\|\|/);
- assert.match(handler,/reconcileRegistryPresentation\(root\.querySelector\('\.main-content'\),nextBody,shellBodyMarkup\)/);
- assert.match(handler,/if\(stablePresentation\)\{/);
- assert.match(handler,/if\(state\.tab==='sourcing'\)mountSourcingOperationalReads\(\)/);
- assert.ok(handler.indexOf('if(stablePresentation)')<handler.indexOf('disposeMaterialRegistryReact()'));
- assert.ok(handler.indexOf('if(stablePresentation)')<handler.indexOf('replaceVisibleBoardContent(root,nextBody'));
+ assert.match(app,/if\(\['items','sourcing'\]\.includes\(tab\)\)deferVisibleBoardContent\(\)/);
 });

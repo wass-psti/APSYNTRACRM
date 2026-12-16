@@ -18,7 +18,7 @@ export function canViewClaimed(member){
 
 /** Fresh, independent filter state for one list view. */
 export function defaultListFilters(){
- return {tab:'active',search:'',client:'all',priority:'all',system:'all',from:'',to:'',archived:false,page:0,claim:{scope:'all',engineerId:''}};
+ return {tab:'active',search:'',client:'all',priority:'all',system:'all',from:'',to:'',archived:false,page:0};
 }
 
 const quotedList=list=>`in.(${list.map(value=>`"${value}"`).join(',')})`;

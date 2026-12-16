@@ -18,51 +18,6 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({
 }[c]));
 const fail=m=>{throw Error(m)};
 const validTime=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
-/** Read-only server-derived policy. No fallback to the shared login's policy. */
-export function projectOjtShiftPolicy(raw){
- if(!raw||!['standard','extended','flexible'].includes(raw.rule)||
-  !validTime(raw.shiftCreditStart)||!validTime(raw.regularShiftEnd)||!validTime(raw.scheduledCutoff)||
-  Date.parse(raw.shiftCreditStart)>Date.parse(raw.regularShiftEnd)||
-  Date.parse(raw.regularShiftEnd)>Date.parse(raw.scheduledCutoff)||
-  !Number.isInteger(raw.requestedOtMinutes)||raw.requestedOtMinutes<0||raw.requestedOtMinutes>1200||
-  !Number.isInteger(raw.paidOtMinutes)||raw.paidOtMinutes<0||raw.paidOtMinutes>raw.requestedOtMinutes||
-  !Number.isSafeInteger(raw.scheduledRegularMs)||raw.scheduledRegularMs<0||
-  raw.scheduledOtMs!==raw.paidOtMinutes*60000||
-  raw.scheduledTotalMs!==raw.scheduledRegularMs+raw.scheduledOtMs)return null;
- const hasFinal=raw.policyVersion!=null||raw.creditedRegularMs!=null||raw.creditedOtMs!=null||raw.creditedTotalMs!=null;
- if(hasFinal&&(raw.policyVersion!=='CP-TT-UNIFIED-OJT-POLICY-01'||
-  !Number.isSafeInteger(raw.creditedRegularMs)||raw.creditedRegularMs<0||raw.creditedRegularMs>raw.scheduledRegularMs||
-  !Number.isSafeInteger(raw.creditedOtMs)||raw.creditedOtMs<0||raw.creditedOtMs>raw.scheduledOtMs||
-  !Number.isSafeInteger(raw.creditedTotalMs)||raw.creditedTotalMs!==raw.creditedRegularMs+raw.creditedOtMs))return null;
- return Object.freeze({rule:raw.rule,shiftCreditStart:raw.shiftCreditStart,regularShiftEnd:raw.regularShiftEnd,
-  scheduledCutoff:raw.scheduledCutoff,requestedOtMinutes:raw.requestedOtMinutes,paidOtMinutes:raw.paidOtMinutes,
-  scheduledRegularMs:raw.scheduledRegularMs,scheduledOtMs:raw.scheduledOtMs,scheduledTotalMs:raw.scheduledTotalMs,
-  ...(hasFinal?{policyVersion:raw.policyVersion,creditedRegularMs:raw.creditedRegularMs,creditedOtMs:raw.creditedOtMs,creditedTotalMs:raw.creditedTotalMs}:{})});
-}
-/** Project only signed display metadata; never retain private audit payloads. */
-export function projectOjtAttendanceMetadata(raw){
- if(!raw||typeof raw!=='object')return {};
- const text=(v,max)=>typeof v==='string'?v.slice(0,max):'';
- const m=raw.manualEntry;
- const manualEntry=m&&text(m.addedByName,100)&&validTime(m.addedAt)?
-  Object.freeze({addedByName:text(m.addedByName,100),addedByRole:text(m.addedByRole,80),reason:text(m.reason,500),addedAt:m.addedAt}):null;
- const noteHistory=Object.freeze((Array.isArray(raw.noteHistory)?raw.noteHistory:[]).slice(-20)
-  .filter(h=>h&&validTime(h.changedAt)&&text(h.changedByName,100))
-  .map(h=>Object.freeze({previous:text(h.previous,500),note:text(h.note,500),changedByName:text(h.changedByName,100),
-   changedByRole:text(h.changedByRole,80),changedAt:h.changedAt})));
- return {...(manualEntry?{manualEntry}:{}),noteHistory,
-  ...(Number.isSafeInteger(raw.revision)&&raw.revision>=1?{revision:raw.revision,noteCorrectionAvailable:true}:{})};
-}
-/** Same arrival classification as regular employees; signed intern rules take priority.
- * Legacy rows retain the prior Standard arrival convention, not today's roster rule. */
-export function timeTrackerOjtArrival(clockIn,policy){
- const t=Date.parse(clockIn);
- if(!Number.isFinite(t))return {classification:'Unknown',lateMinutes:0};
- const pht=new Date(t+8*3600000),minute=pht.getUTCHours()*60+pht.getUTCMinutes();
- if(policy?.rule==='flexible')return {classification:'Flexible',lateMinutes:0};
- const cutoff=policy?.rule==='extended'?600:480;
- return {classification:minute>cutoff?'Late':'On time',lateMinutes:Math.max(0,minute-cutoff)};
-}
 const same=(r,s)=>r?.actorId===s.userId&&r?.workspaceId===s.workspaceId&&
  r?.boardId===s.boardId;
 const scoped=a=>a&&uuid.test(a.userId||'')&&uuid.test(a.workspaceId||'')&&uuid.test(a.boardId||'');
@@ -122,8 +77,7 @@ export function projectOjtAttendance(raw,scope,internId){
    fail('Invalid intern attendance record');
   seen.add(x.id);
   return Object.freeze({id:x.id,clockIn:x.clockIn,clockOut:x.clockOut,closureMethod:x.closureMethod,scheduledCutoff:x.scheduledCutoff,
-   ...(x.shiftPolicy!=null?{shiftPolicy:projectOjtShiftPolicy(x.shiftPolicy)}:{}),
-   ...projectOjtAttendanceMetadata(x.attendanceMetadata),location:x.location,workNote:x.workNote||'',status:x.clockOut?'Completed':'Active'});
+   location:x.location,workNote:x.workNote||'',status:x.clockOut?'Completed':'Active'});
  });
  if(records.filter(x=>x.status==='Active').length>1)
   fail('Conflicting OJT sessions require administrator review');
@@ -149,8 +103,7 @@ export function reconcileOjtAttendanceSnapshot(personal,sharedRead,internId){
    fail('Invalid signed intern Clock record');
   return Object.freeze({id:row.id,name:row.name,clockIn:row.clockIn,
    clockOut:row.clockOut,closureMethod:row.closureMethod,scheduledCutoff:row.scheduledCutoff,location:row.location,workNote:row.workNote||'',
-   ...(row.shiftPolicy!=null?{shiftPolicy:projectOjtShiftPolicy(row.shiftPolicy)}:{}),
-   ...projectOjtAttendanceMetadata(row.attendanceMetadata||row),status:row.clockOut?'Completed':'Active'});
+   status:row.clockOut?'Completed':'Active'});
  });
  records.sort((a,b)=>Date.parse(b.clockIn)-Date.parse(a.clockIn));
  const limited=records.slice(0,50);
@@ -184,10 +137,9 @@ export function projectOjtAdminAttendance(raw,scope){
     fail('Invalid OJT admin attendance row');
   ids.add(x.id);
   return Object.freeze({id:x.id,internId:x.internId,name:x.name,
-   clockIn:x.clockIn,clockOut:x.clockOut,...(x.closureMethod?{closureMethod:x.closureMethod}:{}),
-   ...(x.shiftPolicy!=null?{shiftPolicy:projectOjtShiftPolicy(x.shiftPolicy)}:{}),location:String(x.location||''),
+   clockIn:x.clockIn,clockOut:x.clockOut,...(x.closureMethod?{closureMethod:x.closureMethod}:{}),location:String(x.location||''),
     workNote:typeof x.workNote==='string'?x.workNote.slice(0,500):'',
-    ...projectOjtAttendanceMetadata(x.attendanceMetadata),revision:Number.isSafeInteger(x.revision)&&x.revision>=1?x.revision:null});
+    revision:Number.isSafeInteger(x.revision)&&x.revision>=1?x.revision:null});
  }))});
 }
 export class TimeTrackerOjtClient{
@@ -229,30 +181,6 @@ export class TimeTrackerOjtClient{
      !validTime(v.committedAt))
     fail('Signed OJT administrative mutation receipt unverified');
    return Object.freeze(v);
-  });
- }
- async lateRules(s){
-  return this.perform(s,'timetracker_ojt_late_rules',{},v=>{
-   if(v?.contract!=='tt-ojt-late-rules-1'||!same(v,s)||!Array.isArray(v.interns)||v.interns.length>1000||
-    v.interns.some(i=>!uuid.test(i?.id||'')||!safeName(i.name)||!['standard','extended','flexible'].includes(i.rule)))
-    fail('Signed OJT rules unavailable');
-   return v.interns.map(i=>Object.freeze({id:i.id,name:i.name,rule:i.rule}));
-  });
- }
- async setLateRule(s,{internId,expectedRule,rule,reason}){
-  if(!uuid.test(internId||'')||![expectedRule,rule].every(v=>['standard','extended','flexible'].includes(v))||
-   !String(reason||'').trim()||String(reason).length>500)fail('Invalid OJT late rule or reason');
-  return this.perform(s,'timetracker_ojt_late_rule_set',{p_intern_id:internId,p_expected_rule:expectedRule,p_rule:rule,p_reason:reason},v=>{
-   if(v?.contract!=='tt-ojt-late-rule-1'||!same(v,s)||v.internId!==internId||v.rule!==rule)fail('Unverified OJT rule receipt');
-   return v;
-  });
- }
- async correctNote(s,{recordId,revision,note,reason}){
-  if(!uuid.test(recordId||'')||!Number.isSafeInteger(revision)||revision<1||
-   !String(note||'').trim()||String(note).length>500||!String(reason||'').trim()||String(reason).length>500)fail('Invalid offsite note correction');
-  return this.perform(s,'timetracker_ojt_note_correct',{p_record_id:recordId,p_expected_revision:revision,p_note:note,p_reason:reason},v=>{
-   if(v?.contract!=='tt-ojt-note-correct-1'||!same(v,s)||v.recordId!==recordId||v.revision!==revision+1)fail('Unverified note correction receipt');
-   return v;
   });
  }
  async setGroup(s,userId,enabled){
@@ -369,8 +297,7 @@ export function renderTimeTrackerOjtAdmin({admin=null,attendance=null,employees=
  const edit='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5H5v14h14v-7M13 11l6-6 2 2-6 6-4 1z"/></svg>';
  return '<section class="tt-ojt-admin" aria-label="OJT intern roster management">'+
   '<div class="tt-ojt-admin-head"><h4>OJT Interns</h4>'+
-   '<p>Interns pick their name from a shared login before clocking in.</p>'+
-   '<button type="button" data-action="tt-ojt-late-rules"'+disabled+'>Manage intern late rules</button></div>'+
+   '<p>Interns pick their name from a shared login before clocking in.</p></div>'+
   '<div class="tt-ojt-unconfigured">'+
    users.filter(x=>!configured.has(x.id)).map(x=>
     '<div><strong>'+esc(x.name)+'</strong>'+

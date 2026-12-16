@@ -8,7 +8,7 @@ import {boardIcon} from '../board-icons.js';
 const app=readFileSync('frontend/app.js','utf8');
 const catalogCss=readFileSync('frontend/board-catalog-experience.css','utf8');
 const sharedCss=readFileSync('frontend/styles.css','utf8');
-const start=app.indexOf('function boardCard(board,index,catalog){');
+const start=app.indexOf('function boardCard(board,index){');
 const end=app.indexOf('function empty(',start);
 assert.ok(start>=0&&end>start);
 const source=app.slice(start,end);
@@ -85,7 +85,7 @@ test('protected and non-owner board menus keep established server-guarded action
 });
 
 test('all boards share the renderer and responsive layout with independent focus',()=>{
- assert.match(app,/all\.map\(\(board,index\)=>boardCard\(board,index,\{hidden:!matches\.has\(board\)\}\)\)/);
+ assert.match(app,/items\.map\(boardCard\)\.join\(''\)/);
  assert.match(catalogCss,/@media\(max-width:1150px\)/);
  assert.match(catalogCss,/@media\(max-width:650px\)/);
  assert.match(catalogCss,/@media\(prefers-reduced-motion:reduce\)/);

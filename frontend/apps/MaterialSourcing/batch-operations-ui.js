@@ -1,4 +1,3 @@
-import {materialIcon} from './presentation.js';
 import {MATERIAL_SOURCING_GROUP as group} from '../../material-sourcing-schema-plan.js';
 import {BATCH_LIMIT,PUBLIC_BATCH_FIELDS,PRIVATE_BATCH_FIELDS,loadBatchMaterials,
  reviewBatchOperation,executeBatchOperation} from './batch-operations.js?v=cp-ms-crm-05c1-readback-20261128';
@@ -11,12 +10,12 @@ export async function openMaterialBatch({api,auth,workspaceId,isCurrent,onComple
  const dialog=document.createElement('dialog');
  dialog.className='panel ms-native-batch-dialog';
  dialog.setAttribute('aria-label','Material batch operations');
- dialog.innerHTML='<header class="ms-ui-dialog-head"><span class="ms-ui-dialog-icon">'+materialIcon('square-check')+'</span><div><small>Register tools</small><h2>Material batch operations</h2></div></header><p>Select up to '+BATCH_LIMIT+' materials. Each item is a separate verified transaction. A failed or uncertain item stops further writes.</p>'+
+ dialog.innerHTML='<h2>Material batch operations</h2><p>Select up to '+BATCH_LIMIT+' materials. Each item is a separate verified transaction. A failed or uncertain item stops further writes.</p>'+
  '<label>Operation <select data-action-choice><option value="edit">Edit field</option><option value="archive">Archive</option><option value="restore">Restore</option></select></label>'+
  '<div data-edit><label>Field <select data-field></select></label> <label>New value <input data-value type="text" maxlength="2000"></label><p>One field per batch. Blank ordinary values clear that field. Commercial values must satisfy their existing validation.</p></div>'+
  '<fieldset data-targets><legend>Select materials</legend><div data-items></div></fieldset>'+
  '<button type="button" data-review>Review selected materials</button><p role="status" aria-live="polite" data-status></p><div data-preview></div>'+
- '<footer class="ms-ui-dialog-footer"><button type="button" class="primary" data-commit disabled>Apply reviewed batch</button> <button type="button" data-close>Close</button></footer>';
+ '<button type="button" class="primary" data-commit disabled>Apply reviewed batch</button> <button type="button" data-close>Close</button>';
  const el=s=>dialog.querySelector(s);
  const status=message=>{el('[data-status]').textContent=message;};
  const items=detail.items.filter(i=>i.group_id===group.id);

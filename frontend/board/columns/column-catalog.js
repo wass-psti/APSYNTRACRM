@@ -23,6 +23,7 @@ export const BOARD_STANDARD_COLUMN_CATALOG=Object.freeze([
  {type:'people',label:'People',group:'Essentials',description:'One authorized board-member assignment.',icon:'♙',keywords:'member assignee'},
  {type:'checkbox',label:'Checkbox',group:'Essentials',description:'Boolean yes/no tracking.',icon:'☑',keywords:'true false'},
  {type:'timeline',label:'Timeline',group:'Super useful',description:'Start and end dates with validity checking.',icon:'⟷',keywords:'range dates'},
+ {type:'item_id',label:'Item ID',group:'Super useful',description:'Read-only unique number or custom key. Requires Revision 114 database activation.',icon:'ID',keywords:'identifier generated sequence prefix'},
  {type:'email',label:'Email',group:'Super useful',description:'Validated email address.',icon:'@',keywords:'contact'},
  {type:'url',label:'Link',group:'Super useful',description:'Validated HTTP(S) URL.',icon:'↗',keywords:'website url'},
  ...(CMP02_SCHEMA_ACTIVATED?CMP02_STAGED_CATALOG:[])

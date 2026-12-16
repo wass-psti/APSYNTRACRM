@@ -1,8 +1,8 @@
-import {createElement as h,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {createElement as h,useLayoutEffect,useRef,useState} from 'react';
 import {flushSync} from 'react-dom';
 import {publicCell,sortMaterialRegistryRows} from '../../registry-model.js';
-import {MaterialIcon} from './MaterialIcon.tsx';
 import {ControllerText} from './ControllerText.js';
+import {fmt} from './RegistryMetrics.js';
 
 export const registryDate=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))?
  new Date(value).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}):'—';
@@ -11,7 +11,7 @@ function IdentityCell({record,model}){
  const {features,ordinaryOnly}=model;
  return h('td',{'data-ms-col':'name',className:'ms-native-item-cell','data-ms-sort':record.name},
   h('div',{className:'ms-native-item-main'},h('span',{className:'ms-native-item-marker','aria-hidden':true}),
-   h('div',{className:'ms-native-item-copy'},h('button',{type:'button',className:'mrh-part-link','data-action':'board-item-detail','data-id':record.id},record.name))),
+   h('div',{className:'ms-native-item-copy'},h('button',{type:'button',className:'mrh-part-link','data-action':'board-item-detail','data-id':record.id},record.name),h('small',null,'Material record'))),
   h('div',{className:'ms-native-item-actions'},
    features.canViewCommercial===true?h('span',{hidden:true,'data-ms-auto-commercial':'','data-id':record.id}):null,
    features.canViewProcurement===true?h('button',{type:'button',className:'ms-native-read','data-action':'mrh-native-procurement','data-id':record.id,'data-material':record.name,'aria-label':'Open procurement for '+record.name},'RFQ & procurement'):null,
@@ -33,24 +33,26 @@ function RegistryCell({row,column,model}){
 }
 export function RegistryTable({model}){
  const table=useRef(null);
- const [sort,setSort]=useState(()=>({key:null,ascending:false}));
+ const [sort,setSort]=useState(()=>({rows:model.records,key:null,ascending:false}));
  useLayoutEffect(()=>{
   const element=table.current;
   const handle=event=>{
    const key=event.detail?.key;
    if(!model.columns.some(([name,,kind])=>name===key&&['identity','public'].includes(kind)))return;
    event.preventDefault();
-   flushSync(()=>setSort(previous=>({key,ascending:previous.key!==key||!previous.ascending})));
+   flushSync(()=>setSort(previous=>{
+    const ascending=previous.key!==key||!previous.ascending;
+    return {rows:sortMaterialRegistryRows(previous.rows,key,ascending),key,ascending};
+   }));
   };
   element.addEventListener('ms-registry-sort',handle);
   return ()=>element.removeEventListener('ms-registry-sort',handle);
  },[model]);
- const rows=useMemo(()=>sort.key?sortMaterialRegistryRows(model.records,sort.key,sort.ascending):model.records,
-  [model.records,sort.key,sort.ascending]);
  return h('div',{className:'ms-native-table-scroll mrh-tracker-table-scroll',role:'region','aria-label':'Horizontally scrollable materials table',tabIndex:0},
   h('table',{ref:table,className:'ms-native-table mrh-tracker-table','data-ms-react-table':''},
    h('thead',null,h('tr',null,model.columns.map(([key,label,kind])=>h('th',{key,scope:'col','data-ms-col':key,'aria-sort':sort.key===key?(sort.ascending?'ascending':'descending'):undefined},
-    ['identity','public'].includes(kind)?h('button',{type:'button','data-action':'mrh-native-sort','data-column':key,'aria-label':'Sort by '+label},label,' ',h(MaterialIcon,{name:'chevrons-down'})):label)))),
-   h('tbody',{'aria-label':model.projection.records[0]?.group||'Main group'},
-    rows.length?rows.map(row=>h('tr',{key:row.record.id,'data-ms-item':row.record.id},model.columns.map(column=>h(RegistryCell,{key:column[0],row,column,model})))):h('tr',null,h('td',{className:'ms-native-empty-state',colSpan:model.columns.length},h('strong',null,'No matching materials'),h('span',null,'Adjust the search or filters to see more records.'))))));
+    ['identity','public'].includes(kind)?h('button',{type:'button','data-action':'mrh-native-sort','data-column':key,'aria-label':'Sort by '+label},label,' ',h('span',{'aria-hidden':true},'↕')):label)))),
+   h('tbody',null,
+    h('tr',{className:'mrh-group-row'},h('th',{scope:'rowgroup',colSpan:model.columns.length},h('span',{className:'ms-native-group-label'},'◇ '+(model.projection.records[0]?.group||'Main group')),h('span',{className:'mrh-group-count'},fmt(model.all.length)+' materials'))),
+    sort.rows.length?sort.rows.map(row=>h('tr',{key:row.record.id,'data-ms-item':row.record.id},model.columns.map(column=>h(RegistryCell,{key:column[0],row,column,model})))):h('tr',null,h('td',{className:'ms-native-empty-state',colSpan:model.columns.length},h('strong',null,'No matching materials'),h('span',null,'Adjust the search or filters to see more records.'))))));
 }

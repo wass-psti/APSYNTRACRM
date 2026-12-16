@@ -1,0 +1,12 @@
+# Revision 123 — Group heading interactions and group menu
+
+Apply over Revision 122. Ordinary boards only. No schema migration.
+
+- Horizontal three-dot trigger precedes the chevron; compact hover hit region includes title and reserved count area. Expanded counts are hover-only by default, with an Always show item count / Show item count only on hover switch scoped to the signed account, workspace and board in this tab. Touch and keyboard users can access the controls. Collapsed summaries retain their counts, as in the supplied reference.
+- Existing authorized collapse/expand, select visible items, rename, add group and empty-group deletion actions are reused. Select all wording requires a complete, matching active count; partial/filtered selection is labeled visible. Group title click opens the existing revision-checked editor, with explicit Save/Cancel. Existing add-group dialog is used; insertion immediately below the current group is not supported by the verified API.
+- Group-specific Excel export uses the existing signed complete-board export read, narrows items to the requested group, then applies the current filters. Updates and subitems remain unsupported by the export contract.
+- Collapsed groups use board-specific count terminology and matching stable presentation colors; available summary values have column labels. Generated Item IDs are not summed. No invented formula results or subitem counts.
+- Duplicate group, Move group, Change group color, Expand/Collapse all subitems, Apps and Archive group are disabled: no verified operations in supplied source. Cascading duplicate/move/apps submenus and the exact bulk-action floating toolbar are not implemented; existing selection toolbar is retained. Existing permission guards and empty-group deletion protection are preserved.
+- No new persistence for the count display preference (it resets after full reload), no database writes for changing visibility. Existing collapse persistence is unchanged. Native details fallback and existing foreground menu enhancer retained.
+
+Verification: 205/205 `frontend/board/acceptance/*.test.mjs` tests, including static module linking and six new tests; isolated Chromium fixture verified hover boundaries, default hidden count and trigger, title rendering and native menu opening. Live authenticated CRM, actual database writes, foreground enhancement in full app, and production build not tested. Fixture screenshot uses illustrative data only.

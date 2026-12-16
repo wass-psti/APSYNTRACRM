@@ -1,0 +1,151 @@
+// V12A1: actual source application, real local Auth and PostgREST. No production writes.
+import assert from 'node:assert/strict';
+import {createHash,randomUUID,randomBytes} from 'node:crypto';
+import {readFileSync,writeFileSync,existsSync,mkdirSync} from 'node:fs';
+import {join,resolve} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {setTimeout as sleep} from 'node:timers/promises';
+const digest=x=>createHash('sha256').update(x).digest('hex');
+const q=x=>"'"+String(x).replaceAll("'","''")+"'";
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const versions={'reamkit':'1.37.1','cross-spawn':'7.1.1','minimatch':'11.0.10','fast-xml-parser':'5.12.1'};
+
+const originalPolicy = "default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; style-src-attr 'none'; img-src 'self' data: blob: https://tile.openstreetmap.org https://jtlusodorfnyzgyuewkz.supabase.co; font-src 'self'; media-src 'self' blob:; connect-src 'self' https://jtlusodorfnyzgyuewkz.supabase.co wss://jtlusodorfnyzgyuewkz.supabase.co https://unpkg.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://formsubmit.co; frame-src blob:;";
+export function localizeR142Policy(html,api='http://127.0.0.1:54321'){
+ assert.equal(api,'http://127.0.0.1:54321','Only disposable gateway permitted');
+ const metas=[...html.matchAll(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"\s*\/?>/g)];
+ assert.equal(metas.length,1,'Expected exactly one HTML CSP');
+ assert.equal(metas[0][1],originalPolicy,'Original HTML CSP changed');
+ const local=originalPolicy.replaceAll('https://jtlusodorfnyzgyuewkz.supabase.co',api).replaceAll('wss://jtlusodorfnyzgyuewkz.supabase.co','ws://127.0.0.1:54321');
+ assert.ok(local.includes("connect-src 'self' "+api+' ws://127.0.0.1:54321 '));
+ return html.replace(metas[0][0],metas[0][0].replace(originalPolicy,local));
+}
+
+export async function runR142SignedBrowser({root,workdir,container}){
+ assert.equal(container,'supabase_db_cp-tt-crm-02a8-replay');
+ assert.equal(process.env.DOCKER_HOST,undefined);assert.equal(process.env.DOCKER_CONTEXT,undefined);
+ const output=join(root,'artifacts','r142-signed-browser-v12a1-result.json');
+ const evidence={status:'RUNNING',full_application_source:true,production_bundle_tested:false,production_credentials_used:false,production_deployment_authorized:false,full_database_parity_verified:false,full_release_acceptance_verified:false,checks:[],rpc_responses:[],blocked_external_requests:0,blocked_external_websockets:0,ledger_unchanged:null,live_backend_browser_acceptance_verified:false,stage:"initialization",diagnostics:[]};
+ mkdirSync(join(root,'artifacts'),{recursive:true});const save=()=>writeFileSync(output,JSON.stringify(evidence,null,2)+'\n');save();
+ const stage=name=>{evidence.stage=name;save();};
+ const diag=entry=>{if(evidence.diagnostics.length<160)evidence.diagnostics.push(entry);};
+ const check=(ok,name)=>{assert.ok(ok,name);evidence.checks.push(name);save();console.log('R142_V12A1_CHECK_PASS',name);};
+ const exec=(cmd,args,input)=>{const r=spawnSync(cmd,args,{input,encoding:'utf8',shell:false,timeout:60000,maxBuffer:8*1024*1024,cwd:root});assert.ok(!r.error&&r.status===0,`Local ${cmd} command failed (exit ${r.status??'unknown'})`);return r.stdout.trim();};
+ const sql=s=>exec('docker',['exec','-i',container,'psql','-X','-qAt','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],s+'\n');
+ const ledger=()=>sql("select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations;");
+ const json=s=>JSON.parse(sql(s));
+ let vite,browser,ownerContext,viewerContext,initialLedger,loginPage;
+ try{
+  const lock=JSON.parse(readFileSync(join(root,'package-lock.json'),'utf8'));
+  for(const [p,v] of Object.entries(versions)){
+   assert.equal(lock.packages['node_modules/'+p]?.version,v,p+' lock version');
+   assert.equal(JSON.parse(readFileSync(join(root,'node_modules',p,'package.json'),'utf8')).version,v,p+' installed version');
+  }
+  evidence.lock_sha256=digest(readFileSync(join(root,'package-lock.json')));evidence.versions=versions;
+  const audit=JSON.parse(readFileSync(join(root,'artifacts','r142-npm-audit-v11.json'),'utf8').replace(/^\uFEFF/,''));assert.equal(audit.metadata?.vulnerabilities?.total,0,'V11 audit evidence missing or not clean');
+  check(true,'V11 installed versions and saved clean audit');
+  initialLedger=ledger();check(initialLedger.split(',').length===507,'disposable 507-version ledger');
+  const npx=process.platform==='win32'?process.execPath:'npx';
+  const pre=process.platform==='win32'?[process.env.R142_NPX_CLI_JS]:[];
+  assert.ok(pre.every(x=>x&&existsSync(x)),'npx entry point missing');
+  const status=JSON.parse(exec(npx,[...pre,'--yes','supabase@2.121.0','--workdir',workdir,'status','-o','json']));
+  const local=new URL(status.API_URL??status.api_url??'http://invalid.invalid');
+  assert.equal(local.protocol,'http:');assert.ok(['127.0.0.1','localhost'].includes(local.hostname));assert.equal(local.port,'54321');assert.equal(local.pathname,'/');
+  const ports=exec('docker',['port','supabase_kong_cp-tt-crm-02a8-replay','8000/tcp']);assert.match(ports,/:54321(?:\r?$)/m,'Local gateway port does not match disposable stack');
+  const api='http://127.0.0.1:54321';
+  const service=status.SERVICE_ROLE_KEY??status.service_role_key;
+  const publicKey=status.PUBLISHABLE_KEY??status.ANON_KEY??status.publishable_key??status.anon_key;
+  assert.ok(typeof service==='string'&&service.split('.').length===3,'Local CLI must provide legacy SERVICE_ROLE_KEY; no production key fallback');
+  assert.ok(typeof publicKey==='string'&&publicKey.length>20,'Local public key missing');
+  const payload=JSON.parse(Buffer.from(service.split('.')[1],'base64url').toString());assert.equal(payload.role,'service_role');
+  check(true,'local gateway and local Auth administration credentials verified');
+  const makeUser=async label=>{
+   const email='r142-'+label+'-'+randomUUID()+'@example.com',password='LocalOnly!'+randomBytes(24).toString('hex');
+   const r=await fetch(api+'/auth/v1/admin/users',{method:'POST',headers:{apikey:service,Authorization:'Bearer '+service,'Content-Type':'application/json'},body:JSON.stringify({email,password,email_confirm:true,user_metadata:{display_name:'R142 disposable '+label}}),redirect:'error',signal:AbortSignal.timeout(30000)});
+   assert.ok(r.ok,'Local Auth admin create '+label+' failed HTTP '+r.status);const body=await r.json();const id=body.id??body.user?.id;assert.match(id,uuid);return {id,email,password};
+  };
+  const owner=await makeUser('owner'),viewer=await makeUser('viewer');assert.notEqual(owner.id,viewer.id);
+  const [board,group,item,col,destination,dgroup,dcol]=Array.from({length:7},()=>randomUUID());
+  const w='00000000-0000-4000-8000-000000000001';
+  sql(`BEGIN; SET LOCAL statement_timeout='30s';
+  INSERT INTO public.workspace_members(workspace_id,user_id,active) VALUES(${q(w)},${q(owner.id)},true),(${q(w)},${q(viewer.id)},true) ON CONFLICT(workspace_id,user_id) DO UPDATE SET active=true;
+  INSERT INTO public.apsyntra_crm_platform_roles(workspace_id,user_id,role,assigned_by) VALUES(${q(w)},${q(owner.id)},'admin',${q(owner.id)}),(${q(w)},${q(viewer.id)},'viewer',${q(owner.id)}) ON CONFLICT(workspace_id,user_id) DO UPDATE SET role=excluded.role;
+  INSERT INTO public.work_boards(id,workspace_id,name,description,created_by,updated_by) VALUES(${q(board)},${q(w)},'Disposable R142 V12 source','Synthetic acceptance only',${q(owner.id)},${q(owner.id)}),(${q(destination)},${q(w)},'Disposable R142 V12 destination','Synthetic acceptance only',${q(owner.id)},${q(owner.id)});
+  INSERT INTO public.work_board_members(board_id,user_id,role,added_by) VALUES(${q(board)},${q(owner.id)},'owner',${q(owner.id)}),(${q(board)},${q(viewer.id)},'viewer',${q(owner.id)}),(${q(destination)},${q(owner.id)},'owner',${q(owner.id)}) ON CONFLICT(board_id,user_id) DO UPDATE SET role=excluded.role;
+  INSERT INTO public.work_board_groups(id,board_id,title,position,accent_color) VALUES(${q(group)},${q(board)},'Original V12 group',0,'#5b7cfa'),(${q(dgroup)},${q(destination)},'Destination group',0,'#5b7cfa');
+  INSERT INTO public.work_board_columns(id,board_id,column_key,name,data_type,position,created_by,updated_by) VALUES(${q(col)},${q(board)},'v12_value','Value','text',0,${q(owner.id)},${q(owner.id)}),(${q(dcol)},${q(destination)},'v12_value','Value','text',0,${q(owner.id)},${q(owner.id)});
+  INSERT INTO public.work_board_items(id,board_id,group_id,title,created_by,updated_by) VALUES(${q(item)},${q(board)},${q(group)},'V12 parent',${q(owner.id)},${q(owner.id)});
+  INSERT INTO public.work_board_item_values(item_id,column_id,value,updated_by) VALUES(${q(item)},${q(col)},to_jsonb('V12 cell'::text),${q(owner.id)});
+  NOTIFY pgrst,'reload schema'; COMMIT;`);
+  check(sql(`select count(*) from public.profiles where id in (${q(owner.id)},${q(viewer.id)}) and status='active';`)==='2','synthetic active Auth-provisioned profiles');
+  stage("local frontend setup");
+  const configPath=resolve(root,'frontend','config.js').replaceAll('\\','/');
+  let configServed=0;
+  const {createServer}=await import('vite');
+  vite=await createServer({root,configFile:false,base:'/',plugins:[{name:'r142-local-config-only',enforce:'pre',transformIndexHtml(html){return localizeR142Policy(html,api);},load(id){if(id.split('?')[0].replaceAll('\\','/')!==configPath)return null;configServed++;return `export const SUPABASE_URL=${JSON.stringify(api)};export const SUPABASE_PUBLISHABLE_KEY=${JSON.stringify(publicKey)};export const APP_NAME='APSYNTRA CRM';`;}}],server:{host:'127.0.0.1',port:0,strictPort:true,hmr:false,headers:{'Cache-Control':'no-store','Content-Security-Policy':`connect-src 'self' ${api} ws://127.0.0.1:54321; form-action 'self'; object-src 'none'; base-uri 'self'`}}});
+  await vite.listen();const port=vite.httpServer.address().port;const origin='http://127.0.0.1:'+port;
+  const response=await fetch(origin+'/frontend/config.js',{redirect:'error'});assert.ok(response.ok);const config=await response.text();assert.ok(configServed>0&&config.includes(api)&&config.includes(publicKey)&&!config.includes('.supabase.co'),'Local config interception failed');
+  check(true,'temporary frontend config only targets disposable API');
+  const servedHtml=await fetch(origin+'/',{redirect:'error'});assert.ok(servedHtml.ok);
+  const servedText=await servedHtml.text();const servedMetas=[...servedText.matchAll(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"\s*\/?>/g)];
+  assert.equal(servedMetas.length,1);assert.equal(servedMetas[0][1],originalPolicy.replaceAll('https://jtlusodorfnyzgyuewkz.supabase.co',api).replaceAll('wss://jtlusodorfnyzgyuewkz.supabase.co','ws://127.0.0.1:54321'));
+  assert.ok(servedHtml.headers.get('content-security-policy')?.includes(api),'Local HTTP CSP missing');
+  check(true,'served HTML CSP and HTTP CSP both permit disposable API');
+  const {chromium}=await import('playwright');
+  const executablePath=process.env.R142_BROWSER_EXE;
+  assert.ok(executablePath&&existsSync(executablePath),'Set R142_BROWSER_EXE to verified local Chrome path');
+  browser=await chromium.launch({executablePath,headless:true,args:['--disable-background-networking','--disable-sync','--disable-extensions']});evidence.browser_version=browser.version();
+  const allowed=new Set([origin,api]);
+  const newContext=async()=>{
+   const c=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block'});
+   const classify=value=>{try{const u=new URL(value);if(u.origin===api)return {target:'local-api',endpoint:u.pathname==='/auth/v1/token'?'auth-token':u.pathname==='/auth/v1/health'?'auth-health':u.pathname==='/auth/v1/user'?'auth-user':u.pathname.startsWith('/rest/v1/rpc/')?'rpc':u.pathname.startsWith('/rest/v1/')?'rest':'other'};if(u.origin===origin)return {target:'local-frontend'};return {target:'external',host:u.hostname};}catch{return {target:'non-url'};}};
+   await c.exposeBinding('r142CspDiagnostic',(_,data)=>{diag({type:'csp',directive:String(data.directive||'').slice(0,80),...classify(data.blockedURI)});});
+   await c.addInitScript(()=>{document.addEventListener('securitypolicyviolation',e=>{void window.r142CspDiagnostic({directive:e.effectiveDirective,blockedURI:e.blockedURI});});});
+   c.on('requestfailed',req=>diag({type:'request-failed',method:req.method(),...classify(req.url()),code:(req.failure()?.errorText||'').match(/net::ERR_[A-Z_]+/)?.[0]||'other'}));
+   c.on('response',res=>{const x=classify(res.url());if(x.target==='local-api')diag({type:'response',method:res.request().method(),...x,status:res.status()});});
+   c.on('page',p=>p.on('pageerror',e=>diag({type:'page-error',name:String(e.name||'Error').replace(/[^a-zA-Z]/g,'').slice(0,40)})));
+   await c.route('**/*' ,async route=>{let u;try{u=new URL(route.request().url());}catch{return route.abort();}if(allowed.has(u.origin))return route.continue();evidence.blocked_external_requests++;diag({type:'external-blocked',...classify(u.href)});return route.abort();});
+   await c.routeWebSocket('**/*',ws=>{const u=new URL(ws.url());if(u.hostname==='127.0.0.1'&&[String(port),'54321'].includes(u.port))ws.connectToServer();else{evidence.blocked_external_websockets++;ws.close();}});
+   return c;
+  };
+  const routeFor=b=>origin+'/#/boards/'+b;
+  const heading=p=>p.locator('.group-heading[data-group-id="'+group+'"]');
+  const wait=async(fn,label)=>{const until=Date.now()+45000;while(Date.now()<until){if(await fn())return;await sleep(250);}throw Error('Timed out: '+label);};
+  const rpc=async(p,name,action)=>{stage('RPC '+name);const pending=p.waitForResponse(r=>new URL(r.url()).origin===api&&new URL(r.url()).pathname==='/rest/v1/rpc/'+name&&r.request().method()==='POST',{timeout:45000});const [res]=await Promise.all([pending,action()]);evidence.rpc_responses.push({name,status:res.status()});save();assert.ok(res.ok(),name+' returned HTTP '+res.status());};
+  const login=async(c,account,label)=>{
+   stage(label+' login page');const p=await c.newPage();loginPage=p;p.setDefaultTimeout(45000);await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
+   stage(label+' browser gateway probe');const probe=await p.evaluate(async ({api,publicKey})=>{try{const r=await fetch(api+'/auth/v1/health',{headers:{apikey:publicKey},signal:AbortSignal.timeout(10000)});return {status:r.status};}catch(e){return {status:0,error:e.name};}},{api,publicKey});
+   evidence[label+'_gateway_probe']=probe;save();assert.ok(probe.status>0,label+' browser cannot reach local API (CSP/CORS/network)');
+   check(true,label+' browser receives local gateway HTTP response');
+   stage(label+' password authentication');
+   await p.locator('#login-form #email').fill(account.email);await p.locator('#login-form #password').fill(account.password);
+   const sign=p.waitForResponse(r=>new URL(r.url()).origin===api&&new URL(r.url()).pathname==='/auth/v1/token'&&r.request().method()==='POST',{timeout:45000});
+   const [res]=await Promise.all([sign,p.locator('#login-submit').click()]);assert.ok(res.ok(),'Local sign in failed HTTP '+res.status());
+   // Read only synthetic login response, never serialize credentials or access tokens.
+   const session=await res.json();const token=String(session.access_token||'');const claim=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString());assert.equal(claim.sub,account.id);assert.match(claim.session_id,uuid);
+   assert.equal(sql(`select count(*) from auth.sessions where id=${q(claim.session_id)} and user_id=${q(account.id)};`),'1');
+   check(true,label+' real Auth password response and persisted session');stage(label+' board bootstrap');
+   await p.locator('#login-form').waitFor({state:'hidden'});await p.goto(routeFor(board),{waitUntil:'domcontentloaded'});await heading(p).waitFor({state:'visible'});return p;
+  };
+  const openDrawer=async(p)=>{const b=p.locator('button.mb129-item-expand[data-id="'+item+'"]');await b.hover();await b.click();await p.locator('.mb129-drawer').waitFor({state:'visible'});};
+  ownerContext=await newContext();const p=await login(ownerContext,owner,'owner');check(true,'owner actual login and ordinary board loaded');
+  await heading(p).locator('.mb123-group-title').click();const field=heading(p).locator('input[name="title"]');await field.fill('Saved V12 group');await heading(p).locator('[data-mb125-trigger]').click();await heading(p).locator('[data-mb125-pick="#00c875"]').click();await rpc(p,'wm_r142_group_appearance_v1',()=>field.press('Enter'));
+  await wait(()=>sql(`select count(*) from public.work_board_groups where id=${q(group)} and title='Saved V12 group' and accent_color='#00c875';`)==='1','appearance database readback');
+  await p.reload({waitUntil:'domcontentloaded'});await heading(p).locator('.mb123-group-title').waitFor({state:'visible'});assert.equal(await heading(p).locator('.mb123-group-title').innerText(),'Saved V12 group');assert.equal(await heading(p).getAttribute('data-mb125-color'),'#00c875');check(true,'group title and accent persisted across reload');
+  await openDrawer(p);const text='V12 signed update <b>plain text</b>';await p.locator('[data-r142-update-form] textarea').fill(text);await rpc(p,'wm_r142_item_update_post_v1',()=>p.locator('[data-r142-post]').click());
+  await wait(()=>sql(`select count(*) from public.work_board_item_updates where item_id=${q(item)} and board_id=${q(board)} and created_by=${q(owner.id)} and body=${q(text)};`)==='1','posted update database readback');
+  await p.reload({waitUntil:'domcontentloaded'});await heading(p).waitFor();await openDrawer(p);await p.locator('[data-r142-update-list] li').filter({hasText:text}).waitFor();assert.equal(await p.locator('[data-r142-update-list] b').count(),0);check(true,'item update signed author and escaped text persisted across reload');
+  await p.locator('[data-mb129-close]').click();await p.locator('[data-r135-toggle="'+item+'"]').click();const add=p.locator('[data-r135-add] input');await add.fill('V12 original child');await rpc(p,'wm_board_subitems_mutate_v1',()=>add.press('Enter'));
+  const child=json(`select to_jsonb(s) from private.wm_board_subitems_v1 s where parent_id=${q(item)} and title='V12 original child';`);assert.match(child.id,uuid);assert.equal(child.created_by,owner.id);
+  const childRow=p.locator('[data-r135-id="'+child.id+'"]');await childRow.locator('[data-r135-action="title"]').click();await p.locator('.r135-title-edit').fill('V12 renamed child');await rpc(p,'wm_board_subitems_mutate_v1',()=>p.locator('.r135-title-edit').press('Enter'));
+  await wait(()=>sql(`select count(*) from private.wm_board_subitems_v1 where id=${q(child.id)} and parent_id=${q(item)} and title='V12 renamed child';`)==='1','child title persisted');
+  await p.reload({waitUntil:'domcontentloaded'});await heading(p).waitFor();await p.locator('[data-r135-toggle="'+item+'"]').click();await p.locator('[data-r135-id="'+child.id+'"] [data-r135-action="title"]').filter({hasText:'V12 renamed child'}).waitFor();check(true,'subitem create edit identity and persistence across reload');
+  viewerContext=await newContext();const v=await login(viewerContext,viewer,'viewer');check(true,'viewer actual login and board read');
+  assert.equal(await heading(v).locator('.mb123-group-title').count(),0);await openDrawer(v);await v.locator('[data-r142-update-list] li').filter({hasText:text}).waitFor();assert.equal(await v.locator('[data-r142-update-form]').count(),0);await v.locator('[data-mb129-close]').click();await v.locator('[data-r135-toggle="'+item+'"]').click();await v.locator('[data-r135-id="'+child.id+'"]').waitFor();assert.ok(await v.locator('[data-r135-add] input').isDisabled());assert.ok(await v.locator('[data-r135-id="'+child.id+'"] [data-r135-action="title"]').isDisabled());check(true,'viewer reads persisted data without mutation controls');
+  assert.equal(ledger(),initialLedger);evidence.ledger_unchanged=true;evidence.live_backend_browser_acceptance_verified=true;evidence.status='PASS';stage('completed');save();console.log('R142_SIGNED_BROWSER_V12A1_PASS');
+ }catch(e){evidence.status='FAIL';// avoid storing URLs with secrets or raw Auth payloads
+  if(initialLedger){try{evidence.ledger_unchanged=ledger()===initialLedger;}catch{evidence.ledger_unchanged=null;}}
+  if(loginPage){try{evidence.login_ui=await loginPage.evaluate(()=>({formPresent:!!document.querySelector('#login-form'),formValid:document.querySelector('#login-form')?.checkValidity()??null,submitDisabled:document.querySelector('#login-submit')?.disabled??null,errorVisible:!!document.querySelector('.login-error')}));}catch{}}
+  evidence.error=String(e.message||e).replace(/(?:sb_secret_|sb_publishable_)[\w-]+/g,'[redacted]').replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g,'[redacted]');save();throw Error(evidence.error);
+ }finally{await viewerContext?.close().catch(()=>{});await ownerContext?.close().catch(()=>{});await browser?.close().catch(()=>{});await vite?.close().catch(()=>{});}
+}

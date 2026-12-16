@@ -1,4 +1,3 @@
-import tailwindcss from "@tailwindcss/vite";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
@@ -18,7 +17,6 @@ const output = resolve(root, "frontend/apps/Chatroom/ui/generated");
 
 await build({
   configFile: false,
-  plugins: [tailwindcss()],
   root,
   base: "./",
   logLevel: "warn",

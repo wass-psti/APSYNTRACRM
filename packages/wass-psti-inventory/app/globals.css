@@ -53,36 +53,3 @@ input,select { min-width:0; }
 @container inventory (max-width: 420px) {
   .inventory-kpis { grid-template-columns: minmax(0, 1fr); }
 }
-
-/* Preserve the standalone inventory theme when no CRM host is present. */
-@media screen {
- .inventory-root :is(input,select,textarea).control {
-  max-width:100%;
-  border-color:var(--control-edge,color-mix(in srgb,var(--foreground) 45%,var(--card)));
-  border-radius:10px;
-  font-variant-numeric:tabular-nums;
- }
- .inventory-root .control:enabled:hover {border-color:var(--ws-accent,var(--primary))}
- .inventory-root :is(.control,input,button,[role=combobox]):focus-visible {
-  outline:2px solid var(--ws-focus,var(--primary));
-  outline-offset:2px;
- }
- .inventory-root .control:is([aria-invalid=true],:user-invalid) {
-  border-color:var(--control-danger,#d44260);
-  background-color:var(--control-warning,var(--card));
- }
- .inventory-root :is(input,select,textarea):disabled {cursor:not-allowed;opacity:.68}
- .inventory-root input:is([type=checkbox],[type=radio]) {accent-color:var(--ws-action,var(--primary))}
- .inventory-root input[type=file]::file-selector-button {
-  background:var(--ws-tint,var(--muted));
-  color:var(--ws-accent,var(--foreground));
-  border-radius:8px;
-  padding:9px 12px;
-  margin-inline-end:10px;
- }
- @container inventory (max-width:767px) {
-  .inventory-root :is(input,select,textarea).control {font-size:16px;min-height:44px}
- }
-}
-
-.inventory-local-nav { display: var(--inventory-local-nav-display, block); }

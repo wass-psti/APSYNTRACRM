@@ -9,15 +9,10 @@ const {renderTimeTrackerOvertime:renderOvertimeScreen}=await import('../time-tra
 const renderAll=(opts={})=>renderOvertimeScreen({...opts,filters:{status:'All',...(opts.filters||{})}});
 
 const now=new Date('2026-11-27T04:00:00Z');
-const access={
- userId:'10000000-0000-4000-8000-000000000001',
- workspaceId:'20000000-0000-4000-8000-000000000001',
- boardId:'30000000-0000-4000-8000-000000000001',
- otContractActive:true,durationOtContractActive:true,
- manualOtManager:true,moduleRole:'System Admin',overviewDirectory:[]
-};
-const clock={status:'VERIFIED_READ',clockOnly:true,revision:1,active:{id:'session'},access};
-const full={status:'VERIFIED_READ',clockOnly:false,revision:1,active:clock.active,access};
+const access={otContractActive:true,durationOtContractActive:true,
+ manualOtManager:true,moduleRole:'System Admin',overviewDirectory:[]};
+const clock={status:'VERIFIED_READ',clockOnly:true,active:{id:'session'}};
+const full={status:'VERIFIED_READ',clockOnly:false,active:clock.active,access};
 const guard=changes=>canApplyTimeTrackerBackgroundSnapshot({
  snapshotAtRead:clock,currentSnapshot:clock,viewAtRead:'clock',currentView:'clock',
  runAtRead:1,currentRun:1,fresh:clock,...changes

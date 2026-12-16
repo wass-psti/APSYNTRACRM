@@ -265,39 +265,6 @@ try {
   assert.equal(result.css.accountingRows, 2);
   assert.equal(result.css.actions, 4);
   assert.match(result.css.frameSrc, /^blob:/);
-  const labels = ["Preview PDF", "Download PDF", "Print Voucher", "Reprint Voucher"];
-  const previousTheme = await page.locator("html").getAttribute("data-aps-monday-theme");
-  for (const theme of ["light", "dark"]) {
-    await page.evaluate(value => document.documentElement.dataset.apsMondayTheme = value, theme);
-    for (const width of [1440, 1024, 834, 768, 390, 320]) {
-      await page.setViewportSize({ width, height: 1000 });
-      await page.waitForFunction(expected => innerWidth === expected, width);
-      const layout = await page.evaluate(() => {
-        const toolbar = document.querySelector(".frt-voucher-toolbar");
-        const boundary = toolbar.getBoundingClientRect();
-        return {
-          pageFits: document.documentElement.scrollWidth <= innerWidth + 1,
-          actions: [...toolbar.querySelectorAll("button")].map(button => {
-            const text = [...button.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
-            const range = document.createRange();
-            range.selectNodeContents(text);
-            const lines = [...range.getClientRects()].filter(rect => rect.width > 0);
-            const box = button.getBoundingClientRect();
-            return { label: text.textContent.trim(), fits: lines.length === 1 &&
-              lines[0].left >= box.left - 1 && lines[0].right <= box.right + 1 &&
-              box.left >= boundary.left - 1 && box.right <= boundary.right + 1 };
-          }),
-        };
-      });
-      assert.deepEqual(layout, { pageFits: true, actions: labels.map(label => ({ label, fits: true })) },
-        `voucher controls must fit intact at ${width}px in ${theme}`);
-    }
-  }
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.evaluate(theme => {
-    if (theme == null) delete document.documentElement.dataset.apsMondayTheme;
-    else document.documentElement.dataset.apsMondayTheme = theme;
-  }, previousTheme);
   await page.waitForFunction(
     () => {
       const frame = document.querySelector("[data-frt-voucher-pdf-frame]");

@@ -1,0 +1,6 @@
+# Revision 36 — Objects, Symbols and Flags
+
+- Expands the catalog with 250 Objects, 220 Symbols and 269 Flags entries (739 entries in the three newly expanded categories; 1,812 entries across the eight catalog categories, excluding recent items and skin-tone variants).
+- Uses the same local Unicode Emoji 13.1 sequence and name dataset (`emoji-table.def`, Xiangdong Zeng, 2020–2021, LPPL 1.3c or later) as Revisions 34–35. Retains all five previously expanded categories unchanged. Flags include the full dataset, beyond the supplied partial screenshots; regional indicator flag aliases include their two-letter codes. Dataset order and native artwork may differ from the reference. Further screenshots can guide ordering refinements.
+- Retains nine tabs, six columns, search, hover metadata, insertion, skin tone variants, recent items, and previous Discussion functionality. No database changes or additional dependencies.
+- Verification: 40 targeted Node tests passed and module exports/integration markers verified in local CRM source fixture. Chromium fixture passed at 1560×860, 390×780, 320×500 and 260×400, including all expanded category counts, active tabs, country flag search/hover/insertion and earlier picker/email checks. Live authenticated testing not performed.

@@ -217,10 +217,9 @@ test('manager and reviewer accounts use the standard document action menu with c
  assert.doesNotMatch(reviewer,/data-action="tradelink-review-document-open"/);
  const css=readFileSync(new URL('../tradelink-reference-ui.css',import.meta.url),'utf8');
  assert.match(css,/position-area:bottom span-left;position-try-fallbacks:flip-block,flip-inline/);
- assert.match(css,/width:min\(310px,calc\(100vw - 24px\)\)/);
- assert.match(css,/grid-template-columns:minmax\(0,1fr\);align-content:start/);
- assert.match(css,/overflow-x:hidden/);
- assert.match(css,/--tl-menu-background:var\(--tl-ui-panel,#fff\)/);
+ assert.match(css,/width:min\(390px,calc\(100vw - 24px\)\)/);
+ assert.match(css,/padding:12px 16px!important;font-size:16px!important/);
+ assert.match(css,/min-height:68px/);
 });
 test('source integrates route-safe signed pagination and exact record recovery beyond list window',()=>{
  const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');

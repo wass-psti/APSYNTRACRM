@@ -71,8 +71,7 @@ test('native platform reconciliation identifies canonical application boards ind
 test('routine platform reconciliation invalidates board snapshots without cancelling signed context reads',()=>{
   const data=readFileSync('frontend/data.js','utf8');
   const app=readFileSync('frontend/app.js','utf8');
-  assert.match(data,/invalidateBoardCache\(boardId=null,\{revision=null,invalidateContext=true,reason='explicit-reset'\}=\{\}\)/);
+  assert.match(data,/invalidateBoardCache\(boardId=null,\{revision=null,invalidateContext=true\}=\{\}\)/);
   assert.match(data,/if\(invalidateContext===true\)/);
-  assert.match(app,/db\.invalidateBoardCache\(null,\{invalidateContext:false,reason:'cross-tab'\}\)/);
-  assert.match(app,/db\.invalidateBoardCache\(null,\{invalidateContext:incomingScopeChanged,reason:'workspace-transition'\}\)/);
+  assert.match(app,/db\.invalidateBoardCache\(null,\{invalidateContext:event\.reason==='cross-tab'\}\)/);
 });

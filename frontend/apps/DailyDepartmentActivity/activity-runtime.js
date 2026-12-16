@@ -1,6 +1,6 @@
 import {createActivityController} from './activity-controller.js';
 import {createActivityRepository} from './activity-repository.js';
-import {mountDailyDepartmentActivity} from './activity-screen.js?v=cp-crm-app-sidebar-01h-cp-form-dismissal-01a';
+import {mountDailyDepartmentActivity} from './activity-screen.js?v=cp-wt-cert-01a-20261210';
 
 // Same self-hosted Montserrat SemiBold file TimeTracker uses for its centred title (CSP font-src 'self').
 function loadTitleFont(doc) {
@@ -14,7 +14,7 @@ function loadTitleFont(doc) {
   } catch {/* the title falls back to the system font */}
 }
 
-export function mountActivityRuntime(container,{auth,api,workspaceId,userId,storage,loadOrganization,initialView,onViewChange}){
+export function mountActivityRuntime(container,{auth,api,workspaceId,userId,storage,loadOrganization}){
   const draftStorage=storage??window.localStorage;
   const repository=createActivityRepository({auth,api,workspaceId,storage:draftStorage,loadOrganization});
   const controller=createActivityController({repository,workspaceId,userId,draftStorage});
@@ -26,5 +26,5 @@ export function mountActivityRuntime(container,{auth,api,workspaceId,userId,stor
     const link=doc.createElement('link');
     link.rel='stylesheet';link.href=href;doc.head.append(link);
   }
-  return mountDailyDepartmentActivity(container,controller,{initialView,onViewChange});
+  return mountDailyDepartmentActivity(container,controller);
 }

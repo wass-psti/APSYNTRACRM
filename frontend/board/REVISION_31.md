@@ -1,0 +1,8 @@
+# Revision 31 — Discussion reactions and scheduling calendar
+
+- Expanded reactions menu now closes on a repeated click, outside click, Escape, or pointer departure from both the quick reaction tray and expanded picker (220 ms transit grace). The hidden attribute takes precedence over grid display. Small viewport placement reserves room for the trigger.
+- Calendar uses editable MM/DD/YYYY and hh:mmAM/PM text fields, validates on input, updates the calendar when both fields parse, and displays a red border and Invalid date tooltip for invalid/past/out-of-range times. Month/year controls have custom scrollable menus, blue selected options and hover-only gray highlights. Calendar navigation uses 32 px square rounded buttons and SVG arrows.
+- Scheduled updates and replies accept future times up to the end of the same calendar day two months ahead, with end-of-month clamping. Dates outside that range are disabled in the grid. Personal reminder previews retain independent future-time validation.
+- A valid Schedule click displays the backend-unavailable notice instead of implying a message was queued. No backend changes, no sending or persistence.
+
+Verification: 36/36 Node tests and the module-export/integration-marker verifier passed with the supplied CRM dependencies. Chromium isolated browser fixtures with the supplied bundled CRM CSS passed at 1560x860, 390x780, 320x500, and 260x400 (reaction toggling/hover transfer/dismissal, typed dates and invalid date validation, month/year menus, navigation, bounds, and schedule notice). Not a live authenticated CRM or pixel-exact comparison.

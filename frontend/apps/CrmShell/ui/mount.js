@@ -5,13 +5,3 @@ import { GlobalSearchPalette } from "./GlobalSearchPalette";
 export function mountGlobalSearchReactHost(container, props = {}) {
   return mountReactHost(container, GlobalSearchPalette, props);
 }
-
-import { NotificationTools } from "./NotificationTools";
-export function mountNotificationTools(container, props = {}) {
-  return mountReactHost(container, NotificationTools, props);
-}
-
-import { Appearance } from "./Appearance";
-export function mountAppearance(container, props = {}) {
-  return mountReactHost(container, Appearance, props);
-}

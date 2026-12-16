@@ -287,7 +287,6 @@ test("native React owns Requests and New Request without HTML injection", () => 
     "ft3-request-copy",
     "ft3-request-export",
     "ft3-signed-request-status",
-    "ft3-signed-request-scope",
     "ft3-signed-request-sort",
     "ft3-signed-request-more",
     "ft3-signed-request-clear",
@@ -336,7 +335,6 @@ test("native React owns Requests and New Request without HTML injection", () => 
     "ft3-request-copy",
     "ft3-request-export",
     "ft3-signed-request-status",
-    "ft3-signed-request-scope",
     "ft3-signed-request-sort",
     "ft3-signed-request-more",
     "ft3-signed-request-clear",
@@ -347,8 +345,7 @@ test("native React owns Requests and New Request without HTML injection", () => 
   assert.match(host, /if\(event\.target\.id==='ft3-new-request-form'\)/);
   assert.match(host, /fuelTrackNewRequestPayload\(form\)/);
   assert.match(host, /client\.submit\(\{clientKey:key,\.\.\.payload\}\)/);
-  assert.match(host, /verifyFuelTrackSubmission\(result,visibility.personalSnapshot\)/);
-  assert.match(host, /case 'ft3-signed-request-scope':/);
+  assert.match(host, /verifyFuelTrackSubmission\(result,snapshot\)/);
   assert.match(host, /location\.hash=fuelTrackHref\('requests'\)/);
 });
 

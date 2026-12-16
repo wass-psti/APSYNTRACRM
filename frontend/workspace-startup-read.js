@@ -36,12 +36,7 @@ export async function readWorkspaceStartup({
  ];
  if(verifyAdmin)reads.push(Promise.resolve().then(verifyAdmin));
  const [boardResult,bootstrapVerified,adminVerified]=await Promise.all(reads);
- if(!isCurrent()){
-  const error=Error('Signed workspace changed during initialization.');
-  error.code='WORKSPACE_REFRESH_SUPERSEDED';
-  error.status=409;
-  throw error;
- }
+ if(!isCurrent())throw Error('Signed workspace changed during initialization.');
  const result={boards:boardResult.boards,bootstrapVerified:bootstrapVerified===true};
  if(verifyAdmin)result.adminVerified=adminVerified===true;
  if(boardResult.boardCatalogError)result.boardCatalogError=boardResult.boardCatalogError;

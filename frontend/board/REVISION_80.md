@@ -1,0 +1,5 @@
+# Revision 80 — Group by panel
+
+Apply over Revision 79. Adds a 534px Group by popover, searchable supported columns, column icons, sort directions, empty-group checkbox, active count, and Clear. The projected view groups already authorized, loaded rows across existing groups without changing their stored group IDs. Original group layout returns on Clear. Grouping respects existing search/filter projection; empty groups come from loaded values or configured status/dropdown/checkbox choices. Time-like text values are recognized only when all nonempty values parse as times. The projected tables are intentionally read-only and omit mutation controls. Formula/subitem grouping and application-managed boards are unsupported by this implementation; saved shared views and feedback are disabled. No database changes. Existing sort-save behavior remains unchanged.
+
+Validation: 20 targeted Node tests (including five new grouping tests); isolated Chromium checks of width, selection, search, direction, clear, checkbox and mobile width. No live CRM authentication or deployment test.

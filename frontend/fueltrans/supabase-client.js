@@ -55,32 +55,14 @@ const seconds=()=>Math.floor(Date.now()/1000);
 const headers=(token,extra={})=>({apikey:CONFIG.publishableKey,...(token?{Authorization:`Bearer ${token}`}:{}),Accept:'application/json',...extra});
 export function clearSession(){}
 export function restoreSession(){return null;}
-// Race authorization only. A late permission result must never dispatch a write.
-async function stationAccess01(context,write){
- if(!context?.isCurrent()||context!==host)throw Error('FuelTrans access changed.');
- let timer;
- try{
-  const [session,allowed]=await Promise.race([
-   Promise.all([currentSession('view',context),write?fuelTransPermission(context,'edit'):true]),
-   new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(write
-    ?'Access check timed out. No station was sent. Re-enter any password before retrying.'
-    :'Station list access timed out. Refresh the registry.')),10000);})
-  ]);
-  if(!allowed)throw Error('Board editing permission is required.');
-  if(!session||context!==host||!context.isCurrent()||session.workspaceId!==context.workspaceId)throw Error('FuelTrans access changed.');
-  return session.access_token;
- }finally{clearTimeout(timer);}
-}
 async function request(url,{method='GET',token=null,body,extra={},timeout=15000,context=host}={}){
  const parsed=new URL(url),mountedContext=context===host;
  const isCurrent=()=>Boolean(context&&context.isCurrent()&&(!mountedContext||host===context));
  if(!isCurrent())throw Error('FuelTrans view is no longer active.');
  if(parsed.pathname.startsWith('/rest/')){
-  const workspace=body?.workspace_id||body?.p_workspace_id||parsed.searchParams.get('workspace_id')?.replace(/^eq\./,'')||(/^\/rest\/v1\/rpc\/fueltrans_(station_|technician_analytics_|downtime_rates_|role_roster_v1$)/.test(parsed.pathname)?parsed.searchParams.get('p_workspace_id'):undefined);
+  const workspace=body?.workspace_id||body?.p_workspace_id||parsed.searchParams.get('workspace_id')?.replace(/^eq\./,'')||(/^\/rest\/v1\/rpc\/fueltrans_(station_|technician_analytics_|downtime_rates_)/.test(parsed.pathname)?parsed.searchParams.get('p_workspace_id'):undefined);
   if(workspace!==context.workspaceId)throw Error('FuelTrans workspace does not match the active board.');
-  if(parsed.pathname==='/rest/v1/rpc/fueltrans_station_save_v1'&&method==='POST'){
-   token=await stationAccess01(context,true);
-  }else if(method!=='GET'&&!await fuelTransPermission(context,parsed.pathname.endsWith('/fueltrans_memberships')?'manage':'edit'))throw Error('Board editing permission is required.');
+  if(method!=='GET'&&!await fuelTransPermission(context,parsed.pathname.endsWith('/fueltrans_memberships')?'manage':'edit'))throw Error('Board editing permission is required.');
   if(!isCurrent())throw Error('FuelTrans access changed.');
  }
 const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),timeout);try{const r=await fetch(url,{method,signal:ctrl.signal,headers:{...headers(token,{'Content-Type':'application/json',...extra})},...(body!==undefined?{body:JSON.stringify(body)}:{})});let data=null;const ct=r.headers.get('content-type')||'';if(r.status!==204){const raw=await r.text();if(raw){try{data=JSON.parse(raw);}catch{data=raw;}}}
@@ -166,7 +148,7 @@ export async function callTicketDeletionRpc(name,payload){
  return data;
 }
 // Checkpoint 04: explicitly bounded table access; every request carries a verified session.
-for(const table of ['fueltrans_notifications','fueltrans_sessions','fueltrans_audit_events','fueltrans_activity_v1'])ALLOWED.add(table);
+for(const table of ['fueltrans_notifications','fueltrans_sessions','fueltrans_audit_events'])ALLOWED.add(table);
 export async function readCollection(table,workspaceId,{selectFields='*',page=0,limit=25,extra={}}={}){
  if(!ALLOWED.has(table))throw Error('Disallowed table.');
  const query=buildScopedCollectionQuery(table,workspaceId,{selectFields,page,limit,extra});
@@ -199,34 +181,6 @@ export async function updateFuelTransMembership({workspaceId,userId,expectedUpda
     row.client_code!==changes.client_code||!Number.isFinite(Date.parse(row.updated_at)))
   throw Error('Membership write outcome unverified. Refresh before retrying; do not replay the write automatically.');
  return row;
-}
-// CP-FT-NOTIFY-29 / CP-FT-PRESENCE-29: bounded writes to the two tables that had
-// policies but no writer. Both are scoped to the caller's own identity; RLS stays
-// authoritative and neither accepts caller-supplied field sets.
-const UUID29=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const NOTIFY_FIELDS29='created_by,message,recipient_scope,recipient_user_id,ticket_id,workspace_id';
-export async function insertTicketNotifications(rows){
- if(!Array.isArray(rows)||!rows.length||rows.length>50)throw Error('Invalid notification batch.');
- for(const row of rows){
-  if(!row||Object.keys(row).sort().join(',')!==NOTIFY_FIELDS29)throw Error('Unexpected notification fields.');
-  if(!UUID29.test(String(row.workspace_id))||!UUID29.test(String(row.recipient_user_id))||!UUID29.test(String(row.created_by)))throw Error('Invalid notification identity.');
-  if(row.recipient_scope!=='user'||typeof row.message!=='string'||!row.message.trim()||row.message.length>300)throw Error('Invalid notification content.');
- }
- const {data}=await db('fueltrans_notifications','',{method:'POST',body:rows,extra:{Prefer:'return=minimal'}});
- return data;
-}
-export async function startSession29({workspaceId,sessionId,userId}){
- if(!UUID29.test(String(workspaceId))||!UUID29.test(String(sessionId))||!UUID29.test(String(userId)))throw Error('Invalid session identity.');
- await db('fueltrans_sessions','',{method:'POST',body:{workspace_id:workspaceId,session_id:sessionId,user_id:userId},extra:{Prefer:'return=minimal'}});
- return true;
-}
-/** Heartbeat or clean close; scoped to this workspace, session and owner. */
-export async function touchSession29({workspaceId,sessionId,userId,ended=false}){
- if(!UUID29.test(String(workspaceId))||!UUID29.test(String(sessionId))||!UUID29.test(String(userId)))throw Error('Invalid session identity.');
- const now=new Date().toISOString();
- const q=new URLSearchParams({workspace_id:`eq.${workspaceId}`,session_id:`eq.${sessionId}`,user_id:`eq.${userId}`});
- await db('fueltrans_sessions',q.toString(),{method:'PATCH',body:ended?{last_activity:now,terminated_at:now}:{last_activity:now},extra:{Prefer:'return=minimal'}});
- return true;
 }
 export async function markNotificationRead(workspaceId,id,userId){
  const q=new URLSearchParams({workspace_id:`eq.${workspaceId}`,id:`eq.${id}`,recipient_user_id:`eq.${userId}`,read_at:'is.null',select:'id,read_at'});
@@ -355,23 +309,10 @@ export async function callStationRpc(name,payload){
  const allow=STATION_RPC01[name];
  if(!allow||!payload||Object.keys(payload).length!==allow.size||Object.keys(payload).some(key=>!allow.has(key)))throw Error('Unexpected station request.');
  if(!/^[a-f0-9-]{36}$/i.test(String(payload.p_workspace_id)))throw Error('Invalid workspace.');
+ const s=await currentSession();if(!s)throw Error('Authentication required.');
  const read=STATION_READS01.has(name);
  const url=`${CONFIG.url}/rest/v1/rpc/${name}`+(read?'?'+new URLSearchParams(payload):'');
- let data;
- if(name==='fueltrans_station_save_v1'){
-  try{
-   ({data}=await request(url,{method:'POST',body:payload}));
-  }catch(error){
-   if(error?.message==='Supabase request timed out.'||error instanceof TypeError||error?.status>=500)
-    throw Error('Save could not be confirmed. Refresh Station Manager and check the station ID before retrying.');
-   throw error;
-  }
- }else{
-  const context=host;
-  const token=name==='fueltrans_station_list_v1'?await stationAccess01(context,false):(await currentSession()).access_token;
-  if(context!==host)throw Error('FuelTrans access changed.');
-  ({data}=await request(url,read?{token}:{method:'POST',token,body:payload}));
- }
+ const {data}=await request(url,read?{token:s.access_token}:{method:'POST',token:s.access_token,body:payload});
  if(!data||typeof data!=='object'||Array.isArray(data))throw Error('The station registry did not acknowledge the request. Refresh before retrying.');
  return data;
 }

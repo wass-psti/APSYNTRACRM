@@ -27,33 +27,24 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({
 const finite=value=>Number.isFinite(Number(value));
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/** CP-TT-LOG-EDIT-01: {seconds:true} keeps the recorded second, so a
- * correction neither invents :00 nor silently discards an existing value. */
-export function timeTrackerAdminDateTimeLocal(value,{seconds=false}={}){
+export function timeTrackerAdminDateTimeLocal(value){
   if(typeof value!=='string'||!Number.isFinite(Date.parse(value)))return '';
   const parts=new Intl.DateTimeFormat('en-CA',{
     timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit',
-    hour:'2-digit',minute:'2-digit',...(seconds?{second:'2-digit'}:{}),hourCycle:'h23'
+    hour:'2-digit',minute:'2-digit',hourCycle:'h23'
   }).formatToParts(new Date(value)).reduce((result,part)=>{
     result[part.type]=part.value;return result;
   },{});
-  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`+
-    (seconds?`:${parts.second}`:'');
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 }
 
-export function parseTimeTrackerAdminDateTime(value,{seconds=false}={}){
+export function parseTimeTrackerAdminDateTime(value){
   const original=String(value??'').trim();
-  let raw=/^\d{4}-\d{2}-\d{2}T/.test(original)
-    ?original:parseTimeTrackerAdminWallDateTime(original,{seconds});
-  // Legacy combined minute-only inputs remain accepted in second-precision mode.
-  if(seconds&&/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(raw))raw+=':00';
-  const shape=seconds
-    ?/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/
-    :/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/;
-  if(!shape.test(raw))throw Error('Enter a valid Philippine date and time.');
-  const parsed=new Date(seconds?`${raw}+08:00`:`${raw}:00+08:00`);
-  if(!Number.isFinite(parsed.getTime())||
-     timeTrackerAdminDateTimeLocal(parsed.toISOString(),{seconds})!==raw)
+  const raw=/^\d{4}-\d{2}-\d{2}T/.test(original)?original:parseTimeTrackerAdminWallDateTime(original);
+  if(!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(raw))
+    throw Error('Enter a valid Philippine date and time.');
+  const parsed=new Date(`${raw}:00+08:00`);
+  if(!Number.isFinite(parsed.getTime())||timeTrackerAdminDateTimeLocal(parsed.toISOString())!==raw)
     throw Error('Enter a valid Philippine date and time.');
   return parsed.toISOString();
 }
@@ -125,9 +116,8 @@ export function buildTimeTrackerAdminPatch(formData,{mode='single',record=null,r
 
   const clockInAt=read('clockInDate')?read('clockInDate')+' '+read('clockInAt'):read('clockInAt');
   if(clockInAt){
-    const iso=parseTimeTrackerAdminDateTime(clockInAt,{seconds:true});
-    if(bulk||timeTrackerAdminDateTimeLocal(iso,{seconds:true})!==
-      timeTrackerAdminDateTimeLocal(timeValue(record,'in'),{seconds:true}))assign('clockInAt',iso);
+    const iso=parseTimeTrackerAdminDateTime(clockInAt);
+    if(bulk||timeTrackerAdminDateTimeLocal(iso)!==timeTrackerAdminDateTimeLocal(timeValue(record,'in')))assign('clockInAt',iso);
   }
   const clockInGeo=readGeo(formData,'clockInGeo',geoValue(record,'in'),{bulk});
   if(clockInGeo)assign('clockInGeo',clockInGeo);
@@ -135,9 +125,8 @@ export function buildTimeTrackerAdminPatch(formData,{mode='single',record=null,r
   if(effectiveStatus!=='Active'){
     const clockOutAt=read('clockOutDate')?read('clockOutDate')+' '+read('clockOutAt'):read('clockOutAt');
     if(clockOutAt){
-      const iso=parseTimeTrackerAdminDateTime(clockOutAt,{seconds:true});
-      if(bulk||timeTrackerAdminDateTimeLocal(iso,{seconds:true})!==
-        timeTrackerAdminDateTimeLocal(timeValue(record,'out'),{seconds:true}))assign('clockOutAt',iso);
+      const iso=parseTimeTrackerAdminDateTime(clockOutAt);
+      if(bulk||timeTrackerAdminDateTimeLocal(iso)!==timeTrackerAdminDateTimeLocal(timeValue(record,'out')))assign('clockOutAt',iso);
     }
     const clockOutGeo=readGeo(formData,'clockOutGeo',geoValue(record,'out'),{bulk});
     if(clockOutGeo)assign('clockOutGeo',clockOutGeo);
@@ -195,10 +184,10 @@ const inputField=(label,name,value,{type='text',step=null,min=null,max=null,plac
 // Presentation fields for time-only corrections; legacy combined input remains supported.
 const referenceAvatar=(name,userId)=>'<span class="tt-admin-record-avatar" aria-hidden="true">'+memberAvatarContent(String(name||'Employee').trim().split(/\s+/).slice(0,2).map(part=>part[0]||'').join('').toUpperCase(),userId)+'</span>';
 function referenceDateFields(label,prefix,timestamp){
- const local=timeTrackerAdminDateTimeLocal(timestamp,{seconds:true});
+ const local=timeTrackerAdminDateTimeLocal(timestamp);
  const formatted=formatTimeTrackerAdminWallDateTime(local);
  return inputField(label+' date',prefix+'Date',local.slice(0,10),{type:'date',required:true})+
- inputField(label+' time',prefix+'At',formatted.slice(11),{placeholder:'08:19:00 AM',required:true});
+ inputField(label+' time',prefix+'At',formatted.slice(11),{placeholder:'08:19 AM',required:true});
 }
 
 function gpsFields(record,kind,{bulk=false,reference=false}={}){
@@ -295,12 +284,10 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[]
       new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',month:'short',day:'numeric',year:'numeric'}).format(new Date(timestamp)):'Date unavailable';
     const subtitle=[recordName,record?.clockIn?.location||'Unspecified location',dateLabel].join(' · ');
     const clockPanel=(kind,label,prefix,value)=>{
-      // Seconds are shown and kept: a correction is judged to the second, and
-      // re-submitting an untouched field must not register as a change.
-      const local=timeTrackerAdminDateTimeLocal(value,{seconds:true});
+      const local=timeTrackerAdminDateTimeLocal(value);
       return '<section class="tt-admin-field-section tt-edit-record-clock"><h4>'+label+'</h4><div class="tt-admin-grid tt-admin-grid-two">'+
         inputField(label+' date',prefix+'Date',local.slice(0,10),{type:'date'})+
-        inputField(label+' time',prefix+'At',formatTimeTrackerAdminWallDateTime(local).slice(11),{placeholder:'hh:mm:ss AM/PM'})+
+        inputField(label+' time',prefix+'At',formatTimeTrackerAdminWallDateTime(local).slice(11),{placeholder:'hh:mm AM/PM'})+
         '</div>'+gpsFields(record,kind,{reference:true})+'</section>';
     };
     return '<div class="tt-admin-editor-backdrop tt-edit-record-backdrop" data-tt-admin-backdrop>'+
@@ -357,10 +344,10 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[]
     ],bulk?'':status,{bulk})+
     '</div></section>'+
     '<section class="tt-admin-field-section"><h4>Clock-In correction</h4><div class="tt-admin-grid tt-admin-grid-two">'+
-    inputField('Clock-In date and time','clockInAt',bulk?'':formatTimeTrackerAdminWallDateTime(timeTrackerAdminDateTimeLocal(record?.clockIn?.timestamp,{seconds:true})),{type:'text',placeholder:bulk?'Leave unchanged':'YYYY-MM-DD hh:mm:ss AM/PM'})+
+    inputField('Clock-In date and time','clockInAt',bulk?'':formatTimeTrackerAdminWallDateTime(timeTrackerAdminDateTimeLocal(record?.clockIn?.timestamp)),{type:'text',placeholder:bulk?'Leave unchanged':'YYYY-MM-DD hh:mm AM/PM'})+
     '</div>'+gpsFields(record,'in',{bulk})+'</section>'+
     '<section class="tt-admin-field-section"><h4>Clock-Out correction</h4><div class="tt-admin-grid tt-admin-grid-two">'+
-    inputField('Clock-Out date and time','clockOutAt',bulk?'':formatTimeTrackerAdminWallDateTime(timeTrackerAdminDateTimeLocal(record?.clockOut?.timestamp,{seconds:true})),{type:'text',placeholder:bulk?'Leave unchanged':'YYYY-MM-DD hh:mm:ss AM/PM'})+
+    inputField('Clock-Out date and time','clockOutAt',bulk?'':formatTimeTrackerAdminWallDateTime(timeTrackerAdminDateTimeLocal(record?.clockOut?.timestamp)),{type:'text',placeholder:bulk?'Leave unchanged':'YYYY-MM-DD hh:mm AM/PM'})+
     '</div>'+gpsFields(record,'out',{bulk})+'</section>'+
     '<section class="tt-admin-field-section"><h4>Working duration</h4><div class="tt-admin-grid tt-admin-grid-two">'+
     selectField('Duration calculation','durationMode',[

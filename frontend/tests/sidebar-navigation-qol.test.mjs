@@ -14,7 +14,7 @@ test('sidebar exposes accessible reversible icon rail and no navigation routes r
  assert.match(nav,/class="sidebar-nav-scroll" id="sidebar-navigation-content"/);
  assert.match(nav,/sidebarIcon\('chevron'\)/);
  assert.match(nav,/' aria-current="page"'/);
- for(const path of ['#/overview','#/boards','#/native-application-access','#/user-role-management','#/settings'])
+ for(const path of ['#/overview','#/boards','#/user-role-management','#/settings'])
   assert.ok(nav.includes(path),path);
  assert.doesNotMatch(nav,/sidebarNav\('#\/role-configuration','Role Configuration','roles'/);
  assert.match(nav,/state\.adminVerified===true/);

@@ -6,54 +6,35 @@ export function decimalParts(value){
  return {units:BigInt(m[1]+m[2]+fraction),scale:fraction.length};
 }
 export function compareOrderDecimals(a,b){
- return compareParts(decimalParts(a),decimalParts(b));
-}
-function compareParts(x,y){
+ const x=decimalParts(a),y=decimalParts(b);
  if(!x||!y)return null;
- if(x.scale===y.scale)return x.units===y.units?0:x.units>y.units?1:-1;
  const scale=Math.max(x.scale,y.scale);
  const left=x.units*10n**BigInt(scale-x.scale),right=y.units*10n**BigInt(scale-y.scale);
  return left===right?0:left>right?1:-1;
 }
-// Prepare the bounds once for each projection. Never cache signed row data between reads.
-export function createAmountFilter(filters){
- if(!filters.minAmount&&!filters.maxAmount)return ()=>true;
- const min=decimalParts(filters.minAmount),max=decimalParts(filters.maxAmount);
- return row=>{
-  const amount=decimalParts(row.po_amount);
-  return Boolean(amount)&&(!min||compareParts(amount,min)>=0)&&(!max||compareParts(amount,max)<=0);
- };
-}
 export function matchesAmount(row,filters){
- return createAmountFilter(filters)(row);
-}
-function compareIds(a,b){
- return String(a.id).localeCompare(String(b.id));
-}
-function sortByAmount(rows){
- const entries=rows.map(row=>({row,amount:decimalParts(row.po_amount)}));
- entries.sort((a,b)=>{
-  const currency=String(a.row.currency??'').localeCompare(String(b.row.currency??''));
-  if(currency)return currency;
-  const result=a.amount&&b.amount?compareParts(b.amount,a.amount):Number(!a.amount)-Number(!b.amount);
-  return result||compareIds(a.row,b.row);
- });
- return entries.map(entry=>entry.row);
+ if(!filters.minAmount&&!filters.maxAmount)return true;
+ if(!decimalParts(row.po_amount))return false;
+ return (!filters.minAmount||compareOrderDecimals(row.po_amount,filters.minAmount)>=0)&&
+  (!filters.maxAmount||compareOrderDecimals(row.po_amount,filters.maxAmount)<=0);
 }
 export function sortOrderRows(rows,sort){
  if(!sort||sort==='received-desc')return rows;
- if(sort==='amount-desc')return sortByAmount(rows);
- if(sort==='po-asc'){
-  const collator=new Intl.Collator(undefined,{numeric:true});
-  return [...rows].sort((a,b)=>collator.compare(String(a.po_number??''),String(b.po_number??''))||compareIds(a,b));
- }
  return [...rows].sort((a,b)=>{
   let result=0;
+  if(sort==='po-asc')result=String(a.po_number??'').localeCompare(String(b.po_number??''),undefined,{numeric:true});
   if(sort==='received-asc'){
    if(!a.date_received||!b.date_received)result=Number(!a.date_received)-Number(!b.date_received);
    else result=a.date_received.localeCompare(b.date_received);
   }
-  return result||compareIds(a,b);
+  if(sort==='amount-desc'){
+   result=String(a.currency??'').localeCompare(String(b.currency??''));
+   if(!result){
+    const x=decimalParts(a.po_amount),y=decimalParts(b.po_amount);
+    result=x&&y?-compareOrderDecimals(a.po_amount,b.po_amount):Number(!x)-Number(!y);
+   }
+  }
+  return result||String(a.id).localeCompare(String(b.id));
  });
 }
 export const orderPageSize=section=>section==='all-orders'?50:25;

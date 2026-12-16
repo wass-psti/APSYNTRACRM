@@ -1,9 +1,8 @@
-import {formatLinkedExpenseValue,formatLinkedExpenseStatus} from './frt-po-expenses.js';
 import {oiIcon} from './order-intake-icons.js';
 import {orderPageSize} from './order-intake-search.js';
 import {projectOrderIntakeRegistry} from './apps/OrderIntake/registry-model.js';
 import {bulkToolbar,bulkResults} from './order-intake-bulk-ui.js';
-import { orderIntakeHref,ORDER_INTAKE_NAV } from './order-intake-route.js';
+import { orderIntakeHref } from './order-intake-route.js';
 import { ORDER_INTAKE_STATUSES } from './order-intake-native.js';
 import { renderSalesDashboard } from './order-intake-dashboard.js';
 import { lifecycleActions,lifecycleControls,renderOrderActivity } from './order-intake-lifecycle.js';
@@ -174,9 +173,7 @@ function detail(record,route){
   ['PO amount · VAT-inclusive',money(row.po_amount,row.currency),'primary'],
   ['VAT-exclusive',money(row.vat_exclusive_amount,row.currency),''],
   [history(row)?'Reported VAT':'VAT',money(row.vat_amount,row.currency),''],
-  ...(Object.hasOwn(row,'vat_classification')?[['VAT treatment',show(row.vat_classification),'']]:[]),
-  [record.linkedExpenses||record.linkedExpensesError?'Original / recorded procurement expenses':'Procurement expenses',money(row.procurement_expenses,row.currency),''],
-  ...(record.linkedExpenses||record.linkedExpensesError?[['Reported Procurement Expenses',esc(formatLinkedExpenseValue(record.linkedExpenses)),'primary','linked']]:[]),
+  ['Procurement expenses',money(row.procurement_expenses,row.currency),''],
   [history(row)?'Reported gross profit':'Gross profit',money(row.gross_profit,row.currency),'']
  ];
  const details=[
@@ -191,14 +188,14 @@ function detail(record,route){
    '<button type="button" class="secondary" data-oi-action="confirmation">'+oiIcon('download')+'PO confirmation PDF</button>'+lifecycleControls(row)+'</div>'+
   (history(row)?'<p class="oi-history-notice">Historical record. Original source values are retained separately from operational corrections; reported VAT, profit and currency may be unknown.</p>':'')+
   '<section class="oi-drawer-section"><header><h3>'+oiIcon('activity')+'Progress</h3><span>Current status: '+show(row.status)+'</span></header>'+detailProgress(row)+'</section>'+
-  '<section class="oi-drawer-section"><h3>'+oiIcon('wallet')+'Financials</h3><div class="oi-detail-financials">'+financials.map(([label,value,kind,source])=>'<article class="'+kind+'"><small>'+esc(label)+'</small><strong'+(source==='linked'?' data-oi-linked-expense-value':'')+'>'+value+'</strong>'+(source==='linked'?'<small data-oi-linked-expense-status>'+esc(formatLinkedExpenseStatus(record.linkedExpenses,row.currency))+'</small>':'')+'</article>').join('')+'</div></section>'+
+  '<section class="oi-drawer-section"><h3>'+oiIcon('wallet')+'Financials</h3><div class="oi-detail-financials">'+financials.map(([label,value,kind])=>'<article class="'+kind+'"><small>'+esc(label)+'</small><strong>'+value+'</strong></article>').join('')+'</div></section>'+
   '<section class="oi-drawer-section"><h3>'+oiIcon('clipboard-list')+'Details</h3><dl class="oi-detail-grid">'+details.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+show(value)+'</dd></div>').join('')+'</dl>'+
    (row.notes?'<div class="oi-detail-notes"><small>Notes</small><p>'+show(row.notes)+'</p></div>':'')+
   '</section>'+
   (Number.isSafeInteger(row.revision)?'<section class="oi-drawer-section"><header><h3>'+oiIcon('bell')+'Notifications</h3></header><button type="button" class="secondary" data-oi-action="recipient" data-oi-id="'+esc(row.id)+'">'+oiIcon('users')+'Notification recipient</button></section>':'')+
   renderOrderActivity(record.activity)+'</aside>';
 }
-const navItems=ORDER_INTAKE_NAV;
+const navItems=[['dashboard','Dashboard','layout-dashboard'],['workflow','Workflow','columns-3'],['search','Search','search'],['all-orders','All Orders','clipboard-list'],['archived','Archived','archive']];
 export function renderOrderIntake({route,snapshot,record=null,tableState=null,onRegistryModel=null}){
  const model=projectOrderIntakeRegistry({route,snapshot,tableState});
  const {rows,filtered,partial,isTable,page,ready,selected,visibleRows,dashboard}=model;

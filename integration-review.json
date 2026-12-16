@@ -1,0 +1,215 @@
+{
+  "revision": "R142-V14B-integration-review",
+  "status": "SOURCE_ARCHIVE_VERIFIED_INTEGRATION_HOLD",
+  "main_commit": "0e539ff83f3ddd6cbdcb0ae5d48e4445a43f09f4",
+  "archive_sha256": "226bb9e12471300ea775b70fe7de2c22f14491e8327c1bad81a0f9f8b8e3f5ce",
+  "verified_source_pins": 44,
+  "report_identical": true,
+  "package_json_hash_matches_report": true,
+  "comparison_counts": {
+    "DIFFERENT_BLOB_REVIEW_REQUIRED": 13,
+    "EXACT_LF_BLOB_MATCH": 9,
+    "PATH_NOT_FOUND_404": 6
+  },
+  "main_file_comparison": [
+    {
+      "path": "index.html",
+      "frozen_lf_git_blob_sha1": "317cf3a07b172dccb6338aa20865c8c3d0f05b82",
+      "main_git_blob_sha1": "2d9ea860e8c8b3c93a5f2cc28892eabb7204ca31",
+      "status": "DIFFERENT_BLOB_REVIEW_REQUIRED"
+    },
+    {
+      "path": "frontend/app.js",
+      "frozen_lf_git_blob_sha1": "2d19a3ed2f97cbeaacd1ce8926acf0b58181bbc7",
+      "main_git_blob_sha1": "597d17ff86e67220819e80a65bfb701d02af41bd",
+      "status": "DIFFERENT_BLOB_REVIEW_REQUIRED"
+    },
+    {
+      "path": "frontend/data.js",
+      "frozen_lf_git_blob_sha1": "020c4fe8c2a105f7ca3c42ce381929a13ded3e4f",
+      "main_git_blob_sha1": "bd44447f524d51b786abdcb353e79d62f72f8bba",
+      "status": "DIFFERENT_BLOB_REVIEW_REQUIRED"
+    },
+    {
+      "path": "frontend/config.js",
+      "frozen_lf_git_blob_sha1": "3dde73cd21ba72a7c01ca0876d6091a859b52891",
+      "main_git_blob_sha1": "3dde73cd21ba72a7c01ca0876d6091a859b52891",
+      "status": "EXACT_LF_BLOB_MATCH"
+    },
+    {
+      "path": "frontend/board/presentation/group-menu.js",
+      "frozen_lf_git_blob_sha1": "e5de080d66ea95278448c3fe79bf282f83e5c078",
+      "main_git_blob_sha1": null,
+      "status": "PATH_NOT_FOUND_404"
+    },
+    {
+      "path": "frontend/board/presentation/subitems.js",
+      "frozen_lf_git_blob_sha1": "b236f43a5db730fb573a7de7f3e9b0dea65f0490",
+      "main_git_blob_sha1": null,
+      "status": "PATH_NOT_FOUND_404"
+    },
+    {
+      "path": "frontend/board/collaboration/revision142-updates.js",
+      "frozen_lf_git_blob_sha1": "53e6ea921a404eec7d60b7e9f96f452468469732",
+      "main_git_blob_sha1": null,
+      "status": "PATH_NOT_FOUND_404"
+    },
+    {
+      "path": "frontend/board/presentation/column-description.js",
+      "frozen_lf_git_blob_sha1": "edd059a8b888df132c0815ba07e8d07b453fbdc8",
+      "main_git_blob_sha1": null,
+      "status": "PATH_NOT_FOUND_404"
+    },
+    {
+      "path": "frontend/board/presentation/column-header-menu.js",
+      "frozen_lf_git_blob_sha1": "fd2113c9327fc3b0fe9e26a72bd7730c30eb8172",
+      "main_git_blob_sha1": null,
+      "status": "PATH_NOT_FOUND_404"
+    },
+    {
+      "path": "frontend/board/presentation/presentation.js",
+      "frozen_lf_git_blob_sha1": "555a3866460a5094e99f67ff76b8e706a4d53044",
+      "main_git_blob_sha1": "2e2cc86331b425e4523c99b87f5851c0971802c2",
+      "status": "DIFFERENT_BLOB_REVIEW_REQUIRED"
+    },
+    {
+      "path": "frontend/board/collaboration/people.js",
+      "frozen_lf_git_blob_sha1": "1d3cffd668f4d59a3f573aef79b671d657db8585",
+      "main_git_blob_sha1": "a6e77108c85a3834aa7623cfdd6728888c4cc7eb",
+      "status": "DIFFERENT_BLOB_REVIEW_REQUIRED"
+    },
+    {
+      "path": "frontend/soft-minimalist.css",
+      "frozen_lf_git_blob_sha1": "721339e1c53ad777bcc5ae4b5c4b3032627f2ce3",
+      "main_git_blob_sha1": "721339e1c53ad777bcc5ae4b5c4b3032627f2ce3",
+      "status": "EXACT_LF_BLOB_MATCH"
+    },
+    {
+      "path": "frontend/board/presentation/monday-board.css",
+      "frozen_lf_git_blob_sha1": "0bbf2002f2fcfa96f93ed91d184a48a57e7d03ba",
+      "main_git_blob_sha1": null,
+      "status": "PATH_NOT_FOUND_404"
+    },
+    {
+      "path": "frontend/action-menu-experience.css",
+      "frozen_lf_git_blob_sha1": "9f1c541815acb4c4c66bcca1ee922a427bd17343",
+      "main_git_blob_sha1": "25c46072351e97b04a62bdfe1d6a5065c1525e4a",
+      "status": "DIFFERENT_BLOB_REVIEW_REQUIRED"
+    },
+    {
+      "path": "vite.config.js",
+      "frozen_lf_git_blob_sha1": "7488ce4bdbc6d382c1ec22833af1787e87e8119f",
+      "main_git_blob_sha1": "7488ce4bdbc6d382c1ec22833af1787e87e8119f",
+      "status": "EXACT_LF_BLOB_MATCH"
+    },
+    {
+      "path": "supabase/migrations/20261119033532_cp_crm_conn02f_native_context_compatibility.sql",
+      "frozen_lf_git_blob_sha1": "fc8af3e5b010eb36f39f658d93c356fff73a51fc",
+      "main_git_blob_sha1": "fc8af3e5b010eb36f39f658d93c356fff73a51fc",
+      "status": "EXACT_LF_BLOB_MATCH"
+    },
+    {
+      "path": "supabase/migrations/20261208024100_cp_shell_04_workspace_app_order.sql",
+      "frozen_lf_git_blob_sha1": "fbb42b29950f3111cccfd0ca5e6f57c7d9e1b1bc",
+      "main_git_blob_sha1": "fbb42b29950f3111cccfd0ca5e6f57c7d9e1b1bc",
+      "status": "EXACT_LF_BLOB_MATCH"
+    },
+    {
+      "path": "frontend/select-experience.js",
+      "frozen_lf_git_blob_sha1": "3427383f8865d7cc4e4265824a0c8d6538b96929",
+      "main_git_blob_sha1": "cdb8459b33298391529b9b8835518b635f82ab16",
+      "status": "DIFFERENT_BLOB_REVIEW_REQUIRED"
+    },
+    {
+      "path": "frontend/auth/scene.js",
+      "frozen_lf_git_blob_sha1": "41921ab308cb679ccda564195660a2686bb2cb17",
+      "main_git_blob_sha1": "41921ab308cb679ccda564195660a2686bb2cb17",
+      "status": "EXACT_LF_BLOB_MATCH"
+    },
+    {
+      "path": "frontend/metrics-experience.js",
+      "frozen_lf_git_blob_sha1": "8ba2aeb3ee47edd55b1f491d71a784d21eb6fb44",
+      "main_git_blob_sha1": "8ba2aeb3ee47edd55b1f491d71a784d21eb6fb44",
+      "status": "EXACT_LF_BLOB_MATCH"
+    },
+    {
+      "path": "frontend/time-tracker-map.js",
+      "frozen_lf_git_blob_sha1": "9e6958af5d027ee2048f6417a0df5e7145c84155",
+      "main_git_blob_sha1": "9e6958af5d027ee2048f6417a0df5e7145c84155",
+      "status": "EXACT_LF_BLOB_MATCH"
+    },
+    {
+      "path": "frontend/time-tracker-pixi-scene.js",
+      "frozen_lf_git_blob_sha1": "64e9966d96ebb36a60c6711e064f084400d57017",
+      "main_git_blob_sha1": "64e9966d96ebb36a60c6711e064f084400d57017",
+      "status": "EXACT_LF_BLOB_MATCH"
+    },
+    {
+      "path": "frontend/foreground-overlay.css",
+      "frozen_lf_git_blob_sha1": "c632cba6cdf79601fcf6e77e3f189fcbe7057117",
+      "main_git_blob_sha1": "3fbc6cf593f44a45ec2c2a9540d93e5dd7f8ce4b",
+      "status": "DIFFERENT_BLOB_REVIEW_REQUIRED"
+    },
+    {
+      "path": "frontend/foreground-overlay.js",
+      "frozen_lf_git_blob_sha1": "a8d4f03ba971086a9838ad260bd18a5abfadbe5a",
+      "main_git_blob_sha1": "8313a898cca7084d4281dbebee96aa323cb2a530",
+      "status": "DIFFERENT_BLOB_REVIEW_REQUIRED"
+    },
+    {
+      "path": "frontend/action-menu-experience.js",
+      "frozen_lf_git_blob_sha1": "e5fc66441b312e9aba4d44311e3bb51b2ee7044d",
+      "main_git_blob_sha1": "9e9e4c500dfb995765e752b70cc8e3c2fa9417e1",
+      "status": "DIFFERENT_BLOB_REVIEW_REQUIRED"
+    },
+    {
+      "path": "package-lock.json",
+      "frozen_lf_git_blob_sha1": "f8879ce38f19d2c7742165a9ef46cf1f5469a6d5",
+      "main_git_blob_sha1": "08480b86bd05a3781c306830f380b7ea1bfcec1b",
+      "status": "DIFFERENT_BLOB_REVIEW_REQUIRED"
+    },
+    {
+      "path": "package.json",
+      "frozen_lf_git_blob_sha1": "55687f631bd492d88d289878943735fc892400de",
+      "main_git_blob_sha1": "37f6dc949870216bc4843e844ca6be8d2bbc47d0",
+      "status": "DIFFERENT_BLOB_REVIEW_REQUIRED"
+    },
+    {
+      "path": "supabase/migration-source-manifest.json",
+      "frozen_lf_git_blob_sha1": "3265b7acfb91ff22affd15b771027843532b9821",
+      "main_git_blob_sha1": "f529b2932546d9a0ac01831de789987bd251057b",
+      "status": "DIFFERENT_BLOB_REVIEW_REQUIRED"
+    }
+  ],
+  "recovered_applied_sources": [
+    {
+      "path": "historical-applied-sql/20261215104946_cp_frt_oi_po_vat_01b_linkage.sql",
+      "version": "20261215104946",
+      "bytes": 25787,
+      "sha256": "7b8861ff1db12f4b4e63a606a73977b46e23ea31075c0e6083463f85e1903ca3",
+      "provenance": "production migration ledger export; exact UTF-8 statement bytes; historical evidence only"
+    },
+    {
+      "path": "historical-applied-sql/20261215105000_cp_frt_oi_po_vat_01b_vat_classification.sql",
+      "version": "20261215105000",
+      "bytes": 22979,
+      "sha256": "5c62eea9874309f4fa31f712ea3df437aa8e368651f88b97b0722253e78c9caa",
+      "provenance": "production migration ledger export; exact UTF-8 statement bytes; historical evidence only"
+    }
+  ],
+  "provisional_migration_paths_returned_404": [
+    "20261215182000_cp_wm_r142_group_operations_expansion.sql",
+    "20261215183000_cp_wm_r142_column_descriptions.sql",
+    "20261215181000_cp_wm_r142_subitems.sql",
+    "20261215180000_cp_wm_r142_appearance_updates.sql"
+  ],
+  "original_git_base_established": false,
+  "production_deployment_authorized": false,
+  "merge_completed": false,
+  "limitations": [
+    "Remote blob IDs compared to normalized LF frozen bytes; differing hashes do not quantify semantic differences.",
+    "404 means exact path lookup failed; does not establish absence of equivalent functionality.",
+    "No complete Git checkout accessible in execution container; no merge or regression tests performed.",
+    "VAT sources are ledger-export bytes, not independent catalog verification of applied function bodies."
+  ]
+}

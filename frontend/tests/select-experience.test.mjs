@@ -76,8 +76,7 @@ test('pinned version-correct Floating UI and semantic select-only WAI-ARIA roles
   "'Escape'","'Enter'","'Tab'"])
   assert.ok(source.includes(key),key);
  assert.match(source,/event\.stopPropagation\(\);close\(true\)/);
- assert.match(source,/scroller.scrollTop/);
- assert.doesNotMatch(source,/nodes[index].scrollIntoView/);
+ assert.match(source,/scrollIntoView\?\.\(\{block:'nearest'\}\)/);
 });
 test('native select stays the source of truth for form validation and delegated updates',()=>{
  assert.match(source,/select\.value=item\.value/);
@@ -300,7 +299,7 @@ test('mock DOM: TimeTracker Location choice closes without reopening via the for
 
 test('enhanced selects register independent triggers and open surfaces without a global active-select lock',()=>{
  assert.match(source,/registerDropdownTrigger\(trigger\)/);
- assert.match(source,/registerOpenDropdown\(trigger,panel/);
+ assert.match(source,/registerOpenDropdown\(trigger,list/);
  assert.match(source,/stopManager=registerOpenDropdown/);
  assert.doesNotMatch(source,/let running=true,active=null/);
  assert.doesNotMatch(source,/doc\.addEventListener\('pointerdown',outside/);

@@ -1,0 +1,7 @@
+# Revision 98 — Shared top-level advanced filter operator
+
+Apply over Revision 97. Root-level New filter and New group entries now appear in insertion order. The first additional entry, whether a rule or a group, owns the only editable top-level And/Or control; subsequent entries inherit plain-text labels. Nested groups retain independent internal operators. The filtering engine evaluates each nested group as one Boolean operand of the shared root operator. Existing quick filters remain AND-combined with the advanced expression. Incomplete rules/groups are ignored.
+
+Root sequence scrolls separately from the root add actions; the previous scroll position is restored after synchronous rerender. Removal promotes the next available connector, and Clear all resets to the initial Where row. Existing remove controls retained. The root group remains initialized with a blank rule if its last rule is removed. The existing group/rule contract is preserved with rootOrder metadata; outerJoin fields are synchronized for compatibility. No persistent view saving or database changes.
+
+Validation: 56/56 targeted Node tests (including 17 filter-specific tests) passed in a reconstructed source tree with the actual toolbar dependencies. Isolated Chromium fixture passed both insertion sequences, shared top-level selection, independent nested operators, removal, and scrollable rules with visible root actions. Full authenticated CRM integration not tested.

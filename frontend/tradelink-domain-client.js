@@ -325,43 +325,18 @@ export function normalizeTradeLinkQuotationDecisionReceipt(value,{documentId,exp
   typeof value.recordedAt!=='string'||!Number.isFinite(Date.parse(value.recordedAt)))deny('Signed quotation decision receipt mismatch.',409);
  return value;
 }
-function validSubmitReceiptEnvelope(value,documentId,documentType,expectedRevision,fromState){
- return validUuid(documentId)&&TYPES.has(documentType)&&
-  Number.isSafeInteger(expectedRevision)&&expectedRevision>=1&&
-  !!value&&typeof value==='object'&&!Array.isArray(value)&&
-  value.documentId===documentId&&validUuid(value.boardItemId)&&
-  value.revision===expectedRevision+1&&value.operation==='submit'&&
-  ['draft','revision-required'].includes(fromState)&&value.from===fromState;
-}
-function creatorExemptQuotationSubmitCandidate(value,documentId,documentType,expectedRevision,fromState){
- return validSubmitReceiptEnvelope(value,documentId,documentType,expectedRevision,fromState)&&
-  documentType==='quotation'&&value.state==='approved'&&value.quotationApproval==null&&
-  (value.approvalPolicy===undefined||value.approvalPolicy===GM_CREATOR_APPROVAL_FREE_POLICY);
-}
-function creatorExemptQuotationSubmitMatchesRevision(receipt,bundle){
- const selected=bundle?.selected;
- const current=bundle?.revisions?.find(row=>row.current);
- return bundle?.historyAvailable===true&&bundle.documentId===receipt.documentId&&
-  bundle.boardItemId===receipt.boardItemId&&bundle.currentRevision===receipt.revision&&
-  !!selected&&selected.id===receipt.documentId&&selected.board_item_id===receipt.boardItemId&&
-  selected.revision===receipt.revision&&selected.document_type==='quotation'&&
-  selected.workflow_state==='approved'&&selected.approved===true&&selected.archived_at===null&&
-  selected.snapshot_source==='captured'&&selected.approval_policy===GM_CREATOR_APPROVAL_FREE_POLICY&&
-  selected.primary_reviewed_at===null&&selected.secondary_reviewed_at===null&&selected.quotationApproval==null&&
-  !!current&&current.revision===receipt.revision&&current.workflowState==='approved'&&current.approved===true&&
-  current.snapshotSource==='captured'&&current.approvalPolicy===GM_CREATOR_APPROVAL_FREE_POLICY&&
-  current.primaryAt===null&&current.secondaryAt===null&&current.quotationApproval==null;
-}
-export function normalizeTradeLinkSubmitReceipt(value,documentId,documentType,expectedRevision,fromState='draft',verifiedRevision=null){
+export function normalizeTradeLinkSubmitReceipt(value,documentId,documentType,expectedRevision,fromState='draft'){
  const planned=documentType==='quotation'&&validQuotationApprovalProjection(value?.quotationApproval,value?.approvalPolicy,value?.revision);
- const verifiedExemption=creatorExemptQuotationSubmitCandidate(value,documentId,documentType,expectedRevision,fromState)&&
-  creatorExemptQuotationSubmitMatchesRevision(value,verifiedRevision);
- const target=planned?(value.quotationApproval.complete?'approved':'for-approval'):
-  verifiedExemption?'approved':documentType==='packing'?'completed':'submitted';
- if(!validSubmitReceiptEnvelope(value,documentId,documentType,expectedRevision,fromState)||
-  value.state!==target||
+ const target=planned?(value.quotationApproval.complete?'approved':'for-approval'):documentType==='packing'?'completed':'submitted';
+ if(!validUuid(documentId)||!TYPES.has(documentType)||
+  !Number.isSafeInteger(expectedRevision)||expectedRevision<1||
+  !value||typeof value!=='object'||Array.isArray(value)||
+  value.documentId!==documentId||!validUuid(value.boardItemId)||
+  value.revision!==expectedRevision+1||value.state!==target||
+  value.operation!=='submit'||
   !validTradeLinkQuotationProjection(value.approvalPolicy,value.revision,value.quotationApproval)||
-  (value.quotationApproval!=null&&(!planned||value.quotationApproval.decision!==null)))
+  (value.quotationApproval!=null&&(!planned||value.quotationApproval.decision!==null))||
+  !['draft','revision-required'].includes(fromState)||value.from!==fromState)
   throw new ApiError('TradeLink signed submission receipt mismatch.',409,'TL_SUBMISSION_RECEIPT_UNVERIFIED');
  return value;
 }
@@ -444,7 +419,7 @@ export class TradeLinkDomainClient{
   this.api=api;this.auth=auth;
   this.automaticNumberingEnabled=automaticNumberingEnabled===true;
  }
- async session({verifyBoard=true,allowCreateUser=false,expectedWorkspaceId=null,contextSource="context"}={}){
+ async session({verifyBoard=true,allowCreateUser=false,expectedWorkspaceId=null}={}){
   if(!this.api?.context||
     (verifyBoard&&!this.api?.board&&!this.api?.boardCached&&!this.api?.nativeApplicationBoardContext)||
     !this.api?.allowed||!this.api?.rpc||!this.auth?.getVerifiedUser)
@@ -456,7 +431,7 @@ export class TradeLinkDomainClient{
   // No document operation runs until every identity, workspace and permission
   // check below succeeds; the mutation RPC remains authoritative as before.
   const [actor,context,canManage]=await Promise.all([
-   this.auth.getVerifiedUser(),this.api.context(expectedWorkspaceId||contextSource!=="context"?{expectedWorkspaceId,source:contextSource}:undefined),
+   this.auth.getVerifiedUser(),this.api.context(expectedWorkspaceId?{expectedWorkspaceId}:undefined),
    this.api.allowed(TRADELINK_BOARD_ID,'manage')
   ]);
   if(!validUuid(actor?.id)||actor.id!==this.auth.userId||
@@ -537,14 +512,25 @@ export class TradeLinkDomainClient{
    deny('Invalid or unavailable signed TradeLink document projection.',409);
   return {board,items:[item]};
  }
- async analyticsSummary({from=null,to=null,expectedWorkspaceId=null}={}){
+ async analyticsSummary({from=null,to=null}={}){
   if(!TL03_ANALYTICS_ENABLED)
    deny('TradeLink analytics aggregate is awaiting database activation.',503);
   const validBound=value=>value===null||typeof value==='string'&&
    /^\d{4}-\d{2}-\d{2}T/.test(value)&&Number.isFinite(Date.parse(value));
   if(!validBound(from)||!validBound(to)||(from&&to&&Date.parse(to)<=Date.parse(from)))
    deny('Invalid TradeLink analytics reporting period.',400);
-  await this.session({verifyBoard:false,expectedWorkspaceId,contextSource:'tradelink-analytics'});
+  const signedActorId=this.auth?.userId;
+  try{
+   await this.session({verifyBoard:false});
+  }catch(error){
+   // A concurrent authoritative workspace refresh can invalidate an
+   // overlapping context read. Retry that exact transient 409 once for the
+   // same signed user; identity changes and unrelated failures remain unchanged.
+   if(error?.status!==409||
+      error?.message!=='Signed workspace context changed during loading.'||
+      this.auth?.userId!==signedActorId)throw error;
+   await this.session({verifyBoard:false});
+  }
   const result=await this.api.rpc('tl03_analytics_summary',{
    p_board_id:TRADELINK_BOARD_ID,p_from:from,p_to:to});
   try{return normalizeTradeLinkAnalyticsSummary(result);}
@@ -880,18 +866,8 @@ export class TradeLinkDomainClient{
   const receipt=await this.api.rpc('tl03_document_submit',{
    p_board_id:TRADELINK_BOARD_ID,p_document_id:documentId,
    p_expected_revision:expectedRevision});
-  // The approved Quotation may have no routing plan. Verify the persisted,
-  // signed revision instead of inferring eligibility or replaying the mutation.
-  let verifiedRevision=null;
-  if(creatorExemptQuotationSubmitCandidate(receipt,documentId,documentType,expectedRevision,fromState)){
-   try{
-    verifiedRevision=await this.revisionBundle(documentId,receipt.revision);
-   }catch{
-    throw new ApiError('TradeLink signed submission receipt mismatch.',409,'TL_SUBMISSION_RECEIPT_UNVERIFIED');
-   }
-  }
   return normalizeTradeLinkSubmitReceipt(
-   receipt,documentId,documentType,expectedRevision,fromState,verifiedRevision);
+   receipt,documentId,documentType,expectedRevision,fromState);
  }
  async review({documentId,expectedRevision,action,fromState,reason=''}={}){
   if(!TL03_WORKFLOW_REVIEW_ENABLED)

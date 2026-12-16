@@ -1,11 +1,10 @@
-import {validateVatTreatment,vatTreatmentMarkup} from './order-intake-vat-treatment.js';
 import {oiIcon} from './order-intake-icons.js';
 /** Historical corrections are operational overrides, not native order creation. */
 const groups=[
  ['Basic Information',[
   ['client_name','Client name'],['po_date','PO date'],['date_received','Date received'],['delivery_date','Delivery date'],['industry','Industry']]],
  ['Reported Financial Details',[
-  ['currency','Currency'],['po_amount','Reported PO amount'],['vat_classification','VAT treatment'],['vat_rate','Reported VAT rate (%)'],
+  ['currency','Currency'],['po_amount','Reported PO amount'],['vat_rate','Reported VAT rate (%)'],
   ['vat_exclusive_amount','Reported VAT-exclusive amount'],['vat_amount','Reported VAT amount'],
   ['procurement_expenses','Reported procurement expenses'],['gross_profit','Reported profit']]],
  ['Assignment & Vendor',[
@@ -24,8 +23,6 @@ export function historicalEditorMarkup(row){
  if(!historicalEditable(row))throw Error('Historical detail editing is not available for this record.');
  const field=([key,label])=>{
   const value=esc(row[key]);
-  if(key==='vat_rate')return '<label>'+label+'<input type="text" name="vat_rate" value="'+value+'" inputmode="decimal" list="oi-history-vat-rates" placeholder="Unknown" autocomplete="off"><datalist id="oi-history-vat-rates"><option value="12" label="12% VAT"></option><option value="0" label="0% — no VAT charged"></option></datalist></label>';
-  if(key==='vat_classification')return Object.hasOwn(row,key)?vatTreatmentMarkup(row[key],{name:'vat_classification'}):'';
   if(key==='notes')return '<label>'+label+'<textarea name="'+key+'" rows="3" maxlength="12000">'+value+'</textarea></label>';
   return '<label>'+label+'<input type="text" name="'+key+'" value="'+value+'" maxlength="'+maxLength(key)+'"'+
    (dates.has(key)?' placeholder="YYYY-MM-DD"':money.has(key)?' inputmode="decimal"':key==='currency'?' list="oi-history-currencies" placeholder="Unknown"':'')+'></label>';
@@ -56,9 +53,8 @@ export function historicalPatch(row,draft){
   }
   patch[key]=value;
  }
- if(Object.keys(patch).some(key=>key==='currency'||key==='vat_classification'||money.has(key))&&!draft.confirmFinancialCorrection)throw Error('Verify the financial correction against the source PO.');
+ if(Object.keys(patch).some(key=>key==='currency'||money.has(key))&&!draft.confirmFinancialCorrection)throw Error('Verify the financial correction against the source PO.');
  const next={...row,...patch};
- if(Object.hasOwn(row,'vat_classification')||Object.hasOwn(patch,'vat_classification'))validateVatTreatment(next.vat_classification,next.vat_rate);
  if(('po_date' in patch||'delivery_date' in patch)&&next.po_date&&next.delivery_date&&next.delivery_date<next.po_date)throw Error('Delivery date cannot precede PO date.');
  return patch;
 }

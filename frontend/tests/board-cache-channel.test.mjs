@@ -121,8 +121,8 @@ test('all reviewed board and module write RPCs publish cross-window invalidation
   'wm_set_board_cell_if_current','wm_set_board_status_labels','wm_update_board_group',
   'wm_update_board_item','wm_board_bulk_mutate','wm_board_card_mutate','wm_board_group_cas',
   'wm_board_schema_mutate','wm_board_ui_save','wm_ws01_config_update','wm_ws01_create',
-  'wm_ws01_select','huly_sb06_transact','mrh_board_item_tasks_write','mrh_create_material_atomic','mrh_edit_material_atomic',
-  'mrh_save_pricing_atomic','mrh_save_selected_quote_pricing','mrh_sourcing_sensitive_write','fueltrack_v3_submit','fueltrack_v3_decide',
+  'wm_ws01_select','huly_sb06_transact','mrh_board_item_tasks_write','mrh_create_material_atomic',
+  'mrh_sourcing_sensitive_write','fueltrack_v3_submit','fueltrack_v3_decide',
   'fueltrack_v3_mark_refueled','fueltrack_v3_complete','fueltrack_v3_attach_receipt',
   'timetracker_attendance_commit_v2',
   'timetracker_attendance_admin_mutate',
@@ -133,18 +133,18 @@ test('all reviewed board and module write RPCs publish cross-window invalidation
   'tl03_record_review_stage','tl03_attachment_finish','tl03_attachment_prepare',
   'tl03_attachment_remove','tl03_record_pdf_approval_stage','frt_add_comment','frt_assign_request_person',
   'frt_create_request','frt_ic_create_obligation','frt_ic_record_settlement','frt_register_attachment','frt_edit_request_cas',
-  'frt_record_bank_execution','frt_request_action','frt_restore_request','frt_save_recipient',
+  'frt_record_bank_execution','frt_request_action','frt_request_assignment','frt_restore_request','frt_save_recipient',
   'frt_set_recipient_qr','frt_set_request_filing_status','frt_submit_liquidation_v2',
   'frt_update_request_date_cas','apsyntra_crm_platform_role_set',
   'apsyntra_role_manage_user_access','apsyntra_role_configuration_propose','update_own_profile'
  ];
  const events=[];
- const auth={userId:user,accessToken:'token',isSignedIn:true,authorized:async(path)=>({ok:true,switched:path.endsWith('/wm_ws01_select')})};
+ const auth={userId:user,accessToken:'token',authorized:async()=>({ok:true})};
  const api=new DomainApi(auth);
  api.onBoardMutation=event=>events.push(event);
  for(const name of writes)await api.rpc(name,{p_board_id:boardId});
  assert.equal(events.length,writes.length);
- assert.deepEqual(events,writes.map(name=>({boardId:name==='wm_ws01_select'?null:boardId,revision:null})));
+ assert.ok(events.every(event=>event.boardId===boardId&&event.revision===null));
 });
 test('native issue Edge Function writes publish only after every signed receipt is verified',async()=>{
  const events=[];let calls=0;
@@ -185,7 +185,7 @@ test('overview board item totals use the refreshed signed board-list snapshot',a
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/let changedBoards=refreshBoardCatalog&&!nativeModuleId&&JSON\.stringify\(state\.boards\)!==JSON\.stringify\(boards\)/);
  assert.match(app,/if\(refreshBoardCatalog&&!nativeModuleId\)state\.boards=boards/);
- assert.match(app,/if\(changedBoards\|\|roleChanged\|\|reason!=='broadcast'\)renderBackground\(\)/);
+ assert.match(app,/if\(changedBoards\|\|roleChanged\|\|reason!=='broadcast'\)render\(\)/);
 });
 test('all native global-search read RPCs preserve cached Board snapshots',async()=>{
  const names=[
@@ -245,12 +245,7 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  };
  const reads=new Set(names('BOARD_READ_RPC'));
  const writes=names('BOARD_MUTATION_RPC');
- assert.ok(reads.has('frt_assignable_people'));
- assert.ok(reads.has('frt_request_assignment'));
- assert.ok(reads.has('frt_liquidation_snapshot'));
- assert.ok(reads.has('frt_list_saved_recipients'));
- assert.equal(writes.length,89); // Includes the scoped Requestor create and three verified Material Sourcing board writes.
- assert.ok(writes.includes('mrh_requestor_register_create_v1'),'Requestor material creation must invalidate board readback after commit.');
+ assert.equal(writes.length,86); // Includes TalkBox writes and the unified application-entry access mutation.
  assert.ok(writes.includes('apsyntra_auxiliary_access_set_v1'),'Application-entry changes must invalidate signed access and management snapshots.');
  for(const name of ['toolbox_issues_create_issue','toolbox_issues_update_issue','toolbox_issues_add_update','toolbox_issues_create_subitem','toolbox_issues_update_subitem',
   'toolbox_issues_archive_issue','toolbox_issues_delete_subitem',
@@ -301,7 +296,7 @@ test('UI hooks source-cache invalidation into signed reconciliation and lifecycl
  assert.match(app,/window\.addEventListener\('focus',\(\)=>platformSync\.focusChanged\(\)\)/);
  assert.match(app,/window\.addEventListener\('pageshow',event=>\{\s*if\(event\.persisted\)platformSync\.focusChanged\(\)/);
  assert.doesNotMatch(app,/if\(state\.view==='board'&&\(boardId===null\|\|boardId===state\.boardId\)\)/);
- assert.match(app,/if\(tab==='fueltrack'&&boardId===FUELTRACK_V3_ID\)\{[\s\S]*?await loadFuelTrackBackend\(serial,\{background:true\}\)[\s\S]*?await loadFuelTrackActivity\(serial\)/);
+ assert.match(app,/if\(tab==='fueltrack'&&boardId===FUELTRACK_V3_ID\)\{[\s\S]*?await loadFuelTrackBackend\(serial\)[\s\S]*?await loadFuelTrackActivity\(serial\)/);
  assert.match(app,/if\(tab==='tradelink'&&boardId===TRADELINK_BOARD_ID\)\{/);
  assert.match(app,/await loadTradeLinkActivity\(serial\)/);
  assert.match(app,/await loadTradeLinkDrafts\(serial\)/);

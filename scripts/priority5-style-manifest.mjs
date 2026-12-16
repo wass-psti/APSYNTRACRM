@@ -65,7 +65,6 @@ export const STYLE_SOURCES=Object.freeze([
  "frontend/apps/TimeTracker/time-tracker-ojt.css",
  "frontend/apps/TimeTracker/time-tracker-refined.css",
  "frontend/apps/TimeTracker/time-tracker-reference-shell.css",
- "frontend/workspace-system.css",
  "frontend/monday-inspired-ui.css",
  "frontend/board-navigation-sections.css",
  "frontend/login-minimal.css",

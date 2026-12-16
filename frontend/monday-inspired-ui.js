@@ -3,12 +3,10 @@
  * No extra API, role, workspace membership, or data persistence authority.
  * Never renders fabricated notifications or activity records.
  */
-import {mountSidebarTools,mountAccountMenu,mountDashboardSearch} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01-cp-crm-sidebar-controls-01-cp-platform-initial-render-01b';
+import {mountSidebarTools,mountAccountMenu,mountDashboardSearch} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205';
 import {mountBoardNavigationSections} from './board-navigation-sections.js?v=cp-crm-board-nav-02a-20261205';
 import {startDarkAdapter} from './dark-adapter.js?v=cp-dash-dark-01-20261205';
-import {lucideMarkup} from './lucide-icons.js?v=cp-chatroom-01a-20261207';
-import {mountNotificationTools} from './global-search-react-host.js';
-import {renderNotificationInbox, SOURCE_LABELS} from './notification-inbox-ui.js?v=cp-crm-notifications-01a6-20261211-ui01a-shell01-ft-bell39';
+import {renderNotificationInbox} from './notification-inbox-ui.js?v=cp-crm-notifications-01a6-20261211';
 import {notificationBadgeCount} from './notification-inbox.js';
 const app = document.getElementById('app');
 const THEME_KEY = 'apsyntra.monday-ui-theme';
@@ -28,7 +26,7 @@ const icons = {
   boards: glyph('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/>'),
   clock: glyph('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
   settings: glyph('<circle cx="12" cy="12" r="3"/><path d="M4.4 9.4 3 12l1.4 2.6 2.5.5 1.4 2.2L11 19h2l2.7-1.7 1.4-2.2 2.5-.5L21 12l-1.4-2.6-2.5-.5-1.4-2.2L13 5h-2L8.3 6.7 6.9 8.9z"/>'),
-  bell: glyph(lucideMarkup('bell')),
+  bell: glyph('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>'),
   sun: glyph('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>'),
   moon: glyph('<path d="M20.5 14.4A8.5 8.5 0 0 1 9.6 3.5 8.5 8.5 0 1 0 20.5 14.4z"/>'),
   history: glyph('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>')
@@ -55,93 +53,24 @@ const drawer = document.createElement('aside');
 drawer.className = 'aps-monday-notifications';
 drawer.id = 'aps-monday-notifications';
 drawer.hidden = true;
-drawer.dataset.apsDarkSkip = '';
 drawer.setAttribute('role', 'dialog');
 drawer.setAttribute('aria-modal', 'true');
 drawer.setAttribute('aria-labelledby', 'aps-monday-notifications-title');
 // The drawer consumes source-owned notification snapshots from the signed app host.
 drawer.innerHTML = '<header class="aps-monday-drawer-head"><div class="aps-notify-head-copy"><h2 id="aps-monday-notifications-title">Notifications</h2>' +
   '<p>Application updates, unread messages and approvals.</p></div>' +
-  '<button type="button" class="aps-monday-close" data-aps-monday-close aria-label="Close notifications">' + glyph(lucideMarkup('x')) + '</button></header>' +
-  '<div class="aps-notify-toolbar"><div class="aps-notify-search" role="search">' + glyph(lucideMarkup('search')) +
+  '<button type="button" class="aps-monday-close" data-aps-monday-close aria-label="Close notifications">×</button></header>' +
+  '<div class="aps-notify-search" role="search"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>' +
   '<input type="search" id="aps-notify-search" name="aps-notify-search" data-aps-notify-search data-aps-search-native placeholder="Search notifications…" aria-label="Search notifications" autocomplete="off"/></div>' +
-  '<div class="aps-notify-tools"><select name="aps-inbox-source" data-aps-select-native data-notify-source-filter aria-label="Filter by application">' +
-  '<option value="all">All applications</option>' + Object.entries(SOURCE_LABELS).map(([id,label]) =>
-    '<option value="' + id + '">' + label + '</option>').join('') + '</select>' +
-  '<button type="button" data-notify-refresh aria-label="Refresh notifications" title="Refresh notifications">' +
-  glyph(lucideMarkup('refresh-cw')) + '</button></div></div>' +
-  '<div role="status" data-notify-feedback hidden></div>' +
+  '<p class="aps-notify-search-empty" data-aps-notify-search-empty role="status" hidden>No notifications match this search.</p>' +
   '<div class="aps-monday-notification-tabs" role="tablist" aria-label="Notification filters">' +
   '<button type="button" role="tab" data-aps-monday-filter="all" aria-selected="true">All</button>' +
-  '<button type="button" role="tab" data-aps-monday-filter="unread" aria-selected="false" tabindex="-1">Unread</button>' +
-  '<button type="button" role="tab" data-aps-monday-filter="action" aria-selected="false" tabindex="-1">Action required</button></div>' +
-  '<p class="aps-notify-search-empty" data-aps-notify-search-empty role="status" hidden>No notifications match these filters. ' +
-  '<button type="button" data-notify-clear>Clear filters</button></p>' +
-  '<section class="aps-monday-notification-body" role="tabpanel" id="aps-inbox-panel" tabindex="0">' +
+  '<button type="button" role="tab" data-aps-monday-filter="unread" aria-selected="false">Unread</button>' +
+  '<button type="button" role="tab" data-aps-monday-filter="action" aria-selected="false">Action required</button></div>' +
+  '<section class="aps-monday-notification-body" role="tabpanel" aria-live="polite">' +
   '<div class="aps-monday-notification-empty"><h3>Loading notifications</h3>' +
   '<p>Signed application notifications will appear here.</p></div></section>';
 document.body.append(overlay, drawer);
-const inboxPanel = drawer.querySelector('#aps-inbox-panel');
-const feedback = drawer.querySelector('[data-notify-feedback]');
-for (const tab of drawer.querySelectorAll('[data-aps-monday-filter]')) {
-  tab.id = 'aps-inbox-' + tab.dataset.apsMondayFilter;
-  tab.setAttribute('aria-controls', inboxPanel.id);
-  tab.append(document.createElement('span'));
-}
-inboxPanel.setAttribute('aria-labelledby', 'aps-inbox-all');
-
-// Keep the native controls usable during a slow load or a failed chunk request.
-let toolsStarted = false;
-async function enhanceTools() {
-  if (toolsStarted) return;
-  toolsStarted = true;
-  const fallback = drawer.querySelector('.aps-notify-tools');
-  const tools = document.createElement('div');
-  tools.className = fallback.className;
-  try {
-    const host = await mountNotificationTools(tools, {sources: SOURCE_LABELS});
-    if (!await host.ready) return;
-    function install() {
-      if (fallback.contains(document.activeElement)) {
-        fallback.addEventListener('focusout', () => queueMicrotask(install), {once:true});
-        return;
-      }
-      tools.querySelector('select').value = fallback.querySelector('select').value;
-      tools.querySelector('button').disabled = fallback.querySelector('button').disabled;
-      tools.dataset.ready = 'true';
-      fallback.replaceWith(tools);
-    }
-    install();
-  } catch { toolsStarted = false; }
-}
-function notifyFeedback(message = '') {
-  feedback.textContent = message;
-  feedback.hidden = !message;
-}
-function setRefreshing(busy) {
-  const refresh = drawer.querySelector('[data-notify-refresh]');
-  if (busy && document.activeElement === refresh) inboxPanel.focus({preventScroll:true});
-  refresh.disabled = busy;
-  inboxPanel.setAttribute('aria-busy', String(busy));
-}
-function requestRefresh() {
-  setRefreshing(true);
-  notifyFeedback();
-  window.dispatchEvent(new CustomEvent('apsyntra:notifications:refresh'));
-}
-drawer.addEventListener('click', event => {
-  if (event.target.closest('[data-notify-refresh]')) requestRefresh();
-  if (event.target.closest('[data-notify-clear]')) {
-    drawer.querySelector('[data-aps-notify-search]').value = '';
-    drawer.querySelector('[data-notify-source-filter]').value = 'all';
-    setFilter('all');
-    filterNotifications();
-    drawer.querySelector('[data-aps-notify-search]').focus();
-  }
-});
-drawer.addEventListener('change', event => {
-  if (event.target.matches('[data-notify-source-filter]')) filterNotifications();
-});
 
 function updateLinks() {
   const hash = window.location.hash || '#/overview';
@@ -209,28 +138,11 @@ function closeNotifications(restoreFocus = true) {
   if (restoreFocus && trigger?.isConnected) trigger.focus();
   trigger = null;
 }
-let lastMarkup = '';
 function renderUnifiedNotifications() {
-  if (drawer.hidden && notificationSnapshot) return;
-  const html = renderNotificationInbox(notificationSnapshot, {filter: notificationFilter});
-  if (html === lastMarkup) return;
-  lastMarkup = html;
-  const expanded = inboxPanel.querySelector('details')?.open;
-  const focused = document.activeElement;
-  const hadFocus = inboxPanel.contains(focused);
-  const id = focused?.dataset.notificationOpen || focused?.dataset.notificationRead;
-  const scroll = inboxPanel.scrollTop;
-  inboxPanel.innerHTML = html;
-  const health = inboxPanel.querySelector('details');
-  if (expanded && health) health.open = true;
-  if (hadFocus) {
-    const replacement = id ? [...inboxPanel.querySelectorAll('button')].find(button =>
-      (button.dataset.notificationRead || button.dataset.notificationOpen) === id &&
-      Boolean(button.dataset.notificationRead) === Boolean(focused.dataset.notificationRead)) :
-      focused.tagName === 'SUMMARY' && health?.querySelector('summary');
-    (replacement || inboxPanel).focus({preventScroll:true});
-  }
-  inboxPanel.scrollTop = scroll;
+  const body = drawer.querySelector('.aps-monday-notification-body');
+  if (!body) return;
+  body.innerHTML = renderNotificationInbox(notificationSnapshot, {filter: notificationFilter});
+  filterNotifications();
 }
 function updateNotificationBadge(snapshot) {
   const unreadCount = Number.isSafeInteger(snapshot?.unreadCount) ? snapshot.unreadCount : 0;
@@ -243,12 +155,6 @@ function updateNotificationBadge(snapshot) {
   const label = 'Notifications' + (unreadCount ? ', ' + unreadCount + ' unread' + countScope : '') +
     (pendingCount ? ', ' + pendingCount + ' need action' + countScope : '') +
     (failedCount ? ', ' + failedCount + ' source' + (failedCount === 1 ? '' : 's') + ' unavailable' : '');
-  const counts = {all: snapshot?.items?.length, unread: unreadCount, action: pendingCount};
-  for (const tab of drawer.querySelectorAll('[data-aps-monday-filter]')) {
-    const count = counts[tab.dataset.apsMondayFilter];
-    tab.lastElementChild.textContent = snapshot ? String(count ?? 0) : '';
-    tab.lastElementChild.title = partialCounts ? 'Known in current results' : 'All applications';
-  }
   for (const button of document.querySelectorAll('[data-aps-monday-notifications]')) {
     let badgeElement = button.querySelector('.tt-notify-badge');
     if (!badgeCount) badgeElement?.remove();
@@ -267,9 +173,7 @@ function updateNotificationBadge(snapshot) {
 }
 function setFilter(value) {
   if (!['all', 'unread', 'action'].includes(value)) return;
-  if (notificationFilter !== value) inboxPanel.scrollTop = 0;
   notificationFilter = value;
-  inboxPanel.setAttribute('aria-labelledby', 'aps-inbox-' + value);
   for (const tab of drawer.querySelectorAll('[data-aps-monday-filter]')) {
     const selected = tab.dataset.apsMondayFilter === value;
     tab.setAttribute('aria-selected', String(selected));
@@ -283,34 +187,32 @@ function openNotifications(button) {
   overlay.hidden = false;
   button.setAttribute('aria-expanded', 'true');
   drawer.querySelector('[data-aps-monday-close]')?.focus();
-  renderUnifiedNotifications();
-  void enhanceTools();
-  requestRefresh();
+  window.dispatchEvent(new CustomEvent('apsyntra:notifications:refresh'));
 }
 window.addEventListener('apsyntra:notifications:update', (event) => {
-  setRefreshing(false);
-  notifyFeedback();
-  for (const button of inboxPanel.querySelectorAll('[data-notification-read]:disabled')) button.disabled = false;
   notificationSnapshot = event.detail || null;
   updateNotificationBadge(notificationSnapshot);
   renderUnifiedNotifications();
 });
 window.addEventListener('apsyntra:notifications:reset', () => {
-  closeNotifications(false);
-  setRefreshing(false);
-  notifyFeedback();
-  drawer.querySelector('[data-aps-notify-search]').value = '';
-  drawer.querySelector('[data-notify-source-filter]').value = 'all';
   notificationSnapshot = null;
-  setFilter('all');
   updateNotificationBadge(null);
   renderUnifiedNotifications();
 });
 window.addEventListener('apsyntra:notifications:error', (event) => {
-  setRefreshing(false);
-  for (const button of inboxPanel.querySelectorAll('[data-notification-read]:disabled')) button.disabled = false;
-  notifyFeedback(typeof event.detail?.message === 'string' ? event.detail.message :
-    'A notification action could not be completed.');
+  const body = drawer.querySelector('.aps-monday-notification-body');
+  if (!body) return;
+  const message = typeof event.detail?.message === 'string'
+    ? event.detail.message
+    : 'A notification action could not be completed.';
+  const notice = document.createElement('div');
+  notice.className = 'tt-notify-summary';
+  notice.setAttribute('role', 'status');
+  const chip = document.createElement('span');
+  chip.className = 'tt-notify-chip';
+  chip.textContent = message;
+  notice.append(chip);
+  body.prepend(notice);
 });
 document.addEventListener('click', (event) => {
   const target = event.target.closest('[data-aps-monday-notifications], [data-aps-monday-activity], [data-aps-monday-theme-toggle], [data-aps-monday-close], [data-aps-monday-filter], [data-notification-open], [data-notification-read]');
@@ -330,14 +232,7 @@ document.addEventListener('click', (event) => {
   }
   if (target.hasAttribute('data-notification-read')) {
     const item = notificationSnapshot?.items?.find((row) => row.id === target.dataset.notificationRead);
-    if (item && item.isUnread && !item.requiresAction) {
-      if (document.activeElement === target) {
-        target.closest('li').querySelector('[data-notification-open]').focus({preventScroll:true});
-      }
-      target.disabled = true;
-      notifyFeedback('Updating read status…');
-      window.dispatchEvent(new CustomEvent('apsyntra:notifications:mark-read', {detail: item}));
-    }
+    if (item) window.dispatchEvent(new CustomEvent('apsyntra:notifications:mark-read', {detail: item}));
   }
   if (target.hasAttribute('data-aps-monday-activity')) {
     const boardAction = app?.querySelector('.main-content [data-action="board-activity"]');
@@ -348,11 +243,10 @@ overlay.addEventListener('click', () => closeNotifications());
 function filterNotifications() {
   const input = drawer.querySelector('[data-aps-notify-search]');
   const query = (input?.value || '').trim().toLowerCase();
-  const source = drawer.querySelector('[data-notify-source-filter]').value;
   let shown = 0, total = 0;
   for (const item of drawer.querySelectorAll('.aps-monday-notification-body li[data-notify-text]')) {
     total++;
-    const match = (source === 'all' || item.dataset.notifySource === source) && (!query || item.dataset.notifyText.includes(query));
+    const match = !query || item.dataset.notifyText.includes(query);
     item.hidden = !match;
     if (match) shown++;
   }
@@ -360,7 +254,7 @@ function filterNotifications() {
     group.hidden = !group.querySelector('li[data-notify-text]:not([hidden])');
   }
   const empty = drawer.querySelector('[data-aps-notify-search-empty]');
-  if (empty) empty.hidden = !((query || source !== 'all') && total && !shown);
+  if (empty) empty.hidden = !(query && total && !shown);
 }
 drawer.addEventListener('input', (event) => {
   if (event.target.matches?.('[data-aps-notify-search]')) filterNotifications();
@@ -370,27 +264,10 @@ new MutationObserver(filterNotifications).observe(drawer.querySelector('.aps-mon
 document.addEventListener('keydown', (event) => {
   if (drawer.hidden) return;
   if (event.key === 'Escape') {event.preventDefault();closeNotifications();return;}
-  if (event.target.matches?.('[data-aps-monday-filter]')) {
-    const tabs = [...drawer.querySelectorAll('[data-aps-monday-filter]')];
-    const index = tabs.indexOf(event.target);
-    const targets = new Map([
-      ['ArrowRight', (index + 1) % tabs.length],
-      ['ArrowLeft', (index + tabs.length - 1) % tabs.length],
-      ['Home', 0], ['End', tabs.length - 1]
-    ]);
-    if (targets.has(event.key)) {
-      event.preventDefault();
-      const next = tabs[targets.get(event.key)];
-      setFilter(next.dataset.apsMondayFilter);
-      next.focus();
-      return;
-    }
-  }
   if (event.key !== 'Tab') return;
-  const items = [...drawer.querySelectorAll('button:not([disabled]):not([hidden]), a[href], input:not([disabled]), select, summary, [role=tabpanel]')].filter(node => node.tabIndex >= 0 && node.offsetParent !== null);
+  const items = [...drawer.querySelectorAll('button:not([disabled]):not([hidden]), a[href], input:not([disabled])')].filter(node => node.offsetParent !== null);
   if (!items.length) return;
   const first = items[0], last = items[items.length - 1];
-  if (!drawer.contains(document.activeElement)) {event.preventDefault();first.focus();return;}
   if (event.shiftKey && document.activeElement === first) {event.preventDefault();last.focus();}
   else if (!event.shiftKey && document.activeElement === last) {event.preventDefault();first.focus();}
 });
@@ -458,5 +335,4 @@ if (app) {
 mountSidebarTools(app);
 mountBoardNavigationSections(app);
 mountAccountMenu(app, {getTheme: () => theme, setTheme});
-app?.addEventListener('apsyntra:appearance', event => setTheme(event.detail));
 mountDashboardSearch(app);

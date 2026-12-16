@@ -139,19 +139,3 @@ test('split Philippine date/time controls produce the same sparse correction pat
  const form=new FormData();form.set('clockInDate','2026-11-20');form.set('clockInAt','08:00 AM');
  assert.deepEqual(buildTimeTrackerAdminPatch(form,{mode:'single',record:active()}).patch,{clockInAt:'2026-11-20T00:00:00.000Z'});
 });
-
-
-test('restricted correction editor displays actual seconds and keeps untouched timestamps out of patches',()=>{
- const record=completed();
- record.clockIn.timestamp='2026-11-20T00:30:31.417Z';
- record.clockOut.timestamp='2026-11-20T09:00:42.123Z';
- const html=renderTimeTrackerAdminEditor({editor:{mode:'single',records:[record]},timeOnly:true});
- assert.match(html,/name="clockInAt" type="text" value="08:30:31 AM"/);
- assert.match(html,/name="clockOutAt" type="text" value="05:00:42 PM"/);
- const form=new FormData();
- form.set('clockInDate','2026-11-20');form.set('clockInAt','08:30:31 AM');
- form.set('clockOutDate','2026-11-20');form.set('clockOutAt','05:00:42 PM');
- assert.throws(()=>buildTimeTrackerAdminPatch(form,{record}),/No attendance fields have changed/);
- form.set('clockInAt','08:30:37 AM');
- assert.deepEqual(buildTimeTrackerAdminPatch(form,{record}).patch,{clockInAt:'2026-11-20T00:30:37.000Z'});
-});

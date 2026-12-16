@@ -1,10 +1,8 @@
-import {isOverlayDismissClick} from '../../form-dismissal.js';
 /**
  * Board-level Invite dialog. Uses only authenticated, exact-board snapshots
  * and the existing signed BS09 viewer grant/revoke transport.
  * This module never writes a database table or enables a permission flag.
  */
-import {showForegroundPopover} from '../../foreground-overlay.js?v=cp-crm-dropdown-02a2-20261205';
 import {avatarImageMarkup} from '../../profile-avatar.js';
 import {boardInviteCount} from './people.js';
 export {boardInviteCount,boardInviteControl} from './people.js';
@@ -38,21 +36,30 @@ function avatar(person){
  return '<span class="aps-invite-avatar" aria-hidden="true">'+
   avatarImageMarkup(initials(person.name),{path,userId:path?person.id:null})+'</span>';
 }
+const xIcon='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+const crownIcon='<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m3 7 5 4 4-6 4 6 5-4-2 12H5z"/></svg>';
+const buildingIcon='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 21h18M6 21V3h12v18M9 7h2m2 0h2M9 11h2m2 0h2M10 21v-5h4v5"/></svg>';
 function personLine(person,{canRemove=false,highlight=false,currentUserId=null}={}){
- const role=person.role;
+ const role=person.role,removable=canRemove&&person.id!==currentUserId&&['viewer','editor'].includes(role);
+ const reason=role==='owner'?'Board owners cannot be removed here':person.id===currentUserId?'Your own access cannot be removed here':'Only authorized board managers can remove eligible members';
  return '<div class="aps-invite-person'+(highlight?' is-new':'')+'">'+
-  avatar(person)+
-  '<div class="aps-invite-person-copy"><strong>'+esc(person.name)+'</strong>'+
-  '<small>'+esc(role==='owner'?'Board owner':'Board '+cap(role))+'</small></div>'+
-  '<span class="aps-invite-role" title="Role changes require a separately authorized server operation">'+cap(role)+'</span>'+
-  '<span class="aps-invite-crown'+(role==='owner'?' is-owner':'')+'" aria-label="'+
-  (role==='owner'?'Board owner':'Member')+'" title="'+
-  (role==='owner'?'Board owner':'Owner promotion is not available')+'">♛</span>'+
-  (canRemove&&person.id!==currentUserId&&(role==='viewer'||role==='editor')?
-   '<button type="button" class="aps-invite-remove" data-aps-invite-revoke="'+esc(person.id)+
-   '" aria-label="Remove '+esc(person.name)+' from this board" title="'+
-   (person.id===currentUserId?'Remove your own access':'Remove viewer access')+'">×</button>':
-   '<span class="aps-invite-remove-placeholder" aria-hidden="true"></span>')+'</div>';
+  '<button type="button" class="aps-invite-profile-trigger" data-r99-profile="'+esc(person.id)+'" aria-expanded="false" aria-label="View profile for '+esc(person.name)+'">'+avatar(person)+
+  '<span class="aps-invite-person-copy"><strong>'+esc(person.name)+'</strong><small>'+esc(role==='owner'?'Board owner':'Board '+cap(role))+'</small></span></button>'+
+  (role==='owner'?'<span class="aps-invite-crown is-owner r99-tip" tabindex="0" aria-label="Board owner" data-aps-board-tip-side="top" data-aps-board-tip="'+esc(person.name+' is an owner of this board')+'">'+crownIcon+'</span>':'<span class="aps-invite-crown" aria-hidden="true"></span>')+
+  (removable?'<button type="button" class="aps-invite-remove r99-tip" data-aps-invite-revoke="'+esc(person.id)+'" aria-label="Remove '+esc(person.name)+' from this board" data-aps-board-tip-side="top" data-aps-board-tip="Remove board access">'+xIcon+'</button>':
+   '<span class="r99-tip aps-invite-remove-placeholder" tabindex="0" aria-label="'+esc(reason)+'" data-aps-board-tip-side="top" data-aps-board-tip="'+esc(reason)+'"><button type="button" class="aps-invite-remove" disabled aria-label="Remove unavailable">'+xIcon+'</button></span>')+'</div>';
+}
+// Contact information is only joined from the authorized directory for this exact board.
+export function inviteContactEmail(person,people,directory){
+ if(!verifiedMembers(people)||!verifiedCandidates(directory)||!people.boardId||!people.workspaceId||directory.boardId!==people.boardId||directory.workspaceId!==people.workspaceId||!people.people.some(p=>p.id===person.id))return '';
+ const member=directory.members.find(p=>p.id===person.id);
+ return typeof member?.email==='string'&&member.email.length<=254&&/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/u.test(member.email)?member.email:'';
+}
+export function renderInviteProfile(person,people,directory){
+ const email=inviteContactEmail(person,people,directory);
+ return '<div class="r99-profile-main">'+avatar(person)+'<div class="r99-profile-copy"><strong>'+esc(person.name)+'</strong><span>'+esc(person.role==='owner'?'Board owner':'Board '+cap(person.role))+'</span><span class="r99-profile-role">'+esc(cap(person.role))+'</span></div></div>'+
+ '<button type="button" class="r99-contact-toggle" data-r99-contact aria-expanded="false">Contact Details <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>'+
+ '<div class="r99-contact-details" hidden>'+(email?'<div class="r99-contact-row"><span aria-hidden="true">✉</span><span>'+esc(email)+'</span><button type="button" data-r99-copy="'+esc(email)+'">Copy</button></div>':'<p>Contact details are not available for your account.</p>')+'</div>';
 }
 function highlight(value,q){
  const name=String(value||''),i=name.toLocaleLowerCase().indexOf(q.toLocaleLowerCase());
@@ -82,23 +89,24 @@ export function renderBoardInviteDialog({people,directory,teamDirectory=null,wor
  const searchEnabled=manage;
  return '<section class="aps-invite-dialog" role="dialog" aria-modal="true" aria-labelledby="aps-invite-title">'+
   '<header class="aps-invite-heading"><h2 id="aps-invite-title">Invite to this board</h2>'+
-   '<div class="aps-invite-heading-actions"><button class="aps-invite-feedback" type="button" disabled title="Feedback is not configured" aria-label="Feedback unavailable">◉</button>'+
-   '<button type="button" class="aps-invite-close" data-aps-invite-close aria-label="Close invitation dialog">×</button></div></header>'+
+   '<div class="aps-invite-heading-actions">'+
+   '<button type="button" class="aps-invite-close" data-aps-invite-close aria-label="Close invitation dialog">'+xIcon+'</button></div></header>'+
   '<div class="aps-invite-search-region"><label class="aps-invite-sr" for="aps-invite-search">Search workspace members</label>'+
    '<input type="text" inputmode="search" id="aps-invite-search" role="combobox" aria-expanded="'+Boolean(query.trim()&&searchEnabled)+
-   '" aria-controls="aps-invite-matches" aria-autocomplete="list" placeholder="Search workspace people or teams"'+
+   '" aria-controls="aps-invite-matches" aria-autocomplete="list" data-aps-search-native data-aps-input-native placeholder="Search by name, team, or email address"'+
    ' maxlength="120" autocomplete="off" value="'+esc(query)+'"'+(!searchEnabled?' disabled':'')+' />'+
    '<div class="aps-invite-search-results" data-aps-invite-suggestions>'+
     (query.trim()?suggestions(directory,query,{enabled:canWrite})+teamSuggestions(teamDirectory,query,{enabled:manage&&teamInviteEnabled}):'')+
    '</div></div>'+
 
-  '<p class="aps-invite-policy"><span aria-hidden="true">▤</span> Board access is limited by '+esc(workspaceName||'workspace')+
+  '<div class="aps-invite-tabs"><button type="button" aria-selected="true">People</button></div>'+
+  '<p class="aps-invite-policy"><span aria-hidden="true">'+buildingIcon+'</span> Board access is limited by '+esc(workspaceName||'workspace')+
    ' membership and the board’s own permissions.</p>'+
   '<div class="aps-invite-members-title"><strong>People invited to this board</strong>'+
    '<small>'+(verified?list.length+' assigned':'Unavailable')+'</small></div>'+
   '<div class="aps-invite-members" data-aps-invite-members>'+(
    !verified?'<p class="aps-invite-help" role="status">Unable to verify board members. Refresh the board and try again.</p>':
-   list.length?list.map(p=>personLine(p,{canRemove:canWrite&&(p.role==='viewer'||directory?.source==='SIGNED_ADMIN_BOARD_DIRECTORY'),highlight:p.id===highlightId,currentUserId})).join(''):
+   list.length?list.map(p=>personLine(p,{canRemove:canWrite&&!directory.members.find(m=>m.id===p.id)?.protected&&(p.role==='viewer'||directory?.source==='SIGNED_ADMIN_BOARD_DIRECTORY'),highlight:p.id===highlightId,currentUserId})).join(''):
    '<p class="aps-invite-help">Invite teammates to view this board.</p>')+'</div>'+
   '<div class="aps-invite-footer">'+
    (!manage?'<p class="aps-invite-help">Only an authorized board manager can invite people.</p>':
@@ -112,25 +120,23 @@ export function renderBoardInviteDialog({people,directory,teamDirectory=null,wor
 let active=null;
 export function closeBoardInviteDialog(){
  if(!active)return;
- const {overlay,previous,keyHandler,releaseSuggestions}=active;
+ const {overlay,previous,keyHandler,cleanup}=active;
+ cleanup?.();
  active=null;
  document.removeEventListener('keydown',keyHandler,true);
- releaseSuggestions();
  overlay.remove();
  if(previous?.isConnected)previous.focus({preventScroll:true});
 }
 export function openBoardInviteDialog(options={}){
  if(typeof document==='undefined'||!document.body)return null;
  closeBoardInviteDialog();
- const previous=document.activeElement;
+ const info=document.getElementById('mb-board-info');
+ const previous=info?.contains(document.activeElement)?document.querySelector('.mb-title-trigger'):document.activeElement;
+ if(info?.matches(':popover-open'))info.hidePopover();
  const overlay=document.createElement('div');
- overlay.className='aps-invite-overlay';
+ overlay.className='aps-invite-overlay r99-invite';
  let directory=options.peopleDirectory,people=options.people,teamDirectory=options.teamDirectory;
  let query='',highlightId=null,working=false,searchToken=0,searchTimer=null;
- let stopSuggestions=null;
- const releaseSuggestions=()=>{
-  stopSuggestions?.();stopSuggestions=null;
- };
  const manage=options.manage===true,accessEnabled=manage&&options.accessEnabled===true;
  overlay.innerHTML=renderBoardInviteDialog({people,directory,workspaceName:options.workspaceName,
   manage,accessEnabled,teamDirectory,teamInviteEnabled:options.teamInviteEnabled,currentUserId:options.currentUserId});
@@ -139,9 +145,9 @@ export function openBoardInviteDialog(options={}){
   if(el){el.textContent=message;el.classList.toggle('is-error',isError);}
  };
  const repaint=(focus=false)=>{
+  closeProfile();
   const existing=overlay.querySelector('.aps-invite-dialog');
   if(!existing||!overlay.isConnected)return;
-  releaseSuggestions();
   existing.outerHTML=renderBoardInviteDialog({people,directory,workspaceName:options.workspaceName,
    manage,accessEnabled,teamDirectory,teamInviteEnabled:options.teamInviteEnabled,query,highlightId,currentUserId:options.currentUserId});
   options.onMountAvatars?.(overlay);
@@ -152,24 +158,11 @@ export function openBoardInviteDialog(options={}){
  };
  const setCandidates=()=>{
   const host=overlay.querySelector('[data-aps-invite-suggestions]');
-  const field=overlay.querySelector('#aps-invite-search');
-  if(!host||!field)return;
-  releaseSuggestions();
-  host.innerHTML=query.trim()?suggestions(directory,query,{enabled:accessEnabled})+
-    teamSuggestions(teamDirectory,query,{enabled:manage&&options.teamInviteEnabled===true}):'';
-  field.setAttribute('aria-expanded',String(Boolean(query.trim())));
-  if(!host.firstElementChild)return;
-  const dismiss=()=>{
-   stopSuggestions=null;
-   host.replaceChildren();
-   field.setAttribute('aria-expanded','false');
-   // Ignore a lookup still in flight after dismissal.
-   searchToken++;
-   if(searchTimer!==null)clearTimeout(searchTimer);
-  };
-  stopSuggestions=showForegroundPopover(host,field,{
-   kind:'search',maxHeight:315,onDismiss:dismiss
-  });
+  if(host){
+   host.innerHTML=query.trim()?suggestions(directory,query,{enabled:accessEnabled})+
+     teamSuggestions(teamDirectory,query,{enabled:manage&&options.teamInviteEnabled===true}):'';
+   overlay.querySelector('#aps-invite-search')?.setAttribute('aria-expanded',String(Boolean(query.trim())));
+  }
  };
  const reconcile=async()=>{
   const updatedDirectory=await options.onRefreshDirectory?.();
@@ -226,8 +219,30 @@ export function openBoardInviteDialog(options={}){
    event.preventDefault();
   }
  });
+ // Hover and click share a single profile card; it never requests extra user data.
+ let profile=null,anchor=null,profileTimer=null,pinned=false;
+ function clearProfileTimer(){if(profileTimer!==null)clearTimeout(profileTimer);profileTimer=null;}
+ function closeProfile(){clearProfileTimer();if(anchor)anchor.setAttribute('aria-expanded','false');profile?.remove();profile=null;anchor=null;pinned=false;}
+ function placeProfile(){if(!profile||!anchor)return;const r=anchor.getBoundingClientRect();const w=profile.offsetWidth,h=profile.offsetHeight;profile.style.left=Math.max(8,Math.min(r.left,window.innerWidth-w-8))+'px';profile.style.top=Math.max(8,r.bottom+h+8<=window.innerHeight?r.bottom:Math.min(r.top-h,window.innerHeight-h-8))+'px';}
+ function openProfile(button,lock=false){
+  clearProfileTimer();if(anchor===button&&profile){if(lock)pinned=true;return;}
+  closeProfile();const person=verifiedMembers(people)&&people.people.find(p=>p.id===button.dataset.r99Profile);if(!person)return;
+  anchor=button;pinned=lock;profile=document.createElement('div');profile.className='r99-invite-profile';profile.setAttribute('popover','manual');profile.setAttribute('role','region');profile.setAttribute('aria-label','Board member profile');profile.innerHTML=renderInviteProfile(person,people,directory);overlay.querySelector('.aps-invite-dialog').append(profile);profile.showPopover();anchor.setAttribute('aria-expanded','true');placeProfile();options.onMountAvatars?.(profile);
+ }
+ function scheduleClose(){clearProfileTimer();if(!pinned)profileTimer=setTimeout(closeProfile,220);}
+ overlay.addEventListener('pointerover',event=>{const button=event.target.closest?.('[data-r99-profile]');if(button&&!pinned)openProfile(button);else if(profile?.contains(event.target))clearProfileTimer();});
+ overlay.addEventListener('pointerout',event=>{if((anchor?.contains(event.target)||profile?.contains(event.target))&&!anchor?.contains(event.relatedTarget)&&!profile?.contains(event.relatedTarget))scheduleClose();});
+ overlay.addEventListener('focusin',event=>{if(profile?.contains(event.target))clearProfileTimer();});
+ overlay.addEventListener('scroll',event=>{if(profile&&!profile.contains(event.target))closeProfile();},true);
  overlay.addEventListener('click',async event=>{
-  if(isOverlayDismissClick(event,overlay,'[data-aps-invite-close]')){
+  const profileButton=event.target.closest?.('[data-r99-profile]');
+  if(profileButton){if(anchor===profileButton&&pinned)closeProfile();else openProfile(profileButton,true);return;}
+  const contact=event.target.closest?.('[data-r99-contact]');
+  if(contact&&profile?.contains(contact)){const details=profile.querySelector('.r99-contact-details');details.hidden=!details.hidden;contact.setAttribute('aria-expanded',String(!details.hidden));pinned=true;placeProfile();return;}
+  const copy=event.target.closest?.('[data-r99-copy]');
+  if(copy&&profile?.contains(copy)){try{await navigator.clipboard.writeText(copy.dataset.r99Copy);options.onToast?.('Email copied.');copy.textContent='Copied';}catch{options.onToast?.('Email could not be copied.');}return;}
+  if(profile&&!profile.contains(event.target))closeProfile();
+  if(event.target===overlay||event.target.closest?.('[data-aps-invite-close]')){
    closeBoardInviteDialog();return;
   }
   if(event.target.closest?.('[data-aps-invite-workspace]')){
@@ -289,16 +304,16 @@ export function openBoardInviteDialog(options={}){
  });
  const keyHandler=event=>{
   if(active?.overlay!==overlay)return;
-  if(event.key==='Escape'){event.preventDefault();closeBoardInviteDialog();return;}
+  if(event.key==='Escape'){event.preventDefault();if(profile){const button=anchor;closeProfile();button?.focus();}else closeBoardInviteDialog();return;}
   if(event.key!=='Tab')return;
-  const nodes=[...overlay.querySelectorAll('button:not(:disabled),input:not(:disabled),a[href]')];
+  const nodes=[...overlay.querySelectorAll('button:not(:disabled),input:not(:disabled),a[href],[tabindex="0"]')].filter(el=>el.getClientRects().length);
   if(!nodes.length)return;
   if(event.shiftKey&&document.activeElement===nodes[0]){event.preventDefault();nodes.at(-1).focus();}
   if(!event.shiftKey&&document.activeElement===nodes.at(-1)){event.preventDefault();nodes[0].focus();}
  };
  document.addEventListener('keydown',keyHandler,true);
  document.body.append(overlay);
- active={overlay,previous,keyHandler,releaseSuggestions};
+ active={overlay,previous,keyHandler,cleanup:()=>{closeProfile();if(searchTimer!==null)clearTimeout(searchTimer);}};
  options.onMountAvatars?.(overlay);
  const field=overlay.querySelector('#aps-invite-search');
  (field&&!field.disabled?field:overlay.querySelector('[data-aps-invite-close]'))?.focus();

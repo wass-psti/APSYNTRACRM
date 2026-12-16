@@ -113,10 +113,7 @@ export function createTimeTrackerReactHostSync({
       active.userId === userId &&
       active.workspaceId === workspaceId
     ) {
-      const nextHtml = typeof html === "string" ? html : "";
-      if (active.html === nextHtml && active.screen === screen)
-        return active.promise || active.mounted?.ready || true;
-      active.html = nextHtml;
+      active.html = typeof html === "string" ? html : "";
       active.screen = screen;
       try {
         active.mounted?.update?.({ html: active.html, screen: active.screen });

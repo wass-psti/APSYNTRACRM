@@ -1,12 +1,10 @@
-import {lucideMarkup} from './lucide-icons.js?v=cp-chatroom-01a-20261207';
-import { filterNotificationItems } from "./notification-inbox.js?v=cp-crm-notifications-01a6-20261211-ft-bell39";
+import { filterNotificationItems } from "./notification-inbox.js?v=cp-crm-notifications-01a6-20261211";
 
-export const SOURCE_LABELS = Object.freeze({
+const SOURCE_LABELS = Object.freeze({
   timetracker: "TimeTracker",
   "order-intake": "Order Intake",
   intracom: "IntraCom",
   chatroom: "Chatroom",
-  fueltrans: "FuelTrans Support",
   fm1: "FM1 Ticketing",
   tradelink: 'TradeLink',
 });
@@ -43,30 +41,27 @@ function groupLabel(value, now) {
   return "Earlier";
 }
 
-function formatTime(value, formatter) {
+function formatTime(value) {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return "";
-  return formatter.format(date);
-}
-
-const formatter = new Intl.DateTimeFormat("en-PH", {
+  return new Intl.DateTimeFormat("en-PH", {
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
-  });
+  }).format(date);
+}
 
-const sourceIcons = {
-  timetracker: "clock",
-  "order-intake": "clipboard-list",
-  intracom: "messages-square",
-  chatroom: "message-circle",
-  fueltrans: "ticket",
-  fm1: "ticket",
-  tradelink: "link",
-};
-function icon(name) {
-  return '<svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">' + lucideMarkup(name) + '</svg>';
+function initials(source) {
+  const labels = {
+    timetracker: "TT",
+    "order-intake": "OI",
+    intracom: "IC",
+    chatroom: "CR",
+    fm1: "FM",
+    tradelink: 'TL',
+  };
+  return labels[source] || "CRM";
 }
 
 function renderSourceStatus(sources) {
@@ -107,7 +102,7 @@ function renderSourceStatus(sources) {
     'data-notification-sources>' + rows + '</section>';
 }
 
-function renderItem(item, formatter) {
+function renderItem(item) {
   const sourceLabel = SOURCE_LABELS[item.source] || item.source;
   const searchText = [
     item.title,
@@ -115,22 +110,26 @@ function renderItem(item, formatter) {
     sourceLabel,
     item.kind,
   ].join(" ").toLocaleLowerCase();
-  const pending = item.requiresAction ? '<span class="tt-notify-chip">Needs action</span>' : "";
-  const unread = item.isUnread ? '<span class="tt-notify-pending"><span class="sr-only">Unread</span></span>' : "";
-  const source = escapeHtml(item.source);
-  const id = escapeHtml(item.id);
-  return '<li data-notify-text="' + escapeHtml(searchText) + '" data-notify-source="' + source +
-    '" data-unread="' + Boolean(item.isUnread) + '">' +
-    '<button type="button" class="tt-notify-item tt-notify-' + source + '" data-notification-open="' + id + '">' +
-    '<span class="tt-notify-avatar" aria-hidden="true">' + icon(sourceIcons[item.source] || "bell") + '</span>' +
-    '<span class="tt-notify-text"><span class="tt-notify-source">' + unread + escapeHtml(sourceLabel) +
-    '<time datetime="' + escapeHtml(item.createdAt) + '">' + escapeHtml(formatTime(item.createdAt, formatter)) +
-    '</time></span><strong>' + escapeHtml(item.title) + '</strong>' +
-    '<span class="aps-message">' + escapeHtml(item.message) + '</span>' + pending + '</span></button>' +
+  const marker = item.requiresAction
+    ? '<span class="tt-notify-chip">Needs action</span>'
+    : item.isUnread
+      ? '<span class="tt-notify-pending"><span class="sr-only">Unread</span></span>'
+      : "";
+
+  return '<li data-notify-text="' + escapeHtml(searchText) + '">' +
+    '<button type="button" class="tt-notify-item tt-notify-' + escapeHtml(item.source) +
+    '" data-notification-open="' + escapeHtml(item.id) + '">' +
+    '<span class="tt-notify-avatar" aria-hidden="true">' + initials(item.source) + '</span>' +
+    '<span class="tt-notify-text"><strong>' + escapeHtml(item.title) + '</strong>' +
+    '<span>' + escapeHtml(item.message) + '</span>' +
+    '<span class="tt-notify-source">' + escapeHtml(sourceLabel) + '</span></span>' +
+    '<span class="tt-notify-meta"><time datetime="' + escapeHtml(item.createdAt) + '">' +
+    escapeHtml(formatTime(item.createdAt)) + '</time>' + marker + '</span></button>' +
     (item.isUnread && !item.requiresAction
-      ? '<button type="button" data-notification-read="' + id + '" aria-label="Mark read, ' +
-        escapeHtml(item.title) + '">' + icon("check") + 'Mark read</button>'
-      : "") + '</li>';
+      ? '<div class="tt-notify-summary"><button type="button" class="tt-notify-chip" data-notification-read="' +
+        escapeHtml(item.id) + '">Mark read</button></div>'
+      : "") +
+    '</li>';
 }
 
 /** Render only real source notifications. Pending approvals remain action items. */
@@ -159,11 +158,6 @@ export function renderNotificationInbox(snapshot, {
     : "";
   const sourceStatus = renderSourceStatus(snapshot.sources);
   const separateActivity = '<p class="aps-monday-notification-hint">Fund Tracker alerts and board activity remain in their existing application views. They are not recipient-specific unread notifications and do not contribute to this badge.</p>';
-
-  const available = Array.isArray(snapshot.sources) ? snapshot.sources.filter(row => row.status === "success").length : 0;
-  const health = '<details class="aps-source-health"><summary>Application status' +
-    (sourceStatus ? ' · ' + available + ' of ' + snapshot.sources.length + ' available' : '') +
-    '</summary>' + summary + sourceStatus + separateActivity + '</details>';
 
   if (!items.length) {
     const knownUnread = Number.isSafeInteger(snapshot.unreadCount) ? snapshot.unreadCount : 0;
@@ -200,23 +194,19 @@ export function renderNotificationInbox(snapshot, {
       message = "No notifications in the returned results.";
     }
 
-    return failures + health +
+    return summary + sourceStatus + failures + separateActivity +
       '<div class="aps-monday-notification-empty"><h3>' + message + '</h3>' +
       '<p>New updates from your connected applications will appear here.</p></div>';
   }
 
-  const byDay = new Map(groups.map(label => [label, []]));
-  for (const item of items) {
-    byDay.get(groupLabel(item.createdAt, now)).push(item);
-  }
   const sections = groups.map((label) => {
-    const rows = byDay.get(label);
+    const rows = items.filter((item) => groupLabel(item.createdAt, now) === label);
     if (!rows.length) return "";
     return '<section class="tt-notify-group" aria-label="' + label + '">' +
       '<h3 class="tt-notify-group-title">' + label + '</h3>' +
-      '<ul class="tt-notify-list" role="list">' + rows.map(item => renderItem(item, formatter)).join("") + '</ul>' +
+      '<ul class="tt-notify-list" role="list">' + rows.map(renderItem).join("") + '</ul>' +
       '</section>';
   }).join("");
 
-  return failures + health + sections;
+  return summary + sourceStatus + failures + separateActivity + sections;
 }
