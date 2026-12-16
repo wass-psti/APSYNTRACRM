@@ -102,7 +102,7 @@ export async function loadFRTLiquidation({auth,api,workspaceId,requestId,allowed
   (data.submissions.length>0&&data.latestSubmissionId!==data.submissions.at(-1).id)||
   (data.submissions.length===0&&data.latestSubmissionId!==null))
   throw err('Cumulative liquidation balance is inconsistent.',409);
- let cumulative=0n,previousSubmittedAt=0;
+ let cumulative=0n,previousSubmittedAt=-Infinity;
  const historyPaths=new Set();
  for(const entry of data.submissions){
   const submittedAt=Date.parse(entry?.submittedAt||'');
