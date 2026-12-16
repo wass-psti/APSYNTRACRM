@@ -487,6 +487,56 @@ try {
   assert.equal(await page.getByRole("alert").innerText(), "Signed archive read unavailable");
   console.log("Fund Tracker Archive Storage: desktop, tablet, mobile, dark theme, read-only and empty/error states verified.");
 
+
+  // Compare the actual production-built React island with the native renderer.
+  const {projectFundTrackerRegistry}=await import("../frontend/apps/FundTracker/registry-model.js");
+  const {execFileSync}=await import("node:child_process");
+  execFileSync(process.execPath,["scripts/build-fund-tracker-react-host.mjs"],{stdio:"inherit"});
+  const reactBundle=readFileSync("frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.js","utf8");
+  const stageCases=[
+    ["pending_finance_approval","PENDING_APPROVAL","Pending Finance Approval"],
+    ["pending_gm_approval","IN_PROGRESS","Pending GM Approval"],
+    ["approved_for_release","IN_PROGRESS","Approved for Release"],
+    ["released","DONE","Released"],
+    [undefined,"DONE","Done"],
+    ["unknown","DONE","Approval stage unavailable"],
+  ];
+  const stageRows=stageCases.map(([approvalStage,status],i)=>({
+    ...report.register.requests[i%3],requestId:"44444444-4444-4444-8444-"+String(i).padStart(12,"0"),
+    title:"Stage fixture "+i,status,...(approvalStage===undefined?{}:{approvalStage}),
+  }));
+  const stageReport={...report,requests:stageRows.filter(row=>row.companyCode==="WASS"),
+    register:{...report.register,requests:stageRows}};
+  for(const filter of ["all",...stageCases.slice(0,4).map(row=>row[0]),"unknown"]){
+    const model=projectFundTrackerRegistry({result:stageReport,statusFilter:filter});
+    const expected=stageCases.filter(([stage])=>filter==="all"||stage===filter).map(row=>row[2]);
+    await page.setContent('<div id="native">'+renderFundTrackerNative({result:stageReport,statusFilter:filter,view:"tracker"})+'</div><div id="react"></div>');
+    await page.evaluate(async source=>{const url=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));try{window.__mountStageRegistry=(await import(url)).mountFundTrackerHost;}finally{URL.revokeObjectURL(url);}},reactBundle);
+    await page.waitForFunction(()=>typeof window.__mountStageRegistry==="function");
+    await page.evaluate(({result,model})=>{
+      window.__stageMount=window.__mountStageRegistry(document.querySelector("#react"),{
+        result,model,busy:false,detailBusy:false,searchQuery:"",
+        auth:{isSignedIn:true,userId:"11111111-1111-4111-8111-111111111111"},
+        api:{},userId:"11111111-1111-4111-8111-111111111111",workspaceId:"22222222-2222-4222-8222-222222222222"
+      });
+    },{result:stageReport,model});
+    const native=page.locator("#native .frt-ref-table"),react=page.locator("#react [data-frt-react-table]");
+    await react.waitFor();
+    assert.deepEqual(await native.locator(".frt-ref-status").allTextContents(),expected);
+    assert.deepEqual(await react.locator(".frt-ref-status").allTextContents(),expected);
+    assert.deepEqual(await native.locator(".frt-ref-status").evaluateAll(nodes=>nodes.map(node=>node.className)),
+      await react.locator(".frt-ref-status").evaluateAll(nodes=>nodes.map(node=>node.className)));
+    assert.deepEqual(await native.locator("tbody tr td:nth-child(2)").allTextContents(),model.shown.map(row=>row.companyCode));
+    assert.deepEqual(await react.locator("tbody tr td:nth-child(2)").allTextContents(),model.shown.map(row=>row.companyCode));
+    for(const root of ["#native","#react"]){
+      const select=page.locator(root+' select[name="status"]');
+      assert.equal(await select.inputValue(),filter);
+      if(filter!=="all")assert.equal(await select.locator("option:checked").textContent(),expected[0]);
+    }
+    await page.evaluate(()=>{window.__stageMount.dispose();delete window.__mountStageRegistry;});
+  }
+  console.log("Fund Tracker native/React approval registry parity: all stages, legacy, unknown and company scope verified.");
+
   console.log("Fund Tracker native Chromium acceptance: PASS");
 } finally {
   await browser.close();
