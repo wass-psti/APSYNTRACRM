@@ -384,7 +384,7 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
   frtDetailButton('Correct payee','frt-payee-correct',selectedRequestId,'square-pen',d.status==='PENDING_APPROVAL'?'':' disabled')+
   frtDetailButton('Assign person','frt-person-edit',selectedRequestId,'user')+'</div>':'';
  const balance=d.liquidationBalance;
- const balanceLabel=balance?(balance.settled?'Fully reconciled':balance.remainingAmount.startsWith('-')?'Excess':'To Return'):'';
+ const balanceLabel=balance?(balance.remainingAmount.startsWith('-')?'Excess':balance.remainingAmount==='0.00'?'Balanced':'To Return'):'';
  const balanceValue=balance?balance.remainingAmount.replace(/^-/,''):'';
  const balanceFields=balance?
   field('Original request','₱'+balance.requestedAmount,'wallet')+
