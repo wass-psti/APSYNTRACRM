@@ -3526,8 +3526,8 @@
       "version": "20261216103324",
       "name": "cp_frt_liquidation_01c_cumulative_partial_submissions",
       "file": "20261216103324_cp_frt_liquidation_01c_cumulative_partial_submissions.sql",
-      "bytes": 40591,
-      "sha256": "08304db9a621f1d490e39f4223e0f25ff6e2a3911c83f6ff12a18fd6dfa97f88"
+      "bytes": 40859,
+      "sha256": "d9b44a31c706f7dc57a80b0941c167014b96e358ccd2667877efd3455ab1ba4b"
     }
   ],
   "applied_only": [
