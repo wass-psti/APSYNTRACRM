@@ -408,8 +408,23 @@ try {
         await menuFor(1).getByRole("button", { name: "Repeat This Document", exact: true }).count(),
         0,
       );
-      await page.keyboard.press("Escape");
+      const sharedPrint = menuFor(1).getByRole("button", {
+        name: "Print PDF",
+        exact: true,
+      });
+      assert.equal(await sharedPrint.isEnabled(), true);
+      const beforeSharedPrint = await page.evaluate(() => window.actions.length);
+      await activate(sharedPrint);
       await closed(1);
+      const sharedPrintEvents = await page.evaluate(() => window.actions.slice(-1));
+      assert.equal(sharedPrintEvents.length, 1);
+      assert.equal(
+        await page.evaluate(() => window.actions.length),
+        beforeSharedPrint + 1,
+      );
+      assert.equal(sharedPrintEvents[0].action, "tradelink-document-print");
+      assert.equal(sharedPrintEvents[0].id, rows[1].documentId);
+      actionClicks++;
       await open(0);
       assert.equal(
         await menuFor(0)
