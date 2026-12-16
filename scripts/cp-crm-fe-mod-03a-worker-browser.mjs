@@ -533,6 +533,7 @@ try {
               for (const row of rendered.host.querySelectorAll(
                 "tr[data-frt-react-request]",
               )) {
+                const foreign = row.dataset.frtOriginCompany !== company.code;
                 if (
                   role === "REQUESTOR" &&
                   row.querySelector(
