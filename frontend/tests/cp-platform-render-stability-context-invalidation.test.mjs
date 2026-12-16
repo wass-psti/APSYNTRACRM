@@ -157,3 +157,17 @@ test('context recovery waits for an unknown operation to settle before issuing t
  reads[2].resolve(ctx(workspace,'after-commit'));
  const result=await outcome;assert.deepEqual(result.value,ctx(workspace,'after-commit'));
 });
+
+test('Order Intake non-board RPCs remain context-neutral and non-retryable',async()=>{
+ const {api,reads}=fixture();const context=api.context({expectedWorkspaceId:workspace});
+ const generation=api.contextReadGeneration;
+ const names=['order_intake_legacy_change','order_intake_legacy_update_details','order_intake_recipient_options',
+  'order_intake_bind_recipient','order_intake_notification_read','order_intake_record_confirmation'];
+ for(const name of names){
+  const pending=api.rpc(name,{}),call=reads.at(-1);
+  assert.equal(call.name,name);assert.equal(call.options.requestKind,'unknown',name);
+  assert.equal(call.options.retryableRead,false,name);assert.equal(api.contextReadGeneration,generation,name);
+  call.resolve({ok:true});await pending;
+ }
+ reads[0].resolve(ctx());assert.deepEqual(await context,ctx());
+});
