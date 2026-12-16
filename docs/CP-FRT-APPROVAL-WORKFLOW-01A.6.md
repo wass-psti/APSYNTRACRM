@@ -34,7 +34,8 @@ The GM-only verification boundary is unchanged. Existing bank execution remains 
 8. WAO, WASS and PSTI disposable workflows pass; production financial records are not used for test writes.
 9. Migration is forward-only, registered once, and preserves existing function grants and ownership.
 10. No model training, gradient descent, backpropagation, or training-related dependencies or execution paths are introduced.
+11. Chromium acceptance covers all nine WAO/WASS/PSTI × desktop/tablet/mobile combinations using disposable browser fixtures.
 
 ## Verification boundaries
 
-This document records the intended and implemented contract. Production application, Cloudflare deployment, authenticated Finance/GM browser acceptance, and live asset verification are reported separately from disposable CI results.
+Production migration application, Cloudflare deployment, authenticated Finance/GM browser acceptance, and live asset verification are separate from disposable CI results. Production acceptance must use existing authorized Finance Manager and General Manager sessions, remain read-only, and avoid synthetic production transactions or changes to existing business requests. No credentials are extracted and no role or permission assignments are changed.
