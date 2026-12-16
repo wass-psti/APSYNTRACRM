@@ -16,8 +16,11 @@ export function projectFRTWorkflowProgress(detail){
   'GM verification recorded; this is not proof of bank transfer'):
   step('General Manager verification',stopped?'not-applicable':'pending',
    stopped?'Not applicable after rejection':'Verification not recorded');
+ const remaining=detail.liquidationBalance?.remainingAmount;
  const liquidation=detail.liquidationStatus==='APPROVED'?
-  (detail.liquidationSettled?step('Liquidation','complete','Liquidation fully reconciled and approved'):
+  (typeof remaining==='string'&&remaining.startsWith('-')?
+   step('Liquidation','complete','Excess recorded; liquidation approved'):
+   detail.liquidationSettled?step('Liquidation','complete','Balanced and approved'):
    step('Liquidation','in-progress','Partial liquidation approved; an outstanding balance remains')):
   detail.liquidationStatus==='UNDER_REVIEW'?
    step('Liquidation','in-progress','Submitted liquidation under review'):
