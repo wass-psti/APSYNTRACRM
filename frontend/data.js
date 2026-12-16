@@ -282,6 +282,7 @@ export class DomainApi {
   this.readRequests=new Map();
   this.effectiveAccessPending=new Map();
   this.contextPending=new Map();
+  this.uncategorizedPending=new Set();
   this.contextDiagnostics=[];
   this.contextInvalidationReason='none';
   this.onBoardMutation=null;
@@ -453,8 +454,9 @@ export class DomainApi {
    const boardMutates=BOARD_MUTATION_RPC.has(name);
    const mutates=boardMutates||DOMAIN_MUTATION_RPC.has(name);
    const knownRead=BOARD_READ_RPC.has(name);
+   const uncategorized=!mutates&&!knownRead&&!NON_BOARD_DOMAIN_RPC.has(name);
    // Unknown calls may mutate: preserve the original fail-closed behavior.
-   if(!mutates&&!knownRead&&!NON_BOARD_DOMAIN_RPC.has(name))this.invalidateBoardCache(null,{reason:'uncategorized-operation'});
+   if(uncategorized)this.invalidateBoardCache(null,{reason:'uncategorized-operation'});
    const requestPath='/rest/v1/rpc/'+name;
    const requestOptions={method:'POST',body:args,...options,
     requestKind:mutates?'mutation':knownRead?'read':(options.requestKind||'unknown'),
@@ -476,6 +478,12 @@ export class DomainApi {
      pending.then(cleanup,cleanup);
      request=pending;
     }
+   }
+   if(uncategorized){
+    const tracked=Promise.resolve(request);
+    this.uncategorizedPending.add(tracked);
+    const cleanup=()=>this.uncategorizedPending.delete(tracked);
+    tracked.then(cleanup,cleanup);
    }
    if(!mutates)return request;
    return Promise.resolve(request).then(result=>{
@@ -567,7 +575,12 @@ export class DomainApi {
     const invalidated=new ApiError('Signed workspace context changed during loading.',409,
      sameSession()?'SIGNED_CONTEXT_INVALIDATED':'SIGNED_CONTEXT_SESSION_CHANGED');
     const originalScope=validScope(ctx)?ctx.workspace_id:null;
+    if(this.contextInvalidationReason==='uncategorized-operation'){
+     const pendingUncategorized=[...this.uncategorizedPending];
+     if(pendingUncategorized.length)await Promise.allSettled(pendingUncategorized);
+    }
     const recoverUnscopedInvalidation=this.contextInvalidationReason==='uncategorized-operation';
+    const unresolvedUncategorized=this.uncategorizedPending.size>0;
     const intendedScope=validUuid(expectedWorkspaceId)?expectedWorkspaceId:
      (allowInitialRecovery||recoverUnscopedInvalidation?originalScope:null);
     // A conservative unknown-RPC invalidation may race an unrelated signed
@@ -576,7 +589,7 @@ export class DomainApi {
     // Native initialization owns the retry for its paired context/board reads.
     // Only a validated original workspace can be carried to that fresh pair.
     if(originalScope)Object.defineProperty(invalidated,'originalWorkspaceId',{value:originalScope});
-    if(!retryInvalidated||!intendedScope||!sameSession()||originalScope!==intendedScope){
+    if(!retryInvalidated||!intendedScope||!sameSession()||originalScope!==intendedScope||unresolvedUncategorized){
      record(sameSession()?'superseded':'session-changed',!!intendedScope&&!!originalScope&&intendedScope!==originalScope);
      throw invalidated;
     }
