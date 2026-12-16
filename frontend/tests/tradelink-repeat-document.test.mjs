@@ -101,6 +101,38 @@ test('all six submitted TradeLink document types can seed a new draft',()=>{
  }
 });
 
+
+test('Payment AR and supplier PO repeats clear reused instrument and PO identifiers',()=>{
+ const payment=record({document_type:'payment',document_number:'PAY-001',content:{
+  documentType:'payment',documentNumber:'PAY-001',
+  customerName:'Customer',paymentParticulars:'Deposit',
+  cashAmount:100,chequeAmount:200,bankName:'Example Bank',
+  chequeNumber:'CHK-OLD',receivedBy:'Old Receiver',verifiedBy:'Old Verifier'
+ }});
+ const repeatedPayment=prepareTradeLinkRepeatDraft(payment,{
+  today:'2026-12-16',lineId:()=> 'payment-line'
+ });
+ assert.equal(repeatedPayment.formValues.cashAmount,100);
+ assert.equal(repeatedPayment.formValues.chequeAmount,200);
+ assert.equal(repeatedPayment.formValues.bankName,'Example Bank');
+ assert.equal(repeatedPayment.formValues.chequeNumber,'');
+ assert.equal(repeatedPayment.formValues.receivedBy,'');
+ assert.equal(repeatedPayment.formValues.verifiedBy,'');
+ const purchaseOrder=record({document_type:'po',document_number:'PO-001',content:{
+  documentType:'po',documentNumber:'PO-001',customerName:'Supplier',
+  poNumber:'SUPPLIER-PO-OLD',targetDeliveryDate:'2026-12-30',
+  paymentTerms:'Net 30',verifiedBy:'Old Reviewer',approvedBy:'Old Approver'
+ }});
+ const repeatedPo=prepareTradeLinkRepeatDraft(purchaseOrder,{
+  today:'2026-12-16',lineId:()=> 'po-line'
+ });
+ assert.equal(repeatedPo.formValues.poNumber,'');
+ assert.equal(repeatedPo.formValues.targetDeliveryDate,'2026-12-30');
+ assert.equal(repeatedPo.formValues.paymentTerms,'Net 30');
+ assert.equal(repeatedPo.formValues.verifiedBy,'');
+ assert.equal(repeatedPo.formValues.approvedBy,'');
+});
+
 test('only submitted lifecycle records are repeatable',()=>{
  const base={documentId,boardItemId,documentNumber:'DOC-001',documentType:'esi'};
  for(const state of ['draft','for-approval','revision-required']){
@@ -153,6 +185,8 @@ test('application delegates the repeat action and the React host uses a Lucide i
  const presentation=readFileSync(new URL('../apps/TradeLink/ui/TradeLinkPresentation.tsx',import.meta.url),'utf8');
  assert.match(app,/case 'tradelink-document-repeat'/);
  assert.match(app,/prepareTradeLinkRepeatDraft\(record\)/);
+ assert.match(app,/record\.revision!==listed\.revision/);
+ assert.match(app,/record\.board_item_id!==listed\.boardItemId/);
  assert.match(app,/pendingTradeLinkRepeat/);
  assert.match(presentation,/"tradelink-document-repeat": "file-plus"/);
 });
