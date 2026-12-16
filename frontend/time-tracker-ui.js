@@ -438,7 +438,7 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
          (339.292*(1-session.progress)).toFixed(3)+'"></circle></svg>'+
       '<div class="tt-compact-elapsed" role="timer" aria-label="Elapsed time for active attendance session">'+
        '<span>Elapsed this session</span><strong id="tt-session-elapsed" data-clock-in="'+
-        esc(active.clockIn)+'" data-paid-start="'+esc(creditStart(result,active))+'" data-goal-target-ms="'+goalTargetMs+'"'+clockPolicyAttrs(ojtMode?active.shiftPolicy:null)+'>'+session.label+'</strong>'+
+        esc(active.clockIn)+'"'+(expected?' data-paid-start="'+esc(creditStart(result,active))+'"':'')+' data-goal-target-ms="'+goalTargetMs+'"'+clockPolicyAttrs(ojtMode?active.shiftPolicy:null)+'>'+session.label+'</strong>'+
        '<span class="tt-session-goal">of '+goalLabel+'</span></div></div>'+
        (ojtMode?'<p class="tt-clock-hint" data-tt-ojt-shift-start>9-Hour Shift Starts At: <strong>'+esc(active.shiftPolicy?formatTimeTrackerAutoClockoutTime(active.shiftPolicy.shiftCreditStart):'Policy unavailable')+'</strong></p>':'')+
        '<p class="tt-active-copy">Started '+esc(formatTimeTrackerAutoClockoutTime(active.clockIn))+
