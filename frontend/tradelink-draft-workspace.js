@@ -84,7 +84,7 @@ export function mergeTradeLinkCreatedAndAssignedRows(createdRows,assignedRows){
 
 
 const TRADELINK_REPEATABLE_STATES=new Set([
- 'submitted','under-review','approved','rejected','completed','cancelled',
+ 'for-approval','revision-required','submitted','under-review','approved','rejected','completed','cancelled',
  'under-negotiation','expired','on-hold','won','lost','delivered','closed'
 ]);
 export function tradeLinkCanRepeatDocument(row){
