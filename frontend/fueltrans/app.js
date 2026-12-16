@@ -1098,7 +1098,7 @@ function openWorkflowReasonDialog(status){
  const textarea=document.getElementById('workflow-reason-text');
  const isResolution=status==='Resolved';
  if(!dialog||!form||!textarea)return;
- dialog.dataset.status=status;textarea.value='';textarea.minLength=isResolution?15:3;textarea.maxLength=isResolution?4000:500;
+ dialog.dataset.status=status;textarea.value='';dirtyControlTracker.clear(textarea);textarea.minLength=isResolution?15:3;textarea.maxLength=isResolution?4000:500;
  document.getElementById('workflow-reason-title').textContent=isResolution?'Resolve Ticket':'Escalate Ticket to L2';
  document.getElementById('workflow-reason-help').textContent=isResolution?'Document the root cause and corrective action. At least 15 characters are required.':'Explain why this ticket needs L2 support. Provide a reason of at least 3 characters.';
  document.getElementById('workflow-reason-label-text').textContent=isResolution?'Resolution Details *':'Escalation Reason *';
@@ -1115,13 +1115,17 @@ function bindTicketActions(t){
  const dialog=document.getElementById('workflow-reason-dialog');
  const form=document.getElementById('workflow-reason-form');
  if(dialog&&form){
-  document.getElementById('workflow-reason-cancel').onclick=()=>dialog.close();
+  const reasonTextarea=document.getElementById('workflow-reason-text');
+  dialog.onclose=()=>dirtyControlTracker.clear(reasonTextarea);
+  document.getElementById('workflow-reason-cancel').onclick=()=>{
+   dialog.close();reasonTextarea.value='';dirtyControlTracker.clear(reasonTextarea);
+  };
   form.onsubmit=e=>{
    e.preventDefault();const status=dialog.dataset.status;
    const text=String(new FormData(form).get('reason')||'').trim();
    const minimum=status==='Resolved'?15:3,maximum=status==='Resolved'?4000:500;
    if(text.length<minimum||text.length>maximum){document.getElementById('workflow-reason-error').textContent=status==='Resolved'?'Resolution details must contain 15–4,000 characters.':'Escalation reason must contain 3–500 characters.';return;}
-   dialog.close();submitTicketAction(t,'status:'+status,text);
+   dialog.close();dirtyControlTracker.clear(reasonTextarea);submitTicketAction(t,'status:'+status,text);
   };
  }
  const f=document.getElementById('ticket-note');if(f)f.onsubmit=e=>{e.preventDefault();const text=String(new FormData(f).get('note')||'');submitTicketAction(t,'note',text);};
