@@ -87,7 +87,7 @@ test('all six submitted TradeLink document types can seed a new draft',()=>{
   const row={documentId,boardItemId,documentNumber:'DOC-001',
    documentType:type,workflowState:'submitted'};
   assert.equal(tradeLinkCanRepeatDocument(row),true,type);
-  const source=record({document_type:type,content:{
+  const source=record({document_type:type,document_number:'DOC-001',content:{
    documentType:type,documentNumber:'DOC-001',
    items:[{id:'old',kind:'item',description:'Test item',
     quantity:2,unitPrice:50,unit:'pc',serialNumber:'SN-1'}]
@@ -152,7 +152,7 @@ test('application delegates the repeat action and the React host uses a Lucide i
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  const presentation=readFileSync(new URL('../apps/TradeLink/ui/TradeLinkPresentation.tsx',import.meta.url),'utf8');
  assert.match(app,/case 'tradelink-document-repeat'/);
- assert.match(app,/prepareTradeLinkRepeatDraft\\(record\\)/);
+ assert.match(app,/prepareTradeLinkRepeatDraft\(record\)/);
  assert.match(app,/pendingTradeLinkRepeat/);
  assert.match(presentation,/"tradelink-document-repeat": "file-plus"/);
 });
