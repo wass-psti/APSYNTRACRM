@@ -140,7 +140,7 @@ test('platform board refresh and local stale-view teardown remain context-neutra
  const viewStart=app.indexOf('function invalidateSignedSyncView(');
  const viewEnd=app.indexOf('async function reconcilePlatformSync(',viewStart);
  assert.ok(viewStart>=0&&viewEnd>viewStart);
- assert.match(app.slice(viewStart,viewEnd),/db.invalidateBoardCache(null,{invalidateContext:false})/);
+ assert.ok(app.slice(viewStart,viewEnd).includes('db.invalidateBoardCache(null,{invalidateContext:false})'));
  const refreshStart=app.indexOf('async function refreshVerifiedWorkspace(request){');
  const refreshEnd=app.indexOf('async function loadUserRoleManagement()',refreshStart);
  const refresh=app.slice(refreshStart,refreshEnd);assert.match(refresh,/invalidateContext:incomingScopeChanged/);
