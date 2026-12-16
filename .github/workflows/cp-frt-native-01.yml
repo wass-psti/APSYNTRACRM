@@ -27,6 +27,7 @@ on:
       - "sql/tests/cp-frt-liquidation-01c-*.sql"
       - "frontend/tests/frt-finance-workflow.test.mjs"
       - "frontend/tests/frt-bank-execution.test.mjs"
+      - "frontend/tests/frt-monday-workflow.test.mjs"
       - "scripts/cp-frt-flow03g-disposable-lifecycle-acceptance.sh"
       - "frontend/apps/FundTracker/**"
       - "frontend/tests/fund-tracker-*.test.mjs"
