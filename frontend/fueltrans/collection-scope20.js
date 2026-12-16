@@ -6,6 +6,7 @@ const sortable=Object.freeze({
  fueltrans_memberships:new Set(['user_id.asc','updated_at.desc']),
  fueltrans_sessions:new Set(['last_activity.desc']),
  fueltrans_audit_events:new Set(['occurred_at.desc']),
+ fueltrans_activity_v1:new Set(['occurred_at.desc']),
  fueltrans_notifications:new Set(['created_at.desc']),
  fueltrans_tickets:new Set(['updated_at.desc']),
  fueltrans_issue_reports:new Set(['created_at.desc']),

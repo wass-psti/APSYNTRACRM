@@ -148,7 +148,7 @@ export async function callTicketDeletionRpc(name,payload){
  return data;
 }
 // Checkpoint 04: explicitly bounded table access; every request carries a verified session.
-for(const table of ['fueltrans_notifications','fueltrans_sessions','fueltrans_audit_events'])ALLOWED.add(table);
+for(const table of ['fueltrans_notifications','fueltrans_sessions','fueltrans_audit_events','fueltrans_activity_v1'])ALLOWED.add(table);
 export async function readCollection(table,workspaceId,{selectFields='*',page=0,limit=25,extra={}}={}){
  if(!ALLOWED.has(table))throw Error('Disallowed table.');
  const query=buildScopedCollectionQuery(table,workspaceId,{selectFields,page,limit,extra});
