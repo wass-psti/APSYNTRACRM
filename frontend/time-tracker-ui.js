@@ -121,14 +121,14 @@ function timeTrackerGoalLabel(targetWorkMs,signedPolicy=false){
  const hours=Math.floor(minutes/60),remainder=minutes%60;
  return remainder?hours+'h '+remainder+'m goal':hours+'h goal';
 }
-export function timeTrackerSessionElapsed(clockIn,at=new Date(),targetWorkMs=TT_POLICY.requiredWorkMs,policy=null){
+export function timeTrackerSessionElapsed(clockIn,at=new Date(),targetWorkMs=TT_POLICY.requiredWorkMs,policy=null,paidStart=clockIn){
  const start=Date.parse(clockIn);
  const now=new Date(at).getTime();
  if(!Number.isFinite(start)||!Number.isFinite(now))return {label:'00:00:00',progress:0};
  // Session duration is wall time. Credited work pauses at lunch, but a label
  // saying "Elapsed this session" must continue advancing through that break.
  const elapsed=Math.max(0,now-start);
- const credited=timeTrackerOjtLiveCredit(policy,at)??creditedAttendanceMs(clockIn,at);
+ const credited=timeTrackerOjtLiveCredit(policy,at)??creditedAttendanceMs(paidStart,at);
  return {
   label:formatTimeTrackerDurationMs(elapsed),
   progress:Math.min(1,credited/normalizedGoalMs(targetWorkMs,!!policy))
@@ -172,7 +172,7 @@ export function syncTimeTrackerClock(root,at=new Date()){
  const elapsed=root.querySelector('#tt-session-elapsed');
  if(elapsed?.dataset?.clockIn){
   const target=Number(elapsed.dataset.goalTargetMs);
-  const session=timeTrackerSessionElapsed(elapsed.dataset.clockIn,at,target,clockPolicyFromData(elapsed.dataset));
+  const session=timeTrackerSessionElapsed(elapsed.dataset.clockIn,at,target,clockPolicyFromData(elapsed.dataset),elapsed.dataset.paidStart);
   updateClockText(elapsed,session.label);
   const progress=root.querySelector('#tt-session-progress');
   const dashOffset=String((339.292*(1-session.progress)).toFixed(3));
@@ -324,6 +324,10 @@ function heading(title,desc){
  return '<div class="tt-subview-head"><div><h3>'+esc(title)+'</h3><p>'+
   esc(desc)+'</p></div></div>';
 }
+function creditStart(result,row){
+ const expected=result.access?.shiftChanges?.get(result.access.userId+'|'+timeTrackerManilaDay(row.clockIn));
+ return expected&&Date.parse(expected)>Date.parse(row.clockIn)?expected:row.clockIn;
+}
 export function timeTrackerClockModel(result,busy,now,clockPending=false,clockPendingAction='clock-out',locationPreference='',{
  success='',clockCorrectionNotice='',geoPromptVisible=false,geoPermission='unknown',geoMessage='',clockStage='idle',workPlanDraft='',displayName='',referenceShell=false,gpsDiagnosticsAvailable=false,ojtMode=false
 }={}){
@@ -333,7 +337,7 @@ export function timeTrackerClockModel(result,busy,now,clockPending=false,clockPe
  const today=timeTrackerManilaDay(now);
  const todayRows=records.filter(r=>timeTrackerManilaDay(r.clockIn)===today);
  const credited=todayRows.reduce((sum,r)=>sum+(r.creditedMs===null?
-  (timeTrackerOjtLiveCredit(ojtMode?r.shiftPolicy:null,now)??creditedAttendanceMs(r.clockIn,now)):r.creditedMs||0),0);
+  (timeTrackerOjtLiveCredit(ojtMode?r.shiftPolicy:null,now)??creditedAttendanceMs(creditStart(result,r),now)):r.creditedMs||0),0);
  const status=active?'Active':'Not clocked in';
  // HR or a System Admin already logged today on this employee's behalf.
  const adminLogged=!active&&!ojtMode?timeTrackerAdminRecordedToday(records,now):null;
@@ -366,11 +370,11 @@ export function timeTrackerClockModel(result,busy,now,clockPending=false,clockPe
  const autoClockout=active&&result.autoClockout?.recordId===active.id?result.autoClockout:null;
  const overtimeCutoff=autoClockout?.overtimeCutoffAt;
  const signedPolicy=ojtMode?active?.shiftPolicy:null;
- const cutoffWorkMs=signedPolicy?.scheduledTotalMs??(overtimeCutoff?creditedAttendanceMs(active.clockIn,overtimeCutoff):TT_POLICY.requiredWorkMs);
+ const cutoffWorkMs=signedPolicy?.scheduledTotalMs??(overtimeCutoff?creditedAttendanceMs(creditStart(result,active),overtimeCutoff):TT_POLICY.requiredWorkMs);
  const goalTargetMs=signedPolicy?normalizedGoalMs(cutoffWorkMs,true):Number.isFinite(cutoffWorkMs)&&cutoffWorkMs>TT_POLICY.requiredWorkMs?
   normalizedGoalMs(cutoffWorkMs):TT_POLICY.requiredWorkMs;
  const goalLabel=timeTrackerGoalLabel(goalTargetMs,!!signedPolicy);
- const session=active?timeTrackerSessionElapsed(active.clockIn,now,goalTargetMs,signedPolicy):null;
+ const session=active?timeTrackerSessionElapsed(active.clockIn,now,goalTargetMs,signedPolicy,creditStart(result,active)):null;
  const autoDeadline=autoClockout?.status==='PENDING_GPS'?null:
   autoClockout?.overtimeCutoffAt||autoClockout?.nextAt||autoClockout?.cutoffAt;
  const autoUnavailable=active&&result.autoClockoutUnavailable===true;
@@ -392,6 +396,7 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
  const {access,records,active,writeReady,t,today,todayRows,credited,status,adminLogged,locationEnabled,geoWarning,automaticGps,geoTitle,geoDescription,employeeDepartment,location,requireHomeNote,showHomeNote,showActiveHomeNote,autoClockout,overtimeCutoff,cutoffWorkMs,goalTargetMs,goalLabel,session,autoDeadline,autoUnavailable,autoLabel}=timeTrackerClockModel(result,busy,now,clockPending,clockPendingAction,locationPreference,{
   success,clockCorrectionNotice,geoPromptVisible,geoPermission,geoMessage,clockStage,workPlanDraft,displayName,referenceShell,gpsDiagnosticsAvailable,ojtMode
  });
+ const expected=access?.shiftChanges?.get(access.userId+'|'+(active?timeTrackerManilaDay(active.clockIn):today));
  let html='<div class="tt-clock-stage tt-command-center">'+
   (referenceShell?'<header class="tt-page-banner tt-clock-banner" data-tt-banner="clock">'+bannerArt('clock'):'')+
   '<h2 class="tt-reference-welcome"><span data-tt-welcome-greeting>'+t.greeting+'</span> '+
@@ -433,14 +438,14 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
          (339.292*(1-session.progress)).toFixed(3)+'"></circle></svg>'+
       '<div class="tt-compact-elapsed" role="timer" aria-label="Elapsed time for active attendance session">'+
        '<span>Elapsed this session</span><strong id="tt-session-elapsed" data-clock-in="'+
-        esc(active.clockIn)+'" data-goal-target-ms="'+goalTargetMs+'"'+clockPolicyAttrs(ojtMode?active.shiftPolicy:null)+'>'+session.label+'</strong>'+
+        esc(active.clockIn)+'" data-paid-start="'+esc(creditStart(result,active))+'" data-goal-target-ms="'+goalTargetMs+'"'+clockPolicyAttrs(ojtMode?active.shiftPolicy:null)+'>'+session.label+'</strong>'+
        '<span class="tt-session-goal">of '+goalLabel+'</span></div></div>'+
        (ojtMode?'<p class="tt-clock-hint" data-tt-ojt-shift-start>9-Hour Shift Starts At: <strong>'+esc(active.shiftPolicy?formatTimeTrackerAutoClockoutTime(active.shiftPolicy.shiftCreditStart):'Policy unavailable')+'</strong></p>':'')+
        '<p class="tt-active-copy">Started '+esc(formatTimeTrackerAutoClockoutTime(active.clockIn))+
        '<span data-tt-auto-clockout-inline'+(autoDeadline?'':' hidden')+'>'+
         ' · auto clock-out <strong data-tt-auto-clockout-inline-time>'+
          esc(autoDeadline?formatTimeTrackerAutoClockoutTime(autoDeadline):'')+'</strong></span>'+
-       ' · <span data-tt-goal-remaining="'+esc(active.clockIn)+'" data-tt-goal-target-ms="'+goalTargetMs+'"'+clockPolicyAttrs(ojtMode?active.shiftPolicy:null)+'>'+timeTrackerGoalRemaining(active.clockIn,now,goalTargetMs,ojtMode?active.shiftPolicy:null)+'</span></p>'+
+       ' · <span data-tt-goal-remaining="'+esc(creditStart(result,active))+'" data-tt-goal-target-ms="'+goalTargetMs+'"'+clockPolicyAttrs(ojtMode?active.shiftPolicy:null)+'>'+timeTrackerGoalRemaining(creditStart(result,active),now,goalTargetMs,ojtMode?active.shiftPolicy:null)+'</span></p>'+
        '<span class="tt-compact-sr">Elapsed session time includes lunch. Goal progress and total logged exclude the unpaid 12 PM to 1 PM Philippine lunch break.</span>'+
        '<p class="tt-clock-hint tt-auto-clockout-state'+
         (autoUnavailable||autoClockout?.status!=='MONITORING'?'':' tt-compact-sr')+'" role="status"'+
@@ -454,7 +459,7 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
     '<div class="tt-dashboard-section-label">TODAY’S ATTENDANCE</div>'+
     '<div class="tt-session-summary" aria-label="My attendance today">'+
      '<div><span>Sessions today</span><strong>'+todayRows.length+'</strong></div>'+
-     '<div'+(active&&todayRows.some(r=>r.id===active.id&&r.creditedMs===null)?' data-tt-live-total="'+esc(active.clockIn)+'" data-credited-base="'+todayRows.filter(r=>r.id!==active.id).reduce((sum,r)=>sum+(r.creditedMs||0),0)+'"'+clockPolicyAttrs(ojtMode?active.shiftPolicy:null):'')+'><span>Total logged</span><strong>'+hrs(credited)+'</strong></div>'+
+     '<div'+(active&&todayRows.some(r=>r.id===active.id&&r.creditedMs===null)?' data-tt-live-total="'+esc(creditStart(result,active))+'" data-credited-base="'+todayRows.filter(r=>r.id!==active.id).reduce((sum,r)=>sum+(r.creditedMs||0),0)+'"'+clockPolicyAttrs(ojtMode?active.shiftPolicy:null):'')+'><span>Total logged</span><strong>'+hrs(credited)+'</strong></div>'+
     '</div>'+
     '<p class="tt-dashboard-source">Attendance totals use your authorized TimeTracker records.</p>'+
    '</section>'+
@@ -511,6 +516,10 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
         busy&&clockStage==='saving'?'Saving securely…':
         busy&&clockStage==='verifying'?'Verifying record…':
         active?'End session':'Start session')+'</button>')+
+     (!ojtMode&&expected?'<p class="tt-clock-hint" role="status">Expected clock-in · '+esc(formatTimeTrackerAutoClockoutTime(expected))+' PHT</p>':'')+
+     (!ojtMode&&access?.moduleRole!=='OJT'&&!active&&!todayRows.length&&!clockPending&&writeReady?
+      '<button class="tt-secondary-button" type="button" data-action="tt-change-shift"'+(busy?' disabled':'')+'>Change Shift</button>'+
+      '<small class="tt-clock-hint">Uses your current location. Credit starts at the later of your planned or actual clock-in.</small>':'')+
      (adminLogged?
       '<p class="tt-write-restriction" role="status" data-tt-admin-logged>HR or a System Admin already recorded your attendance for today ('+
        esc(formatTimeTrackerAutoClockoutTime(adminLogged.clockIn))+(adminLogged.clockOut?' – '+esc(formatTimeTrackerAutoClockoutTime(adminLogged.clockOut)):'')+
@@ -613,12 +622,14 @@ export function syncTimeTrackerClockView(root,{
  // Keep the existing ring and timer mounted. Update the timer's source only
  // when a signed Clock-In correction actually changes it.
  const elapsed=current.querySelector('#tt-session-elapsed');
- if(elapsed&&elapsed.dataset.clockIn!==String(active.clockIn||'')){
+ const paidStart=creditStart(result,active);
+ if(elapsed&&(elapsed.dataset.clockIn!==String(active.clockIn||'')||elapsed.dataset.paidStart!==paidStart)){
+  elapsed.dataset.paidStart=paidStart;
   elapsed.dataset.clockIn=String(active.clockIn||'');
   const goal=current.querySelector('[data-tt-goal-remaining]');
-  if(goal)goal.dataset.ttGoalRemaining=String(active.clockIn||'');
+  if(goal)goal.dataset.ttGoalRemaining=paidStart;
   const total=current.querySelector('[data-tt-live-total]');
-  if(total)total.dataset.ttLiveTotal=String(active.clockIn||'');
+  if(total)total.dataset.ttLiveTotal=paidStart;
  }
  if(ojtMode){
   const policy=active.shiftPolicy||null;
@@ -675,7 +686,7 @@ export function syncTimeTrackerClockView(root,{
   const activeIsToday=todayRows.some(row=>
    row.id===active.id&&row.creditedMs===null);
   if(activeIsToday){
-   const liveStart=String(active.clockIn||'');
+   const liveStart=paidStart;
    if(totalRow.dataset.ttLiveTotal!==liveStart)
     totalRow.dataset.ttLiveTotal=liveStart;
   }else{
