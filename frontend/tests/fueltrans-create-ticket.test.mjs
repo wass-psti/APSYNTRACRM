@@ -12,7 +12,20 @@ test('exactly three named stages retain reference fields and evidence, without l
  assert.deepEqual(SOURCE_CREATE_STEPS,['Client & Location','Classification','Issue Details']);
  const markup=renderCreateTicketForm({forced:null,localInfo:{shift:'Shift A',operationalDate:'2026-12-01',nearBoundary:false}});
  assert.equal((markup.match(/data-create-stage=/g)||[]).length,3);
- for(const field of Object.keys(draft).concat(['escalationJustification','affectedTransactions','downtimeMinutes','affectedTerminals']))assert.ok(markup.includes(`name="${field}"`),field);
+ for(const field of Object.keys(draft).concat(['escalationJustification','affectedTransactions','downtimeMinutes']))assert.ok(markup.includes(`name="${field}"`),field);
+ // CP-FT-CREATE-33: withdrawn from the form; the payload path stays for history.
+ assert.ok(!markup.includes('name="affectedTerminals"'));
+ // Category is a dropdown now; System Type and Priority keep their buttons.
+ assert.match(markup,/<label class="full">Category \*<select name="category" required>/);
+ assert.ok(!markup.includes('data-choice-field="category"'));
+ for(const f of ['systemType','priority'])assert.ok(markup.includes(`data-choice-field="${f}"`),f);
+ // Stations come from Station Manager only.
+ assert.ok(!markup.includes('data-station-manual'));
+ assert.match(markup,/<select name="stationId"[^>]*data-station-select[^>]*required/);
+ assert.match(markup,/name="stationName"[^>]*readonly/);
+ assert.match(markup,/data-station-location/);
+ // The submission hint is visible, not screen-reader only.
+ assert.match(markup,/id="create-submit-status" class="ft-submit-hint" role="status">Complete all steps to enable submission\./);
  assert.match(markup,/id="create-submit" disabled hidden/);
  assert.doesNotMatch(markup,/<details\b|<summary\b|source-step-shortcuts|name="(?:contactName|contactPhone|errorCode|handoverFlag)"/);
  assert.equal((markup.match(/data-go-step=/g)||[]).length,3);

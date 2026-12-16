@@ -7,9 +7,14 @@
 // so a station added in Station Manager becomes selectable here.
 //
 // Pure projection only. The registry read is authorized server-side by
-// private.fueltrans_station_role(workspace_id,'read'); roles that cannot read it
-// keep free text. Authorized users can explicitly choose manual entry when
-// no station is available. The submitted fields are unchanged.
+// private.fueltrans_station_role(workspace_id,'read'). The submitted fields are
+// unchanged.
+//
+// CP-FT-CREATE-33 removed the free-text fallback. A ticket may no longer name a
+// station Station Manager does not hold, so the station on a ticket always
+// resolves to a real record and the two cannot drift apart through a typo. A
+// role or workspace that cannot read the registry is now blocked from raising a
+// ticket and told why, rather than quietly inventing a station.
 import {CLIENTS} from './ticket-domain.js';
 
 /** Registry networks use the same four codes as ticket clients. */
@@ -42,27 +47,38 @@ export function findStationOption(options, siteId) {
  return (Array.isArray(options) ? options : []).find(o => o.siteId.toLowerCase() === key) || null;
 }
 
-export const STATION_MANUAL_VALUE = '__manual__';
-
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
-/** Options markup for the station select, including the manual-entry escape. */
+/** Options markup for the station select. Registry stations only. */
 export function stationSelectOptions(options, selected = '') {
  const list = Array.isArray(options) ? options : [];
  const chosen = String(selected || '');
  return `<option value="" ${chosen ? '' : 'selected'}>Select a station…</option>` +
-  list.map(o => `<option value="${esc(o.siteId)}" ${o.siteId === chosen ? 'selected' : ''}>${esc(o.siteId)} — ${esc(o.name)}</option>`).join('') +
-  `<option value="${STATION_MANUAL_VALUE}" ${chosen === STATION_MANUAL_VALUE ? 'selected' : ''}>Station not listed — enter manually</option>`;
+  list.map(o => `<option value="${esc(o.siteId)}" ${o.siteId === chosen ? 'selected' : ''}>${esc(o.siteId)} — ${esc(o.name)}</option>`).join('');
 }
 
-/** Explain why the user might need to retry or enter a station manually. */
+/**
+ * Why the list is empty. With no manual fallback these are blocking conditions,
+ * so each one says who can fix it rather than offering a way around it.
+ */
 export function registryFallbackNote(error) {
  const message = String(error?.message || '');
  if (error?.code === 'PGRST202' || /could not find the function|schema cache/i.test(message)) {
-  return 'Station Manager is not installed in this workspace. Choose “Station not listed” to enter one manually.';
+  return 'Station Manager is not installed in this workspace, so no station can be chosen. Ask an administrator to install it.';
  }
  if (error?.code === '42501' || Number(error?.status) === 403 || /not permitted|permission/i.test(message)) {
-  return 'Your role cannot read the station registry. Choose “Station not listed” to enter one manually.';
+  return 'Your role cannot read the station registry, so no station can be chosen. Ask an administrator for access.';
  }
- return 'The station registry could not be reached. Choose “Station not listed” to enter one manually.';
+ return 'The station registry could not be reached, so no station can be chosen. Check your connection and reopen this page.';
+}
+
+/**
+ * CP-FT-CREATE-33: what the Station Location panel shows for a chosen station.
+ * Returns null when nothing is selected, so the panel simply does not render.
+ */
+export function stationLocationFor(registry, client, siteId) {
+ const option = findStationOption(stationOptionsFor(registry, client), siteId);
+ if (!option) return null;
+ const network = String(client || '').toUpperCase();
+ return Object.freeze({network, siteId: option.siteId, name: option.name});
 }
