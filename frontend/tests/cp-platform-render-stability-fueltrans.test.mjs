@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const source=readFileSync('frontend/fueltrans/app.js','utf8');
+const start=source.indexOf('function layout(content){');
+const end=source.indexOf('// CP-FT-NAV-01:',start);
+const layout=source.slice(start,end);
+
+test('FuelTrans creates its shell once and updates the existing main content only when needed',()=>{
+ assert.match(layout,/const existing=root\.querySelector\('\.ft-application'\)/);
+ assert.match(layout,/if\(!existing\)\{\s*root\.innerHTML=markup/);
+ assert.equal((layout.match(/root\.innerHTML/g)||[]).length,1);
+ assert.match(layout,/currentMain\.innerHTML!==nextMain\.innerHTML/);
+ assert.match(layout,/currentMain\.innerHTML=nextMain\.innerHTML/);
+ assert.match(layout,/existing\.dataset\.ftRoute=state\.route|renderedApp\.dataset\.ftRoute=state\.route/);
+});
+
+test('same-route FuelTrans refresh preserves active editing controls and dirty forms',()=>{
+ assert.match(layout,/const routeChanged=previousRoute!==state\.route/);
+ assert.match(layout,/const editing=!routeChanged&&currentMain\?\.contains\(active\)/);
+ assert.match(layout,/active\?\.matches\?\.\('input,textarea,select,\[contenteditable="true"\]'\)/);
+ assert.match(layout,/const dirty=!routeChanged&&dirtyControlTracker\.hasDirtyControls\(\)/);
+ assert.match(layout,/!editing&&!dirty/);
+});
+
+test('FuelTrans refresh updates preserve the shell, scroll position and stable focus where possible',()=>{
+ assert.match(layout,/const currentNav=existing\.querySelector\('\.ft-navigation'\)/);
+ assert.match(layout,/currentMain\.scrollTop=scrollTop/);
+ assert.match(layout,/currentMain\.scrollLeft=scrollLeft/);
+ assert.match(layout,/target\?\.focus\?\.\(\{preventScroll:true\}\)/);
+ assert.match(layout,/const refreshSelect=root\.querySelector\('#auto-refresh25'\)/);
+ assert.match(layout,/const button=root\.querySelector\('#refresh'\)/);
+});
+
+test('host-triggered FuelTrans refresh remains suppressed while an editor is active or dirty',()=>{
+ const start=source.indexOf('const refreshFromHost=');
+ const end=source.indexOf('root.addEventListener(\'apsyntra:refresh\'',start);
+ const refresh=source.slice(start,end);
+ assert.match(refresh,/focused\?\.matches\?\.\('input,textarea,select,\[contenteditable="true"\]'\)/);
+ assert.match(refresh,/dirtyControlTracker\.hasDirtyControls\(\)/);
+});
