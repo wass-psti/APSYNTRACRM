@@ -50,6 +50,8 @@ on:
       - "scripts/build-priority5-styles.mjs"
       - "scripts/pages-smoke.mjs"
       - "scripts/fund-tracker-native-browser-acceptance.mjs"
+      - "scripts/fund-tracker-native-route-browser.mjs"
+      - "sql/tests/cp-frt-native-route-company-matrix.sql"
       - "docs/CP-FRT-NATIVE-01-FUND-TRACKER-INTEGRATION.md"
       - ".github/workflows/cp-frt-native-01.yml"
   workflow_dispatch:
@@ -100,7 +102,9 @@ jobs:
       - name: Install Chromium for native renderer browser acceptance
         run: npx playwright install --with-deps chromium
       - name: Verify Fund Tracker native renderer and responsive layout in Chromium
-        run: node scripts/fund-tracker-native-browser-acceptance.mjs
+        run: |
+          node scripts/fund-tracker-native-browser-acceptance.mjs
+          node scripts/fund-tracker-native-route-browser.mjs
       - name: Build GitHub Pages production assets
         run: npm run build
       - name: Qualify Fund Tracker React and native parity against packaged Worker assets

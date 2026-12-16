@@ -114,6 +114,8 @@ legacy_after="$(scalar "SELECT md5(coalesce(string_agg((to_jsonb(b)-'confirmatio
 [[ "$legacy_before" == "$legacy_after" ]]
 psql_in < sql/tests/cp-frt-approval-workflow-02a-disposable.sql
 echo "CP-FRT-APPROVAL-WORKFLOW-02A eight threshold and persistence cases passed."
+psql_in < sql/tests/cp-frt-native-route-company-matrix.sql
+echo "Fund Tracker native-route company workflow matrix passed."
 
 # Reuse the proven two-session contention harness with Finance-only multiline evidence.
 bank02a(){

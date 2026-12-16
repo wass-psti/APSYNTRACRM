@@ -152,14 +152,13 @@ test("native renderer keeps semantic application structure and existing FRT dele
   ]) assert.ok(html.includes(fragment), fragment);
 });
 
-test("Fund Tracker route reuses the existing board host, adapter, renderer and delegated event state", () => {
+test("Fund Tracker route uses native context with the existing adapter, renderer and delegated event state", () => {
   for (const fragment of [
     "import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-liquidation-01b-20261216'",
-    "db.nativeApplicationBoardContext('fund-released-tracker')",
+    "readFundTrackerRouteContext({auth,api:db,currentContext:()=>state.context})",
     "if(parts[0]==='fund-tracker'){",
-    "pendingNativeSearchSelection={applicationId:'frt',recordId:selectedRecord.requestId",
-    "navigationScope:selectedRecord.companyCode",
-    "await loadBoard(fundTrackerBoard.id,'finance',null,null,fundTrackerContext);",
+    "state.view='fund-tracker'",
+    "await loadFRTFinanceDetail(selectedRecord.requestId,seq);",
     "const fundTracker=new FundTrackerNativeClient({auth,api:db})",
     "fundTracker.snapshot(",
     "fundTracker.searchRequests(query,{limit})",
@@ -170,7 +169,7 @@ test("Fund Tracker route reuses the existing board host, adapter, renderer and d
     "case 'frt-finance-detail':",
     "case 'frt-finance-action':",
     "state.frtFinanceView",
-    "return renderFundTrackerApplication()",
+    ":renderFundTrackerApplication());",
   ]) assert.ok(app.includes(fragment), fragment);
   assert.match(app,/import \{renderFundTrackerNative\} from '\.\/fund-tracker-ui\.js\?v=[^']+'/);
   const fundTracker = workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID, []).find((application) => application.id === 'frt');
