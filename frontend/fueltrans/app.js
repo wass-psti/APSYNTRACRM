@@ -22,7 +22,7 @@ import {validateBatchStations,stationTicketTitle,runSequentialTicketBatch,batchO
 import {reconcileUncertainTicket,validateUncertainReceipt} from './ticket-reconcile21.js';
 import {TICKET_DELETION_ROLES,executeSoftDelete,executeRestore} from './ticket-delete23.js';
 import {callTicketDeletionRpc,callStationRpc,callAnalyticsRpc,readRecentTicketEvents,insertTicketNotifications,startSession29,touchSession29} from './supabase-client.js';
-import {isRegistryMissing,unavailableRegistry,parseStationRegistry,mergeStationIntoRegistry,renderStationManager,renderStationList,validateStationHeader,validateAnyDesk,validateDocumentLink,validateDocumentFile,readVariablesForm,validateVariables,STATION_DOCUMENT_MAX_BYTES} from './station-manager01.js';
+import {isRegistryMissing,unavailableRegistry,parseStationRegistry,mergeStationIntoRegistry,missingStationFields,renderStationManager,renderStationList,validateStationHeader,validateAnyDesk,validateDocumentLink,validateDocumentFile,readVariablesForm,validateVariables,STATION_DOCUMENT_MAX_BYTES} from './station-manager01.js';
 import {bulkDelete,recoveryPage} from './ticket-bulk24.js';
 import {projectRecovery25,permanentDelete25} from './recovery25.js';
 import {REFRESH_OPTIONS25,DEFAULT_REFRESH25,normalizeRefresh25,canAutoRefresh25,refreshLabel25,AUTO_ROUTES25} from './refresh-policy25.js';
@@ -423,8 +423,34 @@ async function openDocument01(id){
  if(!opened)browserDownload(doc.name,bytes,doc.mime);
  setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
+// CP-FT-STATION-MODAL-38: Add Station dialog behaviour. Escape and a click on
+// the backdrop cancel; Tab stays inside the dialog; the Required line and the
+// primary button follow the fields as they are typed.
+function bindStationModal01(){
+ const backdrop=root.querySelector('[data-sm-modal]');if(!backdrop)return;
+ const dialog=backdrop.querySelector('.sm-modal'),form=backdrop.querySelector('form');
+ const cancel=()=>backdrop.querySelector('[data-sm="cancel"]')?.click();
+ backdrop.addEventListener('mousedown',e=>{if(e.target===backdrop)cancel();});
+ dialog.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();cancel();return;}
+  if(e.key!=='Tab')return;
+  const f=[...dialog.querySelectorAll('button,input,select,textarea,a[href]')].filter(el=>!el.disabled&&el.offsetParent!==null);
+  if(!f.length)return;
+  const first=f[0],last=f[f.length-1],active=root.getRootNode().activeElement;
+  if(e.shiftKey&&active===first){e.preventDefault();last.focus();}
+  else if(!e.shiftKey&&active===last){e.preventDefault();first.focus();}
+ });
+ const missingLine=form?.querySelector('[data-sm-missing]'),submit=form?.querySelector('button[type="submit"]');
+ const sync=()=>{
+  const missing=missingStationFields(formValues01(form));
+  if(missingLine){missingLine.hidden=!missing.length;missingLine.textContent=missing.length?'Required: '+missing.join(', '):'';}
+  if(submit){if(missing.length)submit.setAttribute('aria-disabled','true');else submit.removeAttribute('aria-disabled');}
+ };
+ form?.addEventListener('input',sync);form?.addEventListener('change',sync);
+}
 function bindStations01(){
  const page=root.querySelector('.sm-page');if(!page)return;
+ bindStationModal01();
  const search=root.querySelector('#sm-search');
  if(search)search.oninput=()=>{
   stationUi01.search=search.value;
@@ -490,7 +516,7 @@ function bindStations01(){
    if(action==='network'){stationUi01.network=el.dataset.network;return drawStations01();}
    if(action==='open'){Object.assign(stationUi01,{view:'detail',id:el.dataset.id,tab:'anydesk',category:null,editing:null,error:'',revealed:null});drawStations01();root.querySelector('.sm-back')?.focus({preventScroll:true});return;}
    if(action==='list'){Object.assign(stationUi01,{view:'list',editing:null,error:'',deploymentDraft:null,revealed:null});return drawStations01();}
-   if(action==='new'){Object.assign(stationUi01,{editing:'new',draft:{},error:''});drawStations01();root.querySelector('#sm-new-site')?.focus();return;}
+   if(action==='new'){Object.assign(stationUi01,{editing:'new',draft:{},error:''});drawStations01();root.querySelector('[data-sm-modal]')?.classList.add('is-opening');root.querySelector('#sm-new-site')?.focus();return;}
    if(action==='variables'){Object.assign(stationUi01,{editing:'variables',error:'',variablesDraft:stationRegistry01.variables.map(c=>({key:c.key,label:c.label,fields:c.fields.map(f=>({...f}))}))});return drawStations01();}
    if(action==='cancel'){Object.assign(stationUi01,{editing:null,draft:null,deploymentDraft:null,variablesDraft:null,error:''});return drawStations01();}
    if(action==='tab'){stationUi01.tab=el.dataset.tab;stationUi01.error='';return drawStations01();}

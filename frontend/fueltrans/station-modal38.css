@@ -1,0 +1,58 @@
+/* CP-FT-STATION-MODAL-38: Add Station as a popup, as in the original.
+ * Dimmed backdrop, centred card; opens with the original's scale-in
+ * (0.96 -> 1, 200ms, cubic-bezier(0.25,1,0.5,1)) while the backdrop fades. */
+.sm-modal-backdrop {
+ position: fixed; inset: 0; z-index: 1000;
+ display: grid; place-items: center; padding: 24px;
+ background: rgba(15, 23, 42, 0.45);
+ overflow-y: auto;
+}
+.sm-modal {
+ width: min(100%, 512px);
+ max-height: calc(100vh - 48px); overflow-y: auto;
+ background: #fff; border-radius: 12px;
+ box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28), 0 2px 8px rgba(15, 23, 42, 0.12);
+ padding: 22px 24px 20px;
+ color: #16243c;
+}
+.sm-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.sm-modal-head h2 { margin: 0 0 4px; font-size: 18px; font-weight: 700; color: #16243c; }
+.sm-modal-head p { margin: 0; font-size: 13px; color: #64748b; }
+.sm-modal-close {
+ display: grid; place-items: center; flex: none;
+ width: 30px; height: 30px; padding: 0; border-radius: 8px;
+ background: transparent; color: #475569; border: 0; cursor: pointer;
+}
+.sm-modal-close:hover { background: #f1f5f9; color: #0f172a; }
+.sm-modal-close .sm-ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.sm-modal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+.sm-modal-grid label { display: grid; gap: 6px; font-size: 12px; font-weight: 500; color: #475569; }
+.sm-modal-grid label b { color: #dc2626; font-weight: 600; }
+.sm-modal-grid .sm-span-2 { grid-column: 1 / -1; }
+.sm-modal-grid input, .sm-modal-grid select {
+ width: 100%; min-width: 0; height: 42px; padding: 0 12px;
+ border: 1px solid #dbe2ee; border-radius: 8px; background: #f8fafc;
+ font: inherit; font-size: 14px; color: #16243c;
+}
+.sm-modal-grid input:focus, .sm-modal-grid select:focus {
+ outline: none; border-color: #2563eb; background: #fff;
+ box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+}
+.sm-modal-note { margin: 12px 0 0; font-size: 12px; color: #64748b; }
+.sm-modal-missing { margin: 8px 0 0; font-size: 12px; font-weight: 500; color: #dc2626; }
+.sm-modal-missing[hidden] { display: none; }
+.sm-modal .sm-error { margin: 10px 0 0; }
+.sm-modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.sm-modal-actions .sm-btn-primary[aria-disabled="true"] { opacity: 0.5; }
+
+@keyframes sm-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sm-modal-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+.sm-modal-backdrop.is-opening { animation: sm-backdrop-in 200ms ease-out both; }
+.sm-modal-backdrop.is-opening .sm-modal { animation: sm-modal-in 200ms cubic-bezier(0.25, 1, 0.5, 1) both; }
+
+@media (max-width: 560px) {
+ .sm-modal-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+ .sm-modal-backdrop.is-opening, .sm-modal-backdrop.is-opening .sm-modal { animation: none; }
+}

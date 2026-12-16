@@ -1,4 +1,4 @@
-import {mountFuelTrans} from './fueltrans/app.js?v=cp-ft-station-save-37-20261216';
+import {mountFuelTrans} from './fueltrans/app.js?v=cp-ft-station-modal-38-20261216';
 import {ensureFuelTransFonts} from './fueltrans/document-fonts31.js';
 import {connectFuelTrans} from './fueltrans/supabase-client.js';
 import {registeredRoleNameMap} from './registered-role-name.js';
@@ -37,11 +37,13 @@ export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,rou
  rolesStyles.href=new URL('./fueltrans/roles01.css',import.meta.url).href;
  const motionStyles=document.createElement('link');motionStyles.rel='stylesheet';
  motionStyles.href=new URL('./fueltrans/view-motion32.css?v=cp-ft-create-33a-20261216',import.meta.url).href;
+ const stationModalStyles=document.createElement('link');stationModalStyles.rel='stylesheet';
+ stationModalStyles.href=new URL('./fueltrans/station-modal38.css?v=cp-ft-station-modal-38-20261216',import.meta.url).href;
  const createFormStyles=document.createElement('link');createFormStyles.rel='stylesheet';
  createFormStyles.href=new URL('./fueltrans/create-form33.css?v=cp-ft-create-35-20261216',import.meta.url).href;
  const loaderStyles=document.createElement('link');loaderStyles.rel='stylesheet';
  loaderStyles.href=new URL('./board-loading.css',import.meta.url).href;
- const root=document.createElement('div');root.className='ft-root';shadow.append(stylesheet,referenceStyles,operationalStyles,stationStyles,reconcileStyles,queueStyles,analyticsStyles,rolesStyles,motionStyles,createFormStyles,loaderStyles,root);container.replaceChildren(element);
+ const root=document.createElement('div');root.className='ft-root';shadow.append(stylesheet,referenceStyles,operationalStyles,stationStyles,reconcileStyles,queueStyles,analyticsStyles,rolesStyles,motionStyles,createFormStyles,stationModalStyles,loaderStyles,root);container.replaceChildren(element);
  const appBase=base||('#/boards/'+boardId+'/fueltrans');
  const context={auth,api,boardId,workspaceId,userId,onMutation,
   isCurrent:()=>element.isConnected&&auth.userId===userId&&
