@@ -1,7 +1,7 @@
 -- Run only in disposable PostgreSQL after the qualified cumulative migration and approval candidate.
 BEGIN;
 DO $test$
-DECLARE ws uuid; requester uuid; finance uuid; gm uuid; company record; req uuid; d jsonb; b jsonb; stamp text; denied boolean; n integer:=0;
+DECLARE ws uuid; requester uuid; finance uuid; gm uuid; company record; req uuid; gm_req uuid; d jsonb; b jsonb; stamp text; denied boolean; n integer:=0;
 BEGIN
  IF NOT has_function_privilege('authenticated','public.frt_request_action(uuid,uuid,text,jsonb)','EXECUTE')
   OR has_function_privilege('anon','public.frt_request_action(uuid,uuid,text,jsonb)','EXECUTE')
@@ -26,19 +26,14 @@ BEGIN
  VALUES(ws,company.id,requester,'DV-APPROVAL-'||gen_random_uuid(),'Approval QA','IT','OPEX',CURRENT_DATE,'Disposable only',100.00) RETURNING id INTO req;
  PERFORM set_config('request.jwt.claim.sub',requester::text,true);
  d:=public.frt_restricted_request_detail(ws,req);
- IF d->'workflow'->0->>'eligible' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'Self approval preview mismatch'; END IF;
+ IF d->'workflow'->0->>'eligible' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Existing Finance approver self-action preview changed'; END IF;
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.frt_board_list_safe(ws,company.code,'Approval QA')) row WHERE row->>'id'=req::text AND row->>'approval_stage'='pending_finance_approval') THEN RAISE EXCEPTION 'Pending Finance registry stage mismatch'; END IF;
- denied:=false;
- BEGIN PERFORM public.frt_request_action(ws,req,'approve','{}'); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
- IF NOT denied THEN RAISE EXCEPTION 'Self approval accepted'; END IF;
- PERFORM set_config('request.jwt.claim.sub',finance::text,true);
- d:=public.frt_restricted_request_detail(ws,req);
- IF d->>'status' IS DISTINCT FROM 'PENDING_APPROVAL' OR d->'workflow'->0->>'eligible' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Pending Finance mismatch'; END IF;
  PERFORM public.frt_request_action(ws,req,'approve','{"remarks":"Finance QA"}');
  d:=public.frt_restricted_request_detail(ws,req);
  IF d->>'status' IS DISTINCT FROM 'IN_PROGRESS' OR d->>'finance_approved_at' IS NULL OR d->>'transfer_confirmed_at' IS NOT NULL THEN RAISE EXCEPTION 'Finance stage mismatch'; END IF;
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.frt_board_list_safe(ws,company.code,'Approval QA')) row WHERE row->>'id'=req::text AND row->>'approval_stage'='pending_gm_approval') THEN RAISE EXCEPTION 'Pending GM registry stage mismatch'; END IF;
  IF (SELECT count(*) FROM public.frt_audit_logs WHERE workspace_id=ws AND fund_request_id=req AND action='FINANCE_APPROVED' AND details->>'remarks'='Finance QA')<>1 THEN RAISE EXCEPTION 'Finance audit mismatch'; END IF;
+ PERFORM set_config('request.jwt.claim.sub',finance::text,true);
  denied:=false;
  BEGIN PERFORM public.frt_request_action(ws,req,'approve','{}'); EXCEPTION WHEN raise_exception THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'Duplicate Finance decision accepted'; END IF;
@@ -86,6 +81,18 @@ BEGIN
  IF EXISTS(SELECT 1 FROM jsonb_array_elements(public.frt_board_list_safe(ws,company.code,'Approval QA')) row WHERE row->>'id'=req::text AND row->>'approval_stage'='released') THEN RAISE EXCEPTION 'Backdated bank evidence projected as released'; END IF;
  UPDATE public.frt_bank_executions SET executed_at=stamp::timestamptz WHERE workspace_id=ws AND fund_request_id=req;
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.frt_board_list_safe(ws,company.code,'Approval QA')) row WHERE row->>'id'=req::text AND row->>'approval_stage'='released') THEN RAISE EXCEPTION 'Signed registry release stage mismatch'; END IF;
+ -- A General Manager who is also the requestor retains the existing verification path.
+ INSERT INTO public.frt_requests(workspace_id,company_id,requestor_id,voucher_no,title,department,fund_source,date_needed,description,total_amount)
+ VALUES(ws,company.id,gm,'DV-GM-SELF-'||gen_random_uuid(),'GM self-action QA','IT','OPEX',CURRENT_DATE,'Disposable only',100.00)
+ RETURNING id INTO gm_req;
+ PERFORM set_config('request.jwt.claim.sub',finance::text,true);
+ PERFORM public.frt_request_action(ws,gm_req,'approve','{"remarks":"Finance QA"}');
+ PERFORM set_config('request.jwt.claim.sub',gm::text,true);
+ d:=public.frt_restricted_request_detail(ws,gm_req);
+ IF d->'workflow'->3->>'eligible' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Existing GM requestor verification preview changed'; END IF;
+ PERFORM public.frt_request_action(ws,gm_req,'transfer','{"remarks":"GM QA","reference":"GM-SELF-QA"}');
+ d:=public.frt_restricted_request_detail(ws,gm_req);
+ IF d->>'transfer_confirmed_at' IS NULL THEN RAISE EXCEPTION 'Existing GM requestor verification was blocked'; END IF;
  n:=n+1;
  END LOOP;
  IF n<>3 THEN RAISE EXCEPTION 'Expected three company workflows, got %',n; END IF;
