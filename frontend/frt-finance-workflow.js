@@ -49,8 +49,9 @@ export function projectFRTRequestDetail(raw,{requestId,companyCode,workspaceId,r
     !timeOrNull(raw.finance_approved_at)||!timeOrNull(raw.transfer_confirmed_at)||
     !timeOrNull(raw.closed_at)||!timeOrNull(raw.archived_at)||typeof raw.liquidation_settled!=='boolean')
   return fail('FRT_REQUEST_DETAIL_CONTRACT_INVALID');
- // No amount, banking, recipient, requestor, attachment, item, audit,
- // liquidation payload, UUID, or raw RPC result is included in the projection.
+ // No raw request amount, banking, recipient, requestor, attachment, item,
+ // audit, or liquidation payload is exposed. Finance roles receive only the
+ // validated cumulative balance summary below.
  const financeRole=financeClose.has(role);
  let liquidationBalance=null;
  if(financeRole){
