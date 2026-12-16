@@ -128,6 +128,31 @@ test('multiple unknown operations during one context read do not receive an extr
  assert.equal(result.error?.code,'SIGNED_CONTEXT_INVALIDATED');
  assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,1);
 });
+test('a token change while waiting for an unknown operation is reported as a session change',async()=>{
+ const {api,reads,auth}=fixture();
+ const pending=api.context({expectedWorkspaceId:workspace});
+ const outcome=pending.then(value=>({value}),error=>({error}));
+ const unknown=api.rpc('future_unreviewed_domain_rpc',{});
+ reads[0].resolve(ctx());await tick();
+ auth.accessToken='changed-fixture-token';
+ reads[1].resolve({ok:true});await unknown;
+ const result=await outcome;
+ assert.equal(result.error?.code,'SIGNED_CONTEXT_SESSION_CHANGED');
+ assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,1);
+});
+
+test('an invalidated read cannot recover into a different expected workspace',async()=>{
+ const {api,reads}=fixture();
+ const pending=api.context({expectedWorkspaceId:foreign});
+ const outcome=pending.then(value=>({value}),error=>({error}));
+ const unknown=api.rpc('future_unreviewed_domain_rpc',{});
+ reads[0].resolve(ctx(workspace,'original-scope'));await tick();
+ reads[1].resolve({ok:true});await unknown;
+ const result=await outcome;
+ assert.equal(result.error?.code,'WORKSPACE_CONTEXT_CHANGED');
+ assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,1);
+});
+
 test('a second invalidation terminates bounded recovery without another signed read',async()=>{
  const {api,reads}=fixture();const pending=api.context();
  const outcome=pending.then(value=>({value}),error=>({error}));
