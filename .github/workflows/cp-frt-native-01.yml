@@ -75,8 +75,19 @@ jobs:
         run: node scripts/build-priority5-styles.mjs --check
       - name: Verify registered Supabase migration source hashes and ledger mapping
         run: node scripts/verify-migration-source-manifest.mjs
-      - name: Run complete frontend unit and contract regression suite
-        run: npm test
+      - name: Run focused cumulative liquidation regressions
+        run: |
+          node --experimental-strip-types --test --test-reporter=spec \
+            frontend/tests/frt-liquidation.test.mjs \
+            frontend/tests/frt-liquidation-01a2.test.mjs \
+            frontend/tests/frt-liquidation-batch.test.mjs \
+            frontend/tests/frt-finance-workflow.test.mjs \
+            frontend/tests/frt-bank-execution.test.mjs \
+            frontend/tests/frt-monday-workflow.test.mjs
+      - name: Build shared test hosts
+        run: npm run pretest
+      - name: Run complete frontend regression suite
+        run: node --experimental-strip-types --test --test-reporter=dot frontend/tests/*.test.mjs
       - name: Qualify Fund Tracker lifecycle and extended liquidation in disposable PostgreSQL
         run: bash scripts/cp-frt-flow03g-disposable-lifecycle-acceptance.sh
       - name: Install Chromium for native renderer browser acceptance
