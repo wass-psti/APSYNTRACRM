@@ -60,3 +60,12 @@ Amounts, commercial terms, due dates, delivery dates and source references remai
 | RPT-08 | No database migration, new RPC, permission change, or new dependency is introduced. |
 | RPT-09 | Unit, repository-rendering, React presentation, full regression, type/check and production build checks pass. |
 
+## CP-TL-REPEAT-DOCUMENT-01A.2 — Runtime binding correction
+
+Authenticated production acceptance exposed a runtime reference error when selecting **Repeat This Document**: `TL03_DOMAIN_WRITES_ENABLED is not defined`. The action renderer already uses the existing domain write flag in its own module, but the click handler in `frontend/app.js` also references that flag. ES module bindings are module-scoped and are not shared automatically.
+
+The correction imports the existing `TL03_DOMAIN_WRITES_ENABLED` export into `frontend/app.js` from the same versioned TradeLink domain client already used by the TradeLink application renderer. The existing feature gate and create workflow remain unchanged.
+
+A regression assertion now verifies that the runtime handler's module explicitly imports the referenced binding. The application entry cache identifier is advanced so production browsers load the corrected `app.js`. The focused branch is included in the existing frontend validation workflow; non-main qualification does not deploy to production.
+
+No database migration, new RPC, permission change, dependency, or model-training/optimization path is introduced.
