@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
 
 const source=readFileSync('frontend/fueltrans/app.js','utf8');
 const start=source.indexOf('function layout(content){');
@@ -46,4 +47,9 @@ test('FuelTrans resets scroll on explicit route changes but preserves it for sam
  assert.match(layout,/const scrollLeft=routeChanged\?0:currentMain\.scrollLeft/);
  assert.match(layout,/const focusKey=!routeChanged&&active/);
  assert.match(layout,/if\(routeChanged\|\|markupChanged\)/);
+});
+
+test('FuelTrans application module remains syntactically valid',()=>{
+ const result=spawnSync(process.execPath,['--check','frontend/fueltrans/app.js'],{encoding:'utf8'});
+ assert.equal(result.status,0,result.stderr||result.stdout);
 });
