@@ -31,8 +31,8 @@ const liquidationSet=new Set(['NOT_SUBMITTED','SUBMITTED','UNDER_REVIEW','APPROV
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const date=/^\d{4}-\d{2}-\d{2}$/;
 const short=(s,max)=>typeof s==='string'&&s.length<=max;
-const amountPattern=/^\\d{1,12}(?:\\.\\d{1,2})?$/;
-const signedAmountPattern=/^-?\\d{1,12}(?:\\.\\d{1,2})?$/;
+const amountPattern=/^\d{1,12}(?:\.\d{1,2})?$/;
+const signedAmountPattern=/^-?\d{1,12}(?:\.\d{1,2})?$/;
 const cents=value=>{const [whole,fraction='']=value.split('.');return BigInt(whole)*100n+BigInt(fraction.padEnd(2,'0'));};
 const signedCents=value=>{const negative=value.startsWith('-');return (negative?-1n:1n)*cents(negative?value.slice(1):value);};
 const timeOrNull=x=>x===null||(typeof x==='string'&&x.length<80&&!Number.isNaN(Date.parse(x)));
