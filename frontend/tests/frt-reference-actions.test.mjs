@@ -54,3 +54,11 @@ test('repeat draft copies supported new-request fields, not payment identifiers 
  assert.equal(buildFRTRepeatDraft({...voucher,items:[]},'2026-12-11'),null);
  assert.equal(buildFRTRepeatDraft({...voucher,items:[{category:'Office',amount:'0'}]},'2026-12-11'),null);
 });
+
+test('transfer confirmation uses the same primary style as release approval without changing its action',()=>{
+ const result={status:'PASS',role:'FINANCE_APPROVER',companyCode:'WASS',companies:[{code:'WASS',name:'WASS'}],requests:[row],summary:{total_requests:1,pending:0,in_progress:1,completed:0,pending_liquidation_count:0}};
+ const html=renderFRTFinanceReadOnly({result,selectedRequestId:id,detailResult:{status:'PASS',detail:{...row,workflow:[],gmApprovalRequired:false},bankRelease:{recorded:false,eligible:true}}});
+ assert.match(html,/<button type="button" class="primary frt-reference-primary" data-action="frt-bank-record" data-request-id="33333333-3333-4333-8333-333333333333">/);
+ assert.match(html,/<button type="button" class="primary frt-reference-primary" disabled>/);
+ assert.doesNotMatch(html,/class="secondary" data-action="frt-bank-record"/);
+});
