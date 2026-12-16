@@ -6,7 +6,7 @@ const userId='33333333-3333-4333-8333-333333333333',id='44444444-4444-4444-8444-
 const nonce='55555555-5555-4555-8555-555555555555',scope={workspaceId,requestId,companyCode:'WASS',role:'GENERAL_MANAGER'};
 const path=workspaceId+'/'+requestId+'/'+nonce+'.txt';
 const bytes=new Uint8Array([65,66,67]);
-function fixture({mismatch=false,storageUploadFailsAfterWrite=false,storageUploadConflict=false,registerFails=false,registerStatus=null,registerCommitsThenFails=false,readUnavailable=false}={}){
+function fixture({mismatch=false,storageUploadFailsAfterWrite=false,storageUploadConflict=false,storageObjectExistsInitially=false,registerFails=false,registerStatus=null,registerCommitsThenFails=false,readUnavailable=false}={}){
  const calls=[],rows=[];let registerCalls=0,readCount=0;
  const api={rpc:async(name,args)=>{
   calls.push([name,args]);
@@ -29,7 +29,7 @@ function fixture({mismatch=false,storageUploadFailsAfterWrite=false,storageUploa
   }
   throw Error(name);
  }};
- let objectExists=false;
+ let objectExists=storageObjectExistsInitially||storageUploadConflict;
  const transport={scope:async()=>userId,storageRequest:async(url,options)=>{
   calls.push([options.method||'POST',url]);
   if(options.method==='DELETE'){objectExists=false;return {};}
@@ -37,9 +37,9 @@ function fixture({mismatch=false,storageUploadFailsAfterWrite=false,storageUploa
    if(!objectExists){const error=Error('Storage object not found');error.status=404;throw error;}
    return (mismatch?new Uint8Array([65,66,68]):bytes).buffer;
   }
+  if(objectExists){const error=Error('Storage object already exists');error.status=409;throw error;}
   objectExists=true;
   if(storageUploadFailsAfterWrite)throw Error('Storage response lost after write');
-  if(storageUploadConflict){const error=Error('Storage object already exists');error.status=409;throw error;}
   return {};
  }};
  const client=new FRTAttachmentTransfer({api,transport,randomId:()=>nonce});
@@ -119,6 +119,17 @@ test('definitive registration rejection removes the unreferenced Storage object'
   error.schemaOutcomeUncertain===false&&error.cleanupCompleted===true);
  assert.equal(f.calls.filter(c=>c[0]==='frt_register_attachment').length,1);
  assert.equal(f.calls.filter(c=>c[0]==='DELETE').length,1);
+});
+test('definitive registration rejection never deletes an object recovered after a conflict or lost upload response',async()=>{
+ for(const options of [{storageUploadConflict:true},{storageUploadFailsAfterWrite:true}]){
+  const f=fixture({...options,registerFails:true,registerStatus:400});
+  await assert.rejects(f.client.upload(scope,f.file),error=>
+   error.schemaOutcomeUncertain===false&&error.cleanupCompleted===true&&
+   error.cleanupSkippedPreservedExistingObject===true);
+  assert.equal(f.calls.filter(c=>c[0]==='frt_register_attachment').length,1);
+  assert.equal(f.calls.some(c=>c[0]==='DELETE'),false);
+  assert.equal(f.transport.storageRequest?true:false,true);
+ }
 });
 test('bulk retrieval refuses unavailable registered binary',async()=>{
  const f=fixture();await f.client.upload(scope,f.file);f.rows[0].object_path=null;

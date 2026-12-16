@@ -100,11 +100,13 @@ export class FRTAttachmentTransfer{
   }
   await this.scope(scope,actor);
   let storageWriteConfirmed=false,storageOutcomeUncertain=false;
+  let storageObjectCreatedByAttempt=false;
   let registrationAttempted=false,registrationRejected=false,registered=false;
   try{
    try{
     await this.transport.storageRequest(pathFor(path),{body:file,contentType:type});
     storageWriteConfirmed=true;
+    storageObjectCreatedByAttempt=true;
    }catch(uploadError){
     // Recover a lost upload response only when the same object path contains
     // the exact original bytes. Never delete an object whose ownership is unclear.
@@ -141,8 +143,11 @@ export class FRTAttachmentTransfer{
      }catch{/* Do not delete while a conflicting registration remains uncertain. */}
     }else registrationRejected=status>=400&&status<500;
     if(registrationRejected){
-     await this.removeUploadedObject(scope,actor,path);
-     storageWriteConfirmed=false;
+     if(storageObjectCreatedByAttempt){
+      await this.removeUploadedObject(scope,actor,path);
+      storageWriteConfirmed=false;
+      storageObjectCreatedByAttempt=false;
+     }
     }else{
      // Reuse the unique object path for one idempotent retry. The existing
      // database UNIQUE(object_path) index serializes concurrent registration.
@@ -182,18 +187,20 @@ export class FRTAttachmentTransfer{
     throw Error('Attachment registration was not verified.');
    return saved;
   }catch(cause){
-   if(storageWriteConfirmed&&(!registrationAttempted||registrationRejected)){
+   if(storageObjectCreatedByAttempt&&(!registrationAttempted||registrationRejected)){
     try{
      await this.removeUploadedObject(scope,actor,path);
      storageWriteConfirmed=false;
+     storageObjectCreatedByAttempt=false;
     }catch(cleanupError){
      if(cause&&typeof cause==='object')cause.cleanupError=cleanupError;
     }
    }
    const failure=new Error('Attachment upload may be incomplete. Refresh the list and reconcile before retrying.');
    failure.schemaOutcomeUncertain=registered||(registrationAttempted&&!registrationRejected)||
-    (storageWriteConfirmed&&!registered)||storageOutcomeUncertain;
-   failure.cleanupCompleted=!storageWriteConfirmed&&!storageOutcomeUncertain;
+    (storageObjectCreatedByAttempt&&!registered)||storageOutcomeUncertain;
+   failure.cleanupCompleted=!storageObjectCreatedByAttempt&&!storageOutcomeUncertain;
+   failure.cleanupSkippedPreservedExistingObject=registrationRejected&&storageWriteConfirmed&&!storageObjectCreatedByAttempt;
    failure.objectPath=path;failure.cause=cause;throw failure;
   }
  }
