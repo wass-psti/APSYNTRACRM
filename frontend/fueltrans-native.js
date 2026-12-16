@@ -1,4 +1,5 @@
 import {mountFuelTrans} from './fueltrans/app.js?v=ft-station-picker-32';
+import {ensureFuelTransFonts} from './fueltrans/document-fonts31.js';
 import {connectFuelTrans} from './fueltrans/supabase-client.js';
 import {registeredRoleNameMap} from './registered-role-name.js';
 import {ProfileAvatarClient} from './profile-avatar-client.js';
@@ -12,6 +13,9 @@ export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,rou
  }
  if(!container)return;
  if(mounted){if(!container.contains(mounted.element))container.append(mounted.element);if(refresh)mounted.refresh();return;}
+ // CP-FT-TYPE-31: @font-face is ignored inside a shadow tree, so the typefaces
+ // are registered on the document; the shadow root only consumes the families.
+ ensureFuelTransFonts(new URL('./fueltrans/typography31.css',import.meta.url).href);
  const element=document.createElement('section');
  element.setAttribute('aria-label','FuelTrans application');
  const shadow=element.attachShadow({mode:'open'});
