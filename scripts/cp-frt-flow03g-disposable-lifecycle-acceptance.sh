@@ -99,7 +99,7 @@ GRANT EXECUTE ON FUNCTION public.frt_board_list_safe(uuid,text,text) TO authenti
 SQL
 
 # Approval candidate acceptance runs only after the registered baseline checks.
-psql_in -q < supabase/migration-candidates/cp-frt-approval-workflow-01a-transactional.sql
+psql_in -q < supabase/migrations/20261216145215_cp_frt_approval_workflow_01a.sql
 psql_in < sql/tests/cp-frt-approval-workflow-01a-disposable.sql
 echo "CP-FRT-APPROVAL-WORKFLOW-01A disposable acceptance passed."
 
