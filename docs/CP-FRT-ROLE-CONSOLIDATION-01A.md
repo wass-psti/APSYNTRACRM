@@ -48,3 +48,13 @@ Pass each source's aggregate rows independently to summarizeFundTrackerRoleInven
 4. Merge qualified related changes together to public main without local setup. Activate production only with the reviewed migration and exact release evidence, then verify signed role configuration, refresh and cross-workspace behavior.
 
 No production role changes, migration, runtime imports, financial writes, dependencies or model training are introduced by this qualification increment.
+
+
+## 2026-12-16 amendment — Finance-stage capability parity
+
+The Finance Manager / Finance Approver capability difference identified in this planning document is resolved by CP-FRT-APPROVAL-WORKFLOW-01A.6. The existing `FINANCE_MANAGER` role now shares Finance approve, reject, Finance approval revocation, and submitted-liquidation approval with the legacy `FINANCE_APPROVER` role. Existing `GENERAL_MANAGER` Finance-stage compatibility is retained; GM verification and its revocation remain exclusive to `GENERAL_MANAGER`.
+
+This amendment does not consolidate or rename stored roles, change assignments, or add grants, RLS policies, Storage policies, administrators, or application-wide privileges. Other role-consolidation questions remain governed by their separate acceptance criteria.
+
+
+The earlier no-production-migration statement described the read-only role-consolidation planning increment. CP-FRT-APPROVAL-WORKFLOW-01A.6 is a separate forward-only migration that changes only the existing FRT approval RPC eligibility and its read-only workflow projection. It does not consolidate role values, alter memberships, or add grants or RLS policies.
