@@ -3521,6 +3521,13 @@
       "file": "20261216090000_cp_ft_audit_01_unified_activity_view.sql",
       "bytes": 4719,
       "sha256": "069aa29801cfbe5e9ff4c9512df0adcba2ae4bd3254ae3355b33c8e948ada285"
+    },
+    {
+      "version": "20261216103324",
+      "name": "cp_frt_liquidation_01c_cumulative_partial_submissions",
+      "file": "20261216103324_cp_frt_liquidation_01c_cumulative_partial_submissions.sql",
+      "bytes": 40586,
+      "sha256": "1209b6646e8376865fe26efc00abcf2021a49da7a284dc0a30462f711bce383a"
     }
   ],
   "applied_only": [
