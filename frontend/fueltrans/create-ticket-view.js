@@ -20,8 +20,8 @@ export function renderCreateTicketForm({forced}) {
  <label class="source-visually-hidden">Client *<select name="client" ${forced ? 'disabled' : ''} required tabindex="-1">${forced ? `<option value="${h(forced)}">${h(forced)}</option>` : options(CLIENTS, 'Select client')}</select></label>
  <div class="form-grid">
  <label>Ticket ID<input value="Auto-generated" readonly aria-describedby="create-ticket-id-help"><small id="create-ticket-id-help" class="muted">Assigned automatically when the ticket is submitted.</small></label>
- <label>Station ID *<input name="stationId" minlength="3" maxlength="120" required autocomplete="off" placeholder="Enter station ID"></label>
- <label class="full">Station Name *<input name="stationName" minlength="3" maxlength="160" required placeholder="Enter station name"></label>
+ <label>Station ID *<select name="stationId" id="create-station-select" data-station-select hidden disabled aria-label="Station ID"></select><input name="stationId" id="create-station-manual" data-station-manual minlength="3" maxlength="120" required autocomplete="off" placeholder="Enter station ID" aria-describedby="create-station-note"><small class="muted" id="create-station-note" data-station-note hidden></small></label>
+ <label class="full">Station Name *<input name="stationName" data-station-name minlength="3" maxlength="160" required placeholder="Enter station name"></label>
  </div>
  </section>
  <section id="create-stage-1" data-create-stage="1" class="source-create-stage" aria-labelledby="create-heading-1" hidden><h2 id="create-heading-1" tabindex="-1" class="source-visually-hidden">Classification</h2><div class="form-grid">
