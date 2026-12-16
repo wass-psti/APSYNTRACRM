@@ -428,6 +428,7 @@ test("a later batch submission adds to the saved cumulative balance and retains 
   };
   const initial = {
     ...snapshot(requestIds[0]),
+    revision: prior.revision,
     spentAmount: "30.00",
     remainingAmount: "70.00",
     reconciliationState: "UNLIQUIDATED",
