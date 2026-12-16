@@ -11,14 +11,14 @@ const source = readFileSync(
 );
 const workflow = readFileSync(
   new URL(
-    "../../supabase/migrations/20261117051021_frt_company_profile_metadata.sql",
+    "../../supabase/migrations/20261216162514_cp_frt_approval_workflow_01a6_finance_manager_parity.sql",
     import.meta.url,
   ),
   "utf8",
 );
 const domain = readFileSync(
   new URL(
-    "../../sql/tests/cp-frt-sec10-ci03-native-finance.sql",
+    "../../supabase/migrations/20261216162514_cp_frt_approval_workflow_01a6_finance_manager_parity.sql",
     import.meta.url,
   ),
   "utf8",
@@ -57,14 +57,14 @@ test("existing active workspace/domain memberships determine potential actors", 
 });
 
 test("GENERAL_MANAGER already has finance approval, liquidation and closure in existing contracts", () => {
-  const approve = /v_role IN \('FINANCE_APPROVER','GENERAL_MANAGER'\)/;
+  const approve = /v_role IN \('FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'\)/;
   const close =
     /v_role IN \('FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'\)/;
   assert.match(workflow, approve);
   assert.match(workflow, close);
   assert.match(
     source,
-    /role IN \('FINANCE_APPROVER','GENERAL_MANAGER'\) AS may_approve/,
+    /role IN \('FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'\) AS may_approve/,
   );
   assert.match(
     source,
@@ -72,7 +72,7 @@ test("GENERAL_MANAGER already has finance approval, liquidation and closure in e
   );
   assert.match(
     domain,
-    /frt_has_role\(p_workspace_id,'FINANCE_APPROVER','GENERAL_MANAGER'\)/,
+    /frt_has_role\(p_workspace_id,'FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'\)/,
   );
 });
 
