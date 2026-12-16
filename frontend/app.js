@@ -5187,8 +5187,11 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
     (!afterLocalSave&&focusedEditor))return false;
  const nextBody=boardPage();
  const updated=preserveNavigation(root,()=>{
- if(state.tab==='sourcing'&&reconcileRegistryPresentation(root.querySelector('.main-content'),nextBody,shellBodyMarkup)){
-  mountSourcingOperationalReads();shellBodyMarkup=nextBody;return true;
+ const stablePresentation=shellBodyMarkup===nextBody||
+  reconcileRegistryPresentation(root.querySelector('.main-content'),nextBody,shellBodyMarkup);
+ if(stablePresentation){
+  if(state.tab==='sourcing')mountSourcingOperationalReads();
+  shellBodyMarkup=nextBody;return true;
  }
  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
  return replaceVisibleBoardContent(root,nextBody,{
