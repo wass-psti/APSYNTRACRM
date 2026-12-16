@@ -91,7 +91,7 @@ test('reference-only dialogs retain disabled backend submission and signed membe
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/case 'frt-ui-dialog':/);
  assert.match(app,/state\.frtFinance\?\.status!=='PASS'/);
- assert.match(app,/state\.frtFinance\.requests\.find\(r=>r\.requestId===requestId\)/);
+ assert.match(app,/resolveFRTRequestActionScope\(state\.frtFinance,requestId\)/);
  assert.match(app,/submitLabel:'Submit Fund Request'/);
  assert.match(app,/fundTracker\.createRequest\(/);
  assert.match(app,/fundTracker\.updateFiling\(/);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {loadFRTAttachmentCounts,loadFRTAttachmentCountsByCompany,loadFRTAttachmentPage,projectFRTAttachmentRows,resolveFRTAttachmentRequest} from '../frt-attachment-metadata.js';
-import {frtReferenceActions,frtReferenceAttachmentActions} from '../apps/FundTracker/registry-model.js';
+import {loadFRTAttachmentCounts,loadFRTAttachmentCountsByCompany,loadFRTAttachmentPage,projectFRTAttachmentRows,resolveFRTAttachmentRequest,hydrateFRTAttachmentCounts} from '../frt-attachment-metadata.js';
+import {frtReferenceActions} from '../apps/FundTracker/registry-model.js';
 const workspaceId='22222222-2222-4222-8222-222222222222',requestId='11111111-1111-4111-8111-111111111111';
 const other='33333333-3333-4333-8333-333333333333',id='44444444-4444-4444-8444-444444444444';
 const path=workspaceId+'/'+requestId+'/'+other+'.pdf';
@@ -68,6 +68,34 @@ test('unified attachment counts are loaded for each originating company',async()
  assert.equal(result.counts[ids.PSTI],0);
  assert.deepEqual(result.unavailableCompanies,[]);
 });
+test('signed snapshot hydration is reapplied after background refresh for WAO, WASS and PSTI',async()=>{
+ const ids={WASS:requestId,WAO:other,PSTI:id},calls=[];
+ const snapshot=()=>({status:'PASS',companyCode:'WASS',companies:companyRows,
+  requests:[{requestId,title:'WASS request'}],
+  register:{status:'PASS',requests:Object.entries(ids).map(([companyCode,requestId])=>({companyCode,requestId}))}});
+ const api={rpc:async(name,args)=>{
+  calls.push(args.p_company);
+  return [{request_id:ids[args.p_company],count:args.p_company==='PSTI'?0:args.p_company==='WAO'?1:2}];
+ }};
+ const initial=await hydrateFRTAttachmentCounts({api,workspaceId,result:snapshot()});
+ const refreshed=await hydrateFRTAttachmentCounts({api,workspaceId,result:snapshot()});
+ for(const result of [initial,refreshed]){
+  assert.equal(result.attachmentCounts[ids.WASS],2);
+  assert.equal(result.attachmentCounts[ids.WAO],1);
+  assert.equal(result.attachmentCounts[ids.PSTI],0);
+ }
+ assert.deepEqual(calls.sort(),['PSTI','PSTI','WAO','WAO','WASS','WASS']);
+});
+test('snapshot hydration falls back to the selected company when the unified register is unavailable',async()=>{
+ const calls=[];
+ const result=await hydrateFRTAttachmentCounts({api:{rpc:async(name,args)=>{
+  calls.push(args.p_company);return [{request_id:requestId,count:2}];
+ }},workspaceId,result:{status:'PASS',companyCode:'WASS',companies:companyRows,
+  requests:[{requestId,title:'WASS request'}],register:{status:'UNAVAILABLE',requests:[]}}});
+ assert.deepEqual(calls,['WASS']);
+ assert.equal(result.attachmentCounts[requestId],2);
+});
+
 test('one company metadata outage does not disable other companies',async()=>{
  const ids={WASS:requestId,WAO:other,PSTI:id};
  const result=await loadFRTAttachmentCountsByCompany({
@@ -109,16 +137,13 @@ test('Finance / Executive roles retain upload actions for WAO and PSTI rows',()=
  }
 });
 
-test('foreign company rows expose only attachment actions for Finance / Executive roles',()=>{
- const row={requestId,title:'WAO request',attachmentCount:2};
- for(const role of ['FINANCE_MANAGER','FINANCE_APPROVER']){
-  const actions=frtReferenceAttachmentActions(row,role);
-  assert.deepEqual(actions.quick.map(item=>item.label),['Upload attachments']);
-  assert.deepEqual(actions.menu.map(item=>item.label),['View Attachments','Download All Attachments']);
+test('missing attachment metadata disables attachment operations without hiding other request actions',()=>{
+ const row={requestId,title:'WAO request'};
+ for(const role of ['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER','REQUESTOR']){
+  const actions=frtReferenceActions(row,role);
+  assert.equal(actions.quick.find(item=>item.label==='Upload attachments').disabled,true);
+  assert.equal(actions.menu.find(item=>item.label==='View Attachments').disabled,true);
+  assert.equal(actions.menu.find(item=>item.label==='Editable Disbursement Voucher').disabled,false);
+  assert.equal(actions.menu.find(item=>item.label==='Archive Request').disabled,role!=='GENERAL_MANAGER');
  }
- const unavailable=frtReferenceAttachmentActions({...row,attachmentCount:undefined},'FINANCE_MANAGER');
- assert.equal(unavailable.quick[0].disabled,true);
- assert.equal(unavailable.menu[0].disabled,true);
- assert.deepEqual(frtReferenceAttachmentActions(row,'GENERAL_MANAGER'),{quick:[],menu:[]});
- assert.deepEqual(frtReferenceAttachmentActions(row,'REQUESTOR'),{quick:[],menu:[]});
 });
