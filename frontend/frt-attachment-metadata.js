@@ -97,6 +97,21 @@ export async function loadFRTAttachmentCountsByCompany({
  return {counts,unavailableCompanies};
 }
 
+/** Rehydrate attachment counts whenever a signed Fund Tracker snapshot is replaced. */
+export async function hydrateFRTAttachmentCounts({api,workspaceId,result}={}){
+ if(result?.status!=='PASS')return result;
+ const companies=Array.isArray(result.companies)?result.companies:[];
+ const requests=result.register?.status==='PASS'&&Array.isArray(result.register.requests)?
+  result.register.requests:
+  (Array.isArray(result.requests)?result.requests.map(row=>({
+   ...row,companyCode:row.companyCode||result.companyCode
+  })):[]);
+ const attachmentRead=await loadFRTAttachmentCountsByCompany({
+  api,workspaceId,companies,requests,fallbackCompanyCode:result.companyCode
+ });
+ return {...result,attachmentCounts:attachmentRead.counts};
+}
+
 /** Resolve a request to its originating company, including unified-register rows. */
 export function resolveFRTAttachmentRequest(report,requestId){
  if(!uuid.test(requestId||''))return null;

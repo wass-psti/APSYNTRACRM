@@ -12,7 +12,12 @@ on:
       - "frontend/frt-board-domain-actions.js"
       - "frontend/frt-reference-dashboard.css"
       - "frontend/frt-attachment-metadata.js"
+      - "frontend/frt-attachment-transfer.js"
       - "frontend/tests/frt-attachment-metadata.test.mjs"
+      - "frontend/tests/frt-attachment-transfer.test.mjs"
+      - "sql/tests/cp-frt-reference-02e-disposable-setup.sql"
+      - "sql/tests/cp-frt-reference-02e-disposable.sql"
+      - "scripts/cp-frt-flow03b-disposable-acceptance.sh"
       - "frontend/tests/frt-navigation.test.mjs"
       - "frontend/frt-liquidation*.js"
       - "frontend/tests/frt-liquidation*.test.mjs"
@@ -88,6 +93,8 @@ jobs:
         run: npm run pretest
       - name: Run complete frontend regression suite
         run: node --experimental-strip-types --test --test-reporter=dot frontend/tests/*.test.mjs
+      - name: Qualify WAO, WASS and PSTI attachment reads in disposable PostgreSQL
+        run: bash scripts/cp-frt-flow03b-disposable-acceptance.sh
       - name: Qualify Fund Tracker lifecycle and extended liquidation in disposable PostgreSQL
         run: bash scripts/cp-frt-flow03g-disposable-lifecycle-acceptance.sh
       - name: Install Chromium for native renderer browser acceptance

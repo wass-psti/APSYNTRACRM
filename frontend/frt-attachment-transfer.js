@@ -35,7 +35,25 @@ export class FRTAttachmentTransfer{
   const bytes=await this.transport.storageRequest(pathFor(row.path,true),{method:'GET',contentType:null,responseType:'bytes'});
   await this.scope(scope,actor);
   if(!(bytes instanceof ArrayBuffer)||bytes.byteLength!==row.size)throw Error('Downloaded bytes do not match registered size.');
-  return {name:row.name,bytes};
+  return {name:row.name,type:row.type,bytes};
+ }
+ async removeUploadedObject(scope,actor,path){
+  await this.scope(scope,actor);
+  try{
+   await this.transport.storageRequest(pathFor(path),{method:'DELETE',contentType:null});
+  }catch(error){
+   if(Number(error?.status)!==404)throw error;
+  }
+  await this.scope(scope,actor);
+  try{
+   await this.transport.storageRequest(pathFor(path,true),{
+    method:'GET',contentType:null,responseType:'bytes'
+   });
+   throw Error('Uploaded object remained after cleanup.');
+  }catch(error){
+   if(Number(error?.status)!==404)throw error;
+  }
+  await this.scope(scope,actor);
  }
  async download(scope,id){
   const actor=await this.scope(scope);
@@ -72,20 +90,47 @@ export class FRTAttachmentTransfer{
   const path=scope.workspaceId+'/'+scope.requestId+'/'+nonce+(ext?'.'+ext:'');
   const type=/^[\w.+-]+\/[\w.+-]+$/.test(file.type||'')?file.type:'application/octet-stream';
   await this.scope(scope,actor);
+  let storageWriteAttempted=false,registrationAttempted=false,registrationRejected=false,registered=false;
   try{
+   storageWriteAttempted=true;
    await this.transport.storageRequest(pathFor(path),{body:file,contentType:type});
-   const verified=await this.readFile(scope,actor,{name:file.name,path,size:file.size});
+   const verified=await this.readFile(scope,actor,{name:file.name,type,path,size:file.size});
    if(!sameBytes(original,verified.bytes))throw Error('Stored file differs from original bytes.');
    await this.scope(scope,actor);
-   const receipt=await this.api.rpc('frt_register_attachment',{p_workspace_id:scope.workspaceId,p_request_id:scope.requestId,
-    p_object_path:path,p_file_name:file.name,p_mime_type:type,p_file_size:file.size,p_category:'supporting_document'});
+   registrationAttempted=true;
+   let receipt;
+   try{
+    receipt=await this.api.rpc('frt_register_attachment',{p_workspace_id:scope.workspaceId,p_request_id:scope.requestId,
+     p_object_path:path,p_file_name:file.name,p_mime_type:type,p_file_size:file.size,p_category:'supporting_document'});
+   }catch(error){
+    const status=Number(error?.status);
+    registrationRejected=status>=400&&status<500;
+    if(registrationRejected){
+     await this.removeUploadedObject(scope,actor,path);
+     storageWriteAttempted=false;
+    }
+    throw error;
+   }
+   registered=true;
    if(!uuid.test(receipt?.id||'')||receipt.file_name!==file.name)throw Error('Attachment registration was not confirmed.');
    const saved=(await this.list(scope,actor)).find(row=>row.id===receipt.id);
-   if(!saved||saved.path!==path||saved.name!==file.name||saved.size!==file.size)throw Error('Attachment registration was not verified.');
+   if(!saved||saved.path!==path||saved.name!==file.name||saved.size!==file.size)
+    throw Error('Attachment registration was not verified.');
    return saved;
   }catch(cause){
+   if(storageWriteAttempted&&(!registrationAttempted||registrationRejected)){
+    try{
+     await this.removeUploadedObject(scope,actor,path);
+     storageWriteAttempted=false;
+    }catch(cleanupError){
+     if(cause&&typeof cause==='object')cause.cleanupError=cleanupError;
+    }
+   }
    const failure=new Error('Attachment upload may be incomplete. Refresh the list and reconcile before retrying.');
-   failure.schemaOutcomeUncertain=true;failure.objectPath=path;failure.cause=cause;throw failure;
+   failure.schemaOutcomeUncertain=registered||(registrationAttempted&&!registrationRejected)||
+    (storageWriteAttempted&&!registered);
+   failure.cleanupCompleted=!storageWriteAttempted;
+   failure.objectPath=path;failure.cause=cause;throw failure;
   }
  }
 }

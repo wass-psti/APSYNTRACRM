@@ -362,7 +362,7 @@ test("unified register warns when capped or unavailable and escapes company meta
 });
 
 test("unified register attachment actions retain the originating company scope",()=>{
- assert.match(app,/loadFRTAttachmentCountsByCompany/);
+ assert.match(app,/hydrateFRTAttachmentCounts/);
  assert.match(app,/resolveFRTAttachmentRequest\(state\.frtFinance,requestId\)/);
  assert.match(app,/const selectedCompanyCode=state\.frtFinance\.companyCode,companyCode=request\.companyCode\|\|selectedCompanyCode/);
  assert.match(app,/report\.register\.requests\.filter\(row=>row\.companyCode===companyCode\)/);
@@ -370,6 +370,21 @@ test("unified register attachment actions retain the originating company scope",
  assert.doesNotMatch(scopeDocument,/general request attachment upload, preview and download-all/);
 });
 
+test("initial and background Fund Tracker snapshot replacements both hydrate attachment metadata",()=>{
+ assert.match(app,/hydrateFRTAttachmentCounts\(\{api:db,workspaceId:workspace,result\}\)/);
+ assert.match(app,/hydrateFRTAttachmentCounts\(\{api:db,workspaceId,result:signed\}\)/);
+ assert.match(app,/financeRunAtRead===state\.frtFinanceRunId/);
+});
+test("attachment dialog exposes Quick View and Download using the same verified original bytes",()=>{
+ assert.match(app,/data-frt-preview-id/);
+ assert.match(app,/transfer\.download\(scope,attachmentId\)/);
+ assert.match(app,/save\(file\.bytes,file\.name,file\.type\)/);
+ assert.match(app,/application\/pdf/);
+ assert.match(app,/image\/png/);
+ assert.match(app,/text\/plain/);
+ assert.match(app,/clearFRTAttachmentPreviewUrl/);
+ assert.match(app,/data-frt-attachment-preview/);
+});
 test("React and native unified registries expose attachment actions for foreign company rows",()=>{
  assert.match(reactRegistry,/frtReferenceAttachmentActions\(row,role,detailBusy\)/);
  assert.match(nativeUi,/renderFRTReferenceActions\(r,result\.role,detailBusy,true\)/);

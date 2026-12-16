@@ -250,8 +250,8 @@ import {getFRTBrowserStorage,createFRTRequestDraftStore,createFRTDuplicateGuard,
 import {mountFRTRecipientUI} from './frt-recipient-ui.js';
 import {renderFRTBoardSignedSnapshot} from './frt-board-signed-snapshot.js';
 import {canSubmitFRTComment,renderFRTComments,renderFRTActivityEvents,renderFRTActivityFilters,renderFRTNotifications,renderFRTNotificationSummary} from './frt-collaboration-ui.js';
-import {loadFRTAttachmentCounts,loadFRTAttachmentCountsByCompany,loadFRTAttachmentPage,resolveFRTAttachmentRequest} from './frt-attachment-metadata.js?v=cp-frt-attachments-01a-20261215';
-import {FRTAttachmentTransfer} from './frt-attachment-transfer.js';
+import {loadFRTAttachmentCounts,loadFRTAttachmentPage,resolveFRTAttachmentRequest,hydrateFRTAttachmentCounts} from './frt-attachment-metadata.js?v=cp-frt-cross-company-attachments-01a-20261216';
+import {FRTAttachmentTransfer} from './frt-attachment-transfer.js?v=cp-frt-cross-company-attachments-01a-20261216';
 import {validateFRTEditSnapshot,hydrateFRTEditWizard,collectFRTEditPayload} from './frt-request-edit.js';
 import {canEditFRTRequest} from './apps/FundTracker/registry-model.js';
 import {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidationForm} from './frt-liquidation-ui.js';
@@ -612,6 +612,10 @@ let pendingInvitation=null;
 let invitationAcceptanceBusy=false;
 let invitationAcceptanceStatus='';
 let modal=null;
+let frtAttachmentPreviewUrl=null;
+function clearFRTAttachmentPreviewUrl(){
+ if(frtAttachmentPreviewUrl){URL.revokeObjectURL(frtAttachmentPreviewUrl);frtAttachmentPreviewUrl=null;}
+}
 let globalSearchController=null;
 let pendingGlobalSearchItem=null;
 let pendingNativeSearchSelection=null;
@@ -4655,11 +4659,22 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
      routeCompanyCode:state.frtRouteCompanyCode,
      currentCompanyCode:state.frtFinance?.status==='PASS'?state.frtFinance.companyCode:null
     });
+   const financeViewAtRead=state.frtFinanceView;
+   const searchAtRead=tab==='finance'?state.frtSearchQuery:'';
+   const financeRunAtRead=state.frtFinanceRunId;
    const signed=await fundTracker.snapshot({companyCode:selected,
-    includeAllCompanies:tab==='finance'&&state.frtFinanceView==='tracker',
-    includeIntercompany:tab==='finance'&&state.frtFinanceView==='opex',
-    searchQuery:tab==='finance'?state.frtSearchQuery:''});
-   if(isCurrent())state.frtFinance=signed;
+    includeAllCompanies:tab==='finance'&&financeViewAtRead==='tracker',
+    includeIntercompany:tab==='finance'&&financeViewAtRead==='opex',
+    searchQuery:tab==='finance'?searchAtRead:''});
+   let refreshed=signed;
+   if(signed?.status==='PASS'&&tab==='finance'&&financeViewAtRead==='tracker'){
+    try{refreshed=await hydrateFRTAttachmentCounts({api:db,workspaceId,result:signed});}
+    catch{/* Unknown attachment availability is not represented as zero. */}
+   }
+   if(isCurrent()&&state.frtFinanceRunId===financeRunAtRead&&
+      state.frtFinanceView===financeViewAtRead&&
+      (tab!=='finance'||state.frtSearchQuery===searchAtRead))
+    state.frtFinance=refreshed;
   }
   // Module-owned records are not all part of the board snapshot. Refresh their
   // signed projections explicitly so a cross-window board hint cannot leave
@@ -8147,13 +8162,8 @@ async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=state
   let result=await fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery,
    includeAllCompanies:state.frtFinanceView==='tracker'});
   if(result?.status==='PASS'&&state.frtFinanceView==='tracker'){
-   try{
-    const attachmentRequests=result.register?.status==='PASS'?result.register.requests:
-     result.requests.map(row=>({...row,companyCode:row.companyCode||result.companyCode}));
-    const attachmentRead=await loadFRTAttachmentCountsByCompany({api:db,workspaceId:workspace,
-     companies:result.companies,requests:attachmentRequests,fallbackCompanyCode:result.companyCode});
-    result={...result,attachmentCounts:attachmentRead.counts};
-   }catch{/* Unknown attachment availability is not represented as zero. */}
+   try{result=await hydrateFRTAttachmentCounts({api:db,workspaceId:workspace,result});}
+   catch{/* Unknown attachment availability is not represented as zero. */}
   }
   if(runId===state.frtFinanceRunId&&seq===routeSerial&&auth.isSignedIn&&
      state.context?.user_id===identity&&state.context?.workspace_id===workspace){
@@ -9149,7 +9159,7 @@ async function login(form){
  }
  finally{state.authBusy=false;}
 }
-function hideModal(){if(modal){const closing=modal;closing.dispatchEvent(new Event(FORM_DISMISS_EVENT));closing.remove();modal=null;}flushVisibleBoardContent();}
+function hideModal(){clearFRTAttachmentPreviewUrl();if(modal){const closing=modal;closing.dispatchEvent(new Event(FORM_DISMISS_EVENT));closing.remove();modal=null;}flushVisibleBoardContent();}
 function openModal(title,fields,submit,{submitLabel='Save changes',submitDisabled=false,
  successMessage='Changes saved.',destructive=false,disableOnConflict=false,
  recoveryLabel='Close and refresh board',partialRecoveryLabel='Close and refresh Trash',
@@ -9347,6 +9357,7 @@ async function openFRTAttachmentsDialog(requestId,request,mode='attachments'){
   '<p class="frt-collab-intro">'+e(request.voucher)+' · '+e(request.title)+'</p>'+
   '<form data-frt-attachment-upload><label for="frt-attachment-file">Attach a file (up to 15 MiB)</label>'+
   '<input id="frt-attachment-file" type="file" required><button type="submit" class="primary" disabled>Upload attachment</button></form>'+
+  '<div data-frt-attachment-preview hidden></div>'+
   '<div data-frt-attachments role="region" aria-label="Registered attachments"></div>'+
   '<div class="modal-actions"><button type="button" class="secondary" data-frt-attachments-prev disabled>Previous</button>'+
   '<button type="button" class="secondary" data-frt-attachments-next disabled>Next</button>'+
@@ -9363,7 +9374,46 @@ async function openFRTAttachmentsDialog(requestId,request,mode='attachments'){
   prev.disabled=busy||!page||offset===0;next.disabled=busy||!page?.hasMore;
   upload.disabled=busy||uncertain||!page||!input.files.length;
   all.disabled=busy||!page||(!page.items.length&&!offset);
-  for(const button of list.querySelectorAll('[data-frt-download-id]'))button.disabled=busy||button.dataset.unavailable==='true';
+  for(const button of list.querySelectorAll('[data-frt-download-id],[data-frt-preview-id]'))
+   button.disabled=busy||button.dataset.unavailable==='true';
+ }
+ function clearPreview(){
+  clearFRTAttachmentPreviewUrl();
+  const host=view.querySelector('[data-frt-attachment-preview]');
+  if(host){host.hidden=true;host.replaceChildren();}
+ }
+ async function showPreview(file,item){
+  const host=view.querySelector('[data-frt-attachment-preview]');
+  if(!host||!current())return;
+  clearPreview();host.hidden=false;
+  const heading=document.createElement('div');
+  heading.className='frt-collab-comment';
+  const title=document.createElement('strong');title.textContent='Quick View · '+file.name;
+  const close=document.createElement('button');close.type='button';close.className='secondary';
+  close.textContent='Close preview';close.addEventListener('click',clearPreview);
+  heading.append(title,close);host.append(heading);
+  const mime=String(file.type||item?.type||'').toLowerCase();
+  const imageTypes=new Set(['image/png','image/jpeg','image/gif','image/webp','image/avif']);
+  if(mime==='application/pdf'||imageTypes.has(mime)){
+   frtAttachmentPreviewUrl=URL.createObjectURL(new Blob([file.bytes],{type:mime}));
+   if(mime==='application/pdf'){
+    const frame=document.createElement('iframe');frame.src=frtAttachmentPreviewUrl;
+    frame.title='Preview of '+file.name;frame.style.width='100%';frame.style.height='65vh';
+    frame.style.border='0';frame.style.background='white';host.append(frame);
+   }else{
+    const image=document.createElement('img');image.src=frtAttachmentPreviewUrl;image.alt='Preview of '+file.name;
+    image.style.display='block';image.style.maxWidth='100%';image.style.maxHeight='65vh';
+    image.style.objectFit='contain';host.append(image);
+   }
+  }else if(['text/plain','text/csv'].includes(mime)){
+   const pre=document.createElement('pre');pre.style.maxHeight='50vh';pre.style.overflow='auto';
+   if(file.bytes.byteLength<=2*1024*1024)pre.textContent=await new Blob([file.bytes]).text();
+   else pre.textContent='Text preview is limited to 2 MiB. Download the original file to view the complete contents.';
+   if(current())host.append(pre);
+  }else{
+   const note=document.createElement('p');note.textContent='Quick View is not available for this file type. Download the original file instead.';
+   host.append(note);
+  }
  }
  async function refresh(target){
   page=await loadFRTAttachmentPage({api:db,...scope,offset:target});
@@ -9372,6 +9422,7 @@ async function openFRTAttachmentsDialog(requestId,request,mode='attachments'){
   list.innerHTML=page.items.length?'<ul class="frt-collab-thread">'+page.items.map(item=>
    '<li class="frt-collab-comment"><strong>'+e(item.name)+'</strong><p>'+e(item.size)+' bytes · '+e(item.type)+'</p>'+
    '<small>'+e(item.createdAt)+(item.path?'':' · Stored file unavailable')+'</small>'+
+   '<button type="button" class="secondary" data-frt-preview-id="'+e(item.id)+'" data-unavailable="'+(!item.path)+'">Quick View</button>'+
    '<button type="button" class="secondary" data-frt-download-id="'+e(item.id)+'" data-unavailable="'+(!item.path)+'">Download</button></li>').join('')+'</ul>':
    '<p class="frt-collab-empty">No registered attachments on this page.</p>';
   status.textContent='Page '+(Math.floor(offset/page.limit)+1);
@@ -9402,12 +9453,21 @@ async function openFRTAttachmentsDialog(requestId,request,mode='attachments'){
  next.addEventListener('click',()=>void run(()=>refresh(offset+50)));
  all.addEventListener('click',()=>void run(downloadAll));
  list.addEventListener('click',event=>{
-  const button=event.target.closest('[data-frt-download-id]');
+  const previewButton=event.target.closest('[data-frt-preview-id]');
+  const downloadButton=event.target.closest('[data-frt-download-id]');
+  const button=previewButton||downloadButton;
   if(!button||button.disabled)return;
   void run(async()=>{
-   const file=await transfer.download(scope,button.dataset.frtDownloadId);
+   const attachmentId=previewButton?button.dataset.frtPreviewId:button.dataset.frtDownloadId;
+   const file=await transfer.download(scope,attachmentId);
    if(!current())return;
-   save(file.bytes,file.name);status.textContent='Download prepared.';
+   if(previewButton){
+    const item=page?.items.find(row=>row.id===attachmentId);
+    await showPreview(file,item);
+    if(current())status.textContent='Quick View prepared.';
+   }else{
+    save(file.bytes,file.name,file.type);status.textContent='Download prepared.';
+   }
   });
  });
  form.addEventListener('submit',event=>{
