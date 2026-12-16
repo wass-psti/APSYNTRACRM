@@ -2,7 +2,7 @@ import {renderCreateTicketForm} from './create-ticket-view.js';
 import {renderBoardLoading} from '../board/presentation/loading.js';
 import {registeredRoleName} from '../registered-role-name.js';
 import {select,verifiedUser,signOut,clearSession,insertTicket,listTickets,countTickets,readTicket,readCollection,updateTicket,markNotificationRead,readAllTicketsForSnapshot,countAllTicketsForSnapshot,updateFuelTransMembership,readTrustedTicketHistory,readFreshFuelTransMembership,findActiveTicketDuplicates,callRoleRpc} from './supabase-client.js';
-import {normalizeRoster01,indexRoleMember01,matchesRoleMember01,renderRoleConfiguration01,renderShiftHandover01,shiftState01,roleLabel01,avatar01} from './roles01.js';
+import {confirmedRole01,engineers01,normalizeRoster01,indexRoleMember01,matchesRoleMember01,renderRoleConfiguration01,renderShiftHandover01,shiftState01,roleLabel01,avatar01} from './roles01.js';
 import {canTransition,canClaim,canAcceptAssigned,canHandover,canArchive,canOperate,mayReadAdministration,buildChange} from './workflow-domain.js';
 import {FUELTRANS_ROLES,MEMBER_STATUSES,validateMembershipChange,usesCentralMembershipAccess,membershipFormAccess,canDelegate,buildDelegation} from './membership-domain.js';
 import {listEvidence,uploadEvidence,signedEvidenceUrl} from './storage-client.js';
@@ -72,7 +72,7 @@ function scheduleAutoRefresh25(){
  if(disposed||!state.active||!state.user||refreshMs25===0||!AUTO_REFRESH_ALLOWED25.has(state.route))return;
  autoRefreshHandle25=setTimeout(async()=>{
   autoRefreshHandle25=null;
-  const editing=Boolean(document.activeElement?.matches?.('input,textarea,select,[contenteditable=true]')||document.querySelector('.bulk-ticket-id:checked,.recovery-select25:checked')||document.querySelector('#restore-ticket23 input')?.value.trim());
+  const editing=Boolean((state.route==='users'&&document.querySelector('.ft-role-form[data-pending]'))||document.activeElement?.matches?.('input,textarea,select,[contenteditable=true]')||document.querySelector('.bulk-ticket-id:checked,.recovery-select25:checked')||document.querySelector('#restore-ticket23 input')?.value.trim());
   if(canAutoRefresh25({interval:refreshMs25,route:state.route,busy:state.busy,hidden:document.hidden,online:navigator.onLine,editing,scrolled:window.scrollY>80})){
    await go(state.route,{preserveNotice:true});
   }else scheduleAutoRefresh25();
@@ -1208,7 +1208,14 @@ async function shiftHandover01(r,revision){
 async function roleConfiguration01(revision){
  if(!mayReadAdministration(state.active))throw Error('Administrator access required.');
  const ws=state.active.workspace_id;
- const roster=await readRoster01(ws);if(revision!==viewRevision)return;
+ // Prevent a new edit from starting against the old version during a reload.
+ const previous=document.querySelector('.ft-roles01');
+ if(previous)previous.inert=true;
+ let roster;
+ try{roster=await readRoster01(ws);}
+ finally{if(previous&&revision===viewRevision)previous.inert=false;}
+ if(revision!==viewRevision)return;
+ ownRosterLoaded01=true;
  // Keep the toolbar and editable rows mounted during local filtering.
  layout(`${pageHeader('Users & Roles','Assign FuelTrans Support roles to APSYNTRA CRM workspace members.')}${renderRoleConfiguration01(roster,state.user.id)}<p class="muted"><a href="${host.base}/memberships">Client &amp; membership status →</a></p>`);
  const members=new Map(roster.members.map(m=>[m.userId,indexRoleMember01(m)]));
@@ -1216,6 +1223,16 @@ async function roleConfiguration01(revision){
  const empty=document.querySelector('[data-role-empty]');
  const filters=document.querySelectorAll('[data-role-filter]');
  const search=document.getElementById('ft-role-search');
+ const notice=document.querySelector('[data-role-notice]');
+ const counter=document.querySelector('[data-role-count]');
+ const refresh=document.getElementById('refresh');
+ const forms=[...document.querySelectorAll('.ft-role-form')];
+ refresh.onclick=()=>{
+  if(state.busy)return;
+  if(forms.some(f=>f.hasAttribute('data-pending'))&&!confirm('Discard unsaved role selections and reload members?'))return;
+  for(const form of forms)dirtyControlTracker.clearWithin(form);
+  void go('users');
+ };
  function filterRows(){
   const query=roleUi01.search.trim().toLowerCase();
   let count=0;
@@ -1224,6 +1241,7 @@ async function roleConfiguration01(revision){
    if(visible)count++;
    if(row.hidden===visible)row.hidden=!visible;
   }
+  counter.textContent='Showing '+count+' of '+rows.length+' members';
   if(empty.hidden!==(count>0))empty.hidden=count>0;
  }
  function setFilter(filter){
@@ -1237,26 +1255,74 @@ async function roleConfiguration01(revision){
  }
  for(const button of filters)button.onclick=()=>setFilter(button.dataset.roleFilter);
  search.value=roleUi01.search;
- search.oninput=()=>{roleUi01.search=search.value;filterRows();};
+ search.onchange=()=>dirtyControlTracker.clearWithin(search);
+ search.oninput=()=>{roleUi01.search=search.value;dirtyControlTracker.clearWithin(search);filterRows();};
  setFilter(roleUi01.filter);
- for(const form of document.querySelectorAll('.ft-role-form')){
-  const member=members.get(form.dataset.roleUser)?.member;if(!member)continue;
-  const submit=form.querySelector('button');
-  form.elements.role.onchange=()=>{submit.disabled=form.elements.role.value===(member.enabled?member.role:'');};
+ function syncControl(form){
+  const member=members.get(form.dataset.roleUser).member;
+  const pending=form.elements.role.value!==(member.enabled?member.role:'');
+  form.toggleAttribute('data-pending',pending);
+  if(!pending)dirtyControlTracker.clearWithin(form);
+  form.querySelector('button').disabled=!pending||form.elements.role.disabled;
+ }
+ function updateTotals(){
+  const groups=engineers01(roster.members);
+  for(const total of document.querySelectorAll('[data-role-total]')){
+   const key=total.dataset.roleTotal;
+   total.textContent=String(groups[key].length);
+   document.querySelector('[data-role-filter="'+(key==='admins'?'admin':key)+'"] span').textContent=total.textContent;
+  }
+  filterRows();
+ }
+ for(const form of forms){
+  const member=members.get(form.dataset.roleUser).member;
+  const field=form.elements.role,submit=form.querySelector('button');
+  const row=form.closest('tr'),result=row.querySelector('[data-role-result]');
+  const current=()=>revision===viewRevision&&form.isConnected&&state.active?.workspace_id===ws;
+  field.onchange=()=>{result.hidden=true;notice.hidden=true;syncControl(form);};
   form.onsubmit=async e=>{
-   e.preventDefault();if(state.busy||!member)return;
-   const next=form.elements.role.value||null;
+   e.preventDefault();
+   if(!current()||state.busy||field.disabled||submit.disabled)return;
+   const next=field.value||null;
    if(!confirm(next?`Set ${member.name} as ${roleLabel01(next)}?`:`Remove FuelTrans access for ${member.name}?`))return;
-   state.busy=true;submit.disabled=true;
+   state.busy=true;refresh.disabled=true;field.disabled=true;submit.textContent='Saving…';
+   for(const f of forms)f.querySelector('button').disabled=true;
+   notice.hidden=true;result.hidden=true;
+   let needsRefresh=false;
    try{
-    if(state.active?.workspace_id!==ws)throw Error('Workspace changed.');
-    await callRoleRpc('fueltrans_role_assign_v1',{p_workspace_id:ws,p_target_user_id:member.userId,p_role:next,p_expected_updated_at:member.updatedAt});
-    state.busy=false;await go('users',{preserveNotice:true});
-    say(next?`${member.name} is now ${roleLabel01(next)}.`:`FuelTrans access removed for ${member.name}.`);
-   }catch(err){say(err.message);if(submit.isConnected)submit.disabled=false;}
-   finally{state.busy=false;}
+    const response=await callRoleRpc('fueltrans_role_assign_v1',{p_workspace_id:ws,p_target_user_id:member.userId,p_role:next,p_expected_updated_at:member.updatedAt});
+    if(!current())return;
+    needsRefresh=true;
+    Object.assign(member,confirmedRole01(response,ws,member.userId,next));
+    needsRefresh=false;
+    const badge=row.querySelector('.ft-role-access');
+    badge.classList.toggle('is-on',member.enabled);
+    badge.textContent=member.enabled?'Active':'No access';
+    for(const option of field.options)option.defaultSelected=option.value===field.value;
+    updateTotals();
+    result.textContent='Saved';
+    notice.textContent=next?`${member.name} is now ${roleLabel01(next)}.`:`FuelTrans access removed for ${member.name}.`;
+    notice.hidden=false;
+   }catch(err){
+    if(!current())return;
+    const conflict=err.code==='PT409'||err.status===409;
+    needsRefresh=needsRefresh||conflict||err.status===403||!err.status||err.status>=500;
+    if(needsRefresh)field.value=member.enabled?member.role:'';
+    result.textContent=conflict?'This membership changed. Refresh and review the latest role.':
+     err.status===403?'Permission denied. Refresh to check your management access.':
+     needsRefresh?'Save could not be confirmed. Refresh to verify access.':err.message;
+    notice.textContent=member.name+' — '+result.textContent;
+    notice.hidden=false;
+   }finally{
+    state.busy=false;
+    if(current()){
+     result.hidden=false;refresh.disabled=false;field.disabled=needsRefresh;submit.textContent='Save';
+     for(const f of forms)syncControl(f);
+    }
+   }
   };
  }
+
 }
 
 function delegationPanel(t){
