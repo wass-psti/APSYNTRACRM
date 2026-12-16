@@ -205,7 +205,8 @@ function layout(content){
   const presentationChanged=routeChanged||scopeChanged;
   const active=root.activeElement||doc.activeElement;
   const editing=!presentationChanged&&currentMain?.contains(active)&&
-   active?.matches?.('input,textarea,select,[contenteditable="true"]');
+   active?.matches?.('input,textarea,select,[contenteditable="true"]')&&
+   !active?.closest?.('dialog:not([open])');
   const dirty=!presentationChanged&&dirtyControlTracker.hasDirtyControls();
   if(currentMain&&nextMain&&!editing&&!dirty){
    const markupChanged=currentMain.innerHTML!==nextMain.innerHTML;
