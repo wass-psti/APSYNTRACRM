@@ -115,4 +115,6 @@ test('background map reconciliation retains only the same connected host and sig
  const changed=[inFix,{...outFix,longitude:124.01}];
  assert.notEqual(timeTrackerMapPointsSignature(changed),signature);
  assert.equal(shouldReuseTimeTrackerMap({hostConnected:true,rootContains:true,config:{...config,points:changed},previousSignature:signature}),false);
+ const many=Array.from({length:501},(_,index)=>({...inFix,recordId:'shift-'+index}));
+ assert.equal(timeTrackerMapPointsSignature(many),timeTrackerMapPointsSignature(many.slice(0,500)));
 });
