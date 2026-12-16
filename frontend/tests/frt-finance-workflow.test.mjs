@@ -165,8 +165,9 @@ test('Finance Manager receives Finance-stage candidates while GM verification re
  assert.deepEqual(r.detail.workflow.filter(x=>x.candidate).map(x=>x.code),['approve/revoke']);
  r=projectFRTRequestDetail({...base,status:'DONE',finance_approved_at:'2026-11-01T00:00:00Z',liquidation_status:'SUBMITTED',liquidation_settled:false,liquidation_balance:{requested_amount:'100.00',cumulative_spent_amount:'50.00',remaining_amount:'50.00',submission_count:1,settled:false},workflow:serverWorkflow(['liquidation/approve'])},manager);
  assert.deepEqual(r.detail.workflow.filter(x=>x.candidate).map(x=>x.code),['liquidation/approve']);
- r=projectFRTRequestDetail({...base,status:'IN_PROGRESS',finance_approved_at:'2026-11-01T00:00:00Z',workflow:serverWorkflow(['transfer'])},manager);
+ r=projectFRTRequestDetail({...base,status:'IN_PROGRESS',finance_approved_at:'2026-11-01T00:00:00Z',workflow:serverWorkflow(['transfer','transfer/revoke'])},manager);
  assert.equal(r.detail.workflow.find(x=>x.code==='transfer').candidate,false);
+ assert.equal(r.detail.workflow.find(x=>x.code==='transfer/revoke').candidate,false);
  const gm={...manager,role:'GENERAL_MANAGER'};
  r=projectFRTRequestDetail({...base,status:'IN_PROGRESS',finance_approved_at:'2026-11-01T00:00:00Z',workflow:serverWorkflow(['transfer'])},gm);
  assert.equal(r.detail.workflow.find(x=>x.code==='transfer').candidate,true);
