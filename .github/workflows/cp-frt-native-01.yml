@@ -5,6 +5,7 @@ on:
       - "index.html"
       - "frontend/app.js"
       - "frontend/fund-tracker-*.js"
+      - "frontend/frt-finance-readonly.js"
       - "frontend/frt-finance-ui.js"
       - "frontend/frt-finance-workflow.js"
       - "frontend/frt-workflow-progress.js"

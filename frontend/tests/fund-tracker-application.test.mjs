@@ -128,7 +128,7 @@ test("native adapter composes the existing signed FRT domain APIs instead of int
   assert.equal(native.includes(".rpc("), false);
   assert.ok(reactOverview.includes("frt-batch-liquidate"));
   assert.ok(reactOverview.includes("clipboard-list"));
-  assert.ok(reactHost.includes("cp-frt-liquidation-01b-20261216"));
+  assert.ok(reactHost.includes("cp-frt-company-short-name-01a-20261216"));
 });
 
 test("native renderer keeps semantic application structure and existing FRT delegated actions", () => {
