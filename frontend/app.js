@@ -347,7 +347,7 @@ const platformSync=new PlatformSync({
  onStatus:updatePlatformSyncIndicator,onInvalidate:async event=>{
   if(event.reason==='broadcast'&&event.boardIds?.length){
    for(const id of event.boardIds)db.invalidateBoardCache(id);
-  }else db.invalidateBoardCache(null,{invalidateContext:event.reason==='cross-tab',reason:'cross-tab'});
+  }else db.invalidateBoardCache(null,{invalidateContext:false,reason:'cross-tab'});
   return reconcilePlatformSync(event);
  }
 });
@@ -4372,14 +4372,16 @@ function platformSyncEditInProgress(){
  * Workspace-context failures get the normal bounded startup retry surface;
  * only an independently failed Auth identity check returns to sign-in.
  */
-function invalidateSignedSyncView({preserveAuth=false,error=null}={}){
+function invalidateSignedSyncView({preserveAuth=false,error=null,contextReason=null}={}){
  teamsController?.unmount();
  clearOrderIntake();
  startupCriticalPath.clear();
  performanceProfileAbort?.abort();performanceProfileAbort=null;
  state.performanceReport=null;state.performanceBusy=false;
  boardPreferences.clearMemory();
- boardCacheChannel.stop();db.invalidateBoardCache();
+ boardCacheChannel.stop();db.invalidateBoardCache(null,{
+  invalidateContext:contextReason!==null,reason:contextReason||'stale-view-teardown'
+ });
  crmRoleReadGeneration++;crmRoleLastReadAt=0;state.crmRoleSnapshot=null;state.appOrder=null;setMemberAvatars(null);memberAvatarRead={workspace:null,at:0};
  workspaceRelationReadGeneration++;state.workspaceRelationSnapshot=null;state.workspaceNameSnapshot=null;
  state.board=null;state.boardUi=null;state.boards=[];state.tradeLinkDraft=initialTradeLinkDraftView();
@@ -4420,13 +4422,13 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
  }catch(error){
   // Only a failure from the Auth identity endpoint can expire the Auth session.
   if(isCurrent()&&[401,403].includes(Number(error?.status)))
-   invalidateSignedSyncView();
+   invalidateSignedSyncView({contextReason:'session-reset'});
   throw error;
  }
  if(!isCurrent())return false;
  if(who?.id!==userId){
   invalidateSignedSyncView({
-   preserveAuth:auth.isSignedIn,
+   preserveAuth:auth.isSignedIn,contextReason:'session-reset',
    error:new ApiError(
     'The authenticated identity changed during workspace synchronization. Retry to restore the current workspace.',
     503,'SIGNED_IDENTITY_CHANGED')
@@ -4438,15 +4440,19 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   current=await db.context({expectedWorkspaceId:workspaceId,source:'background'});
  }catch(error){
   // A workspace RPC denial or SQL permission error is not an Auth sign-out.
-  if(isCurrent()&&(error?.code==='WORKSPACE_CONTEXT_CHANGED'||shouldPreserveSignedSessionOnContextFailure(error,{
+  const scopeChanged=error?.code==='WORKSPACE_CONTEXT_CHANGED';
+  const sessionChanged=['SIGNED_CONTEXT_SESSION_CHANGED','SIGNED_CONTEXT_IDENTITY_CHANGED'].includes(error?.code);
+  if(isCurrent()&&(scopeChanged||sessionChanged||shouldPreserveSignedSessionOnContextFailure(error,{
    authSignedIn:auth.isSignedIn
-  })))invalidateSignedSyncView({preserveAuth:true,error});
+  })))invalidateSignedSyncView({preserveAuth:true,error,
+   contextReason:scopeChanged?'workspace-transition':sessionChanged?'session-reset':null});
   throw error;
  }
  if(!isCurrent())return false;
  if(current.user_id!==userId||current.workspace_id!==workspaceId){
   invalidateSignedSyncView({
    preserveAuth:auth.isSignedIn,
+   contextReason:current.user_id!==userId?'session-reset':'workspace-transition',
    error:new ApiError(
     'The active workspace context changed during synchronization. Retry to load the current workspace.',
     503,'WORKSPACE_CONTEXT_CHANGED')
