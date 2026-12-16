@@ -456,6 +456,18 @@ try {
       await page.close();
     }
   }
+} catch (error) {
+  const diagnostic = String(error?.stack || error)
+    .replace(/%/g, "%25")
+    .replace(/\r/g, "%0D")
+    .replace(/\n/g, "%0A")
+    .replace(/:/g, "%3A");
+  process.stdout.write(
+    "::error title=TradeLink responsive acceptance failure::" +
+      diagnostic +
+      "\\n",
+  );
+  throw error;
 } finally {
   await browser.close();
 }
