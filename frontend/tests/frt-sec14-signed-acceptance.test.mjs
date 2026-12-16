@@ -43,7 +43,9 @@ function fixture({hasRequest=false,denied=false,changed=false,invalid=false,
     voucher_no:'FRT-01',title:'Approved visibility',
     date_needed:'2026-11-15',status:'PENDING_APPROVAL',
     liquidation_status:'NOT_SUBMITTED',finance_approved_at:null,
-    transfer_confirmed_at:null,closed_at:null,archived_at:null,
+    transfer_confirmed_at:null,closed_at:null, archived_at:null,liquidation_settled:false,
+ liquidation_balance:{requested_amount:'100.00',cumulative_spent_amount:'0.00',
+  remaining_amount:'100.00',submission_count:0,settled:false},
     workflow:codes.map(code=>({code,eligible:!invalid&&
       ['approve','reject'].includes(code),
       authority:invalid?'NOT_VERIFIED_FOR_EXECUTION':'SERVER_ROLE_AND_LIFECYCLE_PREVIEW_ONLY'}))

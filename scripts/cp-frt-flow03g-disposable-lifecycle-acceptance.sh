@@ -17,6 +17,7 @@ psql_in -q <<'SQL'
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN BYPASSRLS;
 CREATE SCHEMA auth;
 CREATE SCHEMA private;
 CREATE TABLE auth.users(id uuid PRIMARY KEY);
@@ -26,6 +27,11 @@ CREATE TABLE public.frt_memberships(
  user_id uuid NOT NULL REFERENCES auth.users(id),
  role text NOT NULL,enabled boolean NOT NULL DEFAULT true,
  status text NOT NULL DEFAULT 'active',
+ department text,
+ display_name text,
+ email text,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ updated_at timestamptz NOT NULL DEFAULT now(),
  PRIMARY KEY(workspace_id,user_id)
 );
 CREATE OR REPLACE FUNCTION auth.uid()
@@ -64,12 +70,22 @@ psql_in -1 < sql/tests/cp-frt-wf03-disposable.sql
 psql_in -1 < sql/tests/cp-frt-wf04-disposable.sql
 psql_in < sql/tests/cp-frt-flow03g-disposable-lifecycle.sql
 echo "CP-FRT-FLOW-03G disposable PostgreSQL lifecycle acceptance passed."
-# Qualify the additive liquidation candidate only after the legacy lifecycle has passed.
-psql_in -q < sql/tests/cp-frt-liquidation-01a2-fixture.sql
-psql_in -q < supabase/migrations/20261215073808_cp_frt_liquidation_01a2_persistent_expense_details.sql
-psql_in -q < sql/tests/cp-frt-liquidation-01a2-disposable.sql
+# Add the signed detail, accounting and company-profile dependencies used by 01C.
+psql_in -q < supabase/migrations/20261116172414_frt_restricted_voucher_projection.sql
+psql_in -q < supabase/migrations/20261117051021_frt_company_profile_metadata.sql
+psql_in -q < supabase/migrations/20261117051040_frt_flow03c_request_accounting_lines.sql
+psql_in -q < supabase/migrations/20261117060000_frt_company_profile_tax_id.sql
 # Company Management short-name contract, exercised only in disposable PostgreSQL.
 psql_in -q < sql/tests/cp-frt-company-management-01a-fixture.sql
 psql_in -q < supabase/migrations/20261216020000_cp_frt_company_management_short_name.sql
 psql_in < sql/tests/cp-frt-company-management-01a-disposable.sql
 echo "CP-FRT-COMPANY-MANAGEMENT-01A disposable acceptance passed."
+# Qualify the additive liquidation detail and attachment contract before cumulative history.
+psql_in -q < sql/tests/cp-frt-liquidation-01a2-fixture.sql
+psql_in -q < supabase/migrations/20261215073808_cp_frt_liquidation_01a2_persistent_expense_details.sql
+psql_in -q < sql/tests/cp-frt-liquidation-01a2-disposable.sql
+echo "CP-FRT-LIQUIDATION-01A.2 disposable acceptance passed."
+# CP-FRT-LIQUIDATION-01C — append-only partial submission history and cumulative balances.
+psql_in -q < supabase/migrations/20261216103324_cp_frt_liquidation_01c_cumulative_partial_submissions.sql
+psql_in < sql/tests/cp-frt-liquidation-01c-disposable.sql
+echo "CP-FRT-LIQUIDATION-01C disposable PostgreSQL acceptance passed."

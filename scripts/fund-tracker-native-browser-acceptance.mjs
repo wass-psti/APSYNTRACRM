@@ -281,7 +281,7 @@ try {
 
   const detailResult={status:'PASS',detail:{
     voucher:report.requests[0].voucher,title:report.requests[0].title,dateNeeded:report.requests[0].dateNeeded,
-    status:'IN_PROGRESS',liquidationStatus:'NOT_SUBMITTED',financeApproved:true,transferConfirmed:false,closed:false,
+    status:'IN_PROGRESS',liquidationStatus:'NOT_SUBMITTED',financeApproved:true,liquidationSettled:false,transferConfirmed:false,closed:false,
     workflow:[{code:'transfer',label:'General Manager verification',candidate:true}]
   },presentation:{requestor:'Fixture Requestor',fundSource:'Operating Fund',categories:['Office supplies']},
   collaboration:{comments:[],audit:{events:[],requests:[],hasMore:false}}};
