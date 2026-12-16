@@ -1,4 +1,4 @@
-/** Read-only signed FuelTrans benchmark on the established isolated host fixture. */
+/** Signed FuelTrans navigation benchmark; only the mounted tab's own presence lifecycle may write. */
 import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {summarizeRows} from './lib/crm-performance-baseline.mjs';
@@ -18,15 +18,44 @@ export function isFuelTransBadgeCountRead(url){
   parsed.searchParams.get('limit')==='1'&&
   parsed.searchParams.get('status')?.startsWith('in.')===true;
 }
+// The isolated router removes /rest/v1 before forwarding to PostgREST.
+// Playwright can report either URL for a routed request/response.
+export function isFuelTransPresenceWrite(url,method){
+ const path=new URL(url).pathname.replace(/^\/rest\/v1(?=\/)/,'');
+ return path==='/fueltrans_sessions'&&(method==='POST'||method==='PATCH');
+}
+// Only the signed tab's own session lifecycle is allowed in the benchmark.
+export function createPresenceWriteGuard({workspaceId,userId}){
+ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ let sessionId=null;
+ return ({url,method,body})=>{
+  const parsed=new URL(url);
+  if(parsed.pathname!=='/rest/v1/fueltrans_sessions'||!body||typeof body!=='object'||Array.isArray(body))return false;
+  const keys=Object.keys(body).sort().join(',');
+  if(method==='POST'){
+   if(sessionId||parsed.search||keys!=='session_id,user_id,workspace_id'||body.workspace_id!==workspaceId||body.user_id!==userId||!uuid.test(String(body.session_id)))return false;
+   sessionId=body.session_id;
+   return true;
+  }
+  if(method!=='PATCH'||!sessionId||[...parsed.searchParams].length!==3||
+   parsed.searchParams.get('workspace_id')!=='eq.'+workspaceId||
+   parsed.searchParams.get('user_id')!=='eq.'+userId||
+   parsed.searchParams.get('session_id')!=='eq.'+sessionId)return false;
+  if(keys!=='last_activity'&&keys!=='last_activity,terminated_at')return false;
+  return typeof body.last_activity==='string'&&Number.isFinite(Date.parse(body.last_activity))&&
+   (keys==='last_activity'||body.terminated_at===body.last_activity);
+ };
+}
 export function createReadObserver(){
  const pending=new Set(),rows=[],requestSamples=new WeakMap();
- return {blockedWrites:0,attach(page){
+ return {blockedWrites:0,presenceFailures:0,attach(page){
   page.on('request',request=>{
    const operation=classifyFuelTransRead(request.url());
    if(operation){const sample={operation,start:performance.now(),status:null,bytes:null,ms:null};
     pending.add(sample);requestSamples.set(request,sample);}
   });
   page.on('response',response=>{
+    if(isFuelTransPresenceWrite(response.url(),response.request().method())&&!response.ok())this.presenceFailures++;
    const sample=requestSamples.get(response.request());
    if(sample)sample.status=response.status();
   });
@@ -38,6 +67,7 @@ export function createReadObserver(){
     .finally(()=>{pending.delete(sample);rows.push(sample);});
   });
   page.on('requestfailed',request=>{
+   if(isFuelTransPresenceWrite(request.url(),request.method()))this.presenceFailures++;
    const sample=requestSamples.get(request);
    if(sample){sample.ms=performance.now()-sample.start;pending.delete(sample);rows.push(sample);}
   });
@@ -57,7 +87,8 @@ export async function runFuelTransPerformance({openActor,actor}){
   limitations:['Real PostgREST signed reads; existing host handshake and optional services emulated.',
    'Thirty warm navigation cycles per viewport; not full CRM startup.',
    'Automatic refresh disabled only inside the disposable browser to isolate navigation.',
-   'Response body sizes from Chromium request accounting; not network wire totals.']};
+   'Response body sizes from Chromium request accounting; not network wire totals.',
+    'Only signed tab-owned session lifecycle writes are permitted; presence traffic is excluded from ticket-read metrics.']};
  const twoFrames=page=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
  for(const [name,viewport] of [['desktop',{width:1440,height:900}],['mobile-viewport',{width:390,height:844}]]){
   const observe=createReadObserver();
@@ -87,7 +118,8 @@ export async function runFuelTransPerformance({openActor,actor}){
      responseBytes:reads.reduce((n,row)=>n+row.bytes,0),
      maxReadMs:Math.max(...reads.map(row=>row.ms))});
    }
-   assert.equal(observe.blockedWrites,0);
+   assert.equal(observe.blockedWrites,0,'No writes outside the tab-owned presence lifecycle');
+   assert.equal(observe.presenceFailures,0,'Signed presence writes must succeed');
    report.profiles[name]=Object.fromEntries(Object.entries(samples).map(([view,rows])=>[
     view,summarizeRows(rows,['readyMs','requests','countRequests','responseBytes','maxReadMs'])
    ]));
