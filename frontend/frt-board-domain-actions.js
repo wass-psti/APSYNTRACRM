@@ -14,6 +14,7 @@ const spec=Object.freeze({
 });
 export const frtActionSpec=code=>Object.prototype.hasOwnProperty.call(spec,code)?spec[code]:null;
 const fingerprint=d=>JSON.stringify({status:d.status,liquidationStatus:d.liquidationStatus,
+ liquidationSettled:d.liquidationSettled,liquidationBalance:d.liquidationBalance,
  financeApproved:d.financeApproved,transferConfirmed:d.transferConfirmed,closed:d.closed,
  workflow:d.workflow.map(x=>[x.code,x.candidate])});
 export async function executeFRTDomainAction({auth,api,requestId,companyCode,

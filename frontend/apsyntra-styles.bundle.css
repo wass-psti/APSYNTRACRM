@@ -19377,6 +19377,22 @@ body:has(#app .frt-reference-detail)>.modal-backdrop{z-index:1301}
 .modal-backdrop :is(.frt-action-review,.frt-liquidation-workspace) .note{margin:0;padding:12px 14px;background:var(--fw-surface);border:1px solid var(--fw-line);border-radius:8px;color:var(--fw-muted);line-height:1.5}
 @media(max-width:600px){.modal-backdrop .frt-liquidation-receipt-grid{grid-template-columns:minmax(0,1fr)}.modal-backdrop .frt-liquidation-receipt-grid label:first-child{grid-column:auto}.modal-backdrop .frt-liquidation-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.modal-backdrop .frt-liquidation-summary>div{padding:10px}.modal-backdrop .frt-liquidation-summary strong{font-size:14px}}
 
+.modal-backdrop .frt-liquidation-history{display:grid;gap:10px;min-width:0}
+.modal-backdrop .frt-liquidation-history>h3{display:flex;align-items:center;gap:8px;margin:0;font-size:15px}
+.modal-backdrop .frt-liquidation-history-entry{display:grid;gap:10px;min-width:0;padding:13px;border:1px solid var(--fw-line);border-radius:10px;background:var(--fw-surface)}
+.modal-backdrop .frt-liquidation-history-entry>header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.modal-backdrop .frt-liquidation-history-entry>header span{font-size:12px;color:var(--fw-muted)}
+.modal-backdrop .frt-liquidation-review-state{margin-left:auto}
+.modal-backdrop .frt-liquidation-history-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px}
+.modal-backdrop .frt-liquidation-history-metrics>span{display:grid;gap:4px;font-size:12px;color:var(--fw-muted)}
+.modal-backdrop .frt-liquidation-history-metrics strong{font-size:14px;color:var(--fw-fg);font-variant-numeric:tabular-nums}
+.modal-backdrop .frt-liquidation-history-notes{margin:0;overflow-wrap:anywhere}
+.modal-backdrop .frt-liquidation-history-items,.modal-backdrop .frt-liquidation-history-files{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.modal-backdrop .frt-liquidation-history-items li{display:flex;justify-content:space-between;gap:12px;padding-top:6px;border-top:1px solid var(--fw-line);font-size:13px}
+.modal-backdrop .frt-liquidation-history-items strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.modal-backdrop .frt-liquidation-history-files li{display:flex;align-items:center;gap:7px;min-width:0;font-size:12px;color:var(--fw-muted);overflow-wrap:anywhere}
+@media(max-width:560px){.modal-backdrop .frt-liquidation-history-review-state{margin-left:0}.modal-backdrop .frt-liquidation-history-entry{padding:10px}}
+
 /* frontend/frt-collaboration.css */
 /* Fund Release Tracker discussion, activity and notification panels. */
 .frt-collab-panel{width:min(920px,calc(100vw - 28px));max-width:920px;max-height:min(86vh,900px);overflow:auto}
