@@ -41,7 +41,7 @@ function fixture({foreign=false,denied=false,stale=false,readOnly=false}={}){
   }
   throw Error('Unexpected RPC '+name);
  }};
- return {auth,api,calls,get mutations(){return calls.filter(x=>x==='frt_submit_liquidation_v2').length;}};
+ return {auth,api,calls,setStored(value){stored=value;},get mutations(){return calls.filter(x=>x==='frt_submit_liquidation_v2').length;}};
 }
 test('multiple receipts reconcile decimal cents without floating point loss',()=>{
  assert.deepEqual(validateFRTReceipts(items),{
@@ -126,4 +126,16 @@ test('saved liquidation summary distinguishes To Return, Excess and Balanced sta
  assert.match(renderFRTLiquidationForm({...base,spentAmount:'30.00',remainingAmount:'70.00',settled:false}),/To Return/);
  assert.match(renderFRTLiquidationForm({...base,spentAmount:'105.00',remainingAmount:'-5.00',settled:true,reconciliationState:'OVERAGE_RECORDED'}),/Excess/);
  assert.match(renderFRTLiquidationForm({...base,spentAmount:'100.00',remainingAmount:'0.00',settled:true,reconciliationState:'BALANCED'}),/Balanced/);
+});
+
+test('signed readback rejects receipt totals that do not equal each historical submission',async()=>{
+ const f=fixture();
+ const submissionId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+ const revision='2026-11-13T12:00:00Z';
+ f.setStored({...snapshot,eligible:true,settled:false,revision,spentAmount:'50.00',remainingAmount:'50.00',
+  reconciliationState:'UNLIQUIDATED',submissionCount:1,latestSubmissionId:submissionId,
+  items,submissions:[{id:submissionId,revision,submittedAt:revision,totalSpent:'49.99',
+   cumulativeSpentAmount:'49.99',remainingAmount:'50.01',reviewedAt:null,items,attachments:[]}]});
+ await assert.rejects(()=>loadFRTLiquidation({...f,workspaceId:ws,requestId,allowedRequestIds:[requestId]}),
+  /receipt totals differ/);
 });
