@@ -202,17 +202,21 @@ function layout(content){
   const editing=!routeChanged&&currentMain?.contains(active)&&
    active?.matches?.('input,textarea,select,[contenteditable="true"]');
   const dirty=!routeChanged&&dirtyControlTracker.hasDirtyControls();
-  if(currentMain&&nextMain&&!editing&&!dirty&&currentMain.innerHTML!==nextMain.innerHTML){
-   const scrollTop=currentMain.scrollTop,scrollLeft=currentMain.scrollLeft;
-   const pageTop=doc.defaultView?.scrollY;
-   const focusKey=active&&currentMain.contains(active)?{
+  if(currentMain&&nextMain&&!editing&&!dirty){
+   const markupChanged=currentMain.innerHTML!==nextMain.innerHTML;
+   const scrollTop=routeChanged?0:currentMain.scrollTop;
+   const scrollLeft=routeChanged?0:currentMain.scrollLeft;
+   const pageTop=routeChanged?0:doc.defaultView?.scrollY;
+   const focusKey=!routeChanged&&active&&currentMain.contains(active)?{
     id:active.id||'',action:active.dataset?.action||'',dataId:active.dataset?.id||'',
     href:active.getAttribute?.('href')||'',name:active.getAttribute?.('name')||''
    }:null;
-   currentMain.innerHTML=nextMain.innerHTML;
-   currentMain.scrollTop=scrollTop;currentMain.scrollLeft=scrollLeft;
-   if(Number.isFinite(pageTop)&&doc.defaultView?.scrollY!==pageTop)doc.defaultView.scrollTo(0,pageTop);
-   if(focusKey){
+   if(markupChanged)currentMain.innerHTML=nextMain.innerHTML;
+   if(routeChanged||markupChanged){
+    currentMain.scrollTop=scrollTop;currentMain.scrollLeft=scrollLeft;
+    if(Number.isFinite(pageTop)&&doc.defaultView?.scrollY!==pageTop)doc.defaultView?.scrollTo?.(0,pageTop);
+   }
+   if(focusKey&&markupChanged){
     const focusables=[...currentMain.querySelectorAll('button,a,input,select,textarea,[tabindex]')];
     const target=focusables.find(element=>focusKey.id&&element.id===focusKey.id)||
      focusables.find(element=>focusKey.action&&element.dataset.action===focusKey.action&&
