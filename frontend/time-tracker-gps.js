@@ -151,143 +151,8 @@ const bars=items=>'<div class="tt-gps-bars">'+items.map(([label,count,max,suffix
  '<div class="tt-gps-bar"><span>'+esc(label)+'</span><progress max="'+
  Math.max(1,max)+'" value="'+Math.max(0,count)+'"></progress><strong>'+
  esc(suffix||count)+'</strong></div>').join('')+'</div>';
-const GEOFENCE_WORK_LOCATIONS=Object.freeze(['Office-Base Duty','Local Field Works']);
-const geofenceKindLabel=kind=>kind==='office'?'Office':'Field works';
-const geofenceCoord=value=>Number.isFinite(Number(value))?Number(value).toFixed(6):'—';
-
-/** CP-TT-GEOFENCE-01 configuration. Latitude first, then longitude, in every
- * form and every table row, matching how the coordinates are written down. */
-function geofenceSitesTable(sites,busy){
- if(!sites.length)return '<p class="tt-gps-empty-list">No sites yet. '+
-  'Add one below to start enforcing a clock-in radius.</p>';
- return '<div class="tt-gps-fence-table" role="table" aria-label="Geofence sites">'+
-  '<div class="tt-gps-fence-row tt-gps-fence-head" role="row">'+
-  ['Site','Type','Latitude','Longitude','Radius','Pinned','Status',''].map(h=>
-   '<span role="columnheader">'+esc(h)+'</span>').join('')+'</div>'+
-  sites.map(site=>'<div class="tt-gps-fence-row" role="row">'+
-   '<span role="cell"><strong>'+esc(site.name)+'</strong></span>'+
-   '<span role="cell">'+esc(geofenceKindLabel(site.kind))+'</span>'+
-   '<span role="cell" class="tt-gps-fence-coord">'+esc(geofenceCoord(site.latitude))+'</span>'+
-   '<span role="cell" class="tt-gps-fence-coord">'+esc(geofenceCoord(site.longitude))+'</span>'+
-   '<span role="cell">'+esc(String(site.radiusM))+' m</span>'+
-   '<span role="cell">'+esc(String(site.assignedCount||0))+'</span>'+
-   '<span role="cell">'+(site.enabled?'Enforced':'Off')+'</span>'+
-   '<span role="cell" class="tt-gps-fence-actions">'+
-    '<button type="button" data-action="tt-fence-edit" data-site="'+esc(site.id)+'"'+
-     (busy?' disabled':'')+'>Edit</button>'+
-    '<button type="button" data-action="tt-fence-delete" data-site="'+esc(site.id)+'"'+
-     (busy?' disabled':'')+'>Delete</button></span>'+
-   '</div>').join('')+'</div>';
-}
-
-function geofenceSiteForm(draft,busy){
- const editing=!!draft.id;
- const value=(key,fallback='')=>draft[key]===undefined||draft[key]===null?fallback:String(draft[key]);
- return '<form id="tt-fence-site-form" class="tt-gps-fence-form" aria-label="Geofence site">'+
-  '<h4>'+(editing?'Edit site':'Add a site')+'</h4>'+
-  '<div class="tt-gps-fence-grid">'+
-  '<label for="tt-fence-name">Site name<input id="tt-fence-name" name="name" type="text" '+
-   'maxlength="80" required value="'+esc(value('name'))+'" placeholder="Cebu Office"></label>'+
-  '<label for="tt-fence-kind">Type<select id="tt-fence-kind" name="kind">'+
-   [['office','Office'],['field','Field works']].map(([k,label])=>
-    '<option value="'+k+'"'+(value('kind','office')===k?' selected':'')+'>'+label+'</option>').join('')+
-   '</select></label>'+
-  '<label for="tt-fence-lat">Latitude<input id="tt-fence-lat" name="latitude" type="number" '+
-   'step="any" min="-90" max="90" required value="'+esc(value('latitude'))+'" '+
-   'placeholder="10.305414412858022"></label>'+
-  '<label for="tt-fence-lon">Longitude<input id="tt-fence-lon" name="longitude" type="number" '+
-   'step="any" min="-180" max="180" required value="'+esc(value('longitude'))+'" '+
-   'placeholder="123.9544408512163"></label>'+
-  '<label for="tt-fence-radius">Radius (metres)<input id="tt-fence-radius" name="radius" '+
-   'type="number" min="50" max="50000" step="10" required value="'+esc(value('radiusM','400'))+'"></label>'+
-  '<label class="tt-gps-fence-check" for="tt-fence-enabled">'+
-   '<input id="tt-fence-enabled" name="enabled" type="checkbox"'+
-   (value('enabled','true')==='false'?'':' checked')+'> Enforce this site</label>'+
-  '</div>'+
-  '<div class="tt-gps-fence-form-actions">'+
-   '<button type="submit"'+(busy?' disabled':'')+'>'+(editing?'Save site':'Add site')+'</button>'+
-   (editing?'<button type="button" data-action="tt-fence-cancel"'+(busy?' disabled':'')+
-    '>Cancel</button>':'')+'</div></form>';
-}
-
-function geofenceAssignForm(geofence,draft,directory,busy){
- const sites=(geofence.sites||[]).filter(x=>x.enabled);
- const location=draft.workLocation||GEOFENCE_WORK_LOCATIONS[0];
- const kind=location==='Office-Base Duty'?'office':'field';
- const choices=sites.filter(x=>x.kind===kind);
- const people=Array.isArray(directory)?directory:[];
- return '<form id="tt-fence-assign-form" class="tt-gps-fence-form" aria-label="Assign a site to an employee">'+
-  '<h4>Assign a site to an employee</h4>'+
-  '<div class="tt-gps-fence-grid">'+
-  '<label for="tt-fence-user">Employee<select id="tt-fence-user" name="userId" required>'+
-   '<option value="">Choose an employee</option>'+
-   people.map(u=>'<option value="'+esc(u.id)+'"'+(draft.userId===u.id?' selected':'')+'>'+
-    esc(u.display_name||u.email||'Workforce member')+'</option>').join('')+
-   '</select></label>'+
-  '<label for="tt-fence-location">Work location<select id="tt-fence-location" name="workLocation">'+
-   GEOFENCE_WORK_LOCATIONS.map(x=>'<option value="'+esc(x)+'"'+
-    (location===x?' selected':'')+'>'+esc(x)+'</option>').join('')+
-   '</select></label>'+
-  '<label for="tt-fence-site">Site<select id="tt-fence-site" name="siteId">'+
-   '<option value="">No site — not checked</option>'+
-   choices.map(x=>'<option value="'+esc(x.id)+'"'+(draft.siteId===x.id?' selected':'')+'>'+
-    esc(x.name)+'</option>').join('')+
-   '</select></label>'+
-  '</div>'+
-  '<div class="tt-gps-fence-form-actions">'+
-   '<button type="submit"'+(busy?' disabled':'')+'>Save assignment</button></div>'+
-  (choices.length?'':'<p class="tt-gps-note">Add an enforced '+esc(geofenceKindLabel(kind))+
-   ' site first.</p>')+'</form>';
-}
-
-function geofenceAssignmentList(assignments){
- if(!assignments.length)return '<p class="tt-gps-empty-list">Nobody is pinned to a specific site. '+
-  'Office staff may clock in at any office; field work is not checked until a site is assigned.</p>';
- return '<ul class="tt-gps-fence-assignments">'+assignments.map(a=>
-  '<li><strong>'+esc(a.name)+'</strong> · '+esc(a.workLocation)+' → '+esc(a.siteName)+'</li>').join('')+
-  '</ul>';
-}
-
-function geofencePanel({geofence,draft,assignDraft,busy,error,success,directory}){
- if(!geofence)return '<p class="tt-gps-note">Loading the enforced geofence…</p>';
- const sites=Array.isArray(geofence.sites)?geofence.sites:[];
- const enforced=geofence.enforced===true;
- const mine=Array.isArray(geofence.myAssignments)?geofence.myAssignments:[];
- const banner='<p class="tt-gps-note'+(enforced?' is-enforced':'')+'">'+
-  (enforced
-   ?'<strong>Clock-in is enforced.</strong> An employee choosing Office-Base Duty or Local Field '+
-    'Works must be inside the radius of an approved site, or the clock-in is refused.'
-   :'<strong>No site is enforced yet.</strong> Clock-in is accepted from anywhere until at '+
-    'least one site below is enforced.')+'</p>';
- const own=mine.length
-  ?'<div class="tt-gps-fence-mine"><h4>Your assigned sites</h4>'+
-   '<ul class="tt-gps-fence-assignments">'+mine.map(a=>'<li><strong>'+esc(a.workLocation)+
-    '</strong> → '+esc(a.siteName)+' · within '+esc(String(a.radiusM))+' m of '+
-    esc(geofenceCoord(a.latitude))+', '+esc(geofenceCoord(a.longitude))+'</li>').join('')+
-   '</ul></div>'
-  :'';
- if(geofence.canManage!==true){
-  return banner+own+
-   (sites.length?'<div class="tt-gps-fence-mine"><h4>Approved sites</h4>'+
-    '<ul class="tt-gps-fence-assignments">'+sites.filter(x=>x.enabled).map(x=>
-     '<li><strong>'+esc(x.name)+'</strong> · '+esc(geofenceKindLabel(x.kind))+' · within '+
-     esc(String(x.radiusM))+' m</li>').join('')+'</ul></div>':'');
- }
- return banner+
-  (error?'<p class="tt-gps-error" role="alert">'+esc(error)+'</p>':'')+
-  (success?'<p class="tt-gps-note" role="status">'+esc(success)+'</p>':'')+
-  '<div class="tt-gps-fence-admin">'+
-   geofenceSitesTable(sites,busy)+
-   geofenceSiteForm(draft||{},busy)+
-   geofenceAssignForm(geofence,assignDraft||{},directory,busy)+
-   geofenceAssignmentList(Array.isArray(geofence.assignments)?geofence.assignments:[])+
-  '</div>'+own;
-}
-
 export function renderTimeTrackerGps({
- data=null,eligible=false,view='map',filters={},loading=false,error='',now=new Date(),mapEnabled=false,
- geofence=null,geofenceDraft={},geofenceAssignDraft={},geofenceBusy=false,geofenceError='',
- geofenceSuccess='',directory=[]
+ data=null,eligible=false,view='map',filters={},loading=false,error='',now=new Date(),mapEnabled=false
 }={}){
  if(!eligible)return '<section class="tt-gps"><p class="tt-gps-restricted">Privileged GPS authorization required.</p></section>';
  const tab=TT_GPS_VIEWS.includes(view)?view:'map',s=summarizeGps(data,filters);
@@ -315,10 +180,7 @@ export function renderTimeTrackerGps({
   panel('Recorded attendance locations',
    'Signed clock-in and clock-out fixes in the selected date range.',list(s.points));
  if(tab==='geofence'){
-  content=geofencePanel({geofence,draft:geofenceDraft,assignDraft:geofenceAssignDraft,
-    busy:geofenceBusy,error:geofenceError,success:geofenceSuccess,directory})+
-   '<p class="tt-gps-note">The comparison below is ad-hoc measurement against a recorded fix. '+
-   'It does not change the enforced rules above.</p>'+
+  content='<p class="tt-gps-note">Ad-hoc distance comparison only. No enforced geofence is configured.</p>'+
    '<div class="tt-gps-compare-controls"><label for="tt-gps-reference">Reference location<select id="tt-gps-reference">'+
    '<option value="">Choose a recorded fix</option>'+
    s.latest.map(p=>'<option value="'+esc(p.recordId+':'+p.kind)+'"'+
@@ -378,7 +240,7 @@ export function renderTimeTrackerGps({
   (error?'<p class="tt-gps-error" role="alert">'+esc(error)+'</p>':'')+
   controls+(loading?'<p class="tt-gps-loading" role="status">Checking signed GPS records…</p>':'')+
   content+
-  '<p class="tt-gps-note tt-gps-privacy">Every TimeTracker member of this workspace can read these recorded clock-in and clock-out positions, their own and their co-workers&#39;. '+
+  '<p class="tt-gps-note tt-gps-privacy">Only bootstrap administrators and assigned TimeTracker Supervisors may read signed GPS evidence. '+
   'This street map shows recorded event coordinates, not continuous tracking or satellite imagery. The public tile service receives requests for the approximate displayed area after signed GPS authorization.</p>'+
   '</section>';
 }

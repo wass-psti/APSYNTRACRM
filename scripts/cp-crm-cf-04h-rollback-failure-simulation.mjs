@@ -10,28 +10,6 @@ import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 
 const workflow = await readFile('.github/workflows/apsyntra-frontend.yml', 'utf8');
-assert.match(workflow, /wrangler@4[.]166[.]0 deployments status --name apsyntracrm --json/);
-assert.match(workflow, /node scripts\/cloudflare-active-rollback-version[.]mjs/);
-const activeVersionId = '829e5dc4-2321-41a6-b229-503f62aec15d';
-const olderVersionId = 'b506793f-c924-4372-a210-297251a49148';
-const activeVersions = [{ version_id: activeVersionId, percentage: 100 }];
-const select = input => spawnSync(process.execPath, ['scripts/cloudflare-active-rollback-version.mjs'], {
-  input: JSON.stringify(input), encoding: 'utf8'
-});
-const selected = select({ id: olderVersionId, versions: activeVersions });
-assert.equal(selected.status, 0, selected.stderr);
-assert.equal(selected.stdout, activeVersionId);
-for (const input of [
-  [{ id: olderVersionId }, { id: activeVersionId }],
-  { versions: [] },
-  { versions: [{ version_id: activeVersionId, percentage: 95 }, { version_id: olderVersionId, percentage: 5 }] },
-  { versions: [{ version_id: 'not-a-uuid', percentage: 100 }] },
-  { versions: [{ version_id: activeVersionId, percentage: 33 }] }
-]) {
-  const rejected = select(input);
-  assert.notEqual(rejected.status, 0);
-  assert.equal(rejected.stdout, '');
-}
 const rollbackStart = workflow.indexOf('- name: Roll back the Worker if post-deployment acceptance fails');
 const verifyStart = workflow.indexOf('- name: Verify production availability after rollback', rollbackStart);
 const nextJob = workflow.indexOf('\n  disposable-postgres:', verifyStart);
@@ -98,7 +76,7 @@ try {
     ...process.env,
     PATH: bin + ':' + process.env.PATH,
     ACTIVE_VERSION_FILE: stateFile,
-    ROLLBACK_TARGET: activeVersionId,
+    ROLLBACK_TARGET: 'previous-production-version',
     GITHUB_SHA: 'cp-crm-cf-04h-test-commit',
     EXPECTED_ROOT_SHA256: sha256('restored-worker-root-v1'),
     EXPECTED_APP_SHA256: sha256('restored-worker-app-v1'),
@@ -106,8 +84,8 @@ try {
   };
   const rollback = spawnSync('bash', ['-euo', 'pipefail', '-c', rollbackCommand], {encoding:'utf8', env});
   assert.equal(rollback.status, 0, rollback.stderr || rollback.stdout);
-  assert.equal(rollback.stdout.trim(), 'MOCK_WRANGLER_ROLLBACK_PASS ' + activeVersionId);
-  assert.equal((await readFile(stateFile, 'utf8')).trim(), activeVersionId);
+  assert.match(rollback.stdout, /MOCK_WRANGLER_ROLLBACK_PASS previous-production-version/);
+  assert.equal((await readFile(stateFile, 'utf8')).trim(), 'previous-production-version');
 
   const verify = spawnSync('bash', ['-euo', 'pipefail', '-c', verifyScript], {encoding:'utf8', env});
   assert.equal(verify.status, 0, verify.stderr || verify.stdout);

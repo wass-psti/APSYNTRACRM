@@ -16,11 +16,6 @@ export function createDirtyControlTracker(root){
   hasDirtyControls(){
    return [...root.querySelectorAll(EDITABLE_CONTROL_SELECTOR)].some(control=>dirty.has(control));
   },
-  clearWithin(container){
-   if(!container)return;
-   if(container.matches?.(EDITABLE_CONTROL_SELECTOR))dirty.delete(container);
-   for(const control of container.querySelectorAll?.(EDITABLE_CONTROL_SELECTOR)||[])dirty.delete(control);
-  },
   dispose(){
    root.removeEventListener('input',markDirty,true);
    root.removeEventListener('change',markDirty,true);

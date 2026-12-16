@@ -1,0 +1,7 @@
+# Revision 122 — Group heading presentation
+
+Apply over Revision 121. Replaces the expanded ordinary-board group triangle with an outlined SVG chevron, adjusts the title/count typography and spacing, and conceals the existing group action trigger while idle. The action is visible on hover, focus, when opened, and on touch-only devices. Existing group color, title, permissions, collapse handling, archived-count qualifiers and partially loaded count qualifiers are retained.
+
+Counts use the verified board primary label with common singular/plural inflection. Unusual custom terminology may need an explicit singular/plural setting in a future revision. The count formatter accepts a positive integer subitem count and supports the reference's `14 Activities / 5 Subitems` format; the current ordinary-board reader has no verified subitem count, so it does not supply that parameter or invent counts. Collapsed rollups, board-wide grouped projections and module-specific boards are unchanged.
+
+No SQL, data mutations or dependencies added. Includes an updated app.js; review independent modifications before replacement. Targeted Node tests: 209 passed (board acceptance, group counts and FuelTrack rename), including static module linking. Isolated Chromium fixture checked heading appearance and action visibility, not full application navigation or signed backend behavior. Preview uses fixture records, not live board data.

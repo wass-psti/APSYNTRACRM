@@ -1001,31 +1001,3 @@ test('independent signed history reads are dispatched before awaiting the attend
   assert.ok(snapshot.indexOf(name)>snapshot.indexOf('const access=await this.access')&&snapshot.indexOf(name)<readStart);
  assert.match(snapshot,/await checkIdentity\(this.auth,this.api,access,boardId\)/);
 });
-
-test('OT bookmark opens directly with one complete signed attendance read',()=>{
- const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- assert.match(source,/const timeTrackerView=tab==='attendance'\?parseTimeTrackerSectionRoute\(location\.hash\):null/);
- assert.match(source,/timeTrackerView==='ot'&&!isSharedOjtActor\(\)\)\s*state\.ttView='ot';\s*await loadTimeTracker\(/);
- assert.match(source,/timeTracker\.snapshot\(state\.boardId,\{\s*clockOnly,nativeContext\s*\}\)/);
- assert.match(source,/const requiresDetail=next!=='clock'&&state\.ttAttendance\?\.ojtRoster\?\.mode!=='SHARED_LOGIN'&&state\.ttAttendance\?\.clockOnly===true;/);
-});
-
-test('React Log does not mount its controls over a Clock-only signed snapshot',()=>{
- const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- const renderStart=source.indexOf('function renderTimeTrackerApplication(){');
- const reactLog=source.slice(source.indexOf(" if(state.ttView==='log'){",renderStart),
-  source.indexOf(' timeTrackerReactMarkup = renderTimeTrackerNative({',renderStart));
- assert.match(reactLog,/if\(snapshot\?\.status==='VERIFIED_READ'&&snapshot\.clockOnly!==true\)\{/);
-});
-
-test('full signed attendance is ready for both OT and Log without a second snapshot',async()=>{
- for(const role of ['System Admin','IT Administrator','HR','Employee','Supervisor']){
-  const {client,rpcCalls}=setup({role});
-  const result=await client.snapshot(board);
-  assert.equal(result.status,'VERIFIED_READ',role);
-  assert.equal(result.clockOnly,false,role);
-  assert.ok(result.log,role);
-  assert.ok(Array.isArray(result.otRequests),role);
-  assert.equal(rpcCalls('timetracker_ot_snapshot'),1,role);
- }
-});

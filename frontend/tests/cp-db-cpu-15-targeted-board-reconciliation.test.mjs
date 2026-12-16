@@ -13,7 +13,7 @@ test('non-broadcast reconciliation retains authoritative workspace catalog refre
 });
 
 test('broadcasts outside an open board retain workspace catalog refresh',()=>{
- for(const view of ['boards','overview','settings','foundation','native-application-access'])
+ for(const view of ['boards','overview','settings','foundation','role-configuration'])
   assert.equal(shouldRefreshWorkspaceBoardList({reason:'broadcast',view}),true,view);
 });
 

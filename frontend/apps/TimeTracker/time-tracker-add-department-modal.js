@@ -1,4 +1,3 @@
-import {isOverlayDismissClick} from '../../form-dismissal.js';
 /** Isolated UI for TimeTracker > Employees > Add department.
  * Signed catalog mutations remain owned by the caller, not this dialog.
  */
@@ -108,7 +107,9 @@ export function openTimeTrackerAddDepartmentModal({
  input.addEventListener('input',updateState);
  input.addEventListener('blur',()=>{touched=true;updateState();});
  backdrop.addEventListener('click',event=>{
-  if(isOverlayDismissClick(event,backdrop,'[data-tt-department-dismiss]'))close();
+  if(event.target.closest?.('[data-tt-department-dismiss]')){close();return;}
+  // Do not discard a partially entered department by clicking outside.
+  if(event.target===backdrop&&!input.value.trim())close();
  });
  backdrop.addEventListener('keydown',event=>{
   if(event.key==='Escape'){

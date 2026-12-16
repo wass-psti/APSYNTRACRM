@@ -15,14 +15,13 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {overviewIcon} from '../frontend/overview-visuals.js';
 import {boardIcon} from '../frontend/board-icons.js';
-import {sidebarPilotGroups,renderSidebarPilotGroup} from '../frontend/app-sidebar-pilot.js';
 
 const repo=fileURLToPath(new URL('..',import.meta.url));
 const shots=process.env.CP_SHELL_SHOTS||'';
 const app=readFileSync(join(repo,'frontend/app.js'),'utf8');
 const slice=(from,to)=>app.slice(app.indexOf(from),app.indexOf(to,app.indexOf(from)));
 const view=slice('function overviewBoardPreview(','function boardsPage(){');
-const card=slice('function boardCard(board,index,catalog){','function empty(');
+const card=slice('function boardCard(board,index){','function empty(');
 const boardResultsStart=app.indexOf('function dashboardBoardResults(');
 const boardResultsEnd=app.indexOf('\nfunction ',boardResultsStart+1);
 const boardResults=app.slice(boardResultsStart,boardResultsEnd);
@@ -47,10 +46,9 @@ const boardResultsMarkup=new Function('boards','e','boardIcon','overviewIcon',bo
 const sidebarMarkup=new Function('state','showEngineeringDiagnostics','location','isStandaloneApplicationBoard',
  'currentSidebarNavigation','navigationApplications','sidebarNav','renderWorkspaceSwitcher',
  'workspaceRelationLabel','workspaceName','appOrderScope','e','sidebarIcon','boardIcon',
- 'appSidebarPilotNavigation','renderSidebarPilotGroup',
  sidebarSource+';return sidebar();')(
  {boards:boards.slice(0,8),boardCatalogError:false,appOrder:null,context:{workspace_id:'fixture-workspace'}},
- ()=>false,{search:''},()=>false,()=>null,()=>[] ,()=>'',()=>'',()=>'',()=>'',()=>'',esc,()=>'',boardIcon,()=>sidebarPilotGroups(),renderSidebarPilotGroup);
+ ()=>false,{search:''},()=>false,()=>null,()=>[] ,()=>'',()=>'',()=>'',()=>'',()=>'',esc,()=>'',boardIcon);
 const render=new Function('state','name','e','overviewIcon','boardCard','empty','signedCrmRoleLabel','signedCrmIdentityLabel','workspaceRelationLabel',
  'TRADELINK_BOARD_ID','isStandaloneApplicationBoard',
  'boardCardActionState','BOARD_CARD_LIFECYCLE_ENABLED','trashBoardSelection','iconColor','publicBoardDescription','displayDate','boardIcon',
@@ -104,14 +102,6 @@ try{
  assert.deepEqual(await visibleBoards(),[],'board rows only appear while searching');
  assert.equal(await page.getByLabel('Search apps and boards').count(),1);
  if(shots)await page.screenshot({path:shots+'/dashboard.png',fullPage:true});
- const listButton=page.getByRole('button',{name:'List',exact:true});
- await listButton.focus();
- await page.keyboard.press('Space');
- assert.equal(await listButton.getAttribute('aria-pressed'),'true');
- assert.equal(await page.locator('.dash-app-grid').evaluate(grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length),1);
- assert.deepEqual(await visibleApps(),apps.map(app=>app.label));
- await search.focus();
- await search.blur();
  // "/" focuses search; typing filters apps and searches every board (not only the preview).
  await page.keyboard.press('/');
  assert.equal(await page.evaluate(()=>document.activeElement?.id),'dashboard-search');
@@ -143,9 +133,6 @@ try{
  await page.evaluate(()=>{const host=document.querySelector('.main-content');host.innerHTML=host.innerHTML;});
  await page.waitForFunction(()=>document.querySelector('#dashboard-search')?.value==='vendor');
  assert.deepEqual(await visibleBoards(),['Vendor onboarding']);
- assert.equal(await listButton.getAttribute('aria-pressed'),'true','layout persists after catalog refresh');
- await page.getByRole('button',{name:'Grid',exact:true}).click();
- assert.equal(await listButton.getAttribute('aria-pressed'),'false');
  await page.setViewportSize({width:390,height:844});
  await search.fill('');
  for(const theme of ['light','dark']){

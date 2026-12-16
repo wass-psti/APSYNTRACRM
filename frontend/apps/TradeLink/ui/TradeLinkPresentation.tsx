@@ -36,7 +36,6 @@ const actionIcons: Record<string, AppIconName> = {
   "tradelink-document-request-revision": "edit",
   "tradelink-document-review": "file-check",
   "tradelink-document-review-stage": "user-check",
-  "tradelink-document-repeat": "file-plus",
   "tradelink-document-revision-open": "folder-open",
   "tradelink-document-revision-print": "print",
   "tradelink-document-status-update": "refresh",
@@ -125,10 +124,6 @@ export function renderTradeLinkPresentation(
 
   if (icon) {
     return h(tag, props, <AppIcon name={icon} size={node.matches(".tl-module-short") ? 19 : 17} />);
-  }
-
-  if (tag === "a" && node.matches(".tl-reference-back-documents")) {
-    return h(tag, props, <AppIcon name="arrow-left" size={16} />, ...children);
   }
 
   if (tag !== "button") return undefined;

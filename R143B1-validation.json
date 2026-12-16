@@ -1,0 +1,21 @@
+{
+  "revision": "R143B1",
+  "scope": "runner-only, no application or database changes",
+  "new_files_sha256": {
+    "README-R143B1.md": "6d946d45da01ef9e76ff89cc7cc73d332b3b425dbcdde1974fa6809e83b38ea8",
+    "scripts/r143b1-signed-browser.mjs": "ff9a80791d06dbe418ccd829275861d6686f0220b8932ca154239024217daebf",
+    "scripts/run-r143b1-recovery-windows.mjs": "d8f8b9d6bd8767fc260da251c4ece11f80e4c3903c448b5d368d3e4dfe73ba69",
+    "scripts/test-r143b1-confirmation.mjs": "e9c48b3f1cc69c11f1e8d8902ca3f15236e29d70f6fdb4aa8c6b8823a2224307"
+  },
+  "unchanged_sql_sha256": {
+    "r143b-local-recovery.sql": "189dc7c8944a25539d79013dfc474ea1d3670c738c42e32d96aad5fb9f7b95f6",
+    "r143b-smoke.sql": "23950fd2e024b3ec4a2cb535d1a51d1629b322d07465a861da08172563bda989"
+  },
+  "authoring_tests": {
+    "node_syntax_checks": 2,
+    "confirmation_unit_tests_passed": 6,
+    "chromium_fixture_checks_passed": 3,
+    "signed_application_runtime_verified": false,
+    "postgresql_replay_executed_here": false
+  }
+}

@@ -5,7 +5,6 @@
 import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,
  isApprovedPublicMaterialSourcingColumn} from './material-sourcing-schema-plan.js';
 import {parseProtectedSourcingValue} from './material-sourcing-application.js';
-import {materialIcon} from './apps/MaterialSourcing/presentation.js';
 import {ApiError} from './session.js';
 import {MATERIAL_SOURCING_DURABLE_CREATE_ENABLED} from './material-sourcing-atomic-create.js';
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({
@@ -42,8 +41,7 @@ export function materialAddPublicColumns(detail){
 function control(label,name,{placeholder='',type='text',required=false,
  choices=null,disabled=false,wide=false,value='',hint=''}={}){
  const id='mrh-add-'+name;
- const hasHelp=hint||disabled;
- const attrs=(hasHelp?' aria-describedby="'+id+'-help"':'')+(required&&!disabled?' required':'')+(disabled?' disabled':'')+
+ const attrs=(required&&!disabled?' required':'')+(disabled?' disabled':'')+
   (type==='number'?' min="0" step="any"':'')+
   (type!=='date'?' maxlength="'+(name==='description'||name==='vendor'?2000:240)+'"':'');
  const input=choices?'<select name="'+escape(name)+'" id="'+id+'"'+attrs+'>'+
@@ -55,51 +53,51 @@ function control(label,name,{placeholder='',type='text',required=false,
    ' placeholder="'+escape(placeholder)+'" value="'+escape(value)+'">';
  return '<div class="mrh-add-field'+(wide?' mrh-add-wide':'')+'">'+
   '<label for="'+id+'">'+escape(label)+(required&&!disabled?' <span aria-hidden="true">*</span>':'')+'</label>'+
-  input+(hasHelp?'<small id="'+id+'-help">'+escape(hint||'Column not activated')+'</small>':'')+'</div>';
+  input+(hint?'<small>'+escape(hint)+'</small>':disabled?'<small>Column not activated</small>':'')+'</div>';
 }
-export function renderMaterialSourcingAddMaterial(detail,{canCreate=false,requestorMode=false,showSetup=true}={}){
+export function renderMaterialSourcingAddMaterial(detail,{canCreate=false,showSetup=true}={}){
  const valid=detail?.board?.id===MATERIAL_SOURCING_BOARD_ID&&
  detail.board.name==='Material Request Hub'&&detail.board.status==='active'&&
  detail.groups?.some(g=>g.id===MATERIAL_SOURCING_GROUP.id&&g.title===MATERIAL_SOURCING_GROUP.title);
  if(!valid)return '<section role="alert">Original Material Sourcing group unavailable.</section>';
- if(!canCreate&&!requestorMode)return '<section class="mrh-add-unavailable" role="status">'+
+ if(!canCreate)return '<section class="mrh-add-unavailable" role="status">'+
   '<h3>Add Material</h3><p>This account can view materials, but material creation is not enabled for its current board permissions or Material Request Hub role.</p>'+
-  '<p>This account cannot save a register entry. If you need a material request, go to My Requests from All items.</p>'+
+  '<p>The existing creation workflow requires Material Request Hub ADMIN membership and board EDIT access. Review the current role and board assignment if creation is expected.</p>'+
   '<button type="button" class="secondary" data-action="mrh-show-items">Back to all items</button></section>';
  const columns=materialAddPublicColumns(detail);
  const enabled=name=>!!columns[name];
  const missing=['sourceType','brand','description','lead','due','rfq'].filter(key=>!enabled(key));
  return '<section class="mrh-add-wrap" aria-label="Add Material form">'+
   '<form id="mrh-add-material-form" class="mrh-add-form" novalidate>'+
-   '<header class="mrh-add-head"><span class="mrh-add-logo">'+materialIcon('plus')+'</span><div>'+
-    '<h3>New Material</h3><p>Add a new entry to the material register.</p></div><span class="ms-ui-form-legend">* Required fields</span></header>'+
-   '<div class="mrh-add-section"><h4>'+materialIcon('clipboard-list')+' Identification</h4>'+
+   '<header class="mrh-add-head"><span class="mrh-add-logo" aria-hidden="true">◇</span><div>'+
+    '<h3>New Material</h3><p>Fill in the material details</p></div></header>'+
+   '<div class="mrh-add-section"><h4><span aria-hidden="true">◇</span> Identification</h4>'+
     '<div class="mrh-add-fields">'+
-      control('Item name','partNumber',{placeholder:'Enter the item name or part number',required:true})+
-      control('Group','group',{value:'Main group',disabled:true,hint:'New entries are saved here'})+
+      control('Item name','partNumber',{placeholder:'Part number',required:true})+
+      control('Group','group',{value:'Main group',disabled:true,hint:'Original group is preserved'})+
       control('Source type','sourceType',{choices:['Local','Import'],required:enabled('sourceType'),disabled:!enabled('sourceType')})+
       control('Brand','brand',{placeholder:'Manufacturer',required:enabled('brand'),disabled:!enabled('brand')})+
       control('Material description','description',{type:'textarea',placeholder:'Full material specification…',wide:true,required:enabled('description'),disabled:!enabled('description')})+
     '</div></div>'+
-   '<div class="mrh-add-section"><h4>'+materialIcon('sliders-horizontal')+' '+(requestorMode?'Quantity &amp; Lead Time':'Pricing &amp; Cost')+'</h4>'+
+   '<div class="mrh-add-section"><h4><span aria-hidden="true">₱</span> Pricing &amp; Cost</h4>'+
     '<div class="mrh-add-fields mrh-add-three">'+
      control('Quantity','quantity',{type:'number',placeholder:'0',required:enabled('quantity'),disabled:!enabled('quantity')})+
-     (requestorMode?'':control('Buying price','buying',{type:'number',placeholder:'0.00'})+
+     control('Buying price','buying',{type:'number',placeholder:'0.00'})+
      control('Currency','currency',{choices:['PHP','USD','EUR']})+
      control('Shipping cost','shipping',{type:'number',placeholder:'0.00'})+
-     control('Ship. currency','shippingCurrency',{choices:['PHP','USD','EUR'],value:'PHP'}))+
-     control('Lead time (weeks)','lead',{type:'number',placeholder:'e.g. 4',disabled:!enabled('lead')})+
-    '</div>'+(requestorMode?'':'<p class="mrh-add-hint">Currency conversions are not calculated until verified exchange-rate data is available.</p>')+'</div>'+
-   '<div class="mrh-add-section"><h4>'+materialIcon('calendar')+' '+(requestorMode?'Schedule':'Supplier &amp; Schedule')+'</h4>'+
+     control('Ship. currency','shippingCurrency',{choices:['PHP','USD','EUR'],value:'PHP'})+
+     control('Leadtime (weeks)','lead',{type:'number',placeholder:'e.g. 4',disabled:!enabled('lead')})+
+    '</div><p class="mrh-add-hint">Currency conversions are not calculated until verified exchange-rate data is available.</p></div>'+
+   '<div class="mrh-add-section"><h4><span aria-hidden="true">▧</span> Supplier &amp; Schedule</h4>'+
     '<div class="mrh-add-fields">'+
-     (requestorMode?'':control('Vendor details','vendor',{placeholder:'Supplier'}))+
+     control('Vendor details','vendor',{placeholder:'Supplier'})+
      control('Date required','due',{type:'date',disabled:!enabled('due')})+
      control('RFQ Ref No','rfq',{placeholder:'Reference number',wide:true,disabled:!enabled('rfq')})+
     '</div></div>'+
    (missing.length&&showSetup?'<div class="mrh-add-activation-note" role="note">'+
     '<span>'+missing.length+' public sourcing fields need activation. This uses the existing signed board schema workflow.</span>'+
     '<button type="button" class="secondary" data-action="mrh-activate-public">Enable missing fields</button></div>':missing.length?'<p role="status">Some material fields are unavailable. Ask your board administrator to review the configured fields.</p>':'')+
-   '<footer class="mrh-add-actions"><button type="submit" class="primary" data-mrh-add-submit>'+materialIcon('plus')+' Add Material</button>'+
+   '<footer class="mrh-add-actions"><button type="submit" class="primary" data-mrh-add-submit>＋ Add Material</button>'+
     (MATERIAL_SOURCING_DURABLE_CREATE_ENABLED?'<button type="button" class="secondary" data-action="mrh-recover-create">Recover previous save</button>':'')+
     '<button type="button" class="secondary" data-action="mrh-show-items">Cancel</button>'+
     '<p role="status" aria-live="polite" data-mrh-add-status></p></footer>'+

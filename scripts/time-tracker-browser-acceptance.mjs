@@ -204,19 +204,6 @@ try {
         departments: [{ name: "Engineering" }, { name: "OJT" }],
       },
     ).patch;
-    // Minute-only entry remains valid; verify a seconds-only correction too.
-    adminInput.value = "06:05:37 PM";
-    const adminSecondsPatch = buildTimeTrackerAdminPatch(
-      new FormData(host.querySelector("#tt-attendance-admin-form")),
-      {
-        mode: "single",
-        record: {
-          clockIn: { timestamp: "2026-11-20T10:05:00.000Z" },
-          clockOut: null,
-        },
-        departments: [{ name: "Engineering" }, { name: "OJT" }],
-      },
-    ).patch;
     return {
       midnight: formatTimeTrackerClock("2026-11-20T16:00:00Z"),
       noon: formatTimeTrackerClock("2026-11-20T04:00:00Z"),
@@ -246,7 +233,6 @@ try {
       adminDateType: adminDate?.type,
       adminDateValue: adminDate?.value,
       adminPatch,
-      adminSecondsPatch,
     };
   });
   assert.equal(twelveHour.midnight, "12:00 AM");
@@ -274,14 +260,11 @@ try {
   assert.equal(twelveHour.otProgress, 150);
   assert.equal(twelveHour.otReasonCount, "26 / 500");
   assert.equal(twelveHour.adminType, "text");
-  assert.equal(twelveHour.adminValue, "06:05:00 PM");
+  assert.equal(twelveHour.adminValue, "06:05 PM");
   assert.equal(twelveHour.adminDateType, "date");
   assert.equal(twelveHour.adminDateValue, "2026-11-20");
   assert.deepEqual(twelveHour.adminPatch, {
     clockInAt: "2026-11-20T10:06:00.000Z",
-  });
-  assert.deepEqual(twelveHour.adminSecondsPatch, {
-    clockInAt: "2026-11-20T10:05:37.000Z",
   });
 
   const desktopLayout = await page.evaluate(() => {

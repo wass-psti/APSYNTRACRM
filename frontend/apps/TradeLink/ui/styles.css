@@ -1554,7 +1554,7 @@ html[data-aps-monday-theme="dark"] .tl-react-document-editor
   color: var(--tl-ui-muted);
 }
 
-:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-action-button:not(.tl-reference-new-draft) {
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-action-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2558,6 +2558,62 @@ html[data-aps-monday-theme="dark"] #app#app .aps-app-reference .tl-react-app-roo
 :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-ref-row-action-trigger:hover {
   border-color: var(--tl-ui-primary);
   color: var(--tl-ui-primary);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-ref-actions-menu[popover] {
+  min-width: 220px;
+  max-width: min(340px, calc(100vw - 24px));
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 12px;
+  background: var(--tl-ui-panel);
+  color: var(--tl-ui-text);
+  box-shadow: 0 16px 42px rgb(15 23 42 / 18%);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-ref-actions-menu :is(button, a) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  width: 100%;
+  min-height: 36px;
+  margin: 2px 0;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tl-ui-text);
+  font-size: 11px;
+  font-weight: 630;
+  text-align: left;
+  text-decoration: none;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-ref-actions-menu :is(button, a):hover:not(:disabled) {
+  border-color: var(--tl-ui-border);
+  background: var(--tl-ui-soft);
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-status-action {
+  display: grid;
+  gap: 5px;
+  min-width: 145px;
+  color: var(--tl-ui-muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-reference-status-action select {
+  min-height: 34px;
+  padding: 6px 9px;
+  border: 1px solid var(--tl-ui-border);
+  border-radius: 8px;
+  background: var(--tl-ui-panel);
+  color: var(--tl-ui-text);
+  font-size: 11px;
 }
 
 :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal .tl-doc-status,

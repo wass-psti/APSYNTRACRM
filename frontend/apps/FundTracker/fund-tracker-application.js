@@ -7,13 +7,7 @@ export const FUND_TRACKER_MODULE_ID = "frt";
 const companyCodePattern = /^[A-Za-z0-9_-]{1,32}$/;
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-export const FUND_TRACKER_NAV = Object.freeze([
-  ["tracker", "Fund Tracker", "clipboard-list"],
-  ["executive", "Executive Dashboard", "layout-dashboard"],
-  ["opex", "OPEX Analytics", "chart-no-axes-column"],
-  ["manual", "User Manual", "book-open"],
-].map(Object.freeze));
-const views = new Set(FUND_TRACKER_NAV.map(([id]) => id));
+const views = new Set(["tracker", "executive", "opex", "manual"]);
 const actions = new Set(["new", "archive", "activity", "notifications", "refresh"]);
 const sections = new Set(["intercompany"]);
 const filingStatuses = new Set(["all", "FILED", "NOT_FILED"]);
@@ -40,22 +34,6 @@ export function findFundTrackerBoard(boards) {
       (board) => board?.id === FRT_BOARD_ID && isFRTBoardReference(board),
     ) || null
   );
-}
-
-/**
- * Select the company for a Fund Tracker board read.
- * Standalone route state wins over any previously displayed company snapshot.
- * Ordinary board navigation continues to reuse its current signed company.
- */
-export function fundTrackerReadCompanyCode({
-  standalone = false,
-  routeCompanyCode = null,
-  currentCompanyCode = null,
-} = {}) {
-  const requested = standalone ? routeCompanyCode : currentCompanyCode;
-  return typeof requested === "string" && companyCodePattern.test(requested)
-    ? requested
-    : null;
 }
 
 /** Parse a request deep link without trusting malformed route segments. */

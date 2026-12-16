@@ -4,15 +4,14 @@ import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 
 const root = new URL('../frontend/apps/DailyDepartmentActivity/',import.meta.url);
-const shellFiles = new Set(['dda-native-host.js','organization/department-directory.js','worktracer-route.js','dda-release.js','workspace-identity.js']);
-const files = new Set(['activity-screen.js','activity-screen.css','activity-model.js','activity-drafts.js','activity-controller.js','activity-repository.js','activity-runtime.js',...shellFiles]);
+const files = new Set(['activity-screen.js','activity-screen.css','activity-model.js','activity-drafts.js','activity-controller.js','activity-repository.js','activity-runtime.js','dda-native-host.js','organization/department-directory.js']);
 const server = createServer(async (req,res)=>{
   try {
     if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DDA test fixture</title><link rel="stylesheet" href="/activity-screen.css?v=cp-dda-ui-08-20261204"><div id="host"></div></html>');return;}
     const file=new URL(req.url,'http://127.0.0.1').pathname.slice(1);
     if(!files.has(file)){res.writeHead(404).end();return;}
     res.setHeader('Content-Type',file.endsWith('.css')?'text/css':'text/javascript');
-    const source=shellFiles.has(file)?
+    const source=file==='dda-native-host.js'||file==='organization/department-directory.js'?
       new URL('../frontend/'+file,import.meta.url):new URL(file,root);
     res.end(await readFile(source));
   } catch {res.writeHead(500).end();}
@@ -20,7 +19,7 @@ const server = createServer(async (req,res)=>{
 await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
 let browser;
 try {
-  browser=await chromium.launch({headless:true,chromiumSandbox:true,executablePath:process.env.CHROME_BIN||chromium.executablePath()});
+  browser=await chromium.launch({headless:true,chromiumSandbox:true,executablePath:chromium.executablePath()});
   const page=await browser.newPage({viewport:{width:1280,height:900}});
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
@@ -70,7 +69,6 @@ try {
     window.enableMultiOwnerFixture=()=>{snapshot.multiTaskOwnersEnabled=true;snapshot.records.forEach(row=>{row.ownerIds=row.ownerId?[row.ownerId]:[];});};
     window.mountFixture=async()=>{await sync();await window.syncFixture();};
     await window.mountFixture();
-    if(!document.querySelector('.dda-app'))throw Error(document.getElementById('host').textContent||'WorkTracer fixture did not mount');
   });
   const form=name=>page.locator('form[data-dda-form="'+name+'"]');
   const view=async(name)=>{
@@ -159,11 +157,6 @@ try {
   await page.getByRole('button',{name:'New category'}).click();
   assert.equal(await dialog.evaluate(el=>el.open&&el.matches(':modal')),true);
   await form('category').getByLabel('Category name').fill('Discarded');
-  const categoryDialogBox=await dialog.boundingBox();
-  assert.ok(categoryDialogBox.x>3,'fixture must expose the backdrop');
-  await page.mouse.click(2,2);
-  assert.equal(await dialog.evaluate(el=>el.open),true);
-  assert.equal(await form('category').getByLabel('Category name').inputValue(),'Discarded');
   await page.keyboard.press('Escape');
   assert.equal(await dialog.count(),0);
   await page.getByRole('button',{name:'New category'}).click();

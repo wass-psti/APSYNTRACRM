@@ -246,21 +246,6 @@ function validateSource() {
       ...ledger.unapplied_repository_versions,
       ledger.candidate.version,
       ...postBaselineAppliedOnlyVersions,
-      // Explicitly excluded from the frozen 2026-12-05 production-ledger replay.
-      // The source-manifest digest is still verified below before exclusion.
-      '20261215104946', // CP-FRT-OI PO linkage; already applied and independently rehearsed
-      '20261215105000', // CP-FRT-OI VAT classification; already applied and independently rehearsed
-      '20261215120000', // CP-TT-OT department approval authority (PR #1550)
-      '20261215160000', // CP-TT-LOG-EDIT-01 correction attribution (PR #1556)
-      '20261215170000', // Strict OT authority (PR #1566); not in the frozen production ledger
-      '20261216020000', // FRT company short name (PR #1581); not in the frozen production ledger
-      '20261216090000', // FuelTrans unified audit activity view (PR #1597); not in the frozen production ledger
-      '20261216103324', // CP-FRT-LIQUIDATION-01C; applied after the frozen 2026-12-05 baseline, excluded from historical replay
-      '20261216145215', // CP-FRT-APPROVAL-WORKFLOW-01A; registered after the frozen 2026-12-05 baseline, not yet production-applied
-      '20261216180000', // TimeTracker Change Shift (PR #1618) postdates the frozen production ledger
-      '20261216180001', // CP-FRT-APPROVAL-WORKFLOW-01A.6 Finance Manager parity; postdates the frozen production ledger
-      '20261216180002', // CP-FRT-APPROVAL-WORKFLOW-02A; registered forward candidate outside the frozen historical baseline
-      '20261216190000', // FuelTrans ticket notifications (PR #1633) postdate the frozen production ledger
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))

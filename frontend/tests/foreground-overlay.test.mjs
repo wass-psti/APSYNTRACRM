@@ -126,24 +126,6 @@ test('foreground overlay is top-layer, keeps native DOM ancestry and cleans up a
  assert.equal(f.menu.classList.contains('aps-foreground-menu'),false);
  assert.doesNotThrow(stop);
 });
-test('only measured popovers explicitly disable native anchor geometry',()=>{
- const measured=fixture();
- const release=showForegroundPopover(measured.menu,measured.trigger,{kind:'menu',allowAnchorFallback:true});
- assert.match(measured.rules[0].cssText,/position-anchor:none!important/);
- assert.match(measured.rules[0].cssText,/position-area:none!important/);
- assert.match(measured.rules[0].cssText,/position-try-fallbacks:none!important/);
- release();
- assert.equal(measured.rules.length,0);
-
- const anchorFallback=fixture({cssom:false});
- const releaseFallback=showForegroundPopover(anchorFallback.menu,anchorFallback.trigger,{
-  kind:'menu',allowAnchorFallback:true
- });
- assert.equal(anchorFallback.open,true);
- assert.equal(anchorFallback.rules.length,0);
- releaseFallback();
-});
-
 test('opening another surface preserves both independent popovers and their state',()=>{
  const first=fixture(),second=fixture();
  // Both surfaces share one document and stylesheet.
@@ -205,19 +187,6 @@ test('modal and command menu existing popover state is restored on cleanup',()=>
  assert.equal(f.menu.getAttribute('popover'),'auto');
  assert.equal(f.menu.classList.contains('aps-foreground-surface'),false);
 });
-test('dialogs mounted next to the CRM shell receive an isolated measured rule',()=>{
- const f=fixture();
- const dialog={};
- f.menu.closest=selector=>selector.includes('[role="dialog"]')?dialog:null;
- const stop=showForegroundPopover(f.menu,f.trigger,{kind:'select'});
- assert.equal(typeof stop,'function');
- assert.match(f.rules[0].cssText,/^:root #aps-action-menu-fixture#aps-action-menu-fixture:popover-open/);
- stop();
- assert.equal(f.rules.length,0);
- const unmanaged=fixture();
- unmanaged.menu.closest=()=>null;
- assert.equal(showForegroundPopover(unmanaged.menu,unmanaged.trigger,{kind:'select'}),null);
-});
 test('only approved surface categories can use the shared top layer',()=>{
  const f=fixture();
  assert.equal(showForegroundPopover(f.menu,f.trigger,{kind:'tooltip'}),null);
@@ -229,20 +198,20 @@ test('only approved surface categories can use the shared top layer',()=>{
 });
 test('select options retain their original native form and work outside clipped board cells',()=>{
  assert.match(select,/import \{showForegroundPopover,supportsForegroundPopover\} from '\.\/foreground-overlay\.js(?:\?v=[^']+)?'/);
- assert.match(select,/stopForeground=showForegroundPopover\(panel,trigger,\{/);
- assert.match(select,/kind:'select',maxHeight:360,onDismiss:reason=>close\(reason==='escape'\)/);
- assert.match(select,/if\(!stopForeground\)\{\s*stopManager=registerOpenDropdown\(trigger,panel,reason=>close\(reason==='escape'\)\);\s*if\(!stopManager\)\{close\(false\);return;\}/);
+ assert.match(select,/stopForeground=showForegroundPopover\(list,trigger,\{/);
+ assert.match(select,/kind:'select',maxHeight:360,onDismiss:\(\)=>close\(false\)/);
+ assert.match(select,/if\(!stopForeground\)\{\s*stopManager=registerOpenDropdown\(trigger,list,\(\)=>close\(false\)\);\s*if\(!stopManager\)\{close\(false\);return;\}/);
  assert.match(select,/stopForeground\?\.\(\);stopForeground=null/);
  assert.match(select,/if\(win\.CSS\?\.supports&&!supportsForegroundPopover\(doc\)\)return/);
  assert.match(select,/select\.dispatchEvent\(new Event\('change',\{bubbles:true\}\)\)/);
  assert.match(select,/anchor\.append\(select,trigger\)/);
- assert.match(select,/anchor\.append\(panel\)/);
+ assert.match(select,/anchor\.append\(list\)/);
  assert.match(css,/\.aps-select-listbox\.aps-foreground-select:popover-open/);
  assert.match(css,/position-anchor:auto!important/);
 });
 test('board, group and column action menus stay in the delegated click hierarchy',()=>{
  assert.match(action,/showForegroundPopover\(menu,trigger,\{/);
- assert.match(action,/kind:'action',onDismiss:reason=>close\(reason==='escape'\)/);
+ assert.match(action,/kind:'action',onDismiss:\(\)=>close\(false\)/);
  assert.match(action,/stopForeground\?\.\(\);stopForeground=null/);
  assert.match(action,/const stopForeground=showForegroundPopover\(menu,trigger/);
  assert.match(action,/if\(!stopForeground\)\{\s*queueMicrotask/);

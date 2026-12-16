@@ -1,8 +1,6 @@
-import { Pencil, Search, Trash2, Users, UserMinus, X } from "lucide-react";
 import {
   createElement as h,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -68,46 +66,23 @@ export function ManagementDialog({
   const batch = adding && batchAddSupported;
   const [query, setQuery] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  // Only build a searchable index for batch selection. Editing a message
-  // should not reformat the whole directory with every keystroke.
-  const names = useMemo(() => {
-    const index = new Map<string, string>();
-    if (batch) {
-      for (const contact of availableContacts) {
-        const text = [
-          contact.name,
-          contact.departmentName,
-          contact.position,
-          contact.company,
-          contact.employeeId,
-        ]
-          .filter(Boolean)
-          .join(" ");
-        index.set(contact.id, text.toLocaleLowerCase());
-      }
-    }
-    return index;
-  }, [availableContacts, batch]);
-  const selected = selectedIds.filter((id) => names.has(id));
-  const selectedSet = new Set(selected);
-  const normalized = query.trim().toLocaleLowerCase();
-  const visible = useMemo(
-    () =>
-      normalized
-        ? availableContacts.filter((contact) =>
-            names.get(contact.id)?.includes(normalized),
-          )
-        : availableContacts,
-    [availableContacts, names, normalized],
+  const selected = selectedIds.filter((id) =>
+    availableContacts.some((contact) => contact.id === id),
   );
-  const destructive = !editing && !adding;
-  const ActionIcon = editing
-    ? Pencil
-    : adding
-      ? Users
-      : action.kind === "remove-member"
-        ? UserMinus
-        : Trash2;
+  const normalized = query.trim().toLocaleLowerCase();
+  const visible = availableContacts.filter((contact) =>
+    [
+      contact.name,
+      contact.departmentName,
+      contact.position,
+      contact.company,
+      contact.employeeId,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLocaleLowerCase()
+      .includes(normalized),
+  );
   function toggle(id: string) {
     setSelectedIds((current) =>
       current.includes(id)
@@ -135,20 +110,13 @@ export function ManagementDialog({
   useEffect(() => {
     const previous = document.activeElement;
     dialog.current
-      ?.querySelector<HTMLElement>("textarea, input, select, footer button")
+      ?.querySelector<HTMLElement>("textarea, input, select, button")
       ?.focus();
     return () => {
       if (previous instanceof HTMLElement && previous.isConnected)
         previous.focus();
     };
   }, []);
-  useEffect(() => {
-    const root = dialog.current;
-    // A pending operation disables every control. Keep focus in the modal.
-    if (root && busy && !root.contains(document.activeElement)) root.focus();
-    if (root && !busy && document.activeElement === root)
-      root.querySelector<HTMLElement>("footer button")?.focus();
-  }, [busy]);
   function keyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.defaultPrevented) return;
     if (event.key === "Escape" && !busy) {
@@ -190,33 +158,14 @@ export function ManagementDialog({
         ref: dialog,
         className: "chatroom-group-dialog chatroom-management-dialog",
         role: "dialog",
-        tabIndex: -1,
         "aria-modal": true,
-        "aria-describedby": "chatroom-management-description",
-        "data-destructive": destructive,
         "aria-labelledby": "chatroom-management-title",
         onKeyDown: keyDown,
       },
       h(
         "header",
         { className: "chatroom-group-dialog-header" },
-        h(
-          "span",
-          { className: "chatroom-dialog-icon" },
-          h(ActionIcon, { size: 20, "aria-hidden": true }),
-        ),
         h("h2", { id: "chatroom-management-title" }, titles[action.kind]),
-        h(
-          "button",
-          {
-            type: "button",
-            className: "chatroom-dialog-close",
-            disabled: busy,
-            onClick: onCancel,
-            "aria-label": "Close dialog",
-          },
-          h(X, { size: 18, "aria-hidden": true }),
-        ),
       ),
       h(
         "form",
@@ -227,14 +176,7 @@ export function ManagementDialog({
               onConfirm(value, selected, mentionEditing ? mentions : undefined);
           },
         },
-        h(
-          "p",
-          {
-            id: "chatroom-management-description",
-            className: "chatroom-management-description",
-          },
-          description,
-        ),
+        h("p", { className: "chatroom-management-description" }, description),
         editing
           ? h(MentionComposer, {
               value,
@@ -258,32 +200,20 @@ export function ManagementDialog({
           ? h(
               "div",
               { className: "chatroom-batch-picker" },
-              h(
-                "div",
-                { className: "chatroom-member-query" },
-                h(Search, { size: 17, "aria-hidden": true }),
-                h("input", {
-                  type: "search",
-                  name: "chatroom-members",
-                  autoComplete: "off",
-                  "data-aps-search-native": "",
-                  className: "chatroom-group-name-input",
-                  value: query,
-                  disabled: busy,
-                  "aria-label": "Search participants",
-                  placeholder: "Search by name or department",
-                  onChange: (event: ChangeEvent<HTMLInputElement>) =>
-                    setQuery(event.target.value),
-                }),
-              ),
+              h("input", {
+                type: "search",
+                className: "chatroom-group-name-input",
+                value: query,
+                disabled: busy,
+                "aria-label": "Search participants",
+                placeholder: "Search by name or department",
+                onChange: (event: ChangeEvent<HTMLInputElement>) =>
+                  setQuery(event.target.value),
+              }),
               h(
                 "div",
                 { className: "chatroom-group-selection-heading" },
-                h(
-                  "span",
-                  { role: "status" },
-                  selected.length + " selected · " + visible.length + " shown",
-                ),
+                h("span", { role: "status" }, selected.length + " selected"),
                 h(
                   "button",
                   {
@@ -292,7 +222,7 @@ export function ManagementDialog({
                     disabled:
                       busy ||
                       !visible.length ||
-                      visible.every((contact) => selectedSet.has(contact.id)),
+                      visible.every((contact) => selected.includes(contact.id)),
                     onClick: () =>
                       setSelectedIds((current) => [
                         ...new Set([
@@ -331,7 +261,7 @@ export function ManagementDialog({
                         },
                         h("input", {
                           type: "checkbox",
-                          checked: selectedSet.has(contact.id),
+                          checked: selected.includes(contact.id),
                           disabled: busy,
                           onChange: () => toggle(contact.id),
                         }),
@@ -369,8 +299,6 @@ export function ManagementDialog({
                   value,
                   disabled: busy,
                   "aria-label": "Participant to add",
-                  name: "chatroom-member",
-                  "data-aps-select-native": "",
                   onChange: (event: ChangeEvent<HTMLSelectElement>) =>
                     setValue(event.target.value),
                 },
@@ -404,7 +332,6 @@ export function ManagementDialog({
             "button",
             {
               type: "submit",
-              "aria-busy": busy,
               className: "chatroom-primary-button",
               disabled: busy || !valid,
             },

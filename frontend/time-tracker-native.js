@@ -1,7 +1,7 @@
 import {isTimeTrackerHomeNoteRequired} from './time-tracker-offsite-note.js';
 import {TT_LOCATIONS,creditedAttendanceMs,creditedAttendanceRecordMs,completedLogWorkDurationMs,manilaClockMinutes,TT_PHT_OFFSET_MS} from './time-tracker-policy.js';
 export {TT_LOCATIONS,creditedAttendanceMs} from './time-tracker-policy.js';
-import {projectTimeTrackerOverview,mergeTimeTrackerOjtOverview,TT_TEAM_OVERVIEW_ROLES} from './time-tracker-overview.js';
+import {projectTimeTrackerOverview,TT_TEAM_OVERVIEW_ROLES} from './time-tracker-overview.js';
 import {projectTimeTrackerLog} from './time-tracker-history.js';
 import {projectTimeTrackerOtRows,legacyPlacedOtMinutes,canPlaceHistoricalOvertime,validateHistoricalOvertimePlacement,validatePlacedEmployeeOvertimeDraft,validatePlacedManualOvertimeDraft,validateManualDurationOvertimeDraft,validateOvertimeRequestEdit,timeTrackerOtManualRoster,TT_OT_WRITES_ACCEPTED} from './time-tracker-overtime.js';
 import {projectTimeTrackerTeamDirectory,projectTimeTrackerTeamDepartments,TT_TEAM_DEPARTMENTS,validTimeTrackerDepartmentName} from './time-tracker-team.js';
@@ -10,8 +10,8 @@ import {validateTimeTrackerGps} from './time-tracker-gps.js';
 import {beginTimeTrackerGpsCapture,observeTimeTrackerGpsPermission,
  observeTimeTrackerGpsLifecycle,gpsPositionFailureReason,recordTimeTrackerGpsDiagnostic}
  from './time-tracker-gps-diagnostics.js';
-import {projectOjtRoster,projectOjtAdmin,projectOjtAdminAttendance,projectOjtShiftPolicy,projectOjtAttendanceMetadata,TIMETRACKER_SHARED_OJT_USER_ID} from './apps/TimeTracker/time-tracker-ojt.js';
-import {expectedShift,projectShiftChanges,projectTimeTrackerLatePolicy,setTimeTrackerLatePolicy,timeTrackerArrival} from './apps/TimeTracker/time-tracker-late-policy.js';
+import {projectOjtRoster,projectOjtAdmin,projectOjtAdminAttendance,TIMETRACKER_SHARED_OJT_USER_ID} from './apps/TimeTracker/time-tracker-ojt.js';
+import {projectTimeTrackerLatePolicy,setTimeTrackerLatePolicy,timeTrackerArrival} from './apps/TimeTracker/time-tracker-late-policy.js';
 /**
  * TimeTracker native APSYNTRA adapter. Source reference: TimeTracker v2.0.14.
  * No standalone app, storage shim, local JWT, synthetic rows, or privileged key.
@@ -48,125 +48,22 @@ const attendanceRevisionConflictError=(message='Attendance records changed. Refr
 };
 const isRecord=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const safeTime=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
-/** Stable visible-data fingerprint without serializing duplicated attendance projections. */
-export function timeTrackerBackgroundSnapshotSignature(snapshot){
- if(snapshot?.status!=='VERIFIED_READ')return '';
- const access=snapshot.access||{},policy=access.latePolicy||{};
- const rowFields=['id','ownerId','internId','name','status','clockIn','clockOut','date','start','end',
-  'durationMinutes','decidedAt','task','location','department','workNote','shiftPolicy',
-  'attendanceMetadata','classification','creditedMs','workDurationMs','automatic','adminRecorded',
-  'closureMethod','scheduledCutoff','canWithdraw','canReviewOt','canReviewDuration',
-  'canEditDecision','isManual','submittedBy','decisionNote','lateMinutes','isOjt',
-  'clockOutMethod','clockOutBasis','manualEntry','overtimeMinutes'];
- const rows=values=>Array.isArray(values)?values.map(row=>rowFields.map(field=>row?.[field]??null)):null;
- const attendanceRows=values=>Array.isArray(values)?values.map(row=>[
-  row?.id??null,row?.ownerId??null,row?.clockIn??null,row?.clockOut??null,
-  row?.location??null,row?.department??null,row?.workNote??null,row?.status??null,
-  row?.classification??null,row?.creditedMs??null,row?.workDurationMs??null,
-  row?.automatic??null,row?.adminRecorded??null
- ]):null;
- // Keep the 25k-row Log fingerprint bounded: histories are append-only and capped
- // at 20 entries, so count plus the newest visible entry detects new activity.
- const historySummary=values=>{
-  if(!Array.isArray(values))return null;
-  const latest=values[values.length-1];
-  return [values.length,latest?[
-   latest.field??null,latest.previous??null,latest.next??null,latest.note??null,
-   latest.reason??null,latest.changedAt??null,latest.changedByName??null,
-   latest.changedByRole??null
-  ]:null];
- };
- const logRows=values=>Array.isArray(values)?values.map(row=>[
-  row?.id??null,row?.ownerId??null,row?.name??null,row?.status??null,
-  row?.clockIn??null,row?.clockOut??null,row?.department??null,row?.location??null,
-  row?.classification??null,row?.clockOutMethod??null,row?.clockOutBasis??null,
-  row?.workNote??null,row?.creditedMs??null,row?.workDurationMs??null,
-  row?.automatic??null,row?.adminRecorded??null,row?.lateMinutes??null,
-  row?.manualEntry??null,row?.overtimeMinutes??null,
-  historySummary(row?.noteHistory),historySummary(row?.timeHistory)
- ]):null;
- const people=values=>Array.isArray(values)?values.map(row=>[
-  row?.id??null,row?.display_name??null,row?.name??null,row?.status??null,
-  row?.role??null,row?.module_role??null,row?.department??null
- ]):null;
- const autoClockout=snapshot.autoClockout?{...snapshot.autoClockout}:null;
- if(autoClockout)delete autoClockout.lastEvaluatedAt;
- const shared=snapshot.sharedRead;
- const presentation={
-  status:snapshot.status,clockOnly:snapshot.clockOnly,revision:snapshot.revision,
-  active:rows(snapshot.active?[snapshot.active]:[]),
-  records:attendanceRows(snapshot.records),
-  log:snapshot.log?{scope:snapshot.log.scope,rows:logRows(snapshot.log.rows)}:null,
-  overview:snapshot.overview?{
-   scope:snapshot.overview.scope,day:snapshot.overview.day,
-   peopleCount:snapshot.overview.peopleCount,activeCount:snapshot.overview.activeCount,
-   completedCount:snapshot.overview.completedCount,lateCount:snapshot.overview.lateCount,
-   onsiteCount:snapshot.overview.onsiteCount,onTimeRate:snapshot.overview.onTimeRate,
-   averageCreditedMs:snapshot.overview.averageCreditedMs,
-   arrivalBeforeEight:snapshot.overview.arrivalBeforeEight,
-   stagnantCount:snapshot.overview.stagnantCount,
-   locations:snapshot.overview.locations,departmentCounts:snapshot.overview.departmentCounts,
-   hourly:snapshot.overview.hourly,
-   lateRows:Array.isArray(snapshot.overview.rows)?snapshot.overview.rows.map(row=>[row?.id??null,row?.lateMinutes??null]):null
-  }:null,
-  access:{
-   userId:access.userId,workspaceId:access.workspaceId,boardId:access.boardId,
-   platformRole:access.platformRole,moduleRole:access.moduleRole,
-   attendanceWritesAccepted:access.attendanceWritesAccepted,
-   employeeDepartment:access.employeeDepartment,
-   employees:people(access.employees),
-   overviewDirectory:people(access.overviewDirectory),
-   otDirectory:people(access.otDirectory),
-   departmentCatalog:access.departmentCatalog,
-   shiftChanges:[...(access.shiftChanges||[])],
-   latePolicy:{revision:policy.revision,byUser:policy.byUser},
-   otScope:access.scope,bootstrapApprover:access.bootstrapApprover,
-   manualOtManager:access.manualOtManager,otContractActive:access.otContractActive,
-   durationOtContractActive:access.durationOtContractActive,
-   exactPlacementOtContractActive:access.exactPlacementOtContractActive,
-   durationOtApprover:access.durationOtApprover,durationOtHrApprover:access.durationOtHrApprover,
-   departmentOtApprover:access.departmentOtApprover,otSelfApprover:access.otSelfApprover,
-   otApprovalDepartments:access.otApprovalDepartments,ojtInterns:access.ojtInterns
-  },
-  otRequests:rows(snapshot.otRequests),autoClockout,autoClockoutUnavailable:snapshot.autoClockoutUnavailable,
-  sharedRead:shared?{
-   internId:shared.internId,ojtParity:shared.ojtParity,directory:people(shared.directory),
-   internAttendance:rows(shared.internAttendance),overtime:rows(shared.overtime)
-  }:null,
-  ojtSharedAttendance:rows(snapshot.ojtSharedAttendance),
-  ojtPeerReadUnavailable:snapshot.ojtPeerReadUnavailable,
-  ojtRoster:snapshot.ojtRoster,ojtAdmin:snapshot.ojtAdmin,
-  ojtAdminAttendance:snapshot.ojtAdminAttendance
- };
- return JSON.stringify(presentation,(_key,value)=>
-  value instanceof Map?[...value.entries()]:
-  value instanceof Set?[...value]:value);
-}
-/** Background reads cannot replace newer, differently scoped or more complete snapshots. */
+/** Background reads cannot replace newer or more complete view snapshots. */
 export function canApplyTimeTrackerBackgroundSnapshot({
  snapshotAtRead,currentSnapshot,viewAtRead,currentView,runAtRead,currentRun,fresh
 }){
- if(snapshotAtRead!==currentSnapshot||viewAtRead!==currentView||runAtRead!==currentRun||
-    fresh?.status!=='VERIFIED_READ'||(fresh.clockOnly===true&&currentView!=='clock'))return false;
- const next=fresh.access,previous=currentSnapshot?.access;
- if(!next?.userId||!next?.workspaceId||!next?.boardId)return false;
- if(previous&&(next.userId!==previous.userId||next.workspaceId!==previous.workspaceId||
-    next.boardId!==previous.boardId))return false;
- const nextRevision=Number(fresh.revision),previousRevision=Number(currentSnapshot?.revision||0);
- if(!Number.isSafeInteger(nextRevision)||!Number.isSafeInteger(previousRevision)||
-    nextRevision<previousRevision)return false;
- return true;
+ return snapshotAtRead===currentSnapshot&&viewAtRead===currentView&&
+  runAtRead===currentRun&&fresh?.status==='VERIFIED_READ'&&
+  (fresh.clockOnly!==true||currentView==='clock');
 }
-export function attendanceClassification(record,shiftChanges){
+export function attendanceClassification(record){
  if(record?.clockOut?.status==='administratively_closed'||record?.reconciliation?.type==='legacy_duplicate_session')
   return 'Administrative closure';
  if(!safeTime(record?.clockIn?.timestamp))return 'Unknown';
  // Per-employee late rule (CP-TT-LATE-POLICY-01); standard 8:00 AM without a signed policy.
- const planned=expectedShift(record.ownerId,record.clockIn.timestamp,{shiftChanges});
- if(planned)return manilaClockMinutes(record.clockIn.timestamp)>manilaClockMinutes(planned)?'Late':'On time';
  return timeTrackerArrival(record.ownerId,record.clockIn.timestamp);
 }
-export function projectOwnAttendance(value,userId,shiftChanges){
+export function projectOwnAttendance(value,userId){
  if(!uuid.test(userId||''))deny('A verified user is required');
  let state;
  try{state=typeof value==='string'?JSON.parse(value):value;}
@@ -185,7 +82,7 @@ export function projectOwnAttendance(value,userId,shiftChanges){
    location:String(x.clockIn.location||'—').slice(0,100),
    department:String(x.clockIn.department||'—').slice(0,100),
    workNote:typeof x.clockIn.workNote==='string'?x.clockIn.workNote.slice(0,500):'',
-   status:label,classification:attendanceClassification(x,shiftChanges),
+   status:label,classification:attendanceClassification(x),
    creditedMs:out?creditedAttendanceRecordMs(x,x.clockIn.timestamp,out.timestamp):null,
    workDurationMs:out?completedLogWorkDurationMs(x.clockIn.timestamp,out.timestamp,x.creditedMsOverride):null,
    automatic:out?.automatic===true,
@@ -215,7 +112,7 @@ export function projectOwnOvertime(value,userId){
    start:typeof x.start==='string'?x.start.slice(0,5):'—',
    end:typeof x.end==='string'?x.end.slice(0,5):'—',
    durationMinutes:Number.isInteger(x.durationMinutes)&&x.durationMinutes>=0&&
-    x.durationMinutes<=1200?x.durationMinutes:null,
+    x.durationMinutes<=960?x.durationMinutes:null,
    task:String(x.task||'').slice(0,160)
  }))
  .sort((a,b)=>b.date.localeCompare(a.date)).slice(0,200);
@@ -310,8 +207,6 @@ export function projectTimeTrackerSharedRead(response,access,internId=null){
   return Object.freeze({id:row.id,internId:row.internId,name:row.name.trim(),
    clockIn:row.clockIn,clockOut:row.clockOut,location:row.location,
    closureMethod:row.closureMethod,scheduledCutoff:row.scheduledCutoff,
-   ...(row.shiftPolicy!=null?{shiftPolicy:projectOjtShiftPolicy(row.shiftPolicy)}:{}),
-   ...projectOjtAttendanceMetadata(row.attendanceMetadata),
    workNote:typeof row.workNote==='string'?row.workNote:''});
  });
  const log=projectTimeTrackerLog({value:response.attendance,directory:response.directory,
@@ -360,12 +255,10 @@ export class TimeTrackerNativeClient{
   const ctx=await checkIdentity(auth,api,{
    userId:who.id,workspaceId:native.workspaceId
   },boardId);
-  // The signed directory may include peers for roster-authorized OT reviewers
-  // whose attendance view still has Employee scope. Keep the two projections separate.
-  const otDirectory=includeDirectory?users.filter(u=>u&&u.status==='active'&&
-    uuid.test(u.id||'')).map(u=>Object.freeze({id:u.id,status:'active',
+  const overviewDirectory=includeDirectory?users.filter(u=>u&&u.status==='active'&&
+    typeof u.id==='string'&&(u.id===who.id||TT_TEAM_OVERVIEW_ROLES.includes(moduleRole)))
+    .map(u=>Object.freeze({id:u.id,status:'active',
       display_name:String(u.display_name||'Workforce member').slice(0,100)})):[];
-  const overviewDirectory=otDirectory.filter(u=>u.id===who.id||TT_TEAM_OVERVIEW_ROLES.includes(moduleRole));
   // The employee directory is loaded only for views that render it or use it
   // for team/overview projections. Clock needs only the signed module role.
   let employees=null;
@@ -378,7 +271,7 @@ export class TimeTrackerNativeClient{
     platformRole:ctx.profile?.platform_role||'Unassigned',
     moduleRole,name:String(self?.display_name||'Signed user').slice(0,100),
     email:typeof who.email==='string'?who.email.trim().toLowerCase():'',
-    overviewDirectory:Object.freeze(overviewDirectory),otDirectory:Object.freeze(otDirectory),employees});
+    overviewDirectory:Object.freeze(overviewDirectory),employees});
 
  }
  /** Only a current signed, board-scoped server v2 capability can unlock Clock. */
@@ -416,7 +309,6 @@ export class TimeTrackerNativeClient{
   const canManageOjt=['System Admin','IT Administrator'].includes(access.moduleRole);
   // Late rules label Late / On time / Flexible. A missing or denied read keeps
   // the standard 8:00 AM rule; it never blocks attendance.
-  let shiftChanges=new Map();
   const latePolicyRead=clockOnly?Promise.resolve(null):
    this.api.rpc('timetracker_late_policy_snapshot',{p_board_id:boardId})
     .then(response=>projectTimeTrackerLatePolicy(response,access),()=>null)
@@ -467,7 +359,6 @@ export class TimeTrackerNativeClient{
    try{
     const response=await this.api.rpc('timetracker_clock_snapshot',{p_board_id:boardId});
     row=normalizeClockSnapshot(response,access,boardId);
-    shiftChanges=projectShiftChanges(response.shiftChanges);
    }catch(error){
     // Keep the current Clock functional during a staged backend rollout. Only
     // a genuinely missing RPC falls back; permission, scope and data errors do not.
@@ -484,8 +375,7 @@ export class TimeTrackerNativeClient{
   if(row&&(!Number.isSafeInteger(Number(row.revision))||Number(row.revision)<1||
     typeof row.value!=='string'))deny('Invalid authoritative attendance revision');
   const latePolicy=await latePolicyRead;
-  if(latePolicy)shiftChanges=latePolicy.shiftChanges;
-  const records=projectOwnAttendance(row?row.value:{version:1,records:[]},access.userId,shiftChanges);
+  const records=projectOwnAttendance(row?row.value:{version:1,records:[]},access.userId);
   const overview=clockOnly?null:projectTimeTrackerOverview({
    value:row?row.value:{version:1,records:[]},
    directory:access.overviewDirectory,userId:access.userId,
@@ -500,7 +390,7 @@ export class TimeTrackerNativeClient{
   let otRequests=clockOnly?[]:projectOwnOvertime(otRow?.value||{version:1,requests:[]},access.userId)
    .map(row=>Object.freeze({...row,ownerId:'cloud:'+access.userId,name:access.name}));
   let otAccess=Object.freeze({scope:'OWN_OT_ONLY',
-   bootstrapApprover:false,manualOtManager:false,otContractActive:false,durationOtContractActive:false,exactPlacementOtContractActive:false,durationOtApprover:false,durationOtHrApprover:false,departmentOtApprover:false,otSelfApprover:false,otApprovalDepartments:Object.freeze([]),ojtInterns:Object.freeze([])});
+   bootstrapApprover:false,manualOtManager:false,otContractActive:false,durationOtContractActive:false,exactPlacementOtContractActive:false,durationOtApprover:false,durationOtHrApprover:false,ojtInterns:Object.freeze([])});
   // The signed snapshot is the source of OT scope and manual-management capability.
   try{
    if(!clockOnly){
@@ -516,33 +406,22 @@ export class TimeTrackerNativeClient{
    const durationOtContractActive=response.durationOtContract==='tt-duration-ot-1';
    const durationOtApprover=durationOtContractActive&&response.durationOtApprover===true;
    const durationOtHrApprover=durationOtApprover&&response.durationOtHrApprover===true;
-   // Department heads hold OT approval through the signed authority roster, not
-   // through a TimeTracker workspace role, so the role assertion below does not
-   // apply to them. Their per-row capability is still decided by the server.
-   const departmentOtApprover=durationOtApprover&&response.departmentOtApprover===true;
-   const otSelfApprover=departmentOtApprover&&response.otSelfApprover===true;
-   const otApprovalDepartments=departmentOtApprover&&Array.isArray(response.otApprovalDepartments)?
-    Object.freeze(response.otApprovalDepartments
-     .filter(d=>typeof d==='string'&&d.trim().length>=2&&d.trim().length<=60)
-     .slice(0,100).map(d=>d.trim())):Object.freeze([]);
-   if(durationOtApprover&&!departmentOtApprover&&
-      !['HR','System Admin'].includes(access.moduleRole)&&access.platformRole!=='admin_general_manager')
+   if(durationOtApprover&&!['HR','System Admin'].includes(access.moduleRole)&&access.platformRole!=='admin_general_manager')
     deny('Signed OT approver role does not match the TimeTracker workspace role');
-   const manualOtManager=response.manualOtManager===true;
-   // Administrative submission and review are separate signed capabilities.
    if(response.scope==='AUTHORIZED_WORKSPACE_TEAM'&&
-      response.bootstrapApprover!==true&&!durationOtApprover&&!manualOtManager)
+      response.bootstrapApprover!==true&&!durationOtApprover)
     deny('Team OT access is not authorized by the signed workspace role');
-   const allowed=new Set((departmentOtApprover||manualOtManager?access.otDirectory:access.overviewDirectory).map(u=>'cloud:'+u.id));
+   const manualOtManager=response.manualOtManager===true;
+   const allowed=new Set(access.overviewDirectory.map(u=>'cloud:'+u.id));
    const projected=projectTimeTrackerOtRows(response.rows).filter(row=>
     row.ownerId==='cloud:'+access.userId||
     (response.scope==='AUTHORIZED_WORKSPACE_TEAM'&&
      (response.bootstrapApprover===true||
-      ((durationOtApprover||manualOtManager)&&(allowed.has(row.ownerId)||row.isManual)))));
-   otRequests=(durationOtApprover||manualOtManager)&&Array.isArray(response.ojtOvertime)?
+      (durationOtApprover&&(allowed.has(row.ownerId)||row.isManual)))));
+   otRequests=durationOtApprover&&Array.isArray(response.ojtOvertime)?
     [...projected,...projectTimeTrackerOtRows(response.ojtOvertime)]:projected;
    // Active interns for the System Admin / HR OT employee picker.
-   const ojtInterns=(durationOtApprover||manualOtManager)&&Array.isArray(response.ojtInterns)?
+   const ojtInterns=durationOtApprover&&Array.isArray(response.ojtInterns)?
     Object.freeze(response.ojtInterns.filter(i=>isRecord(i)&&uuid.test(i.id||'')&&
      typeof i.name==='string'&&i.name.trim().length>=2&&i.name.length<=100)
      .slice(0,2000).map(i=>Object.freeze({id:i.id,name:i.name.trim()}))):Object.freeze([]);
@@ -550,8 +429,7 @@ export class TimeTrackerNativeClient{
     bootstrapApprover:response.bootstrapApprover,
     manualOtManager,otContractActive:true,durationOtContractActive,
     exactPlacementOtContractActive:durationOtContractActive&&response.exactPlacementOtContract==='tt-ot-exact-placement-1',
-    durationOtApprover,durationOtHrApprover,
-    departmentOtApprover,otSelfApprover,otApprovalDepartments,ojtInterns});
+    durationOtApprover,durationOtHrApprover,ojtInterns});
    }
   }catch(error){
    // Only missing RPC is an expected predeployment state. All other errors
@@ -681,29 +559,12 @@ export class TimeTrackerNativeClient{
   return {status:'VERIFIED_READ',clockOnly:clockOnly===true,sharedRead,ojtSharedAttendance,ojtPeerReadUnavailable,
    access:{...access,...otAccess,
     attendanceWritesAccepted:designatedSharedOjt?false:attendanceWritesAccepted,
-    employeeDepartment,employees,departmentCatalog,latePolicy,shiftChanges},
+    employeeDepartment,employees,departmentCatalog,latePolicy},
    ojtRoster,ojtAdmin,ojtAdminAttendance,
    records,otRequests,autoClockout,autoClockoutUnavailable,
    // Public Overview: everyone's attendance today, read-only, for non-admin roles.
-   overview:mergeTimeTrackerOjtOverview(sharedRead?.overview||overview,
-    ojtAdminAttendance?.records||sharedRead?.internAttendance||ojtSharedAttendance||[]),log,
+   overview:sharedRead?.overview||overview,log,
    revision:row?Number(row.revision):0,active:records.find(x=>x.status==='Active')||null};
- }
- async changeShift(boardId,actor,workspace,time,geo){
-  const access=await this.access(boardId,{includeDirectory:false});
-  if(access.userId!==actor||access.workspaceId!==workspace||access.userId===TIMETRACKER_SHARED_OJT_USER_ID||
-   geo?.source!=='browser-geolocation'||geo.status!=='captured'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
-   deny('Invalid shift request. Refresh attendance.');
-  const day=new Date(Date.now()+TT_PHT_OFFSET_MS).toISOString().slice(0,10);
-  const expected=new Date(day+'T'+time+':00+08:00');
-  if(expected.getTime()<=Date.now())deny('Choose a future time today in Philippine time.');
-  await checkIdentity(this.auth,this.api,access,boardId);
-  const receipt=await this.api.rpc('timetracker_change_shift',{
-   p_board_id:boardId,p_actor_id:actor,p_expected_at:expected.toISOString(),
-   p_captured_at:geo.capturedAt,p_latitude:geo.latitude,p_longitude:geo.longitude,p_accuracy:geo.accuracy
-  },{retryUnauthorized:false});
-  if(receipt?.actorId!==actor||receipt.workspaceId!==workspace||Date.parse(receipt.expectedAt)!==expected.getTime())
-   deny('Shift could not be verified. Refresh before retrying.');
  }
  /** Set (or clear, rule=null) one employee's late rule, then verify by signed readback. */
  async setLateRule(boardId,userId,rule){
@@ -892,74 +753,6 @@ export class TimeTrackerNativeClient{
   if(freshBootstrap!==true&&!TT_LOG_GPS_ROLES.includes(fresh.moduleRole))
    deny('GPS authorization was revoked during the request');
   return data;
- }
- /** CP-TT-GEOFENCE-01: the enforced clock-in sites and who is pinned to them.
-  * Every TimeTracker member may read it; only the snapshot's canManage flag
-  * (decided by the server) unlocks the editing RPCs below. */
- async geofence(boardId){
-  const access=await this.access(boardId);
-  const result=await this.api.rpc('timetracker_geofence_snapshot',{p_board_id:boardId});
-  if(!isRecord(result)||result.contract!=='tt-geofence-1'||
-     result.actorId!==access.userId||result.workspaceId!==access.workspaceId||
-     result.boardId!==boardId||!Array.isArray(result.sites)||
-     !Array.isArray(result.assignments)||!Array.isArray(result.myAssignments)||
-     typeof result.canManage!=='boolean'||typeof result.enforced!=='boolean')
-   deny('Signed geofence snapshot identity or schema mismatch');
-  const site=x=>isRecord(x)&&uuid.test(x.id||'')&&typeof x.name==='string'&&
-   ['office','field'].includes(x.kind)&&
-   Number.isFinite(Number(x.latitude))&&Math.abs(Number(x.latitude))<=90&&
-   Number.isFinite(Number(x.longitude))&&Math.abs(Number(x.longitude))<=180&&
-   Number.isInteger(Number(x.radiusM))&&Number(x.radiusM)>=50&&Number(x.radiusM)<=50000;
-  if(!result.sites.every(site))deny('Signed geofence site contract invalid');
-  return Object.freeze({...result,
-   sites:Object.freeze(result.sites.map(x=>Object.freeze({
-    id:x.id,name:String(x.name).slice(0,80),kind:x.kind,
-    latitude:Number(x.latitude),longitude:Number(x.longitude),
-    radiusM:Number(x.radiusM),enabled:x.enabled===true,
-    assignedCount:Number(x.assignedCount)||0}))),
-   assignments:Object.freeze(result.assignments.filter(isRecord).map(x=>Object.freeze({
-    userId:String(x.userId||''),name:String(x.name||'').slice(0,100),
-    workLocation:String(x.workLocation||''),siteId:String(x.siteId||''),
-    siteName:String(x.siteName||'').slice(0,80)}))),
-   myAssignments:Object.freeze(result.myAssignments.filter(isRecord).map(x=>Object.freeze({
-    workLocation:String(x.workLocation||''),siteName:String(x.siteName||'').slice(0,80),
-    latitude:Number(x.latitude),longitude:Number(x.longitude),
-    radiusM:Number(x.radiusM)})))});
- }
- /** Create or update one site. The server re-checks the caller's authority. */
- async geofenceSiteSet(boardId,{id=null,name,kind,latitude,longitude,radiusM,enabled=true}={}){
-  const access=await this.access(boardId);
-  if(id!==null&&!uuid.test(id))deny('Geofence site id invalid');
-  const label=String(name??'').trim();
-  if(label.length<2||label.length>80)deny('Give the site a name of 2 to 80 characters');
-  if(!['office','field'].includes(kind))deny('Choose Office or Field works');
-  const lat=Number(latitude),lon=Number(longitude),radius=Number(radiusM);
-  if(!Number.isFinite(lat)||Math.abs(lat)>90)deny('Latitude must be between -90 and 90');
-  if(!Number.isFinite(lon)||Math.abs(lon)>180)deny('Longitude must be between -180 and 180');
-  if(!Number.isInteger(radius)||radius<50||radius>50000)
-   deny('Radius must be a whole number of metres between 50 and 50000');
-  await checkIdentity(this.auth,this.api,access,boardId);
-  return this.api.rpc('timetracker_geofence_site_set',{
-   p_board_id:boardId,p_site_id:id,p_name:label,p_kind:kind,
-   p_latitude:lat,p_longitude:lon,p_radius_m:radius,p_enabled:enabled===true});
- }
- async geofenceSiteDelete(boardId,siteId){
-  const access=await this.access(boardId);
-  if(!uuid.test(siteId||''))deny('Geofence site id invalid');
-  await checkIdentity(this.auth,this.api,access,boardId);
-  return this.api.rpc('timetracker_geofence_site_delete',{
-   p_board_id:boardId,p_site_id:siteId});
- }
- /** siteId null clears the pin for that work location. */
- async geofenceAssign(boardId,userId,workLocation,siteId=null){
-  const access=await this.access(boardId);
-  if(!uuid.test(userId||''))deny('Choose an employee');
-  if(!['Office-Base Duty','Local Field Works'].includes(workLocation))
-   deny('Assignments cover Office-Base Duty and Local Field Works only');
-  if(siteId!==null&&!uuid.test(siteId))deny('Geofence site id invalid');
-  await checkIdentity(this.auth,this.api,access,boardId);
-  return this.api.rpc('timetracker_geofence_assign',{
-   p_board_id:boardId,p_user_id:userId,p_work_location:workLocation,p_site_id:siteId});
  }
  /** Read selected full attendance records for the System Admin editor only. */
  async attendanceAdminRecords(boardId,recordIds=[]){
@@ -1181,7 +974,7 @@ export class TimeTrackerNativeClient{
   const before=await this.snapshot(boardId);
   if(before.access.otContractActive!==true||before.access.durationOtContractActive!==true||
      before.access.manualOtManager!==true)
-   deny('System Admin / HR manual duration OT submission is unavailable (includes authorized IT filing)');
+   deny('System Admin / HR manual duration OT submission is unavailable');
   const roster=timeTrackerOtManualRoster(before.access);
   const form=String(draft?.employeeId||'').startsWith('ojt:')?
    validateManualDurationOvertimeDraft(draft,roster):validatePlacedManualOvertimeDraft(draft,roster);

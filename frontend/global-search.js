@@ -1,8 +1,9 @@
 /** APSYNTRA CRM — application-wide command palette.
- * Reads only the current workspace's registered applications and board content. Navigation
+ * Reads only the current workspace's existing board/module content. Navigation
  * continues through the existing hash router; no writes or persisted history.
  */
-import {mountGlobalSearchReactHost} from './global-search-react-host.js?v=cp-native-application-discovery-01a';
+import {BOARD_MODULES} from './board/services/manifest.js';
+import {mountGlobalSearchReactHost} from './global-search-react-host.js';
 import {lucideNodes} from './lucide-icons.js?v=cp-crm-icon-01d-20261204';
 
 export const GLOBAL_SEARCH_MIN_QUERY=2;
@@ -29,8 +30,9 @@ export function isGlobalSearchEditableTarget(target){
   target?.getAttribute?.('role')==='textbox';
 }
 
-function matchScore(value,query,tokens){
+function matchScore(value,query){
  const text=String(value||'').toLocaleLowerCase();
+ const tokens=query.split(/\s+/).filter(Boolean);
  if(!tokens.length||!tokens.every(token=>text.includes(token)))return null;
  if(text===query)return 0;
  if(text.startsWith(query))return 1;
@@ -44,10 +46,9 @@ function result(type,title,subtitle,href,score,extra={}){
 }
 
 /** Pure ranking function used by the live palette and regression tests. */
-export function buildGlobalSearchResults(query,{boards=[],
+export function buildGlobalSearchResults(query,{boards=[],modules=BOARD_MODULES,
  navigation=[],records=[],limit=GLOBAL_SEARCH_MAX_RESULTS}={}){
  const q=normalizeGlobalSearchQuery(query),out=[],seen=new Set();
- const tokens=q.split(' ').filter(Boolean);
  const add=item=>{
   if(!item?.title||item.href==null)return;
   const key=item.type+'|'+item.id;
@@ -57,22 +58,38 @@ export function buildGlobalSearchResults(query,{boards=[],
  const visibleBoards=Array.isArray(boards)?boards.filter(board=>
   board&&typeof board.id==='string'&&['active','archived'].includes(board.status)):[];
  const nav=Array.isArray(navigation)?navigation:[];
+ const moduleList=Array.isArray(modules)?modules:[];
  const recordList=Array.isArray(records)?records:[];
 
  if(!q){
   for(const item of nav.slice(0,6))add(result('page',item.title,item.subtitle||'Go to page',
    item.href,0,{id:item.href,...(item.isApplication===true?{isApplication:true}:{})}));
+  for(const module of moduleList.slice(0,6)){
+   const board=visibleBoards.find(entry=>String(entry.name||'').toLocaleLowerCase()===
+    String(module.name||'').toLocaleLowerCase());
+   add(result('module',module.name,module.recordType||module.description,
+    board?'#/boards/'+board.id:'#/boards',0,{id:module.key,boardId:board?.id||null}));
+  }
   return out.slice(0,Math.max(1,Math.min(GLOBAL_SEARCH_MAX_RESULTS,limit)));
  }
 
+ for(const module of moduleList){
+  const score=matchScore([module.name,module.description,module.recordType].join(' '),q);
+  if(score===null)continue;
+  const board=visibleBoards.find(entry=>String(entry.name||'').toLocaleLowerCase()===
+   String(module.name||'').toLocaleLowerCase());
+  add(result('module',module.name,module.recordType||module.description,
+   board?'#/boards/'+board.id:'#/boards',score,{id:module.key,boardId:board?.id||null}));
+ }
+
  for(const item of nav){
-  const score=matchScore([item.title,item.subtitle].join(' '),q,tokens);
+  const score=matchScore([item.title,item.subtitle].join(' '),q);
   if(score!==null)add(result('page',item.title,item.subtitle||'Navigation',item.href,
    score,{id:item.href,...(item.isApplication===true?{isApplication:true}:{})}));
  }
 
  for(const board of visibleBoards){
-  const score=matchScore([board.name,board.description].join(' '),q,tokens);
+  const score=matchScore([board.name,board.description].join(' '),q);
   if(score===null)continue;
   const status=board.status==='archived'?'Archived board':'Board';
   add(result('board',board.name,[status,board.description].filter(Boolean).join(' · '),
@@ -82,7 +99,7 @@ export function buildGlobalSearchResults(query,{boards=[],
  for(const row of recordList){
   if(row?.native===true&&typeof row.href==='string'&&row.href.startsWith('#/')){
    const score=Number.isFinite(row.score)?row.score:
-    matchScore([row.title,row.subtitle,row.excerpt].join(' '),q,tokens);
+    matchScore([row.title,row.subtitle,row.excerpt].join(' '),q);
    if(score===null)continue;
    add(result('native-record',row.title,row.subtitle,row.href,score,{
     id:row.id,application:row.application,applicationId:row.applicationId,
@@ -94,7 +111,7 @@ export function buildGlobalSearchResults(query,{boards=[],
   }
   if(!row||typeof row.board_id!=='string'||typeof row.item_id!=='string')continue;
   const score=matchScore([row.item_title,row.board_name,row.group_title,
-   row.match_field,row.match_excerpt].join(' '),q,tokens)??2;
+   row.match_field,row.match_excerpt].join(' '),q)??2;
   const subtitle=[row.board_name,row.group_title,row.match_field].filter(Boolean).join(' · ');
   add(result('record',row.item_title||'Untitled record',subtitle,
    '#/boards/'+row.board_id+'/items',score,{
@@ -104,17 +121,16 @@ export function buildGlobalSearchResults(query,{boards=[],
    }));
  }
 
- const typeOrder={page:1,board:2,'native-record':3,record:4};
- const order=item=>item.isApplication?0:(typeOrder[item.type]??9);
- out.sort((a,b)=>a.score-b.score||order(a)-order(b)||
+ const typeOrder={module:0,page:1,board:2,'native-record':3,record:4};
+ out.sort((a,b)=>a.score-b.score||(typeOrder[a.type]??9)-(typeOrder[b.type]??9)||
   a.title.localeCompare(b.title));
  return out.slice(0,Math.max(1,Math.min(GLOBAL_SEARCH_MAX_RESULTS,limit)));
 }
 
 /** Presentation only: native application launch links retain their page type,
- * score and canonical href. */
+ * score and href; module results and application shortcuts share one label. */
 export function globalSearchResultKind(item){
- if(item.type==='page'&&item.isApplication===true)return 'Application';
+ if(item.type==='module'||(item.type==='page'&&item.isApplication===true))return 'Application';
  if(item.type==='native-record')return item.recordType||'Application record';
  if(item.type==='record')return 'Record';
  if(item.type==='board')return 'Board';
@@ -122,18 +138,21 @@ export function globalSearchResultKind(item){
 }
 
 function collectNavigation(doc,additionalNavigation=[]){
+ const applicationHrefs=new Set([...doc.querySelectorAll('#app .aps-sidebar a[data-global-search-application="true"]')]
+  .map(anchor=>anchor.getAttribute('href')));
  const links=[...doc.querySelectorAll('#app .aps-sidebar nav a[href^="#/"],#app .main-content a[href^="#/"]')]
-  .filter(anchor=>!anchor.closest('[hidden],[aria-hidden="true"]')&&
-   anchor.getAttribute('data-global-search-application')!=='true')
+  .filter(anchor=>!anchor.closest('[hidden],[aria-hidden="true"]'))
   .map(anchor=>({title:String(anchor.getAttribute('aria-label')||anchor.textContent||'')
-   .replace(/\s+/g,' ').trim().slice(0,100),subtitle:'Navigation',href:anchor.getAttribute('href')}));
+   .replace(/\s+/g,' ').trim().slice(0,100),
+   subtitle:'Navigation',href:anchor.getAttribute('href'),
+   isApplication:applicationHrefs.has(anchor.getAttribute('href'))}));
  const commands=(Array.isArray(additionalNavigation)?additionalNavigation:[])
   .filter(item=>item&&typeof item.title==='string'&&typeof item.href==='string'&&
    item.href.startsWith('#/'))
   .map(item=>({id:String(item.id||item.href),title:item.title.slice(0,100),
-   subtitle:String(item.subtitle||'Application shortcut').slice(0,120),
+   subtitle:String(item.subtitle||'Fund Tracker shortcut').slice(0,120),
    href:item.href,isApplication:item.isApplication===true}));
- return [...commands,...links];
+ return [...links,...commands];
 }
 
 function platformName(win){
@@ -158,9 +177,8 @@ function createGlobalSearchIcon(name,doc){
  }
  return svg;
 }
-function globalSearchFallbackIconName(item){
- if(item.isApplication)return 'layout-dashboard';
- const {type}=item;
+function globalSearchFallbackIconName(type){
+ if(type==='module')return 'layout-dashboard';
  if(type==='board')return 'columns-3';
  if(type==='record'||type==='native-record')return 'file-text';
  return 'arrow-right';
@@ -168,7 +186,7 @@ function globalSearchFallbackIconName(item){
 
 export function startGlobalSearch({root=globalThis.document?.body,
  getScope=()=>null,getBoards=async()=>[],searchRecords=async()=>[],
- getNavigation=()=>[],navigate=()=>{},onError=()=>{}}={}){
+ getNavigation=()=>[],navigate=()=>{},modules=BOARD_MODULES,onError=()=>{}}={}){
  const doc=root?.ownerDocument||globalThis.document;
  if(!doc?.createElement||!doc.body)return {open:()=>false,close:()=>{},syncScope:()=>{},destroy:()=>{}};
  const win=doc.defaultView||globalThis.window;
@@ -244,26 +262,23 @@ export function startGlobalSearch({root=globalThis.document?.body,
   if(key)key.textContent=mac?'⌘ K':'Ctrl K';
  });
  syncTriggers(false);
- // Keep the same presentation objects during status and selection updates.
- let reactResults=null,searchBusy=false;
- const onSelect=index=>{void select(index);};
  function updateReact(){
   if(!reactMounted)return;
-  reactResults??=results.map(item=>({...item,kind:globalSearchResultKind(item)}));
   reactMounted.update({
-   open:opened,query,results:reactResults,
-   status:statusText,activeIndex,busy:searchBusy
+   open:opened,query,results:results.map(item=>({...item,kind:globalSearchResultKind(item)})),
+   status:statusText,activeIndex,shortcut:shortcutLabel(),
+   onQueryChange:value=>onInput(value),onClose:()=>close(),
+   onSelect:index=>{void select(index);}
   });
  }
- const setStatus=(value,busy=false)=>{
-  searchBusy=busy;
+ const setStatus=value=>{
   statusText=String(value||'');
   if(reactActive)updateReact();
   else status.textContent=statusText;
  };
  function render(){
-  results=buildGlobalSearchResults(query,{boards,navigation,records});
-  activeIndex=-1;reactResults=null;
+  results=buildGlobalSearchResults(query,{boards,modules,navigation,records});
+  activeIndex=-1;
   if(reactActive){updateReact();return;}
   input.value=query;
   list.replaceChildren();input.removeAttribute('aria-activedescendant');
@@ -274,7 +289,7 @@ export function startGlobalSearch({root=globalThis.document?.body,
    option.dataset.resultIndex=String(index);
    const icon=doc.createElement('span');icon.className='aps-global-search-option-icon';
    icon.setAttribute('aria-hidden','true');
-   const iconSvg=createGlobalSearchIcon(globalSearchFallbackIconName(item),doc);
+   const iconSvg=createGlobalSearchIcon(globalSearchFallbackIconName(item.type),doc);
    if(iconSvg)icon.append(iconSvg);
    const copy=doc.createElement('span');copy.className='aps-global-search-option-copy';
    const label=doc.createElement('strong');label.className='aps-global-search-option-title';label.textContent=item.title;
@@ -315,8 +330,12 @@ export function startGlobalSearch({root=globalThis.document?.body,
  function scopeStillCurrent(){return opened&&currentScopeKey===currentScope();}
  async function runSearch(){
   const normalized=normalizeGlobalSearchQuery(query),serial=++requestSerial;
-  // onInput already rendered the local matches for this query.
-  setStatus('Searching workspace records…',true);
+  records=[];render();
+  if(normalized.length<GLOBAL_SEARCH_MIN_QUERY){
+   setStatus(normalized?'Enter one more character to search records.':'Search across the current workspace.');
+   return;
+  }
+  setStatus('Searching workspace records…');
   const scopeAtStart=currentScopeKey;
   try{
    const found=await searchRecords(normalized,{limit:GLOBAL_SEARCH_RECORD_LIMIT});
@@ -326,6 +345,7 @@ export function startGlobalSearch({root=globalThis.document?.body,
    setStatus(results.length?results.length+' results':'No matching applications, boards or records.');
   }catch(error){
    if(serial!==requestSerial||!scopeStillCurrent())return;
+   records=[];render();
    setStatus('Record search is temporarily unavailable. Navigation and board search remain available.');
    onError(error);
   }
@@ -339,15 +359,15 @@ export function startGlobalSearch({root=globalThis.document?.body,
    setStatus(normalized?'Enter one more character to search records.':'Search across the current workspace.');
    return;
   }
-  setStatus('Filtering applications and boards…',true);
+  setStatus('Filtering applications and boards…');
   debounceHandle=win.setTimeout(()=>{debounceHandle=null;void runSearch();},180);
  }
  function close({restoreFocus=true}={}){
   if(!opened)return;
   opened=false;requestSerial++;
   if(debounceHandle!==null){win.clearTimeout(debounceHandle);debounceHandle=null;}
-  query='';activeIndex=-1;results=[];reactResults=null;records=[];boards=[];navigation=[];
-  statusText='Search across the current workspace.';searchBusy=false;
+  query='';activeIndex=-1;results=[];records=[];boards=[];navigation=[];
+  statusText='Search across the current workspace.';
   if(reactActive)updateReact();
   else{
    fallbackBackdrop.hidden=true;input.setAttribute('aria-expanded','false');
@@ -366,14 +386,14 @@ export function startGlobalSearch({root=globalThis.document?.body,
   query='';records=[];boards=[];navigation=collectNavigation(doc,getNavigation());
   if(!reactActive)fallbackBackdrop.hidden=false;
   doc.body.classList.add('aps-global-search-open');syncTriggers(true);
-  render();setStatus('Loading workspace content…',true);
+  render();setStatus('Loading workspace content…');
   if(!reactActive)input.focus({preventScroll:true});
   const scopeAtStart=currentScopeKey;
   try{
    const found=await getBoards();
    if(!scopeStillCurrent()||scopeAtStart!==currentScopeKey)return true;
    boards=Array.isArray(found)?found:[];navigation=collectNavigation(doc,getNavigation());render();
-   if(!query)setStatus('Search applications, boards and records.');
+   setStatus('Search applications, boards and records.');
   }catch(error){
    if(scopeStillCurrent()){
     boards=[];render();setStatus('Workspace board search is temporarily unavailable.');onError(error);
@@ -394,16 +414,12 @@ export function startGlobalSearch({root=globalThis.document?.body,
    event.preventDefault();event.stopPropagation();void open();return;
   }
   if(opened){
-   if(event.isComposing)return;
    if(event.key==='Escape'){
     event.preventDefault();event.stopPropagation();close();return;
    }
-   // Leave Enter and Space on the close button to native activation.
-   if(event.target===closeButton&&event.key!=='Tab')return;
    if(event.key==='ArrowDown'||event.key==='ArrowUp'){
     event.preventDefault();event.stopPropagation();
-    const start=activeIndex<0&&event.key==='ArrowUp'?0:activeIndex;
-    setActive(start+(event.key==='ArrowDown'?1:-1));return;
+    setActive(activeIndex+(event.key==='ArrowDown'?1:-1));return;
    }
    if(event.key==='Enter'){
     if(results.length){event.preventDefault();event.stopPropagation();
@@ -449,7 +465,8 @@ export function startGlobalSearch({root=globalThis.document?.body,
  };
  void mountGlobalSearchReactHost(reactRoot,{
   open:opened,query,results:[],status:statusText,activeIndex,shortcut:shortcutLabel(),
-  onQueryChange:onInput,onClose:()=>close(),onSelect
+  onQueryChange:value=>onInput(value),onClose:()=>close(),
+  onSelect:index=>{void select(index);}
  }).then(async mounted=>{
   if(disposed){mounted?.dispose();return;}
   if(!mounted?.ready)throw new Error('Global Search React host did not return a readiness contract.');

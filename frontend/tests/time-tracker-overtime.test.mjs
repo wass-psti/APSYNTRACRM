@@ -165,51 +165,6 @@ test('signed OT snapshot accepts workspace-authorized HR, System Admin and boots
  await assert.rejects(()=>setup({role:'Employee',snapshot:{...valid,durationOtApprover:false}}).snapshot(board),
   /Team OT access is not authorized/);
 });
-test('filing-only System Admin can load the team OT roster without gaining decision controls',async()=>{
- const snapshot={mode:'ACTIVE',actorId:admin,workspaceId:workspace,
-  scope:'AUTHORIZED_WORKSPACE_TEAM',bootstrapApprover:false,manualOtManager:true,
-  durationOtContract:'tt-duration-ot-1',durationOtApprover:false,
-  durationOtHrApprover:false,departmentOtApprover:false,otSelfApprover:false,
-  rows:[{...rows[0],canReviewOt:false,canReviewDuration:false,canEditDecision:false}],
-  ojtInterns:[{id:'00000000-0000-4000-8000-000000000009',name:'Intern One'}],
-  ojtOvertime:[]};
- const result=await setup({role:'System Admin',snapshot}).snapshot(board);
- assert.equal(result.access.manualOtManager,true);
- assert.equal(result.access.durationOtApprover,false);
- assert.equal(result.otRequests.length,1);
- assert.equal(result.otRequests[0].canReviewOt,false);
- assert.equal(result.access.ojtInterns.length,1);
- const html=renderAll({requests:result.otRequests,access:result.access,now});
- assert.match(html,/tt-ot-manual-open/);
- assert.doesNotMatch(html,/data-action="tt-ot-(approve|reject|edit)"/);
-});
-test('Employee-role department head retains signed peer review capabilities without broad attendance scope',async()=>{
- const request={...rows[0],id:'50000000-0000-4000-8000-000000000001',canReviewOt:true,
-  canReviewDuration:true,otPolicy:'duration-v1'};
- const snapshot={mode:'ACTIVE',actorId:admin,workspaceId:workspace,
-  scope:'AUTHORIZED_WORKSPACE_TEAM',bootstrapApprover:false,manualOtManager:false,
-  durationOtContract:'tt-duration-ot-1',durationOtApprover:true,
-  durationOtHrApprover:false,departmentOtApprover:true,otSelfApprover:true,
-  otApprovalDepartments:['Engineering'],rows:[request]};
- const result=await setup({role:'Employee',snapshot}).snapshot(board);
- assert.equal(result.access.overviewDirectory.length,1);
- assert.equal(result.access.otDirectory.length,2);
- assert.equal(result.otRequests.length,1);
- assert.equal(result.otRequests[0].canReviewOt,true);
- assert.match(renderAll({requests:result.otRequests,access:result.access,now}),/data-action="tt-ot-approve"/);
-});
-test('IT Administrator filing-only roster remains separate from decision capability',async()=>{
- const snapshot={mode:'ACTIVE',actorId:admin,workspaceId:workspace,
-  scope:'AUTHORIZED_WORKSPACE_TEAM',bootstrapApprover:false,manualOtManager:true,
-  durationOtContract:'tt-duration-ot-1',durationOtApprover:false,
-  departmentOtApprover:false,rows:[{...rows[0],canReviewOt:false}]};
- const result=await setup({role:'IT Administrator',platformRole:'employee',snapshot}).snapshot(board);
- assert.equal(result.access.manualOtManager,true);
- assert.equal(result.access.durationOtApprover,false);
- const html=renderAll({requests:result.otRequests,access:result.access,modalOpen:'manual',now});
- assert.match(html,/Worker One/);
- assert.doesNotMatch(html,/data-action="tt-ot-approve"/);
-});
 test('legacy signed OT snapshots remain readable before the manual-OT migration is activated',async()=>{
  const snapshot={mode:'ACTIVE',actorId:admin,workspaceId:workspace,
   scope:'OWN_OT_ONLY',bootstrapApprover:false,rows:[]};
@@ -444,7 +399,7 @@ test('employee OT filing collects date, requested hours and reason only',()=>{
  assert.match(html,/You can file before, during or after your shift/);
  assert.doesNotMatch(html,/tt-ot-start|tt-ot-end|Overtime starts|Overtime ends/);
  assert.match(html,/data-tt-ot-duration-progress/);
- assert.match(html,/authorized OT approval queue for your department head, HR, or Admin review/);
+ assert.match(html,/authorized OT approval queue for System Admin, Admin, or HR review/);
  assert.match(html,/maxlength="500"/);
  assert.match(html,/Provide at least 10 characters/);
 });

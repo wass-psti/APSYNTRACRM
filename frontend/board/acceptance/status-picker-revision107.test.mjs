@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {newStatusConfig,validateStatusDraft,STATUS_PALETTE,statusPaint,DEFAULT_STATUS_ID} from '../presentation/status-picker.js';
+const css=readFileSync('frontend/board/presentation/monday-board.css','utf8'),app=readFileSync('frontend/app.js','utf8');
+test('new columns have three named statuses and a gray default',()=>{const c=newStatusConfig();assert.deepEqual(c.labels.map(l=>l.name),['Done','Working on it','Stuck','Default Label']);assert.equal(c.default_label_id,DEFAULT_STATUS_ID);assert.deepEqual(c.labels.map(l=>statusPaint(l.color)),['#00c875','#fdab3d','#e2445c','#c4c4c4']);});
+test('label edits preserve stable IDs and support deactivation and descriptions',()=>{const c=newStatusConfig();c.labels[0].name='Finished';c.labels[0].description='Reviewed';c.labels[1].active=false;const result=validateStatusDraft(c.labels);assert.equal(result[0].id,'done');assert.equal(result[0].name,'Finished');assert.equal(result[0].description,'Reviewed');assert.equal(result[1].active,false);});
+test('reject empty, duplicate and invalid labels before save',()=>{for(const mutation of [l=>l[0].name='',l=>l[0].name=l[1].name,l=>l[0].color='red;url(bad)',l=>l[0].id=l[1].id,l=>l.forEach(x=>x.active=false)]){const l=newStatusConfig().labels;mutation(l);assert.throws(()=>validateStatusDraft(l));}});
+test('all palette colors have static CSS rules and unknown colors are sanitized',()=>{assert.equal(STATUS_PALETTE.length,35);for(const [c] of STATUS_PALETTE)assert.ok(css.includes(`[data-mb107-paint="${c}"]`));assert.equal(statusPaint('url(bad)'),'#c4c4c4');});
+test('status option changes use signed verification and existing CAS; label save uses existing protected RPC',()=>{assert.match(app,/await db\.setBoardCellCas\(itemId,col\.id,parsed,expected\)/);assert.match(app,/await verifyInlineColumnBoard\(snapshot\)/);assert.match(app,/wm_set_board_status_labels/);assert.match(app,/config:type==='status'\?newStatusConfig\(\)/);});

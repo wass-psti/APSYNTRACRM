@@ -17,7 +17,6 @@ psql_in -q <<'SQL'
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
-CREATE ROLE service_role NOLOGIN BYPASSRLS;
 CREATE SCHEMA auth;
 CREATE SCHEMA private;
 CREATE TABLE auth.users(id uuid PRIMARY KEY);
@@ -27,11 +26,6 @@ CREATE TABLE public.frt_memberships(
  user_id uuid NOT NULL REFERENCES auth.users(id),
  role text NOT NULL,enabled boolean NOT NULL DEFAULT true,
  status text NOT NULL DEFAULT 'active',
- department text,
- display_name text,
- email text,
- created_at timestamptz NOT NULL DEFAULT now(),
- updated_at timestamptz NOT NULL DEFAULT now(),
  PRIMARY KEY(workspace_id,user_id)
 );
 CREATE OR REPLACE FUNCTION auth.uid()
@@ -55,8 +49,6 @@ INSERT INTO auth.users(id) VALUES
 SQL
 psql_in -q < sql/tests/cp-frt-sec10-ci03-native-finance.sql
 psql_in -q < supabase/migrations/20261117010000_frt_wf05b_monthly_voucher_and_duplicate_guard.sql
-# Install the already-registered filing baseline required by the signed registry projection.
-psql_in -q < supabase/migrations/20261112091926_cp_frt_filing01_signed_default_and_atomic_update_20261112.sql
 psql_in -q <<'SQL'
 INSERT INTO public.frt_companies(workspace_id,code,name,display_order)
 VALUES
@@ -72,64 +64,3 @@ psql_in -1 < sql/tests/cp-frt-wf03-disposable.sql
 psql_in -1 < sql/tests/cp-frt-wf04-disposable.sql
 psql_in < sql/tests/cp-frt-flow03g-disposable-lifecycle.sql
 echo "CP-FRT-FLOW-03G disposable PostgreSQL lifecycle acceptance passed."
-# Add the signed detail, accounting and company-profile dependencies used by 01C.
-psql_in -q < supabase/migrations/20261116172414_frt_restricted_voucher_projection.sql
-psql_in -q < supabase/migrations/20261117051021_frt_company_profile_metadata.sql
-psql_in -q < supabase/migrations/20261117051040_frt_flow03c_request_accounting_lines.sql
-psql_in -q < supabase/migrations/20261117060000_frt_company_profile_tax_id.sql
-# Company Management short-name contract, exercised only in disposable PostgreSQL.
-psql_in -q < sql/tests/cp-frt-company-management-01a-fixture.sql
-psql_in -q < supabase/migrations/20261216020000_cp_frt_company_management_short_name.sql
-psql_in < sql/tests/cp-frt-company-management-01a-disposable.sql
-echo "CP-FRT-COMPANY-MANAGEMENT-01A disposable acceptance passed."
-# Qualify the additive liquidation detail and attachment contract before cumulative history.
-psql_in -q < sql/tests/cp-frt-liquidation-01a2-fixture.sql
-psql_in -q < supabase/migrations/20261215073808_cp_frt_liquidation_01a2_persistent_expense_details.sql
-psql_in -q < sql/tests/cp-frt-liquidation-01a2-disposable.sql
-echo "CP-FRT-LIQUIDATION-01A.2 disposable acceptance passed."
-# CP-FRT-LIQUIDATION-01C — append-only partial submission history and cumulative balances.
-psql_in -q < supabase/migrations/20261216103324_cp_frt_liquidation_01c_cumulative_partial_submissions.sql
-psql_in < sql/tests/cp-frt-liquidation-01c-disposable.sql
-echo "CP-FRT-LIQUIDATION-01C disposable PostgreSQL acceptance passed."
-
-# Preserve the established safe-list execution grants in the disposable fixture.
-psql_in -q <<'SQL'
-REVOKE ALL ON FUNCTION public.frt_board_list_safe(uuid,text,text) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.frt_board_list_safe(uuid,text,text) TO authenticated;
-SQL
-
-# Approval candidate acceptance runs only after the registered baseline checks.
-psql_in -q < supabase/migrations/20261216145215_cp_frt_approval_workflow_01a.sql
-psql_in -q < supabase/migrations/20261216180001_cp_frt_approval_workflow_01a6_finance_manager_parity.sql
-psql_in < sql/tests/cp-frt-approval-workflow-01a-disposable.sql
-echo "CP-FRT-APPROVAL-WORKFLOW-01A disposable acceptance passed."
-
-# Run the two-connection race cases before the disposable container is destroyed.
-source scripts/cp-frt-approval-concurrency.sh
-
-# Preserve historical evidence across the forward candidate, then qualify new policy.
-legacy_before="$(scalar "SELECT md5(coalesce(string_agg(to_jsonb(b)::text,',' ORDER BY id),'')) FROM public.frt_bank_executions b")"
-psql_in -q < supabase/migrations/20261216180002_cp_frt_approval_workflow_02a.sql
-legacy_after="$(scalar "SELECT md5(coalesce(string_agg((to_jsonb(b)-'confirmation_details')::text,',' ORDER BY id),'')) FROM public.frt_bank_executions b")"
-[[ "$legacy_before" == "$legacy_after" ]]
-psql_in < sql/tests/cp-frt-approval-workflow-02a-disposable.sql
-echo "CP-FRT-APPROVAL-WORKFLOW-02A eight threshold and persistence cases passed."
-
-# Reuse the proven two-session contention harness with Finance-only multiline evidence.
-bank02a(){
- printf "public.frt_record_bank_execution('%s','%s',jsonb_build_object('executedAt','%s','confirmationDetails','%s'||chr(10)||'%s'))" "$ws" "$req" "$stamp" "$stamp" "$1"
-}
-for scenario in identical-bank conflicting-bank release-versus-reversal; do
- req="$(new_request)"
- signed "$finance" "$(action approve '{}')"
- stamp="$(scalar "SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')")"
- case "$scenario" in
-  identical-bank) race "$finance" "$(bank02a identical)" "$(bank02a identical)" success identical-bank ;;
-  conflicting-bank) race "$finance" "$(bank02a winner)" "$(bank02a conflicting)" 'Bank execution already recorded' conflicting-bank ;;
-  release-versus-reversal) race "$finance" "$(bank02a winner)" "$(action approve/revoke '{"reason":"QA reversal"}')" 'Recorded bank execution requires an audited correction' release-versus-reversal ;;
- esac
- count_event BANK_EXECUTION_RECORDED
- [[ "$(scalar "SELECT count(*) FROM public.frt_bank_executions WHERE workspace_id='$ws' AND fund_request_id='$req' AND confirmation_details IS NOT NULL AND recorded_by='$finance'")" == 1 ]]
- [[ "$(scalar "SELECT count(*) FROM public.frt_requests WHERE id='$req' AND status='DONE' AND finance_approved_at IS NOT NULL AND transfer_confirmed_at IS NULL")" == 1 ]]
- echo "02A new-format concurrency PASS: $scenario"
-done

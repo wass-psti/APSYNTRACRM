@@ -2,8 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {signedMapPoints,mapGeoJSON,mapLineGeoJSON,mapFrame,mountTimeTrackerMaps,
- disposeTimeTrackerMaps,timeTrackerMapPointsSignature,shouldReuseTimeTrackerMap,
- TT_LEAFLET_JS,TT_LEAFLET_CSS,TT_OSM_TILES} from '../time-tracker-map.js';
+ disposeTimeTrackerMaps,TT_LEAFLET_JS,TT_LEAFLET_CSS,TT_OSM_TILES} from '../time-tracker-map.js';
 
 const inFix={userId:'member-1',recordId:'shift-1',kind:'in',
  timestamp:'2026-11-02T10:00:00Z',latitude:9.55,longitude:123.45,accuracyM:12};
@@ -77,9 +76,7 @@ test('default street map is identity-bound and nonprivileged views never initial
  assert.match(app,/void mountSignedTimeTrackerMaps\(\)/);
  assert.doesNotMatch(app,/if\(state\.ttMapConsent\)void mountSignedTimeTrackerMaps/);
  assert.match(app,/function timeTrackerGpsEvidenceEligible\(\)\{\s*return state\.roleVerified===true\|\|\s*\['Supervisor','HR','System Admin'\]\.includes\(state\.ttAttendance\?\.access\?\.moduleRole\)/);
- assert.match(app,/mapEnabled:auth\.isSignedIn&&state\.ttAttendance\?\.status==='VERIFIED_READ'&&timeTrackerMapEligible\(\)/);
- assert.match(app,/function timeTrackerLogGpsEligible\(\)\{\s*if\(state\.ttAttendance\?\.status!=='VERIFIED_READ'\|\|isSharedOjtActor\(\)\)return false;/);
- assert.match(app,/function timeTrackerMapEligible\(\)\{\s*return state\.ttView==='log'\?timeTrackerLogGpsEligible\(\):timeTrackerGpsEvidenceEligible\(\);/);
+ assert.match(app,/mapEnabled:auth\.isSignedIn&&state\.ttAttendance\?\.status==='VERIFIED_READ'&&timeTrackerGpsEvidenceEligible\(\)/);
  assert.match(app,/case 'tt-map-retry'/);
  assert.match(app,/setTimeTrackerMapTheme\(theme\)/);
  assert.match(app,/Date\.now\(\)-state\.ttLogGpsCacheAt<15000/);
@@ -103,18 +100,4 @@ test('Leaflet tile lifecycle keeps signed GPS points visible during tile errors'
  assert.match(source,/entry\.layer\?\.redraw\(\)/);
  assert.match(source,/crossOrigin:'anonymous'/);
  assert.doesNotMatch(source,/setHTML\(|innerHTML|maplibre-gl|tiles\.openfreemap\.org/);
-});
-
-test('background map reconciliation retains only the same connected host and signed point set',()=>{
- const points=[inFix,outFix],signature=timeTrackerMapPointsSignature(points);
- const config={scope:'hub',points};
- assert.equal(shouldReuseTimeTrackerMap({hostConnected:true,rootContains:true,config,previousSignature:signature}),true);
- assert.equal(shouldReuseTimeTrackerMap({hostConnected:false,rootContains:true,config,previousSignature:signature}),false);
- assert.equal(shouldReuseTimeTrackerMap({hostConnected:true,rootContains:false,config,previousSignature:signature}),false);
- assert.equal(shouldReuseTimeTrackerMap({hostConnected:true,rootContains:true,config:{...config,points:[]},previousSignature:signature}),false);
- const changed=[inFix,{...outFix,longitude:124.01}];
- assert.notEqual(timeTrackerMapPointsSignature(changed),signature);
- assert.equal(shouldReuseTimeTrackerMap({hostConnected:true,rootContains:true,config:{...config,points:changed},previousSignature:signature}),false);
- const many=Array.from({length:501},(_,index)=>({...inFix,recordId:'shift-'+index}));
- assert.equal(timeTrackerMapPointsSignature(many),timeTrackerMapPointsSignature(many.slice(0,500)));
 });

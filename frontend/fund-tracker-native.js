@@ -15,8 +15,7 @@ import { updateFRTRequestDate } from "./frt-board-date-edit.js";
 import { loadFRTPayeeCorrection, saveFRTPayeeCorrection } from "./frt-payee-correction.js";
 import { loadFRTPersonAssignment, saveFRTPersonAssignment } from "./frt-board-person-assignment.js";
 import { executeFRTDomainAction, frtActionSpec } from "./frt-board-domain-actions.js";
-import { loadFRTLiquidation, submitFRTLiquidation, downloadFRTLiquidationAttachment } from "./frt-liquidation.js";
-import { submitFRTLiquidationBatch } from "./frt-liquidation-batch.js";
+import { loadFRTLiquidation, submitFRTLiquidation } from "./frt-liquidation.js";
 import { loadFRTBankExecution, recordFRTBankExecution } from "./frt-bank-execution.js";
 import {
   loadFRTComments,
@@ -35,7 +34,7 @@ import {
   loadFRTCompanyProfile,
   saveFRTCompanyProfileWithLogo,
   loadFRTCompanyLogoDataUrl,
-} from "./frt-company-profile.js?v=cp-frt-company-management-01a-20261216";
+} from "./frt-company-profile.js";
 import { mountFRTAccountingEditor } from "./frt-accounting.js";
 import { FRTRecipientClient } from "./frt-recipient-client.js";
 
@@ -123,20 +122,7 @@ export class FundTrackerNativeClient {
   }
 
   submitLiquidation(args = {}) {
-    return submitFRTLiquidation({ ...args, auth: this.auth, api: this.api, transport: this.recipients });
-  }
-
-  submitLiquidationBatch(args = {}) {
-    return submitFRTLiquidationBatch({
-      ...args,
-      auth: this.auth,
-      api: this.api,
-      transport: this.recipients,
-    });
-  }
-
-  downloadLiquidationAttachment(args = {}) {
-    return downloadFRTLiquidationAttachment({ ...args, auth: this.auth, api: this.api, transport: this.recipients });
+    return submitFRTLiquidation({ ...args, auth: this.auth, api: this.api });
   }
 
   loadBankExecution(args = {}) {

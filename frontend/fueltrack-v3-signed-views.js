@@ -8,39 +8,33 @@ const when=new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',month:'short'
 const dayFormat=new Intl.DateTimeFormat('en-PH',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'});
 const labels={submitted:'Pending Approval',approved:'Awaiting Refueling',rejected:'Rejected',refueling_done:'Refueling Done',completed:'Completed'};
 const order=['submitted','approved','refueling_done','completed','rejected'];
-const ref=r=>'FT-'+String(r.id||'').replace(/-/g,'').slice(0,12).toUpperCase();
+const ref=r=>r.kind==='vehicle'?String(r.details.plate||'Not recorded').slice(0,100):
+ 'Container × '+String(Number(r.details.containerCount)||0);
 const fmtDate=v=>Number.isFinite(Date.parse(v))?when.format(new Date(v)):'—';
 const card=(title,value,note,tone)=>'<article class="ft3-metric ft3-tone-'+tone+'"><div class="ft3-metric-label"><span>'+esc(title)+'</span></div><strong>'+esc(value)+'</strong><p>'+esc(note)+'</p></article>';
 const section=(title,note,body,extra='')=>'<section class="ft3-panel"><header class="ft3-panel-head"><div><h3>'+esc(title)+'</h3><p>'+esc(note)+'</p></div>'+extra+'</header>'+body+'</section>';
 const header=(title,subtitle)=>'<header class="ft3-dashboard-head"><div><span class="ft3-eyebrow">FUEL CONTROL / VERIFIED OPERATIONS</span><h2>'+esc(title)+'</h2><p>'+esc(subtitle)+'</p></div><div class="ft3-dashboard-actions"><button type="button" class="ft3-soft-action" data-action="refresh-board">↻ Refresh</button></div></header>';
-function dashboardHero(s,personalSummary,role,sharedAvailable){
+function dashboardHero(s){
  const total=Number(s.total||0),completed=Number(s.completed||0);
  const active=Number(s.submitted||0)+Number(s.approved||0)+Number(s.refuelingDone||0);
  const rejected=Number(s.rejected||0);
  const completion=total?Math.min(100,Math.round(completed/total*100)):0;
  const dash=(251.2*completion/100).toFixed(1);
- const finance=role==='Admin'?s:(personalSummary||s);
- const spendLabel=role==='Admin'?'Total spent':'My completed spend';
- const spendNote=role==='Admin'?'Completed workspace fuel transactions':'Your completed fuel transactions';
- const volumeLabel=role==='Admin'?'Fuel volume':'My completed fuel volume';
- const volumeNote=role==='Admin'?'Completed workspace refueling volume':'Your completed refueling volume';
- const volume=finance.totalLiters!=null&&Number.isFinite(Number(finance.totalLiters))?
-  num.format(finance.totalLiters)+' L':'—';
+ const volume=s.totalLiters!=null&&Number.isFinite(Number(s.totalLiters))?
+  num.format(s.totalLiters)+' L':'—';
  return '<section class="ft3-dashboard-hero" aria-label="Fuel operations summary">'+
   '<div class="ft3-dashboard-hero-top"><div>'+
    '<span class="ft3-dashboard-kicker">FUEL CONTROL / VERIFIED OPERATIONS</span>'+
    '<h2>Fuel operations at a glance</h2>'+
-   '<p>'+esc(sharedAvailable?'Shared workspace request status and authorized financial totals':
-    role==='Admin'?'Existing administrator request view; shared summary temporarily unavailable':
-    'Your request status and authorized financial totals')+'</p></div>'+
+   '<p>Signed workspace fuel requests and operational performance</p></div>'+
    '<span class="ft3-dashboard-live"><span aria-hidden="true"></span>Verified signed data</span></div>'+
   '<div class="ft3-dashboard-hero-main"><div class="ft3-dashboard-financials">'+
-   '<article class="ft3-dashboard-financial-card"><span class="ft3-dashboard-financial-label">'+esc(spendLabel)+'</span>'+
-    '<strong class="ft3-dashboard-financial-value">'+esc(money(finance.totalAmount))+'</strong>'+
-    '<small class="ft3-dashboard-financial-note">'+esc(spendNote)+'</small></article>'+
-   '<article class="ft3-dashboard-financial-card"><span class="ft3-dashboard-financial-label">'+esc(volumeLabel)+'</span>'+
+   '<article class="ft3-dashboard-financial-card"><span class="ft3-dashboard-financial-label">Total spent</span>'+
+    '<strong class="ft3-dashboard-financial-value">'+esc(money(s.totalAmount))+'</strong>'+
+    '<small class="ft3-dashboard-financial-note">Completed fuel transactions</small></article>'+
+   '<article class="ft3-dashboard-financial-card"><span class="ft3-dashboard-financial-label">Fuel volume</span>'+
     '<strong class="ft3-dashboard-financial-value">'+esc(volume)+'</strong>'+
-    '<small class="ft3-dashboard-financial-note">'+esc(volumeNote)+'</small></article>'+
+    '<small class="ft3-dashboard-financial-note">Completed refueling volume</small></article>'+
   '</div><aside class="ft3-dashboard-completion" aria-label="Request completion">'+
    '<div class="ft3-dashboard-progress-wrap"><svg class="ft3-dashboard-progress" viewBox="0 0 96 96" role="img" aria-label="Completion rate '+completion+' percent">'+
     '<circle class="ft3-dashboard-progress-track" cx="48" cy="48" r="40"></circle>'+
@@ -53,7 +47,7 @@ function dashboardHero(s,personalSummary,role,sharedAvailable){
    '<div><span>Rejected</span><strong>'+num.format(rejected)+'</strong></div>'+
   '</div></section>';
 }
-function statusPanel(s,sharedAvailable,role){
+function statusPanel(s){
  const parts=order.map(key=>({
   key,label:labels[key],count:Number(s[key==='refueling_done'?'refuelingDone':key]||0)
  }));
@@ -77,8 +71,7 @@ function statusPanel(s,sharedAvailable,role){
    '<small class="ft3-dashboard-stage-percent">'+percent+'%</small></article>';
  }).join('');
  return '<section class="ft3-panel ft3-dashboard-pipeline"><header class="ft3-panel-head"><div>'+
-  '<h3>Request pipeline</h3><p>'+esc(sharedAvailable?'Shared workspace request status':
-   role==='Admin'?'Existing administrator request status':'Your request status')+'</p>'+
+  '<h3>Request pipeline</h3><p>Every request across its current signed workflow status</p>'+
   '</div><span class="ft3-dashboard-pipeline-total">'+num.format(total)+' classified</span></header>'+
   '<div class="ft3-dashboard-pipeline-body">'+
    '<svg class="ft3-dashboard-status-track" role="img" aria-label="Request status distribution: '+esc(accessible)+
@@ -88,77 +81,48 @@ function statusPanel(s,sharedAvailable,role){
    '<div class="ft3-dashboard-stage-grid" role="list">'+stages+'</div>'+
   '</div></section>';
 }
-function dashboardRecent(snapshot,sharedAvailable,role){
+function dashboardRecent(snapshot){
  return '<section class="ft3-panel ft3-dashboard-recent"><header class="ft3-panel-head"><div>'+
-  '<h3>Recent Fuel Requests</h3><p>'+esc(sharedAvailable?'Latest shared requests · up to 8 shown':
-   role==='Admin'?'Latest administrator-visible requests · up to 8 shown':'Your latest requests · up to 8 shown')+'</p></div>'+
+  '<h3>Recent Fuel Requests</h3><p>Latest verified requests · up to 8 shown</p></div>'+
   '<a class="ft3-text-link" href="#/boards/'+esc(snapshot.boardId)+'/fueltrack/requests">View all requests</a>'+
   '</header>'+historyTable(snapshot.rows,true)+'</section>';
 }
 function historyTable(rows,compact=false){
  return rows.length?'<div class="ft3-recent-scroll"><table class="ft3-recent-table ft3-signed-table"><thead><tr><th scope="col">Requestor</th><th scope="col">Reference</th><th scope="col">Status</th><th scope="col">Submitted</th></tr></thead><tbody>'+
- rows.slice(0,compact?8:200).map(r=>{
-  const detailReference=!r.summary_only?
-   (r.kind==='vehicle'?String(r.details?.plate||'').trim():
-    (r.details?.containerCount!=null?'Container × '+String(Number(r.details.containerCount)):'')):'';
-  return '<tr><td><strong class="ft3-request-title">'+esc(r.requestor_name)+'</strong></td><td>'+esc(ref(r))+
-   (detailReference?'<small>'+esc(detailReference)+'</small>':'')+
-   '</td><td><span class="ft3-status-pill ft3-signed-status-'+esc(r.state)+'">'+esc(labels[r.state])+'</span></td><td><time datetime="'+esc(r.created_at)+'">'+esc(fmtDate(r.created_at))+'</time></td></tr>';
- }).join('')+'</tbody></table></div>':
+ rows.slice(0,compact?8:200).map(r=>'<tr><td><strong class="ft3-request-title">'+esc(r.requestor_name)+'</strong></td><td>'+esc(ref(r))+'</td><td><span class="ft3-status-pill ft3-signed-status-'+esc(r.state)+'">'+esc(labels[r.state])+'</span></td><td><time datetime="'+esc(r.created_at)+'">'+esc(fmtDate(r.created_at))+'</time></td></tr>').join('')+'</tbody></table></div>':
  '<div class="ft3-empty"><strong>No fuel requests in this signed response</strong><p>Submitted requests will appear after they are saved.</p></div>';
 }
 export function renderFuelTrackSignedDashboardRich(snapshot){
  if(!snapshot)return '<p class="ft3-approval-unavailable">Signed FuelTrack data unavailable.</p>';
  const s=snapshot.summary;
- const sharedAvailable=snapshot.sharedSummaryStatus==='VERIFIED_SHARED_SUMMARY_READ';
  return '<div class="ft3-dashboard ft3-signed-rich ft3-dashboard-view">'+
-  dashboardHero(s,snapshot.personalSummary,snapshot.role,sharedAvailable)+
-  statusPanel(s,sharedAvailable,snapshot.role)+
-  dashboardRecent(snapshot,sharedAvailable,snapshot.role)+'</div>';
+  dashboardHero(s)+statusPanel(s)+dashboardRecent(snapshot)+'</div>';
 }
 const statuses=[['all','All'],['submitted','Pending'],['approved','Approved'],['refueling_done','Refueling Done'],['completed','Completed'],['rejected','Rejected']];
 function safeFilter(f={}){
  f=f||{};
  return {search:typeof f.search==='string'?f.search.slice(0,120):'',
   status:statuses.some(x=>x[0]===f.status)?f.status:'all',
-  scope:f.scope==='mine'?'mine':'all',
   sort:f.sort==='oldest'?'oldest':'newest',
   limit:Number.isSafeInteger(f.limit)?Math.max(25,Math.min(200,f.limit)):25,
   expandedId:typeof f.expandedId==='string'?f.expandedId:null};
 }
 export function modelFuelTrackSignedRequests(snapshot,filters={}){
  if(!snapshot)return null;
- const requested=safeFilter(filters);
- const sharedAvailable=snapshot.sharedSummaryStatus==='VERIFIED_SHARED_SUMMARY_READ';
- const f={...requested,scope:!sharedAvailable&&snapshot.role==='User'?'mine':requested.scope};
- const needle=f.search.trim().toLocaleLowerCase();
- const sourceRows=f.scope==='mine'?
-  (Array.isArray(snapshot.myRows)?snapshot.myRows:
-   snapshot.role==='User'?snapshot.rows:snapshot.rows.filter(r=>r.is_mine===true)):
-  snapshot.rows;
- const summary=f.scope==='mine'?(snapshot.mySummary||snapshot.summary):snapshot.summary;
- const rows=sourceRows.filter(r=>{
-  if(f.status!=='all'&&r.state!==f.status)return false;
-  if(!needle)return true;
-  const fields=f.scope==='mine'||!r.summary_only?
-   [r.requestor_name,ref(r),r.kind,labels[r.state],r.details?.purpose,
-    r.details?.plate,r.details?.owner,r.details?.origin,r.details?.destination,
-    r.details?.responsiblePerson,r.details?.containerCount,r.receipt_number,r.id,r.created_at]:
-   [r.requestor_name,ref(r),r.kind,labels[r.state],r.id,r.created_at];
-  return fields.some(v=>String(v||'').toLocaleLowerCase().includes(needle));
- });
+ const f=safeFilter(filters),needle=f.search.trim().toLocaleLowerCase();
+ const rows=snapshot.rows.filter(r=>
+  (f.status==='all'||r.state===f.status)&&
+  (!needle||[r.requestor_name,ref(r),r.kind,labels[r.state],r.details?.purpose]
+   .some(v=>String(v||'').toLocaleLowerCase().includes(needle))));
  rows.sort((a,b)=>{
   const delta=a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id);
   return f.sort==='oldest'?delta:-delta;
  });
- return {filters:f,rows:rows.slice(0,f.limit),count:rows.length,
-  hasMore:rows.length>f.limit,
-  serverHasMore:f.scope==='mine'?snapshot.hasMoreMine===true:snapshot.hasMore===true,
-  summary};
+ return {filters:f,rows:rows.slice(0,f.limit),count:rows.length,hasMore:rows.length>f.limit};
 }
 export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
  if(!snapshot)return '<p class="ft3-approval-unavailable">Signed requests unavailable.</p>';
- const m=modelFuelTrackSignedRequests(snapshot,filters),s=m.summary;
+ const m=modelFuelTrackSignedRequests(snapshot,filters),s=snapshot.summary;
  const counts={
   all:Number(s.total||0),
   submitted:Number(s.submitted||0),
@@ -168,7 +132,7 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
   rejected:Number(s.rejected||0)
  };
  const metrics=[
-  ['Total requests',counts.all,m.filters.scope==='mine'?'Your requests':'Shared workspace records','total','▤'],
+  ['Total requests',counts.all,'All verified records','total','▤'],
   ['Pending approval',counts.submitted,'Awaiting review','pending','◷'],
   ['Approved',counts.approved,'Awaiting refueling','approved','✓'],
   ['Refueling done',counts.refueling_done,'Awaiting final receipt','refueling','◈'],
@@ -181,22 +145,6 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
    '<div class="ft3-request-stat-copy"><small>'+esc(label)+'</small>'+
     '<strong>'+num.format(value)+'</strong><span>'+esc(note)+'</span></div></article>'
  ).join('');
- const sharedAvailable=snapshot.sharedSummaryStatus==='VERIFIED_SHARED_SUMMARY_READ';
- const allCount=Number(snapshot.summary?.total||0);
- const mineTotal=snapshot.mySummary?.total??
-  (snapshot.role==='User'?snapshot.summary?.total:
-   snapshot.rows.filter(r=>r.is_mine===true).length);
- const mineCount=Number(mineTotal||0);
- const allDisabled=!sharedAvailable&&snapshot.role!=='Admin';
- const mineDisabled=!sharedAvailable&&snapshot.role==='Admin'&&!snapshot.rows.some(r=>r.is_mine===true);
- const scopeMarkup=[['all','All Requests',allCount],['mine','My Requests',mineCount]].map(([key,label,count])=>
-  '<button type="button" class="ft3-request-filter'+
-   (m.filters.scope===key?' is-active':'')+
-   '" data-action="ft3-signed-request-scope" data-scope="'+key+'"'+
-   ((key==='all'&&allDisabled)||(key==='mine'&&mineDisabled)?' disabled':'')+
-   ' aria-pressed="'+(m.filters.scope===key?'true':'false')+'">'+
-   '<span>'+label+'</span><strong class="ft3-request-filter-count">'+num.format(count)+'</strong></button>'
- ).join('');
  const filterMarkup=statuses.map(([key,label])=>
   '<button type="button" class="ft3-request-filter'+
    (m.filters.status===key?' is-active':'')+
@@ -207,56 +155,39 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
  ).join('');
  const rowsMarkup=m.rows.map(r=>{
   const expanded=r.id===m.filters.expandedId;
-  const summaryOnly=r.summary_only===true;
   const name=String(r.requestor_name||'Member').trim();
   const initials=name.split(/\s+/).filter(Boolean).slice(0,2)
    .map(part=>part.slice(0,1)).join('').toUpperCase()||'M';
   const reference=ref(r);
-  const purpose=!summaryOnly?String(r.details?.purpose||'').trim():'';
-  const authorizedReference=!summaryOnly?
-   (r.kind==='vehicle'?String(r.details?.plate||'').trim():
-    (r.details?.containerCount!=null?'Container × '+String(Number(r.details.containerCount)) :'')):'';
+  const purpose=String(r.details?.purpose||'').trim();
   const type=r.kind==='vehicle'?'Vehicle':'Container';
-  const detailFields=(summaryOnly?[
-    ['Request ID',reference],
-    ['Requestor',r.requestor_name],
-    ['Request type',type],
-    ['Status',labels[r.state]||'Unknown'],
-    ['Revision',r.revision],
-    ['Created',fmtDate(r.created_at)],
-    ['Updated',fmtDate(r.updated_at)],
-    ['Is mine',r.is_mine?'Yes':'No']
+  const detailFields=[
+   ['Requestor',r.requestor_name],
+   ['Reference',reference],
+   ['Request type',type],
+   ['Status',labels[r.state]||'Unknown'],
+   ['Submitted',fmtDate(r.created_at)],
+   ['Purpose',r.details?.purpose],
+   ...(r.kind==='vehicle'?[
+    ['Vehicle owner',r.details?.owner],
+    ['Origin',r.details?.origin],
+    ['Destination',r.details?.destination],
+    ['Odometer',r.details?.odometer],
+    ['Distance',r.details?.distance]
    ]:[
-    ['Requestor',r.requestor_name],
-    ['Reference',reference],
-    ['Request type',type],
-    ['Status',labels[r.state]||'Unknown'],
-    ['Submitted',fmtDate(r.created_at)],
-    ['Purpose',r.details?.purpose],
-    ...(r.kind==='vehicle'?[
-     ['Vehicle plate',r.details?.plate],
-     ['Vehicle owner',r.details?.owner],
-     ['Origin',r.details?.origin],
-     ['Destination',r.details?.destination],
-     ['Odometer',r.details?.odometer],
-     ['Distance',r.details?.distance]
-    ]:[
-     ['Responsible person',r.details?.responsiblePerson],
-     ['Container count',r.details?.containerCount]
-    ])
-   ]).filter(([,value])=>value!==undefined&&value!==null&&String(value).trim()!=='');
+    ['Responsible person',r.details?.responsiblePerson],
+    ['Container count',r.details?.containerCount]
+   ])
+  ].filter(([,value])=>value!==undefined&&value!==null&&String(value).trim()!=='');
   const detailMarkup=detailFields.map(([label,value])=>
    '<div class="ft3-request-detail-field"><small>'+esc(label)+
    '</small><strong>'+esc(value)+'</strong></div>'
   ).join('');
-  const detailNotice=summaryOnly?
-   '<p class="ft3-analytics-footnote">Shared summary only. Detailed request fields and receipts remain subject to existing permissions.</p>':'';
   return '<tr class="ft3-request-row'+(expanded?' is-expanded':'')+'">'+
    '<td data-label="Request"><div class="ft3-request-identity">'+
     '<span class="ft3-request-avatar" aria-hidden="true">'+esc(initials)+'</span>'+
     '<span class="ft3-request-person-copy"><strong>'+esc(name)+'</strong>'+
      '<small>'+esc(reference)+'</small>'+
-     (authorizedReference?'<small>'+esc(authorizedReference)+'</small>':'')+
      (purpose?'<small class="ft3-request-purpose">'+esc(purpose)+'</small>':'')+
     '</span></div></td>'+
    '<td data-label="Type"><span class="ft3-request-type-badge">'+
@@ -268,22 +199,20 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
    '<td data-label="Details"><button class="ft3-request-view" type="button" '+
     'data-action="ft3-signed-request-expand" data-id="'+esc(r.id)+
     '" aria-expanded="'+(expanded?'true':'false')+'" aria-label="'+
-    (expanded?'Collapse':summaryOnly?'View summary':'View details')+' for '+esc(name)+'">'+
-    '<span>'+(expanded?'Hide details':summaryOnly?'View summary':'View details')+'</span>'+
+    (expanded?'Collapse':'View')+' details for '+esc(name)+'">'+
+    '<span>'+(expanded?'Hide details':'View details')+'</span>'+
     '<span class="ft3-request-view-icon" aria-hidden="true">'+(expanded?'⌃':'⌄')+'</span>'+
     '</button></td></tr>'+
    (expanded?'<tr class="ft3-request-detail-row"><td colspan="5">'+
     '<section class="ft3-request-detail"><header class="ft3-request-detail-heading">'+
-     '<div><span>'+(summaryOnly?'SHARED SUMMARY':'VERIFIED RECORD')+'</span><h4>'+
-     (summaryOnly?'Shared request summary':'Verified request details')+'</h4></div>'+
+     '<div><span>VERIFIED RECORD</span><h4>Verified request details</h4></div>'+
      '<span class="ft3-request-detail-reference">'+esc(reference)+'</span></header>'+
-     '<div class="ft3-request-detail-grid">'+detailMarkup+'</div>'+detailNotice+'</section>'+
+     '<div class="ft3-request-detail-grid">'+detailMarkup+'</div></section>'+
     '</td></tr>':'');
  }).join('');
- const emptyMarkup=Number(s.total||0)===0?
-  '<div class="ft3-empty ft3-request-empty"><strong>'+
-   (m.filters.scope==='mine'?'No requests created by you yet':'No requests yet')+'</strong>'+
-   '<p>'+(m.filters.scope==='mine'?'Your submitted fuel requests will appear here.':'Shared fuel requests will appear here after they are submitted.')+'</p></div>':
+ const emptyMarkup=snapshot.rows.length===0?
+  '<div class="ft3-empty ft3-request-empty"><strong>No requests yet</strong>'+
+   '<p>New fuel requests will appear here after they are submitted.</p></div>':
   '<div class="ft3-empty ft3-request-empty"><strong>No matching requests</strong>'+
    '<p>Try another search term or select a different status.</p></div>';
  const registerBody=m.rows.length?
@@ -294,24 +223,11 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
     '<th scope="col"><span class="ft3-visually-hidden">Details</span></th>'+
    '</tr></thead><tbody>'+rowsMarkup+'</tbody></table></div>':
   emptyMarkup;
- const scopeTitle=m.filters.scope==='mine'?'My Requests':'All Requests';
- const scopeDescription=m.filters.scope==='mine'?
-  'Review the requests you submitted.':sharedAvailable?
-  'Review shared request summaries and your authorized request details.':
-  'Review the existing administrator request view; shared summary is temporarily unavailable.';
- const scopeWarning=!sharedAvailable?
-  (snapshot.role==='Admin'?'Shared summary unavailable. Showing the existing administrator read.':
-   'Shared summary unavailable. Showing only your existing personal requests.'):
-  '';
- const limitNote=m.serverHasMore?
-  '<p class="ft3-analytics-footnote ft3-request-limit-note">'+
-   (m.filters.scope==='mine'?'Showing your latest 200 requests. Older records require server pagination.':
-    'Showing the latest 200 shared request summaries. Older records require server pagination.')+'</p>':'';
  return '<section class="ft3-requests ft3-signed-rich">'+
   '<header class="ft3-requests-hero"><div class="ft3-requests-hero-copy">'+
    '<span class="ft3-requests-kicker">FUEL CONTROL / REQUEST REGISTER</span>'+
-   '<h2>'+scopeTitle+'</h2>'+
-   '<p>'+scopeDescription+'</p></div>'+
+   '<h2>All Requests</h2>'+
+   '<p>Review every fuel request in your verified workspace.</p></div>'+
    '<div class="ft3-requests-hero-actions">'+
     '<span class="ft3-requests-verified"><span aria-hidden="true"></span>Verified signed data</span>'+
     '<div class="ft3-requests-total"><strong>'+num.format(counts.all)+
@@ -324,13 +240,11 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
     '<h3>Find a request</h3><p>Filter the verified ledger without changing request records.</p>'+
    '</div><span class="ft3-request-workspace-count" aria-live="polite">'+
     num.format(m.count)+' matching in loaded records</span></div>'+
-   '<div class="ft3-request-filters ft3-request-scope" role="group" aria-label="Request ownership view">'+scopeMarkup+'</div>'+
-   (scopeWarning?'<p class="ft3-analytics-footnote" role="status">'+esc(scopeWarning)+'</p>':'')+
    '<div class="ft3-request-filters" aria-label="Request status filters">'+filterMarkup+'</div>'+
    '<div class="ft3-requests-toolbar"><label class="ft3-request-search" for="ft3-signed-request-search">'+
     '<span aria-hidden="true">⌕</span><input id="ft3-signed-request-search" type="search" '+
      'aria-label="Search verified fuel requests" maxlength="120" value="'+esc(m.filters.search)+'" '+
-     'placeholder="'+(m.filters.scope==='mine'?'Search your requests, plate, purpose or ID':'Search requestor, type, status, ID or authorized details')+'">'+
+     'placeholder="Search requestor, plate, status or purpose">'+
    '</label><div class="ft3-request-toolbar-actions">'+
     '<button type="button" class="ft3-soft-action" data-action="ft3-signed-request-sort" '+
      'aria-label="Sort requests '+(m.filters.sort==='newest'?'oldest first':'newest first')+'">'+
@@ -340,14 +254,17 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
   '</section>'+
   '<section class="ft3-panel ft3-request-register"><header class="ft3-panel-head">'+
    '<div><h3>Request Log</h3><p>'+num.format(m.count)+' matching · '+
-    num.format(m.rows.length)+' shown</p></div><span class="ft3-request-register-tag">READ ONLY</span></header>'+
+    num.format(m.rows.length)+' shown</p></div>'+
+   '<span class="ft3-request-register-tag">READ ONLY</span></header>'+
    registerBody+
    (m.hasMore?'<div class="ft3-request-load-more"><button type="button" '+
     'class="ft3-soft-action" data-action="ft3-signed-request-more">Load more · '+
     num.format(m.count-m.rows.length)+' remaining</button></div>':'')+
-   limitNote+
+   (snapshot.rows.length>=200?'<p class="ft3-analytics-footnote ft3-request-limit-note">'+
+    'Showing the latest 200 authorized records. Older records require server pagination.</p>':'')+
   '</section></section>';
 }
+
 const validDaily=r=>{
  if(!r||typeof r.day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(r.day))return false;
  const date=new Date(r.day+'T00:00:00Z');
@@ -443,13 +360,12 @@ function analyticsDailyTable(rows,mode='summary'){
   '</tr></thead><tbody>'+body+'</tbody></table></div>';
 }
 function analyticsStatus(snapshot){
- const summary=snapshot.role==='Admin'?snapshot.summary:(snapshot.personalSummary||snapshot.summary);
  const statuses=[
-  ['submitted','Pending approval',summary.submitted],
-  ['approved','Awaiting refueling',summary.approved],
-  ['refueling_done','Refueling done',summary.refuelingDone],
-  ['completed','Completed',summary.completed],
-  ['rejected','Rejected',summary.rejected]
+  ['submitted','Pending approval',snapshot.summary.submitted],
+  ['approved','Awaiting refueling',snapshot.summary.approved],
+  ['refueling_done','Refueling done',snapshot.summary.refuelingDone],
+  ['completed','Completed',snapshot.summary.completed],
+  ['rejected','Rejected',snapshot.summary.rejected]
  ];
  return '<div class="ft3-analytics-status-grid" role="list">'+statuses.map(([key,label,value])=>
   '<article class="ft3-analytics-status-item" role="listitem"><span class="ft3-dot ft3-dot-'+key+
@@ -501,7 +417,7 @@ export function renderFuelTrackSignedAnalyticsRich(snapshot,analytics,{view='fue
  return '<section class="ft3-analytics ft3-signed-rich ft3-analytics-v2">'+
   '<header class="ft3-analytics-hero"><div class="ft3-analytics-hero-copy">'+
    '<span class="ft3-analytics-kicker">FUEL INTELLIGENCE / ANALYTICS</span>'+
-   '<h2>Fuel Analytics</h2><p>'+(snapshot.role==='Admin'?'Workspace-wide completed refueling performance':'Your completed refueling performance')+' · Manila-local calendar</p>'+
+   '<h2>Fuel Analytics</h2><p>Completed refueling performance · Manila-local calendar</p>'+
   '</div><div class="ft3-analytics-hero-actions"><span class="ft3-analytics-live"><span aria-hidden="true"></span>Verified signed data</span>'+
    '<button type="button" class="ft3-soft-action ft3-analytics-export" data-action="ft3-analytics-export" aria-label="Export verified analytics as CSV"'+(!daily.length?' disabled':'')+'>↓ Export CSV</button>'+
    '<button type="button" class="ft3-soft-action" data-action="refresh-board">↻ Refresh</button></div></header>'+
@@ -519,7 +435,7 @@ export function renderFuelTrackSignedAnalyticsRich(snapshot,analytics,{view='fue
   section('Consumption Trend','Daily spending and dispensed volume · latest 14 active days',dailyBars(daily,trendMetric))+
   '<div class="ft3-analytics-grid">'+
    section('Daily Summary','Completed transaction totals for the selected period',analyticsDailyTable(daily))+
-   section('Request Status',snapshot.role==='Admin'?'Workspace-wide signed workflow totals':'Your signed workflow totals',analyticsStatus(snapshot))+
+   section('Request Status','Current signed workflow totals',analyticsStatus(snapshot))+
   '</div>'+
   '<nav class="ft3-analytics-section-nav" aria-label="Analytics categories">'+tabs+'</nav>'+
   '<div class="ft3-analytics-detail">'+analyticsDetail(snapshot,daily,totals,chosen)+'</div>'+

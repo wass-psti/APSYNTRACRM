@@ -1,6 +1,7 @@
 /* Shared measured menu surface. Geometry is supplied by the CSSOM rule in
    foreground-overlay.js; this base keeps long lists scrollable on every engine. */
 .aps-foreground-menu:popover-open{
+ --aps-foreground-placement-sheet:1;
  box-sizing:border-box;max-width:calc(100vw - 20px);
  overflow-y:auto;overscroll-behavior:contain;
 }

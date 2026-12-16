@@ -55,12 +55,8 @@ export type FuelTrackSignedRequest = {
   id: string;
   kind: string;
   state: string;
-  revision: number;
   requestor_name: string;
   created_at: string;
-  updated_at?: string;
-  is_mine?: boolean;
-  summary_only?: boolean;
   details: {
     plate?: string | null;
     containerCount?: number | string | null;
@@ -75,13 +71,7 @@ export type FuelTrackSignedSnapshot = {
   workspaceId: string;
   role: string;
   rows: FuelTrackSignedRequest[];
-  myRows?: FuelTrackSignedRequest[];
   summary: FuelTrackSignedSummary;
-  mySummary?: FuelTrackSignedSummary;
-  personalSummary?: FuelTrackSignedSummary;
-  hasMore?: boolean;
-  hasMoreMine?: boolean;
-  sharedSummaryStatus?: string;
 };
 
 export type FuelTrackBoardAnalyticsModel = {
@@ -162,7 +152,6 @@ export type FuelTrackReactScreen = {
 export type FuelTrackRequestFilters = {
   search: string;
   status: string;
-  scope: "all" | "mine";
   from: string;
   to: string;
   sort: string;
@@ -213,7 +202,6 @@ export type FuelTrackSignedRequestsModel = {
   filters: {
     search: string;
     status: string;
-    scope: "all" | "mine";
     sort: string;
     limit: number;
     expandedId: string | null;
@@ -221,8 +209,6 @@ export type FuelTrackSignedRequestsModel = {
   rows: FuelTrackSignedRequest[];
   count: number;
   hasMore: boolean;
-  serverHasMore: boolean;
-  summary: FuelTrackSignedSummary;
 };
 
 export type FuelTrackNewRequestModel = {

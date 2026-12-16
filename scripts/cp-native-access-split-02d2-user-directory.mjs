@@ -18,21 +18,7 @@ const admin={workspace_id:workspace,user_id:adminId,display_name:'QA administrat
 const target={workspace_id:workspace,user_id:targetId,display_name:'QA employee',email:'employee@example.test',role:'viewer',status:'inactive',enabled:false,client_code:null,updated_at:rev};
 const fixture={admin,target,nextRev};
 const setup='const fixture='+JSON.stringify(fixture)+';let member={...fixture.target};globalThis.qa={writes:[],reads:0,fail:false,adminActive:true,current:()=>({...member})};';
-// The directory now lists workspace roles first. Only the subsequent
-// membership view edits client assignments and account status.
 const impl={
- callRoleRpc:`async (name,args)=>{
-  if(name!=='fueltrans_role_roster_v1'||args.p_workspace_id!==fixture.admin.workspace_id)
-   throw Error('Unexpected role operation: '+name);
-  return {
-   contract:'fueltrans-role-roster-v1',workspaceId:args.p_workspace_id,
-   canManage:qa.adminActive,
-   members:[fixture.admin,member].map(m=>({
-    userId:m.user_id,name:m.display_name,email:m.email,role:m.role,
-    enabled:m.enabled,status:m.status,updatedAt:m.updated_at
-   }))
-  };
- }`,
  verifiedUser:'async()=>({id:fixture.admin.user_id,email:fixture.admin.email})',
  select:'async table=>table==="fueltrans_memberships"?[fixture.admin]:[]',
  readCollection:'async table=>table==="fueltrans_memberships"?[fixture.admin,{...member}]:[]',
@@ -43,7 +29,7 @@ const mockClient=setup+'\n'+[...new Set(imports)].map(name=>
  'export const '+name+'='+(impl[name]||'async()=>{throw Error("Unexpected fixture call: '+name+'")}')+';').join('\n');
 const html='<!doctype html><html><head><meta charset="utf-8"></head><body><section id="fixture"></section><script type="module" src="/boot.js"></script></body></html>';
 const boot='import {mountFuelTrans} from "/frontend/fueltrans/app.js";const shadow=document.querySelector("#fixture").attachShadow({mode:"open"});const root=document.createElement("div");shadow.append(root);mountFuelTrans(root,{workspaceId:'+JSON.stringify(workspace)+',route:"users",base:"#/fueltrans"});';
-const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||undefined});
+const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({serviceWorkers:'block'});
  const errors=[];const dialogs=[];
@@ -67,52 +53,6 @@ try{
   await route.fulfill({status:200,body,contentType:type});
  });
  await page.goto('http://localhost/fixture');
- const roles=page.locator('#fixture .ft-role-form');
- await roles.waitFor({state:'visible',timeout:15000});
- assert.equal(await roles.count(),1);
- assert.equal(await roles.getAttribute('data-role-user'),targetId);
- assert.equal(await roles.locator('[name=role]').inputValue(),'','inactive employee has no access');
- const roleSave=roles.getByRole('button',{name:'Save',exact:true});
- assert.equal(await roleSave.isDisabled(),true);
- await roles.locator('[name=role]').selectOption('viewer');
- assert.equal(await roleSave.isEnabled(),true);
- // Search and filter changes must not remount the toolbar, move focus,
- // discard the pending role, or submit a change.
- const search=page.locator('#fixture #ft-role-search');
- const admins=page.locator('#fixture [data-role-filter="admin"]');
- const noAccess=page.locator('#fixture [data-role-filter="none"]');
- const empty=page.getByText('No members match this filter.',{exact:true});
- const remember=locator=>locator.evaluate(el=>{el.dataset.qaOriginal='true';});
- const assertFocused=async locator=>{
-  assert.equal(await locator.getAttribute('data-qa-original'),'true','control retained');
-  assert.equal(await locator.evaluate(el=>el.getRootNode().activeElement===el),true,'focus retained');
- };
- await remember(search);
- await remember(roles);
- await remember(admins);
- await search.pressSequentially('employee');
- await assertFocused(search);
- assert.equal(await search.evaluate(el=>el.selectionStart),8);
- await admins.click();
- await assertFocused(admins);
- assert.equal(await admins.getAttribute('aria-pressed'),'true');
- assert.equal(await empty.isVisible(),true);
- assert.equal(await roles.isVisible(),false);
- await noAccess.click();
- assert.equal(await empty.isVisible(),false);
- assert.equal(await roles.isVisible(),true);
- await search.fill('administrator');
- assert.equal(await roles.isVisible(),false);
- await search.fill('employee@example.test');
- await assertFocused(search);
- assert.equal(await roles.isVisible(),true);
- assert.equal(await roles.getAttribute('data-qa-original'),'true');
- assert.equal(await roles.locator('[name=role]').inputValue(),'viewer');
- assert.equal(await roleSave.isEnabled(),true);
- await roles.locator('[name=role]').selectOption('');
- assert.equal(await roleSave.isDisabled(),true);
- assert.equal(await page.evaluate(()=>qa.writes.length),0);
- await page.locator('#fixture a[href="#/fueltrans/memberships"]').click();
  const form=page.locator('#fixture form.member-edit[data-user-id="'+targetId+'"]');
  await form.waitFor({timeout:15000});
  assert.equal(await form.evaluate(el=>typeof el.onsubmit),'function','mounted Shadow DOM submit handler');

@@ -116,9 +116,7 @@ function signedAnalytics() {
   };
 }
 
-test("FuelTrack dashboard and analytics screens expose separate verified data models", (t) => {
-  // Keep the week filter anchored to the fixture, not the day CI runs.
-  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-10T03:00:00Z") });
+test("FuelTrack dashboard and analytics screens expose separate verified data models", () => {
   const detail = boardDetail();
   const snapshot = signedSnapshot();
   const analytics = signedAnalytics();

@@ -1,13 +1,13 @@
 import { WORK_MANAGEMENT_WORKSPACE_ID } from './workspace-identity.js';
-import {parseInventoryView} from './inventory-route.js';
-export {INVENTORY_SECTION,INVENTORY_ROUTE} from './inventory-route.js';
+export const INVENTORY_SECTION='inventory';
+export const INVENTORY_ROUTE='#/inventory';
 export const INVENTORY_HOST_MARKUP='<div id="inventory-native-host"></div>';
 
 async function loadRenderer(container,signal) {
   const shadow=container.shadowRoot||container.attachShadow({mode:'open'});
   const link=container.ownerDocument.createElement('link');
   link.rel='stylesheet';
-  link.href=new URL('./inventory-generated/inventory-host.css?v=cp-inv-crm-02a3-cp-crm-app-sidebar-01j',import.meta.url).href;
+  link.href=new URL('./inventory-generated/inventory-host.css?v=cp-inv-crm-02a3',import.meta.url).href;
   const ready=new Promise((resolve,reject)=>{
     const finish=(error)=>{link.onload=null;link.onerror=null;signal.removeEventListener('abort',abort);error?reject(error):resolve();};
     const abort=()=>finish(Error('Inventory mount cancelled.'));
@@ -17,7 +17,7 @@ async function loadRenderer(container,signal) {
   const target=container.ownerDocument.createElement('div');
   shadow.replaceChildren(link,target);
   await ready;
-  const url=new URL('./inventory-generated/inventory-host.js?v=cp-inv-crm-02a3-cp-crm-app-sidebar-01j',import.meta.url).href;
+  const url=new URL('./inventory-generated/inventory-host.js?v=cp-inv-crm-02a3',import.meta.url).href;
   const {mountInventory}=await import(/* @vite-ignore */ url);
   return {target,mountInventory};
 }
@@ -29,7 +29,7 @@ export function createInventoryHostSync({load=loadRenderer}={}) {
     try{previous?.mounted?.dispose();}catch(error){console.error('[Inventory] disposal failed',error);}
     previous?.container?.shadowRoot?.replaceChildren();
   }
-  function sync({container,auth,api,userId,workspaceId,onViewChange}={}) {
+  return function sync({container,auth,api,userId,workspaceId}={}) {
     if(!container||!auth?.isSignedIn||auth.userId!==userId||workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID||typeof api?.rpc!=='function'){dispose();return Promise.resolve(false);}
     if(active?.container===container&&active.userId===userId&&active.auth===auth&&active.api===api&&active.workspaceId===workspaceId)return active.ready;
     dispose();
@@ -45,10 +45,7 @@ export function createInventoryHostSync({load=loadRenderer}={}) {
         if(!valid())throw Error('Inventory workspace changed.');
         return result;
       }};
-      current.mounted=mountInventory(target,{api:scopedApi,userId,workspaceId,signal:current.controller.signal},{
-        initialView:parseInventoryView(container.ownerDocument.defaultView?.location.hash)??'dashboard',
-        onViewChange:view=>{if(valid())onViewChange?.(view);}
-      });
+      current.mounted=mountInventory(target,{api:scopedApi,userId,workspaceId,signal:current.controller.signal});
       return true;
     }).catch(error=>{
       if(!valid())return false;
@@ -59,13 +56,6 @@ export function createInventoryHostSync({load=loadRenderer}={}) {
       shadow.replaceChildren(message);return false;
     });
     return current.ready;
-  }
-  sync.select=({view,userId,workspaceId})=>{
-    const current=active;
-    if(!current?.container?.isConnected||!current.auth.isSignedIn||current.auth.userId!==userId||
-       current.userId!==userId||current.workspaceId!==workspaceId||!current.mounted)return null;
-    return current.mounted.select?.(view)??null;
   };
-  return sync;
 }
 export const syncInventory=createInventoryHostSync();

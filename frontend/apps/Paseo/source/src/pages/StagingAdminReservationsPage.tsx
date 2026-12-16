@@ -1,4 +1,3 @@
-import { Input, NativeSelect } from "../../../../../react/ui/Input";
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { formatBookingDuration } from '../utils/scheduleUtils';
@@ -310,7 +309,7 @@ export function StagingAdminReservationsPage({ view = 'all' }: { view?: Workspac
       <div className="booking-panel staging-admin-toolbar" aria-busy={reservationLoading}>
         <div className="pdl-live-search">
         <label htmlFor="staging-admin-search">Find reservation by name or ID</label>
-        <Input id="staging-admin-search" value={search} onChange={event => setSearch(event.target.value)}
+        <input id="staging-admin-search" value={search} onChange={event => setSearch(event.target.value)}
           placeholder="Search booking name or ID" />
         </div>
         <div className="pdl-live-toolbar-actions">
@@ -383,10 +382,10 @@ export function StagingAdminReservationsPage({ view = 'all' }: { view?: Workspac
           </div>
           <p className="guest-qr-warning">Current court activation and saved PHP rates are read from the shared booking database.</p>
           <label htmlFor="pdl-config-court">Court</label>
-          <NativeSelect id="pdl-config-court" value={selectedCourt}
+          <select id="pdl-config-court" value={selectedCourt}
             onChange={event => setSelectedCourt(event.target.value)}>
             {['court-1','court-2','court-3'].map(code => <option key={code} value={code}>{code}</option>)}
-          </NativeSelect>
+          </select>
           <div className="pdl-rate-matrix" aria-labelledby="pdl-rate-matrix-heading">
             <div className="pdl-rate-matrix-heading">
               <div>
@@ -434,13 +433,13 @@ export function StagingAdminReservationsPage({ view = 'all' }: { view?: Workspac
           {(view === 'all' || view === 'courts') && <form className="guest-proof-form" onSubmit={(event) => { void updateCourt(event); }}>
             <h3>Court schedule</h3>
             <label htmlFor="pdl-open-minute">Opening minute after midnight</label>
-            <Input id="pdl-open-minute" type="number" min={0} max={1380} step={30} value={opening}
+            <input id="pdl-open-minute" type="number" min={0} max={1380} step={30} value={opening}
               onChange={event => setOpening(Number(event.target.value))} />
             <label htmlFor="pdl-close-minute">Closing minute after midnight</label>
-            <Input id="pdl-close-minute" type="number" min={60} max={1440} step={30} value={closing}
+            <input id="pdl-close-minute" type="number" min={60} max={1440} step={30} value={closing}
               onChange={event => setClosing(Number(event.target.value))} />
             <label>
-              <Input type="checkbox" checked={courtEnabled}
+              <input type="checkbox" checked={courtEnabled}
                 onChange={event => setCourtEnabled(event.target.checked)} />
               Enable this court
             </label>
@@ -449,17 +448,17 @@ export function StagingAdminReservationsPage({ view = 'all' }: { view?: Workspac
           {(view === 'all' || view === 'pricing') && <form className="guest-proof-form" onSubmit={(event) => { void updateRate(event); }}>
             <h3>Booking rate</h3>
             <label htmlFor="pdl-rate-duration">Duration</label>
-            <NativeSelect id="pdl-rate-duration" value={rateDuration}
+            <select id="pdl-rate-duration" value={rateDuration}
               onChange={event => setRateDuration(Number(event.target.value))}>
               <option value={60}>1 hour (60 minutes)</option>
               <option value={90}>1.5 hours (90 minutes)</option>
               <option value={120}>2 hours (120 minutes)</option>
-            </NativeSelect>
+            </select>
             <label htmlFor="pdl-rate-amount">Total in PHP</label>
-            <Input id="pdl-rate-amount" type="number" min="0.01" max="100000" step="0.01"
+            <input id="pdl-rate-amount" type="number" min="0.01" max="100000" step="0.01"
               value={rateAmount} onChange={event => setRateAmount(event.target.value)} required />
             <label>
-              <Input type="checkbox" checked={rateEnabled}
+              <input type="checkbox" checked={rateEnabled}
                 onChange={event => setRateEnabled(event.target.checked)} />
               Enable this rate
             </label>

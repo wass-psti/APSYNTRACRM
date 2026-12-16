@@ -1,4 +1,3 @@
-import {materialIcon} from './apps/MaterialSourcing/presentation.js';
 /** Material Request Hub — signed board-item detail tabs.
  * Activities are sourced only from a bounded signed board audit response
  * and strictly filtered by the persisted item ID. Never project event payload,
@@ -52,7 +51,7 @@ export function renderMaterialSourcingDetailTabs(summaryHtml){
   MATERIAL_SOURCING_DETAIL_TABS.map((tab,index)=>
    '<button type="button" role="tab" data-mrh-detail-tab="'+tab+'" id="mrh-detail-tab-'+tab+'" '+
    'aria-controls="mrh-detail-panel-'+tab+'" aria-selected="'+(index===0?'true':'false')+'" tabindex="'+(index===0?'0':'-1')+'">'+
-   materialIcon({details:'clipboard-list',tasks:'list-checks',activity:'activity'}[tab])+tab[0].toUpperCase()+tab.slice(1)+'</button>').join('')+'</div>'+
+   tab[0].toUpperCase()+tab.slice(1)+'</button>').join('')+'</div>'+
   '<section id="mrh-detail-panel-details" role="tabpanel" aria-labelledby="mrh-detail-tab-details" data-mrh-detail-panel="details">'+
    '<div data-mrh-public-host>'+summaryHtml+'</div>'+
    '<div data-mrh-private-host role="region" aria-label="Protected Material Sourcing details">'+

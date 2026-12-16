@@ -152,7 +152,7 @@
  #app .aps-board-shell .aps-action-surface[open]>summary{
   anchor-name:--aps-action-open;
  }
- #app .aps-board-shell .aps-action-surface[open]>.aps-action-popover{
+ #app .aps-board-shell .aps-action-surface[open]>.aps-action-popover:not(.mb123-group-options){
   position-anchor:--aps-action-open;
   position:fixed;top:anchor(bottom);left:anchor(left);
   right:auto;bottom:auto;margin-top:7px;

@@ -9,6 +9,7 @@ import {showForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-0
 import {registerDropdownTrigger,registerOpenDropdown} from './dropdown-manager.js?v=cp-crm-dropdown-02a2-20261205';
 import {lucideNodes} from './lucide-icons.js?v=cp-crm-icon-01d-20261204';
 
+import {installGroupSubmenus} from './board/presentation/group-menu.js';
 export const ACTION_MENU_SELECTORS=[
  '.board-card-actions','.board-group-actions','.board-actions-menu','.frt-ref-more'
 ];
@@ -128,6 +129,14 @@ function enhanceVisuals(trigger,menu,{replaceTrigger=false}={}){
   if(glyph)item.prepend(glyph);
  }
 }
+function animateMenu(menu){
+ const win=menu.ownerDocument?.defaultView||globalThis.window;
+ if(typeof menu.animate!=='function'||win?.matchMedia?.(
+  '(prefers-reduced-motion: reduce)')?.matches)return;
+ menu.animate([{opacity:0,transform:'translateY(-5px) scale(.985)'},
+  {opacity:1,transform:'translateY(0) scale(1)'}],
+  {duration:145,easing:'cubic-bezier(.2,.8,.2,1)'});
+}
 function createKeyboardBehavior(trigger,menu,close){
  let typed='',lastType=0;
  const actions=()=>optionsFor(menu);
@@ -173,24 +182,11 @@ function createKeyboardBehavior(trigger,menu,close){
    if(to>=0){event.preventDefault();event.stopPropagation();focus(to);}
   }
  }
- let pendingFocus=null;
- function onPlaced(){
-  const focus=pendingFocus;
-  pendingFocus=null;
-  focus?.();
- }
  function focusBoundary(edge='first'){
-  if(menu.classList.contains('aps-foreground-pending')){
-   const active=menu.ownerDocument.activeElement;
-   pendingFocus=()=>{
-    if(menu.ownerDocument.activeElement===active)focusBoundary(edge);
-   };
-   return;
-  }
   const opts=actions();
   focus(edge==='last'?nextActionIndex(opts,0,-1):nextActionIndex(opts,-1,1));
  }
- return {keydown,focusBoundary,onPlaced,cancelFocus(){pendingFocus=null;}};
+ return {keydown,focusBoundary};
 }
 /** Existing script CSP has no inline style attribute exemption.
  * Floating UI calculates collisions; predefined CSS classes position the menus.
@@ -216,7 +212,7 @@ function attachFloatingPosition(trigger,menu,alive){
   cleanup=lib.autoUpdate(trigger,menu,reposition,{
    ancestorScroll:true,ancestorResize:true,elementResize:true,layoutShift:true
   });
-  // autoUpdate already calls reposition on registration.
+  void reposition();
  }).catch(()=>{});
  return ()=>{disposed=true;cleanup?.();cleanup=null;};
 }
@@ -245,7 +241,7 @@ export function enhanceActionContextMenu(trigger,menu,{close=()=>{}}={}){
    queueMicrotask(()=>{if(menu.isConnected)close();});
  },{signal:abort.signal});
  const stopForeground=showForegroundPopover(menu,trigger,{
-  kind:'action',onPlaced:keyboard.onPlaced,onDismiss:()=>close(),
+  kind:'action',onDismiss:()=>close(),
   onPlacementFailure:()=>close()
  });
  // Column menus are attached directly to the board shell, so their local
@@ -255,6 +251,7 @@ export function enhanceActionContextMenu(trigger,menu,{close=()=>{}}={}){
   queueMicrotask(()=>{if(menu.isConnected)close();});
   return ()=>{abort.abort();releaseTrigger();};
  }
+ animateMenu(menu);
  keyboard.focusBoundary();
  return ()=>{abort.abort();stopForeground();releaseTrigger();};
 }
@@ -292,6 +289,7 @@ export function startActionMenuExperience(root=globalThis.document?.body){
   enhanceVisuals(trigger,menu,{replaceTrigger:true});
   const releaseTrigger=registerDropdownTrigger(trigger);
   let stopPosition=null,stopForeground=null,stopManager=null,shown=false;
+  const groupSubmenus=details.classList.contains('mb123-group-menu')?installGroupSubmenus(menu):null;
   const close=(focus=false)=>{
    if(!details.open)return;
    details.open=false;
@@ -299,19 +297,18 @@ export function startActionMenuExperience(root=globalThis.document?.body){
    if(focus&&trigger.isConnected)trigger.focus();
   };
   const keyboard=createKeyboardBehavior(trigger,menu,close);
-  const controller={details,close,sync,destroy(){
+  const controller={details,close,destroy(){
    stopPosition?.();stopPosition=null;
    stopForeground?.();stopForeground=null;
    stopManager?.();stopManager=null;
-   abort.abort();releaseTrigger();
+   groupSubmenus?.destroy();abort.abort();releaseTrigger();
    controllers.delete(details);
   }};
   function sync(){
    const open=details.open;
-   if(shown===open&&trigger.getAttribute('aria-expanded')===String(open))return;
    trigger.setAttribute('aria-expanded',String(open));
    if(!open){
-    shown=false;keyboard.cancelFocus();
+    shown=false;groupSubmenus?.hide();
     stopPosition?.();stopPosition=null;
     stopForeground?.();stopForeground=null;
     stopManager?.();stopManager=null;
@@ -319,18 +316,23 @@ export function startActionMenuExperience(root=globalThis.document?.body){
      'aps-menu-compact','aps-menu-medium');
    }else if(!shown){
     shown=true;
-    // Read-only board notices need the same placement and dismissal as commands.
-    if(hasItems||menu.querySelector('.board-card-actions-info')){
+    if(hasItems){
      stopForeground=showForegroundPopover(menu,trigger,{
-      kind:'action',onDismiss:reason=>close(reason==='escape'),onPlaced:keyboard.onPlaced,
+      kind:'action',groupSide:details.classList.contains('mb123-group-menu'),onDismiss:()=>close(false),
       onPlacementFailure:()=>close(false)
      });
      if(!stopForeground){
       stopManager=registerOpenDropdown(trigger,menu,()=>close(false));
       if(!stopManager){close(false);return;}
-      stopPosition=attachFloatingPosition(trigger,menu,()=>details.open&&details.isConnected);
+      // V13F: the group fallback uses its own side-aligned local CSS,
+      // not the generic bottom/end Floating UI classes.
+      if(!details.classList.contains('mb123-group-menu'))
+       stopPosition=attachFloatingPosition(trigger,menu,()=>details.open&&details.isConnected);
      }
     }
+    // Group top-layer geometry must be measured without a transform animation.
+    // Keep the trigger and menu design unchanged.
+    if(!details.classList.contains('mb123-group-menu'))animateMenu(menu);
    }
   }
   trigger.addEventListener('keydown',event=>{
@@ -363,7 +365,7 @@ export function startActionMenuExperience(root=globalThis.document?.body){
    if(columnButtons.has(button))continue;
    columnButtons.set(button,registerDropdownTrigger(button));
    button.classList.add('aps-ellipsis-trigger');
-   const svg=createLucideActionIcon('ellipsis-vertical',doc);
+   const svg=createLucideActionIcon(button.closest('th')?.querySelector('.mb109-sort-tools')?'ellipsis-horizontal':'ellipsis-vertical',doc);
    if(svg)button.replaceChildren(svg);
    button.setAttribute('aria-haspopup','menu');
    if(!button.hasAttribute('aria-expanded'))
@@ -379,9 +381,6 @@ export function startActionMenuExperience(root=globalThis.document?.body){
    if(record.type==='attributes'){
     const details=record.attributeName==='open'?
      record.target:record.target.parentElement;
-    // Native toggle events may arrive after the first paint. Promote the
-    // disclosure in this microtask so it never paints at its inline location.
-    if(record.attributeName==='open')controllers.get(details)?.sync();
     const summary=details?.querySelector(':scope > summary');
     // The native open attribute is authoritative. Correct an externally stale
     // ARIA mutation too, without changing a matching value or looping.

@@ -1,4 +1,3 @@
-import { Input, NativeSelect } from "../../../../../react/ui/Input";
 import {
   useEffect,
   useRef,
@@ -432,7 +431,7 @@ export function AdminCalendarPage() {
                 >
                   <label>
                     Weekday
-                    <NativeSelect
+                    <select
                       aria-label="Operating weekday"
                       value={weekday}
                       onChange={(event) => {
@@ -445,11 +444,11 @@ export function AdminCalendarPage() {
                           {day}
                         </option>
                       ))}
-                    </NativeSelect>
+                    </select>
                   </label>
                   <label>
                     Opens
-                    <NativeSelect
+                    <select
                       aria-label="Opening time"
                       value={opening}
                       onChange={(event) =>
@@ -463,11 +462,11 @@ export function AdminCalendarPage() {
                             {formatTime(time)}
                           </option>
                         ))}
-                    </NativeSelect>
+                    </select>
                   </label>
                   <label>
                     Closes
-                    <NativeSelect
+                    <select
                       aria-label="Closing time"
                       value={closing}
                       onChange={(event) =>
@@ -481,10 +480,10 @@ export function AdminCalendarPage() {
                             {formatTime(time)}
                           </option>
                         ))}
-                    </NativeSelect>
+                    </select>
                   </label>
                   <label>
-                    <Input
+                    <input
                       type="checkbox"
                       checked={enabled}
                       onChange={(event) => setEnabled(event.target.checked)}
@@ -580,7 +579,7 @@ export function AdminCalendarPage() {
             >
               <label>
                 Court
-                <NativeSelect
+                <select
                   aria-label="Maintenance court"
                   value={maintenanceCourtId}
                   onChange={(event) =>
@@ -592,11 +591,11 @@ export function AdminCalendarPage() {
                       {item.name}
                     </option>
                   ))}
-                </NativeSelect>
+                </select>
               </label>
               <label>
                 Date
-                <Input
+                <input
                   aria-label="Maintenance date"
                   type="date"
                   value={date}
@@ -608,7 +607,7 @@ export function AdminCalendarPage() {
               </label>
               <label>
                 From
-                <NativeSelect
+                <select
                   aria-label="Maintenance start"
                   value={startMinute}
                   onChange={(event) =>
@@ -620,11 +619,11 @@ export function AdminCalendarPage() {
                       {formatTime(time)}
                     </option>
                   ))}
-                </NativeSelect>
+                </select>
               </label>
               <label>
                 To
-                <NativeSelect
+                <select
                   aria-label="Maintenance end"
                   value={endMinute}
                   onChange={(event) => setEndMinute(Number(event.target.value))}
@@ -634,7 +633,7 @@ export function AdminCalendarPage() {
                       {formatTime(time)}
                     </option>
                   ))}
-                </NativeSelect>
+                </select>
               </label>
               <button
                 className="button button-primary"

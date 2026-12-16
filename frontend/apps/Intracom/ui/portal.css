@@ -1,6 +1,6 @@
 .ic-react-root .ic-portal {
   display: grid;
-  grid-template-columns: 16.5rem minmax(0, 1fr);
+  grid-template-columns: 14.5rem minmax(0, 1fr);
   min-width: 0;
   min-height: 42rem;
   overflow: hidden;
@@ -105,9 +105,8 @@
 }
 
 .ic-react-root .ic-portal__nav-label {
-  min-width: max-content;
-  flex: 1 0 auto;
-  white-space: nowrap;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .ic-react-root .ic-portal__nav-count {
@@ -907,8 +906,7 @@
   }
 
   .ic-react-root .ic-portal__nav-item {
-    flex: 0 0 auto;
-    width: max-content;
+    width: auto;
     min-width: max-content;
     min-height: 2.4rem;
   }
@@ -1717,30 +1715,5 @@
   }
   .ic-react-root .ic-toolbox-row__actions {
     justify-content: flex-start;
-  }
-}
-
-/* The CRM sidebar supplies the same signed destinations only while visible. */
-@media (min-width: 981px) {
-  #app
-    .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching):not([data-apps-folded])
-        [data-sidebar-app-group="intracom"].is-current-app
-        [data-sidebar-app-toggle][aria-expanded="true"]
-    )
-    #intracom-native-host
-    .ic-portal[data-ic-renderer="react-native"] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  #app
-    .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching):not([data-apps-folded])
-        [data-sidebar-app-group="intracom"].is-current-app
-        [data-sidebar-app-toggle][aria-expanded="true"]
-    )
-    #intracom-native-host
-    .ic-portal[data-ic-renderer="react-native"]
-    > .ic-portal__sidebar {
-    display: none;
   }
 }

@@ -73,7 +73,7 @@ try {
     .locator(".aps-global-search-option")
     .evaluateAll((nodes) => nodes.map((node) => node.dataset.resultType));
   assert.deepEqual(resultTypes, [
-    "page",
+    "module",
     "page",
     "board",
     "native-record",
@@ -111,15 +111,11 @@ try {
   await page.waitForFunction(() => window.__globalSearchNavigated !== null);
   assert.equal(
     await page.evaluate(() => window.__globalSearchNavigated.type),
-    "page",
+    "module",
   );
   assert.equal(
     await page.evaluate(() => window.__globalSearchNavigated.title),
     "Pump Maintenance",
-  );
-  assert.equal(
-    await page.evaluate(() => window.__globalSearchNavigated.href),
-    "#/pump-maintenance",
   );
 
   await page.locator("#trigger").click();

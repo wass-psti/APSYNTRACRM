@@ -1,3 +1,4 @@
+import {isItemId,itemIdSettings,saveItemId} from '../columns/item-id.js';
 /** CP-BOARD-CONFIG01 — server-authoritative board structure and view preparation.
  * The production feature remains disabled pending independent SQL activation review.
  */
@@ -78,7 +79,7 @@ export function describeBoardColumns(detail){
    const custom=col.system_key==null&&isCustomKey(col.column_key);
    return {id:col.id,key:'col:'+col.id,name:String(col.name||'Column'),
     kind:custom?'custom':'domain',deletable:custom,
-    immutable:!custom,type:String(col.data_type||'text'),
+    immutable:!custom,type:isItemId(col)?'item_id':String(col.data_type||'text'),
     visible:col.visible!==false,config:col.config||{}};
   })
  ];
@@ -209,6 +210,9 @@ export class BoardStructureClient{
   if(!TYPES.has(type))fail('Unsupported column type.');
   const columns=describeBoardColumns(detail);
   const column=action==='create'?null:columns.find(c=>c.id===columnId);
+  if(action==='create'&&type==='item_id'){if(!canConfigureVirtualBoardColumns(detail.board))fail('Only ordinary boards support Item ID.');return saveItemId(this.api,detail,{action:'create',name:validName(name)});}
+  if(column?.type==='item_id'){if(action!=='update'||type!=='item_id'||visible!==column.visible)fail('Item ID removal or conversion is not supported.');return saveItemId(this.api,detail,{action:'rename',columnId,name:validName(name),settings:itemIdSettings({config:column.config})});}
+  if(type==='item_id'&&action!=='delete')fail('Use the explicit Item ID adoption action; existing values must be verified.');
   if(action!=='create'&&(!column||!column.deletable))
    throw new ApiError('Primary and application-owned columns cannot be altered or deleted.',403);
   if(action==='delete'&&confirmation!=='DELETE '+column.name)
@@ -345,7 +349,7 @@ export function renderBoardStructureAdmin(detail,settings,
   '<div class="field"><label for="structure-new-type">Column type</label>'+
   '<select id="structure-new-type" name="type"'+disabled+'>'+
   renderColumnTypeOptions()+'</select></div>'+
-  '<details class="board-column-center"><summary>Column Center — 11 supported types and one Priority preset</summary>'+
+  '<details class="board-column-center"><summary>Column Center — supported types and one Priority preset</summary>'+
   '<div class="field"><label for="structure-column-search">Search column types</label>'+
   '<input id="structure-column-search" type="search" placeholder="Search text, status, dates…"'+
   ' data-column-catalog-search'+disabled+' /></div>'+

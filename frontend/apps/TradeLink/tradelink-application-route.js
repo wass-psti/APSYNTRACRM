@@ -5,14 +5,7 @@ export const TRADELINK_APPLICATION_ROUTE = '#/tradelink';
 export const TRADELINK_MODULE_ID = 'tradelink';
 
 const documentTypes = new Set(['esi','packing','delivery','payment','quotation','po']);
-export const TRADELINK_NAV = Object.freeze([
- Object.freeze({id:'drafts',tab:'create',label:'Create New',path:'drafts/quotation',icon:'＋'}),
- Object.freeze({id:'documents',tab:'documents',label:'All Documents',path:'documents',icon:'☷'}),
- Object.freeze({id:'activity',tab:'activity',label:'Activity',path:'activity',icon:'◷'}),
- Object.freeze({id:'analytics',tab:'analytics',label:'Analytics',path:'analytics',icon:'▥'}),
- Object.freeze({id:'manual',tab:'manual',label:'User Manual',path:'manual',icon:'▤'})
-]);
-const sections = new Set(TRADELINK_NAV.map(({id})=>id));
+const sections = new Set(['drafts','documents','activity','analytics','manual']);
 
 export function tradeLinkApplicationHref(path = '') {
  const suffix = String(path ?? '').replace(/^\/+|\/+$/g, '');

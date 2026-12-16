@@ -162,7 +162,7 @@ test('native CRM app wires Overview, role isolation, and no new backend',()=>{
  assert.match(app,/applyTimeTrackerOverviewFilters/);
  assert.match(native,/projectTimeTrackerOverview/);
  assert.match(native,/TT_TEAM_OVERVIEW_ROLES/);
- assert.match(readFileSync('frontend/apps/TimeTracker/time-tracker-section-navigation.js','utf8'),/\['overview','Overview'\]/);
+ assert.match(ui,/\['overview','Overview',true\]/);
  assert.match(ui,/renderTimeTrackerOverview/);
  assert.doesNotMatch(ui,/iframe|embed|time-tracker\.zip/);
 });

@@ -4,9 +4,9 @@ import { WORK_MANAGEMENT_WORKSPACE_ID } from "./workspace-identity.js";
 export const INTRACOM_NATIVE_ENABLED = true;
 
 const REACT_STYLESHEET_VERSION =
-  "cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i-cp-platform-initial-render-01b-cp-crm-fluid-layout-01d";
+  "cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210";
 const REACT_BUNDLE_VERSION =
-  "cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i-cp-platform-initial-render-01b";
+  "cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210";
 
 async function loadReactStylesheet(container) {
   const doc = container.ownerDocument;
@@ -139,15 +139,13 @@ export function createIntracomHostSync({
     }
   }
 
-  function sync({
+  return function sync({
     container = null,
     auth,
     api,
     userId,
     workspaceId,
     realtime,
-    initialView,
-    onNavigation,
   } = {}) {
     if (
       !container ||
@@ -172,22 +170,12 @@ export function createIntracomHostSync({
 
     dispose();
 
-    const request = {
-      container,
-      auth,
-      api,
-      userId,
-      workspaceId,
-      realtime,
-      initialView,
-      onNavigation,
-    };
+    const request = { container, auth, api, userId, workspaceId, realtime };
     const current = {
       ...request,
       mounted: null,
       ready: null,
       stage: "react-host",
-      navigation: { pending: initialView || null, select: null },
     };
     active = current;
     container.textContent = "Loading INTRACOM…";
@@ -214,21 +202,7 @@ export function createIntracomHostSync({
           module,
           mode: native ? "native" : "demo",
           props: native
-            ? {
-                auth,
-                api,
-                workspaceId,
-                realtime,
-                ...(onNavigation || initialView
-                  ? {
-                      navigation: current.navigation,
-                      onNavigation: (data) => {
-                        if (valid())
-                          onNavigation?.(data, { userId, workspaceId });
-                      },
-                    }
-                  : {}),
-              }
+            ? { auth, api, workspaceId, realtime }
             : { accountId: userId },
           onStage,
         });
@@ -267,22 +241,7 @@ export function createIntracomHostSync({
       });
 
     return current.ready;
-  }
-  sync.select = ({ view, userId, workspaceId } = {}) => {
-    if (
-      !native ||
-      !active?.container.isConnected ||
-      !active.auth.isSignedIn ||
-      active.auth.userId !== userId ||
-      active.userId !== userId ||
-      active.workspaceId !== workspaceId
-    )
-      return null;
-    if (active.navigation.select) return active.navigation.select(view);
-    active.navigation.pending = view;
-    return true;
   };
-  return sync;
 }
 
 export const syncIntracom = createIntracomHostSync();

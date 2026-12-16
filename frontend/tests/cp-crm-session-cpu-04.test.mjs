@@ -61,10 +61,10 @@ test("platform reconciliation isolates Auth identity verification from workspace
   );
 
   assert.match(reconcile, /who=await auth\.getVerifiedUser\(\)/);
-  assert.match(reconcile, /current=await db\.context\(\{expectedWorkspaceId:workspaceId,source:'background'\}\)/);
+  assert.match(reconcile, /current=await db\.context\(\{expectedWorkspaceId:workspaceId\}\)/);
   assert.match(
     reconcile,
-    /if\(isCurrent\(\)&&\[401,403\]\.includes\(Number\(error\?\.status\)\)\)\s*invalidateSignedSyncView\(\{contextReason:'session-reset'\}\)/,
+    /if\(isCurrent\(\)&&\[401,403\]\.includes\(Number\(error\?\.status\)\)\)\s*invalidateSignedSyncView\(\)/,
   );
   assert.match(
     reconcile,
@@ -72,7 +72,7 @@ test("platform reconciliation isolates Auth identity verification from workspace
   );
   assert.match(
     reconcile,
-    /invalidateSignedSyncView\(\{preserveAuth:true,error,[\s\S]*?contextReason:scopeChanged\?'workspace-transition'/,
+    /invalidateSignedSyncView\(\{preserveAuth:true,error\}\)/,
   );
 
   const contextCatchStart = reconcile.indexOf("current=await db.context({expectedWorkspaceId:workspaceId})");
@@ -118,10 +118,10 @@ test("genuine Auth identity denial retains the existing sign-in recovery path", 
   const reconcile = app.slice(start, end);
   assert.match(
     reconcile,
-    /auth\.getVerifiedUser\(\)[\s\S]*?invalidateSignedSyncView\(\{contextReason:'session-reset'\}\)/,
+    /auth\.getVerifiedUser\(\)[\s\S]*?invalidateSignedSyncView\(\)/,
   );
   assert.match(
     reconcile,
-    /current=await db\.context\(\{expectedWorkspaceId:workspaceId,source:'background'\}\)[\s\S]*?contextReason:scopeChanged\?'workspace-transition'/,
+    /current=await db\.context\(\{expectedWorkspaceId:workspaceId\}\)[\s\S]*?invalidateSignedSyncView\(\{preserveAuth:true,error\}\)/,
   );
 });

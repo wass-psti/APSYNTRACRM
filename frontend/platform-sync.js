@@ -452,12 +452,8 @@ export class PlatformSync {
    }
    this.status('reconnecting','Pending authoritative reconciliation');
    return false;
-  }catch(error){
-   if(gen===this.generation){
-    if(error?.code==='SIGNED_CONTEXT_INVALIDATED'||error?.code==='WORKSPACE_REFRESH_SUPERSEDED')
-     this.status('reconnecting','Pending authoritative reconciliation');
-    else this.status('error','Signed refresh unavailable');
-   }
+  }catch{
+   if(gen===this.generation)this.status('error','Signed refresh unavailable');
    return false;
   }finally{
    if(gen===this.generation){

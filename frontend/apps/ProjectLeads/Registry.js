@@ -1,7 +1,6 @@
-import { createElement as h,useEffect,useLayoutEffect,useRef,useState } from "react";
+import { createElement as h,useEffect,useState } from "react";
 import { ProjectLeadsRoleEditor,roleLabels } from "./RoleEditor.js";
 import { ProjectLeadsShell } from "./ProjectLeadsShell.js";
-import {projectLeadsNavigation} from "./navigation.js";
 import {CatalogWorkspace} from "./CatalogWorkspace.js";
 import {RfqWorkspace} from "./RfqWorkspace.js";
 import {QuotationRegistry} from "./LeadQuotesWorkspace.js";
@@ -35,15 +34,11 @@ function RegistryTable({directory,items,onClientFilter,onClientDetail,onLeadDeta
   items.length===0?h("p",null,"No records found."):null);
 }
 
-export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,onReady,lifecycleEnabled=false,crmAdminVerified=false,navigation=null}){
+export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,onReady,lifecycleEnabled=false,crmAdminVerified=false}){
  const [state,setState]=useState({loading:true,items:[],error:"",cursor:null,actor:null});
  const [drawer,setDrawer]=useState(null);
  const [directory,setDirectory]=useState("registry");
  const [view,setView]=useState("table");
- const [requestedView,setRequestedView]=useState(navigation?.initialView??null);
- const [navigationEvent,setNavigationEvent]=useState({mode:"none",from:null});
- const registryRoot=useRef(null);
- const editedForms=useRef(new Set());
  const [selectedClient,setSelectedClient]=useState(null);
  const [creatingClient,setCreatingClient]=useState(false);
  const [query,setQuery]=useState("");
@@ -63,17 +58,17 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
  const homeView=directory==="home";
  const additionalView=additionalViews.includes(directory);
  const teamView=["team-directory","team-workload"].includes(directory);
- const [teamEnabled,setTeamEnabled]=useState(null);
- useEffect(()=>{setTeamEnabled(null);if(!state.actor)return;let active=true;repository.teamAvailable().then(enabled=>{if(active)setTeamEnabled(enabled);}).catch(()=>{if(active)setTeamEnabled(false);});return()=>{active=false;};},[repository,state.actor?.id]);
+ const [teamEnabled,setTeamEnabled]=useState(false);
+ useEffect(()=>{setTeamEnabled(false);if(!state.actor)return;let active=true;repository.teamAvailable().then(enabled=>{if(active)setTeamEnabled(enabled);}).catch(()=>{});return()=>{active=false;};},[repository,state.actor?.id]);
  const catalogView=["products","suppliers"].includes(directory);
- const [catalogEnabled,setCatalogEnabled]=useState(null);
- const [rfqEnabled,setRfqEnabled]=useState(null);
+ const [catalogEnabled,setCatalogEnabled]=useState(false);
+ const [rfqEnabled,setRfqEnabled]=useState(false);
  const rfqView=directory==="rfqs";
  const quoteView=directory==="quotes";
- const [quotesEnabled,setQuotesEnabled]=useState(null);
- useEffect(()=>{let active=true;setQuotesEnabled(null);if(lifecycleEnabled&&state.actor)repository.quotesAvailable().then(v=>{if(active)setQuotesEnabled(v);}).catch(()=>{if(active)setQuotesEnabled(false);});return()=>{active=false;};},[repository,lifecycleEnabled,state.actor?.id]);
- useEffect(()=>{setRfqEnabled(null);if(!lifecycleEnabled||!state.actor?.commercial)return;let active=true;repository.rfqAvailable().then(enabled=>{if(active)setRfqEnabled(enabled);}).catch(()=>{if(active)setRfqEnabled(false);});return()=>{active=false;};},[repository,lifecycleEnabled,state.actor?.id,state.actor?.commercial]);
- useEffect(()=>{if(!lifecycleEnabled||!state.actor)return;let active=true;repository.configuration().then(c=>{if(active)setCatalogEnabled(c.catalogLifecycle===true);}).catch(()=>{if(active)setCatalogEnabled(false);});return()=>{active=false;};},[repository,lifecycleEnabled,state.actor?.id]);
+ const [quotesEnabled,setQuotesEnabled]=useState(false);
+ useEffect(()=>{let active=true;setQuotesEnabled(false);if(lifecycleEnabled&&state.actor)repository.quotesAvailable().then(v=>{if(active)setQuotesEnabled(v);}).catch(()=>{});return()=>{active=false;};},[repository,lifecycleEnabled,state.actor?.id]);
+ useEffect(()=>{setRfqEnabled(false);if(!lifecycleEnabled||!state.actor?.commercial)return;let active=true;repository.rfqAvailable().then(enabled=>{if(active)setRfqEnabled(enabled);}).catch(()=>{if(active)setRfqEnabled(false);});return()=>{active=false;};},[repository,lifecycleEnabled,state.actor?.id,state.actor?.commercial]);
+ useEffect(()=>{if(!lifecycleEnabled||!state.actor)return;let active=true;repository.configuration().then(c=>{if(active)setCatalogEnabled(c.catalogLifecycle===true);}).catch(()=>{});return()=>{active=false;};},[repository,lifecycleEnabled,state.actor?.id]);
  useEffect(()=>{
   if(roleView||catalogView||rfqView||homeView||teamView||quoteView||additionalView)return;
   let active=true;
@@ -98,68 +93,20 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
   return ()=>{active=false;};
  },[repository,stageRequest]);
  function select(value){setDrawer(null);setCreatingClient(false);setSelectedClient(null);setView("table");setDirectory(value);setPages([null]);setSearch("");setQuery("");setStage("");setFilters({});setClientName("");}
- const activeView=directory==="registry"&&view==="kanban"?"pipeline":directory;
- const capabilities={canManageRoles:canManageRoles||canManageAccess,catalogEnabled,rfqEnabled,teamEnabled,quotesEnabled,commercial:state.actor?.commercial===true};
- const menu=projectLeadsNavigation(capabilities).flatMap(([,items])=>items);
- function canChangeView(){
-  // Do not dismiss a modal through the sidebar or Back while it is open.
-  if(registryRoot.current?.querySelector("dialog[open]"))return false;
-  const hasEdits=[...editedForms.current].some(form=>form.isConnected);
-  if(!hasEdits)return true;
-  if(registryRoot.current?.querySelector("[aria-busy='true']"))return false;
-  return window.confirm("Leave this Project Leads view and discard unsaved changes?");
- }
- function applyView(value){
-  editedForms.current.clear();
+ function navigate(value){
   if(value==="pipeline"){
    select("registry");setView("kanban");
    if(!configuration)setStageRequest(previous=>previous+1);
   }else select(value);
  }
- function navigate(value){
-  if(value===activeView||!menu.some(item=>item.id===value&&!item.disabled)||!canChangeView())return;
-  setRequestedView(null);setNavigationEvent({mode:"push",from:activeView});applyView(value);
- }
- function waitingForView(value){
-  if(!state.actor)return true;
-  return (["products","suppliers"].includes(value)&&lifecycleEnabled&&catalogEnabled===null)||
-   (value==="rfqs"&&lifecycleEnabled&&capabilities.commercial&&rfqEnabled===null)||
-   (value==="quotes"&&lifecycleEnabled&&quotesEnabled===null)||
-   (["team-directory","team-workload"].includes(value)&&teamEnabled===null);
- }
- useLayoutEffect(()=>{
-  navigation?.register(value=>{
-   if(value===activeView&&!requestedView)return true;
-   if(!canChangeView())return false;
-   setRequestedView(value);return true;
-  });
-  return()=>navigation?.register(null);
- });
- useEffect(()=>{
-  if(!requestedView||waitingForView(requestedView))return;
-  const allowed=menu.some(item=>item.id===requestedView&&!item.disabled);
-  const target=allowed?requestedView:"registry";
-  setNavigationEvent({mode:allowed?"none":"replace",from:requestedView});
-  if(target!==activeView)applyView(target);
-  setRequestedView(null);
- });
- const signature=JSON.stringify({selected:activeView,items:menu,waiting:!!requestedView,...navigationEvent});
- useEffect(()=>{
-  if(state.actor)navigation?.onNavigation(JSON.parse(signature));
-  else navigation?.onNavigation(state.error?{unavailable:true}:null);
- },[navigation,signature,state.actor?.id,state.error]);
  function changeFilter(key,value){setPages([null]);setFilters(previous=>({...previous,[key]:value}));}
- function filterClient(row){setRequestedView(null);setNavigationEvent({mode:"push",from:activeView});select("registry");setFilters({clientId:row.id});setClientName(row.name);}
+ function filterClient(row){select("registry");setFilters({clientId:row.id});setClientName(row.name);}
  function selectFilter(label,key,options,optionValue="key"){
   return h("label",{key},label,h("select",{"aria-label":label,value:filters[key]||"",onChange:e=>changeFilter(key,e.target.value)},
    h("option",{value:""},"All"),...options.map(item=>h("option",{key:item[optionValue],value:item[optionValue]},item.label||item.name))));
  }
- return h("section",{ref:registryRoot,"aria-label":"Project Leads registry",className:"project-leads-registry","data-pl-react-root":"",
-  onChangeCapture:event=>{
-   const form=event.target.closest?.("form:not(.pl-controls)");
-   if(form)editedForms.current.add(form);
-  }},
-  h(ProjectLeadsShell,{actor:state.actor?roleLabels[state.actor.role]:null,active:activeView,canManageRoles:canManageRoles||canManageAccess,catalogEnabled,rfqEnabled,teamEnabled,quotesEnabled,commercial:state.actor?.commercial===true,onNavigate:navigate},
+ return h("section",{"aria-label":"Project Leads registry",className:"project-leads-registry","data-pl-react-root":""},
+  h(ProjectLeadsShell,{actor:state.actor?roleLabels[state.actor.role]:null,active:directory==="registry"&&view==="kanban"?"pipeline":directory,canManageRoles:canManageRoles||canManageAccess,catalogEnabled,rfqEnabled,teamEnabled,quotesEnabled,commercial:state.actor?.commercial===true,onNavigate:navigate},
   roleView&&(canManageRoles||canManageAccess)?h(ProjectLeadsRoleEditor,{repository:accessRepository,actorUserId,canManageRoles,canManageAccess}):
    roleView?null:additionalView?h(AdditionalWorkspace,{key:directory,kind:directory,repository,actor:state.actor,canManageRoles:canManageRoles||canManageAccess,onNavigate:navigate,onOpenLead:lifecycleEnabled?id=>setDrawer({id}):null}):teamView?(teamEnabled?h(TeamWorkspace,{key:directory+reload,repository,kind:directory,onOpenLead:lifecycleEnabled?id=>setDrawer({id}):null}):h("p",null,"Team workspace unavailable.")):homeView?h(HomeWorkspace,{key:reload,repository,onNavigate:navigate,onOpenLead:lifecycleEnabled?id=>setDrawer({id}):null,canCreateLead:lifecycleEnabled&&state.actor?.commercial===true,onCreateLead:()=>setDrawer({id:null})}):quoteView?(quotesEnabled?h(QuotationRegistry,{repository,onOpenLead:id=>setDrawer({id})}):h("p",null,"Quotation registry unavailable.")):rfqView?(rfqEnabled&&state.actor?.commercial?h(RfqWorkspace,{repository}):h("p",null,"Supplier RFQs unavailable.")):catalogView&&catalogEnabled?h(CatalogWorkspace,{key:directory,repository,kind:directory,actor:state.actor}):creatingClient?h(ClientMasterEditor,{repository,onSaved:row=>{setCreatingClient(false);setSelectedClient(row);},onCancel:()=>setCreatingClient(false),onOpenClient:row=>{setCreatingClient(false);setSelectedClient(row);}}):selectedClient?h(ClientDetail,{key:selectedClient.id,repository,clientId:selectedClient.id,onBack:()=>{setSelectedClient(null);setReload(v=>v+1);},onOpenClient:setSelectedClient,onFilter:()=>filterClient(selectedClient),onOpenLead:lifecycleEnabled?id=>setDrawer({id}):null}):h("div",null,
     lifecycleEnabled&&directory==="registry"&&state.actor?.commercial?h("button",{type:"button",className:"pl-add-lead",onClick:()=>setDrawer({id:null})},"Add lead"):null,
@@ -182,7 +129,7 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
       h("button",{type:"button",onClick:()=>setStageRequest(value=>value+1)},"Load stage filters")):null),
     directory==="registry"&&clientName?h("p",null,"Client: "+clientName+" ",h("button",{type:"button",onClick:()=>{changeFilter("clientId","");setClientName("");}},"Remove client filter")):null,
     directory==="registry"?h("nav",{className:"pl-controls","aria-label":"Lead presentation"},
-      ...[["table","Table"],["kanban","Kanban"],["calendar","Calendar"],["timeline","Timeline"]].map(([key,label])=>h("button",{key,type:"button","aria-pressed":view===key,onClick:()=>{setRequestedView(null);setNavigationEvent({mode:"push",from:activeView});setView(key);if(key==="kanban"&&!configuration)setStageRequest(value=>value+1);}},label))):null,
+      ...[["table","Table"],["kanban","Kanban"],["calendar","Calendar"],["timeline","Timeline"]].map(([key,label])=>h("button",{key,type:"button","aria-pressed":view===key,onClick:()=>{setView(key);if(key==="kanban"&&!configuration)setStageRequest(value=>value+1);}},label))):null,
     stageError?h("p",{role:"alert"},stageError):null,
     state.error?h("p",{role:"alert"},state.error):state.loading?h("p",{role:"status"},"Loading…"):directory==="registry"&&view!=="table"?h(RegistryViews,{view,items:state.items,stages:configuration?.stages??[],onLeadDetail:lifecycleEnabled?id=>setDrawer({id}):null}):h(RegistryTable,{directory,items:state.items,onClientFilter:filterClient,onClientDetail:setSelectedClient,onLeadDetail:lifecycleEnabled?id=>setDrawer({id}):null}),
     h("div",{className:"pl-controls"},

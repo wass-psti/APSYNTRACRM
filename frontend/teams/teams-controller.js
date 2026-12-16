@@ -1,5 +1,5 @@
 import {TeamsClient,withDepartmentReferences,OJT_UNAVAILABLE} from './teams-client.js';
-import {renderTeamsConsole} from './teams-ui.js?v=admin02';
+import {renderTeamsConsole} from './teams-ui.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const scopeKey=ctx=>ctx?.user_id&&ctx?.workspace_id?ctx.user_id+'|'+ctx.workspace_id:'';
@@ -73,7 +73,7 @@ export class TeamsController {
   this.host=null;this.seq=0;this.busy=false;this.loading=true;this.error='';
   this.readPending=null;this.refreshError='';this.operationStatus='';this.mountedScope='';
   this.lastMarkup=null;this.lastModal=null;this.lastViewState=null;this.modalOrigin='';
-  this.snapshot=null;this.selectedTeamId=null;this.directoryView=true;this.memberFilter='all';this.memberSort='default';this.teamSearch='';this.teamFilter='all';this.filterOpen=false;
+  this.snapshot=null;this.selectedTeamId=null;this.directoryView=true;this.teamSearch='';this.teamFilter='all';this.filterOpen=false;
   this.tab='users';this.userSearch='';this.contentSearch='';this.systemAdminsOnly=false;
   this.addUsersOpen=false;this.addUsersSearch='';this.theme=appTheme();this.modal=null;this.themeObserver=null;
   this.onClick=this.onClick.bind(this);this.onInput=this.onInput.bind(this);
@@ -86,7 +86,7 @@ export class TeamsController {
   if(host&&!document.head.querySelector('link[data-apsyntra-teams-css]')){
    const sheet=document.createElement('link');
    sheet.rel='stylesheet';
-   sheet.href='./frontend/teams/teams.css?v=cp-crm-teams-07-theme-admin02';
+   sheet.href='./frontend/teams/teams.css?v=cp-crm-teams-07-theme';
    sheet.dataset.apsyntraTeamsCss='true';
    document.head.append(sheet);
   }
@@ -116,7 +116,7 @@ export class TeamsController {
   this.busy=false;this.loading=true;this.readPending=null;this.mountedScope='';
   this.lastMarkup=null;this.lastModal=null;this.lastViewState=null;this.modalOrigin='';this.error='';this.refreshError='';this.operationStatus='';
   this.selectedTeamId=null;this.directoryView=true;this.addUsersOpen=false;this.addUsersSearch='';
-  this.memberFilter='all';this.memberSort='default';this.teamSearch='';this.userSearch='';this.contentSearch='';this.tab='users';
+  this.teamSearch='';this.userSearch='';this.contentSearch='';this.tab='users';
  }
  current(){
   const ctx=this.getContext();return !!ctx&&this.auth.isSignedIn&&
@@ -219,7 +219,7 @@ export class TeamsController {
   const state={
    snapshot,loading:this.loading,error:this.error,selectedTeamId:this.selectedTeamId,directoryView:this.directoryView,
    teamSearch:this.teamSearch,teamFilter:this.teamFilter,filterOpen:this.filterOpen,tab:this.tab,userSearch:this.userSearch,
-   memberFilter:this.memberFilter,memberSort:this.memberSort,contentSearch:this.contentSearch,systemAdminsOnly:this.systemAdminsOnly,
+   contentSearch:this.contentSearch,systemAdminsOnly:this.systemAdminsOnly,
    addUsersOpen:this.addUsersOpen,addUsersSearch:this.addUsersSearch,theme:this.theme
   };
   const modal=signed?this.modal||'':'';
@@ -373,14 +373,6 @@ export class TeamsController {
  }
  onKey(event){
   if(!this.host)return;
-  const tab=event.target?.closest?.('.teams-tabs [role="tab"]');
-  if(tab&&this.host.contains(tab)&&['ArrowRight','ArrowLeft','Home','End'].includes(event.key)){
-   event.preventDefault();
-   const tabs=[...tab.parentElement.querySelectorAll('[role="tab"]')];
-   const index=event.key==='Home'?0:event.key==='End'?tabs.length-1:
-    (tabs.indexOf(tab)+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
-   tabs[index].focus();tabs[index].click();return;
-  }
   if(event.key==='Escape'){
    event.preventDefault();event.stopImmediatePropagation();
    if(this.modal)this.closeDialog();else this.onClose?.();
@@ -392,7 +384,7 @@ export class TeamsController {
   if(!panel)return;
   const eligible=[...panel.querySelectorAll(
    'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),summary,[tabindex]:not([tabindex="-1"])'
-  )].filter(el=>el.tabIndex>=0&&el.getClientRects().length>0&&!el.closest('[hidden]'));
+  )].filter(el=>el.getClientRects().length>0&&!el.closest('[hidden]'));
   if(!eligible.length){event.preventDefault();panel.focus();return;}
   const first=eligible[0],last=eligible[eligible.length-1];
   if(event.shiftKey&&(document.activeElement===first||!panel.contains(document.activeElement))){
@@ -416,14 +408,6 @@ export class TeamsController {
  }
  onChange(event){
   if(!this.host?.contains(event.target))return;
-  if(event.target.id==='teams-member-filter'||event.target.id==='teams-sort'){
-   event.stopImmediatePropagation();
-   if(event.target.id==='teams-member-filter')this.memberFilter=event.target.value;
-   else this.memberSort=event.target.value;
-   this.render();
-   this.host.querySelector('.teams-table-wrap')?.scrollTo(0,0);
-   return;
-  }
   if(event.target.id==='teams-filter-select'){
    event.stopImmediatePropagation();this.teamFilter=['has-admins','without-admins'].includes(event.target.value)?event.target.value:'all';this.filterOpen=false;
    this.render();
@@ -436,9 +420,7 @@ export class TeamsController {
   const summary=event.target.closest('.teams-menu > summary');
   if(summary)return;
   if(event.target.matches('[data-teams-backdrop]')){
-   event.preventDefault();event.stopImmediatePropagation();
-   if(!this.modal&&!this.addUsersOpen)this.onClose?.();
-   return;
+   event.preventDefault();event.stopImmediatePropagation();this.onClose?.();return;
   }
   const cancel=event.target.closest('[data-teams-cancel]');
   if(cancel){event.preventDefault();event.stopImmediatePropagation();this.closeDialog();return;}
@@ -456,11 +438,6 @@ export class TeamsController {
   if(action==='teams-close')return this.onClose?.();
   if(action==='teams-retry')return this.load();
   if(action==='teams-theme'){this.toggleAppTheme();return;}
-  if(action==='teams-reset'){
-   this.memberFilter='all';this.userSearch='';this.systemAdminsOnly=false;
-   this.render();this.host.querySelector('#teams-user-search')?.focus();return;
-  }
-  if(action==='teams-directory'||action==='teams-select')this.memberFilter='all';
   if(action==='teams-directory'){this.selectedTeamId=null;this.directoryView=true;
    this.addUsersOpen=false;this.tab='users';this.userSearch='';this.render();return;}
   if(action==='teams-select'){this.selectedTeamId=button.dataset.teamId||null;this.directoryView=false;
@@ -509,13 +486,7 @@ export class TeamsController {
   if(action==='teams-view-profile'){
    const person=s.directory.find(u=>u.userId===userId);
    if(!person)return;
-   const memberships=new Set(s.members.filter(item=>item.userId===userId).map(item=>item.teamId));
-   const teams=s.teams.filter(item=>memberships.has(item.id)).map(item=>item.name);
-   const department=person.department||(s.departmentReferenceReady?'Unassigned':'Unavailable');
-   const profile='<dl class="teams-profile">'+
-    (org?'<dt>Department</dt><dd>'+esc(department)+'</dd>':'')+
-    '<dt>Teams</dt><dd>'+esc(teams.join(', ')||'Not in a team')+'</dd></dl>';
-   this.ask('User profile',person.name+' · '+person.email,'none',{},profile,'Done');
+   this.ask('User profile',person.name+' · '+person.email,'none');
    return;
   }
   if(action==='teams-create'&&(org?s.canCreateTeams===true:sys))

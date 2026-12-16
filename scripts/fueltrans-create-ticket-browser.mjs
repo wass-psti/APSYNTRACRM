@@ -55,7 +55,7 @@ const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta nam
 const boot=`import {mountFuelTrans} from '/frontend/fueltrans/app.js';
 const host=document.querySelector('#fixture');
 const shadow=host.attachShadow({mode:'open'});
-for(const filename of ['styles.css','reference-design.css','operational-design02.css','station-design03.css','station-reconcile04.css','create-form33.css','layout39.css','client-brand39.css']){
+for(const filename of ['styles.css','reference-design.css','operational-design02.css','station-design03.css','station-reconcile04.css']){
  const link=document.createElement('link');link.rel='stylesheet';link.href='/frontend/fueltrans/'+filename;shadow.append(link);
 }
 const root=document.createElement('div');shadow.append(root);
@@ -83,11 +83,7 @@ try {
  await page.goto('http://localhost/fixture');
  const pick=selector=>page.locator('#fixture '+selector);
  const step=async index=>{await pick(`#source-step-progress [data-go-step="${index}"]`).click();assert.equal(await pick(`[data-create-stage="${index}"]:visible`).count(),1);};
- // CP-FT-CREATE-33: Category is a dropdown; System Type and Priority keep their
- // choice buttons over a hidden <select>.
- const choose=async(field,value)=>field==='category'
-  ?pick('select[name=category]').selectOption(value)
-  :pick(`[data-choice-field="${field}"][data-choice-value="${value}"]`).click();
+ const choose=async(field,value)=>pick(`[data-choice-field="${field}"][data-choice-value="${value}"]`).click();
  const gate=async enabled=>{
   assert.equal(await pick('#create-submit').isEnabled(),enabled);
   const color=await pick('#create-submit').evaluate(el=>getComputedStyle(el).backgroundColor);
@@ -119,10 +115,7 @@ try {
  assert.equal(await pick('[data-create-stage="0"]:visible').count(),1,'keyboard step navigation');
  await page.screenshot({path:join(artifacts,'step-1-desktop.png'),fullPage:true});
  await pick('[data-client-choice="UNIOIL"]').click();
- const manualStation=pick('input[name=stationId]');
- assert.equal(await manualStation.isVisible(),true,'manual station entry is visible');
- assert.equal(await pick('select[name=stationId]').isVisible(),false,'the unavailable registry picker stays hidden');
- await manualStation.fill('UNI-001');
+ await pick('[name=stationId]').fill('UNI-001');
  await pick('[name=stationName]').fill('Airport Road');
  await step(1);
  await choose('category','Station Assistance');await choose('systemType','POS');await choose('priority','Medium');
@@ -140,11 +133,10 @@ try {
  // Revisit each earlier required field and prove that editing it invalidates Submit.
  for(const [index,name,value] of [[0,'client','UNIOIL'],[0,'stationId','UNI-001'],[0,'stationName','Airport Road'],[1,'category','Station Assistance'],[1,'systemType','POS'],[1,'priority','Medium'],[1,'impactLevel','Minor Degradation'],[2,'title','Terminal cannot connect'],[2,'reportingChannel','Phone Call']]){
   await step(index);
-  const field=name==='stationId'?manualStation:pick(`[name="${name}"]`);
-  await field.evaluate(el=>{el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));});
+  await pick(`[name="${name}"]`).evaluate(el=>{el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));});
   await step(2);await gate(false);
   await step(index);
-  await field.evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));},value);
+  await pick(`[name="${name}"]`).evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));},value);
   await step(2);await gate(true);
  }
  await step(1);await choose('priority','Critical');
@@ -155,13 +147,12 @@ try {
  await step(2);await gate(false);
  await step(1);await pick('[name=affectedTransactions]').fill('12');
  await step(2);await gate(true);
+ await step(1);await pick('[name=affectedTerminals]').fill('1.5');
+ await step(2);await gate(false);
+ await step(1);await pick('[name=affectedTerminals]').fill('2');
+ await step(2);await gate(true);
  // Attachment constraints remain part of submission preflight.
  await pick('#create-evidence-files').setInputFiles({name:'invalid.exe',mimeType:'application/octet-stream',buffer:Buffer.from('invalid')});await gate(false);
- assert.equal(await pick('#create-evidence-files').getAttribute('aria-invalid'),'true');
- await pick('#create-evidence-files').setInputFiles({name:'sample.txt',mimeType:'text/plain',buffer:Buffer.from('sample')});
- await gate(true);
- assert.equal(await pick('#create-evidence-files').getAttribute('aria-invalid'),null);
- assert.match(await pick('#create-evidence-status').textContent(),/6 bytes/);
  await pick('#create-evidence-files').setInputFiles([]);await gate(true);
  // Values persist across freely navigable stages without draft storage.
  await step(1);assert.equal(await pick('[name=category]').inputValue(),'Station Assistance');
@@ -171,7 +162,7 @@ try {
  await page.screenshot({path:join(artifacts,'step-3-ready-desktop.png'),fullPage:true});
  for(const theme of ['light','dark']){
   await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
-  for(const width of [1440,1024,834,768,390,320]){
+  for(const width of [1440,768,390,320]){
    await page.setViewportSize({width,height:900});
    for(const index of [0,1,2]){
     await step(index);
@@ -179,19 +170,6 @@ try {
     const metrics=await pick('.source-create-panel').evaluate(el=>({width:el.getBoundingClientRect().width,scroll:el.scrollWidth,client:el.clientWidth,background:getComputedStyle(el).backgroundColor}));
     assert.ok(metrics.scroll<=metrics.client+1,`${theme} step ${index+1}, ${width}px panel overflow`);
     assert.equal(metrics.background,theme==='dark'?'rgb(27, 38, 56)':'rgb(252, 252, 255)');
-    const labels=await pick('#source-step-progress').evaluate(list=>{
-     return [...list.querySelectorAll('button span:last-child')].map(label=>{
-      const range=document.createRange();
-      range.selectNodeContents(label);
-      const text=range.getBoundingClientRect();
-      const button=label.closest('button').getBoundingClientRect();
-      return {name:label.textContent,lines:range.getClientRects().length,fits:text.left>=button.left-1&&text.right<=button.right+1};
-     });
-    });
-    for(const label of labels){
-     assert.equal(label.lines,1,`${theme} ${width}px: ${label.name} stays on one line`);
-     assert.ok(label.fits,`${theme} ${width}px: ${label.name} fits inside its step`);
-    }
     if(width===390)await page.screenshot({path:join(artifacts,`step-${index+1}-${theme}-mobile.png`),fullPage:true});
    }
   }
@@ -215,12 +193,9 @@ try {
  assert.equal(created.payload.handoverFlag,false);
  assert.equal(created.payload.handoverFlaggedAt,null);
  assert.equal(created.payload.reportingChannel,'Phone Call');
- // CP-FT-CREATE-33 withdrew Affected Terminals / Lanes from the form; the payload
- // path stays for tickets that already carry it, so it must not reappear here.
- for(const value of ['Est. Affected Transactions: 12'])assert.ok(created.payload.issueDetails.includes(value),value);
- assert.ok(!created.payload.issueDetails.includes('Affected Terminals/Lanes'),'no terminals metadata without the field');
+ for(const value of ['Affected Terminals/Lanes: 2','Est. Affected Transactions: 12'])assert.ok(created.payload.issueDetails.includes(value),value);
  assert.deepEqual(pageErrors,[],'no browser errors');
- console.log('PASS: three steps, unrestricted empty/keyboard navigation, complete-form submit gating, critical/evidence constraints, absent legacy controls, in-form value persistence, all four logos, unchanged payload/preflight, and light/dark layouts at 1440/1024/834/768/390/320px. Fixture only; no live writes.');
+ console.log('PASS: three steps, unrestricted empty/keyboard navigation, complete-form submit gating, critical/evidence constraints, absent legacy controls, in-form value persistence, all four logos, unchanged payload/preflight, and light/dark layouts at 1440/768/390/320px. Fixture only; no live writes.');
 } finally {
  await browser.close();
 }

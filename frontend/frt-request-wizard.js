@@ -1,5 +1,4 @@
 /** FRT three-step wizard; native form ownership with optional React presentation. No RPC or persistence. */
-import {renderPoExpenseField,collectPoExpenseReference,PO_EXPENSE_FIELDS} from './frt-po-expenses.js';
 import {lucideMarkup} from './lucide-icons.js';
 const wizardIcon=name=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+lucideMarkup(name)+'</svg>';
 import { generateFRTRequestName } from './frt-request-name.js?v=cp-frt-request-optional-payee-20261209';
@@ -131,7 +130,6 @@ export function renderFRTRequestWizard({companies=[],requestDate='',editing=fals
  <fieldset class="frt-wizard-expenses"><legend>Expense Categories</legend><div data-frt-expenses>${category(1)}</div>
  <button type="button" class="frt-wizard-add" data-frt-add-expense>${wizardIcon('plus')} Add Category</button>
  <p class="frt-wizard-helper">Complete each expense category and amount before continuing.</p></fieldset>
- ${renderPoExpenseField()}
  ${field('Check # (optional)','checkNo',{placeholder:'Enter check number'})}
  </section>
  <section class="frt-wizard-page" data-frt-step="2" aria-label="Recipient" hidden>
@@ -283,7 +281,7 @@ export function restoreFRTWizardDraft(view,draft,{companies=[]}={}){
   departmentControl.value=FRT_DEPARTMENT_OPTIONS.includes(draft.department)?draft.department:'';
  }
  const fields=['companyCode','requestDate','dateNeeded','fundSource','checkNo',
-  'description','orderIntakeNo','recipientName','recipientBank',...PO_EXPENSE_FIELDS];
+  'description','orderIntakeNo','recipientName','recipientBank'];
  for(const name of fields){
   const control=form.elements.namedItem(name);
   if(control&&typeof draft[name]==='string'){
@@ -328,7 +326,6 @@ export function collectFRTWizardRequest(formData){
   requestDate:String(formData.get('requestDate')||''),
   dateNeeded:String(formData.get('dateNeeded')||''),checkNo:String(formData.get('checkNo')||''),
   orderIntakeNo:String(formData.get('orderIntakeNo')||''),
-  ...collectPoExpenseReference(formData),
   recipientName:String(formData.get('recipientName')||''),recipientBank:String(formData.get('recipientBank')||''),
   recipientAccount:String(formData.get('recipientAccount')||''),
   items

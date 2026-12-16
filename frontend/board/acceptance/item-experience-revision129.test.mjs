@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {itemMenuMarkup,itemMenuPosition,itemDrawerMarkup,itemActivityRows,membersMarkup,rowMenuButton,installItemRowMenu} from '../presentation/item-experience.js';
+import {boardTable} from '../presentation/presentation.js';
+const item={id:'a',title:'Log-in'};
+test('row action ordering and custom terminology',()=>{const html=itemMenuMarkup({label:'Activities'});const actions=[...html.matchAll(/data-mb129-action="([^"]+)"/g)].map(m=>m[1]);assert.deepEqual(actions,['open','tab','link','move','duplicate','below','subitem','convert','apps','archive','delete']);assert.match(html,/Open Activity/);assert.match(html,/Copy Activity link/);assert.match(html,/Create new activity below/);});
+test('unsupported writes fail closed and only authorized archive/delete options enable',()=>{const html=itemMenuMarkup({archive:true});assert.match(html,/data-mb129-action="subitem"[^>]*aria-disabled="true"/);assert.match(html,/data-mb129-action="delete"[^>]*aria-disabled="true"/);assert.doesNotMatch(html,/data-mb129-action="archive"[^>]*aria-disabled/);assert.match(itemMenuMarkup({drawer:true}),/Manage subscribers/);});
+test('menu clamped to viewport and submenu flips near right edge',()=>{assert.deepEqual(itemMenuPosition({left:10,right:34,top:15,bottom:39},{width:236,height:400},{width:1000,height:800}),{left:10,top:43});assert.equal(itemMenuPosition({left:700,right:936,top:50,bottom:82},{width:256,height:80},{width:1000,height:800},{side:'child-right'}).left,448);});
+test('unverified updates are not represented as empty and user strings are escaped',()=>{const html=itemDrawerMarkup({item:{title:'<script>'},collaboration:{status:'LOCKED'}});assert.match(html,/Updates are not enabled/);assert.doesNotMatch(html,/No updates yet|<script>/);assert.match(html,/&lt;script&gt;/);assert.match(itemDrawerMarkup({item,collaboration:{status:'VERIFIED_READ',updates:[],files:[]}}),/No updates yet/);});
+test('item events use exact entity id, not arbitrary payload or other entity',()=>{assert.deepEqual(itemActivityRows([{entity_type:'item',entity_id:'a'},{entity_type:'board',entity_id:'a'},{entity_type:'item',entity_id:'b',payload:{item_id:'a'}}],'a'),[{entity_type:'item',entity_id:'a'}]);});
+test('membership UI distinguishes board members from subscribers',()=>{const html=membersMarkup([{id:'a',name:'Test User',role:'viewer'}],'a');assert.match(html,/Item subscriber membership is unavailable/);assert.match(html,/Assigned user/);assert.doesNotMatch(html,/owner|crown/);});
+test('row controls opt in only from ordinary renderer and do not alter column count',()=>{const html=boardTable({columns:[{key:'record',title:'Item'}],rows:[{itemId:'a',cells:{record:'Log-in'},itemMenu:rowMenuButton('a','Log-in')}],virtualize:false});assert.match(html,/data-mb129-row-key="a"/);assert.equal((html.match(/<col data-column-key/g)||[]).length,1);assert.doesNotMatch(boardTable({columns:[{key:'record',title:'Item'}],rows:[{cells:{record:'Other'}}],virtualize:false}),/mb129-row-key/);const app=readFileSync(new URL('../../app.js',import.meta.url),'utf8');assert.match(app,/itemMenu:enhancedBoardSearch\(\)&&!item.archived_at/);assert.match(app,/if\(enhancedBoardSearch\(\)&&state.tab==='items'\)\{openOrdinaryItemDrawer/);});
+
+test('floating row menu resolves direct gutter entry and switches exact rows without entering the table',()=>{
+ const listeners={},attrs={},classes=()=>new Set(),grid={getBoundingClientRect:()=>({left:100})};
+ const makeRow=(id,top)=>{const names=classes();return {isConnected:true,dataset:{bulkRow:id},classList:{add:v=>names.add(v),remove:v=>names.delete(v),contains:v=>names.has(v)},closest:()=>grid,getBoundingClientRect:()=>({top,bottom:top+36,height:36}),querySelector:()=>({getAttribute:()=>`Options for ${id}`})};};
+ const a=makeRow('a',100),b=makeRow('b',136),blocked=makeRow('blocked',172);
+ const button={style:{},setAttribute:(k,v)=>attrs[k]=v,getAttribute:k=>attrs[k],contains:t=>t===button,addEventListener:(k,fn)=>listeners[k]=fn};
+ const gutter={closest:()=>null,contains:t=>t===grid},outside={closest:()=>null,contains:()=>false};
+ const doc={defaultView:{innerWidth:1000,innerHeight:800,addEventListener(){}},createElement:()=>button,body:{append(){}},addEventListener:(k,fn)=>listeners[k]=fn,elementFromPoint:(x,y)=>x>=100?{closest:()=>y>=100&&y<136?a:y>=136&&y<172?b:y>=172&&y<208?blocked:null}:null};
+ const root={ownerDocument:doc,contains:t=>[gutter,a,b,blocked].includes(t),addEventListener(){}};const opened=[];
+ installItemRowMenu(root,{getOptions:id=>id!=='blocked',open:(_,id)=>opened.push(id)});
+ const move=(target,x,y)=>listeners.pointermove({target,clientX:x,clientY:y});
+ assert.equal(button.hidden,true);move(gutter,84,118);assert.equal(button.hidden,false);assert.equal(attrs['aria-label'],'Options for a');assert.equal(button.style.left,'72px');assert.equal(button.style.top,'106px');
+ move(button,84,118);assert.equal(button.hidden,false);listeners.click();assert.deepEqual(opened,['a']);
+ move(gutter,84,154);assert.equal(attrs['aria-label'],'Options for b');assert.equal(a.classList.contains('mb129-hover'),false);assert.equal(b.classList.contains('mb129-hover'),true);listeners.click();assert.deepEqual(opened,['a','b']);
+ move(gutter,84,190);assert.equal(button.hidden,true);move(gutter,65,118);assert.equal(button.hidden,true);move(outside,84,118);assert.equal(button.hidden,true);
+ move(gutter,84,118);assert.equal(button.hidden,false);move(gutter,84,220);assert.equal(button.hidden,true);
+ doc.defaultView.innerWidth=700;move(gutter,84,118);assert.equal(button.hidden,true);
+});

@@ -37,25 +37,4 @@ statements.push(read('sql/tests/ojt-parity-review-fixture.sql'),
   migration('20261203180000_cp_tt_ojt_ot_edit_delete'),
   read('sql/tests/ojt-ot-edit-delete.sql'));
 }
-// Apply the actual new migrations rather than silently excluding them from the
-// historical replay. Extract only the two production helpers this isolated
-// fixture lacks; the fixture does not install the regular employee subsystem.
-for (const [file,start,end] of [
- ['20261203130000_cp_tt_ot_no_cutoff_attendance_sync','CREATE FUNCTION private.tt_attendance_instant_for_credit','$f$;'],
- ['20261210080000_cp_tt_shift_ot_pay_policy','CREATE OR REPLACE FUNCTION private.tt_ot_paid_minutes','$f$;']
-]) {
- const sql=migration(file),offset=sql.indexOf(start),stop=sql.indexOf(end,offset);
- if(offset<0||stop<offset)throw Error('Missing production policy in '+file);
- statements.push(sql.slice(offset,stop+end.length));
-}
-statements.push(
- migration('20261215083000_cp_tt_unified_ojt_policy_01_foundation'),
- migration('20261215084000_cp_tt_unified_ojt_scheduler_lifecycle'),
- migration('20261215085000_cp_tt_unified_ojt_signed_active_policy'),
- migration('20261215090000_cp_tt_unified_ojt_persistent_credit'),
- read('sql/tests/ojt-persistent-policy-credit.sql'),
- migration('20261215100000_cp_tt_unified_ojt_admin_parity'),
- read('sql/tests/ojt-admin-policy-parity.sql'),
- migration('20261215110000_cp_tt_unified_ojt_hr_parity'),
- read('sql/tests/ojt-hr-policy-parity.sql'));
 process.stdout.write(statements.join('\n'));

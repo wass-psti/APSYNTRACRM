@@ -23,19 +23,6 @@ export const TT_SHIFT_END_MINUTES=1080;
 const rules=new Set(Object.keys(TT_LATE_RULES));
 
 /** Validate the signed snapshot; returns null for anything outside the signed scope. */
-export function projectShiftChanges(rows=[]){
- const changes=new Map();
- if(!Array.isArray(rows))return changes;
- for(const row of rows){
-  if(!uuid.test(row?.userId||'')||typeof row.expectedAt!=='string')continue;
-  const day=timeTrackerManilaDay(row.expectedAt);
-  if(day)changes.set(row.userId+'|'+day,row.expectedAt);
- }
- return changes;
-}
-export function expectedShift(ownerId,clockIn,policy=current){
- return policy?.shiftChanges?.get(memberId(ownerId)+'|'+timeTrackerManilaDay(clockIn))||null;
-}
 export function projectTimeTrackerLatePolicy(raw,{userId,workspaceId,boardId}={}){
  if(raw?.contract!=='tt-late-policy-1'||raw.actorId!==userId||raw.workspaceId!==workspaceId||
   raw.boardId!==boardId||!Array.isArray(raw.employees)||!Array.isArray(raw.otDays)||
@@ -53,7 +40,7 @@ export function projectTimeTrackerLatePolicy(raw,{userId,workspaceId,boardId}={}
   otDays.add(d.userId+'|'+d.date);
  }
  return Object.freeze({scope:'SIGNED_TIMETRACKER_LATE_POLICY',userId,workspaceId,boardId,
-  canManage:raw.canManage===true,byUser,otDays,shiftChanges:projectShiftChanges(raw.shiftChanges)});
+  canManage:raw.canManage===true,byUser,otDays});
 }
 
 let current=null;
@@ -88,15 +75,13 @@ export function timeTrackerLateCutoffMinutes(ownerId,clockIn,policy=current){
 export function timeTrackerArrival(ownerId,clockIn,policy=current){
  const minutes=manilaClockMinutes(clockIn);
  if(minutes===null)return 'Unknown';
- const expected=expectedShift(ownerId,clockIn,policy);
- const cutoff=expected?manilaClockMinutes(expected):timeTrackerArrivalCutoffMinutes(ownerId,policy);
+ const cutoff=timeTrackerArrivalCutoffMinutes(ownerId,policy);
  if(cutoff===null)return 'Flexible';
  return minutes>cutoff?'Late':'On time';
 }
 export function timeTrackerLateMinutes(ownerId,clockIn,policy=current){
  const minutes=manilaClockMinutes(clockIn);
- const expected=expectedShift(ownerId,clockIn,policy);
- const cutoff=expected?manilaClockMinutes(expected):timeTrackerArrivalCutoffMinutes(ownerId,policy);
+ const cutoff=timeTrackerArrivalCutoffMinutes(ownerId,policy);
  return minutes===null||cutoff===null?0:Math.max(0,minutes-cutoff);
 }
 /** Short text for the Employees page, e.g. "Late after 10:00 AM · Sales and Marketing default". */
@@ -126,8 +111,6 @@ export function timeTrackerNineCreditedHoursEnd(clockIn){
  return end;
 }
 export function timeTrackerOtStartAt(ownerId,clockIn,policy=current){
- if(expectedShift(ownerId,clockIn,policy))
-  return timeTrackerNineCreditedHoursEnd(new Date(timeTrackerShiftCreditStart(ownerId,clockIn,policy)).toISOString());
  const nine=timeTrackerNineCreditedHoursEnd(clockIn);
  if(nine===null)return null;
  if(timeTrackerLateRule(ownerId,policy)!=='standard')return nine;
@@ -149,8 +132,6 @@ export function timeTrackerOtStartAt(ownerId,clockIn,policy=current){
 export function timeTrackerShiftCreditStart(ownerId,clockIn,policy=current){
  const start=Date.parse(clockIn);
  if(!Number.isFinite(start))return null;
- const expected=expectedShift(ownerId,clockIn,policy);
- if(expected)return Math.max(start,Date.parse(expected));
  if(timeTrackerLateRule(ownerId,policy)!=='standard')return start;
  const minute=manilaClockMinutes(clockIn);
  if(minute>480)return start;

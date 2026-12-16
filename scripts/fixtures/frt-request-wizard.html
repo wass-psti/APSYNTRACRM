@@ -15,8 +15,9 @@
         <button type="button" class="modal-close" aria-label="Close">×</button>
       </div>
       <form id="modal-form">
+        <div id="fields"></div>
         <div class="modal-actions">
-          <button type="button" class="secondary" data-dismiss>Cancel</button>
+          <button type="button" class="secondary">Cancel</button>
           <button type="submit" class="primary">Submit Fund Request</button>
         </div>
       </form>
@@ -30,36 +31,25 @@
       restoreFRTWizardDraft,
     } from "/frontend/frt-request-wizard.js";
 
-    import {mountFRTPoExpensePicker} from "/frontend/frt-po-expenses.js";
-    const workspaceId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-    const nativeId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',legacyId='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
-    const options=[{id:nativeId,record_kind:'native',po_number:'PO-001',client_name:'Synthetic native',currency:'PHP'},
-      {id:legacyId,record_kind:'legacy',po_number:'PO-001',client_name:'Synthetic historical',currency:'USD'}];
-    const api={rpc:async(name,args)=>{
-      if(name==='frt_po_expense_options')return {workspaceId,items:options.filter(row=>row.po_number.toLowerCase().includes(args.p_search.toLowerCase()))};
-      if(name==='order_intake_linked_expenses')return {workspaceId,orderId:args.p_order_id,recordKind:args.p_record_kind,currency:'PHP',requestCount:2,total:'1234.56'};
-      throw Error('Unexpected fixture RPC');
-    }};
     const companies = [
       { code: "WASS", name: "Watchdog Automation Sales & Services" },
       { code: "PSTI", name: "PLC Systems Technik, Inc." },
       { code: "WAO", name: "Watchdog Automation OPC" },
     ];
-    document.querySelector("#modal-form").insertAdjacentHTML("afterbegin", renderFRTRequestWizard({
+    document.querySelector("#fields").innerHTML = renderFRTRequestWizard({
       companies,
       selectedCompany: "WASS",
       requestDate: "2026-12-03",
-    }));
+    });
 
     const view = document.querySelector(".frt-wizard-backdrop");
-    window.__setWizardStep = enhanceFRTRequestWizard(view).setStep;
+    enhanceFRTRequestWizard(view);
     document.querySelector("#modal-form").addEventListener("submit", (event) => {
       event.preventDefault();
       window.__submitted = collectFRTWizardRequest(new FormData(event.currentTarget));
     });
     window.__restoreDraft = (draft) =>
       restoreFRTWizardDraft(view, draft, { companies });
-    await mountFRTPoExpensePicker(view,{api,workspaceId});
     window.__wizardReady = true;
   </script>
 </body>

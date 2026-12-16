@@ -50,6 +50,9 @@ export function timeTrackerCalendarHolidays(month){
 }
 const weekdayLabels=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const phtTime=value=>validTime(value)?formatTimeTrackerShortDateTime(value):'—';
+const safeRecords=(records,now)=>Array.isArray(records)?
+ records.filter(row=>row&&validTime(row.clockIn)&&Date.parse(row.clockIn)<=now.getTime())
+ :[];
 const weekDay=day=>new Date(day+'T00:00:00.000Z').getUTCDay();
 const monthDays=month=>{
  const year=Number(month.slice(0,4)),m=Number(month.slice(5,7));
@@ -58,37 +61,26 @@ const monthDays=month=>{
 export function timeTrackerCalendarData(records=[],month,now=new Date()){
  const date=new Date(now);
  if(!Number.isFinite(date.getTime())||!validMonth(month))throw Error('Invalid calendar context');
- const today=manilaDay(date);
- const currentMonth=today.slice(0,7);
+ const all=safeRecords(records,date);
+ const rows=all.filter(row=>manilaDay(row.clockIn).startsWith(month));
  const days=monthDays(month);
- // Keep the authorized snapshot in source order. Sort only the daily buckets.
- const rows=[];
- const daily=Array.from({length:days},()=>[]);
- for(const row of Array.isArray(records)?records:[]){
-  const clockIn=row?.clockIn;
-  if(!validTime(clockIn)||Date.parse(clockIn)>date.getTime())continue;
-  const day=manilaDay(clockIn);
-  if(!day.startsWith(month))continue;
-  rows.push(row);
-  daily[Number(day.slice(8))-1].push(row);
- }
  const entries=Array.from({length:days},(_,i)=>{
   const day=month+'-'+two(i+1);
-  const recordsForDay=daily[i];
+  const recordsForDay=rows.filter(r=>manilaDay(r.clockIn)===day);
   return Object.freeze({
    day,index:i+1,weekday:weekDay(day),count:recordsForDay.length,
    people:new Set(recordsForDay.map(r=>r.ownerId||r.name||r.id)).size,
-   records:Object.freeze(recordsForDay.sort((a,b)=>
+   records:Object.freeze(recordsForDay.slice().sort((a,b)=>
     Date.parse(a.clockIn)-Date.parse(b.clockIn)))
   });
  });
  const activeDays=entries.filter(item=>item.count>0);
  const peak=Math.max(0,...entries.map(item=>item.count));
- const eligibleDays=month<currentMonth?days:
-  month===currentMonth?Number(today.slice(8)):0;
+ const eligibleDays=month<timeTrackerCalendarMonth(date)?days:
+  month===timeTrackerCalendarMonth(date)?Number(manilaDay(date).slice(8)):0;
  const byWeekday=weekdayLabels.map((name,weekday)=>{
   const count=entries.filter(x=>x.weekday===weekday).reduce((sum,x)=>sum+x.count,0);
-  const occurrences=entries.filter(x=>x.weekday===weekday&&x.day<=today).length;
+  const occurrences=entries.filter(x=>x.weekday===weekday&&x.day<=manilaDay(date)).length;
   return Object.freeze({name,weekday,count,occurrences,
    average:occurrences?count/occurrences:0});
  });
@@ -113,8 +105,7 @@ const horizontalBars=(data)=>{
  ).join('')+'</div>';
 };
 const lineChart=data=>{
- const today=manilaDay(data.now);
- const active=data.entries.filter(x=>x.day<=today);
+ const active=data.entries.filter(x=>x.day<=manilaDay(data.now));
  const max=Math.max(1,...active.map(x=>x.count));
  const width=670,base=180,top=18,h=base-top;
  const count=Math.max(1,data.entries.length);

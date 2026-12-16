@@ -1,5 +1,4 @@
 import './styles.css';
-import {FundTrackerApprovalCards} from './components/FundTrackerApprovalCards.tsx';
 import {FundTrackerVoucherNavigation} from './components/FundTrackerVoucherNavigation.tsx';
 import {FundTrackerDetailNavigation} from './components/FundTrackerDetailNavigation.tsx';
 import {createElement} from 'react';
@@ -49,8 +48,4 @@ export function mountFundTrackerVoucherNavigation(container){
   if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
  };
  return createReactHostAdapter({createElement,createRoot,flushSync})(container,FundTrackerVoucherNavigation,{navigate});
-}
-
-export function mountFundTrackerApprovalCards(container,props){
- return createReactHostAdapter({createElement,createRoot,flushSync})(container,FundTrackerApprovalCards,props);
 }

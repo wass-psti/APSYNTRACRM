@@ -7,7 +7,7 @@ import {createNativeSearchAdapter} from './global-search-adapters.js';
 import {createWorkAndProjectSearchAdapters,readWorkProjectSearchRecordDetail} from './global-search-auxiliary-work.js';
 import {createOperationalSearchAdapters,readOperationalSearchRecordDetail} from './global-search-auxiliary-operations.js';
 import {createChatroomSearchAdapters,readChatroomSearchRecordDetail} from './global-search-auxiliary-chatroom.js';
-import {createIntracomRepository} from './apps/Intracom/native-repository.js?v=cp-crm-notifications-01a6-20261211';
+import {createIntracomRepository} from './apps/Intracom/native-repository.js';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
 
 const MODULES=Object.freeze({
@@ -113,7 +113,7 @@ export function createRemainingNativeSearchAdapters({auth,api,getBoards}={}){
  };
  const scope=async(applicationId,context)=>{
   const identity=await identityScope(context);
-  if(applicationId==='fm1'||applicationId==='orders')return identity;
+  if(applicationId==='fm1')return {...identity,boardId:null};
   const moduleName=MODULES[applicationId];
   const board=array(getBoards()).find(item=>item?.name===moduleName&&item?.status!=='trashed');
   if(!board?.id)throw new Error('The application board is not available in this workspace.');

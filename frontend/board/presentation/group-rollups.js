@@ -3,6 +3,7 @@
  * Never infer whole-group totals or field aggregates from an incomplete page.
  */
 import {normalizeLayout} from './presentation.js';
+import {isItemId} from '../columns/item-id.js';
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'
 }[c]));
@@ -72,7 +73,7 @@ export function boardGroupRollupCells({detail,items,columns,layout,complete=fals
   summary[key]='';
   if(key==='record'||key==='actions'||!complete)continue;
   const type=columnType(detail,key);
-  if(!['status','rating','timeline','number','people'].includes(type))continue;
+  if(!['status','rating','timeline','number','people'].includes(type)||isItemId((detail?.columns||[]).find(c=>'col:'+c.id===key)))continue;
   const entries=items.map(i=>getValue(detail,i,key,values)).filter(v=>v!==null&&v!==undefined&&v!=='');
   if(type==='status'){summary[key]=statusBar(entries);continue;}
   if(type==='people'){summary[key]=avatarStack(entries,detail);continue;}
@@ -102,13 +103,13 @@ export function boardGroupRollupCells({detail,items,columns,layout,complete=fals
  }
  return {keys,widths:pref.widths,summary,total:keys.reduce((n,k)=>n+pref.widths[k],0)};
 }
-export function renderBoardCollapsedRollup({detail,items,columns,layout,complete=false,groupId='',groupTitle='',itemCount=0}={}){
+export function renderBoardCollapsedRollup({detail,items,columns,layout,complete=false,groupId='',groupTitle='',itemCount=0,countLabel=null,ordinary=false}={}){
  const {keys,widths,summary,total}=boardGroupRollupCells({detail,items,columns,layout,complete});
- return '<div class="board-collapsed-rollup-scroll board-group-summary-trigger" role="button" tabindex="0" data-action="board-group-toggle" data-id="'+escape(groupId)+'" aria-label="Expand '+escape(groupTitle)+' group" data-rollup-group="'+escape(groupId)+'">'+
+ return '<div class="board-collapsed-rollup-scroll board-group-summary-trigger" role="button" tabindex="0" data-action="board-group-toggle" data-id="'+escape(groupId)+'" aria-label="Expand '+escape(groupTitle)+' group"'+(ordinary?' data-aps-board-tip="Expand group" data-aps-board-tip-side="top"':'')+' data-rollup-group="'+escape(groupId)+'">'+
   '<table class="board-collapsed-rollup-table" data-group-id="'+escape(groupId)+'" width="'+total+'">'+
   '<colgroup>'+keys.map(k=>'<col data-column-key="'+escape(k)+'" width="'+widths[k]+'">').join('')+'</colgroup>'+
   '<tbody><tr>'+keys.map(k=>'<td data-rollup-column="'+escape(k)+'"'+
     (k==='record'?' class="board-frozen-column"':'')+'>'+
-    (k==='record'?'<span class="board-collapsed-group-name"><strong>'+escape(groupTitle)+'</strong><small>'+escape(itemCount===0?'No Tasks':itemCount.toLocaleString('en-US')+' Tasks')+'</small></span>':complete?summary[k]:'<span class="board-rollup-loading" title="Load remaining items for a complete summary"></span>')+
+    (k==='record'?'<span class="board-collapsed-group-name"><strong>'+escape(groupTitle)+'</strong><small>'+escape(countLabel??(itemCount===0?'No Tasks':itemCount.toLocaleString('en-US')+' Tasks'))+'</small></span>':complete?(ordinary&&summary[k]?'<span class="mb123-rollup-label">'+escape(columns.find(c=>c.key===k)?.title||'')+'</span>'+summary[k]:summary[k]):'<span class="board-rollup-loading" title="Load remaining items for a complete summary"></span>')+
     '</td>').join('')+'</tr></tbody></table></div>';
 }

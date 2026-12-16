@@ -33,10 +33,6 @@ export function loadPinnedFloatingUI(){
  return floatingPromise;
 }
 export const MAX_FLOATING_OPTIONS=400;
-const FILTER_THRESHOLD=10;
-function searchKey(text){
- return text.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase();
-}
 let sequence=0;
 export function isStandardSelect(select){
  return select?.tagName==='SELECT'&&!select.multiple&&Number(select.size||0)<=1&&
@@ -92,10 +88,9 @@ function accessibleLabel(select){
 function animateOpen(panel,win){
  if(typeof panel.animate!=='function'||win.matchMedia?.(
   '(prefers-reduced-motion: reduce)')?.matches)return;
- // Placement reads the live bounds. Scaling here feeds smaller dimensions
- // back to ResizeObserver and makes the surface jump on its first frames.
- panel.animate([{opacity:.96},{opacity:1}],
-  {duration:90,easing:'cubic-bezier(.2,.8,.2,1)'});
+ panel.animate([{opacity:0,transform:'translateY(-6px) scale(.985)'},
+  {opacity:1,transform:'translateY(0) scale(1)'}],
+  {duration:150,easing:'cubic-bezier(.2,.8,.2,1)'});
 }
 export function startSelectExperience(root=globalThis.document?.body,{
  loadFloating=loadPinnedFloatingUI
@@ -142,14 +137,12 @@ export function startSelectExperience(root=globalThis.document?.body,{
   const originalTab=select.getAttribute('tabindex');
   const originalHidden=select.getAttribute('aria-hidden');
   let popup=null,stopPosition=null,stopForeground=null,stopManager=null,items=[],nodes=[],cursor=-1;
-  let filter=null,openEvents=null;
   let typed='',typedAt=0,disposed=false;
   function close(focus=false){
    if(!popup)return;
    stopPosition?.();stopPosition=null;
    stopForeground?.();stopForeground=null;
    stopManager?.();stopManager=null;
-   openEvents?.abort();openEvents=null;filter=null;typed='';
    const old=popup;popup=null;items=[];nodes=[];cursor=-1;
    trigger.setAttribute('aria-expanded','false');
    trigger.removeAttribute('aria-controls');
@@ -171,66 +164,39 @@ export function startSelectExperience(root=globalThis.document?.body,{
    else select.setAttribute('aria-hidden',originalHidden);
    controls.delete(select);
   }
-  function unavailable(){
-   return select.disabled||select.matches?.(':disabled');
-  }
   function sync(){
    if(disposed)return;
    if(!isStandardSelect(select)){destroy();return;}
-   const option=select.options[select.selectedIndex];
-   const selected=option?.textContent?.trim()||option?.value||'Select an option';
-   if(text.textContent!==selected)text.textContent=selected;
+   const options=readSelectOptions(select);
+   const selected=options[select.selectedIndex]?.text||'Select an option';
+   text.textContent=selected;
    trigger.dataset.placeholder=select.value===''?'true':'false';
    trigger.setAttribute('aria-label',accessibleLabel(select)+' — '+selected);
    trigger.setAttribute('aria-required',String(select.required));
-   trigger.setAttribute('aria-disabled',String(unavailable()));
-   trigger.tabIndex=unavailable()?-1:0;
-   if(unavailable())close(false);
-   if(select.getAttribute('aria-invalid')==='true')trigger.setAttribute('aria-invalid','true');
-   else if(!select.validity?.valueMissing)trigger.removeAttribute('aria-invalid');
-   const description=select.getAttribute('aria-describedby');
-   if(description)trigger.setAttribute('aria-describedby',description);
-   else trigger.removeAttribute('aria-describedby');
-   if(!popup)return;
-   const options=readSelectOptions(select);
-   if(options.length!==items.length||options.some((opt,i)=>
+   trigger.setAttribute('aria-disabled',String(select.disabled));
+   trigger.tabIndex=select.disabled?-1:0;
+   if(!select.validity?.valueMissing)trigger.removeAttribute('aria-invalid');
+   if(popup&&(options.length!==items.length||options.some((opt,i)=>
       opt.text!==items[i].text||opt.value!==items[i].value||
-      opt.disabled!==items[i].disabled||opt.group!==items[i].group))close(false);
-  }
-  // Never use scrollIntoView here: it can scroll the enclosing modal while
-  // the popover is being measured offscreen.
-  function revealActiveOption(){
-   const active=nodes[cursor];
-   if(!popup||!active)return;
-   const scroller=filter?popup.querySelector('[role="listbox"]'):popup;
-   if(!scroller?.clientHeight)return;
-   const top=scroller.getBoundingClientRect().top+scroller.clientTop;
-   const row=active.getBoundingClientRect();
-   if(row.top<top)scroller.scrollTop+=row.top-top;
-   else if(row.bottom>top+scroller.clientHeight)
-    scroller.scrollTop+=row.bottom-top-scroller.clientHeight;
+      opt.disabled!==items[i].disabled)))close(false);
   }
   function activate(index){
    if(index<0||items[index]?.disabled||!nodes[index])return;
-   if(nodes[cursor]){
-    nodes[cursor].setAttribute('aria-selected','false');
-    nodes[cursor].classList.remove('is-active');
-   }
    cursor=index;
-   nodes[index].setAttribute('aria-selected','true');
-   nodes[index].classList.add('is-active');
-   (filter||trigger).setAttribute('aria-activedescendant',nodes[index].id);
-   revealActiveOption();
+   nodes.forEach((node,i)=>{
+    node.setAttribute('aria-selected',String(i===index));
+    node.classList.toggle('is-active',i===index);
+   });
+   trigger.setAttribute('aria-activedescendant',nodes[index].id);
+   nodes[index].scrollIntoView?.({block:'nearest'});
   }
   function choose(index,focus=true){
    const item=items[index];
-   if(!item||item.disabled||unavailable())return;
-   const before=select.selectedIndex;
+   if(!item||item.disabled)return;
+   const before=select.value;
    close(focus);
-   if(before!==index){
-    select.value=item.value;
-    if(select.selectedIndex!==index)select.selectedIndex=index;
-    trigger.removeAttribute('aria-invalid');
+   if(before!==item.value){
+    select.value=item.value;trigger.removeAttribute('aria-invalid');
     select.dispatchEvent(new Event('input',{bubbles:true}));
     select.dispatchEvent(new Event('change',{bubbles:true}));
    }
@@ -258,82 +224,12 @@ export function startSelectExperience(root=globalThis.document?.body,{
      nearRight||Number(middlewareData?.shift?.x||0)<-2);
    }).catch(()=>{if(target===popup){destroy();select.focus();}});
   }
-  function addFilter(panel,list){
-   const input=doc.createElement('input');
-   filter=input;
-   input.type='search';
-   input.autocomplete='off';
-   input.placeholder='Filter options';
-   input.className='aps-select-filter';
-   input.setAttribute('data-aps-search-native','');
-   input.setAttribute('data-aps-input-native','');
-   input.setAttribute('role','combobox');
-   input.setAttribute('aria-label','Filter '+accessibleLabel(select));
-   input.setAttribute('aria-controls',list.id);
-   input.setAttribute('aria-expanded','true');
-   input.setAttribute('aria-autocomplete','list');
-   const status=doc.createElement('div');
-   status.className='aps-select-count';
-   status.setAttribute('role','status');
-   panel.append(input,status,list);
-   const keys=items.map(item=>searchKey(item.group+' '+item.text));
-   const headings=list.querySelectorAll('.aps-select-group');
-   let visible=items;
-   function update(){
-    const terms=searchKey(input.value).trim().split(/\s+/);
-    visible=[];
-    for(const item of items){
-     const match=terms.every(term=>keys[item.index].includes(term));
-     const node=nodes[item.index];
-     if(node.hidden===match)node.hidden=!match;
-     if(match)visible.push(item);
-    }
-    for(const heading of headings){
-     let row=heading.nextElementSibling;
-     while(row?.hidden&&row.hasAttribute('data-option-index'))row=row.nextElementSibling;
-     heading.hidden=!row?.hasAttribute('data-option-index');
-    }
-    status.textContent=visible.length?visible.length+' of '+items.length+' options':'No matching options';
-    const first=visible.find(item=>!item.disabled);
-    if(first)activate(first.index);
-    else{
-     nodes[cursor]?.classList.remove('is-active');
-     nodes[cursor]?.setAttribute('aria-selected','false');
-     cursor=-1;
-     input.removeAttribute('aria-activedescendant');
-    }
-   }
-   input.addEventListener('input',event=>{
-    event.stopPropagation();
-    if(!event.isComposing)update();
-   });
-   input.addEventListener('change',event=>event.stopPropagation());
-   input.addEventListener('keydown',event=>{
-    event.stopPropagation();
-    if(event.isComposing)return;
-    if(event.key==='Tab'){close(true);return;}
-    if(event.key==='Enter'){
-     event.preventDefault();
-     if(cursor>=0)choose(cursor);
-    }
-    if(event.key==='ArrowDown'||event.key==='ArrowUp'){
-     event.preventDefault();
-     const current=visible.findIndex(item=>item.index===cursor);
-     const next=nextSelectableIndex(visible,current,event.key==='ArrowDown'?1:-1);
-     if(next>=0)activate(visible[next].index);
-    }
-   });
-
-  }
   function open(){
-   if(disposed||unavailable()||!select.isConnected)return;
+   if(disposed||select.disabled||!select.isConnected)return;
    sync();if(disposed||popup)return;
    items=readSelectOptions(select);
    const list=doc.createElement('div');
-   const panel=items.length>=FILTER_THRESHOLD?doc.createElement('div'):list;
-   panel.className='aps-select-listbox is-open';
-   openEvents=new AbortController();
-   list.id=id+'-listbox';
+   list.className='aps-select-listbox is-open';list.id=id+'-listbox';
    list.setAttribute('role','listbox');
    list.setAttribute('aria-label',accessibleLabel(select));
    let group=null;nodes=[];
@@ -349,20 +245,19 @@ export function startSelectExperience(root=globalThis.document?.body,{
     option.className='aps-select-option';
     option.id=id+'-option-'+item.index;
     option.setAttribute('role','option');
-    option.setAttribute('aria-selected','false');
     option.setAttribute('data-option-index',String(item.index));
     option.textContent=item.text;
     if(item.disabled)option.setAttribute('aria-disabled','true');
     list.append(option);nodes[item.index]=option;
    }
    list.addEventListener('pointerdown',event=>event.preventDefault(),
-    {signal:openEvents.signal});
+    {signal:abort.signal});
    list.addEventListener('pointermove',event=>{
     const option=event.target.closest?.('[data-option-index]');
-    if(!option||event.pointerType==='touch')return;
+    if(!option)return;
     const index=Number(option.getAttribute('data-option-index'));
     if(index!==cursor&&!items[index]?.disabled)activate(index);
-   },{signal:openEvents.signal});
+   },{signal:abort.signal});
    list.addEventListener('click',event=>{
     const option=event.target.closest?.('[data-option-index]');
     if(!option)return;
@@ -371,22 +266,15 @@ export function startSelectExperience(root=globalThis.document?.body,{
     event.preventDefault();
     event.stopPropagation();
     choose(Number(option.getAttribute('data-option-index')));
-   },{signal:openEvents.signal});
-   if(panel!==list){
-    panel.classList.add('aps-select-filtered');
-    panel.setAttribute('data-aps-dark-skip','');
-    addFilter(panel,list);
-   }
-   popup=panel;anchor.append(panel);
-   stopForeground=showForegroundPopover(panel,trigger,{
-    kind:'select',maxHeight:360,onDismiss:reason=>close(reason==='escape'),
-    onPlaced:revealActiveOption,
-    onPlacementFailure:()=>close(false)
+   },{signal:abort.signal});
+   popup=list;anchor.append(list);
+   stopForeground=showForegroundPopover(list,trigger,{
+    kind:'select',maxHeight:360,onDismiss:()=>close(false)
    });
    trigger.setAttribute('aria-controls',list.id);
    trigger.setAttribute('aria-expanded','true');
    if(!stopForeground){
-    stopManager=registerOpenDropdown(trigger,panel,reason=>close(reason==='escape'));
+    stopManager=registerOpenDropdown(trigger,list,()=>close(false));
     if(!stopManager){close(false);return;}
    }
    cursor=-1;
@@ -394,28 +282,15 @@ export function startSelectExperience(root=globalThis.document?.body,{
    activate(selected>=0&&!items[selected]?.disabled?
     selected:nextSelectableIndex(items,-1,1));
    if(!stopForeground){
-    stopPosition=lib.autoUpdate(trigger,panel,position,{
+    stopPosition=lib.autoUpdate(trigger,list,position,{
      ancestorScroll:true,ancestorResize:true,elementResize:true,layoutShift:true
     });
-    // autoUpdate performs its initial measurement synchronously.
+    void position();
    }
-   animateOpen(panel,win);
-   if(filter){
-    // Focus only after top-layer placement and inherited visibility settle.
-    // Never reclaim focus after the user moves on or closes the panel.
-    const deadline=win.performance.now()+500;
-    function focusFilter(){
-     if(popup!==panel||doc.activeElement!==trigger)return;
-     if(win.getComputedStyle(filter).visibility==='visible'){
-      filter.focus({preventScroll:true});
-     }else if(win.performance.now()<deadline)win.requestAnimationFrame(focusFilter);
-    }
-    win.requestAnimationFrame(focusFilter);
-   }
+   animateOpen(list,win);
   }
   function keydown(event){
    const key=event.key;
-   if(event.isComposing)return;
    if(key==='Escape'){
     if(popup){event.preventDefault();event.stopPropagation();close(true);}
     return;
@@ -430,11 +305,6 @@ export function startSelectExperience(root=globalThis.document?.body,{
    if(event.altKey&&key!=='ArrowDown'&&key!=='ArrowUp')return;
    event.preventDefault();event.stopPropagation();
    const wasOpen=!!popup;if(!popup)open();
-   if(filter&&printable&&key!==' '){
-    filter.value+=key;
-    filter.dispatchEvent(new Event('input'));
-    return;
-   }
    if(!popup||!wasOpen&&(key==='Enter'||key===' '))return;
    if(key==='ArrowDown'||key==='ArrowUp')
     activate(nextSelectableIndex(items,cursor,key==='ArrowDown'?1:-1));
@@ -504,7 +374,6 @@ export function startSelectExperience(root=globalThis.document?.body,{
   if(!running)return;
   for(const record of records){
    if(record.type==='attributes'){
-    if(record.target.tagName==='FIELDSET')scan(record.target);
     const select=record.target.closest?.('select');
     if(select)offer(select);
    }else{
@@ -517,17 +386,12 @@ export function startSelectExperience(root=globalThis.document?.body,{
    if(!control.select.isConnected)control.destroy();
  });
  observer.observe(root,{subtree:true,childList:true,attributes:true,
-  attributeFilter:['disabled','required','selected','value','label','aria-invalid','aria-describedby','multiple','size']});
+  attributeFilter:['disabled','required','selected','value','label']});
  const change=event=>{
   if(event.target?.tagName==='SELECT')controls.get(event.target)?.sync();
  };
  const reset=event=>win.requestAnimationFrame?.(()=>{
-  if(event.defaultPrevented)return;
-  event.target.querySelectorAll?.('select').forEach(s=>{
-   const control=controls.get(s);
-   control?.close(false);
-   control?.sync();
-  });
+  event.target.querySelectorAll?.('select').forEach(s=>controls.get(s)?.sync());
  });
  doc.addEventListener('input',change,true);
  doc.addEventListener('change',change,true);

@@ -25,15 +25,14 @@ const companies = [
   { code: "WAO", name: "Watchdog Automation OPC" },
 ];
 
-test("canonical expense groups contain exactly 71 unique categories", () => {
+test("canonical expense groups contain exactly 70 unique categories", () => {
   assert.deepEqual(
     FRT_EXPENSE_CATEGORY_GROUPS.map((group) => group.options.length),
-    [3, 36, 15, 17],
+    [3, 35, 15, 17],
   );
-  assert.equal(FRT_CANONICAL_EXPENSE_CATEGORY_COUNT, 71);
-  assert.equal(FRT_EXPENSE_CATEGORIES.length, 71);
-  assert.equal(new Set(FRT_EXPENSE_CATEGORIES).size, 71);
-  assert.equal(FRT_EXPENSE_CATEGORY_GROUPS.find(group => group.label === "EXPENSES").options.filter(option => option === "Christmas Party Expenses").length, 1);
+  assert.equal(FRT_CANONICAL_EXPENSE_CATEGORY_COUNT, 70);
+  assert.equal(FRT_EXPENSE_CATEGORIES.length, 70);
+  assert.equal(new Set(FRT_EXPENSE_CATEGORIES).size, 70);
 });
 
 test("fund sources contain ten executive and three standard options", () => {
@@ -132,7 +131,7 @@ test("new request selectors expose only canonical options and retain legacy valu
   const fundSources = renderFRTFundSourceOptions();
   const departments = renderFRTDepartmentOptions();
 
-  assert.equal((categories.match(/<option /g) || []).length, 71);
+  assert.equal((categories.match(/<option /g) || []).length, 70);
   assert.equal((categories.match(/<optgroup /g) || []).length, 4);
   assert.doesNotMatch(categories, /Trainings &amp; Seminars/);
   assert.match(categories, /DC Supplies &amp; Materials Expense/);

@@ -1,0 +1,9 @@
+# Revision 29 — Discussion authors, reactions and reply composer
+
+Based on Revision 28. Signed board header context provides the current account display name, optional department and verified avatar object path. The drawer reuses the current-account image already loaded by the CRM header; initials remain if no image is loaded. Profile hover displays name and available department on the post author; reply avatar shows name alone. Preview edit timestamps also name the current author. No profile storage changes.
+
+A selected reaction replaces the Like button content with the emoji alone. A count chip appears in the post footer with avatar/name/reaction tooltip. Since previews are drawer-local, the count is one for the current actor only. Re-selecting or clicking the reaction removes it.
+
+The expanded reply composer has a blue outer border, multiline text, mention, file and emoji controls, and split Reply button. Mention insertion and emoji selection edit the reply draft, not the main composer. Local attachments are filenames only. Empty replies collapse on outside interaction. Reply scheduling reuses the viewport-bounded custom calendar, with Schedule disabled until a backend exists. No notifications, persistent discussions or scheduled replies are sent.
+
+Verification: 33 targeted Node tests passed; module imports and existing integration markers verified in the supplied CRM fixture. Chromium using original bundled stylesheet plus board CSS at 1560x860, 390x780, 320x500 and 260x400 verified fixture name/photo, separate avatar tooltips, reaction badge/tooltip, reply expansion, mentions, emoji insertion, scheduling bounds, cancel, reply preview and edited tooltip. Real signed photo retrieval and authenticated production session were not tested. Existing integrations do not need rerunning.

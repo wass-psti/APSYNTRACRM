@@ -1,4 +1,3 @@
-import { Input } from "../../../../../../react/ui/Input";
 import { useEffect, useRef, useState } from 'react';
 import { backendAdminFetch, sharedSupabaseAdminEnabled } from './StagingAdminGate';
 
@@ -136,10 +135,10 @@ export function ManagedQrMethodCard({
         <span className="managed-qr-status">{previewUrl ? 'Unsaved preview' : storedUrl && imageState === 'error' ? 'Image unavailable' : storedUrl ? 'Saved configuration' : 'Not configured'}</span>
       </div>
       <label htmlFor={`admin-qr-recipient-${method}`}>{label} recipient name</label>
-      <Input id={`admin-qr-recipient-${method}`} value={recipient} required minLength={2} maxLength={100}
+      <input id={`admin-qr-recipient-${method}`} value={recipient} required minLength={2} maxLength={100}
         onChange={event => setRecipient(event.target.value)} placeholder={`Recipient for ${label}`} />
       <label htmlFor={`admin-qr-image-${method}`}>{label} QR image (JPG/PNG, up to 2 MB)</label>
-      <Input id={`admin-qr-image-${method}`} ref={fileInput} type="file"
+      <input id={`admin-qr-image-${method}`} ref={fileInput} type="file"
         accept=".jpg,.jpeg,.png,image/jpeg,image/png"
         onChange={event => { void chooseImage(event.target.files?.[0] ?? null); }} />
       {checking && <p role="status">Checking {label} image format…</p>}

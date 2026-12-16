@@ -537,6 +537,7 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
   }finally{state.busy=false;render();}
  }
  overlay.addEventListener('click',event=>{
+  if(event.target===overlay){close();return;}
   const button=event.target.closest('[data-imp]');if(!button||state.busy)return;
   const action=button.dataset.imp;
   if(action==='close'){close();return;}

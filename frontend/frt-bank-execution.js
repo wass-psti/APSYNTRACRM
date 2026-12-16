@@ -21,10 +21,7 @@ export function describeFRTBankExecution(s,now=Date.now()){
  if(!s?.recorded)return 'No bank execution recorded — liquidation deadline unavailable';
  const deadline=Date.parse(s.deadlineAt);
  if(!Number.isFinite(deadline))return 'Bank deadline unavailable';
- if(s.reconciliationState==='OVERAGE_RECORDED')return 'Excess recorded';
- if(s.reconciliationState==='BALANCED')return 'Liquidation balanced';
- if(s.liquidationSettled)return 'Liquidation settled';
- if(s.liquidationStatus==='APPROVED')return 'Partial liquidation approved — balance remains outstanding';
+ if(s.liquidationStatus==='APPROVED')return 'Liquidation approved';
  return now>deadline?'Liquidation overdue':'Liquidation due';
 }
 export async function loadFRTBankExecution({auth,api,workspaceId,requestId,allowedRequestIds}){
@@ -32,58 +29,36 @@ export async function loadFRTBankExecution({auth,api,workspaceId,requestId,allow
  await signed({auth,api,workspaceId});
  const v=await api.rpc('frt_bank_execution_snapshot',{p_workspace_id:workspaceId,p_request_id:requestId});
  if(v?.workspaceId!==workspaceId||v?.requestId!==requestId||
-  typeof v.recorded!=='boolean'||typeof v.eligible!=='boolean'||typeof v.liquidationSettled!=='boolean'||
-  !Number.isInteger(v.submissionCount)||v.submissionCount<0||
-  !['NOT_SUBMITTED','UNLIQUIDATED','BALANCED','OVERAGE_RECORDED'].includes(v.reconciliationState)||
+  typeof v.recorded!=='boolean'||typeof v.eligible!=='boolean'||
   !['NO_BANK_EXECUTION','STAFF_RECORDED_BANK_EVIDENCE'].includes(v.source)||
   (v.recorded&&(!v.executedAt||!v.deadlineAt||v.source!=='STAFF_RECORDED_BANK_EVIDENCE'))||
   (!v.recorded&&(v.executedAt!==null||v.deadlineAt!==null)))
   throw fail('Bank execution readback contract invalid',409);
  return v;
 }
-/** Read an explicit actual execution time from the first line of the single evidence field. */
-export function parseFRTTransferConfirmation(confirmationDetails){
- if(typeof confirmationDetails!=='string'||!confirmationDetails.trim())
-  throw fail('Provide transfer confirmation details');
- const firstLine=confirmationDetails.split(/\r?\n/,1)[0].trim();
- if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(firstLine)||!Number.isFinite(Date.parse(firstLine)))
-  throw fail('Enter the actual transfer timestamp with timezone on the first line (for example 2026-12-16T15:30:00+08:00)');
- return {confirmationDetails,executedAt:firstLine};
-}
 export async function recordFRTBankExecution({auth,api,workspaceId,requestId,allowedRequestIds,
- snapshot,bankName,transactionReference,confirmationDetails,executedAt}){
+ snapshot,bankName,transactionReference,executedAt}){
  guard(workspaceId,requestId,allowedRequestIds);
  if(snapshot?.requestId!==requestId||snapshot.workspaceId!==workspaceId||
   !snapshot.eligible||snapshot.recorded)throw fail('Bank recording is unavailable',403);
- const freeText=confirmationDetails!==undefined;
- if(freeText){
-  const parsed=parseFRTTransferConfirmation(confirmationDetails);
-  if(executedAt!==undefined&&Date.parse(executedAt)!==Date.parse(parsed.executedAt))
-   throw fail('Actual execution timestamp differs from confirmation details');
-  executedAt=parsed.executedAt;
- }
- if(typeof executedAt!=='string'||!Number.isFinite(Date.parse(executedAt)))
-  throw fail('Provide actual execution date/time');
- if(freeText){
-  if(typeof confirmationDetails!=='string'||!confirmationDetails.trim()||bankName!==undefined||transactionReference!==undefined)
-   throw fail('Provide transfer confirmation details only');
- }else if(typeof bankName!=='string'||!bankName.trim()||bankName.trim().length>120||
-  typeof transactionReference!=='string'||!transactionReference.trim()||transactionReference.trim().length>180)
+ if(typeof bankName!=='string'||!bankName.trim()||bankName.trim().length>120||
+  typeof transactionReference!=='string'||!transactionReference.trim()||
+  transactionReference.trim().length>180||
+  typeof executedAt!=='string'||!Number.isFinite(Date.parse(executedAt)))
   throw fail('Provide bank, transaction reference and actual execution date/time');
  const role=await signed({auth,api,workspaceId});
- if(!(freeText?['FINANCE_MANAGER','FINANCE_APPROVER']:['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER']).includes(role))
+ if(!['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'].includes(role))
   throw fail('Finance role required to record bank execution',403);
  const current=await loadFRTBankExecution({auth,api,workspaceId,requestId,allowedRequestIds});
  if(current.recorded||!current.eligible)throw fail('Bank execution state changed; refresh',409);
- const payload={...(freeText?{confirmationDetails}:{bankName:bankName.trim(),transactionReference:transactionReference.trim()}),
+ const payload={bankName:bankName.trim(),transactionReference:transactionReference.trim(),
   executedAt:new Date(executedAt).toISOString()};
  const response=await api.rpc('frt_record_bank_execution',{
   p_workspace_id:workspaceId,p_request_id:requestId,p_payload:payload});
  if(response?.ok!==true)throw fail('Bank recording outcome uncertain; refresh before retry',409);
  const after=await loadFRTBankExecution({auth,api,workspaceId,requestId,allowedRequestIds});
  if(!after.recorded||Date.parse(after.executedAt)!==Date.parse(response.executedAt)||
-   (freeText?(after.confirmationDetails!==confirmationDetails||after.bankName!==null||after.transactionReference!==null):
-   (after.bankName!==payload.bankName||after.transactionReference!==payload.transactionReference))||
+   after.bankName!==payload.bankName||after.transactionReference!==payload.transactionReference||
    Date.parse(after.deadlineAt)!==Date.parse(response.deadlineAt))
   throw fail('Bank execution readback differs; refresh before retry',409);
  return after;

@@ -123,7 +123,7 @@ export function LogSessionRow({ row, screen, model, visible, inlineDetails }) {
   const viewing = screen.expandedRecordIds?.includes(row.id) === true;
   const done = row.status === "Completed";
   const state = row.classification === "Administrative closure" ? "Administrative closure" : done ? "Completed" : row.status === "Active" ? "Active" : "Unknown";
-  const approvedOt = row.isOjt && row.shiftPolicy?.policyVersion ? row.shiftPolicy.creditedOtMs > 0 : model.approvedOtRecords.has(row) || row.overtimeMinutes > 0;
+  const approvedOt = model.approvedOtRecords.has(row) || row.overtimeMinutes > 0;
   const clockOutText = logRowTime(row.clockOut) + (approvedOt ? " - OT" : "");
   // CP-TT-LOG-03: Arrival, OT Starts, Regular, OT and Total; OT row colours.
   const hours = timeTrackerLogHours(row, model.otDays);

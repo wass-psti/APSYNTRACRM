@@ -45,8 +45,7 @@ const signedApi={
   if(name==='frt_restricted_request_detail')return {id:requestId,workspace_id:workspaceId,company_code:'WASS',voucher:snapshot()};
   if(name==='frt_bank_execution_snapshot')return {workspaceId,requestId,recorded:false,
    eligible:true,executedAt:null,deadlineAt:null,recordedAt:null,bankName:null,
-   transactionReference:null,source:'NO_BANK_EXECUTION',liquidationStatus:'NOT_SUBMITTED',
-   liquidationSettled:false,submissionCount:0,reconciliationState:'NOT_SUBMITTED'};
+   transactionReference:null,source:'NO_BANK_EXECUTION',liquidationStatus:'NOT_SUBMITTED'};
   throw new Error('Unexpected RPC '+name);
  }
 };

@@ -58,7 +58,7 @@ function validateRequestRows(rows,workspaceId,companyCode){
    !safeText(row.status,70)||!['NOT_FILED','FILED'].includes(row.filing_status)||seen.has(row.id))
    throw fail('FRT safe request row contract is invalid.',502);
   seen.add(row.id);return {requestId:row.id,title:row.title,voucher:row.voucher_no||'—',
-   status:row.status,liquidationStatus:row.liquidation_status,filingStatus:row.filing_status,...(['pending_finance_approval','pending_gm_approval','approved_for_release','released','closed','unknown','blocked','rejected'].includes(row.approval_stage)?{approvalStage:row.approval_stage}:{})};
+   status:row.status,liquidationStatus:row.liquidation_status,filingStatus:row.filing_status};
  });
 }
 function validateAuditRow(row,workspaceId,allowedIds){
@@ -131,9 +131,9 @@ export function frtActorLabel(userId,{currentUserId='',currentUserName=''}={}){
  return 'Member · '+userId.slice(0,8);
 }
 export function frtEventLabel(action){return actionLabels[action]||String(action||'FRT activity').replaceAll('_',' ').toLowerCase().replace(/^./,c=>c.toUpperCase());}
-const detailLabels=Object.freeze({voucher:'Voucher',company:'Company',total:'Total',reason:'Reason',reference:'Reference',stage:'Approval stage',decision:'Decision',remarks:'Approval remarks',
+const detailLabels=Object.freeze({voucher:'Voucher',company:'Company',total:'Total',reason:'Reason',reference:'Reference',
  gmVerificationCleared:'GM verification cleared',executedAt:'Executed at',bankName:'Bank',
- transactionReference:'Bank reference',confirmationDetails:'Transfer Confirmation Details',recordedBy:'Recorded by',recordedAt:'Recorded at',gmApprovalRequired:'GM approval required',approvedAmount:'Approved amount',bankSource:'Bank evidence',expectedStatus:'Previous status',
+ transactionReference:'Bank reference',bankSource:'Bank evidence',expectedStatus:'Previous status',
  nextStatus:'New status',filingStatus:'Filing status',from:'Previous value',to:'New value'});
 export function frtAuditDetailEntries(details){
  if(!validObject(details))return [];
@@ -142,27 +142,22 @@ export function frtAuditDetailEntries(details){
 }
 function csvCell(value){return '"'+String(value??'').replace(/"/g,'""')+'"';}
 export function frtAuditCsv(events,requestMap=new Map()){
- const header=['Timestamp','Action','Actor ID','Request ID','Voucher','Request title','Details','Approval stage','Decision','Approval remarks','Verification reference'];
+ const header=['Timestamp','Action','Actor ID','Request ID','Voucher','Request title','Details'];
  const rows=(Array.isArray(events)?events:[]).map(event=>{
   const request=requestMap.get(event.requestId);
   const details=frtAuditDetailEntries(event.details).map(entry=>entry.label+': '+entry.value).join('; ');
-  return [event.createdAt,event.action,event.userId||'',event.requestId,request?.voucher||'',request?.title||'',details,event.details?.stage||'',event.details?.decision||'',event.details?.remarks||'',event.details?.reference||''];
+  return [event.createdAt,event.action,event.userId||'',event.requestId,request?.voucher||'',request?.title||'',details];
  });
  return '\uFEFF'+[header,...rows].map(row=>row.map(csvCell).join(',')).join('\r\n');
 }
-export function projectFRTNotifications({events=[],requests=[],bankSnapshots=[],approvalRole='',now=Date.now()}={}){
+export function projectFRTNotifications({events=[],requests=[],bankSnapshots=[],now=Date.now()}={}){
  const requestMap=new Map(requests.map(request=>[request.requestId,request]));
  const notifications=[];
  for(const event of events){
   const request=requestMap.get(event.requestId);if(!request)continue;
   notifications.push({id:'event-'+event.id,type:'event',action:event.action,
-   title:event.action==='GM_VERIFIED'?'GM approval for release recorded':event.action==='FINANCE_APPROVED'?'Finance approval recorded':frtEventLabel(event.action),message:request.voucher+' · '+request.title,
+   title:frtEventLabel(event.action),message:request.voucher+' · '+request.title,
    requestId:event.requestId,createdAt:event.createdAt,sortAt:Date.parse(event.createdAt)});
- }
- for(const request of requests){
-  const stage=request.approvalStage;
-  const title=stage==='pending_finance_approval'&&['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'].includes(approvalRole)?'Finance approval awaiting review':stage==='pending_gm_approval'&&approvalRole==='GENERAL_MANAGER'?'GM approval awaiting review':stage==='approved_for_release'&&['FINANCE_MANAGER','FINANCE_APPROVER'].includes(approvalRole)?'Fund transfer awaiting confirmation':null;
-  if(title)notifications.push({id:'approval-'+request.requestId,type:'event',title,message:request.voucher+' · '+request.title,requestId:request.requestId,createdAt:null,sortAt:Number.MAX_SAFE_INTEGER-2});
  }
  for(const entry of bankSnapshots){
   const snapshot=entry?.snapshot,request=requestMap.get(entry?.requestId);

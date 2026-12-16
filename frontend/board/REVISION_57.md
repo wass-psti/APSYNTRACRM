@@ -1,0 +1,8 @@
+# Revision 57 — Trash reference layout
+Apply this incremental overlay at the CRM root on Revision 56. Back up changed files first. No migration is introduced. Archive still requires the Revision 55 history RPC.
+
+- Trash has a dedicated table with selection, Name, Type, Deleted from, Deleted by, Date and Action columns; no Archive month/year controls.
+- Three-column Type/Date/Board filters, including five relative date choices (local calendar, Monday-start weeks), board search and Clear All. Unsupported record types remain disabled. Selection is local to visible rows, with no new bulk deletion workflow.
+- Trash uses existing signed `wm_list_boards` through `db.boards('trashed')`, signed board-shell reads for actual lifecycle timestamps, and optional authorized board events for the actor. The actor is shown only when a matching trash event is returned; otherwise Unavailable. Avatar uses initials. No automatic expiry/countdown is asserted because no 30-day policy was verified. No fabricated parent board path for trashed boards.
+- Restore reuses Revision 55 guard. Permanent delete uses the existing signed `BoardTrashPermanentDeleteClient`, retaining protected-board, revision and manage checks, storage/retention restrictions enforced by the existing server, and mandatory typed DELETE confirmation. No production operations were performed.
+- Validation: 80 targeted Node tests; isolated Chromium desktop and mobile tests with mocked recovery callbacks; existing migration manifests verified. Live CRM/Supabase, full build and real deletion remain unverified. Test with disposable boards before deploying.

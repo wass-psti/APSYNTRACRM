@@ -246,7 +246,7 @@ The host no longer imports the underlying FRT domain API clients directly for th
 
 ### Current parity gaps
 
-- General request-file attachments: IMPLEMENTED. The CRM-native unified register now resolves each request's originating company and supports signed upload, paginated metadata, download and ZIP download for WASS, WAO and PSTI. Receipt-level liquidation documents remain a separate supported workflow.
+- General request-file attachment upload/download: PENDING. The recovered standalone RequestModal supports file upload/download, while the CRM-native request detail UI keeps general attachments separate. Receipt-level liquidation records remain a separate supported workflow.
 - Purchase Order synchronization: PENDING. No verified native FRT-to-Order Intake write contract was established in this inventory.
 - Genuine production request, voucher, accounting, bank-execution, and liquidation readback: PENDING because the live request, accounting-line, liquidation, and bank-execution tables contained no production rows at inspection. No synthetic financial records are permitted.
 - Standalone FRT Admin screen: NOT REINTRODUCED. Existing CRM workspace/role behavior is preserved without a second role system.

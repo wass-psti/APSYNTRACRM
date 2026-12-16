@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classifyFuelTransRead,isFuelTransBadgeCountRead,createPresenceWriteGuard,isFuelTransPresenceWrite} from '../../scripts/cp-crm-perf-01b-fueltrans.mjs';
+import {classifyFuelTransRead,isFuelTransBadgeCountRead} from '../../scripts/cp-crm-perf-01b-fueltrans.mjs';
 test('counts and lists are distinguished without retaining user-specific query values',()=>{
  const base='http://127.0.0.1:3000';
  assert.equal(classifyFuelTransRead(base+'/rest/v1/fueltrans_tickets?select=id&limit=1'),'ticket-count');
@@ -38,44 +38,4 @@ test('FuelTrans benchmark waits for a fresh sidebar badge response before measur
  assert.match(browser,/page\.waitForResponse\(response=>isFuelTransBadgeCountRead\(response\.url\(\)\)/);
  assert.match(browser,/const badgeResponse=await badgeRead/);
  assert.match(browser,/badgeResponse\.ok\(\)/);
-});
-
-test('benchmark permits only the tab-owned presence lifecycle',()=>{
- const workspaceId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
- const userId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
- const sessionId='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
- const url='http://127.0.0.1:3000/rest/v1/fueltrans_sessions';
- const guard=createPresenceWriteGuard({workspaceId,userId});
- const body={workspace_id:workspaceId,user_id:userId,session_id:sessionId};
- const now='2026-12-16T02:00:00Z';
- const query=new URLSearchParams({workspace_id:'eq.'+workspaceId,user_id:'eq.'+userId,session_id:'eq.'+sessionId});
- const patch={url:url+'?'+query,method:'PATCH',body:{last_activity:now}};
- assert.equal(guard(patch),false);
- assert.equal(guard({url,method:'POST',body:{...body,user_id:sessionId}}),false);
- assert.equal(guard({url,method:'POST',body:{...body,workspace_id:sessionId}}),false);
- assert.equal(guard({url,method:'POST',body:{...body,terminated_at:now}}),false);
- assert.equal(guard({url,method:'POST',body}),true);
- assert.equal(guard({url,method:'POST',body}),false);
- assert.equal(guard(patch),true);
- assert.equal(guard({...patch,body:{last_activity:now,terminated_at:now}}),true);
- assert.equal(guard({...patch,url:url+'?workspace_id=eq.'+workspaceId}),false);
- assert.equal(guard({...patch,url:patch.url+'&user_id=eq.'+userId}),false);
- assert.equal(guard({...patch,url:patch.url.replace('session_id=eq.'+sessionId,'session_id=eq.'+userId)}),false);
- assert.equal(guard({...patch,body:{last_activity:now,user_id:sessionId}}),false);
- assert.equal(guard({...patch,body:{last_activity:now,terminated_at:'bad'}}),false);
- assert.equal(guard({...patch,method:'DELETE'}),false);
- for(const table of ['fueltrans_tickets','fueltrans_memberships','fueltrans_notifications','rpc/fueltrans_role_assign_v1']){
-  assert.equal(guard({url:url.replace('fueltrans_sessions',table),method:'POST',body}),false);
- }
-});
-
-test('presence response matching accepts both proxy and rewritten PostgREST paths',()=>{
- const base='http://127.0.0.1:3000';
- for(const prefix of ['/rest/v1','']){
-  assert.equal(isFuelTransPresenceWrite(base+prefix+'/fueltrans_sessions?','POST'),true);
-  assert.equal(isFuelTransPresenceWrite(base+prefix+'/fueltrans_sessions?workspace_id=eq.x','PATCH'),true);
-  assert.equal(isFuelTransPresenceWrite(base+prefix+'/fueltrans_sessions','GET'),false);
-  assert.equal(isFuelTransPresenceWrite(base+prefix+'/fueltrans_sessions','DELETE'),false);
-  assert.equal(isFuelTransPresenceWrite(base+prefix+'/fueltrans_tickets','POST'),false);
- }
 });

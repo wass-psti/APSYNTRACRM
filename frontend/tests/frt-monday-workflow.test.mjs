@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {projectFRTWorkflowProgress} from '../frt-workflow-progress.js';
 import {renderFRTFinanceReadOnly} from '../frt-finance-ui.js';
 
-const baseline={status:'PENDING_APPROVAL',liquidationStatus:'NOT_SUBMITTED',liquidationSettled:false,
+const baseline={status:'PENDING_APPROVAL',liquidationStatus:'NOT_SUBMITTED',
  financeApproved:false,transferConfirmed:false,closed:false};
 const project=(changes={})=>projectFRTWorkflowProgress({...baseline,...changes});
 const company={status:'PASS',companyCode:'WASS',role:'FINANCE_MANAGER',
@@ -39,10 +39,8 @@ test('returned/submitted/approved liquidation, closure, rejection and blocking r
  assert.equal(project({liquidationStatus:'RETURNED'})[3].state,'attention');
  assert.equal(project({liquidationStatus:'SUBMITTED'})[3].state,'in-progress');
  assert.equal(project({liquidationStatus:'UNDER_REVIEW'})[3].state,'in-progress');
- assert.equal(project({liquidationStatus:'APPROVED',liquidationSettled:false})[3].state,'in-progress');
- assert.equal(project({liquidationStatus:'APPROVED',liquidationSettled:true})[3].state,'complete');
- assert.equal(project({liquidationStatus:'APPROVED',liquidationSettled:true,liquidationBalance:{remainingAmount:'-5.00'}})[3].detail,'Excess recorded; liquidation approved');
- assert.equal(project({status:'CLOSED',liquidationStatus:'APPROVED',liquidationSettled:true,closed:true})[4].state,'complete');
+ assert.equal(project({liquidationStatus:'APPROVED'})[3].state,'complete');
+ assert.equal(project({status:'CLOSED',liquidationStatus:'APPROVED',closed:true})[4].state,'complete');
  assert.equal(project({status:'REJECTED'})[1].state,'stopped');
  assert.equal(project({status:'REJECTED'})[3].state,'not-applicable');
  assert.equal(project({status:'BLOCKED'})[1].state,'attention');

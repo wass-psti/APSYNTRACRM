@@ -4,11 +4,10 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {join,extname} from 'node:path';
 import {chromium} from 'playwright';
-import {createPresenceWriteGuard,isFuelTransPresenceWrite,runFuelTransPerformance} from './cp-crm-perf-01b-fueltrans.mjs';
+import {runFuelTransPerformance} from './cp-crm-perf-01b-fueltrans.mjs';
 
 export async function verifyFuelTransTwoSessionBrowser({restPort,workspaceId,actors}){
- if(!/^\d{2,5}$/.test(restPort)||!actors?.unioil?.token||!actors?.call_center_specialist?.token||
-  !actors?.global_l1_support?.token||!actors?.local_l2_support?.token||!actors?.aramco?.token)
+ if(!/^\d{2,5}$/.test(restPort)||!actors?.unioil?.token||!actors?.global_l1_support?.token||!actors?.local_l2_support?.token)
   throw Error('Disposable GoTrue browser fixture arguments are missing.');
  const base='http://127.0.0.1:'+restPort;
  const boardId='77777777-7777-4777-8777-777777777777';
@@ -19,8 +18,6 @@ export async function verifyFuelTransTwoSessionBrowser({restPort,workspaceId,act
  async function openActor(actor,route,{viewport={width:1200,height:860},observe=null}={}){
   const context=await browser.newContext({viewport,serviceWorkers:'block'});
   contexts.push(context);
-  const allowPresenceWrite=observe?createPresenceWriteGuard({workspaceId,userId:actor.id}):null;
-  const presenceTrace=[];
   const user={id:actor.id,email:actor.email};
   const boot=`import {syncFuelTrans} from '/frontend/fueltrans-native.js';
 const u=${JSON.stringify(user)},jwt=${JSON.stringify(actor.token)};
@@ -35,11 +32,6 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
   await context.route('**/*',async routeObject=>{
    const url=new URL(routeObject.request().url());
    if(url.origin!==base){await routeObject.abort('blockedbyclient');return;}
-   // The core-ticket fixture predates the optional sidebar roster read.
-   if(url.pathname==='/rest/v1/rpc/fueltrans_role_roster_v1'&&routeObject.request().method()==='GET'){
-    assert.equal(url.searchParams.get('p_workspace_id'),workspaceId);
-    await routeObject.fulfill({json:{contract:'fueltrans-role-roster-v1',workspaceId,members:[]}});return;
-   }
    // These two OPTIONAL read-only services are outside the disposable core-ticket DB fixture.
    // Stub empty results; this acceptance does NOT certify Storage or the later audit schema.
    if(url.pathname==='/storage/v1/object/list/fueltrans-evidence'||
@@ -48,21 +40,7 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
    }
    // CRM normally routes /rest/v1 through Kong; local PostgREST serves tables at /.
    if(url.pathname.startsWith('/rest/v1/')){
-    if(observe&&routeObject.request().method()!=='GET'){
-      const request=routeObject.request();
-      let body;try{body=request.postDataJSON();}catch{/* Invalid payload remains denied. */}
-      if(!allowPresenceWrite({url:request.url(),method:request.method(),body})){
-       observe.blockedWrites++;
-       presenceTrace.push({method:request.method(),path:url.pathname,outcome:'denied by scoped write guard'});
-       await routeObject.abort('blockedbyclient');return;
-      }
-      // For allowed presence writes, forward to the actual disposable PostgREST
-      // and relay its unmodified response under the original browser URL.
-      // This avoids relying on Chromium's URL identity after route.continue().
-      const upstream=await routeObject.fetch({url:base+url.pathname.slice('/rest/v1'.length)+url.search,maxRedirects:0});
-      presenceTrace.push({method:request.method(),path:url.pathname,status:upstream.status()});
-      await routeObject.fulfill({response:upstream});return;
-     }
+    if(observe&&routeObject.request().method()!=='GET'){observe.blockedWrites++;await routeObject.abort('blockedbyclient');return;}
     await routeObject.continue({url:base+url.pathname.slice('/rest/v1'.length)+url.search});return;
    }
    if(url.pathname==='/fixture'){await routeObject.fulfill({body:html,contentType:'text/html'});return;}
@@ -80,33 +58,23 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
    await routeObject.fulfill({status:404,body:'Not available'});
   });
   const page=await context.newPage();
-  let stationReads=0;
-  page.on('request',request=>{
-   if(new URL(request.url()).pathname.replace(/^\/rest\/v1(?=\/)/,'')==='/rpc/fueltrans_station_list_v1')stationReads++;
-  });
   if(observe)observe.attach(page);
   page.on('pageerror',error=>errors.push(error.message));
   page.on('console',msg=>{if(msg.type()==='error')errors.push('console '+(msg.location()?.url||'?')+': '+msg.text());});
   page.on('requestfailed',request=>errors.push('failed '+new URL(request.url()).pathname+': '+request.failure()?.errorText));
-  const presenceReady=observe?page.waitForResponse(response=>isFuelTransPresenceWrite(response.url(),response.request().method())&&response.request().method()==='POST',{timeout:12000}):null;
+  await page.goto(base+'/fixture#/boards/'+boardId+'/fueltrans/'+route);
   const pick=selector=>page.locator('#host '+selector);
-  try{
-   // Attach the rejection handler before navigation can consume the wait budget.
-   const navigation=page.goto(base+'/fixture#/boards/'+boardId+'/fueltrans/'+route);
-   const [,response]=await Promise.all([navigation,presenceReady]);
-   if(response)assert.equal(response.status(),201,'Signed tab presence must be created in disposable PostgREST');
-   await pick('.ft-navigation').waitFor({timeout:12000});
-  }
+  try{await pick('.ft-navigation').waitFor({timeout:12000});}
   catch(error){
    console.error('BROWSER_HOST_DIAGNOSTIC',JSON.stringify({
-    errors:errors.slice(-6),presenceTrace,visible:(await page.locator('#host').innerText()).slice(0,700),
+    errors:errors.slice(-6),visible:(await page.locator('#host').innerText()).slice(0,700),
     dom:await page.evaluate(()=>({hasShadow:!!document.querySelector('#host')?.firstElementChild?.shadowRoot,
      inside:document.querySelector('#host')?.firstElementChild?.shadowRoot?.textContent?.slice(0,250),
      html:document.querySelector('#host')?.outerHTML?.slice(0,180)})),url:page.url()
    }));
    throw error;
   }
-  return {page,pick,actor,stationReads:()=>stationReads};
+  return {page,pick,actor};
  }
  try{
   if(process.env.CP_CRM_PERF_01B_FUELTRANS==='1'){
@@ -114,22 +82,14 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
    assert.deepEqual(errors,[],'No browser module errors during benchmark');
    return;
   }
-  const reporter=await openActor(actors.call_center_specialist,'create-ticket');
+  const reporter=await openActor(actors.unioil,'create-ticket');
   await reporter.pick('#ticket-form').waitFor();
-  const clientReporter=await openActor(actors.unioil,'create-ticket');
-  await clientReporter.pick('#ticket-form').waitFor();
-  assert.equal(await clientReporter.pick('[data-station-manual]').isVisible(),true,'Client reporter retains the typed station field');
-  assert.equal(await clientReporter.pick('[data-station-select]').isVisible(),false,'Client reporter does not receive the restricted station registry picker');
-  assert.equal(clientReporter.stationReads(),0,'Client reporter must not call the internal Station Manager RPC');
-  await reporter.pick('[data-client-choice="UNIOIL"]').click();
-  assert.equal(await reporter.pick('[data-station-select] option[value="TEST07"]').count(),1,'Disposable Station Manager row is present in the select');
-  await reporter.pick('[data-station-select]').selectOption('TEST07',{timeout:12000});
-  assert.equal(await reporter.pick('[data-station-name]').inputValue(),'SYNTHETIC TEST STATION');
-  assert.equal(await reporter.pick('[data-station-name]').getAttribute('readonly'),'');
+  await reporter.pick('input[name=stationId]').fill('TEST07');
+  await reporter.pick('input[name=stationName]').fill('SYNTHETIC TEST STATION');
   await reporter.pick('#create-next').click();
-  // Category is a visible native select; System Type and Priority remain
-  // visible choice buttons with hidden backing selects.
-  await reporter.pick('select[name=category]').selectOption('POS Software Issue');
+  // The native form renders these fields as visible choice buttons;
+  // their backing <select> elements are intentionally hidden.
+  await reporter.pick('.source-choice[data-choice-field="category"][data-choice-value="POS Software Issue"]').click();
   await reporter.pick('.source-choice[data-choice-field="systemType"][data-choice-value="POS"]').click();
   await reporter.pick('.source-choice[data-choice-field="priority"][data-choice-value="Medium"]').click();
   await reporter.pick('select[name=impactLevel]').selectOption({index:1});
@@ -193,8 +153,6 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
    const overflow=await l2.page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
    assert.equal(overflow,false,'FuelTrans browser module overflows at '+width);
   }
-  assert.equal(reporter.stationReads(),1,'Internal reporter must load the Station Manager registry once');
-  assert.equal(clientReporter.stationReads(),0,'Client reporter must not call the internal Station Manager RPC');
   assert.deepEqual(errors,[],'No browser module errors');
   console.log('PASS CP-FT-UI-07 real local GoTrue browser reporter/L1/L2 sessions with live ticket writes and post-resolution readback; CRM host handshake emulated, not certified.');
  }finally{

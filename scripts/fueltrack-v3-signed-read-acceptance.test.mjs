@@ -24,13 +24,6 @@ function fake(role='Admin',badScope=false){
    else data={status:'VERIFIED_READ',boardId:board,
     workspaceId:badScope?'22222222-2222-4222-8222-222222222222':workspace,
     role,rows:[],summary:{total:0}};
-  }else if(name==='fueltrack_v3_shared_summary_read'){
-   if(JSON.parse(options.body).p_board_id!==board)({status,data}={status:403,data:{message:'Denied'}});
-   else data={status:'VERIFIED_SHARED_SUMMARY_READ',boardId:board,workspaceId:workspace,
-    role,rows:[],myRows:[],
-    summary:{total:0,submitted:0,approved:0,rejected:0,refuelingDone:0,completed:0},
-    mySummary:{total:0,submitted:0,approved:0,rejected:0,refuelingDone:0,completed:0},
-    hasMore:false,hasMoreMine:false,limit:1};
   }else if(name==='fueltrack_v3_analytics')
    data={status:'VERIFIED_READ',boardId:board,workspaceId:workspace,daily:[]};
   else if(name==='fueltrack_v3_audit_read')
@@ -47,7 +40,7 @@ test('Admin signed read-only acceptance verifies identity, scope, analytics, aud
  const {calls,fetchImpl}=fake('Admin');
  const outcome=await runFuelTrackSignedReadAcceptance({env:env(),fetchImpl});
  assert.equal(outcome.status,'READ_ONLY_ACCEPTANCE_PASS');
- assert.equal(outcome.checks.length,13);
+ assert.equal(outcome.checks.length,10);
  assert.ok(calls.every(c=>c.method==='POST'||c.method==='GET'));
  assert.equal(calls.some(c=>/submit|complete|decide|attach/.test(c.name)),false);
  assert.equal(calls.some(c=>c.name==='fueltrack_v3_receipt_prepare'),true);
@@ -58,23 +51,6 @@ test('User signed acceptance proves Admin audit denial without any writes',async
  const {fetchImpl}=fake('User');
  const outcome=await runFuelTrackSignedReadAcceptance({env:env('User'),fetchImpl});
  assert.ok(outcome.checks.includes('USER_AUDIT_DENIED'));
-});
-test('a wrong-board shared summary response fails the signed acceptance',async()=>{
- const {fetchImpl}=fake('Admin');
- await assert.rejects(runFuelTrackSignedReadAcceptance({env:env(),fetchImpl:async(url,options)=>{
-  if(url.endsWith('/fueltrack_v3_shared_summary_read')&&
-    JSON.parse(options.body).p_board_id!==board)
-   return {ok:true,status:200,json:async()=>({status:'VERIFIED_SHARED_SUMMARY_READ'})};
-  return fetchImpl(url,options);
- }}),/Wrong Board shared summary was not denied/);
-});
-test('anonymous shared summary disclosure fails the signed acceptance',async()=>{
- const {fetchImpl}=fake('Admin');
- await assert.rejects(runFuelTrackSignedReadAcceptance({env:env(),fetchImpl:async(url,options)=>{
-  if(url.endsWith('/fueltrack_v3_shared_summary_read')&&!options.headers.Authorization)
-   return {ok:true,status:200,json:async()=>({status:'VERIFIED_SHARED_SUMMARY_READ'})};
-  return fetchImpl(url,options);
- }}),/Anonymous shared summary was not denied/);
 });
 test('a mismatched signed workspace fails closed',async()=>{
  const {fetchImpl}=fake('Admin',true);

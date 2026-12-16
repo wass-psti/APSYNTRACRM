@@ -9,8 +9,7 @@
 const PREFIX='aps-dk-';
 const SKIP_TAGS=new Set(['IMG','VIDEO','CANVAS','IFRAME','PICTURE','SOURCE','SCRIPT','STYLE','LINK','META','BR','HR','TEMPLATE','NOSCRIPT','OBJECT','EMBED','AUDIO','TRACK','DEFS','CLIPPATH','MASK','PATTERN','LINEARGRADIENT','RADIALGRADIENT','STOP','FILTER','SYMBOL','USE']);
 // Content that must keep its own colours: maps, documents shown as paper, signatures.
-// Dashboard actions have their own high-contrast foreground and fill in both themes.
-const SKIP_SELECTOR='[data-aps-dark-skip],.leaflet-container,.maplibregl-map,.mapboxgl-map,.gm-style,.aps-print-preview,.pdf-page,.signature-pad,.dash-hero .head-actions,.boards-dash-hero .boards-hero-actions';
+const SKIP_SELECTOR='[data-aps-dark-skip],.leaflet-container,.maplibregl-map,.mapboxgl-map,.gm-style,.aps-print-preview,.pdf-page,.signature-pad';
 const SVG_SHAPES=new Set(['rect','path','line','polyline','polygon','circle','ellipse']);
 const SVG_TEXT=new Set(['text','tspan','textPath']);
 const INTERACTIVE='a[href],button,summary,[role="button"],[role="tab"],[role="menuitem"],[role="option"],[role="row"],[tabindex]:not([tabindex="-1"]),tr,label';

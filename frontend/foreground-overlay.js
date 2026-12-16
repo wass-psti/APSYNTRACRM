@@ -109,6 +109,23 @@ export function calculateActionMenuPlacement(anchor, menu, viewport, {
   });
 }
 
+export function calculateGroupMenuPlacement(anchor,menu,viewport,{padding=10}={}){
+ if(!anchor||!menu||!viewport)return null;
+ const nums=[anchor.left,anchor.top,anchor.right,anchor.bottom,menu.width,menu.height,viewport.width,viewport.height];
+ if(!nums.every(Number.isFinite)||anchor.right<=anchor.left||anchor.bottom<=anchor.top||menu.width<=0||menu.height<=0)return null;
+ const left=(Number(viewport.left)||0)+padding,top=(Number(viewport.top)||0)+padding;
+ const right=left+viewport.width-2*padding,bottom=top+viewport.height-2*padding;
+ if(right-left<menu.width-1||bottom-top<40||anchor.right<=left||anchor.left>=right||anchor.bottom<=top||anchor.top>=bottom)return null;
+ const height=Math.min(menu.height,bottom-top);
+ const x=anchor.right+menu.width<=right?anchor.right:anchor.left-menu.width>=left?anchor.left-menu.width:Math.max(left,Math.min(anchor.right,right-menu.width));
+ const y=Math.max(top,Math.min(anchor.top,bottom-height));
+ return Object.freeze({left:Math.round(x*100)/100,top:Math.round(y*100)/100,maxHeight:Math.round((bottom-top)*100)/100,placement:'group-side'});
+}
+function groupMenuPositionValid(anchor,menu,viewport){
+ const expected=calculateGroupMenuPlacement(anchor,menu,viewport);
+ return !!expected&&Math.abs(menu.left-expected.left)<=2&&Math.abs(menu.top-expected.top)<=2&&menu.height<=expected.maxHeight+2;
+}
+
 /** Backwards-compatible select placement helper. */
 export function calculateSelectMenuPlacement(anchor, menu, viewport, {
   gap = 7, padding = 9, maxHeight = 360
@@ -133,18 +150,25 @@ function currentViewport(win) {
  */
 function getPlacementSheet(doc) {
   const sheets = Array.from(doc?.styleSheets || []);
+  // V13F: Vite renames the source bundle to /assets/index-<hash>.css.
+  // Identify our own stylesheet by a stable CSSOM marker, not its filename.
+  // Never mutate an unrelated or cross-origin stylesheet.
+  let legacySheet = null;
   for (const sheet of sheets) {
+    if (!sheet?.href || sheet.disabled) continue;
     let url;
-    try { url = new URL(String(sheet?.href || ''), doc.baseURI); }
+    try { url = new URL(sheet.href, doc.baseURI); }
     catch { continue; }
-    if (url.origin !== doc.defaultView?.location?.origin ||
-        !/^\/(?:APSYNTRACRM\/)?frontend\/(?:foreground-overlay|apsyntra-styles\.bundle)\.css$/.test(url.pathname)) continue;
+    if (url.origin !== doc.defaultView?.location?.origin) continue;
     try {
-      if (sheet.cssRules && typeof sheet.insertRule === 'function' &&
-          typeof sheet.deleteRule === 'function') return sheet;
+      if (!sheet.cssRules || typeof sheet.insertRule !== 'function' ||
+          typeof sheet.deleteRule !== 'function') continue;
+      if (Array.from(sheet.cssRules).some(rule =>
+        rule.style?.getPropertyValue('--aps-foreground-placement-sheet').trim() === '1')) return sheet;
+      if (/^\/(?:APSYNTRACRM\/)?frontend\/(?:foreground-overlay|apsyntra-styles\.bundle)\.css$/.test(url.pathname)) legacySheet ??= sheet;
     } catch { /* A restricted stylesheet is not a positioning target. */ }
   }
-  return null;
+  return legacySheet;
 }
 
 function validMenuId(menu) {
@@ -155,22 +179,13 @@ function validMenuId(menu) {
 function createPlacementRule(doc, menu, maxHeight) {
   const sheet = getPlacementSheet(doc);
   const id = validMenuId(menu);
-  if (!sheet || !id) return null;
-  const inApp = menu.closest?.('#app');
-  const dialog = menu.closest?.('dialog,[role="dialog"],.modal-backdrop');
-  if (!inApp && !dialog) return null;
-  // CRM form dialogs are rendered beside #app, not inside it. Use the same
-  // viewport positioning without moving descendants out of their modal.
-  const selector = inApp
-    ? '#app #' + id + ':popover-open'
-    : ':root #' + id + '#' + id + ':popover-open';
+  if (!sheet || !id || !menu.closest?.('#app')) return null;
+  const selector = '#app #' + id + ':popover-open';
   const limit = Math.max(80, Math.min(1000, Number(maxHeight) || 370));
-  // Measured viewport coordinates must not inherit an anchor area's containing
-  // block or its flips; only the native-anchor fallback uses those properties.
   const ruleText = selector + '{position:fixed!important;position-anchor:none!important;' +
-    'position-area:none!important;position-try-fallbacks:none!important;' +
     'inset:auto!important;left:-10000px!important;top:-10000px!important;' +
     'right:auto!important;bottom:auto!important;margin:0!important;' +
+    'position-try-fallbacks:none!important;' +
     'box-sizing:border-box!important;overflow-y:auto!important;' +
     'overscroll-behavior:contain!important;max-height:' + limit + 'px!important;}';
 
@@ -190,20 +205,15 @@ function createPlacementRule(doc, menu, maxHeight) {
   }
 
   let disposed = false;
-  let last = null;
   return {
     place(position) {
       if (disposed || !position) return false;
       try {
-        // Internal list scrolling must not invalidate the entire stylesheet.
-        if (last && last.top === position.top && last.left === position.left &&
-            last.width === position.width && last.maxHeight === position.maxHeight) return true;
         rule.style.setProperty('top', position.top + 'px', 'important');
         rule.style.setProperty('left', position.left + 'px', 'important');
         rule.style.setProperty('width', position.width + 'px', 'important');
         rule.style.setProperty('max-height',
           Math.min(position.maxHeight, limit) + 'px', 'important');
-        last = position;
         return true;
       } catch { return false; }
     },
@@ -231,13 +241,13 @@ export function supportsForegroundPopover(doc = globalThis.document) {
 export function showForegroundPopover(menu, trigger, {
   kind = 'menu',
   onDismiss = null,
-  onPlaced = null,
   onPlacementFailure = null,
   placement = null,
   gap = null,
   padding = null,
   maxHeight = 370,
-  allowAnchorFallback = false
+  allowAnchorFallback = false,
+  groupSide = false
 } = {}) {
   const doc = menu?.ownerDocument;
   const win = doc?.defaultView || globalThis.window;
@@ -255,7 +265,7 @@ export function showForegroundPopover(menu, trigger, {
   if (!menu.id) menu.id = 'aps-foreground-' + (++surfaceSequence);
   const resolvedPlacement = placement || (kind === 'action' ? 'bottom-end' : 'bottom-start');
   const align = resolvedPlacement.endsWith('-end') ? 'end' : 'start';
-  const placementRule = createPlacementRule(doc, menu, maxHeight);
+  const placementRule = createPlacementRule(doc, menu, groupSide ? 1000 : maxHeight);
   const anchorFallback = !placementRule && kind === 'menu' &&
     allowAnchorFallback && supportsCssAnchorPositioning(doc);
   // CSSOM measurement is the primary path. A legacy anchor surface may opt
@@ -313,47 +323,43 @@ export function showForegroundPopover(menu, trigger, {
     if (typeof onPlacementFailure === 'function') onPlacementFailure();
   }
 
-  function schedule(event) {
-    if (event?.type === 'scroll' && menu.contains?.(event.target)) return;
+  function schedule() {
     if (disposed || !canValidate || raf !== null) return;
     raf = win.requestAnimationFrame(() => {
       raf = null;
-      measureAndReveal();
-    });
-  }
-
-  function measureAndReveal() {
-    if (disposed) return;
-    if (!menu.isConnected || !trigger.isConnected) {
-      cleanup();
-      return;
-    }
-    const anchor = trigger.getBoundingClientRect();
-    const before = menu.getBoundingClientRect();
-    const viewport = currentViewport(win);
-    if (placementRule) {
-      const position = calculateMenuPlacement(anchor, before, viewport, {
-        gap: resolvedGap, padding: resolvedPadding, maxHeight, align
-      });
-      if (!position || !placementRule.place(position)) {
-        placementFailed();
+      if (disposed) return;
+      if (!menu.isConnected || !trigger.isConnected) {
+        cleanup();
         return;
       }
-    }
-    const after = menu.getBoundingClientRect();
-    const validPosition = anchorFallback
-      ? isMenuAdjacentToAnchor(anchor, after) &&
-        isMenuInsideViewport(after, viewport)
-      : isForegroundPositionValid(anchor, after, viewport) &&
-        isMenuInsideViewport(after, viewport);
-    if (validPosition) {
-      menu.classList.remove('aps-foreground-pending');
-      const ready = onPlaced;
-      onPlaced = null;
-      ready?.();
-      return;
-    }
-    placementFailed();
+      const anchor = trigger.getBoundingClientRect();
+      const before = menu.getBoundingClientRect();
+      const viewport = currentViewport(win);
+      if (placementRule) {
+        const position = groupSide ? (() => {
+          const width = menu.offsetWidth;
+          const p = calculateGroupMenuPlacement(anchor, {width, height: Math.max(menu.offsetHeight, menu.scrollHeight || 0)}, viewport);
+          return p && {...p, width};
+        })() : calculateMenuPlacement(anchor, before, viewport, {
+          gap: resolvedGap, padding: resolvedPadding, maxHeight, align
+        });
+        if (!position || !placementRule.place(position)) {
+          placementFailed();
+          return;
+        }
+      }
+      const after = menu.getBoundingClientRect();
+      const validPosition = anchorFallback
+        ? isMenuAdjacentToAnchor(anchor, after) &&
+          isMenuInsideViewport(after, viewport)
+        : (groupSide ? groupMenuPositionValid(anchor, after, viewport) : isForegroundPositionValid(anchor, after, viewport)) &&
+          isMenuInsideViewport(after, viewport);
+      if (validPosition) {
+        menu.classList.remove('aps-foreground-pending');
+        return;
+      }
+      placementFailed();
+    });
   }
 
   const dismiss = reason => {
@@ -394,12 +400,7 @@ export function showForegroundPopover(menu, trigger, {
       observer.observe(trigger);
       observer.observe(menu);
     }
-    // Finish opening after the caller registers cleanup and before the first
-    // paint. Later resize and scroll updates still share one animation frame.
-    if (placementRule && (kind === 'action' || kind === 'menu') &&
-        typeof win.queueMicrotask === 'function')
-      win.queueMicrotask(measureAndReveal);
-    else schedule();
+    schedule();
   }
   return cleanup;
 }

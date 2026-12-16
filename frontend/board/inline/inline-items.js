@@ -1,3 +1,4 @@
+import {isItemId,itemIdSettings,formatItemId} from '../columns/item-id.js';
 /** CP-BOARD-ROW01: shared board footer and typed inline cell controls.
  * Manual writes are limited to ordinary signed boards; domain-owned boards
  * must be populated via their own authoritative application workflow.
@@ -37,7 +38,7 @@ export function cellColumn(detail,key){
  if(key.startsWith('col:')){
   const c=cols.find(col=>col.id===key.slice(4)&&col.system_key==null&&
    col.visible!==false&&TYPES.has(col.data_type));
-  return c||null;
+  return c?(isItemId(c)?{...c,data_type:'item_id'}:c):null;
  }
  const system={status:'status',owner:'assignee',due:'due_date'}[key];
  if(!system)return null;
@@ -94,7 +95,8 @@ export function statusColorClass(color){
   '#d54a9c':'board-status-color-pink'
  })[safe]||'board-status-color-neutral';
 }
-export function visibleValue(value,type,config={}){
+export function visibleValue(value,type,config={},ordinal=null){
+ if(type==='item_id')return formatItemId(value,itemIdSettings({config}),ordinal);
  if(value==null||value==='')return '—';
  if(type==='status')return configuredStatus(value,config).label;
  if(type==='checkbox')return value===true?'Yes':'No';
@@ -107,7 +109,7 @@ export function visibleValue(value,type,config={}){
 }
 export function editableCellButton({key,item,detail,writable,editing=false,cellContent}){
  const col=cellColumn(detail,key);
- if(!writable||!col||editing)return cellContent;
+ if(!writable||!col||editing||col.data_type==='item_id')return cellContent;
  return '<button type="button" class="board-inline-cell-trigger'+
   (col.data_type==='status'?' board-full-status-trigger':'')+'" data-action="inline-cell-start" '+
   'data-item-id="'+esc(item.id)+'" data-column-key="'+esc(key)+'" '+
@@ -168,6 +170,7 @@ export function inputForColumn(col,value,members=[]){
 }
 export function parseCellForm(col,formData){
  if(!col)throw new ApiError('Column no longer exists.',409);
+ if(col.data_type==='item_id')throw new ApiError('Generated Item IDs are read-only.',403);
  const type=col.data_type;
  if(type==='checkbox')return formData.get('value')==='on';
  if(type==='timeline'){
@@ -209,9 +212,11 @@ export function parseCellForm(col,formData){
  }
  return raw;
 }
-export function renderInlineCellEditor({item,key,detail,members=[]}){
+export function renderInlineCellEditor({item,key,detail,members=[],flatTitle=false}){
  const col=cellColumn(detail,key);
- if(!col)return '';
+ if(!col||col.data_type==='item_id')return '';
+ if(flatTitle&&key==='record')return '<form class="board-inline-cell-form r137-title-form" data-r137-title-edit data-aps-input-native data-inline-cell-form="'+esc(item.id)+'" data-column-key="record" aria-label="Edit item name">'+
+  '<input type="text" name="value" maxlength="240" required autocomplete="off" aria-label="Item name" value="'+esc(item.title)+'" /></form>';
  return '<form class="board-inline-cell-form" data-inline-cell-form="'+esc(item.id)+'" '+
   'data-column-key="'+esc(key)+'" aria-label="Edit '+esc(col.name||key)+'">'+
   inputForColumn(col,expectedCellValue(detail,item,key),members)+
@@ -242,6 +247,7 @@ export function groupColumnSummaries({items=[],columns=[],detail}={}){
   const id=c.key.slice(4),col=(detail?.columns||[]).find(x=>x.id===id);
   if(!col)continue;
   const vals=active.map(x=>lookup.get(x.id+':'+id)).filter(v=>v!=null);
+  if(isItemId(col)){cells[c.key]='';continue;}
   if(col.data_type==='number'){
    const nums=vals.filter(x=>typeof x==='number'&&Number.isFinite(x));
    cells[c.key]=nums.length?'Σ '+Number(nums.reduce((a,b)=>a+b,0).toFixed(2)):'—';

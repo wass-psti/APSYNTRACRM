@@ -1,5 +1,4 @@
-import {PO_EXPENSE_FIELDS,normalizePoExpenseReference} from './frt-po-expenses.js';
-import {restoreFRTWizardDraft,collectFRTWizardRequest} from './frt-request-wizard.js?v=cp-ft-dropdown-01a-department-restore-20261209';
+import {restoreFRTWizardDraft,collectFRTWizardRequest} from './frt-request-wizard.js';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const date=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value);
 export function validateFRTEditSnapshot(value,{workspaceId,requestId,companyCode,voucherNumber}){
@@ -11,7 +10,6 @@ export function validateFRTEditSnapshot(value,{workspaceId,requestId,companyCode
   new Set(value.items.map(i=>i.id)).size!==value.items.length||
   ['title','department','fundSource','description','recipientName','recipientBank','checkNo','orderIntakeNo'].some(k=>typeof value[k]!=='string'))
   throw Error('Signed edit snapshot is unavailable or inconsistent.');
- if(Object.hasOwn(value,'poExpenseNumber'))normalizePoExpenseReference(value);
  return value;
 }
 export function hydrateFRTEditWizard(view,snapshot,companies){
@@ -51,6 +49,5 @@ export function collectFRTEditPayload(formData,view,snapshot){
  return {dateNeeded:data.dateNeeded,department:data.department,fundSource:data.fundSource,
  description:data.description,recipientName:data.recipientName,recipientBank:data.recipientBank,
  recipientAccount:data.recipientAccount,checkNo:data.checkNo,orderIntakeNo:data.orderIntakeNo,
- ...Object.fromEntries(PO_EXPENSE_FIELDS.filter(key=>Object.hasOwn(data,key)).map(key=>[key,data[key]])),
  items:data.items.map((item,i)=>({...item,id:rows[i].dataset.frtEditItemId||null}))};
 }

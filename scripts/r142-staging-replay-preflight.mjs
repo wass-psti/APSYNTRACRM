@@ -1,0 +1,20 @@
+// Source-only preflight. Never connects to a database or modifies migration history.
+import {readFileSync,readdirSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import assert from 'node:assert/strict';
+const root=new URL('../',import.meta.url);
+const read=p=>readFileSync(new URL(p,root),'utf8');
+const baseline=JSON.parse(read('supabase/baselines/stage-g-m45-pre-m46-manifest.json'));
+const artifact=read('supabase/baselines/stage-g-m45-pre-m46-bootstrap.sql').replace(/\r\n/g,'\n');
+assert.equal(createHash('sha256').update(artifact).digest('hex'),baseline.publication.artifact_sha256);
+assert.match(artifact,/create table if not exists public\.work_boards\s*\(/i);
+const active=readdirSync(new URL('supabase/migrations/',root)).filter(s=>s.endsWith('.sql')).sort();
+assert.equal(active.length,486);assert.match(active[0],/^20260917142647_/);assert.match(active.at(-1),/^20261212190000_/);
+assert.match(read('supabase/migrations/'+active[0]),/public\.work_boards/i);
+const historical=JSON.parse(read('supabase/baselines/cp-tt-ot-01d4-production-baseline-20261205.json'));
+const ids=new Set(active.map(x=>x.slice(0,14)));const missing=historical.migrations.filter(x=>!ids.has(x.version));assert.equal(missing.length,0);
+const candidates=readdirSync(new URL('supabase/migration-candidates/',root)).filter(x=>x.includes('_r142_'));assert.equal(candidates.length,3);assert.ok(candidates.every(x=>!ids.has(x.slice(0,14))));
+const verify=spawnSync(process.execPath,['scripts/verify-migration-source-manifest.mjs'],{cwd:root,stdio:'inherit'});assert.equal(verify.status,0);
+console.log(JSON.stringify({m45ArtifactSha256Verified:true,firstMigration:active[0],activeMigrationCount:active.length,historicalCheckpointCount:historical.production_migration_count,forwardVersionsAfterCheckpoint:active.length-historical.production_migration_count,r142Candidates:candidates,fullReplayVerified:false},null,2));
+console.log('Source preflight passed. Use only the repository historical replay harness in an isolated environment; full current-version replay and schema parity are still required.');

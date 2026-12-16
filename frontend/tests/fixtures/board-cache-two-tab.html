@@ -3,9 +3,9 @@
 <p>Isolated synthetic signed-session browser test. No production credentials or APIs.</p>
 <script type="module">
 import {DomainApi} from '../../data.js';
-import {BoardCacheChannel,invalidateBoardCacheFromHint} from '../../board/cache-channel.js';
+import {BoardCacheChannel} from '../../board/cache-channel.js';
 const BOARD='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88';
-let identity=null,auth=null,api=null,channel=null,contextRead=null,releaseRead=null,readCount=0;
+let context=null,identity=null,auth=null,api=null,channel=null;
 const activity={updates:[],errors:[],serverReads:0,lastBoard:null};
 function scope(userId,workspaceId){return {userId,workspaceId};}
 function setup(userId,workspaceId,token='synthetic-token'){
@@ -13,11 +13,6 @@ function setup(userId,workspaceId,token='synthetic-token'){
  identity=scope(userId,workspaceId);
  auth={userId,accessToken:token,isSignedIn:true,
   authorized:async (path,{body}={})=>{
-   if(path.endsWith('/wm_auth_access_context')){
-    readCount++;
-    if(readCount===1)await new Promise(resolve=>{releaseRead=resolve;});
-    return {user_id:identity.userId,workspace_id:identity.workspaceId,profile:{status:'active'}};
-   }
    const response=await fetch('/fixture/rpc/'+path.split('/').at(-1),{
     method:'POST',headers:{'Content-Type':'application/json',
      'X-Synthetic-User':auth.userId,'X-Synthetic-Workspace':identity.workspaceId},
@@ -28,7 +23,7 @@ function setup(userId,workspaceId,token='synthetic-token'){
  api=new DomainApi(auth);
  api.extendedRefsSupported=false; // Import-only extended references are not needed in this fixture.
  channel=new BoardCacheChannel({auth,onInvalidate:({boardId,revision})=>{
-  if(!invalidateBoardCacheFromHint(api,{boardId,revision}))return;
+  if(!api.invalidateBoardCache(boardId,{revision}))return;
   activity.updates.push({boardId,revision});
   if(!boardId||boardId===BOARD)void navigate().catch(error=>activity.errors.push(error.message));
  }});
@@ -49,46 +44,6 @@ async function directRead(){return api.board(BOARD);}
 async function mutate(){return api.rpc('wm_board_group_cas',{p_board_id:BOARD,p_action:'rename'});}
 function stats(){return {...activity,revision:activity.lastBoard?.board?.updated_at||null,
   data:activity.lastBoard?.board?.name||null};}
-function signOut(){
- channel?.stop();
- api?.invalidateBoardCache(null,{reason:'session-reset'});
- auth.isSignedIn=false;
- return true;
-}
-function transitionWorkspace(workspaceId){
- identity={...identity,workspaceId};
- api.invalidateBoardCache(null,{reason:'workspace-transition'});
- return true;
-}
-function changeActor(userId){
- identity={...identity,userId};
- auth.userId=userId;
- api.invalidateBoardCache(null,{reason:'session-reset'});
- return true;
-}
-function changeToken(token){
- auth.accessToken=token;
- api.invalidateBoardCache(null,{reason:'session-reset'});
- return true;
-}
-function startContext(){
- readCount=0;
- releaseRead=null;
- contextRead=api.context({expectedWorkspaceId:identity.workspaceId});
- return readCount;
-}
-async function finishContext(){
- releaseRead();
- try{
-  const result=await contextRead;
-  return {ok:true,workspaceId:result.workspace_id,reads:readCount};
- }catch(error){
-  return {ok:false,code:error?.code||null,message:error.message,reads:readCount};
- }
-}
-window.acceptance={setup,navigate,directRead,mutate,stats,signOut,scope:()=>identity,
- startContext,finishContext,publishWideHint:()=>channel.publish(null),
- invalidateContext:()=>api.invalidateBoardCache(null,{reason:'explicit-reset'}),
- transitionWorkspace,changeActor,changeToken,
- contextGeneration:()=>api.contextReadGeneration};
+function signOut(){channel?.stop();api?.invalidateBoardCache();auth.isSignedIn=false;return true;}
+window.acceptance={setup,navigate,directRead,mutate,stats,signOut,scope:()=>identity};
 </script></body></html>

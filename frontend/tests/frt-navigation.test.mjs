@@ -1,14 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { runInNewContext } from "node:vm";
-
 import {
   FUND_TRACKER_APPLICATION_ROUTE,
   fundTrackerApplicationHref,
   parseFundTrackerApplicationRoute,
 } from "../apps/FundTracker/fund-tracker-application.js";
-import { resolveFRTRequestActionScope } from "../apps/FundTracker/registry-model.js";
 import { renderFRTFinanceReadOnly } from "../frt-finance-ui.js";
 
 const requestId = "33333333-3333-4333-8333-333333333333";
@@ -50,8 +47,6 @@ const report = {
 };
 
 const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-const nativeUi = readFileSync(new URL("../frt-finance-ui.js", import.meta.url), "utf8");
-const reactRegistry = readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerRegistry.js", import.meta.url), "utf8");
 const globalSearch = readFileSync(new URL("../global-search.js", import.meta.url), "utf8");
 const dashboardCss = readFileSync(new URL("../frt-reference-dashboard.css", import.meta.url), "utf8");
 const styleBundle = readFileSync(new URL("../apsyntra-styles.bundle.css", import.meta.url), "utf8");
@@ -252,6 +247,7 @@ test("unsupported reference-only navigation features are explicitly deferred wit
     "sortable columns",
     "row checkboxes and bulk-action bar",
     "progressive server-side “Load More 50”",
+    "general request attachment upload, preview and download-all",
     "permanent archive deletion",
     "bulk mark-all-read and clear-all notification actions",
     "mobile card-based request-list conversion",
@@ -307,14 +303,13 @@ test("cross-company details retain originating company and parent register conte
 function unifiedReport(){
  const globalRequests=report.requests.map((r,i)=>({...r,
   companyCode:report.companies[i%3].code,companyName:report.companies[i%3].name}));
- const attachmentCounts=Object.fromEntries(globalRequests.map(row=>[row.requestId,0]));
- return {...report,requests:report.requests.filter((_,i)=>i%3===0),attachmentCounts,
+ return {...report,requests:report.requests.filter((_,i)=>i%3===0),
   register:{status:"PASS",requests:globalRequests,limitedCompanies:[],visibleLimitPerCompany:100}};
 }
 test("unified table includes all companies on stable pages, with appropriate row action contexts",()=>{
  const r=unifiedReport();
  for(const c of r.companies){
-  const result={...r,companyCode:c.code,role:'FINANCE_MANAGER',requests:r.register.requests.filter(row=>row.companyCode===c.code)};
+  const result={...r,companyCode:c.code,requests:r.register.requests.filter(row=>row.companyCode===c.code)};
   const first=renderFRTFinanceReadOnly({result,page:0});
   const second=renderFRTFinanceReadOnly({result,page:1});
   assert.match(first,/<th>Company<\/th>/);
@@ -329,12 +324,8 @@ test("unified table includes all companies on stable pages, with appropriate row
   const foreign=r.register.requests.find(row=>row.companyCode!==c.code);
   const foreignRow=first.split("<tr>").find(row=>row.includes('data-request-id="'+foreign.requestId+'"'));
   assert.ok(foreignRow);
-  assert.doesNotMatch(foreignRow,/Open in /);
-  assert.ok(foreignRow.includes('data-frt-section="attachment-upload"'));
-  assert.ok(foreignRow.includes('data-action="frt-ui-dialog"'));
-  assert.match(foreignRow,/frt-filing-toggle/);
-  for(const label of ['Discussion','View Details','Editable Disbursement Voucher','Repeat This Request','Edit Request'])
-   assert.ok(foreignRow.includes(label),label);
+  assert.ok(foreignRow.includes("Open in "+foreign.companyCode));
+  assert.doesNotMatch(foreignRow,/frt-filing-toggle|frt-date-edit|frt-payee-correct|frt-person-edit/);
   const own=r.register.requests.find(row=>row.companyCode===c.code);
   const ownRow=first.split("<tr>").find(row=>row.includes('data-request-id="'+own.requestId+'"'));
   assert.match(ownRow,/frt-filing-toggle/);
@@ -364,128 +355,4 @@ test("unified register warns when capped or unavailable and escapes company meta
  const incomplete=renderFRTFinanceReadOnly({result:{...r,register:{status:"UNAVAILABLE",requests:[],limitedCompanies:[],visibleLimitPerCompany:100}}});
  assert.match(incomplete,/All-company register unavailable/);
  assert.doesNotMatch(incomplete,/Request 01|No requests found across sister companies/);
-});
-
-test("unified register attachment actions retain the originating company scope",()=>{
- // The app now hydrates signed snapshots through the exported integration entrypoint;
- // the metadata module's company-by-company helper is covered by its own contract tests.
- assert.match(app,/hydrateFRTAttachmentCounts[^;]*frt-attachment-metadata\.js/);
- assert.match(app,/resolveFRTAttachmentRequest\(state\.frtFinance,requestId\)/);
- assert.match(app,/const selectedCompanyCode=state\.frtFinance\.companyCode,companyCode=request\.companyCode\|\|selectedCompanyCode/);
- assert.match(app,/report\.register\.requests\.filter\(row=>row\.companyCode===companyCode\)/);
- assert.match(scopeDocument,/attachment preview/);
- assert.doesNotMatch(scopeDocument,/general request attachment upload, preview and download-all/);
-});
-
-test("initial and background Fund Tracker snapshot replacements both hydrate attachment metadata",()=>{
- assert.match(app,/hydrateFRTAttachmentCounts\(\{api:db,workspaceId:workspace,result\}\)/);
- assert.match(app,/hydrateFRTAttachmentCounts\(\{api:db,workspaceId,result:signed\}\)/);
- assert.match(app,/state\.frtFinanceRunId===financeRunAtRead/);
-});
-
-test("attachment dialog exposes Quick View and Download using the same verified original bytes",()=>{
- assert.match(app,/data-frt-preview-id/);
- assert.match(app,/transfer\.download\(scope,attachmentId\)/);
- assert.match(app,/save\(file\.bytes,file\.name,file\.type\)/);
- assert.match(app,/application\/pdf/);
- assert.match(app,/image\/png/);
- assert.match(app,/text\/plain/);
- assert.match(app,/clearFRTAttachmentPreviewUrl/);
- assert.match(app,/data-frt-attachment-preview/);
-});
-
-test("React and native registries use the same unrestricted presentation model",()=>{
- assert.match(reactRegistry,/frtReferenceActions\(row,role,detailBusy\)/);
- assert.match(nativeUi,/renderFRTReferenceActions\(r,result\.role,detailBusy\)/);
- for(const renderer of [reactRegistry,nativeUi])assert.doesNotMatch(renderer,/Open in |frtReferenceAttachmentActions/);
-});
-
-test("row action scopes use the signed owning company for all nine view/owner combinations",()=>{
- const result=unifiedReport();
- for(const view of result.companies){
-  const scopeReport={...result,companyCode:view.code,requests:result.register.requests.filter(r=>r.companyCode===view.code)};
-  for(const owner of result.companies){
-   const row=result.register.requests.find(r=>r.companyCode===owner.code);
-   const scope=resolveFRTRequestActionScope(scopeReport,row.requestId);
-   assert.equal(scope.companyCode,owner.code);
-   assert.equal(scope.viewCompanyCode,view.code);
-   assert.equal(scope.role,result.role);
-   assert.deepEqual(new Set(scope.listedRequestIds),new Set(result.register.requests.filter(r=>r.companyCode===owner.code).map(r=>r.requestId)));
-  }
- }
-});
-
-test("unverified, unlisted and unauthorized company rows cannot resolve a row action",()=>{
- const result=unifiedReport();
- const foreign=result.register.requests.find(r=>r.companyCode!==result.companyCode);
- assert.equal(resolveFRTRequestActionScope({...result,status:"BLOCKED"},foreign.requestId),null);
- assert.equal(resolveFRTRequestActionScope({...result,companies:result.companies.filter(c=>c.code!==foreign.companyCode)},foreign.requestId),null);
- assert.equal(resolveFRTRequestActionScope({...result,register:{status:"UNAVAILABLE"}},foreign.requestId),null);
- assert.equal(resolveFRTRequestActionScope(result,"not-in-list"),null);
-});
-
-function dispatchRowAction(name,state,client){
- const start=app.indexOf(" case '"+name+"':");
- const body=app.slice(start,app.indexOf("\n case '",start+8));
- const refreshes=[],dialogs=[];
- const context={
-  state,auth:{userId:"signed-user",isSignedIn:true},db:{},routeSerial:1,modal:null,
-  button:{dataset:{requestId:client.requestId}},name,resolveFRTRequestActionScope,e:String,
-  ApiError:Error,fundTracker:client,
-  renderFRTActionReview:props=>props,toast:()=>{},notice:error=>{throw error;},
-  loadFRTFinance:async view=>{refreshes.push(view);},
-  openModal:(title,content,submit)=>{dialogs.push({title,content,submit});}
- };
- return {dialogs,refreshes,run:()=>runInNewContext("(async()=>{switch(name){"+body+"}})()",context)};
-}
-
-test("filing sends the owning company and refreshes the original view after confirmation",async()=>{
- const result=unifiedReport();
- const owner=result.register.requests.find(row=>row.companyCode==="WAO");
- const state={tab:"finance",frtFinance:{...result,companyCode:"WASS"},context:{workspace_id:"ws"},boardId:"board"};
- const calls=[];
- const action=dispatchRowAction("frt-filing-toggle",state,{
-  requestId:owner.requestId,updateFiling:async args=>calls.push(args)
- });
- await action.run();
- assert.equal(action.dialogs.length,1);
- assert.equal(calls.length,0);
- await action.dialogs[0].submit();
- assert.equal(calls[0].companyCode,"WAO");
- assert.equal(calls[0].requestId,owner.requestId);
- assert.deepEqual(action.refreshes,["WASS"]);
- state.frtFinance={...state.frtFinance,companyCode:"PSTI"};
- await assert.rejects(action.dialogs[0].submit,/FRT view changed/);
- assert.equal(calls.length,1);
-});
-
-test("cross-company archive still requires signed eligibility, GM role and an explicit confirmation",async()=>{
- const result=unifiedReport();
- const row=result.register.requests.find(row=>row.companyCode==="WAO");
- const state={tab:"finance",frtFinance:{...result,companyCode:"PSTI",role:"GENERAL_MANAGER"},context:{workspace_id:"ws"},boardId:"board"};
- const reads=[],writes=[];
- let eligible=false;
- const client={
-  requestId:row.requestId,actionSpec:()=>({label:"Archive request",payload:"none"}),
-  loadRequestDetail:async args=>{
-   reads.push(args);
-   return {status:"PASS",detail:{title:row.title,voucher:row.voucher,status:row.status,workflow:[{code:"archive",candidate:eligible}]}};
-  },
-  executeAction:async args=>writes.push(args)
- };
- const denied=dispatchRowAction("frt-archive-review",state,client);
- await denied.run();assert.equal(denied.dialogs.length,0);
- eligible=true;
- const allowed=dispatchRowAction("frt-archive-review",state,client);
- await allowed.run();
- assert.equal(allowed.dialogs.length,1);assert.equal(writes.length,0);
- await allowed.dialogs[0].submit(new Map());
- assert.equal(reads[1].companyCode,"WAO");
- assert.equal(writes[0].companyCode,"WAO");
- assert.equal(writes[0].requestId,row.requestId);
- assert.deepEqual(allowed.refreshes,["PSTI"]);
- state.frtFinance={...state.frtFinance,role:"FINANCE_APPROVER"};
- const wrongRole=dispatchRowAction("frt-archive-review",state,client);
- await wrongRole.run();
- assert.equal(reads.length,2);assert.equal(writes.length,1);
 });

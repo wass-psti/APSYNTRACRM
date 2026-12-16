@@ -124,20 +124,3 @@ html[data-aps-monday-theme="dark"] #app .application-role-tabs .application-role
     transition: none;
   }
 }
-
-#app .main > .application-role-configuration-panel:not([hidden]) {
-  background:var(--aps-surface,#fff); border:1px solid #d9e4f4;
-  border-radius:16px; box-shadow:0 6px 24px #0b235508;
-  & .application-role-symbol {display:grid;place-items:center;float:left;width:42px;height:42px;margin-right:14px;background:#e8f1ff;color:#1057dc;border-radius:12px}
-  & > h2 {color:#0b2249;letter-spacing:-.025em;font-size:23px}
-  & > p {color:#526687;opacity:1;line-height:1.55}
-  & > button {background:#1057dc;border:0;border-radius:10px;color:white;font-weight:650;clear:both}
-  & > button:hover {background:#104abb}
-  & > button:focus-visible {outline:3px solid #438cff;outline-offset:3px}
-}
-html[data-aps-monday-theme="dark"] #app .main > .application-role-configuration-panel:not([hidden]) {
- background:#102441;border-color:#304865;
- & > h2 {color:#f2f7ff}
- & > p {color:#bdcde7}
- & .application-role-symbol {color:#9ccaff;background:#19375c}
-}

@@ -20,7 +20,6 @@ import './styles/fe-imm-03.css';
 import './styles/fe-imm-04.css';
 import './styles/fe-imm-05.css';
 import './styles/fe-imm-06.css';
-import '../../../../react/ui/standalone-controls.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

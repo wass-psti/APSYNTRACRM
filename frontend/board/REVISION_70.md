@@ -1,0 +1,5 @@
+# Revision 70 — Board toolbar reference refinement
+
+Based on Revision 69. The two latest supplied screenshots are nearly identical after accounting for crop offsets; the revised source removes the plus glyph, restores circular Person and slashed-eye Hide icons, adjusts the remaining glyphs and spacing, removes the generated second search icon, uses separate blue hover states, and positions toolbar tooltips above their controls when space permits. Existing filter, search, sort and hide handlers are retained. The New dropdown now opens a menu for the existing new-item action; the overflow offers existing refresh and collapse/expand actions. These menu contents are provisional because only the closed toolbar was supplied. Arbitrary-column grouping, filters and sorting are not newly implemented. No database changes. Apply over Revision 69; review app.js before replacing if independently edited.
+
+Verification: syntax checks, 8 existing targeted Node tests, isolated Chromium desktop and mobile layout, primary split hover colors, and native dropdown mutual exclusion. Not tested in live signed CRM.

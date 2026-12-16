@@ -674,8 +674,6 @@ export function NativePortal({
   workspaceId,
   realtime = null,
   onReady,
-  navigation = null,
-  onNavigation,
 }) {
   const signedUser = auth?.userId;
   const repository = useMemo(
@@ -1551,8 +1549,8 @@ export function NativePortal({
     }
   }
 
-  function navigate(nextPage, preferredDepartment = "", fromSidebar = false) {
-    if (busyRef.current || blockPendingNavigation()) return false;
+  function navigate(nextPage, preferredDepartment = "") {
+    if (blockPendingNavigation()) return;
     void perform(async () => {
       setFormErrors({});
       setManagement(null);
@@ -1561,8 +1559,8 @@ export function NativePortal({
       setPage(nextPage);
       if (nextPage !== "toolbox") setToolboxPresentation(false);
       if (nextPage === "feed") {
-        if (!fromSidebar) setFeed("All Departments");
-        const nextFilter = fromSidebar ? filter : { groupOnly: true };
+        setFeed("All Departments");
+        const nextFilter = { groupOnly: true };
         setFilter(nextFilter);
         await loadList(nextFilter);
       } else if (nextPage === "toolbox") {
@@ -1581,7 +1579,6 @@ export function NativePortal({
         await loadReportPage(reportFilter);
       }
     });
-    return true;
   }
 
   function selectFeed(value) {
@@ -4015,59 +4012,6 @@ export function NativePortal({
     return h(EmptyState, { title: "Page unavailable" });
   }
 
-  const navItems = PAGE_ITEMS.filter(
-    (item) =>
-      (item.id !== "reports" || directory?.canReport) &&
-      (item.id !== "new" || postingDepartments.length > 0),
-  );
-
-  // The outer sidebar mirrors the existing signed menu, never record links
-  // or the New Thread write form. Keep the existing view controller in charge.
-  useEffect(() => {
-    if (!navigation || !active()) return;
-    if (!directory) {
-      if (!loading && loadError) onNavigation?.({ unavailable: true });
-      return;
-    }
-    // The signed directory owns menu eligibility. Feed and unread count may
-    // arrive later without holding the first usable navigation or app frame.
-    const sections = navItems.filter((item) => item.id !== "new");
-    const select = (next) => {
-      if (!sections.some((item) => item.id === next)) return false;
-      if (next === page) return true;
-      const writing = [
-        ...(rootRef.current?.querySelectorAll(
-          'form textarea, form input[name="title"], form input[type="file"]',
-        ) || []),
-      ].some((input) =>
-        input.type === "file" ? input.files?.length : input.value.trim(),
-      );
-      if (writing || management || detailLoading) {
-        setNotice(
-          "Finish or cancel the open form or thread action before switching sections.",
-        );
-        return false;
-      }
-      return navigate(next, "", true);
-    };
-    navigation.select = select;
-    const pending = navigation.pending;
-    navigation.pending = null;
-    if (pending && page !== "detail" && pending !== page && select(pending)) {
-      return () => {
-        if (navigation.select === select) navigation.select = null;
-      };
-    }
-    onNavigation?.({
-      selected: sections.some((item) => item.id === page) ? page : null,
-      sections: sections.map(({ id, label }) => ({ id, label })),
-      unread: notificationUnreadCount,
-    });
-    return () => {
-      if (navigation.select === select) navigation.select = null;
-    };
-  });
-
   if (loading && !directory) {
     return h(
       "section",
@@ -4101,6 +4045,11 @@ export function NativePortal({
     page === "detail"
       ? { label: "Thread detail" }
       : PAGE_ITEMS.find((item) => item.id === page) || PAGE_ITEMS[0];
+  const navItems = PAGE_ITEMS.filter(
+    (item) =>
+      (item.id !== "reports" || directory?.canReport) &&
+      (item.id !== "new" || postingDepartments.length > 0),
+  );
 
   return h(
     "section",

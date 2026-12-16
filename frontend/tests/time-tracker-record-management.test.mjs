@@ -86,8 +86,8 @@ test('editing unrelated fields preserves original timestamp seconds and millisec
  record.clockOut.timestamp='2026-11-16T08:15:42.123Z';
  const {patch}=buildPatch(form({
   department:'Engineering',
-  clockInAt:timeTrackerAdminDateTimeLocal(record.clockIn.timestamp,{seconds:true}),
-  clockOutAt:timeTrackerAdminDateTimeLocal(record.clockOut.timestamp,{seconds:true})
+  clockInAt:timeTrackerAdminDateTimeLocal(record.clockIn.timestamp),
+  clockOutAt:timeTrackerAdminDateTimeLocal(record.clockOut.timestamp)
  }),{mode:'single',record});
  assert.deepEqual(patch,{department:'Engineering'});
 });
@@ -394,12 +394,12 @@ test('reference editor uses separate PHT date and 12-hour time fields without ch
  record.clockOut.timestamp='2026-11-16T08:15:42.123Z';
  const html=renderTimeTrackerAdminEditor({editor:{mode:'single',records:[record]}});
  assert.match(html,/name="clockInDate" type="date" value="2026-11-16"/);
- assert.match(html,/name="clockInAt" type="text" value="08:15:31 AM"/);
+ assert.match(html,/name="clockInAt" type="text" value="08:15 AM"/);
  assert.match(html,/name="clockOutDate" type="date" value="2026-11-16"/);
- assert.match(html,/name="clockOutAt" type="text" value="04:15:42 PM"/);
+ assert.match(html,/name="clockOutAt" type="text" value="04:15 PM"/);
  const {patch}=buildPatch(form({
-  department:'Engineering',clockInDate:'2026-11-16',clockInAt:'08:15:31 AM',
-  clockOutDate:'2026-11-16',clockOutAt:'04:15:42 PM',durationMode:'auto'
+  department:'Engineering',clockInDate:'2026-11-16',clockInAt:'08:15 AM',
+  clockOutDate:'2026-11-16',clockOutAt:'04:15 PM',durationMode:'auto'
  }),{mode:'single',record});
  assert.deepEqual(patch,{department:'Engineering'});
  const changed=buildPatch(form({
@@ -423,17 +423,4 @@ test('reference edit preserves active sessions, manual override visibility, and 
  assert.match(renderTimeTrackerAdminEditor({editor:{mode:'single',records:[{...completedRecord(),creditedMsOverride:3600000}]}}),/<details class="tt-edit-record-advanced" open>/);
  assert.doesNotMatch(renderTimeTrackerAdminEditor({editor:{mode:'single',records:[active]},timeOnly:true}),/data-tt-edit-record/);
  assert.doesNotMatch(renderTimeTrackerAdminEditor({editor:{mode:'bulk',records:[active],recordIds:[active.id]}}),/data-tt-edit-record/);
-});
-
-
-test('second-precision edits preserve untouched milliseconds and accept legacy minute-only input',()=>{
- const record=completedRecord();
- record.clockIn.timestamp='2026-11-16T00:15:31.417Z';
- assert.equal(parseTimeTrackerAdminDateTime('2026-11-16T08:15',{seconds:true}),'2026-11-16T00:15:00.000Z');
- assert.equal(parseTimeTrackerAdminDateTime('2026-11-16 08:15 AM',{seconds:true}),'2026-11-16T00:15:00.000Z');
- assert.throws(()=>parseTimeTrackerAdminDateTime('2026-02-31T08:15:31',{seconds:true}));
- assert.throws(()=>parseTimeTrackerAdminDateTime('2026-11-16T08:15:60',{seconds:true}));
- assert.throws(()=>buildPatch(form({clockInAt:'2026-11-16T08:15:31'}),{record}),/No attendance fields have changed/);
- assert.deepEqual(buildPatch(form({clockInDate:'2026-11-16',clockInAt:'08:15:37 AM'}),{record}).patch,{clockInAt:'2026-11-16T00:15:37.000Z'});
- assert.deepEqual(buildPatch(form({clockInDate:'2026-11-16',clockInAt:'08:15 AM'}),{record}).patch,{clockInAt:'2026-11-16T00:15:00.000Z'});
 });

@@ -21,7 +21,7 @@ async function requiresDenial(task,label){
  throw new Error(label+' FAILED: server unexpectedly granted access.');
 }
 export async function runFuelTrackSignedPreflight({client,api,boardId,isCurrent=()=>true}={}){
- if(!client||typeof client.read!=='function'||typeof client.sharedSummary!=='function'||typeof client.analytics!=='function'||
+ if(!client||typeof client.read!=='function'||typeof client.analytics!=='function'||
     typeof api?.rpc!=='function'||typeof boardId!=='string'||
     !client.auth||client.auth!==api.auth||
     client.boardId!==boardId||typeof client.workspaceId!=='string'||typeof isCurrent!=='function')
@@ -48,12 +48,6 @@ export async function runFuelTrackSignedPreflight({client,api,boardId,isCurrent=
  ensureCurrent();
  if(!['Admin','User'].includes(read.role))throw new Error('FuelTrack module role unverified');
  checks.push('SIGNED_READ_SCOPED');
- const shared=await client.sharedSummary({limit:1});
- ensureCurrent();
- if(shared?.status!=='VERIFIED_SHARED_SUMMARY_READ'||shared.boardId!==boardId||
-    shared.workspaceId!==client.workspaceId||shared.role!==read.role)
-  throw new Error('FuelTrack shared summary scope did not match the signed read.');
- checks.push('SIGNED_SHARED_SUMMARY_SCOPED');
  await client.analytics({days:7});
  ensureCurrent();
  checks.push('SIGNED_ANALYTICS_SCOPED');
@@ -68,10 +62,6 @@ export async function runFuelTrackSignedPreflight({client,api,boardId,isCurrent=
  checks.push(await requiresDenial(()=>api.rpc('fueltrack_v3_read',{
   p_board_id:wrongBoardId,p_limit:1
  }),'WRONG_BOARD_DENIED'));
- ensureCurrent();
- checks.push(await requiresDenial(()=>api.rpc('fueltrack_v3_shared_summary_read',{
-  p_board_id:wrongBoardId,p_limit:1
- }),'WRONG_BOARD_SHARED_SUMMARY_DENIED'));
  ensureCurrent();
  checks.push(await requiresDenial(()=>api.rpc('fueltrack_v3_receipt_read',{
   p_board_id:boardId,p_request_id:unknownRequestId

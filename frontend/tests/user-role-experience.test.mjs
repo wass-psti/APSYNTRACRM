@@ -50,7 +50,7 @@ test('redesign is scoped to role management only and preserves original signed s
  assert.equal((output.match(/class="panel user-role-table-panel"/g)||[]).length,2);
  assert.match(output,/class="muted user-role-boundary-note"/);
  assert.ok(output.endsWith('</div>'));
- assert.match(app,/classList\.toggle\('aps-user-roles-shell',state\.view==='user-role-management'\|\|state\.view==='native-application-access'\)/);
+ assert.match(app,/classList\.toggle\('aps-user-roles-shell',state\.view==='user-role-management'\)/);
  assert.match(app,/mountUserRoleMotion\(root\.querySelector\('\.aps-user-role-management'\),state\.view\)/);
  assert.match(app,/stopUserRoleMotion\(\)/);
  assert.match(html,/frontend\/user-role-experience\.css/);

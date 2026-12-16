@@ -1,7 +1,6 @@
 /** Semantic CRM-native Fund Tracker renderer; all mutable state stays in the host controller. */
-import { renderFRTFinanceReadOnly } from "./frt-finance-ui.js?v=cp-frt-approval-workflow-01a-20261216";
+import { renderFRTFinanceReadOnly } from "./frt-finance-ui.js";
 import { lucideMarkup } from "./lucide-icons.js";
-import { frtRoleDisplayLabel } from "./frt-role-choices.js";
 
 const escape = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (character) =>
@@ -38,7 +37,7 @@ export function renderFundTrackerNative({
 } = {}) {
   const role =
     typeof result?.role === "string" && result.role !== "UNVERIFIED"
-      ? frtRoleDisplayLabel(result.role)
+      ? result.role
       : "Signed access pending";
   const companyName =
     result?.companies?.find((company) => company.code === result.companyCode)

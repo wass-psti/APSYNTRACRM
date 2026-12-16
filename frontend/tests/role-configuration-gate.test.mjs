@@ -34,10 +34,9 @@ test('no effective privilege grant, bootstrap reassignment, or audit update path
  assert.doesNotMatch(sql,/INSERT INTO public\.work_board_members/);
  assert.match(app,/No production access has changed/);
 });
-test('retired global role route redirects to native application access while admin verification remains authoritative',()=>{
- assert.match(app,/if\(parts\[0\]==='role-configuration'\)[\s\S]*?#\/native-application-access/);
- assert.match(app,/if\(view==='native-application-access'&&state\.adminVerified===true\)/);
+test('CRM Admin role configuration uses effective Admin while bootstrap-only controls retain identity verification',()=>{
  assert.match(app,/state\.adminVerified===true\?/);
+ assert.match(app,/if\(view==='role-configuration'&&state\.adminVerified===true\)/);
  assert.match(app,/case 'role-tab':\{\s*if\(!state\.adminVerified\)return;/);
  assert.match(app,/case 'role-propose-create':\{\s*if\(!state\.adminVerified\)return;/);
  assert.match(app,/showEngineeringDiagnostics\(location\.search,state\.roleVerified===true\)/);

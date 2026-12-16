@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Disposable PostgreSQL 17 acceptance, matching the production major version. No production host, credentials or records.
+# Disposable PostgreSQL 16 acceptance. No production host, credentials or records.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-image="postgres:17-alpine"
+image="postgres:16-alpine"
 primary="ft3-core-$$"
 legacy="ft3-legacy-$$"
 cleanup(){ docker rm -f "$primary" "$legacy" >/dev/null 2>&1 || true; }
@@ -36,17 +36,9 @@ if ! grep -qx 'FT3_M3_APPROVAL_ACCEPTANCE_PASS' <<< "$m3_result"; then
  exit 1
 fi
 echo 'FT3_M3_APPROVAL_ACCEPTANCE_PASS'
-apply "$primary" supabase/migration-candidates/cp-crm-unified-visibility-vis01-fueltrack-shared-summary.sql
-shared_result="$(docker exec -i "$primary" psql -X -At -v ON_ERROR_STOP=1 -U postgres -d ft3check < sql/tests/fueltrack-v3-shared-summary-acceptance.sql)"
-if ! grep -qx 'FT3_SHARED_SUMMARY_ACCEPTANCE_PASS' <<< "$shared_result"; then
- echo 'FAILED: VIS-01 shared summary acceptance marker missing' >&2
- exit 1
-fi
-echo 'FT3_SHARED_SUMMARY_ACCEPTANCE_PASS'
 # Reapply after records exist; all links are nonnull and migrations are repeat-safe.
 apply "$primary" supabase/migrations/20261110021200_fueltrack_v3_board_receipts.sql
 apply "$primary" supabase/migrations/20261110163848_fueltrack_v3_module_scoped_workflows.sql
-apply "$primary" supabase/migration-candidates/cp-crm-unified-visibility-vis01-fueltrack-shared-summary.sql
 echo 'PASS: module-scoped workflows, Board links, private receipts, denials and migration reapplication'
 echo '== FUELTRACK: legacy unlinked-row preflight must fail before schema write =='
 start "$legacy"

@@ -359,19 +359,3 @@ test('signed context changes discard the entire unified register',async()=>{
  assert.equal(r.reason,'SIGNED_CONTEXT_CHANGED');
  assert.equal(r.register,undefined);
 });
-
-test('signed registry approval stages are normalized without exposing raw financial fields',async()=>{
- const row={id:record,voucher_no:'FRT-01',title:'Operational request',
-  status:'IN_PROGRESS',date_needed:'2026-11-02',filing_status:'NOT_FILED',company_code:'PSTI',
-  approval_stage:'pending_gm_approval',total_amount:999999,requestor_email:'private@example.org'};
- const report=await loadFRTFinanceReadOnly(fixture({rows:[row]}));
- assert.equal(report.status,'PASS');
- assert.equal(report.requests[0].approvalStage,'pending_gm_approval');
- assert.doesNotMatch(JSON.stringify(report.requests),/total_amount|requestor_email|999999|private@example/);
- const unknown=await loadFRTFinanceReadOnly(fixture({rows:[{...row,approval_stage:'UNEXPECTED'}]}));
- assert.equal(unknown.status,'PASS');
- assert.equal(unknown.requests[0].approvalStage,'unknown');
- const legacy=await loadFRTFinanceReadOnly(fixture({rows:[{...row,approval_stage:undefined}]}));
- assert.equal(legacy.status,'PASS');
- assert.equal(Object.hasOwn(legacy.requests[0],'approvalStage'),false);
-});

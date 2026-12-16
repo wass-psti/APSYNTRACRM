@@ -20,8 +20,7 @@ const base={id,workspace_id:ws,company_code:companyCode,
  voucher_no:'FR-001',title:'Funding for supplies',
  status:'PENDING_APPROVAL',liquidation_status:'NOT_SUBMITTED',
  date_needed:'2026-11-03',finance_approved_at:null,transfer_confirmed_at:null,
- closed_at:null,archived_at:null,liquidation_settled:false,
- liquidation_balance:{requested_amount:'100.00',cumulative_spent_amount:'0.00',remaining_amount:'100.00',submission_count:0,settled:false},
+ closed_at:null,archived_at:null,
  recipient_name:'Confidential Recipient',recipient_bank:'Bank',
  recipient_account:'PRIVATE_ACCOUNT',requestor:'PRIVATE REQUESTOR',
  requestor_email:'private@example.org',total_amount:999999,
@@ -56,16 +55,13 @@ function fixture({raw=base,role='FINANCE_APPROVER',stale=false,denied=false,
 }
 const load=f=>loadFRTRequestDetailReadOnly({...f,workspaceId:ws,
  companyCode,requestId:id,allowedRequestIds:[id],expectedRole:'FINANCE_APPROVER'});
-test('SEC13 reads existing signed RPC and returns whitelisted lifecycle and cumulative liquidation details',async()=>{
+test('SEC13 reads existing signed RPC and returns only whitelisted non-financial request details',async()=>{
  const f=fixture();
  const report=await load(f);
  assert.equal(report.status,'PASS');
  assert.equal(report.writesAttempted,0);
  assert.equal(report.detail.status,'PENDING_APPROVAL');
- assert.equal(report.detail.financeApprovedAt,null);
- assert.equal(report.detail.transferConfirmedAt,null);
  assert.equal(report.detail.workflow.length,8);
- assert.deepEqual(report.detail.liquidationBalance,{requestedAmount:'100.00',cumulativeSpentAmount:'0.00',remainingAmount:'100.00',submissionCount:0,settled:false});
  assert.ok(report.detail.workflow.every(x=>x.authority==='NOT_VERIFIED_FOR_EXECUTION'));
  assert.deepEqual(f.calls.filter(x=>typeof x==='object').map(x=>x.name),['frt_bootstrap','frt_restricted_request_detail']);
  assert.deepEqual(f.calls.find(x=>x.name==='frt_restricted_request_detail').args,{
@@ -75,7 +71,7 @@ test('SEC13 reads existing signed RPC and returns whitelisted lifecycle and cumu
  for(const secret of ['PRIVATE_ACCOUNT','Confidential Recipient','Bank','PRIVATE REQUESTOR',
   'private@example.org','999999','PRIVATE FILE','PRIVATE AUDIT'])
   assert.ok(!text.includes(secret),secret+' leaked');
- assert.doesNotMatch(text,/requestor_email|recipient_account|total_amount|attachments/i);
+ assert.doesNotMatch(text,/requestor_email|recipient_account|total_amount|attachments|liquidation.*amount/i);
 });
 test('requests absent from current signed list are denied before RPC execution',async()=>{
  const f=fixture();
@@ -139,14 +135,12 @@ test('workflow candidates mirror server role/state constraints but never authori
  assert.deepEqual(codes,['approve','reject']);
  r=projectFRTRequestDetail({...base,status:'DONE',
   finance_approved_at:'2026-11-01T00:00:00Z',
-  transfer_confirmed_at:null,liquidation_status:'APPROVED',liquidation_settled:true,
-  liquidation_balance:{requested_amount:'100.00',cumulative_spent_amount:'100.00',remaining_amount:'0.00',submission_count:3,settled:true},
+  transfer_confirmed_at:null,liquidation_status:'APPROVED',
   workflow:serverWorkflow(['close'])},ctx);
  assert.deepEqual(r.detail.workflow.filter(x=>x.candidate).map(x=>x.code),['close']);
  r=projectFRTRequestDetail({...base,status:'DONE',
   finance_approved_at:'2026-11-01T00:00:00Z',
-  liquidation_status:'SUBMITTED',liquidation_settled:false,
-  liquidation_balance:{requested_amount:'100.00',cumulative_spent_amount:'50.00',remaining_amount:'50.00',submission_count:2,settled:false},
+  liquidation_status:'SUBMITTED',
   workflow:serverWorkflow(['liquidation/approve'])},ctx);
  assert.deepEqual(r.detail.workflow.filter(x=>x.candidate).map(x=>x.code),['liquidation/approve']);
  const gm={...ctx,role:'GENERAL_MANAGER'};
@@ -157,23 +151,6 @@ test('workflow candidates mirror server role/state constraints but never authori
  assert.ok(r.detail.workflow.find(x=>x.code==='archive').candidate);
  assert.ok(r.detail.workflow.every(x=>x.authority==='NOT_VERIFIED_FOR_EXECUTION'));
 });
-test('Finance Manager receives Finance-stage candidates while GM verification remains exclusive',()=>{
- const manager={requestId:id,companyCode,workspaceId:ws,role:'FINANCE_MANAGER'};
- let r=projectFRTRequestDetail({...base,workflow:serverWorkflow(['approve','reject'])},manager);
- assert.deepEqual(r.detail.workflow.filter(x=>x.candidate).map(x=>x.code),['approve','reject']);
- r=projectFRTRequestDetail({...base,status:'IN_PROGRESS',finance_approved_at:'2026-11-01T00:00:00Z',workflow:serverWorkflow(['approve/revoke'])},manager);
- assert.deepEqual(r.detail.workflow.filter(x=>x.candidate).map(x=>x.code),['approve/revoke']);
- r=projectFRTRequestDetail({...base,status:'DONE',finance_approved_at:'2026-11-01T00:00:00Z',liquidation_status:'SUBMITTED',liquidation_settled:false,liquidation_balance:{requested_amount:'100.00',cumulative_spent_amount:'50.00',remaining_amount:'50.00',submission_count:1,settled:false},workflow:serverWorkflow(['liquidation/approve'])},manager);
- assert.deepEqual(r.detail.workflow.filter(x=>x.candidate).map(x=>x.code),['liquidation/approve']);
- r=projectFRTRequestDetail({...base,status:'IN_PROGRESS',finance_approved_at:'2026-11-01T00:00:00Z',workflow:serverWorkflow([])},manager);
- assert.equal(r.detail.workflow.find(x=>x.code==='transfer').candidate,false);
- assert.equal(r.detail.workflow.find(x=>x.code==='transfer/revoke').candidate,false);
- const gm={...manager,role:'GENERAL_MANAGER'};
- r=projectFRTRequestDetail({...base,status:'IN_PROGRESS',finance_approved_at:'2026-11-01T00:00:00Z',workflow:serverWorkflow(['transfer'])},gm);
- assert.equal(r.detail.workflow.find(x=>x.code==='transfer').candidate,true);
- assert.ok(r.detail.workflow.every(x=>x.authority==='NOT_VERIFIED_FOR_EXECUTION'));
-});
-
 test('FRT detail UI renders escaped fields and explicit server-confirmed workflow controls',()=>{
  const report=projectFRTRequestDetail({...base,title:'<img onerror=alert(1)>',
   voucher_no:'<script>Bad</script>'},{
@@ -189,8 +166,6 @@ test('FRT detail UI renders escaped fields and explicit server-confirmed workflo
   detailResult:report,selectedRequestId:id
  });
  assert.match(html,/data-action="frt-finance-detail"/);
- assert.match(html,/Cumulative submitted/);
- assert.match(html,/To Return/);
  assert.match(html,/data-action="frt-finance-detail-close"/);
  assert.match(html,/Candidate — requires server authorization/);
  assert.match(html,/data-action="frt-finance-action"/);
@@ -239,21 +214,4 @@ test('SEC14 client never calls legacy broad FRT request detail',()=>{
  const source=readFileSync(new URL('../frt-finance-workflow.js',import.meta.url),'utf8');
  assert.match(source,/api\.rpc\('frt_restricted_request_detail'/);
  assert.doesNotMatch(source,/api\.rpc\('frt_get_request'/);
-});
-
-test('approval timestamps must remain ordered from Finance through GM verification',()=>{
- const ctx={requestId:id,companyCode,workspaceId:ws,role:'FINANCE_APPROVER'};
- const ordered=projectFRTRequestDetail({...base,status:'IN_PROGRESS',
-  finance_approved_at:'2026-11-01T00:00:00Z',
-  transfer_confirmed_at:'2026-11-02T00:00:00Z',
-  workflow:serverWorkflow([])},ctx);
- assert.equal(ordered.status,'PASS');
- assert.equal(ordered.detail.financeApprovedAt,'2026-11-01T00:00:00Z');
- assert.equal(ordered.detail.transferConfirmedAt,'2026-11-02T00:00:00Z');
- const reversed=projectFRTRequestDetail({...base,status:'IN_PROGRESS',
-  finance_approved_at:'2026-11-02T00:00:00Z',
-  transfer_confirmed_at:'2026-11-01T00:00:00Z',
-  workflow:serverWorkflow([])},ctx);
- assert.equal(reversed.status,'BLOCKED');
- assert.equal(reversed.reason,'FRT_APPROVAL_TIMESTAMP_ORDER_INVALID');
 });

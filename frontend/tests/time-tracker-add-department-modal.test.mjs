@@ -32,7 +32,7 @@ test('accessible dialog owns focus, dismissal, form errors and saving state',()=
   'placeholder="e.g. Customer Support"','aria-invalid="false"',
   'New departments become available immediately for assigning employees in this workspace.',
   "event.key==='Escape'","event.key!=='Tab'",
-  "isOverlayDismissClick(event,backdrop,'[data-tt-department-dismiss]')",
+  'event.target===backdrop&&!input.value.trim()',
   'restore?.focus?.()','input.focus()',
   "submitLabel.textContent=busy?'Adding…':'Add department'",
   'input.disabled=busy','cancelButton.disabled=busy','closeButton.disabled=busy',
