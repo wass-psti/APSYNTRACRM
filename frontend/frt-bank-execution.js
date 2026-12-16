@@ -56,6 +56,12 @@ export async function recordFRTBankExecution({auth,api,workspaceId,requestId,all
  if(snapshot?.requestId!==requestId||snapshot.workspaceId!==workspaceId||
   !snapshot.eligible||snapshot.recorded)throw fail('Bank recording is unavailable',403);
  const freeText=confirmationDetails!==undefined;
+ if(freeText){
+  const parsed=parseFRTTransferConfirmation(confirmationDetails);
+  if(executedAt!==undefined&&Date.parse(executedAt)!==Date.parse(parsed.executedAt))
+   throw fail('Actual execution timestamp differs from confirmation details');
+  executedAt=parsed.executedAt;
+ }
  if(typeof executedAt!=='string'||!Number.isFinite(Date.parse(executedAt)))
   throw fail('Provide actual execution date/time');
  if(freeText){
