@@ -14,8 +14,11 @@ export function createDirtyControlTracker(root){
  root.addEventListener('change',markDirty,true);
  return Object.freeze({
   hasDirtyControls(){
-   return [...root.querySelectorAll(EDITABLE_CONTROL_SELECTOR)].some(control=>dirty.has(control));
+   return [...root.querySelectorAll(EDITABLE_CONTROL_SELECTOR)].some(control=>
+    dirty.has(control)&&!control.closest?.('dialog:not([open])')
+   );
   },
+  clear(control){if(control)dirty.delete(control);},
   dispose(){
    root.removeEventListener('input',markDirty,true);
    root.removeEventListener('change',markDirty,true);
