@@ -449,7 +449,7 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
   overview+'<div data-frt-detail-navigation hidden></div><div class="frt-detail-grid">'+
   '<div class="frt-detail-column"><div data-frt-detail-section="information">'+
   frtDetailCard('Fund Request Information','Complete request details and metadata','file-text',info)+'</div>'+
-  '<div data-frt-detail-section="transfer">'+financeCard+frtDetailCard('GM Fund Transfer','Confirm fund release and transfer details','send',transfer,'frt-reference-transfer')+
+  '<div data-frt-detail-section="transfer">'+'<div data-frt-approval-island data-request-id="'+id+'">'+financeCard+frtDetailCard('GM Fund Transfer','Confirm fund release and transfer details','send',transfer,'frt-reference-transfer')+'</div>'+
   actions+controls+'</div></div><div class="frt-detail-column">'+
   '<div data-frt-detail-section="activity">'+timeline+'</div>'+
   '<div data-frt-detail-section="discussion">'+discussion+frtDetailCard('Add Comment','Discuss this fund request with your team','message-square',composer)+'</div></div></div>',

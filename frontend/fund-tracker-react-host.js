@@ -36,6 +36,7 @@ export function createFundTrackerRegistryHost({loadHost=loadFundTrackerHost}={})
  function dispose(){
   const previous=active;active=null;
   if(!previous)return;
+  try{previous.approvalCards?.dispose();}catch(error){console.error('[FundTracker] approval disposal failed',error);}
   try{previous.detailNavigation?.dispose();}catch(error){console.error('[FundTracker] detail navigation disposal failed',error);}
   try{previous.mounted.dispose();}catch(error){console.error('[FundTracker] disposal failed',error);}
   previous.container.removeAttribute('data-frt-react-root');
@@ -69,6 +70,14 @@ export function createFundTrackerRegistryHost({loadHost=loadFundTrackerHost}={})
      if(!navigation.querySelector('[data-frt-detail-react]'))throw Error('Detail navigation unavailable');
      active.detailNavigation=detailNavigation;navigation.hidden=false;
     }catch{detailNavigation?.dispose();navigation.replaceChildren();navigation.hidden=true;}
+   }
+   const island=container.closest?.('.frt-ref')?.querySelector('[data-frt-approval-island]');
+   if(island&&typeof loaded.mountFundTrackerApprovalCards==='function'){
+    const fallback=island.innerHTML;
+    const props={requestId:island.dataset.requestId,financeEligible:!!island.querySelector('[data-frt-action="approve"]:not(:disabled)'),gmEligible:!!island.querySelector('[data-frt-action="transfer"]:not(:disabled)'),bankEligible:!!island.querySelector('[data-action="frt-bank-record"]:not(:disabled)'),bankInfo:island.querySelector('.frt-reference-transfer .frt-reference-card-body > h4 + p')?.textContent||'Bank execution evidence unavailable.'};
+    let cards;
+    try{cards=loaded.mountFundTrackerApprovalCards(island,props);if(!island.querySelector('[data-frt-react-approval]'))throw Error('Approval cards unavailable');active.approvalCards=cards;}
+    catch{cards?.dispose();island.innerHTML=fallback;}
    }
    return true;
   }catch(error){
