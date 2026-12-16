@@ -138,14 +138,15 @@ import {TRADELINK_BOARD_ID,tradeLinkSetupStatus,configureTradeLinkColumns,
  isTradeLinkBoard} from './tradelink-board-items.js';
 import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkApplicationRoute} from './tradelink-application-route.js';
 import {normalizeTradeLinkSection,renderTradeLinkApplication,filterTradeLinkRenderedRows,
- searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a';
-import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-revision-confirmation-01';
+ searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a';
+import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-revision-confirmation-01-cp-tl-repeat-document-01a';
 import {confirmTradeLinkRevision} from './tradelink-revision-confirmation.js?v=cp-tl-revision-confirmation-01';
 import {renderTradeLinkSavedDocumentOutput,mountTradeLinkSavedDocumentOutput,
  closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a';
 import {TradeLinkAttachmentClient,TL03_ATTACHMENTS_ENABLED}
  from './tradelink-attachments.js';
 import {TradeLinkDraftWorkspace,initialTradeLinkDraftView,resetTradeLinkDraftForm,parseTradeLinkDraftForm,
+ prepareTradeLinkRepeatDraft,tradeLinkCanRepeatDocument,
  tradeLinkDraftValidationMessage,tradeLinkDraftReady,tradeLinkDraftSaveFailureMessage,
  tradeLinkDraftHasUnsavedChanges,reconcileTradeLinkSavedListing,
  tradeLinkSaveDefinitelyRejected,
@@ -153,7 +154,7 @@ import {TradeLinkDraftWorkspace,initialTradeLinkDraftView,resetTradeLinkDraftFor
  prepareTradeLinkDraftCommand,tradeLinkApprovalFreeDraftPreview,
  renderTradeLinkDraftLineItem,snapshotTradeLinkDraftLineItems,insertTradeLinkDraftLine,moveTradeLinkDraftLine,removeTradeLinkDraftLine,restoreTradeLinkPendingSave,updateTradeLinkDraftLocalAmounts,
  updateTradeLinkLineRowTotals,updateTradeLinkDraftInputCurrencyLabels,updateTradeLinkDraftLocalSummary,
- normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a';
+ normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a';
 import {withoutQuotationManualApprovers,quotationDecisionAvailable} from './tradelink/quotation-approval-projection.js';
 import {reviewStageOriginalAt,reviewStageAvailable,savedReviewRow,savedReviewMetadata,readCurrentReview,verifiedReviewOutcome} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210-cp-tl-use-time-03a-20261210';
 import {summarizeTradeLinkSubmitReadiness} from './tradelink-submit-readiness.js';
@@ -5507,6 +5508,17 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
   state.ttView='clock';state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.ttGeofenceRunId++;state.ttGeofence=null;state.ttGeofenceDraft={};state.ttGeofenceAssignDraft={};state.ttGeofenceBusy=false;state.ttGeofenceError='';state.ttGeofenceSuccess='';
  }
  state.tradeLinkDraft=initialTradeLinkDraftView(tab==='tradelink'&&state.tradeLinkSection==='drafts'?draftType:null);
+ if(pendingTradeLinkRepeat){
+  const pending=pendingTradeLinkRepeat;
+  pendingTradeLinkRepeat=null;
+  if(tab==='tradelink'&&state.tradeLinkSection==='drafts'&&
+   draftType===pending.documentType&&auth.userId===pending.actorId&&
+   state.context?.workspace_id===pending.workspaceId){
+   state.tradeLinkDraft={...state.tradeLinkDraft,mode:'create',
+    formValues:pending.formValues,lineDrafts:pending.lineDrafts,
+    unsavedChanges:true,draftNotice:pending.message};
+  }
+ }
  // No saved content is trusted from the route. A deep-linked edit ID must
  // load the current signed list and be verified by the server before editing.
  if(tab==='tradelink'&&state.tradeLinkSection==='drafts'&&validUuid(draftEditId))
@@ -5751,6 +5763,7 @@ async function readTradeLinkManagementAccess(){
 }
 // All Documents requires the unified server repository. Cache only a confirmed
 // missing-function response; never label a partial legacy page as global results.
+let pendingTradeLinkRepeat=null;
 let tradeLinkDocumentsQueryRpcUnavailable=false;
 async function loadTradeLinkDrafts(seq=routeSerial,pageRequest=null){
  if(!tradeLinkAuthorizedListRoute()||!TL03_DOMAIN_READS_ENABLED||
@@ -5842,6 +5855,47 @@ async function loadTradeLinkDrafts(seq=routeSerial,pageRequest=null){
    error:'Signed Draft list unavailable. No records were cached.'};
  }finally{if(same()){state.tradeLinkDraft.busy=false;render();}}
 }
+async function repeatTradeLinkDocument(documentId){
+ if(!tradeLinkAuthorizedListRoute()||state.tradeLinkSection!=='documents'||
+  !tradeLinkCanCreate()||!TL03_DOMAIN_WRITES_ENABLED||
+  state.tradeLinkDraft.busy||state.tradeLinkDraft.status!=='AUTHORIZED_READ')return;
+ const listed=state.tradeLinkDraft.rows.find(row=>row.documentId===documentId);
+ if(!tradeLinkCanRepeatDocument(listed))return;
+ const seq=routeSerial,actor=auth.userId,workspace=state.context?.workspace_id;
+ const same=()=>seq===routeSerial&&tradeLinkAuthorizedListRoute()&&
+  state.tradeLinkSection==='documents'&&auth.isSignedIn&&auth.userId===actor&&
+  state.context?.workspace_id===workspace;
+ state.tradeLinkDraft={...state.tradeLinkDraft,busy:true,error:'',
+  message:'Loading the verified source document…'};
+ render();
+ try{
+  const record=await tradeLinkDraftWorkspace.read(documentId);
+  if(!same())return;
+  if(!record||record.id!==documentId||
+   record.board_item_id!==listed.boardItemId||
+   record.revision!==listed.revision||
+   record.document_number!==listed.documentNumber||
+   record.document_type!==listed.documentType||
+   record.workflow_state!==listed.workflowState||
+   record.content?.documentNumber!==record.document_number||
+   record.content?.documentType!==record.document_type)
+   throw new ApiError('The source document changed or could not be verified. Refresh All Documents and try again.',409);
+  const prepared=prepareTradeLinkRepeatDraft(record);
+  pendingTradeLinkRepeat={
+   ...prepared,actorId:actor,workspaceId:workspace,
+   documentType:record.document_type
+  };
+  state.tradeLinkDraft={...state.tradeLinkDraft,busy:false,error:'',message:''};
+  location.hash=tradeLinkApplicationHref('drafts/'+record.document_type);
+ }catch(error){
+  if(same()){
+   state.tradeLinkDraft={...state.tradeLinkDraft,busy:false,
+    error:errorMessage(error)||'The source document could not be repeated.',message:''};
+   render();
+  }
+ }
+}
+
 async function openTradeLinkDraft(documentId){
  if(!tradeLinkDraftRoute()||!TL03_DOMAIN_READS_ENABLED||!tradeLinkCanEditExisting()||
    state.tradeLinkDraft.busy||state.tradeLinkDraft.status!=='AUTHORIZED_READ')return;
@@ -12264,6 +12318,9 @@ async function action(name,button){
  }
  case 'tradelink-draft-open':{
   await openTradeLinkDraft(button.dataset.id);break;
+ }
+ case 'tradelink-document-repeat':{
+  await repeatTradeLinkDocument(button.dataset.id);break;
  }
  case 'tradelink-document-open':{
   await openTradeLinkDocument(button.dataset.id);break;
