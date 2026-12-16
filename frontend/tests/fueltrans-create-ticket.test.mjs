@@ -19,8 +19,11 @@ test('exactly three named stages retain reference fields and evidence, without l
  assert.match(markup,/<label class="full">Category \*<select name="category" required>/);
  assert.ok(!markup.includes('data-choice-field="category"'));
  for(const f of ['systemType','priority'])assert.ok(markup.includes(`data-choice-field="${f}"`),f);
- // Stations come from Station Manager only.
- assert.ok(!markup.includes('data-station-manual'));
+ // Stations come from Station Manager. The typed field ships hidden and
+ // disabled: the picker enables it only where there is no dropdown to offer --
+ // a client reporter barred from the registry, or a registry that cannot be
+ // read -- and the dropdown itself never offers a manual option.
+ assert.match(markup,/<input name="stationId" id="create-station-manual" data-station-manual hidden disabled/);
  assert.match(markup,/<select name="stationId"[^>]*data-station-select[^>]*required/);
  assert.match(markup,/name="stationName"[^>]*readonly/);
  assert.match(markup,/data-station-location/);

@@ -1,4 +1,4 @@
-import {mountFuelTrans} from './fueltrans/app.js?v=ft-station-picker-32';
+import {mountFuelTrans} from './fueltrans/app.js?v=cp-ft-create-33a-20261216';
 import {ensureFuelTransFonts} from './fueltrans/document-fonts31.js';
 import {connectFuelTrans} from './fueltrans/supabase-client.js';
 import {registeredRoleNameMap} from './registered-role-name.js';
@@ -15,12 +15,12 @@ export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,rou
  if(mounted){if(!container.contains(mounted.element))container.append(mounted.element);if(refresh)mounted.refresh();return;}
  // CP-FT-TYPE-31: @font-face is ignored inside a shadow tree, so the typefaces
  // are registered on the document; the shadow root only consumes the families.
- ensureFuelTransFonts(new URL('./fueltrans/typography31.css',import.meta.url).href);
+ ensureFuelTransFonts(new URL('./fueltrans/typography31.css?v=cp-ft-create-33a-20261216',import.meta.url).href);
  const element=document.createElement('section');
  element.setAttribute('aria-label','FuelTrans application');
  const shadow=element.attachShadow({mode:'open'});
  const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';
- stylesheet.href=new URL('./fueltrans/styles.css',import.meta.url).href;
+ stylesheet.href=new URL('./fueltrans/styles.css?v=cp-ft-create-33a-20261216',import.meta.url).href;
  const referenceStyles=document.createElement('link');referenceStyles.rel='stylesheet';
  referenceStyles.href=new URL('./fueltrans/reference-design.css',import.meta.url).href;
  const operationalStyles=document.createElement('link');operationalStyles.rel='stylesheet';
@@ -30,15 +30,15 @@ export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,rou
  const reconcileStyles=document.createElement('link');reconcileStyles.rel='stylesheet';
  reconcileStyles.href=new URL('./fueltrans/station-reconcile04.css',import.meta.url).href;
  const queueStyles=document.createElement('link');queueStyles.rel='stylesheet';
- queueStyles.href=new URL('./fueltrans/queue-reference26.css',import.meta.url).href;
+ queueStyles.href=new URL('./fueltrans/queue-reference26.css?v=cp-ft-create-33a-20261216',import.meta.url).href;
  const analyticsStyles=document.createElement('link');analyticsStyles.rel='stylesheet';
  analyticsStyles.href=new URL('./fueltrans/analytics-audit01.css',import.meta.url).href;
  const rolesStyles=document.createElement('link');rolesStyles.rel='stylesheet';
  rolesStyles.href=new URL('./fueltrans/roles01.css',import.meta.url).href;
  const motionStyles=document.createElement('link');motionStyles.rel='stylesheet';
- motionStyles.href=new URL('./fueltrans/view-motion32.css',import.meta.url).href;
+ motionStyles.href=new URL('./fueltrans/view-motion32.css?v=cp-ft-create-33a-20261216',import.meta.url).href;
  const createFormStyles=document.createElement('link');createFormStyles.rel='stylesheet';
- createFormStyles.href=new URL('./fueltrans/create-form33.css',import.meta.url).href;
+ createFormStyles.href=new URL('./fueltrans/create-form33.css?v=cp-ft-create-33a-20261216',import.meta.url).href;
  const loaderStyles=document.createElement('link');loaderStyles.rel='stylesheet';
  loaderStyles.href=new URL('./board-loading.css',import.meta.url).href;
  const root=document.createElement('div');root.className='ft-root';shadow.append(stylesheet,referenceStyles,operationalStyles,stationStyles,reconcileStyles,queueStyles,analyticsStyles,rolesStyles,motionStyles,createFormStyles,loaderStyles,root);container.replaceChildren(element);
