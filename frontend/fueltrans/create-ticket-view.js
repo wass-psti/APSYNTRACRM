@@ -39,7 +39,7 @@ export function renderCreateTicketForm({forced}) {
  <div class="ft-station-location" data-station-location hidden aria-live="polite"></div>
  <div class="form-grid">
  <label>Ticket ID<input value="Auto-generated" readonly aria-describedby="create-ticket-id-help"><small id="create-ticket-id-help" class="muted">Assigned automatically when the ticket is submitted.</small></label>
- <label>Station ID *<select name="stationId" id="create-station-select" data-station-select required aria-label="Station ID" aria-describedby="create-station-note"></select><small class="muted" id="create-station-note" data-station-note hidden></small></label>
+ <label>Station ID *<select name="stationId" id="create-station-select" data-station-select required aria-label="Station ID" aria-describedby="create-station-note"></select><input name="stationId" id="create-station-manual" data-station-manual hidden disabled minlength="3" maxlength="120" autocomplete="off" placeholder="Enter station ID" aria-label="Station ID"><small class="muted" id="create-station-note" data-station-note hidden></small></label>
  <label class="full">Station Name *<input name="stationName" data-station-name minlength="3" maxlength="160" required readonly placeholder="Filled from the chosen station" aria-describedby="create-station-name-help"><small class="muted" id="create-station-name-help">Taken from Station Manager when a station is chosen.</small></label>
  </div>
  </section>
