@@ -909,8 +909,12 @@ function bindStationPicker27(form,member,currentClient){
  // registry that cannot be read. Removing it there would mean no ticket can be
  // raised during an outage, which is a worse failure than a typed station.
  const manual=form.querySelector('[data-station-manual]');
+ const nameRow=form.querySelector('[data-station-name-field]');
  function setManual(active,note){
   if(!manual)return;
+  // CP-FT-CREATE-35: the name is typed only in manual mode; otherwise it comes
+  // from the chosen station and the Station Location panel shows it.
+  if(nameRow)nameRow.hidden=!active;
   select.hidden=active;select.disabled=active||select.disabled;select.required=!active;
   manual.hidden=!active;manual.disabled=!active;manual.required=active;
   nameField.readOnly=!active;
