@@ -73,5 +73,6 @@ test('routine platform reconciliation invalidates board snapshots without cancel
   const app=readFileSync('frontend/app.js','utf8');
   assert.match(data,/invalidateBoardCache\(boardId=null,\{revision=null,invalidateContext=true,reason='explicit-reset'\}=\{\}\)/);
   assert.match(data,/if\(invalidateContext===true\)/);
-  assert.match(app,/db\.invalidateBoardCache\(null,\{invalidateContext:event\.reason==='cross-tab',reason:'cross-tab'\}\)/);
+  assert.match(app,/db\.invalidateBoardCache\(null,\{invalidateContext:false,reason:'cross-tab'\}\)/);
+  assert.match(app,/db\.invalidateBoardCache\(null,\{invalidateContext:incomingScopeChanged,reason:'workspace-transition'\}\)/);
 });
