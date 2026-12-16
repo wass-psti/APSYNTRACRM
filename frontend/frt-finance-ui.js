@@ -4,6 +4,7 @@ import {lucideMarkup} from './lucide-icons.js';
 import {frtRoleDisplayLabel} from './frt-role-choices.js';
 import {renderFRTComments,renderFRTActivityEvents} from './frt-collaboration-ui.js';
 import {projectFRTWorkflowProgress} from './frt-workflow-progress.js';
+import {projectFRTApprovalStage} from './apps/FundTracker/approval-stage.js';
 /** FRT signed safe reads; only existing server-authorized date corrections mutate. */
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
@@ -371,8 +372,11 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
  const d=detailResult.detail,bank=detailResult.bankRelease,metadata=detailResult.presentation;
  const collab=detailResult.collaboration||{},actor=collab.actor||{};
  const id=escape(selectedRequestId);
- const status=d.status==='IN_PROGRESS'?'Working on it':friendlyStatus(d.status);
- const header='<span class="frt-reference-status is-'+statusTone(d.status)+'">'+escape(status)+'</span>'+
+ const approvalStage=projectFRTApprovalStage(d,bank);
+ const approvalLabels={pending_finance_approval:'Pending Finance Approval',pending_gm_approval:'Pending GM Approval',approved_for_release:'Approved for Release',released:'Released',closed:'Closed',blocked:'Stuck',rejected:'Rejected'};
+ const status=approvalLabels[approvalStage]||'Approval stage unavailable';
+ const tone=approvalStage==='released'?'DONE':approvalStage==='closed'?'CLOSED':approvalStage==='rejected'?'REJECTED':approvalStage==='blocked'?'BLOCKED':approvalStage==='pending_finance_approval'?'PENDING_APPROVAL':'IN_PROGRESS';
+ const header='<span class="frt-reference-status is-'+statusTone(tone)+'" data-frt-approval-stage="'+escape(approvalStage||'unknown')+'">'+escape(status)+'</span>'+
   '<p class="frt-reference-detail-subtitle">'+escape(d.title)+'</p>'+
   '<p class="frt-detail-context">'+escape(result.companyCode)+' · '+escape(d.voucher||'—')+'</p>';
  const overview='<div class="frt-detail-overview"><h3>Request progress</h3>'+renderFRTWorkflowTimeline(d)+
@@ -389,6 +393,8 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
   field('Fund Source Account',metadata?.fundSource,'building-2','is-green is-wide')+
   field('Voucher',d.voucher,'file-text')+field('Liquidation status',friendlyStatus(d.liquidationStatus),'receipt')+'</div>'+
   (metadata?'':'<p class="frt-lifecycle-note">Requestor, fund source and expense categories are unavailable from the signed voucher projection.</p>')+correction;
+ const finance=d.workflow.find(item=>item.code==='approve'&&item.candidate);
+ const financeCard=finance&&approvalStage==='pending_finance_approval'?frtDetailCard('Finance Approval Required','Review and endorse this fund request to GM','circle-check',frtDetailButton('Approve & Endorse to GM','frt-finance-action',selectedRequestId,'circle-check',' data-frt-action="approve"')):'';
  const gm=d.workflow.find(item=>item.code==='transfer'&&item.candidate);
  const bankInfo=bank?.recorded?
   '<p class="frt-lifecycle-note"><strong>'+escape(describeFRTBankExecution(bank))+'</strong> · Bank-executed: '+escape(bank.executedAt)+
@@ -433,7 +439,7 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
   overview+'<div data-frt-detail-navigation hidden></div><div class="frt-detail-grid">'+
   '<div class="frt-detail-column"><div data-frt-detail-section="information">'+
   frtDetailCard('Fund Request Information','Complete request details and metadata','file-text',info)+'</div>'+
-  '<div data-frt-detail-section="transfer">'+frtDetailCard('GM Fund Transfer','Confirm fund release and transfer details','send',transfer,'frt-reference-transfer')+
+  '<div data-frt-detail-section="transfer">'+financeCard+frtDetailCard('GM Fund Transfer','Confirm fund release and transfer details','send',transfer,'frt-reference-transfer')+
   actions+controls+'</div></div><div class="frt-detail-column">'+
   '<div data-frt-detail-section="activity">'+timeline+'</div>'+
   '<div data-frt-detail-section="discussion">'+discussion+frtDetailCard('Add Comment','Discuss this fund request with your team','message-square',composer)+'</div></div></div>',
