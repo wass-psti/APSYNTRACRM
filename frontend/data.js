@@ -580,6 +580,7 @@ export class DomainApi {
      if(pendingUncategorized.length)await Promise.allSettled(pendingUncategorized);
     }
     const recoverUnscopedInvalidation=this.contextInvalidationReason==='uncategorized-operation';
+    const singleUncategorizedInvalidation=this.contextReadGeneration===generation+1;
     const unresolvedUncategorized=this.uncategorizedPending.size>0;
     const intendedScope=validUuid(expectedWorkspaceId)?expectedWorkspaceId:
      (allowInitialRecovery||recoverUnscopedInvalidation?originalScope:null);
@@ -589,7 +590,8 @@ export class DomainApi {
     // Native initialization owns the retry for its paired context/board reads.
     // Only a validated original workspace can be carried to that fresh pair.
     if(originalScope)Object.defineProperty(invalidated,'originalWorkspaceId',{value:originalScope});
-    if(!retryInvalidated||!intendedScope||!sameSession()||originalScope!==intendedScope||unresolvedUncategorized){
+    if(!retryInvalidated||!intendedScope||!sameSession()||originalScope!==intendedScope||
+       unresolvedUncategorized||(recoverUnscopedInvalidation&&!singleUncategorizedInvalidation)){
      record(sameSession()?'superseded':'session-changed',!!intendedScope&&!!originalScope&&intendedScope!==originalScope);
      throw invalidated;
     }
