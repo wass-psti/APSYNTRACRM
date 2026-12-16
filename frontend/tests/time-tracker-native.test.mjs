@@ -1059,7 +1059,7 @@ test('a narrowed OT background response cannot replace a different view or scope
 
 test('OT bookmark carries the parsed route into the first signed TimeTracker load',()=>{
  const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- assert.match(source,/const sidebarView=parseTimeTrackerSectionRoute\(hash\);\s*await loadBoard\(attendanceBoard\.id,'attendance',null,null,timeTrackerContext,\{timeTrackerView:sidebarView\}\)/);
+ assert.match(source,/const timeTrackerView=tab==='attendance'\?parseTimeTrackerSectionRoute\(location\.hash\):null/);
  assert.match(source,/timeTrackerView==='ot'&&!isSharedOjtActor\(\)\)\s*state\.ttView='ot';\s*await loadTimeTracker\(/);
  assert.match(source,/next!=='ot'&&state\.ttAttendance\?\.otOnly===true/);
  assert.match(source,/const otOnly=state\.ttView==='ot'&&!isSharedOjtActor\(\)&&!pendingNativeSearchSelection/);

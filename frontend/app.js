@@ -5345,8 +5345,9 @@ async function loadMoreBoardItems(){
 function timeTrackerViewStorage(){
  try{return globalThis.sessionStorage??null;}catch{return null;}
 }
-async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null,{timeTrackerView=null}={}){
+async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null){
  const enteringTimeTracker=state.boardId!==boardId||state.tab!=='attendance';
+ const timeTrackerView=tab==='attendance'?parseTimeTrackerSectionRoute(location.hash):null;
  const nativeModuleId=nativeApplicationModuleForBoardRoute(boardId,tab);
  const materialRoute=boardId===MATERIAL_SOURCING_BOARD_ID&&tab==='sourcing';
  const preserveFRTNavigation=tab==='finance'&&state.frtStandalone===true;
@@ -8813,8 +8814,8 @@ async function onRoute(){
    state.ttError='The canonical TimeTracker Attendance application board is unavailable in this workspace.';
    state.boardId=null;state.board=null;state.view='time-tracker';render();return;
   }
+  await loadBoard(attendanceBoard.id,'attendance',null,null,timeTrackerContext);
   const sidebarView=parseTimeTrackerSectionRoute(hash);
-  await loadBoard(attendanceBoard.id,'attendance',null,null,timeTrackerContext,{timeTrackerView:sidebarView});
   if(location.hash===hash&&timeTrackerSidebarReady()){
    if(sidebarView){
     const accepted=await selectTimeTrackerView(sidebarView,{hydrateCurrent:true});
