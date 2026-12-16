@@ -68,3 +68,7 @@ test('closing or cancelling the FuelTrans workflow dialog releases its dirty gua
  assert.match(source,/dialog\.close\(\);dirtyControlTracker\.clear\(reasonTextarea\);submitTicketAction\(t,'status:'\+status,text\)/);
  assert.match(source,/dirtyControlTracker\.clear\(textarea\);textarea\.minLength/);
 });
+
+test('closed workflow dialogs do not retain active-editor focus protection',()=>{
+ assert.match(layout,/!active\?\.closest\?\.\('dialog:not\(\[open\]\)'\)/);
+});
