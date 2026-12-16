@@ -12,7 +12,7 @@ class FakeRoot{
  querySelectorAll(){return this.controls;}
  dispatch(type,target){this.listeners.get(type)?.listener({target});}
 }
-const control=(tag,{closedDialog=false}={})=>({tagName:tag,closedDialog,matches(selector){return selector.includes(tag.toLowerCase());},closest(selector){return selector==='dialog:not([open])'&&this.closedDialog?{}:null;}});
+const control=tag=>({tagName:tag,matches(selector){return selector.includes(tag.toLowerCase());}});
 
 test('clean input, textarea, select and checkbox controls do not block host refresh',()=>{
  const controls=[control('INPUT'),control('TEXTAREA'),control('SELECT')];
@@ -47,14 +47,22 @@ test('dirty-control event listeners are removed on module disposal',()=>{
  assert.equal(root.listeners.size,0);
 });
 
-test('dirty fields in closed dialogs do not block refresh and can be explicitly cleared',()=>{
- const textarea=control('TEXTAREA',{closedDialog:true});
- const root=new FakeRoot([textarea]),tracker=createDirtyControlTracker(root);
- root.dispatch('input',textarea);
- assert.equal(tracker.hasDirtyControls(),false,'a closed dialog is not an active editor');
- textarea.closedDialog=false;
- assert.equal(tracker.hasDirtyControls(),true,'reopening the dialog restores the active dirty state');
- tracker.clear(textarea);
- assert.equal(tracker.hasDirtyControls(),false,'successful submit or cancel clears the dialog field');
+test('successful form submission clears only that form dirty controls',()=>{
+ const first=control('TEXTAREA'),second=control('INPUT');
+ const firstForm={querySelectorAll:()=>[first]},secondForm={querySelectorAll:()=>[second]};
+ const root=new FakeRoot([first,second]),tracker=createDirtyControlTracker(root);
+ root.dispatch('input',first);root.dispatch('input',second);
+ assert.equal(tracker.hasDirtyControls(),true);
+ tracker.clearWithin(firstForm);
+ assert.equal(tracker.hasDirtyControls(),true,'unrelated form remains protected');
+ tracker.clearWithin(secondForm);
+ assert.equal(tracker.hasDirtyControls(),false,'submitted forms can refresh after successful save');
+ tracker.dispose();
+});
+test('clearWithin also clears a control passed directly',()=>{
+ const field=control('INPUT'),root=new FakeRoot([field]),tracker=createDirtyControlTracker(root);
+ root.dispatch('input',field);
+ tracker.clearWithin(field);
+ assert.equal(tracker.hasDirtyControls(),false);
  tracker.dispose();
 });
