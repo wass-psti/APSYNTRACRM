@@ -430,8 +430,7 @@ BEGIN
   ON b.fund_request_id=r.id AND b.workspace_id=r.workspace_id
  WHERE r.workspace_id=p_workspace_id AND r.company_id=v_company_id
    AND r.finance_approved_at IS NOT NULL
-   AND r.archived_at IS NULL AND r.status<>'REJECTED'
-   AND (r.status<>'CLOSED' OR (r.liquidation_status='APPROVED' AND COALESCE(l.total_spent,0)>=r.total_amount));
+   AND r.archived_at IS NULL AND r.status<>'REJECTED';
  RETURN v_out;
 END $function$
 
@@ -477,7 +476,8 @@ BEGIN
   'completed',(count(*) FILTER (WHERE r.status IN ('DONE','CLOSED')))::integer,
   'pending_liquidation_count',(count(*) FILTER
     (WHERE r.finance_approved_at IS NOT NULL
-     AND r.status NOT IN ('CLOSED','REJECTED')
+     AND r.status<>'REJECTED'
+     AND (r.status<>'CLOSED' OR COALESCE(l.total_spent,0)<r.total_amount)
      AND (r.liquidation_status<>'APPROVED' OR COALESCE(l.total_spent,0)<r.total_amount)))::integer
  ) INTO v_summary
  FROM public.frt_requests AS r
