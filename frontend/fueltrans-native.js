@@ -37,9 +37,11 @@ export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,rou
  rolesStyles.href=new URL('./fueltrans/roles01.css',import.meta.url).href;
  const motionStyles=document.createElement('link');motionStyles.rel='stylesheet';
  motionStyles.href=new URL('./fueltrans/view-motion32.css',import.meta.url).href;
+ const createFormStyles=document.createElement('link');createFormStyles.rel='stylesheet';
+ createFormStyles.href=new URL('./fueltrans/create-form33.css',import.meta.url).href;
  const loaderStyles=document.createElement('link');loaderStyles.rel='stylesheet';
  loaderStyles.href=new URL('./board-loading.css',import.meta.url).href;
- const root=document.createElement('div');root.className='ft-root';shadow.append(stylesheet,referenceStyles,operationalStyles,stationStyles,reconcileStyles,queueStyles,analyticsStyles,rolesStyles,motionStyles,loaderStyles,root);container.replaceChildren(element);
+ const root=document.createElement('div');root.className='ft-root';shadow.append(stylesheet,referenceStyles,operationalStyles,stationStyles,reconcileStyles,queueStyles,analyticsStyles,rolesStyles,motionStyles,createFormStyles,loaderStyles,root);container.replaceChildren(element);
  const appBase=base||('#/boards/'+boardId+'/fueltrans');
  const context={auth,api,boardId,workspaceId,userId,onMutation,
   isCurrent:()=>element.isConnected&&auth.userId===userId&&

@@ -1,4 +1,4 @@
-import {renderCreateTicketForm} from './create-ticket-view.js';
+import {renderCreateTicketForm,renderStationLocation} from './create-ticket-view.js';
 import {renderBoardLoading} from '../board/presentation/loading.js';
 import {registeredRoleName} from '../registered-role-name.js';
 import {select,verifiedUser,signOut,clearSession,insertTicket,listTickets,countTickets,readTicket,readCollection,updateTicket,markNotificationRead,readAllTicketsForSnapshot,countAllTicketsForSnapshot,updateFuelTransMembership,readTrustedTicketHistory,readFreshFuelTransMembership,findActiveTicketDuplicates,callRoleRpc} from './supabase-client.js';
@@ -28,7 +28,7 @@ import {projectRecovery25,permanentDelete25} from './recovery25.js';
 import {REFRESH_OPTIONS25,DEFAULT_REFRESH25,normalizeRefresh25,canAutoRefresh25,refreshLabel25,AUTO_ROUTES25} from './refresh-policy25.js';
 import {createDirtyControlTracker} from './refresh-guard.js';
 import {canViewClaimed,defaultListFilters,buildListQuery,countQuery,buildActiveBadgeQuery,badgeTone,ticketViewModel,activityTimeline,groupDigits,relativeAge,longDateTime} from './queue-view26.js';
-import {stationOptionsFor,findStationOption,stationSelectOptions,registryFallbackNote,STATION_MANUAL_VALUE} from './station-select27.js';
+import {stationOptionsFor,findStationOption,stationSelectOptions,registryFallbackNote,stationLocationFor} from './station-select27.js';
 import {defaultClaimScope,normalizeClaimScope,claimantDirectory,matchClaimants,claimScopeClause,assigneeSearchClause,applyClaimScope,claimScopeLabel} from './queue-claimed28.js';
 import {buildTicketNotifications,unreadCount} from './ticket-notify29.js';
 import {isActivityViewMissing,projectActivity,legacyAuditRow,activityCounts} from './activity-audit30.js';
@@ -882,38 +882,40 @@ function bindRemoteAccess(){
 // Client reporters cannot read the workspace registry.
 function bindStationPicker27(form,member,currentClient){
  const select=form.querySelector('[data-station-select]');
- const manual=form.querySelector('[data-station-manual]');
  const nameField=form.querySelector('[data-station-name]');
  const note=form.querySelector('[data-station-note]');
- if(!select||!manual||!nameField||!note)return {refresh(){}};
+ const panel=form.querySelector('[data-station-location]');
+ if(!select||!nameField||!note)return {refresh(){}};
  const workspaceId=member.workspace_id;
  const showNote=text=>{note.textContent=text;note.hidden=!text;};
- function setManual(active){
-  select.hidden=active;select.disabled=active||!currentClient();select.required=!active;
-  manual.hidden=!active;manual.disabled=!active;manual.required=active;
-  nameField.readOnly=!active;
- }
+ const showPanel=location=>{
+  if(!panel)return;
+  panel.innerHTML=renderStationLocation(location);
+  panel.hidden=!location;
+ };
+ // CP-FT-CREATE-33: stations come from Station Manager only. A role that cannot
+ // read the registry can no longer type one in, so say so plainly and leave the
+ // field empty rather than accepting a station that does not exist.
  if(!STATION_ROLES01.includes(member.role)){
-  setManual(true);
+  select.innerHTML=stationSelectOptions([]);
+  select.options[0].textContent='Station list unavailable';
+  select.disabled=true;
+  showNote('Your role cannot read the station registry, so no station can be chosen. Ask an administrator for access.');
+  showPanel(null);
   return {refresh(){}};
  }
- let client=currentClient(),registry=null,failure='',loading=false,entering=false;
- select.setAttribute('aria-describedby',note.id);
+ let client=currentClient(),registry=null,failure='',loading=false,retried=false;
  note.setAttribute('aria-live','polite');
- const action=document.createElement('button');
- action.type='button';action.className='secondary';action.hidden=true;
- note.closest('label').after(action);
  function setName(value){
   nameField.value=value;
   nameField.dispatchEvent(new Event('input',{bubbles:true}));
  }
  function render(){
-  if(!form.isConnected||state.active?.workspace_id!==workspaceId||entering)return;
+  if(!form.isConnected||state.active?.workspace_id!==workspaceId)return;
   const options=stationOptionsFor(registry,client);
-  setManual(false);
-  select.innerHTML=stationSelectOptions(options);
-  action.hidden=!client||loading||options.length>0;
-  action.textContent='Retry station list';
+  const chosen=select.value;
+  select.innerHTML=stationSelectOptions(options,findStationOption(options,chosen)?chosen:'');
+  select.disabled=!client||loading||!options.length;
   if(!client){
    select.options[0].textContent='Select a client first';
    showNote('');
@@ -922,37 +924,30 @@ function bindStationPicker27(form,member,currentClient){
    showNote('');
   }else if(!options.length){
    select.options[0].textContent=failure?'Station list unavailable':'No stations listed';
-   showNote(failure||('No eligible '+client+' stations found. Choose “Station not listed” to enter one manually.'));
-  }else showNote('Choose a station from Station Manager or select “Station not listed” to enter one manually.');
+   showNote(failure||('No '+client+' stations are recorded in Station Manager yet. Add one there first.'));
+  }else showNote('Stations come from Station Manager.');
+  showPanel(stationLocationFor(registry,client,select.value));
  }
  select.addEventListener('change',()=>{
-  if(select.value===STATION_MANUAL_VALUE){
-   entering=true;
-   setManual(true);
-   manual.value='';
-   action.hidden=false;action.textContent='Back to station list';
-   showNote('Entering a station manually.');
-   setName('');
-   manual.focus();
-   return;
-  }
-  setName(findStationOption(stationOptionsFor(registry,client),select.value)?.name||'');
+  const location=stationLocationFor(registry,client,select.value);
+  setName(location?.name||'');
+  showPanel(location);
  });
  async function load(){
   if(loading)return;
   loading=true;failure='';render();
-  try{registry=parseStationRegistry(await callStationRpc('fueltrans_station_list_v1',{p_workspace_id:workspaceId}),workspaceId);}
+  try{registry=parseStationRegistry(await callStationRpc('fueltrans_station_list_v1',{p_workspace_id:workspaceId}),workspaceId);failure='';}
   catch(error){registry=null;failure=registryFallbackNote(error);}
   loading=false;render();
+  // One silent retry in place of the removed Retry button: a transient network
+  // failure must not strand a form that no longer has a way to type a station.
+  if(failure&&!retried){retried=true;setTimeout(()=>{if(form.isConnected&&!registry)void load();},1500);}
  }
- action.onclick=()=>{
-  if(!entering){void load();return;}
-  entering=false;manual.value='';render();setName('');select.focus();
- };
  void load();
  return {refresh(){
   if(client===currentClient())return;
-  client=currentClient();entering=false;manual.value='';
+  client=currentClient();
+  select.value='';
   render();setName('');
  }};
 }
@@ -1124,7 +1119,7 @@ function createForm(){
  };
  function syncSubmission(){
   showCritical();syncChoices();
-  let message='All required fields are complete. Ready to submit.',valid=false;
+  let message='All steps are complete. Ready to submit.',valid=false;
   try{
    const v=validateSourceTicketDraft(readInput(),state.active);
    const stations=validateBatchStations({stationId:v.stationId,stationName:v.stationName});
@@ -1132,11 +1127,14 @@ function createForm(){
    selectedEvidence();
    if([...form.elements].some(el=>el.willValidate&&!el.validity.valid))throw Error('Check the entered field values.');
    valid=true;
-  }catch(error){message='Complete all required fields to enable submission. '+error.message;}
+  }catch(error){message='Complete all steps to enable submission. '+error.message;}
   const pending=pendingUncertainTicket?.workspaceId===createWorkspace&&pendingUncertainTicket?.userId===createUser;
   const submit=document.getElementById('create-submit');
   const disabled=Boolean(!valid||state.busy||submitted||pending);
   if(submit.disabled!==disabled)submit.disabled=disabled;
+  // CP-FT-CREATE-33: Submit only turns green once every step is complete.
+  submit.classList.toggle('is-ready',!disabled);
+  document.getElementById('create-submit-status')?.classList.toggle('is-ready',valid&&!pending&&!submitted);
   announce('create-submit-status',pending?'Verify the previous uncertain submission before creating another ticket.':
    submitted?'Ticket submission has been processed.':state.busy?'Verifying and submitting ticket…':message);
   announce('create-description-count',form.elements.description.value.length+' characters');
