@@ -105,6 +105,41 @@ try{
   await page.getByRole('button',{name:'Save changes'}).click();
   assert.equal(await view.count(),0);
   assert.equal(await page.evaluate(()=>window.fixture.events.submits),1);
+
+  // Successful Fund Request submission clears and disposes its local draft.
+  await page.evaluate(()=>window.fixture.open());
+  await page.selectOption('[name=companyCode]','WAO');
+  await page.selectOption('[name=expenseCategory]',{index:1});
+  await page.fill('[name=expenseAmount]','125');
+  await page.evaluate(()=>window.fixture.wizard.setStep(3));
+  await page.fill('[name=description]','Submitted draft must not be restored.');
+  await page.evaluate(()=>document.querySelector('#modal-form').dispatchEvent(
+   new Event('submit',{bubbles:true,cancelable:true})
+  ));
+  await page.waitForFunction(()=>!document.querySelector('.modal-backdrop'));
+  const afterSubmit=await page.evaluate(()=>window.fixture.events);
+  assert.equal(afterSubmit.submits,2);
+  assert.equal(afterSubmit.clears,1);
+  assert.equal(afterSubmit.saves.length,2,'submit flushes once before clearing the draft');
+  await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+  assert.equal((await page.evaluate(()=>window.fixture.events.saves.length)),2,
+   'a cleared draft is not recreated by later pagehide');
+
+  // Programmatic modal replacement is also a real close and flushes once.
+  await page.evaluate(()=>window.fixture.open());
+  await page.selectOption('[name=companyCode]','WAO');
+  await page.selectOption('[name=expenseCategory]',{index:1});
+  await page.fill('[name=expenseAmount]','75');
+  await page.evaluate(()=>window.fixture.wizard.setStep(3));
+  await page.fill('[name=description]','Programmatic close must flush once.');
+  await page.evaluate(()=>window.fixture.replace());
+  assert.equal(await view.count(),0);
+  const afterReplace=await page.evaluate(()=>window.fixture.events);
+  assert.equal(afterReplace.saves.length,3,'programmatic close flushes the current draft exactly once');
+  await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+  assert.equal((await page.evaluate(()=>window.fixture.events.saves.length)),3,
+   'disposed draft listeners do not save again after replacement');
+
   await page.evaluate(async()=>{
    const {openTimeTrackerAddDepartmentModal}=await import('/frontend/apps/TimeTracker/time-tracker-add-department-modal.js');
    openTimeTrackerAddDepartmentModal({trigger:document.querySelector('#open-form'),
