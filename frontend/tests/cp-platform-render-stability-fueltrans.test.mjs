@@ -45,11 +45,19 @@ test('host-triggered FuelTrans refresh remains suppressed while an editor is act
 test('FuelTrans resets scroll on explicit route changes but preserves it for same-route refreshes',()=>{
  assert.match(layout,/const scrollTop=routeChanged\?0:currentMain\.scrollTop/);
  assert.match(layout,/const scrollLeft=routeChanged\?0:currentMain\.scrollLeft/);
- assert.match(layout,/const focusKey=!routeChanged&&active/);
+ assert.match(layout,/const focusKey=!presentationChanged&&active/);
  assert.match(layout,/if\(routeChanged\|\|markupChanged\)/);
 });
 
 test('FuelTrans application module remains syntactically valid',()=>{
  const result=spawnSync(process.execPath,['--check','frontend/fueltrans/app.js'],{encoding:'utf8'});
  assert.equal(result.status,0,result.stderr||result.stdout);
+});
+
+test('FuelTrans treats user, workspace, client and role changes as a new presentation scope',()=>{
+ assert.match(layout,/const layoutScope=\[state\.user\?\.id\|\|\x27\x27,state\.active\?\.workspace_id\|\|\x27\x27/);
+ assert.match(layout,/const scopeChanged=previousScope!==layoutScope/);
+ assert.match(layout,/const presentationChanged=routeChanged\|\|scopeChanged/);
+ assert.match(layout,/if\(!sameLinks\|\|scopeChanged\)currentNav\.innerHTML=nextNav\.innerHTML/);
+ assert.match(layout,/renderedApp\.dataset\.ftScope=layoutScope/);
 });
