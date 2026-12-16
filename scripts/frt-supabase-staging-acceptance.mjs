@@ -34,6 +34,16 @@ const server = createServer(async (req,res) => {
       const config = 'export const SUPABASE_URL='+JSON.stringify(api)+';export const SUPABASE_PUBLISHABLE_KEY='+JSON.stringify(anon)+';export const APP_NAME="APSYNTRA CRM";';
       return res.writeHead(200,{'Content-Type':'text/javascript'}).end(config);
     }
+    if (path === '/' || path === '/index.html') {
+      const html = await readFile(resolve(sourceRoot,'index.html'),'utf8');
+      // Mirror staging's CSP configuration without changing the qualified production HTML.
+      const stagedHtml = html.replace(/connect-src ([^;]+);/, (_match, sources) => {
+        const nonProduction = sources.replace(/(?:https|wss):\/\/[^\s;]+\.supabase\.co\s*/g,'');
+        return 'connect-src ' + nonProduction + ' ' + api + ' ' + api.replace(/^http/, 'ws') + ';';
+      });
+      assert.notEqual(stagedHtml,html,'Staging HTML must allow the disposable Supabase endpoint');
+      return res.writeHead(200,{'Content-Type':'text/html'}).end(stagedHtml);
+    }
     const file = resolve(sourceRoot, '.' + (path==='/'?'/index.html':path));
     if (!file.startsWith(sourceRoot+sep) || !(await stat(file)).isFile()) return res.writeHead(404).end();
     res.writeHead(200,{'Content-Type':representation[extname(file)]||'application/octet-stream'});
@@ -54,6 +64,10 @@ try {
   const legacy = [], nativeResponses = [], downloads = [], errors = [];
   let observing = false;
   page.on('pageerror',e=>errors.push(e.message));
+  page.on('requestfailed', request => {
+    const url=new URL(request.url());
+    if(url.origin===api)console.error('Staging request failed:',url.pathname,request.failure()?.errorText);
+  });
   page.on('request',request => {
     if (!observing) return;
     const path = new URL(request.url()).pathname;
