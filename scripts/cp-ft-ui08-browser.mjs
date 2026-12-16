@@ -117,7 +117,7 @@ await pick('input[name=stationId]').fill('1013C');
 await pick('input[name=stationName]').fill('UNIOIL AIRPORT ROAD');
 await pick('#create-next').click();
 assert.equal(await pick('[data-create-stage="1"]:visible').count(),1);
-await pick('[data-choice-field="category"][data-choice-value="POS Software Issue"]').click();
+await pick('select[name=category]').selectOption('POS Software Issue');
 await pick('[data-choice-field="systemType"][data-choice-value="POS"]').click();
 await pick('[data-choice-field="priority"][data-choice-value="Medium"]').click();
 await pick('select[name=impactLevel]').selectOption({index:1});

@@ -83,7 +83,11 @@ try {
  await page.goto('http://localhost/fixture');
  const pick=selector=>page.locator('#fixture '+selector);
  const step=async index=>{await pick(`#source-step-progress [data-go-step="${index}"]`).click();assert.equal(await pick(`[data-create-stage="${index}"]:visible`).count(),1);};
- const choose=async(field,value)=>pick(`[data-choice-field="${field}"][data-choice-value="${value}"]`).click();
+ // CP-FT-CREATE-33: Category is a dropdown; System Type and Priority keep their
+ // choice buttons over a hidden <select>.
+ const choose=async(field,value)=>field==='category'
+  ?pick('select[name=category]').selectOption(value)
+  :pick(`[data-choice-field="${field}"][data-choice-value="${value}"]`).click();
  const gate=async enabled=>{
   assert.equal(await pick('#create-submit').isEnabled(),enabled);
   const color=await pick('#create-submit').evaluate(el=>getComputedStyle(el).backgroundColor);
@@ -151,10 +155,6 @@ try {
  await step(2);await gate(false);
  await step(1);await pick('[name=affectedTransactions]').fill('12');
  await step(2);await gate(true);
- await step(1);await pick('[name=affectedTerminals]').fill('1.5');
- await step(2);await gate(false);
- await step(1);await pick('[name=affectedTerminals]').fill('2');
- await step(2);await gate(true);
  // Attachment constraints remain part of submission preflight.
  await pick('#create-evidence-files').setInputFiles({name:'invalid.exe',mimeType:'application/octet-stream',buffer:Buffer.from('invalid')});await gate(false);
  assert.equal(await pick('#create-evidence-files').getAttribute('aria-invalid'),'true');
@@ -215,7 +215,10 @@ try {
  assert.equal(created.payload.handoverFlag,false);
  assert.equal(created.payload.handoverFlaggedAt,null);
  assert.equal(created.payload.reportingChannel,'Phone Call');
- for(const value of ['Affected Terminals/Lanes: 2','Est. Affected Transactions: 12'])assert.ok(created.payload.issueDetails.includes(value),value);
+ // CP-FT-CREATE-33 withdrew Affected Terminals / Lanes from the form; the payload
+ // path stays for tickets that already carry it, so it must not reappear here.
+ for(const value of ['Est. Affected Transactions: 12'])assert.ok(created.payload.issueDetails.includes(value),value);
+ assert.ok(!created.payload.issueDetails.includes('Affected Terminals/Lanes'),'no terminals metadata without the field');
  assert.deepEqual(pageErrors,[],'no browser errors');
  console.log('PASS: three steps, unrestricted empty/keyboard navigation, complete-form submit gating, critical/evidence constraints, absent legacy controls, in-form value persistence, all four logos, unchanged payload/preflight, and light/dark layouts at 1440/1024/834/768/390/320px. Fixture only; no live writes.');
 } finally {

@@ -115,14 +115,18 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
   }
   const reporter=await openActor(actors.unioil,'create-ticket');
   await reporter.pick('#ticket-form').waitFor();
+  // Client reporters are barred from the station registry (see the zero-read
+  // assertion below), so they keep the typed field. Staff who can read it get a
+  // registry-only dropdown with no way to type a station -- CP-FT-CREATE-33.
   assert.equal(await reporter.pick('[data-station-manual]').isVisible(),true,'Reporter starts with manual Station ID entry');
   assert.equal(await reporter.pick('[data-station-select]').isVisible(),false,'Reporter does not get the restricted station picker');
+  assert.equal(await reporter.pick('[data-station-location]').isVisible(),false,'Reporter sees no station location panel');
   await reporter.pick('input[name=stationId]').fill('TEST07');
   await reporter.pick('input[name=stationName]').fill('SYNTHETIC TEST STATION');
   await reporter.pick('#create-next').click();
-  // The native form renders these fields as visible choice buttons;
-  // their backing <select> elements are intentionally hidden.
-  await reporter.pick('.source-choice[data-choice-field="category"][data-choice-value="POS Software Issue"]').click();
+  // CP-FT-CREATE-33: Category is a dropdown now. System Type and Priority keep
+  // their visible choice buttons, whose backing <select> stays hidden.
+  await reporter.pick('select[name=category]').selectOption('POS Software Issue');
   await reporter.pick('.source-choice[data-choice-field="systemType"][data-choice-value="POS"]').click();
   await reporter.pick('.source-choice[data-choice-field="priority"][data-choice-value="Medium"]').click();
   await reporter.pick('select[name=impactLevel]').selectOption({index:1});
