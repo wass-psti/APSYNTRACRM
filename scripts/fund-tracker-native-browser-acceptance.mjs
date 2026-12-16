@@ -293,36 +293,71 @@ try {
     workflow:[{code:'transfer',label:'General Manager verification',candidate:true}]
   },bankRelease:{workspaceId:'22222222-2222-4222-8222-222222222222',requestId,recorded:false,eligible:false,source:'NO_BANK_EXECUTION',executedAt:null,deadlineAt:null,liquidationSettled:false,submissionCount:0,reconciliationState:'NOT_SUBMITTED'},presentation:{requestor:'Fixture Requestor',fundSource:'Operating Fund',categories:['Office supplies']},
   collaboration:{comments:[],audit:{events:[],requests:[],hasMore:false}}};
-  for(const viewport of [{width:1440,height:900},{width:768,height:1024},{width:360,height:844}]){
-    await page.setViewportSize(viewport);
-    await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body><div id="app">'+
-      renderFundTrackerNative({result:report,view:"tracker",detailResult,selectedRequestId:requestId})+'</div></body></html>');
-    await page.addStyleTag({content:styles});
-    const detail=page.getByRole('dialog',{name:'Fund Request Details'});
-    assert.equal(await detail.count(),1);
-    const geometry=await detail.evaluate(panel=>{
-      const box=panel.getBoundingClientRect(),body=panel.querySelector('.frt-reference-detail-body');
-      const head=panel.querySelector('.frt-reference-detail-head'),foot=panel.querySelector('.frt-reference-detail-footer');
-      const before=[head.getBoundingClientRect().top,foot.getBoundingClientRect().bottom];
-      body.scrollTop=body.scrollHeight;
-      return {left:box.left,right:box.right,top:box.top,bottom:box.bottom,width:innerWidth,height:innerHeight,
-        scrollable:body.scrollHeight>body.clientHeight,scrolled:body.scrollTop>0,
-        fixed:before[0]===head.getBoundingClientRect().top&&before[1]===foot.getBoundingClientRect().bottom};
-    });
-    assert.ok(geometry.left>=-1&&geometry.top>=-1&&geometry.right<=geometry.width+1&&geometry.bottom<=geometry.height+1,
-      'Rendered detail fits viewport '+viewport.width);
-    assert.ok(geometry.scrollable&&geometry.scrolled&&geometry.fixed,'Independent scroll with fixed header/footer '+viewport.width);
-    for(const label of ['Fund Request Information','GM Fund Transfer','Activity Timeline','Add Comment'])
-      assert.equal(await detail.getByRole('heading',{name:label,exact:true}).count(),1);
-    assert.equal(await detail.locator('[data-frt-approval-stage]').getAttribute('data-frt-approval-stage'),'pending_gm_approval');
-    assert.equal(await detail.getByRole('button',{name:'Approve for Release',exact:true}).isEnabled(),true);
-    assert.equal(await detail.getByRole('button',{name:'Post Comment',exact:true}).isDisabled(),true);
-    assert.equal(await detail.getByRole('button',{name:'Export Audit Trail',exact:true}).isDisabled(),true);
-    assert.equal(await detail.locator('.frt-reference-lifecycle li').count(),5);
-    assert.equal(await detail.locator('[data-frt-detail-section]').count(),4);
-    assert.equal(await detail.locator('.frt-detail-grid').evaluate(grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length),viewport.width>1000?2:1);
+  const responsiveCompanies=["WAO","WASS","PSTI"];
+  const responsiveViewports=[
+    {name:"desktop",width:1440,height:900},
+    {name:"tablet",width:768,height:1024},
+    {name:"mobile",width:360,height:844}
+  ];
+  let responsiveCombinations=0;
+  for(const companyCode of responsiveCompanies){
+    const company=report.companies.find(item=>item.code===companyCode);
+    assert.ok(company,"Missing responsive company fixture "+companyCode);
+    const companyRequest={
+      ...report.requests[0],
+      companyCode:company.code,
+      companyName:company.name,
+      voucher:"DV-"+company.code+"-RESPONSIVE",
+      title:company.code+" responsive approval detail"
+    };
+    const companyReport={
+      ...report,
+      companyCode:company.code,
+      requests:[companyRequest],
+      register:{...report.register,requests:[companyRequest]}
+    };
+    const companyDetailResult={
+      ...detailResult,
+      companyCode:company.code,
+      detail:{...detailResult.detail,voucher:companyRequest.voucher,title:companyRequest.title},
+      bankRelease:{...detailResult.bankRelease,requestId:companyRequest.requestId}
+    };
+    for(const viewport of responsiveViewports){
+      await page.setViewportSize({width:viewport.width,height:viewport.height});
+      await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body><div id="app">'+
+        renderFundTrackerNative({result:companyReport,view:"tracker",detailResult:companyDetailResult,selectedRequestId:companyRequest.requestId})+'</div></body></html>');
+      await page.addStyleTag({content:styles});
+      const detail=page.getByRole('dialog',{name:'Fund Request Details'});
+      assert.equal(await detail.count(),1,company.code+" "+viewport.name+" detail is rendered");
+      assert.ok((await detail.locator('.frt-detail-context').innerText()).includes(company.code),
+        company.code+" "+viewport.name+" company context is visible");
+      const geometry=await detail.evaluate(panel=>{
+        const box=panel.getBoundingClientRect(),body=panel.querySelector('.frt-reference-detail-body');
+        const head=panel.querySelector('.frt-reference-detail-head'),foot=panel.querySelector('.frt-reference-detail-footer');
+        const before=[head.getBoundingClientRect().top,foot.getBoundingClientRect().bottom];
+        body.scrollTop=body.scrollHeight;
+        return {left:box.left,right:box.right,top:box.top,bottom:box.bottom,width:innerWidth,height:innerHeight,
+          scrollable:body.scrollHeight>body.clientHeight,scrolled:body.scrollTop>0,
+          fixed:before[0]===head.getBoundingClientRect().top&&before[1]===foot.getBoundingClientRect().bottom};
+      });
+      assert.ok(geometry.left>=-1&&geometry.top>=-1&&geometry.right<=geometry.width+1&&geometry.bottom<=geometry.height+1,
+        company.code+" "+viewport.name+" detail fits viewport");
+      assert.ok(geometry.scrollable&&geometry.scrolled&&geometry.fixed,
+        company.code+" "+viewport.name+" detail scrolls independently with fixed header/footer");
+      for(const label of ['Fund Request Information','GM Fund Transfer','Activity Timeline','Add Comment'])
+        assert.equal(await detail.getByRole('heading',{name:label,exact:true}).count(),1);
+      assert.equal(await detail.locator('[data-frt-approval-stage]').getAttribute('data-frt-approval-stage'),'pending_gm_approval');
+      assert.equal(await detail.getByRole('button',{name:'Approve for Release',exact:true}).isEnabled(),true);
+      assert.equal(await detail.getByRole('button',{name:'Post Comment',exact:true}).isDisabled(),true);
+      assert.equal(await detail.getByRole('button',{name:'Export Audit Trail',exact:true}).isDisabled(),true);
+      assert.equal(await detail.locator('.frt-reference-lifecycle li').count(),5);
+      assert.equal(await detail.locator('[data-frt-detail-section]').count(),4);
+      assert.equal(await detail.locator('.frt-detail-grid').evaluate(grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length),viewport.width>1000?2:1);
+      responsiveCombinations++;
+    }
   }
-  console.log('Fund Tracker reference detail: desktop, tablet, mobile geometry and controls verified.');
+  assert.equal(responsiveCombinations,9,"All WAO/WASS/PSTI × desktop/tablet/mobile combinations are covered");
+  console.log('Fund Tracker reference detail: all nine WAO/WASS/PSTI desktop, tablet and mobile combinations verified.');
 
   await page.setContent(
     '<!doctype html><html><head><meta charset="utf-8"></head><body>' +
