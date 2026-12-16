@@ -132,8 +132,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
-      STACK_DIR: ${{ runner.temp }}/frt-native-staging
-      FRT_TEST_TOOLS: ${{ runner.temp }}/frt-native-staging-tools
+      STACK_DIR: /tmp/frt-native-staging
+      FRT_TEST_TOOLS: /tmp/frt-native-staging-tools
       SUPABASE_VERSION: '2.121.0'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
