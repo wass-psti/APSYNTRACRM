@@ -80,3 +80,17 @@ Fresh read-only production Supabase metadata inspection found **no tables/views/
 Prerequisites: authenticated and owner-approved station inventory export/API with stable IDs, data owner, update cadence and credential-handling policy; explicitly disposable full CRM host environment/accounts (not existing production accounts), and permission to compare original source workflows/assets. Implement the smallest source-backed persistence contract with idempotent imports, provenance/readback and conflict handling, then validate genuine CRM host account sessions and the 19-screen matrix. Without these inputs, keep the existing read-only source boundary and do not fabricate a registry or declare pixel-perfect parity.
 
 **Training constraint:** No gradient descent, backpropagation, training/retraining/fine-tuning, iterative parameter updates, or training dependencies were introduced.
+
+
+## 2026-12-16 mainline regression correction
+
+The mainline browser job still asserted the pre-CP-FT-CREATE-33 manual Station ID fallback. That assertion no longer matched the merged registry-only Create Ticket form and caused the post-merge frontend validation job to stop before the Cloudflare release steps.
+
+The browser fixture now reflects the current application contract without changing application or database authorization:
+
+- A client-role (unioil) browser session confirms the Station Manager selector is visible but unavailable under the existing station-registry role contract. It performs no ticket mutation and makes no Station Manager RPC call.
+- A separate existing call_center_specialist GoTrue session, which already has Station Manager read access and ticket-creation capability, selects UNIOIL and the registered test station, then completes the browser create → L1 claim/escalation → L2 claim/resolution → reporter readback lifecycle.
+- The fixture inserts one synthetic station (TEST07) into the uniquely scoped disposable PostgreSQL workspace only. The Docker database and all generated identities are destroyed by the existing cleanup trap.
+- The browser verifies exactly one registry read for the internal reporter and zero for the client reporter.
+
+No production station records, tickets, approvals, balances, vouchers, attachments, role assignments, permissions, RLS policies or Storage policies are changed. The existing application contract and CP-FT-CREATE-33 behavior remain unchanged.
