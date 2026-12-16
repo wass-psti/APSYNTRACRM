@@ -109,8 +109,8 @@ function fixture({ failures = new Map() } = {}) {
 
           const items = args.p_payload.items;
           const totalCents = items.reduce((sum, item) => {
-          const [whole, fraction = ""] = item.amount.split(".");
-          return sum + BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
+            const [whole, fraction = ""] = item.amount.split(".");
+            return sum + BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
           }, 0n);
           const spentAmount =
             (totalCents / 100n).toString() +
