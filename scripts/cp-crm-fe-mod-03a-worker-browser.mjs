@@ -329,16 +329,22 @@ try {
               const batchLiquidate = toolbar.querySelector(
                 'button[data-action="frt-batch-liquidate"]',
               );
+              const bulkApproval = toolbar.querySelector(
+                'button[data-action="frt-bulk-approve"]',
+              );
               if (
                 toolbar.querySelectorAll('button[data-slot="button"]')
-                  .length !== 8 ||
-                toolbar.querySelectorAll("button svg").length !== 8 ||
+                  .length !== 9 ||
+                toolbar.querySelectorAll("button svg").length !== 9 ||
+                !bulkApproval ||
+                bulkApproval.disabled ||
+                bulkApproval.title !== "Review selected approvals" ||
                 !batchLiquidate ||
                 batchLiquidate.disabled ||
                 batchLiquidate.title !==
                   "Select eligible requests and submit liquidation sequentially"
               )
-                throw Error("Batch Liquidate toolbar control unavailable");
+                throw Error("Bulk Approval and Batch Liquidate toolbar controls unavailable");
               const form = host.querySelector(".frt-ui-filters"),
                 bounds = form.getBoundingClientRect();
               const controls = [...form.querySelectorAll("input,select")];
