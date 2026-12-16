@@ -436,7 +436,9 @@ export class TeamsController {
   const summary=event.target.closest('.teams-menu > summary');
   if(summary)return;
   if(event.target.matches('[data-teams-backdrop]')){
-   event.preventDefault();event.stopImmediatePropagation();this.onClose?.();return;
+   event.preventDefault();event.stopImmediatePropagation();
+   if(!this.modal&&!this.addUsersOpen)this.onClose?.();
+   return;
   }
   const cancel=event.target.closest('[data-teams-cancel]');
   if(cancel){event.preventDefault();event.stopImmediatePropagation();this.closeDialog();return;}

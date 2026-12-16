@@ -320,6 +320,22 @@ async function exercise(browser, width, theme) {
   const people = root.getByRole("searchbox", { name: "Filter participants" });
   await people.fill("Maya");
   await root.getByRole("checkbox").check();
+  const backdrop=root.locator(".chatroom-group-dialog-backdrop");
+  const outside=await backdrop.evaluate(el=>{
+    const rect=el.getBoundingClientRect(),tree=el.getRootNode();
+    for(let y=Math.max(1,Math.ceil(rect.top)+1);y<Math.min(innerHeight,rect.bottom);y+=4)
+      for(let x=Math.max(1,Math.ceil(rect.left)+1);x<Math.min(innerWidth,rect.right);x+=4)
+        if(tree.elementFromPoint(x,y)===el)return {x,y};
+    return null;
+  });
+  if(outside)await page.mouse.click(outside.x,outside.y);
+  else {
+    await backdrop.dispatchEvent("pointerdown",{bubbles:true,cancelable:true});
+    await backdrop.dispatchEvent("mousedown",{bubbles:true,cancelable:true});
+  }
+  assert.equal(await root.getByRole("dialog").isVisible(),true);
+  assert.equal(await people.inputValue(),"Maya");
+  assert.equal(await root.getByRole("checkbox",{checked:true}).count(),1);
   await people.fill("Paolo");
   assert.equal(await root.getByRole("checkbox").count(), 1);
   await people.press("Escape");

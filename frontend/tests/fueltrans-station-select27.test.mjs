@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
- stationOptionsFor, findStationOption, stationPickerMode,
+ stationOptionsFor, findStationOption,
  stationSelectOptions, registryFallbackNote, STATION_MANUAL_VALUE
 } from '../fueltrans/station-select27.js';
 
@@ -60,9 +60,10 @@ test('lookup matches a site ID case-insensitively and ignores surrounding space'
  assert.equal(findStationOption(options, ''), null);
 });
 
-test('an empty registry keeps manual entry rather than an empty dropdown', () => {
- assert.equal(stationPickerMode(stationOptionsFor({stations: []}, 'UNIOIL')), 'manual');
- assert.equal(stationPickerMode(stationOptionsFor(registry, 'UNIOIL')), 'select');
+test('an empty registry offers manual entry only as an explicit choice', () => {
+ const html = stationSelectOptions([]);
+ assert.match(html, /value="" selected/);
+ assert.ok(html.includes('value="' + STATION_MANUAL_VALUE + '"'));
 });
 
 test('select markup escapes station names and always offers manual entry', () => {

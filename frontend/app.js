@@ -1,3 +1,4 @@
+import {FORM_DISMISS_EVENT,isOverlayDismissClick} from './form-dismissal.js';
 import {tradeLinkDisplayRevision} from './tradelink/revision-display.js';
 import {beginTradeLinkActivityRequest,finishTradeLinkActivityRequest} from './tradelink-activity-request.js';
 import './brand-fonts.js?v=cp-shell-04-20261204';
@@ -13,7 +14,7 @@ import {createProjectLeadsRepository} from './apps/ProjectLeads/native-repositor
 import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS_HOST_MARKUP} from './project-leads-host.js?v=cp-crm-app-sidebar-01k-cp-pl-lead-drawer-01-cp-platform-initial-render-01b';
 import {parseProjectLeadsView,projectLeadsHref} from './apps/ProjectLeads/navigation.js';
 import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i-cp-platform-initial-render-01b-cp-crm-fluid-layout-01d';
-import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210-fluid-layout-01c';
+import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210-fluid-layout-01c-cp-form-dismissal-01a';
 import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP,intracomHref,parseIntracomView} from './intracom-route.js';
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
@@ -22,7 +23,7 @@ import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-
 import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATION_HOST_MARKUP,employeeEvaluationHref,parseEmployeeEvaluationView} from './employee-evaluation-route.js';
 import {WORK_MANAGEMENT_BOARD_IDS,normalizeAuxiliaryApplicationAccess,isAuxiliaryAccessApplication} from './workspace-application-ownership.js?v=cp-chatroom-01a-20261207';
 import {TOOL_TRACEABILITY_SECTION,TOOL_TRACEABILITY_ROUTE,TOOL_TRACEABILITY_HOST_MARKUP} from './tool-traceability-route.js';
-import {syncDda} from './dda-native-host.js?v=cp-crm-app-sidebar-01h';
+import {syncDda} from './dda-native-host.js?v=cp-crm-app-sidebar-01h-cp-form-dismissal-01a';
 import {parseWorkTracerView,workTracerHref} from './worktracer-route.js';
 import {DDA_APPLICATION,DDA_RELEASE_ENABLED,DDA_ROUTE_SECTION,DDA_HOST_MARKUP} from './dda-release.js?v=cp-crm-sidebar-label-02a-20261205';
 import {createLinkedExpenseRefresh} from './order-intake-expense-refresh.js';
@@ -58,12 +59,12 @@ import {avatarPreviewMarkup,mountAvatarPreview,stopAvatarPreview,mergeProfileAva
 import {ProfileAvatarClient} from './profile-avatar-client.js';
 import {mountAvatarImages} from './profile-avatar.js';
 
-import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01';
+import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01-cp-form-dismissal-01a';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
 import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-chatroom-01a-20261207';
 import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId} from './member-avatars.js';
-import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4';
+import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a';
 import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference,syncWorkspacePreference} from './workspace-preference.js';
 import {WorkspaceInvitationClient,WS02D_INVITE_CLIENT_ENABLED} from './workspace-invitation-client.js';
 import {WorkspaceInvitationManagementClient} from './workspace-invitation-management.js';
@@ -161,7 +162,7 @@ import {TL03_DOMAIN_READS_ENABLED,TL03_ANALYTICS_ENABLED,TL03_WORKFLOW_SUBMIT_EN
  tradeLinkBoardProjectionMatches,tradeLinkSavedDraftMatches,tradeLinkQuotationReceiptMatchesBundle} from './tradelink-native.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a';
 import {runTradeLinkStageASignedReadOnly,renderTradeLinkStageAAcceptance,sanitizeTradeLinkStageAReport} from './tradelink-stage-a-signed-acceptance.js';
 import {runTradeLinkLocalSessionRevocation,renderTradeLinkSessionRevocation,renderTradeLinkSignedOutRevocationResult,sanitizeTradeLinkRevocationReport} from './tradelink-revoked-session-acceptance.js';
-import {runWs01B2SignedDiscovery,renderWs01B2SignedAcceptance,sanitizeWs01B2Report} from './workspace-b2-signed-acceptance.js';
+import {runWs01B2SignedDiscovery,renderWs01B2SignedAcceptance,sanitizeWs01B2Report} from './workspace-b2-signed-acceptance.js?v=cp-form-dismissal-01a';
 import {runWs02dB3SignedReadPreflight,renderWs02dB3SignedPreflight,sanitizeWs02dB3SignedReport} from './workspace-b3-signed-read-preflight.js';
 import {runWs02dB3DeployedHttpsAcceptance,renderWs02dB3DeployedHttpsAcceptance,sanitizeWs02dB3DeployedHttpsReport} from './workspace-b3-deployed-https-acceptance.js';
 import {captureWs02dB3OwnerRlsFixture,verifyWs02dB3ForeignRlsDenial,clearWs02dB3ForeignRlsFixture,hasWs02dB3ForeignRlsFixture,renderWs02dB3ForeignRlsDenial,sanitizeWs02dB3ForeignRlsReport} from './workspace-b3-foreign-rls-denial.js';
@@ -245,7 +246,7 @@ import {runSEC14SignedRead,sanitizeSEC14SignedRead} from './frt-sec14-signed-acc
 import {runSEC14SignedDenials,sanitizeSEC14SignedDenials} from './frt-sec14-signed-denials.js';
 
 import {renderFRTRequestWizard,enhanceFRTRequestWizard,collectFRTWizardRequest,restoreFRTWizardDraft,buildFRTRepeatDraft} from './frt-request-wizard.js?v=cp-ft-dropdown-01a-department-restore-20261209';
-import {getFRTBrowserStorage,createFRTRequestDraftStore,createFRTDuplicateGuard,mountFRTRequestDraft} from './frt-request-draft.js?v=cp-ft-dropdown-01a-department-restore-20261209';
+import {getFRTBrowserStorage,createFRTRequestDraftStore,createFRTDuplicateGuard,mountFRTRequestDraft} from './frt-request-draft.js?v=cp-ft-dropdown-01a-department-restore-20261209-cp-form-dismissal-01a';
 import {mountFRTRecipientUI} from './frt-recipient-ui.js';
 import {renderFRTBoardSignedSnapshot} from './frt-board-signed-snapshot.js';
 import {canSubmitFRTComment,renderFRTComments,renderFRTActivityEvents,renderFRTActivityFilters,renderFRTNotifications,renderFRTNotificationSummary} from './frt-collaboration-ui.js';
@@ -299,7 +300,7 @@ import {projectTimeTrackerNotifications} from './time-tracker-notifications.js?v
 import {startNotificationHost} from './notification-host.js?v=cp-crm-notifications-01a6-20261211';
 import {canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {FUELTRANS_APPLICATION_ROUTE,FUELTRANS_BOARD_ID,fuelTransApplicationHref,parseFuelTransApplicationRoute} from './fueltrans-application-route.js';
-import {openTimeTrackerAddDepartmentModal} from './apps/TimeTracker/time-tracker-add-department-modal.js';
+import {openTimeTrackerAddDepartmentModal} from './apps/TimeTracker/time-tracker-add-department-modal.js?v=cp-form-dismissal-01a';
 import {TimeTrackerOjtClient,isEligibleTimeTrackerSharedOjtAccount,TIMETRACKER_SHARED_OJT_USER_ID,
  reconcileOjtAttendanceSnapshot,isCurrentOjtClockRead} from './apps/TimeTracker/time-tracker-ojt.js';
 import {buildTimeTrackerOjtAdminPatch} from './apps/TimeTracker/time-tracker-ojt-admin-editor.js';
@@ -562,7 +563,7 @@ async function ensureTeamsController(){
  if(teamsController)return teamsController;
  // The Teams role-management editor is deliberately loaded only after the route
  // is opened, preserving the existing signed anonymous startup module budget.
- const {TeamsController}=await import('./teams/teams-controller.js?v=cp-crm-dropdown-02a2-20261205-admin02');
+ const {TeamsController}=await import('./teams/teams-controller.js?v=cp-crm-dropdown-02a2-20261205-admin02-cp-form-dismissal-01a');
  if(!teamsController)teamsController=new TeamsController({api:db,auth,
    getContext:()=>state.workspaceTransitionPending?null:state.context,getBoards:()=>state.boards,
    loadDepartmentReferences:async()=>{
@@ -9148,7 +9149,7 @@ async function login(form){
  }
  finally{state.authBusy=false;}
 }
-function hideModal(){if(modal){modal.remove();modal=null;}flushVisibleBoardContent();}
+function hideModal(){if(modal){const closing=modal;closing.dispatchEvent(new Event(FORM_DISMISS_EVENT));closing.remove();modal=null;}flushVisibleBoardContent();}
 function openModal(title,fields,submit,{submitLabel='Save changes',submitDisabled=false,
  successMessage='Changes saved.',destructive=false,disableOnConflict=false,
  recoveryLabel='Close and refresh board',partialRecoveryLabel='Close and refresh Trash',
@@ -9173,12 +9174,20 @@ function openModal(title,fields,submit,{submitLabel='Save changes',submitDisable
    root.querySelector('.head-actions button');
   target?.focus?.();
  };
+ const dismissEditor=()=>{
+  if(modal!==view)return;
+  closeAndRestore();
+ };
+ view.addEventListener('pointerdown',event=>{
+  if(event.target===view)event.preventDefault();
+ });
  view.addEventListener('click',event=>{
-  if(event.target===view||event.target.closest('[data-dismiss]'))closeAndRestore();
+  if(isOverlayDismissClick(event,view,'[data-dismiss]'))dismissEditor();
  });
  view.addEventListener('keydown',event=>{
+  if(event.defaultPrevented||event.isComposing)return;
   if(event.key==='Escape'){
-   event.preventDefault();event.stopPropagation();closeAndRestore();return;
+   event.preventDefault();event.stopPropagation();dismissEditor();return;
   }
   if(event.key!=='Tab')return;
   const focusable=[...view.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled])')]
@@ -9237,7 +9246,7 @@ function openModal(title,fields,submit,{submitLabel='Save changes',submitDisable
  (orderIntake?view.querySelector('.modal-close'):destructive?view.querySelector('.modal-actions [data-dismiss]'):
   view.querySelector('input,select,textarea')||view.querySelector('.modal-actions [data-dismiss]'))?.focus();
 }
-function openFRTCollabPanel(title,body){
+function openFRTCollabPanel(title,body,{editor=false}={}){
  const previousFocus=document.activeElement;
  hideModal();
  const view=document.createElement('div');
@@ -9254,7 +9263,7 @@ function openFRTCollabPanel(title,body){
   target?.focus?.();
  };
  view.addEventListener('click',event=>{
-  if(event.target===view||event.target.closest('[data-frt-collab-close]'))close();
+  if(isOverlayDismissClick(event,view,'[data-frt-collab-close]',{allowBackdrop:!editor}))close();
  });
  view.addEventListener('keydown',event=>{
   if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();return;}
@@ -9342,7 +9351,7 @@ async function openFRTAttachmentsDialog(requestId,request,mode='attachments'){
   '<div class="modal-actions"><button type="button" class="secondary" data-frt-attachments-prev disabled>Previous</button>'+
   '<button type="button" class="secondary" data-frt-attachments-next disabled>Next</button>'+
   '<button type="button" class="secondary" data-frt-attachments-all disabled>Download All Attachments</button></div>'+
-  '<p class="frt-collab-status" data-frt-attachments-status role="status"></p>');
+  '<p class="frt-collab-status" data-frt-attachments-status role="status"></p>',{editor:true});
  const list=view.querySelector('[data-frt-attachments]'),status=view.querySelector('[data-frt-attachments-status]');
  const prev=view.querySelector('[data-frt-attachments-prev]'),next=view.querySelector('[data-frt-attachments-next]');
  const all=view.querySelector('[data-frt-attachments-all]'),form=view.querySelector('[data-frt-attachment-upload]');
@@ -9497,7 +9506,7 @@ async function openFRTDiscussionDialog(requestId,request){
   '<textarea id="frt-comment-body" name="body" maxlength="4000" required placeholder="Write a comment for this request…"></textarea>'+
   '<button type="button" class="secondary" data-frt-mention-toggle>Mention User</button><div data-frt-mention-options hidden></div>'+
   '<div class="frt-collab-status" data-frt-comment-status role="status" aria-live="polite"></div>'+
-  '<div class="modal-actions"><button type="submit" class="primary" data-frt-comment-submit disabled>Post comment</button></div></form>');
+  '<div class="modal-actions"><button type="submit" class="primary" data-frt-comment-submit disabled>Post comment</button></div></form>',{editor:true});
  const thread=view.querySelector('[data-frt-comment-thread]');
  const status=view.querySelector('[data-frt-comment-status]');
  const form=view.querySelector('[data-frt-comment-form]');
@@ -9546,7 +9555,7 @@ async function openFRTCompanyProfileDialog(initialCompanyCode){
  let companyCode=companies.some(company=>company.code===initialCompanyCode)
   ?initialCompanyCode:companies[0].code;
  const view=openFRTCollabPanel('Manage Companies',
-  renderFRTCompanyManagementTabs(companies,companyCode));
+  renderFRTCompanyManagementTabs(companies,companyCode),{editor:true});
  const host=view.querySelector('[data-frt-panel-body]');
  const editorHost=host?.querySelector('[data-frt-company-profile-editor]');
  const current=()=>frtPanelIsCurrent(view,{seq,workspaceId,boardId,userId});
@@ -9576,7 +9585,7 @@ async function openFRTCompanyProfileDialog(initialCompanyCode){
   status.setAttribute('role',isError?'alert':'status');
  };
  view.addEventListener('click',event=>{
-  if(event.target===view||event.target.closest('[data-frt-collab-close]')){
+  if(isOverlayDismissClick(event,view,'[data-frt-collab-close]')){
    profileLoadSerial++;revokePreview();
   }
  });
@@ -10145,7 +10154,10 @@ async function openBoardItemDetails(itemId){
     renderBoardCollaboration(collaboration))+
   '</aside>';
  document.body.append(modal);
- modal.addEventListener('click',event=>{if(event.target===modal||event.target.closest('[data-dismiss]'))hideModal();});
+ const detailView=modal;
+ detailView.addEventListener('click',event=>{
+  if(isOverlayDismissClick(event,detailView,'[data-dismiss]',{allowBackdrop:!sourcing&&!detailView.querySelector('form')}))hideModal();
+ });
  const privateHost=modal.querySelector('[data-mrh-private-host]');
  const publicHost=modal.querySelector('[data-mrh-public-host]');
  if(privateHost){
@@ -10571,7 +10583,7 @@ async function openBoardMembers(){
   if(host)host.innerHTML=renderBoardInvitableDirectory(result);
  });
  view.addEventListener('click',async event=>{
-  if(event.target===view||event.target.closest('[data-dismiss]')){hideModal();return;}
+  if(isOverlayDismissClick(event,view,'[data-dismiss]')){hideModal();return;}
   if(!boardHistoryAuthorized(snapshot)||view!==modal)return;
   const mention=event.target.closest('[data-bs02-mention-id]');
   if(mention&&editor){
@@ -11064,7 +11076,7 @@ async function openBoardStructure(){
  pending.querySelector('[data-dismiss]')?.focus();
  const current=()=>modal===pending&&boardHistoryAuthorized(snapshot);
  pending.addEventListener('click',event=>{
-  if(event.target===pending||event.target.closest('[data-dismiss]')){
+  if(isOverlayDismissClick(event,pending,'[data-dismiss]')){
    if(modal===pending)hideModal();
   }else if(event.target.closest('[data-board-structure-retry]')&&current()){
    void openBoardStructure();
@@ -11206,7 +11218,7 @@ async function openBoardStructure(){
   }
  });
  view.addEventListener('click',async event=>{
-  if(event.target===view||event.target.closest('[data-dismiss]')){
+  if(isOverlayDismissClick(event,view,'[data-dismiss]')){
    if(authorized())hideModal();
    return;
   }
@@ -11683,7 +11695,7 @@ async function action(name,button){
   const routeBoard=()=>location.hash.match(/^#\/boards\/([0-9a-f-]{36})(?:\/|$)/i)?.[1];
   if(routeBoard()!==selected)
    throw new ApiError('Board navigation is still updating. Retry import after the destination loads.',409);
-  const {openBoardImportWizard}=await import('./board/import/import-ui.js?v=cp-board-import-sync-01-20261115');
+  const {openBoardImportWizard}=await import('./board/import/import-ui.js?v=cp-board-import-sync-01-20261115-cp-form-dismissal-01a');
   if(state.boardId!==selected||routeBoard()!==selected||
      !auth.isSignedIn||!canManuallyEditBoard(state.board?.board,state.edit))
    throw new ApiError('Board access changed before import opened.',403);
@@ -12867,7 +12879,7 @@ async function action(name,button){
   if(!currentBoard())break;
   const people=normalizeBoardPeople(state.board,{boardId,workspaceId});
   const {openBoardInviteDialog,closeBoardInviteDialog:closeInvite}=
-    await import('./board/collaboration/invite.js');
+    await import('./board/collaboration/invite.js?v=cp-form-dismissal-01a');
   if(!currentBoard())break;
   closeBoardInviteDialog=closeInvite;
   const assertManager=async()=>{
@@ -17449,6 +17461,7 @@ document.addEventListener('keydown',event=>{
 window.addEventListener('scroll',()=>closeBoardColumnContext(),true);
 window.addEventListener('resize',()=>closeBoardColumnContext());
 root.addEventListener('keydown',event=>{
+ if(event.defaultPrevented||event.isComposing)return;
  const overtimeDialog=root.querySelector('.tt-ot-modal');
  if(overtimeDialog){
   if(event.key==='Escape'){
@@ -17644,12 +17657,7 @@ root.addEventListener('click',event=>{
  const checkbox=event.target.closest('[data-board-select-item]');
  if(checkbox)checkbox.dataset.shiftSelect=event.shiftKey?'true':'false';
  if(event.target.matches?.('[data-tt-ot-backdrop]')){
-  event.preventDefault();
-  if(!state.ttBusy&&state.ttOtModalOpen){
-   state.ttOtModalOpen=false;state.ttOtDraft={};render();
-   root.querySelector('[data-action="tt-ot-open"]')?.focus();
-  }
-  return;
+  event.preventDefault();return;
  }
  if(event.target.matches?.('[data-tt-log-detail-backdrop]')){
   event.preventDefault();Promise.resolve(action('tt-log-detail-close',event.target)).catch(notice);
@@ -19244,6 +19252,7 @@ window.addEventListener('beforeunload',event=>{
  }
 });
 window.addEventListener('keydown',event=>{
+ if(event.defaultPrevented||event.isComposing)return;
  const ft3Dialog=root.querySelector('.ft3-refuel-dialog');
  if(ft3Dialog&&event.key==='Tab'){
   const focusable=[...ft3Dialog.querySelectorAll('button:not([disabled]),input:not([disabled])')];

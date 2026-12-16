@@ -20,7 +20,7 @@ const server = createServer(async (req,res)=>{
 await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
 let browser;
 try {
-  browser=await chromium.launch({headless:true,chromiumSandbox:true,executablePath:chromium.executablePath()});
+  browser=await chromium.launch({headless:true,chromiumSandbox:true,executablePath:process.env.CHROME_BIN||chromium.executablePath()});
   const page=await browser.newPage({viewport:{width:1280,height:900}});
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
@@ -159,6 +159,11 @@ try {
   await page.getByRole('button',{name:'New category'}).click();
   assert.equal(await dialog.evaluate(el=>el.open&&el.matches(':modal')),true);
   await form('category').getByLabel('Category name').fill('Discarded');
+  const categoryDialogBox=await dialog.boundingBox();
+  assert.ok(categoryDialogBox.x>3,'fixture must expose the backdrop');
+  await page.mouse.click(2,2);
+  assert.equal(await dialog.evaluate(el=>el.open),true);
+  assert.equal(await form('category').getByLabel('Category name').inputValue(),'Discarded');
   await page.keyboard.press('Escape');
   assert.equal(await dialog.count(),0);
   await page.getByRole('button',{name:'New category'}).click();

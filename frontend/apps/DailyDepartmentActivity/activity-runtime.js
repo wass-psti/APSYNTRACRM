@@ -1,6 +1,6 @@
 import {createActivityController} from './activity-controller.js';
 import {createActivityRepository} from './activity-repository.js';
-import {mountDailyDepartmentActivity} from './activity-screen.js?v=cp-crm-app-sidebar-01h';
+import {mountDailyDepartmentActivity} from './activity-screen.js?v=cp-crm-app-sidebar-01h-cp-form-dismissal-01a';
 
 // Same self-hosted Montserrat SemiBold file TimeTracker uses for its centred title (CSP font-src 'self').
 function loadTitleFont(doc) {

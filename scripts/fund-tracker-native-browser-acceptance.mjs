@@ -283,7 +283,7 @@ try {
     voucher:report.requests[0].voucher,title:report.requests[0].title,dateNeeded:report.requests[0].dateNeeded,
     status:'IN_PROGRESS',liquidationStatus:'NOT_SUBMITTED',financeApproved:true,liquidationSettled:false,transferConfirmed:false,closed:false,
     workflow:[{code:'transfer',label:'General Manager verification',candidate:true}]
-  },presentation:{requestor:'Fixture Requestor',fundSource:'Operating Fund',categories:['Office supplies']},
+  },bankRelease:{workspaceId:'22222222-2222-4222-8222-222222222222',requestId,recorded:false,eligible:false,source:'NO_BANK_EXECUTION',executedAt:null,deadlineAt:null,liquidationSettled:false,submissionCount:0,reconciliationState:'NOT_SUBMITTED'},presentation:{requestor:'Fixture Requestor',fundSource:'Operating Fund',categories:['Office supplies']},
   collaboration:{comments:[],audit:{events:[],requests:[],hasMore:false}}};
   for(const viewport of [{width:1440,height:900},{width:768,height:1024},{width:360,height:844}]){
     await page.setViewportSize(viewport);
@@ -306,6 +306,7 @@ try {
     assert.ok(geometry.scrollable&&geometry.scrolled&&geometry.fixed,'Independent scroll with fixed header/footer '+viewport.width);
     for(const label of ['Fund Request Information','GM Fund Transfer','Activity Timeline','Add Comment'])
       assert.equal(await detail.getByRole('heading',{name:label,exact:true}).count(),1);
+    assert.equal(await detail.locator('[data-frt-approval-stage]').getAttribute('data-frt-approval-stage'),'pending_gm_approval');
     assert.equal(await detail.getByRole('button',{name:'Approve for Release',exact:true}).isEnabled(),true);
     assert.equal(await detail.getByRole('button',{name:'Post Comment',exact:true}).isDisabled(),true);
     assert.equal(await detail.getByRole('button',{name:'Export Audit Trail',exact:true}).isDisabled(),true);

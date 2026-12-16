@@ -1,5 +1,5 @@
 // Demand-load the DDA screen only after the host enters its native route.
-export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivity/activity-runtime.js?v=cp-crm-app-sidebar-01h')}={}){
+export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivity/activity-runtime.js?v=cp-crm-app-sidebar-01h-cp-form-dismissal-01a')}={}){
   let active=null,module=null,pending=null;
   function dispose(){
     const previous=active;

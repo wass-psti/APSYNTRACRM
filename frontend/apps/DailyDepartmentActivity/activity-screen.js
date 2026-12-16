@@ -476,18 +476,12 @@ export function mountDailyDepartmentActivity(host,controller,{
     const dialog=host.querySelector('dialog[data-dda-modal]');
     if(dialog){
       dialog.addEventListener('cancel',onDialogCancel);
-      dialog.addEventListener('click',onDialogBackdrop);
       try{dialog.showModal();}catch{dialog.setAttribute('open','');}
     }
   }
   function closeEditor() {editor=null;setupEditor=null;fields=emptyFields();paint();}
-  // Esc or a click on the dimmed backdrop closes the pop-up and keeps the draft.
+  // Escape is the native keyboard equivalent of the explicit Cancel control.
   function onDialogCancel(event) {event.preventDefault();if(!busy)closeEditor();}
-  function onDialogBackdrop(event) {
-    if(event.target!==event.currentTarget||busy)return;
-    const box=event.currentTarget.getBoundingClientRect();
-    if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)closeEditor();
-  }
   function messages() {
     if(disposed)return;
     host.querySelector('[data-dda-notice]').textContent=notice;

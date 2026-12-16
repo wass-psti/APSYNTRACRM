@@ -207,3 +207,6 @@ try {
   await browser?.close();
   await server.close();
 }
+
+// Run the form lifecycle checks with the existing shared Chromium release gate.
+await import('./cp-crm-form-dismissal-browser.mjs');

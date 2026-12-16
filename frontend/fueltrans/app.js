@@ -28,7 +28,7 @@ import {projectRecovery25,permanentDelete25} from './recovery25.js';
 import {REFRESH_OPTIONS25,DEFAULT_REFRESH25,normalizeRefresh25,canAutoRefresh25,refreshLabel25,AUTO_ROUTES25} from './refresh-policy25.js';
 import {createDirtyControlTracker} from './refresh-guard.js';
 import {canViewClaimed,defaultListFilters,buildListQuery,countQuery,buildActiveBadgeQuery,badgeTone,ticketViewModel,activityTimeline,groupDigits,relativeAge,longDateTime} from './queue-view26.js';
-import {stationOptionsFor,findStationOption,stationPickerMode,stationSelectOptions,registryFallbackNote,STATION_MANUAL_VALUE} from './station-select27.js';
+import {stationOptionsFor,findStationOption,stationSelectOptions,registryFallbackNote,STATION_MANUAL_VALUE} from './station-select27.js';
 import {defaultClaimScope,normalizeClaimScope,claimantDirectory,matchClaimants,claimScopeClause,assigneeSearchClause,applyClaimScope,claimScopeLabel} from './queue-claimed28.js';
 import {buildTicketNotifications,unreadCount} from './ticket-notify29.js';
 import {isActivityViewMissing,projectActivity,legacyAuditRow,activityCounts} from './activity-audit30.js';
@@ -871,10 +871,8 @@ function bindRemoteAccess(){
  const reveal=document.querySelector('[data-reveal-secret]'),secret=document.querySelector('[data-secret-value]');
  if(reveal&&secret)reveal.onclick=()=>{const show=reveal.getAttribute('aria-pressed')!=='true';reveal.setAttribute('aria-pressed',String(show));reveal.textContent=show?'Hide':'Show';secret.textContent=show?secret.dataset.copyValue:'••••••••';};
 }
-// CP-FT-STATION-SELECT-27: Station ID is chosen from the Station Manager registry
-// for the selected client. The registry is read once per mounted form. Any failure
-// (role cannot read it, migration absent, network) silently keeps the free-text
-// field, so ticket creation never depends on the registry being reachable.
+// Keep the field stable while the client or Station Manager response is pending.
+// Client reporters cannot read the workspace registry.
 function bindStationPicker27(form,member,currentClient){
  const select=form.querySelector('[data-station-select]');
  const manual=form.querySelector('[data-station-manual]');
@@ -882,64 +880,75 @@ function bindStationPicker27(form,member,currentClient){
  const note=form.querySelector('[data-station-note]');
  if(!select||!manual||!nameField||!note)return {refresh(){}};
  const workspaceId=member.workspace_id;
- let registry=null,fallbackNote='',loading=null;
  const showNote=text=>{note.textContent=text;note.hidden=!text;};
- const useManual=({keepValue=true}={})=>{
-  if(!keepValue)manual.value='';
-  select.hidden=true;select.disabled=true;select.required=false;
-  manual.hidden=false;manual.disabled=false;manual.required=true;
-  nameField.readOnly=false;
-  showNote(fallbackNote);
- };
- const useSelect=options=>{
-  const chosen=select.value;
-  select.innerHTML=stationSelectOptions(options,findStationOption(options,chosen)?chosen:'');
-  select.hidden=false;select.disabled=false;select.required=true;
-  manual.hidden=true;manual.disabled=true;manual.required=false;
-  showNote('Stations come from Station Manager. Choose “Station not listed” to type one in.');
-  applySelection();
- };
- function applySelection(){
-  const options=stationOptionsFor(registry,currentClient());
+ function setManual(active){
+  select.hidden=active;select.disabled=active||!currentClient();select.required=!active;
+  manual.hidden=!active;manual.disabled=!active;manual.required=active;
+  nameField.readOnly=!active;
+ }
+ if(!STATION_ROLES01.includes(member.role)){
+  setManual(true);
+  return {refresh(){}};
+ }
+ let client=currentClient(),registry=null,failure='',loading=false,entering=false;
+ select.setAttribute('aria-describedby',note.id);
+ note.setAttribute('aria-live','polite');
+ const action=document.createElement('button');
+ action.type='button';action.className='secondary';action.hidden=true;
+ note.closest('label').after(action);
+ function setName(value){
+  nameField.value=value;
+  nameField.dispatchEvent(new Event('input',{bubbles:true}));
+ }
+ function render(){
+  if(!form.isConnected||state.active?.workspace_id!==workspaceId||entering)return;
+  const options=stationOptionsFor(registry,client);
+  setManual(false);
+  select.innerHTML=stationSelectOptions(options);
+  action.hidden=!client||loading||options.length>0;
+  action.textContent='Retry station list';
+  if(!client){
+   select.options[0].textContent='Select a client first';
+   showNote('');
+  }else if(loading){
+   select.options[0].textContent='Loading stations…';
+   showNote('');
+  }else if(!options.length){
+   select.options[0].textContent=failure?'Station list unavailable':'No stations listed';
+   showNote(failure||('No eligible '+client+' stations found. Choose “Station not listed” to enter one manually.'));
+  }else showNote('Choose a station from Station Manager or select “Station not listed” to enter one manually.');
+ }
+ select.addEventListener('change',()=>{
   if(select.value===STATION_MANUAL_VALUE){
-   select.hidden=true;select.disabled=true;select.required=false;
-   manual.hidden=false;manual.disabled=false;manual.required=true;manual.value='';
-   nameField.readOnly=false;nameField.value='';
-   showNote('Entering a station that is not in Station Manager.');
+   entering=true;
+   setManual(true);
+   manual.value='';
+   action.hidden=false;action.textContent='Back to station list';
+   showNote('Entering a station manually.');
+   setName('');
    manual.focus();
    return;
   }
-  const match=findStationOption(options,select.value);
-  if(match){nameField.value=match.name;nameField.readOnly=true;}
-  else{nameField.readOnly=false;}
-  nameField.dispatchEvent(new Event('input',{bubbles:true}));
- }
- select.addEventListener('change',applySelection);
+  setName(findStationOption(stationOptionsFor(registry,client),select.value)?.name||'');
+ });
  async function load(){
-  if(loading)return loading;
-  loading=(async()=>{
-   try{registry=parseStationRegistry(await callStationRpc('fueltrans_station_list_v1',{p_workspace_id:workspaceId}),workspaceId);}
-   catch(error){registry=null;fallbackNote=registryFallbackNote(error);}
-  })();
-  return loading;
+  if(loading)return;
+  loading=true;failure='';render();
+  try{registry=parseStationRegistry(await callStationRpc('fueltrans_station_list_v1',{p_workspace_id:workspaceId}),workspaceId);}
+  catch(error){registry=null;failure=registryFallbackNote(error);}
+  loading=false;render();
  }
- const render=()=>{
-  if(!form.isConnected||state.active?.workspace_id!==workspaceId)return;
-  const options=stationOptionsFor(registry,currentClient());
-  if(registry&&stationPickerMode(options)==='select')useSelect(options);
-  else{
-   if(registry&&!fallbackNote)fallbackNote=currentClient()?`No ${currentClient()} stations are recorded in Station Manager yet, so Station ID is entered manually.`:'';
-   useManual();
-  }
+ action.onclick=()=>{
+  if(!entering){void load();return;}
+  entering=false;manual.value='';render();setName('');select.focus();
  };
- // Start with manual entry. Client reporters already use that fallback
- // because the signed Station Manager RPC does not serve their roles.
- useManual();
- if(!STATION_ROLES01.includes(member.role))return {refresh(){}};
- void load().then(render);
- return {refresh(){if(registry||fallbackNote)render();else void load().then(render);}};
+ void load();
+ return {refresh(){
+  if(client===currentClient())return;
+  client=currentClient();entering=false;manual.value='';
+  render();setName('');
+ }};
 }
-
 // CP-FT-NOTIFY-29: tell the support team a ticket was raised. The ticket is
 // already saved by this point, so a failure here is swallowed: a missing
 // notification must never turn a created ticket into a reported failure, and the
@@ -1173,7 +1182,9 @@ function refreshOwnAvatar01(){
  hydrateAvatars01();
 }
 const roleUi01={filter:'all',search:''};
-async function readRoster01(ws){const roster=normalizeRoster01(await callRoleRpc('fueltrans_role_roster_v1',{p_workspace_id:ws}),ws);const own=roster.members.find(m=>m.userId===state.user?.id);if(own)ownMember01=own;return roster;}
+async function readRoster01(ws){
+ if(clientForMembership(state.active))return {canManage:false,members:[]};
+ const roster=normalizeRoster01(await callRoleRpc('fueltrans_role_roster_v1',{p_workspace_id:ws}),ws);const own=roster.members.find(m=>m.userId===state.user?.id);if(own)ownMember01=own;return roster;}
 function hydrateAvatars01(){try{const job=host.hydrateAvatars?.(root);if(job?.catch)job.catch(()=>{});}catch{/* initials stay */}}
 async function shiftHandover01(r,revision){
  const ws=state.active.workspace_id;

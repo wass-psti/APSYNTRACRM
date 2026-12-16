@@ -1,3 +1,4 @@
+import {FORM_DISMISS_EVENT} from './form-dismissal.js';
 /** Local-only FRT request draft recovery and duplicate-warning support. */
 import {restoreFRTWizardDraft} from './frt-request-wizard.js?v=cp-ft-dropdown-01a-department-restore-20261209';
 
@@ -269,17 +270,9 @@ export function mountFRTRequestDraft(view, {store, companies = [], wizard = null
     }, Math.max(0, Number(delay) || 0));
   };
   const onInput = () => schedule();
-  const onClose = event => {
-    if (event.target === view || event.target?.closest?.('[data-dismiss]')) {
-      flush();
-      dispose();
-    }
-  };
-  const onKeydown = event => {
-    if (event.key === 'Escape') {
-      flush();
-      dispose();
-    }
+  const onClose = () => {
+    flush();
+    dispose();
   };
   const onPageHide = () => flush();
 
@@ -299,8 +292,7 @@ export function mountFRTRequestDraft(view, {store, companies = [], wizard = null
   form.addEventListener('input', onInput);
   form.addEventListener('change', onInput);
   form.addEventListener('submit', flush, true);
-  view.addEventListener('click', onClose);
-  view.addEventListener('keydown', onKeydown);
+  view.addEventListener(FORM_DISMISS_EVENT, onClose);
   pageTarget?.addEventListener('pagehide', onPageHide);
 
   function dispose() {
@@ -311,8 +303,7 @@ export function mountFRTRequestDraft(view, {store, companies = [], wizard = null
     form.removeEventListener('input', onInput);
     form.removeEventListener('change', onInput);
     form.removeEventListener('submit', flush, true);
-    view.removeEventListener('click', onClose);
-    view.removeEventListener('keydown', onKeydown);
+    view.removeEventListener(FORM_DISMISS_EVENT, onClose);
     pageTarget?.removeEventListener('pagehide', onPageHide);
   }
 
@@ -322,7 +313,15 @@ export function mountFRTRequestDraft(view, {store, companies = [], wizard = null
     clear() {
       if (timer !== null) clearTimeout(timer);
       timer = null;
-      const cleared = store.clear();
+      let cleared = false;
+      try {
+        cleared = store.clear();
+      } catch {
+        cleared = false;
+      }
+      // A successful submission ends draft tracking. Do not let the modal's
+      // later dismissal flush the submitted request back into local storage.
+      dispose();
       setStatus(cleared ? 'Draft cleared after successful request creation.' : 'Request created; local draft could not be cleared.');
       return cleared;
     },
