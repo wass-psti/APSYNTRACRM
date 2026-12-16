@@ -301,12 +301,19 @@ try {
               if (host.querySelector("img"))
                 throw Error("Unescaped request content");
               const toolbar = host.querySelector(".frt-ref-toolbar");
+              const batchLiquidate = toolbar.querySelector(
+                'button[data-action="frt-batch-liquidate"]',
+              );
               if (
                 toolbar.querySelectorAll('button[data-slot="button"]')
-                  .length !== 7 ||
-                toolbar.querySelectorAll("button svg").length !== 7
+                  .length !== 8 ||
+                toolbar.querySelectorAll("button svg").length !== 8 ||
+                !batchLiquidate ||
+                batchLiquidate.disabled ||
+                batchLiquidate.title !==
+                  "Select eligible requests and submit liquidation sequentially"
               )
-                throw Error("Shared toolbar controls unavailable");
+                throw Error("Batch Liquidate toolbar control unavailable");
               const form = host.querySelector(".frt-ui-filters"),
                 bounds = form.getBoundingClientRect();
               const controls = [...form.querySelectorAll("input,select")];
