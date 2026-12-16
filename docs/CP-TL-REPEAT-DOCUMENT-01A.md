@@ -18,7 +18,7 @@ Allow an existing eligible submitted document to seed a genuinely new, editable 
 5. TradeLink opens the matching native Create New editor with the source's business content prefilled.
 6. The user reviews and edits the new document, then saves through the existing signed create transaction.
 
-The action is not shown for Draft, For Approval or Revision Required records. It uses the existing TradeLink create capability and document-read contract.
+The action is not shown for Draft records. Saved For Approval and Revision Required documents are repeatable because they already exist as submitted workflow records. It uses the existing TradeLink create capability and document-read contract.
 
 ## Copy contract
 
