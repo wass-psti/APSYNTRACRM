@@ -579,6 +579,14 @@ export class DomainApi {
      const pendingUncategorized=[...this.uncategorizedPending];
      if(pendingUncategorized.length)await Promise.allSettled(pendingUncategorized);
     }
+    if(!sameSession()){
+     record('session-changed');
+     throw new ApiError('Signed workspace context changed during loading.',409,'SIGNED_CONTEXT_SESSION_CHANGED');
+    }
+    if(originalScope&&validUuid(expectedWorkspaceId)&&originalScope!==expectedWorkspaceId){
+     record('workspace-changed',true);
+     throw changedScope();
+    }
     const recoverUnscopedInvalidation=this.contextInvalidationReason==='uncategorized-operation';
     const singleUncategorizedInvalidation=this.contextReadGeneration===generation+1;
     const unresolvedUncategorized=this.uncategorizedPending.size>0;
@@ -590,9 +598,9 @@ export class DomainApi {
     // Native initialization owns the retry for its paired context/board reads.
     // Only a validated original workspace can be carried to that fresh pair.
     if(originalScope)Object.defineProperty(invalidated,'originalWorkspaceId',{value:originalScope});
-    if(!retryInvalidated||!intendedScope||!sameSession()||originalScope!==intendedScope||
+    if(!retryInvalidated||!intendedScope||originalScope!==intendedScope||
        unresolvedUncategorized||(recoverUnscopedInvalidation&&!singleUncategorizedInvalidation)){
-     record(sameSession()?'superseded':'session-changed',!!intendedScope&&!!originalScope&&intendedScope!==originalScope);
+     record('superseded',!!intendedScope&&!!originalScope&&intendedScope!==originalScope);
      throw invalidated;
     }
     record('superseded-retrying');
