@@ -63,6 +63,7 @@ BEGIN
   OR snap->'submissions'->1->>'totalSpent'<>'20.20'
   OR snap->'submissions'->0->>'reviewedAt' IS NULL
   OR snap->'submissions'->1->>'reviewedAt' IS NOT NULL
+  OR (snap->'submissions'->0->>'submittedAt')::timestamptz >= (snap->'submissions'->1->>'submittedAt')::timestamptz
  THEN RAISE EXCEPTION 'Cumulative second partial submission failed: %',snap; END IF;
 
  PERFORM public.frt_request_action(ws,req,'liquidation/approve','{}'::jsonb);
