@@ -203,6 +203,12 @@ try {
               role,
               companyCode,
               companies,
+              attachmentCounts: Object.fromEntries(
+                requests.map((row) => [
+                  row.requestId,
+                  row.companyCode === "PSTI" ? 0 : 1,
+                ]),
+              ),
               summary,
               aging,
               agingStatus: "PASS",
@@ -523,6 +529,36 @@ try {
                   )
                 )
                   throw Error("Requestor action changed");
+                if (
+                  foreign &&
+                  ["FINANCE_MANAGER", "FINANCE_APPROVER"].includes(role)
+                ) {
+                  const upload = row.querySelector(
+                    'button[aria-label="Upload attachments"]',
+                  );
+                  const view = row.querySelector(
+                    'button[aria-label="View Attachments"]',
+                  );
+                  const downloadAll = row.querySelector(
+                    'button[aria-label="Download All Attachments"]',
+                  );
+                  const hasAttachments =
+                    row.dataset.frtOriginCompany !== "PSTI";
+                  if (
+                    !upload ||
+                    upload.disabled ||
+                    !view ||
+                    view.disabled ||
+                    !downloadAll ||
+                    downloadAll.disabled === hasAttachments
+                  )
+                    throw Error(
+                      "Cross-company attachment actions unavailable for " +
+                        role +
+                        " / " +
+                        row.dataset.frtOriginCompany,
+                    );
+                }
               }
               roleFixtures++;
             }
