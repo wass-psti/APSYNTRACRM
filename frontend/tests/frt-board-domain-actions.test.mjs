@@ -103,3 +103,19 @@ test('GM approval sends bounded remarks and reference using the existing signed 
   assert.equal(f.calls.length,0);
  }
 });
+
+test('bulk signed approval preserves outcomes and never replays uncertain mutations',async()=>{
+ const {runFRTBulkApproval}=await import('../frt-bulk-approval.js');
+ const runBulk=(f,patch={})=>runFRTBulkApproval({...f,workspaceId:ws,companyCode:'PSTI',role:'FINANCE_APPROVER',allowedRequestIds:[id],requestIds:[id],action:'approve',...patch});
+ for(const [config,status,count] of [[{},'ACKNOWLEDGED',1],[{expired:true},'UNCERTAIN',1],[{denied:true},'FAILED',1],[{receipt:{}},'UNCERTAIN',1]]){
+  const f=fixture(config);assert.deepEqual(await runBulk(f),[{requestId:id,status}]);assert.equal(f.calls.filter(c=>c.name==='frt_request_action').length,count);
+ }
+ const duplicate=fixture();await assert.rejects(()=>runBulk(duplicate,{requestIds:[id,id]}));assert.equal(duplicate.calls.length,0);
+ const stopped=fixture();assert.deepEqual(await runBulk(stopped,{isCurrent:()=>false}),[{requestId:id,status:'NOT_ATTEMPTED'}]);assert.equal(stopped.calls.length,0);
+ const invalid=fixture();await assert.rejects(()=>runBulk(invalid,{reference:'x'.repeat(121)}));assert.equal(invalid.calls.length,0);
+ const scope=fixture();assert.deepEqual(await runBulk(scope,{companyCode:'WASS',requestCompanies:new Map([[id,'PSTI']])}),[{requestId:id,status:'ACKNOWLEDGED'}]);
+ const missing=fixture();await assert.rejects(()=>runBulk(missing,{requestCompanies:new Map()}));assert.equal(missing.calls.length,0);
+ const gmRaw={...raw,status:'IN_PROGRESS',finance_approved_at:'2026-12-01T00:00:00Z',workflow:codes.map(code=>({code,eligible:code==='transfer',authority:'SERVER_ROLE_AND_LIFECYCLE_PREVIEW_ONLY'}))};
+ const gm=fixture({role:'GENERAL_MANAGER',detailRaw:gmRaw});assert.deepEqual(await runBulk(gm,{role:'GENERAL_MANAGER',action:'transfer',reference:'GM-QA',remarks:'Reviewed'}),[{requestId:id,status:'ACKNOWLEDGED'}]);assert.deepEqual(gm.calls.at(-1).args.p_payload,{reference:'GM-QA',remarks:'Reviewed'});
+ const ineligible=fixture();assert.deepEqual(await runBulk(ineligible,{action:'transfer'}),[{requestId:id,status:'INELIGIBLE'}]);assert.equal(ineligible.calls.filter(c=>c.name==='frt_request_action').length,0);
+});

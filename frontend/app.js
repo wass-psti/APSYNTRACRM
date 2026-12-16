@@ -15999,13 +15999,16 @@ async function action(name,button){
    if(state.tab!=='finance'||state.frtFinanceBusy||state.frtFinance?.status!=='PASS'||!auth.isSignedIn)return;
    const result=state.frtFinance,role=result.role;
    const workspaceId=state.context?.workspace_id,companyCode=result.companyCode,boardId=state.boardId,userId=auth.userId,seq=routeSerial;
-   const rows=result.requests.filter(row=>['pending_finance_approval','pending_gm_approval'].includes(row.approvalStage));
+   const source=result.register?.status==='PASS'?result.register.requests:result.requests;
+   const rows=source.filter(row=>['pending_finance_approval','pending_gm_approval'].includes(row.approvalStage));
    if(!rows.length){toast('No requests awaiting approval in this company.');break;}
-   const allowedRequestIds=result.requests.map(row=>row.requestId);
-   const view=openFRTCollabPanel('Bulk approval · '+companyCode,
+   const allowedRequestIds=source.map(row=>row.requestId);
+   const requestCompanies=new Map(source.map(row=>[row.requestId,row.companyCode||companyCode]));
+   const view=openFRTCollabPanel('Bulk approval · '+(result.register?.status==='PASS'?'All companies':companyCode),
     '<form data-frt-bulk-form><p>Select requests and one approval operation. Each request is independently revalidated. GM approval does not record bank execution.</p>'+
     '<label>Operation <select name="action"><option value="approve">Finance endorsement</option><option value="transfer">GM approval for release</option></select></label>'+
-    '<fieldset><legend>Requests awaiting approval</legend>'+rows.map(row=>'<label><input type="checkbox" name="requestId" value="'+e(row.requestId)+'"> '+e(row.voucher)+' · '+e(row.title)+' · '+e(row.approvalStage)+'</label><br>').join('')+'</fieldset>'+
+    '<fieldset><legend>Requests awaiting approval</legend>'+rows.map(row=>'<label><input type="checkbox" name="requestId" value="'+e(row.requestId)+'"> '+e(requestCompanies.get(row.requestId))+' · '+e(row.voucher)+' · '+e(row.title)+' · '+e(row.approvalStage)+'</label><br>').join('')+'</fieldset>'+
+    '<label>GM verification reference (optional)<input name="reference" maxlength="120"></label>'+
     '<label>Approval remarks<textarea name="remarks" maxlength="500"></textarea></label>'+
     '<button type="submit" class="primary">Confirm selected approvals</button></form><div data-frt-bulk-outcomes role="status"></div>',{editor:true});
    const current=()=>frtPanelIsCurrent(view,{seq,workspaceId,boardId,userId})&&state.frtFinance?.companyCode===companyCode;
@@ -16017,9 +16020,11 @@ async function action(name,button){
     if(!requestIds.length){out.textContent='Select at least one request.';return;}
     running=true;for(const field of form.elements)field.disabled=true;
     try{
-     const outcomes=await runFRTBulkApproval({auth,api:db,workspaceId,companyCode,role,allowedRequestIds,requestIds,action:String(fields.get('action')),remarks:String(fields.get('remarks')||''),isCurrent:current});
+     const outcomes=await runFRTBulkApproval({auth,api:db,workspaceId,companyCode,role,allowedRequestIds,requestIds,requestCompanies,reference:String(fields.get('reference')||''),action:String(fields.get('action')),remarks:String(fields.get('remarks')||''),isCurrent:current});
      if(!current())return;
-     out.innerHTML='<ul>'+outcomes.map(item=>'<li>'+e(rows.find(row=>row.requestId===item.requestId)?.voucher||item.requestId)+': '+e(item.status)+'</li>').join('')+'</ul><p>Refresh the register before another operation. Uncertain outcomes must be checked, not retried automatically.</p>';
+     out.innerHTML='<ul>'+outcomes.map(item=>'<li>'+e(rows.find(row=>row.requestId===item.requestId)?.voucher||item.requestId)+': '+e(item.status)+'</li>').join('')+'</ul><p>Uncertain outcomes must be checked, not retried automatically.</p>';
+     await loadFRTFinance(companyCode);
+     if(current())out.insertAdjacentHTML('beforeend','<p>Register refresh requested. Review current stages before another operation.</p>');
     }catch(error){if(current())out.textContent=error.message||'Bulk approval unavailable.';}
    });
    break;
