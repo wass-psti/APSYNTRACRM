@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 
-test('Fund Tracker same-board navigation never publishes a new view with the previous signed snapshot', () => {
-  const start = app.indexOf('if(reuseFundTrackerBoard){');
-  const end = app.indexOf('state.groupEditId=null;', start);
+test('Fund Tracker native navigation never publishes a new view with the previous signed snapshot', () => {
+  const start = app.indexOf("state.frtFinanceView=selectedRecord?'tracker':frtRoute.view;");
+  const end = app.indexOf(" if(parts[0]==='time-tracker'){", start);
   assert.ok(start >= 0 && end > start);
   const route = app.slice(start, end);
   assert.match(route, /await loadFRTFinance\(/);

@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import { randomUUID, randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+const read = file => readFileSync(file, 'utf8');
+const ws = '00000000-0000-4000-8000-000000000001';
+const companies = ['WAO','WASS','PSTI'];
+
+function definition(sql, name) {
+  const begin = sql.search(new RegExp('CREATE (?:OR REPLACE )?FUNCTION ' + name.replace('.', '\\.') + '\\(', 'i'));
+  assert.ok(begin >= 0, name);
+  const body = sql.slice(begin).match(/\bAS\s+(\$\w*\$)[\s\S]*?\1\s*;/i);
+  assert.ok(body, name);
+  return sql.slice(begin, begin + body.index + body[0].length);
+}
+
+export async function seed(db, api, adminKey) {
+  const scan = await db.query(`select count(*)::int as n from public.profiles`).catch(e => {
+    if (e.code !== '42P01') throw e;
+    return {rows:[{n:0}]};
+  });
+  assert.equal(scan.rows[0].n, 0, 'Disposable database must be fresh');
+  const email = 'frt-'+randomUUID().slice(0,8)+'@fixture.invalid';
+  const password = 'Disposable-' + randomBytes(14).toString('hex');
+  const created = await fetch(api + '/auth/v1/admin/users', {
+    method: 'POST',
+    headers: {apikey:adminKey, Authorization:'Bearer '+adminKey, 'Content-Type':'application/json'},
+    body: JSON.stringify({email,password,email_confirm:true}),
+  });
+  assert.ok(created.ok, 'Supabase Auth disposable user creation: ' + created.status);
+  const actor = (await created.json()).id;
+  assert.match(actor, /^[0-9a-f-]{36}$/);
+  const lifecycle = read('scripts/cp-frt-flow03g-disposable-lifecycle-acceptance.sh').split('# Run the two-connection')[0];
+  for (const match of lifecycle.matchAll(/^psql_in -[q1] <<'SQL'\n([\s\S]*?)^SQL$|^psql_in (?:-[q1] )?< (\S+)$/gm)) {
+    const [,inline,file] = match;
+    if (file?.startsWith('sql/tests/') && !/(?:setup|fixture|ci03)/.test(file)) continue;
+    let sql = inline ?? read(file);
+    if (inline?.includes('CREATE ROLE anon')) {
+      sql = sql.replace(/^CREATE ROLE .*;\n/gm,'')
+        .replace(/^CREATE SCHEMA auth;\n/m,'')
+        .replace(/^CREATE TABLE auth\.users[^\n]+\n/m,'')
+        .replace(/^CREATE OR REPLACE FUNCTION auth\.uid\(\)[\s\S]*?\$fn\$;/m,'')
+        .replace(/^INSERT INTO auth\.users[\s\S]+?;/m,'');
+    }
+    if (file?.includes('cp-frt-liquidation-01a2-fixture')) {
+      sql = sql.replace(/^CREATE SCHEMA storage;\n/m,'').replace(/^CREATE TABLE storage\.objects[^\n]+\n/m,'');
+    }
+    try { await db.query(sql); } catch(e) { throw Error('Fixture step '+(file||'inline')+': '+e.message); }
+  }
+  await db.query(read('supabase/migrations/20261216180002_cp_frt_approval_workflow_02a.sql'));
+  const module = read('supabase/migrations/20261031012212_cp_frt_sec08_crm_platform_role_activation.sql');
+  const workspace = read('supabase/migrations/20261110155627_cp_ws01_atomic_signed_workspace_selection_activation.sql');
+  const session = read('supabase/migrations/20261103024034_cp_board_config01_protected_columns_views_v2.sql');
+  const baseline = read('supabase/migrations/20260929015312_frt_workspace_integration.sql');
+  const restore = read('supabase/tests/m45-replay/fixtures/20261203100002_cp_tt_replay_production_routine_catalog_delta.sql');
+  await db.query(`
+    CREATE TABLE public.profiles(id uuid PRIMARY KEY,status text,platform_role text,email text,display_name text);
+    CREATE TABLE public.workspace_members(workspace_id uuid,user_id uuid,active boolean,created_at timestamptz DEFAULT now());
+    CREATE TABLE public.module_role_assignments(user_id uuid,module_id text,role text,enabled boolean);
+    CREATE TABLE public.apsyntra_crm_platform_roles(workspace_id uuid,user_id uuid,role text);
+    CREATE TABLE private.ws01_session_choices(session_id uuid,actor_id uuid,workspace_id uuid);
+    CREATE TABLE private.ws01_lifecycle_flags(id boolean,selection_enabled boolean);
+    INSERT INTO private.ws01_lifecycle_flags VALUES(true,true);
+    CREATE FUNCTION public.is_platform_admin(p_user uuid) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT false $$;
+    GRANT USAGE ON SCHEMA private TO authenticated;
+    ${definition(session,'private.wm_board_config_session_active')}
+    ${definition(workspace,'public.current_workspace_id')}
+    ${['apsyntra_crm_role_rank','apsyntra_crm_module_role_rank','apsyntra_crm_effective_role','apsyntra_crm_explicit_role','module_role_for','has_module_access'].map(n=>definition(module,'public.'+n)).join('\n')}
+    ${definition(restore,'public.frt_bootstrap')}
+    CREATE FUNCTION public.wm_auth_access_context() RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER AS
+    $$ SELECT jsonb_build_object('user_id',p.id,'workspace_id',public.current_workspace_id(p.id),'profile',to_jsonb(p)) FROM public.profiles p WHERE p.id=auth.uid() $$;
+    REVOKE ALL ON FUNCTION public.wm_auth_access_context() FROM PUBLIC,anon;
+    GRANT EXECUTE ON FUNCTION public.wm_auth_access_context() TO authenticated;
+    -- The sign-in screen redirects to the generic Overview first, whose shell
+    -- expects a signed, empty Board catalog and the two host role predicates.
+    -- None grants a CRM role and the browser still rejects catalog reads on FRT routes.
+    CREATE FUNCTION public.wm_list_boards(p_status text) RETURNS jsonb
+    LANGUAGE sql STABLE RETURN '[]'::jsonb;
+    CREATE FUNCTION public.apsyntra_role_is_bootstrap() RETURNS boolean
+    LANGUAGE sql STABLE RETURN false;
+    CREATE FUNCTION public.apsyntra_role_is_admin() RETURNS boolean
+    LANGUAGE sql STABLE RETURN false;
+    REVOKE ALL ON FUNCTION public.wm_list_boards(text), public.apsyntra_role_is_bootstrap(), public.apsyntra_role_is_admin() FROM PUBLIC,anon;
+    GRANT EXECUTE ON FUNCTION public.wm_list_boards(text), public.apsyntra_role_is_bootstrap(), public.apsyntra_role_is_admin() TO authenticated;
+    ${baseline.slice(baseline.indexOf('create table if not exists public.frt_comments'),baseline.indexOf('create table if not exists public.frt_audit_logs'))}
+    ${baseline.slice(baseline.indexOf('insert into storage.buckets(id,name,public,file_size_limit)'))}
+    REVOKE ALL ON FUNCTION public.frt_register_attachment(uuid,uuid,text,text,text,bigint,text) FROM PUBLIC,anon;
+    GRANT EXECUTE ON FUNCTION public.frt_register_attachment(uuid,uuid,text,text,text,bigint,text) TO authenticated;
+  `);
+  await db.query(read('supabase/migration-candidates/cp-native-fund-tracker-context-01b.sql'));
+  await db.query(read('supabase/migrations/20261211031820_cp_frt_reference_02g_collaboration_read.sql'));
+  await db.query("insert into public.profiles values($1,'active','member',$2,'Disposable Finance')",[actor,email]);
+  await db.query("insert into public.workspace_members(workspace_id,user_id,active) values($1,$2,true)",[ws,actor]);
+  await db.query("insert into public.module_role_assignments values($1,'fund-released-tracker','FINANCE_MANAGER',true)",[actor]);
+  await db.query("insert into public.frt_memberships(workspace_id,user_id,role,enabled,status) values($1,$2,'FINANCE_MANAGER',true,'active')",[ws,actor]);
+  const requests={};
+  for(const company of companies) {
+    const id=randomUUID();
+    requests[company]=id;
+    const receipt=await db.query(`insert into public.frt_requests(id,workspace_id,company_id,requestor_id,voucher_no,title,department,fund_source,date_needed,description,total_amount)
+      select $1,workspace_id,id,$2,$3,$4,'IT','OPEX',current_date,'Disposable official stack proof',150
+      from public.frt_companies where workspace_id=$5 and code=$6 returning id`,[id,actor,'DV-STAGING-'+company,company+' Staging Request',ws,company]);
+    assert.equal(receipt.rowCount,1);
+  }
+  await db.query("select pg_notify('pgrst','reload schema')");
+  return { email,password,actor,requests,companies };
+}

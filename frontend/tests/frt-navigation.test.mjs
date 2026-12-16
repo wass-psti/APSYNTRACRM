@@ -200,17 +200,17 @@ test("OPEX exposes a direct Intercompany Ledger shortcut without inventing unava
   assert.doesNotMatch(html, /data-action="frt-category-drilldown"/);
 });
 
-test("application routes preserve the FRT board snapshot and use URL-backed view/company navigation", () => {
+test("application routes use the signed FRT native snapshot and URL-backed view/company navigation", () => {
   for (const fragment of [
     "parseFundTrackerApplicationRoute(hash)",
     "state.frtFinanceView=selectedRecord?'tracker':frtRoute.view",
     "state.frtRouteCompanyCode=selectedRecord?.companyCode||frtRoute.companyCode",
-    "const reuseFundTrackerBoard=",
+    "const frtRoute=parseFundTrackerApplicationRoute(hash);",
     "frtFinanceRunId:0",
     "const runId=++state.frtFinanceRunId",
     "runId===state.frtFinanceRunId&&seq===routeSerial",
     "if(seq===routeSerial&&pending&&pendingNativeSearchSelection===pending)",
-    "location.hash===hash&&state.view==='board'&&state.boardId===fundTrackerBoard.id",
+    "if(seq!==routeSerial||location.hash!==hash)return;",
     "if(parts[0]!=='fund-tracker'&&state.frtFinanceBusy)",
     "preserveFRTNavigation?state.frtFinanceView:'tracker'",
     "navigateFundTracker({view:next,page:0})",

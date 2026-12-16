@@ -89,7 +89,7 @@ import {createSidebarResize} from './sidebar-resize.js';
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
-import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39';
+import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read';
 import {nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js';
 import {applicationRoleModuleForState,auxiliaryAccessModuleForState,nativeRoleModuleForMountedRoute} from './application-role-tabs.js?v=cp-native-application-discovery-01a';
 import {BoardCacheChannel,invalidateBoardCacheFromHint} from './board/cache-channel.js';
@@ -268,7 +268,7 @@ import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-liquidation-01b-20261216';
-import {createFRTNativeContextCache,reuseFRTNativeContext} from './frt-native-context-cache.js?v=cp-frt-ui-03b5-context-20261211';
+import {readFundTrackerRouteContext} from './apps/FundTracker/native-route-context.js';
 import {renderFundTrackerNative} from './fund-tracker-ui.js?v=cp-frt-approval-workflow-01a-20261216';
 import {prepareFundTrackerRegistryReact,mountFundTrackerRegistryReact,disposeFundTrackerRegistryReact,createFRTAttachmentZip} from './fund-tracker-react-host.js?v=cp-frt-approval-workflow-01a-20261216';
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js';
@@ -532,7 +532,8 @@ const startupCriticalPath=createStartupCriticalPath();
 const state={workspaceTransitionPending:false,workspaceTransitionTargetId:null,workspaceTransitionTargetName:'',performanceBusy:false,performanceReport:null,context:null,boardCatalogError:'',crmRoleSnapshot:null,workspaceRelationSnapshot:null,workspaceNameSnapshot:null,avatarMutationBusy:false,user:null,boards:[],archived:[],trashed:[],showArchived:false,showTrash:false,boardSearch:'',boardItemSearch:'',mrhTrackerFilters:{...MATERIAL_TRACKER_DEFAULT_FILTERS},mrhTrackerScope:'',mrhAddView:false,mrhAddBusy:false,groupEditId:null,groupEditBusy:false,inlineCell:null,inlineCellBusy:false,inlineAddBusy:false,row01Busy:false,row01Result:null,bulk02Busy:false,bulk02Result:null,bulk02Access:null,boardLifecycleBusy:false,columnOrderBusy:false,board:null,boardUi:null,boardPageBusy:false,boardPageError:'',issues:[],edit:false,boardManage:false,
   view:'overview',boardId:null,tab:'items',fuelTrackSection:'dashboard',fuelTrackAnalyticsView:'fuel-price',fuelTrackAnalyticsRange:'all',fuelTrackAnalyticsMetric:'both',fuelTrackRequestFilters:{...FUELTRACK_REQUEST_FILTER_DEFAULTS},fuelTrackRequestScope:'',fuelTrackBackend:null,fuelTrackBackendBusy:false,fuelTrackBackendError:'',fuelTrackPreflight:null,fuelTrackPreflightBusy:false,fuelTrackPendingSubmission:null,fuelTrackReceiptLink:null,fuelTrackRefuelingDialog:null,fuelTrackActivity:null,fuelTrackActivityBusy:false,fuelTrackActivityError:'',fuelTrackActivityFilters:{...FUELTRACK_ACTIVITY_FILTER_DEFAULTS},loading:false,loadingIssues:false,frtFinance:null,frtFinanceBusy:false,frtFinanceRunId:0,frtFinanceView:'tracker',frtStatusFilter:'all',frtSearchQuery:'',frtFilingFilter:'all',frtDateFrom:'',frtDateTo:'',frtPage:0,frtRouteCompanyCode:null,frtRouteAction:'',frtRouteSection:'',frtReturnScrollTop:0,frtFinanceScopeKey:'',ttStandalone:false,frtStandalone:false,tlStandalone:false,fuelTrackStandalone:false,fuelTransStandalone:false,ttBoardGpsEligible:false,ttBoardAttendance:null,ttAttendance:null,ttOjtSelected:null,ttOjtSnapshot:null,ttOjtBusy:false,ttOjtError:'',ttOjtSuccess:'',ttOjtPending:false,ttClockPending:null,ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,ttBusy:false,ttError:'',ttSuccess:'',ttClockCorrectionNotice:'',ttClockStage:'idle',ttGeoPromptVisible:false,ttGeoPermission:'unknown',ttGeoMessage:'',ttRunId:0,ttReportPeriod:'all',ttReportFilters:{...TT_REPORT_DEFAULT_FILTERS},ttCalendarMonth:'',ttCalendarSelectedDay:'',ttOtFilters:{...TT_OT_DEFAULT_FILTERS},ttOtManualVisibleCount:50,ttOtExpandedRequestIds:[],ttOtModalOpen:false,ttOtDraft:{},ttHoursWeekOffset:0,ttHoursMonth:'',ttHoursSelectedDay:'',ttTeam:null,ttTeamBusy:false,ttTeamError:'',ttTeamRunId:0,ttTeamFilters:{search:'',role:'All',layout:'list'},ttMonitor:null,ttMonitorHistory:[],ttMonitorBusy:false,ttMonitorError:'',ttMonitorRunId:0,ttLogGpsData:null,ttLogGpsBusy:false,ttLogGpsError:'',ttLogGpsErrorRecordId:'',ttLogGpsRunId:0,ttLogGpsCacheAt:0,ttLogExpandedIds:[],ttLogSelectedIds:[],ttLogAdminEditor:null,ttLogAdminDeleteConfirm:null,ttLogAdminBusy:false,ttLogAdminError:'',ttLogAdminSuccess:'',ttGpsData:null,ttGpsBusy:false,ttGpsError:'',ttGpsRunId:0,ttGpsCacheAt:0,ttGpsView:'map',ttGpsFilters:{},ttGeofence:null,ttGeofenceDraft:{},ttGeofenceAssignDraft:{},ttGeofenceBusy:false,ttGeofenceError:'',ttGeofenceSuccess:'',ttGeofenceRunId:0,ttMapConsent:true,ttMapConsentIdentity:'',ttView:'clock',ttEmployeesSearch:'',ttEmployeesTab:'directory',ttEmployeesDepartment:'',ttOverviewFilters:{search:'',location:'all',department:'all',status:'all',sort:'newest'},ttLogFilters:{...TT_LOG_INITIAL_FILTERS},frtFinanceDetail:null,frtFinanceDetailBusy:false,frtFinanceDetailId:null,frtFinanceDetailRevision:0,filter:'',error:null,authBusy:false,acceptance:null,acceptanceBusy:false,boardTtSignedResult:null,boardTtSignedBusy:false,pagesAcceptance:null,pagesBusy:false,nativeAcceptance:null,nativeBusy:false,foundationRows:[],foundationBusy:false,provisionBusy:false,foundationLog:[],foundationError:'',foundationTesting:false,foundationTestResult:null,securityBusy:false,securityResult:null,securityProgress:[],securityWriteBusy:false,securityWriteResult:null,frtSecurityBusy:false,frtSecurityResult:null,ci07Busy:false,ci07Result:null,ci07RunId:0,sec14Busy:false,sec14Result:null,sec14RunId:0,sec14DenialBusy:false,sec14DenialResult:null,sec14DenialRunId:0,sec07Busy:false,sec07Result:null,sec09Busy:false,sec09Result:null,sec09RunId:0,sec10Busy:false,sec10Result:null,sec10RunId:0,effectiveAccessBusy:false,effectiveAccessResult:null,effectiveAccessRunId:0,securityBoardsError:'',tradeLinkSetupBusy:false,tl03ReadBusy:false,tl03ReadResult:null,tl03ReadRunId:0,tl03RevokeArmed:false,tl03RevokedReport:null,ws01B2Busy:false,ws01B2Result:null,ws01B2RunId:0,ws02dB3Busy:false,ws02dB3Report:null,ws02dB3RunId:0,ws02dB3HttpsBusy:false,ws02dB3HttpsReport:null,ws02dB3HttpsRunId:0,ws02dB3RlsBusy:false,ws02dB3RlsReport:null,ws02dB3RlsRunId:0,ws02dB3HandoffPending:false,ws02dB3RevokeArmed:false,ws02dB3RevokedReport:null,b2QaBusy:false,b2QaReport:null,b2QaRunId:0,b4QaBusy:false,b4QaReport:null,b4QaRunId:0,phaseBDenialBusy:false,phaseBDenialReport:null,phaseBDenialRunId:0,tradeLinkSection:'overview',tradeLinkModuleRole:'',tradeLinkActivity:null,tradeLinkActivityBusy:false,tradeLinkActivityRunId:0,tradeLinkActivityError:'',tradeLinkAnalytics:null,tradeLinkAnalyticsBusy:false,tradeLinkAnalyticsRunId:0,tradeLinkAnalyticsError:'',tradeLinkDraft:initialTradeLinkDraftView(),roleVerified:false,adminVerified:false,roleData:null,roleTab:'roles',applicationRoleTabModule:null,applicationRoleTab:'application',toolTraceabilityRoleAvailable:false,roleBusy:false,roleError:'',userRoleData:null,userRoleSelected:null,userRoleSection:'applications',userRoleBoardSearch:'',userRoleBatchMode:false,userRoleBatchSelected:[],userRoleBatchMemberSearch:'',userRoleApplicationSearch:'',userRoleBatchIdentity:'',userRoleBatchScope:'module',userRoleBatchResource:'',userRoleBatchRole:'',userRoleBatchAction:'assign',userRoleBatchModulesSelected:[],userRoleBatchModuleRoles:{},userRoleNativeBatchResults:[],userRoleBusy:false,userRoleError:'',systemAdminData:null,systemAdminBusy:false,systemAdminError:''};
 // Reuse the current signed Fund Tracker board context only for same-session route transitions.
-let frtNativeContextCache=null;
+let frtRouteScope=null;
+let deferredBoardCatalog=false;
 // A work plan is an unsaved, signed-scope draft until Clock In succeeds.
 const ttWorkNoteDraft=createTimeTrackerWorkNoteDraft();
 function timeTrackerWorkNoteScope(internId=''){
@@ -780,7 +781,7 @@ function applicationReadPending(){
   (state.view==='board'&&state.loading===true)||
   (['board','talkbox'].includes(state.view)&&!!state.nativeInitialRead)||
   (state.view==='board'&&state.tab==='attendance'&&state.ttReadLoading===true)||
-  (state.view==='board'&&state.tab==='finance'&&state.frtFinanceBusy===true)||
+  (state.view==='fund-tracker'&&state.frtFinanceBusy===true)||
   (state.view==='board'&&state.boardId===FUELTRACK_V3_ID&&state.fuelTrackBackendBusy===true)||
   (state.view==='talkbox'&&talkBoxState.busy===true&&!talkBoxState.page)||
   tradeLinkInitialRead;
@@ -1671,7 +1672,8 @@ function handleProjectLeadsHash(nextHash){
 }
 function appSidebarPilotNavigation(){
  const shared=isSharedOjtActor()||state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN';
- const fundTrackerActive=state.view==='board'&&state.boardId===FRT_BOARD_ID&&state.tab==='finance';
+ const fundTrackerActive=state.view==='fund-tracker'||
+  (state.view==='board'&&state.boardId===FRT_BOARD_ID&&state.tab==='finance');
  const fundTrackerReady=fundTrackerActive&&state.frtFinance?.status==='PASS';
  const signedScope=auth.isSignedIn&&!state.workspaceTransitionPending&&state.context?.user_id===auth.userId;
  const fuelTrackActive=state.view==='board'&&state.boardId===FUELTRACK_V3_ID&&state.tab==='fueltrack';
@@ -3276,7 +3278,7 @@ function mountFundTrackerPresentation(){
  pendingFundTrackerRegistry=null;
  const container=root.querySelector('[data-frt-react-host]');
  if(!container||!candidate)return;
- const current=()=>container.isConnected&&state.view==='board'&&state.tab==='finance'&&
+ const current=()=>container.isConnected&&isFundTrackerFinanceView()&&
   state.frtFinanceView==='tracker'&&!state.frtFinanceBusy&&!state.workspaceTransitionPending&&
   auth.isSignedIn&&auth.userId===candidate.userId&&state.context?.user_id===candidate.userId&&
   state.context?.workspace_id===candidate.workspaceId&&state.boardId===candidate.boardId&&
@@ -3465,7 +3467,6 @@ function boardPage(){
   application:state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':'Board'
  });
  if(state.ttStandalone&&!state.board)return renderBoardLoadingError(state.error,{application:'TimeTracker'});
-  if(state.frtStandalone&&!state.board)return renderBoardLoadingError(state.error,{application:'Fund Tracker'});
  if(state.tlStandalone&&!state.board)return renderTradeLinkRouteUnavailable(state.error);
  if(state.fuelTrackStandalone&&!state.board)return renderFuelTrackRouteUnavailable(state.error);
  if(state.fuelTransStandalone&&!state.board)return renderFuelTransRouteUnavailable(state.error);
@@ -3984,7 +3985,8 @@ function render(){
  if(state.view!=='fm1')fm1Module?.unmountFm1Application();
  preserveTimeTrackerLogExpansion();
  captureTradeLinkTabMotion(root);
- if(state.view==='board')shell(boardPage());
+ if(state.view==='fund-tracker')shell(state.error?renderBoardLoadingError(state.error,{application:'Fund Tracker'}):renderFundTrackerApplication());
+ else if(state.view==='board')shell(boardPage());
  else if(state.view==='acceptance'&&state.roleVerified===true)shell(renderPagesAcceptance({qaBoard:state.boards.find(b=>b.name===QA_BOARD_NAME),result:state.pagesAcceptance,running:state.pagesBusy,nativeResult:state.nativeAcceptance,nativeRunning:state.nativeBusy}));
  else if(state.view==='foundation'&&state.roleVerified===true)shell(renderFoundation({
    rows:state.foundationRows,loading:state.foundationBusy,provisioning:state.provisionBusy,
@@ -4464,7 +4466,7 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
  // even during a route/tab transition when the tab key is temporarily stale.
  const nativeModuleId=view==='board'?nativeApplicationModuleForBoardId(boardId):null;
  // Board broadcasts carry identifiers only; the server remains authoritative.
- if(reason==='broadcast'&&!boardChanged&&view==='board')return true;
+ if(reason==='broadcast'&&!boardChanged&&(view==='board'||view==='fund-tracker'))return true;
  let who;
  try{
   who=await auth.getVerifiedUser();
@@ -4507,6 +4509,27 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
     503,'WORKSPACE_CONTEXT_CHANGED')
   });
   return false;
+ }
+ // Fund Tracker refreshes only signed app data, never a board snapshot/catalog.
+ if(view==='fund-tracker'){
+  state.context=mergeProfileAvatarContext(state.context,current);state.user=auth.session?.user;
+  if(reason==='broadcast')return true;
+  try{
+   const scope=await readFundTrackerRouteContext({auth,api:db,currentContext:()=>state.context});
+   if(!isCurrent())return false;
+   frtRouteScope=scope;
+  }catch(error){
+   if(!isCurrent())return false;
+   frtRouteScope=null;state.frtFinance=null;state.frtFinanceDetail=null;
+   state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;
+   state.error=errorMessage(error);
+   if(modal?.querySelector('[data-frt-collab-close]'))hideModal();
+   render();return false;
+  }
+  if(platformSyncEditInProgress())return false;
+  state.error=null;
+  await loadFRTFinance(state.frtRouteCompanyCode,serial,state.frtSearchQuery,{background:true});
+  return isCurrent();
  }
  // Material Sourcing revalidates application entry independently of generic board access.
  if(view==='board'&&boardId===MATERIAL_SOURCING_BOARD_ID&&tab==='sourcing'){
@@ -5005,9 +5028,10 @@ async function refreshVerifiedWorkspace(request){
  // before committing either result. Generic routes keep catalog failure fatal;
  // overview/native routes may continue through their own signed data contracts.
  const signedId=state.context?.user_id,signedWorkspace=state.context?.workspace_id;
+ const skipCatalog=isFundTrackerEntryHash(location.hash);
  const allowBoardListFailure=workspaceRouteAllowsBoardCatalogFallback(location.hash);
  const {boards,bootstrapVerified,adminVerified,boardCatalogError}=await readWorkspaceStartup({
-  listBoards:()=>startupCriticalPath.measure('board-list',()=>db.boards('active')),
+  listBoards:()=>skipCatalog?Promise.resolve([]):startupCriticalPath.measure('board-list',()=>db.boards('active')),
   verifyBootstrap:()=>startupCriticalPath.measure('bootstrap-role',()=>roleConfig.bootstrapVerified()),
   verifyAdmin:()=>startupCriticalPath.measure('admin-role',()=>roleConfig.adminVerified()),
   isCurrent:()=>auth.isSignedIn&&auth.userId===signedId&&
@@ -5015,7 +5039,8 @@ async function refreshVerifiedWorkspace(request){
   allowBoardListFailure
  });
  state.boardCatalogError=boardCatalogError?errorMessage(boardCatalogError):'';
- state.boards=boards;
+ if(!skipCatalog||workspaceIdentityChanged)state.boards=boards;
+ deferredBoardCatalog=skipCatalog&&(workspaceIdentityChanged||deferredBoardCatalog);
  state.user=auth.session?.user;
  // Both role classifications remain fresh, signed, server-authoritative reads.
  state.roleVerified=bootstrapVerified;
@@ -5470,39 +5495,11 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
   state.boardId===boardId&&state.board?.board?.id===boardId&&
   state.board.board.workspace_id===state.context?.workspace_id&&
   state.context?.user_id===auth.userId&&auth.isSignedIn;
- const reuseFundTrackerBoard=tab==='finance'&&state.frtStandalone===true&&
-  state.view==='board'&&!state.loading&&!state.error&&state.boardId===boardId&&
-  state.tab==='finance'&&state.board?.board?.id===boardId&&
-  moduleByBoardName(state.board.board.name)?.key==='frt'&&
-  state.board.board.workspace_id===state.context?.workspace_id&&
-  state.context?.user_id===auth.userId&&auth.isSignedIn;
  if(state.bulk02Access?.boardId!==boardId)clearBulkActivation();
  const mrhScope=[auth.userId,state.context?.workspace_id,boardId].join('|');
  if(state.mrhTrackerScope!==mrhScope){state.mrhTrackerScope=mrhScope;
   state.mrhTrackerFilters={...MATERIAL_TRACKER_DEFAULT_FILTERS};state.mrhAddView=false;state.mrhAddBusy=false;}
  const seq=++routeSerial;
- if(reuseFundTrackerBoard){
-  state.error=null;
-  const pending=pendingNativeSearchSelection?.applicationId==='frt'&&
-   pendingNativeSearchSelection.userId===auth.userId&&
-   pendingNativeSearchSelection.workspaceId===state.context?.workspace_id&&
-   pendingNativeSearchSelection.boardId===boardId?pendingNativeSearchSelection:null;
-  // Keep the previous signed view until the requested snapshot is ready.
-  // loadFRTFinance marks the read pending before rendering; publishing the new
-  // route here would display the old snapshot as if navigation had completed.
-  await loadFRTFinance(pending?.navigationScope||state.frtRouteCompanyCode||
-   state.frtFinance?.companyCode||null,seq,pending?.query||state.frtSearchQuery);
-  if(seq===routeSerial&&pending&&
-     state.frtFinance?.requests?.some(row=>row.requestId===pending.recordId))
-   await loadFRTFinanceDetail(pending.recordId,seq);
-  if(seq===routeSerial&&pending&&pendingNativeSearchSelection===pending)
-   pendingNativeSearchSelection=null;
-  if(seq===routeSerial&&!pending&&state.frtReturnScrollTop>0){
-   window.scrollTo({top:state.frtReturnScrollTop,behavior:'auto'});
-   state.frtReturnScrollTop=0;
-  }
-  return;
- }
  state.groupEditId=null;state.groupEditBusy=false;state.inlineCell=null;state.inlineCellBusy=false;state.ttBoardGpsEligible=false;state.ttBoardAttendance=tab==='items'?{status:'LOADING'}:null;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';
  if(state.boardId!==boardId||state.tab!=='attendance'){
   state.ttAutoClockoutRunId++;state.ttAutoClockoutBusy=false;
@@ -8153,6 +8150,16 @@ async function loadIssues(seq=routeSerial){
  }catch(err){if(seq===routeSerial)notice(err);}
  finally{if(seq===routeSerial){state.loadingIssues=false;render();}}
 }
+function isFundTrackerEntryHash(hash){
+ const [section,board]=hash.split('?')[0].replace(/^#\/?/,'').split('/');
+ return section==='fund-tracker'||(section==='boards'&&board===FRT_BOARD_ID);
+}
+function isFundTrackerFinanceView(){
+ if(state.view==='fund-tracker')return !!frtRouteScope&&auth.isSignedIn&&frtRouteScope.userId===auth.userId&&
+  frtRouteScope?.workspaceId===state.context?.workspace_id&&state.context?.user_id===auth.userId&&
+  !state.workspaceTransitionPending;
+ return state.view==='board'&&state.tab==='finance'&&moduleByBoardName(state.board?.board?.name)?.key==='frt';
+}
 function currentFundTrackerNavigationOptions(overrides={}){
  return {
   view:state.frtFinanceView,
@@ -8204,8 +8211,7 @@ function finishFundTrackerRouteActions(){
  }
 }
 async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=state.frtSearchQuery||'',{background=false}={}){
- if(state.view!=='board'||state.tab!=='finance'||
-    moduleByBoardName(state.board?.board?.name)?.key!=='frt')return;
+ if(!isFundTrackerFinanceView())return;
  void prepareFundTrackerRegistryReact();
  const runId=++state.frtFinanceRunId;
  const identity=state.context?.user_id;
@@ -8227,7 +8233,12 @@ async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=state
   }
   if(runId===state.frtFinanceRunId&&seq===routeSerial&&auth.isSignedIn&&
      state.context?.user_id===identity&&state.context?.workspace_id===workspace){
+   const detailStillAuthorized=result?.status==='PASS'&&result.role===state.frtFinance?.role;
    state.frtFinance=result;
+   if(preserveCurrent&&!detailStillAuthorized){
+    state.frtFinanceDetail=null;state.frtFinanceDetailId=null;
+    state.frtFinanceDetailBusy=false;state.frtFinanceDetailRevision++;
+   }
    if(result?.status==='PASS'){
     state.frtRouteCompanyCode=result.companyCode;
     state.frtFinanceScopeKey=identity+'|'+workspace;
@@ -8250,10 +8261,9 @@ async function loadFRTDetailCollaboration(workspaceId,companyCode,requestId){
   actor:{currentUserId:auth.userId,currentUserName:name()}};
 }
 async function loadFRTFinanceDetail(requestId,seq=routeSerial){
- if(state.view!=='board'||state.tab!=='finance'||!auth.isSignedIn||
+ if(!isFundTrackerFinanceView()||!auth.isSignedIn||
     state.frtFinanceBusy||state.frtFinanceDetailBusy||
-    state.frtFinance?.status!=='PASS'||state.frtFinance?.companyCode===null||
-    moduleByBoardName(state.board?.board?.name)?.key!=='frt')return;
+    state.frtFinance?.status!=='PASS'||state.frtFinance?.companyCode===null)return;
  const ids=(state.frtFinance.requests||[]).map(r=>r.requestId);
  if(!ids.includes(requestId))return;
  const revision=++state.frtFinanceDetailRevision;
@@ -8314,10 +8324,7 @@ function navigateGlobalSearchResult(item){
  }
  if(item.native===true&&item.applicationId==='frt'&&
    item.recordId&&item.navigationScope){
-  pendingNativeSearchSelection={applicationId:'frt',recordId:item.recordId,
-   navigationScope:item.navigationScope,query:item.query,boardId:FRT_BOARD_ID,
-   userId:auth.userId,workspaceId:state.context?.workspace_id};
-  const base=item.href||('#/boards/'+FRT_BOARD_ID+'/finance/record/'+encodeURIComponent(item.navigationScope)+'/'+encodeURIComponent(item.recordId));
+  const base=fundTrackerRecordHref(item.navigationScope,item.recordId);
   const target=base+'?q='+encodeURIComponent(item.query||'');
   if(location.hash===target)void onRoute().catch(error=>notice(error));
   else location.hash=target;
@@ -8550,6 +8557,7 @@ async function onRoute(){
   approvedRouteHash=destination;
   return onRoute();
  }
+ if(parts[0]!=='fund-tracker')frtRouteScope=null;
  if(parts[0]!=='fund-tracker'&&state.frtFinanceBusy){
   state.frtFinanceRunId++;
   state.frtFinanceBusy=false;
@@ -8578,6 +8586,19 @@ async function onRoute(){
   state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkSection='overview';
  }
  if(parts[0]!=='fm1')fm1Module?.unmountFm1Application();
+ if(deferredBoardCatalog&&!isFundTrackerEntryHash(hash)){
+  const actor=auth.userId,workspace=state.context?.workspace_id;
+  try{
+   const boards=await db.boards('active');
+   if(!auth.isSignedIn||auth.userId!==actor||state.context?.workspace_id!==workspace||
+      location.hash!==hash)return;
+   state.boards=boards;state.boardCatalogError='';deferredBoardCatalog=false;
+  }catch(error){
+   if(!auth.isSignedIn||auth.userId!==actor||state.context?.workspace_id!==workspace||
+      location.hash!==hash)return;
+   state.boardCatalogError=errorMessage(error);
+  }
+ }
  const applicationRoute=workspaceApplicationRouteAccess(hash,state.context?.workspace_id);
  const auxiliaryDenied=normalizeAuxiliaryApplicationAccess(state.context?.auxiliary_application_access)?.[applicationRoute.application?.id]===false;
  if(!applicationRoute.allowed||auxiliaryDenied){
@@ -8843,44 +8864,31 @@ async function onRoute(){
  if(parts[0]==='fund-tracker'){
   state.frtStandalone=true;
   const routeRead=beginApplicationRouteRead('Fund Tracker');
-  const cachedFundTrackerContext=reuseFRTNativeContext(frtNativeContextCache,{
-   isSignedIn:auth.isSignedIn,userId:auth.userId,accessToken:auth.accessToken,
-   workspaceId:state.context?.workspace_id,contextUserId:state.context?.user_id,view:state.view,tab:state.tab,
-   frtStandalone:state.frtStandalone,financeStatus:state.frtFinance?.status,
-   boardId:state.boardId,board:state.board?.board
-  });
-  let fundTrackerContext=cachedFundTrackerContext;
+  const seq=routeSerial;
+  const frtRoute=parseFundTrackerApplicationRoute(hash);
+  const selectedRecord=frtRoute.record;
+  let scope;
   try{
-   if(!fundTrackerContext){
-    frtNativeContextCache=null;
-    const fundTrackerContextScope={userId:auth.userId,accessToken:auth.accessToken,
-     workspaceId:state.context?.workspace_id};
-    fundTrackerContext=await db.nativeApplicationBoardContext('fund-released-tracker');
-    if(auth.isSignedIn&&auth.userId===fundTrackerContextScope.userId&&
-       state.context?.user_id===fundTrackerContextScope.userId&&
-       auth.accessToken===fundTrackerContextScope.accessToken&&
-       state.context?.workspace_id===fundTrackerContextScope.workspaceId){
-     frtNativeContextCache=createFRTNativeContextCache(fundTrackerContext,fundTrackerContextScope);
-    }
-   }
+   scope=await readFundTrackerRouteContext({auth,api:db,currentContext:()=>state.context});
   }catch(error){
    if(!finishApplicationRouteRead(routeRead))return;
-   routeSerial++;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;
-   state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;
+   frtRouteScope=null;
+   state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;
+   state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;
    state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
-   state.error='Fund Tracker native application access is unavailable: '+errorMessage(error);
-   state.view='board';render();return;
+   state.edit=false;state.boardManage=false;state.tab='finance';state.view='fund-tracker';
+   state.error='Fund Tracker access is unavailable: '+errorMessage(error);
+   boardCacheChannel.stop();render();return;
   }
   if(!finishApplicationRouteRead(routeRead))return;
-  const fundTrackerBoard=fundTrackerContext.board;
-  const frtRoute=parseFundTrackerApplicationRoute(hash)||{
-   view:'tracker',companyCode:null,statusFilter:'all',filingStatus:'all',
-   searchQuery:'',dateFrom:'',dateTo:'',page:0,action:'',section:'',query:routeQuery,record:null
-  };
-  const selectedRecord=frtRoute.record||parseFundTrackerRecordRoute(parts);
+  frtRouteScope=scope;
+  pendingBoardContent=null;
+  boardCacheChannel.stop();
+  state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
+  state.edit=false;state.boardManage=false;state.error=null;state.tab='finance';state.view='fund-tracker';
   state.frtFinanceView=selectedRecord?'tracker':frtRoute.view;
   state.frtStatusFilter=frtRoute.statusFilter;
-  state.frtSearchQuery=frtRoute.searchQuery||(selectedRecord?frtRoute.query:'');
+  state.frtSearchQuery=frtRoute.searchQuery;
   state.frtFilingFilter=frtRoute.filingStatus;
   state.frtDateFrom=frtRoute.dateFrom;
   state.frtDateTo=frtRoute.dateTo;
@@ -8888,24 +8896,16 @@ async function onRoute(){
   state.frtRouteCompanyCode=selectedRecord?.companyCode||frtRoute.companyCode;
   state.frtRouteAction=frtRoute.action;
   state.frtRouteSection=frtRoute.section;
-  if(fundTrackerBoard&&selectedRecord){
-   pendingNativeSearchSelection={applicationId:'frt',recordId:selectedRecord.requestId,
-    navigationScope:selectedRecord.companyCode,query:frtRoute.query||routeQuery,
-    boardId:fundTrackerBoard.id,userId:auth.userId,workspaceId:state.context?.workspace_id};
-  }else if(pendingNativeSearchSelection?.applicationId==='frt'){
-   pendingNativeSearchSelection=null;
+  await loadFRTFinance(state.frtRouteCompanyCode,seq,selectedRecord?'':state.frtSearchQuery);
+  if(seq!==routeSerial||location.hash!==hash)return;
+  if(selectedRecord&&state.frtFinance?.requests?.some(row=>row.requestId===selectedRecord.requestId))
+   await loadFRTFinanceDetail(selectedRecord.requestId,seq);
+  if(seq!==routeSerial||location.hash!==hash)return;
+  if(!selectedRecord&&state.frtReturnScrollTop>0){
+   window.scrollTo({top:state.frtReturnScrollTop,behavior:'auto'});
+   state.frtReturnScrollTop=0;
   }
-  if(!fundTrackerBoard?.id){
-   routeSerial++;
-   state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;
-   state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;
-   state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
-   state.error='The canonical Fund Released Tracker application board is unavailable in this workspace.';
-   state.view='board';render();return;
-  }
-  await loadBoard(fundTrackerBoard.id,'finance',null,null,fundTrackerContext);
-  if(location.hash===hash&&state.view==='board'&&state.boardId===fundTrackerBoard.id)
-   finishFundTrackerRouteActions();
+  finishFundTrackerRouteActions();
   return;
  }
  if(parts[0]==='time-tracker'){
@@ -9003,7 +9003,7 @@ async function onRoute(){
   if(parts[1]===FRT_BOARD_ID){
    const canonical=parts[2]==='finance'&&parts[3]==='record'&&parts[4]&&parts[5]?
     fundTrackerRecordHref(parts[4],parts[5]):FUND_TRACKER_APPLICATION_ROUTE;
-   history.replaceState(null,'',location.pathname+location.search+canonical);
+   history.replaceState(null,'',location.pathname+location.search+canonical+hash.slice(routePath.length));
    return onRoute();
   }
   if(parts[1]===FUELTRACK_V3_ID){
@@ -9347,7 +9347,7 @@ function openFRTCollabPanel(title,body,{editor=false}={}){
  return view;
 }
 function frtPanelIsCurrent(view,{seq,workspaceId,boardId,userId}){
- return modal===view&&seq===routeSerial&&state.view==='board'&&state.tab==='finance'&&
+ return modal===view&&seq===routeSerial&&isFundTrackerFinanceView()&&
   state.boardId===boardId&&state.context?.workspace_id===workspaceId&&
   state.context?.user_id===userId&&auth.isSignedIn&&auth.userId===userId;
 }
@@ -18285,7 +18285,7 @@ root.addEventListener('change',event=>{
   }
  }
 
- if(event.target.id==='frt-status-filter'&&state.view==='board'&&state.tab==='finance'){
+ if(event.target.id==='frt-status-filter'&&isFundTrackerFinanceView()){
   // The register form owns all five draft filters until Apply filters submits them.
   // Re-rendering on a select change discards the other unsaved inputs.
   if(event.target.closest('[data-frt-search-form]'))return;
@@ -19373,6 +19373,9 @@ window.addEventListener('hashchange',()=>{
   location.replace(approvedRouteHash);
   return;
  }
+ // A committed navigation cannot keep the prior request's attachment panel.
+ // Same-route refresh still preserves an open panel and its selected file.
+ if(state.frtStandalone===true&&nextHash!==approvedRouteHash&&modal?.querySelector('[data-frt-attachment-upload]'))hideModal();
  checkpointTradeLinkRecovery();
  tradeLinkRecoveryEditor=null;
  const materialView=materialSourcingView(nextHash);
