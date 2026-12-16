@@ -50,7 +50,9 @@ BEGIN
  PERFORM public.frt_request_action(ws,req,'liquidation/approve','{}'::jsonb);
  snap:=public.frt_liquidation_snapshot(ws,req);
  IF snap->>'liquidationStatus'<>'APPROVED' OR snap->'submissions'->0->>'reviewedAt' IS NULL
- THEN RAISE EXCEPTION 'First partial submission approval was not recorded'; END IF;
+  OR snap->>'revision'=stale_snap->>'revision'
+  OR (snap->'submissions'->0->>'reviewedAt')::timestamptz < (snap->'submissions'->0->>'submittedAt')::timestamptz
+ THEN RAISE EXCEPTION 'First partial approval did not advance the revision and review timestamp'; END IF;
 
  payload2:=jsonb_build_object('detailVersion',1,'items',items2,'attachments','[]'::jsonb,
   'notes','Second partial','submissionKey',key2,'submissionMode','PARTIAL','expectedRevision',snap->>'revision');
