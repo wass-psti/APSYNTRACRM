@@ -588,9 +588,10 @@ export class DomainApi {
      throw changedScope();
     }
     const recoverUnscopedInvalidation=this.contextInvalidationReason==='uncategorized-operation';
-    const recoverInitialReset=allowInitialRecovery&&this.contextInvalidationReason==='explicit-reset';
-    const recoverableInvalidation=recoverUnscopedInvalidation||recoverInitialReset;
-    const singleUncategorizedInvalidation=this.contextReadGeneration===generation+1;
+    const recoverExplicitReset=this.contextInvalidationReason==='explicit-reset'&&
+     (allowInitialRecovery||validUuid(expectedWorkspaceId));
+    const recoverableInvalidation=recoverUnscopedInvalidation||recoverExplicitReset;
+    const singleContextInvalidation=this.contextReadGeneration===generation+1;
     const unresolvedUncategorized=this.uncategorizedPending.size>0;
     const intendedScope=validUuid(expectedWorkspaceId)?expectedWorkspaceId:
      (recoverableInvalidation?originalScope:null);
@@ -601,7 +602,7 @@ export class DomainApi {
     // Only a validated original workspace can be carried to that fresh pair.
     if(originalScope)Object.defineProperty(invalidated,'originalWorkspaceId',{value:originalScope});
     if(!retryInvalidated||!recoverableInvalidation||!intendedScope||originalScope!==intendedScope||
-       unresolvedUncategorized||(recoverUnscopedInvalidation&&!singleUncategorizedInvalidation)){
+       unresolvedUncategorized||!singleContextInvalidation){
      record('superseded',!!intendedScope&&!!originalScope&&intendedScope!==originalScope);
      throw invalidated;
     }
