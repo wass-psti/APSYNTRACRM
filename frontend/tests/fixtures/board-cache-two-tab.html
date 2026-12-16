@@ -49,7 +49,28 @@ async function directRead(){return api.board(BOARD);}
 async function mutate(){return api.rpc('wm_board_group_cas',{p_board_id:BOARD,p_action:'rename'});}
 function stats(){return {...activity,revision:activity.lastBoard?.board?.updated_at||null,
   data:activity.lastBoard?.board?.name||null};}
-function signOut(){channel?.stop();api?.invalidateBoardCache();auth.isSignedIn=false;return true;}
+function signOut(){
+ channel?.stop();
+ api?.invalidateBoardCache(null,{reason:'session-reset'});
+ auth.isSignedIn=false;
+ return true;
+}
+function transitionWorkspace(workspaceId){
+ identity={...identity,workspaceId};
+ api.invalidateBoardCache(null,{reason:'workspace-transition'});
+ return true;
+}
+function changeActor(userId){
+ identity={...identity,userId};
+ auth.userId=userId;
+ api.invalidateBoardCache(null,{reason:'session-reset'});
+ return true;
+}
+function changeToken(token){
+ auth.accessToken=token;
+ api.invalidateBoardCache(null,{reason:'session-reset'});
+ return true;
+}
 function startContext(){
  readCount=0;
  releaseRead=null;
@@ -58,11 +79,16 @@ function startContext(){
 }
 async function finishContext(){
  releaseRead();
- const result=await contextRead;
- return {workspaceId:result.workspace_id,reads:readCount};
+ try{
+  const result=await contextRead;
+  return {ok:true,workspaceId:result.workspace_id,reads:readCount};
+ }catch(error){
+  return {ok:false,code:error?.code||null,message:error.message,reads:readCount};
+ }
 }
 window.acceptance={setup,navigate,directRead,mutate,stats,signOut,scope:()=>identity,
  startContext,finishContext,publishWideHint:()=>channel.publish(null),
- invalidateContext:()=>api.invalidateBoardCache(null,{reason:'workspace-transition'}),
+ invalidateContext:()=>api.invalidateBoardCache(null,{reason:'explicit-reset'}),
+ transitionWorkspace,changeActor,changeToken,
  contextGeneration:()=>api.contextReadGeneration};
 </script></body></html>

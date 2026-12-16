@@ -162,6 +162,9 @@ const BOARD_READ_RPC=new Set([
  'frt_bootstrap','frt_board_list_safe','frt_board_dashboard_safe',
  'frt_liquidation_aging_company','frt_restricted_request_detail','frt_ic_snapshot','frt_bank_execution_snapshot',
  'frt_archive_list','frt_reference_read','frt_edit_request_snapshot',
+ 'frt_assignable_people','frt_request_assignment','frt_liquidation_snapshot','frt_list_saved_recipients',
+ 'mrh_board_item_tasks_read','mrh_pricing_board_projection','mrh_pricing_context',
+ 'mrh_procurement_read','mrh_read_forex_board_rates','mrh_read_quote_pricing_links','mrh_review_selected_quote_pricing',
  'charter_dispatch',
  'has_module_access','list_module_directory','list_module_state',
  // Signed STABLE, self-only FuelTrans edit receipt; never invalidate board reads.
@@ -207,7 +210,9 @@ const BOARD_MUTATION_RPC=new Set([
  'toolbox_issues_reply_update','toolbox_issues_unregister_attachment',
  'toolbox_issues_confirm_attachment_purged',
  'toolbox_issues_timer_start','toolbox_issues_timer_stop',
- 'mrh_board_item_tasks_write','mrh_create_material_atomic','mrh_requestor_register_create_v1','mrh_sourcing_sensitive_write',
+ 'mrh_board_item_tasks_write','mrh_create_material_atomic','mrh_edit_material_atomic',
+ 'mrh_save_pricing_atomic','mrh_save_selected_quote_pricing',
+ 'mrh_requestor_register_create_v1','mrh_sourcing_sensitive_write',
  'fueltrack_v3_submit','fueltrack_v3_decide',
  'fueltrack_v3_mark_refueled','fueltrack_v3_complete','fueltrack_v3_attach_receipt',
  'timetracker_attendance_commit_v2',
@@ -222,7 +227,7 @@ const BOARD_MUTATION_RPC=new Set([
  // Fund Release Tracker, role and profile writes.
  'frt_add_comment','frt_assign_request_person','frt_create_request','frt_ic_create_obligation',
  'frt_ic_record_settlement','frt_record_bank_execution','frt_request_action',
- 'frt_request_assignment','frt_restore_request','frt_save_recipient','frt_set_recipient_qr',
+ 'frt_restore_request','frt_save_recipient','frt_set_recipient_qr',
  'frt_set_request_filing_status','frt_submit_liquidation_v2','frt_update_request_date_cas',
  'frt_correct_request_payee_cas','frt_register_attachment','frt_edit_request_cas',
  'apsyntra_crm_platform_role_set','apsyntra_role_manage_user_access',
@@ -236,7 +241,8 @@ const BOARD_MUTATION_RPC=new Set([
 // Domain writes outside the board data model must not flush unrelated board
 // snapshots or publish board mutation broadcasts.
 const DOMAIN_MUTATION_RPC=new Set([
- 'apsyntra_org_teams_change',
+ 'apsyntra_org_teams_change','frt_update_company_profile_v2',
+ 'mrh_capture_forex_board_fx','mrh_capture_latest_fx','mrh_procurement_apply',
  // This catalog RPC lazily initializes the existing department catalog.
  // It is VOLATILE in production and must not receive read retries/coalescing.
  'timetracker_department_catalog_snapshot',
@@ -249,6 +255,9 @@ const DOMAIN_MUTATION_RPC=new Set([
 ]);
 
 const NON_BOARD_DOMAIN_RPC=new Set([
+ // Volatile receipt lookup takes a transaction advisory lock; do not coalesce
+ // or retry it, but it must not invalidate an unrelated signed workspace read.
+ 'mrh_material_create_receipt',
  'material_request_hub_bootstrap','material_request_hub_directory',
  'material_request_hub_list_requests','material_request_hub_get_request',
  'fm1_service_status_v1','fm1_list_tickets_v1','fm1_ticket_detail_v1',
@@ -273,6 +282,7 @@ export class DomainApi {
   this.readRequests=new Map();
   this.effectiveAccessPending=new Map();
   this.contextPending=new Map();
+  this.uncategorizedPending=new Set();
   this.contextDiagnostics=[];
   this.contextInvalidationReason='none';
   this.onBoardMutation=null;
@@ -444,8 +454,9 @@ export class DomainApi {
    const boardMutates=BOARD_MUTATION_RPC.has(name);
    const mutates=boardMutates||DOMAIN_MUTATION_RPC.has(name);
    const knownRead=BOARD_READ_RPC.has(name);
+   const uncategorized=!mutates&&!knownRead&&!NON_BOARD_DOMAIN_RPC.has(name);
    // Unknown calls may mutate: preserve the original fail-closed behavior.
-   if(!mutates&&!knownRead&&!NON_BOARD_DOMAIN_RPC.has(name))this.invalidateBoardCache(null,{reason:'uncategorized-operation'});
+   if(uncategorized)this.invalidateBoardCache(null,{reason:'uncategorized-operation'});
    const requestPath='/rest/v1/rpc/'+name;
    const requestOptions={method:'POST',body:args,...options,
     requestKind:mutates?'mutation':knownRead?'read':(options.requestKind||'unknown'),
@@ -468,6 +479,12 @@ export class DomainApi {
      request=pending;
     }
    }
+   if(uncategorized){
+    const tracked=Promise.resolve(request);
+    this.uncategorizedPending.add(tracked);
+    const cleanup=()=>this.uncategorizedPending.delete(tracked);
+    tracked.then(cleanup,cleanup);
+   }
    if(!mutates)return request;
    return Promise.resolve(request).then(result=>{
     // Commit-time invalidation avoids evicting valid snapshots on denied writes.
@@ -476,7 +493,10 @@ export class DomainApi {
     const selectionChanged=result?.switched===true&&this.auth?.isSignedIn===true&&this.auth.userId===userId;
     if(boardMutates&&(!workspaceSelection||selectionChanged)){
      const boardId=!workspaceSelection&&validUuid(args?.p_board_id)?args.p_board_id:null;
-     this.invalidateBoardCache(boardId,workspaceSelection?{reason:'workspace-transition'}:undefined);
+     // A successful board/domain write can invalidate board snapshots, but
+     // only a confirmed workspace selection changes signed context.
+     this.invalidateBoardCache(boardId,workspaceSelection
+      ?{reason:'workspace-transition'}:{invalidateContext:false});
      try{
       const revision=typeof result?.board?.updated_at==='string'?result.board.updated_at:null;
       this.onBoardMutation?.({boardId,revision});
@@ -555,12 +575,35 @@ export class DomainApi {
     const invalidated=new ApiError('Signed workspace context changed during loading.',409,
      sameSession()?'SIGNED_CONTEXT_INVALIDATED':'SIGNED_CONTEXT_SESSION_CHANGED');
     const originalScope=validScope(ctx)?ctx.workspace_id:null;
-    const intendedScope=validUuid(expectedWorkspaceId)?expectedWorkspaceId:(allowInitialRecovery?originalScope:null);
+    if(this.contextInvalidationReason==='uncategorized-operation'){
+     const pendingUncategorized=[...this.uncategorizedPending];
+     if(pendingUncategorized.length)await Promise.allSettled(pendingUncategorized);
+    }
+    if(!sameSession()){
+     record('session-changed');
+     throw new ApiError('Signed workspace context changed during loading.',409,'SIGNED_CONTEXT_SESSION_CHANGED');
+    }
+    if(originalScope&&validUuid(expectedWorkspaceId)&&originalScope!==expectedWorkspaceId){
+     record('workspace-changed',true);
+     throw changedScope();
+    }
+    const recoverUnscopedInvalidation=this.contextInvalidationReason==='uncategorized-operation';
+    const recoverExplicitReset=this.contextInvalidationReason==='explicit-reset'&&
+     (allowInitialRecovery||validUuid(expectedWorkspaceId));
+    const recoverableInvalidation=recoverUnscopedInvalidation||recoverExplicitReset;
+    const singleContextInvalidation=this.contextReadGeneration===generation+1;
+    const unresolvedUncategorized=this.uncategorizedPending.size>0;
+    const intendedScope=validUuid(expectedWorkspaceId)?expectedWorkspaceId:
+     (recoverableInvalidation?originalScope:null);
+    // A conservative unknown-RPC invalidation may race an unrelated signed
+    // read. Recover once only against the workspace returned by that read;
+    // the fresh authoritative response must still confirm the same scope.
     // Native initialization owns the retry for its paired context/board reads.
     // Only a validated original workspace can be carried to that fresh pair.
     if(originalScope)Object.defineProperty(invalidated,'originalWorkspaceId',{value:originalScope});
-    if(!retryInvalidated||!intendedScope||!sameSession()||originalScope!==intendedScope){
-     record(sameSession()?'superseded':'session-changed',!!intendedScope&&!!originalScope&&intendedScope!==originalScope);
+    if(!retryInvalidated||!recoverableInvalidation||!intendedScope||originalScope!==intendedScope||
+       unresolvedUncategorized||!singleContextInvalidation){
+     record('superseded',!!intendedScope&&!!originalScope&&intendedScope!==originalScope);
      throw invalidated;
     }
     record('superseded-retrying');
