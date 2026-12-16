@@ -1344,7 +1344,7 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
   void syncFuelTrackReact({container:null});
   void syncTradeLinkReact({container:null});
   tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
-  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
+  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact({disposeApproval:true});
   root.innerHTML=renderAuthMarkup({message,emailValue,notice:notice||(formsubmitReturn?
   'Returned from FormSubmit. If the provider confirmed success, the request was sent for administrator review. No account has been created.':''),mode,resetReady:mode==='reset'&&!!recoveryContext,invitationPending:pendingInvitation?.status==='ready'});
  if(state.tl03RevokedReport&&!auth.isSignedIn)
@@ -2093,7 +2093,7 @@ function shell(body){
  const unchangedBackground=backgroundPresentation&&reusable&&shellRoute===route&&shellLocation===location.hash&&shellBodyMarkup===shellBody;
  const sameBackground=backgroundPresentation&&reusable&&shellRoute===route&&shellLocation===location.hash&&auth.isSignedIn&&auth.userId===state.context?.user_id&&!state.workspaceTransitionPending;
  const stableRegistry=sameBackground&&reconcileRegistryPresentation(existing.querySelector('.main-content'),shellBody,shellBodyMarkup);
- if(!unchangedBackground&&!stableRegistry){disposeOrderIntakeRegistryReact();disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();}
+ if(!unchangedBackground&&!stableRegistry){disposeOrderIntakeRegistryReact();disposeMaterialRegistryReact();disposeFundTrackerRegistryReact({disposeApproval:true});}
  const existingLeave=existing?.querySelector('#tt-lrm-host');
  const leaveRole=state.ttAttendance?.access?.moduleRole||'';
  const preserveLeave=!!existingLeave&&reusable&&shellRoute===route&&
@@ -2967,7 +2967,7 @@ function renderAppOjtGate(){
   void syncFuelTrackReact({container:null});
   void syncTradeLinkReact({container:null});
   tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
-  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
+  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact({disposeApproval:true});
   root.innerHTML=markup;
 }
 async function prepareAppOjtGate(force=false){
@@ -3962,7 +3962,7 @@ function render(){
   boardItemFilterScope=filterScope;
  }
  if(!state.context){syncIntracom();syncChatroom();applicationRouteRead=null;fm1Module?.unmountFm1Application();closeTradeLinkSavedDocumentOutput();renderLogin();return;}
- if(initialAccountRoleReadPending){disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();}
+ if(initialAccountRoleReadPending){disposeMaterialRegistryReact();disposeFundTrackerRegistryReact({disposeApproval:true});}
  if(initialAccountRoleReadPending){
   void syncTradeLinkReact({container:null});
   tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
@@ -5261,7 +5261,7 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
   if(state.tab==='sourcing')mountSourcingOperationalReads();
   shellBodyMarkup=nextBody;return true;
  }
- disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
+ disposeMaterialRegistryReact();disposeFundTrackerRegistryReact({disposeApproval:true});
  return replaceVisibleBoardContent(root,nextBody,{
   onMounted:()=>{
    mountSourcingOperationalReads();
@@ -9119,7 +9119,7 @@ function renderBootstrapFailure(error){
   void syncFuelTrackReact({container:null});
   void syncTradeLinkReact({container:null});
   tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
-  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
+  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact({disposeApproval:true});
   root.innerHTML='<div class="access-denied" role="alert">'+
   '<div class="denied-panel">'+
    '<img class="brand-mark csp-u059" src="./frontend/apsyntra-logo.webp" alt="" width="37" height="37" decoding="async"/>'+
@@ -11462,7 +11462,7 @@ async function action(name,button){
   void syncFuelTrackReact({container:null});
   void syncTradeLinkReact({container:null});
   tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
-    disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
+    disposeMaterialRegistryReact();disposeFundTrackerRegistryReact({disposeApproval:true});
     root.innerHTML='<div class="access-denied" role="status">'+
      '<div class="denied-panel"><h1>Retrying verified startup…</h1>'+
      '<p>Checking your existing session and authorized workspace.</p></div></div>';
