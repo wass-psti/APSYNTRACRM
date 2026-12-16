@@ -1,4 +1,4 @@
-import {mountFuelTrans} from './fueltrans/app.js?v=cp-ft-create-35-20261216';
+import {mountFuelTrans} from './fueltrans/app.js?v=cp-ft-station-save-37-20261216';
 import {ensureFuelTransFonts} from './fueltrans/document-fonts31.js';
 import {connectFuelTrans} from './fueltrans/supabase-client.js';
 import {registeredRoleNameMap} from './registered-role-name.js';

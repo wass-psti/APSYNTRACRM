@@ -22,7 +22,7 @@ import {validateBatchStations,stationTicketTitle,runSequentialTicketBatch,batchO
 import {reconcileUncertainTicket,validateUncertainReceipt} from './ticket-reconcile21.js';
 import {TICKET_DELETION_ROLES,executeSoftDelete,executeRestore} from './ticket-delete23.js';
 import {callTicketDeletionRpc,callStationRpc,callAnalyticsRpc,readRecentTicketEvents,insertTicketNotifications,startSession29,touchSession29} from './supabase-client.js';
-import {isRegistryMissing,unavailableRegistry,parseStationRegistry,renderStationManager,renderStationList,validateStationHeader,validateAnyDesk,validateDocumentLink,validateDocumentFile,readVariablesForm,validateVariables,STATION_DOCUMENT_MAX_BYTES} from './station-manager01.js';
+import {isRegistryMissing,unavailableRegistry,parseStationRegistry,mergeStationIntoRegistry,renderStationManager,renderStationList,validateStationHeader,validateAnyDesk,validateDocumentLink,validateDocumentFile,readVariablesForm,validateVariables,STATION_DOCUMENT_MAX_BYTES} from './station-manager01.js';
 import {bulkDelete,recoveryPage} from './ticket-bulk24.js';
 import {projectRecovery25,permanentDelete25} from './recovery25.js';
 import {REFRESH_OPTIONS25,DEFAULT_REFRESH25,normalizeRefresh25,canAutoRefresh25,refreshLabel25,AUTO_ROUTES25} from './refresh-policy25.js';
@@ -354,12 +354,28 @@ function drawStations01(){
  if(again){again.focus({preventScroll:true});if(again.id==='sm-search'){const n=again.value.length;again.setSelectionRange(n,n);}}
 }
 function stationFail01(error){stationUi01.error=error?.message||String(error);drawStations01();}
-async function stationMutate01(work,{after}={}){
+async function stationMutate01(work,{after,apply}={}){
  if(stationBusy01)return;stationBusy01=true;
  for(const b of root.querySelectorAll('.sm-page button[type="submit"],.sm-page [data-sm]'))if(b.tagName==='BUTTON')b.disabled=true;
- try{const result=await work();await loadStations01();after?.(result);stationUi01.error='';}
+ // Immediate feedback while the authorized write is in flight.
+ for(const b of root.querySelectorAll('.sm-page button[type="submit"]')){b.setAttribute('aria-busy','true');b.textContent='Saving…';}
+ try{
+  const result=await work();
+  // CP-FT-STATION-SAVE-37: a save returns the authoritative record, so apply it
+  // directly; only fall back to a full reload when it cannot be applied.
+  let applied=false;
+  if(apply){try{applied=apply(result);}catch{applied=false;}}
+  if(!applied)await loadStations01();
+  after?.(result);stationUi01.error='';
+ }
  catch(error){stationUi01.error=error?.message||String(error);if(!stationUi01.editing)say(stationUi01.error);}
  finally{stationBusy01=false;drawStations01();}
+}
+function applySavedStation01(saved){
+ const ws=state.active?.workspace_id;
+ if(!stationRegistry01||!ws)return false;
+ stationRegistry01=mergeStationIntoRegistry(stationRegistry01,saved,ws);
+ return true;
 }
 function saveStation01(patch,revision){
  return callStationRpc('fueltrans_station_save_v1',{p_workspace_id:state.active.workspace_id,p_station:patch,p_expected_revision:revision});
@@ -439,7 +455,7 @@ function bindStations01(){
    if(errors.length)return stationFail01(errors[0]);
    const patch={siteId:values.siteId.trim(),network:values.network,name:values.name.trim(),anydeskPos:values.anydeskPos,anydeskBos:values.anydeskBos};
    if(values.anydeskPassword)patch.anydeskPassword=values.anydeskPassword;
-   return stationMutate01(()=>saveStation01(patch,0),{after:saved=>Object.assign(stationUi01,{view:'detail',id:saved.id,tab:'anydesk',category:null,editing:null,draft:null})});
+   return stationMutate01(()=>saveStation01(patch,0),{after:saved=>Object.assign(stationUi01,{view:'detail',id:saved.id,tab:'anydesk',category:null,editing:null,draft:null}),apply:applySavedStation01});
   }
   if(kind==='variables'){
    captureVariables01();const vars=stationUi01.variablesDraft,problem=validateVariables(vars);
@@ -451,20 +467,20 @@ function bindStations01(){
   const done=()=>Object.assign(stationUi01,{editing:null,deploymentDraft:null});
   if(kind==='header'){
    const errors=validateStationHeader(values);if(errors.length)return stationFail01(errors[0]);
-   return stationMutate01(()=>saveStation01({id:s.id,siteId:values.siteId.trim(),network:values.network,name:values.name.trim()},s.revision),{after:done});
+   return stationMutate01(()=>saveStation01({id:s.id,siteId:values.siteId.trim(),network:values.network,name:values.name.trim()},s.revision),{after:done,apply:applySavedStation01});
   }
   if(kind==='anydesk'){
    const errors=validateAnyDesk(values);if(errors.length)return stationFail01(errors[0]);
    const patch={id:s.id,anydeskPos:values.anydeskPos,anydeskBos:values.anydeskBos};
    if(values.anydeskPassword)patch.anydeskPassword=values.anydeskPassword;else if(values.clearPassword)patch.anydeskPassword=null;
-   return stationMutate01(()=>saveStation01(patch,s.revision),{after:()=>{done();stationUi01.revealed=null;}});
+   return stationMutate01(()=>saveStation01(patch,s.revision),{after:()=>{done();stationUi01.revealed=null;},apply:applySavedStation01});
   }
   if(kind==='deployment'){
    captureDeployment01();
    const deployment=Object.fromEntries(Object.entries(stationUi01.deploymentDraft||{}).map(([k,v])=>[k,String(v)]).filter(([,v])=>v.trim()));
-   return stationMutate01(()=>saveStation01({id:s.id,deployment},s.revision),{after:done});
+   return stationMutate01(()=>saveStation01({id:s.id,deployment},s.revision),{after:done,apply:applySavedStation01});
   }
-  if(kind==='permit')return stationMutate01(()=>saveStation01({id:s.id,hasPtu:values.hasPtu==='on'},s.revision),{after:done});
+  if(kind==='permit')return stationMutate01(()=>saveStation01({id:s.id,hasPtu:values.hasPtu==='on'},s.revision),{after:done,apply:applySavedStation01});
  };
  page.onclick=async e=>{
   if(e.target.closest('a[href]'))return;
