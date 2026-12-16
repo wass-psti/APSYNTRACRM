@@ -16120,24 +16120,25 @@ async function action(name,button){
    const ws=state.context?.workspace_id,company=state.frtFinance.companyCode;
    const boardId=state.boardId,actor=auth.userId,seq=routeSerial;
    const ids=state.frtFinance.requests.map(r=>r.requestId);
+   const field=button?.closest('[data-frt-approval-island]')?.querySelector('#frt-transfer-details');
+   const confirmationDetails=field?.value;
+   if(typeof confirmationDetails!=='string'||!confirmationDetails.trim()){toast('Enter Transfer Confirmation Details.');field?.focus();break;}
    let snapshot;
    try{snapshot=await fundTracker.loadBankExecution({auth,api:db,workspaceId:ws,requestId,allowedRequestIds:ids});}
    catch(error){notice(error);break;}
    if(!snapshot.eligible||snapshot.recorded){toast('Bank execution is not eligible or was already recorded.');break;}
-   const fields='<p class="note">Record evidence of an actual bank-executed disbursement. This does not initiate a transfer or verify it with the bank. The liquidation deadline is 72 hours after the execution timestamp.</p>'+
-    input('Executing bank','bankName')+input('Bank transaction reference','transactionReference')+
-    '<div class="field"><label>Bank-executed date and time (with timezone)</label><input type="datetime-local" name="executedAt" required></div>';
-   openModal('Record bank execution evidence',fields,async form=>{
-    if(seq!==routeSerial||state.boardId!==boardId||state.tab!=='finance'||
-       auth.userId!==actor||state.context?.workspace_id!==ws||
-       state.frtFinance?.companyCode!==company)
-     throw new ApiError('Financial session changed; reopen bank recording.',409);
+   if(seq!==routeSerial||state.boardId!==boardId||state.tab!=='finance'||
+      auth.userId!==actor||state.context?.workspace_id!==ws||
+      state.frtFinance?.companyCode!==company||state.frtFinanceDetailId!==requestId)return;
+   if(button.disabled)return;
+   button.disabled=true;
+   try{
     await fundTracker.recordBankExecution({auth,api:db,workspaceId:ws,requestId,allowedRequestIds:ids,
-     snapshot,bankName:String(form.get('bankName')||''),
-     transactionReference:String(form.get('transactionReference')||''),
-     executedAt:String(form.get('executedAt')||'')});
+     snapshot,confirmationDetails});
     await loadFRTFinance(company);
-   },{submitLabel:'Record bank execution',successMessage:'Bank evidence saved and verified by signed readback.'});
+    toast('Transfer evidence saved and verified by signed readback.');
+   }catch(error){notice(error);}
+   finally{if(button.isConnected)button.disabled=false;}
    break;
  }
  case 'frt-bulk-approve':{
