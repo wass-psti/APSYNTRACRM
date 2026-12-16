@@ -130,7 +130,7 @@
 .tt-gps-fence-admin{display:flex;flex-direction:column;gap:1.25rem;margin:1rem 0}
 .tt-gps-fence-table{display:flex;flex-direction:column;border:1px solid var(--aps-border,#e5e7eb);
  border-radius:10px;overflow:hidden;background:#fff}
-.tt-gps-fence-row{display:grid;grid-template-columns:1.6fr .8fr 1fr 1fr .7fr .6fr .7fr auto;
+.tt-gps-fence-row{display:grid;grid-template-columns:1.5fr .7fr 1.25fr 1fr 1fr .6fr .5fr .7fr auto;
  gap:.5rem;align-items:center;padding:.6rem .8rem;border-top:1px solid var(--aps-border,#e5e7eb);
  font-size:.86rem}
 .tt-gps-fence-row:first-child{border-top:0}
@@ -162,3 +162,42 @@
  .tt-gps-fence-head{display:none}
  .tt-gps-fence-actions{justify-content:flex-start}
 }
+
+/* CP-TT-GEOFENCE-SCOPE-01 base styling (the shell theme refines these). */
+.tt-gps-fence-section{border:1px solid var(--aps-border,#e5e7eb);border-radius:10px;
+ background:#fff;padding:1rem}
+.tt-gps-fence-section h4{margin:0 0 .3rem;font-size:.95rem;display:flex;align-items:center;gap:.5rem}
+.tt-gps-fence-section-note{margin:0 0 .75rem;font-size:.8rem;color:#7e7873;line-height:1.55}
+.tt-gps-fence-count{display:inline-flex;align-items:center;justify-content:center;min-width:1.35rem;
+ padding:0 .4rem;border-radius:999px;background:#f1eefb;color:#4c37c8;font-size:.72rem;font-weight:700}
+.tt-gps-fence-badge{display:inline-flex;align-items:center;gap:.35rem;padding:.15rem .55rem;
+ border-radius:999px;border:1px solid #e5e7eb;background:#f6f6f8;color:#5b5a66;
+ font-size:.7rem;font-weight:700;white-space:nowrap}
+.tt-gps-fence-badge.is-universal{background:#eae5fa;color:#4c37c8;border-color:#4c37c8}
+.tt-gps-fence-badge.is-assigned{background:#fdf1db;color:#8c570d;border-color:#8c570d}
+.tt-gps-fence-scopes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem;
+ list-style:none;margin:0;padding:0}
+.tt-gps-fence-scope{display:flex;flex-direction:column;gap:.45rem;padding:.75rem .85rem;
+ border:1px solid var(--aps-border,#e5e7eb);border-radius:9px;background:#fafafb;min-width:0}
+.tt-gps-fence-scope-head{display:flex;align-items:center;justify-content:space-between;
+ gap:.5rem;flex-wrap:wrap}
+.tt-gps-fence-scope p{margin:0;font-size:.76rem;line-height:1.5;color:#6f6a74}
+.tt-gps-fence-scope-status{margin-top:auto;padding-top:.45rem;font-weight:650;
+ border-top:1px dashed var(--aps-border,#e5e7eb)}
+.tt-gps-fence-scope-status.is-on{color:#10754f}.tt-gps-fence-scope-status.is-off{color:#857f8e}
+.tt-gps-fence-scope-hint{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;
+ margin:.85rem 0 0;padding:.6rem .8rem;border:1px solid var(--aps-border,#e5e7eb);
+ border-radius:8px;background:#fafafb;font-size:.78rem;line-height:1.5;color:#6f6a74}
+.tt-gps-fence-scope-hint.is-assigned{border-color:#8c570d;background:#fdf1db;color:#8c570d}
+.tt-gps-fence-scope-hint.is-universal{border-color:#4c37c8;background:#eae5fa}
+.tt-gps-fence-current{margin:.6rem 0 0;font-size:.78rem;color:#6f6a74}
+.tt-gps-fence-idle{display:block;margin-top:.2rem;font-size:.7rem;color:#8c570d;font-weight:650}
+.tt-gps-fence-state{display:inline-flex;align-items:center;gap:.35rem;font-weight:700}
+.tt-gps-fence-state.is-on{color:#10754f}.tt-gps-fence-state.is-off{color:#857f8e}
+.tt-gps-fence-assignments{list-style:none;padding-left:0}
+.tt-gps-fence-assignments li{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+.tt-gps-fence-assignment-main{display:flex;flex-direction:column;gap:.15rem;flex:1 1 14rem;min-width:0}
+.tt-gps-fence-assignment-main span{color:#7e7873;font-size:.78rem;overflow-wrap:anywhere}
+.tt-gps-success{padding:.7rem .9rem;border:1px solid #10754f;border-radius:8px;
+ background:#e4f5ee;color:#10754f;font-size:.8rem;font-weight:650;margin:0 0 .85rem}
+@media(max-width:840px){.tt-gps-fence-scopes{grid-template-columns:1fr}}
