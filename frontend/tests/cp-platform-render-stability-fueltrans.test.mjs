@@ -62,11 +62,18 @@ test('FuelTrans treats user, workspace, client and role changes as a new present
  assert.match(layout,/renderedApp\.dataset\.ftScope=layoutScope/);
 });
 
-test('closing or cancelling the FuelTrans workflow dialog releases its dirty guard before ticket refresh',()=>{
- assert.match(source,/dialog\.onclose=\(\)=>dirtyControlTracker\.clear\(reasonTextarea\)/);
- assert.match(source,/dialog\.close\(\);reasonTextarea\.value='';dirtyControlTracker\.clear\(reasonTextarea\)/);
- assert.match(source,/dialog\.close\(\);dirtyControlTracker\.clear\(reasonTextarea\);submitTicketAction\(t,'status:'\+status,text\)/);
- assert.match(source,/dirtyControlTracker\.clear\(textarea\);textarea\.minLength/);
+test('successful FuelTrans workflow submissions clear only their own form before refresh',()=>{
+ const start=source.indexOf('function openWorkflowReasonDialog(');
+ const end=source.indexOf('function evidencePanel(',start);
+ const workflow=source.slice(start,end);
+ assert.match(workflow,/dirtyControlTracker\.clearWithin\(form\)/);
+ assert.match(workflow,/submitTicketAction\(t,'status:'\+status,text,form\)/);
+ assert.match(workflow,/submitTicketAction\(t,'note',text,f\)/);
+ const actionStart=source.indexOf('async function submitTicketAction(');
+ const actionEnd=source.indexOf('function evidencePanel(',actionStart);
+ const action=source.slice(actionStart,actionEnd);
+ assert.ok(action.indexOf('await updateTicket(')<action.indexOf('dirtyControlTracker.clearWithin(sourceForm)'));
+ assert.ok(action.indexOf('dirtyControlTracker.clearWithin(sourceForm)')<action.indexOf('await go(`ticket/'));
 });
 
 test('closed workflow dialogs do not retain active-editor focus protection',()=>{
