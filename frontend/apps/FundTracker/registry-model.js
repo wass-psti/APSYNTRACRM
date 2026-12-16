@@ -62,7 +62,7 @@ export function projectFundTrackerRegistry({
   ['all','All statuses'],['pending','Pending approval'],['in_progress','In progress'],['completed','Completed'],
   ...(rows.some(row=>row.approvalStage!==undefined)?approvalStageOptions:[]),
   ...statuses.map(status=>[status,status]),
-  ...(filter!=='all'&&!allowedGroups.includes(filter)&&!statuses.includes(filter)?[[filter,filter]]:[])
+  ...(filter!=='all'&&!allowedGroups.includes(filter)&&!statuses.includes(filter)?[[filter,stageLabels.get(filter)||filter]]:[])
  ];
  const uniqueStatusOptions=[...new Map(statusOptions.map(option=>[option[0],option])).values()];
  return {summary,unified,registerAvailable,rows,statuses,allowedGroups,filter,filingFilter,

@@ -1,5 +1,5 @@
 import {FUND_TRACKER_NAV} from './fund-tracker-application.js';
-import {projectFundTrackerRegistry,statusTone,friendlyStatus,frtReferenceActions,frtReferenceAttachmentActions} from './apps/FundTracker/registry-model.js?v=cp-frt-attachments-01a-20261215';
+import {projectFundTrackerRegistry,statusTone,friendlyStatus,registryStatusLabel,registryStatusTone,frtReferenceActions,frtReferenceAttachmentActions} from './apps/FundTracker/registry-model.js?v=cp-frt-attachments-01a-20261215';
 import {lucideMarkup} from './lucide-icons.js';
 import {frtRoleDisplayLabel} from './frt-role-choices.js';
 import {renderFRTComments,renderFRTActivityEvents} from './frt-collaboration-ui.js';
@@ -583,14 +583,14 @@ export function renderFRTFinanceReadOnly({
    return '<tr><td class="frt-ref-request-name"><button type="button" class="frt-ref-request-open" data-action="frt-finance-detail" data-request-id="'+
     requestId+'" '+(detailBusy?'disabled':'')+'>'+escape(r.title)+'</button></td>'+companyCell+
     '<td class="frt-ref-private">—</td><td class="frt-ref-voucher">'+escape(r.voucher)+
-    '</td><td><span class="frt-ref-status is-'+statusTone(r.status)+'">'+escape(friendlyStatus(r.status))+
+    '</td><td><span class="frt-ref-status is-'+registryStatusTone(r)+'">'+escape(registryStatusLabel(r))+
     '</span></td><td>—</td><td>'+(r.filingStatus==='FILED'?'✓ Filed':'Not Filed')+'</td><td>'+escape(r.dateNeeded)+
     '</td><td class="frt-ref-private">—</td><td>'+renderFRTReferenceActions(r,result.role,detailBusy,true)+'</td></tr>';
   }
   return '<tr><td class="frt-ref-request-name"><button type="button" class="frt-ref-request-open" data-action="frt-finance-detail" data-request-id="'+
    requestId+'" '+(detailBusy?'disabled':'')+'>'+escape(r.title)+'</button></td>'+companyCell+'<td class="frt-ref-private">—</td>'+
-   '<td class="frt-ref-voucher">'+escape(r.voucher)+'</td><td><span class="frt-ref-status is-'+statusTone(r.status)+'">'+
-   escape(friendlyStatus(r.status))+'</span></td><td>—</td><td><button type="button" class="frt-ref-filing '+(r.filingStatus==='FILED'?'is-filed':'is-unfiled')+'" data-action="frt-filing-toggle" data-request-id="'+requestId+'" title="Click to update filing status">'+(r.filingStatus==='FILED'?'✓ Filed':'Not Filed')+'</button></td>'+
+   '<td class="frt-ref-voucher">'+escape(r.voucher)+'</td><td><span class="frt-ref-status is-'+registryStatusTone(r)+'">'+
+   escape(registryStatusLabel(r))+'</span></td><td>—</td><td><button type="button" class="frt-ref-filing '+(r.filingStatus==='FILED'?'is-filed':'is-unfiled')+'" data-action="frt-filing-toggle" data-request-id="'+requestId+'" title="Click to update filing status">'+(r.filingStatus==='FILED'?'✓ Filed':'Not Filed')+'</button></td>'+
    '<td>'+escape(r.dateNeeded)+'</td><td class="frt-ref-private">—</td><td>'+renderFRTReferenceActions(r,result.role,detailBusy)+'</td></tr>';
  }).join('')||'<tr><td colspan="'+(unified?10:9)+'" class="frt-ref-empty">'+
    (unified?(registerAvailable?'No requests found across sister companies for the current filters.':'All-company request retrieval is unavailable. Refresh to retry.'):'No requests found for the current company and filters.')+'</td></tr>';

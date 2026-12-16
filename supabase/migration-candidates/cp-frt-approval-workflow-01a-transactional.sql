@@ -331,6 +331,6 @@ BEGIN
   ORDER BY r.created_at DESC,r.id DESC LIMIT 100
  ) AS q;
  RETURN v_rows;
-END $function$
+END $function$;
 
 COMMIT;

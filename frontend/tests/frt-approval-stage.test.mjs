@@ -46,3 +46,25 @@ test('request details present evidence-based stages and retain signed action rou
   assert.match(render(gm,bank),/data-frt-approval-stage="released"/);
   assert.match(render(gm,null),/data-frt-approval-stage="unknown"/);
 });
+
+test('registry stage filters preserve labels, company scope and legacy rows',async()=>{
+ const {projectFundTrackerRegistry,registryStatusLabel,registryStatusTone}=await import('../apps/FundTracker/registry-model.js');
+ const stages=['pending_finance_approval','pending_gm_approval','approved_for_release','released'];
+ const labels=['Pending Finance Approval','Pending GM Approval','Approved for Release','Released'];
+ const rows=stages.map((approvalStage,i)=>({requestId:String(i),companyCode:'WASS',status:i===0?'PENDING_APPROVAL':i===3?'DONE':'IN_PROGRESS',approvalStage}));
+ const legacy={requestId:'legacy',companyCode:'WASS',status:'DONE'};
+ const unknown={requestId:'unknown',companyCode:'WASS',status:'DONE',approvalStage:'unknown'};
+ const foreign={...rows[3],requestId:'foreign',companyCode:'PSTI'};
+ const result={companyCode:'WASS',companies:[{code:'WASS'},{code:'PSTI'}],requests:[...rows,legacy,unknown]};
+ for(let i=0;i<stages.length;i++){
+  const m=projectFundTrackerRegistry({result,statusFilter:stages[i]});
+  assert.deepEqual(m.filteredRows,[rows[i]]);
+  assert.equal(m.uniqueStatusOptions.find(x=>x[0]===stages[i])[1],labels[i]);
+  assert.equal(registryStatusLabel(rows[i]),labels[i]);
+ }
+ assert.notEqual(registryStatusLabel(legacy),'Released');
+ assert.equal(registryStatusLabel(unknown),'Approval stage unavailable');
+ assert.notEqual(registryStatusTone(unknown),'completed');
+ const unified=projectFundTrackerRegistry({result:{...result,register:{status:'PASS',requests:[...result.requests,foreign]}},statusFilter:'released'});
+ assert.deepEqual(unified.filteredRows,[rows[3],foreign]);
+});
