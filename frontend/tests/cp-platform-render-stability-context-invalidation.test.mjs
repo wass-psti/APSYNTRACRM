@@ -163,11 +163,65 @@ test('a second invalidation terminates bounded recovery without another signed r
  assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,2);
 });
 
-test('a genuine workspace transition does not use the unscoped unknown-RPC recovery path',async()=>{
- const {api,reads}=fixture();const pending=api.context();
+test('explicit same-scope reset permits exactly one fresh signed-context read',async()=>{
+ const {api,reads}=fixture();
+ const pending=api.context({expectedWorkspaceId:workspace});
  const outcome=pending.then(value=>({value}),error=>({error}));
- api.invalidateBoardCache(null,{reason:'workspace-transition'});reads[0].resolve(ctx());
- const result=await outcome;assert.equal(result.error?.code,'SIGNED_CONTEXT_INVALIDATED');
+ api.invalidateBoardCache(null,{reason:'explicit-reset'});
+ reads[0].resolve(ctx(workspace,'before-reset'));await tick();
+ assert.equal(reads.length,2);
+ assert.equal(reads[1].name,'wm_auth_access_context');
+ reads[1].resolve(ctx(workspace,'after-reset'));
+ const result=await outcome;
+ assert.deepEqual(result.value,ctx(workspace,'after-reset'));
+ assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,2);
+});
+
+test('explicit reset cannot recover into a different authoritative workspace',async()=>{
+ const {api,reads}=fixture();
+ const pending=api.context({expectedWorkspaceId:workspace});
+ const outcome=pending.then(value=>({value}),error=>({error}));
+ api.invalidateBoardCache(null,{reason:'explicit-reset'});
+ reads[0].resolve(ctx(workspace,'before-reset'));await tick();
+ assert.equal(reads.length,2);
+ reads[1].resolve(ctx(foreign,'after-reset'));
+ const result=await outcome;
+ assert.equal(result.error?.code,'WORKSPACE_CONTEXT_CHANGED');
+ assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,2);
+});
+
+test('an actual workspace transition is terminal and never retries into the new workspace',async()=>{
+ const {api,reads}=fixture();
+ const pending=api.context({expectedWorkspaceId:workspace});
+ const outcome=pending.then(value=>({value}),error=>({error}));
+ api.invalidateBoardCache(null,{reason:'workspace-transition'});
+ reads[0].resolve(ctx(foreign,'new-workspace'));
+ const result=await outcome;
+ assert.equal(result.error?.code,'WORKSPACE_CONTEXT_CHANGED');
+ assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,1);
+});
+
+test('an actor change during a session reset is terminal and never performs a fresh read',async()=>{
+ const {api,reads,auth}=fixture();
+ const pending=api.context({expectedWorkspaceId:workspace});
+ const outcome=pending.then(value=>({value}),error=>({error}));
+ api.invalidateBoardCache(null,{reason:'session-reset'});
+ auth.userId=foreign;
+ reads[0].resolve(ctx(workspace,'old-actor'));
+ const result=await outcome;
+ assert.equal(result.error?.code,'SIGNED_CONTEXT_IDENTITY_CHANGED');
+ assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,1);
+});
+
+test('sign-out during a session reset is terminal and never performs a fresh read',async()=>{
+ const {api,reads,auth}=fixture();
+ const pending=api.context({expectedWorkspaceId:workspace});
+ const outcome=pending.then(value=>({value}),error=>({error}));
+ api.invalidateBoardCache(null,{reason:'session-reset'});
+ auth.isSignedIn=false;
+ reads[0].resolve(ctx(workspace,'signed-out'));
+ const result=await outcome;
+ assert.equal(result.error?.code,'SIGNED_CONTEXT_IDENTITY_CHANGED');
  assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,1);
 });
 
