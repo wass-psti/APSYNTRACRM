@@ -72,7 +72,7 @@ test("Finance Manager and Finance Approver share Finance-stage capabilities whil
   );
   assert.match(
     source,
-    /role IN \\('FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'\\) AS may_approve_liquidation/,
+    /role IN \('FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'\) AS may_approve_liquidation/,
   );
   assert.match(
     domain,
