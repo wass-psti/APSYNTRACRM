@@ -162,6 +162,7 @@ const BOARD_READ_RPC=new Set([
  'frt_bootstrap','frt_board_list_safe','frt_board_dashboard_safe',
  'frt_liquidation_aging_company','frt_restricted_request_detail','frt_ic_snapshot','frt_bank_execution_snapshot',
  'frt_archive_list','frt_reference_read','frt_edit_request_snapshot',
+ 'frt_po_expense_options','order_intake_linked_expenses',
  'frt_assignable_people','frt_request_assignment','frt_liquidation_snapshot','frt_list_saved_recipients',
  'mrh_board_item_tasks_read','mrh_pricing_board_projection','mrh_pricing_context',
  'mrh_procurement_read','mrh_read_forex_board_rates','mrh_read_quote_pricing_links','mrh_review_selected_quote_pricing',
