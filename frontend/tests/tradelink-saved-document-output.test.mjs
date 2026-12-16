@@ -232,19 +232,36 @@ test('only signed Approved workflow state displays the APPROVED mark and exact r
   'unapproved stamp retains its existing explanatory text');
  assert.doesNotMatch(rejectedHtml,/class="tl-official-approval-stamp is-approved"/);
 });
-test('All Documents presents print action only to authorized manager, no storage or signed grants',()=>{
+test('All Documents enables Print PDF for managers, creators and existing shared readers only on Approved rows',()=>{
  const detail={board:{id:TRADELINK_BOARD_ID,workspace_id:workspace,name:'TradeLink',
   status:'active',description:'[APSYNTRA:MODULE:tradelink:v1]'},groups:[],columns:[],items:[]};
- const view={...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',
-  rows:[{documentId:id,boardItemId:item,documentType:'quotation',
-   documentNumber:base.document_number,revision:5,workflowState:'approved',archived:false}]};
- const html=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,view,canManage:true});
- assert.match(html,/data-action="tradelink-document-print"/);
- assert.match(html,/Print PDF/);
- const denied=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,view,canManage:false});
- assert.doesNotMatch(denied,/data-action="tradelink-document-print"/);
+ const row={documentId:id,boardItemId:item,documentType:'quotation',
+  documentNumber:base.document_number,revision:5,workflowState:'approved',archived:false};
+ const render=(options={})=>renderTradeLinkDocumentRepository({
+  detail,workspaceId:workspace,
+  view:{...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',
+   sharedVisibility:options.sharedVisibility===true,
+   rows:[{...row,createdByActor:options.createdByActor===true,
+    workflowState:options.workflowState||'approved'}]},
+  canManage:options.canManage===true,canReview:options.canReview===true,
+  canCreate:options.canCreate===true
+ });
+ const assertEnabled=html=>{
+  const button=html.match(/<button[^>]*data-action="tradelink-document-print"[^>]*>/)?.[0];
+  assert.ok(button,'Print PDF action is rendered');
+  assert.doesNotMatch(button,/disabled/);
+ };
+ assertEnabled(render({canManage:true}));
+ assertEnabled(render({canCreate:true,createdByActor:true}));
+ assertEnabled(render({sharedVisibility:true}));
+ const pending=render({sharedVisibility:true,workflowState:'for-approval'});
+ const pendingButton=pending.match(/<button[^>]*data-action="tradelink-document-print"[^>]*>/)?.[0];
+ assert.ok(pendingButton);
+ assert.match(pendingButton,/disabled/);
  const foreign=renderTradeLinkDocumentRepository({detail,
-  workspaceId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',view,canManage:true});
+  workspaceId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  view:{...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',sharedVisibility:true,rows:[row]},
+  canManage:false,canReview:false,canCreate:false});
  assert.doesNotMatch(foreign,/data-action="tradelink-document-print"/);
 });
 test('print action reloads signed record and matching Board before mounting the official template',()=>{
@@ -267,6 +284,11 @@ test('print action reloads signed record and matching Board before mounting the 
   /mountTradeLinkSavedDocumentOutput\(markup,\{/,
   /if\(!same\(\)\)return/
  ])assert.match(flow,pattern);
+ assert.doesNotMatch(flow,/!tradeLinkCanCreate\(\)/,
+  'printing uses the existing signed shared-read session, not draft-creation capability');
+ assert.doesNotMatch(flow,/listed\.createdByActor!==true/,
+  'printing does not require the original creator identity to be the signed actor');
+ assert.match(flow,/state\.tradeLinkDraft\.status!=='AUTHORIZED_READ'/);
  assert.match(source,/case 'tradelink-document-print'/);
  assert.match(source,/window\.addEventListener\('pagehide',closeTradeLinkSavedDocumentOutput\)/);
  const markup=readFileSync('frontend/tradelink-saved-document-output.js','utf8');
@@ -311,8 +333,10 @@ test('All Documents displays immutable revisions and only offers reprint for app
  assert.match(html,/data-action="tradelink-document-revision-open"[^>]*data-revision="5"/);
  assert.match(html,/data-action="tradelink-document-revision-print"[^>]*data-revision="4"/);
  assert.doesNotMatch(html,/data-action="tradelink-document-revision-print"[^>]*data-revision="5"/);
- const denied=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,view,canManage:false,canReview:true});
- assert.doesNotMatch(denied,/data-action="tradelink-document-revision-print"/);
+ const sharedReader=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,
+  view:{...view,sharedVisibility:true},canManage:false,canReview:false,canCreate:false});
+ assert.match(sharedReader,/data-action="tradelink-document-revision-print"[^>]*data-revision="4"/);
+ assert.doesNotMatch(sharedReader,/data-action="tradelink-document-revision-print"[^>]*data-revision="5"/);
 });
 
 test('quotation PDF follows the reference hierarchy while preserving every existing content section',()=>{

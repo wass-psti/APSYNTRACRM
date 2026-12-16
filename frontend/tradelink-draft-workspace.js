@@ -2219,8 +2219,7 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
        '<div popover="manual" data-tradelink-action-menu id="tl-doc-menu-'+escape(row.documentId)+'" class="tl-ref-actions-menu">'+
        (()=>{
         const statusTargets=tradeLinkStatusUpdateTargets(row.workflowState);
-        const canPrint=(canManage||(creatorMode&&row.createdByActor===true))&&
-         row.workflowState==='approved';
+        const canPrint=row.workflowState==='approved';
         const stage=row.assignedStage;
         const reviewerStage=canReview&&(!canManage||row.repeatValidation===true)&&reviewStageAvailable(row,stage);
         const actions=[];
@@ -2243,9 +2242,7 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
         }
         actions.push('<button type="button" class="secondary" data-action="tradelink-document-print" '+
          'data-id="'+escape(row.documentId)+'"'+
-         (view.busy||!canPrint?' disabled title="'+
-          (row.workflowState!=='approved'?'PDF printing is available only after approval':
-           'PDF printing is available only to the document creator or manager')+'"':'')+
+         (view.busy||!canPrint?' disabled title="PDF printing is available only after approval"':'')+
          '>Print PDF</button>');
         if(!row.archived&&statusTargets.length){
          const statusDisabled=!canManage||view.busy;
@@ -2427,7 +2424,7 @@ export function renderTradeLinkDocumentAttachments(attachments,{
   '</section>';
 }
 function renderTradeLinkRevisionHistory(revisions,{
- documentId,selectedRevision,documentCreatedAt,canManage=false,busy=false
+ documentId,selectedRevision,documentCreatedAt,canPrintApprovedRevisions=false,busy=false
 }={}){
  if(!Array.isArray(revisions)||!revisions.length)return '';
  return '<section class="tl-document-revision-history" aria-labelledby="tl-revision-history-title">'+
@@ -2448,7 +2445,7 @@ function renderTradeLinkRevisionHistory(revisions,{
      '<button type="button" class="secondary" data-action="tradelink-document-revision-open"'+
       ' data-id="'+escape(documentId)+'" data-revision="'+escape(row.revision)+'"'+
       (busy||row.revision===selectedRevision?' disabled':'')+'>View</button>'+
-     (canManage&&row.approved?
+     (canPrintApprovedRevisions&&row.approved?
       '<button type="button" class="secondary" data-action="tradelink-document-revision-print"'+
        ' data-id="'+escape(documentId)+'" data-revision="'+escape(row.revision)+'"'+
        (busy?' disabled':'')+'>Print PDF</button>':'')+
@@ -2513,7 +2510,7 @@ export function renderTradeLinkDocumentRepository({detail,workspaceId,
      '<div class="tl-document-preview-close"><button type="button" class="secondary" data-action="tradelink-document-preview-close">Close document preview</button></div>'+
      renderTradeLinkRevisionHistory(selection.revisions,{
       documentId:selection.documentId,selectedRevision:selectedRecord.revision,documentCreatedAt:selectedRecord.created_at,
-      canManage:canManage||(creatorMode&&linked?.createdByActor===true),busy:view.busy
+      canPrintApprovedRevisions:!!linked&&view.status==='AUTHORIZED_READ',busy:view.busy
      })+selectedPreview+
      (linked&&canManage&&selectedRecord.revision===linked.revision?
       renderTradeLinkChequeClearance(selectedRecord,selection.chequeClearance,view.busy):'')+
