@@ -18,6 +18,12 @@ export function isFuelTransBadgeCountRead(url){
   parsed.searchParams.get('limit')==='1'&&
   parsed.searchParams.get('status')?.startsWith('in.')===true;
 }
+// The isolated router removes /rest/v1 before forwarding to PostgREST.
+// Playwright can report either URL for a routed request/response.
+export function isFuelTransPresenceWrite(url,method){
+ const path=new URL(url).pathname.replace(/^\/rest\/v1(?=\/)/,'');
+ return path==='/fueltrans_sessions'&&(method==='POST'||method==='PATCH');
+}
 // Only the signed tab's own session lifecycle is allowed in the benchmark.
 export function createPresenceWriteGuard({workspaceId,userId}){
  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -49,7 +55,7 @@ export function createReadObserver(){
     pending.add(sample);requestSamples.set(request,sample);}
   });
   page.on('response',response=>{
-    if(new URL(response.url()).pathname==='/rest/v1/fueltrans_sessions'&&response.request().method()!=='GET'&&!response.ok())this.presenceFailures++;
+    if(isFuelTransPresenceWrite(response.url(),response.request().method())&&!response.ok())this.presenceFailures++;
    const sample=requestSamples.get(response.request());
    if(sample)sample.status=response.status();
   });
@@ -61,6 +67,7 @@ export function createReadObserver(){
     .finally(()=>{pending.delete(sample);rows.push(sample);});
   });
   page.on('requestfailed',request=>{
+   if(isFuelTransPresenceWrite(request.url(),request.method()))this.presenceFailures++;
    const sample=requestSamples.get(request);
    if(sample){sample.ms=performance.now()-sample.start;pending.delete(sample);rows.push(sample);}
   });

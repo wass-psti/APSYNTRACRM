@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classifyFuelTransRead,isFuelTransBadgeCountRead,createPresenceWriteGuard} from '../../scripts/cp-crm-perf-01b-fueltrans.mjs';
+import {classifyFuelTransRead,isFuelTransBadgeCountRead,createPresenceWriteGuard,isFuelTransPresenceWrite} from '../../scripts/cp-crm-perf-01b-fueltrans.mjs';
 test('counts and lists are distinguished without retaining user-specific query values',()=>{
  const base='http://127.0.0.1:3000';
  assert.equal(classifyFuelTransRead(base+'/rest/v1/fueltrans_tickets?select=id&limit=1'),'ticket-count');
@@ -66,5 +66,16 @@ test('benchmark permits only the tab-owned presence lifecycle',()=>{
  assert.equal(guard({...patch,method:'DELETE'}),false);
  for(const table of ['fueltrans_tickets','fueltrans_memberships','fueltrans_notifications','rpc/fueltrans_role_assign_v1']){
   assert.equal(guard({url:url.replace('fueltrans_sessions',table),method:'POST',body}),false);
+ }
+});
+
+test('presence response matching accepts both proxy and rewritten PostgREST paths',()=>{
+ const base='http://127.0.0.1:3000';
+ for(const prefix of ['/rest/v1','']){
+  assert.equal(isFuelTransPresenceWrite(base+prefix+'/fueltrans_sessions?','POST'),true);
+  assert.equal(isFuelTransPresenceWrite(base+prefix+'/fueltrans_sessions?workspace_id=eq.x','PATCH'),true);
+  assert.equal(isFuelTransPresenceWrite(base+prefix+'/fueltrans_sessions','GET'),false);
+  assert.equal(isFuelTransPresenceWrite(base+prefix+'/fueltrans_sessions','DELETE'),false);
+  assert.equal(isFuelTransPresenceWrite(base+prefix+'/fueltrans_tickets','POST'),false);
  }
 });
