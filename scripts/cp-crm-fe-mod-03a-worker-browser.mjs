@@ -97,6 +97,8 @@ try {
           document.documentElement.dataset.theme = theme;
           document.body.dataset.theme = theme;
           document.documentElement.dataset.apsMondayTheme = theme;
+          const { resolveFRTRequestActionScope } =
+            await import("./frontend/apps/FundTracker/registry-model.js");
           const { renderFundTrackerNative } =
             await import("./frontend/fund-tracker-ui.js");
           const adapter = await import("./frontend/fund-tracker-react-host.js");
@@ -296,6 +298,23 @@ try {
                 )
               )
                 throw Error("Unexpected private field presentation");
+              for (const row of rows) {
+                const owner = row.dataset.frtOriginCompany;
+                const id = row.dataset.frtReactRequest;
+                const scope = resolveFRTRequestActionScope(result, id);
+                if (!scope || scope.companyCode !== owner ||
+                    scope.viewCompanyCode !== result.companyCode ||
+                    !row.querySelector('[data-frt-section="discussion"]') ||
+                    !row.querySelector('[data-action="frt-voucher-open"]') ||
+                    !row.querySelector('[data-frt-section="repeat"]') ||
+                    !row.querySelector('[data-frt-section="edit"]') ||
+                    !row.querySelector('[data-action="frt-filing-toggle"]') ||
+                    row.querySelector(".frt-ref-row-actions").textContent.includes("Open in "))
+                  throw Error("Request actions depend on the selected company: " + owner);
+                const archive = row.querySelector('[data-action="frt-archive-review"]');
+                if (!archive || archive.disabled !== (result.role !== "GENERAL_MANAGER"))
+                  throw Error("Company action visibility changed archive eligibility");
+              }
               const ids = [...host.querySelectorAll("[id]")].map((e) => e.id);
               if (
                 ids.length !== new Set(ids).size ||

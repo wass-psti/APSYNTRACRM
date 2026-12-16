@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadFRTAttachmentCounts,loadFRTAttachmentCountsByCompany,loadFRTAttachmentPage,projectFRTAttachmentRows,resolveFRTAttachmentRequest,hydrateFRTAttachmentCounts} from '../frt-attachment-metadata.js';
-import {frtReferenceActions,frtReferenceAttachmentActions} from '../apps/FundTracker/registry-model.js';
+import {frtReferenceActions} from '../apps/FundTracker/registry-model.js';
 const workspaceId='22222222-2222-4222-8222-222222222222',requestId='11111111-1111-4111-8111-111111111111';
 const other='33333333-3333-4333-8333-333333333333',id='44444444-4444-4444-8444-444444444444';
 const path=workspaceId+'/'+requestId+'/'+other+'.pdf';
@@ -137,16 +137,13 @@ test('Finance / Executive roles retain upload actions for WAO and PSTI rows',()=
  }
 });
 
-test('foreign company rows expose only attachment actions for Finance / Executive roles',()=>{
- const row={requestId,title:'WAO request',attachmentCount:2};
- for(const role of ['FINANCE_MANAGER','FINANCE_APPROVER']){
-  const actions=frtReferenceAttachmentActions(row,role);
-  assert.deepEqual(actions.quick.map(item=>item.label),['Upload attachments']);
-  assert.deepEqual(actions.menu.map(item=>item.label),['View Attachments','Download All Attachments']);
+test('missing attachment metadata disables attachment operations without hiding other request actions',()=>{
+ const row={requestId,title:'WAO request'};
+ for(const role of ['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER','REQUESTOR']){
+  const actions=frtReferenceActions(row,role);
+  assert.equal(actions.quick.find(item=>item.label==='Upload attachments').disabled,true);
+  assert.equal(actions.menu.find(item=>item.label==='View Attachments').disabled,true);
+  assert.equal(actions.menu.find(item=>item.label==='Editable Disbursement Voucher').disabled,false);
+  assert.equal(actions.menu.find(item=>item.label==='Archive Request').disabled,role!=='GENERAL_MANAGER');
  }
- const unavailable=frtReferenceAttachmentActions({...row,attachmentCount:undefined},'FINANCE_MANAGER');
- assert.equal(unavailable.quick[0].disabled,true);
- assert.equal(unavailable.menu[0].disabled,true);
- assert.deepEqual(frtReferenceAttachmentActions(row,'GENERAL_MANAGER'),{quick:[],menu:[]});
- assert.deepEqual(frtReferenceAttachmentActions(row,'REQUESTOR'),{quick:[],menu:[]});
 });
