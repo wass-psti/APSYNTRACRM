@@ -3539,7 +3539,7 @@
     {
       "version": "20261216103324",
       "name": "cp_frt_liquidation_01c_cumulative_partial_submissions",
-      "file": "supabase/migrations/20261216103324_cp_frt_liquidation_01c_cumulative_partial_submissions.sql",
+      "file": "20261216103324_cp_frt_liquidation_01c_cumulative_partial_submissions.sql",
       "bytes": 42051,
       "sha256": "e0aa1a8076d294a9084cf5fd0c5bac4bc0f0427eaad1dafde537018a9762d77f"
     }
