@@ -18,7 +18,7 @@ Prevent unrelated Fund Tracker, Material Sourcing, Order Intake, and board-domai
 2. Classify FRT company-profile and Material Sourcing FX/procurement writers as non-board domain mutations.
 3. Classify Material Sourcing atomic item/pricing writers as board mutations. Their successful commit invalidates board snapshots and publishes the existing board hint, but does not invalidate signed context when no board ID is supplied.
 4. Keep the VOLATILE material receipt lookup non-board and non-retryable.
-5. Make platform board refresh context-neutral. Preserve full context invalidation when signed-view teardown clears stale workspace data, because that path must cancel other in-flight context reads. Actual sign-out/session reset and confirmed workspace transitions continue to invalidate context.
+5. Make platform board refresh and ordinary stale-view teardown context-neutral. Explicitly invalidate context only for confirmed session/actor changes or confirmed workspace transitions; temporary context failures do not advance the context generation.
 6. Permit exactly one fresh signed-context read after an uncategorized-operation invalidation when the original response identifies a valid workspace and the signed session is unchanged. Wait for the in-flight unknown operation to settle first. The fresh response must confirm that same workspace. No mutation is retried.
 7. Preserve conservative invalidation for truly unknown RPCs and terminal handling for session/actor changes, workspace changes, denials, and a second generation change.
 
@@ -29,6 +29,6 @@ Prevent unrelated Fund Tracker, Material Sourcing, Order Intake, and board-domai
 - Board writes without p_board_id never invalidate signed context.
 - A normal signed context request racing an unknown RPC can recover with at most two context reads, only after the unknown operation settles and when the original and fresh responses confirm the same workspace and the actor/token remain unchanged.
 - A different workspace, changed actor/token, sign-out, actual workspace transition, server denial, or repeated invalidation is not accepted or retried beyond the single read recovery.
-- Platform board refresh remains context-neutral; signed-view teardown, real session resets and workspace transitions remain explicit context invalidations.
+- Platform board refresh and ordinary stale-view teardown remain context-neutral; confirmed session/actor changes and workspace transitions explicitly invalidate context.
 - Existing Order Intake contracts and all Fund Tracker liquidation/company workflows remain unchanged.
 - No database migration, RLS/grant change, role/permission change, new dependency, training loop, gradient descent, backpropagation, or model-parameter update is introduced.
