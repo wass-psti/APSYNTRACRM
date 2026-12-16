@@ -197,3 +197,15 @@ test('notification summary renders authoritative company aging counters',async()
  const html=renderFRTNotificationSummary({pending_total:3,awaiting_bank_execution:1,on_track:0,due_soon:1,overdue:1,completed:4});
  assert.match(html,/frt-collab-summary-grid/);assert.match(html,/aria-label="Pending liquidation: 3"/);assert.match(html,/aria-label="Due within 24 hours: 1"/);assert.match(html,/aria-label="Overdue: 1"/);
 });
+
+test('approval audit retains structured decision fields and notifications distinguish release',()=>{
+ const event={id:'91',requestId:'qa',action:'GM_VERIFIED',userId:'actor',createdAt:'2026-11-16T10:00:00Z',details:{stage:'gm',decision:'approved',remarks:'Reviewed, "ready"',reference:'GM-91'}};
+ const request={requestId:'qa',voucher:'DV-QA',title:'Synthetic'};
+ const csv=frtAuditCsv([event],new Map([['qa',request]]));
+ assert.match(csv,/"Approval stage","Decision","Approval remarks","Verification reference"/);
+ assert.match(csv,/"gm","approved","Reviewed, ""ready""","GM-91"/);
+ assert.ok(frtAuditDetailEntries(event.details).some(entry=>entry.label==='Approval remarks'&&entry.value===event.details.remarks));
+ const notices=projectFRTNotifications({requests:[request],events:[event]});
+ assert.equal(notices[0].title,'GM approval for release recorded');
+ assert.equal(notices[0].requestId,'qa');
+});

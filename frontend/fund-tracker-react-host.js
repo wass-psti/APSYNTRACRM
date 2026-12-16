@@ -41,16 +41,31 @@ export function createFundTrackerRegistryHost({loadHost=loadFundTrackerHost}={})
   try{previous.mounted.dispose();}catch(error){console.error('[FundTracker] disposal failed',error);}
   previous.container.removeAttribute('data-frt-react-root');
  }
+ function syncApprovalCards(container){
+   const island=container.closest?.('.frt-ref')?.querySelector('[data-frt-approval-island]');
+   if(active.approvalIsland===island)return;
+   try{active.approvalCards?.dispose();}catch(error){console.error('[FundTracker] approval disposal failed',error);}
+   active.approvalCards=null;active.approvalIsland=island;
+   if(island&&typeof loaded.mountFundTrackerApprovalCards==='function'){
+    if(island.contains(island.ownerDocument.activeElement)||Array.from(island.querySelectorAll('textarea')).some(field=>field.value!==field.defaultValue))return;
+    const fallback=island.innerHTML;
+    const props={requestId:island.dataset.requestId,financeEligible:!!island.querySelector('[data-frt-action="approve"]:not(:disabled)'),gmEligible:!!island.querySelector('[data-frt-action="transfer"]:not(:disabled)'),bankEligible:!!island.querySelector('[data-action="frt-bank-record"]:not(:disabled)'),bankInfo:island.querySelector('.frt-reference-transfer .frt-reference-card-body > h4 + p')?.textContent||'Bank execution evidence unavailable.'};
+    let cards;
+    try{cards=loaded.mountFundTrackerApprovalCards(island,props);if(!island.querySelector('[data-frt-react-approval]'))throw Error('Approval cards unavailable');active.approvalCards=cards;}
+    catch{cards?.dispose();island.innerHTML=fallback;}
+   }
+ }
  function mount({container,result,model,busy,detailBusy,searchQuery,auth,api,userId,workspaceId}={}){
   if(!loaded||!container?.isConnected||result?.status!=='PASS'||!model||busy||!api||
      !auth?.isSignedIn||auth.userId!==userId||!userId||!workspaceId)return false;
   const presentation={result,model,busy,detailBusy,searchQuery};
   const signature=JSON.stringify(presentation);
   if(active?.container===container&&active.userId===userId&&active.workspaceId===workspaceId&&active.auth===auth&&active.api===api){
-   if(active.signature===signature)return true;
+   if(active.signature===signature){syncApprovalCards(container);return true;}
    if(typeof active.mounted.update==='function'){
     if(active.mounted.update(presentation)===false)return false;
     active.signature=signature;
+    syncApprovalCards(container);
     return true;
    }
   }
@@ -71,14 +86,7 @@ export function createFundTrackerRegistryHost({loadHost=loadFundTrackerHost}={})
      active.detailNavigation=detailNavigation;navigation.hidden=false;
     }catch{detailNavigation?.dispose();navigation.replaceChildren();navigation.hidden=true;}
    }
-   const island=container.closest?.('.frt-ref')?.querySelector('[data-frt-approval-island]');
-   if(island&&typeof loaded.mountFundTrackerApprovalCards==='function'){
-    const fallback=island.innerHTML;
-    const props={requestId:island.dataset.requestId,financeEligible:!!island.querySelector('[data-frt-action="approve"]:not(:disabled)'),gmEligible:!!island.querySelector('[data-frt-action="transfer"]:not(:disabled)'),bankEligible:!!island.querySelector('[data-action="frt-bank-record"]:not(:disabled)'),bankInfo:island.querySelector('.frt-reference-transfer .frt-reference-card-body > h4 + p')?.textContent||'Bank execution evidence unavailable.'};
-    let cards;
-    try{cards=loaded.mountFundTrackerApprovalCards(island,props);if(!island.querySelector('[data-frt-react-approval]'))throw Error('Approval cards unavailable');active.approvalCards=cards;}
-    catch{cards?.dispose();island.innerHTML=fallback;}
-   }
+   syncApprovalCards(container);
    return true;
   }catch(error){
    try{mounted?.dispose?.();}catch(cleanupError){console.error('[FundTracker] cleanup failed',cleanupError);}

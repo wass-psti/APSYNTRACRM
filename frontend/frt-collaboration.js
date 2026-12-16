@@ -131,7 +131,7 @@ export function frtActorLabel(userId,{currentUserId='',currentUserName=''}={}){
  return 'Member · '+userId.slice(0,8);
 }
 export function frtEventLabel(action){return actionLabels[action]||String(action||'FRT activity').replaceAll('_',' ').toLowerCase().replace(/^./,c=>c.toUpperCase());}
-const detailLabels=Object.freeze({voucher:'Voucher',company:'Company',total:'Total',reason:'Reason',reference:'Reference',
+const detailLabels=Object.freeze({voucher:'Voucher',company:'Company',total:'Total',reason:'Reason',reference:'Reference',stage:'Approval stage',decision:'Decision',remarks:'Approval remarks',
  gmVerificationCleared:'GM verification cleared',executedAt:'Executed at',bankName:'Bank',
  transactionReference:'Bank reference',bankSource:'Bank evidence',expectedStatus:'Previous status',
  nextStatus:'New status',filingStatus:'Filing status',from:'Previous value',to:'New value'});
@@ -142,11 +142,11 @@ export function frtAuditDetailEntries(details){
 }
 function csvCell(value){return '"'+String(value??'').replace(/"/g,'""')+'"';}
 export function frtAuditCsv(events,requestMap=new Map()){
- const header=['Timestamp','Action','Actor ID','Request ID','Voucher','Request title','Details'];
+ const header=['Timestamp','Action','Actor ID','Request ID','Voucher','Request title','Details','Approval stage','Decision','Approval remarks','Verification reference'];
  const rows=(Array.isArray(events)?events:[]).map(event=>{
   const request=requestMap.get(event.requestId);
   const details=frtAuditDetailEntries(event.details).map(entry=>entry.label+': '+entry.value).join('; ');
-  return [event.createdAt,event.action,event.userId||'',event.requestId,request?.voucher||'',request?.title||'',details];
+  return [event.createdAt,event.action,event.userId||'',event.requestId,request?.voucher||'',request?.title||'',details,event.details?.stage||'',event.details?.decision||'',event.details?.remarks||'',event.details?.reference||''];
  });
  return '\uFEFF'+[header,...rows].map(row=>row.map(csvCell).join(',')).join('\r\n');
 }
@@ -156,7 +156,7 @@ export function projectFRTNotifications({events=[],requests=[],bankSnapshots=[],
  for(const event of events){
   const request=requestMap.get(event.requestId);if(!request)continue;
   notifications.push({id:'event-'+event.id,type:'event',action:event.action,
-   title:frtEventLabel(event.action),message:request.voucher+' · '+request.title,
+   title:event.action==='GM_VERIFIED'?'GM approval for release recorded':event.action==='FINANCE_APPROVED'?'Finance endorsement recorded':frtEventLabel(event.action),message:request.voucher+' · '+request.title,
    requestId:event.requestId,createdAt:event.createdAt,sortAt:Date.parse(event.createdAt)});
  }
  for(const entry of bankSnapshots){

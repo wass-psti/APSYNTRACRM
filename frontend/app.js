@@ -3278,12 +3278,13 @@ function mountFundTrackerPresentation(){
  let interacted=false;
  const events=['pointerdown','focusin','input','change','keydown'];
  const retainNative=()=>{interacted=true;};
- for(const event of events)container.addEventListener(event,retainNative,{capture:true,once:true});
+ const interactionScope=container.closest('.frt-ref')||container;
+ for(const event of events)interactionScope.addEventListener(event,retainNative,{capture:true,once:true});
  void prepareFundTrackerRegistryReact().then(ready=>{
-  if(ready&&current()&&!interacted&&!container.contains(document.activeElement))
+  if(ready&&current()&&!interacted&&!interactionScope.contains(document.activeElement))
    mountFundTrackerRegistryReact({container,...candidate,auth,api:db});
  }).finally(()=>{
-  for(const event of events)container.removeEventListener(event,retainNative,true);
+  for(const event of events)interactionScope.removeEventListener(event,retainNative,true);
  });
 }
  let fuelTrackReactScreen = null;
