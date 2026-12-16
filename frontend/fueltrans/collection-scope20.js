@@ -4,7 +4,7 @@
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const sortable=Object.freeze({
  fueltrans_memberships:new Set(['user_id.asc','updated_at.desc']),
- fueltrans_sessions:new Set(['last_activity.desc']),
+ fueltrans_sessions:new Set(['last_activity.desc','session_id.asc']),
  fueltrans_audit_events:new Set(['occurred_at.desc']),
  fueltrans_activity_v1:new Set(['occurred_at.desc']),
  fueltrans_notifications:new Set(['created_at.desc']),
@@ -25,6 +25,12 @@ export function buildScopedCollectionQuery(table,workspaceId,{selectFields='*',p
   if(typeof value!=='string')throw Error('Invalid collection filter value.');
   if(key==='order'){
    if(!sortable[table].has(value))throw Error('Disallowed sort order.');
+  } else if(table==='fueltrans_sessions'&&key==='terminated_at'){
+   if(value!=='is.null')throw Error('Invalid session termination filter.');
+  } else if(table==='fueltrans_sessions'&&key==='last_activity'){
+   const stamp=value.slice(4);
+   if(!value.startsWith('gte.')||!Number.isFinite(Date.parse(stamp))||new Date(stamp).toISOString()!==stamp)
+    throw Error('Invalid session activity filter.');
   } else if(table==='fueltrans_memberships'&&key==='role'){
    if(!['eq.global_l1_support','eq.local_l2_support'].includes(value))throw Error('Disallowed membership role filter.');
   } else if(table==='fueltrans_memberships'&&key==='enabled'){
