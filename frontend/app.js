@@ -262,7 +262,7 @@ import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-company
 import {createFRTNativeContextCache,reuseFRTNativeContext} from './frt-native-context-cache.js?v=cp-frt-ui-03b5-context-20261211';
 import {renderFundTrackerNative} from './fund-tracker-ui.js';
 import {prepareFundTrackerRegistryReact,mountFundTrackerRegistryReact,disposeFundTrackerRegistryReact,createFRTAttachmentZip} from './fund-tracker-react-host.js?v=cp-frt-attachments-01a-20261215';
-import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref} from './fund-tracker-application.js';
+import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js';
 import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js';
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft} from './time-tracker-offsite-note.js';
@@ -4603,7 +4603,11 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
    }
   }
   if(['items','finance'].includes(tab)&&moduleByBoardName(detail.board.name)?.key==='frt'){
-   const selected=state.frtFinance?.status==='PASS'?state.frtFinance.companyCode:null;
+   const selected=fundTrackerReadCompanyCode({
+     standalone:state.frtStandalone===true,
+     routeCompanyCode:state.frtRouteCompanyCode,
+     currentCompanyCode:state.frtFinance?.status==='PASS'?state.frtFinance.companyCode:null
+    });
    const signed=await fundTracker.snapshot({companyCode:selected,
     includeAllCompanies:tab==='finance'&&state.frtFinanceView==='tracker',
     includeIntercompany:tab==='finance'&&state.frtFinanceView==='opex',
