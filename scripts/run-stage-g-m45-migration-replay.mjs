@@ -259,6 +259,7 @@ function validateSource() {
       '20261216145215', // CP-FRT-APPROVAL-WORKFLOW-01A; registered after the frozen 2026-12-05 baseline, not yet production-applied
       '20261216180000', // TimeTracker Change Shift (PR #1618) postdates the frozen production ledger
       '20261216180001', // CP-FRT-APPROVAL-WORKFLOW-01A.6 Finance Manager parity; postdates the frozen production ledger
+      '20261216190000', // FuelTrans ticket notifications (PR #1633) postdate the frozen production ledger
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))

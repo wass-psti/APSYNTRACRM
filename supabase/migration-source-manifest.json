@@ -3563,6 +3563,13 @@
       "file": "20261216180001_cp_frt_approval_workflow_01a6_finance_manager_parity.sql",
       "bytes": 16352,
       "sha256": "f60d0d9f0456aab7e2fef09f6b1b7e2bcb566a381f985c6a2535b6d42b23f151"
+    },
+    {
+      "version": "20261216190000",
+      "name": "cp_ft_global_ticket_notifications",
+      "file": "20261216190000_cp_ft_global_ticket_notifications.sql",
+      "bytes": 4579,
+      "sha256": "3e0ecf3107046cdf38ab3330ca4dbf860b9d8e56a3b31b2b3658444bed9de0ef"
     }
   ],
   "applied_only": [

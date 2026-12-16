@@ -1,4 +1,4 @@
-import {mountFuelTrans} from './fueltrans/app.js?v=ft-station-save-redraw-20261216';
+import {mountFuelTrans} from './fueltrans/app.js?v=ft-station-save-redraw-20261216-ft-bell39';
 import {ensureFuelTransFonts} from './fueltrans/document-fonts31.js';
 import {connectFuelTrans} from './fueltrans/supabase-client.js';
 import {registeredRoleNameMap} from './registered-role-name.js';
@@ -43,7 +43,9 @@ export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,rou
  createFormStyles.href=new URL('./fueltrans/create-form33.css?v=cp-ft-create-35-20261216',import.meta.url).href;
  const loaderStyles=document.createElement('link');loaderStyles.rel='stylesheet';
  loaderStyles.href=new URL('./board-loading.css',import.meta.url).href;
- const root=document.createElement('div');root.className='ft-root';shadow.append(stylesheet,referenceStyles,operationalStyles,stationStyles,reconcileStyles,queueStyles,analyticsStyles,rolesStyles,motionStyles,createFormStyles,stationModalStyles,loaderStyles,root);container.replaceChildren(element);
+ const adminStyles=document.createElement('link');adminStyles.rel='stylesheet';
+ adminStyles.href=new URL('./fueltrans/administration39.css',import.meta.url).href;
+ const root=document.createElement('div');root.className='ft-root';shadow.append(stylesheet,referenceStyles,operationalStyles,stationStyles,reconcileStyles,queueStyles,analyticsStyles,rolesStyles,motionStyles,createFormStyles,stationModalStyles,loaderStyles,adminStyles,root);container.replaceChildren(element);
  const appBase=base||('#/boards/'+boardId+'/fueltrans');
  const context={auth,api,boardId,workspaceId,userId,onMutation,
   isCurrent:()=>element.isConnected&&auth.userId===userId&&
