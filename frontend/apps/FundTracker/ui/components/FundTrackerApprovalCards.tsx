@@ -14,12 +14,12 @@ export function FundTrackerApprovalCards({requestId,financeEligible,gmEligible,b
  <h3 className="tw:flex tw:items-center tw:gap-2"><AppIcon name="send" size={18}/>Fund Release & Transfer</h3>
  <label htmlFor="frt-gm-remarks">GM Approval Notes</label>
  <textarea id="frt-gm-remarks" data-frt-approval-remarks="" maxLength={500} disabled={!gmEligible} className="tw:w-full tw:rounded-md tw:border tw:p-2"/>
- <Button type="button" disabled={!gmEligible} data-action="frt-finance-action" data-request-id={requestId} data-frt-action="transfer"><AppIcon name="send" size={16}/>Approve for Release</Button>
+ <Button type="button" className="primary frt-reference-primary tw:w-full" disabled={!gmEligible} data-action="frt-finance-action" data-request-id={requestId} data-frt-action="transfer"><AppIcon name="send" size={16}/>Approve for Release</Button>
  <p className="frt-lifecycle-note">GM verification is not proof of bank transfer. The liquidation deadline is calculated only from separately recorded bank-execution evidence.</p>
  </section>
  <section className="frt-reference-card tw:rounded-lg tw:border tw:p-4">
  <h3 className="tw:flex tw:items-center tw:gap-2"><AppIcon name="receipt" size={18}/>Bank execution information</h3>
  <p className="frt-lifecycle-note">{bankInfo}</p>
- {bankEligible&&<><label htmlFor="frt-transfer-details">Transfer Confirmation Details</label><textarea id="frt-transfer-details" rows={5} placeholder="Actual execution timestamp (ISO 8601 with timezone), then transfer details" className="tw:w-full tw:rounded-md tw:border tw:p-2"/><Button type="button" data-action="frt-bank-record" data-request-id={requestId}><AppIcon name="receipt" size={16}/>Confirm Fund Transfer</Button></>}
+ {bankEligible&&<><label htmlFor="frt-transfer-details">Transfer Confirmation Details</label><textarea id="frt-transfer-details" rows={5} placeholder="Actual execution timestamp (ISO 8601 with timezone), then transfer details" className="tw:w-full tw:rounded-md tw:border tw:p-2"/><Button type="button" className="primary frt-reference-primary tw:w-full" data-action="frt-bank-record" data-request-id={requestId}><AppIcon name="receipt" size={16}/>Confirm Fund Transfer</Button></>}
  </section></div>;
 }
