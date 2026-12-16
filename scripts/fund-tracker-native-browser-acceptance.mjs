@@ -306,7 +306,7 @@ try {
     assert.ok(geometry.scrollable&&geometry.scrolled&&geometry.fixed,'Independent scroll with fixed header/footer '+viewport.width);
     for(const label of ['Fund Request Information','GM Fund Transfer','Activity Timeline','Add Comment'])
       assert.equal(await detail.getByRole('heading',{name:label,exact:true}).count(),1);
-    assert.equal(await detail.getByRole('button',{name:'Confirm Transfer',exact:true}).isEnabled(),true);
+    assert.equal(await detail.getByRole('button',{name:'Approve for Release',exact:true}).isEnabled(),true);
     assert.equal(await detail.getByRole('button',{name:'Post Comment',exact:true}).isDisabled(),true);
     assert.equal(await detail.getByRole('button',{name:'Export Audit Trail',exact:true}).isDisabled(),true);
     assert.equal(await detail.locator('.frt-reference-lifecycle li').count(),5);
