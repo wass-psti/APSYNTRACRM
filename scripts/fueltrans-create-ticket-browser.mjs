@@ -136,10 +136,11 @@ try {
  // Revisit each earlier required field and prove that editing it invalidates Submit.
  for(const [index,name,value] of [[0,'client','UNIOIL'],[0,'stationId','UNI-001'],[0,'stationName','Airport Road'],[1,'category','Station Assistance'],[1,'systemType','POS'],[1,'priority','Medium'],[1,'impactLevel','Minor Degradation'],[2,'title','Terminal cannot connect'],[2,'reportingChannel','Phone Call']]){
   await step(index);
-  await pick(`[name="${name}"]`).evaluate(el=>{el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));});
+  const field=name==='stationId'?manualStation:pick(`[name="${name}"]`);
+  await field.evaluate(el=>{el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));});
   await step(2);await gate(false);
   await step(index);
-  await pick(`[name="${name}"]`).evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));},value);
+  await field.evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));},value);
   await step(2);await gate(true);
  }
  await step(1);await choose('priority','Critical');
