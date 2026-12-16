@@ -203,21 +203,40 @@ export function renderStationList(registry,ui,{h}){
  </div>`;
 }
 
+/** Required header fields still empty in a draft, in form order. */
+export function missingStationFields(d={}){
+ const out=[];
+ if(!String(d.siteId||'').trim())out.push('Station ID');
+ if(!String(d.network||'').trim())out.push('Company');
+ if(!String(d.name||'').trim())out.push('Station Name');
+ return out;
+}
+
+// CP-FT-STATION-MODAL-38: Add Station is a popup over the list, as in the
+// original. Form name, field ids and names are unchanged, so the existing
+// submit, validation and save handlers apply as before.
 function renderNewStationForm(ui,h){
  const d=ui.draft||{};
- return `<form class="sm-card sm-new" data-sm-form="new" novalidate>
-  <div class="sm-card-head"><div><h2>Add station</h2><p>Required details first; AnyDesk access can be added now or later.</p></div></div>
-  <div class="sm-form-grid sm-form-header">
-   <label><span>Station ID *</span><input id="sm-new-site" name="siteId" required maxlength="40" autocomplete="off" value="${h(d.siteId||'')}" placeholder="e.g. 1010B"></label>
-   <label><span>Company *</span><select id="sm-new-network" name="network" required><option value="">Select…</option>${STATION_NETWORKS.map(n=>`<option ${d.network===n?'selected':''}>${n}</option>`).join('')}</select></label>
-   <label class="sm-span-2"><span>Station name *</span><input id="sm-new-name" name="name" required maxlength="160" autocomplete="off" value="${h(d.name||'')}" placeholder="e.g. FB HARRISON"></label>
-   <label><span>POS AnyDesk ID</span><input id="sm-new-pos" name="anydeskPos" maxlength="80" autocomplete="off" value="${h(d.anydeskPos||'')}"></label>
-   <label><span>BOS AnyDesk ID</span><input id="sm-new-bos" name="anydeskBos" maxlength="80" autocomplete="off" value="${h(d.anydeskBos||'')}"></label>
+ const missing=missingStationFields(d);
+ return `<div class="sm-modal-backdrop" data-sm-modal="new">
+ <div class="sm-modal" role="dialog" aria-modal="true" aria-labelledby="sm-new-title" aria-describedby="sm-new-lead">
+ <form class="sm-new" data-sm-form="new" novalidate>
+  <div class="sm-modal-head"><div><h2 id="sm-new-title">Add Station</h2><p id="sm-new-lead">Register a new station and its AnyDesk credentials.</p></div>
+   <button type="button" class="sm-modal-close" data-sm="cancel" aria-label="Close">${ic('x')}</button></div>
+  <div class="sm-modal-grid">
+   <label><span>Station ID <b aria-hidden="true">*</b></span><input id="sm-new-site" name="siteId" required maxlength="40" autocomplete="off" value="${h(d.siteId||'')}" placeholder="e.g. 4007"></label>
+   <label><span>Company <b aria-hidden="true">*</b></span><select id="sm-new-network" name="network" required><option value="">Select company...</option>${STATION_NETWORKS.map(n=>`<option ${d.network===n?'selected':''}>${n}</option>`).join('')}</select></label>
+   <label class="sm-span-2"><span>Station Name <b aria-hidden="true">*</b></span><input id="sm-new-name" name="name" required maxlength="160" autocomplete="off" value="${h(d.name||'')}" placeholder="e.g. BASAK LAPU LAPU"></label>
+   <label><span>AnyDesk ID — POS</span><input id="sm-new-pos" name="anydeskPos" maxlength="80" autocomplete="off" value="${h(d.anydeskPos||'')}"></label>
+   <label><span>AnyDesk ID — BOS</span><input id="sm-new-bos" name="anydeskBos" maxlength="80" autocomplete="off" value="${h(d.anydeskBos||'')}"></label>
    <label class="sm-span-2"><span>Password</span><input id="sm-new-password" name="anydeskPassword" type="password" maxlength="200" autocomplete="new-password"></label>
   </div>
+  <p class="sm-modal-note">AnyDesk credentials are optional — you can add or update them later with Edit.</p>
+  <p class="sm-modal-missing" data-sm-missing aria-live="polite" ${missing.length?'':'hidden'}>Required: ${h(missing.join(', '))}</p>
   ${ui.error?`<p class="sm-error" role="alert">${h(ui.error)}</p>`:''}
-  <div class="sm-form-actions"><button type="button" class="sm-btn" data-sm="cancel">Cancel</button><button type="submit" class="sm-btn sm-btn-primary">${ic('save')}Save</button></div>
- </form>`;
+  <div class="sm-modal-actions"><button type="button" class="sm-btn" data-sm="cancel">Cancel</button><button type="submit" class="sm-btn sm-btn-primary" ${missing.length?'aria-disabled="true"':''}>Add station</button></div>
+ </form>
+ </div></div>`;
 }
 
 function renderVariablesEditor(registry,ui,h){
