@@ -52,6 +52,7 @@ const render = (canManage) =>
     section: "documents",
     draftView: { ...draftView, sharedVisibility: !canManage },
     canManage,
+    canCreate: canManage,
   });
 
 const reviewerRows = rows.map((row, index) =>
@@ -220,18 +221,25 @@ try {
       const visibleMenus = page.locator(
         "[data-tradelink-action-menu]:popover-open",
       );
+      const buttonFor = (index) => page.locator(
+        '.tl-ref-row-action-trigger[data-aps-popover-target="tl-doc-menu-' +
+          rows[index].documentId + '"]',
+      );
+      const menuFor = (index) => page.locator(
+        "#tl-doc-menu-" + rows[index].documentId,
+      );
       const activate = (el) =>
         touch ? el.tap({ timeout: 2500 }) : el.click({ timeout: 2500 });
       const open = async (index) => {
-        await activate(buttons.nth(index));
-        await menus.nth(index).waitFor({ state: "visible", timeout: 2500 });
+        await activate(buttonFor(index));
+        await menuFor(index).waitFor({ state: "visible", timeout: 2500 });
         assert.equal(
-          await buttons.nth(index).getAttribute("aria-expanded"),
+          await buttonFor(index).getAttribute("aria-expanded"),
           "true",
         );
         assert.equal(await visibleMenus.count(), 1);
         assert.ok(
-          await menus.nth(index).evaluate((menu) => {
+          await menuFor(index).evaluate((menu) => {
             const width = menu.clientWidth;
             const rect = menu.getBoundingClientRect();
             const actions = [
@@ -254,7 +262,7 @@ try {
         );
 
         assert.ok(
-          await menus.nth(index).evaluate((node) => {
+          await menuFor(index).evaluate((node) => {
             const rect = node.getBoundingClientRect();
             const anchor = node.previousElementSibling.getBoundingClientRect();
             const gap = Math.min(
@@ -275,22 +283,22 @@ try {
         );
       };
       const closed = async (index) => {
-        await menus.nth(index).waitFor({ state: "hidden", timeout: 2500 });
+        await menuFor(index).waitFor({ state: "hidden", timeout: 2500 });
         assert.equal(
-          await buttons.nth(index).getAttribute("aria-expanded"),
+          await buttonFor(index).getAttribute("aria-expanded"),
           "false",
         );
       };
 
       await open(0);
-      await activate(buttons.first());
+      await activate(buttonFor(0));
       await closed(0);
       await open(0);
       await activate(page.locator("#outside"));
       await closed(0);
-      await buttons.first().focus();
+      await buttonFor(0).focus();
       await page.keyboard.press("Enter");
-      await menus.first().waitFor({ state: "visible", timeout: 2500 });
+      await menuFor(0).waitFor({ state: "visible", timeout: 2500 });
       await page.keyboard.press("Tab");
       assert.ok(
         await menus
@@ -320,13 +328,13 @@ try {
       // when the existing document-create capability is present.
       await open(0);
       assert.equal(
-        await menus.first().getByRole("button", { name: "Repeat This Document", exact: true }).count(),
+        await menuFor(0).getByRole("button", { name: "Repeat This Document", exact: true }).count(),
         0,
       );
       await closed(0);
       await open(1);
       assert.equal(
-        await menus.nth(1).getByRole("button", { name: "Repeat This Document", exact: true }).count(),
+        await menuFor(1).getByRole("button", { name: "Repeat This Document", exact: true }).count(),
         1,
       );
       await closed(1);
@@ -400,7 +408,7 @@ try {
       );
       await open(1);
       assert.equal(
-        await menus.nth(1).getByRole("button", { name: "Repeat This Document", exact: true }).count(),
+        await menuFor(1).getByRole("button", { name: "Repeat This Document", exact: true }).count(),
         0,
       );
       await closed(1);
@@ -412,7 +420,7 @@ try {
           .isDisabled(),
         true,
       );
-      await activate(menus.first().getByText("Revision history & details"));
+      await activate(menuFor(0).getByText("Revision history & details"));
       await closed(0);
       // Exercise the same nested reviewer controls visible in the reported menu.
       await page.evaluate(
@@ -435,7 +443,7 @@ try {
         true,
       );
       for (const name of ["Request revision", "Reject quotation"]) {
-        const decision = menus.first().getByRole("button", { name });
+        const decision = menuFor(0).getByRole("button", { name });
         await activate(decision);
         await closed(0);
         const last = await page.evaluate(() => window.actions.at(-1));
