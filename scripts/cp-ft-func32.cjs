@@ -87,6 +87,85 @@ const user = '22222222-2222-4222-8222-222222222222';
  await manual.waitFor();
  assert.equal(await picker.isVisible(),false);
  assert.deepEqual([reads,rosters],previous);
+ role='admin';
+ const target='33333333-3333-4333-8333-333333333333';
+ const member={userId:target,name:'Alex Rivera',email:'alex@example.test',enabled:false,updatedAt:null};
+ let canManage=true,mode='ok',writes=0;
+ const members=[{userId:user,name:'Test Admin',role,enabled:true},member,
+  {userId:target.replace(/^3/,'4'),name:'Other Member',enabled:false},
+  {userId:target.replace(/^3/,'5'),name:'Protected Admin',role:'admin',enabled:true,protected:true},
+  {userId:target.replace(/^3/,'6'),name:'Client Account',role:'unioil',enabled:true,clientManaged:true}];
+ await page.route('**/rpc/fueltrans_role_roster_v1?*',route=>{
+  assert.equal(new URL(route.request().url()).searchParams.get('p_workspace_id'),ws);
+  return route.fulfill({json:{contract:'fueltrans-role-roster-v1',workspaceId:ws,canManage,members}});
+ });
+ await page.route('**/rpc/fueltrans_role_assign_v1',route=>{
+  const req=route.request(),body=req.postDataJSON();
+  assert.equal(req.method(),'POST');
+  assert.equal(body.p_workspace_id,ws);
+  assert.equal(body.p_target_user_id,target);
+  assert.equal(body.p_expected_updated_at,member.updatedAt);
+  writes++;
+  if(mode==='denied')return route.fulfill({status:403,json:{message:'Access denied'}});
+  if(mode==='conflict')return route.fulfill({status:409,json:{code:'PT409',message:'Conflict'}});
+  if(mode==='wrong')return route.fulfill({json:{contract:'fueltrans-role-assign-v1',userId:user,workspaceId:ws}});
+  Object.assign(member,{role:body.p_role??member.role,enabled:body.p_role!==null,updatedAt:new Date(1700000000000+writes).toISOString()});
+  return route.fulfill({json:{contract:'fueltrans-role-assign-v1',workspaceId:ws,...member}});
+ });
+ await open('users');
+ const forms=el('.ft-role-form'),field=forms.first().locator('select'),save=forms.first().locator('button');
+ const search=el('#ft-role-search'),notice=el('[data-role-notice]');
+ const total=key=>el('[data-role-total="'+key+'"]').textContent();
+ await field.waitFor();
+ await page.setViewportSize({width:390,height:844});
+ await field.scrollIntoViewIfNeeded();
+ assert.ok(await save.evaluate(b=>b.getBoundingClientRect().right<=innerWidth),"Save fits on mobile");
+ await page.setViewportSize({width:1280,height:900});
+ assert.equal(await forms.count(),2,'Self, protected and client accounts stay locked');
+ await forms.last().locator('select').selectOption('viewer');
+ await search.fill('alex@');
+ assert.equal(await el('[data-role-member]:visible').count(),1);
+ page.on('dialog',dialog=>dialog.accept());
+ async function assign(value){
+  await field.selectOption(value);
+  await save.click();
+  await notice.waitFor();
+ }
+ await assign('global_l1_support');
+ assert.equal(await total('l1'),'1');
+ assert.ok(await save.isDisabled());
+ assert.equal(await forms.last().locator('select').inputValue(),'viewer');
+ assert.equal(await search.inputValue(),'alex@');
+ await el('[data-role-filter="l1"]').click();
+ await assign('local_l2_support');
+ assert.equal(await total('l1'),'0');
+ assert.equal(await total('l2'),'1');
+ assert.ok(await el('[data-role-empty]').isVisible());
+ await el('[data-role-filter="all"]').click();
+ await assign('');
+ assert.equal(await total('l2'),'0');
+ assert.equal(member.enabled,false);
+ mode='conflict';
+ await assign('viewer');
+ assert.match(await notice.innerText(),/Refresh/);
+ assert.ok(await field.isDisabled());
+ await el('#refresh').click();
+ await el('.ft-role-form select:enabled:visible').first().waitFor();
+ assert.equal(await search.inputValue(),'alex@');
+ mode='wrong';
+ await assign('admin');
+ assert.match(await notice.innerText(),/could not be confirmed/);
+ assert.equal(await total('admins'),'2');
+ mode='denied';
+ await open('users');
+ await assign('admin');
+ assert.match(await notice.innerText(),/Permission denied/);
+ assert.ok(await save.isDisabled());
+ canManage=false;
+ await open('users');
+ await el('[data-role-member]').first().waitFor();
+ assert.equal(await forms.count(),0);
+ assert.equal(writes,6);
  assert.deepEqual(errors,[]);
  console.log('FuelTrans station and roster browser checks passed');
  } finally { await browser.close(); }

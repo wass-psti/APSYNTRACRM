@@ -68,3 +68,16 @@
 .ft-role-global_l1_support{background:#eaf0fe;color:#1e5bea}
 .ft-role-local_l2_support{background:#fff4e0;color:#b45309}
 @container fueltrans (max-width:820px){.ft-roles01-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.ft-roles01-tools input[type=search]{margin-left:0;width:100%}}
+.ft-roles01,.ft-roles01>.panel,.ft-role-person>span:last-child{min-width:0}
+.ft-role-person,.ft-roles01 [data-role-result]{overflow-wrap:anywhere}
+.ft-roles01 [data-role-notice]:not([hidden]){padding:10px 14px;border-left:3px solid var(--ft-blue,#1e5bea);background:#eef4ff}
+.ft-roles01 [data-role-result]:not([hidden]){display:block;margin-top:5px}
+.ft-roles01 .ft-role-form[data-pending] select{border-color:var(--ft-blue,#1e5bea)}
+@container fueltrans (max-width:820px){
+ .ft-roles01-table,.ft-roles01-table tbody,.ft-roles01-table td{display:block;width:100%;min-width:0;white-space:normal}
+ .ft-roles01-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .ft-roles01-table tr:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:12px;border-bottom:1px solid #d8dfeb}
+ .ft-roles01 .ft-roles01-table td{padding:0;border:0}
+ .ft-roles01 .ft-role-form select{min-width:0;flex:1}
+ .ft-roles01 .ft-role-form button{flex:none}
+}
