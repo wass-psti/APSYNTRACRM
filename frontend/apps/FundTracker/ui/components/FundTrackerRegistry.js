@@ -1,7 +1,7 @@
 import {createElement as h} from 'react';
 import {Button} from '../../../../react/ui/Button.tsx';
 import {AppIcon} from '../../../../react/ui/AppIcon.tsx';
-import {statusTone,friendlyStatus,frtReferenceActions} from '../../registry-model.js?v=cp-frt-attachments-01a-20261215';
+import {statusTone,friendlyStatus,registryStatusLabel,registryStatusTone,frtReferenceActions} from '../../registry-model.js?v=cp-frt-approval-workflow-01a-20261216';
 import {lucideNodes} from '../../../../lucide-icons.js';
 import {frtRoleDisplayLabel} from '../../../../frt-role-choices.js';
 
@@ -20,7 +20,7 @@ function RegistryFilters({model,searchQuery}){
  return h('form',{className:'frt-ref-filters frt-ui-filters','data-frt-search-form':''},
   field('frt-request-search','Search',h('input',{id:'frt-request-search',name:'search',type:'search',maxLength:120,defaultValue:searchQuery,placeholder:'Request or voucher'})),
   field('frt-status-filter','Status',h('select',{id:'frt-status-filter',name:'status','aria-label':'Filter FRT requests by status',defaultValue:filter},
-   options(uniqueStatusOptions.map(([value,label])=>[value,label==='all'||allowedGroups.includes(value)?label:friendlyStatus(label)])))),
+   options(uniqueStatusOptions.map(([value,label])=>[value,label==='all'||allowedGroups.includes(value)||value!==value.toUpperCase()?label:friendlyStatus(label)])))),
   field('frt-filing-filter','Filing',h('select',{id:'frt-filing-filter',name:'filing',defaultValue:filingFilter},
    options([['all','All filing states'],['FILED','Filed'],['NOT_FILED','Not Filed']]))),
   field('frt-date-from','Needed from',h('input',{id:'frt-date-from',name:'from',type:'date',defaultValue:from})),
@@ -53,7 +53,7 @@ function RegistryRow({row,result,model,detailBusy}){
   h('td',{className:'frt-ref-request-name'},button(row.title,{className:'frt-ref-request-open','data-action':'frt-finance-detail','data-request-id':row.requestId||'',disabled:detailBusy})),
   model.unified?h('td',{title:row.companyName||''},row.companyCode):null,
   h('td',{className:'frt-ref-private'},'—'),h('td',{className:'frt-ref-voucher'},row.voucher),
-  h('td',null,h('span',{className:'frt-ref-status is-'+statusTone(row.status)},friendlyStatus(row.status))),
+  h('td',null,h('span',{className:'frt-ref-status is-'+registryStatusTone(row)},registryStatusLabel(row))),
   h('td',null,'—'),h('td',null,button(filingLabel,{
    className:'frt-ref-filing '+(filed?'is-filed':'is-unfiled'),'data-action':'frt-filing-toggle','data-request-id':row.requestId||'',title:'Click to update filing status'})),
   h('td',null,row.dateNeeded),h('td',{className:'frt-ref-private'},'—'),

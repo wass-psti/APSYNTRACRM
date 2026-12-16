@@ -18,7 +18,7 @@ const fingerprint=d=>JSON.stringify({status:d.status,liquidationStatus:d.liquida
  financeApproved:d.financeApproved,transferConfirmed:d.transferConfirmed,closed:d.closed,
  workflow:d.workflow.map(x=>[x.code,x.candidate])});
 export async function executeFRTDomainAction({auth,api,requestId,companyCode,
- workspaceId,role,allowedRequestIds,existingDetail,action,reason='',reference=''}={}){
+ workspaceId,role,allowedRequestIds,existingDetail,action,reason='',reference='',remarks=''}={}){
  const definition=frtActionSpec(action);
  if(!definition||!validId(requestId)||!validId(workspaceId)||
     !Array.isArray(allowedRequestIds)||!allowedRequestIds.includes(requestId)||
@@ -26,6 +26,11 @@ export async function executeFRTDomainAction({auth,api,requestId,companyCode,
     !existingDetail.detail.workflow.some(x=>x.code===action&&x.candidate===true))
   throw new ApiError('This financial action is unavailable for the selected request.',403);
  const payload={};
+ if(action==='approve'||action==='transfer'){
+  if(typeof remarks!=='string'||remarks.length>500)
+   throw new ApiError('Approval remarks exceed 500 characters.',400);
+  if(remarks.trim())payload.remarks=remarks.trim();
+ }
  if(definition.payload==='reason'){
   if(typeof reason!=='string'||reason.trim().length<3||reason.length>500)
    throw new ApiError('A reason of 3–500 characters is required.',400);

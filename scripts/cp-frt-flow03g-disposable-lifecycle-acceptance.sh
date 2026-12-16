@@ -55,6 +55,8 @@ INSERT INTO auth.users(id) VALUES
 SQL
 psql_in -q < sql/tests/cp-frt-sec10-ci03-native-finance.sql
 psql_in -q < supabase/migrations/20261117010000_frt_wf05b_monthly_voucher_and_duplicate_guard.sql
+# Install the already-registered filing baseline required by the signed registry projection.
+psql_in -q < supabase/migrations/20261112091926_cp_frt_filing01_signed_default_and_atomic_update_20261112.sql
 psql_in -q <<'SQL'
 INSERT INTO public.frt_companies(workspace_id,code,name,display_order)
 VALUES
@@ -89,3 +91,17 @@ echo "CP-FRT-LIQUIDATION-01A.2 disposable acceptance passed."
 psql_in -q < supabase/migrations/20261216103324_cp_frt_liquidation_01c_cumulative_partial_submissions.sql
 psql_in < sql/tests/cp-frt-liquidation-01c-disposable.sql
 echo "CP-FRT-LIQUIDATION-01C disposable PostgreSQL acceptance passed."
+
+# Preserve the established safe-list execution grants in the disposable fixture.
+psql_in -q <<'SQL'
+REVOKE ALL ON FUNCTION public.frt_board_list_safe(uuid,text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.frt_board_list_safe(uuid,text,text) TO authenticated;
+SQL
+
+# Approval candidate acceptance runs only after the registered baseline checks.
+psql_in -q < supabase/migrations/20261216145215_cp_frt_approval_workflow_01a.sql
+psql_in < sql/tests/cp-frt-approval-workflow-01a-disposable.sql
+echo "CP-FRT-APPROVAL-WORKFLOW-01A disposable acceptance passed."
+
+# Run the two-connection race cases before the disposable container is destroyed.
+source scripts/cp-frt-approval-concurrency.sh

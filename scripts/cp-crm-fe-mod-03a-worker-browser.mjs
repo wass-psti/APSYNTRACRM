@@ -329,16 +329,22 @@ try {
               const batchLiquidate = toolbar.querySelector(
                 'button[data-action="frt-batch-liquidate"]',
               );
+              const bulkApproval = toolbar.querySelector(
+                'button[data-action="frt-bulk-approve"]',
+              );
               if (
                 toolbar.querySelectorAll('button[data-slot="button"]')
-                  .length !== 8 ||
-                toolbar.querySelectorAll("button svg").length !== 8 ||
+                  .length !== 9 ||
+                toolbar.querySelectorAll("button svg").length !== 9 ||
+                !bulkApproval ||
+                bulkApproval.disabled ||
+                bulkApproval.title !== "Review selected approvals" ||
                 !batchLiquidate ||
                 batchLiquidate.disabled ||
                 batchLiquidate.title !==
                   "Select eligible requests and submit liquidation sequentially"
               )
-                throw Error("Batch Liquidate toolbar control unavailable");
+                throw Error("Bulk Approval and Batch Liquidate toolbar controls unavailable");
               const form = host.querySelector(".frt-ui-filters"),
                 bounds = form.getBoundingClientRect();
               const controls = [...form.querySelectorAll("input,select")];
@@ -758,7 +764,13 @@ try {
                   section,
               );
           }
+          const approvalDrafts = [...nativeTransfer.querySelectorAll('textarea')];
+          for (const [index, field] of approvalDrafts.entries()) field.value = 'Lifecycle draft '+index;
           adapter.disposeFundTrackerRegistryReact();
+          for (const [index, field] of approvalDrafts.entries()) {
+            if (!field.isConnected || field.value !== 'Lifecycle draft '+index)
+              throw Error('Approval draft changed during navigation disposal');
+          }
           if (panel.querySelector("[data-frt-detail-react]"))
             throw Error("Detail React navigation not disposed");
           if (
@@ -769,6 +781,9 @@ try {
             throw Error(
               "Native detail controls were changed by React navigation disposal",
             );
+          adapter.disposeFundTrackerRegistryReact({disposeApproval:true});
+          if (panel.querySelector('[data-frt-react-approval]') || !panel.querySelector('[data-frt-gm-card]'))
+            throw Error('Explicit approval cleanup did not restore native fallback');
           const voucherUI = await import("./frontend/frt-voucher-document.js");
           const voucherHost = document.createElement("div");
           voucherHost.className = "modal-backdrop";

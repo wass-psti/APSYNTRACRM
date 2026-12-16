@@ -256,6 +256,7 @@ function validateSource() {
       '20261216020000', // FRT company short name (PR #1581); not in the frozen production ledger
       '20261216090000', // FuelTrans unified audit activity view (PR #1597); not in the frozen production ledger
       '20261216103324', // CP-FRT-LIQUIDATION-01C; applied after the frozen 2026-12-05 baseline, excluded from historical replay
+      '20261216145215', // CP-FRT-APPROVAL-WORKFLOW-01A; registered after the frozen 2026-12-05 baseline, not yet production-applied
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))

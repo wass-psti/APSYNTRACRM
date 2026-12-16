@@ -3542,6 +3542,13 @@
       "file": "20261216103324_cp_frt_liquidation_01c_cumulative_partial_submissions.sql",
       "bytes": 42051,
       "sha256": "e0aa1a8076d294a9084cf5fd0c5bac4bc0f0427eaad1dafde537018a9762d77f"
+    },
+    {
+      "version": "20261216145215",
+      "name": "cp_frt_approval_workflow_01a",
+      "file": "20261216145215_cp_frt_approval_workflow_01a.sql",
+      "bytes": 22762,
+      "sha256": "2cedbe37d50857e81cbc63ea299f86cfeec518ca00b8e2dd77f827f7964773ff"
     }
   ],
   "applied_only": [

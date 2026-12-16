@@ -1,9 +1,10 @@
 import {FUND_TRACKER_NAV} from './fund-tracker-application.js';
-import {projectFundTrackerRegistry,statusTone,friendlyStatus,frtReferenceActions} from './apps/FundTracker/registry-model.js?v=cp-frt-attachments-01a-20261215';
+import {projectFundTrackerRegistry,statusTone,friendlyStatus,registryStatusLabel,registryStatusTone,frtReferenceActions} from './apps/FundTracker/registry-model.js?v=cp-frt-approval-workflow-01a-20261216';
 import {lucideMarkup} from './lucide-icons.js';
 import {frtRoleDisplayLabel} from './frt-role-choices.js';
 import {renderFRTComments,renderFRTActivityEvents} from './frt-collaboration-ui.js';
 import {projectFRTWorkflowProgress} from './frt-workflow-progress.js';
+import {projectFRTApprovalStage} from './apps/FundTracker/approval-stage.js';
 /** FRT signed safe reads; only existing server-authorized date corrections mutate. */
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
@@ -368,10 +369,13 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
  const d=detailResult.detail,bank=detailResult.bankRelease,metadata=detailResult.presentation;
  const collab=detailResult.collaboration||{},actor=collab.actor||{};
  const id=escape(selectedRequestId);
- const status=d.status==='IN_PROGRESS'?'Working on it':friendlyStatus(d.status);
- const header='<span class="frt-reference-status is-'+statusTone(d.status)+'">'+escape(status)+'</span>'+
+ const approvalStage=projectFRTApprovalStage(d,bank);
+ const approvalLabels={pending_finance_approval:'Pending Finance Approval',pending_gm_approval:'Pending GM Approval',approved_for_release:'Approved for Release',released:'Released',closed:'Closed',blocked:'Stuck',rejected:'Rejected'};
+ const status=approvalLabels[approvalStage]||'Approval stage unavailable';
+ const tone=approvalStage==='released'?'DONE':approvalStage==='closed'?'CLOSED':approvalStage==='rejected'?'REJECTED':approvalStage==='blocked'?'BLOCKED':approvalStage==='pending_finance_approval'?'PENDING_APPROVAL':'IN_PROGRESS';
+ const header='<span class="frt-reference-status is-'+statusTone(tone)+'" data-frt-approval-stage="'+escape(approvalStage||'unknown')+'">'+escape(status)+'</span>'+
   '<p class="frt-reference-detail-subtitle">'+escape(d.title)+'</p>'+
-  '<p class="frt-detail-context">'+escape(result.companyCode)+' · '+escape(d.voucher||'—')+'</p>';
+  '<p class="frt-detail-context">'+escape(detailResult.companyCode||result.companyCode)+' · '+escape(d.voucher||'—')+'</p>';
  const overview='<div class="frt-detail-overview"><h3>Request progress</h3>'+renderFRTWorkflowTimeline(d)+
   (metadata?.categories?.length?'<div class="frt-reference-categories">'+metadata.categories.map(category=>'<span>'+escape(category)+'</span>').join('')+'</div>':'')+'</div>';
  const field=(label,value,icon,tone='')=>'<div class="frt-reference-field '+tone+'"><span>'+escape(label)+'</span><strong>'+
@@ -395,6 +399,8 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
   field('Fund Source Account',metadata?.fundSource,'building-2','is-green is-wide')+
   field('Voucher',d.voucher,'file-text')+field('Liquidation status',friendlyStatus(d.liquidationStatus),'receipt')+balanceFields+'</div>'+
   (metadata?'':'<p class="frt-lifecycle-note">Requestor, fund source and expense categories are unavailable from the signed voucher projection.</p>')+correction;
+ const finance=d.workflow.find(item=>item.code==='approve'&&item.candidate);
+ const financeCard=finance&&approvalStage==='pending_finance_approval'?frtDetailCard('Finance Approval Required','Review and endorse this fund request to GM','circle-check','<div data-frt-approval-card><label for="frt-finance-remarks">Approval Notes</label><textarea id="frt-finance-remarks" data-frt-approval-remarks maxlength="500"></textarea>'+frtDetailButton('Approve & Endorse to GM','frt-finance-action',selectedRequestId,'circle-check',' data-frt-action="approve"')+'</div>'):'';
  const gm=d.workflow.find(item=>item.code==='transfer'&&item.candidate);
  const bankInfo=bank?.recorded?
   '<p class="frt-lifecycle-note"><strong>'+escape(describeFRTBankExecution(bank))+'</strong> · Bank-executed: '+escape(bank.executedAt)+
@@ -403,9 +409,10 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
  const bankAction=bank&&!bank.recorded&&bank.eligible&&editRoles.has(result.role)?
   frtDetailButton('Record actual bank execution','frt-bank-record',selectedRequestId,'receipt'):'';
  const transfer='<div data-frt-gm-card><label for="frt-transfer-reference">Transfer Confirmation Details</label>'+
-  '<textarea id="frt-transfer-reference" maxlength="180" placeholder="Reference number, transfer date, confirmation details..."'+(gm?'':' disabled')+'></textarea>'+
+  '<textarea id="frt-transfer-reference" maxlength="120" placeholder="Verification reference (optional)"'+(gm?'':' disabled')+'></textarea>'+
+  '<label for="frt-gm-remarks">GM Approval Notes</label><textarea id="frt-gm-remarks" data-frt-approval-remarks maxlength="500"'+(gm?'':' disabled')+'></textarea>'+
   '<button type="button" class="primary frt-reference-primary"'+
-  (gm?' data-action="frt-finance-action" data-request-id="'+id+'" data-frt-action="transfer"':' disabled')+'>'+frtReferenceIcon('send')+'Confirm Transfer</button></div>'+
+  (gm?' data-action="frt-finance-action" data-request-id="'+id+'" data-frt-action="transfer"':' disabled')+'>'+frtReferenceIcon('send')+'Approve for Release</button></div>'+
   '<p class="frt-lifecycle-note">GM verification is not proof of bank transfer. The liquidation deadline is calculated only from separately recorded bank-execution evidence.</p>'+
   '<h4>Bank execution information</h4>'+bankInfo+bankAction;
  const actions='<details class="frt-reference-workflow"><summary>Other financial workflow actions</summary><p class="muted">Financial workflow contract: informational role-and-state assessment only. The server determines whether execution is permitted.</p>'+
@@ -439,7 +446,7 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
   overview+'<div data-frt-detail-navigation hidden></div><div class="frt-detail-grid">'+
   '<div class="frt-detail-column"><div data-frt-detail-section="information">'+
   frtDetailCard('Fund Request Information','Complete request details and metadata','file-text',info)+'</div>'+
-  '<div data-frt-detail-section="transfer">'+frtDetailCard('GM Fund Transfer','Confirm fund release and transfer details','send',transfer,'frt-reference-transfer')+
+  '<div data-frt-detail-section="transfer">'+'<div data-frt-approval-island data-request-id="'+id+'">'+financeCard+frtDetailCard('GM Fund Transfer','Confirm fund release and transfer details','send',transfer,'frt-reference-transfer')+'</div>'+
   actions+controls+'</div></div><div class="frt-detail-column">'+
   '<div data-frt-detail-section="activity">'+timeline+'</div>'+
   '<div data-frt-detail-section="discussion">'+discussion+frtDetailCard('Add Comment','Discuss this fund request with your team','message-square',composer)+'</div></div></div>',
@@ -512,6 +519,7 @@ export function renderFRTFinanceReadOnly({
   '<div class="frt-ref-toolbar" role="group" aria-label="Fund Tracker actions"><span class="frt-ref-pill" title="Signed FRT company">'+
   escape(result.companyCode)+'</span><span class="frt-ref-company-name">'+escape(selectedCompany?.name||'')+'</span>'+
   '<button class="frt-ref-action is-primary" type="button" data-action="frt-ui-dialog" data-frt-section="new" title="Create an authorized fund request">'+frtReferenceIcon('plus')+'New Fund Request</button>'+
+  '<button class="frt-ref-action" type="button" data-action="frt-bulk-approve" '+(busy||!result.requests?.length?'disabled':'')+' title="Review selected approvals">'+frtReferenceIcon('circle-check')+'Bulk Approval</button>'+
   '<button class="frt-ref-action" type="button" data-action="frt-batch-liquidate" '+(busy||!result.requests?.length?'disabled':'')+' title="Select eligible requests and submit liquidation sequentially">'+frtReferenceIcon('clipboard-list')+'Batch Liquidate</button>'+
   '<button class="frt-ref-action" type="button" disabled title="Bulk fund-request import is not connected">'+frtReferenceIcon('upload')+'Bulk Import</button>'+
   '<button class="frt-ref-action" type="button" data-action="frt-ui-dialog" data-frt-section="activity" title="View the activity-log panel">'+frtReferenceIcon('activity')+'Activity Log</button>'+
@@ -554,7 +562,7 @@ export function renderFRTFinanceReadOnly({
    'value="'+escape(searchQuery)+'" placeholder="Request or voucher">'+
   '<label for="frt-status-filter">Status</label><select id="frt-status-filter" name="status" aria-label="Filter FRT requests by status">'+
    uniqueStatusOptions.map(([value,label])=>'<option value="'+escape(value)+'"'+(filter===value?' selected':'')+'>'+
-    escape(label==='all'||allowedGroups.includes(value)?label:friendlyStatus(label))+'</option>').join('')+
+    escape(label==='all'||allowedGroups.includes(value)||value!==value.toUpperCase()?label:friendlyStatus(label))+'</option>').join('')+
   '</select><label for="frt-filing-filter">Filing</label><select id="frt-filing-filter" name="filing">'+
    '<option value="all"'+(filingFilter==='all'?' selected':'')+'>All filing states</option>'+
    '<option value="FILED"'+(filingFilter==='FILED'?' selected':'')+'>Filed</option>'+
@@ -571,8 +579,8 @@ export function renderFRTFinanceReadOnly({
   const companyCell=unified?'<td title="'+escape(r.companyName)+'">'+escape(r.companyCode)+'</td>':'';
   return '<tr><td class="frt-ref-request-name"><button type="button" class="frt-ref-request-open" data-action="frt-finance-detail" data-request-id="'+
    requestId+'" '+(detailBusy?'disabled':'')+'>'+escape(r.title)+'</button></td>'+companyCell+'<td class="frt-ref-private">—</td>'+
-   '<td class="frt-ref-voucher">'+escape(r.voucher)+'</td><td><span class="frt-ref-status is-'+statusTone(r.status)+'">'+
-   escape(friendlyStatus(r.status))+'</span></td><td>—</td><td><button type="button" class="frt-ref-filing '+(r.filingStatus==='FILED'?'is-filed':'is-unfiled')+'" data-action="frt-filing-toggle" data-request-id="'+requestId+'" title="Click to update filing status">'+(r.filingStatus==='FILED'?'✓ Filed':'Not Filed')+'</button></td>'+
+   '<td class="frt-ref-voucher">'+escape(r.voucher)+'</td><td><span class="frt-ref-status is-'+registryStatusTone(r)+'">'+
+   escape(registryStatusLabel(r))+'</span></td><td>—</td><td><button type="button" class="frt-ref-filing '+(r.filingStatus==='FILED'?'is-filed':'is-unfiled')+'" data-action="frt-filing-toggle" data-request-id="'+requestId+'" title="Click to update filing status">'+(r.filingStatus==='FILED'?'✓ Filed':'Not Filed')+'</button></td>'+
    '<td>'+escape(r.dateNeeded)+'</td><td class="frt-ref-private">—</td><td>'+renderFRTReferenceActions(r,result.role,detailBusy)+'</td></tr>';
  }).join('')||'<tr><td colspan="'+(unified?10:9)+'" class="frt-ref-empty">'+
    (unified?(registerAvailable?'No requests found across sister companies for the current filters.':'All-company request retrieval is unavailable. Refresh to retry.'):'No requests found for the current company and filters.')+'</td></tr>';

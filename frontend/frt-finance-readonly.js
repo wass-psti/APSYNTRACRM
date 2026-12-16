@@ -8,6 +8,8 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 const roles=new Set(['GENERAL_MANAGER','FINANCE_MANAGER','FINANCE_APPROVER','REQUESTOR']);
 const companyPattern=/^[A-Za-z0-9_-]{1,32}$/;
 const maxName=120;
+const approvalStages=new Set(['pending_finance_approval','pending_gm_approval','approved_for_release','released','closed','blocked','rejected','unknown']);
+const approvalProjection=item=>item.approval_stage===undefined?{}:{approvalStage:approvalStages.has(item.approval_stage)?item.approval_stage:'unknown'};
 const validCount=n=>Number.isSafeInteger(n)&&n>=0;
 export function projectFRTAging(raw,companyCode){
  const keys=['pending_total','awaiting_bank_execution','on_track','due_soon','overdue','completed'];
@@ -173,7 +175,7 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
       item?.company_code!==selected)
     return denied('FRT_REQUEST_ROW_CONTRACT_INVALID');
    if(requests.length<100)requests.push({
-    requestId:item.id,voucher:item.voucher_no||'—',title:item.title,status:item.status,
+    requestId:item.id,voucher:item.voucher_no||'—',title:item.title,status:item.status,...approvalProjection(item),
     dateNeeded:item.date_needed||'—',filingStatus:item.filing_status,
     ...(membership.role==='REQUESTOR'&&item.can_edit_own===true?{canEditOwn:true}:{})
    });
@@ -202,7 +204,7 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
       requestIds.add(item.id.toLowerCase());
       globalRequests.push({requestId:item.id,companyCode:company.code,
        companyName:company.name,voucher:item.voucher_no||'—',title:item.title,
-       status:item.status,dateNeeded:item.date_needed||'—',filingStatus:item.filing_status,
+       status:item.status,...approvalProjection(item),dateNeeded:item.date_needed||'—',filingStatus:item.filing_status,
        ...(membership.role==='REQUESTOR'&&item.can_edit_own===true?{canEditOwn:true}:{})});
      }
     }

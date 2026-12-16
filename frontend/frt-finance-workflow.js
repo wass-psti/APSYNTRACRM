@@ -69,6 +69,12 @@ export function projectFRTRequestDetail(raw,{requestId,companyCode,workspaceId,r
  }else if(raw.liquidation_balance!==null&&raw.liquidation_balance!==undefined){
   return fail('FRT_LIQUIDATION_BALANCE_VISIBILITY_INVALID');
  }
+ const financeApprovedAt=raw.finance_approved_at;
+ const transferConfirmedAt=raw.transfer_confirmed_at;
+ const financeAt=financeApprovedAt===null?null:Date.parse(financeApprovedAt);
+ const transferAt=transferConfirmedAt===null?null:Date.parse(transferConfirmedAt);
+ if(transferAt!==null&&(financeAt===null||transferAt<financeAt))
+  return fail('FRT_APPROVAL_TIMESTAMP_ORDER_INVALID');
  const state={
   status:raw.status,
   liquidationStatus:raw.liquidation_status,
@@ -97,8 +103,8 @@ export function projectFRTRequestDetail(raw,{requestId,companyCode,workspaceId,r
   detail:{voucher:raw.voucher_no,title:raw.title,dateNeeded:raw.date_needed,
    status:state.status,liquidationStatus:state.liquidationStatus,
    liquidationSettled:state.liquidationSettled,liquidationBalance,
-   financeApproved:state.financeApproved,
-   transferConfirmed:state.transferConfirmed,
+   financeApproved:state.financeApproved,financeApprovedAt,
+   transferConfirmed:state.transferConfirmed,transferConfirmedAt,
    closed:isTime(raw.closed_at),workflow}};
 }
 

@@ -62,6 +62,8 @@ test('SEC13 reads existing signed RPC and returns whitelisted lifecycle and cumu
  assert.equal(report.status,'PASS');
  assert.equal(report.writesAttempted,0);
  assert.equal(report.detail.status,'PENDING_APPROVAL');
+ assert.equal(report.detail.financeApprovedAt,null);
+ assert.equal(report.detail.transferConfirmedAt,null);
  assert.equal(report.detail.workflow.length,8);
  assert.deepEqual(report.detail.liquidationBalance,{requestedAmount:'100.00',cumulativeSpentAmount:'0.00',remainingAmount:'100.00',submissionCount:0,settled:false});
  assert.ok(report.detail.workflow.every(x=>x.authority==='NOT_VERIFIED_FOR_EXECUTION'));
@@ -220,4 +222,21 @@ test('SEC14 client never calls legacy broad FRT request detail',()=>{
  const source=readFileSync(new URL('../frt-finance-workflow.js',import.meta.url),'utf8');
  assert.match(source,/api\.rpc\('frt_restricted_request_detail'/);
  assert.doesNotMatch(source,/api\.rpc\('frt_get_request'/);
+});
+
+test('approval timestamps must remain ordered from Finance through GM verification',()=>{
+ const ctx={requestId:id,companyCode,workspaceId:ws,role:'FINANCE_APPROVER'};
+ const ordered=projectFRTRequestDetail({...base,status:'IN_PROGRESS',
+  finance_approved_at:'2026-11-01T00:00:00Z',
+  transfer_confirmed_at:'2026-11-02T00:00:00Z',
+  workflow:serverWorkflow([])},ctx);
+ assert.equal(ordered.status,'PASS');
+ assert.equal(ordered.detail.financeApprovedAt,'2026-11-01T00:00:00Z');
+ assert.equal(ordered.detail.transferConfirmedAt,'2026-11-02T00:00:00Z');
+ const reversed=projectFRTRequestDetail({...base,status:'IN_PROGRESS',
+  finance_approved_at:'2026-11-02T00:00:00Z',
+  transfer_confirmed_at:'2026-11-01T00:00:00Z',
+  workflow:serverWorkflow([])},ctx);
+ assert.equal(reversed.status,'BLOCKED');
+ assert.equal(reversed.reason,'FRT_APPROVAL_TIMESTAMP_ORDER_INVALID');
 });

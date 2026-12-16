@@ -1,3 +1,4 @@
+import {runFRTBulkApproval,refreshFRTBulkResults} from './frt-bulk-approval.js';
 import {FORM_DISMISS_EVENT,isOverlayDismissClick} from './form-dismissal.js';
 import {tradeLinkDisplayRevision} from './tradelink/revision-display.js';
 import {beginTradeLinkActivityRequest,finishTradeLinkActivityRequest} from './tradelink-activity-request.js';
@@ -253,10 +254,10 @@ import {canSubmitFRTComment,renderFRTComments,renderFRTActivityEvents,renderFRTA
 import {loadFRTAttachmentCounts,loadFRTAttachmentPage,resolveFRTAttachmentRequest,hydrateFRTAttachmentCounts} from './frt-attachment-metadata.js?v=cp-frt-cross-company-attachments-01a-20261216';
 import {FRTAttachmentTransfer} from './frt-attachment-transfer.js?v=cp-frt-cross-company-attachments-01a-20261216';
 import {validateFRTEditSnapshot,hydrateFRTEditWizard,collectFRTEditPayload} from './frt-request-edit.js';
-import {canEditFRTRequest,resolveFRTRequestActionScope} from './apps/FundTracker/registry-model.js?v=cp-frt-company-actions';
+import {canEditFRTRequest,resolveFRTRequestActionScope} from './apps/FundTracker/registry-model.js?v=cp-frt-approval-workflow-01a-20261216';
 import {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidationForm} from './frt-liquidation-ui.js';
 import {renderFRTBatchSelection,renderFRTBatchLiquidationForm,enhanceFRTBatchLiquidationForm,collectFRTBatchLiquidationForm,updateFRTBatchRequestStatus,setFRTBatchLiquidationBusy} from './frt-liquidation-batch-ui.js?v=cp-frt-liquidation-01b-20261216';
-import {renderFRTActionReview} from './frt-finance-ui.js?v=cp-frt-company-actions';
+import {renderFRTActionReview} from './frt-finance-ui.js?v=cp-frt-approval-workflow-01a-20261216';
 import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './frt-archive-ui.js';
 import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
 import {renderFRTCompanyProfileEditor,renderFRTCompanyManagementTabs,hydrateFRTCompanyProfileForm} from './frt-company-profile.js?v=cp-frt-company-management-01a-20261216-cp-signed-context-01a';
@@ -266,8 +267,8 @@ import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-liquidation-01b-20261216';
 import {createFRTNativeContextCache,reuseFRTNativeContext} from './frt-native-context-cache.js?v=cp-frt-ui-03b5-context-20261211';
-import {renderFundTrackerNative} from './fund-tracker-ui.js?v=cp-frt-company-actions';
-import {prepareFundTrackerRegistryReact,mountFundTrackerRegistryReact,disposeFundTrackerRegistryReact,createFRTAttachmentZip} from './fund-tracker-react-host.js?v=cp-frt-company-actions';
+import {renderFundTrackerNative} from './fund-tracker-ui.js?v=cp-frt-approval-workflow-01a-20261216';
+import {prepareFundTrackerRegistryReact,mountFundTrackerRegistryReact,disposeFundTrackerRegistryReact,createFRTAttachmentZip} from './fund-tracker-react-host.js?v=cp-frt-approval-workflow-01a-20261216';
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js';
 import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-ot-performance-01a';
@@ -1343,7 +1344,7 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
   void syncFuelTrackReact({container:null});
   void syncTradeLinkReact({container:null});
   tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
-  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
+  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact({disposeApproval:true});
   root.innerHTML=renderAuthMarkup({message,emailValue,notice:notice||(formsubmitReturn?
   'Returned from FormSubmit. If the provider confirmed success, the request was sent for administrator review. No account has been created.':''),mode,resetReady:mode==='reset'&&!!recoveryContext,invitationPending:pendingInvitation?.status==='ready'});
  if(state.tl03RevokedReport&&!auth.isSignedIn)
@@ -2092,7 +2093,7 @@ function shell(body){
  const unchangedBackground=backgroundPresentation&&reusable&&shellRoute===route&&shellLocation===location.hash&&shellBodyMarkup===shellBody;
  const sameBackground=backgroundPresentation&&reusable&&shellRoute===route&&shellLocation===location.hash&&auth.isSignedIn&&auth.userId===state.context?.user_id&&!state.workspaceTransitionPending;
  const stableRegistry=sameBackground&&reconcileRegistryPresentation(existing.querySelector('.main-content'),shellBody,shellBodyMarkup);
- if(!unchangedBackground&&!stableRegistry){disposeOrderIntakeRegistryReact();disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();}
+ if(!unchangedBackground&&!stableRegistry){disposeOrderIntakeRegistryReact();disposeMaterialRegistryReact();disposeFundTrackerRegistryReact({disposeApproval:true});}
  const existingLeave=existing?.querySelector('#tt-lrm-host');
  const leaveRole=state.ttAttendance?.access?.moduleRole||'';
  const preserveLeave=!!existingLeave&&reusable&&shellRoute===route&&
@@ -2966,7 +2967,7 @@ function renderAppOjtGate(){
   void syncFuelTrackReact({container:null});
   void syncTradeLinkReact({container:null});
   tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
-  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
+  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact({disposeApproval:true});
   root.innerHTML=markup;
 }
 async function prepareAppOjtGate(force=false){
@@ -3282,12 +3283,13 @@ function mountFundTrackerPresentation(){
  let interacted=false;
  const events=['pointerdown','focusin','input','change','keydown'];
  const retainNative=()=>{interacted=true;};
- for(const event of events)container.addEventListener(event,retainNative,{capture:true,once:true});
+ const interactionScope=container.closest('.frt-ref')||container;
+ for(const event of events)interactionScope.addEventListener(event,retainNative,{capture:true,once:true});
  void prepareFundTrackerRegistryReact().then(ready=>{
-  if(ready&&current()&&!interacted&&!container.contains(document.activeElement))
+  if(ready&&current()&&!interacted&&!interactionScope.contains(document.activeElement))
    mountFundTrackerRegistryReact({container,...candidate,auth,api:db});
  }).finally(()=>{
-  for(const event of events)container.removeEventListener(event,retainNative,true);
+  for(const event of events)interactionScope.removeEventListener(event,retainNative,true);
  });
 }
  let fuelTrackReactScreen = null;
@@ -3960,7 +3962,7 @@ function render(){
   boardItemFilterScope=filterScope;
  }
  if(!state.context){syncIntracom();syncChatroom();applicationRouteRead=null;fm1Module?.unmountFm1Application();closeTradeLinkSavedDocumentOutput();renderLogin();return;}
- if(initialAccountRoleReadPending){disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();}
+ if(initialAccountRoleReadPending){disposeMaterialRegistryReact();disposeFundTrackerRegistryReact({disposeApproval:true});}
  if(initialAccountRoleReadPending){
   void syncTradeLinkReact({container:null});
   tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
@@ -5259,7 +5261,7 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
   if(state.tab==='sourcing')mountSourcingOperationalReads();
   shellBodyMarkup=nextBody;return true;
  }
- disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
+ disposeMaterialRegistryReact();disposeFundTrackerRegistryReact({disposeApproval:true});
  return replaceVisibleBoardContent(root,nextBody,{
   onMounted:()=>{
    mountSourcingOperationalReads();
@@ -9117,7 +9119,7 @@ function renderBootstrapFailure(error){
   void syncFuelTrackReact({container:null});
   void syncTradeLinkReact({container:null});
   tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
-  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
+  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact({disposeApproval:true});
   root.innerHTML='<div class="access-denied" role="alert">'+
   '<div class="denied-panel">'+
    '<img class="brand-mark csp-u059" src="./frontend/apsyntra-logo.webp" alt="" width="37" height="37" decoding="async"/>'+
@@ -9935,7 +9937,7 @@ async function openFRTNotificationsDialog(){
    ]);
    const snapshots=await fundTracker.loadDeadlineSnapshots({api:db,workspaceId,requests:page.requests,concurrency:6});
    if(!current())return;
-   const notifications=fundTracker.projectNotifications({events:page.events,requests:page.requests,
+   const notifications=fundTracker.projectNotifications({events:page.events,requests:page.requests,approvalRole:state.frtFinance.role,
     bankSnapshots:snapshots.filter(item=>item.snapshot).map(item=>({requestId:item.requestId,snapshot:item.snapshot}))});
    const failed=snapshots.filter(item=>item.error).length;
    host.innerHTML=(agingResult.aging?renderFRTNotificationSummary(agingResult.aging):
@@ -11460,7 +11462,7 @@ async function action(name,button){
   void syncFuelTrackReact({container:null});
   void syncTradeLinkReact({container:null});
   tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
-    disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
+    disposeMaterialRegistryReact();disposeFundTrackerRegistryReact({disposeApproval:true});
     root.innerHTML='<div class="access-denied" role="status">'+
      '<div class="denied-panel"><h1>Retrying verified startup…</h1>'+
      '<p>Checking your existing session and authorized workspace.</p></div></div>';
@@ -16064,6 +16066,40 @@ async function action(name,button){
    },{submitLabel:'Record bank execution',successMessage:'Bank evidence saved and verified by signed readback.'});
    break;
  }
+ case 'frt-bulk-approve':{
+   if(state.tab!=='finance'||state.frtFinanceBusy||state.frtFinance?.status!=='PASS'||!auth.isSignedIn)return;
+   const result=state.frtFinance,role=result.role;
+   const workspaceId=state.context?.workspace_id,companyCode=result.companyCode,boardId=state.boardId,userId=auth.userId,seq=routeSerial;
+   const source=result.register?.status==='PASS'?result.register.requests:result.requests;
+   const rows=source.filter(row=>['pending_finance_approval','pending_gm_approval'].includes(row.approvalStage));
+   if(!rows.length){toast('No requests awaiting approval in this company.');break;}
+   const allowedRequestIds=source.map(row=>row.requestId);
+   const requestCompanies=new Map(source.map(row=>[row.requestId,row.companyCode||companyCode]));
+   const view=openFRTCollabPanel('Bulk approval · '+(result.register?.status==='PASS'?'All companies':companyCode),
+    '<form data-frt-bulk-form><p>Select requests and one approval operation. Each request is independently revalidated. GM approval does not record bank execution.</p>'+
+    '<label>Operation <select name="action"><option value="approve">Finance endorsement</option><option value="transfer">GM approval for release</option></select></label>'+
+    '<fieldset><legend>Requests awaiting approval</legend>'+rows.map(row=>'<label><input type="checkbox" name="requestId" value="'+e(row.requestId)+'"> '+e(requestCompanies.get(row.requestId))+' · '+e(row.voucher)+' · '+e(row.title)+' · '+e(row.approvalStage)+'</label><br>').join('')+'</fieldset>'+
+    '<label>GM verification reference (optional)<input name="reference" maxlength="120"></label>'+
+    '<label>Approval remarks<textarea name="remarks" maxlength="500"></textarea></label>'+
+    '<button type="submit" class="primary">Confirm selected approvals</button></form><div data-frt-bulk-outcomes role="status"></div>',{editor:true});
+   const current=()=>frtPanelIsCurrent(view,{seq,workspaceId,boardId,userId})&&state.frtFinance?.companyCode===companyCode;
+   const form=view.querySelector('[data-frt-bulk-form]'),out=view.querySelector('[data-frt-bulk-outcomes]');
+   let running=false;
+   form.addEventListener('submit',async event=>{
+    event.preventDefault();if(running||!current())return;
+    const fields=new FormData(form),requestIds=fields.getAll('requestId');
+    if(!requestIds.length){out.textContent='Select at least one request.';return;}
+    running=true;for(const field of form.elements)field.disabled=true;
+    try{
+     const outcomes=await runFRTBulkApproval({auth,api:db,workspaceId,companyCode,role,allowedRequestIds,requestIds,requestCompanies,reference:String(fields.get('reference')||''),action:String(fields.get('action')),remarks:String(fields.get('remarks')||''),isCurrent:current});
+     if(!current())return;
+     out.innerHTML='<ul>'+outcomes.map(item=>'<li>'+e(rows.find(row=>row.requestId===item.requestId)?.voucher||item.requestId)+': '+e(item.status)+'</li>').join('')+'</ul><p>Uncertain outcomes must be checked, not retried automatically.</p>';
+     const refreshed=await refreshFRTBulkResults(()=>loadFRTFinance(companyCode),()=>state.frtFinance?.status==='PASS'&&state.frtFinance.companyCode===companyCode);
+     if(current())out.insertAdjacentHTML('beforeend',refreshed?'<p>Register refreshed. Review current stages before another operation.</p>':'<p role="alert">Register refresh unavailable. Financial outcomes above remain unchanged. Refresh manually before another operation.</p>');
+    }catch(error){if(current())out.textContent=error.message||'Bulk approval unavailable.';}
+   });
+   break;
+ }
  case 'frt-batch-liquidate':{
    if(state.tab!=='finance'||state.frtFinanceBusy||
       state.frtFinance?.status!=='PASS'||!auth.isSignedIn)return;
@@ -16210,12 +16246,14 @@ async function action(name,button){
    const companyCode=state.frtFinance.companyCode,role=state.frtFinance.role;
    const workspaceId=state.context?.workspace_id,boardId=state.boardId;
    const userId=auth.userId,seq=routeSerial;
-   const verificationReference=button?.closest('[data-frt-gm-card]')?
-    String(button.closest('[data-frt-gm-card]').querySelector('textarea')?.value||'').slice(0,180):'';
+   const approvalCard=button?.closest('[data-frt-approval-card], [data-frt-gm-card]');
+   const verificationReference=String(approvalCard?.querySelector('#frt-transfer-reference')?.value||'');
+   const approvalRemarks=String(approvalCard?.querySelector('[data-frt-approval-remarks]')?.value||'');
+   const remarksMarkup=code==='approve'||code==='transfer'?input('Approval notes (optional)','remarks',approvalRemarks,'text',false):'';
    const fields=renderFRTActionReview({label:spec.label,title:existing.detail.title,
     voucher:existing.detail.voucher,status:existing.detail.status,
-    payloadMarkup:spec.payload==='reason'?input('Reason','reason'):
-      spec.payload==='reference'?input('Verification reference (optional)','reference',verificationReference,'text',false):''});
+    payloadMarkup:(spec.payload==='reason'?input('Reason','reason'):
+      spec.payload==='reference'?input('Verification reference (optional)','reference',verificationReference,'text',false):'')+remarksMarkup});
    openModal('Confirm FRT financial action',fields,async form=>{
     if(seq!==routeSerial||state.boardId!==boardId||state.tab!=='finance'||
        auth.userId!==userId||state.context?.workspace_id!==workspaceId||
@@ -16223,7 +16261,7 @@ async function action(name,button){
      throw new ApiError('Request view changed. Reopen action confirmation.',409);
     await fundTracker.executeAction({auth,api:db,requestId,workspaceId,
      companyCode,role,existingDetail:existing,action:code,
-     reason:String(form.get('reason')||''),reference:String(form.get('reference')||''),
+     reason:String(form.get('reason')||''),reference:String(form.get('reference')||''),remarks:String(form.get('remarks')||''),
      allowedRequestIds:state.frtFinance.requests.map(r=>r.requestId)});
     await loadFRTFinance(companyCode);
    },{submitLabel:'Confirm '+spec.label,destructive:true,

@@ -17,7 +17,12 @@ const statusGroup=value=>{
  if(status.includes('PROGRESS')||status.includes('WORKING')||status==='PROCESSING')return 'in_progress';
  return 'other';
 };
+export const approvalStageOptions=[['pending_finance_approval','Pending Finance Approval'],['pending_gm_approval','Pending GM Approval'],['approved_for_release','Approved for Release'],['released','Released'],['closed','Closed'],['blocked','Blocked'],['rejected','Rejected'],['unknown','Approval stage unavailable']];
+const stageLabels=new Map(approvalStageOptions);
+export const registryStatusLabel=row=>row.approvalStage===undefined?friendlyStatus(row.status):stageLabels.get(row.approvalStage)||'Approval stage unavailable';
+export const registryStatusTone=row=>row.approvalStage===undefined?statusTone(row.status):statusTone(({released:'DONE',closed:'CLOSED',blocked:'BLOCKED',rejected:'REJECTED',pending_finance_approval:'PENDING_APPROVAL',pending_gm_approval:'PENDING_APPROVAL'})[row.approvalStage]||'IN_PROGRESS');
 const matchesStatusFilter=(row,filter)=>{
+ if(stageLabels.has(filter))return row.approvalStage===filter;
  if(filter==='all')return true;
  if(['pending','in_progress','completed'].includes(filter))return statusGroup(row.status)===filter;
  return row.status===filter;
@@ -38,7 +43,7 @@ export function projectFundTrackerRegistry({
   {...row,attachmentCount:result.attachmentCounts[row.requestId]}:row);
  const statuses=[...new Set(rows.map(r=>r.status))].sort();
  const allowedGroups=['pending','in_progress','completed'];
- const filter=statusFilter==='all'||allowedGroups.includes(statusFilter)||
+ const filter=statusFilter==='all'||allowedGroups.includes(statusFilter)||stageLabels.has(statusFilter)||
   (typeof statusFilter==='string'&&/^[A-Z][A-Z0-9_]{0,69}$/.test(statusFilter))?statusFilter:'all';
  const filingFilter=['all','FILED','NOT_FILED'].includes(filingStatus)?filingStatus:'all';
  const from=validDateFilter(dateFrom)?dateFrom:'';
@@ -55,8 +60,9 @@ export function projectFundTrackerRegistry({
  const selectedCompany=result.companies.find(c=>c.code===result.companyCode);
  const statusOptions=[
   ['all','All statuses'],['pending','Pending approval'],['in_progress','In progress'],['completed','Completed'],
+  ...(rows.some(row=>row.approvalStage!==undefined)?approvalStageOptions:[]),
   ...statuses.map(status=>[status,status]),
-  ...(filter!=='all'&&!allowedGroups.includes(filter)&&!statuses.includes(filter)?[[filter,filter]]:[])
+  ...(filter!=='all'&&!allowedGroups.includes(filter)&&!statuses.includes(filter)?[[filter,stageLabels.get(filter)||filter]]:[])
  ];
  const uniqueStatusOptions=[...new Map(statusOptions.map(option=>[option[0],option])).values()];
  return {summary,unified,registerAvailable,rows,statuses,allowedGroups,filter,filingFilter,
