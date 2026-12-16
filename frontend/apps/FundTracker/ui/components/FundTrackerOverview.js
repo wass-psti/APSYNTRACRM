@@ -60,6 +60,7 @@ export function FundTrackerOverview({result,model,busy}){
  const {summary,filter,selectedCompany}=model;
  const actions=[
   ['New Fund Request','plus','new','Create an authorized fund request',' is-primary'],
+  ['Bulk Approval','circle-check',null,'Review selected approvals','','frt-bulk-approve'],
   ['Batch Liquidate','clipboard-list',null,'Select eligible requests and submit liquidation sequentially','','frt-batch-liquidate'],
   ['Bulk Import','upload',null,'Bulk fund-request import is not connected',''],
   ['Activity Log','activity','activity','View the activity-log panel',''],
