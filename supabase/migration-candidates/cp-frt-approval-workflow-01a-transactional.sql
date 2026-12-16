@@ -110,8 +110,9 @@ BEGIN
  IF v_bank='' OR v_reference='' THEN RAISE EXCEPTION 'Bank evidence cannot be blank' USING errcode='22023'; END IF;
  v_executed:=(p_payload->>'executedAt')::timestamptz;
  IF v_executed>clock_timestamp()+interval '5 minutes' OR
-   v_executed<r.created_at OR v_executed<r.finance_approved_at THEN
-  RAISE EXCEPTION 'Bank execution timestamp outside request lifecycle' USING errcode='22023';
+   v_executed<r.created_at OR v_executed<r.finance_approved_at OR
+   v_executed<r.transfer_confirmed_at THEN
+  RAISE EXCEPTION 'Bank execution timestamp must follow Finance approval and GM verification' USING errcode='22023';
  END IF;
  SELECT * INTO b FROM public.frt_bank_executions
  WHERE workspace_id=p_workspace_id AND fund_request_id=p_request_id FOR UPDATE;
@@ -291,7 +292,7 @@ BEGIN
  IF v_role IS NULL THEN
   RAISE EXCEPTION 'FRT access denied' USING ERRCODE='42501';
  END IF;
- IF p_company IS NULL OR p_company !~ '^[A-Za-z0-9_-]{1,32}
+ IF p_company IS NULL OR p_company !~ '^[A-Za-z0-9_-]{1,32}$'
  OR
     length(coalesce(p_search,''))>120 THEN
   RAISE EXCEPTION 'Invalid FRT list filters' USING ERRCODE='22023';
@@ -311,8 +312,8 @@ BEGIN
           WHEN r.status='BLOCKED' THEN 'blocked'
           WHEN r.finance_approved_at IS NULL AND r.transfer_confirmed_at IS NULL AND b.id IS NULL AND r.status<>'CLOSED' THEN 'pending_finance_approval'
           WHEN r.finance_approved_at IS NOT NULL AND r.transfer_confirmed_at IS NULL AND b.id IS NULL AND r.status<>'CLOSED' THEN 'pending_gm_approval'
-          WHEN r.finance_approved_at IS NOT NULL AND r.transfer_confirmed_at IS NOT NULL AND b.id IS NULL AND r.status<>'CLOSED' THEN 'approved_for_release'
-          WHEN r.finance_approved_at IS NOT NULL AND r.transfer_confirmed_at IS NOT NULL AND b.id IS NOT NULL THEN CASE WHEN r.status='CLOSED' THEN 'closed' ELSE 'released' END
+          WHEN r.finance_approved_at IS NOT NULL AND r.transfer_confirmed_at IS NOT NULL AND r.transfer_confirmed_at>=r.finance_approved_at AND b.id IS NULL AND r.status<>'CLOSED' THEN 'approved_for_release'
+          WHEN r.finance_approved_at IS NOT NULL AND r.transfer_confirmed_at IS NOT NULL AND r.transfer_confirmed_at>=r.finance_approved_at AND b.id IS NOT NULL AND b.executed_at>=r.finance_approved_at AND b.executed_at>=r.transfer_confirmed_at THEN CASE WHEN r.status='CLOSED' THEN 'closed' ELSE 'released' END
           ELSE 'unknown' END AS approval_stage,
          (v_role='REQUESTOR' AND r.requestor_id=auth.uid() AND r.status='PENDING_APPROVAL'
           AND r.finance_approved_at IS NULL AND r.transfer_confirmed_at IS NULL
