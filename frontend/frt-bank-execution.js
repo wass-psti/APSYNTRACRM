@@ -41,6 +41,15 @@ export async function loadFRTBankExecution({auth,api,workspaceId,requestId,allow
   throw fail('Bank execution readback contract invalid',409);
  return v;
 }
+/** Read an explicit actual execution time from the first line of the single evidence field. */
+export function parseFRTTransferConfirmation(confirmationDetails){
+ if(typeof confirmationDetails!=='string'||!confirmationDetails.trim())
+  throw fail('Provide transfer confirmation details');
+ const firstLine=confirmationDetails.split(/\r?\n/,1)[0].trim();
+ if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(firstLine)||!Number.isFinite(Date.parse(firstLine)))
+  throw fail('Enter the actual transfer timestamp with timezone on the first line (for example 2026-12-16T15:30:00+08:00)');
+ return {confirmationDetails,executedAt:firstLine};
+}
 export async function recordFRTBankExecution({auth,api,workspaceId,requestId,allowedRequestIds,
  snapshot,bankName,transactionReference,confirmationDetails,executedAt}){
  guard(workspaceId,requestId,allowedRequestIds);
