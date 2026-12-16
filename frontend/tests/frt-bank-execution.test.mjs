@@ -4,7 +4,7 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {describeFRTBankExecution,loadFRTBankExecution,recordFRTBankExecution} from '../frt-bank-execution.js';
 const ws='22222222-2222-4222-8222-222222222222',req='33333333-3333-4333-8333-333333333333',actor='11111111-1111-4111-8111-111111111111';
 function setup({role='FINANCE_MANAGER',foreign=false}={}){
- let current={workspaceId:ws,requestId:req,eligible:true,recorded:false,executedAt:null,deadlineAt:null,source:'NO_BANK_EXECUTION'};
+ let current={workspaceId:ws,requestId:req,eligible:true,recorded:false,executedAt:null,deadlineAt:null,source:'NO_BANK_EXECUTION',liquidationSettled:false,submissionCount:0,liquidationStatus:'NOT_SUBMITTED'};
  let writes=0;
  const auth={userId:actor,async getVerifiedUser(){return {id:actor}}};
  const api={async context(){return {user_id:actor,workspace_id:ws,profile:{status:'active'}}},async rpc(name,args){
@@ -48,4 +48,15 @@ test('migration contains authenticated-only signed and audited bank event, not G
  for(const v of ['frt_bank_executions','frt_record_bank_execution','frt_bank_execution_snapshot','BANK_EXECUTION_RECORDED','private.frt_current_role',"interval '3 days'",'ENABLE ROW LEVEL SECURITY','FOR UPDATE'])
   assert.ok(sql.includes(v),v);
  assert.doesNotMatch(sql,/ALTER TABLE public\.frt_requests/);
+});
+
+test('an approved partial liquidation remains outstanding in the bank timeline until fully reconciled',()=>{
+ const partial={workspaceId:ws,requestId:req,eligible:true,recorded:true,
+  executedAt:'2026-11-13T09:00:00Z',deadlineAt:'2026-11-16T09:00:00Z',
+  source:'STAFF_RECORDED_BANK_EVIDENCE',liquidationSettled:false,
+  submissionCount:2,liquidationStatus:'APPROVED'};
+ assert.equal(describeFRTBankExecution(partial,Date.parse('2026-11-14T09:00:00Z')),
+  'Partial liquidation approved — balance remains outstanding');
+ const settled={...partial,liquidationSettled:true};
+ assert.equal(describeFRTBankExecution(settled),'Liquidation fully reconciled');
 });
