@@ -114,6 +114,20 @@ test('unscoped recovery rejects a fresh workspace change and does not perform a 
  assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,2);
 });
 
+test('multiple unknown operations during one context read do not receive an extra recovery attempt',async()=>{
+ const {api,reads}=fixture();const initialGeneration=api.contextReadGeneration;
+ const pending=api.context();
+ const outcome=pending.then(value=>({value}),error=>({error}));
+ const first=api.rpc('future_unreviewed_domain_rpc_one',{});
+ const second=api.rpc('future_unreviewed_domain_rpc_two',{});
+ assert.equal(api.contextReadGeneration,initialGeneration+2);
+ reads[1].resolve({ok:true});reads[2].resolve({ok:true});
+ await Promise.all([first,second]);
+ reads[0].resolve(ctx(workspace,'before-recovery'));
+ const result=await outcome;
+ assert.equal(result.error?.code,'SIGNED_CONTEXT_INVALIDATED');
+ assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,1);
+});
 test('a second invalidation terminates bounded recovery without another signed read',async()=>{
  const {api,reads}=fixture();const pending=api.context();
  const outcome=pending.then(value=>({value}),error=>({error}));
