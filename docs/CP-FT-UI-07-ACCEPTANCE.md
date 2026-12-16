@@ -96,3 +96,5 @@ The browser fixture now reflects the current application contract without changi
 No production station records, tickets, approvals, balances, vouchers, attachments, role assignments, permissions, RLS policies or Storage policies are changed. The existing application contract and CP-FT-CREATE-33 behavior remain unchanged.
 
 A subsequent exact-head retry exposed one Playwright harness defect in the new test: native HTML option elements are hidden by definition, so waiting for the option itself to become visible timed out even though TEST07 was present in the select. The check now asserts that the option exists and selects it through the visible parent select control. No application behavior or production data is involved.
+
+The same retry then exposed another stale browser selector: Category is a visible native select in the current three-stage form, while only System Type and Priority use choice buttons. The browser flow now selects Category through its current select control; the existing button-based checks for System Type and Priority remain unchanged.
