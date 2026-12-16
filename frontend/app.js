@@ -7078,6 +7078,8 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
  void refreshTimeTrackerNotifications().catch(() => {});
  const run=++state.ttRunId,identity=state.context?.user_id,ws=state.context?.workspace_id;
  const clockOnly=timeTrackerClockOnlyForRoute(identity,ws,state.boardId);
+ // Search deep links may resolve attendance outside the current actor's own records.
+ const otOnly=state.ttView==='ot'&&!isSharedOjtActor()&&!pendingNativeSearchSelection;
  restoreTimeTrackerClockPending();
  // Normal Clock loading never probes browser geolocation.
  state.ttGeoPromptVisible=false;state.ttGeoMessage='';state.ttGeoPermission='unknown';
@@ -7089,7 +7091,7 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
  state.ttReadLoading=true;state.ttBusy=true;state.ttError='';render();
  try{
   const snapshot=await timeTracker.snapshot(state.boardId,{
-   clockOnly,otOnly:state.ttView==='ot'&&!isSharedOjtActor(),nativeContext
+   clockOnly,otOnly,nativeContext
   });
   if(run===state.ttRunId&&seq===routeSerial&&auth.isSignedIn&&
     state.context?.user_id===identity&&state.context?.workspace_id===ws)

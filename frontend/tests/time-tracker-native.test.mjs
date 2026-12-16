@@ -376,7 +376,7 @@ test('initial and background TimeTracker routes use Clock-only mode unless a rec
  assert.match(app,/pending\?\.applicationId==='timetracker'/);
  assert.match(app,/\['Attendance session','Overtime request'\]\.includes\(pending\.recordType\)/);
  assert.match(app,/const clockOnly=timeTrackerClockOnlyForRoute\(identity,ws,state\.boardId\)/);
- assert.match(app,/timeTracker\.snapshot\(state\.boardId,\{\s*clockOnly,otOnly:state\.ttView==='ot'&&!isSharedOjtActor\(\),nativeContext\s*\}\)/);
+ assert.match(app,/timeTracker\.snapshot\(state\.boardId,\{\s*clockOnly,otOnly,nativeContext\s*\}\)/);
  assert.match(app,/clockOnly:timeTrackerClockOnlyForRoute\(userId,workspaceId,boardId\)/);
 });
 
@@ -1062,6 +1062,7 @@ test('OT bookmark carries the parsed route into the first signed TimeTracker loa
  assert.match(source,/const sidebarView=parseTimeTrackerSectionRoute\(hash\);\s*await loadBoard\(attendanceBoard\.id,'attendance',null,null,timeTrackerContext,\{timeTrackerView:sidebarView\}\)/);
  assert.match(source,/timeTrackerView==='ot'&&!isSharedOjtActor\(\)\)\s*state\.ttView='ot';\s*await loadTimeTracker\(/);
  assert.match(source,/next!=='ot'&&state\.ttAttendance\?\.otOnly===true/);
+ assert.match(source,/const otOnly=state\.ttView==='ot'&&!isSharedOjtActor\(\)&&!pendingNativeSearchSelection/);
 });
 
 test('shared OJT keeps the full signed roster path even if OT mode is requested',async()=>{
