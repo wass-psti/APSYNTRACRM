@@ -121,7 +121,7 @@ BEGIN
  v_submission_total:=COALESCE((v_reply->>'spentAmount')::numeric,0); v_revision:=(v_reply->>'revision')::timestamptz;
  v_cumulative:=v_previous+v_submission_total; v_remaining:=r.total_amount-v_cumulative;
  SELECT * INTO l FROM public.frt_liquidations WHERE workspace_id=p_workspace_id AND fund_request_id=p_request_id;
- v_submission_at:=GREATEST(clock_timestamp(),COALESCE(v_latest_submitted_at+interval '1 microsecond','-infinity'::timestamptz));
+ v_submission_at:=GREATEST(clock_timestamp(),COALESCE(v_latest_submitted_at+interval '1 millisecond','-infinity'::timestamptz));
  UPDATE public.frt_liquidations SET total_spent=v_cumulative,excess_or_deficit=v_remaining,
   submission_hash=v_hash,submitted_at=v_submission_at
  WHERE workspace_id=p_workspace_id AND fund_request_id=p_request_id;
