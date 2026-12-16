@@ -10,6 +10,11 @@ DECLARE
  snap jsonb; stale_snap jsonb; reply1 jsonb; reply2 jsonb; reply3 jsonb; replay jsonb;
  file_path text; caught boolean; detail jsonb; balance jsonb; old_reply jsonb; aging_before jsonb; aging_after jsonb; board_before jsonb; board_after jsonb;
 BEGIN
+ IF NOT has_function_privilege('authenticated','public.frt_submit_liquidation_v2(uuid,uuid,jsonb)','EXECUTE')
+  OR NOT has_function_privilege('service_role','public.frt_submit_liquidation_v2(uuid,uuid,jsonb)','EXECUTE')
+  OR has_function_privilege('anon','public.frt_submit_liquidation_v2(uuid,uuid,jsonb)','EXECUTE') THEN
+  RAISE EXCEPTION 'Liquidation RPC execution grants differ from the existing authenticated/service_role contract';
+ END IF;
  SELECT c.workspace_id,c.id,c.code INTO STRICT ws,company,company_code FROM public.frt_companies c ORDER BY c.workspace_id,c.id LIMIT 1;
  SELECT id INTO STRICT actor FROM auth.users ORDER BY id LIMIT 1;
  INSERT INTO public.frt_memberships(workspace_id,user_id,role,enabled,status)

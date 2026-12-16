@@ -166,7 +166,7 @@ BEGIN
 END
 $function$;
 REVOKE ALL ON FUNCTION public.frt_submit_liquidation_v2(uuid,uuid,jsonb) FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.frt_submit_liquidation_v2(uuid,uuid,jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.frt_submit_liquidation_v2(uuid,uuid,jsonb) TO authenticated,service_role;
 CREATE OR REPLACE FUNCTION public.frt_request_action(p_workspace_id uuid, p_request_id uuid, p_action text, p_payload jsonb DEFAULT '{}'::jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
