@@ -64,7 +64,7 @@ const view={...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',rows:[{
  workflowState:'for-approval',archived:false
 }],documentPreview:{documentId,record:history.selected,latestRecord:latest,
  revisions:history.revisions,events:null,attachments:[]}};
-const approvedView={...view,documentPreview:null,rows:[{
+const approvedView={...view,sharedVisibility:true,documentPreview:null,rows:[{
  ...view.rows[0],workflowState:'approved'
 }]};
 const approvedRepository=renderTradeLinkDocumentRepository({
