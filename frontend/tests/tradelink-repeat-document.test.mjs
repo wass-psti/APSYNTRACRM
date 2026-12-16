@@ -181,6 +181,7 @@ test('All Documents exposes the repeat action only for eligible rows and existin
 test('application delegates the repeat action and the React host uses a Lucide icon',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  const presentation=readFileSync(new URL('../apps/TradeLink/ui/TradeLinkPresentation.tsx',import.meta.url),'utf8');
+ assert.match(app,/import\s*\{\s*TL03_DOMAIN_WRITES_ENABLED\s*\}\s*from\s*['"]\.\/tradelink-domain-client\.js\?v=[^'"]+['"]/);
  assert.match(app,/case 'tradelink-document-repeat'/);
  assert.match(app,/prepareTradeLinkRepeatDraft\(record\)/);
  assert.match(app,/record\.revision!==listed\.revision/);
