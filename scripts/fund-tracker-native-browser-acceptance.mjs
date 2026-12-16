@@ -618,7 +618,11 @@ try {
   const confirmationDetails="2026-12-16T15:30:00+08:00\nSynthetic transfer evidence\nReference: QA-ONLY";
   assert.equal(await approval.getByLabel("Transfer Confirmation Details").count(),1);
   await approval.getByLabel("Transfer Confirmation Details").fill(confirmationDetails);
-  await approval.getByRole("button",{name:"Confirm Fund Transfer"}).click();
+  const confirmTransfer=approval.getByRole("button",{name:"Confirm Fund Transfer"});
+  const approveRelease=approval.getByRole("button",{name:"Approve for Release",exact:true});
+  assert.equal(await confirmTransfer.getAttribute("class"),await approveRelease.getAttribute("class"));
+  assert.equal(await confirmTransfer.isEnabled(),true);
+  await confirmTransfer.click();
   assert.deepEqual((await page.evaluate(()=>window.__approvalActions)).at(-1),{action:"frt-bank-record",code:null,requestId,remarks:"",confirmationDetails});
   await page.evaluate(props=>window.__approvalMount.update(props),{...approvalProps,financeEligible:false,gmEligible:false,bankInfo:"Recorded evidence"});
   assert.equal(await approval.getByRole("button",{name:"Confirm Fund Transfer"}).count(),0);
