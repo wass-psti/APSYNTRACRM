@@ -197,22 +197,27 @@ function layout(content){
   const currentMain=existing.querySelector('#main-content');
   const nextMain=next?.querySelector('#main-content');
   const previousRoute=existing.dataset.ftRoute||'';
+  const previousScope=existing.dataset.ftScope||'';
+  const layoutScope=[state.user?.id||'',state.active?.workspace_id||'',
+   state.active?.client_code||'',state.active?.role||''].join('|');
   const routeChanged=previousRoute!==state.route;
+  const scopeChanged=previousScope!==layoutScope;
+  const presentationChanged=routeChanged||scopeChanged;
   const active=root.activeElement||doc.activeElement;
-  const editing=!routeChanged&&currentMain?.contains(active)&&
+  const editing=!presentationChanged&&currentMain?.contains(active)&&
    active?.matches?.('input,textarea,select,[contenteditable="true"]');
-  const dirty=!routeChanged&&dirtyControlTracker.hasDirtyControls();
+  const dirty=!presentationChanged&&dirtyControlTracker.hasDirtyControls();
   if(currentMain&&nextMain&&!editing&&!dirty){
    const markupChanged=currentMain.innerHTML!==nextMain.innerHTML;
-   const scrollTop=routeChanged?0:currentMain.scrollTop;
-   const scrollLeft=routeChanged?0:currentMain.scrollLeft;
-   const pageTop=routeChanged?0:doc.defaultView?.scrollY;
-   const focusKey=!routeChanged&&active&&currentMain.contains(active)?{
+   const scrollTop=presentationChanged?0:currentMain.scrollTop;
+   const scrollLeft=presentationChanged?0:currentMain.scrollLeft;
+   const pageTop=presentationChanged?0:doc.defaultView?.scrollY;
+   const focusKey=!presentationChanged&&active&&currentMain.contains(active)?{
     id:active.id||'',action:active.dataset?.action||'',dataId:active.dataset?.id||'',
     href:active.getAttribute?.('href')||'',name:active.getAttribute?.('name')||''
    }:null;
    if(markupChanged)currentMain.innerHTML=nextMain.innerHTML;
-   if(routeChanged||markupChanged){
+   if(presentationChanged||markupChanged){
     currentMain.scrollTop=scrollTop;currentMain.scrollLeft=scrollLeft;
     if(Number.isFinite(pageTop)&&doc.defaultView?.scrollY!==pageTop)doc.defaultView?.scrollTo?.(0,pageTop);
    }
@@ -234,7 +239,7 @@ function layout(content){
    const nextLinks=[...nextNav.querySelectorAll('a[href]')];
    const sameLinks=currentLinks.length===nextLinks.length&&
     currentLinks.every((link,index)=>link.getAttribute('href')===nextLinks[index].getAttribute('href'));
-   if(!sameLinks)currentNav.innerHTML=nextNav.innerHTML;
+   if(!sameLinks||scopeChanged)currentNav.innerHTML=nextNav.innerHTML;
    else for(let index=0;index<currentLinks.length;index++){
     const currentLink=currentLinks[index],nextLink=nextLinks[index];
     currentLink.className=nextLink.className;
@@ -271,7 +276,7 @@ function layout(content){
   }
  }
  const renderedApp=root.querySelector('.ft-application');
- if(renderedApp)renderedApp.dataset.ftRoute=state.route;
+ if(renderedApp){renderedApp.dataset.ftRoute=state.route;renderedApp.dataset.ftScope=layoutScope;}
  const refreshSelect=root.querySelector('#auto-refresh25');
  if(refreshSelect){
   refreshSelect.value=String(refreshMs25);
