@@ -26,7 +26,7 @@ const user = '22222222-2222-4222-8222-222222222222';
   if(p.endsWith('/fueltrans_role_roster_v1')){
    rosters++;
    assert.equal(q.get('p_workspace_id'),ws);
-   return route.fulfill({json:{contract:'fueltrans-role-roster-v1',workspaceId:ws,members:[{userId:user,name:'Test Admin',role,enabled:true}]}});
+   return route.fulfill({json:{contract:'fueltrans-role-roster-v1',workspaceId:ws,members:[{userId:user,name:'Test Admin',role,enabled:true},{userId:second,name:'Test Reporter',role:'unioil',enabled:true}]}});
   }
   return route.fulfill({json:[],headers:{'content-range':'*/0'}});
  });
@@ -42,6 +42,42 @@ const user = '22222222-2222-4222-8222-222222222222';
  const el=s=>page.locator(s);
  const client=c=>el('[data-client-choice="'+c+'"]').click();
  const picker=el('[data-station-select]'), manual=el('[data-station-manual]'), name=el('[data-station-name]');
+ // The same account spans two response pages. Only active tabs contribute
+ // to last seen, even when the server returns a newer terminated row.
+ const second='33333333-3333-4333-8333-333333333333';
+ const seen=seconds=>new Date(Date.now()-seconds*1000).toISOString();
+ let activity=[
+  ...Array.from({length:100},()=>({user_id:user,last_activity:seen(150)})),
+  {user_id:user,last_activity:seen(70)},
+  {user_id:user,last_activity:seen(1),terminated_at:seen(1)},
+  {user_id:second,last_activity:seen(10)},
+  {user_id:ws,last_activity:seen(360)}
+ ];
+ const offsets=[];
+ await page.route('**/fueltrans_sessions?*',async route=>{
+  if(route.request().method()!=='GET')return route.fallback();
+  const q=new URL(route.request().url()).searchParams;
+  assert.equal(q.get('workspace_id'),'eq.'+ws);
+  assert.equal(q.get('terminated_at'),'is.null');
+  assert.match(q.get('last_activity'),/^gte\./);
+  assert.equal(q.get('select'),'workspace_id,user_id,last_activity,terminated_at');
+  const start=Number(q.get('offset'));
+  offsets.push(start);
+  return route.fulfill({json:activity.slice(start,start+Number(q.get('limit'))).map(row=>({...row,workspace_id:ws}))});
+ });
+ await open('sessions');
+ const online=el('[data-online-accounts]');
+ await online.waitFor();
+ assert.deepEqual(offsets,[0,100]);
+ assert.match(await online.innerText(),/Online now \(2\)/i);
+ assert.equal(await online.locator('tbody tr').count(),2);
+ assert.match(await online.locator('tbody tr').first().innerText(),/Test Reporter/);
+ assert.match(await online.locator('tbody tr').last().innerText(),/1 minute ago/);
+ assert.doesNotMatch(await el('#main-content').innerText(),/Individual sessions|Open sessions|Tabs|Idle/i);
+ activity=[];
+ await el('#refresh').click();
+ await online.locator('.empty').waitFor();
+ assert.match(await online.innerText(),/Online now \(0\)/i);
  await open('create-ticket');
  await picker.waitFor();
  assert.ok(await picker.isDisabled());
@@ -75,7 +111,7 @@ const user = '22222222-2222-4222-8222-222222222222';
  await picker.selectOption('U01');
  assert.equal(await name.inputValue(),'Test Station');
  await open('users');
- await el('[data-role-member]').waitFor();
+ await el('[data-role-member]').first().waitFor();
  assert.ok(rosters>0);
  const previous=[reads,rosters];
  await assert.rejects(page.evaluate(async other=>{

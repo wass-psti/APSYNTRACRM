@@ -32,7 +32,7 @@ import {stationOptionsFor,findStationOption,stationSelectOptions,registryFallbac
 import {defaultClaimScope,normalizeClaimScope,claimantDirectory,matchClaimants,claimScopeClause,assigneeSearchClause,applyClaimScope,claimScopeLabel} from './queue-claimed28.js';
 import {buildTicketNotifications,unreadCount} from './ticket-notify29.js';
 import {isActivityViewMissing,projectActivity,legacyAuditRow,activityCounts} from './activity-audit30.js';
-import {newSessionId,summarizePresence,sessionState,presenceLabel,sinceLabel,HEARTBEAT_MS} from './presence29.js';
+import {newSessionId,summarizePresence,sessionState,ONLINE_WINDOW_MS,sinceLabel,HEARTBEAT_MS} from './presence29.js';
 import {STATUS,CLIENTS,PRIORITIES,pageSize,escapeHTML as h,permitted,clientForMembership,canCreate,canChangeStatus,titleOf,statusOf,priorityOf,friendlyTime,validateTicketForm,createTicketRecord,buildTicketQuery,parseTotal,csvQuote} from './ticket-domain.js';
 /** Mounted into the CRM board; all state and timers die with this view. */
 export function mountFuelTrans(root,host){
@@ -148,7 +148,7 @@ function allowRoute(r){if(['admin','users','memberships','sessions','audit','log
 function currentHash(){let raw;try{raw=decodeURIComponent(location.hash.replace(/^#\/?/,'').trim());}catch{return 'dashboard';}if(raw.startsWith('ticket/'))return raw;return knownRoutes.has(raw)?raw:'dashboard';}
 function loginView(){root.innerHTML='<main class="auth"><div class="auth-card"><h1>APSYNTRA CRM session required</h1><p>Access FuelTrans through the authenticated APSYNTRA CRM host.</p></div></main>';}
 
-async function bootstrap(){++viewRevision;root.innerHTML=renderBoardLoading();try{const user=await verifiedUser();if(!user){loginView();return;}state.user=user;const q=new URLSearchParams({select:'workspace_id,user_id,role,client_code,enabled,status,display_name,email',workspace_id:`eq.${host.workspaceId}`,user_id:`eq.${user.id}`,enabled:'eq.true',status:'eq.active'});const memberships=(await select('fueltrans_memberships',q.toString())).filter(x=>permitted(x)&&x.user_id===user.id&&x.workspace_id===host.workspaceId);if(!memberships.length){root.innerHTML=`<main class="auth"><div class="auth-card"><h1>Access restricted</h1><p>Account has no active FuelTrans membership.</p>${HOST_EMBEDDED?'':'<button id="logout">Sign out</button>'}</div></main>`;if(!HOST_EMBEDDED)document.getElementById('logout').onclick=logout;return;}const id=state.active?.workspace_id;state.memberships=memberships;state.active=memberships.find(m=>m.workspace_id===id)||memberships[0];state.route=currentHash();if(!allowRoute(state.route))state.route='dashboard';void startPresence29(state.active.workspace_id,user.id);await go(state.route);}catch(error){root.innerHTML=`<main class="auth"><div class="auth-card"><h1>Could not open FuelTrans</h1><p id="feedback" role="alert">${h(error.message)}</p><div class="button-row"><button id="retry">Retry</button>${HOST_EMBEDDED?'':'<button id="logout" class="secondary">Sign out</button>'}</div></div></main>`;document.getElementById('retry').onclick=bootstrap;if(!HOST_EMBEDDED)document.getElementById('logout').onclick=logout;}}
+async function bootstrap(){++viewRevision;root.innerHTML=renderBoardLoading();try{const user=await verifiedUser();if(!user){loginView();return;}state.user=user;const q=new URLSearchParams({select:'workspace_id,user_id,role,client_code,enabled,status,display_name,email',workspace_id:`eq.${host.workspaceId}`,user_id:`eq.${user.id}`,enabled:'eq.true',status:'eq.active'});const memberships=(await select('fueltrans_memberships',q.toString())).filter(x=>permitted(x)&&x.user_id===user.id&&x.workspace_id===host.workspaceId);if(!memberships.length){root.innerHTML=`<main class="auth"><div class="auth-card"><h1>Access restricted</h1><p>Account has no active FuelTrans membership.</p>${HOST_EMBEDDED?'':'<button id="logout">Sign out</button>'}</div></main>`;if(!HOST_EMBEDDED)document.getElementById('logout').onclick=logout;return;}const id=state.active?.workspace_id;state.memberships=memberships;state.active=memberships.find(m=>m.workspace_id===id)||memberships[0];state.route=currentHash();if(!allowRoute(state.route))state.route='dashboard';presenceStart29=startPresence29(state.active.workspace_id,user.id);await go(state.route);}catch(error){root.innerHTML=`<main class="auth"><div class="auth-card"><h1>Could not open FuelTrans</h1><p id="feedback" role="alert">${h(error.message)}</p><div class="button-row"><button id="retry">Retry</button>${HOST_EMBEDDED?'':'<button id="logout" class="secondary">Sign out</button>'}</div></div></main>`;document.getElementById('retry').onclick=bootstrap;if(!HOST_EMBEDDED)document.getElementById('logout').onclick=logout;}}
 async function logout(){try{await signOut();}catch{clearSession();}loginView();}
 function publishSidebarNavigation(){
  if(disposed||!state.active||!host.onNavigation)return;
@@ -988,7 +988,7 @@ async function auditPage30(ws,pg,limit,revision){
 // Nothing wrote to fueltrans_sessions before, so the Sessions page was always
 // empty. Presence expires from last_activity rather than relying on a clean
 // close, which a forced tab close or a lost connection never sends.
-let sessionId29=null,sessionTimer29=null,sessionWorkspace29=null;
+let presenceStart29=null,sessionId29=null,sessionTimer29=null,sessionWorkspace29=null;
 async function startPresence29(workspaceId,userId){
  if(sessionId29)return;
  sessionId29=newSessionId();sessionWorkspace29=workspaceId;
@@ -1007,22 +1007,36 @@ function stopPresence29(userId){
  sessionId29=null;sessionWorkspace29=null;
  void touchSession29({workspaceId,sessionId,userId,ended:true}).catch(()=>{});
 }
-async function presencePage29(ws,pg,limit,revision){
+// One account can have tabs in multiple batches. Use a stable order and a
+// single cutoff across the entire refresh, then group before counting.
+async function presencePage29(ws,revision){
+ const now=Date.now();
+ const cutoff=new Date(now-ONLINE_WINDOW_MS).toISOString();
+ async function recentRows(){
+  await presenceStart29;
+  const rows=[],limit=100;
+  for(let page=0;revision===viewRevision;page++){
+   const batch=await readCollection('fueltrans_sessions',ws,{
+    selectFields:'user_id,last_activity,terminated_at',page,limit,
+    extra:{order:'session_id.asc',terminated_at:'is.null',last_activity:'gte.'+cutoff}
+   });
+   for(const row of batch)if(sessionState(row,now)==='online')rows.push(row);
+   if(batch.length<limit)break;
+  }
+  return rows;
+ }
  const [rows,directory]=await Promise.all([
-  readCollection('fueltrans_sessions',ws,{selectFields:'session_id,user_id,created_at,last_activity,terminated_at',page:pg,limit,extra:{order:'last_activity.desc'}}),
-  loadClaimDirectory28(ws)
+  recentRows(),readRoster01(ws).then(roster=>{ownRosterLoaded01=true;return roster.members;}).catch(()=>[])
  ]);
  if(revision!==viewRevision)return;
- const now=Date.now();
- const summary=summarizePresence(rows,{now,directory});
- const person=p=>`<tr><td>${h(p.name||p.userId)}${p.userId===state.user.id?' <span class="muted">(you)</span>':''}${p.name?'':`<small class="muted">${h(p.userId)}</small>`}</td><td>${h(p.role?roleLabel01(p.role):'—')}</td><td><span class="ft-presence${p.state==='online'?' is-on':''}" aria-hidden="true"></span> ${h(presenceLabel(p.state))}</td><td>${h(sinceLabel(p.lastActivity,now))}</td><td>${p.sessions}</td></tr>`;
- const detail=r=>`<tr><td>${h(r.session_id)}</td><td>${h(friendlyTime(r.created_at))}</td><td>${h(friendlyTime(r.last_activity))}</td><td>${h(presenceLabel(sessionState(r,now)))}</td></tr>`;
- layout(`${pageHeader('Sessions','Who is currently in FuelTrans Support. Presence is derived from recent activity, not from a clean sign-out.')}
-  <section class="stat-grid"><div class="stat-card"><small>Online now</small><strong>${summary.online}</strong></div><div class="stat-card"><small>Idle</small><strong>${summary.idle}</strong></div><div class="stat-card"><small>People on this page</small><strong>${summary.people.length}</strong></div><div class="stat-card"><small>Open sessions</small><strong>${summary.sessions}</strong></div></section>
-  <div class="panel"><h2>People</h2><p class="muted">A person with several tabs open counts once. Online means seen in the last 5 minutes; idle means seen within 30.</p><div class="table-wrap"><table><thead><tr><th>Member</th><th>FuelTrans role</th><th>Presence</th><th>Last seen</th><th>Tabs</th></tr></thead><tbody>${summary.people.map(person).join('')||'<tr><td colspan="5" class="empty">No sessions recorded yet.</td></tr>'}</tbody></table></div></div>
-  <details class="panel"><summary>Individual sessions (${rows.length} on this page)</summary><div class="table-wrap"><table><thead><tr><th>Session</th><th>Started</th><th>Last activity</th><th>State</th></tr></thead><tbody>${rows.map(detail).join('')||'<tr><td colspan="4" class="empty">No accessible records.</td></tr>'}</tbody></table></div><div class="pager"><button class="secondary" id="aux-prev" ${pg===0?'disabled':''}>← Previous</button><span>Page ${pg+1}</span><button class="secondary" id="aux-next" ${rows.length<limit?'disabled':''}>Next →</button></div></details>`);
- document.getElementById('aux-prev').onclick=()=>{state.viewPage=Math.max(0,state.viewPage-1);go('sessions');};
- document.getElementById('aux-next').onclick=()=>{state.viewPage++;go('sessions');};
+ const {people}=summarizePresence(rows,{now,directory});
+ const person=p=>`<tr><td>${h(p.name||p.userId)}${p.userId===state.user.id?' <span class="muted">(you)</span>':''}</td><td>${h(p.role?roleLabel01(p.role):'—')}</td><td>${h(sinceLabel(p.lastActivity,now))}</td></tr>`;
+ layout(`${pageHeader('Sessions','Accounts active in FuelTrans Support within the last five minutes. Each account appears once.')}
+  <section class="panel" data-online-accounts>
+   <h2><span class="ft-presence is-on" aria-hidden="true"></span> Online now (${people.length})</h2>
+   <div class="table-wrap"><table><thead><tr><th>Member</th><th>FuelTrans role</th><th>Last seen</th></tr></thead>
+   <tbody>${people.map(person).join('')||'<tr><td colspan="3" class="empty">No accounts are online right now.</td></tr>'}</tbody></table></div>
+  </section>`);
 }
 
 async function notifyTicketCreated29(saved,workspaceId,actorId){
@@ -1476,11 +1490,10 @@ async function auxiliary(route,revision){
   loadDeleted().catch(e=>{if(list.isConnected)list.textContent=e.message;});
   return;
  }
- const mapping={memberships:['fueltrans_memberships','workspace_id,user_id,display_name,email,role,client_code,status,enabled,updated_at','Client & Membership Status'],sessions:['fueltrans_sessions','session_id,user_id,created_at,last_activity,terminated_at','Sessions'],audit:['fueltrans_audit_events','id,actor_user_id,event_type,action,occurred_at','Audit Logs'],notifications:['fueltrans_notifications','id,recipient_user_id,recipient_scope,ticket_id,message,created_at,read_at','Notifications']};
- if(route==='sessions'){await presencePage29(ws,pg,limit,revision);return;}
+ const mapping={memberships:['fueltrans_memberships','workspace_id,user_id,display_name,email,role,client_code,status,enabled,updated_at','Client & Membership Status'],audit:['fueltrans_audit_events','id,actor_user_id,event_type,action,occurred_at','Audit Logs'],notifications:['fueltrans_notifications','id,recipient_user_id,recipient_scope,ticket_id,message,created_at,read_at','Notifications']};
+ if(route==='sessions'){await presencePage29(ws,revision);return;}
  if(route==='audit'){await auditPage30(ws,pg,limit,revision);return;}
  const [table,fields,title]=mapping[route];let extra={};
- if(route==='sessions')extra.order='last_activity.desc';
  if(route==='audit')extra.order='occurred_at.desc';
  if(route==='notifications')extra.order='created_at.desc';
  if(route==='memberships')extra.order='updated_at.desc';
@@ -1489,11 +1502,10 @@ async function auxiliary(route,revision){
  const memberName=x=>registeredRoleName(registeredNames.get(x.user_id)||x.display_name);
  const rendered=rows.map(x=>{
   if(route==='memberships')return `<tr><td>${h(memberName(x))}${x.user_id===state.user.id?' (you)':''}</td><td>${h(x.email||'—')}</td><td colspan="3">${x.user_id===state.user.id?`<span class="muted">${h(x.role)} · Your own membership cannot be edited here.</span>`:`<form class="member-edit" data-user-id="${h(x.user_id)}"><label>Role<select name="role">${FUELTRANS_ROLES.map(r=>`<option value="${h(r)}" ${r===x.role?'selected':''}>${h(r)}</option>`).join('')}</select></label><label>Client<select name="client_code"><option value="">None</option>${CLIENTS.map(c=>`<option value="${h(c)}" ${c===x.client_code?'selected':''}>${h(c)}</option>`).join('')}</select></label><label data-domain-access-status>Status<select name="status">${MEMBER_STATUSES.map(v=>`<option value="${v}" ${v===x.status?'selected':''}>${v}</option>`).join('')}</select></label><label class="member-enabled" data-domain-access-enabled><input type="checkbox" name="enabled" ${x.enabled?'checked':''}> Enabled</label><span class="muted" data-central-access-note style="display:none">${x.enabled&&x.status==='active'?'Access granted':'No access'} · Managed in Native Application Access</span><button type="submit">Save</button></form>`}</td></tr>`;
-  if(route==='sessions')return `<tr><td>${h(x.user_id)}</td><td>${h(friendlyTime(x.created_at))}</td><td>${h(friendlyTime(x.last_activity))}</td><td>${h(x.terminated_at?'Terminated':'Recorded')}</td></tr>`;
   if(route==='audit')return `<tr><td>${h(x.actor_user_id||'—')}</td><td>${h(x.event_type||'—')}</td><td>${h(x.action||'—')}</td><td>${h(friendlyTime(x.occurred_at))}</td></tr>`;
   return `<tr><td>${h(x.message)}</td><td>${h(x.ticket_id||'—')}</td><td>${h(friendlyTime(x.created_at))}</td><td>${x.read_at?'Read':x.recipient_user_id===state.user.id?`<button type="button" class="secondary" data-notification="${h(x.id)}">Mark read</button>`:'Unread'}</td></tr>`;
  }).join('');
- const head={memberships:['Name','Email','FuelTrans Role','Client','Status'],sessions:['User ID','Created','Last Activity','State'],audit:['Actor','Type','Action','Time'],notifications:['Notification','Ticket','Created','Status']}[route];
+ const head={memberships:['Name','Email','FuelTrans Role','Client','Status'],audit:['Actor','Type','Action','Time'],notifications:['Notification','Ticket','Created','Status']}[route];
  layout(`${pageHeader(title,'Server-scoped records; access is controlled by Supabase RLS.')}${route==='memberships'?clientInvitePanel01(rows,memberName):''}<div class="panel"><div class="table-wrap"><table><thead><tr>${head.map(x=>`<th>${h(x)}</th>`).join('')}</tr></thead><tbody>${rendered||`<tr><td colspan="${head.length}" class="empty">No accessible records.</td></tr>`}</tbody></table></div><div class="pager"><button class="secondary" id="aux-prev" ${pg===0?'disabled':''}>← Previous</button><span>Page ${pg+1}</span><button class="secondary" id="aux-next" ${rows.length<limit?'disabled':''}>Next →</button></div></div>`);
  document.getElementById('aux-prev').onclick=()=>{state.viewPage=Math.max(0,state.viewPage-1);go(route);};
  document.getElementById('aux-next').onclick=()=>{state.viewPage++;go(route);};
