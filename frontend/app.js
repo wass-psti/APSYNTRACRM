@@ -16127,12 +16127,14 @@ async function action(name,button){
    const companyCode=state.frtFinance.companyCode,role=state.frtFinance.role;
    const workspaceId=state.context?.workspace_id,boardId=state.boardId;
    const userId=auth.userId,seq=routeSerial;
-   const verificationReference=button?.closest('[data-frt-gm-card]')?
-    String(button.closest('[data-frt-gm-card]').querySelector('textarea')?.value||'').slice(0,180):'';
+   const approvalCard=button?.closest('[data-frt-approval-card], [data-frt-gm-card]');
+   const verificationReference=String(approvalCard?.querySelector('#frt-transfer-reference')?.value||'');
+   const approvalRemarks=String(approvalCard?.querySelector('[data-frt-approval-remarks]')?.value||'');
+   const remarksMarkup=code==='approve'||code==='transfer'?input('Approval notes (optional)','remarks',approvalRemarks,'text',false):'';
    const fields=renderFRTActionReview({label:spec.label,title:existing.detail.title,
     voucher:existing.detail.voucher,status:existing.detail.status,
-    payloadMarkup:spec.payload==='reason'?input('Reason','reason'):
-      spec.payload==='reference'?input('Verification reference (optional)','reference',verificationReference,'text',false):''});
+    payloadMarkup:(spec.payload==='reason'?input('Reason','reason'):
+      spec.payload==='reference'?input('Verification reference (optional)','reference',verificationReference,'text',false):'')+remarksMarkup});
    openModal('Confirm FRT financial action',fields,async form=>{
     if(seq!==routeSerial||state.boardId!==boardId||state.tab!=='finance'||
        auth.userId!==userId||state.context?.workspace_id!==workspaceId||
@@ -16140,7 +16142,7 @@ async function action(name,button){
      throw new ApiError('Request view changed. Reopen action confirmation.',409);
     await fundTracker.executeAction({auth,api:db,requestId,workspaceId,
      companyCode,role,existingDetail:existing,action:code,
-     reason:String(form.get('reason')||''),reference:String(form.get('reference')||''),
+     reason:String(form.get('reason')||''),reference:String(form.get('reference')||''),remarks:String(form.get('remarks')||''),
      allowedRequestIds:state.frtFinance.requests.map(r=>r.requestId)});
     await loadFRTFinance(companyCode);
    },{submitLabel:'Confirm '+spec.label,destructive:true,

@@ -403,7 +403,7 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
   field('Voucher',d.voucher,'file-text')+field('Liquidation status',friendlyStatus(d.liquidationStatus),'receipt')+balanceFields+'</div>'+
   (metadata?'':'<p class="frt-lifecycle-note">Requestor, fund source and expense categories are unavailable from the signed voucher projection.</p>')+correction;
  const finance=d.workflow.find(item=>item.code==='approve'&&item.candidate);
- const financeCard=finance&&approvalStage==='pending_finance_approval'?frtDetailCard('Finance Approval Required','Review and endorse this fund request to GM','circle-check',frtDetailButton('Approve & Endorse to GM','frt-finance-action',selectedRequestId,'circle-check',' data-frt-action="approve"')):'';
+ const financeCard=finance&&approvalStage==='pending_finance_approval'?frtDetailCard('Finance Approval Required','Review and endorse this fund request to GM','circle-check','<div data-frt-approval-card><label for="frt-finance-remarks">Approval Notes</label><textarea id="frt-finance-remarks" data-frt-approval-remarks maxlength="500"></textarea>'+frtDetailButton('Approve & Endorse to GM','frt-finance-action',selectedRequestId,'circle-check',' data-frt-action="approve"')+'</div>'):'';
  const gm=d.workflow.find(item=>item.code==='transfer'&&item.candidate);
  const bankInfo=bank?.recorded?
   '<p class="frt-lifecycle-note"><strong>'+escape(describeFRTBankExecution(bank))+'</strong> · Bank-executed: '+escape(bank.executedAt)+
@@ -412,9 +412,10 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
  const bankAction=bank&&!bank.recorded&&bank.eligible&&editRoles.has(result.role)?
   frtDetailButton('Record actual bank execution','frt-bank-record',selectedRequestId,'receipt'):'';
  const transfer='<div data-frt-gm-card><label for="frt-transfer-reference">Transfer Confirmation Details</label>'+
-  '<textarea id="frt-transfer-reference" maxlength="180" placeholder="Reference number, transfer date, confirmation details..."'+(gm?'':' disabled')+'></textarea>'+
+  '<textarea id="frt-transfer-reference" maxlength="120" placeholder="Verification reference (optional)"'+(gm?'':' disabled')+'></textarea>'+
+  '<label for="frt-gm-remarks">GM Approval Notes</label><textarea id="frt-gm-remarks" data-frt-approval-remarks maxlength="500"'+(gm?'':' disabled')+'></textarea>'+
   '<button type="button" class="primary frt-reference-primary"'+
-  (gm?' data-action="frt-finance-action" data-request-id="'+id+'" data-frt-action="transfer"':' disabled')+'>'+frtReferenceIcon('send')+'Confirm Transfer</button></div>'+
+  (gm?' data-action="frt-finance-action" data-request-id="'+id+'" data-frt-action="transfer"':' disabled')+'>'+frtReferenceIcon('send')+'Approve for Release</button></div>'+
   '<p class="frt-lifecycle-note">GM verification is not proof of bank transfer. The liquidation deadline is calculated only from separately recorded bank-execution evidence.</p>'+
   '<h4>Bank execution information</h4>'+bankInfo+bankAction;
  const actions='<details class="frt-reference-workflow"><summary>Other financial workflow actions</summary><p class="muted">Financial workflow contract: informational role-and-state assessment only. The server determines whether execution is permitted.</p>'+

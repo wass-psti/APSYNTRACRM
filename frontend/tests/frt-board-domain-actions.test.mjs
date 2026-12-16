@@ -77,3 +77,13 @@ test('denied, failed and ambiguous financial actions are never silently retried'
   assert.equal(f.calls.filter(x=>x.name==='frt_request_action').length,1);
  }
 });
+
+ test('approval remarks are optional, bounded and trimmed without unrelated payload fields',async()=>{
+ for(const [remarks,payload] of [['  Reviewed  ',{remarks:'Reviewed'}],['   ',{}],['x'.repeat(500),{remarks:'x'.repeat(500)}]]){
+  const f=fixture();await run(f,{remarks});assert.deepEqual(f.calls.at(-1).args.p_payload,payload);
+ }
+ for(const remarks of [null,123,{},'x'.repeat(501)]){
+  const f=fixture();await assert.rejects(()=>run(f,{remarks}),{status:400});assert.equal(f.calls.length,0);
+ }
+ const f=fixture();await run(f,{action:'reject',reason:'Not eligible',remarks:'Ignored'});assert.deepEqual(f.calls.at(-1).args.p_payload,{reason:'Not eligible'});
+});
