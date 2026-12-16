@@ -3570,6 +3570,13 @@
       "file": "20261216180002_cp_frt_approval_workflow_02a.sql",
       "bytes": 27815,
       "sha256": "832c9bf80a3f90dd7315c3f64ce665351778ccd38eaee1cca4dbf4f7b81151a5"
+    },
+    {
+      "version": "20261216190000",
+      "name": "cp_ft_global_ticket_notifications",
+      "file": "20261216190000_cp_ft_global_ticket_notifications.sql",
+      "bytes": 4579,
+      "sha256": "3e0ecf3107046cdf38ab3330ca4dbf860b9d8e56a3b31b2b3658444bed9de0ef"
     }
   ],
   "applied_only": [
