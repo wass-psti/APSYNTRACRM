@@ -22,6 +22,7 @@ const detail = {
 };
 const rows = Array.from({ length: 12 }, (_, index) => ({
   documentId: "bbbbbbbb-bbbb-4bbb-8bbb-" + String(index + 1).padStart(12, "0"),
+  boardItemId: "cccccccc-cccc-4ccc-8ccc-" + String(index + 1).padStart(12, "0"),
   documentNumber: "Q-ACTIONS-" + index,
   clientName: "Synthetic client",
   documentType: "quotation",
@@ -314,6 +315,21 @@ try {
       await open(0);
       await page.keyboard.press("Escape");
 
+      // Repeat is offered for saved workflow records, not Drafts, and only
+      // when the existing document-create capability is present.
+      await open(0);
+      assert.equal(
+        await menus.first().getByRole("button", { name: "Repeat This Document", exact: true }).count(),
+        0,
+      );
+      await closed(0);
+      await open(1);
+      assert.equal(
+        await menus.nth(1).getByRole("button", { name: "Repeat This Document", exact: true }).count(),
+        1,
+      );
+      await closed(1);
+
       // Reach every enabled action of the representative draft and approved
       // rows via actual pointer/touch events. Confirm delegated routing and
       // native link navigation; no request is sent to a production API.
@@ -381,6 +397,12 @@ try {
         (markup) => window.mountTradeLinkActions(markup),
         ordinary,
       );
+      await open(1);
+      assert.equal(
+        await menus.nth(1).getByRole("button", { name: "Repeat This Document", exact: true }).count(),
+        0,
+      );
+      await closed(1);
       await open(0);
       assert.equal(
         await menus
