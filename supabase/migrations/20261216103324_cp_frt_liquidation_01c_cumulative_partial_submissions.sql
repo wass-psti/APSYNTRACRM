@@ -387,6 +387,9 @@ BEGIN
   'deadlineAt',CASE WHEN b.id IS NULL THEN NULL ELSE b.executed_at+interval '3 days' END,
   'liquidationStatus',r.liquidation_status,
   'liquidationSettled',v_settled,'submissionCount',v_submission_count,
+  'reconciliationState',CASE WHEN v_submission_count=0 THEN 'NOT_SUBMITTED'
+   WHEN v_remaining=0 THEN 'BALANCED' WHEN v_remaining<0 THEN 'OVERAGE_RECORDED'
+   ELSE 'UNLIQUIDATED' END,
   'overdue',CASE WHEN b.id IS NULL OR v_settled THEN false ELSE (b.executed_at+interval '3 days')<now() END,
   'source',CASE WHEN b.id IS NULL THEN 'NO_BANK_EXECUTION' ELSE 'STAFF_RECORDED_BANK_EVIDENCE' END
  );
