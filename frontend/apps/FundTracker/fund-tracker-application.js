@@ -42,6 +42,22 @@ export function findFundTrackerBoard(boards) {
   );
 }
 
+/**
+ * Select the company for a Fund Tracker board read.
+ * Standalone route state wins over any previously displayed company snapshot.
+ * Ordinary board navigation continues to reuse its current signed company.
+ */
+export function fundTrackerReadCompanyCode({
+  standalone = false,
+  routeCompanyCode = null,
+  currentCompanyCode = null,
+} = {}) {
+  const requested = standalone ? routeCompanyCode : currentCompanyCode;
+  return typeof requested === "string" && companyCodePattern.test(requested)
+    ? requested
+    : null;
+}
+
 /** Parse a request deep link without trusting malformed route segments. */
 export function parseFundTrackerRecordRoute(parts) {
   if (
