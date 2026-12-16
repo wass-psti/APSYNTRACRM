@@ -24,9 +24,7 @@ SELECT l.workspace_id,l.id,l.fund_request_id,l.submitted_by,COALESCE(l.submitted
  COALESCE((SELECT jsonb_agg(jsonb_build_object('id',a.id,'name',a.file_name,'type',a.mime_type,'size',a.file_size,'path',a.object_path) ORDER BY a.created_at,a.id) FROM public.frt_attachments a WHERE a.workspace_id=l.workspace_id AND a.liquidation_id=l.id),'[]'::jsonb),
  l.reviewed_by,l.reviewed_at
 FROM public.frt_liquidations l
-WHERE l.submitted_at IS NOT NULL OR l.submission_key IS NOT NULL
- OR EXISTS(SELECT 1 FROM public.frt_liquidation_items i WHERE i.liquidation_id=l.id)
- OR EXISTS(SELECT 1 FROM public.frt_attachments a WHERE a.liquidation_id=l.id);
+WHERE l.submitted_at IS NOT NULL OR l.submission_key IS NOT NULL;
 UPDATE public.frt_liquidations l SET submission_key=s.submission_key,submission_hash=s.submission_hash,submission_revision=s.submission_revision
 FROM public.frt_liquidation_submissions s WHERE s.workspace_id=l.workspace_id AND s.liquidation_id=l.id
  AND (l.submission_key IS NULL OR l.submission_hash IS NULL OR l.submission_revision IS NULL);
