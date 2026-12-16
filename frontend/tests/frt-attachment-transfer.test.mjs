@@ -7,15 +7,21 @@ const nonce='55555555-5555-4555-8555-555555555555',scope={workspaceId,requestId,
 const path=workspaceId+'/'+requestId+'/'+nonce+'.txt';
 const bytes=new Uint8Array([65,66,67]);
 function fixture({mismatch=false,registerFails=false,registerStatus=null,registerCommitsThenFails=false,readUnavailable=false}={}){
- const calls=[],rows=[];
+ const calls=[],rows=[];let registerCalls=0,readCount=0;
  const api={rpc:async(name,args)=>{
   calls.push([name,args]);
-  if(name==='frt_reference_read'){if(readUnavailable)throw Error('RPC unavailable');return rows;}
+  if(name==='frt_reference_read'){if(readUnavailable)throw Error('RPC unavailable');readCount++;if(registerCommitsThenFails&&readCount===2)return [];return rows;}
   if(name==='frt_register_attachment'){
    const savedRow={id,workspace_id:workspaceId,fund_request_id:requestId,file_name:args.p_file_name,mime_type:args.p_mime_type,
     file_size:args.p_file_size,category:args.p_category,created_at:'2026-12-11T00:00:00Z',object_path:args.p_object_path};
    if(registerFails){
-    if(registerCommitsThenFails)rows.push(savedRow);
+    registerCalls++;
+    if(registerCommitsThenFails&&registerCalls===1){
+     rows.push(savedRow);throw Error('Network interrupted after commit');
+    }
+    if(registerCommitsThenFails&&registerCalls>1){
+     const error=Error('Object path already registered');error.status=409;throw error;
+    }
     const error=Error('Network interrupted');if(registerStatus)error.status=registerStatus;throw error;
    }
    rows.push(savedRow);
@@ -49,7 +55,7 @@ test('unavailable read contract blocks all writes',async()=>{
  await assert.rejects(f.client.upload(scope,f.file),/RPC unavailable/);
  assert.equal(f.calls.some(c=>c[0]==='POST'||c[0]==='frt_register_attachment'),false);
 });
-test('verified byte mismatch cleans up the unregistered object; ambiguous registration is never deleted or repeated',async()=>{
+test('verified byte mismatch cleans up the unregistered object; ambiguous registration retries once without deleting',async()=>{
  const mismatch=fixture({mismatch:true});
  await assert.rejects(mismatch.client.upload(scope,mismatch.file),error=>
   error.schemaOutcomeUncertain===false&&error.cleanupCompleted===true&&error.objectPath===path);
@@ -58,7 +64,7 @@ test('verified byte mismatch cleans up the unregistered object; ambiguous regist
  const ambiguous=fixture({registerFails:true});
  await assert.rejects(ambiguous.client.upload(scope,ambiguous.file),error=>
   error.schemaOutcomeUncertain===true&&error.objectPath===path);
- assert.equal(ambiguous.calls.filter(c=>c[0]==='frt_register_attachment').length,1);
+ assert.equal(ambiguous.calls.filter(c=>c[0]==='frt_register_attachment').length,2);
  assert.equal(ambiguous.calls.some(c=>c[0]==='DELETE'),false);
 });
 test('ambiguous registration response reconciles an already committed attachment without a duplicate',async()=>{
@@ -66,7 +72,7 @@ test('ambiguous registration response reconciles an already committed attachment
  const saved=await f.client.upload(scope,f.file);
  assert.equal(saved.path,path);
  assert.equal(f.rows.length,1);
- assert.equal(f.calls.filter(c=>c[0]==='frt_register_attachment').length,1);
+ assert.equal(f.calls.filter(c=>c[0]==='frt_register_attachment').length,2);
  assert.equal(f.calls.some(c=>c[0]==='DELETE'),false);
 });
 test('definitive registration rejection removes the unreferenced Storage object',async()=>{

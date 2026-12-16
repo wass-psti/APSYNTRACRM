@@ -109,15 +109,34 @@ export class FRTAttachmentTransfer{
      await this.removeUploadedObject(scope,actor,path);
      storageWriteAttempted=false;
     }else{
-     // A lost response may follow a committed registration. Reconcile by the
-     // unique object path before reporting uncertainty or allowing another upload.
+     // Reuse the unique object path for one idempotent retry. The existing
+     // database UNIQUE(object_path) index serializes concurrent registration.
      try{
       const committed=(await this.list(scope,actor)).find(row=>row.path===path);
       if(committed&&committed.name===file.name&&committed.type===type&&committed.size===file.size){
        registered=true;
        return committed;
       }
-     }catch{/* Keep the object when the commit outcome cannot be established. */}
+     }catch{/* The registration outcome remains unresolved. */}
+     try{
+      const retry=await this.api.rpc('frt_register_attachment',{p_workspace_id:scope.workspaceId,p_request_id:scope.requestId,
+       p_object_path:path,p_file_name:file.name,p_mime_type:type,p_file_size:file.size,p_category:'supporting_document'});
+      registered=true;
+      if(uuid.test(retry?.id||'')&&retry.file_name===file.name){
+       const saved=(await this.list(scope,actor)).find(row=>row.id===retry.id&&row.path===path);
+       if(saved&&saved.name===file.name&&saved.type===type&&saved.size===file.size)return saved;
+      }
+     }catch(retryError){
+      // A concurrent first commit can make the idempotent retry hit UNIQUE.
+      try{
+       const committed=(await this.list(scope,actor)).find(row=>row.path===path);
+       if(committed&&committed.name===file.name&&committed.type===type&&committed.size===file.size){
+        registered=true;
+        return committed;
+       }
+      }catch{/* Preserve the object when neither signed read can establish the outcome. */}
+      if(error&&typeof error==='object')error.retryError=retryError;
+     }
     }
     throw error;
    }
