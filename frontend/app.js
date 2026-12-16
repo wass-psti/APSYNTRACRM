@@ -509,6 +509,7 @@ const auxiliaryNativeSearchAdapters=createAuxiliaryNativeSearchAdapters({auth,ap
 const nativeSearchRegistry=createNativeSearchRegistry([tradeLinkNativeSearchAdapter,frtNativeSearchAdapter,timeTrackerAttendanceSearchAdapter,timeTrackerOvertimeSearchAdapter,fuelTrackNativeSearchAdapter,fuelTransNativeSearchAdapter,...remainingNativeSearchAdapters,...auxiliaryNativeSearchAdapters]);
 const tradeLinkAttachments=new TradeLinkAttachmentClient({auth,api:db});
 const row01BootId=crypto.randomUUID();
+import {changeShiftDialog} from './apps/TimeTracker/change-shift.js';
 const timeTracker=new TimeTrackerNativeClient({auth,api:db});
 const timeTrackerOjt=new TimeTrackerOjtClient({auth,api:db});
 const ojtIdentityGate=new OjtIdentityGate({client:timeTrackerOjt,storage:(()=>{try{return window.sessionStorage;}catch{return null;}})()});
@@ -13967,6 +13968,22 @@ async function action(name,button){
      await loadTimeTracker();toast(existing?'Intern updated.':'Intern profile added.');
     }finally{state.ttOjtBusy=false;render();}
    },{submitLabel:existing?'Save intern':'Add intern'});
+  break;
+ }
+ case 'tt-change-shift':{
+  const board=state.boardId, snapshot=state.ttAttendance;
+  if(state.ttBusy||state.ttClockPending||snapshot?.status!=='VERIFIED_READ'||snapshot.active||
+   snapshot.access?.attendanceWritesAccepted!==true)break;
+  const actor=snapshot.access.userId,workspace=snapshot.access.workspaceId;
+  const same=()=>state.boardId===board&&state.context?.user_id===actor&&
+   state.context?.workspace_id===workspace&&state.tab==='attendance'&&state.ttView==='clock';
+  const saved=await changeShiftDialog(
+   ()=>captureAttendanceGeo(navigator.geolocation,{freshOnly:true,diagnosticContext:{action:'change-shift'}}),
+   async (time,geo)=>{
+    if(!same()||state.ttAttendance?.active)throw Error('Session changed. Refresh attendance.');
+    await timeTracker.changeShift(board,actor,workspace,time,geo);
+   });
+  if(saved&&same())await loadTimeTracker();
   break;
  }
  case 'tt-clock-verify':{await verifyTimeTrackerAttendance();break;}

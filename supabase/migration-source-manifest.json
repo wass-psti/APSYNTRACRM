@@ -3549,6 +3549,13 @@
       "file": "20261216145215_cp_frt_approval_workflow_01a.sql",
       "bytes": 22762,
       "sha256": "2cedbe37d50857e81cbc63ea299f86cfeec518ca00b8e2dd77f827f7964773ff"
+    },
+    {
+      "version": "20261216180000",
+      "name": "cp_tt_change_shift",
+      "file": "20261216180000_cp_tt_change_shift.sql",
+      "bytes": 6418,
+      "sha256": "770521dfacde88ae394e88058ff372a3d6e20d15069e73c1497c7eb95ee44e73"
     }
   ],
   "applied_only": [
