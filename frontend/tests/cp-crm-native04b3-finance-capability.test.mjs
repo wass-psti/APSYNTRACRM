@@ -11,14 +11,14 @@ const source = readFileSync(
 );
 const workflow = readFileSync(
   new URL(
-    "../../supabase/migrations/20261216162514_cp_frt_approval_workflow_01a6_finance_manager_parity.sql",
+    "../../supabase/migrations/20261216180001_cp_frt_approval_workflow_01a6_finance_manager_parity.sql",
     import.meta.url,
   ),
   "utf8",
 );
 const domain = readFileSync(
   new URL(
-    "../../supabase/migrations/20261216162514_cp_frt_approval_workflow_01a6_finance_manager_parity.sql",
+    "../../supabase/migrations/20261216180001_cp_frt_approval_workflow_01a6_finance_manager_parity.sql",
     import.meta.url,
   ),
   "utf8",
