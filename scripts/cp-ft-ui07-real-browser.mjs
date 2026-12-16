@@ -7,7 +7,8 @@ import {chromium} from 'playwright';
 import {createPresenceWriteGuard,isFuelTransPresenceWrite,runFuelTransPerformance} from './cp-crm-perf-01b-fueltrans.mjs';
 
 export async function verifyFuelTransTwoSessionBrowser({restPort,workspaceId,actors}){
- if(!/^\d{2,5}$/.test(restPort)||!actors?.unioil?.token||!actors?.global_l1_support?.token||!actors?.local_l2_support?.token)
+ if(!/^\d{2,5}$/.test(restPort)||!actors?.unioil?.token||!actors?.call_center_specialist?.token||
+  !actors?.global_l1_support?.token||!actors?.local_l2_support?.token||!actors?.aramco?.token)
   throw Error('Disposable GoTrue browser fixture arguments are missing.');
  const base='http://127.0.0.1:'+restPort;
  const boardId='77777777-7777-4777-8777-777777777777';
@@ -79,9 +80,11 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
    await routeObject.fulfill({status:404,body:'Not available'});
   });
   const page=await context.newPage();
-  let stationReads=0;
+  let stationReads=0,ticketStationReads=0;
   page.on('request',request=>{
-   if(new URL(request.url()).pathname.replace(/^\/rest\/v1(?=\/)/,'')==='/rpc/fueltrans_station_list_v1')stationReads++;
+   const path=new URL(request.url()).pathname.replace(/^\/rest\/v1(?=\/)/,'');
+   if(path==='/rpc/fueltrans_station_list_v1')stationReads++;
+   if(path==='/rpc/fueltrans_ticket_station_options_v1')ticketStationReads++;
   });
   if(observe)observe.attach(page);
   page.on('pageerror',error=>errors.push(error.message));
@@ -105,7 +108,7 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
    }));
    throw error;
   }
-  return {page,pick,actor,stationReads:()=>stationReads};
+  return {page,pick,actor,stationReads:()=>stationReads,ticketStationReads:()=>ticketStationReads};
  }
  try{
   if(process.env.CP_CRM_PERF_01B_FUELTRANS==='1'){
@@ -113,19 +116,25 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
    assert.deepEqual(errors,[],'No browser module errors during benchmark');
    return;
   }
+  const useReporterFeed=process.env.CP_FT_REPORTER_STATIONS==='1';
   const reporter=await openActor(actors.unioil,'create-ticket');
   await reporter.pick('#ticket-form').waitFor();
-  // Client reporters are barred from the station registry (see the zero-read
-  // assertion below), so they keep the typed field. Staff who can read it get a
-  // registry-only dropdown with no way to type a station -- CP-FT-CREATE-33.
-  assert.equal(await reporter.pick('[data-station-manual]').isVisible(),true,'Reporter starts with manual Station ID entry');
-  assert.equal(await reporter.pick('[data-station-select]').isVisible(),false,'Reporter does not get the restricted station picker');
-  assert.equal(await reporter.pick('[data-station-location]').isVisible(),false,'Reporter sees no station location panel');
-  await reporter.pick('input[name=stationId]').fill('TEST07');
-  await reporter.pick('input[name=stationName]').fill('SYNTHETIC TEST STATION');
+  if(useReporterFeed){
+   await reporter.pick('[data-station-select]').selectOption('TEST07',{timeout:12000});
+   assert.equal(await reporter.pick('[data-station-select] option[value="TEST08"]').count(),0,'Other client station is absent');
+   assert.equal(await reporter.pick('[data-station-manual]').isVisible(),false,'Manual input stays hidden with a verified registry');
+   assert.equal(await reporter.pick('[data-station-name]').getAttribute('readonly'),'');
+   assert.equal(reporter.ticketStationReads(),1,'Client reporter reads the ticket-only list once');
+  }else{
+   assert.equal(await reporter.pick('[data-station-manual]').isVisible(),true,'Released fallback stays available without new RPC');
+   assert.equal(await reporter.pick('[data-station-select]').isVisible(),false);
+   await reporter.pick('[data-station-manual]').fill('TEST07');
+   await reporter.pick('[data-station-name]').fill('SYNTHETIC TEST STATION');
+  }
+  assert.equal(await reporter.pick('[data-station-name]').inputValue(),'SYNTHETIC TEST STATION');
   await reporter.pick('#create-next').click();
-  // CP-FT-CREATE-33: Category is a dropdown now. System Type and Priority keep
-  // their visible choice buttons, whose backing <select> stays hidden.
+  // Category is a visible native select; System Type and Priority remain
+  // visible choice buttons with hidden backing selects.
   await reporter.pick('select[name=category]').selectOption('POS Software Issue');
   await reporter.pick('.source-choice[data-choice-field="systemType"][data-choice-value="POS"]').click();
   await reporter.pick('.source-choice[data-choice-field="priority"][data-choice-value="Medium"]').click();
@@ -190,7 +199,7 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
    const overflow=await l2.page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
    assert.equal(overflow,false,'FuelTrans browser module overflows at '+width);
   }
-  assert.equal(reporter.stationReads(),0,'Reporter must not call the Station Manager RPC');
+  assert.equal(reporter.stationReads(),0,'Client reporter must not call the internal Station Manager RPC');
   assert.deepEqual(errors,[],'No browser module errors');
   console.log('PASS CP-FT-UI-07 real local GoTrue browser reporter/L1/L2 sessions with live ticket writes and post-resolution readback; CRM host handshake emulated, not certified.');
  }finally{

@@ -28,7 +28,7 @@ import {projectRecovery25,permanentDelete25} from './recovery25.js';
 import {REFRESH_OPTIONS25,DEFAULT_REFRESH25,normalizeRefresh25,canAutoRefresh25,refreshLabel25,AUTO_ROUTES25} from './refresh-policy25.js';
 import {createDirtyControlTracker} from './refresh-guard.js';
 import {canViewClaimed,defaultListFilters,buildListQuery,countQuery,buildActiveBadgeQuery,badgeTone,ticketViewModel,activityTimeline,groupDigits,relativeAge,longDateTime} from './queue-view26.js';
-import {stationOptionsFor,findStationOption,stationSelectOptions,registryFallbackNote,stationLocationFor} from './station-select27.js';
+import {stationOptionsFor,findStationOption,stationSelectOptions,registryFallbackNote,stationLocationFor,parseReporterStationRegistry} from './station-select27.js';
 import {defaultClaimScope,normalizeClaimScope,claimantDirectory,matchClaimants,claimScopeClause,assigneeSearchClause,applyClaimScope,claimScopeLabel} from './queue-claimed28.js';
 import {buildTicketNotifications,unreadCount} from './ticket-notify29.js';
 import {isActivityViewMissing,projectActivity,legacyAuditRow,activityCounts} from './activity-audit30.js';
@@ -893,21 +893,9 @@ function bindStationPicker27(form,member,currentClient){
   panel.innerHTML=renderStationLocation(location);
   panel.hidden=!location;
  };
- // CP-FT-CREATE-33: stations come from Station Manager only. A role that cannot
- // read the registry can no longer type one in, so say so plainly and leave the
- // field empty rather than accepting a station that does not exist.
- // Client-organization reporters are deliberately barred from the station
- // registry -- it carries AnyDesk IDs and deployment data, and
- // cp-ft-ui07-real-browser asserts they never call the Station Manager RPC. They
- // keep the typed field; everyone who can read the registry gets the dropdown
- // and cannot type a station at all.
- // CP-FT-CREATE-33: the dropdown never offers "enter manually" -- when the
- // registry answers, only its stations can be chosen. The typed field survives
- // for the cases where there is no dropdown to offer at all: a client reporter,
- // who is deliberately barred from the registry (it carries AnyDesk IDs and
- // deployment data, and cp-ft-ui07 asserts they never call the RPC), and a
- // registry that cannot be read. Removing it there would mean no ticket can be
- // raised during an outage, which is a worse failure than a typed station.
+ // The reporter list never exposes Station Manager data. Keep the mainline
+ // emergency fallback only when the ticket-only service is unavailable.
+ const reporterClient=clientForMembership(member);
  const manual=form.querySelector('[data-station-manual]');
  function setManual(active,note){
   if(!manual)return;
@@ -917,11 +905,11 @@ function bindStationPicker27(form,member,currentClient){
   if(active){nameField.placeholder='Enter station name';showPanel(null);}
   showNote(note);
  }
- if(!STATION_ROLES01.includes(member.role)){
+ if(!reporterClient&&!STATION_ROLES01.includes(member.role)){
   setManual(true,'Report the station by name; your role does not read the station registry.');
   return {refresh(){}};
  }
- let client=currentClient(),registry=null,failure='',loading=false,retried=false;
+ let client=currentClient(),registry=null,failure='',loading=false,retried=false,manualFallback=false;
  note.setAttribute('aria-live','polite');
  function setName(value){
   nameField.value=value;
@@ -940,7 +928,7 @@ function bindStationPicker27(form,member,currentClient){
    select.options[0].textContent='Loading stations…';
    showNote('');
   }else if(failure){
-   setManual(true,failure);
+   setManual(!reporterClient||manualFallback,failure);
    return;
   }else if(!options.length){
    select.options[0].textContent='No stations listed';
@@ -956,13 +944,27 @@ function bindStationPicker27(form,member,currentClient){
  });
  async function load(){
   if(loading)return;
-  loading=true;failure='';render();
-  try{registry=parseStationRegistry(await callStationRpc('fueltrans_station_list_v1',{p_workspace_id:workspaceId}),workspaceId);failure='';}
-  catch(error){registry=null;failure=registryFallbackNote(error);}
+  loading=true;failure='';manualFallback=false;render();
+  try{
+   if(reporterClient){
+    registry=parseReporterStationRegistry(await callStationRpc('fueltrans_ticket_station_options_v1',
+     {p_workspace_id:workspaceId}),workspaceId,reporterClient);
+   }else{
+    registry=parseStationRegistry(await callStationRpc('fueltrans_station_list_v1',{p_workspace_id:workspaceId}),workspaceId);
+   }
+  }catch(error){
+   registry=null;
+   manualFallback=error?.code==='PGRST202'||Number(error?.status)>=500||
+    error?.name==='TypeError'||/timed out/i.test(String(error?.message||''));
+   failure=reporterClient?
+    (manualFallback?'The ticket station list is temporarily unavailable. Enter the station ID and name.':
+     'The ticket station list could not be verified. Ask FuelTrans support.'):
+    registryFallbackNote(error);
+  }
   loading=false;render();
   // One silent retry in place of the removed Retry button: a transient network
   // failure must not strand a form that no longer has a way to type a station.
-  if(failure&&!retried){retried=true;setTimeout(()=>{if(form.isConnected&&!registry)void load();},1500);}
+  if(failure&&!retried){retried=true;setTimeout(()=>{if(form.isConnected&&!registry&&!manual?.value&&!nameField.value)void load();},1500);}
  }
  void load();
  return {refresh(){
