@@ -20,11 +20,15 @@ function snapshot(requestId) {
     workspaceId,
     requestId,
     eligible: true,
+    settled: false,
     revision: null,
     requestedAmount: "100.00",
     spentAmount: "0.00",
     remainingAmount: "100.00",
     reconciliationState: "NOT_SUBMITTED",
+    submissionCount: 0,
+    latestSubmissionId: null,
+    submissions: [],
     items: [],
     detailVersion: 1,
     attachments: [],
@@ -123,16 +127,44 @@ function fixture({ failures = new Map() } = {}) {
             (remainingCents % 100n).toString().padStart(2, "0");
           const revision = "2026-12-15T23:00:00.000Z";
           const previous = saved.get(requestId);
+          const previousCents = BigInt(previous.spentAmount.split(".")[0]) * 100n +
+            BigInt((previous.spentAmount.split(".")[1] || "").padEnd(2, "0"));
+          const cumulativeCents = previousCents + totalCents;
+          const cumulativeAmount = (cumulativeCents / 100n).toString() + "." +
+            (cumulativeCents % 100n).toString().padStart(2, "0");
+          const outstandingCents = 10000n - cumulativeCents;
+          const outstandingAmount = (outstandingCents < 0n ? "-" : "") +
+            ((outstandingCents < 0n ? -outstandingCents : outstandingCents) / 100n).toString() + "." +
+            ((outstandingCents < 0n ? -outstandingCents : outstandingCents) % 100n).toString().padStart(2, "0");
+          const submissionId = "aaaaaaaa-aaaa-4aaa-8aaa-" +
+            String(requestIds.indexOf(requestId) + 1).padStart(12, "0");
+          const entry = {
+            id: submissionId, revision, submittedAt: revision,
+            totalSpent: spentAmount, cumulativeSpentAmount: cumulativeAmount,
+            remainingAmount: outstandingAmount, reviewedAt: null, items, attachments: [],
+          };
+          const submissions = [...previous.submissions, entry];
+          const settled = cumulativeCents >= 10000n;
           saved.set(requestId, {
             ...previous,
             revision,
             items,
-            spentAmount,
-            remainingAmount,
-            reconciliationState: "UNLIQUIDATED",
+            spentAmount: cumulativeAmount,
+            remainingAmount: outstandingAmount,
+            settled,
+            eligible: !settled,
+            reconciliationState: outstandingCents < 0n ? "OVERAGE_RECORDED" :
+              settled ? "BALANCED" : "UNLIQUIDATED",
+            submissionCount: submissions.length,
+            latestSubmissionId: submissionId,
+            submissions,
             attachments: [],
           });
-          return { ok: true, revision, spentAmount };
+          return {
+            ok: true, submissionId, revision, submissionTotal: spentAmount,
+            spentAmount: cumulativeAmount, remainingAmount: outstandingAmount,
+            replayed: false, submissionCount: submissions.length,
+          };
         } finally {
           activeWrites -= 1;
         }
