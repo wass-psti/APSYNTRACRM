@@ -408,6 +408,7 @@ try {
         await menuFor(1).getByRole("button", { name: "Repeat This Document", exact: true }).count(),
         0,
       );
+      await page.keyboard.press("Escape");
       await closed(1);
       await open(0);
       assert.equal(
