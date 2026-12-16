@@ -1,5 +1,5 @@
 -- CP-FRT-APPROVAL-WORKFLOW-01A.3: review candidate only, not registered or activated.
--- Based on cumulative liquidation head ac4b43d5bce8da87b7cca4ca6bb6aeace98a56c1.
+-- Based on cumulative liquidation head 0be34d9622d9e6b64b912a28f561ac316d33fe0b.
 -- Requires reconciled signed detail previews, legacy status consumers, reversal rules,
 -- production function parity and disposable acceptance before promotion to migration.
 BEGIN;
@@ -9,7 +9,7 @@ CREATE OR REPLACE FUNCTION public.frt_request_action(p_workspace_id uuid, p_requ
  SECURITY DEFINER
  SET search_path TO 'public', 'private', 'pg_temp'
 AS $function$
-declare r public.frt_requests; reason text; reference text; remarks text; gm_cleared boolean:=false; v_liquidation_total numeric(14,2); begin
+declare r public.frt_requests; reason text; reference text; remarks text; gm_cleared boolean:=false; v_liquidation_total numeric(14,2); v_reviewed_at timestamptz; begin
  select * into r from public.frt_requests where workspace_id=p_workspace_id and id=p_request_id and archived_at is null for update;
  if r.id is null then raise exception 'Request not found'; end if;
  if p_action='approve' then
@@ -25,6 +25,7 @@ declare r public.frt_requests; reason text; reference text; remarks text; gm_cle
    reason:=trim(coalesce(p_payload->>'reason','')); if length(reason)<3 then raise exception 'Revocation reason is required'; end if;
    if r.finance_approved_at is null or r.status in ('CLOSED','REJECTED') then raise exception 'Request has no revocable Finance approval'; end if;
    if r.liquidation_status<>'NOT_SUBMITTED' then raise exception 'Finance approval cannot be revoked after liquidation has started'; end if;
+   if exists(select 1 from public.frt_bank_executions where workspace_id=p_workspace_id and fund_request_id=p_request_id) then raise exception 'Recorded bank execution requires an audited correction' using errcode='23514'; end if;
    gm_cleared:=r.transfer_confirmed_at is not null;
    update public.frt_requests set status='PENDING_APPROVAL',finance_approved_by=null,finance_approved_at=null,transfer_confirmed_by=null,transfer_confirmed_at=null,transfer_reference=null,updated_at=now() where workspace_id=p_workspace_id and id=p_request_id;
    insert into public.frt_audit_logs(workspace_id,fund_request_id,user_id,action,details) values(p_workspace_id,p_request_id,auth.uid(),'FINANCE_APPROVAL_REVOKED',jsonb_build_object('reason',reason,'previousFinanceApproverId',r.finance_approved_by,'gmVerificationCleared',gm_cleared));
@@ -48,6 +49,7 @@ declare r public.frt_requests; reason text; reference text; remarks text; gm_cle
    if not private.frt_has_role(p_workspace_id,'GENERAL_MANAGER') then raise exception 'Insufficient permissions'; end if;
    reason:=trim(coalesce(p_payload->>'reason','')); if length(reason)<3 then raise exception 'Revocation reason is required'; end if;
    if r.transfer_confirmed_at is null or r.status in ('CLOSED','REJECTED') then raise exception 'Request has no revocable General Manager verification'; end if;
+   if exists(select 1 from public.frt_bank_executions where workspace_id=p_workspace_id and fund_request_id=p_request_id) then raise exception 'Recorded bank execution requires an audited correction' using errcode='23514'; end if;
    update public.frt_requests set transfer_confirmed_by=null,transfer_confirmed_at=null,transfer_reference=null,updated_at=now() where workspace_id=p_workspace_id and id=p_request_id;
    insert into public.frt_audit_logs(workspace_id,fund_request_id,user_id,action,details) values(p_workspace_id,p_request_id,auth.uid(),'GM_VERIFICATION_REVOKED',jsonb_build_object('reason',reason));
  elsif p_action='close' then
@@ -63,10 +65,14 @@ declare r public.frt_requests; reason text; reference text; remarks text; gm_cle
  elsif p_action='liquidation/approve' then
    if not private.frt_has_role(p_workspace_id,'FINANCE_APPROVER','GENERAL_MANAGER') then raise exception 'Insufficient permissions'; end if;
    if r.finance_approved_at is null or r.status in ('CLOSED','REJECTED') or r.liquidation_status<>'SUBMITTED' then raise exception 'Request has no eligible submitted liquidation'; end if;
-   update public.frt_requests set liquidation_status='APPROVED',updated_at=now() where workspace_id=p_workspace_id and id=p_request_id;
-   update public.frt_liquidations set reviewed_by=auth.uid(),reviewed_at=now(),updated_at=now() where workspace_id=p_workspace_id and fund_request_id=p_request_id and submitted_at is not null;
+   v_reviewed_at:=clock_timestamp();
+   update public.frt_requests set liquidation_status='APPROVED',updated_at=v_reviewed_at where workspace_id=p_workspace_id and id=p_request_id;
+   update public.frt_liquidations set reviewed_by=auth.uid(),reviewed_at=v_reviewed_at,
+    updated_at=GREATEST(v_reviewed_at,updated_at+interval '1 microsecond')
+   where workspace_id=p_workspace_id and fund_request_id=p_request_id and submitted_at is not null;
    if not found then raise exception 'Submitted liquidation record not found'; end if;
-   update public.frt_liquidation_submissions set reviewed_by=auth.uid(),reviewed_at=now() where workspace_id=p_workspace_id and liquidation_id=(select id from public.frt_liquidations where workspace_id=p_workspace_id and fund_request_id=p_request_id) and reviewed_at is null;
+   update public.frt_liquidation_submissions set reviewed_by=auth.uid(),reviewed_at=v_reviewed_at
+   where workspace_id=p_workspace_id and liquidation_id=(select id from public.frt_liquidations where workspace_id=p_workspace_id and fund_request_id=p_request_id) and reviewed_at is null;
    insert into public.frt_audit_logs(workspace_id,fund_request_id,user_id,action) values(p_workspace_id,p_request_id,auth.uid(),'LIQUIDATION_APPROVED');
  else raise exception 'Unsupported request action: %',p_action;
  end if;
