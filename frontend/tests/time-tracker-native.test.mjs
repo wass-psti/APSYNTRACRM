@@ -1055,6 +1055,9 @@ test('a narrowed OT background response cannot replace a different view or scope
  assert.equal(adopt('ot',{...fresh,access:{...fresh.access,workspaceId:foreign}}),false);
  const log=renderTimeTrackerNative({result:fresh,view:'log'});
  assert.match(log,/Loading attendance sessions/);
+ const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const reactLog=source.slice(source.indexOf(" if(state.ttView==='log'){",source.indexOf('function renderTimeTrackerApplication(){')),source.indexOf(' timeTrackerReactMarkup = renderTimeTrackerNative({',source.indexOf('function renderTimeTrackerApplication(){')));
+ assert.match(reactLog,/if\(snapshot\?\.status==='VERIFIED_READ'&&snapshot\.clockOnly!==true&&snapshot\.otOnly!==true\)\{/);
 });
 
 test('OT bookmark carries the parsed route into the first signed TimeTracker load',()=>{

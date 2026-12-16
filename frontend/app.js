@@ -3093,7 +3093,8 @@ function renderTimeTrackerApplication(){
   const snapshot=sharedOjtOverview
    ?projectTimeTrackerOjtView(state.ttAttendance,timeTrackerOjtScope()?state.ttOjtSelected:null,timeTrackerOjtScope()?state.ttOjtSnapshot:null,now)
    :timeTrackerDisplaySnapshot();
-  if(snapshot?.status==='VERIFIED_READ'){
+  // The loading shell, not the React toolbar, owns Log until its signed data arrives.
+  if(snapshot?.status==='VERIFIED_READ'&&snapshot.clockOnly!==true&&snapshot.otOnly!==true){
    const ojtMode=sharedOjtOverview&&state.ttAttendance.ojtRoster.mode==='SHARED_LOGIN';
    const records=timeTrackerLogRowsForSnapshot(snapshot);
    const avatarPaths=new Map();
