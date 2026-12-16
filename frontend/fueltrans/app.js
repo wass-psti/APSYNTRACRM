@@ -29,6 +29,7 @@ import {REFRESH_OPTIONS25,DEFAULT_REFRESH25,normalizeRefresh25,canAutoRefresh25,
 import {createDirtyControlTracker} from './refresh-guard.js';
 import {canViewClaimed,defaultListFilters,buildListQuery,countQuery,buildActiveBadgeQuery,badgeTone,ticketViewModel,activityTimeline,groupDigits,relativeAge,longDateTime} from './queue-view26.js';
 import {stationOptionsFor,findStationOption,stationPickerMode,stationSelectOptions,registryFallbackNote,STATION_MANUAL_VALUE} from './station-select27.js';
+import {defaultClaimScope,normalizeClaimScope,claimantDirectory,matchClaimants,claimScopeClause,assigneeSearchClause,applyClaimScope,claimScopeLabel} from './queue-claimed28.js';
 import {STATUS,CLIENTS,PRIORITIES,pageSize,escapeHTML as h,permitted,clientForMembership,canCreate,canChangeStatus,titleOf,statusOf,priorityOf,friendlyTime,validateTicketForm,createTicketRecord,buildTicketQuery,parseTotal,csvQuote} from './ticket-domain.js';
 /** Mounted into the CRM board; all state and timers die with this view. */
 export function mountFuelTrans(root,host){
@@ -133,7 +134,6 @@ const navigation=[
  {label:'OVERVIEW',links:[['dashboard','Dashboard','▦']]},
  {label:'SUPPORT OPERATIONS',links:[
   ['create-ticket','Create Ticket','＋'],['tickets','Ticket Queue','▤'],
-  ['my-claimed','My Claimed Tickets','◉'],
   ['handover','Shift Handover','⇄'],['station-history','Station Manager','▣']]},
  {label:'INSIGHTS',links:[['reports','Analytics & Audit','▥'],['notifications','Notifications','♧']]},
  {label:'SYSTEM',links:[['admin','Administration','⚙'],['users','Users & Roles','♙'],
@@ -141,7 +141,7 @@ const navigation=[
   ['logo-files','Logo Files','▣'],
   ['disaster-recovery','Disaster Recovery','♙']]}
 ];
-function allowRoute(r){if(['admin','users','memberships','sessions','audit','logo-files'].includes(r))return mayReadAdministration(state.active);if(r==='disaster-recovery')return mayReadAdministration(state.active)&&['asenagan@watchdogautomation.com.ph','lmsenagan@watchdogautomation.com.ph'].includes(String(state.user?.email||'').toLowerCase());if(r==='station-history')return STATION_ROLES01.includes(role());if(r==='create-ticket')return canCreate(state.active);if(r==='my-claimed')return canViewClaimed(state.active);if(r==='handover')return ['admin','global_l1_support','local_l2_support'].includes(role());if(r==='reports')return ['admin','fueltrans','watchdog_employee','global_l1_support','local_l2_support','call_center_specialist','viewer'].includes(role());return true;}
+function allowRoute(r){if(['admin','users','memberships','sessions','audit','logo-files'].includes(r))return mayReadAdministration(state.active);if(r==='disaster-recovery')return mayReadAdministration(state.active)&&['asenagan@watchdogautomation.com.ph','lmsenagan@watchdogautomation.com.ph'].includes(String(state.user?.email||'').toLowerCase());if(r==='station-history')return STATION_ROLES01.includes(role());if(r==='create-ticket')return canCreate(state.active);if(r==='handover')return ['admin','global_l1_support','local_l2_support'].includes(role());if(r==='reports')return ['admin','fueltrans','watchdog_employee','global_l1_support','local_l2_support','call_center_specialist','viewer'].includes(role());return true;}
 function currentHash(){let raw;try{raw=decodeURIComponent(location.hash.replace(/^#\/?/,'').trim());}catch{return 'dashboard';}if(raw.startsWith('ticket/'))return raw;return knownRoutes.has(raw)?raw:'dashboard';}
 function loginView(){root.innerHTML='<main class="auth"><div class="auth-card"><h1>APSYNTRA CRM session required</h1><p>Access FuelTrans through the authenticated APSYNTRA CRM host.</p></div></main>';}
 
@@ -519,7 +519,7 @@ function skeleton(){
  main.innerHTML='<div class="ft-inline-loading01" role="status"><span class="ft-inline-loading01-bar" aria-hidden="true"></span><span class="ft-sr-only01">Loading…</span></div>'+
   (cached?'<div class="ft-stale-view01" inert>'+cached+'</div>':'');
 }
-async function go(route,{preserveNotice=false}={}){if(disposed||!state.active)return;if(autoRefreshHandle25!==null)clearTimeout(autoRefreshHandle25);autoRefreshHandle25=null;visibleTimerTickets.clear();if(route!=='reports')aaData01=null;const previousRoute=state.route;const revision=++viewRevision;if(!preserveNotice)state.notice='';if(route.startsWith('ticket/')&&previousRoute&&!previousRoute.startsWith('ticket/')&&knownRoutes.has(previousRoute))state.detailReturn=previousRoute;state.route=route;if(!allowRoute(route)){state.route='dashboard';route='dashboard';}const retainCurrentView=previousRoute===route&&root.childElementCount>0;const showLoading=()=>{if(!retainCurrentView)skeleton();};try{if(route==='dashboard'){showLoading();await dashboard(revision);}else if(route==='tickets'){showLoading();await ticketList('queue',revision);}else if(route==='my-claimed'){showLoading();await ticketList('claimed',revision);}else if(route.startsWith('ticket/')){showLoading();await details(route.slice(7),revision);}else if(route==='create-ticket')createForm();else if(route==='station-history'){if(previousRoute!==route)resetStationUi01();showLoading();await stationManager01(revision);}else if(route==='logo-files')logoFiles();else if(route==='disaster-recovery')disasterRecovery();else if(route==='reports'){showLoading();await reports(revision);}else if(route==='handover'){showLoading();await shiftHandover01(route,revision);}else if(route==='users'){showLoading();await roleConfiguration01(revision);}else if(['admin','memberships','sessions','audit','notifications'].includes(route)){showLoading();await auxiliary(route,revision);}else{state.route='dashboard';await dashboard(revision);}}catch(e){if(revision!==viewRevision)return;layout(`<section class="error-panel"><h2>Unable to load this view</h2><p role="alert">${h(e.message)}</p><button id="try-again">Retry</button></section>`);document.getElementById('try-again').onclick=()=>go(route);}finally{if(revision===viewRevision){scheduleAutoRefresh25();void refreshQueueBadge();}}}
+async function go(route,{preserveNotice=false}={}){if(disposed||!state.active)return;if(route==='my-claimed'){state.lists.queue.claim={scope:'mine',engineerId:''};state.lists.queue.page=0;route='tickets';}if(autoRefreshHandle25!==null)clearTimeout(autoRefreshHandle25);autoRefreshHandle25=null;visibleTimerTickets.clear();if(route!=='reports')aaData01=null;const previousRoute=state.route;const revision=++viewRevision;if(!preserveNotice)state.notice='';if(route.startsWith('ticket/')&&previousRoute&&!previousRoute.startsWith('ticket/')&&knownRoutes.has(previousRoute))state.detailReturn=previousRoute;state.route=route;if(!allowRoute(route)){state.route='dashboard';route='dashboard';}const retainCurrentView=previousRoute===route&&root.childElementCount>0;const showLoading=()=>{if(!retainCurrentView)skeleton();};try{if(route==='dashboard'){showLoading();await dashboard(revision);}else if(route==='tickets'){showLoading();await ticketList('queue',revision);}else if(route.startsWith('ticket/')){showLoading();await details(route.slice(7),revision);}else if(route==='create-ticket')createForm();else if(route==='station-history'){if(previousRoute!==route)resetStationUi01();showLoading();await stationManager01(revision);}else if(route==='logo-files')logoFiles();else if(route==='disaster-recovery')disasterRecovery();else if(route==='reports'){showLoading();await reports(revision);}else if(route==='handover'){showLoading();await shiftHandover01(route,revision);}else if(route==='users'){showLoading();await roleConfiguration01(revision);}else if(['admin','memberships','sessions','audit','notifications'].includes(route)){showLoading();await auxiliary(route,revision);}else{state.route='dashboard';await dashboard(revision);}}catch(e){if(revision!==viewRevision)return;layout(`<section class="error-panel"><h2>Unable to load this view</h2><p role="alert">${h(e.message)}</p><button id="try-again">Retry</button></section>`);document.getElementById('try-again').onclick=()=>go(route);}finally{if(revision===viewRevision){scheduleAutoRefresh25();void refreshQueueBadge();}}}
 const ICONS={
  search:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
  clock:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
@@ -605,6 +605,27 @@ function bindTicketCards(){
   location.hash=`ticket/${encodeURIComponent(card.dataset.ticketCard)}`;
  };
 }
+// CP-FT-QUEUE-CLAIMED-28: engineers who can hold a ticket, for the Ticket Queue
+// claim filter and for matching a typed name to the tickets that person holds.
+// Read from the same roster as Role Configuration; client roles cannot read it,
+// and for them the control is simply not rendered.
+let claimDirectory28=[],claimDirectoryFor28=null;
+async function loadClaimDirectory28(ws){
+ // One attempt per workspace per mounted view. A refusal (client roles cannot read
+ // the roster) is remembered, so the queue does not retry it on every page.
+ if(claimDirectoryFor28===ws)return claimDirectory28;
+ const roster=await readRoster01(ws).catch(()=>null);
+ claimDirectory28=roster?claimantDirectory(roster):[];
+ claimDirectoryFor28=ws;
+ return claimDirectory28;
+}
+function resetClaimDirectory28(){claimDirectory28=[];claimDirectoryFor28=null;}
+function claimScopeValue(claim){return claim.scope==='engineer'?`engineer:${claim.engineerId}`:claim.scope;}
+function readClaimScopeValue(raw){
+ const value=String(raw||'all');
+ if(value.startsWith('engineer:'))return {scope:'engineer',engineerId:value.slice(9)};
+ return {scope:value,engineerId:''};
+}
 const LIST_TABS={queue:[['active','Active'],['resolved','Resolved']],claimed:[['active','Active Tickets'],['completed','Completed Tickets']]};
 function listFilterControls(kind,f){
  const option=(value,current,label=value)=>`<option value="${h(value)}" ${value===current?'selected':''}>${h(label)}</option>`;
@@ -614,9 +635,11 @@ function listFilterControls(kind,f){
  const system=`<label class="ft-select"><span class="ft-visually-hidden">System</span><select name="system">${option('all',f.system,'All Systems')}${SYSTEM_TYPES.map(t=>option(t,f.system)).join('')}</select></label>`;
  const dated=Boolean(f.from||f.to);
  const range=`<details class="ft-date-range${dated?' is-set':''}"><summary>${icon('calendar')}<span>${dated?h(`${f.from||'…'} → ${f.to||'…'}`):'Date Range'}</span></summary><div class="ft-date-range-panel"><label>Operational date from<input type="date" name="from" value="${h(f.from)}"></label><label>Through<input type="date" name="to" value="${h(f.to)}"></label>${kind==='queue'?`<label class="ft-check"><input type="checkbox" name="archived" ${f.archived?'checked':''}> Show archived tickets</label>`:''}<p class="muted">Uses each ticket's recorded operational date.</p><div class="ft-date-range-actions"><button type="button" class="secondary" data-list-clear-dates>Clear</button><button type="submit">Apply</button></div></div></details>`;
- const filtered=f.search||f.priority!=='all'||f.client!=='all'||f.system!=='all'||dated||f.archived;
+ const claim=f.claim||defaultClaimScope();
+ const claimed=kind==='queue'&&claimDirectory28.length?`<label class="ft-select ft-select-claim"><span class="ft-visually-hidden">Claimed by</span><select name="claim">${option('all',claimScopeValue(claim),'All Tickets')}${option('claimed',claimScopeValue(claim),'Claimed — any engineer')}${option('unassigned',claimScopeValue(claim),'Unassigned')}${canViewClaimed(state.active)?option('mine',claimScopeValue(claim),'Claimed by me'):''}<optgroup label="Claimed by engineer">${claimDirectory28.map(e=>option(`engineer:${e.userId}`,claimScopeValue(claim),e.name)).join('')}</optgroup></select></label>`:'';
+ const filtered=f.search||f.priority!=='all'||f.client!=='all'||f.system!=='all'||dated||f.archived||claim.scope!=='all';
  const reset=filtered?'<button type="button" class="ft-link-button" data-list-reset>Reset filters</button>':'';
- return kind==='queue'?`${priority}${client}${system}${range}${reset}`:`<span class="ft-filter-label">${icon('filter')}Filters:</span>${client}${priority}${system}${range}${reset}`;
+ return kind==='queue'?`${claimed}${priority}${client}${system}${range}${reset}`:`<span class="ft-filter-label">${icon('filter')}Filters:</span>${client}${priority}${system}${range}${reset}`;
 }
 function listTabs(kind,f,counts){
  return `<div class="ft-tabs ft-tabs-${kind}" role="tablist" aria-label="${kind==='queue'?'Ticket queue status':'Claimed ticket status'}">${LIST_TABS[kind].map(([value,label])=>{
@@ -630,10 +653,23 @@ function claimedRoleLabel(){
 async function ticketList(kind,revision){
  if(kind==='claimed'&&!canViewClaimed(state.active))throw Error('My Claimed Tickets is available to L1/L2 engineers configured in Role Configuration.');
  const f=state.lists[kind],member=state.active,userId=state.user.id;
+ if(kind==='queue')await loadClaimDirectory28(member.workspace_id);
+ if(revision!==viewRevision)return;
  const tabs=LIST_TABS[kind].map(([value])=>value);
  const otherTab=tabs.find(value=>value!==f.tab);
- const pageQuery=buildListQuery({kind,filters:f,member,userId,limit:pageSize});
- const countFor=filters=>listTickets(countQuery(buildListQuery({kind,filters:{...filters,page:0},member,userId,limit:1})));
+ // CP-FT-QUEUE-CLAIMED-28: the chosen scope narrows the queue; a search term that
+ // names an engineer also widens the text search to the tickets that person holds.
+ const scopeFor=filters=>{
+  if(kind!=='queue')return {};
+  const claim=normalizeClaimScope(filters.claim||defaultClaimScope(),{userId});
+  return {
+   scopeClause:claimScopeClause(claim,userId),
+   searchClause:assigneeSearchClause(matchClaimants(claimDirectory28,filters.search).map(e=>e.userId))
+  };
+ };
+ const scopedQuery=(filters,limit)=>applyClaimScope(buildListQuery({kind,filters,member,userId,limit}),scopeFor(filters));
+ const pageQuery=scopedQuery(f,pageSize);
+ const countFor=filters=>listTickets(countQuery(scopedQuery({...filters,page:0},1)));
  const unfiltered={...defaultListFilters()};
  const [page,other,claimedActive,claimedDone]=await Promise.all([
   listTickets(pageQuery),countFor({...f,tab:otherTab}),
@@ -649,12 +685,14 @@ async function ticketList(kind,revision){
  const search=`<form class="ft-list-search" id="list-search" role="search">${icon('search')}<label class="ft-visually-hidden" for="list-search-input">Search tickets</label><input id="list-search-input" type="search" name="search" maxlength="80" autocomplete="off" placeholder="Search by ticket ID, station name, or issue keywords..." value="${h(f.search)}"></form>`;
  const filters=`<form class="ft-list-filters" id="list-filters">${listFilterControls(kind,f)}</form>`;
  const pager=total>pageSize?`<div class="pager ft-list-pager"><button id="prev" type="button" class="secondary" ${f.page===0?'disabled':''}>← Previous</button><span>${Math.min(f.page*pageSize+1,total)}–${Math.min((f.page+1)*pageSize,total)} of ${total}</span><button id="next" type="button" class="secondary" ${(f.page+1)*pageSize>=total?'disabled':''}>Next →</button></div>`:'';
- const cards=ticketCardList(page.rows,f.page*pageSize,kind==='claimed'?(f.tab==='active'?'You have no active claimed tickets. Claim a ticket from the Ticket Queue to see it here.':'No resolved tickets claimed by you yet.'):(f.tab==='active'?'No active tickets match this view.':'No resolved tickets match this view.'));
+ const scopeLabel=kind==='queue'?claimScopeLabel(f.claim||defaultClaimScope(),claimDirectory28):'';
+ const scoped=kind==='queue'&&(f.claim?.scope||'all')!=='all';
+ const cards=ticketCardList(page.rows,f.page*pageSize,scoped?`No ${f.tab==='active'?'active':'resolved'} tickets match “${h(scopeLabel)}”.`:kind==='claimed'?(f.tab==='active'?'You have no active claimed tickets. Claim a ticket from the Ticket Queue to see it here.':'No resolved tickets claimed by you yet.'):(f.tab==='active'?'No active tickets match this view.':'No resolved tickets match this view.'));
  let body;
  if(kind==='queue'){
   const bulk=TICKET_DELETION_ROLES.includes(member.role)&&page.rows.length?`<details class="ft-bulk-panel"><summary>Bulk delete (recoverable)</summary><p class="muted">Select up to 25 tickets shown on this page. Each deletion is separately confirmed by the server; confirmed deletions will not be retried if a subsequent operation fails.</p><div id="bulk-ticket-selection">${page.rows.map(t=>`<label class="check"><input type="checkbox" class="bulk-ticket-id" value="${h(t.id)}">${h(t.ticket_number||t.id)} — ${h(titleOf(t))}</label>`).join('')}</div><button id="bulk-delete24" type="button">Delete selected tickets (recoverable)</button></details>`:'';
   body=`<div class="ft-list-page ft-queue-page">
-   <h1 class="ft-list-title">Ticket Queue</h1>
+   <h1 class="ft-list-title">Ticket Queue${scoped?` <span class="ft-role-chip">${h(scopeLabel)}</span>`:''}</h1>
    ${search}
    <div class="ft-list-bar">${listTabs(kind,f,counts)}${canCreate(member)?`<a class="ft-create-button" href="${host.base}/create-ticket"><span aria-hidden="true">＋</span> Create ticket</a>`:''}</div>
    ${filters}
@@ -679,12 +717,14 @@ async function ticketList(kind,revision){
  document.getElementById('list-search').onsubmit=e=>{e.preventDefault();const value=String(new FormData(e.currentTarget).get('search')||'').trim();if(value.length>80){say('Search must be 80 characters or fewer.');return;}f.search=value;rerun();};
  document.getElementById('list-search-input').addEventListener('search',e=>{if(!e.target.value&&f.search){f.search='';rerun();}});
  const filterForm=document.getElementById('list-filters');
- const readFilters=()=>{const d=new FormData(filterForm);return {...f,client:clientForMembership(member)?'all':String(d.get('client')||'all'),priority:String(d.get('priority')||'all'),system:String(d.get('system')||'all'),from:String(d.get('from')||''),to:String(d.get('to')||''),archived:kind==='queue'&&d.get('archived')==='on'};};
- const applyFilters=next=>{try{normalizeQueueFilters({client:next.client,priority:next.priority,system:next.system,from:next.from,to:next.to});Object.assign(f,next,{page:0});go(state.route);}catch(err){say(err.message);}};
+ const readFilters=()=>{const d=new FormData(filterForm);return {...f,claim:d.has('claim')?readClaimScopeValue(d.get('claim')):(f.claim||defaultClaimScope()),client:clientForMembership(member)?'all':String(d.get('client')||'all'),priority:String(d.get('priority')||'all'),system:String(d.get('system')||'all'),from:String(d.get('from')||''),to:String(d.get('to')||''),archived:kind==='queue'&&d.get('archived')==='on'};};
+ const applyFilters=next=>{try{normalizeQueueFilters({client:next.client,priority:next.priority,system:next.system,from:next.from,to:next.to});normalizeClaimScope(next.claim||defaultClaimScope(),{userId});Object.assign(f,next,{page:0});go(state.route);}catch(err){say(err.message);}};
  for(const select of filterForm.querySelectorAll('select'))select.onchange=()=>applyFilters(readFilters());
  filterForm.onsubmit=e=>{e.preventDefault();applyFilters(readFilters());};
  filterForm.querySelector('[data-list-clear-dates]').onclick=()=>applyFilters({...readFilters(),from:'',to:'',archived:false});
  const reset=filterForm.querySelector('[data-list-reset]');if(reset)reset.onclick=()=>{Object.assign(f,defaultListFilters(),{tab:f.tab});go(state.route);};
+ // Keep the search placeholder honest about matching engineer names.
+ if(kind==='queue'&&claimDirectory28.length)document.getElementById('list-search-input').placeholder='Search by ticket ID, station, issue keywords, or engineer name...';
  for(const tab of document.querySelectorAll('[data-list-tab]')){
   tab.onclick=()=>{if(f.tab===tab.dataset.listTab)return;f.tab=tab.dataset.listTab;f.page=0;go(state.route);};
   tab.onkeydown=e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();const all=[...document.querySelectorAll('[data-list-tab]')];all[(all.indexOf(tab)+1)%all.length].click();};
@@ -1215,7 +1255,7 @@ async function submitTicketAction(t,action,note='',sourceForm=null){
   if(action==='delete-recoverable'){
    await executeSoftDelete({member:liveMember,workspaceId:ws,ticketId:t.id,updatedAt:liveTicket.updated_at,userId:uid,invoke:args=>callTicketDeletionRpc('fueltrans_soft_delete_ticket_v1',args)});
    state.lists.queue.page=0;
-   await go(state.detailReturn==='my-claimed'?'my-claimed':'tickets',{preserveNotice:true});
+   await go('tickets',{preserveNotice:true});
    say('Ticket removed from active views. Audit history and evidence retained; administrator may restore using the original ticket ID.');
    return;
   }
@@ -1542,7 +1582,7 @@ async function loadTrustedHistory(ticket,revision,page=0){
 }
 function routeChanged(){if(state.active){let route=currentHash();if(!allowRoute(route)){location.hash='dashboard';return;}const notice=postCreateNotice;postCreateNotice=null;if(notice&&route===`ticket/${notice.ticketId}`){state.notice=notice.message;go(route,{preserveNotice:true});}else go(route);}}
 bootstrap();
-const dispose=()=>{disposed=true;clearInterval(handoverTick01);viewCache01.clear();root.removeEventListener('apsyntra:refresh',refreshFromHost);dirtyControlTracker.dispose();++viewRevision;state.active=null;clearInterval(heartbeat);clearTimeout(autoRefreshHandle25);root.replaceChildren();};
+const dispose=()=>{disposed=true;clearInterval(handoverTick01);viewCache01.clear();resetClaimDirectory28();root.removeEventListener('apsyntra:refresh',refreshFromHost);dirtyControlTracker.dispose();++viewRevision;state.active=null;clearInterval(heartbeat);clearTimeout(autoRefreshHandle25);root.replaceChildren();};
 dispose.navigate=route=>{
  if(disposed||!state.active||typeof route!=='string'||
     !(knownRoutes.has(route)||route.startsWith('ticket/'))||!allowRoute(route))return false;
