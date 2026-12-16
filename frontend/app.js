@@ -5512,7 +5512,7 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
    state.context?.workspace_id===pending.workspaceId){
    state.tradeLinkDraft={...state.tradeLinkDraft,mode:'create',
     formValues:pending.formValues,lineDrafts:pending.lineDrafts,
-    unsavedChanges:true,message:pending.message};
+    unsavedChanges:true,draftNotice:pending.message};
   }
  }
  // No saved content is trusted from the route. A deep-linked edit ID must
