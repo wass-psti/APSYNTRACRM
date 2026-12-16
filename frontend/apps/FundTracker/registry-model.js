@@ -103,7 +103,18 @@ export function frtReferenceActions(row,role,detailBusy=false){
 }
 
 
-/** Compatibility alias: company selection never reduces request actions. */
-export function frtReferenceAttachmentActions(row,role,detailBusy=false){
- return frtReferenceActions(row,role,detailBusy);
+/** Scope row actions to the owning company in the signed register, not the view selector. */
+export function resolveFRTRequestActionScope(report,requestId){
+ if(report?.status!=='PASS'||!requestId)return null;
+ const register=report.register?.status==='PASS'?report.register.requests:[];
+ const own=report.requests||[];
+ const row=register.find(item=>item.requestId===requestId)||
+  own.find(item=>item.requestId===requestId);
+ if(!row)return null;
+ const companyCode=row.companyCode||report.companyCode;
+ if(!report.companies?.some(company=>company.code===companyCode))return null;
+ const requests=companyCode===report.companyCode?
+  [...new Set([requestId,...own.map(item=>item.requestId)])]:
+  register.filter(item=>item.companyCode===companyCode).map(item=>item.requestId);
+ return {row,companyCode,listedRequestIds:requests,role:report.role,viewCompanyCode:report.companyCode};
 }

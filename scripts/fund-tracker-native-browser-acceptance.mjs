@@ -168,9 +168,15 @@ try {
   assert.equal(await register.locator("tbody tr").count(), 3);
   assert.equal((await register.locator("thead th").nth(1).innerText()).toUpperCase(), "COMPANY");
   assert.deepEqual(await register.locator("tbody tr td:nth-child(2)").allTextContents(), ["WASS","PSTI","WAO"]);
-  assert.equal(await register.locator("tbody tr").nth(1).getByRole("button", {name:"Open in PSTI"}).count(), 1);
-  assert.equal(await register.locator("tbody tr").nth(1).locator('[data-action="frt-filing-toggle"]').count(), 0);
-  assert.equal(await register.locator("tbody tr").first().locator('[data-action="frt-filing-toggle"]').count(), 1);
+  for (const [index, company] of ["WASS","PSTI","WAO"].entries()){
+    const row=register.locator("tbody tr").nth(index);
+    assert.equal(await row.getByRole("button", {name:"Open in "+company}).count(),0);
+    assert.equal(await row.locator('[data-action="frt-filing-toggle"]').count(),1);
+    await row.getByLabel("Request actions").click();
+    assert.ok(await row.getByRole("button",{name:"View Details"}).isVisible());
+    assert.ok(await row.getByRole("button",{name:"Editable Disbursement Voucher"}).isEnabled());
+    await row.getByLabel("Request actions").click();
+  }
 
   const agingPanel = page.locator(".frt-exec-aging");
   const agingGrid = page.locator(".frt-exec-aging-grid");
@@ -277,7 +283,9 @@ try {
   assert.deepEqual(await register.locator("tbody tr td:nth-child(2)").allTextContents(), ["WASS","PSTI","WAO"]);
   assert.ok(await page.locator(".frt-ref-table-scroll").evaluate(element=>element.scrollWidth > element.clientWidth),
     "Narrow mobile retains horizontal access to all register columns");
-  assert.equal(await register.locator("tbody tr").nth(2).getByRole("button",{name:"Open in WAO"}).count(),1);
+  const wao=register.locator("tbody tr").nth(2);
+  await wao.getByLabel("Request actions").click();
+  assert.ok(await wao.getByRole("button",{name:"Repeat This Request"}).isEnabled());
 
   const detailResult={status:'PASS',detail:{
     voucher:report.requests[0].voucher,title:report.requests[0].title,dateNeeded:report.requests[0].dateNeeded,

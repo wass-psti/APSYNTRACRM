@@ -43,10 +43,10 @@ Presence is derived from `last_activity`, **not** from a clean sign-out: a force
 tab close, a crash or a lost connection never sends a goodbye, so presence has to
 expire on its own. Online = seen within 5 minutes; idle = within 30.
 
-The page now groups by person — one person with three tabs is one person online,
-which is the number being asked for — with name and FuelTrans role from the
-roster, presence, last seen, and tab count. Individual session rows remain behind
-a disclosure.
+The administrator view lists each online account once, with its roster name,
+FuelTrans role and most recent active heartbeat. Idle and ended rows, session
+identifiers and tab counts stay out of the view. Closing or refreshing the
+view does not delete session history.
 
 ## Files
 
@@ -69,10 +69,9 @@ a disclosure.
   only their own rows. The Sessions page is already administrator-gated.
 - Presence covers people with the app open. Someone signed into APSYNTRA CRM but
   not in FuelTrans is correctly not counted.
-- The collection guard (`collection-scope20.js`) permits no filter on
-  `terminated_at` or `last_activity`, so the page reads the most recent sessions
-  ordered by activity and classifies them in the browser. The guard was not
-  loosened — it is a security control, and the page does not need it weakened.
+- The scoped session query accepts only unclosed rows and an ISO activity
+  cutoff for presence filtering. The page reads batches in session ID order
+  and checks timestamps again before grouping by account.
 
 ## Still open: Audit Logs
 

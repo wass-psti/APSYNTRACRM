@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {buildScopedCollectionQuery} from '../fueltrans/collection-scope20.js';
 import {
  buildTicketNotifications, ticketNotificationMessage, unreadCount,
  NOTIFY_MAX_RECIPIENTS, NOTIFY_MESSAGE_MAX
@@ -153,4 +154,16 @@ test('labels and last-seen wording', () => {
  assert.equal(sinceLabel(NOW - 2 * 3_600_000, NOW), '2 hours ago');
  assert.equal(sinceLabel(NOW - 3 * 86_400_000, NOW), '3 days ago');
  assert.equal(sinceLabel(NaN, NOW), '—');
+});
+
+test('online filters are restricted to scoped session reads', () => {
+ const extra = {order:'session_id.asc',terminated_at:'is.null',last_activity:'gte.'+ago(ONLINE_WINDOW_MS)};
+ const query = new URLSearchParams(buildScopedCollectionQuery('fueltrans_sessions', WS, {extra}));
+ assert.equal(query.get('workspace_id'), 'eq.'+WS);
+ assert.equal(query.get('terminated_at'), 'is.null');
+ assert.equal(query.get('last_activity'), extra.last_activity);
+ for (const invalid of [{terminated_at:'not.is.null'}, {last_activity:'gte.invalid'}, {last_activity:'lt.'+ago(0)}, {workspace_id:'eq.'+L1}]) {
+  assert.throws(()=>buildScopedCollectionQuery('fueltrans_sessions', WS, {extra:invalid}));
+ }
+ assert.throws(()=>buildScopedCollectionQuery('fueltrans_memberships', WS, {extra:{terminated_at:'is.null'}}));
 });

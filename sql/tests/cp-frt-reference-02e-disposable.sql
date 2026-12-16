@@ -26,6 +26,17 @@ BEGIN
  IF jsonb_array_length(v)<>2 OR v->0->>'object_path' IS NULL OR v->1->>'object_path' IS NOT NULL THEN RAISE EXCEPTION 'Attachment paths'; END IF;
  v:=public.frt_reference_read(w,'attachment_counts','WASS');
  IF jsonb_array_length(v)<>1 OR (v->0->>'count')::int IS DISTINCT FROM 2 THEN RAISE EXCEPTION 'Attachment count'; END IF;
+ v:=public.frt_reference_read(w,'attachment_counts','WAO');
+ IF jsonb_array_length(v)<>1 OR v->0->>'request_id' IS DISTINCT FROM '00000000-0000-4000-8000-000000000013'
+ OR (v->0->>'count')::int IS DISTINCT FROM 1 THEN RAISE EXCEPTION 'WAO attachment count/company mapping'; END IF;
+ v:=public.frt_reference_read(w,'attachments','WAO','00000000-0000-4000-8000-000000000013');
+ IF jsonb_array_length(v)<>1 OR v->0->>'file_name' IS DISTINCT FROM 'wao-receipt.pdf'
+ OR v->0->>'object_path' IS NULL THEN RAISE EXCEPTION 'WAO attachment metadata read'; END IF;
+ v:=public.frt_reference_read(w,'attachment_counts','PSTI');
+ IF jsonb_array_length(v)<>1 OR v->0->>'request_id' IS DISTINCT FROM '00000000-0000-4000-8000-000000000014'
+ OR (v->0->>'count')::int IS DISTINCT FROM 0 THEN RAISE EXCEPTION 'PSTI explicit zero attachment count'; END IF;
+ v:=public.frt_reference_read(w,'attachments','PSTI','00000000-0000-4000-8000-000000000014');
+ IF jsonb_array_length(v)<>0 THEN RAISE EXCEPTION 'PSTI empty attachment list'; END IF;
  BEGIN PERFORM public.frt_reference_read(w,'comments',NULL,fr); RAISE EXCEPTION 'Foreign request accepted';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN PERFORM public.frt_reference_read(fw,'audit','WASS'); RAISE EXCEPTION 'Foreign workspace accepted';

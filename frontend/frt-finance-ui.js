@@ -1,5 +1,5 @@
 import {FUND_TRACKER_NAV} from './fund-tracker-application.js';
-import {projectFundTrackerRegistry,statusTone,friendlyStatus,registryStatusLabel,registryStatusTone,frtReferenceActions} from './apps/FundTracker/registry-model.js?v=cp-frt-attachments-01a-20261215';
+import {projectFundTrackerRegistry,statusTone,friendlyStatus,registryStatusLabel,registryStatusTone,frtReferenceActions} from './apps/FundTracker/registry-model.js?v=cp-frt-approval-workflow-01a-20261216';
 import {lucideMarkup} from './lucide-icons.js';
 import {frtRoleDisplayLabel} from './frt-role-choices.js';
 import {renderFRTComments,renderFRTActivityEvents} from './frt-collaboration-ui.js';
@@ -586,7 +586,7 @@ export function renderFRTFinanceReadOnly({
    (unified?(registerAvailable?'No requests found across sister companies for the current filters.':'All-company request retrieval is unavailable. Refresh to retry.'):'No requests found for the current company and filters.')+'</td></tr>';
  html+='</tbody></table></div><footer class="frt-ref-table-footer">'+
   '<div>Showing '+(filteredRows.length?currentPage*pageSize+1:0)+'–'+Math.min((currentPage+1)*pageSize,filteredRows.length)+
-  ' of '+filteredRows.length+' matching requests. '+(unified?'All request actions remain available on every company row and use the request’s originating company. ':'')+
+  ' of '+filteredRows.length+' matching requests. '+(unified?'Actions apply to each request’s company. ':'')+
   'Request actions, comments and audit history use existing signed backend contracts.</div>'+
   '<nav class="frt-ref-pagination" aria-label="Fund request pages">'+
   '<button type="button" class="frt-ref-action" data-action="frt-finance-page" data-page="'+Math.max(0,currentPage-1)+'" '+

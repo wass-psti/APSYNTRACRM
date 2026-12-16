@@ -1,7 +1,7 @@
 import {createElement as h} from 'react';
 import {Button} from '../../../../react/ui/Button.tsx';
 import {AppIcon} from '../../../../react/ui/AppIcon.tsx';
-import {statusTone,friendlyStatus,registryStatusLabel,registryStatusTone,frtReferenceActions} from '../../registry-model.js?v=cp-frt-attachments-01a-20261215';
+import {statusTone,friendlyStatus,registryStatusLabel,registryStatusTone,frtReferenceActions} from '../../registry-model.js?v=cp-frt-approval-workflow-01a-20261216';
 import {lucideNodes} from '../../../../lucide-icons.js';
 import {frtRoleDisplayLabel} from '../../../../frt-role-choices.js';
 
@@ -77,7 +77,7 @@ export function FundTrackerRegistry({result,model,searchQuery,detailBusy}){
     h('tr',null,h('td',{colSpan:columns.length,className:'frt-ref-empty'},empty))))),
   h('footer',{className:'frt-ref-table-footer'},
    h('div',null,'Showing '+(filteredRows.length?currentPage*pageSize+1:0)+'–'+Math.min((currentPage+1)*pageSize,filteredRows.length)+' of '+filteredRows.length+' matching requests. '+
-    (unified?'Attachment upload and download are available directly on all company rows; other actions open in the originating company. ':'')+
+    (unified?'Actions apply to each request’s company. ':'')+
     'Request actions, comments and audit history use existing signed backend contracts.'),
    h('nav',{className:'frt-ref-pagination','aria-label':'Fund request pages'},
     button('Previous',{className:'frt-ref-action','data-action':'frt-finance-page','data-page':Math.max(0,currentPage-1),disabled:currentPage===0}),

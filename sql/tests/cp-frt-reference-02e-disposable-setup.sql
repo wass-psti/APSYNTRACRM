@@ -35,6 +35,14 @@ INSERT INTO public.frt_requests(id,workspace_id,company_id,requestor_id,voucher_
  SELECT '00000000-0000-4000-8000-000000000012',c.workspace_id,c.id,
  '00000000-0000-4000-8000-000000000004','DV-2','Foreign','Ops','Bank',current_date,'Foreign',10
  FROM public.frt_companies c WHERE c.workspace_id='00000000-0000-4000-8000-000000000003' AND c.code='WASS';
+INSERT INTO public.frt_requests(id,workspace_id,company_id,requestor_id,voucher_no,title,department,fund_source,date_needed,description,total_amount)
+ SELECT '00000000-0000-4000-8000-000000000013',c.workspace_id,c.id,
+ '00000000-0000-4000-8000-000000000002','DV-WAO','WAO Fixture','Ops','Bank',current_date,'WAO Fixture',10
+ FROM public.frt_companies c WHERE c.workspace_id='00000000-0000-4000-8000-000000000001' AND c.code='WAO';
+INSERT INTO public.frt_requests(id,workspace_id,company_id,requestor_id,voucher_no,title,department,fund_source,date_needed,description,total_amount)
+ SELECT '00000000-0000-4000-8000-000000000014',c.workspace_id,c.id,
+ '00000000-0000-4000-8000-000000000002','DV-PSTI','PSTI Fixture','Ops','Bank',current_date,'PSTI Fixture',10
+ FROM public.frt_companies c WHERE c.workspace_id='00000000-0000-4000-8000-000000000001' AND c.code='PSTI';
 INSERT INTO public.frt_comments(workspace_id,fund_request_id,user_id,body,created_at) VALUES
  ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011','00000000-0000-4000-8000-000000000002','first','2026-12-11 00:00:00Z'),
  ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011','00000000-0000-4000-8000-000000000002','second','2026-12-11 00:01:00Z');
@@ -45,6 +53,9 @@ INSERT INTO public.frt_attachments(workspace_id,fund_request_id,uploaded_by,obje
  ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011','00000000-0000-4000-8000-000000000002',
  '00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000011/00000000-0000-4000-8000-000000000099.pdf','receipt.pdf','application/pdf',12,'supporting_document','2026-12-11 00:01:00Z'),
  ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011','00000000-0000-4000-8000-000000000002',
- '00000000-0000-4000-8000-000000000003/foreign.pdf','unavailable.pdf','application/pdf',12,'supporting_document','2026-12-11 00:00:00Z');
+ '00000000-0000-4000-8000-000000000003/foreign.pdf','unavailable.pdf','application/pdf',12,'supporting_document','2026-12-11 00:00:00Z'),
+ ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000013','00000000-0000-4000-8000-000000000002',
+ '00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000013/00000000-0000-4000-8000-000000000098.pdf','wao-receipt.pdf','application/pdf',13,'supporting_document','2026-12-11 00:02:00Z');
 INSERT INTO storage.objects(bucket_id,name,owner_id,metadata) VALUES
- ('frt-attachments','00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000011/00000000-0000-4000-8000-000000000099.pdf','00000000-0000-4000-8000-000000000002','{"size":12}');
+ ('frt-attachments','00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000011/00000000-0000-4000-8000-000000000099.pdf','00000000-0000-4000-8000-000000000002','{"size":12}'),
+ ('frt-attachments','00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000013/00000000-0000-4000-8000-000000000098.pdf','00000000-0000-4000-8000-000000000002','{"size":13}');
