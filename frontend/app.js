@@ -9159,7 +9159,7 @@ async function login(form){
  }
  finally{state.authBusy=false;}
 }
-function hideModal(){clearFRTAttachmentPreviewUrl();if(modal){const closing=modal;closing.dispatchEvent(new Event(FORM_DISMISS_EVENT));closing.remove();modal=null;}flushVisibleBoardContent();}
+function hideModal(){if(typeof clearFRTAttachmentPreviewUrl==='function')clearFRTAttachmentPreviewUrl();if(modal){const closing=modal;closing.dispatchEvent(new Event(FORM_DISMISS_EVENT));closing.remove();modal=null;}flushVisibleBoardContent();}
 function openModal(title,fields,submit,{submitLabel='Save changes',submitDisabled=false,
  successMessage='Changes saved.',destructive=false,disableOnConflict=false,
  recoveryLabel='Close and refresh board',partialRecoveryLabel='Close and refresh Trash',
