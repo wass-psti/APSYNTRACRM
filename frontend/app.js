@@ -1,4 +1,4 @@
-import {runFRTBulkApproval} from './frt-bulk-approval.js';
+import {runFRTBulkApproval,refreshFRTBulkResults} from './frt-bulk-approval.js';
 import {FORM_DISMISS_EVENT,isOverlayDismissClick} from './form-dismissal.js';
 import {tradeLinkDisplayRevision} from './tradelink/revision-display.js';
 import {beginTradeLinkActivityRequest,finishTradeLinkActivityRequest} from './tradelink-activity-request.js';
@@ -9878,7 +9878,7 @@ async function openFRTNotificationsDialog(){
    ]);
    const snapshots=await fundTracker.loadDeadlineSnapshots({api:db,workspaceId,requests:page.requests,concurrency:6});
    if(!current())return;
-   const notifications=fundTracker.projectNotifications({events:page.events,requests:page.requests,
+   const notifications=fundTracker.projectNotifications({events:page.events,requests:page.requests,approvalRole:state.frtFinance.role,
     bankSnapshots:snapshots.filter(item=>item.snapshot).map(item=>({requestId:item.requestId,snapshot:item.snapshot}))});
    const failed=snapshots.filter(item=>item.error).length;
    host.innerHTML=(agingResult.aging?renderFRTNotificationSummary(agingResult.aging):
@@ -16023,8 +16023,8 @@ async function action(name,button){
      const outcomes=await runFRTBulkApproval({auth,api:db,workspaceId,companyCode,role,allowedRequestIds,requestIds,requestCompanies,reference:String(fields.get('reference')||''),action:String(fields.get('action')),remarks:String(fields.get('remarks')||''),isCurrent:current});
      if(!current())return;
      out.innerHTML='<ul>'+outcomes.map(item=>'<li>'+e(rows.find(row=>row.requestId===item.requestId)?.voucher||item.requestId)+': '+e(item.status)+'</li>').join('')+'</ul><p>Uncertain outcomes must be checked, not retried automatically.</p>';
-     await loadFRTFinance(companyCode);
-     if(current())out.insertAdjacentHTML('beforeend','<p>Register refresh requested. Review current stages before another operation.</p>');
+     const refreshed=await refreshFRTBulkResults(()=>loadFRTFinance(companyCode),()=>state.frtFinance?.status==='PASS'&&state.frtFinance.companyCode===companyCode);
+     if(current())out.insertAdjacentHTML('beforeend',refreshed?'<p>Register refreshed. Review current stages before another operation.</p>':'<p role="alert">Register refresh unavailable. Financial outcomes above remain unchanged. Refresh manually before another operation.</p>');
     }catch(error){if(current())out.textContent=error.message||'Bulk approval unavailable.';}
    });
    break;

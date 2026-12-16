@@ -119,3 +119,30 @@ test('bulk signed approval preserves outcomes and never replays uncertain mutati
  const gm=fixture({role:'GENERAL_MANAGER',detailRaw:gmRaw});assert.deepEqual(await runBulk(gm,{role:'GENERAL_MANAGER',action:'transfer',reference:'GM-QA',remarks:'Reviewed'}),[{requestId:id,status:'ACKNOWLEDGED'}]);assert.deepEqual(gm.calls.at(-1).args.p_payload,{reference:'GM-QA',remarks:'Reviewed'});
  const ineligible=fixture();assert.deepEqual(await runBulk(ineligible,{action:'transfer'}),[{requestId:id,status:'INELIGIBLE'}]);assert.equal(ineligible.calls.filter(c=>c.name==='frt_request_action').length,0);
 });
+
+test('mixed company bulk approval retains partial outcomes and never retries',async()=>{
+ const {runFRTBulkApproval,refreshFRTBulkResults}=await import('../frt-bulk-approval.js');
+ const ids=[id,'44444444-4444-4444-8444-444444444444','55555555-5555-4555-8555-555555555555'];
+ const companies=new Map(ids.map((key,index)=>[key,['WAO','WASS','PSTI'][index]]));
+ const f=fixture();const original=f.api.rpc;
+ const attempts=[],reads=[];
+ f.api.rpc=async(name,args)=>{
+  if(name==='frt_bootstrap'){const boot=await original(name,args);return {...boot,companies:[...companies.values()].map(code=>({code}))};}
+  if(name==='frt_restricted_request_detail'){const key=args.p_request_id;reads.push(key);return {...raw,id:key,company_code:companies.get(key)};}
+  if(name==='frt_request_action'){attempts.push(args.p_request_id);if(args.p_request_id===ids[1])throw Error('Synthetic network interruption');return {ok:true};}
+  return original(name,args);
+ };
+ const options={auth:f.auth,api:f.api,workspaceId:ws,companyCode:'PSTI',role:'FINANCE_APPROVER',allowedRequestIds:ids,requestIds:ids,requestCompanies:companies,action:'approve'};
+ const outcomes=await runFRTBulkApproval(options);
+ assert.deepEqual(outcomes,ids.map((requestId,index)=>({requestId,status:['ACKNOWLEDGED','UNCERTAIN','NOT_ATTEMPTED'][index]})));
+ assert.deepEqual(attempts,ids.slice(0,2));assert.deepEqual(reads,[ids[0],ids[0],ids[1],ids[1]]);
+ const before=JSON.stringify(outcomes);
+ assert.equal(await refreshFRTBulkResults(async()=>{throw Error('Refresh failed');},()=>true),false);
+ assert.equal(await refreshFRTBulkResults(async()=>{},()=>false),false);
+ assert.equal(await refreshFRTBulkResults(async()=>{},()=>true),true);
+ assert.equal(JSON.stringify(outcomes),before);assert.equal(attempts.length,2);
+ attempts.length=0;reads.length=0;
+ const stopped=await runFRTBulkApproval({...options,isCurrent:()=>attempts.length===0});
+ assert.deepEqual(stopped,ids.map((requestId,index)=>({requestId,status:index===0?'ACKNOWLEDGED':'NOT_ATTEMPTED'})));
+ assert.deepEqual(attempts,[ids[0]]);
+});

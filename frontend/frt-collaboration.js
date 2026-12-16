@@ -58,7 +58,7 @@ function validateRequestRows(rows,workspaceId,companyCode){
    !safeText(row.status,70)||!['NOT_FILED','FILED'].includes(row.filing_status)||seen.has(row.id))
    throw fail('FRT safe request row contract is invalid.',502);
   seen.add(row.id);return {requestId:row.id,title:row.title,voucher:row.voucher_no||'—',
-   status:row.status,liquidationStatus:row.liquidation_status,filingStatus:row.filing_status};
+   status:row.status,liquidationStatus:row.liquidation_status,filingStatus:row.filing_status,...(['pending_finance_approval','pending_gm_approval','approved_for_release','released','closed','unknown','blocked','rejected'].includes(row.approval_stage)?{approvalStage:row.approval_stage}:{})};
  });
 }
 function validateAuditRow(row,workspaceId,allowedIds){
@@ -150,7 +150,7 @@ export function frtAuditCsv(events,requestMap=new Map()){
  });
  return '\uFEFF'+[header,...rows].map(row=>row.map(csvCell).join(',')).join('\r\n');
 }
-export function projectFRTNotifications({events=[],requests=[],bankSnapshots=[],now=Date.now()}={}){
+export function projectFRTNotifications({events=[],requests=[],bankSnapshots=[],approvalRole='',now=Date.now()}={}){
  const requestMap=new Map(requests.map(request=>[request.requestId,request]));
  const notifications=[];
  for(const event of events){
@@ -158,6 +158,11 @@ export function projectFRTNotifications({events=[],requests=[],bankSnapshots=[],
   notifications.push({id:'event-'+event.id,type:'event',action:event.action,
    title:event.action==='GM_VERIFIED'?'GM approval for release recorded':event.action==='FINANCE_APPROVED'?'Finance endorsement recorded':frtEventLabel(event.action),message:request.voucher+' · '+request.title,
    requestId:event.requestId,createdAt:event.createdAt,sortAt:Date.parse(event.createdAt)});
+ }
+ for(const request of requests){
+  const stage=request.approvalStage;
+  const title=stage==='pending_finance_approval'&&['FINANCE_APPROVER','GENERAL_MANAGER'].includes(approvalRole)?'Finance approval awaiting review':stage==='pending_gm_approval'&&approvalRole==='GENERAL_MANAGER'?'GM approval awaiting review':null;
+  if(title)notifications.push({id:'approval-'+request.requestId,type:'event',title,message:request.voucher+' · '+request.title,requestId:request.requestId,createdAt:null,sortAt:Number.MAX_SAFE_INTEGER-2});
  }
  for(const entry of bankSnapshots){
   const snapshot=entry?.snapshot,request=requestMap.get(entry?.requestId);

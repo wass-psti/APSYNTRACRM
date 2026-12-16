@@ -28,3 +28,8 @@ export async function runFRTBulkApproval({auth,api,workspaceId,companyCode,role,
  }
  return outcomes;
 }
+
+// Refresh is a read operation, never a retry or a replacement for financial results.
+export async function refreshFRTBulkResults(refresh,isAvailable){
+ try{await refresh();return isAvailable()===true;}catch{return false;}
+}
