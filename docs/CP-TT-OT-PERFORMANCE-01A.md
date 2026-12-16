@@ -1,14 +1,22 @@
-# CP-TT-OT-PERFORMANCE-01A · TimeTracker OT read-path pilot
+# CP-TT-OT-PERFORMANCE-01A: TimeTracker Overtime entry
 
 ## Scope
 
-Open the signed Overtime view directly from its bookmark rather than load the remembered Clock or other section and then load OT. Once in OT, omit unrelated department administration and OJT administration reads and the aggregate Overview and Log projections. Retain the signed OT, directory, attendance revision, identity, auto-clock-out, and shared-read contracts. The existing designated shared OJT path still receives the complete snapshot. Opening another section fetches the required projection before showing its data; Log shows loading instead of treating an OT-only snapshot as empty history.
+Open a signed Overtime bookmark directly instead of loading the remembered Clock or Log first. Use one complete signed attendance snapshot for OT and Log, with signed access, revision and scope checks unchanged. Do not mount the React Log controls over a Clock-only snapshot while Log data is still loading. Shared OJT retains its existing path. No SQL, RPC, role, permission, attendance, payroll or approval changes.
 
-No changes to SQL, RPC functions, roles, authorization, payroll calculations, clock-out policy, approval actions, or write receipts. The front end still checks the signed identity before accepting the snapshot. Background results cannot replace a different view, a different account or workspace, or a newer attendance revision.
+## Why the narrowed read was withdrawn
 
-## Evidence and acceptance
+The earlier candidate (e65bfcd) reduced initial OT work but made Log wait for a second signed snapshot. Three alternating runs per build in one signed desktop session, using loopback packages and live read-only APIs, measured these medians:
 
-- Production baseline at main `060f479`: one foreground probe of the correct OT section observed 52 API requests within 6.9 seconds, including shared shell/notification activity. Not all 52 were initiated by OT. The existing OT SQL statement averaged 456.70 ms across 1,460 calls over the assessment window. Neither is a candidate latency measurement.
-- Deterministic client regression tests compare full and OT-only reads for System Admin, IT Administrator, HR, Employee, and Supervisor, including unchanged OT record/capability, signed active attendance, revision and clock-out fields. System Admin and IT Administrator omit four RPCs per narrowed snapshot; no narrower server permissions were introduced.
-- A before/after signed browser timing distribution, side-by-side production-role coverage, and a separate isolated SQL benchmark remain required for performance claims. This frontend pilot does not make the SQL function execute faster. Use browser counts, usable-view p50/p95, and SQL execution as separate measures; inspect both OT→Log/Clock transitions as well as direct OT entry.
-- Qualify any SQL optimization as a separate change, using equivalent signed data and an isolated representative database. Do not load test production or change approval/attendance behavior to meet a latency goal.
+| Measure | Baseline 060f479 | Narrowed candidate e65bfcd |
+| --- | ---: | ---: |
+| Overview to OT ready | 4.638 s | 3.271 s |
+| API requests completed before OT ready | 28 | 15 |
+| OT to Log ready | 0.189 s | 2.983 s |
+| OT to Clock ready | 0.095 s | 0.093 s |
+
+All candidate transitions completed. The faster OT entry did not justify moving the delay to the next screen. The new candidate keeps direct navigation but removes the narrowed snapshot. It is not yet a verified speedup.
+
+## Release gate
+
+Compare exact packages in the same signed browser and role. Report OT, Log and Clock timings separately, failures, request counts and attendance/OT display parity. Require repeated successful transitions, no material Log or Clock slowdown, and an OT improvement before release. A handful of browser samples cannot establish production p95. Qualify any database optimization separately with representative nonproduction data.

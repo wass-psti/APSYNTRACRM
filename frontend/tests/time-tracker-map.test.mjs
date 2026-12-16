@@ -52,7 +52,7 @@ test('opt-in map does not trigger tile requests during signed TimeTracker loadin
 
 test('nonessential signed TimeTracker reads are concurrent but access checks remain first',()=>{
  const native=readFileSync('frontend/time-tracker-native.js','utf8');
- const body=native.slice(native.indexOf('async snapshot(boardId,{clockOnly=false,otOnly=false,nativeContext=null}={}){'),
+ const body=native.slice(native.indexOf('async snapshot(boardId,{clockOnly=false,nativeContext=null}={}){'),
   native.indexOf('async teamDirectory(boardId){'));
  assert.match(body,/const access=await this\.access\(boardId,\{nativeContext,includeDirectory:!clockOnly\}\)/);
  assert.match(body,/const otRead=clockOnly\?Promise\.resolve\(null\)/);

@@ -3094,7 +3094,7 @@ function renderTimeTrackerApplication(){
    ?projectTimeTrackerOjtView(state.ttAttendance,timeTrackerOjtScope()?state.ttOjtSelected:null,timeTrackerOjtScope()?state.ttOjtSnapshot:null,now)
    :timeTrackerDisplaySnapshot();
   // The loading shell, not the React toolbar, owns Log until its signed data arrives.
-  if(snapshot?.status==='VERIFIED_READ'&&snapshot.clockOnly!==true&&snapshot.otOnly!==true){
+  if(snapshot?.status==='VERIFIED_READ'&&snapshot.clockOnly!==true){
    const ojtMode=sharedOjtOverview&&state.ttAttendance.ojtRoster.mode==='SHARED_LOGIN';
    const records=timeTrackerLogRowsForSnapshot(snapshot);
    const avatarPaths=new Map();
@@ -4573,7 +4573,6 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
    const snapshotAtRead=state.ttAttendance,viewAtRead=state.ttView,runAtRead=state.ttRunId;
    const fresh=await timeTracker.snapshot(boardId,{
     clockOnly:timeTrackerClockOnlyForRoute(userId,workspaceId,boardId),
-    otOnly:viewAtRead==='ot'&&snapshotAtRead?.otOnly===true,
     nativeContext:nativeModuleId==='time-tracker'?resolvedNative:null
    });
    if(!isCurrent()||platformSyncEditInProgress()||!canApplyTimeTrackerBackgroundSnapshot({
@@ -5600,8 +5599,8 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
    state.ttView=pendingTimeTrackerView||readTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{});
    pendingTimeTrackerView=null;
   }
-  // Ordinary signed OT bookmarks can request OT data directly instead of first
-  // loading the remembered Clock or another unrelated section.
+  // Open OT directly with the complete signed attendance snapshot. Loading
+  // only OT here would make the next visit to Log repeat the signed reads.
   if(nativeModuleId==='time-tracker'&&timeTrackerView==='ot'&&!isSharedOjtActor())
    state.ttView='ot';
   await loadTimeTracker(seq,nativeModuleId==='time-tracker'?nativeContext:null);
@@ -7080,8 +7079,6 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
  void refreshTimeTrackerNotifications().catch(() => {});
  const run=++state.ttRunId,identity=state.context?.user_id,ws=state.context?.workspace_id;
  const clockOnly=timeTrackerClockOnlyForRoute(identity,ws,state.boardId);
- // Search deep links may resolve attendance outside the current actor's own records.
- const otOnly=state.ttView==='ot'&&!isSharedOjtActor()&&!pendingNativeSearchSelection;
  restoreTimeTrackerClockPending();
  // Normal Clock loading never probes browser geolocation.
  state.ttGeoPromptVisible=false;state.ttGeoMessage='';state.ttGeoPermission='unknown';
@@ -7093,7 +7090,7 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
  state.ttReadLoading=true;state.ttBusy=true;state.ttError='';render();
  try{
   const snapshot=await timeTracker.snapshot(state.boardId,{
-   clockOnly,otOnly,nativeContext
+   clockOnly,nativeContext
   });
   if(run===state.ttRunId&&seq===routeSerial&&auth.isSignedIn&&
     state.context?.user_id===identity&&state.context?.workspace_id===ws)
@@ -8368,10 +8365,9 @@ async function selectTimeTrackerView(next,{hydrateCurrent=false}={}){
   saveTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{},next);
   // Hydrate secondary views before displaying controls that require full signed data.
   if(next==='leave'){render();return true;}
-  const requiresDetail=next!=='clock'&&state.ttAttendance?.ojtRoster?.mode!=='SHARED_LOGIN'&&state.ttAttendance?.clockOnly===true||
-   (next!=='ot'&&state.ttAttendance?.otOnly===true);
+  const requiresDetail=next!=='clock'&&state.ttAttendance?.ojtRoster?.mode!=='SHARED_LOGIN'&&state.ttAttendance?.clockOnly===true;
   // Show the destination immediately while its first complete signed data is fetched.
-  if(requiresDetail&&(next==='log'||(next==='employees'&&!state.ttAttendance?.otOnly)))render();
+  if(requiresDetail&&['log','employees'].includes(next))render();
   if(requiresDetail)await loadTimeTracker();
   else render();
   if(next==='clock'&&isSharedOjtActor()){
