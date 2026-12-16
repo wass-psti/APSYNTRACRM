@@ -61,3 +61,10 @@ test('FuelTrans treats user, workspace, client and role changes as a new present
  assert.match(layout,/if\(!sameLinks\|\|scopeChanged\)currentNav\.innerHTML=nextNav\.innerHTML/);
  assert.match(layout,/renderedApp\.dataset\.ftScope=layoutScope/);
 });
+
+test('closing or cancelling the FuelTrans workflow dialog releases its dirty guard before ticket refresh',()=>{
+ assert.match(source,/dialog\.onclose=\(\)=>dirtyControlTracker\.clear\(reasonTextarea\)/);
+ assert.match(source,/dialog\.close\(\);reasonTextarea\.value='';dirtyControlTracker\.clear\(reasonTextarea\)/);
+ assert.match(source,/dialog\.close\(\);dirtyControlTracker\.clear\(reasonTextarea\);submitTicketAction\(t,'status:'\+status,text\)/);
+ assert.match(source,/dirtyControlTracker\.clear\(textarea\);textarea\.minLength/);
+});
