@@ -6,7 +6,7 @@ import {renderFRTLiquidationForm} from '../frt-liquidation-ui.js';
 const actor='11111111-1111-4111-8111-111111111111',workspaceId='22222222-2222-4222-8222-222222222222',requestId='33333333-3333-4333-8333-333333333333',submissionKey='44444444-4444-4444-8444-444444444444';
 const scope={workspaceId,requestId,submissionKey,allowedRequestIds:[requestId]};
 const items=[{description:'Travel',receiptDate:'2026-12-15',amount:'18.25',requestedAmount:'20',vendor:'Vendor A',orInvoiceNo:'OR-1',vendorAddress:'Cebu',vendorTin:'001-002-003'},{description:'Materials',receiptDate:'2026-12-15',amount:'31.75',requestedAmount:'30.10',vendor:'Vendor B',orInvoiceNo:'INV-2'}];
-const snapshot={workspaceId,requestId,eligible:true,revision:null,requestedAmount:'100.00',spentAmount:'0.00',remainingAmount:'100.00',reconciliationState:'NOT_SUBMITTED',items:[],detailVersion:1,attachments:[]};
+const snapshot={workspaceId,requestId,eligible:true,settled:false,revision:null,requestedAmount:'100.00',spentAmount:'0.00',remainingAmount:'100.00',reconciliationState:'NOT_SUBMITTED',submissionCount:0,latestSubmissionId:null,submissions:[],items:[],detailVersion:1,attachments:[]};
 const pdf=(name='receipt.pdf')=>new File(['%PDF-1.4\nfixture'],name,{type:'application/pdf'});
 function storage(){
  const objects=new Map();let writes=0;
@@ -61,10 +61,19 @@ function fixture(){
   if(name==='frt_liquidation_snapshot')return saved;
   if(name==='frt_submit_liquidation_v2'){
    const p=args.p_payload;
-   if(firstPayload){assert.deepEqual(p,firstPayload);return {ok:true,revision:saved.revision,spentAmount:saved.spentAmount};}
+   if(firstPayload){assert.deepEqual(p,firstPayload);return {...saved.reply,replayed:true};}
    firstPayload=p;financialWrites++;
-   saved={...snapshot,revision:'2026-12-15 07:00:00+00',items:p.items,spentAmount:'50.00',remainingAmount:'50.00',attachments:p.attachments.map((row,i)=>({...row,id:'aaaaaaaa-aaaa-4aaa-8aaa-'+String(i+1).padStart(12,'0'),available:true}))};
-   return {ok:true,revision:saved.revision,spentAmount:saved.spentAmount};
+   const submissionId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+   const attachments=p.attachments.map((row,i)=>({...row,id:'aaaaaaaa-aaaa-4aaa-8aaa-'+String(i+1).padStart(12,'0'),available:true}));
+   const revision='2026-12-15 07:00:00+00';
+   const entry={id:submissionId,revision,submittedAt:revision,totalSpent:'50.00',
+    cumulativeSpentAmount:'50.00',remainingAmount:'50.00',reviewedAt:null,items:p.items,attachments};
+   saved={...snapshot,revision,items:p.items,spentAmount:'50.00',remainingAmount:'50.00',
+    settled:false,eligible:true,reconciliationState:'UNLIQUIDATED',submissionCount:1,
+    latestSubmissionId:submissionId,submissions:[entry],attachments};
+   saved.reply={ok:true,submissionId,revision,submissionTotal:'50.00',spentAmount:'50.00',
+    remainingAmount:'50.00',replayed:false,submissionCount:1};
+   return saved.reply;
   }
   throw Error('Unexpected RPC '+name);
  }};

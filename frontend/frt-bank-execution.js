@@ -21,7 +21,10 @@ export function describeFRTBankExecution(s,now=Date.now()){
  if(!s?.recorded)return 'No bank execution recorded — liquidation deadline unavailable';
  const deadline=Date.parse(s.deadlineAt);
  if(!Number.isFinite(deadline))return 'Bank deadline unavailable';
- if(s.liquidationStatus==='APPROVED')return 'Liquidation approved';
+ if(s.reconciliationState==='OVERAGE_RECORDED')return 'Excess recorded';
+ if(s.reconciliationState==='BALANCED')return 'Liquidation balanced';
+ if(s.liquidationSettled)return 'Liquidation settled';
+ if(s.liquidationStatus==='APPROVED')return 'Partial liquidation approved — balance remains outstanding';
  return now>deadline?'Liquidation overdue':'Liquidation due';
 }
 export async function loadFRTBankExecution({auth,api,workspaceId,requestId,allowedRequestIds}){
@@ -29,7 +32,9 @@ export async function loadFRTBankExecution({auth,api,workspaceId,requestId,allow
  await signed({auth,api,workspaceId});
  const v=await api.rpc('frt_bank_execution_snapshot',{p_workspace_id:workspaceId,p_request_id:requestId});
  if(v?.workspaceId!==workspaceId||v?.requestId!==requestId||
-  typeof v.recorded!=='boolean'||typeof v.eligible!=='boolean'||
+  typeof v.recorded!=='boolean'||typeof v.eligible!=='boolean'||typeof v.liquidationSettled!=='boolean'||
+  !Number.isInteger(v.submissionCount)||v.submissionCount<0||
+  !['NOT_SUBMITTED','UNLIQUIDATED','BALANCED','OVERAGE_RECORDED'].includes(v.reconciliationState)||
   !['NO_BANK_EXECUTION','STAFF_RECORDED_BANK_EVIDENCE'].includes(v.source)||
   (v.recorded&&(!v.executedAt||!v.deadlineAt||v.source!=='STAFF_RECORDED_BANK_EVIDENCE'))||
   (!v.recorded&&(v.executedAt!==null||v.deadlineAt!==null)))

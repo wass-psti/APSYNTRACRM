@@ -25,6 +25,10 @@ import {TOOL_TRACEABILITY_SECTION,TOOL_TRACEABILITY_ROUTE,TOOL_TRACEABILITY_HOST
 import {syncDda} from './dda-native-host.js?v=cp-crm-app-sidebar-01h';
 import {parseWorkTracerView,workTracerHref} from './worktracer-route.js';
 import {DDA_APPLICATION,DDA_RELEASE_ENABLED,DDA_ROUTE_SECTION,DDA_HOST_MARKUP} from './dda-release.js?v=cp-crm-sidebar-label-02a-20261205';
+import {createLinkedExpenseRefresh} from './order-intake-expense-refresh.js';
+import {formatLinkedExpenseValue,formatLinkedExpenseStatus} from './frt-po-expenses.js';
+import {bindVatTreatment} from './order-intake-vat-treatment.js';
+import {mountFRTPoExpensePicker,ensurePoExpenseReferenceReady} from './frt-po-expenses.js';
 import {OrderIntakeOperationalClient as OrderIntakeRegistryClient} from './order-intake-operational-client.js';
 import {buildConfirmation} from './order-intake-confirmation.js';
 import {confirmationFields,bindConfirmationForm,readConfirmationForm} from './order-intake-confirmation-ui.js';
@@ -347,7 +351,7 @@ const platformSync=new PlatformSync({
  onStatus:updatePlatformSyncIndicator,onInvalidate:async event=>{
   if(event.reason==='broadcast'&&event.boardIds?.length){
    for(const id of event.boardIds)db.invalidateBoardCache(id);
-  }else db.invalidateBoardCache(null,{invalidateContext:event.reason==='cross-tab',reason:'cross-tab'});
+  }else db.invalidateBoardCache(null,{invalidateContext:false,reason:'cross-tab'});
   return reconcilePlatformSync(event);
  }
 });
@@ -772,7 +776,10 @@ function applicationReadPending(){
   (state.view==='talkbox'&&talkBoxState.busy===true&&!talkBoxState.page)||
   tradeLinkInitialRead;
 }
-let orderIntakeRoute=null,orderIntakeRecord=null,orderIntakeRecordRun=0;
+let orderIntakeRoute=null,orderIntakeRecord=null,orderIntakeRecordRun=0,orderIntakeExpenseRefresh=null;
+// Keep domain-specific foreground refresh independent of platform and TimeTracker handlers.
+document.addEventListener('visibilitychange',()=>orderIntakeExpenseRefresh?.wake());
+window.addEventListener('focus',()=>orderIntakeExpenseRefresh?.wake());
 let orderIntakeActionRun=0;
 let orderIntakeCreateSave=null,orderIntakeCreateScope=null,orderIntakeEditorGeneration=0;
 const orderIntakeScope=()=>[state.context?.user_id,state.context?.workspace_id].join('|');
@@ -795,6 +802,7 @@ function orderIntakeMatching(){const snapshot=currentOrderIntakeRead().read(orde
 function orderIntakeTableReady(){const scope=orderIntakeScope(),snapshot=currentOrderIntakeRead().read(scope);return orderIntakeCurrent(scope)&&snapshot&&!snapshot.busy&&!snapshot.hasMore&&!snapshot.error&&!orderIntakeTable.busy&&!orderIntakeLifecycleBusy;}
 let resetOrderIntakeDrag=()=>{};
 function clearOrderIntake(){
+ orderIntakeExpenseRefresh?.stop();orderIntakeExpenseRefresh=null;
  disposeOrderIntakeRegistryReact();
  orderIntakeActionRun++;
  if(modal?.dataset.oiEditor)hideModal();
@@ -802,6 +810,7 @@ function clearOrderIntake(){
  orderIntakeRead.clear();orderIntakeArchived.clear();resetOrderIntakeTable();orderIntakeLifecycleBusy=false;resetOrderIntakeDrag();orderIntakeRecordRun++;orderIntakeRecord=null;orderIntakeRoute=null;
 }
 async function loadOrderIntakeRecord(route,scope,{background=false}={}){
+ orderIntakeExpenseRefresh?.stop();orderIntakeExpenseRefresh=null;
  const run=++orderIntakeRecordRun;
  if(!route.recordId){orderIntakeRecord=null;return;}
  if(!background){orderIntakeRecord={busy:true};render();}
@@ -810,9 +819,30 @@ async function loadOrderIntakeRecord(route,scope,{background=false}={}){
   const client=new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]});
   const row=await client.detail(route.recordId,{includeArchived:route.section==='archived'});
   if(route.section==='archived'&&row.archived!==true)throw new Error('This order is no longer archived. Open All Orders.');
-  const activity=await client.operationalActivity(row).catch(error=>({error:errorMessage(error)}));
+  const [activity,expenseResult]=await Promise.all([
+   client.operationalActivity(row).catch(error=>({error:errorMessage(error)})),
+   client.linkedExpenses(row).then(linkedExpenses=>({linkedExpenses})).catch(error=>
+    error?.code==='PGRST202'||Number(error?.status)===404?{}:{linkedExpensesError:true})
+  ]);
   if(row.id!==route.recordId||row.workspace_id!==state.context?.workspace_id)throw new Error('Order record unavailable.');
-  if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope))orderIntakeRecord={row,activity};
+  if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope)){
+   orderIntakeRecord={row,activity,...expenseResult};
+   if(expenseResult.linkedExpenses||expenseResult.linkedExpensesError){
+    const current=()=>run===orderIntakeRecordRun&&orderIntakeCurrent(scope)&&orderIntakeRoute?.recordId===row.id;
+    orderIntakeExpenseRefresh=createLinkedExpenseRefresh({
+     read:()=>client.linkedExpenses(row),isCurrent:current,isVisible:()=>!document.hidden,
+     apply:({summary,error})=>{
+      if(!current())return;
+      orderIntakeRecord={...orderIntakeRecord,linkedExpenses:summary||null,linkedExpensesError:!!error};
+      const value=root.querySelector('[data-oi-linked-expense-value]');
+      const status=root.querySelector('[data-oi-linked-expense-status]');
+      if(value)value.textContent=formatLinkedExpenseValue(summary);
+      if(status)status.textContent=formatLinkedExpenseStatus(summary,row.currency);
+     }
+    });
+    orderIntakeExpenseRefresh.start();
+   }
+  }
  }catch(error){
   if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope))orderIntakeRecord={error:errorMessage(error)};
  }
@@ -867,7 +897,7 @@ async function queueOrderIntakeRecordAction(action,id,trigger){
   }else if(action==='row-confirmation')openOrderIntakeConfirmation(row,returnFocus);
  }catch(error){if(current())notice(error);}
 }
-function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.row,returnFocus=null){
+async function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.row,returnFocus=null){
  const scope=orderIntakeScope();
  if(!orderIntakeCurrent(scope)||orderIntakeTable.busy)return;
  const row=edit?selectedRow:null;
@@ -881,10 +911,17 @@ function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.row,ret
   (orderIntakeCreateSave??=createOrderEditorSave({client,isCurrent:current}));
  // Suggest values only from workspace-scoped active and archived registry rows; all fields remain editable.
  const suggestionRows=[...(orderIntakeRead.read(scope)?.rows||[]),...(orderIntakeArchived.read(scope)?.rows||[])];
+ let vatClassificationAvailable=suggestionRows.some(item=>Object.hasOwn(item,'vat_classification'));
+ if(!edit&&!vatClassificationAvailable){
+  const actionRun=orderIntakeActionRun;
+  try{vatClassificationAvailable=await client.supportsVatClassification();}
+  catch(error){if(current()&&actionRun===orderIntakeActionRun)notice(error);return;}
+  if(!current()||actionRun!==orderIntakeActionRun||modal)return;
+ }
  const suggestionColumns={clientName:'client_name',company:'company',industry:'industry',accountManager:'account_manager',buyerInCharge:'buyer_in_charge',endUserInCharge:'end_user_in_charge'};
  const suggestions=Object.fromEntries(Object.entries(suggestionColumns).map(([key,column])=>[key,suggestionRows.map(item=>key==='clientName'?(item.client_name||item.historical_client_name):item[column])]));
  let view;
- openModal(edit?'Edit '+row.po_number:'New purchase order',historical?historicalEditorMarkup(row):orderEditorMarkup(save.pendingDraft()||orderEditorDraft(row),suggestions),async fd=>{
+ openModal(edit?'Edit '+row.po_number:'New purchase order',historical?historicalEditorMarkup(row):orderEditorMarkup(save.pendingDraft()||orderEditorDraft(row,{vatClassificationAvailable:vatClassificationAvailable}),suggestions),async fd=>{
   const feedback=view.querySelector('[data-oi-editor-error]');
   feedback.textContent='';
   try{
@@ -907,6 +944,7 @@ function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.row,ret
  view.querySelector('.modal')?.classList.add('oi-editor-modal');
  const form=view.querySelector('form');
  form.addEventListener('input',()=>updateOrderEditorPreview(form));
+ bindVatTreatment(form,{classificationName:historical?'vat_classification':'vatClassification',rateName:historical?'vat_rate':'vatRate',onChange:()=>updateOrderEditorPreview(form)});
  updateOrderEditorPreview(form);
 }
 function openOrderIntakeLifecycle(action,id,target=null){
@@ -4372,14 +4410,16 @@ function platformSyncEditInProgress(){
  * Workspace-context failures get the normal bounded startup retry surface;
  * only an independently failed Auth identity check returns to sign-in.
  */
-function invalidateSignedSyncView({preserveAuth=false,error=null}={}){
+function invalidateSignedSyncView({preserveAuth=false,error=null,contextReason=null}={}){
  teamsController?.unmount();
  clearOrderIntake();
  startupCriticalPath.clear();
  performanceProfileAbort?.abort();performanceProfileAbort=null;
  state.performanceReport=null;state.performanceBusy=false;
  boardPreferences.clearMemory();
- boardCacheChannel.stop();db.invalidateBoardCache();
+ boardCacheChannel.stop();db.invalidateBoardCache(null,{
+  invalidateContext:contextReason!==null,reason:contextReason||'stale-view-teardown'
+ });
  crmRoleReadGeneration++;crmRoleLastReadAt=0;state.crmRoleSnapshot=null;state.appOrder=null;setMemberAvatars(null);memberAvatarRead={workspace:null,at:0};
  workspaceRelationReadGeneration++;state.workspaceRelationSnapshot=null;state.workspaceNameSnapshot=null;
  state.board=null;state.boardUi=null;state.boards=[];state.tradeLinkDraft=initialTradeLinkDraftView();
@@ -4420,13 +4460,13 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
  }catch(error){
   // Only a failure from the Auth identity endpoint can expire the Auth session.
   if(isCurrent()&&[401,403].includes(Number(error?.status)))
-   invalidateSignedSyncView();
+   invalidateSignedSyncView({contextReason:'session-reset'});
   throw error;
  }
  if(!isCurrent())return false;
  if(who?.id!==userId){
   invalidateSignedSyncView({
-   preserveAuth:auth.isSignedIn,
+   preserveAuth:auth.isSignedIn,contextReason:'session-reset',
    error:new ApiError(
     'The authenticated identity changed during workspace synchronization. Retry to restore the current workspace.',
     503,'SIGNED_IDENTITY_CHANGED')
@@ -4438,15 +4478,19 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   current=await db.context({expectedWorkspaceId:workspaceId,source:'background'});
  }catch(error){
   // A workspace RPC denial or SQL permission error is not an Auth sign-out.
-  if(isCurrent()&&(error?.code==='WORKSPACE_CONTEXT_CHANGED'||shouldPreserveSignedSessionOnContextFailure(error,{
+  const scopeChanged=error?.code==='WORKSPACE_CONTEXT_CHANGED';
+  const sessionChanged=['SIGNED_CONTEXT_SESSION_CHANGED','SIGNED_CONTEXT_IDENTITY_CHANGED'].includes(error?.code);
+  if(isCurrent()&&(scopeChanged||sessionChanged||shouldPreserveSignedSessionOnContextFailure(error,{
    authSignedIn:auth.isSignedIn
-  })))invalidateSignedSyncView({preserveAuth:true,error});
+  })))invalidateSignedSyncView({preserveAuth:true,error,
+   contextReason:scopeChanged?'workspace-transition':sessionChanged?'session-reset':null});
   throw error;
  }
  if(!isCurrent())return false;
  if(current.user_id!==userId||current.workspace_id!==workspaceId){
   invalidateSignedSyncView({
    preserveAuth:auth.isSignedIn,
+   contextReason:current.user_id!==userId?'session-reset':'workspace-transition',
    error:new ApiError(
     'The active workspace context changed during synchronization. Retry to load the current workspace.',
     503,'WORKSPACE_CONTEXT_CHANGED')
@@ -15716,11 +15760,15 @@ async function action(name,button){
        await fundTracker.updateRequestDate({workspaceId,requestId,companyCode,expectedRole:role,
         expectedDate:snapshot.dateNeeded,nextDate:String(form.get('dateNeeded')||''),listedRequestIds:report.requests.map(r=>r.requestId)});
       }else{
+       ensurePoExpenseReferenceReady(modal);
        const payload=collectFRTEditPayload(form,modal,snapshot);
        uncertain=true;
        const receipt=validateFRTEditSnapshot(await db.rpc('frt_edit_request_cas',{...args,
         p_expected_revision:snapshot.revision,p_payload:payload}),scope);
-       if(receipt.ok!==true||receipt.dateNeeded!==payload.dateNeeded||receipt.description!==payload.description.trim())
+       if(receipt.ok!==true||receipt.dateNeeded!==payload.dateNeeded||receipt.description!==payload.description.trim()||
+          (Object.hasOwn(payload,'poExpenseNumber')&&(
+           String(receipt.poExpenseNumber??'').trim().toLowerCase()!==payload.poExpenseNumber.toLowerCase()||
+           (payload.poExpenseOrderId&&(receipt.poExpenseOrderId!==payload.poExpenseOrderId||receipt.poExpenseRecordKind!==payload.poExpenseRecordKind)))))
         throw new Error('Edit result not verified. Refresh before retrying.');
       }
       await loadFRTFinance(companyCode);
@@ -15729,6 +15777,8 @@ async function action(name,button){
       modal.querySelector('[data-dismiss]')?.click();toast('Could not prefill the selected request.');return;
      }
      enhanceFRTRequestWizard(modal);
+     const editView=modal;
+     void mountFRTPoExpensePicker(editView,{api:db,workspaceId,editable:snapshot.canEditFinancial,isCurrent:()=>modal===editView&&current()});
     }catch(error){notice(error);}
     break;
    }
@@ -15796,6 +15846,7 @@ async function action(name,button){
        auth.userId!==actor||state.context?.workspace_id!==workspaceId||
        state.frtFinance?.companyCode!==companyCode||state.frtFinance.role!==role)
       throw new ApiError('FRT company or session changed. Reopen request creation.',409);
+     ensurePoExpenseReferenceReady(modal);
      const payload=collectFRTWizardRequest(form);
      if(!state.frtFinance.companies.some(c=>c.code===payload.companyCode))
       throw new ApiError('Choose an authorized FRT company.',403);
@@ -15847,6 +15898,9 @@ async function action(name,button){
      draftController=mountFRTRequestDraft(modal,{store:draftStore,
       companies:state.frtFinance.companies,wizard});
     }
+    const requestView=modal;
+    void mountFRTPoExpensePicker(requestView,{api:db,workspaceId,isCurrent:()=>modal===requestView&&seq===routeSerial&&
+     auth.isSignedIn&&auth.userId===actor&&state.context?.workspace_id===workspaceId});
     const wizardForm=modal.querySelector('#modal-form');
     const resetDuplicateConfirmation=()=>{
      duplicateConfirmed=false;

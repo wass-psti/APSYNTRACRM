@@ -4,6 +4,11 @@ import { validateLiquidationFiles } from "./frt-liquidation-attachments.js";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
+const amount = /^\d{1,12}(?:\.\d{1,2})?$/;
+const cents = (value) => {
+  const [whole, fraction = ""] = value.split(".");
+  return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
+};
 
 function prepareBatchRequest(request, workspaceId, allowedRequestIds, seenRequests, seenKeys) {
   const requestId = request?.requestId;
@@ -24,7 +29,11 @@ function prepareBatchRequest(request, workspaceId, allowedRequestIds, seenReques
     seenKeys.has(submissionKey) ||
     snapshot?.workspaceId !== workspaceId ||
     snapshot?.requestId !== requestId ||
-    snapshot?.eligible !== true
+    snapshot?.eligible !== true ||
+    snapshot?.settled !== false ||
+    typeof snapshot?.remainingAmount !== "string" ||
+    !amount.test(snapshot.remainingAmount) ||
+    cents(snapshot.remainingAmount) <= 0n
   )
     throw fail("A selected request is not eligible or its submission identity is invalid.", 409);
   seenKeys.add(submissionKey);

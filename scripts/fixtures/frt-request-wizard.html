@@ -30,6 +30,16 @@
       restoreFRTWizardDraft,
     } from "/frontend/frt-request-wizard.js";
 
+    import {mountFRTPoExpensePicker} from "/frontend/frt-po-expenses.js";
+    const workspaceId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const nativeId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',legacyId='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const options=[{id:nativeId,record_kind:'native',po_number:'PO-001',client_name:'Synthetic native',currency:'PHP'},
+      {id:legacyId,record_kind:'legacy',po_number:'PO-001',client_name:'Synthetic historical',currency:'USD'}];
+    const api={rpc:async(name,args)=>{
+      if(name==='frt_po_expense_options')return {workspaceId,items:options.filter(row=>row.po_number.toLowerCase().includes(args.p_search.toLowerCase()))};
+      if(name==='order_intake_linked_expenses')return {workspaceId,orderId:args.p_order_id,recordKind:args.p_record_kind,currency:'PHP',requestCount:2,total:'1234.56'};
+      throw Error('Unexpected fixture RPC');
+    }};
     const companies = [
       { code: "WASS", name: "Watchdog Automation Sales & Services" },
       { code: "PSTI", name: "PLC Systems Technik, Inc." },
@@ -49,6 +59,7 @@
     });
     window.__restoreDraft = (draft) =>
       restoreFRTWizardDraft(view, draft, { companies });
+    await mountFRTPoExpensePicker(view,{api,workspaceId});
     window.__wizardReady = true;
   </script>
 </body>

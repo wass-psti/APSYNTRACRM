@@ -61,11 +61,17 @@ for (const record of records) {
   const path = resolve(directory, entry.file);
   assert.equal(path.startsWith(directory + sep), true, 'Migration path must remain inside its registered directory');
   const raw = readFileSync(path);
+  const digest = data => createHash('sha256').update(data).digest('hex');
   const matchesManifest = data =>
-    data.length === entry.bytes &&
-    createHash('sha256').update(data).digest('hex') === entry.sha256;
+    data.length === entry.bytes && digest(data) === entry.sha256;
   const normalized = Buffer.from(raw.toString('utf8').replace(/\r\n/g, '\n'), 'utf8');
-  assert.ok(matchesManifest(raw) || matchesManifest(normalized), 'Byte length or SHA-256 mismatch: ' + entry.file);
+  assert.ok(
+    matchesManifest(raw) || matchesManifest(normalized),
+    'Byte length or SHA-256 mismatch: ' + entry.file +
+      ' (expected bytes=' + entry.bytes + ', sha256=' + entry.sha256 +
+      '; raw bytes=' + raw.length + ', sha256=' + digest(raw) +
+      '; normalized bytes=' + normalized.length + ', sha256=' + digest(normalized) + ')'
+  );
 }
 
 let pairedVersions = 0;

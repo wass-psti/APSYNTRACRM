@@ -3467,6 +3467,20 @@
       "sha256": "ef0d35ac43ab4bdb78cc67bc8f1ef0896e6a6f9b924d41ecaa6466e7763ef80a"
     },
     {
+      "version": "20261215104946",
+      "name": "cp_frt_oi_po_vat_01b_linkage",
+      "file": "20261215104946_cp_frt_oi_po_vat_01b_linkage.sql",
+      "bytes": 25787,
+      "sha256": "7b8861ff1db12f4b4e63a606a73977b46e23ea31075c0e6083463f85e1903ca3"
+    },
+    {
+      "version": "20261215105000",
+      "name": "cp_frt_oi_po_vat_01b_vat_classification",
+      "file": "20261215105000_cp_frt_oi_po_vat_01b_vat_classification.sql",
+      "bytes": 22979,
+      "sha256": "5c62eea9874309f4fa31f712ea3df437aa8e368651f88b97b0722253e78c9caa"
+    },
+    {
       "version": "20261215110000",
       "name": "cp_tt_unified_ojt_hr_parity",
       "file": "20261215110000_cp_tt_unified_ojt_hr_parity.sql",
@@ -3521,6 +3535,13 @@
       "file": "20261216090000_cp_ft_audit_01_unified_activity_view.sql",
       "bytes": 4719,
       "sha256": "069aa29801cfbe5e9ff4c9512df0adcba2ae4bd3254ae3355b33c8e948ada285"
+    },
+    {
+      "version": "20261216103324",
+      "name": "cp_frt_liquidation_01c_cumulative_partial_submissions",
+      "file": "20261216103324_cp_frt_liquidation_01c_cumulative_partial_submissions.sql",
+      "bytes": 42051,
+      "sha256": "e0aa1a8076d294a9084cf5fd0c5bac4bc0f0427eaad1dafde537018a9762d77f"
     }
   ],
   "applied_only": [

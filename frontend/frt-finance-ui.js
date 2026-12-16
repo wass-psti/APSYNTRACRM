@@ -387,11 +387,20 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
   frtDetailButton('Edit date','frt-date-edit',selectedRequestId,'calendar')+
   frtDetailButton('Correct payee','frt-payee-correct',selectedRequestId,'square-pen',d.status==='PENDING_APPROVAL'?'':' disabled')+
   frtDetailButton('Assign person','frt-person-edit',selectedRequestId,'user')+'</div>':'';
+ const balance=d.liquidationBalance;
+ const balanceLabel=balance?(balance.remainingAmount.startsWith('-')?'Excess':balance.remainingAmount==='0.00'?'Balanced':'To Return'):'';
+ const balanceValue=balance?balance.remainingAmount.replace(/^-/,''):'';
+ const balanceTone=balance?(balance.remainingAmount==='0.00'?'is-green':'is-orange'):'';
+ const balanceFields=balance?
+  field('Original request','₱'+balance.requestedAmount,'wallet')+
+  field('Cumulative submitted','₱'+balance.cumulativeSpentAmount,'receipt')+
+  field(balanceLabel,'₱'+balanceValue,'calculator',balanceTone)+
+  field('Submission history',String(balance.submissionCount),'history'):'';
  const info='<div class="frt-reference-info-grid">'+
   field('Requestor',metadata?.requestor,'user','is-blue')+
   field('Date Needed',d.dateNeeded,'calendar','is-purple')+
   field('Fund Source Account',metadata?.fundSource,'building-2','is-green is-wide')+
-  field('Voucher',d.voucher,'file-text')+field('Liquidation status',friendlyStatus(d.liquidationStatus),'receipt')+'</div>'+
+  field('Voucher',d.voucher,'file-text')+field('Liquidation status',friendlyStatus(d.liquidationStatus),'receipt')+balanceFields+'</div>'+
   (metadata?'':'<p class="frt-lifecycle-note">Requestor, fund source and expense categories are unavailable from the signed voucher projection.</p>')+correction;
  const finance=d.workflow.find(item=>item.code==='approve'&&item.candidate);
  const financeCard=finance&&approvalStage==='pending_finance_approval'?frtDetailCard('Finance Approval Required','Review and endorse this fund request to GM','circle-check',frtDetailButton('Approve & Endorse to GM','frt-finance-action',selectedRequestId,'circle-check',' data-frt-action="approve"')):'';
@@ -433,7 +442,7 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
  const controls='<div class="frt-request-detail-actions frt-reference-controls">'+
   frtDetailButton('Comments & Updates','frt-ui-dialog',selectedRequestId,'message-square',' data-frt-section="discussion"')+
   frtDetailButton('Disbursement Voucher','frt-voucher-open',selectedRequestId,'file-text')+
-  (d.financeApproved&&!d.closed&&d.liquidationStatus!=='APPROVED'&&d.status!=='REJECTED'?
+  (d.financeApproved&&!d.closed&&d.liquidationSettled===false&&d.status!=='REJECTED'?
    frtDetailButton('Liquidation','frt-liquidation-open',selectedRequestId,'receipt'):'')+'</div>';
  return frtDetailShell({header,body:
   overview+'<div data-frt-detail-navigation hidden></div><div class="frt-detail-grid">'+
