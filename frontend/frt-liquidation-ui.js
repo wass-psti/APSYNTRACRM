@@ -48,7 +48,7 @@ export function renderFRTLiquidationForm(snapshot){
  const list=[{}];
  const extended=snapshot.detailVersion===1;
  const remaining=String(snapshot.remainingAmount||'0.00');
- const balanceLabel=snapshot.settled?'Fully reconciled':remaining.startsWith('-')?'Excess':'Remaining balance';
+ const balanceLabel=snapshot.settled?'Fully reconciled':remaining.startsWith('-')?'Excess':'To Return';
  const balanceValue=remaining.replace(/^-/,'');
  const metric=(label,value)=>'<div><span>'+escape(label)+'</span><strong>'+escape(value)+'</strong></div>';
  return '<div class="frt-liquidation-workspace" data-frt-liquidation-extended="'+extended+'"><div class="frt-liquidation-summary" aria-label="Cumulative signed liquidation balances">'+
