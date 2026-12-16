@@ -932,8 +932,10 @@ function bindStationPicker27(form,member,currentClient){
    useManual();
   }
  };
- // Free text until the registry answers; the field is usable throughout.
+ // Start with manual entry. Client reporters already use that fallback
+ // because the signed Station Manager RPC does not serve their roles.
  useManual();
+ if(!STATION_ROLES01.includes(member.role))return {refresh(){}};
  void load().then(render);
  return {refresh(){if(registry||fallbackNote)render();else void load().then(render);}};
 }
