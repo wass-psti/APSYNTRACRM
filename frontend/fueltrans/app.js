@@ -28,6 +28,7 @@ import {projectRecovery25,permanentDelete25} from './recovery25.js';
 import {REFRESH_OPTIONS25,DEFAULT_REFRESH25,normalizeRefresh25,canAutoRefresh25,refreshLabel25,AUTO_ROUTES25} from './refresh-policy25.js';
 import {createDirtyControlTracker} from './refresh-guard.js';
 import {canViewClaimed,defaultListFilters,buildListQuery,countQuery,buildActiveBadgeQuery,badgeTone,ticketViewModel,activityTimeline,groupDigits,relativeAge,longDateTime} from './queue-view26.js';
+import {stationOptionsFor,findStationOption,stationPickerMode,stationSelectOptions,registryFallbackNote,STATION_MANUAL_VALUE} from './station-select27.js';
 import {STATUS,CLIENTS,PRIORITIES,pageSize,escapeHTML as h,permitted,clientForMembership,canCreate,canChangeStatus,titleOf,statusOf,priorityOf,friendlyTime,validateTicketForm,createTicketRecord,buildTicketQuery,parseTotal,csvQuote} from './ticket-domain.js';
 /** Mounted into the CRM board; all state and timers die with this view. */
 export function mountFuelTrans(root,host){
@@ -802,6 +803,73 @@ function bindRemoteAccess(){
  const reveal=document.querySelector('[data-reveal-secret]'),secret=document.querySelector('[data-secret-value]');
  if(reveal&&secret)reveal.onclick=()=>{const show=reveal.getAttribute('aria-pressed')!=='true';reveal.setAttribute('aria-pressed',String(show));reveal.textContent=show?'Hide':'Show';secret.textContent=show?secret.dataset.copyValue:'••••••••';};
 }
+// CP-FT-STATION-SELECT-27: Station ID is chosen from the Station Manager registry
+// for the selected client. The registry is read once per mounted form. Any failure
+// (role cannot read it, migration absent, network) silently keeps the free-text
+// field, so ticket creation never depends on the registry being reachable.
+function bindStationPicker27(form,member,currentClient){
+ const select=form.querySelector('[data-station-select]');
+ const manual=form.querySelector('[data-station-manual]');
+ const nameField=form.querySelector('[data-station-name]');
+ const note=form.querySelector('[data-station-note]');
+ if(!select||!manual||!nameField||!note)return {refresh(){}};
+ const workspaceId=member.workspace_id;
+ let registry=null,fallbackNote='',loading=null;
+ const showNote=text=>{note.textContent=text;note.hidden=!text;};
+ const useManual=({keepValue=true}={})=>{
+  if(!keepValue)manual.value='';
+  select.hidden=true;select.disabled=true;select.required=false;
+  manual.hidden=false;manual.disabled=false;manual.required=true;
+  nameField.readOnly=false;
+  showNote(fallbackNote);
+ };
+ const useSelect=options=>{
+  const chosen=select.value;
+  select.innerHTML=stationSelectOptions(options,findStationOption(options,chosen)?chosen:'');
+  select.hidden=false;select.disabled=false;select.required=true;
+  manual.hidden=true;manual.disabled=true;manual.required=false;
+  showNote('Stations come from Station Manager. Choose “Station not listed” to type one in.');
+  applySelection();
+ };
+ function applySelection(){
+  const options=stationOptionsFor(registry,currentClient());
+  if(select.value===STATION_MANUAL_VALUE){
+   select.hidden=true;select.disabled=true;select.required=false;
+   manual.hidden=false;manual.disabled=false;manual.required=true;manual.value='';
+   nameField.readOnly=false;nameField.value='';
+   showNote('Entering a station that is not in Station Manager.');
+   manual.focus();
+   return;
+  }
+  const match=findStationOption(options,select.value);
+  if(match){nameField.value=match.name;nameField.readOnly=true;}
+  else{nameField.readOnly=false;}
+  nameField.dispatchEvent(new Event('input',{bubbles:true}));
+ }
+ select.addEventListener('change',applySelection);
+ async function load(){
+  if(loading)return loading;
+  loading=(async()=>{
+   try{registry=parseStationRegistry(await callStationRpc('fueltrans_station_list_v1',{p_workspace_id:workspaceId}),workspaceId);}
+   catch(error){registry=null;fallbackNote=registryFallbackNote(error);}
+  })();
+  return loading;
+ }
+ const render=()=>{
+  if(!form.isConnected||state.active?.workspace_id!==workspaceId)return;
+  const options=stationOptionsFor(registry,currentClient());
+  if(registry&&stationPickerMode(options)==='select')useSelect(options);
+  else{
+   if(registry&&!fallbackNote)fallbackNote=currentClient()?`No ${currentClient()} stations are recorded in Station Manager yet, so Station ID is entered manually.`:'';
+   useManual();
+  }
+ };
+ // Free text until the registry answers; the field is usable throughout.
+ useManual();
+ void load().then(render);
+ return {refresh(){if(registry||fallbackNote)render();else void load().then(render);}};
+}
+
 function createForm(){
  const m=state.active;if(!canCreate(m)){say('Not allowed to create tickets.');return;}
  const forced=clientForMembership(m);
@@ -819,6 +887,8 @@ function createForm(){
  };
  clientSelect.addEventListener('change',syncClientCards);
  syncClientCards();
+ const stationPicker=bindStationPicker27(form,m,()=>clientSelect.value);
+ clientSelect.addEventListener('change',()=>stationPicker.refresh());
  const critical=form.querySelector('#critical-create-fields');const criticalInputs=[...critical.querySelectorAll('input,textarea')];
  const showCritical=()=>{
   const enabled=form.elements.priority.value==='Critical';
