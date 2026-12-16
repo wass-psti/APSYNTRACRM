@@ -3,7 +3,7 @@
  * It is NEVER proof of effective authorization, and this module never invokes
  * frt_request_action or creates a mutation button.
  */
-const financeApprover=new Set(['FINANCE_APPROVER','GENERAL_MANAGER']);
+const financeApprover=new Set(['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER']);
 const financeClose=new Set(['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER']);
 const generalManager=new Set(['GENERAL_MANAGER']);
 const terminal=new Set(['CLOSED','REJECTED']);

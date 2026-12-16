@@ -56,3 +56,10 @@ The existing employee-signed Chromium runtime was reused without extracting sess
 - Made **no** production Auth, account, role, RLS, schema, attendance, finance, fuel, TradeLink, or business-record mutation.
 
 **Decision:** Finance role-label provisioning is **NOT REQUIRED** as a precondition given current deployed workflow semantics. Genuine production QA designation and acceptance transactions remain **BLOCKED**. Next bounded milestone: **CP-CRM-NATIVE-04B4 — Explicit QA Actor/Record Designation, Controlled Signed Transaction Execution, and Cross-Session Operational Closeout**, after bounded account and record approval.
+
+
+## 2026-12-16 update — CP-FRT-APPROVAL-WORKFLOW-01A.6
+
+The earlier capability snapshot predates the Finance Manager parity migration. Forward migration `20261216180001_cp_frt_approval_workflow_01a6_finance_manager_parity.sql` adds the existing `FINANCE_MANAGER` role to Finance approve/reject/revoke and submitted-liquidation approval while retaining `FINANCE_APPROVER` and existing `GENERAL_MANAGER` Finance-stage compatibility. GM verification and revocation remain GM-only.
+
+This is an existing-role capability correction, not Finance role-label provisioning. No user role is reassigned and no production QA transaction is created by the migration. The operational QA actor designation and signed production transaction/readback requirements described above remain separate acceptance gates.

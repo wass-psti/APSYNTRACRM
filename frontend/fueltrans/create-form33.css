@@ -108,3 +108,7 @@
 /* Submit's green/grey states already exist in operational-design02.css
  * (#create-submit:disabled and :not(:disabled) at #15803d), and the dropdown
  * acceptance asserts that exact colour. Nothing is added here. */
+
+/* CP-FT-CREATE-35: `.source-create-stage label {display:grid}` beats the hidden
+ * attribute, so the derived Station Name row needs an explicit rule. */
+.ft-main [data-station-name-field][hidden] { display: none; }

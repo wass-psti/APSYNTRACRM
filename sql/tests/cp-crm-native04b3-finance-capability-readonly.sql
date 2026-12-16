@@ -15,8 +15,8 @@ WITH eligible AS (
 role_capabilities AS (
  SELECT user_id,role,
   role='REQUESTOR' AS may_request,
-  role IN ('FINANCE_APPROVER','GENERAL_MANAGER') AS may_approve,
-  role IN ('FINANCE_APPROVER','GENERAL_MANAGER') AS may_approve_liquidation,
+  role IN ('FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER') AS may_approve,
+  role IN ('FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER') AS may_approve_liquidation,
   role IN ('FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER') AS may_close,
   role='GENERAL_MANAGER' AS may_confirm_transfer
  FROM eligible

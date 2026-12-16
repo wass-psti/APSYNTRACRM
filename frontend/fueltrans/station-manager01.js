@@ -356,3 +356,26 @@ export function validateVariables(vars){
  for(const c of vars){if(!c.label)return 'Every category needs a name.';for(const f of c.fields)if(!f.label)return `Every detail in ${c.label} needs a name.`;}
  return '';
 }
+
+/**
+ * CP-FT-STATION-SAVE-37: fold one saved station into the registry.
+ *
+ * fueltrans_station_save_v1 returns the row exactly as fueltrans_station_list_v1
+ * would (both use private.fueltrans_station_json), so after a save the client no
+ * longer needs a second authorization preflight plus a full-list download. The
+ * record is server-authoritative: parsed and validated like a list entry,
+ * replaced by id or inserted, and kept in the server's order (network, then
+ * upper-cased site id). Returns a new registry; the input is not mutated.
+ */
+export function mergeStationIntoRegistry(registry, saved, workspaceId) {
+ if (!registry || !Array.isArray(registry.stations)) throw Error('No station registry to update.');
+ const station = parseStation(saved, workspaceId);
+ const stations = registry.stations.filter(s => s.id !== station.id);
+ stations.push(station);
+ const key = s => [s.network, s.siteId.toUpperCase()];
+ stations.sort((a, b) => {
+  const [an, as] = key(a), [bn, bs] = key(b);
+  return an < bn ? -1 : an > bn ? 1 : as < bs ? -1 : as > bs ? 1 : 0;
+ });
+ return {...registry, stations};
+}

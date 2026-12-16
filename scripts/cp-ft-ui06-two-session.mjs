@@ -133,6 +133,14 @@ for(const actor of Object.values(actors)){
 }
 console.log('SIGNED_IDENTITIES_LINKED_TO_ISOLATED_MEMBERSHIP PASS');
 
+ // CP-FT-CREATE-33 browser fixture: one synthetic Station Manager row exists
+ // only in this disposable PostgreSQL workspace. No production station data
+ // or production records are read or changed by this acceptance.
+ const browserStationId=randomUUID();
+ sql("insert into private.fueltrans_stations (id,workspace_id,network,site_id,name,created_by,updated_by) values ('"+
+  browserStationId+"','"+workspaceId+"','UNIOIL','TEST07','SYNTHETIC TEST STATION','"+actors.call_center_specialist.id+"','"+actors.call_center_specialist.id+"')");
+ console.log('DISPOSABLE_STATION_MANAGER_BROWSER_FIXTURE PASS');
+
 const reporter=actors.unioil,l1=actors.global_l1_support,l2=actors.local_l2_support,other=actors.aramco,foreign=actors.foreign,admin=actors.admin,callCenter=actors.call_center_specialist,clientManager=actors.client_manager,secondL1=actors.global_l1_competitor;
 const valid=validateSourceTicketDraft({
  client:'UNIOIL',title:'Disposable POS transaction test',
