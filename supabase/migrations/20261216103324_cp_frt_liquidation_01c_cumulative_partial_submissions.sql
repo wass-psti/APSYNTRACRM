@@ -210,7 +210,7 @@ declare r public.frt_requests; reason text; reference text; gm_cleared boolean:=
  else raise exception 'Unsupported request action: %',p_action;
  end if;
  return jsonb_build_object('ok',true);
-end $function$
+end $function$;
 
 CREATE OR REPLACE FUNCTION public.frt_restricted_request_detail(p_workspace_id uuid, p_request_id uuid)
  RETURNS jsonb
@@ -351,7 +351,7 @@ BEGIN
    , 'accounting', public.frt_request_accounting_snapshot(p_workspace_id,r.id)
   )
  );
-END $function$
+END $function$;
 
 CREATE OR REPLACE FUNCTION public.frt_bank_execution_snapshot(p_workspace_id uuid, p_request_id uuid)
  RETURNS jsonb
@@ -393,7 +393,7 @@ BEGIN
   'overdue',CASE WHEN b.id IS NULL OR v_settled THEN false ELSE (b.executed_at+interval '3 days')<now() END,
   'source',CASE WHEN b.id IS NULL THEN 'NO_BANK_EXECUTION' ELSE 'STAFF_RECORDED_BANK_EVIDENCE' END
  );
-END $function$
+END $function$;
 
 CREATE OR REPLACE FUNCTION public.frt_liquidation_aging_company(p_workspace_id uuid, p_company text)
  RETURNS jsonb
@@ -435,7 +435,7 @@ BEGIN
    AND r.finance_approved_at IS NOT NULL
    AND r.archived_at IS NULL AND r.status<>'REJECTED';
  RETURN v_out;
-END $function$
+END $function$;
 
 CREATE OR REPLACE FUNCTION public.frt_board_dashboard_safe(p_workspace_id uuid, p_company text)
  RETURNS jsonb
@@ -577,6 +577,6 @@ BEGIN
   'monthly_trend',v_months
  );
 END;
-$function$
+$function$;
 
 COMMIT;
