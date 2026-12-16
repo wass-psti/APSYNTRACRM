@@ -51,7 +51,7 @@ export function createFundTrackerRegistryHost({loadHost=loadFundTrackerHost}={})
  }
  function syncApprovalCards(container){
    const island=container.closest?.('.frt-ref')?.querySelector('[data-frt-approval-island]');
-   if(approval?.approvalIsland===island&&approval.auth===active.auth&&approval.userId===active.userId&&approval.workspaceId===active.workspaceId)return;
+   if(approval&&approval.approvalIsland===island&&approval.auth===active.auth&&approval.userId===active.userId&&approval.workspaceId===active.workspaceId)return;
    restoreApprovalCards(approval);
    approval=null;
    if(!island)return;
