@@ -120,3 +120,10 @@ test('draft balance markup is distinct from saved balance and escapes source dat
  assert.match(html,/Cumulative submitted/);
  assert.match(html,/data-frt-liquidation-previous-spent="0.00"/);
 });
+
+test('saved liquidation summary distinguishes To Return, Excess and Balanced states',()=>{
+ const base={...snapshot,submissionCount:1,submissions:[]};
+ assert.match(renderFRTLiquidationForm({...base,spentAmount:'30.00',remainingAmount:'70.00',settled:false}),/To Return/);
+ assert.match(renderFRTLiquidationForm({...base,spentAmount:'105.00',remainingAmount:'-5.00',settled:true,reconciliationState:'OVERAGE_RECORDED'}),/Excess/);
+ assert.match(renderFRTLiquidationForm({...base,spentAmount:'100.00',remainingAmount:'0.00',settled:true,reconciliationState:'BALANCED'}),/Balanced/);
+});
