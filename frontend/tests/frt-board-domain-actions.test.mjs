@@ -14,7 +14,7 @@ const raw={id,workspace_id:ws,company_code:'PSTI',voucher_no:'FRT-1',title:'Test
  workflow:codes.map(code=>({code,eligible:['approve','reject'].includes(code),
  authority:'SERVER_ROLE_AND_LIFECYCLE_PREVIEW_ONLY'}))};
 const existingDetail=projectFRTRequestDetail(raw,{requestId:id,companyCode:'PSTI',workspaceId:ws,role:'FINANCE_APPROVER'});
-function fixture({role='FINANCE_APPROVER',changed=false,denied=false,receipt={ok:true},expired=false}={}){
+function fixture({role='FINANCE_APPROVER',changed=false,denied=false,receipt={ok:true},expired=false,detailRaw=raw}={}){
  const calls=[];let reads=0;
  const auth={userId:user,async getVerifiedUser(){return {id:user};}};
  const api={async context(){return {user_id:user,workspace_id:ws,profile:{status:'active'}};},
@@ -22,7 +22,7 @@ function fixture({role='FINANCE_APPROVER',changed=false,denied=false,receipt={ok
    if(name==='frt_bootstrap')return {membership:{user_id:user,workspace_id:ws,
     status:'active',enabled:true,role},companies:[{code:'PSTI'}]};
    if(name==='frt_restricted_request_detail'){
-    reads++;return changed?{...raw,status:'REJECTED'}:raw;
+    reads++;return changed?{...detailRaw,status:'REJECTED'}:detailRaw;
    }
    if(name==='frt_request_action'){
     if(denied)throw Object.assign(new Error('denied'),{status:403});
@@ -86,4 +86,20 @@ test('denied, failed and ambiguous financial actions are never silently retried'
   const f=fixture();await assert.rejects(()=>run(f,{remarks}),{status:400});assert.equal(f.calls.length,0);
  }
  const f=fixture();await run(f,{action:'reject',reason:'Not eligible',remarks:'Ignored'});assert.deepEqual(f.calls.at(-1).args.p_payload,{reason:'Not eligible'});
+});
+
+test('GM approval sends bounded remarks and reference using the existing signed action',async()=>{
+ const detailRaw={...raw,status:'IN_PROGRESS',finance_approved_at:'2026-12-01T00:00:00Z',
+  workflow:codes.map(code=>({code,eligible:code==='transfer',authority:'SERVER_ROLE_AND_LIFECYCLE_PREVIEW_ONLY'}))};
+ const role='GENERAL_MANAGER';
+ const existingDetail=projectFRTRequestDetail(detailRaw,{requestId:id,companyCode:'PSTI',workspaceId:ws,role});
+ assert.equal(existingDetail.status,'PASS');
+ for(const [remarks,reference,payload] of [['  Approved  ','  GM-1  ',{remarks:'Approved',reference:'GM-1'}],[' ','',{}]]){
+  const f=fixture({role,detailRaw});await run(f,{role,existingDetail,action:'transfer',remarks,reference});
+  assert.deepEqual(f.calls.at(-1).args.p_payload,payload);
+ }
+ for(const patch of [{remarks:'x'.repeat(501)},{remarks:42},{reference:'x'.repeat(121)}]){
+  const f=fixture({role,detailRaw});await assert.rejects(()=>run(f,{role,existingDetail,action:'transfer',...patch}),{status:400});
+  assert.equal(f.calls.length,0);
+ }
 });

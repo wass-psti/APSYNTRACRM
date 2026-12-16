@@ -89,3 +89,8 @@ echo "CP-FRT-LIQUIDATION-01A.2 disposable acceptance passed."
 psql_in -q < supabase/migrations/20261216103324_cp_frt_liquidation_01c_cumulative_partial_submissions.sql
 psql_in < sql/tests/cp-frt-liquidation-01c-disposable.sql
 echo "CP-FRT-LIQUIDATION-01C disposable PostgreSQL acceptance passed."
+
+# Approval candidate acceptance runs only after the registered baseline checks.
+psql_in -q < supabase/migration-candidates/cp-frt-approval-workflow-01a-transactional.sql
+psql_in < sql/tests/cp-frt-approval-workflow-01a-disposable.sql
+echo "CP-FRT-APPROVAL-WORKFLOW-01A disposable acceptance passed."

@@ -1,0 +1,54 @@
+-- Run only in disposable PostgreSQL after the qualified cumulative migration and approval candidate.
+BEGIN;
+DO $test$
+DECLARE ws uuid; requester uuid; finance uuid; gm uuid; company record; req uuid; d jsonb; b jsonb; stamp text; denied boolean; n integer:=0;
+BEGIN
+ SELECT id INTO STRICT ws FROM public.workspaces LIMIT 1;
+ SELECT id INTO STRICT requester FROM auth.users ORDER BY id LIMIT 1;
+ SELECT id INTO STRICT finance FROM auth.users WHERE id<>requester ORDER BY id LIMIT 1;
+ SELECT id INTO STRICT gm FROM auth.users WHERE id NOT IN (requester,finance) ORDER BY id LIMIT 1;
+ INSERT INTO public.frt_memberships(workspace_id,user_id,role,enabled,status) VALUES
+ (ws,requester,'FINANCE_APPROVER',true,'active'),(ws,finance,'FINANCE_APPROVER',true,'active'),(ws,gm,'GENERAL_MANAGER',true,'active')
+ ON CONFLICT(workspace_id,user_id) DO UPDATE SET role=excluded.role,enabled=true,status='active';
+ FOR company IN SELECT id,code FROM public.frt_companies WHERE workspace_id=ws AND code IN ('WAO','WASS','PSTI') LOOP
+ INSERT INTO public.frt_requests(workspace_id,company_id,requestor_id,voucher_no,title,department,fund_source,date_needed,description,total_amount)
+ VALUES(ws,company.id,requester,'DV-APPROVAL-'||gen_random_uuid(),'Approval QA','IT','OPEX',CURRENT_DATE,'Disposable only',100.00) RETURNING id INTO req;
+ PERFORM set_config('request.jwt.claim.sub',requester::text,true);
+ d:=public.frt_restricted_request_detail(ws,req);
+ IF d->'workflow'->0->>'eligible' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'Self approval preview mismatch'; END IF;
+ denied:=false;
+ BEGIN PERFORM public.frt_request_action(ws,req,'approve','{}'); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'Self approval accepted'; END IF;
+ PERFORM set_config('request.jwt.claim.sub',finance::text,true);
+ d:=public.frt_restricted_request_detail(ws,req);
+ IF d->>'status' IS DISTINCT FROM 'PENDING_APPROVAL' OR d->'workflow'->0->>'eligible' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Pending Finance mismatch'; END IF;
+ PERFORM public.frt_request_action(ws,req,'approve','{"remarks":"Finance QA"}');
+ d:=public.frt_restricted_request_detail(ws,req);
+ IF d->>'status' IS DISTINCT FROM 'IN_PROGRESS' OR d->>'finance_approved_at' IS NULL OR d->>'transfer_confirmed_at' IS NOT NULL THEN RAISE EXCEPTION 'Finance stage mismatch'; END IF;
+ IF (SELECT count(*) FROM public.frt_audit_logs WHERE workspace_id=ws AND fund_request_id=req AND action='FINANCE_APPROVED' AND details->>'remarks'='Finance QA')<>1 THEN RAISE EXCEPTION 'Finance audit mismatch'; END IF;
+ denied:=false;
+ BEGIN PERFORM public.frt_request_action(ws,req,'approve','{}'); EXCEPTION WHEN raise_exception THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'Duplicate Finance decision accepted'; END IF;
+ PERFORM set_config('request.jwt.claim.sub',gm::text,true);
+ d:=public.frt_restricted_request_detail(ws,req);
+ IF d->'workflow'->3->>'eligible' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'GM preview mismatch'; END IF;
+ PERFORM public.frt_request_action(ws,req,'transfer','{"remarks":"GM QA","reference":"GM-QA"}');
+ d:=public.frt_restricted_request_detail(ws,req);
+ b:=public.frt_bank_execution_snapshot(ws,req);
+ IF d->>'status' IS DISTINCT FROM 'IN_PROGRESS' OR d->>'transfer_confirmed_at' IS NULL OR b->>'recorded' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'Premature release'; END IF;
+ IF (SELECT count(*) FROM public.frt_audit_logs WHERE workspace_id=ws AND fund_request_id=req AND action='GM_VERIFIED' AND details->>'remarks'='GM QA' AND details->>'reference'='GM-QA')<>1 THEN RAISE EXCEPTION 'GM audit mismatch'; END IF;
+ stamp:=to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"');
+ PERFORM public.frt_record_bank_execution(ws,req,jsonb_build_object('bankName','QA bank','transactionReference','QA reference','executedAt',stamp));
+ d:=public.frt_restricted_request_detail(ws,req); b:=public.frt_bank_execution_snapshot(ws,req);
+ IF d->>'status' IS DISTINCT FROM 'DONE' OR b->>'recorded' IS DISTINCT FROM 'true' OR (b->>'deadlineAt')::timestamptz-(b->>'executedAt')::timestamptz IS DISTINCT FROM interval '72 hours' THEN RAISE EXCEPTION 'Release mismatch'; END IF;
+ IF d->'workflow'->1->>'eligible' IS DISTINCT FROM 'false' OR d->'workflow'->4->>'eligible' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'Released reversal preview mismatch'; END IF;
+ denied:=false;
+ BEGIN PERFORM public.frt_request_action(ws,req,'transfer/revoke','{"reason":"QA reversal"}'); EXCEPTION WHEN check_violation THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'Released reversal accepted'; END IF;
+ PERFORM public.frt_record_bank_execution(ws,req,jsonb_build_object('bankName','QA bank','transactionReference','QA reference','executedAt',stamp));
+ IF (SELECT count(*) FROM public.frt_bank_executions WHERE workspace_id=ws AND fund_request_id=req)<>1 THEN RAISE EXCEPTION 'Duplicate bank evidence'; END IF;
+ n:=n+1;
+ END LOOP;
+ IF n<>3 THEN RAISE EXCEPTION 'Expected three company workflows, got %',n; END IF;
+END $test$;
+ROLLBACK;
