@@ -24,3 +24,12 @@ The centralized permission matrix was inspected and is proposal-only; it cannot 
 ## Qualification
 
 Candidate includes the earlier inventory helper and tests from PR #1553. Run focused new role-choice and previous inventory tests, complete frontend regression, relevant database and release qualification, then merge the cumulative candidate to public main without redundant independent merges. Exact hosted assets and signed desktop/tablet/mobile role editor and readback remain separate acceptance gates. The production inventory from the preceding checkpoint identified two enabled GENERAL_MANAGER, three FINANCE_MANAGER, four REQUESTOR workspace rows and no FINANCE_APPROVER workspace rows; legacy global rows were 35 enabled and one disabled REQUESTOR. These are aggregate stored counts, not effective user grants.
+
+
+## 2026-12-16 amendment — CP-FRT-APPROVAL-WORKFLOW-01A.6
+
+The earlier statement that no Finance Manager approval capability was granted describes the prior role-consolidation scope and is superseded for Finance-stage actions by CP-FRT-APPROVAL-WORKFLOW-01A.6.
+
+The existing `FINANCE_MANAGER` and legacy `FINANCE_APPROVER` role values now share Finance approval, Finance approval revocation, request rejection, and submitted-liquidation approval. `GENERAL_MANAGER` retains its existing Finance-stage compatibility. GM verification and its revocation remain exclusive to `GENERAL_MANAGER`.
+
+No role values, role assignments, central module-role assignments, grants, RLS policies, workspace membership rules, bootstrap identities, or administrator privileges are added or changed. Existing closure and bank-execution behavior remains unchanged.
