@@ -1,0 +1,37 @@
+-- Existing isolated FRT/OI fixture only. No production execution.
+BEGIN;
+DO $$ BEGIN
+ IF (SELECT count(*) FROM public.workspaces)<>1 OR EXISTS(SELECT 1 FROM public.order_intake_orders)
+ THEN RAISE EXCEPTION 'Disposable fixture required'; END IF;
+END $$;
+INSERT INTO public.workspace_members(workspace_id,user_id,active)
+ VALUES('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002',true);
+INSERT INTO public.order_intake_legacy_orders(id,workspace_id,source_key,payload) VALUES
+ ('10000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-000000000001','synthetic-vat-legacy','{"identity":{"key":"synthetic-vat-legacy"},"provenance":{"boardId":"3670228015"},"values":{"poNumber":"PO-VAT-LEGACY","clientName":"Synthetic legacy","currency":"PHP","poAmount":"112.123","vatAmount":"0.00","procurementExpenses":"40.00"},"sourceArchiveState":false}');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
+SET LOCAL ROLE authenticated;
+DO $test$
+DECLARE
+ p jsonb:='{"poNumber":"PO-VAT-NATIVE","clientName":"Synthetic","company":"WASS","industry":"Water","currency":"PHP","poDate":"2099-01-01","dateReceived":"2099-01-01","deliveryDate":"2099-01-02","poAmount":"112.00","procurementExpenses":"5.00","status":"Working on it","vatRate":"0","vatClassification":"Zero-rated"}';
+ k uuid:='10000000-0000-4000-8000-000000000010';
+ r public.order_intake_orders; updated public.order_intake_orders; h public.order_intake_operational_registry;
+BEGIN
+ r:=public.order_intake_create_idempotent(p,k);
+ IF r.vat_classification IS DISTINCT FROM 'Zero-rated' OR r.vat_amount<>0 OR r.vat_exclusive_amount<>112 OR r.gross_profit<>107 THEN RAISE EXCEPTION 'Zero-rated create failed'; END IF;
+ IF (public.order_intake_create_idempotent(p,k)).id<>r.id THEN RAISE EXCEPTION 'Idempotency failed'; END IF;
+ updated:=public.order_intake_update_details(r.id,'{"vatClassification":"VAT-exempt","vatRate":"0"}',r.revision);
+ IF updated.vat_classification IS DISTINCT FROM 'VAT-exempt' OR updated.vat_amount<>0 OR updated.revision<>r.revision+1 THEN RAISE EXCEPTION 'Exempt update failed'; END IF;
+ updated:=public.order_intake_update_details(r.id,'{"vatClassification":"VATable","vatRate":"12"}',updated.revision);
+ IF updated.vat_classification IS DISTINCT FROM 'VATable' OR updated.vat_amount<>12 OR updated.gross_profit<>95 THEN RAISE EXCEPTION 'VATable update failed'; END IF;
+ BEGIN
+  PERFORM public.order_intake_update_details(r.id,'{"vatClassification":"VAT-exempt","vatRate":"12"}',updated.revision);
+  RAISE EXCEPTION 'Inconsistent classification accepted';
+ EXCEPTION WHEN check_violation THEN NULL; END;
+ IF NOT EXISTS(SELECT 1 FROM public.order_intake_operational_registry WHERE id=r.id AND vat_classification='VATable') THEN RAISE EXCEPTION 'Native classification readback failed'; END IF;
+ h:=public.order_intake_legacy_update_details('10000000-0000-4000-8000-000000000004',1,'{"vat_rate":"0","vat_classification":"Zero-rated"}'::jsonb);
+ IF h.vat_classification IS DISTINCT FROM 'Zero-rated' OR h.po_amount IS DISTINCT FROM '112.123' OR h.procurement_expenses IS DISTINCT FROM '40.00' THEN RAISE EXCEPTION 'Historical classification or reported value preservation failed'; END IF;
+ h:=public.order_intake_legacy_update_details(h.id,h.revision,'{"vat_classification":"VAT-exempt"}'::jsonb);
+ IF h.vat_classification IS DISTINCT FROM 'VAT-exempt' OR h.vat_rate IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'Historical exempt readback failed'; END IF;
+END $test$;
+RESET ROLE;
+ROLLBACK;

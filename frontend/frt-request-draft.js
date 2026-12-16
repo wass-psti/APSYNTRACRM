@@ -49,6 +49,9 @@ function projectDraft(value) {
   for (const [key, max] of Object.entries(safeFields)) {
     fields[key] = boundedText(value[key], max);
   }
+  for(const [key,max] of Object.entries({poExpenseNumber:180,poExpenseOrderId:36,poExpenseRecordKind:6})){
+    if(typeof value[key]==='string')fields[key]=boundedText(value[key],max);
+  }
   fields.companyCode = value.companyCode;
   fields.items = value.items.map(item => ({
     category: boundedText(item?.category, 180),
@@ -214,6 +217,7 @@ function formDraft(form, step) {
     department: String(data.get('department') || ''),
     description: String(data.get('description') || ''),
     orderIntakeNo: String(data.get('orderIntakeNo') || ''),
+    ...Object.fromEntries(['poExpenseNumber','poExpenseOrderId','poExpenseRecordKind'].filter(key=>data.has(key)||form.elements?.namedItem(key)?.value).map(key=>[key,String(data.get(key)??form.elements?.namedItem(key)?.value??'')])),
     recipientName: String(data.get('recipientName') || ''),
     recipientBank: String(data.get('recipientBank') || ''),
     items: data.getAll('expenseCategory').map((category, index) => ({

@@ -123,3 +123,39 @@ SQL
 } | psql_in -q
 psql_in < sql/tests/cp-frt-requestor-edit-01a-disposable.sql
 echo "CP-FRT-REQUESTOR-EDIT-01A owner-only atomic edit disposable acceptance PASS."
+
+# CP-FRT-OI-PO-VAT-01B: reuse the same disposable container and actual registry migrations.
+psql_in -q <<'SQL'
+GRANT USAGE ON SCHEMA auth,private TO authenticated;
+GRANT EXECUTE ON FUNCTION private.frt_has_membership(uuid) TO authenticated;
+CREATE FUNCTION public.current_workspace_id(actor uuid) RETURNS uuid LANGUAGE sql STABLE AS $$
+ SELECT CASE WHEN actor IN ('00000000-0000-4000-8000-000000000002'::uuid,'00000000-0000-4000-8000-000000000003'::uuid) THEN '00000000-0000-4000-8000-000000000001'::uuid ELSE NULL END
+$$;
+CREATE FUNCTION public.has_module_access(module_name text,actor uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
+ SELECT module_name='order-intake' AND actor IN ('00000000-0000-4000-8000-000000000002'::uuid,'00000000-0000-4000-8000-000000000003'::uuid)
+$$;
+CREATE FUNCTION public.is_platform_admin(actor uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
+ SELECT actor='00000000-0000-4000-8000-000000000002'::uuid
+$$;
+CREATE TABLE public.workspace_members(workspace_id uuid,user_id uuid,active boolean);
+CREATE TABLE public.profiles(id uuid PRIMARY KEY,display_name text,email text,status text);
+ALTER TABLE public.frt_voucher_counters DROP CONSTRAINT frt_voucher_counters_pkey;
+ALTER TABLE public.frt_voucher_counters ADD COLUMN voucher_month integer NOT NULL DEFAULT 1;
+ALTER TABLE public.frt_voucher_counters ADD PRIMARY KEY(workspace_id,company_id,voucher_year,voucher_month);
+SQL
+psql_in -q < supabase/migrations/20261019112718_m195_order_intake_readonly_foundation.sql
+psql_in -q < supabase/migrations/20261124075640_cp_oi_native_02f_legacy_read.sql
+psql_in -q < supabase/migrations/20261124110118_cp_oi_native_05a_operational_lifecycle.sql
+psql_in -q < supabase/migrations/20261204042120_cp_oi_ui_01b2_historical_details.sql
+psql_in -q < supabase/migrations/20261209094615_cp_frt_request_optional_payee.sql
+psql_in -q < supabase/migration-candidates/cp-frt-oi-po-vat-01b-linkage.sql
+psql_in < sql/tests/cp-frt-oi-po-vat-01b-disposable.sql
+echo "CP-FRT-OI-PO-VAT-01B disposable linked expense acceptance PASS."
+
+# Rehearse the classified VAT schema in the same disposable database.
+psql_in -q < supabase/migrations/20261020022044_m19511_order_intake_create_rpc_permission_disabled.sql
+psql_in -q < supabase/migrations/20261022093930_order_intake_update_details_authorized_20261022.sql
+psql_in -q < supabase/migrations/20261023032352_order_intake_idempotent_create.sql
+psql_in -q < supabase/migration-candidates/cp-frt-oi-po-vat-01b-vat-classification.sql
+psql_in < sql/tests/cp-frt-oi-po-vat-01b-vat-disposable.sql
+echo "CP-FRT-OI-PO-VAT-01B classified VAT disposable acceptance PASS."

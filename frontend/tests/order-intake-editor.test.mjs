@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {orderEditorDraft,validateOrderDraft,orderEditorMarkup,createOrderEditorSave,nativeEditable} from '../order-intake-editor.js';
 import {renderOrderIntake} from '../order-intake-ui.js';
 import {parseOrderIntakeRoute} from '../order-intake-route.js';
-const draft={...orderEditorDraft(),poNumber:'00001',clientName:'Client <A>',company:'Company',industry:'Water',currency:'PHP',
+const draft={...orderEditorDraft(),poNumber:'00001',clientName:'Client <A>',company:'Company',industry:'Water',currency:'PHP',vatRate:'12',
  poDate:'2026-11-24',dateReceived:'2026-11-24',deliveryDate:'2026-12-01',poAmount:'112.00',procurementExpenses:'5.00'};
 const record={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',workspace_id:'w',record_kind:'native',archived:false,revision:1,
  po_number:'00001',client_name:'Client <A>',company:'Company',industry:'Water',po_date:draft.poDate,date_received:draft.dateReceived,
@@ -21,8 +21,11 @@ test('editor validates all backend fields and computes exact financials',()=>{
 });
 test('workspace suggestions are sourced dynamically and currency requires an explicit choice',()=>{
  assert.equal(orderEditorDraft().currency,'');
- assert.equal(orderEditorDraft().vatRate,'12');
+ assert.equal(orderEditorDraft().vatRate,'');
  const html=orderEditorMarkup(draft,{clientName:['Client A'],company:['WASS','PSTI'],industry:['Mining'],accountManager:['Dana Reyes']});
+ assert.match(html,/datalist id="oi-vat-rates"/);
+ assert.match(html,/option value="12" label="12% VAT"/);
+ assert.match(html,/option value="0" label="0% — no VAT charged"/);
  assert.match(html,/datalist id="oi-suggestions-company"/);
  assert.match(html,/value="WASS"/);
  assert.match(html,/value="Dana Reyes"/);
@@ -77,4 +80,13 @@ test('simultaneous submit produces only one write',async()=>{
  await assert.rejects(save(draft),/already in progress/);
  release(record);
  assert.equal(await pending,record);
+});
+
+test('VAT requires explicit rate on create and preserves persisted rates on edit',()=>{
+ assert.throws(()=>validateOrderDraft({...draft,vatRate:''}),/valid VAT rate/);
+ assert.deepEqual(validateOrderDraft({...draft,vatRate:'0'}).preview,{vatExclusiveAmount:'112.00',vatAmount:'0.00',grossProfit:'107.00'});
+ assert.equal(validateOrderDraft({...draft,vatRate:'5.5'}).order.vatRate,'5.5');
+ assert.equal(orderEditorDraft(record).vatRate,'12.0000');
+ assert.equal(orderEditorDraft({...record,vat_rate:'0.0000'}).vatRate,'0.0000');
+ assert.equal(orderEditorDraft({...record,vat_rate:'5.5000'}).vatRate,'5.5000');
 });

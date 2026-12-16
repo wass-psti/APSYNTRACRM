@@ -528,7 +528,8 @@ try{
    // CP-CRM-FLUID-LAYOUT-01B: this fixture loads the shared CRM stylesheet.
    // Desktop drawers use 72rem (1152px) with a 48px viewport inset;
    // tablets and phones remain full width. Match the dedicated fluid-layout test.
-   const expectedWidth=width>920?Math.min(1152,width-48):width;
+   const rootFontSize=await page.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).fontSize));
+   const expectedWidth=width>920?Math.min(72*rootFontSize,width-48):width;
    // Chromium may acknowledge viewport changes before responsive CSS has laid out.
    // Wait for the actual geometry, keeping the exact width contract mandatory.
    await page.waitForFunction(({width,expectedWidth,mode})=>{
@@ -549,12 +550,14 @@ try{
     const visible=e=>e.getBoundingClientRect().width>0;
     return {
      width:element.getBoundingClientRect().width,area:s.clientWidth,scroll:s.scrollWidth,
+     rootFontSize:parseFloat(getComputedStyle(document.documentElement).fontSize),
      field:field.getBoundingClientRect().height,checkbox:chip.getBoundingClientRect().height,
      scheme:getComputedStyle(element).colorScheme,compact:visible(mobile),
      headerY:element.querySelector(".pl-drawer-header").getBoundingClientRect().top
     };
    });
-   assert.ok(Math.abs(m.width-expectedWidth)<=1,`drawer width ${m.width}; expected ${expectedWidth} at ${width}px in ${mode}`);
+   assert.ok(Math.abs(m.width-expectedWidth)<=1,`drawer width ${m.width} differs from ${expectedWidth} at ${width} in ${mode}`);
+   assert.equal(m.rootFontSize,rootFontSize);
    assert.ok(m.scroll<=m.area+1,"drawer content clips at "+width+" in "+mode);
    assert.ok(m.field>=38&&m.field<=48,"lead name must stay one normal-height control");
    assert.ok(m.checkbox>=15&&m.checkbox<=20,"assignee checkbox must not stretch with the row");
