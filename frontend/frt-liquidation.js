@@ -93,28 +93,63 @@ export async function loadFRTLiquidation({auth,api,workspaceId,requestId,allowed
   (data.revision!==null&&typeof data.revision!=='string'))
   throw err('Liquidation readback contract is invalid.',409);
  const requested=cents(data.requestedAmount),spent=cents(data.spentAmount),remaining=signedCents(data.remainingAmount);
+ const expectedState=data.submissionCount===0?'NOT_SUBMITTED':
+  remaining===0n?'BALANCED':remaining<0n?'OVERAGE_RECORDED':'UNLIQUIDATED';
  if(requested-spent!==remaining||data.settled!==(spent>=requested)||
+  data.reconciliationState!==expectedState||
+  (data.settled&&data.eligible)||
   (data.latestSubmissionId!==null&&!uuid.test(data.latestSubmissionId))||
   (data.submissions.length>0&&data.latestSubmissionId!==data.submissions.at(-1).id)||
   (data.submissions.length===0&&data.latestSubmissionId!==null))
   throw err('Cumulative liquidation balance is inconsistent.',409);
- let cumulative=0n;
+ let cumulative=0n,previousSubmittedAt=0;
+ const historyPaths=new Set();
  for(const entry of data.submissions){
+  const submittedAt=Date.parse(entry?.submittedAt||'');
   if(!entry||!uuid.test(entry.id||'')||typeof entry.revision!=='string'||
-   typeof entry.submittedAt!=='string'||typeof entry.totalSpent!=='string'||
-   !amount.test(entry.totalSpent)||typeof entry.cumulativeSpentAmount!=='string'||
-   !amount.test(entry.cumulativeSpentAmount)||typeof entry.remainingAmount!=='string'||
-   !signedAmount.test(entry.remainingAmount)||!Array.isArray(entry.items)||
-   !Array.isArray(entry.attachments))
+   !Number.isFinite(Date.parse(entry.revision))||!Number.isFinite(submittedAt)||
+   submittedAt<=previousSubmittedAt||typeof entry.totalSpent!=='string'||
+   !amount.test(entry.totalSpent)||cents(entry.totalSpent)<=0n||
+   typeof entry.cumulativeSpentAmount!=='string'||!amount.test(entry.cumulativeSpentAmount)||
+   typeof entry.remainingAmount!=='string'||!signedAmount.test(entry.remainingAmount)||
+   !Array.isArray(entry.items)||entry.items.length<1||entry.items.length>100||
+   !Array.isArray(entry.attachments)||
+   (entry.reviewedAt!==null&&entry.reviewedAt!==undefined&&!Number.isFinite(Date.parse(entry.reviewedAt))))
    throw err('Liquidation submission history contract is invalid.',409);
+  previousSubmittedAt=submittedAt;
+  let receiptTotal=0n;
+  for(const item of entry.items){
+   if(!item||typeof item.amount!=='string'||!amount.test(item.amount)||cents(item.amount)<=0n)
+    throw err('Liquidation receipt history contains an invalid amount.',409);
+   receiptTotal+=cents(item.amount);
+  }
+  if(receiptTotal!==cents(entry.totalSpent))
+   throw err('Liquidation receipt totals differ from the saved submission.',409);
   cumulative+=cents(entry.totalSpent);
   if(cents(entry.cumulativeSpentAmount)!==cumulative||
    signedCents(entry.remainingAmount)!==requested-cumulative)
    throw err('Liquidation submission history does not reconcile.',409);
+  for(const file of entry.attachments){
+   if(!file||typeof file.path!=='string'||!file.path.startsWith(workspaceId+'/'+requestId+'/'))
+    throw err('Liquidation submission attachment history is invalid.',409);
+   historyPaths.add(file.path);
+  }
  }
  if(cumulative!==spent)throw err('Cumulative liquidation history differs from the saved balance.',409);
+ if(data.submissions.length>0){
+  const canonical=rows=>JSON.stringify(rows.map(row=>({
+   description:row.description,vendor:row.vendor??null,orInvoiceNo:row.orInvoiceNo??null,
+   receiptDate:row.receiptDate??null,amount:row.amount,requestedAmount:row.requestedAmount??null,
+   vendorAddress:row.vendorAddress??null,vendorTin:row.vendorTin??null
+  })));
+  if(canonical(data.items)!==canonical(data.submissions.at(-1).items))
+   throw err('Current liquidation receipts differ from the latest submission snapshot.',409);
+ }
  if(data.detailVersion!==1)throw err('Liquidation details contract is unsupported.',409);
  validateLiquidationAttachmentSnapshot(data.attachments,workspaceId,requestId);
+ const savedPaths=new Set(data.attachments.map(file=>file.path));
+ if([...historyPaths].some(path=>!savedPaths.has(path)))
+  throw err('Liquidation attachment history differs from saved attachments.',409);
  return data;
 }
 export async function downloadFRTLiquidationAttachment({auth,api,transport,workspaceId,requestId,allowedRequestIds,attachmentId}){
