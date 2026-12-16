@@ -7,7 +7,7 @@ import {ApiError} from './session.js';
 import {validUuid} from './data.js';
 import {normalizeServerWorkspaceCatalog,validateWorkspaceProposal,
  WS01_DISCOVERY_ENABLED,WS01_CREATION_ENABLED,WS01_SWITCHING_ENABLED
-} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01';
+} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01-cp-form-dismissal-01a';
 
 const fail=(message,status=403)=>{throw new ApiError(message,status);};
 

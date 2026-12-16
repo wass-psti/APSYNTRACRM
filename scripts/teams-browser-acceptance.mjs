@@ -151,8 +151,9 @@ try{
    }
    throw Error('Unexpected operation');
   }};
+  let outerCloses=0;
   const c=new TeamsController({api,auth:{isSignedIn:true,userId:actor,getVerifiedUser:async()=>({id:actor})},
-   getContext:()=>({user_id:actor,workspace_id:ws}),getBoards:()=>[]});
+   getContext:()=>({user_id:actor,workspace_id:ws}),getBoards:()=>[],onClose:()=>{outerCloses++;}});
   const host=document.querySelector('#teams-route-host');
   c.mount(host);await c.load();
   const dialog=host.querySelector('.teams-dialog'),field=host.querySelector('#teams-user-search');
@@ -165,6 +166,10 @@ try{
   const quiet=changes===0&&host.querySelector('.teams-dialog')===dialog&&document.activeElement===field&&field.selectionStart===2&&table.scrollTop===scroll;
   c.ask('New team','Enter team name','create',{},'<input name="name" value="Fixture team">');
   const input=host.querySelector('input[name="name"]');input.value='Unsaved draft';
+  host.querySelector('[data-teams-backdrop]').click();
+  if(outerCloses!==0||input.value!=='Unsaved draft'||!input.isConnected)
+   throw Error('Teams backdrop dismissed an editor or lost its draft');
+
   const deferred=await c.load({background:true})===false&&host.querySelector('input[name="name"]')===input&&input.value==='Unsaved draft';
   c.closeDialog();
   const write=c.mutate('create',{name:'Fixture team'});

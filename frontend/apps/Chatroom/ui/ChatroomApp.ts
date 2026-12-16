@@ -2344,13 +2344,12 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           {
             className: "chatroom-group-dialog-backdrop",
             role: "presentation",
-            onMouseDown: (event: {
+            onPointerDown: (event: {
               target: EventTarget | null;
               currentTarget: EventTarget | null;
+              preventDefault: () => void;
             }) => {
-              if (!creatingGroup && event.target === event.currentTarget) {
-                setGroupDialogOpen(false);
-              }
+              if (event.target === event.currentTarget) event.preventDefault();
             },
           },
           h(

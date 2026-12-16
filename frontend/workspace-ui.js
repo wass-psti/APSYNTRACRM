@@ -1,3 +1,4 @@
+import {isOverlayDismissClick} from './form-dismissal.js';
 /** Signed workspace catalog and lifecycle interface.
  * Discovery and creation use separately authorized server contracts; selection,
  * configuration and invitation delivery retain their explicit safety boundaries.
@@ -240,7 +241,7 @@ function panel(html,kind){
  activeOverlay=layer;
  document.body.append(layer);
  layer.addEventListener('click',e=>{
-  if(e.target===layer||e.target.closest('[data-ws01-close]'))closeWorkspacePanels();
+  if(isOverlayDismissClick(e,layer,'[data-ws01-close]',{allowBackdrop:!layer.querySelector('form')}))closeWorkspacePanels();
  });
  layer.addEventListener('keydown',e=>{
   if(e.defaultPrevented||e.isComposing)return;
