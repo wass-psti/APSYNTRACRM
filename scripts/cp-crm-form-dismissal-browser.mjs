@@ -88,7 +88,7 @@ try{
   await page.fill('[name=description]','Keep this draft until explicit dismissal.');
   await outside();
   assert.equal(await page.inputValue('[name=description]'),'Keep this draft until explicit dismissal.');
-  assert.deepEqual(await page.evaluate(()=>window.fixture.events),{saves:[],submits:0});
+  assert.deepEqual(await page.evaluate(()=>window.fixture.events),{saves:[],clears:0,submits:0});
   await page.getByRole('button',{name:'Close dialog'}).click();
   assert.equal(await view.count(),0);
   assert.equal(await page.locator('#open-form').evaluate(el=>el===document.activeElement),true);
@@ -111,12 +111,15 @@ try{
   await page.selectOption('[name=companyCode]','WAO');
   await page.selectOption('[name=expenseCategory]',{index:1});
   await page.fill('[name=expenseAmount]','125');
+  await page.fill('[name=dateNeeded]','2026-12-17');
+  await page.selectOption('[name=fundSource]',{index:1});
+  await page.evaluate(()=>window.fixture.wizard.setStep(2));
+  await page.fill('[name=recipientAccount]','123456789');
   await page.evaluate(()=>window.fixture.wizard.setStep(3));
+  await page.selectOption('[name=department]',{index:1});
   await page.fill('[name=description]','Submitted draft must not be restored.');
-  await page.evaluate(()=>document.querySelector('#modal-form').dispatchEvent(
-   new Event('submit',{bubbles:true,cancelable:true})
-  ));
-  await page.waitForFunction(()=>!document.querySelector('.modal-backdrop'));
+  await page.getByRole('button',{name:'Save changes'}).click();
+  await view.waitFor({state:'detached',timeout:5000});
   const afterSubmit=await page.evaluate(()=>window.fixture.events);
   assert.equal(afterSubmit.submits,2);
   assert.equal(afterSubmit.clears,1);
