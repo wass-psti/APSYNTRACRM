@@ -34,20 +34,34 @@ function renderSupportingDocuments(attachments){
   '<label class="field">Add supporting documents<input id="frt-liquidation-documents" name="frtLiquidationDocuments" type="file" accept="image/*,application/pdf,.pdf" multiple data-frt-liquidation-files'+(attachments.length>=FRT_LIQUIDATION_FILE_LIMIT?' disabled':'')+'></label>'+
   '<ul class="frt-collab-thread" data-frt-staged-files></ul><p role="status" aria-live="polite" data-frt-file-status>'+attachments.length+' of 20 documents</p></fieldset>';
 }
+function renderFRTLiquidationHistory(submissions=[]){
+ if(!Array.isArray(submissions)||!submissions.length)return '';
+ return '<section class="frt-liquidation-history" data-frt-submission-history aria-label="Previous liquidation submissions"><h3>'+icon('history')+'Submission history</h3>'+
+  submissions.map((submission,index)=>'<article class="frt-liquidation-history-entry"><header><strong>Submission '+(index+1)+'</strong><span>'+escape(submission.submittedAt||'')+'</span><span class="frt-liquidation-review-state">'+(submission.reviewedAt?'Reviewed':'Awaiting review')+'</span></header>'+
+   '<div class="frt-liquidation-history-metrics"><span>Receipt total <strong>₱'+escape(submission.totalSpent)+'</strong></span><span>Cumulative submitted <strong>₱'+escape(submission.cumulativeSpentAmount)+'</strong></span><span>Remaining <strong>₱'+escape(submission.remainingAmount)+'</strong></span></div>'+
+   (submission.notes?'<p class="frt-liquidation-history-notes">'+escape(submission.notes)+'</p>':'')+
+   '<ul class="frt-liquidation-history-items">'+submission.items.map(item=>'<li><span>'+escape(item.description)+'</span><strong>₱'+escape(item.amount)+'</strong></li>').join('')+'</ul>'+
+   (submission.attachments.length?'<ul class="frt-liquidation-history-files">'+submission.attachments.map(file=>'<li>'+icon('paperclip')+escape(file.name||'Supporting document')+' · '+escape(file.size||'')+' bytes</li>').join('')+'</ul>':'')+
+  '</article>').join('')+'</section>';
+}
 export function renderFRTLiquidationForm(snapshot){
- const list=snapshot.items.length?snapshot.items:[{}];
+ const list=[{}];
  const extended=snapshot.detailVersion===1;
+ const remaining=String(snapshot.remainingAmount||'0.00');
+ const balanceLabel=snapshot.settled?'Fully reconciled':remaining.startsWith('-')?'Excess':'Remaining balance';
+ const balanceValue=remaining.replace(/^-/,'');
  const metric=(label,value)=>'<div><span>'+escape(label)+'</span><strong>'+escape(value)+'</strong></div>';
- return '<div class="frt-liquidation-workspace" data-frt-liquidation-extended="'+extended+'"><div class="frt-liquidation-summary" aria-label="Signed liquidation balances">'+
-  metric('Authoritative request amount',snapshot.requestedAmount)+metric('Saved liquidation',snapshot.spentAmount)+
-  metric('Remaining',snapshot.remainingAmount)+metric('Reconciliation',snapshot.reconciliationState||'NOT_SUBMITTED')+'</div>'+
-  '<div class="frt-liquidation-draft" aria-live="polite" data-frt-liquidation-requested="'+escape(snapshot.requestedAmount)+'"><span data-frt-liquidation-receipt-count>'+list.length+' receipt(s)</span><span>Draft receipt total <strong data-frt-liquidation-draft-total>Incomplete receipts</strong></span><span>Draft reconciliation <strong data-frt-liquidation-draft-balance>Incomplete receipts</strong></span></div>'+
+ return '<div class="frt-liquidation-workspace" data-frt-liquidation-extended="'+extended+'"><div class="frt-liquidation-summary" aria-label="Cumulative signed liquidation balances">'+
+  metric('Original request','₱'+snapshot.requestedAmount)+metric('Cumulative submitted','₱'+snapshot.spentAmount)+
+  metric(balanceLabel,'₱'+balanceValue)+metric('Submissions',String(snapshot.submissionCount))+metric('Reconciliation',snapshot.reconciliationState||'NOT_SUBMITTED')+'</div>'+
+  renderFRTLiquidationHistory(snapshot.submissions)+
+  (snapshot.submissionCount?'<p class="note">This is a new partial submission. Previous receipts and supporting documents remain in submission history.</p>':'')+
+  '<div class="frt-liquidation-draft" aria-live="polite" data-frt-liquidation-requested="'+escape(snapshot.requestedAmount)+'" data-frt-liquidation-previous-spent="'+escape(snapshot.spentAmount)+'"><span data-frt-liquidation-receipt-count>'+list.length+' receipt(s)</span><span>Draft receipt total <strong data-frt-liquidation-draft-total>Incomplete receipts</strong></span><span>Projected balance <strong data-frt-liquidation-draft-balance>Incomplete receipts</strong></span></div>'+
   (extended?'<p class="note" aria-live="polite" data-frt-allocation-total>Expense allocations do not change the approved request amount.</p>':'')+
   '<div data-frt-receipt-list>'+list.map((receipt,i)=>liquidationReceiptRow(receipt,i,extended)).join('')+'</div>'+
   '<button class="secondary" type="button" data-frt-receipt-add>'+icon('plus')+'Add another expense</button>'+
-  '<label class="field">Notes (optional)<textarea name="frtLiquidationNotes" maxlength="2000" rows="2">'+
-  escape(snapshot.notes||'')+'</textarea></label>'+(extended?renderSupportingDocuments(snapshot.attachments):'')+
-  '<p class="note">Submission changes financial records and remains subject to server authorization. The draft total is a preview, not a saved balance.</p></div>';
+  '<label class="field">Notes for this submission (optional)<textarea name="frtLiquidationNotes" maxlength="2000" rows="2"></textarea></label>'+(extended?renderSupportingDocuments(snapshot.attachments):'')+
+  '<p class="note">Submission records only the new receipts. The signed request amount and cumulative prior submissions remain unchanged.</p></div>';
 }
 export function enhanceFRTLiquidationForm(modal,{downloadAttachment}={}){
  const list=modal?.querySelector('[data-frt-receipt-list]');
@@ -100,9 +114,10 @@ export function enhanceFRTLiquidationForm(modal,{downloadAttachment}={}){
   if(count)count.textContent=list.children.length+' receipt(s)';
   const balance=modal.querySelector('[data-frt-liquidation-draft-balance]');
   const requested=modal.querySelector('[data-frt-liquidation-requested]')?.dataset.frtLiquidationRequested;
+  const previous=modal.querySelector('[data-frt-liquidation-requested]')?.dataset.frtLiquidationPreviousSpent||'0.00';
   try{
    const {items}=collectFRTLiquidationForm(modal);
-   const draft=projectFRTDraftReconciliation(requested,items);
+   const draft=projectFRTDraftReconciliation(requested,items,previous);
    if(total)total.textContent='₱'+draft.totalSpent;
    if(balance)balance.textContent=draft.balanceLabel+' — ₱'+draft.balanceAmount;
    if(extended){
