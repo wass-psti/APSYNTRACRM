@@ -4,7 +4,7 @@ import { validateLiquidationFiles } from "./frt-liquidation-attachments.js";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
-const amount = /^\\d{1,12}(?:\\.\\d{1,2})?$/;
+const amount = /^\d{1,12}(?:\.\d{1,2})?$/;
 const cents = (value) => {
   const [whole, fraction = ""] = value.split(".");
   return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));

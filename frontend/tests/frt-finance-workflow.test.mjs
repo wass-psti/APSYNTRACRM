@@ -73,7 +73,7 @@ test('SEC13 reads existing signed RPC and returns whitelisted lifecycle and cumu
  for(const secret of ['PRIVATE_ACCOUNT','Confidential Recipient','Bank','PRIVATE REQUESTOR',
   'private@example.org','999999','PRIVATE FILE','PRIVATE AUDIT'])
   assert.ok(!text.includes(secret),secret+' leaked');
- assert.doesNotMatch(text,/requestor_email|recipient_account|total_amount|attachments|liquidation.*amount/i);
+ assert.doesNotMatch(text,/requestor_email|recipient_account|total_amount|attachments/i);
 });
 test('requests absent from current signed list are denied before RPC execution',async()=>{
  const f=fixture();

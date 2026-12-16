@@ -120,10 +120,6 @@ function fixture({ failures = new Map(), initialSaved = new Map() } = {}) {
             (totalCents / 100n).toString() +
             "." +
             (totalCents % 100n).toString().padStart(2, "0");
-          const remainingAmount =
-            (remainingCents / 100n).toString() +
-            "." +
-            (remainingCents % 100n).toString().padStart(2, "0");
           const revision = "2026-12-15T23:00:00.000Z";
           const previous = saved.get(requestId);
           const previousCents = BigInt(previous.spentAmount.split(".")[0]) * 100n +

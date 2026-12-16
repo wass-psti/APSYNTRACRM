@@ -45,7 +45,9 @@ function renderFRTLiquidationHistory(submissions=[]){
   '</article>').join('')+'</section>';
 }
 export function renderFRTLiquidationForm(snapshot){
- const list=[{}];
+ const previousItems=Array.isArray(snapshot.items)?snapshot.items:[];
+ const hasHistory=Number.isInteger(snapshot.submissionCount)&&snapshot.submissionCount>0;
+ const list=!hasHistory&&previousItems.length?previousItems:[{}];
  const extended=snapshot.detailVersion===1;
  const remaining=String(snapshot.remainingAmount||'0.00');
  const balanceLabel=remaining.startsWith('-')?'Excess':remaining==='0.00'?'Balanced':'To Return';
