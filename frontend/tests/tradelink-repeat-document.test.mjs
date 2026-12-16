@@ -182,7 +182,15 @@ test('application delegates the repeat action and the React host uses a Lucide i
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  const presentation=readFileSync(new URL('../apps/TradeLink/ui/TradeLinkPresentation.tsx',import.meta.url),'utf8');
  assert.match(app,/case 'tradelink-document-repeat'/);
- assert.match(app,/prepareTradeLinkRepeatDraft\(record\)/);
+ assert.match(app,/import \\{TL03_DOMAIN_READS_ENABLED,TL03_DOMAIN_WRITES_ENABLED,/);
+ assert.match(app,/!TL03_DOMAIN_WRITES_ENABLED/);
+ const native=readFileSync(new URL('../tradelink-native.js',import.meta.url),'utf8');
+ const domain=readFileSync(new URL('../tradelink-domain-client.js',import.meta.url),'utf8');
+ const index=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
+ assert.match(native,/export \\* from '\\.\\/tradelink-domain-client\\.js/);
+ assert.match(domain,/export const TL03_DOMAIN_WRITES_ENABLED=/);
+ assert.match(index,/frontend\\/app\\.js\\?v=[^"]*cp-tl-repeat-document-binding-01a/);
+ assert.match(app,/prepareTradeLinkRepeatDraft\\(record\\)/);
  assert.match(app,/record\.revision!==listed\.revision/);
  assert.match(app,/record\.board_item_id!==listed\.boardItemId/);
  assert.match(app,/pendingTradeLinkRepeat/);
