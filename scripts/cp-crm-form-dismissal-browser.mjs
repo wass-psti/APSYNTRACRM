@@ -5,9 +5,10 @@ import {resolve,extname} from 'node:path';
 import {chromium} from 'playwright';
 
 const app=await readFile(process.env.FORM_TEST_APP_SOURCE||new URL('../frontend/app.js',import.meta.url),'utf8');
+const hideFirst=app.indexOf('function hideModal('),hideEnd=app.indexOf('\nfunction openModal(',hideFirst);
 const first=app.indexOf('function openModal('),end=app.indexOf('\nfunction openFRTCollabPanel(',first);
-assert.ok(first>=0&&end>first,'shared form controller can be loaded');
-const controller=app.slice(first,end);
+assert.ok(hideFirst>=0&&hideEnd>hideFirst&&first>hideEnd&&end>first,'shared modal lifecycle can be loaded');
+const controller=app.slice(hideFirst,hideEnd)+'\n'+app.slice(first,end);
 const root=resolve(import.meta.dirname,'../frontend');
 const server=createServer(async(req,res)=>{
  const path=new URL(req.url,'http://127.0.0.1').pathname;
@@ -44,18 +45,19 @@ try{
    const {renderFRTRequestWizard,enhanceFRTRequestWizard}=await import('/frontend/frt-request-wizard.js');
    const {mountFRTRequestDraft}=await import('/frontend/frt-request-draft.js');
    const run=new Function('isOverlayDismissClick','FORM_DISMISS_EVENT','renderFRTRequestWizard','enhanceFRTRequestWizard','mountFRTRequestDraft',
-    `let modal=null;
+    `let modal=null,draftController=null;
     const root=document.querySelector('#app'),e=s=>String(s),toast=()=>{},notice=error=>{throw error;};
-    const events={saves:[],submits:0},companies=[{code:'WAO',name:'Synthetic WAO'}];
-    function hideModal(){modal?.remove();modal=null;}
+    const events={saves:[],clears:0,submits:0},companies=[{code:'WAO',name:'Synthetic WAO'}];
+    function flushVisibleBoardContent(){}
     ${source}
     window.fixture={
      events,
-     open(){openModal('New Fund Request',renderFRTRequestWizard({companies,requestDate:'2026-12-16'}),async()=>{events.submits++;});
+     open(){draftController=null;openModal('New Fund Request',renderFRTRequestWizard({companies,requestDate:'2026-12-16'}),async()=>{events.submits++;draftController?.clear();});
       const wizard=enhanceFRTRequestWizard(modal);
       window.fixture.wizard=wizard;
-      mountFRTRequestDraft(modal,{companies,wizard,delay:3600000,store:{load:()=>null,save:d=>{events.saves.push(d);return true;}}});
+      draftController=mountFRTRequestDraft(modal,{companies,wizard,delay:3600000,store:{load:()=>null,save:d=>{events.saves.push(d);return true;},clear:()=>{events.clears++;return true;}}});
      },
+     replace(){hideModal();},
      simple(){openModal('Test editor','<input name="requiredValue" required>',async()=>{events.submits++;});}
     };
     document.querySelector('#open-form').onclick=()=>window.fixture.open();`);

@@ -9149,7 +9149,7 @@ async function login(form){
  }
  finally{state.authBusy=false;}
 }
-function hideModal(){if(modal){modal.remove();modal=null;}flushVisibleBoardContent();}
+function hideModal(){if(modal){const closing=modal;closing.dispatchEvent(new Event(FORM_DISMISS_EVENT));closing.remove();modal=null;}flushVisibleBoardContent();}
 function openModal(title,fields,submit,{submitLabel='Save changes',submitDisabled=false,
  successMessage='Changes saved.',destructive=false,disableOnConflict=false,
  recoveryLabel='Close and refresh board',partialRecoveryLabel='Close and refresh Trash',
@@ -9176,7 +9176,6 @@ function openModal(title,fields,submit,{submitLabel='Save changes',submitDisable
  };
  const dismissEditor=()=>{
   if(modal!==view)return;
-  view.dispatchEvent(new Event(FORM_DISMISS_EVENT));
   closeAndRestore();
  };
  view.addEventListener('pointerdown',event=>{

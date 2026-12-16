@@ -313,7 +313,15 @@ export function mountFRTRequestDraft(view, {store, companies = [], wizard = null
     clear() {
       if (timer !== null) clearTimeout(timer);
       timer = null;
-      const cleared = store.clear();
+      let cleared = false;
+      try {
+        cleared = store.clear();
+      } catch {
+        cleared = false;
+      }
+      // A successful submission ends draft tracking. Do not let the modal's
+      // later dismissal flush the submitted request back into local storage.
+      dispose();
       setStatus(cleared ? 'Draft cleared after successful request creation.' : 'Request created; local draft could not be cleared.');
       return cleared;
     },
