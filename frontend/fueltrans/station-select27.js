@@ -82,3 +82,17 @@ export function stationLocationFor(registry, client, siteId) {
  const network = String(client || '').toUpperCase();
  return Object.freeze({network, siteId: option.siteId, name: option.name});
 }
+
+/** Ticket entry receives only the reporter's own network, site ID and name. */
+export function parseReporterStationRegistry(result, workspaceId, expectedClient) {
+ if(!CLIENTS.includes(expectedClient)||result?.contract!=='fueltrans-ticket-stations-v1'||
+    result.workspaceId!==workspaceId||result.clientCode!==expectedClient||!Array.isArray(result.stations))
+  throw new Error('Invalid signed ticket station list.');
+ return Object.freeze({stations:Object.freeze(result.stations.map(station=>{
+  if(!station||typeof station.siteId!=='string'||typeof station.name!=='string'||
+     !/^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$/.test(station.siteId)||
+     !station.name.trim()||station.name.length>160)
+   throw new Error('Invalid station in the signed ticket station list.');
+  return Object.freeze({network:expectedClient,siteId:station.siteId,name:station.name});
+ }))});
+}

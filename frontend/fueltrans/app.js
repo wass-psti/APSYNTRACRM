@@ -28,7 +28,7 @@ import {projectRecovery25,permanentDelete25} from './recovery25.js';
 import {REFRESH_OPTIONS25,DEFAULT_REFRESH25,normalizeRefresh25,canAutoRefresh25,refreshLabel25,AUTO_ROUTES25} from './refresh-policy25.js';
 import {createDirtyControlTracker} from './refresh-guard.js';
 import {canViewClaimed,defaultListFilters,buildListQuery,countQuery,buildActiveBadgeQuery,badgeTone,ticketViewModel,activityTimeline,groupDigits,relativeAge,longDateTime} from './queue-view26.js';
-import {stationOptionsFor,findStationOption,stationSelectOptions,registryFallbackNote,stationLocationFor} from './station-select27.js';
+import {stationOptionsFor,findStationOption,stationSelectOptions,registryFallbackNote,stationLocationFor,parseReporterStationRegistry} from './station-select27.js';
 import {defaultClaimScope,normalizeClaimScope,claimantDirectory,matchClaimants,claimScopeClause,assigneeSearchClause,applyClaimScope,claimScopeLabel} from './queue-claimed28.js';
 import {buildTicketNotifications,unreadCount} from './ticket-notify29.js';
 import {isActivityViewMissing,projectActivity,legacyAuditRow,activityCounts} from './activity-audit30.js';
@@ -893,14 +893,13 @@ function bindStationPicker27(form,member,currentClient){
   panel.innerHTML=renderStationLocation(location);
   panel.hidden=!location;
  };
- // CP-FT-CREATE-33: stations come from Station Manager only. A role that cannot
- // read the registry can no longer type one in, so say so plainly and leave the
- // field empty rather than accepting a station that does not exist.
- if(!STATION_ROLES01.includes(member.role)){
+ // Client reporters use the ticket-only station projection, not Station Manager.
+ const reporterClient=clientForMembership(member);
+ if(!reporterClient&&!STATION_ROLES01.includes(member.role)){
   select.innerHTML=stationSelectOptions([]);
   select.options[0].textContent='Station list unavailable';
   select.disabled=true;
-  showNote('Your role cannot read the station registry, so no station can be chosen. Ask an administrator for access.');
+  showNote('No station list is available for your role.');
   showPanel(null);
   return {refresh(){}};
  }
@@ -936,8 +935,20 @@ function bindStationPicker27(form,member,currentClient){
  async function load(){
   if(loading)return;
   loading=true;failure='';render();
-  try{registry=parseStationRegistry(await callStationRpc('fueltrans_station_list_v1',{p_workspace_id:workspaceId}),workspaceId);failure='';}
-  catch(error){registry=null;failure=registryFallbackNote(error);}
+  try{
+   if(reporterClient){
+    const options=await callStationRpc('fueltrans_ticket_station_options_v1',{p_workspace_id:workspaceId});
+    registry=parseReporterStationRegistry(options,workspaceId,reporterClient);
+   }else{
+    registry=parseStationRegistry(await callStationRpc('fueltrans_station_list_v1',{p_workspace_id:workspaceId}),workspaceId);
+   }
+   failure='';
+  }
+  catch(error){
+   registry=null;
+   failure=reporterClient?'The ticket station list is unavailable. Ask FuelTrans support if the problem continues.':
+    registryFallbackNote(error);
+  }
   loading=false;render();
   // One silent retry in place of the removed Retry button: a transient network
   // failure must not strand a form that no longer has a way to type a station.

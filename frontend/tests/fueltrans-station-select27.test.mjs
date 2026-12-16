@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {
  stationOptionsFor, findStationOption,
- stationSelectOptions, registryFallbackNote, stationLocationFor
+ stationSelectOptions, registryFallbackNote, stationLocationFor, parseReporterStationRegistry
 } from '../fueltrans/station-select27.js';
 
 const registry = {
@@ -106,4 +108,45 @@ test('the location panel describes the chosen station, and nothing when none is 
  // A station belonging to another client is never described under this one.
  assert.equal(stationLocationFor(registry, 'PETRON', '1013C'), null);
  assert.equal(stationLocationFor(null, 'UNIOIL', '1013C'), null);
+});
+
+test('reporter station projection rejects mismatched workspace or network and retains only ticket fields',()=>{
+ const payload={contract:'fueltrans-ticket-stations-v1',workspaceId:'ws',clientCode:'UNIOIL',
+  stations:[{siteId:'U01',name:'Unioil Site',anydeskPassword:'never project',deployment:{}}]};
+ const registry=parseReporterStationRegistry(payload,'ws','UNIOIL');
+ assert.deepEqual(registry.stations,[{network:'UNIOIL',siteId:'U01',name:'Unioil Site'}]);
+ assert.deepEqual(stationOptionsFor(registry,'ARAMCO'),[]);
+ assert.throws(()=>parseReporterStationRegistry(payload,'other','UNIOIL'),/Invalid signed/);
+ assert.throws(()=>parseReporterStationRegistry(payload,'ws','ARAMCO'),/Invalid signed/);
+ assert.throws(()=>parseReporterStationRegistry({...payload,stations:[{siteId:'<BAD>',name:'Invalid'}]},'ws','UNIOIL'),/Invalid station/);
+});
+
+test('the real ticket picker gives reporters a registry selection without calling Station Manager',async()=>{
+ const app=readFileSync(new URL('../fueltrans/app.js', import.meta.url),'utf8');
+ const start=app.indexOf('function bindStationPicker27('), end=app.indexOf('// CP-FT-NOTIFY-29',start);
+ const calls=[],callbacks={};let markup='';
+ const select={value:'',options:[{textContent:''}],disabled:true,
+   set innerHTML(value){markup=value;},
+   addEventListener(type,handler){callbacks[type]=handler;}};
+ const name={value:'',dispatchEvent(){}};
+ const note={hidden:true,textContent:'',setAttribute(){}};
+ const panel={hidden:true,innerHTML:''};
+ const elements={'[data-station-select]':select,'[data-station-name]':name,'[data-station-note]':note,'[data-station-location]':panel};
+ const scope={form:{querySelector:selector=>elements[selector],isConnected:true},
+  member:{role:'unioil',workspace_id:'ws'},state:{active:{workspace_id:'ws'}},
+  clientForMembership:()=> 'UNIOIL',STATION_ROLES01:['admin'],
+  stationOptionsFor,findStationOption,stationSelectOptions,registryFallbackNote,stationLocationFor,parseReporterStationRegistry,
+  renderStationLocation:location=>location?.name??'',Event,setTimeout,
+  callStationRpc:async(name,args)=>{calls.push([name,args.p_workspace_id]);return {
+   contract:'fueltrans-ticket-stations-v1',workspaceId:'ws',clientCode:'UNIOIL',
+   stations:[{siteId:'U01',name:'Unioil Site'}]};
+  }
+ };
+ runInNewContext(app.slice(start,end)+'\nbindStationPicker27(form,member,()=>\"UNIOIL\");',scope);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(calls,[['fueltrans_ticket_station_options_v1','ws']]);
+ assert.equal(select.disabled,false);
+ assert.match(markup,/<option value="U01"/);
+ select.value='U01';callbacks.change();
+ assert.equal(name.value,'Unioil Site');assert.equal(panel.hidden,false);
 });
