@@ -182,6 +182,34 @@ export async function updateFuelTransMembership({workspaceId,userId,expectedUpda
   throw Error('Membership write outcome unverified. Refresh before retrying; do not replay the write automatically.');
  return row;
 }
+// CP-FT-NOTIFY-29 / CP-FT-PRESENCE-29: bounded writes to the two tables that had
+// policies but no writer. Both are scoped to the caller's own identity; RLS stays
+// authoritative and neither accepts caller-supplied field sets.
+const UUID29=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NOTIFY_FIELDS29='created_by,message,recipient_scope,recipient_user_id,ticket_id,workspace_id';
+export async function insertTicketNotifications(rows){
+ if(!Array.isArray(rows)||!rows.length||rows.length>50)throw Error('Invalid notification batch.');
+ for(const row of rows){
+  if(!row||Object.keys(row).sort().join(',')!==NOTIFY_FIELDS29)throw Error('Unexpected notification fields.');
+  if(!UUID29.test(String(row.workspace_id))||!UUID29.test(String(row.recipient_user_id))||!UUID29.test(String(row.created_by)))throw Error('Invalid notification identity.');
+  if(row.recipient_scope!=='user'||typeof row.message!=='string'||!row.message.trim()||row.message.length>300)throw Error('Invalid notification content.');
+ }
+ const {data}=await db('fueltrans_notifications','',{method:'POST',body:rows,extra:{Prefer:'return=minimal'}});
+ return data;
+}
+export async function startSession29({workspaceId,sessionId,userId}){
+ if(!UUID29.test(String(workspaceId))||!UUID29.test(String(sessionId))||!UUID29.test(String(userId)))throw Error('Invalid session identity.');
+ await db('fueltrans_sessions','',{method:'POST',body:{workspace_id:workspaceId,session_id:sessionId,user_id:userId},extra:{Prefer:'return=minimal'}});
+ return true;
+}
+/** Heartbeat or clean close; scoped to this workspace, session and owner. */
+export async function touchSession29({workspaceId,sessionId,userId,ended=false}){
+ if(!UUID29.test(String(workspaceId))||!UUID29.test(String(sessionId))||!UUID29.test(String(userId)))throw Error('Invalid session identity.');
+ const now=new Date().toISOString();
+ const q=new URLSearchParams({workspace_id:`eq.${workspaceId}`,session_id:`eq.${sessionId}`,user_id:`eq.${userId}`});
+ await db('fueltrans_sessions',q.toString(),{method:'PATCH',body:ended?{last_activity:now,terminated_at:now}:{last_activity:now},extra:{Prefer:'return=minimal'}});
+ return true;
+}
 export async function markNotificationRead(workspaceId,id,userId){
  const q=new URLSearchParams({workspace_id:`eq.${workspaceId}`,id:`eq.${id}`,recipient_user_id:`eq.${userId}`,read_at:'is.null',select:'id,read_at'});
  const {data}=await db('fueltrans_notifications',q.toString(),{method:'PATCH',body:{read_at:new Date().toISOString()},extra:{Prefer:'return=representation'}});
