@@ -167,7 +167,7 @@ export function FundTrackerRegistry(props: { result: any; model: any; searchQuer
           </footer>
         </>
       }>
-        <div class="frt-register-archive"><ArchivedRequests model={model()} role={result().role} /></div>
+        <div class="frt-register-archive" data-frt-register-archive><ArchivedRequests model={model()} role={result().role} /></div>
       </Show>
     </section>
   );
