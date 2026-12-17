@@ -207,6 +207,16 @@ export class FuelTrackV3DomainClient {
    throw new Error('Invalid signed FuelTrack deletion response');
   return result;
  }
+ async pendingDeleteCleanup(){
+  this.assertSigned();
+  const result=await this.call('fueltrack_v3_pending_delete_cleanup',{p_board_id:this.boardId});
+  if(!result||result.status!=='VERIFIED_CLEANUP_PENDING'||
+   result.boardId!==this.boardId||result.workspaceId!==this.workspaceId||
+   !Array.isArray(result.storagePaths)||
+   !result.storagePaths.every(path=>typeof path==='string'&&path.startsWith(this.boardId+'/')))
+   throw new Error('Invalid signed FuelTrack cleanup queue response');
+  return result;
+ }
  async finalizeDelete({storagePaths}={}){
   this.assertSigned();
   if(!Array.isArray(storagePaths)||storagePaths.length>500||
