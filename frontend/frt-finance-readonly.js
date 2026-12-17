@@ -94,8 +94,11 @@ export async function loadFRTCompanyRequests({api,workspaceId,companyCode,search
   }
   if(response.hasMore){
    const next=response.nextCursor;
+   const lastRow=response.rows.at(-1);
    if(!next||!uuid.test(next.id||'')||typeof next.createdAt!=='string'||
-      !Number.isFinite(Date.parse(next.createdAt))||!response.rows.length)
+      !Number.isFinite(Date.parse(next.createdAt))||!lastRow||
+      String(lastRow.id).toLowerCase()!==next.id.toLowerCase()||
+      !lastRow.created_at||new Date(lastRow.created_at).toISOString()!==new Date(next.createdAt).toISOString())
     throw new Error('FRT cursor continuation is invalid');
    if(cursor&&cursor.createdAt===next.createdAt&&cursor.id.toLowerCase()===next.id.toLowerCase())
     throw new Error('FRT cursor did not advance');
