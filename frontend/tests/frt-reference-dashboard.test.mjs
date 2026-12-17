@@ -55,7 +55,8 @@ test('all zero signed data renders a true zero chart and a clean empty request t
  const html=renderFRTFinanceReadOnly({result:{...report,
  summary:{total_requests:0,pending:0,in_progress:0,completed:0,pending_liquidation_count:0},requests:[]}});
  assert.match(html,/No requests found for the current company and filters/);
- assert.match(html,/0 pending/);
+ assert.match(html,/Signed company aging is unavailable/);
+ assert.doesNotMatch(html,/frt-alert-banner|Pending Liquidation/);
  assert.doesNotMatch(html,/>NaN<|Infinity|undefined/);
 });
 test('row data escaped and status filter still narrows signed list, no direct HTML injection',()=>{
