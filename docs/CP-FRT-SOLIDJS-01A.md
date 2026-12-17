@@ -18,6 +18,20 @@ Move Fund Tracker presentation components from React to SolidJS without changing
 - Added a dedicated Solid JSX TypeScript configuration and locked the Solid runtime and Vite integration versions.
 - Updated the Cloudflare asset inventory and existing browser/CI contracts to build and verify the Solid bundle.
 
+## CP-FRT-SOLIDJS-01A.3 — Register integration and deadline alerts
+
+- Added URL-backed active/archive selection through the existing Fund Tracker route parser and href builder.
+- Added a register-only company filter that remains independent of the requesting company used for new requests, metrics, vouchers, and PDFs.
+- Connected archive presentation to the existing signed archive retrieval path. No new RPC, SQL migration, or financial data projection was introduced.
+- Preserved each archived row's originating company code through the Solid restore action and native fallback so cross-company archive restoration targets the original company.
+- Added SolidJS archive search and status filters, company-aware columns, and the existing restore action presentation.
+- Added deadline-first alerts for signed overdue and due-soon aggregates plus the existing pending-liquidation count. The existing signed liquidation-aging panel remains below the charts; alert badges do not calculate or infer deadlines.
+- Removed the obsolete Pending Liquidation banner and duplicate Notifications/Archive Storage toolbar entries from the register presentation while retaining the existing notification dialog handler and archive restore action.
+- Updated the native fallback to expose the same active/archive and company filters, deadline alert, and aging placement until Solid parity is accepted.
+- Updated host/module cache versions for the controller, archive renderer, wizard progress, voucher navigation, and Solid stylesheet.
+- Added route/model, native fallback, Solid presentation, browser parity, and due-soon-only alert regression coverage.
+
+
 ## Compatibility boundary
 
 The CRM application shell and shared React packages remain in place for other applications. Fund Tracker no longer imports React or React DOM in its presentation bundle. Existing HTML-rendered finance detail, wizard form, voucher editor, and secondary view surfaces are still rendered by the legacy Fund Tracker controller and string-template modules in this first migration slice. They remain functional while their Solid component replacements are completed; this revision must not be described as the entire application migration.
@@ -34,7 +48,9 @@ No SQL, Supabase migration, role, permission, financial authorization, amount th
 4. Existing Fund Tracker domain, navigation, finance workflow, approval-card, attachment, and responsive browser tests pass.
 5. Native controller and Solid presentation retain equivalent visible request rows, status labels, actions, and Finance/GM state.
 6. The production asset packager includes the exact generated Solid JS/CSS files.
+7. Active/archive and independent register-company filters preserve URL state and do not change the requesting company.
+8. Solid and native presentations show equivalent deadline alerts and signed aging placement without duplicate banners.
 
 ## Remaining migration work
 
-Convert the wizard form, voucher/accounting editor, liquidation/attachment dialogs, and remaining company navigation into Solid components. Move view-local presentation state and event handling into Solid while keeping existing domain services and signed controller operations as the authoritative business layer. Remove the legacy string-rendering fallback only after those surfaces pass parity and responsive acceptance.
+Convert the wizard form, voucher/accounting editor, liquidation/attachment dialogs, company profiles, comments, notifications, and remaining company navigation into Solid components. Move view-local presentation state and event handling into Solid while keeping existing domain services and signed controller operations as the authoritative business layer. Remove the legacy string-rendering fallback only after those surfaces pass parity and responsive acceptance.
