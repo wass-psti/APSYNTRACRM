@@ -46,9 +46,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - name: Install pinned repository dependencies
-        run: npm ci
       - name: Validate TimeTracker source syntax
         run: node --check frontend/time-tracker-native.js
       - name: Run signed GPS role acceptance on disposable PostgreSQL 17
