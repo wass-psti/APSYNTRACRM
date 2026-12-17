@@ -27,10 +27,9 @@ for record in records {
   var commonPrefix=0
   while commonPrefix<min(expectedChars.count,actualChars.count) &&
    expectedChars[commonPrefix]==actualChars[commonPrefix] { commonPrefix+=1 }
-  print("PDF_DIAGNOSTIC \(type) expected=\(expectedChars.count) extracted=\(actualChars.count) pages=\(pdf.pageCount) commonPrefix=\(commonPrefix)")
-  print("PDF_ACTUAL_PREFIX "+String(actual.prefix(240)))
-  print("PDF_ACTUAL_SUFFIX "+String(actual.suffix(240)))
-  print("PDF_EXPECTED_AT_MISMATCH "+String(expected.dropFirst(commonPrefix).prefix(240)))
+  let diagnostic="PDF_DIAGNOSTIC \(type) expected=\(expectedChars.count) extracted=\(actualChars.count) pages=\(pdf.pageCount) commonPrefix=\(commonPrefix)\\nPDF_ACTUAL_PREFIX "+String(actual.prefix(240))+"\\nPDF_ACTUAL_SUFFIX "+String(actual.suffix(240))+"\\nPDF_EXPECTED_AT_MISMATCH "+String(expected.dropFirst(commonPrefix).prefix(240))+"\\n"
+  FileHandle.standardError.write(Data(diagnostic.utf8))
+  FileHandle.standardError.synchronizeFile()
  }
  precondition(occurrences(expected,in:actual)==1,
   "Complete 20,000-character content missing, truncated or duplicated in "+type)
