@@ -341,7 +341,7 @@ test("unified table includes all companies on stable pages, with appropriate row
   const ownRow=first.split("<tr>").find(row=>row.includes('data-request-id="'+own.requestId+'"'));
   assert.match(ownRow,/frt-filing-toggle/);
   assert.match(ownRow,/Edit Request/);
-  assert.ok(first.includes("Company-specific metrics: "+c.code));
+  assert.ok(first.includes("Metrics for "+c.code+", the requesting company"));
  }
 });
 test("unified date, status and filing filters retain exact criteria and exclude undated rows",()=>{
