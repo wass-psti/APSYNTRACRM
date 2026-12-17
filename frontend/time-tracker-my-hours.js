@@ -5,7 +5,7 @@ import {formatTimeTrackerClock} from './time-tracker-time-format.js';
  * NEVER module-wide result.log.rows or the team's Overview.
  */
 import {manilaDay} from './time-tracker-overview.js';
-import {timeTrackerCalendarMonth,shiftTimeTrackerCalendarMonth} from './time-tracker-calendar.js';
+import {timeTrackerCalendarMonth,shiftTimeTrackerCalendarMonth} from './time-tracker-calendar.js?v=cp-tt-holidays-2027-44-20261217';
 
 export const TT_MY_HOURS_WEEK_TARGET=45; // TT_POLICY.requiredWorkMs=9h × five working days
 const MS_DAY=86400000;
