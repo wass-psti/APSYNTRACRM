@@ -205,7 +205,8 @@ function renderFuelTrackV3ApplicationMarkup(screen){
 export function fuelTrackV3ApplicationView({
  detail,section='dashboard',actorName='Member',analyticsRenderer=null,
  analyticsView='fuel-price',analyticsRange='all',analyticsMetric='both',
- requestsRenderer=null,requestsFilters=null,activity=null,backend=null
+ requestsRenderer=null,requestsFilters=null,activity=null,backend=null,
+ onDeleteSelectionChange=null
 }={}){
  const model=fuelTrackDashboardModel(detail);
  const view=normalizeFuelTrackSection(section);
@@ -263,6 +264,7 @@ export function fuelTrackV3ApplicationView({
   deleteSelectedIds:Array.isArray(backend?.deleteSelectedIds)?backend.deleteSelectedIds:[],
   deleteConfirm:backend?.deleteConfirm||null,
   deleteCleanupPaths:Array.isArray(backend?.deleteCleanupPaths)?backend.deleteCleanupPaths:[],
+  onDeleteSelectionChange:typeof onDeleteSelectionChange==='function'?onDeleteSelectionChange:null,
   activityModel,activityBusy:activity?.busy===true,
   activityError:typeof activity?.error==='string'?activity.error:'',
   analyticsView,analyticsRange,analyticsMetric,

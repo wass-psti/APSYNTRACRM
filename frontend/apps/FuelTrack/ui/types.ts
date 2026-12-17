@@ -150,6 +150,7 @@ export type FuelTrackReactScreen = {
   receiptLink?: FuelTrackReceiptLink | null;
   refuelingDialog?: FuelTrackRefuelingDialog | null;
   deleteSelectedIds?: string[];
+  onDeleteSelectionChange?: (requestId: string, checked: boolean) => void;
   deleteConfirm?: { ids: string[] } | null;
   deleteCleanupPaths?: string[];
   activityModel?: FuelTrackActivityModel | null;
