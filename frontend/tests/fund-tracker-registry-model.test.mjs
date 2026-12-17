@@ -25,6 +25,13 @@ test('single-company compatibility and unavailable unified register never substi
  assert.equal(unavailable.registerAvailable,false);
  assert.deepEqual(unavailable.rows,[]);
 });
+test('partial unified register remains visible but is never represented as complete',()=>{
+ const partial={...unified,register:{status:'PARTIAL',requests:cross,limitedCompanies:['WASS'],totalCount:null}};
+ const projected=projectFundTrackerRegistry({result:partial});
+ assert.equal(projected.registerAvailable,true);
+ assert.equal(projected.registerComplete,false);
+ assert.deepEqual(projected.rows,cross);
+});
 test('status shortcuts, explicit statuses, filing and inclusive date ranges preserve semantics',()=>{
  assert.deepEqual(model({statusFilter:'pending'}).shown,[cross[0]]);
  assert.deepEqual(model({statusFilter:'completed',filingStatus:'FILED',dateFrom:'2026-12-07',dateTo:'2026-12-07'}).shown,[cross[1]]);
