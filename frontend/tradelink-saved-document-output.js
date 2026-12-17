@@ -8,7 +8,7 @@ import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEME
  * approval, payment, shipment, or persistence action is performed here.
  */
 import {ApiError} from './session.js';
-import {TRADELINK_MAX_ITEMS} from './tradelink/limits.js';
+import {TRADELINK_MAX_ITEMS,TRADELINK_MAX_DESCRIPTION_CHARS} from './tradelink/limits.js';
 import {normalizeTradeLinkDomainRow,normalizeTradeLinkDocumentRenderSnapshot} from './tradelink-domain-client.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a';
 import {calculateTradeLinkAmounts,formatTradeLinkAmount,TRADELINK_CURRENCIES} from './tradelink-finance.js';
 import {resolveTradeLinkOfficialTemplate,TRADELINK_DEFAULT_TERMS,
@@ -34,7 +34,7 @@ const pair=(label,value)=>'<div><dt>'+safe(label)+'</dt><dd>'+display(value)+'</
 const validLines=items=>Array.isArray(items)&&items.length<=TRADELINK_MAX_ITEMS&&
  items.every(row=>row&&typeof row==='object'&&!Array.isArray(row)&&
   ['item','note'].includes(row.kind)&&
-  (row.description===undefined||typeof row.description==='string'&&row.description.length<=2000)&&
+  (row.description===undefined||typeof row.description==='string'&&row.description.length<=TRADELINK_MAX_DESCRIPTION_CHARS)&&
   (row.kind!=='item'||(typeof row.quantity==='number'&&Number.isFinite(row.quantity)&&
    typeof row.unitPrice==='number'&&Number.isFinite(row.unitPrice))));
 const dateLabel=value=>{
