@@ -80,8 +80,6 @@ const toolbarActions = [
   { label: "Batch Liquidate", icon: "clipboard-list", action: "frt-batch-liquidate", title: "Select eligible requests and submit liquidation sequentially" },
   { label: "Bulk Import", icon: "upload", title: "Bulk fund-request import is not connected" },
   { label: "Activity Log", icon: "activity", section: "activity", title: "View the activity-log panel" },
-  { label: "Notifications", icon: "bell", section: "notifications", title: "View request notifications and liquidation reminders" },
-  { label: "Archive Storage", icon: "archive", section: "archive", title: "View the archive-storage panel" },
   { label: "Export", icon: "download", title: "Domain export is not connected in this phase" },
 ];
 const metrics = [
@@ -95,8 +93,24 @@ export function FundTrackerOverview(props: { result: any; model: any; busy?: boo
   const summary = () => props.model.summary || {};
   const filter = () => props.model.filter || "all";
   const selectedCompany = () => props.model.selectedCompany;
+  const aging = () => props.result.agingStatus === "PASS" ? props.result.aging : null;
+  const overdue = () => Number.isSafeInteger(aging()?.overdue) ? aging().overdue : 0;
+  const dueSoon = () => Number.isSafeInteger(aging()?.due_soon) ? aging().due_soon : 0;
+  const pendingLiquidation = () => Number.isSafeInteger(summary().pending_liquidation_count) ? summary().pending_liquidation_count : 0;
+  const alertParts = () => [
+    overdue() ? overdue() + " overdue" : "",
+    dueSoon() ? dueSoon() + " due within 24 hours" : "",
+    pendingLiquidation() ? pendingLiquidation() + " awaiting liquidation" : "",
+  ].filter(Boolean).join(" · ");
   return (
     <>
+      <Show when={overdue() > 0 || dueSoon() > 0 || pendingLiquidation() > 0}>
+        <div class={"frt-alert-banner " + (overdue() > 0 ? "is-overdue" : dueSoon() > 0 ? "is-due-soon" : "is-pending")} role={overdue() > 0 ? "alert" : "status"} data-frt-solid-deadline-alert>
+          <span class="frt-alert-icon" aria-hidden="true"><FundTrackerIcon name="triangle-alert" /></span>
+          <div><strong>Liquidation deadlines</strong><small>{props.result.companyCode} · {alertParts()}</small></div>
+          <b class="frt-alert-count">{overdue() > 0 ? overdue() + " overdue" : pendingLiquidation() + " pending"}</b>
+        </div>
+      </Show>
       <div class="frt-ref-hero">
         <div class="frt-ref-hero-title"><span class="frt-ref-icon" aria-hidden="true"><FundTrackerIcon name="wallet" /></span><div><h2>Fund Release Tracker</h2><p>Complete workflow from request to liquidation</p></div></div>
         <div class="frt-ref-toolbar" role="group" aria-label="Fund Tracker actions">
@@ -126,11 +140,6 @@ export function FundTrackerOverview(props: { result: any; model: any; busy?: boo
           </button>
         )}</For>
       </div>
-      <div class="frt-ref-deadlines" role="status">
-        <span class="frt-ref-warning" aria-hidden="true"><FundTrackerIcon name="clock" /></span>
-        <div><strong>Pending Liquidation</strong><small>{props.result.companyCode} · Bank-linked aging is shown only when signed company aggregates are available</small></div>
-        <b>{count(summary().pending_liquidation_count)} pending</b>
-      </div>
       <FundTrackerLiquidationAging result={props.result} />
       <div class="frt-ref-analytics">
         <section class="frt-ref-chart"><header><strong>Status Distribution</strong><small>Verified domain status counts · select a status to open its requests</small></header>
@@ -143,6 +152,7 @@ export function FundTrackerOverview(props: { result: any; model: any; busy?: boo
         </section>
         <section class="frt-ref-chart"><header><strong>Request Overview</strong><small>Status comparison</small></header><Comparison summary={summary()} /></section>
       </div>
+      <FundTrackerLiquidationAging result={props.result} />
     </>
   );
 }
