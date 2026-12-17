@@ -39,8 +39,8 @@ begin
  path:=b::text||'/'||i1::text||'/55555555-5555-4555-8555-555555555555.jpg';
  insert into storage.objects(bucket_id,name,owner_id,metadata)
  values('work-board-files',path,auth.uid()::text,'{"mimetype":"image/jpeg","size":512}'::jsonb);
- insert into public.work_board_item_files(board_id,item_id,storage_path,file_name,mime_type,size_bytes,created_by)
- values(b,i1,path,'receipt.jpg','image/jpeg',512,auth.uid());
+ insert into public.work_board_item_files(id,board_id,item_id,storage_path,file_name,mime_type,size_bytes,created_by)
+ values(f,b,i1,path,'receipt.jpg','image/jpeg',512,auth.uid());
  insert into public.fueltrack_v3_receipts(request_id,board_id,board_item_id,file_id,storage_path,uploader_id)
  values(r1,b,i1,f,path,auth.uid());
  insert into public.work_board_item_values(item_id,column_id,value)
