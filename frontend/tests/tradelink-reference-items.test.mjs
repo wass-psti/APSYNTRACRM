@@ -75,6 +75,9 @@ test('reference row markup provides controls, escaping, and note price isolation
  assert.doesNotMatch(note,/<script>/);
  const physical=renderTradeLinkDraftLineItem({kind:'note',description:'Care'},'delivery','PHP',0);
  assert.doesNotMatch(physical,/name="lineUnitPrice"/);
+ const deliveryNote=renderTradeLinkDraftLineItem({kind:'note',description:'Care'},'delivery','PHP',0,true);
+ assert.doesNotMatch(deliveryNote,/name="lineUnitPrice"/);
+ assert.doesNotMatch(deliveryNote,/data-tradelink-line-total/);
  assert.match(physical,/name="lineSerialNumber" value=""/);
 });
 
@@ -105,7 +108,7 @@ test('line amounts update through textContent only and do not mutate persistence
   '[name="lineQuantity"]':{value:'2'},
   '[name="lineUnitPrice"]':{value:'15'}
  })[selector]};
- const form={querySelector:()=>({value:'PHP'}),querySelectorAll:()=>[row]};
+ const form={querySelector:selector=>selector==='[name="currency"]'?{value:'PHP'}:null,querySelectorAll:()=>[row]};
  updateTradeLinkLineRowTotals(form);
  assert.equal(text,'30.00 PHP');
 });
