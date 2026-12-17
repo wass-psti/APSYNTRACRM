@@ -2,15 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createElement} from 'react';
-import {renderToStaticMarkup} from 'react-dom/server';
 import {clockOutConfirmPrompt,clockOutConfirmView,projectClockOutConfirmSnapshot,
  projectOwnClockOutConfirm,withClockOutConfirm} from '../apps/TimeTracker/time-tracker-clockout-confirm.js';
 import {renderTimeTrackerNative} from '../time-tracker-ui.js';
 import {renderTimeTrackerLog,timeTrackerLogActivity,timeTrackerLogCsv,timeTrackerLogDetailModel} from '../time-tracker-log.js';
 import {TimeTrackerNativeClient} from '../time-tracker-native.js';
-import {TimeTrackerClockScreen} from '../apps/TimeTracker/ui/components/TimeTrackerClockScreen.js';
-import {LogRecordDetails} from '../apps/TimeTracker/ui/components/TimeTrackerLogDetails.js';
 
 const user='a1208d7e-8d27-4f77-947a-9c6fcd742ed0',ws='00000000-0000-4000-8000-000000000001',
  board='46bf4ee7-368a-4c35-842c-8593ea1f6ac3',id='00000000-0000-4000-8000-000000000099';
@@ -60,12 +56,9 @@ test('wording: late, on time, later day, before the recorded time, and still wai
  assert.match(clockOutConfirmPrompt(pending,new Date(at(18,'07:00'))).description,/Dec 17, 08:00 AM shift .* Dec 17, 06:00 PM/);
 });
 
-const clocks={
- string:(s,extra={})=>renderTimeTrackerNative({result:s,view:'clock',now:new Date(at(17,'19:00')),...extra}),
- react:(s,extra={})=>renderToStaticMarkup(createElement(TimeTrackerClockScreen,{snapshot:s,now:new Date(at(17,'19:00')),
-  clockStage:'idle',navigation:{},...extra}))
-};
-for(const [kind,render] of Object.entries(clocks))test(kind+' Clock: the only action is Clock out until it is done',()=>{
+// The React Clock and Log run the same checks in cp-tt-clockout-confirm-react.test.mjs.
+const render=(s,extra={})=>renderTimeTrackerNative({result:s,view:'clock',now:new Date(at(17,'19:00')),...extra});
+test('Clock: the only action is Clock out until it is done',()=>{
  const due=render(snapshot());
  assert.match(due,/You still need to clock out/);
  assert.match(due,/data-action="tt-clockout-confirm"[^>]*>Clock out</);
@@ -90,8 +83,6 @@ test('Log: row badge, details card, Activity and CSV show the actual clock-out; 
  assert.match(html,/tt-log-clockout-green[^>]*>Actual 07:42 PM</);
  assert.match(html,/data-tt-clockout-confirm[\s\S]*Dec 17, 07:42 PM[\s\S]*1h 42m after the recorded clock-out/);
  assert.ok(!html.includes('<b>Cruz</b>'));
- const react=renderToStaticMarkup(createElement(LogRecordDetails,{row:r,screen:{now},modal:true}));
- assert.match(react,/data-tt-clockout-confirm[\s\S]*Dec 17, 07:42 PM/);
  assert.deepEqual(timeTrackerLogActivity(r).map(i=>i.title).slice(1),
   ['Clocked out automatically at the end of the shift','Clocked out by Ana <b>Cruz</b>']);
  const [head,line]=timeTrackerLogCsv([r]).trim().split('\r\n');

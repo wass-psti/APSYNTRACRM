@@ -1,6 +1,7 @@
 # CP-TT-CLOCKOUT-CONFIRM-01 — Employees must still clock out after an automatic clock-out
 
-Status 2026-12-17: built and tested; **not merged, migration not applied to production**.
+Status 2026-12-17: PR #1680 open; **not merged, migration not applied to production**.
+Blocking the next clock-in until the employee clocks out: DECIDED 2026-12-17 with the project owner.
 Migration: `supabase/migrations/20261217210000_cp_tt_clockout_confirm_01.sql`.
 
 ## Policy
@@ -48,6 +49,6 @@ Not covered: the shared OJT login, and logs closed before the migration is appli
 ## Tests
 
 - `scripts/cp-tt-clockout-confirm-01-disposable.sh` (PostgreSQL 16, throwaway cluster).
-- `frontend/tests/time-tracker-clockout-confirm.test.mjs`.
+- `frontend/tests/time-tracker-clockout-confirm.test.mjs` and `cp-tt-clockout-confirm-react.test.mjs`.
 
 Outstanding: one real automatic closure and clock-out in production by a real employee.
