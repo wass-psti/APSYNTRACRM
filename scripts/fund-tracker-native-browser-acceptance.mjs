@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { execFileSync } from "node:child_process";
 import { renderFundTrackerNative } from "../frontend/fund-tracker-ui.js";
 import { renderFRTArchive } from "../frontend/frt-archive-ui.js";
 import {
@@ -59,7 +60,10 @@ report.register = {
     companyCode: company.code, companyName: company.name,
   })),
 };
-const styles = readFileSync("frontend/apsyntra-styles.bundle.css", "utf8");
+execFileSync(process.execPath, ["scripts/build-fund-tracker-solid-host.mjs"], { stdio: "inherit" });
+const solidBundle = readFileSync("frontend/apps/FundTracker/ui/generated/fund-tracker-solid-host.js", "utf8");
+const solidStyles = readFileSync("frontend/apps/FundTracker/ui/generated/fund-tracker-solid-host.css", "utf8");
+const styles = readFileSync("frontend/apsyntra-styles.bundle.css", "utf8") + solidStyles;
 const html = renderFundTrackerNative({ result: report, view: "tracker" });
 const browser = await chromium.launch({ headless: true });
 
@@ -84,7 +88,14 @@ try {
   );
   assert.ok(await page.locator('[data-action="frt-finance-view"]').count() >= 4);
   assert.ok(await page.locator('[data-action="frt-finance-refresh"]').count() >= 1);
-  assert.ok(await page.locator('[data-frt-section="archive"]').count() >= 1);
+  assert.equal(await page.locator('[data-frt-section="archive"]').count(), 0);
+  const registerList = page.locator('[data-frt-search-form] select[name="list"]');
+  assert.equal(await registerList.inputValue(), "active");
+  assert.deepEqual(await registerList.locator("option").allTextContents(), ["Active requests", "Archived requests"]);
+  await registerList.selectOption("archived");
+  assert.equal(await registerList.inputValue(), "archived");
+  assert.equal(await page.locator('[data-frt-search-form] select[name="in"]').inputValue(), "");
+  await registerList.selectOption("active");
   assert.equal(await page.locator('[data-frt-search-form]').count(), 1);
   assert.equal(await page.locator('[data-frt-search-form] input[name="search"]').count(), 1);
   assert.equal(await page.locator('[data-frt-search-form] select[name="status"]').count(), 1);
@@ -230,6 +241,8 @@ try {
   await filterForm.locator('input[name="to"]').fill("2026-11-30");
   await filterForm.locator('button[type="submit"]').click();
   assert.deepEqual(await page.evaluate(() => window.__fundTrackerFilters), {
+    list: "active",
+    in: "",
     search: "DV-WASS",
     status: "pending",
     filing: "NOT_FILED",
@@ -551,9 +564,46 @@ try {
 
   // Compare the actual production-built SolidJS island with the native renderer.
   const {projectFundTrackerRegistry}=await import("../frontend/apps/FundTracker/registry-model.js");
-  const {execFileSync}=await import("node:child_process");
-  execFileSync(process.execPath,["scripts/build-fund-tracker-solid-host.mjs"],{stdio:"inherit"});
-  const solidBundle=readFileSync("frontend/apps/FundTracker/ui/generated/fund-tracker-solid-host.js","utf8");
+  // CP-FRT-SOLIDJS-01A.3: deadline-first alerts and SolidJS archive/company filters.
+  {
+    const alertReport={...report,agingStatus:"PASS",aging:{pending_total:5,awaiting_bank_execution:1,on_track:1,due_soon:1,overdue:2,completed:0},
+      summary:{...report.summary,pending_liquidation_count:5}};
+    const archive={busy:false,requests:[
+      {requestId:"55555555-5555-4555-8555-000000000001",voucher:"DV-WAO-202612-009",title:"Duplicate entry",status:"PENDING_APPROVAL",liquidationStatus:"NOT_STARTED",dateNeeded:"2026-12-11",createdAt:"2026-12-10T01:00:00Z",archivedAt:"2026-12-12T01:00:00Z",companyCode:"WAO"},
+      {requestId:"55555555-5555-4555-8555-000000000002",voucher:"DV-WASS-202612-013",title:"Wrong amount",status:"DONE",liquidationStatus:"APPROVED",dateNeeded:"2026-12-09",createdAt:"2026-12-08T01:00:00Z",archivedAt:"2026-12-11T01:00:00Z",companyCode:"WASS"}]};
+    for(const [name,options] of [["active",{}],["archived",{archived:true,archive}],["archived-wao",{archived:true,registerCompany:"WAO",archive}]]){
+      const model=projectFundTrackerRegistry({result:alertReport,...options});
+      await page.setViewportSize({width:1440,height:1000});
+      await page.setContent('<html><head><style>'+styles+'</style></head><body><div id="app"><div class="frt-native"><div class="frt-ref"><div id="solid"></div></div></div></div></body></html>');
+      await page.evaluate(async source=>{const url=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));try{window.__mountSolidRegister=(await import(url)).mountFundTrackerHost;}finally{URL.revokeObjectURL(url);}},solidBundle);
+      await page.evaluate(({result,model})=>{window.__solidRegister=window.__mountSolidRegister(document.querySelector("#solid"),{result,model,busy:false,detailBusy:false,searchQuery:"",view:"tracker",
+        auth:{isSignedIn:true,userId:"11111111-1111-4111-8111-111111111111"},api:{},userId:"11111111-1111-4111-8111-111111111111",workspaceId:"22222222-2222-4222-8222-222222222222"});},{result:alertReport,model});
+      await page.locator("#solid [data-frt-solid-registry]").waitFor();
+      const alert=page.locator("#solid .frt-alert-banner");
+      assert.equal(await alert.count(),1);
+      assert.match(await alert.innerText(),/2 overdue/);
+      assert.ok(await page.evaluate(()=>{const a=document.querySelector("#solid .frt-alert-banner"),b=document.querySelector("#solid .frt-ref-hero");return !!a&&!!b&&!!(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING);}),"deadline alert precedes the overview");
+      assert.ok(await page.evaluate(()=>{const a=document.querySelector("#solid .frt-ref-analytics"),b=document.querySelector("#solid .frt-exec-aging");return !!a&&!!b&&!!(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING);}),"signed aging follows the charts");
+      assert.equal(await page.locator('#solid button[data-frt-section="notifications"], #solid button[data-frt-section="archive"]').count(),0);
+      assert.deepEqual(await page.locator("#solid #frt-register-company option").allTextContents(),["All companies","WASS","PSTI","WAO"]);
+      if(name==="active"){
+        assert.equal(await page.locator("#solid #frt-register-list").inputValue(),"active");
+        assert.equal(await page.locator("#solid [data-frt-solid-table]").count(),1);
+        assert.equal(await page.locator("#solid [data-frt-solid-archive]").count(),0);
+        assert.equal(await page.locator("#solid [data-frt-solid-table] tbody tr").count(),3);
+      }else{
+        assert.equal(await page.locator("#solid #frt-register-list").inputValue(),"archived");
+        assert.equal(await page.locator("#solid [data-frt-solid-table]").count(),0);
+        assert.equal(await page.locator("#solid [data-frt-solid-archive]").count(),1);
+        assert.equal(await page.locator("#solid [data-frt-archive-row]").count(),name==="archived"?2:1);
+        assert.equal(await page.locator("#solid .frt-archive-table thead th").filter({hasText:"Company"}).count(),name==="archived"?1:0);
+      }
+      if(process.env.FRT43_SHOT_DIR)await page.screenshot({path:process.env.FRT43_SHOT_DIR+"/frt-solid-"+name+".png",fullPage:true});
+      await page.evaluate(()=>{window.__solidRegister.dispose();delete window.__mountSolidRegister;});
+    }
+    console.log("Fund Tracker SolidJS register: deadline alerts, active/archive views and company filters verified.");
+  }
+
   const stageCases=[
     ["pending_finance_approval","PENDING_APPROVAL","Pending Finance Approval"],
     ["pending_gm_approval","IN_PROGRESS","Pending GM Approval"],
