@@ -7156,7 +7156,14 @@ async function deleteFuelTrackRequests(requestIds){
 
 async function retryFuelTrackDeleteCleanup(){
  const paths=state.fuelTrackDeleteCleanupPaths||[];
- const user=state.context?.user_id,ws=state.context?.workspace_id,seq=routeSerial;
+ const user=state.context?.user_id,ws=state.board?.board?.workspace_id,seq=routeSerial;
+ if(typeof ws!=='string'||state.context?.workspace_id!==ws){
+  state.fuelTrackDeleteCleanupPaths=[];
+  state.fuelTrackBackendError='FuelTrack workspace context changed. Reopening the current application context before receipt cleanup.';
+  render();
+  await onRoute();
+  return;
+ }
  const same=()=>seq===routeSerial&&auth.isSignedIn&&auth.userId===user&&
   state.context?.user_id===user&&state.context?.workspace_id===ws&&
   state.view==='board'&&state.tab==='fueltrack'&&state.fuelTrackSection==='lightfuels'&&
