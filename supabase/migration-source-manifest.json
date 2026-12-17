@@ -3605,6 +3605,13 @@
       "file": "20261217150000_cp_ft_delete_01a.sql",
       "bytes": 8879,
       "sha256": "3b026f0f2cd68177727276cefa56c173988f9115571f4917857705d07c04b96d"
+    },
+    {
+      "version": "20261217174500",
+      "name": "cp_tl_description_capacity_01a",
+      "file": "20261217174500_cp_tl_description_capacity_01a.sql",
+      "bytes": 10217,
+      "sha256": "c22a1a9af142e796258dbf81f4116cfd5165745ab778fba5e49e3727d5485017"
     }
   ],
   "applied_only": [
