@@ -121,11 +121,11 @@ import {boardGrid,boardGridColumns,prepareBoardGrid} from './board/presentation/
 import {boardGroupArchiveSuffix,boardGroupCountLabel} from './board/presentation/group-counts.js';
 import {renderBoardCollapsedRollup} from './board/presentation/group-rollups.js';
 import {BoardGroupStateClient} from './board/preferences/group-state-client.js';
-import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,fuelTrackV3ApplicationView} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210-cp-ft-react-01c-20261210-cp-ft-react-02a-20261210-cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213';
-import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-03a-20261210-cp-ft-ui-01c8-20261211-analytics-fit-components01-cp-crm-unified-visibility-vis01-20261213-cp-ft3-lightfuels-approve-42-20261217';
+import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,fuelTrackV3ApplicationView} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210-cp-ft-react-01c-20261210-cp-ft-react-02a-20261210-cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213-cp-ft-user-own-refueling-01a2-20261217';
+import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-03a-20261210-cp-ft-ui-01c8-20261211-analytics-fit-components01-cp-crm-unified-visibility-vis01-20261213-cp-ft3-lightfuels-approve-42-20261217-cp-ft-user-own-refueling-01a2-20261217';
 import {fuelTrackAnalyticsCsv} from './fueltrack-v3-signed-views.js?v=cp-ft-all-requests-redesign-02-20261126-cp-crm-unified-visibility-vis01-20261213';
 import {FUELTRACK_V3_APPLICATION_ROUTE,parseFuelTrackApplicationRoute} from './fueltrack-v3-application-route.js';
-import {verifyFuelTrackBackendSnapshot,mergeFuelTrackSharedSummary} from './fueltrack-v3-backend-projections.js?v=cp-crm-unified-visibility-vis01-20261213';
+import {verifyFuelTrackBackendSnapshot,mergeFuelTrackSharedSummary} from './fueltrack-v3-backend-projections.js?v=cp-crm-unified-visibility-vis01-20261213-cp-ft-user-own-refueling-01a2-20261217';
 import {renderFuelTrackAnalytics,normalizeFuelTrackAnalyticsView,normalizeFuelTrackAnalyticsRange,normalizeFuelTrackAnalyticsMetric} from './fueltrack-v3-analytics.js';
 import {renderFuelTrackRequests,fuelTrackRequestsModel,fuelTrackRequestsSummary,fuelTrackRequestsCsv,fuelTrackRequestQuickDates,FUELTRACK_REQUEST_FILTER_DEFAULTS} from './fueltrack-v3-requests.js?v=cp-crm-unified-visibility-vis01-20261213';
 import {FUELTRACK_ACTIVITY_FILTER_DEFAULTS,fuelTrackActivityModel,fuelTrackActivityCsv} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127';
@@ -6964,10 +6964,16 @@ async function changeTradeLinkDraftState(documentId,operation){
  */
 /** Perform only server-authorized FuelTrack transitions with current signed revision. */
 /**
- * Attach a real receipt to an already completed FuelTrack request when its
- * original completion did not include a receipt. This surfaces the existing
- * signed Admin receipt RPCs; it does not change roles, grants or server policy.
+ * A User may process only a request returned in their signed personal read
+ * and whose requested_by value matches the authenticated user. Admin retains
+ * the existing workspace-wide operation. The signed RPC remains authoritative.
  */
+function canManageFuelTrackRequest(snapshot,requestId,userId){
+ const record=snapshot?.rows?.find(row=>row.id===requestId);
+ if(!record||record.summary_only)return false;
+ if(snapshot.role==='Admin')return true;
+ return snapshot.role==='User'&&!!userId&&record.requested_by===userId;
+}
 async function attachFuelTrackReceipt(requestId,file){
  const actor=state.context?.user_id,workspaceId=state.context?.workspace_id,seq=routeSerial;
  const same=()=>seq===routeSerial&&auth.isSignedIn&&auth.userId===actor&&
@@ -6976,7 +6982,7 @@ async function attachFuelTrackReceipt(requestId,file){
   state.boardId===FUELTRACK_V3_ID&&state.board?.board?.workspace_id===workspaceId;
  const snapshot=state.fuelTrackBackend?.snapshot;
  if(!same()||!validUuid(requestId)||state.fuelTrackBackendBusy||
-    snapshot?.role!=='Admin'||
+    !canManageFuelTrackRequest(snapshot,requestId,actor)||
     !snapshot.rows?.some(row=>row.id===requestId&&row.state==='completed'&&!row.summary_only))return;
  try{validFuelTrackReceiptFile(file);}
  catch(error){toast(errorMessage(error));return;}
@@ -7021,9 +7027,11 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
   state.boardId===FUELTRACK_V3_ID&&state.board?.board?.workspace_id===ws;
  const snapshot=state.fuelTrackBackend?.snapshot;
  if(!same()||state.fuelTrackBackendBusy||
-  !snapshot||snapshot.role!=='Admin')return;
+  !snapshot||!['Admin','User'].includes(snapshot.role))return;
  const record=snapshot.rows?.find(r=>r.id===requestId);
  if(!record||record.summary_only||!Number.isSafeInteger(Number(record.revision))||Number(record.revision)<1)return;
+ if(operation==='decide'&&snapshot.role!=='Admin')return;
+ if(operation!=='decide'&&!canManageFuelTrackRequest(snapshot,requestId,user))return;
  if(operation==='decide'&&record.state!=='submitted')return;
  if(operation==='mark'&&record.state!=='approved')return;
  if(operation==='complete'&&record.state!=='refueling_done')return;
@@ -12846,8 +12854,8 @@ async function action(name,button){
      state.context?.user_id!==actor||state.context?.workspace_id!==workspaceId||
      state.view!=='board'||state.tab!=='fueltrack'||state.fuelTrackSection!=='lightfuels'||
      state.boardId!==FUELTRACK_V3_ID||state.board?.board?.workspace_id!==workspaceId||
-     state.fuelTrackBackendBusy||snapshot?.role!=='Admin'||
-     !snapshot.rows?.some(row=>row.id===requestId&&row.state==='completed'))break;
+     state.fuelTrackBackendBusy||!canManageFuelTrackRequest(snapshot,requestId,actor)||
+     !snapshot.rows?.some(row=>row.id===requestId&&row.state==='completed'&&!row.summary_only))break;
   const input=document.createElement('input');
   input.type='file';
   input.accept='image/jpeg,image/png,image/webp';
@@ -12871,8 +12879,10 @@ async function action(name,button){
    state.context?.user_id===userId&&state.context?.workspace_id===workspaceId&&
    state.view==='board'&&state.tab==='fueltrack'&&state.fuelTrackSection==='lightfuels'&&
    state.boardId===FUELTRACK_V3_ID&&state.board?.board?.workspace_id===workspaceId;
+  const snapshot=state.fuelTrackBackend?.snapshot;
   if(!same()||!validUuid(requestId)||state.fuelTrackBackendBusy||
-     state.fuelTrackBackend?.snapshot?.role!=='Admin')break;
+     !canManageFuelTrackRequest(snapshot,requestId,userId)||
+     !snapshot.rows?.some(row=>row.id===requestId&&row.state==='completed'&&!row.summary_only))break;
   state.fuelTrackReceiptLink=null;
   try{
    const client=new FuelTrackV3ReceiptStorageClient({api:db,auth,
@@ -12894,8 +12904,8 @@ async function action(name,button){
    state.boardId===FUELTRACK_V3_ID&&state.board?.board?.workspace_id===ws;
   const snapshot=state.fuelTrackBackend?.snapshot;
   if(!same()||!validUuid(requestId)||state.fuelTrackBackendBusy||
-     snapshot?.role!=='Admin'||
-     !snapshot.rows?.some(r=>r.id===requestId&&r.state==='completed'))break;
+     !canManageFuelTrackRequest(snapshot,requestId,actor)||
+     !snapshot.rows?.some(r=>r.id===requestId&&r.state==='completed'&&!r.summary_only))break;
   state.fuelTrackBackendBusy=true;render();
   try{
    const client=new FuelTrackV3ReceiptStorageClient({api:db,auth,
@@ -12913,9 +12923,11 @@ async function action(name,button){
  case 'ft3-open-receipt':{
   const id=button.dataset.id;
   const expected=name==='ft3-mark-refueled'?'approved':'refueling_done';
-  const row=state.fuelTrackBackend?.snapshot?.rows?.find(r=>r.id===id);
+  const snapshot=state.fuelTrackBackend?.snapshot;
+  const row=snapshot?.rows?.find(r=>r.id===id);
   if(state.view!=='board'||state.tab!=='fueltrack'||state.fuelTrackSection!=='lightfuels'||
-   state.fuelTrackBackend?.snapshot?.role!=='Admin'||state.fuelTrackBackendBusy||
+   !auth.isSignedIn||auth.userId!==state.context?.user_id||
+   !canManageFuelTrackRequest(snapshot,id,auth.userId)||state.fuelTrackBackendBusy||
    !validUuid(id)||row?.state!==expected||!Number.isSafeInteger(Number(row.revision))||
    Number(row.revision)<1)break;
   state.fuelTrackRefuelingDialog={id,stage:expected==='approved'?'confirm':'details'};
