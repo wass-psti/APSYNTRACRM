@@ -28,7 +28,7 @@ const api={rpc:async(name,args)=>{
 }};
 test('queued receipt cleanup processes more than 500 paths in bounded batches',async()=>{
  const paths=Array.from({length:1001},(_,index)=>
-  board+'/'+item+'/'+String(index).padStart(8,'0')+'0-0000-4000-8000-000000000000.jpg');
+  board+'/'+item+'/'+index.toString(16).padStart(8,'0')+'-0000-4000-8000-000000000000.jpg');
  const removed=[],finalized=[];
  const result=await cleanupFuelTrackReceiptPaths(paths,{
   removePaths:async batch=>removed.push(batch.length),
@@ -42,7 +42,7 @@ test('queued receipt cleanup processes more than 500 paths in bounded batches',a
 
 test('queued receipt cleanup retains the failed batch and all later paths for retry',async()=>{
  const paths=Array.from({length:1001},(_,index)=>
-  board+'/'+item+'/'+String(index).padStart(8,'0')+'0-0000-4000-8000-000000000000.jpg');
+  board+'/'+item+'/'+index.toString(16).padStart(8,'0')+'-0000-4000-8000-000000000000.jpg');
  const removed=[],finalized=[];
  const failure=new Error('Storage unavailable');
  const result=await cleanupFuelTrackReceiptPaths(paths,{
