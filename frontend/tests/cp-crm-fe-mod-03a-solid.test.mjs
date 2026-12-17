@@ -48,3 +48,9 @@ test("SolidJS request search field receives the native search query as its live 
   assert.ok(registry.includes('value={props.searchQuery || ""}'));
   assert.ok(!registry.includes('defaultValue={props.searchQuery || ""}'));
 });
+
+test("Solid bank-execution subsection preserves the native h4 heading level",()=>{
+  const approval=readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerApprovalCards.tsx",import.meta.url),"utf8");
+  assert.ok(approval.includes('<h4 class="tw:flex tw:items-center tw:gap-2"><FundTrackerIcon name="receipt" size={18} />Bank execution information</h4>'));
+  assert.ok(!approval.includes('<h3 class="tw:flex tw:items-center tw:gap-2"><FundTrackerIcon name="receipt" size={18} />Bank execution information</h3>'));
+});

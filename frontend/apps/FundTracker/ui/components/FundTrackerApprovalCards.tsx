@@ -31,7 +31,7 @@ export function FundTrackerApprovalCards(props: Props) {
         <p class="frt-lifecycle-note">{gmApprovalRequired() ? "GM verification is not proof of bank transfer." : "Finance authorization is not proof of bank transfer."} The liquidation deadline is calculated only from separately recorded bank-execution evidence.</p>
       </section>
       <section class="frt-reference-card tw:rounded-lg tw:border tw:p-4">
-        <h3 class="tw:flex tw:items-center tw:gap-2"><FundTrackerIcon name="receipt" size={18} />Bank execution information</h3>
+        <h4 class="tw:flex tw:items-center tw:gap-2"><FundTrackerIcon name="receipt" size={18} />Bank execution information</h4>
         <p class="frt-lifecycle-note">{props.bankInfo}</p>
         <Show when={props.bankEligible}>
           <label for="frt-transfer-details">Transfer Confirmation Details</label>
