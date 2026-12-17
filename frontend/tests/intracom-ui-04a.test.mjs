@@ -117,3 +117,10 @@ test("native persistence is enabled without changing the existing detail/command
   assert.match(nativeRepository, /intracom_submit_v1/);
   assert.match(nativeRepository, /intracom-directory-v1/);
 });
+
+test("worker browser acceptance waits for fonts and honors reduced motion before UI clicks", () => {
+  const browserAcceptance = read("../../scripts/cp-intracom-ui-04a-worker-browser.mjs");
+  assert.match(browserAcceptance, /reducedMotion:\s*"reduce"/);
+  assert.match(browserAcceptance, /page\.evaluate\(\(\) => document\.fonts\.ready\)/);
+  assert.match(browserAcceptance, /\.locator\('button\[aria-label="IC-0001 · Site survey information missing"\]'\)\s*\.click\(\)/);
+});
