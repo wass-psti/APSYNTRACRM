@@ -153,6 +153,21 @@ create policy fueltrack_v3_receipt_permanent_cleanup on storage.objects
   bucket_id='work-board-files' and public.fueltrack_v3_receipt_cleanup_allowed(name)
  );
 
+create or replace function public.fueltrack_v3_pending_delete_cleanup(p_board_id uuid)
+returns jsonb language plpgsql security definer set search_path = ''
+as $
+declare v_ws uuid; v_paths text[];
+begin
+ v_ws:=public.fueltrack_v3_guard(p_board_id,true,false);
+ select coalesce(pg_catalog.array_agg(q.storage_path order by q.queued_at),array[]::text[])
+ into v_paths
+ from public.fueltrack_v3_receipt_cleanup_queue q
+ where q.workspace_id=v_ws and q.board_id=p_board_id;
+ return jsonb_build_object('status','VERIFIED_CLEANUP_PENDING',
+  'boardId',p_board_id,'workspaceId',v_ws,'storagePaths',to_jsonb(v_paths));
+end;
+$;
+
 create or replace function public.fueltrack_v3_finalize_delete(p_storage_paths text[])
 returns jsonb language plpgsql security definer set search_path = ''
 as $$
@@ -171,6 +186,8 @@ end;
 $$;
 
 revoke all on function public.fueltrack_v3_delete_requests(uuid,uuid[]) from public,anon,authenticated;
+revoke all on function public.fueltrack_v3_pending_delete_cleanup(uuid) from public,anon,authenticated;
 revoke all on function public.fueltrack_v3_finalize_delete(text[]) from public,anon,authenticated;
 grant execute on function public.fueltrack_v3_delete_requests(uuid,uuid[]) to authenticated;
+grant execute on function public.fueltrack_v3_pending_delete_cleanup(uuid) to authenticated;
 grant execute on function public.fueltrack_v3_finalize_delete(text[]) to authenticated;
