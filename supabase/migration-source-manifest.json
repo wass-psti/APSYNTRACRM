@@ -1566,13 +1566,6 @@
       "file": "20261115132051_cp_board_import_sync_01_authoritative_counts.sql",
       "bytes": 4568,
       "sha256": "4ac73bd08175d7075132f8fe0ca3bdf9990d1329b825a0453f6f8ade9c6aaf5d"
-    },
-    {
-      "version": "20261217150000",
-      "name": "cp_ft_delete_01a",
-      "file": "20261217150000_cp_ft_delete_01a.sql",
-      "bytes": 8879,
-      "sha256": "3b026f0f2cd68177727276cefa56c173988f9115571f4917857705d07c04b96d"
     }
   ],
   "forward_migrations": [
@@ -3605,6 +3598,13 @@
       "file": "20261217120000_cp_ft_shift_attendance.sql",
       "bytes": 6052,
       "sha256": "52ef1b1feb8fda20b51dcc387f24e3fb265471d403aa8321a6241455de8a408f"
+    },
+    {
+      "version": "20261217150000",
+      "name": "cp_ft_delete_01a",
+      "file": "20261217150000_cp_ft_delete_01a.sql",
+      "bytes": 8879,
+      "sha256": "3b026f0f2cd68177727276cefa56c173988f9115571f4917857705d07c04b96d"
     }
   ],
   "applied_only": [
