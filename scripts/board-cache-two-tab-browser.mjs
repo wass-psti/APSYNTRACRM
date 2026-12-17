@@ -22,7 +22,7 @@ let revision='2026-11-09T09:00:00Z',name='Original group',viewRevoked=false;
 function boardDesignFixture(){
  const columns=[{key:'record',title:'Item'},...Array.from({length:6},
   (_,i)=>({key:'col:'+i,title:'Remarks '+(i+1)}))];
- const rows=[{itemId:'fixture-entry',cells:{record:'Test Item 1','col:0':'Sample value C'}}];
+ const rows=[{itemId:'fixture-entry',cells:{record:'<button class="board-item-open" type="button" data-action="board-item-detail" aria-label="Open Test Item 1 details">▥</button> Test Item 1','col:0':'Sample value C'}}];
  return '<!doctype html><html lang="en"><head><meta charset="utf-8">'+
   '<meta name="viewport" content="width=device-width,initial-scale=1">'+
   '<link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head>'+
@@ -37,10 +37,22 @@ function boardDesignFixture(){
   '<div class="group-heading" data-board-reference-tone="1" data-group-collapsed="false">'+
   '<button class="board-group-toggle" type="button" aria-label="Collapse group">▾</button>'+
   '<h3>Duplicate of Duplicate of Test Group 4</h3><small>1 Item</small>'+
-  '<details class="board-group-actions"><summary aria-label="Group actions">⋮</summary></details></div>'+
+  '<details class="board-group-actions"><summary aria-label="Group actions">⋮</summary>'+
+  '<div class="board-group-actions-list"><button type="button" data-action="group-inline-edit">Edit name inline</button>'+
+  '<button type="button" data-action="group-select-visible">Select visible records</button></div></details></div>'+
   boardTable({columns,rows,groupId:'design-fixture',selection:{enabled:true},virtualize:false})+
   '</div></main></div><script type="module">'+
-  'import {startSearchExperience} from "/frontend/search-experience.js";startSearchExperience(document.getElementById("app"));'+
+  'import {startSearchExperience} from "/frontend/search-experience.js";'+
+  'import {enhanceActionContextMenu,startActionMenuExperience} from "/frontend/action-menu-experience.js";'+
+  'const root=document.getElementById("app");startSearchExperience(root);startActionMenuExperience(root);'+
+  'root.addEventListener("click",({target})=>{const trigger=target.closest(".board-column-more");if(!trigger)return;'+
+  'const menu=document.createElement("div");menu.className="board-header-context-menu";'+
+  'menu.innerHTML=\'<button type="button" data-action="board-column-set-width">Set width…</button>'+
+  '<button type="button" data-action="board-column-reset-width">Reset width</button>'+
+  '<button type="button" data-action="board-column-delete-custom">Delete column here…</button>\';'+
+  'root.append(menu);trigger.classList.add("board-column-anchor-open");'+
+  'const stop=enhanceActionContextMenu(trigger,menu,{close:()=>{stop();menu.remove();'+
+  'trigger.classList.remove("board-column-anchor-open");trigger.setAttribute("aria-expanded","false");}});});'+
   '</script></body></html>';
 }
 function groupSummaryFixture(){
@@ -362,12 +374,65 @@ async function run(){
      main.classList.add('aps-board-reference-design');
      return {geometry,bg,scoped,pad,menuWorks,moved,sameRow,noPageOverflow,unscoped,oneIcon,fitsClear,clearsSearch,aligned,primaryEmphasis,readable,sharesTopRow,groupFits,mobileTargets};
     })()`);
+    const menus=await design.evaluate(`(async()=>{
+     const main=document.querySelector('main'), app=document.querySelector('#app');
+     const grid=main.querySelector('.board-group-scroll');
+     grid.scrollLeft=0;
+     const row=main.querySelector('.board-item-open');
+     const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+     const contrast=(first,second)=>{
+      const lightness=color=>color.match(/\\d+/g).slice(0,3).reduce((sum,value,index)=>{
+       const c=Number(value)/255;
+       return sum+[0.2126,0.7152,0.0722][index]*(c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4);
+      },0);
+      const a=lightness(first),b=lightness(second);
+      return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
+     };
+     const geometry=menu=>{
+      const rect=menu.getBoundingClientRect();
+      return menu.matches(':popover-open')&&getComputedStyle(menu).visibility==='visible'&&
+       rect.width>0&&rect.left>=0&&rect.right<=innerWidth&&rect.top>=0&&rect.bottom<=innerHeight;
+     };
+     const column=main.querySelector('.board-column-more');
+     column.focus();column.click();await frame();
+     const context=app.querySelector('.board-header-context-menu');
+     const items=[...context.querySelectorAll('button')];
+     const color=getComputedStyle(context).backgroundColor;
+     const reference=current=>getComputedStyle(current).borderTopLeftRadius==='6px';
+     const onScreen=geometry(context);
+     const wasFocused=document.activeElement===items[0];
+     items[0].dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
+     const movedFocus=document.activeElement===items[1];
+     const contrastPass=items.every(item=>contrast(getComputedStyle(item).color,color)>=4.5);
+     const targets=items.every(item=>item.getBoundingClientRect().height>=(innerWidth<=600?44:38));
+     const actions=items.map(item=>item.dataset.action);
+     const styled=reference(context);
+     main.classList.remove('aps-board-reference-design');
+     const scoped=!reference(context);
+     main.classList.add('aps-board-reference-design');
+     items[1].dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+     const dismissed=!context.isConnected&&document.activeElement===column;
+     const summary=main.querySelector('.board-group-actions summary');
+     summary.click();await frame();
+     const group=main.querySelector('.board-group-actions-list');
+     const groupStyled=reference(group)&&geometry(group);
+     const groupTarget=group.querySelector('button').getBoundingClientRect().height>=(innerWidth<=600?44:38);
+     summary.click();await frame();
+     return {onScreen,wasFocused,movedFocus,contrastPass,targets,actions,styled,scoped,dismissed,
+      groupStyled,groupTarget,rowFits:row.getBoundingClientRect().height<=36,
+      rowStyled:getComputedStyle(row).borderTopLeftRadius==='3px'};
+    })()`);
+    assert.deepEqual(menus,{onScreen:true,wasFocused:true,movedFocus:true,contrastPass:true,targets:true,
+     actions:['board-column-set-width','board-column-reset-width','board-column-delete-custom'],
+     styled:true,scoped:true,dismissed:true,groupStyled:true,groupTarget:true,rowFits:true,rowStyled:true},
+    theme+' '+width+' reference board menus');
     assert.deepEqual(state,{geometry:['5px','18px','2px'],bg:theme==='dark'?'rgb(20, 24, 33)':'rgb(255, 255, 255)',
      scoped:true,pad:width>1024?40:width>600?20:12,menuWorks:true,moved:true,
      sameRow:true,noPageOverflow:true,unscoped:true,oneIcon:true,fitsClear:true,clearsSearch:true,
      aligned:true,primaryEmphasis:true,readable:true,sharesTopRow:true,groupFits:true,mobileTargets:true},theme+' '+width+' board reference design');
    }
   }
+  console.log('BOARD_MENU_DESIGN_PASS: scoped column and group menus, keyboard focus, contrast, touch targets and unchanged row height');
   console.log('BOARD_REFERENCE_DESIGN_PASS: single search icon, aligned touch controls, mobile scroll and theme at 1440/950/390/320');
   const rollup=await openTab('http://127.0.0.1:'+port+'/fixture/board-group-summary',
    "document.readyState==='complete'");
