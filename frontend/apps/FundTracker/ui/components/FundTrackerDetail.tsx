@@ -98,8 +98,9 @@ function DetailContent(props: Props) {
   const gmApprovalRequired = () => detail().gmApprovalRequired !== false;
   const financeEligible = () => approvalStage() === "pending_finance_approval" &&
     workflow().some((item: any) => item.code === "approve" && item.candidate === true);
-  const gmEligible = () => approvalStage() === "pending_gm_approval" &&
-    workflow().some((item: any) => item.code === "transfer" && item.candidate === true);
+  const gmEligible = () => workflow().some(
+    (item: any) => item.code === "transfer" && item.candidate === true,
+  );
   const bankEligible = () => !!bank() && bank().recorded === false && bank().eligible === true &&
     ["FINANCE_MANAGER", "FINANCE_APPROVER"].includes(props.result.role);
   const financeReleaseNote = () => ["approved_for_release", "released", "closed"].includes(approvalStage() || "")

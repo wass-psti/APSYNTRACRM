@@ -48,3 +48,10 @@ test('tracker route delegates the tracker view and detail payload to one Solid h
  assert.equal(received.view,'tracker');
  assert.equal(received.result,result);
 });
+
+test("Solid GM release presentation follows the existing workflow candidate without an extra stage gate",()=>{
+ const source=readFileSync(new URL('../apps/FundTracker/ui/components/FundTrackerDetail.tsx',import.meta.url),'utf8');
+ assert.ok(source.includes('const gmEligible = () => workflow().some('));
+ assert.ok(source.includes('(item: any) => item.code === "transfer" && item.candidate === true'));
+ assert.doesNotMatch(source,/gmEligible = \(\) => approvalStage\(\)/);
+});
