@@ -24,7 +24,7 @@ window.__wizardReady=true;
 const server=createServer((req,res)=>{
  const path=new URL(req.url,'http://localhost').pathname;
  if(path==='/'||path==='/index.html'){res.setHeader('Content-Type','text/html');res.end(pageHtml);return;}
- if(!['/frontend/apsyntra-styles.bundle.css','/frontend/frt-request-wizard.js','/frontend/frt-request-name.js','/frontend/frt-dropdown-config.js','/frontend/lucide-icons.js','/frontend/fund-tracker-react-host.js'].includes(path)){
+ if(!['/frontend/apsyntra-styles.bundle.css','/frontend/frt-request-wizard.js','/frontend/frt-request-name.js','/frontend/frt-dropdown-config.js','/frontend/lucide-icons.js','/frontend/fund-tracker-solid-host.js'].includes(path)){
   res.statusCode=404;res.end('not found');return;
  }
  res.setHeader('Content-Type',extname(path)==='.css'?'text/css':'text/javascript');

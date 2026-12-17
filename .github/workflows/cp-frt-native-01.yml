@@ -37,7 +37,7 @@ on:
       - "frontend/apps/FundTracker/**"
       - "frontend/tests/fund-tracker-*.test.mjs"
       - "scripts/cp-crm-fe-mod-03a-worker-browser.mjs"
-      - "scripts/build-fund-tracker-react-host.mjs"
+      - "scripts/build-fund-tracker-solid-host.mjs"
       - "frontend/fund-tracker-application.css"
       - "frontend/apsyntra-styles.bundle.css"
       - "frontend/sidebar-visuals.js"
@@ -109,7 +109,7 @@ jobs:
           node scripts/fund-tracker-native-route-browser.mjs
       - name: Build GitHub Pages production assets
         run: npm run build
-      - name: Qualify Fund Tracker React and native parity against packaged Worker assets
+      - name: Qualify Fund Tracker SolidJS and native parity against packaged Worker assets
         env:
           WRANGLER_SEND_METRICS: "false"
         shell: bash
