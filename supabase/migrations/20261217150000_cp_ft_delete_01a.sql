@@ -22,7 +22,7 @@ alter table public.fueltrack_v3_audit_events
  check(operation in ('submit','approve','reject','refuel','complete','delete'));
 
 -- Retain immutable audit events after their operational request is permanently deleted.
-do $
+do $$
 declare v_constraint record;
 begin
  for v_constraint in
