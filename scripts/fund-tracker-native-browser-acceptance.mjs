@@ -237,6 +237,8 @@ try {
   await filterForm.locator('input[name="to"]').fill("2026-11-30");
   await filterForm.locator('button[type="submit"]').click();
   assert.deepEqual(await page.evaluate(() => window.__fundTrackerFilters), {
+    list: "active",
+    in: "",
     search: "DV-WASS",
     status: "pending",
     filing: "NOT_FILED",
