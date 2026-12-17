@@ -28,7 +28,8 @@ export function mountFundTrackerWizardProgress(container: HTMLElement, props: an
 export function mountFundTrackerHost(container: HTMLElement, props: any) {
   return mountComponent(container, FundTrackerApp, {
     result: props.result, model: props.model, busy: props.busy,
-    detailBusy: props.detailBusy, searchQuery: props.searchQuery, onReady: props.onReady,
+    detailBusy: props.detailBusy, searchQuery: props.searchQuery, detailResult: props.detailResult,
+    selectedRequestId: props.selectedRequestId, view: props.view, onReady: props.onReady,
   });
 }
 export { zipFRTAttachmentFiles };

@@ -395,7 +395,7 @@ test("attachment dialog exposes Quick View and Download using the same verified 
 });
 
 test("Solid and native registries use the same unrestricted presentation model",()=>{
- assert.match(solidRegistry,/frtReferenceActions\(row,role,detailBusy\)/);
+ assert.match(solidRegistry,/frtReferenceActions\(props\.row,\s*props\.role,\s*props\.detailBusy\)/);
  assert.match(nativeUi,/renderFRTReferenceActions\(r,result\.role,detailBusy\)/);
  for(const renderer of [solidRegistry,nativeUi])assert.doesNotMatch(renderer,/Open in |frtReferenceAttachmentActions/);
 });

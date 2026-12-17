@@ -4,13 +4,14 @@ import { createFundTrackerRegistrySolidHost } from "../fund-tracker-solid-host.j
 function fixture() {
   const attributes = new Map();
   const container = { isConnected: true, innerHTML: "native fallback", querySelector: () => null, setAttribute: (name,value) => attributes.set(name,value), removeAttribute: (name) => attributes.delete(name) };
-  const props = { container, result: { status: "PASS" }, model: {}, auth: { isSignedIn: true, userId: "user" }, api: {}, userId: "user", workspaceId: "workspace" };
+  const detailResult = { status: "PASS", detail: { title: "Synthetic" } };
+  const props = { container, result: { status: "PASS" }, model: {}, detailResult, selectedRequestId: "request", view: "tracker", auth: { isSignedIn: true, userId: "user" }, api: {}, userId: "user", workspaceId: "workspace" };
   return { container, attributes, props };
 }
 test("SolidJS host lazily loads one bundle and disposes a signed mount exactly once", async () => {
   const { container, attributes, props } = fixture();
   let loads=0,mounts=0,disposals=0;
-  const host=createFundTrackerRegistrySolidHost({loadHost:async()=>{loads+=1;return {mountFundTrackerHost:(element,received)=>{assert.equal(received.model,props.model);mounts+=1;element.querySelector=()=>({});return {dispose:()=>disposals+=1};}};}});
+  const host=createFundTrackerRegistrySolidHost({loadHost:async()=>{loads+=1;return {mountFundTrackerHost:(element,received)=>{assert.equal(received.model,props.model);assert.equal(received.detailResult,props.detailResult);assert.equal(received.selectedRequestId,props.selectedRequestId);assert.equal(received.view,props.view);mounts+=1;element.querySelector=()=>({});return {dispose:()=>disposals+=1};}};}});
   assert.equal(host.mount(props),false);
   assert.deepEqual(await Promise.all([host.prepare(),host.prepare()]),[true,true]);
   assert.equal(loads,1);
