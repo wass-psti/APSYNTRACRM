@@ -221,6 +221,7 @@ on:
       - "scripts/cp-crm-fe-mod-03a-worker-browser.mjs"
       - "scripts/fund-tracker-native-browser-acceptance.mjs"
       - "docs/CP-FRT-SOLIDJS-01A.md"
+      - "supabase/migration-source-manifest.json"
       - ".github/workflows/apsyntra-frontend.yml"
   workflow_dispatch:
 jobs:
