@@ -591,6 +591,16 @@ test("Fund Tracker native fallback renders deadline alerts first and retains arc
   assert.ok(active.indexOf("frt-ref-analytics") < active.lastIndexOf("frt-exec-aging"));
   assert.match(active, /name="list"/);
   assert.match(active, /name="in"/);
+  const dueSoonResult = {
+    ...result,
+    summary: { ...result.summary, pending_liquidation_count: 0 },
+    aging: { pending_total: 2, awaiting_bank_execution: 0, on_track: 0, due_soon: 2, overdue: 0, completed: 0 },
+  };
+  const dueSoonHtml = renderFRTFinanceReadOnly({ result: dueSoonResult });
+  assert.match(dueSoonHtml, /2 due soon/);
+  assert.doesNotMatch(dueSoonHtml, /0 pending/);
+  const overview = readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerOverview.tsx", import.meta.url), "utf8");
+  assert.match(overview, /dueSoon\(\) > 0 \? dueSoon\(\) \+ " due soon"/);
 
   const archived = renderFRTFinanceReadOnly({
     result,
