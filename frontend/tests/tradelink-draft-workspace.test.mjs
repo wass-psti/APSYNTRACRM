@@ -194,7 +194,9 @@ test('Packing List local readiness uses source reference, consignee and nonprice
  assert.match(html,/Consignee/);
  assert.match(html,/Source reference/);
  assert.match(html,/Physical shipment item \(required for local readiness\)/);
- assert.doesNotMatch(html,/name="lineUnitPrice"/);
+ assert.match(html,/name="drIncludePricing"/);
+ assert.match(html,/Include Pricing/);
+ assert.match(html,/tl-ref-item-price" hidden/);
  assert.doesNotMatch(html,/name="cashAmount"/);
  assert.match(html,/data-action="tradelink-draft-submit"/);
  const sample={documentType:'packing',documentNumber:'PL-001',
