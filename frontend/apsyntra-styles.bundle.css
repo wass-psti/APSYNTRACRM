@@ -49700,6 +49700,149 @@ html[data-aps-monday-theme="dark"]
   }
 }
 
+/* Existing board actions use the same quiet surfaces as the reference grid.
+   The column popover is appended to #app; scope it through its active trigger. */
+#app .aps-board-shell.aps-board-reference-design,
+#app:has(.aps-board-reference-design .board-column-anchor-open)
+  > .board-header-context-menu {
+  --board-menu-surface: #fff;
+  --board-menu-ink: #25324a;
+  --board-menu-line: #cfd6e2;
+  --board-menu-hover: #edf0fb;
+  --board-menu-focus: #4a54b5;
+  --board-menu-danger: #9f2842;
+  --board-menu-danger-hover: #fff0f3;
+}
+
+html[data-aps-monday-theme="dark"]
+  #app
+  .aps-board-shell.aps-board-reference-design,
+html[data-aps-monday-theme="dark"]
+  #app:has(.aps-board-reference-design .board-column-anchor-open)
+  > .board-header-context-menu {
+  --board-menu-surface: #1d2431;
+  --board-menu-ink: #e7ecf7;
+  --board-menu-line: #465268;
+  --board-menu-hover: #313b51;
+  --board-menu-focus: #a6aeff;
+  --board-menu-danger: #ff9aac;
+  --board-menu-danger-hover: #492638;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  :is(.board-group-actions-list, .board-actions-popover),
+#app:has(.aps-board-reference-design .board-column-anchor-open)
+  > .board-header-context-menu {
+  box-sizing: border-box;
+  border: 1px solid var(--board-menu-line);
+  border-radius: 6px;
+  background: var(--board-menu-surface);
+  color: var(--board-menu-ink);
+  box-shadow: 0 8px 24px #10182835;
+  padding: 4px;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  :is(.board-group-actions-list, .board-actions-popover)
+  > button,
+#app:has(.aps-board-reference-design .board-column-anchor-open)
+  > .board-header-context-menu
+  > button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: var(--board-menu-target, 38px);
+  padding: 7px 10px;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--board-menu-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: normal;
+  text-align: start;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  :is(.board-group-actions-list, .board-actions-popover)
+  > button:not(:disabled):is(:hover, :focus-visible),
+#app:has(.aps-board-reference-design .board-column-anchor-open)
+  > .board-header-context-menu
+  > button:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--board-menu-hover);
+  color: var(--board-menu-ink);
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  :is(.board-group-actions-list, .board-actions-popover)
+  > button:focus-visible,
+#app:has(.aps-board-reference-design .board-column-anchor-open)
+  > .board-header-context-menu
+  > button:focus-visible {
+  outline: 2px solid var(--board-menu-focus);
+  outline-offset: -2px;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-group-actions-list
+  > button[data-action="group-delete-empty"],
+#app:has(.aps-board-reference-design .board-column-anchor-open)
+  > .board-header-context-menu
+  > button[data-action="board-column-delete-custom"] {
+  border-top: 1px solid var(--board-menu-line);
+  color: var(--board-menu-danger);
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-group-actions-list
+  > button[data-action="group-delete-empty"]:not(:disabled):is(
+    :hover,
+    :focus-visible
+  ),
+#app:has(.aps-board-reference-design .board-column-anchor-open)
+  > .board-header-context-menu
+  > button[data-action="board-column-delete-custom"]:not(:disabled):is(
+    :hover,
+    :focus-visible
+  ) {
+  background: var(--board-menu-danger-hover);
+  color: var(--board-menu-danger);
+}
+
+/* A clearer row-detail button, without introducing a new row menu or taller rows. */
+#app#app
+  .aps-board-shell.aps-board-reference-design
+  .board-table-custom
+  .board-item-open {
+  color: var(--board-menu-focus);
+  border-color: var(--board-menu-line);
+  border-radius: 3px;
+  background: var(--board-menu-surface);
+}
+
+#app#app
+  .aps-board-shell.aps-board-reference-design
+  .board-table-custom
+  .board-item-open:is(:hover, :focus-visible) {
+  color: var(--board-menu-focus);
+  background: var(--board-menu-hover);
+}
+
+@media (max-width: 600px) {
+  #app .aps-board-shell.aps-board-reference-design,
+  #app:has(.aps-board-reference-design .board-column-anchor-open)
+    > .board-header-context-menu {
+    --board-menu-target: 44px;
+  }
+}
+
 /* frontend/fueltrack-v3-all-requests-redesign.css */
 /* CP-FT-ALL-REQUESTS-REDESIGN-01 — premium, responsive signed request register. */
 #app .ft3-requests.ft3-signed-rich{display:grid;gap:17px;min-width:0}
@@ -50093,55 +50236,6 @@ html[data-aps-monday-theme="dark"] #app .ft3-new-submit:disabled{border-color:#4
   .ft3-new-eyebrow, .ft3-eyebrow, .ft3-light-history-eyebrow, .ft3-light-card-overline, .ft3-new-aside-kicker, .ft3-refuel-kicker) { display: none; }
 #app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero, .ft3-requests-hero, .ft3-activity-hero) :is(h1, h2, h3) {
   margin: 0 0 4px; color: var(--ref-ink); font-size: 20px; font-weight: 600; letter-spacing: -.01em;
-}
-#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero, .ft3-requests-hero, .ft3-activity-hero) p { color: var(--ref-muted); }
-#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero-actions, .ft3-requests-hero-actions, .ft3-activity-hero-meta) :is(button, a, span) {
-  border-color: var(--ref-line); background: var(--ref-surface); color: var(--ref-ink); box-shadow: none;
-}
-#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero-actions, .ft3-requests-hero-actions) [class*="verified"],
-#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero-actions, .ft3-requests-hero-actions) [class*="live"] {
-  border-color: var(--ref-good-bg); background: var(--ref-good-bg); color: var(--ref-good);
-}
-/* Filter chips and segmented controls. */
-#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-chip, .ft3-request-filter, .ft3-activity-filters button, .ft3-light-filters button) {
-  min-height: 34px; border: 1px solid var(--ref-line); border-radius: var(--ref-control);
-  background: var(--ref-surface); color: var(--ref-muted); font-weight: 600; box-shadow: none;
-}
-#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-chip, .ft3-request-filter, .ft3-activity-filters button, .ft3-light-filters button):hover { background: var(--ref-hover); color: var(--ref-ink); }
-#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-chip.is-active, .ft3-request-filter.is-active, .ft3-activity-filters button.is-active, .ft3-light-filters button.is-active) {
-  border-color: var(--ref-accent); background: var(--ref-selected); color: var(--ref-accent);
-}
-#app#app .aps-app-reference .ft3-app .ft3-request-filter-count { background: var(--ref-sunken); color: var(--ref-ink); }
-/* KPI cards across sections. */
-#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-kpi, .ft3-request-stat, .ft3-approval-metric, .ft3-light-metric, .ft3-metric) {
-  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: var(--ref-shadow); color: var(--ref-ink);
-}
-#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-range, .ft3-analytics-metric-filter, .ft3-request-filters, .ft3-light-filters, .ft3-activity-filters) {
-  border-color: var(--ref-line); background: var(--ref-surface);
-}
-#app#app .aps-app-reference .ft3-app :is(.ft3-new-title, .ft3-approvals-heading) {
-  padding: 18px 20px; border: 1px solid var(--ref-line); border-radius: var(--ref-radius);
-  background: var(--ref-surface); color: var(--ref-ink); box-shadow: var(--ref-shadow);
-}
-#app#app .aps-app-reference .ft3-app :is(.ft3-new-title, .ft3-approvals-heading, .ft3-light-head) :is(h1, h2) {
-  margin: 0 0 4px; color: var(--ref-ink); font-size: 20px; font-weight: 600; letter-spacing: -.01em;
-}
-#app#app .aps-app-reference .ft3-app :is(.ft3-light, .ft3-activity, .ft3-new-request, .ft3-approvals) { background: transparent; border-color: var(--ref-line); }
-#app#app .aps-app-reference .ft3-app :is(.ft3-new-submit, .ft3-activity-export):not(:disabled) {
-  border-color: var(--ref-accent); background: var(--ref-accent); color: var(--ref-accent-ink); box-shadow: none;
-}
-#app#app .aps-app-reference .ft3-app :is(.ft3-new-submit, .ft3-activity-export):hover:not(:disabled) { background: var(--ref-accent-hover); }
-#app#app .aps-app-reference .ft3-app .ft3-new-option-body { border-color: var(--ref-line); border-radius: 12px; background: var(--ref-surface); color: var(--ref-ink); }
-#app#app .aps-app-reference .ft3-app .ft3-new-option input:checked + .ft3-new-option-body {
-  border-color: var(--ref-accent); background: var(--ref-selected); color: var(--ref-accent); box-shadow: 0 0 0 1px var(--ref-accent);
-}
-#app#app .aps-app-reference .ft3-app .ft3-new-option input { accent-color: var(--ref-accent); }
-#app#app .aps-app-reference .ft3-app .ft3-request-workspace {
-  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); color: var(--ref-ink); box-shadow: var(--ref-shadow);
-}
-#app#app .aps-app-reference .ft3-app .ft3-request-workspace-head :is(span:first-child:not(:only-child), small:first-child) { display: none; }
-#app#app .aps-app-reference .ft3-app .ft3-request-workspace-head h3 { color: var(--ref-ink); font-size: 17px; font-weight: 600; }
-ing: -.01em;
 }
 #app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero, .ft3-requests-hero, .ft3-activity-hero) p { color: var(--ref-muted); }
 #app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero-actions, .ft3-requests-hero-actions, .ft3-activity-hero-meta) :is(button, a, span) {
