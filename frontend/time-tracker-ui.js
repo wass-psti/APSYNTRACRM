@@ -14,7 +14,7 @@ import {formatTimeTrackerAutoClockoutTime} from './time-tracker-auto-clockout.js
 import {renderTimeTrackerOverview,projectTimeTrackerOverview,mergeTimeTrackerOjtOverview} from './time-tracker-overview.js';
 import {renderTimeTrackerLog,timeTrackerLogRowsForSnapshot} from './time-tracker-log.js';
 import {renderTimeTrackerReports} from './time-tracker-reports.js';
-import {renderTimeTrackerCalendar} from './time-tracker-calendar.js';
+import {renderTimeTrackerCalendar} from './time-tracker-calendar.js?v=cp-tt-holidays-2027-44-20261217';
 import {ojtClosureLabel,timeTrackerOjtArrival} from './apps/TimeTracker/time-tracker-ojt.js';
 import {renderTimeTrackerOvertime,timeTrackerOtDurationLabel} from './time-tracker-overtime.js';
 import {renderTimeTrackerMyHours} from './time-tracker-my-hours.js';
@@ -22,7 +22,7 @@ import {renderTimeTrackerTeam} from './time-tracker-team.js';
 import {renderTimeTrackerEmployees,canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {renderTimeTrackerMonitor} from './time-tracker-monitor.js';
 import {renderTimeTrackerGps} from './time-tracker-gps.js';
-import {renderReferenceOverview,renderReferenceReports,renderReferenceCalendar,renderReferenceHours,renderReferenceMonitor} from './time-tracker-reference-pages.js?v=cp-tt-reports-leave-41-20261217';
+import {renderReferenceOverview,renderReferenceReports,renderReferenceCalendar,renderReferenceHours,renderReferenceMonitor} from './time-tracker-reference-pages.js?v=cp-tt-holidays-2027-44-20261217';
 
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
