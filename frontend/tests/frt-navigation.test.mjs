@@ -604,6 +604,7 @@ test("Fund Tracker native fallback renders deadline alerts first and retains arc
   assert.doesNotMatch(alertBanner, /0 pending|0 awaiting liquidation/);
   const overview = readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerOverview.tsx", import.meta.url), "utf8");
   assert.match(overview, /dueSoon\(\) > 0 \? dueSoon\(\) \+ " due soon"/);
+  assert.ok(overview.includes("Company-specific metrics: {props.result.companyCode} · Status shortcuts filter the request register below."));
 
   const archived = renderFRTFinanceReadOnly({
     result,

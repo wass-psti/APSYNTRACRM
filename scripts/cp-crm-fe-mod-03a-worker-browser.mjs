@@ -1002,6 +1002,17 @@ try {
               await new Promise(resolve=>setTimeout(resolve,0));
             }
           };
+          // Failed optional mounts must leave the exact native controls available.
+          const failedWizard=document.createElement("div");
+          failedWizard.innerHTML='<form id="modal-form">'+wizard.renderFRTRequestWizard({companies})+'</form>';
+          document.body.append(failedWizard);
+          try{
+            const original=failedWizard.querySelector("[name=companyCode]");
+            if(adapter.mountPreparedFundTrackerRequestWizard(failedWizard,{mountFundTrackerRequestWizard(){throw Error("Synthetic mount failure");}})||
+               failedWizard.querySelector("[name=companyCode]")!==original||
+               failedWizard.querySelector("[data-frt-wizard-form-solid]"))
+              throw Error("Native wizard fallback failed");
+          }finally{failedWizard.remove();}
           const nativeWizardPayload=await exerciseWizard(false);
           const solidWizardPayload=await exerciseWizard(true);
           if(JSON.stringify(nativeWizardPayload)!==JSON.stringify(solidWizardPayload))
