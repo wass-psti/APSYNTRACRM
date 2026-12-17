@@ -127,20 +127,20 @@ try{
    assert.deepEqual(selectionEvents,[{requestId:ids[1],checked:true}]);
    await mount("lightfuels",false,false,selectedIds,onSelectionChange);
    assert.equal(await queueSelection.isChecked(),true);
-   assert.match(await page.locator('[data-action="ft3-delete-selected"]').innerText(),/Delete Selected \\(1\\)/);
+   assert.match(await page.locator('[data-action="ft3-delete-selected"]').innerText(),/Delete Selected \(1\)/);
    const completedSelection=page.locator('input[data-ft3-delete-select][data-id="'+ids[3]+'"]');
    await completedSelection.check();
    assert.deepEqual(selectionEvents.slice(-1),[{requestId:ids[3],checked:true}]);
    selectedIds=selectedIds.slice();
    await mount("lightfuels",false,false,selectedIds,onSelectionChange);
    assert.equal(await completedSelection.isChecked(),true);
-   assert.match(await page.locator('[data-action="ft3-delete-selected"]').innerText(),/Delete Selected \\(2\\)/);
+   assert.match(await page.locator('[data-action="ft3-delete-selected"]').innerText(),/Delete Selected \(2\)/);
    await queueSelection.uncheck();
    assert.deepEqual(selectionEvents.slice(-1),[{requestId:ids[1],checked:false}]);
    selectedIds=selectedIds.slice();
    await mount("lightfuels",false,false,selectedIds,onSelectionChange);
    assert.equal(await queueSelection.isChecked(),false);
-   assert.match(await page.locator('[data-action="ft3-delete-selected"]').innerText(),/Delete Selected \\(1\\)/);
+   assert.match(await page.locator('[data-action="ft3-delete-selected"]').innerText(),/Delete Selected \(1\)/);
    checks+=12;
   }
   if(section==="activity"){assert.equal(await page.locator("#ft3-activity-search").count(),1);assert.equal(await page.locator('[data-action="ft3-activity-filter"]').count(),5);assert.equal(await page.locator('[data-action="ft3-activity-expand"]').count(),1);assert.equal(await page.locator('[data-action="ft3-activity-export"]').count(),1);await page.locator('[data-action="ft3-activity-filter"][data-type="approved"]').click();assert.ok(await page.evaluate(()=>window.__ft02aActions.includes("ft3-activity-filter")));checks+=5;}
