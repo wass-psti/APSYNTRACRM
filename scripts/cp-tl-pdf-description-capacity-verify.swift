@@ -27,9 +27,7 @@ for record in records {
   var commonPrefix=0
   while commonPrefix<min(expectedChars.count,actualChars.count) &&
    expectedChars[commonPrefix]==actualChars[commonPrefix] { commonPrefix+=1 }
-  print("PDF_DIAGNOSTIC "+type+" expected="+String(expectedChars.count)+
-   " extracted="+String(actualChars.count)+" pages="+String(pdf.pageCount)+
-   " commonPrefix="+String(commonPrefix))
+  print("PDF_DIAGNOSTIC \(type) expected=\(expectedChars.count) extracted=\(actualChars.count) pages=\(pdf.pageCount) commonPrefix=\(commonPrefix)")
   print("PDF_ACTUAL_PREFIX "+String(actual.prefix(240)))
   print("PDF_ACTUAL_SUFFIX "+String(actual.suffix(240)))
   print("PDF_EXPECTED_AT_MISMATCH "+String(expected.dropFirst(commonPrefix).prefix(240)))
