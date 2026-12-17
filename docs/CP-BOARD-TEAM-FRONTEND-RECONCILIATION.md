@@ -66,3 +66,13 @@ read-only recheck, the same item and file IDs, and identical downloaded
 bytes without browser navigation. It never points at the hosted project.
 Passing this gate is not certification of the complete production schema,
 global-search integration or a signed ordinary Board page in production.
+
+## Ordinary-board query controls (next slice)
+
+Search within the visible, already-loaded fields, including member display
+names rather than raw identities. Hidden columns, file paths and non-rendered
+data are not searchable. The field sort is stable and numeric for numbers,
+with empty values at the end. Group by renders a temporary, read-only
+projection of rows; it does not relocate records or change saved groups.
+Controls reset when the signed board changes. No database procedures or
+permissions are added by this slice.

@@ -32,7 +32,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
       - name: Verify Board scope, rendering, and recovery contracts
-        run: node --test frontend/tests/board-group-counts.test.mjs frontend/tests/board-team-theme.test.mjs frontend/tests/board-team-recovery.test.mjs
+        run: node --test frontend/tests/board-group-counts.test.mjs frontend/tests/board-team-theme.test.mjs frontend/tests/board-team-recovery.test.mjs frontend/tests/board-team-query.test.mjs
       - name: Verify the team layout and scoped recovery UI with synthetic data
         shell: bash
         run: |
@@ -40,6 +40,7 @@ jobs:
           export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$CHROME_BIN" || { echo 'Chrome or Chromium is unavailable'; exit 1; }
           node scripts/board-team-theme-browser.mjs
+          node scripts/board-team-query-browser.mjs
           node scripts/board-team-group-recovery-browser.mjs
 
   signed-disposable-recovery:
