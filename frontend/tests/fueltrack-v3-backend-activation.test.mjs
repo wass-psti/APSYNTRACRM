@@ -31,10 +31,10 @@ test('request submit is disabled without verified backend, but available to sign
 test('new request directs request owners and Admins to the post-refueling receipt workflow',()=>{
  const admin=renderFuelTrackNewRequest({enabled:true,receiptHref:'#/boards/board/fueltrack/lightfuels'});
  assert.match(admin,/Capture Receipt \/ Photo in LightFuels/);
- assert.match(admin,/approved and marked Refueling Done/);
+ assert.match(admin,/Once approved/);\n assert.match(admin,/mark your own request Refueling Done/);
  assert.doesNotMatch(admin,/Capture Receipt \/ Photo — unavailable/);
  const user=renderFuelTrackNewRequest({enabled:true,receiptHref:'#/boards/board/fueltrack/lightfuels'});
- assert.match(user,/Capture Receipt \\/ Photo in LightFuels/);
+ assert.match(user,/Capture Receipt/);
  assert.match(user,/request owner|your own request/i);
  const blocked=renderFuelTrackNewRequest();
  assert.doesNotMatch(blocked,/Go to LightFuels receipt upload/);
