@@ -595,6 +595,7 @@ try {
         assert.equal(await page.locator("#solid #frt-register-list").inputValue(),"archived");
         assert.equal(await page.locator("#solid [data-frt-solid-table]").count(),0);
         assert.equal(await page.locator("#solid [data-frt-solid-archive]").count(),1);
+        assert.equal(await page.locator("#solid [data-frt-register-archive]").count(),1);
         assert.equal(await page.locator("#solid [data-frt-archive-row]").count(),name==="archived"?2:1);
         assert.equal(await page.locator("#solid .frt-archive-table thead th").filter({hasText:"Company"}).count(),name==="archived"?1:0);
         const restoreCompanies=await page.locator('#solid [data-action="frt-archive-restore"]').evaluateAll(buttons=>buttons.map(button=>button.getAttribute("data-company-code")));
