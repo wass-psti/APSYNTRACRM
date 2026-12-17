@@ -272,7 +272,7 @@ import {readFundTrackerRouteContext} from './apps/FundTracker/native-route-conte
 import {renderFundTrackerNative} from './fund-tracker-ui.js?v=cp-frt-solidjs-01a4-20261217-frt-approval-button-parity';
 import {prepareFundTrackerRegistrySolid,mountFundTrackerRegistrySolid,disposeFundTrackerRegistrySolid,createFRTAttachmentZip,prepareFundTrackerRequestWizard,mountPreparedFundTrackerRequestWizard} from './fund-tracker-solid-host.js?v=cp-frt-solidjs-01a4-20261217-frt-approval-button-parity';
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js?v=cp-frt-solidjs-01a3-20261217';
-import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js';
+import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js?v=cp-tt-lrm-profile-45-20261217';
 import {timeTrackerReportLeaveRows} from './apps/TimeTracker/time-tracker-report-leave.js';
 import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-reports-leave-41-20261217';
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft} from './time-tracker-offsite-note.js';
