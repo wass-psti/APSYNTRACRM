@@ -18386,6 +18386,7 @@ function syncTradeLinkFinanceInput(event){
  return true;
 }
 root.addEventListener('change',event=>{
+ if(syncTradeLinkFinanceInput(event))return;
  const deleteSelect=event.target?.closest?.('[data-ft3-delete-select]');
  if(deleteSelect){
   const snapshot=state.fuelTrackBackend?.snapshot;
@@ -18406,7 +18407,6 @@ root.addEventListener('change',event=>{
   return;
  }
 
- if(syncTradeLinkFinanceInput(event))return;
  const select=event.target.closest?.('[data-oi-select]');
  if(select&&state.view==='order-intake'){
   const id=select.dataset.oiSelect;
