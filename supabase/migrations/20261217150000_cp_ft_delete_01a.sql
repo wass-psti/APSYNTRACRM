@@ -140,7 +140,7 @@ begin
  return exists(select 1 from public.fueltrack_v3_receipt_cleanup_queue q
   where q.storage_path=p_name and q.workspace_id=v_ws
    and q.board_id='7af78b3f-67bf-4600-9aa1-9006d19d486e'
-   and q.queued_by=v_user);
+   );
 exception when others then return false;
 end;
 $$;
@@ -164,7 +164,7 @@ begin
  end if;
  delete from public.fueltrack_v3_receipt_cleanup_queue q
  where q.workspace_id=v_ws and q.board_id='7af78b3f-67bf-4600-9aa1-9006d19d486e'
-  and q.queued_by=auth.uid() and q.storage_path=any(p_storage_paths);
+  and q.storage_path=any(p_storage_paths);
  get diagnostics v_removed=row_count;
  return jsonb_build_object('status','VERIFIED_CLEANUP_FINALIZED','removedCount',v_removed);
 end;
