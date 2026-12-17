@@ -74,8 +74,8 @@ const bundle = readFileSync("frontend/apsyntra-styles.bundle.css", "utf8");
 const htmlEntry = readFileSync("index.html", "utf8");
 const pagesSmoke = readFileSync("scripts/pages-smoke.mjs", "utf8");
 const native = readFileSync("frontend/fund-tracker-native.js", "utf8");
-const reactOverview = readFileSync("frontend/apps/FundTracker/ui/components/FundTrackerOverview.js", "utf8");
-const reactHost = readFileSync("frontend/fund-tracker-react-host.js", "utf8");
+const solidOverview = readFileSync("frontend/apps/FundTracker/ui/components/FundTrackerOverview.tsx", "utf8");
+const solidHost = readFileSync("frontend/fund-tracker-solid-host.js", "utf8");
 const routeModule = readFileSync("frontend/fund-tracker-application.js", "utf8");
 
 test("Fund Tracker resolves only the existing authoritative board and never provisions a replacement", () => {
@@ -126,9 +126,11 @@ test("native adapter composes the existing signed FRT domain APIs instead of int
   for (const projection of ["projectFRTAccountingSnapshot","projectFRTCompanyProfile","projectFRTWorkflowProgress","projectFRTVoucherSnapshot","validateFRTReceipts","describeFRTBankExecution"]) assert.ok(native.includes(projection), projection);
   assert.equal(native.includes("createClient"), false);
   assert.equal(native.includes(".rpc("), false);
-  assert.ok(reactOverview.includes("frt-batch-liquidate"));
-  assert.ok(reactOverview.includes("clipboard-list"));
-  assert.ok(reactHost.includes("cp-frt-liquidation-01b-20261216"));
+  assert.ok(solidOverview.includes("frt-batch-liquidate"));
+  assert.ok(solidOverview.includes("clipboard-list"));
+  const version=solidHost.match(/const HOST_VERSION="([^"]+)";/)?.[1];
+  assert.equal(version,"cp-frt-solidjs-01a4-20261217-frt-approval-button-parity");
+  assert.ok(app.includes("fund-tracker-solid-host.js?v="+version));
 });
 
 test("native renderer keeps semantic application structure and existing FRT delegated actions", () => {
@@ -146,7 +148,7 @@ test("native renderer keeps semantic application structure and existing FRT dele
     'data-action="frt-finance-refresh"',
     'data-action="frt-batch-liquidate"',
     'data-frt-section="new"',
-    'value="archived"',
+    'name="list"','name="in"',
     'data-frt-section="activity"',
     'data-frt-section="discussion"',
   ]) assert.ok(html.includes(fragment), fragment);
@@ -225,13 +227,13 @@ test("Fund Tracker application styles are scoped and registered in the generated
 
 test("Fund Tracker hosted release must match all seven exact public asset fingerprints", async () => {
   const paths = [
-    "frontend/fund-tracker-react-host.js",
+    "frontend/fund-tracker-solid-host.js",
     "frontend/fund-tracker-ui.js",
     "frontend/frt-finance-ui.js",
     "frontend/fund-tracker-application.css",
     "frontend/apsyntra-styles.bundle.css",
-    "frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.js",
-    "frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.css"
+    "frontend/apps/FundTracker/ui/generated/fund-tracker-solid-host.js",
+    "frontend/apps/FundTracker/ui/generated/fund-tracker-solid-host.css"
 ].map(path => "APSYNTRACRM/" + path);
   const manifest = {
     files: paths.map(path => ({

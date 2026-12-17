@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "jsx": "preserve",
+    "jsxImportSource": "solid-js",
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": false,
+    "strict": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "frontend/apps/FundTracker/ui/**/*.tsx",
+    "frontend/apps/FundTracker/ui/**/*.ts",
+    "frontend/apps/FundTracker/registry-model.js",
+    "frontend/frt-role-choices.js",
+    "frontend/lucide-icons.js"
+  ],
+  "exclude": ["node_modules", "dist"]
+}

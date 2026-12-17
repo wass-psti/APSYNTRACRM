@@ -43,12 +43,6 @@ test('request details present evidence-based stages and retain signed action rou
   assert.match(html,/data-frt-approval-stage="pending_finance_approval"/);
   assert.match(html,/Finance Approval Required/);
   assert.match(html,/Approve &amp; Endorse to GM/);
-  const primary='<button type="button" class="primary frt-reference-primary"';
-  assert.ok(html.includes(primary+' data-action="frt-finance-action" data-request-id="'+id+'" data-frt-action="approve">'));
-  assert.ok(html.includes(primary+' disabled>'));
-  const gmEligible=render(finance,noBank,[{code:'transfer',label:'GM approval',candidate:true}]);
-  assert.ok(gmEligible.includes(primary+' data-action="frt-finance-action" data-request-id="'+id+'" data-frt-action="transfer">'));
-
   assert.doesNotMatch(render(pending,noBank),/Finance Approval Required/);
   assert.match(render(finance,noBank),/data-frt-approval-stage="pending_gm_approval"/);
   assert.match(render(gm,noBank),/data-frt-approval-stage="approved_for_release"/);

@@ -1,5 +1,5 @@
 /** Semantic CRM-native Fund Tracker renderer; all mutable state stays in the host controller. */
-import { renderFRTFinanceReadOnly } from "./frt-finance-ui.js?v=cp-frt-approval-workflow-01a-20261216-cp-frt-register-43-20261217-frt-approval-button-parity";
+import { renderFRTFinanceReadOnly } from "./frt-finance-ui.js?v=cp-frt-solidjs-01a4-20261217-frt-approval-button-parity";
 import { lucideMarkup } from "./lucide-icons.js";
 import { frtRoleDisplayLabel } from "./frt-role-choices.js";
 
@@ -34,10 +34,10 @@ export function renderFundTrackerNative({
   dateFrom = "",
   dateTo = "",
   page = 0,
-  onRegistryModel = null,
   archived = false,
   registerCompany = "",
   archive = null,
+  onRegistryModel = null,
 } = {}) {
   const role =
     typeof result?.role === "string" && result.role !== "UNVERIFIED"
@@ -82,10 +82,10 @@ export function renderFundTrackerNative({
       dateFrom,
       dateTo,
       page,
-      onRegistryModel,
       archived,
       registerCompany,
       archive,
+      onRegistryModel,
     }) +
     "</main>" +
     '<footer class="frt-app-footer"><span>APSYNTRA CRM · Fund Tracker</span>' +
