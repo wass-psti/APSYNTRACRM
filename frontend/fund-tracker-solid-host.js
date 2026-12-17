@@ -56,7 +56,7 @@ export function createFundTrackerRegistrySolidHost({loadHost=loadFundTrackerHost
   const fallback=container.innerHTML;
   let mounted;
   try{
-   container.replaceChildren();
+   container.innerHTML='';
    mounted=loaded.mountFundTrackerHost(container,{result,model,busy,detailBusy,searchQuery,detailResult,selectedRequestId,view,auth,api,userId,workspaceId});
    if(!container.querySelector('[data-frt-solid-table]'))throw Error('Fund Tracker register did not render');
    active={container,mounted,auth,api,signature,result,model,userId,workspaceId};
