@@ -264,6 +264,7 @@ function validateSource() {
       '20261216234255', // Fund Tracker native resolver was applied after the frozen 2026-12-05 ledger
       '20261217120000', // FuelTrans shift attendance (PR #1652) postdates the frozen 2026-12-05 ledger
       '20261217064138', // CP-FRT transfer confirmation plain-text RPC; applied after the frozen 2026-12-05 baseline
+      '20261217150000', // CP-FT-DELETE-01A; registered after the frozen 2026-12-05 baseline, excluded from historical replay
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))

@@ -31,6 +31,21 @@ test("all seven sections route to native React components",()=>{
  assert.match(app,/data-fueltrack-renderer=\{nativeSection \? "react" : "legacy-bridge"\}/);
  assert.doesNotMatch(app,/React owns Dashboard, Analytics, All Requests and New Fuel Request/);
 });
+test("LightFuels exposes permanent-delete selection, confirmation and cleanup retry controls",()=>{
+ const component=readFileSync(new URL("../apps/FuelTrack/ui/components/FuelTrackLightFuels.tsx",import.meta.url),"utf8");
+ assert.match(component,/data-ft3-delete-select/);
+ assert.match(component,/data-action="ft3-delete-one"/);
+ assert.match(component,/data-action="ft3-delete-select-all">Select All/);
+ assert.match(component,/data-action="ft3-delete-clear"/);
+ assert.match(component,/data-action="ft3-delete-selected"/);
+ assert.match(component,/data-action="ft3-delete-cleanup-retry"/);
+ assert.match(component,/role="alertdialog"/);
+ assert.match(component,/This action cannot be undone/);
+ assert.match(component,/data-action="ft3-delete-cancel"/);
+ assert.match(component,/data-action="ft3-delete-confirm"/);
+ assert.match(component,/actionEnabled\?/);
+ assert.match(component,/deleteConfirm\?/);
+});
 test("React styles cover responsive layouts, dark theme and reduced motion",()=>{
  const css=readFileSync(new URL("../apps/FuelTrack/ui/styles.css",import.meta.url),"utf8");
  for(const value of ["@media(max-width:1050px)","@media(max-width:760px)","@media(max-width:520px)","@media(max-width:390px)",'data-aps-monday-theme="dark"',"prefers-reduced-motion:reduce"])assert.ok(css.includes(value),value);
@@ -38,7 +53,7 @@ test("React styles cover responsive layouts, dark theme and reduced motion",()=>
 });
 
 // Preserve the original ordered action contracts in all seven workspaces and LightFuels fallback.
-test("shared FuelTrack UI preserves all 55 action occurrences",()=>{
+test("shared FuelTrack UI preserves all 63 action occurrences",()=>{
  const expected={
   "../apps/FuelTrack/ui/FuelTrackApp.tsx": [
     "ft3-signed-preflight"
@@ -63,18 +78,26 @@ test("shared FuelTrack UI preserves all 55 action occurrences",()=>{
     "refresh-board"
   ],
   "../apps/FuelTrack/ui/components/FuelTrackLightFuels.tsx": [
+    "ft3-delete-one",
     "ft3-mark-refueled",
     "ft3-open-receipt",
     "ft3-attach-receipt",
     "ft3-view-receipt",
     "ft3-verify-receipt",
+    "ft3-delete-one",
     "ft3-refuel-cancel",
     "ft3-refuel-amount",
     "ft3-refuel-liters",
     "ft3-refuel-cancel",
     "ft3-refuel-cancel",
     "ft3-refuel-confirm",
-    "refresh-board"
+    "ft3-delete-select-all",
+    "ft3-delete-clear",
+    "ft3-delete-selected",
+    "refresh-board",
+    "ft3-delete-cleanup-retry",
+    "ft3-delete-cancel",
+    "ft3-delete-confirm"
   ],
   "../apps/FuelTrack/ui/components/FuelTrackNewRequest.tsx": [
     "ft3-retry-backend"
@@ -121,5 +144,5 @@ test("shared FuelTrack UI preserves all 55 action occurrences",()=>{
   assert.deepEqual(actual,actions,path);
   total+=actual.length;
  }
- assert.equal(total,55);
+ assert.equal(total,63);
 });
