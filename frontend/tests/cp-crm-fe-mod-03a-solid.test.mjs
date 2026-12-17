@@ -34,3 +34,11 @@ test("SolidJS presentation remains attached to the existing controller and produ
   assert.doesNotMatch(host,/\.rpc\(/);
   assert.match(packageScript,/frontend\/apps\/FundTracker\/ui\/generated\/fund-tracker-solid-host\.js/);
 });
+
+test("packaged browser parity validates SolidJS row identity attributes",()=>{
+  const browserAcceptance=readFileSync(new URL("../../scripts/cp-crm-fe-mod-03a-worker-browser.mjs",import.meta.url),"utf8");
+  assert.ok(browserAcceptance.includes("r.dataset.frtSolidRequest"));
+  assert.ok(browserAcceptance.includes("row.dataset.frtSolidRequest"));
+  assert.ok(browserAcceptance.includes("firstRow?.dataset.frtSolidRequest"));
+  assert.ok(!browserAcceptance.includes("frtReactRequest"));
+});

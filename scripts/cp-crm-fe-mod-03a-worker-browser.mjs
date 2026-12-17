@@ -287,7 +287,7 @@ try {
                 rows.length !== bridge.model.shown.length ||
                 rows.some(
                   (r, i) =>
-                    r.dataset.frtReactRequest !==
+                    r.dataset.frtSolidRequest !==
                     bridge.model.shown[i].requestId,
                 )
               )
@@ -300,7 +300,7 @@ try {
                 throw Error("Unexpected private field presentation");
               for (const row of rows) {
                 const owner = row.dataset.frtOriginCompany;
-                const id = row.dataset.frtReactRequest;
+                const id = row.dataset.frtSolidRequest;
                 const scope = resolveFRTRequestActionScope(result, id);
                 if (!scope || scope.companyCode !== owner ||
                     scope.viewCompanyCode !== result.companyCode ||
@@ -382,7 +382,7 @@ try {
             const host = current.host,
               table = host.querySelector("[data-frt-solid-table]");
             const firstRow = host.querySelector("tr[data-frt-solid-request]"),
-              requestId = firstRow?.dataset.frtReactRequest;
+              requestId = firstRow?.dataset.frtSolidRequest;
             const search = host.querySelector('input[name="search"]'),
               scroll = host.querySelector(".frt-ref-table-scroll");
             const drawer = slot.querySelector("[data-frt-detail-root]");
