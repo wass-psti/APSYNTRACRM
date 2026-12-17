@@ -6,12 +6,20 @@ const companies=[{code:"WASS",name:"WASS"},{code:"PSTI",name:"PSTI"},{code:"WAO"
 const requests=[{requestId:"11111111-1111-4111-8111-111111111111",title:"Fixture",status:"PENDING_APPROVAL",filingStatus:"NOT_FILED",dateNeeded:"2026-12-07",voucher:"—",companyCode:"WASS"}];
 const result={status:"PASS",role:"GENERAL_MANAGER",companyCode:"WASS",companies,requests,summary:{total_requests:1},register:{status:"PASS",requests,limitedCompanies:[],visibleLimitPerCompany:100}};
 
-test("the tracker route exposes a SolidJS host while other native views retain their existing markup",()=>{
+test("tracker, User Manual and Executive Dashboard expose SolidJS hosts while OPEX remains native",()=>{
   const native=renderFundTrackerNative({result});let bridge;
   const candidate=renderFundTrackerNative({result,onRegistryModel:value=>{bridge=value;}});
   assert.ok(bridge);assert.equal(bridge.result,result);assert.equal(bridge.model.shown[0],requests[0]);
   assert.equal(candidate.replace('<div data-frt-solid-host>',"").replace("</nav></footer></section></div>","</nav></footer></section>"),native);
-  for(const view of ["executive","opex","manual"]){const html=renderFundTrackerNative({result,view,onRegistryModel:()=>assert.fail("Unexpected SolidJS bridge")});assert.doesNotMatch(html,/data-frt-solid-host/);}
+  for(const view of ["manual","executive"]){
+    let viewBridge;
+    const html=renderFundTrackerNative({result,view,onRegistryModel:value=>{viewBridge=value;}});
+    assert.ok(viewBridge);assert.equal(viewBridge.view,view);
+    assert.match(html,/data-frt-solid-host/);
+    assert.match(html,view==="manual"?/Fund Released Tracker — User Manual/:/Executive Dashboard/);
+  }
+  const opex=renderFundTrackerNative({result,view:"opex",onRegistryModel:()=>assert.fail("Unexpected OPEX SolidJS bridge")});
+  assert.doesNotMatch(opex,/data-frt-solid-host/);
   for(const input of [{result,busy:true},{result:{status:"BLOCKED",reason:"SIGNED_SESSION_EXPIRED"}},{result:null}])assert.doesNotMatch(renderFundTrackerNative({...input,onRegistryModel:()=>assert.fail("Unexpected SolidJS bridge")}),/data-frt-solid-host/);
 });
 

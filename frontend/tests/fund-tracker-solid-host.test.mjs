@@ -86,3 +86,21 @@ test("Solid host mounts the manual view and restores its native fallback on disp
  assert.equal(disposals,1);
  assert.equal(container.innerHTML,"native fallback");
 });
+
+test("Solid host mounts the executive dashboard view",async()=>{
+ const {container,props}=fixture();
+ let received=null;
+ const host=createFundTrackerRegistrySolidHost({loadHost:async()=>({
+  mountFundTrackerHost(element,next){
+   received=next;
+   element.innerHTML='<section data-frt-solid-executive>Solid executive</section>';
+   element.querySelector=selector=>selector==='[data-frt-solid-executive]'?{}:null;
+   return {dispose(){element.innerHTML='';}};
+  }
+ })});
+ await host.prepare();
+ assert.equal(host.mount({...props,view:"executive"}),true);
+ assert.equal(received.view,"executive");
+ host.dispose();
+ assert.equal(container.innerHTML,"native fallback");
+});

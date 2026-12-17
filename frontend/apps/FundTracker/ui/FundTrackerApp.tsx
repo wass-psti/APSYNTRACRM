@@ -1,6 +1,7 @@
 import { onMount, Show } from "solid-js";
 import { FundTrackerOverview } from "./components/FundTrackerOverview";
 import { FundTrackerManual } from "./components/FundTrackerManual";
+import { FundTrackerExecutiveDashboard } from "./components/FundTrackerExecutiveDashboard";
 import { FundTrackerRegistry } from "./components/FundTrackerRegistry";
 import { FundTrackerDetail } from "./components/FundTrackerDetail";
 
@@ -15,11 +16,18 @@ export function FundTrackerApp(props: Props) {
     <Show
       when={props.view === "manual"}
       fallback={
-        <>
-          <FundTrackerOverview result={props.result} model={props.model} busy={props.busy} />
-          <FundTrackerRegistry result={props.result} model={props.model} detailBusy={props.detailBusy} searchQuery={props.searchQuery} />
-          <FundTrackerDetail result={props.result} detailResult={props.detailResult} detailBusy={props.detailBusy} selectedRequestId={props.selectedRequestId} />
-        </>
+        <Show
+          when={props.view === "executive"}
+          fallback={
+            <>
+              <FundTrackerOverview result={props.result} model={props.model} busy={props.busy} />
+              <FundTrackerRegistry result={props.result} model={props.model} detailBusy={props.detailBusy} searchQuery={props.searchQuery} />
+              <FundTrackerDetail result={props.result} detailResult={props.detailResult} detailBusy={props.detailBusy} selectedRequestId={props.selectedRequestId} />
+            </>
+          }
+        >
+          <FundTrackerExecutiveDashboard result={props.result} />
+        </Show>
       }
     >
       <FundTrackerManual companyCode={props.result?.companyCode || ""} />

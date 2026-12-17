@@ -5,7 +5,7 @@ const count = (value: unknown) => Number.isSafeInteger(value) && Number(value) >
 const colors = ["var(--frt-ui-complete, #16845b)", "var(--frt-ui-progress, #2563eb)", "var(--frt-ui-pending, #b45309)"];
 const valuesFor = (summary: any) => [summary?.completed || 0, summary?.in_progress || 0, summary?.pending || 0];
 
-function Distribution(props: { summary: any }) {
+export function FundTrackerStatusDistribution(props: { summary: any }) {
   const values = () => valuesFor(props.summary);
   const total = () => Math.max(values().reduce((sum, value) => sum + value, 0), props.summary?.total_requests || 0, 1);
   const arcs = () => {
@@ -51,7 +51,7 @@ function Comparison(props: { summary: any }) {
   );
 }
 
-function LiquidationAging(props: { result: any }) {
+export function FundTrackerLiquidationAging(props: { result: any }) {
   const aging = () => props.result.aging;
   const available = () => props.result.agingStatus === "PASS" && !!aging();
   const cards = () => [
@@ -131,10 +131,10 @@ export function FundTrackerOverview(props: { result: any; model: any; busy?: boo
         <div><strong>Pending Liquidation</strong><small>{props.result.companyCode} · Bank-linked aging is shown only when signed company aggregates are available</small></div>
         <b>{count(summary().pending_liquidation_count)} pending</b>
       </div>
-      <LiquidationAging result={props.result} />
+      <FundTrackerLiquidationAging result={props.result} />
       <div class="frt-ref-analytics">
         <section class="frt-ref-chart"><header><strong>Status Distribution</strong><small>Verified domain status counts · select a status to open its requests</small></header>
-          <Distribution summary={summary()} />
+          <FundTrackerStatusDistribution summary={summary()} />
           <div class="frt-ref-legend">
             <For each={[["Completed", "completed", "is-complete"], ["In progress", "in_progress", "is-progress"], ["Pending approval", "pending", "is-pending"]]}>
               {(item) => <button type="button" data-slot="button" data-action="frt-finance-filter-status" data-status={item[1]}><i class={"frt-ref-dot " + item[2]} aria-hidden="true" />{item[0]}</button>}

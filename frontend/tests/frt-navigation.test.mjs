@@ -506,3 +506,20 @@ test("Fund Tracker Manual is rendered by SolidJS with a native fallback",()=>{
  assert.doesNotMatch(manual,/from ["']react(?:-dom)?["']/);
  assert.match(app,/\['tracker','manual'\]\.includes\(state\.frtFinanceView\)/);
 });
+
+test("Executive Dashboard is a SolidJS view with equivalent native fallback and actions",()=>{
+ const component=readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerExecutiveDashboard.tsx",import.meta.url),"utf8");
+ const solidApp=readFileSync(new URL("../apps/FundTracker/ui/FundTrackerApp.tsx",import.meta.url),"utf8");
+ const received=[];
+ const html=renderFRTFinanceReadOnly({result:report,view:"executive",onRegistryModel:value=>received.push(value)});
+ assert.equal(received.length,1);
+ assert.equal(received[0].view,"executive");
+ assert.match(html,/data-frt-solid-host/);
+ assert.match(html,/Executive Dashboard/);
+ assert.match(component,/data-frt-solid-executive/);
+ assert.match(component,/FundTrackerStatusDistribution/);
+ assert.match(component,/FundTrackerLiquidationAging/);
+ assert.match(component,/data-action="frt-finance-filter-status"/);
+ assert.match(solidApp,/FundTrackerExecutiveDashboard/);
+ assert.doesNotMatch(component,/from ["']react(?:-dom)?["']/);
+});
