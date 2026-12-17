@@ -270,7 +270,7 @@ test('Approvals reference is mounted while decision statistics fail closed',()=>
 test('LightFuels route has reference sections but never infers transactional queue from board items',()=>{
  const html=renderFuelTrackV3Application({detail:fixture(),section:'lightfuels'});
  for(const title of ['LightFuels','Fuel attendant reminder','Active Queue',
-  'Session Done','Total Processed','Recently Completed','Refueling workflow requirements',
+  'Completed Today','Total Processed','Recently Completed','Refueling workflow requirements',
   'Mark as Refueling Done','Enter Refueling & Receipt Details'])
   assert.ok(html.includes(title),title);
  assert.match(html,/data-action="refresh-board"/);
@@ -295,7 +295,7 @@ test('Activity route renders signed audit reference and no fabricated Monday eve
  assert.match(app,/case 'ft3-activity-export'/);
 });
 
-test('signed LightFuels mounts two-step refueling dialog only for Admin and valid current states',()=>{
+test('signed LightFuels mounts two-step refueling dialog for Admin and request owners',()=>{
  const id='55555555-5555-4555-8555-555555555555';
  const summary={total:1,submitted:0,approved:1,rejected:0,refuelingDone:0,completed:0,
   approvedToday:0,rejectedToday:0,decisionsToday:0,pendingCount:0,
@@ -319,5 +319,7 @@ test('signed LightFuels mounts two-step refueling dialog only for Admin and vali
  assert.match(detail,/Save & Complete/);
  const user=renderFuelTrackV3Application({detail:fixture(),section:'lightfuels',
   backend:{snapshot:{...snapshot,role:'User'},refuelingDialog:dialog}});
- assert.doesNotMatch(user,/role="dialog" aria-modal="true"/);
+ assert.match(user,/role="dialog" aria-modal="true"/);
+ assert.match(user,/data-action="ft3-refuel-confirm"/);
+ assert.match(user,/My refueling requests/);
 });
