@@ -18394,6 +18394,11 @@ root.addEventListener('change',event=>{
   if(state.view==='board'&&state.tab==='fueltrack'&&state.fuelTrackSection==='lightfuels'&&
    snapshot?.role==='Admin'&&!state.fuelTrackBackendBusy&&visible.has(id)){
    const selected=new Set(state.fuelTrackDeleteSelectedIds||[]);
+   if(deleteSelect.checked&&!selected.has(id)&&selected.size>=100){
+    deleteSelect.checked=false;
+    toast('Batch deletion is limited to 100 requests per operation.');
+    return;
+   }
    if(deleteSelect.checked)selected.add(id);else selected.delete(id);
    state.fuelTrackDeleteSelectedIds=[...selected];
    render();
