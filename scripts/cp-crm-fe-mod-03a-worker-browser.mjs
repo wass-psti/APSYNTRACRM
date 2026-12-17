@@ -612,7 +612,7 @@ try {
             e.preventDefault();
             events.push([
               "submit",
-              ...Array.from(new FormData(e.target).values()),
+              Object.fromEntries(new FormData(e.target)),
             ]);
           };
           slot.addEventListener("click", click);
@@ -629,7 +629,9 @@ try {
             events[0]?.[0] !== "frt-finance-page" ||
             events[1]?.[0] !== "frt-finance-detail" ||
             events[2]?.[0] !== "submit" ||
-            events[2]?.[1] !== "synthetic"
+            events[2]?.[1]?.list !== "active" ||
+            events[2]?.[1]?.in !== "" ||
+            events[2]?.[1]?.search !== "synthetic"
           )
             throw Error("Delegated events did not reach native owner");
           const details = {
