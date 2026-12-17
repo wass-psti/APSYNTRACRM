@@ -2885,7 +2885,8 @@ function groupHeading(group,count){
  const archivedCount=Number.isSafeInteger(group.archived_item_count)?group.archived_item_count:null;
  const archiveSuffix=boardGroupArchiveSuffix(activeCount,archivedCount);
  const board=state.board?.board;
- const showOrdinaryCounts=usesTeamBoardDesign(board,state.tab);
+ const showOrdinaryCounts=!!board&&state.tab==='items'&&!isStandaloneApplicationBoard(board)&&
+  !isProtectedBoard(board)&&!moduleByBoardName(board.name);
  const groupCountLabel=showOrdinaryCounts?boardGroupCountLabel({count,persistedCount,
   partial:state.board?.pagination?.has_more===true,
   label:state.boardUi?.status==='VERIFIED_READ'?state.boardUi.primaryLabel:'Item',archiveSuffix}):persistedCount===null?
