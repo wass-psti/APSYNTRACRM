@@ -2,7 +2,7 @@ import {renderCreateTicketForm,renderStationLocation} from './create-ticket-view
 import {renderBoardLoading} from '../board/presentation/loading.js';
 import {registeredRoleName} from '../registered-role-name.js';
 import {select,verifiedUser,signOut,clearSession,insertTicket,listTickets,countTickets,readTicket,readCollection,updateTicket,readAllTicketsForSnapshot,countAllTicketsForSnapshot,updateFuelTransMembership,readTrustedTicketHistory,readFreshFuelTransMembership,findActiveTicketDuplicates,callRoleRpc} from './supabase-client.js';
-import {normalizeRoster01,indexRoleMember01,matchesRoleMember01,renderRoleConfiguration01,renderShiftHandover01,shiftState01,roleLabel01,avatar01} from './roles01.js';
+import {normalizeRoster01,indexRoleMember01,matchesRoleMember01,renderRoleConfiguration01,renderShiftHandover01,normalizeShiftAttendance47,shiftState01,roleLabel01,avatar01} from './roles01.js?v=cp-ft-shift-attendance-47-20261217';
 import {canTransition,canClaim,canAcceptAssigned,canHandover,canArchive,canOperate,mayReadAdministration,buildChange} from './workflow-domain.js';
 import {FUELTRANS_ROLES,MEMBER_STATUSES,validateMembershipChange,usesCentralMembershipAccess,membershipFormAccess,canDelegate,buildDelegation} from './membership-domain.js';
 import {listEvidence,uploadEvidence,signedEvidenceUrl} from './storage-client.js';
@@ -1324,11 +1324,18 @@ function hydrateAvatars01(){try{const job=host.hydrateAvatars?.(root);if(job?.ca
 async function shiftHandover01(r,revision){
  const ws=state.active.workspace_id;
  const q=buildWorkflowQuery({workspaceId:ws,route:r,page:state.workflowPage,limit:25});
- const [{rows,totalRange},roster]=await Promise.all([listTickets(q),readRoster01(ws).catch(()=>({canManage:false,members:[]}))]);
+ // CP-FT-SHIFT-ATTENDANCE-47: who is on shift comes from TimeTracker clock-ins.
+ const readAttendance47=()=>callRoleRpc('fueltrans_shift_attendance_v1',{p_workspace_id:ws})
+  .then(data=>({attendance:normalizeShiftAttendance47(data,ws),attendanceError:''}))
+  .catch(error=>{
+   const missing=/fueltrans_shift_attendance_v1|PGRST202|42883|does not exist|Could not find the function/i.test(String(error?.message||error?.code||''));
+   return {attendance:null,attendanceError:missing?'The TimeTracker attendance link is not installed yet.':'TimeTracker attendance could not be read.'};
+  });
+ const [{rows,totalRange},roster,{attendance,attendanceError}]=await Promise.all([listTickets(q),readRoster01(ws).catch(()=>({canManage:false,members:[]})),readAttendance47()]);
  if(revision!==viewRevision)return;
  const total=parseTotal(totalRange,rows.length);
  const pager=total>25?`<div class="pager"><button id="workflow-prev" class="secondary" ${state.workflowPage===0?'disabled':''}>← Previous</button><span>${state.workflowPage*25+1}–${Math.min((state.workflowPage+1)*25,total)} / ${total}</span><button id="workflow-next" class="secondary" ${(state.workflowPage+1)*25>=total?'disabled':''}>Next →</button></div>`:'';
- layout(renderShiftHandover01({roster,shift:shiftState01(),flaggedCount:total,flaggedHtml:`<div class="ft-list-page ft-workflow-panel">${ticketCardList(rows,state.workflowPage*25,'No tickets are flagged for handover.')}${pager}</div>`,queueHref:`${host.base}/tickets`}));
+ layout(renderShiftHandover01({roster,attendance,attendanceError,shift:shiftState01(),flaggedCount:total,flaggedHtml:`<div class="ft-list-page ft-workflow-panel">${ticketCardList(rows,state.workflowPage*25,'No tickets are flagged for handover.')}${pager}</div>`,queueHref:`${host.base}/tickets`}));
  bindTicketCards();
  const prev=document.getElementById('workflow-prev'),next=document.getElementById('workflow-next');
  if(prev)prev.onclick=()=>{state.workflowPage=Math.max(0,state.workflowPage-1);go(r);};

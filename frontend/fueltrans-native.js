@@ -1,4 +1,4 @@
-import {mountFuelTrans} from './fueltrans/app.js?v=cp-ft-layout-ticketid-39b-20261216';
+import {mountFuelTrans} from './fueltrans/app.js?v=cp-ft-shift-attendance-47-20261217';
 import {ensureFuelTransFonts} from './fueltrans/document-fonts31.js';
 import {connectFuelTrans} from './fueltrans/supabase-client.js';
 import {registeredRoleNameMap} from './registered-role-name.js';
@@ -34,7 +34,7 @@ export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,rou
  const analyticsStyles=document.createElement('link');analyticsStyles.rel='stylesheet';
  analyticsStyles.href=new URL('./fueltrans/analytics-audit01.css',import.meta.url).href;
  const rolesStyles=document.createElement('link');rolesStyles.rel='stylesheet';
- rolesStyles.href=new URL('./fueltrans/roles01.css',import.meta.url).href;
+ rolesStyles.href=new URL('./fueltrans/roles01.css?v=cp-ft-shift-attendance-47-20261217',import.meta.url).href;
  const motionStyles=document.createElement('link');motionStyles.rel='stylesheet';
  motionStyles.href=new URL('./fueltrans/view-motion32.css?v=cp-ft-create-33a-20261216',import.meta.url).href;
  const stationModalStyles=document.createElement('link');stationModalStyles.rel='stylesheet';
