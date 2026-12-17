@@ -96,6 +96,16 @@ test('deletion response must reconcile exact Board, workspace and requested IDs'
  })},auth,workspaceId:workspace,boardId:board});
  await assert.rejects(c.deleteRequests({requestIds:[id]}),/Invalid signed FuelTrack deletion response/);
 });
+test('pending receipt cleanup read is signed and Board/workspace scoped',async()=>{
+ const c=new FuelTrackV3DomainClient({api:{rpc:async(name,args)=>{
+  assert.equal(name,'fueltrack_v3_pending_delete_cleanup');
+  assert.deepEqual(args,{p_board_id:board});
+  return {status:'VERIFIED_CLEANUP_PENDING',boardId:board,workspaceId:workspace,storagePaths:[]};
+ }},auth,workspaceId:workspace,boardId:board});
+ assert.deepEqual(await c.pendingDeleteCleanup(),{
+  status:'VERIFIED_CLEANUP_PENDING',boardId:board,workspaceId:workspace,storagePaths:[]
+ });
+});
 test('receipt cleanup finalization accepts only paths scoped to the FuelTrack Board',async()=>{
  const seen=[];
  const c=new FuelTrackV3DomainClient({api:{rpc:async(name,args)=>{
