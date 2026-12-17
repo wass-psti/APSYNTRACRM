@@ -1,4 +1,4 @@
-const HOST_VERSION='cp-frt-liquidation-01b-20261216-cp-frt-company-actions-cp-frt-approval-workflow-01a-20261216';
+const HOST_VERSION='cp-frt-liquidation-01b-20261216-cp-frt-company-actions-cp-frt-approval-workflow-01a-20261216-cp-frt-register-43-20261217';
 const HOST_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-react-host.js?v='+HOST_VERSION,import.meta.url).href;
 const STYLES_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-react-host.css?v='+HOST_VERSION,import.meta.url).href;
 
