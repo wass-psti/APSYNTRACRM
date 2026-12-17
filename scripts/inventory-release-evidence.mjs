@@ -115,7 +115,12 @@ async function verifyAssets(files, base, request) {
 
 export async function verifyInventoryFallback(manifest, base, request = fetch) {
   const file = manifest.files.find(entry => entry.path === prefix + 'inventory-preview/404.html');
+  const canonical = manifest.files.find(entry => entry.path === prefix + 'inventory-preview/404/index.html');
   assert.ok(file, 'Inventory 404 fallback missing from release manifest');
+  assert.ok(canonical, 'Canonical inventory 404 document missing from release manifest');
+  assert.equal(canonical.bytes, file.bytes, 'Canonical inventory 404 document size differs from fallback');
+  assert.equal(canonical.sha256, file.sha256, 'Canonical inventory 404 document differs from fallback source');
+
   const origin = new URL(base).origin;
   const url = new URL('/' + prefix + 'inventory-preview/__cf_release_missing_route__', origin);
   const response = await requestWithRetry(url, request, {
@@ -123,9 +128,25 @@ export async function verifyInventoryFallback(manifest, base, request = fetch) {
     headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'APSYNTRA-release-verification/1.0' },
   });
   assert.equal(response.status, 404, 'Hosted inventory fallback status');
-  const bytes = Buffer.from(await response.arrayBuffer());
-  assert.equal(bytes.length, file.bytes, 'Hosted inventory fallback size mismatch');
-  assert.equal(digest(bytes), file.sha256, 'Hosted inventory fallback SHA-256 mismatch');
+  assert.match(response.headers.get('content-type') || '', /text\/html/i, 'Hosted inventory fallback content type');
+
+  // Cloudflare can serve a 404 fallback from a different asset version during version skew.
+  // The canonical 404/index.html asset is checked byte-for-byte; validate the fallback's
+  // page identity and ensure its referenced build assets belong to this release.
+  const html = await response.text();
+  assert.match(html, /<title>404: This page could not be found\.<\/title>/, 'Hosted inventory fallback page title');
+  assert.match(html, /<title>WASS\/PSTI Inventory — Preview<\/title>/, 'Hosted inventory fallback application title');
+
+  const references = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
+    .map(match => new URL(match[1], origin))
+    .filter(reference => reference.pathname.startsWith('/' + prefix + 'inventory-preview/_next/static/'));
+  assert.ok(references.some(reference => /\.css$/i.test(reference.pathname)), 'Hosted inventory fallback stylesheet reference missing');
+  assert.ok(references.some(reference => /\.js$/i.test(reference.pathname)), 'Hosted inventory fallback script reference missing');
+  const releasePaths = new Set(manifest.files.map(entry => entry.path));
+  for (const reference of references) {
+    const path = decodeURIComponent(reference.pathname.slice(1));
+    assert.ok(releasePaths.has(path), 'Missing hosted inventory fallback dependency: ' + path);
+  }
   return 1;
 }
 
@@ -157,7 +178,7 @@ async function main() {
     const manifest = JSON.parse(readFileSync(first, 'utf8'));
     assert.equal(manifest.revision, revision);
     const count = await verifyHosted(manifest, second);
-    console.log('Hosted inventory parity: ' + count + ' assets, including the scoped 404 fallback, match ' + revision);
+    console.log('Hosted inventory parity: ' + count + ' assets and scoped 404 routing semantics match ' + revision);
     const chatroomCount = await verifyChatroomHosted(manifest, second);
     console.log('Hosted Chatroom parity: ' + chatroomCount + ' assets match ' + revision);
     const fundTrackerCount = await verifyFundTrackerHosted(manifest, second);
