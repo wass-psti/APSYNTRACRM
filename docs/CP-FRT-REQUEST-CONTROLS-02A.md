@@ -30,15 +30,16 @@ inventory purchase order must be unlinked there first.
 
 ## Release order
 
-1. Merge CP-FRT-REFERENCE-UI-01 (PR #1661).
-2. Apply `supabase/migrations/20261217200000_cp_frt_request_controls_02a.sql` by
-   hand in the Supabase SQL Editor. One transaction; safe to run again.
-3. Merge this change.
+This branch contains all of CP-FRT-REFERENCE-UI-01, so PR #1661 does not need a separate merge.
 
-If step 3 happens first nothing breaks: Fund Tracker keeps the previous register
+1. Apply `supabase/migrations/20261217200000_cp_frt_request_controls_02a.sql` by
+   hand in the Supabase SQL Editor. One transaction; safe to run again.
+2. Merge this change.
+
+If step 2 happens first nothing breaks: Fund Tracker keeps the previous register
 and the new controls stay disabled or explain that the update is missing.
 
-Confirm after step 2 (expect `9`):
+Confirm after step 1 (expect `9`):
 
 ```sql
 select count(*) from pg_proc where pronamespace='public'::regnamespace and proname in
@@ -63,7 +64,7 @@ it is; only `frt_restore_request` was replaced (it now also accepts Finance role
 ## Speed
 
 `frt_register_page` returns rows, totals, attachment counts, deadlines and the
-archive count in one read per company, replacing the attachment-count read, the
+archive count in one read per company, replacing the paged list reads, the attachment-count read, the
 archive list read and one deadline read per released request. With 10,000 synthetic
 requests on PostgreSQL 16 it took about 5 ms for 100 rows and 26 ms for 1,000.
 The register loads 100 per company; **Load More** adds 100 at a time, up to 2,000.
@@ -80,3 +81,5 @@ template's sample rows are rejected so they cannot be filed by mistake.
 - `sql/tests/cp-frt-request-controls-02a-disposable.sql`, run by
   `scripts/cp-frt-flow03g-disposable-lifecycle-acceptance.sh`
 - `frontend/tests/frt-request-controls.test.mjs`
+- `scripts/fund-tracker-native-route-browser.mjs` clicks through delete, archive, import and
+  the OPEX range in the full app, and opens it against a database without the update

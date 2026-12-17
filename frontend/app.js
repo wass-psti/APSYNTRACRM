@@ -3344,19 +3344,21 @@ function setFundTrackerBannerHidden(hidden){
 }
 // Overdue rows come from the signed 72-hour bank-execution snapshots. A recorded
 // deadline never changes, so each request is read once per signed session.
+// PARTIAL is a usable register with more rows behind Load More.
+const frtHasRegister=report=>['PASS','PARTIAL'].includes(report?.register?.status);
 const frtDeadlines=new Map();
 let frtDeadlineRead='';
 const frtDeadlineScope=()=>[auth.userId,state.context?.workspace_id].join('|');
 function fundTrackerOverdueIds(now=Date.now()){
  const report=state.frtFinance;
  if(report?.status!=='PASS')return [];
- const rows=report.register?.status==='PASS'?report.register.requests:report.requests||[];
+ const rows=frtHasRegister(report)?report.register.requests:report.requests||[];
  return rows.filter(row=>needsDeadline(row)&&(row.deadlineAt===undefined?frtDeadlines.get(frtDeadlineScope()+'|'+row.requestId):Date.parse(row.deadlineAt||''))<now).map(row=>row.requestId);
 }
 function loadFundTrackerDeadlinesIfNeeded(){
  if(state.tab!=='finance'||state.frtArchivedView||state.frtFinanceBusy||state.frtFinance?.status!=='PASS'||state.frtFinanceView!=='tracker')return;
  const report=state.frtFinance,scope=frtDeadlineScope(),workspaceId=state.context?.workspace_id,seq=routeSerial;
- const rows=(report.register?.status==='PASS'?report.register.requests:report.requests||[])
+ const rows=(frtHasRegister(report)?report.register.requests:report.requests||[])
   .filter(row=>row.deadlineAt===undefined&&needsDeadline(row)&&!frtDeadlines.has(scope+'|'+row.requestId)).slice(0,100);
  const key=scope+'|'+(state.frtFinanceUpdatedAt||0);
  if(!rows.length||frtDeadlineRead===key)return;
@@ -8479,7 +8481,7 @@ function navigateFundTracker(overrides={}){
 function navigateFundTrackerRecord(requestId){
  const finance=state.frtFinance;
  if(finance?.status!=='PASS')return false;
- const listed=finance.register?.status==='PASS'?
+ const listed=frtHasRegister(finance)?
   finance.register.requests.find(row=>row.requestId===requestId):null;
  const origin=listed?.companyCode||(finance.requests?.some(row=>row.requestId===requestId)?finance.companyCode:null);
  if(!origin||!finance.companies.some(c=>c.code===origin))return false;
@@ -9857,7 +9859,7 @@ async function openFRTAttachmentsDialog(requestId,request,mode='attachments'){
    if(!current())return;
    try{
     const report=state.frtFinance;
-    const companyRequests=report.register?.status==='PASS'?
+    const companyRequests=frtHasRegister(report)?
      report.register.requests.filter(row=>row.companyCode===companyCode):
      report.requests.map(row=>({...row,companyCode:row.companyCode||selectedCompanyCode}))
       .filter(row=>row.companyCode===companyCode);
@@ -16619,12 +16621,12 @@ async function action(name,button){
    if(state.tab!=='finance'||state.frtFinanceBusy||state.frtFinance?.status!=='PASS'||!auth.isSignedIn)return;
    const result=state.frtFinance,role=result.role;
    const workspaceId=state.context?.workspace_id,companyCode=result.companyCode,boardId=state.boardId,userId=auth.userId,seq=routeSerial;
-   const source=result.register?.status==='PASS'?result.register.requests:result.requests;
+   const source=frtHasRegister(result)?result.register.requests:result.requests;
    const rows=source.filter(row=>['pending_finance_approval','pending_gm_approval'].includes(row.approvalStage));
    if(!rows.length){toast('No requests awaiting approval in this company.');break;}
    const allowedRequestIds=source.map(row=>row.requestId);
    const requestCompanies=new Map(source.map(row=>[row.requestId,row.companyCode||companyCode]));
-   const view=openFRTCollabPanel('Bulk approval · '+(result.register?.status==='PASS'?'All companies':companyCode),
+   const view=openFRTCollabPanel('Bulk approval · '+(frtHasRegister(result)?'All companies':companyCode),
     '<form data-frt-bulk-form><p>Select requests and one approval operation. Each request is independently revalidated. GM approval does not record bank execution.</p>'+
     '<label>Operation <select name="action"><option value="approve">Finance endorsement</option><option value="transfer">GM approval for release</option></select></label>'+
     '<fieldset><legend>Requests awaiting approval</legend>'+rows.map(row=>'<label><input type="checkbox" name="requestId" value="'+e(row.requestId)+'"> '+e(requestCompanies.get(row.requestId))+' · '+e(row.voucher)+' · '+e(row.title)+' · '+e(row.approvalStage)+'</label><br>').join('')+'</fieldset>'+
