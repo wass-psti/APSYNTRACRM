@@ -35,10 +35,24 @@ test('Admin signed reads project correctly into existing Approvals model',()=>{
  assert.equal(model.pending[0].odometer,12000);
  assert.equal(model.pending[0].distance,18.5);
 });
-test('User cannot infer an Admin approval or refueling queue',()=>{
- const visible=verifyFuelTrackBackendSnapshot({...snap,role:'User'},board,workspace);
+test('User cannot infer approvals but can project only personal LightFuels rows',()=>{
+ const owner={...row,state:'approved',revision:2,is_mine:true};
+ const peer={...row,id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',state:'approved',
+  revision:2,is_mine:false,summary_only:true,requestor_name:'Peer'};
+ const personalSummary={...summary,submitted:0,approved:1,pendingCount:0,activeQueue:1};
+ const sharedSummary={...summary,total:2,submitted:0,approved:2,pendingCount:0};
+ const userSnapshot={...snap,role:'User',rows:[peer,owner],myRows:[owner],
+  summary:sharedSummary,personalSummary};
+ const visible=verifyFuelTrackBackendSnapshot(userSnapshot,board,workspace);
  assert.equal(projectFuelTrackApprovals(visible),null);
- assert.equal(projectFuelTrackLightFuels(visible),null);
+ const p=projectFuelTrackLightFuels(visible);
+ assert.equal(p.role,'User');
+ assert.equal(p.activeCount,1);
+ assert.deepEqual(p.queue.map(item=>item.id),[id]);
+ assert.equal(p.recent.length,0);
+ const model=fuelTrackLightFuelsModel({snapshot:p,boardId:board,workspaceId:workspace});
+ assert.equal(model.role,'User');
+ assert.equal(model.queue[0].id,id);
 });
 test('Approved requests flow to the existing LightFuels model without Board inference',()=>{
  const visible=verifyFuelTrackBackendSnapshot({...snap,rows:[{...row,state:'approved'}],
