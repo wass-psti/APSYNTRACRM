@@ -36,3 +36,28 @@ test('release evidence covers the whole package and detects hosted inventory cor
     assert.notDeepEqual(packageManifest(root, 'fixture'), manifest);
   } finally { rmSync(root, {recursive:true,force:true}); }
 });
+
+test('hosted inventory verification retries transient responses per asset', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'inventory-retry-'));
+  const paths = ['APSYNTRACRM/index.html','APSYNTRACRM/frontend/inventory-host.js','APSYNTRACRM/frontend/inventory-generated/inventory-host.js','APSYNTRACRM/frontend/inventory-generated/inventory-host.css','APSYNTRACRM/inventory-preview/index.html','APSYNTRACRM/inventory-preview/404.html'];
+  let attempts = 0;
+  try {
+    for (const path of paths) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), path);
+    }
+    const manifest = packageManifest(root, 'fixture');
+    const request = async url => {
+      attempts += 1;
+      if (attempts === 1) return new Response('', {status:503});
+      if (url.pathname.endsWith('/__cf_release_missing_route__')) {
+        return new Response('APSYNTRACRM/inventory-preview/404.html', {status:404});
+      }
+      return new Response(decodeURIComponent(url.pathname.slice(1)), {status:200});
+    };
+    assert.equal(await verifyHosted(manifest, 'https://example.invalid', request), 6);
+    assert.equal(attempts, 7);
+  } finally {
+    rmSync(root, {recursive:true,force:true});
+  }
+});
