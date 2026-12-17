@@ -269,8 +269,8 @@ import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-liquidation-01b-20261216';
 import {readFundTrackerRouteContext} from './apps/FundTracker/native-route-context.js';
-import {renderFundTrackerNative} from './fund-tracker-ui.js?v=cp-frt-approval-workflow-01a-20261216';
-import {prepareFundTrackerRegistrySolid,mountFundTrackerRegistrySolid,disposeFundTrackerRegistrySolid,createFRTAttachmentZip} from './fund-tracker-solid-host.js?v=cp-frt-solidjs-01a-20261217-opex-01';
+import {renderFundTrackerNative} from './fund-tracker-ui.js?v=cp-frt-solidjs-01a3-20261217';
+import {prepareFundTrackerRegistrySolid,mountFundTrackerRegistrySolid,disposeFundTrackerRegistrySolid,createFRTAttachmentZip} from './fund-tracker-solid-host.js?v=cp-frt-solidjs-01a3-20261217';
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js';
 import {timeTrackerReportLeaveRows} from './apps/TimeTracker/time-tracker-report-leave.js';
@@ -3354,6 +3354,8 @@ function mountFundTrackerPresentation(){
  void prepareFundTrackerRegistrySolid().then(ready=>{
   if(ready&&current()&&!interacted&&!interactionScope.contains(document.activeElement))
    mountFundTrackerRegistrySolid({container,...candidate,auth,api:db});
+  if(!container.hasAttribute('data-frt-solid-root')&&container.querySelector('[data-frt-archive-search]'))
+   bindFRTArchiveControls(container);
  }).finally(()=>{
   for(const event of events)interactionScope.removeEventListener(event,retainNative,true);
  });
