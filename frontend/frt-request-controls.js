@@ -24,10 +24,14 @@ async function optional(api,name,args){
   return null;
  }
 }
-export async function readFRTRegisterRows({api,workspaceId,companyCode,search='',limit=FRT_REGISTER_STEP}){
+export async function readFRTRegisterRows({api,workspaceId,companyCode,search='',loadCompany,limit=FRT_REGISTER_STEP}){
  const size=Math.min(FRT_REGISTER_MAX,Math.max(1,Number(limit)||FRT_REGISTER_STEP));
  const page=await optional(api,'frt_register_page',{p_workspace_id:workspaceId,p_company:companyCode,p_search:search,p_limit:size});
  if(page===null){
+  if(loadCompany){
+   const cursor=await loadCompany({api,workspaceId,companyCode,search});
+   return {rows:cursor.rows,matching:cursor.totalCount,totals:null,limit:Math.max(100,cursor.rows.length)};
+  }
   const rows=await api.rpc('frt_board_list_safe',{p_workspace_id:workspaceId,p_company:companyCode,p_search:search});
   return {rows,matching:null,totals:null,limit:100};
  }

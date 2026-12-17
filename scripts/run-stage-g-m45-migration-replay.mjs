@@ -266,6 +266,7 @@ function validateSource() {
       '20261217200000', // CP-FRT request controls 02A postdates the frozen 2026-12-05 ledger
       '20261217064138', // CP-FRT transfer confirmation plain-text RPC; applied after the frozen 2026-12-05 baseline
       '20261217150000', // CP-FT-DELETE-01A; registered after the frozen 2026-12-05 baseline, excluded from historical replay
+      '20261217170000', // CP-FRT-VIS-02; additive cursor pagination registered after the frozen 2026-12-05 baseline
       '20261217174500', // CP-TL-DESCRIPTION-CAPACITY-01A; registered after the frozen 2026-12-05 baseline, excluded from historical replay
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length

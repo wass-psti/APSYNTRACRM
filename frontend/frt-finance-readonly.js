@@ -59,6 +59,64 @@ function projectFinancialAnalytics(raw,companyCode){
 /** Read-only cross-company FRT search through the existing restricted safe-list RPC.
  * Uses only the restricted safe-list projection; never returns amounts, banking or requester data.
  */
+export async function loadFRTCompanyRequests({api,workspaceId,companyCode,search='',pageSize=100}={}){
+ if(!api||!uuid.test(workspaceId||'')||!companyPattern.test(companyCode||'')||
+    !Number.isSafeInteger(pageSize)||pageSize<1||pageSize>100)
+  throw new TypeError('Invalid FRT company page request');
+ const query=typeof search==='string'?search.trim().slice(0,120):'';
+ const rows=[],seen=new Set();let cursor=null,totalCount=null,pageCount=0,complete=true;
+ while(true){
+  pageCount++;
+  let response;
+  try{
+   response=await api.rpc('frt_board_list_page_safe',{
+    p_workspace_id:workspaceId,p_company:companyCode,p_search:query,
+    p_after_created_at:cursor?.createdAt??null,p_after_id:cursor?.id??null,p_limit:pageSize
+   });
+  }catch(error){
+   if(error?.code!=='PGRST202'&&error?.message!=='Unexpected RPC frt_board_list_page_safe')throw error;
+   const legacy=await api.rpc('frt_board_list_safe',{
+    p_workspace_id:workspaceId,p_company:companyCode,p_search:query
+   });
+   if(!Array.isArray(legacy)||legacy.length>100)throw new Error('FRT legacy safe-list response invalid');
+   const legacyIds=new Set();
+   for(const row of legacy){const id=String(row?.id||'').toLowerCase();if(!uuid.test(id)||legacyIds.has(id))throw new Error('FRT legacy safe-list contains an invalid or repeated request');legacyIds.add(id);}
+   return {rows:legacy,totalCount:null,complete:false,pageCount:1,hasMore:legacy.length===100};
+  }
+  if(!response||!Array.isArray(response.rows)||response.rows.length>pageSize||
+     !Number.isSafeInteger(response.totalCount)||response.totalCount<0||
+     typeof response.hasMore!=='boolean')
+   throw new Error('FRT cursor page response invalid');
+  if(totalCount===null)totalCount=response.totalCount;
+  else if(response.totalCount!==totalCount)throw new Error('FRT register changed while pages were loading; refresh to retry');
+  if(response.hasMore&&response.rows.length!==pageSize)throw new Error('FRT cursor page is incomplete before its continuation');
+  for(const row of response.rows){
+   const id=String(row?.id||'').toLowerCase();
+   if(!uuid.test(id)||seen.has(id))throw new Error('FRT cursor page contains an invalid or repeated request');
+   seen.add(id);rows.push(row);
+  }
+  if(response.hasMore){
+   const next=response.nextCursor;
+   const lastRow=response.rows.at(-1);
+   if(!next||!uuid.test(next.id||'')||typeof next.createdAt!=='string'||
+      !Number.isFinite(Date.parse(next.createdAt))||!lastRow||
+      String(lastRow.id).toLowerCase()!==next.id.toLowerCase()||
+      !lastRow.created_at||new Date(lastRow.created_at).toISOString()!==new Date(next.createdAt).toISOString())
+    throw new Error('FRT cursor continuation is invalid');
+   if(cursor&&cursor.createdAt===next.createdAt&&cursor.id.toLowerCase()===next.id.toLowerCase())
+    throw new Error('FRT cursor did not advance');
+   cursor={createdAt:next.createdAt,id:next.id};
+  }else{
+   if(response.nextCursor!==null&&response.nextCursor!==undefined)
+    throw new Error('FRT final page unexpectedly returned a cursor');
+   break;
+  }
+ }
+ if(rows.length!==totalCount)throw new Error('FRT paginated rows do not reconcile to the authoritative count');
+ return {rows,totalCount,complete,pageCount,hasMore:false};
+}
+
+
 export async function searchFRTRequestsReadOnly({auth,api,query,limit=20}={}){
  const q=typeof query==='string'?query.trim().slice(0,120):'';
  if(q.length<2)return [];
@@ -81,13 +139,12 @@ export async function searchFRTRequestsReadOnly({auth,api,query,limit=20}={}){
    throw new Error('FRT company contract invalid');
   seen.add(company.code);companies.push(company.code);
  }
- const pages=await Promise.all(companies.map(companyCode=>api.rpc('frt_board_list_safe',{
-  p_workspace_id:context.workspace_id,p_company:companyCode,p_search:q
- })));
+ const pages=await Promise.all(companies.map(companyCode=>
+  loadFRTCompanyRequests({api,workspaceId:context.workspace_id,companyCode,search:q})));
+ if(pages.some(page=>!page.complete))throw new Error('FRT native search cannot certify a legacy-limited result');
  const rows=[];
  for(let i=0;i<pages.length;i++){
-  if(!Array.isArray(pages[i])||pages[i].length>100)throw new Error('FRT safe-list response invalid');
-  for(const row of pages[i]){
+  for(const row of pages[i].rows){
    if(!uuid.test(row?.id||'')||row?.workspace_id!==context.workspace_id||
       row?.company_code!==companies[i]||!short(row?.title,250)||
       !short(row?.status,70)||!validDate(row?.date_needed)||
@@ -140,7 +197,7 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
   if(!companyPattern.test(selected||'')||!seen.has(selected))
    return denied('UNAUTHORIZED_COMPANY_SELECTION');
 
-  const readRows=code=>readFRTRegisterRows({api,workspaceId:context.workspace_id,companyCode:code,search,limit:registerLimit});
+  const readRows=code=>readFRTRegisterRows({api,workspaceId:context.workspace_id,companyCode:code,search,limit:registerLimit,loadCompany:loadFRTCompanyRequests});
   const [dashboard,ownPage,icRead,agingRead,opexRead]=await Promise.all([
    api.rpc('frt_board_dashboard_safe',
     {p_workspace_id:context.workspace_id,p_company:selected}),
@@ -199,7 +256,7 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
      const company=companies[i],{rows:page,limit}=pages[i];
      if(!Array.isArray(page)||page.length>limit)throw new Error('Invalid register page');
      matching=pages[i].matching===null||matching===null?null:matching+pages[i].matching;
-     if(pages[i].matching===null?page.length===limit:pages[i].matching>page.length)limitedCompanies.push(company.code);
+     if(pages[i].matching===null||pages[i].matching>page.length)limitedCompanies.push(company.code);
      for(const item of page){
       if(!uuid.test(item?.id||'')||item.workspace_id!==context.workspace_id||
          item.company_code!==company.code||requestIds.has(item.id.toLowerCase())||
@@ -214,10 +271,12 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
        ...(membership.role==='REQUESTOR'&&item.can_edit_own===true?{canEditOwn:true}:{})});
      }
     }
-    register={status:'PASS',requests:globalRequests,limitedCompanies,matching,
+    register={status:limitedCompanies.length?'PARTIAL':'PASS',requests:globalRequests,limitedCompanies,matching,
+     totalCount:matching,companyCounts:Object.fromEntries(companies.map(({code},i)=>[code,{
+      totalCount:pages[i].matching,complete:pages[i].matching===pages[i].rows.length}])),
      canLoadMore:matching!==null&&limitedCompanies.length>0&&ownPage.limit<2000,visibleLimitPerCompany:ownPage.limit};
    }catch{
-    register={status:'UNAVAILABLE',requests:[],limitedCompanies:[],visibleLimitPerCompany:100};
+    register={status:'UNAVAILABLE',requests:[],limitedCompanies:[],totalCount:null,companyCounts:{}};
    }
   }
   const second=await auth.getVerifiedUser();
@@ -229,6 +288,7 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
    summary:Object.fromEntries(keys.map(k=>[k,dashboard[k]])),requests,
    analytics,analyticsStatus,aging,agingStatus,icSnapshot,icStatus,
    totals:ownPage.totals,opex:opexRead.value?{from:opexRead.value.from,to:opexRead.value.to,requestCount:opexRead.value.requestCount,departments:opexRead.value.departments}:null,
+   selectedTotalCount:ownPage.matching,paginationStatus:ownPage.matching===items.length?'COMPLETE':ownPage.matching===null?'LEGACY_LIMITED':'PARTIAL',
    totalVisible:items.length,visibleLimit:ownPage.limit,writesAttempted:0,
    ...(includeAllCompanies?{register}:{})};
  }catch(err){

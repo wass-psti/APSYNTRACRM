@@ -28,6 +28,13 @@ test('count projection distinguishes zero, unknown, and foreign request rows',as
   workspaceId,companyCode:'WASS',requestIds:[requestId,id]});
  assert.equal(counts[requestId],0);assert.equal(counts[id],undefined);assert.equal(counts[other],undefined);
 });
+test('attachment count metadata paginates beyond 100 request rows',async()=>{
+ const all=Array.from({length:235},(_,i)=>({request_id:'55555555-5555-4555-8555-'+String(i+1).padStart(12,'0'),count:i%3}));
+ const calls=[],api={rpc:async(name,args)=>{calls.push(args.p_offset);return all.slice(args.p_offset,args.p_offset+args.p_limit);}};
+ const counts=await loadFRTAttachmentCounts({api,workspaceId,companyCode:'WASS',requestIds:all.map(row=>row.request_id)});
+ assert.equal(Object.keys(counts).length,235);
+ assert.deepEqual(calls,[0,100,200]);
+});
 test('paperclip shown only for verified positive counts; metadata action uses existing dialog delegation',()=>{
  const request={requestId,title:'Example'};
  for(const count of [undefined,0,2]){

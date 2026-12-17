@@ -509,7 +509,7 @@ export function renderFRTFinanceReadOnly({
  }
  if(!result.companies?.length)return html+'<div class="frt-ref-loading">No FRT companies configured for this workspace.</div></section>';
  const model=projectFundTrackerRegistry({result,statusFilter,filingStatus,dateFrom,dateTo,page,archived,registerCompany,archive,overdueIds,updatedAt,archiveCount});
- const {summary,unified,registerAvailable,rows,allowedGroups,filter,filingFilter,
+ const {summary,unified,registerAvailable,registerComplete,rows,allowedGroups,filter,filingFilter,
   from,to,filteredRows,pageSize,pageCount,currentPage,shown,selectedCompany,uniqueStatusOptions}=model;
  const solidBridge=typeof onRegistryModel==='function'&&['tracker','manual','executive','opex'].includes(selectedView);
  if(solidBridge){
@@ -607,7 +607,7 @@ export function renderFRTFinanceReadOnly({
     renderFRTArchive({requests:saved.requests||[],error:saved.error||'',companyCode:model.companyFilter||'All companies',
      canRestore:saved.requests.some(row=>row.amount!==undefined)?frtFinanceRole(result.role):result.role==='GENERAL_MANAGER',showCompany:!model.companyFilter}))+'</div></section>';
  }else{
-  html+=(registerAvailable&&!result.register.canLoadMore&&result.register.limitedCompanies.length?'<p class="frt-lifecycle-note" role="status">Showing the latest '+count(result.register.visibleLimitPerCompany)+' requests for '+escape(result.register.limitedCompanies.join(', '))+'. Use Filters to search for older ones.</p>':'')+
+   html+=(registerAvailable&&!registerComplete&&!result.register.canLoadMore?'<p class="frt-lifecycle-note" role="status">Complete pagination is unavailable for '+escape(result.register?.limitedCompanies?.join(', ')||result.companyCode)+'. Showing the legacy bounded result; the register is not marked complete.</p>':'')+
    '<div class="frt-ref-table-scroll" role="region" tabindex="0" aria-label="Fund requests table"><table class="frt-ref-table"><thead><tr><th class="frt-ref-select"></th><th>Request Name</th><th class="frt-ref-amount">Amount</th><th>Voucher</th><th>Status</th>'+
    '<th>Liquidation</th><th>BPI BizLink</th><th>Date</th><th>Requestor</th><th>Actions</th></tr></thead><tbody>';
   html+=shown.map(r=>{

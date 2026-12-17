@@ -166,8 +166,8 @@ export function FundTrackerRegistry(props: { result: any; model: any; detailBusy
       </header>
       <Show when={model().archived} fallback={
         <>
-          <Show when={model().registerAvailable && (result().register?.limitedCompanies?.length || 0) > 0}>
-            <p class="frt-lifecycle-note" role="status" hidden={result().register?.canLoadMore}>Showing the latest {count(result().register.visibleLimitPerCompany)} requests for {result().register.limitedCompanies.join(", ")}. Use Filters to search for older ones.</p>
+          <Show when={!model().registerComplete && !result().register?.canLoadMore && !!result().register?.limitedCompanies?.length}>
+            <p class="frt-lifecycle-note" role="status">Complete pagination is unavailable for {result().register?.limitedCompanies?.join(", ") || result().companyCode}. Showing the legacy bounded result; the register is not marked complete.</p>
           </Show>
           <div class="frt-ref-table-scroll" role="region" tabIndex={0} aria-label="Fund requests table">
             <table class="frt-ref-table" data-frt-solid-table>

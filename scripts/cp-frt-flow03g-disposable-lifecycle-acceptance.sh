@@ -111,10 +111,17 @@ source scripts/cp-frt-approval-concurrency.sh
 legacy_before="$(scalar "SELECT md5(coalesce(string_agg(to_jsonb(b)::text,',' ORDER BY id),'')) FROM public.frt_bank_executions b")"
 psql_in -q < supabase/migrations/20261216180002_cp_frt_approval_workflow_02a.sql
 psql_in -q < supabase/migrations/20261217064138_cp_frt_transfer_confirmation_plain_text_01a.sql
+# Existing collaboration reader baseline; VIS-02 extends its company-wide request association.
+psql_in -q < supabase/migrations/20261211031820_cp_frt_reference_02g_collaboration_read.sql
 legacy_after="$(scalar "SELECT md5(coalesce(string_agg((to_jsonb(b)-'confirmation_details')::text,',' ORDER BY id),'')) FROM public.frt_bank_executions b")"
 [[ "$legacy_before" == "$legacy_after" ]]
 psql_in < sql/tests/cp-frt-approval-workflow-02a-disposable.sql
 echo "CP-FRT-APPROVAL-WORKFLOW-02A eight threshold and persistence cases passed."
+
+# CP-FRT-VIS-02 stable cursor pagination and full company audit association.
+psql_in -q < supabase/migrations/20261217170000_cp_frt_vis_02_stable_cursor_pagination.sql
+psql_in < sql/tests/cp-frt-vis-02-disposable.sql
+echo "CP-FRT-VIS-02 three-company cursor and collaboration acceptance passed."
 psql_in < sql/tests/cp-frt-native-route-company-matrix.sql
 echo "Fund Tracker native-route company workflow matrix passed."
 

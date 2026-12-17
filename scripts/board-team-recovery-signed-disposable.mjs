@@ -1,0 +1,185 @@
+/** Signed browser, PostgreSQL and Storage integration. Local disposable only. */
+import assert from 'node:assert/strict';
+import {createHash,randomUUID} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {readFile} from 'node:fs/promises';
+import {chromium} from 'playwright';
+import {DomainApi} from '../frontend/data.js';
+import {openSignedTeamBoard,verifyBoardPageRead,verifyBoardRecoveryRead} from './board-team-signed-page-browser.mjs';
+import {changeBoardGroupRecovery,createGroupRestoreReconciler,readBoardGroupRecovery}
+ from '../frontend/board/services/team-group-recovery.js';
+
+const base=process.env.API_URL, dbUrl=process.env.DB_URL;
+const anon=process.env.PUBLISHABLE_KEY||process.env.ANON_KEY, admin=process.env.SERVICE_ROLE_KEY;
+const apiUrl=new URL(base), sqlUrl=new URL(dbUrl);
+assert.equal(apiUrl.origin,'http://127.0.0.1:54321','Use only the local Supabase API');
+assert.equal(apiUrl.pathname,'/');
+assert.equal(sqlUrl.hostname,'127.0.0.1','Use only the local PostgreSQL endpoint');
+assert.equal(sqlUrl.port,'54322');
+assert.ok(anon&&admin);
+const workspaceId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const boardId='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const groupId='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const keepId='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+const itemId='11111111-1111-4111-8111-111111111111';
+const fileId='22222222-2222-4222-8222-222222222222';
+const path=boardId+'/'+itemId+'/proof.txt';
+const file=Buffer.from('Synthetic Boards recovery fixture. Verify the original bytes.\n','utf8');
+const digest=buffer=>createHash('sha256').update(buffer).digest('hex');
+const signs={owner:null,viewer:null};
+const uuid=x=>{assert.match(x,/^[a-f0-9]{8}-[a-f0-9-]{27}$/i);return "'"+x+"'::uuid";};
+async function request(resource,{key=anon,token=key,data,headers={},method=data===undefined?'GET':'POST',raw=false}={}){
+ const response=await fetch(new URL(resource,apiUrl),{redirect:'error',method,headers:{apikey:key,
+  Authorization:'Bearer '+token,...(data===undefined?{}:{'Content-Type':'application/json'}),...headers},
+  body:data===undefined?undefined:Buffer.isBuffer(data)?data:JSON.stringify(data)});
+ if(!response.ok){
+  let code=null;
+  try{code=(await response.json())?.code??null;}catch{}
+  throw Object.assign(new Error('Disposable '+method+' '+resource+' returned '+response.status),{status:response.status,code});
+ }
+ if(raw)return Buffer.from(await response.arrayBuffer());
+ return response.status===204?null:response.json();
+}
+for(const role of Object.keys(signs)){
+ const email='boards-'+role+'-'+randomUUID()+'@example.com',password='Fixture!'+randomUUID();
+ const user=await request('/auth/v1/admin/users',{key:admin,data:{email,password,email_confirm:true}});
+ const auth=await request('/auth/v1/token?grant_type=password',{data:{email,password}});
+ assert.equal(auth.user.id,user.id);
+ signs[role]={id:user.id,token:auth.access_token,email,password};
+}
+const psql=(text)=>execFileSync('psql',['-X','-v','ON_ERROR_STOP=1',dbUrl],{input:text,stdio:['pipe','pipe','pipe']});
+const quote=x=>"'"+x.replaceAll("'","''")+"'";
+psql([
+ 'BEGIN;',
+ "INSERT INTO public.profiles(id) VALUES ("+uuid(signs.owner.id)+"),("+uuid(signs.viewer.id)+");",
+ "INSERT INTO public.workspace_members(workspace_id,user_id) VALUES ("+uuid(workspaceId)+","+uuid(signs.owner.id)+"),("+uuid(workspaceId)+","+uuid(signs.viewer.id)+");",
+ "INSERT INTO public.work_boards(id,workspace_id,name) VALUES ("+uuid(boardId)+","+uuid(workspaceId)+",'Disposable Board');",
+ "INSERT INTO public.work_board_members(board_id,user_id,role) VALUES ("+uuid(boardId)+","+uuid(signs.owner.id)+",'owner'),("+uuid(boardId)+","+uuid(signs.viewer.id)+",'viewer');",
+ "INSERT INTO public.work_board_groups(id,board_id,title) VALUES ("+uuid(groupId)+","+uuid(boardId)+",'Fixture Group'),("+uuid(keepId)+","+uuid(boardId)+",'Keep Group');",
+ "INSERT INTO public.work_board_items(id,board_id,group_id,title) VALUES ("+uuid(itemId)+","+uuid(boardId)+","+uuid(groupId)+",'Original Item');",
+ "INSERT INTO public.work_board_item_files(id,board_id,item_id,storage_path) VALUES ("+uuid(fileId)+","+uuid(boardId)+","+uuid(itemId)+","+quote(path)+");",
+ 'COMMIT;'
+].join('\n'));
+function apiFor(user,onWrite=()=>{}){
+ return new DomainApi({userId:user.id,accessToken:user.token,authorized:(resource,options)=>{
+  if(resource.endsWith('/wm_r143_group_lifecycle_v2'))onWrite(options.body.p_action);
+  return request(resource,{token:user.token,data:options.body});
+ }});
+}
+const owner=apiFor(signs.owner),viewer=apiFor(signs.viewer);
+const snapshot=api=>api.rpc('team_recovery_fixture_snapshot',{bid:boardId});
+const storage='/storage/v1/object/work-board-files/'+path;
+await request(storage,{token:signs.owner.token,data:file,headers:{'Content-Type':'text/plain','x-upsert':'false'}});
+async function download(){
+ return request('/storage/v1/object/authenticated/work-board-files/'+path,
+  {token:signs.owner.token,raw:true});
+}
+assert.equal(digest(await download()),digest(file));
+const before=await snapshot(owner);
+assert.equal(before.items[0].id,itemId);
+assert.equal(before.files[0].id,fileId);
+const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+const origin='http://localhost/APSYNTRACRM/';
+try{
+ for(const role of Object.keys(signs)){
+  for(const width of [1440,390]){
+   const signed=await openSignedTeamBoard(browser,{apiUrl,anon,account:signs[role],boardId,width});
+   try{await verifyBoardPageRead(signed,role==='owner',itemId);}
+   finally{await signed.context.close();}
+   console.log('PASS signed actual Board page: '+role+' '+width+'px, row/group/search and edit visibility.');
+  }
+ }
+ for(const action of ['archive','trash']){
+  const start=await snapshot(owner);
+  const group=start.groups.find(row=>row.id===groupId);
+  const cases=[];
+  const client=apiFor(signs.owner,write=>cases.push(write));
+  const moved=await changeBoardGroupRecovery(client,{workspaceId,boardId,groupId,
+   revision:group.updated_at,action,expectedItemCount:1});
+  assert.equal(moved.itemCount,1);
+  const hidden=await snapshot(client);
+  assert.equal(hidden.groups.some(row=>row.id===groupId),false);
+  assert.equal(hidden.items.length,0);
+  assert.equal(hidden.files.length,0);
+  const now=new Date(),filter={tab:action,year:now.getFullYear(),month:now.getMonth()+1};
+  const ownerHistory=await readBoardGroupRecovery(client,filter,workspaceId);
+  const viewerHistory=await readBoardGroupRecovery(viewer,filter,workspaceId);
+  const row=ownerHistory.find(record=>record.id===groupId);
+  assert.ok(row?.can_restore);
+  assert.equal(viewerHistory.find(record=>record.id===groupId)?.can_restore,false);
+  if(action==='archive'){
+   for(const role of Object.keys(signs)){
+    const signed=await openSignedTeamBoard(browser,{apiUrl,anon,account:signs[role],boardId,
+     width:role==='owner'?1440:390});
+    try{await verifyBoardRecoveryRead(signed,role==='owner');}
+    finally{await signed.context.close();}
+    console.log('PASS signed full Board recovery view: '+role+'; no write from the page.');
+   }
+  }
+  const page=await browser.newPage({viewport:{width:390,height:780}});
+  let nav=0, historyReads=0;
+  const reconciler=createGroupRestoreReconciler({delays:[0]});
+  await page.route('**/*',async route=>{
+   const target=route.request().url();
+   if(target===origin){
+    nav++;
+    return route.fulfill({contentType:'text/html',
+     body:'<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="frontend/board/presentation/monday-board.css"><body></body>'});
+   }
+   const filename=target.slice(origin.length);
+   if(target.startsWith(origin)&&['frontend/board/presentation/team-group-recovery-dialog.js',
+    'frontend/board/presentation/monday-board.css'].includes(filename))
+    return route.fulfill({body:await readFile(filename),contentType:filename.endsWith('.css')?'text/css':'text/javascript'});
+   return route.abort();
+  });
+  const scope={row,userId:signs.owner.id,workspaceId};
+  await page.exposeFunction('loadRecovery',f=>readBoardGroupRecovery(client,f,workspaceId));
+  await page.exposeFunction('getRecoveryStatus',r=>reconciler.status({...scope,row:r}));
+  await page.exposeFunction('restoreGroup',async(r,selectedFilter)=>{
+   assert.equal(r.id,groupId);
+   try{
+    return {ok:true,result:await reconciler.restore({...scope,row:r,filter:selectedFilter,api:client,
+     verify:async()=>{assert.equal((await request('/auth/v1/user',{token:signs.owner.token})).id,signs.owner.id);},
+     readBoard:()=>snapshot(client),
+     loadHistory:async f=>{
+      const fresh=await readBoardGroupRecovery(client,f,workspaceId);
+      historyReads++;
+      // Deliver one deliberately stale observation to exercise the read-only recheck.
+      return historyReads===1?[...fresh,row]:fresh;
+     }})};
+   }catch(error){return {ok:false,code:error.code??null,message:error.message};}
+  });
+  await page.goto(origin);
+  await page.evaluate(async()=>{
+   const {openTeamGroupRecoveryDialog}=await import('./frontend/board/presentation/team-group-recovery-dialog.js');
+   let accepted=false;
+   openTeamGroupRecoveryDialog({doc:document,current:()=>true,load:window.loadRecovery,
+    status:()=>accepted?'receipt':null,restore:async(row,filter)=>{
+     const reply=await window.restoreGroup(row,filter);
+     if(!reply.ok){
+      accepted=reply.code==='GROUP_RESTORE_SYNC_PENDING';
+      throw Object.assign(new Error(reply.message),{code:reply.code});
+     }
+     return reply.result;
+    }});
+  });
+  const dialog=page.getByRole('dialog',{name:'Group recovery'});
+  if(action==='trash')await dialog.getByRole('button',{name:'Trash',exact:true}).click();
+  await dialog.getByText('Fixture Group (1 item)').waitFor();
+  page.once('dialog',confirm=>confirm.accept());
+  await dialog.getByRole('button',{name:'Restore',exact:true}).click();
+  await dialog.getByText(/Restore was accepted/).waitFor();
+  await dialog.getByRole('button',{name:'Recheck restore',exact:true}).click();
+  await dialog.getByText('Group restored.').waitFor();
+  assert.equal(nav,1);
+  assert.deepEqual(cases,[action,'restore']);
+  const after=await snapshot(client);
+  assert.deepEqual(after.items,before.items);
+  assert.deepEqual(after.files,before.files);
+  assert.equal(after.groups.find(record=>record.id===groupId)?.id,groupId);
+  assert.equal((await readBoardGroupRecovery(client,filter,workspaceId)).length,0);
+  assert.deepEqual(await download(),file);
+  console.log('PASS '+action+' → restore: signed dialog, one restore, no reload, matched records and attachment SHA-256 '+digest(file));
+  await page.close();
+ }
+}finally{await browser.close();}

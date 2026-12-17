@@ -38,7 +38,7 @@ function fixture({denied=false,wrongMember=false,stale=false,badCount=false,
      completed:0,pending_liquidation_count:0,total_amount:100000,
      released:999999,...analyticsData,company_code:args.p_company};
    }
-   if(name==='frt_board_list_safe')return rows;
+   if(name==='frt_board_list_page_safe')return {rows,totalCount:rows.length,hasMore:false,nextCursor:null};
    if(name==='frt_liquidation_aging_company')return {company_code:args.p_company,
     pending_total:0,awaiting_bank_execution:0,on_track:0,due_soon:0,overdue:0,completed:0,
     source:'STAFF_RECORDED_BANK_EVIDENCE',deadline_hours:72};
@@ -56,7 +56,7 @@ test('authorized FRT board integration reads only signed domain RPCs and removes
  assert.equal(report.summary.total_requests,1);
  assert.equal(report.requests.length,1);
  assert.deepEqual(f.calls.filter(x=>typeof x==='object').map(x=>x.name),
-   ['frt_bootstrap','frt_board_dashboard_safe','frt_liquidation_aging_company','frt_board_list_safe']);
+   ['frt_bootstrap','frt_board_dashboard_safe','frt_liquidation_aging_company','frt_board_list_page_safe']);
  assert.ok(!f.calls.some(x=>typeof x==='object'&&/create|update|delete|admin_set|request_action/i.test(x.name)));
  assert.equal(report.writesAttempted,0);
  const out=JSON.stringify(report);
@@ -101,8 +101,8 @@ test('valid company switching sends exact workspace/company filters to existing 
  assert.equal(r.companyCode,'WASS');
  assert.deepEqual(f.calls.filter(x=>typeof x==='object'&&x.name==='frt_board_dashboard_safe')[0].args,
   {p_workspace_id:ws,p_company:'WASS'});
- assert.deepEqual(f.calls.filter(x=>typeof x==='object'&&x.name==='frt_board_list_safe')[0].args,
-  {p_workspace_id:ws,p_company:'WASS',p_search:''});
+ assert.deepEqual(f.calls.filter(x=>typeof x==='object'&&x.name==='frt_board_list_page_safe')[0].args,
+  {p_workspace_id:ws,p_company:'WASS',p_search:'',p_after_created_at:null,p_after_id:null,p_limit:100});
 });
 test('signed denial and mismatched membership fail closed',async()=>{
  const denied=await loadFRTFinanceReadOnly(fixture({denied:true}));
@@ -174,17 +174,17 @@ test('SEC14 safe dashboard/list never downgrade to financial-data-bearing legacy
   if(name==='frt_board_dashboard_safe')return {
    total_requests:1,pending:1,in_progress:0,completed:0,pending_liquidation_count:0
   };
-  if(name==='frt_board_list_safe')return [{
+  if(name==='frt_board_list_page_safe')return {rows:[{
    id:record,company_code:'PSTI',voucher_no:'SAFE-1',
    title:'Approved visibility',status:'PENDING_APPROVAL',date_needed:'2026-11-02',filing_status:'NOT_FILED'
-  }];
+  }],totalCount:1,hasMore:false,nextCursor:null};
   if(name==='frt_bootstrap'||name==='frt_liquidation_aging_company')return original(name,args);
   throw Error('Forbidden legacy financial RPC: '+name);
  };
  const response=await loadFRTFinanceReadOnly(f);
  assert.equal(response.status,'PASS');
  assert.equal(response.requests.length,1);
- assert.deepEqual(requested,['frt_bootstrap','frt_board_dashboard_safe','frt_liquidation_aging_company','frt_board_list_safe']);
+ assert.deepEqual(requested,['frt_bootstrap','frt_board_dashboard_safe','frt_liquidation_aging_company','frt_board_list_page_safe']);
  assert.equal(response.writesAttempted,0);
 });
 
@@ -287,16 +287,21 @@ function registerRow(company,index,extra={}){
  return {id:'33333333-3333-4333-8333-'+String(index).padStart(12,'0'),
   workspace_id:ws,company_code:company,voucher_no:'DV-'+company+'-'+index,
   title:'Request '+company+' '+index,status:'PENDING_APPROVAL',
-  date_needed:'2026-12-03',filing_status:'NOT_FILED',...extra};
+  date_needed:'2026-12-03',filing_status:'NOT_FILED',created_at:'2026-12-17T00:00:00.000Z',...extra};
 }
 function registerFixture(pages,options={}){
  const f=fixture({companies:registerCompanies,...options}),original=f.api.rpc.bind(f.api);
  f.api.rpc=async(name,args)=>{rejectRequestControls(name);
-  if(name==='frt_board_list_safe'){
+  if(name==='frt_board_list_page_safe'){
    f.calls.push({name,args});
-   const page=pages[args.p_company];
-   if(page instanceof Error)throw page;
-   return page||[];
+   const source=pages[args.p_company];
+   if(source instanceof Error)throw source;
+   const all=source||[];
+   const start=args.p_after_id?all.findIndex(row=>row.id===args.p_after_id)+1:0;
+   const rows=all.slice(start,start+args.p_limit);
+   const hasMore=start+rows.length<all.length;
+   return {rows,totalCount:all.length,hasMore,
+    nextCursor:hasMore?{createdAt:'2026-12-17T00:00:00.000Z',id:rows.at(-1).id}:null};
   }
   return original(name,args);
  };
@@ -317,13 +322,36 @@ test('unified register is identical under every company selection with selected 
   assert.equal(result.requests.length,pages[code].length);
   assert.equal(result.analytics.companyCode,code);
   assert.equal(result.requests[0].companyCode,undefined);
-  const lists=f.calls.filter(x=>x.name==='frt_board_list_safe').map(x=>x.args);
+  const lists=f.calls.filter(x=>x.name==='frt_board_list_page_safe').map(x=>x.args);
   assert.deepEqual(lists.map(x=>x.p_company).sort(),['PSTI','WAO','WASS']);
   assert.ok(lists.every(x=>x.p_search==='Request'&&x.p_workspace_id===ws));
   assert.equal(f.calls.filter(x=>x.name==='frt_board_dashboard_safe').length,1);
   if(previous)assert.deepEqual(result.register,previous);
   previous=result.register;
  }
+});
+test('three-company register retrieves every page beyond 100 with independent company counts',async()=>{
+ const pages={
+  WASS:Array.from({length:125},(_,i)=>registerRow('WASS',1000+i)),
+  PSTI:Array.from({length:130},(_,i)=>registerRow('PSTI',2000+i)),
+  WAO:Array.from({length:115},(_,i)=>registerRow('WAO',3000+i))
+ };
+ const f=registerFixture(pages);
+ const r=await loadFRTFinanceReadOnly({...f,companyCode:'PSTI',includeAllCompanies:true});
+ assert.equal(r.status,'PASS');
+ assert.equal(r.paginationStatus,'COMPLETE');
+ assert.equal(r.requests.length,130);
+ assert.equal(r.register.status,'PASS');
+ assert.equal(r.register.requests.length,370);
+ assert.equal(r.register.totalCount,370);
+ assert.deepEqual(r.register.companyCounts,{
+  WASS:{totalCount:125,complete:true},
+  PSTI:{totalCount:130,complete:true},
+  WAO:{totalCount:115,complete:true}
+ });
+ assert.deepEqual(r.register.limitedCompanies,[]);
+ assert.equal(r.analytics.companyCode,'PSTI');
+ assert.equal(r.writesAttempted,0);
 });
 test('unified register remains complete for empty companies and excludes non-projected values',async()=>{
  const f=registerFixture({WASS:[registerRow('WASS',1,{total_amount:9999,requestor_email:'secret@example.org'})]});
@@ -345,13 +373,13 @@ test('failed or malformed foreign company pages never appear as a complete regis
   assert.equal(r.requests.length,1);
  }
 });
-test('unified register explicitly identifies any company reaching the existing cap',async()=>{
+test('unified register reports exactly 100 records as complete rather than truncated',async()=>{
  const pages={WASS:Array.from({length:100},(_,i)=>registerRow('WASS',i+1)),PSTI:[],WAO:[]};
  const r=await loadFRTFinanceReadOnly({...registerFixture(pages),companyCode:'PSTI',includeAllCompanies:true});
  assert.equal(r.register.status,'PASS');
  assert.equal(r.register.requests.length,100);
- assert.equal(r.register.visibleLimitPerCompany,100);
- assert.deepEqual(r.register.limitedCompanies,['WASS']);
+ assert.equal(r.register.totalCount,100);
+ assert.deepEqual(r.register.limitedCompanies,[]);
 });
 test('signed context changes discard the entire unified register',async()=>{
  const f=registerFixture({WASS:[registerRow('WASS',1)]},{stale:true});

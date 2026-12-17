@@ -357,10 +357,12 @@ test("unified date, status and filing filters retain exact criteria and exclude 
 });
 test("unified register warns when capped or unavailable and escapes company metadata",()=>{
  const r=unifiedReport({sameDay:true});
+ r.register.status="PARTIAL";
+ r.register.totalCount=null;
  r.register.limitedCompanies=["WASS"];
  r.register.requests[1].companyName='<img src=x onerror=alert(1)>';
  const capped=renderFRTFinanceReadOnly({result:r});
- assert.match(capped,/Showing the latest 100 requests for WASS/);
+ assert.match(capped,/Complete pagination is unavailable for WASS/);
  assert.match(capped,/&lt;img src=x/);
  assert.doesNotMatch(capped,/<img src=x/);
  const incomplete=renderFRTFinanceReadOnly({result:{...r,register:{status:"UNAVAILABLE",requests:[],limitedCompanies:[],visibleLimitPerCompany:100}}});

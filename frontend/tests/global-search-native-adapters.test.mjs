@@ -16,12 +16,12 @@ test('FRT native search uses bounded company-scoped safe reads and never the leg
    calls.push({name,args});
    if(name==='frt_bootstrap')return {membership:{user_id:user,workspace_id:workspace,
     enabled:true,status:'active',role:'GENERAL_MANAGER'},companies};
-   if(name==='frt_board_list_safe')return [{
-    id:name==='frt_board_list_safe'?(args.p_company==='PSTI'?'33333333-3333-4333-8333-333333333333':'44444444-4444-4444-8444-444444444444'):'',
+   if(name==='frt_board_list_page_safe')return {rows:[{
+    id:args.p_company==='PSTI'?'33333333-3333-4333-8333-333333333333':'44444444-4444-4444-8444-444444444444',
     workspace_id:workspace,company_code:args.p_company,voucher_no:'FRT-'+args.p_company,
     title:'Pump station funding',status:'PENDING_APPROVAL',date_needed:'2026-11-20',
     filing_status:'NOT_FILED',total_amount:999999,requestor:'Not returned'
-   }];
+   }],totalCount:1,hasMore:false,nextCursor:null};
    throw new Error('Unexpected RPC '+name);
   }
  };
@@ -30,7 +30,7 @@ test('FRT native search uses bounded company-scoped safe reads and never the leg
  assert.deepEqual(rows.map(row=>row.companyCode),['PSTI','WASS']);
  assert.ok(rows.every(row=>!('total_amount' in row)&&!('requestor' in row)));
  assert.deepEqual(calls.map(call=>call.name),[
-  'frt_bootstrap','frt_board_list_safe','frt_board_list_safe'
+  'frt_bootstrap','frt_board_list_page_safe','frt_board_list_page_safe'
  ]);
  assert.ok(calls.slice(1).every(call=>call.args.p_search==='pump station'));
  assert.ok(!calls.some(call=>call.name==='frt_list_requests'));
