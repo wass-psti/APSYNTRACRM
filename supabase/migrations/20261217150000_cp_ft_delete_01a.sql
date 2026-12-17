@@ -95,6 +95,8 @@ begin
  if v_count<>pg_catalog.cardinality(v_ids) then
   raise exception 'FuelTrack request deletion was incomplete' using errcode='40001';
  end if;
+ delete from public.work_board_item_values
+  where item_id=any(v_item_ids);
  delete from public.work_board_items
   where board_id=p_board_id and id=any(v_item_ids);
 
