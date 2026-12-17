@@ -212,6 +212,8 @@ on:
       - "frontend/frt-archive-ui.js"
       - "frontend/fund-tracker-ui.js"
       - "frontend/fund-tracker-solid-host.js"
+      - "frontend/fund-tracker-fonts.css"
+      - "docs/CP-FRT-REFERENCE-UI-01.md"
       - "frontend/frt-request-wizard.js"
       - "frontend/frt-voucher-document.js"
       - "frontend/tests/frt-*.test.mjs"

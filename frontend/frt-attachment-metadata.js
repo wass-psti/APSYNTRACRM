@@ -112,6 +112,9 @@ export async function hydrateFRTAttachmentCounts({api,workspaceId,result}={}){
   (Array.isArray(result.requests)?result.requests.map(row=>({
    ...row,companyCode:row.companyCode||result.companyCode
   })):[]);
+ // The register page already carries each count; nothing else needs reading.
+ if(requests.length&&requests.every(row=>Number.isSafeInteger(row.attachmentCount)))
+  return {...result,attachmentCounts:Object.fromEntries(requests.map(row=>[row.requestId,row.attachmentCount]))};
  const attachmentRead=await loadFRTAttachmentCountsByCompany({
   api,workspaceId,companies,requests,fallbackCompanyCode:result.companyCode
  });

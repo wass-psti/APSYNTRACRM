@@ -78,6 +78,7 @@ function DetailContent(props: Props) {
   const collaboration = () => props.detailResult.collaboration || {};
   const actor = () => collaboration().actor || {};
   const requestId = () => props.selectedRequestId || "";
+  const onBehalfOf = () => (props.result.requests || []).find((row: any) => row.requestId === props.selectedRequestId)?.onBehalfOf || "";
   const approvalStage = () => projectFRTApprovalStage(detail(), bank());
   const status = () => approvalLabels[approvalStage() || ""] || "Approval stage unavailable";
   const statusValue = () => {
@@ -174,6 +175,7 @@ function DetailContent(props: Props) {
             <div class="frt-reference-card-body">
               <div class="frt-reference-info-grid">
                 <InfoField label="Requestor" value={metadata()?.requestor} icon="user" tone="is-blue" />
+                <Show when={onBehalfOf()}><InfoField label="On Behalf Of" value={onBehalfOf()} icon="user" /></Show>
                 <InfoField label="Date Needed" value={detail().dateNeeded} icon="calendar" tone="is-purple" />
                 <InfoField label="Fund Source Account" value={metadata()?.fundSource} icon="building-2" tone="is-green is-wide" />
                 <InfoField label="Voucher" value={detail().voucher} icon="file-text" />

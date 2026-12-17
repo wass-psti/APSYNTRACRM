@@ -170,8 +170,9 @@ try {
       ).overflowY,
     };
   });
-  assert.equal(bounds.width, 928);
-  assert.equal(bounds.height, 764);
+  // CP-FRT-REFERENCE-UI-01: 720px reference dialog with a 24px gap above and below.
+  assert.equal(bounds.width, 720);
+  assert.equal(bounds.height, 752);
   assert.equal(bounds.overflow, "auto");
 
   const restored = await page.evaluate(() =>
@@ -228,9 +229,9 @@ try {
   assert.ok(mobile.width <= 390 && mobile.width >= 300);
   assert.equal(mobile.columns, 1);
   const layoutCases = [
-    [1440, 900, 928, 2],
-    [1280, 800, 928, 2],
-    [834, 720, 798, 2],
+    [1440, 900, 720, 2],
+    [1280, 800, 720, 2],
+    [834, 720, 720, 2],
     [621, 540, 585, 2],
     [620, 680, 602, 1],
     [390, 780, 372, 1],

@@ -21,6 +21,60 @@ export const approvalStageOptions=[['pending_finance_approval','Pending Finance 
 const stageLabels=new Map(approvalStageOptions);
 export const registryStatusLabel=row=>row.approvalStage===undefined?friendlyStatus(row.status):stageLabels.get(row.approvalStage)||'Approval stage unavailable';
 export const registryStatusTone=row=>row.approvalStage===undefined?statusTone(row.status):statusTone(({released:'DONE',closed:'CLOSED',blocked:'BLOCKED',rejected:'REJECTED',pending_finance_approval:'PENDING_APPROVAL',pending_gm_approval:'PENDING_APPROVAL'})[row.approvalStage]||'IN_PROGRESS');
+// The register returns each amount. Before its database update is applied, finance
+// roles still see the amount read from the generated "Category - COMPANY - 1,234.00" name.
+const amountRoles=new Set(['GENERAL_MANAGER','FINANCE_MANAGER','FINANCE_APPROVER']);
+export const frtFinanceRole=role=>amountRoles.has(role);
+export const frtInitials=name=>String(name||'').split(/\s+/).filter(part=>/^\p{L}/u.test(part)).map(part=>part[0].toUpperCase()).filter((_,index,all)=>index===0||index===all.length-1).join('');
+const titleAmount=/ - ₱?(\d{1,3}(?:,\d{3})*|\d{1,12})\.(\d{2})$/;
+export function registryAmountCents(row,role){
+ const signed=/^(\d{1,12})\.(\d{2})$/.exec(row?.amount||'');
+ if(signed)return BigInt(signed[1])*100n+BigInt(signed[2]);
+ if(!amountRoles.has(role))return null;
+ const match=titleAmount.exec(String(row?.title||''));
+ return match?BigInt(match[1].replaceAll(',',''))*100n+BigInt(match[2]):null;
+}
+export function registryAmountLabel(row,role){
+ const cents=registryAmountCents(row,role);
+ return cents===null?'—':'₱'+(cents/100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+(cents%100n).toString().padStart(2,'0');
+}
+const releasedRow=row=>row?.status==='DONE'||row?.approvalStage==='released';
+export function registryLiquidationLabel(row){
+ const status=String(row?.liquidationStatus||'').toUpperCase();
+ if(status==='APPROVED')return 'Approved';
+ if(status==='SUBMITTED')return 'Submitted';
+ if(status==='UNDER_REVIEW')return 'In review';
+ if(status==='RETURNED')return 'Returned';
+ return status&&releasedRow(row)?'Pending':'—';
+}
+export const registryLiquidationTone=row=>({Approved:'completed',Submitted:'working','In review':'working',Returned:'blocked',Pending:'pending'})[registryLiquidationLabel(row)]||'';
+/** Calendar label and age of a signed YYYY-MM-DD date, in the viewer's own day. */
+export function registryDateLabel(value){
+ const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||''));
+ return match?Number(match[2])+'/'+Number(match[3])+'/'+match[1]:'—';
+}
+export function registryAgeDays(value,now=new Date()){
+ const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||''));
+ if(!match)return 0;
+ const days=Math.round((Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())-
+  Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3])))/86400000);
+ return days>=7?days:0;
+}
+/** Released requests whose staff-recorded bank deadline may need a highlight. */
+export const needsDeadline=row=>releasedRow(row)&&!!row.liquidationStatus&&row.liquidationStatus!=='APPROVED';
+export function sortRegistryRows(rows,key,direction,role){
+ const factor=direction==='asc'?1:-1;
+ const compare={
+  name:(a,b)=>String(a.title).localeCompare(String(b.title),'en',{numeric:true}),
+  status:(a,b)=>registryStatusLabel(a).localeCompare(registryStatusLabel(b)),
+  date:(a,b)=>String(a.dateNeeded).localeCompare(String(b.dateNeeded)),
+  amount:(a,b)=>{
+   const left=registryAmountCents(a,role)??-1n,right=registryAmountCents(b,role)??-1n;
+   return left<right?-1:left>right?1:0;
+  }
+ }[key];
+ return compare?[...rows].sort((a,b)=>factor*compare(a,b)):rows;
+}
 const matchesStatusFilter=(row,filter)=>{
  if(stageLabels.has(filter))return row.approvalStage===filter;
  if(filter==='all')return true;
@@ -33,7 +87,7 @@ const validDateFilter=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test
 
 export function projectFundTrackerRegistry({
  result,statusFilter='all',filingStatus='all',dateFrom='',dateTo='',page=0,
- archived=false,registerCompany='',archive=null
+ archived=false,registerCompany='',archive=null,overdueIds=[],updatedAt=0,archiveCount=null
 }={}){
  const summary=result.summary||{};
  const unified=result.register!==undefined;
@@ -54,12 +108,20 @@ export function projectFundTrackerRegistry({
  // independent of the requesting company used for new requests.
  const companyFilter=(result.companies||[]).some(c=>c.code===registerCompany)?registerCompany:'';
  const inCompany=row=>!companyFilter||(row.companyCode||result.companyCode)===companyFilter;
- const filteredRows=rows.filter(row=>
+ // Most recent date first; equal dates keep the signed register order.
+ const filteredRows=sortRegistryRows(rows.filter(row=>
   inCompany(row)&&
   matchesStatusFilter(row,filter)&&
   (filingFilter==='all'||row.filingStatus===filingFilter)&&
   (!from||(validDateFilter(row.dateNeeded)&&row.dateNeeded>=from))&&
-  (!to||(validDateFilter(row.dateNeeded)&&row.dateNeeded<=to)));
+  (!to||(validDateFilter(row.dateNeeded)&&row.dateNeeded<=to))),'date','desc',result.role);
+ const filtersActive=filter!=='all'||filingFilter!=='all'||!!from||!!to||!!companyFilter||archived===true;
+ // Company rows are complete only while the signed page holds every request.
+ const companyRows=Array.isArray(result.requests)?result.requests:[];
+ const blocked=result.totals?result.totals.blockedCount:companyRows.filter(row=>row.status==='BLOCKED'||row.approvalStage==='blocked').length;
+ const blockedPartial=!result.totals&&companyRows.length<Number(summary.total_requests||0);
+ const updated=Number.isFinite(updatedAt)&&updatedAt>0?
+  new Date(updatedAt).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'}):'';
  const pageSize=25;
  const pageCount=Math.max(1,Math.ceil(filteredRows.length/pageSize));
  const currentPage=Number.isSafeInteger(page)&&page>=0?Math.min(page,pageCount-1):0;
@@ -76,6 +138,8 @@ export function projectFundTrackerRegistry({
   archive.requests.filter(row=>!companyFilter||row.companyCode===companyFilter):[];
  return {summary,unified,registerAvailable,registerComplete,rows,statuses,allowedGroups,filter,filingFilter,
   from,to,filteredRows,pageSize,pageCount,currentPage,shown,selectedCompany,uniqueStatusOptions,
+  blocked,blockedPartial,filtersActive,updated,overdueIds:Array.isArray(overdueIds)?overdueIds:[],
+  archiveCount:result.totals?result.totals.archivedCount:Number.isSafeInteger(archiveCount)&&archiveCount>=0?archiveCount:null,
   companyFilter,companies:result.companies||[],archived:archived===true,
   archive:archived?{busy:archive?.busy===true,error:archive?.error||'',loaded:Array.isArray(archive?.requests),requests:archiveRows}:null};
 }
@@ -85,6 +149,13 @@ export function canEditFRTRequest(row,role){
   (['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'].includes(role)||
    (role==='REQUESTOR'&&row.canEditOwn===true));
 }
+
+/** The database decides; the register only reports its answer (null means deletable). */
+export const canDeleteFRTRequest=row=>row?.deleteBlock===null;
+export const frtDeleteHint=row=>({DENIED:'Only Finance, an administrator or the person who submitted this can delete it',
+ APPROVED:'Approved requests can only be deleted by Finance or an administrator',
+ FUNDS_RELEASED:'Released or liquidated requests are kept. Archive this request instead'})[row?.deleteBlock]||
+ (row?.deleteBlock===null?'Permanently delete this request':'Deleting requests needs the Fund Tracker database update');
 
 // A single presentation model for the React registry and native fallback.
 // Unconnected operations are visible but cannot dispatch a financial action.
@@ -107,8 +178,8 @@ export function frtReferenceActions(row,role,detailBusy=false){
    item('Editable Disbursement Voucher','download','frt-voucher-open',{disabled:!hasId}),
    item('Repeat This Request','refresh-cw','frt-ui-dialog',{section:'repeat',disabled:!hasId||detailBusy,title:'Review a new request prefilled from this voucher'}),
    item('Edit Request','square-pen','frt-ui-dialog',{section:'edit',disabled:!editable||detailBusy,title:'Edit the selected request in the request wizard'}),
-   item('Archive Request','archive','frt-archive-review',{tone:'orange',disabled:!hasId||role!=='GENERAL_MANAGER'||detailBusy,title:'Review archive eligibility and confirm'}),
-   item('Delete Request','trash-2','',{tone:'red',disabled:true,title:'Financial records cannot be deleted using an unverified contract'})
+   item('Archive Request','archive','frt-archive-review',{tone:'orange',disabled:!hasId||detailBusy||!(row.canArchive===true||role==='GENERAL_MANAGER'),title:'Move to Archive Storage, where it can be recovered'}),
+   item('Delete Request','trash-2','frt-request-delete',{tone:'red',disabled:!hasId||detailBusy||!canDeleteFRTRequest(row),title:frtDeleteHint(row)})
   ]
  };
 }

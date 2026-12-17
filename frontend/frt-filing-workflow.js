@@ -1,6 +1,7 @@
 /** Signed FRT creation and atomic filing-state persistence. No privileged browser client. */
 import {normalizePoExpenseReference} from './frt-po-expenses.js';
 import {ApiError} from './session.js';
+import {isFRTRpcMissing} from './frt-request-controls.js';
 import {validFRTDate} from './frt-board-date-edit.js';
 import {generateFRTRequestName} from './frt-request-name.js?v=cp-frt-request-optional-payee-20261209';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -57,6 +58,8 @@ function normalizeRequest(data,companyCode){
  });
  if(!Number.isFinite(total)||total>999999999999.99)
   fail('The total expense amount exceeds the supported limit.');
+ const behalf=String(data?.onBehalfOf??'').trim();
+ if(behalf&&(behalf.length<2||behalf.length>120))fail('On Behalf Of must be 2 to 120 characters.');
  const title=generateFRTRequestName({companyCode,items});
  if(!title)fail('A request name could not be generated from the selected company, categories and amounts.');
  const recipientName=trim(data?.recipientName),recipientAccount=trim(data?.recipientAccount);
@@ -71,6 +74,7 @@ function normalizeRequest(data,companyCode){
  }
  return {title,department,fundSource,description,requestDate,dateNeeded,items,
   recipientName,recipientAccount,
+  ...(trim(data?.onBehalfOf,120)?{onBehalfOf:trim(data.onBehalfOf,120)}:{}),
   ...(Object.hasOwn(data,'poExpenseNumber')?normalizePoExpenseReference(data):{}),
   ...Object.fromEntries(Object.entries(optional).filter(([,v])=>v!==''))};
 }
@@ -82,9 +86,11 @@ export async function createSignedFRTRequest({auth,api,workspaceId,companyCode,r
  // A single write only. On ambiguous network failure, never reissue a create.
  let row;
  try{
-  row=await api.rpc('frt_create_request',{p_workspace_id:workspaceId,
+  row=await api.rpc(payload.onBehalfOf?'frt_file_request':'frt_create_request',{p_workspace_id:workspaceId,
    p_payload:{...payload,company:companyCode,allowPotentialDuplicate:allowPotentialDuplicate===true}});
  }catch(error){
+  if(payload.onBehalfOf&&isFRTRpcMissing(error))
+   fail('On Behalf Of needs the Fund Tracker database update. Clear that field to submit now.',409);
   if(error?.code==='23505'&&/Potential duplicate fund request/i.test(error?.message||'')){
    return {status:'DUPLICATE_WARNING'};
   }
@@ -112,14 +118,16 @@ export async function createSignedFRTRequest({auth,api,workspaceId,companyCode,r
  return {status:'SAVED',requestId:row.id,filingStatus:'NOT_FILED'};
 }
 export async function updateSignedFRTFiling({auth,api,workspaceId,companyCode,role,
- requestId,expectedStatus,nextStatus,listedRequestIds}={}){
+ requestId,expectedStatus,nextStatus,listedRequestIds,voucher=''}={}){
+ // Searching by voucher finds the row even when it is older than the newest 100.
+ const search=typeof voucher==='string'&&voucher.length<=100&&voucher!=='—'?voucher:'';
  if(!uuid.test(requestId||'')||!Array.isArray(listedRequestIds)||
     !listedRequestIds.includes(requestId)||!states.has(expectedStatus)||
     !states.has(nextStatus)||nextStatus===expectedStatus)
   fail('Select a current, listed FRT request and a different filing state.');
  const actor=await context({auth,api,workspaceId,companyCode,role});
  const before=await api.rpc('frt_board_list_safe',{
-  p_workspace_id:workspaceId,p_company:companyCode,p_search:''});
+  p_workspace_id:workspaceId,p_company:companyCode,p_search:search});
  if(!Array.isArray(before)||!before.some(r=>r.id===requestId&&r.filing_status===expectedStatus))
   fail('Filing status changed elsewhere. Refresh before saving.',409);
  await ensureSameActor({auth,api,workspaceId,actorId:actor});
@@ -131,7 +139,7 @@ export async function updateSignedFRTFiling({auth,api,workspaceId,companyCode,ro
   err.schemaOutcomeUncertain=true;throw err;
  }
  const after=await api.rpc('frt_board_list_safe',{
-  p_workspace_id:workspaceId,p_company:companyCode,p_search:''});
+  p_workspace_id:workspaceId,p_company:companyCode,p_search:search});
  if(!Array.isArray(after)||!after.some(r=>r.id===requestId&&r.filing_status===nextStatus)){
   const err=new ApiError('Filing persistence could not be verified. Refresh requests.',409);
   err.schemaOutcomeUncertain=true;throw err;

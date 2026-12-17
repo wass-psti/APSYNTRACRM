@@ -17,9 +17,9 @@ const report={status:'PASS',role:'GENERAL_MANAGER',companyCode:'WASS',
  requests:[{requestId:id,title:'Operating Supplies',voucher:'DV-WASS-202611-009',status:'PENDING_APPROVAL',dateNeeded:'2026-11-13',filingStatus:'NOT_FILED'}]};
 test('reference sections render actual verified signed KPIs, chart labels, title and company selector',()=>{
  const html=renderFRTFinanceReadOnly({result:report});
- for(const value of ['Requesting company','Executive Dashboard','OPEX Analytics','User Manual',
- 'Liquidation deadlines','7 awaiting liquidation','Fund Release Tracker','Fund Requests','Status Distribution','Request Overview',
- 'Total Requests','Completed','In Progress','Pending Approval','40','18','13'])
+ for(const value of ['Select Your Company','Executive Dashboard','OPEX Analytics','User Manual',
+ 'Liquidation Deadlines','7 transferred items awaiting liquidation','Fund Release Tracker','Fund Requests','Status Distribution','Request Overview',
+ 'Total Requests','Approved','In Progress','Blocked','Pending Approval','40','18','13'])
   assert.ok(html.includes(value),value);
  assert.match(html,/data-action="frt-finance-company" data-code="WASS"/);
  assert.match(html,/data-action="frt-finance-refresh"/);
@@ -28,8 +28,7 @@ test('reference sections render actual verified signed KPIs, chart labels, title
  const alert=html.indexOf('class="frt-alert-banner ');
  const hero=html.indexOf('class="frt-ref-hero"');
  const analytics=html.indexOf('class="frt-ref-analytics"');
- const aging=html.indexOf('aria-label="Liquidation aging"');
- assert.ok(alert>=0&&hero>alert&&analytics>hero&&aging>analytics);
+ assert.ok(alert>=0&&hero>alert&&analytics>hero);
  assert.doesNotMatch(html,/Pending Liquidation/);
  assert.match(html,/aria-label="Fund Tracker actions"/);
  assert.match(html,/data-action="frt-ui-dialog"/);
@@ -40,12 +39,13 @@ test('reference sections render actual verified signed KPIs, chart labels, title
 });
 test('no private unverified finance data, filing status, archive list or audit records are invented',()=>{
  const html=renderFRTFinanceReadOnly({result:{...report,requests:[{...report.requests[0],
- amount:923812,recipientBank:'Never Public',requestor:'Private Requestor',
+ amount:923812,recipientBank:'Never Public',requestor:'Shown Requestor',
  filingStatus:'FILED',audit:[{secret:'Secret Event'}]}]}});
- for(const secret of ['923812','Never Public','Private Requestor','Secret Event'])
+ for(const secret of ['923812','Never Public','Secret Event'])
   assert.ok(!html.includes(secret),secret);
+ assert.match(html,/Shown Requestor/);
  assert.match(html,/BPI BizLink/);
- assert.match(html,/✓ Filed/);
+ assert.match(html,/Filed<\/button>/);
  assert.match(html,/data-action="frt-filing-toggle"/);
  assert.match(html,/data-frt-section="new"/);
  assert.match(html,/name="list"/);
@@ -57,8 +57,7 @@ test('no private unverified finance data, filing status, archive list or audit r
 test('all zero signed data renders a true zero chart and a clean empty request table',()=>{
  const html=renderFRTFinanceReadOnly({result:{...report,
  summary:{total_requests:0,pending:0,in_progress:0,completed:0,pending_liquidation_count:0},requests:[]}});
- assert.match(html,/No requests found for the current company and filters/);
- assert.match(html,/Signed company aging is unavailable/);
+ assert.match(html,/No requests match the current filters/);
  assert.doesNotMatch(html,/frt-alert-banner|Pending Liquidation/);
  assert.doesNotMatch(html,/>NaN<|Infinity|undefined/);
 });
@@ -99,7 +98,7 @@ test('reference-only dialogs retain disabled backend submission and signed membe
  assert.match(app,/case 'frt-ui-dialog':/);
  assert.match(app,/state\.frtFinance\?\.status!=='PASS'/);
  assert.match(app,/resolveFRTRequestActionScope\(state\.frtFinance,requestId\)/);
- assert.match(app,/submitLabel:'Submit Fund Request'/);
+ assert.match(app,/submitLabel:'Submit Request'/);
  assert.match(app,/fundTracker\.createRequest\(/);
  assert.match(app,/fundTracker\.updateFiling\(/);
  assert.match(app,/renderFRTRequestWizard/);
@@ -146,7 +145,7 @@ test('app connects the selected FRT view to local navigation state without chang
  assert.match(app,/case 'frt-finance-view':/);
  assert.match(app,/navigateFundTracker\(\{view:next,page:0\}\)/);
  assert.match(app,/state\.frtFinanceView=selectedRecord\?'tracker':frtRoute\.view/);
- assert.match(app,/fundTracker\.snapshot\(\{companyCode,includeIntercompany:state\.frtFinanceView==='opex',searchQuery,\s*includeAllCompanies:state\.frtFinanceView==='tracker'\}\)/);
+ assert.match(app,/fundTracker\.snapshot\(\{companyCode,includeIntercompany:state\.frtFinanceView==='opex',searchQuery,\s*includeAllCompanies:state\.frtFinanceView==='tracker',includeOpex:state\.frtFinanceView==='opex'/);
  assert.match(app,/\['tracker','executive','opex','manual'\]\.includes\(next\)/);
 });
 

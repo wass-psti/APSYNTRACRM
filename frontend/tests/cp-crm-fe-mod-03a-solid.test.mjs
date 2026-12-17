@@ -10,7 +10,7 @@ test("tracker, User Manual, Executive Dashboard and OPEX expose SolidJS hosts",(
   const native=renderFundTrackerNative({result});let bridge;
   const candidate=renderFundTrackerNative({result,onRegistryModel:value=>{bridge=value;}});
   assert.ok(bridge);assert.equal(bridge.result,result);assert.equal(bridge.model.shown[0],requests[0]);
-  assert.match(candidate,/aria-label="Liquidation aging"/);
+  assert.doesNotMatch(candidate,/aria-label="Liquidation aging"/);
   assert.equal(candidate.replace('<div data-frt-solid-host>',"").replace("</nav></footer></section></div>","</nav></footer></section>"),native);
   for(const view of ["manual","executive","opex"]){
     let viewBridge;
@@ -51,7 +51,7 @@ test("packaged browser parity validates SolidJS row identity attributes",()=>{
 });
 
 test("SolidJS request search field receives the native search query as its live value",()=>{
-  const registry=readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerRegistry.tsx",import.meta.url),"utf8");
+  const registry=readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerFilters.tsx",import.meta.url),"utf8");
   assert.ok(registry.includes('value={props.searchQuery || ""}'));
   assert.ok(!registry.includes('defaultValue={props.searchQuery || ""}'));
 });
@@ -64,7 +64,7 @@ test("Solid bank-execution subsection preserves the native h4 heading level",()=
 
 test("packaged parity separates local section navigation from financial action contracts",()=>{
   const browserAcceptance=readFileSync(new URL("../../scripts/cp-crm-fe-mod-03a-worker-browser.mjs",import.meta.url),"utf8");
-  assert.ok(browserAcceptance.includes('!button.closest("[data-frt-detail-solid],[data-frt-voucher-solid]")'));
+  assert.ok(browserAcceptance.includes('!button.closest("[data-frt-detail-solid],[data-frt-voucher-solid],[data-frt-local]")'));
   assert.ok(browserAcceptance.includes("Detail navigation labels or button semantics changed"));
   assert.ok(browserAcceptance.includes("Detail section focus failed"));
   assert.ok(browserAcceptance.includes("Detail section scroll position did not change"));

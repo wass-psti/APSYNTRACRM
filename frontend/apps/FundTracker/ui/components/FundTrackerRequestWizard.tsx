@@ -38,11 +38,13 @@ function GroupedOptions(props: { groups: readonly Group[]; selected?: string }) 
     </Show>
   </>;
 }
-function Field(props: { label: string; name: string; type?: string; required?: boolean; placeholder?: string }) {
-  return <div class="frt-wizard-field">
-    <label for={"frt-wizard-" + props.name}>{props.label}<Show when={props.required}> <b aria-hidden="true">*</b></Show></label>
+function Field(props: { label: string; name: string; type?: string; required?: boolean; optional?: boolean; placeholder?: string; hint?: string; icon?: string }) {
+  return <div class={"frt-wizard-field" + (props.icon ? " has-icon" : "")}>
+    <label for={"frt-wizard-" + props.name}>{props.label}<Show when={props.required}> <b aria-hidden="true">*</b></Show><Show when={props.optional}> <small>Optional</small></Show></label>
+    <Show when={props.icon}><FundTrackerIcon name={props.icon!} size={17} className="frt-wizard-field-icon" /></Show>
     <input id={"frt-wizard-" + props.name} name={props.name} type={props.type || "text"}
       required={props.required} maxlength={180} placeholder={props.placeholder || ""} autocomplete="off" />
+    <Show when={props.hint}><small>{props.hint}</small></Show>
   </div>;
 }
 function RequiredLabel(props: { for: string; children: JSX.Element }) {
@@ -52,7 +54,7 @@ function ExpenseRow(props: { row: Row }) {
   const n = props.row.number;
   return <div class="frt-wizard-expense" data-expense-index={n}>
     <div class="frt-wizard-expense-heading"><span class="frt-wizard-index">{n}</span><strong>Expense Item</strong>
-      <Show when={n > 1}><button type="button" class="frt-wizard-remove" data-frt-remove-expense="" aria-label={"Remove expense item " + n}><FundTrackerIcon name="trash-2" size={18} /><span>Remove</span></button></Show>
+      <Show when={n > 1}><button type="button" class="frt-wizard-remove" data-frt-remove-expense="" aria-label={"Remove expense item " + n}><FundTrackerIcon name="x" size={17} /></button></Show>
     </div>
     <div class="frt-wizard-grid">
       <div class="frt-wizard-field"><RequiredLabel for={"frt-expense-category-" + n}>Category</RequiredLabel>
@@ -71,28 +73,33 @@ function ExpenseRow(props: { row: Row }) {
 // stable native controls keep its existing FormData and File contracts intact.
 function RecipientFields() {
   return <>
-    <p class="frt-wizard-section-lead">Configure payment recipient</p>
-    <Field label="Payee / Supplier (optional)" name="recipientName" placeholder="Search or type payee name" />
-    <div class="frt-wizard-field"><label for="frt-wizard-saved-recipient">Select Saved Account</label>
+    <Field label="Payee / Supplier" optional icon="search" name="recipientName" placeholder="Search or type payee name" />
+    <div class="frt-wizard-field is-medium"><label for="frt-wizard-saved-recipient">Select Saved Account</label>
       <select id="frt-wizard-saved-recipient" data-frt-saved-recipient="" disabled><option value="">Loading saved accounts…</option></select>
+      <small data-frt-recipient-status="" role="status" aria-live="polite">Checking saved-account availability…</small>
     </div>
     <div class="frt-wizard-divider" />
     <div class="frt-wizard-grid">
-      <Field label="Account Name" name="recipientAccountName" placeholder="Account holder for saved account" />
-      <Field label="Bank" name="recipientBank" placeholder="Bank name (optional)" />
+      <Field label="Account Name" optional name="recipientAccountName" placeholder="Full account name" />
+      <Field label="Bank" optional name="recipientBank" placeholder="Bank name" />
     </div>
-    <Field label="Account Number / GCash Number" name="recipientAccount" required placeholder="Enter destination account or GCash number" />
+    <Field label="Account Number" name="recipientAccount" required placeholder="Account or GCash number" />
     <div class="frt-wizard-recipient-actions">
-      <button type="button" class="secondary" data-frt-save-recipient="" disabled>Save Recipient Account</button>
-      <span data-frt-recipient-status="" role="status" aria-live="polite">Checking saved-account availability…</span>
+      <button type="button" class="secondary" data-frt-save-recipient="" disabled><FundTrackerIcon name="user" size={16} />Save Recipient Account</button>
     </div>
     <div class="frt-wizard-field">
-      <label for="frt-wizard-qr-file">QR Code <small>Optional · private PNG, JPEG or WebP, up to 3 MB</small></label>
-      <input id="frt-wizard-qr-file" type="file" accept="image/png,image/jpeg,image/webp" data-frt-qr-file="" disabled />
-      <button type="button" class="secondary" data-frt-upload-qr="" disabled>Upload QR to saved recipient</button>
-      <button type="button" class="secondary" data-frt-preview-qr="" disabled>View private QR</button>
+      <label for="frt-wizard-qr-file">QR Code <small>Optional</small></label>
+      <div class="frt-wizard-qr">
+        <div class="frt-wizard-drop"><FundTrackerIcon name="upload" size={22} /><span data-frt-qr-name="">Click to upload QR code image</span>
+          <input id="frt-wizard-qr-file" type="file" accept="image/png,image/jpeg,image/webp" data-frt-qr-file="" disabled
+            onChange={event => { const name = event.currentTarget.parentElement?.querySelector("[data-frt-qr-name]"); if (name) name.textContent = event.currentTarget.files?.[0]?.name || "Click to upload QR code image"; }} /></div>
+        <div class="frt-wizard-qr-actions">
+          <button type="button" class="secondary" data-frt-upload-qr="" disabled>Upload QR to saved recipient</button>
+          <button type="button" class="secondary" data-frt-preview-qr="" disabled>View private QR</button>
+        </div>
+      </div>
+      <small>Choose or save a recipient account first. PNG, JPEG or WebP, up to 3 MB; kept private to the saved recipient.</small>
     </div>
-    <p class="frt-wizard-helper">Choose or save a recipient account before attaching a QR. The QR is private and belongs to the saved recipient; the signed request stores recipient, bank and account details.</p>
   </>;
 }
 function PoExpenseFields() {
@@ -126,41 +133,44 @@ export function FundTrackerRequestWizard(props: Props) {
       <p>{introNames[step() - 1]}</p><span class="frt-wizard-status">Filing status: {props.editing && props.filingStatus === "FILED" ? "Filed" : "Not Filed"}</span>
     </div>
     <div data-frt-wizard-progress=""><FundTrackerWizardProgress step={step()} editing={props.editing} /></div>
-    <div class="frt-wizard-summary"><div><span>Draft total</span><strong data-frt-wizard-total="">—</strong></div><span data-frt-wizard-items="">1 expense item</span></div>
     <div class="frt-wizard-scroll">
       <section class="frt-wizard-page" data-frt-step="1" aria-label="Basic Info" hidden={step() !== 1}>
-        <p class="frt-wizard-section-lead">Company and funding details</p>
         <div class="frt-wizard-grid">
-          <div class="frt-wizard-field"><RequiredLabel for="frt-wizard-company">Company Account</RequiredLabel>
+          <div class="frt-wizard-field is-short"><RequiredLabel for="frt-wizard-company">Company Account</RequiredLabel>
             <select id="frt-wizard-company" name="companyCode" required><option value="">Select company</option>
               <For each={props.companies}>{company => <option value={company.code} data-company-name={company.name}>{company.code}</option>}</For>
             </select>
+          </div>
+          <Field label="Date Needed" name="dateNeeded" type="date" required />
+          <div class="frt-wizard-field is-short"><RequiredLabel for="frt-wizard-fund-source">Fund Source Account</RequiredLabel>
+            <select id="frt-wizard-fund-source" name="fundSource" required><option value="">Select fund source</option><GroupedOptions groups={FRT_FUND_SOURCE_GROUPS} /></select>
           </div>
           <div class="frt-wizard-field"><RequiredLabel for="frt-wizard-request-date">Request Date</RequiredLabel>
             <input id="frt-wizard-request-date" name="requestDate" type="date" required value={props.requestDate} />
           </div>
         </div>
-        <Field label="Date Needed" name="dateNeeded" type="date" required />
-        <div class="frt-wizard-field"><RequiredLabel for="frt-wizard-fund-source">Fund Source Account</RequiredLabel>
-          <select id="frt-wizard-fund-source" name="fundSource" required><option value="">Select fund source</option><GroupedOptions groups={FRT_FUND_SOURCE_GROUPS} /></select>
-        </div>
-        <p class="frt-wizard-helper" data-frt-fund-source-preview="" data-classification="unselected" role="status" aria-live="polite">Select a fund source to preview its classification.</p>
-        <fieldset class="frt-wizard-expenses"><legend>Expense Categories</legend>
+        <p class="frt-wizard-source-note" data-frt-fund-source-preview="" data-classification="unselected" role="status" aria-live="polite">Select a fund source to preview its classification.</p>
+        <fieldset class="frt-wizard-expenses" data-frt-expense-card=""><legend class="sr-only">Expense Categories</legend>
+          <div class="frt-wizard-card-head" aria-hidden="true"><i><FundTrackerIcon name="tag" size={16} /></i><strong>Expense Categories</strong><span>{rows().length}</span></div>
           <div data-frt-expenses=""><For each={rows()}>{row => <ExpenseRow row={row} />}</For></div>
-          <button type="button" class="frt-wizard-add" data-frt-add-expense=""><FundTrackerIcon name="plus" size={18} /> Add Category</button>
-          <p class="frt-wizard-helper">Complete each expense category and amount before continuing.</p>
+          <button type="button" class="frt-wizard-add" data-frt-add-expense=""><FundTrackerIcon name="plus" size={16} /> Add Category</button>
+          <p class="frt-wizard-incomplete"><FundTrackerIcon name="info" size={17} />Complete all entries before adding more.</p>
+          <div class="frt-wizard-total"><span>Total Amount</span><strong data-frt-wizard-total="">—</strong></div>
         </fieldset>
         <PoExpenseFields />
-        <Field label="Check # (optional)" name="checkNo" placeholder="Enter check number" />
+        <Field label="Check #" optional name="checkNo" placeholder="Enter check number" hint="Leave blank if not using a check" />
       </section>
       <section class="frt-wizard-page" data-frt-step="2" aria-label="Recipient" hidden={step() !== 2}><RecipientFields /></section>
       <section class="frt-wizard-page" data-frt-step="3" aria-label="Details" hidden={step() !== 3}>
-        <p class="frt-wizard-section-lead">Add description and references</p>
-        <div class="frt-wizard-field"><label for="frt-wizard-requestName">Fund Request Name <small>Automatically generated</small></label>
-          <input id="frt-wizard-requestName" name="requestName" type="text" readonly aria-readonly="true" maxlength={250} placeholder="Generated automatically" autocomplete="off" />
-          <small>Generated from Expense Category, Company Account, and total Amount.</small>
+        <div class="frt-wizard-recap" role="group" aria-label="Expense Summary">
+          <header><strong>Expense Summary</strong><span data-frt-wizard-items="">1 item</span></header>
+          <dl data-frt-wizard-breakdown="" />
+          <div><span>Total:</span><strong data-frt-wizard-recap-total="">—</strong></div>
         </div>
-        <div class="frt-wizard-field"><RequiredLabel for="frt-wizard-department">Department</RequiredLabel>
+        <div class="frt-wizard-field"><label for="frt-wizard-requestName">Fund Request Name <small>Generated automatically</small></label>
+          <input id="frt-wizard-requestName" name="requestName" type="text" readonly aria-readonly="true" maxlength={250} autocomplete="off" />
+        </div>
+        <div class="frt-wizard-field is-short"><RequiredLabel for="frt-wizard-department">Department</RequiredLabel>
           <select id="frt-wizard-department" name="department" required><option value="">Select department</option>
             <optgroup label="Departments"><For each={FRT_DEPARTMENT_OPTIONS}>{option => <option value={option}>{option}</option>}</For></optgroup>
           </select>
@@ -169,14 +179,12 @@ export function FundTrackerRequestWizard(props: Props) {
           <textarea id="frt-wizard-description" name="description" rows={4} required maxlength={2500} placeholder="Describe the purpose, project details, or requirements..." />
           <small>Provide context and justification for this expense</small>
         </div>
-        <div class="frt-wizard-grid"><Field label="Order / Project No. (optional)" name="orderIntakeNo" placeholder="e.g., OI-2026-001" />
-          <div class="frt-wizard-field"><label>Check Number <small>Optional</small></label><div class="frt-wizard-optional-note">Set in Basic Info</div></div>
-        </div>
-        <div class="frt-wizard-field"><label for="frt-on-behalf-disabled">On Behalf Of <small>Optional</small></label><input id="frt-on-behalf-disabled" disabled placeholder="Proxy submission not connected" /></div>
-        <p class="frt-wizard-helper">{props.editing ? "Saving updates this selected request without creating a new voucher." : "Submitting creates one signed financial request, with the initial filing status Not Filed."}</p>
+        <Field label="Order/Project No." optional name="orderIntakeNo" placeholder="e.g., OI-2026-001" hint="Reference for tracking" />
+        <div class="frt-wizard-field"><label for="frt-wizard-onBehalfOf">On Behalf Of <small>Optional</small></label><input id="frt-wizard-onBehalfOf" name="onBehalfOf" type="text" minlength={2} maxlength={120} autocomplete="off" placeholder="Name of the person this is for" /><small>You remain the requestor of this request.</small></div>
+        <Show when={props.editing}><p class="frt-wizard-source-note">Saving updates this request and keeps its voucher number.</p></Show>
       </section>
     </div>
-    <p class="frt-wizard-helper" data-frt-draft-status="" role="status" aria-live="polite">Draft autosaves locally every 10 seconds for 24 hours. Bank account numbers and QR files are not stored. Duplicate warnings are browser-local.</p>
+    <p class="frt-wizard-helper" data-frt-draft-status="" role="status" aria-live="polite">Your draft is saved in this browser for 24 hours. Account numbers and QR files are not saved.</p>
     <div class="frt-wizard-counter" role="status" aria-live="polite">Step {step()} of 3 · {stepNames[step() - 1]}</div>
   </>;
 }

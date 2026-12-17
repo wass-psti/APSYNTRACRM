@@ -1,52 +1,51 @@
-import { For, Show } from "solid-js";
+import { For, Show, onCleanup, onMount } from "solid-js";
 import { FundTrackerIcon } from "./FundTrackerIcon";
+import { FundTrackerDonut } from "./FundTrackerCharts";
+import { RegistryFilters } from "./FundTrackerFilters";
+import { axisScale, pesoWhole } from "../money";
+import { downloadCsv, filtersOpen, setFiltersOpen, today } from "../reference-state";
+import { frtFinanceRole, registryAmountLabel, registryLiquidationLabel, registryStatusLabel } from "../../registry-model.js";
 
 const count = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0 ? String(value) : "—";
-const colors = ["var(--frt-ui-complete, #16845b)", "var(--frt-ui-progress, #2563eb)", "var(--frt-ui-pending, #b45309)"];
-const valuesFor = (summary: any) => [summary?.completed || 0, summary?.in_progress || 0, summary?.pending || 0];
+const requestColors = ["is-done", "is-working", "is-pending"];
+const valuesFor = (summary: any): number[] => [summary?.completed || 0, summary?.in_progress || 0, summary?.pending || 0];
 
-export function FundTrackerStatusDistribution(props: { summary: any }) {
+export function FundTrackerStatusDistribution(props: { summary: any; variant?: "pastel" | "solid" }) {
   const values = () => valuesFor(props.summary);
-  const total = () => Math.max(values().reduce((sum, value) => sum + value, 0), props.summary?.total_requests || 0, 1);
-  const arcs = () => {
-    let offset = 0;
-    return values().map((value, index) => {
-      const span = Math.max(0, Math.min(100, Number((100 * value) / total()) || 0));
-      const arc = { index, span, offset };
-      offset += span;
-      return arc;
-    });
-  };
-  return (
-    <svg class="frt-ref-donut" viewBox="0 0 120 120" role="img"
-      aria-label={"Request distribution: " + values()[0] + " completed, " + values()[1] + " in progress, " + values()[2] + " pending approval"}>
-      <circle cx="60" cy="60" r="43" fill="none" stroke="var(--ref-line, #e7ebf2)" stroke-width="18" />
-      <For each={arcs()}>{(arc) => (
-        <circle cx="60" cy="60" r="43" fill="none" stroke={colors[arc.index]} stroke-width="18"
-          stroke-dasharray={arc.span.toFixed(2) + " " + (100 - arc.span).toFixed(2)}
-          stroke-dashoffset={(-arc.offset).toFixed(2)} pathLength="100" transform="rotate(-90 60 60)" />
-      )}</For>
-      <text x="60" y="64" text-anchor="middle" class="frt-ref-donut-center">{count(props.summary?.total_requests)}</text>
-    </svg>
-  );
+  return <FundTrackerDonut class={"frt-ref-donut is-" + (props.variant || "pastel")}
+    label={"Request distribution: " + values()[0] + " completed, " + values()[1] + " in progress, " + values()[2] + " pending approval"}
+    slices={[
+      { value: values()[2], tone: requestColors[2] },
+      { value: values()[0], tone: requestColors[0] },
+      { value: values()[1], tone: requestColors[1] },
+    ]} />;
 }
 
 function Comparison(props: { summary: any }) {
   const values = () => valuesFor(props.summary);
-  const max = () => Math.max(1, ...values());
-  const bars = () => values().map((value, index) => ({ value, index, x: 58 + index * 105, height: Math.round((111 * value) / max()) }));
-  const labels = ["Completed", "In progress", "Pending"];
+  const scale = () => {
+    const maximum = Math.max(1, ...values());
+    const next = axisScale(maximum, 6);
+    return next.step < 1 ? { max: maximum, step: 1, ticks: maximum } : next;
+  };
+  const bars = () => [
+    { value: values()[2], label: "Pending Approval" },
+    { value: values()[0], label: "Done" },
+    { value: values()[1], label: "Working on it" },
+  ].map((bar, index) => ({ ...bar, x: 70 + index * 180, height: (190 * bar.value) / scale().max }));
+  const ticks = () => Array.from({ length: scale().ticks + 1 }, (_, index) => ({ value: index * scale().step, y: 210 - (190 * index) / scale().ticks }));
   return (
-    <svg viewBox="0 0 370 182" class="frt-ref-bars" role="img"
+    <svg viewBox="0 0 600 240" class="frt-ref-bars" role="img"
       aria-label={"Request status comparison: " + values()[0] + " completed, " + values()[1] + " in progress, " + values()[2] + " pending approval"}>
-      <path d="M38 30H360 M38 58H360 M38 86H360 M38 114H360 M38 144H360" stroke="var(--ref-line, #e9edf4)" fill="none" />
-      <For each={bars()}>{(bar) => (
-        <>
-          <rect x={bar.x} y={144 - bar.height} width="64" height={bar.height} rx="5" fill={colors[bar.index]} />
-          <text x={bar.x + 32} y={137 - bar.height} text-anchor="middle" class="frt-ref-chart-number">{bar.value}</text>
-        </>
-      )}</For>
-      <For each={labels}>{(label, index) => <text x={90 + index() * 105} y="165" text-anchor="middle">{label}</text>}</For>
+      <For each={ticks()}>{(tick) => <>
+        <line x1="36" x2="594" y1={tick.y} y2={tick.y} class="frt-chart-grid" />
+        <text x="28" y={tick.y + 4} text-anchor="end">{tick.value}</text>
+      </>}</For>
+      <line x1="36" x2="36" y1="20" y2="210" class="frt-chart-axis" />
+      <For each={bars()}>{(bar) => <>
+        <rect x={bar.x} y={210 - bar.height} width="126" height={bar.height} rx="4" class="frt-chart-bar"><title>{bar.label + ": " + bar.value}</title></rect>
+        <text x={bar.x + 63} y="230" text-anchor="middle">{bar.label}</text>
+      </>}</For>
     </svg>
   );
 }
@@ -63,95 +62,142 @@ export function FundTrackerLiquidationAging(props: { result: any }) {
   ];
   return (
     <section class={"frt-exec-panel frt-exec-aging" + (available() ? "" : " frt-exec-aging-unavailable")} aria-label="Liquidation aging">
-      <header><div><h3>Liquidation aging</h3><p>Signed {props.result.companyCode} aggregate · 72 hours after recorded bank execution</p></div></header>
-      <Show when={available()} fallback={<p class="frt-exec-aging-empty" role="status">Signed company aging is unavailable; no overdue totals are inferred from GM verification.</p>}>
+      <header><div><h3>Liquidation aging</h3><p>{props.result.companyCode} · 72 hours after recorded bank execution</p></div></header>
+      <Show when={available()} fallback={<p class="frt-exec-aging-empty" role="status">Liquidation aging is unavailable right now. Refresh to try again.</p>}>
         <div class="frt-exec-aging-grid" role="list">
           <For each={cards()}>{(card) => <article class={"frt-exec-aging-card " + card[2]} role="listitem"><span class="frt-exec-aging-label">{card[0]}</span><strong class="frt-exec-aging-value">{count(card[1])}</strong></article>}</For>
         </div>
-        <p class="frt-exec-aging-disclosure"><strong>Pending: {count(aging()?.pending_total)}.</strong>{" "}Bank execution reflects staff-entered evidence, not bank API confirmation. Unrecorded disbursements have no computed deadline. Approved liquidation is excluded from overdue totals.</p>
+        <p class="frt-exec-aging-disclosure"><strong>Pending: {count(aging()?.pending_total)}.</strong>{" "}Deadlines use the bank execution recorded by Finance, not a bank confirmation. Releases without a recorded execution have no deadline yet.</p>
       </Show>
     </section>
   );
 }
 
-const toolbarActions = [
-  { label: "New Fund Request", icon: "plus", section: "new", title: "Create an authorized fund request", variant: " is-primary" },
-  { label: "Bulk Approval", icon: "circle-check", action: "frt-bulk-approve", title: "Review selected approvals" },
-  { label: "Batch Liquidate", icon: "clipboard-list", action: "frt-batch-liquidate", title: "Select eligible requests and submit liquidation sequentially" },
-  { label: "Bulk Import", icon: "upload", title: "Bulk fund-request import is not connected" },
-  { label: "Activity Log", icon: "activity", section: "activity", title: "View the activity-log panel" },
-  { label: "Export", icon: "download", title: "Domain export is not connected in this phase" },
-];
+function CompanyMenu(props: { result: any; busy?: boolean }) {
+  let menu: HTMLDetailsElement | undefined;
+  const close = () => { if (menu) menu.open = false; };
+  const outside = (event: Event) => { if (menu?.open && !menu.contains(event.target as Node)) close(); };
+  onMount(() => document.addEventListener("pointerdown", outside));
+  onCleanup(() => document.removeEventListener("pointerdown", outside));
+  return (
+    <details class="frt-toolbar-menu" data-frt-company-menu ref={menu}
+      onKeyDown={(event) => { if (event.key === "Escape") { close(); menu?.querySelector("summary")?.focus(); } }}>
+      <summary class="frt-ref-action" aria-label={"Requesting company: " + props.result.companyCode}><FundTrackerIcon name="building-2" size={20} />{props.result.companyCode}</summary>
+      <div class="frt-toolbar-menu-panel" onClick={close}>
+        <For each={props.result.companies}>{(company: any) => (
+          <button type="button" data-frt-local data-action="frt-finance-company" data-code={company.code} disabled={!!props.busy}
+            aria-pressed={company.code === props.result.companyCode}>
+            <span>{company.name}</span><Show when={company.code === props.result.companyCode}><em>Active</em></Show>
+          </button>
+        )}</For>
+        <hr />
+        <button type="button" data-frt-local class="is-banner" data-action="frt-company-banner" data-visible="true"><FundTrackerIcon name="triangle-alert" size={16} /><span>Show Company Banner</span></button>
+      </div>
+    </details>
+  );
+}
+
 const metrics = [
-  { label: "Total Requests", key: "total_requests", tone: "violet", icon: "clipboard-list", status: "all" },
-  { label: "Completed", key: "completed", tone: "teal", icon: "circle-check", status: "completed" },
+  { label: "Total Requests", key: "total_requests", tone: "violet", icon: "trending-up", status: "all" },
+  { label: "Approved", key: "completed", tone: "teal", icon: "circle-check", status: "completed" },
   { label: "In Progress", key: "in_progress", tone: "orange", icon: "clock", status: "in_progress" },
-  { label: "Pending Approval", key: "pending", tone: "rose", icon: "triangle-alert", status: "pending" },
+  { label: "Blocked", key: "blocked", tone: "rose", icon: "circle-x", status: "BLOCKED" },
 ];
 
-export function FundTrackerOverview(props: { result: any; model: any; busy?: boolean }) {
+export function FundTrackerOverview(props: { result: any; model: any; busy?: boolean; searchQuery?: string }) {
   const summary = () => props.model.summary || {};
   const filter = () => props.model.filter || "all";
-  const selectedCompany = () => props.model.selectedCompany;
   const aging = () => props.result.agingStatus === "PASS" ? props.result.aging : null;
   const overdue = () => Number.isSafeInteger(aging()?.overdue) ? aging().overdue : 0;
   const dueSoon = () => Number.isSafeInteger(aging()?.due_soon) ? aging().due_soon : 0;
   const pendingLiquidation = () => Number.isSafeInteger(summary().pending_liquidation_count) ? summary().pending_liquidation_count : 0;
-  const alertParts = () => [
-    overdue() ? overdue() + " overdue" : "",
+  const attention = () => overdue() > 0 || dueSoon() > 0 || pendingLiquidation() > 0;
+  const alertText = () => [
+    pendingLiquidation() ? pendingLiquidation() + " transferred " + (pendingLiquidation() === 1 ? "item" : "items") + " awaiting liquidation" : "",
+    pendingLiquidation() && pesoWhole(props.result.totals?.pendingLiquidation) ? pesoWhole(props.result.totals.pendingLiquidation) + " to liquidate" : "",
     dueSoon() ? dueSoon() + " due within 24 hours" : "",
-    pendingLiquidation() ? pendingLiquidation() + " awaiting liquidation" : "",
-  ].filter(Boolean).join(" · ");
+  ].filter(Boolean).join(" · ") || overdue() + " overdue";
+  const metricValue = (key: string) => count(key === "blocked" ? props.model.blocked : summary()[key]);
+  const canImport = () => frtFinanceRole(props.result.role);
+  const metricAmount = (key: string) => {
+    const totals = props.result.totals;
+    if (key === "total_requests") return pesoWhole(totals?.requested || props.result.analytics?.requestedTotal);
+    if (key === "blocked" && !totals?.blockedCount) return "";
+    return totals ? pesoWhole(({ completed: totals.completed, in_progress: totals.inProgress, blocked: totals.blocked } as any)[key]) : "";
+  };
+  const exportRegister = () => {
+    const role = props.result.role;
+    downloadCsv("fund-requests-" + today() + ".csv", [
+      ["Request name", "Company", "Amount (PHP)", "Voucher", "Status", "Liquidation", "BPI BizLink", "Date needed", "Requestor", "On behalf of"],
+      ...props.model.filteredRows.map((row: any) => {
+        const amount = registryAmountLabel(row, role), liquidation = registryLiquidationLabel(row);
+        return [row.title, row.companyCode || props.result.companyCode, amount === "—" ? "" : amount.replace(/[₱,]/g, ""), row.voucher,
+          registryStatusLabel(row), liquidation === "—" ? "" : liquidation, row.filingStatus === "FILED" ? "Filed" : "Not Filed", row.dateNeeded === "—" ? "" : row.dateNeeded, row.requestor || "", row.onBehalfOf || ""];
+      }),
+    ]);
+  };
   return (
     <>
-      <Show when={overdue() > 0 || dueSoon() > 0 || pendingLiquidation() > 0}>
+      <Show when={attention()}>
         <div class={"frt-alert-banner " + (overdue() > 0 ? "is-overdue" : dueSoon() > 0 ? "is-due-soon" : "is-pending")} role={overdue() > 0 ? "alert" : "status"} data-frt-solid-deadline-alert>
-          <span class="frt-alert-icon" aria-hidden="true"><FundTrackerIcon name="triangle-alert" /></span>
-          <div><strong>Liquidation deadlines</strong><small>{props.result.companyCode} · {alertParts()}</small></div>
+          <span class="frt-alert-icon" aria-hidden="true"><FundTrackerIcon name="triangle-alert" size={20} /></span>
+          <div><strong>Liquidation Deadlines</strong><small>{alertText()} · {props.result.companyCode}</small></div>
           <b class="frt-alert-count">{overdue() > 0 ? overdue() + " overdue" : dueSoon() > 0 ? dueSoon() + " due soon" : pendingLiquidation() + " pending"}</b>
         </div>
       </Show>
       <div class="frt-ref-hero">
-        <div class="frt-ref-hero-title"><span class="frt-ref-icon" aria-hidden="true"><FundTrackerIcon name="wallet" /></span><div><h2>Fund Release Tracker</h2><p>Complete workflow from request to liquidation</p></div></div>
+        <div class="frt-ref-hero-title"><span class="frt-ref-icon" aria-hidden="true"><FundTrackerIcon name="file-text" size={28} /></span><div><h2>Fund Release Tracker</h2><p>Complete workflow from request to liquidation</p></div></div>
         <div class="frt-ref-toolbar" role="group" aria-label="Fund Tracker actions">
-          <span class="frt-ref-pill" title="Signed FRT company">{props.result.companyCode}</span>
-          <span class="frt-ref-company-name">{selectedCompany()?.name || ""}</span>
-          <For each={toolbarActions}>{(action) => (
-            <button type="button" data-slot="button" class={"frt-ref-action" + (action.variant || "")} title={action.title}
-              data-action={action.action || (action.section ? "frt-ui-dialog" : undefined)} data-frt-section={action.section}
-              disabled={action.action ? !!props.busy || !props.result.requests?.length : !action.section}>
-              <FundTrackerIcon name={action.icon} />{action.label}
-            </button>
-          )}</For>
-          <button type="button" data-slot="button" class="frt-ref-action frt-ref-refresh" data-action="frt-finance-refresh"
-            disabled={!!props.busy} aria-label="Refresh Fund Released Tracker">
-            <FundTrackerIcon name="refresh" />Refresh
+          <span class={"frt-ref-health " + (attention() ? "is-attention" : "is-clear")} role="img"
+            aria-label={attention() ? "Liquidations need attention" : "No pending liquidations"} title={attention() ? "Liquidations need attention" : "No pending liquidations"}>
+            <FundTrackerIcon name={attention() ? "activity" : "circle-check"} size={16} strokeWidth={2.2} />
+          </span>
+          <button type="button" data-slot="button" class="frt-ref-action is-icon" data-action="frt-ui-dialog" data-frt-section="notifications" aria-label="Notifications" title="Notifications"><FundTrackerIcon name="bell" size={20} /></button>
+          <CompanyMenu result={props.result} busy={props.busy} />
+          <button type="button" data-slot="button" class="frt-ref-action is-primary" data-action="frt-ui-dialog" data-frt-section="new" title="Create an authorized fund request"><FundTrackerIcon name="plus" size={20} />New Fund Request</button>
+          <button type="button" data-slot="button" class="frt-ref-action" data-action="frt-bulk-import" disabled={!!props.busy || !canImport()} title={canImport() ? "Create requests from a CSV file" : "Only Finance or an administrator can import requests"}><FundTrackerIcon name="upload" size={20} />Bulk Import</button>
+          <button type="button" data-slot="button" class="frt-ref-action is-icon is-wide" data-action="frt-ui-dialog" data-frt-section="activity" aria-label="Activity Log" title="View the activity-log panel"><FundTrackerIcon name="activity" size={20} /></button>
+          <button type="button" data-slot="button" class="frt-ref-action is-icon is-wide" data-action="frt-ui-dialog" data-frt-section="archive"
+            aria-label="Archive Storage" title="Open archived requests"><FundTrackerIcon name="archive" size={20} />
+            <Show when={props.model.archiveCount > 0}><span class="frt-ref-badge" aria-hidden="true">{props.model.archiveCount}</span></Show>
           </button>
+          <button type="button" data-slot="button" data-frt-local data-frt-filters-toggle class={"frt-ref-action" + (filtersOpen() ? " is-on" : "")}
+            aria-expanded={filtersOpen()} aria-controls="frt-filter-panel" onClick={() => setFiltersOpen(!filtersOpen())}>
+            <FundTrackerIcon name="filter" size={20} />Filters<Show when={props.model.filtersActive || props.searchQuery}><i class="frt-ref-filter-dot" aria-label="Filters applied" /></Show>
+          </button>
+          <button type="button" data-slot="button" data-frt-local class="frt-ref-action" disabled={!!props.busy || props.model.archived || !props.model.filteredRows.length}
+            title="Download the filtered request list as CSV" onClick={exportRegister}><FundTrackerIcon name="download" size={20} />Export</button>
+          <button type="button" data-slot="button" class="frt-ref-action frt-ref-refresh" data-action="frt-finance-refresh"
+            disabled={!!props.busy} aria-label="Refresh Fund Released Tracker" title="Refresh"><FundTrackerIcon name="refresh" size={20} /></button>
         </div>
       </div>
-      <p class="frt-lifecycle-note">Company-specific metrics: {props.result.companyCode} · Status shortcuts filter the request register below.</p>
+      <div id="frt-filter-panel" class="frt-filter-panel" hidden={!filtersOpen()}>
+        <RegistryFilters model={props.model} searchQuery={props.searchQuery} />
+      </div>
       <div class="frt-ref-metrics">
         <For each={metrics}>{(metric) => (
           <button type="button" data-slot="button"
             class={"frt-ref-metric frt-ref-metric-button frt-ref-" + metric.tone + (filter() === metric.status && metric.status !== "all" ? " is-selected" : "")}
-            data-action="frt-finance-filter-status" data-status={metric.status} aria-pressed={filter() === metric.status}>
-            <span class="frt-ref-metric-copy"><span>{metric.label}</span><strong>{count(summary()[metric.key])}</strong></span>
-            <span class="frt-ref-metric-icon" aria-hidden="true"><FundTrackerIcon name={metric.icon} size={21} /></span>
+            data-action="frt-finance-filter-status" data-status={metric.status} aria-pressed={filter() === metric.status}
+            title={metric.key === "blocked" && props.model.blockedPartial ? "Counted from the most recent requests loaded for " + props.result.companyCode : metric.label + " for " + props.result.companyCode}>
+            <span class="frt-ref-metric-copy"><span>{metric.label}</span><strong>{metricValue(metric.key)}</strong>
+              <Show when={metricAmount(metric.key)}>{(amount) => <small>{amount()}</small>}</Show>
+            </span>
+            <span class="frt-ref-metric-icon" aria-hidden="true"><FundTrackerIcon name={metric.icon} size={22} strokeWidth={2} /></span>
           </button>
         )}</For>
       </div>
       <div class="frt-ref-analytics">
-        <section class="frt-ref-chart"><header><strong>Status Distribution</strong><small>Verified domain status counts · select a status to open its requests</small></header>
+        <section class="frt-ref-chart"><header><strong>Status Distribution</strong><small>Breakdown by approval status · {props.result.companyCode}</small></header>
           <FundTrackerStatusDistribution summary={summary()} />
           <div class="frt-ref-legend">
-            <For each={[["Completed", "completed", "is-complete"], ["In progress", "in_progress", "is-progress"], ["Pending approval", "pending", "is-pending"]]}>
+            <For each={[["Pending Approval", "pending", "is-pending"], ["Done", "completed", "is-complete"], ["Working on it", "in_progress", "is-progress"]]}>
               {(item) => <button type="button" data-slot="button" data-action="frt-finance-filter-status" data-status={item[1]}><i class={"frt-ref-dot " + item[2]} aria-hidden="true" />{item[0]}</button>}
             </For>
           </div>
         </section>
-        <section class="frt-ref-chart"><header><strong>Request Overview</strong><small>Status comparison</small></header><Comparison summary={summary()} /></section>
+        <section class="frt-ref-chart"><header><strong>Request Overview</strong><small>Status comparison · {props.result.companyCode}</small></header><Comparison summary={summary()} /></section>
       </div>
-      <FundTrackerLiquidationAging result={props.result} />
     </>
   );
 }
