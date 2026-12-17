@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
  parseTradeLinkDraftForm,
- renderTradeLinkDraftLineItem
+ renderTradeLinkDraftLineItem,
+ restoreTradeLinkPendingSave
 } from '../tradelink-draft-workspace.js';
 import {
  TRADELINK_MAX_DESCRIPTION_CHARS
@@ -25,6 +26,10 @@ test('TradeLink item and note editors expose 20,000 characters in all six module
   },type);
   assert.match(html,/maxlength="20000"/,type);
   assert.match(html,new RegExp(longDescription.slice(0,40)));
+  const noteHtml=renderTradeLinkDraftLineItem({
+   id:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',kind:'note',description:longDescription
+  },type);
+  assert.match(noteHtml,/maxlength="20000"/,type+' note');
  }
 });
 
@@ -45,6 +50,14 @@ test('TradeLink frontend parser rejects descriptions above 20,000 characters',()
   ['lineUnitPrice','1'],['lineKind','item']
  ]);
  assert.throws(()=>parseTradeLinkDraftForm(fields,{purpose:'save'}),/Line item requires description/);
+});
+
+test('TradeLink pending-save recovery restores expanded descriptions',()=>{
+ const pending={itemsStoredInLines:true,command:{draft:{documentType:'quotation'}}};
+ const lines=[{id:'line-1',kind:'item',description:longDescription,quantity:'1',unitPrice:'1'}];
+ const restored=restoreTradeLinkPendingSave(pending,lines);
+ assert.equal(restored.command.draft.items[0].description.length,20000);
+ assert.throws(()=>restoreTradeLinkPendingSave(pending,[{...lines[0],description:longDescription+'X'}]),/Saved recovery line identity or description is invalid/);
 });
 
 test('TradeLink recovery accepts expanded descriptions and rejects overflow',()=>{
