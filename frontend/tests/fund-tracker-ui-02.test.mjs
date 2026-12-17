@@ -24,6 +24,7 @@ test("responsive filters preserve the existing signed controller form contract",
   const css = read("apps/FundTracker/ui/styles.css");
   assert.match(css, /repeat\(auto-fit,minmax\(min\(100%,150px\),1fr\)\)/);
   assert.match(css, /container-type:inline-size/);
+  assert.match(css, /frt-register-archive \.frt-archive-header/);
   assert.doesNotMatch(css, /tailwindcss\/preflight/);
   const mount = read("apps/FundTracker/ui/mount.tsx");
   assert.match(mount, /createStore/);
