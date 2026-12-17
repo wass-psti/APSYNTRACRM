@@ -49281,6 +49281,7 @@ html[data-aps-monday-theme="dark"]
   .aps-board-shell.aps-board-reference-design
   :is(
     [data-board-reference-tone="0"],
+    .board-collapsed-group.board-group-tone-0,
     [data-board-reference-tone="0"] + .board-group-panel
   ) {
   --board-design-group: var(--board-design-tone-0);
@@ -49290,6 +49291,7 @@ html[data-aps-monday-theme="dark"]
   .aps-board-shell.aps-board-reference-design
   :is(
     [data-board-reference-tone="1"],
+    .board-collapsed-group.board-group-tone-1,
     [data-board-reference-tone="1"] + .board-group-panel
   ) {
   --board-design-group: var(--board-design-tone-1);
@@ -49299,6 +49301,7 @@ html[data-aps-monday-theme="dark"]
   .aps-board-shell.aps-board-reference-design
   :is(
     [data-board-reference-tone="2"],
+    .board-collapsed-group.board-group-tone-2,
     [data-board-reference-tone="2"] + .board-group-panel
   ) {
   --board-design-group: var(--board-design-tone-2);
@@ -49308,6 +49311,7 @@ html[data-aps-monday-theme="dark"]
   .aps-board-shell.aps-board-reference-design
   :is(
     [data-board-reference-tone="3"],
+    .board-collapsed-group.board-group-tone-3,
     [data-board-reference-tone="3"] + .board-group-panel
   ) {
   --board-design-group: var(--board-design-tone-3);
@@ -49317,6 +49321,7 @@ html[data-aps-monday-theme="dark"]
   .aps-board-shell.aps-board-reference-design
   :is(
     [data-board-reference-tone="4"],
+    .board-collapsed-group.board-group-tone-4,
     [data-board-reference-tone="4"] + .board-group-panel
   ) {
   --board-design-group: var(--board-design-tone-4);
@@ -49326,6 +49331,7 @@ html[data-aps-monday-theme="dark"]
   .aps-board-shell.aps-board-reference-design
   :is(
     [data-board-reference-tone="5"],
+    .board-collapsed-group.board-group-tone-5,
     [data-board-reference-tone="5"] + .board-group-panel
   ) {
   --board-design-group: var(--board-design-tone-5);
@@ -49349,9 +49355,120 @@ html[data-aps-monday-theme="dark"]
   border-inline-end: 1px solid var(--board-design-line);
 }
 
+/* Collapsed groups keep the reference grid and leave a separate actions gutter. */
 #app .aps-board-shell.aps-board-reference-design .board-collapsed-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 0;
+  max-height: none;
+  margin: 8px 0 20px;
+  border-color: var(--board-design-line);
+  border-inline-start: 5px solid
+    var(--board-design-group, var(--board-design-accent));
   border-radius: 2px;
+  background: var(--bc-cell);
   box-shadow: none;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-collapsed-rollup-scroll {
+  container-type: inline-size;
+  min-width: 0;
+  height: auto;
+  overflow-x: auto;
+  border-radius: 0;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-collapsed-rollup-scroll:focus-visible {
+  outline-color: var(--board-design-accent);
+}
+
+#app .aps-board-shell.aps-board-reference-design .board-collapsed-rollup-table {
+  height: auto;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-collapsed-rollup-table
+  td {
+  height: 54px;
+  max-height: none;
+  padding: 8px 10px;
+  border-inline-end: 1px solid var(--board-design-line);
+  background: var(--bc-cell);
+}
+
+#app .aps-board-shell.aps-board-reference-design .board-collapsed-group-name {
+  grid-template-rows: auto auto;
+  gap: 3px;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-collapsed-group-name::before {
+  top: 0;
+  color: var(--board-design-group, var(--board-design-accent));
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-collapsed-group-name
+  strong {
+  color: var(--bc-text);
+  font-size: 15px;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-collapsed-group-name
+  small {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-rollup-column-label
+  small {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--bc-muted);
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-collapsed-rollup-table
+  :is(.board-rollup-number, .board-rollup-rating) {
+  font-variant-numeric: tabular-nums;
+}
+
+#app .aps-board-shell.aps-board-reference-design .board-collapsed-group-menu {
+  position: relative;
+  inset: auto;
+  align-self: start;
+  margin: 4px;
+  opacity: 1;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-collapsed-group-menu
+  > summary {
+  box-sizing: border-box;
+  width: var(--board-design-control-height);
+  height: var(--board-design-control-height);
 }
 
 @media (max-width: 1024px) {
@@ -49375,6 +49492,14 @@ html[data-aps-monday-theme="dark"]
     > .board-toolbar-search {
     flex: 1 1 9rem;
     max-width: none;
+  }
+
+  #app
+    .aps-board-shell.aps-board-reference-design
+    .board-collapsed-rollup-table
+    col[data-column-key="record"] {
+    /* Keep space to see and scroll the summary columns on narrow boards. */
+    width: min(180px, 65cqi);
   }
 
   #app

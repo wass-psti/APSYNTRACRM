@@ -44,20 +44,30 @@ function boardDesignFixture(){
   '</script></body></html>';
 }
 function groupSummaryFixture(){
- const columns=[{key:'record',title:'Work Order'},{key:'status',title:'Status'},{key:'col:hours',title:'Hours'}];
+ const columns=[{key:'record',title:'Work Order'},{key:'status',title:'Status'},
+  {key:'col:hours',title:'Verified labor hours for this group'}];
  const items=[{id:'sample',status:'done'}];
  const detail={columns:[{id:'hours',data_type:'number'}],values:[{item_id:'sample',column_id:'hours',value:7}]};
  const countLabel=boardGroupCountLabel({count:1,persistedCount:5,label:'Work Order'});
  const common={detail,items,columns,complete:true,itemCount:1};
- const group=(id,options)=>'<section class="board-collapsed-group board-group-tone-0">'+
-  renderBoardCollapsedRollup({...common,groupId:id,groupTitle:id,...options})+'</section>';
+ const titles={complete:'Long board group name with a very long reference identifier WORKORDERS2026121712345678901234567890',
+  partial:'Partial group',managed:'Managed group'};
+ const group=(id,options,actions=false)=>{
+  const tone=id==='partial'?1:0;
+  return '<section class="board-collapsed-group board-group-tone-'+tone+'" data-group-collapsed="true">'+
+   renderBoardCollapsedRollup({...common,groupId:id,groupTitle:titles[id],...options})+
+   (actions?'<details class="board-group-actions board-collapsed-group-menu">'+
+    '<summary aria-label="Group actions">⋯</summary><div class="board-group-actions-list">'+
+    '<button type="button">Expand group</button></div></details>':'')+'</section>';
+ };
  return '<!doctype html><html lang="en"><head><meta charset="utf-8">'+
   '<meta name="viewport" content="width=device-width,initial-scale=1">'+
   '<link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head>'+
-  '<body><div id="app"><main class="aps-board-shell">'+
-  group('complete',{countLabel,showColumnLabels:true})+
-  group('partial',{countLabel,showColumnLabels:true,complete:false})+
-  group('managed',{itemCount:2})+'</main></div></body></html>';
+  '<body><div id="app"><main class="aps-board-shell aps-board-reference-design"><div class="main-content">'+
+  group('complete',{countLabel,showColumnLabels:true},true)+
+  group('partial',{countLabel,showColumnLabels:true,complete:false})+'</div></main>'+
+  '<main class="aps-board-shell"><div class="main-content">'+group('managed',{itemCount:2})+
+  '</div></main></div></body></html>';
 }
 const server=createServer(async(req,res)=>{
  const pathname=new URL(req.url,'http://127.0.0.1').pathname;
@@ -361,29 +371,59 @@ async function run(){
   console.log('BOARD_REFERENCE_DESIGN_PASS: single search icon, aligned touch controls, mobile scroll and theme at 1440/950/390/320');
   const rollup=await openTab('http://127.0.0.1:'+port+'/fixture/board-group-summary',
    "document.readyState==='complete'");
-  for(const width of [1280,390]){
-   await rollup.call('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:false});
-   const summary=await rollup.evaluate(`(()=>{
-    const find=id=>document.querySelector('[data-rollup-group='+id+']');
-    const labels=id=>[...find(id).querySelectorAll('.board-rollup-column-label')];
-    return {width:innerWidth,
-     count:find('complete').querySelector('.board-collapsed-group-name small').textContent,
-     labels:labels('complete').map(node=>node.textContent),
-     labelFits:labels('complete').every(node=>{
-      const rect=node.getBoundingClientRect(),cell=node.closest('td').getBoundingClientRect();
-      return rect.height>0&&rect.top>=cell.top&&rect.bottom<=cell.bottom;
-     }),
-     partialCount:find('partial').querySelector('.board-collapsed-group-name small').textContent,
-     partialBlank:labels('partial').length===0&&!!find('partial').querySelector('.board-rollup-loading'),
-     managedCount:find('managed').querySelector('.board-collapsed-group-name small').textContent,
-     managedUnchanged:labels('managed').length===0
-    };
-   })()`);
-   assert.deepEqual(summary,{width,count:'Showing 1 of 5 Work Orders',
-    labels:['Status','Hours'],labelFits:true,partialCount:'Showing 1 of 5 Work Orders',
-    partialBlank:true,managedCount:'2 Tasks',managedUnchanged:true});
+  for(const width of [1440,950,390,320]){
+   await rollup.call('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:false});
+   for(const theme of ['light','dark']){
+    const summary=await rollup.evaluate(`(async()=>{
+     document.documentElement.dataset.apsMondayTheme=${JSON.stringify(theme)};
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+     const find=id=>document.querySelector('[data-rollup-group='+id+']');
+     const labels=id=>[...find(id).querySelectorAll('.board-rollup-column-label')];
+     const scroller=find('complete'), group=scroller.closest('.board-collapsed-group');
+     const title=scroller.querySelector('.board-collapsed-group-name strong');
+     const menu=group.querySelector('details'), summary=menu.querySelector('summary');
+     const rect=node=>node.getBoundingClientRect();
+     const withinHeight=(child,parent)=>rect(child).top>=rect(parent).top&&rect(child).bottom<=rect(parent).bottom;
+     const cell=title.closest('td'), leftBefore=rect(cell).left;
+     const firstColumnInView=rect(cell).right<=rect(scroller).right+1;
+     scroller.scrollLeft=0;
+     const overflow=scroller.scrollWidth>scroller.clientWidth;
+     if(overflow)scroller.scrollLeft=100;
+     const scrollWorks=!overflow||(scroller.scrollLeft>0&&Math.abs(rect(cell).left-leftBefore)<=1);
+     scroller.scrollLeft=0;
+     summary.click();
+     const panel=menu.querySelector('.board-group-actions-list');
+     const menuFits=menu.open&&rect(panel).left>=0&&rect(panel).right<=innerWidth+1;
+     summary.click();
+     return {width:innerWidth,
+      count:scroller.querySelector('.board-collapsed-group-name small').textContent,
+      labels:labels('complete').map(node=>node.textContent),
+      labelFits:labels('complete').every(node=>rect(node).height>0&&withinHeight(node,node.closest('td'))),
+      total:scroller.querySelector('[data-rollup-column="col:hours"] .board-rollup-number')?.textContent,
+      partialCount:find('partial').querySelector('.board-collapsed-group-name small').textContent,
+      partialBlank:labels('partial').length===0&&!!find('partial').querySelector('.board-rollup-loading')&&
+       !find('partial').querySelector('.board-rollup-number'),
+      managedCount:find('managed').querySelector('.board-collapsed-group-name small').textContent,
+      managedUnchanged:labels('managed').length===0&&
+       getComputedStyle(find('managed').closest('section')).display!=='grid',
+      longNameFits:title.scrollWidth<=title.clientWidth+1&&title.scrollHeight<=title.clientHeight+1&&withinHeight(title,cell)&&firstColumnInView,
+      scrollWorks,phoneScrolls:innerWidth>600||overflow,
+      separateMenu:rect(scroller).right<=rect(summary).left&&getComputedStyle(menu).opacity==='1',
+      touchTarget:innerWidth>600||rect(summary).height>=44,
+      menuFits,
+      colorsMatch:getComputedStyle(group).borderInlineStartColor===getComputedStyle(title.parentElement,'::before').color&&
+       getComputedStyle(group).borderInlineStartColor!==getComputedStyle(find('partial').closest('section')).borderInlineStartColor,
+      noPageOverflow:document.documentElement.scrollWidth<=innerWidth+1
+     };
+    })()`);
+    assert.deepEqual(summary,{width,count:'Showing 1 of 5 Work Orders',
+     labels:['Status','Verified labor hours for this group'],labelFits:true,total:'7',
+     partialCount:'Showing 1 of 5 Work Orders',partialBlank:true,managedCount:'2 Tasks',
+     managedUnchanged:true,longNameFits:true,scrollWorks:true,phoneScrolls:true,separateMenu:true,
+     touchTarget:true,menuFits:true,colorsMatch:true,noPageOverflow:true},theme+' '+width+' collapsed group design');
+   }
   }
-  console.log('BOARD_GROUP_SUMMARY_PASS: desktop and phone count wording, rollup labels, and partial-data guard');
+  console.log('BOARD_GROUP_SUMMARY_PASS: scoped visual parity, long title and labels, sticky scroll, menu and unchanged totals in both themes at 1440/950/390/320');
   const virtualUrl='http://127.0.0.1:'+port+'/frontend/tests/fixtures/board-virtual-browser.html';
   const v=await openTab(virtualUrl,'window.virtualAcceptance');
   const first=await v.evaluate('virtualAcceptance.stats()');
