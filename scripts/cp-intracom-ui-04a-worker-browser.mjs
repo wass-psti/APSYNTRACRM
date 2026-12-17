@@ -42,6 +42,10 @@ try {
   for (const viewport of viewportMatrix) {
     const page = await browser.newPage({
       viewport: { width: viewport.width, height: viewport.height },
+      // The hosted CRM is exercised alongside animated global application styles.
+      // Honor reduced motion so decorative transitions cannot keep an actionable
+      // control in Playwright's "stable" wait state during the acceptance run.
+      reducedMotion: "reduce",
     });
     const pageErrors = [];
     const consoleErrors = [];
@@ -130,6 +134,7 @@ try {
     }, { viewportName: viewport.name });
 
     const container = page.locator('[data-acceptance-scenario="detail"]');
+    await page.evaluate(() => document.fonts.ready);
     await container.locator(".ic-thread-card__title").first().waitFor();
 
     const navIcons = container.locator(".ic-portal__nav-icon svg.ic-lucide-icon");
