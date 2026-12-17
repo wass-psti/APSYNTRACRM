@@ -7,7 +7,7 @@ import {proposedQuotationApprovalRoute} from './tradelink/quotation-approval-rou
 import {ApiError} from './session.js';
 import {USE_TIME_NOW_BUTTON_MARKUP} from './tradelink/use-time-now-button-markup.js?v=cp-tl-use-time-ui-01-20261210';
 import {reviewStageAvailable,savedReviewRow,reviewStageLatestAt} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210-cp-tl-use-time-03a-20261210';
-import {TRADELINK_MAX_ITEMS} from './tradelink/limits.js';
+import {TRADELINK_MAX_ITEMS,TRADELINK_MAX_DESCRIPTION_CHARS} from './tradelink/limits.js';
 import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEMENT_SINGLE_POLICY,tradeLinkGmApprovalPreview} from './tradelink/approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
 import {validUuid} from './data.js';
 import {calculateTradeLinkAmounts,formatTradeLinkAmount,TRADELINK_CURRENCIES,TRADELINK_VAT_CODES} from './tradelink-finance.js';
@@ -356,7 +356,7 @@ export function parseTradeLinkDraftForm(fields,{
    const kind=kinds[index]||'item';
    if(!['item','note'].includes(kind))
     throw new ApiError('Invalid Draft line kind.',400);
-   if(!description||description.length>2000||(kind==='item'&&
+   if(!description||description.length>TRADELINK_MAX_DESCRIPTION_CHARS||(kind==='item'&&
       (!quantity||((!physical||deliveryPricing)&&!unitPrice))))
     throw new ApiError('Line item requires description, quantity and unit price where applicable.',400);
    if(kind==='note'&&(quantity||unitPrice||unit))
@@ -489,7 +489,7 @@ export function restoreTradeLinkPendingSave(pendingSave,lines){
   const id=String(line?.id??''),kind=line?.kind||'item';
   const description=String(line?.description??'').trim();
   if(!id||id.length>120||lineIds.has(id)||!['item','note'].includes(kind)||
-    !description||description.length>2000)
+    !description||description.length>TRADELINK_MAX_DESCRIPTION_CHARS)
    throw new ApiError('Saved recovery line identity or description is invalid.',409);
   lineIds.add(id);
   if(kind==='note'){
@@ -1543,7 +1543,7 @@ export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='
   '<span class="tl-ref-item-index" aria-label="'+escape(label)+'">'+escape(index+1)+'</span>'+
   '<label class="tl-draft-field tl-ref-item-description"><span class="sr-only">'+escape(label)+' description</span>'+
    '<span class="tl-ref-item-label" aria-hidden="true">'+escape(label)+' description</span>'+
-   '<textarea name="lineDescription" maxlength="2000" rows="2" placeholder="'+(note?'Enter item note':'Enter item description')+'" required>'+desc+'</textarea></label>'+
+   '<textarea name="lineDescription" maxlength="'+TRADELINK_MAX_DESCRIPTION_CHARS+'" rows="2" placeholder="'+(note?'Enter item note':'Enter item description')+'" required>'+desc+'</textarea></label>'+
   (note?
    '<input type="hidden" name="lineQuantity" value="">'+
    (physical?'':'<input type="hidden" name="lineUnitPrice" value="">')+

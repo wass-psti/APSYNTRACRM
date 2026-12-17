@@ -29,6 +29,7 @@ create table public.work_board_items(
  created_by uuid not null,updated_by uuid not null,
  updated_at timestamptz default now()
 );
+create table public.work_board_item_values(item_id uuid not null,column_id uuid not null,value jsonb);
 create table public.work_board_item_files(
  id uuid primary key default pg_catalog.gen_random_uuid(),
  board_id uuid not null,item_id uuid not null,

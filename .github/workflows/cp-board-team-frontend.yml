@@ -70,7 +70,14 @@ jobs:
           mkdir -p "$stack"
           cd "$stack"
           supabase init
-          supabase start --exclude realtime,functions,studio,mail,analytics,pooler > "$RUNNER_TEMP/team-board-recovery-start.log" 2>&1
+          startup_log="$RUNNER_TEMP/team-board-recovery-start.log"
+          if ! supabase start --exclude realtime,functions,studio,mail,analytics,pooler > "$startup_log" 2>&1; then
+            echo "::error::Disposable Supabase failed to start; signed Board checks did not run."
+            grep -Ei 'error|fail|timeout|unhealthy|denied|rate limit' "$startup_log" |
+              sed -E 's#https?://[^[:space:]]+#[redacted-url]#g;s#eyJ[A-Za-z0-9_.-]+#[redacted-jwt]#g;s#sb_(secret|publishable)_[A-Za-z0-9_-]+#[redacted-key]#g' |
+              tail -n 30 || true
+            exit 1
+          fi
           supabase status -o env > "$RUNNER_TEMP/team-board-recovery.env"
       - name: Verify signed Board entry and Archive, Trash and Restore
         shell: bash

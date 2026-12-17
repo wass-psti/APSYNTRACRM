@@ -3598,6 +3598,20 @@
       "file": "20261217120000_cp_ft_shift_attendance.sql",
       "bytes": 6052,
       "sha256": "52ef1b1feb8fda20b51dcc387f24e3fb265471d403aa8321a6241455de8a408f"
+    },
+    {
+      "version": "20261217150000",
+      "name": "cp_ft_delete_01a",
+      "file": "20261217150000_cp_ft_delete_01a.sql",
+      "bytes": 8879,
+      "sha256": "3b026f0f2cd68177727276cefa56c173988f9115571f4917857705d07c04b96d"
+    },
+    {
+      "version": "20261217174500",
+      "name": "cp_tl_description_capacity_01a",
+      "file": "20261217174500_cp_tl_description_capacity_01a.sql",
+      "bytes": 10949,
+      "sha256": "9a3231612885fb18aa83b79f354910a2c948b16acf416b5395f9f1f910a95c76"
     }
   ],
   "applied_only": [
