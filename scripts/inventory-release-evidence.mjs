@@ -76,7 +76,7 @@ export async function verifyFundTrackerHosted(manifest, base, request = fetch) {
   return verifyAssets(fundTrackerAssets(manifest), base, request);
 }
 
-async function requestWithRetry(url, origin, request, options) {
+async function requestWithRetry(url, request, options) {
   let lastError;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     const attemptUrl = new URL(url);
@@ -100,7 +100,7 @@ async function verifyAssets(files, base, request) {
   const origin = new URL(base).origin;
   for (const file of files) {
     const url = new URL('/' + file.path.split('/').map(encodeURIComponent).join('/'), origin);
-    const response = await requestWithRetry(url, origin, request, {
+    const response = await requestWithRetry(url, request, {
       cache: 'no-store',
       headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'APSYNTRA-release-verification/1.0' },
     });
@@ -118,7 +118,7 @@ export async function verifyInventoryFallback(manifest, base, request = fetch) {
   assert.ok(file, 'Inventory 404 fallback missing from release manifest');
   const origin = new URL(base).origin;
   const url = new URL('/' + prefix + 'inventory-preview/__cf_release_missing_route__', origin);
-  const response = await requestWithRetry(url, origin, request, {
+  const response = await requestWithRetry(url, request, {
     cache: 'no-store',
     headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'APSYNTRA-release-verification/1.0' },
   });
