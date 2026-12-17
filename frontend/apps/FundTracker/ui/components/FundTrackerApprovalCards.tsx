@@ -8,7 +8,7 @@ export function FundTrackerApprovalCards({requestId,financeEligible,gmEligible,b
  <p>{gmApprovalRequired?'Review and endorse this fund request to GM.':'Review and authorize this fund request for release.'}</p>
  <label htmlFor="frt-finance-remarks">Approval Notes</label>
  <textarea id="frt-finance-remarks" data-frt-approval-remarks="" maxLength={500} className="tw:w-full tw:rounded-md tw:border tw:p-2"/>
- <Button type="button" data-action="frt-finance-action" data-request-id={requestId} data-frt-action="approve"><AppIcon name="circle-check" size={16}/>{gmApprovalRequired?'Approve & Endorse to GM':'Approve Fund Request'}</Button>
+ <Button type="button" className="primary frt-reference-primary tw:w-full" data-action="frt-finance-action" data-request-id={requestId} data-frt-action="approve"><AppIcon name="circle-check" size={16}/>{gmApprovalRequired?'Approve & Endorse to GM':'Approve Fund Request'}</Button>
  </section>}
  <section className="frt-reference-card frt-reference-transfer tw:rounded-lg tw:border tw:p-4" data-frt-gm-card>
  <h3 className="tw:flex tw:items-center tw:gap-2"><AppIcon name="send" size={18}/>Fund Release & Transfer</h3>

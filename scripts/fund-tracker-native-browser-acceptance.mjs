@@ -308,6 +308,30 @@ try {
     {name:"tablet",width:768,height:1024},
     {name:"mobile",width:360,height:844}
   ];
+  const financeDetail={...detailResult,detail:{...detailResult.detail,status:"PENDING_APPROVAL",
+    financeApproved:false,financeApprovedAt:null,workflow:[{code:"approve",label:"Finance approval",candidate:true}]}};
+  for(const {width,height} of responsiveViewports){
+    await page.setViewportSize({width,height});
+    const appearance=async (detail,buttonName)=>{
+      const markup=renderFundTrackerNative({result:report,selectedRequestId:requestId,detailResult:detail,view:"tracker"});
+      await page.setContent('<div id="app"><div class="aps-board-shell">'+markup+'</div></div>');
+      await page.addStyleTag({content:styles});
+      const button=page.getByRole("button",{name:buttonName,exact:true});
+      assert.ok(await button.isEnabled());
+      await page.mouse.move(0,0);
+      return button.evaluate(async element=>{
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        await Promise.allSettled(element.getAnimations().map(animation=>animation.finished));
+        const style=getComputedStyle(element);
+        return {height:style.height,background:style.backgroundColor,color:style.color,
+          radius:style.borderRadius,fullWidth:Math.abs(element.offsetWidth-element.parentElement.clientWidth)<=1};
+      });
+    };
+    const endorsement=await appearance(financeDetail,"Approve & Endorse to GM");
+    assert.ok(endorsement.fullWidth);
+    assert.deepEqual(endorsement,await appearance(detailResult,"Approve for Release"));
+  }
+  console.log("Fund Tracker native approval buttons match on desktop, tablet and mobile.");
   let responsiveCombinations=0;
   for(const companyCode of responsiveCompanies){
     const company=report.companies.find(item=>item.code===companyCode);
@@ -669,6 +693,11 @@ try {
   await approval.getByLabel("Approval Notes",{exact:true}).fill("Finance reviewed");
   assert.equal(await approval.getByLabel("Approval Notes",{exact:true}).getAttribute("maxlength"),"500");
   assert.equal(await approval.getByRole("button",{name:"Approve for Release",exact:true}).isDisabled(),true);
+  const endorse=approval.getByRole("button",{name:"Approve & Endorse to GM",exact:true});
+  const release=approval.getByRole("button",{name:"Approve for Release",exact:true});
+  assert.equal(await endorse.getAttribute("class"),await release.getAttribute("class"));
+  assert.match(await endorse.getAttribute("class"),/frt-reference-primary/);
+
   await approval.getByRole("button",{name:"Approve & Endorse to GM"}).click();
   assert.deepEqual(await page.evaluate(()=>window.__approvalActions),[{action:"frt-finance-action",code:"approve",requestId,remarks:"Finance reviewed",confirmationDetails:""}]);
   await page.evaluate(props=>window.__approvalMount.update(props),approvalProps);
