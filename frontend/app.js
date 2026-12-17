@@ -235,7 +235,8 @@ import {summarizeEntryWaterfall} from './performance-entry-waterfall.js';
 import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account-recognition-01-cp-signed-context-01a';
 import {startupVerifiedRead,startupFailureDescription} from './startup-recovery-policy.js?v=cp-signed-context-01a';
 import {boardTable,boardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
- normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth} from './board/presentation/presentation.js';
+ normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth} from './board/presentation/presentation.js?v=team-boards-r143e4a';
+import {syncTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e4a';
 import {runSignedNegativeBoardAcceptance,sanitizeNegativeReport} from './board/acceptance/negative-acceptance.js';
 import {renderSecurityAcceptance} from './board/acceptance/security-ui.js';
 import {mountSecurityMotion,stopSecurityMotion} from './security-experience.js';
@@ -2292,10 +2293,9 @@ function shell(body){
   animateTabContent('.main-content');
  root.querySelector('.main')?.classList.toggle('aps-board-shell',state.view==='board');
  const designBoard=state.board?.board;
- root.querySelector('.main')?.classList.toggle('aps-board-reference-design',
-  Boolean(state.view==='board'&&state.tab==='items'&&designBoard&&
-   !isProtectedBoard(designBoard)&&!isStandaloneApplicationBoard(designBoard)&&
-   !moduleByBoardName(designBoard.name)));
+ const useTeamBoard=state.view==='board'&&usesTeamBoardDesign(designBoard,state.tab);
+ root.querySelector('.main')?.classList.toggle('aps-board-reference-design',useTeamBoard);
+ syncTeamBoardTheme(useTeamBoard);
  root.querySelector('.main')?.classList.toggle('aps-time-tracker-shell',state.ttStandalone===true);
   root.querySelector('.main')?.classList.toggle('aps-fund-tracker-shell',state.frtStandalone===true||
    (state.view==='board'&&state.boardId===FRT_BOARD_ID&&state.tab==='finance'));
@@ -2570,6 +2570,10 @@ function boardsPage(){
  </div>`;
 }
 /** Presentation-only typed cells. Original signed values and mutation contracts are unchanged. */
+function usesTeamBoardDesign(board,tab){
+ return Boolean(tab==='items'&&board&&!isProtectedBoard(board)&&
+  !isStandaloneApplicationBoard(board)&&!moduleByBoardName(board.name));
+}
 function boardFriendlyDate(value){
  const raw=String(value??'');
  if(!/^\d{4}-\d{2}-\d{2}$/.test(raw))return null;
@@ -2660,7 +2664,8 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
   footer:renderGroupAddRow({groupId,enabled:writable,busy:state.inlineAddBusy}),
   summaries:detail?.pagination?.loaded!==true||detail?.pagination?.has_more===true?null:groupColumnSummaries({items,columns,detail}),
   addColumn:writable&&state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED,minimal,
-  virtualize:true,primaryEditable});
+  virtualize:true,primaryEditable,
+  teamDesign:usesTeamBoardDesign(detail?.board,state.tab)});
 }
 
 function bulkReadyFor(board){
@@ -2877,8 +2882,7 @@ function groupHeading(group,count){
  const archivedCount=Number.isSafeInteger(group.archived_item_count)?group.archived_item_count:null;
  const archiveSuffix=boardGroupArchiveSuffix(activeCount,archivedCount);
  const board=state.board?.board;
- const showOrdinaryCounts=!!board&&state.tab==='items'&&!isStandaloneApplicationBoard(board)&&
-  !isProtectedBoard(board)&&!moduleByBoardName(board.name);
+ const showOrdinaryCounts=usesTeamBoardDesign(board,state.tab);
  const groupCountLabel=showOrdinaryCounts?boardGroupCountLabel({count,persistedCount,
   partial:state.board?.pagination?.has_more===true,
   label:state.boardUi?.status==='VERIFIED_READ'?state.boardUi.primaryLabel:'Item',archiveSuffix}):persistedCount===null?
