@@ -9,7 +9,7 @@ esac
 temp="$(mktemp -d)"
 trap 'rm -rf "$temp"' EXIT
 request() {
-  curl --silent --show-error --connect-timeout 8 --max-time 25 "$@"
+  curl --silent --show-error --connect-timeout 8 --max-time 25 --retry 2 --retry-all-errors --retry-delay 1 --retry-max-time 20 "$@"
 }
 same_asset() {
   local url="$1" file="$2" expected="$3" actual
