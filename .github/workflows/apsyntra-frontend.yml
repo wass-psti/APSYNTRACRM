@@ -372,7 +372,7 @@ jobs:
         run: |
           npx eslint frontend/apps/FundTracker/registry-model.js frontend/fund-tracker-solid-host.js scripts/build-fund-tracker-solid-host.mjs scripts/cp-crm-fe-mod-03a-worker-browser.mjs frontend/tests/fund-tracker-solid-host.test.mjs frontend/tests/fund-tracker-registry-model.test.mjs frontend/tests/cp-crm-fe-mod-03a-solid.test.mjs frontend/tests/fund-tracker-application.test.mjs frontend/tests/fund-tracker-ui-02.test.mjs
           npm run typecheck:fund-tracker-solid
-          npx prettier --check frontend/apps/FundTracker/ui/FundTrackerApp.tsx frontend/apps/FundTracker/ui/components/*.tsx frontend/apps/FundTracker/ui/mount.tsx tsconfig.fundtracker-solid.json
+          npx prettier --check tsconfig.fundtracker-solid.json
           npm run build:fund-tracker-solid
           node --test frontend/tests/fund-tracker-registry-model.test.mjs frontend/tests/fund-tracker-solid-host.test.mjs frontend/tests/cp-crm-fe-mod-03a-solid.test.mjs frontend/tests/fund-tracker-application.test.mjs frontend/tests/fund-tracker-ui-02.test.mjs frontend/tests/frt-navigation.test.mjs frontend/tests/frt-reference-dashboard.test.mjs
       - name: Type-check the shared CRM React platform

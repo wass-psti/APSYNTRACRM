@@ -10,9 +10,9 @@ function loadStylesheet(){
  const link=documentRef.createElement('link');
  link.rel='stylesheet';
  link.href=STYLES_URL;
- link.dataset.frtReactStyles='loading';
+ link.dataset.frtSolidStyles='loading';
  stylesPending=new Promise((resolve,reject)=>{
-  link.addEventListener('load',()=>{link.dataset.frtReactStyles='ready';resolve();},{once:true});
+  link.addEventListener('load',()=>{link.dataset.frtSolidStyles='ready';resolve();},{once:true});
   link.addEventListener('error',()=>{link.remove();stylesPending=null;reject(Error('Fund Tracker stylesheet unavailable'));},{once:true});
  });
  documentRef.head.append(link);
