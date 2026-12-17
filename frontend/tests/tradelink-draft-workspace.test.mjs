@@ -219,7 +219,9 @@ test('Delivery Receipt local readiness validates QC, logistics and optional seri
   assert.ok(html.includes('name="'+name+'"'),name);
  assert.match(html,/Delivery Tracking/);
  assert.match(html,/data-action="tradelink-draft-submit"/);
- assert.doesNotMatch(html,/name="lineUnitPrice"/);
+ assert.match(html,/name="drIncludePricing"/);
+ assert.match(html,/Include Pricing/);
+ assert.match(html,/tl-ref-item-price" hidden/);
  const sample={documentType:'delivery',documentNumber:'DR-001',
   customerName:'Recipient',referenceNumber:'SO-002',
   lineDescription:'Machine',lineQuantity:'1',lineUnit:'unit',

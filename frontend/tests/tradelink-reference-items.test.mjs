@@ -108,7 +108,7 @@ test('line amounts update through textContent only and do not mutate persistence
   '[name="lineQuantity"]':{value:'2'},
   '[name="lineUnitPrice"]':{value:'15'}
  })[selector]};
- const form={querySelector:()=>({value:'PHP'}),querySelectorAll:()=>[row]};
+ const form={querySelector:selector=>selector==='[name="currency"]'?{value:'PHP'}:null,querySelectorAll:()=>[row]};
  updateTradeLinkLineRowTotals(form);
  assert.equal(text,'30.00 PHP');
 });
