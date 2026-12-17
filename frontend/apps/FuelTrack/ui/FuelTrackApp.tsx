@@ -115,7 +115,8 @@ function FuelTrackSectionContent({ screen }: { screen: FuelTrackReactScreen }) {
       receiptLink={screen.receiptLink ?? null} dialog={screen.refuelingDialog ?? null}
       busy={screen.backendBusy} approvals={screen.approvalsModel ?? null}
       approvalActionEnabled={screen.approvalActionsEnabled === true}
-      selectedIds={screen.deleteSelectedIds ?? []} deleteConfirm={screen.deleteConfirm ?? null} />;
+      selectedIds={screen.deleteSelectedIds ?? []} deleteConfirm={screen.deleteConfirm ?? null}
+      cleanupPendingCount={screen.deleteCleanupPaths?.length ?? 0} />;
   }
   if (screen.section === "activity") {
     return <FuelTrackActivity model={screen.activityModel ?? null}
