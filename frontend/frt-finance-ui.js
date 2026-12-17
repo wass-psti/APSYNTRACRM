@@ -408,7 +408,7 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
   ' · Due (72h): '+escape(bank.deadlineAt)+(bank.confirmationDetails!=null?' · Transfer details: '+escape(bank.confirmationDetails):' · Bank: '+escape(bank.bankName))+' · Recorded evidence, not independently bank-verified.</p>':
   '<p class="frt-lifecycle-note">'+escape(detailResult.bankReleaseError||'No recorded bank execution; liquidation due date unavailable.')+'</p>';
  const bankAction=bank&&!bank.recorded&&bank.eligible&&['FINANCE_MANAGER','FINANCE_APPROVER'].includes(result.role)?
-  '<label for="frt-transfer-details">Transfer Confirmation Details</label><textarea id="frt-transfer-details" rows="5" placeholder="Actual execution timestamp (ISO 8601 with timezone), then transfer details"></textarea>'+frtDetailButton('Confirm Fund Transfer','frt-bank-record',selectedRequestId,'receipt','',true):'';
+  '<label for="frt-transfer-details">Transfer Confirmation Details</label><textarea id="frt-transfer-details" rows="5" placeholder="Enter transfer confirmation details."></textarea>'+frtDetailButton('Confirm Fund Transfer','frt-bank-record',selectedRequestId,'receipt','',true):'';
  const financeReleaseNote=['approved_for_release','released','closed'].includes(approvalStage)?'Release authorized by Finance. GM approval is not required.':'GM approval is not required for this request.';
  const gmControls=d.gmApprovalRequired===false?
   '<p class="frt-lifecycle-note" data-frt-finance-release-note>'+escape(financeReleaseNote)+'</p>':
