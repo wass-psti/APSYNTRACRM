@@ -171,6 +171,7 @@ try{
  assert.equal(await page.locator('[data-action="ft3-verify-receipt"]').count(),1);
  assert.equal(await page.locator('[data-action="ft3-approve"]').count(),0,"regular User does not receive approval controls");
  assert.equal(await page.locator('[data-action="ft3-reject"]').count(),0,"regular User does not receive rejection controls");
+ await page.evaluate(()=>window.__ft02aActions=[]);
  await page.locator('[data-action="ft3-mark-refueled"]').first().click();
  assert.ok(await page.evaluate(()=>window.__ft02aActions.includes("ft3-mark-refueled")));
  checks+=12;
