@@ -87,6 +87,7 @@ try {
         frt_board_dashboard_safe: { total_requests: 1, pending: 1, in_progress: 0,
           completed: 0, pending_liquidation_count: 0 },
         frt_board_list_safe: requests[args.p_company] ? [requests[args.p_company]] : [],
+        frt_board_list_page_safe: { rows: requests[args.p_company] ? [{ ...requests[args.p_company], created_at: '2026-12-16T12:00:00.000Z' }] : [], totalCount: requests[args.p_company] ? 1 : 0, hasMore: false, nextCursor: null },
         frt_restricted_request_detail: Object.values(requests).find(row => row.id === args.p_request_id),
       };
       const value = url.pathname === '/auth/v1/user' ? { id: userId, email } : values[rpc] ?? false;

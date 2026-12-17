@@ -3607,6 +3607,13 @@
       "sha256": "3b026f0f2cd68177727276cefa56c173988f9115571f4917857705d07c04b96d"
     },
     {
+      "version": "20261217170000",
+      "name": "cp_frt_vis_02_stable_cursor_pagination",
+      "file": "20261217170000_cp_frt_vis_02_stable_cursor_pagination.sql",
+      "bytes": 10866,
+      "sha256": "41abe58ccb1172806974ca28a51112c6622ac1d81d622eaee64f71b5285be44c"
+    },
+    {
       "version": "20261217174500",
       "name": "cp_tl_description_capacity_01a",
       "file": "20261217174500_cp_tl_description_capacity_01a.sql",

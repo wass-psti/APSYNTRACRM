@@ -125,7 +125,7 @@ export function FundTrackerRegistry(props: { result: any; model: any; searchQuer
     const current = model();
     if (current.archived) return (current.archive?.requests?.length || 0) + " archived requests · " + (current.companyFilter || "All companies");
     if (current.unified) return current.registerAvailable
-      ? "All sister companies · " + current.filteredRows.length + " match the current filters · " + current.rows.length + " requests loaded"
+      ? "All sister companies · " + current.filteredRows.length + " match the current filters · " + current.rows.length + " requests loaded" + (current.registerComplete ? "" : " · partial")
       : "All-company register unavailable — refresh to retry";
     return count(current.summary.total_requests) + " requests in " + result().companyCode + " · " + current.filteredRows.length + " match the current filters · " + current.rows.length + " recent requests loaded";
   };
@@ -144,8 +144,8 @@ export function FundTrackerRegistry(props: { result: any; model: any; searchQuer
       <RegistryFilters model={model()} searchQuery={props.searchQuery} />
       <Show when={model().archived} fallback={
         <>
-          <Show when={model().registerAvailable && (result().register?.limitedCompanies?.length || 0) > 0}>
-            <p class="frt-lifecycle-note" role="status">Reached the {count(result().register.visibleLimitPerCompany)}-request retrieval limit for {result().register.limitedCompanies.join(", ")}. Additional requests may exist; refine the search.</p>
+          <Show when={!model().registerComplete}>
+            <p class="frt-lifecycle-note" role="status">Complete pagination is unavailable for {result().register?.limitedCompanies?.join(", ") || result().companyCode}. Showing the legacy bounded result; the register is not marked complete.</p>
           </Show>
           <div class="frt-ref-table-scroll" role="region" tabIndex={0} aria-label="Fund requests table">
             <table class="frt-ref-table" data-frt-solid-table>
