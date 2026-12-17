@@ -54,3 +54,11 @@ test("Solid bank-execution subsection preserves the native h4 heading level",()=
   assert.ok(approval.includes('<h4 class="tw:flex tw:items-center tw:gap-2"><FundTrackerIcon name="receipt" size={18} />Bank execution information</h4>'));
   assert.ok(!approval.includes('<h3 class="tw:flex tw:items-center tw:gap-2"><FundTrackerIcon name="receipt" size={18} />Bank execution information</h3>'));
 });
+
+test("packaged parity separates local section navigation from financial action contracts",()=>{
+  const browserAcceptance=readFileSync(new URL("../../scripts/cp-crm-fe-mod-03a-worker-browser.mjs",import.meta.url),"utf8");
+  assert.ok(browserAcceptance.includes('!button.closest("[data-frt-detail-solid],[data-frt-voucher-solid]")'));
+  assert.ok(browserAcceptance.includes("Detail navigation labels or button semantics changed"));
+  assert.ok(browserAcceptance.includes("Detail section focus failed"));
+  assert.ok(browserAcceptance.includes("Detail section scroll position did not change"));
+});

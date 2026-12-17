@@ -133,7 +133,9 @@ try {
               .replace(/\s+/g, " ")
               .trim();
           const actionSignature = (element) =>
-            [...element.querySelectorAll("button")].map((b) => [
+            [...element.querySelectorAll("button")]
+              .filter((button) => !button.closest("[data-frt-detail-solid],[data-frt-voucher-solid]"))
+              .map((b) => [
               clean(b.textContent),
               b.disabled,
               b.type,
