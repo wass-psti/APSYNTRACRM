@@ -187,17 +187,22 @@ try {
             const different = Object.keys(a).filter(
               (key) => JSON.stringify(a[key]) !== JSON.stringify(b[key]),
             );
-            if (different.length)
-              throw Error(
-                label +
-                  " parity " +
-                  different.join(",") +
-                  " " +
-                  JSON.stringify({
-                    native: a[different[0]],
-                    solid: b[different[0]],
-                  }).slice(0, 1600),
-              );
+            if (different.length) {
+              const key = different[0];
+              let evidence = { native: a[key], solid: b[key] };
+              if (key === "actions") {
+                const native = a.actions || [];
+                const solid = b.actions || [];
+                const length = Math.max(native.length, solid.length);
+                for (let index = 0; index < length; index++) {
+                  if (JSON.stringify(native[index]) !== JSON.stringify(solid[index])) {
+                    evidence = { actionIndex: index, native: native[index] ?? null, solid: solid[index] ?? null };
+                    break;
+                  }
+                }
+              }
+              throw Error(label + " parity " + different.join(",") + " " + JSON.stringify(evidence).slice(0, 1600));
+            }
           };
           const report = (companyCode, role, mode = "unified") => {
             const result = {
