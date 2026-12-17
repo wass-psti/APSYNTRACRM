@@ -511,7 +511,7 @@ export function renderFRTFinanceReadOnly({
  }
  if(!result.companies?.length)return html+'<div class="frt-ref-loading">No FRT companies configured for this workspace.</div></section>';
  const model=projectFundTrackerRegistry({result,statusFilter,filingStatus,dateFrom,dateTo,page,archived,registerCompany,archive});
- const {summary,unified,registerAvailable,rows,allowedGroups,filter,filingFilter,
+ const {summary,unified,registerAvailable,registerComplete,rows,allowedGroups,filter,filingFilter,
   from,to,filteredRows,pageSize,pageCount,currentPage,shown,selectedCompany,uniqueStatusOptions}=model;
  const solidBridge=typeof onRegistryModel==='function'&&['tracker','manual','executive','opex'].includes(selectedView);
  if(solidBridge){
@@ -592,12 +592,12 @@ export function renderFRTFinanceReadOnly({
  }else{
  html+='<section class="frt-ref-table-card"><header class="frt-ref-table-heading"><div><h3>Fund Requests</h3><small>'+
   (unified?(registerAvailable?'All sister companies · '+filteredRows.length+
-    ' match the current filters · '+rows.length+' requests loaded':
+    ' match the current filters · '+rows.length+' requests loaded'+(registerComplete?'':' · partial'):
     'All-company register unavailable — refresh to retry'):
     count(summary.total_requests)+' requests in '+escape(result.companyCode)+' · '+filteredRows.length+
     ' match the current filters · '+rows.length+' recent requests loaded')+'</small></div><span class="frt-ref-role">'+
   escape(frtRoleDisplayLabel(result.role))+'</span></header>'+
-  (registerAvailable&&result.register.limitedCompanies.length?'<p class="frt-lifecycle-note" role="status">Reached the '+count(result.register.visibleLimitPerCompany)+'-request retrieval limit for '+escape(result.register.limitedCompanies.join(', '))+'. Additional requests may exist; refine the search.</p>':'')+
+  (!registerComplete?'<p class="frt-lifecycle-note" role="status">Complete pagination is unavailable for '+escape(result.register?.limitedCompanies?.join(', ')||result.companyCode)+'. Showing the legacy bounded result; the register is not marked complete.</p>':'')+
   '<form class="frt-ref-filters" data-frt-search-form>'+listControls+
   '<label for="frt-request-search">Search</label><input id="frt-request-search" name="search" type="search" maxlength="120" '+
    'value="'+escape(searchQuery)+'" placeholder="Request or voucher">'+

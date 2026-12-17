@@ -37,7 +37,8 @@ export function projectFundTrackerRegistry({
 }={}){
  const summary=result.summary||{};
  const unified=result.register!==undefined;
- const registerAvailable=result.register?.status==='PASS';
+ const registerAvailable=['PASS','PARTIAL'].includes(result.register?.status);
+ const registerComplete=unified?result.register?.status==='PASS':result.paginationStatus==='COMPLETE';
  const sourceRows=unified?(registerAvailable?result.register.requests:[]):
   (Array.isArray(result.requests)?result.requests:[]);
  const rows=sourceRows.map(row=>Object.hasOwn(result.attachmentCounts||{},row.requestId)?
@@ -73,7 +74,7 @@ export function projectFundTrackerRegistry({
  const uniqueStatusOptions=[...new Map(statusOptions.map(option=>[option[0],option])).values()];
  const archiveRows=archived&&archive&&Array.isArray(archive.requests)?
   archive.requests.filter(row=>!companyFilter||row.companyCode===companyFilter):[];
- return {summary,unified,registerAvailable,rows,statuses,allowedGroups,filter,filingFilter,
+ return {summary,unified,registerAvailable,registerComplete,rows,statuses,allowedGroups,filter,filingFilter,
   from,to,filteredRows,pageSize,pageCount,currentPage,shown,selectedCompany,uniqueStatusOptions,
   companyFilter,companies:result.companies||[],archived:archived===true,
   archive:archived?{busy:archive?.busy===true,error:archive?.error||'',loaded:Array.isArray(archive?.requests),requests:archiveRows}:null};
@@ -116,7 +117,7 @@ export function frtReferenceActions(row,role,detailBusy=false){
 /** Scope row actions to the owning company in the signed register, not the view selector. */
 export function resolveFRTRequestActionScope(report,requestId){
  if(report?.status!=='PASS'||!requestId)return null;
- const register=report.register?.status==='PASS'?report.register.requests:[];
+ const register=['PASS','PARTIAL'].includes(report.register?.status)?report.register.requests:[];
  const own=report.requests||[];
  const row=register.find(item=>item.requestId===requestId)||
   own.find(item=>item.requestId===requestId);
