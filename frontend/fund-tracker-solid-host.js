@@ -1,4 +1,4 @@
-const HOST_VERSION="cp-frt-solidjs-01a-20261217-opex-01";
+const HOST_VERSION="cp-frt-solidjs-01a3-20261217";
 const HOST_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-solid-host.js?v='+HOST_VERSION,import.meta.url).href;
 const STYLES_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-solid-host.css?v='+HOST_VERSION,import.meta.url).href;
 
