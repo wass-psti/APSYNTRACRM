@@ -38,7 +38,7 @@ test("React styles cover responsive layouts, dark theme and reduced motion",()=>
 });
 
 // Preserve the original ordered action contracts in all seven workspaces and LightFuels fallback.
-test("shared FuelTrack UI preserves all 55 action occurrences",()=>{
+test("shared FuelTrack UI preserves all 63 action occurrences",()=>{
  const expected={
   "../apps/FuelTrack/ui/FuelTrackApp.tsx": [
     "ft3-signed-preflight"
@@ -63,18 +63,26 @@ test("shared FuelTrack UI preserves all 55 action occurrences",()=>{
     "refresh-board"
   ],
   "../apps/FuelTrack/ui/components/FuelTrackLightFuels.tsx": [
+    "ft3-delete-one",
     "ft3-mark-refueled",
     "ft3-open-receipt",
     "ft3-attach-receipt",
     "ft3-view-receipt",
     "ft3-verify-receipt",
+    "ft3-delete-one",
     "ft3-refuel-cancel",
     "ft3-refuel-amount",
     "ft3-refuel-liters",
     "ft3-refuel-cancel",
     "ft3-refuel-cancel",
     "ft3-refuel-confirm",
-    "refresh-board"
+    "ft3-delete-select-all",
+    "ft3-delete-clear",
+    "ft3-delete-selected",
+    "refresh-board",
+    "ft3-delete-cleanup-retry",
+    "ft3-delete-cancel",
+    "ft3-delete-confirm"
   ],
   "../apps/FuelTrack/ui/components/FuelTrackNewRequest.tsx": [
     "ft3-retry-backend"
@@ -121,5 +129,5 @@ test("shared FuelTrack UI preserves all 55 action occurrences",()=>{
   assert.deepEqual(actual,actions,path);
   total+=actual.length;
  }
- assert.equal(total,55);
+ assert.equal(total,63);
 });
