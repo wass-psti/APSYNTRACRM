@@ -129,7 +129,7 @@ export function FundTrackerOverview(props: { result: any; model: any; busy?: boo
           </button>
         </div>
       </div>
-      <p class="frt-lifecycle-note">Company-specific metrics: {props.result.companyCode} · Status shortcuts filter the request register below.</p>
+      <p class="frt-lifecycle-note">Metrics for {props.result.companyCode}, the requesting company · Status shortcuts filter the request register below.</p>
       <div class="frt-ref-metrics">
         <For each={metrics}>{(metric) => (
           <button type="button" data-slot="button"
