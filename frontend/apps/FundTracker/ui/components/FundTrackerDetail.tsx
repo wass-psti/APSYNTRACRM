@@ -141,7 +141,7 @@ function DetailContent(props: Props) {
       <p class="frt-detail-context">{props.detailResult.companyCode || props.result.companyCode} · {detail().voucher || "—"}</p>
     </>}
     footer={<DetailButton label="Export Audit Trail" action="frt-detail-audit-export" requestId={requestId()} icon="file-text"
-      disabled={!footerHasAudit()} title={footerHasAudit() ? "Export the displayed request audit events" : "No audit events are available to export"} />}>
+      disabled={!footerHasAudit()} title={footerHasAudit() ? "Export the displayed request audit events" : undefined} />}>
     <div class="frt-detail-overview">
       <h3>Request progress</h3>
       <Show when={stages().length > 0}>

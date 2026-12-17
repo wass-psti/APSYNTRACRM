@@ -55,3 +55,9 @@ test("Solid GM release presentation follows the existing workflow candidate with
  assert.ok(source.includes('(item: any) => item.code === "transfer" && item.candidate === true'));
  assert.doesNotMatch(source,/gmEligible = \(\) => approvalStage\(\)/);
 });
+
+test("Solid audit export preserves the native disabled tooltip contract",()=>{
+ const source=readFileSync(new URL('../apps/FundTracker/ui/components/FundTrackerDetail.tsx',import.meta.url),'utf8');
+ assert.ok(source.includes('title={footerHasAudit() ? "Export the displayed request audit events" : undefined}'));
+ assert.ok(!source.includes('No audit events are available to export'));
+});
