@@ -7,7 +7,7 @@ browser artifacts from the archive into the frontend release.
 
 ## Qualified integration so far
 
-- The original team stylesheet is unchanged. Load it only for ordinary board
+- The original team stylesheet has one scoped geometry correction. Load it only for ordinary board
   item views, not on the Boards catalog, native apps or protected boards.
 - The table exposes the team's group accents and selection-lane hooks while
   retaining the current row IDs, actions, selection and virtualizing renderer.
@@ -89,3 +89,6 @@ production authorization changes. The signed workflow must pass before release.
 The new query controls use native selects inside the Board toolbar disclosure.
 This avoids nesting a second floating menu and leaves unrelated application
 dropdowns unchanged.
+
+Search retains its width on blur so clicking the neighboring Board controls
+does not move the target between pointer-down and click.

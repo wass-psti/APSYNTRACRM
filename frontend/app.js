@@ -236,7 +236,7 @@ import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account
 import {startupVerifiedRead,startupFailureDescription} from './startup-recovery-policy.js?v=cp-signed-context-01a';
 import {boardTable,boardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
  normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth} from './board/presentation/presentation.js?v=team-boards-r143e4a';
-import {syncTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e4a';
+import {syncTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e4a-pointer';
 import {renderTeamBoardHeader} from './board/presentation/team-board-header.js?v=team-boards-r143e4a';
 import {teamBoardToolbarLabel,teamBoardNewItemLabel,teamBoardRowDetailIcon} from './board/presentation/team-board-controls.js?v=team-boards-r143e4a';
 import {teamBoardQueryFields,createTeamBoardQuery} from './board/presentation/team-board-query.js?v=team-boards-r143e4a';

@@ -90,8 +90,7 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
   const menu=group.locator('xpath=ancestor::details');
   if(!await menu.evaluate(details=>details.open)){
    const summary=menu.locator('summary');
-   await summary.focus();
-   await summary.press('Enter');
+   await summary.click();
   }
   await page.waitForFunction(()=>document.querySelector('#team-board-group-field')?.closest('details')?.open,
    null,{timeout:4000});
