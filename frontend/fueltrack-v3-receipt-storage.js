@@ -9,6 +9,28 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 const BY_TYPE=Object.freeze({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'});
 const MAX_BYTES=5*1024*1024;
 const bucket='work-board-files';
+
+/** Remove queued private receipt objects in bounded Storage API batches.
+ * Keep the current batch queued if Storage removal or queue finalization fails.
+ */
+export async function cleanupFuelTrackReceiptPaths(paths,{removePaths,finalizePaths}={}){
+ if(!Array.isArray(paths)||!paths.every(path=>typeof path==='string')||
+  typeof removePaths!=='function'||typeof finalizePaths!=='function')
+  throw new TypeError('Invalid FuelTrack receipt cleanup operation.');
+ let removedCount=0;
+ for(let offset=0;offset<paths.length;offset+=500){
+  const batch=paths.slice(offset,offset+500);
+  try{
+   await removePaths(batch);
+   await finalizePaths(batch);
+   removedCount+=batch.length;
+  }catch(error){
+   return {removedCount,pendingPaths:paths.slice(offset),error};
+  }
+ }
+ return {removedCount,pendingPaths:[],error:null};
+}
+
 const encode=path=>path.split('/').map(encodeURIComponent).join('/');
 /** Stable, Board-scoped object identity makes a retry address the same object
  * even after a page refresh or a new client instance. It is not an auth token.
