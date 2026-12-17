@@ -6,21 +6,16 @@ import {renderTradeLinkDraftLineItem} from '../tradelink-draft-workspace.js';
 const css=readFileSync(new URL('../tradelink-ui-refresh.css',import.meta.url),'utf8');
 
 test('Delivery Receipt line fields occupy distinct desktop grid columns',()=>{
- const columns={
-  description:3,quantity:4,price:5,unit:6,serial:7,total:8,actions:9
- };
- for(const [field,column] of Object.entries(columns)){
-  const selector={
-   description:'.tl-ref-item-description',
-   quantity:'.tl-ref-item-quantity',
-   price:'.tl-ref-item-price',
-   unit:'.tl-ref-item-unit',
-   serial:':has([name="lineSerialNumber"])',
-   total:'.tl-ref-item-total',
-   actions:'.tl-ref-item-actions'
-  }[field];
-  assert.match(css,new RegExp(''+selector.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'[^}]*grid-area:\\s*1\\s*\\/\\s*'+column+'(?:\\s*\\/|\\s*;)'));
- }
+ const placements=[
+  '>.tl-ref-item-description{grid-area:1 / 3}',
+  '>.tl-ref-item-quantity{grid-area:1 / 4}',
+  '>.tl-ref-item-price{grid-area:1 / 5}',
+  '>.tl-ref-item-unit{grid-area:1 / 6}',
+  '>.tl-draft-field:has([name="lineSerialNumber"]){grid-area:1 / 7}',
+  '>.tl-ref-item-total{grid-area:1 / 8}',
+  '>.tl-ref-item-actions{grid-area:1 / 9}'
+ ];
+ for(const placement of placements)assert.ok(css.includes(placement),'Missing distinct line field placement: '+placement);
 });
 
 test('Delivery Receipt tablet and mobile layouts move serial, total and actions to separate rows',()=>{
