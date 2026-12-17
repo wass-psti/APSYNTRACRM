@@ -286,7 +286,7 @@ function registerRow(company,index,extra={}){
  return {id:'33333333-3333-4333-8333-'+String(index).padStart(12,'0'),
   workspace_id:ws,company_code:company,voucher_no:'DV-'+company+'-'+index,
   title:'Request '+company+' '+index,status:'PENDING_APPROVAL',
-  date_needed:'2026-12-03',filing_status:'NOT_FILED',...extra};
+  date_needed:'2026-12-03',filing_status:'NOT_FILED',created_at:'2026-12-17T00:00:00.000Z',...extra};
 }
 function registerFixture(pages,options={}){
  const f=fixture({companies:registerCompanies,...options}),original=f.api.rpc.bind(f.api);
@@ -328,6 +328,29 @@ test('unified register is identical under every company selection with selected 
   if(previous)assert.deepEqual(result.register,previous);
   previous=result.register;
  }
+});
+test('three-company register retrieves every page beyond 100 with independent company counts',async()=>{
+ const pages={
+  WASS:Array.from({length:125},(_,i)=>registerRow('WASS',1000+i)),
+  PSTI:Array.from({length:130},(_,i)=>registerRow('PSTI',2000+i)),
+  WAO:Array.from({length:115},(_,i)=>registerRow('WAO',3000+i))
+ };
+ const f=registerFixture(pages);
+ const r=await loadFRTFinanceReadOnly({...f,companyCode:'PSTI',includeAllCompanies:true});
+ assert.equal(r.status,'PASS');
+ assert.equal(r.paginationStatus,'COMPLETE');
+ assert.equal(r.requests.length,130);
+ assert.equal(r.register.status,'PASS');
+ assert.equal(r.register.requests.length,370);
+ assert.equal(r.register.totalCount,370);
+ assert.deepEqual(r.register.companyCounts,{
+  WASS:{totalCount:125,complete:true},
+  PSTI:{totalCount:130,complete:true},
+  WAO:{totalCount:115,complete:true}
+ });
+ assert.deepEqual(r.register.limitedCompanies,[]);
+ assert.equal(r.analytics.companyCode,'PSTI');
+ assert.equal(r.writesAttempted,0);
 });
 test('unified register remains complete for empty companies and excludes non-projected values',async()=>{
  const f=registerFixture({WASS:[registerRow('WASS',1,{total_amount:9999,requestor_email:'secret@example.org'})]});
