@@ -167,7 +167,7 @@ try {
             actions: actionSignature(element),
             metric: [
               ...element.querySelectorAll(
-                ".frt-ref-metric,.frt-exec-aging-card,.frt-ref-deadlines,.frt-lifecycle-note,.frt-ref-table-heading,.frt-ref-table-footer",
+                ".frt-ref-metric,.frt-exec-aging-card,.frt-alert-banner,.frt-lifecycle-note,.frt-ref-table-heading,.frt-ref-table-footer",
               ),
             ].map((e) => clean(e.textContent)),
             filters: [
@@ -341,8 +341,8 @@ try {
               );
               if (
                 toolbar.querySelectorAll('button[data-slot="button"]')
-                  .length !== 9 ||
-                toolbar.querySelectorAll("button svg").length !== 9 ||
+                  .length !== 7 ||
+                toolbar.querySelectorAll("button svg").length !== 7 ||
                 !bulkApproval ||
                 bulkApproval.disabled ||
                 bulkApproval.title !== "Review selected approvals" ||
@@ -356,7 +356,9 @@ try {
                 bounds = form.getBoundingClientRect();
               const controls = [...form.querySelectorAll("input,select")];
               if (
-                controls.length !== 5 ||
+                controls.length !== 7 ||
+                !form.querySelector('select[name="list"] option[value="archived"]') ||
+                !form.querySelector('select[name="in"] option[value=""]') ||
                 controls.some((control) => {
                   const box = control.getBoundingClientRect();
                   return (
@@ -617,7 +619,7 @@ try {
             e.preventDefault();
             events.push([
               "submit",
-              ...Array.from(new FormData(e.target).values()),
+              Object.fromEntries(new FormData(e.target)),
             ]);
           };
           slot.addEventListener("click", click);
@@ -634,7 +636,9 @@ try {
             events[0]?.[0] !== "frt-finance-page" ||
             events[1]?.[0] !== "frt-finance-detail" ||
             events[2]?.[0] !== "submit" ||
-            events[2]?.[1] !== "synthetic"
+            events[2]?.[1]?.list !== "active" ||
+            events[2]?.[1]?.in !== "" ||
+            events[2]?.[1]?.search !== "synthetic"
           )
             throw Error("Delegated events did not reach native owner");
           const details = {
