@@ -35,6 +35,8 @@ test("deletion eligibility uses the verified board workspace and reconciles stal
  assert.ok(app.includes("const workspaceId=state.board?.board?.workspace_id"));
  assert.ok(app.includes("snapshot.workspaceId!==workspaceId"));
  assert.ok(app.includes("state.context?.workspace_id!==ws"));
+ assert.ok(app.includes("async function retryFuelTrackDeleteCleanup(){"));
+ assert.ok(app.includes("FuelTrack workspace context changed. Reopening the current application context before receipt cleanup."));
  assert.ok(app.includes("await onRoute()"));
  assert.ok(app.includes("state.fuelTrackDeleteSelectedIds=[];state.fuelTrackDeleteConfirm=null;state.fuelTrackDeleteCleanupPaths=[]"));
  assert.ok(app.includes("onDeleteSelectionChange:changeFuelTrackDeleteSelection"));
