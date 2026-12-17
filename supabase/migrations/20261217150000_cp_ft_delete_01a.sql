@@ -155,7 +155,7 @@ create policy fueltrack_v3_receipt_permanent_cleanup on storage.objects
 
 create or replace function public.fueltrack_v3_pending_delete_cleanup(p_board_id uuid)
 returns jsonb language plpgsql security definer set search_path = ''
-as $
+as $$
 declare v_ws uuid; v_paths text[];
 begin
  v_ws:=public.fueltrack_v3_guard(p_board_id,true,false);
@@ -166,8 +166,7 @@ begin
  return jsonb_build_object('status','VERIFIED_CLEANUP_PENDING',
   'boardId',p_board_id,'workspaceId',v_ws,'storagePaths',to_jsonb(v_paths));
 end;
-$;
-
+$$;
 create or replace function public.fueltrack_v3_finalize_delete(p_storage_paths text[])
 returns jsonb language plpgsql security definer set search_path = ''
 as $$
