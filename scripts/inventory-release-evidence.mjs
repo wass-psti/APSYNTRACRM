@@ -34,7 +34,9 @@ export function inventoryAssets(manifest) {
   return manifest.files.filter(({ path }) => path === prefix + 'index.html' ||
     path === prefix + 'frontend/inventory-host.js' ||
     path.startsWith(prefix + 'frontend/inventory-generated/') ||
-    (path.startsWith(prefix + 'inventory-preview/') && /\.(?:html|js|css)$/i.test(path)));
+    (path.startsWith(prefix + 'inventory-preview/') &&
+      !path.endsWith('/404.html') &&
+      /\.(?:html|js|css)$/i.test(path)));
 }
 
 export function chatroomAssets(manifest) {
@@ -74,11 +76,34 @@ export async function verifyFundTrackerHosted(manifest, base, request = fetch) {
   return verifyAssets(fundTrackerAssets(manifest), base, request);
 }
 
+async function requestWithRetry(url, request, options) {
+  let lastError;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const attemptUrl = new URL(url);
+    attemptUrl.searchParams.set('__cf_verify', String(Date.now()) + '-' + attempt);
+    try {
+      const response = await request(attemptUrl, {
+        ...options,
+        signal: AbortSignal.timeout(15000),
+      });
+      if (response.status !== 429 && response.status < 500) return response;
+      lastError = new Error('Transient hosted response ' + response.status + ': ' + attemptUrl.pathname);
+    } catch (error) {
+      lastError = error;
+    }
+    if (attempt < 3) await new Promise(resolve => setTimeout(resolve, attempt * 250));
+  }
+  throw lastError;
+}
+
 async function verifyAssets(files, base, request) {
   const origin = new URL(base).origin;
   for (const file of files) {
     const url = new URL('/' + file.path.split('/').map(encodeURIComponent).join('/'), origin);
-    const response = await request(url, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'APSYNTRA-release-verification/1.0' }, signal: AbortSignal.timeout(15000) });
+    const response = await requestWithRetry(url, request, {
+      cache: 'no-store',
+      headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'APSYNTRA-release-verification/1.0' },
+    });
     assert.equal(new URL(response.url || url).origin, origin, 'Unexpected redirect: ' + file.path);
     assert.equal(response.status, 200, 'Hosted response: ' + file.path);
     const bytes = Buffer.from(await response.arrayBuffer());
@@ -88,10 +113,28 @@ async function verifyAssets(files, base, request) {
   return files.length;
 }
 
+export async function verifyInventoryFallback(manifest, base, request = fetch) {
+  const file = manifest.files.find(entry => entry.path === prefix + 'inventory-preview/404.html');
+  assert.ok(file, 'Inventory 404 fallback missing from release manifest');
+  const origin = new URL(base).origin;
+  const url = new URL('/' + prefix + 'inventory-preview/__cf_release_missing_route__', origin);
+  const response = await requestWithRetry(url, request, {
+    cache: 'no-store',
+    headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'APSYNTRA-release-verification/1.0' },
+  });
+  assert.equal(response.status, 404, 'Hosted inventory fallback status');
+  const bytes = Buffer.from(await response.arrayBuffer());
+  assert.equal(bytes.length, file.bytes, 'Hosted inventory fallback size mismatch');
+  assert.equal(digest(bytes), file.sha256, 'Hosted inventory fallback SHA-256 mismatch');
+  return 1;
+}
+
 export async function verifyHosted(manifest, base, request = fetch) {
   const files = inventoryAssets(manifest);
   assert.ok(files.length >= 5, 'Inventory asset manifest incomplete');
-  return verifyAssets(files, base, request);
+  const count = await verifyAssets(files, base, request);
+  await verifyInventoryFallback(manifest, base, request);
+  return count + 1;
 }
 
 export async function verifyChatroomHosted(manifest, base, request = fetch) {
@@ -114,7 +157,7 @@ async function main() {
     const manifest = JSON.parse(readFileSync(first, 'utf8'));
     assert.equal(manifest.revision, revision);
     const count = await verifyHosted(manifest, second);
-    console.log('Hosted inventory parity: ' + count + ' assets match ' + revision);
+    console.log('Hosted inventory parity: ' + count + ' assets, including the scoped 404 fallback, match ' + revision);
     const chatroomCount = await verifyChatroomHosted(manifest, second);
     console.log('Hosted Chatroom parity: ' + chatroomCount + ' assets match ' + revision);
     const fundTrackerCount = await verifyFundTrackerHosted(manifest, second);

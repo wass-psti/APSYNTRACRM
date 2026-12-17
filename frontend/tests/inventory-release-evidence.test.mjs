@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { packageManifest, inventoryAssets, verifyHosted } from '../../scripts/inventory-release-evidence.mjs';
+import { packageManifest, inventoryAssets, verifyHosted, verifyInventoryFallback } from '../../scripts/inventory-release-evidence.mjs';
 
 test('release evidence covers the whole package and detects hosted inventory corruption', async () => {
   const root = mkdtempSync(join(tmpdir(), 'inventory-evidence-'));
-  const paths = ['_redirects','APSYNTRACRM/index.html','APSYNTRACRM/frontend/inventory-host.js','APSYNTRACRM/frontend/inventory-generated/inventory-host.js','APSYNTRACRM/frontend/inventory-generated/inventory-host.css','APSYNTRACRM/inventory-preview/index.html','APSYNTRACRM/inventory-preview/_next/chunks/demo.js','APSYNTRACRM/frontend/other.js'];
+  const paths = ['_redirects','APSYNTRACRM/index.html','APSYNTRACRM/frontend/inventory-host.js','APSYNTRACRM/frontend/inventory-generated/inventory-host.js','APSYNTRACRM/frontend/inventory-generated/inventory-host.css','APSYNTRACRM/inventory-preview/index.html','APSYNTRACRM/inventory-preview/404.html','APSYNTRACRM/inventory-preview/404/index.html','APSYNTRACRM/inventory-preview/_next/chunks/demo.js','APSYNTRACRM/frontend/other.js'];
   try {
     for (const path of paths) {
       mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -15,15 +15,49 @@ test('release evidence covers the whole package and detects hosted inventory cor
     }
     const manifest = packageManifest(root, 'fixture');
     assert.equal(manifest.files.length, paths.length);
-    assert.equal(inventoryAssets(manifest).length, 6);
-    const request = async url => new Response(decodeURIComponent(url.pathname.slice(1)), {status:200});
-    assert.equal(await verifyHosted(manifest, 'https://example.invalid', request), 6);
+    assert.equal(inventoryAssets(manifest).length, 7);
+    assert.equal(inventoryAssets(manifest).some(file => file.path.endsWith('/404.html')), false);
+    const request = async url => {
+      if (url.pathname.endsWith('/__cf_release_missing_route__')) {
+        return new Response('APSYNTRACRM/inventory-preview/404.html', {status:404});
+      }
+      return new Response(decodeURIComponent(url.pathname.slice(1)), {status:200});
+    };
+    assert.equal(await verifyHosted(manifest, 'https://example.invalid', request), 8);
+    assert.equal(await verifyInventoryFallback(manifest, 'https://example.invalid', request), 1);
     await assert.rejects(verifyHosted(manifest, 'https://example.invalid', async url => {
       const path = decodeURIComponent(url.pathname.slice(1));
+      if (path.endsWith('/__cf_release_missing_route__')) return new Response('wrong 404 body', {status:404});
       return new Response(path.endsWith('demo.js') ? path.replace('demo.js','fake.js') : path);
     }), /SHA-256 mismatch/);
+    await assert.rejects(verifyInventoryFallback(manifest, 'https://example.invalid', async () => new Response('wrong 404 body', {status:200})), /fallback status/);
     await assert.rejects(verifyHosted(manifest, 'https://example.invalid', async () => new Response('',{status:404})), /Hosted response/);
     writeFileSync(join(root, paths[0]), 'changed');
     assert.notDeepEqual(packageManifest(root, 'fixture'), manifest);
   } finally { rmSync(root, {recursive:true,force:true}); }
+});
+
+test('hosted inventory verification retries transient responses per asset', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'inventory-retry-'));
+  const paths = ['APSYNTRACRM/index.html','APSYNTRACRM/frontend/inventory-host.js','APSYNTRACRM/frontend/inventory-generated/inventory-host.js','APSYNTRACRM/frontend/inventory-generated/inventory-host.css','APSYNTRACRM/inventory-preview/index.html','APSYNTRACRM/inventory-preview/404.html'];
+  let attempts = 0;
+  try {
+    for (const path of paths) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), path);
+    }
+    const manifest = packageManifest(root, 'fixture');
+    const request = async url => {
+      attempts += 1;
+      if (attempts === 1) return new Response('', {status:503});
+      if (url.pathname.endsWith('/__cf_release_missing_route__')) {
+        return new Response('APSYNTRACRM/inventory-preview/404.html', {status:404});
+      }
+      return new Response(decodeURIComponent(url.pathname.slice(1)), {status:200});
+    };
+    assert.equal(await verifyHosted(manifest, 'https://example.invalid', request), 6);
+    assert.equal(attempts, 7);
+  } finally {
+    rmSync(root, {recursive:true,force:true});
+  }
 });
