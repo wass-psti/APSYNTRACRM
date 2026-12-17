@@ -10,6 +10,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import {boardGroupCountLabel} from '../frontend/board/presentation/group-counts.js';
 import {renderBoardCollapsedRollup} from '../frontend/board/presentation/group-rollups.js';
+import {boardTable} from '../frontend/board/presentation/presentation.js';
 const root=resolve(import.meta.dirname,'..');
 const BOARD='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88';
 const USER='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -18,6 +19,23 @@ const WS='00000000-0000-4000-8000-000000000001';
 const FOREIGN_WS='00000000-0000-4000-8000-000000000002';
 const counts={boardReads:0,viewReads:0,writes:0};
 let revision='2026-11-09T09:00:00Z',name='Original group',viewRevoked=false;
+function boardDesignFixture(){
+ const columns=[{key:'record',title:'Item'},...Array.from({length:6},
+  (_,i)=>({key:'col:'+i,title:'Remarks '+(i+1)}))];
+ const rows=[{itemId:'fixture-entry',cells:{record:'Test Item 1','col:0':'Sample value C'}}];
+ return '<!doctype html><html lang="en"><head><meta charset="utf-8">'+
+  '<meta name="viewport" content="width=device-width,initial-scale=1">'+
+  '<link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head>'+
+  '<body><div id="app"><main class="aps-board-shell aps-board-reference-design">'+
+  '<div class="main-content"><div class="page-head"><h1>Board design test fixture</h1></div>'+
+  '<div class="tabs board-draggable-tabs"><a class="tab active">Board items</a></div>'+
+  '<div class="toolbar board-customize-toolbar"><button type="button" class="primary">New item</button>'+
+  '<div class="search-wrap board-toolbar-search"><input id="search-board-items" class="search-input" aria-label="Search board items"></div>'+
+  '<details class="board-tool-menu"><summary>Filter</summary><div class="board-tool-menu-panel">Status</div></details></div>'+
+  '<div class="group-heading" data-board-reference-tone="1"><h3>Test Group 4</h3><small>1 Item</small></div>'+
+  boardTable({columns,rows,groupId:'design-fixture',selection:{enabled:true},virtualize:false})+
+  '</div></main></div></body></html>';
+}
 function groupSummaryFixture(){
  const columns=[{key:'record',title:'Work Order'},{key:'status',title:'Status'},{key:'col:hours',title:'Hours'}];
  const items=[{id:'sample',status:'done'}];
@@ -36,6 +54,9 @@ function groupSummaryFixture(){
 }
 const server=createServer(async(req,res)=>{
  const pathname=new URL(req.url,'http://127.0.0.1').pathname;
+ if(pathname==='/fixture/board-design'){
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(boardDesignFixture());return;
+ }
  if(pathname==='/fixture/board-group-summary'){
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(groupSummaryFixture());return;
  }
@@ -257,6 +278,40 @@ async function run(){
   console.log('BROWSER_PERMISSION_PASS: foreign workspace and revoked view denied; view permission rechecked per navigation');
   console.log('BROWSER_PERFORMANCE_PASS: direct_reads=5 cached_reads=1 reduction=80% (synthetic fixture, not production latency)');
   console.log('BROWSER_SYNC_PASS: second tab independently fetched updated board after mutation');
+  const design=await openTab('http://127.0.0.1:'+port+'/fixture/board-design',
+   "document.readyState==='complete'");
+  for(const width of [1440,950,390]){
+   await design.call('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:false});
+   for(const theme of ['light','dark']){
+    const state=await design.evaluate(`(()=>{
+     document.documentElement.dataset.apsMondayTheme=${JSON.stringify(theme)};
+     const main=document.querySelector('main'), content=main.querySelector('.main-content');
+     const heading=main.querySelector('.group-heading h3'), panel=main.querySelector('.board-group-panel');
+     const table=main.querySelector('table'), scroll=main.querySelector('.board-group-scroll');
+     const filter=main.querySelector('.board-tool-menu'), details=filter.querySelector('summary');
+     const bg=getComputedStyle(content).backgroundColor;
+     const geometry=[getComputedStyle(panel).borderInlineStartWidth,getComputedStyle(heading).fontSize,getComputedStyle(panel).borderTopLeftRadius];
+     const scoped=getComputedStyle(panel).borderInlineStartWidth==='5px'&&
+      getComputedStyle(heading).fontSize==='18px'&&getComputedStyle(panel).borderTopLeftRadius==='2px';
+     const pad=parseInt(getComputedStyle(content).paddingLeft,10);
+     details.click();
+     const menuWorks=filter.open;
+     details.click();
+     scroll.scrollLeft=150;
+     const moved=scroll.scrollLeft>0;
+     const sameRow=Math.abs(table.tBodies[0].rows[0].getBoundingClientRect().height-36)<=1;
+     const noPageOverflow=document.documentElement.scrollWidth<=innerWidth+1;
+     main.classList.remove('aps-board-reference-design');
+     const unscoped=getComputedStyle(heading).fontSize!=='18px';
+     main.classList.add('aps-board-reference-design');
+     return {geometry,bg,scoped,pad,menuWorks,moved,sameRow,noPageOverflow,unscoped};
+    })()`);
+    assert.deepEqual(state,{geometry:['5px','18px','2px'],bg:theme==='dark'?'rgb(20, 24, 33)':'rgb(255, 255, 255)',
+     scoped:true,pad:width>1024?40:width>600?20:12,menuWorks:true,moved:true,
+     sameRow:true,noPageOverflow:true,unscoped:true},theme+' '+width+' board reference design');
+   }
+  }
+  console.log('BOARD_REFERENCE_DESIGN_PASS: layout, mobile scroll and theme at 1440/950/390');
   const rollup=await openTab('http://127.0.0.1:'+port+'/fixture/board-group-summary',
    "document.readyState==='complete'");
   for(const width of [1280,390]){
