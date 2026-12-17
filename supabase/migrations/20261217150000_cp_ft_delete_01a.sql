@@ -14,8 +14,15 @@ create table if not exists public.fueltrack_v3_receipt_cleanup_queue (
 alter table public.fueltrack_v3_receipt_cleanup_queue enable row level security;
 revoke all on public.fueltrack_v3_receipt_cleanup_queue from public,anon,authenticated;
 
+-- Preserve immutable deletion evidence with the same request identity and actor.
+alter table public.fueltrack_v3_audit_events
+ drop constraint if exists fueltrack_v3_audit_events_operation_check;
+alter table public.fueltrack_v3_audit_events
+ add constraint fueltrack_v3_audit_events_operation_check
+ check(operation in ('submit','approve','reject','refuel','complete','delete'));
+
 -- Retain immutable audit events after their operational request is permanently deleted.
-do $$
+do $
 declare v_constraint record;
 begin
  for v_constraint in
@@ -76,6 +83,16 @@ begin
  into v_paths
  from public.work_board_item_files f
  where f.board_id=p_board_id and f.item_id=any(v_item_ids);
+
+ if exists(select 1 from public.fueltrack_v3_requests r
+  where r.id=any(v_ids) and r.revision=9223372036854775807) then
+  raise exception 'FuelTrack revision exhausted; deletion cancelled' using errcode='22003';
+ end if;
+ insert into public.fueltrack_v3_audit_events
+  (workspace_id,board_id,request_id,revision,actor_id,operation,from_state,to_state)
+ select r.workspace_id,r.board_id,r.id,r.revision+1,auth.uid(),'delete',r.state,'deleted'
+ from public.fueltrack_v3_requests r
+ where r.id=any(v_ids) and r.workspace_id=v_ws and r.board_id=p_board_id;
 
  insert into public.fueltrack_v3_receipt_cleanup_queue
   (storage_path,board_id,workspace_id,request_id,queued_by)
