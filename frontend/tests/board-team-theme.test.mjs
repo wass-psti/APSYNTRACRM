@@ -50,3 +50,13 @@ test('native and protected boards do not activate the team skin',()=>{
  assert.match(app,/tab==='items'&&board&&!isProtectedBoard\(board\)&&\s*!isStandaloneApplicationBoard\(board\)&&!moduleByBoardName\(board\.name\)/);
  assert.match(app,/syncTeamBoardTheme\(useTeamBoard\)/);
 });
+
+test('team board information uses the existing board snapshot and escapes text', async () => {
+ const {renderTeamBoardHeader}=await import('../board/presentation/team-board-header.js');
+ const html=renderTeamBoardHeader({name:'Board <tag>', description:'Description & context'});
+ assert.match(html,/Board &lt;tag&gt;/);
+ assert.match(html,/Description &amp; context/);
+ assert.match(html,/popovertarget="team-board-info"/);
+ assert.match(html,/popover="auto"/);
+ assert.doesNotMatch(html,/<tag>|data-action=|<form/);
+});

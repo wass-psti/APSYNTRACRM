@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
+import { renderTeamBoardHeader } from "../frontend/board/presentation/team-board-header.js";
 import { boardTable } from "../frontend/board/presentation/presentation.js";
 const base = "http://localhost/APSYNTRACRM/";
 const columns = [["record", "Item"], ["status", "Status"], ["owner", "Owner"],
@@ -26,7 +27,9 @@ function contents(teamDesign, isNative = false) {
   });
   return '<div id="app"><main class="main aps-board-shell' +
     (teamDesign ? ' aps-board-reference-design' : '') + (isNative ? ' aps-fund-tracker-shell' : '') +
-    '"><div class="main-content"><div class="page-head"><div><span class="label-top">Workspace / Fixture / Board</span><h1>Sample Test Board</h1><p>Fixture description</p></div><div class="head-actions"><button type="button" class="secondary">Invite</button></div></div>' +
+    '"><div class="main-content"><div class="page-head"><div><span class="label-top">Workspace / Fixture / Board</span>' +
+    (teamDesign ? renderTeamBoardHeader({ name:"Sample Test Board", description:"Fixture description" }) :
+      '<h1>Sample Test Board</h1><p>Fixture description</p>') + '</div><div class="head-actions"><button type="button" class="secondary">Invite</button></div></div>' +
     '<div class="tabs board-draggable-tabs"><a href="#items" class="tab active">Items</a><a href="#activity" class="tab">Activity</a></div>' +
     '<div data-board-live-content><div class="toolbar board-customize-toolbar"><button class="primary">New item</button><div class="search-wrap board-toolbar-search"><input class="search-input" aria-label="Search board items" placeholder="Search"></div><details class="board-tool-menu"><summary>Filter</summary><div class="board-tool-menu-panel"><label for="status">Status</label><select id="status"><option>All statuses</option></select></div></details></div>' +
     '<div class="group-heading" data-group-id="sample-group"><button type="button" class="board-group-toggle" aria-label="Collapse sample group">⌄</button><h3>In progress</h3><small>1 item</small></div>' +
@@ -86,6 +89,15 @@ try {
     assert.ok(after.scroll > after.client);
     assert.ok(after.bodyWidth <= after.viewport + 1, JSON.stringify(after));
     assert.notEqual(after.overflow, "visible");
+    const title = page.getByRole("button", { name: "Board information: Sample Test Board" });
+    await title.focus();
+    await page.keyboard.press("Enter");
+    const info = page.getByRole("dialog", { name:"Sample Test Board" });
+    await info.waitFor({ state:"visible" });
+    const box = await info.boundingBox();
+    assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1);
+    await page.keyboard.press("Escape");
+    await info.waitFor({ state:"hidden" });
     const open = page.getByRole("button", { name: "Open Test request details" });
     await open.focus();
     await page.evaluate(() => {

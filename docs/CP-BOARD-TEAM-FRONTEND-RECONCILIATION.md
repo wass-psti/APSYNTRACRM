@@ -1,0 +1,39 @@
+# Team Boards frontend reconciliation
+
+The source ZIP is a working-tree snapshot, not a drop-in release. Preserve the
+current mainline, including native applications, shared shell and signed access
+contracts. Do not copy any dependency directories, database candidates or
+browser artifacts from the archive into the frontend release.
+
+## Qualified integration so far
+
+- The original team stylesheet is unchanged. Load it only for ordinary board
+  item views, not on the Boards catalog, native apps or protected boards.
+- The table exposes the team's group accents and selection-lane hooks while
+  retaining the current row IDs, actions, selection and virtualizing renderer.
+- The team title panel uses only board name and description already available
+  in the signed view. It does not add presentation-only notification or favorite
+  controls that would appear to persist when they do not.
+- Synthetic Chromium checks: 1440, 949, 390 and 320px in light and dark themes.
+  Horizontal table scrolling stays inside the group. The title pane opens with
+  keyboard and dismisses with Escape. Opening a record emits the existing
+  detail action and its original ID. Leaving the route unloads the theme.
+
+## Backend-dependent actions are not included in this slice
+
+The ZIP contains local qualifying evidence for R143C and R143D1B and the newer
+R143E4A restore reconciliation. The production migration ledger lists
+`20261216010000 cp_wm_r143d1_group_recovery`; do not reapply it. Thirteen of the
+fifteen archive-only client RPC names are present in the production catalog.
+The Item ID read/configure functions are not present. Presence is not proof
+of current runtime parity, and the staged SQL is not a setup instruction.
+
+Before promotion, reconcile the archived header, group, toolbar, row and
+recovery entry points individually. Keep unsupported Item ID controls out of
+the candidate or resolve that contract in a separately approved change.
+Exercise regular signed editor and viewer browser flows against a disposable
+backend with matching contracts. For recovery, verify one mutation per
+action, no reload or duplicate restore, exact row/group IDs, history and
+search visibility, and byte-identical existing attachments. Keep native
+application routes and permissions unchanged. Then run exact-head mainline
+qualification and the Cloudflare asset/readback check.

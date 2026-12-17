@@ -237,6 +237,7 @@ import {startupVerifiedRead,startupFailureDescription} from './startup-recovery-
 import {boardTable,boardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
  normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth} from './board/presentation/presentation.js?v=team-boards-r143e4a';
 import {syncTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e4a';
+import {renderTeamBoardHeader} from './board/presentation/team-board-header.js?v=team-boards-r143e4a';
 import {runSignedNegativeBoardAcceptance,sanitizeNegativeReport} from './board/acceptance/negative-acceptance.js';
 import {renderSecurityAcceptance} from './board/acceptance/security-ui.js';
 import {mountSecurityMotion,stopSecurityMotion} from './security-experience.js';
@@ -3635,7 +3636,7 @@ function boardPage(){
 
  const boardToolbarMore = `<details class="board-actions-menu"><summary aria-label="More board actions" title="More board actions">⋯</summary><div class="board-actions-popover"><button type="button" data-action="board-activity">Activity history</button><button type="button" data-action="board-members">People &amp; members</button><button type="button" data-action="board-structure">Advanced board settings &amp; views</button>${engineeringUi?'<button type="button" data-action="profile-rendering">Profile board rendering (5 seconds)</button>':''}<button type="button" data-action="board-layout-reset">Reset board layout</button><button type="button" data-action="refresh-board">Refresh board</button>${state.tab==='items'?'<button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button>':''}${state.edit&&canManuallyEditBoard(b,true)?'<button type="button" data-action="board-import">Import CSV/XLSX</button>':''}</div></details>`;
  return `<div class="page-head"><div><span class="label-top">Workspace / ${e(workspaceName())} / Board</span>
- <h1>${e(b.name)}</h1><p>${e(publicBoardDescription(b))}</p></div>
+ ${usesTeamBoardDesign(b,state.tab)?renderTeamBoardHeader(b):'<h1>'+e(b.name)+'</h1><p>'+e(publicBoardDescription(b))+'</p>'}</div>
  <div class="head-actions">
  ${isMaterialSourcingBoard(b)&&state.edit&&['items','sourcing'].includes(state.tab)?'<button class="primary" data-action="mrh-new-part">＋ New part number</button>':''}
  ${boardInviteControl(normalizeBoardPeople(state.board,{boardId:b.id,workspaceId:b.workspace_id}))}
