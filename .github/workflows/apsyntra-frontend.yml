@@ -222,6 +222,7 @@ on:
       - "scripts/cp-crm-fe-mod-03a-worker-browser.mjs"
       - "scripts/fund-tracker-native-browser-acceptance.mjs"
       - "docs/CP-FRT-SOLIDJS-01A.md"
+      - "supabase/migration-source-manifest.json"
       - ".github/workflows/apsyntra-frontend.yml"
   workflow_dispatch:
 jobs:
@@ -242,6 +243,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: npm
       - name: Install locked frontend dependencies (FM1 validation)
         run: npm ci --no-audit --no-fund
       - name: Verify public-source boundary and client configuration

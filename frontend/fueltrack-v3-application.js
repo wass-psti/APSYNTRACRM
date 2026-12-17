@@ -7,7 +7,7 @@ import {WORK_MANAGEMENT_BOARD_IDS} from './workspace-application-ownership.js';
 import {FUELTRACK_TABS,fuelTrackHref,normalizeFuelTrackSection} from './fueltrack-v3-application-route.js';
 export {FUELTRACK_TABS,FUELTRACK_V3_APPLICATION_ROUTE,fuelTrackHref,normalizeFuelTrackSection} from './fueltrack-v3-application-route.js';
 import {renderFuelTrackApprovals,fuelTrackApprovalModel} from './fueltrack-v3-approvals.js?v=cp-ft-ops-01a-m3-01-20261210';
-import {renderFuelTrackLightFuels,renderFuelTrackRefuelingDialog,fuelTrackLightFuelsModel} from './fueltrack-v3-lightfuels.js';
+import {renderFuelTrackLightFuels,renderFuelTrackRefuelingDialog,fuelTrackLightFuelsModel} from './fueltrack-v3-lightfuels.js?v=cp-ft-delete-01a-20261217';
 import {renderFuelTrackActivity,fuelTrackActivityModel} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127';
 import {renderFuelTrackSignedDashboardRich,renderFuelTrackSignedRequestsRich,renderFuelTrackSignedAnalyticsRich,fuelTrackSignedAnalyticsModel,modelFuelTrackSignedRequests} from './fueltrack-v3-signed-views.js?v=cp-ft-all-requests-redesign-02-20261126-cp-crm-unified-visibility-vis01-20261213';
 import {fuelTrackAnalyticsModel} from './fueltrack-v3-analytics.js';
@@ -260,6 +260,9 @@ export function fuelTrackV3ApplicationView({
   signedRequestsModel,newRequestModel,
   approvalsModel,approvalActionsEnabled,lightFuelsModel,lightFuelsActionsEnabled,
   receiptLink:backend?.receiptLink||null,refuelingDialog:backend?.refuelingDialog||null,
+  deleteSelectedIds:Array.isArray(backend?.deleteSelectedIds)?backend.deleteSelectedIds:[],
+  deleteConfirm:backend?.deleteConfirm||null,
+  deleteCleanupPaths:Array.isArray(backend?.deleteCleanupPaths)?backend.deleteCleanupPaths:[],
   activityModel,activityBusy:activity?.busy===true,
   activityError:typeof activity?.error==='string'?activity.error:'',
   analyticsView,analyticsRange,analyticsMetric,

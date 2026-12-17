@@ -74,6 +74,47 @@ test('decision success requires the exact RPC receipt and matching fresh signed 
   {requestId:id,expectedRevision:1,decision:'approved'}),/could not be reconciled/);
 });
 
+test('administrator deletion submits one or many unique request IDs to the signed RPC',async()=>{
+ const deleted={status:'VERIFIED_DELETED',boardId:board,workspaceId:workspace,
+  deletedIds:[id],deletedCount:1,storagePaths:[]};
+ const seen=[];
+ const c=new FuelTrackV3DomainClient({api:{rpc:async(name,args)=>{
+  seen.push({name,args});return deleted;
+ }},auth,workspaceId:workspace,boardId:board});
+ const result=await c.deleteRequests({requestIds:[id]});
+ assert.equal(result.deletedCount,1);
+ assert.deepEqual(seen,[{name:'fueltrack_v3_delete_requests',
+  args:{p_board_id:board,p_request_ids:[id]}}]);
+ await assert.rejects(c.deleteRequests({requestIds:[]}),/1 and 100/);
+ await assert.rejects(c.deleteRequests({requestIds:[id,id]}),/unique/);
+ assert.equal(seen.length,1);
+});
+test('deletion response must reconcile exact Board, workspace and requested IDs',async()=>{
+ const c=new FuelTrackV3DomainClient({api:{rpc:async()=>({
+  status:'VERIFIED_DELETED',boardId:board,workspaceId:id,
+  deletedIds:[id],deletedCount:1,storagePaths:[]
+ })},auth,workspaceId:workspace,boardId:board});
+ await assert.rejects(c.deleteRequests({requestIds:[id]}),/Invalid signed FuelTrack deletion response/);
+});
+test('pending receipt cleanup read is signed and Board/workspace scoped',async()=>{
+ const c=new FuelTrackV3DomainClient({api:{rpc:async(name,args)=>{
+  assert.equal(name,'fueltrack_v3_pending_delete_cleanup');
+  assert.deepEqual(args,{p_board_id:board});
+  return {status:'VERIFIED_CLEANUP_PENDING',boardId:board,workspaceId:workspace,storagePaths:[]};
+ }},auth,workspaceId:workspace,boardId:board});
+ assert.deepEqual(await c.pendingDeleteCleanup(),{
+  status:'VERIFIED_CLEANUP_PENDING',boardId:board,workspaceId:workspace,storagePaths:[]
+ });
+});
+test('receipt cleanup finalization accepts only paths scoped to the FuelTrack Board',async()=>{
+ const seen=[];
+ const c=new FuelTrackV3DomainClient({api:{rpc:async(name,args)=>{
+  seen.push({name,args});return {status:'VERIFIED_CLEANUP_FINALIZED',removedCount:1};
+ }},auth,workspaceId:workspace,boardId:board});
+ await c.finalizeDelete({storagePaths:[board+'/cccccccc-cccc-4ccc-8ccc-cccccccccccc/dddddddd-dddd-4ddd-8ddd-dddddddddddd.png']});
+ assert.equal(seen[0].name,'fueltrack_v3_finalize_delete');
+ await assert.rejects(c.finalizeDelete({storagePaths:['foreign/path']}),/Invalid FuelTrack receipt cleanup paths/);
+});
 test('backend denials and errors are propagated without fabricated local success',async()=>{
  const c=new FuelTrackV3DomainClient({api:{rpc:async()=>{throw Object.assign(new Error('Denied'),{status:403});}},
   auth,workspaceId:workspace,boardId:board});
