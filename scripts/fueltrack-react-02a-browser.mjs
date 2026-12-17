@@ -153,7 +153,7 @@ try{
   await responsive(section);
  }
  await mount("lightfuels",false,false,"User");
- assert.match(await page.locator(".ft3-light-head").innerText(),/My refueling requests|My Active Requests/);
+ assert.match(await page.locator(".ft3-light-queue-head").innerText(),/My refueling requests/);\n assert.match(await page.locator(".ft3-light-metrics").innerText(),/My Active Requests/);
  assert.equal(await page.locator(".ft3-light-card").count(),2,"regular User sees only personal active requests");
  assert.equal(await page.locator(".ft3-light-history-row").count(),1,"regular User sees only personal completed requests");
  assert.equal(await page.locator('[data-action="ft3-mark-refueled"]').count(),1);
