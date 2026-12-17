@@ -1,4 +1,7 @@
 name: CP-URM-EFFECTIVE-01A Disposable Role Projection
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 on:
   pull_request:
     paths:
@@ -7,7 +10,6 @@ on:
       - 'frontend/tests/user-role-batch.test.mjs'
       - 'frontend/tests/role-effective-source-parity.test.mjs'
       - 'supabase/migrations/20261118020130_cp_urm_effective_access_source_parity_20261118.sql'
-      - 'supabase/migration-source-manifest.json'
       - 'scripts/cp-urm-effective01a-disposable.sh'
       - 'sql/tests/cp-urm-effective01a-disposable-*.sql'
       - '.github/workflows/cp-urm-effective01a-disposable.yml'
