@@ -7237,6 +7237,13 @@ async function loadFuelTrackBackend(seq=routeSerial,{background=false}={}){
    if(!same())return;
   }
   state.fuelTrackBackend={snapshot,analytics};
+  if(state.fuelTrackSection==='lightfuels'&&snapshot.role==='Admin'){
+   const cleanup=await client.pendingDeleteCleanup();
+   if(!same())return;
+   state.fuelTrackDeleteCleanupPaths=cleanup.storagePaths;
+  }else if(!background){
+   state.fuelTrackDeleteCleanupPaths=[];
+  }
   state.fuelTrackBackendError=sharedSummaryAvailable?'':
    'Shared request summary is unavailable. Showing the existing signed request view.';
   const pending=pendingNativeSearchSelection?.applicationId==='fueltrack'&&
