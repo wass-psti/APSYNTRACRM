@@ -42,6 +42,9 @@ for record in records {
   let bounded=String(actual[first.lowerBound..<last.upperBound])
   let actualStartCount=occurrences("PDF-CAPACITY-START",in:bounded)
   let expectedStartCount=occurrences("PDF-CAPACITY-START",in:expected)
+  let actualEndCount=occurrences("PDF-CAPACITY-END",in:bounded)
+  let expectedEndCount=occurrences("PDF-CAPACITY-END",in:expected)
+  FileHandle.standardError.write(Data("PDF_MARKERS \(type) start=\(actualStartCount)/\(expectedStartCount) end=\(actualEndCount)/\(expectedEndCount) bounded=\(bounded.count) expected=\(expected.count)\\n".utf8))
   precondition(actualStartCount==expectedStartCount,
    "Long-description start markers are missing or duplicated in "+type)
   precondition(occurrences("PDF-CAPACITY-END",in:bounded)==1,
