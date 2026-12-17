@@ -35,7 +35,7 @@ export function FundTrackerApprovalCards(props: Props) {
         <p class="frt-lifecycle-note">{props.bankInfo}</p>
         <Show when={props.bankEligible}>
           <label for="frt-transfer-details">Transfer Confirmation Details</label>
-          <textarea id="frt-transfer-details" rows={5} placeholder="Actual execution timestamp (ISO 8601 with timezone), then transfer details" class="tw:w-full tw:rounded-md tw:border tw:p-2" />
+          <textarea id="frt-transfer-details" rows={5} placeholder="Enter transfer confirmation details." class="tw:w-full tw:rounded-md tw:border tw:p-2" />
           <button type="button" data-slot="button" class="primary frt-reference-primary tw:w-full" data-action="frt-bank-record" data-request-id={props.requestId}>
             <FundTrackerIcon name="receipt" size={16} />Confirm Fund Transfer
           </button>
