@@ -108,7 +108,7 @@ export function FundTrackerOverview(props: { result: any; model: any; busy?: boo
         <div class={"frt-alert-banner " + (overdue() > 0 ? "is-overdue" : dueSoon() > 0 ? "is-due-soon" : "is-pending")} role={overdue() > 0 ? "alert" : "status"} data-frt-solid-deadline-alert>
           <span class="frt-alert-icon" aria-hidden="true"><FundTrackerIcon name="triangle-alert" /></span>
           <div><strong>Liquidation deadlines</strong><small>{props.result.companyCode} · {alertParts()}</small></div>
-          <b class="frt-alert-count">{overdue() > 0 ? overdue() + " overdue" : pendingLiquidation() + " pending"}</b>
+          <b class="frt-alert-count">{overdue() > 0 ? overdue() + " overdue" : dueSoon() > 0 ? dueSoon() + " due soon" : pendingLiquidation() + " pending"}</b>
         </div>
       </Show>
       <div class="frt-ref-hero">
