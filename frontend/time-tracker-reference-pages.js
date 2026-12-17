@@ -1,7 +1,7 @@
 /** Reference page presentation: signed records only; no writes. */
 import {manilaDay,filterTimeTrackerOverviewRows} from './time-tracker-overview.js';
 import {filterTimeTrackerReportRows,summarizeTimeTrackerReports} from './time-tracker-reports.js';
-import {timeTrackerCalendarData} from './time-tracker-calendar.js';
+import {timeTrackerCalendarData} from './time-tracker-calendar.js?v=cp-tt-holidays-2027-44-20261217';
 import {timeTrackerMyHoursData,TT_MY_HOURS_WEEK_TARGET} from './time-tracker-my-hours.js';
 import {formatTimeTrackerDurationMs as hours,formatTimeTrackerHoursMinutes} from './time-tracker-duration-format.js';
 import {formatTimeTrackerClock as clock,formatTimeTrackerDateTime} from './time-tracker-time-format.js';
