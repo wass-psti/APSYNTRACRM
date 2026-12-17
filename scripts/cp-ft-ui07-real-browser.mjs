@@ -90,12 +90,22 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
   page.on('requestfailed',request=>errors.push('failed '+new URL(request.url()).pathname+': '+request.failure()?.errorText));
   const presenceReady=observe?page.waitForResponse(response=>isFuelTransPresenceWrite(response.url(),response.request().method())&&response.request().method()==='POST',{timeout:12000}):null;
   const pick=selector=>page.locator('#host '+selector);
+  const ensureNavigationVisible=async()=>{
+   const navigation=pick('.ft-navigation');
+   await navigation.waitFor({state:'attached',timeout:12000});
+   if(!await navigation.isVisible()){
+    const menu=pick('[data-ft-menu]');
+    await menu.waitFor({state:'visible',timeout:12000});
+    await menu.click();
+    await navigation.waitFor({state:'visible',timeout:12000});
+   }
+  };
   try{
    // Attach the rejection handler before navigation can consume the wait budget.
    const navigation=page.goto(base+'/fixture#/boards/'+boardId+'/fueltrans/'+route);
    const [,response]=await Promise.all([navigation,presenceReady]);
    if(response)assert.equal(response.status(),201,'Signed tab presence must be created in disposable PostgREST');
-   await pick('.ft-navigation').waitFor({timeout:12000});
+   await ensureNavigationVisible();
   }
   catch(error){
    console.error('BROWSER_HOST_DIAGNOSTIC',JSON.stringify({
@@ -106,7 +116,7 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
    }));
    throw error;
   }
-  return {page,pick,actor,stationReads:()=>stationReads};
+  return {page,pick,actor,stationReads:()=>stationReads,ensureNavigationVisible};
  }
  try{
   if(process.env.CP_CRM_PERF_01B_FUELTRANS==='1'){

@@ -92,7 +92,7 @@ export async function runFuelTransPerformance({openActor,actor}){
  const twoFrames=page=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
  for(const [name,viewport] of [['desktop',{width:1440,height:900}],['mobile-viewport',{width:390,height:844}]]){
   const observe=createReadObserver();
-  const {page,pick}=await openActor(actor,'dashboard',{viewport,observe});
+  const {page,pick,ensureNavigationVisible}=await openActor(actor,'dashboard',{viewport,observe});
   try{
    await page.bringToFront();await pick('.ft-dashboard-grid').waitFor();
    await pick('#auto-refresh25').selectOption('0');await observe.drain();
@@ -100,6 +100,7 @@ export async function runFuelTransPerformance({openActor,actor}){
    for(let i=0;i<30;i++)for(const destination of ['tickets','dashboard']){
     const start=performance.now();
     const badgeRead=page.waitForResponse(response=>isFuelTransBadgeCountRead(response.url()),{timeout:10000});
+    await ensureNavigationVisible();
     await pick('.ft-navigation a[href$="/'+destination+'"]').click({timeout:10000});
     await pick(destination==='dashboard'?'.ft-dashboard-grid':'.ft-list-page.ft-queue-page').waitFor({timeout:15000});
     await twoFrames(page);
