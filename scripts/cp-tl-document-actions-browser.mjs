@@ -45,12 +45,12 @@ const draftView = {
     hasMore: false,
   },
 };
-const render = (canManage) =>
+const render = (canManage, records = rows) =>
   renderTradeLinkApplication({
     detail,
     workspaceId,
     section: "documents",
-    draftView: { ...draftView, sharedVisibility: !canManage },
+    draftView: { ...draftView, rows: records, sharedVisibility: !canManage },
     canManage,
     canCreate: canManage,
   });
@@ -157,7 +157,7 @@ try {
               await import("./frontend/tradelink-react-host.js");
             sync = createTradeLinkReactSync();
           }
-          window.mountTradeLinkActions = async (markup) => {
+          window.mountTradeLinkActions = async (markup, reuseScreen = false) => {
             if (!sync) {
               container.innerHTML = markup;
               return;
@@ -166,7 +166,7 @@ try {
               !(await sync({
                 container,
                 html: markup,
-                screen: "documents:" + ++serial,
+                screen: "documents:" + (reuseScreen ? serial : ++serial),
                 userId: "qa",
                 workspaceId: "qa",
               }))
@@ -322,6 +322,34 @@ try {
       assert.equal(await visibleMenus.count(), 0);
       await open(0);
       await page.keyboard.press("Escape");
+
+      // Sorting and paging change records inside the same React screen.
+      // Keep the host mounted, including after opening and closing a menu.
+      if (react) {
+        const reorderedRows = [...rows.slice(1), rows[0]];
+        await page.evaluate(
+          (markup) => window.mountTradeLinkActions(markup, true),
+          render(true, reorderedRows),
+        );
+        await open(1);
+        await page.keyboard.press("Escape");
+        await closed(1);
+        await page.evaluate(
+          (markup) => window.mountTradeLinkActions(markup, true),
+          render(true, rows.slice(6)),
+        );
+        assert.equal(await buttonFor(0).count(), 0);
+        await open(6);
+        await page.keyboard.press("Escape");
+        await closed(6);
+        await page.evaluate(
+          (markup) => window.mountTradeLinkActions(markup, true),
+          main,
+        );
+        await open(0);
+        await page.keyboard.press("Escape");
+        await closed(0);
+      }
 
       // Repeat is offered for saved workflow records, not Drafts, and only
       // when the existing document-create capability is present.

@@ -75,6 +75,9 @@ test('reference row markup provides controls, escaping, and note price isolation
  assert.doesNotMatch(note,/<script>/);
  const physical=renderTradeLinkDraftLineItem({kind:'note',description:'Care'},'delivery','PHP',0);
  assert.doesNotMatch(physical,/name="lineUnitPrice"/);
+ const deliveryNote=renderTradeLinkDraftLineItem({kind:'note',description:'Care'},'delivery','PHP',0,true);
+ assert.doesNotMatch(deliveryNote,/name="lineUnitPrice"/);
+ assert.doesNotMatch(deliveryNote,/data-tradelink-line-total/);
  assert.match(physical,/name="lineSerialNumber" value=""/);
 });
 

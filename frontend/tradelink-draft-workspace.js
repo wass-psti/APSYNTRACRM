@@ -276,7 +276,9 @@ export function parseTradeLinkDraftForm(fields,{
  // full validation for Preview and all existing non-quotation modules.
  const incompleteQuotationSave=type==='quotation'&&purpose==='save';
  const physical=type==='packing'||type==='delivery';
+ const deliveryPricing=type==='delivery'&&value('drIncludePricing')==='true';
  const priced=type==='esi'||type==='quotation'||type==='po';
+ if(deliveryPricing)draft.drIncludePricing=true;
  const addText=(key,{required=false}={})=>{
   const text=value(key);
   if(text.length>5000||(required&&!text))
@@ -287,7 +289,13 @@ export function parseTradeLinkDraftForm(fields,{
   'verifiedBy','verifiedByEmail','approvedBy','approvedByEmail']){
   if((!automatic&&!approvalFree&&!singleApproval)||!['verifiedBy','verifiedByEmail','approvedBy','approvedByEmail'].includes(key))addText(key);
  }
- if(type==='quotation')addText('customerAddress');
+ if(type==='quotation'||type==='delivery')addText('customerAddress');
+ if(type==='delivery'){
+  for(const key of ['customerEmail','customerPhone','customerTin','paymentTerms'])addText(key);
+  if(draft.customerEmail&&(draft.customerEmail.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.customerEmail)))throw new ApiError('Invalid Delivery Receipt client email.',400);
+  const paymentChoices=['Due on Receipt','COD (Cash on Delivery)','15 Days PDC','30 Days PDC','50% DP-Balance upon completion','Advance payment prior to delivery','Installment plans','30 Days Net','45 Days Net','60 Days Net','90 Days Net'];
+  if(draft.paymentTerms&&!paymentChoices.includes(draft.paymentTerms))throw new ApiError('Invalid Delivery Receipt payment terms.',400);
+ }
  const validDocumentDate=value=>!value||/^\d{4}-\d{2}-\d{2}$/.test(value)&&
   Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
  if(!validDocumentDate(draft.date)||!validDocumentDate(draft.dueDate))
@@ -344,16 +352,16 @@ export function parseTradeLinkDraftForm(fields,{
   draft.items=[];
   for(let index=0;index<count;index++){
    const description=descriptions[index]||'',quantity=quantities[index]||'',
-    unitPrice=physical?'':prices[index]||'',unit=units[index]||'';
+    unitPrice=physical&&!deliveryPricing?'':prices[index]||'',unit=units[index]||'';
    const kind=kinds[index]||'item';
    if(!['item','note'].includes(kind))
     throw new ApiError('Invalid Draft line kind.',400);
    if(!description||description.length>2000||(kind==='item'&&
-      (!quantity||(!physical&&!unitPrice))))
+      (!quantity||((!physical||deliveryPricing)&&!unitPrice))))
     throw new ApiError('Line item requires description, quantity and unit price where applicable.',400);
    if(kind==='note'&&(quantity||unitPrice||unit))
     throw new ApiError('A document note cannot contain quantity, price or unit.',400);
-   const q=Number(quantity),price=physical?0:Number(unitPrice);
+   const q=Number(quantity),price=physical&&!deliveryPricing?0:Number(unitPrice);
    if(kind==='item'&&(!Number.isFinite(q)||!Number.isFinite(price)||q<0||price<0||
       q>1000000000||price>1000000000||((physical||priced)&&q===0)||
       (priced&&price===0)))
@@ -1482,30 +1490,54 @@ export function tradeLinkLineAmount(row){
  return Number.isFinite(q)&&Number.isFinite(p)&&q>=0&&p>=0?
   q*p:null;
 }
+function tradeLinkDecimalParts(value){
+ const match=String(value??'').trim().match(/^(\d+)(?:\.(\d+))?$/);
+ if(!match)return null;const fraction=match[2]||'';
+ return {digits:BigInt(match[1]+fraction),scale:fraction.length};
+}
+export function tradeLinkExactLineCents(quantity,unitPrice){
+ const q=tradeLinkDecimalParts(quantity),p=tradeLinkDecimalParts(unitPrice);if(!q||!p)return null;
+ const numerator=q.digits*p.digits*100n,denominator=10n**BigInt(q.scale+p.scale);
+ return (numerator+denominator/2n)/denominator;
+}
+function formatTradeLinkCents(cents){return (cents/100n).toLocaleString('en-PH')+'.'+String(cents%100n).padStart(2,'0');}
 export function updateTradeLinkLineRowTotals(form){
  if(!form?.querySelectorAll)return;
  const currency=currencyUnit(form.querySelector('[name="currency"]')?.value);
+ const pricingControl=form.querySelector('[name="drIncludePricing"]'),enabled=pricingControl?.checked===true;
+ let total=0n,hasLines=false;
  for(const row of form.querySelectorAll('[data-tradelink-line-item]')){
-  const target=row.querySelector('[data-tradelink-line-total]');
+  const priceField=row.querySelector('.tl-ref-item-price'),target=row.querySelector('[data-tradelink-line-total]');
+  if(priceField&&pricingControl){priceField.hidden=!enabled;const input=priceField.querySelector('[name="lineUnitPrice"]');if(input)input.required=enabled;}
+  if(target&&pricingControl)target.hidden=!enabled;
   if(!target)continue;
-  const kind=row.querySelector('[name="lineKind"]')?.value||'item';
-  const rawQuantity=row.querySelector('[name="lineQuantity"]')?.value||'';
-  const rawPrice=row.querySelector('[name="lineUnitPrice"]')?.value||'';
-  const amount=rawQuantity!==''&&rawPrice!==''?
-   tradeLinkLineAmount({kind,quantity:rawQuantity,unitPrice:rawPrice}):null;
-  target.textContent=amount===null?'—':
-   formatTradeLinkAmount(amount)+' '+currency;
+  if(!pricingControl){
+   const kind=row.querySelector('[name="lineKind"]')?.value||'item';
+   const quantity=row.querySelector('[name="lineQuantity"]')?.value||'';
+   const unitPrice=row.querySelector('[name="lineUnitPrice"]')?.value||'';
+   const amount=quantity!==''&&unitPrice!==''?tradeLinkLineAmount({kind,quantity,unitPrice}):null;
+   target.textContent=amount===null?'—':formatTradeLinkAmount(amount)+' '+currency;
+   continue;
+  }
+  if(!enabled||row.querySelector('[name="lineKind"]')?.value==='note')continue;
+  const cents=tradeLinkExactLineCents(row.querySelector('[name="lineQuantity"]')?.value,row.querySelector('[name="lineUnitPrice"]')?.value);
+  target.textContent=cents===null?'—':formatTradeLinkCents(cents)+' '+currency;
+  if(cents!==null){total+=cents;hasLines=true;}
  }
+ const panel=form.querySelector('[data-tradelink-delivery-pricing-total]');
+ if(panel&&typeof panel.querySelector==='function'){panel.hidden=!enabled;const output=panel.querySelector('[data-tradelink-delivery-total]');if(output)output.textContent=(hasLines?formatTradeLinkCents(total):'0.00')+' '+currency;}
 }
 /** Render one existing or newly added item; all untrusted fields are escaped. */
-export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='PHP',index=0){
+export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='PHP',index=0,includePricing=false){
  const physical=type==='packing'||type==='delivery',priced=['esi','quotation','po'].includes(type);
+ const deliveryPriced=type==='delivery'&&includePricing===true;
+ const showPrice=priced||deliveryPriced;
  const note=item.kind==='note';
  const label=(note?'Note ':'Item ')+String(index+1);
  const req=(physical||priced)?' required':'';
  const desc=escape(item.description??'');
  const lineId=String(item.id||globalThis.crypto.randomUUID());
- const quantity=item.quantity??(note?'':'1'),unitPrice=item.unitPrice??'';
+ const quantity=item.quantity??(note?'':'1'),unitPrice=item.unitPrice??(type==='delivery'?'0.00':'');
  return '<div class="tl-reference-line-item'+(note?' tl-reference-note-row':'')+'" data-tradelink-line-item>'+
   '<div class="tl-ref-item-handle" draggable="true" title="Drag to reorder" aria-hidden="true">⠿</div>'+
   '<span class="tl-ref-item-index" aria-label="'+escape(label)+'">'+escape(index+1)+'</span>'+
@@ -1519,10 +1551,10 @@ export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='
    '<label class="tl-draft-field tl-ref-item-quantity"><span class="sr-only">'+escape(label)+' quantity</span>'+
     '<span class="tl-ref-item-label" aria-hidden="true">Quantity</span>'+
     '<input name="lineQuantity" type="number" min="0" max="1000000000" step="any" value="'+escape(quantity)+'" placeholder="Enter quantity"'+req+'></label>'+
-   (physical?'':
-    '<label class="tl-draft-field tl-ref-item-price"><span class="sr-only">'+escape(label)+' unit price ('+escape(currency)+')</span>'+
+   (physical&&type!=='delivery'?'':
+    '<label class="tl-draft-field tl-ref-item-price"'+(type==='delivery'&&!deliveryPriced?' hidden':'')+'><span class="sr-only">'+escape(label)+' unit price ('+escape(currency)+')</span>'+
     '<span class="tl-ref-item-label" aria-hidden="true">Unit price ('+escape(currency)+')</span>'+
-    '<input name="lineUnitPrice" type="number" min="0" max="1000000000" step="any" value="'+escape(unitPrice)+'" placeholder="Enter unit price"'+(priced?' required':'')+'></label>')+
+    '<input name="lineUnitPrice" type="number" min="0" max="1000000000" step="any" value="'+escape(unitPrice)+'" placeholder="Enter unit price"'+(showPrice?' required':'')+'></label>')+
    (physical?
     '<label class="tl-draft-field tl-ref-item-unit"><span class="sr-only">'+escape(label)+' unit</span>'+
      '<span class="tl-ref-item-label" aria-hidden="true">Unit</span>'+
@@ -1531,8 +1563,8 @@ export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='
   (type==='delivery'&&note?'<input type="hidden" name="lineSerialNumber" value="">':'')+
   (type==='delivery'&&!note?field('Serial / asset no.','lineSerialNumber',
     item.serialNumber??'','maxlength="120"'):'')+
-  (priced&&!note?'<output class="tl-ref-item-total" data-tradelink-line-total aria-label="Line amount">'+
-   (tradeLinkLineAmount(item)===null?'—':escape(formatTradeLinkAmount(tradeLinkLineAmount(item)))+' '+escape(currency))+'</output>':'')+
+  ((showPrice||type==='delivery')&&!note?'<output class="tl-ref-item-total" data-tradelink-line-total aria-label="Line amount"'+(type==='delivery'&&!deliveryPriced?' hidden':'')+'>'+
+   (deliveryPriced?(tradeLinkExactLineCents(item.quantity,item.unitPrice)===null?'—':formatTradeLinkCents(tradeLinkExactLineCents(item.quantity,item.unitPrice))+' '+escape(currency)):(tradeLinkLineAmount(item)===null?'—':escape(formatTradeLinkAmount(tradeLinkLineAmount(item)))+' '+escape(currency)))+'</output>':'')+
   '<div class="tl-ref-item-actions">'+
    '<button type="button" data-action="tradelink-draft-move-line" data-direction="up" aria-label="Move '+escape(label)+' up" title="Move up">↑</button>'+
    '<button type="button" data-action="tradelink-draft-move-line" data-direction="down" aria-label="Move '+escape(label)+' down" title="Move down">↓</button>'+
@@ -1632,6 +1664,7 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
  const payment=type==='payment';
  const priced=type==='esi'||type==='quotation'||type==='po';
  const inputUnit=currencyUnit(fieldValue('currency',data.currency||'PHP'));
+ const deliveryPricing=type==='delivery'&&fieldValue('drIncludePricing',data.drIncludePricing===true?'true':'false')==='true';
  const lines=Array.isArray(lineDrafts)&&lineDrafts.length?lineDrafts:
   editing&&Array.isArray(data.items)&&data.items.length?data.items:
   [{id:'',description:fieldValue('lineDescription',line.description??''),
@@ -1639,6 +1672,7 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
     unitPrice:fieldValue('lineUnitPrice',line.unitPrice??''),
     unit:fieldValue('lineUnit',line.unit??''),
     serialNumber:fieldValue('lineSerialNumber',line.serialNumber??'')}];
+ const deliveryPricingTotal=deliveryPricing?lines.filter(item=>item?.kind!=='note').reduce((sum,item)=>sum+(tradeLinkExactLineCents(item.quantity,item.unitPrice)||0n),0n):0n;
  const commonPartyLabel=type==='packing'?'Consignee':type==='delivery'?'Recipient / consignee':
   payment?'Payor':type==='po'?'Supplier':type==='esi'?'Invoice client':
   type==='quotation'?'Client Name':'Customer / supplier';
@@ -1709,15 +1743,19 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
       'maxlength="5000"'+(physical||payment||priced?' required':''),partyPlaceholders[type])+
      field('Contact Person','customerContact',fieldValue('customerContact',data.customerContact||''),
       'maxlength="5000"','Enter contact person name')+
-     (type==='quotation'?'<label class="tl-draft-field tl-reference-address-field"><span>Client Address</span>'+
+     (type==='quotation'||type==='delivery'?'<label class="tl-draft-field tl-reference-address-field"><span>Client Address</span>'+
       '<textarea name="customerAddress" rows="2" maxlength="5000" placeholder="Enter client address">\n'+
       escape(fieldValue('customerAddress',data.customerAddress||''))+'</textarea></label>':'')+
+     (type==='delivery'?field('Client email','customerEmail',fieldValue('customerEmail',data.customerEmail||''),'type="email" autocomplete="email" maxlength="254"')+
+      field('Contact Number','customerPhone',fieldValue('customerPhone',data.customerPhone||''),'type="tel" inputmode="tel" autocomplete="tel" maxlength="100"')+
+      '<label class="tl-draft-field"><span>Payment Terms</span><select name="paymentTerms">'+
+      options([['','Select payment terms...'],['Due on Receipt','Due on Receipt'],['COD (Cash on Delivery)','COD (Cash on Delivery)'],['15 Days PDC','15 Days PDC'],['30 Days PDC','30 Days PDC'],['50% DP-Balance upon completion','50% DP-Balance upon completion'],['Advance payment prior to delivery','Advance payment prior to delivery'],['Installment plans','Installment plans'],['30 Days Net','30 Days Net'],['45 Days Net','45 Days Net'],['60 Days Net','60 Days Net'],['90 Days Net','90 Days Net']],fieldValue('paymentTerms',data.paymentTerms||''))+'</select></label>':'')+
      field(physical?'Source reference':'Reference information','referenceNumber',
       fieldValue('referenceNumber',data.referenceNumber||''),
       'maxlength="5000"'+(physical?' required':''),physical?'Enter shipment reference':'PO Number / Reference #')+
      field('Due date (optional)','dueDate',fieldValue('dueDate',data.dueDate||''),'type="date"')+
-     (type==='esi'?field('Client tax identity / TIN','customerTin',
-      fieldValue('customerTin',data.customerTin||''),'maxlength="5000" required'):'')+
+     (type==='esi'||type==='delivery'?field(type==='delivery'?'Customer TIN (for official invoices)':'Client tax identity / TIN','customerTin',
+      fieldValue('customerTin',data.customerTin||''),(type==='esi'?'maxlength="5000" required':'maxlength="5000"')):'')+
      (type==='quotation'?
       '<label class="tl-draft-field"><span>Quotation commercial status</span><select name="quoteStatus">'+
        options([['','Not recorded'],['Working on it','Working on it'],['Sent','Sent'],['Client Review','Client Review'],
@@ -1759,7 +1797,7 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
     '<p class="muted">Payment amounts are unsaved estimates. This form does not receive or verify funds.</p>':
     '<fieldset id="tl-section-items" class="tl-draft-lines tl-reference-items"><legend>Items</legend>'+
      '<div class="tl-ref-items-toolbar">'+
-
+      (type==='delivery'?'<label class="tl-delivery-pricing-toggle"><input type="checkbox" name="drIncludePricing" value="true"'+(deliveryPricing?' checked':'')+'> Include Pricing</label>':'')+
       '<button type="button" class="tl-ref-add-blank" data-action="tradelink-draft-add-line"'+
        (lines.length>=TRADELINK_MAX_ITEMS?' disabled':'')+'>＋ Add Blank</button>'+
       '<button type="button" class="tl-ref-add-note" data-action="tradelink-draft-add-note"'+
@@ -1767,10 +1805,11 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
      '<div class="tl-reference-items-note">'+(physical?'Physical shipment item (required for local readiness). ':'')+
       'Up to 250 items and notes per Draft (2 MiB maximum). Reorder by dragging or use the arrow controls.</div>'+
      '<div data-tradelink-draft-line-items>'+
-      lines.map((item,index)=>renderTradeLinkDraftLineItem(item,type,inputUnit,index)).join('')+
+      lines.map((item,index)=>renderTradeLinkDraftLineItem(item,type,inputUnit,index,deliveryPricing)).join('')+
      '</div>'+
+     (type==='delivery'?'<div class="tl-delivery-pricing-total" data-tradelink-delivery-pricing-total'+(deliveryPricing?'':' hidden')+'><strong>TOTAL:</strong> <output data-tradelink-delivery-total>'+formatTradeLinkCents(deliveryPricingTotal)+' '+escape(inputUnit)+'</output></div>':'')+
     '</fieldset>'+
-    (physical?'<p class="muted">Shipment items are not priced here. This preview records no delivery or inventory movement.</p>':''))+
+    (physical&&!deliveryPricing?'<p class="muted">Shipment items are not priced here. This preview records no delivery or inventory movement.</p>':''))+
    (priced?renderTradeLinkDraftLocalAmounts(type,fieldValue,data,line,lines):'')+
    '<section id="tl-section-notes" class="tl-reference-form-section tl-reference-terms"><h4>Additional Notes</h4>'+
     '<label class="tl-draft-field"><span>Document notes</span>'+
