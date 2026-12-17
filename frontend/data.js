@@ -161,7 +161,7 @@ const BOARD_READ_RPC=new Set([
  // Existing application read contracts used by concurrent native search.
  // Project Leads registry and exact lead detail are STABLE signed read projections.
  'project_leads_registry_v1','project_leads_lead_overview_v1',
- 'frt_bootstrap','frt_board_list_safe','frt_board_dashboard_safe',
+ 'frt_bootstrap','frt_board_list_safe','frt_board_list_page_safe','frt_board_dashboard_safe',
  'frt_liquidation_aging_company','frt_restricted_request_detail','frt_ic_snapshot','frt_bank_execution_snapshot',
  'frt_archive_list','frt_reference_read','frt_edit_request_snapshot',
  'frt_po_expense_options','order_intake_linked_expenses',
