@@ -59,7 +59,90 @@ jobs:
           set -euo pipefail
           file=.github/workflows/apsyntra-frontend.yml
           test "$(grep -Fc "&& 'apsyntracrm-production-delivery'" "$file")" -eq 1
-          grep -Fxq "  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}" "$file"
+          # Split the expression opener so Actions does not expand the comparison text.
+          prefix='
+          printf '%s\n' 'Main releases share one GitHub concurrency group; running main releases are not cancelled.' | tee ci-pilot-evidence/serialization.txt
+
+      - name: Inject one failing browser check on the disposable Worker
+        id: inject_failure
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          npx --yes wrangler@4.166.0 dev --config wrangler.jsonc --local --ip 127.0.0.1 --port 8792 > ci-pilot-evidence/rehearsal-worker.log 2>&1 &
+          worker=$!
+          trap 'kill "$worker" 2>/dev/null || true' EXIT
+          origin=http://127.0.0.1:8792
+          for i in $(seq 1 45); do
+            if curl -fsS --max-time 2 "$origin/APSYNTRACRM/" -o /dev/null; then break; fi
+            kill -0 "$worker" || break
+            sleep 2
+          done
+          curl --fail --silent --show-error --max-time 5 "$origin/APSYNTRACRM/" -o ci-pilot-evidence/rehearsal-entry.html
+          cmp .cloudflare-build/APSYNTRACRM/index.html ci-pilot-evidence/rehearsal-entry.html
+          rm ci-pilot-evidence/rehearsal-entry.html
+          set +e
+          node --input-type=module <<'JS' 2>&1 | tee ci-pilot-evidence/injected-browser-check.txt
+          import assert from 'node:assert/strict';
+          import { chromium } from 'playwright';
+
+          const browser = await chromium.launch({executablePath: process.env.CHROME_BIN});
+          try {
+            const page = await browser.newPage();
+            const response = await page.goto('http://127.0.0.1:8792/APSYNTRACRM/', {waitUntil:'domcontentloaded', timeout:20000});
+            assert.equal(response?.status(), 200, 'Disposable Worker must be healthy before injection');
+            try {
+              assert.equal(response.status(), 418, 'Deliberately wrong browser assertion');
+            } catch (error) {
+              if (error.code !== 'ERR_ASSERTION' || error.actual !== 200 || error.expected !== 418) throw error;
+              console.error('EXPECTED_INJECTED_BROWSER_FAILURE: actual=200 expected=418');
+              process.exitCode = 42;
+            }
+          } finally {
+            await browser.close();
+          }
+          JS
+          statuses=("${PIPESTATUS[@]}")
+          set -e
+          test "${statuses[0]}" -eq 42
+          test "${statuses[1]}" -eq 0
+          test "$(grep -Fxc 'EXPECTED_INJECTED_BROWSER_FAILURE: actual=200 expected=418' ci-pilot-evidence/injected-browser-check.txt)" -eq 1
+          echo 'observed=true' >> "$GITHUB_OUTPUT"
+          exit 42
+
+      - name: Run simulated rollback once on the observed browser failure
+        id: simulated_rollback
+        if: ${{ !cancelled() && steps.inject_failure.outcome == 'failure' && steps.inject_failure.outputs.observed == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/cp-crm-cf-04h-rollback-failure-simulation.mjs | tee ci-pilot-evidence/rollback.txt
+          test "$(grep -Fxc CP_CRM_CF_04H_ROLLBACK_FAILURE_SIMULATION_PASS ci-pilot-evidence/rollback.txt)" -eq 1
+
+      - name: Require observed failure and successful simulated rollback
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          BROWSER_OUTCOME: ${{ steps.inject_failure.outcome }}
+          INJECTED: ${{ steps.inject_failure.outputs.observed }}
+          ROLLBACK_OUTCOME: ${{ steps.simulated_rollback.outcome }}
+        run: |
+          set -euo pipefail
+          test "$BROWSER_OUTCOME" = failure
+          test "$INJECTED" = true
+          test "$ROLLBACK_OUTCOME" = success
+          printf '%s\n' 'Rehearsal passed: one injected browser failure, one mocked rollback, matching restored assets, unchanged main serialization.' >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: ci-browser-pilot-${{ github.sha }}
+          path: ci-pilot-evidence/
+          if-no-files-found: warn
+          retention-days: 7
+
+          grep -Fxq "  cancel-in-progress: ${prefix}{{ github.ref != 'refs/heads/main' }}" "$file"
           printf '%s\n' 'Main releases share one GitHub concurrency group; running main releases are not cancelled.' | tee ci-pilot-evidence/serialization.txt
 
       - name: Inject one failing browser check on the disposable Worker
