@@ -144,6 +144,7 @@ const BOARD_READ_RPC=new Set([
  'apsyntra_app_order_read','apsyntra_workspace_member_avatars','timetracker_notifications',
  'wm_search_workspace_content',
  'wm_board_ui_read','wm_list_board_events','wm_list_board_events_page',
+ 'wm_r143_group_history_v2',
  'wm_import_extended_refs_read',
  'apsyntra_crm_my_effective_access',
  'apsyntra_role_is_admin','apsyntra_role_is_bootstrap',
@@ -203,6 +204,7 @@ const BOARD_MUTATION_RPC=new Set([
  'wm_set_board_cell_if_current','wm_set_board_status_labels',
  'wm_update_board_group','wm_update_board_item','wm_board_bulk_mutate',
  'wm_board_card_mutate','wm_board_group_cas','wm_board_schema_mutate','wm_board_ui_save',
+ 'wm_r143_group_lifecycle_v2',
  // Workspace lifecycle mutations.
  'wm_ws01_config_update','wm_ws01_create','wm_ws01_select',
  // Collaboration and module writes rendered inside CRM board workspaces.
@@ -463,14 +465,15 @@ export class DomainApi {
    // Unknown calls may mutate: preserve the original fail-closed behavior.
    if(uncategorized)this.invalidateBoardCache(null,{reason:'uncategorized-operation'});
    const requestPath='/rest/v1/rpc/'+name;
-   const requestOptions={method:'POST',body:args,...options,
+   const {freshRead=false,...transportOptions}=options;
+   const requestOptions={method:'POST',body:args,...transportOptions,
     requestKind:mutates?'mutation':knownRead?'read':(options.requestKind||'unknown'),
     preflightCacheEligible:knownRead,retryableRead:knownRead};
    const token=this.auth?.accessToken,userId=this.auth?.userId;
    // Teams snapshots bracket compare-and-swap writes and must never join a
    // pre-commit in-flight read. Other known read contracts retain coalescing.
    const freshTeamsRead=name==='apsyntra_org_teams_snapshot'||name==='apsyntra_teams_snapshot'||name.startsWith('chatroom_');
-   const shareRead=knownRead&&!freshTeamsRead&&typeof token==='string'&&token.length>0&&!options.signal;
+   const shareRead=knownRead&&!freshRead&&!freshTeamsRead&&typeof token==='string'&&token.length>0&&!options.signal;
    const readKey=shareRead?JSON.stringify([userId,token,this.boardReadGeneration,name,
     stableRequestValue(args),options.readTimeoutMs??null,options.retryUnauthorized??true]):null;
    let request=readKey?this.readRequests.get(readKey):null;
@@ -715,7 +718,7 @@ export class DomainApi {
    }
    return resolved;
  }
- async board(boardId,{includeExtendedRefs=false,importVerification=false,complete=true,includeItems=true}={}){
+ async board(boardId,{includeExtendedRefs=false,importVerification=false,complete=true,includeItems=true,freshRead=false}={}){
    requireUuid(boardId);
    const includeRefs=includeExtendedRefs===true||importVerification===true;
    if(!includeItems&&complete)
@@ -723,7 +726,7 @@ export class DomainApi {
    if(includeRefs&&(!complete||!includeItems))
     throw new ApiError('Import extended references require a complete board snapshot.',409,'INCOMPLETE_IMPORT_SNAPSHOT');
    const actor=this.auth?.userId;
-   const readOptions=importVerification?{readTimeoutMs:30000}:{};
+   const readOptions={...(importVerification?{readTimeoutMs:30000}:{}),...(freshRead?{freshRead:true}:{})};
    const readSnapshot=async()=>{
     const generation=this.boardReadGeneration;
     const [shell,firstPage]=await Promise.all([
