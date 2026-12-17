@@ -67,7 +67,7 @@ begin
   or exists(select 1 from public.fueltrack_v3_receipts where request_id=r1) then
   raise exception 'DELETE_BATCH_DEPENDENCIES_REMAIN';
  end if;
- if not exists(select 1 from public.fueltrack_v3_audit_events where request_id=r1)
+ if not exists(select 1 from public.fueltrack_v3_audit_events where request_id=r1 and operation='delete' and actor_id=auth.uid())
   or not exists(select 1 from public.fueltrack_v3_receipt_cleanup_queue where storage_path=path) then
   raise exception 'DELETE_AUDIT_OR_CLEANUP_QUEUE_MISSING';
  end if;
@@ -101,7 +101,7 @@ begin
   or exists(select 1 from public.work_board_items where notes like '%'||r3::text||'%') then
   raise exception 'DELETE_SINGLE_REQUEST_FAILED';
  end if;
- if not exists(select 1 from public.fueltrack_v3_audit_events where request_id=r3) then
+ if not exists(select 1 from public.fueltrack_v3_audit_events where request_id=r3 and operation='delete' and actor_id=auth.uid()) then
   raise exception 'DELETE_SINGLE_AUDIT_HISTORY_NOT_RETAINED';
  end if;
 end $$;
