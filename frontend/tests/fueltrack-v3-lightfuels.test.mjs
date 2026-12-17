@@ -187,7 +187,8 @@ test('completed receipt attachment reuses signed owner-scoped RPCs and never ove
  const {readFileSync}=await import('node:fs');
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/case 'ft3-attach-receipt':/);
- assert.match(app,/snapshot\?\.role!=='Admin'/);
+ assert.match(app,/function canManageFuelTrackRequest/);
+ assert.match(app,/record\.requested_by===userId/);
  assert.match(app,/row\.state==='completed'/);
  assert.match(app,/existing\.status==='VERIFIED_RECEIPT'/);
  assert.match(app,/existing\.status!=='NO_RECEIPT'/);
