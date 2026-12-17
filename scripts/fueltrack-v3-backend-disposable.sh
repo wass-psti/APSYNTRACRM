@@ -37,6 +37,14 @@ if ! grep -qx 'FT3_M3_APPROVAL_ACCEPTANCE_PASS' <<< "$m3_result"; then
 fi
 echo 'FT3_M3_APPROVAL_ACCEPTANCE_PASS'
 apply "$primary" supabase/migration-candidates/cp-crm-unified-visibility-vis01-fueltrack-shared-summary.sql
+apply "$primary" supabase/migrations/20261217150000_cp_ft_delete_01a.sql
+delete_result="$(docker exec -i "$primary" psql -X -At -v ON_ERROR_STOP=1 -U postgres -d ft3check < sql/tests/fueltrack-v3-delete-acceptance.sql)"
+if ! grep -qx 'FT3_DELETE_ACCEPTANCE_PASS' <<< "$delete_result"; then
+ echo 'FAILED: CP-FT-DELETE-01A acceptance marker missing' >&2
+ exit 1
+fi
+echo 'FT3_DELETE_ACCEPTANCE_PASS'
+apply "$primary" supabase/migrations/20261217150000_cp_ft_delete_01a.sql
 shared_result="$(docker exec -i "$primary" psql -X -At -v ON_ERROR_STOP=1 -U postgres -d ft3check < sql/tests/fueltrack-v3-shared-summary-acceptance.sql)"
 if ! grep -qx 'FT3_SHARED_SUMMARY_ACCEPTANCE_PASS' <<< "$shared_result"; then
  echo 'FAILED: VIS-01 shared summary acceptance marker missing' >&2
