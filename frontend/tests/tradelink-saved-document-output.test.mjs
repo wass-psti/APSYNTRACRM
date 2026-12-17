@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {TRADELINK_BOARD_ID} from '../tradelink-board-items.js';
 import {renderTradeLinkSavedDocumentOutput} from '../tradelink-saved-document-output.js';
+import {TRADELINK_MAX_DESCRIPTION_CHARS} from '../tradelink/limits.js';
 import {renderTradeLinkDocumentRepository,initialTradeLinkDraftView}
  from '../tradelink-draft-workspace.js';
 import {tradeLinkCompanyTemplateSnapshot,TRADELINK_DEFAULT_TERMS} from '../tradelink-official-templates.js';
@@ -470,5 +471,31 @@ test('first official output for a new-series record shows Rev. 0 in all six modu
   const html=renderTradeLinkSavedDocumentOutput(initialized,workspace,id);
   assert.match(html,type==='quotation'?/Rev:<\/b> 0/:/>Rev\.<\/dt><dd>0<\/dd>/,type);
   assert.match(html,/Revision 0/,type);
+ }
+});
+
+test('saved output accepts 20,000-character descriptions across all six TradeLink modules',()=>{
+ const longDescription=('PDF-CAPACITY-START Technical specification dimensions tolerances materials installation and acceptance.'+String.fromCharCode(10))
+  .repeat(400).slice(0,TRADELINK_MAX_DESCRIPTION_CHARS-'PDF-CAPACITY-END'.length)+'PDF-CAPACITY-END';
+ assert.equal(longDescription.length,TRADELINK_MAX_DESCRIPTION_CHARS);
+ for(const type of ['esi','quotation','po','packing','delivery']){
+  const content={...docs[type],items:[{...line,description:longDescription}]};
+  const html=renderTradeLinkSavedDocumentOutput(record(type,content),workspace,id);
+  assert.ok(html.includes('PDF-CAPACITY-START'),type+' start');
+  assert.ok(html.includes('PDF-CAPACITY-END'),type+' end');
+  assert.ok(html.includes(longDescription),type+' exact description');
+  assert.match(html,/tl-official-long-description/,type+' long row may flow across print pages');
+ }
+ const payment=renderTradeLinkSavedDocumentOutput(record('payment',{
+  ...docs.payment,paymentParticulars:longDescription
+ }),workspace,id);
+ assert.ok(payment.includes(longDescription),'Payment Acknowledgement long particulars');
+});
+test('saved output rejects descriptions above the shared 20,000-character limit',()=>{
+ const tooLong='X'.repeat(TRADELINK_MAX_DESCRIPTION_CHARS+1);
+ for(const type of ['esi','quotation','po','packing','delivery','payment']){
+  const content={...docs[type],items:[{...line,description:tooLong}]};
+  assert.throws(()=>renderTradeLinkSavedDocumentOutput(record(type,content),workspace,id),
+   /cannot be verified/,type+' rejects over-limit description');
  }
 });
