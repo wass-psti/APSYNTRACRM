@@ -11,7 +11,7 @@ const templateId=tradeLinkCompanyTemplateSnapshot(profile).id;
 const css=await readFile(new URL('../frontend/apsyntra-styles.bundle.css',import.meta.url),'utf8');
 const output=process.env.TL_DESCRIPTION_PDF_OUTPUT_DIR||'/tmp/cp-tl-pdf-description-capacity';
 await mkdir(output,{recursive:true});
-const repeated=('PDF-CAPACITY-START Technical specification dimensions tolerances materials installation and acceptance.\\n').repeat(400);
+const repeated=('PDF-CAPACITY-START Technical specification dimensions tolerances materials installation and acceptance.'+String.fromCharCode(10)).repeat(400);
 const longDescription=repeated.slice(0,TRADELINK_MAX_DESCRIPTION_CHARS-'PDF-CAPACITY-END'.length)+'PDF-CAPACITY-END';
 const unbroken='X'.repeat(TRADELINK_MAX_DESCRIPTION_CHARS);
 assert.equal(longDescription.length,TRADELINK_MAX_DESCRIPTION_CHARS);

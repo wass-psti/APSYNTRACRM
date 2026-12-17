@@ -475,7 +475,7 @@ test('first official output for a new-series record shows Rev. 0 in all six modu
 });
 
 test('saved output accepts 20,000-character descriptions across all six TradeLink modules',()=>{
- const longDescription=('PDF-CAPACITY-START Technical specification dimensions tolerances materials installation and acceptance.\\n')
+ const longDescription=('PDF-CAPACITY-START Technical specification dimensions tolerances materials installation and acceptance.'+String.fromCharCode(10))
   .repeat(400).slice(0,TRADELINK_MAX_DESCRIPTION_CHARS-'PDF-CAPACITY-END'.length)+'PDF-CAPACITY-END';
  assert.equal(longDescription.length,TRADELINK_MAX_DESCRIPTION_CHARS);
  for(const type of ['esi','quotation','po','packing','delivery']){

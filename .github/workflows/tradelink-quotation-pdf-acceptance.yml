@@ -20,6 +20,15 @@ on:
       - '.github/workflows/tradelink-quotation-pdf-acceptance.yml'
   pull_request:
     paths:
+      - 'frontend/tradelink-saved-document-output.js'
+      - 'frontend/tradelink-application.css'
+      - 'frontend/apsyntra-styles.bundle.css'
+      - 'frontend/tests/tradelink-saved-document-output.test.mjs'
+      - 'scripts/cp-tl-pdf-description-capacity-browser.mjs'
+      - 'scripts/cp-tl-pdf-description-capacity-verify.swift'
+      - 'scripts/cp-tl-quotation-print-browser.mjs'
+      - 'scripts/cp-tl-quotation-print-verify.swift'
+      - '.github/workflows/tradelink-quotation-pdf-acceptance.yml'
   workflow_dispatch:
 permissions:
   contents: read
