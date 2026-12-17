@@ -129,7 +129,7 @@ test("native adapter composes the existing signed FRT domain APIs instead of int
   assert.ok(solidOverview.includes("frt-batch-liquidate"));
   assert.ok(solidOverview.includes("clipboard-list"));
   const version=solidHost.match(/const HOST_VERSION="([^"]+)";/)?.[1];
-  assert.equal(version,"cp-frt-solidjs-01a4-20261217");
+  assert.equal(version,"cp-frt-solidjs-01a4-20261217-frt-approval-button-parity");
   assert.ok(app.includes("fund-tracker-solid-host.js?v="+version));
 });
 
