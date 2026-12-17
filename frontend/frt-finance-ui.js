@@ -515,8 +515,8 @@ export function renderFRTFinanceReadOnly({
  if(selectedView==='executive')return html+renderFRTExecutiveDashboard(result)+'</section>';
  if(selectedView==='opex')return html+renderFRTOpexAnalytics(result)+'</section>';
  if(selectedView==='manual')return html+renderFRTManual(result)+'</section>';
- const reactBridge=typeof onRegistryModel==='function';
- if(reactBridge){onRegistryModel({result,model,busy,detailBusy,searchQuery});html+='<div data-frt-react-host>';}
+ const solidBridge=typeof onRegistryModel==='function';
+ if(solidBridge){onRegistryModel({result,model,busy,detailBusy,searchQuery});html+='<div data-frt-solid-host>';}
  html+='<div class="frt-ref-hero"><div class="frt-ref-hero-title"><span class="frt-ref-icon" aria-hidden="true">'+frtReferenceIcon('wallet')+'</span>'+
   '<div><h2>Fund Release Tracker</h2><p>Complete workflow from request to liquidation</p></div></div>'+
   '<div class="frt-ref-toolbar" role="group" aria-label="Fund Tracker actions"><span class="frt-ref-pill" title="Signed FRT company">'+
@@ -596,7 +596,7 @@ export function renderFRTFinanceReadOnly({
    (currentPage===0?'disabled':'')+'>Previous</button><span>Page '+(currentPage+1)+' of '+pageCount+'</span>'+
   '<button type="button" class="frt-ref-action" data-action="frt-finance-page" data-page="'+Math.min(pageCount-1,currentPage+1)+'" '+
    (currentPage>=pageCount-1?'disabled':'')+'>Next</button></nav></footer></section>';
- if(reactBridge)html+='</div>';
+ if(solidBridge)html+='</div>';
  if(detailBusy){
   html+=frtDetailShell({header:'',body:'<p role="status">Retrieving signed FRT request details…</p>',footer:''});
  }else if(detailResult?.status==='PASS'&&detailResult.detail){

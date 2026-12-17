@@ -101,7 +101,7 @@ try {
             await import("./frontend/apps/FundTracker/registry-model.js");
           const { renderFundTrackerNative } =
             await import("./frontend/fund-tracker-ui.js");
-          const adapter = await import("./frontend/fund-tracker-react-host.js");
+          const adapter = await import("./frontend/fund-tracker-solid-host.js");
           const { reconcileRegistryPresentation } =
             await import("./frontend/navigation/stable-registry-presentation.js");
           const slot = document.querySelector(".main-content");
@@ -118,14 +118,14 @@ try {
               throw Error("Presentation must not call RPC");
             },
           };
-          if (!(await adapter.prepareFundTrackerRegistryReact()))
+          if (!(await adapter.prepareFundTrackerRegistrySolid()))
             throw Error("Bundle unavailable");
           const stylesheet = document.querySelector(
-            'link[data-frt-react-styles="ready"]',
+            'link[data-frt-solid-styles="ready"]',
           );
           if (
             !stylesheet?.sheet ||
-            !stylesheet.href.includes("fund-tracker-react-host.css?v=")
+            !stylesheet.href.includes("fund-tracker-solid-host.css?v=")
           )
             throw Error("Versioned Fund Tracker stylesheet unavailable");
           const clean = (text) =>
@@ -195,7 +195,7 @@ try {
                   " " +
                   JSON.stringify({
                     native: a[different[0]],
-                    react: b[different[0]],
+                    solid: b[different[0]],
                   }).slice(0, 1600),
               );
           };
@@ -232,8 +232,8 @@ try {
               };
             return result;
           };
-          function render(result, filters = {}, react = true) {
-            adapter.disposeFundTrackerRegistryReact();
+          function render(result, filters = {}, solid = true) {
+            adapter.disposeFundTrackerRegistrySolid();
             let bridge;
             const start = performance.now();
             const markup = renderFundTrackerNative({
@@ -244,7 +244,7 @@ try {
               },
             });
             slot.innerHTML = markup;
-            const host = slot.querySelector("[data-frt-react-host]");
+            const host = slot.querySelector("[data-frt-solid-host]");
             if (!host || !bridge) throw Error("Missing native model bridge");
             const nativeMs = performance.now() - start;
             const expected = signature(host);
@@ -257,9 +257,9 @@ try {
               userId,
               workspaceId,
             };
-            if (react && !adapter.mountFundTrackerRegistryReact(props))
-              throw Error("React mount failed");
-            if (react)
+            if (solid && !adapter.mountFundTrackerRegistrySolid(props))
+              throw Error("SolidJS mount failed");
+            if (solid)
               lastStablePresentation = {
                 host,
                 bridge,
@@ -269,19 +269,19 @@ try {
                 props,
               };
             const mountMs = performance.now() - mountStart;
-            if (react) {
+            if (solid) {
               same(
                 expected,
                 signature(host),
                 result.role + " " + result.companyCode,
               );
               if (
-                host.getAttribute("data-frt-react-root") !== "true" ||
-                host.querySelectorAll("[data-frt-react-table]").length !== 1
+                host.getAttribute("data-frt-solid-root") !== "true" ||
+                host.querySelectorAll("[data-frt-solid-table]").length !== 1
               )
-                throw Error("React activation missing");
+                throw Error("SolidJS activation missing");
               const rows = [
-                ...host.querySelectorAll("tr[data-frt-react-request]"),
+                ...host.querySelectorAll("tr[data-frt-solid-request]"),
               ];
               if (
                 rows.length !== bridge.model.shown.length ||
@@ -376,12 +376,12 @@ try {
             const current = lastStablePresentation;
             if (
               !current ||
-              current.host.getAttribute("data-frt-react-root") !== "true"
+              current.host.getAttribute("data-frt-solid-root") !== "true"
             )
-              throw Error("No mounted Fund Tracker React presentation");
+              throw Error("No mounted Fund Tracker SolidJS presentation");
             const host = current.host,
-              table = host.querySelector("[data-frt-react-table]");
-            const firstRow = host.querySelector("tr[data-frt-react-request]"),
+              table = host.querySelector("[data-frt-solid-table]");
+            const firstRow = host.querySelector("tr[data-frt-solid-request]"),
               requestId = firstRow?.dataset.frtReactRequest;
             const search = host.querySelector('input[name="search"]'),
               scroll = host.querySelector(".frt-ref-table-scroll");
@@ -412,13 +412,13 @@ try {
             const scrollBefore = window.scrollY,
               rowTopBefore = firstRow.getBoundingClientRect().top;
             for (let cycle = 0; cycle < 20; cycle++) {
-              if (!adapter.mountFundTrackerRegistryReact(current.props))
+              if (!adapter.mountFundTrackerRegistrySolid(current.props))
                 throw Error(
                   "Fund Tracker unchanged update failed at cycle " + cycle,
                 );
               if (
-                host.querySelector("[data-frt-react-table]") !== table ||
-                host.querySelector("tr[data-frt-react-request]") !== firstRow
+                host.querySelector("[data-frt-solid-table]") !== table ||
+                host.querySelector("tr[data-frt-solid-request]") !== firstRow
               )
                 throw Error(
                   "Fund Tracker remounted during unchanged cycle " + cycle,
@@ -464,15 +464,15 @@ try {
               userId,
               workspaceId,
             };
-            if (!adapter.mountFundTrackerRegistryReact(changedProps))
+            if (!adapter.mountFundTrackerRegistrySolid(changedProps))
               throw Error("Fund Tracker changed-data update failed");
             const updatedRow = host.querySelector(
-              'tr[data-frt-react-request="' + requestId + '"]',
+              'tr[data-frt-solid-request="' + requestId + '"]',
             );
             const state = {
               cycles: 20,
               remounts: 0,
-              tableSame: host.querySelector("[data-frt-react-table]") === table,
+              tableSame: host.querySelector("[data-frt-solid-table]") === table,
               rowSame: updatedRow === firstRow,
               changedData:
                 updatedRow?.innerText.includes("SYNTHETIC-UPDATED-REQUEST") ===
@@ -537,7 +537,7 @@ try {
             for (const company of companies) {
               const rendered = render(report(company.code, role));
               for (const row of rendered.host.querySelectorAll(
-                "tr[data-frt-react-request]",
+                "tr[data-frt-solid-request]",
               )) {
                 const foreign = row.dataset.frtOriginCompany !== company.code;
                 if (
@@ -664,7 +664,7 @@ try {
             selectedRequestId: requests[0].requestId,
           });
           const panel = slot.querySelector("[data-frt-detail-root]");
-          const nav = panel.querySelector("[data-frt-detail-react]");
+          const nav = panel.querySelector("[data-frt-detail-solid]");
           if (
             !nav ||
             nav.querySelectorAll('button[data-slot="button"]').length !== 4
@@ -766,23 +766,23 @@ try {
           }
           const approvalDrafts = [...nativeTransfer.querySelectorAll('textarea')];
           for (const [index, field] of approvalDrafts.entries()) field.value = 'Lifecycle draft '+index;
-          adapter.disposeFundTrackerRegistryReact();
+          adapter.disposeFundTrackerRegistrySolid();
           for (const [index, field] of approvalDrafts.entries()) {
             if (!field.isConnected || field.value !== 'Lifecycle draft '+index)
               throw Error('Approval draft changed during navigation disposal');
           }
-          if (panel.querySelector("[data-frt-detail-react]"))
-            throw Error("Detail React navigation not disposed");
+          if (panel.querySelector("[data-frt-detail-solid]"))
+            throw Error("Detail SolidJS navigation not disposed");
           if (
             panel.querySelector("[data-frt-detail-comment]") !==
               nativeComment ||
             panel.querySelector("[data-frt-gm-card]") !== nativeTransfer
           )
             throw Error(
-              "Native detail controls were changed by React navigation disposal",
+              "Native detail controls were changed by SolidJS navigation disposal",
             );
-          adapter.disposeFundTrackerRegistryReact({disposeApproval:true});
-          if (panel.querySelector('[data-frt-react-approval]') || !panel.querySelector('[data-frt-gm-card]'))
+          adapter.disposeFundTrackerRegistrySolid({disposeApproval:true});
+          if (panel.querySelector('[data-frt-solid-approval]') || !panel.querySelector('[data-frt-gm-card]'))
             throw Error('Explicit approval cleanup did not restore native fallback');
           const voucherUI = await import("./frontend/frt-voucher-document.js");
           const voucherHost = document.createElement("div");
@@ -811,9 +811,9 @@ try {
               "[data-accounting-field]",
             );
           if (!(await voucherUI.enhanceFRTVoucherPresentation(voucherPanel)))
-            throw Error("Voucher React navigation unavailable");
+            throw Error("Voucher SolidJS navigation unavailable");
           const voucherNav = voucherPanel.querySelector(
-            "[data-frt-voucher-react]",
+            "[data-frt-voucher-solid]",
           );
           if (
             voucherNav.querySelectorAll('button[data-slot="button"]').length !==
@@ -864,13 +864,13 @@ try {
           const median = (samples[2] + samples[3]) / 2;
           if (median > 100)
             throw Error(
-              "Median React mount overhead exceeded 100ms: " + median,
+              "Median SolidJS mount overhead exceeded 100ms: " + median,
             );
-          adapter.disposeFundTrackerRegistryReact();
-          if (slot.querySelector("[data-frt-react-root]"))
-            throw Error("React root not disposed");
+          adapter.disposeFundTrackerRegistrySolid();
+          if (slot.querySelector("[data-frt-solid-root]"))
+            throw Error("SolidJS root not disposed");
           const direct =
-            await import("./frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.js");
+            await import("./frontend/apps/FundTracker/ui/generated/fund-tracker-solid-host.js");
           const native = render(full, {}, false);
           const mounted = direct.mountFundTrackerHost(native.host, {
             ...native.bridge,
@@ -896,7 +896,7 @@ try {
               blockedBridge = true;
             },
           });
-          if (blockedBridge || slot.querySelector("[data-frt-react-host]"))
+          if (blockedBridge || slot.querySelector("[data-frt-solid-host]"))
             throw Error("Blocked view mounted");
           if (rpcCalls) throw Error("Unexpected RPC calls");
           const wizard = await import("./frontend/frt-request-wizard.js");
@@ -915,12 +915,12 @@ try {
           const originalCompany = originalForm.elements.companyCode;
           for (
             let i = 0;
-            i < 80 && !modal.querySelector("[data-frt-wizard-react]");
+            i < 80 && !modal.querySelector("[data-frt-wizard-solid]");
             i++
           )
             await new Promise((resolve) => setTimeout(resolve, 25));
-          if (!modal.querySelector("[data-frt-wizard-react]"))
-            throw Error("Wizard React stepper unavailable");
+          if (!modal.querySelector("[data-frt-wizard-solid]"))
+            throw Error("Wizard SolidJS stepper unavailable");
           if (
             !wizard.restoreFRTWizardDraft(
               modal,

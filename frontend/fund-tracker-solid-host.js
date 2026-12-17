@@ -1,6 +1,6 @@
-const HOST_VERSION='cp-frt-liquidation-01b-20261216-cp-frt-company-actions-cp-frt-approval-workflow-01a-20261216';
-const HOST_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-react-host.js?v='+HOST_VERSION,import.meta.url).href;
-const STYLES_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-react-host.css?v='+HOST_VERSION,import.meta.url).href;
+const HOST_VERSION="cp-frt-solidjs-01a-20261217";
+const HOST_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-solid-host.js?v='+HOST_VERSION,import.meta.url).href;
+const STYLES_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-solid-host.css?v='+HOST_VERSION,import.meta.url).href;
 
 let stylesPending=null;
 function loadStylesheet(){
@@ -23,7 +23,7 @@ async function loadFundTrackerHost(){
  return import(HOST_URL);
 }
 
-export function createFundTrackerRegistryHost({loadHost=loadFundTrackerHost}={}){
+export function createFundTrackerRegistrySolidHost({loadHost=loadFundTrackerHost}={}){
  let loaded=null,pending=null,active=null,approval=null;
  function prepare(){
   if(loaded)return Promise.resolve(true);
@@ -47,7 +47,7 @@ export function createFundTrackerRegistryHost({loadHost=loadFundTrackerHost}={})
   if(!previous)return;
   try{previous.detailNavigation?.dispose();}catch(error){console.error('[FundTracker] detail navigation disposal failed',error);}
   try{previous.mounted.dispose();}catch(error){console.error('[FundTracker] disposal failed',error);}
-  previous.container.removeAttribute('data-frt-react-root');
+  previous.container.removeAttribute('data-frt-solid-root');
  }
  function syncApprovalCards(container){
    const island=container.closest?.('.frt-ref')?.querySelector('[data-frt-approval-island]');
@@ -61,7 +61,7 @@ export function createFundTrackerRegistryHost({loadHost=loadFundTrackerHost}={})
     const fallback=island.innerHTML;
     const props={requestId:island.dataset.requestId,gmApprovalRequired:island.dataset.gmApprovalRequired!=='false',financeReleaseNote:island.querySelector('[data-frt-finance-release-note]')?.textContent||undefined,financeEligible:!!island.querySelector('[data-frt-action="approve"]:not(:disabled)'),gmEligible:!!island.querySelector('[data-frt-action="transfer"]:not(:disabled)'),bankEligible:!!island.querySelector('[data-action="frt-bank-record"]:not(:disabled)'),bankInfo:island.querySelector('.frt-reference-transfer .frt-reference-card-body > h4 + p')?.textContent||'Bank execution evidence unavailable.'};
     let cards;
-    try{cards=loaded.mountFundTrackerApprovalCards(island,props);if(!island.querySelector('[data-frt-react-approval]'))throw Error('Approval cards unavailable');approval.approvalCards=cards;approval.approvalFallback=fallback;}
+    try{cards=loaded.mountFundTrackerApprovalCards(island,props);if(!island.querySelector('[data-frt-solid-approval]'))throw Error('Approval cards unavailable');approval.approvalCards=cards;approval.approvalFallback=fallback;}
     catch{cards?.dispose();island.innerHTML=fallback;approval=null;}
    }
  }
@@ -84,15 +84,15 @@ export function createFundTrackerRegistryHost({loadHost=loadFundTrackerHost}={})
   let mounted;
   try{
    mounted=loaded.mountFundTrackerHost(container,{result,model,busy,detailBusy,searchQuery,auth,api,userId,workspaceId});
-   if(!container.querySelector('[data-frt-react-table]'))throw Error('Fund Tracker register did not render');
+   if(!container.querySelector('[data-frt-solid-table]'))throw Error('Fund Tracker register did not render');
    active={container,mounted,auth,api,signature,result,model,userId,workspaceId};
-   container.setAttribute('data-frt-react-root','true');
+   container.setAttribute('data-frt-solid-root','true');
    const navigation=container.closest?.('.frt-ref')?.querySelector('[data-frt-detail-navigation]');
    if(navigation&&typeof loaded.mountFundTrackerDetailNavigation==='function'){
     let detailNavigation;
     try{
      detailNavigation=loaded.mountFundTrackerDetailNavigation(navigation);
-     if(!navigation.querySelector('[data-frt-detail-react]'))throw Error('Detail navigation unavailable');
+     if(!navigation.querySelector('[data-frt-detail-solid]'))throw Error('Detail navigation unavailable');
      active.detailNavigation=detailNavigation;navigation.hidden=false;
     }catch{detailNavigation?.dispose();navigation.replaceChildren();navigation.hidden=true;}
    }
@@ -101,17 +101,17 @@ export function createFundTrackerRegistryHost({loadHost=loadFundTrackerHost}={})
   }catch(error){
    try{mounted?.dispose?.();}catch(cleanupError){console.error('[FundTracker] cleanup failed',cleanupError);}
    container.innerHTML=fallback;
-   container.removeAttribute('data-frt-react-root');
+   container.removeAttribute('data-frt-solid-root');
    console.error('[FundTracker] native fallback',error);
    return false;
   }
  }
  return {prepare,mount,dispose};
 }
-const registry=createFundTrackerRegistryHost();
-export const prepareFundTrackerRegistryReact=registry.prepare;
-export const mountFundTrackerRegistryReact=registry.mount;
-export const disposeFundTrackerRegistryReact=registry.dispose;
+const registry=createFundTrackerRegistrySolidHost();
+export const prepareFundTrackerRegistrySolid=registry.prepare;
+export const mountFundTrackerRegistrySolid=registry.mount;
+export const disposeFundTrackerRegistrySolid=registry.dispose;
 
 export async function mountFundTrackerWizardProgress(container,props){
  if(!container?.isConnected)return null;
@@ -121,7 +121,7 @@ export async function mountFundTrackerWizardProgress(container,props){
   const host=await loadFundTrackerHost();
   if(!container.isConnected)return null;
   mounted=host.mountFundTrackerWizardProgress(container,props);
-  if(!container.querySelector('[data-frt-wizard-react]'))throw Error('Wizard progress unavailable');
+  if(!container.querySelector('[data-frt-wizard-solid]'))throw Error('Wizard progress unavailable');
   return mounted;
  }catch{
   mounted?.dispose();container.innerHTML=fallback;return null;
@@ -135,7 +135,7 @@ export async function mountFundTrackerVoucherNavigation(container){
   const host=await loadFundTrackerHost();
   if(!container.isConnected)return null;
   mounted=host.mountFundTrackerVoucherNavigation(container);
-  if(!container.querySelector('[data-frt-voucher-react]'))throw Error('Voucher navigation unavailable');
+  if(!container.querySelector('[data-frt-voucher-solid]'))throw Error('Voucher navigation unavailable');
   return mounted;
  }catch{
   mounted?.dispose();container.replaceChildren();return null;

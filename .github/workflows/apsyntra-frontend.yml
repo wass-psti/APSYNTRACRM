@@ -37,7 +37,14 @@ on:
       - "scripts/build-timetracker-react-host.mjs"
       - "scripts/build-chatroom-react-host.mjs"
       - "scripts/build-material-registry-react-host.mjs"
-      - "scripts/build-fund-tracker-react-host.mjs"
+      - "scripts/build-fund-tracker-solid-host.mjs"
+      - "frontend/fund-tracker-solid-host.js"
+      - "frontend/apps/FundTracker/ui/**/*.tsx"
+      - "frontend/apps/FundTracker/ui/styles.css"
+      - "frontend/tests/fund-tracker-solid-host.test.mjs"
+      - "frontend/tests/cp-crm-fe-mod-03a-solid.test.mjs"
+      - "tsconfig.fundtracker-solid.json"
+      - "docs/CP-FRT-SOLIDJS-01A.md"
       - "scripts/build-fueltrack-react-host.mjs"
       - "scripts/cp-crm-fe-mod-03a-worker-browser.mjs"
       - "docs/CP-CRM-FE-MOD-03A.md"
@@ -361,10 +368,13 @@ jobs:
         run: |
           npx eslint frontend/apps/MaterialSourcing/ui/components/*.js frontend/apps/MaterialSourcing/ui/MaterialRegistry.js frontend/apps/MaterialSourcing/ui/mount.js frontend/material-sourcing-react-host.js scripts/build-material-registry-react-host.mjs scripts/cp-crm-fe-mod-02a-worker-browser.mjs frontend/tests/material-sourcing-react-host.test.mjs frontend/tests/cp-crm-fe-mod-02a-react.test.mjs
           node --test frontend/tests/material-sourcing-registry-model.test.mjs frontend/tests/material-sourcing-react-host.test.mjs frontend/tests/cp-crm-fe-mod-02a-react.test.mjs
-      - name: Verify Fund Tracker React registry source and contracts
+      - name: Verify Fund Tracker SolidJS source and contracts
         run: |
-          npx eslint frontend/apps/FundTracker/registry-model.js frontend/apps/FundTracker/ui/components/*.js frontend/apps/FundTracker/ui/FundTrackerApp.js frontend/apps/FundTracker/ui/mount.js frontend/fund-tracker-react-host.js scripts/build-fund-tracker-react-host.mjs scripts/cp-crm-fe-mod-03a-worker-browser.mjs frontend/tests/fund-tracker-react-host.test.mjs frontend/tests/fund-tracker-registry-model.test.mjs frontend/tests/cp-crm-fe-mod-03a-react.test.mjs
-          node --test frontend/tests/fund-tracker-registry-model.test.mjs frontend/tests/fund-tracker-react-host.test.mjs frontend/tests/cp-crm-fe-mod-03a-react.test.mjs frontend/tests/fund-tracker-application.test.mjs frontend/tests/frt-navigation.test.mjs frontend/tests/frt-reference-dashboard.test.mjs
+          npx eslint frontend/apps/FundTracker/registry-model.js frontend/fund-tracker-solid-host.js scripts/build-fund-tracker-solid-host.mjs scripts/cp-crm-fe-mod-03a-worker-browser.mjs frontend/tests/fund-tracker-solid-host.test.mjs frontend/tests/fund-tracker-registry-model.test.mjs frontend/tests/cp-crm-fe-mod-03a-solid.test.mjs frontend/tests/fund-tracker-application.test.mjs frontend/tests/fund-tracker-ui-02.test.mjs
+          npm run typecheck:fund-tracker-solid
+          npx prettier --check frontend/apps/FundTracker/ui/FundTrackerApp.tsx frontend/apps/FundTracker/ui/components/*.tsx frontend/apps/FundTracker/ui/mount.tsx tsconfig.fundtracker-solid.json
+          npm run build:fund-tracker-solid
+          node --test frontend/tests/fund-tracker-registry-model.test.mjs frontend/tests/fund-tracker-solid-host.test.mjs frontend/tests/cp-crm-fe-mod-03a-solid.test.mjs frontend/tests/fund-tracker-application.test.mjs frontend/tests/fund-tracker-ui-02.test.mjs frontend/tests/frt-navigation.test.mjs frontend/tests/frt-reference-dashboard.test.mjs
       - name: Type-check the shared CRM React platform
         run: npm run typecheck
       - name: Verify FuelTrack React host lifecycle and existing projections

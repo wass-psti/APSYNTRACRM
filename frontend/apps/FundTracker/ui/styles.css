@@ -2,7 +2,6 @@
 @layer theme, utilities;
 @import "tailwindcss/theme.css" layer(theme) prefix(tw);
 @import "tailwindcss/utilities.css" layer(utilities) prefix(tw) source(none);
-@source "../../../react/ui";
 @source "./components";
 @theme inline {
  --color-primary: var(--ref-accent, #2563eb);
@@ -14,7 +13,7 @@
  --color-ring: var(--ref-accent, #2563eb);
  --color-destructive: #dc2626;
 }
-#app#app .frt-native .frt-ref [data-frt-react-root] {
+#app#app .frt-native .frt-ref [data-frt-solid-root] {
  --frt-ui-complete: var(--ref-good, #16845b);
  --frt-ui-progress: #3976ce;
  --frt-ui-pending: var(--ref-warn, #b45309);
@@ -24,7 +23,7 @@
  width:100%;
  container-type:inline-size;
 }
-#app#app .frt-native .frt-ref [data-frt-react-root] > * {
+#app#app .frt-native .frt-ref [data-frt-solid-root] > * {
  min-width:0;
  margin:0;
 }

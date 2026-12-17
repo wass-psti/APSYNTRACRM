@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { renderFundTrackerNative } from "../fund-tracker-ui.js";
+const companies=[{code:"WASS",name:"WASS"},{code:"PSTI",name:"PSTI"},{code:"WAO",name:"WAO"}];
+const requests=[{requestId:"11111111-1111-4111-8111-111111111111",title:"Fixture",status:"PENDING_APPROVAL",filingStatus:"NOT_FILED",dateNeeded:"2026-12-07",voucher:"—",companyCode:"WASS"}];
+const result={status:"PASS",role:"GENERAL_MANAGER",companyCode:"WASS",companies,requests,summary:{total_requests:1},register:{status:"PASS",requests,limitedCompanies:[],visibleLimitPerCompany:100}};
+
+test("the tracker route exposes a SolidJS host while other native views retain their existing markup",()=>{
+  const native=renderFundTrackerNative({result});let bridge;
+  const candidate=renderFundTrackerNative({result,onRegistryModel:value=>{bridge=value;}});
+  assert.ok(bridge);assert.equal(bridge.result,result);assert.equal(bridge.model.shown[0],requests[0]);
+  assert.equal(candidate.replace('<div data-frt-solid-host>',"").replace("</nav></footer></section></div>","</nav></footer></section>"),native);
+  for(const view of ["executive","opex","manual"]){const html=renderFundTrackerNative({result,view,onRegistryModel:()=>assert.fail("Unexpected SolidJS bridge")});assert.doesNotMatch(html,/data-frt-solid-host/);}
+  for(const input of [{result,busy:true},{result:{status:"BLOCKED",reason:"SIGNED_SESSION_EXPIRED"}},{result:null}])assert.doesNotMatch(renderFundTrackerNative({...input,onRegistryModel:()=>assert.fail("Unexpected SolidJS bridge")}),/data-frt-solid-host/);
+});
+
+test("SolidJS presentation remains attached to the existing controller and production packager",()=>{
+  const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
+  const mount=readFileSync(new URL("../apps/FundTracker/ui/mount.tsx",import.meta.url),"utf8");
+  const host=readFileSync(new URL("../fund-tracker-solid-host.js",import.meta.url),"utf8");
+  const packageScript=readFileSync(new URL("../../scripts/package-cloudflare-assets.mjs",import.meta.url),"utf8");
+  const component=readFileSync(new URL("../apps/FundTracker/ui/FundTrackerApp.tsx",import.meta.url),"utf8");
+  assert.match(app,/function mountFundTrackerPresentation/);
+  assert.match(app,/state\.frtFinance===candidate\.result/);
+  assert.match(app,/state\.context\?\.workspace_id===candidate\.workspaceId/);
+  assert.match(app,/if\(ready&&current\(\)&&!interacted&&!container\.contains\(document\.activeElement\)\)/);
+  assert.match(app,/container\.removeEventListener\(event,retainNative,true\)/);
+  assert.match(app,/case 'frt-finance-detail':/);
+  assert.match(app,/case 'frt-finance-page':/);
+  assert.match(app,/mountFundTrackerRegistrySolid/);
+  assert.match(mount,/createStore/);assert.match(mount,/solid-js\/web/);assert.doesNotMatch(mount,/from ["']react|react-dom/);
+  assert.match(component,/onMount/);assert.doesNotMatch(component,/from ["']react/);
+  assert.doesNotMatch(host,/\.rpc\(/);
+  assert.match(packageScript,/frontend\/apps\/FundTracker\/ui\/generated\/fund-tracker-solid-host\.js/);
+});
