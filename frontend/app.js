@@ -18202,6 +18202,7 @@ function captureTradeLinkDraftFields(event){
   }
  }
  const values=captureRecoveryFields(new FormData(form));
+ if(form.querySelector('[name="drIncludePricing"]'))values.drIncludePricing=form.querySelector('[name="drIncludePricing"]').checked?'true':'false';
  state.tradeLinkDraft.formValues=values;
  state.tradeLinkDraft.lineDrafts=snapshotTradeLinkDraftLineItems(form);
  state.tradeLinkDraft.unsavedChanges=true;
