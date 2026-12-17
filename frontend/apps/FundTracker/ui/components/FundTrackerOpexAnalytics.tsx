@@ -1,46 +1,22 @@
-import { For, Show } from "solid-js";
+import { For, Show, createSignal } from "solid-js";
 import { FundTrackerIcon } from "./FundTrackerIcon";
-import { FundTrackerCategoryBreakdown } from "./FundTrackerExecutiveDashboard";
+import { FundTrackerCategoryBars, FundTrackerTrend } from "./FundTrackerCharts";
 import { FundTrackerLiquidationAging } from "./FundTrackerOverview";
+import { amountCents, centsToDecimal, formatAmount, percentLabel, pesoCompact, utilization } from "../money";
+import { downloadCsv, today } from "../reference-state";
 
-type MonthAmount = { month: string; requestedAmount: string; spentAmount: string };
 type CompanyCode = { code: string };
 type MatrixAmount = { rowCompanyCode: string; columnCompanyCode: string; amount: string };
 
 const count = (value: unknown) =>
   Number.isSafeInteger(value) && Number(value) >= 0 ? String(value) : "—";
-
-const formatAmount = (value: unknown) => {
-  if (typeof value !== "string" || !/^\d{1,30}(?:\.\d{1,2})?$/.test(value)) return "—";
-  const [whole, fraction = ""] = value.split(".");
-  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + fraction.padEnd(2, "0");
-};
-
-const amountCents = (value: unknown) => {
-  if (typeof value !== "string" || !/^\d{1,30}(?:\.\d{1,2})?$/.test(value)) return 0n;
-  const [whole, fraction = ""] = value.split(".");
-  return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
-};
-
 const signedAmountCents = (value: unknown) => {
   if (typeof value !== "string" || !/^-?\d{1,30}(?:\.\d{1,2})?$/.test(value)) return 0n;
-  const negative = value.startsWith("-");
-  const cents = amountCents(negative ? value.slice(1) : value);
-  return negative ? -cents : cents;
+  return value.startsWith("-") ? -amountCents(value.slice(1)) : amountCents(value);
 };
-
 const formatSignedAmount = (value: unknown) => {
   const cents = signedAmountCents(value);
-  const absolute = cents < 0n ? -cents : cents;
-  const decimal = (absolute / 100n).toString() + "." + (absolute % 100n).toString().padStart(2, "0");
-  return (cents < 0n ? "-" : "") + "₱" + formatAmount(decimal);
-};
-
-const monthLabel = (value: string) => {
-  const [year, month] = value.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-PH", {
-    month: "short", year: "2-digit", timeZone: "UTC",
-  });
+  return (cents < 0n ? "-" : "") + "₱" + formatAmount(centsToDecimal(cents));
 };
 
 function OpexUnavailable(props: { title: string; explanation: string }) {
@@ -51,68 +27,22 @@ function OpexUnavailable(props: { title: string; explanation: string }) {
   );
 }
 
-function OpexLineChart(props: { analytics: any; spentOnly?: boolean }) {
-  const months = (): MonthAmount[] =>
-    Array.isArray(props.analytics?.monthlyTrend) ? props.analytics.monthlyTrend : [];
-  const spentOnly = () => props.spentOnly === true;
-  const maximum = () => months().reduce((max, item) => {
-    const requested = amountCents(item.requestedAmount);
-    const spent = amountCents(item.spentAmount);
-    const current = spentOnly() ? spent : requested > spent ? requested : spent;
-    return current > max ? current : max;
-  }, 0n);
-  const denominator = () => maximum() > 0n ? maximum() : 1n;
-  const x = (index: number) => 52 + index * 112;
-  const y = (amount: bigint) => 214 - Number(amount * 16800n / denominator()) / 100;
-  const points = (key: "requestedAmount" | "spentAmount") =>
-    months().map((item, index) => x(index) + "," + y(amountCents(item[key])).toFixed(2)).join(" ");
-  const monthlySummary = () => months().map(item =>
-    monthLabel(item.month) + ": requested " + formatAmount(item.requestedAmount) +
-    ", submitted liquidation " + formatAmount(item.spentAmount)
-  ).join("; ");
-
+function Panel(props: { title: string; description: string; icon?: string; class?: string; onDownload?: () => void; children: any }) {
   return (
-    <Show when={props.analytics}
-      fallback={<OpexUnavailable title="Trend unavailable" explanation="The signed company financial aggregate is unavailable. No values have been estimated." />}>
-      <Show when={months().length > 0}
-        fallback={<OpexUnavailable title="No monthly trend data" explanation="No monthly aggregate values are available for this company." />}>
-        <div class="frt-opex-line-chart">
-          <svg role="img"
-            aria-label={spentOnly() ? "Monthly submitted liquidation amounts" : "Monthly requested amounts and submitted liquidation amounts"}
-            viewBox="0 0 660 255" preserveAspectRatio="xMidYMid meet">
-            <For each={[0, 1, 2, 3, 4]}>
-              {(line) => <line x1="46" x2="620" y1={214 - line * 42} y2={214 - line * 42} stroke="#e4ebf4" />}
-            </For>
-            <Show when={!spentOnly()}>
-              <polyline points={points("requestedAmount")} fill="none" stroke="#ee9c9e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-            </Show>
-            <polyline points={points("spentAmount")} fill="none" stroke="#91b8db" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-            <For each={months()}>
-              {(item, index) => <text x={x(index())} y="238" text-anchor="middle">{monthLabel(item.month)}</text>}
-            </For>
-          </svg>
-          <div class="frt-opex-legend">
-            <Show when={!spentOnly()}><span><i class="frt-opex-dot is-requested" />Requested</span></Show>
-            <span><i class="frt-opex-dot is-spent" />Submitted liquidation</span>
-          </div>
-          <details class="frt-opex-values"><summary>View exact monthly amounts</summary><p>{monthlySummary()}</p></details>
+    <section class={"frt-opex-panel " + (props.class || "")}>
+      <header><div><h3>{props.title}</h3><p>{props.description}</p></div>
+        <div class="frt-opex-panel-tools">
+          <Show when={props.onDownload}><button type="button" data-frt-local onClick={() => props.onDownload?.()} aria-label={"Download " + props.title + " as CSV"} title="Download CSV"><FundTrackerIcon name="download" size={18} /></button></Show>
+          <Show when={props.icon}><FundTrackerIcon name={props.icon!} size={20} /></Show>
         </div>
-      </Show>
-    </Show>
-  );
-}
-
-function AnalyticsPanel(props: { title: string; description: string; className?: string; children: any }) {
-  return (
-    <section class={"frt-exec-panel " + (props.className || "")}>
-      <header><div><h3>{props.title}</h3><p>{props.description}</p></div></header>
-      {props.children}
+      </header>
+      <div class="frt-opex-panel-body">{props.children}</div>
     </section>
   );
 }
 
 function IntercompanyMatrixTable(props: {
-  title: string; description: string; matrix: MatrixAmount[]; companies: CompanyCode[]; rowLabel: string;
+  title: string; description: string; matrix: MatrixAmount[]; companies: CompanyCode[]; rowLabel: string; tone?: string;
 }) {
   const amountFor = (row: CompanyCode, column: CompanyCode) => {
     if (row.code === column.code) return "—";
@@ -122,7 +52,7 @@ function IntercompanyMatrixTable(props: {
     return item ? "₱" + formatAmount(item.amount) : "₱0.00";
   };
   return (
-    <section class="frt-ic-matrix-panel">
+    <section class={"frt-ic-matrix-panel " + (props.tone || "")}>
       <header><div><h4>{props.title}</h4><p>{props.description}</p></div></header>
       <div class="frt-ic-table-scroll">
         <table class="frt-ic-matrix-table">
@@ -179,11 +109,11 @@ function IntercompanyMatrix(props: { result: any }) {
         </>
       }>
         <header class="frt-ic-heading">
-          <div><h3>Risk-Aware IC Matrix</h3><p>Bilateral exposure monitor · {companies().map(company => company.code).join(" · ")} · As of {snapshot().asOfDate}</p></div>
+          <div><h3><i class="frt-ic-dot" aria-hidden="true" />Risk-Aware IC Matrix</h3><p>Bilateral Exposure Monitor • {count(summary().activeLoanCount)} active loans • Heat zones highlight ≥ ₱{formatAmount(summary().exposureThreshold)} exposure • As of {snapshot().asOfDate}</p></div>
           <div class="frt-ic-heading-actions">
-            <span class="frt-ic-balanced">✓ Internally balanced</span>
+            <span class="frt-ic-balanced"><FundTrackerIcon name="circle-check" size={14} />Reconciled</span>
             <Show when={canWrite()} fallback={<span class="frt-ic-readonly-note">Read-only FRT access</span>}>
-              <button type="button" class="frt-ic-primary-action" data-action="frt-ic-new-obligation">＋ New Intercompany Entry</button>
+              <button type="button" class="frt-ic-primary-action" data-action="frt-ic-new-obligation"><FundTrackerIcon name="plus" size={16} />New Intercompany Entry</button>
             </Show>
           </div>
         </header>
@@ -214,10 +144,10 @@ function IntercompanyMatrix(props: { result: any }) {
         <div class="frt-ic-matrix-grid">
           <IntercompanyMatrixTable title="Receivables Matrix (Lender Exposure)"
             description="Creditor company ↓ · Debtor company →" matrix={snapshot().receivablesMatrix || []}
-            companies={companies()} rowLabel="Creditor ↓ / Debtor →" />
+            companies={companies()} rowLabel="Lender ↓ | Borrower →" tone="is-receivable" />
           <IntercompanyMatrixTable title="Payables Matrix (Borrower Obligation)"
             description="Debtor company ↓ · Creditor company →" matrix={snapshot().payablesMatrix || []}
-            companies={companies()} rowLabel="Debtor ↓ / Creditor →" />
+            companies={companies()} rowLabel="Borrower ↓ | Lender →" tone="is-payable" />
         </div>
         <section class="frt-ic-entity-panel">
           <header><div><h4>Active Intercompany Loans</h4><p>Outstanding principal and maturity risk</p></div></header>
@@ -272,66 +202,64 @@ function IntercompanyMatrix(props: { result: any }) {
   );
 }
 
-const metrics = [
-  { label: "Total Requested", note: "Active, non-archived requests", icon: "wallet" },
-  { label: "Submitted Liquidation", note: "Latest saved liquidation submissions", icon: "circle-check" },
-  { label: "Budget Used", note: "Company budget source not connected", icon: "chart-no-axes-column" },
-  { label: "Pending Liquidations", note: "Verified company-scoped request count", icon: "clock" },
-] as const;
+const ranges = [["Month", 1], ["Quarter", 3], ["6 Months", 6]] as const;
 
 export function FundTrackerOpexAnalytics(props: { result: any }) {
   const summary = () => props.result.summary || {};
   const analytics = () => props.result.analytics;
-  const metricValues = () => [
-    analytics() ? formatAmount(analytics().requestedTotal) : "—",
-    analytics() ? formatAmount(analytics().spentTotal) : "—",
-    "—",
-    count(summary().pending_liquidation_count),
+  const [range, setRange] = createSignal(6);
+  const requested = () => amountCents(analytics()?.requestedTotal);
+  const spent = () => amountCents(analytics()?.spentTotal);
+  const variance = () => requested() - spent();
+  const used = () => utilization(analytics());
+  const pending = () => count(summary().pending_liquidation_count);
+  const months = () => (Array.isArray(analytics()?.monthlyTrend) ? analytics().monthlyTrend : []).slice(-range());
+  const categories = () => Array.isArray(analytics()?.topCategories) ? analytics().topCategories : [];
+  const code = () => props.result.companyCode;
+  const cards = () => [
+    { label: "Net position", value: analytics() ? pesoCompact(requested()) : "—", note: used() === null ? "Total requested" : percentLabel(used()) + " utilized", icon: "target", tone: "is-blue" },
+    { label: "Budget used", value: percentLabel(used()), note: analytics() ? pesoCompact(spent()) + " consumed" : "Totals unavailable", icon: "zap", tone: "is-red" },
+    { label: "Variance", value: analytics() ? pesoCompact(variance()) : "—", note: !analytics() ? "Totals unavailable" : variance() >= 0n ? "Under requested total" : "Over requested total", icon: "trending-down", tone: analytics() && variance() < 0n ? "is-red" : "is-green" },
+    { label: "Risk alerts", value: pending(), note: pending() + " pending liquidations", icon: "triangle-alert", tone: "is-red" },
   ];
-  const metricNotes = () => [
-    analytics() ? metrics[0].note : "Signed aggregate data unavailable",
-    analytics() ? metrics[1].note : "Signed aggregate data unavailable",
-    metrics[2].note,
-    metrics[3].note,
-  ];
+  const trendCsv = () => downloadCsv("opex-trend-" + code() + "-" + today() + ".csv", [["Month", "Requested (PHP)", "Liquidated (PHP)"], ...months().map((month: any) => [month.month, month.requestedAmount, month.spentAmount])]);
+  const categoryCsv = () => downloadCsv("opex-categories-" + code() + "-" + today() + ".csv", [["Category", "Requested (PHP)"], ...categories().map((item: any) => [item.category, item.requestedAmount])]);
+  const obligations = () => Array.isArray(props.result.icSnapshot?.obligations) ? props.result.icSnapshot.obligations : [];
+  const registerCsv = () => downloadCsv("ic-register-" + today() + ".csv", [["Reference", "Type", "Creditor", "Debtor", "Principal", "Settled", "Outstanding", "Due", "Risk"],
+    ...obligations().map((row: any) => [row.reference, row.kind, row.creditorCode, row.debtorCode, row.principalAmount, row.settledAmount, row.outstandingAmount, row.dueOn || "", row.riskStatus])]);
   return (
-    <section class="frt-exec-dashboard frt-opex-dashboard" aria-label={"OPEX Analytics for " + props.result.companyCode} data-frt-solid-opex>
-      <header class="frt-opex-toolbar">
-        <div><h2>OPEX Analytics</h2><small>FINANCIAL COMMAND CENTER · {props.result.companyCode}</small></div>
-        <div class="frt-opex-toolbar-actions">
-          <span class="frt-exec-source">Signed company aggregates · Last six months</span>
-          <button type="button" class="frt-ref-action" data-action="frt-finance-ledger"><FundTrackerIcon name="list" />Open Intercompany Ledger</button>
+    <section class="frt-exec-dashboard frt-opex-dashboard" aria-label={"OPEX Analytics for " + code()} data-frt-solid-opex>
+      <header class="frt-opex-bar">
+        <div><h2><FundTrackerIcon name="layout-dashboard" size={20} strokeWidth={2.2} />OPEX Analytics</h2><small>Financial command center · {code()}</small></div>
+        <div class="frt-opex-tools">
+          <div class="frt-segments" role="group" aria-label="Trend period"><FundTrackerIcon name="calendar" size={15} />
+            <For each={ranges}>{([label, size]) => <button type="button" data-frt-local aria-pressed={range() === size} onClick={() => setRange(size)}>{label}</button>}</For></div>
+          <button type="button" class="frt-ref-action" data-action="frt-finance-ledger"><FundTrackerIcon name="list" size={16} />Open Intercompany Ledger</button>
+          <button type="button" data-frt-local class="frt-ref-action" onClick={registerCsv} disabled={!obligations().length} title="Download the intercompany register as CSV"><FundTrackerIcon name="download" size={16} />IC Register</button>
         </div>
       </header>
-      <div class="frt-exec-kpis">
-        <For each={metrics}>{(metric, index) => (
-          <article class="frt-exec-kpi">
-            <div><span>{metric.label}</span><strong>{metricValues()[index()]}</strong><small>{metricNotes()[index()]}</small></div>
-            <i aria-hidden="true"><FundTrackerIcon name={metric.icon} /></i>
-          </article>
-        )}</For>
+      <div class="frt-opex-cards">
+        <For each={cards()}>{(card) => <article class={card.tone}><span>{card.label}</span><FundTrackerIcon name={card.icon} size={18} strokeWidth={2} /><strong>{card.value}</strong><small>{card.note}</small></article>}</For>
       </div>
-      <div class="frt-exec-grid frt-opex-reference-grid">
-        <AnalyticsPanel title="Requested vs. Liquidated Trend" description="Six-month company-scoped comparison · not an approved budget" className="frt-opex-chart-main">
-          <OpexLineChart analytics={analytics()} />
-        </AnalyticsPanel>
-        <AnalyticsPanel title="Category Breakdown" description="Top 5 categories by requested line-item value">
-          <FundTrackerCategoryBreakdown analytics={analytics()} />
-        </AnalyticsPanel>
-        <AnalyticsPanel title="Department Performance Matrix" description="Budget and department expense allocations">
-          <OpexUnavailable title="Department financial allocation unavailable" explanation="The signed FRT aggregate does not provide department budgets or department-level spent totals." />
-        </AnalyticsPanel>
-        <AnalyticsPanel title="Burn Rate Analysis" description="Submitted liquidation volume by month">
-          <OpexLineChart analytics={analytics()} spentOnly />
-        </AnalyticsPanel>
+      <div class="frt-opex-grid is-main">
+        <Panel title="Requested vs. Actual Trend" description="Monthly comparative" icon="trending-up" onDownload={months().length ? trendCsv : undefined}>
+          <Show when={months().length} fallback={<OpexUnavailable title="No monthly figures" explanation="Monthly totals are not available for this company yet." />}><FundTrackerTrend months={months()} height={300} /></Show>
+        </Panel>
+        <Panel title="Category Breakdown" description="Top 5 by requested amount" icon="chart-pie" onDownload={categories().length ? categoryCsv : undefined}>
+          <Show when={categories().length} fallback={<OpexUnavailable title="No categorized expenses" explanation="No expense categories were found for this company." />}><FundTrackerCategoryBars categories={categories()} /></Show>
+        </Panel>
       </div>
-      <section class="frt-opex-pending">
-        <div><h3>Pending Liquidations</h3><p>Authorized company-scoped workflow count; private request details are not included in this aggregate.</p></div>
-        <strong aria-label={count(summary().pending_liquidation_count) + " pending liquidations"}>{count(summary().pending_liquidation_count)}</strong>
-      </section>
+      <div class="frt-opex-grid">
+        <Panel title="Department Performance Matrix" description="Budget and spending by department" icon="building-2">
+          <OpexUnavailable title="Department totals are not available" explanation="Fund Tracker does not report budgets or spending by department yet." />
+        </Panel>
+        <Panel title="Burn Rate Analysis" description="Spending velocity over time">
+          <Show when={months().length} fallback={<OpexUnavailable title="No monthly figures" explanation="Monthly totals are not available for this company yet." />}><FundTrackerTrend months={months()} spentOnly height={300} /></Show>
+        </Panel>
+      </div>
       <FundTrackerLiquidationAging result={props.result} />
       <IntercompanyMatrix result={props.result} />
-      <p class="frt-exec-disclosure">All figures are sourced from signed {props.result.companyCode} aggregates. Requested means non-archived fund requests, not an approved budget. Submitted liquidation is the latest saved liquidation snapshot, not proof of a bank payment. Category totals represent requested line items, not actual categorized spend. Budget utilization, department allocations, individual financial row details require separate authorized data contracts; aging is provided only as signed company aggregates.</p>
+      <p class="frt-exec-disclosure">Net position is the total of active, non-archived requests, not an approved budget. Budget used compares liquidated with requested amounts. Liquidated figures are the latest submitted liquidations, not proof of a bank payment.</p>
     </section>
   );
 }

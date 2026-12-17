@@ -170,8 +170,10 @@ test("request register filters signed rows and paginates without dropping rows f
 });
 
 test("request register paginates the existing safe list in stable pages", () => {
-  const first = renderFRTFinanceReadOnly({ result: report, page: 0 });
-  const second = renderFRTFinanceReadOnly({ result: report, page: 1 });
+  // Equal dates keep the signed order; different dates list the most recent first.
+  const sameDay = { ...report, requests: report.requests.map((row) => ({ ...row, dateNeeded: "2026-12-10" })) };
+  const first = renderFRTFinanceReadOnly({ result: sameDay, page: 0 });
+  const second = renderFRTFinanceReadOnly({ result: sameDay, page: 1 });
   assert.match(first, /Request 01/);
   assert.match(first, /Request 25/);
   assert.doesNotMatch(first, /Request 26/);
@@ -190,7 +192,6 @@ test("KPI and executive status summaries expose functional status-filter navigat
   }
   assert.match(tracker, /data-action="frt-finance-detail"/);
   assert.match(tracker, /disabled title="Bulk fund-request import is not connected"/);
-  assert.match(tracker, /disabled title="Domain export is not connected in this phase"/);
 });
 
 test("OPEX exposes a direct Intercompany Ledger shortcut without inventing unavailable drilldowns", () => {
@@ -306,30 +307,29 @@ test("cross-company details retain originating company and parent register conte
  assert.match(app,/finance\.companies\.some\(c=>c\.code===previous\)/);
 });
 
-function unifiedReport(){
- const globalRequests=report.requests.map((r,i)=>({...r,
+function unifiedReport({sameDay=false}={}){
+ const globalRequests=report.requests.map((r,i)=>({...r,...(sameDay?{dateNeeded:"2026-12-10"}:{}),
   companyCode:report.companies[i%3].code,companyName:report.companies[i%3].name}));
  const attachmentCounts=Object.fromEntries(globalRequests.map(row=>[row.requestId,0]));
  return {...report,requests:report.requests.filter((_,i)=>i%3===0),attachmentCounts,
   register:{status:"PASS",requests:globalRequests,limitedCompanies:[],visibleLimitPerCompany:100}};
 }
 test("unified table includes all companies on stable pages, with appropriate row action contexts",()=>{
- const r=unifiedReport();
+ const r=unifiedReport({sameDay:true});
  for(const c of r.companies){
   const result={...r,companyCode:c.code,role:'FINANCE_MANAGER',requests:r.register.requests.filter(row=>row.companyCode===c.code)};
   const first=renderFRTFinanceReadOnly({result,page:0});
   const second=renderFRTFinanceReadOnly({result,page:1});
-  assert.match(first,/<th>Company<\/th>/);
-  assert.match(first,/30 requests loaded/);
+  assert.match(first,/30 requests found/);
   assert.match(first,/Request 01/);
   assert.match(first,/Request 25/);
   assert.doesNotMatch(first,/Request 26/);
   assert.match(second,/Request 30/);
   assert.doesNotMatch(second,/Request 01/);
   for(const company of r.companies)
-   assert.ok(first.includes(">"+company.code+"</td>"));
+   assert.ok(first.includes('data-frt-origin-company="'+company.code+'"'));
   const foreign=r.register.requests.find(row=>row.companyCode!==c.code);
-  const foreignRow=first.split("<tr>").find(row=>row.includes('data-request-id="'+foreign.requestId+'"'));
+  const foreignRow=first.split("<tr ").find(row=>row.includes('data-request-id="'+foreign.requestId+'"'));
   assert.ok(foreignRow);
   assert.doesNotMatch(foreignRow,/Open in /);
   assert.ok(foreignRow.includes('data-frt-section="attachment-upload"'));
@@ -338,11 +338,10 @@ test("unified table includes all companies on stable pages, with appropriate row
   for(const label of ['Discussion','View Details','Editable Disbursement Voucher','Repeat This Request','Edit Request'])
    assert.ok(foreignRow.includes(label),label);
   const own=r.register.requests.find(row=>row.companyCode===c.code);
-  const ownRow=first.split("<tr>").find(row=>row.includes('data-request-id="'+own.requestId+'"'));
+  const ownRow=first.split("<tr ").find(row=>row.includes('data-request-id="'+own.requestId+'"'));
   assert.match(ownRow,/frt-filing-toggle/);
   assert.match(ownRow,/Edit Request/);
-  assert.ok(first.includes("Company-specific metrics: "+c.code+" · Status shortcuts filter the request register below."));
-  assert.ok(first.includes("Company and Show filter this list only. New requests use the requesting company selected above."));
+  assert.ok(first.includes("Breakdown by approval status · "+c.code));
  }
 });
 test("unified date, status and filing filters retain exact criteria and exclude undated rows",()=>{
@@ -353,20 +352,20 @@ test("unified date, status and filing filters retain exact criteria and exclude 
  assert.match(html,/Request 07/);
  assert.doesNotMatch(html,/Request 01|Request 02|Request 13/);
  const empty=renderFRTFinanceReadOnly({result:r,statusFilter:"REJECTED"});
- assert.match(empty,/No requests found across sister companies/);
+ assert.match(empty,/No requests match the current filters/);
  assert.match(empty,/value="REJECTED" selected/);
 });
 test("unified register warns when capped or unavailable and escapes company metadata",()=>{
- const r=unifiedReport();
+ const r=unifiedReport({sameDay:true});
  r.register.limitedCompanies=["WASS"];
  r.register.requests[1].companyName='<img src=x onerror=alert(1)>';
  const capped=renderFRTFinanceReadOnly({result:r});
- assert.match(capped,/100-request retrieval limit for WASS/);
+ assert.match(capped,/Showing the latest 100 requests for WASS/);
  assert.match(capped,/&lt;img src=x/);
  assert.doesNotMatch(capped,/<img src=x/);
  const incomplete=renderFRTFinanceReadOnly({result:{...r,register:{status:"UNAVAILABLE",requests:[],limitedCompanies:[],visibleLimitPerCompany:100}}});
- assert.match(incomplete,/All-company register unavailable/);
- assert.doesNotMatch(incomplete,/Request 01|No requests found across sister companies/);
+ assert.match(incomplete,/Requests unavailable — refresh to retry/);
+ assert.doesNotMatch(incomplete,/Request 01|No requests match the current filters/);
 });
 
 test("unified register attachment actions retain the originating company scope",()=>{
@@ -538,7 +537,7 @@ test("OPEX Analytics is a SolidJS view with native fallback and existing financi
  assert.match(html,/OPEX Analytics/);
  assert.match(component,/data-frt-solid-opex/);
  assert.match(component,/FundTrackerLiquidationAging/);
- assert.match(component,/FundTrackerCategoryBreakdown/);
+ assert.match(component,/FundTrackerCategoryBars/);
  assert.match(component,/frt-finance-ledger/);
  assert.match(component,/frt-ic-retry-read/);
  assert.match(component,/frt-ic-new-obligation/);
@@ -587,9 +586,8 @@ test("Fund Tracker native fallback renders deadline alerts first and retains arc
   const active = renderFRTFinanceReadOnly({ result });
   assert.ok(active.indexOf("frt-alert-banner") >= 0);
   assert.ok(active.indexOf("frt-alert-banner") < active.indexOf("frt-ref-hero"));
-  assert.match(active, /Liquidation deadlines/);
+  assert.match(active, /Liquidation Deadlines/);
   assert.doesNotMatch(active, /Pending Liquidation/);
-  assert.ok(active.indexOf("frt-ref-analytics") < active.lastIndexOf("frt-exec-aging"));
   assert.match(active, /name="list"/);
   assert.match(active, /name="in"/);
   const dueSoonResult = {
@@ -604,7 +602,7 @@ test("Fund Tracker native fallback renders deadline alerts first and retains arc
   assert.doesNotMatch(alertBanner, /0 pending|0 awaiting liquidation/);
   const overview = readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerOverview.tsx", import.meta.url), "utf8");
   assert.match(overview, /dueSoon\(\) > 0 \? dueSoon\(\) \+ " due soon"/);
-  assert.ok(overview.includes("Company-specific metrics: {props.result.companyCode} · Status shortcuts filter the request register below."));
+  assert.ok(overview.includes("Breakdown by approval status · {props.result.companyCode}"));
 
   const archived = renderFRTFinanceReadOnly({
     result,
@@ -634,14 +632,14 @@ test("SolidJS register exposes independent list filters and archived request pre
   const registry = readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerRegistry.tsx", import.meta.url), "utf8");
   const overview = readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerOverview.tsx", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  assert.match(registry, /name="list"/);
-  assert.match(registry, /name="in"/);
+  const filters = readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerFilters.tsx", import.meta.url), "utf8");
+  assert.match(filters, /name="list"/);
+  assert.match(filters, /name="in"/);
   assert.match(registry, /data-frt-solid-archive/);
   assert.match(registry, /data-action="frt-archive-restore"/);
   assert.match(registry, /data-company-code=\{row\.companyCode\}/);
   assert.ok(overview.indexOf("data-frt-solid-deadline-alert") < overview.indexOf("frt-ref-hero"));
-  assert.ok(overview.lastIndexOf("FundTrackerLiquidationAging result") > overview.indexOf("frt-ref-analytics"));
-  assert.match(overview, /Liquidation deadlines/);
+  assert.match(overview, /Liquidation Deadlines/);
   assert.match(app, /function loadFundTrackerRegisterArchiveIfNeeded/);
   assert.match(app, /archived:values\.get\('list'\)==='archived'/);
   assert.match(app, /registerCompany:String\(values\.get\('in'\)\|\|''\)/);

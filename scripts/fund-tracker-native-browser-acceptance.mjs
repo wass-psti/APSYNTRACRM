@@ -88,7 +88,7 @@ try {
   );
   assert.ok(await page.locator('[data-action="frt-finance-view"]').count() >= 4);
   assert.ok(await page.locator('[data-action="frt-finance-refresh"]').count() >= 1);
-  assert.equal(await page.locator('[data-frt-section="archive"]').count(), 0);
+  assert.equal(await page.locator('[data-frt-section="archive"]').count(), 1);
   const registerList = page.locator('[data-frt-search-form] select[name="list"]');
   assert.equal(await registerList.inputValue(), "active");
   assert.deepEqual(await registerList.locator("option").allTextContents(), ["Active requests", "Archived requests"]);
@@ -177,8 +177,9 @@ try {
 
   const register = page.locator(".frt-ref-table");
   assert.equal(await register.locator("tbody tr").count(), 3);
-  assert.equal((await register.locator("thead th").nth(1).innerText()).toUpperCase(), "COMPANY");
-  assert.deepEqual(await register.locator("tbody tr td:nth-child(2)").allTextContents(), ["WASS","PSTI","WAO"]);
+  const originCompanies=()=>register.locator("tbody tr").evaluateAll(rows=>rows.map(row=>row.dataset.frtOriginCompany));
+  assert.equal((await register.locator("thead th").nth(1).innerText()).toUpperCase(), "REQUEST NAME");
+  assert.deepEqual(await originCompanies(), ["WASS","PSTI","WAO"]);
   for (const [index, company] of ["WASS","PSTI","WAO"].entries()){
     const row=register.locator("tbody tr").nth(index);
     assert.equal(await row.getByRole("button", {name:"Open in "+company}).count(),0);
@@ -188,31 +189,6 @@ try {
     assert.ok(await row.getByRole("button",{name:"Editable Disbursement Voucher"}).isEnabled());
     await row.getByLabel("Request actions").click();
   }
-
-  const agingPanel = page.locator(".frt-exec-aging");
-  const agingGrid = page.locator(".frt-exec-aging-grid");
-  const agingCards = page.locator(".frt-exec-aging-card");
-  const columnCount = () => agingGrid.evaluate((element) =>
-    getComputedStyle(element).gridTemplateColumns.split(/\s+/).length,
-  );
-  assert.equal(await agingPanel.count(), 1);
-  assert.equal(await agingCards.count(), 5);
-  assert.equal(await columnCount(), 3, "Desktop aging cards use three columns");
-  assert.equal(
-    await agingCards.first().evaluate((element) => getComputedStyle(element).marginTop),
-    "0px",
-    "Aging cards do not inherit the generic settings-detail vertical margin",
-  );
-  assert.equal(
-    await page.locator(".frt-exec-aging-label").first().evaluate((element) => getComputedStyle(element).color),
-    "rgb(99, 116, 138)",
-    "Metric labels retain readable light-mode contrast",
-  );
-  assert.equal(
-    await page.locator(".frt-exec-aging-disclosure").evaluate((element) => getComputedStyle(element).color),
-    "rgb(89, 107, 130)",
-    "The financial disclosure retains readable light-mode contrast",
-  );
 
   await page.evaluate(() => {
     document.addEventListener("click", (event) => {
@@ -250,55 +226,47 @@ try {
     to: "2026-11-30",
   });
 
-  await page.setViewportSize({ width: 768, height: 900 });
-  assert.equal(await columnCount(), 3, "Tablet aging cards use three columns");
-
   await page.setViewportSize({ width: 390, height: 844 });
-  assert.equal(await columnCount(), 2, "Mobile aging cards use two columns");
-  assert.equal(
-    await page.locator(".frt-app-header").evaluate((element) => getComputedStyle(element).flexDirection),
-    "column",
-  );
-  assert.equal(
-    await page.locator(".frt-app-context").evaluate((element) => getComputedStyle(element).flexDirection),
-    "column",
-  );
-
   await page.setViewportSize({ width: 360, height: 844 });
-  assert.equal(await columnCount(), 1, "Narrow mobile aging cards stack in one column");
   await page.locator("html").evaluate((element) =>
     element.setAttribute("data-aps-monday-theme", "dark"),
   );
-  const darkThemeColors = await page.locator("html").evaluate((element) => {
-    const rootStyle = getComputedStyle(element);
-    const probe = document.createElement("div");
-    document.body.appendChild(probe);
-    probe.style.backgroundColor = rootStyle.getPropertyValue("--crm-native-elevated").trim();
-    const surface = getComputedStyle(probe).backgroundColor;
-    probe.style.color = rootStyle.getPropertyValue("--crm-native-muted").trim();
-    const muted = getComputedStyle(probe).color;
-    probe.remove();
-    return { surface, muted };
-  });
-  assert.ok(darkThemeColors.surface, "The existing dark theme exposes its elevated surface token");
-  assert.ok(darkThemeColors.muted, "The existing dark theme exposes its muted text token");
-  assert.equal(
-    await agingCards.first().evaluate((element) => getComputedStyle(element).backgroundColor),
-    darkThemeColors.surface,
-    "Aging cards use the existing dark native surface token",
-  );
-  assert.equal(
-    await page.locator(".frt-exec-aging-label").first().evaluate((element) => getComputedStyle(element).color),
-    darkThemeColors.muted,
-    "Metric labels use the existing dark muted-text token",
-  );
-
-  assert.deepEqual(await register.locator("tbody tr td:nth-child(2)").allTextContents(), ["WASS","PSTI","WAO"]);
+  assert.deepEqual(await originCompanies(), ["WASS","PSTI","WAO"]);
   assert.ok(await page.locator(".frt-ref-table-scroll").evaluate(element=>element.scrollWidth > element.clientWidth),
     "Narrow mobile retains horizontal access to all register columns");
   const wao=register.locator("tbody tr").nth(2);
   await wao.getByLabel("Request actions").click();
   assert.ok(await wao.getByRole("button",{name:"Repeat This Request"}).isEnabled());
+
+  // Liquidation aging lives on the Executive Dashboard and OPEX Analytics.
+  const trackerTheme = (theme) => page.locator("html").evaluate((element, value) => element.setAttribute("data-aps-monday-theme", value), theme);
+  for (const view of ["executive", "opex"]) {
+    await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body><div id="app"><div class="aps-board-shell">' +
+      renderFundTrackerNative({ result: report, view }) + "</div></div></body></html>", { waitUntil: "domcontentloaded" });
+    await page.addStyleTag({ content: styles });
+    const cards = page.locator(".frt-exec-aging-card");
+    assert.equal(await cards.count(), 5);
+    const contrast = (selector) => page.locator(selector).first().evaluate((element) => {
+      const context = document.createElement("canvas").getContext("2d");
+      const rgb = (color) => { context.clearRect(0, 0, 1, 1); context.fillStyle = color; context.fillRect(0, 0, 1, 1); return [...context.getImageData(0, 0, 1, 1).data]; };
+      let surface = element, background = [0, 0, 0, 0];
+      while (surface && background[3] < 255) { background = rgb(getComputedStyle(surface).backgroundColor); surface = surface.parentElement; }
+      const light = ([red, green, blue]) => [red, green, blue].map((value) => value / 255).map((value) => value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+        .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+      const [high, low] = [light(rgb(getComputedStyle(element).color)), light(background)].sort((a, b) => b - a);
+      return (high + 0.05) / (low + 0.05);
+    });
+    for (const theme of ["light", "dark"]) {
+      await trackerTheme(theme);
+      for (const selector of [".frt-exec-aging-label", ".frt-exec-aging-value", ".frt-exec-aging-disclosure"])
+        assert.ok(await contrast(selector) >= 4.5, view + " " + theme + " aging text stays readable: " + selector);
+    }
+    for (const width of [1440, 768, 390, 360]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.ok(await cards.evaluateAll((items) => items.every((item) => item.getBoundingClientRect().right <= innerWidth + 1)), view + " aging cards fit " + width);
+    }
+  }
+  console.log("Fund Tracker liquidation aging: executive and OPEX layout and contrast verified in light and dark themes.");
 
   const detailResult={status:'PASS',detail:{
     voucher:report.requests[0].voucher,title:report.requests[0].title,dateNeeded:report.requests[0].dateNeeded,
@@ -584,8 +552,8 @@ try {
       assert.equal(await alert.count(),1);
       assert.match(await alert.innerText(),/2 overdue/);
       assert.ok(await page.evaluate(()=>{const a=document.querySelector("#solid .frt-alert-banner"),b=document.querySelector("#solid .frt-ref-hero");return !!a&&!!b&&!!(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING);}),"deadline alert precedes the overview");
-      assert.ok(await page.evaluate(()=>{const a=document.querySelector("#solid .frt-ref-analytics"),b=document.querySelector("#solid .frt-exec-aging");return !!a&&!!b&&!!(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING);}),"signed aging follows the charts");
-      assert.equal(await page.locator('#solid button[data-frt-section="notifications"], #solid button[data-frt-section="archive"]').count(),0);
+      assert.ok(await page.evaluate(()=>{const a=document.querySelector("#solid .frt-ref-analytics"),b=document.querySelector("#solid [data-frt-solid-registry]");return !!a&&!!b&&!!(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING);}),"the register follows the charts");
+      assert.equal(await page.locator('#solid button[data-frt-section="notifications"], #solid button[data-frt-section="archive"]').count(),2);
       assert.deepEqual(await page.locator("#solid #frt-register-company option").allTextContents(),["All companies","WASS","PSTI","WAO"]);
       if(name==="active"){
         assert.equal(await page.locator("#solid #frt-register-list").inputValue(),"active");
@@ -641,8 +609,8 @@ try {
     assert.deepEqual(await solid.locator(".frt-ref-status").allTextContents(),expected);
     assert.deepEqual(await native.locator(".frt-ref-status").evaluateAll(nodes=>nodes.map(node=>node.className)),
       await solid.locator(".frt-ref-status").evaluateAll(nodes=>nodes.map(node=>node.className)));
-    assert.deepEqual(await native.locator("tbody tr td:nth-child(2)").allTextContents(),model.shown.map(row=>row.companyCode));
-    assert.deepEqual(await solid.locator("tbody tr td:nth-child(2)").allTextContents(),model.shown.map(row=>row.companyCode));
+    assert.deepEqual(await native.locator("tbody tr").evaluateAll(rows=>rows.map(row=>row.dataset.frtOriginCompany)),model.shown.map(row=>row.companyCode));
+    assert.deepEqual(await solid.locator("tbody tr").evaluateAll(rows=>rows.map(row=>row.dataset.frtOriginCompany)),model.shown.map(row=>row.companyCode));
     for(const root of ["#native","#solid"]){
       const select=page.locator(root+' select[name="status"]');
       assert.equal(await select.inputValue(),filter);

@@ -126,10 +126,12 @@ test("native adapter composes the existing signed FRT domain APIs instead of int
   for (const projection of ["projectFRTAccountingSnapshot","projectFRTCompanyProfile","projectFRTWorkflowProgress","projectFRTVoucherSnapshot","validateFRTReceipts","describeFRTBankExecution"]) assert.ok(native.includes(projection), projection);
   assert.equal(native.includes("createClient"), false);
   assert.equal(native.includes(".rpc("), false);
-  assert.ok(solidOverview.includes("frt-batch-liquidate"));
-  assert.ok(solidOverview.includes("clipboard-list"));
+  const solidRegistry=readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerRegistry.tsx",import.meta.url),"utf8");
+  assert.ok(solidRegistry.includes("frt-batch-liquidate"));
+  assert.ok(solidRegistry.includes("clipboard-list"));
+  assert.ok(solidOverview.includes("frt-ui-dialog"));
   const version=solidHost.match(/const HOST_VERSION="([^"]+)";/)?.[1];
-  assert.equal(version,"cp-frt-solidjs-01a4-20261217-frt-approval-button-parity");
+  assert.equal(version,"cp-frt-reference-ui-01-20261217");
   assert.ok(app.includes("fund-tracker-solid-host.js?v="+version));
 });
 

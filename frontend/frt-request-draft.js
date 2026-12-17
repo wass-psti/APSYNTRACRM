@@ -1,6 +1,6 @@
 import {FORM_DISMISS_EVENT} from './form-dismissal.js';
 /** Local-only FRT request draft recovery and duplicate-warning support. */
-import {restoreFRTWizardDraft} from './frt-request-wizard.js?v=cp-ft-dropdown-01a-department-restore-20261209-cp-frt-solidjs-01a4';
+import {restoreFRTWizardDraft} from './frt-request-wizard.js?v=cp-ft-dropdown-01a-department-restore-20261209-cp-frt-reference-ui-01-20261217';
 
 export const FRT_REQUEST_DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
 export const FRT_REQUEST_DRAFT_SAVE_DELAY_MS = 10 * 1000;

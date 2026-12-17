@@ -1,6 +1,8 @@
-const HOST_VERSION="cp-frt-solidjs-01a4-20261217-frt-approval-button-parity";
+const HOST_VERSION="cp-frt-reference-ui-01-20261217";
 const HOST_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-solid-host.js?v='+HOST_VERSION,import.meta.url).href;
 const STYLES_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-solid-host.css?v='+HOST_VERSION,import.meta.url).href;
+
+const FONTS_URL=new URL('./fund-tracker-fonts.css?v='+HOST_VERSION,import.meta.url).href;
 
 let stylesPending=null;
 function loadStylesheet(){
@@ -15,7 +17,10 @@ function loadStylesheet(){
   link.addEventListener('load',()=>{link.dataset.frtSolidStyles='ready';resolve();},{once:true});
   link.addEventListener('error',()=>{link.remove();stylesPending=null;reject(Error('Fund Tracker stylesheet unavailable'));},{once:true});
  });
- documentRef.head.append(link);
+ // Typeface only: text stays readable in the CRM font if it cannot load.
+ const fonts=documentRef.createElement('link');
+ fonts.rel='stylesheet';fonts.href=FONTS_URL;
+ documentRef.head.append(fonts,link);
  return stylesPending;
 }
 async function loadFundTrackerHost(){

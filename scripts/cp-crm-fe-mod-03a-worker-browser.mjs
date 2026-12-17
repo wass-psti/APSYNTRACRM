@@ -134,7 +134,9 @@ try {
               .trim();
           const actionSignature = (element) =>
             [...element.querySelectorAll("button")]
-              .filter((button) => !button.closest("[data-frt-detail-solid],[data-frt-voucher-solid]"))
+              // data-frt-local marks presentation-only Solid controls (sorting, copy, CSV,
+              // filter toggle, company shortcut) that the signed native fallback does not need.
+              .filter((button) => !button.closest("[data-frt-detail-solid],[data-frt-voucher-solid],[data-frt-local]"))
               .map((b) => [
               clean(b.textContent),
               b.disabled,
@@ -299,6 +301,12 @@ try {
                 )
               )
                 throw Error("Row identity/order mismatch");
+              const toggle = host.querySelector("[data-frt-filters-toggle]");
+              const panel = host.querySelector("#frt-filter-panel");
+              if (!toggle || !panel || panel.hidden === (toggle.getAttribute("aria-expanded") === "true"))
+                throw Error("Filter panel state is not announced");
+              if (panel.hidden) toggle.click();
+              if (panel.hidden) throw Error("Filters did not open");
               if (
                 [...host.querySelectorAll(".frt-ref-private")].some(
                   (c) => c.textContent !== "—",
@@ -333,16 +341,19 @@ try {
               if (host.querySelector("img"))
                 throw Error("Unescaped request content");
               const toolbar = host.querySelector(".frt-ref-toolbar");
-              const batchLiquidate = toolbar.querySelector(
+              const tools = host.querySelector(".frt-ref-table-tools");
+              const batchLiquidate = tools.querySelector(
                 'button[data-action="frt-batch-liquidate"]',
               );
-              const bulkApproval = toolbar.querySelector(
+              const bulkApproval = tools.querySelector(
                 'button[data-action="frt-bulk-approve"]',
               );
               if (
                 toolbar.querySelectorAll('button[data-slot="button"]')
-                  .length !== 7 ||
-                toolbar.querySelectorAll("button svg").length !== 7 ||
+                  .length !== 8 ||
+                [...toolbar.querySelectorAll('button[data-slot="button"]')].some((button) => !button.querySelector("svg")) ||
+                !toolbar.querySelector('[data-frt-section="notifications"]') ||
+                !toolbar.querySelector('[data-frt-section="archive"]') ||
                 !bulkApproval ||
                 bulkApproval.disabled ||
                 bulkApproval.title !== "Review selected approvals" ||
@@ -351,7 +362,7 @@ try {
                 batchLiquidate.title !==
                   "Select eligible requests and submit liquidation sequentially"
               )
-                throw Error("Bulk Approval and Batch Liquidate toolbar controls unavailable");
+                throw Error("Reference toolbar or bulk register controls unavailable");
               const form = host.querySelector(".frt-ui-filters"),
                 bounds = form.getBoundingClientRect();
               const controls = [...form.querySelectorAll("input,select")];

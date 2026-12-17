@@ -15,19 +15,18 @@ test('all four native views retain navigation and selected-company semantics wit
   assert.match(html,/class="frt-app-mark" aria-hidden="true"><svg/);
  }
 });
-test('native fallback exposes active and archived register filters without duplicate toolbar entries',()=>{
+test('native fallback exposes active and archived register filters and the reference toolbar',()=>{
  const html=renderFundTrackerNative({result:report});
  assert.match(html,/data-frt-section="new"[^>]*><svg/);
  assert.match(html,/data-frt-section="activity"[^>]*><svg/);
- assert.doesNotMatch(html,/data-frt-section="(?:notifications|archive)"/);
+ assert.equal((html.match(/data-frt-section="(?:notifications|archive)"/g)||[]).length,2);
  assert.match(html,/id="frt-register-list" name="list"[\s\S]*?value="archived"/);
  assert.match(html,/id="frt-register-company" name="in"/);
  assert.match(html,/disabled title="Bulk fund-request import is not connected"><svg/);
- assert.match(html,/disabled title="Domain export is not connected in this phase"><svg/);
 });
-test('native fallback presents deadline alerts before the overview and aging after charts',()=>{
+test('native fallback presents deadline alerts before the overview and the register last',()=>{
  const html=renderFundTrackerNative({result:report});
- const order=['frt-alert-banner','frt-ref-hero','frt-ref-metrics','frt-ref-analytics','frt-exec-aging','frt-ref-table-card'];
+ const order=['frt-alert-banner','frt-ref-hero','frt-ref-metrics','frt-ref-analytics','frt-ref-table-card'];
  const positions=order.map(name=>html.indexOf('class="'+name));
  assert.ok(positions.every((position,index)=>position>=0&&(!index||position>positions[index-1])));
 });

@@ -138,7 +138,7 @@ export async function enhanceFRTVoucherPresentation(host){
  });
  observer.observe(document.body,{childList:true,subtree:true});
  try{
-  const adapter=await import('./fund-tracker-solid-host.js?v=cp-frt-solidjs-01a4-20261217');
+  const adapter=await import('./fund-tracker-solid-host.js?v=cp-frt-reference-ui-01-20261217');
   if(!slot.isConnected){observer.disconnect();return false;}
   mounted=await adapter.mountFundTrackerVoucherNavigation(slot);
   if(!slot.isConnected){mounted?.dispose();observer.disconnect();return false;}

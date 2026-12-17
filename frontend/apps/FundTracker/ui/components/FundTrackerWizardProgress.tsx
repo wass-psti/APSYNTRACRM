@@ -1,10 +1,10 @@
-import { For, onMount } from "solid-js";
+import { For, Show, onMount } from "solid-js";
 import { FundTrackerIcon } from "./FundTrackerIcon";
 type Props = { step: number; editing: boolean; onReady?: () => void };
 const steps = [
-  { label: "Basic Info", icon: "wallet" },
-  { label: "Recipient", icon: "user" },
-  { label: "Details", icon: "file-text" },
+  { label: "Basic Info" },
+  { label: "Recipient" },
+  { label: "Details" },
 ];
 export function FundTrackerWizardProgress(props: Props) {
   onMount(() => props.onReady?.());
@@ -14,7 +14,7 @@ export function FundTrackerWizardProgress(props: Props) {
       const current = () => number === props.step;
       const complete = () => number < props.step;
       return <div role="listitem" data-frt-step-indicator={number} aria-current={current() ? "step" : undefined} class={current() ? "is-active" : complete() ? "is-complete" : ""}>
-        <span><FundTrackerIcon name={complete() ? "check" : item.icon} size={18} /></span><strong>{number}. {item.label}</strong>
+        <span><Show when={complete()} fallback={number}><FundTrackerIcon name="check" size={18} strokeWidth={2.6} /></Show></span><strong>{item.label}</strong>
       </div>;
     }}</For>
   </div>;

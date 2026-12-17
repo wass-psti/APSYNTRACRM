@@ -24,8 +24,8 @@ export function FundTrackerApp(props: Props) {
               when={props.view === "opex"}
               fallback={
                 <>
-                  <FundTrackerOverview result={props.result} model={props.model} busy={props.busy} />
-                  <FundTrackerRegistry result={props.result} model={props.model} detailBusy={props.detailBusy} searchQuery={props.searchQuery} />
+                  <FundTrackerOverview result={props.result} model={props.model} busy={props.busy} searchQuery={props.searchQuery} />
+                  <FundTrackerRegistry result={props.result} model={props.model} busy={props.busy} detailBusy={props.detailBusy} />
                   <FundTrackerDetail result={props.result} detailResult={props.detailResult} detailBusy={props.detailBusy} selectedRequestId={props.selectedRequestId} />
                 </>
               }

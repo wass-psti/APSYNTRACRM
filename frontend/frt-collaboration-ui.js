@@ -25,12 +25,27 @@ export function renderFRTActivityEvents(events,requests,{currentUserId='',curren
    (details.length?'<dl>'+details.map(item=>'<div><dt>'+e(item.label)+'</dt><dd>'+e(item.value)+'</dd></div>').join('')+'</dl>':'')+'</div></li>';
  }).join('')+'</ol>';
 }
-export function renderFRTActivityFilters({companies=[],requests=[],companyCode='',requestId='',action='',search=''}={}){
+const eventTone=action=>/REJECTED|REVOKED|DELETED|BLOCKED/.test(action)?'is-negative':/ARCHIVED|CORRECTED|CHANGED|ASSIGNED|UPDATED/.test(action)?'is-neutral':'is-positive';
+/** Activity Log table; the request detail keeps its compact timeline. */
+export function renderFRTActivityTable(events,requests,{currentUserId='',currentUserName=''}={}){
+ if(!Array.isArray(events)||!events.length)return '<div class="frt-collab-empty">No activity matches these filters.</div>';
+ const requestMap=new Map((Array.isArray(requests)?requests:[]).map(request=>[request.requestId,request]));
+ const stamp=value=>{const parsed=Date.parse(value);return Number.isFinite(parsed)?new Date(parsed).toLocaleString('en-US'):'—';};
+ return '<div class="frt-activity-scroll" role="region" tabindex="0" aria-label="Activity log entries"><table class="frt-activity-table"><thead><tr><th scope="col">Timestamp</th><th scope="col">User</th><th scope="col">Action</th><th scope="col">Details</th></tr></thead><tbody>'+
+  events.map(event=>{const request=requestMap.get(event.requestId),details=frtAuditDetailEntries(event.details);
+   return '<tr data-frt-activity-event><td><time datetime="'+e(event.createdAt)+'">'+e(stamp(event.createdAt))+'</time></td><td>'+e(frtActorLabel(event.userId,{currentUserId,currentUserName}))+'</td>'+
+    '<td><span class="frt-activity-code '+eventTone(String(event.action||''))+'" title="'+e(event.action)+'">'+e(frtEventLabel(event.action))+'</span></td>'+
+    '<td><strong>'+e(request?.title||event.requestId)+'</strong>'+(request?'<span>'+e(request.voucher)+'</span>':'')+details.map(item=>'<span>'+e(item.label)+': '+e(item.value)+'</span>').join('')+'</td></tr>';
+  }).join('')+'</tbody></table></div>';
+}
+export function renderFRTActivityFilters({companies=[],requests=[],companyCode='',requestId='',action='',search='',canExport=false}={}){
  const actions=['REQUEST_CREATED','FINANCE_APPROVED','REQUEST_REJECTED','GM_VERIFIED','BANK_EXECUTION_RECORDED','LIQUIDATION_SUBMITTED','LIQUIDATION_APPROVED','COMMENT_ADDED','FINANCE_APPROVAL_REVOKED','GM_VERIFICATION_REVOKED','REQUEST_CLOSED','REQUEST_ARCHIVED','REQUEST_FILING_STATUS_CHANGED','REQUEST_DATE_CORRECTED','REQUEST_PERSON_ASSIGNED'];
- return '<form class="frt-collab-filters" data-frt-activity-filters><label><span>Company</span><select name="companyCode">'+companies.map(company=>'<option value="'+e(company.code)+'"'+(company.code===companyCode?' selected':'')+'>'+e(company.name)+' ('+e(company.code)+')</option>').join('')+'</select></label>'+
+ return '<form class="frt-collab-filters" data-frt-activity-filters><label class="frt-collab-search"><span>Search</span>'+icon('search')+'<input name="search" type="search" maxlength="80" value="'+e(search)+'" placeholder="Search logs..."/></label>'+
+  '<label><span>Action</span><select name="action"><option value="">All Actions</option>'+actions.map(value=>'<option value="'+value+'"'+(action===value?' selected':'')+'>'+e(frtEventLabel(value))+'</option>').join('')+'</select></label>'+
+  '<label><span>Company</span><select name="companyCode">'+companies.map(company=>'<option value="'+e(company.code)+'"'+(company.code===companyCode?' selected':'')+'>'+e(company.name)+' ('+e(company.code)+')</option>').join('')+'</select></label>'+
   '<label><span>Request</span><select name="requestId"><option value="">All requests</option>'+requests.map(request=>'<option value="'+e(request.requestId)+'"'+(request.requestId===requestId?' selected':'')+'>'+e(request.voucher)+' · '+e(request.title)+'</option>').join('')+'</select></label>'+
-  '<label><span>Action</span><select name="action"><option value="">All actions</option>'+actions.map(value=>'<option value="'+value+'"'+(action===value?' selected':'')+'>'+e(frtEventLabel(value))+'</option>').join('')+'</select></label>'+
-  '<label class="frt-collab-search"><span>Search</span><input name="search" type="search" maxlength="80" value="'+e(search)+'" placeholder="Action, voucher, reason…"/></label><button type="submit">'+icon('filter')+'<span>Apply filters</span></button></form>';
+  '<button type="submit">'+icon('filter')+'<span>Apply filters</span></button>'+
+  '<button type="button" class="frt-collab-export" data-frt-activity-export'+(canExport?'':' disabled')+'>'+icon('download')+'<span>Export CSV</span></button></form>';
 }
 export function renderFRTNotificationSummary(aging){
  if(!aging)return '';
