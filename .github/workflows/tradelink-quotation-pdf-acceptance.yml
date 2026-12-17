@@ -13,7 +13,6 @@ on:
       - 'frontend/tests/tradelink-saved-document-output.test.mjs'
       - 'scripts/cp-tl-pdf-description-capacity-browser.mjs'
       - 'scripts/cp-tl-pdf-description-capacity-verify.swift'
-      - 'frontend/tests/tradelink-saved-document-output.test.mjs'
       - 'frontend/tests/tradelink-gm-approval-policy.test.mjs'
       - 'frontend/tests/tradelink-pdf-issuance-contract.test.mjs'
       - 'scripts/cp-tl-quotation-print-browser.mjs'
@@ -21,17 +20,6 @@ on:
       - '.github/workflows/tradelink-quotation-pdf-acceptance.yml'
   pull_request:
     paths:
-      - 'frontend/tradelink-quotation-redesign.css'
-      - 'frontend/tradelink/quotation-print.js'
-      - 'frontend/tradelink-saved-document-output.js'
-      - 'frontend/apsyntra-styles.bundle.css'
-      - 'frontend/tradelink-application.css'
-      - 'frontend/tests/tradelink-saved-document-output.test.mjs'
-      - 'scripts/cp-tl-pdf-description-capacity-browser.mjs'
-      - 'scripts/cp-tl-pdf-description-capacity-verify.swift'
-      - 'scripts/cp-tl-quotation-print-browser.mjs'
-      - 'scripts/cp-tl-quotation-print-verify.swift'
-      - '.github/workflows/tradelink-quotation-pdf-acceptance.yml'
   workflow_dispatch:
 permissions:
   contents: read

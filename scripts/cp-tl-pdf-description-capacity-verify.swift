@@ -21,7 +21,7 @@ for record in records {
   let bounds=page.bounds(for:.mediaBox)
   precondition(bounds.width>0 && bounds.height>0,"Invalid PDF page dimensions for "+type)
  }
- let actual=compact(pages.map{$0.string ?? ""}.joined(separator:"\\n"))
+ let actual=compact(pages.map{$0.string ?? ""}.joined(separator:String(UnicodeScalar(10)!)))
  precondition(occurrences(expected,in:actual)==1,
   "Complete 20,000-character content missing, truncated or duplicated in "+type)
  if type != "packing-unbroken" {
