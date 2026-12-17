@@ -31,6 +31,21 @@ test("all seven sections route to native React components",()=>{
  assert.match(app,/data-fueltrack-renderer=\{nativeSection \? "react" : "legacy-bridge"\}/);
  assert.doesNotMatch(app,/React owns Dashboard, Analytics, All Requests and New Fuel Request/);
 });
+test("LightFuels exposes permanent-delete selection, confirmation and cleanup retry controls",()=>{
+ const component=readFileSync(new URL("../apps/FuelTrack/ui/components/FuelTrackLightFuels.tsx",import.meta.url),"utf8");
+ assert.match(component,/data-ft3-delete-select/);
+ assert.match(component,/data-action="ft3-delete-one"/);
+ assert.match(component,/data-action="ft3-delete-select-all">Select All/);
+ assert.match(component,/data-action="ft3-delete-clear"/);
+ assert.match(component,/data-action="ft3-delete-selected"/);
+ assert.match(component,/data-action="ft3-delete-cleanup-retry"/);
+ assert.match(component,/role="alertdialog"/);
+ assert.match(component,/This action cannot be undone/);
+ assert.match(component,/data-action="ft3-delete-cancel"/);
+ assert.match(component,/data-action="ft3-delete-confirm"/);
+ assert.match(component,/actionEnabled\?/);
+ assert.match(component,/deleteConfirm\?/);
+});
 test("React styles cover responsive layouts, dark theme and reduced motion",()=>{
  const css=readFileSync(new URL("../apps/FuelTrack/ui/styles.css",import.meta.url),"utf8");
  for(const value of ["@media(max-width:1050px)","@media(max-width:760px)","@media(max-width:520px)","@media(max-width:390px)",'data-aps-monday-theme="dark"',"prefers-reduced-motion:reduce"])assert.ok(css.includes(value),value);
