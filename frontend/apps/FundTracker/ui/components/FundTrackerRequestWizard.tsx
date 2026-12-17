@@ -19,6 +19,7 @@ type Props = {
 export type WizardController = {
   getStep: () => number;
   setStep: (step: number) => void;
+  setCompleted: (completed: boolean[]) => void;
   appendExpense: () => void;
   removeExpense: (number: number) => void;
   restoreExpenses: (items: Expense[]) => void;
@@ -116,11 +117,13 @@ const stepNames = ["Basic Info", "Recipient", "Details"];
 const introNames = ["Set up basic request information", "Configure payment recipient", "Add description and references"];
 export function FundTrackerRequestWizard(props: Props) {
   const [step, setStep] = createSignal(1);
+  const [completed, setCompleted] = createSignal<boolean[]>([]);
   const [rows, setRows] = createSignal<Row[]>([{ number: 1, category: "", amount: "" }]);
   let entry = 1;
   props.onController({
     getStep: step,
     setStep: (next) => { if (Number.isInteger(next) && next >= 1 && next <= 3) setStep(next); },
+    setCompleted,
     appendExpense: () => { if (rows().length < 100) setRows(previous => [...previous, { number: ++entry, category: "", amount: "" }]); },
     removeExpense: (number) => { if (number > 1) setRows(previous => previous.filter(row => row.number !== number)); },
     restoreExpenses: (items) => {
@@ -132,7 +135,7 @@ export function FundTrackerRequestWizard(props: Props) {
     <div class="frt-wizard-intro" data-frt-wizard-mode={props.editing ? "edit" : "new"}>
       <p>{introNames[step() - 1]}</p><span class="frt-wizard-status">Filing status: {props.editing && props.filingStatus === "FILED" ? "Filed" : "Not Filed"}</span>
     </div>
-    <div data-frt-wizard-progress=""><FundTrackerWizardProgress step={step()} editing={props.editing} /></div>
+    <div data-frt-wizard-progress=""><FundTrackerWizardProgress step={step()} completed={completed()} editing={props.editing} /></div>
     <div class="frt-wizard-scroll">
       <section class="frt-wizard-page" data-frt-step="1" aria-label="Basic Info" hidden={step() !== 1}>
         <div class="frt-wizard-grid">

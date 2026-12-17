@@ -67,7 +67,8 @@ try{
  const getStep=`Number([...document.querySelectorAll('[data-frt-step]')].find(x=>!x.hidden)?.dataset.frtStep)`;
  assert.equal(await page.eval(getStep),1);
  await page.eval("document.querySelector('.frt-wizard-next').click()");
- assert.equal(await page.eval(getStep),1,'empty required step must not advance');
+ assert.equal(await page.eval(getStep),2,'steps open before they are complete');
+ await page.eval("document.querySelector('.frt-wizard-back').click()");
  await page.eval(`(()=>{
   const put=(name,value)=>{const el=document.querySelector('[name="'+name+'"]');el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}))};
   put('companyCode','WASS');put('dateNeeded','2026-11-30');put('fundSource','CASH IN BANK – WASS – BPI');

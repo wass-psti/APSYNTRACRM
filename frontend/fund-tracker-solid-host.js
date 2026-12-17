@@ -1,4 +1,4 @@
-const HOST_VERSION="cp-frt-request-controls-02a-20261217";
+const HOST_VERSION="cp-frt-wizard-navigation-03a-20261217";
 const HOST_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-solid-host.js?v='+HOST_VERSION,import.meta.url).href;
 const STYLES_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-solid-host.css?v='+HOST_VERSION,import.meta.url).href;
 
@@ -145,6 +145,8 @@ export async function mountFundTrackerWizardProgress(container,props){
  try{
   const host=await loadFundTrackerHost();
   if(!container.isConnected)return null;
+  // Rendering appends, so the native steps must go first or both would show.
+  container.replaceChildren();
   mounted=host.mountFundTrackerWizardProgress(container,props);
   if(!container.querySelector('[data-frt-wizard-solid]'))throw Error('Wizard progress unavailable');
   return mounted;

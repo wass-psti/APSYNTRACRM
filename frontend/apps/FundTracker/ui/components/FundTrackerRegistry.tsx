@@ -91,7 +91,7 @@ function ArchivedRequests(props: { model: any; role: string }) {
       <Show when={props.model.archive?.busy && !props.model.archive?.loaded}><p class="frt-ref-loading" role="status">Loading archived requests…</p></Show>
       <Show when={props.model.archive?.loaded && !props.model.archive?.busy && rows().length === 0}><p class="frt-archive-empty" role="status">No archived requests match the current filters.</p></Show>
       <div class="frt-archive-toolbar">
-        <label class="frt-archive-search" for="frt-archive-search"><span>Search archive</span><span class="frt-archive-search-control"><FundTrackerIcon name="search" /><input id="frt-archive-search" type="search" maxlength="120" placeholder="Request name, voucher or status" value={search()} onInput={(event) => setSearch(event.currentTarget.value)} /></span></label>
+        <label class="frt-archive-search" for="frt-archive-search"><span>Search archive</span><span class="frt-archive-search-control"><FundTrackerIcon name="search" /><input id="frt-archive-search" type="search" data-aps-search-native="" maxlength="120" placeholder="Request name, voucher or status" value={search()} onInput={(event) => setSearch(event.currentTarget.value)} /></span></label>
         <label class="frt-archive-status-filter" for="frt-archive-status"><span>Request status</span><select id="frt-archive-status" value={status()} onChange={(event) => setStatus(event.currentTarget.value)}><option value="">All statuses</option><For each={statuses()}>{(item) => <option value={item}>{archiveStatusLabel(item)}</option>}</For></select></label>
         <p class="frt-archive-results" role="status" aria-live="polite">Showing {rows().length} of {(props.model.archive?.requests || []).length} archived requests</p>
       </div>

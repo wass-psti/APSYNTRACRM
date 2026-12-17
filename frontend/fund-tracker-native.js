@@ -9,8 +9,8 @@ import {
   loadFRTFinanceReadOnly,
   projectFRTAging,
   searchFRTRequestsReadOnly,
-} from "./frt-finance-readonly.js?v=cp-frt-request-controls-02a-20261217";
-import { createSignedFRTRequest, updateSignedFRTFiling } from "./frt-filing-workflow.js?v=cp-frt-request-controls-02a-20261217";
+} from "./frt-finance-readonly.js?v=cp-frt-wizard-navigation-03a-20261217";
+import { createSignedFRTRequest, updateSignedFRTFiling } from "./frt-filing-workflow.js?v=cp-frt-wizard-navigation-03a-20261217";
 import { updateFRTRequestDate } from "./frt-board-date-edit.js";
 import { loadFRTPayeeCorrection, saveFRTPayeeCorrection } from "./frt-payee-correction.js";
 import { loadFRTPersonAssignment, saveFRTPersonAssignment } from "./frt-board-person-assignment.js";
@@ -27,7 +27,7 @@ import {
   loadFRTDeadlineSnapshots,
   loadFRTAgingSummary,
 } from "./frt-collaboration.js";
-import { loadFRTArchive, restoreFRTRequest } from "./frt-archive.js?v=cp-frt-request-controls-02a-20261217";
+import { loadFRTArchive, restoreFRTRequest } from "./frt-archive.js?v=cp-frt-wizard-navigation-03a-20261217";
 import { archiveFRTRequest, deleteFRTRequest, importFRTRequests } from "./frt-request-controls.js";
 import { loadFRTVoucher, runFRTVoucherRead } from "./frt-voucher.js";
 import { loadFRTRequestDetailReadOnly } from "./frt-finance-workflow.js";
