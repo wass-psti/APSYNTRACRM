@@ -29,12 +29,19 @@ function boardDesignFixture(){
   '<body><div id="app"><main class="aps-board-shell aps-board-reference-design">'+
   '<div class="main-content"><div class="page-head"><h1>Board design test fixture</h1></div>'+
   '<div class="tabs board-draggable-tabs"><a class="tab active">Board items</a></div>'+
-  '<div class="toolbar board-customize-toolbar"><button type="button" class="primary">New item</button>'+
-  '<div class="search-wrap board-toolbar-search"><input id="search-board-items" class="search-input" aria-label="Search board items"></div>'+
-  '<details class="board-tool-menu"><summary>Filter</summary><div class="board-tool-menu-panel">Status</div></details></div>'+
-  '<div class="group-heading" data-board-reference-tone="1"><h3>Test Group 4</h3><small>1 Item</small></div>'+
+  '<div class="toolbar board-customize-toolbar"><button type="button" class="primary" data-action="new-item">New item</button>'+
+  '<div class="search-wrap board-toolbar-search"><svg class="board-toolbar-search-icon" width="16" height="16" aria-hidden="true"></svg>'+
+  '<input id="search-board-items" class="search-input" aria-label="Search board items" placeholder="Search"></div>'+
+  ['Person','Filter','Sort','Hide','Group by'].map(label=>'<details class="board-tool-menu"><summary>'+label+
+   '</summary><div class="board-tool-menu-panel">Options</div></details>').join('')+'</div>'+
+  '<div class="group-heading" data-board-reference-tone="1" data-group-collapsed="false">'+
+  '<button class="board-group-toggle" type="button" aria-label="Collapse group">▾</button>'+
+  '<h3>Duplicate of Duplicate of Test Group 4</h3><small>1 Item</small>'+
+  '<details class="board-group-actions"><summary aria-label="Group actions">⋮</summary></details></div>'+
   boardTable({columns,rows,groupId:'design-fixture',selection:{enabled:true},virtualize:false})+
-  '</div></main></div></body></html>';
+  '</div></main></div><script type="module">'+
+  'import {startSearchExperience} from "/frontend/search-experience.js";startSearchExperience(document.getElementById("app"));'+
+  '</script></body></html>';
 }
 function groupSummaryFixture(){
  const columns=[{key:'record',title:'Work Order'},{key:'status',title:'Status'},{key:'col:hours',title:'Hours'}];
@@ -105,6 +112,8 @@ const server=createServer(async(req,res)=>{
   '/frontend/apps/ProjectLeads/registration.js',
   '/frontend/tests/fixtures/board-virtual-browser.html',
   '/frontend/board/presentation/presentation.js','/frontend/board/presentation/window.js',
+  '/frontend/search-experience.js','/frontend/action-menu-experience.js','/frontend/select-experience.js',
+  '/frontend/foreground-overlay.js','/frontend/dropdown-manager.js','/frontend/lucide-icons.js',
   '/frontend/styles.css','/frontend/apsyntra-styles.bundle.css'
  ]);
  const file=resolve(root,'.'+pathname);
@@ -279,16 +288,53 @@ async function run(){
   console.log('BROWSER_PERFORMANCE_PASS: direct_reads=5 cached_reads=1 reduction=80% (synthetic fixture, not production latency)');
   console.log('BROWSER_SYNC_PASS: second tab independently fetched updated board after mutation');
   const design=await openTab('http://127.0.0.1:'+port+'/fixture/board-design',
-   "document.readyState==='complete'");
-  for(const width of [1440,950,390]){
+   "document.readyState==='complete'&&!!document.querySelector('.aps-search-field')");
+  for(const width of [1440,950,390,320]){
    await design.call('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:false});
    for(const theme of ['light','dark']){
-    const state=await design.evaluate(`(()=>{
+    const state=await design.evaluate(`(async()=>{
      document.documentElement.dataset.apsMondayTheme=${JSON.stringify(theme)};
      const main=document.querySelector('main'), content=main.querySelector('.main-content');
      const heading=main.querySelector('.group-heading h3'), panel=main.querySelector('.board-group-panel');
      const table=main.querySelector('table'), scroll=main.querySelector('.board-group-scroll');
-     const filter=main.querySelector('.board-tool-menu'), details=filter.querySelector('summary');
+     const filter=main.querySelectorAll('.board-tool-menu')[1], details=filter.querySelector('summary');
+     const search=main.querySelector('#search-board-items'), add=main.querySelector('[data-action="new-item"]');
+     const searchWrap=search.closest('.board-toolbar-search');
+     const mark=searchWrap.querySelector('.aps-search-mark'), oldMark=searchWrap.querySelector('.board-toolbar-search-icon');
+     const rect=el=>el.getBoundingClientRect();
+     search.value='A long search value to check clear-button spacing';
+     search.dispatchEvent(new Event('input',{bubbles:true}));
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+     const clear=searchWrap.querySelector('.aps-search-clear');
+     const fitsClear=!clear.hidden&&rect(clear).right<=rect(search).right&&
+      rect(search).right-parseFloat(getComputedStyle(search).paddingRight)<=rect(clear).left;
+     clear.click();
+     const clearsSearch=search.value==='';
+     search.blur();
+     const oneIcon=rect(mark).width>0&&getComputedStyle(oldMark).display==='none';
+     const aligned=Math.abs(rect(add).height-rect(search).height)<1&&
+      Math.abs(rect(details).height-rect(search).height)<1;
+     const primaryEmphasis=getComputedStyle(add).backgroundColor!==
+      getComputedStyle(search).backgroundColor&&getComputedStyle(add).backgroundColor!=='rgba(0, 0, 0, 0)';
+     const lightness=color=>color.match(/\\d+/g).slice(0,3).reduce((sum,value,index)=>{
+      const c=Number(value)/255;
+      return sum+[0.2126,0.7152,0.0722][index]*(c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4);
+     },0);
+     const contrast=(a,b)=>{
+      const values=[lightness(a)+0.05,lightness(b)+0.05];
+      return Math.max(...values)/Math.min(...values);
+     };
+     const tab=main.querySelector('.tab.active');
+     // Theme changes animate; measure the final colors, not a transition frame.
+     await new Promise(resolve=>requestAnimationFrame(resolve));
+     await Promise.allSettled([add,tab].flatMap(el=>el.getAnimations().map(animation=>animation.finished)));
+     const readable=contrast(getComputedStyle(add).color,getComputedStyle(add).backgroundColor)>=4.5&&
+      contrast(getComputedStyle(tab).color,getComputedStyle(content).backgroundColor)>=4.5;
+     const sharesTopRow=innerWidth>600||Math.abs(rect(add).top-rect(search).top)<1;
+     const groupActions=main.querySelector('.board-group-actions summary');
+     const groupFits=rect(heading).right<=rect(groupActions).left&&rect(groupActions).right<=rect(panel).right;
+     const mobileTargets=innerWidth>600||[add,search,groupActions,main.querySelector('.board-group-toggle'),
+      ...main.querySelectorAll('.board-tool-menu > summary')].every(el=>rect(el).height>=44);
      const bg=getComputedStyle(content).backgroundColor;
      const geometry=[getComputedStyle(panel).borderInlineStartWidth,getComputedStyle(heading).fontSize,getComputedStyle(panel).borderTopLeftRadius];
      const scoped=getComputedStyle(panel).borderInlineStartWidth==='5px'&&
@@ -304,14 +350,15 @@ async function run(){
      main.classList.remove('aps-board-reference-design');
      const unscoped=getComputedStyle(heading).fontSize!=='18px';
      main.classList.add('aps-board-reference-design');
-     return {geometry,bg,scoped,pad,menuWorks,moved,sameRow,noPageOverflow,unscoped};
+     return {geometry,bg,scoped,pad,menuWorks,moved,sameRow,noPageOverflow,unscoped,oneIcon,fitsClear,clearsSearch,aligned,primaryEmphasis,readable,sharesTopRow,groupFits,mobileTargets};
     })()`);
     assert.deepEqual(state,{geometry:['5px','18px','2px'],bg:theme==='dark'?'rgb(20, 24, 33)':'rgb(255, 255, 255)',
      scoped:true,pad:width>1024?40:width>600?20:12,menuWorks:true,moved:true,
-     sameRow:true,noPageOverflow:true,unscoped:true},theme+' '+width+' board reference design');
+     sameRow:true,noPageOverflow:true,unscoped:true,oneIcon:true,fitsClear:true,clearsSearch:true,
+     aligned:true,primaryEmphasis:true,readable:true,sharesTopRow:true,groupFits:true,mobileTargets:true},theme+' '+width+' board reference design');
    }
   }
-  console.log('BOARD_REFERENCE_DESIGN_PASS: layout, mobile scroll and theme at 1440/950/390');
+  console.log('BOARD_REFERENCE_DESIGN_PASS: single search icon, aligned touch controls, mobile scroll and theme at 1440/950/390/320');
   const rollup=await openTab('http://127.0.0.1:'+port+'/fixture/board-group-summary',
    "document.readyState==='complete'");
   for(const width of [1280,390]){

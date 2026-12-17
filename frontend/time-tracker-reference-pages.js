@@ -8,6 +8,7 @@ import {formatTimeTrackerClock as clock,formatTimeTrackerDateTime} from './time-
 import {classifyTimeTrackerMonitor,formatMonitorDuration,summarizeTimeTrackerMonitorHistory} from './time-tracker-monitor.js';
 import {memberAvatarContent} from './member-avatars.js';
 import {timeTrackerLogRowsForSnapshot,timeTrackerLogHours,timeTrackerLogOtDays} from './time-tracker-log.js';
+import {timeTrackerReportLeaveRows,timeTrackerReportLeaveHours,timeTrackerReportLeaveLabel} from './apps/TimeTracker/time-tracker-report-leave.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const H=3600000,D=86400000;
 const dayMs=d=>Date.parse(d+'T00:00:00Z');
@@ -121,8 +122,11 @@ export function renderReferenceOverview(snapshot,now,filters={}){
  return wrap('overview',body+panel('Today’s attendance records',controls+sessionTable(selected),btn('Export attendance','tt-overview-export',selected.length?'':'disabled'))+
  '<div class="ttr-grid">'+panel('Clock-ins by hour',bars((o.hourly||[]).map(x=>({label:x.hour+':00',value:x.count}))))+panel('Active work locations',table(['Location','Employees'],(o.locations||[]).map(x=>[esc(x.location),esc(x.count)])))+'</div>');
 }
-export function renderReferenceReports(snapshot,now,period,filters={},busy=false){
- const source=rowsOf(snapshot),rs=filterTimeTrackerReportRows(source,{period,filters,now});
+export function renderReferenceReports(snapshot,now,period,filters={},busy=false,leave=null){
+ // CP-TT-REPORTS-LEAVE-41: approved leave joins the attendance rows (9h regular when paid).
+ const attendance=rowsOf(snapshot),leaveRows=timeTrackerReportLeaveRows(leave?.data,attendance);
+ const source=[...attendance,...leaveRows],rs=filterTimeTrackerReportRows(source,{period,filters,now});
+ const work=rs.filter(r=>!r.leave),leaveShown=rs.filter(r=>r.leave);
  const names=[...new Map(source.filter(r=>r.ownerId).map(r=>[r.ownerId,r.name||'Signed member']))].sort((a,b)=>a[1].localeCompare(b[1])||a[0].localeCompare(b[0]));
  const today=manilaDay(now);
  const options=[['','All authorized employees'],...names.map(([id,name])=>[id,name+(names.filter(x=>x[1]===name).length>1?' ('+id+')':'')])];
@@ -137,26 +141,29 @@ export function renderReferenceReports(snapshot,now,period,filters={},busy=false
  // CP-TT-REPORTS-40: Regular / OT / Total per record, the same split the Log uses
  // (paid OT from the OT ledger or approved request; Regular is the rest of the day).
  const otDays=timeTrackerLogOtDays(snapshot?.otRequests||[]);
- const split=new Map(rs.map(r=>[r,timeTrackerLogHours(r,otDays)]));
- const total=key=>rs.reduce((n,r)=>{const v=split.get(r)[key];return n+(completed(r)&&Number.isFinite(v)?v:0);},0);
+ const split=new Map(rs.map(r=>[r,r.leave?timeTrackerReportLeaveHours(r):timeTrackerLogHours(r,otDays)]));
+ const counted=r=>!!r.leave||completed(r);
+ const total=key=>rs.reduce((n,r)=>{const v=split.get(r)[key];return n+(counted(r)&&Number.isFinite(v)?v:0);},0);
  const regularTotal=total('regularMs'),otTotal=total('overtimeMs');
- const cell=(r,key)=>{const v=split.get(r)[key];return completed(r)&&Number.isFinite(v)?hours(v):'—';};
- const credited=regularTotal+otTotal,summary=summarizeTimeTrackerReports(rs),late=summary.late;
- const onTime=rs.filter(r=>r.classification==='On time').length,unclassified=rs.length-onTime-late;
+ const cell=(r,key)=>{const v=split.get(r)[key];return counted(r)&&Number.isFinite(v)?hours(v):'—';};
+ const credited=regularTotal+otTotal,summary=summarizeTimeTrackerReports(work),late=summary.late;
+ const onTime=work.filter(r=>r.classification==='On time').length,unclassified=work.length-onTime-late;
+ const paidLeaveDays=leaveShown.filter(r=>r.leave.paid&&!r.leave.conflict).length;
  const weeks=new Map();
- for(const r of rs){const w=weekStart(manilaDay(r.clockIn));const t=split.get(r).totalMs;weeks.set(w,(weeks.get(w)||0)+(completed(r)&&Number.isFinite(t)?t:0));}
+ for(const r of rs){const w=weekStart(manilaDay(r.clockIn));const t=split.get(r).totalMs;weeks.set(w,(weeks.get(w)||0)+(counted(r)&&Number.isFinite(t)?t:0));}
  const short=d=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric'}).format(new Date(dayMs(d)));
  const weekly=[...weeks].sort((a,b)=>a[0].localeCompare(b[0])).slice(-12).map(([d,v])=>({label:short(d)+'–'+short(dayAt(d,6)),value:v/H,display:hours(v)}));
- const breakdown=[{label:'On time',value:onTime},{label:'Late',value:late},{label:'Unclassified',value:unclassified}];
+ const breakdown=[{label:'On time',value:onTime},{label:'Late',value:late},{label:'Unclassified',value:unclassified},...(leaveShown.length?[{label:'Leave',value:leaveShown.length}]:[])];
  const body=header('Reports','Review attendance and hours worked.',btn('↓ Export report','tt-export',rs.length&&!busy?'':'disabled',true))+
- fields+metrics([['Regular hours',hours(regularTotal),'Completed sessions'],['Overtime hours',hours(otTotal),'Paid OT · completed sessions'],['Total hours',hours(credited),'Regular + overtime'],['Late arrivals',late,summary.onTimeRate===null?'Recorded arrivals':summary.onTimeRate+'% on time']])+
+ fields+metrics([['Regular hours',hours(regularTotal),paidLeaveDays?'Includes '+paidLeaveDays+' paid leave day'+(paidLeaveDays===1?'':'s'):'Completed sessions'],['Overtime hours',hours(otTotal),'Paid OT · completed sessions'],['Total hours',hours(credited),'Regular + overtime'],['Late arrivals',late,summary.onTimeRate===null?'Recorded arrivals':summary.onTimeRate+'% on time']])+
  '<div class="ttr-grid ttr-grid-wide">'+panel('Hours per week',weekly.length?bars(weekly):'<p class="ttr-note">No attendance in this range.</p>','<span>Regular + overtime</span>')+
  panel('Status breakdown',rs.length?donut(breakdown,rs.length,'records'):'<p class="ttr-note">No matching attendance records.</p>','<span>'+rs.length+' records</span>')+'</div>'+
  '<section class="ttr-panel ttr-report-records" aria-label="Attendance records">'+table(['Employee','Date ↓','Clock in','Clock out','Regular','OT','Total','Status'],rs.map(r=>{
+  if(r.leave)return [avatar(r.name,r),esc(dayLabel(manilaDay(r.clockIn))),'<span class="ttr-muted">On leave</span>','—',esc(cell(r,'regularMs')),esc(cell(r,'overtimeMs')),'<strong>'+esc(cell(r,'totalMs'))+'</strong>',chip(timeTrackerReportLeaveLabel(r),r.leave.conflict?'warn':r.leave.paid?'leave':'neutral')];
   const status=r.status==='Active'?'Active':r.classification==='On time'?'On time':r.classification==='Late'?'Late':r.status||'Unknown';
   return [avatar(r.name,r),esc(dayLabel(manilaDay(r.clockIn))),esc(clock(r.clockIn)),esc(r.clockOut?clock(r.clockOut):'—'),esc(cell(r,'regularMs')),esc(cell(r,'overtimeMs')),'<strong>'+esc(cell(r,'totalMs'))+'</strong>',chip(status,status==='On time'?'good':status==='Late'?'warn':'neutral')];
- }))+'<p class="ttr-note">'+rs.length+' matching sessions · Philippine Time</p></section>'+
- '<p class="ttr-note">Regular and OT follow the Log: OT is paid overtime (approved request, minus the 30-minute break at 4 hours or more); Regular is the rest of the day. Active sessions are not counted until they close. CSV uses the same filters and columns.</p>';
+ }))+'<p class="ttr-note">'+work.length+' matching sessions'+(leaveShown.length?' · '+leaveShown.length+' leave day'+(leaveShown.length===1?'':'s'):'')+' · Philippine Time</p></section>'+
+ '<p class="ttr-note">Regular and OT follow the Log: OT is paid overtime (approved request, minus the 30-minute break at 4 hours or more); Regular is the rest of the day. Active sessions are not counted until they close. Approved leave with pay counts as a 9-hour regular shift per working day; without pay counts 0; a leave day with a clock-in is flagged for HR and counts 0 leave hours.'+(leave&&!leave.data?' <strong>'+esc(leave.error?'Leave could not be loaded; totals exclude leave.':'Loading approved leave…')+'</strong>':'')+' CSV uses the same filters and columns.</p>';
  return wrap('reports',body);
 }
 export function renderReferenceCalendar(snapshot,now,month,selectedDay){

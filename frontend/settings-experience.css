@@ -1178,6 +1178,8 @@ html[data-aps-monday-theme="dark"] #app .tt-native .tt-reference-pages{
 #app .tt-native .tt-reference-pages .ttr-donut-0{stroke:var(--ttr-accent)}
 #app .tt-native .tt-reference-pages .ttr-donut-1{stroke:#e4a000}
 #app .tt-native .tt-reference-pages .ttr-donut-2{stroke:#c4c9d8}
+#app .tt-native .tt-reference-pages .ttr-donut-3{stroke:#1aa37a}
+#app .tt-native .tt-reference-pages .ttr-key-3{background:#1aa37a}
 #app .tt-native .tt-reference-pages .ttr-legend{display:grid;gap:10px}
 #app .tt-native .tt-reference-pages .ttr-legend>div{display:grid;grid-template-columns:10px 1fr auto;align-items:center;gap:8px;font-size:13px}
 #app .tt-native .tt-reference-pages .ttr-legend i{height:10px;border-radius:3px}
@@ -1194,6 +1196,9 @@ html[data-aps-monday-theme="dark"] #app .tt-native .tt-reference-pages{
 #app .tt-native .tt-reference-pages .ttr-chip{display:inline-flex;align-items:center;border-radius:999px;padding:4px 10px;background:var(--ttr-neutral);color:var(--ttr-muted);font-size:12px;font-weight:650;line-height:1.15}
 #app .tt-native .tt-reference-pages .ttr-chip.ttr-good{background:var(--ttr-green-bg);color:var(--ttr-green)}
 #app .tt-native .tt-reference-pages .ttr-chip.ttr-warn{background:var(--ttr-warn-bg);color:var(--ttr-warn)}
+/* CP-TT-REPORTS-LEAVE-41: approved leave rows. */
+#app .tt-native .tt-reference-pages .ttr-chip.ttr-leave{background:var(--ttr-soft);color:var(--ttr-accent)}
+#app .tt-native .tt-reference-pages .ttr-muted{color:var(--ttr-muted)}
 #app .tt-native .tt-reference-pages .ttr-attention>div{display:flex;align-items:center;gap:8px;padding:12px 20px;border-top:1px solid var(--ttr-line);font-size:13px}
 #app .tt-native .tt-reference-pages .ttr-attention>div strong{flex:1;min-width:0}
 #app .tt-native .tt-reference-pages .ttr-attention .ttr-button{border:0;color:var(--ttr-accent);padding-inline:4px}
