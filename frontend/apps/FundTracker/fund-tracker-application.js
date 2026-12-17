@@ -96,6 +96,9 @@ export function parseFundTrackerApplicationRoute(hash = FUND_TRACKER_APPLICATION
   const requestedPage = Number(params.get("page") || 0);
   const requestedAction = params.get("action") || "";
   const requestedSection = params.get("section") || "";
+  // CP-FRT-REGISTER-43: register-only filters, separate from the requesting company.
+  const requestedList = params.get("list") || "";
+  const requestedIn = params.get("in") || "";
   const dateFrom = params.get("from") || "";
   const dateTo = params.get("to") || "";
 
@@ -111,6 +114,8 @@ export function parseFundTrackerApplicationRoute(hash = FUND_TRACKER_APPLICATION
     page: Number.isSafeInteger(requestedPage) && requestedPage >= 0
       ? Math.min(requestedPage, 1000)
       : 0,
+    archived: requestedList === "archived",
+    registerCompany: companyCodePattern.test(requestedIn) ? requestedIn : "",
     action: actions.has(requestedAction) ? requestedAction : "",
     section: sections.has(requestedSection) ? requestedSection : "",
     query: String(params.get("q") || "").trim().slice(0, 120),
@@ -153,6 +158,8 @@ export function fundTrackerApplicationHref({
   query = "",
   action = "",
   section = "",
+  archived = false,
+  registerCompany = "",
 } = {}) {
   const route = recordId && companyCode
     ? fundTrackerRecordHref(recordCompanyCode || companyCode, recordId)
@@ -170,6 +177,9 @@ export function fundTrackerApplicationHref({
   if (search) params.set("search", search);
   if (validDate(dateFrom)) params.set("from", dateFrom);
   if (validDate(dateTo)) params.set("to", dateTo);
+  if (typeof registerCompany === "string" && companyCodePattern.test(registerCompany))
+    params.set("in", registerCompany);
+  if (archived === true) params.set("list", "archived");
   if (Number.isSafeInteger(page) && page > 0)
     params.set("page", String(Math.min(page, 1000)));
   const legacyQuery = String(query || "").trim().slice(0, 120);
