@@ -484,6 +484,7 @@ test('saved output accepts 20,000-character descriptions across all six TradeLin
   assert.ok(html.includes('PDF-CAPACITY-START'),type+' start');
   assert.ok(html.includes('PDF-CAPACITY-END'),type+' end');
   assert.ok(html.includes(longDescription),type+' exact description');
+  assert.match(html,/tl-official-long-description/,type+' long row may flow across print pages');
  }
  const payment=renderTradeLinkSavedDocumentOutput(record('payment',{
   ...docs.payment,paymentParticulars:longDescription

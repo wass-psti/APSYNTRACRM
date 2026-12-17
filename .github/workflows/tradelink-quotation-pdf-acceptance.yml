@@ -9,6 +9,7 @@ on:
       - 'frontend/tradelink-quotation-redesign.css'
       - 'frontend/tradelink/quotation-print.js'
       - 'frontend/tradelink-saved-document-output.js'
+      - 'frontend/tradelink/quotation-print.js'
       - 'frontend/tradelink-application.css'
       - 'frontend/tests/tradelink-saved-document-output.test.mjs'
       - 'scripts/cp-tl-pdf-description-capacity-browser.mjs'
@@ -21,6 +22,7 @@ on:
   pull_request:
     paths:
       - 'frontend/tradelink-saved-document-output.js'
+      - 'frontend/tradelink/quotation-print.js'
       - 'frontend/tradelink-application.css'
       - 'frontend/apsyntra-styles.bundle.css'
       - 'frontend/tests/tradelink-saved-document-output.test.mjs'

@@ -112,9 +112,9 @@ function renderItems(data,type,currency){
  const priced=PRICED.has(type)||(type==='delivery'&&data.drIncludePricing===true),serial=type==='delivery';
  const columns=3+(priced?2:0)+(serial?1:0);
  const rows=items.map((item,index)=>{
-  if(item.kind==='note')return '<tr class="tl-official-note-row"><td>'+String(index+1)+
+  if(item.kind==='note')return '<tr'+(typeof item.description==='string'&&item.description.length>2000?' class="tl-official-note-row tl-official-long-description"':' class="tl-official-note-row"')+'><td>'+String(index+1)+
    '</td><td colspan="'+(columns-1)+'">'+display(item.description)+'</td></tr>';
-  return '<tr><td class="tl-official-number">'+String(index+1)+'</td>'+
+  return '<tr'+(typeof item.description==='string'&&item.description.length>2000?' class="tl-official-long-description"':'')+'><td class="tl-official-number">'+String(index+1)+'</td>'+
    '<td>'+display(item.description)+'</td><td class="tl-official-number">'+display(item.quantity)+'</td>'+
    (serial?'<td>'+display(item.serialNumber)+'</td>':'')+
    (priced?'<td class="tl-official-money">'+money(item.unitPrice,currency)+'</td>'+

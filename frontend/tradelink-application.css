@@ -426,7 +426,10 @@
  #tradelink-saved-print .tl-official-approval,
  #tradelink-saved-print .tl-official-acceptance,
  #tradelink-saved-print .tl-official-footer{break-inside:avoid;page-break-inside:avoid}
- #tradelink-saved-print .tl-official-terms-page{break-before:page;page-break-before:always}
+ 
+ #tradelink-saved-print .tl-official-items tr.tl-official-long-description{
+  break-inside:auto!important;page-break-inside:auto!important}
+#tradelink-saved-print .tl-official-terms-page{break-before:page;page-break-before:always}
  #tradelink-saved-print .tl-official-approval-stamp.is-approved{
   -webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
