@@ -27,3 +27,19 @@ test('wizard progress uses Solid presentation primitives without owning form or 
  assert.match(wizard,/progress\?\.dispose\(\)/);
  assert.match(wizard,/generateFRTRequestName\(\{companyCode,items\}\)/);
 });
+
+test('Solid wizard mounts before signed recipient and draft binding and shares validation and request collection',()=>{
+ const component=readFileSync(new URL('../apps/FundTracker/ui/components/FundTrackerRequestWizard.tsx',import.meta.url),'utf8');
+ const wizard=readFileSync(new URL('../frt-request-wizard.js',import.meta.url),'utf8');
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ for(const marker of ['data-frt-saved-recipient','data-frt-qr-file','data-frt-upload-qr','data-frt-po-expense','expenseCategory','expenseAmount','recipientAccount','data-frt-draft-status'])
+  assert.ok(component.includes(marker),marker);
+ assert.match(component,/createSignal/);
+ assert.match(component,/restoreExpenses/);
+ assert.doesNotMatch(component,/\brpc\(|localStorage|fetch\(/);
+ assert.match(wizard,/solid\.restoreExpenses/);
+ assert.match(wizard,/solid\.appendExpense/);
+ assert.match(wizard,/solid\.removeExpense/);
+ assert.match(app,/mountPreparedFundTrackerRequestWizard\(modal,wizardHost\);\s*const wizard=enhanceFRTRequestWizard\(modal\)/);
+ assert.match(app,/mountPreparedFundTrackerRequestWizard\(modal,wizardHost\);\s*if\(!hydrateFRTEditWizard/);
+});

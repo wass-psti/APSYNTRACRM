@@ -212,3 +212,6 @@ html[data-aps-monday-theme="dark"] #app#app .frt-native .frt-alert-banner :is(.f
 #app#app .frt-native .frt-register-archive .frt-archive-panel{border:0;box-shadow:none;padding:0;margin:0}
 #app#app .frt-native .frt-register-archive .frt-archive-header,#app#app .frt-native .frt-register-archive .frt-archive-note{display:none}
 @media(max-width:640px){#app#app .frt-native .frt-alert-banner{grid-template-columns:auto minmax(0,1fr)}#app#app .frt-native .frt-alert-banner .frt-alert-count{grid-column:1/-1;justify-self:start}}
+
+/* Keep wizard sections as direct flex layout participants of the existing form. */
+[data-frt-wizard-host] { display: contents; }

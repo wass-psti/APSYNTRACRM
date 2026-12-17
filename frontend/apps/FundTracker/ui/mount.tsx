@@ -5,6 +5,7 @@ import { render } from "solid-js/web";
 import { FundTrackerApprovalCards } from "./components/FundTrackerApprovalCards";
 import { FundTrackerDetailNavigation } from "./components/FundTrackerDetailNavigation";
 import { FundTrackerVoucherNavigation } from "./components/FundTrackerVoucherNavigation";
+import { FundTrackerRequestWizard, type WizardController } from "./components/FundTrackerRequestWizard";
 import { FundTrackerWizardProgress } from "./components/FundTrackerWizardProgress";
 import { FundTrackerApp } from "./FundTrackerApp";
 import { zipFRTAttachmentFiles } from "./attachment-zip";
@@ -68,4 +69,11 @@ export function mountFundTrackerVoucherNavigation(container: HTMLElement) {
 }
 export function mountFundTrackerApprovalCards(container: HTMLElement, props: any) {
   return mountComponent(container, FundTrackerApprovalCards, props);
+}
+
+export function mountFundTrackerRequestWizard(container: HTMLElement, props: Omit<Parameters<typeof FundTrackerRequestWizard>[0], "onController">) {
+  let controller: WizardController | undefined;
+  const dispose = render(() => <FundTrackerRequestWizard {...props} onController={value => { controller = value; }} />, container);
+  if (!controller) { dispose(); throw Error("Wizard controller unavailable"); }
+  return { controller, dispose };
 }

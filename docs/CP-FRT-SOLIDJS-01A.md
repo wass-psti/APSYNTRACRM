@@ -34,7 +34,7 @@ Move Fund Tracker presentation components from React to SolidJS without changing
 
 ## Compatibility boundary
 
-The CRM application shell and shared React packages remain in place for other applications. Fund Tracker no longer imports React or React DOM in its presentation bundle. Existing HTML-rendered finance detail, wizard form, voucher editor, and secondary view surfaces are still rendered by the legacy Fund Tracker controller and string-template modules in this first migration slice. They remain functional while their Solid component replacements are completed; this revision must not be described as the entire application migration.
+The CRM application shell and shared React packages remain in place for other applications. Fund Tracker no longer imports React or React DOM in its presentation bundle. Existing HTML-rendered finance detail, voucher editor, and secondary view surfaces are still rendered by the legacy Fund Tracker controller and string-template modules in this first migration slice. They remain functional while their Solid component replacements are completed; this revision must not be described as the entire application migration.
 
 ## Preserved behavior
 
@@ -53,4 +53,13 @@ No SQL, Supabase migration, role, permission, financial authorization, amount th
 
 ## Remaining migration work
 
-Convert the wizard form, voucher/accounting editor, liquidation/attachment dialogs, company profiles, comments, notifications, and remaining company navigation into Solid components. Move view-local presentation state and event handling into Solid while keeping existing domain services and signed controller operations as the authoritative business layer. Remove the legacy string-rendering fallback only after those surfaces pass parity and responsive acceptance.
+Convert the voucher/accounting editor, liquidation/attachment dialogs, company profiles, comments, notifications, and remaining company navigation into Solid components. Move view-local presentation state and event handling into Solid while keeping existing domain services and signed controller operations as the authoritative business layer. Remove the legacy string-rendering fallback only after those surfaces pass parity and responsive acceptance.
+
+## CP-FRT-SOLIDJS-01A.4 — Request wizard and recipient selection
+
+- SolidJS owns the three wizard pages, step signal, keyed expense-row rendering, recipient inputs, QR controls, and draft restoration of expense rows.
+- Native fallback is retained. The optional Solid bundle is prepared before opening a modal; the live form body is mounted before edit hydration, repeat/draft recovery, or recipient and PO picker binding. On a failed mount, restore the original native nodes before attaching controllers.
+- Page changes hide rather than replace inputs; selected saved recipients and browser File objects survive navigation. Edit row IDs stay attached to retained row nodes.
+- Shared browser constraint validation, request name generation, exact decimal calculations, FormData collection, local-draft privacy, signed recipient and QR operations, PO lookup, and submission/duplicate handling remain authoritative and are not duplicated.
+- Packaged Worker Chromium acceptance exercises native and Solid creation with the same synthetic payload, required fields, adding/editing/removing expense rows, recipient save/selection, file retention, QR upload, edit identities, and viewport bounds. Existing browser matrix covers desktop, tablet, and mobile.
+- Qualification is pending until the new exact-head typecheck, build, browser regression, and required GitHub Actions checks pass. No production financial records, schema, or permissions changed.

@@ -1,4 +1,4 @@
-/** FRT three-step wizard; native form ownership with optional SolidJS presentation. No RPC or persistence. */
+/** FRT three-step wizard; native form ownership with SolidJS presentation with native fallback. No RPC or persistence. */
 import {renderPoExpenseField,collectPoExpenseReference,PO_EXPENSE_FIELDS} from './frt-po-expenses.js';
 import {lucideMarkup} from './lucide-icons.js';
 const wizardIcon=name=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+lucideMarkup(name)+'</svg>';
@@ -177,9 +177,14 @@ export function enhanceFRTRequestWizard(view){
  const next=document.createElement('button');next.type='button';next.className='primary frt-wizard-next';next.innerHTML='Continue '+wizardIcon('arrow-right');
  const close=view.querySelector('.modal-close');if(close)close.innerHTML=wizardIcon('x');
  footer.insertBefore(back,submit);footer.insertBefore(next,submit);
- let step=1,entry=Math.max(1,view.querySelectorAll('[data-frt-expenses] .frt-wizard-expense').length);
+ const solid=view.querySelector("[data-frt-wizard-host]")?.frtWizardController;
+ let nativeStep=1,entry=Math.max(1,view.querySelectorAll('[data-frt-expenses] .frt-wizard-expense').length);
  let progress=null,disposed=false;
+ const getStep=()=>solid?solid.getStep():nativeStep;
+ const setStep=nextStep=>{if(solid)solid.setStep(nextStep);else nativeStep=nextStep;};
  const show=()=>{
+  const step=getStep();
+  if(!solid){
   for(const section of view.querySelectorAll('[data-frt-step]'))section.hidden=Number(section.dataset.frtStep)!==step;
   for(const indicator of view.querySelectorAll('[data-frt-step-indicator]')){
    const current=Number(indicator.dataset.frtStepIndicator);
@@ -188,18 +193,19 @@ export function enhanceFRTRequestWizard(view){
    if(current===step)indicator.setAttribute('aria-current','step');else indicator.removeAttribute('aria-current');
   }
   progress?.update({step});
-  back.hidden=step===1;next.hidden=step===3;submit.hidden=step!==3;
   const name=['Basic Info','Recipient','Details'][step-1];
   view.querySelector('.frt-wizard-counter').textContent=`Step ${step} of 3 · ${name}`;
   view.querySelector('.frt-wizard-intro p').textContent=['Set up basic request information','Configure payment recipient','Add description and references'][step-1];
+  }
+  back.hidden=step===1;next.hidden=step===3;submit.hidden=step!==3;
   const scroller=view.querySelector('.frt-wizard-scroll');if(scroller)scroller.scrollTop=0;
  };
- const currentFields=()=>[...view.querySelectorAll(`[data-frt-step="${step}"] input:not(:disabled),[data-frt-step="${step}"] select:not(:disabled),[data-frt-step="${step}"] textarea:not(:disabled)`)];
+ const currentFields=()=>[...view.querySelectorAll(`[data-frt-step="${getStep()}"] input:not(:disabled),[data-frt-step="${getStep()}"] select:not(:disabled),[data-frt-step="${getStep()}"] textarea:not(:disabled)`)];
  const validate=()=>{
   for(const control of currentFields()){
    if(!control.checkValidity()){control.reportValidity();control.focus();return false;}
   }
-  if(step===1){
+  if(getStep()===1){
    const amounts=[...view.querySelectorAll('[name="expenseAmount"]')];
    for(const control of amounts){
     const amount=Number(control.value);
@@ -211,19 +217,27 @@ export function enhanceFRTRequestWizard(view){
   }
   return true;
  };
- next.addEventListener('click',()=>{if(!validate())return;step=Math.min(3,step+1);show();});
- back.addEventListener('click',()=>{step=Math.max(1,step-1);show();});
+ next.addEventListener('click',()=>{if(!validate())return;setStep(Math.min(3,getStep()+1));show();});
+ back.addEventListener('click',()=>{setStep(Math.max(1,getStep()-1));show();});
  view.addEventListener('click',event=>{
   if(event.target.closest('[data-frt-add-expense]')){
-   if(!validate()||step!==1)return;
+   if(!validate()||getStep()!==1)return;
    const host=view.querySelector('[data-frt-expenses]');
    if(host.children.length>=100)return;
-   entry=Math.max(entry,host.children.length)+1;host.insertAdjacentHTML('beforeend',category(entry));
+   if(solid)solid.appendExpense();
+   else{
+    entry=Math.max(entry,...[...host.children].map(row=>Number(row.dataset.expenseIndex)||0))+1;
+    host.insertAdjacentHTML('beforeend',category(entry));
+   }
    updateFRTRequestName(view);
    host.lastElementChild.querySelector('input')?.focus();
   }
   const remove=event.target.closest('[data-frt-remove-expense]');
-  if(remove){remove.closest('.frt-wizard-expense')?.remove();updateFRTRequestName(view);}
+  if(remove){
+   const row=remove.closest('.frt-wizard-expense');
+   if(solid)solid.removeExpense(Number(row?.dataset.expenseIndex));else row?.remove();
+   updateFRTRequestName(view);
+  }
  });
  view.addEventListener('input',event=>{
   if(event.target.matches('[name="expenseAmount"]'))event.target.setCustomValidity('');
@@ -234,30 +248,30 @@ export function enhanceFRTRequestWizard(view){
   updateFRTRequestName(view);
  });
  form.addEventListener('keydown',event=>{
-  if(event.key==='Enter'&&event.target.tagName!=='TEXTAREA'&&step<3){event.preventDefault();next.click();}
+  if(event.key==='Enter'&&event.target.tagName!=='TEXTAREA'&&getStep()<3){event.preventDefault();next.click();}
  });
  form.addEventListener('submit',event=>{
-  if(step!==3||!validate()){event.preventDefault();event.stopImmediatePropagation();}
+  if(getStep()!==3||!validate()){event.preventDefault();event.stopImmediatePropagation();}
  },true);
  show();
  updateFRTFundSourcePreview(view);
  updateFRTRequestName(view);
- // Only the display-only stepper mounts in React. Form fields and native listeners never move.
+ // The fallback can still enhance only its progress indicator. Solid forms have their own stepper.
  const progressHost=view.querySelector('[data-frt-wizard-progress]');
- if(progressHost&&view.parentNode){
+ if(!solid&&progressHost&&view.parentNode){
   const observer=new MutationObserver(()=>{
    if(view.isConnected)return;
    disposed=true;observer.disconnect();progress?.dispose();progress=null;
   });
   observer.observe(view.parentNode,{childList:true});
-  void import('./fund-tracker-solid-host.js?v=cp-frt-solidjs-01a3-20261217').then(async host=>{
+  void import('./fund-tracker-solid-host.js?v=cp-frt-solidjs-01a4-20261217').then(async host=>{
    if(disposed||!view.isConnected)return;
-   const mounted=await host.mountFundTrackerWizardProgress(progressHost,{step,editing:view.querySelector('[data-frt-wizard-mode]')?.dataset.frtWizardMode==='edit'});
+   const mounted=await host.mountFundTrackerWizardProgress(progressHost,{step:getStep(),editing:view.querySelector('[data-frt-wizard-mode]')?.dataset.frtWizardMode==='edit'});
    if(disposed||!view.isConnected){mounted?.dispose();return;}
-   progress=mounted;progress?.update({step});
+   progress=mounted;progress?.update({step:getStep()});
   }).catch(()=>{/* Native presentation remains complete when the optional bundle is unavailable. */});
  }
- return {getStep:()=>step,setStep(nextStep){if(Number.isInteger(nextStep)&&nextStep>=1&&nextStep<=3){step=nextStep;show();}},validate};
+ return {getStep,setStep(nextStep){if(Number.isInteger(nextStep)&&nextStep>=1&&nextStep<=3){setStep(nextStep);show();}},validate};
 }
 // Prefill only supported fields from a validated signed voucher.
 export function buildFRTRepeatDraft(voucher,requestDate){
@@ -293,7 +307,9 @@ export function restoreFRTWizardDraft(view,draft,{companies=[]}={}){
    control.value=draft[name];
   }
  }
- host.innerHTML=draft.items.map((item,index)=>category(index+1,String(item?.category||''))).join('');
+ const solid=view.querySelector('[data-frt-wizard-host]')?.frtWizardController;
+ if(solid)solid.restoreExpenses(draft.items.map(item=>({category:String(item?.category||''),amount:String(item?.amount||'')})));
+ else host.innerHTML=draft.items.map((item,index)=>category(index+1,String(item?.category||''))).join('');
  for(const [index,item] of draft.items.entries()){
   const row=host.children[index];
   const categoryField=row?.querySelector('[name="expenseCategory"]');

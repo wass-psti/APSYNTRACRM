@@ -29,7 +29,7 @@ await build({
 });
 
 const bundle = readFileSync(resolve(output, "fund-tracker-solid-host.js"), "utf8");
-for (const token of ["mountFundTrackerHost","data-frt-solid-table","mountFundTrackerWizardProgress","data-frt-wizard-solid","mountFundTrackerVoucherNavigation","data-frt-voucher-solid","data-frt-solid-approval","data-app-icon","data-slot"]) {
+for (const token of ["mountFundTrackerHost","data-frt-solid-table","mountFundTrackerWizardProgress","mountFundTrackerRequestWizard","data-frt-wizard-solid","data-frt-qr-file","mountFundTrackerVoucherNavigation","data-frt-voucher-solid","data-frt-solid-approval","data-app-icon","data-slot"]) {
   assert.ok(bundle.includes(token), "Missing SolidJS presentation contract: " + token);
 }
 assert.doesNotMatch(bundle, /\b(?:from|import)\s*["'](?:react|react-dom|scheduler)(?:\/[^"']*)?["']/);

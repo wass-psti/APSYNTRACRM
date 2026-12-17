@@ -1,4 +1,4 @@
-const HOST_VERSION="cp-frt-solidjs-01a3-20261217";
+const HOST_VERSION="cp-frt-solidjs-01a4-20261217";
 const HOST_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-solid-host.js?v='+HOST_VERSION,import.meta.url).href;
 const STYLES_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-solid-host.css?v='+HOST_VERSION,import.meta.url).href;
 
@@ -165,4 +165,59 @@ export async function mountFundTrackerVoucherNavigation(container){
 export async function createFRTAttachmentZip(files){
  const host=await import(HOST_URL);
  return host.zipFRTAttachmentFiles(files);
+}
+
+// Prepare before opening the modal; no editable control is replaced after
+// hydration, draft restoration, or signed recipient/PO handlers are attached.
+export async function prepareFundTrackerRequestWizard(){
+ try{
+  const host=await loadFundTrackerHost();
+  return typeof host.mountFundTrackerRequestWizard==='function'?host:null;
+ }catch{return null;}
+}
+export function mountPreparedFundTrackerRequestWizard(view,host){
+ if(!view?.isConnected||!host||view.querySelector('[data-frt-wizard-host]'))return false;
+ const intro=view.querySelector('[data-frt-wizard-mode]'),end=view.querySelector('.frt-wizard-counter');
+ if(!intro||!end||intro.parentNode!==end.parentNode)return false;
+ const parent=intro.parentNode,container=document.createElement('div');
+ container.dataset.frtWizardHost='true';
+ const company=view.querySelector('[name=companyCode]');
+ const props={
+  companies:[...company.options].filter(option=>option.value).map(option=>({code:option.value,name:option.dataset.companyName||option.textContent})),
+  requestDate:view.querySelector('[name=requestDate]').value,
+  editing:intro.dataset.frtWizardMode==='edit',
+  filingStatus:intro.querySelector('.frt-wizard-status').textContent.includes('Filed')&&
+   !intro.querySelector('.frt-wizard-status').textContent.includes('Not Filed')?'FILED':'NOT_FILED'
+ };
+ const fallback=[];
+ for(let node=intro;node;node=node.nextSibling){fallback.push(node);if(node===end)break;}
+ if(fallback.at(-1)!==end)return false;
+ const hadFocus=fallback.some(node=>node.contains(document.activeElement));
+ let mounted,observer;
+ try{
+  parent.insertBefore(container,intro);
+  for(const node of fallback)node.remove();
+  mounted=host.mountFundTrackerRequestWizard(container,props);
+  if(!mounted?.controller||!container.querySelector('[data-frt-qr-file]')||
+     container.querySelectorAll('[data-frt-step]').length!==3)throw Error('Incomplete Solid wizard');
+  container.frtWizardController=mounted.controller;
+  container.dataset.frtWizardFormSolid='true';
+  observer=new MutationObserver(()=>{
+   if(view.isConnected)return;
+   observer.disconnect();
+   mounted.dispose();
+   delete container.frtWizardController;
+  });
+  observer.observe(view.parentNode,{childList:true});
+  if(hadFocus)container.querySelector('[name=companyCode]')?.focus();
+  return true;
+ }catch{
+  observer?.disconnect();
+  mounted?.dispose();
+  delete container.frtWizardController;
+  delete container.dataset.frtWizardFormSolid;
+  if(container.parentNode)container.replaceWith(...fallback);
+  if(hadFocus)company?.focus();
+  return false;
+ }
 }

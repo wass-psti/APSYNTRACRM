@@ -911,70 +911,127 @@ try {
             throw Error("Blocked view mounted");
           if (rpcCalls) throw Error("Unexpected RPC calls");
           const wizard = await import("./frontend/frt-request-wizard.js");
-          const modal = document.createElement("div");
-          modal.className = "modal-backdrop";
-          modal.innerHTML =
-            '<section class="modal"><div class="modal-head"><h2>New Fund Request</h2><button type="button" class="modal-close" aria-label="Close">Close</button></div><form id="modal-form">' +
-            wizard.renderFRTRequestWizard({
-              companies,
-              requestDate: "2026-12-11",
-            }) +
-            '<div class="modal-actions"><button type="button" data-dismiss>Cancel</button><button type="submit">Submit Fund Request</button></div></form></section>';
-          document.body.append(modal);
-          const controller = wizard.enhanceFRTRequestWizard(modal);
-          const originalForm = modal.querySelector("form");
-          const originalCompany = originalForm.elements.companyCode;
-          for (
-            let i = 0;
-            i < 80 && !modal.querySelector("[data-frt-wizard-solid]");
-            i++
-          )
-            await new Promise((resolve) => setTimeout(resolve, 25));
-          if (!modal.querySelector("[data-frt-wizard-solid]"))
-            throw Error("Wizard SolidJS stepper unavailable");
-          if (
-            !wizard.restoreFRTWizardDraft(
-              modal,
-              {
-                companyCode: "WASS",
-                requestDate: "2026-12-11",
-                dateNeeded: "2026-12-20",
-                fundSource: "CASH ON HAND",
-                department: "Engineering",
-                description: "Synthetic",
-                items: [
-                  { category: "Freight In", amount: "120.50" },
-                  { category: "Fuel", amount: "85.25" },
-                ],
-              },
-              { companies },
-            )
-          )
-            throw Error("Draft restore failed");
-          if (
-            modal.querySelector("[data-frt-wizard-total]").textContent !==
-            "₱205.75"
-          )
-            throw Error("Draft exact total changed");
-          controller.setStep(2);
-          controller.setStep(3);
-          if (
-            modal.querySelector('[aria-current="step"]').dataset
-              .frtStepIndicator !== "3" ||
-            modal.querySelector("form") !== originalForm ||
-            originalForm.elements.companyCode !== originalCompany
-          )
-            throw Error("Wizard presentation replaced native controls");
-          const box = modal.querySelector(".modal").getBoundingClientRect();
-          if (
-            box.left < 0 ||
-            box.right > innerWidth + 1 ||
-            box.top < 0 ||
-            box.bottom > innerHeight + 1
-          )
-            throw Error("Wizard exceeds viewport");
-          modal.remove();
-          await new Promise((resolve) => setTimeout(resolve, 0));
+          const recipientUI = await import("./frontend/frt-recipient-ui.js");
+          const preparedWizard = await adapter.prepareFundTrackerRequestWizard();
+          if (!preparedWizard) throw Error("Solid request wizard bundle unavailable");
+          const exerciseWizard = async (useSolid) => {
+            const modal = document.createElement("div");
+            modal.className = "modal-backdrop";
+            modal.innerHTML =
+              '<section class="modal"><div class="modal-head"><h2>New Fund Request</h2><button type="button" class="modal-close" aria-label="Close">Close</button></div><form id="modal-form">' +
+              wizard.renderFRTRequestWizard({ companies, requestDate: "2026-12-11" }) +
+              '<div class="modal-actions"><button type="button" data-dismiss>Cancel</button><button type="submit">Submit Fund Request</button></div></form></section>';
+            document.body.append(modal);
+            try {
+              const form = modal.querySelector("form");
+              if (useSolid && !adapter.mountPreparedFundTrackerRequestWizard(modal, preparedWizard))
+                throw Error("Solid request wizard did not mount");
+              if (!useSolid && adapter.mountPreparedFundTrackerRequestWizard(modal, null))
+                throw Error("Native fallback was not retained");
+              if (Boolean(modal.querySelector("[data-frt-wizard-form-solid]")) !== useSolid)
+                throw Error("Incorrect wizard renderer");
+              const originalCompany = form.elements.companyCode;
+              const qrInput = modal.querySelector("[data-frt-qr-file]");
+              const controller = wizard.enhanceFRTRequestWizard(modal);
+              const next = () => modal.querySelector(".frt-wizard-next").click();
+              const back = () => modal.querySelector(".frt-wizard-back").click();
+              const expectStep = (step) => {
+                if (controller.getStep() !== step ||
+                    modal.querySelector('[aria-current="step"]').dataset.frtStepIndicator !== String(step) ||
+                    modal.querySelector("[data-frt-step]:not([hidden])").dataset.frtStep !== String(step))
+                  throw Error("Wizard navigation mismatch at step " + step);
+              };
+              next(); expectStep(1);
+              if (!wizard.restoreFRTWizardDraft(modal, {
+                companyCode: "WASS", requestDate: "2026-12-11", dateNeeded: "2026-12-20",
+                fundSource: "CASH ON HAND", department: "Engineering", description: "Synthetic",
+                items: [{category: "Freight In", amount: "120.50"}, {category: "Fuel", amount: "85.25"}],
+              }, {companies})) throw Error("Draft restore failed");
+              const total = () => modal.querySelector("[data-frt-wizard-total]").textContent;
+              if (total() !== "₱205.75") throw Error("Draft exact total changed");
+              modal.querySelector("[data-frt-add-expense]").click();
+              const rows = [...modal.querySelectorAll(".frt-wizard-expense")];
+              if (rows.length !== 3) throw Error("Expense append failed");
+              rows[2].querySelector("[name=expenseCategory]").value = "Freight In";
+              const amount = rows[2].querySelector("[name=expenseAmount]");
+              amount.value = "9.25"; amount.dispatchEvent(new Event("input",{bubbles:true}));
+              if (total() !== "₱215.00") throw Error("Expense edit total mismatch");
+              rows[2].querySelector("[data-frt-remove-expense]").click();
+              if (total() !== "₱205.75" || modal.querySelectorAll(".frt-wizard-expense").length !== 2)
+                throw Error("Expense removal failed");
+              next(); expectStep(2);
+              next(); expectStep(2); // destination account required
+              const id = "12345678-1234-4123-8123-123456789abc";
+              const recipient = {id,recipientName:"Synthetic supplier",accountName:"Synthetic holder",bankName:"Test bank",accountNumber:"123456",qrPath:null};
+              let saves=0,uploads=0;
+              const client = {
+                async list(){return [{...recipient}]},
+                async save(payload){saves++;if(payload.accountNumber!=="123456")throw Error("Recipient payload mismatch");return {id}},
+                async uploadQR(payload){uploads++;if(payload.recipientId!==id || payload.file.name!=="test.png")throw Error("QR payload mismatch");recipient.qrPath="synthetic/qr.png";},
+              };
+              await recipientUI.mountFRTRecipientUI(modal,{client,scope:()=>({companyCode:"WASS"})});
+              const selection=modal.querySelector("[data-frt-saved-recipient]");
+              selection.value=id;selection.dispatchEvent(new Event("change",{bubbles:true}));
+              if(form.elements.recipientAccount.value!=="123456")throw Error("Recipient selection did not fill account");
+              modal.querySelector("[data-frt-save-recipient]").click();
+              for(let i=0;i<40&&modal.querySelector("[data-frt-save-recipient]").disabled;i++)await new Promise(resolve=>setTimeout(resolve,5));
+              if(saves!==1||selection.value!==id)throw Error("Recipient save/select persistence failed");
+              const transfer=new DataTransfer();transfer.items.add(new File(["synthetic"],"test.png",{type:"image/png"}));
+              qrInput.files=transfer.files;qrInput.dispatchEvent(new Event("change",{bubbles:true}));
+              back();expectStep(1);next();expectStep(2);
+              if(qrInput!==modal.querySelector("[data-frt-qr-file]")||qrInput.files.length!==1||selection.value!==id)
+                throw Error("Step change destroyed recipient or selected file");
+              modal.querySelector("[data-frt-upload-qr]").click();
+              for(let i=0;i<40&&modal.querySelector("[data-frt-preview-qr]").disabled;i++)await new Promise(resolve=>setTimeout(resolve,5));
+              if(uploads!==1||modal.querySelector("[data-frt-preview-qr]").disabled)
+                throw Error("QR upload or preview availability failed");
+              next();expectStep(3);
+              if(form!==modal.querySelector("form")||form.elements.companyCode!==originalCompany)
+                throw Error("Wizard replaced live form controls");
+              let submitted=null;
+              form.addEventListener("submit",event=>{event.preventDefault();submitted=wizard.collectFRTWizardRequest(new FormData(form));});
+              modal.querySelector("[type=submit]").click();
+              if(!submitted||submitted.title!=="Freight In, Fuel - WASS - 205.75"||submitted.recipientAccount!=="123456")
+                throw Error("Wizard submission payload changed");
+              const box=modal.querySelector(".modal").getBoundingClientRect();
+              if(box.left<0||box.right>innerWidth+1||box.top<0||box.bottom>innerHeight+1)
+                throw Error("Wizard exceeds viewport");
+              return submitted;
+            } finally {
+              modal.remove();
+              await new Promise(resolve=>setTimeout(resolve,0));
+            }
+          };
+          const nativeWizardPayload=await exerciseWizard(false);
+          const solidWizardPayload=await exerciseWizard(true);
+          if(JSON.stringify(nativeWizardPayload)!==JSON.stringify(solidWizardPayload))
+            throw Error("Native and Solid wizard submission payloads differ");
+          const editWizard=await import("./frontend/frt-request-edit.js");
+          for(const useSolid of [false,true]){
+            const edit=document.createElement("div");
+            edit.className="modal-backdrop";
+            edit.innerHTML='<section class="modal"><div class="modal-head"><h2>Edit Fund Request</h2><button class="modal-close" type="button">Close</button></div><form id="modal-form">'+
+              wizard.renderFRTRequestWizard({companies,requestDate:"2026-12-11",editing:true,filingStatus:"FILED"})+
+              '<div class="modal-actions"><button type="submit">Save Changes</button></div></form></section>';
+            document.body.append(edit);
+            try {
+              if(useSolid&&!adapter.mountPreparedFundTrackerRequestWizard(edit,preparedWizard))throw Error("Edit Solid mount failed");
+              const snapshot={companyCode:"WAO",requestDate:"2026-12-11",dateNeeded:"2026-12-20",
+                fundSource:"CASH ON HAND",department:"Engineering",description:"Edit fixture",recipientName:"Synthetic",
+                recipientBank:"Test bank",hasDestinationAccount:true,canEditFinancial:true,
+                items:[{id:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",category:"Freight In",amount:"12.75"}]};
+              if(!editWizard.hydrateFRTEditWizard(edit,snapshot,companies))throw Error("Edit hydration failed");
+              const editForm=edit.querySelector("form"),button=edit.querySelector("[data-frt-save-recipient]");
+              const controller=wizard.enhanceFRTRequestWizard(edit);
+              if(!editForm.elements.companyCode.disabled||!editForm.elements.requestDate.disabled||
+                editForm.elements.recipientAccount.required||!button.disabled||
+                !edit.querySelector(".frt-wizard-status").textContent.includes("Filed"))throw Error("Edit mode parity failed");
+              controller.setStep(3);
+              const payload=editWizard.collectFRTEditPayload(new FormData(editForm),edit,snapshot);
+              if(payload.items[0].id!==snapshot.items[0].id||payload.items[0].amount!=="12.75")
+                throw Error("Edit payload lost existing item identity");
+            } finally {edit.remove();await new Promise(resolve=>setTimeout(resolve,0));}
+          }
           {
             const liquidation =
               await import("./frontend/frt-liquidation-ui.js");
