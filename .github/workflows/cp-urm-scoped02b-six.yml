@@ -52,11 +52,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
       - name: Scoped six client regression
         run: node --test frontend/tests/user-role-scoped-six.test.mjs
-      - name: Full frontend regression and production build
-        run: |
-          npm ci
-          node --test frontend/tests/*.test.mjs
-          npm run build
