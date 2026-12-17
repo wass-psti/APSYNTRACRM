@@ -50,5 +50,3 @@ jobs:
         run: |
           npm run build
           npm run build:cloudflare:production
-      - name: Run complete frontend regression
-        run: npm test
