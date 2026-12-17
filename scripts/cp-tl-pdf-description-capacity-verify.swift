@@ -22,6 +22,18 @@ for record in records {
   precondition(bounds.width>0 && bounds.height>0,"Invalid PDF page dimensions for "+type)
  }
  let actual=compact(pages.map{$0.string ?? ""}.joined(separator:String(UnicodeScalar(10)!)))
+ if occurrences(expected,in:actual) != 1 {
+  let expectedChars=Array(expected),actualChars=Array(actual)
+  var commonPrefix=0
+  while commonPrefix<min(expectedChars.count,actualChars.count) &&
+   expectedChars[commonPrefix]==actualChars[commonPrefix] { commonPrefix+=1 }
+  print("PDF_DIAGNOSTIC "+type+" expected="+String(expectedChars.count)+
+   " extracted="+String(actualChars.count)+" pages="+String(pdf.pageCount)+
+   " commonPrefix="+String(commonPrefix))
+  print("PDF_ACTUAL_PREFIX "+String(actual.prefix(240)))
+  print("PDF_ACTUAL_SUFFIX "+String(actual.suffix(240)))
+  print("PDF_EXPECTED_AT_MISMATCH "+String(expected.dropFirst(commonPrefix).prefix(240)))
+ }
  precondition(occurrences(expected,in:actual)==1,
   "Complete 20,000-character content missing, truncated or duplicated in "+type)
  if type != "packing-unbroken" {
