@@ -12,7 +12,8 @@ BEGIN
  WHERE conrelid='public.tradelink_documents'::regclass AND conname='tradelink_documents_content_check' AND convalidated;
  SELECT pg_catalog.pg_get_constraintdef(oid) INTO snapshot_check FROM pg_catalog.pg_constraint
  WHERE conrelid='private.tradelink_document_revision_snapshots'::regclass AND conname='tradelink_document_revision_snapshots_content_check' AND convalidated;
- IF pg_catalog.strpos(validator,'char_length(coalesce(it->>''description'',''''))>2000')=0
+ IF pg_catalog.md5(validator) IS DISTINCT FROM '8840f7176a5f187a7a9ef77773fa0626'
+  OR pg_catalog.strpos(validator,'char_length(coalesce(it->>''description'',''''))>2000')=0
   OR pg_catalog.strpos(validator,'jsonb_array_length(p_data->''items'')>250')=0
   OR pg_catalog.strpos(validator,'octet_length(p_data::text)>2097152')=0
   OR document_check IS NULL OR pg_catalog.strpos(document_check,'2097152')=0
@@ -140,7 +141,7 @@ BEGIN
 END $validate$;
 
 DO $postflight$
-DECLARE validator text;
+DECLARE validator text; document_type text;
 BEGIN
  validator:=pg_catalog.pg_get_functiondef('private.tl03_validate_draft(jsonb)'::regprocedure);
  IF pg_catalog.strpos(validator,'char_length(coalesce(it->>''description'',''''))>20000')=0
@@ -148,11 +149,32 @@ BEGIN
   OR pg_catalog.strpos(validator,'octet_length(p_data::text)>2097152')=0 THEN
   RAISE EXCEPTION 'TradeLink description capacity postflight failed.' USING ERRCODE='55000';
  END IF;
- PERFORM private.tl03_validate_draft(pg_catalog.jsonb_build_object('documentType','quotation','documentNumber','Q-DESCRIPTION-CAPACITY-QA','items',pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('id','capacity-item-1','kind','item','description',pg_catalog.repeat('A',20000),'quantity',1,'unitPrice',1))));
- PERFORM private.tl03_validate_draft(pg_catalog.jsonb_build_object('documentType','quotation','documentNumber','Q-DESCRIPTION-NOTE-QA','items',pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('id','capacity-note-1','kind','note','description',pg_catalog.repeat('N',20000)))));
+ FOREACH document_type IN ARRAY ARRAY['esi','packing','delivery','payment','quotation','po'] LOOP
+  PERFORM private.tl03_validate_draft(pg_catalog.jsonb_build_object(
+   'documentType',document_type,'documentNumber','Q-DESCRIPTION-CAPACITY-QA',
+   'items',pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
+    'id','capacity-item-1','kind','item','description',pg_catalog.repeat('A',20000),
+    'quantity',1,'unitPrice',1))));
+  PERFORM private.tl03_validate_draft(pg_catalog.jsonb_build_object(
+   'documentType',document_type,'documentNumber','Q-DESCRIPTION-NOTE-QA',
+   'items',pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
+    'id','capacity-note-1','kind','note','description',pg_catalog.repeat('N',20000)))));
+ END LOOP;
  BEGIN
-  PERFORM private.tl03_validate_draft(pg_catalog.jsonb_build_object('documentType','quotation','documentNumber','Q-DESCRIPTION-OVERFLOW-QA','items',pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('id','capacity-item-overflow','kind','item','description',pg_catalog.repeat('X',20001),'quantity',1,'unitPrice',1))));
-  RAISE EXCEPTION 'TradeLink accepted a description beyond 20,000 characters.';
+  PERFORM private.tl03_validate_draft(pg_catalog.jsonb_build_object(
+   'documentType','quotation','documentNumber','Q-DESCRIPTION-OVERFLOW-QA',
+   'items',pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
+    'id','capacity-item-overflow','kind','item','description',pg_catalog.repeat('X',20001),
+    'quantity',1,'unitPrice',1))));
+  RAISE EXCEPTION 'TradeLink accepted an item description beyond 20,000 characters.';
+ EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
+ END;
+ BEGIN
+  PERFORM private.tl03_validate_draft(pg_catalog.jsonb_build_object(
+   'documentType','quotation','documentNumber','Q-DESCRIPTION-NOTE-OVERFLOW-QA',
+   'items',pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
+    'id','capacity-note-overflow','kind','note','description',pg_catalog.repeat('N',20001)))));
+  RAISE EXCEPTION 'TradeLink accepted a note description beyond 20,000 characters.';
  EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
  END;
 END
