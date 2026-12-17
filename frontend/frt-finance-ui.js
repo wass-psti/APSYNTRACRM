@@ -581,7 +581,7 @@ export function renderFRTFinanceReadOnly({
   html+='<section class="frt-ref-table-card"><header class="frt-ref-table-heading"><div><h3>Archived Fund Requests</h3><small>'+
    (saved.loaded?saved.requests.length+' archived':'Archive')+' · '+escape(model.companyFilter||'All companies')+' · hidden from the active register</small></div>'+
    '<span class="frt-ref-role">'+escape(frtRoleDisplayLabel(result.role))+'</span></header>'+
-   '<form class="frt-ref-filters" data-frt-search-form>'+listControls+listControls+
+   '<form class="frt-ref-filters" data-frt-search-form>'+listControls+
    '<button class="frt-ref-action is-primary" type="submit">Apply filters</button>'+
    '<button class="frt-ref-action" type="button" data-action="frt-finance-filter-reset">Clear</button></form>'+
    '<div class="frt-register-archive" data-frt-register-archive>'+
@@ -597,7 +597,7 @@ export function renderFRTFinanceReadOnly({
     ' match the current filters · '+rows.length+' recent requests loaded')+'</small></div><span class="frt-ref-role">'+
   escape(frtRoleDisplayLabel(result.role))+'</span></header>'+
   (registerAvailable&&result.register.limitedCompanies.length?'<p class="frt-lifecycle-note" role="status">Reached the '+count(result.register.visibleLimitPerCompany)+'-request retrieval limit for '+escape(result.register.limitedCompanies.join(', '))+'. Additional requests may exist; refine the search.</p>':'')+
-  '<form class="frt-ref-filters" data-frt-search-form>'+
+  '<form class="frt-ref-filters" data-frt-search-form>'+listControls+
   '<label for="frt-request-search">Search</label><input id="frt-request-search" name="search" type="search" maxlength="120" '+
    'value="'+escape(searchQuery)+'" placeholder="Request or voucher">'+
   '<label for="frt-status-filter">Status</label><select id="frt-status-filter" name="status" aria-label="Filter FRT requests by status">'+
