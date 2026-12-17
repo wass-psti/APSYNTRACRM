@@ -52,3 +52,17 @@ without the restored group before publishing success. Recheck reads only.
 No new permission rules, item-ID RPCs, or database changes are part of this
 draft. Synthetic service tests and Chromium checks do not replace disposable
 PostgreSQL/Supabase and full signed-page acceptance.
+
+## Signed disposable recovery gate
+
+The board workflow also starts a blank loopback Supabase project with real
+Auth, PostgreSQL, PostgREST and Storage. Its isolated SQL fixture uses the
+archive's original group history/lifecycle functions and small fake board
+tables/access and snapshot helpers. The test signs in separate owner and
+viewer accounts, stores one synthetic private attachment, and uses the
+candidate’s recovery dialog and client against the disposable functions.
+It verifies both archive and trash cycles, a single restore per cycle,
+read-only recheck, the same item and file IDs, and identical downloaded
+bytes without browser navigation. It never points at the hosted project.
+Passing this gate is not certification of the complete production schema,
+global-search integration or a signed ordinary Board page in production.

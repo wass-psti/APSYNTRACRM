@@ -21,7 +21,7 @@ export function openTeamGroupRecoveryDialog({doc, current, load, restore, status
   setStatus(rows.length?'':'No groups in this view.');
   for(const row of rows){
    const item=doc.createElement('li'), label=doc.createElement('span');
-   label.textContent=row.title+' ('+row.item_count+' items)';
+   label.textContent=row.title+' ('+row.item_count+(row.item_count===1?' item)':' items)');
    item.append(label);
    if(row.can_restore){
     const action=doc.createElement('button');
