@@ -105,7 +105,8 @@ BEGIN
  OR p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 200
  OR p_offset IS NULL OR p_offset NOT BETWEEN 0 AND 100000
  OR length(coalesce(p_action,''))>100 OR length(coalesce(p_search,''))>80
- OR (p_company IS NOT NULL AND p_company !~ '^[A-Za-z0-9_-]{1,32}$') THENnvalid collaboration filters' USING ERRCODE='22023';
+ OR (p_company IS NOT NULL AND p_company !~ '^[A-Za-z0-9_-]{1,32}$') THEN
+  RAISE EXCEPTION 'Invalid collaboration filters' USING ERRCODE='22023';
  END IF;
  IF p_request_id IS NOT NULL THEN
   SELECT c.code INTO company FROM public.frt_requests r JOIN public.frt_companies c
