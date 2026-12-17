@@ -10,6 +10,7 @@ test("tracker, User Manual, Executive Dashboard and OPEX expose SolidJS hosts",(
   const native=renderFundTrackerNative({result});let bridge;
   const candidate=renderFundTrackerNative({result,onRegistryModel:value=>{bridge=value;}});
   assert.ok(bridge);assert.equal(bridge.result,result);assert.equal(bridge.model.shown[0],requests[0]);
+  assert.match(candidate,/aria-label="Liquidation aging"/);
   assert.equal(candidate.replace('<div data-frt-solid-host>',"").replace("</nav></footer></section></div>","</nav></footer></section>"),native);
   for(const view of ["manual","executive","opex"]){
     let viewBridge;

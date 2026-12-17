@@ -341,7 +341,8 @@ test("unified table includes all companies on stable pages, with appropriate row
   const ownRow=first.split("<tr>").find(row=>row.includes('data-request-id="'+own.requestId+'"'));
   assert.match(ownRow,/frt-filing-toggle/);
   assert.match(ownRow,/Edit Request/);
-  assert.ok(first.includes("Metrics for "+c.code+", the requesting company"));
+  assert.ok(first.includes("Company-specific metrics: "+c.code+" · Status shortcuts filter the request register below."));
+  assert.ok(first.includes("Company and Show filter this list only. New requests use the requesting company selected above."));
  }
 });
 test("unified date, status and filing filters retain exact criteria and exclude undated rows",()=>{
@@ -598,7 +599,9 @@ test("Fund Tracker native fallback renders deadline alerts first and retains arc
   };
   const dueSoonHtml = renderFRTFinanceReadOnly({ result: dueSoonResult });
   assert.match(dueSoonHtml, /2 due soon/);
-  assert.doesNotMatch(dueSoonHtml, /0 pending/);
+  const alertBanner=dueSoonHtml.slice(dueSoonHtml.indexOf("frt-alert-banner"),dueSoonHtml.indexOf("frt-ref-hero"));
+  assert.match(alertBanner, /2 due within 24 hours/);
+  assert.doesNotMatch(alertBanner, /0 pending|0 awaiting liquidation/);
   const overview = readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerOverview.tsx", import.meta.url), "utf8");
   assert.match(overview, /dueSoon\(\) > 0 \? dueSoon\(\) \+ " due soon"/);
 

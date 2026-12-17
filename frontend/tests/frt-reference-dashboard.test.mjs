@@ -25,8 +25,11 @@ test('reference sections render actual verified signed KPIs, chart labels, title
  assert.match(html,/data-action="frt-finance-refresh"/);
  assert.match(html,/role="img" aria-label="Request distribution: 13 completed, 18 in progress, 9 pending approval"/);
  assert.match(html,/data-action="frt-finance-detail"/);
- assert.ok(html.indexOf('class="frt-alert-banner"')<html.indexOf('class="frt-ref-hero"'));
- assert.ok(html.indexOf('class="frt-ref-analytics"')<html.indexOf('class="frt-exec-aging"'));
+ const alert=html.indexOf('class="frt-alert-banner ');
+ const hero=html.indexOf('class="frt-ref-hero"');
+ const analytics=html.indexOf('class="frt-ref-analytics"');
+ const aging=html.indexOf('aria-label="Liquidation aging"');
+ assert.ok(alert>=0&&hero>alert&&analytics>hero&&aging>analytics);
  assert.doesNotMatch(html,/Pending Liquidation/);
  assert.match(html,/aria-label="Fund Tracker actions"/);
  assert.match(html,/data-action="frt-ui-dialog"/);

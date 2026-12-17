@@ -575,7 +575,8 @@ export function renderFRTFinanceReadOnly({
  const listControls='<label for="frt-register-list">Show</label><select id="frt-register-list" name="list"><option value="active">Active requests</option><option value="archived"'+(model.archived?' selected':'')+'>Archived requests</option></select>'+
   '<label for="frt-register-company">Company</label><select id="frt-register-company" name="in"><option value="">All companies</option>'+
   model.companies.map(c=>'<option value="'+escape(c.code)+'"'+(model.companyFilter===c.code?' selected':'')+'>'+escape(c.code)+'</option>').join('')+'</select>';
- if(!solidBridge)html+=renderFRTLiquidationAging(result);
+ // The prepared Solid bridge is still native markup until the mount succeeds.
+ html+=renderFRTLiquidationAging(result);
  if(model.archived){
   const saved=model.archive||{busy:false,error:'',loaded:false,requests:[]};
   html+='<section class="frt-ref-table-card"><header class="frt-ref-table-heading"><div><h3>Archived Fund Requests</h3><small>'+

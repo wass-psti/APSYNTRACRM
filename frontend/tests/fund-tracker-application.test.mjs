@@ -128,7 +128,9 @@ test("native adapter composes the existing signed FRT domain APIs instead of int
   assert.equal(native.includes(".rpc("), false);
   assert.ok(solidOverview.includes("frt-batch-liquidate"));
   assert.ok(solidOverview.includes("clipboard-list"));
-  assert.ok(solidHost.includes("cp-frt-solidjs-01a3-20261217"));
+  const version=solidHost.match(/const HOST_VERSION="([^"]+)";/)?.[1];
+  assert.equal(version,"cp-frt-solidjs-01a4-20261217");
+  assert.ok(app.includes("fund-tracker-solid-host.js?v="+version));
 });
 
 test("native renderer keeps semantic application structure and existing FRT delegated actions", () => {
