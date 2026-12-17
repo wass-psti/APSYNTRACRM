@@ -74,6 +74,11 @@ begin
  if not public.fueltrack_v3_receipt_cleanup_allowed(path) then
   raise exception 'DELETE_STORAGE_CLEANUP_POLICY_DENIED_QUEUED_OBJECT';
  end if;
+ result:=public.fueltrack_v3_pending_delete_cleanup(b);
+ if result->>'status'<>'VERIFIED_CLEANUP_PENDING'
+  or not exists(select 1 from jsonb_array_elements_text(result->'storagePaths') as paths(value) where value=path) then
+  raise exception 'DELETE_PENDING_CLEANUP_READ_FAILED';
+ end if;
  denied:=false;
  begin
   update public.fueltrack_v3_audit_events set to_state='tampered'
