@@ -29,7 +29,7 @@ export function renderFuelTrackNewRequest({enabled=false,busy=false,message='',r
  // uploaded, retained or registered before the server permits registration.
  const receipt=()=>'<div class="ft3-new-field ft3-new-wide ft3-new-receipt-info">'+
  '<span>Receipt Photo (Optional — after refueling)</span>'+
- '<p>Submit this fuel request first. Once approved and marked Refueling Done, an authorized Admin can upload the private receipt in LightFuels.</p>'+
+ '<p>Submit this fuel request first. Once approved, you can mark your own request Refueling Done, record the actual amount and fuel quantity, and attach the private receipt in LightFuels. Admins can still assist with workspace requests.</p>'+
  (enabled&&receiptHref?'<a class="ft3-receipt-action" href="'+h(receiptHref)+'">Capture Receipt / Photo in LightFuels</a>':'')+
  '</div>';
  const purpose=section(3,'Justification',textArea()+receipt());
@@ -62,7 +62,7 @@ export function renderFuelTrackNewRequest({enabled=false,busy=false,message='',r
  '<span class="ft3-new-aside-kicker">AFTER YOU SUBMIT</span><h3>What happens next</h3>'+
  '<ol><li><span>01</span><div><strong>Request review</strong><p>Your signed request is saved for the approval workflow.</p></div></li>'+
  '<li><span>02</span><div><strong>Approval decision</strong><p>An authorized reviewer records the request decision.</p></div></li>'+
- '<li><span>03</span><div><strong>Refuel and receipt</strong><p>After refueling, the authorized Admin records the transaction and receipt in LightFuels.</p></div></li></ol>'+
+ '<li><span>03</span><div><strong>Refuel and receipt</strong><p>After refueling, the request owner can record the transaction and attach the receipt to their own request in LightFuels. Admins retain workspace-wide processing.</p></div></li></ol>'+
  '<p class="ft3-new-aside-note">A receipt is added after refueling, not with this initial request.</p></aside>'+
  '<button type="submit" class="ft3-new-submit"'+(!enabled||busy?' disabled':'')+' aria-describedby="ft3-new-catalog-note">'+(busy?'Submitting…':enabled?'Submit for Approval':'Submit for Approval — connect signed service first')+'</button>'+(!enabled?'<button type="button" class="ft3-new-retry" data-action="ft3-retry-backend"'+(busy?' disabled':'')+'>Retry signed FuelTrack connection</button>':'')+
  (enabled?'</form>':'</div>')+'</section>';
