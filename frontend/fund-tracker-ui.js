@@ -1,5 +1,5 @@
 /** Semantic CRM-native Fund Tracker renderer; all mutable state stays in the host controller. */
-import { renderFRTFinanceReadOnly } from "./frt-finance-ui.js?v=cp-frt-approval-workflow-01a-20261216-cp-frt-register-43-20261217";
+import { renderFRTFinanceReadOnly } from "./frt-finance-ui.js?v=cp-frt-approval-workflow-01a-20261216-cp-frt-register-43-20261217-frt-approval-button-parity";
 import { lucideMarkup } from "./lucide-icons.js";
 import { frtRoleDisplayLabel } from "./frt-role-choices.js";
 

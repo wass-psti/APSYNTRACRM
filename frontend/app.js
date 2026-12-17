@@ -259,7 +259,7 @@ import {validateFRTEditSnapshot,hydrateFRTEditWizard,collectFRTEditPayload} from
 import {canEditFRTRequest,resolveFRTRequestActionScope} from './apps/FundTracker/registry-model.js?v=cp-frt-approval-workflow-01a-20261216-cp-frt-register-43-20261217';
 import {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidationForm} from './frt-liquidation-ui.js';
 import {renderFRTBatchSelection,renderFRTBatchLiquidationForm,enhanceFRTBatchLiquidationForm,collectFRTBatchLiquidationForm,updateFRTBatchRequestStatus,setFRTBatchLiquidationBusy} from './frt-liquidation-batch-ui.js?v=cp-frt-liquidation-01b-20261216';
-import {renderFRTActionReview} from './frt-finance-ui.js?v=cp-frt-approval-workflow-01a-20261216-cp-frt-register-43-20261217';
+import {renderFRTActionReview} from './frt-finance-ui.js?v=cp-frt-approval-workflow-01a-20261216-cp-frt-register-43-20261217-frt-approval-button-parity';
 import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './frt-archive-ui.js';
 import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
 import {renderFRTCompanyProfileEditor,renderFRTCompanyManagementTabs,hydrateFRTCompanyProfileForm} from './frt-company-profile.js?v=cp-frt-company-management-01a-20261216-cp-signed-context-01a';
@@ -269,8 +269,8 @@ import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-liquidation-01b-20261216';
 import {readFundTrackerRouteContext} from './apps/FundTracker/native-route-context.js';
-import {renderFundTrackerNative} from './fund-tracker-ui.js?v=cp-frt-approval-workflow-01a-20261216-cp-frt-register-43-20261217';
-import {prepareFundTrackerRegistryReact,mountFundTrackerRegistryReact,disposeFundTrackerRegistryReact,createFRTAttachmentZip} from './fund-tracker-react-host.js?v=cp-frt-approval-workflow-01a-20261216-cp-frt-register-43-20261217';
+import {renderFundTrackerNative} from './fund-tracker-ui.js?v=cp-frt-approval-workflow-01a-20261216-cp-frt-register-43-20261217-frt-approval-button-parity';
+import {prepareFundTrackerRegistryReact,mountFundTrackerRegistryReact,disposeFundTrackerRegistryReact,createFRTAttachmentZip} from './fund-tracker-react-host.js?v=cp-frt-approval-workflow-01a-20261216-cp-frt-register-43-20261217-frt-approval-button-parity';
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js';
 import {timeTrackerReportLeaveRows} from './apps/TimeTracker/time-tracker-report-leave.js';
