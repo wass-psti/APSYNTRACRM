@@ -49037,6 +49037,7 @@ html[data-aps-monday-theme="dark"] #app#app .aps-boards-shell .aps-boards {
    The signed Board renderer owns scope and all actions. */
 
 #app .aps-board-shell.aps-board-reference-design {
+  --board-design-control-height: 38px;
   --board-design-accent: #4a54b5;
   --board-design-line: #cfd6e2;
   --board-design-canvas: #fff;
@@ -49090,13 +49091,14 @@ html[data-aps-monday-theme="dark"]
   background: transparent;
 }
 
-#app
+#app#app
   .aps-board-shell.aps-board-reference-design
   .tabs.board-draggable-tabs
   .tab.active {
   border-bottom: 2px solid var(--board-design-accent);
   border-radius: 0;
   background: transparent;
+  color: var(--board-design-accent);
 }
 
 #app
@@ -49127,8 +49129,8 @@ html[data-aps-monday-theme="dark"]
   .board-customize-toolbar
   > details
   > summary {
-  min-height: 36px;
-  padding: 0 8px;
+  min-height: var(--board-design-control-height);
+  padding: 0 10px;
   border: 1px solid transparent;
   border-radius: 5px;
   background: transparent;
@@ -49159,13 +49161,58 @@ html[data-aps-monday-theme="dark"]
   max-width: 15rem;
 }
 
-#app
+#app#app
   .aps-board-shell.aps-board-reference-design
-  .board-customize-toolbar
-  > .primary {
-  min-height: 36px;
+  .toolbar.board-customize-toolbar
+  > .primary[data-action="new-item"] {
+  min-height: var(--board-design-control-height);
+  flex: none;
+  padding: 0 12px;
+  border-color: var(--board-design-accent);
+  border-radius: 7px;
+  background: var(--board-design-accent);
+  color: var(--board-design-canvas);
   white-space: nowrap;
   box-shadow: none;
+}
+
+#app#app
+  .aps-board-shell.aps-board-reference-design
+  .toolbar.board-customize-toolbar
+  > .primary[data-action="new-item"]:hover {
+  background: color-mix(
+    in srgb,
+    var(--board-design-accent) 90%,
+    var(--board-design-canvas)
+  );
+}
+
+#app .aps-board-shell.aps-board-reference-design .board-toolbar-search,
+#app .aps-board-shell.aps-board-reference-design #search-board-items {
+  height: var(--board-design-control-height);
+  min-height: var(--board-design-control-height);
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-toolbar-search:has(> .aps-search-field)
+  > .board-toolbar-search-icon {
+  display: none;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  #search-board-items.aps-search-source {
+  /* The shared Lucide icon and clear button replace the standalone decoration. */
+  padding-inline: 37px 40px !important;
+}
+
+#app#app
+  .aps-board-shell.aps-board-reference-design
+  .toolbar.board-customize-toolbar
+  > details
+  > summary {
+  min-height: var(--board-design-control-height);
 }
 
 #app
@@ -49175,7 +49222,7 @@ html[data-aps-monday-theme="dark"]
   align-items: center;
   gap: 7px;
   padding: 0 0 4px !important;
-  margin: 14px 0 0 !important;
+  margin: 8px 0 0 !important;
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -49195,19 +49242,33 @@ html[data-aps-monday-theme="dark"]
   font-size: 18px !important;
   font-weight: 650;
   line-height: 1.25;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .group-heading[data-group-collapsed="false"]
+  :is(.board-group-toggle, .board-group-actions > summary) {
+  box-sizing: border-box;
+  width: var(--board-design-control-height);
+  height: var(--board-design-control-height);
 }
 
 #app
   .aps-board-shell.aps-board-reference-design
   .group-heading:not(.board-group-editing)
   > small {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
   border: 0;
   background: transparent;
   color: var(--bc-muted);
 }
 
 #app .aps-board-shell.aps-board-reference-design .panel.board-group-panel {
-  margin: 0 0 28px !important;
+  margin: 0 0 20px !important;
   padding: 0 !important;
   border: 0 !important;
   border-inline-start: 5px solid
@@ -49300,28 +49361,26 @@ html[data-aps-monday-theme="dark"]
 }
 
 @media (max-width: 600px) {
+  #app .aps-board-shell.aps-board-reference-design {
+    --board-design-control-height: 44px;
+  }
+
   #app .aps-board-shell.aps-board-reference-design > .main-content {
     padding-inline: 12px !important;
   }
 
-  #app
+  #app#app
     .aps-board-shell.aps-board-reference-design
     .board-customize-toolbar
     > .board-toolbar-search {
-    flex: 1 1 12rem;
+    flex: 1 1 9rem;
     max-width: none;
   }
 
   #app
     .aps-board-shell.aps-board-reference-design
-    .board-customize-toolbar
-    > details
-    > summary,
-  #app
-    .aps-board-shell.aps-board-reference-design
-    .board-customize-toolbar
-    > .primary {
-    min-height: 40px;
+    .group-heading[data-group-collapsed="false"] {
+    gap: 4px;
   }
 }
 
