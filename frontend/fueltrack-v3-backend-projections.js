@@ -143,21 +143,27 @@ export function projectFuelTrackApprovals(snapshot){
   decisionsToday:Number(summary.decisionsToday),pendingCount:Number(summary.pendingCount),pending};
 }
 export function projectFuelTrackLightFuels(snapshot){
- if(!snapshot||snapshot.role!=='Admin')return null;
- const summary=snapshot.summary;
- if(!['activeQueue','completed','completedToday','overdueCount'].every(k=>validCount(summary[k])))return null;
- const queue=snapshot.rows.filter(r=>!r.summary_only&&['approved','refueling_done'].includes(r.state)).map(r=>({
+ if(!snapshot||!['Admin','User'].includes(snapshot.role)||!Array.isArray(snapshot.rows))return null;
+ const summary=snapshot.role==='User'&&snapshot.personalSummary&&typeof snapshot.personalSummary==='object'
+  ?snapshot.personalSummary:snapshot.summary;
+ if(!summary||!['activeQueue','completed','completedToday','overdueCount'].every(k=>validCount(summary[k])))return null;
+ // User reads are personal. When a shared page is present, prefer its explicit
+ // myRows projection so peer summary rows never become actionable requests.
+ const sourceRows=snapshot.role==='User'&&Array.isArray(snapshot.myRows)
+  ?snapshot.myRows.filter(r=>!r.summary_only&&r.is_mine===true)
+  :snapshot.rows.filter(r=>!r.summary_only);
+ const queue=sourceRows.filter(r=>['approved','refueling_done'].includes(r.state)).map(r=>({
    id:r.id,requestor:r.requestor_name.slice(0,120),type:r.kind,revision:Number(r.revision),
    status:r.state==='approved'?'Awaiting Refueling':'Refueling Done',
    reference:reference(r).slice(0,120),createdAt:r.created_at,
    ...(typeof r.details?.purpose==='string'&&r.details.purpose.trim()?{purpose:r.details.purpose.slice(0,500)}:{})
  }));
- const recent=snapshot.rows.filter(r=>!r.summary_only&&r.state==='completed').slice(0,100).map(r=>({
+ const recent=sourceRows.filter(r=>r.state==='completed').slice(0,100).map(r=>({
   id:r.id,requestor:r.requestor_name.slice(0,120),
   reference:reference(r).slice(0,120),completedAt:r.completed_at
  }));
  return {status:'VERIFIED_READ',boardId:snapshot.boardId,workspaceId:snapshot.workspaceId,
-  activeCount:Number(summary.activeQueue),processedCount:Number(summary.completed),
+  role:snapshot.role,activeCount:Number(summary.activeQueue),processedCount:Number(summary.completed),
   completedToday:Number(summary.completedToday),overdueCount:Number(summary.overdueCount),
   queue,recent};
 }
