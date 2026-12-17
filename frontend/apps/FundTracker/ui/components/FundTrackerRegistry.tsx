@@ -88,7 +88,7 @@ function ArchivedRequests(props: { model: any; role: string }) {
       return (!query || text.includes(query)) && (!status() || rowStatus === status());
     });
   };
-  const statuses = () => [...new Set((props.model.archive?.requests || []).map((row: any) => String(row.status || "").toUpperCase()).filter(Boolean))].sort();
+  const statuses = (): string[] => Array.from(new Set<string>((props.model.archive?.requests || []).map((row: any) => String(row.status || "").toUpperCase()).filter(Boolean))).sort();
   return (
     <section class="frt-archive-panel frt-archive-workspace" aria-label="Archived Fund Tracker requests" data-frt-solid-archive>
       <header class="frt-archive-header"><div class="frt-archive-heading"><span class="frt-archive-mark"><FundTrackerIcon name="archive" /></span><div><p class="frt-archive-eyebrow">Fund Tracker · Record retention</p><h3>Archived Fund Requests</h3><p>Review retained requests without mixing them into the active register.</p></div></div><div class="frt-archive-stat"><strong>{count(rows().length)}</strong><span>Archived requests</span></div></header>
