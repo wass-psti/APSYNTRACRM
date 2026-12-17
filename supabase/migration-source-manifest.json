@@ -3603,8 +3603,8 @@
       "version": "20261217170000",
       "name": "cp_frt_vis_02_stable_cursor_pagination",
       "file": "20261217170000_cp_frt_vis_02_stable_cursor_pagination.sql",
-      "bytes": 19337,
-      "sha256": "46358ee637bc9f64384133c7a620c5158078748088fb04400e84c0e55022870e"
+      "bytes": 10840,
+      "sha256": "d6cb215ff45774e1033e752d4d3acd5269f6b3de74f2c2fa1f979a248a019758"
     }
   ],
   "applied_only": [
