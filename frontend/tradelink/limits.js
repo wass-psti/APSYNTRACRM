@@ -6,6 +6,7 @@
  * numeric text format so the browser and database enforce the same byte cap.
  */
 export const TRADELINK_MAX_ITEMS=250;
+export const TRADELINK_MAX_DESCRIPTION_CHARS=20000;
 export const TRADELINK_MAX_PAYLOAD_BYTES=2*1024*1024;
 
 const encoder=new TextEncoder();
