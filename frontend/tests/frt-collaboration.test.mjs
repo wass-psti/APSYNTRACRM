@@ -39,16 +39,16 @@ test('comment write reuses frt_add_comment exactly once and validates receipt',a
 test('audit reader uses safe company request list, scoped RPC filters and bounded pagination',async()=>{
  const requests=[{id:requestId,workspace_id:workspaceId,company_code:'WASS',title:'Office supplies',voucher_no:'DV-WASS-001',status:'DONE',liquidation_status:'NOT_SUBMITTED',filing_status:'NOT_FILED'}];
  const fixture=authWith([event]);const calls=[];
- const api={rpc:async(name,args)=>{calls.push({name,args});return name==='frt_board_list_safe'?requests:[event];}};
+ const api={rpc:async(name,args)=>{calls.push({name,args});return name==='frt_board_list_page_safe'?{rows:requests,totalCount:requests.length,hasMore:false,nextCursor:null}:[event];}};
  const page=await loadFRTAuditPage({auth:fixture.auth,api,workspaceId,companyCode:'WASS',search:'office supplies',offset:50,limit:50});
  assert.equal(page.events.length,1);assert.equal(page.requests[0].voucher,'DV-WASS-001');
- assert.deepEqual(calls,[{name:'frt_board_list_safe',args:{p_workspace_id:workspaceId,p_company:'WASS',p_search:''}},
+ assert.deepEqual(calls,[{name:'frt_board_list_page_safe',args:{p_workspace_id:workspaceId,p_company:'WASS',p_search:''}},
  {name:'frt_reference_read',args:{p_workspace_id:workspaceId,p_kind:'audit',p_company:'WASS',p_request_id:null,p_action:'',p_search:'office supplies',p_limit:51,p_offset:50}}]);
 });
 test('audit filters selected request and action, rejecting a request outside the company',async()=>{
  const fixture=authWith([event]);const calls=[];
- const api={rpc:async(name,args)=>{calls.push({name,args});return name==='frt_board_list_safe'?
- [{id:requestId,workspace_id:workspaceId,company_code:'WASS',title:'Request',voucher_no:null,status:'PENDING_APPROVAL',liquidation_status:'NOT_SUBMITTED',filing_status:'NOT_FILED'}]:[event];}};
+ const api={rpc:async(name,args)=>{calls.push({name,args});return name==='frt_board_list_page_safe'?
+ {rows:[{id:requestId,workspace_id:workspaceId,company_code:'WASS',title:'Request',voucher_no:null,status:'PENDING_APPROVAL',liquidation_status:'NOT_SUBMITTED',filing_status:'NOT_FILED'}],totalCount:1,hasMore:false,nextCursor:null}:[event];}};
  await loadFRTAuditPage({auth:fixture.auth,api,workspaceId,companyCode:'WASS',requestId,action:'REQUEST_CREATED'});
  assert.equal(calls[1].args.p_request_id,requestId);assert.equal(calls[1].args.p_action,'REQUEST_CREATED');
  await assert.rejects(loadFRTAuditPage({auth:fixture.auth,api,workspaceId,companyCode:'WASS',requestId:otherId}),/not in the current company list/);
