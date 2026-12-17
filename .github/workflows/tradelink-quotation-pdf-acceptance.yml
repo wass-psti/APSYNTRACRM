@@ -9,7 +9,6 @@ on:
       - 'frontend/tradelink-quotation-redesign.css'
       - 'frontend/tradelink/quotation-print.js'
       - 'frontend/tradelink-saved-document-output.js'
-      - 'frontend/tradelink/quotation-print.js'
       - 'frontend/tradelink-application.css'
       - 'frontend/tests/tradelink-saved-document-output.test.mjs'
       - 'scripts/cp-tl-pdf-description-capacity-browser.mjs'
@@ -21,6 +20,7 @@ on:
       - '.github/workflows/tradelink-quotation-pdf-acceptance.yml'
   pull_request:
     paths:
+      - 'frontend/tradelink-quotation-redesign.css'
       - 'frontend/tradelink-saved-document-output.js'
       - 'frontend/tradelink/quotation-print.js'
       - 'frontend/tradelink-application.css'
