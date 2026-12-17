@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import React from 'react';
+import {RELEASE_BROWSER_CHECKS} from '../../scripts/run-release-browser-checks.mjs';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {UseTimeNowButton} from '../../scripts/tradelink/UseTimeNowButton.mjs';
 import {USE_TIME_NOW_BUTTON_MARKUP} from '../tradelink/use-time-now-button-markup.js';
@@ -22,11 +23,15 @@ test('TradeLink action has independent active, disabled, focus and hidden styles
 test('new appearance matrix is mandatory on candidate and deployed Worker, not predeployment baseline',()=>{
  const workflow=readFileSync(new URL('../../.github/workflows/apsyntra-frontend.yml',import.meta.url),'utf8');
  const script=readFileSync(new URL('../../scripts/verify-cloudflare-responsive-browser.mjs',import.meta.url),'utf8');
- const calls=workflow.split('\n').filter(line=>line.includes('node scripts/verify-cloudflare-responsive-browser.mjs'));
- assert.equal(calls.length,3);
+ const runner='run-release-browser-checks.mjs';
+ assert.equal(RELEASE_BROWSER_CHECKS.filter(name=>name==='verify-cloudflare-responsive-browser.mjs').length,1);
+ const calls=workflow.split('\n').filter(line=>line.includes('node scripts/'+runner+' '));
+ assert.equal(calls.length,2);
  assert.match(calls[0],/"\$base"$/);
- assert.match(calls[1],/--pre-deployment-baseline$/);
- assert.match(calls[2],/https:\/\/apsyntracrm\.watchdog-521\.workers\.dev"$/);
+ assert.match(calls[1],/https:\/\/apsyntracrm\.watchdog-521\.workers\.dev"$/);
+ const direct=workflow.split('\n').filter(line=>line.includes('node scripts/verify-cloudflare-responsive-browser.mjs '));
+ assert.equal(direct.length,1);
+ assert.match(direct[0],/--pre-deployment-baseline$/);
  const pre=workflow.indexOf('name: Verify FuelTrans two-session');
  const fuelStepEnd=workflow.indexOf('run: |',pre);
  assert.match(workflow.slice(pre,fuelStepEnd),/startsWith\(github\.ref, 'refs\/heads\/feat\/cp-frt-route-company-'\)/);
