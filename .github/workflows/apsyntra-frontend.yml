@@ -203,6 +203,24 @@ on:
       - "scripts/build-tradelink-react-host.mjs"
       - "scripts/cp-tl-react-02a-browser.mjs"
       - "docs/CP-TL-REACT-02A.md"
+  pull_request:
+    branches: [main]
+    paths:
+      - "frontend/apps/FundTracker/**"
+      - "frontend/app.js"
+      - "frontend/frt-finance-ui.js"
+      - "frontend/frt-archive-ui.js"
+      - "frontend/fund-tracker-ui.js"
+      - "frontend/fund-tracker-solid-host.js"
+      - "frontend/frt-request-wizard.js"
+      - "frontend/frt-voucher-document.js"
+      - "frontend/tests/frt-*.test.mjs"
+      - "frontend/tests/fund-tracker-*.test.mjs"
+      - "scripts/build-fund-tracker-solid-host.mjs"
+      - "scripts/cp-crm-fe-mod-03a-worker-browser.mjs"
+      - "scripts/fund-tracker-native-browser-acceptance.mjs"
+      - "docs/CP-FRT-SOLIDJS-01A.md"
+      - ".github/workflows/apsyntra-frontend.yml"
   workflow_dispatch:
 jobs:
   frontend:
