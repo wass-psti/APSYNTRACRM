@@ -575,3 +575,61 @@ test("Solid registry projection filters list company without changing requesting
   assert.deepEqual(archived.archive.requests.map(r=>r.requestId), ["x"]);
   assert.equal(projectFundTrackerRegistry({result,archive}).archive, null);
 });
+
+
+test("Fund Tracker native fallback renders deadline alerts first and retains archive filters", () => {
+  const result = {
+    ...report,
+    agingStatus: "PASS",
+    aging: { pending_total: 5, awaiting_bank_execution: 1, on_track: 1, due_soon: 1, overdue: 2, completed: 0 },
+  };
+  const active = renderFRTFinanceReadOnly({ result });
+  assert.ok(active.indexOf("frt-alert-banner") >= 0);
+  assert.ok(active.indexOf("frt-alert-banner") < active.indexOf("frt-ref-hero"));
+  assert.match(active, /Liquidation deadlines/);
+  assert.doesNotMatch(active, /Pending Liquidation/);
+  assert.ok(active.indexOf("frt-ref-analytics") < active.lastIndexOf("frt-exec-aging"));
+  assert.match(active, /name="list"/);
+  assert.match(active, /name="in"/);
+
+  const archived = renderFRTFinanceReadOnly({
+    result,
+    archived: true,
+    registerCompany: "WAO",
+    archive: {
+      busy: false,
+      requests: [{
+        requestId: "55555555-5555-4555-8555-000000000001",
+        voucher: "DV-WAO-202612-009",
+        title: "Archived WAO request",
+        status: "PENDING_APPROVAL",
+        liquidationStatus: "NOT_STARTED",
+        dateNeeded: "2026-12-11",
+        archivedAt: "2026-12-12T01:00:00Z",
+        companyCode: "WAO",
+      }],
+    },
+  });
+  assert.match(archived, /Archived Fund Requests/);
+  assert.match(archived, /Archived WAO request/);
+  assert.match(archived, /data-company-code="WAO"/);
+  assert.doesNotMatch(archived, /data-frt-finance-detail/);
+});
+
+test("SolidJS register exposes independent list filters and archived request presentation", () => {
+  const registry = readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerRegistry.tsx", import.meta.url), "utf8");
+  const overview = readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerOverview.tsx", import.meta.url), "utf8");
+  const app = readFileSync(new URL("../../app.js", import.meta.url), "utf8");
+  assert.match(registry, /name="list"/);
+  assert.match(registry, /name="in"/);
+  assert.match(registry, /data-frt-solid-archive/);
+  assert.match(registry, /data-action="frt-archive-restore"/);
+  assert.match(registry, /data-company-code=\{row\.companyCode\}/);
+  assert.ok(overview.indexOf("data-frt-solid-deadline-alert") < overview.indexOf("frt-ref-hero"));
+  assert.ok(overview.lastIndexOf("FundTrackerLiquidationAging result") > overview.indexOf("frt-ref-analytics"));
+  assert.match(overview, /Liquidation deadlines/);
+  assert.match(app, /function loadFundTrackerRegisterArchiveIfNeeded/);
+  assert.match(app, /archived:values\.get\('list'\)==='archived'/);
+  assert.match(app, /registerCompany:String\(values\.get\('in'\)\|\|''\)/);
+  assert.match(app, /bindFRTArchiveControls\(container\)/);
+});
