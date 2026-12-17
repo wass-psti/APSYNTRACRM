@@ -2255,7 +2255,8 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
       '<td class="tl-ref-revision-column"><span class="tl-ref-revision">'+escape(tradeLinkDisplayRevision(row.revision,row.createdAt))+'</span></td>'+
       (readOnly?'<td class="tl-ref-actions-cell">'+(
        '<button type="button" class="tl-ref-row-action-trigger" data-aps-popover-target="tl-doc-menu-'+escape(row.documentId)+'" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for '+escape(row.documentNumber)+'" title="Document actions">⋯</button>'+
-       '<div popover="manual" data-tradelink-action-menu id="tl-doc-menu-'+escape(row.documentId)+'" class="tl-ref-actions-menu">'+
+       '<dialog popover="manual" data-tradelink-action-menu id="tl-doc-menu-'+escape(row.documentId)+'" class="tl-ref-actions-menu" aria-label="Actions for '+escape(row.documentNumber)+'">'+
+       '<div class="tl-ref-action-dismiss"><button type="button" class="secondary" data-tl-actions-close hidden>Close actions</button></div>'+
        (()=>{
         const statusTargets=tradeLinkStatusUpdateTargets(row.workflowState);
         const canPrint=row.workflowState==='approved';
@@ -2363,7 +2364,7 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
          (row.archived?'tradelink-draft-restore':'tradelink-draft-archive')+
          '" data-id="'+escape(row.documentId)+'">'+
          (row.archived?'Restore':'Archive')+'</button>':'')+
-       '</div>')+'</td>':'<td>'+
+       '</dialog>')+'</td>':'<td>'+
       '<button type="button" class="secondary" data-action="tradelink-draft-open" data-id="'+escape(row.documentId)+'">Read</button> '+
       '<button type="button" class="secondary" data-action="tradelink-draft-archive" data-id="'+escape(row.documentId)+'"'+
        (!canManage||!TL03_DOMAIN_WRITES_ENABLED||row.archived||row.workflowState!=='draft'?' disabled':'')+'>Archive</button> '+
