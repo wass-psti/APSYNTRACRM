@@ -38,7 +38,7 @@ test('Admin signed reads project correctly into existing Approvals model',()=>{
 test('User cannot infer approvals but can project only personal LightFuels rows',()=>{
  const owner={...row,state:'approved',revision:2,is_mine:true};
  const peer={...row,id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',state:'approved',
-  revision:2,is_mine:false,summary_only:true,requestor_name:'Peer'};
+  revision:2,is_mine:false,summary_only:true,requestor_name:'Peer',details:{}};
  const personalSummary={...summary,submitted:0,approved:1,pendingCount:0,activeQueue:1};
  const sharedSummary={...summary,total:2,submitted:0,approved:2,pendingCount:0};
  const userSnapshot={...snap,role:'User',rows:[peer,owner],myRows:[owner],
