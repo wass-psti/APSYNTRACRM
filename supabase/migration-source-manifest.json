@@ -3584,6 +3584,13 @@
       "file": "20261216234255_cp_native_fund_tracker_context_01b.sql",
       "bytes": 2171,
       "sha256": "424ebb7015184b3f955e0f989becd13707f0b8e637935ecb83cdb29ba9b8665e"
+    },
+    {
+      "version": "20261217120000",
+      "name": "cp_ft_shift_attendance",
+      "file": "20261217120000_cp_ft_shift_attendance.sql",
+      "bytes": 6052,
+      "sha256": "52ef1b1feb8fda20b51dcc387f24e3fb265471d403aa8321a6241455de8a408f"
     }
   ],
   "applied_only": [

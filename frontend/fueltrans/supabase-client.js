@@ -401,6 +401,7 @@ export async function readRecentTicketEvents(workspaceId,{limit=200}={}){
 // CP-FT-ROLES-01: FuelTrans role configuration (roster read + admin assignment).
 const ROLE_RPC01=Object.freeze({
  fueltrans_role_roster_v1:{params:['p_workspace_id'],read:true},
+ fueltrans_shift_attendance_v1:{params:['p_workspace_id'],read:true},
  fueltrans_role_assign_v1:{params:['p_workspace_id','p_target_user_id','p_role','p_expected_updated_at'],read:false}
 });
 export async function callRoleRpc(name,payload){

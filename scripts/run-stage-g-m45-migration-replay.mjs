@@ -262,6 +262,7 @@ function validateSource() {
       '20261216180002', // CP-FRT-APPROVAL-WORKFLOW-02A; registered forward candidate outside the frozen historical baseline
       '20261216190000', // FuelTrans ticket notifications (PR #1633) postdate the frozen production ledger
       '20261216234255', // Fund Tracker native resolver was applied after the frozen 2026-12-05 ledger
+      '20261217120000', // FuelTrans shift attendance (PR #1652) postdates the frozen 2026-12-05 ledger
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))
