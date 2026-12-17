@@ -119,7 +119,7 @@ try {
       await page.reload({ waitUntil: 'domcontentloaded' });
       try {
         if (entry === 'app') {
-          const selected = page.locator('[data-action="frt-finance-company"][aria-pressed="true"][data-code="' + code + '"]');
+          const selected = page.locator('[data-frt-company-banner] [data-action="frt-finance-company"][aria-pressed="true"][data-code="' + code + '"]');
           await selected.waitFor({ state: 'attached', timeout: 15000 });
           assert.equal(await selected.getAttribute('title'), code + ' Test Company');
           await page.locator('[data-action="frt-finance-detail"][data-request-id="' + requests[code].id + '"]')
