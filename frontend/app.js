@@ -2289,6 +2289,11 @@ function shell(body){
     previousBoard[1]===String(state.boardId)&&previousBoard[2]!==state.tab)
   animateTabContent('.main-content');
  root.querySelector('.main')?.classList.toggle('aps-board-shell',state.view==='board');
+ const designBoard=state.board?.board;
+ root.querySelector('.main')?.classList.toggle('aps-board-reference-design',
+  Boolean(state.view==='board'&&state.tab==='items'&&designBoard&&
+   !isProtectedBoard(designBoard)&&!isStandaloneApplicationBoard(designBoard)&&
+   !moduleByBoardName(designBoard.name)));
  root.querySelector('.main')?.classList.toggle('aps-time-tracker-shell',state.ttStandalone===true);
   root.querySelector('.main')?.classList.toggle('aps-fund-tracker-shell',state.frtStandalone===true||
    (state.view==='board'&&state.boardId===FRT_BOARD_ID&&state.tab==='finance'));
@@ -2907,7 +2912,8 @@ function groupHeading(group,count){
      managedEmpty?'<button type="button" data-action="group-hide-empty" data-id="'+id+'">Hide empty group (reversible)</button>':'')+
     '</div></details>':'')+'</section>';
  }
- return '<div class="group-heading'+(collapsed?' is-collapsed':'')+'" data-group-id="'+id+'" data-group-collapsed="'+collapsed+'">'+
+ return '<div class="group-heading'+(collapsed?' is-collapsed':'')+'" data-group-id="'+id+
+  '" data-group-collapsed="'+collapsed+'"'+(showOrdinaryCounts?' data-board-reference-tone="'+tone+'"':'')+'>'+
   '<button type="button" class="board-group-toggle" data-action="board-group-toggle" data-id="'+id+'" aria-expanded="'+(!collapsed)+'" aria-label="'+(collapsed?'Expand ':'Collapse ')+displayTitle+' group">'+(collapsed?'▸':'▾')+'</button><h3>'+displayTitle+'</h3>'+
   (fuelTrackEditable?'<button type="button" class="board-group-rename-trigger" data-action="group-inline-edit" data-id="'+id+'" aria-label="Edit name inline for '+displayTitle+'" title="Edit name inline">✎ <span>Edit name</span></button>':'')+
   (state.board?.pagination?.loaded===true?'<small>'+e(groupCountLabel)+'</small>':'')+

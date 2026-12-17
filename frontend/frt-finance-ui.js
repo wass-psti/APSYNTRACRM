@@ -1,3 +1,4 @@
+import {renderFRTArchive} from './frt-archive-ui.js';
 import {FUND_TRACKER_NAV} from './fund-tracker-application.js';
 import {projectFundTrackerRegistry,statusTone,friendlyStatus,registryStatusLabel,registryStatusTone,frtReferenceActions} from './apps/FundTracker/registry-model.js?v=cp-frt-approval-workflow-01a-20261216-cp-frt-register-43-20261217';
 import {lucideMarkup} from './lucide-icons.js';
@@ -517,6 +518,16 @@ export function renderFRTFinanceReadOnly({
  if(selectedView==='manual')return html+renderFRTManual(result)+'</section>';
  const reactBridge=typeof onRegistryModel==='function';
  if(reactBridge){onRegistryModel({result,model,busy,detailBusy,searchQuery});html+='<div data-frt-react-host>';}
+ const aging=result.agingStatus==='PASS'?result.aging:null;
+ const overdue=Number.isSafeInteger(aging?.overdue)?aging.overdue:0;
+ const soon=Number.isSafeInteger(aging?.due_soon)?aging.due_soon:0;
+ const pending=Number.isSafeInteger(summary?.pending_liquidation_count)?summary.pending_liquidation_count:0;
+ if(overdue||soon||pending){
+  const parts=[overdue?overdue+' overdue':null,soon?soon+' due within 24 hours':null,pending?pending+' awaiting liquidation':null].filter(Boolean);
+  html+='<div class="frt-alert-banner '+(overdue?'is-overdue':soon?'is-due-soon':'is-pending')+'" role="'+(overdue?'alert':'status')+'">'+
+   '<span class="frt-alert-icon" aria-hidden="true">'+frtReferenceIcon('triangle-alert')+'</span><div><strong>Liquidation deadlines</strong><small>'+
+   escape(result.companyCode)+' · '+parts.join(' · ')+'</small></div><b class="frt-alert-count">'+(overdue?overdue+' overdue':pending+' pending')+'</b></div>';
+ }
  html+='<div class="frt-ref-hero"><div class="frt-ref-hero-title"><span class="frt-ref-icon" aria-hidden="true">'+frtReferenceIcon('wallet')+'</span>'+
   '<div><h2>Fund Release Tracker</h2><p>Complete workflow from request to liquidation</p></div></div>'+
   '<div class="frt-ref-toolbar" role="group" aria-label="Fund Tracker actions"><span class="frt-ref-pill" title="Signed FRT company">'+
@@ -526,8 +537,8 @@ export function renderFRTFinanceReadOnly({
   '<button class="frt-ref-action" type="button" data-action="frt-batch-liquidate" '+(busy||!result.requests?.length?'disabled':'')+' title="Select eligible requests and submit liquidation sequentially">'+frtReferenceIcon('clipboard-list')+'Batch Liquidate</button>'+
   '<button class="frt-ref-action" type="button" disabled title="Bulk fund-request import is not connected">'+frtReferenceIcon('upload')+'Bulk Import</button>'+
   '<button class="frt-ref-action" type="button" data-action="frt-ui-dialog" data-frt-section="activity" title="View the activity-log panel">'+frtReferenceIcon('activity')+'Activity Log</button>'+
-  '<button class="frt-ref-action" type="button" data-action="frt-ui-dialog" data-frt-section="notifications" title="View request notifications and liquidation reminders">'+frtReferenceIcon('bell')+'Notifications</button>'+
-  '<button class="frt-ref-action" type="button" data-action="frt-ui-dialog" data-frt-section="archive" title="View the archive-storage panel">'+frtReferenceIcon('archive')+'Archive Storage</button>'+
+
+
   '<button class="frt-ref-action" type="button" disabled title="Domain export is not connected in this phase">'+frtReferenceIcon('download')+'Export</button>'+
   '<button class="frt-ref-action frt-ref-refresh" type="button" data-action="frt-finance-refresh" '+
    (busy?'disabled':'')+' aria-label="Refresh Fund Released Tracker">'+frtReferenceIcon('refresh-cw')+'Refresh</button></div></div>';
@@ -537,21 +548,39 @@ export function renderFRTFinanceReadOnly({
   ['In Progress','in_progress','orange','clock','in_progress'],
   ['Pending Approval','pending','rose','triangle-alert','pending']
  ];
- html+='<p class="frt-lifecycle-note">Company-specific metrics: '+escape(result.companyCode)+' · Status shortcuts filter the request register below.</p><div class="frt-ref-metrics">'+metrics.map(([label,key,tone,icon,status])=>
+ html+='<p class="frt-lifecycle-note">Metrics for '+escape(result.companyCode)+', the requesting company · select a card to filter the list below.</p><div class="frt-ref-metrics">'+metrics.map(([label,key,tone,icon,status])=>
   '<button type="button" class="frt-ref-metric frt-ref-metric-button frt-ref-'+tone+
    (filter===status&&status!=='all'?' is-selected':'')+'" data-action="frt-finance-filter-status" data-status="'+status+
    '" aria-pressed="'+String(filter===status)+'"><span class="frt-ref-metric-copy"><span>'+label+
    '</span><strong>'+count(summary[key])+'</strong></span>'+
    '<span class="frt-ref-metric-icon" aria-hidden="true">'+frtReferenceIcon(icon)+'</span></button>').join('')+'</div>';
- html+='<div class="frt-ref-deadlines" role="status"><span class="frt-ref-warning" aria-hidden="true">'+frtReferenceIcon('clock')+'</span>'+
-  '<div><strong>Pending Liquidation</strong><small>'+escape(result.companyCode)+' · Bank-linked aging is shown only when signed company aggregates are available</small></div>'+
-  '<b>'+count(summary.pending_liquidation_count)+' pending</b></div>'+renderFRTLiquidationAging(result);
+
+
+
  html+='<div class="frt-ref-analytics"><section class="frt-ref-chart"><header><strong>Status Distribution</strong>'+
   '<small>Verified domain status counts · select a status to open its requests</small></header>'+chartDonut(summary)+
   '<div class="frt-ref-legend"><button type="button" data-action="frt-finance-filter-status" data-status="completed"><i class="frt-ref-dot is-complete"></i>Completed</button>'+
   '<button type="button" data-action="frt-finance-filter-status" data-status="in_progress"><i class="frt-ref-dot is-progress"></i>In progress</button>'+
   '<button type="button" data-action="frt-finance-filter-status" data-status="pending"><i class="frt-ref-dot is-pending"></i>Pending approval</button></div></section>'+
   '<section class="frt-ref-chart"><header><strong>Request Overview</strong><small>Status comparison</small></header>'+chartBars(summary)+'</section></div>';
+ html+=renderFRTLiquidationAging(result);
+ const listControls='<label for="frt-register-list">Show</label><select id="frt-register-list" name="list">'+
+  '<option value="active">Active requests</option><option value="archived"'+(model.archived?' selected':'')+'>Archived requests</option></select>'+
+  '<label for="frt-register-company">Company</label><select id="frt-register-company" name="in"><option value="">All companies</option>'+
+  model.companies.map(c=>'<option value="'+escape(c.code)+'"'+(model.companyFilter===c.code?' selected':'')+'>'+escape(c.code)+'</option>').join('')+'</select>';
+ if(model.archived){
+  const saved=model.archive;
+  html+='<section class="frt-ref-table-card"><header class="frt-ref-table-heading"><div><h3>Archived Fund Requests</h3><small>'+
+   (saved.loaded?saved.requests.length+' archived':'Archive')+' · '+escape(model.companyFilter||'All companies')+' · hidden from the active register</small></div>'+
+   '<span class="frt-ref-role">'+escape(frtRoleDisplayLabel(result.role))+'</span></header>'+
+   '<form class="frt-ref-filters" data-frt-search-form>'+listControls+
+   '<button class="frt-ref-action is-primary" type="submit">Apply filters</button>'+
+   '<button class="frt-ref-action" type="button" data-action="frt-finance-filter-reset">Clear</button></form>'+
+   '<div class="frt-register-archive" data-frt-register-archive>'+
+   (saved.busy&&!saved.loaded?'<p class="frt-ref-loading" role="status">Loading archived requests…</p>':
+    renderFRTArchive({requests:saved.requests||[],error:saved.error||'',companyCode:model.companyFilter||'all companies',
+     canRestore:result.role==='GENERAL_MANAGER',showCompany:!model.companyFilter}))+'</div></section>';
+ }else{
  html+='<section class="frt-ref-table-card"><header class="frt-ref-table-heading"><div><h3>Fund Requests</h3><small>'+
   (unified?(registerAvailable?'All sister companies · '+filteredRows.length+
     ' match the current filters · '+rows.length+' requests loaded':
@@ -560,7 +589,7 @@ export function renderFRTFinanceReadOnly({
     ' match the current filters · '+rows.length+' recent requests loaded')+'</small></div><span class="frt-ref-role">'+
   escape(frtRoleDisplayLabel(result.role))+'</span></header>'+
   (registerAvailable&&result.register.limitedCompanies.length?'<p class="frt-lifecycle-note" role="status">Reached the '+count(result.register.visibleLimitPerCompany)+'-request retrieval limit for '+escape(result.register.limitedCompanies.join(', '))+'. Additional requests may exist; refine the search.</p>':'')+
-  '<form class="frt-ref-filters" data-frt-search-form>'+
+  '<form class="frt-ref-filters" data-frt-search-form>'+listControls+
   '<label for="frt-request-search">Search</label><input id="frt-request-search" name="search" type="search" maxlength="120" '+
    'value="'+escape(searchQuery)+'" placeholder="Request or voucher">'+
   '<label for="frt-status-filter">Status</label><select id="frt-status-filter" name="status" aria-label="Filter FRT requests by status">'+
@@ -574,7 +603,7 @@ export function renderFRTFinanceReadOnly({
   '<label for="frt-date-to">Needed to</label><input id="frt-date-to" name="to" type="date" value="'+escape(to)+'">'+
   '<button class="frt-ref-action is-primary" type="submit">Apply filters</button>'+
   '<button class="frt-ref-action" type="button" data-action="frt-finance-filter-reset">Clear</button>'+
-  '<span>Only the existing signed request projection is searchable. Amounts and requester identities remain outside this projection.</span></form>'+
+  '<span>Company and Show filter this list only. New requests use the requesting company selected at the top.</span></form>'+
   '<div class="frt-ref-table-scroll"><table class="frt-ref-table"><thead><tr><th>Request Name</th>'+ (unified?'<th>Company</th>':'') +'<th>Amount</th><th>Voucher</th><th>Status</th>'+
   '<th>Liquidation</th><th>BPI BizLink</th><th>Date</th><th>Requestor</th><th>Actions</th></tr></thead><tbody>';
  html+=shown.map(r=>{
@@ -596,6 +625,7 @@ export function renderFRTFinanceReadOnly({
    (currentPage===0?'disabled':'')+'>Previous</button><span>Page '+(currentPage+1)+' of '+pageCount+'</span>'+
   '<button type="button" class="frt-ref-action" data-action="frt-finance-page" data-page="'+Math.min(pageCount-1,currentPage+1)+'" '+
    (currentPage>=pageCount-1?'disabled':'')+'>Next</button></nav></footer></section>';
+ }
  if(reactBridge)html+='</div>';
  if(detailBusy){
   html+=frtDetailShell({header:'',body:'<p role="status">Retrieving signed FRT request details…</p>',footer:''});

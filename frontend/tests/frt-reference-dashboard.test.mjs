@@ -18,14 +18,14 @@ const report={status:'PASS',role:'GENERAL_MANAGER',companyCode:'WASS',
 test('reference sections render actual verified signed KPIs, chart labels, title and company selector',()=>{
  const html=renderFRTFinanceReadOnly({result:report});
  for(const value of ['Requesting company','Executive Dashboard','OPEX Analytics','User Manual',
- 'Pending Liquidation','Fund Release Tracker','Fund Requests','Status Distribution','Request Overview',
+ 'Liquidation deadlines','7 awaiting liquidation','Fund Release Tracker','Fund Requests','Status Distribution','Request Overview',
  'Total Requests','Completed','In Progress','Pending Approval','40','18','13'])
   assert.ok(html.includes(value),value);
  assert.match(html,/data-action="frt-finance-company" data-code="WASS"/);
  assert.match(html,/data-action="frt-finance-refresh"/);
  assert.match(html,/role="img" aria-label="Request distribution: 13 completed, 18 in progress, 9 pending approval"/);
  assert.match(html,/data-action="frt-finance-detail"/);
- assert.ok(html.indexOf('class="frt-ref-hero"')<html.indexOf('class="frt-ref-deadlines"'));
+ assert.ok(html.indexOf('class="frt-alert-banner')<html.indexOf('class="frt-ref-hero"'));
  assert.match(html,/aria-label="Fund Tracker actions"/);
  assert.match(html,/data-action="frt-ui-dialog"/);
  const detail=renderFRTFinanceReadOnly({result:report,selectedRequestId:id,detailResult:{status:"PASS",detail:{...report.requests[0],workflow:[]}}});
@@ -43,7 +43,7 @@ test('no private unverified finance data, filing status, archive list or audit r
  assert.match(html,/✓ Filed/);
  assert.match(html,/data-action="frt-filing-toggle"/);
  assert.match(html,/data-frt-section="new"/);
- assert.match(html,/data-frt-section="archive"/);
+ assert.match(html,/value="archived"/);
  assert.match(html,/data-frt-section="activity"/);
  assert.match(html,/data-frt-section="discussion"/);
  assert.doesNotMatch(html,/data-action="frt-finance-delete"/);

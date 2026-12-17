@@ -165,7 +165,7 @@ try {
             actions: actionSignature(element),
             metric: [
               ...element.querySelectorAll(
-                ".frt-ref-metric,.frt-exec-aging-card,.frt-ref-deadlines,.frt-lifecycle-note,.frt-ref-table-heading,.frt-ref-table-footer",
+                ".frt-ref-metric,.frt-exec-aging-card,.frt-alert-banner,.frt-lifecycle-note,.frt-ref-table-heading,.frt-ref-table-footer",
               ),
             ].map((e) => clean(e.textContent)),
             filters: [
@@ -334,8 +334,8 @@ try {
               );
               if (
                 toolbar.querySelectorAll('button[data-slot="button"]')
-                  .length !== 9 ||
-                toolbar.querySelectorAll("button svg").length !== 9 ||
+                  .length !== 7 ||
+                toolbar.querySelectorAll("button svg").length !== 7 ||
                 !bulkApproval ||
                 bulkApproval.disabled ||
                 bulkApproval.title !== "Review selected approvals" ||
@@ -349,7 +349,9 @@ try {
                 bounds = form.getBoundingClientRect();
               const controls = [...form.querySelectorAll("input,select")];
               if (
-                controls.length !== 5 ||
+                controls.length !== 7 ||
+                !form.querySelector('select[name="list"] option[value="archived"]') ||
+                !form.querySelector('select[name="in"] option[value=""]') ||
                 controls.some((control) => {
                   const box = control.getBoundingClientRect();
                   return (
