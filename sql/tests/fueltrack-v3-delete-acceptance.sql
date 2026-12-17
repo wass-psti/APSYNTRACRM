@@ -74,6 +74,13 @@ begin
  if not public.fueltrack_v3_receipt_cleanup_allowed(path) then
   raise exception 'DELETE_STORAGE_CLEANUP_POLICY_DENIED_QUEUED_OBJECT';
  end if;
+ denied:=false;
+ begin
+  update public.fueltrack_v3_audit_events set to_state='tampered'
+  where request_id=r1 and operation='delete';
+ exception when insufficient_privilege then denied:=true;
+ end;
+ if not denied then raise exception 'DELETE_AUDIT_IMMUTABILITY_FAILED';end if;
  delete from storage.objects where bucket_id='work-board-files' and name=path;
  result:=public.fueltrack_v3_finalize_delete(array[path]::text[]);
  if result->>'status'<>'VERIFIED_CLEANUP_FINALIZED'
@@ -91,6 +98,9 @@ begin
  end;
  if not denied or not exists(select 1 from public.fueltrack_v3_requests where id=r3) then
   raise exception 'DELETE_USER_DENIAL_FAILED';
+ end if;
+ if public.fueltrack_v3_receipt_cleanup_allowed(path) then
+  raise exception 'DELETE_USER_STORAGE_CLEANUP_ALLOWED';
  end if;
 
  -- A single-record delete permanently removes the final selected request.
