@@ -25,19 +25,19 @@ test("React LightFuels selection is controlled through an explicit callback",()=
  assert.equal(light.onDeleteSelectionChange,callback);
  const app=readFileSync(new URL("../apps/FuelTrack/ui/FuelTrackApp.tsx",import.meta.url),"utf8");
  const component=readFileSync(new URL("../apps/FuelTrack/ui/components/FuelTrackLightFuels.tsx",import.meta.url),"utf8");
- assert.match(app,/onSelectionChange=\\{screen\\.onDeleteSelectionChange\\}/);
- assert.equal((component.match(/checked=\\{selectedIds\\.includes\\(r\\.id\\)\\}/g)||[]).length,2);
- assert.equal((component.match(/onChange=\\{event=>onSelectionChange\\?\\.\\(r\\.id,event\\.currentTarget\\.checked\\)\\}/g)||[]).length,2);
- assert.equal((component.match(/data-ft3-react-delete-select=/g)||[]).length,2);
+ assert.ok(app.includes("onSelectionChange={screen.onDeleteSelectionChange}"));
+ assert.equal(component.split("checked={selectedIds.includes(r.id)}").length-1,2);
+ assert.equal(component.split("onChange={event=>onSelectionChange?.(r.id,event.currentTarget.checked)}").length-1,2);
+ assert.equal(component.split("data-ft3-react-delete-select=").length-1,2);
 });
 test("deletion eligibility uses the verified board workspace and reconciles stale workspace before writes",()=>{
  const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
- assert.match(app,/const workspaceId=state\\.board\\?\\.board\\?\\.workspace_id/);
- assert.match(app,/snapshot\\.workspaceId!==workspaceId/);
- assert.match(app,/state\\.context\\?\\.workspace_id!==ws/);
- assert.match(app,/await onRoute\\(\\)/);
- assert.match(app,/state\\.fuelTrackDeleteSelectedIds=\\[\\];state\\.fuelTrackDeleteConfirm=null;state\\.fuelTrackDeleteCleanupPaths=\\[\\]/);
- assert.match(app,/onDeleteSelectionChange:changeFuelTrackDeleteSelection/);
+ assert.ok(app.includes("const workspaceId=state.board?.board?.workspace_id"));
+ assert.ok(app.includes("snapshot.workspaceId!==workspaceId"));
+ assert.ok(app.includes("state.context?.workspace_id!==ws"));
+ assert.ok(app.includes("await onRoute()"));
+ assert.ok(app.includes("state.fuelTrackDeleteSelectedIds=[];state.fuelTrackDeleteConfirm=null;state.fuelTrackDeleteCleanupPaths=[]"));
+ assert.ok(app.includes("onDeleteSelectionChange:changeFuelTrackDeleteSelection"));
 });
 
 test("Activity model preserves signed events, Manila summaries and filter state",()=>{
