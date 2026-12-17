@@ -23,6 +23,7 @@ test('release evidence covers the whole package and detects hosted inventory cor
       if (url.pathname.endsWith('/__cf_release_missing_route__')) {
         return new Response(fallbackHtml, {status:404,headers:{'content-type':'text/html'}});
       }
+      if (url.pathname.endsWith('/404/index.html')) return new Response(fallbackHtml, {status:200});
       return new Response(decodeURIComponent(url.pathname.slice(1)), {status:200});
     };
     assert.equal(await verifyHosted(manifest, 'https://example.invalid', request), 9);
@@ -31,7 +32,7 @@ test('release evidence covers the whole package and detects hosted inventory cor
       const path = decodeURIComponent(url.pathname.slice(1));
       if (path.endsWith('/__cf_release_missing_route__')) return new Response(fallbackHtml.replace('demo.css','missing.css'), {status:404,headers:{'content-type':'text/html'}});
       return new Response(path.endsWith('demo.js') ? path.replace('demo.js','fake.js') : path);
-    }), /SHA-256 mismatch/);
+    }), /Missing hosted inventory fallback dependency/);
     await assert.rejects(verifyInventoryFallback(manifest, 'https://example.invalid', async () => new Response(fallbackHtml, {status:200,headers:{'content-type':'text/html'}})), /fallback status/);
     await assert.rejects(verifyInventoryFallback(manifest, 'https://example.invalid', async () => new Response('<title>Wrong page</title>', {status:404,headers:{'content-type':'text/html'}})), /fallback page title/);
     await assert.rejects(verifyInventoryFallback(manifest, 'https://example.invalid', async () => new Response(fallbackHtml.replace('demo.css','missing.css'), {status:404,headers:{'content-type':'text/html'}})), /Missing hosted inventory fallback dependency/);
@@ -57,6 +58,7 @@ test('hosted inventory verification retries transient responses per asset', asyn
       if (url.pathname.endsWith('/__cf_release_missing_route__')) {
         return new Response(fallbackHtml, {status:404,headers:{'content-type':'text/html'}});
       }
+      if (url.pathname.endsWith('/404/index.html')) return new Response(fallbackHtml, {status:200});
       return new Response(decodeURIComponent(url.pathname.slice(1)), {status:200});
     };
     assert.equal(await verifyHosted(manifest, 'https://example.invalid', request), 9);
