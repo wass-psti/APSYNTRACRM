@@ -55,7 +55,7 @@ begin
 
  result:=public.fueltrack_v3_delete_requests(b,array[r1,r2]::uuid[]);
  if result->>'status'<>'VERIFIED_DELETED' or (result->>'deletedCount')::integer<>2
-  or not exists(select 1 from jsonb_array_elements_text(result->'storagePaths') p where p=path) then
+  or not exists(select 1 from jsonb_array_elements_text(result->'storagePaths') as paths(value) where value=path) then
   raise exception 'DELETE_BATCH_RESULT_INVALID';
  end if;
  if exists(select 1 from public.fueltrack_v3_requests where id in (r1,r2))
