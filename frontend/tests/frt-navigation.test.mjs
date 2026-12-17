@@ -629,7 +629,7 @@ test("Fund Tracker native fallback renders deadline alerts first and retains arc
 test("SolidJS register exposes independent list filters and archived request presentation", () => {
   const registry = readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerRegistry.tsx", import.meta.url), "utf8");
   const overview = readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerOverview.tsx", import.meta.url), "utf8");
-  const app = readFileSync(new URL("../../app.js", import.meta.url), "utf8");
+  const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   assert.match(registry, /name="list"/);
   assert.match(registry, /name="in"/);
   assert.match(registry, /data-frt-solid-archive/);
