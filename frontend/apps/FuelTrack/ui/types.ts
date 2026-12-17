@@ -246,6 +246,7 @@ export type FuelTrackApprovalModel = {
   pendingCount:number; pending:FuelTrackApprovalRequest[];
 };
 export type FuelTrackLightFuelsModel = {
+  role:'Admin'|'User';
   activeCount:number; processedCount:number; completedToday:number; overdueCount:number;
   queue:Array<{id:string;requestor:string;type:"vehicle"|"container";status:"Awaiting Refueling"|"Refueling Done";revision?:number;reference:string;createdAt:string;purpose?:string}>;
   recent:Array<{id:string;requestor:string;reference:string;completedAt:string}>;
