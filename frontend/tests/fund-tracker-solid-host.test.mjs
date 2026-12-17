@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createFundTrackerRegistrySolidHost } from "../fund-tracker-solid-host.js";
 function fixture() {
   const attributes = new Map();

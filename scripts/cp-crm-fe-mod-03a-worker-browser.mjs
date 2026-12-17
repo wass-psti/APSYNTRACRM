@@ -666,7 +666,7 @@ try {
               audit: { events: [], requests: [], hasMore: false },
             },
           };
-          const detailed = render(full, {
+          render(full, {
             detailResult: details,
             selectedRequestId: requests[0].requestId,
           });

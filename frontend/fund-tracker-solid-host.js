@@ -75,7 +75,7 @@ export function createFundTrackerRegistrySolidHost({loadHost=loadFundTrackerHost
    }else if(saved.value!==undefined)control.value=saved.value;
    if(typeof saved.checked==='boolean')control.checked=saved.checked;
    if(Number.isInteger(saved.selectionStart)&&Number.isInteger(saved.selectionEnd)){
-    try{control.setSelectionRange(saved.selectionStart,saved.selectionEnd);}catch{}
+    try{control.setSelectionRange(saved.selectionStart,saved.selectionEnd);}catch{/* Some input types do not support selection ranges. */}
    }
   }
  }
