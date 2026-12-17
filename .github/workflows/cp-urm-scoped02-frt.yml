@@ -51,6 +51,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
       - name: Run scoped role client regressions
         run: node --test frontend/tests/user-role-frt-scoped.test.mjs
       - name: Full frontend regression and production build
