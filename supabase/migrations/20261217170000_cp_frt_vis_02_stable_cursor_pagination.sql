@@ -76,7 +76,7 @@ BEGIN
  SELECT jsonb_build_object(
   'rows',coalesce((SELECT jsonb_agg(jsonb_build_object(
    'id',v.id,'workspace_id',v.workspace_id,'company_code',v.company_code,
-   'voucher_no',v.voucher_no,'title',v.title,'date_needed',v.date_needed,'status',v.status,
+   'voucher_no',v.voucher_no,'title',v.title,'created_at',v.created_at,'date_needed',v.date_needed,'status',v.status,
    'liquidation_status',v.liquidation_status,'filing_status',v.filing_status,'approval_stage',v.approval_stage
   )||CASE WHEN v.can_edit_own THEN jsonb_build_object('can_edit_own',true) ELSE '{}'::jsonb END
   ORDER BY v.created_at DESC,v.id DESC) FROM visible v),'[]'::jsonb),
