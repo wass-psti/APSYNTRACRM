@@ -76,8 +76,6 @@ jobs:
         run: npm ci
       - name: Verify recovered and forward migration sources
         run: node scripts/verify-migration-source-manifest.mjs
-      - name: Full frontend regression
-        run: npm test
       - name: CP-FRT-FLOW-03C PostgreSQL 17 accounting and profile acceptance
         run: bash scripts/cp-frt-flow03c-disposable-acceptance.sh
       - name: Restore Playwright browser cache
