@@ -86,7 +86,15 @@ try {
           enabled: true, status: 'active', role }, companies },
         frt_board_dashboard_safe: { total_requests: 1, pending: 1, in_progress: 0,
           completed: 0, pending_liquidation_count: 0 },
-        frt_board_list_safe: requests[args.p_company] ? [requests[args.p_company]] : [],
+        frt_register_page: requests[args.p_company] ? {
+          company_code: args.p_company, matching: 1,
+          rows: [{ ...requests[args.p_company], amount: '100.00', requestor_name: 'Test User',
+            on_behalf_of: null, attachment_count: 0, deadline_at: null, delete_block: null,
+            is_own: false, can_archive: false }],
+          totals: { requested: '100.00', completed: '0', in_progress: '0', blocked: '0',
+            pending_liquidation: '0', blocked_count: 0, archived_count: 0 },
+        } : null,
+        frt_liquidation_aging_company: [],
         frt_restricted_request_detail: Object.values(requests).find(row => row.id === args.p_request_id),
       };
       const value = url.pathname === '/auth/v1/user' ? { id: userId, email } : values[rpc] ?? false;
@@ -108,8 +116,13 @@ try {
       await page.goto(origin + '/' + hash, { waitUntil: 'domcontentloaded' });
       await page.reload({ waitUntil: 'domcontentloaded' });
       try {
-        if (entry === 'app') await page.getByText(code + ' Test Company', { exact: true }).first().waitFor({ timeout: 15000 });
-        else await page.locator('[data-frt-detail-root]').getByText(code + ' Disposable Request', { exact: true }).first().waitFor({ timeout: 15000 });
+        if (entry === 'app') {
+          const selected = page.locator('[data-action="frt-finance-company"][aria-pressed="true"][data-code="' + code + '"]');
+          await selected.waitFor({ state: 'attached', timeout: 15000 });
+          assert.equal(await selected.getAttribute('title'), code + ' Test Company');
+          await page.locator('[data-action="frt-finance-detail"][data-request-id="' + requests[code].id + '"]')
+            .filter({ hasText: code + ' Disposable Request' }).first().waitFor({ timeout: 15000 });
+        } else await page.locator('[data-frt-detail-root]').getByText(code + ' Disposable Request', { exact: true }).first().waitFor({ timeout: 15000 });
       } catch (error) {
         throw Error(JSON.stringify({ entry, code, calls, errors,
           body: (await page.locator('body').innerText()).slice(-2200) }), { cause: error });
