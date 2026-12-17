@@ -8,7 +8,7 @@ import {
   fundTrackerApplicationHref,
   parseFundTrackerApplicationRoute,
 } from "../apps/FundTracker/fund-tracker-application.js";
-import { resolveFRTRequestActionScope } from "../apps/FundTracker/registry-model.js";
+import { resolveFRTRequestActionScope, projectFundTrackerRegistry } from "../apps/FundTracker/registry-model.js";
 import { renderFRTFinanceReadOnly } from "../frt-finance-ui.js";
 
 const requestId = "33333333-3333-4333-8333-333333333333";
@@ -543,4 +543,33 @@ test("OPEX Analytics is a SolidJS view with native fallback and existing financi
  assert.match(component,/GENERAL_MANAGER.*FINANCE_MANAGER.*FINANCE_APPROVER/);
  assert.match(solidApp,/FundTrackerOpexAnalytics/);
  assert.doesNotMatch(component,/from ["']react(?:-dom)?["']/);
+});
+
+
+test("Fund Tracker register-only company and archive filters round-trip independently of requesting company", () => {
+  const href = fundTrackerApplicationHref({ companyCode: "WASS", archived: true, registerCompany: "PSTI" });
+  assert.equal(href, "#/fund-tracker?company=WASS&in=PSTI&list=archived");
+  const route = parseFundTrackerApplicationRoute(href);
+  assert.equal(route.companyCode, "WASS");
+  assert.equal(route.registerCompany, "PSTI");
+  assert.equal(route.archived, true);
+  assert.equal(parseFundTrackerApplicationRoute("#/fund-tracker?in=bad%20code&list=x").registerCompany, "");
+  assert.equal(parseFundTrackerApplicationRoute("#/fund-tracker?list=x").archived, false);
+});
+
+test("Solid registry projection filters list company without changing requesting company and isolates archived rows", () => {
+  const companies = [{code:"WASS",name:"Watchdog"},{code:"PSTI",name:"PSTI"},{code:"WAO",name:"WAO"}];
+  const row = (id, companyCode) => ({requestId:id,voucher:"DV-"+id,title:"R "+id,status:"PENDING_APPROVAL",dateNeeded:"2026-12-10",filingStatus:"NOT_FILED",companyCode});
+  const result = {companyCode:"WASS",companies,summary:{},register:{status:"PASS",requests:[row("a","WASS"),row("b","PSTI"),row("c","WAO")],limitedCompanies:[]}};
+  assert.equal(projectFundTrackerRegistry({result}).filteredRows.length, 3);
+  const psti = projectFundTrackerRegistry({result,registerCompany:"PSTI"});
+  assert.deepEqual(psti.filteredRows.map(r=>r.requestId), ["b"]);
+  assert.equal(psti.companyFilter, "PSTI");
+  assert.equal(psti.companyFilter === result.companyCode, false);
+  assert.equal(projectFundTrackerRegistry({result,registerCompany:"NOPE"}).companyFilter, "");
+  const archive = {busy:false,requests:[{requestId:"x",companyCode:"WAO"},{requestId:"y",companyCode:"WASS"}]};
+  const archived = projectFundTrackerRegistry({result,archived:true,registerCompany:"WAO",archive});
+  assert.equal(archived.archived, true);
+  assert.deepEqual(archived.archive.requests.map(r=>r.requestId), ["x"]);
+  assert.equal(projectFundTrackerRegistry({result,archive}).archive, null);
 });
