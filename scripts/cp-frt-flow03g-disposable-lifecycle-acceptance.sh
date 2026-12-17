@@ -110,7 +110,7 @@ source scripts/cp-frt-approval-concurrency.sh
 # Preserve historical evidence across the forward candidate, then qualify new policy.
 legacy_before="$(scalar "SELECT md5(coalesce(string_agg(to_jsonb(b)::text,',' ORDER BY id),'')) FROM public.frt_bank_executions b")"
 psql_in -q < supabase/migrations/20261216180002_cp_frt_approval_workflow_02a.sql
-psql_in -q < supabase/migrations/20261217000002_cp_frt_transfer_confirmation_plain_text_01a.sql
+psql_in -q < supabase/migrations/20261217064138_cp_frt_transfer_confirmation_plain_text_01a.sql
 legacy_after="$(scalar "SELECT md5(coalesce(string_agg((to_jsonb(b)-'confirmation_details')::text,',' ORDER BY id),'')) FROM public.frt_bank_executions b")"
 [[ "$legacy_before" == "$legacy_after" ]]
 psql_in < sql/tests/cp-frt-approval-workflow-02a-disposable.sql
