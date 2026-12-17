@@ -43,6 +43,8 @@ begin
  values(b,i1,path,'receipt.jpg','image/jpeg',512,auth.uid());
  insert into public.fueltrack_v3_receipts(request_id,board_id,board_item_id,file_id,storage_path,uploader_id)
  values(r1,b,i1,f,path,auth.uid());
+ insert into public.work_board_item_values(item_id,column_id,value)
+ values(i1,'66666666-6666-4666-8666-666666666666','"test cell"'::jsonb);
 
  -- An invalid member in a batch must cancel every deletion.
  begin
@@ -61,6 +63,7 @@ begin
  if exists(select 1 from public.fueltrack_v3_requests where id in (r1,r2))
   or exists(select 1 from public.work_board_items where id=i1)
   or exists(select 1 from public.work_board_item_files where storage_path=path)
+  or exists(select 1 from public.work_board_item_values where item_id=i1)
   or exists(select 1 from public.fueltrack_v3_receipts where request_id=r1) then
   raise exception 'DELETE_BATCH_DEPENDENCIES_REMAIN';
  end if;
