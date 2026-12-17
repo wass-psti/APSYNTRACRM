@@ -539,7 +539,7 @@ export function renderFRTFinanceReadOnly({
  const pendingLiquidation=Number.isSafeInteger(summary?.pending_liquidation_count)?summary.pending_liquidation_count:0;
  if(overdue||dueSoon||pendingLiquidation){
   const parts=[overdue?overdue+' overdue':null,dueSoon?dueSoon+' due within 24 hours':null,pendingLiquidation?pendingLiquidation+' awaiting liquidation':null].filter(Boolean);
-  html+='<div class="frt-alert-banner '+(overdue?'is-overdue':dueSoon?'is-due-soon':'is-pending')+'" role="'+(overdue?'alert':'status')+'"><span class="frt-alert-icon" aria-hidden="true">'+frtReferenceIcon('triangle-alert')+'</span><div><strong>Liquidation deadlines</strong><small>'+escape(result.companyCode)+' · '+parts.join(' · ')+'</small></div><b class="frt-alert-count">'+(overdue?overdue+' overdue':pendingLiquidation+' pending')+'</b></div>';
+  html+='<div class="frt-alert-banner '+(overdue?'is-overdue':dueSoon?'is-due-soon':'is-pending')+'" role="'+(overdue?'alert':'status')+'"><span class="frt-alert-icon" aria-hidden="true">'+frtReferenceIcon('triangle-alert')+'</span><div><strong>Liquidation deadlines</strong><small>'+escape(result.companyCode)+' · '+parts.join(' · ')+'</small></div><b class="frt-alert-count">'+(overdue?overdue+' overdue':dueSoon?dueSoon+' due soon':pendingLiquidation+' pending')+'</b></div>';
  }
  html+='<div class="frt-ref-hero"><div class="frt-ref-hero-title"><span class="frt-ref-icon" aria-hidden="true">'+frtReferenceIcon('wallet')+'</span>'+
   '<div><h2>Fund Release Tracker</h2><p>Complete workflow from request to liquidation</p></div></div>'+
