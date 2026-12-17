@@ -65,7 +65,7 @@ const solidBundle = readFileSync("frontend/apps/FundTracker/ui/generated/fund-tr
 const solidStyles = readFileSync("frontend/apps/FundTracker/ui/generated/fund-tracker-solid-host.css", "utf8");
 const styles = readFileSync("frontend/apsyntra-styles.bundle.css", "utf8") + solidStyles;
 const html = renderFundTrackerNative({ result: report, view: "tracker" });
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : {}) });
 
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
