@@ -84,11 +84,24 @@ test("Fund Tracker route round-trips view, company, filters, date range and pagi
     dateFrom: "2026-12-01",
     dateTo: "2026-12-20",
     page: 2,
+    archived: false,
+    registerCompany: "",
     action: "",
     section: "",
     query: "",
     record: null,
   });
+});
+
+test("Fund Tracker list filters (archived view, list company) round-trip separately from the requesting company", () => {
+  const href = fundTrackerApplicationHref({ companyCode, archived: true, registerCompany: "PSTI" });
+  assert.equal(href, "#/fund-tracker?company=WASS&in=PSTI&list=archived");
+  const route = parseFundTrackerApplicationRoute(href);
+  assert.equal(route.companyCode, "WASS");
+  assert.equal(route.registerCompany, "PSTI");
+  assert.equal(route.archived, true);
+  assert.equal(parseFundTrackerApplicationRoute("#/fund-tracker?in=bad%20code&list=x").registerCompany, "");
+  assert.equal(parseFundTrackerApplicationRoute("#/fund-tracker?list=x").archived, false);
 });
 
 test("Fund Tracker request deep links preserve company and parent list context", () => {
@@ -339,7 +352,7 @@ test("unified table includes all companies on stable pages, with appropriate row
   const ownRow=first.split("<tr>").find(row=>row.includes('data-request-id="'+own.requestId+'"'));
   assert.match(ownRow,/frt-filing-toggle/);
   assert.match(ownRow,/Edit Request/);
-  assert.ok(first.includes("Company-specific metrics: "+c.code));
+  assert.ok(first.includes("Metrics for "+c.code+", the requesting company"));
  }
 });
 test("unified date, status and filing filters retain exact criteria and exclude undated rows",()=>{
@@ -488,4 +501,21 @@ test("cross-company archive still requires signed eligibility, GM role and an ex
  const wrongRole=dispatchRowAction("frt-archive-review",state,client);
  await wrongRole.run();
  assert.equal(reads.length,2);assert.equal(writes.length,1);
+});
+
+test("register model filters by list company and projects the archived view", async () => {
+  const {projectFundTrackerRegistry} = await import("../apps/FundTracker/registry-model.js");
+  const companies = [{code:"WASS",name:"Watchdog"},{code:"PSTI",name:"PSTI"},{code:"WAO",name:"WAO"}];
+  const row = (id, companyCode) => ({requestId:id,voucher:"DV-"+id,title:"R "+id,status:"PENDING_APPROVAL",dateNeeded:"2026-12-10",filingStatus:"NOT_FILED",companyCode});
+  const result = {companyCode:"WASS",companies,summary:{},register:{status:"PASS",requests:[row("a","WASS"),row("b","PSTI"),row("c","WAO")],limitedCompanies:[]}};
+  assert.equal(projectFundTrackerRegistry({result}).filteredRows.length, 3);
+  const psti = projectFundTrackerRegistry({result, registerCompany:"PSTI"});
+  assert.deepEqual(psti.filteredRows.map(r=>r.requestId), ["b"]);
+  assert.equal(psti.companyFilter, "PSTI");
+  assert.equal(projectFundTrackerRegistry({result, registerCompany:"NOPE"}).companyFilter, "");
+  const archive = {busy:false,requests:[{requestId:"x",companyCode:"WAO"},{requestId:"y",companyCode:"WASS"}]};
+  const archived = projectFundTrackerRegistry({result, archived:true, registerCompany:"WAO", archive});
+  assert.equal(archived.archived, true);
+  assert.deepEqual(archived.archive.requests.map(r=>r.requestId), ["x"]);
+  assert.equal(projectFundTrackerRegistry({result, archive}).archive, null);
 });

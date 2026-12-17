@@ -146,7 +146,7 @@ test("native renderer keeps semantic application structure and existing FRT dele
     'data-action="frt-finance-refresh"',
     'data-action="frt-batch-liquidate"',
     'data-frt-section="new"',
-    'data-frt-section="archive"',
+    'value="archived"',
     'data-frt-section="activity"',
     'data-frt-section="discussion"',
   ]) assert.ok(html.includes(fragment), fragment);
