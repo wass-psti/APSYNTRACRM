@@ -212,7 +212,7 @@ COMMIT;
   SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.created_at DESC,q.id DESC),'[]'::jsonb) INTO rows
   FROM (SELECT a.id,a.workspace_id,a.fund_request_id,a.file_name,a.mime_type,a.file_size,a.category,a.created_at,
    CASE WHEN a.object_path ~ ('^'||p_workspace_id::text||'/'||a.fund_request_id::text||
-    '/[0-9a-fA-F-]{36}([.][A-Za-z0-9]{1,12})?)
+    '/[0-9a-fA-F-]{36}([.][A-Za-z0-9]{1,12})$')
     AND EXISTS(SELECT 1 FROM storage.objects o WHERE o.bucket_id='frt-attachments'
      AND o.name=a.object_path AND o.metadata->>'size'=a.file_size::text)
     THEN a.object_path ELSE NULL END object_path
@@ -292,7 +292,7 @@ COMMIT;
   SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.created_at DESC,q.id DESC),'[]'::jsonb) INTO rows
   FROM (SELECT a.id,a.workspace_id,a.fund_request_id,a.file_name,a.mime_type,a.file_size,a.category,a.created_at,
    CASE WHEN a.object_path ~ ('^'||p_workspace_id::text||'/'||a.fund_request_id::text||
-    '/[0-9a-fA-F-]{36}([.][A-Za-z0-9]{1,12})?)
+    '/[0-9a-fA-F-]{36}([.][A-Za-z0-9]{1,12})$')
     AND EXISTS(SELECT 1 FROM storage.objects o WHERE o.bucket_id='frt-attachments'
      AND o.name=a.object_path AND o.metadata->>'size'=a.file_size::text)
     THEN a.object_path ELSE NULL END object_path
