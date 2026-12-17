@@ -18,7 +18,7 @@ test("Fund Tracker dashboard uses SolidJS components and preserves supported tra
 
 test("responsive filters preserve the existing signed controller form contract", () => {
   const registry = read("apps/FundTracker/ui/components/FundTrackerRegistry.tsx");
-  for (const token of ["data-frt-search-form",'name="list"','name="in"','name="search"','name="status"','name="filing"','name="from"','name="to"',"frt-finance-filter-reset","frt-finance-detail","frt-filing-toggle","frt-finance-page","data-frt-solid-table"]) assert.ok(registry.includes(token), token);
+  for (const token of ["data-frt-search-form",'name="list"','name="in"','name="search"','name="status"','name="filing"','name="from"','name="to"',"frt-finance-filter-reset","frt-finance-detail","frt-filing-toggle","frt-finance-page","data-frt-solid-table","data-frt-register-archive"]) assert.ok(registry.includes(token), token);
   assert.match(registry, /from "solid-js"/);
   assert.doesNotMatch(registry, /from ["']react|lucide-react/);
   const css = read("apps/FundTracker/ui/styles.css");
