@@ -121,8 +121,8 @@ import {boardGrid,boardGridColumns,prepareBoardGrid} from './board/presentation/
 import {boardGroupArchiveSuffix,boardGroupCountLabel} from './board/presentation/group-counts.js';
 import {renderBoardCollapsedRollup} from './board/presentation/group-rollups.js';
 import {BoardGroupStateClient} from './board/preferences/group-state-client.js';
-import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,fuelTrackV3ApplicationView} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210-cp-ft-react-01c-20261210-cp-ft-react-02a-20261210-cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213-cp-ft3-lightfuels-approve-42-20261217-cp-ft-delete-01a-20261217';
-import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-03a-20261210-cp-ft-ui-01c8-20261211-analytics-fit-components01-cp-crm-unified-visibility-vis01-20261213-cp-ft3-lightfuels-approve-42-20261217';
+import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,fuelTrackV3ApplicationView} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210-cp-ft-react-01c-20261210-cp-ft-react-02a-20261210-cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213-cp-ft3-lightfuels-approve-42-20261217-cp-ft-delete-01a4-20261218';
+import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-03a-20261210-cp-ft-ui-01c8-20261211-analytics-fit-components01-cp-crm-unified-visibility-vis01-20261213-cp-ft3-lightfuels-approve-42-20261217-cp-ft-delete-01a4-20261218';
 import {fuelTrackAnalyticsCsv} from './fueltrack-v3-signed-views.js?v=cp-ft-all-requests-redesign-02-20261126-cp-crm-unified-visibility-vis01-20261213';
 import {FUELTRACK_V3_APPLICATION_ROUTE,parseFuelTrackApplicationRoute} from './fueltrack-v3-application-route.js';
 import {verifyFuelTrackBackendSnapshot,mergeFuelTrackSharedSummary,projectFuelTrackLightFuels} from './fueltrack-v3-backend-projections.js?v=cp-crm-unified-visibility-vis01-20261213';
@@ -3468,7 +3468,8 @@ function renderFuelTrackApplication(){
    analytics:state.fuelTrackBackend?.analytics||null,busy:state.fuelTrackBackendBusy,
    message:state.fuelTrackBackendError,error:state.fuelTrackBackendError,
    receiptLink:state.fuelTrackReceiptLink,refuelingDialog:state.fuelTrackRefuelingDialog,
-   preflight:state.fuelTrackPreflight,preflightBusy:state.fuelTrackPreflightBusy}
+   preflight:state.fuelTrackPreflight,preflightBusy:state.fuelTrackPreflightBusy},
+  onDeleteSelectionChange:changeFuelTrackDeleteSelection
  };
  fuelTrackReactScreen=fuelTrackV3ApplicationView(options);
  if(state.fuelTrackSection==='requests'){
@@ -3756,7 +3757,7 @@ function boardPage(){
   '>'+t.label+'</a></div>').join('')}</div>
 
 <div data-board-live-content>
-${state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)?renderMaterialSourcingTracker(state.board,state.mrhTrackerFilters,new Date(),{canCreate:state.edit===true,view:state.mrhAddView?'add':'list'}):state.tab==='fueltrack'&&isFuelTrackV3ApplicationBoard(b)?renderFuelTrackV3Application({detail:state.board,section:state.fuelTrackSection,actorName:name(),analyticsRenderer:renderFuelTrackAnalytics,analyticsView:state.fuelTrackAnalyticsView,analyticsRange:state.fuelTrackAnalyticsRange,analyticsMetric:state.fuelTrackAnalyticsMetric,requestsRenderer:renderFuelTrackRequests,requestsFilters:state.fuelTrackRequestFilters,activity:{snapshot:state.fuelTrackActivity,boardId:state.boardId,workspaceId:state.context?.workspace_id,filters:state.fuelTrackActivityFilters,busy:state.fuelTrackActivityBusy,error:state.fuelTrackActivityError},backend:{snapshot:state.fuelTrackBackend?.snapshot||null,analytics:state.fuelTrackBackend?.analytics||null,busy:state.fuelTrackBackendBusy,message:state.fuelTrackBackendError,error:state.fuelTrackBackendError,receiptLink:state.fuelTrackReceiptLink,refuelingDialog:state.fuelTrackRefuelingDialog,deleteSelectedIds:state.fuelTrackDeleteSelectedIds,deleteConfirm:state.fuelTrackDeleteConfirm,deleteCleanupPaths:state.fuelTrackDeleteCleanupPaths,preflight:state.fuelTrackPreflight,preflightBusy:state.fuelTrackPreflightBusy}}):state.tab==='fueltrans'&&moduleKey==='fueltrans'?'<div id="fueltrans-native-host"></div>':state.tab==='finance'&&moduleByBoardName(b.name)?.key==='frt'?renderFundTrackerApplication():state.tab==='attendance'&&moduleByBoardName(b.name)?.key==='timetracker'?renderTimeTrackerNative({result:state.ttAttendance,busy:state.ttBusy,clockPending:!!state.ttClockPending,otExpandedRequestIds:state.ttOtExpandedRequestIds,clockPendingAction:state.ttClockPending?.action||'clock-out',error:state.ttError,success:state.ttSuccess,period:state.ttReportPeriod,view:state.ttView,employeesSearch:state.ttEmployeesSearch,employeesTab:state.ttEmployeesTab,employeesDepartment:state.ttEmployeesDepartment,overviewFilters:state.ttOverviewFilters,logFilters:state.ttLogFilters,reportFilters:state.ttReportFilters,reportLeave:state.ttReportLeave,calendarMonth:state.ttCalendarMonth,calendarSelectedDay:state.ttCalendarSelectedDay,otFilters:state.ttOtFilters,otManualVisibleCount:state.ttOtManualVisibleCount,otModalOpen:state.ttOtModalOpen,otDraft:state.ttOtDraft,hoursWeekOffset:state.ttHoursWeekOffset,hoursMonth:state.ttHoursMonth,hoursSelectedDay:state.ttHoursSelectedDay,teamEligible:state.roleVerified===true,teamDirectory:state.ttTeam,teamFilters:state.ttTeamFilters,teamBusy:state.ttTeamBusy,teamError:state.ttTeamError,monitorResult:state.ttMonitor,monitorHistory:state.ttMonitorHistory,monitorBusy:state.ttMonitorBusy,monitorError:state.ttMonitorError,logGpsEligible:timeTrackerLogGpsEligible(),logGpsData:state.ttLogGpsData,logGpsBusy:state.ttLogGpsBusy,logGpsError:state.ttLogGpsError,logGpsErrorRecordId:state.ttLogGpsErrorRecordId,logExpandedRecordIds:state.ttLogExpandedIds,adminEligible:state.ttAttendance?.access?.moduleRole==='System Admin',adminDirectory:state.ttLogAdminEditor?.directory||state.ttAttendance?.access?.overviewDirectory||[],adminSelectedIds:state.ttLogSelectedIds,adminEditor:state.ttLogAdminEditor,adminBusy:state.ttLogAdminBusy,adminError:state.ttLogAdminError,adminSuccess:state.ttLogAdminSuccess,mapEnabled:auth.isSignedIn&&state.ttAttendance?.status==='VERIFIED_READ'&&timeTrackerMapEligible(),mapTheme:state.ttGpsFilters.theme==='dark'?'dark':'map',
+${state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)?renderMaterialSourcingTracker(state.board,state.mrhTrackerFilters,new Date(),{canCreate:state.edit===true,view:state.mrhAddView?'add':'list'}):state.tab==='fueltrack'&&isFuelTrackV3ApplicationBoard(b)?renderFuelTrackV3Application({detail:state.board,section:state.fuelTrackSection,actorName:name(),analyticsRenderer:renderFuelTrackAnalytics,analyticsView:state.fuelTrackAnalyticsView,analyticsRange:state.fuelTrackAnalyticsRange,analyticsMetric:state.fuelTrackAnalyticsMetric,requestsRenderer:renderFuelTrackRequests,requestsFilters:state.fuelTrackRequestFilters,activity:{snapshot:state.fuelTrackActivity,boardId:state.boardId,workspaceId:state.context?.workspace_id,filters:state.fuelTrackActivityFilters,busy:state.fuelTrackActivityBusy,error:state.fuelTrackActivityError},backend:{snapshot:state.fuelTrackBackend?.snapshot||null,analytics:state.fuelTrackBackend?.analytics||null,busy:state.fuelTrackBackendBusy,message:state.fuelTrackBackendError,error:state.fuelTrackBackendError,receiptLink:state.fuelTrackReceiptLink,refuelingDialog:state.fuelTrackRefuelingDialog,deleteSelectedIds:state.fuelTrackDeleteSelectedIds,deleteConfirm:state.fuelTrackDeleteConfirm,deleteCleanupPaths:state.fuelTrackDeleteCleanupPaths,preflight:state.fuelTrackPreflight,preflightBusy:state.fuelTrackPreflightBusy},onDeleteSelectionChange:changeFuelTrackDeleteSelection}):state.tab==='fueltrans'&&moduleKey==='fueltrans'?'<div id="fueltrans-native-host"></div>':state.tab==='finance'&&moduleByBoardName(b.name)?.key==='frt'?renderFundTrackerApplication():state.tab==='attendance'&&moduleByBoardName(b.name)?.key==='timetracker'?renderTimeTrackerNative({result:state.ttAttendance,busy:state.ttBusy,clockPending:!!state.ttClockPending,otExpandedRequestIds:state.ttOtExpandedRequestIds,clockPendingAction:state.ttClockPending?.action||'clock-out',error:state.ttError,success:state.ttSuccess,period:state.ttReportPeriod,view:state.ttView,employeesSearch:state.ttEmployeesSearch,employeesTab:state.ttEmployeesTab,employeesDepartment:state.ttEmployeesDepartment,overviewFilters:state.ttOverviewFilters,logFilters:state.ttLogFilters,reportFilters:state.ttReportFilters,reportLeave:state.ttReportLeave,calendarMonth:state.ttCalendarMonth,calendarSelectedDay:state.ttCalendarSelectedDay,otFilters:state.ttOtFilters,otManualVisibleCount:state.ttOtManualVisibleCount,otModalOpen:state.ttOtModalOpen,otDraft:state.ttOtDraft,hoursWeekOffset:state.ttHoursWeekOffset,hoursMonth:state.ttHoursMonth,hoursSelectedDay:state.ttHoursSelectedDay,teamEligible:state.roleVerified===true,teamDirectory:state.ttTeam,teamFilters:state.ttTeamFilters,teamBusy:state.ttTeamBusy,teamError:state.ttTeamError,monitorResult:state.ttMonitor,monitorHistory:state.ttMonitorHistory,monitorBusy:state.ttMonitorBusy,monitorError:state.ttMonitorError,logGpsEligible:timeTrackerLogGpsEligible(),logGpsData:state.ttLogGpsData,logGpsBusy:state.ttLogGpsBusy,logGpsError:state.ttLogGpsError,logGpsErrorRecordId:state.ttLogGpsErrorRecordId,logExpandedRecordIds:state.ttLogExpandedIds,adminEligible:state.ttAttendance?.access?.moduleRole==='System Admin',adminDirectory:state.ttLogAdminEditor?.directory||state.ttAttendance?.access?.overviewDirectory||[],adminSelectedIds:state.ttLogSelectedIds,adminEditor:state.ttLogAdminEditor,adminBusy:state.ttLogAdminBusy,adminError:state.ttLogAdminError,adminSuccess:state.ttLogAdminSuccess,mapEnabled:auth.isSignedIn&&state.ttAttendance?.status==='VERIFIED_READ'&&timeTrackerMapEligible(),mapTheme:state.ttGpsFilters.theme==='dark'?'dark':'map',
  gpsEligible:timeTrackerGpsEvidenceEligible(),gpsData:state.ttGpsData,gpsView:state.ttGpsView,gpsFilters:state.ttGpsFilters,geofence:state.ttGeofence,geofenceDraft:state.ttGeofenceDraft,geofenceAssignDraft:state.ttGeofenceAssignDraft,geofenceBusy:state.ttGeofenceBusy,geofenceError:state.ttGeofenceError,geofenceSuccess:state.ttGeofenceSuccess,gpsBusy:state.ttGpsBusy,gpsError:state.ttGpsError}):state.tab==='tradelink'&&moduleKey==='tradelink'?renderTradeLinkApplication({detail:state.board,section:state.tradeLinkSection,workspaceId:state.context?.workspace_id,activity:{events:state.tradeLinkActivity,busy:state.tradeLinkActivityBusy,error:state.tradeLinkActivityError},analytics:state.tradeLinkAnalytics,analyticsBusy:state.tradeLinkAnalyticsBusy,analyticsError:state.tradeLinkAnalyticsError,analyticsEnabled:TL03_ANALYTICS_ENABLED,draftView:state.tradeLinkDraft,canManage:state.boardManage,canReview:!state.boardManage,canCreate:tradeLinkCanCreate(),actorId:state.context?.user_id||'',actorName:name(),actorEmail:state.context?.profile?.email||'',actorModuleRole:state.tradeLinkModuleRole}):state.tab==='issues'?issuesPage():`
  <div class="toolbar board-customize-toolbar">
  ${state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)?'<button class="primary" data-action="new-item"'+(projectedGroups!==null?' disabled title="Switch to Saved board groups to add items"':'')+'>'+(teamDesign?teamBoardNewItemLabel():'＋ New item')+'</button>':''}
@@ -5662,6 +5663,7 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
   state.fuelTrackRequestScope=nextFuelTrackScope;
   state.fuelTrackRequestFilters={...FUELTRACK_REQUEST_FILTER_DEFAULTS};
   state.fuelTrackBackend=null;state.fuelTrackBackendBusy=false;state.fuelTrackBackendError='';state.fuelTrackPreflight=null;state.fuelTrackPreflightBusy=false;state.fuelTrackPendingSubmission=null;state.fuelTrackReceiptLink=null;state.fuelTrackRefuelingDialog=null;
+  state.fuelTrackDeleteSelectedIds=[];state.fuelTrackDeleteConfirm=null;state.fuelTrackDeleteCleanupPaths=[];
   state.fuelTrackActivity=null;state.fuelTrackActivityBusy=false;state.fuelTrackActivityError='';
   state.fuelTrackActivityFilters={...FUELTRACK_ACTIVITY_FILTER_DEFAULTS};
  }
@@ -7127,16 +7129,33 @@ async function attachFuelTrackReceipt(requestId,file){
 }
 
 function fuelTrackVisibleDeleteRows(snapshot){
- if(!snapshot||snapshot.role!=='Admin')return [];
+ const workspaceId=state.board?.board?.workspace_id;
+ if(!snapshot||snapshot.role!=='Admin'||snapshot.boardId!==FUELTRACK_V3_ID||
+    typeof workspaceId!=='string'||snapshot.workspaceId!==workspaceId)return [];
  const projected=projectFuelTrackLightFuels(snapshot);
- const model=fuelTrackLightFuelsModel({
-  snapshot:projected,boardId:FUELTRACK_V3_ID,workspaceId:state.context?.workspace_id
- });
+ const model=fuelTrackLightFuelsModel({snapshot:projected,boardId:FUELTRACK_V3_ID,workspaceId});
  if(!model)return [];
  return [...model.queue,...model.recent];
 }
+function changeFuelTrackDeleteSelection(requestId,checked){
+ const snapshot=state.fuelTrackBackend?.snapshot;
+ const visible=new Set(fuelTrackVisibleDeleteRows(snapshot).map(row=>row.id));
+ if(state.view!=='board'||state.tab!=='fueltrack'||state.fuelTrackSection!=='lightfuels'||
+    snapshot?.role!=='Admin'||state.fuelTrackBackendBusy||!visible.has(requestId))return;
+ const selected=new Set(state.fuelTrackDeleteSelectedIds||[]);
+ if(checked&&!selected.has(requestId)&&selected.size>=100){
+  toast('Batch deletion is limited to 100 requests per operation.');return;
+ }
+ if(checked)selected.add(requestId);else selected.delete(requestId);
+ state.fuelTrackDeleteSelectedIds=[...selected];render();
+}
 async function deleteFuelTrackRequests(requestIds){
- const user=state.context?.user_id,ws=state.context?.workspace_id,seq=routeSerial;
+ const user=state.context?.user_id,ws=state.board?.board?.workspace_id,seq=routeSerial;
+ if(typeof ws!=='string'||state.context?.workspace_id!==ws){
+  state.fuelTrackDeleteSelectedIds=[];state.fuelTrackDeleteConfirm=null;
+  state.fuelTrackBackendError='FuelTrack workspace context changed. Reopening the current application context before deletion.';
+  render();await onRoute();return;
+ }
  const same=()=>seq===routeSerial&&auth.isSignedIn&&auth.userId===user&&
   state.context?.user_id===user&&state.context?.workspace_id===ws&&
   state.view==='board'&&state.tab==='fueltrack'&&state.fuelTrackSection==='lightfuels'&&
@@ -7201,7 +7220,12 @@ async function deleteFuelTrackRequests(requestIds){
 
 async function retryFuelTrackDeleteCleanup(){
  const paths=state.fuelTrackDeleteCleanupPaths||[];
- const user=state.context?.user_id,ws=state.context?.workspace_id,seq=routeSerial;
+ const user=state.context?.user_id,ws=state.board?.board?.workspace_id,seq=routeSerial;
+ if(typeof ws!=='string'||state.context?.workspace_id!==ws){
+  state.fuelTrackDeleteCleanupPaths=[];
+  state.fuelTrackBackendError='FuelTrack workspace context changed. Reopening the current application context before receipt cleanup.';
+  render();await onRoute();return;
+ }
  const same=()=>seq===routeSerial&&auth.isSignedIn&&auth.userId===user&&
   state.context?.user_id===user&&state.context?.workspace_id===ws&&
   state.view==='board'&&state.tab==='fueltrack'&&state.fuelTrackSection==='lightfuels'&&
@@ -18788,6 +18812,7 @@ root.addEventListener('change',event=>{
  if(syncTradeLinkFinanceInput(event))return;
  const deleteSelect=event.target?.closest?.('[data-ft3-delete-select]');
  if(deleteSelect){
+  if(deleteSelect.hasAttribute('data-ft3-react-delete-select'))return;
   const snapshot=state.fuelTrackBackend?.snapshot;
   const id=deleteSelect.dataset.id;
   const visible=new Set(fuelTrackVisibleDeleteRows(snapshot).map(row=>row.id));
