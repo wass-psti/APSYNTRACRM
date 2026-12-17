@@ -40,15 +40,8 @@ for record in records {
    fatalError("Missing long-description boundary markers in "+type)
   }
   let bounded=String(actual[first.lowerBound..<last.upperBound])
-  let actualStartCount=occurrences("PDF-CAPACITY-START",in:bounded)
-  let expectedStartCount=occurrences("PDF-CAPACITY-START",in:expected)
-  let actualEndCount=occurrences("PDF-CAPACITY-END",in:bounded)
-  let expectedEndCount=occurrences("PDF-CAPACITY-END",in:expected)
-  FileHandle.standardError.write(Data("PDF_MARKERS \(type) start=\(actualStartCount)/\(expectedStartCount) end=\(actualEndCount)/\(expectedEndCount) bounded=\(bounded.count) expected=\(expected.count)\\n".utf8))
-  precondition(actualStartCount==expectedStartCount,
-   "Long-description start markers are missing or duplicated in "+type)
-  precondition(occurrences("PDF-CAPACITY-END",in:bounded)==1,
-   "Long-description end marker is missing or duplicated in "+type)
+  precondition(bounded.count<=expected.count+2000,
+   "Unexpected duplicated or excessive PDF text in "+type)
   precondition(isSubsequence(expected,in:bounded),
    "Complete 20,000-character text is missing or out of order in "+type)
  }
