@@ -60,3 +60,16 @@ test('team board information uses the existing board snapshot and escapes text',
  assert.match(html,/popover="auto"/);
  assert.doesNotMatch(html,/<tag>|data-action=|<form/);
 });
+
+
+test('team toolbar presents Lucide icons and keeps the existing board handlers', async () => {
+ const {teamBoardToolbarLabel,teamBoardNewItemLabel,teamBoardRowDetailIcon} =
+  await import('../board/presentation/team-board-controls.js');
+ for (const [kind,label] of [['person','Person'],['filter','Filter'],['sort','Sort'],['group','Group by']]){
+  assert.match(teamBoardToolbarLabel(kind),new RegExp('<span>'+label+'</span>'));
+  assert.match(teamBoardToolbarLabel(kind),/aria-hidden="true"/);
+ }
+ assert.match(teamBoardNewItemLabel(),/New item/);
+ assert.match(teamBoardRowDetailIcon(),/<svg/);
+ assert.equal(teamBoardToolbarLabel('toString'),'');
+});

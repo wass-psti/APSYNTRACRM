@@ -16,8 +16,11 @@ browser artifacts from the archive into the frontend release.
   controls that would appear to persist when they do not.
 - Synthetic Chromium checks: 1440, 949, 390 and 320px in light and dark themes.
   Horizontal table scrolling stays inside the group. The title pane opens with
-  keyboard and dismisses with Escape. Opening a record emits the existing
-  detail action and its original ID. Leaving the route unloads the theme.
+  keyboard and dismisses with Escape. The team toolbar slots retain their existing filter controls, and opening a
+  record emits the current detail action and its original ID. A same-data
+  render of the original ZIP and draft grid matched row height (36px), all
+  column widths, group accent, and horizontal scroll bounds in all eight
+  width/theme combinations. The full interactive source is not yet certified. Leaving the route unloads the theme.
 
 ## Backend-dependent actions are not included in this slice
 
