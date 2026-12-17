@@ -225,17 +225,15 @@ try {
             };
             if (mode === "unified")
               result.register = {
-                status: "PASS",
+                status: "PARTIAL",
                 requests,
                 limitedCompanies: ["WAO"],
-                visibleLimitPerCompany: 100,
               };
             if (mode === "unavailable")
               result.register = {
                 status: "UNAVAILABLE",
                 requests: [],
                 limitedCompanies: [],
-                visibleLimitPerCompany: 100,
               };
             return result;
           };
