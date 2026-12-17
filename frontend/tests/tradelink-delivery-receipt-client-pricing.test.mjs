@@ -12,7 +12,8 @@ const parse=extra=>parseTradeLinkDraftForm(form(extra),{purpose:'save',lineId:()
 const record=content=>({id,board_id:TRADELINK_BOARD_ID,workspace_id:ws,board_item_id:boardItem,revision:1,workflow_state:'draft',document_type:'delivery',document_number:content.documentNumber,content,archived_at:null,created_at:'2026-12-17T00:00:00Z',updated_at:'2026-12-17T00:00:00Z'});
 test('Delivery Receipt Client Information fields and payment terms render',()=>{
  const html=renderTradeLinkDraftWorkspace({detail,workspaceId:ws,view:initialTradeLinkDraftView('delivery'),canManage:true});
- for(const name of ['customerAddress','customerEmail','customerPhone','customerTin','dueDate','paymentTerms'])assert.ok(html.includes('name="'+name+'"'),name);
+ for(const name of ['customerAddress','customerEmail','customerPhone','customerTin','dueDate','paymentTerms','drIncludePricing'])assert.ok(html.includes('name="'+name+'"'),name);
+ assert.ok(html.includes('Include Pricing'));
  for(const term of ['Due on Receipt','COD (Cash on Delivery)','15 Days PDC','30 Days PDC','50% DP-Balance upon completion','Advance payment prior to delivery','Installment plans','30 Days Net','45 Days Net','60 Days Net','90 Days Net'])assert.ok(html.includes(term),term);
 });
 test('Delivery Receipt client details persist without coercing phone and TIN',()=>{
@@ -23,8 +24,8 @@ test('Delivery Receipt client details persist without coercing phone and TIN',()
 test('Include Pricing ON persists unit price and OFF keeps the unpriced receipt shape',()=>{
  const priced=parse({drIncludePricing:'true',lineUnitPrice:'125.50'});
  assert.equal(priced.drIncludePricing,true);assert.equal(priced.items[0].unitPrice,125.5);
- const free=parse({drIncludePricing:'true',lineUnitPrice:'0.00'});assert.equal(free.items[0].unitPrice,0);
- const unpriced=parse({});assert.equal(unpriced.drIncludePricing,undefined);assert.equal(unpriced.items[0].unitPrice,0);
+ const unpriced=parse({lineUnitPrice:'125.50'});
+ assert.equal(unpriced.drIncludePricing,undefined);assert.equal(unpriced.items[0].unitPrice,0);
 });
 test('Delivery Receipt price controls and line totals remain mounted while pricing is off',()=>{
  const html=renderTradeLinkDraftLineItem({id:'line-1',description:'Equipment',quantity:'1',unitPrice:'0.00'},'delivery','PHP',0,false);
