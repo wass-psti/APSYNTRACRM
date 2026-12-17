@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createFundTrackerRegistryHost} from '../fund-tracker-react-host.js';
+import {createFundTrackerRegistrySolidHost} from '../fund-tracker-solid-host.js';
 import {createOrderIntakeRegistryHost} from '../order-intake-react-host.js';
 import {createMaterialRegistryHost} from '../material-sourcing-react-host.js';
 
 const cases=[
- ['Fund Tracker',createFundTrackerRegistryHost,'mountFundTrackerHost',n=>({result:{status:'PASS'},model:{rows:[n]},searchQuery:'saved'})],
+ ['Fund Tracker',createFundTrackerRegistrySolidHost,'mountFundTrackerHost',n=>({result:{status:'PASS'},model:{rows:[n]},searchQuery:'saved'})],
  ['Order Intake',createOrderIntakeRegistryHost,'mountOrderIntakeHost',n=>({route:{section:'all-orders'},model:{rows:[n]}})],
  ['Material Sourcing',createMaterialRegistryHost,'mountMaterialRegistryHost',n=>({model:{automatic:true,projection:{scope:{workspaceId:'w'}},rows:[n]},filters:{search:'saved'}})]
 ];

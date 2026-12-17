@@ -1,4 +1,4 @@
-/** Package the committed public runtime and its self-contained React host bundle. */
+/** Package the committed public runtime and its self-contained application host bundles. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -27,8 +27,8 @@ const generatedPaths = [
   "frontend/apps/Chatroom/ui/generated/chatroom-legacy-office-content.js",
   "frontend/apps/Chatroom/ui/generated/chatroom-legacy-office-notices.txt",
   "frontend/apps/MaterialSourcing/ui/generated/material-registry-react-host.js",
-  "frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.js",
-  "frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.css",
+  "frontend/apps/FundTracker/ui/generated/fund-tracker-solid-host.js",
+  "frontend/apps/FundTracker/ui/generated/fund-tracker-solid-host.css",
   "frontend/apps/OrderIntake/ui/generated/order-intake-react-host.js",
   "frontend/apps/ProjectLeads/generated/project-leads-react-host.js",
   "frontend/apps/FuelTrack/ui/generated/fueltrack-react-host.js",
@@ -72,7 +72,7 @@ execFileSync(
 );
 
 execFileSync(process.execPath,[join(root,'scripts/build-material-registry-react-host.mjs')],{cwd:root,stdio:'inherit'});
-execFileSync(process.execPath,[join(root,'scripts/build-fund-tracker-react-host.mjs')],{cwd:root,stdio:'inherit'});
+execFileSync(process.execPath,[join(root,'scripts/build-fund-tracker-solid-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-order-intake-react-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-project-leads-react-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-fueltrack-react-host.mjs')],{cwd:root,stdio:'inherit'});

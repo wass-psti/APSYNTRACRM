@@ -17,10 +17,12 @@ test('new and edit wizard chrome retains native fields and distinct filing state
   }
  }
 });
-test('wizard React component is display-only; lifecycle and financial input ownership remain native',()=>{
+test('wizard progress uses Solid presentation primitives without owning form or financial operations',()=>{
  const component=readFileSync(new URL('../apps/FundTracker/ui/components/FundTrackerWizardProgress.tsx',import.meta.url),'utf8');
  const wizard=readFileSync(new URL('../frt-request-wizard.js',import.meta.url),'utf8');
- assert.match(component,/AppIcon/);
+ assert.match(component,/from [\"']solid-js[\"']/);
+ assert.match(component,/FundTrackerIcon/);assert.match(component,/\bFor\b/);assert.match(component,/onMount/);
+ assert.doesNotMatch(component,/from [\"']react(?:-dom)?[\"']/);
  assert.doesNotMatch(component,/<(?:input|select|textarea|form)\b|\brpc\(/);
  assert.match(wizard,/progress\?\.dispose\(\)/);
  assert.match(wizard,/generateFRTRequestName\(\{companyCode,items\}\)/);

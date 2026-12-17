@@ -55,13 +55,13 @@ export function chatroomAssets(manifest) {
 
 export function fundTrackerAssets(manifest) {
   const paths = [
-    "frontend/fund-tracker-react-host.js",
+    "frontend/fund-tracker-solid-host.js",
     "frontend/fund-tracker-ui.js",
     "frontend/frt-finance-ui.js",
     "frontend/fund-tracker-application.css",
     "frontend/apsyntra-styles.bundle.css",
-    "frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.js",
-    "frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.css"
+    "frontend/apps/FundTracker/ui/generated/fund-tracker-solid-host.js",
+    "frontend/apps/FundTracker/ui/generated/fund-tracker-solid-host.css"
 ].map(path => prefix + path);
   return paths.map(path => {
     const file = manifest.files.find(entry => entry.path === path);

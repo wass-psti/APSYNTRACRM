@@ -25,7 +25,9 @@ test('reference sections render actual verified signed KPIs, chart labels, title
  assert.match(html,/data-action="frt-finance-refresh"/);
  assert.match(html,/role="img" aria-label="Request distribution: 13 completed, 18 in progress, 9 pending approval"/);
  assert.match(html,/data-action="frt-finance-detail"/);
- assert.ok(html.indexOf('class="frt-alert-banner')<html.indexOf('class="frt-ref-hero"'));
+ assert.ok(html.indexOf('class="frt-alert-banner"')<html.indexOf('class="frt-ref-hero"'));
+ assert.ok(html.indexOf('class="frt-ref-analytics"')<html.indexOf('class="frt-exec-aging"'));
+ assert.doesNotMatch(html,/Pending Liquidation/);
  assert.match(html,/aria-label="Fund Tracker actions"/);
  assert.match(html,/data-action="frt-ui-dialog"/);
  const detail=renderFRTFinanceReadOnly({result:report,selectedRequestId:id,detailResult:{status:"PASS",detail:{...report.requests[0],workflow:[]}}});
@@ -43,7 +45,8 @@ test('no private unverified finance data, filing status, archive list or audit r
  assert.match(html,/✓ Filed/);
  assert.match(html,/data-action="frt-filing-toggle"/);
  assert.match(html,/data-frt-section="new"/);
- assert.match(html,/value="archived"/);
+ assert.match(html,/name="list"/);
+ assert.match(html,/name="in"/);
  assert.match(html,/data-frt-section="activity"/);
  assert.match(html,/data-frt-section="discussion"/);
  assert.doesNotMatch(html,/data-action="frt-finance-delete"/);
@@ -52,7 +55,8 @@ test('all zero signed data renders a true zero chart and a clean empty request t
  const html=renderFRTFinanceReadOnly({result:{...report,
  summary:{total_requests:0,pending:0,in_progress:0,completed:0,pending_liquidation_count:0},requests:[]}});
  assert.match(html,/No requests found for the current company and filters/);
- assert.match(html,/0 pending/);
+ assert.match(html,/Signed company aging is unavailable/);
+ assert.doesNotMatch(html,/frt-alert-banner|Pending Liquidation/);
  assert.doesNotMatch(html,/>NaN<|Infinity|undefined/);
 });
 test('row data escaped and status filter still narrows signed list, no direct HTML injection',()=>{

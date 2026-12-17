@@ -1,4 +1,4 @@
-/** FRT three-step wizard; native form ownership with optional React presentation. No RPC or persistence. */
+/** FRT three-step wizard; native form ownership with optional SolidJS presentation. No RPC or persistence. */
 import {renderPoExpenseField,collectPoExpenseReference,PO_EXPENSE_FIELDS} from './frt-po-expenses.js';
 import {lucideMarkup} from './lucide-icons.js';
 const wizardIcon=name=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+lucideMarkup(name)+'</svg>';
@@ -250,7 +250,7 @@ export function enhanceFRTRequestWizard(view){
    disposed=true;observer.disconnect();progress?.dispose();progress=null;
   });
   observer.observe(view.parentNode,{childList:true});
-  void import('./fund-tracker-react-host.js?v=cp-crm-fe-mod-03a-20261207-cp-frt-register-43-20261217').then(async host=>{
+  void import('./fund-tracker-solid-host.js?v=cp-frt-solidjs-01a3-20261217').then(async host=>{
    if(disposed||!view.isConnected)return;
    const mounted=await host.mountFundTrackerWizardProgress(progressHost,{step,editing:view.querySelector('[data-frt-wizard-mode]')?.dataset.frtWizardMode==='edit'});
    if(disposed||!view.isConnected){mounted?.dispose();return;}
