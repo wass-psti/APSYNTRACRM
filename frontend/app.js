@@ -134,6 +134,7 @@ import {getFuelTrackSubmissionKey,clearFuelTrackSubmissionKey} from './fueltrack
 import {runFuelTrackSignedPreflight} from './fueltrack-v3-signed-preflight.js';
 import {fuelTrackNewRequestPayload} from './fueltrack-v3-new-request.js?v=cp-ft-new-request-redesign-01-20261126';
 import {FuelTrackV3ReceiptStorageClient,validFuelTrackReceiptFile} from './fueltrack-v3-receipt-storage.js?v=cp-ft-delete-01a-20261217';
+import {fuelTrackLightFuelsModel} from './fueltrack-v3-lightfuels.js?v=cp-ft-delete-01a-20261217';
 import {TRADELINK_BOARD_ID,tradeLinkSetupStatus,configureTradeLinkColumns,
  isTradeLinkBoard} from './tradelink-board-items.js';
 import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkApplicationRoute} from './tradelink-application-route.js';
@@ -7011,10 +7012,12 @@ async function attachFuelTrackReceipt(requestId,file){
 }
 
 function fuelTrackVisibleDeleteRows(snapshot){
- if(!snapshot||snapshot.role!=='Admin'||!Array.isArray(snapshot.rows))return [];
- const active=snapshot.rows.filter(row=>['approved','refueling_done'].includes(row.state));
- const completed=snapshot.rows.filter(row=>row.state==='completed').slice(0,100);
- return [...active,...completed];
+ if(!snapshot||snapshot.role!=='Admin')return [];
+ const model=fuelTrackLightFuelsModel({
+  snapshot,boardId:FUELTRACK_V3_ID,workspaceId:state.context?.workspace_id
+ });
+ if(!model)return [];
+ return [...model.queue,...model.recent];
 }
 async function deleteFuelTrackRequests(requestIds){
  const user=state.context?.user_id,ws=state.context?.workspace_id,seq=routeSerial;
