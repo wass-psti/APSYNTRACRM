@@ -64,7 +64,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-board-reference-des
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 6px !important;
   padding: 8px 0 12px !important;
   margin: 0 0 12px;
   border: 0;

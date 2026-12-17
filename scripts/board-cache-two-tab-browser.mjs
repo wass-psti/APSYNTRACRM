@@ -25,8 +25,7 @@ function boardDesignFixture(){
  const rows=[{itemId:'fixture-entry',cells:{record:'Test Item 1','col:0':'Sample value C'}}];
  return '<!doctype html><html lang="en"><head><meta charset="utf-8">'+
   '<meta name="viewport" content="width=device-width,initial-scale=1">'+
-  '<link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css">'+
-  '<link rel="stylesheet" href="/frontend/board/presentation/monday-board.css"></head>'+
+  '<link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head>'+
   '<body><div id="app"><main class="aps-board-shell aps-board-reference-design">'+
   '<div class="main-content"><div class="page-head"><h1>Board design test fixture</h1></div>'+
   '<div class="tabs board-draggable-tabs"><a class="tab active">Board items</a></div>'+
@@ -106,7 +105,7 @@ const server=createServer(async(req,res)=>{
   '/frontend/apps/ProjectLeads/registration.js',
   '/frontend/tests/fixtures/board-virtual-browser.html',
   '/frontend/board/presentation/presentation.js','/frontend/board/presentation/window.js',
-  '/frontend/styles.css','/frontend/apsyntra-styles.bundle.css','/frontend/board/presentation/monday-board.css'
+  '/frontend/styles.css','/frontend/apsyntra-styles.bundle.css'
  ]);
  const file=resolve(root,'.'+pathname);
  if(!allowStatic.has(pathname)||!existsSync(file)){
