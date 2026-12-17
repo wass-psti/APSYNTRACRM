@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {renderFundTrackerNative} from '../fund-tracker-ui.js';
 const report={status:'PASS',role:'GENERAL_MANAGER',companyCode:'WASS',
  companies:[{code:'WASS',name:'WASS'},{code:'WAO',name:'WAO'}],requests:[],
- summary:{total_requests:0,pending:0,in_progress:0,completed:0,pending_liquidation_count:0}};
+ summary:{total_requests:0,pending:0,in_progress:0,completed:0,pending_liquidation_count:1}};
 test('all four native views retain navigation and selected-company semantics with Lucide markup',()=>{
  for(const view of ['tracker','executive','opex','manual']){
   const html=renderFundTrackerNative({result:report,view});
@@ -25,9 +25,9 @@ test('native fallback toolbar preserves delegated action identifiers and unavail
  assert.match(html,/disabled title="Domain export is not connected in this phase"><svg/);
 });
 
-test('native fallback and React use the same KPI-before-aging section order',()=>{
+test('native fallback presents deadline alerts before the overview and aging after charts',()=>{
  const html=renderFundTrackerNative({result:report});
- const order=['frt-ref-hero','frt-ref-metrics','frt-ref-deadlines','frt-exec-aging','frt-ref-analytics','frt-ref-table-card'];
+ const order=['frt-alert-banner','frt-ref-hero','frt-ref-metrics','frt-ref-analytics','frt-exec-aging','frt-ref-table-card'];
  const positions=order.map(name=>html.indexOf('class="'+name));
  assert.ok(positions.every((position,index)=>position>=0&&(!index||position>positions[index-1])));
 });
