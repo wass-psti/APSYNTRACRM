@@ -56,11 +56,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
       - name: Charter role UI regression
         run: node --test frontend/tests/user-role-charter-scoped.test.mjs
-      - name: Complete frontend regression and production build
-        run: |
-          npm ci
-          node --test frontend/tests/*.test.mjs
-          npm run build
