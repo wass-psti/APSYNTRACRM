@@ -3598,6 +3598,13 @@
       "file": "20261217120000_cp_ft_shift_attendance.sql",
       "bytes": 6052,
       "sha256": "52ef1b1feb8fda20b51dcc387f24e3fb265471d403aa8321a6241455de8a408f"
+    },
+    {
+      "version": "20261217170000",
+      "name": "cp_frt_vis_02_stable_cursor_pagination",
+      "file": "20261217170000_cp_frt_vis_02_stable_cursor_pagination.sql",
+      "bytes": 19314,
+      "sha256": "9d470a8f40160342e49a1dbd7ba3bc531eb314664a44692d844b620cc5b98b9f"
     }
   ],
   "applied_only": [
