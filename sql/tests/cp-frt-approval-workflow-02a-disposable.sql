@@ -14,7 +14,7 @@ BEGIN
  IF (snap->>'gmApprovalRequired')::boolean IS DISTINCT FROM required OR (snap->>'eligible')::boolean IS DISTINCT FROM NOT required THEN RAISE EXCEPTION 'Threshold snapshot mismatch: %',amount; END IF;
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.frt_board_list_safe(ws,company.code,'Policy QA')) x WHERE x->>'id'=req::text AND x->>'approval_stage'=CASE WHEN required THEN 'pending_gm_approval' ELSE 'approved_for_release' END) THEN RAISE EXCEPTION 'Threshold board mismatch: %',amount; END IF;
  stamp:=to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"');
- details:=stamp||E'\nSynthetic QA transfer\nReference: QA-only';
+ details:='Completed';
  payload:=jsonb_build_object('executedAt',stamp,'confirmationDetails',details);
  IF required THEN
  denied:=false;
@@ -29,18 +29,15 @@ BEGIN
  IF NOT denied THEN RAISE EXCEPTION 'Unnecessary GM approval accepted: %',amount; END IF;
  END IF;
  stamp:=to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"');
- details:=stamp||E'\nSynthetic QA transfer\nReference: QA-only';
+ details:='Completed';
  payload:=jsonb_build_object('executedAt',stamp,'confirmationDetails',details);
  denied:=false;
  BEGIN PERFORM public.frt_record_bank_execution(ws,req,payload); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'GM recorded new-format evidence'; END IF;
  PERFORM set_config('request.jwt.claim.sub',finance::text,true);
  denied:=false;
- BEGIN PERFORM public.frt_record_bank_execution(ws,req,payload||jsonb_build_object('confirmationDetails','2000-01-01T00:00:00Z'||E'\nContradictory evidence')); EXCEPTION WHEN invalid_parameter_value THEN denied:=true; END;
- IF NOT denied THEN RAISE EXCEPTION 'Contradictory timestamp accepted'; END IF;
- denied:=false;
- BEGIN PERFORM public.frt_record_bank_execution(ws,req,payload||jsonb_build_object('confirmationDetails','Invalid timestamp')); EXCEPTION WHEN invalid_parameter_value THEN denied:=true; END;
- IF NOT denied THEN RAISE EXCEPTION 'Invalid first-line timestamp accepted'; END IF;
+ BEGIN PERFORM public.frt_record_bank_execution(ws,req,payload||jsonb_build_object('confirmationDetails','   ')); EXCEPTION WHEN invalid_parameter_value THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'Blank confirmation details accepted'; END IF;
  IF EXISTS(SELECT 1 FROM public.frt_bank_executions WHERE fund_request_id=req) THEN RAISE EXCEPTION 'Invalid evidence persisted'; END IF;
  reply:=public.frt_record_bank_execution(ws,req,payload);
  snap:=public.frt_bank_execution_snapshot(ws,req);

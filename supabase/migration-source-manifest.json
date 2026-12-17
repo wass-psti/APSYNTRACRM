@@ -3586,6 +3586,13 @@
       "sha256": "424ebb7015184b3f955e0f989becd13707f0b8e637935ecb83cdb29ba9b8665e"
     },
     {
+      "version": "20261217000002",
+      "name": "cp_frt_transfer_confirmation_plain_text_01a",
+      "file": "20261217000002_cp_frt_transfer_confirmation_plain_text_01a.sql",
+      "bytes": 4588,
+      "sha256": "c0a66f99833c023f4163471c97a20dc81c21ecf30baa3692b7002ef4bb53e249"
+    },
+    {
       "version": "20261217120000",
       "name": "cp_ft_shift_attendance",
       "file": "20261217120000_cp_ft_shift_attendance.sql",
