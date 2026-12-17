@@ -18,6 +18,30 @@ test("Approvals and LightFuels models preserve verified projections and existing
  const approvals=screen("approvals");assert.equal(approvals.approvalsModel?.pendingCount,1);assert.equal(approvals.approvalsModel?.pending[0]?.id,ids[0]);assert.equal(approvals.approvalActionsEnabled,true);
  const light=screen("lightfuels");assert.equal(light.lightFuelsModel?.activeCount,2);assert.equal(light.lightFuelsModel?.queue.length,2);assert.equal(light.lightFuelsModel?.queue[0]?.status,"Awaiting Refueling");assert.equal(light.lightFuelsModel?.queue[1]?.status,"Refueling Done");assert.equal(light.lightFuelsModel?.recent[0]?.id,ids[3]);assert.equal(light.lightFuelsActionsEnabled,true);
 });
+test("React LightFuels selection is controlled through an explicit callback",()=>{
+ const callback=(requestId,checked)=>({requestId,checked});
+ const light=fuelTrackV3ApplicationView({detail,section:"lightfuels",
+  backend:{snapshot,busy:false},onDeleteSelectionChange:callback});
+ assert.equal(light.onDeleteSelectionChange,callback);
+ const app=readFileSync(new URL("../apps/FuelTrack/ui/FuelTrackApp.tsx",import.meta.url),"utf8");
+ const component=readFileSync(new URL("../apps/FuelTrack/ui/components/FuelTrackLightFuels.tsx",import.meta.url),"utf8");
+ assert.ok(app.includes("onSelectionChange={screen.onDeleteSelectionChange}"));
+ assert.equal(component.split("checked={selectedIds.includes(r.id)}").length-1,2);
+ assert.equal(component.split("onChange={event=>onSelectionChange?.(r.id,event.currentTarget.checked)}").length-1,2);
+ assert.equal(component.split("data-ft3-react-delete-select=").length-1,2);
+});
+test("deletion eligibility uses the verified board workspace and reconciles stale workspace before writes",()=>{
+ const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
+ assert.ok(app.includes("const workspaceId=state.board?.board?.workspace_id"));
+ assert.ok(app.includes("snapshot.workspaceId!==workspaceId"));
+ assert.ok(app.includes("state.context?.workspace_id!==ws"));
+ assert.ok(app.includes("async function retryFuelTrackDeleteCleanup(){"));
+ assert.ok(app.includes("FuelTrack workspace context changed. Reopening the current application context before receipt cleanup."));
+ assert.ok(app.includes("await onRoute()"));
+ assert.ok(app.includes("state.fuelTrackDeleteSelectedIds=[];state.fuelTrackDeleteConfirm=null;state.fuelTrackDeleteCleanupPaths=[]"));
+ assert.ok(app.includes("onDeleteSelectionChange:changeFuelTrackDeleteSelection"));
+});
+
 test("Activity model preserves signed events, Manila summaries and filter state",()=>{
  const s=screen("activity");assert.equal(s.activityModel?.events.length,1);assert.equal(s.activityModel?.visible[0]?.id,"event-02a-1");assert.equal(s.activityModel?.counts.approved,1);assert.equal(s.activityBusy,false);assert.equal(s.activityError,"");
 });
