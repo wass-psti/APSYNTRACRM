@@ -32,7 +32,8 @@ const validDateFilter=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test
  new Date(value+'T00:00:00.000Z').toISOString().slice(0,10)===value;
 
 export function projectFundTrackerRegistry({
- result,statusFilter='all',filingStatus='all',dateFrom='',dateTo='',page=0
+ result,statusFilter='all',filingStatus='all',dateFrom='',dateTo='',page=0,
+ archived=false,registerCompany='',archive=null
 }={}){
  const summary=result.summary||{};
  const unified=result.register!==undefined;
@@ -48,7 +49,12 @@ export function projectFundTrackerRegistry({
  const filingFilter=['all','FILED','NOT_FILED'].includes(filingStatus)?filingStatus:'all';
  const from=validDateFilter(dateFrom)?dateFrom:'';
  const to=validDateFilter(dateTo)?dateTo:'';
+ // CP-FRT-REGISTER-43: the list's own company filter (All or one company),
+ // independent of the requesting company used for new requests.
+ const companyFilter=(result.companies||[]).some(c=>c.code===registerCompany)?registerCompany:'';
+ const inCompany=row=>!companyFilter||(row.companyCode||result.companyCode)===companyFilter;
  const filteredRows=rows.filter(row=>
+  inCompany(row)&&
   matchesStatusFilter(row,filter)&&
   (filingFilter==='all'||row.filingStatus===filingFilter)&&
   (!from||(validDateFilter(row.dateNeeded)&&row.dateNeeded>=from))&&
@@ -65,8 +71,12 @@ export function projectFundTrackerRegistry({
   ...(filter!=='all'&&!allowedGroups.includes(filter)&&!statuses.includes(filter)?[[filter,stageLabels.get(filter)||filter]]:[])
  ];
  const uniqueStatusOptions=[...new Map(statusOptions.map(option=>[option[0],option])).values()];
+ const archiveRows=archived&&archive&&Array.isArray(archive.requests)?
+  archive.requests.filter(row=>!companyFilter||row.companyCode===companyFilter):[];
  return {summary,unified,registerAvailable,rows,statuses,allowedGroups,filter,filingFilter,
-  from,to,filteredRows,pageSize,pageCount,currentPage,shown,selectedCompany,uniqueStatusOptions};
+  from,to,filteredRows,pageSize,pageCount,currentPage,shown,selectedCompany,uniqueStatusOptions,
+  companyFilter,companies:result.companies||[],archived:archived===true,
+  archive:archived?{busy:archive?.busy===true,error:archive?.error||'',loaded:Array.isArray(archive?.requests),requests:archiveRows}:null};
 }
 
 export function canEditFRTRequest(row,role){
