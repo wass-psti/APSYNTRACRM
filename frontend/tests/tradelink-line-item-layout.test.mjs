@@ -25,6 +25,11 @@ test('Delivery Receipt tablet and mobile layouts move serial, total and actions 
  assert.match(css,/@media\(max-width:760px\)[\s\S]*?\.tl-ref-item-actions\{grid-area:4 \/ 2 \/ 5 \/ 3/);
 });
 
+test('Narrow phones place the total and action controls on separate full-width rows',()=>{
+ assert.match(css,/@media\\(max-width:360px\\)[\\s\\S]*?\\.tl-ref-item-total\\{grid-area:4 \/ 1 \/ 5 \/ -1/);
+ assert.match(css,/@media\\(max-width:360px\\)[\\s\\S]*?\\.tl-ref-item-actions\\{grid-area:5 \/ 1 \/ 6 \/ -1/);
+});
+
 test('Hidden pricing fields remain hidden despite the line-field display rules',()=>{
  assert.match(css,/\.tl-reference-line-item>\.tl-draft-field\[hidden\][\s\S]*?display:none!important/);
 });
