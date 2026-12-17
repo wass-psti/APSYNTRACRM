@@ -144,7 +144,7 @@ test("OT days: approved and pending per employee and date; paid uses the 30-minu
 
 test("CSV adds Shift Starts, Regular, OT (final), OT Starts and Total columns", () => {
   const csv = timeTrackerLogCsv([withOt, earlyBird], otDays);
-  assert.match(csv.split("\r\n")[0], /"Shift Starts","Regular Hours","OT Hours \(final\)","OT Starts","Total Hours"$/);
+  assert.match(csv.split("\r\n")[0], /"Shift Starts","Regular Hours","OT Hours \(final\)","OT Starts","Total Hours","Actual Clock Out"$/);
   assert.match(csv, /"09:00:00","03:30:00"/);
   // The same granted hours as the screen, for a log with no OT ledger.
   assert.match(csv, /"09:00:00","03:00:00"/);
