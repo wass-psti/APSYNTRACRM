@@ -84,7 +84,14 @@ try {
   );
   assert.ok(await page.locator('[data-action="frt-finance-view"]').count() >= 4);
   assert.ok(await page.locator('[data-action="frt-finance-refresh"]').count() >= 1);
-  assert.ok(await page.locator('[data-frt-section="archive"]').count() >= 1);
+  assert.equal(await page.locator('[data-frt-section="archive"]').count(), 0);
+  const registerList = page.locator('[data-frt-search-form] select[name="list"]');
+  assert.equal(await registerList.inputValue(), "active");
+  assert.deepEqual(await registerList.locator("option").allTextContents(), ["Active requests", "Archived requests"]);
+  await registerList.selectOption("archived");
+  assert.equal(await registerList.inputValue(), "archived");
+  assert.equal(await page.locator('[data-frt-search-form] select[name="in"]').inputValue(), "");
+  await registerList.selectOption("active");
   assert.equal(await page.locator('[data-frt-search-form]').count(), 1);
   assert.equal(await page.locator('[data-frt-search-form] input[name="search"]').count(), 1);
   assert.equal(await page.locator('[data-frt-search-form] select[name="status"]').count(), 1);
