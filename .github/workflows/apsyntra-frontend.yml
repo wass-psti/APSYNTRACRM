@@ -375,6 +375,7 @@ jobs:
           npx prettier --check tsconfig.fundtracker-solid.json
           npm run build:fund-tracker-solid
           node --test frontend/tests/fund-tracker-registry-model.test.mjs frontend/tests/fund-tracker-solid-host.test.mjs frontend/tests/cp-crm-fe-mod-03a-solid.test.mjs frontend/tests/fund-tracker-application.test.mjs frontend/tests/fund-tracker-ui-02.test.mjs frontend/tests/frt-navigation.test.mjs frontend/tests/frt-reference-dashboard.test.mjs frontend/tests/frt-collaboration.test.mjs frontend/tests/fund-tracker-native-ui-02b.test.mjs
+          node scripts/fund-tracker-native-browser-acceptance.mjs
       - name: Type-check the shared CRM React platform
         run: npm run typecheck
       - name: Verify FuelTrack React host lifecycle and existing projections
