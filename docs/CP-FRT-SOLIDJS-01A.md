@@ -9,6 +9,7 @@ Move Fund Tracker presentation components from React to SolidJS without changing
 - Replaced the Fund Tracker React presentation bundle with a SolidJS bundle.
 - Converted the dashboard overview, request registry, approval cards, detail navigation, voucher navigation, and three-step wizard progress to Solid components.
 - Replaced Fund Tracker's React host adapter with a route-local Solid host using Solid store reconciliation and DOM rendering.
+- Added an explicit Solid mount-readiness promise so the CRM host and packaged Worker acceptance can wait for the component lifecycle before interacting with the view.
 - Reused the repository's Lucide SVG catalog; no second icon package was added.
 - Kept the signed Fund Tracker controller, domain projections, API calls, approval decisions, liquidation services, accounting integration, attachment services, and database contracts unchanged.
 - Added a dedicated Solid JSX TypeScript configuration and locked the Solid runtime and Vite integration versions.

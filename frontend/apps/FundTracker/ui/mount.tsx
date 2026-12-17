@@ -26,11 +26,18 @@ export function mountFundTrackerWizardProgress(container: HTMLElement, props: an
   return mountComponent(container, FundTrackerWizardProgress, props);
 }
 export function mountFundTrackerHost(container: HTMLElement, props: any) {
-  return mountComponent(container, FundTrackerApp, {
+  let resolveReady: (ready: boolean) => void = () => {};
+  const ready = new Promise<boolean>((resolve) => { resolveReady = resolve; });
+  const mounted = mountComponent(container, FundTrackerApp, {
     result: props.result, model: props.model, busy: props.busy,
     detailBusy: props.detailBusy, searchQuery: props.searchQuery, detailResult: props.detailResult,
-    selectedRequestId: props.selectedRequestId, view: props.view, onReady: props.onReady,
+    selectedRequestId: props.selectedRequestId, view: props.view,
+    onReady: () => {
+      resolveReady(true);
+      props.onReady?.();
+    },
   });
+  return { ...mounted, ready };
 }
 export { zipFRTAttachmentFiles };
 

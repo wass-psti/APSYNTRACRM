@@ -57,3 +57,11 @@ test("an unavailable SolidJS bundle leaves the existing native fallback untouche
   assert.equal(host.mount(props),false);
   assert.equal(container.innerHTML,"native fallback");
 });
+
+test("Solid host exposes readiness after the application component mounts",()=>{
+ const mount=readFileSync(new URL('../apps/FundTracker/ui/mount.tsx',import.meta.url),'utf8');
+ assert.match(mount,/const ready = new Promise<boolean>/);
+ assert.match(mount,/onReady: \(\) => \{/);
+ assert.match(mount,/resolveReady\(true\)/);
+ assert.match(mount,/return \{ \.\.\.mounted, ready \}/);
+});
