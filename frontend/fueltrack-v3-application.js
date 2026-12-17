@@ -246,7 +246,7 @@ export function fuelTrackV3ApplicationView({
   enabled:!!signed,busy:backend?.busy===true,message:backend?.message||'',
   receiptHref:signed?.role==='Admin'?fuelTrackHref('lightfuels'):null
  }:null;
- const approvalsModel=view==='approvals'?fuelTrackApprovalModel({snapshot:approvals,boardId:detail.board.id,workspaceId:detail.board.workspace_id}):null;
+ const approvalsModel=view==='approvals'||view==='lightfuels'?fuelTrackApprovalModel({snapshot:approvals,boardId:detail.board.id,workspaceId:detail.board.workspace_id}):null;
  const lightFuelsModel=view==='lightfuels'?fuelTrackLightFuelsModel({snapshot:light,boardId:detail.board.id,workspaceId:detail.board.workspace_id}):null;
  const activityModel=view==='activity'?fuelTrackActivityModel({snapshot:activity?.snapshot,boardId:activity?.boardId,workspaceId:activity?.workspaceId,filters:activity?.filters}):null;
  const approvalActionsEnabled=!!approvalsModel&&signed?.role==='Admin'&&!backend?.busy;

@@ -1,8 +1,9 @@
 import { Input } from "../../../../react/ui/Input";
 import { FuelTrackIcon } from "./FuelTrackIcon";
 import { Button } from "../../../../react/ui/Button";
-import type {FuelTrackLightFuelsModel,FuelTrackReceiptLink,FuelTrackRefuelingDialog} from "../types";
-type Props={model:FuelTrackLightFuelsModel|null;actionEnabled:boolean;receiptLink:FuelTrackReceiptLink|null;dialog:FuelTrackRefuelingDialog|null;busy:boolean};
+import type {FuelTrackApprovalModel,FuelTrackLightFuelsModel,FuelTrackReceiptLink,FuelTrackRefuelingDialog} from "../types";
+import { ApprovalCard } from "./FuelTrackApprovals";
+type Props={model:FuelTrackLightFuelsModel|null;actionEnabled:boolean;receiptLink:FuelTrackReceiptLink|null;dialog:FuelTrackRefuelingDialog|null;busy:boolean;approvals?:FuelTrackApprovalModel|null;approvalActionEnabled?:boolean};
 const displayDate=(value:string)=>new Intl.DateTimeFormat("en-PH",{timeZone:"Asia/Manila",month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",hour12:true}).format(new Date(value));
 function Metric({label,value}:{label:string;value:string|number}){return <div className="ft3-light-metric"><small>{label}</small><strong>{value}</strong></div>;}
 function QueueCard({request:r,actionEnabled}:{request:FuelTrackLightFuelsModel["queue"][number];actionEnabled:boolean}){
@@ -49,12 +50,26 @@ function RefuelingDialog({model,dialog,busy}:{model:FuelTrackLightFuelsModel|nul
   </div>
  </section></div>;
 }
-export function FuelTrackLightFuels({model,actionEnabled,receiptLink,dialog,busy}:Props){
+// CP-FT3-LIGHTFUELS-APPROVE-42: Admins approve or reject submitted requests
+// here too, through the same signed decision action as the Approvals page.
+function PendingApprovals({approvals,actionEnabled,busy}:{approvals:FuelTrackApprovalModel|null|undefined;actionEnabled:boolean;busy:boolean}){
+ if(!approvals||!actionEnabled)return null;
+ return <section className="ft3-approvals ft3-light-pending" aria-labelledby="ft3-light-pending-title">
+  <div className="ft3-light-queue-head"><div><span>NEEDS APPROVAL</span><h3 id="ft3-light-pending-title">Pending approval</h3></div><strong>{approvals.pendingCount} pending</strong></div>
+  {approvals.pendingCount===0?<div className="ft3-light-empty"><h3>Nothing to approve</h3><p>New fuel requests appear here for approval before they join the refueling queue.</p></div>:<>
+   {busy?<p className="ft3-approval-readonly" role="status">Saving decision…</p>:null}
+   <ul className="ft3-approval-cards">{approvals.pending.map((r,i)=><ApprovalCard key={r.id} request={r} index={i} actionEnabled={actionEnabled&&!busy}/>)}</ul>
+   {approvals.pendingCount>approvals.pending.length?<p className="ft3-approval-pagination-note">More pending requests are on the Approvals page.</p>:null}
+  </>}
+ </section>;
+}
+export function FuelTrackLightFuels({model,actionEnabled,receiptLink,dialog,busy,approvals=null,approvalActionEnabled=false}:Props){
  return <>
   <section className="ft3-light ft3-react-section" aria-labelledby="ft3-light-heading">
    <header className="ft3-light-head"><div><h2 id="ft3-light-heading">LightFuels</h2><p>{model?model.activeCount+" in queue · "+model.processedCount+" processed":"Queue and processing data unavailable"}</p></div><Button variant="outline" size="sm" type="button" data-action="refresh-board"><FuelTrackIcon name="refresh-cw" /> Refresh</Button></header>
    <aside className="ft3-light-reminder"><strong><FuelTrackIcon name="info" /> Fuel attendant reminder</strong><p>Mark a request as Refueling Done only after physical refueling. Then record required receipt and refueling details.</p></aside>
    {model&&model.overdueCount>0?<p className="ft3-light-warning">{model.overdueCount} overdue requests require attention</p>:null}
+   <PendingApprovals approvals={approvals} actionEnabled={approvalActionEnabled} busy={busy}/>
    <div className="ft3-light-metrics"><Metric label="Active Queue" value={model?model.activeCount:"—"}/><Metric label="Session Done" value={model?model.completedToday:"—"}/><Metric label="Total Processed" value={model?model.processedCount:"—"}/></div>
    {!model?<p className="ft3-light-unavailable" role="status">The signed LightFuels queue and refueling workflow are not connected. No request or completion totals are inferred from Board items, and no refueling operation was attempted.</p>:model.activeCount===0?<div className="ft3-light-empty"><h3>Queue clear</h3><p>No requests awaiting refueling.</p></div>:<>
     <div className="ft3-light-queue-head"><div><span>ACTIVE REQUESTS</span><h3>Refueling queue</h3></div><strong>{model.activeCount} awaiting processing</strong></div>
