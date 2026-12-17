@@ -45,7 +45,8 @@ test('no private unverified finance data, filing status, archive list or audit r
  assert.match(html,/✓ Filed/);
  assert.match(html,/data-action="frt-filing-toggle"/);
  assert.match(html,/data-frt-section="new"/);
- assert.match(html,/name="list"/);\n assert.match(html,/name="in"/);
+ assert.match(html,/name="list"/);
+ assert.match(html,/name="in"/);
  assert.match(html,/data-frt-section="activity"/);
  assert.match(html,/data-frt-section="discussion"/);
  assert.doesNotMatch(html,/data-action="frt-finance-delete"/);
