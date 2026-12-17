@@ -5,7 +5,7 @@ import {frtRoleDisplayLabel} from './frt-role-choices.js';
 import {renderFRTComments,renderFRTActivityEvents} from './frt-collaboration-ui.js';
 import {projectFRTWorkflowProgress} from './frt-workflow-progress.js';
 import {projectFRTApprovalStage} from './apps/FundTracker/approval-stage.js';
-import {renderFRTArchive} from './frt-archive-ui.js';
+import {renderFRTArchive} from './frt-archive-ui.js?v=cp-frt-solidjs-01a3-20261217';
 /** FRT signed safe reads; only existing server-authorized date corrections mutate. */
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
