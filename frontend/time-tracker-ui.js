@@ -22,7 +22,7 @@ import {renderTimeTrackerTeam} from './time-tracker-team.js';
 import {renderTimeTrackerEmployees,canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {renderTimeTrackerMonitor} from './time-tracker-monitor.js';
 import {renderTimeTrackerGps} from './time-tracker-gps.js';
-import {renderReferenceOverview,renderReferenceReports,renderReferenceCalendar,renderReferenceHours,renderReferenceMonitor} from './time-tracker-reference-pages.js?v=cp-tt-reports-regular-ot-40-20261216';
+import {renderReferenceOverview,renderReferenceReports,renderReferenceCalendar,renderReferenceHours,renderReferenceMonitor} from './time-tracker-reference-pages.js?v=cp-tt-reports-leave-41-20261217';
 
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
@@ -841,7 +841,7 @@ export function renderTimeTrackerNative({
  logGpsEligible=false,logGpsData=null,logGpsBusy=false,logGpsError='',logGpsErrorRecordId='',logExpandedRecordIds=[],mapEnabled=false,mapTheme='map',gpsEligible=false,gpsData=null,gpsView='map',gpsFilters={},gpsBusy=false,gpsError='',geofence=null,geofenceDraft={},geofenceAssignDraft={},geofenceBusy=false,geofenceError='',geofenceSuccess='',
  adminEligible=false,adminFullAccess=adminEligible,adminCanCreate=adminFullAccess,adminDirectory=[],adminSelectedIds=[],adminEditor=null,adminDeleteConfirm=null,adminBusy=false,adminError='',adminSuccess='',
  ojtSelected=null,ojtAttendance=null,ojtBusy=false,ojtPending=false,ojtError='',ojtSuccess='',
- ojtLocationSelection='Office-Base Duty',ojtGeoProgress='',gpsDiagnosticsAvailable=false
+ ojtLocationSelection='Office-Base Duty',ojtGeoProgress='',gpsDiagnosticsAvailable=false,reportLeave=null
 }={}){
  const sharedOjt=result?.status==='VERIFIED_READ'&&['SHARED_LOGIN','SHARED_DISABLED','SERVICE_UNAVAILABLE','SETUP_REQUIRED'].includes(result.ojtRoster?.mode);
  const ojtMode=sharedOjt&&result.ojtRoster.mode==='SHARED_LOGIN';
@@ -933,7 +933,7 @@ export function renderTimeTrackerNative({
   selectedIds:adminSelectedIds,adminEditor,adminDeleteConfirm,adminBusy,adminError,adminSuccess
  });
  if(selected==='reports'){
-  html+=referencePage?renderReferenceReports(result,now,period,reportFilters,busy):renderTimeTrackerReports({
+  html+=referencePage?renderReferenceReports(result,now,period,reportFilters,busy,reportLeave):renderTimeTrackerReports({
   rows:timeTrackerLogRowsForSnapshot(result),
   scope:result.sharedRead?.log?.scope||result.log?.scope||'OWN_ATTENDANCE_ONLY',
   period,filters:reportFilters,now,busy,

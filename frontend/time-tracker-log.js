@@ -876,6 +876,12 @@ export function timeTrackerLogCsv(rows=[],otDays=null){
   ['Employee','Department','Location','Clock In','Clock Out','Clock-out Basis','Status','Arrival','Credited Hours',
    'Shift Starts','Regular Hours','OT Hours (final)','OT Starts','Total Hours'],
   ...safeRows(rows).map(row=>{
+   // CP-TT-REPORTS-LEAVE-41: approved leave rows from Reports (no clock times, never OT).
+   if(row.leave){
+    const ms=Number.isFinite(row.creditedMs)?row.creditedMs:0,l=row.leave;
+    return [row.name||'Signed member',row.department||'','Leave',String(row.clockIn).slice(0,10),'','','Leave',
+     l.conflict?l.type+' (clocked in, HR review)':l.type+(l.paid?' (Paid)':' (Unpaid)'),creditedHours(ms),'',durationLabel(ms),durationLabel(0),'',durationLabel(ms)];
+   }
    const h=timeTrackerLogHours(row,otDays);
    return [
    row.name||'Signed member',row.department||'',row.location||'',formatTimeTrackerDateTime(row.clockIn),
