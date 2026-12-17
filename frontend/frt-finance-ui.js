@@ -512,13 +512,17 @@ export function renderFRTFinanceReadOnly({
  const model=projectFundTrackerRegistry({result,statusFilter,filingStatus,dateFrom,dateTo,page});
  const {summary,unified,registerAvailable,rows,allowedGroups,filter,filingFilter,
   from,to,filteredRows,pageSize,pageCount,currentPage,shown,selectedCompany,uniqueStatusOptions}=model;
- if(selectedView==='executive')return html+renderFRTExecutiveDashboard(result)+'</section>';
- if(selectedView==='opex')return html+renderFRTOpexAnalytics(result)+'</section>';
- if(selectedView==='manual')return html+renderFRTManual(result)+'</section>';
- const solidBridge=typeof onRegistryModel==='function'&&selectedView==='tracker';
+ const solidBridge=typeof onRegistryModel==='function'&&['tracker','manual'].includes(selectedView);
  if(solidBridge){
   onRegistryModel({result,model,busy,detailBusy,searchQuery,detailResult,selectedRequestId,view:selectedView});
   html+='<div data-frt-solid-host>';
+ }
+ if(selectedView==='executive')return html+renderFRTExecutiveDashboard(result)+'</section>';
+ if(selectedView==='opex')return html+renderFRTOpexAnalytics(result)+'</section>';
+ if(selectedView==='manual'){
+  html+=renderFRTManual(result);
+  if(solidBridge)html+='</div>';
+  return html+'</section>';
  }
  html+='<div class="frt-ref-hero"><div class="frt-ref-hero-title"><span class="frt-ref-icon" aria-hidden="true">'+frtReferenceIcon('wallet')+'</span>'+
   '<div><h2>Fund Release Tracker</h2><p>Complete workflow from request to liquidation</p></div></div>'+

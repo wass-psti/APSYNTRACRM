@@ -65,3 +65,23 @@ test("Solid host exposes readiness after the application component mounts",()=>{
  assert.match(mount,/resolveReady\(true\)/);
  assert.match(mount,/return \{ \.\.\.mounted, ready \}/);
 });
+
+test("Solid host mounts the manual view and restores its native fallback on disposal",async()=>{
+ const {container,props}=fixture();
+ let received=null,disposals=0;
+ const host=createFundTrackerRegistrySolidHost({loadHost:async()=>({
+  mountFundTrackerHost(element,next){
+   received=next;
+   element.innerHTML='<section data-frt-solid-manual>Solid manual</section>';
+   element.querySelector=selector=>selector==='[data-frt-solid-manual]'?{}:null;
+   return {dispose(){disposals+=1;element.innerHTML='';}};
+  }
+ })});
+ await host.prepare();
+ assert.equal(host.mount({...props,view:"manual"}),true);
+ assert.equal(received.view,"manual");
+ assert.equal(container.hasAttribute("data-frt-solid-root"),true);
+ host.dispose();
+ assert.equal(disposals,1);
+ assert.equal(container.innerHTML,"native fallback");
+});
