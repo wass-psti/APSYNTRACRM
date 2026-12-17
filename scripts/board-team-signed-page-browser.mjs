@@ -5,6 +5,7 @@ import {extname} from 'node:path';
 
 const origin='http://localhost';
 const root=origin+'/APSYNTRACRM/';
+const proxy=origin+'/__boards_fixture_api';
 const mime={
  '.html':'text/html;charset=utf-8','.js':'text/javascript;charset=utf-8',
  '.css':'text/css;charset=utf-8','.json':'application/json','.svg':'image/svg+xml',
@@ -18,26 +19,31 @@ export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,w
  const responses=new Map();
  page.on('response',reply=>{
   const url=new URL(reply.url());
-  if(url.origin===apiUrl.origin&&url.pathname.startsWith('/rest/v1/rpc/'))
+  if(reply.url().startsWith(proxy+'/rest/v1/rpc/'))
    responses.set(url.pathname.split('/').at(-1),reply.status());
  });
  const rpcWrites=[];
  await context.route('**/*',async route=>{
   const url=new URL(route.request().url());
-  if(url.origin===apiUrl.origin){
-   if(/\/rpc\/wm_r143_group_lifecycle_v2$/.test(url.pathname))rpcWrites.push(url.pathname);
-   return route.continue();
+  if(url.origin===origin&&url.pathname.startsWith('/__boards_fixture_api/')){
+   const path=url.pathname.slice('/__boards_fixture_api'.length);
+   if(!/^\/(?:auth|rest)\/v1\//.test(path))return route.abort();
+   if(/\/rpc\/wm_r143_group_lifecycle_v2$/.test(path))rpcWrites.push(path);
+   const request=route.request();
+   const incoming=await request.allHeaders();
+   const headers=Object.fromEntries(['authorization','apikey','content-type','accept','x-client-info','x-supabase-api-version']
+    .filter(key=>incoming[key]).map(key=>[key,incoming[key]]));
+   const response=await fetch(new URL(path+url.search,apiUrl),{
+    method:request.method(),headers,body:request.postDataBuffer()??undefined,redirect:'error'
+   });
+   return route.fulfill({status:response.status,contentType:response.headers.get('content-type')||'application/json',
+    body:Buffer.from(await response.arrayBuffer())});
   }
   if(url.origin!==origin || !url.pathname.startsWith('/APSYNTRACRM/'))return route.abort();
   const path=url.pathname.slice('/APSYNTRACRM/'.length)||'index.html';
-  if(path==='index.html'){
-   const html=(await readFile(path,'utf8'))
-    .replaceAll('https://jtlusodorfnyzgyuewkz.supabase.co',apiUrl.origin)
-    .replaceAll('wss://jtlusodorfnyzgyuewkz.supabase.co','ws://127.0.0.1:54321');
-   return route.fulfill({contentType:mime['.html'],body:html});
-  }
+  if(path==='index.html')return route.fulfill({contentType:mime['.html'],body:await readFile(path)});
   if(path==='frontend/config.js')return route.fulfill({contentType:mime['.js'],body:
-   'export const SUPABASE_URL='+JSON.stringify(apiUrl.origin)+';'+
+   'export const SUPABASE_URL='+JSON.stringify(proxy)+';'+
    'export const SUPABASE_PUBLISHABLE_KEY='+JSON.stringify(anon)+';'+
    'export const APP_NAME="APSYNTRA CRM";'});
   if(!mediaPath.test(path)||path.split('/').includes('..'))return route.abort();
@@ -49,7 +55,7 @@ export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,w
   await page.goto(root,{waitUntil:'domcontentloaded'});
   await page.locator('#email').fill(account.email);
   await page.locator('#password').fill(account.password);
-  const contextReply=page.waitForResponse(r=>r.url().startsWith(apiUrl.origin+'/rest/v1/rpc/wm_auth_access_context')&&r.ok());
+  const contextReply=page.waitForResponse(r=>r.url().startsWith(proxy+'/rest/v1/rpc/wm_auth_access_context')&&r.ok());
   await page.getByRole('button',{name:'Sign in to workspace'}).click();
   assert.equal((await (await contextReply).json()).user_id,account.id);
   await page.locator('#email').waitFor({state:'hidden',timeout:12000});
@@ -82,8 +88,15 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
  async function groupBy(value){
   const group=page.locator('#team-board-group-field');
   const menu=group.locator('xpath=ancestor::details');
-  if(!await menu.evaluate(details=>details.open))await menu.locator('summary').click();
-  await group.selectOption(value);
+  if(!await menu.evaluate(details=>details.open)){
+   const summary=menu.locator('summary');
+   await summary.focus();
+   await summary.press('Enter');
+  }
+  await page.waitForFunction(()=>document.querySelector('#team-board-group-field')?.closest('details')?.open,
+   null,{timeout:4000});
+  assert.equal(await group.getAttribute('data-aps-select-native'),'');
+  await group.selectOption(value,{timeout:5000});
  }
  await groupBy('status');
  await page.getByRole('heading',{name:'Planned',exact:true}).waitFor();
@@ -97,7 +110,7 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
 export async function verifyBoardRecoveryRead({page,rpcWrites},owner) {
  const more=page.getByLabel('More board actions');
  await more.click();
- await page.getByRole('button',{name:'Group recovery',exact:true}).click();
+ await page.locator('[data-action="team-group-recovery"]').click({timeout:5000});
  const dialog=page.getByRole('dialog',{name:'Group recovery'});
  await dialog.getByText('Fixture Group (1 item)').waitFor();
  assert.equal(await dialog.getByRole('button',{name:'Restore',exact:true}).count(),owner?1:0);

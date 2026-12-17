@@ -82,3 +82,10 @@ test('search limits temporary group headings and counts before rendering',()=>{
  assert.match(app,/projectionSource=query&&teamBoardQueryView.groupField\?\s*query.filter\(/);
  assert.match(app,/requiresGroupUpdate=groupedSearch\|\|/);
 });
+
+test('team query dropdowns use native selects inside their toolbar disclosure',()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ for(const suffix of ['search-field','sort-field','sort-direction','group-field']){
+  assert.ok(app.includes('<select id="team-board-'+suffix+'" data-aps-select-native>'));
+ }
+});

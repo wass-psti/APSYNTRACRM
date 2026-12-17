@@ -85,3 +85,7 @@ validate page entry, group counts, search, temporary grouping, edit-control
 visibility and owner-only Restore in the read-only recovery view. This uses
 synthetic records and read-only fixture contracts, not production data or
 production authorization changes. The signed workflow must pass before release.
+
+The new query controls use native selects inside the Board toolbar disclosure.
+This avoids nesting a second floating menu and leaves unrelated application
+dropdowns unchanged.
