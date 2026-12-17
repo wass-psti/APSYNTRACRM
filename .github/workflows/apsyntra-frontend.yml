@@ -45,7 +45,6 @@ on:
       - "frontend/tests/cp-crm-fe-mod-03a-solid.test.mjs"
       - "tsconfig.fundtracker-solid.json"
       - "docs/CP-FRT-SOLIDJS-01A.md"
-      - "supabase/migration-source-manifest.json"
       - "scripts/build-fueltrack-react-host.mjs"
       - "scripts/cp-crm-fe-mod-03a-worker-browser.mjs"
       - "docs/CP-CRM-FE-MOD-03A.md"
