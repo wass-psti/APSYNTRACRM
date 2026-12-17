@@ -7010,6 +7010,12 @@ async function attachFuelTrackReceipt(requestId,file){
  }
 }
 
+function fuelTrackVisibleDeleteRows(snapshot){
+ if(!snapshot||snapshot.role!=='Admin'||!Array.isArray(snapshot.rows))return [];
+ const active=snapshot.rows.filter(row=>['approved','refueling_done'].includes(row.state));
+ const completed=snapshot.rows.filter(row=>row.state==='completed').slice(0,100);
+ return [...active,...completed];
+}
 async function deleteFuelTrackRequests(requestIds){
  const user=state.context?.user_id,ws=state.context?.workspace_id,seq=routeSerial;
  const same=()=>seq===routeSerial&&auth.isSignedIn&&auth.userId===user&&
@@ -7017,10 +7023,7 @@ async function deleteFuelTrackRequests(requestIds){
   state.view==='board'&&state.tab==='fueltrack'&&state.fuelTrackSection==='lightfuels'&&
   state.boardId===FUELTRACK_V3_ID&&state.board?.board?.workspace_id===ws;
  const snapshot=state.fuelTrackBackend?.snapshot;
- const visibleIds=new Set([
-  ...(state.fuelTrackBackend?.lightFuelsModel?.queue||[]).map(row=>row.id),
-  ...(state.fuelTrackBackend?.lightFuelsModel?.recent||[]).map(row=>row.id)
- ]);
+ const visibleIds=new Set(fuelTrackVisibleDeleteRows(snapshot).map(row=>row.id));
  if(!same()||state.fuelTrackBackendBusy||snapshot?.role!=='Admin'||
   !Array.isArray(requestIds)||requestIds.length<1||requestIds.length>100||
   new Set(requestIds).size!==requestIds.length||
@@ -12974,9 +12977,9 @@ async function action(name,button){
   break;
  }
  case 'ft3-delete-select-all':{
-  const snapshot=state.fuelTrackBackend?.snapshot,model=state.fuelTrackBackend?.lightFuelsModel;
-  if(state.fuelTrackSection==='lightfuels'&&snapshot?.role==='Admin'&&!state.fuelTrackBackendBusy&&model){
-   state.fuelTrackDeleteSelectedIds=[...new Set([...(model.queue||[]),...(model.recent||[])].map(row=>row.id))].slice(0,100);
+  const snapshot=state.fuelTrackBackend?.snapshot;
+  if(state.fuelTrackSection==='lightfuels'&&snapshot?.role==='Admin'&&!state.fuelTrackBackendBusy){
+   state.fuelTrackDeleteSelectedIds=[...new Set(fuelTrackVisibleDeleteRows(snapshot).map(row=>row.id))].slice(0,100);
    render();
   }
   break;
@@ -12988,8 +12991,8 @@ async function action(name,button){
   break;
  }
  case 'ft3-delete-one':{
-  const id=button.dataset.id,model=state.fuelTrackBackend?.lightFuelsModel;
-  const visible=[...(model?.queue||[]),...(model?.recent||[])].some(row=>row.id===id);
+  const id=button.dataset.id;
+  const visible=fuelTrackVisibleDeleteRows(state.fuelTrackBackend?.snapshot).some(row=>row.id===id);
   if(state.fuelTrackSection==='lightfuels'&&state.fuelTrackBackend?.snapshot?.role==='Admin'&&
    !state.fuelTrackBackendBusy&&validUuid(id)&&visible){
    state.fuelTrackDeleteConfirm={ids:[id]};render();
@@ -18344,8 +18347,7 @@ root.addEventListener('change',event=>{
  if(deleteSelect){
   const snapshot=state.fuelTrackBackend?.snapshot;
   const id=deleteSelect.dataset.id;
-  const model=state.fuelTrackBackend?.lightFuelsModel;
-  const visible=new Set([...(model?.queue||[]),...(model?.recent||[])].map(row=>row.id));
+  const visible=new Set(fuelTrackVisibleDeleteRows(snapshot).map(row=>row.id));
   if(state.view==='board'&&state.tab==='fueltrack'&&state.fuelTrackSection==='lightfuels'&&
    snapshot?.role==='Admin'&&!state.fuelTrackBackendBusy&&visible.has(id)){
    const selected=new Set(state.fuelTrackDeleteSelectedIds||[]);
