@@ -1,4 +1,4 @@
-import {projectFRTAging} from './frt-finance-readonly.js';
+import {projectFRTAging,loadFRTCompanyRequests} from './frt-finance-readonly.js';
 /** FRT operational collaboration reads and comment writes using existing contracts. */
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const companyPattern=/^[A-Za-z0-9_-]{1,32}$/;
@@ -75,10 +75,10 @@ export async function loadFRTAuditPage({auth,api,workspaceId,companyCode,request
  if(!uuid.test(workspaceId||'')||!companyPattern.test(companyCode||''))throw fail('Invalid FRT activity scope.');
  if(!Number.isSafeInteger(offset)||offset<0||offset>100000||!Number.isSafeInteger(limit)||limit<1||limit>100)
   throw fail('Invalid FRT activity page.');
- const rawRequests=await api.rpc('frt_board_list_safe',{p_workspace_id:workspaceId,p_company:companyCode,p_search:''});
- const requests=validateRequestRows(rawRequests,workspaceId,companyCode);
+ const requestPage=await loadFRTCompanyRequests({api,workspaceId,companyCode,search:''});
+ const requests=validateRequestRows(requestPage.rows,workspaceId,companyCode);
  if(requestId&&!requests.some(row=>row.requestId===requestId))throw fail('Selected request is not in the current company list.',409);
- if(!requests.length)return {requests,events:[],hasMore:false,offset,limit};
+ if(!requests.length)return {requests,events:[],hasMore:false,offset,limit,complete:requestPage.complete,totalRequestCount:requestPage.totalCount};
  const ids=requestId?[requestId]:requests.map(row=>row.requestId);
  const term=String(search||'').trim().slice(0,80).replace(/[^\p{L}\p{N} ._@-]/gu,'');
  const rows=await readRows(auth,api,{p_workspace_id:workspaceId,p_kind:'audit',p_company:companyCode,
@@ -86,7 +86,7 @@ export async function loadFRTAuditPage({auth,api,workspaceId,companyCode,request
   p_limit:limit+1,p_offset:offset});
  if(rows.length>limit+1)throw fail('FRT audit page exceeded its limit.',502);
  const allowedIds=new Set(ids),events=rows.slice(0,limit).map(row=>validateAuditRow(row,workspaceId,allowedIds));
- return {requests,events,hasMore:rows.length>limit,offset,limit};
+ return {requests,events,hasMore:rows.length>limit,offset,limit,complete:requestPage.complete,totalRequestCount:requestPage.totalCount};
 }
 export async function loadFRTAgingSummary({api,workspaceId,companyCode}={}){
  if(!uuid.test(workspaceId||'')||!companyPattern.test(companyCode||''))
