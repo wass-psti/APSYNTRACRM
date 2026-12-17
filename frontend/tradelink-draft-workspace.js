@@ -1525,7 +1525,7 @@ export function updateTradeLinkLineRowTotals(form){
   if(cents!==null){total+=cents;hasLines=true;}
  }
  const panel=form.querySelector('[data-tradelink-delivery-pricing-total]');
- if(panel){panel.hidden=!enabled;const output=panel.querySelector('[data-tradelink-delivery-total]');if(output)output.textContent=(hasLines?formatTradeLinkCents(total):'0.00')+' '+currency;}
+ if(panel&&typeof panel.querySelector==='function'){panel.hidden=!enabled;const output=panel.querySelector('[data-tradelink-delivery-total]');if(output)output.textContent=(hasLines?formatTradeLinkCents(total):'0.00')+' '+currency;}
 }
 /** Render one existing or newly added item; all untrusted fields are escaped. */
 export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='PHP',index=0,includePricing=false){
@@ -1546,7 +1546,7 @@ export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='
    '<textarea name="lineDescription" maxlength="2000" rows="2" placeholder="'+(note?'Enter item note':'Enter item description')+'" required>'+desc+'</textarea></label>'+
   (note?
    '<input type="hidden" name="lineQuantity" value="">'+
-   '<input type="hidden" name="lineUnitPrice" value="">'+
+   (physical?'':'<input type="hidden" name="lineUnitPrice" value="">')+
    '<input type="hidden" name="lineUnit" value="">':
    '<label class="tl-draft-field tl-ref-item-quantity"><span class="sr-only">'+escape(label)+' quantity</span>'+
     '<span class="tl-ref-item-label" aria-hidden="true">Quantity</span>'+
