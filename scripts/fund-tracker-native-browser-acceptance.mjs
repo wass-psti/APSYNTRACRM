@@ -597,6 +597,8 @@ try {
         assert.equal(await page.locator("#solid [data-frt-solid-archive]").count(),1);
         assert.equal(await page.locator("#solid [data-frt-archive-row]").count(),name==="archived"?2:1);
         assert.equal(await page.locator("#solid .frt-archive-table thead th").filter({hasText:"Company"}).count(),name==="archived"?1:0);
+        const restoreCompanies=await page.locator('#solid [data-action="frt-archive-restore"]').evaluateAll(buttons=>buttons.map(button=>button.getAttribute("data-company-code")));
+        assert.deepEqual(restoreCompanies,name==="archived"?["WAO","WASS"]:["WAO"]);
       }
       if(process.env.FRT43_SHOT_DIR)await page.screenshot({path:process.env.FRT43_SHOT_DIR+"/frt-solid-"+name+".png",fullPage:true});
       await page.evaluate(()=>{window.__solidRegister.dispose();delete window.__mountSolidRegister;});
