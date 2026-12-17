@@ -185,7 +185,7 @@ export class FuelTrackV3ReceiptStorageClient {
    });
    if(!this.auth.isSignedIn||this.auth.userId!==actor)
     throw new Error('Signed identity changed during FuelTrack receipt deletion.');
-   if(!response.ok){
+   if(!response.ok&&response.status!==404){
     let detail=null;try{detail=await response.json();}catch{}
     const error=new Error(typeof detail?.message==='string'?detail.message:
      'FuelTrack receipt Storage deletion failed ('+response.status+').');
