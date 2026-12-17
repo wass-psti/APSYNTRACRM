@@ -34,6 +34,7 @@ test('release evidence covers the whole package and detects hosted inventory cor
     }), /SHA-256 mismatch/);
     await assert.rejects(verifyInventoryFallback(manifest, 'https://example.invalid', async () => new Response(fallbackHtml, {status:200,headers:{'content-type':'text/html'}})), /fallback status/);
     await assert.rejects(verifyInventoryFallback(manifest, 'https://example.invalid', async () => new Response('<title>Wrong page</title>', {status:404,headers:{'content-type':'text/html'}})), /fallback page title/);
+    await assert.rejects(verifyInventoryFallback(manifest, 'https://example.invalid', async () => new Response(fallbackHtml.replace('demo.css','missing.css'), {status:404,headers:{'content-type':'text/html'}})), /Missing hosted inventory fallback dependency/);
     await assert.rejects(verifyHosted(manifest, 'https://example.invalid', async () => new Response('',{status:404})), /Hosted response/);
     writeFileSync(join(root, paths[0]), 'changed');
     assert.notDeepEqual(packageManifest(root, 'fixture'), manifest);
