@@ -8,6 +8,8 @@ import {join,resolve,extname} from 'node:path';
 import {spawn} from 'node:child_process';
 import {setTimeout as sleep} from 'node:timers/promises';
 import assert from 'node:assert/strict';
+import {boardGroupCountLabel} from '../frontend/board/presentation/group-counts.js';
+import {renderBoardCollapsedRollup} from '../frontend/board/presentation/group-rollups.js';
 const root=resolve(import.meta.dirname,'..');
 const BOARD='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88';
 const USER='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -16,8 +18,27 @@ const WS='00000000-0000-4000-8000-000000000001';
 const FOREIGN_WS='00000000-0000-4000-8000-000000000002';
 const counts={boardReads:0,viewReads:0,writes:0};
 let revision='2026-11-09T09:00:00Z',name='Original group',viewRevoked=false;
+function groupSummaryFixture(){
+ const columns=[{key:'record',title:'Work Order'},{key:'status',title:'Status'},{key:'col:hours',title:'Hours'}];
+ const items=[{id:'sample',status:'done'}];
+ const detail={columns:[{id:'hours',data_type:'number'}],values:[{item_id:'sample',column_id:'hours',value:7}]};
+ const countLabel=boardGroupCountLabel({count:1,persistedCount:5,label:'Work Order'});
+ const common={detail,items,columns,complete:true,itemCount:1};
+ const group=(id,options)=>'<section class="board-collapsed-group board-group-tone-0">'+
+  renderBoardCollapsedRollup({...common,groupId:id,groupTitle:id,...options})+'</section>';
+ return '<!doctype html><html lang="en"><head><meta charset="utf-8">'+
+  '<meta name="viewport" content="width=device-width,initial-scale=1">'+
+  '<link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head>'+
+  '<body><div id="app"><main class="aps-board-shell">'+
+  group('complete',{countLabel,showColumnLabels:true})+
+  group('partial',{countLabel,showColumnLabels:true,complete:false})+
+  group('managed',{itemCount:2})+'</main></div></body></html>';
+}
 const server=createServer(async(req,res)=>{
  const pathname=new URL(req.url,'http://127.0.0.1').pathname;
+ if(pathname==='/fixture/board-group-summary'){
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(groupSummaryFixture());return;
+ }
  if(pathname==='/fixture/control/revoke-view'&&req.method==='POST'){
   viewRevoked=true;res.end('ok');return;
  }
@@ -63,7 +84,7 @@ const server=createServer(async(req,res)=>{
   '/frontend/apps/ProjectLeads/registration.js',
   '/frontend/tests/fixtures/board-virtual-browser.html',
   '/frontend/board/presentation/presentation.js','/frontend/board/presentation/window.js',
-  '/frontend/styles.css'
+  '/frontend/styles.css','/frontend/apsyntra-styles.bundle.css'
  ]);
  const file=resolve(root,'.'+pathname);
  if(!allowStatic.has(pathname)||!existsSync(file)){
@@ -236,6 +257,31 @@ async function run(){
   console.log('BROWSER_PERMISSION_PASS: foreign workspace and revoked view denied; view permission rechecked per navigation');
   console.log('BROWSER_PERFORMANCE_PASS: direct_reads=5 cached_reads=1 reduction=80% (synthetic fixture, not production latency)');
   console.log('BROWSER_SYNC_PASS: second tab independently fetched updated board after mutation');
+  const rollup=await openTab('http://127.0.0.1:'+port+'/fixture/board-group-summary',
+   "document.readyState==='complete'");
+  for(const width of [1280,390]){
+   await rollup.call('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:false});
+   const summary=await rollup.evaluate(`(()=>{
+    const find=id=>document.querySelector('[data-rollup-group='+id+']');
+    const labels=id=>[...find(id).querySelectorAll('.board-rollup-column-label')];
+    return {width:innerWidth,
+     count:find('complete').querySelector('.board-collapsed-group-name small').textContent,
+     labels:labels('complete').map(node=>node.textContent),
+     labelFits:labels('complete').every(node=>{
+      const rect=node.getBoundingClientRect(),cell=node.closest('td').getBoundingClientRect();
+      return rect.height>0&&rect.top>=cell.top&&rect.bottom<=cell.bottom;
+     }),
+     partialCount:find('partial').querySelector('.board-collapsed-group-name small').textContent,
+     partialBlank:labels('partial').length===0&&!!find('partial').querySelector('.board-rollup-loading'),
+     managedCount:find('managed').querySelector('.board-collapsed-group-name small').textContent,
+     managedUnchanged:labels('managed').length===0
+    };
+   })()`);
+   assert.deepEqual(summary,{width,count:'Showing 1 of 5 Work Orders',
+    labels:['Status','Hours'],labelFits:true,partialCount:'Showing 1 of 5 Work Orders',
+    partialBlank:true,managedCount:'2 Tasks',managedUnchanged:true});
+  }
+  console.log('BOARD_GROUP_SUMMARY_PASS: desktop and phone count wording, rollup labels, and partial-data guard');
   const virtualUrl='http://127.0.0.1:'+port+'/frontend/tests/fixtures/board-virtual-browser.html';
   const v=await openTab(virtualUrl,'window.virtualAcceptance');
   const first=await v.evaluate('virtualAcceptance.stats()');

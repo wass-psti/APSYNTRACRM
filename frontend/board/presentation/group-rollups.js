@@ -102,13 +102,20 @@ export function boardGroupRollupCells({detail,items,columns,layout,complete=fals
  }
  return {keys,widths:pref.widths,summary,total:keys.reduce((n,k)=>n+pref.widths[k],0)};
 }
-export function renderBoardCollapsedRollup({detail,items,columns,layout,complete=false,groupId='',groupTitle='',itemCount=0}={}){
+export function renderBoardCollapsedRollup({detail,items,columns,layout,complete=false,groupId='',groupTitle='',
+ itemCount=0,countLabel=null,showColumnLabels=false}={}){
  const {keys,widths,summary,total}=boardGroupRollupCells({detail,items,columns,layout,complete});
+ const titles=new Map(columns.map(column=>[column.key,column.title]));
+ const formatCell=key=>{
+  if(!complete)return '<span class="board-rollup-loading" title="Load remaining items for a complete summary"></span>';
+  const label=showColumnLabels&&summary[key]?titles.get(key):'';
+  return (label?'<div class="board-rollup-column-label"><small>'+escape(label)+'</small></div>':'')+summary[key];
+ };
  return '<div class="board-collapsed-rollup-scroll board-group-summary-trigger" role="button" tabindex="0" data-action="board-group-toggle" data-id="'+escape(groupId)+'" aria-label="Expand '+escape(groupTitle)+' group" data-rollup-group="'+escape(groupId)+'">'+
   '<table class="board-collapsed-rollup-table" data-group-id="'+escape(groupId)+'" width="'+total+'">'+
   '<colgroup>'+keys.map(k=>'<col data-column-key="'+escape(k)+'" width="'+widths[k]+'">').join('')+'</colgroup>'+
   '<tbody><tr>'+keys.map(k=>'<td data-rollup-column="'+escape(k)+'"'+
     (k==='record'?' class="board-frozen-column"':'')+'>'+
-    (k==='record'?'<span class="board-collapsed-group-name"><strong>'+escape(groupTitle)+'</strong><small>'+escape(itemCount===0?'No Tasks':itemCount.toLocaleString('en-US')+' Tasks')+'</small></span>':complete?summary[k]:'<span class="board-rollup-loading" title="Load remaining items for a complete summary"></span>')+
+    (k==='record'?'<span class="board-collapsed-group-name"><strong>'+escape(groupTitle)+'</strong><small>'+escape(countLabel??(itemCount===0?'No Tasks':itemCount.toLocaleString('en-US')+' Tasks'))+'</small></span>':formatCell(k))+
     '</td>').join('')+'</tr></tbody></table></div>';
 }
