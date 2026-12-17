@@ -133,7 +133,7 @@ import {FuelTrackV3DomainClient,verifyFuelTrackSubmission,verifyFuelTrackDecisio
 import {getFuelTrackSubmissionKey,clearFuelTrackSubmissionKey} from './fueltrack-v3-submission-key.js?v=cp-ft-ops-01a-m2-idempotency-01-20261210';
 import {runFuelTrackSignedPreflight} from './fueltrack-v3-signed-preflight.js';
 import {fuelTrackNewRequestPayload} from './fueltrack-v3-new-request.js?v=cp-ft-new-request-redesign-01-20261126';
-import {FuelTrackV3ReceiptStorageClient,validFuelTrackReceiptFile} from './fueltrack-v3-receipt-storage.js?v=cp-ft-delete-01a-20261217';
+import {FuelTrackV3ReceiptStorageClient,validFuelTrackReceiptFile,cleanupFuelTrackReceiptPaths} from './fueltrack-v3-receipt-storage.js?v=cp-ft-delete-01a-20261217';
 import {fuelTrackLightFuelsModel} from './fueltrack-v3-lightfuels.js?v=cp-ft-delete-01a-20261217';
 import {TRADELINK_BOARD_ID,tradeLinkSetupStatus,configureTradeLinkColumns,
  isTradeLinkBoard} from './tradelink-board-items.js';
@@ -7041,14 +7041,15 @@ async function deleteFuelTrackRequests(requestIds){
   let cleanupWarning='';
   if(deleted.storagePaths.length){
    const storage=new FuelTrackV3ReceiptStorageClient({api:db,auth,boardId:FUELTRACK_V3_ID,workspaceId:ws});
-   try{
-    await storage.removePaths(deleted.storagePaths);
-    if(!same())return;
-    await client.finalizeDelete({storagePaths:deleted.storagePaths});
-   }catch(cleanupError){
-    state.fuelTrackDeleteCleanupPaths=deleted.storagePaths;
-   cleanupWarning=' Requests were deleted, but '+deleted.storagePaths.length+
-     ' private file(s) remain queued for storage cleanup: '+errorMessage(cleanupError);
+   const cleanup=await cleanupFuelTrackReceiptPaths(deleted.storagePaths,{
+    removePaths:paths=>storage.removePaths(paths),
+    finalizePaths:paths=>client.finalizeDelete({storagePaths:paths})
+   });
+   if(!same())return;
+   if(cleanup.pendingPaths.length){
+    state.fuelTrackDeleteCleanupPaths=cleanup.pendingPaths;
+    cleanupWarning=' Requests were deleted, but '+cleanup.pendingPaths.length+
+     ' private file(s) remain queued for storage cleanup: '+errorMessage(cleanup.error);
    }
   }
   if(!same())return;
@@ -7096,14 +7097,17 @@ async function retryFuelTrackDeleteCleanup(){
  try{
   const client=new FuelTrackV3DomainClient({api:db,auth,boardId:FUELTRACK_V3_ID,workspaceId:ws});
   const storage=new FuelTrackV3ReceiptStorageClient({api:db,auth,boardId:FUELTRACK_V3_ID,workspaceId:ws});
-  await storage.removePaths(paths);
+  const cleanup=await cleanupFuelTrackReceiptPaths(paths,{
+   removePaths:batch=>storage.removePaths(batch),
+   finalizePaths:batch=>client.finalizeDelete({storagePaths:batch})
+  });
   if(!same())return;
-  await client.finalizeDelete({storagePaths:paths});
-  if(!same())return;
-  state.fuelTrackDeleteCleanupPaths=[];
-  state.fuelTrackBackendError='';
+  state.fuelTrackDeleteCleanupPaths=cleanup.pendingPaths;
+  state.fuelTrackBackendError=cleanup.pendingPaths.length?
+   'Receipt cleanup remains pending: '+errorMessage(cleanup.error):'';
   state.fuelTrackBackendBusy=false;render();
-  toast('Pending FuelTrack receipt files permanently removed.');
+  if(cleanup.pendingPaths.length)toast(state.fuelTrackBackendError);
+  else toast('Pending FuelTrack receipt files permanently removed.');
  }catch(error){
   if(same()){
    state.fuelTrackBackendError='Receipt cleanup remains pending: '+errorMessage(error);
