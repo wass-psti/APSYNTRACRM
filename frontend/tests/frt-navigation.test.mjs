@@ -51,7 +51,7 @@ const report = {
 
 const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
 const nativeUi = readFileSync(new URL("../frt-finance-ui.js", import.meta.url), "utf8");
-const reactRegistry = readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerRegistry.js", import.meta.url), "utf8");
+const solidRegistry = readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerRegistry.tsx", import.meta.url), "utf8");
 const globalSearch = readFileSync(new URL("../global-search.js", import.meta.url), "utf8");
 const dashboardCss = readFileSync(new URL("../frt-reference-dashboard.css", import.meta.url), "utf8");
 const styleBundle = readFileSync(new URL("../apsyntra-styles.bundle.css", import.meta.url), "utf8");
@@ -394,10 +394,10 @@ test("attachment dialog exposes Quick View and Download using the same verified 
  assert.match(app,/data-frt-attachment-preview/);
 });
 
-test("React and native registries use the same unrestricted presentation model",()=>{
- assert.match(reactRegistry,/frtReferenceActions\(row,role,detailBusy\)/);
+test("Solid and native registries use the same unrestricted presentation model",()=>{
+ assert.match(solidRegistry,/frtReferenceActions\(row,role,detailBusy\)/);
  assert.match(nativeUi,/renderFRTReferenceActions\(r,result\.role,detailBusy\)/);
- for(const renderer of [reactRegistry,nativeUi])assert.doesNotMatch(renderer,/Open in |frtReferenceAttachmentActions/);
+ for(const renderer of [solidRegistry,nativeUi])assert.doesNotMatch(renderer,/Open in |frtReferenceAttachmentActions/);
 });
 
 test("row action scopes use the signed owning company for all nine view/owner combinations",()=>{

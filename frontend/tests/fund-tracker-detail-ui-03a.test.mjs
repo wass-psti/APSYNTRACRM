@@ -16,8 +16,8 @@ test('professional detail layout retains signed actions, native form and unavail
  const blocked=renderFRTFinanceReadOnly({result,selectedRequestId:id,detailResult:{status:'BLOCKED',reason:'SIGNED_SESSION_EXPIRED'}});
  assert.doesNotMatch(blocked,/data-frt-detail-navigation|data-frt-detail-section/);
 });
-test('React detail navigation uses shared visual controls without owning financial operations',()=>{
+test('Solid detail navigation uses Solid primitives without owning financial operations',()=>{
  const source=readFileSync(new URL('../apps/FundTracker/ui/components/FundTrackerDetailNavigation.tsx',import.meta.url),'utf8');
- assert.match(source,/AppIcon/);assert.match(source,/Button/);
+ assert.match(source,/from [\"']solid-js[\"']/);assert.match(source,/FundTrackerIcon/);assert.match(source,/\bFor\b/);assert.match(source,/onMount/);\n assert.doesNotMatch(source,/from [\"']react(?:-dom)?[\"']/);
  assert.doesNotMatch(source,/\brpc\(|data-action=|<form/);
 });
