@@ -171,7 +171,7 @@ try{
  assert.equal(await page.locator('[data-ft3-receipt="'+ids[2]+'"]').count(),1);
  checks+=2;
  await mount("new-request",false,false,"User");
- assert.equal(await page.locator(".ft3-new-receipt-link").count(),1,"request owner receives LightFuels receipt link");
+ assert.equal(await page.locator(".ft3-receipt-action").count(),1,"request owner receives LightFuels receipt link");
  checks++;
  await responsive("lightfuels-user");
  assert.deepEqual(pageErrors,[],"no browser page errors");assert.deepEqual(consoleErrors,[],"no browser console errors");checks+=2;
