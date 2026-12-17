@@ -93,12 +93,24 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
   const ensureNavigationVisible=async()=>{
    const navigation=pick('.ft-navigation');
    await navigation.waitFor({state:'attached',timeout:12000});
-   if(!await navigation.isVisible()){
-    const menu=pick('[data-ft-menu]');
-    await menu.waitFor({state:'visible',timeout:12000});
-    await menu.click();
-    await navigation.waitFor({state:'visible',timeout:12000});
+   const menu=pick('[data-ft-menu]');
+   if(await menu.isVisible()){
+    const app=pick('.ft-application');
+    // During the 220ms drawer close transition, Playwright still reports the
+    // navigation as visible although the sidebar is already sliding offscreen.
+    // Use the application's explicit drawer state and actual position instead.
+    if(!await app.evaluate(element=>element.hasAttribute('data-nav-open'))){
+     await menu.click();
+    }
+    await page.waitForFunction(()=>{
+     const app=document.querySelector('#host')?.firstElementChild?.shadowRoot?.querySelector('.ft-application');
+     const sidebar=app?.querySelector('.ft-sidebar');
+     return !!app?.hasAttribute('data-nav-open')&&!!sidebar&&
+      getComputedStyle(sidebar).visibility==='visible'&&sidebar.getBoundingClientRect().left>=-1;
+    },null,{timeout:12000});
+    return;
    }
+   await navigation.waitFor({state:'visible',timeout:12000});
   };
   try{
    // Attach the rejection handler before navigation can consume the wait budget.

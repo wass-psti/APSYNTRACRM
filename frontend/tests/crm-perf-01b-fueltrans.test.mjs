@@ -79,3 +79,11 @@ test('presence response matching accepts both proxy and rewritten PostgREST path
   assert.equal(isFuelTransPresenceWrite(base+prefix+'/fueltrans_tickets','POST'),false);
  }
 });
+
+test('mobile benchmark waits for the sidebar drawer to finish opening, not transient visibility',()=>{
+ const browser=readFileSync('scripts/cp-ft-ui07-real-browser.mjs','utf8');
+ assert.match(browser,/element\.hasAttribute\('data-nav-open'\)/);
+ assert.match(browser,/getBoundingClientRect\(\)\.left>=-1/);
+ assert.match(browser,/getComputedStyle\(sidebar\)\.visibility==='visible'/);
+ assert.doesNotMatch(browser,/if\(!await navigation\.isVisible\(\)\)/);
+});
