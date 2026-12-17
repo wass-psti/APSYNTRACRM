@@ -300,7 +300,7 @@ test('signed LightFuels mounts two-step refueling dialog for Admin and request o
  const summary={total:1,submitted:0,approved:1,rejected:0,refuelingDone:0,completed:0,
   approvedToday:0,rejectedToday:0,decisionsToday:0,pendingCount:0,
   activeQueue:1,completedToday:0,overdueCount:0};
- const record={id,kind:'vehicle',details:{plate:'GAN 8289'},state:'approved',
+ const record={id,kind:'vehicle',details:{plate:'GAN 8289'},requested_by:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',state:'approved',
   revision:3,requestor_name:'Requester',created_at:'2026-11-10T16:50:14Z'};
  const snapshot={status:'VERIFIED_READ',boardId:BOARD,workspaceId:W,role:'Admin',
   rows:[record],summary};
