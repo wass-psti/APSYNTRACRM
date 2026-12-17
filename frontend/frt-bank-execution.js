@@ -41,14 +41,11 @@ export async function loadFRTBankExecution({auth,api,workspaceId,requestId,allow
   throw fail('Bank execution readback contract invalid',409);
  return v;
 }
-/** Read an explicit actual execution time from the first line of the single evidence field. */
-export function parseFRTTransferConfirmation(confirmationDetails){
+/** Accept any non-empty plain-text transfer description without parsing its contents. */
+export function validateFRTTransferConfirmationDetails(confirmationDetails){
  if(typeof confirmationDetails!=='string'||!confirmationDetails.trim())
   throw fail('Provide transfer confirmation details');
- const firstLine=confirmationDetails.split(/\r?\n/,1)[0].trim();
- if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(firstLine)||!Number.isFinite(Date.parse(firstLine)))
-  throw fail('Enter the actual transfer timestamp with timezone on the first line (for example 2026-12-16T15:30:00+08:00)');
- return {confirmationDetails,executedAt:firstLine};
+ return confirmationDetails;
 }
 export async function recordFRTBankExecution({auth,api,workspaceId,requestId,allowedRequestIds,
  snapshot,bankName,transactionReference,confirmationDetails,executedAt}){
@@ -57,24 +54,23 @@ export async function recordFRTBankExecution({auth,api,workspaceId,requestId,all
   !snapshot.eligible||snapshot.recorded)throw fail('Bank recording is unavailable',403);
  const freeText=confirmationDetails!==undefined;
  if(freeText){
-  const parsed=parseFRTTransferConfirmation(confirmationDetails);
-  if(executedAt!==undefined&&Date.parse(executedAt)!==Date.parse(parsed.executedAt))
-   throw fail('Actual execution timestamp differs from confirmation details');
-  executedAt=parsed.executedAt;
- }
- if(typeof executedAt!=='string'||!Number.isFinite(Date.parse(executedAt)))
-  throw fail('Provide actual execution date/time');
- if(freeText){
-  if(typeof confirmationDetails!=='string'||!confirmationDetails.trim()||bankName!==undefined||transactionReference!==undefined)
+  validateFRTTransferConfirmationDetails(confirmationDetails);
+  if(bankName!==undefined||transactionReference!==undefined)
    throw fail('Provide transfer confirmation details only');
+  if(executedAt!==undefined&&(typeof executedAt!=='string'||!Number.isFinite(Date.parse(executedAt))))
+   throw fail('Unable to record transfer confirmation time');
  }else if(typeof bankName!=='string'||!bankName.trim()||bankName.trim().length>120||
-  typeof transactionReference!=='string'||!transactionReference.trim()||transactionReference.trim().length>180)
+  typeof transactionReference!=='string'||!transactionReference.trim()||transactionReference.trim().length>180||
+  typeof executedAt!=='string'||!Number.isFinite(Date.parse(executedAt)))
   throw fail('Provide bank, transaction reference and actual execution date/time');
  const role=await signed({auth,api,workspaceId});
  if(!(freeText?['FINANCE_MANAGER','FINANCE_APPROVER']:['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER']).includes(role))
   throw fail('Finance role required to record bank execution',403);
  const current=await loadFRTBankExecution({auth,api,workspaceId,requestId,allowedRequestIds});
  if(current.recorded||!current.eligible)throw fail('Bank execution state changed; refresh',409);
+ if(freeText&&executedAt===undefined)executedAt=new Date().toISOString();
+ if(typeof executedAt!=='string'||!Number.isFinite(Date.parse(executedAt)))
+  throw fail('Unable to record transfer confirmation time');
  const payload={...(freeText?{confirmationDetails}:{bankName:bankName.trim(),transactionReference:transactionReference.trim()}),
   executedAt:new Date(executedAt).toISOString()};
  const response=await api.rpc('frt_record_bank_execution',{
