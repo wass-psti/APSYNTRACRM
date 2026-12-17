@@ -110,7 +110,7 @@ export function FundTrackerOverview(props: { result: any; model: any; busy?: boo
             </button>
           )}</For>
           <button type="button" data-slot="button" class="frt-ref-action frt-ref-refresh" data-action="frt-finance-refresh"
-            disabled={!!props.busy} aria-label="Refresh Fund Released Tracker" title="Refresh">
+            disabled={!!props.busy} aria-label="Refresh Fund Released Tracker">
             <FundTrackerIcon name="refresh" />Refresh
           </button>
         </div>
