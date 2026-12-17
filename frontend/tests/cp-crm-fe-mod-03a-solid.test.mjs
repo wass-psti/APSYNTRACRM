@@ -42,3 +42,9 @@ test("packaged browser parity validates SolidJS row identity attributes",()=>{
   assert.ok(browserAcceptance.includes("firstRow?.dataset.frtSolidRequest"));
   assert.ok(!browserAcceptance.includes("frtReactRequest"));
 });
+
+test("SolidJS request search field receives the native search query as its live value",()=>{
+  const registry=readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerRegistry.tsx",import.meta.url),"utf8");
+  assert.ok(registry.includes('value={props.searchQuery || ""}'));
+  assert.ok(!registry.includes('defaultValue={props.searchQuery || ""}'));
+});

@@ -14,7 +14,7 @@ function RegistryFilters(props: { model: any; searchQuery?: string }) {
   const filingOptions = [["all", "All filing states"], ["FILED", "Filed"], ["NOT_FILED", "Not Filed"]];
   return (
     <form class="frt-ref-filters frt-ui-filters" data-frt-search-form>
-      <div class="frt-ui-field"><label for="frt-request-search">Search</label><input id="frt-request-search" name="search" type="search" maxLength={120} defaultValue={props.searchQuery || ""} placeholder="Request or voucher" /></div>
+      <div class="frt-ui-field"><label for="frt-request-search">Search</label><input id="frt-request-search" name="search" type="search" maxLength={120} value={props.searchQuery || ""} placeholder="Request or voucher" /></div>
       <div class="frt-ui-field"><label for="frt-status-filter">Status</label><select id="frt-status-filter" name="status" aria-label="Filter FRT requests by status" value={model().filter}><For each={statusOptions()}>{(option) => <option value={option[0]}>{option[1]}</option>}</For></select></div>
       <div class="frt-ui-field"><label for="frt-filing-filter">Filing</label><select id="frt-filing-filter" name="filing" value={model().filingFilter}><For each={filingOptions}>{(option) => <option value={option[0]}>{option[1]}</option>}</For></select></div>
       <div class="frt-ui-field"><label for="frt-date-from">Needed from</label><input id="frt-date-from" name="from" type="date" value={model().from} /></div>
