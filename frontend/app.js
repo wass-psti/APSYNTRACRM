@@ -239,6 +239,8 @@ import {boardTable,boardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLay
 import {syncTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e4a';
 import {renderTeamBoardHeader} from './board/presentation/team-board-header.js?v=team-boards-r143e4a';
 import {teamBoardToolbarLabel,teamBoardNewItemLabel,teamBoardRowDetailIcon} from './board/presentation/team-board-controls.js?v=team-boards-r143e4a';
+import {readBoardGroupRecovery,changeBoardGroupRecovery,createGroupRestoreReconciler} from './board/services/team-group-recovery.js?v=team-boards-r143e4a';
+import {openTeamGroupRecoveryDialog} from './board/presentation/team-group-recovery-dialog.js?v=team-boards-r143e4a';
 import {runSignedNegativeBoardAcceptance,sanitizeNegativeReport} from './board/acceptance/negative-acceptance.js';
 import {renderSecurityAcceptance} from './board/acceptance/security-ui.js';
 import {mountSecurityMotion,stopSecurityMotion} from './security-experience.js';
@@ -2298,6 +2300,7 @@ function shell(body){
  const useTeamBoard=state.view==='board'&&usesTeamBoardDesign(designBoard,state.tab);
  root.querySelector('.main')?.classList.toggle('aps-board-reference-design',useTeamBoard);
  syncTeamBoardTheme(useTeamBoard);
+ teamGroupRecoveryDialog?.closeIfInactive();
  root.querySelector('.main')?.classList.toggle('aps-time-tracker-shell',state.ttStandalone===true);
   root.querySelector('.main')?.classList.toggle('aps-fund-tracker-shell',state.frtStandalone===true||
    (state.view==='board'&&state.boardId===FRT_BOARD_ID&&state.tab==='finance'));
@@ -2887,6 +2890,10 @@ function groupHeading(group,count){
  const board=state.board?.board;
  const showOrdinaryCounts=!!board&&state.tab==='items'&&!isStandaloneApplicationBoard(board)&&
   !isProtectedBoard(board)&&!moduleByBoardName(board.name);
+ const recoveryActions=()=>ordinaryDelete&&showOrdinaryCounts?
+  '<button type="button" data-action="team-group-archive" data-id="'+id+'">Archive group</button>'+
+  '<button type="button" data-action="team-group-trash" data-id="'+id+'">Move group to Trash</button>':'';
+
  const groupCountLabel=showOrdinaryCounts?boardGroupCountLabel({count,persistedCount,
   partial:state.board?.pagination?.has_more===true,
   label:state.boardUi?.status==='VERIFIED_READ'?state.boardUi.primaryLabel:'Item',archiveSuffix}):persistedCount===null?
@@ -2917,7 +2924,7 @@ function groupHeading(group,count){
     '<div class="board-group-actions-list"><button type="button" data-action="group-inline-edit" data-id="'+id+'">Edit name inline</button>'+
     '<button type="button" data-action="board-group-toggle" data-id="'+id+'">Expand group</button>'+
     '<button type="button" data-action="group-select-visible" data-id="'+id+'">Select visible records</button>'+
-    (ordinaryDelete?'<button type="button" data-action="group-delete-empty" data-id="'+id+'">Delete group</button>':
+    (ordinaryDelete&&showOrdinaryCounts?recoveryActions():ordinaryDelete?'<button type="button" data-action="group-delete-empty" data-id="'+id+'">Delete group</button>':
      managedDelete?'<button type="button" data-action="managed-group-delete-empty" data-id="'+id+'">Delete empty group</button>':
      managedEmpty?'<button type="button" data-action="group-hide-empty" data-id="'+id+'">Hide empty group (reversible)</button>':'')+
     '</div></details>':'')+'</section>';
@@ -2931,7 +2938,7 @@ function groupHeading(group,count){
    '" title="Group actions">⋮</summary><div class="board-group-actions-list">'+
    '<button type="button" data-action="group-inline-edit" data-id="'+id+'">Edit name inline</button>'+
    '<button type="button" data-action="group-select-visible" data-id="'+id+'">Select visible records</button>'+
-   (ordinaryDelete?'<button type="button" data-action="group-delete-empty" data-id="'+id+'">Delete group</button>':
+   (ordinaryDelete&&showOrdinaryCounts?recoveryActions():ordinaryDelete?'<button type="button" data-action="group-delete-empty" data-id="'+id+'">Delete group</button>':
     managedDelete?'<button type="button" data-action="managed-group-delete-empty" data-id="'+id+'">Delete empty group</button>':
     managedEmpty?'<button type="button" data-action="group-hide-empty" data-id="'+id+'">Hide empty group (reversible)</button>':'')+
    '</div></details>':'')+'</div>';
@@ -3639,7 +3646,7 @@ function boardPage(){
 
  const teamDesign=usesTeamBoardDesign(b,state.tab);
  const toolbarLabel=(kind,fallback)=>teamDesign?teamBoardToolbarLabel(kind):fallback;
- const boardToolbarMore = `<details class="board-actions-menu"><summary aria-label="More board actions" title="More board actions">⋯</summary><div class="board-actions-popover"><button type="button" data-action="board-activity">Activity history</button><button type="button" data-action="board-members">People &amp; members</button><button type="button" data-action="board-structure">Advanced board settings &amp; views</button>${engineeringUi?'<button type="button" data-action="profile-rendering">Profile board rendering (5 seconds)</button>':''}<button type="button" data-action="board-layout-reset">Reset board layout</button><button type="button" data-action="refresh-board">Refresh board</button>${state.tab==='items'?'<button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button>':''}${state.edit&&canManuallyEditBoard(b,true)?'<button type="button" data-action="board-import">Import CSV/XLSX</button>':''}</div></details>`;
+ const boardToolbarMore = `<details class="board-actions-menu"><summary aria-label="More board actions" title="More board actions">⋯</summary><div class="board-actions-popover"><button type="button" data-action="board-activity">Activity history</button>${teamDesign?'<button type="button" data-action="team-group-recovery">Group recovery</button>':''}<button type="button" data-action="board-members">People &amp; members</button><button type="button" data-action="board-structure">Advanced board settings &amp; views</button>${engineeringUi?'<button type="button" data-action="profile-rendering">Profile board rendering (5 seconds)</button>':''}<button type="button" data-action="board-layout-reset">Reset board layout</button><button type="button" data-action="refresh-board">Refresh board</button>${state.tab==='items'?'<button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button>':''}${state.edit&&canManuallyEditBoard(b,true)?'<button type="button" data-action="board-import">Import CSV/XLSX</button>':''}</div></details>`;
  return `<div class="page-head"><div><span class="label-top">Workspace / ${e(workspaceName())} / Board</span>
  ${teamDesign?renderTeamBoardHeader(b):'<h1>'+e(b.name)+'</h1><p>'+e(publicBoardDescription(b))+'</p>'}</div>
  <div class="head-actions">
@@ -10140,6 +10147,95 @@ function persistBoardLayout(transform){
  const changed=normalizeLayout(transform(a.pref,a),a.tabs,a.columns);
  return saveBoardLayout(state.context,state.boardId,changed,boardPreferences);
 }
+let teamGroupRecoveryDialog=null;
+const teamGroupRestore=createGroupRestoreReconciler();
+function teamGroupScope(){
+ const boardId=state.boardId,userId=auth.userId,workspaceId=state.context?.workspace_id,route=routeSerial;
+ const current=()=>Boolean(auth.isSignedIn&&auth.userId===userId&&state.context?.user_id===userId&&
+  state.context?.workspace_id===workspaceId&&!state.workspaceTransitionPending&&state.view==='board'&&
+  state.boardId===boardId&&state.board?.board?.id===boardId&&state.board.board.workspace_id===workspaceId&&
+  routeSerial===route&&usesTeamBoardDesign(state.board.board,state.tab));
+ const assertCurrent=()=>{if(!current())throw new ApiError('Board recovery scope changed.',403);};
+ const verify=async()=>{
+  assertCurrent();
+  const [actor,context]=await Promise.all([auth.getVerifiedUser(),db.context({expectedWorkspaceId:workspaceId})]);
+  assertCurrent();
+  if(actor?.id!==userId||context?.user_id!==userId||context?.workspace_id!==workspaceId||
+     context?.profile?.status!=='active')throw new ApiError('Signed board recovery scope changed.',403);
+ };
+ return {boardId,userId,workspaceId,current,assertCurrent,verify};
+}
+async function readTeamGroupBoard(scope){
+ scope.assertCurrent();
+ const snapshot=await db.board(scope.boardId,{complete:false,freshRead:true});
+ scope.assertCurrent();
+ if(snapshot?.board?.id!==scope.boardId||snapshot.board.workspace_id!==scope.workspaceId||
+    snapshot.board.status!=='active'||!usesTeamBoardDesign(snapshot.board,'items'))
+  throw new ApiError('Board changed during group recovery.',409);
+ return snapshot;
+}
+function publishTeamGroupBoard(scope,snapshot){
+ scope.assertCurrent();
+ ++visibleBoardRefreshSerial;
+ state.board=snapshot;
+ deferVisibleBoardContent();
+}
+function showTeamGroupRecovery(){
+ const scope=teamGroupScope();
+ if(!scope.current())return;
+ teamGroupRecoveryDialog?.close();
+ const load=async filter=>{
+  await scope.verify();
+  const rows=await readBoardGroupRecovery(db,filter,scope.workspaceId);
+  scope.assertCurrent();
+  return rows.filter(row=>row.board_id===scope.boardId);
+ };
+ teamGroupRecoveryDialog=openTeamGroupRecoveryDialog({doc:document,current:scope.current,load,
+  status:row=>teamGroupRestore.status({...scope,row}),
+  restore:async(row,filter)=>{
+   await scope.verify();
+   if(row.board_id!==scope.boardId||!state.boardManage||!await db.allowed(scope.boardId,'manage'))
+    throw new ApiError('Board management is required to restore a group.',403);
+   scope.assertCurrent();
+   let snapshot;
+   return teamGroupRestore.restore({...scope,api:db,row,filter,loadHistory:load,
+    readBoard:async()=>{snapshot=await readTeamGroupBoard(scope);return snapshot;},
+    isPublished:()=>{publishTeamGroupBoard(scope,snapshot);return true;}
+   });
+  }
+ });
+}
+async function confirmTeamGroupRecoveryChange(groupId,action){
+ const scope=teamGroupScope();
+ if(!scope.current()||!state.boardManage)return;
+ const displayed=state.board.groups.find(group=>group.id===groupId);
+ await scope.verify();
+ if(!await db.allowed(scope.boardId,'manage'))throw new ApiError('Board management is required.',403);
+ const before=await readTeamGroupBoard(scope);
+ const group=before.groups.find(row=>row.id===groupId);
+ if(!displayed||!group||group.updated_at!==displayed.updated_at)
+  throw new ApiError('The group changed. Refresh the board and review it.',409);
+ if(before.groups.length<=1)throw new ApiError('Keep at least one active group.',400);
+ if(before.pagination?.loaded!==true||!Number.isSafeInteger(before.pagination?.total_count)||
+    !Number.isSafeInteger(group.total_item_count)||group.total_item_count<0)
+  throw new ApiError('The group item count could not be verified.',409);
+ const title=action==='archive'?'Archive':'Move to Trash';
+ openModal(title+' this group?', '<p><strong>'+e(group.title)+'</strong> and its '+group.total_item_count+
+  ' items can be restored from Group recovery.</p>',async()=>{
+  await scope.verify();
+  if(!state.boardManage||!await db.allowed(scope.boardId,'manage'))throw new ApiError('Board management is required.',403);
+  scope.assertCurrent();
+  await changeBoardGroupRecovery(db,{workspaceId:scope.workspaceId,boardId:scope.boardId,
+   groupId,revision:group.updated_at,action,expectedItemCount:group.total_item_count});
+  try{
+   const after=await readTeamGroupBoard(scope);
+   if(after.groups.some(row=>row.id===groupId))throw new ApiError('Group is still shown.',409);
+   publishTeamGroupBoard(scope,after);
+  }catch{
+   throw new ApiError('The change was accepted, but the board did not refresh. Close and review it before retrying.',409);
+  }
+ },{submitLabel:title,successMessage:'Group moved and verified.',disableOnConflict:true});
+}
 let boardHistory=null;
 function boardHistoryAuthorized(snapshot){
  return snapshot&&auth.isSignedIn&&
@@ -11881,6 +11977,14 @@ async function action(name,button){
  case 'refresh':{try{await refreshWorkspace();render();toast(state.boardCatalogError?
   'Native application access refreshed; board catalog remains unavailable.':'Workspace refreshed.');}catch(err){notice(err);}break;}
  case 'board-activity':{await openBoardActivity();break;}
+ case 'team-group-recovery':{button.closest('details')?.removeAttribute('open');showTeamGroupRecovery();break;}
+ case 'team-group-archive':
+ case 'team-group-trash':{
+  button.closest('details')?.removeAttribute('open');
+  await confirmTeamGroupRecoveryChange(button.dataset.id,button.dataset.action==='team-group-archive'?'archive':'trash');
+  break;
+ }
+
  case 'board-import':{
   if(!activeBoardLayout()||!canManuallyEditBoard(state.board?.board,state.edit))
    throw new ApiError('Import is limited to signed ordinary-board editors.',403);

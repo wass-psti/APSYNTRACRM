@@ -40,3 +40,15 @@ action, no reload or duplicate restore, exact row/group IDs, history and
 search visibility, and byte-identical existing attachments. Keep native
 application routes and permissions unchanged. Then run exact-head mainline
 qualification and the Cloudflare asset/readback check.
+
+## Group recovery draft
+
+The ordinary board header links to a group-only Archive/Trash view. The
+group editor offers recoverable Archive and Move to Trash instead of
+permanent deletion. Archive/Trash validate the current board, revision
+and authoritative item count before submitting once. Restore requires an
+exact receipt, a fresh signed board snapshot, and a fresh history read
+without the restored group before publishing success. Recheck reads only.
+No new permission rules, item-ID RPCs, or database changes are part of this
+draft. Synthetic service tests and Chromium checks do not replace disposable
+PostgreSQL/Supabase and full signed-page acceptance.
