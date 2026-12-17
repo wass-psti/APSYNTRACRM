@@ -44,7 +44,7 @@ try{
    '.tl-official-items tbody tr:first-child td:nth-child(2)';
   const description=page.locator(selector);
   assert.equal(await description.count(),1,type+' text node');
-  if(type!=='payment')assert.match(await page.locator('.tl-official-items tbody tr:first-child').getAttribute('class')||'','tl-official-long-description',type+' long row is splittable');
+  if(type!=='payment')assert.ok((await page.locator('.tl-official-items tbody tr:first-child').getAttribute('class')||'').includes('tl-official-long-description'),type+' long row is splittable');
   assert.equal(await description.textContent(),longDescription,type+' full text and paragraphs');
   assert.equal(await description.evaluate(el=>getComputedStyle(el).overflowWrap),'anywhere',type+' wrapping');
   await page.emulateMedia({media:'print'});
@@ -72,7 +72,7 @@ try{
  await page.locator('img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
  const description=page.locator('.tl-official-items tbody tr:first-child td:nth-child(2)');
  assert.equal(await description.textContent(),unbroken,'unbroken text preserved in preview');
- assert.match(await page.locator('.tl-official-items tbody tr:first-child').getAttribute('class')||'','tl-official-long-description');
+ assert.ok((await page.locator('.tl-official-items tbody tr:first-child').getAttribute('class')||'').includes('tl-official-long-description'),'unbroken long row is splittable');
  assert.equal(await description.evaluate(el=>getComputedStyle(el).overflowWrap),'anywhere');
  await page.emulateMedia({media:'print'});
  const file=output+'/packing-unbroken.pdf';
