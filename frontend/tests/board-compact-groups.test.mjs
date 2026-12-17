@@ -89,3 +89,19 @@ test('compact board source is CSP-safe and column picker remains header-only',()
  assert.match(migration,/public\.work_board_access\(p_board_id,'view'\)/);
  assert.match(migration,/ON DELETE CASCADE/);
 });
+
+test('ordinary collapsed summaries label only real rollups and escape configured names',()=>{
+ const named=columns.map(column=>column.key==='col:'+num?{...column,title:'Budget <PHP>'}:column);
+ const input={detail,items,columns:named,groupId:group,groupTitle:'Working on it',
+  countLabel:'Showing 2 of 5 Requests',showColumnLabels:true};
+ const ready=renderBoardCollapsedRollup({...input,complete:true});
+ assert.match(ready,/Showing 2 of 5 Requests/);
+ assert.match(ready,/board-rollup-column-label"><small>Budget &lt;PHP&gt;<\/small><\/div><strong class="board-rollup-number">120/);
+ assert.doesNotMatch(ready,/column-label"><small>Description|class="board-rollup-column-label"><small>Budget <PHP>/);
+ const partial=renderBoardCollapsedRollup({...input,complete:false});
+ assert.match(partial,/Load remaining items for a complete summary/);
+ assert.doesNotMatch(partial,/board-rollup-column-label|board-rollup-number/);
+ const managed=renderBoardCollapsedRollup({...input,itemCount:2,countLabel:null,showColumnLabels:false,complete:true});
+ assert.match(managed,/2 Tasks/);
+ assert.doesNotMatch(managed,/board-rollup-column-label/);
+});
