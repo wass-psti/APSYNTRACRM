@@ -88,6 +88,8 @@ test("Fund Tracker route round-trips view, company, filters, date range and pagi
     section: "",
     query: "",
     record: null,
+    archived: false,
+    registerCompany: "",
   });
 });
 
