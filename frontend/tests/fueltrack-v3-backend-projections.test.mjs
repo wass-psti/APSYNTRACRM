@@ -44,6 +44,7 @@ test('User cannot infer approvals but can project only personal LightFuels rows'
  const userSnapshot={...snap,role:'User',rows:[peer,owner],myRows:[owner],
   summary:sharedSummary,personalSummary};
  const visible=verifyFuelTrackBackendSnapshot(userSnapshot,board,workspace);
+ assert.ok(visible,'regular User signed snapshot remains valid');
  assert.equal(projectFuelTrackApprovals(visible),null);
  const p=projectFuelTrackLightFuels(visible);
  assert.equal(p.role,'User');
