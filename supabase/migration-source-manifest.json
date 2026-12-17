@@ -3626,6 +3626,13 @@
       "file": "20261217200000_cp_frt_request_controls_02a.sql",
       "bytes": 27960,
       "sha256": "0417a7d400bf1ccf181271a8e48eebf3ee3da43e044e428d4a3dc54836e56c3f"
+    },
+    {
+      "version": "20261217210000",
+      "name": "cp_tt_clockout_confirm_01",
+      "file": "20261217210000_cp_tt_clockout_confirm_01.sql",
+      "bytes": 16901,
+      "sha256": "0d46c79f07ab097b3f267dc2b3ea162118e4ddcf383e9edf72cb89c9438096a8"
     }
   ],
   "applied_only": [

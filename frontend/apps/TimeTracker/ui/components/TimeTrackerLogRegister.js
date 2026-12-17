@@ -8,6 +8,7 @@ import {
   logInitials, logRowTime, logRowDate, locationLabel, phtDate
 } from "../../../../time-tracker-log.js";
 import { memberAvatarUserId } from "../../../../member-avatars.js";
+import { clockOutConfirmView } from "../../time-tracker-clockout-confirm.js";
 
 const actionButton = (label, action, props = {}, ...children) =>
   h("button", { type: "button", "data-action": action, ...props }, ...(children.length ? children : [label]));
@@ -129,6 +130,7 @@ export function LogSessionRow({ row, screen, model, visible, inlineDetails }) {
   const hours = timeTrackerLogHours(row, model.otDays);
   const otState = timeTrackerLogOtState(row, model.otDays);
   const arrival = timeTrackerLogArrival(row.classification);
+  const confirm = clockOutConfirmView(row);
   const person = row.name || "Signed member";
   const location = row.location || "Unspecified";
   const department = row.department || "Unassigned";
@@ -143,7 +145,8 @@ export function LogSessionRow({ row, screen, model, visible, inlineDetails }) {
           h("span", { className: "tt-log-row-location", title: location }, locationLabel(location)),
           h("span", { className: "tt-log-row-department", title: row.isOjt ? "OJT intern · Shared login" : department }, department),
           h("span", { className: "tt-log-row-arrival" + (arrival === "Late" ? " is-late" : arrival === "On-Time" ? " is-ontime" : ""), title: row.classification || "" }, arrival),
-          h("span", { className: "tt-log-row-out", title: clockOutText === "—" ? "" : phtDate(row.clockOut) + (approvedOt ? " · Approved OT · " + clockOutText : "") }, clockOutText),
+          h("span", { className: "tt-log-row-out", title: clockOutText === "—" ? "" : phtDate(row.clockOut) + (approvedOt ? " · Approved OT · " + clockOutText : "") }, clockOutText,
+            confirm?.badge && h("span", { className: "tt-log-manual-badge tt-log-clockout-" + confirm.tone, title: confirm.value + " · " + confirm.note }, confirm.badge)),
           h("span", { className: "tt-log-row-regular", title: "Regular hours; unpaid lunch excluded" },
             h("strong", null, timeTrackerLogHoursText(hours.regularMs)),
             timeTrackerLogShiftStartNote(hours.shiftStartAt) && h("small", null, timeTrackerLogShiftStartNote(hours.shiftStartAt))),

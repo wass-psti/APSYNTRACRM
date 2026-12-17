@@ -16,7 +16,7 @@ import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS
 import {parseProjectLeadsView,projectLeadsHref} from './apps/ProjectLeads/navigation.js';
 import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i-cp-platform-initial-render-01b-cp-crm-fluid-layout-01d';
 import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210-fluid-layout-01c-cp-form-dismissal-01a';
-import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212';
+import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212-cp-tt-clockout-confirm-01-20261217';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP,intracomHref,parseIntracomView} from './intracom-route.js';
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
@@ -273,7 +273,7 @@ import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './f
 import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
 import {renderFRTCompanyProfileEditor,renderFRTCompanyManagementTabs,hydrateFRTCompanyProfileForm} from './frt-company-profile.js?v=cp-frt-company-management-01a-20261216-cp-signed-context-01a';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
-import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a';
+import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217';
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-request-controls-02a-20261217';
@@ -283,7 +283,7 @@ import {prepareFundTrackerRegistrySolid,mountFundTrackerRegistrySolid,disposeFun
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js?v=cp-frt-request-controls-02a-20261217';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js?v=cp-tt-lrm-profile-45-20261217';
 import {timeTrackerReportLeaveRows} from './apps/TimeTracker/time-tracker-report-leave.js';
-import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-reports-leave-41-20261217';
+import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-reports-leave-41-20261217-cp-tt-clockout-confirm-01-20261217';
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft} from './time-tracker-offsite-note.js';
 import {mountTimeTrackerPixi,stopTimeTrackerPixi} from './time-tracker-pixi-scene.js';
 import {startSelectExperience} from './select-experience.js?v=cp-crm-dropdown-02a2-20261205';
@@ -1245,6 +1245,7 @@ async function refreshCorrectedTimeTrackerClock({onFocus=false,force=false}={}){
      Number(fresh.revision)<=Number(state.ttAttendance?.revision))return;
   const previous=state.ttAttendance;
   const sessionChanged=previous.active?.id!==fresh.active?.id;
+  const confirmChanged=previous.clockOutConfirm?.pending?.recordId!==fresh.clockOutConfirm?.pending?.recordId;
   const changed=sessionChanged||
    previous.active?.clockIn!==fresh.active?.clockIn||
    previous.active?.location!==fresh.active?.location||
@@ -1263,7 +1264,7 @@ async function refreshCorrectedTimeTrackerClock({onFocus=false,force=false}={}){
    previous.autoClockout?.overtimeCutoffAt!==fresh.autoClockout?.overtimeCutoffAt||
    previous.access?.attendanceWritesAccepted!==fresh.access?.attendanceWritesAccepted||
    previous.access?.employeeDepartment!==fresh.access?.employeeDepartment||
-   previous.autoClockoutUnavailable!==fresh.autoClockoutUnavailable;
+   previous.autoClockoutUnavailable!==fresh.autoClockoutUnavailable||confirmChanged;
   state.ttAttendance=fresh;
   const reconciled=state.ttClockPending&&reconcileTimeTrackerClock(fresh)==='CONFIRMED';
   if(sessionChanged||reconciled){
@@ -1275,7 +1276,7 @@ async function refreshCorrectedTimeTrackerClock({onFocus=false,force=false}={}){
     state.ttError='';
     if(!reconciled)state.ttSuccess=fresh.active?
      'Active attendance synchronized from the server.':
-     'Attendance closed on the server. You can start a new session.';
+     fresh.clockOutConfirm?.pending?'':'Attendance closed on the server. You can start a new session.';
    }
   }
   if(root.querySelector('[data-tt-react-clock]')){
@@ -1285,7 +1286,7 @@ async function refreshCorrectedTimeTrackerClock({onFocus=false,force=false}={}){
   if(sessionChanged||reconciled||(changed&&!state.ttClockPending)){
    syncTimeTrackerClockView(root,{
     result:fresh,now:new Date(),clockPending:!!state.ttClockPending,
-    forceReconcile:sessionChanged||!!reconciled,clearError:!state.ttError,
+    forceReconcile:sessionChanged||!!reconciled||confirmChanged,clearError:!state.ttError,
     displayName:name(),referenceShell:state.ttStandalone===true,
     gpsDiagnosticsAvailable:getTimeTrackerGpsDiagnostics().events.length>0,
     clockPendingAction:state.ttClockPending?.action||'clock-out',
@@ -8015,6 +8016,11 @@ async function loadTimeTrackerLogGps(seq=routeSerial,record=null,{force=false}={
   workspace=state.context?.workspace_id,boardId=state.boardId;
  const range=record?timeTrackerGpsWindow(new Date(record.clockIn),1):
   timeTrackerGpsWindow(new Date(),31);
+ // CP-TT-CLOCKOUT-CONFIRM-01: the employee's own clock-out can be on a later day.
+ if(record?.clockOutConfirm?.confirmedAt){
+  const last=timeTrackerGpsWindow(new Date(record.clockOutConfirm.confirmedAt),1).to;
+  if(last>range.to&&Date.parse(last)-Date.parse(range.from)<=30*86400000)range.to=last;
+ }
  const params={from:range.from,to:range.to,
   userId:record?String(record.ownerId||'').replace(/^cloud:/,''):null};
  const cached=state.ttLogGpsData;
@@ -8202,7 +8208,9 @@ function reconcileTimeTrackerClock(snapshot,{
   if(action==='clock-in')ttWorkNoteDraft.clear(timeTrackerWorkNoteScope());
   clearTimeTrackerClockPending();
   state.ttGeoPromptVisible=false;state.ttGeoMessage='';
-  state.ttSuccess=(action==='clock-in'?'Clock In':'Clock Out')+
+  // Closed automatically first: the employee's own clock-out is still due.
+  state.ttSuccess=action==='clock-out'&&snapshot.clockOutConfirm?.pending?.recordId===pending.recordId?'':
+   (action==='clock-in'?'Clock In':'Clock Out')+
    ' confirmed — successfully recorded in your signed attendance history.';
   state.ttError='';
  }else if(!pending.receiptVerified&&
@@ -8266,6 +8274,7 @@ async function submitTimeTrackerAction(form,actionName){
  const values=new FormData(form);
  const active=state.ttAttendance.active;
  if(actionName==='clock-out'&&!active)return;
+ if(actionName==='clock-in'&&state.ttAttendance.clockOutConfirm?.pending){render();return;}
  const location=actionName==='clock-out'?String(active.location||''):
   String(values.get('tt-location')||'');
  const department=actionName==='clock-out'?String(active.department||''):
@@ -8289,7 +8298,7 @@ async function submitTimeTrackerAction(form,actionName){
  const sameSession=()=>seq===routeSerial&&run===state.ttRunId&&auth.isSignedIn&&
   state.boardId===boardId&&state.context?.user_id===identity&&
   state.context?.workspace_id===ws;
- let commitAttempted=false;
+ let commitAttempted=false,capturedGeo=null;
  state.ttClockCorrectionNotice='';
  // Request GPS only in response to this Start/End Session submit.
  state.ttGeoPromptVisible=true;state.ttGeoPermission='unknown';state.ttGeoMessage='';
@@ -8298,6 +8307,7 @@ async function submitTimeTrackerAction(form,actionName){
   const geo=await captureAttendanceGeo(navigator.geolocation,{
    diagnosticContext:{action:actionName}
   });
+  capturedGeo=geo;
   recordTimeTrackerGpsDiagnostic({phase:'gps-fix-ready',action:actionName,
    accuracyMeters:geo.accuracy,positionAgeMs:Math.max(0,Date.now()-Date.parse(geo.capturedAt))});
   if(sameSession()){
@@ -8359,7 +8369,14 @@ async function submitTimeTrackerAction(form,actionName){
      const snapshot=await timeTracker.snapshot(boardId,{clockOnly:true});
      if(!sameSession())return;
      state.ttAttendance=snapshot;
-     if(reconcileTimeTrackerClock(snapshot)==='CONFIRMED')return;
+     if(reconcileTimeTrackerClock(snapshot)==='CONFIRMED'){
+      // End Session was pressed just after the automatic closure: keep that press.
+      if(actionName==='clock-out'&&capturedGeo&&
+         snapshot.clockOutConfirm?.pending?.recordId===context.recordId){
+       state.ttBusy=false;await confirmTimeTrackerClockOut(capturedGeo);
+      }
+      return;
+     }
      if(!state.ttClockPending)return;
     }catch{/* Uncertain outcome: never retry the write automatically. */}
    }
@@ -8378,6 +8395,62 @@ async function submitTimeTrackerAction(form,actionName){
  }
 }
 
+/** CP-TT-CLOCKOUT-CONFIRM-01: the employee's own clock-out after an automatic closure.
+ * Stores when and where. The recorded clock-out and credited hours stay as they are. */
+async function confirmTimeTrackerClockOut(capturedGeo=null){
+ const due=state.ttAttendance?.clockOutConfirm?.pending;
+ if(!due||state.view!=='board'||state.tab!=='attendance'||state.ttBusy||!auth.isSignedIn||
+    state.ttAttendance?.status!=='VERIFIED_READ'||isSharedOjtActor())return;
+ const seq=routeSerial,run=++state.ttRunId,identity=state.context.user_id,
+  ws=state.context.workspace_id,boardId=state.boardId,action='clock-out-confirm';
+ const sameSession=()=>seq===routeSerial&&run===state.ttRunId&&auth.isSignedIn&&
+  state.boardId===boardId&&state.context?.user_id===identity&&state.context?.workspace_id===ws;
+ const done=at=>{
+  state.ttGeoPromptVisible=false;state.ttGeoMessage='';state.ttError='';
+  state.ttSuccess='Clock Out recorded'+(at?' at '+formatTimeTrackerAutoClockoutTime(at):'')+
+   ' with your location. Your shift hours still end at '+formatTimeTrackerAutoClockoutTime(due.clockOutAt)+'.';
+ };
+ state.ttBusy=true;state.ttClockStage='location';state.ttError='';state.ttSuccess='';
+ state.ttGeoPromptVisible=true;state.ttGeoPermission='unknown';state.ttGeoMessage='';render();
+ let attempted=false;
+ try{
+  const geo=capturedGeo||await captureAttendanceGeo(navigator.geolocation,{
+   freshOnly:true,diagnosticContext:{action}});
+  if(!sameSession())return;
+  state.ttGeoPermission='granted';state.ttClockStage='saving';render();
+  attempted=true;
+  const receipt=await timeTracker.confirmClockOut(boardId,{recordId:due.recordId,geo});
+  if(!sameSession())return;
+  // The receipt is authoritative even if the refresh below fails.
+  state.ttAttendance={...state.ttAttendance,clockOutConfirm:{enabled:true,pending:null}};
+  done(receipt.confirmedAt);
+  state.ttClockStage='verifying';render();
+  try{
+   const snapshot=await timeTracker.snapshot(boardId,{clockOnly:true});
+   if(sameSession())state.ttAttendance=snapshot;
+  }catch{/* The next refresh shows the saved state. */}
+ }catch(err){
+  recordTimeTrackerGpsDiagnostic({phase:attempted?'attendance-commit-failed':'attendance-action-failed',
+   action,errorCode:typeof err?.code==='string'?err.code:undefined,httpStatus:err?.status});
+  if(!sameSession())return;
+  if(attempted)try{
+   // A lost response may still have been saved.
+   const snapshot=await timeTracker.snapshot(boardId,{clockOnly:true});
+   if(!sameSession())return;
+   state.ttAttendance=snapshot;
+   if(snapshot.clockOutConfirm?.enabled&&snapshot.clockOutConfirm.pending?.recordId!==due.recordId){done(null);return;}
+  }catch{if(!sameSession())return;}
+  const denied=err?.code==='TT_GEO_DENIED',noFix=['TT_GEO_UNAVAILABLE','TT_GEO_TIMEOUT'].includes(err?.code);
+  state.ttGeoPermission=denied?'denied':noFix?'unavailable':'unknown';
+  state.ttGeoPromptVisible=denied||noFix;
+  state.ttGeoMessage=denied?'Allow Location for this site in your browser and turn on device Location Services, then press Clock out again.':
+   noFix?'Turn on device Location Services, check your signal, then press Clock out again.':'';
+  state.ttError=denied||noFix?'Clock-out was not recorded because your location is unavailable.':
+   'Clock-out was not recorded. '+errorMessage(err);
+ }finally{
+  if(sameSession()){state.ttBusy=false;state.ttClockStage='idle';render();}
+ }
+}
 /** Refresh only the selected intern's signed OJT attendance while Clock is visible.
  * A response is discarded if the intern, identity, route, workspace or view changes.
  */
@@ -14505,6 +14578,7 @@ async function action(name,button){
   break;
  }
  case 'tt-clock-verify':{await verifyTimeTrackerAttendance();break;}
+ case 'tt-clockout-confirm':{await confirmTimeTrackerClockOut();break;}
  case 'tt-gps-diagnostics-copy':{
   const report=exportTimeTrackerGpsDiagnostics();
   try{
