@@ -80,6 +80,13 @@ jobs:
         run: npm test
       - name: CP-FRT-FLOW-03C PostgreSQL 17 accounting and profile acceptance
         run: bash scripts/cp-frt-flow03c-disposable-acceptance.sh
+      - name: Restore Playwright browser cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
       - name: Install Chromium for PDF browser acceptance
         run: npx playwright install --with-deps chromium
       - name: Accounting editor, PDF, download, print and reprint browser acceptance
