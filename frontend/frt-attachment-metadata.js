@@ -32,14 +32,13 @@ export async function loadFRTAttachmentCounts({api,workspaceId,companyCode,reque
  scope({workspaceId,companyCode});
  if(!Array.isArray(requestIds)||requestIds.some(id=>!uuid.test(id)))throw Error('Invalid request list.');
  const rows=[];let offset=0;
- for(let page=0;page<1000;page++){
+ while(true){
   const batch=await api.rpc('frt_reference_read',{p_workspace_id:workspaceId,p_kind:'attachment_counts',
    p_company:companyCode,p_limit:100,p_offset:offset});
   if(!Array.isArray(batch)||batch.length>100)throw Error('Invalid attachment counts.');
   rows.push(...batch);
   if(batch.length<100)break;
   offset+=100;
-  if(page===999)throw Error('Attachment count pagination exceeded its supported range.');
  }
  const counts=Object.create(null),seen=new Set(),allowed=new Set(requestIds);
  for(const row of rows){
