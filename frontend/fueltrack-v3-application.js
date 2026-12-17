@@ -261,6 +261,7 @@ export function fuelTrackV3ApplicationView({
   approvalsModel,approvalActionsEnabled,lightFuelsModel,lightFuelsActionsEnabled,
   receiptLink:backend?.receiptLink||null,refuelingDialog:backend?.refuelingDialog||null,\n  deleteSelectedIds:Array.isArray(backend?.deleteSelectedIds)?backend.deleteSelectedIds:[],
   deleteConfirm:backend?.deleteConfirm||null,
+  deleteCleanupPaths:Array.isArray(backend?.deleteCleanupPaths)?backend.deleteCleanupPaths:[],
   activityModel,activityBusy:activity?.busy===true,
   activityError:typeof activity?.error==='string'?activity.error:'',
   analyticsView,analyticsRange,analyticsMetric,
