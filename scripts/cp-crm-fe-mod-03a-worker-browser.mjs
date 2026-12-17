@@ -950,7 +950,13 @@ try {
                     modal.querySelector("[data-frt-step]:not([hidden])").dataset.frtStep !== String(step))
                   throw Error("Wizard navigation mismatch at step " + step);
               };
-              next(); expectStep(1);
+              // Every step opens without finishing the others; only filing is gated.
+              const submitButton = modal.querySelector("[type=submit]");
+              next(); expectStep(2); next(); expectStep(3);
+              if (!submitButton.disabled || modal.querySelector("[data-frt-wizard-missing]").hidden ||
+                  !modal.querySelector("[data-frt-wizard-missing]").textContent.includes("Account Number"))
+                throw Error("Incomplete request must disable filing and name what is missing");
+              modal.querySelector('[data-frt-step-indicator="1"] [data-frt-step-go]').click(); expectStep(1);
               if (!wizard.restoreFRTWizardDraft(modal, {
                 companyCode: "WASS", requestDate: "2026-12-11", dateNeeded: "2026-12-20",
                 fundSource: "CASH ON HAND", department: "Engineering", description: "Synthetic",
@@ -969,7 +975,6 @@ try {
               if (total() !== "₱205.75" || modal.querySelectorAll(".frt-wizard-expense").length !== 2)
                 throw Error("Expense removal failed");
               next(); expectStep(2);
-              next(); expectStep(2); // destination account required
               const id = "12345678-1234-4123-8123-123456789abc";
               const recipient = {id,recipientName:"Synthetic supplier",accountName:"Synthetic holder",bankName:"Test bank",accountNumber:"123456",qrPath:null};
               let saves=0,uploads=0;
@@ -995,6 +1000,7 @@ try {
               if(uploads!==1||modal.querySelector("[data-frt-preview-qr]").disabled)
                 throw Error("QR upload or preview availability failed");
               next();expectStep(3);
+              if(submitButton.disabled||!modal.querySelector("[data-frt-wizard-missing]").hidden)throw Error("Complete request must enable filing");
               if(form!==modal.querySelector("form")||form.elements.companyCode!==originalCompany)
                 throw Error("Wizard replaced live form controls");
               let submitted=null;

@@ -63,8 +63,16 @@ try {
   );
   assert.equal(await page.locator('[name="fundSource"] optgroup').count(), 7);
 
-  await page.locator(".frt-wizard-next").click();
-  assert.equal(await step(), "1", "required fields prevent an empty first step");
+  const submit = page.locator('button[type="submit"]');
+  const missing = page.locator("[data-frt-wizard-missing]");
+  await page.locator('[data-frt-step-indicator="3"] button:visible').click();
+  assert.equal(await step(), "3", "any step opens before the others are finished");
+  assert.equal(await submit.isDisabled(), true, "an unfinished request cannot be filed");
+  assert.match(await missing.textContent(), /Basic Info \(Company Account, Date Needed, Fund Source Account and 2 more\); Recipient \(Account Number/);
+  await missing.getByRole("button", { name: "Recipient" }).click();
+  assert.equal(await step(), "2");
+  await page.locator('[data-frt-step-indicator="1"] button:visible').click();
+  assert.equal(await step(), "1");
 
   await page.locator('[name="dateNeeded"]').fill("2026-12-15");
   await page.locator('[name="companyCode"]').selectOption("WASS");
@@ -142,7 +150,19 @@ try {
     .locator('[name="description"]')
     .fill("Two verified expense categories");
   await page.locator('[name="orderIntakeNo"]').fill("OI-2026-01");
-  await page.locator('button[type="submit"]').click();
+  assert.equal(await submit.isEnabled(), true, "a finished request can be filed");
+  assert.equal(await missing.isVisible(), false);
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('button[type="submit"]')).backgroundColor === "rgb(22, 163, 74)", null, { timeout: 3000 });
+  const account = page.locator('[name="recipientAccount"]');
+  await account.evaluate(element => { element.value = ""; element.dispatchEvent(new Event("input", { bubbles: true })); });
+  assert.equal(await submit.isDisabled(), true, "clearing an entry in another step locks filing again");
+  await account.evaluate(element => { element.value = "1234567"; element.dispatchEvent(new Event("input", { bubbles: true })); });
+  const centred = await page.locator(".frt-wizard-modal").evaluate(dialog => {
+    const box = dialog.getBoundingClientRect(), steps = [...dialog.querySelectorAll("[data-frt-step-indicator]")].map(step => step.getBoundingClientRect()).filter(rect => rect.width);
+    return Math.abs((steps[0].left + steps.at(-1).right) / 2 - (box.left + box.right) / 2);
+  });
+  assert.ok(centred <= 1, "steps are centred, off by " + centred);
+  await submit.click();
 
   const submitted = await page.evaluate(() => window.__submitted);
   assert.ok(submitted, "valid form reaches the existing submit handler");

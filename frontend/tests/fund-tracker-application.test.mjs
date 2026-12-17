@@ -131,7 +131,7 @@ test("native adapter composes the existing signed FRT domain APIs instead of int
   assert.ok(solidRegistry.includes("clipboard-list"));
   assert.ok(solidOverview.includes("frt-ui-dialog"));
   const version=solidHost.match(/const HOST_VERSION="([^"]+)";/)?.[1];
-  assert.equal(version,"cp-frt-request-controls-02a-20261217");
+  assert.equal(version,"cp-frt-wizard-navigation-03a-20261217");
   assert.ok(app.includes("fund-tracker-solid-host.js?v="+version));
 });
 
@@ -158,7 +158,7 @@ test("native renderer keeps semantic application structure and existing FRT dele
 
 test("Fund Tracker route uses native context with the existing adapter, renderer and delegated event state", () => {
   for (const fragment of [
-    "import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-request-controls-02a-20261217'",
+    "import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-wizard-navigation-03a-20261217'",
     "readFundTrackerRouteContext({auth,api:db,currentContext:()=>state.context})",
     "if(parts[0]==='fund-tracker'){",
     "state.view='fund-tracker'",

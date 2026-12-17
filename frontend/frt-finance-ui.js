@@ -1,11 +1,11 @@
 import {FUND_TRACKER_NAV} from './fund-tracker-application.js';
-import {frtFinanceRole,projectFundTrackerRegistry,statusTone,friendlyStatus,registryStatusLabel,registryStatusTone,frtReferenceActions,registryAmountLabel,registryLiquidationLabel,registryLiquidationTone,registryDateLabel,registryAgeDays} from './apps/FundTracker/registry-model.js?v=cp-frt-request-controls-02a-20261217';
+import {frtFinanceRole,projectFundTrackerRegistry,statusTone,friendlyStatus,registryStatusLabel,registryStatusTone,frtReferenceActions,registryAmountLabel,registryLiquidationLabel,registryLiquidationTone,registryDateLabel,registryAgeDays} from './apps/FundTracker/registry-model.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {lucideMarkup} from './lucide-icons.js';
 import {frtRoleDisplayLabel} from './frt-role-choices.js';
-import {renderFRTComments,renderFRTActivityEvents} from './frt-collaboration-ui.js?v=cp-frt-request-controls-02a-20261217';
+import {renderFRTComments,renderFRTActivityEvents} from './frt-collaboration-ui.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {projectFRTWorkflowProgress} from './frt-workflow-progress.js';
 import {projectFRTApprovalStage} from './apps/FundTracker/approval-stage.js';
-import {renderFRTArchive} from './frt-archive-ui.js?v=cp-frt-request-controls-02a-20261217';
+import {renderFRTArchive} from './frt-archive-ui.js?v=cp-frt-wizard-navigation-03a-20261217';
 /** FRT signed safe reads; only existing server-authorized date corrections mutate. */
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'

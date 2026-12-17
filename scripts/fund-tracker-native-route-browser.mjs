@@ -187,6 +187,8 @@ try {
       await dialog.waitFor({ state: 'detached' });
       await page.getByRole('button', { name: 'Archive Storage' }).click();
       await dialog.getByText('Test Finance').waitFor();
+      // The shared search enhancer must not add a second icon to Archive Storage.
+      assert.equal(await dialog.locator('.frt-archive-search svg').count(), 1);
       assert.equal(await dialog.getByRole('button', { name: /^Permanently remove/ }).isDisabled(), true);
       assert.equal(await dialog.getByRole('button', { name: /^Restore/ }).isEnabled(), true);
       await dialog.getByRole('button', { name: 'Close', exact: true }).click();
