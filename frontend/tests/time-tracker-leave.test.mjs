@@ -56,20 +56,47 @@ test('HR retains full leave balance administration',()=>{
  assert.match(html,/data-lrm-action="adjust"/);
 });
 test('pending work days remain separate from used credits',()=>{
- const html=renderLeaveManager(snapshot,{tab:'balances',modal:{kind:'file'}});
+ const html=renderLeaveManager({...snapshot,can_view_all_balances:true},{tab:'balances',modal:{kind:'file'}});
  assert.match(html,/<strong>8<\/strong> \/ 10 left/);
  assert.match(html,/Pending requests do not deduct credits/);
  assert.match(html,/name="reason" maxlength="2000" required/);
 });
 
-test('reference navigation contains three tabs (History merged into Requests) and file modal is shared',()=>{
- const html=renderLeaveManager({...snapshot,role:'HR',can_review:true},{modal:{kind:'file'}});
- assert.equal((html.match(/data-lrm-action="tab"/g)||[]).length,3);
- assert.doesNotMatch(html,/data-tab="history"/);
- assert.match(html,/Leave Manager/);
+test('navigation: Dashboard, My Profile, All Requests, and Balances only for HR and System Admin',()=>{
+ const html=renderLeaveManager({...snapshot,role:'HR',can_review:true,can_view_all_balances:true},{modal:{kind:'file'}});
+ assert.deepEqual([...html.matchAll(/data-tab="([a-z]+)"/g)].map(m=>m[1]),['dashboard','profile','requests','balances']);
+ assert.match(html,/>All Requests 2</);
+ assert.doesNotMatch(html,/data-tab="history"|User Guide/);
  assert.match(html,/<dialog/);
  assert.match(html,/select name="employee"/);
- assert.doesNotMatch(html,/My Profile|User Guide/);
+ const employee=renderLeaveManager({...snapshot,role:'Employee',can_view_all_balances:false});
+ assert.deepEqual([...employee.matchAll(/data-tab="([a-z]+)"/g)].map(m=>m[1]),['dashboard','profile','requests']);
+ // A stale Balances tab falls back to the employee's own profile.
+ assert.match(renderLeaveManager({...snapshot,can_view_all_balances:false},{tab:'balances'}),/tt-lrm-profile/);
+});
+
+test('My Profile shows only the signed-in employee’s requests and balances',()=>{
+ const html=renderLeaveManager({...snapshot,role:'Employee',can_view_all_balances:false,
+  balances:[...snapshot.balances,{employee_id:'other',type_id:'vacation',allocated:15,used:0,remaining:15}]},{tab:'profile'});
+ assert.match(html,/Leave balances/);
+ assert.match(html,/<strong>Vacation Leave<\/strong><small>2 used \/ 10 total<\/small><\/div><b class="">8<\/b>/);
+ assert.doesNotMatch(html,/>15</);
+ assert.match(html,/My leave requests <small>1<\/small>/);
+ assert.doesNotMatch(html,/>Other</);
+ assert.match(html,/<dt>Pending<\/dt><dd>1<\/dd>/);
+});
+
+test('dashboard lists who is away today, not this week',()=>{
+ const html=renderLeaveManager({...snapshot,today:'2026-12-03',requests:[
+  {...snapshot.requests[1],status:'Approved',start_date:'2026-12-02',end_date:'2026-12-04'},
+  {...snapshot.requests[0],status:'Approved',start_date:'2026-12-04',end_date:'2026-12-04'}]});
+ assert.match(html,/Away today · /);
+ assert.doesNotMatch(html,/Away this week/);
+ const away=html.slice(html.indexOf('Away today'));
+ assert.match(away,/<strong>Other<\/strong>/);
+ assert.match(away,/Back after/);
+ assert.doesNotMatch(away,/<strong>Employee<\/strong>/);
+ assert.match(renderLeaveManager({...snapshot,requests:[]}),/Everyone is in today/);
 });
 test('pending records do not inflate approved leave statistics',()=>{
  const html=renderLeaveManager({...snapshot,role:'HR',can_review:true});
