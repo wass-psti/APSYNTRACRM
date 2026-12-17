@@ -118,7 +118,7 @@ import {inspectFoundation,provisionMissingBoards} from './board/foundation/found
 import {renderFoundation} from './board/presentation/foundation-ui.js';
 import {mountFoundationMotion,stopFoundationMotion} from './foundation-visuals.js';
 import {boardGrid,boardGridColumns,prepareBoardGrid} from './board/presentation/grid.js';
-import {boardGroupArchiveSuffix} from './board/presentation/group-counts.js';
+import {boardGroupArchiveSuffix,boardGroupCountLabel} from './board/presentation/group-counts.js';
 import {renderBoardCollapsedRollup} from './board/presentation/group-rollups.js';
 import {BoardGroupStateClient} from './board/preferences/group-state-client.js';
 import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,fuelTrackV3ApplicationView} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210-cp-ft-react-01c-20261210-cp-ft-react-02a-20261210-cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213';
@@ -2289,6 +2289,11 @@ function shell(body){
     previousBoard[1]===String(state.boardId)&&previousBoard[2]!==state.tab)
   animateTabContent('.main-content');
  root.querySelector('.main')?.classList.toggle('aps-board-shell',state.view==='board');
+ const designBoard=state.board?.board;
+ root.querySelector('.main')?.classList.toggle('aps-board-reference-design',
+  Boolean(state.view==='board'&&state.tab==='items'&&designBoard&&
+   !isProtectedBoard(designBoard)&&!isStandaloneApplicationBoard(designBoard)&&
+   !moduleByBoardName(designBoard.name)));
  root.querySelector('.main')?.classList.toggle('aps-time-tracker-shell',state.ttStandalone===true);
   root.querySelector('.main')?.classList.toggle('aps-fund-tracker-shell',state.frtStandalone===true||
    (state.view==='board'&&state.boardId===FRT_BOARD_ID&&state.tab==='finance'));
@@ -2869,7 +2874,12 @@ function groupHeading(group,count){
  const activeCount=Number.isSafeInteger(group.active_item_count)?group.active_item_count:null;
  const archivedCount=Number.isSafeInteger(group.archived_item_count)?group.archived_item_count:null;
  const archiveSuffix=boardGroupArchiveSuffix(activeCount,archivedCount);
- const groupCountLabel=persistedCount===null?
+ const board=state.board?.board;
+ const showOrdinaryCounts=!!board&&state.tab==='items'&&!isStandaloneApplicationBoard(board)&&
+  !isProtectedBoard(board)&&!moduleByBoardName(board.name);
+ const groupCountLabel=showOrdinaryCounts?boardGroupCountLabel({count,persistedCount,
+  partial:state.board?.pagination?.has_more===true,
+  label:state.boardUi?.status==='VERIFIED_READ'?state.boardUi.primaryLabel:'Item',archiveSuffix}):persistedCount===null?
   count+' item'+(count===1?'':'s')+(state.board?.pagination?.has_more===true?' shown':''):
   count===persistedCount?persistedCount+' items'+archiveSuffix:
    'Showing '+count+' of '+persistedCount+' items'+archiveSuffix;
@@ -2890,7 +2900,9 @@ function groupHeading(group,count){
   const totalCount=persistedCount??count;
   return '<section class="board-collapsed-group board-group-tone-'+tone+'" data-group-id="'+id+'" data-group-collapsed="true">'+
    renderBoardCollapsedRollup({detail:state.board,items,columns,layout,complete,
-    groupId:group.id,groupTitle:group.title||'Group',itemCount:totalCount})+
+    groupId:group.id,groupTitle:group.title||'Group',itemCount:totalCount,
+    countLabel:showOrdinaryCounts&&state.board?.pagination?.loaded===true?groupCountLabel:null,
+    showColumnLabels:showOrdinaryCounts})+
    (state.edit?'<details class="board-group-actions board-collapsed-group-menu"><summary aria-label="Actions for '+displayTitle+'">⋯</summary>'+
     '<div class="board-group-actions-list"><button type="button" data-action="group-inline-edit" data-id="'+id+'">Edit name inline</button>'+
     '<button type="button" data-action="board-group-toggle" data-id="'+id+'">Expand group</button>'+
@@ -2900,10 +2912,11 @@ function groupHeading(group,count){
      managedEmpty?'<button type="button" data-action="group-hide-empty" data-id="'+id+'">Hide empty group (reversible)</button>':'')+
     '</div></details>':'')+'</section>';
  }
- return '<div class="group-heading'+(collapsed?' is-collapsed':'')+'" data-group-id="'+id+'" data-group-collapsed="'+collapsed+'">'+
+ return '<div class="group-heading'+(collapsed?' is-collapsed':'')+'" data-group-id="'+id+
+  '" data-group-collapsed="'+collapsed+'"'+(showOrdinaryCounts?' data-board-reference-tone="'+tone+'"':'')+'>'+
   '<button type="button" class="board-group-toggle" data-action="board-group-toggle" data-id="'+id+'" aria-expanded="'+(!collapsed)+'" aria-label="'+(collapsed?'Expand ':'Collapse ')+displayTitle+' group">'+(collapsed?'▸':'▾')+'</button><h3>'+displayTitle+'</h3>'+
   (fuelTrackEditable?'<button type="button" class="board-group-rename-trigger" data-action="group-inline-edit" data-id="'+id+'" aria-label="Edit name inline for '+displayTitle+'" title="Edit name inline">✎ <span>Edit name</span></button>':'')+
-  (state.board?.pagination?.loaded===true?'<small>'+groupCountLabel+'</small>':'')+
+  (state.board?.pagination?.loaded===true?'<small>'+e(groupCountLabel)+'</small>':'')+
   (state.edit?'<details class="board-group-actions"><summary aria-label="Actions for '+displayTitle+
    '" title="Group actions">⋮</summary><div class="board-group-actions-list">'+
    '<button type="button" data-action="group-inline-edit" data-id="'+id+'">Edit name inline</button>'+

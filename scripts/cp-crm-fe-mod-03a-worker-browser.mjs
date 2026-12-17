@@ -774,23 +774,23 @@ try {
           const approvalDrafts = [...nativeTransfer.querySelectorAll('textarea')];
           for (const [index, field] of approvalDrafts.entries()) field.value = 'Lifecycle draft '+index;
           adapter.disposeFundTrackerRegistrySolid();
-          for (const [index, field] of approvalDrafts.entries()) {
-            if (!field.isConnected || field.value !== 'Lifecycle draft '+index)
-              throw Error('Approval draft changed during navigation disposal');
-          }
-          if (panel.querySelector("[data-frt-detail-solid]"))
+          const restoredPanel = slot.querySelector("[data-frt-detail-root]");
+          const restoredTransfer = restoredPanel?.querySelector("[data-frt-gm-card]");
+          const restoredDrafts = [...(restoredTransfer?.querySelectorAll("textarea") || [])];
+          if (!restoredPanel || !restoredTransfer || restoredDrafts.length !== approvalDrafts.length ||
+              restoredDrafts.some((field,index)=>field.value!=='Lifecycle draft '+index))
+            throw Error("Native fallback did not preserve approval drafts during SolidJS disposal");
+          if (restoredPanel.querySelector("[data-frt-detail-solid]"))
             throw Error("Detail SolidJS navigation not disposed");
-          if (
-            panel.querySelector("[data-frt-detail-comment]") !==
-              nativeComment ||
-            panel.querySelector("[data-frt-gm-card]") !== nativeTransfer
-          )
-            throw Error(
-              "Native detail controls were changed by SolidJS navigation disposal",
-            );
+          if (!restoredPanel.querySelector("[data-frt-detail-comment]"))
+            throw Error("Native discussion controls were not restored");
+          const restoredActions = [...restoredPanel.querySelectorAll('[data-action="frt-finance-action"]')]
+            .map(button=>button.dataset.frtAction);
+          if (JSON.stringify(restoredActions) !== JSON.stringify(nativeActions.map(button=>button.dataset.frtAction)))
+            throw Error("Native financial actions changed during SolidJS disposal");
           adapter.disposeFundTrackerRegistrySolid({disposeApproval:true});
-          if (panel.querySelector('[data-frt-solid-approval]') || !panel.querySelector('[data-frt-gm-card]'))
-            throw Error('Explicit approval cleanup did not restore native fallback');
+          if (restoredPanel.querySelector('[data-frt-solid-approval]') || !restoredPanel.querySelector('[data-frt-gm-card]'))
+            throw Error('Explicit approval cleanup did not retain native fallback');
           const voucherUI = await import("./frontend/frt-voucher-document.js");
           const voucherHost = document.createElement("div");
           voucherHost.className = "modal-backdrop";

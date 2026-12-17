@@ -33,10 +33,64 @@ export function createFundTrackerRegistrySolidHost({loadHost=loadFundTrackerHost
   }).catch(()=>false).finally(()=>{pending=null;});
   return pending;
  }
+ const FORM_CONTROL_SELECTOR='input,textarea,select';
+ function controlIdentity(control){
+  const data=control.dataset||{};
+  return [
+   String(control.tagName||'').toLowerCase(),control.id||'',control.name||'',
+   data.action||'',data.requestId||'',data.frtAction||'',data.frtSection||'',
+   control.hasAttribute?.('data-frt-approval-remarks')===true?'approval-remarks':'',
+   control.hasAttribute?.('data-frt-detail-comment')===true?'detail-comment':''
+  ].join('|');
+ }
+ function captureControlState(container){
+  const occurrences=new Map();
+  return Array.from(container.querySelectorAll?.(FORM_CONTROL_SELECTOR)||[])
+   .filter(control=>String(control.type||'').toLowerCase()!=='file')
+   .map(control=>{
+    const key=controlIdentity(control),index=occurrences.get(key)||0;
+    occurrences.set(key,index+1);
+    return {
+     key,index,value:control.value,checked:control.checked,
+     selectedValues:control.multiple?Array.from(control.selectedOptions||[]).map(option=>option.value):null,
+     selectionStart:Number.isInteger(control.selectionStart)?control.selectionStart:null,
+     selectionEnd:Number.isInteger(control.selectionEnd)?control.selectionEnd:null
+    };
+   });
+ }
+ function restoreControlState(container,snapshots){
+  const groups=new Map();
+  for(const control of Array.from(container.querySelectorAll?.(FORM_CONTROL_SELECTOR)||[])){
+   if(String(control.type||'').toLowerCase()==='file')continue;
+   const key=controlIdentity(control);
+   if(!groups.has(key))groups.set(key,[]);
+   groups.get(key).push(control);
+  }
+  for(const saved of snapshots){
+   const control=groups.get(saved.key)?.[saved.index];
+   if(!control)continue;
+   if(saved.selectedValues&&control.multiple){
+    const selected=new Set(saved.selectedValues);
+    for(const option of Array.from(control.options||[]))option.selected=selected.has(option.value);
+   }else if(saved.value!==undefined)control.value=saved.value;
+   if(typeof saved.checked==='boolean')control.checked=saved.checked;
+   if(Number.isInteger(saved.selectionStart)&&Number.isInteger(saved.selectionEnd)){
+    try{control.setSelectionRange(saved.selectionStart,saved.selectionEnd);}catch{}
+   }
+  }
+ }
  function dispose(){
   const previous=active;active=null;
   if(!previous)return;
+  const shouldRestore=previous.container.hasAttribute?.('data-frt-solid-root')===true;
+  const controlState=shouldRestore?captureControlState(previous.container):[];
   try{previous.mounted.dispose();}catch(error){console.error('[FundTracker] disposal failed',error);}
+  try{
+   if(shouldRestore){
+    previous.container.innerHTML=previous.fallback;
+    restoreControlState(previous.container,controlState);
+   }
+  }catch(error){console.error('[FundTracker] native fallback restore failed',error);}
   previous.container.removeAttribute('data-frt-solid-root');
  }
  function mount({container,result,model,busy,detailBusy,searchQuery,detailResult,selectedRequestId,view='tracker',auth,api,userId,workspaceId}={}){
@@ -59,7 +113,7 @@ export function createFundTrackerRegistrySolidHost({loadHost=loadFundTrackerHost
    container.innerHTML='';
    mounted=loaded.mountFundTrackerHost(container,{result,model,busy,detailBusy,searchQuery,detailResult,selectedRequestId,view,auth,api,userId,workspaceId});
    if(!container.querySelector('[data-frt-solid-table]'))throw Error('Fund Tracker register did not render');
-   active={container,mounted,auth,api,signature,result,model,userId,workspaceId};
+   active={container,mounted,auth,api,signature,result,model,userId,workspaceId,fallback};
    container.setAttribute('data-frt-solid-root','true');
    return true;
   }catch(error){

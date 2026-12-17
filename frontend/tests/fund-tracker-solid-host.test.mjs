@@ -3,13 +3,25 @@ import assert from "node:assert/strict";
 import { createFundTrackerRegistrySolidHost } from "../fund-tracker-solid-host.js";
 function fixture() {
   const attributes = new Map();
-  const container = { isConnected: true, innerHTML: "native fallback", querySelector: () => null, setAttribute: (name,value) => attributes.set(name,value), removeAttribute: (name) => attributes.delete(name) };
+  const controls = [{
+    tagName: "TEXTAREA", type: "textarea", id: "frt-gm-remarks", name: "",
+    dataset: {}, value: "", checked: false, multiple: false,
+    hasAttribute: (name) => name === "data-frt-approval-remarks",
+    setSelectionRange() {},
+  }];
+  const container = {
+    isConnected: true, innerHTML: "native fallback", querySelector: () => null,
+    querySelectorAll: () => controls,
+    hasAttribute: (name) => attributes.has(name),
+    setAttribute: (name,value) => attributes.set(name,value),
+    removeAttribute: (name) => attributes.delete(name),
+  };
   const detailResult = { status: "PASS", detail: { title: "Synthetic" } };
   const props = { container, result: { status: "PASS" }, model: {}, detailResult, selectedRequestId: "request", view: "tracker", auth: { isSignedIn: true, userId: "user" }, api: {}, userId: "user", workspaceId: "workspace" };
-  return { container, attributes, props };
+  return { container, attributes, controls, props };
 }
 test("SolidJS host lazily loads one bundle and disposes a signed mount exactly once", async () => {
-  const { container, attributes, props } = fixture();
+  const { container, attributes, controls, props } = fixture();
   let loads=0,mounts=0,disposals=0;
   const host=createFundTrackerRegistrySolidHost({loadHost:async()=>{loads+=1;return {mountFundTrackerHost:(element,received)=>{assert.equal(element.innerHTML,"");assert.equal(received.model,props.model);assert.equal(received.detailResult,props.detailResult);assert.equal(received.selectedRequestId,props.selectedRequestId);assert.equal(received.view,props.view);mounts+=1;element.querySelector=()=>({});return {dispose:()=>disposals+=1};}};}});
   assert.equal(host.mount(props),false);
@@ -19,8 +31,11 @@ test("SolidJS host lazily loads one bundle and disposes a signed mount exactly o
   assert.equal(attributes.get("data-frt-solid-root"),"true");
   assert.equal(host.mount(props),true);
   assert.equal(mounts,1);
+  controls[0].value = "Lifecycle draft";
   host.dispose();host.dispose();
   assert.equal(disposals,1);
+  assert.equal(container.innerHTML,"native fallback");
+  assert.equal(controls[0].value,"Lifecycle draft");
   assert.equal(attributes.has("data-frt-solid-root"),false);
   assert.equal(container.isConnected,true);
 });
