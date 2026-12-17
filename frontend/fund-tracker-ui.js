@@ -65,7 +65,7 @@ export function renderFundTrackerNative({
     escape(statusLabel(result, busy)) +
     "</span>" +
     "</div></header>" +
-    '<div class="frt-app-context"><span>Current company</span><strong>' +
+    '<div class="frt-app-context"><span>Requesting for</span><strong>' +
     escape(companyName) +
     "</strong></div>" +
     '<main class="frt-app-content">' +
