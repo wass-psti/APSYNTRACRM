@@ -34,11 +34,11 @@ CREATE FUNCTION private.wm_r142_ordinary_board_v1(bid uuid,capability text) RETU
  SELECT EXISTS(SELECT 1 FROM public.work_board_members m JOIN public.work_boards b ON b.id=m.board_id
  WHERE m.board_id=bid AND m.user_id=auth.uid() AND b.status='active'
  AND b.workspace_id=public.current_workspace_id(auth.uid())
- AND (capability='view' OR (capability='manage' AND m.role='owner')))
+ AND (capability='view' OR (capability IN ('manage','edit') AND m.role='owner')))
 $$;
-CREATE FUNCTION public.work_board_access(bid uuid,capability text) RETURNS boolean
+CREATE FUNCTION public.work_board_access(p_board_id uuid,p_required text) RETURNS boolean
  LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
- SELECT private.wm_r142_ordinary_board_v1(bid,capability)
+ SELECT private.wm_r142_ordinary_board_v1(p_board_id,p_required)
 $$;
 CREATE FUNCTION public.wm_r143_empty_group_history_v1(wid uuid,tab text,start_at timestamptz,end_at timestamptz) RETURNS jsonb
  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
@@ -192,4 +192,53 @@ CREATE POLICY team_group_fixture_upload ON storage.objects FOR INSERT TO authent
 CREATE POLICY team_group_fixture_read ON storage.objects FOR SELECT TO authenticated USING
  (bucket_id='work-board-files' AND
   public.work_board_access('cccccccc-cccc-4ccc-8ccc-cccccccccccc','view'));
+
+-- Read-only application entry contracts for the same disposable signed users.
+CREATE FUNCTION public.wm_auth_access_context() RETURNS jsonb
+ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT jsonb_build_object('user_id',p.id,'workspace_id',m.workspace_id,
+  'workspace_name','Disposable Boards workspace',
+  'profile',jsonb_build_object('status',p.status,'display_name','Disposable Board member',
+   'platform_role','employee'))
+ FROM public.profiles p JOIN public.workspace_members m ON m.user_id=p.id
+ WHERE p.id=auth.uid() AND p.status='active' AND m.active
+ LIMIT 1
+$$;
+CREATE FUNCTION public.apsyntra_role_is_bootstrap() RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT false $$;
+CREATE FUNCTION public.apsyntra_role_is_admin() RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT false $$;
+CREATE FUNCTION public.wm_list_boards(p_status text) RETURNS jsonb
+ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT coalesce(jsonb_agg(to_jsonb(b) ORDER BY b.id),'[]'::jsonb)
+ FROM public.work_boards b WHERE b.status=p_status AND public.work_board_access(b.id,'view')
+$$;
+CREATE FUNCTION public.wm_get_board_shell(p_board_id uuid) RETURNS jsonb
+ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT jsonb_build_object('board',s->'board','groups',s->'groups','columns','[]'::jsonb,'members','[]'::jsonb)
+ FROM (SELECT public.team_recovery_fixture_snapshot(p_board_id) AS s) snapshot
+$$;
+CREATE FUNCTION public.wm_get_board_items_page(p_board_id uuid,p_after_position integer,p_after_id uuid,p_limit integer) RETURNS jsonb
+ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+ DECLARE snapshot jsonb; rows jsonb; groups jsonb; count_rows integer;
+ BEGIN
+  IF p_after_position IS NOT NULL OR p_after_id IS NOT NULL OR p_limit IS DISTINCT FROM 200 THEN
+   RAISE EXCEPTION 'Only the fixture first page is available' USING ERRCODE='22023';
+  END IF;
+  snapshot:=public.team_recovery_fixture_snapshot(p_board_id);
+  SELECT coalesce(jsonb_agg(entry||jsonb_build_object('position',n,'status','Planned') ORDER BY n),'[]'::jsonb)
+   INTO rows FROM jsonb_array_elements(snapshot->'items') WITH ORDINALITY AS items(entry,n);
+  count_rows:=jsonb_array_length(rows);
+  SELECT coalesce(jsonb_agg(entry||jsonb_build_object('active_count',entry->'total_count','archived_count',0)),'[]'::jsonb)
+   INTO groups FROM jsonb_array_elements(snapshot#>'{pagination,group_counts}') AS per_group(entry);
+  RETURN jsonb_build_object('items',rows,'values','[]'::jsonb,'has_more',false,'next_cursor',NULL,
+   'counts',jsonb_build_object('total_count',count_rows,'active_count',count_rows,'archived_count',0,'groups',groups));
+ END
+$$;
+CREATE FUNCTION public.wm_board_ui_read(p_board_id uuid) RETURNS jsonb
+ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT jsonb_build_object('board_id',p_board_id,'revision',1,'primary_label','Item','column_labels','{}'::jsonb,
+  'tabs',jsonb_build_array(jsonb_build_object('key','items','label','Main table','visible',true)))
+ WHERE public.work_board_access(p_board_id,'view')
+$$;
+REVOKE ALL ON FUNCTION public.wm_auth_access_context(),public.apsyntra_role_is_bootstrap(),public.apsyntra_role_is_admin(),public.wm_list_boards(text),public.wm_get_board_shell(uuid),public.wm_get_board_items_page(uuid,integer,uuid,integer),public.wm_board_ui_read(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.wm_auth_access_context(),public.apsyntra_role_is_bootstrap(),public.apsyntra_role_is_admin(),public.wm_list_boards(text),public.wm_get_board_shell(uuid),public.wm_get_board_items_page(uuid,integer,uuid,integer),public.wm_board_ui_read(uuid) TO authenticated;
 COMMIT;

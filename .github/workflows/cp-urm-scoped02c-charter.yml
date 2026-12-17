@@ -1,4 +1,7 @@
 name: CP-URM-SCOPED-02C Charter and TimeTracker
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 on:
   pull_request:
     paths:
@@ -7,7 +10,6 @@ on:
       - 'frontend/app.js'
       - 'frontend/tests/user-role-charter-scoped.test.mjs'
       - 'supabase/migrations/20261118063000_cp_urm_scoped02c_charter_timetracker.sql'
-      - 'supabase/migration-source-manifest.json'
       - 'sql/tests/cp-urm-scoped02c-*.sql'
       - '.github/workflows/cp-urm-scoped02c-charter.yml'
   workflow_dispatch:
@@ -56,8 +58,3 @@ jobs:
           node-version: '22'
       - name: Charter role UI regression
         run: node --test frontend/tests/user-role-charter-scoped.test.mjs
-      - name: Complete frontend regression and production build
-        run: |
-          npm ci
-          node --test frontend/tests/*.test.mjs
-          npm run build

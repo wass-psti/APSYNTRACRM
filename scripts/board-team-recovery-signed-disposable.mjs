@@ -5,6 +5,7 @@ import {execFileSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 import {DomainApi} from '../frontend/data.js';
+import {openSignedTeamBoard,verifyBoardPageRead,verifyBoardRecoveryRead} from './board-team-signed-page-browser.mjs';
 import {changeBoardGroupRecovery,createGroupRestoreReconciler,readBoardGroupRecovery}
  from '../frontend/board/services/team-group-recovery.js';
 
@@ -44,7 +45,7 @@ for(const role of Object.keys(signs)){
  const user=await request('/auth/v1/admin/users',{key:admin,data:{email,password,email_confirm:true}});
  const auth=await request('/auth/v1/token?grant_type=password',{data:{email,password}});
  assert.equal(auth.user.id,user.id);
- signs[role]={id:user.id,token:auth.access_token};
+ signs[role]={id:user.id,token:auth.access_token,email,password};
 }
 const psql=(text)=>execFileSync('psql',['-X','-v','ON_ERROR_STOP=1',dbUrl],{input:text,stdio:['pipe','pipe','pipe']});
 const quote=x=>"'"+x.replaceAll("'","''")+"'";
@@ -80,6 +81,14 @@ assert.equal(before.files[0].id,fileId);
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
 const origin='http://localhost/APSYNTRACRM/';
 try{
+ for(const role of Object.keys(signs)){
+  for(const width of [1440,390]){
+   const signed=await openSignedTeamBoard(browser,{apiUrl,anon,account:signs[role],boardId,width});
+   try{await verifyBoardPageRead(signed,role==='owner',itemId);}
+   finally{await signed.context.close();}
+   console.log('PASS signed actual Board page: '+role+' '+width+'px, row/group/search and edit visibility.');
+  }
+ }
  for(const action of ['archive','trash']){
   const start=await snapshot(owner);
   const group=start.groups.find(row=>row.id===groupId);
@@ -98,6 +107,15 @@ try{
   const row=ownerHistory.find(record=>record.id===groupId);
   assert.ok(row?.can_restore);
   assert.equal(viewerHistory.find(record=>record.id===groupId)?.can_restore,false);
+  if(action==='archive'){
+   for(const role of Object.keys(signs)){
+    const signed=await openSignedTeamBoard(browser,{apiUrl,anon,account:signs[role],boardId,
+     width:role==='owner'?1440:390});
+    try{await verifyBoardRecoveryRead(signed,role==='owner');}
+    finally{await signed.context.close();}
+    console.log('PASS signed full Board recovery view: '+role+'; no write from the page.');
+   }
+  }
   const page=await browser.newPage({viewport:{width:390,height:780}});
   let nav=0, historyReads=0;
   const reconciler=createGroupRestoreReconciler({delays:[0]});

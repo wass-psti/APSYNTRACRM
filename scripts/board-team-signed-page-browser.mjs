@@ -1,0 +1,105 @@
+/** Open the real ordinary Board page using two isolated local GoTrue sessions. */
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {extname} from 'node:path';
+
+const origin='http://localhost';
+const root=origin+'/APSYNTRACRM/';
+const mime={
+ '.html':'text/html;charset=utf-8','.js':'text/javascript;charset=utf-8',
+ '.css':'text/css;charset=utf-8','.json':'application/json','.svg':'image/svg+xml',
+ '.webp':'image/webp','.png':'image/png'
+};
+const mediaPath=/^frontend\/[a-zA-Z0-9/._-]+$/;
+export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,width}) {
+ assert.equal(apiUrl.origin,'http://127.0.0.1:54321');
+ const context=await browser.newContext({viewport:{width,height:780},serviceWorkers:'block'});
+ const page=await context.newPage();
+ const responses=new Map();
+ page.on('response',reply=>{
+  const url=new URL(reply.url());
+  if(url.origin===apiUrl.origin&&url.pathname.startsWith('/rest/v1/rpc/'))
+   responses.set(url.pathname.split('/').at(-1),reply.status());
+ });
+ const rpcWrites=[];
+ await context.route('**/*',async route=>{
+  const url=new URL(route.request().url());
+  if(url.origin===apiUrl.origin){
+   if(/\/rpc\/wm_r143_group_lifecycle_v2$/.test(url.pathname))rpcWrites.push(url.pathname);
+   return route.continue();
+  }
+  if(url.origin!==origin || !url.pathname.startsWith('/APSYNTRACRM/'))return route.abort();
+  const path=url.pathname.slice('/APSYNTRACRM/'.length)||'index.html';
+  if(path==='index.html'){
+   const html=(await readFile(path,'utf8'))
+    .replaceAll('https://jtlusodorfnyzgyuewkz.supabase.co',apiUrl.origin)
+    .replaceAll('wss://jtlusodorfnyzgyuewkz.supabase.co','ws://127.0.0.1:54321');
+   return route.fulfill({contentType:mime['.html'],body:html});
+  }
+  if(path==='frontend/config.js')return route.fulfill({contentType:mime['.js'],body:
+   'export const SUPABASE_URL='+JSON.stringify(apiUrl.origin)+';'+
+   'export const SUPABASE_PUBLISHABLE_KEY='+JSON.stringify(anon)+';'+
+   'export const APP_NAME="APSYNTRA CRM";'});
+  if(!mediaPath.test(path)||path.split('/').includes('..'))return route.abort();
+  const bytes=await readFile(path).catch(()=>null);
+  if(!bytes)return route.fulfill({status:404,body:'Fixture asset not found'});
+  return route.fulfill({contentType:mime[extname(path)]||'application/octet-stream',body:bytes});
+ });
+ try {
+  await page.goto(root,{waitUntil:'domcontentloaded'});
+  await page.locator('#email').fill(account.email);
+  await page.locator('#password').fill(account.password);
+  const contextReply=page.waitForResponse(r=>r.url().startsWith(apiUrl.origin+'/rest/v1/rpc/wm_auth_access_context')&&r.ok());
+  await page.getByRole('button',{name:'Sign in to workspace'}).click();
+  assert.equal((await (await contextReply).json()).user_id,account.id);
+  await page.locator('#email').waitFor({state:'hidden',timeout:12000});
+  await page.evaluate(id=>{location.hash='#/boards/'+id;},boardId);
+  await page.getByRole('button',{name:'Board information: Disposable Board'}).waitFor({timeout:15000});
+  await page.waitForFunction(()=>document.head.querySelector('link[data-aps-board-team-theme]')?.sheet);
+  for(const rpc of ['wm_get_board_shell','wm_get_board_items_page','work_board_access'])
+   assert.equal(responses.get(rpc),200,rpc+' did not return a signed response');
+  return {page,context,rpcWrites};
+ }catch(error){
+  const failures=[...responses].filter(([,status])=>status>=400).map(([rpc,status])=>rpc+'='+status);
+  const observed=await page.locator('body').innerText().catch(()=>'');
+  await context.close();
+  throw new Error('Signed Board entry, '+width+'px: '+error.message+
+   '\nObserved: '+observed.slice(0,700)+'\nFixture RPC failures: '+failures.join(', '));
+ }
+}
+
+export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
+ const row=page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]');
+ await row.waitFor();
+ assert.equal(await row.count(),1);
+ assert.equal(await page.locator('.group-heading small').filter({hasText:'1 item'}).count(),1);
+ const search=page.locator('#search-board-items');
+ await search.fill('not present fixture');
+ await row.waitFor({state:'hidden'});
+ await search.fill('Original Item');
+ await row.waitFor({state:'visible'});
+ await search.fill('');
+ async function groupBy(value){
+  const group=page.locator('#team-board-group-field');
+  const menu=group.locator('xpath=ancestor::details');
+  if(!await menu.evaluate(details=>details.open))await menu.locator('summary').click();
+  await group.selectOption(value);
+ }
+ await groupBy('status');
+ await page.getByRole('heading',{name:'Planned',exact:true}).waitFor();
+ assert.equal(await row.count(),1);
+ await groupBy('');
+ await page.getByRole('heading',{name:'Fixture Group',exact:true}).waitFor();
+ assert.equal(await page.locator('[data-action="group-inline-edit"][data-id]').count()>0,owner);
+ assert.deepEqual(rpcWrites,[]);
+}
+
+export async function verifyBoardRecoveryRead({page,rpcWrites},owner) {
+ const more=page.getByLabel('More board actions');
+ await more.click();
+ await page.getByRole('button',{name:'Group recovery',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Group recovery'});
+ await dialog.getByText('Fixture Group (1 item)').waitFor();
+ assert.equal(await dialog.getByRole('button',{name:'Restore',exact:true}).count(),owner?1:0);
+ assert.deepEqual(rpcWrites,[]);
+}

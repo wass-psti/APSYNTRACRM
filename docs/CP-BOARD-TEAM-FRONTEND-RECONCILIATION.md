@@ -76,3 +76,12 @@ with empty values at the end. Group by renders a temporary, read-only
 projection of rows; it does not relocate records or change saved groups.
 Controls reset when the signed board changes. No database procedures or
 permissions are added by this slice.
+
+## Full-page signed acceptance on the disposable stack
+
+The browser signs in as both fixture roles using local GoTrue and opens the
+actual ordinary Board route on desktop and mobile. Fixture PostgREST reads
+validate page entry, group counts, search, temporary grouping, edit-control
+visibility and owner-only Restore in the read-only recovery view. This uses
+synthetic records and read-only fixture contracts, not production data or
+production authorization changes. The signed workflow must pass before release.

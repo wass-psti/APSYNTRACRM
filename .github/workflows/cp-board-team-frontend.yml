@@ -72,7 +72,7 @@ jobs:
           supabase init
           supabase start --exclude realtime,functions,studio,mail,analytics,pooler > "$RUNNER_TEMP/team-board-recovery-start.log" 2>&1
           supabase status -o env > "$RUNNER_TEMP/team-board-recovery.env"
-      - name: Verify signed Archive, Trash and Restore preserve the attachment
+      - name: Verify signed Board entry and Archive, Trash and Restore
         shell: bash
         run: |
           set -euo pipefail
