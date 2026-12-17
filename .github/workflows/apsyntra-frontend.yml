@@ -15,6 +15,8 @@ on:
       - "package.json"
       - ".gitignore"
       - ".github/workflows/apsyntra-frontend.yml"
+      - "scripts/run-release-browser-checks.mjs"
+      - "scripts/run-release-browser-checks.test.mjs"
       - ".prettierignore"
       - "eslint.config.js"
       - "package-lock.json"
@@ -108,6 +110,8 @@ on:
       - "supabase/applied-only/*.sql"
       - "supabase/migration-recovery-map.json"
       - ".github/workflows/apsyntra-frontend.yml"
+      - "scripts/run-release-browser-checks.mjs"
+      - "scripts/run-release-browser-checks.test.mjs"
       - ".github/workflows/cp-ic-crm-03a-persistence.yml"
       - ".github/workflows/cp-tt-fm1-app-02.yml"
       - ".github/workflows/cp-ms-crm-11a2.yml"
@@ -179,6 +183,8 @@ on:
       - "sql/cp-role-configuration-bootstrap.sql"
       - "docs/CP-ROLE-CONFIGURATION.md"
       - ".github/workflows/apsyntra-frontend.yml"
+      - "scripts/run-release-browser-checks.mjs"
+      - "scripts/run-release-browser-checks.test.mjs"
       - "frontend/tradelink-react-host.js"
       - "frontend/global-search.js"
       - "frontend/global-search-react-host.js"
@@ -224,6 +230,8 @@ on:
       - "docs/CP-FRT-SOLIDJS-01A.md"
       - "supabase/migration-source-manifest.json"
       - ".github/workflows/apsyntra-frontend.yml"
+      - "scripts/run-release-browser-checks.mjs"
+      - "scripts/run-release-browser-checks.test.mjs"
   workflow_dispatch:
 jobs:
   frontend:
@@ -319,19 +327,9 @@ jobs:
           bash scripts/verify-cloudflare-preview.sh "$base"
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable' >&2; exit 1; }
-          CHROME_BIN="$BROWSER" node scripts/cp-intracom-ui-03a-worker-browser.mjs "$base"
-          CHROME_BIN="$BROWSER" node scripts/cp-intracom-ui-04a-worker-browser.mjs "$base"
+          CHROME_BIN="$BROWSER" node scripts/run-release-browser-checks.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01c-worker-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01d-worker-browser.mjs "$base"
-          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01e1-worker-browser.mjs "$base"
-          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01e2-worker-browser.mjs "$base"
-          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-02a-worker-browser.mjs "$base"
-          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-03a-worker-browser.mjs "$base"
-          CHROME_BIN="$BROWSER" node scripts/cp-oi-react-01a-worker-browser.mjs "$base"
-          CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs "$base"
-          CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01b-responsive-browser.mjs "$base"
-          CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01c-management-browser.mjs "$base"
-          CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01e-media-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp02-workspace-application-routing-browser.mjs
           CHROME_BIN="$BROWSER" node scripts/cp-crm-dropdown-02a-browser.mjs
       # Production delivery runs below in this same validated main-branch job.
@@ -554,6 +552,9 @@ jobs:
         env:
           WRANGLER_SEND_METRICS: 'false'
 
+      - name: Verify browser lanes and release failure propagation
+        run: node --test scripts/run-release-browser-checks.test.mjs
+
       - name: Exercise isolated Cloudflare rollback failure path
         run: node scripts/cp-crm-cf-04h-rollback-failure-simulation.mjs
 
@@ -669,21 +670,7 @@ jobs:
           set -euo pipefail
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
-          echo "CP_CRM_FE_RESP_01A1_LIVE_WORKER_MATRIX_START"
-          CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
-          echo "CP_CRM_FE_RESP_01A1_LIVE_WORKER_MATRIX_PASS"
-          echo "CP_OI_REACT_01A_LIVE_WORKER_START"
-          CHROME_BIN="$BROWSER" node scripts/cp-oi-react-01a-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
-          echo "CP_OI_REACT_01A_LIVE_WORKER_PASS"
-          CHROME_BIN="$BROWSER" node scripts/cp-intracom-ui-03a-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
-          CHROME_BIN="$BROWSER" node scripts/cp-intracom-ui-04a-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
-          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01e1-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
-          CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01b-responsive-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
-          CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01c-management-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
-          CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01e-media-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
-          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01e2-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
-          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-02a-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
-          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-03a-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
+          CHROME_BIN="$BROWSER" node scripts/run-release-browser-checks.mjs "https://apsyntracrm.watchdog-521.workers.dev"
 
       - name: Roll back the Worker if post-deployment acceptance fails
         id: cloudflare_rollback
