@@ -17,7 +17,8 @@ test('New Fuel Request presents both request types and preserves stable form con
  for(const field of ['ft3-new-request-form','ft3-mode-vehicle','ft3-mode-container','ft3-plate','ft3-owner','ft3-origin','ft3-destination','ft3-purpose','ft3-quantity','ft3-responsible','ft3-container-purpose'])assert.ok(html.includes(field),field);
  assert.match(html,/ft3-new-next-steps/);
  assert.match(html,/What happens next/);
- assert.match(html,/Receipt Photo/);\n assert.match(html,/request owner|you can mark your own request/i);
+ assert.match(html,/Receipt Photo/);
+ assert.match(html,/request owner|you can mark your own request/i);
 });
 
 test('signed connection and busy states retain existing submit behavior',()=>{
@@ -88,6 +89,7 @@ test('New Request release preserves single CSS delivery and complete versioned r
  assert.ok(app.match(/fueltrack-v3-ui\.js\?v=([^']+)/)?.[1].includes(version));
  assert.ok(ui.match(/fueltrack-v3-application\.js\?v=([^']+)/)?.[1].includes(version));
  assert.ok(renderer.includes('fueltrack-v3-new-request.js?v='+version));
- assert.ok(bundle.endsWith(css.trimEnd()+'\n'));
+ assert.ok(bundle.endsWith(css.trimEnd()+'
+'));
  assert.equal(bundle.split(css.trim()).length-1,1);
 });
