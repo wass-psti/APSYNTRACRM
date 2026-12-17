@@ -250,7 +250,7 @@ export function enhanceFRTRequestWizard(view){
    disposed=true;observer.disconnect();progress?.dispose();progress=null;
   });
   observer.observe(view.parentNode,{childList:true});
-  void import('./fund-tracker-solid-host.js?v=cp-frt-solidjs-01a-20261217').then(async host=>{
+  void import('./fund-tracker-solid-host.js?v=cp-frt-solidjs-01a3-20261217').then(async host=>{
    if(disposed||!view.isConnected)return;
    const mounted=await host.mountFundTrackerWizardProgress(progressHost,{step,editing:view.querySelector('[data-frt-wizard-mode]')?.dataset.frtWizardMode==='edit'});
    if(disposed||!view.isConnected){mounted?.dispose();return;}
