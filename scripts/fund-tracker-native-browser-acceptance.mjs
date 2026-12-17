@@ -381,6 +381,7 @@ try {
       assert.equal(await confirmButton.isEnabled(),true);
       assert.equal(await confirmButton.getAttribute('class'),'primary frt-reference-primary');
       assert.equal(await lowDetail.getByLabel('Transfer Confirmation Details').count(),1);
+      assert.equal(await lowDetail.getByLabel('Transfer Confirmation Details').getAttribute('placeholder'),"Enter transfer confirmation details.");
       const confirmGeometry=await confirmButton.evaluate(button=>{const rect=button.getBoundingClientRect();return {width:rect.width,left:rect.left,right:rect.right,viewport:innerWidth};});
       assert.ok(confirmGeometry.width>0&&confirmGeometry.left>=-1&&confirmGeometry.right<=confirmGeometry.viewport+1,company.code+" "+viewport.name+" transfer button fits viewport");
       assert.ok(Math.abs(confirmGeometry.width-releaseWidth)<=2,company.code+" "+viewport.name+" primary button widths match");
@@ -686,8 +687,9 @@ try {
   await approval.getByRole("button",{name:"Approve for Release",exact:true}).click();
   assert.deepEqual((await page.evaluate(()=>window.__approvalActions)).at(-1),{action:"frt-finance-action",code:"transfer",requestId,remarks:"GM reviewed",confirmationDetails:""});
   await page.evaluate(props=>window.__approvalMount.update(props),{...approvalProps,financeEligible:false,gmEligible:false,bankEligible:true});
-  const confirmationDetails="2026-12-16T15:30:00+08:00\nSynthetic transfer evidence\nReference: QA-ONLY";
+  const confirmationDetails="Completed";
   assert.equal(await approval.getByLabel("Transfer Confirmation Details").count(),1);
+  assert.equal(await approval.getByLabel("Transfer Confirmation Details").getAttribute("placeholder"),"Enter transfer confirmation details.");
   await approval.getByLabel("Transfer Confirmation Details").fill(confirmationDetails);
   const confirmTransfer=approval.getByRole("button",{name:"Confirm Fund Transfer"});
   const approveRelease=approval.getByRole("button",{name:"Approve for Release",exact:true});
