@@ -441,7 +441,7 @@ test('FuelTrack UI and global search consume the same shared projection without 
 
   assert.ok(app.includes('mergeFuelTrackSharedSummary'));
   assert.match(app, /function canManageFuelTrackRequest/);
-  assert.match(app, /record\\.requested_by===userId/);
+  assert.match(app, /record\.requested_by===userId/);
   assert.match(app, /async function readFuelTrackBackendSnapshot/);
   assert.match(app, /client\.sharedSummary\(\{limit\}\)/);
   assert.ok(app.includes("sharedSummaryStatus:'UNAVAILABLE'"));
