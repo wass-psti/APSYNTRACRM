@@ -37,7 +37,7 @@ try{
    const model=createTeamBoardQuery(board,teamBoardQueryFields(board,columns,{}));
    const $=id=>document.getElementById(id);
    function render(){
-    let rows=board.items.filter(item=>model.searchText(item,$('f').value).toLowerCase().includes($('q').value.toLowerCase()));
+    let rows=model.filter(board.items,$('f').value,$('q').value);
     rows=model.sort(rows,$('s').value,'asc');
     const groups=model.group(rows,$('g').value)||[{id:'saved',title:'Saved groups',rows}];
     $('results').innerHTML=groups.map(group=>'<section aria-label="'+group.title+'"><h2>'+group.title+'</h2>'+
@@ -64,6 +64,13 @@ try{
   await page.getByLabel('Group by').selectOption('status');
   assert.deepEqual(await results.getByRole('heading').allTextContents(),['Done','Open']);
   assert.equal(await results.getByRole('region',{name:'Done',exact:true}).getByText('Bravo').count(),1);
+  await page.getByLabel('Search loaded items').fill(' 10 ');
+  assert.deepEqual(await results.getByRole('heading').allTextContents(),['Open']);
+  assert.equal(await results.locator('tbody tr').count(),1);
+  await page.getByLabel('Search loaded items').fill('not found');
+  assert.equal(await results.getByRole('heading').count(),0);
+  await page.getByLabel('Search loaded items').fill('');
+  assert.deepEqual(await results.getByRole('heading').allTextContents(),['Done','Open']);
   await page.getByLabel('Group by').selectOption('');
   assert.deepEqual(await results.getByRole('heading').allTextContents(),['Saved groups']);
   console.log('PASS '+width+'px: visible-field search, numeric sort and temporary grouping');

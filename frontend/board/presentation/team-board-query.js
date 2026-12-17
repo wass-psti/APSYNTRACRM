@@ -45,12 +45,18 @@ export function createTeamBoardQuery(board,fields){
  const index=new Map((board.items||[]).map(item=>[
   item.id,new Map(fields.map(field=>[field.key,fieldValue(item,field)]))
  ]));
+ function searchText(item,field=''){
+  const row=index.get(item.id);
+  if(!row)return String(item.title||'');
+  if(field&&row.has(field))return String(row.get(field)??'');
+  return [...row.values()].filter(value=>value!=null&&value!=='').join(' \u241f ');
+ }
  return {
-  searchText(item,field=''){
-   const row=index.get(item.id);
-   if(!row)return String(item.title||'');
-   if(field&&row.has(field))return String(row.get(field)??'');
-   return [...row.values()].filter(value=>value!=null&&value!=='').join(' \u241f ');
+  searchText,
+  filter(rows,field,term){
+   const needle=String(term||'').trim().toLocaleLowerCase();
+   if(!needle)return rows;
+   return rows.filter(item=>searchText(item,field).toLocaleLowerCase().includes(needle));
   },
   group(rows,key){
    if(!fields.some(field=>field.key===key))return null;

@@ -53,7 +53,7 @@ test('field sort is numeric, stable for ties, non-mutating and leaves blanks las
 
 test('ordinary-board query options are reset when signed board scope changes',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- assert.match(app,/boardViewFilterScope=viewFilterScope;\s*Object.assign\(teamBoardQueryView,\{searchField:'',sortField:'',sortDirection:'asc',groupField:''\}\)/);
+ assert.match(app,/boardViewFilterScope=viewFilterScope;\s*state\.boardItemSearch='';\s*Object.assign\(teamBoardQueryView,\{searchField:'',sortField:'',sortDirection:'asc',groupField:''\}\)/);
  assert.match(app,/queryKey&&state\.view==='board'&&usesTeamBoardDesign/);
  assert.match(app,/teamDesign\?teamBoardQueryFields\(state.board,columns,layout\):\[\]/);
 });
@@ -68,4 +68,17 @@ test('Group by creates only a temporary projection of loaded data',()=>{
  ]);
  assert.deepEqual(rows.map(row=>row.group_id),original);
  assert.equal(query.group(rows,'col:hidden'),null);
+});
+
+test('search limits temporary group headings and counts before rendering',()=>{
+ const query=createTeamBoardQuery(fixture,fields);
+ const filtered=query.filter(fixture.items,'col:amount',' 10 ');
+ assert.deepEqual(query.group(filtered,'status').map(g=>[g.title,g.rows.map(r=>r.id)]),[
+  ['Done',['d']],['Queued',['a']]
+ ]);
+ assert.deepEqual(query.group(query.filter(fixture.items,'record','no matching item'),'status'),[]);
+ assert.equal(query.filter(fixture.items,'record',' '),fixture.items);
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ assert.match(app,/projectionSource=query&&teamBoardQueryView.groupField\?\s*query.filter\(/);
+ assert.match(app,/requiresGroupUpdate=groupedSearch\|\|/);
 });

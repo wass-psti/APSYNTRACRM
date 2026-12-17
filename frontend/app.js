@@ -3580,6 +3580,7 @@ function boardPage(){
  const viewFilterScope=[state.context?.user_id,state.context?.workspace_id,b.id].join('|');
  if(boardViewFilterScope!==viewFilterScope){
   boardViewFilterScope=viewFilterScope;
+  state.boardItemSearch='';
   Object.assign(teamBoardQueryView,{searchField:'',sortField:'',sortDirection:'asc',groupField:''});
   boardViewFilter.person='';boardViewFilter.status='';boardViewFilter.sort='board';
  }
@@ -3651,8 +3652,9 @@ function boardPage(){
   for(const [id,rows] of groupedItems)groupedItems.set(id,sortRows(rows));
   ungroupedItems.splice(0,ungroupedItems.length,...sortRows(ungroupedItems));
  }
- const projectionSource=teamBoardQueryView.groupField?
-  [...shownGroups.flatMap(group=>groupedItems.get(group.id)||[]),...ungroupedItems]:[];
+ const projectionSource=query&&teamBoardQueryView.groupField?
+  query.filter([...shownGroups.flatMap(group=>groupedItems.get(group.id)||[]),...ungroupedItems],
+   teamBoardQueryView.searchField,state.boardItemSearch):[];
  const projectedRows=query&&teamBoardQueryView.sortField?
   query.sort(projectionSource,teamBoardQueryView.sortField,teamBoardQueryView.sortDirection):projectionSource;
  const projectedGroups=query?.group(projectedRows,teamBoardQueryView.groupField)??null;
@@ -19490,8 +19492,9 @@ root.addEventListener('input',event=>{
  if(event.target.id==='search-board-items'&&state.view==='board'&&state.tab==='items'){
   state.boardItemSearch=String(event.target.value).slice(0,160);
   // Matching groups may open temporarily; this never changes the saved preference.
-  // Only reconstruct the board when a collapsed/expanded boundary actually changes.
-  const requiresGroupUpdate=[...root.querySelectorAll('.board-collapsed-group,.group-heading[data-group-collapsed]')]
+  // The grouped projection must also recompute bucket counts and remove empty buckets.
+  const groupedSearch=usesTeamBoardDesign(state.board?.board,state.tab)&&!!teamBoardQueryView.groupField;
+  const requiresGroupUpdate=groupedSearch||[...root.querySelectorAll('.board-collapsed-group,.group-heading[data-group-collapsed]')]
    .some(node=>{
     const id=node.dataset.groupId;
     if(!id||!(state.board.groups||[]).some(g=>g.id===id))return false;
