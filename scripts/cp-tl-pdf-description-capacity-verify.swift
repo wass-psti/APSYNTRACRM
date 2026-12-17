@@ -40,8 +40,9 @@ for record in records {
    fatalError("Missing long-description boundary markers in "+type)
   }
   let bounded=String(actual[first.lowerBound..<last.upperBound])
-  precondition(occurrences("PDF-CAPACITY-START",in:bounded)==
-   occurrences("PDF-CAPACITY-START",in:expected),
+  let actualStartCount=occurrences("PDF-CAPACITY-START",in:bounded)
+  let expectedStartCount=occurrences("PDF-CAPACITY-START",in:expected)
+  precondition(actualStartCount==expectedStartCount,
    "Long-description start markers are missing or duplicated in "+type)
   precondition(occurrences("PDF-CAPACITY-END",in:bounded)==1,
    "Long-description end marker is missing or duplicated in "+type)
