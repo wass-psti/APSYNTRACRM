@@ -1,7 +1,7 @@
 name: CP-CRM-PERF-01B Signed Application Baseline
 on:
   push:
-    branches: [main, fix/cp-ft-release-31]
+    branches: [main, fix/cp-ft-release-31, fix/cp-crm-perf-01b-mobile-drawer-badge-20261217]
     paths:
       - '.github/workflows/cp-crm-perf-01b.yml'
       - 'scripts/cp-crm-perf-01b-fueltrans.mjs'
