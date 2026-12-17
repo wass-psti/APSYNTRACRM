@@ -39,10 +39,11 @@ test('reference sections render actual verified signed KPIs, chart labels, title
 });
 test('no private unverified finance data, filing status, archive list or audit records are invented',()=>{
  const html=renderFRTFinanceReadOnly({result:{...report,requests:[{...report.requests[0],
- amount:923812,recipientBank:'Never Public',requestor:'Private Requestor',
+ amount:923812,recipientBank:'Never Public',requestor:'Shown Requestor',
  filingStatus:'FILED',audit:[{secret:'Secret Event'}]}]}});
- for(const secret of ['923812','Never Public','Private Requestor','Secret Event'])
+ for(const secret of ['923812','Never Public','Secret Event'])
   assert.ok(!html.includes(secret),secret);
+ assert.match(html,/Shown Requestor/);
  assert.match(html,/BPI BizLink/);
  assert.match(html,/Filed<\/button>/);
  assert.match(html,/data-action="frt-filing-toggle"/);
@@ -144,7 +145,7 @@ test('app connects the selected FRT view to local navigation state without chang
  assert.match(app,/case 'frt-finance-view':/);
  assert.match(app,/navigateFundTracker\(\{view:next,page:0\}\)/);
  assert.match(app,/state\.frtFinanceView=selectedRecord\?'tracker':frtRoute\.view/);
- assert.match(app,/fundTracker\.snapshot\(\{companyCode,includeIntercompany:state\.frtFinanceView==='opex',searchQuery,\s*includeAllCompanies:state\.frtFinanceView==='tracker'\}\)/);
+ assert.match(app,/fundTracker\.snapshot\(\{companyCode,includeIntercompany:state\.frtFinanceView==='opex',searchQuery,\s*includeAllCompanies:state\.frtFinanceView==='tracker',includeOpex:state\.frtFinanceView==='opex'/);
  assert.match(app,/\['tracker','executive','opex','manual'\]\.includes\(next\)/);
 });
 

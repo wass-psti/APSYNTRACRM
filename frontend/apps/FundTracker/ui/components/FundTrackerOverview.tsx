@@ -4,7 +4,7 @@ import { FundTrackerDonut } from "./FundTrackerCharts";
 import { RegistryFilters } from "./FundTrackerFilters";
 import { axisScale, pesoWhole } from "../money";
 import { downloadCsv, filtersOpen, setFiltersOpen, today } from "../reference-state";
-import { registryAmountLabel, registryLiquidationLabel, registryStatusLabel } from "../../registry-model.js";
+import { frtFinanceRole, registryAmountLabel, registryLiquidationLabel, registryStatusLabel } from "../../registry-model.js";
 
 const count = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0 ? String(value) : "—";
 const requestColors = ["is-done", "is-working", "is-pending"];
@@ -114,17 +114,25 @@ export function FundTrackerOverview(props: { result: any; model: any; busy?: boo
   const attention = () => overdue() > 0 || dueSoon() > 0 || pendingLiquidation() > 0;
   const alertText = () => [
     pendingLiquidation() ? pendingLiquidation() + " transferred " + (pendingLiquidation() === 1 ? "item" : "items") + " awaiting liquidation" : "",
+    pendingLiquidation() && pesoWhole(props.result.totals?.pendingLiquidation) ? pesoWhole(props.result.totals.pendingLiquidation) + " to liquidate" : "",
     dueSoon() ? dueSoon() + " due within 24 hours" : "",
   ].filter(Boolean).join(" · ") || overdue() + " overdue";
   const metricValue = (key: string) => count(key === "blocked" ? props.model.blocked : summary()[key]);
+  const canImport = () => frtFinanceRole(props.result.role);
+  const metricAmount = (key: string) => {
+    const totals = props.result.totals;
+    if (key === "total_requests") return pesoWhole(totals?.requested || props.result.analytics?.requestedTotal);
+    if (key === "blocked" && !totals?.blockedCount) return "";
+    return totals ? pesoWhole(({ completed: totals.completed, in_progress: totals.inProgress, blocked: totals.blocked } as any)[key]) : "";
+  };
   const exportRegister = () => {
     const role = props.result.role;
     downloadCsv("fund-requests-" + today() + ".csv", [
-      ["Request name", "Company", "Amount (PHP)", "Voucher", "Status", "Liquidation", "BPI BizLink", "Date needed"],
+      ["Request name", "Company", "Amount (PHP)", "Voucher", "Status", "Liquidation", "BPI BizLink", "Date needed", "Requestor", "On behalf of"],
       ...props.model.filteredRows.map((row: any) => {
         const amount = registryAmountLabel(row, role), liquidation = registryLiquidationLabel(row);
         return [row.title, row.companyCode || props.result.companyCode, amount === "—" ? "" : amount.replace(/[₱,]/g, ""), row.voucher,
-          registryStatusLabel(row), liquidation === "—" ? "" : liquidation, row.filingStatus === "FILED" ? "Filed" : "Not Filed", row.dateNeeded === "—" ? "" : row.dateNeeded];
+          registryStatusLabel(row), liquidation === "—" ? "" : liquidation, row.filingStatus === "FILED" ? "Filed" : "Not Filed", row.dateNeeded === "—" ? "" : row.dateNeeded, row.requestor || "", row.onBehalfOf || ""];
       }),
     ]);
   };
@@ -147,7 +155,7 @@ export function FundTrackerOverview(props: { result: any; model: any; busy?: boo
           <button type="button" data-slot="button" class="frt-ref-action is-icon" data-action="frt-ui-dialog" data-frt-section="notifications" aria-label="Notifications" title="Notifications"><FundTrackerIcon name="bell" size={20} /></button>
           <CompanyMenu result={props.result} busy={props.busy} />
           <button type="button" data-slot="button" class="frt-ref-action is-primary" data-action="frt-ui-dialog" data-frt-section="new" title="Create an authorized fund request"><FundTrackerIcon name="plus" size={20} />New Fund Request</button>
-          <button type="button" data-slot="button" class="frt-ref-action" disabled title="Bulk fund-request import is not connected"><FundTrackerIcon name="upload" size={20} />Bulk Import</button>
+          <button type="button" data-slot="button" class="frt-ref-action" data-action="frt-bulk-import" disabled={!!props.busy || !canImport()} title={canImport() ? "Create requests from a CSV file" : "Only Finance or an administrator can import requests"}><FundTrackerIcon name="upload" size={20} />Bulk Import</button>
           <button type="button" data-slot="button" class="frt-ref-action is-icon is-wide" data-action="frt-ui-dialog" data-frt-section="activity" aria-label="Activity Log" title="View the activity-log panel"><FundTrackerIcon name="activity" size={20} /></button>
           <button type="button" data-slot="button" class="frt-ref-action is-icon is-wide" data-action="frt-ui-dialog" data-frt-section="archive"
             aria-label="Archive Storage" title="Open archived requests"><FundTrackerIcon name="archive" size={20} />
@@ -173,7 +181,7 @@ export function FundTrackerOverview(props: { result: any; model: any; busy?: boo
             data-action="frt-finance-filter-status" data-status={metric.status} aria-pressed={filter() === metric.status}
             title={metric.key === "blocked" && props.model.blockedPartial ? "Counted from the most recent requests loaded for " + props.result.companyCode : metric.label + " for " + props.result.companyCode}>
             <span class="frt-ref-metric-copy"><span>{metric.label}</span><strong>{metricValue(metric.key)}</strong>
-              <Show when={metric.key === "total_requests" && pesoWhole(props.result.analytics?.requestedTotal)}>{(amount) => <small>{amount()}</small>}</Show>
+              <Show when={metricAmount(metric.key)}>{(amount) => <small>{amount()}</small>}</Show>
             </span>
             <span class="frt-ref-metric-icon" aria-hidden="true"><FundTrackerIcon name={metric.icon} size={22} strokeWidth={2} /></span>
           </button>

@@ -3,7 +3,7 @@ import { FundTrackerIcon } from "./FundTrackerIcon";
 
 const roles = [
   { tone: "is-blue", role: "Requestor", who: "Any user with Fund Tracker access", can: ["Create fund requests", "Submit liquidation", "Upload documents", "View status"] },
-  { tone: "is-green", role: "Finance Approver", who: "Finance", can: ["Review and approve requests", "Bulk approve", "Endorse to the General Manager", "Record fund transfers"] },
+  { tone: "is-green", role: "Finance Approver", who: "Finance", can: ["Review and approve requests", "Bulk approve and bulk import", "Endorse to the General Manager", "Record fund transfers", "Archive liquidated requests, and recover or delete requests"] },
   { tone: "is-purple", role: "General Manager", who: "Management", can: ["Approve releases of ₱100,000 and above", "Archive and recover requests", "Review liquidations"] },
   { tone: "is-orange", role: "Finance Manager", who: "Finance", can: ["Review and approve requests", "Record fund transfers", "Review liquidations", "Close requests"] },
 ];
@@ -46,7 +46,7 @@ export function FundTrackerManual(_props: { companyCode: string }) {
       </Section>
       <Section tone="is-orange" icon="receipt" title="Liquidation Submission">
         <Notes tone="is-orange" icon="clock" title="Timeline: Within 3 Days" lines={["Open the released request and click Liquidation", "For each expense: description, date, amount and vendor", "Upload supporting documents (receipts, invoices)", "The remaining or excess balance is calculated for you"]} />
-        <Notes tone="is-red" icon="triangle-alert" title="Important Rules" lines={["Overdue liquidations are highlighted red on the dashboard", "Finance reviews every liquidation before the request can be closed"]} />
+        <Notes tone="is-red" icon="triangle-alert" title="Important Rules" lines={["Overdue liquidations are highlighted red on the dashboard", "Finance reviews every liquidation before the request can be closed", "You can delete your own request until it is approved; Finance can until the money is released", "Deleting is permanent. Archive a request to keep a copy you can recover"]} />
       </Section>
       <Section tone="is-teal" icon="chart-no-axes-column" title="OPEX Analytics Dashboard">
         <div class="frt-manual-pair">

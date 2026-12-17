@@ -191,7 +191,7 @@ test("KPI and executive status summaries expose functional status-filter navigat
     assert.ok(executive.includes('data-action="frt-finance-filter-status" data-status="' + status + '"'));
   }
   assert.match(tracker, /data-action="frt-finance-detail"/);
-  assert.match(tracker, /disabled title="Bulk fund-request import is not connected"/);
+  assert.match(tracker, /data-action="frt-bulk-import" (?:disabled )?title=/);
 });
 
 test("OPEX exposes a direct Intercompany Ledger shortcut without inventing unavailable drilldowns", () => {

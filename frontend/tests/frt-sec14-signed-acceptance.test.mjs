@@ -1,3 +1,4 @@
+import {rejectRequestControls} from './support-frt-request-controls.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -18,7 +19,7 @@ function fixture({hasRequest=false,denied=false,changed=false,invalid=false,
   n++;return {id:changed&&n>1?id:uid};
  }};
  const api={async context(){calls.push('context');return context;},
-  async rpc(name,args){
+  async rpc(name,args){rejectRequestControls(name);
    calls.push(name);
    if(name==='frt_bootstrap'){
     if(denied)throw Object.assign(Error('private account'),{status:403});
@@ -74,8 +75,8 @@ test('SEC14 signed existing request uses only server-restricted detail and valid
  assert.equal(r.checks.length,4);
  assert.ok(r.checks.every(x=>x.status==='PASS'));
  assert.deepEqual(f.calls.filter(x=>x!=='context'),
- ['frt_bootstrap','frt_board_dashboard_safe','frt_board_list_safe',
-  'frt_liquidation_aging_company','frt_bootstrap','frt_restricted_request_detail']);
+ ['frt_bootstrap','frt_board_dashboard_safe','frt_liquidation_aging_company',
+  'frt_board_list_safe','frt_bootstrap','frt_restricted_request_detail']);
  assert.ok(!f.calls.some(x=>typeof x==='string'&&
    /^(frt_get_request|frt_list_requests|frt_dashboard|frt_request_action)$/.test(x)));
  const safe=sanitizeSEC14SignedRead(r);
@@ -122,7 +123,7 @@ test('SEC14 app clears reports on workspace transitions, signout and stale sessi
  assert.match(app,/case 'security-sec14-readonly'/);
  assert.match(app,/case 'security-sec14-copy'/);
  assert.match(app,/state\.sec14Result=null;state\.sec14RunId\+\+;state\.sec14Busy=false;/);
- assert.ok(app.includes("fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery,\n   includeAllCompanies:state.frtFinanceView==='tracker'}"));
+ assert.ok(app.includes("fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery,\n   includeAllCompanies:state.frtFinanceView==='tracker',includeOpex:state.frtFinanceView==='opex'"));
  const adapter=readFileSync(new URL('../fund-tracker-native.js',import.meta.url),'utf8');
  assert.ok(adapter.includes('return loadFRTFinanceReadOnly({'));
 });

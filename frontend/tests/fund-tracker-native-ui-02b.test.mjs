@@ -22,7 +22,7 @@ test('native fallback exposes active and archived register filters and the refer
  assert.equal((html.match(/data-frt-section="(?:notifications|archive)"/g)||[]).length,2);
  assert.match(html,/id="frt-register-list" name="list"[\s\S]*?value="archived"/);
  assert.match(html,/id="frt-register-company" name="in"/);
- assert.match(html,/disabled title="Bulk fund-request import is not connected"><svg/);
+ assert.match(html,/data-action="frt-bulk-import" (?:disabled )?title="[^"]+"><svg/);
 });
 test('native fallback presents deadline alerts before the overview and the register last',()=>{
  const html=renderFundTrackerNative({result:report});

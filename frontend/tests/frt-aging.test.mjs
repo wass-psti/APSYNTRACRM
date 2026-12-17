@@ -1,3 +1,4 @@
+import {rejectRequestControls} from './support-frt-request-controls.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
@@ -18,7 +19,7 @@ function fixture(aging=base){
  const auth={userId:user,async getVerifiedUser(){return {id:user}}};
  const rpcCalls=[];
  const api={async context(){return {user_id:user,workspace_id:ws,profile:{status:'active'}}},
-  async rpc(name,args){rpcCalls.push([name,args]);
+  async rpc(name,args){rejectRequestControls(name);rpcCalls.push([name,args]);
    if(name==='frt_bootstrap')return {membership:{user_id:user,workspace_id:ws,
     role:'GENERAL_MANAGER',enabled:true,status:'active'},
     companies:[{code:'WAO',name:'Watchdog OPC'},{code:'WASS',name:'Another company'}]};

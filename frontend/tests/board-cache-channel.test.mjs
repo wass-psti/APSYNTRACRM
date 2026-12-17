@@ -249,7 +249,7 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  assert.ok(reads.has('frt_request_assignment'));
  assert.ok(reads.has('frt_liquidation_snapshot'));
  assert.ok(reads.has('frt_list_saved_recipients'));
- assert.equal(writes.length,89); // Includes the scoped Requestor create and three verified Material Sourcing board writes.
+ assert.equal(writes.length,94); // Includes the scoped Requestor create and three verified Material Sourcing board writes.
  assert.ok(writes.includes('mrh_requestor_register_create_v1'),'Requestor material creation must invalidate board readback after commit.');
  assert.ok(writes.includes('apsyntra_auxiliary_access_set_v1'),'Application-entry changes must invalidate signed access and management snapshots.');
  for(const name of ['toolbox_issues_create_issue','toolbox_issues_update_issue','toolbox_issues_add_update','toolbox_issues_create_subitem','toolbox_issues_update_subitem',

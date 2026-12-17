@@ -180,7 +180,7 @@ export function FundTrackerRequestWizard(props: Props) {
           <small>Provide context and justification for this expense</small>
         </div>
         <Field label="Order/Project No." optional name="orderIntakeNo" placeholder="e.g., OI-2026-001" hint="Reference for tracking" />
-        <div class="frt-wizard-field"><label for="frt-on-behalf-disabled">On Behalf Of <small>Optional</small></label><input id="frt-on-behalf-disabled" disabled placeholder="Submitting for someone else is not available yet" /></div>
+        <div class="frt-wizard-field"><label for="frt-wizard-onBehalfOf">On Behalf Of <small>Optional</small></label><input id="frt-wizard-onBehalfOf" name="onBehalfOf" type="text" minlength={2} maxlength={120} autocomplete="off" placeholder="Name of the person this is for" /><small>You remain the requestor of this request.</small></div>
         <Show when={props.editing}><p class="frt-wizard-source-note">Saving updates this request and keeps its voucher number.</p></Show>
       </section>
     </div>

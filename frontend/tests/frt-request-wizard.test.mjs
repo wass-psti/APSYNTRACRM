@@ -32,7 +32,7 @@ test('no false saved-account or QR upload persistence is advertised',()=>{
  const html=renderFRTRequestWizard({companies,selectedCompany:'WAO'});
  assert.match(html,/Loading saved accounts/);
  assert.match(html,/data-frt-upload-qr disabled/);
- assert.match(html,/Proxy submission not connected/);
+ assert.match(html,/name="onBehalfOf"[^>]+maxlength="120"/);
  assert.match(html,/type="file"[^>]+disabled/);
 });
 test('form payload maps every category and supported optional field, excluding unsupported controls',()=>{

@@ -13,7 +13,7 @@ export function RegistryFilters(props: { model: any; searchQuery?: string }) {
   return (
     <form class="frt-ref-filters frt-ui-filters" data-frt-search-form>
       <Show when={!model().archived}>
-        <div class="frt-ui-field is-search"><label for="frt-request-search">Search</label><input id="frt-request-search" name="search" type="search" maxLength={120} value={props.searchQuery || ""} placeholder="Request or voucher" /></div>
+        <div class="frt-ui-field is-search"><label for="frt-request-search">Search</label><input id="frt-request-search" name="search" type="search" maxLength={120} value={props.searchQuery || ""} placeholder="Request, voucher or requestor" /></div>
       </Show>
       <div class="frt-ui-field"><label for="frt-register-list">Show</label><select id="frt-register-list" name="list" value={model().archived ? "archived" : "active"}><option value="active">Active requests</option><option value="archived">Archived requests</option></select></div>
       <div class="frt-ui-field"><label for="frt-register-company">Company</label><select id="frt-register-company" name="in" value={model().companyFilter || ""}><option value="">All companies</option><For each={model().companies}>{(company: any) => <option value={company.code}>{company.code}</option>}</For></select></div>

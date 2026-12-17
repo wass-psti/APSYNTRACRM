@@ -1,3 +1,4 @@
+import {rejectRequestControls} from './support-frt-request-controls.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -24,7 +25,7 @@ function fixture({denied=false,wrongMember=false,stale=false,badCount=false,
   async context(){calls.push('context');return {
    user_id:user,workspace_id:ws,profile:{status:'active'}
   };},
-  async rpc(name,args){
+  async rpc(name,args){rejectRequestControls(name);
    calls.push({name,args});
    if(name==='frt_bootstrap'){
     if(denied)throw Object.assign(Error('internal secret'),{status:403});
@@ -55,7 +56,7 @@ test('authorized FRT board integration reads only signed domain RPCs and removes
  assert.equal(report.summary.total_requests,1);
  assert.equal(report.requests.length,1);
  assert.deepEqual(f.calls.filter(x=>typeof x==='object').map(x=>x.name),
-   ['frt_bootstrap','frt_board_dashboard_safe','frt_board_list_safe','frt_liquidation_aging_company']);
+   ['frt_bootstrap','frt_board_dashboard_safe','frt_liquidation_aging_company','frt_board_list_safe']);
  assert.ok(!f.calls.some(x=>typeof x==='object'&&/create|update|delete|admin_set|request_action/i.test(x.name)));
  assert.equal(report.writesAttempted,0);
  const out=JSON.stringify(report);
@@ -72,7 +73,7 @@ test('authorized FRT board integration reads only signed domain RPCs and removes
 test('intercompany ledger snapshot is loaded only when the OPEX view requests it',async()=>{
  const f=fixture();
  const original=f.api.rpc.bind(f.api);
- f.api.rpc=async(name,args)=>{
+ f.api.rpc=async(name,args)=>{rejectRequestControls(name);
   if(name==='frt_ic_snapshot'){f.calls.push({name,args});return {};}
   return original(name,args);
  };
@@ -156,7 +157,7 @@ test('blocked board UI never renders request content or permission-changing cont
 test('SEC12 is attached only to the existing named FRT board and keeps no finance data after logout',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/moduleByBoardName\(b\.name\)\?\.key==='frt'/);
- assert.ok(app.includes("fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery,\n   includeAllCompanies:state.frtFinanceView==='tracker'}"));
+ assert.ok(app.includes("fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery,\n   includeAllCompanies:state.frtFinanceView==='tracker',includeOpex:state.frtFinanceView==='opex'"));
  const adapter=readFileSync(new URL('../fund-tracker-native.js',import.meta.url),'utf8');
  assert.ok(adapter.includes('return loadFRTFinanceReadOnly({'));
  assert.match(app,/state\.frtFinance=null;state\.frtFinanceBusy=false/);
@@ -168,7 +169,7 @@ test('SEC12 is attached only to the existing named FRT board and keeps no financ
 test('SEC14 safe dashboard/list never downgrade to financial-data-bearing legacy RPCs',async()=>{
  const f=fixture();
  const original=f.api.rpc.bind(f.api),requested=[];
- f.api.rpc=async(name,args)=>{
+ f.api.rpc=async(name,args)=>{rejectRequestControls(name);
   requested.push(name);
   if(name==='frt_board_dashboard_safe')return {
    total_requests:1,pending:1,in_progress:0,completed:0,pending_liquidation_count:0
@@ -183,14 +184,14 @@ test('SEC14 safe dashboard/list never downgrade to financial-data-bearing legacy
  const response=await loadFRTFinanceReadOnly(f);
  assert.equal(response.status,'PASS');
  assert.equal(response.requests.length,1);
- assert.deepEqual(requested,['frt_bootstrap','frt_board_dashboard_safe','frt_board_list_safe','frt_liquidation_aging_company']);
+ assert.deepEqual(requested,['frt_bootstrap','frt_board_dashboard_safe','frt_liquidation_aging_company','frt_board_list_safe']);
  assert.equal(response.writesAttempted,0);
 });
 
 test('SEC14 unavailable safe endpoint fails closed without a legacy fallback',async()=>{
  const f=fixture();const calls=[];
  const original=f.api.rpc.bind(f.api);
- f.api.rpc=async(name,args)=>{
+ f.api.rpc=async(name,args)=>{rejectRequestControls(name);
   calls.push(name);
   if(name==='frt_bootstrap')return original(name,args);
   throw Object.assign(Error('RPC missing'),{code:'PGRST202'});
@@ -204,7 +205,7 @@ test('SEC14 unavailable safe endpoint fails closed without a legacy fallback',as
 
 test('SEC14 production board entry always requests server-restricted reads',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- assert.ok(app.includes("fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery,\n   includeAllCompanies:state.frtFinanceView==='tracker'}"));
+ assert.ok(app.includes("fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery,\n   includeAllCompanies:state.frtFinanceView==='tracker',includeOpex:state.frtFinanceView==='opex'"));
  const adapter=readFileSync(new URL('../fund-tracker-native.js',import.meta.url),'utf8');
  assert.ok(adapter.includes('return loadFRTFinanceReadOnly({'));
  assert.doesNotMatch(readFileSync(new URL('../frt-finance-readonly.js',import.meta.url),'utf8'),
@@ -232,7 +233,7 @@ test('financial aggregates use only the signed selected company and expose aggre
 
 test('older signed dashboard projections preserve tracker availability without aggregate fields',async()=>{
  const f=fixture(),original=f.api.rpc.bind(f.api);
- f.api.rpc=async(name,args)=>{
+ f.api.rpc=async(name,args)=>{rejectRequestControls(name);
   if(name==='frt_board_dashboard_safe'){
    const dashboard=await original(name,args);
    return Object.fromEntries(Object.entries(dashboard).filter(([key])=>
@@ -290,7 +291,7 @@ function registerRow(company,index,extra={}){
 }
 function registerFixture(pages,options={}){
  const f=fixture({companies:registerCompanies,...options}),original=f.api.rpc.bind(f.api);
- f.api.rpc=async(name,args)=>{
+ f.api.rpc=async(name,args)=>{rejectRequestControls(name);
   if(name==='frt_board_list_safe'){
    f.calls.push({name,args});
    const page=pages[args.p_company];

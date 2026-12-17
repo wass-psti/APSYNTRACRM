@@ -177,7 +177,7 @@ export function renderFRTRequestWizard({companies=[],requestDate='',editing=fals
  <textarea id="frt-wizard-description" name="description" rows="4" required maxlength="2500" placeholder="Describe the purpose, project details, or requirements..."></textarea><small>Provide context and justification for this expense</small></div>
  <div class="frt-wizard-grid">${field('Order / Project No. (optional)','orderIntakeNo',{placeholder:'e.g., OI-2026-001'})}
  <div class="frt-wizard-field"><label>Check Number <small>Optional</small></label><div class="frt-wizard-optional-note">Set in Basic Info</div></div></div>
- <div class="frt-wizard-field"><label for="frt-on-behalf-disabled">On Behalf Of <small>Optional</small></label><input id="frt-on-behalf-disabled" disabled placeholder="Proxy submission not connected"/></div>
+ <div class="frt-wizard-field"><label for="frt-wizard-onBehalfOf">On Behalf Of <small>Optional</small></label><input id="frt-wizard-onBehalfOf" name="onBehalfOf" type="text" minlength="2" maxlength="120" autocomplete="off" placeholder="Name of the person this is for" /><small>You remain the requestor of this request.</small></div>
  <p class="frt-wizard-helper">${editing?'Saving updates this selected request without creating a new voucher.':'Submitting creates one signed financial request, with the initial filing status Not Filed.'}</p>
  </section></div>
  <p class="frt-wizard-helper" data-frt-draft-status role="status" aria-live="polite">Draft autosaves locally every 10 seconds for 24 hours. Bank account numbers and QR files are not stored. Duplicate warnings are browser-local.</p>
@@ -289,7 +289,7 @@ export function enhanceFRTRequestWizard(view){
    disposed=true;observer.disconnect();progress?.dispose();progress=null;
   });
   observer.observe(view.parentNode,{childList:true});
-  void import('./fund-tracker-solid-host.js?v=cp-frt-reference-ui-01-20261217').then(async host=>{
+  void import('./fund-tracker-solid-host.js?v=cp-frt-request-controls-02a-20261217').then(async host=>{
    if(disposed||!view.isConnected)return;
    const mounted=await host.mountFundTrackerWizardProgress(progressHost,{step:getStep(),editing:view.querySelector('[data-frt-wizard-mode]')?.dataset.frtWizardMode==='edit'});
    if(disposed||!view.isConnected){mounted?.dispose();return;}
@@ -322,7 +322,7 @@ export function restoreFRTWizardDraft(view,draft,{companies=[]}={}){
   departmentControl.value=FRT_DEPARTMENT_OPTIONS.includes(draft.department)?draft.department:'';
  }
  const fields=['companyCode','requestDate','dateNeeded','fundSource','checkNo',
-  'description','orderIntakeNo','recipientName','recipientBank',...PO_EXPENSE_FIELDS];
+  'description','orderIntakeNo','onBehalfOf','recipientName','recipientBank',...PO_EXPENSE_FIELDS];
  for(const name of fields){
   const control=form.elements.namedItem(name);
   if(control&&typeof draft[name]==='string'){
@@ -372,6 +372,7 @@ export function collectFRTWizardRequest(formData){
   ...collectPoExpenseReference(formData),
   recipientName:String(formData.get('recipientName')||''),recipientBank:String(formData.get('recipientBank')||''),
   recipientAccount:String(formData.get('recipientAccount')||''),
+  onBehalfOf:String(formData.get('onBehalfOf')||''),
   items
  };
 }

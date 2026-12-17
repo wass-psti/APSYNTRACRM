@@ -202,18 +202,51 @@ function IntercompanyMatrix(props: { result: any }) {
   );
 }
 
+const isoDay = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+/** Filed-date presets. Finance and Admin only; the database enforces the same rule. */
+const presets = () => {
+  const now = new Date(), year = now.getFullYear(), month = now.getMonth(), to = isoDay(now);
+  return [["All time", "", ""], ["Month", isoDay(new Date(year, month, 1)), to], ["Quarter", isoDay(new Date(year, month - month % 3, 1)), to], ["YTD", isoDay(new Date(year, 0, 1)), to]];
+};
+
+function OpexRange(props: { from: string; to: string }) {
+  const [from, setFrom] = createSignal(props.from);
+  const [to, setTo] = createSignal(props.to);
+  return <>
+    <div class="frt-segments" role="group" aria-label="Date filed"><FundTrackerIcon name="calendar" size={15} />
+      <For each={presets()}>{([label, start, end]) => <button type="button" data-frt-local data-action="frt-opex-range" data-from={start} data-to={end}
+        aria-pressed={props.from === start && props.to === end}>{label}</button>}</For></div>
+    <div class="frt-opex-dates"><label><span class="sr-only">Filed from</span><input type="date" data-frt-local value={props.from} max={to() || undefined} onInput={(event) => setFrom(event.currentTarget.value)} /></label>
+      <i aria-hidden="true">–</i><label><span class="sr-only">Filed to</span><input type="date" data-frt-local value={props.to} min={from() || undefined} onInput={(event) => setTo(event.currentTarget.value)} /></label>
+      <button type="button" data-frt-local class="frt-ref-action" data-action="frt-opex-range" data-from={from()} data-to={to()} disabled={!from() || !to() || from() > to()}>Apply</button></div>
+  </>;
+}
+
+function DepartmentMatrix(props: { departments: { department: string; count: number; requestedAmount: string; spentAmount: string }[] }) {
+  return <div class="frt-opex-departments"><table>
+    <thead><tr><th scope="col">Department</th><th scope="col">Requests</th><th scope="col">Requested</th><th scope="col">Liquidated</th><th scope="col">Used</th></tr></thead>
+    <tbody><For each={props.departments}>{(row) => {
+      const used = () => utilization({ requestedTotal: row.requestedAmount, spentTotal: row.spentAmount });
+      return <tr><th scope="row">{row.department}</th><td>{row.count}</td><td>₱{formatAmount(row.requestedAmount)}</td><td>₱{formatAmount(row.spentAmount)}</td>
+        <td><progress max="100" value={Math.min(100, (used() || 0) / 100)} aria-label={row.department + " budget used"} />{percentLabel(used())}</td></tr>;
+    }}</For></tbody></table></div>;
+}
+
 const ranges = [["Month", 1], ["Quarter", 3], ["6 Months", 6]] as const;
 
 export function FundTrackerOpexAnalytics(props: { result: any }) {
   const summary = () => props.result.summary || {};
   const analytics = () => props.result.analytics;
+  const opex = () => props.result.opex;
+  const finance = () => !!opex()?.departments;
+  const departments = () => opex()?.departments || [];
   const [range, setRange] = createSignal(6);
   const requested = () => amountCents(analytics()?.requestedTotal);
   const spent = () => amountCents(analytics()?.spentTotal);
   const variance = () => requested() - spent();
   const used = () => utilization(analytics());
   const pending = () => count(summary().pending_liquidation_count);
-  const months = () => (Array.isArray(analytics()?.monthlyTrend) ? analytics().monthlyTrend : []).slice(-range());
+  const months = () => (Array.isArray(analytics()?.monthlyTrend) ? analytics().monthlyTrend : []).slice(finance() ? 0 : -range());
   const categories = () => Array.isArray(analytics()?.topCategories) ? analytics().topCategories : [];
   const code = () => props.result.companyCode;
   const cards = () => [
@@ -224,6 +257,7 @@ export function FundTrackerOpexAnalytics(props: { result: any }) {
   ];
   const trendCsv = () => downloadCsv("opex-trend-" + code() + "-" + today() + ".csv", [["Month", "Requested (PHP)", "Liquidated (PHP)"], ...months().map((month: any) => [month.month, month.requestedAmount, month.spentAmount])]);
   const categoryCsv = () => downloadCsv("opex-categories-" + code() + "-" + today() + ".csv", [["Category", "Requested (PHP)"], ...categories().map((item: any) => [item.category, item.requestedAmount])]);
+  const departmentCsv = () => downloadCsv("opex-departments-" + code() + "-" + today() + ".csv", [["Department", "Requests", "Requested (PHP)", "Liquidated (PHP)"], ...departments().map((row: any) => [row.department, row.count, row.requestedAmount, row.spentAmount])]);
   const obligations = () => Array.isArray(props.result.icSnapshot?.obligations) ? props.result.icSnapshot.obligations : [];
   const registerCsv = () => downloadCsv("ic-register-" + today() + ".csv", [["Reference", "Type", "Creditor", "Debtor", "Principal", "Settled", "Outstanding", "Due", "Risk"],
     ...obligations().map((row: any) => [row.reference, row.kind, row.creditorCode, row.debtorCode, row.principalAmount, row.settledAmount, row.outstandingAmount, row.dueOn || "", row.riskStatus])]);
@@ -232,8 +266,10 @@ export function FundTrackerOpexAnalytics(props: { result: any }) {
       <header class="frt-opex-bar">
         <div><h2><FundTrackerIcon name="layout-dashboard" size={20} strokeWidth={2.2} />OPEX Analytics</h2><small>Financial command center · {code()}</small></div>
         <div class="frt-opex-tools">
-          <div class="frt-segments" role="group" aria-label="Trend period"><FundTrackerIcon name="calendar" size={15} />
-            <For each={ranges}>{([label, size]) => <button type="button" data-frt-local aria-pressed={range() === size} onClick={() => setRange(size)}>{label}</button>}</For></div>
+          <Show when={finance()} fallback={<div class="frt-segments" role="group" aria-label="Trend period"><FundTrackerIcon name="calendar" size={15} />
+            <For each={ranges}>{([label, size]) => <button type="button" data-frt-local aria-pressed={range() === size} onClick={() => setRange(size)}>{label}</button>}</For></div>}>
+            <Show when={opex().from + "|" + opex().to} keyed>{(_key) => <OpexRange from={opex().from} to={opex().to} />}</Show>
+          </Show>
           <button type="button" class="frt-ref-action" data-action="frt-finance-ledger"><FundTrackerIcon name="list" size={16} />Open Intercompany Ledger</button>
           <button type="button" data-frt-local class="frt-ref-action" onClick={registerCsv} disabled={!obligations().length} title="Download the intercompany register as CSV"><FundTrackerIcon name="download" size={16} />IC Register</button>
         </div>
@@ -250,8 +286,10 @@ export function FundTrackerOpexAnalytics(props: { result: any }) {
         </Panel>
       </div>
       <div class="frt-opex-grid">
-        <Panel title="Department Performance Matrix" description="Budget and spending by department" icon="building-2">
-          <OpexUnavailable title="Department totals are not available" explanation="Fund Tracker does not report budgets or spending by department yet." />
+        <Panel title="Department Performance Matrix" description="Requested and liquidated by department" icon="building-2" onDownload={departments().length ? departmentCsv : undefined}>
+          <Show when={departments().length} fallback={<OpexUnavailable title={finance() ? "No requests in this period" : "Department totals are not available"}
+            explanation={finance() ? "Choose a wider date range to see department totals." : opex() ? "Finance and administrators can see department totals." : "Department totals need the Fund Tracker database update."} />}>
+            <DepartmentMatrix departments={departments()} /></Show>
         </Panel>
         <Panel title="Burn Rate Analysis" description="Spending velocity over time">
           <Show when={months().length} fallback={<OpexUnavailable title="No monthly figures" explanation="Monthly totals are not available for this company yet." />}><FundTrackerTrend months={months()} spentOnly height={300} /></Show>
@@ -259,7 +297,7 @@ export function FundTrackerOpexAnalytics(props: { result: any }) {
       </div>
       <FundTrackerLiquidationAging result={props.result} />
       <IntercompanyMatrix result={props.result} />
-      <p class="frt-exec-disclosure">Net position is the total of active, non-archived requests, not an approved budget. Budget used compares liquidated with requested amounts. Liquidated figures are the latest submitted liquidations, not proof of a bank payment.</p>
+      <p class="frt-exec-disclosure">Net position is the total requested, not an approved budget. {opex() ? "Archived requests are included and deleted ones are not. Dates use the day each request was filed." : "Archived requests are not included."} Budget used compares liquidated with requested amounts. Liquidated figures are the latest submitted liquidations, not proof of a bank payment.</p>
     </section>
   );
 }

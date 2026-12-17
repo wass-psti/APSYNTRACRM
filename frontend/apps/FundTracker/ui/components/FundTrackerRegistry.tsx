@@ -1,7 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal } from "solid-js";
 import {
   friendlyStatus, registryStatusLabel, registryStatusTone, frtReferenceActions, registryAmountLabel, registryLiquidationLabel,
-  registryLiquidationTone, registryDateLabel, registryAgeDays, sortRegistryRows,
+  registryLiquidationTone, frtFinanceRole, frtInitials, registryDateLabel, registryAgeDays, sortRegistryRows,
 } from "../../registry-model.js";
 import { frtRoleDisplayLabel } from "../../../../frt-role-choices.js";
 import { FundTrackerIcon } from "./FundTrackerIcon";
@@ -64,7 +64,7 @@ function RegistryRow(props: { row: any; result: any; model: any; detailBusy?: bo
       <td><Show when={liquidation() !== "—"} fallback={<span class="frt-ref-none">—</span>}><span class={"frt-ref-liquidation is-" + registryLiquidationTone(props.row)}>{liquidation()}</span></Show></td>
       <td><button type="button" data-slot="button" class={"frt-ref-filing " + (filed() ? "is-filed" : "is-unfiled")} data-action="frt-filing-toggle" data-request-id={props.row.requestId || ""} title="Click to update filing status"><Show when={filed()}><FundTrackerIcon name="square-check" size={14} /></Show>{filed() ? "Filed" : "Not Filed"}</button></td>
       <td class="frt-ref-date"><span>{registryDateLabel(props.row.dateNeeded)}</span><Show when={age() > 0}><small class={age() >= 14 ? "is-late" : ""}>{age()}d ago</small></Show></td>
-      <td class="frt-ref-private">—</td>
+      <td class="frt-ref-requestor"><Show when={props.row.requestor} fallback={<span class="frt-ref-none">—</span>}><div><i aria-hidden="true">{frtInitials(props.row.requestor)}</i><span>{props.row.requestor}<Show when={props.row.onBehalfOf}><small>For {props.row.onBehalfOf}</small></Show></span></div></Show></td>
       <td><RequestActions row={props.row} role={props.result.role} detailBusy={props.detailBusy} /></td>
     </tr>
   );
@@ -81,11 +81,12 @@ function ArchivedRequests(props: { model: any; role: string }) {
       return (!query || text.includes(query)) && (!status() || rowStatus === status());
     });
   };
+  const detailed = () => (props.model.archive?.requests || []).some((row: any) => row.amount !== undefined);
   const statuses = (): string[] => Array.from(new Set<string>((props.model.archive?.requests || []).map((row: any) => String(row.status || "").toUpperCase()).filter(Boolean))).sort();
   return (
     <section class="frt-archive-panel frt-archive-workspace" aria-label="Archived Fund Tracker requests" data-frt-solid-archive>
       <header class="frt-archive-header"><div class="frt-archive-heading"><span class="frt-archive-mark"><FundTrackerIcon name="archive" /></span><div><p class="frt-archive-eyebrow">Fund Tracker · Record retention</p><h3>Archived Fund Requests</h3><p>Review retained requests without mixing them into the active register.</p></div></div><div class="frt-archive-stat"><strong>{count(rows().length)}</strong><span>Archived requests</span></div></header>
-      <div class="frt-archive-note"><FundTrackerIcon name="info" /><p>Archived requests for <strong>{props.model.companyFilter || "All companies"}</strong> are hidden from the active tracker. Voucher, liquidation and audit history are retained.</p></div>
+      <div class="frt-archive-note"><FundTrackerIcon name="info" /><p>Archived requests for <strong>{props.model.companyFilter || "All companies"}</strong> are hidden from the active tracker but still count in OPEX Analytics. Voucher, liquidation and audit history are retained.</p></div>
       <Show when={props.model.archive?.error}><p class="frt-archive-error" role="alert">{props.model.archive.error}</p></Show>
       <Show when={props.model.archive?.busy && !props.model.archive?.loaded}><p class="frt-ref-loading" role="status">Loading archived requests…</p></Show>
       <Show when={props.model.archive?.loaded && !props.model.archive?.busy && rows().length === 0}><p class="frt-archive-empty" role="status">No archived requests match the current filters.</p></Show>
@@ -95,15 +96,17 @@ function ArchivedRequests(props: { model: any; role: string }) {
         <p class="frt-archive-results" role="status" aria-live="polite">Showing {rows().length} of {(props.model.archive?.requests || []).length} archived requests</p>
       </div>
       <div class="frt-archive-table-scroll" role="region" tabIndex={0} aria-label="Archived requests table">
-        <table class="frt-archive-table"><thead><tr><th scope="col">Request</th><Show when={!props.model.companyFilter}><th scope="col">Company</th></Show><th scope="col">Voucher</th><th scope="col">Status</th><th scope="col">Liquidation</th><th scope="col">Date needed</th><th scope="col">Archived</th><th scope="col">Action</th></tr></thead>
+        <table class="frt-archive-table"><thead><tr><th scope="col">Request</th><Show when={!props.model.companyFilter}><th scope="col">Company</th></Show><Show when={detailed()} fallback={<><th scope="col">Voucher</th><th scope="col">Status</th><th scope="col">Liquidation</th><th scope="col">Date needed</th></>}><th scope="col">Amount</th></Show><th scope="col">Archived</th><Show when={detailed()}><th scope="col">By</th></Show><th scope="col">Action</th></tr></thead>
           <tbody><For each={rows()}>{(row: any) => <tr data-frt-archive-row data-frt-origin-company={row.companyCode}>
-            <td data-label="Request"><strong>{row.title || "Untitled request"}</strong></td>
+            <td data-label="Request"><strong>{row.title || "Untitled request"}</strong><Show when={detailed()}><small>{row.voucher || "—"} · {archiveStatusLabel(row.status)}</small></Show></td>
             <Show when={!props.model.companyFilter}><td data-label="Company">{row.companyCode || "—"}</td></Show>
-            <td data-label="Voucher"><span class="frt-archive-voucher">{row.voucher || "—"}</span></td>
+            <Show when={detailed()}><td data-label="Amount" class="frt-archive-amount">{registryAmountLabel(row, props.role)}</td></Show>
+            <Show when={!detailed()}><td data-label="Voucher"><span class="frt-archive-voucher">{row.voucher || "—"}</span></td>
             <td data-label="Status"><span class={"frt-archive-status-badge is-" + registryStatusTone({status: row.status})}>{archiveStatusLabel(row.status)}</span></td>
             <td data-label="Liquidation"><span class="frt-archive-secondary">{archiveStatusLabel(row.liquidationStatus)}</span></td>
-            <td data-label="Date needed">{row.dateNeeded || "—"}</td><td data-label="Archived">{archiveDateLabel(row.archivedAt)}</td>
-            <td data-label="Action"><Show when={props.role === "GENERAL_MANAGER"} fallback={<span class="frt-archive-readonly">View only</span>}><button type="button" class="frt-archive-restore" data-action="frt-archive-restore" data-request-id={row.requestId} data-company-code={row.companyCode} aria-label={"Restore " + (row.voucher || row.title || "archived request")}><FundTrackerIcon name="rotate-ccw" /><span>Recover</span></button></Show></td>
+            <td data-label="Date needed">{row.dateNeeded || "—"}</td></Show><td data-label="Archived">{archiveDateLabel(row.archivedAt)}</td><Show when={detailed()}><td data-label="By">{row.archivedBy || "—"}</td></Show>
+            <td data-label="Action"><Show when={detailed() ? frtFinanceRole(props.role) : props.role === "GENERAL_MANAGER"} fallback={<span class="frt-archive-readonly">View only</span>}><button type="button" class="frt-archive-restore" data-action="frt-archive-restore" data-request-id={row.requestId} data-company-code={row.companyCode} aria-label={"Restore " + (row.voucher || row.title || "archived request")}><FundTrackerIcon name="rotate-ccw" /><span>Recover</span></button>
+              <Show when={detailed()}><button type="button" class="frt-archive-remove" data-action="frt-request-delete" data-request-id={row.requestId} data-company-code={row.companyCode} disabled={row.deleteBlock !== null} title={row.deleteBlock === null ? "Permanently remove" : "Released or liquidated requests are kept"} aria-label={"Permanently remove " + (row.voucher || row.title || "archived request")}><FundTrackerIcon name="trash-2" size={17} /></button></Show></Show></td>
           </tr>}</For></tbody>
         </table>
       </div>
@@ -164,7 +167,7 @@ export function FundTrackerRegistry(props: { result: any; model: any; detailBusy
       <Show when={model().archived} fallback={
         <>
           <Show when={model().registerAvailable && (result().register?.limitedCompanies?.length || 0) > 0}>
-            <p class="frt-lifecycle-note" role="status">Showing the latest {count(result().register.visibleLimitPerCompany)} requests for {result().register.limitedCompanies.join(", ")}. Use Filters to search for older ones.</p>
+            <p class="frt-lifecycle-note" role="status" hidden={result().register?.canLoadMore}>Showing the latest {count(result().register.visibleLimitPerCompany)} requests for {result().register.limitedCompanies.join(", ")}. Use Filters to search for older ones.</p>
           </Show>
           <div class="frt-ref-table-scroll" role="region" tabIndex={0} aria-label="Fund requests table">
             <table class="frt-ref-table" data-frt-solid-table>
@@ -187,6 +190,10 @@ export function FundTrackerRegistry(props: { result: any; model: any; detailBusy
               </tbody>
             </table>
           </div>
+          <Show when={result().register?.canLoadMore}>
+            <div class="frt-ref-load-more"><button type="button" data-slot="button" class="frt-ref-action" data-action="frt-register-more" disabled={!!props.busy}>Load More</button>
+              <span>{result().register.requests.length} of {result().register.matching} loaded</span></div>
+          </Show>
           <footer class="frt-ref-table-footer">
             <div>Showing {firstRow()}–{lastRow()} of {model().filteredRows.length}</div>
             <nav class="frt-ref-pagination" aria-label="Fund request pages">

@@ -136,3 +136,17 @@ for scenario in identical-bank conflicting-bank release-versus-reversal; do
  [[ "$(scalar "SELECT count(*) FROM public.frt_requests WHERE id='$req' AND status='DONE' AND finance_approved_at IS NOT NULL AND transfer_confirmed_at IS NULL")" == 1 ]]
  echo "02A new-format concurrency PASS: $scenario"
 done
+
+# CP-FRT-REQUEST-CONTROLS-02A — delete, archive, import, On Behalf Of, register and OPEX.
+psql_in -q < sql/tests/cp-frt-request-controls-02a-fixture.sql
+for migration in 20261209094615_cp_frt_request_optional_payee 20261211043850_cp_frt_reference_02l_atomic_edit \
+ 20261211115956_cp_frt_requestor_edit_01a_activation 20261215104946_cp_frt_oi_po_vat_01b_linkage; do
+ psql_in -q < "supabase/migrations/$migration.sql"
+done
+# The edit migrations predate the approval stages; reinstate the current safe list.
+awk '/FUNCTION public.frt_board_list_safe/{p=1} p{print} p&&/\$function\$;/{exit}' \
+ supabase/migrations/20261216180002_cp_frt_approval_workflow_02a.sql | psql_in -q
+# Applied twice: an interrupted hand-run must be safe to repeat.
+for _ in 1 2; do psql_in -q < supabase/migrations/20261217200000_cp_frt_request_controls_02a.sql; done
+psql_in -q < sql/tests/cp-frt-request-controls-02a-disposable.sql >/dev/null
+echo "CP-FRT-REQUEST-CONTROLS-02A role, deletion, import and OPEX acceptance passed."

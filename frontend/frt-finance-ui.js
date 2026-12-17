@@ -1,11 +1,11 @@
 import {FUND_TRACKER_NAV} from './fund-tracker-application.js';
-import {projectFundTrackerRegistry,statusTone,friendlyStatus,registryStatusLabel,registryStatusTone,frtReferenceActions,registryAmountLabel,registryLiquidationLabel,registryLiquidationTone,registryDateLabel,registryAgeDays} from './apps/FundTracker/registry-model.js?v=cp-frt-reference-ui-01-20261217';
+import {frtFinanceRole,projectFundTrackerRegistry,statusTone,friendlyStatus,registryStatusLabel,registryStatusTone,frtReferenceActions,registryAmountLabel,registryLiquidationLabel,registryLiquidationTone,registryDateLabel,registryAgeDays} from './apps/FundTracker/registry-model.js?v=cp-frt-request-controls-02a-20261217';
 import {lucideMarkup} from './lucide-icons.js';
 import {frtRoleDisplayLabel} from './frt-role-choices.js';
-import {renderFRTComments,renderFRTActivityEvents} from './frt-collaboration-ui.js?v=cp-frt-reference-ui-01-20261217';
+import {renderFRTComments,renderFRTActivityEvents} from './frt-collaboration-ui.js?v=cp-frt-request-controls-02a-20261217';
 import {projectFRTWorkflowProgress} from './frt-workflow-progress.js';
 import {projectFRTApprovalStage} from './apps/FundTracker/approval-stage.js';
-import {renderFRTArchive} from './frt-archive-ui.js?v=cp-frt-reference-ui-01-20261217';
+import {renderFRTArchive} from './frt-archive-ui.js?v=cp-frt-request-controls-02a-20261217';
 /** FRT signed safe reads; only existing server-authorized date corrections mutate. */
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
@@ -365,6 +365,7 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
  const d=detailResult.detail,bank=detailResult.bankRelease,metadata=detailResult.presentation;
  const collab=detailResult.collaboration||{},actor=collab.actor||{};
  const id=escape(selectedRequestId);
+ const onBehalfOf=(result.requests||[]).find(row=>row.requestId===selectedRequestId)?.onBehalfOf||'';
  const approvalStage=projectFRTApprovalStage(d,bank);
  const approvalLabels={pending_finance_approval:'Pending Finance Approval',pending_gm_approval:'Pending GM Approval',approved_for_release:'Approved for Release',released:'Released',closed:'Closed',blocked:'Stuck',rejected:'Rejected'};
  const status=approvalLabels[approvalStage]||'Approval stage unavailable';
@@ -391,6 +392,7 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
   field('Submission history',String(balance.submissionCount),'history'):'';
  const info='<div class="frt-reference-info-grid">'+
   field('Requestor',metadata?.requestor,'user','is-blue')+
+  (onBehalfOf?field('On Behalf Of',onBehalfOf,'user'):'')+
   field('Date Needed',d.dateNeeded,'calendar','is-purple')+
   field('Fund Source Account',metadata?.fundSource,'building-2','is-green is-wide')+
   field('Voucher',d.voucher,'file-text')+field('Liquidation status',friendlyStatus(d.liquidationStatus),'receipt')+balanceFields+'</div>'+
@@ -545,14 +547,14 @@ export function renderFRTFinanceReadOnly({
   '<div class="frt-ref-toolbar" role="group" aria-label="Fund Tracker actions">'+
   tool('bell','','data-action="frt-ui-dialog" data-frt-section="notifications" aria-label="Notifications" title="Notifications"',{text:false,extra:' is-icon'})+
   tool('plus','New Fund Request','data-action="frt-ui-dialog" data-frt-section="new" title="Create an authorized fund request"',{extra:' is-primary'})+
-  tool('upload','Bulk Import','disabled title="Bulk fund-request import is not connected"')+
+  tool('upload','Bulk Import','data-action="frt-bulk-import"'+(frtFinanceRole(result.role)&&!busy?' title="Create requests from a CSV file"':' disabled title="Only Finance or an administrator can import requests"'))+
   tool('activity','','data-action="frt-ui-dialog" data-frt-section="activity" aria-label="Activity Log" title="View the activity-log panel"',{text:false,extra:' is-icon is-wide'})+
   '<button class="frt-ref-action is-icon is-wide" type="button" data-action="frt-ui-dialog" data-frt-section="archive" aria-label="Archive Storage" title="Open archived requests">'+frtReferenceIcon('archive')+
    (model.archiveCount>0?'<span class="frt-ref-badge" aria-hidden="true">'+model.archiveCount+'</span>':'')+'</button>'+
   tool('refresh-cw','','data-action="frt-finance-refresh" '+(busy?'disabled ':'')+'aria-label="Refresh Fund Released Tracker" title="Refresh"',{text:false,extra:' frt-ref-refresh'})+'</div></div>';
  const field=(id,label,control,extra='')=>'<div class="frt-ui-field'+extra+'"><label for="'+id+'">'+label+'</label>'+control+'</div>';
  html+='<div class="frt-filter-panel"><form class="frt-ref-filters frt-ui-filters" data-frt-search-form>'+
-  (model.archived?'':field('frt-request-search','Search','<input id="frt-request-search" name="search" type="search" maxlength="120" value="'+escape(searchQuery)+'" placeholder="Request or voucher">',' is-search'))+
+  (model.archived?'':field('frt-request-search','Search','<input id="frt-request-search" name="search" type="search" maxlength="120" value="'+escape(searchQuery)+'" placeholder="Request, voucher or requestor">',' is-search'))+
   field('frt-register-list','Show','<select id="frt-register-list" name="list"><option value="active">Active requests</option><option value="archived"'+(model.archived?' selected':'')+'>Archived requests</option></select>')+
   field('frt-register-company','Company','<select id="frt-register-company" name="in"><option value="">All companies</option>'+
    model.companies.map(c=>'<option value="'+escape(c.code)+'"'+(model.companyFilter===c.code?' selected':'')+'>'+escape(c.code)+'</option>').join('')+'</select>')+
@@ -572,7 +574,7 @@ export function renderFRTFinanceReadOnly({
   if(formatAmount(value)==='—')return '';
   return '₱'+((amountCents(value)+50n)/100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');
  };
- const requestedTotal=wholePesos(result.analytics?.requestedTotal);
+ const amountFor=status=>wholePesos({all:result.totals?.requested||result.analytics?.requestedTotal,completed:result.totals?.completed,in_progress:result.totals?.inProgress,BLOCKED:result.totals?.blockedCount?result.totals.blocked:''}[status]);
  const metrics=[
   ['Total Requests',summary.total_requests,'violet','trending-up','all'],
   ['Approved',summary.completed,'teal','circle-check','completed'],
@@ -583,7 +585,7 @@ export function renderFRTFinanceReadOnly({
   '<button type="button" class="frt-ref-metric frt-ref-metric-button frt-ref-'+tone+
    (filter===status&&status!=='all'?' is-selected':'')+'" data-action="frt-finance-filter-status" data-status="'+status+
    '" aria-pressed="'+String(filter===status)+'" title="'+escape(status==='BLOCKED'&&model.blockedPartial?'Counted from the most recent requests loaded for '+result.companyCode:label+' for '+result.companyCode)+
-   '"><span class="frt-ref-metric-copy"><span>'+label+'</span><strong>'+count(value)+'</strong>'+(status==='all'&&requestedTotal?'<small>'+requestedTotal+'</small>':'')+'</span>'+
+   '"><span class="frt-ref-metric-copy"><span>'+label+'</span><strong>'+count(value)+'</strong>'+(amountFor(status)?'<small>'+amountFor(status)+'</small>':'')+'</span>'+
    '<span class="frt-ref-metric-icon" aria-hidden="true">'+frtReferenceIcon(icon)+'</span></button>').join('')+'</div>';
  html+='<div class="frt-ref-analytics"><section class="frt-ref-chart"><header><strong>Status Distribution</strong>'+
   '<small>Breakdown by approval status · '+escape(result.companyCode)+'</small></header>'+chartDonut(summary)+
@@ -603,9 +605,9 @@ export function renderFRTFinanceReadOnly({
   html+='<div class="frt-register-archive" data-frt-register-archive>'+
    (saved.busy&&!saved.loaded?'<p class="frt-ref-loading" role="status">Loading archived requests…</p>':
     renderFRTArchive({requests:saved.requests||[],error:saved.error||'',companyCode:model.companyFilter||'All companies',
-     canRestore:result.role==='GENERAL_MANAGER',showCompany:!model.companyFilter}))+'</div></section>';
+     canRestore:saved.requests.some(row=>row.amount!==undefined)?frtFinanceRole(result.role):result.role==='GENERAL_MANAGER',showCompany:!model.companyFilter}))+'</div></section>';
  }else{
-  html+=(registerAvailable&&result.register.limitedCompanies.length?'<p class="frt-lifecycle-note" role="status">Showing the latest '+count(result.register.visibleLimitPerCompany)+' requests for '+escape(result.register.limitedCompanies.join(', '))+'. Use Filters to search for older ones.</p>':'')+
+  html+=(registerAvailable&&!result.register.canLoadMore&&result.register.limitedCompanies.length?'<p class="frt-lifecycle-note" role="status">Showing the latest '+count(result.register.visibleLimitPerCompany)+' requests for '+escape(result.register.limitedCompanies.join(', '))+'. Use Filters to search for older ones.</p>':'')+
    '<div class="frt-ref-table-scroll" role="region" tabindex="0" aria-label="Fund requests table"><table class="frt-ref-table"><thead><tr><th class="frt-ref-select"></th><th>Request Name</th><th class="frt-ref-amount">Amount</th><th>Voucher</th><th>Status</th>'+
    '<th>Liquidation</th><th>BPI BizLink</th><th>Date</th><th>Requestor</th><th>Actions</th></tr></thead><tbody>';
   html+=shown.map(r=>{
@@ -619,9 +621,9 @@ export function renderFRTFinanceReadOnly({
     '<td>'+(liquidation==='—'?'<span class="frt-ref-none">—</span>':'<span class="frt-ref-liquidation is-'+registryLiquidationTone(r)+'">'+liquidation+'</span>')+'</td>'+
     '<td><button type="button" class="frt-ref-filing '+(filed?'is-filed':'is-unfiled')+'" data-action="frt-filing-toggle" data-request-id="'+requestId+'" title="Click to update filing status">'+(filed?frtReferenceIcon('square-check')+'Filed':'Not Filed')+'</button></td>'+
     '<td class="frt-ref-date"><span>'+registryDateLabel(r.dateNeeded)+'</span>'+(age>0?'<small class="'+(age>=14?'is-late':'')+'">'+age+'d ago</small>':'')+'</td>'+
-    '<td class="frt-ref-private">—</td><td>'+renderFRTReferenceActions(r,result.role,detailBusy)+'</td></tr>';
+    '<td class="frt-ref-requestor">'+escape(r.requestor||'—')+(r.onBehalfOf?'<small>For '+escape(r.onBehalfOf)+'</small>':'')+'</td><td>'+renderFRTReferenceActions(r,result.role,detailBusy)+'</td></tr>';
   }).join('')||'<tr><td colspan="10" class="frt-ref-empty">'+(unified&&!registerAvailable?'Requests could not be loaded. Refresh to retry.':'No requests match the current filters.')+'</td></tr>';
-  html+='</tbody></table></div><footer class="frt-ref-table-footer">'+
+  html+='</tbody></table></div>'+(registerAvailable&&result.register.canLoadMore?'<div class="frt-ref-load-more"><button type="button" class="frt-ref-action" data-action="frt-register-more"'+(busy?' disabled':'')+'>Load More</button><span>'+result.register.requests.length+' of '+result.register.matching+' loaded</span></div>':'')+'<footer class="frt-ref-table-footer">'+
    '<div>Showing '+(filteredRows.length?currentPage*pageSize+1:0)+'–'+Math.min((currentPage+1)*pageSize,filteredRows.length)+' of '+filteredRows.length+'</div>'+
    '<nav class="frt-ref-pagination" aria-label="Fund request pages">'+
    '<button type="button" class="frt-ref-action" data-action="frt-finance-page" data-page="'+Math.max(0,currentPage-1)+'" '+
@@ -643,10 +645,10 @@ export function renderFRTFinanceReadOnly({
 }
 
 /** Presentation-only review; payloadMarkup comes from the existing escaped native field renderer. */
-export function renderFRTActionReview({label,title,voucher,status,payloadMarkup=''}){
+export function renderFRTActionReview({label,title,voucher,status,payloadMarkup='',note='This changes a financial request, and cannot be treated as a cosmetic board status.'}){
  const field=(name,value)=>'<div class="frt-action-review-card"><span>'+escape(name)+'</span><strong>'+escape(value||'—')+'</strong></div>';
  return '<div class="frt-action-review"><div class="frt-action-review-heading"><i aria-hidden="true">'+frtReferenceIcon('clipboard-list')+'</i><div><h3>'+escape(label)+'</h3><p>Review the selected request before confirming.</p></div></div>'+
   field('Fund request',title)+field('Voucher',voucher)+field('Current request status',friendlyStatus(status))+
   '<div class="frt-action-review-fields">'+payloadMarkup+'</div>'+
-  '<p class="note">This changes a financial request, and cannot be treated as a cosmetic board status.</p></div>';
+  '<p class="note">'+escape(note)+'</p></div>';
 }
