@@ -31,6 +31,7 @@ test('release evidence covers the whole package and detects hosted inventory cor
     await assert.rejects(verifyHosted(manifest, 'https://example.invalid', async url => {
       const path = decodeURIComponent(url.pathname.slice(1));
       if (path.endsWith('/__cf_release_missing_route__')) return new Response(fallbackHtml.replace('demo.css','missing.css'), {status:404,headers:{'content-type':'text/html'}});
+      if (path.endsWith('/404/index.html')) return new Response(fallbackHtml, {status:200});
       return new Response(path.endsWith('demo.js') ? path.replace('demo.js','fake.js') : path);
     }), /Missing hosted inventory fallback dependency/);
     await assert.rejects(verifyInventoryFallback(manifest, 'https://example.invalid', async () => new Response(fallbackHtml, {status:200,headers:{'content-type':'text/html'}})), /fallback status/);
