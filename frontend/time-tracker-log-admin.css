@@ -1157,3 +1157,10 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-manu
 #app .aps-board-shell .tt-native .tt-log-manual-note{margin:8px 0 0;overflow-wrap:anywhere}
 /* In the Log row the badge sits under the clock-in time, like the offsite work note. */
 #app .aps-board-shell .tt-native .tt-log-command .tt-log-row-clock .tt-log-manual-badge{display:flex;width:max-content;max-width:100%;margin-top:3px;padding:0 7px;font-size:10px;line-height:16px}
+
+/* CP-TT-CLOCKOUT-CONFIRM-01 - actual clock-out under an automatic one. */
+#app .aps-board-shell .tt-native .tt-log-command .tt-log-row-out .tt-log-manual-badge{display:block;width:max-content;max-width:100%;margin-top:3px;padding:0 7px;font-size:10px;line-height:16px}
+#app .aps-board-shell .tt-native .tt-log-manual-badge.tt-log-clockout-green{background:#e0f3e8;color:#17603a}
+#app .aps-board-shell .tt-native .tt-log-manual-badge.tt-log-clockout-amber{background:#fdeed3;color:#7a4700}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-manual-badge.tt-log-clockout-green{background:#173d2a;color:#9be3bb}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-manual-badge.tt-log-clockout-amber{background:#4a3210;color:#ffd699}
