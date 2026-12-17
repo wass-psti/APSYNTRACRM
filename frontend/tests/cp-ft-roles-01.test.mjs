@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {normalizeRoster01,engineers01,shiftState01,renderShiftHandover01,renderRoleConfiguration01,avatar01} from '../fueltrans/roles01.js';
+import {normalizeRoster01,engineers01,shiftState01,renderShiftHandover01,normalizeShiftAttendance47,renderRoleConfiguration01,avatar01} from '../fueltrans/roles01.js';
 
 const WS='00000000-0000-4000-8000-0000000000aa';
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
@@ -81,4 +81,28 @@ test('TimeTracker banner title has a transparent background', () => {
  const css=readFileSync(new URL('../apps/TimeTracker/time-tracker-reference-shell.css',import.meta.url),'utf8');
  const rule=css.slice(css.indexOf('#app .tt-application[data-tt-page-titled] .tt-page-banner > .tt-page-title {'));
  assert.match(rule.slice(0,rule.indexOf('}')),/background: transparent/);
+});
+
+
+test('Shift Handover shows live TimeTracker status for L1, L2, call center and System Admins', () => {
+ const roster=normalizeRoster01(data,WS);
+ const member=(n,role,status,extra={})=>({userId:id(n),name:'Person '+n,avatarPath:null,role,status,clockInAt:null,clockOutAt:null,shiftStartAt:null,regularEndAt:null,overtimeMinutes:0,overtimeEndAt:null,...extra});
+ const raw={contract:'fueltrans-shift-attendance-v1',workspaceId:WS,day:'2026-12-17',members:[
+  member(1,'global_l1_support','active',{clockInAt:'2026-12-16T23:52:00Z',shiftStartAt:'2026-12-17T00:00:00Z',regularEndAt:'2026-12-17T10:00:00Z',overtimeMinutes:180,overtimeEndAt:'2026-12-17T13:00:00Z'}),
+  member(2,'local_l2_support','clocked_out',{clockInAt:'2026-12-16T22:30:00Z',clockOutAt:'2026-12-17T08:59:00Z',shiftStartAt:'2026-12-16T23:00:00Z',regularEndAt:'2026-12-17T09:00:00Z'}),
+  member(3,'call_center_specialist','active',{clockInAt:'2026-12-17T00:41:00Z',shiftStartAt:'2026-12-17T00:41:00Z',regularEndAt:'2026-12-17T10:00:00Z'}),
+  member(4,'admin','not_clocked_in'),
+  member(5,'global_l1_support','active',{clockInAt:'2026-12-16T01:00:00Z'})]};
+ const attendance=normalizeShiftAttendance47(raw,WS);
+ const html=renderShiftHandover01({roster,attendance,shift:shiftState01(new Date('2026-12-17T03:00:00Z')),flaggedCount:0,flaggedHtml:'',queueHref:'#/q'});
+ assert.match(html,/3 active/);
+ for(const title of ['L1 Support','L2 Escalation','Call Center','System Admins'])assert.match(html,new RegExp(title));
+ assert.match(html,/In 07:52 AM/);assert.match(html,/9-hour shift 08:00 AM – 06:00 PM/);assert.match(html,/Approved OT until 09:00 PM \(3h\)/);
+ assert.match(html,/Clocked out/);assert.match(html,/Not clocked in/);assert.match(html,/since 2026-12-16/);
+ assert.match(html,/Live from TimeTracker/);
+ assert.doesNotMatch(html,/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u,'no emoji icons');
+ assert.throws(()=>normalizeShiftAttendance47({...raw,members:[member(6,'unioil','active')]},WS));
+ assert.throws(()=>normalizeShiftAttendance47({...raw,workspaceId:id(9)},WS));
+ const fallback=renderShiftHandover01({roster,attendance:null,attendanceError:'The TimeTracker attendance link is not installed yet.',shift:shiftState01(new Date('2026-12-07T05:37:14Z')),flaggedCount:0,flaggedHtml:'',queueHref:'#/q'});
+ assert.match(fallback,/not installed yet\. Showing the scheduled shift instead\./);assert.match(fallback,/4 active/);
 });
