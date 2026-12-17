@@ -140,7 +140,6 @@ export function FundTrackerOverview(props: { result: any; model: any; busy?: boo
           </button>
         )}</For>
       </div>
-      <FundTrackerLiquidationAging result={props.result} />
       <div class="frt-ref-analytics">
         <section class="frt-ref-chart"><header><strong>Status Distribution</strong><small>Verified domain status counts · select a status to open its requests</small></header>
           <FundTrackerStatusDistribution summary={summary()} />
