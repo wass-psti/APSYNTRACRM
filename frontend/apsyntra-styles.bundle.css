@@ -26319,6 +26319,21 @@ html[data-aps-monday-theme="dark"] :is(.tl-reference-portal .tl-saved-document-n
  .tl-reference-portal .tl-reference-items .tl-ref-item-actions button{min-width:30px;min-height:32px}
 }
 
+
+/* CP-TL-DELIVERY-RECEIPT-LINE-LAYOUT-01 — narrow phones need a full-width
+   action row so the four controls cannot intrude into the line total. */
+@media(max-width:360px){
+ .tl-reference-portal .tl-reference-items .tl-reference-line-item>.tl-ref-item-total{
+  grid-area:4 / 1 / 5 / -1;
+ }
+ .tl-reference-portal .tl-reference-items .tl-reference-line-item>.tl-ref-item-actions{
+  grid-area:5 / 1 / 6 / -1;
+  justify-self:stretch;
+  width:100%;
+  min-width:0;
+ }
+}
+
 /* frontend/tradelink-quotation-redesign.css */
 /* CP-TL-QUOTATION-REDESIGN-01 — reference-led quotation composition. */
 .tl-quote-paper{
