@@ -97,6 +97,13 @@ try{
    checks+=3;
   }
   if(section==="lightfuels"){
+   // CP-FT3-LIGHTFUELS-APPROVE-42: Admins approve submitted requests from LightFuels.
+   assert.match(await page.locator(".ft3-light-pending").innerText(),/Pending approval[\s\S]*Approval Requestor/);
+   assert.equal(await page.locator('.ft3-light-pending [data-action="ft3-approve"][data-id="'+ids[0]+'"]').count(),1);
+   assert.equal(await page.locator('.ft3-light-pending [data-action="ft3-reject"][data-id="'+ids[0]+'"]').count(),1);
+   assert.equal(await page.locator('.ft3-light-pending #ft3-reason-'+ids[0]).count(),1);
+   if(process.env.FT02A_SHOT)await page.screenshot({path:process.env.FT02A_SHOT,fullPage:true});
+   checks+=4;
    assert.equal(await page.locator('[data-action="ft3-mark-refueled"]').count(),1);
    assert.equal(await page.locator('[data-action="ft3-open-receipt"]').count(),1);
    assert.equal(await page.locator(".ft3-light-card .ft3-light-purpose").count(),2);

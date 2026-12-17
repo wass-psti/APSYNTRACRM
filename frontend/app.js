@@ -122,7 +122,7 @@ import {boardGroupArchiveSuffix,boardGroupCountLabel} from './board/presentation
 import {renderBoardCollapsedRollup} from './board/presentation/group-rollups.js';
 import {BoardGroupStateClient} from './board/preferences/group-state-client.js';
 import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,fuelTrackV3ApplicationView} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210-cp-ft-react-01c-20261210-cp-ft-react-02a-20261210-cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213';
-import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-03a-20261210-cp-ft-ui-01c8-20261211-analytics-fit-components01-cp-crm-unified-visibility-vis01-20261213';
+import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-03a-20261210-cp-ft-ui-01c8-20261211-analytics-fit-components01-cp-crm-unified-visibility-vis01-20261213-cp-ft3-lightfuels-approve-42-20261217';
 import {fuelTrackAnalyticsCsv} from './fueltrack-v3-signed-views.js?v=cp-ft-all-requests-redesign-02-20261126-cp-crm-unified-visibility-vis01-20261213';
 import {FUELTRACK_V3_APPLICATION_ROUTE,parseFuelTrackApplicationRoute} from './fueltrack-v3-application-route.js';
 import {verifyFuelTrackBackendSnapshot,mergeFuelTrackSharedSummary} from './fueltrack-v3-backend-projections.js?v=cp-crm-unified-visibility-vis01-20261213';
@@ -6954,7 +6954,9 @@ async function attachFuelTrackReceipt(requestId,file){
 
 async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=null,liters=null,receiptNumber=null,receiptFile=null}={}){
  const user=state.context?.user_id,ws=state.context?.workspace_id,seq=routeSerial;
- const expectedSection=operation==='decide'?'approvals':'lightfuels';
+ // CP-FT3-LIGHTFUELS-APPROVE-42: decisions may be recorded from Approvals or LightFuels;
+ // the section must stay the one the decision was started from.
+ const expectedSection=operation==='decide'&&state.fuelTrackSection==='lightfuels'?'lightfuels':operation==='decide'?'approvals':'lightfuels';
  const same=()=>seq===routeSerial&&auth.isSignedIn&&auth.userId===user&&
   state.context?.user_id===user&&state.context?.workspace_id===ws&&
   state.view==='board'&&state.tab==='fueltrack'&&state.fuelTrackSection===expectedSection&&
@@ -12764,7 +12766,7 @@ async function action(name,button){
  }
  case 'ft3-approve':
  case 'ft3-reject':{
-  if(state.fuelTrackSection!=='approvals')break;
+  if(!['approvals','lightfuels'].includes(state.fuelTrackSection))break;
   const id=button.dataset.id;
   if(!validUuid(id))break;
   if(name==='ft3-reject'){
