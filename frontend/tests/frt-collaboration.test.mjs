@@ -158,7 +158,7 @@ test('FRT collaboration UI wiring uses existing comment RPC and no new notificat
  assert.match(app,/renderFRTNotificationSummary/);
  assert.match(data,/frt_add_comment/);
  assert.match(data,/frt_bank_execution_snapshot/);
- assert.doesNotMatch(html,/data-frt-section="notifications"/);
+ assert.match(html,/data-frt-section="notifications"/);
  assert.match(app,/if\(section==='notifications'\)\{await openFRTNotificationsDialog\(\)/);
  assert.doesNotMatch(app,/frt_create_notification|frt_notifications/);
  assert.doesNotMatch(app,/frt_get_request|frt_list_requests/);

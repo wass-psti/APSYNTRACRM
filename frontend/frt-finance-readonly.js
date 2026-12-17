@@ -10,6 +10,8 @@ const companyPattern=/^[A-Za-z0-9_-]{1,32}$/;
 const maxName=120;
 const approvalStages=new Set(['pending_finance_approval','pending_gm_approval','approved_for_release','released','closed','blocked','rejected','unknown']);
 const approvalProjection=item=>item.approval_stage===undefined?{}:{approvalStage:approvalStages.has(item.approval_stage)?item.approval_stage:'unknown'};
+const liquidationStates=new Set(['NOT_SUBMITTED','SUBMITTED','UNDER_REVIEW','APPROVED','RETURNED']);
+const liquidationProjection=item=>liquidationStates.has(item.liquidation_status)?{liquidationStatus:item.liquidation_status}:{};
 const validCount=n=>Number.isSafeInteger(n)&&n>=0;
 export function projectFRTAging(raw,companyCode){
  const keys=['pending_total','awaiting_bank_execution','on_track','due_soon','overdue','completed'];
@@ -175,7 +177,7 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
       item?.company_code!==selected)
     return denied('FRT_REQUEST_ROW_CONTRACT_INVALID');
    if(requests.length<100)requests.push({
-    requestId:item.id,voucher:item.voucher_no||'—',title:item.title,status:item.status,...approvalProjection(item),
+    requestId:item.id,voucher:item.voucher_no||'—',title:item.title,status:item.status,...approvalProjection(item),...liquidationProjection(item),
     dateNeeded:item.date_needed||'—',filingStatus:item.filing_status,
     ...(membership.role==='REQUESTOR'&&item.can_edit_own===true?{canEditOwn:true}:{})
    });
@@ -204,7 +206,7 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
       requestIds.add(item.id.toLowerCase());
       globalRequests.push({requestId:item.id,companyCode:company.code,
        companyName:company.name,voucher:item.voucher_no||'—',title:item.title,
-       status:item.status,...approvalProjection(item),dateNeeded:item.date_needed||'—',filingStatus:item.filing_status,
+       status:item.status,...approvalProjection(item),...liquidationProjection(item),dateNeeded:item.date_needed||'—',filingStatus:item.filing_status,
        ...(membership.role==='REQUESTOR'&&item.can_edit_own===true?{canEditOwn:true}:{})});
      }
     }

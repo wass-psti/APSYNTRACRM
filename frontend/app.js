@@ -248,19 +248,19 @@ import {runFRTCI07SignedRoleProbe,sanitizeFRTCI07Report} from './frt-sec10-ci07-
 import {runSEC14SignedRead,sanitizeSEC14SignedRead} from './frt-sec14-signed-acceptance.js';
 import {runSEC14SignedDenials,sanitizeSEC14SignedDenials} from './frt-sec14-signed-denials.js';
 
-import {renderFRTRequestWizard,enhanceFRTRequestWizard,collectFRTWizardRequest,restoreFRTWizardDraft,buildFRTRepeatDraft} from './frt-request-wizard.js?v=cp-ft-dropdown-01a-department-restore-20261209-cp-frt-solidjs-01a4';
-import {getFRTBrowserStorage,createFRTRequestDraftStore,createFRTDuplicateGuard,mountFRTRequestDraft} from './frt-request-draft.js?v=cp-ft-dropdown-01a-department-restore-20261209-cp-form-dismissal-01a-cp-frt-solidjs-01a4';
+import {renderFRTRequestWizard,enhanceFRTRequestWizard,collectFRTWizardRequest,restoreFRTWizardDraft,buildFRTRepeatDraft} from './frt-request-wizard.js?v=cp-ft-dropdown-01a-department-restore-20261209-cp-frt-reference-ui-01-20261217';
+import {getFRTBrowserStorage,createFRTRequestDraftStore,createFRTDuplicateGuard,mountFRTRequestDraft} from './frt-request-draft.js?v=cp-ft-dropdown-01a-department-restore-20261209-cp-form-dismissal-01a-cp-frt-reference-ui-01-20261217';
 import {mountFRTRecipientUI} from './frt-recipient-ui.js';
 import {renderFRTBoardSignedSnapshot} from './frt-board-signed-snapshot.js';
-import {canSubmitFRTComment,renderFRTComments,renderFRTActivityEvents,renderFRTActivityFilters,renderFRTNotifications,renderFRTNotificationSummary} from './frt-collaboration-ui.js';
+import {canSubmitFRTComment,renderFRTComments,renderFRTActivityEvents,renderFRTActivityTable,renderFRTActivityFilters,renderFRTNotifications,renderFRTNotificationSummary} from './frt-collaboration-ui.js?v=cp-frt-reference-ui-01-20261217';
 import {loadFRTAttachmentCounts,loadFRTAttachmentPage,resolveFRTAttachmentRequest,hydrateFRTAttachmentCounts} from './frt-attachment-metadata.js?v=cp-frt-cross-company-attachments-01a-20261216-ft-bell39';
 import {FRTAttachmentTransfer} from './frt-attachment-transfer.js?v=cp-frt-cross-company-attachments-01a-20261216';
-import {validateFRTEditSnapshot,hydrateFRTEditWizard,collectFRTEditPayload} from './frt-request-edit.js?v=cp-frt-solidjs-01a4';
-import {canEditFRTRequest,resolveFRTRequestActionScope} from './apps/FundTracker/registry-model.js?v=cp-frt-solidjs-01a3-20261217';
+import {validateFRTEditSnapshot,hydrateFRTEditWizard,collectFRTEditPayload} from './frt-request-edit.js?v=cp-frt-reference-ui-01-20261217';
+import {canEditFRTRequest,needsDeadline,resolveFRTRequestActionScope} from './apps/FundTracker/registry-model.js?v=cp-frt-reference-ui-01-20261217';
 import {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidationForm} from './frt-liquidation-ui.js';
 import {renderFRTBatchSelection,renderFRTBatchLiquidationForm,enhanceFRTBatchLiquidationForm,collectFRTBatchLiquidationForm,updateFRTBatchRequestStatus,setFRTBatchLiquidationBusy} from './frt-liquidation-batch-ui.js?v=cp-frt-liquidation-01b-20261216';
-import {renderFRTActionReview} from './frt-finance-ui.js?v=cp-frt-solidjs-01a4-20261217-frt-approval-button-parity';
-import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './frt-archive-ui.js?v=cp-frt-solidjs-01a3-20261217';
+import {renderFRTActionReview} from './frt-finance-ui.js?v=cp-frt-reference-ui-01-20261217';
+import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './frt-archive-ui.js?v=cp-frt-reference-ui-01-20261217';
 import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
 import {renderFRTCompanyProfileEditor,renderFRTCompanyManagementTabs,hydrateFRTCompanyProfileForm} from './frt-company-profile.js?v=cp-frt-company-management-01a-20261216-cp-signed-context-01a';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
@@ -269,9 +269,9 @@ import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-liquidation-01b-20261216';
 import {readFundTrackerRouteContext} from './apps/FundTracker/native-route-context.js';
-import {renderFundTrackerNative} from './fund-tracker-ui.js?v=cp-frt-solidjs-01a4-20261217-frt-approval-button-parity';
-import {prepareFundTrackerRegistrySolid,mountFundTrackerRegistrySolid,disposeFundTrackerRegistrySolid,createFRTAttachmentZip,prepareFundTrackerRequestWizard,mountPreparedFundTrackerRequestWizard} from './fund-tracker-solid-host.js?v=cp-frt-solidjs-01a4-20261217-frt-approval-button-parity';
-import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js?v=cp-frt-solidjs-01a3-20261217';
+import {renderFundTrackerNative} from './fund-tracker-ui.js?v=cp-frt-reference-ui-01-20261217';
+import {prepareFundTrackerRegistrySolid,mountFundTrackerRegistrySolid,disposeFundTrackerRegistrySolid,createFRTAttachmentZip,prepareFundTrackerRequestWizard,mountPreparedFundTrackerRequestWizard} from './fund-tracker-solid-host.js?v=cp-frt-reference-ui-01-20261217';
+import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js?v=cp-frt-reference-ui-01-20261217';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js?v=cp-tt-lrm-profile-45-20261217';
 import {timeTrackerReportLeaveRows} from './apps/TimeTracker/time-tracker-report-leave.js';
 import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-reports-leave-41-20261217';
@@ -3308,9 +3308,70 @@ function renderFundTrackerApplication(){
    dateTo:state.frtDateTo,page:state.frtPage,
    archived:state.frtArchivedView===true,registerCompany:state.frtRegisterCompany||'',
    archive:state.frtRegisterArchive,
+   overdueIds:fundTrackerOverdueIds(),updatedAt:state.frtFinanceUpdatedAt||0,
+   archiveCount:state.frtArchiveCount?.key===fundTrackerArchiveCountKey()?state.frtArchiveCount.count:null,
+   bannerHidden:fundTrackerBannerHidden(),
    onRegistryModel:props=>{pendingFundTrackerRegistry={...props,userId:auth.userId,workspaceId:state.context?.workspace_id,boardId:state.boardId};}
   });
  }
+const FRT_BANNER_KEY='aps.frt.company-banner';
+function fundTrackerBannerHidden(){
+ try{return localStorage.getItem(FRT_BANNER_KEY)==='hidden';}catch{return state.frtBannerHidden===true;}
+}
+function setFundTrackerBannerHidden(hidden){
+ state.frtBannerHidden=hidden;
+ try{if(hidden)localStorage.setItem(FRT_BANNER_KEY,'hidden');else localStorage.removeItem(FRT_BANNER_KEY);}catch{/* Per-browser convenience only. */}
+}
+// Overdue rows come from the signed 72-hour bank-execution snapshots. A recorded
+// deadline never changes, so each request is read once per signed session.
+const frtDeadlines=new Map();
+let frtDeadlineRead='';
+const frtDeadlineScope=()=>[auth.userId,state.context?.workspace_id].join('|');
+function fundTrackerOverdueIds(now=Date.now()){
+ const report=state.frtFinance;
+ if(report?.status!=='PASS')return [];
+ const rows=report.register?.status==='PASS'?report.register.requests:report.requests||[];
+ return rows.filter(row=>needsDeadline(row)&&frtDeadlines.get(frtDeadlineScope()+'|'+row.requestId)<now).map(row=>row.requestId);
+}
+function loadFundTrackerDeadlinesIfNeeded(){
+ if(state.tab!=='finance'||state.frtArchivedView||state.frtFinanceBusy||state.frtFinance?.status!=='PASS'||state.frtFinanceView!=='tracker')return;
+ const report=state.frtFinance,scope=frtDeadlineScope(),workspaceId=state.context?.workspace_id,seq=routeSerial;
+ const rows=(report.register?.status==='PASS'?report.register.requests:report.requests||[])
+  .filter(row=>needsDeadline(row)&&!frtDeadlines.has(scope+'|'+row.requestId)).slice(0,100);
+ const key=scope+'|'+(state.frtFinanceUpdatedAt||0);
+ if(!rows.length||frtDeadlineRead===key)return;
+ frtDeadlineRead=key;
+ void fundTracker.loadDeadlineSnapshots({workspaceId,requests:rows.map(row=>({requestId:row.requestId,status:'DONE',liquidationStatus:row.liquidationStatus})),concurrency:4})
+  .then(entries=>{
+   if(frtDeadlineScope()!==scope)return;
+   for(const entry of entries)if(entry.snapshot)frtDeadlines.set(scope+'|'+entry.requestId,Date.parse(entry.snapshot.deadlineAt));
+   if(seq===routeSerial&&state.tab==='finance'&&fundTrackerOverdueIds().length)renderBackground();
+  }).catch(()=>{/* The company aging banner still reports overdue totals. */});
+}
+const fundTrackerArchiveCountKey=()=>[frtDeadlineScope(),state.frtFinance?.role,state.frtFinance?.companyCode].join('|');
+function loadFundTrackerArchiveCountIfNeeded(){
+ if(state.tab!=='finance'||state.frtFinanceBusy||state.frtFinance?.status!=='PASS'||state.frtFinanceView!=='tracker'||!state.frtFinance.companyCode)return;
+ const key=fundTrackerArchiveCountKey(),current=state.frtArchiveCount;
+ if(current?.key===key&&(current.busy||Date.now()-current.at<300000))return;
+ const entry={key,busy:true,at:Date.now(),count:current?.key===key?current.count:null},seq=routeSerial;
+ state.frtArchiveCount=entry;
+ const read=()=>{
+  if(state.frtArchiveCount!==entry||state.frtFinance?.status!=='PASS')return;
+  void fundTracker.loadArchive({workspaceId:state.context?.workspace_id,companyCode:state.frtFinance.companyCode,expectedRole:state.frtFinance.role})
+   .then(archive=>archive.requests.length,()=>null).then(count=>{
+    if(state.frtArchiveCount!==entry)return;
+    state.frtArchiveCount={...entry,busy:false,at:Date.now(),count};
+    if(count&&seq===routeSerial&&state.tab==='finance'&&fundTrackerArchiveCountKey()===key)renderBackground();
+   });
+ };
+ // The badge is secondary: never compete with the register for the first reads.
+ if(typeof requestIdleCallback==='function')requestIdleCallback(read,{timeout:4000});else setTimeout(read,1500);
+}
+function loadFundTrackerSecondaryReads(){
+ loadFundTrackerRegisterArchiveIfNeeded();
+ loadFundTrackerDeadlinesIfNeeded();
+ loadFundTrackerArchiveCountIfNeeded();
+}
 // CP-FRT-REGISTER-43: archived requests for the register's company filter
 // (or every authorized company), read through the existing signed archive list.
 function loadFundTrackerRegisterArchiveIfNeeded(){
@@ -4203,7 +4264,7 @@ function render(){
  mountBoardHorizontalRail(root);
  mountSourcingOperationalReads();
  mountFundTrackerPresentation();
- loadFundTrackerRegisterArchiveIfNeeded();
+ loadFundTrackerSecondaryReads();
  if(state.view==='board'&&state.tab==='items')void ensureBoardToolbarPopoverBehavior();
  // Do not start a subscription for the old scope while selection is being reconciled.
  if(state.context&&auth.isSignedIn&&!state.workspaceTransitionPending)platformSync.start({
@@ -4767,7 +4828,7 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
    if(isCurrent()&&state.frtFinanceRunId===financeRunAtRead&&
       state.frtFinanceView===financeViewAtRead&&
       (tab!=='finance'||state.frtSearchQuery===searchAtRead))
-    state.frtFinance=refreshed;
+   {state.frtFinance=refreshed;state.frtFinanceUpdatedAt=Date.now();}
   }
   // Module-owned records are not all part of the board snapshot. Refresh their
   // signed projections explicitly so a cross-window board hint cannot leave
@@ -5361,7 +5422,7 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
   onMounted:()=>{
    mountSourcingOperationalReads();
    mountFundTrackerPresentation();
-   loadFundTrackerRegisterArchiveIfNeeded();
+   loadFundTrackerSecondaryReads();
    if(state.tab==='items'){
     mountBoardWindows(root,syncBoardSelectionUi);
     applyBoardItemFilter(state.boardItemSearch);
@@ -8294,12 +8355,8 @@ async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=state
  }
  if(preserveCurrent)renderBackground();else render();
  try{
-  let result=await fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery,
+  const result=await fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery,
    includeAllCompanies:state.frtFinanceView==='tracker'});
-  if(result?.status==='PASS'&&state.frtFinanceView==='tracker'){
-   try{result=await hydrateFRTAttachmentCounts({api:db,workspaceId:workspace,result});}
-   catch{/* Unknown attachment availability is not represented as zero. */}
-  }
   if(runId===state.frtFinanceRunId&&seq===routeSerial&&auth.isSignedIn&&
      state.context?.user_id===identity&&state.context?.workspace_id===workspace){
    const detailStillAuthorized=result?.status==='PASS'&&result.role===state.frtFinance?.role;
@@ -8311,6 +8368,8 @@ async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=state
    if(result?.status==='PASS'){
     state.frtRouteCompanyCode=result.companyCode;
     state.frtFinanceScopeKey=identity+'|'+workspace;
+    state.frtFinanceUpdatedAt=Date.now();
+    if(state.frtFinanceView==='tracker')void loadFundTrackerAttachmentCounts(result,workspace);
    }
   }
  }finally{
@@ -8318,6 +8377,15 @@ async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=state
    state.frtFinanceBusy=false;renderBackground();
   }
  }
+}
+// The register paints first; attachment counts then enable its file actions.
+async function loadFundTrackerAttachmentCounts(result,workspace){
+ let hydrated;
+ try{hydrated=await hydrateFRTAttachmentCounts({api:db,workspaceId:workspace,result});}
+ catch{return;/* Unknown attachment availability is not represented as zero. */}
+ if(state.frtFinance!==result||state.context?.workspace_id!==workspace||!auth.isSignedIn)return;
+ result.attachmentCounts=hydrated.attachmentCounts;
+ if(isFundTrackerFinanceView()&&!state.frtFinanceBusy)renderBackground();
 }
 // Reuse the existing signed collaboration contracts for the selected detail.
 async function loadFRTDetailCollaboration(workspaceId,companyCode,requestId){
@@ -9417,6 +9485,11 @@ function openFRTCollabPanel(title,body,{editor=false}={}){
  view.querySelector('[data-frt-collab-close]')?.focus();
  return view;
 }
+// Rows ticked in the register start ticked in the bulk dialogs.
+function checkSelectedFRTRequests(view,name){
+ const selected=new Set([...root.querySelectorAll('[data-frt-select]:checked')].map(control=>control.dataset.requestId));
+ for(const control of view.querySelectorAll('[name="'+name+'"]'))control.checked=selected.has(control.value);
+}
 function frtPanelIsCurrent(view,{seq,workspaceId,boardId,userId}){
  return modal===view&&seq===routeSerial&&isFundTrackerFinanceView()&&
   state.boardId===boardId&&state.context?.workspace_id===workspaceId&&
@@ -9997,7 +10070,7 @@ async function openFRTActivityDialog(requestId=""){
   requestId:state.frtFinance.requests.some(row=>row.requestId===requestId)?requestId:'',action:'',search:''};
  let offset=0,page=null,busy=false,error='';
  const view=openFRTCollabPanel('Activity Log',
-  '<p class="frt-collab-intro">Persisted FRT audit events for the selected company. Records are shown newest first; CSV exports the current filtered page.</p>'+
+  '<p class="frt-collab-intro">System audit trail and user actions</p>'+
   '<div data-frt-activity-content><div class="frt-collab-empty">Loading activity…</div></div>');
  const host=view.querySelector('[data-frt-activity-content]');
  const current=()=>frtPanelIsCurrent(view,{seq,workspaceId,boardId,userId});
@@ -10005,11 +10078,10 @@ async function openFRTActivityDialog(requestId=""){
   if(!current())return;
   const requests=page?.requests||[];
   const events=page?.events||[];
-  host.innerHTML=renderFRTActivityFilters({companies,requests,...filters})+
+  host.innerHTML=renderFRTActivityFilters({companies,requests,...filters,canExport:events.length>0})+
    (busy?'<p class="frt-collab-status" role="status">Loading persisted activity…</p>':'')+
    (error?'<p class="frt-collab-status" role="alert">'+e(error)+'</p>':'')+
-   renderFRTActivityEvents(events,requests,{currentUserId:userId,currentUserName:name()})+
-   '<div class="frt-collab-actions"><button type="button" class="secondary frt-collab-export" data-frt-activity-export '+(!events.length?'disabled':'')+'>Export current page CSV</button></div>'+
+   renderFRTActivityTable(events,requests,{currentUserId:userId,currentUserName:name()})+
    '<div class="frt-collab-pagination"><button type="button" class="secondary" data-frt-activity-prev '+(offset===0||busy?'disabled':'')+'>Previous</button>'+
    '<span>Showing '+(events.length?offset+1:0)+'–'+(offset+events.length)+' · Page '+(Math.floor(offset/50)+1)+'</span>'+
    '<button type="button" class="secondary" data-frt-activity-next '+(!page?.hasMore||busy?'disabled':'')+'>Next</button></div>';
@@ -16122,7 +16194,7 @@ async function action(name,button){
      duplicateGuard.record(payload);
      draftController?.clear();
      await loadFRTFinance(viewCompanyCode);
-    },{submitLabel:'Submit Fund Request',
+    },{submitLabel:'Submit Request',
      successMessage:'Fund request saved with Not Filed status.'});
     mountPreparedFundTrackerRequestWizard(modal,wizardHost);
     const wizard=enhanceFRTRequestWizard(modal);
@@ -16243,6 +16315,7 @@ async function action(name,button){
     '<label>Approval remarks<textarea name="remarks" maxlength="500"></textarea></label>'+
     '<button type="submit" class="primary">Confirm selected approvals</button></form><div data-frt-bulk-outcomes role="status"></div>',{editor:true});
    const current=()=>frtPanelIsCurrent(view,{seq,workspaceId,boardId,userId})&&state.frtFinance?.companyCode===companyCode;
+   checkSelectedFRTRequests(view,'requestId');
    const form=view.querySelector('[data-frt-bulk-form]'),out=view.querySelector('[data-frt-bulk-outcomes]');
    let running=false;
    form.addEventListener('submit',async event=>{
@@ -16345,6 +16418,7 @@ async function action(name,button){
     }});
    },{submitLabel:'Continue',successMessage:''});
    const selectionModal=modal;
+   checkSelectedFRTRequests(selectionModal,'requestIds');
    break;
  }
  case 'frt-liquidation-open':{
@@ -16426,6 +16500,14 @@ async function action(name,button){
     await loadFRTFinance(companyCode);
    },{submitLabel:'Confirm '+spec.label,destructive:true,
      successMessage:'FRT action acknowledged by the server. Request list refreshed.'});
+   break;
+ }
+ case 'frt-company-banner':{
+   if(state.tab!=='finance'||state.frtFinance?.status!=='PASS')return;
+   const visible=button?.dataset?.visible==='true';
+   setFundTrackerBannerHidden(!visible);
+   render();
+   if(visible)root.querySelector('[data-frt-company-banner]')?.scrollIntoView({block:'center'});
    break;
  }
  case 'frt-company-profile-open':{

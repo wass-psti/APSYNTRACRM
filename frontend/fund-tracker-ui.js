@@ -1,5 +1,5 @@
 /** Semantic CRM-native Fund Tracker renderer; all mutable state stays in the host controller. */
-import { renderFRTFinanceReadOnly } from "./frt-finance-ui.js?v=cp-frt-solidjs-01a4-20261217-frt-approval-button-parity";
+import { renderFRTFinanceReadOnly } from "./frt-finance-ui.js?v=cp-frt-reference-ui-01-20261217";
 import { lucideMarkup } from "./lucide-icons.js";
 import { frtRoleDisplayLabel } from "./frt-role-choices.js";
 
@@ -37,6 +37,10 @@ export function renderFundTrackerNative({
   archived = false,
   registerCompany = "",
   archive = null,
+  overdueIds = [],
+  updatedAt = 0,
+  archiveCount = null,
+  bannerHidden = false,
   onRegistryModel = null,
 } = {}) {
   const role =
@@ -85,6 +89,10 @@ export function renderFundTrackerNative({
       archived,
       registerCompany,
       archive,
+      overdueIds,
+      updatedAt,
+      archiveCount,
+      bannerHidden,
       onRegistryModel,
     }) +
     "</main>" +

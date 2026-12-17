@@ -1,134 +1,54 @@
 import { For, Show } from "solid-js";
 import { FundTrackerIcon } from "./FundTrackerIcon";
+import { FundTrackerCategoryBars, FundTrackerTrend } from "./FundTrackerCharts";
 import { FundTrackerLiquidationAging, FundTrackerStatusDistribution } from "./FundTrackerOverview";
+import { percentLabel, peso, utilization } from "../money";
 
-type Props = { result: any };
+const count = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0 ? String(value) : "—";
 
-const formatAmount = (value: unknown) => {
-  if (typeof value !== "string" || !/^\d{1,30}(?:\.\d{1,2})?$/.test(value)) return "—";
-  const [whole, fraction = ""] = value.split(".");
-  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + fraction.padEnd(2, "0");
-};
-const amountCents = (value: unknown) => {
-  if (typeof value !== "string" || !/^\d{1,30}(?:\.\d{1,2})?$/.test(value)) return 0n;
-  const [whole, fraction = ""] = value.split(".");
-  return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
-};
-const chartPercent = (value: bigint, maximum: bigint) => {
-  const max = maximum > 0n ? maximum : 1n;
-  return Math.min(100, Number((value * 10000n) / max) / 100);
-};
-const monthLabel = (value: string) => {
-  const [year, month] = value.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-PH", {
-    month: "short", year: "2-digit", timeZone: "UTC",
-  });
-};
-
-export function FundTrackerCategoryBreakdown(props: { analytics: any }) {
-  const categories = (): { category: string; requestedAmount: string }[] => Array.isArray(props.analytics?.topCategories) ? props.analytics.topCategories.slice(0, 5) : [];
-  const maximum = () => categories().reduce((max, item) => {
-    const value = amountCents(item.requestedAmount);
-    return value > max ? value : max;
-  }, 0n);
-  return (
-    <Show when={props.analytics} fallback={<div class="frt-exec-empty"><strong>Category breakdown unavailable</strong><p>Signed financial aggregates are not currently available. The existing Fund Tracker remains usable.</p></div>}>
-      <Show when={categories().length > 0} fallback={<div class="frt-exec-empty"><strong>No categorized request items</strong><p>No expense-category line items were found for this company.</p></div>}>
-        <div class="frt-exec-category-list" aria-label="Top requested expense categories">
-          <For each={categories()}>{(item) => (
-            <div class="frt-exec-category-row">
-              <div class="frt-exec-category-heading"><span>{item.category}</span><b>{formatAmount(item.requestedAmount)}</b></div>
-              <progress class="frt-exec-track" max="100" value={chartPercent(amountCents(item.requestedAmount), maximum())} aria-label={item.category + " requested amount"} />
-            </div>
-          )}</For>
-        </div>
-      </Show>
-    </Show>
-  );
-}
-
-function MonthlyTrend(props: { analytics: any }) {
-  const months = (): { month: string; requestedAmount: string; spentAmount: string }[] => Array.isArray(props.analytics?.monthlyTrend) ? props.analytics.monthlyTrend : [];
-  const maximum = () => months().reduce((max, item) => {
-    const requested = amountCents(item.requestedAmount);
-    const spent = amountCents(item.spentAmount);
-    return requested > max ? (requested > spent ? requested : spent) : spent > max ? spent : max;
-  }, 0n);
-  return (
-    <Show when={props.analytics} fallback={<div class="frt-exec-empty"><strong>Six-month trend unavailable</strong><p>Signed financial aggregates are not currently available. No trend values are estimated.</p></div>}>
-      <div class="frt-exec-trend" aria-label="Six-month requested and spent amounts">
-        <div class="frt-exec-trend-legend"><span><i class="is-requested" />Requested</span><span><i class="is-spent" />Spent</span></div>
-        <For each={months()}>{(item) => (
-          <div class="frt-exec-month-row">
-            <span class="frt-exec-month-label">{monthLabel(item.month)}</span>
-            <div class="frt-exec-month-series">
-              <div><small>Requested</small><progress class="is-requested" max="100" value={chartPercent(amountCents(item.requestedAmount), maximum())} aria-label="Requested" /><b>{formatAmount(item.requestedAmount)}</b></div>
-              <div><small>Spent</small><progress class="is-spent" max="100" value={chartPercent(amountCents(item.spentAmount), maximum())} aria-label="Spent" /><b>{formatAmount(item.spentAmount)}</b></div>
-            </div>
-          </div>
-        )}</For>
-      </div>
-    </Show>
-  );
-}
-
-const metrics = [
-  { label: "Requested", note: "Total requested across active company records", tone: "violet", icon: "wallet" },
-  { label: "Spent", note: "Submitted liquidation totals for this company", tone: "teal", icon: "circle-check" },
-  { label: "Budget Utilization", note: "No authoritative company budget source is present in the current FRT schema", tone: "blue", icon: "chart-no-axes-column" },
-  { label: "Pending Liquidation", note: "Verified company-scoped request count", tone: "rose", icon: "clock" },
-];
-
-export function FundTrackerExecutiveDashboard(props: Props) {
+export function FundTrackerExecutiveDashboard(props: { result: any }) {
   const summary = () => props.result.summary || {};
   const analytics = () => props.result.analytics;
-  const metricValues = () => [
-    analytics() ? formatAmount(analytics().requestedTotal) : "—",
-    analytics() ? formatAmount(analytics().spentTotal) : "—",
-    "—",
-    Number.isSafeInteger(summary().pending_liquidation_count) && summary().pending_liquidation_count >= 0 ? String(summary().pending_liquidation_count) : "—",
-  ];
-  const metricNotes = () => [
-    analytics() ? metrics[0].note : "Signed aggregate data unavailable",
-    analytics() ? metrics[1].note : "Signed aggregate data unavailable",
-    metrics[2].note,
-    metrics[3].note,
+  const used = () => utilization(analytics());
+  const categories = () => Array.isArray(analytics()?.topCategories) ? analytics().topCategories : [];
+  const months = () => Array.isArray(analytics()?.monthlyTrend) ? analytics().monthlyTrend : [];
+  const cards = () => [
+    { tone: "is-blue", icon: "philippine-peso", value: peso(analytics()?.requestedTotal), label: "Total Fund Requests", note: "Cumulative requested amount" },
+    { tone: "is-green", icon: "circle-check", value: peso(analytics()?.spentTotal), label: "Total Liquidated", note: "Submitted liquidation amount" },
+    { tone: "is-red", icon: "activity", value: percentLabel(used()), label: "Budget Utilization", note: "Liquidated ÷ requested" },
+    { tone: "is-purple", icon: "clock", value: count(summary().pending_liquidation_count), label: "Pending Liquidation", note: "Requests awaiting settlement" },
   ];
   return (
     <section class="frt-exec-dashboard" aria-label={"Executive Dashboard for " + props.result.companyCode} data-frt-solid-executive>
-      <header class="frt-exec-heading">
-        <div><span class="frt-exec-eyebrow">{props.result.companyCode} / FINANCIAL OVERVIEW</span><h2>Executive Dashboard</h2><p>Company-scoped fund request performance and workflow health.</p></div>
-        <span class="frt-exec-source">Signed company aggregates</span>
-      </header>
-      <div class="frt-exec-kpis">
-        <For each={metrics}>{(metric, index) => (
-          <article class={"frt-exec-kpi frt-exec-" + metric.tone}>
-            <div><span>{metric.label}</span><strong>{metricValues()[index()]}</strong><small>{metricNotes()[index()]}</small></div>
-            <i aria-hidden="true"><FundTrackerIcon name={metric.icon} /></i>
-          </article>
-        )}</For>
+      <header class="frt-page-title"><span class="frt-page-icon is-violet" aria-hidden="true"><FundTrackerIcon name="target" size={32} strokeWidth={2.2} /></span>
+        <div><h2>Executive Dashboard</h2><p>Real-time financial insights and performance metrics · {props.result.companyCode}</p></div></header>
+      <Show when={(used() || 0) > 9000}>
+        <div class="frt-budget-alert" role="status"><FundTrackerIcon name="triangle-alert" size={20} /><strong>Budget utilization exceeds 90% - review spending controls</strong></div>
+      </Show>
+      <Show when={!analytics()}><div class="frt-budget-alert is-info" role="status"><FundTrackerIcon name="info" size={20} /><strong>Financial totals are unavailable right now. Refresh to try again.</strong></div></Show>
+      <div class="frt-exec-cards">
+        <For each={cards()}>{(card) => <article class={"frt-exec-card " + card.tone}>
+          <i aria-hidden="true"><FundTrackerIcon name={card.icon} size={24} strokeWidth={2} /></i><strong>{card.value}</strong><span>{card.label}</span><small>{card.note}</small>
+        </article>}</For>
       </div>
-      <div class="frt-exec-grid">
-        <section class="frt-exec-panel">
-          <header><div><h3>Request Status Pipeline</h3><p>Verified workflow counts for {props.result.companyCode}</p></div></header>
-          <FundTrackerStatusDistribution summary={summary()} />
-          <div class="frt-ref-legend">
-            <button type="button" data-action="frt-finance-filter-status" data-status="completed"><i class="frt-ref-dot is-complete" />Completed <b>{summary().completed || 0}</b></button>
-            <button type="button" data-action="frt-finance-filter-status" data-status="in_progress"><i class="frt-ref-dot is-progress" />In progress <b>{summary().in_progress || 0}</b></button>
-            <button type="button" data-action="frt-finance-filter-status" data-status="pending"><i class="frt-ref-dot is-pending" />Pending approval <b>{summary().pending || 0}</b></button>
+      <div class="frt-exec-charts">
+        <section class="frt-soft-panel"><header><h3>Request Status Pipeline</h3><p>Current workflow distribution</p></header>
+          <FundTrackerStatusDistribution summary={summary()} variant="solid" />
+          <div class="frt-ref-legend is-solid">
+            <button type="button" data-action="frt-finance-filter-status" data-status="pending"><i class="frt-ref-dot is-pending" />Pending Approval</button>
+            <button type="button" data-action="frt-finance-filter-status" data-status="in_progress"><i class="frt-ref-dot is-progress" />In Progress</button>
+            <button type="button" data-action="frt-finance-filter-status" data-status="completed"><i class="frt-ref-dot is-complete" />Completed</button>
           </div>
         </section>
-        <section class="frt-exec-panel">
-          <header><div><h3>Top 5 Expense Categories</h3><p>Requested line-item totals · {props.result.companyCode}</p></div></header>
-          <FundTrackerCategoryBreakdown analytics={analytics()} />
-        </section>
-        <section class="frt-exec-panel frt-exec-panel-wide">
-          <header><div><h3>Requested vs. Spent — Last 6 Months</h3><p>Request creation month versus liquidation submission month</p></div></header>
-          <MonthlyTrend analytics={analytics()} />
+        <section class="frt-soft-panel"><header><h3>Top 5 Expense Categories</h3><p>Highest spending areas, by requested amount</p></header>
+          <Show when={categories().length} fallback={<p class="frt-chart-none">No categorized expenses yet.</p>}><FundTrackerCategoryBars categories={categories()} /></Show>
         </section>
       </div>
+      <section class="frt-soft-panel"><header><h3>6-Month Financial Trends</h3><p>Requested vs. actual spending comparison</p></header>
+        <Show when={months().length} fallback={<p class="frt-chart-none">No monthly figures yet.</p>}><FundTrackerTrend months={months()} /></Show>
+      </section>
       <FundTrackerLiquidationAging result={props.result} />
-      <p class="frt-exec-disclosure">Requested totals use active, non-archived fund requests. Spent totals use the latest currently saved submitted liquidation record per request; resubmission replaces the prior snapshot. This is not a historical revision ledger or a verified bank-transfer total. Category totals use requested line items. Monthly requested values are grouped by request creation date; spent values by liquidation submission date. Budget utilization and the 90% warning remain unavailable until an authoritative company budget source exists.</p>
+      <p class="frt-exec-disclosure">Requested totals cover active, non-archived requests. Spent and liquidated totals use the latest submitted liquidation for each request and are not proof of a bank transfer. Requests are grouped by creation month; spending by liquidation submission month. Utilization compares liquidated with requested amounts because no separate company budget is recorded.</p>
     </section>
   );
 }

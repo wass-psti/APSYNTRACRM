@@ -85,6 +85,16 @@ function updateFRTFundSourcePreview(view) {
  preview.dataset.classification=classification.kind;
  return classification;
 }
+const validAmount=value=>/^\d{1,12}(?:\.\d{1,2})?$/.test(String(value||'').trim())&&Number(value)>0;
+/** Exact PHP total of completed amounts; incomplete entries are never estimated. */
+function itemsTotalLabel(items) {
+ if(!items.length||!items.every(item=>validAmount(item.amount)))return '—';
+ const cents=items.reduce((sum,item)=>{
+  const [whole,fraction='']=String(item.amount).trim().split('.');
+  return sum+BigInt(whole)*100n+BigInt(fraction.padEnd(2,'0'));
+ },0n);
+ return '₱'+(cents/100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+(cents%100n).toString().padStart(2,'0');
+}
 function updateFRTRequestName(view) {
  const companyCode=view?.querySelector('[name="companyCode"]')?.value||'';
  const categories=[...(view?.querySelectorAll('[name="expenseCategory"]')||[])];
@@ -93,10 +103,18 @@ function updateFRTRequestName(view) {
  const title=generateFRTRequestName({companyCode,items});
  const control=view?.querySelector('[name="requestName"]');
  if(control)control.value=title;
- const total=view?.querySelector('[data-frt-wizard-total]');
- if(total)total.textContent=title?'₱'+title.slice(title.lastIndexOf(' - ')+3):'—';
+ const totalLabel=title?'₱'+title.slice(title.lastIndexOf(' - ')+3):itemsTotalLabel(items);
+ for(const total of view?.querySelectorAll('[data-frt-wizard-total],[data-frt-wizard-recap-total]')||[])total.textContent=totalLabel;
  const itemCount=view?.querySelector('[data-frt-wizard-items]');
- if(itemCount)itemCount.textContent=items.length+' expense '+(items.length===1?'item':'items');
+ if(itemCount)itemCount.textContent=items.length+(items.length===1?' item':' items');
+ const entriesComplete=items.length>0&&items.every(item=>item.category&&validAmount(item.amount));
+ view?.querySelector('[data-frt-expense-card]')?.classList.toggle('is-complete',entriesComplete);
+ const breakdown=view?.querySelector('[data-frt-wizard-breakdown]');
+ if(breakdown)breakdown.replaceChildren(...items.map(item=>{
+  const row=document.createElement('div'),name=document.createElement('dt'),amount=document.createElement('dd');
+  name.textContent=item.category||'No category selected';amount.textContent=itemsTotalLabel([item]);
+  row.append(name,amount);return row;
+ }));
  return title;
 }
 function renderFRTRequestNameField() {
@@ -173,8 +191,8 @@ export function enhanceFRTRequestWizard(view){
  const form=view.querySelector('#modal-form'),footer=view.querySelector('.modal-actions');
  const submit=footer?.querySelector('[type="submit"]');
  if(!form||!footer||!submit)return null;
- const back=document.createElement('button');back.type='button';back.className='secondary frt-wizard-back';back.innerHTML=wizardIcon('arrow-left')+' Back';back.hidden=true;
- const next=document.createElement('button');next.type='button';next.className='primary frt-wizard-next';next.innerHTML='Continue '+wizardIcon('arrow-right');
+ const back=document.createElement('button');back.type='button';back.className='secondary frt-wizard-back';back.innerHTML=wizardIcon('chevron-left')+' Back';back.hidden=true;
+ const next=document.createElement('button');next.type='button';next.className='primary frt-wizard-next';next.innerHTML='Continue '+wizardIcon('chevron-right');
  const close=view.querySelector('.modal-close');if(close)close.innerHTML=wizardIcon('x');
  footer.insertBefore(back,submit);footer.insertBefore(next,submit);
  const solid=view.querySelector("[data-frt-wizard-host]")?.frtWizardController;
@@ -199,6 +217,13 @@ export function enhanceFRTRequestWizard(view){
   }
   back.hidden=step===1;next.hidden=step===3;submit.hidden=step!==3;
   const scroller=view.querySelector('.frt-wizard-scroll');if(scroller)scroller.scrollTop=0;
+  markReadiness();
+ };
+ // The button stays usable while a step is incomplete so it can point at the missing field.
+ const markReadiness=()=>{
+  const ready=currentFields().every(control=>control.validity.valid)&&
+   (getStep()!==1||[...view.querySelectorAll('[name="expenseAmount"]')].every(control=>Number(control.value)>0));
+  next.classList.toggle('is-incomplete',!ready);submit.classList.toggle('is-incomplete',!ready);
  };
  const currentFields=()=>[...view.querySelectorAll(`[data-frt-step="${getStep()}"] input:not(:disabled),[data-frt-step="${getStep()}"] select:not(:disabled),[data-frt-step="${getStep()}"] textarea:not(:disabled)`)];
  const validate=()=>{
@@ -241,11 +266,11 @@ export function enhanceFRTRequestWizard(view){
  });
  view.addEventListener('input',event=>{
   if(event.target.matches('[name="expenseAmount"]'))event.target.setCustomValidity('');
-  updateFRTRequestName(view);
+  updateFRTRequestName(view);markReadiness();
  });
  view.addEventListener('change',event=>{
   if(event.target.matches('[name="companyCode"],[name="fundSource"]'))updateFRTFundSourcePreview(view);
-  updateFRTRequestName(view);
+  updateFRTRequestName(view);markReadiness();
  });
  form.addEventListener('keydown',event=>{
   if(event.key==='Enter'&&event.target.tagName!=='TEXTAREA'&&getStep()<3){event.preventDefault();next.click();}
@@ -264,7 +289,7 @@ export function enhanceFRTRequestWizard(view){
    disposed=true;observer.disconnect();progress?.dispose();progress=null;
   });
   observer.observe(view.parentNode,{childList:true});
-  void import('./fund-tracker-solid-host.js?v=cp-frt-solidjs-01a4-20261217').then(async host=>{
+  void import('./fund-tracker-solid-host.js?v=cp-frt-reference-ui-01-20261217').then(async host=>{
    if(disposed||!view.isConnected)return;
    const mounted=await host.mountFundTrackerWizardProgress(progressHost,{step:getStep(),editing:view.querySelector('[data-frt-wizard-mode]')?.dataset.frtWizardMode==='edit'});
    if(disposed||!view.isConnected){mounted?.dispose();return;}
