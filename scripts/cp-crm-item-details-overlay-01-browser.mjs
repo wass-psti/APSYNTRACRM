@@ -266,7 +266,7 @@ try {
             !el.querySelector("textarea,[type=file],form"),
           titleContrast: contrast(
             getComputedStyle(heading).color,
-            style.backgroundColor,
+            getComputedStyle(heading.parentElement).backgroundColor,
           ),
           cardContrast: contrast(
             getComputedStyle(groupValue).color,

@@ -3150,6 +3150,7 @@ body:has(#app#app .aps-board-reference-design)
   > .board-item-drawer:not(.mrh-detail-drawer)
   .mrh-detail-identity {
   padding: 18px var(--board-detail-inset) 6px;
+  background: var(--board-drawer-surface);
 }
 
 body:has(#app#app .aps-board-reference-design)
