@@ -10,6 +10,7 @@ Move Fund Tracker presentation components from React to SolidJS without changing
 - Converted the dashboard overview, request registry, approval cards, detail navigation, voucher navigation, and three-step wizard progress to Solid components.
 - Migrated the User Manual view to SolidJS while retaining the native manual markup as the host fallback.
 - Migrated the Executive Dashboard to SolidJS, reusing the shared status-distribution and liquidation-aging components while preserving signed aggregate semantics.
+- Migrated OPEX Analytics to SolidJS, including six-month trends, category breakdown, signed liquidation aging, and the existing Risk-Aware Intercompany Matrix actions.
 - Replaced Fund Tracker's React host adapter with a route-local Solid host using Solid store reconciliation and DOM rendering.
 - Added an explicit Solid mount-readiness promise so the CRM host and packaged Worker acceptance can wait for the component lifecycle before interacting with the view.
 - Reused the repository's Lucide SVG catalog; no second icon package was added.
@@ -36,4 +37,4 @@ No SQL, Supabase migration, role, permission, financial authorization, amount th
 
 ## Remaining migration work
 
-Convert OPEX Analytics, wizard form, voucher/accounting editor, liquidation/attachment dialogs, and remaining company navigation into Solid components. Move view-local presentation state and event handling into Solid while keeping existing domain services and signed controller operations as the authoritative business layer. Remove the legacy string-rendering fallback only after those surfaces pass parity and responsive acceptance.
+Convert the wizard form, voucher/accounting editor, liquidation/attachment dialogs, and remaining company navigation into Solid components. Move view-local presentation state and event handling into Solid while keeping existing domain services and signed controller operations as the authoritative business layer. Remove the legacy string-rendering fallback only after those surfaces pass parity and responsive acceptance.

@@ -118,8 +118,8 @@ function DetailContent(props: Props) {
   const stages = () => projectFRTWorkflowProgress(detail()) || [];
   const audit = () => collaboration().audit;
   const auditEvents = () => Array.isArray(audit()?.events) ? audit().events : [];
-  const requestMap = () => new Map((Array.isArray(audit()?.requests) ? audit().requests : [])
-    .map((request: any) => [request.requestId, request]));
+  const requestMap = () => new Map<string, any>((Array.isArray(audit()?.requests) ? audit().requests : [])
+    .map((request: any) => [request.requestId, request] as [string, any]));
   const comments = () => Array.isArray(collaboration().comments) ? collaboration().comments : [];
   const canAttach = () => Number.isSafeInteger(props.result.attachmentCounts?.[requestId()]);
   const canShowLiquidation = () => detail().financeApproved && !detail().closed &&

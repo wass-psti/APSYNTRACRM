@@ -504,7 +504,7 @@ test("Fund Tracker Manual is rendered by SolidJS with a native fallback",()=>{
  assert.match(manual,/\bFor\b/);
  assert.match(solidApp,/FundTrackerManual/);
  assert.doesNotMatch(manual,/from ["']react(?:-dom)?["']/);
- assert.match(app,/\['tracker','manual'\]\.includes\(state\.frtFinanceView\)/);
+ assert.match(app,/\['tracker','manual','executive','opex'\]\.includes\(state\.frtFinanceView\)/);
 });
 
 test("Executive Dashboard is a SolidJS view with equivalent native fallback and actions",()=>{
@@ -521,5 +521,26 @@ test("Executive Dashboard is a SolidJS view with equivalent native fallback and 
  assert.match(component,/FundTrackerLiquidationAging/);
  assert.match(component,/data-action="frt-finance-filter-status"/);
  assert.match(solidApp,/FundTrackerExecutiveDashboard/);
+ assert.doesNotMatch(component,/from ["']react(?:-dom)?["']/);
+});
+
+test("OPEX Analytics is a SolidJS view with native fallback and existing financial actions",()=>{
+ const component=readFileSync(new URL("../apps/FundTracker/ui/components/FundTrackerOpexAnalytics.tsx",import.meta.url),"utf8");
+ const solidApp=readFileSync(new URL("../apps/FundTracker/ui/FundTrackerApp.tsx",import.meta.url),"utf8");
+ const received=[];
+ const html=renderFRTFinanceReadOnly({result:report,view:"opex",onRegistryModel:value=>received.push(value)});
+ assert.equal(received.length,1);
+ assert.equal(received[0].view,"opex");
+ assert.match(html,/data-frt-solid-host/);
+ assert.match(html,/OPEX Analytics/);
+ assert.match(component,/data-frt-solid-opex/);
+ assert.match(component,/FundTrackerLiquidationAging/);
+ assert.match(component,/FundTrackerCategoryBreakdown/);
+ assert.match(component,/frt-finance-ledger/);
+ assert.match(component,/frt-ic-retry-read/);
+ assert.match(component,/frt-ic-new-obligation/);
+ assert.match(component,/frt-ic-settle/);
+ assert.match(component,/GENERAL_MANAGER.*FINANCE_MANAGER.*FINANCE_APPROVER/);
+ assert.match(solidApp,/FundTrackerOpexAnalytics/);
  assert.doesNotMatch(component,/from ["']react(?:-dom)?["']/);
 });

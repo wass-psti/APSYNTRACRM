@@ -25,8 +25,8 @@ const monthLabel = (value: string) => {
   });
 };
 
-function CategoryBreakdown(props: { analytics: any }) {
-  const categories = () => Array.isArray(props.analytics?.topCategories) ? props.analytics.topCategories.slice(0, 5) : [];
+export function FundTrackerCategoryBreakdown(props: { analytics: any }) {
+  const categories = (): { category: string; requestedAmount: string }[] => Array.isArray(props.analytics?.topCategories) ? props.analytics.topCategories.slice(0, 5) : [];
   const maximum = () => categories().reduce((max, item) => {
     const value = amountCents(item.requestedAmount);
     return value > max ? value : max;
@@ -48,7 +48,7 @@ function CategoryBreakdown(props: { analytics: any }) {
 }
 
 function MonthlyTrend(props: { analytics: any }) {
-  const months = () => Array.isArray(props.analytics?.monthlyTrend) ? props.analytics.monthlyTrend : [];
+  const months = (): { month: string; requestedAmount: string; spentAmount: string }[] => Array.isArray(props.analytics?.monthlyTrend) ? props.analytics.monthlyTrend : [];
   const maximum = () => months().reduce((max, item) => {
     const requested = amountCents(item.requestedAmount);
     const spent = amountCents(item.spentAmount);
@@ -120,7 +120,7 @@ export function FundTrackerExecutiveDashboard(props: Props) {
         </section>
         <section class="frt-exec-panel">
           <header><div><h3>Top 5 Expense Categories</h3><p>Requested line-item totals · {props.result.companyCode}</p></div></header>
-          <CategoryBreakdown analytics={analytics()} />
+          <FundTrackerCategoryBreakdown analytics={analytics()} />
         </section>
         <section class="frt-exec-panel frt-exec-panel-wide">
           <header><div><h3>Requested vs. Spent — Last 6 Months</h3><p>Request creation month versus liquidation submission month</p></div></header>

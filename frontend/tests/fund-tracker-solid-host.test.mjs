@@ -104,3 +104,22 @@ test("Solid host mounts the executive dashboard view",async()=>{
  host.dispose();
  assert.equal(container.innerHTML,"native fallback");
 });
+
+test("Solid host mounts the OPEX analytics view",async()=>{
+ const {container,props}=fixture();
+ let received=null,disposals=0;
+ const host=createFundTrackerRegistrySolidHost({loadHost:async()=>({
+  mountFundTrackerHost(element,next){
+   received=next;
+   element.innerHTML='<section data-frt-solid-opex>Solid OPEX</section>';
+   element.querySelector=selector=>selector==='[data-frt-solid-opex]'?{}:null;
+   return {dispose(){disposals+=1;element.innerHTML='';}};
+  }
+ })});
+ await host.prepare();
+ assert.equal(host.mount({...props,view:"opex"}),true);
+ assert.equal(received.view,"opex");
+ host.dispose();
+ assert.equal(disposals,1);
+ assert.equal(container.innerHTML,"native fallback");
+});

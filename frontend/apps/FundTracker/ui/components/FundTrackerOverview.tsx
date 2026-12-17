@@ -120,7 +120,7 @@ export function FundTrackerOverview(props: { result: any; model: any; busy?: boo
         <For each={metrics}>{(metric) => (
           <button type="button" data-slot="button"
             class={"frt-ref-metric frt-ref-metric-button frt-ref-" + metric.tone + (filter() === metric.status && metric.status !== "all" ? " is-selected" : "")}
-            data-action="frt-finance-filter-status" data-status={metric.status} aria-pressed={String(filter() === metric.status)}>
+            data-action="frt-finance-filter-status" data-status={metric.status} aria-pressed={filter() === metric.status}>
             <span class="frt-ref-metric-copy"><span>{metric.label}</span><strong>{count(summary()[metric.key])}</strong></span>
             <span class="frt-ref-metric-icon" aria-hidden="true"><FundTrackerIcon name={metric.icon} size={21} /></span>
           </button>

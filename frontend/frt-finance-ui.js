@@ -512,7 +512,7 @@ export function renderFRTFinanceReadOnly({
  const model=projectFundTrackerRegistry({result,statusFilter,filingStatus,dateFrom,dateTo,page});
  const {summary,unified,registerAvailable,rows,allowedGroups,filter,filingFilter,
   from,to,filteredRows,pageSize,pageCount,currentPage,shown,selectedCompany,uniqueStatusOptions}=model;
- const solidBridge=typeof onRegistryModel==='function'&&['tracker','manual','executive'].includes(selectedView);
+ const solidBridge=typeof onRegistryModel==='function'&&['tracker','manual','executive','opex'].includes(selectedView);
  if(solidBridge){
   onRegistryModel({result,model,busy,detailBusy,searchQuery,detailResult,selectedRequestId,view:selectedView});
   html+='<div data-frt-solid-host>';
@@ -522,7 +522,11 @@ export function renderFRTFinanceReadOnly({
   if(solidBridge)html+='</div>';
   return html+'</section>';
  }
- if(selectedView==='opex')return html+renderFRTOpexAnalytics(result)+'</section>';
+ if(selectedView==='opex'){
+  html+=renderFRTOpexAnalytics(result);
+  if(solidBridge)html+='</div>';
+  return html+'</section>';
+ }
  if(selectedView==='manual'){
   html+=renderFRTManual(result);
   if(solidBridge)html+='</div>';

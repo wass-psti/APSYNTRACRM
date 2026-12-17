@@ -18,7 +18,7 @@ export function FundTrackerIcon(props: Props) {
       width={props.size || 18} height={props.size || 18} fill="none"
       stroke="currentColor" stroke-width={props.strokeWidth || 1.8}
       stroke-linecap="round" stroke-linejoin="round"
-      aria-hidden={props.ariaHidden ?? true} focusable="false"
+      aria-hidden={props.ariaHidden ?? true}
       data-app-icon={props.name} innerHTML={lucideMarkup(iconName())}
     />
   );
