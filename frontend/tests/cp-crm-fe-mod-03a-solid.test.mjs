@@ -6,20 +6,18 @@ const companies=[{code:"WASS",name:"WASS"},{code:"PSTI",name:"PSTI"},{code:"WAO"
 const requests=[{requestId:"11111111-1111-4111-8111-111111111111",title:"Fixture",status:"PENDING_APPROVAL",filingStatus:"NOT_FILED",dateNeeded:"2026-12-07",voucher:"—",companyCode:"WASS"}];
 const result={status:"PASS",role:"GENERAL_MANAGER",companyCode:"WASS",companies,requests,summary:{total_requests:1},register:{status:"PASS",requests,limitedCompanies:[],visibleLimitPerCompany:100}};
 
-test("tracker, User Manual and Executive Dashboard expose SolidJS hosts while OPEX remains native",()=>{
+test("tracker, User Manual, Executive Dashboard and OPEX expose SolidJS hosts",()=>{
   const native=renderFundTrackerNative({result});let bridge;
   const candidate=renderFundTrackerNative({result,onRegistryModel:value=>{bridge=value;}});
   assert.ok(bridge);assert.equal(bridge.result,result);assert.equal(bridge.model.shown[0],requests[0]);
   assert.equal(candidate.replace('<div data-frt-solid-host>',"").replace("</nav></footer></section></div>","</nav></footer></section>"),native);
-  for(const view of ["manual","executive"]){
+  for(const view of ["manual","executive","opex"]){
     let viewBridge;
     const html=renderFundTrackerNative({result,view,onRegistryModel:value=>{viewBridge=value;}});
     assert.ok(viewBridge);assert.equal(viewBridge.view,view);
     assert.match(html,/data-frt-solid-host/);
-    assert.match(html,view==="manual"?/Fund Released Tracker — User Manual/:/Executive Dashboard/);
+    assert.match(html,view==="manual"?/Fund Released Tracker — User Manual/:view==="executive"?/Executive Dashboard/:/OPEX Analytics/);
   }
-  const opex=renderFundTrackerNative({result,view:"opex",onRegistryModel:()=>assert.fail("Unexpected OPEX SolidJS bridge")});
-  assert.doesNotMatch(opex,/data-frt-solid-host/);
   for(const input of [{result,busy:true},{result:{status:"BLOCKED",reason:"SIGNED_SESSION_EXPIRED"}},{result:null}])assert.doesNotMatch(renderFundTrackerNative({...input,onRegistryModel:()=>assert.fail("Unexpected SolidJS bridge")}),/data-frt-solid-host/);
 });
 
@@ -32,8 +30,8 @@ test("SolidJS presentation remains attached to the existing controller and produ
   assert.match(app,/function mountFundTrackerPresentation/);
   assert.match(app,/state\.frtFinance===candidate\.result/);
   assert.match(app,/state\.context\?\.workspace_id===candidate\.workspaceId/);
-  assert.match(app,/if\(ready&&current\(\)&&!interacted&&!container\.contains\(document\.activeElement\)\)/);
-  assert.match(app,/container\.removeEventListener\(event,retainNative,true\)/);
+  assert.match(app,/if\(ready&&current\(\)&&!interacted&&!interactionScope\.contains\(document\.activeElement\)\)/);
+  assert.match(app,/interactionScope\.removeEventListener\(event,retainNative,true\)/);
   assert.match(app,/case 'frt-finance-detail':/);
   assert.match(app,/case 'frt-finance-page':/);
   assert.match(app,/mountFundTrackerRegistrySolid/);
