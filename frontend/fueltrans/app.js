@@ -21,8 +21,8 @@ import {validateCreateEvidence,uploadCreatedTicketEvidence,creationEvidenceMessa
 import {validateBatchStations,stationTicketTitle,runSequentialTicketBatch,batchOutcomeMessage} from './batch-create19.js';
 import {reconcileUncertainTicket,validateUncertainReceipt} from './ticket-reconcile21.js';
 import {TICKET_DELETION_ROLES,executeSoftDelete,executeRestore} from './ticket-delete23.js';
-import {readNextTicketId} from './ticket-id39.js';
-import {lucideMarkup} from '../lucide-icons.js?v=cp-ft-layout-39-20261216';
+import {readNextTicketId,manilaYear} from './ticket-id39.js';
+import {lucideMarkup} from '../lucide-icons.js?v=cp-ft-shell-46-20261217';
 import {callTicketDeletionRpc,callStationRpc,callAnalyticsRpc,readRecentTicketEvents,startSession29,touchSession29} from './supabase-client.js';
 import {isRegistryMissing,unavailableRegistry,parseStationRegistry,mergeStationIntoRegistry,missingStationFields,renderStationManager,renderStationList,validateStationHeader,validateAnyDesk,validateDocumentLink,validateDocumentFile,readVariablesForm,validateVariables,STATION_DOCUMENT_MAX_BYTES} from './station-manager01.js';
 import {bulkDelete,recoveryPage} from './ticket-bulk24.js';
@@ -173,10 +173,54 @@ function setDrawer39(app,open){
  toggle?.setAttribute('aria-expanded',String(open));
  toggle?.setAttribute('aria-label',open?'Close navigation':'Open navigation');
 }
+// CP-FT-SHELL-46: the sidebar can be collapsed at any width (remembered per
+// browser); a collapsed sidebar opens from the burger button like the narrow
+// layout. Fullscreen shows the whole portal with the browser's Fullscreen API.
+const COLLAPSE_KEY46='apsyntra.fueltrans.sidebarCollapsed';
+function readCollapsed46(){try{return globalThis.localStorage?.getItem(COLLAPSE_KEY46)==='1';}catch{return false;}}
+function writeCollapsed46(value){try{globalThis.localStorage?.setItem(COLLAPSE_KEY46,value?'1':'0');}catch{}}
+function setCollapsed46(app,collapsed){
+ if(!app)return;
+ app.toggleAttribute('data-nav-collapsed',collapsed);
+ const b=app.querySelector('[data-ft-collapse]');
+ if(b){
+  b.setAttribute('aria-pressed',String(collapsed));
+  b.querySelector('span').textContent=collapsed?'Expand sidebar':'Collapse sidebar';
+  b.querySelector('svg').innerHTML=lucideMarkup(collapsed?'panel-left-open':'panel-left-close');
+ }
+}
+function fullscreenTarget46(app){return app?.getRootNode?.().host||app;}
+function syncFullscreen46(app){
+ const b=app?.querySelector('[data-ft-fullscreen]');if(!b)return;
+ const doc=app.ownerDocument,on=!!doc.fullscreenElement&&doc.fullscreenElement===fullscreenTarget46(app);
+ app.toggleAttribute('data-fullscreen',on);
+ b.setAttribute('aria-pressed',String(on));
+ b.querySelector('span').textContent=on?'Exit fullscreen':'Fullscreen';
+ b.querySelector('svg').innerHTML=lucideMarkup(on?'minimize':'maximize');
+ b.hidden=!doc.fullscreenEnabled;
+}
 function bindDrawer39(app){
- if(!app||app.dataset.drawer39)return;
+ if(!app)return;
+ // Re-applied on every layout, since the shell keeps its element across views.
+ setCollapsed46(app,readCollapsed46());
+ syncFullscreen46(app);
+ if(app.dataset.drawer39)return;
  app.dataset.drawer39='1';
+ const doc=app.ownerDocument,onFullscreen=()=>syncFullscreen46(app);
+ doc.addEventListener('fullscreenchange',onFullscreen);
  app.addEventListener('click',event=>{
+  if(event.target.closest('[data-ft-fullscreen]')){
+   const target=fullscreenTarget46(app);
+   const request=doc.fullscreenElement?doc.exitFullscreen():target.requestFullscreen?.();
+   Promise.resolve(request).catch(()=>{}).finally(()=>syncFullscreen46(app));
+   return;
+  }
+  if(event.target.closest('[data-ft-collapse]')){
+   const next=!app.hasAttribute('data-nav-collapsed');
+   writeCollapsed46(next);setDrawer39(app,false);setCollapsed46(app,next);
+   if(next)app.querySelector('[data-ft-menu]')?.focus();
+   return;
+  }
   const open=app.hasAttribute('data-nav-open');
   if(event.target.closest('[data-ft-menu]')){
    setDrawer39(app,!open);
@@ -209,12 +253,13 @@ function layout(content){
   <aside class="ft-sidebar" id="ft-sidebar" part="fueltrans-sidebar" aria-label="FuelTrans application sidebar">
    <div class="ft-brand"><img class="ft-brand-logo" src="${FT_LOGO01}" alt="" width="34" height="34" decoding="async"><span><strong>Fueltrans Support</strong><small>OPERATIONS PORTAL</small></span></div>
    <nav class="ft-navigation" aria-label="FuelTrans views">${nav}</nav>
+   <button type="button" class="ft-collapse-toggle" data-ft-collapse aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${lucideMarkup('panel-left-close')}</svg><span>Collapse sidebar</span></button>
    <div class="ft-sidebar-footer">${ownAvatar01(initials,'ft-avatar')}<span><strong>${h(memberName)}</strong><small>${h(role().replaceAll('_',' '))}</small></span></div>
   </aside>
   <div class="ft-main">
    <header class="ft-toolbar">
     <div class="ft-toolbar-identity"><button type="button" class="ft-menu-toggle" data-ft-menu aria-label="Open navigation" aria-controls="ft-sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${lucideMarkup('menu')}</svg></button><img class="ft-toolbar-logo" src="${WASS_LOGO01}" alt="Watchdog Automation" width="30" height="30" decoding="async"><span><small>Watchdog Automation</small><strong class="ft-toolbar-title">${h(pageLabel01(state.route))}</strong></span></div>
-    <div class="ft-toolbar-actions"><span class="ft-shift-indicator"><span class="ft-live-dot" aria-hidden="true"></span>${h(activeShift())}</span>
+    <div class="ft-toolbar-actions"><button type="button" class="ft-fullscreen-toggle" data-ft-fullscreen aria-pressed="false" title="View the portal in fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${lucideMarkup('maximize')}</svg><span>Fullscreen</span></button><span class="ft-shift-indicator"><span class="ft-live-dot" aria-hidden="true"></span>${h(activeShift())}</span>
      <label class="refresh-setting25">Auto refresh<select id="auto-refresh25" aria-label="Automatic data refresh interval">${REFRESH_OPTIONS25.map(ms=>`<option value="${ms}" ${refreshMs25===ms?'selected':''}>${refreshLabel25(ms)}</option>`).join('')}</select></label>
      <span class="ft-toolbar-avatar" role="img" aria-label="${h(memberName)}">${ownAvatar01(initials,'')}</span>
     </div>
@@ -1172,7 +1217,7 @@ function createForm(){
  let idRun=0;
  const previewTicketId=async()=>{
   const client=clientSelect.value,run=++idRun;
-  if(!client){idInput.value='Auto-generated';idHelp.textContent='Will auto-generate when client is selected.';return;}
+  if(!client){idInput.value='Auto-generated';idHelp.textContent='Format: UNI / ARA / REP / PET-'+manilaYear()+'-001. Generated when a client is selected.';return;}
   idHelp.textContent='Generating…';
   try{
    const next=await readNextTicketId(select,client);

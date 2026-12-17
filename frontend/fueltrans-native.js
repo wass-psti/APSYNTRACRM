@@ -1,4 +1,4 @@
-import {mountFuelTrans} from './fueltrans/app.js?v=cp-ft-layout-ticketid-39b-20261216';
+import {mountFuelTrans} from './fueltrans/app.js?v=cp-ft-shell-46-20261217';
 import {ensureFuelTransFonts} from './fueltrans/document-fonts31.js';
 import {connectFuelTrans} from './fueltrans/supabase-client.js';
 import {registeredRoleNameMap} from './registered-role-name.js';
@@ -45,11 +45,13 @@ export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,rou
  loaderStyles.href=new URL('./board-loading.css',import.meta.url).href;
  const layoutStyles=document.createElement('link');layoutStyles.rel='stylesheet';
  layoutStyles.href=new URL('./fueltrans/layout39.css?v=cp-ft-layout-ticketid-39b-20261216',import.meta.url).href;
+ const shellStyles=document.createElement('link');shellStyles.rel='stylesheet';
+ shellStyles.href=new URL('./fueltrans/shell46.css?v=cp-ft-shell-46-20261217',import.meta.url).href;
  const clientBrandStyles=document.createElement('link');clientBrandStyles.rel='stylesheet';
  clientBrandStyles.href=new URL('./fueltrans/client-brand39.css?v=cp-ft-layout-ticketid-39b-20261216',import.meta.url).href;
  const adminStyles=document.createElement('link');adminStyles.rel='stylesheet';
  adminStyles.href=new URL('./fueltrans/administration39.css',import.meta.url).href;
- const root=document.createElement('div');root.className='ft-root';shadow.append(stylesheet,referenceStyles,operationalStyles,stationStyles,reconcileStyles,queueStyles,analyticsStyles,rolesStyles,motionStyles,createFormStyles,stationModalStyles,layoutStyles,clientBrandStyles,loaderStyles,adminStyles,root);container.replaceChildren(element);
+ const root=document.createElement('div');root.className='ft-root';shadow.append(stylesheet,referenceStyles,operationalStyles,stationStyles,reconcileStyles,queueStyles,analyticsStyles,rolesStyles,motionStyles,createFormStyles,stationModalStyles,layoutStyles,clientBrandStyles,shellStyles,loaderStyles,adminStyles,root);container.replaceChildren(element);
  const appBase=base||('#/boards/'+boardId+'/fueltrans');
  const context={auth,api,boardId,workspaceId,userId,onMutation,
   isCurrent:()=>element.isConnected&&auth.userId===userId&&
