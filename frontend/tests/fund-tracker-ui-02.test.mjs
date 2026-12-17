@@ -4,9 +4,13 @@ import {readFileSync} from 'node:fs';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 test('Fund Tracker uses the shared UI components and retains all supported tracker controls',()=>{
  const overview=read('apps/FundTracker/ui/components/FundTrackerOverview.js');
- for(const token of ['AppIcon.tsx','Button.tsx','frt-ui-dialog','frt-finance-refresh','frt-finance-filter-status','Bulk Import','Export','Archive Storage','Notifications'])
+ for(const token of ['AppIcon.tsx','Button.tsx','frt-ui-dialog','frt-finance-refresh','frt-finance-filter-status','Bulk Import','Export'])
   assert.ok(overview.includes(token),token);
- assert.ok(overview.indexOf("className:'frt-ref-metrics'")<overview.indexOf("className:'frt-ref-deadlines'"));
+ // CP-FRT-REGISTER-43: Notifications use the universal bell; archive lives in the list.
+ for(const token of ["'Notifications'","'Archive Storage'"])assert.ok(!overview.includes(token),token);
+ // Alerts come first, before the hero and metrics.
+ assert.ok(overview.indexOf('h(AlertBanner')<overview.indexOf("className:'frt-ref-hero'"));
+ assert.ok(overview.indexOf("className:'frt-ref-hero'")<overview.indexOf("className:'frt-ref-metrics'"));
  assert.match(overview,/var\(--frt-ui-complete/);
  assert.match(overview,/var\(--frt-ui-progress/);
  assert.match(overview,/var\(--frt-ui-pending/);

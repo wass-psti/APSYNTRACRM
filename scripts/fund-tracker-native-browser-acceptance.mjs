@@ -598,6 +598,45 @@ try {
   }
   console.log("Fund Tracker native/React approval registry parity: all stages, legacy, unknown and company scope verified.");
 
+  // CP-FRT-REGISTER-43: alerts first; list-only Company/Show filters; archived list in the register.
+  {
+    const css=readFileSync(new URL("../frontend/apsyntra-styles.bundle.css",import.meta.url),"utf8")+readFileSync(new URL("../frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.css",import.meta.url),"utf8");
+    const alertReport={...report,agingStatus:"PASS",aging:{pending_total:5,awaiting_bank_execution:1,on_track:1,due_soon:1,overdue:2,completed:0},
+      summary:{...report.summary,pending_liquidation_count:5}};
+    const archive={busy:false,requests:[
+      {requestId:"55555555-5555-4555-8555-000000000001",voucher:"DV-WAO-202612-009",title:"Duplicate entry",status:"PENDING_APPROVAL",liquidationStatus:"NOT_STARTED",dateNeeded:"2026-12-11",createdAt:"2026-12-10T01:00:00Z",archivedAt:"2026-12-12T01:00:00Z",companyCode:"WAO"},
+      {requestId:"55555555-5555-4555-8555-000000000002",voucher:"DV-WASS-202612-013",title:"Wrong amount",status:"DONE",liquidationStatus:"APPROVED",dateNeeded:"2026-12-09",createdAt:"2026-12-08T01:00:00Z",archivedAt:"2026-12-11T01:00:00Z",companyCode:"WASS"}]};
+    for(const [name,options] of [["active",{}],["archived",{archived:true,archive}],["archived-wao",{archived:true,registerCompany:"WAO",archive}]]){
+      const model=projectFundTrackerRegistry({result:alertReport,...options});
+      await page.setViewportSize({width:1440,height:1000});
+      await page.setContent('<html><head><style>'+css+'</style></head><body><div id="app"><div class="frt-native"><div class="frt-ref"><div id="react"></div></div></div></div></body></html>');
+      await page.evaluate(async source=>{const url=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));try{window.__mountRegister43=(await import(url)).mountFundTrackerHost;}finally{URL.revokeObjectURL(url);}},reactBundle);
+      await page.evaluate(({result,model})=>{window.__m43=window.__mountRegister43(document.querySelector("#react"),{result,model,busy:false,detailBusy:false,searchQuery:"",
+        auth:{isSignedIn:true,userId:"11111111-1111-4111-8111-111111111111"},api:{},userId:"11111111-1111-4111-8111-111111111111",workspaceId:"22222222-2222-4222-8222-222222222222"});},{result:alertReport,model});
+      await page.locator("#react [data-frt-react-registry]").waitFor();
+      const first=await page.evaluate(()=>document.querySelector("#react").firstElementChild?.firstElementChild?.className||document.querySelector("#react .frt-alert-banner, #react .frt-ref-hero")?.className);
+      assert.match(String(await page.locator("#react .frt-alert-banner").innerText()),/2 overdue/);
+      assert.ok(await page.evaluate(()=>{const a=document.querySelector("#react .frt-alert-banner"),b=document.querySelector("#react .frt-ref-hero");return !!a&&!!b&&!!(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING);}),"alert banner precedes the hero "+first);
+      assert.equal(await page.locator('#react button[data-frt-section="notifications"], #react button[data-frt-section="archive"]').count(),0);
+      assert.deepEqual(await page.locator("#react #frt-register-company option").allTextContents(),["All companies","WASS","PSTI","WAO"].filter(c=>c==="All companies"||alertReport.companies.some(x=>x.code===c)));
+      if(name==="active"){
+        assert.equal(await page.locator("#react #frt-register-list").inputValue(),"active");
+        assert.ok(await page.locator("#react [data-frt-react-table]").count()===1);
+        const th=await page.locator("#react [data-frt-react-table] thead th").nth(2).evaluate(el=>getComputedStyle(el).textAlign);
+        assert.equal(th,"center");
+      }else{
+        assert.equal(await page.locator("#react #frt-register-list").inputValue(),"archived");
+        assert.equal(await page.locator("#react [data-frt-react-table]").count(),0);
+        const rows=await page.locator("#react [data-frt-archive-row]").count();
+        assert.equal(rows,name==="archived"?2:1);
+        assert.equal(await page.locator("#react .frt-archive-table thead th").filter({hasText:"Company"}).count(),name==="archived"?1:0);
+      }
+      if(process.env.FRT43_SHOT_DIR)await page.screenshot({path:process.env.FRT43_SHOT_DIR+"/frt43-"+name+".png",fullPage:true});
+      await page.evaluate(()=>{window.__m43.dispose();delete window.__mountRegister43;});
+    }
+    console.log("Fund Tracker register: alerts first, list-only company/show filters, archived list and centred headers verified.");
+  }
+
 
   // Use the production bundle to exercise the actual React approval controls.
   await page.setContent('<div id="approval"></div>');

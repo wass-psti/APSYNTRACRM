@@ -42,6 +42,21 @@ function Comparison({summary}){
   ['Completed','In progress','Pending'].map((label,i)=>h('text',{key:label,x:90+i*105,y:165,textAnchor:'middle'},label)));
 }
 
+// CP-FRT-REGISTER-43: alerts first, where users see them on arrival.
+function AlertBanner({result,summary}){
+ const aging=result.agingStatus==='PASS'?result.aging:null;
+ const overdue=Number.isSafeInteger(aging?.overdue)?aging.overdue:0;
+ const dueSoon=Number.isSafeInteger(aging?.due_soon)?aging.due_soon:0;
+ const pending=Number.isSafeInteger(summary?.pending_liquidation_count)?summary.pending_liquidation_count:0;
+ if(!overdue&&!dueSoon&&!pending)return null;
+ const tone=overdue?'is-overdue':dueSoon?'is-due-soon':'is-pending';
+ const parts=[overdue?overdue+' overdue':null,dueSoon?dueSoon+' due within 24 hours':null,pending?pending+' awaiting liquidation':null].filter(Boolean);
+ return h('div',{className:'frt-alert-banner '+tone,role:overdue?'alert':'status'},
+  icon('frt-alert-icon','alert'),
+  h('div',null,h('strong',null,'Liquidation deadlines'),h('small',null,result.companyCode+' · '+parts.join(' · '))),
+  h('b',{className:'frt-alert-count'},overdue?overdue+' overdue':pending+' pending'));
+}
+
 function LiquidationAging({result}){
  const aging=result.aging,available=result.agingStatus==='PASS'&&!!aging;
  return h('section',{className:'frt-exec-panel frt-exec-aging'+(available?'':' frt-exec-aging-unavailable'),'aria-label':'Liquidation aging'},
@@ -64,13 +79,12 @@ export function FundTrackerOverview({result,model,busy}){
   ['Batch Liquidate','clipboard-list',null,'Select eligible requests and submit liquidation sequentially','','frt-batch-liquidate'],
   ['Bulk Import','upload',null,'Bulk fund-request import is not connected',''],
   ['Activity Log','activity','activity','View the activity-log panel',''],
-  ['Notifications','bell','notifications','View request notifications and liquidation reminders',''],
-  ['Archive Storage','archive','archive','View the archive-storage panel',''],
   ['Export','download',null,'Domain export is not connected in this phase','']
  ];
  const metrics=[['Total Requests','total_requests','violet','clipboard-list','all'],['Completed','completed','teal','check-circle','completed'],
   ['In Progress','in_progress','orange','clock','in_progress'],['Pending Approval','pending','rose','alert','pending']];
  return h(Fragment,null,
+  h(AlertBanner,{result,summary}),
   h('div',{className:'frt-ref-hero'},h('div',{className:'frt-ref-hero-title'},icon('frt-ref-icon','wallet'),
    h('div',null,h('h2',null,'Fund Release Tracker'),h('p',null,'Complete workflow from request to liquidation'))),
    h('div',{className:'frt-ref-toolbar',role:'group','aria-label':'Fund Tracker actions'},
@@ -79,20 +93,17 @@ export function FundTrackerOverview({result,model,busy}){
     actions.map(([label,name,section,title,variant,action])=>actionButton(label,name,{key:label,className:'frt-ref-action'+variant,title,
      ...(action?{'data-action':action,disabled:busy||!result.requests?.length}:section?{'data-action':'frt-ui-dialog','data-frt-section':section}:{disabled:true})})),
     actionButton('Refresh','refresh',{className:'frt-ref-action frt-ref-refresh','data-action':'frt-finance-refresh',disabled:busy,'aria-label':'Refresh Fund Released Tracker'}))),
-  h('p',{className:'frt-lifecycle-note'},'Company-specific metrics: '+result.companyCode+' · Status shortcuts filter the request register below.'),
+  h('p',{className:'frt-lifecycle-note'},'Metrics for '+result.companyCode+', the requesting company · select a card to filter the list below.'),
   h('div',{className:'frt-ref-metrics'},metrics.map(([label,key,tone,symbol,status])=>button([
    h('span',{className:'frt-ref-metric-copy',key:'copy'},h('span',null,label),h('strong',null,count(summary[key]))),
    h('span',{className:'frt-ref-metric-icon','aria-hidden':true,key:'icon'},h(AppIcon,{name:symbol,size:21}))
   ],{key,className:'frt-ref-metric frt-ref-metric-button frt-ref-'+tone+(filter===status&&status!=='all'?' is-selected':''),
    'data-action':'frt-finance-filter-status','data-status':status,'aria-pressed':String(filter===status)}))),
-  h('div',{className:'frt-ref-deadlines',role:'status'},icon('frt-ref-warning','clock'),
-   h('div',null,h('strong',null,'Pending Liquidation'),h('small',null,result.companyCode+' · Bank-linked aging is shown only when signed company aggregates are available')),
-   h('b',null,count(summary.pending_liquidation_count)+' pending')),
-  h(LiquidationAging,{result}),
   h('div',{className:'frt-ref-analytics'},
    h('section',{className:'frt-ref-chart'},h('header',null,h('strong',null,'Status Distribution'),h('small',null,'Verified domain status counts · select a status to open its requests')),
     h(Distribution,{summary}),h('div',{className:'frt-ref-legend'},
      [['Completed','completed','is-complete'],['In progress','in_progress','is-progress'],['Pending approval','pending','is-pending']].map(([label,status,tone])=>
       button([h('i',{key:'dot',className:'frt-ref-dot '+tone,'aria-hidden':true}),label],{key:status,'data-action':'frt-finance-filter-status','data-status':status})))),
-   h('section',{className:'frt-ref-chart'},h('header',null,h('strong',null,'Request Overview'),h('small',null,'Status comparison')),h(Comparison,{summary}))));
+   h('section',{className:'frt-ref-chart'},h('header',null,h('strong',null,'Request Overview'),h('small',null,'Status comparison')),h(Comparison,{summary}))),
+  h(LiquidationAging,{result}));
 }

@@ -17,7 +17,7 @@ const report={status:'PASS',role:'GENERAL_MANAGER',companyCode:'WASS',
  requests:[{requestId:id,title:'Operating Supplies',voucher:'DV-WASS-202611-009',status:'PENDING_APPROVAL',dateNeeded:'2026-11-13',filingStatus:'NOT_FILED'}]};
 test('reference sections render actual verified signed KPIs, chart labels, title and company selector',()=>{
  const html=renderFRTFinanceReadOnly({result:report});
- for(const value of ['Select Your Company','Executive Dashboard','OPEX Analytics','User Manual',
+ for(const value of ['Requesting company','Executive Dashboard','OPEX Analytics','User Manual',
  'Pending Liquidation','Fund Release Tracker','Fund Requests','Status Distribution','Request Overview',
  'Total Requests','Completed','In Progress','Pending Approval','40','18','13'])
   assert.ok(html.includes(value),value);

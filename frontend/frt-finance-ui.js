@@ -1,5 +1,5 @@
 import {FUND_TRACKER_NAV} from './fund-tracker-application.js';
-import {projectFundTrackerRegistry,statusTone,friendlyStatus,registryStatusLabel,registryStatusTone,frtReferenceActions} from './apps/FundTracker/registry-model.js?v=cp-frt-approval-workflow-01a-20261216';
+import {projectFundTrackerRegistry,statusTone,friendlyStatus,registryStatusLabel,registryStatusTone,frtReferenceActions} from './apps/FundTracker/registry-model.js?v=cp-frt-approval-workflow-01a-20261216-cp-frt-register-43-20261217';
 import {lucideMarkup} from './lucide-icons.js';
 import {frtRoleDisplayLabel} from './frt-role-choices.js';
 import {renderFRTComments,renderFRTActivityEvents} from './frt-collaboration-ui.js';
@@ -478,12 +478,12 @@ function renderFRTManual(result){
 export function renderFRTFinanceReadOnly({
  result=null,busy=false,detailResult=null,detailBusy=false,selectedRequestId=null,
  statusFilter='all',view='tracker',searchQuery='',filingStatus='all',
- dateFrom='',dateTo='',page=0,onRegistryModel=null
+ dateFrom='',dateTo='',page=0,onRegistryModel=null,archived=false,registerCompany='',archive=null
 }={}){
  const selectedView=FUND_TRACKER_NAV.some(([id])=>id===view)?view:'tracker';
  let html='<section class="frt-ref" aria-label="Fund Released Tracker application">'+
   '<header class="frt-ref-company"><div class="frt-ref-company-identity"><span class="frt-ref-icon" aria-hidden="true">'+frtReferenceIcon('building-2')+'</span>'+
-  '<div><strong>Select Your Company</strong><small>Operating company for new requests, metrics and documents</small></div></div>';
+  '<div><strong>Requesting company</strong><small>New fund requests, vouchers and PDFs are issued under this company. To view requests, use the Company filter on the list.</small></div></div>';
  if(result?.status==='PASS'&&result.companies?.length){
   html+='<div class="frt-ref-company-switch" role="group" aria-label="Select authorized FRT company">'+
    result.companies.map(c=>'<button type="button" class="frt-ref-company-choice '+
@@ -509,7 +509,7 @@ export function renderFRTFinanceReadOnly({
    escape(reason)+'. No records or permissions were changed.</div></section>';
  }
  if(!result.companies?.length)return html+'<div class="frt-ref-loading">No FRT companies configured for this workspace.</div></section>';
- const model=projectFundTrackerRegistry({result,statusFilter,filingStatus,dateFrom,dateTo,page});
+ const model=projectFundTrackerRegistry({result,statusFilter,filingStatus,dateFrom,dateTo,page,archived,registerCompany,archive});
  const {summary,unified,registerAvailable,rows,allowedGroups,filter,filingFilter,
   from,to,filteredRows,pageSize,pageCount,currentPage,shown,selectedCompany,uniqueStatusOptions}=model;
  if(selectedView==='executive')return html+renderFRTExecutiveDashboard(result)+'</section>';
