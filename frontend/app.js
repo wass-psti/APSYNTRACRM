@@ -3468,6 +3468,9 @@ function renderFuelTrackApplication(){
    analytics:state.fuelTrackBackend?.analytics||null,busy:state.fuelTrackBackendBusy,
    message:state.fuelTrackBackendError,error:state.fuelTrackBackendError,
    receiptLink:state.fuelTrackReceiptLink,refuelingDialog:state.fuelTrackRefuelingDialog,
+   deleteSelectedIds:state.fuelTrackDeleteSelectedIds,
+   deleteConfirm:state.fuelTrackDeleteConfirm,
+   deleteCleanupPaths:state.fuelTrackDeleteCleanupPaths,
    preflight:state.fuelTrackPreflight,preflightBusy:state.fuelTrackPreflightBusy},
   onDeleteSelectionChange:changeFuelTrackDeleteSelection
  };
