@@ -32,7 +32,7 @@ test("React LightFuels selection is controlled through an explicit callback",()=
 });
 test("live React screen receives the complete deletion interaction state",()=>{
  const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
- const start=app.indexOf("const options={\\n  detail:state.board,section:state.fuelTrackSection");
+ const start=app.indexOf("const options={\n  detail:state.board,section:state.fuelTrackSection");
  assert.notEqual(start,-1,"live FuelTrack React screen builder must exist");
  const end=app.indexOf("fuelTrackReactScreen=fuelTrackV3ApplicationView(options)",start);
  assert.ok(end>start,"live FuelTrack React screen must be built from its options");
