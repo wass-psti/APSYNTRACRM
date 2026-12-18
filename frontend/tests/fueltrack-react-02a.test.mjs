@@ -18,14 +18,23 @@ test("Approvals and LightFuels models preserve verified projections and existing
  const approvals=screen("approvals");assert.equal(approvals.approvalsModel?.pendingCount,1);assert.equal(approvals.approvalsModel?.pending[0]?.id,ids[0]);assert.equal(approvals.approvalActionsEnabled,true);
  const light=screen("lightfuels");assert.equal(light.lightFuelsModel?.activeCount,2);assert.equal(light.lightFuelsModel?.queue.length,2);assert.equal(light.lightFuelsModel?.queue[0]?.status,"Awaiting Refueling");assert.equal(light.lightFuelsModel?.queue[1]?.status,"Refueling Done");assert.equal(light.lightFuelsModel?.recent[0]?.id,ids[3]);assert.equal(light.lightFuelsActionsEnabled,true);
 });
-test("React LightFuels selection is controlled through an explicit callback",()=>{
+test("React LightFuels selection and delete confirmation state reach the rendered screen",()=>{
  const callback=(requestId,checked)=>({requestId,checked});
+ const selectedIds=[ids[1],ids[3]];
+ const deleteConfirm={ids:[ids[1]]};
+ const cleanupPaths=["fueltrack/receipts/qa-fixture.png"];
  const light=fuelTrackV3ApplicationView({detail,section:"lightfuels",
-  backend:{snapshot,busy:false},onDeleteSelectionChange:callback});
+  backend:{snapshot,busy:false,deleteSelectedIds:selectedIds,deleteConfirm,deleteCleanupPaths:cleanupPaths},
+  onDeleteSelectionChange:callback});
  assert.equal(light.onDeleteSelectionChange,callback);
+ assert.deepEqual(light.deleteSelectedIds,selectedIds);
+ assert.deepEqual(light.deleteConfirm,deleteConfirm);
+ assert.deepEqual(light.deleteCleanupPaths,cleanupPaths);
  const app=readFileSync(new URL("../apps/FuelTrack/ui/FuelTrackApp.tsx",import.meta.url),"utf8");
  const component=readFileSync(new URL("../apps/FuelTrack/ui/components/FuelTrackLightFuels.tsx",import.meta.url),"utf8");
  assert.ok(app.includes("onSelectionChange={screen.onDeleteSelectionChange}"));
+ assert.ok(app.includes("selectedIds={screen.deleteSelectedIds ?? []} deleteConfirm={screen.deleteConfirm ?? null}"));
+ assert.ok(app.includes("cleanupPendingCount={screen.deleteCleanupPaths?.length ?? 0}"));
  assert.equal(component.split("checked={selectedIds.includes(r.id)}").length-1,2);
  assert.equal(component.split("onChange={event=>onSelectionChange?.(r.id,event.currentTarget.checked)}").length-1,2);
  assert.equal(component.split("data-ft3-react-delete-select=").length-1,2);
