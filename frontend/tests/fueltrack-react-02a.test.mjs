@@ -30,6 +30,18 @@ test("React LightFuels selection is controlled through an explicit callback",()=
  assert.equal(component.split("onChange={event=>onSelectionChange?.(r.id,event.currentTarget.checked)}").length-1,2);
  assert.equal(component.split("data-ft3-react-delete-select=").length-1,2);
 });
+test("live React screen receives the complete deletion interaction state",()=>{
+ const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
+ const start=app.indexOf("const options={\\n  detail:state.board,section:state.fuelTrackSection");
+ assert.notEqual(start,-1,"live FuelTrack React screen builder must exist");
+ const end=app.indexOf("fuelTrackReactScreen=fuelTrackV3ApplicationView(options)",start);
+ assert.ok(end>start,"live FuelTrack React screen must be built from its options");
+ const options=app.slice(start,end);
+ assert.ok(options.includes("deleteSelectedIds:state.fuelTrackDeleteSelectedIds"));
+ assert.ok(options.includes("deleteConfirm:state.fuelTrackDeleteConfirm"));
+ assert.ok(options.includes("deleteCleanupPaths:state.fuelTrackDeleteCleanupPaths"));
+});
+
 test("deletion eligibility uses the verified board workspace and reconciles stale workspace before writes",()=>{
  const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
  assert.ok(app.includes("const workspaceId=state.board?.board?.workspace_id"));
