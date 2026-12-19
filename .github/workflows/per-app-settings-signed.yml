@@ -1,0 +1,62 @@
+name: Per-app configuration signed acceptance
+on:
+  push:
+    branches: ['qa/per-app-settings-signed-1706']
+  pull_request:
+    paths:
+      - 'qa/per-app-settings-signed.mjs'
+      - '.github/workflows/per-app-settings-signed.yml'
+permissions:
+  contents: read
+jobs:
+  signed:
+    name: Exact PR 1706 signed navigation
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      STACK_DIR: /tmp/frt-native-staging
+      FRT_WIZARD_TEST_DEPS: /tmp/frt-native-staging-tools
+      SUPABASE_VERSION: '2.121.0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: proof
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: c72d494fe6648aff077b08a28940e1035936640e
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: candidate/package-lock.json
+      - name: Prepare exact candidate, verify identity, and install Chromium
+        working-directory: candidate
+        run: |
+          test "$(git rev-parse HEAD)" = c72d494fe6648aff077b08a28940e1035936640e
+          cp ../proof/qa/per-app-settings-signed.mjs scripts/per-app-settings-signed.mjs
+          npm ci --no-audit --no-fund
+          node scripts/package-cloudflare-assets.mjs
+          npx playwright install --with-deps chromium
+          npm install --prefix "$FRT_WIZARD_TEST_DEPS" --no-audit --no-fund pg@8.16.3
+      - name: Start isolated Supabase Auth, PostgREST and Storage
+        run: |
+          mkdir -p "$STACK_DIR"
+          cd "$STACK_DIR"
+          npx --yes "supabase@$SUPABASE_VERSION" init
+          umask 077
+          npx --yes "supabase@$SUPABASE_VERSION" start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor > "$STACK_DIR/start.log" 2>&1 || { grep -Ei 'error|failed' "$STACK_DIR/start.log" | tail -20; exit 1; }
+          npx --yes "supabase@$SUPABASE_VERSION" status -o json > "$STACK_DIR/status.json"
+      - name: Verify navigation with real disposable signed sessions
+        working-directory: candidate
+        run: node scripts/per-app-settings-signed.mjs "$STACK_DIR/status.json"
+      - name: Remove disposable services and credentials
+        if: always()
+        run: |
+          if [ -d "$STACK_DIR/supabase" ]; then
+            (cd "$STACK_DIR" && npx --yes "supabase@$SUPABASE_VERSION" stop --no-backup)
+          fi
+          rm -f "$STACK_DIR/status.json" "$STACK_DIR/start.log"
