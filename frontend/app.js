@@ -279,7 +279,7 @@ import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
 import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {readFundTrackerRouteContext} from './apps/FundTracker/native-route-context.js';
 import {renderFundTrackerNative} from './fund-tracker-ui.js?v=cp-frt-wizard-navigation-03a-20261217';
-import {prepareFundTrackerRegistrySolid,mountFundTrackerRegistrySolid,disposeFundTrackerRegistrySolid,createFRTAttachmentZip,prepareFundTrackerRequestWizard,mountPreparedFundTrackerRequestWizard} from './fund-tracker-solid-host.js?v=cp-frt-wizard-navigation-03a-20261217';
+import {prepareFundTrackerRegistrySolid,mountFundTrackerRegistrySolid,disposeFundTrackerRegistrySolid,createFRTAttachmentZip,prepareFundTrackerRequestWizard,mountPreparedFundTrackerRequestWizard} from './fund-tracker-solid-host.js?v=cp-frt-react-dashboard-01a-20261219';
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js?v=cp-tt-lrm-profile-45-20261217';
 import {timeTrackerReportLeaveRows} from './apps/TimeTracker/time-tracker-report-leave.js';
@@ -16380,6 +16380,12 @@ async function action(name,button){
      throw error;
     }finally{state.userRoleBusy=false;}
    },{submitLabel:'Save application role',successMessage:'Application role verified; access unchanged.',disableOnConflict:true,recoveryLabel:'Close and reopen role configuration'});
+   // openModal mounts under document.body; the shell's click delegation cannot see this button.
+   modal.querySelector('.aps-native-local-role-editor [data-action="native-local-access"]')?.addEventListener('click',event=>{
+    event.preventDefault();
+    event.stopPropagation();
+    Promise.resolve(action('native-local-access',event.currentTarget)).catch(notice);
+   });
    break;
  }
  case 'role-tab':{

@@ -1,8 +1,10 @@
-const HOST_VERSION="cp-frt-wizard-navigation-03a-20261217";
+const HOST_VERSION="cp-frt-react-dashboard-01a-20261219";
 const HOST_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-solid-host.js?v='+HOST_VERSION,import.meta.url).href;
 const STYLES_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-solid-host.css?v='+HOST_VERSION,import.meta.url).href;
 
 const FONTS_URL=new URL('./fund-tracker-fonts.css?v='+HOST_VERSION,import.meta.url).href;
+const REACT_DASHBOARD_VERSION='cp-frt-react-dashboard-01a-20261219';
+const REACT_DASHBOARD_URL=new URL('./apps/FundTracker/react-ui/generated/fund-tracker-react-dashboard.js?v='+REACT_DASHBOARD_VERSION,import.meta.url).href;
 
 let stylesPending=null;
 function loadStylesheet(){
@@ -23,9 +25,20 @@ function loadStylesheet(){
  documentRef.head.append(fonts,link);
  return stylesPending;
 }
+let reactDashboardPending=null;
+async function loadReactDashboard(){
+ if(reactDashboardPending)return reactDashboardPending;
+ reactDashboardPending=import(REACT_DASHBOARD_URL).then(host=>{
+  if(typeof host?.mountFundTrackerReactExecutiveDashboard!=='function')
+   throw Error('React executive dashboard host unavailable');
+  return host;
+ }).catch(error=>{reactDashboardPending=null;throw error;});
+ return reactDashboardPending;
+}
 async function loadFundTrackerHost(){
  await loadStylesheet();
- return import(HOST_URL);
+ const host=await import(HOST_URL);
+ return {...host,loadReactDashboard};
 }
 
 export function createFundTrackerRegistrySolidHost({loadHost=loadFundTrackerHost}={}){
@@ -101,7 +114,7 @@ export function createFundTrackerRegistrySolidHost({loadHost=loadFundTrackerHost
  function mount({container,result,model,busy,detailBusy,searchQuery,detailResult,selectedRequestId,view='tracker',auth,api,userId,workspaceId}={}){
   if(!loaded||!container?.isConnected||result?.status!=='PASS'||!model||busy||!api||!['tracker','manual','executive','opex'].includes(view)||
      !auth?.isSignedIn||auth.userId!==userId||!userId||!workspaceId)return false;
-  const presentation={result,model,busy,detailBusy,searchQuery,detailResult,selectedRequestId,view};
+  const presentation={result,model,busy,detailBusy,searchQuery,detailResult,selectedRequestId,view,loadReactDashboard};
   const signature=JSON.stringify(presentation);
   if(active?.container===container&&active.userId===userId&&active.workspaceId===workspaceId&&active.auth===auth&&active.api===api){
    if(active.signature===signature)return true;
@@ -116,8 +129,8 @@ export function createFundTrackerRegistrySolidHost({loadHost=loadFundTrackerHost
   let mounted;
   try{
    container.innerHTML='';
-   mounted=loaded.mountFundTrackerHost(container,{result,model,busy,detailBusy,searchQuery,detailResult,selectedRequestId,view,auth,api,userId,workspaceId});
-   const renderedMarker=view==='manual'?'[data-frt-solid-manual]':view==='executive'?'[data-frt-solid-executive]':view==='opex'?'[data-frt-solid-opex]':'[data-frt-solid-table]';
+   mounted=loaded.mountFundTrackerHost(container,{result,model,busy,detailBusy,searchQuery,detailResult,selectedRequestId,view,auth,api,userId,workspaceId,loadReactDashboard});
+   const renderedMarker=view==='manual'?'[data-frt-solid-manual]':view==='executive'?'[data-frt-react-executive-host]':view==='opex'?'[data-frt-solid-opex]':'[data-frt-react-registry-host]';
    if(!container.querySelector(renderedMarker))throw Error('Fund Tracker '+view+' view did not render');
    active={container,mounted,auth,api,signature,result,model,userId,workspaceId,fallback};
    container.setAttribute('data-frt-solid-root','true');
