@@ -30,6 +30,7 @@ const generatedPaths = [
   "frontend/apps/FundTracker/ui/generated/fund-tracker-solid-host.js",
   "frontend/apps/FundTracker/ui/generated/fund-tracker-solid-host.css",
   "frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-wizard.js",
+  "frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-dashboard.js",
   "frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-wizard.css",
   "frontend/apps/OrderIntake/ui/generated/order-intake-react-host.js",
   "frontend/apps/ProjectLeads/generated/project-leads-react-host.js",
@@ -78,6 +79,7 @@ execFileSync(
 execFileSync(process.execPath,[join(root,'scripts/build-material-registry-react-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-fund-tracker-solid-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-fund-tracker-react-wizard.mjs')],{cwd:root,stdio:'inherit'});
+execFileSync(process.execPath,[join(root,'scripts/build-fund-tracker-react-dashboard.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-order-intake-react-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-project-leads-react-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-fueltrack-react-host.mjs')],{cwd:root,stdio:'inherit'});

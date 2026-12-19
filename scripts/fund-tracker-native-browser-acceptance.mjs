@@ -61,7 +61,9 @@ report.register = {
   })),
 };
 execFileSync(process.execPath, ["scripts/build-fund-tracker-solid-host.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["scripts/build-fund-tracker-react-dashboard.mjs"], { stdio: "inherit" });
 const solidBundle = readFileSync("frontend/apps/FundTracker/ui/generated/fund-tracker-solid-host.js", "utf8");
+const reactDashboardBundle = readFileSync("frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-dashboard.js", "utf8");
 const solidStyles = readFileSync("frontend/apps/FundTracker/ui/generated/fund-tracker-solid-host.css", "utf8");
 const styles = readFileSync("frontend/apsyntra-styles.bundle.css", "utf8") + solidStyles;
 const html = renderFundTrackerNative({ result: report, view: "tracker" });
@@ -544,9 +546,14 @@ try {
       const model=projectFundTrackerRegistry({result:alertReport,...options});
       await page.setViewportSize({width:1440,height:1000});
       await page.setContent('<html><head><style>'+styles+'</style></head><body><div id="app"><div class="frt-native"><div class="frt-ref"><div id="solid"></div></div></div></div></body></html>');
-      await page.evaluate(async source=>{const url=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));try{window.__mountSolidRegister=(await import(url)).mountFundTrackerHost;}finally{URL.revokeObjectURL(url);}},solidBundle);
+      await page.evaluate(async ({solidSource,reactSource})=>{
+        const importSource=async source=>{const url=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));try{return await import(url);}finally{URL.revokeObjectURL(url);}};
+        const [solid,react]=await Promise.all([importSource(solidSource),importSource(reactSource)]);
+        window.__mountSolidRegister=solid.mountFundTrackerHost;
+        window.__loadReactDashboard=()=>Promise.resolve(react);
+      },{solidSource:solidBundle,reactSource:reactDashboardBundle});
       await page.evaluate(({result,model})=>{window.__solidRegister=window.__mountSolidRegister(document.querySelector("#solid"),{result,model,busy:false,detailBusy:false,searchQuery:"",view:"tracker",
-        auth:{isSignedIn:true,userId:"11111111-1111-4111-8111-111111111111"},api:{},userId:"11111111-1111-4111-8111-111111111111",workspaceId:"22222222-2222-4222-8222-222222222222"});},{result:alertReport,model});
+        auth:{isSignedIn:true,userId:"11111111-1111-4111-8111-111111111111"},api:{},userId:"11111111-1111-4111-8111-111111111111",workspaceId:"22222222-2222-4222-8222-222222222222",loadReactDashboard:window.__loadReactDashboard});},{result:alertReport,model});
       await page.locator("#solid [data-frt-solid-registry]").waitFor();
       const alert=page.locator("#solid .frt-alert-banner");
       assert.equal(await alert.count(),1);
@@ -573,7 +580,7 @@ try {
       if(process.env.FRT43_SHOT_DIR)await page.screenshot({path:process.env.FRT43_SHOT_DIR+"/frt-solid-"+name+".png",fullPage:true});
       await page.evaluate(()=>{window.__solidRegister.dispose();delete window.__mountSolidRegister;});
     }
-    console.log("Fund Tracker SolidJS register: deadline alerts, active/archive views and company filters verified.");
+    console.log("Fund Tracker React register in the Solid host: deadline alerts, active/archive views and company filters verified.");
   }
 
   const stageCases=[
@@ -594,11 +601,16 @@ try {
     const model=projectFundTrackerRegistry({result:stageReport,statusFilter:filter});
     const expected=stageCases.filter(([stage])=>filter==="all"||stage===filter).map(row=>row[2]);
     await page.setContent('<div id="native">'+renderFundTrackerNative({result:stageReport,statusFilter:filter,view:"tracker"})+'</div><div id="solid"></div>');
-    await page.evaluate(async source=>{const url=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));try{window.__mountStageRegistry=(await import(url)).mountFundTrackerHost;}finally{URL.revokeObjectURL(url);}},solidBundle);
+    await page.evaluate(async ({solidSource,reactSource})=>{
+      const importSource=async source=>{const url=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));try{return await import(url);}finally{URL.revokeObjectURL(url);}};
+      const [solid,react]=await Promise.all([importSource(solidSource),importSource(reactSource)]);
+      window.__mountStageRegistry=solid.mountFundTrackerHost;
+      window.__loadReactDashboard=()=>Promise.resolve(react);
+    },{solidSource:solidBundle,reactSource:reactDashboardBundle});
     await page.waitForFunction(()=>typeof window.__mountStageRegistry==="function");
     await page.evaluate(({result,model})=>{
       window.__stageMount=window.__mountStageRegistry(document.querySelector("#solid"),{
-        result,model,busy:false,detailBusy:false,searchQuery:"",
+        result,model,busy:false,detailBusy:false,searchQuery:"",loadReactDashboard:window.__loadReactDashboard,
         auth:{isSignedIn:true,userId:"11111111-1111-4111-8111-111111111111"},
         api:{},userId:"11111111-1111-4111-8111-111111111111",workspaceId:"22222222-2222-4222-8222-222222222222"
       });
@@ -618,7 +630,7 @@ try {
     }
     await page.evaluate(()=>{window.__stageMount.dispose();delete window.__mountStageRegistry;});
   }
-  console.log("Fund Tracker native/SolidJS approval registry parity: all stages, legacy, unknown and company scope verified.");
+  console.log("Fund Tracker native/React approval registry parity: all stages, legacy, unknown and company scope verified.");
 
 
   // Use the production bundle to exercise the actual SolidJS approval controls.

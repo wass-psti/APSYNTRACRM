@@ -1,32 +1,84 @@
-import { For, Show } from "solid-js";
-import { friendlyStatus } from "../../registry-model.js";
-import { FundTrackerIcon } from "./FundTrackerIcon";
+import { createEffect, onCleanup, onMount, Show, createSignal } from "solid-js";
+import { RegistryFiltersFallback } from "./FundTrackerFiltersFallback";
 
-/** The register filter form keeps its native names: the CRM host reads it on submit. */
-export function RegistryFilters(props: { model: any; searchQuery?: string }) {
-  const model = () => props.model;
-  const statusOptions = () => model().uniqueStatusOptions.map(([value, label]: [string, string]) => [
-    value,
-    label === "all" || model().allowedGroups.includes(value) || value !== value.toUpperCase() ? label : friendlyStatus(label),
-  ]);
-  const filingOptions = [["all", "All filing states"], ["FILED", "Filed"], ["NOT_FILED", "Not Filed"]];
+type FiltersHost = {
+  update(next: any): boolean;
+  dispose(): void;
+};
+
+type FiltersModule = {
+  mountFundTrackerReactFilters(container: HTMLElement, props: any): FiltersHost;
+};
+
+type Props = {
+  model: any;
+  searchQuery?: string;
+  loadReactDashboard: () => Promise<FiltersModule>;
+};
+
+function snapshotModel(model: any) {
+  return {
+    ...model,
+    companies: Array.isArray(model.companies)
+      ? model.companies.map((company: any) => ({ ...company }))
+      : model.companies,
+    uniqueStatusOptions: Array.isArray(model.uniqueStatusOptions)
+      ? model.uniqueStatusOptions.map((item: any) => [...item])
+      : model.uniqueStatusOptions,
+    allowedGroups: Array.isArray(model.allowedGroups)
+      ? [...model.allowedGroups]
+      : model.allowedGroups,
+  };
+}
+
+/** Uses React for filter controls while preserving the native form names and submit event. */
+export function RegistryFilters(props: Props) {
+  let container!: HTMLDivElement;
+  let mounted: FiltersHost | undefined;
+  let active = true;
+  let latest = {
+    model: snapshotModel(props.model),
+    searchQuery: props.searchQuery,
+  };
+  const [loadFailed, setLoadFailed] = createSignal(false);
+
+  createEffect(() => {
+    latest = {
+      model: snapshotModel(props.model),
+      searchQuery: props.searchQuery,
+    };
+    mounted?.update(latest);
+  });
+
+  onMount(() => {
+    void props
+      .loadReactDashboard()
+      .then((module) => {
+        if (!active || !container?.isConnected) return;
+        mounted = module.mountFundTrackerReactFilters(container, latest);
+      })
+      .catch(() => {
+        if (active) setLoadFailed(true);
+      });
+  });
+
+  onCleanup(() => {
+    active = false;
+    mounted?.dispose();
+    mounted = undefined;
+  });
+
   return (
-    <form class="frt-ref-filters frt-ui-filters" data-frt-search-form>
-      <Show when={!model().archived}>
-        <div class="frt-ui-field is-search"><label for="frt-request-search">Search</label><input id="frt-request-search" name="search" type="search" maxLength={120} value={props.searchQuery || ""} placeholder="Request, voucher or requestor" /></div>
-      </Show>
-      <div class="frt-ui-field"><label for="frt-register-list">Show</label><select id="frt-register-list" name="list" value={model().archived ? "archived" : "active"}><option value="active">Active requests</option><option value="archived">Archived requests</option></select></div>
-      <div class="frt-ui-field"><label for="frt-register-company">Company</label><select id="frt-register-company" name="in" value={model().companyFilter || ""}><option value="">All companies</option><For each={model().companies}>{(company: any) => <option value={company.code}>{company.code}</option>}</For></select></div>
-      <Show when={!model().archived}>
-        <div class="frt-ui-field"><label for="frt-status-filter">Status</label><select id="frt-status-filter" name="status" aria-label="Filter FRT requests by status" value={model().filter}><For each={statusOptions()}>{(option) => <option value={option[0]}>{option[1]}</option>}</For></select></div>
-        <div class="frt-ui-field"><label for="frt-filing-filter">BPI BizLink</label><select id="frt-filing-filter" name="filing" value={model().filingFilter}><For each={filingOptions}>{(option) => <option value={option[0]}>{option[1]}</option>}</For></select></div>
-        <div class="frt-ui-field"><label for="frt-date-from">Needed from</label><input id="frt-date-from" name="from" type="date" value={model().from} /></div>
-        <div class="frt-ui-field"><label for="frt-date-to">Needed to</label><input id="frt-date-to" name="to" type="date" value={model().to} /></div>
-      </Show>
-      <div class="frt-ui-filter-actions">
-        <button type="button" data-slot="button" class="frt-ref-action" data-action="frt-finance-filter-reset">Clear</button>
-        <button type="submit" data-slot="button" class="frt-ref-action is-primary"><FundTrackerIcon name="filter" size={16} />Apply filters</button>
-      </div>
-    </form>
+    <Show
+      when={!loadFailed()}
+      fallback={
+        <RegistryFiltersFallback
+          model={props.model}
+          searchQuery={props.searchQuery}
+        />
+      }
+    >
+      <div ref={container} data-frt-react-filters-host />
+    </Show>
   );
 }
