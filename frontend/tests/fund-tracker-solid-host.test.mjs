@@ -213,8 +213,7 @@ test("Solid host mounts the React registry host marker", async () => {
   const host = createFundTrackerRegistrySolidHost({
     loadHost: async () => ({
       mountFundTrackerHost(element) {
-        element.innerHTML =
-          "<div data-frt-react-registry-host data-frt-solid-table></div>";
+        element.innerHTML = "<div data-frt-react-registry-host></div>";
         element.querySelector = (selector) =>
           selector === "[data-frt-react-registry-host]" ? {} : null;
         return {

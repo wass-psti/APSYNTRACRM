@@ -55,3 +55,9 @@ Measure: no initial Three.js request; a 240 KB compressed scene budget; no chang
 - Connected the React overview directly to the shared React filter form and retained the existing native delegated actions for new requests, notifications, activity, archive, company selection, import, refresh, status filters and CSV export.
 - Preserved the existing Solid/native overview as a recovery fallback. The React overview and registry share the same lazy-loaded bundle.
 - Extended browser acceptance to verify the overview and registry render together, deadline alerts, company selection, metrics, charts, filters, sorting, selection and archive state.
+
+## CP-CRM-REACT-THREE-01A.1 — React Host Integration (M6)
+- Updated the existing native browser acceptance harness to build and load the React dashboard bundle when it mounts the Solid host directly. This preserves the same host contract used by the production loader and prevents a false missing-loader failure in browser regression.
+- Removed the extra table marker from the React registry host container so the existing one-table DOM contract remains exact; the actual React table retains its legacy marker for CSS and delegated browser compatibility.
+- Re-ran the native Chromium acceptance against the production-built Solid host plus React dashboard bundle. Verified active/archive views, company filtering, deadline ordering, all approval-stage projections and existing approval-card delegated payloads.
+- M6 exit requires the four React-specific browser suites, native Chromium parity, full frontend regression, exact Cloudflare asset packaging, signed hosted acceptance and exact-head CI.

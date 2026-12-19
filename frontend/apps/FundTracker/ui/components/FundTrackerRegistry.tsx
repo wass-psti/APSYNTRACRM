@@ -113,7 +113,7 @@ export function FundTrackerRegistry(props: Props) {
         />
       }
     >
-      <div ref={container} data-frt-react-registry-host data-frt-solid-table />
+      <div ref={container} data-frt-react-registry-host />
     </Show>
   );
 }
