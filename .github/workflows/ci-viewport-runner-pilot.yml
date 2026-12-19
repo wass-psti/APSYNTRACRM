@@ -1,0 +1,238 @@
+name: Queue-inclusive viewport runner pilot
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ci-viewport-runner-pilot.yml'
+      - '.github/actions/viewport-runner-pilot/**'
+      - 'scripts/ci-viewport-runner-pilot.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: viewport-runner-pilot-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  WRANGLER_SEND_METRICS: 'false'
+  PILOT_REVISION: ${{ github.event.pull_request.head.sha }}
+
+jobs:
+  pilot-build:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.PILOT_REVISION }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Guard the untouched release, then build one exact package
+        env:
+          PILOT_BASE: ${{ github.event.pull_request.base.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$PILOT_REVISION"
+          base="$(git merge-base "$PILOT_BASE" "$PILOT_REVISION")"
+          while IFS= read -r path; do
+            case "$path" in
+              .github/workflows/ci-viewport-runner-pilot.yml|.github/actions/viewport-runner-pilot/action.yml|scripts/ci-viewport-runner-pilot.mjs) ;;
+              *) echo "Unexpected pilot change: $path"; exit 1 ;;
+            esac
+          done < <(git diff --name-only "$base" "$PILOT_REVISION")
+          node --test scripts/run-release-browser-checks.test.mjs
+          node scripts/cp-crm-cf-04h-rollback-failure-simulation.mjs
+          npm ci --no-audit --no-fund
+          node scripts/package-cloudflare-assets.mjs
+          test -f .cloudflare-build/APSYNTRACRM/index.html
+          tar -cf viewport-package.tar .cloudflare-build
+          sha256sum viewport-package.tar > viewport-package.sha
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: viewport-package
+          path: |
+            viewport-package.tar
+            viewport-package.sha
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 4
+
+  p1-current:
+    name: p1-current
+    needs: [pilot-build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.PILOT_REVISION }}
+          persist-credentials: false
+      - uses: ./.github/actions/viewport-runner-pilot
+        with:
+          mode: current
+          receipt: p1-current
+
+  p1-shard-a:
+    name: p1-shard-a
+    needs: [p1-current]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.PILOT_REVISION }}
+          persist-credentials: false
+      - uses: ./.github/actions/viewport-runner-pilot
+        with:
+          mode: shard-a
+          receipt: p1-shard-a
+
+  p1-shard-b:
+    name: p1-shard-b
+    needs: [p1-current]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.PILOT_REVISION }}
+          persist-credentials: false
+      - uses: ./.github/actions/viewport-runner-pilot
+        with:
+          mode: shard-b
+          receipt: p1-shard-b
+
+  p2-shard-a:
+    name: p2-shard-a
+    needs: [p1-shard-a, p1-shard-b]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.PILOT_REVISION }}
+          persist-credentials: false
+      - uses: ./.github/actions/viewport-runner-pilot
+        with:
+          mode: shard-a
+          receipt: p2-shard-a
+
+  p2-shard-b:
+    name: p2-shard-b
+    needs: [p1-shard-a, p1-shard-b]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.PILOT_REVISION }}
+          persist-credentials: false
+      - uses: ./.github/actions/viewport-runner-pilot
+        with:
+          mode: shard-b
+          receipt: p2-shard-b
+
+  p2-current:
+    name: p2-current
+    needs: [p2-shard-a, p2-shard-b]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.PILOT_REVISION }}
+          persist-credentials: false
+      - uses: ./.github/actions/viewport-runner-pilot
+        with:
+          mode: current
+          receipt: p2-current
+
+  p3-current:
+    name: p3-current
+    needs: [p2-current]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.PILOT_REVISION }}
+          persist-credentials: false
+      - uses: ./.github/actions/viewport-runner-pilot
+        with:
+          mode: current
+          receipt: p3-current
+
+  p3-shard-a:
+    name: p3-shard-a
+    needs: [p3-current]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.PILOT_REVISION }}
+          persist-credentials: false
+      - uses: ./.github/actions/viewport-runner-pilot
+        with:
+          mode: shard-a
+          receipt: p3-shard-a
+
+  p3-shard-b:
+    name: p3-shard-b
+    needs: [p3-current]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.PILOT_REVISION }}
+          persist-credentials: false
+      - uses: ./.github/actions/viewport-runner-pilot
+        with:
+          mode: shard-b
+          receipt: p3-shard-b
+
+  report:
+    needs: [p1-current, p1-shard-a, p1-shard-b, p2-shard-a, p2-shard-b, p2-current, p3-current, p3-shard-a, p3-shard-b]
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.PILOT_REVISION }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: viewport-receipt-*
+          path: receipts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: viewport-package
+          path: package
+      - name: Join coverage receipts and calculate queue-inclusive savings
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" > workflow-jobs.json
+          node scripts/ci-viewport-runner-pilot.mjs report workflow-jobs.json package/viewport-package.sha
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: viewport-runner-paired-evidence
+          path: viewport-runner-pilot.json
+          if-no-files-found: error
+          retention-days: 14

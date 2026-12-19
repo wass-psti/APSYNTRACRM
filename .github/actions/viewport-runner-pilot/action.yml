@@ -1,0 +1,57 @@
+name: Run one local browser-pilot lane
+description: Use the same exact package on a disposable local Worker.
+inputs:
+  mode:
+    description: Current, shard-a or shard-b.
+    required: true
+  receipt:
+    description: Unique job receipt name.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      with:
+        node-version: '22'
+        cache: npm
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      with:
+        name: viewport-package
+        path: package
+    - name: Replay exact assets and run the unchanged browser cases
+      env:
+        PILOT_MODE: ${{ inputs.mode }}
+        PILOT_RECEIPT: ${{ inputs.receipt }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        test "$(git rev-parse HEAD)" = "$PILOT_REVISION"
+        npm ci --no-audit --no-fund
+        (cd package && sha256sum --check viewport-package.sha)
+        PILOT_PACKAGE_SHA="$(cut -d' ' -f1 package/viewport-package.sha)"
+        export PILOT_PACKAGE_SHA
+        tar -xf package/viewport-package.tar
+        fingerprint() { find .cloudflare-build -type f -print0 | sort -z | xargs -0 sha256sum; }
+        fingerprint > "$RUNNER_TEMP/viewport-before"
+        npx --yes wrangler@4.166.0 dev --config wrangler.jsonc --local --ip 127.0.0.1 --port 8791 > "$RUNNER_TEMP/viewport-worker.log" 2>&1 &
+        pid=$!
+        trap 'kill "$pid" 2>/dev/null || true; tail -n 40 "$RUNNER_TEMP/viewport-worker.log"' EXIT
+        base=http://127.0.0.1:8791
+        for attempt in $(seq 1 45); do
+          if curl -fsS "$base/APSYNTRACRM/" -o "$RUNNER_TEMP/viewport-index"; then break; fi
+          sleep 2
+        done
+        # The existing smoke script compares from its working directory.\n        # Compare with the exact built package, including generated bundles.\n        (cd .cloudflare-build/APSYNTRACRM && bash ../../scripts/verify-cloudflare-preview.sh "$base")
+        CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+        test -n "$CHROME_BIN"
+        export CHROME_BIN
+        mkdir -p receipts
+        node scripts/ci-viewport-runner-pilot.mjs lane "$PILOT_MODE" "receipts/$PILOT_RECEIPT.json"
+        fingerprint > "$RUNNER_TEMP/viewport-after"
+        cmp "$RUNNER_TEMP/viewport-before" "$RUNNER_TEMP/viewport-after"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: viewport-receipt-${{ inputs.receipt }}
+        path: receipts/${{ inputs.receipt }}.json
+        if-no-files-found: error
+        retention-days: 4
