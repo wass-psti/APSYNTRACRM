@@ -1,6 +1,7 @@
 -- CP-FUELTRACK-VISIBILITY-04.2.5.1
--- Add only a safe display reference and completion timestamp to the existing
--- signed shared summary. No request rows, grants, roles or policies change.
+-- Add a versioned safe display projection while preserving the legacy RPC.
+-- No request rows, existing grants, roles or policies change. The new read-only
+-- RPC receives the same authenticated execute grant as the legacy operation.
 create or replace function public.fueltrack_v3_shared_summary_read_v2(
   p_board_id uuid,
   p_limit integer default 200
