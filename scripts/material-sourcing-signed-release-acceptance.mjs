@@ -120,9 +120,16 @@ async function rpc(session, name, data, expected=200) {
 }
 
 async function openWithoutLegacy(session, hash, marker) {
-  await session.page.goto(origin+'/'+hash);
-  await marker.waitFor();
-  assert.deepEqual(await session.page.evaluate(()=>globalThis.mrhLegacyEntryCalls),[],hash);
+  const {page}=session;
+  await page.goto(origin+'/'+hash,{waitUntil:'domcontentloaded'});
+  await page.reload({waitUntil:'domcontentloaded'});
+  try{
+    await marker.waitFor();
+  }catch(error){
+    const main=await page.locator('main').first().innerText({timeout:5000}).catch(()=>'Main content unavailable');
+    throw new Error('Signed route '+hash+' did not render expected content: '+main.slice(0,1100),{cause:error});
+  }
+  assert.deepEqual(await page.evaluate(()=>globalThis.mrhLegacyEntryCalls),[],hash);
 }
 
 try{
@@ -146,12 +153,29 @@ try{
   assert.equal(scopedPage.boardView,false,'Requestor received unexpected Board visibility');
 
   const title='Disposable Material '+randomUUID();
-  await openWithoutLegacy(requester,'#/material-sourcing/add',requester.page.locator('#mrh-add-material-form'));
-  const receipt=await rpc(requester,'mrh_requestor_register_create_v1',{
-    p_request_id:randomUUID(),p_part_number:title,p_public_fields:[],
-  });
+  const form=requester.page.locator('#mrh-add-material-form');
+  await openWithoutLegacy(requester,'#/material-sourcing/add',form);
+  await form.locator('[name=partNumber]').fill(title);
+  for(const [name,value] of [['brand','Disposable QA'],['description','Signed register acceptance'],['quantity','1']]){
+    const field=form.locator('[name='+name+']');
+    if(await field.isEnabled())await field.fill(value);
+  }
+  const source=form.locator('[name=sourceType]');
+  if(await source.isEnabled())await source.selectOption('Local');
+  const [write]=await Promise.all([
+    requester.page.waitForResponse(res=>new URL(res.url()).pathname.endsWith('/rpc/mrh_requestor_register_create_v1')&&
+      res.request().postDataJSON()?.p_part_number===title),
+    form.locator('[data-mrh-add-submit]').click(),
+  ]);
+  assert.equal(write.status(),200,'Signed browser register create did not succeed');
+  const receipt=await write.json();
   assert.equal(receipt.status,'committed');
-  await openWithoutLegacy(requester,'#/material-sourcing',requester.page.getByText(title,{exact:true}).first());
+  assert.equal(receipt.part_number,title);
+  const pageAfterCreate=await rpc(requester,'mrh_native_ordinary_page',{});
+  assert.ok(pageAfterCreate.items.some(row=>row.id===receipt.item_id&&row.title===title),'Committed register item missing from signed readback');
+  const registerRow=page=>page.locator('tr').filter({hasText:title}).first();
+  await openWithoutLegacy(requester,'#/material-sourcing',registerRow(requester.page));
+  console.log('PASS: Requestor register create from browser, independent signed readback, and cold launch');
 
   const created=await rpc(requester,'material_request_hub_create_request',{...args,p_fields:{name:'Disposable signed request',requestedQty:1}});
   assert.equal(created.version,1);
@@ -183,7 +207,7 @@ try{
   const editorPage=await rpc(manager,'mrh_native_ordinary_page',{});
   assert.equal(editorPage.role,'ADMIN');
   assert.equal(editorPage.boardView,true);
-  await openWithoutLegacy(manager,'#/boards/'+boardId+'/sourcing',manager.page.getByText(title,{exact:true}).first());
+  await openWithoutLegacy(manager,'#/boards/'+boardId+'/sourcing',registerRow(manager.page));
 
   const unassigned=await signIn(denied);
   await rpc(unassigned,'mrh_native_ordinary_page',{},403);
