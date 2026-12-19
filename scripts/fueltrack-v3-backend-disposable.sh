@@ -37,6 +37,7 @@ if ! grep -qx 'FT3_M3_APPROVAL_ACCEPTANCE_PASS' <<< "$m3_result"; then
 fi
 echo 'FT3_M3_APPROVAL_ACCEPTANCE_PASS'
 apply "$primary" supabase/migration-candidates/cp-crm-unified-visibility-vis01-fueltrack-shared-summary.sql
+apply "$primary" supabase/migrations/20261219100000_cp_fueltrack_visibility_04_2_5_1_shared_reference.sql
 apply "$primary" supabase/migrations/20261217150000_cp_ft_delete_01a.sql
 delete_result="$(docker exec -i "$primary" psql -X -At -v ON_ERROR_STOP=1 -U postgres -d ft3check < sql/tests/fueltrack-v3-delete-acceptance.sql)"
 if ! grep -qx 'FT3_DELETE_ACCEPTANCE_PASS' <<< "$delete_result"; then
@@ -55,6 +56,7 @@ echo 'FT3_SHARED_SUMMARY_ACCEPTANCE_PASS'
 apply "$primary" supabase/migrations/20261110021200_fueltrack_v3_board_receipts.sql
 apply "$primary" supabase/migrations/20261110163848_fueltrack_v3_module_scoped_workflows.sql
 apply "$primary" supabase/migration-candidates/cp-crm-unified-visibility-vis01-fueltrack-shared-summary.sql
+apply "$primary" supabase/migrations/20261219100000_cp_fueltrack_visibility_04_2_5_1_shared_reference.sql
 echo 'PASS: module-scoped workflows, Board links, private receipts, denials and migration reapplication'
 echo '== FUELTRACK: legacy unlinked-row preflight must fail before schema write =='
 start "$legacy"
