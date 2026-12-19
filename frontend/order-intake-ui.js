@@ -207,7 +207,7 @@ export function renderOrderIntake({route,snapshot,record=null,tableState=null,on
  const host=markup=>bridge?'<div data-oi-react-host>'+markup+'</div>':markup;
  let content='';
  try{
-  if(route.section==='dashboard')content=host(renderSalesDashboard(filtered,{recentOrders:orderTable(visibleRows,route),complete:!partial,projection:dashboard}));
+  if(route.section==='dashboard')content=host(renderSalesDashboard(filtered,{recentOrders:orderTable(visibleRows,route),complete:!partial,projection:dashboard,filters:route.filters}));
   else if(route.section==='workflow')content=workflow(filtered,route);
   else{
    const toolbar=tableState?bulkToolbar({selected:selected.size,total:filtered.length,page:page?.page??0,pages:page?.pages??1,ready,busy:tableState.busy,archived:route.section==='archived'}):'';

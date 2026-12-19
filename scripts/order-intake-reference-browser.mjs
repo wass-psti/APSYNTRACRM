@@ -379,6 +379,21 @@ async function run(){
     assert.equal(dashboardReport.metrics,4);assert.equal(dashboardReport.total,'909');
     assert.equal(dashboardReport.rows,10);assert.ok(dashboardReport.phases>=6);
     assert.ok(dashboardReport.currencies>=8);assert.equal(dashboardReport.nativeFilters,true);
+    const drillFilters={year:'2026',company:'WASS',q:'FIXTURE-001',from:'2026-11-24',to:'2026-11-24'};
+    result=await page.evaluate("integrationReactView('dashboard',0,"+JSON.stringify(drillFilters)+")");
+    assert.equal(result.mounted,true);assert.equal(result.filtered,1);
+    const drillHrefs=await page.evaluate(`[
+     document.querySelector('[data-oi-react-dashboard] .oi-recent-orders header a')?.getAttribute('href'),
+     document.querySelector('[data-oi-react-dashboard] .oi-pipeline header a')?.getAttribute('href')
+    ]`);
+    for(const [index,section] of ['all-orders','workflow'].entries()){
+     const [path,query]=drillHrefs[index].split('?');
+     assert.equal(path,'#/order-intake/'+section);
+     const destinationFilters=Object.fromEntries(new URLSearchParams(query));
+     assert.deepEqual(destinationFilters,drillFilters);
+     await page.evaluate('integrationReactView('+JSON.stringify(section)+',0,'+JSON.stringify(destinationFilters)+')');
+     assert.match(await page.evaluate("document.querySelector('.oi-count').textContent"),/1 matching of 909 loaded orders/);
+    }
     result=await page.evaluate("integrationReactView('all-orders',0)");
     assert.equal(result.mounted,true);assert.equal(result.visible,50);
     const registryReport=await page.evaluate(`(()=>({
