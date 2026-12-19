@@ -1,7 +1,7 @@
 -- CP-FUELTRACK-VISIBILITY-04.2.5.1
 -- Add only a safe display reference and completion timestamp to the existing
 -- signed shared summary. No request rows, grants, roles or policies change.
-create or replace function public.fueltrack_v3_shared_summary_read(
+create or replace function public.fueltrack_v3_shared_summary_read_v2(
   p_board_id uuid,
   p_limit integer default 200
 )
@@ -113,5 +113,10 @@ begin
 end;
 $function$;
 
-comment on function public.fueltrack_v3_shared_summary_read(uuid, integer) is
+revoke all on function public.fueltrack_v3_shared_summary_read_v2(uuid, integer)
+  from public, anon, authenticated;
+grant execute on function public.fueltrack_v3_shared_summary_read_v2(uuid, integer)
+  to authenticated;
+
+comment on function public.fueltrack_v3_shared_summary_read_v2(uuid, integer) is
   'CP-FUELTRACK-VISIBILITY-04.2.5.1: signed field-limited shared FuelTrack summary with safe display references and completion timestamps; no private request details or mutation authority.';
