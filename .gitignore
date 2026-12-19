@@ -16,3 +16,5 @@ frontend/apps/OrderIntake/ui/generated/
 frontend/apps/ProjectLeads/generated/
 frontend/apps/FuelTrack/ui/generated/
 frontend/apps/TradeLink/ui/generated/
+
+frontend/apps/CrmShell/ui/overview-scene/generated/
