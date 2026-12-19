@@ -19,8 +19,7 @@ const personal={
  rows:[{id:mine,kind:'vehicle',state:'approved',revision:1,
   requestor_name:'Dionny',details:{plate:'YKE 394'},created_at:stamp,is_mine:true}],
  summary:{total:1,submitted:0,approved:1,rejected:0,refuelingDone:0,completed:0,
-  totalAmount:0,totalLiters:0,approvedToday:0,rejectedToday:0,decisionsToday:0,
-  pendingCount:0,activeQueue:1,completedToday:0,overdueCount:0}
+  }
 };
 const sharedSummary={
  status:'VERIFIED_SHARED_SUMMARY_READ',boardId:board,workspaceId:workspace,role:'User',
