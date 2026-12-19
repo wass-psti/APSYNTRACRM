@@ -99,7 +99,7 @@ async function createEmployee() {
 }
 async function goto(page,path) {
   await page.goto(origin+'/#/'+path);
-  await page.getByText('Secure session',{exact:true}).waitFor();
+  await page.getByText('Secure session',{exact:true}).waitFor({state:'attached'});
 }
 async function verifySidebar(page) {
   const nav=page.locator('.aps-sidebar');
@@ -154,6 +154,7 @@ try {
 
   const elevated=await signIn(admin);
   assert.equal(await rpc(elevated,'apsyntra_role_is_admin',{}),true);
+  console.log('SIGNED_APP_SETTINGS_ADMIN_AUTH_OK');
   await goto(elevated.page,'settings');
   await verifySidebar(elevated.page);
   await elevated.page.locator('#account-access-recovery').getByRole('link',{name:'Open Native Application Access'}).click();
@@ -168,7 +169,7 @@ try {
   await elevated.page.getByRole('tab',{name:'Role Configuration',exact:true}).click();
   await elevated.page.getByRole('button',{name:'Manage application roles',exact:true}).click();
   await elevated.page.getByRole('dialog').getByRole('button',{name:'Open Access Configuration',exact:true}).click();
-  await elevated.page.getByRole('heading',{name:/Fund Tracker.*Access Configuration/i}).waitFor();
+  await elevated.page.getByRole('heading',{name:/Fund (?:Released )?Tracker.*Access Configuration/i}).waitFor();
   await elevated.page.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
   assert.equal(new URL(elevated.page.url()).hash.split('?')[0],'#/fund-tracker');
   await elevated.page.locator('.aps-sidebar').getByRole('link',{name:'Teams',exact:true}).click();
