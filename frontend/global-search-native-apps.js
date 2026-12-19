@@ -3,6 +3,7 @@
  * All calls reuse the current signed Supabase client and each application's
  * established RPC/RLS contract. This module contains no write operations.
  */
+import {employeeEvaluationRecordHref} from './employee-evaluation-route.js';
 import {toolTraceabilityRecordHref} from './tool-traceability-route.js';
 import {createNativeSearchAdapter} from './global-search-adapters.js';
 import {createWorkAndProjectSearchAdapters,readWorkProjectSearchRecordDetail} from './global-search-auxiliary-work.js';
@@ -224,7 +225,7 @@ export function createRemainingNativeSearchAdapters({auth,api,getBoards}={}){
   getSubtitle:row=>[row.period,row.status].filter(Boolean).join(' · '),
   getExcerpt:row=>row.overall_score==null?'':`Score ${row.overall_score}`,
   getSearchFields:row=>[row.employeeName,row.period,row.status,row.overall_score],
-  getHref:row=>nativeHref(getBoards(),'evaluation',row.id)
+  getHref:row=>employeeEvaluationRecordHref(row.id)
  });
  const charter=createNativeSearchAdapter({
   id:'charter-navigator',applicationId:'charter',name:'Charter Navigator',recordType:'Charter booking',
@@ -351,7 +352,7 @@ export async function readNativeSearchRecordDetail({applicationId,recordId,navig
  }
  if(!auth||!api||typeof recordId!=='string'||!recordId||recordId.length>180)
   throw new TypeError('Invalid native record detail request.');
- const context=applicationId==='tools'
+ const context=['tools','evaluation'].includes(applicationId)
   ? await api.context({expectedWorkspaceId:workspaceId,source:'native-app'})
   : await api.context();
  const user=await auth.getVerifiedUser();
