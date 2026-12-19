@@ -91,7 +91,7 @@ test('redesigned overview, workflow, orders table and details drawer use the liv
  const orders=renderOrderIntake({route:route('all-orders'),snapshot:{rows:[row,another],hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});
  assert.match(orders,/oi-orders-table/);assert.match(orders,/oi-status-pill/);assert.match(orders,/data-oi-select=/);
  const details=renderOrderIntake({route:parseOrderIntakeRoute(orderIntakeHref('all-orders',{},row.id)),snapshot:{rows:[row],hasMore:false},record:{row}});
- assert.match(details,/role="dialog"/);assert.match(details,/Financials/);assert.match(details,/Progress/);
+ assert.match(details,/role="dialog"/);assert.match(details,/<h3>[^]*?Financial overview<\/h3>/);assert.match(details,/class="oi-detail-financials"/);assert.match(details,/Progress/);
 });
 test('host wiring retains scope cleanup and workspace-derived editor suggestions', () => {
   const src=readFileSync(new URL('../app.js',import.meta.url),'utf8');
@@ -203,9 +203,12 @@ test('mobile launcher reuses the same canonical Lucide geometry as Order Intake 
 test('linked expenses occupy the reported financial field and preserve source currency',()=>{
  const source={...row,currency:'USD',procurement_expenses:'5.00'};
  const html=renderOrderIntake({route:parseOrderIntakeRoute(orderIntakeHref('all-orders',{},row.id)),snapshot:{rows:[source],hasMore:false},record:{row:source,linkedExpenses:{currency:'PHP',requestCount:2,total:'1234.56'}}});
- assert.match(html,/Reported Procurement Expenses<\/small><strong data-oi-linked-expense-value>₱ 1,234.56/);
+ assert.match(html,/Linked Fund Tracker expenses<\/small><strong data-oi-linked-expense-value>₱ 1,234.56/);
  assert.match(html,/Original \/ recorded procurement expenses<\/small><strong>\$ 5.00/);
  assert.match(html,/No currency conversion applied/);
+ assert.match(html,/oi-drawer oi-detail-redesign/);
+ assert.match(html,/primary oi-linked-financial/);
+ assert.match(html,/data-oi-linked-expense-status/);
  const zero=renderOrderIntake({route:parseOrderIntakeRoute(orderIntakeHref('all-orders',{},row.id)),snapshot:{rows:[source],hasMore:false},record:{row:source,linkedExpenses:{currency:'PHP',requestCount:0,total:'0.00'}}});
  assert.match(zero,/data-oi-linked-expense-value>₱ 0.00/);
 });
