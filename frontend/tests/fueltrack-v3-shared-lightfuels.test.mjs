@@ -49,7 +49,7 @@ test('employee shared LightFuels projection includes active and completed summar
  assert.match(html,/YKE 394/);
  assert.match(html,/GAN 8289/);
  assert.match(html,/NBD 4744/);
- assert.doesNotMatch(html,/data-action=\"ft3-mark-refueled\"|data-action=\"ft3-open-receipt\"|data-action=\"ft3-view-receipt\"/);
+ assert.doesNotMatch(html,/data-action="(?:ft3-mark-refueled|ft3-open-receipt|ft3-attach-receipt|ft3-view-receipt|ft3-verify-receipt)"/);
 });
 
 test('employee LightFuels projection does not invent Admin-only daily and overdue metrics',()=>{
