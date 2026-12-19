@@ -54,11 +54,12 @@ function filterForm(rows,route){
  const managers=values('account_manager');
  const currencies=values('currency').concat(rows.some(row=>history(row)&&!row.currency)?['Unknown currency']:[]);
  const dashboard=route.section==='dashboard';
+ // Historical values are filter options only, not valid lifecycle destinations.
+ const selectedStatuses=String(f.status||'').split(',');
+ const statuses=[...new Set([...ORDER_INTAKE_STATUSES,...values('status'),...selectedStatuses].filter(Boolean))];
  if(route.section==='search'){
   const group=(label,content,open=false)=>'<details class="oi-search-filter-group"'+(open?' open':'')+'><summary>'+oiIcon(({Search:'search',Status:'activity','Date Range':'clipboard-list',Amount:'wallet',Advanced:'sliders-horizontal'})[label],16)+label+'</summary><div>'+content+'</div></details>';
-  const selected=String(f.status||'').split(',');
-  const statuses=[...new Set([...ORDER_INTAKE_STATUSES,...values('status'),...selected].filter(Boolean))];
-  const statusOptions='<div class="oi-status-options">'+statuses.map(status=>'<label><input type="checkbox" name="status" value="'+esc(status)+'"'+(selected.includes(status)?' checked':'')+'> '+esc(status)+'</label>').join('')+'</div>';
+  const statusOptions='<div class="oi-status-options">'+statuses.map(status=>'<label><input type="checkbox" name="status" value="'+esc(status)+'"'+(selectedStatuses.includes(status)?' checked':'')+'> '+esc(status)+'</label>').join('')+'</div>';
   const sort=field('Sort','sort','<select name="sort">'+[['received-desc','Newest received'],['received-asc','Oldest received'],['po-asc','PO number'],['amount-desc','Amount (high to low)']].map(([value,label])=>'<option value="'+value+'"'+(f.sort===value?' selected':'')+'>'+label+'</option>').join('')+'</select>');
   return '<form id="oi-filter-form" class="oi-filter-form oi-search-filters"><header><strong>'+oiIcon('filter',16)+'Filters</strong><a class="oi-reset-filters" href="'+esc(orderIntakeHref(route.section))+'">Clear</a></header>'+
    group('Search',input('PO number or client','q','search','Search by PO number…'),true)+group('Status',statusOptions,true)+
@@ -73,11 +74,11 @@ function filterForm(rows,route){
   : input('Search','q','search','PO number, client or account manager')+
     select('Fiscal year','year',years)+
     (workflow?select('Company','company',companies)+select('Account manager','manager',managers):
-     select('Status','status',ORDER_INTAKE_STATUSES)+select('Company','company',companies));
+     select('Status','status',statuses)+select('Company','company',companies));
  const advanced=dashboard?'':(
   '<details class="oi-more-filters"><summary>'+oiIcon('sliders-horizontal',16)+'More filters</summary><div class="oi-advanced-filter-grid">'+
   dateInput('Received from','from')+dateInput('Received to','to')+
-  (workflow?select('Status','status',ORDER_INTAKE_STATUSES):'')+
+  (workflow?select('Status','status',statuses):'')+
   select('Industry','industry',industries)+select('Currency','currency',currencies)+
   (workflow?'':select('Account manager','manager',managers))+
   select('Record type','kind',['native','legacy'])+
@@ -226,3 +227,4 @@ export function renderOrderIntake({route,snapshot,record=null,tableState=null,on
   (isTable&&tableState?bulkResults(tableState.results):'')+content+'</div></div>'+detail(record,route)+
   (snapshot?.hasMore&&!snapshot.busy&&!snapshot.error?'<button type="button" class="secondary oi-load-more" data-oi-action="more">'+oiIcon('chevrons-down')+'Load more orders</button>':'')+'</section>';
 }
+
