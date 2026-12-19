@@ -66,9 +66,10 @@ test("deletion eligibility uses the verified board workspace and reconciles stal
 test("Activity model preserves signed events, Manila summaries and filter state",()=>{
  const s=screen("activity");assert.equal(s.activityModel?.events.length,1);assert.equal(s.activityModel?.visible[0]?.id,"event-02a-1");assert.equal(s.activityModel?.counts.approved,1);assert.equal(s.activityBusy,false);assert.equal(s.activityError,"");
 });
-test("existing non-admin projection behavior remains unchanged",()=>{
+test("employee LightFuels shows safe shared summaries without operational actions",()=>{
  const a=screen("approvals","User");assert.equal(a.approvalsModel,null);assert.equal(a.approvalActionsEnabled,false);
- const l=screen("lightfuels","User");assert.equal(l.lightFuelsModel,null);assert.equal(l.lightFuelsActionsEnabled,false);
+ const l=screen("lightfuels","User");assert.ok(l.lightFuelsModel);assert.equal(l.lightFuelsModel.activeCount,2);assert.equal(l.lightFuelsModel.queue.length,2);assert.equal(l.lightFuelsActionsEnabled,false);
+ for(const row of l.lightFuelsModel.queue){assert.equal(row.revision,undefined);assert.equal(row.purpose,undefined);}
 });
 test("all seven sections route to native React components",()=>{
  const app=readFileSync(new URL("../apps/FuelTrack/ui/FuelTrackApp.tsx",import.meta.url),"utf8");
