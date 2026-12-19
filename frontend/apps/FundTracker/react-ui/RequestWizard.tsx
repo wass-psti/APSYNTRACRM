@@ -4,7 +4,7 @@ import { FundTrackerIcon } from "./WizardIcon";
 import { WizardProgress as FundTrackerWizardProgress } from "./WizardProgress";
 import {
   FRT_DEPARTMENT_OPTIONS, FRT_EXPENSE_CATEGORY_GROUPS, FRT_FUND_SOURCE_GROUPS,
-} from "../../../../frt-dropdown-config.js";
+} from "../../../frt-dropdown-config.js";
 
 type Expense = { category: string; amount: string };
 type Row = Expense & { number: number; identity: number };
