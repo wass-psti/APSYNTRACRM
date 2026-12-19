@@ -56,7 +56,7 @@ test('FuelTrack host mounts its native renderer and adapter through the existing
   assert.match(app, /db\.nativeApplicationBoardContext\('fueltrack-plus'\)/);
   assert.match(app, /loadBoard\(FUELTRACK_V3_ID,'fueltrack',null,null,fuelTrackContext\)/);
   assert.match(app, /if\(state\.fuelTrackStandalone&&isFuelTrackV3ApplicationBoard\(b\)\)/);
-  assert.match(app, /from '\.\/fueltrack-v3-native\.js\?v=cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213'/);
+  assert.match(app, /from '\.\/fueltrack-v3-native\.js\?v=cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219'/);
   assert.match(app, /from '\.\/fueltrack-v3-ui\.js\?v=[^']*cp-ft-ops-01a-m3-01-20261210[^']*'/);
   const index = readFileSync('index.html', 'utf8');
   assert.match(index, /frontend\/app\.js\?v=[^"]*cp-ft-ops-01a-m3-01-20261210/);
