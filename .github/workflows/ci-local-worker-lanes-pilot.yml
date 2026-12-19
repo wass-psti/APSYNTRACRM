@@ -1,0 +1,87 @@
+name: Local Worker two-lane timing pilot
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ci-local-worker-lanes-pilot.yml'
+      - 'scripts/ci-local-worker-lanes-pilot*.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: local-worker-pilot-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  paired-browser-benchmark:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+      PILOT_BASE: ${{ github.event.pull_request.base.sha }}
+      PILOT_REVISION: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Prove this draft leaves production release and rollback unchanged
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$PILOT_REVISION"
+          base="$(git merge-base "$PILOT_BASE" "$PILOT_REVISION")"
+          while IFS= read -r path; do
+            case "$path" in
+              .github/workflows/ci-local-worker-lanes-pilot.yml|scripts/ci-local-worker-lanes-pilot.mjs|scripts/ci-local-worker-lanes-pilot.test.mjs) ;;
+              *) echo "Unexpected pilot change: $path"; exit 1 ;;
+            esac
+          done < <(git diff --name-only "$base" "$PILOT_REVISION")
+          git diff --exit-code "$base" "$PILOT_REVISION" -- .github/workflows/apsyntra-frontend.yml scripts/run-release-browser-checks.mjs scripts/cp-crm-cf-04h-rollback-failure-simulation.mjs
+          node --test scripts/ci-local-worker-lanes-pilot.test.mjs scripts/run-release-browser-checks.test.mjs
+          node scripts/cp-crm-cf-04h-rollback-failure-simulation.mjs
+      - name: Build one local copy of the exact release package
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          node scripts/package-cloudflare-assets.mjs
+          test -f .cloudflare-build/APSYNTRACRM/index.html
+          test ! -e .cloudflare-build/APSYNTRACRM/service-worker.js
+          test ! -e .cloudflare-build/APSYNTRACRM/supabase
+          test ! -e .cloudflare-build/APSYNTRACRM/scripts
+          test ! -e .cloudflare-build/APSYNTRACRM/docs
+      - name: Compare three paired runs against the same disposable Worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          fingerprint() { find .cloudflare-build -type f -print0 | sort -z | xargs -0 sha256sum; }
+          fingerprint > "$RUNNER_TEMP/pilot-assets-before"
+          npx --yes wrangler@4.166.0 dev --config wrangler.jsonc --local --ip 127.0.0.1 --port 8791 > "$RUNNER_TEMP/local-worker-pilot.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; tail -n 80 "$RUNNER_TEMP/local-worker-pilot.log"' EXIT
+          base=http://127.0.0.1:8791
+          for attempt in $(seq 1 45); do
+            if curl -fsS "$base/APSYNTRACRM/" -o "$RUNNER_TEMP/local-worker-pilot-index"; then break; fi
+            sleep 2
+          done
+          bash scripts/verify-cloudflare-preview.sh "$base"
+          CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$CHROME_BIN"
+          export CHROME_BIN
+          node scripts/ci-local-worker-lanes-pilot.mjs "$base"
+          fingerprint > "$RUNNER_TEMP/pilot-assets-after"
+          cmp "$RUNNER_TEMP/pilot-assets-before" "$RUNNER_TEMP/pilot-assets-after"
+          echo "LOCAL_WORKER_PACKAGE_UNCHANGED"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: local-worker-lanes-paired-evidence
+          path: local-worker-lanes-pilot.json
+          if-no-files-found: error
+          retention-days: 14
