@@ -7382,7 +7382,7 @@ async function loadFuelTrackBackend(seq=routeSerial,{background=false}={}){
   const client=new FuelTrackV3DomainClient({api:db,auth,boardId:FUELTRACK_V3_ID,workspaceId:ws});
   let snapshot;
   let sharedSummaryAvailable=true;
-  if(['dashboard','requests'].includes(state.fuelTrackSection)){
+  if(['dashboard','requests','lightfuels'].includes(state.fuelTrackSection)){
    const visibility=await readFuelTrackBackendSnapshot(client,{limit:200});
    if(!same())return;
    snapshot=visibility.snapshot;
