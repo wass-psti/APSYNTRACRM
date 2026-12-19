@@ -39,6 +39,8 @@ const generatedPaths = [
   "frontend/apps/TradeLink/ui/generated/tradelink-react-host.css",
   "frontend/apps/CrmShell/ui/generated/global-search-react-host.js",
   "frontend/apps/CrmShell/ui/generated/global-search-react-host.css",
+  "frontend/apps/CrmShell/ui/overview-scene/generated/overview-three-host.js",
+  "frontend/apps/CrmShell/ui/overview-scene/generated/three-license.txt",
 ];
 const rootFiles = new Set(['index.html', '404.html']);
 const extensions = /\.(js|mjs|css|html|webp|png|jpe?g|svg|woff2?|ttf|ico|json|txt)$/i;
@@ -81,6 +83,7 @@ execFileSync(process.execPath,[join(root,'scripts/build-project-leads-react-host
 execFileSync(process.execPath,[join(root,'scripts/build-fueltrack-react-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-tradelink-react-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-global-search-react-host.mjs')],{cwd:root,stdio:'inherit'});
+execFileSync(process.execPath,[join(root,'scripts/build-overview-three-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-tradelink-use-time-now.mjs'),'--check'],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-inventory-host.mjs')],{cwd:root,stdio:'inherit'});
 // Include only the PDF assets produced by the pinned Chatroom build.
