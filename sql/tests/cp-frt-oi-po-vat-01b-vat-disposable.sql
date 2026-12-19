@@ -73,9 +73,17 @@ BEGIN
  BEGIN
   updated:=public.order_intake_update_details(r.id,'{"poAmount":"100.005","vatRate":"12","vatClassification":"VATable"}',updated.revision);
   RAISE NOTICE 'Native precision boundary: amount=%, exclusive=%, VAT=%, profit=%',updated.po_amount,updated.vat_exclusive_amount,updated.vat_amount,updated.gross_profit;
-  IF updated.po_amount IS DISTINCT FROM updated.vat_exclusive_amount+updated.vat_amount THEN RAISE NOTICE 'NATIVE_PRECISION_INCONSISTENCY_REPRODUCED'; END IF;
+  IF updated.po_amount IS DISTINCT FROM updated.vat_exclusive_amount+updated.vat_amount OR updated.gross_profit IS DISTINCT FROM updated.vat_exclusive_amount-updated.procurement_expenses THEN RAISE EXCEPTION 'Native amount precision reconciliation failed'; END IF;
  EXCEPTION WHEN invalid_parameter_value OR check_violation OR numeric_value_out_of_range THEN
   RAISE NOTICE 'Native precision boundary rejected: %',SQLSTATE;
+ END;
+ -- Fractional expense coercion may differ from calculation-time precision.
+ BEGIN
+  updated:=public.order_intake_update_details(r.id,'{"poAmount":"112.00","procurementExpenses":"5.005","vatRate":"12","vatClassification":"VATable"}',updated.revision);
+  RAISE NOTICE 'Native expense precision: expenses=%, exclusive=%, profit=%',updated.procurement_expenses,updated.vat_exclusive_amount,updated.gross_profit;
+  IF updated.gross_profit IS DISTINCT FROM updated.vat_exclusive_amount-updated.procurement_expenses THEN RAISE NOTICE 'NATIVE_EXPENSE_PRECISION_INCONSISTENCY_REPRODUCED'; END IF;
+ EXCEPTION WHEN invalid_parameter_value OR check_violation OR numeric_value_out_of_range THEN
+  RAISE NOTICE 'Native expense precision rejected: %',SQLSTATE;
  END;
  h:=public.order_intake_legacy_update_details('10000000-0000-4000-8000-000000000004',1,'{"vat_rate":"0","vat_classification":"Zero-rated"}'::jsonb);
  IF h.vat_classification IS DISTINCT FROM 'Zero-rated' OR h.po_amount IS DISTINCT FROM '112.123' OR h.procurement_expenses IS DISTINCT FROM '40.00' THEN RAISE EXCEPTION 'Historical classification or reported value preservation failed'; END IF;
