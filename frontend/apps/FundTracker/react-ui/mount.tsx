@@ -12,3 +12,11 @@ export function mountFundTrackerReactWizardProgress(container: HTMLElement, prop
   void host.ready.then((ready: boolean) => { if (ready) onReady?.(); });
   return host;
 }
+
+import { FundTrackerRequestWizard, type WizardController } from "./RequestWizard";
+export function mountFundTrackerReactRequestWizard(container: HTMLElement, props: Omit<Parameters<typeof FundTrackerRequestWizard>[0], "onController">) {
+  let controller: WizardController | undefined;
+  const host = mount(container, FundTrackerRequestWizard, { ...props, onController: (value: WizardController) => { controller = value; } });
+  if (!controller) { host.dispose(); throw new Error("Wizard controller unavailable"); }
+  return { controller, dispose: host.dispose };
+}
