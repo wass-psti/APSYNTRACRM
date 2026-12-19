@@ -81,8 +81,9 @@ test("FuelTrack Cancel cannot dispatch deletion; Confirm is the sole delete acti
  const cancel=app.slice(app.indexOf("case 'ft3-delete-cancel':"),app.indexOf("case 'ft3-delete-confirm':"));
  const confirm=app.slice(app.indexOf("case 'ft3-delete-confirm':"),app.indexOf("case 'ft3-mark-refueled':"));
  assert.ok(cancel.includes("state.fuelTrackDeleteConfirm=null"));
- assert.doesNotMatch(cancel,/deleteFuelTrackRequests|deleteRequests|finalizeDelete|fetch\\s*\\(/);
- assert.match(confirm,/await deleteFuelTrackRequests\\(ids\\)/);
+ for(const forbidden of ["deleteFuelTrackRequests","deleteRequests","finalizeDelete","fetch("])assert.equal(cancel.includes(forbidden),false,"Cancel must not call "+forbidden);
+ assert.ok(confirm.includes("await deleteFuelTrackRequests(ids)"));
+ assert.ok(app.includes("async function deleteFuelTrackRequests(requestIds)"));
 });
 
 test("LightFuels exposes permanent-delete selection, confirmation and cleanup retry controls",()=>{
