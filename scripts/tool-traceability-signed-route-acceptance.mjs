@@ -67,7 +67,7 @@ async function actor(label, role) {
   await db.query("insert into public.profiles(id,email,display_name,platform_role,status) values($1,$2,$3,'employee','active') on conflict(id) do update set display_name=excluded.display_name,platform_role=excluded.platform_role,status=excluded.status",[id,email,'Tool QA '+label]);
   await db.query("insert into public.workspace_members(workspace_id,user_id,active) values($1,$2,true) on conflict(workspace_id,user_id) do update set active=true",[workspaceId,id]);
   if(role)await db.query('insert into public.tool_traceability_memberships(workspace_id,user_id,role) values($1,$2,$3)',[workspaceId,id,role]);
-  return {id,email,password,hasToolAccess:!!role};
+  return {id,email,password};
 }
 
 async function signIn(user) {
@@ -124,8 +124,8 @@ const drawer=page=>page.locator('[data-tool-traceability-record]');
 const noLegacy=async page=>assert.deepEqual(await page.evaluate(()=>globalThis.toolLegacyEntryCalls),[]);
 const nativeTitle=(page,name)=>drawer(page).getByRole('heading',{name,exact:true});
 async function coldOpen(page,hash) {
-  await page.goto(origin+'/'+hash,{waitUntil:'domcontentloaded'});
-  await page.reload({waitUntil:'domcontentloaded'});
+  // A fresh document prevents a redirect from hiding loader calls before reload.
+  await page.goto(origin+'/?route-case='+randomUUID()+hash,{waitUntil:'domcontentloaded'});
   await page.getByText('Secure session',{exact:true}).waitFor();
 }
 async function search(page, query, title) {
@@ -204,7 +204,7 @@ try{
   for(const [scope,id] of [['tools',toolId],['requests',requestId]]){
     await lookup(noMembership,scope,id,403);
     await coldOpen(noMembership.page,legacy(scope,id));
-    await noMembership.page.getByText('access denied',{exact:true}).waitFor();
+    await noMembership.page.getByText('Access denied by your workspace permissions.',{exact:true}).waitFor();
     assert.equal(await drawer(noMembership.page).count(),0);
     await noLegacy(noMembership.page);
   }
@@ -213,7 +213,7 @@ try{
   assert.equal(await access(noAccess,boardId),false);
   for(const [scope,id] of [['tools',toolId],['requests',requestId]]){
     await coldOpen(noAccess.page,record(scope,id));
-    await noAccess.page.getByText('Board view access changed.',{exact:true}).waitFor();
+    await noAccess.page.getByText('Access denied by your workspace permissions.',{exact:true}).waitFor();
     assert.equal(await drawer(noAccess.page).count(),0);
     await noLegacy(noAccess.page);
   }
