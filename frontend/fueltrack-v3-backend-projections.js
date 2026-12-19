@@ -100,8 +100,9 @@ export function mergeFuelTrackSharedSummary(personal,shared){
     Number(full.revision)!==Number(summaryRow.revision)||full.created_at!==summaryRow.created_at||
     (full.is_mine!==undefined&&full.is_mine!==summaryRow.is_mine)))return null;
   if(full)return {...full,requestor_name:summaryRow.requestor_name,
-   is_mine:summaryRow.is_mine,summary_only:false,
-   updated_at:full.updated_at??summaryRow.updated_at};
+   is_mine:summaryRow.is_mine,reference:summaryRow.reference,
+   completed_at:full.completed_at??summaryRow.completed_at,
+   summary_only:false,updated_at:full.updated_at??summaryRow.updated_at};
   return {...summaryRow,details:{},summary_only:true};
  };
  const rows=verified.rows.map(mergeRow);
