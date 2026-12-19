@@ -47,7 +47,9 @@ const server=createServer(async(req,res)=>{
       const source=await readFile(file,'utf8');
       assert.equal(source.split(loader).length,2);
       return res.writeHead(200,{'content-type':'text/javascript'}).end(
-        source.replace(loader,loader+'\n globalThis.toolLegacyEntryCalls.push({boardId,tab});'));
+        source.replace(loader,loader+'\n globalThis.toolLegacyEntryCalls.push({boardId,tab});')
+          .replace("if(parts[0]===TOOL_TRACEABILITY_SECTION){","if(parts[0]===TOOL_TRACEABILITY_SECTION){ globalThis.toolRouteTrace.push({stage:'native-entry',hash});")
+          .replace("const serial=routeSerial;\n const current=()=>serial===routeSerial&&location.hash===href","const serial=routeSerial;\n globalThis.toolRouteTrace.push({stage:'saved-record',scope,serial});\n const current=()=>serial===routeSerial&&location.hash===href"));
     }
     res.writeHead(200,{'content-type':mime[extname(file)]||'application/octet-stream'});
     createReadStream(file).pipe(res);
@@ -72,7 +74,7 @@ async function actor(label, role) {
 
 async function signIn(user) {
   const context=await browser.newContext({serviceWorkers:'block'});
-  await context.addInitScript(()=>{globalThis.toolLegacyEntryCalls=[];});
+  await context.addInitScript(()=>{globalThis.toolLegacyEntryCalls=[];globalThis.toolRouteTrace=[];});
   await context.route('**/*',route=>[origin,api].includes(new URL(route.request().url()).origin)?route.continue():route.abort());
   const page=await context.newPage();
   page.setDefaultTimeout(25000);
@@ -127,6 +129,31 @@ async function coldOpen(page,hash) {
   // A fresh document prevents a redirect from hiding loader calls before reload.
   await page.goto(origin+'/?route-case='+randomUUID()+hash,{waitUntil:'domcontentloaded'});
   await page.getByText('Secure session',{exact:true}).waitFor();
+}
+async function expectRecord(page,hash,title,label) {
+  const replies=[];
+  const collect=response=>{
+    const path=new URL(response.url()).pathname;
+    if(/^\/rest\/v1\/rpc\/(wm_auth_access_context|wm_list_boards|work_board_access|tool_traceability_get_item)$/.test(path))
+      replies.push({rpc:path.split('/').at(-1),status:response.status()});
+  };
+  page.on('response',collect);
+  try{
+    await coldOpen(page,hash);
+    await nativeTitle(page,title).waitFor();
+    await noLegacy(page);
+  }catch(error){
+    const view=await page.evaluate(()=>({
+      hash:location.hash,
+      trace:globalThis.toolRouteTrace,
+      loaderCalls:globalThis.toolLegacyEntryCalls?.length,
+      nativeHost:!!document.querySelector('#tool-traceability-native-host'),
+      drawer:!!document.querySelector('[data-tool-traceability-record]'),
+      alerts:[...document.querySelectorAll('.toast,[role="alert"]')].map(node=>node.textContent?.trim().slice(0,150)).slice(-4),
+    }));
+    console.log(JSON.stringify({label,replies,view}));
+    throw error;
+  }finally{page.off('response',collect);}
 }
 async function search(page, query, title) {
   await page.locator('[data-global-search-open]').filter({visible:true}).first().click();
@@ -190,12 +217,12 @@ try{
     console.log('PASS: signed '+scope+' Global Search, Back/Forward and cold old bookmark');
   }
 
+  await expectRecord(regular.page,record('tools',toolId),toolName,'USER native cold Tools');
   const readOnly=await signIn(viewer);
   assert.equal(await access(readOnly,boardId),true);
   for(const [scope,id,title] of [['tools',toolId,toolName],['requests',requestId,requestName]]){
-    await coldOpen(readOnly.page,record(scope,id));
-    await nativeTitle(readOnly.page,title).waitFor();
-    await noLegacy(readOnly.page);
+    assert.equal((await lookup(readOnly,scope,id)).id,id,'Viewer signed read must match the record');
+    await expectRecord(readOnly.page,record(scope,id),title,'VIEWER native cold '+scope);
   }
   console.log('PASS: existing Viewer can open both native saved records');
 
