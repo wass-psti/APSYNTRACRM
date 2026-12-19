@@ -8,8 +8,6 @@ const begin = app.indexOf("let overviewSceneHost=");
 const end = app.indexOf("function shell(body){", begin);
 assert.ok(begin >= 0 && end > begin);
 const bridge = app.slice(begin, end);
-const canvasHost = app.match(/<div class="overview-scene"[^>]+><\/div>/)?.[0];
-assert.ok(canvasHost);
 const path = "/frontend/apps/CrmShell/ui/overview-scene/";
 const bundle = path + "generated/overview-three-host.js";
 const css = path + "overview-scene.css";
@@ -20,11 +18,11 @@ const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
 <link rel="stylesheet" href="${styles}"><link rel="stylesheet" href="${css}"></head>
 <body><main id="app"><div class="aps-overview"><section class="overview-hero dash-hero">
 <div class="overview-hero-copy"><h1>Welcome to APSYNTRA CRM!</h1></div>
-<div class="head-actions"><button type="button">Refresh</button></div>${canvasHost}
+<div class="head-actions"><button type="button">Refresh</button></div>
 <svg class="overview-hero-art" aria-hidden="true"></svg>
 </section></div></main><script type="module" src="/frontend/scene-fixture.js"></script></body></html>`;
 const fixture = bridge + `
-const host=document.querySelector('[data-overview-scene]');
+const host=document.querySelector('.overview-hero');
 document.querySelector('button').addEventListener('click',()=>document.body.dataset.refreshed='true');
 window.startScene=()=>syncOverviewScene(host);
 window.leaveScene=()=>{host.remove();syncOverviewScene(null);};

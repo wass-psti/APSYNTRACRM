@@ -2211,7 +2211,7 @@ function shell(body){
  }
  // Discard previously mounted tabs before relocating the freshly rendered, signed tab set.
  const shellElement=root.querySelector(':scope > .shell');
- syncOverviewScene(shellElement?.querySelector('[data-overview-scene]')||null);
+ syncOverviewScene(shellElement?.querySelector('.aps-overview .overview-hero')||null);
  const ojtTopActions=shellElement?.querySelector('.top-actions');
  syncApplicationRoleTabs(shellElement);
  // Remove any legacy duplicate section from a reused shell. The header and
@@ -2439,7 +2439,6 @@ function overview(){
    <button type="button" class="secondary overview-refresh" data-action="refresh">`+overviewIcon('refresh')+`<span>Refresh</span></button>
    <button type="button" class="primary overview-create" data-action="new-board">`+overviewIcon('plus')+`<span>New board</span></button>
   </div>
-  <div class="overview-scene" data-overview-scene aria-hidden="true"></div>
   <svg class="overview-hero-art" viewBox="0 0 430 230" aria-hidden="true" focusable="false" fill="none">
    <circle cx="358" cy="49" r="112" stroke="currentColor" stroke-opacity=".12"/>
    <circle cx="358" cy="49" r="163" stroke="currentColor" stroke-opacity=".07"/>

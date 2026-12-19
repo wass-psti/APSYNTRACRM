@@ -58,8 +58,15 @@ function OverviewScene() {
   return <canvas ref={canvasRef} className="overview-scene-canvas" data-scene-ready={ready ? "true" : "false"} />;
 }
 
-export function mountOverviewScene(container: HTMLElement) {
+export function mountOverviewScene(hero: HTMLElement) {
+  const container = document.createElement("div");
+  container.className = "overview-scene";
+  container.setAttribute("aria-hidden", "true");
+  hero.prepend(container);
   const root = createRoot(container);
   root.render(<OverviewScene />);
-  return () => root.unmount();
+  return () => {
+    root.unmount();
+    container.remove();
+  };
 }
