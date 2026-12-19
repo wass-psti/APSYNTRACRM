@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildConfirmation,calculateConfirmationItems,previewConfirmationAmounts,CONFIRMATION_ENTITIES,CONFIRMATION_CURRENCIES,confirmationEntity,confirmationVatRate,confirmationFinancialPreview} from '../order-intake-confirmation.js';
+import {OrderIntakeOperationalClient} from '../order-intake-operational-client.js';
 import {confirmationFields} from '../order-intake-confirmation-ui.js';
 import {confirmationDefinition,createConfirmationPdf,confirmationDigest,confirmationFilename} from '../order-intake-confirmation-pdf.js';
 import {readFileSync} from 'node:fs';
@@ -177,4 +178,37 @@ test('reference layout groups dates and avoids blank warranty rows or orphan sub
  assert.equal(heading.stack[1].text,'(a) First fixture step.');
  assert.equal(def.content.filter(node=>node.text===' ').length,0);
  assert.match(JSON.stringify(def.content),/Final fixture clause/);
+});
+
+test('recorded zero VAT classification survives conflicting form input, PDF, and audit',async()=>{
+ const available=spawnSync('pdftotext',['-v'],{encoding:'utf8'});
+ if(process.env.OI_REQUIRE_PDF_TEXT==='1')assert.equal(available.status,0);
+ for(const [saved,submitted] of [['Zero-rated','VAT-exempt'],['VAT-exempt','Zero-rated']]){
+  const source=Object.freeze({...row,vat_rate:'0',vat_classification:saved});
+  const doc=buildConfirmation(source,{...input,vatClassification:submitted});
+  assert.equal(doc.vatClassification,saved);
+  assert.equal(doc.vatAmount,'0.00');
+  assert.equal(doc.vatExclusiveAmount,'112.00');
+  assert.match(confirmationFields(source),/name="vatClassification" disabled/);
+  assert.doesNotMatch(confirmationFields({...source,vat_classification:null}),/name="vatClassification" disabled/);
+  const pdf=await createConfirmationPdf(doc);
+  const sha256=await confirmationDigest(pdf);
+  if(available.status===0){
+   const result=spawnSync('pdftotext',['-layout','-','-'],{input:Buffer.from(await pdf.arrayBuffer()),encoding:'utf8'});
+   assert.equal(result.status,0,result.stderr);
+   assert.ok(result.stdout.includes('0% ('+saved+')'));
+   assert.ok(!result.stdout.includes('0% ('+submitted+')'));
+  }
+  let audit;
+  const client=new OrderIntakeOperationalClient({workspaceId:source.workspace_id,auth:{isSignedIn:true,userId:"fixture-user"},api:{rpc:async(name,params)=>{
+   assert.equal(name,'order_intake_record_confirmation');audit=params;
+   return {id:params.p_id,sha256:params.p_sha256,generatedAt:'2026-12-20T00:00:00Z'};
+  }}});
+  await client.recordConfirmation(doc,'fixture-audit',sha256);
+  assert.equal(audit.p_metadata.vatClassification,saved);
+  assert.equal(audit.p_metadata.total,'112.00');
+  assert.equal(audit.p_metadata.vatAmount,'0.00');
+  assert.equal(audit.p_revision,source.revision);
+  assert.equal(audit.p_sha256,sha256);
+ }
 });
