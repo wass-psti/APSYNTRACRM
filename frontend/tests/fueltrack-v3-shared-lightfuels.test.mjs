@@ -6,9 +6,9 @@ import {fuelTrackLightFuelsModel,renderFuelTrackLightFuels} from '../fueltrack-v
 
 const board='7af78b3f-67bf-4600-9aa1-9006d19d486e';
 const workspace='11111111-1111-4111-8111-111111111111';
-const mine='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const mine='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const shared='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-const done='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const done='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const stamp='2026-12-19T02:00:00Z';
 const sharedRow=(id,state,reference)=>({
  id,kind:'vehicle',state,revision:1,requestor_name:'Shared Employee',
