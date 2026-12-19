@@ -4,6 +4,7 @@
 -- Create two requests owned by the regular User.
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+SELECT 'USER_ROLE_DIAGNOSTIC',auth.uid(),public.module_role_for('fueltrack-plus',auth.uid()),public.has_module_access('fueltrack-plus',auth.uid());
 DO $$
 DECLARE
  b uuid:='7af78b3f-67bf-4600-9aa1-9006d19d486e';
@@ -12,8 +13,6 @@ DECLARE
  rid_two uuid;
  denied boolean;
 BEGIN
- RAISE NOTICE 'USER_ROLE_DIAGNOSTIC user=% role=% access=%',auth.uid(),
-  public.module_role_for('fueltrack-plus',auth.uid()),public.has_module_access('fueltrack-plus',auth.uid());
  PERFORM public.fueltrack_v3_guard(b,false,true);
  IF NOT public.work_board_access(b,'view')
   OR public.work_board_access(b,'edit') THEN
@@ -33,8 +32,6 @@ BEGIN
  );
  rid_two:=(r->>'id')::uuid;
  PERFORM set_config('ft3.user_refuel_two',rid_two::text,false);
- RAISE NOTICE 'USER_ROLE_AFTER_SUBMITS user=% role=% access=%',auth.uid(),
-  public.module_role_for('fueltrack-plus',auth.uid()),public.has_module_access('fueltrack-plus',auth.uid());
 
  denied:=false;
  BEGIN
