@@ -431,24 +431,6 @@ export function FundTrackerReactOverview({
             <small>Breakdown by approval status · {result.companyCode}</small>
           </header>
           <FundTrackerReactStatusDistribution summary={summary} />
-          <div className="frt-ref-legend">
-            {[
-              ["Pending Approval", "pending", "is-pending"],
-              ["Done", "completed", "is-complete"],
-              ["Working on it", "in_progress", "is-progress"],
-            ].map(([label, status, tone]) => (
-              <button
-                type="button"
-                data-slot="button"
-                data-action="frt-finance-filter-status"
-                data-status={status}
-                key={status}
-              >
-                <i className={"frt-ref-dot " + tone} aria-hidden="true" />
-                {label}
-              </button>
-            ))}
-          </div>
         </section>
         <section className="frt-ref-chart">
           <header>

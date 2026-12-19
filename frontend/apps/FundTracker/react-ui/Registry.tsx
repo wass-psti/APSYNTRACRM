@@ -650,7 +650,7 @@ export function FundTrackerReactRegistry({
             <span>{found}</span>
             {model.updated && <small>Updated {model.updated}</small>}
           </p>
-        </div>
+        </div>{" "}
         <div className="frt-ref-table-tools">
           {chosen > 0 && (
             <span className="frt-ref-selected" data-frt-selected role="status">
@@ -669,7 +669,7 @@ export function FundTrackerReactRegistry({
               >
                 <AppIcon name="square-check" size={16} />
                 Bulk Approval
-              </button>
+              </button>{" "}
               <button
                 type="button"
                 data-slot="button"

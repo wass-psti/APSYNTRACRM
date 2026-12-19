@@ -209,18 +209,18 @@ function StatusDistribution({ summary }: { summary: Summary }) {
         <button
           type="button"
           data-action="frt-finance-filter-status"
-          data-status="in_progress"
+          data-status="completed"
         >
-          <i className="frt-ref-dot is-progress" />
-          In Progress
+          <i className="frt-ref-dot is-complete" />
+          Done
         </button>
         <button
           type="button"
           data-action="frt-finance-filter-status"
-          data-status="completed"
+          data-status="in_progress"
         >
-          <i className="frt-ref-dot is-complete" />
-          Completed
+          <i className="frt-ref-dot is-progress" />
+          Working on it
         </button>
       </div>
     </>
@@ -242,7 +242,15 @@ export function FundTrackerReactComparison({ summary }: { summary: Summary }) {
     Number(summary.in_progress) || 0,
   ];
   const maximum = Math.max(1, ...values);
-  const ticks = 6;
+  const rawStep = maximum / 6;
+  const power = 10 ** Math.floor(Math.log10(rawStep));
+  const niceStep =
+    [1, 2, 2.5, 5, 10]
+      .map((factor) => factor * power)
+      .find((candidate) => candidate >= rawStep) || rawStep;
+  const step = niceStep < 1 ? 1 : niceStep;
+  const ticks = niceStep < 1 ? maximum : Math.max(1, Math.ceil(maximum / step));
+  const axisMaximum = step * ticks;
   const bars = [
     { value: values[0], label: "Pending Approval" },
     { value: values[1], label: "Done" },
@@ -250,7 +258,7 @@ export function FundTrackerReactComparison({ summary }: { summary: Summary }) {
   ].map((bar, index) => ({
     ...bar,
     x: 70 + index * 180,
-    height: (190 * bar.value) / maximum,
+    height: (190 * bar.value) / axisMaximum,
   }));
   return (
     <svg
@@ -277,7 +285,7 @@ export function FundTrackerReactComparison({ summary }: { summary: Summary }) {
             className="frt-chart-grid"
           />
           <text x="28" y={214 - (190 * index) / ticks} textAnchor="end">
-            {Math.round((maximum * index) / ticks)}
+            {index * step}
           </text>
         </g>
       ))}

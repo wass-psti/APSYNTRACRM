@@ -83,6 +83,35 @@ test("SolidJS host lazily loads one bundle and disposes a signed mount exactly o
   assert.equal(attributes.has("data-frt-solid-root"), false);
   assert.equal(container.isConnected, true);
 });
+test("Solid host preserves the React dashboard loader across state updates", async () => {
+  const { props } = fixture();
+  let received;
+  let initialLoader;
+  const host = createFundTrackerRegistrySolidHost({
+    loadHost: async () => ({
+      mountFundTrackerHost(element, initial) {
+        assert.equal(typeof initial.loadReactDashboard, "function");
+        initialLoader = initial.loadReactDashboard;
+        element.querySelector = () => ({});
+        return {
+          update(next) {
+            received = next;
+            return true;
+          },
+          dispose() {},
+        };
+      },
+    }),
+  });
+  await host.prepare();
+  assert.equal(host.mount(props), true);
+  assert.equal(
+    host.mount({ ...props, result: { ...props.result, revision: 2 } }),
+    true,
+  );
+  assert.equal(received.loadReactDashboard, initialLoader);
+});
+
 test("blocked, unsigned, busy and disconnected snapshots retain the native compatibility path", async () => {
   const { container, props } = fixture();
   let mounts = 0;

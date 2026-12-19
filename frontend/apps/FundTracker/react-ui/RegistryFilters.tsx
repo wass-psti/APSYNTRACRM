@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Filter } from "lucide-react";
 import { friendlyStatus } from "../registry-model.js";
 
@@ -10,25 +10,29 @@ const filingOptions = [
   ["NOT_FILED", "Not Filed"],
 ];
 
-export function RegistryFilters({ model, searchQuery = "" }: Props) {
-  const [search, setSearch] = useState(searchQuery);
-  const [list, setList] = useState(model.archived ? "archived" : "active");
-  const [company, setCompany] = useState(model.companyFilter || "");
-  const [status, setStatus] = useState(model.filter || "all");
-  const [filing, setFiling] = useState(model.filingFilter || "all");
-  const [from, setFrom] = useState(model.from || "");
-  const [to, setTo] = useState(model.to || "");
+function useSyncedState<T>(value: T) {
+  const [state, setState] = useState(value);
+  const previous = useRef(value);
 
-  useEffect(() => setSearch(searchQuery), [searchQuery]);
-  useEffect(
-    () => setList(model.archived ? "archived" : "active"),
-    [model.archived],
+  useEffect(() => {
+    if (Object.is(previous.current, value)) return;
+    previous.current = value;
+    setState(value);
+  }, [value]);
+
+  return [state, setState] as const;
+}
+
+export function RegistryFilters({ model, searchQuery = "" }: Props) {
+  const [search, setSearch] = useSyncedState(searchQuery);
+  const [list, setList] = useSyncedState(
+    model.archived ? "archived" : "active",
   );
-  useEffect(() => setCompany(model.companyFilter || ""), [model.companyFilter]);
-  useEffect(() => setStatus(model.filter || "all"), [model.filter]);
-  useEffect(() => setFiling(model.filingFilter || "all"), [model.filingFilter]);
-  useEffect(() => setFrom(model.from || ""), [model.from]);
-  useEffect(() => setTo(model.to || ""), [model.to]);
+  const [company, setCompany] = useSyncedState(model.companyFilter || "");
+  const [status, setStatus] = useSyncedState(model.filter || "all");
+  const [filing, setFiling] = useSyncedState(model.filingFilter || "all");
+  const [from, setFrom] = useSyncedState(model.from || "");
+  const [to, setTo] = useSyncedState(model.to || "");
 
   const statusOptions = (model.uniqueStatusOptions || []).map(
     ([value, label]: [string, string]) => [

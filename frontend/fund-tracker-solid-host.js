@@ -114,7 +114,7 @@ export function createFundTrackerRegistrySolidHost({loadHost=loadFundTrackerHost
  function mount({container,result,model,busy,detailBusy,searchQuery,detailResult,selectedRequestId,view='tracker',auth,api,userId,workspaceId}={}){
   if(!loaded||!container?.isConnected||result?.status!=='PASS'||!model||busy||!api||!['tracker','manual','executive','opex'].includes(view)||
      !auth?.isSignedIn||auth.userId!==userId||!userId||!workspaceId)return false;
-  const presentation={result,model,busy,detailBusy,searchQuery,detailResult,selectedRequestId,view};
+  const presentation={result,model,busy,detailBusy,searchQuery,detailResult,selectedRequestId,view,loadReactDashboard};
   const signature=JSON.stringify(presentation);
   if(active?.container===container&&active.userId===userId&&active.workspaceId===workspaceId&&active.auth===auth&&active.api===api){
    if(active.signature===signature)return true;
@@ -129,7 +129,7 @@ export function createFundTrackerRegistrySolidHost({loadHost=loadFundTrackerHost
   let mounted;
   try{
    container.innerHTML='';
-   mounted=loaded.mountFundTrackerHost(container,{result,model,busy,detailBusy,searchQuery,detailResult,selectedRequestId,view,auth,api,userId,workspaceId,loadReactDashboard:loaded.loadReactDashboard});
+   mounted=loaded.mountFundTrackerHost(container,{result,model,busy,detailBusy,searchQuery,detailResult,selectedRequestId,view,auth,api,userId,workspaceId,loadReactDashboard});
    const renderedMarker=view==='manual'?'[data-frt-solid-manual]':view==='executive'?'[data-frt-react-executive-host]':view==='opex'?'[data-frt-solid-opex]':'[data-frt-react-registry-host]';
    if(!container.querySelector(renderedMarker))throw Error('Fund Tracker '+view+' view did not render');
    active={container,mounted,auth,api,signature,result,model,userId,workspaceId,fallback};

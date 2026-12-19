@@ -332,6 +332,7 @@ function DetailNavigation({
   return (
     <nav
       className="frt-detail-navigation"
+      data-frt-detail-solid
       data-frt-react-detail-navigation
       aria-label="Request detail sections"
     >

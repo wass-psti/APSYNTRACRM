@@ -194,7 +194,7 @@ test("packaged parity separates local section navigation from financial action c
   );
   assert.ok(
     browserAcceptance.includes(
-      '!button.closest("[data-frt-detail-solid],[data-frt-voucher-solid],[data-frt-local]")',
+      '"[data-frt-detail-solid],[data-frt-voucher-solid],[data-frt-local]"',
     ),
   );
   assert.ok(

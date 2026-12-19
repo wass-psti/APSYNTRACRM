@@ -61,3 +61,9 @@ Measure: no initial Three.js request; a 240 KB compressed scene budget; no chang
 - Removed the extra table marker from the React registry host container so the existing one-table DOM contract remains exact; the actual React table retains its legacy marker for CSS and delegated browser compatibility.
 - Re-ran the native Chromium acceptance against the production-built Solid host plus React dashboard bundle. Verified active/archive views, company filtering, deadline ordering, all approval-stage projections and existing approval-card delegated payloads.
 - M6 exit requires the four React-specific browser suites, native Chromium parity, full frontend regression, exact Cloudflare asset packaging, signed hosted acceptance and exact-head CI.
+
+## CP-CRM-REACT-THREE-01A.1 — Worker Browser Parity (M6.1)
+- Matched the React status legend and comparative chart axis to the existing native projection, including the original nice-step calculation and tick labels. Removed the duplicate status-filter legend.
+- Preserved the existing detail-navigation marker and filter draft state when host snapshots update.
+- Kept the React loader in the host's update projection and supplied it to the direct-mount browser fixture. The legacy browser harness now waits for the asynchronous React overview, registry and detail views before comparing their content and actions.
+- Verified the exact local Worker browser acceptance: 16 presentations, 12 role fixtures, 10 filter fixtures, and eight desktop/tablet/mobile light/dark combinations. All passed; median mount times were 7.05–7.80 ms.
