@@ -41,7 +41,7 @@ runs:
           if curl -fsS "$base/APSYNTRACRM/" -o "$RUNNER_TEMP/viewport-index"; then break; fi
           sleep 2
         done
-        bash scripts/verify-cloudflare-preview.sh "$base"
+        # The existing smoke script compares from its working directory.\n        # Compare with the exact built package, including generated bundles.\n        (cd .cloudflare-build/APSYNTRACRM && bash ../../scripts/verify-cloudflare-preview.sh "$base")
         CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
         test -n "$CHROME_BIN"
         export CHROME_BIN
