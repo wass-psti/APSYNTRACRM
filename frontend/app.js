@@ -5634,33 +5634,8 @@ async function loadMoreBoardItems(){
 function timeTrackerViewStorage(){
  try{return globalThis.sessionStorage??null;}catch{return null;}
 }
-async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null){
- const enteringTimeTracker=state.boardId!==boardId||state.tab!=='attendance';
- const timeTrackerView=tab==='attendance'?parseTimeTrackerSectionRoute(location.hash):null;
- const nativeModuleId=nativeApplicationModuleForBoardRoute(boardId,tab);
- const materialRoute=boardId===MATERIAL_SOURCING_BOARD_ID&&tab==='sourcing';
- const preserveFRTNavigation=tab==='finance'&&state.frtStandalone===true;
- if(nativeModuleId&&(!nativeContext||nativeContext.moduleId!==nativeModuleId||
-    nativeContext.userId!==state.context?.user_id||
-    nativeContext.workspaceId!==state.context?.workspace_id||
-    nativeContext.board?.id!==boardId||
-    nativeContext.detail?.board?.workspace_id!==state.context?.workspace_id)){
-  boardCacheChannel.stop();pendingBoardContent=null;
-  state.view='board';state.boardId=boardId;state.tab=tab;state.loading=false;
-  state.board=null;state.boardUi=null;state.boardManage=false;state.edit=false;
-  state.error='Native application context changed before route initialization.';
-  render();return;
- }
- if(!nativeModuleId&&canRetainVisibleBoard(state,{boardId,tab,userId:auth.userId,signed:auth.isSignedIn}))
-  return refreshVisibleBoard(boardId,tab);
- // Native application routes use their module-scoped canonical board resolver;
- // generic board caching/realtime remains unchanged for ordinary boards.
- pendingBoardContent=null;
- if(nativeModuleId)boardCacheChannel.stop();
- else boardCacheChannel.start({userId:state.context?.user_id,workspaceId:state.context?.workspace_id});
- // Reuse the already authorized TradeLink board only for intra-application
- // navigation in the same signed user/workspace context. Never cache grants
- // across sessions, workspace changes, board switches, or initial loading.
+// UI resets only; each entry owns its reads and access decisions.
+function resetBoardBackedRouteState(boardId,tab,draftType=null,draftEditId=null){
  const nextFuelTrackScope=String(auth.userId||'')+'|'+String(state.context?.workspace_id||'')+'|'+boardId;
  if(state.fuelTrackRequestScope!==nextFuelTrackScope){
   state.fuelTrackRequestScope=nextFuelTrackScope;
@@ -5670,17 +5645,6 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
   state.fuelTrackActivity=null;state.fuelTrackActivityBusy=false;state.fuelTrackActivityError='';
   state.fuelTrackActivityFilters={...FUELTRACK_ACTIVITY_FILTER_DEFAULTS};
  }
- const reuseFuelTrackBoard=tab==='fueltrack'&&state.tab==='fueltrack'&&
-  state.view==='board'&&!state.loading&&!state.error&&
-  state.boardId===FUELTRACK_V3_ID&&boardId===FUELTRACK_V3_ID&&
-  isFuelTrackV3ApplicationBoard(state.board?.board)&&
-  state.board.board.workspace_id===state.context?.workspace_id&&
-  state.context?.user_id===auth.userId&&auth.isSignedIn;
- const reuseTradeLinkBoard=tab==='tradelink'&&state.tab==='tradelink'&&
-  state.view==='board'&&!state.loading&&!state.error&&
-  state.boardId===boardId&&state.board?.board?.id===boardId&&
-  state.board.board.workspace_id===state.context?.workspace_id&&
-  state.context?.user_id===auth.userId&&auth.isSignedIn;
  if(state.bulk02Access?.boardId!==boardId)clearBulkActivation();
  const mrhScope=[auth.userId,state.context?.workspace_id,boardId].join('|');
  if(state.mrhTrackerScope!==mrhScope){state.mrhTrackerScope=mrhScope;
@@ -5707,6 +5671,79 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
  // load the current signed list and be verified by the server before editing.
  if(tab==='tradelink'&&state.tradeLinkSection==='drafts'&&validUuid(draftEditId))
   state.tradeLinkDraft.editRequestId=draftEditId;
+ return seq;
+}
+
+function showBoardBackedRouteLoading(boardId,tab,preserveFRTNavigation=false){
+ state.nativeInitialRead=['attendance','finance','fueltrack','talkbox'].includes(tab)?tab:null;state.ttReadLoading=false;
+ if(tab==='talkbox')state.view='talkbox';else state.view='board';state.boardId=boardId;state.tab=tab;state.loading=true;state.board=null;state.boardUi=null;state.boardPageBusy=false;state.boardPageError='';state.boardManage=false;state.error=null;state.issues=[];state.tradeLinkActivity=null;state.tradeLinkActivityError='';state.tradeLinkActivityBusy=false;state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkAnalyticsRunId++;state.tradeLinkAnalyticsBusy=false;state.frtFinanceView=preserveFRTNavigation?state.frtFinanceView:'tracker';state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;
+ render();
+}
+
+async function loadMaterialSourcingRoute(){
+ const boardId=MATERIAL_SOURCING_BOARD_ID,tab='sourcing';
+ if(canRetainVisibleBoard(state,{boardId,tab,userId:auth.userId,signed:auth.isSignedIn}))
+  return refreshMaterialSourcingView();
+ pendingBoardContent=null;
+ // Existing independently authorized board editors retain signed change notices.
+ boardCacheChannel.start({userId:state.context?.user_id,workspaceId:state.context?.workspace_id});
+ const seq=resetBoardBackedRouteState(boardId,tab);
+ showBoardBackedRouteLoading(boardId,tab);
+ const actor=auth.userId,workspace=state.context?.workspace_id;
+ const materialCurrent=()=>seq===routeSerial&&auth.isSignedIn&&auth.userId===actor&&
+  state.context?.user_id===actor&&state.context?.workspace_id===workspace&&state.boardId===boardId&&state.tab===tab;
+ try{
+  const [detail,edit,manage,boardUi]=await readMaterialSourcingState(materialCurrent);
+  if(!materialCurrent())return;
+  state.board=detail;state.edit=edit;state.boardManage=manage;state.boardUi=boardUi;
+  state.mrhAddView=materialSourcingView(location.hash)==='add';
+ }catch(error){
+  if(!materialCurrent())return;
+  state.board=null;state.edit=false;state.boardManage=false;state.boardUi=null;state.error=errorMessage(error);
+ }finally{
+  if(materialCurrent()){state.loading=false;render();}
+ }
+}
+
+async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null){
+ if(boardId===MATERIAL_SOURCING_BOARD_ID&&tab==='sourcing')return loadMaterialSourcingRoute();
+ const enteringTimeTracker=state.boardId!==boardId||state.tab!=='attendance';
+ const timeTrackerView=tab==='attendance'?parseTimeTrackerSectionRoute(location.hash):null;
+ const nativeModuleId=nativeApplicationModuleForBoardRoute(boardId,tab);
+ const preserveFRTNavigation=tab==='finance'&&state.frtStandalone===true;
+ if(nativeModuleId&&(!nativeContext||nativeContext.moduleId!==nativeModuleId||
+    nativeContext.userId!==state.context?.user_id||
+    nativeContext.workspaceId!==state.context?.workspace_id||
+    nativeContext.board?.id!==boardId||
+    nativeContext.detail?.board?.workspace_id!==state.context?.workspace_id)){
+  boardCacheChannel.stop();pendingBoardContent=null;
+  state.view='board';state.boardId=boardId;state.tab=tab;state.loading=false;
+  state.board=null;state.boardUi=null;state.boardManage=false;state.edit=false;
+  state.error='Native application context changed before route initialization.';
+  render();return;
+ }
+ if(!nativeModuleId&&canRetainVisibleBoard(state,{boardId,tab,userId:auth.userId,signed:auth.isSignedIn}))
+  return refreshVisibleBoard(boardId,tab);
+ // Native application routes use their module-scoped canonical board resolver;
+ // generic board caching/realtime remains unchanged for ordinary boards.
+ pendingBoardContent=null;
+ if(nativeModuleId)boardCacheChannel.stop();
+ else boardCacheChannel.start({userId:state.context?.user_id,workspaceId:state.context?.workspace_id});
+ // Reuse the already authorized TradeLink board only for intra-application
+ // navigation in the same signed user/workspace context. Never cache grants
+ // across sessions, workspace changes, board switches, or initial loading.
+ const reuseFuelTrackBoard=tab==='fueltrack'&&state.tab==='fueltrack'&&
+  state.view==='board'&&!state.loading&&!state.error&&
+  state.boardId===FUELTRACK_V3_ID&&boardId===FUELTRACK_V3_ID&&
+  isFuelTrackV3ApplicationBoard(state.board?.board)&&
+  state.board.board.workspace_id===state.context?.workspace_id&&
+  state.context?.user_id===auth.userId&&auth.isSignedIn;
+ const reuseTradeLinkBoard=tab==='tradelink'&&state.tab==='tradelink'&&
+  state.view==='board'&&!state.loading&&!state.error&&
+  state.boardId===boardId&&state.board?.board?.id===boardId&&
+  state.board.board.workspace_id===state.context?.workspace_id&&
+  state.context?.user_id===auth.userId&&auth.isSignedIn;
+ const seq=resetBoardBackedRouteState(boardId,tab,draftType,draftEditId);
  if(reuseFuelTrackBoard){
   // Same signed user and workspace: switching dashboard tabs uses the
   // existing authorized board snapshot. Explicit Refresh re-reads the server.
@@ -5734,28 +5771,7 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
   }
   return;
  }
- state.nativeInitialRead=['attendance','finance','fueltrack','talkbox'].includes(tab)?tab:null;state.ttReadLoading=false;
- if(tab==='talkbox')state.view='talkbox';else state.view='board';state.boardId=boardId;state.tab=tab;state.loading=true;state.board=null;state.boardUi=null;state.boardPageBusy=false;state.boardPageError='';state.boardManage=false;state.error=null;state.issues=[];state.tradeLinkActivity=null;state.tradeLinkActivityError='';state.tradeLinkActivityBusy=false;state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkAnalyticsRunId++;state.tradeLinkAnalyticsBusy=false;state.frtFinanceView=preserveFRTNavigation?state.frtFinanceView:'tracker';state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;
- render();
- // Material Sourcing has its own complete ordinary/full read contract.
- // Keep the established native and generic board fan-out unchanged.
- if(materialRoute){
-  const actor=auth.userId,workspace=state.context?.workspace_id;
-  const materialCurrent=()=>seq===routeSerial&&auth.isSignedIn&&auth.userId===actor&&
-   state.context?.user_id===actor&&state.context?.workspace_id===workspace&&state.boardId===boardId&&state.tab===tab;
-  try{
-   const [detail,edit,manage,boardUi]=await readMaterialSourcingState(materialCurrent);
-   if(!materialCurrent())return;
-   state.board=detail;state.edit=edit;state.boardManage=manage;state.boardUi=boardUi;
-   state.mrhAddView=materialSourcingView(location.hash)==='add';
-  }catch(error){
-   if(!materialCurrent())return;
-   state.board=null;state.edit=false;state.boardManage=false;state.boardUi=null;state.error=errorMessage(error);
-  }finally{
-   if(materialCurrent()){state.loading=false;render();}
-  }
-  return;
- }
+ showBoardBackedRouteLoading(boardId,tab,preserveFRTNavigation);
  try{
    const viewRead=nativeModuleId?Promise.resolve(true):db.allowed(boardId,'view');
    const remainingReads=Promise.all([
@@ -9371,7 +9387,7 @@ async function onRoute(){
  if(parts[0]==='material-sourcing'){
   // Resolve the application entitlement; independently authorized board users retain the full sourcing path.
   const requestedView=materialSourcingView(hash);
-  await loadBoard(MATERIAL_SOURCING_BOARD_ID,'sourcing');
+  await loadMaterialSourcingRoute();
   if(requestedView&&location.hash===hash){
    if(!selectMaterialSourcingView(requestedView)&&requestedView==='add')writeMaterialSourcingView('list');
   }
@@ -9461,7 +9477,8 @@ async function onRoute(){
    if(recordId&&recordId.length<=180)pendingNativeSearchSelection={applicationId:nativeApp,recordId,
     navigationScope:parts[5]||'',boardId:parts[1],userId:auth.userId,workspaceId:state.context?.workspace_id};
   }
-  await loadBoard(parts[1],requested);
+  if(requested==='sourcing')await loadMaterialSourcingRoute();
+  else await loadBoard(parts[1],requested);
   await openPendingGlobalSearchItem(parts[1]);
   await openPendingNativeSearchRecord(parts[1]);
   return;
@@ -13791,7 +13808,7 @@ async function action(name,button){
    const {openMaterialBatch}=await import('./apps/MaterialSourcing/batch-operations-ui.js?v=cp-ms-ui-redesign-02a');
    if(!isCurrent())break;
    await openMaterialBatch({api:db,auth,workspaceId:snapshot.workspaceId,isCurrent,
-    onComplete:async()=>{if(isCurrent())await loadBoard(snapshot.boardId,'sourcing');}});
+    onComplete:async()=>{if(isCurrent())await loadMaterialSourcingRoute();}});
   }catch(error){if(isCurrent())notice(error);}
   finally{state.mrhImportOpen=false;}
   break;
@@ -13807,7 +13824,7 @@ async function action(name,button){
    const {openMaterialImport}=await import('./apps/MaterialSourcing/bulk-import-ui.js?v=cp-ms-ui-redesign-02a');
    if(!isCurrent())break;
    await openMaterialImport({api:db,auth,workspaceId:snapshot.workspaceId,isCurrent,
-    onComplete:async()=>{if(isCurrent())await loadBoard(snapshot.boardId,'sourcing');}});
+    onComplete:async()=>{if(isCurrent())await loadMaterialSourcingRoute();}});
   }catch(error){if(isCurrent())notice(error);}
   finally{state.mrhImportOpen=false;}
   break;
@@ -13828,7 +13845,7 @@ async function action(name,button){
   try{
    await setMaterialArchived({api:db,auth,workspaceId:snapshot.workspaceId,itemId,archived,isCurrent});
    if(!isCurrent())break;
-   await loadBoard(snapshot.boardId,'sourcing');
+   await loadMaterialSourcingRoute();
    if(boardHistoryAuthorized(snapshot)&&state.tab==='sourcing')
     toast(archived?'Material archived and verified.':'Material restored and verified.');
   }catch(error){if(isCurrent())notice(error);}
@@ -13885,7 +13902,7 @@ async function action(name,button){
    });
    if(!boardHistoryAuthorized(snapshot))break;
    db.invalidateBoardCache(null,{invalidateContext:false});
-   await loadBoard(snapshot.boardId,'sourcing');
+   await loadMaterialSourcingRoute();
    state.mrhAddView=true;
    render();
    toast(result.created.length+' sourcing columns activated; original Main group preserved.');
@@ -13919,7 +13936,7 @@ async function action(name,button){
     break;
    }
    state.mrhAddView=false;writeMaterialSourcingView('list');db.invalidateBoardCache(null,{invalidateContext:false});
-   await loadBoard(snapshot.boardId,'sourcing');
+   await loadMaterialSourcingRoute();
    if(!boardHistoryAuthorized(snapshot)||state.tab!=='sourcing')break;
    if(result.available&&state.board?.items?.some(item=>item.id===result.itemId&&
      item.group_id===MATERIAL_SOURCING_GROUP.id&&!item.archived_at))
@@ -19212,7 +19229,7 @@ root.addEventListener('submit',event=>{
    if(!authorized())return;
    db.invalidateBoardCache(null,{invalidateContext:false});
    state.mrhAddView=false;writeMaterialSourcingView('list');
-   await loadBoard(snapshot.boardId,'sourcing');
+   await loadMaterialSourcingRoute();
    if(!boardHistoryAuthorized(snapshot)||state.tab!=='sourcing')return;
    const reloaded=state.board?.items?.find(item=>item.id===created.itemId&&
     item.group_id===MATERIAL_SOURCING_GROUP.id&&!item.archived_at&&item.title===created.partNumber);
