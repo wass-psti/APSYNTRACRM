@@ -1327,6 +1327,7 @@ function stopAuthVisuals(){
  authVisualController=null;
 }
 function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''}={}){
+ syncOverviewScene(null);
  teamsController?.unmount();
  stopTimeTrackerClock();
  stopTimeTrackerPixi();
@@ -2083,6 +2084,25 @@ function syncApplicationRoleTabs(shellElement){
  main.dataset.applicationRoleModule=moduleId;
  main.dataset.applicationRoleTab=active;
 }
+// The React scene is optional: never delay or replace the signed dashboard.
+let overviewSceneHost=null,disposeOverviewScene=null;
+function syncOverviewScene(host){
+ if(overviewSceneHost===host)return;
+ disposeOverviewScene?.();
+ disposeOverviewScene=null;
+ overviewSceneHost=host;
+ if(!host||!matchMedia('(min-width: 1100px) and (prefers-reduced-motion: no-preference)').matches||
+    navigator.connection?.saveData)return;
+ const mount=()=>{
+  if(!host.isConnected||overviewSceneHost!==host)return;
+  void import('./apps/CrmShell/ui/overview-scene/generated/overview-three-host.js?v=cp-crm-three-01')
+   .then(({mountOverviewScene})=>{
+    if(host.isConnected&&overviewSceneHost===host)disposeOverviewScene=mountOverviewScene(host);
+   }).catch(()=>{/* Keep the existing dashboard artwork if Three.js is unavailable. */});
+ };
+ if(typeof requestIdleCallback==='function')requestIdleCallback(mount);
+ else setTimeout(mount,50);
+}
 function shell(body){
  stopAuthVisuals();
  const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===PROJECT_LEADS_SECTION?'Project Leads Pre-Design Engineering':state.view===INTRACOM_SECTION?'IntraCom Portal':state.view===CHATROOM_SECTION?'Chatroom':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'Boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='native-application-access'?'Native Application Access':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
@@ -2191,6 +2211,7 @@ function shell(body){
  }
  // Discard previously mounted tabs before relocating the freshly rendered, signed tab set.
  const shellElement=root.querySelector(':scope > .shell');
+ syncOverviewScene(shellElement?.querySelector('[data-overview-scene]')||null);
  const ojtTopActions=shellElement?.querySelector('.top-actions');
  syncApplicationRoleTabs(shellElement);
  // Remove any legacy duplicate section from a reused shell. The header and
@@ -2418,6 +2439,7 @@ function overview(){
    <button type="button" class="secondary overview-refresh" data-action="refresh">`+overviewIcon('refresh')+`<span>Refresh</span></button>
    <button type="button" class="primary overview-create" data-action="new-board">`+overviewIcon('plus')+`<span>New board</span></button>
   </div>
+  <div class="overview-scene" data-overview-scene aria-hidden="true"></div>
   <svg class="overview-hero-art" viewBox="0 0 430 230" aria-hidden="true" focusable="false" fill="none">
    <circle cx="358" cy="49" r="112" stroke="currentColor" stroke-opacity=".12"/>
    <circle cx="358" cy="49" r="163" stroke="currentColor" stroke-opacity=".07"/>
@@ -3002,6 +3024,7 @@ function appOjtIdentityScope(){
 function currentAppOjtIdentity(){return ojtIdentityGate.identity(appOjtIdentityScope());}
 function appOjtScopeCurrent(scope){return !!scope&&ojtIdentityKey(scope)===ojtIdentityKey(appOjtIdentityScope());}
 function renderAppOjtGate(){
+ syncOverviewScene(null);
  const markup=renderOjtIdentityGate(ojtIdentityGate,appOjtIdentityScope());
  if(ojtGateMarkup===markup&&root.querySelector(':scope > .ojt-identity-gate'))return;
  ojtGateMarkup=markup;
