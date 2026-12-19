@@ -76,6 +76,15 @@ test("all seven sections route to native React components",()=>{
  assert.match(app,/data-fueltrack-renderer=\{nativeSection \? "react" : "legacy-bridge"\}/);
  assert.doesNotMatch(app,/React owns Dashboard, Analytics, All Requests and New Fuel Request/);
 });
+test("FuelTrack Cancel cannot dispatch deletion; Confirm is the sole delete action",()=>{
+ const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
+ const cancel=app.slice(app.indexOf("case 'ft3-delete-cancel':"),app.indexOf("case 'ft3-delete-confirm':"));
+ const confirm=app.slice(app.indexOf("case 'ft3-delete-confirm':"),app.indexOf("case 'ft3-mark-refueled':"));
+ assert.ok(cancel.includes("state.fuelTrackDeleteConfirm=null"));
+ assert.doesNotMatch(cancel,/deleteFuelTrackRequests|deleteRequests|finalizeDelete|fetch\\s*\\(/);
+ assert.match(confirm,/await deleteFuelTrackRequests\\(ids\\)/);
+});
+
 test("LightFuels exposes permanent-delete selection, confirmation and cleanup retry controls",()=>{
  const component=readFileSync(new URL("../apps/FuelTrack/ui/components/FuelTrackLightFuels.tsx",import.meta.url),"utf8");
  assert.match(component,/data-ft3-delete-select/);
