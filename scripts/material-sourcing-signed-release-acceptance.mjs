@@ -67,7 +67,7 @@ async function actor(label, role) {
   await db.query("insert into public.profiles(id,email,display_name,platform_role,status) values($1,$2,$3,'employee','active') on conflict(id) do update set display_name=excluded.display_name,platform_role=excluded.platform_role,status=excluded.status",[id,email,'MRH '+label]);
   await db.query("insert into public.workspace_members(workspace_id,user_id,active) values($1,$2,true) on conflict(workspace_id,user_id) do update set active=true",[workspaceId,id]);
   if(role)await db.query('insert into public.material_request_hub_memberships(workspace_id,user_id,role) values($1,$2,$3)',[workspaceId,id,role]);
-  return {id,email,password};
+  return {id,email,password,hasMaterialAccess:!!role};
 }
 
 async function signIn(user) {
@@ -91,13 +91,32 @@ async function signIn(user) {
   assert.equal(verified.status(),200);
   assert.equal((await verified.json()).id,user.id);
   await page.getByText('Secure session',{exact:true}).waitFor();
-  return {context,page,headers};
+  const signed={context,page,headers};
+  const before=await rpc(signed,'wm_auth_access_context',{});
+  assert.equal(before.user_id,user.id,'Unexpected signed workspace actor');
+  assert.ok(before.workspace_id,'Fixture is not in an active workspace');
+  // New verified accounts may initially open their provisioned Main workspace.
+  // Reuse the real signed workspace selector instead of overriding access.
+  if(before.workspace_id!==workspaceId){
+    await rpc(signed,'wm_ws01_select',{
+      p_workspace_id:workspaceId,p_expected_workspace_id:before.workspace_id,
+    });
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.getByText('Secure session',{exact:true}).waitFor();
+  }
+  const current=await rpc(signed,'wm_auth_access_context',{});
+  assert.equal(current.workspace_id,workspaceId,'Test account must be signed into Work Management');
+  assert.equal(await rpc(signed,'has_module_access',{p_module_id:'material-request-hub'}),user.hasMaterialAccess,
+    'Fixture must preserve existing Material Sourcing entitlement');
+  return signed;
 }
 
 async function rpc(session, name, data, expected=200) {
   const reply=await session.context.request.post(api+'/rest/v1/rpc/'+name,{headers:session.headers,data});
-  assert.equal(reply.status(),expected,name+' returned '+reply.status());
-  return reply.json();
+  const result=await reply.json();
+  const diagnosis=reply.status()===expected?'':(' ('+String(result?.code||'')+' '+String(result?.message||'').slice(0,220)+')');
+  assert.equal(reply.status(),expected,name+' returned '+reply.status()+diagnosis);
+  return result;
 }
 
 async function openWithoutLegacy(session, hash, marker) {
