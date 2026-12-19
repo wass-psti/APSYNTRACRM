@@ -1,0 +1,29 @@
+# CP-PL-PDE-ACT-04C.9 — Native quotation issuance dependency
+
+ACT-04 M5 delivered at f4f18b401f2520cfefb985e59a25df8f3543a645. Existing production quote QT-2026-0001 is DRAFT. The private original gateway requires an actual disposable mailbox receipt and scanning before it records SENT. Neither is appropriate for the native production path.
+
+## Inactive orchestration candidate
+
+Separate generation and manually recorded external delivery. Reuse the existing customer-only quotation PDF definition and DOCX generator in a trusted server renderer. The new server module validates identities and source/version binding; generates two immutable artifacts through an adapter, rereads bytes and verifies size and SHA-256; requires explicit external-delivery method, real timestamp and reference; rereads both originals before a separate transaction. No SENT transition occurs in generation. No email, no false scan claim, no direct quote status mutation. The nine focused tests use isolated adapter fixtures; not actual production or genuine PDF/DOCX rendering.
+
+## Remaining integration gates
+
+Implement private SQL prepare/register/read/delivery functions as an inactive migration candidate. Reuse signed context, quote_current_draft, latest revision and approval checks, lead locking, existing attachment and audit records. Preserve supersession, follow-ups and procurement invalidation. Lock/recheck source and version, ensure one current generation and atomic delivery, preserve previous immutable originals. No scan attestation for unscanned native objects.
+
+Implement a separate native quotation Edge function with existing pinned renderers, private Storage, genuine GoTrue identity and owner-only SQL functions. Do not modify deployed project-leads-procurement v1. Wire existing quotation workspace to generate, download and record manual external delivery under inactive activation; preserve disposable behavior. Qualify real PDF and DOCX bytes, signed role checks, concurrency, stale versions, replay, approval, lifecycle and full handover. Existing handover checks must be inspected for native quote compatibility without bypassing PO or procurement requirements.
+
+No production migration or runtime activation by this slice. Consolidate remaining implementation into this draft PR; qualify disposable actual runtime before exact production authorization, merge and serialized delivery. Actual synthetic delivery must be truthful and signed; no SQL seeding SENT/ACCEPTED. No new dependencies, roles or training paths.
+
+## C.9.3 — remaining integration and actual qualification boundary
+
+The inactive Edge entry point, renderer, Storage transport, HTTP handler, signed client, React actions and runtime bindings are committed. The five native database routines are not implemented. Do not activate the host flag or deploy the native quotation endpoint until the reviewed SQL candidate is available through an authorized repository workflow, with all existing session, commercial, revision, approval and audit checks intact. The previous combined SQL publication was rejected; do not retry a blocked operation through an alternate channel.
+
+The existing disposable harness copies only the procurement Edge directory into its isolated CLI workdir. Native quotation qualification must also stage the quotation function, shared orchestration and canonical frontend rendering dependencies with their import paths intact. Verify actual Deno module resolution and the pinned PDFMake/fflate runtime rather than treating Node syntax checking as Edge execution.
+
+The existing procurement suite seeds an accepted quote directly; it certifies procurement but cannot certify native issuance. The new `supabase/tests/project-leads/native-quotation-acceptance.mjs` helper must be explicitly invoked in the existing disposable runner after the SQL candidate is installed and the native quotation endpoint starts. Prepare a current approved DRAFT through signed quote RPCs and use the genuine GoTrue Admin, seller and viewer fixtures. Pass independent read-only metadata/Storage and delivery-audit readers. The helper exercises real generation races, persisted bytes, explicit external delivery to a disposable recipient directory, duplicate rejection and signed acceptance. It has not been executed against a live Edge runtime. Do not report this helper as a passing integration test solely because it parses.
+
+A separate production evidence compatibility gap was confirmed by read-only function-catalog inspection: `write_handover_preparation` selects quote attachments into the completion audit only when `scannedAt IS NOT NULL`. Native originals deliberately have no scan timestamp. Before closure, the reviewed transaction candidate must preserve the legacy scanned-quote evidence path and recognize exact registered, verified native delivered originals without claiming a scan. Require both quotation file IDs and checksums in `handover.completed` audit evidence, plus the reconciled PO document, four procurement artifacts, six checklist items and persistent original project identity. Do not alter the existing applied migration or procurement Edge v1; use a qualified forward-compatible change if required.
+
+Acceptance must include genuine signed draft creation, required approval, invalid/stale approval rejection, exactly one successful generation under concurrent calls, atomic attachment/audit registration, no status change from generation alone, two exact persisted byte matches, truthful manual delivery, historical downloads after acceptance/supersession, duplicate/conflict recovery, and full signed handover. Any temporary unregistered Storage objects from failed registrations must be accounted for without deleting possibly committed evidence.
+
+Production remains unchanged. The prior ACT-04 M5 certification remains valid; M6 is not closed.

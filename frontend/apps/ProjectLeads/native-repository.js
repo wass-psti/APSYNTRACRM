@@ -93,7 +93,7 @@ function validateRfqApplication(result,leadId,leadVersion,selection,operation,pr
  return result;
 }
 
-export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=>true,documentTransport=null,tenderDocuments=null,leadDocuments=null,procurement=null}={}){
+export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=>true,documentTransport=null,tenderDocuments=null,leadDocuments=null,procurement=null,nativeQuotation=null}={}){
  const userId=auth?.userId;
  const roles=new Set(["admin","sales_estimator","engineer","viewer"]);
  let actorId=null,role=null,closed=false;
@@ -590,6 +590,7 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
    return result;
   },
   procurement,
+  nativeQuotation,
   async generateProcurement(id,version){
    check();if(!procurement)throw Error("Official procurement service is not activated.");
    const value=await procurement.generate(id,version);check();return validateHandover(value,id,version+1);
