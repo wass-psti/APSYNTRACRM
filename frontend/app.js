@@ -5674,12 +5674,6 @@ function resetBoardBackedRouteState(boardId,tab,draftType=null,draftEditId=null)
  return seq;
 }
 
-function showBoardBackedRouteLoading(boardId,tab,preserveFRTNavigation=false){
- state.nativeInitialRead=['attendance','finance','fueltrack','talkbox'].includes(tab)?tab:null;state.ttReadLoading=false;
- if(tab==='talkbox')state.view='talkbox';else state.view='board';state.boardId=boardId;state.tab=tab;state.loading=true;state.board=null;state.boardUi=null;state.boardPageBusy=false;state.boardPageError='';state.boardManage=false;state.error=null;state.issues=[];state.tradeLinkActivity=null;state.tradeLinkActivityError='';state.tradeLinkActivityBusy=false;state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkAnalyticsRunId++;state.tradeLinkAnalyticsBusy=false;state.frtFinanceView=preserveFRTNavigation?state.frtFinanceView:'tracker';state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;
- render();
-}
-
 async function loadMaterialSourcingRoute(){
  const boardId=MATERIAL_SOURCING_BOARD_ID,tab='sourcing';
  if(canRetainVisibleBoard(state,{boardId,tab,userId:auth.userId,signed:auth.isSignedIn}))
@@ -5921,6 +5915,12 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
   }finally{if(seq===routeSerial){state.frtFinanceBusy=false;render();}}
  }
 }
+function showBoardBackedRouteLoading(boardId,tab,preserveFRTNavigation=false){
+ state.nativeInitialRead=['attendance','finance','fueltrack','talkbox'].includes(tab)?tab:null;state.ttReadLoading=false;
+ if(tab==='talkbox')state.view='talkbox';else state.view='board';state.boardId=boardId;state.tab=tab;state.loading=true;state.board=null;state.boardUi=null;state.boardPageBusy=false;state.boardPageError='';state.boardManage=false;state.error=null;state.issues=[];state.tradeLinkActivity=null;state.tradeLinkActivityError='';state.tradeLinkActivityBusy=false;state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkAnalyticsRunId++;state.tradeLinkAnalyticsBusy=false;state.frtFinanceView=preserveFRTNavigation?state.frtFinanceView:'tracker';state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;
+ render();
+}
+
 /** CP-TL-03D: authority and route bound Draft UI, never browser persistence. */
 function tradeLinkAuthorizedListRoute(){
  return auth.isSignedIn&&state.view==='board'&&state.tab==='tradelink'&&
