@@ -24,11 +24,19 @@ on:
       - 'supabase/migrations/*time_tracker*'
       - 'supabase/migrations/*shared_read*'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Workload to execute; use dual for distinct-user acceptance
+        required: true
+        type: choice
+        default: dual
+        options: [dual, single, smoke, all]
 permissions:
   contents: read
 jobs:
   signed-performance:
     name: Disposable signed OT baseline (${{ matrix.mode }})
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode == 'all' || inputs.mode == matrix.mode }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
