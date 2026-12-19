@@ -1,4 +1,5 @@
 import {renderCreateTicketForm,renderStationLocation} from './create-ticket-view.js';
+import {SOURCE_CREATE_STEPS} from './ticket-create16.js';
 import {renderBoardLoading} from '../board/presentation/loading.js';
 import {registeredRoleName} from '../registered-role-name.js';
 import {select,verifiedUser,signOut,clearSession,insertTicket,listTickets,countTickets,readTicket,readCollection,updateTicket,readAllTicketsForSnapshot,countAllTicketsForSnapshot,updateFuelTransMembership,readTrustedTicketHistory,readFreshFuelTransMembership,findActiveTicketDuplicates,callRoleRpc} from './supabase-client.js';
@@ -1256,7 +1257,7 @@ function createForm(){
   }
  });
  const readInput=()=>{const f=Object.fromEntries(new FormData(form));if(forced)f.client=forced;f.handoverFlag=false;return f;};
- const syncStep=()=>{stages.forEach((stage,i)=>stage.hidden=i!==step);document.getElementById('source-step-progress').querySelectorAll('[data-stage-label]').forEach((label,i)=>{label.classList.toggle('current',i===step);label.querySelector('button').setAttribute('aria-current',i===step?'step':'false');});document.getElementById('create-back').disabled=step===0;document.getElementById('create-next').hidden=step===stages.length-1;document.getElementById('create-submit').hidden=step!==stages.length-1;document.getElementById('source-create-step-count').textContent=`Step ${step+1} of ${stages.length}`;};
+ const syncStep=()=>{stages.forEach((stage,i)=>{const show=i===step;if(show&&stage.hidden){stage.classList.remove('is-entering');void stage.offsetWidth;stage.classList.add('is-entering');}stage.hidden=!show;});document.getElementById('source-step-progress').querySelectorAll('[data-stage-label]').forEach((label,i)=>{label.classList.toggle('current',i===step);label.querySelector('button').setAttribute('aria-current',i===step?'step':'false');});document.getElementById('create-back').disabled=step===0;document.getElementById('create-next').hidden=step===stages.length-1;document.getElementById('create-submit').hidden=step!==stages.length-1;document.getElementById('source-create-step-count').textContent=`Step ${step+1} of ${stages.length}`;};
  // Capture creator context independently of the removed private draft controls.
  const createWorkspace=m.workspace_id,createUser=state.user.id,createView=viewRevision;
  let submitted=false;
@@ -1278,8 +1279,28 @@ function createForm(){
   field.value=button.dataset.choiceValue;
   field.dispatchEvent(new Event('change',{bubbles:true}));
  };
+ // CP-FT-CREATE-36: a step shows its check once every control in it that takes
+ // part in validation is valid and every required one has a value -- and loses
+ // it the moment one is cleared, as in the original.
+ function stepComplete(stage){
+  for(const el of stage.querySelectorAll('input,select,textarea')){
+   if(!el.willValidate)continue;
+   if(!el.validity.valid)return false;
+   if(el.required&&!String(el.value||'').trim())return false;
+  }
+  return true;
+ }
+ function syncStepChecks(){
+  const labels=document.getElementById('source-step-progress')?.querySelectorAll('[data-stage-label]')||[];
+  stages.forEach((stage,i)=>{
+   const done=stepComplete(stage);
+   const label=labels[i];if(!label)return;
+   if(label.classList.contains('completed')!==done)label.classList.toggle('completed',done);
+   label.querySelector('button')?.setAttribute('aria-label',`Step ${i+1}: ${SOURCE_CREATE_STEPS[i]}${done?' (complete)':''}`);
+  });
+ }
  function syncSubmission(){
-  showCritical();syncChoices();
+  showCritical();syncChoices();syncStepChecks();
   let message='All steps are complete. Ready to submit.',valid=false;
   try{
    const v=validateSourceTicketDraft(readInput(),state.active);

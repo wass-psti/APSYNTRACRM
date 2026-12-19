@@ -1,4 +1,4 @@
-import {mountFuelTrans} from './fueltrans/app.js?v=cp-ft-shell-46b-20261217';
+import {mountFuelTrans} from './fueltrans/app.js?v=cp-ft-batch-20261219';
 import {ensureFuelTransFonts} from './fueltrans/document-fonts31.js';
 import {connectFuelTrans} from './fueltrans/supabase-client.js';
 import {registeredRoleNameMap} from './registered-role-name.js';
@@ -40,7 +40,7 @@ export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,rou
  const stationModalStyles=document.createElement('link');stationModalStyles.rel='stylesheet';
  stationModalStyles.href=new URL('./fueltrans/station-modal38.css?v=cp-ft-station-modal-38-20261216',import.meta.url).href;
  const createFormStyles=document.createElement('link');createFormStyles.rel='stylesheet';
- createFormStyles.href=new URL('./fueltrans/create-form33.css?v=cp-ft-create-35-20261216',import.meta.url).href;
+ createFormStyles.href=new URL('./fueltrans/create-form33.css?v=cp-ft-batch-20261219',import.meta.url).href;
  const loaderStyles=document.createElement('link');loaderStyles.rel='stylesheet';
  loaderStyles.href=new URL('./board-loading.css',import.meta.url).href;
  const layoutStyles=document.createElement('link');layoutStyles.rel='stylesheet';
