@@ -35,10 +35,15 @@ test('Admin signed reads project correctly into existing Approvals model',()=>{
  assert.equal(model.pending[0].odometer,12000);
  assert.equal(model.pending[0].distance,18.5);
 });
-test('User cannot infer an Admin approval or refueling queue',()=>{
+test('User receives only the verified shared LightFuels projection, not Admin approval details',()=>{
  const visible=verifyFuelTrackBackendSnapshot({...snap,role:'User'},board,workspace);
  assert.equal(projectFuelTrackApprovals(visible),null);
- assert.equal(projectFuelTrackLightFuels(visible),null);
+ const light=projectFuelTrackLightFuels(visible);
+ assert.ok(light);
+ assert.equal(light.activeCount,0);
+ assert.deepEqual(light.queue,[]);
+ assert.equal(light.completedToday,null);
+ assert.equal(light.overdueCount,null);
 });
 test('Approved requests flow to the existing LightFuels model without Board inference',()=>{
  const visible=verifyFuelTrackBackendSnapshot({...snap,rows:[{...row,state:'approved'}],
