@@ -47,7 +47,12 @@ await new Promise((resolveListen) =>
 
 let browser;
 try {
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({
+    headless: true,
+    ...(process.env.CHROME_BIN
+      ? { executablePath: process.env.CHROME_BIN }
+      : {}),
+  });
   const address = server.address();
 
   const manualPage = await browser.newPage({

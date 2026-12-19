@@ -67,3 +67,8 @@ Measure: no initial Three.js request; a 240 KB compressed scene budget; no chang
 - Preserved the existing detail-navigation marker and filter draft state when host snapshots update.
 - Kept the React loader in the host's update projection and supplied it to the direct-mount browser fixture. The legacy browser harness now waits for the asynchronous React overview, registry and detail views before comparing their content and actions.
 - Verified the exact local Worker browser acceptance: 16 presentations, 12 role fixtures, 10 filter fixtures, and eight desktop/tablet/mobile light/dark combinations. All passed; median mount times were 7.05–7.80 ms.
+
+## CP-CRM-REACT-THREE-01A.1 — CI Browser Runtime Compatibility (M6.2)
+- The shared frontend workflow installs a system Chromium executable for its browser lanes. The four React browser acceptance scripts now accept the existing CHROME_BIN override, and the Fund Tracker source-contract workflow exports the installed executable before running them.
+- This removes the Playwright browser-cache assumption without adding a browser download, dependency, skipped test, or reduced assertion.
+- Rebuilt the Solid host and React dashboard/wizard bundles; all four React acceptance suites passed locally (17 dashboard, 28 registry, 19 detail, 25 manual/OPEX assertions). ESLint and JavaScript syntax checks passed.
