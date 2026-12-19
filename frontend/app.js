@@ -3262,6 +3262,7 @@ function renderTimeTrackerApplication(){
   view:state.ttView,employeesSearch:state.ttEmployeesSearch,employeesTab:state.ttEmployeesTab,employeesDepartment:state.ttEmployeesDepartment,overviewFilters:state.ttOverviewFilters,logFilters:state.ttLogFilters,
   reportFilters:state.ttReportFilters,reportLeave:state.ttReportLeave,calendarMonth:state.ttCalendarMonth,
   calendarSelectedDay:state.ttCalendarSelectedDay,otFilters:state.ttOtFilters,
+  otExpandedRequestIds:state.ttOtExpandedRequestIds,
   otModalOpen:state.ttOtModalOpen,otDraft:state.ttOtDraft,
   hoursWeekOffset:state.ttHoursWeekOffset,hoursMonth:state.ttHoursMonth,
   hoursSelectedDay:state.ttHoursSelectedDay,teamEligible:state.roleVerified===true,
@@ -5711,6 +5712,93 @@ async function loadMaterialSourcingRoute(){
  }finally{
   if(materialCurrent()){state.loading=false;render();}
  }
+}
+
+// FuelTrans owns its entry lifecycle. Keep the existing signed board context
+// for its ticket client, without entering the generic Board loader.
+async function loadFuelTransRoute(){
+ const boardId=FUELTRANS_BOARD_ID,tab='fueltrans';
+ if(canRetainVisibleBoard(state,{boardId,tab,userId:auth.userId,signed:auth.isSignedIn}))
+  return refreshVisibleBoard(boardId,tab);
+ pendingBoardContent=null;
+ const actor=auth.userId,workspace=state.context?.workspace_id,hash=location.hash;
+ boardCacheChannel.start({userId:actor,workspaceId:workspace});
+ const serial=resetBoardBackedRouteState(boardId,tab);
+ state.edit=false;
+ showBoardBackedRouteLoading(boardId,tab);
+ const current=()=>serial===routeSerial&&location.hash===hash&&auth.isSignedIn&&auth.userId===actor&&
+  state.context?.user_id===actor&&state.context?.workspace_id===workspace&&
+  !state.workspaceTransitionPending&&state.boardId===boardId&&state.tab===tab;
+ try{
+  if(!await db.allowed(boardId,'view'))throw new ApiError('Board view access changed.',403);
+  if(!current())return;
+  const [detail,edit,manage,boardUi]=await Promise.all([
+   readVisibleBoardSnapshot(boardId,tab),
+   db.allowed(boardId,'edit').catch(()=>false),
+   db.allowed(boardId,'manage').catch(()=>false),
+   boardStructureClient.read(boardId),
+   boardPreferences.hydrate(state.context,boardId).catch(()=>false)
+  ]);
+  if(!current())return;
+  if(detail?.board?.id!==boardId||detail.board.workspace_id!==workspace||
+     moduleByBoardName(detail.board.name)?.key!=='fueltrans')
+   throw new ApiError('Signed FuelTrans board scope changed.',403);
+  state.board=detail;state.edit=edit;state.boardManage=manage;state.boardUi=boardUi;
+ }catch(error){
+  if(!current())return;
+  state.board=null;state.boardUi=null;state.edit=false;state.boardManage=false;state.error=errorMessage(error);
+ }finally{
+  if(current()){state.loading=false;render();}
+ }
+}
+
+// TimeTracker still uses its signed canonical context for domain reads, not the generic loader.
+async function loadTimeTrackerRoute(boardId,nativeContext){
+ const tab='attendance',actor=auth.userId,workspace=state.context?.workspace_id,hash=location.hash;
+ const entering=state.boardId!==boardId||state.tab!==tab;
+ const timeTrackerView=parseTimeTrackerSectionRoute(hash);
+ const detail=nativeContext?.detail;
+ pendingBoardContent=null;
+ boardCacheChannel.stop();
+ const seq=resetBoardBackedRouteState(boardId,tab);
+ state.edit=false;
+ showBoardBackedRouteLoading(boardId,tab);
+ const current=()=>seq===routeSerial&&location.hash===hash&&auth.isSignedIn&&auth.userId===actor&&
+  state.context?.user_id===actor&&state.context?.workspace_id===workspace&&
+  !state.workspaceTransitionPending&&state.boardId===boardId&&state.tab===tab;
+ try{
+  if(!current())return;
+  if(nativeContext?.moduleId!=='time-tracker'||nativeContext.userId!==actor||
+    nativeContext.workspaceId!==workspace||nativeContext.board?.id!==boardId||
+    detail?.board?.id!==boardId||detail.board.workspace_id!==workspace||
+    moduleByBoardName(detail.board.name)?.key!=='timetracker')
+   throw new ApiError('Native application context changed during initialization.',409);
+  const [edit,manage]=await Promise.all([
+   db.allowed(boardId,'edit').catch(()=>false),
+   db.allowed(boardId,'manage').catch(()=>false)
+  ]);
+  if(!current())return;
+  state.board=detail;state.edit=edit;state.boardManage=manage;
+ }catch(error){
+  if(current())state.error=errorMessage(error);
+ }finally{
+  if(current()){
+   state.loading=false;
+   if(!state.board)state.nativeInitialRead=null;
+   render();
+  }
+ }
+ if(!current()||!state.board)return;
+ state.nativeInitialRead=null;
+ if(entering){
+  state.ttView=pendingTimeTrackerView||readTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{});
+  pendingTimeTrackerView=null;
+ }
+ // Warm Log from the same signed snapshot on direct OT entry, except for shared OJT.
+ if(timeTrackerView==='ot'&&!isSharedOjtActor())state.ttView='ot';
+ await loadTimeTracker(seq,nativeContext);
+ if(current()&&state.ttView==='log'&&state.ttAttendance?.status==='VERIFIED_READ')
+  await loadTimeTrackerLogGps();
 }
 
 async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null){
@@ -9269,7 +9357,7 @@ async function onRoute(){
   if(!fuelTransRoute){state.view='board';state.error='Invalid FuelTrans application route.';render();return;}
   if(fuelTransRoute.canonicalHash!==routePath)
    history.replaceState(null,'',location.pathname+location.search+fuelTransRoute.canonicalHash);
-  await loadBoard(FUELTRANS_BOARD_ID,'fueltrans');
+  await loadFuelTransRoute();
   await openPendingGlobalSearchItem(FUELTRANS_BOARD_ID);
   await openPendingNativeSearchRecord(FUELTRANS_BOARD_ID);
   return;
@@ -9444,7 +9532,7 @@ async function onRoute(){
    state.ttError='The canonical TimeTracker Attendance application board is unavailable in this workspace.';
    state.boardId=null;state.board=null;state.view='time-tracker';render();return;
   }
-  await loadBoard(attendanceBoard.id,'attendance',null,null,timeTrackerContext);
+  await loadTimeTrackerRoute(attendanceBoard.id,timeTrackerContext);
   const sidebarView=parseTimeTrackerSectionRoute(hash);
   if(location.hash===hash&&timeTrackerSidebarReady()){
    if(sidebarView){
@@ -9532,6 +9620,15 @@ async function onRoute(){
    const canonical=parseFuelTrackApplicationRoute(['fueltrack',...legacy])?.canonicalHash||
     FUELTRACK_V3_APPLICATION_ROUTE;
    history.replaceState(null,'',location.pathname+location.search+canonical);
+   return onRoute();
+  }
+  // Historical canonical Board URLs enter through the exact same signed application route.
+  if(parts[1]===WORK_MANAGEMENT_BOARD_IDS.timetracker){
+   const section=parts[2],recordId=parts[3];
+   const record=(section==='attendance'||section==='overtime')&&validUuid(recordId);
+   const dest=record?TIMETRACKER_APPLICATION_ROUTE+'/'+section+'/'+recordId:
+    section==='view'?timeTrackerSectionHref(recordId):TIMETRACKER_APPLICATION_ROUTE;
+   history.replaceState(null,'',location.pathname+location.search+dest);
    return onRoute();
   }
   const defaultClock=!parts[2]&&state.boards.some(b=>
