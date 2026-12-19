@@ -18,6 +18,7 @@ test('New Fuel Request presents both request types and preserves stable form con
  assert.match(html,/ft3-new-next-steps/);
  assert.match(html,/What happens next/);
  assert.match(html,/Receipt Photo/);
+ assert.match(html,/mark your own request Refueling Done/);
 });
 
 test('signed connection and busy states retain existing submit behavior',()=>{

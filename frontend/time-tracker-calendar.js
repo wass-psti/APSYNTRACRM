@@ -26,7 +26,35 @@ const PH_2026_HOLIDAYS=Object.freeze([
  ['2026-12-30','Rizal Day','regular'],
  ['2026-12-31','Last Day of the Year','special']
 ].map(([day,name,type])=>Object.freeze({day,name,type})));
+// CP-TT-HOLIDAYS-2027-44: Proclamation No. 1427, s. 2026 (signed 2026-09-08).
+// Eid'l Fitr and Eid'l Adha are regular holidays proclaimed separately once dated.
+const PH_2027_HOLIDAYS=Object.freeze([
+ ['2027-01-01','New Year’s Day','regular'],
+ ['2027-02-06','Chinese New Year','special'],
+ ['2027-02-25','EDSA People Power Revolution Anniversary','working'],
+ ['2027-03-25','Maundy Thursday','regular'],
+ ['2027-03-26','Good Friday','regular'],
+ ['2027-03-27','Black Saturday','special'],
+ ['2027-04-09','Araw ng Kagitingan','regular'],
+ ['2027-05-01','Labor Day','regular'],
+ ['2027-06-12','Independence Day','regular'],
+ ['2027-08-21','Ninoy Aquino Day','special'],
+ ['2027-08-30','National Heroes Day','regular'],
+ ['2027-11-01','All Saints’ Day','special'],
+ ['2027-11-02','All Souls’ Day','special'],
+ ['2027-11-30','Bonifacio Day','regular'],
+ ['2027-12-08','Feast of the Immaculate Conception of Mary','special'],
+ ['2027-12-24','Christmas Eve','special'],
+ ['2027-12-25','Christmas Day','regular'],
+ ['2027-12-30','Rizal Day','regular'],
+ ['2027-12-31','Last Day of the Year','special']
+].map(([day,name,type])=>Object.freeze({day,name,type})));
 export const TT_HOLIDAY_SOURCE='https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/7/99678';
+export const TT_HOLIDAY_SOURCES=Object.freeze({
+ 2026:Object.freeze({label:'2026 Proclamation No. 1006',url:TT_HOLIDAY_SOURCE}),
+ 2027:Object.freeze({label:'2027 Proclamation No. 1427',url:'https://newsinfo.inquirer.net/2303491/list-holidays-special-non-working-days-for-2027'})
+});
+const PH_HOLIDAYS=Object.freeze([...PH_2026_HOLIDAYS,...PH_2027_HOLIDAYS]);
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
 }[char]));
@@ -44,9 +72,9 @@ export function shiftTimeTrackerCalendarMonth(month,offset){
 }
 export function timeTrackerCalendarHolidays(month){
  if(!validMonth(month))return [];
- // National holidays sourced from Presidential Proclamation No. 1006, for 2026 ONLY.
- // Other years and additional proclamations are deliberately not inferred.
- return PH_2026_HOLIDAYS.filter(item=>item.day.startsWith(month));
+ // National holidays from Presidential Proclamations No. 1006 (2026) and No. 1427 (2027).
+ // Other years and later proclamations are deliberately not inferred.
+ return PH_HOLIDAYS.filter(item=>item.day.startsWith(month));
 }
 const weekdayLabels=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const phtTime=value=>validTime(value)?formatTimeTrackerShortDateTime(value):'—';
@@ -156,7 +184,9 @@ export function renderTimeTrackerCalendar({
  const monthName=new Intl.DateTimeFormat('en-US',{month:'long',timeZone:'UTC'}).format(date);
  const offset=date.getUTCDay(),cells=Math.ceil((offset+data.days)/7)*7;
  const holidays=new Map(data.holidays.map(h=>[h.day,h]));
- const nextHoliday=data.holidays.find(holiday=>holiday.day>today);
+ // In the current month, look ahead across years (late December shows New Year's Day).
+ const nextHoliday=today.slice(0,7)===requested?PH_HOLIDAYS.find(holiday=>holiday.day>today&&holiday.type!=='working'):
+  data.holidays.find(holiday=>holiday.day>today);
  const holidayDaysRemaining=nextHoliday?
   (Date.parse(nextHoliday.day+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/86400000:null;
  const todayMonth=today.slice(0,7)===requested;
@@ -267,10 +297,11 @@ export function renderTimeTrackerCalendar({
     '<time datetime="'+holiday.day+'">'+esc(dateText(holiday.day))+
     '</time></div>').join(''):
     '<p>No verified national holiday entries for this month.</p>')+
-   '<p class="tt-cal-source">'+(year===2026?
-    '2026 national dates only. Additional or later proclamations may change the list.':
+   '<p class="tt-cal-source">'+(TT_HOLIDAY_SOURCES[year]?
+    year+' national dates.'+(year===2027?' Eid’l Fitr and Eid’l Adha are regular holidays proclaimed separately once their dates are set.':'')+
+    ' Additional or later proclamations may change the list.':
     'National holiday dates for this year have not been verified; no dates are inferred.')+
-   ' <a href="'+TT_HOLIDAY_SOURCE+'" target="_blank" rel="noopener noreferrer">'+
-   '2026 Proclamation No. 1006</a>. Holidays do not establish payroll entitlements.</p>'+
+   (TT_HOLIDAY_SOURCES[year]?' <a href="'+TT_HOLIDAY_SOURCES[year].url+'" target="_blank" rel="noopener noreferrer">'+
+   TT_HOLIDAY_SOURCES[year].label+'</a>.':'')+' Holidays do not establish payroll entitlements.</p>'+
   '</section></section>';
 }

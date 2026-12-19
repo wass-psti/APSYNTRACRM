@@ -400,35 +400,26 @@ try{
   await wait(()=>evaluate("document.querySelector('.aps-sidebar [aria-current=page]')?.textContent==='All Documents'"));
   await call('Page.navigate',{url:url+'/#/tradelink/documents'});
   await wait(()=>evaluate("window.fixtureReady===true && document.querySelector('[data-sidebar-app-group=tradelink] a[href=\"#/tradelink/drafts/quotation\"]')"));
+  // CP-FT-LAYOUT-39: FuelTrans has no CRM submenu; its own sidebar stays visible
+  // and its own links route the portal in place.
   await call('Page.navigate',{url:url+'/?portal=1#/fueltrans/tickets'});
-  await wait(()=>evaluate(`document.querySelector('[data-sidebar-app-group=fueltrans] a[aria-label*="7 active tickets"]')`));
+  await wait(()=>evaluate("!!document.querySelector('#fueltrans-native-host > section')?.shadowRoot?.querySelector('.ft-sidebar a[href=\\'#/fueltrans/tickets\\'][aria-current=page]')"));
   const trans=await evaluate(`(()=>{
-   const shell=document.querySelector('.shell');
-   if(innerWidth<=810)shell.classList.add('sidebar-mobile-open');
-   const group=document.querySelector('[data-sidebar-app-group=fueltrans]');
    const native=document.querySelector('#fueltrans-native-host > section');
    window.initialFuelPortal=native;
-   const fallback=()=>getComputedStyle(native.shadowRoot.querySelector('.ft-sidebar')).display!=='none';
-   const links=[...group.querySelectorAll('[data-sidebar-child]')].map(a=>a.getAttribute('href'));
-   const initial=fallback();
-   group.querySelector('button').click();
-   const collapsed=fallback();
-   group.querySelector('button').click();
+   const side=native.shadowRoot.querySelector('.ft-sidebar');
    const disallowed=window.fixtureFuelNavigate({workspaceId:'00000000-0000-4000-8000-000000000001',
     userId:'00000000-0000-4000-8000-000000000002',boardId:'wrong-board',route:'users'});
-   group.querySelector('a[data-sidebar-child][href="#/fueltrans"]').click();
-   return {links,initial,collapsed,disallowed};
+   return {group:!!document.querySelector('[data-sidebar-app-group=fueltrans]'),
+    visible:innerWidth<=810||getComputedStyle(side).display!=='none',disallowed};
   })()`);
-  assert.ok(trans.links.includes('#/fueltrans/tickets'));
-  assert.ok(trans.links.includes('#/fueltrans/reports'));
-  for(const excluded of ['admin','create-ticket','users','disaster-recovery'])
-   assert.ok(!trans.links.includes('#/fueltrans/'+excluded));
-  assert.equal(trans.initial,width<=810);
-  assert.equal(trans.collapsed,true);
+  assert.equal(trans.group,false);
+  assert.equal(trans.visible,true);
   assert.equal(trans.disallowed,false);
-  await wait(()=>evaluate("location.hash==='#/fueltrans' && document.querySelector('[data-sidebar-app-group=fueltrans] [aria-current=page]')?.textContent==='Dashboard'"));
+  await evaluate("location.hash='#/fueltrans'");
+  await wait(()=>evaluate("!!document.querySelector('#fueltrans-native-host > section').shadowRoot.querySelector('.ft-sidebar a[href=\\'#/fueltrans/dashboard\\'][aria-current=page], .ft-sidebar a[href=\\'#/fueltrans/\\'][aria-current=page]')||document.querySelector('#fueltrans-native-host > section').shadowRoot.querySelector('.ft-toolbar-title')?.textContent==='Dashboard'"));
   await evaluate("history.back()");
-  await wait(()=>evaluate("location.hash==='#/fueltrans/tickets' && document.querySelector('[data-sidebar-app-group=fueltrans] [aria-current=page]')?.getAttribute('href')==='#/fueltrans/tickets'"));
+  await wait(()=>evaluate("location.hash==='#/fueltrans/tickets'"));
   assert.equal(await evaluate("document.querySelector('#fueltrans-native-host > section')===window.initialFuelPortal"),true);
   await call('Page.navigate',{url:url+'/?evaluation=management#/employee-evaluation/analytics'});
   await wait(()=>evaluate(`document.querySelector('[data-sidebar-app-group=employee-evaluation] [aria-current]')?.textContent==='HR Analytics'`));

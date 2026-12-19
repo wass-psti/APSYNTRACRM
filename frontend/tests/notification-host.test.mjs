@@ -267,3 +267,31 @@ test("clears inbox state on session reset and rejects unsigned refreshes", async
   assert.ok(resets >= 1);
   host.dispose();
 });
+
+test("FuelTrans polling merges into the signed bell and discards stale workspace responses",async()=>{
+ const target=makeTarget();
+ let poll,resolve;
+ target.setInterval=callback=>{poll=callback;return 1;};
+ target.clearInterval=id=>assert.equal(id,1);
+ const context={user_id:USER,workspace_id:WORKSPACE};
+ const host=startNotificationHost({
+  auth:{isSignedIn:true,userId:USER},api:{},getContext:()=>context,eventTarget:target,
+  createSources:()=>({
+   loadAll:async()=>makeSnapshot(WORKSPACE),
+   loadFuelTrans:()=>new Promise(done=>{resolve=done;})
+  })
+ });
+ await host.refresh();
+ const first=poll();
+ resolve({items:[{...makeSnapshot(WORKSPACE).sources[0].items[0],source:"fueltrans",
+  id:"fueltrans:"+NOTIFICATION_ID}],unreadCount:1,pendingCount:0});
+ await first;
+ assert.equal(host.getSnapshot().unreadCount,2);
+ assert.deepEqual(host.getSnapshot().items.map(i=>i.source).sort(),["fm1","fueltrans"]);
+ const stale=poll();
+ context.workspace_id=OTHER_WORKSPACE;
+ resolve(null);
+ await stale;
+ assert.equal(host.getSnapshot().unreadCount,2);
+ host.dispose();
+});

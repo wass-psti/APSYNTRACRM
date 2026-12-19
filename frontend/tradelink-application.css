@@ -378,7 +378,7 @@
 .tl-official-totals .tl-official-grand dt,.tl-official-totals .tl-official-grand dd{color:#172033}
 .tl-official-payment-particulars,.tl-official-notes{margin-top:14px;padding:10px 12px;
  border:1px solid #d9e1ef;border-left:3px solid var(--tl-official-rule)}
-.tl-official-payment-particulars p,.tl-official-notes p{margin:0;white-space:pre-wrap;font-size:9px}
+.tl-official-payment-particulars p,.tl-official-notes p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:9px}
 .tl-official-approval{display:grid;grid-template-columns:minmax(150px,.65fr) minmax(0,1.35fr);
  gap:16px;margin-top:20px;padding-top:12px;border-top:1px solid #cbd5e1;break-inside:avoid}
 .tl-official-created-by{align-self:start;display:flex;flex-direction:column;gap:4px;
@@ -426,7 +426,10 @@
  #tradelink-saved-print .tl-official-approval,
  #tradelink-saved-print .tl-official-acceptance,
  #tradelink-saved-print .tl-official-footer{break-inside:avoid;page-break-inside:avoid}
- #tradelink-saved-print .tl-official-terms-page{break-before:page;page-break-before:always}
+ 
+ #tradelink-saved-print .tl-official-items tr.tl-official-long-description{
+  break-inside:auto!important;page-break-inside:auto!important}
+#tradelink-saved-print .tl-official-terms-page{break-before:page;page-break-before:always}
  #tradelink-saved-print .tl-official-approval-stamp.is-approved{
   -webkit-print-color-adjust:exact;print-color-adjust:exact}
 }

@@ -65,14 +65,14 @@ test("the React host loads its versioned stylesheet before the self-contained bu
 test("the controller preserves the existing search engine and native fallback", () => {
   assert.match(
     source,
-    /import \{mountGlobalSearchReactHost\} from '\.\/global-search-react-host\.js'/,
+    /import \{mountGlobalSearchReactHost\} from '\.\/global-search-react-host\.js\?v=cp-native-application-discovery-01a'/,
   );
   assert.match(source, /void mountGlobalSearchReactHost\(reactRoot/);
   assert.match(source, /fallbackBackdrop\.dataset\.globalSearchReactFallback/);
   assert.match(source, /if\(reactActive\)updateReact\(\)/);
   assert.match(
     source,
-    /buildGlobalSearchResults\(query,\{boards,modules,navigation,records\}\)/,
+    /buildGlobalSearchResults\(query,\{boards,navigation,records\}\)/,
   );
   assert.match(source, /event\.key==='ArrowDown'\|\|event\.key==='ArrowUp'/);
   assert.match(source, /event\.key==='Enter'/);

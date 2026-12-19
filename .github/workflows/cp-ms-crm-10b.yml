@@ -1,4 +1,7 @@
 name: CP-MS-CRM-10B legacy formula parity
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 on:
   pull_request:
     paths:
@@ -23,7 +26,6 @@ on:
       - 'supabase/migrations/20261129131650_cp_ms_crm_10c_live_pricing_projection.sql'
       - '.github/workflows/cp-ms-crm-10c.yml'
       - 'docs/CP-MS-CRM-10C-LIVE-PRICING-PROJECTION.md'
-      - 'supabase/migration-source-manifest.json'
       - 'docs/CP-MS-CRM-10B-LEGACY-FORMULA-PARITY.md'
       - '.github/workflows/cp-ms-crm-10b.yml'
   push:
@@ -50,7 +52,6 @@ on:
       - 'supabase/migrations/20261129131650_cp_ms_crm_10c_live_pricing_projection.sql'
       - '.github/workflows/cp-ms-crm-10c.yml'
       - 'docs/CP-MS-CRM-10C-LIVE-PRICING-PROJECTION.md'
-      - 'supabase/migration-source-manifest.json'
       - 'docs/CP-MS-CRM-10B-LEGACY-FORMULA-PARITY.md'
       - '.github/workflows/cp-ms-crm-10b.yml'
 permissions:
@@ -66,6 +67,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+          cache: npm
       - name: Install locked frontend dependencies
         run: npm ci --ignore-scripts
       - name: Syntax, manifest and native pricing tests

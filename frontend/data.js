@@ -135,13 +135,16 @@ function stableRequestValue(value){
 const BOARD_READ_RPC=new Set([
  'wm_get_board_shell','wm_get_board_items_page',
  'wm_auth_access_context','work_board_access','wm_list_boards',
- 'native_application_board_context','tl03_board_projection','tl03_native_activity',
+ 'native_application_board_context','native_fund_tracker_context','tl03_board_projection','tl03_native_activity',
+ // These STABLE inbox reads overlap native route initialization on a cold session.
+ 'intracom_list_v1','tl03_quotation_pending_approvals',
  // Signed workspace discovery is a read-only lifecycle contract.
  'wm_ws01_list',
  // CP-INV-CRM-01B.4: reviewed STABLE presentation RPCs must not invalidate context.
  'apsyntra_app_order_read','apsyntra_workspace_member_avatars','timetracker_notifications',
  'wm_search_workspace_content',
  'wm_board_ui_read','wm_list_board_events','wm_list_board_events_page',
+ 'wm_r143_group_history_v2',
  'wm_import_extended_refs_read',
  'apsyntra_crm_my_effective_access',
  'apsyntra_role_is_admin','apsyntra_role_is_bootstrap',
@@ -154,14 +157,14 @@ const BOARD_READ_RPC=new Set([
  'tl03_documents_page','tl03_document_read','tl03_document_history','tl03_document_revision_bundle',
  // Assigned reviewer projection is read-only despite its VOLATILE PL/pgSQL wrapper.
  'tl03_assigned_documents',
- 'fueltrack_v3_read','fueltrack_v3_shared_summary_read','fueltrack_v3_analytics','fueltrack_v3_audit_read',
+ 'fueltrack_v3_read','fueltrack_v3_shared_summary_read','fueltrack_v3_shared_summary_read_v2','fueltrack_v3_analytics','fueltrack_v3_audit_read',
  'fueltrack_v3_receipt_prepare','fueltrack_v3_receipt_read',
  // Existing application read contracts used by concurrent native search.
  // Project Leads registry and exact lead detail are STABLE signed read projections.
  'project_leads_registry_v1','project_leads_lead_overview_v1',
- 'frt_bootstrap','frt_board_list_safe','frt_board_dashboard_safe',
+ 'frt_bootstrap','frt_board_list_safe','frt_board_list_page_safe','frt_board_dashboard_safe',
  'frt_liquidation_aging_company','frt_restricted_request_detail','frt_ic_snapshot','frt_bank_execution_snapshot',
- 'frt_archive_list','frt_reference_read','frt_edit_request_snapshot',
+ 'frt_archive_list','frt_reference_read','frt_edit_request_snapshot','frt_register_page','frt_archive_page','frt_opex_analytics',
  'frt_po_expense_options','order_intake_linked_expenses',
  'frt_assignable_people','frt_request_assignment','frt_liquidation_snapshot','frt_list_saved_recipients',
  'mrh_board_item_tasks_read','mrh_pricing_board_projection','mrh_pricing_context',
@@ -186,6 +189,7 @@ const BOARD_READ_RPC=new Set([
  'mrh_sourcing_board_viewer_read',
  'employee_evaluation_management_snapshot','employee_evaluation_my_snapshot','employee_evaluation_personnel_snapshot_v1',
  'fm1_service_status_v1','fm1_list_tickets_v1','fm1_ticket_detail_v1',
+ 'fueltrans_notification_inbox_v1',
  'fm1_notification_inbox_v1','fm1_deadline_warning_policy_v1','fm1_operational_report_v1',
  'inventory_snapshot_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_metrics_v1','inventory_batches_v1','inventory_stock_overview_v1','inventory_item_labels_v1','inventory_purchases_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1','inventory_purchase_context_v1','inventory_report_v1','inventory_operational_summary_v1','inventory_identifier_lookup_v1','inventory_replenishment_policy_v1',
  'chatroom_directory_v1','chatroom_list_conversations_v1','chatroom_list_messages_v1',
@@ -200,6 +204,7 @@ const BOARD_MUTATION_RPC=new Set([
  'wm_set_board_cell_if_current','wm_set_board_status_labels',
  'wm_update_board_group','wm_update_board_item','wm_board_bulk_mutate',
  'wm_board_card_mutate','wm_board_group_cas','wm_board_schema_mutate','wm_board_ui_save',
+ 'wm_r143_group_lifecycle_v2',
  // Workspace lifecycle mutations.
  'wm_ws01_config_update','wm_ws01_create','wm_ws01_select',
  // Collaboration and module writes rendered inside CRM board workspaces.
@@ -231,6 +236,7 @@ const BOARD_MUTATION_RPC=new Set([
  'frt_restore_request','frt_save_recipient','frt_set_recipient_qr',
  'frt_set_request_filing_status','frt_submit_liquidation_v2','frt_update_request_date_cas',
  'frt_correct_request_payee_cas','frt_register_attachment','frt_edit_request_cas',
+ 'frt_file_request','frt_revise_request','frt_delete_request','frt_archive_request','frt_bulk_import_requests',
  'apsyntra_crm_platform_role_set','apsyntra_role_manage_user_access',
  // Scoped role writes must invalidate caches only after successful commits.
  'apsyntra_role_fueltrans_workspace_set','apsyntra_role_tooltrace_workspace_set',
@@ -265,6 +271,7 @@ const NON_BOARD_DOMAIN_RPC=new Set([
  'fm1_create_ticket_v1','fm1_transition_ticket_v1','fm1_record_milestone_v1',
  'fm1_record_priority_v1','fm1_request_hold_v1','fm1_validate_hold_v1',
  'fm1_end_hold_v1','fm1_assign_ticket_v1','fm1_add_conversation_v1',
+ 'fueltrans_notification_read_v1',
  'fm1_notification_inbox_v1','fm1_notification_mark_read_v1',
  'order_intake_legacy_change','order_intake_legacy_update_details','order_intake_recipient_options',
  'order_intake_bind_recipient','order_intake_notification_read','order_intake_record_confirmation',
@@ -459,14 +466,15 @@ export class DomainApi {
    // Unknown calls may mutate: preserve the original fail-closed behavior.
    if(uncategorized)this.invalidateBoardCache(null,{reason:'uncategorized-operation'});
    const requestPath='/rest/v1/rpc/'+name;
-   const requestOptions={method:'POST',body:args,...options,
+   const {freshRead=false,...transportOptions}=options;
+   const requestOptions={method:'POST',body:args,...transportOptions,
     requestKind:mutates?'mutation':knownRead?'read':(options.requestKind||'unknown'),
     preflightCacheEligible:knownRead,retryableRead:knownRead};
    const token=this.auth?.accessToken,userId=this.auth?.userId;
    // Teams snapshots bracket compare-and-swap writes and must never join a
    // pre-commit in-flight read. Other known read contracts retain coalescing.
    const freshTeamsRead=name==='apsyntra_org_teams_snapshot'||name==='apsyntra_teams_snapshot'||name.startsWith('chatroom_');
-   const shareRead=knownRead&&!freshTeamsRead&&typeof token==='string'&&token.length>0&&!options.signal;
+   const shareRead=knownRead&&!freshRead&&!freshTeamsRead&&typeof token==='string'&&token.length>0&&!options.signal;
    const readKey=shareRead?JSON.stringify([userId,token,this.boardReadGeneration,name,
     stableRequestValue(args),options.readTimeoutMs??null,options.retryUnauthorized??true]):null;
    let request=readKey?this.readRequests.get(readKey):null;
@@ -711,7 +719,7 @@ export class DomainApi {
    }
    return resolved;
  }
- async board(boardId,{includeExtendedRefs=false,importVerification=false,complete=true,includeItems=true}={}){
+ async board(boardId,{includeExtendedRefs=false,importVerification=false,complete=true,includeItems=true,freshRead=false}={}){
    requireUuid(boardId);
    const includeRefs=includeExtendedRefs===true||importVerification===true;
    if(!includeItems&&complete)
@@ -719,7 +727,7 @@ export class DomainApi {
    if(includeRefs&&(!complete||!includeItems))
     throw new ApiError('Import extended references require a complete board snapshot.',409,'INCOMPLETE_IMPORT_SNAPSHOT');
    const actor=this.auth?.userId;
-   const readOptions=importVerification?{readTimeoutMs:30000}:{};
+   const readOptions={...(importVerification?{readTimeoutMs:30000}:{}),...(freshRead?{freshRead:true}:{})};
    const readSnapshot=async()=>{
     const generation=this.boardReadGeneration;
     const [shell,firstPage]=await Promise.all([

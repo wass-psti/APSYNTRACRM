@@ -20,7 +20,7 @@ const fixture=`
  import {createSidebarResize} from '/frontend/sidebar-resize.js';
  const host=document.querySelector('#app'),shell=host.querySelector('.shell');
  const rail=shell.querySelector('.aps-sidebar'),sizing=createSidebarResize(host);
- const keys=['order-intake','time-tracker','fund-tracker','fueltrack','tradelink','fueltrans','employee-evaluation','material-sourcing','daily-department-activity','intracom','inventory','project-leads'];
+ const keys=['order-intake','time-tracker','fund-tracker','fueltrack','tradelink','employee-evaluation','material-sourcing','daily-department-activity','intracom','inventory','project-leads'];
  const label=key=>key==='order-intake'?'Order Intake':key==='intracom'?'IntraCom Portal':key;
  function app(key,ready){
   const name=label(key),parent='<a data-global-search-application class="nav-link" href="#/'+key+'" title="'+name+'"><span class="nav-ico">'+sidebarIcon('clipboard-list')+'</span><span class="nav-label">'+name+'</span></a>';
@@ -90,11 +90,12 @@ try{
   const visible=x=>x.width>=12&&x.left>=x.railLeft-1&&x.right<=x.railRight+1&&x.visibility==='visible'&&x.opacity==='1'&&x.display!=='none';
   let rows=await read();
   // Some browser builds settle desktop scrollbar geometry after the first paint.
-  for(let count=0;count<15&&!(rows.length===12&&rows.every(visible));count++){
+  for(let count=0;count<15&&!(rows.length===11&&rows.every(visible));count++){
    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));
    rows=await read();
   }
-  assert.equal(rows.length,12);
+  // FuelTrans keeps its own sidebar and has no CRM disclosure (CP-FT-LAYOUT-39).
+  assert.equal(rows.length,11);
   assert.ok(rows.every(visible),JSON.stringify(rows.filter(x=>!visible(x))));
   assert.equal(await page.getByRole('link',{name:'plain-app',exact:true}).count(),1);
  }
@@ -167,5 +168,5 @@ try{
  await page.evaluate(()=>{window.actor='fixture-two';window.fixture.sync();});
  assert.notEqual((await size()).rail,380,'A second signed account keeps its own preference.');
  assert.deepEqual(errors,[]);
- console.log('CRM_SIDEBAR_CONTROLS_PASS: 12 persistent disclosures; drag, cancellation, bounded keyboard sizing, reload, settings, account isolation, compact and mobile, light and dark');
+ console.log('CRM_SIDEBAR_CONTROLS_PASS: 11 persistent disclosures; drag, cancellation, bounded keyboard sizing, reload, settings, account isolation, compact and mobile, light and dark');
 }finally{await browser?.close();server.close();}

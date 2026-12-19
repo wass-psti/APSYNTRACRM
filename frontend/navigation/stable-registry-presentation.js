@@ -1,7 +1,7 @@
-// Reconcile compatible native text changes without detaching a mounted React island.
+// Reconcile compatible native text changes without detaching a mounted SolidJS island.
 // Structural or attribute changes deliberately use the existing native render path.
-const registrySelectors=['[data-frt-react-host]','[data-oi-react-host]','.ms-native-sourcing'];
-const mountedSelectors=['[data-frt-react-root]','[data-oi-react-root]','[data-ms-react-root]'];
+const registrySelectors=['[data-frt-solid-host]','[data-oi-react-host]','.ms-native-sourcing'];
+const mountedSelectors=['[data-frt-solid-root]','[data-oi-react-root]','[data-ms-react-root]'];
 function sameAttributes(a,b){
  return a.attributes.length===b.attributes.length&&Array.from(a.attributes).every(attr=>b.getAttribute(attr.name)===attr.value);
 }

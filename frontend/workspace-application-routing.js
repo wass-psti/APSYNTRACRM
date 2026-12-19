@@ -107,7 +107,7 @@ export function workspaceApplicationRouteAccess(hash, workspaceId) {
  * Board-backed entries appear only when their canonical board is in the
  * current signed workspace catalog. Native routes retain their existing links.
  */
-export function workspaceApplicationsForNavigation(workspaceId, boards = [], {materialAccess=null,projectLeadsAccess=false,auxiliaryAccess=null}={}) {
+export function workspaceApplicationsForNavigation(workspaceId, boards = [], {materialAccess=null,orderIntakeAccess=null,projectLeadsAccess=false,auxiliaryAccess=null}={}) {
   if (
     !isWorkspaceId(workspaceId) ||
     workspaceId.toLowerCase() !== WORK_MANAGEMENT_WORKSPACE_ID
@@ -130,6 +130,7 @@ export function workspaceApplicationsForNavigation(workspaceId, boards = [], {ma
       if (signedAuxiliaryAccess?.[application.id]===false) return false;
       if (application.id === "project-leads") return projectLeadsAccess === true;
       if (application.id === "materials" && typeof materialAccess === "boolean") return materialAccess;
+      if (application.id === "orders" && typeof orderIntakeAccess === "boolean") return orderIntakeAccess;
       if (application.routeKind === "board" || application.id === "orders" || application.id === "materials" || application.id === "tools" || application.id === "evaluation")
         return boardIds.has(application.boardId);
       if (application.requiresBoardModuleKey) {

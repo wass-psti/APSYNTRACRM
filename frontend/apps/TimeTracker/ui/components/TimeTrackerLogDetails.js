@@ -8,6 +8,7 @@ import {
   timeTrackerLogActivity, timeTrackerLogHoursText, timeTrackerLogOtStartNote, timeTrackerManualEntryBy,
   TT_LOG_ACTIVITY_NOTE, TT_LOG_OT_POLICY_NOTE
 } from "../../../../time-tracker-log.js";
+import { clockOutConfirmView } from "../../time-tracker-clockout-confirm.js";
 import { LogAvatar, LogIcon } from "./TimeTrackerLogRegister.js";
 
 const div = (className, ...children) => h("div", { className }, ...children);
@@ -61,6 +62,16 @@ function RecordMap({ row, screen, model }) {
   return !row.isOjt && screen.gpsEligible ?
     h(LogMap, { available: model.available, enabled: screen.mapEnabled, theme: screen.mapTheme || "map" }) :
     div("tt-map-empty", "Precise GPS maps require a privileged signed session.");
+}
+/** CP-TT-CLOCKOUT-CONFIRM-01: when the employee really clocked out after an automatic closure. */
+function ClockOutConfirmCard({ row }) {
+  const view = clockOutConfirmView(row);
+  if (!view) return null;
+  return h("section", { className: "tt-record-card", "data-tt-clockout-confirm": "" },
+    div("tt-record-card-head", h("h4", null, "Actual clock-out"),
+      h("span", { className: "tt-record-chip tt-record-chip-" + view.tone }, view.confirmed ? view.laterDay ? "Clocked out later" : "Clocked out" : "Waiting for employee")),
+    h("p", { className: "tt-record-manual-by" }, h("strong", null, view.value)),
+    h("p", { className: "tt-record-disclaimer" }, view.note));
 }
 /** CP-TT-LOG-03: Regular, OT and Total hours, and when OT starts. */
 function HoursCard({ row, otDays }) {
@@ -122,6 +133,7 @@ export function LogRecordDetails({ row, screen, modal = false }) {
         div("tt-record-card-head", h("h4", null, "Shift"), h("span", null, logRowDate(row.clockIn))),
         div("tt-record-timeline", div("", h("small", null, "Clock in"), h("strong", null, phtTime(row.clockIn))), h("div", { className: "tt-record-track", "aria-hidden": true }), div("", h("small", null, "Clock out"), h("strong", null, active ? "Active" : phtTime(row.clockOut)))),
         div("tt-record-metrics", div("", h("small", null, duration), h("strong", null, durationLabel(elapsed))), div("tt-record-credit", h("small", null, "Credited hours"), h("strong", null, credit)))),
+      h(ClockOutConfirmCard, { row }),
       h(HoursCard, { row, otDays }),
       h(OvertimeCard, { day: otDay }),
       (row.location === "Offsite (Home)" || row.noteHistory?.length > 0) && row.workNote && h("section", { className: "tt-record-card tt-record-note-card" }, h("h4", null, "Offsite work note"), h("p", { className: "tt-record-note-text" }, row.workNote)),
@@ -151,7 +163,7 @@ export function LogRecordDetails({ row, screen, modal = false }) {
     h("section", { className: "tt-log-evidence-info" },
       h("strong", null, "RECORDED SESSION"),
       h("p", null, eventLabel + ". Historical event modifications and independent audit verification are not available in this read-only projection."),
-      div("tt-log-detail-fields", [["Employee", row.name || "Signed member"], ["Clock In", dateTime(row.clockIn)], ["Clock Out", dateTime(row.clockOut)], ["Clock-out Basis", row.clockOutBasis || "Not recorded"], ["Department", row.department || "Unassigned"], ["Location", location], ["Arrival", arrival]].map(([label, value]) => h("span", { key: label }, h("small", null, label), value))),
+      div("tt-log-detail-fields", [["Employee", row.name || "Signed member"], ["Clock In", dateTime(row.clockIn)], ["Clock Out", dateTime(row.clockOut)], ["Clock-out Basis", row.clockOutBasis || "Not recorded"], ...(clockOutConfirmView(row) ? [["Actual Clock Out", clockOutConfirmView(row).value]] : []), ["Department", row.department || "Unassigned"], ["Location", location], ["Arrival", arrival]].map(([label, value]) => h("span", { key: label }, h("small", null, label), value))),
       row.location === "Offsite (Home)" && row.workNote && h("p", { className: "tt-log-offsite-note" }, h("strong", null, "Offsite Work Note"), " " + row.workNote)),
     div("tt-log-evidence-title", h("strong", null, "DEVICE & LOCATION")),
     div("tt-log-location-evidence", div("", h("h6", null, "LOCATION EVIDENCE"), h("p", null, location), h(LocationEvidence, { row, screen, model })), div("tt-log-street-map", h(RecordMap, { row, screen, model }))),

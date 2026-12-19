@@ -65,7 +65,7 @@ export function resetBoardLayout(context,boardId,storage=globalThis.localStorage
  try{storage.removeItem(key);return true;}catch{return false;}
 }
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export function boardTable({columns=[],rows=[],empty='No persisted records',layout=null,groupId='ungrouped',selection=null,footer='',summaries=null,addColumn=false,minimal=false,virtualize=true,primaryEditable=false}={}){
+export function boardTable({columns=[],rows=[],empty='No persisted records',layout=null,groupId='ungrouped',selection=null,footer='',summaries=null,addColumn=false,minimal=false,virtualize=true,primaryEditable=false,teamDesign=false}={}){
  const available=columns.map(c=>c.key);
  const pref=normalizeLayout(layout||{},[],available);
  const visible=pref.columns.filter(k=>!pref.hidden.includes(k));
@@ -80,9 +80,13 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
     (i===0&&selection?.enabled&&row.itemId?'<input id="board-row-select-'+esc(row.itemId)+'" name="board-row-select-'+esc(row.itemId)+'" type="checkbox" class="board-row-select" data-board-select-item="'+esc(row.itemId)+'" aria-label="Select this record"'+(selection.selected?.has(row.itemId)?' checked':'')+' />':'')+
     String(row.cells?.[k]??'<span class="board-empty-cell" aria-label="Empty cell"></span>')+'</td>').join('')+(addColumn?'<td class="board-add-column-spacer"></td>':'')+'</tr>').join('');
  const windowed=virtualize?registerBoardWindow(groupId,rows,renderRows,visible.length+(addColumn?1:0)):null;
- return '<div class="panel board-group-panel"><div class="table-scroll board-group-scroll" '+
+ const teamTone=Array.from(String(groupId)).reduce((sum,letter)=>sum+letter.charCodeAt(0),0)%6;
+ const panelClass='panel board-group-panel'+(teamDesign?' mb-board-grid':'');
+ const toneMarkup=teamDesign?' data-mb-tone="'+teamTone+'"':'';
+ return '<div class="'+panelClass+'"'+toneMarkup+'><div class="table-scroll board-group-scroll" '+
   'role="region" tabindex="0" aria-label="Horizontally scrollable board group">'+
   '<table class="board-table board-table-custom" data-group-id="'+esc(groupId)+'"'+
+  (teamDesign&&selection?.enabled?' data-mb-selection="true"':'')+
   (windowed!==null?' data-board-virtual="true" aria-rowcount="'+(rows.length+1)+'"':'')+
   ' width="'+tableWidth+'">'+
   '<colgroup>'+visible.map(k=>'<col data-column-key="'+esc(k)+'" width="'+pref.widths[k]+'">').join('')+(addColumn?'<col width="56">':'')+'</colgroup>'+

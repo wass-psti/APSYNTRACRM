@@ -147,8 +147,13 @@ export type FuelTrackReactScreen = {
   approvalActionsEnabled?: boolean;
   lightFuelsModel?: FuelTrackLightFuelsModel | null;
   lightFuelsActionsEnabled?: boolean;
+  lightFuelsDeleteEnabled?: boolean;
   receiptLink?: FuelTrackReceiptLink | null;
   refuelingDialog?: FuelTrackRefuelingDialog | null;
+  deleteSelectedIds?: string[];
+  onDeleteSelectionChange?: (requestId: string, checked: boolean) => void;
+  deleteConfirm?: { ids: string[] } | null;
+  deleteCleanupPaths?: string[];
   activityModel?: FuelTrackActivityModel | null;
   activityBusy?: boolean;
   activityError?: string;
@@ -246,9 +251,10 @@ export type FuelTrackApprovalModel = {
   pendingCount:number; pending:FuelTrackApprovalRequest[];
 };
 export type FuelTrackLightFuelsModel = {
-  activeCount:number; processedCount:number; completedToday:number; overdueCount:number;
-  queue:Array<{id:string;requestor:string;type:"vehicle"|"container";status:"Awaiting Refueling"|"Refueling Done";revision?:number;reference:string;createdAt:string;purpose?:string}>;
-  recent:Array<{id:string;requestor:string;reference:string;completedAt:string}>;
+  role:'Admin'|'User';
+  activeCount:number; processedCount:number; completedToday:number|null; overdueCount:number|null;
+  queue:Array<{id:string;requestor:string;type:"vehicle"|"container";status:"Awaiting Refueling"|"Refueling Done";revision?:number;reference:string;createdAt:string;purpose?:string;actionable?:boolean}>;
+  recent:Array<{id:string;requestor:string;reference:string;completedAt:string;actionable?:boolean}>;
 };
 export type FuelTrackReceiptLink = {requestId:string;href:string;expiresAt:number};
 export type FuelTrackRefuelingDialog = {id:string;stage:"confirm"|"details"};

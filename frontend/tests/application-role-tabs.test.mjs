@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   APPLICATION_ROLE_TAB_MODULES,
   applicationRoleModuleForState,
+  nativeRoleModuleForMountedRoute,
 } from '../application-role-tabs.js';
 import { WORK_MANAGEMENT_BOARD_APPLICATIONS } from '../workspace-application-ownership.js';
 import { EMPLOYEE_EVALUATION_SECTION } from '../employee-evaluation-route.js';
@@ -137,4 +138,15 @@ test('the new application-role module is cache-busted and included in hosted ass
 
 test('the new role-tab implementation adds no model-training or parameter-update path', () => {
   assert.doesNotMatch(helper, /gradient descent|backpropagation|fine[- ]tuning|retraining|training loop/i);
+});
+
+test('migrated role panels use matching native route and view, not a board ID',()=>{
+ const byId=id=>WORK_MANAGEMENT_BOARD_APPLICATIONS.find(app=>app.id===id);
+ const evaluation=byId('evaluation'),fund=byId('frt'),materials=byId('materials');
+ assert.equal(nativeRoleModuleForMountedRoute({view:EMPLOYEE_EVALUATION_SECTION,boards:[]},evaluation,evaluation.route),'employee-eval');
+ assert.equal(nativeRoleModuleForMountedRoute({view:EMPLOYEE_EVALUATION_SECTION},evaluation,'#/boards/'+evaluation.boardId),null);
+ assert.equal(nativeRoleModuleForMountedRoute({view:'board',boardId:fund.boardId},fund,fund.route),null);
+ assert.equal(nativeRoleModuleForMountedRoute({view:'board',frtStandalone:true},fund,'#/fund-tracker?company=WAO'),'fund-released-tracker');
+ assert.equal(nativeRoleModuleForMountedRoute({view:'board',tab:'sourcing'},materials,materials.route),'material-request-hub');
+ assert.equal(nativeRoleModuleForMountedRoute({view:'board',tab:'items'},materials,materials.route),null);
 });

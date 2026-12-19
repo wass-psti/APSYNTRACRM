@@ -31,9 +31,15 @@ export function projectFRTAttachmentRows(rows,{workspaceId,requestId}){
 export async function loadFRTAttachmentCounts({api,workspaceId,companyCode,requestIds}){
  scope({workspaceId,companyCode});
  if(!Array.isArray(requestIds)||requestIds.some(id=>!uuid.test(id)))throw Error('Invalid request list.');
- const rows=await api.rpc('frt_reference_read',{p_workspace_id:workspaceId,p_kind:'attachment_counts',
-  p_company:companyCode,p_limit:100});
- if(!Array.isArray(rows)||rows.length>100)throw Error('Invalid attachment counts.');
+ const rows=[];let offset=0;
+ while(true){
+  const batch=await api.rpc('frt_reference_read',{p_workspace_id:workspaceId,p_kind:'attachment_counts',
+   p_company:companyCode,p_limit:100,p_offset:offset});
+  if(!Array.isArray(batch)||batch.length>100)throw Error('Invalid attachment counts.');
+  rows.push(...batch);
+  if(batch.length<100)break;
+  offset+=100;
+ }
  const counts=Object.create(null),seen=new Set(),allowed=new Set(requestIds);
  for(const row of rows){
   if(!uuid.test(row?.request_id||'')||seen.has(row.request_id)||
@@ -101,11 +107,14 @@ export async function loadFRTAttachmentCountsByCompany({
 export async function hydrateFRTAttachmentCounts({api,workspaceId,result}={}){
  if(result?.status!=='PASS')return result;
  const companies=Array.isArray(result.companies)?result.companies:[];
- const requests=result.register?.status==='PASS'&&Array.isArray(result.register.requests)?
+ const requests=['PASS','PARTIAL'].includes(result.register?.status)&&Array.isArray(result.register.requests)?
   result.register.requests:
   (Array.isArray(result.requests)?result.requests.map(row=>({
    ...row,companyCode:row.companyCode||result.companyCode
   })):[]);
+ // The register page already carries each count; nothing else needs reading.
+ if(requests.length&&requests.every(row=>Number.isSafeInteger(row.attachmentCount)))
+  return {...result,attachmentCounts:Object.fromEntries(requests.map(row=>[row.requestId,row.attachmentCount]))};
  const attachmentRead=await loadFRTAttachmentCountsByCompany({
   api,workspaceId,companies,requests,fallbackCompanyCode:result.companyCode
  });
@@ -117,7 +126,7 @@ export function resolveFRTAttachmentRequest(report,requestId){
  if(!uuid.test(requestId||''))return null;
  const companies=new Set((Array.isArray(report?.companies)?report.companies:[])
   .map(item=>item?.code).filter(code=>company.test(code||'')));
- const registerRows=report?.register?.status==='PASS'&&Array.isArray(report.register.requests)?
+ const registerRows=['PASS','PARTIAL'].includes(report?.register?.status)&&Array.isArray(report.register.requests)?
   report.register.requests:[];
  const selectedRows=Array.isArray(report?.requests)?report.requests:[];
  const row=[...registerRows,...selectedRows].find(item=>item?.requestId===requestId);

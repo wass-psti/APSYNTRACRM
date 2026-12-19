@@ -10,11 +10,13 @@ concurrency:
 
 on:
   push:
-    branches: [main, fix/cp-ft-release-31, cp-frt-role-consolidation-01a1, feat/cp-frt-liquidation-01b-batch, cp-tt-edit-attendance-ui-01a, integration/cp-tl-ui-standard-03a, cp-tl-ui-standard-03a-theme, cp-tl-ui-standard-03a-activity, cp-crm-global-search-03a5-intracom-20261211, cp-crm-ui-standard-02b-global-search-visual, cp-crm-ui-standard-02a-global-search-react, cp-tl-react-02b-responsive-20261211, cp-tl-react-02a-qualified-20261210, cp-tl-use-time-03a-repeat-validation, cp-tl-use-time-ui-01a1-release-order, cp-tl-use-time-ui-01, cp-tl-use-time-02a, cp-tl-shared-visibility-02-focused, cp-wt-cert-01a-task-management, cp-ft-react-01a-20261210, cp-pl-pde-projection-migration-source-reconciliation-20261209, cp-intracom-native-01b-mainline-20261208, cp-pl-pde-01h-uat-2c3-client-detail, cp-intracom-native-01a1-ordinary-posting-activation-20261208, cp-crm-fe-mod-01e2-log-react-20261207, cp-crm-fe-mod-01e1-clock-react-20261207, cp-crm-fe-mod-01d-overview-mainline-20261207, cp-crm-fe-mod-01c-timetracker-react, cp-crm-icon-01c-mainline-20261204, cp-ft-dropdown-01b, cp-intracom-ui-02a-runtime-recovery-mainline, cp-intracom-ui-03a-react-native-shell-feed, cp-intracom-ui-04a-thread-detail-composer, cp-intracom-ui-05a-react-native-20261208, cp-intracom-ui-05a-m9-m10-persistence-recovery-20261208, cp-intracom-ui-05a-m11-responsive-20261208, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-01-native-frontend, cp-ic-crm-01a-frontend-parity, cp-ic-crm-02-interactive, cp-intracom-ui-01-react-foundation, cp-intracom-ui-01a-vite-browser-harness, cp-intracom-ui-01b-production-react-bundle, feat/cp-crm-role-ui-01-mainline-20261202c, integration/cp-ee-crm-02-directory, cp-ee-crm-01a-native-route-candidate, integration/cp-ms-crm-04b5, cp-dda-fe-03a-reference-ci, cp-ws-auth-continuity-01, cp-db-migration-history-01-recovered-source, fix/cp-board-import-sync-01-authoritative-reconciliation, fix/cp-main-workspace-owner-admin-ci-20261113, fix/cp-urm-app-toolbox-01-20261113, cp-frt-exec-02, feature/cp-role-configuration-bootstrap, feature/cp-rc02-live-user-role-management, fix/form-field-identifiers, security/cp-frt-sec03-frontend-signed-acceptance, feature/cp-frt-sec04-signed-ui-acceptance, feature/cp-frt-sec06-crm-platform-rbac, fix/cp-frt-sec06-rpc-rollout-compatibility, feature/cp-frt-sec07-signed-activation-gate, feature/cp-frt-sec09-signed-authorization-acceptance, feature/cp-frt-sec10-transition-revocation-acceptance, fix/cp-frt-sec10-session-eligibility-feedback, feat/fueltrack-backend-core-20261109, fix/cp-frt-sec11-signed-effective-permissions, fix/cp-frt-sec11-board-refresh-reconcile, fix/annotate-temporary-csp-styles, feature/cp-frt-sec10-nonprod-live-acceptance, feat/cp-ft3-functional-closure-20261111, fix/cp-ft3-idempotent-receipt-retry-20261111, fix/board-import-valid-xlsx-compression-20261111, fix/board-import-monday-zip64-entry-metadata-20261111, fix/board-import-uncached-formula-cells-20261111, fix/cp-bimp-04-import-flow-20261111, fix/cp-bimp-05-item-remap-explicit-skip-20261111, fix/board-import-utc-timestamp-values-20261111, fix/board-import-date-normalizer-cache-bust-20261111, fix/board-import-long-description-inference-20261111, fix/cp-bimp-06-invalid-token-import-recovery-20261111, feat/cp-bimp-11-existing-board-compatibility-20261111, feat/cp-bimp-12-cross-config-20261111, feat/cp-bimp-13-bounded-import-20261112, feat/cp-bimp-14-recoverable-20261112, feat/cp-bimp-15-durable-20261112, release/cp-bimp-16-integrated-20261112, feat/cp-bimp-17-existing-config-diagnostics-20261112, fix/tradelink-operational-blockers-20261112, feat/cp-tl-func-02-page-and-quotation-20261112, fix/tradelink-null-count-startup-20261116, feat/cp-tl-legacy-workflow-05-revision-history-01, feat/cp-tl-document-bulk-actions-01, fix/cp-crm-auth-password-06, feat/cp-crm-cf-03-cloudflare-sole-origin, fix/cp-crm-cf-03e-pages-retirement-acceptance, fix/cp-crm-cf-03e-pages-retirement-readiness, cp-crm-icon-01d1-mobile-icon-acceptance, cp-crm-boards-icon-01-mainline-20261205, cp-crm-sidebar-label-02a-20261205, cp-crm-dropdown-02a-20261205, feat/cp-chatroom-01a-native-shell, cp-chatroom-01b-persistent-messaging, fix/cp-chatroom-01b1-tablet-navigation, fix/cp-chatroom-01b1-binary-realtime, cp-intracom-06a1-mainline-reconciled-20261209, 'feat/cp-frt-route-company-*']
+    branches: [main, fix/cp-crm-perf-01b-inventory-404-version-skew, fix/cp-crm-perf-01b-hosted-inventory-404-parity, fix/cp-ft-release-31, fix/cp-crm-perf-01b-m6-intracom-browser-stability, fix/cp-crm-perf-01b-mobile-drawer-badge-20261217, cp-frt-role-consolidation-01a1, feat/cp-frt-liquidation-01b-batch, cp-tt-edit-attendance-ui-01a, integration/cp-tl-ui-standard-03a, cp-tl-ui-standard-03a-theme, cp-tl-ui-standard-03a-activity, cp-crm-global-search-03a5-intracom-20261211, cp-crm-ui-standard-02b-global-search-visual, cp-crm-ui-standard-02a-global-search-react, cp-tl-react-02b-responsive-20261211, fix/cp-tl-repeat-document-01a2-runtime, cp-tl-react-02a-qualified-20261210, cp-tl-use-time-03a-repeat-validation, cp-tl-use-time-ui-01a1-release-order, cp-tl-use-time-ui-01, cp-tl-use-time-02a, cp-tl-shared-visibility-02-focused, cp-wt-cert-01a-task-management, cp-ft-react-01a-20261210, cp-pl-pde-projection-migration-source-reconciliation-20261209, cp-intracom-native-01b-mainline-20261208, cp-pl-pde-01h-uat-2c3-client-detail, cp-intracom-native-01a1-ordinary-posting-activation-20261208, cp-crm-fe-mod-01e2-log-react-20261207, cp-crm-fe-mod-01e1-clock-react-20261207, cp-crm-fe-mod-01d-overview-mainline-20261207, cp-crm-fe-mod-01c-timetracker-react, cp-crm-icon-01c-mainline-20261204, cp-ft-dropdown-01b, cp-intracom-ui-02a-runtime-recovery-mainline, cp-intracom-ui-03a-react-native-shell-feed, cp-intracom-ui-04a-thread-detail-composer, cp-intracom-ui-05a-react-native-20261208, cp-intracom-ui-05a-m9-m10-persistence-recovery-20261208, cp-intracom-ui-05a-m11-responsive-20261208, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-01-native-frontend, cp-ic-crm-01a-frontend-parity, cp-ic-crm-02-interactive, cp-intracom-ui-01-react-foundation, cp-intracom-ui-01a-vite-browser-harness, cp-intracom-ui-01b-production-react-bundle, feat/cp-crm-role-ui-01-mainline-20261202c, integration/cp-ee-crm-02-directory, cp-ee-crm-01a-native-route-candidate, integration/cp-ms-crm-04b5, cp-dda-fe-03a-reference-ci, cp-ws-auth-continuity-01, cp-db-migration-history-01-recovered-source, fix/cp-board-import-sync-01-authoritative-reconciliation, fix/cp-main-workspace-owner-admin-ci-20261113, fix/cp-urm-app-toolbox-01-20261113, cp-frt-exec-02, feature/cp-role-configuration-bootstrap, feature/cp-rc02-live-user-role-management, fix/form-field-identifiers, security/cp-frt-sec03-frontend-signed-acceptance, feature/cp-frt-sec04-signed-ui-acceptance, feature/cp-frt-sec06-crm-platform-rbac, fix/cp-frt-sec06-rpc-rollout-compatibility, feature/cp-frt-sec07-signed-activation-gate, feature/cp-frt-sec09-signed-authorization-acceptance, feature/cp-frt-sec10-transition-revocation-acceptance, fix/cp-frt-sec10-session-eligibility-feedback, feat/fueltrack-backend-core-20261109, fix/cp-frt-sec11-signed-effective-permissions, fix/cp-frt-sec11-board-refresh-reconcile, fix/annotate-temporary-csp-styles, feature/cp-frt-sec10-nonprod-live-acceptance, feat/cp-ft3-functional-closure-20261111, fix/cp-ft3-idempotent-receipt-retry-20261111, fix/board-import-valid-xlsx-compression-20261111, fix/board-import-monday-zip64-entry-metadata-20261111, fix/board-import-uncached-formula-cells-20261111, fix/cp-bimp-04-import-flow-20261111, fix/cp-bimp-05-item-remap-explicit-skip-20261111, fix/board-import-utc-timestamp-values-20261111, fix/board-import-date-normalizer-cache-bust-20261111, fix/board-import-long-description-inference-20261111, fix/cp-bimp-06-invalid-token-import-recovery-20261111, feat/cp-bimp-11-existing-board-compatibility-20261111, feat/cp-bimp-12-cross-config-20261111, feat/cp-bimp-13-bounded-import-20261112, feat/cp-bimp-14-recoverable-20261112, feat/cp-bimp-15-durable-20261112, release/cp-bimp-16-integrated-20261112, feat/cp-bimp-17-existing-config-diagnostics-20261112, fix/tradelink-operational-blockers-20261112, feat/cp-tl-func-02-page-and-quotation-20261112, fix/tradelink-null-count-startup-20261116, feat/cp-tl-legacy-workflow-05-revision-history-01, feat/cp-tl-document-bulk-actions-01, fix/cp-crm-auth-password-06, feat/cp-crm-cf-03-cloudflare-sole-origin, fix/cp-crm-cf-03e-pages-retirement-acceptance, fix/cp-crm-cf-03e-pages-retirement-readiness, cp-crm-icon-01d1-mobile-icon-acceptance, cp-crm-boards-icon-01-mainline-20261205, cp-crm-sidebar-label-02a-20261205, cp-crm-dropdown-02a-20261205, feat/cp-chatroom-01a-native-shell, cp-chatroom-01b-persistent-messaging, fix/cp-chatroom-01b1-tablet-navigation, fix/cp-chatroom-01b1-binary-realtime, cp-intracom-06a1-mainline-reconciled-20261209, 'feat/cp-frt-route-company-*', cp-frt-solidjs-01a-20261217]
     paths:
       - "package.json"
       - ".gitignore"
       - ".github/workflows/apsyntra-frontend.yml"
+      - "scripts/run-release-browser-checks.mjs"
+      - "scripts/run-release-browser-checks.test.mjs"
       - ".prettierignore"
       - "eslint.config.js"
       - "package-lock.json"
@@ -37,7 +39,14 @@ on:
       - "scripts/build-timetracker-react-host.mjs"
       - "scripts/build-chatroom-react-host.mjs"
       - "scripts/build-material-registry-react-host.mjs"
-      - "scripts/build-fund-tracker-react-host.mjs"
+      - "scripts/build-fund-tracker-solid-host.mjs"
+      - "frontend/fund-tracker-solid-host.js"
+      - "frontend/apps/FundTracker/ui/**/*.tsx"
+      - "frontend/apps/FundTracker/ui/styles.css"
+      - "frontend/tests/fund-tracker-solid-host.test.mjs"
+      - "frontend/tests/cp-crm-fe-mod-03a-solid.test.mjs"
+      - "tsconfig.fundtracker-solid.json"
+      - "docs/CP-FRT-SOLIDJS-01A.md"
       - "scripts/build-fueltrack-react-host.mjs"
       - "scripts/cp-crm-fe-mod-03a-worker-browser.mjs"
       - "docs/CP-CRM-FE-MOD-03A.md"
@@ -101,6 +110,8 @@ on:
       - "supabase/applied-only/*.sql"
       - "supabase/migration-recovery-map.json"
       - ".github/workflows/apsyntra-frontend.yml"
+      - "scripts/run-release-browser-checks.mjs"
+      - "scripts/run-release-browser-checks.test.mjs"
       - ".github/workflows/cp-ic-crm-03a-persistence.yml"
       - ".github/workflows/cp-tt-fm1-app-02.yml"
       - ".github/workflows/cp-ms-crm-11a2.yml"
@@ -172,6 +183,8 @@ on:
       - "sql/cp-role-configuration-bootstrap.sql"
       - "docs/CP-ROLE-CONFIGURATION.md"
       - ".github/workflows/apsyntra-frontend.yml"
+      - "scripts/run-release-browser-checks.mjs"
+      - "scripts/run-release-browser-checks.test.mjs"
       - "frontend/tradelink-react-host.js"
       - "frontend/global-search.js"
       - "frontend/global-search-react-host.js"
@@ -196,6 +209,29 @@ on:
       - "scripts/build-tradelink-react-host.mjs"
       - "scripts/cp-tl-react-02a-browser.mjs"
       - "docs/CP-TL-REACT-02A.md"
+  pull_request:
+    branches: [main]
+    paths:
+      - "frontend/apps/FundTracker/**"
+      - "frontend/app.js"
+      - "frontend/frt-finance-ui.js"
+      - "frontend/frt-archive-ui.js"
+      - "frontend/fund-tracker-ui.js"
+      - "frontend/fund-tracker-solid-host.js"
+      - "frontend/fund-tracker-fonts.css"
+      - "docs/CP-FRT-REFERENCE-UI-01.md"
+      - "frontend/frt-request-wizard.js"
+      - "frontend/frt-voucher-document.js"
+      - "frontend/tests/frt-*.test.mjs"
+      - "frontend/tests/fund-tracker-*.test.mjs"
+      - "scripts/build-fund-tracker-solid-host.mjs"
+      - "scripts/cp-crm-fe-mod-03a-worker-browser.mjs"
+      - "scripts/fund-tracker-native-browser-acceptance.mjs"
+      - "docs/CP-FRT-SOLIDJS-01A.md"
+      - "supabase/migration-source-manifest.json"
+      - ".github/workflows/apsyntra-frontend.yml"
+      - "scripts/run-release-browser-checks.mjs"
+      - "scripts/run-release-browser-checks.test.mjs"
   workflow_dispatch:
 jobs:
   frontend:
@@ -215,6 +251,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: npm
       - name: Install locked frontend dependencies (FM1 validation)
         run: npm ci --no-audit --no-fund
       - name: Verify public-source boundary and client configuration
@@ -290,19 +327,9 @@ jobs:
           bash scripts/verify-cloudflare-preview.sh "$base"
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable' >&2; exit 1; }
-          CHROME_BIN="$BROWSER" node scripts/cp-intracom-ui-03a-worker-browser.mjs "$base"
-          CHROME_BIN="$BROWSER" node scripts/cp-intracom-ui-04a-worker-browser.mjs "$base"
+          CHROME_BIN="$BROWSER" node scripts/run-release-browser-checks.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01c-worker-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01d-worker-browser.mjs "$base"
-          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01e1-worker-browser.mjs "$base"
-          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01e2-worker-browser.mjs "$base"
-          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-02a-worker-browser.mjs "$base"
-          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-03a-worker-browser.mjs "$base"
-          CHROME_BIN="$BROWSER" node scripts/cp-oi-react-01a-worker-browser.mjs "$base"
-          CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs "$base"
-          CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01b-responsive-browser.mjs "$base"
-          CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01c-management-browser.mjs "$base"
-          CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01e-media-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp02-workspace-application-routing-browser.mjs
           CHROME_BIN="$BROWSER" node scripts/cp-crm-dropdown-02a-browser.mjs
       # Production delivery runs below in this same validated main-branch job.
@@ -361,10 +388,17 @@ jobs:
         run: |
           npx eslint frontend/apps/MaterialSourcing/ui/components/*.js frontend/apps/MaterialSourcing/ui/MaterialRegistry.js frontend/apps/MaterialSourcing/ui/mount.js frontend/material-sourcing-react-host.js scripts/build-material-registry-react-host.mjs scripts/cp-crm-fe-mod-02a-worker-browser.mjs frontend/tests/material-sourcing-react-host.test.mjs frontend/tests/cp-crm-fe-mod-02a-react.test.mjs
           node --test frontend/tests/material-sourcing-registry-model.test.mjs frontend/tests/material-sourcing-react-host.test.mjs frontend/tests/cp-crm-fe-mod-02a-react.test.mjs
-      - name: Verify Fund Tracker React registry source and contracts
+      - name: Verify Fund Tracker SolidJS source and contracts
         run: |
-          npx eslint frontend/apps/FundTracker/registry-model.js frontend/apps/FundTracker/ui/components/*.js frontend/apps/FundTracker/ui/FundTrackerApp.js frontend/apps/FundTracker/ui/mount.js frontend/fund-tracker-react-host.js scripts/build-fund-tracker-react-host.mjs scripts/cp-crm-fe-mod-03a-worker-browser.mjs frontend/tests/fund-tracker-react-host.test.mjs frontend/tests/fund-tracker-registry-model.test.mjs frontend/tests/cp-crm-fe-mod-03a-react.test.mjs
-          node --test frontend/tests/fund-tracker-registry-model.test.mjs frontend/tests/fund-tracker-react-host.test.mjs frontend/tests/cp-crm-fe-mod-03a-react.test.mjs frontend/tests/fund-tracker-application.test.mjs frontend/tests/frt-navigation.test.mjs frontend/tests/frt-reference-dashboard.test.mjs
+          npx eslint frontend/apps/FundTracker/registry-model.js frontend/fund-tracker-solid-host.js scripts/build-fund-tracker-solid-host.mjs scripts/cp-crm-fe-mod-03a-worker-browser.mjs frontend/tests/fund-tracker-solid-host.test.mjs frontend/tests/fund-tracker-registry-model.test.mjs frontend/tests/cp-crm-fe-mod-03a-solid.test.mjs frontend/tests/fund-tracker-application.test.mjs frontend/tests/fund-tracker-ui-02.test.mjs
+          npm run typecheck:fund-tracker-solid
+          npx prettier --check tsconfig.fundtracker-solid.json
+          npm run build:fund-tracker-solid
+          node --test frontend/tests/fund-tracker-registry-model.test.mjs frontend/tests/fund-tracker-solid-host.test.mjs frontend/tests/cp-crm-fe-mod-03a-solid.test.mjs frontend/tests/fund-tracker-application.test.mjs frontend/tests/fund-tracker-ui-02.test.mjs frontend/tests/frt-navigation.test.mjs frontend/tests/frt-reference-dashboard.test.mjs frontend/tests/frt-collaboration.test.mjs frontend/tests/fund-tracker-native-ui-02b.test.mjs
+          # Validate the native fallback and SolidJS archive/deadline parity on the built branch assets.
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo "BLOCKED: Chrome/Chromium unavailable" >&2; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/fund-tracker-native-browser-acceptance.mjs
       - name: Type-check the shared CRM React platform
         run: npm run typecheck
       - name: Verify FuelTrack React host lifecycle and existing projections
@@ -518,6 +552,9 @@ jobs:
         env:
           WRANGLER_SEND_METRICS: 'false'
 
+      - name: Verify browser lanes and release failure propagation
+        run: node --test scripts/run-release-browser-checks.test.mjs
+
       - name: Exercise isolated Cloudflare rollback failure path
         run: node scripts/cp-crm-cf-04h-rollback-failure-simulation.mjs
 
@@ -633,21 +670,7 @@ jobs:
           set -euo pipefail
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
-          echo "CP_CRM_FE_RESP_01A1_LIVE_WORKER_MATRIX_START"
-          CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
-          echo "CP_CRM_FE_RESP_01A1_LIVE_WORKER_MATRIX_PASS"
-          echo "CP_OI_REACT_01A_LIVE_WORKER_START"
-          CHROME_BIN="$BROWSER" node scripts/cp-oi-react-01a-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
-          echo "CP_OI_REACT_01A_LIVE_WORKER_PASS"
-          CHROME_BIN="$BROWSER" node scripts/cp-intracom-ui-03a-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
-          CHROME_BIN="$BROWSER" node scripts/cp-intracom-ui-04a-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
-          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01e1-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
-          CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01b-responsive-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
-          CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01c-management-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
-          CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01e-media-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
-          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01e2-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
-          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-02a-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
-          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-03a-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
+          CHROME_BIN="$BROWSER" node scripts/run-release-browser-checks.mjs "https://apsyntracrm.watchdog-521.workers.dev"
 
       - name: Roll back the Worker if post-deployment acceptance fails
         id: cloudflare_rollback

@@ -22,3 +22,21 @@ export function parseEmployeeEvaluationView(hash){
   if(!String(hash||'').startsWith('#/')||base!==EMPLOYEE_EVALUATION_SECTION||extra!==undefined)return null;
   return view===undefined?'directory':isEmployeeEvaluationView(view)?view:null;
 }
+
+export function employeeEvaluationRecordHref(recordId){
+  if(typeof recordId!=='string'||!recordId.trim()||recordId.length>180)return null;
+  return EMPLOYEE_EVALUATION_ROUTE+'/record/'+encodeURIComponent(recordId);
+}
+
+export function parseEmployeeEvaluationRecordHash(hash,legacyBoardId){
+  const parts=String(hash||'').split('?')[0].split('/');
+  const native=parts.length===4&&parts[0]==='#'&&parts[1]===EMPLOYEE_EVALUATION_SECTION&&parts[2]==='record';
+  const legacy=parts.length===6&&parts[0]==='#'&&parts[1]==='boards'&&!!legacyBoardId&&
+    parts[2]===legacyBoardId&&parts[3]==='native'&&parts[4]==='evaluation';
+  if(!native&&!legacy)return null;
+  try{
+    const recordId=decodeURIComponent(parts[native?3:5]);
+    const href=employeeEvaluationRecordHref(recordId);
+    return href?{recordId,href}:null;
+  }catch{return null;}
+}

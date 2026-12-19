@@ -293,3 +293,10 @@ html[data-aps-monday-theme="dark"] #fueltrack-react-host .ft3-light-reminder p{c
  #fueltrack-react-host .ft3-request-person-copy{min-width:0;overflow-wrap:anywhere}
 }
 html[data-aps-monday-theme="dark"] #fueltrack-react-host .ft3-react-app :is(.ft3-dashboard-hero,.ft3-analytics-hero,.ft3-requests-hero,.ft3-new-title,.ft3-analytics-toolbar,.ft3-request-workspace){background:var(--ft3-surface);color:var(--ft3-ink)}
+
+#fueltrack-react-host .ft3-delete-select{display:inline-flex;align-items:center;gap:6px;color:var(--ft3-muted);font-size:12px}
+#fueltrack-react-host .ft3-delete-select input,[data-ft3-delete-select]{width:16px;height:16px;accent-color:var(--ft3-primary);cursor:pointer}
+#fueltrack-react-host .ft3-light-head-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+#fueltrack-react-host .ft3-light-card-top{gap:12px}
+#fueltrack-react-host .ft3-light-history-table th:first-child,#fueltrack-react-host .ft3-light-history-table td:first-child{width:54px;text-align:center}
+@media(max-width:760px){#fueltrack-react-host .ft3-light-head-actions{justify-content:flex-start;width:100%}}

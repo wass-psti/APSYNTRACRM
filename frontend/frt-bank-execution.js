@@ -41,29 +41,45 @@ export async function loadFRTBankExecution({auth,api,workspaceId,requestId,allow
   throw fail('Bank execution readback contract invalid',409);
  return v;
 }
+/** Accept any non-empty plain-text transfer description without parsing its contents. */
+export function validateFRTTransferConfirmationDetails(confirmationDetails){
+ if(typeof confirmationDetails!=='string'||!confirmationDetails.trim())
+  throw fail('Provide transfer confirmation details');
+ return confirmationDetails;
+}
 export async function recordFRTBankExecution({auth,api,workspaceId,requestId,allowedRequestIds,
- snapshot,bankName,transactionReference,executedAt}){
+ snapshot,bankName,transactionReference,confirmationDetails,executedAt}){
  guard(workspaceId,requestId,allowedRequestIds);
  if(snapshot?.requestId!==requestId||snapshot.workspaceId!==workspaceId||
   !snapshot.eligible||snapshot.recorded)throw fail('Bank recording is unavailable',403);
- if(typeof bankName!=='string'||!bankName.trim()||bankName.trim().length>120||
-  typeof transactionReference!=='string'||!transactionReference.trim()||
-  transactionReference.trim().length>180||
+ const freeText=confirmationDetails!==undefined;
+ if(freeText){
+  validateFRTTransferConfirmationDetails(confirmationDetails);
+  if(bankName!==undefined||transactionReference!==undefined)
+   throw fail('Provide transfer confirmation details only');
+  if(executedAt!==undefined&&(typeof executedAt!=='string'||!Number.isFinite(Date.parse(executedAt))))
+   throw fail('Unable to record transfer confirmation time');
+ }else if(typeof bankName!=='string'||!bankName.trim()||bankName.trim().length>120||
+  typeof transactionReference!=='string'||!transactionReference.trim()||transactionReference.trim().length>180||
   typeof executedAt!=='string'||!Number.isFinite(Date.parse(executedAt)))
   throw fail('Provide bank, transaction reference and actual execution date/time');
  const role=await signed({auth,api,workspaceId});
- if(!['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'].includes(role))
+ if(!(freeText?['FINANCE_MANAGER','FINANCE_APPROVER']:['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER']).includes(role))
   throw fail('Finance role required to record bank execution',403);
  const current=await loadFRTBankExecution({auth,api,workspaceId,requestId,allowedRequestIds});
  if(current.recorded||!current.eligible)throw fail('Bank execution state changed; refresh',409);
- const payload={bankName:bankName.trim(),transactionReference:transactionReference.trim(),
+ if(freeText&&executedAt===undefined)executedAt=new Date().toISOString();
+ if(typeof executedAt!=='string'||!Number.isFinite(Date.parse(executedAt)))
+  throw fail('Unable to record transfer confirmation time');
+ const payload={...(freeText?{confirmationDetails}:{bankName:bankName.trim(),transactionReference:transactionReference.trim()}),
   executedAt:new Date(executedAt).toISOString()};
  const response=await api.rpc('frt_record_bank_execution',{
   p_workspace_id:workspaceId,p_request_id:requestId,p_payload:payload});
  if(response?.ok!==true)throw fail('Bank recording outcome uncertain; refresh before retry',409);
  const after=await loadFRTBankExecution({auth,api,workspaceId,requestId,allowedRequestIds});
  if(!after.recorded||Date.parse(after.executedAt)!==Date.parse(response.executedAt)||
-   after.bankName!==payload.bankName||after.transactionReference!==payload.transactionReference||
+   (freeText?(after.confirmationDetails!==confirmationDetails||after.bankName!==null||after.transactionReference!==null):
+   (after.bankName!==payload.bankName||after.transactionReference!==payload.transactionReference))||
    Date.parse(after.deadlineAt)!==Date.parse(response.deadlineAt))
   throw fail('Bank execution readback differs; refresh before retry',409);
  return after;

@@ -211,7 +211,7 @@ test("application view supplies signed and board-only composer state to the Reac
   assert.ok(signed.newRequestModel);
   assert.equal(signed.newRequestModel.enabled, true);
   assert.equal(signed.newRequestModel.busy, false);
-  assert.equal(signed.newRequestModel.receiptHref, null);
+  assert.equal(signed.newRequestModel.receiptHref, "#/fueltrack/lightfuels");
 
   const adminSnapshot = signedSnapshot();
   adminSnapshot.role = "Admin";

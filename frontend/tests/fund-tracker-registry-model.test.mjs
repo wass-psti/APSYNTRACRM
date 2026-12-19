@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectFundTrackerRegistry,statusTone,friendlyStatus} from '../apps/FundTracker/registry-model.js';
+import {projectFundTrackerRegistry,resolveFRTRequestActionScope,statusTone,friendlyStatus} from '../apps/FundTracker/registry-model.js';
 
 const companies=['WASS','PSTI','WAO'].map(code=>({code,name:code}));
 const request=(i,companyCode='WASS',status='PENDING_APPROVAL',filingStatus='NOT_FILED',dateNeeded='2026-12-07')=>
@@ -24,6 +24,29 @@ test('single-company compatibility and unavailable unified register never substi
  assert.equal(unavailable.unified,true);
  assert.equal(unavailable.registerAvailable,false);
  assert.deepEqual(unavailable.rows,[]);
+});
+test('partial unified register remains visible but is never represented as complete',()=>{
+ const partial={...unified,register:{status:'PARTIAL',requests:cross,limitedCompanies:['WASS'],totalCount:null}};
+ const projected=projectFundTrackerRegistry({result:partial});
+ assert.equal(projected.registerAvailable,true);
+ assert.equal(projected.registerComplete,false);
+ assert.deepEqual(projected.rows,cross);
+});
+test('partial unified rows retain only their returned owning-company action scope',()=>{
+ const partial={...unified,register:{status:'PARTIAL',requests:cross,limitedCompanies:['WASS'],totalCount:null}};
+ const psti=resolveFRTRequestActionScope(partial,'3');
+ assert.equal(psti.companyCode,'PSTI');
+ assert.equal(psti.viewCompanyCode,'WASS');
+ assert.deepEqual(psti.listedRequestIds,['3']);
+ const wao=resolveFRTRequestActionScope(partial,'4');
+ assert.equal(wao.companyCode,'WAO');
+ assert.deepEqual(wao.listedRequestIds,['4']);
+ const wass=resolveFRTRequestActionScope(partial,'1');
+ assert.equal(wass.companyCode,'WASS');
+ assert.deepEqual(wass.listedRequestIds,['1','2']);
+ assert.equal(resolveFRTRequestActionScope(partial,'missing'),null);
+ const unavailable={...partial,register:{status:'UNAVAILABLE',requests:cross}};
+ assert.equal(resolveFRTRequestActionScope(unavailable,'3'),null);
 });
 test('status shortcuts, explicit statuses, filing and inclusive date ranges preserve semantics',()=>{
  assert.deepEqual(model({statusFilter:'pending'}).shown,[cross[0]]);

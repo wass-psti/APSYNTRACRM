@@ -100,8 +100,60 @@ SQL
 
 # Approval candidate acceptance runs only after the registered baseline checks.
 psql_in -q < supabase/migrations/20261216145215_cp_frt_approval_workflow_01a.sql
+psql_in -q < supabase/migrations/20261216180001_cp_frt_approval_workflow_01a6_finance_manager_parity.sql
 psql_in < sql/tests/cp-frt-approval-workflow-01a-disposable.sql
 echo "CP-FRT-APPROVAL-WORKFLOW-01A disposable acceptance passed."
 
 # Run the two-connection race cases before the disposable container is destroyed.
 source scripts/cp-frt-approval-concurrency.sh
+
+# Preserve historical evidence across the forward candidate, then qualify new policy.
+legacy_before="$(scalar "SELECT md5(coalesce(string_agg(to_jsonb(b)::text,',' ORDER BY id),'')) FROM public.frt_bank_executions b")"
+psql_in -q < supabase/migrations/20261216180002_cp_frt_approval_workflow_02a.sql
+psql_in -q < supabase/migrations/20261217064138_cp_frt_transfer_confirmation_plain_text_01a.sql
+# Existing collaboration reader baseline; VIS-02 extends its company-wide request association.
+psql_in -q < supabase/migrations/20261211031820_cp_frt_reference_02g_collaboration_read.sql
+legacy_after="$(scalar "SELECT md5(coalesce(string_agg((to_jsonb(b)-'confirmation_details')::text,',' ORDER BY id),'')) FROM public.frt_bank_executions b")"
+[[ "$legacy_before" == "$legacy_after" ]]
+psql_in < sql/tests/cp-frt-approval-workflow-02a-disposable.sql
+echo "CP-FRT-APPROVAL-WORKFLOW-02A eight threshold and persistence cases passed."
+
+# CP-FRT-VIS-02 stable cursor pagination and full company audit association.
+psql_in -q < supabase/migrations/20261217170000_cp_frt_vis_02_stable_cursor_pagination.sql
+psql_in < sql/tests/cp-frt-vis-02-disposable.sql
+echo "CP-FRT-VIS-02 three-company cursor and collaboration acceptance passed."
+psql_in < sql/tests/cp-frt-native-route-company-matrix.sql
+echo "Fund Tracker native-route company workflow matrix passed."
+
+# Reuse the proven two-session contention harness with Finance-only multiline evidence.
+bank02a(){
+ printf "public.frt_record_bank_execution('%s','%s',jsonb_build_object('executedAt','%s','confirmationDetails','%s'||chr(10)||'%s'))" "$ws" "$req" "$stamp" "$stamp" "$1"
+}
+for scenario in identical-bank conflicting-bank release-versus-reversal; do
+ req="$(new_request)"
+ signed "$finance" "$(action approve '{}')"
+ stamp="$(scalar "SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')")"
+ case "$scenario" in
+  identical-bank) race "$finance" "$(bank02a identical)" "$(bank02a identical)" success identical-bank ;;
+  conflicting-bank) race "$finance" "$(bank02a winner)" "$(bank02a conflicting)" 'Bank execution already recorded' conflicting-bank ;;
+  release-versus-reversal) race "$finance" "$(bank02a winner)" "$(action approve/revoke '{"reason":"QA reversal"}')" 'Recorded bank execution requires an audited correction' release-versus-reversal ;;
+ esac
+ count_event BANK_EXECUTION_RECORDED
+ [[ "$(scalar "SELECT count(*) FROM public.frt_bank_executions WHERE workspace_id='$ws' AND fund_request_id='$req' AND confirmation_details IS NOT NULL AND recorded_by='$finance'")" == 1 ]]
+ [[ "$(scalar "SELECT count(*) FROM public.frt_requests WHERE id='$req' AND status='DONE' AND finance_approved_at IS NOT NULL AND transfer_confirmed_at IS NULL")" == 1 ]]
+ echo "02A new-format concurrency PASS: $scenario"
+done
+
+# CP-FRT-REQUEST-CONTROLS-02A — delete, archive, import, On Behalf Of, register and OPEX.
+psql_in -q < sql/tests/cp-frt-request-controls-02a-fixture.sql
+for migration in 20261209094615_cp_frt_request_optional_payee 20261211043850_cp_frt_reference_02l_atomic_edit \
+ 20261211115956_cp_frt_requestor_edit_01a_activation 20261215104946_cp_frt_oi_po_vat_01b_linkage; do
+ psql_in -q < "supabase/migrations/$migration.sql"
+done
+# The edit migrations predate the approval stages; reinstate the current safe list.
+awk '/FUNCTION public.frt_board_list_safe/{p=1} p{print} p&&/\$function\$;/{exit}' \
+ supabase/migrations/20261216180002_cp_frt_approval_workflow_02a.sql | psql_in -q
+# Applied twice: an interrupted hand-run must be safe to repeat.
+for _ in 1 2; do psql_in -q < supabase/migrations/20261217200000_cp_frt_request_controls_02a.sql; done
+psql_in -q < sql/tests/cp-frt-request-controls-02a-disposable.sql >/dev/null
+echo "CP-FRT-REQUEST-CONTROLS-02A role, deletion, import and OPEX acceptance passed."

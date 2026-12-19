@@ -55,7 +55,7 @@ const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta nam
 const boot=`import {mountFuelTrans} from '/frontend/fueltrans/app.js';
 const host=document.querySelector('#fixture');
 const shadow=host.attachShadow({mode:'open'});
-for(const filename of ['styles.css','reference-design.css','operational-design02.css','station-design03.css','station-reconcile04.css','create-form33.css']){
+for(const filename of ['styles.css','reference-design.css','operational-design02.css','station-design03.css','station-reconcile04.css','create-form33.css','layout39.css','client-brand39.css','shell46.css']){
  const link=document.createElement('link');link.rel='stylesheet';link.href='/frontend/fueltrans/'+filename;shadow.append(link);
 }
 const root=document.createElement('div');shadow.append(root);

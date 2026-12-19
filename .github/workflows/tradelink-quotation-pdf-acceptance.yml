@@ -9,7 +9,10 @@ on:
       - 'frontend/tradelink-quotation-redesign.css'
       - 'frontend/tradelink/quotation-print.js'
       - 'frontend/tradelink-saved-document-output.js'
+      - 'frontend/tradelink-application.css'
       - 'frontend/tests/tradelink-saved-document-output.test.mjs'
+      - 'scripts/cp-tl-pdf-description-capacity-browser.mjs'
+      - 'scripts/cp-tl-pdf-description-capacity-verify.swift'
       - 'frontend/tests/tradelink-gm-approval-policy.test.mjs'
       - 'frontend/tests/tradelink-pdf-issuance-contract.test.mjs'
       - 'scripts/cp-tl-quotation-print-browser.mjs'
@@ -18,9 +21,13 @@ on:
   pull_request:
     paths:
       - 'frontend/tradelink-quotation-redesign.css'
-      - 'frontend/tradelink/quotation-print.js'
       - 'frontend/tradelink-saved-document-output.js'
+      - 'frontend/tradelink/quotation-print.js'
+      - 'frontend/tradelink-application.css'
       - 'frontend/apsyntra-styles.bundle.css'
+      - 'frontend/tests/tradelink-saved-document-output.test.mjs'
+      - 'scripts/cp-tl-pdf-description-capacity-browser.mjs'
+      - 'scripts/cp-tl-pdf-description-capacity-verify.swift'
       - 'scripts/cp-tl-quotation-print-browser.mjs'
       - 'scripts/cp-tl-quotation-print-verify.swift'
       - '.github/workflows/tradelink-quotation-pdf-acceptance.yml'
@@ -49,3 +56,7 @@ jobs:
         run: node scripts/cp-tl-quotation-print-browser.mjs
       - name: Verify actual PDF pages and extracted content with PDFKit
         run: swift scripts/cp-tl-quotation-print-verify.swift /tmp/cp-tl-quotation-print
+      - name: Generate six-module 20,000-character PDF fixtures
+        run: node scripts/cp-tl-pdf-description-capacity-browser.mjs
+      - name: Verify complete 20,000-character PDF contents
+        run: swift scripts/cp-tl-pdf-description-capacity-verify.swift /tmp/cp-tl-pdf-description-capacity

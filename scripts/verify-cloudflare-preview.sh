@@ -9,7 +9,7 @@ esac
 temp="$(mktemp -d)"
 trap 'rm -rf "$temp"' EXIT
 request() {
-  curl --silent --show-error --connect-timeout 8 --max-time 25 "$@"
+  curl --silent --show-error --connect-timeout 8 --max-time 25 --retry 2 --retry-all-errors --retry-delay 1 --retry-max-time 20 "$@"
 }
 same_asset() {
   local url="$1" file="$2" expected="$3" actual
@@ -25,6 +25,8 @@ same_asset /APSYNTRACRM/ index.html 200
 # Verify the actual not-found fallback; direct /404.html is normalized by auto-trailing-slash.
 same_asset /APSYNTRACRM/__cf_missing_root_route 404.html 404
 same_asset /APSYNTRACRM/frontend/app.js frontend/app.js 200
+same_asset /APSYNTRACRM/frontend/apps/CrmShell/ui/overview-scene/overview-scene.css frontend/apps/CrmShell/ui/overview-scene/overview-scene.css 200
+same_asset /APSYNTRACRM/frontend/apps/CrmShell/ui/overview-scene/generated/overview-three-host.js frontend/apps/CrmShell/ui/overview-scene/generated/overview-three-host.js 200
 same_asset /APSYNTRACRM/frontend/mobile-home.js frontend/mobile-home.js 200
 # CP-TT-OT-OVERNIGHT-01D.4.3: independently verify the shipped overtime runtime modules.
 same_asset /APSYNTRACRM/frontend/time-tracker-native.js frontend/time-tracker-native.js 200

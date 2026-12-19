@@ -1,4 +1,7 @@
 name: APSYNTRA CP-TT-GPS01 — Disposable Atomic GPS Projection
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 on:
   pull_request:
     paths:
@@ -9,7 +12,6 @@ on:
       - "supabase/migrations/20261120120000_cp_tt_employee_departments_and_time_corrections.sql"
       - "supabase/migrations/20261120183000_cp_tt_optional_attendance_correction_note.sql"
       - "supabase/migrations/20261209085646_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql"
-      - "supabase/migration-source-manifest.json"
       - "scripts/cp-tt-attendance-stale-prelock.sh"
       - "frontend/time-tracker-native.js"
       - "frontend/app.js"
@@ -32,7 +34,6 @@ on:
       - "supabase/migrations/20261120120000_cp_tt_employee_departments_and_time_corrections.sql"
       - "supabase/migrations/20261120183000_cp_tt_optional_attendance_correction_note.sql"
       - "supabase/migrations/20261209085646_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql"
-      - "supabase/migration-source-manifest.json"
       - "scripts/cp-tt-attendance-stale-prelock.sh"
       - "frontend/time-tracker-native.js"
       - "frontend/app.js"

@@ -24,7 +24,7 @@ window.__wizardReady=true;
 const server=createServer((req,res)=>{
  const path=new URL(req.url,'http://localhost').pathname;
  if(path==='/'||path==='/index.html'){res.setHeader('Content-Type','text/html');res.end(pageHtml);return;}
- if(!['/frontend/apsyntra-styles.bundle.css','/frontend/frt-request-wizard.js','/frontend/frt-request-name.js','/frontend/frt-dropdown-config.js','/frontend/lucide-icons.js','/frontend/fund-tracker-react-host.js'].includes(path)){
+ if(!['/frontend/apsyntra-styles.bundle.css','/frontend/frt-request-wizard.js','/frontend/frt-request-name.js','/frontend/frt-dropdown-config.js','/frontend/lucide-icons.js','/frontend/fund-tracker-solid-host.js'].includes(path)){
   res.statusCode=404;res.end('not found');return;
  }
  res.setHeader('Content-Type',extname(path)==='.css'?'text/css':'text/javascript');
@@ -67,7 +67,8 @@ try{
  const getStep=`Number([...document.querySelectorAll('[data-frt-step]')].find(x=>!x.hidden)?.dataset.frtStep)`;
  assert.equal(await page.eval(getStep),1);
  await page.eval("document.querySelector('.frt-wizard-next').click()");
- assert.equal(await page.eval(getStep),1,'empty required step must not advance');
+ assert.equal(await page.eval(getStep),2,'steps open before they are complete');
+ await page.eval("document.querySelector('.frt-wizard-back').click()");
  await page.eval(`(()=>{
   const put=(name,value)=>{const el=document.querySelector('[name="'+name+'"]');el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}))};
   put('companyCode','WASS');put('dateNeeded','2026-11-30');put('fundSource','CASH IN BANK – WASS – BPI');

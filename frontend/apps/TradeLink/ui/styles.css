@@ -3037,3 +3037,43 @@ html[data-aps-monday-theme="dark"] :is(#app#app .aps-app-reference .tl-react-app
   background: var(--tl-ui-soft-strong);
   color: var(--tl-ui-text);
 }
+
+/* Delivery Receipt optional pricing controls */
+.tl-react-document-editor .tl-delivery-pricing-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid #cbdcf3;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #244f9e;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tl-react-document-editor .tl-delivery-pricing-toggle input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #244f9e;
+}
+.tl-react-document-editor .tl-delivery-pricing-total {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 18px;
+  margin-top: 14px;
+  padding: 14px 18px;
+  border: 1px solid #cbdcf3;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #172554;
+  font-size: 16px;
+  font-weight: 700;
+}
+.tl-react-document-editor .tl-delivery-pricing-total output {
+  color: #244f9e;
+  font-variant-numeric: tabular-nums;
+}

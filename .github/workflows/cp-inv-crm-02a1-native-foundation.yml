@@ -18,7 +18,6 @@ on:
       - 'supabase/tests/m45-replay/**'
       - 'supabase/baselines/**'
       - 'supabase/migrations/**'
-      - 'supabase/migration-source-manifest.json'
   workflow_dispatch:
 
 permissions:

@@ -1,11 +1,13 @@
 name: CP-TL-OPT-04B Disposable PostgreSQL Acceptance
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 on:
   push:
     branches: [main]
     paths:
       - 'supabase/migrations/20261127120000_cp_tl_opt_04_document_template_render_snapshots.sql'
-      - 'supabase/migration-source-manifest.json'
       - 'scripts/cp-tl-opt-04-disposable-acceptance.sql'
       - 'scripts/cp-tl-opt-04-asset-acceptance.mjs'
       - 'frontend/assets/tradelink/profiles/v1/**'
@@ -14,7 +16,6 @@ on:
   pull_request:
     paths:
       - 'supabase/migrations/20261127120000_cp_tl_opt_04_document_template_render_snapshots.sql'
-      - 'supabase/migration-source-manifest.json'
       - 'scripts/cp-tl-opt-04-disposable-acceptance.sql'
       - 'scripts/cp-tl-opt-04-asset-acceptance.mjs'
       - 'frontend/assets/tradelink/profiles/v1/**'

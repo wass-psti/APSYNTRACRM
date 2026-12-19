@@ -1,4 +1,4 @@
-/** FRT three-step wizard; native form ownership with optional React presentation. No RPC or persistence. */
+/** FRT three-step wizard; native form ownership with SolidJS presentation with native fallback. No RPC or persistence. */
 import {renderPoExpenseField,collectPoExpenseReference,PO_EXPENSE_FIELDS} from './frt-po-expenses.js';
 import {lucideMarkup} from './lucide-icons.js';
 const wizardIcon=name=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+lucideMarkup(name)+'</svg>';
@@ -85,6 +85,16 @@ function updateFRTFundSourcePreview(view) {
  preview.dataset.classification=classification.kind;
  return classification;
 }
+const validAmount=value=>/^\d{1,12}(?:\.\d{1,2})?$/.test(String(value||'').trim())&&Number(value)>0;
+/** Exact PHP total of completed amounts; incomplete entries are never estimated. */
+function itemsTotalLabel(items) {
+ if(!items.length||!items.every(item=>validAmount(item.amount)))return '—';
+ const cents=items.reduce((sum,item)=>{
+  const [whole,fraction='']=String(item.amount).trim().split('.');
+  return sum+BigInt(whole)*100n+BigInt(fraction.padEnd(2,'0'));
+ },0n);
+ return '₱'+(cents/100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+(cents%100n).toString().padStart(2,'0');
+}
 function updateFRTRequestName(view) {
  const companyCode=view?.querySelector('[name="companyCode"]')?.value||'';
  const categories=[...(view?.querySelectorAll('[name="expenseCategory"]')||[])];
@@ -93,10 +103,18 @@ function updateFRTRequestName(view) {
  const title=generateFRTRequestName({companyCode,items});
  const control=view?.querySelector('[name="requestName"]');
  if(control)control.value=title;
- const total=view?.querySelector('[data-frt-wizard-total]');
- if(total)total.textContent=title?'₱'+title.slice(title.lastIndexOf(' - ')+3):'—';
+ const totalLabel=title?'₱'+title.slice(title.lastIndexOf(' - ')+3):itemsTotalLabel(items);
+ for(const total of view?.querySelectorAll('[data-frt-wizard-total],[data-frt-wizard-recap-total]')||[])total.textContent=totalLabel;
  const itemCount=view?.querySelector('[data-frt-wizard-items]');
- if(itemCount)itemCount.textContent=items.length+' expense '+(items.length===1?'item':'items');
+ if(itemCount)itemCount.textContent=items.length+(items.length===1?' item':' items');
+ const entriesComplete=items.length>0&&items.every(item=>item.category&&validAmount(item.amount));
+ view?.querySelector('[data-frt-expense-card]')?.classList.toggle('is-complete',entriesComplete);
+ const breakdown=view?.querySelector('[data-frt-wizard-breakdown]');
+ if(breakdown)breakdown.replaceChildren(...items.map(item=>{
+  const row=document.createElement('div'),name=document.createElement('dt'),amount=document.createElement('dd');
+  name.textContent=item.category||'No category selected';amount.textContent=itemsTotalLabel([item]);
+  row.append(name,amount);return row;
+ }));
  return title;
 }
 function renderFRTRequestNameField() {
@@ -116,9 +134,9 @@ export function renderFRTRequestWizard({companies=[],requestDate='',editing=fals
  const options=renderCompanyOptions(companies,'');
  return `<div class="frt-wizard-intro" data-frt-wizard-mode="${editing?'edit':'new'}"><p>Set up basic request information</p><span class="frt-wizard-status">Filing status: ${editing&&filingStatus==='FILED'?'Filed':'Not Filed'}</span></div>
  <div data-frt-wizard-progress><div class="frt-wizard-steps" role="list" aria-label="${editing?'Edit Fund Request':'New Fund Request'} steps">
- <div role="listitem" data-frt-step-indicator="1" class="is-active" aria-current="step"><span>1</span><strong>Basic Info</strong></div>
- <div role="listitem" data-frt-step-indicator="2"><span>2</span><strong>Recipient</strong></div>
- <div role="listitem" data-frt-step-indicator="3"><span>3</span><strong>Details</strong></div></div></div>
+ <div role="listitem" data-frt-step-indicator="1" class="is-active" aria-current="step"><button type="button" data-frt-step-go="1"><span>1</span><strong>Basic Info</strong></button></div>
+ <div role="listitem" data-frt-step-indicator="2"><button type="button" data-frt-step-go="2"><span>2</span><strong>Recipient</strong></button></div>
+ <div role="listitem" data-frt-step-indicator="3"><button type="button" data-frt-step-go="3"><span>3</span><strong>Details</strong></button></div></div></div>
  <div class="frt-wizard-summary"><div><span>Draft total</span><strong data-frt-wizard-total>—</strong></div><span data-frt-wizard-items>1 expense item</span></div>
  <div class="frt-wizard-scroll">
  <section class="frt-wizard-page" data-frt-step="1" aria-label="Basic Info">
@@ -159,12 +177,14 @@ export function renderFRTRequestWizard({companies=[],requestDate='',editing=fals
  <textarea id="frt-wizard-description" name="description" rows="4" required maxlength="2500" placeholder="Describe the purpose, project details, or requirements..."></textarea><small>Provide context and justification for this expense</small></div>
  <div class="frt-wizard-grid">${field('Order / Project No. (optional)','orderIntakeNo',{placeholder:'e.g., OI-2026-001'})}
  <div class="frt-wizard-field"><label>Check Number <small>Optional</small></label><div class="frt-wizard-optional-note">Set in Basic Info</div></div></div>
- <div class="frt-wizard-field"><label for="frt-on-behalf-disabled">On Behalf Of <small>Optional</small></label><input id="frt-on-behalf-disabled" disabled placeholder="Proxy submission not connected"/></div>
+ <div class="frt-wizard-field"><label for="frt-wizard-onBehalfOf">On Behalf Of <small>Optional</small></label><input id="frt-wizard-onBehalfOf" name="onBehalfOf" type="text" minlength="2" maxlength="120" autocomplete="off" placeholder="Name of the person this is for" /><small>You remain the requestor of this request.</small></div>
  <p class="frt-wizard-helper">${editing?'Saving updates this selected request without creating a new voucher.':'Submitting creates one signed financial request, with the initial filing status Not Filed.'}</p>
  </section></div>
  <p class="frt-wizard-helper" data-frt-draft-status role="status" aria-live="polite">Draft autosaves locally every 10 seconds for 24 hours. Bank account numbers and QR files are not stored. Duplicate warnings are browser-local.</p>
  <div class="frt-wizard-counter" role="status" aria-live="polite">Step 1 of 3 · Basic Info</div>`;
 }
+/** Dispatched on the dialog when code, not the person, fills its fields. */
+export const FRT_WIZARD_SYNC='frt-wizard-sync';
 export function enhanceFRTRequestWizard(view){
  if(!view?.querySelector('[data-frt-step]'))return null;
  view.classList.add('frt-wizard-backdrop');
@@ -173,91 +193,142 @@ export function enhanceFRTRequestWizard(view){
  const form=view.querySelector('#modal-form'),footer=view.querySelector('.modal-actions');
  const submit=footer?.querySelector('[type="submit"]');
  if(!form||!footer||!submit)return null;
- const back=document.createElement('button');back.type='button';back.className='secondary frt-wizard-back';back.innerHTML=wizardIcon('arrow-left')+' Back';back.hidden=true;
- const next=document.createElement('button');next.type='button';next.className='primary frt-wizard-next';next.innerHTML='Continue '+wizardIcon('arrow-right');
+ const back=document.createElement('button');back.type='button';back.className='secondary frt-wizard-back';back.innerHTML=wizardIcon('chevron-left')+' Back';back.hidden=true;
+ const next=document.createElement('button');next.type='button';next.className='primary frt-wizard-next';next.innerHTML='Continue '+wizardIcon('chevron-right');
  const close=view.querySelector('.modal-close');if(close)close.innerHTML=wizardIcon('x');
  footer.insertBefore(back,submit);footer.insertBefore(next,submit);
- let step=1,entry=Math.max(1,view.querySelectorAll('[data-frt-expenses] .frt-wizard-expense').length);
+ const hint=document.createElement('p');hint.className='frt-wizard-missing';hint.dataset.frtWizardMissing='';hint.setAttribute('role','status');hint.hidden=true;
+ footer.before(hint);
+ const lead=form.querySelector(':scope > .note'),steps=view.querySelector('[data-frt-wizard-progress]');
+ if(lead&&steps)steps.after(lead);
+ const solid=view.querySelector("[data-frt-wizard-host]")?.frtWizardController;
+ let nativeStep=1,entry=Math.max(1,view.querySelectorAll('[data-frt-expenses] .frt-wizard-expense').length);
  let progress=null,disposed=false;
+ const getStep=()=>solid?solid.getStep():nativeStep;
+ const setStep=nextStep=>{if(solid)solid.setStep(nextStep);else nativeStep=nextStep;};
  const show=()=>{
+  const step=getStep();
+  if(!solid){
   for(const section of view.querySelectorAll('[data-frt-step]'))section.hidden=Number(section.dataset.frtStep)!==step;
   for(const indicator of view.querySelectorAll('[data-frt-step-indicator]')){
    const current=Number(indicator.dataset.frtStepIndicator);
    indicator.classList.toggle('is-active',current===step);
-   indicator.classList.toggle('is-complete',current<step);
    if(current===step)indicator.setAttribute('aria-current','step');else indicator.removeAttribute('aria-current');
   }
-  progress?.update({step});
-  back.hidden=step===1;next.hidden=step===3;submit.hidden=step!==3;
   const name=['Basic Info','Recipient','Details'][step-1];
   view.querySelector('.frt-wizard-counter').textContent=`Step ${step} of 3 · ${name}`;
   view.querySelector('.frt-wizard-intro p').textContent=['Set up basic request information','Configure payment recipient','Add description and references'][step-1];
+  }
+  back.hidden=step===1;next.hidden=step===3;submit.hidden=step!==3;
   const scroller=view.querySelector('.frt-wizard-scroll');if(scroller)scroller.scrollTop=0;
+  markReadiness();
  };
- const currentFields=()=>[...view.querySelectorAll(`[data-frt-step="${step}"] input:not(:disabled),[data-frt-step="${step}"] select:not(:disabled),[data-frt-step="${step}"] textarea:not(:disabled)`)];
- const validate=()=>{
-  for(const control of currentFields()){
-   if(!control.checkValidity()){control.reportValidity();control.focus();return false;}
-  }
-  if(step===1){
-   const amounts=[...view.querySelectorAll('[name="expenseAmount"]')];
-   for(const control of amounts){
-    const amount=Number(control.value);
-    if(!Number.isFinite(amount)||amount<=0||amount>999999999999.99){
-     control.setCustomValidity('Enter a positive expense amount.');control.reportValidity();control.focus();return false;
-    }
-    control.setCustomValidity('');
+ // Steps open freely; only filing needs every entry. A field hidden in another step still counts.
+ const stepFields=step=>[...view.querySelectorAll(`[data-frt-step="${step}"] input:not(:disabled),[data-frt-step="${step}"] select:not(:disabled),[data-frt-step="${step}"] textarea:not(:disabled)`)];
+ const problemWith=control=>{
+  const value=String(control.value||'').trim();
+  if(control.name==='expenseAmount'&&value&&!(Number(value)>0&&Number(value)<=999999999999.99))return 'Enter a positive expense amount.';
+  if(control.required&&control.type!=='file'&&!value)return 'Please fill out this field.';
+  const shortest={description:3,recipientAccount:3,recipientName:2,onBehalfOf:2}[control.name];
+  if(value&&shortest&&value.length<shortest)return 'Enter at least '+shortest+' characters.';
+  return control.validity.valid||control.validity.customError?'':control.validationMessage||'Check this entry.';
+ };
+ const report=control=>{
+  control.setCustomValidity(problemWith(control));control.reportValidity();control.focus();control.setCustomValidity('');
+ };
+ const missingIn=step=>stepFields(step).filter(control=>problemWith(control));
+ const labelOf=control=>String(control.labels?.[0]?.textContent||control.name).replace(/\*|Optional/g,'').trim();
+ const markReadiness=()=>{
+  const missing=[1,2,3].map(missingIn),completed=missing.map(fields=>!fields.length),ready=completed.every(Boolean),step=getStep();
+  if(solid)solid.setCompleted?.(completed);
+  else{
+   for(const indicator of view.querySelectorAll('[data-frt-step-indicator]')){
+    const number=Number(indicator.dataset.frtStepIndicator);
+    indicator.classList.toggle('is-complete',number!==step&&completed[number-1]);
    }
+   progress?.update({step,completed});
   }
-  return true;
+  // The dialog host also disables this button while saving; only undo our own lock.
+  if(!ready&&!submit.disabled){submit.disabled=true;submit.dataset.frtIncomplete='true';}
+  else if(ready&&submit.dataset.frtIncomplete){submit.disabled=false;delete submit.dataset.frtIncomplete;}
+  hint.hidden=ready||step!==3;
+  if(hint.hidden){hint.replaceChildren();return;}
+  const parts=missing.flatMap((fields,index)=>{
+   if(!fields.length)return [];
+   const names=[...new Set(fields.map(labelOf))],link=document.createElement('button');
+   link.type='button';link.dataset.frtStepGo=String(index+1);link.textContent=['Basic Info','Recipient','Details'][index];
+   return [link,' ('+names.slice(0,3).join(', ')+(names.length>3?' and '+(names.length-3)+' more':'')+')'];
+  });
+  hint.replaceChildren('Still needed: ',...parts.flatMap((part,index)=>index&&index%2===0?['; ',part]:[part]));
  };
- next.addEventListener('click',()=>{if(!validate())return;step=Math.min(3,step+1);show();});
- back.addEventListener('click',()=>{step=Math.max(1,step-1);show();});
+ const validate=()=>{
+  const [control]=missingIn(getStep());
+  if(control)report(control);
+  return !control;
+ };
+ const open=step=>{setStep(step);show();};
+ next.addEventListener('click',()=>open(Math.min(3,getStep()+1)));
+ back.addEventListener('click',()=>open(Math.max(1,getStep()-1)));
  view.addEventListener('click',event=>{
+  const go=event.target.closest('[data-frt-step-go]');
+  if(go){open(Number(go.dataset.frtStepGo));return;}
   if(event.target.closest('[data-frt-add-expense]')){
-   if(!validate()||step!==1)return;
    const host=view.querySelector('[data-frt-expenses]');
+   const unfinished=missingIn(1).find(control=>host.contains(control));
+   if(unfinished){report(unfinished);return;}
    if(host.children.length>=100)return;
-   entry=Math.max(entry,host.children.length)+1;host.insertAdjacentHTML('beforeend',category(entry));
-   updateFRTRequestName(view);
+   if(solid)solid.appendExpense();
+   else{
+    entry=Math.max(entry,...[...host.children].map(row=>Number(row.dataset.expenseIndex)||0))+1;
+    host.insertAdjacentHTML('beforeend',category(entry));
+   }
+   updateFRTRequestName(view);markReadiness();
    host.lastElementChild.querySelector('input')?.focus();
   }
   const remove=event.target.closest('[data-frt-remove-expense]');
-  if(remove){remove.closest('.frt-wizard-expense')?.remove();updateFRTRequestName(view);}
+  if(remove){
+   const row=remove.closest('.frt-wizard-expense');
+   if(solid)solid.removeExpense(Number(row?.dataset.expenseIndex));else row?.remove();
+   updateFRTRequestName(view);markReadiness();
+  }
  });
  view.addEventListener('input',event=>{
-  if(event.target.matches('[name="expenseAmount"]'))event.target.setCustomValidity('');
-  updateFRTRequestName(view);
+  updateFRTRequestName(view);markReadiness();
  });
  view.addEventListener('change',event=>{
   if(event.target.matches('[name="companyCode"],[name="fundSource"]'))updateFRTFundSourcePreview(view);
-  updateFRTRequestName(view);
+  updateFRTRequestName(view);markReadiness();
  });
+ // Restored drafts and saved recipients fill fields without typing.
+ view.addEventListener(FRT_WIZARD_SYNC,markReadiness);
  form.addEventListener('keydown',event=>{
-  if(event.key==='Enter'&&event.target.tagName!=='TEXTAREA'&&step<3){event.preventDefault();next.click();}
+  if(event.key==='Enter'&&event.target.tagName!=='TEXTAREA'&&getStep()<3){event.preventDefault();next.click();}
  });
  form.addEventListener('submit',event=>{
-  if(step!==3||!validate()){event.preventDefault();event.stopImmediatePropagation();}
+  const step=[1,2,3].find(number=>missingIn(number).length);
+  if(getStep()===3&&!step)return;
+  event.preventDefault();event.stopImmediatePropagation();
+  if(step){if(step!==getStep())open(step);report(missingIn(step)[0]);}
  },true);
- show();
  updateFRTFundSourcePreview(view);
  updateFRTRequestName(view);
- // Only the display-only stepper mounts in React. Form fields and native listeners never move.
+ show();
+ // The fallback can still enhance only its progress indicator. Solid forms have their own stepper.
  const progressHost=view.querySelector('[data-frt-wizard-progress]');
- if(progressHost&&view.parentNode){
+ if(!solid&&progressHost&&view.parentNode){
   const observer=new MutationObserver(()=>{
    if(view.isConnected)return;
    disposed=true;observer.disconnect();progress?.dispose();progress=null;
   });
   observer.observe(view.parentNode,{childList:true});
-  void import('./fund-tracker-react-host.js?v=cp-crm-fe-mod-03a-20261207').then(async host=>{
+  void import('./fund-tracker-solid-host.js?v=cp-frt-wizard-navigation-03a-20261217').then(async host=>{
    if(disposed||!view.isConnected)return;
-   const mounted=await host.mountFundTrackerWizardProgress(progressHost,{step,editing:view.querySelector('[data-frt-wizard-mode]')?.dataset.frtWizardMode==='edit'});
+   const mounted=await host.mountFundTrackerWizardProgress(progressHost,{step:getStep(),editing:view.querySelector('[data-frt-wizard-mode]')?.dataset.frtWizardMode==='edit'});
    if(disposed||!view.isConnected){mounted?.dispose();return;}
-   progress=mounted;progress?.update({step});
+   progress=mounted;markReadiness();
   }).catch(()=>{/* Native presentation remains complete when the optional bundle is unavailable. */});
  }
- return {getStep:()=>step,setStep(nextStep){if(Number.isInteger(nextStep)&&nextStep>=1&&nextStep<=3){step=nextStep;show();}},validate};
+ return {getStep,setStep(nextStep){if(Number.isInteger(nextStep)&&nextStep>=1&&nextStep<=3){setStep(nextStep);show();}},validate};
 }
 // Prefill only supported fields from a validated signed voucher.
 export function buildFRTRepeatDraft(voucher,requestDate){
@@ -283,7 +354,7 @@ export function restoreFRTWizardDraft(view,draft,{companies=[]}={}){
   departmentControl.value=FRT_DEPARTMENT_OPTIONS.includes(draft.department)?draft.department:'';
  }
  const fields=['companyCode','requestDate','dateNeeded','fundSource','checkNo',
-  'description','orderIntakeNo','recipientName','recipientBank',...PO_EXPENSE_FIELDS];
+  'description','orderIntakeNo','onBehalfOf','recipientName','recipientBank',...PO_EXPENSE_FIELDS];
  for(const name of fields){
   const control=form.elements.namedItem(name);
   if(control&&typeof draft[name]==='string'){
@@ -293,7 +364,9 @@ export function restoreFRTWizardDraft(view,draft,{companies=[]}={}){
    control.value=draft[name];
   }
  }
- host.innerHTML=draft.items.map((item,index)=>category(index+1,String(item?.category||''))).join('');
+ const solid=view.querySelector('[data-frt-wizard-host]')?.frtWizardController;
+ if(solid)solid.restoreExpenses(draft.items.map(item=>({category:String(item?.category||''),amount:String(item?.amount||'')})));
+ else host.innerHTML=draft.items.map((item,index)=>category(index+1,String(item?.category||''))).join('');
  for(const [index,item] of draft.items.entries()){
   const row=host.children[index];
   const categoryField=row?.querySelector('[name="expenseCategory"]');
@@ -306,6 +379,7 @@ export function restoreFRTWizardDraft(view,draft,{companies=[]}={}){
  }
  updateFRTFundSourcePreview(view);
  updateFRTRequestName(view);
+ view.dispatchEvent?.(new Event(FRT_WIZARD_SYNC));
  return true;
 }
 function ensureFRTSelectValue(select,value){
@@ -331,6 +405,7 @@ export function collectFRTWizardRequest(formData){
   ...collectPoExpenseReference(formData),
   recipientName:String(formData.get('recipientName')||''),recipientBank:String(formData.get('recipientBank')||''),
   recipientAccount:String(formData.get('recipientAccount')||''),
+  onBehalfOf:String(formData.get('onBehalfOf')||''),
   items
  };
 }

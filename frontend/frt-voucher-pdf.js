@@ -180,8 +180,8 @@ export function buildFRTVoucherDefinition(voucher){
   ...(voucher.bankExecution?.recorded?[
    {table:{widths:['*','*'],body:[
     [labelValue('Execution date',dateTime(voucher.bankExecution.executedAt)),
-     labelValue('Bank',voucher.bankExecution.bankName)],
-    [labelValue('Transaction reference',voucher.bankExecution.transactionReference),
+     labelValue(voucher.bankExecution.confirmationDetails!=null?'Transfer Confirmation Details':'Bank',voucher.bankExecution.confirmationDetails??voucher.bankExecution.bankName)],
+    [labelValue(voucher.bankExecution.confirmationDetails!=null?'Evidence format':'Transaction reference',voucher.bankExecution.confirmationDetails!=null?'Free-text confirmation':voucher.bankExecution.transactionReference),
      labelValue('Evidence recorded at',dateTime(voucher.bankExecution.recordedAt))]
    ]},layout:'noBorders'},
    {text:'Staff-recorded bank execution evidence; not independently verified by the bank.',

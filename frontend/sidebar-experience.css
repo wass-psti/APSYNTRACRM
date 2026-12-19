@@ -622,11 +622,6 @@ html[data-aps-monday-theme="dark"] #app .aps-sidebar .aps-sidebar-app-group {
     ) .main-content .tl-reference-portal-links,
   #app .shell:not(.sidebar-user-collapsed):has(
       .aps-sidebar:not(.aps-sidebar-searching)
-        [data-sidebar-app-group="fueltrans"].is-current-app
-        [aria-expanded="true"]
-    ) #fueltrans-native-host > section::part(fueltrans-sidebar),
-  #app .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching)
         [data-sidebar-app-group="employee-evaluation"].is-current-app
         [aria-expanded="true"]
     ) .main-content .ee-app [data-ee-tabs],
@@ -646,15 +641,6 @@ html[data-aps-monday-theme="dark"] #app .aps-sidebar .aps-sidebar-app-group {
         [aria-expanded="true"]
     ) .main-content .mrh-tracker-viewtabs:not(:has(button:not([data-action="mrh-add-view"],[data-action="mrh-show-items"]))) {
     display: none !important;
-  }
-}
-@media (min-width: 811px) {
-  #app .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching)
-        [data-sidebar-app-group="fueltrans"].is-current-app
-        [aria-expanded="true"]
-    ) #fueltrans-native-host > section::part(fueltrans-layout) {
-    grid-template-columns: minmax(0, 1fr) !important;
   }
 }
 @media (max-width: 810px) {

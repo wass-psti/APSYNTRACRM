@@ -174,7 +174,9 @@ export async function loadFRTVoucher({auth,api,workspaceId,requestId,companyCode
  }
  if(bankExecution&&bankExecution.recorded&&
   (!validTimestamp(bankExecution.executedAt)||!validTimestamp(bankExecution.deadlineAt)||
-   !text(bankExecution.bankName,120)||!text(bankExecution.transactionReference,180)))
+   (bankExecution.confirmationDetails!=null?
+    (typeof bankExecution.confirmationDetails!=='string'||!bankExecution.confirmationDetails.trim()||bankExecution.bankName!==null||bankExecution.transactionReference!==null):
+    (!text(bankExecution.bankName,120)||!text(bankExecution.transactionReference,180)))))
   throw fail('Bank execution snapshot is inconsistent.',409,'FRT_VOUCHER_BANK_SNAPSHOT_INVALID');
 
  signal?.throwIfAborted();

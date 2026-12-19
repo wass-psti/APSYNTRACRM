@@ -1,9 +1,11 @@
 name: CP-CRM-URM-INTEGRITY-03C Controlled Projection Source
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 on:
   pull_request:
     paths:
       - 'supabase/migrations/*cp_crm_urm_integrity_03c_projection_parity.sql'
-      - 'supabase/migration-source-manifest.json'
       - 'sql/cp-crm-urm-integrity-03c-projection-rollback.sql'
       - 'frontend/tests/cp-crm-urm-integrity-03c.test.mjs'
       - '.github/workflows/cp-crm-urm-integrity-03c-projection.yml'

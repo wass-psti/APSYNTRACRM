@@ -270,7 +270,7 @@ test('Approvals reference is mounted while decision statistics fail closed',()=>
 test('LightFuels route has reference sections but never infers transactional queue from board items',()=>{
  const html=renderFuelTrackV3Application({detail:fixture(),section:'lightfuels'});
  for(const title of ['LightFuels','Fuel attendant reminder','Active Queue',
-  'Session Done','Total Processed','Recently Completed','Refueling workflow requirements',
+  'Completed Today','Total Processed','Recently Completed','Refueling workflow requirements',
   'Mark as Refueling Done','Enter Refueling & Receipt Details'])
   assert.ok(html.includes(title),title);
  assert.match(html,/data-action="refresh-board"/);
@@ -295,12 +295,12 @@ test('Activity route renders signed audit reference and no fabricated Monday eve
  assert.match(app,/case 'ft3-activity-export'/);
 });
 
-test('signed LightFuels mounts two-step refueling dialog only for Admin and valid current states',()=>{
+test('signed LightFuels mounts two-step refueling dialog for Admin and request owners',()=>{
  const id='55555555-5555-4555-8555-555555555555';
  const summary={total:1,submitted:0,approved:1,rejected:0,refuelingDone:0,completed:0,
   approvedToday:0,rejectedToday:0,decisionsToday:0,pendingCount:0,
   activeQueue:1,completedToday:0,overdueCount:0};
- const record={id,kind:'vehicle',details:{plate:'GAN 8289'},state:'approved',
+ const record={id,kind:'vehicle',details:{plate:'GAN 8289'},requested_by:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',state:'approved',
   revision:3,requestor_name:'Requester',created_at:'2026-11-10T16:50:14Z'};
  const snapshot={status:'VERIFIED_READ',boardId:BOARD,workspaceId:W,role:'Admin',
   rows:[record],summary};
@@ -317,7 +317,23 @@ test('signed LightFuels mounts two-step refueling dialog only for Admin and vali
  assert.match(detail,/id="ft3-refuel-details-form"/);
  assert.match(detail,/Receipt \/ Photo/);
  assert.match(detail,/Save & Complete/);
+ const userSnapshot={...snapshot,role:'User',rows:[{...record,is_mine:true}],
+  myRows:[{...record,is_mine:true}],personalSummary:summary,
+  sharedSummaryStatus:'VERIFIED_SHARED_SUMMARY_READ'};
  const user=renderFuelTrackV3Application({detail:fixture(),section:'lightfuels',
-  backend:{snapshot:{...snapshot,role:'User'},refuelingDialog:dialog}});
- assert.doesNotMatch(user,/role="dialog" aria-modal="true"/);
+  backend:{snapshot:userSnapshot,refuelingDialog:dialog}});
+ assert.match(user,/role="dialog" aria-modal="true"/);
+ assert.match(user,/data-action="ft3-refuel-confirm"/);
+ assert.match(user,/My refueling requests/);
+ const userScreen=fuelTrackV3ApplicationView({detail:fixture(),section:'lightfuels',
+  backend:{snapshot:userSnapshot,refuelingDialog:dialog}});
+ assert.equal(userScreen.lightFuelsActionsEnabled,true);
+ assert.equal(userScreen.lightFuelsDeleteEnabled,false);
+ const userDeleteState=fuelTrackV3ApplicationView({detail:fixture(),section:'lightfuels',backend:{snapshot:userSnapshot,
+  deleteSelectedIds:[record.id],deleteConfirm:{ids:[record.id]},deleteCleanupPaths:['fueltrack/receipts/test.png']}});
+ assert.deepEqual(userDeleteState.deleteSelectedIds,[]);
+ assert.equal(userDeleteState.deleteConfirm,null);
+ assert.deepEqual(userDeleteState.deleteCleanupPaths,[]);
+ const adminScreen=fuelTrackV3ApplicationView({detail:fixture(),section:'lightfuels',backend:{snapshot}});
+ assert.equal(adminScreen.lightFuelsDeleteEnabled,true);
 });

@@ -36,6 +36,7 @@ const actionIcons: Record<string, AppIconName> = {
   "tradelink-document-request-revision": "edit",
   "tradelink-document-review": "file-check",
   "tradelink-document-review-stage": "user-check",
+  "tradelink-document-repeat": "file-plus",
   "tradelink-document-revision-open": "folder-open",
   "tradelink-document-revision-print": "print",
   "tradelink-document-status-update": "refresh",

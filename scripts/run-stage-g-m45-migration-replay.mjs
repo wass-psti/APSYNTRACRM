@@ -258,6 +258,20 @@ function validateSource() {
       '20261216103324', // CP-FRT-LIQUIDATION-01C; applied after the frozen 2026-12-05 baseline, excluded from historical replay
       '20261216145215', // CP-FRT-APPROVAL-WORKFLOW-01A; registered after the frozen 2026-12-05 baseline, not yet production-applied
       '20261216180000', // TimeTracker Change Shift (PR #1618) postdates the frozen production ledger
+      '20261216180001', // CP-FRT-APPROVAL-WORKFLOW-01A.6 Finance Manager parity; postdates the frozen production ledger
+      '20261216180002', // CP-FRT-APPROVAL-WORKFLOW-02A; registered forward candidate outside the frozen historical baseline
+      '20261216190000', // FuelTrans ticket notifications (PR #1633) postdate the frozen production ledger
+      '20261216234255', // Fund Tracker native resolver was applied after the frozen 2026-12-05 ledger
+      '20261217120000', // FuelTrans shift attendance (PR #1652) postdates the frozen 2026-12-05 ledger
+      '20261217200000', // CP-FRT request controls 02A postdates the frozen 2026-12-05 ledger
+      '20261217210000', // CP-TT-CLOCKOUT-CONFIRM-01; additive clock-out evidence postdates the frozen 2026-12-05 ledger
+      '20261217064138', // CP-FRT transfer confirmation plain-text RPC; applied after the frozen 2026-12-05 baseline
+      '20261217150000', // CP-FT-DELETE-01A; registered after the frozen 2026-12-05 baseline, excluded from historical replay
+      '20261217170000', // CP-FRT-VIS-02; additive cursor pagination registered after the frozen 2026-12-05 baseline
+      '20261219100000', // FuelTrack versioned shared summary candidate, outside frozen historical replay
+      '20261219154335', // Native Order Intake monetary precision; outside frozen historical replay
+      '20261219125321', // FuelTrack owner refueling and receipt workflow; applied after the frozen 2026-12-05 baseline
+      '20261217174500', // CP-TL-DESCRIPTION-CAPACITY-01A; registered after the frozen 2026-12-05 baseline, excluded from historical replay
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))

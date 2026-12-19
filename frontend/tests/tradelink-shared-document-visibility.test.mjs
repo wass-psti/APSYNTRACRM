@@ -67,6 +67,23 @@ test('ordinary TradeLink users render the shared All Documents collection withou
  assert.match(html,/data-action="tradelink-document-print"[^>]*disabled/);
 });
 
+test('ordinary shared readers can print Approved documents without creator, reviewer or manager capabilities',()=>{
+ const rows=[{...page.rows[0],workflowState:'approved'},page.rows[1]];
+ const view={...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',
+  rows,sharedVisibility:true,assignedOnly:false};
+ const html=renderTradeLinkDocumentRepository({
+  detail:{board,groups:[],columns:[]},workspaceId:workspace,view,
+  canManage:false,canReview:false,canCreate:false,actorEmail:'viewer@example.test'
+ });
+ const approvedButton=html.match(new RegExp('<button[^>]*data-action="tradelink-document-print"[^>]*data-id="'+firstId+'"[^>]*>'))?.[0];
+ const draftButton=html.match(new RegExp('<button[^>]*data-action="tradelink-document-print"[^>]*data-id="'+secondId+'"[^>]*>'))?.[0];
+ assert.ok(approvedButton,'shared reader receives the Approved document print action');
+ assert.doesNotMatch(approvedButton,/disabled/);
+ assert.ok(draftButton,'shared reader still sees the unapproved document action');
+ assert.match(draftButton,/disabled/);
+ assert.doesNotMatch(html,/Delete Selected|Hide Selected|Unhide Selected/);
+});
+
 test('ordinary assigned reviewers receive the standard document menu while retaining their validation action',()=>{
  const assigned={...row(firstId,'Q-REVIEW-001','Original Creator One'),
   assignedStage:'secondary',approvalPolicy:'standard-dual-v1',primaryAt:null,secondaryAt:null,workflowState:'for-approval'};
@@ -216,12 +233,13 @@ test('TradeLink document menu correction is delivered through versioned applicat
  const application=readFileSync(new URL('../tradelink-application.js',import.meta.url),'utf8');
  const creator='cp-tl-creator-attribution-01-20261127-01';
  const selection='cp-tl-account-approval-01-20261202-01';
+ const repeatRelease='cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216';
  const entryVersion=index.split('frontend/app.js?v=')[1]?.split('"')[0];
  assert.ok(entryVersion?.includes(creator)&&entryVersion?.includes(selection));
- assert.ok(app.includes('tradelink-ui.js?v='+selection));
- assert.ok(app.includes('tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01'));
- assert.ok(ui.includes('tradelink-application.js?v='+selection));
- assert.ok(application.includes('tradelink-draft-workspace.js?v='+selection));
+ assert.ok(app.includes('tradelink-ui.js?v='+selection+'-'+repeatRelease));
+ assert.ok(app.includes('tradelink-draft-workspace.js?v='+selection+'-'+repeatRelease));
+ assert.ok(ui.includes('tradelink-application.js?v='+selection+'-'+repeatRelease));
+ assert.ok(application.includes('tradelink-draft-workspace.js?v='+selection+'-'+repeatRelease));
 });
 
 test('shared reconciliation and deep links use shared read without altering paged rows',()=>{

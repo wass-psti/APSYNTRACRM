@@ -152,8 +152,7 @@ function ReceiptInformation({ receiptHref }: { receiptHref: string | null }) {
     <div className="ft3-new-field ft3-new-wide ft3-new-receipt-info">
       <span>Receipt Photo (Optional — after refueling)</span>
       <p>
-        Submit this fuel request first. Once approved and marked Refueling Done,
-        an authorized Admin can upload the private receipt in LightFuels.
+        Submit this fuel request first. Once approved, you can mark your own request Refueling Done, record the actual amount and fuel quantity, and attach the private receipt in LightFuels. Admins can still assist with workspace requests.
       </p>
       {receiptHref ? (
         <a className="ft3-receipt-action" href={receiptHref}>
@@ -188,7 +187,7 @@ function NextSteps() {
           <span>03</span>
           <div>
             <strong>Refuel and receipt</strong>
-            <p>After refueling, the authorized Admin records the transaction and receipt in LightFuels.</p>
+            <p>After refueling, the request owner can record the transaction and attach the receipt to their own request in LightFuels. Admins retain workspace-wide processing.</p>
           </div>
         </li>
       </ol>

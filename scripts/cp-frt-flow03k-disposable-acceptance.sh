@@ -157,5 +157,6 @@ psql_in -q < supabase/migrations/20261020022044_m19511_order_intake_create_rpc_p
 psql_in -q < supabase/migrations/20261022093930_order_intake_update_details_authorized_20261022.sql
 psql_in -q < supabase/migrations/20261023032352_order_intake_idempotent_create.sql
 psql_in -q < supabase/migration-candidates/cp-frt-oi-po-vat-01b-vat-classification.sql
+psql_in -q < supabase/migrations/20261219154335_cp_oi_native_monetary_precision_01a.sql
 psql_in < sql/tests/cp-frt-oi-po-vat-01b-vat-disposable.sql
 echo "CP-FRT-OI-PO-VAT-01B classified VAT disposable acceptance PASS."

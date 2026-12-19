@@ -39,16 +39,40 @@ test('comment write reuses frt_add_comment exactly once and validates receipt',a
 test('audit reader uses safe company request list, scoped RPC filters and bounded pagination',async()=>{
  const requests=[{id:requestId,workspace_id:workspaceId,company_code:'WASS',title:'Office supplies',voucher_no:'DV-WASS-001',status:'DONE',liquidation_status:'NOT_SUBMITTED',filing_status:'NOT_FILED'}];
  const fixture=authWith([event]);const calls=[];
- const api={rpc:async(name,args)=>{calls.push({name,args});return name==='frt_board_list_safe'?requests:[event];}};
+ const api={rpc:async(name,args)=>{calls.push({name,args});return name==='frt_board_list_page_safe'?{rows:requests,totalCount:requests.length,hasMore:false,nextCursor:null}:[event];}};
  const page=await loadFRTAuditPage({auth:fixture.auth,api,workspaceId,companyCode:'WASS',search:'office supplies',offset:50,limit:50});
  assert.equal(page.events.length,1);assert.equal(page.requests[0].voucher,'DV-WASS-001');
- assert.deepEqual(calls,[{name:'frt_board_list_safe',args:{p_workspace_id:workspaceId,p_company:'WASS',p_search:''}},
+ assert.deepEqual(calls,[{name:'frt_board_list_page_safe',args:{p_workspace_id:workspaceId,p_company:'WASS',p_search:'',p_after_created_at:null,p_after_id:null,p_limit:100}},
  {name:'frt_reference_read',args:{p_workspace_id:workspaceId,p_kind:'audit',p_company:'WASS',p_request_id:null,p_action:'',p_search:'office supplies',p_limit:51,p_offset:50}}]);
+});
+test('collaboration audit association accepts a complete company index beyond 100 requests',async()=>{
+ const requests=Array.from({length:125},(_,i)=>({
+  id:'55555555-5555-4555-8555-'+String(i+1).padStart(12,'0'),
+  workspace_id:workspaceId,company_code:'WASS',title:'Request '+i,voucher_no:'DV-'+i,
+  status:'PENDING_APPROVAL',liquidation_status:'NOT_SUBMITTED',filing_status:'NOT_FILED',
+  created_at:'2026-12-17T00:00:00.000Z'
+ }));
+ const calls=[];
+ const auditEvent={...event,fund_request_id:requests[0].id};
+ const api={rpc:async(name,args)=>{
+  calls.push({name,args});
+  if(name!=='frt_board_list_page_safe')return [auditEvent];
+  const start=args.p_after_id?requests.findIndex(row=>row.id===args.p_after_id)+1:0;
+  const rows=requests.slice(start,start+args.p_limit);
+  const hasMore=start+rows.length<requests.length;
+  return {rows,totalCount:125,hasMore,nextCursor:hasMore?
+   {createdAt:rows.at(-1).created_at,id:rows.at(-1).id}:null};
+ }};
+ const page=await loadFRTAuditPage({auth:{isSignedIn:true},api,workspaceId,companyCode:'WASS'});
+ assert.equal(page.requests.length,125);
+ assert.equal(page.complete,true);
+ assert.equal(page.totalRequestCount,125);
+ assert.equal(page.events.length,1);
 });
 test('audit filters selected request and action, rejecting a request outside the company',async()=>{
  const fixture=authWith([event]);const calls=[];
- const api={rpc:async(name,args)=>{calls.push({name,args});return name==='frt_board_list_safe'?
- [{id:requestId,workspace_id:workspaceId,company_code:'WASS',title:'Request',voucher_no:null,status:'PENDING_APPROVAL',liquidation_status:'NOT_SUBMITTED',filing_status:'NOT_FILED'}]:[event];}};
+ const api={rpc:async(name,args)=>{calls.push({name,args});return name==='frt_board_list_page_safe'?
+ {rows:[{id:requestId,workspace_id:workspaceId,company_code:'WASS',title:'Request',voucher_no:null,status:'PENDING_APPROVAL',liquidation_status:'NOT_SUBMITTED',filing_status:'NOT_FILED'}],totalCount:1,hasMore:false,nextCursor:null}:[event];}};
  await loadFRTAuditPage({auth:fixture.auth,api,workspaceId,companyCode:'WASS',requestId,action:'REQUEST_CREATED'});
  assert.equal(calls[1].args.p_request_id,requestId);assert.equal(calls[1].args.p_action,'REQUEST_CREATED');
  await assert.rejects(loadFRTAuditPage({auth:fixture.auth,api,workspaceId,companyCode:'WASS',requestId:otherId}),/not in the current company list/);
@@ -159,6 +183,7 @@ test('FRT collaboration UI wiring uses existing comment RPC and no new notificat
  assert.match(data,/frt_add_comment/);
  assert.match(data,/frt_bank_execution_snapshot/);
  assert.match(html,/data-frt-section="notifications"/);
+ assert.match(app,/if\(section==='notifications'\)\{await openFRTNotificationsDialog\(\)/);
  assert.doesNotMatch(app,/frt_create_notification|frt_notifications/);
  assert.doesNotMatch(app,/frt_get_request|frt_list_requests/);
 });
@@ -213,6 +238,7 @@ test('approval audit retains structured decision fields and notifications distin
 test('approval notifications use current signed stage and existing role without inferring release',()=>{
  const requests=[{requestId:'finance',approvalStage:'pending_finance_approval',voucher:'A',title:'Finance'},{requestId:'gm',approvalStage:'pending_gm_approval',voucher:'B',title:'GM'},{requestId:'legacy',status:'DONE',voucher:'C',title:'Legacy'}];
  assert.deepEqual(projectFRTNotifications({requests,approvalRole:'GENERAL_MANAGER'}).map(n=>n.requestId),['finance','gm']);
+ assert.deepEqual(projectFRTNotifications({requests,approvalRole:'FINANCE_MANAGER'}).map(n=>n.requestId),['finance']);
  assert.deepEqual(projectFRTNotifications({requests,approvalRole:'FINANCE_APPROVER'}).map(n=>n.requestId),['finance']);
  assert.deepEqual(projectFRTNotifications({requests,approvalRole:'REQUESTOR'}),[]);
 });

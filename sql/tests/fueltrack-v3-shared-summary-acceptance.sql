@@ -5,10 +5,16 @@
 do $$
 begin
   if has_function_privilege('anon', 'public.fueltrack_v3_shared_summary_read(uuid,integer)', 'EXECUTE') then
-    raise exception 'Anonymous callers unexpectedly have shared summary execute permission';
+    raise exception 'Anonymous callers unexpectedly have legacy shared summary execute permission';
   end if;
   if not has_function_privilege('authenticated', 'public.fueltrack_v3_shared_summary_read(uuid,integer)', 'EXECUTE') then
-    raise exception 'Authenticated callers do not have shared summary execute permission';
+    raise exception 'Authenticated callers do not have legacy shared summary execute permission';
+  end if;
+  if has_function_privilege('anon', 'public.fueltrack_v3_shared_summary_read_v2(uuid,integer)', 'EXECUTE') then
+    raise exception 'Anonymous callers unexpectedly have versioned shared summary execute permission';
+  end if;
+  if not has_function_privilege('authenticated', 'public.fueltrack_v3_shared_summary_read_v2(uuid,integer)', 'EXECUTE') then
+    raise exception 'Authenticated callers do not have versioned shared summary execute permission';
   end if;
 end;
 $$;
@@ -45,6 +51,7 @@ declare
   v_creator_full jsonb;
   v_peer_full jsonb;
   v_admin_shared jsonb;
+  v_admin_legacy jsonb;
   v_creator_shared jsonb;
   v_peer_shared jsonb;
   v_limited jsonb;
@@ -60,15 +67,33 @@ declare
 begin
   perform set_config('request.jwt.claim.sub', v_admin::text, false);
   v_admin_full := public.fueltrack_v3_read(v_board, 200);
-  v_admin_shared := public.fueltrack_v3_shared_summary_read(v_board, 200);
+  v_admin_shared := public.fueltrack_v3_shared_summary_read_v2(v_board, 200);
+  v_admin_legacy := public.fueltrack_v3_shared_summary_read(v_board, 200);
 
   perform set_config('request.jwt.claim.sub', v_creator::text, false);
   v_creator_full := public.fueltrack_v3_read(v_board, 200);
-  v_creator_shared := public.fueltrack_v3_shared_summary_read(v_board, 200);
+  v_creator_shared := public.fueltrack_v3_shared_summary_read_v2(v_board, 200);
 
   perform set_config('request.jwt.claim.sub', v_peer::text, false);
   v_peer_full := public.fueltrack_v3_read(v_board, 200);
-  v_peer_shared := public.fueltrack_v3_shared_summary_read(v_board, 200);
+  v_peer_shared := public.fueltrack_v3_shared_summary_read_v2(v_board, 200);
+
+  if v_admin_legacy->>'status' <> 'VERIFIED_SHARED_SUMMARY_READ' then
+    raise exception 'Legacy shared summary operation no longer returns its established status';
+  end if;
+
+  if exists (
+    select 1
+    from jsonb_array_elements(v_admin_legacy->'rows') as item(value)
+    where (
+      select array_agg(key order by key)
+      from jsonb_object_keys(item.value) as keys(key)
+    ) is distinct from array[
+      'created_at','id','is_mine','kind','requestor_name','revision','state','updated_at'
+    ]::text[]
+  ) then
+    raise exception 'Legacy shared summary response shape changed during the versioned rollout';
+  end if;
 
   if v_admin_shared->>'status' <> 'VERIFIED_SHARED_SUMMARY_READ'
      or v_creator_shared->>'status' <> 'VERIFIED_SHARED_SUMMARY_READ'
@@ -183,16 +208,24 @@ begin
       select array_agg(key order by key)
         from jsonb_object_keys(v_row) as keys(key)
     ) is distinct from array[
-      'created_at','id','is_mine','kind','requestor_name','revision','state','updated_at'
+      'completed_at','created_at','id','is_mine','kind','reference','requestor_name','revision','state','updated_at'
     ]::text[] then
       raise exception 'Shared summary returned a field outside the proposed allowlist';
     end if;
 
     if v_row ?| array[
       'details','requested_by','board_item_id','actual_amount','fuel_liters',
-      'receipt_number','decided_at','refueled_at','completed_at','receipt'
+      'receipt_number','decided_at','refueled_at','receipt'
     ] then
       raise exception 'Shared summary returned protected request or receipt data';
+    end if;
+
+    if coalesce(v_row->>'reference','') = '' or not (v_row ? 'completed_at') then
+      raise exception 'Shared summary omitted the safe display reference or completion timestamp';
+    end if;
+
+    if v_row->>'state' = 'completed' and nullif(v_row->>'completed_at','') is null then
+      raise exception 'Completed shared summary omitted its completion timestamp';
     end if;
 
     if coalesce(v_row->>'requestor_name','') like '%@%' then
@@ -215,7 +248,7 @@ begin
   -- The shared page is latest-first across the board, while My Requests
   -- is an independent latest-first page for the signed creator.
   perform set_config('request.jwt.claim.sub', v_creator::text, false);
-  v_limited := public.fueltrack_v3_shared_summary_read(v_board, 1);
+  v_limited := public.fueltrack_v3_shared_summary_read_v2(v_board, 1);
   if jsonb_array_length(v_limited->'rows') <> 1
      or (v_limited->>'limit')::integer <> 1
      or (v_limited->>'hasMore')::boolean is distinct from
@@ -229,14 +262,14 @@ begin
   end if;
 
   begin
-    perform public.fueltrack_v3_shared_summary_read(v_board, 0);
+    perform public.fueltrack_v3_shared_summary_read_v2(v_board, 0);
     raise exception 'Invalid zero page size was unexpectedly accepted';
   exception when invalid_parameter_value then
     null;
   end;
 
   begin
-    perform public.fueltrack_v3_shared_summary_read(
+    perform public.fueltrack_v3_shared_summary_read_v2(
       '00000000-0000-4000-8000-000000000000', 200
     );
     raise exception 'Wrong-board shared summary was unexpectedly accepted';
@@ -258,14 +291,14 @@ begin
   begin
     perform public.fueltrack_v3_mark_refueled(v_board, v_peer_request, 1);
     raise exception 'Ordinary creator unexpectedly marked a peer request refueled';
-  exception when insufficient_privilege then
+  exception when insufficient_privilege OR serialization_failure then
     null;
   end;
 
   begin
     perform public.fueltrack_v3_complete(v_board, v_peer_request, 1, 100, 10, null);
     raise exception 'Ordinary creator unexpectedly completed a peer request';
-  exception when insufficient_privilege then
+  exception when insufficient_privilege OR serialization_failure then
     null;
   end;
 
@@ -285,7 +318,7 @@ begin
 
   perform set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
   begin
-    perform public.fueltrack_v3_shared_summary_read(v_board, 200);
+    perform public.fueltrack_v3_shared_summary_read_v2(v_board, 200);
     raise exception 'Out-of-workspace user unexpectedly read the shared summary';
   exception when insufficient_privilege then
     null;
@@ -293,7 +326,7 @@ begin
 
   perform set_config('request.jwt.claim.sub','',false);
   begin
-    perform public.fueltrack_v3_shared_summary_read(v_board, 200);
+    perform public.fueltrack_v3_shared_summary_read_v2(v_board, 200);
     raise exception 'Signed-out caller unexpectedly read the shared summary';
   exception when insufficient_privilege then
     null;

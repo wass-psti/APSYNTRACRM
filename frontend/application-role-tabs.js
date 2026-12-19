@@ -53,3 +53,20 @@ export function auxiliaryAccessModuleForState(state,application){
  return application?.routeKind==='auxiliary'&&Object.hasOwn(views,id)&&
   state?.view===views[id]?id:null;
 }
+
+/** Migrated app roles belong to the registered application route, not its board alias. */
+export function nativeRoleModuleForMountedRoute(state,application,hash){
+ if(!application||application.routeKind==='board')return null;
+ const section=value=>String(value||'').split('?')[0].replace(/^#\/?/,'').split('/')[0];
+ if(!section(application.route)||section(application.route)!==section(hash))return null;
+ const moduleId=nativeRoleModuleForApplication(application);
+ if(moduleId==='material-request-hub')
+  return state?.view==='board'&&state?.tab==='sourcing'&&!state.error?moduleId:null;
+ if((moduleId==='order-intake'&&state?.view==='order-intake')||
+    (moduleId==='toolbox-issues'&&state?.view==='talkbox')||
+    (moduleId==='employee-eval'&&state?.view===EMPLOYEE_EVALUATION_SECTION)||
+    (moduleId==='tool-traceability'&&state?.view===TOOL_TRACEABILITY_SECTION)||
+    STANDALONE_APPLICATION_MODULES.some(([flag,id])=>id===moduleId&&state?.[flag]===true))
+  return moduleId;
+ return null;
+}

@@ -125,7 +125,7 @@ test('application keeps authoritative context read before overlapping the indepe
  const scope=app.slice(app.indexOf('async function refreshWorkspace(){'),app.indexOf('async function loadUserRoleManagement(){'));
  const context=scope.indexOf("await startupCriticalPath.measure('workspace-context',()=>db.context(");
  assert.ok(context>=0&&context<scope.indexOf('await readWorkspaceStartup('));
- assert.match(scope,/listBoards:\(\)=>startupCriticalPath\.measure\('board-list',\(\)=>db\.boards\('active'\)\)/);
+ assert.match(scope,/listBoards:\(\)=>skipCatalog\?Promise\.resolve\(\[\]\):startupCriticalPath\.measure\('board-list',\(\)=>db\.boards\('active'\)\)/);
  assert.match(scope,/verifyBootstrap:\(\)=>startupCriticalPath\.measure\('bootstrap-role',\(\)=>roleConfig\.bootstrapVerified\(\)\)/);
  assert.match(scope,/verifyAdmin:\(\)=>startupCriticalPath\.measure\('admin-role',\(\)=>roleConfig\.adminVerified\(\)\)/);
  assert.match(scope,/state\.adminVerified=adminVerified/);

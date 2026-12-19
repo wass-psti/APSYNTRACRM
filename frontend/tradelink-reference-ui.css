@@ -882,7 +882,7 @@
  background:#eef3ff;border-color:#cbd8ff;color:#244abe;
 }
 /* All Documents actions: one layout for the React host and native fallback. */
-.tl-reference-portal .tl-ref-actions-menu:popover-open{
+.tl-reference-portal .tl-ref-actions-menu:is(:popover-open,[data-tl-actions-fallback][open]){
  --tl-menu-background:var(--tl-ui-panel,#fff);
  --tl-menu-text:var(--tl-ui-text,#24324a);
  --tl-menu-border:var(--tl-ui-border,#dfe5ef);
@@ -899,6 +899,20 @@
  background:var(--tl-menu-background);color:var(--tl-menu-text);
  box-shadow:0 12px 34px #17294229;
  text-align:start;white-space:normal;font-size:13px;line-height:1.35;
+}
+/* A failed top-layer placement still exposes the same record's actions. */
+.tl-reference-portal .tl-ref-actions-menu[data-tl-actions-fallback][open]{
+ position:fixed;inset:0;margin:auto;height:max-content;
+ width:min(310px,calc(100vw - 24px));max-height:min(560px,calc(100dvh - 24px));
+ position-anchor:none;position-area:none;position-try-fallbacks:none;
+}
+.tl-reference-portal .tl-ref-actions-menu[data-tl-actions-fallback]::backdrop{
+ background:#0f172a66;
+}
+.tl-reference-portal .tl-ref-actions-menu .tl-ref-action-dismiss{display:none}
+.tl-reference-portal .tl-ref-actions-menu[data-tl-actions-fallback] .tl-ref-action-dismiss{display:block}
+.tl-reference-portal .tl-ref-actions-menu[data-tl-actions-fallback] [data-tl-actions-close]{
+ display:flex;justify-content:center;width:100%;border:1px solid var(--tl-menu-border);
 }
 .tl-reference-portal .tl-ref-actions-menu .tl-draft-actions{
  display:grid;grid-template-columns:minmax(0,1fr);gap:4px;
@@ -939,7 +953,7 @@
 .tl-reference-portal .tl-ref-actions-menu small{
  display:block;min-width:0;padding:3px 9px;color:var(--tl-menu-muted);white-space:normal;
 }
-html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-ref-actions-menu:popover-open{
+html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-ref-actions-menu:is(:popover-open,[data-tl-actions-fallback][open]){
  --tl-menu-background:var(--tl-ui-panel,#171e29);
  --tl-menu-text:var(--tl-ui-text,#edf2f9);
  --tl-menu-border:var(--tl-ui-border,#3c4a5e);

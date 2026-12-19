@@ -2,8 +2,8 @@ import {renderCreateTicketForm,renderStationLocation} from './create-ticket-view
 import {SOURCE_CREATE_STEPS} from './ticket-create16.js';
 import {renderBoardLoading} from '../board/presentation/loading.js';
 import {registeredRoleName} from '../registered-role-name.js';
-import {select,verifiedUser,signOut,clearSession,insertTicket,listTickets,countTickets,readTicket,readCollection,updateTicket,markNotificationRead,readAllTicketsForSnapshot,countAllTicketsForSnapshot,updateFuelTransMembership,readTrustedTicketHistory,readFreshFuelTransMembership,findActiveTicketDuplicates,callRoleRpc} from './supabase-client.js';
-import {normalizeRoster01,indexRoleMember01,matchesRoleMember01,renderRoleConfiguration01,renderShiftHandover01,shiftState01,roleLabel01,avatar01} from './roles01.js';
+import {select,verifiedUser,signOut,clearSession,insertTicket,listTickets,countTickets,readTicket,readCollection,updateTicket,readAllTicketsForSnapshot,countAllTicketsForSnapshot,updateFuelTransMembership,readTrustedTicketHistory,readFreshFuelTransMembership,findActiveTicketDuplicates,callRoleRpc} from './supabase-client.js';
+import {normalizeRoster01,indexRoleMember01,matchesRoleMember01,renderRoleConfiguration01,renderShiftHandover01,normalizeShiftAttendance47,shiftState01,roleLabel01,avatar01} from './roles01.js?v=cp-ft-shift-attendance-47-20261217';
 import {canTransition,canClaim,canAcceptAssigned,canHandover,canArchive,canOperate,mayReadAdministration,buildChange} from './workflow-domain.js';
 import {FUELTRANS_ROLES,MEMBER_STATUSES,validateMembershipChange,usesCentralMembershipAccess,membershipFormAccess,canDelegate,buildDelegation} from './membership-domain.js';
 import {listEvidence,uploadEvidence,signedEvidenceUrl} from './storage-client.js';
@@ -22,8 +22,10 @@ import {validateCreateEvidence,uploadCreatedTicketEvidence,creationEvidenceMessa
 import {validateBatchStations,stationTicketTitle,runSequentialTicketBatch,batchOutcomeMessage} from './batch-create19.js';
 import {reconcileUncertainTicket,validateUncertainReceipt} from './ticket-reconcile21.js';
 import {TICKET_DELETION_ROLES,executeSoftDelete,executeRestore} from './ticket-delete23.js';
-import {callTicketDeletionRpc,callStationRpc,callAnalyticsRpc,readRecentTicketEvents,insertTicketNotifications,startSession29,touchSession29} from './supabase-client.js';
-import {isRegistryMissing,unavailableRegistry,parseStationRegistry,renderStationManager,renderStationList,validateStationHeader,validateAnyDesk,validateDocumentLink,validateDocumentFile,readVariablesForm,validateVariables,STATION_DOCUMENT_MAX_BYTES} from './station-manager01.js';
+import {readNextTicketId,manilaYear} from './ticket-id39.js';
+import {lucideMarkup} from '../lucide-icons.js?v=cp-ft-shell-46-20261217';
+import {callTicketDeletionRpc,callStationRpc,callAnalyticsRpc,readRecentTicketEvents,startSession29,touchSession29} from './supabase-client.js';
+import {isRegistryMissing,unavailableRegistry,parseStationRegistry,mergeStationIntoRegistry,missingStationFields,renderStationManager,renderStationList,validateStationHeader,validateAnyDesk,validateDocumentLink,validateDocumentFile,readVariablesForm,validateVariables,STATION_DOCUMENT_MAX_BYTES} from './station-manager01.js';
 import {bulkDelete,recoveryPage} from './ticket-bulk24.js';
 import {projectRecovery25,permanentDelete25} from './recovery25.js';
 import {REFRESH_OPTIONS25,DEFAULT_REFRESH25,normalizeRefresh25,canAutoRefresh25,refreshLabel25,AUTO_ROUTES25} from './refresh-policy25.js';
@@ -31,7 +33,7 @@ import {createDirtyControlTracker} from './refresh-guard.js';
 import {canViewClaimed,defaultListFilters,buildListQuery,countQuery,buildActiveBadgeQuery,badgeTone,ticketViewModel,activityTimeline,groupDigits,relativeAge,longDateTime} from './queue-view26.js';
 import {stationOptionsFor,findStationOption,stationSelectOptions,registryFallbackNote,stationLocationFor} from './station-select27.js';
 import {defaultClaimScope,normalizeClaimScope,claimantDirectory,matchClaimants,claimScopeClause,assigneeSearchClause,applyClaimScope,claimScopeLabel} from './queue-claimed28.js';
-import {buildTicketNotifications,unreadCount} from './ticket-notify29.js';
+import {administration,bindAdministration} from './administration39.js';
 import {isActivityViewMissing,projectActivity,legacyAuditRow,activityCounts} from './activity-audit30.js';
 import {markViewEnter} from './view-motion32.js';
 import {newSessionId,summarizePresence,sessionState,ONLINE_WINDOW_MS,sinceLabel,HEARTBEAT_MS} from './presence29.js';
@@ -95,7 +97,7 @@ const refreshFromHost=()=>{
  void go(state.route,{preserveNotice:true});
 };
 root.addEventListener('apsyntra:refresh',refreshFromHost);
-let state={user:null,memberships:[],active:null,route:'dashboard',tickets:[],total:0,page:0,filter:'',status:'all',archived:false,clientFilter:'all',priorityFilter:'all',systemFilter:'all',queueFrom:'',queueTo:'',queueSort:'recent',detail:null,stats:null,busy:false,notice:'',workflowPage:0,viewPage:0,workflowScope:'all',issuePage:0,reportTab:'executive',reportWindow:{from:'',to:''},reportClient:'all',stationPage:0,stationClient:'all',stationIdSearch:'',lists:{queue:defaultListFilters(),claimed:defaultListFilters()},queueBadge:null,notifyBadge:null,detailReturn:'tickets'};
+let state={user:null,memberships:[],active:null,route:'dashboard',tickets:[],total:0,page:0,filter:'',status:'all',archived:false,clientFilter:'all',priorityFilter:'all',systemFilter:'all',queueFrom:'',queueTo:'',queueSort:'recent',detail:null,stats:null,busy:false,notice:'',workflowPage:0,viewPage:0,workflowScope:'all',issuePage:0,reportTab:'executive',reportWindow:{from:'',to:''},reportClient:'all',stationPage:0,stationClient:'all',stationIdSearch:'',lists:{queue:defaultListFilters(),claimed:defaultListFilters()},queueBadge:null,detailReturn:'tickets'};
 const val=(x)=>h(x);const knownRoutes=new Set(['dashboard','tickets','create-ticket','reports','my-claimed','handover','station-history','notifications','admin','users','memberships','sessions','audit','logo-files','disaster-recovery']);
 const escAttr=val;const role=()=>state.active?.role;
 function say(message){state.notice=message;const alert=document.getElementById('feedback');if(alert){alert.textContent=message;alert.hidden=!message;}}
@@ -140,7 +142,7 @@ const navigation=[
  {label:'SUPPORT OPERATIONS',links:[
   ['create-ticket','Create Ticket','＋'],['tickets','Ticket Queue','▤'],
   ['handover','Shift Handover','⇄'],['station-history','Station Manager','▣']]},
- {label:'INSIGHTS',links:[['reports','Analytics & Audit','▥'],['notifications','Notifications','♧']]},
+ {label:'INSIGHTS',links:[['reports','Analytics & Audit','▥']]},
  {label:'SYSTEM',links:[['admin','Administration','⚙'],['users','Users & Roles','♙'],
   ['sessions','Sessions','◷'],['audit','Audit Logs','☰'],
   ['logo-files','Logo Files','▣'],
@@ -163,28 +165,102 @@ function publishSidebarNavigation(){
    .map(([id,label])=>({id,label}))
  });
 }
+// CP-FT-LAYOUT-39: below the drawer breakpoint the sidebar collapses behind a
+// burger button, as in the original. Bound once per shell element.
+function setDrawer39(app,open){
+ if(!app)return;
+ app.toggleAttribute('data-nav-open',open);
+ const toggle=app.querySelector('[data-ft-menu]');
+ toggle?.setAttribute('aria-expanded',String(open));
+ toggle?.setAttribute('aria-label',open?'Close navigation':'Open navigation');
+}
+// CP-FT-SHELL-46: the sidebar can be collapsed at any width (remembered per
+// browser); a collapsed sidebar opens from the burger button like the narrow
+// layout. Fullscreen shows the whole portal with the browser's Fullscreen API.
+const COLLAPSE_KEY46='apsyntra.fueltrans.sidebarCollapsed';
+function readCollapsed46(){try{return globalThis.localStorage?.getItem(COLLAPSE_KEY46)==='1';}catch{return false;}}
+function writeCollapsed46(value){try{globalThis.localStorage?.setItem(COLLAPSE_KEY46,value?'1':'0');}catch{}}
+function setCollapsed46(app,collapsed){
+ if(!app)return;
+ app.toggleAttribute('data-nav-collapsed',collapsed);
+ const b=app.querySelector('[data-ft-collapse]');
+ if(b){
+  b.setAttribute('aria-pressed',String(collapsed));
+  b.querySelector('span').textContent=collapsed?'Expand sidebar':'Collapse sidebar';
+  b.querySelector('svg').innerHTML=lucideMarkup(collapsed?'panel-left-open':'panel-left-close');
+ }
+}
+function fullscreenTarget46(app){return app?.getRootNode?.().host||app;}
+function syncFullscreen46(app){
+ const b=app?.querySelector('[data-ft-fullscreen]');if(!b)return;
+ const doc=app.ownerDocument,on=!!doc.fullscreenElement&&doc.fullscreenElement===fullscreenTarget46(app);
+ app.toggleAttribute('data-fullscreen',on);
+ b.setAttribute('aria-pressed',String(on));
+ b.querySelector('span').textContent=on?'Exit fullscreen':'Fullscreen';
+ b.querySelector('svg').innerHTML=lucideMarkup(on?'minimize':'maximize');
+ b.hidden=!doc.fullscreenEnabled;
+}
+function bindDrawer39(app){
+ if(!app)return;
+ // Re-applied on every layout, since the shell keeps its element across views.
+ setCollapsed46(app,readCollapsed46());
+ syncFullscreen46(app);
+ if(app.dataset.drawer39)return;
+ app.dataset.drawer39='1';
+ const doc=app.ownerDocument,onFullscreen=()=>syncFullscreen46(app);
+ doc.addEventListener('fullscreenchange',onFullscreen);
+ app.addEventListener('click',event=>{
+  if(event.target.closest('[data-ft-fullscreen]')){
+   const target=fullscreenTarget46(app);
+   const request=doc.fullscreenElement?doc.exitFullscreen():target.requestFullscreen?.();
+   Promise.resolve(request).catch(()=>{}).finally(()=>syncFullscreen46(app));
+   return;
+  }
+  if(event.target.closest('[data-ft-collapse]')){
+   const next=!app.hasAttribute('data-nav-collapsed');
+   writeCollapsed46(next);setDrawer39(app,false);setCollapsed46(app,next);
+   if(next)app.querySelector('[data-ft-menu]')?.focus();
+   return;
+  }
+  const open=app.hasAttribute('data-nav-open');
+  if(event.target.closest('[data-ft-menu]')){
+   setDrawer39(app,!open);
+   if(!open)app.querySelector('.ft-sidebar a[aria-current="page"],.ft-sidebar a')?.focus({preventScroll:true});
+   return;
+  }
+  if(!open)return;
+  if(event.target.closest('.ft-sidebar a[href]')){setDrawer39(app,false);return;}
+  if(!event.target.closest('.ft-sidebar')){event.preventDefault();event.stopPropagation();setDrawer39(app,false);}
+ },true);
+ app.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&app.hasAttribute('data-nav-open')){
+   setDrawer39(app,false);app.querySelector('[data-ft-menu]')?.focus();
+  }
+ });
+}
 function layout(content){
  if(disposed)return;
  const memberName=state.active?.display_name||state.user?.email||'Support engineer';
  const initials=memberName.trim().split(/\s+/).slice(0,2).map(part=>part[0]||'').join('').toUpperCase();
  const nav=navigation.map(group=>`<div class="ft-nav-group"><span class="ft-nav-label">${h(group.label)}</span>${group.links.filter(x=>allowRoute(x[0])).map(([r,label,icon])=>{
   const active=state.route===r||(state.route.startsWith('ticket/')&&r===(allowRoute(state.detailReturn)?state.detailReturn:'tickets'));
-  const badge=r==='tickets'?queueBadgeMarkup():r==='notifications'?notificationBadgeMarkup29():'';
+  const badge=r==='tickets'?queueBadgeMarkup():'';
   return `<a href="${host.base}/${r}" class="${active?'active':''}" ${active?'aria-current="page"':''}><span class="ft-nav-icon" aria-hidden="true">${h(icon)}</span><span class="ft-nav-text">${h(label)}</span>${badge}</a>`;
  }).join('')}</div>`).join('');
  if(state.active?.workspace_id&&state.route&&!state.route.startsWith('ticket/'))viewCache01.set(state.active.workspace_id+'|'+state.route,content);
  if(viewCache01.size>24)viewCache01.delete(viewCache01.keys().next().value);
  const markup=`<section class="ft-application" part="fueltrans-layout">
   <a class="skip-to-content" href="#main-content">Skip to FuelTrans content</a>
-  <aside class="ft-sidebar" part="fueltrans-sidebar" aria-label="FuelTrans application sidebar">
+  <aside class="ft-sidebar" id="ft-sidebar" part="fueltrans-sidebar" aria-label="FuelTrans application sidebar">
    <div class="ft-brand"><img class="ft-brand-logo" src="${FT_LOGO01}" alt="" width="34" height="34" decoding="async"><span><strong>Fueltrans Support</strong><small>OPERATIONS PORTAL</small></span></div>
    <nav class="ft-navigation" aria-label="FuelTrans views">${nav}</nav>
+   <button type="button" class="ft-collapse-toggle" data-ft-collapse aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${lucideMarkup('panel-left-close')}</svg><span>Collapse sidebar</span></button>
    <div class="ft-sidebar-footer">${ownAvatar01(initials,'ft-avatar')}<span><strong>${h(memberName)}</strong><small>${h(role().replaceAll('_',' '))}</small></span></div>
   </aside>
   <div class="ft-main">
    <header class="ft-toolbar">
-    <div class="ft-toolbar-identity"><img class="ft-toolbar-logo" src="${WASS_LOGO01}" alt="Watchdog Automation" width="30" height="30" decoding="async"><span><small>Watchdog Automation</small><strong class="ft-toolbar-title">${h(pageLabel01(state.route))}</strong></span></div>
-    <div class="ft-toolbar-actions"><span class="ft-shift-indicator"><span class="ft-live-dot" aria-hidden="true"></span>${h(activeShift())}</span>
+    <div class="ft-toolbar-identity"><button type="button" class="ft-menu-toggle" data-ft-menu aria-label="Open navigation" aria-controls="ft-sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${lucideMarkup('menu')}</svg></button><img class="ft-toolbar-logo" src="${WASS_LOGO01}" alt="Watchdog Automation" width="30" height="30" decoding="async"><span><small>Watchdog Automation</small><strong class="ft-toolbar-title">${h(pageLabel01(state.route))}</strong></span></div>
+    <div class="ft-toolbar-actions"><button type="button" class="ft-fullscreen-toggle" data-ft-fullscreen aria-pressed="false" title="View the portal in fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${lucideMarkup('maximize')}</svg><span>Fullscreen</span></button><span class="ft-shift-indicator"><span class="ft-live-dot" aria-hidden="true"></span>${h(activeShift())}</span>
      <label class="refresh-setting25">Auto refresh<select id="auto-refresh25" aria-label="Automatic data refresh interval">${REFRESH_OPTIONS25.map(ms=>`<option value="${ms}" ${refreshMs25===ms?'selected':''}>${refreshLabel25(ms)}</option>`).join('')}</select></label>
      <span class="ft-toolbar-avatar" role="img" aria-label="${h(memberName)}">${ownAvatar01(initials,'')}</span>
     </div>
@@ -290,6 +366,7 @@ function layout(content){
  }
  const renderedApp=root.querySelector('.ft-application');
  if(renderedApp){renderedApp.dataset.ftRoute=state.route;renderedApp.dataset.ftScope=layoutScope;}
+ bindDrawer39(renderedApp);
  const refreshSelect=root.querySelector('#auto-refresh25');
  if(refreshSelect){
   refreshSelect.value=String(refreshMs25);
@@ -354,13 +431,62 @@ function drawStations01(){
  const again=focused&&root.querySelector('#'+CSS.escape(focused));
  if(again){again.focus({preventScroll:true});if(again.id==='sm-search'){const n=again.value.length;again.setSelectionRange(n,n);}}
 }
-function stationFail01(error){stationUi01.error=error?.message||String(error);drawStations01();}
-async function stationMutate01(work,{after}={}){
+// A completed or cancelled station edit is an intentional view change.
+// Leave the shared background-refresh guard intact for all other drafts.
+function finishStationEdit01(form){
+ if(!form||!root.contains(form))return;
+ const active=root.getRootNode().activeElement;
+ if(form.contains(active))active.blur();
+ dirtyControlTracker.clearWithin(form);
+}
+function stationFail01(error){
+ stationUi01.error=error?.message||String(error);
+ const form=root.querySelector('.sm-page [data-sm-form]');
+ if(!form)return drawStations01();
+ let alert=form.querySelector('.sm-error');
+ if(!alert){
+  alert=form.ownerDocument.createElement('p');
+  alert.className='sm-error';alert.setAttribute('role','alert');
+  form.prepend(alert);
+ }
+ alert.textContent=stationUi01.error;
+}
+async function stationMutate01(work,{after,apply}={}){
  if(stationBusy01)return;stationBusy01=true;
- for(const b of root.querySelectorAll('.sm-page button[type="submit"],.sm-page [data-sm]'))if(b.tagName==='BUTTON')b.disabled=true;
- try{const result=await work();await loadStations01();after?.(result);stationUi01.error='';}
- catch(error){stationUi01.error=error?.message||String(error);if(!stationUi01.editing)say(stationUi01.error);}
- finally{stationBusy01=false;drawStations01();}
+ const form=root.querySelector('.sm-page [data-sm-form]');
+ const controls=[...root.querySelectorAll('.sm-page button, .sm-page [data-sm-form] input, .sm-page [data-sm-form] select, .sm-page [data-sm-form] textarea')].filter(el=>!el.disabled);
+ const labels=[...root.querySelectorAll('.sm-page button[type="submit"]')].map(b=>[b,b.textContent]);
+ for(const el of controls)el.disabled=true;
+ let keepDraft=false;
+ // Immediate feedback while the authorized write is in flight.
+ for(const b of root.querySelectorAll('.sm-page button[type="submit"]')){b.setAttribute('aria-busy','true');b.textContent='Saving…';}
+ try{
+  const result=await work();
+  // CP-FT-STATION-SAVE-37: a save returns the authoritative record, so apply it
+  // directly; only fall back to a full reload when it cannot be applied.
+  let applied=false;
+  if(apply){try{applied=apply(result);}catch{applied=false;}}
+  if(!applied)await loadStations01();
+  after?.(result);stationUi01.error='';
+  finishStationEdit01(form);
+ }
+ catch(error){
+  keepDraft=Boolean(form&&root.contains(form));
+  if(keepDraft)stationFail01(error);
+  else{stationUi01.error=error?.message||String(error);say(stationUi01.error);}
+ }
+ finally{
+  stationBusy01=false;
+  for(const el of controls)el.disabled=false;
+  for(const [button,label] of labels){button.removeAttribute('aria-busy');button.textContent=label;}
+  if(!keepDraft)drawStations01();
+ }
+}
+function applySavedStation01(saved){
+ const ws=state.active?.workspace_id;
+ if(!stationRegistry01||!ws)return false;
+ stationRegistry01=mergeStationIntoRegistry(stationRegistry01,saved,ws);
+ return true;
 }
 function saveStation01(patch,revision){
  return callStationRpc('fueltrans_station_save_v1',{p_workspace_id:state.active.workspace_id,p_station:patch,p_expected_revision:revision});
@@ -408,11 +534,38 @@ async function openDocument01(id){
  if(!opened)browserDownload(doc.name,bytes,doc.mime);
  setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
+// CP-FT-STATION-MODAL-38: Add Station dialog behaviour. Escape and a click on
+// the backdrop cancel; Tab stays inside the dialog; the Required line and the
+// primary button follow the fields as they are typed.
+function bindStationModal01(){
+ const backdrop=root.querySelector('[data-sm-modal]');if(!backdrop)return;
+ const dialog=backdrop.querySelector('.sm-modal'),form=backdrop.querySelector('form');
+ const cancel=()=>backdrop.querySelector('[data-sm="cancel"]')?.click();
+ backdrop.addEventListener('mousedown',e=>{if(e.target===backdrop)cancel();});
+ dialog.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();cancel();return;}
+  if(e.key!=='Tab')return;
+  const f=[...dialog.querySelectorAll('button,input,select,textarea,a[href]')].filter(el=>!el.disabled&&el.offsetParent!==null);
+  if(!f.length)return;
+  const first=f[0],last=f[f.length-1],active=root.getRootNode().activeElement;
+  if(e.shiftKey&&active===first){e.preventDefault();last.focus();}
+  else if(!e.shiftKey&&active===last){e.preventDefault();first.focus();}
+ });
+ const missingLine=form?.querySelector('[data-sm-missing]'),submit=form?.querySelector('button[type="submit"]');
+ const sync=()=>{
+  const missing=missingStationFields(formValues01(form));
+  if(missingLine){missingLine.hidden=!missing.length;missingLine.textContent=missing.length?'Required: '+missing.join(', '):'';}
+  if(submit){if(missing.length)submit.setAttribute('aria-disabled','true');else submit.removeAttribute('aria-disabled');}
+ };
+ form?.addEventListener('input',sync);form?.addEventListener('change',sync);
+}
 function bindStations01(){
  const page=root.querySelector('.sm-page');if(!page)return;
+ bindStationModal01();
  const search=root.querySelector('#sm-search');
  if(search)search.oninput=()=>{
   stationUi01.search=search.value;
+  dirtyControlTracker.clearWithin(search);
   const fresh=document.createElement('template');fresh.innerHTML=renderStationList(stationRegistry01,stationUi01,{h});
   const next=fresh.content.querySelector('.sm-table-wrap'),current=root.querySelector('.sm-table-wrap');
   if(next&&current)current.replaceWith(next);
@@ -423,6 +576,7 @@ function bindStations01(){
   if(row&&e.target===row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();row.click();}
  };
  page.onchange=async e=>{
+  if(e.target===search){dirtyControlTracker.clearWithin(search);return;}
   const input=e.target.closest?.('[data-sm-upload]');if(!input)return;
   const kind=input.dataset.smUpload;let file=input.files?.[0];input.value='';if(!file)return;
   try{
@@ -433,6 +587,7 @@ function bindStations01(){
  };
  page.onsubmit=async e=>{
   const form=e.target.closest('[data-sm-form]');if(!form)return;e.preventDefault();
+  if(stationBusy01)return;
   const kind=form.dataset.smForm,values=formValues01(form),s=stationOf01(stationUi01.id);
   if(kind==='new'){
    stationUi01.draft={...values,anydeskPassword:''};
@@ -440,7 +595,7 @@ function bindStations01(){
    if(errors.length)return stationFail01(errors[0]);
    const patch={siteId:values.siteId.trim(),network:values.network,name:values.name.trim(),anydeskPos:values.anydeskPos,anydeskBos:values.anydeskBos};
    if(values.anydeskPassword)patch.anydeskPassword=values.anydeskPassword;
-   return stationMutate01(()=>saveStation01(patch,0),{after:saved=>Object.assign(stationUi01,{view:'detail',id:saved.id,tab:'anydesk',category:null,editing:null,draft:null})});
+   return stationMutate01(()=>saveStation01(patch,0),{after:saved=>Object.assign(stationUi01,{view:'detail',id:saved.id,tab:'anydesk',category:null,editing:null,draft:null}),apply:applySavedStation01});
   }
   if(kind==='variables'){
    captureVariables01();const vars=stationUi01.variablesDraft,problem=validateVariables(vars);
@@ -452,20 +607,20 @@ function bindStations01(){
   const done=()=>Object.assign(stationUi01,{editing:null,deploymentDraft:null});
   if(kind==='header'){
    const errors=validateStationHeader(values);if(errors.length)return stationFail01(errors[0]);
-   return stationMutate01(()=>saveStation01({id:s.id,siteId:values.siteId.trim(),network:values.network,name:values.name.trim()},s.revision),{after:done});
+   return stationMutate01(()=>saveStation01({id:s.id,siteId:values.siteId.trim(),network:values.network,name:values.name.trim()},s.revision),{after:done,apply:applySavedStation01});
   }
   if(kind==='anydesk'){
    const errors=validateAnyDesk(values);if(errors.length)return stationFail01(errors[0]);
    const patch={id:s.id,anydeskPos:values.anydeskPos,anydeskBos:values.anydeskBos};
    if(values.anydeskPassword)patch.anydeskPassword=values.anydeskPassword;else if(values.clearPassword)patch.anydeskPassword=null;
-   return stationMutate01(()=>saveStation01(patch,s.revision),{after:()=>{done();stationUi01.revealed=null;}});
+   return stationMutate01(()=>saveStation01(patch,s.revision),{after:()=>{done();stationUi01.revealed=null;},apply:applySavedStation01});
   }
   if(kind==='deployment'){
    captureDeployment01();
    const deployment=Object.fromEntries(Object.entries(stationUi01.deploymentDraft||{}).map(([k,v])=>[k,String(v)]).filter(([,v])=>v.trim()));
-   return stationMutate01(()=>saveStation01({id:s.id,deployment},s.revision),{after:done});
+   return stationMutate01(()=>saveStation01({id:s.id,deployment},s.revision),{after:done,apply:applySavedStation01});
   }
-  if(kind==='permit')return stationMutate01(()=>saveStation01({id:s.id,hasPtu:values.hasPtu==='on'},s.revision),{after:done});
+  if(kind==='permit')return stationMutate01(()=>saveStation01({id:s.id,hasPtu:values.hasPtu==='on'},s.revision),{after:done,apply:applySavedStation01});
  };
  page.onclick=async e=>{
   if(e.target.closest('a[href]'))return;
@@ -475,9 +630,9 @@ function bindStations01(){
    if(action==='network'){stationUi01.network=el.dataset.network;return drawStations01();}
    if(action==='open'){Object.assign(stationUi01,{view:'detail',id:el.dataset.id,tab:'anydesk',category:null,editing:null,error:'',revealed:null});drawStations01();root.querySelector('.sm-back')?.focus({preventScroll:true});return;}
    if(action==='list'){Object.assign(stationUi01,{view:'list',editing:null,error:'',deploymentDraft:null,revealed:null});return drawStations01();}
-   if(action==='new'){Object.assign(stationUi01,{editing:'new',draft:{},error:''});drawStations01();root.querySelector('#sm-new-site')?.focus();return;}
+   if(action==='new'){Object.assign(stationUi01,{editing:'new',draft:{},error:''});drawStations01();root.querySelector('[data-sm-modal]')?.classList.add('is-opening');root.querySelector('#sm-new-site')?.focus();return;}
    if(action==='variables'){Object.assign(stationUi01,{editing:'variables',error:'',variablesDraft:stationRegistry01.variables.map(c=>({key:c.key,label:c.label,fields:c.fields.map(f=>({...f}))}))});return drawStations01();}
-   if(action==='cancel'){Object.assign(stationUi01,{editing:null,draft:null,deploymentDraft:null,variablesDraft:null,error:''});return drawStations01();}
+   if(action==='cancel'){finishStationEdit01(page.querySelector('[data-sm-form]'));Object.assign(stationUi01,{editing:null,draft:null,deploymentDraft:null,variablesDraft:null,error:''});return drawStations01();}
    if(action==='tab'){stationUi01.tab=el.dataset.tab;stationUi01.error='';return drawStations01();}
    if(action==='category'){captureDeployment01();stationUi01.category=el.dataset.key;return drawStations01();}
    if(action==='edit'&&s){Object.assign(stationUi01,{editing:el.dataset.part,error:'',deploymentDraft:el.dataset.part==='deployment'?{...s.deployment}:null});return drawStations01();}
@@ -530,7 +685,7 @@ function skeleton(){
  main.innerHTML='<div class="ft-inline-loading01" role="status"><span class="ft-inline-loading01-bar" aria-hidden="true"></span><span class="ft-sr-only01">Loading…</span></div>'+
   (cached?'<div class="ft-stale-view01" inert>'+cached+'</div>':'');
 }
-async function go(route,{preserveNotice=false}={}){if(disposed||!state.active)return;if(route==='my-claimed'){state.lists.queue.claim={scope:'mine',engineerId:''};state.lists.queue.page=0;route='tickets';}if(autoRefreshHandle25!==null)clearTimeout(autoRefreshHandle25);autoRefreshHandle25=null;visibleTimerTickets.clear();if(route!=='reports')aaData01=null;const previousRoute=state.route;const revision=++viewRevision;if(!preserveNotice)state.notice='';if(route.startsWith('ticket/')&&previousRoute&&!previousRoute.startsWith('ticket/')&&knownRoutes.has(previousRoute))state.detailReturn=previousRoute;state.route=route;if(!allowRoute(route)){state.route='dashboard';route='dashboard';}const retainCurrentView=previousRoute===route&&root.childElementCount>0;const showLoading=()=>{if(!retainCurrentView)skeleton();};try{if(route==='dashboard'){showLoading();await dashboard(revision);}else if(route==='tickets'){showLoading();await ticketList('queue',revision);}else if(route.startsWith('ticket/')){showLoading();await details(route.slice(7),revision);}else if(route==='create-ticket')createForm();else if(route==='station-history'){if(previousRoute!==route)resetStationUi01();showLoading();await stationManager01(revision);}else if(route==='logo-files')logoFiles();else if(route==='disaster-recovery')disasterRecovery();else if(route==='reports'){showLoading();await reports(revision);}else if(route==='handover'){showLoading();await shiftHandover01(route,revision);}else if(route==='users'){showLoading();await roleConfiguration01(revision);}else if(['admin','memberships','sessions','audit','notifications'].includes(route)){showLoading();await auxiliary(route,revision);}else{state.route='dashboard';await dashboard(revision);}}catch(e){if(revision!==viewRevision)return;layout(`<section class="error-panel"><h2>Unable to load this view</h2><p role="alert">${h(e.message)}</p><button id="try-again">Retry</button></section>`);document.getElementById('try-again').onclick=()=>go(route);}finally{if(revision===viewRevision){scheduleAutoRefresh25();void refreshQueueBadge();void refreshNotificationBadge29();}}}
+async function go(route,{preserveNotice=false}={}){if(disposed||!state.active)return;if(route==='notifications'){const bell=nativeDocument.querySelector('[data-aps-monday-notifications]');if(bell&&bell.getAttribute('aria-expanded')!=='true')bell.click();location.hash='dashboard';return;}if(route==='my-claimed'){state.lists.queue.claim={scope:'mine',engineerId:''};state.lists.queue.page=0;route='tickets';}if(autoRefreshHandle25!==null)clearTimeout(autoRefreshHandle25);autoRefreshHandle25=null;visibleTimerTickets.clear();if(route!=='reports')aaData01=null;const previousRoute=state.route;const revision=++viewRevision;if(!preserveNotice)state.notice='';if(route.startsWith('ticket/')&&previousRoute&&!previousRoute.startsWith('ticket/')&&knownRoutes.has(previousRoute))state.detailReturn=previousRoute;state.route=route;if(!allowRoute(route)){state.route='dashboard';route='dashboard';}const retainCurrentView=previousRoute===route&&root.childElementCount>0;const showLoading=()=>{if(!retainCurrentView)skeleton();};try{if(route==='dashboard'){showLoading();await dashboard(revision);}else if(route==='tickets'){showLoading();await ticketList('queue',revision);}else if(route.startsWith('ticket/')){showLoading();await details(route.slice(7),revision);}else if(route==='create-ticket')createForm();else if(route==='station-history'){if(previousRoute!==route)resetStationUi01();showLoading();await stationManager01(revision);}else if(route==='logo-files')logoFiles();else if(route==='disaster-recovery')disasterRecovery();else if(route==='reports'){showLoading();await reports(revision);}else if(route==='handover'){showLoading();await shiftHandover01(route,revision);}else if(route==='users'){showLoading();await roleConfiguration01(revision);}else if(['admin','memberships','sessions','audit'].includes(route)){showLoading();await auxiliary(route,revision);}else{state.route='dashboard';await dashboard(revision);}}catch(e){if(revision!==viewRevision)return;layout(`<section class="error-panel"><h2>Unable to load this view</h2><p role="alert">${h(e.message)}</p><button id="try-again">Retry</button></section>`);document.getElementById('try-again').onclick=()=>go(route);}finally{if(revision===viewRevision){scheduleAutoRefresh25();void refreshQueueBadge();}}}
 const ICONS={
  search:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
  clock:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
@@ -563,31 +718,7 @@ function queueBadgeMarkup(){
  const shown=Number.isSafeInteger(count)&&count>=0;
  return `<span class="ft-nav-badge" data-queue-badge data-tone="${shown?badgeTone(count):'idle'}" ${shown?'':'hidden'} aria-label="${shown?`${count} active tickets in queue`:''}">${shown?h(count>99?'99+':count):''}</span>`;
 }
-// CP-FT-NOTIFY-29: unread count for the Notifications nav entry. Only rows
-// addressed to this user are counted; the select policy already limits what
-// comes back, and a broadcast row has no per-user read state.
-let notifyBadgeRequest29=0;
-function notificationBadgeMarkup29(){
- const count=state.notifyBadge;
- const shown=Number.isSafeInteger(count)&&count>0;
- return `<span class="ft-nav-badge" data-notify-badge data-tone="${shown?'alert':'idle'}" ${shown?'':'hidden'} aria-label="${shown?`${count} unread notifications`:''}">${shown?h(count>99?'99+':count):''}</span>`;
-}
-async function refreshNotificationBadge29(){
- if(disposed||!state.active||!state.user)return;
- // Its own request counter: sharing the queue badge's would cancel that one.
- const request=++notifyBadgeRequest29,ws=state.active.workspace_id,userId=state.user.id;
- try{
-  const rows=await readCollection('fueltrans_notifications',ws,{selectFields:'id,recipient_user_id,read_at',limit:100,extra:{order:'created_at.desc'}});
-  if(disposed||request!==notifyBadgeRequest29||state.active?.workspace_id!==ws||state.user?.id!==userId)return;
-  state.notifyBadge=unreadCount(rows,userId);
- }catch{if(request===notifyBadgeRequest29)state.notifyBadge=null;}
- for(const badge of document.querySelectorAll('[data-notify-badge]')){
-  const shown=Number.isSafeInteger(state.notifyBadge)&&state.notifyBadge>0;
-  badge.hidden=!shown;badge.dataset.tone=shown?'alert':'idle';
-  badge.textContent=shown?(state.notifyBadge>99?'99+':String(state.notifyBadge)):'';
-  badge.setAttribute('aria-label',shown?`${state.notifyBadge} unread notifications`:'');
- }
-}
+
 let badgeRequest=0;
 async function refreshQueueBadge(){
  if(disposed||!state.active)return;
@@ -977,10 +1108,7 @@ function bindStationPicker27(form,member,currentClient){
   render();setName('');
  }};
 }
-// CP-FT-NOTIFY-29: tell the support team a ticket was raised. The ticket is
-// already saved by this point, so a failure here is swallowed: a missing
-// notification must never turn a created ticket into a reported failure, and the
-// write must never be retried automatically.
+
 // CP-FT-AUDIT-01: Audit Logs over public.fueltrans_activity_v1, the union of the
 // role/station audit table and the ticket event log. Where the view is not
 // installed yet the page falls back to the audit table alone and says so, so
@@ -1067,15 +1195,6 @@ async function presencePage29(ws,revision){
   </section>`);
 }
 
-async function notifyTicketCreated29(saved,workspaceId,actorId){
- try{
-  const recipients=await loadClaimDirectory28(workspaceId);
-  if(!recipients.length)return;
-  const rows=buildTicketNotifications({ticket:saved,recipients,actorId,workspaceId});
-  if(rows.length)await insertTicketNotifications(rows);
- }catch{/* Notification delivery is advisory; the ticket stands either way. */}
-}
-
 function createForm(){
  const m=state.active;if(!canCreate(m)){say('Not allowed to create tickets.');return;}
  const forced=clientForMembership(m);
@@ -1093,6 +1212,23 @@ function createForm(){
  };
  clientSelect.addEventListener('change',syncClientCards);
  syncClientCards();
+ // CP-FT-TICKET-ID-39: preview the next client/year reference. The database
+ // assigns the real one on insert, so a stale preview can never duplicate.
+ const idInput=form.querySelector('[data-ticket-id-preview]'),idHelp=form.querySelector('[data-ticket-id-help]');
+ let idRun=0;
+ const previewTicketId=async()=>{
+  const client=clientSelect.value,run=++idRun;
+  if(!client){idInput.value='Auto-generated';idHelp.textContent='Format: UNI / ARA / REP / PET-'+manilaYear()+'-001. Generated when a client is selected.';return;}
+  idHelp.textContent='Generating…';
+  try{
+   const next=await readNextTicketId(select,client);
+   if(run!==idRun||!form.isConnected)return;
+   idInput.value=next||'Auto-generated';
+   idHelp.textContent=next?'Next ID for '+client+'. Confirmed on submit.':'Assigned automatically when the ticket is submitted.';
+  }catch{if(run===idRun){idInput.value='Auto-generated';idHelp.textContent='Assigned automatically when the ticket is submitted.';}}
+ };
+ clientSelect.addEventListener('change',previewTicketId);
+ previewTicketId();
  const stationPicker=bindStationPicker27(form,m,()=>clientSelect.value);
  clientSelect.addEventListener('change',()=>stationPicker.refresh());
  const critical=form.querySelector('#critical-create-fields');const criticalInputs=[...critical.querySelectorAll('input,textarea')];
@@ -1215,7 +1351,7 @@ function createForm(){
    },insert:insertTicket,
    onProgress:()=>{submitted=true;},
    afterInsert:async(saved)=>{
-    await notifyTicketCreated29(saved,createWorkspace,createUser);
+    window.dispatchEvent(new Event('apsyntra:fueltrans:created'));
     const evidence=await uploadCreatedTicketEvidence({workspaceId:createWorkspace,ticketId:saved.id,files:pendingEvidence,upload:async(ws,id,file)=>{const live=await readFreshFuelTransMembership(ws,createUser);if(!canCreate(live))throw Error('FuelTrans creation rights revoked.');return uploadEvidence(ws,id,file);}});
     return evidence.failed>0?creationEvidenceMessage(evidence):null;
    }});
@@ -1254,11 +1390,18 @@ function hydrateAvatars01(){try{const job=host.hydrateAvatars?.(root);if(job?.ca
 async function shiftHandover01(r,revision){
  const ws=state.active.workspace_id;
  const q=buildWorkflowQuery({workspaceId:ws,route:r,page:state.workflowPage,limit:25});
- const [{rows,totalRange},roster]=await Promise.all([listTickets(q),readRoster01(ws).catch(()=>({canManage:false,members:[]}))]);
+ // CP-FT-SHIFT-ATTENDANCE-47: who is on shift comes from TimeTracker clock-ins.
+ const readAttendance47=()=>callRoleRpc('fueltrans_shift_attendance_v1',{p_workspace_id:ws})
+  .then(data=>({attendance:normalizeShiftAttendance47(data,ws),attendanceError:''}))
+  .catch(error=>{
+   const missing=/fueltrans_shift_attendance_v1|PGRST202|42883|does not exist|Could not find the function/i.test(String(error?.message||error?.code||''));
+   return {attendance:null,attendanceError:missing?'The TimeTracker attendance link is not installed yet.':'TimeTracker attendance could not be read.'};
+  });
+ const [{rows,totalRange},roster,{attendance,attendanceError}]=await Promise.all([listTickets(q),readRoster01(ws).catch(()=>({canManage:false,members:[]})),readAttendance47()]);
  if(revision!==viewRevision)return;
  const total=parseTotal(totalRange,rows.length);
  const pager=total>25?`<div class="pager"><button id="workflow-prev" class="secondary" ${state.workflowPage===0?'disabled':''}>← Previous</button><span>${state.workflowPage*25+1}–${Math.min((state.workflowPage+1)*25,total)} / ${total}</span><button id="workflow-next" class="secondary" ${(state.workflowPage+1)*25>=total?'disabled':''}>Next →</button></div>`:'';
- layout(renderShiftHandover01({roster,shift:shiftState01(),flaggedCount:total,flaggedHtml:`<div class="ft-list-page ft-workflow-panel">${ticketCardList(rows,state.workflowPage*25,'No tickets are flagged for handover.')}${pager}</div>`,queueHref:`${host.base}/tickets`}));
+ layout(renderShiftHandover01({roster,attendance,attendanceError,shift:shiftState01(),flaggedCount:total,flaggedHtml:`<div class="ft-list-page ft-workflow-panel">${ticketCardList(rows,state.workflowPage*25,'No tickets are flagged for handover.')}${pager}</div>`,queueHref:`${host.base}/tickets`}));
  bindTicketCards();
  const prev=document.getElementById('workflow-prev'),next=document.getElementById('workflow-next');
  if(prev)prev.onclick=()=>{state.workflowPage=Math.max(0,state.workflowPage-1);go(r);};
@@ -1488,12 +1631,30 @@ function bindEvidence(t){
  void load();
 }
 async function auxiliary(route,revision){
- if(route!=='notifications'&&!mayReadAdministration(state.active))throw Error('Administrator access required.');
+ if(!mayReadAdministration(state.active))throw Error('Administrator access required.');
  const ws=state.active.workspace_id,pg=state.viewPage,limit=25;
  if(route==='admin'){
-  const [counts,members]=await Promise.all([stats(),readCollection('fueltrans_memberships',ws,{selectFields:'role,user_id,status,enabled,client_code',limit:100})]);if(revision!==viewRevision)return;
-  const roles={};for(const m of members)roles[m.role]=(roles[m.role]||0)+1;
-  layout(`${pageHeader('Administration','Workspace membership and ticket overview (read-only).')}<section class="stat-grid"><div class="stat-card"><small>Total tickets</small><strong>${counts.total}</strong></div><div class="stat-card"><small>Members shown</small><strong>${members.length}</strong></div><div class="stat-card"><small>Active tickets</small><strong>${(counts.Open||0)+(counts['Under L1 Review']||0)+(counts['Escalated to L2']||0)+(counts['Under L2 Review']||0)}</strong></div></section><div class="panel"><h2>Role assignments</h2>${Object.entries(roles).map(([r,n])=>`<p>${h(r)}: <strong>${n}</strong></p>`).join('')}<p class="muted">Account provisioning remains restricted to existing administrator controls. Recoverable ticket deletion is available only to approved FuelTrans roles.</p></div><section class="panel"><h2>Restore a deleted ticket</h2><p class="muted">Only an active FuelTrans administrator can restore a recoverably deleted ticket. Supply its original ticket ID. Audit events and evidence are retained.</p><form id="restore-ticket23"><label>Original ticket ID<input required name="ticket_id" maxlength="120" placeholder="Ticket ID" autocomplete="off"></label><button type="submit">Restore ticket</button></form></section>`);
+  const started=performance.now();
+  async function memberList(){
+   const result=[];
+   for(let page=0;revision===viewRevision;page++){
+    const batch=await readCollection('fueltrans_memberships',ws,{selectFields:'role,user_id,display_name,status,enabled,client_code',page,limit:100,extra:{order:'user_id.asc'}});
+    result.push(...batch);
+    if(batch.length<100)break;
+   }
+   return result;
+  }
+  const [members,records,events]=await Promise.all([
+   memberList(),
+   collectReportRows({workspaceId:ws,member:state.active,readPage:readAllTicketsForSnapshot,readCount:countAllTicketsForSnapshot}).catch(()=>null),
+   readCollection('fueltrans_activity_v1',ws,{selectFields:ACTIVITY_FIELDS30,limit:10,extra:{order:'occurred_at.desc'}}).catch(()=>null)
+  ]);
+  if(disposed||revision!==viewRevision)return;
+  const overview=administration({h,base:host.base,logo:FT_LOGO01,members,records,events,allowRoute,elapsed:Math.round(performance.now()-started)});
+  layout(overview+`<section class="panel"><h2>Restore a deleted ticket</h2><p class="muted">Only an active FuelTrans administrator can restore a recoverably deleted ticket. Supply its original ticket ID. Audit events and evidence are retained.</p><form id="restore-ticket23"><label>Original ticket ID<input required name="ticket_id" maxlength="120" placeholder="Ticket ID" autocomplete="off"></label><button type="submit">Restore ticket</button></form></section>`);
+  bindAdministration(root,()=>go('admin'));
+
+
   document.getElementById('restore-ticket23').onsubmit=async e=>{e.preventDefault();if(state.busy)return;const form=e.currentTarget,btn=form.querySelector('button'),id=String(new FormData(form).get('ticket_id')||'').trim();btn.disabled=true;state.busy=true;try{
    const uid=state.user.id;const member=await readFreshFuelTransMembership(ws,uid);
    if(state.active?.workspace_id!==ws||state.user?.id!==uid||member.role!=='admin')throw Error('Administrator authorization changed.');
@@ -1541,12 +1702,12 @@ async function auxiliary(route,revision){
   loadDeleted().catch(e=>{if(list.isConnected)list.textContent=e.message;});
   return;
  }
- const mapping={memberships:['fueltrans_memberships','workspace_id,user_id,display_name,email,role,client_code,status,enabled,updated_at','Client & Membership Status'],audit:['fueltrans_audit_events','id,actor_user_id,event_type,action,occurred_at','Audit Logs'],notifications:['fueltrans_notifications','id,recipient_user_id,recipient_scope,ticket_id,message,created_at,read_at','Notifications']};
+ const mapping={memberships:['fueltrans_memberships','workspace_id,user_id,display_name,email,role,client_code,status,enabled,updated_at','Client & Membership Status'],audit:['fueltrans_audit_events','id,actor_user_id,event_type,action,occurred_at','Audit Logs']};
  if(route==='sessions'){await presencePage29(ws,revision);return;}
  if(route==='audit'){await auditPage30(ws,pg,limit,revision);return;}
  const [table,fields,title]=mapping[route];let extra={};
  if(route==='audit')extra.order='occurred_at.desc';
- if(route==='notifications')extra.order='created_at.desc';
+
  if(route==='memberships')extra.order='updated_at.desc';
  const rows=await readCollection(table,ws,{selectFields:fields,page:pg,limit,extra});if(revision!==viewRevision)return;
  const registeredNames=route==='memberships'&&host.readRegisteredNames?await host.readRegisteredNames():new Map();if(revision!==viewRevision||disposed)return;
@@ -1554,9 +1715,9 @@ async function auxiliary(route,revision){
  const rendered=rows.map(x=>{
   if(route==='memberships')return `<tr><td>${h(memberName(x))}${x.user_id===state.user.id?' (you)':''}</td><td>${h(x.email||'—')}</td><td colspan="3">${x.user_id===state.user.id?`<span class="muted">${h(x.role)} · Your own membership cannot be edited here.</span>`:`<form class="member-edit" data-user-id="${h(x.user_id)}"><label>Role<select name="role">${FUELTRANS_ROLES.map(r=>`<option value="${h(r)}" ${r===x.role?'selected':''}>${h(r)}</option>`).join('')}</select></label><label>Client<select name="client_code"><option value="">None</option>${CLIENTS.map(c=>`<option value="${h(c)}" ${c===x.client_code?'selected':''}>${h(c)}</option>`).join('')}</select></label><label data-domain-access-status>Status<select name="status">${MEMBER_STATUSES.map(v=>`<option value="${v}" ${v===x.status?'selected':''}>${v}</option>`).join('')}</select></label><label class="member-enabled" data-domain-access-enabled><input type="checkbox" name="enabled" ${x.enabled?'checked':''}> Enabled</label><span class="muted" data-central-access-note style="display:none">${x.enabled&&x.status==='active'?'Access granted':'No access'} · Managed in Native Application Access</span><button type="submit">Save</button></form>`}</td></tr>`;
   if(route==='audit')return `<tr><td>${h(x.actor_user_id||'—')}</td><td>${h(x.event_type||'—')}</td><td>${h(x.action||'—')}</td><td>${h(friendlyTime(x.occurred_at))}</td></tr>`;
-  return `<tr><td>${h(x.message)}</td><td>${h(x.ticket_id||'—')}</td><td>${h(friendlyTime(x.created_at))}</td><td>${x.read_at?'Read':x.recipient_user_id===state.user.id?`<button type="button" class="secondary" data-notification="${h(x.id)}">Mark read</button>`:'Unread'}</td></tr>`;
+
  }).join('');
- const head={memberships:['Name','Email','FuelTrans Role','Client','Status'],audit:['Actor','Type','Action','Time'],notifications:['Notification','Ticket','Created','Status']}[route];
+ const head={memberships:['Name','Email','FuelTrans Role','Client','Status'],audit:['Actor','Type','Action','Time']}[route];
  layout(`${pageHeader(title,'Server-scoped records; access is controlled by Supabase RLS.')}${route==='memberships'?clientInvitePanel01(rows,memberName):''}<div class="panel"><div class="table-wrap"><table><thead><tr>${head.map(x=>`<th>${h(x)}</th>`).join('')}</tr></thead><tbody>${rendered||`<tr><td colspan="${head.length}" class="empty">No accessible records.</td></tr>`}</tbody></table></div><div class="pager"><button class="secondary" id="aux-prev" ${pg===0?'disabled':''}>← Previous</button><span>Page ${pg+1}</span><button class="secondary" id="aux-next" ${rows.length<limit?'disabled':''}>Next →</button></div></div>`);
  document.getElementById('aux-prev').onclick=()=>{state.viewPage=Math.max(0,state.viewPage-1);go(route);};
  document.getElementById('aux-next').onclick=()=>{state.viewPage++;go(route);};
@@ -1589,7 +1750,7 @@ async function auxiliary(route,revision){
   }catch(err){say(err.message);}finally{state.busy=false;if(submit.isConnected)submit.disabled=false;}
   };
  }
- if(route==='notifications')for(const btn of document.querySelectorAll('[data-notification]'))btn.onclick=async()=>{btn.disabled=true;try{await markNotificationRead(ws,btn.dataset.notification,state.user.id);await go(route);}catch(e){btn.disabled=false;say(e.message);}};
+
 }
 // CP-FT-ANALYTICS-01: client-company access (frontend only). External users from a
 // client company will join through an invite link and stay members until a

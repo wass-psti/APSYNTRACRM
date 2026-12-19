@@ -39,8 +39,9 @@ test('migration defines one signed native resolver for the four canonical applic
 
 test('native application route initialization no longer depends on generic board discovery or view permission',()=>{
  for(const moduleId of [
-  'time-tracker','fund-released-tracker','fueltrack-plus','tradelink'
+  'time-tracker','fueltrack-plus','tradelink'
  ])assert.match(app,new RegExp("nativeApplicationBoardContext\\('"+moduleId+"'\\)"));
+ assert.match(app,/readFundTrackerRouteContext\(\{auth,api:db,currentContext:/);
  assert.match(data,/native_application_board_context/);
  assert.match(data,/normalizeNativeApplicationBoardContext/);
  assert.match(app,/nativeApplicationModuleForBoardRoute\(boardId,tab\)/);

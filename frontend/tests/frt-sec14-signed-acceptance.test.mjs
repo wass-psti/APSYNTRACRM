@@ -1,3 +1,4 @@
+import {rejectRequestControls} from './support-frt-request-controls.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -18,7 +19,7 @@ function fixture({hasRequest=false,denied=false,changed=false,invalid=false,
   n++;return {id:changed&&n>1?id:uid};
  }};
  const api={async context(){calls.push('context');return context;},
-  async rpc(name,args){
+  async rpc(name,args){rejectRequestControls(name);
    calls.push(name);
    if(name==='frt_bootstrap'){
     if(denied)throw Object.assign(Error('private account'),{status:403});
@@ -34,10 +35,11 @@ function fixture({hasRequest=false,denied=false,changed=false,invalid=false,
    if(name==='frt_board_dashboard_safe')return {
     total_requests:visible||summaryMismatch?1:0,pending:visible||summaryMismatch?1:0,
     in_progress:0,completed:0,pending_liquidation_count:0};
-   if(name==='frt_board_list_safe')return visible?[{
+   if(name==='frt_board_list_page_safe')return {rows:visible?[{
     id,company_code:args.p_company,voucher_no:'FRT-01',
     title:'Approved visibility',status:'PENDING_APPROVAL',date_needed:'2026-11-15',filing_status:'NOT_FILED'
-   }]:[];
+   }]:[],totalCount:visible?1:0,hasMore:false,nextCursor:null};
+   if(name==='frt_board_list_safe')return visible?[{id,company_code:args.p_company,voucher_no:'FRT-01',title:'Approved visibility',status:'PENDING_APPROVAL',date_needed:'2026-11-15',filing_status:'NOT_FILED'}]:[];
    if(name==='frt_restricted_request_detail')return {
     id,workspace_id:ws,company_code:secondOnly?'WASS':'PSTI',
     voucher_no:'FRT-01',title:'Approved visibility',
@@ -62,7 +64,7 @@ test('SEC14 signed empty finance domain is PENDING, never a fabricated detail PA
  assert.equal(r.reason,'NO_EXISTING_FRT_REQUEST');
  assert.deepEqual(r.checks.map(x=>x.status),['PASS','PASS','PENDING','PASS']);
  assert.ok(!f.calls.includes('frt_restricted_request_detail'));
- assert.ok(f.calls.includes('frt_board_list_safe'));
+ assert.ok(f.calls.includes('frt_board_list_page_safe'));
  assert.ok(f.calls.includes('frt_board_dashboard_safe'));
  assert.equal(r.writesAttempted,0);
  assert.equal(r.financialWritesVerified,'NOT_VERIFIED');
@@ -74,8 +76,8 @@ test('SEC14 signed existing request uses only server-restricted detail and valid
  assert.equal(r.checks.length,4);
  assert.ok(r.checks.every(x=>x.status==='PASS'));
  assert.deepEqual(f.calls.filter(x=>x!=='context'),
- ['frt_bootstrap','frt_board_dashboard_safe','frt_board_list_safe',
-  'frt_liquidation_aging_company','frt_bootstrap','frt_restricted_request_detail']);
+ ['frt_bootstrap','frt_board_dashboard_safe','frt_liquidation_aging_company',
+  'frt_board_list_page_safe','frt_bootstrap','frt_restricted_request_detail']);
  assert.ok(!f.calls.some(x=>typeof x==='string'&&
    /^(frt_get_request|frt_list_requests|frt_dashboard|frt_request_action)$/.test(x)));
  const safe=sanitizeSEC14SignedRead(r);
@@ -122,7 +124,7 @@ test('SEC14 app clears reports on workspace transitions, signout and stale sessi
  assert.match(app,/case 'security-sec14-readonly'/);
  assert.match(app,/case 'security-sec14-copy'/);
  assert.match(app,/state\.sec14Result=null;state\.sec14RunId\+\+;state\.sec14Busy=false;/);
- assert.ok(app.includes("fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery,\n   includeAllCompanies:state.frtFinanceView==='tracker'}"));
+ assert.ok(app.includes("fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery,\n   includeAllCompanies:state.frtFinanceView==='tracker',includeOpex:state.frtFinanceView==='opex'"));
  const adapter=readFileSync(new URL('../fund-tracker-native.js',import.meta.url),'utf8');
  assert.ok(adapter.includes('return loadFRTFinanceReadOnly({'));
 });
@@ -133,7 +135,7 @@ test('SEC14 signed acceptance inspects all authorized companies before marking r
  assert.equal(report.status,'PASS');
  assert.deepEqual(report.checks.map(x=>x.status),['PASS','PASS','PASS','PASS']);
  assert.equal(f.calls.filter(x=>x==='frt_board_dashboard_safe').length,2);
- assert.equal(f.calls.filter(x=>x==='frt_board_list_safe').length,2);
+ assert.equal(f.calls.filter(x=>x==='frt_board_list_page_safe').length,2);
  assert.equal(f.calls.filter(x=>x==='frt_restricted_request_detail').length,1);
  assert.equal(report.writesAttempted,0);
 });

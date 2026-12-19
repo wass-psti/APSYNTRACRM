@@ -68,8 +68,8 @@ export function renderFRTVoucherDocument(voucher,{previewUrl=''}={}){
  const bank=voucher.bankExecution?.recorded?
   '<section class="frt-voucher-approval"><h3>Bank execution evidence</h3>'+
   field('Execution date',dateTime(voucher.bankExecution.executedAt))+
-  field('Bank',voucher.bankExecution.bankName)+
-  field('Transaction reference',voucher.bankExecution.transactionReference)+
+  (voucher.bankExecution.confirmationDetails!=null?field('Transfer Confirmation Details',voucher.bankExecution.confirmationDetails):field('Bank',voucher.bankExecution.bankName)+
+  field('Transaction reference',voucher.bankExecution.transactionReference))+
   field('Evidence recorded at',dateTime(voucher.bankExecution.recordedAt))+
   '<p class="frt-voucher-note">Staff-recorded bank execution evidence; not independently verified by the bank.</p></section>':
   '<section class="frt-voucher-approval"><h3>Bank execution</h3><p>'+
@@ -138,7 +138,7 @@ export async function enhanceFRTVoucherPresentation(host){
  });
  observer.observe(document.body,{childList:true,subtree:true});
  try{
-  const adapter=await import('./fund-tracker-react-host.js?v=cp-crm-fe-mod-03a-20261207');
+  const adapter=await import('./fund-tracker-solid-host.js?v=cp-frt-wizard-navigation-03a-20261217');
   if(!slot.isConnected){observer.disconnect();return false;}
   mounted=await adapter.mountFundTrackerVoucherNavigation(slot);
   if(!slot.isConnected){mounted?.dispose();observer.disconnect();return false;}

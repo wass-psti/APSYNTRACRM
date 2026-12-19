@@ -1421,3 +1421,89 @@ html[data-aps-monday-theme="dark"] .tt-lrm button.tt-lrm-icon-reject {
   background: #3d2218;
   border-color: #6a3726;
 }
+
+/* CP-TT-LRM-PROFILE-45: My Profile (own requests and balances). */
+.tt-lrm-profile {
+  display: grid;
+  gap: 16px;
+}
+.tt-lrm-profile h3 {
+  margin: 8px 0 0;
+  font-size: 16px;
+  color: var(--lrm-ink);
+}
+.tt-lrm-profile h3 small {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--lrm-soft);
+  color: var(--lrm-accent);
+  font-size: 12px;
+}
+.tt-lrm-profile-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  border: 1px solid var(--lrm-line);
+  border-radius: 14px;
+  background: var(--lrm-card);
+}
+.tt-lrm-profile-card dl {
+  display: flex;
+  gap: 28px;
+  margin: 0;
+}
+.tt-lrm-profile-card dl > div {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+.tt-lrm-profile-card dt {
+  color: var(--lrm-muted);
+  font-size: 12px;
+}
+.tt-lrm-profile-card dd {
+  margin: 0;
+  color: var(--lrm-ink);
+  font-size: 22px;
+  font-weight: 700;
+}
+.tt-lrm-balance-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.tt-lrm-balance-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--lrm-line);
+  border-radius: 12px;
+  background: var(--lrm-card);
+}
+.tt-lrm-balance-card strong {
+  display: block;
+  color: var(--lrm-ink);
+}
+.tt-lrm-balance-card small {
+  color: var(--lrm-muted);
+  font-size: 12px;
+}
+.tt-lrm-balance-card b {
+  font-size: 24px;
+  color: var(--lrm-accent);
+}
+.tt-lrm-balance-card b.is-low {
+  color: #b45309;
+}
+.tt-lrm-balance-card b.is-empty {
+  color: var(--lrm-muted);
+}
+.tt-lrm-balance-card .tt-lrm-progress {
+  grid-column: 1 / -1;
+}

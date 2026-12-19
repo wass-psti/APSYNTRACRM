@@ -21,24 +21,35 @@ const validSharedSummaryCounts=s=>s&&typeof s==='object'&&
  Number(s.refuelingDone)+Number(s.completed);
 const uniqueRows=rows=>Array.isArray(rows)&&rows.length<=200&&rows.every(validRow)&&
  new Set(rows.map(r=>r.id)).size===rows.length;
-const sharedRowKeys=['created_at','id','is_mine','kind','requestor_name','revision','state','updated_at'];
+const legacySharedRowKeys=['created_at','id','is_mine','kind','requestor_name','revision','state','updated_at'];
+const sharedRowKeys=['completed_at','created_at','id','is_mine','kind','reference','requestor_name','revision','state','updated_at'];
 const newestFirst=rows=>rows.every((row,index)=>{
  if(index===0)return true;
  const previous=rows[index-1];
  return previous.created_at>row.created_at||
   (previous.created_at===row.created_at&&previous.id.toLowerCase()>row.id.toLowerCase());
 });
-const validSharedRow=r=>r&&typeof r==='object'&&
- Object.keys(r).sort().join('|')===sharedRowKeys.join('|')&&
- uuid.test(r.id||'')&&allowed.has(r.state)&&['vehicle','container'].includes(r.kind)&&
- Number.isSafeInteger(Number(r.revision))&&Number(r.revision)>0&&
- typeof r.is_mine==='boolean'&&typeof r.requestor_name==='string'&&
- r.requestor_name.length>0&&r.requestor_name.length<=200&&!r.requestor_name.includes('@')&&
- typeof r.created_at==='string'&&Number.isFinite(Date.parse(r.created_at))&&
- typeof r.updated_at==='string'&&Number.isFinite(Date.parse(r.updated_at));
-const reference=r=>r.summary_only?'Shared summary':r.kind==='vehicle'?
- String(r.details.plate||'').slice(0,100):
- 'Container × '+String(Number(r.details.containerCount)||0);
+const validSharedRow=r=>{
+ if(!r||typeof r!=='object')return false;
+ const keys=Object.keys(r).sort().join('|');
+ const legacy=keys===legacySharedRowKeys.join('|');
+ const current=keys===sharedRowKeys.join('|');
+ return (legacy||current)&&uuid.test(r.id||'')&&allowed.has(r.state)&&
+  ['vehicle','container'].includes(r.kind)&&Number.isSafeInteger(Number(r.revision))&&
+  Number(r.revision)>0&&typeof r.is_mine==='boolean'&&
+  typeof r.requestor_name==='string'&&r.requestor_name.length>0&&
+  r.requestor_name.length<=200&&!r.requestor_name.includes('@')&&
+  typeof r.created_at==='string'&&Number.isFinite(Date.parse(r.created_at))&&
+  typeof r.updated_at==='string'&&Number.isFinite(Date.parse(r.updated_at))&&
+  (legacy||(
+   (r.completed_at===null||(typeof r.completed_at==='string'&&Number.isFinite(Date.parse(r.completed_at))))&&
+   typeof r.reference==='string'&&r.reference.length>0&&r.reference.length<=120
+  ));
+};
+const reference=r=>typeof r.reference==='string'&&r.reference.trim()?r.reference.slice(0,120):
+  r.summary_only?'Shared summary':r.kind==='vehicle'?
+  String(r.details.plate||'').slice(0,100):
+  'Container × '+String(Number(r.details.containerCount)||0);
 export function verifyFuelTrackSharedSummary(snapshot,boardId,workspaceId){
  if(!snapshot||snapshot.status!=='VERIFIED_SHARED_SUMMARY_READ'||
    snapshot.boardId!==boardId||snapshot.workspaceId!==workspaceId||
@@ -89,8 +100,9 @@ export function mergeFuelTrackSharedSummary(personal,shared){
     Number(full.revision)!==Number(summaryRow.revision)||full.created_at!==summaryRow.created_at||
     (full.is_mine!==undefined&&full.is_mine!==summaryRow.is_mine)))return null;
   if(full)return {...full,requestor_name:summaryRow.requestor_name,
-   is_mine:summaryRow.is_mine,summary_only:false,
-   updated_at:full.updated_at??summaryRow.updated_at};
+   is_mine:summaryRow.is_mine,reference:summaryRow.reference,
+   completed_at:full.completed_at??summaryRow.completed_at,
+   summary_only:false,updated_at:full.updated_at??summaryRow.updated_at};
   return {...summaryRow,details:{},summary_only:true};
  };
  const rows=verified.rows.map(mergeRow);
@@ -143,25 +155,31 @@ export function projectFuelTrackApprovals(snapshot){
   decisionsToday:Number(summary.decisionsToday),pendingCount:Number(summary.pendingCount),pending};
 }
 export function projectFuelTrackLightFuels(snapshot){
- if(!snapshot||snapshot.role!=='Admin')return null;
+ if(!snapshot||!['Admin','User'].includes(snapshot.role)||!Array.isArray(snapshot.rows))return null;
+ if(snapshot.role==='User'&&snapshot.sharedSummaryStatus!=='VERIFIED_SHARED_SUMMARY_READ')return null;
+ const isAdmin=snapshot.role==='Admin';
  const summary=snapshot.summary;
- if(!['activeQueue','completed','completedToday','overdueCount'].every(k=>validCount(summary[k])))return null;
- const queue=snapshot.rows.filter(r=>!r.summary_only&&['approved','refueling_done'].includes(r.state)).map(r=>({
+ if(!summary||!validCount(summary.approved)||!validCount(summary.refuelingDone)||!validCount(summary.completed))return null;
+ if(isAdmin&&!['activeQueue','completedToday','overdueCount'].every(k=>validCount(summary[k])))return null;
+ const visibleRows=isAdmin?snapshot.rows.filter(r=>!r.summary_only):snapshot.rows;
+ const queue=visibleRows.filter(r=>['approved','refueling_done'].includes(r.state)).map(r=>({
    id:r.id,requestor:r.requestor_name.slice(0,120),type:r.kind,revision:Number(r.revision),
+   actionable:isAdmin||(!r.summary_only&&r.is_mine===true),
    status:r.state==='approved'?'Awaiting Refueling':'Refueling Done',
    reference:reference(r).slice(0,120),createdAt:r.created_at,
    ...(typeof r.details?.purpose==='string'&&r.details.purpose.trim()?{purpose:r.details.purpose.slice(0,500)}:{})
  }));
- const recent=snapshot.rows.filter(r=>!r.summary_only&&r.state==='completed').slice(0,100).map(r=>({
-  id:r.id,requestor:r.requestor_name.slice(0,120),
-  reference:reference(r).slice(0,120),completedAt:r.completed_at
+ const recent=visibleRows.filter(r=>r.state==='completed').slice(0,100).map(r=>({
+   id:r.id,requestor:r.requestor_name.slice(0,120),actionable:isAdmin||(!r.summary_only&&r.is_mine===true),
+   reference:reference(r).slice(0,120),completedAt:r.completed_at||r.updated_at
  }));
  return {status:'VERIFIED_READ',boardId:snapshot.boardId,workspaceId:snapshot.workspaceId,
-  activeCount:Number(summary.activeQueue),processedCount:Number(summary.completed),
-  completedToday:Number(summary.completedToday),overdueCount:Number(summary.overdueCount),
+  role:snapshot.role,activeCount:isAdmin?Number(summary.activeQueue):Number(summary.approved)+Number(summary.refuelingDone),
+  processedCount:Number(summary.completed),
+  completedToday:isAdmin?Number(summary.completedToday):null,
+  overdueCount:isAdmin?Number(summary.overdueCount):null,
   queue,recent};
 }
-
 const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const php=v=>Number.isFinite(Number(v))&&Number(v)>=0?
  new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP'}).format(Number(v)):'—';

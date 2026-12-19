@@ -1,4 +1,4 @@
-import {mountFuelTrans} from './fueltrans/app.js?v=cp-ft-create-36-20261216';
+import {mountFuelTrans} from './fueltrans/app.js?v=cp-ft-batch-20261219';
 import {ensureFuelTransFonts} from './fueltrans/document-fonts31.js';
 import {connectFuelTrans} from './fueltrans/supabase-client.js';
 import {registeredRoleNameMap} from './registered-role-name.js';
@@ -34,14 +34,24 @@ export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,rou
  const analyticsStyles=document.createElement('link');analyticsStyles.rel='stylesheet';
  analyticsStyles.href=new URL('./fueltrans/analytics-audit01.css',import.meta.url).href;
  const rolesStyles=document.createElement('link');rolesStyles.rel='stylesheet';
- rolesStyles.href=new URL('./fueltrans/roles01.css',import.meta.url).href;
+ rolesStyles.href=new URL('./fueltrans/roles01.css?v=cp-ft-shift-attendance-47-20261217',import.meta.url).href;
  const motionStyles=document.createElement('link');motionStyles.rel='stylesheet';
  motionStyles.href=new URL('./fueltrans/view-motion32.css?v=cp-ft-create-33a-20261216',import.meta.url).href;
+ const stationModalStyles=document.createElement('link');stationModalStyles.rel='stylesheet';
+ stationModalStyles.href=new URL('./fueltrans/station-modal38.css?v=cp-ft-station-modal-38-20261216',import.meta.url).href;
  const createFormStyles=document.createElement('link');createFormStyles.rel='stylesheet';
- createFormStyles.href=new URL('./fueltrans/create-form33.css?v=cp-ft-create-36-20261216',import.meta.url).href;
+ createFormStyles.href=new URL('./fueltrans/create-form33.css?v=cp-ft-batch-20261219',import.meta.url).href;
  const loaderStyles=document.createElement('link');loaderStyles.rel='stylesheet';
  loaderStyles.href=new URL('./board-loading.css',import.meta.url).href;
- const root=document.createElement('div');root.className='ft-root';shadow.append(stylesheet,referenceStyles,operationalStyles,stationStyles,reconcileStyles,queueStyles,analyticsStyles,rolesStyles,motionStyles,createFormStyles,loaderStyles,root);container.replaceChildren(element);
+ const layoutStyles=document.createElement('link');layoutStyles.rel='stylesheet';
+ layoutStyles.href=new URL('./fueltrans/layout39.css?v=cp-ft-layout-ticketid-39b-20261216',import.meta.url).href;
+ const shellStyles=document.createElement('link');shellStyles.rel='stylesheet';
+ shellStyles.href=new URL('./fueltrans/shell46.css?v=cp-ft-shell-46-20261217',import.meta.url).href;
+ const clientBrandStyles=document.createElement('link');clientBrandStyles.rel='stylesheet';
+ clientBrandStyles.href=new URL('./fueltrans/client-brand39.css?v=cp-ft-layout-ticketid-39b-20261216',import.meta.url).href;
+ const adminStyles=document.createElement('link');adminStyles.rel='stylesheet';
+ adminStyles.href=new URL('./fueltrans/administration39.css',import.meta.url).href;
+ const root=document.createElement('div');root.className='ft-root';shadow.append(stylesheet,referenceStyles,operationalStyles,stationStyles,reconcileStyles,queueStyles,analyticsStyles,rolesStyles,motionStyles,createFormStyles,stationModalStyles,layoutStyles,clientBrandStyles,shellStyles,loaderStyles,adminStyles,root);container.replaceChildren(element);
  const appBase=base||('#/boards/'+boardId+'/fueltrans');
  const context={auth,api,boardId,workspaceId,userId,onMutation,
   isCurrent:()=>element.isConnected&&auth.userId===userId&&

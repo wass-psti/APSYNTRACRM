@@ -25,7 +25,7 @@ function RequestFacts({request:r}:{request:FuelTrackApprovalRequest}) {
     {r.purpose?<div className="ft3-approval-card-details ft3-approval-purpose" aria-label="Request purpose"><Fact label="Purpose" value={r.purpose}/></div>:null}
   </>;
 }
-function ApprovalCard({request:r,index,actionEnabled}:{request:FuelTrackApprovalRequest;index:number;actionEnabled:boolean}) {
+export function ApprovalCard({request:r,index,actionEnabled}:{request:FuelTrackApprovalRequest;index:number;actionEnabled:boolean}) {
   const canAct=actionEnabled&&Number.isSafeInteger(r.revision)&&(r.revision??0)>0;
   const reasonId="ft3-reason-"+r.id;
   return <li className="ft3-approval-card"><article aria-label="Fuel request awaiting approval">

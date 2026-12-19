@@ -389,26 +389,16 @@
 .ft-main #feedback:not([hidden]) {margin:14px 0}
 .ft-main .loading-inline {min-height:220px}
 @container fueltrans (max-width:900px) {
- .ft-application {grid-template-columns:175px minmax(0,1fr)}
  .ft-main .content {padding:20px 16px 32px}
  .ft-toolbar {padding:10px 12px;gap:6px}
  .ft-toolbar-actions {gap:6px}
  .ft-toolbar .refresh-setting25 {font-size:0}
  .ft-toolbar .refresh-setting25 select {max-width:100px}
- .ft-brand {padding-inline:11px;gap:8px}
  .ft-brand strong {font-size:11px}
- .ft-navigation .ft-nav-group a {font-size:11px;gap:7px;padding:8px}
  .ft-dashboard-grid {grid-template-columns:minmax(0,2.2fr) minmax(170px,1fr)}
  .ft-main .detail-layout {grid-template-columns:minmax(0,1.45fr) minmax(190px,1fr)}
 }
 @container fueltrans (max-width:620px) {
- .ft-application {grid-template-columns:1fr}
- .ft-sidebar {display:block}
- .ft-brand {min-height:55px;padding:10px 13px}
- .ft-navigation {display:flex;flex-wrap:nowrap;overflow-x:auto;gap:15px;padding:7px 10px;scrollbar-width:thin}
- .ft-nav-group {display:flex;flex:0 0 auto;gap:4px;margin:0}
- .ft-nav-label,.ft-sidebar-footer {display:none}
- .ft-navigation .ft-nav-group a {padding:8px 9px;white-space:nowrap;min-height:32px;font-size:11px}
  .ft-toolbar {min-height:55px}
  .ft-main .content {padding:16px 12px 26px}
  .ft-toolbar-actions {gap:6px}
@@ -422,13 +412,6 @@
  .ft-dashboard-list time {margin-left:auto}
 }
 @media(max-width:700px) {
- .ft-application {grid-template-columns:1fr}
- .ft-sidebar {display:block}
- .ft-brand {min-height:55px;padding:10px 13px}
- .ft-navigation {display:flex;flex-wrap:nowrap;overflow-x:auto;gap:15px;padding:7px 10px}
- .ft-nav-group {display:flex;flex:0 0 auto;gap:4px;margin:0}
- .ft-nav-label,.ft-sidebar-footer {display:none}
- .ft-navigation .ft-nav-group a {padding:8px 9px;white-space:nowrap;min-height:32px;font-size:11px}
  .ft-main .content {padding:16px 12px 26px}
  .ft-main .stat-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
  .ft-dashboard-grid,.ft-main .detail-layout {grid-template-columns:1fr}

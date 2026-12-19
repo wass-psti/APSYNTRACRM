@@ -86,7 +86,7 @@ test('Month/day navigation, analytics, holidays and details remain available',()
  assert.match(markup,/aria-label="Previous month"/);
  assert.match(markup,/aria-label="Next month"/);
  assert.equal(shiftTimeTrackerCalendarMonth('2026-12',1),'2027-01');
- assert.equal(timeTrackerCalendarHolidays('2027-11').length,0);
+ assert.equal(timeTrackerCalendarHolidays('2028-11').length,0);
  assert.match(app,/case 'tt-calendar-prev'/);
  assert.match(app,/case 'tt-calendar-next'/);
  assert.match(app,/case 'tt-calendar-today'/);

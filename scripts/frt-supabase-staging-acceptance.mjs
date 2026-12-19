@@ -1,0 +1,143 @@
+/** Real disposable Supabase Auth, PostgREST and Storage; all endpoints must be loopback. */
+import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
+import { createServer } from 'node:http';
+import { createReadStream } from 'node:fs';
+import { readFile, stat } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { extname, resolve, sep } from 'node:path';
+import { chromium } from 'playwright';
+import { seed } from './fixtures/frt-supabase-staging-seed.mjs';
+
+function loopback(value) {
+  const url = new URL(value);
+  assert.ok(['localhost','127.0.0.1'].includes(url.hostname), 'Staging endpoint must be loopback');
+  return url;
+}
+const status = JSON.parse(await readFile(process.argv[2], 'utf8'));
+const api = loopback(status.API_URL).origin;
+const dbUrl = loopback(status.DB_URL);
+const anon = status.ANON_KEY;
+const serviceRole = status.SERVICE_ROLE_KEY;
+assert.ok(anon && serviceRole, 'Local Auth client keys are unavailable');
+const toolsPath = resolve(process.env.FRT_TEST_TOOLS);
+const { Client } = createRequire(resolve(toolsPath,'package.json'))('pg');
+const db = new Client({connectionString:dbUrl.toString()});
+const sourceRoot = resolve('.');
+const representation = {'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'};
+const digest = value => createHash('sha256').update(value).digest('hex');
+let origin, browser;
+const server = createServer(async (req,res) => {
+  const path = new URL(req.url,origin).pathname;
+  try {
+    if (path === '/frontend/config.js') {
+      const config = 'export const SUPABASE_URL='+JSON.stringify(api)+';export const SUPABASE_PUBLISHABLE_KEY='+JSON.stringify(anon)+';export const APP_NAME="APSYNTRA CRM";';
+      return res.writeHead(200,{'Content-Type':'text/javascript'}).end(config);
+    }
+    if (path === '/' || path === '/index.html') {
+      const html = await readFile(resolve(sourceRoot,'index.html'),'utf8');
+      // Mirror staging's CSP configuration without changing the qualified production HTML.
+      const stagedHtml = html.replace(/connect-src ([^;]+);/, (_match, sources) => {
+        const nonProduction = sources.replace(/(?:https|wss):\/\/[^\s;]+\.supabase\.co\s*/g,'');
+        return 'connect-src ' + nonProduction + ' ' + api + ' ' + api.replace(/^http/, 'ws') + ';';
+      });
+      assert.notEqual(stagedHtml,html,'Staging HTML must allow the disposable Supabase endpoint');
+      return res.writeHead(200,{'Content-Type':'text/html'}).end(stagedHtml);
+    }
+    const file = resolve(sourceRoot, '.' + (path==='/'?'/index.html':path));
+    if (!file.startsWith(sourceRoot+sep) || !(await stat(file)).isFile()) return res.writeHead(404).end();
+    res.writeHead(200,{'Content-Type':representation[extname(file)]||'application/octet-stream'});
+    createReadStream(file).pipe(res);
+  } catch { if(!res.headersSent)res.writeHead(404).end(); }
+});
+
+try {
+  await db.connect();
+  const fixture = await seed(db,api,serviceRole);
+  await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
+  origin = 'http://127.0.0.1:'+server.address().port;
+  browser = await chromium.launch({headless:true});
+  const context = await browser.newContext({acceptDownloads:true,serviceWorkers:'block'});
+  await context.route('**/*',r => [origin,api].includes(new URL(r.request().url()).origin)?r.continue():r.abort());
+  const page = await context.newPage();
+  page.setDefaultTimeout(25000);
+  const legacy = [], nativeResponses = [], downloads = [], errors = [];
+  let observing = false;
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('requestfailed', request => {
+    const url=new URL(request.url());
+    if(url.origin===api)console.error('Staging request failed:',url.pathname,request.failure()?.errorText);
+  });
+  page.on('request',request => {
+    if (!observing) return;
+    const path = new URL(request.url()).pathname;
+    const rpc = path.split('/').pop();
+    if (/^(native_application_board_context|work_board_access|wm_(?:list_boards|get_board.*|board_access))$/.test(rpc)) {
+      if (!(rpc==='native_application_board_context' && request.postDataJSON()?.p_module_id==='time-tracker')) legacy.push(rpc);
+    }
+  });
+  page.on('response',response => {
+    const path = new URL(response.url()).pathname;
+    if (path.endsWith('/rpc/native_fund_tracker_context')) nativeResponses.push(response.status());
+    if (path.startsWith('/storage/v1/object/authenticated/frt-attachments/')) downloads.push(response.status());
+  });
+  await page.goto(origin+'/#/login',{waitUntil:'domcontentloaded'});
+  await page.locator('#login-form input[type=email]').fill(fixture.email);
+  await page.locator('#login-form input[type=password]').fill(fixture.password);
+  const [auth] = await Promise.all([
+    page.waitForResponse(res=>new URL(res.url()).pathname==='/auth/v1/token'),
+    page.locator('#login-form button[type=submit]').click(),
+  ]);
+  assert.equal(auth.status(),200,'GoTrue password sign-in failed');
+  await page.getByText('Secure session',{exact:true}).waitFor();
+  observing = true;
+  for (const company of fixture.companies) {
+    const request = fixture.requests[company];
+    const nativeRoute = origin+'/#/fund-tracker/record/'+company+'/'+request;
+    await page.goto(origin+'/#/fund-tracker?company='+company,{waitUntil:'domcontentloaded'});
+    await page.getByText(company+' Staging Request',{exact:true}).first().waitFor();
+    await page.goto(nativeRoute,{waitUntil:'domcontentloaded'});
+    const header = page.locator('[data-frt-detail-root] .frt-reference-detail-subtitle').filter({hasText:company+' Staging Request'});
+    await header.waitFor();
+    const attach = page.locator('[data-frt-detail-root] [data-frt-section=attachment-upload]');
+    await attach.click();
+    const fileName = company+'-staging.bin';
+    const original = Buffer.concat([Buffer.from(company+'\r\n'),randomBytes(1321)]);
+    await page.locator('#frt-attachment-file').setInputFiles({name:fileName,mimeType:'application/octet-stream',buffer:original});
+    await page.getByRole('button',{name:'Upload attachment',exact:true}).click();
+    await page.locator('[data-frt-attachments-status]').filter({hasText:'File registered and original bytes verified.'}).waitFor();
+    await page.reload({waitUntil:'domcontentloaded'});
+    await header.waitFor();
+    await attach.click();
+    const row=page.locator('[data-frt-attachments] li').filter({hasText:fileName});
+    await row.waitFor();
+    const [download]=await Promise.all([page.waitForEvent('download'),row.getByRole('button',{name:'Download',exact:true}).click()]);
+    assert.equal(download.suggestedFilename(),fileName);
+    assert.deepEqual(await readFile(await download.path()),original,company+' attachment bytes changed');
+    const result=await db.query(`select a.object_path,a.file_size,a.uploaded_by,c.code,o.metadata,
+      (select count(*) from public.frt_audit_logs l where l.fund_request_id=a.fund_request_id and l.action='ATTACHMENT_UPLOADED')::int audit
+      from public.frt_attachments a join public.frt_requests r on r.id=a.fund_request_id
+      join public.frt_companies c on c.id=r.company_id join storage.objects o on o.bucket_id='frt-attachments' and o.name=a.object_path
+      where a.fund_request_id=$1`,[request]);
+    assert.equal(result.rowCount,1);
+    const receipt=result.rows[0];
+    assert.equal(receipt.code,company);
+    assert.equal(receipt.uploaded_by,fixture.actor);
+    assert.equal(receipt.audit,1);
+    assert.equal(Number(receipt.file_size),original.length);
+    assert.equal(Number(receipt.metadata.size),original.length);
+    const anonymous=await fetch(api+'/storage/v1/object/authenticated/frt-attachments/'+receipt.object_path,{headers:{apikey:anon}});
+    assert.ok(!anonymous.ok,'An anonymous request served private bytes');
+    console.log('PASS',company,original.length,'bytes',digest(original),'signed Storage upload, reload and download; one registration and audit event');
+    await page.getByRole('button',{name:'Close dialog',exact:true}).click();
+  }
+  assert.deepEqual(legacy,[],'Board calls occurred during Fund Tracker entry');
+  assert.ok(nativeResponses.length>=9 && nativeResponses.every(s=>s===200),'Native resolver failed staging readback');
+  assert.ok(downloads.length>=6 && downloads.every(s=>s===200),'Signed Storage readback failed');
+  assert.deepEqual(errors,[]);
+  console.log('STAGING PASS: Auth, PostgREST, and Storage round trips matched on WAO, WASS and PSTI.');
+} finally {
+  await browser?.close();
+  server.close();
+  await db.end();
+}

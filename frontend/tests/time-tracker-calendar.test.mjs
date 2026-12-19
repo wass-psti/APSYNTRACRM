@@ -86,7 +86,7 @@ test('2026 November verified holidays do not become invented time records',()=>{
   ['2026-11-01','special'],['2026-11-02','special'],
   ['2026-11-30','regular']
  ]);
- assert.equal(timeTrackerCalendarHolidays('2027-11').length,0);
+ assert.equal(timeTrackerCalendarHolidays('2028-11').length,0);
  const html=renderTimeTrackerCalendar({
   records:history().rows,scope:'AUTHORIZED_WORKSPACE_TEAM',
   month:'2026-11',now
@@ -156,4 +156,24 @@ test('monthly buckets retain source order, Manila boundaries and daily order wit
  assert.deepEqual(data.entries[28].records.map(r=>r.id),['earlier','later']);
  assert.equal(data.entries[28].people,1);
  assert.ok(Object.isFrozen(data.entries[28].records));
+});
+
+
+test('2027 holidays follow Proclamation No. 1427, including special working and additional days',()=>{
+ const all=Array.from({length:12},(_,i)=>timeTrackerCalendarHolidays('2027-'+String(i+1).padStart(2,'0'))).flat();
+ assert.equal(all.length,19);
+ assert.equal(all.filter(h=>h.type==='regular').length,10);
+ assert.equal(all.filter(h=>h.type==='special').length,8);
+ assert.deepEqual(all.filter(h=>h.type==='working').map(h=>h.day),['2027-02-25']);
+ for(const [day,type] of [['2027-01-01','regular'],['2027-02-06','special'],['2027-03-25','regular'],['2027-03-26','regular'],
+  ['2027-03-27','special'],['2027-08-30','regular'],['2027-12-24','special'],['2027-12-30','regular'],['2027-12-31','special']])
+  assert.equal(all.find(h=>h.day===day)?.type,type,day);
+ for(const h of all)assert.equal(new Date(h.day+'T00:00:00Z').getUTCFullYear(),2027);
+ const html=renderTimeTrackerCalendar({records:[],scope:'AUTHORIZED_WORKSPACE_TEAM',month:'2027-03',now:new Date('2027-03-01T02:00:00Z')});
+ assert.match(html,/Maundy Thursday/);assert.match(html,/2027 Proclamation No\. 1427/);assert.match(html,/Eid’l Fitr and Eid’l Adha/);
+});
+
+test('late December looks ahead to New Year’s Day of the next year',()=>{
+ const html=renderTimeTrackerCalendar({records:[],scope:'AUTHORIZED_WORKSPACE_TEAM',month:'2026-12',now:new Date('2026-12-31T06:00:00Z')});
+ assert.match(html,/UPCOMING NATIONAL HOLIDAY<\/small><strong>New Year’s Day<\/strong>/);
 });

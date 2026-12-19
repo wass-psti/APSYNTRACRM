@@ -3,6 +3,8 @@
  * All calls reuse the current signed Supabase client and each application's
  * established RPC/RLS contract. This module contains no write operations.
  */
+import {employeeEvaluationRecordHref} from './employee-evaluation-route.js';
+import {toolTraceabilityRecordHref} from './tool-traceability-route.js';
 import {createNativeSearchAdapter} from './global-search-adapters.js';
 import {createWorkAndProjectSearchAdapters,readWorkProjectSearchRecordDetail} from './global-search-auxiliary-work.js';
 import {createOperationalSearchAdapters,readOperationalSearchRecordDetail} from './global-search-auxiliary-operations.js';
@@ -113,7 +115,7 @@ export function createRemainingNativeSearchAdapters({auth,api,getBoards}={}){
  };
  const scope=async(applicationId,context)=>{
   const identity=await identityScope(context);
-  if(applicationId==='fm1')return {...identity,boardId:null};
+  if(applicationId==='fm1'||applicationId==='orders')return identity;
   const moduleName=MODULES[applicationId];
   const board=array(getBoards()).find(item=>item?.name===moduleName&&item?.status!=='trashed');
   if(!board?.id)throw new Error('The application board is not available in this workspace.');
@@ -133,7 +135,7 @@ export function createRemainingNativeSearchAdapters({auth,api,getBoards}={}){
   getExcerpt:row=>row.itemType||'Tool inventory',
   getSearchFields:row=>[row.name,row.category,row.itemType,row.availability],
   getNavigationScope:()=> 'tools',
-  getHref:row=>nativeHref(getBoards(),'tools',row.id,'tools')
+  getHref:row=>toolTraceabilityRecordHref('tools',row.id)
  });
  const requests=createNativeSearchAdapter({
   id:'tool-traceability-requests',applicationId:'tools',name:'Tool Traceability',recordType:'Tool request',
@@ -150,7 +152,7 @@ export function createRemainingNativeSearchAdapters({auth,api,getBoards}={}){
   getExcerpt:row=>row.extensionState||'',
   getSearchFields:row=>[row.reference,row.name,row.requestStatus,row.extensionState],
   getNavigationScope:()=> 'requests',
-  getHref:row=>nativeHref(getBoards(),'tools',row.id,'requests')
+  getHref:row=>toolTraceabilityRecordHref('requests',row.id)
  });
  const toolbox=createNativeSearchAdapter({
   id:'toolbox-issues',applicationId:'toolbox',name:'Toolbox Issues',recordType:'Issue',
@@ -223,7 +225,7 @@ export function createRemainingNativeSearchAdapters({auth,api,getBoards}={}){
   getSubtitle:row=>[row.period,row.status].filter(Boolean).join(' · '),
   getExcerpt:row=>row.overall_score==null?'':`Score ${row.overall_score}`,
   getSearchFields:row=>[row.employeeName,row.period,row.status,row.overall_score],
-  getHref:row=>nativeHref(getBoards(),'evaluation',row.id)
+  getHref:row=>employeeEvaluationRecordHref(row.id)
  });
  const charter=createNativeSearchAdapter({
   id:'charter-navigator',applicationId:'charter',name:'Charter Navigator',recordType:'Charter booking',
@@ -350,7 +352,10 @@ export async function readNativeSearchRecordDetail({applicationId,recordId,navig
  }
  if(!auth||!api||typeof recordId!=='string'||!recordId||recordId.length>180)
   throw new TypeError('Invalid native record detail request.');
- const context=await api.context(),user=await auth.getVerifiedUser();
+ const context=['tools','evaluation'].includes(applicationId)
+  ? await api.context({expectedWorkspaceId:workspaceId,source:'native-app'})
+  : await api.context();
+ const user=await auth.getVerifiedUser();
  if(!user?.id||auth.userId!==user.id||context?.user_id!==user.id||
     context?.workspace_id!==workspaceId)
   throw new Error('Signed native record context changed.');

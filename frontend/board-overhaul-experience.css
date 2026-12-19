@@ -3067,6 +3067,183 @@ html[data-aps-monday-theme="dark"]
   overscroll-behavior: contain;
 }
 
+/* Ordinary Board item detail layout, adapted from the team draft. The
+   existing signed read paths and overlay behavior still own every action. */
+body:has(#app#app .aps-board-reference-design)
+  > .board-detail-backdrop
+  > .board-item-drawer:not(.mrh-detail-drawer) {
+  --board-detail-inset: clamp(16px, 3vw, 28px);
+  --board-drawer-surface: #fff;
+  --board-drawer-surface-soft: #f7f8fb;
+  --board-drawer-line: #e4e8ef;
+  --board-drawer-line-strong: #d4dbe6;
+  --board-drawer-ink: #172235;
+  --board-drawer-text: #39475c;
+  --board-drawer-accent-hover: #4055b4;
+  --board-drawer-focus: #6178dc;
+  width: min(700px, max(540px, 52vw));
+  max-width: 100vw;
+  padding: 0 0 var(--board-detail-inset);
+  border-radius: 0;
+  background: var(--board-drawer-surface);
+  color: var(--board-drawer-ink);
+}
+
+body:has(#app#app .aps-board-reference-design)
+  > .board-detail-backdrop
+  > .board-item-drawer:not(.mrh-detail-drawer)
+  .board-item-drawer-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex: none;
+  min-height: 64px;
+  padding: 8px var(--board-detail-inset);
+  background: var(--board-drawer-surface);
+  border-color: var(--board-drawer-line);
+}
+
+body:has(#app#app .aps-board-reference-design)
+  > .board-detail-backdrop
+  > .board-item-drawer:not(.mrh-detail-drawer)
+  .board-item-drawer-header
+  .label-top {
+  color: var(--board-drawer-accent-hover);
+  font-size: 11px;
+}
+
+body:has(#app#app .aps-board-reference-design)
+  > .board-detail-backdrop
+  > .board-item-drawer:not(.mrh-detail-drawer)
+  .board-item-drawer-header
+  .modal-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--board-drawer-line-strong);
+  border-radius: 7px;
+  color: var(--board-drawer-ink);
+}
+
+body:has(#app#app .aps-board-reference-design)
+  > .board-detail-backdrop
+  > .board-item-drawer:not(.mrh-detail-drawer)
+  .board-item-drawer-header
+  .modal-close:hover {
+  background: var(--board-drawer-surface-soft);
+}
+
+body:has(#app#app .aps-board-reference-design)
+  > .board-detail-backdrop
+  > .board-item-drawer:not(.mrh-detail-drawer)
+  .board-item-drawer-header
+  .modal-close:focus-visible {
+  outline: 2px solid var(--board-drawer-focus);
+  outline-offset: 2px;
+}
+
+body:has(#app#app .aps-board-reference-design)
+  > .board-detail-backdrop
+  > .board-item-drawer:not(.mrh-detail-drawer)
+  .mrh-detail-identity {
+  padding: 18px var(--board-detail-inset) 6px;
+  background: var(--board-drawer-surface);
+}
+
+body:has(#app#app .aps-board-reference-design)
+  > .board-detail-backdrop
+  > .board-item-drawer:not(.mrh-detail-drawer)
+  #board-detail-title {
+  margin: 0;
+  color: var(--board-drawer-ink);
+  font-size: clamp(21px, 3vw, 26px);
+  line-height: 1.25;
+}
+
+body:has(#app#app .aps-board-reference-design)
+  > .board-detail-backdrop
+  > .board-item-drawer:not(.mrh-detail-drawer)
+  > p.muted {
+  padding-inline: var(--board-detail-inset);
+}
+
+body:has(#app#app .aps-board-reference-design)
+  > .board-detail-backdrop
+  > .board-item-drawer:not(.mrh-detail-drawer)
+  :is(.board-item-summary, .board-item-notes) {
+  margin: 14px var(--board-detail-inset) 0;
+}
+
+body:has(#app#app .aps-board-reference-design)
+  > .board-detail-backdrop
+  > .board-item-drawer:not(.mrh-detail-drawer)
+  .board-item-summary {
+  gap: 1px;
+  border: 1px solid var(--board-drawer-line-strong);
+  background: var(--board-drawer-line);
+}
+
+body:has(#app#app .aps-board-reference-design)
+  > .board-detail-backdrop
+  > .board-item-drawer:not(.mrh-detail-drawer)
+  .board-item-summary
+  > div {
+  padding: 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--board-drawer-surface-soft);
+}
+
+body:has(#app#app .aps-board-reference-design)
+  > .board-detail-backdrop
+  > .board-item-drawer:not(.mrh-detail-drawer)
+  .board-item-summary
+  :is(dt, dd) {
+  color: var(--board-drawer-ink);
+}
+
+body:has(#app#app .aps-board-reference-design)
+  > .board-detail-backdrop
+  > .board-item-drawer:not(.mrh-detail-drawer)
+  .board-item-notes {
+  border-color: var(--board-drawer-line);
+}
+
+body:has(#app#app .aps-board-reference-design)
+  > .board-detail-backdrop
+  > .board-item-drawer:not(.mrh-detail-drawer)
+  .board-item-notes
+  p.muted {
+  padding: 0;
+  color: var(--board-drawer-text);
+  font-size: 12px;
+}
+
+html[data-aps-monday-theme="dark"]
+  body:has(#app#app .aps-board-reference-design)
+  > .board-detail-backdrop
+  > .board-item-drawer:not(.mrh-detail-drawer) {
+  --board-drawer-surface: #1b2635;
+  --board-drawer-surface-soft: #202c3b;
+  --board-drawer-line: #344255;
+  --board-drawer-line-strong: #46566d;
+  --board-drawer-ink: #edf2f8;
+  --board-drawer-text: #d4deeb;
+  --board-drawer-accent-hover: #c8d1ff;
+  --board-drawer-focus: #b5c2ff;
+}
+
+@media (max-width: 760px) {
+  body:has(#app#app .aps-board-reference-design)
+    > .board-detail-backdrop
+    > .board-item-drawer:not(.mrh-detail-drawer) {
+    width: 100vw;
+  }
+}
+
 /* ======================================================================
    CP-SHELL-05 — "Boards" in the dashboard layout: centred Montserrat title,
    centred search, centred status filter, then the board cards. Selectors are
@@ -3454,5 +3631,624 @@ html[data-aps-monday-theme="dark"] #app#app .aps-boards-shell .aps-boards {
   }
   #app#app .aps-boards-shell .boards-status-segments .segment {
     padding-inline: 8px;
+  }
+}
+/* Ordinary Board reference design from #1639: flat toolbar, compact group
+   headings, continuous grid. Keep the CRM palette and the 36px row contract.
+   The signed Board renderer owns scope and all actions. */
+
+#app .aps-board-shell.aps-board-reference-design {
+  --board-design-control-height: 38px;
+  --board-design-accent: #4a54b5;
+  --board-design-line: #cfd6e2;
+  --board-design-canvas: #fff;
+  --board-design-tone-0: #517514;
+  --board-design-tone-1: #a34b11;
+  --board-design-tone-2: #235ba6;
+  --board-design-tone-3: #934c94;
+  --board-design-tone-4: #187263;
+  --board-design-tone-5: #876011;
+}
+
+html[data-aps-monday-theme="dark"]
+  #app
+  .aps-board-shell.aps-board-reference-design {
+  --board-design-accent: #a6aeff;
+  --board-design-line: #465268;
+  --board-design-canvas: #141821;
+  --board-design-tone-0: #b8d57a;
+  --board-design-tone-1: #fab885;
+  --board-design-tone-2: #a0c9ff;
+  --board-design-tone-3: #e6a6e4;
+  --board-design-tone-4: #8fdfcd;
+  --board-design-tone-5: #f0cf83;
+}
+
+#app .aps-board-shell.aps-board-reference-design > .main-content {
+  min-width: 0;
+  padding: 20px 18px 24px 40px !important;
+  background: var(--board-design-canvas) !important;
+}
+
+#app .aps-board-shell.aps-board-reference-design .page-head {
+  padding: 0 0 12px !important;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#app .aps-board-shell.aps-board-reference-design .page-head h1 {
+  font-size: 24px;
+  line-height: 1.25;
+}
+
+#app .aps-board-shell.aps-board-reference-design .tabs.board-draggable-tabs {
+  min-height: 40px;
+  border-bottom: 1px solid var(--board-design-line);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+#app#app
+  .aps-board-shell.aps-board-reference-design
+  .tabs.board-draggable-tabs
+  .tab.active {
+  border-bottom: 2px solid var(--board-design-accent);
+  border-radius: 0;
+  background: transparent;
+  color: var(--board-design-accent);
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .toolbar.board-customize-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px !important;
+  padding: 8px 0 12px !important;
+  margin: 0 0 12px;
+  border: 0;
+  border-bottom: 1px solid var(--board-design-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-customize-toolbar
+  > details {
+  flex: 0 0 auto;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-customize-toolbar
+  > details
+  > summary {
+  min-height: var(--board-design-control-height);
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-customize-toolbar
+  > details
+  > summary:hover,
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-customize-toolbar
+  > details[open]
+  > summary {
+  border-color: var(--board-design-line);
+  background: var(--bc-cell-alt);
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-customize-toolbar
+  > .board-toolbar-search {
+  flex: 1 1 9rem;
+  min-width: min(9rem, 100%);
+  max-width: 15rem;
+}
+
+#app#app
+  .aps-board-shell.aps-board-reference-design
+  .toolbar.board-customize-toolbar
+  > .primary[data-action="new-item"] {
+  min-height: var(--board-design-control-height);
+  flex: none;
+  padding: 0 12px;
+  border-color: var(--board-design-accent);
+  border-radius: 7px;
+  background: var(--board-design-accent);
+  color: var(--board-design-canvas);
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+#app#app
+  .aps-board-shell.aps-board-reference-design
+  .toolbar.board-customize-toolbar
+  > .primary[data-action="new-item"]:hover {
+  background: color-mix(
+    in srgb,
+    var(--board-design-accent) 90%,
+    var(--board-design-canvas)
+  );
+}
+
+#app .aps-board-shell.aps-board-reference-design .board-toolbar-search,
+#app .aps-board-shell.aps-board-reference-design #search-board-items {
+  height: var(--board-design-control-height);
+  min-height: var(--board-design-control-height);
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-toolbar-search:has(> .aps-search-field)
+  > .board-toolbar-search-icon {
+  display: none;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  #search-board-items.aps-search-source {
+  /* The shared Lucide icon and clear button replace the standalone decoration. */
+  padding-inline: 37px 40px !important;
+}
+
+#app#app
+  .aps-board-shell.aps-board-reference-design
+  .toolbar.board-customize-toolbar
+  > details
+  > summary {
+  min-height: var(--board-design-control-height);
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .group-heading:not(.board-group-editing) {
+  min-height: 40px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 0 4px !important;
+  margin: 8px 0 0 !important;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .group-heading:not(.board-group-editing)::before {
+  content: none;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .group-heading:not(.board-group-editing)
+  h3 {
+  color: var(--board-design-group, var(--board-design-accent));
+  font-size: 18px !important;
+  font-weight: 650;
+  line-height: 1.25;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .group-heading[data-group-collapsed="false"]
+  :is(.board-group-toggle, .board-group-actions > summary) {
+  box-sizing: border-box;
+  width: var(--board-design-control-height);
+  height: var(--board-design-control-height);
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .group-heading:not(.board-group-editing)
+  > small {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  border: 0;
+  background: transparent;
+  color: var(--bc-muted);
+}
+
+#app .aps-board-shell.aps-board-reference-design .panel.board-group-panel {
+  margin: 0 0 20px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-inline-start: 5px solid
+    var(--board-design-group, var(--board-design-accent)) !important;
+  border-radius: 2px !important;
+  box-shadow: none !important;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  :is(
+    [data-board-reference-tone="0"],
+    .board-collapsed-group.board-group-tone-0,
+    [data-board-reference-tone="0"] + .board-group-panel
+  ) {
+  --board-design-group: var(--board-design-tone-0);
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  :is(
+    [data-board-reference-tone="1"],
+    .board-collapsed-group.board-group-tone-1,
+    [data-board-reference-tone="1"] + .board-group-panel
+  ) {
+  --board-design-group: var(--board-design-tone-1);
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  :is(
+    [data-board-reference-tone="2"],
+    .board-collapsed-group.board-group-tone-2,
+    [data-board-reference-tone="2"] + .board-group-panel
+  ) {
+  --board-design-group: var(--board-design-tone-2);
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  :is(
+    [data-board-reference-tone="3"],
+    .board-collapsed-group.board-group-tone-3,
+    [data-board-reference-tone="3"] + .board-group-panel
+  ) {
+  --board-design-group: var(--board-design-tone-3);
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  :is(
+    [data-board-reference-tone="4"],
+    .board-collapsed-group.board-group-tone-4,
+    [data-board-reference-tone="4"] + .board-group-panel
+  ) {
+  --board-design-group: var(--board-design-tone-4);
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  :is(
+    [data-board-reference-tone="5"],
+    .board-collapsed-group.board-group-tone-5,
+    [data-board-reference-tone="5"] + .board-group-panel
+  ) {
+  --board-design-group: var(--board-design-tone-5);
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-group-panel
+  .board-group-scroll {
+  max-width: 100%;
+  border: 1px solid var(--board-design-line);
+  border-inline-start: 0;
+  border-radius: 0 !important;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-group-panel
+  .board-table
+  :is(th, td) {
+  border-inline-end: 1px solid var(--board-design-line);
+}
+
+/* Collapsed groups keep the reference grid and leave a separate actions gutter. */
+#app .aps-board-shell.aps-board-reference-design .board-collapsed-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 0;
+  max-height: none;
+  margin: 8px 0 20px;
+  border-color: var(--board-design-line);
+  border-inline-start: 5px solid
+    var(--board-design-group, var(--board-design-accent));
+  border-radius: 2px;
+  background: var(--bc-cell);
+  box-shadow: none;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-collapsed-rollup-scroll {
+  container-type: inline-size;
+  min-width: 0;
+  height: auto;
+  overflow-x: auto;
+  border-radius: 0;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-collapsed-rollup-scroll:focus-visible {
+  outline-color: var(--board-design-accent);
+}
+
+#app .aps-board-shell.aps-board-reference-design .board-collapsed-rollup-table {
+  height: auto;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-collapsed-rollup-table
+  td {
+  height: 54px;
+  max-height: none;
+  padding: 8px 10px;
+  border-inline-end: 1px solid var(--board-design-line);
+  background: var(--bc-cell);
+}
+
+#app .aps-board-shell.aps-board-reference-design .board-collapsed-group-name {
+  grid-template-rows: auto auto;
+  gap: 3px;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-collapsed-group-name::before {
+  top: 0;
+  color: var(--board-design-group, var(--board-design-accent));
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-collapsed-group-name
+  strong {
+  color: var(--bc-text);
+  font-size: 15px;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-collapsed-group-name
+  small {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-rollup-column-label
+  small {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--bc-muted);
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-collapsed-rollup-table
+  :is(.board-rollup-number, .board-rollup-rating) {
+  font-variant-numeric: tabular-nums;
+}
+
+#app .aps-board-shell.aps-board-reference-design .board-collapsed-group-menu {
+  position: relative;
+  inset: auto;
+  align-self: start;
+  margin: 4px;
+  opacity: 1;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-collapsed-group-menu
+  > summary {
+  box-sizing: border-box;
+  width: var(--board-design-control-height);
+  height: var(--board-design-control-height);
+}
+
+@media (max-width: 1024px) {
+  #app .aps-board-shell.aps-board-reference-design > .main-content {
+    padding-inline: 20px 14px !important;
+  }
+}
+
+@media (max-width: 600px) {
+  #app .aps-board-shell.aps-board-reference-design {
+    --board-design-control-height: 44px;
+  }
+
+  #app .aps-board-shell.aps-board-reference-design > .main-content {
+    padding-inline: 12px !important;
+  }
+
+  #app#app
+    .aps-board-shell.aps-board-reference-design
+    .board-customize-toolbar
+    > .board-toolbar-search {
+    flex: 1 1 9rem;
+    max-width: none;
+  }
+
+  #app
+    .aps-board-shell.aps-board-reference-design
+    .board-collapsed-rollup-table
+    col[data-column-key="record"] {
+    /* Keep space to see and scroll the summary columns on narrow boards. */
+    width: min(180px, 65cqi);
+  }
+
+  #app
+    .aps-board-shell.aps-board-reference-design
+    .group-heading[data-group-collapsed="false"] {
+    gap: 4px;
+  }
+}
+
+/* Existing board actions use the same quiet surfaces as the reference grid.
+   The column popover is appended to #app; scope it through its active trigger. */
+#app .aps-board-shell.aps-board-reference-design,
+#app:has(.aps-board-reference-design .board-column-anchor-open)
+  > .board-header-context-menu {
+  --board-menu-surface: #fff;
+  --board-menu-ink: #25324a;
+  --board-menu-line: #cfd6e2;
+  --board-menu-hover: #edf0fb;
+  --board-menu-focus: #4a54b5;
+  --board-menu-danger: #9f2842;
+  --board-menu-danger-hover: #fff0f3;
+}
+
+html[data-aps-monday-theme="dark"]
+  #app
+  .aps-board-shell.aps-board-reference-design,
+html[data-aps-monday-theme="dark"]
+  #app:has(.aps-board-reference-design .board-column-anchor-open)
+  > .board-header-context-menu {
+  --board-menu-surface: #1d2431;
+  --board-menu-ink: #e7ecf7;
+  --board-menu-line: #465268;
+  --board-menu-hover: #313b51;
+  --board-menu-focus: #a6aeff;
+  --board-menu-danger: #ff9aac;
+  --board-menu-danger-hover: #492638;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  :is(.board-group-actions-list, .board-actions-popover),
+#app:has(.aps-board-reference-design .board-column-anchor-open)
+  > .board-header-context-menu {
+  box-sizing: border-box;
+  border: 1px solid var(--board-menu-line);
+  border-radius: 6px;
+  background: var(--board-menu-surface);
+  color: var(--board-menu-ink);
+  box-shadow: 0 8px 24px #10182835;
+  padding: 4px;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  :is(.board-group-actions-list, .board-actions-popover)
+  > button,
+#app:has(.aps-board-reference-design .board-column-anchor-open)
+  > .board-header-context-menu
+  > button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: var(--board-menu-target, 38px);
+  padding: 7px 10px;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--board-menu-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: normal;
+  text-align: start;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  :is(.board-group-actions-list, .board-actions-popover)
+  > button:not(:disabled):is(:hover, :focus-visible),
+#app:has(.aps-board-reference-design .board-column-anchor-open)
+  > .board-header-context-menu
+  > button:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--board-menu-hover);
+  color: var(--board-menu-ink);
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  :is(.board-group-actions-list, .board-actions-popover)
+  > button:focus-visible,
+#app:has(.aps-board-reference-design .board-column-anchor-open)
+  > .board-header-context-menu
+  > button:focus-visible {
+  outline: 2px solid var(--board-menu-focus);
+  outline-offset: -2px;
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-group-actions-list
+  > button[data-action="group-delete-empty"],
+#app:has(.aps-board-reference-design .board-column-anchor-open)
+  > .board-header-context-menu
+  > button[data-action="board-column-delete-custom"] {
+  border-top: 1px solid var(--board-menu-line);
+  color: var(--board-menu-danger);
+}
+
+#app
+  .aps-board-shell.aps-board-reference-design
+  .board-group-actions-list
+  > button[data-action="group-delete-empty"]:not(:disabled):is(
+    :hover,
+    :focus-visible
+  ),
+#app:has(.aps-board-reference-design .board-column-anchor-open)
+  > .board-header-context-menu
+  > button[data-action="board-column-delete-custom"]:not(:disabled):is(
+    :hover,
+    :focus-visible
+  ) {
+  background: var(--board-menu-danger-hover);
+  color: var(--board-menu-danger);
+}
+
+/* A clearer row-detail button, without introducing a new row menu or taller rows. */
+#app#app
+  .aps-board-shell.aps-board-reference-design
+  .board-table-custom
+  .board-item-open {
+  color: var(--board-menu-focus);
+  border-color: var(--board-menu-line);
+  border-radius: 3px;
+  background: var(--board-menu-surface);
+}
+
+#app#app
+  .aps-board-shell.aps-board-reference-design
+  .board-table-custom
+  .board-item-open:is(:hover, :focus-visible) {
+  color: var(--board-menu-focus);
+  background: var(--board-menu-hover);
+}
+
+@media (max-width: 600px) {
+  #app .aps-board-shell.aps-board-reference-design,
+  #app:has(.aps-board-reference-design .board-column-anchor-open)
+    > .board-header-context-menu {
+    --board-menu-target: 44px;
   }
 }

@@ -1,4 +1,4 @@
-import {projectFRTAging} from './frt-finance-readonly.js';
+import {projectFRTAging,loadFRTCompanyRequests} from './frt-finance-readonly.js';
 /** FRT operational collaboration reads and comment writes using existing contracts. */
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const companyPattern=/^[A-Za-z0-9_-]{1,32}$/;
@@ -50,7 +50,7 @@ export async function addFRTComment({api,workspaceId,requestId,body}={}){
  return {ok:true};
 }
 function validateRequestRows(rows,workspaceId,companyCode){
- if(!Array.isArray(rows)||rows.length>100)throw fail('FRT safe request list is invalid.',502);
+ if(!Array.isArray(rows))throw fail('FRT safe request list is invalid.',502);
  const seen=new Set();
  return rows.map(row=>{
   if(!validObject(row)||!uuid.test(row.id||'')||row.workspace_id!==workspaceId||
@@ -75,10 +75,10 @@ export async function loadFRTAuditPage({auth,api,workspaceId,companyCode,request
  if(!uuid.test(workspaceId||'')||!companyPattern.test(companyCode||''))throw fail('Invalid FRT activity scope.');
  if(!Number.isSafeInteger(offset)||offset<0||offset>100000||!Number.isSafeInteger(limit)||limit<1||limit>100)
   throw fail('Invalid FRT activity page.');
- const rawRequests=await api.rpc('frt_board_list_safe',{p_workspace_id:workspaceId,p_company:companyCode,p_search:''});
- const requests=validateRequestRows(rawRequests,workspaceId,companyCode);
+ const requestPage=await loadFRTCompanyRequests({api,workspaceId,companyCode,search:''});
+ const requests=validateRequestRows(requestPage.rows,workspaceId,companyCode);
  if(requestId&&!requests.some(row=>row.requestId===requestId))throw fail('Selected request is not in the current company list.',409);
- if(!requests.length)return {requests,events:[],hasMore:false,offset,limit};
+ if(!requests.length)return {requests,events:[],hasMore:false,offset,limit,complete:requestPage.complete,totalRequestCount:requestPage.totalCount};
  const ids=requestId?[requestId]:requests.map(row=>row.requestId);
  const term=String(search||'').trim().slice(0,80).replace(/[^\p{L}\p{N} ._@-]/gu,'');
  const rows=await readRows(auth,api,{p_workspace_id:workspaceId,p_kind:'audit',p_company:companyCode,
@@ -86,7 +86,7 @@ export async function loadFRTAuditPage({auth,api,workspaceId,companyCode,request
   p_limit:limit+1,p_offset:offset});
  if(rows.length>limit+1)throw fail('FRT audit page exceeded its limit.',502);
  const allowedIds=new Set(ids),events=rows.slice(0,limit).map(row=>validateAuditRow(row,workspaceId,allowedIds));
- return {requests,events,hasMore:rows.length>limit,offset,limit};
+ return {requests,events,hasMore:rows.length>limit,offset,limit,complete:requestPage.complete,totalRequestCount:requestPage.totalCount};
 }
 export async function loadFRTAgingSummary({api,workspaceId,companyCode}={}){
  if(!uuid.test(workspaceId||'')||!companyPattern.test(companyCode||''))
@@ -98,7 +98,7 @@ export async function loadFRTAgingSummary({api,workspaceId,companyCode}={}){
 }
 
 export async function loadFRTDeadlineSnapshots({api,workspaceId,requests=[],concurrency=6}={}){
- if(!uuid.test(workspaceId||'')||!Array.isArray(requests)||requests.length>100||
+ if(!uuid.test(workspaceId||'')||!Array.isArray(requests)||
   !Number.isSafeInteger(concurrency)||concurrency<1||concurrency>12)
   throw fail('Invalid FRT deadline snapshot scope.');
  const candidates=requests.filter(request=>request?.status==='DONE'&&request?.liquidationStatus!=='APPROVED');
@@ -133,7 +133,7 @@ export function frtActorLabel(userId,{currentUserId='',currentUserName=''}={}){
 export function frtEventLabel(action){return actionLabels[action]||String(action||'FRT activity').replaceAll('_',' ').toLowerCase().replace(/^./,c=>c.toUpperCase());}
 const detailLabels=Object.freeze({voucher:'Voucher',company:'Company',total:'Total',reason:'Reason',reference:'Reference',stage:'Approval stage',decision:'Decision',remarks:'Approval remarks',
  gmVerificationCleared:'GM verification cleared',executedAt:'Executed at',bankName:'Bank',
- transactionReference:'Bank reference',bankSource:'Bank evidence',expectedStatus:'Previous status',
+ transactionReference:'Bank reference',confirmationDetails:'Transfer Confirmation Details',recordedBy:'Recorded by',recordedAt:'Recorded at',gmApprovalRequired:'GM approval required',approvedAmount:'Approved amount',bankSource:'Bank evidence',expectedStatus:'Previous status',
  nextStatus:'New status',filingStatus:'Filing status',from:'Previous value',to:'New value'});
 export function frtAuditDetailEntries(details){
  if(!validObject(details))return [];
@@ -156,12 +156,12 @@ export function projectFRTNotifications({events=[],requests=[],bankSnapshots=[],
  for(const event of events){
   const request=requestMap.get(event.requestId);if(!request)continue;
   notifications.push({id:'event-'+event.id,type:'event',action:event.action,
-   title:event.action==='GM_VERIFIED'?'GM approval for release recorded':event.action==='FINANCE_APPROVED'?'Finance endorsement recorded':frtEventLabel(event.action),message:request.voucher+' · '+request.title,
+   title:event.action==='GM_VERIFIED'?'GM approval for release recorded':event.action==='FINANCE_APPROVED'?'Finance approval recorded':frtEventLabel(event.action),message:request.voucher+' · '+request.title,
    requestId:event.requestId,createdAt:event.createdAt,sortAt:Date.parse(event.createdAt)});
  }
  for(const request of requests){
   const stage=request.approvalStage;
-  const title=stage==='pending_finance_approval'&&['FINANCE_APPROVER','GENERAL_MANAGER'].includes(approvalRole)?'Finance approval awaiting review':stage==='pending_gm_approval'&&approvalRole==='GENERAL_MANAGER'?'GM approval awaiting review':null;
+  const title=stage==='pending_finance_approval'&&['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER'].includes(approvalRole)?'Finance approval awaiting review':stage==='pending_gm_approval'&&approvalRole==='GENERAL_MANAGER'?'GM approval awaiting review':stage==='approved_for_release'&&['FINANCE_MANAGER','FINANCE_APPROVER'].includes(approvalRole)?'Fund transfer awaiting confirmation':null;
   if(title)notifications.push({id:'approval-'+request.requestId,type:'event',title,message:request.voucher+' · '+request.title,requestId:request.requestId,createdAt:null,sortAt:Number.MAX_SAFE_INTEGER-2});
  }
  for(const entry of bankSnapshots){
