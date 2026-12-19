@@ -288,6 +288,10 @@ begin
     null;
   end;
 
+  raise notice 'VIS01_OWNER_ACTION_DIAGNOSTIC user=% role=% access=%', auth.uid(),
+    public.module_role_for('fueltrack-plus', auth.uid()),
+    public.has_module_access('fueltrack-plus', auth.uid());
+
   begin
     perform public.fueltrack_v3_mark_refueled(v_board, v_peer_request, 1);
     raise exception 'Ordinary creator unexpectedly marked a peer request refueled';
