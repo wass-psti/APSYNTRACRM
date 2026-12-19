@@ -40,6 +40,14 @@ on:
       - "scripts/build-chatroom-react-host.mjs"
       - "scripts/build-material-registry-react-host.mjs"
       - "scripts/build-fund-tracker-solid-host.mjs"
+      - "scripts/build-fund-tracker-react-wizard.mjs"
+      - "scripts/build-fund-tracker-react-dashboard.mjs"
+      - "scripts/test-fund-tracker-react-dashboard.mjs"
+      - "scripts/test-fund-tracker-react-registry.mjs"
+      - "scripts/test-fund-tracker-react-detail.mjs"
+      - "scripts/test-fund-tracker-react-manual-opex.mjs"
+      - "frontend/apps/FundTracker/react-ui/**/*.tsx"
+      - "docs/CP-CRM-REACT-THREE-01.md"
       - "frontend/fund-tracker-solid-host.js"
       - "frontend/apps/FundTracker/ui/**/*.tsx"
       - "frontend/apps/FundTracker/ui/styles.css"
@@ -225,6 +233,14 @@ on:
       - "frontend/tests/frt-*.test.mjs"
       - "frontend/tests/fund-tracker-*.test.mjs"
       - "scripts/build-fund-tracker-solid-host.mjs"
+      - "scripts/build-fund-tracker-react-wizard.mjs"
+      - "scripts/build-fund-tracker-react-dashboard.mjs"
+      - "scripts/test-fund-tracker-react-dashboard.mjs"
+      - "scripts/test-fund-tracker-react-registry.mjs"
+      - "scripts/test-fund-tracker-react-detail.mjs"
+      - "scripts/test-fund-tracker-react-manual-opex.mjs"
+      - "frontend/apps/FundTracker/react-ui/**/*.tsx"
+      - "docs/CP-CRM-REACT-THREE-01.md"
       - "scripts/cp-crm-fe-mod-03a-worker-browser.mjs"
       - "scripts/fund-tracker-native-browser-acceptance.mjs"
       - "docs/CP-FRT-SOLIDJS-01A.md"
@@ -394,6 +410,12 @@ jobs:
           npm run typecheck:fund-tracker-solid
           npx prettier --check tsconfig.fundtracker-solid.json
           npm run build:fund-tracker-solid
+          node scripts/build-fund-tracker-react-wizard.mjs
+          node scripts/build-fund-tracker-react-dashboard.mjs
+          node scripts/test-fund-tracker-react-dashboard.mjs
+          node scripts/test-fund-tracker-react-registry.mjs
+          node scripts/test-fund-tracker-react-detail.mjs
+          node scripts/test-fund-tracker-react-manual-opex.mjs
           node --test frontend/tests/fund-tracker-registry-model.test.mjs frontend/tests/fund-tracker-solid-host.test.mjs frontend/tests/cp-crm-fe-mod-03a-solid.test.mjs frontend/tests/fund-tracker-application.test.mjs frontend/tests/fund-tracker-ui-02.test.mjs frontend/tests/frt-navigation.test.mjs frontend/tests/frt-reference-dashboard.test.mjs frontend/tests/frt-collaboration.test.mjs frontend/tests/fund-tracker-native-ui-02b.test.mjs
           # Validate the native fallback and SolidJS archive/deadline parity on the built branch assets.
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
