@@ -28,6 +28,29 @@ const db=new Client({connectionString:dbUrl});
 const root=process.cwd();
 const mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml'};
 const loader='async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null){';
+function instrumentRoutes(source) {
+  let result=source.replace(loader,loader+'\n globalThis.toolLegacyEntryCalls.push({boardId,tab});');
+  const start=result.indexOf('async function openToolTraceabilitySavedRecord(selection){');
+  const end=result.indexOf('// One controller',start);
+  assert.ok(start>=0&&end>start,'Missing native record entry for diagnostics');
+  let route=result.slice(start,end);
+  const replace=(from,to)=>{
+    assert.equal(route.split(from).length,2,'Unexpected diagnostic anchor: '+from);
+    route=route.replace(from,to);
+  };
+  replace("  if(!board||!await db.allowed(board.id,'view'))throw new ApiError('Board view access changed.',403);",
+    "  const signedBoardView=!!board&&await db.allowed(board.id,'view');\n"+
+    "  globalThis.toolRouteTrace.push({stage:'board-access',inCatalog:!!board,allowed:signedBoardView,current:current(),sameSerial:routeSerial===serial,sameHref:location.hash===href,sameUser:auth.userId===userId,sameWorkspace:state.context?.workspace_id===workspaceId,transition:!!state.workspaceTransitionPending});\n"+
+    "  if(!signedBoardView)throw new ApiError('Board view access changed.',403);");
+  replace("  const record=await readNativeSearchRecordDetail({",
+    "  globalThis.toolRouteTrace.push({stage:'before-detail',scope});\n  const record=await readNativeSearchRecordDetail({");
+  replace("  if(current())showNativeSearchRecord(record,'Tool Traceability',{toolTraceability:true});",
+    "  globalThis.toolRouteTrace.push({stage:'after-detail',current:current(),hasRecord:!!record});\n"+
+    "  if(current())showNativeSearchRecord(record,'Tool Traceability',{toolTraceability:true});");
+  replace(" }catch(error){if(current())notice(error);}",
+    " }catch(error){globalThis.toolRouteTrace.push({stage:'error',current:current(),code:error?.code||null,status:error?.status||null,name:error?.name||null});if(current())notice(error);}");
+  return result.slice(0,start)+route+result.slice(end);
+}
 let origin,browser;
 const server=createServer(async(req,res)=>{
   try{
@@ -47,9 +70,7 @@ const server=createServer(async(req,res)=>{
       const source=await readFile(file,'utf8');
       assert.equal(source.split(loader).length,2);
       return res.writeHead(200,{'content-type':'text/javascript'}).end(
-        source.replace(loader,loader+'\n globalThis.toolLegacyEntryCalls.push({boardId,tab});')
-          .replace("if(parts[0]===TOOL_TRACEABILITY_SECTION){","if(parts[0]===TOOL_TRACEABILITY_SECTION){ globalThis.toolRouteTrace.push({stage:'native-entry',hash});")
-          .replace("const serial=routeSerial;\n const current=()=>serial===routeSerial&&location.hash===href","const serial=routeSerial;\n globalThis.toolRouteTrace.push({stage:'saved-record',scope,serial});\n const current=()=>serial===routeSerial&&location.hash===href"));
+        instrumentRoutes(source));
     }
     res.writeHead(200,{'content-type':mime[extname(file)]||'application/octet-stream'});
     createReadStream(file).pipe(res);
