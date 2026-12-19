@@ -165,11 +165,21 @@ export function projectFuelTrackLightFuels(snapshot){
       {purpose:r.details.purpose.slice(0,500)}:{})
     };
    });
- const recent=admin?snapshot.rows.filter(r=>!r.summary_only&&r.state==='completed')
-  .slice(0,100).map(r=>({
-   id:r.id,requestor:r.requestor_name.slice(0,120),
-   reference:reference(r).slice(0,120),completedAt:r.completed_at
-  })):[];
+ // Completed rows use the same verified shared request IDs for employees
+ // and administrators. Employee rows are summary-only: no receipt, financial,
+ // or private request details are copied into this projection.
+ const recent=snapshot.rows.filter(r=>r.state==='completed'&&
+  (admin?!r.summary_only:true)).slice(0,100).map(r=>{
+   const summaryOnly=!admin||r.summary_only===true;
+   return {
+    id:r.id,
+    requestor:String(r.requestor_name||'Member').slice(0,120),
+    reference:(summaryOnly?'FT-'+String(r.id).replace(/-/g,'').slice(0,12).toUpperCase():
+     reference(r)).slice(0,120),
+    completedAt:summaryOnly?(r.updated_at||r.created_at):(r.completed_at||r.updated_at||r.created_at)
+   };
+  });
+
  return {status:'VERIFIED_READ',boardId:snapshot.boardId,workspaceId:snapshot.workspaceId,
   activeCount:admin?Number(summary.activeQueue):
    Number(summary.approved)+Number(summary.refuelingDone),
