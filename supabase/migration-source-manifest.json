@@ -3633,6 +3633,13 @@
       "file": "20261217210000_cp_tt_clockout_confirm_01.sql",
       "bytes": 16901,
       "sha256": "0d46c79f07ab097b3f267dc2b3ea162118e4ddcf383e9edf72cb89c9438096a8"
+    },
+    {
+      "version": "20261219100000",
+      "name": "cp_fueltrack_visibility_04_2_5_1_shared_reference",
+      "file": "20261219100000_cp_fueltrack_visibility_04_2_5_1_shared_reference.sql",
+      "bytes": 5372,
+      "sha256": "7388057ee98524e69b9967ee9d8f842239edea7beb53b9b90fae132856604fdd"
     }
   ],
   "applied_only": [

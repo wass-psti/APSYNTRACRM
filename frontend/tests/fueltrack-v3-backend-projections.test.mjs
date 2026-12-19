@@ -35,7 +35,7 @@ test('Admin signed reads project correctly into existing Approvals model',()=>{
  assert.equal(model.pending[0].odometer,12000);
  assert.equal(model.pending[0].distance,18.5);
 });
-test('User cannot infer an Admin approval or refueling queue',()=>{
+test('User cannot infer an Admin approval or refueling queue from a personal-only read',()=>{
  const visible=verifyFuelTrackBackendSnapshot({...snap,role:'User'},board,workspace);
  assert.equal(projectFuelTrackApprovals(visible),null);
  assert.equal(projectFuelTrackLightFuels(visible),null);

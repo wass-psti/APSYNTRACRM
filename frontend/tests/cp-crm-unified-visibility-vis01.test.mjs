@@ -51,8 +51,10 @@ function sharedRow({
     state,
     revision: 1,
     requestor_name,
+    reference: kind === 'vehicle' ? 'TEST-PLATE-01' : 'Container × 2',
     created_at,
     updated_at: created_at,
+    completed_at: state === 'completed' ? created_at : null,
     is_mine,
   };
 }
@@ -66,10 +68,9 @@ function fullRow({
   is_mine,
   details = {},
 }) {
-  return {
-    ...sharedRow({ id, kind, state, requestor_name, created_at, is_mine }),
-    details,
-  };
+  const row = sharedRow({ id, kind, state, requestor_name, created_at, is_mine });
+  delete row.reference;
+  return { ...row, details };
 }
 
 function sharedSnapshot(role = 'User') {
@@ -152,6 +153,13 @@ test('shared summary validates the exact field allowlist and signed board scope'
   assert.equal(verifyFuelTrackSharedSummary(value, BOARD_ID, '99999999-9999-4999-8999-999999999999'), null);
   assert.equal(verifyFuelTrackSharedSummary(value, '99999999-9999-4999-8999-999999999999', WORKSPACE_ID), null);
 
+  const legacyShape = structuredClone(value);
+  for (const row of [...legacyShape.rows, ...legacyShape.myRows]) {
+    delete row.reference;
+    delete row.completed_at;
+  }
+  assert.equal(verifyFuelTrackSharedSummary(legacyShape, BOARD_ID, WORKSPACE_ID), legacyShape);
+
   const withEmail = structuredClone(value);
   withEmail.rows[0].requestor_name = 'peer@example.test';
   assert.equal(verifyFuelTrackSharedSummary(withEmail, BOARD_ID, WORKSPACE_ID), null);
@@ -229,7 +237,7 @@ test('signed domain client calls the new RPC with the exact board and bounded pa
   const result = await client.sharedSummary({ limit: 100 });
   assert.equal(result.status, 'VERIFIED_SHARED_SUMMARY_READ');
   assert.deepEqual(calls, [{
-    name: 'fueltrack_v3_shared_summary_read',
+    name: 'fueltrack_v3_shared_summary_read_v2',
     args: { p_board_id: BOARD_ID, p_limit: 100 },
   }]);
   await assert.rejects(() => client.sharedSummary({ limit: 0 }), /Invalid shared summary page size/);
@@ -438,7 +446,7 @@ test('FuelTrack UI and global search consume the same shared projection without 
   assert.match(dashboard, /sharedSummaryAvailable/);
   assert.match(dashboard, /row\.id\.replace\(\/-\/g, ""\)\.slice\(0, 12\)/);
   assert.match(filters, /scope:'all'/);
-  assert.match(api, /'fueltrack_v3_shared_summary_read'/);
+  assert.match(api, /'fueltrack_v3_shared_summary_read_v2'/);
   assert.match(preflight, /client\.sharedSummary/);
   assert.match(preflight, /WRONG_BOARD_SHARED_SUMMARY_DENIED/);
 });

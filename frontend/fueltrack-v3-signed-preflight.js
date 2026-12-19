@@ -69,7 +69,7 @@ export async function runFuelTrackSignedPreflight({client,api,boardId,isCurrent=
   p_board_id:wrongBoardId,p_limit:1
  }),'WRONG_BOARD_DENIED'));
  ensureCurrent();
- checks.push(await requiresDenial(()=>api.rpc('fueltrack_v3_shared_summary_read',{
+ checks.push(await requiresDenial(()=>api.rpc('fueltrack_v3_shared_summary_read_v2',{
   p_board_id:wrongBoardId,p_limit:1
  }),'WRONG_BOARD_SHARED_SUMMARY_DENIED'));
  ensureCurrent();

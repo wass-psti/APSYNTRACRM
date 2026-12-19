@@ -1,4 +1,4 @@
-import {verifyFuelTrackSharedSummary} from './fueltrack-v3-backend-projections.js?v=cp-crm-unified-visibility-vis01-20261213';
+import {verifyFuelTrackSharedSummary} from './fueltrack-v3-backend-projections.js?v=cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219';
 
 /** FuelTrack+ v3 authoritative backend boundary.
  * Uses the existing signed DomainApi RPC transport; no duplicate authentication,
@@ -89,7 +89,7 @@ export class FuelTrackV3DomainClient {
   this.assertSigned();
   if(!Number.isSafeInteger(limit)||limit<1||limit>200)
    throw new TypeError('Invalid shared summary page size');
-  const result=await this.call('fueltrack_v3_shared_summary_read',
+  const result=await this.call('fueltrack_v3_shared_summary_read_v2',
    {p_board_id:this.boardId,p_limit:limit});
   const verified=verifyFuelTrackSharedSummary(result,this.boardId,this.workspaceId);
   if(!verified||verified.limit!==limit)
