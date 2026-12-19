@@ -21,6 +21,7 @@ const validSharedSummaryCounts=s=>s&&typeof s==='object'&&
  Number(s.refuelingDone)+Number(s.completed);
 const uniqueRows=rows=>Array.isArray(rows)&&rows.length<=200&&rows.every(validRow)&&
  new Set(rows.map(r=>r.id)).size===rows.length;
+const legacySharedRowKeys=['created_at','id','is_mine','kind','requestor_name','revision','state','updated_at'];
 const sharedRowKeys=['completed_at','created_at','id','is_mine','kind','reference','requestor_name','revision','state','updated_at'];
 const newestFirst=rows=>rows.every((row,index)=>{
  if(index===0)return true;
@@ -28,16 +29,23 @@ const newestFirst=rows=>rows.every((row,index)=>{
  return previous.created_at>row.created_at||
   (previous.created_at===row.created_at&&previous.id.toLowerCase()>row.id.toLowerCase());
 });
-const validSharedRow=r=>r&&typeof r==='object'&&
- Object.keys(r).sort().join('|')===sharedRowKeys.join('|')&&
- uuid.test(r.id||'')&&allowed.has(r.state)&&['vehicle','container'].includes(r.kind)&&
- Number.isSafeInteger(Number(r.revision))&&Number(r.revision)>0&&
- typeof r.is_mine==='boolean'&&typeof r.requestor_name==='string'&&
- r.requestor_name.length>0&&r.requestor_name.length<=200&&!r.requestor_name.includes('@')&&
- typeof r.created_at==='string'&&Number.isFinite(Date.parse(r.created_at))&&
- typeof r.updated_at==='string'&&Number.isFinite(Date.parse(r.updated_at))&&
-  (r.completed_at===null||(typeof r.completed_at==='string'&&Number.isFinite(Date.parse(r.completed_at))))&&
-  typeof r.reference==='string'&&r.reference.length>0&&r.reference.length<=120;
+const validSharedRow=r=>{
+ if(!r||typeof r!=='object')return false;
+ const keys=Object.keys(r).sort().join('|');
+ const legacy=keys===legacySharedRowKeys.join('|');
+ const current=keys===sharedRowKeys.join('|');
+ return (legacy||current)&&uuid.test(r.id||'')&&allowed.has(r.state)&&
+  ['vehicle','container'].includes(r.kind)&&Number.isSafeInteger(Number(r.revision))&&
+  Number(r.revision)>0&&typeof r.is_mine==='boolean'&&
+  typeof r.requestor_name==='string'&&r.requestor_name.length>0&&
+  r.requestor_name.length<=200&&!r.requestor_name.includes('@')&&
+  typeof r.created_at==='string'&&Number.isFinite(Date.parse(r.created_at))&&
+  typeof r.updated_at==='string'&&Number.isFinite(Date.parse(r.updated_at))&&
+  (legacy||(
+   (r.completed_at===null||(typeof r.completed_at==='string'&&Number.isFinite(Date.parse(r.completed_at))))&&
+   typeof r.reference==='string'&&r.reference.length>0&&r.reference.length<=120
+  ));
+};
 const reference=r=>typeof r.reference==='string'&&r.reference.trim()?r.reference.slice(0,120):
   r.summary_only?'Shared summary':r.kind==='vehicle'?
   String(r.details.plate||'').slice(0,100):
