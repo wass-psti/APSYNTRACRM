@@ -10,7 +10,9 @@ export function fuelTrackLightFuelsModel({snapshot=null,boardId=null,workspaceId
  if(!snapshot||snapshot.status!=='VERIFIED_READ'||snapshot.boardId!==boardId||
     snapshot.workspaceId!==workspaceId||!Array.isArray(snapshot.queue)||
     !Array.isArray(snapshot.recent)||snapshot.queue.length>500||snapshot.recent.length>100||
-    !(uint(snapshot.activeCount)&&uint(snapshot.processedCount)&&\n     (snapshot.completedToday===null||uint(snapshot.completedToday))&&\n     (snapshot.overdueCount===null||uint(snapshot.overdueCount)))||
+    !(uint(snapshot.activeCount)&&uint(snapshot.processedCount)&&
+     (snapshot.completedToday===null||uint(snapshot.completedToday))&&
+     (snapshot.overdueCount===null||uint(snapshot.overdueCount)))||
     snapshot.activeCount<snapshot.queue.length||
     snapshot.overdueCount>snapshot.activeCount)return null;
  const validQueue=r=>r&&typeof r.id==='string'&&r.id.length>0&&r.id.length<=128&&
