@@ -1,0 +1,71 @@
+name: CRM browser phase profile
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ci-crm-browser-phase-profile.yml'
+      - 'scripts/ci-crm-browser-phase-profile.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crm-browser-profile-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  phase-profile:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+      PROFILE_BASE: ${{ github.event.pull_request.base.sha }}
+      PROFILE_REVISION: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Verify profile-only changes and build one local package
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$PROFILE_REVISION"
+          base="$(git merge-base "$PROFILE_BASE" "$PROFILE_REVISION")"
+          while IFS= read -r path; do
+            case "$path" in
+              .github/workflows/ci-crm-browser-phase-profile.yml|scripts/ci-crm-browser-phase-profile.mjs) ;;
+              *) echo "Unexpected profile change: $path"; exit 1 ;;
+            esac
+          done < <(git diff --name-only "$base" "$PROFILE_REVISION")
+          npm ci --no-audit --no-fund
+          node scripts/package-cloudflare-assets.mjs
+          test -f .cloudflare-build/APSYNTRACRM/index.html
+      - name: Run three unchanged Chatroom and Fund Tracker browser samples
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.166.0 dev --config wrangler.jsonc --local --ip 127.0.0.1 --port 8791 > "$RUNNER_TEMP/crm-browser-profile-worker.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; tail -n 40 "$RUNNER_TEMP/crm-browser-profile-worker.log"' EXIT
+          base=http://127.0.0.1:8791
+          for attempt in $(seq 1 45); do
+            if curl -fsS "$base/APSYNTRACRM/" -o "$RUNNER_TEMP/crm-browser-profile-index"; then break; fi
+            sleep 2
+          done
+          CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$CHROME_BIN"
+          export CHROME_BIN
+          node scripts/ci-crm-browser-phase-profile.mjs "$base"
+          git diff --exit-code -- scripts/cp-chatroom-01e-media-browser.mjs scripts/cp-crm-fe-mod-03a-worker-browser.mjs .github/workflows/apsyntra-frontend.yml
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: crm-browser-phase-profile
+          path: crm-browser-phase-profile.json
+          if-no-files-found: error
+          retention-days: 14
