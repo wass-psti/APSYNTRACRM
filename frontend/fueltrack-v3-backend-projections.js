@@ -35,8 +35,13 @@ const validSharedRow=r=>r&&typeof r==='object'&&
  typeof r.is_mine==='boolean'&&typeof r.requestor_name==='string'&&
  r.requestor_name.length>0&&r.requestor_name.length<=200&&!r.requestor_name.includes('@')&&
  typeof r.created_at==='string'&&Number.isFinite(Date.parse(r.created_at))&&
- typeof r.updated_at==='string'&&Number.isFinite(Date.parse(r.updated_at))&&\n  (r.completed_at===null||(typeof r.completed_at==='string'&&Number.isFinite(Date.parse(r.completed_at))))&&\n  typeof r.reference==='string'&&r.reference.length>0&&r.reference.length<=120;
-const reference=r=>typeof r.reference==='string'&&r.reference.trim()?r.reference.slice(0,120):\n  r.summary_only?'Shared summary':r.kind==='vehicle'?\n  String(r.details.plate||'').slice(0,100):\n  'Container × '+String(Number(r.details.containerCount)||0);
+ typeof r.updated_at==='string'&&Number.isFinite(Date.parse(r.updated_at))&&
+  (r.completed_at===null||(typeof r.completed_at==='string'&&Number.isFinite(Date.parse(r.completed_at))))&&
+  typeof r.reference==='string'&&r.reference.length>0&&r.reference.length<=120;
+const reference=r=>typeof r.reference==='string'&&r.reference.trim()?r.reference.slice(0,120):
+  r.summary_only?'Shared summary':r.kind==='vehicle'?
+  String(r.details.plate||'').slice(0,100):
+  'Container × '+String(Number(r.details.containerCount)||0);
 export function verifyFuelTrackSharedSummary(snapshot,boardId,workspaceId){
  if(!snapshot||snapshot.status!=='VERIFIED_SHARED_SUMMARY_READ'||
    snapshot.boardId!==boardId||snapshot.workspaceId!==workspaceId||
