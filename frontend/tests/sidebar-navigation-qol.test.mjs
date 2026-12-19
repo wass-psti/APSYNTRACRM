@@ -6,7 +6,7 @@ const app=readFileSync('frontend/app.js','utf8');
 const css=readFileSync('frontend/sidebar-experience.css','utf8');
 const workspace=readFileSync('frontend/workspace-ui.js','utf8');
 
-test('sidebar exposes accessible reversible icon rail and no navigation routes removed',()=>{
+test('sidebar preserves accessible navigation and moves central access to Settings recovery',()=>{
  const nav=app.slice(app.indexOf('function sidebarNav('),
   app.indexOf('/** Signed session-local basemap opt-in.'));
  assert.match(nav,/data-action="sidebar-toggle"/);
@@ -14,10 +14,12 @@ test('sidebar exposes accessible reversible icon rail and no navigation routes r
  assert.match(nav,/class="sidebar-nav-scroll" id="sidebar-navigation-content"/);
  assert.match(nav,/sidebarIcon\('chevron'\)/);
  assert.match(nav,/' aria-current="page"'/);
- for(const path of ['#/overview','#/boards','#/native-application-access','#/user-role-management','#/settings'])
+ for(const path of ['#/overview','#/boards','#/user-role-management','#/settings'])
   assert.ok(nav.includes(path),path);
  assert.doesNotMatch(nav,/sidebarNav\('#\/role-configuration','Role Configuration','roles'/);
- assert.match(nav,/state\.adminVerified===true/);
+ assert.doesNotMatch(nav,/sidebarNav\('#\/native-application-access'/);
+ assert.match(app,/state\.adminVerified===true\?\x60<section[^>]+id="account-access-recovery"/);
+ assert.match(app,/href="#\/native-application-access"/);
  assert.match(nav,/state\.roleVerified===true/);
  assert.match(nav,/Account<\/div>/);
  assert.match(nav,/renderWorkspaceSwitcher\(/);

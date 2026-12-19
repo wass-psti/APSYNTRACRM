@@ -1,5 +1,5 @@
 import {TeamsClient,withDepartmentReferences,OJT_UNAVAILABLE} from './teams-client.js';
-import {renderTeamsConsole} from './teams-ui.js?v=admin02';
+import {renderTeamsConsole} from './teams-ui.js?v=admin02-local-config-01';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const scopeKey=ctx=>ctx?.user_id&&ctx?.workspace_id?ctx.user_id+'|'+ctx.workspace_id:'';

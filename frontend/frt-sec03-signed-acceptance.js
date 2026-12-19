@@ -3,7 +3,7 @@
  * mutates a role, or treats a mocked identity as a signed acceptance result.
  */
 import {RoleConfigurationClient} from './role-configuration-client.js';
-import {UserRoleManagementClient,MODULE_ROLE_OPTIONS} from './user-role-management.js?v=cp-native-access-split-02d-cp-frt-role-01a1';
+import {UserRoleManagementClient,MODULE_ROLE_OPTIONS} from './user-role-management.js?v=cp-native-access-split-02d-cp-frt-role-01a1-local-config-01';
 
 const OTHER_WORKSPACE='00000000-0000-4000-8000-000000000000';
 const FRT_ROLES=['GENERAL_MANAGER','FINANCE_MANAGER','FINANCE_APPROVER','REQUESTOR'];

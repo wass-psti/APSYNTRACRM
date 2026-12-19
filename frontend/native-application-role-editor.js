@@ -16,7 +16,7 @@ export function nativeRoleTargets(snapshot,moduleId,actorUserId){
   const record=snapshot.moduleAssignments.find(r=>r.moduleId===moduleId&&r.userId===user.id);
   // Some setters require a previously granted membership. Do not manufacture
   // access as a side effect of role assignment or route around domain limits.
-  const reason=!record?'Grant access in Native Application Access first.':
+  const reason=!record?'Grant access in this application’s Access Configuration first.':
    record.clientManaged?'Client-managed membership uses its existing domain workflow.':
    isIneffectiveCharterLegacy(moduleId,record)?'Grant workspace access first; legacy role is not effective.':
    !record.enabled&&((moduleId==='toolbox-issues'&&snapshot.toolboxRoleOnlyAvailable!==true)||!record.scopedSource&&['charter-navigator','fund-released-tracker', 'time-tracker','fueltrack-plus','tradelink','order-intake','employee-eval','aps-aims'].includes(moduleId))?'This existing membership contract requires access before changing its role.':'';
@@ -46,7 +46,7 @@ export function renderNativeLocalRoleEditor(snapshot,moduleId,actorUserId){
   '<div class="table-scroll" tabindex="0"><table class="board-table" aria-label="Application members"><thead><tr><th>Registered name</th><th>Application role</th><th>Access</th></tr></thead><tbody>'+
   (sorted.map(({user,record,reason})=>'<tr><td><strong>'+esc(registeredRoleName(user.name))+'</strong><div class="muted">'+esc(user.email||'')+'</div></td><td>'+esc(moduleRoleDisplayLabel(moduleId,record.role))+'</td><td><span class="rc-grant" data-enabled="'+Boolean(record.enabled)+'">'+esc(record.enabled?'Granted':'Revoked')+'</span>'+(reason?'<div class="muted">'+esc(reason)+'</div>':'')+'</td></tr>').join('')||'<tr><td colspan="3">No existing editable-scope assignments.</td></tr>')+
   '</tbody></table></div></section>';
- return '<section aria-label="Role Configuration" class="aps-native-local-role-editor"><div class="rc-local-header">'+roleConfigurationIcon('shield')+'<strong>Application role</strong></div><p>Change roles for this application only. Access remains unchanged. Grant or revoke entry in Native Application Access.</p>'+
+ return '<section aria-label="Role Configuration" class="aps-native-local-role-editor"><div class="rc-local-header">'+roleConfigurationIcon('shield')+'<strong>Application role</strong></div><p>Change roles for this application only. Saving a role does not change entry access.</p><p><button class="secondary" type="button" data-action="native-local-access" data-module-id="'+esc(moduleId)+'" aria-haspopup="dialog">Open Access Configuration</button></p>'+
   '<div class="rc-local-fields"><label>Workspace member<select name="member" required><option value="">Choose member</option>'+
   available.map(({user,record})=>'<option value="'+esc(user.id)+'">'+esc(registeredRoleName(user.name))+' ('+esc(user.email||'')+') — '+esc(moduleRoleDisplayLabel(moduleId,record.role))+' ('+(record.enabled?'access granted':'access revoked')+')</option>').join('')+'</select></label>'+
   '<label>New application role<select name="role" required><option value="">Choose role</option>'+
