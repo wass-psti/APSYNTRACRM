@@ -3262,6 +3262,7 @@ function renderTimeTrackerApplication(){
   view:state.ttView,employeesSearch:state.ttEmployeesSearch,employeesTab:state.ttEmployeesTab,employeesDepartment:state.ttEmployeesDepartment,overviewFilters:state.ttOverviewFilters,logFilters:state.ttLogFilters,
   reportFilters:state.ttReportFilters,reportLeave:state.ttReportLeave,calendarMonth:state.ttCalendarMonth,
   calendarSelectedDay:state.ttCalendarSelectedDay,otFilters:state.ttOtFilters,
+  otExpandedRequestIds:state.ttOtExpandedRequestIds,
   otModalOpen:state.ttOtModalOpen,otDraft:state.ttOtDraft,
   hoursWeekOffset:state.ttHoursWeekOffset,hoursMonth:state.ttHoursMonth,
   hoursSelectedDay:state.ttHoursSelectedDay,teamEligible:state.roleVerified===true,
