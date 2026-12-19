@@ -11,6 +11,7 @@ insert into public.profiles(id,display_name,email) values
  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','Peer Tester','peer@example.test');
 create table public.work_boards(id uuid primary key,workspace_id uuid not null,
  name text not null,description text not null,status text not null,
+ archived_at timestamptz,trashed_at timestamptz,
  updated_at timestamptz not null default now(),updated_by uuid);
 create table public.work_board_columns(
  id uuid primary key,board_id uuid not null,system_key text,data_type text,

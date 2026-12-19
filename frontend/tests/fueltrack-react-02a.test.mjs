@@ -4,16 +4,26 @@ import {readFileSync} from "node:fs";
 import {FUELTRACK_V3_ID,fuelTrackV3ApplicationView} from "../fueltrack-v3-application.js";
 const workspaceId="11111111-1111-4111-8111-111111111111";
 const ids=["55555555-5555-4555-8555-555555555551","55555555-5555-4555-8555-555555555552","55555555-5555-4555-8555-555555555553","55555555-5555-4555-8555-555555555554"];
+const ownerId="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const peerId="eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const detail={board:{id:FUELTRACK_V3_ID,name:"FuelTrack+ v3",status:"active",workspace_id:workspaceId,description:"[APSYNTRA:MODULE:fueltrack:v1] React migration acceptance."},items:[],columns:[],values:[]};
 const rows=[
- {id:ids[0],kind:"vehicle",revision:1,state:"submitted",requestor_name:"Approval Requestor",created_at:"2026-12-10T09:00:00Z",details:{plate:"G42 80H",purpose:"Site delivery"}},
- {id:ids[1],kind:"vehicle",revision:2,state:"approved",requestor_name:"Fuel Attendant",created_at:"2026-12-10T09:10:00Z",details:{plate:"G42 80H",purpose:"Site delivery"}},
- {id:ids[2],kind:"container",revision:3,state:"refueling_done",requestor_name:"Container Requestor",created_at:"2026-12-10T09:20:00Z",details:{containerCount:3,responsiblePerson:"Fuel Attendant"}},
- {id:ids[3],kind:"vehicle",revision:4,state:"completed",requestor_name:"Completed Requestor",created_at:"2026-12-10T09:30:00Z",completed_at:"2026-12-10T10:00:00Z",details:{plate:"G42 80H"}}
+ {id:ids[0],kind:"vehicle",revision:1,state:"submitted",requested_by:peerId,requestor_name:"Approval Requestor",created_at:"2026-12-10T09:00:00Z",details:{plate:"G42 80H",purpose:"Site delivery"}},
+ {id:ids[1],kind:"vehicle",revision:2,state:"approved",requested_by:ownerId,is_mine:true,requestor_name:"Fuel Attendant",created_at:"2026-12-10T09:10:00Z",details:{plate:"G42 80H",purpose:"Site delivery"}},
+ {id:ids[2],kind:"container",revision:3,state:"refueling_done",requested_by:ownerId,is_mine:true,requestor_name:"Container Requestor",created_at:"2026-12-10T09:20:00Z",details:{containerCount:3,responsiblePerson:"Fuel Attendant"}},
+ {id:ids[3],kind:"vehicle",revision:4,state:"completed",requested_by:ownerId,is_mine:true,requestor_name:"Completed Requestor",created_at:"2026-12-10T09:30:00Z",completed_at:"2026-12-10T10:00:00Z",details:{plate:"G42 80H"}}
 ];
 const snapshot={status:"VERIFIED_READ",boardId:FUELTRACK_V3_ID,workspaceId,role:"Admin",rows,summary:{total:4,submitted:1,approved:1,rejected:0,refuelingDone:1,completed:1,totalAmount:1200,totalLiters:25,approvedToday:2,rejectedToday:0,decisionsToday:2,pendingCount:1,activeQueue:2,completedToday:1,overdueCount:0}};
+const userOwnRows=rows.slice(1).map(row=>({...row,summary_only:false,is_mine:true}));
+const peerCompleted={...rows[0],id:"77777777-7777-4777-8777-777777777777",state:"completed",revision:5,
+ requested_by:peerId,is_mine:false,summary_only:true,completed_at:"2026-12-10T11:00:00Z",details:{}};
+const peerActive={...rows[0],state:"approved",summary_only:true,is_mine:false,details:{}};
+const userSnapshot={...snapshot,role:"User",rows:[peerActive,...userOwnRows,peerCompleted],myRows:userOwnRows,
+ summary:{...snapshot.summary,total:5,submitted:0,approved:2,refuelingDone:1,completed:2,pendingCount:0,activeQueue:3,completedToday:2,overdueCount:0},
+ personalSummary:{...snapshot.summary,total:3,submitted:0,approved:1,refuelingDone:1,completed:1,pendingCount:0,activeQueue:2,completedToday:1,overdueCount:0},
+ sharedSummaryStatus:"VERIFIED_SHARED_SUMMARY_READ"};
 const activity={snapshot:{status:"VERIFIED_READ",boardId:FUELTRACK_V3_ID,workspaceId,events:[{event_id:"event-02a-1",event_type:"request_approved",occurred_at:"2026-12-10T10:00:00Z",actor_name:"Fuel Manager",title:"Request approved",message:"Vehicle G42 80H",request_id:ids[1]}]},boardId:FUELTRACK_V3_ID,workspaceId,filters:{query:"",type:"all",expandedId:null},busy:false,error:""};
-function screen(section,role="Admin"){return fuelTrackV3ApplicationView({detail,section,actorName:"React acceptance",backend:{snapshot:{...snapshot,role},busy:false},activity});}
+function screen(section,role="Admin"){return fuelTrackV3ApplicationView({detail,section,actorName:"React acceptance",backend:{snapshot:role==="User"?userSnapshot:snapshot,busy:false},activity});}
 test("Approvals and LightFuels models preserve verified projections and existing action contracts",()=>{
  const approvals=screen("approvals");assert.equal(approvals.approvalsModel?.pendingCount,1);assert.equal(approvals.approvalsModel?.pending[0]?.id,ids[0]);assert.equal(approvals.approvalActionsEnabled,true);
  const light=screen("lightfuels");assert.equal(light.lightFuelsModel?.activeCount,2);assert.equal(light.lightFuelsModel?.queue.length,2);assert.equal(light.lightFuelsModel?.queue[0]?.status,"Awaiting Refueling");assert.equal(light.lightFuelsModel?.queue[1]?.status,"Refueling Done");assert.equal(light.lightFuelsModel?.recent[0]?.id,ids[3]);assert.equal(light.lightFuelsActionsEnabled,true);
@@ -66,9 +76,16 @@ test("deletion eligibility uses the verified board workspace and reconciles stal
 test("Activity model preserves signed events, Manila summaries and filter state",()=>{
  const s=screen("activity");assert.equal(s.activityModel?.events.length,1);assert.equal(s.activityModel?.visible[0]?.id,"event-02a-1");assert.equal(s.activityModel?.counts.approved,1);assert.equal(s.activityBusy,false);assert.equal(s.activityError,"");
 });
-test("existing non-admin projection behavior remains unchanged",()=>{
+test("regular Users receive owner-scoped LightFuels actions without Admin approvals",()=>{
  const a=screen("approvals","User");assert.equal(a.approvalsModel,null);assert.equal(a.approvalActionsEnabled,false);
- const l=screen("lightfuels","User");assert.equal(l.lightFuelsModel,null);assert.equal(l.lightFuelsActionsEnabled,false);
+ const l=screen("lightfuels","User");assert.equal(l.lightFuelsModel?.role,"User");
+ assert.deepEqual(l.lightFuelsModel?.queue.map(row=>row.id),[ids[0],ids[1],ids[2]]);
+ assert.deepEqual(l.lightFuelsModel?.queue.map(row=>row.actionable),[false,true,true]);
+ assert.deepEqual(l.lightFuelsModel?.recent.map(row=>row.id),[ids[3],peerCompleted.id]);
+ assert.deepEqual(l.lightFuelsModel?.recent.map(row=>row.actionable),[true,false]);
+ assert.equal(l.lightFuelsActionsEnabled,true);assert.equal(l.lightFuelsDeleteEnabled,false);
+ const adminLight=screen("lightfuels");assert.equal(adminLight.lightFuelsDeleteEnabled,true);
+ const n=screen("new-request","User");assert.ok(n.newRequestModel?.receiptHref?.includes("lightfuels"));
 });
 test("all seven sections route to native React components",()=>{
  const app=readFileSync(new URL("../apps/FuelTrack/ui/FuelTrackApp.tsx",import.meta.url),"utf8");
@@ -98,7 +115,8 @@ test("LightFuels exposes permanent-delete selection, confirmation and cleanup re
  assert.match(component,/This action cannot be undone/);
  assert.match(component,/data-action="ft3-delete-cancel"/);
  assert.match(component,/data-action="ft3-delete-confirm"/);
- assert.match(component,/actionEnabled\?/);
+ assert.match(component,/deleteEnabled\?/);
+ assert.match(component,/canAct\?/);
  assert.match(component,/deleteConfirm\?/);
 });
 test("React styles cover responsive layouts, dark theme and reduced motion",()=>{

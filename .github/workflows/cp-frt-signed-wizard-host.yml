@@ -1,0 +1,52 @@
+name: Fund Tracker signed wizard host acceptance
+on:
+  pull_request:
+    paths:
+      - 'frontend/fund-tracker-solid-host.js'
+      - 'frontend/apps/FundTracker/react-ui/**'
+      - 'scripts/fund-tracker-signed-wizard-acceptance.mjs'
+      - '.github/workflows/cp-frt-signed-wizard-host.yml'
+permissions:
+  contents: read
+jobs:
+  signed:
+    name: Signed packaged Fund Tracker wizard
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      STACK_DIR: /tmp/frt-native-staging
+      FRT_WIZARD_TEST_DEPS: /tmp/frt-native-staging-tools
+      SUPABASE_VERSION: '2.121.0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Prepare frontend and Chromium
+        run: |
+          npm ci --no-audit --no-fund
+          node scripts/package-cloudflare-assets.mjs
+          npx playwright install --with-deps chromium
+          npm install --prefix "$FRT_WIZARD_TEST_DEPS" --no-audit --no-fund pg@8.16.3
+      - name: Start isolated Supabase Auth, PostgREST and Storage
+        run: |
+          mkdir -p "$STACK_DIR"
+          cd "$STACK_DIR"
+          npx --yes "supabase@$SUPABASE_VERSION" init
+          umask 077
+          npx --yes "supabase@$SUPABASE_VERSION" start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor > "$STACK_DIR/start.log" 2>&1 || { grep -Ei 'error|failed' "$STACK_DIR/start.log" | tail -20; exit 1; }
+          npx --yes "supabase@$SUPABASE_VERSION" status -o json > "$STACK_DIR/status.json"
+      - name: Certify the React and fallback wizard with disposable signed sessions
+        run: node scripts/fund-tracker-signed-wizard-acceptance.mjs "$STACK_DIR/status.json"
+      - name: Remove disposable services and credentials
+        if: always()
+        run: |
+          if [ -d "$STACK_DIR/supabase" ]; then
+            (cd "$STACK_DIR" && npx --yes "supabase@$SUPABASE_VERSION" stop --no-backup)
+          fi
+          rm -f "$STACK_DIR/status.json" "$STACK_DIR/start.log"

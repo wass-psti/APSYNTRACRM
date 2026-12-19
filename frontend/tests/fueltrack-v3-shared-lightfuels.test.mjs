@@ -48,23 +48,31 @@ const sharedSummary={
  hasMore:false,hasMoreMine:false,limit:200
 };
 
-test('employee LightFuels uses shared references and completion timestamps for owned and shared rows',()=>{
+test('employee LightFuels keeps shared references visible and enables actions only for owned rows',()=>{
  const merged=mergeFuelTrackSharedSummary(personal,sharedSummary);
  assert.ok(merged);
  const light=projectFuelTrackLightFuels(merged);
+ assert.equal(light.role,'User');
  assert.equal(light.activeCount,2);
  assert.equal(light.processedCount,2);
  assert.equal(light.completedToday,null);
  assert.deepEqual(light.queue.map(r=>r.reference),['YKE 394','GAN 8289']);
  assert.deepEqual(light.recent.map(r=>r.reference),['DIONNY-REF','NBD 4744']);
+ assert.deepEqual(light.queue.map(r=>r.actionable),[true,false]);
+ assert.deepEqual(light.recent.map(r=>r.actionable),[true,false]);
  assert.equal(light.recent[0].completedAt,ownCompletedAt);
  assert.equal(light.recent[1].completedAt,doneAt);
- assert.equal(light.queue[1].purpose,undefined);
  const model=fuelTrackLightFuelsModel({snapshot:light,boardId:board,workspaceId:workspace});
  assert.ok(model);
  const html=renderFuelTrackLightFuels({snapshot:light,boardId:board,workspaceId:workspace,actionEnabled:false});
  for(const reference of ['YKE 394','GAN 8289','DIONNY-REF','NBD 4744'])assert.ok(html.includes(reference));
  assert.doesNotMatch(html,/data-action="(?:ft3-mark-refueled|ft3-open-receipt|ft3-attach-receipt|ft3-view-receipt|ft3-verify-receipt)"/);
+ const ownerHtml=renderFuelTrackLightFuels({snapshot:light,boardId:board,workspaceId:workspace,actionEnabled:true});
+ assert.equal((ownerHtml.match(/data-action="ft3-mark-refueled"/g)||[]).length,1);
+ assert.equal((ownerHtml.match(/data-action="ft3-attach-receipt"/g)||[]).length,1);
+ assert.match(ownerHtml,/Only the request owner or Admin can process this request/);
+ assert.match(ownerHtml,/Only the request owner or Admin can access this receipt/);
+ assert.doesNotMatch(ownerHtml,/data-action="ft3-approve"|data-action="ft3-delete-one"/);
 });
 
 test('employee LightFuels projection does not invent Admin-only daily and overdue metrics',()=>{
