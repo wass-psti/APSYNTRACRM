@@ -1032,6 +1032,68 @@ try {
           const solidWizardPayload=await exerciseWizard(true);
           if(JSON.stringify(nativeWizardPayload)!==JSON.stringify(solidWizardPayload))
             throw Error("Native and Solid wizard submission payloads differ");
+          // The production adapter now prefers React; retain Solid and native behavior
+          // as verified fallbacks while asserting exact signed payload parity.
+          const reactHost=await adapter.prepareFundTrackerRequestWizard();
+          if(reactHost?.framework!=='react')throw Error("React wizard production adapter unavailable");
+          const exerciseReact=async()=>{
+            const view=document.createElement("div");
+            view.className="modal-backdrop";
+            view.innerHTML='<section class="modal"><div class="modal-head"><h2>New Fund Request</h2><button class="modal-close" type="button">Close</button></div><form id="modal-form">'+wizard.renderFRTRequestWizard({companies,requestDate:"2026-12-11"})+'<div class="modal-actions"><button type="submit">Submit Fund Request</button></div></form></section>';
+            document.body.append(view);
+            try{
+              if(!adapter.mountPreparedFundTrackerRequestWizard(view,reactHost))throw Error("React wizard production mount failed");
+              const mounted=view.querySelector('[data-frt-wizard-form-react]');
+              if(!mounted||mounted.frtWizardController?.getStep()!==1)throw Error("React wizard synchronous controller unavailable");
+              const controller=wizard.enhanceFRTRequestWizard(view);
+              if(!wizard.restoreFRTWizardDraft(view,{
+                companyCode:"WASS",requestDate:"2026-12-11",dateNeeded:"2026-12-20",
+                fundSource:"CASH ON HAND",department:"Engineering",description:"Synthetic",
+                items:[{category:"Freight In",amount:"120.50"},{category:"Fuel",amount:"85.25"}],
+                recipientName:"Synthetic supplier"
+              },{companies}))throw Error("React production draft restoration failed");
+              if(view.querySelectorAll('[data-frt-expenses] .frt-wizard-expense').length!==2)throw Error("React production expense count changed");
+              const first=view.querySelector('[data-expense-index="1"]');
+              mounted.frtWizardController.removeExpense(1);
+              mounted.frtWizardController.appendExpense();
+              if(first!==view.querySelector('[data-expense-index="1"]')||view.querySelectorAll('[name="expenseAmount"]').length!==3)
+                throw Error("React row identity or first-row protection changed");
+              const third=view.querySelectorAll('[data-frt-expenses] .frt-wizard-expense')[2];
+              third.querySelector('[name="expenseCategory"]').value="Freight In";
+              const amount=third.querySelector('[name="expenseAmount"]');amount.value="9.25";amount.dispatchEvent(new Event("input",{bubbles:true}));
+              if(view.querySelector('[data-frt-wizard-total]').textContent!=="₱215.00")throw Error("React expense total changed");
+              third.querySelector('[data-frt-remove-expense]').click();
+              if(view.querySelector('[data-frt-wizard-total]').textContent!=="₱205.75")throw Error("React restored total changed");
+              controller.setStep(2);
+              const recipientId="12345678-1234-4123-8123-123456789abc";
+              let uploads=0;
+              await recipientUI.mountFRTRecipientUI(view,{client:{
+                async list(){return [{id:recipientId,recipientName:"Synthetic supplier",accountName:"Synthetic holder",bankName:"Test bank",accountNumber:"123456",qrPath:null}]},
+                async uploadQR(payload){if(payload.recipientId!==recipientId||payload.file.name!=="test.png")throw Error("React QR payload mismatch");uploads++;}
+              },scope:()=>({companyCode:"WASS"})});
+              const selected=view.querySelector('[data-frt-saved-recipient]');
+              selected.value=recipientId;selected.dispatchEvent(new Event("change",{bubbles:true}));
+              const input=view.querySelector('[data-frt-qr-file]');
+              const transfer=new DataTransfer();transfer.items.add(new File(["synthetic"],"test.png",{type:"image/png"}));
+              input.files=transfer.files;input.dispatchEvent(new Event("change",{bubbles:true}));
+              controller.setStep(1);controller.setStep(2);
+              if(view.querySelector('[data-frt-qr-file]')!==input||input.files.length!==1||selected.value!==recipientId)
+                throw Error("React navigation lost native recipient or QR file");
+              view.querySelector('[data-frt-upload-qr]').click();
+              for(let i=0;i<40&&uploads!==1;i++)await new Promise(resolve=>setTimeout(resolve,5));
+              if(uploads!==1)throw Error("React QR upload integration failed");
+              controller.setStep(3);
+              const form=view.querySelector('form');
+              const payload=wizard.collectFRTWizardRequest(new FormData(form));
+              if(payload.title!=="Freight In, Fuel - WASS - 205.75"||payload.recipientAccount!=="123456"||
+                 JSON.stringify(payload.items)!==JSON.stringify([{category:"Freight In",amount:"120.50"},{category:"Fuel",amount:"85.25"}]))
+                throw Error("React signed collection payload changed");
+              return payload;
+            }finally{view.remove();await new Promise(resolve=>setTimeout(resolve,0));}
+          };
+          const reactWizardPayload=await exerciseReact();
+          if(JSON.stringify(reactWizardPayload)!==JSON.stringify(solidWizardPayload))
+            throw Error("React and Solid wizard signing payloads differ");
           const editWizard=await import("./frontend/frt-request-edit.js");
           for(const useSolid of [false,true]){
             const edit=document.createElement("div");

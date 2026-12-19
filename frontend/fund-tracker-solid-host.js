@@ -174,13 +174,43 @@ export async function createFRTAttachmentZip(files){
  return host.zipFRTAttachmentFiles(files);
 }
 
-// Prepare before opening the modal; no editable control is replaced after
-// hydration, draft restoration, or signed recipient/PO handlers are attached.
+// Prepare before opening the modal; never replace controls after signed
+// service binding, draft restoration or edit hydration.
+const REACT_WIZARD_VERSION='cp-crm-react-wizard-01a-20261219';
+const REACT_WIZARD_URL=new URL('./apps/FundTracker/react-ui/generated/fund-tracker-react-wizard.js?v='+REACT_WIZARD_VERSION,import.meta.url).href;
+const REACT_WIZARD_STYLES=new URL('./apps/FundTracker/react-ui/generated/fund-tracker-react-wizard.css?v='+REACT_WIZARD_VERSION,import.meta.url).href;
+let reactWizardPending=null;
+async function loadReactWizard(){
+ if(reactWizardPending)return reactWizardPending;
+ reactWizardPending=(async()=>{
+  await loadStylesheet();
+  const documentRef=globalThis.document;
+  if(!documentRef?.head)throw Error('React wizard stylesheet requires a document');
+  let link=documentRef.querySelector('link[data-frt-react-wizard-styles]');
+  if(!link){
+   link=documentRef.createElement('link');link.rel='stylesheet';link.href=REACT_WIZARD_STYLES;
+   link.dataset.frtReactWizardStyles='loading';documentRef.head.append(link);
+  }
+  if(link.dataset.frtReactWizardStyles!=='ready'){
+   await new Promise((resolve,reject)=>{
+    link.addEventListener('load',()=>{link.dataset.frtReactWizardStyles='ready';resolve();},{once:true});
+    link.addEventListener('error',()=>{link.remove();reject(Error('React wizard stylesheet unavailable'));},{once:true});
+   });
+  }
+  const host=await import(REACT_WIZARD_URL);
+  if(typeof host.mountFundTrackerReactRequestWizard!=='function')throw Error('React wizard host unavailable');
+  return {mountFundTrackerRequestWizard:host.mountFundTrackerReactRequestWizard,framework:'react'};
+ })().catch(error=>{reactWizardPending=null;throw error;});
+ return reactWizardPending;
+}
 export async function prepareFundTrackerRequestWizard(){
- try{
-  const host=await loadFundTrackerHost();
-  return typeof host.mountFundTrackerRequestWizard==='function'?host:null;
- }catch{return null;}
+ try{return await loadReactWizard();}
+ catch{
+  try{
+   const host=await loadFundTrackerHost();
+   return typeof host.mountFundTrackerRequestWizard==='function'?host:null;
+  }catch{return null;}
+ }
 }
 export function mountPreparedFundTrackerRequestWizard(view,host){
  if(!view?.isConnected||!host||view.querySelector('[data-frt-wizard-host]'))return false;
@@ -206,9 +236,10 @@ export function mountPreparedFundTrackerRequestWizard(view,host){
   for(const node of fallback)node.remove();
   mounted=host.mountFundTrackerRequestWizard(container,props);
   if(!mounted?.controller||!container.querySelector('[data-frt-qr-file]')||
-     container.querySelectorAll('[data-frt-step]').length!==3)throw Error('Incomplete Solid wizard');
+     container.querySelectorAll('[data-frt-step]').length!==3)throw Error('Incomplete wizard');
   container.frtWizardController=mounted.controller;
-  container.dataset.frtWizardFormSolid='true';
+  container.dataset.frtWizardFormSolid=host.framework==='react'?'react':'true';
+  if(host.framework==='react')container.dataset.frtWizardFormReact='true';
   observer=new MutationObserver(()=>{
    if(view.isConnected)return;
    observer.disconnect();
@@ -223,6 +254,7 @@ export function mountPreparedFundTrackerRequestWizard(view,host){
   mounted?.dispose();
   delete container.frtWizardController;
   delete container.dataset.frtWizardFormSolid;
+  delete container.dataset.frtWizardFormReact;
   if(container.parentNode)container.replaceWith(...fallback);
   if(hadFocus)company?.focus();
   return false;

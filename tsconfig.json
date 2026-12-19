@@ -23,7 +23,8 @@
     "frontend/apps/TradeLink/ui/**/*.tsx",
     "frontend/apps/MaterialSourcing/ui/**/*.tsx",
     "frontend/apps/CrmShell/ui/**/*.tsx",
-    "frontend/apps/CrmShell/ui/overview-scene/**/*.ts"
+    "frontend/apps/CrmShell/ui/overview-scene/**/*.ts",
+    "frontend/apps/FundTracker/react-ui/**/*.tsx"
   ],
   "exclude": ["node_modules", "dist"]
 }

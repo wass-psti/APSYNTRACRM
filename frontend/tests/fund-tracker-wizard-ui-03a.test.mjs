@@ -43,3 +43,18 @@ test('Solid wizard mounts before signed recipient and draft binding and shares v
  assert.match(app,/mountPreparedFundTrackerRequestWizard\(modal,wizardHost\);\s*const wizard=enhanceFRTRequestWizard\(modal\)/);
  assert.match(app,/mountPreparedFundTrackerRequestWizard\(modal,wizardHost\);\s*if\(!hydrateFRTEditWizard/);
 });
+
+test('React wizard activates before native services and keeps SolidJS as a fallback',()=>{
+ const bridge=readFileSync(new URL('../fund-tracker-solid-host.js',import.meta.url),'utf8');
+ const host=readFileSync(new URL('../apps/FundTracker/react-ui/mount.tsx',import.meta.url),'utf8');
+ const worker=readFileSync(new URL('../../scripts/package-cloudflare-assets.mjs',import.meta.url),'utf8');
+ assert.match(bridge,/loadReactWizard\(\)/);
+ assert.match(bridge,/await loadReactWizard\(\)/);
+ assert.match(bridge,/await loadFundTrackerHost\(\)/);
+ assert.match(bridge,/mountFundTrackerReactRequestWizard/);
+ assert.match(bridge,/frtWizardFormReact/);
+ assert.match(host,/flushSync/);
+ assert.match(host,/style\.display = "contents"/);
+ assert.match(worker,/fund-tracker-react-wizard\.js/);
+ assert.match(worker,/fund-tracker-react-wizard\.css/);
+});
