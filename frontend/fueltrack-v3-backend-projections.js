@@ -153,7 +153,7 @@ export function projectFuelTrackLightFuels(snapshot){
  if(!required.every(k=>validCount(summary[k])))return null;
  const queue=snapshot.rows.filter(r=>['approved','refueling_done'].includes(r.state)&&
    (admin?!r.summary_only:true)).map(r=>{
-    const summaryOnly=r.summary_only===true;
+    const summaryOnly=!admin||r.summary_only===true;
     return {
      id:r.id,requestor:String(r.requestor_name||'Member').slice(0,120),type:r.kind,
      ...(admin&&!summaryOnly?{revision:Number(r.revision)}:{}),
