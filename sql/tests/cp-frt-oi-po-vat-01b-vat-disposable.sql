@@ -40,8 +40,8 @@ BEGIN
   RAISE EXCEPTION 'Inconsistent classification accepted';
  EXCEPTION WHEN check_violation THEN NULL; END;
  IF NOT EXISTS(SELECT 1 FROM public.order_intake_operational_registry WHERE id=r.id AND vat_classification='VATable') THEN RAISE EXCEPTION 'Native classification readback failed'; END IF;
- updated:=public.order_intake_update_details(r.id,'{"poAmount":"105.50","vatRate":"5.5","notes":"Updated fixture"}',updated.revision);
- IF updated.vat_amount<>5.50 OR updated.vat_exclusive_amount<>100 OR updated.gross_profit<>95 OR updated.notes<>'Updated fixture' THEN RAISE EXCEPTION 'Custom VAT update failed'; END IF;
+ updated:=public.order_intake_update_details(r.id,'{"poAmount":"105.50","vatRate":"5.5","vatClassification":"VATable","notes":"Updated fixture"}',updated.revision);
+ IF updated.vat_classification IS DISTINCT FROM 'VATable' OR updated.vat_amount<>5.50 OR updated.vat_exclusive_amount<>100 OR updated.gross_profit<>95 OR updated.notes<>'Updated fixture' THEN RAISE EXCEPTION 'Custom VAT update failed'; END IF;
  BEGIN
   PERFORM public.order_intake_update_details(r.id,'{"notes":"stale"}',r.revision);
   RAISE EXCEPTION 'Stale update accepted';
@@ -50,6 +50,14 @@ BEGIN
  IF h.vat_classification IS DISTINCT FROM 'Zero-rated' OR h.po_amount IS DISTINCT FROM '112.123' OR h.procurement_expenses IS DISTINCT FROM '40.00' THEN RAISE EXCEPTION 'Historical classification or reported value preservation failed'; END IF;
  h:=public.order_intake_legacy_update_details(h.id,h.revision,'{"vat_classification":"VAT-exempt"}'::jsonb);
  IF h.vat_classification IS DISTINCT FROM 'VAT-exempt' OR h.vat_rate IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'Historical exempt readback failed'; END IF;
+ h:=public.order_intake_legacy_update_details(h.id,h.revision,'{"po_amount":"112.12345"}'::jsonb);
+ IF h.po_amount IS DISTINCT FROM '112.12345' THEN RAISE EXCEPTION 'Fractional historical correction failed'; END IF;
 END $test$;
 RESET ROLE;
+DO $$ BEGIN
+ IF (SELECT payload #>> '{values,poAmount}' FROM public.order_intake_legacy_orders WHERE source_key='synthetic-vat-legacy') IS DISTINCT FROM '112.123' THEN RAISE EXCEPTION 'Original historical source changed'; END IF;
+END $$;
 ROLLBACK;
+DO $$ BEGIN
+ IF EXISTS(SELECT 1 FROM public.order_intake_orders WHERE po_number='PO-VAT-NATIVE') OR EXISTS(SELECT 1 FROM public.order_intake_legacy_orders WHERE source_key='synthetic-vat-legacy') THEN RAISE EXCEPTION 'Fixture rollback failed'; END IF;
+END $$;
