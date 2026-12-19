@@ -17,7 +17,8 @@ test('the retired global Role Configuration bookmark redirects to the separate N
 });
 
 test('Native Application Access preserves existing individual and batch assignment services',()=>{
- assert.match(app,/sidebarNav\('#\/native-application-access','Native Application Access','roles',active\('native-application-access'\)\)/);
+ assert.match(app,/state\.adminVerified===true\?\x60<section[^>]+id="account-access-recovery"/);
+ assert.match(app,/href="#\/native-application-access"/);
  assert.match(app,/else if\(state\.view==='native-application-access'\)shell\(renderUserRoleManagement\(/);
  assert.match(app,/applicationAccessOnly:true/);
  assert.match(app,/if\(state\.view==='native-application-access'\)[\s\S]*?await loadUserRoleManagement\(\)/);
