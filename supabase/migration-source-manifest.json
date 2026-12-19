@@ -3647,6 +3647,13 @@
       "file": "20261219125321_cp_fueltrack_user_owned_refueling_receipts_01a.sql",
       "bytes": 16405,
       "sha256": "43dea8b7d040a6c5410b8aedb67d2b76c4d101f377e8b47af78a70951a6bf101"
+    },
+    {
+      "version": "20261219154335",
+      "name": "cp_oi_native_monetary_precision_01a",
+      "file": "20261219154335_cp_oi_native_monetary_precision_01a.sql",
+      "bytes": 6094,
+      "sha256": "c2fa0e48c8f0b7003adc9f0491546471efb52608cd8bf00bd501be693adf8289"
     }
   ],
   "applied_only": [
