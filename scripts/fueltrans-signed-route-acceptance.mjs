@@ -137,6 +137,11 @@ async function fuelTransMember(user,role) {
 
 try{
   await db.connect();
+  // The historical M45 ledger predates Station Manager. Load its actual schema and RPCs only on this disposable stack.
+  const stationMigration = '20261205093000_cp_ft_stations_01_station_manager.sql';
+  await db.query(await readFile(resolve(root,'supabase','migrations',stationMigration),'utf8'));
+  await db.query("notify pgrst, 'reload schema'");
+  console.log('Prepared disposable Station Manager schema from '+stationMigration);
   const reporter=await actor('reporter'),support=await actor('support'),denied=await actor('unassigned');
   const standalone=randomUUID();
   await seedBoard(boardId,'FuelTrans Standalone',reporter);
