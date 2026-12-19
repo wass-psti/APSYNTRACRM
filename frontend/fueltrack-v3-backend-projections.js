@@ -151,13 +151,14 @@ export function projectFuelTrackLightFuels(snapshot){
  if(!validCount(summary.approved)||!validCount(summary.refuelingDone)||!validCount(summary.completed))return null;
  const isAdmin=snapshot.role==='Admin';
  if(isAdmin&&!['activeQueue','completedToday','overdueCount'].every(k=>validCount(summary[k])))return null;
- const queue=snapshot.rows.filter(r=>['approved','refueling_done'].includes(r.state)).map(r=>({
+ const visibleRows=isAdmin?snapshot.rows.filter(r=>!r.summary_only):snapshot.rows;
+ const queue=visibleRows.filter(r=>['approved','refueling_done'].includes(r.state)).map(r=>({
    id:r.id,requestor:r.requestor_name.slice(0,120),type:r.kind,revision:Number(r.revision),
    status:r.state==='approved'?'Awaiting Refueling':'Refueling Done',
    reference:reference(r).slice(0,120),createdAt:r.created_at,
    ...(typeof r.details?.purpose==='string'&&r.details.purpose.trim()?{purpose:r.details.purpose.slice(0,500)}:{})
  }));
- const recent=snapshot.rows.filter(r=>r.state==='completed').slice(0,100).map(r=>({
+ const recent=visibleRows.filter(r=>r.state==='completed').slice(0,100).map(r=>({
    id:r.id,requestor:r.requestor_name.slice(0,120),
    reference:reference(r).slice(0,120),completedAt:r.completed_at||r.updated_at
  }));
