@@ -406,6 +406,9 @@ jobs:
           node --test frontend/tests/material-sourcing-registry-model.test.mjs frontend/tests/material-sourcing-react-host.test.mjs frontend/tests/cp-crm-fe-mod-02a-react.test.mjs
       - name: Verify Fund Tracker SolidJS source and contracts
         run: |
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo "BLOCKED: Chrome/Chromium unavailable" >&2; exit 1; }
+          export CHROME_BIN="$BROWSER"
           npx eslint frontend/apps/FundTracker/registry-model.js frontend/fund-tracker-solid-host.js scripts/build-fund-tracker-solid-host.mjs scripts/cp-crm-fe-mod-03a-worker-browser.mjs frontend/tests/fund-tracker-solid-host.test.mjs frontend/tests/fund-tracker-registry-model.test.mjs frontend/tests/cp-crm-fe-mod-03a-solid.test.mjs frontend/tests/fund-tracker-application.test.mjs frontend/tests/fund-tracker-ui-02.test.mjs
           npm run typecheck:fund-tracker-solid
           npx prettier --check tsconfig.fundtracker-solid.json
