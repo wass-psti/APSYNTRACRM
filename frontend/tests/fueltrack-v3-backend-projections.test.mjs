@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {verifyFuelTrackBackendSnapshot,projectFuelTrackApprovals,projectFuelTrackLightFuels} from '../fueltrack-v3-backend-projections.js';
 import {fuelTrackApprovalModel} from '../fueltrack-v3-approvals.js';
-import {fuelTrackLightFuelsModel} from '../fueltrack-v3-lightfuels.js';
+import {fuelTrackLightFuelsModel,renderFuelTrackLightFuels} from '../fueltrack-v3-lightfuels.js';
 const board='7af78b3f-67bf-4600-9aa1-9006d19d486e';
 const workspace='11111111-1111-4111-8111-111111111111';
 const id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -35,10 +35,13 @@ test('Admin signed reads project correctly into existing Approvals model',()=>{
  assert.equal(model.pending[0].odometer,12000);
  assert.equal(model.pending[0].distance,18.5);
 });
-test('User cannot infer an Admin approval or refueling queue',()=>{
+test('User cannot infer Admin approvals but receives a safe LightFuels summary projection',()=>{
  const visible=verifyFuelTrackBackendSnapshot({...snap,role:'User'},board,workspace);
  assert.equal(projectFuelTrackApprovals(visible),null);
- assert.equal(projectFuelTrackLightFuels(visible),null);
+ const projected=projectFuelTrackLightFuels(visible);
+ assert.ok(projected);
+ assert.equal(projected.activeCount,0);
+ assert.deepEqual(projected.queue,[]);
 });
 test('Approved requests flow to the existing LightFuels model without Board inference',()=>{
  const visible=verifyFuelTrackBackendSnapshot({...snap,rows:[{...row,state:'approved'}],
