@@ -149,7 +149,7 @@ BEGIN
   AND state_key='timetracker.attendance.v1' AND scope='shared' AND owner_key='*';
  BEGIN
   PERFORM public.timetracker_attendance_admin_create(
-   v_board,v_employee_a,v_live_clock_in+INTERVAL '1 minute','Office-Base Duty',NULL,
+   v_board,v_employee_a,v_live_clock_in,'Office-Base Duty',NULL,
    'Duplicate same-day attempt',v_revision);
  EXCEPTION WHEN SQLSTATE 'PT409' THEN
   v_active_duplicate_rejected:=true;

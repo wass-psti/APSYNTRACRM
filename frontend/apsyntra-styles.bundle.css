@@ -11652,7 +11652,7 @@ html[data-aps-monday-theme=dark] #app .main.aps-settings-shell .aps-settings .ac
 .tt-gps-fence-admin{display:flex;flex-direction:column;gap:1.25rem;margin:1rem 0}
 .tt-gps-fence-table{display:flex;flex-direction:column;border:1px solid var(--aps-border,#e5e7eb);
  border-radius:10px;overflow:hidden;background:#fff}
-.tt-gps-fence-row{display:grid;grid-template-columns:1.6fr .8fr 1fr 1fr .7fr .6fr .7fr auto;
+.tt-gps-fence-row{display:grid;grid-template-columns:1.5fr .7fr 1.25fr 1fr 1fr .6fr .5fr .7fr auto;
  gap:.5rem;align-items:center;padding:.6rem .8rem;border-top:1px solid var(--aps-border,#e5e7eb);
  font-size:.86rem}
 .tt-gps-fence-row:first-child{border-top:0}
@@ -11684,6 +11684,45 @@ html[data-aps-monday-theme=dark] #app .main.aps-settings-shell .aps-settings .ac
  .tt-gps-fence-head{display:none}
  .tt-gps-fence-actions{justify-content:flex-start}
 }
+
+/* CP-TT-GEOFENCE-SCOPE-01 base styling (the shell theme refines these). */
+.tt-gps-fence-section{border:1px solid var(--aps-border,#e5e7eb);border-radius:10px;
+ background:#fff;padding:1rem}
+.tt-gps-fence-section h4{margin:0 0 .3rem;font-size:.95rem;display:flex;align-items:center;gap:.5rem}
+.tt-gps-fence-section-note{margin:0 0 .75rem;font-size:.8rem;color:#7e7873;line-height:1.55}
+.tt-gps-fence-count{display:inline-flex;align-items:center;justify-content:center;min-width:1.35rem;
+ padding:0 .4rem;border-radius:999px;background:#f1eefb;color:#4c37c8;font-size:.72rem;font-weight:700}
+.tt-gps-fence-badge{display:inline-flex;align-items:center;gap:.35rem;padding:.15rem .55rem;
+ border-radius:999px;border:1px solid #e5e7eb;background:#f6f6f8;color:#5b5a66;
+ font-size:.7rem;font-weight:700;white-space:nowrap}
+.tt-gps-fence-badge.is-universal{background:#eae5fa;color:#4c37c8;border-color:#4c37c8}
+.tt-gps-fence-badge.is-assigned{background:#fdf1db;color:#8c570d;border-color:#8c570d}
+.tt-gps-fence-scopes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem;
+ list-style:none;margin:0;padding:0}
+.tt-gps-fence-scope{display:flex;flex-direction:column;gap:.45rem;padding:.75rem .85rem;
+ border:1px solid var(--aps-border,#e5e7eb);border-radius:9px;background:#fafafb;min-width:0}
+.tt-gps-fence-scope-head{display:flex;align-items:center;justify-content:space-between;
+ gap:.5rem;flex-wrap:wrap}
+.tt-gps-fence-scope p{margin:0;font-size:.76rem;line-height:1.5;color:#6f6a74}
+.tt-gps-fence-scope-status{margin-top:auto;padding-top:.45rem;font-weight:650;
+ border-top:1px dashed var(--aps-border,#e5e7eb)}
+.tt-gps-fence-scope-status.is-on{color:#10754f}.tt-gps-fence-scope-status.is-off{color:#857f8e}
+.tt-gps-fence-scope-hint{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;
+ margin:.85rem 0 0;padding:.6rem .8rem;border:1px solid var(--aps-border,#e5e7eb);
+ border-radius:8px;background:#fafafb;font-size:.78rem;line-height:1.5;color:#6f6a74}
+.tt-gps-fence-scope-hint.is-assigned{border-color:#8c570d;background:#fdf1db;color:#8c570d}
+.tt-gps-fence-scope-hint.is-universal{border-color:#4c37c8;background:#eae5fa}
+.tt-gps-fence-current{margin:.6rem 0 0;font-size:.78rem;color:#6f6a74}
+.tt-gps-fence-idle{display:block;margin-top:.2rem;font-size:.7rem;color:#8c570d;font-weight:650}
+.tt-gps-fence-state{display:inline-flex;align-items:center;gap:.35rem;font-weight:700}
+.tt-gps-fence-state.is-on{color:#10754f}.tt-gps-fence-state.is-off{color:#857f8e}
+.tt-gps-fence-assignments{list-style:none;padding-left:0}
+.tt-gps-fence-assignments li{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+.tt-gps-fence-assignment-main{display:flex;flex-direction:column;gap:.15rem;flex:1 1 14rem;min-width:0}
+.tt-gps-fence-assignment-main span{color:#7e7873;font-size:.78rem;overflow-wrap:anywhere}
+.tt-gps-success{padding:.7rem .9rem;border:1px solid #10754f;border-radius:8px;
+ background:#e4f5ee;color:#10754f;font-size:.8rem;font-weight:650;margin:0 0 .85rem}
+@media(max-width:840px){.tt-gps-fence-scopes{grid-template-columns:1fr}}
 
 /* frontend/board-visual-refresh.css */
 /* APSYNTRA CRM — Board visual system v2.
@@ -18207,6 +18246,251 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-gps.tt-g
 }
 @media(prefers-contrast:more){
  #app .aps-board-shell .tt-native .tt-gps.tt-gps-command :is(.tt-gps-panel,.tt-gps-map-shell,.tt-gps-stat,.tt-gps-tabs,.tt-gps-controls,.tt-gps-kpis .tt-gps-kpi){
+  border-color:#6e6a85;
+ }
+}
+
+/* CP-TT-GEOFENCE-SCOPE-01 — the Geofence tab in the shared TimeTracker style.
+ * The configuration block was the one part of this page still rendering with
+ * browser defaults; it now uses the same white 14px cards, #e2e5ee lines and
+ * purple accent as Calendar, Reports and My Hours, in light and dark mode.
+ * Scope badges are indicators only: purple = universal, amber = needs a pin,
+ * grey = never checked. */
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-admin{
+ display:flex;flex-direction:column;gap:16px;margin:0 0 18px;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-section,
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-form,
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-mine{
+ border:1px solid var(--gps-line);border-radius:14px;background:var(--gps-surface);
+ padding:18px 20px;margin:0;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command :is(.tt-gps-fence-section,.tt-gps-fence-form,.tt-gps-fence-mine) h4{
+ margin:0 0 4px;font-size:15px;font-weight:700;color:var(--gps-title);
+ display:flex;align-items:center;gap:8px;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-count{
+ display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;
+ padding:0 7px;border-radius:999px;background:var(--gps-selected);color:var(--gps-accent);
+ font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command :is(.tt-gps-fence-section-note,.tt-gps-fence-form-head p){
+ margin:0 0 14px;color:var(--gps-muted);font-size:13px;line-height:1.55;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-form-head{margin-bottom:14px}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-form-head p{margin:0}
+
+/* Scope badge — the "Universal vs needs a pin" vocabulary */
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-badge{
+ display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;
+ border:1px solid transparent;font-size:11.5px;font-weight:700;line-height:1.5;
+ white-space:nowrap;background:var(--gps-sunken);color:var(--gps-muted);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-badge.is-universal{
+ background:var(--gps-selected);color:var(--gps-accent);border-color:var(--gps-accent);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-badge.is-assigned{
+ background:var(--gps-fair-bg);color:var(--gps-fair);border-color:var(--gps-fair);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-badge.is-exempt{
+ background:var(--gps-sunken);color:var(--gps-soft);border-color:var(--gps-line);
+}
+
+/* Scope legend cards */
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-scopes{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;
+ list-style:none;margin:0;padding:0;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-scope{
+ display:flex;flex-direction:column;gap:8px;min-width:0;padding:14px 16px;
+ border:1px solid var(--gps-line);border-radius:12px;background:var(--gps-sunken);
+ position:relative;overflow:hidden;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-scope::before{
+ content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--gps-line);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-scope.is-universal::before{background:var(--gps-accent)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-scope.is-assigned::before{background:var(--gps-fair)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-scope-head{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-scope-head strong{
+ font-size:13.5px;color:var(--gps-ink);overflow-wrap:anywhere;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-scope p{
+ margin:0;font-size:12.5px;line-height:1.55;color:var(--gps-muted);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-scope-status{
+ margin-top:auto;padding-top:8px;border-top:1px dashed var(--gps-line);
+ font-weight:650;font-size:12px;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-scope-status.is-on{color:var(--gps-in)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-scope-status.is-off{color:var(--gps-soft)}
+
+/* Sites table */
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-table{
+ border:1px solid var(--gps-line);border-radius:12px;background:var(--gps-surface);
+ overflow:hidden;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-row{
+ grid-template-columns:1.35fr .62fr 1.55fr .92fr .92fr .5fr .42fr .68fr auto;
+ gap:10px;padding:12px 16px;border-top:1px solid var(--gps-line);
+ font-size:13px;color:var(--gps-ink);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-row>span{min-width:0}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-row .tt-gps-fence-badge{
+ max-width:100%;white-space:normal;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-row:nth-child(even):not(.tt-gps-fence-head){
+ background:var(--gps-sunken);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-row:hover:not(.tt-gps-fence-head){
+ background:var(--gps-hover);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-head{
+ background:var(--gps-sunken);color:var(--gps-muted);font-size:11px;font-weight:700;
+ letter-spacing:.04em;text-transform:uppercase;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-row.is-idle strong{color:var(--gps-muted)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-idle{
+ display:block;margin-top:4px;font-size:11px;color:var(--gps-fair);font-weight:650;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-coord{
+ color:var(--gps-muted);font-size:12px;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-state{
+ display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:12px;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-state::before{
+ content:"";width:7px;height:7px;border-radius:50%;background:currentColor;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-state.is-on{color:var(--gps-in)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-state.is-off{color:var(--gps-soft)}
+
+/* Buttons — the shared pill treatment used across TimeTracker */
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-btn{
+ display:inline-flex;align-items:center;justify-content:center;min-height:32px;
+ padding:6px 14px;border:1px solid var(--gps-line);border-radius:8px;
+ background:var(--gps-surface);color:var(--gps-ink);
+ font-size:12.5px;font-weight:650;white-space:nowrap;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-btn:hover:not(:disabled){
+ background:var(--gps-hover);border-color:var(--gps-accent);color:var(--gps-accent);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-btn.is-primary{
+ min-height:38px;padding:8px 20px;border-color:var(--gps-accent);
+ background:var(--gps-accent);color:var(--gps-accent-ink);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-btn.is-primary:hover:not(:disabled){
+ filter:brightness(1.08);color:var(--gps-accent-ink);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-btn.is-danger:hover:not(:disabled){
+ background:var(--gps-poor-bg);border-color:var(--gps-poor);color:var(--gps-poor);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-actions{
+ display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;
+}
+
+/* Forms */
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-grid{
+ grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-grid label{
+ gap:6px;font-size:12px;font-weight:650;color:var(--gps-muted);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-grid label small{
+ font-weight:500;font-size:11.5px;color:var(--gps-soft);line-height:1.45;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-grid :is(input,select){
+ min-height:38px;padding:8px 11px;border:1px solid var(--gps-line);border-radius:8px;
+ background:var(--gps-surface);color:var(--gps-ink);font-size:13px;font-weight:500;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-grid :is(input,select):hover{
+ border-color:var(--gps-accent);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-check{
+ justify-content:center;padding:10px 12px;border:1px dashed var(--gps-line);
+ border-radius:8px;background:var(--gps-sunken);align-items:flex-start;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-check input{
+ min-height:0;accent-color:var(--gps-accent);margin-top:3px;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-check span{
+ display:flex;flex-direction:column;gap:3px;color:var(--gps-ink);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-form-actions{
+ margin-top:16px;gap:8px;
+}
+
+/* The live scope hint under the pin form */
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-scope-hint{
+ display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+ margin:14px 0 0;padding:11px 14px;border-radius:10px;
+ border:1px solid var(--gps-line);background:var(--gps-sunken);
+ font-size:12.5px;line-height:1.55;color:var(--gps-muted);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-scope-hint.is-universal{
+ border-color:var(--gps-accent);background:var(--gps-selected);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-scope-hint.is-assigned{
+ border-color:var(--gps-fair);background:var(--gps-fair-bg);color:var(--gps-fair);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-scope-hint span{min-width:0}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-current{
+ margin:10px 0 0;font-size:12.5px;color:var(--gps-muted);
+}
+
+/* Pinned employees */
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-assignments{
+ list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-assignments li{
+ display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+ padding:12px 14px;border:1px solid var(--gps-line);border-radius:10px;
+ background:var(--gps-sunken);font-size:13px;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-assignment-main{
+ display:flex;flex-direction:column;gap:3px;flex:1 1 230px;min-width:0;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-assignment-main strong{
+ color:var(--gps-ink);overflow-wrap:anywhere;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-assignment-main span{
+ color:var(--gps-muted);font-size:12.5px;overflow-wrap:anywhere;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-mine{
+ border-style:dashed;margin-top:0;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-note.is-enforced{
+ border-left:0;padding:12px 16px;border-radius:12px;
+ border:1px solid var(--gps-accent);background:var(--gps-selected);color:var(--gps-ink);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-success{
+ margin:0 0 14px;padding:11px 16px;border-radius:12px;
+ border:1px solid var(--gps-in);background:var(--gps-in-bg);color:var(--gps-in);
+ font-size:13px;font-weight:650;
+}
+@media(max-width:1100px){
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-scopes{grid-template-columns:1fr}
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-table{overflow-x:auto}
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-row{min-width:900px}
+}
+@media(max-width:720px){
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command :is(.tt-gps-fence-section,.tt-gps-fence-form,.tt-gps-fence-mine){padding:15px 16px}
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-table{overflow:visible}
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-head{display:none}
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-row{
+  grid-template-columns:1fr;min-width:0;row-gap:6px;padding:14px 16px;
+ }
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-row span[data-label]::before{
+  content:attr(data-label) " · ";color:var(--gps-soft);font-size:11px;font-weight:700;
+  letter-spacing:.03em;text-transform:uppercase;
+ }
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-row span[data-label="Site"]::before{content:none}
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-actions{justify-content:flex-start}
+}
+@media(prefers-contrast:more){
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command :is(.tt-gps-fence-section,.tt-gps-fence-form,.tt-gps-fence-mine,.tt-gps-fence-table,.tt-gps-fence-scope){
   border-color:#6e6a85;
  }
 }

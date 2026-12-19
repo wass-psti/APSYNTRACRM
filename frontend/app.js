@@ -7,7 +7,7 @@ import {currentOrganizationalDepartment} from './organization/department-directo
 import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
-import {syncFuelTrans} from './fueltrans-lazy.js?v=cp-ft-shell-46b-20261217';
+import {syncFuelTrans} from './fueltrans-lazy.js?v=cp-ft-batch-20261219';
 import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3-cp-crm-app-sidebar-01j';
 import {inventoryHref,parseInventoryView} from './inventory-route.js';
 import {PROJECT_LEADS_ENABLED} from './apps/ProjectLeads/registration.js';
@@ -15421,6 +15421,44 @@ async function action(name,button){
   state.ttGeofenceDraft={};state.ttGeofenceError='';state.ttGeofenceSuccess='';
   render();break;
  }
+ // CP-TT-GEOFENCE-SCOPE-01: edit or remove a pin from the pinned-employees list,
+ // instead of rebuilding the same three selects by hand to clear one.
+ case 'tt-fence-assign-edit':{
+  if(state.ttView!=='gps'||state.ttGeofenceBusy)return;
+  state.ttGeofenceAssignDraft={
+   userId:button.dataset.user||'',
+   workLocation:button.dataset.location||'',
+   siteId:button.dataset.site||''
+  };
+  state.ttGeofenceError='';state.ttGeofenceSuccess='';
+  render();
+  root.querySelector('#tt-fence-assign-form')
+   ?.scrollIntoView({block:'center',behavior:'smooth'});
+  break;
+ }
+ case 'tt-fence-assign-clear':{
+  if(state.ttView!=='gps'||state.ttGeofenceBusy||
+     state.ttGeofence?.canManage!==true)return;
+  const userId=button.dataset.user||'',workLocation=button.dataset.location||'';
+  const who=button.dataset.name||'this employee';
+  if(!userId||!workLocation)return;
+  if(!confirm('Remove the '+workLocation+' pin for '+who+'?\n\n'+
+   (workLocation==='Local Field Works'
+    ?'They will no longer be checked against any site for Local Field Works.'
+    :'They will be able to clock in at any enforced office site.')))return;
+  state.ttGeofenceBusy=true;state.ttGeofenceError='';state.ttGeofenceSuccess='';render();
+  try{
+   await timeTracker.geofenceAssign(state.boardId,userId,workLocation,null);
+   state.ttGeofenceAssignDraft={};
+   state.ttGeofenceSuccess='Removed the '+workLocation+' pin for '+who+'.';
+   state.ttGeofenceBusy=false;
+   await loadTimeTrackerGeofence(routeSerial,{force:true});
+  }catch(error){
+   state.ttGeofenceError=String(error?.message||error);
+   state.ttGeofenceBusy=false;render();
+  }
+  break;
+ }
  case 'tt-fence-delete':{
   if(state.ttView!=='gps'||state.ttGeofenceBusy)return;
   const site=(state.ttGeofence?.sites||[]).find(x=>x.id===button.dataset.site);
@@ -19994,12 +20032,34 @@ function preserveManualClockOutDraft(event){
 }
 root.addEventListener('change',event=>{
  // The site list is filtered by work location, so a change re-renders the form.
- if(event.target?.id==='tt-fence-location'){
+ if(event.target?.id==='tt-fence-location'||event.target?.id==='tt-fence-user'){
   if(state.ttView!=='gps'||state.ttGeofenceBusy)return;
   const form=event.target.closest('#tt-fence-assign-form');
-  state.ttGeofenceAssignDraft={
-   userId:form?.elements.namedItem('userId')?.value||'',
-   workLocation:event.target.value,siteId:''
+  if(!form)return;
+  const userId=form.elements.namedItem('userId')?.value||'';
+  const workLocation=form.elements.namedItem('workLocation')?.value||'';
+  // Show the pin this employee already holds for the chosen location, so the form
+  // reads as "what is set now" rather than always starting from nothing.
+  const current=(state.ttGeofence?.assignments||[]).find(
+   a=>a.userId===userId&&a.workLocation===workLocation);
+  state.ttGeofenceAssignDraft={userId,workLocation,siteId:current?.siteId||''};
+  render();return;
+ }
+ if(event.target?.id==='tt-fence-kind'){
+  if(state.ttView!=='gps'||state.ttGeofenceBusy)return;
+  const form=event.target.closest('#tt-fence-site-form');
+  if(!form)return;
+  const field=name=>form.elements.namedItem(name);
+  // Re-rendering to switch the explanatory line must not discard what has been
+  // typed, so the whole form is carried into the draft, not just the type.
+  state.ttGeofenceDraft={
+   ...(state.ttGeofenceDraft||{}),
+   name:field('name')?.value||'',
+   kind:event.target.value,
+   latitude:field('latitude')?.value||'',
+   longitude:field('longitude')?.value||'',
+   radiusM:field('radius')?.value||'400',
+   enabled:field('enabled')?.checked!==false
   };
   render();return;
  }

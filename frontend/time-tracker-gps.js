@@ -152,45 +152,134 @@ const bars=items=>'<div class="tt-gps-bars">'+items.map(([label,count,max,suffix
  Math.max(1,max)+'" value="'+Math.max(0,count)+'"></progress><strong>'+
  esc(suffix||count)+'</strong></div>').join('')+'</div>';
 const GEOFENCE_WORK_LOCATIONS=Object.freeze(['Office-Base Duty','Local Field Works']);
+const GEOFENCE_EXEMPT_LOCATIONS=Object.freeze(
+ ['Offsite (Home)','Out of Town Assignment','International Field Assignments']);
 const geofenceKindLabel=kind=>kind==='office'?'Office':'Field works';
 const geofenceCoord=value=>Number.isFinite(Number(value))?Number(value).toFixed(6):'—';
+const geofenceKindOf=workLocation=>workLocation==='Office-Base Duty'?'office':'field';
+
+/** CP-TT-GEOFENCE-SCOPE-01. How a working location is enforced is a property of
+ * the location, not of the site, and the two rules are genuinely different:
+ *
+ *   Office-Base Duty  — universal. Checked for every employee against any
+ *                       enabled office site, or the one office they are pinned to.
+ *   Local Field Works — assignment-driven. Checked only for an employee pinned to
+ *                       a field site; everybody else is not checked at all.
+ *
+ * Reading "Enforced" on a site row alone cannot tell those apart, which is what
+ * this scope vocabulary exists to say out loud, in the table and in the form. */
+const GEOFENCE_SCOPES=Object.freeze({
+ universal:{label:'Universal',
+  hint:'Applies to every employee, pinned or not.'},
+ assigned:{label:'Assignment required',
+  hint:'Applies only to employees pinned to this site. Everyone else is not checked.'},
+ exempt:{label:'Never checked',
+  hint:'Clock-in from anywhere; the geofence does not look at these.'}
+});
+export const geofenceScopeOfWorkLocation=workLocation=>
+ workLocation==='Office-Base Duty'?'universal'
+ :workLocation==='Local Field Works'?'assigned':'exempt';
+const geofenceScopeOfKind=kind=>kind==='office'?'universal':'assigned';
+const geofenceBadge=(scope,extra='')=>'<span class="tt-gps-fence-badge is-'+esc(scope)+
+ '">'+esc(GEOFENCE_SCOPES[scope]?.label||scope)+(extra?' · '+esc(extra):'')+'</span>';
+
+/** The legend that answers "does this take effect by itself?" before anyone
+ * reads a single table row. */
+function geofenceScopeLegend(sites,assignments){
+ const enabled=sites.filter(x=>x.enabled);
+ const offices=enabled.filter(x=>x.kind==='office').length;
+ const fields=enabled.filter(x=>x.kind==='field').length;
+ const pinned=new Map();
+ for(const a of assignments)pinned.set(a.workLocation,(pinned.get(a.workLocation)||0)+1);
+ const fieldPins=pinned.get('Local Field Works')||0;
+ const officePins=pinned.get('Office-Base Duty')||0;
+ const card=(scope,title,body,status,tone)=>
+  '<li class="tt-gps-fence-scope is-'+esc(scope)+'">'+
+   '<div class="tt-gps-fence-scope-head"><strong>'+esc(title)+'</strong>'+
+    geofenceBadge(scope)+'</div>'+
+   '<p>'+esc(body)+'</p>'+
+   '<p class="tt-gps-fence-scope-status is-'+esc(tone)+'">'+esc(status)+'</p></li>';
+ return '<div class="tt-gps-fence-section" aria-labelledby="tt-fence-scope-title">'+
+  '<h4 id="tt-fence-scope-title">How each working location is enforced</h4>'+
+  '<p class="tt-gps-fence-section-note">A site being <strong>Enforced</strong> does not mean '+
+   'everybody is checked against it. The working location decides who the check applies to.</p>'+
+  '<ul class="tt-gps-fence-scopes">'+
+  card('universal','Office-Base Duty',
+   'Every employee is checked. Any enforced office site is accepted, unless the employee is '+
+   'pinned to one office — then only that one.',
+   offices
+    ?offices+' office site'+(offices===1?'':'s')+' enforced'+
+     (officePins?' · '+officePins+' employee'+(officePins===1?'':'s')+' pinned to one office':
+      ' · nobody pinned, so any of them is accepted')
+    :'No enforced office site — Office-Base Duty is not checked for anyone',
+   offices?'on':'off')+
+  card('assigned','Local Field Works',
+   'Only an employee pinned to a field site is checked, and only against that site. '+
+   'An employee with no pin can clock in from anywhere.',
+   fieldPins
+    ?fieldPins+' employee'+(fieldPins===1?'':'s')+' pinned · everyone else is not checked'
+    :(fields?'No employee pinned yet — not in effect for anyone':
+      'No enforced field site and nobody pinned — not in effect for anyone'),
+   fieldPins?'on':'off')+
+  card('exempt',GEOFENCE_EXEMPT_LOCATIONS.join(' · '),
+   'These working locations are outside the geofence by design.',
+   'Never checked, whatever is configured here','off')+
+  '</ul></div>';
+}
 
 /** CP-TT-GEOFENCE-01 configuration. Latitude first, then longitude, in every
  * form and every table row, matching how the coordinates are written down. */
 function geofenceSitesTable(sites,busy){
  if(!sites.length)return '<p class="tt-gps-empty-list">No sites yet. '+
   'Add one below to start enforcing a clock-in radius.</p>';
+ const head=['Site','Type','Applies to','Latitude','Longitude','Radius','Pinned','Status',''];
  return '<div class="tt-gps-fence-table" role="table" aria-label="Geofence sites">'+
   '<div class="tt-gps-fence-row tt-gps-fence-head" role="row">'+
-  ['Site','Type','Latitude','Longitude','Radius','Pinned','Status',''].map(h=>
-   '<span role="columnheader">'+esc(h)+'</span>').join('')+'</div>'+
-  sites.map(site=>'<div class="tt-gps-fence-row" role="row">'+
-   '<span role="cell"><strong>'+esc(site.name)+'</strong></span>'+
-   '<span role="cell">'+esc(geofenceKindLabel(site.kind))+'</span>'+
-   '<span role="cell" class="tt-gps-fence-coord">'+esc(geofenceCoord(site.latitude))+'</span>'+
-   '<span role="cell" class="tt-gps-fence-coord">'+esc(geofenceCoord(site.longitude))+'</span>'+
-   '<span role="cell">'+esc(String(site.radiusM))+' m</span>'+
-   '<span role="cell">'+esc(String(site.assignedCount||0))+'</span>'+
-   '<span role="cell">'+(site.enabled?'Enforced':'Off')+'</span>'+
+  head.map(h=>'<span role="columnheader">'+esc(h)+'</span>').join('')+'</div>'+
+  sites.map(site=>{
+   const scope=geofenceScopeOfKind(site.kind);
+   const pins=Number(site.assignedCount||0);
+   // An enforced field site with nobody pinned to it changes nothing: say so on the row
+   // rather than leaving "Enforced" to imply a restriction that is not in effect.
+   const idle=site.enabled&&scope==='assigned'&&pins===0;
+   return '<div class="tt-gps-fence-row'+(idle?' is-idle':'')+'" role="row">'+
+   '<span role="cell" data-label="Site"><strong>'+esc(site.name)+'</strong></span>'+
+   '<span role="cell" data-label="Type">'+esc(geofenceKindLabel(site.kind))+'</span>'+
+   '<span role="cell" data-label="Applies to">'+
+    geofenceBadge(scope,scope==='universal'?'all employees':'pinned only')+
+    (idle?'<small class="tt-gps-fence-idle">Nobody pinned — not in effect</small>':'')+
+    '</span>'+
+   '<span role="cell" data-label="Latitude" class="tt-gps-fence-coord">'+esc(geofenceCoord(site.latitude))+'</span>'+
+   '<span role="cell" data-label="Longitude" class="tt-gps-fence-coord">'+esc(geofenceCoord(site.longitude))+'</span>'+
+   '<span role="cell" data-label="Radius">'+esc(String(site.radiusM))+' m</span>'+
+   '<span role="cell" data-label="Pinned">'+esc(String(pins))+'</span>'+
+   '<span role="cell" data-label="Status"><span class="tt-gps-fence-state is-'+
+    (site.enabled?'on':'off')+'">'+(site.enabled?'Enforced':'Off')+'</span></span>'+
    '<span role="cell" class="tt-gps-fence-actions">'+
-    '<button type="button" data-action="tt-fence-edit" data-site="'+esc(site.id)+'"'+
-     (busy?' disabled':'')+'>Edit</button>'+
-    '<button type="button" data-action="tt-fence-delete" data-site="'+esc(site.id)+'"'+
-     (busy?' disabled':'')+'>Delete</button></span>'+
-   '</div>').join('')+'</div>';
+    '<button type="button" class="tt-gps-fence-btn" data-action="tt-fence-edit" data-site="'+esc(site.id)+'"'+
+     (busy?' disabled':'')+' aria-label="Edit '+esc(site.name)+'">Edit</button>'+
+    '<button type="button" class="tt-gps-fence-btn is-danger" data-action="tt-fence-delete" data-site="'+esc(site.id)+'"'+
+     (busy?' disabled':'')+' aria-label="Delete '+esc(site.name)+'">Delete</button></span>'+
+   '</div>';
+  }).join('')+'</div>';
 }
 
 function geofenceSiteForm(draft,busy){
  const editing=!!draft.id;
  const value=(key,fallback='')=>draft[key]===undefined||draft[key]===null?fallback:String(draft[key]);
+ const kind=value('kind','office');
  return '<form id="tt-fence-site-form" class="tt-gps-fence-form" aria-label="Geofence site">'+
-  '<h4>'+(editing?'Edit site':'Add a site')+'</h4>'+
+  '<div class="tt-gps-fence-form-head"><h4>'+(editing?'Edit site':'Add a site')+'</h4>'+
+   '<p>'+(kind==='office'
+    ?'An office site applies to every employee on Office-Base Duty.'
+    :'A field site applies only to the employees you pin to it below.')+'</p></div>'+
   '<div class="tt-gps-fence-grid">'+
   '<label for="tt-fence-name">Site name<input id="tt-fence-name" name="name" type="text" '+
    'maxlength="80" required value="'+esc(value('name'))+'" placeholder="Cebu Office"></label>'+
   '<label for="tt-fence-kind">Type<select id="tt-fence-kind" name="kind">'+
-   [['office','Office'],['field','Field works']].map(([k,label])=>
-    '<option value="'+k+'"'+(value('kind','office')===k?' selected':'')+'>'+label+'</option>').join('')+
+   [['office','Office — applies to all employees'],
+    ['field','Field works — applies to pinned employees only']].map(([k,label])=>
+    '<option value="'+k+'"'+(kind===k?' selected':'')+'>'+label+'</option>').join('')+
    '</select></label>'+
   '<label for="tt-fence-lat">Latitude<input id="tt-fence-lat" name="latitude" type="number" '+
    'step="any" min="-90" max="90" required value="'+esc(value('latitude'))+'" '+
@@ -199,58 +288,97 @@ function geofenceSiteForm(draft,busy){
    'step="any" min="-180" max="180" required value="'+esc(value('longitude'))+'" '+
    'placeholder="123.9544408512163"></label>'+
   '<label for="tt-fence-radius">Radius (metres)<input id="tt-fence-radius" name="radius" '+
-   'type="number" min="50" max="50000" step="10" required value="'+esc(value('radiusM','400'))+'"></label>'+
+   'type="number" min="50" max="50000" step="10" required value="'+esc(value('radiusM','400'))+'">'+
+   '<small>400 m absorbs normal GPS drift indoors.</small></label>'+
   '<label class="tt-gps-fence-check" for="tt-fence-enabled">'+
    '<input id="tt-fence-enabled" name="enabled" type="checkbox"'+
-   (value('enabled','true')==='false'?'':' checked')+'> Enforce this site</label>'+
+   (value('enabled','true')==='false'?'':' checked')+'> <span>Enforce this site'+
+   '<small>Unchecked keeps the coordinates but stops checking against them.</small></span></label>'+
   '</div>'+
   '<div class="tt-gps-fence-form-actions">'+
-   '<button type="submit"'+(busy?' disabled':'')+'>'+(editing?'Save site':'Add site')+'</button>'+
-   (editing?'<button type="button" data-action="tt-fence-cancel"'+(busy?' disabled':'')+
-    '>Cancel</button>':'')+'</div></form>';
+   '<button type="submit" class="tt-gps-fence-btn is-primary"'+(busy?' disabled':'')+'>'+
+    (editing?'Save site':'Add site')+'</button>'+
+   (editing?'<button type="button" class="tt-gps-fence-btn" data-action="tt-fence-cancel"'+
+    (busy?' disabled':'')+'>Cancel</button>':'')+'</div></form>';
 }
 
 function geofenceAssignForm(geofence,draft,directory,busy){
  const sites=(geofence.sites||[]).filter(x=>x.enabled);
- const location=draft.workLocation||GEOFENCE_WORK_LOCATIONS[0];
- const kind=location==='Office-Base Duty'?'office':'field';
+ const location=GEOFENCE_WORK_LOCATIONS.includes(draft.workLocation)
+  ?draft.workLocation:GEOFENCE_WORK_LOCATIONS[0];
+ const scope=geofenceScopeOfWorkLocation(location);
+ const kind=geofenceKindOf(location);
  const choices=sites.filter(x=>x.kind===kind);
  const people=Array.isArray(directory)?directory:[];
- return '<form id="tt-fence-assign-form" class="tt-gps-fence-form" aria-label="Assign a site to an employee">'+
-  '<h4>Assign a site to an employee</h4>'+
+ const assignments=Array.isArray(geofence.assignments)?geofence.assignments:[];
+ const current=draft.userId
+  ?assignments.find(a=>a.userId===draft.userId&&a.workLocation===location):null;
+ const clearLabel=scope==='universal'
+  ?'No pin — any enforced office site is accepted'
+  :'No pin — this employee is not checked at all';
+ return '<form id="tt-fence-assign-form" class="tt-gps-fence-form" '+
+  'aria-label="Assign a site to an employee">'+
+  '<div class="tt-gps-fence-form-head"><h4>Pin an employee to a site</h4>'+
+   '<p>Pinning narrows Office-Base Duty to one office. For Local Field Works it is what '+
+   'switches the check on at all.</p></div>'+
   '<div class="tt-gps-fence-grid">'+
   '<label for="tt-fence-user">Employee<select id="tt-fence-user" name="userId" required>'+
    '<option value="">Choose an employee</option>'+
    people.map(u=>'<option value="'+esc(u.id)+'"'+(draft.userId===u.id?' selected':'')+'>'+
     esc(u.display_name||u.email||'Workforce member')+'</option>').join('')+
    '</select></label>'+
-  '<label for="tt-fence-location">Work location<select id="tt-fence-location" name="workLocation">'+
+  '<label for="tt-fence-location">Working location<select id="tt-fence-location" name="workLocation">'+
    GEOFENCE_WORK_LOCATIONS.map(x=>'<option value="'+esc(x)+'"'+
     (location===x?' selected':'')+'>'+esc(x)+'</option>').join('')+
    '</select></label>'+
   '<label for="tt-fence-site">Site<select id="tt-fence-site" name="siteId">'+
-   '<option value="">No site — not checked</option>'+
+   '<option value="">'+esc(clearLabel)+'</option>'+
    choices.map(x=>'<option value="'+esc(x.id)+'"'+(draft.siteId===x.id?' selected':'')+'>'+
-    esc(x.name)+'</option>').join('')+
+    esc(x.name)+' — within '+esc(String(x.radiusM))+' m</option>').join('')+
    '</select></label>'+
   '</div>'+
+  '<p class="tt-gps-fence-scope-hint is-'+esc(scope)+'" role="status">'+
+   geofenceBadge(scope)+'<span>'+esc(location)+' — '+
+   esc(GEOFENCE_SCOPES[scope].hint)+'</span></p>'+
+  (current?'<p class="tt-gps-fence-current">Currently pinned to <strong>'+
+   esc(current.siteName)+'</strong>. Saving replaces it.</p>':'')+
   '<div class="tt-gps-fence-form-actions">'+
-   '<button type="submit"'+(busy?' disabled':'')+'>Save assignment</button></div>'+
+   '<button type="submit" class="tt-gps-fence-btn is-primary"'+(busy?' disabled':'')+
+    '>Save pin</button></div>'+
   (choices.length?'':'<p class="tt-gps-note">Add an enforced '+esc(geofenceKindLabel(kind))+
    ' site first.</p>')+'</form>';
 }
 
-function geofenceAssignmentList(assignments){
- if(!assignments.length)return '<p class="tt-gps-empty-list">Nobody is pinned to a specific site. '+
-  'Office staff may clock in at any office; field work is not checked until a site is assigned.</p>';
- return '<ul class="tt-gps-fence-assignments">'+assignments.map(a=>
-  '<li><strong>'+esc(a.name)+'</strong> · '+esc(a.workLocation)+' → '+esc(a.siteName)+'</li>').join('')+
-  '</ul>';
+function geofenceAssignmentList(assignments,busy){
+ if(!assignments.length)return '<div class="tt-gps-fence-section">'+
+  '<h4>Pinned employees</h4><p class="tt-gps-empty-list">Nobody is pinned to a specific site. '+
+  'Office staff may clock in at any enforced office; Local Field Works is not checked '+
+  'for anyone until an employee is pinned to a field site.</p></div>';
+ return '<div class="tt-gps-fence-section"><h4>Pinned employees <span class="tt-gps-fence-count">'+
+  esc(String(assignments.length))+'</span></h4>'+
+  '<ul class="tt-gps-fence-assignments">'+assignments.map(a=>{
+   const scope=geofenceScopeOfWorkLocation(a.workLocation);
+   return '<li>'+
+    '<div class="tt-gps-fence-assignment-main"><strong>'+esc(a.name)+'</strong>'+
+     '<span>'+esc(a.workLocation)+' → '+esc(a.siteName)+'</span></div>'+
+    geofenceBadge(scope)+
+    '<span class="tt-gps-fence-actions">'+
+     '<button type="button" class="tt-gps-fence-btn" data-action="tt-fence-assign-edit" '+
+      'data-user="'+esc(a.userId||'')+'" data-location="'+esc(a.workLocation)+'" '+
+      'data-site="'+esc(a.siteId||'')+'"'+(busy?' disabled':'')+
+      ' aria-label="Change the pin for '+esc(a.name)+'">Change</button>'+
+     '<button type="button" class="tt-gps-fence-btn is-danger" data-action="tt-fence-assign-clear" '+
+      'data-user="'+esc(a.userId||'')+'" data-location="'+esc(a.workLocation)+'" '+
+      'data-name="'+esc(a.name)+'"'+(busy?' disabled':'')+
+      ' aria-label="Remove the pin for '+esc(a.name)+'">Remove</button></span>'+
+    '</li>';
+  }).join('')+'</ul></div>';
 }
 
 function geofencePanel({geofence,draft,assignDraft,busy,error,success,directory}){
  if(!geofence)return '<p class="tt-gps-note">Loading the enforced geofence…</p>';
  const sites=Array.isArray(geofence.sites)?geofence.sites:[];
+ const assignments=Array.isArray(geofence.assignments)?geofence.assignments:[];
  const enforced=geofence.enforced===true;
  const mine=Array.isArray(geofence.myAssignments)?geofence.myAssignments:[];
  const banner='<p class="tt-gps-note'+(enforced?' is-enforced':'')+'">'+
@@ -261,26 +389,31 @@ function geofencePanel({geofence,draft,assignDraft,busy,error,success,directory}
     'least one site below is enforced.')+'</p>';
  const own=mine.length
   ?'<div class="tt-gps-fence-mine"><h4>Your assigned sites</h4>'+
-   '<ul class="tt-gps-fence-assignments">'+mine.map(a=>'<li><strong>'+esc(a.workLocation)+
-    '</strong> → '+esc(a.siteName)+' · within '+esc(String(a.radiusM))+' m of '+
-    esc(geofenceCoord(a.latitude))+', '+esc(geofenceCoord(a.longitude))+'</li>').join('')+
+   '<ul class="tt-gps-fence-assignments">'+mine.map(a=>'<li>'+
+    '<div class="tt-gps-fence-assignment-main"><strong>'+esc(a.workLocation)+
+    '</strong><span>'+esc(a.siteName)+' · within '+esc(String(a.radiusM))+' m of '+
+    esc(geofenceCoord(a.latitude))+', '+esc(geofenceCoord(a.longitude))+'</span></div>'+
+    geofenceBadge(geofenceScopeOfWorkLocation(a.workLocation))+'</li>').join('')+
    '</ul></div>'
   :'';
  if(geofence.canManage!==true){
-  return banner+own+
+  return banner+geofenceScopeLegend(sites,[])+own+
    (sites.length?'<div class="tt-gps-fence-mine"><h4>Approved sites</h4>'+
     '<ul class="tt-gps-fence-assignments">'+sites.filter(x=>x.enabled).map(x=>
-     '<li><strong>'+esc(x.name)+'</strong> · '+esc(geofenceKindLabel(x.kind))+' · within '+
-     esc(String(x.radiusM))+' m</li>').join('')+'</ul></div>':'');
+     '<li><div class="tt-gps-fence-assignment-main"><strong>'+esc(x.name)+'</strong>'+
+     '<span>'+esc(geofenceKindLabel(x.kind))+' · within '+esc(String(x.radiusM))+' m</span></div>'+
+     geofenceBadge(geofenceScopeOfKind(x.kind))+'</li>').join('')+'</ul></div>':'');
  }
  return banner+
   (error?'<p class="tt-gps-error" role="alert">'+esc(error)+'</p>':'')+
-  (success?'<p class="tt-gps-note" role="status">'+esc(success)+'</p>':'')+
+  (success?'<p class="tt-gps-success" role="status">'+esc(success)+'</p>':'')+
   '<div class="tt-gps-fence-admin">'+
-   geofenceSitesTable(sites,busy)+
+   geofenceScopeLegend(sites,assignments)+
+   '<div class="tt-gps-fence-section"><h4>Approved sites</h4>'+
+    geofenceSitesTable(sites,busy)+'</div>'+
    geofenceSiteForm(draft||{},busy)+
    geofenceAssignForm(geofence,assignDraft||{},directory,busy)+
-   geofenceAssignmentList(Array.isArray(geofence.assignments)?geofence.assignments:[])+
+   geofenceAssignmentList(assignments,busy)+
   '</div>'+own;
 }
 

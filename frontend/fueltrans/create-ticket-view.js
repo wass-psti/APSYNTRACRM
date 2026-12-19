@@ -30,7 +30,7 @@ export function renderStationLocation(location) {
 
 // Only presentation is consolidated. Field names and payload validation stay unchanged.
 export function renderCreateTicketForm({forced}) {
- return `<ol class="source-step-progress" id="source-step-progress" aria-label="Ticket creation steps">${SOURCE_CREATE_STEPS.map((name, i) => `<li data-stage-label="${i}"><button type="button" data-go-step="${i}" aria-controls="create-stage-${i}"><span class="source-step-number" aria-hidden="true">${i + 1}</span><span>${h(name)}</span></button></li>`).join('')}</ol>
+ return `<ol class="source-step-progress" id="source-step-progress" aria-label="Ticket creation steps">${SOURCE_CREATE_STEPS.map((name, i) => `<li data-stage-label="${i}"><button type="button" data-go-step="${i}" aria-controls="create-stage-${i}"><span class="source-step-number" aria-hidden="true"><span class="source-step-digit">${i + 1}</span><svg class="source-step-check" xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" focusable="false">${lucideMarkup('check')}</svg></span><span>${h(name)}</span></button></li>`).join('')}</ol>
  <form id="ticket-form" novalidate>
  <section id="create-stage-0" data-create-stage="0" class="source-create-stage" aria-labelledby="create-heading-0"><h2 id="create-heading-0" tabindex="-1" class="source-visually-hidden">Client &amp; Location</h2>
  <p class="source-field-label">Client Organization <span class="source-required">*</span></p>

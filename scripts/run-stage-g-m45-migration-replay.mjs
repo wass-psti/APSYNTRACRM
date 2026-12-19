@@ -269,6 +269,7 @@ function validateSource() {
       '20261217150000', // CP-FT-DELETE-01A; registered after the frozen 2026-12-05 baseline, excluded from historical replay
       '20261217170000', // CP-FRT-VIS-02; additive cursor pagination registered after the frozen 2026-12-05 baseline
       '20261219100000', // FuelTrack versioned shared summary candidate, outside frozen historical replay
+      '20261219154335', // Native Order Intake monetary precision; outside frozen historical replay
       '20261219125321', // FuelTrack owner refueling and receipt workflow; applied after the frozen 2026-12-05 baseline
       '20261217174500', // CP-TL-DESCRIPTION-CAPACITY-01A; registered after the frozen 2026-12-05 baseline, excluded from historical replay
     ].sort();
