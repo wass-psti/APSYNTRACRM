@@ -1330,7 +1330,6 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
  teamsController?.unmount();
  stopTimeTrackerClock();
  stopTimeTrackerPixi();
- syncOverviewScene(null);
  // Clear detached protected item values on every signed-out transition.
  hideModal();
  if(mode==='login'&&!emailValue)emailValue=mobileAccountEmail;
@@ -1355,6 +1354,7 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
  syncDda();
  syncToolTraceability();
  syncEmployeeEvaluation();
+ syncOverviewScene(null);
  const formsubmitReturn=mode==='register'&&new URLSearchParams(location.search).get('request_access')==='received';
  void syncTimeTrackerReact({container:null});
   void syncFuelTrackReact({container:null});
