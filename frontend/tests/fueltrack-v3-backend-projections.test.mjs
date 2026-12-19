@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {verifyFuelTrackBackendSnapshot,projectFuelTrackApprovals,projectFuelTrackLightFuels} from '../fueltrack-v3-backend-projections.js';
+import {verifyFuelTrackBackendSnapshot,verifyFuelTrackSharedSummary,mergeFuelTrackSharedSummary,projectFuelTrackApprovals,projectFuelTrackLightFuels} from '../fueltrack-v3-backend-projections.js';
 import {fuelTrackApprovalModel} from '../fueltrack-v3-approvals.js';
 import {fuelTrackLightFuelsModel,renderFuelTrackLightFuels} from '../fueltrack-v3-lightfuels.js';
+import {modelFuelTrackSignedRequests} from '../fueltrack-v3-signed-views.js';
 const board='7af78b3f-67bf-4600-9aa1-9006d19d486e';
 const workspace='11111111-1111-4111-8111-111111111111';
 const id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -104,4 +105,33 @@ test('Admin LightFuels retains full operational queue and completion metrics',()
  assert.equal(projected.queue[0].reference,'GAN 8289');
  assert.equal(projected.queue[0].revision,1);
  assert.equal(projected.completedToday,0);
+});
+
+test('Employee All Requests and LightFuels use the same shared records after signed-summary merge',()=>{
+ const peerId='33333333-3333-4333-8333-333333333333';
+ const sharedRow={id:peerId,kind:'vehicle',state:'approved',revision:3,
+  requestor_name:'Rodulfo Ogang Jr.',created_at:'2026-12-19T03:22:00Z',
+  updated_at:'2026-12-19T03:23:00Z',is_mine:false};
+ const counts={total:1,submitted:0,approved:1,rejected:0,refuelingDone:0,completed:0};
+ const shared={status:'VERIFIED_SHARED_SUMMARY_READ',boardId:board,workspaceId:workspace,
+  role:'User',rows:[sharedRow],myRows:[],summary:counts,
+  mySummary:{total:0,submitted:0,approved:0,rejected:0,refuelingDone:0,completed:0},
+  hasMore:false,hasMoreMine:false,limit:200};
+ const personal={status:'VERIFIED_READ',boardId:board,workspaceId:workspace,role:'User',
+  rows:[],summary:counts};
+ assert.equal(verifyFuelTrackSharedSummary(shared,board,workspace),shared);
+ const merged=mergeFuelTrackSharedSummary(personal,shared);
+ assert.ok(merged);
+ assert.equal(merged.sharedSummaryStatus,'VERIFIED_SHARED_SUMMARY_READ');
+ const requests=modelFuelTrackSignedRequests(merged,{scope:'all'});
+ const light=projectFuelTrackLightFuels(merged);
+ const queue=fuelTrackLightFuelsModel({snapshot:light,boardId:board,workspaceId:workspace});
+ assert.deepEqual(requests.rows.map(item=>item.id),[peerId]);
+ assert.deepEqual(queue.queue.map(item=>item.id),[peerId]);
+ assert.equal(requests.rows[0].requestor_name,'Rodulfo Ogang Jr.');
+ assert.equal(queue.queue[0].requestor,'Rodulfo Ogang Jr.');
+ assert.equal(requests.rows[0].summary_only,true);
+ assert.deepEqual(requests.rows[0].details,{});
+ assert.equal(queue.queue[0].revision,undefined);
+ assert.equal(queue.queue[0].purpose,undefined);
 });
