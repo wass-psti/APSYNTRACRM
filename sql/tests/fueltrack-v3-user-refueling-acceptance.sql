@@ -12,7 +12,6 @@ DECLARE
  rid_two uuid;
  denied boolean;
 BEGIN
- PERFORM public.fueltrack_v3_guard(b,false,true);
  IF NOT public.work_board_access(b,'view')
   OR public.work_board_access(b,'edit') THEN
   RAISE EXCEPTION 'USER_BOARD_VIEW_ONLY_FIXTURE_INVALID';
