@@ -36,5 +36,5 @@ test('dedicated TimeTracker entry preserves signed scope and the warm OT-to-Log 
  assert.match(loader,/if\(timeTrackerView==='ot'&&!isSharedOjtActor\(\)\)state\.ttView='ot';\s*await loadTimeTracker\(seq,nativeContext\)/);
  assert.match(loader,/await loadTimeTrackerLogGps\(\)/);
  assert.doesNotMatch(loader,/\bloadBoard\(|readVisibleBoardSnapshot|\bboardStructureClient\./);
- assert.match(index,/cp-tt-native-route-01-20261219"><\/script>/);
+ assert.match(index,/<script type="module" src="\.\/frontend\/app\.js\?v=[^"]*cp-tt-native-route-01-20261219(?:-[^"]+)?"><\/script>/);
 });
