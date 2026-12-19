@@ -51,8 +51,10 @@ function sharedRow({
     state,
     revision: 1,
     requestor_name,
+    reference: kind === 'vehicle' ? 'TEST-PLATE-01' : 'Container × 2',
     created_at,
     updated_at: created_at,
+    completed_at: state === 'completed' ? created_at : null,
     is_mine,
   };
 }
