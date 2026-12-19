@@ -183,16 +183,24 @@ begin
       select array_agg(key order by key)
         from jsonb_object_keys(v_row) as keys(key)
     ) is distinct from array[
-      'created_at','id','is_mine','kind','requestor_name','revision','state','updated_at'
+      'completed_at','created_at','id','is_mine','kind','reference','requestor_name','revision','state','updated_at'
     ]::text[] then
       raise exception 'Shared summary returned a field outside the proposed allowlist';
     end if;
 
     if v_row ?| array[
       'details','requested_by','board_item_id','actual_amount','fuel_liters',
-      'receipt_number','decided_at','refueled_at','completed_at','receipt'
+      'receipt_number','decided_at','refueled_at','receipt'
     ] then
       raise exception 'Shared summary returned protected request or receipt data';
+    end if;
+
+    if coalesce(v_row->>'reference','') = '' or not (v_row ? 'completed_at') then
+      raise exception 'Shared summary omitted the safe display reference or completion timestamp';
+    end if;
+
+    if v_row->>'state' = 'completed' and nullif(v_row->>'completed_at','') is null then
+      raise exception 'Completed shared summary omitted its completion timestamp';
     end if;
 
     if coalesce(v_row->>'requestor_name','') like '%@%' then
