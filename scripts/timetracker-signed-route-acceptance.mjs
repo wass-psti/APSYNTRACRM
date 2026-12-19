@@ -168,7 +168,7 @@ try{
     clockOut:{timestamp:date+'T08:00:00.000Z',location:'Office-Base Duty',status:'On time'}
   }]};
   await db.query("insert into public.module_state_entries(workspace_id,module_id,state_key,scope,owner_key,value,revision,updated_by) values($1,'time-tracker','timetracker.attendance.v1','shared','*',$2,1,$3) on conflict (workspace_id,module_id,state_key,scope,owner_key) do update set value=excluded.value,revision=module_state_entries.revision+1,updated_by=excluded.updated_by",[workspaceId,JSON.stringify(attendance),employee.id]);
-  await db.query("insert into public.timetracker_ot_requests(id,workspace_id,owner_id,ot_date,start_time,end_time,duration_minutes,reason,submitted_by,submission_source) values($1,$2,$3,$4,'18:00','19:00',60,'Disposable TimeTracker native route acceptance',$3,'employee')",[otId,workspaceId,employee.id,date]);
+  await db.query("insert into public.timetracker_ot_requests(id,workspace_id,owner_id,ot_date,start_time,end_time,duration_minutes,reason,submitted_by,submission_source,status) values($1,$2,$3,$4,'18:00','19:00',60,'Disposable TimeTracker native route acceptance',$3,'employee','Submitted')",[otId,workspaceId,employee.id,date]);
 
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   origin='http://127.0.0.1:'+server.address().port;
@@ -181,6 +181,13 @@ try{
   await coldOpen(page,home);
   await view(page,'clock').waitFor();
   await noLegacy(page);
+  stage='employee signed OT fixture readback';
+  const otSnapshot=await rpc(signed,'timetracker_ot_snapshot',{p_board_id:boardId});
+  const otFixture=otSnapshot.rows?.find(row=>row.id===otId);
+  assert.ok(otFixture,'Signed OT snapshot lacks fixture; mode='+otSnapshot.mode+', scope='+otSnapshot.scope);
+  assert.equal(otFixture.date,date);
+  assert.equal(otFixture.status,'Submitted');
+  console.log('PASS: existing signed OT snapshot returned the same disposable request');
   stage='employee old launch and record paths';
   await coldOpen(page,old+'/attendance');
   await view(page,'clock').waitFor();
@@ -192,7 +199,18 @@ try{
     assert.equal(new URL(page.url()).hash,home+'/attendance/'+attendanceId);
     await noLegacy(page);
     await coldOpen(page,prefix+'/overtime/'+otId);
-    await otRecord(page,otId).waitFor();
+    try{
+      await otRecord(page,otId).waitFor();
+    }catch(error){
+      console.log(await page.evaluate(id=>({
+        hash:location.hash,view:document.querySelector('[data-tt-view]')?.getAttribute('data-tt-view'),
+        matchingRow:!!document.querySelector('[data-request-id="'+id+'"]'),
+        selected:document.querySelector('[data-action="tt-ot-status"][aria-pressed="true"]')?.getAttribute('data-status'),
+        period:document.querySelector('[data-tt-ot-period]')?.textContent,
+        alerts:[...document.querySelectorAll('.tt-native [role="alert"]')].map(n=>n.textContent.trim()).slice(0,3)
+      }),otId));
+      throw error;
+    }
     assert.equal(new URL(page.url()).hash,home+'/overtime/'+otId);
     await noLegacy(page);
   }
