@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {mergeFuelTrackSharedSummary,projectFuelTrackLightFuels} from '../fueltrack-v3-backend-projections.js';
+import {fuelTrackLightFuelsModel,renderFuelTrackLightFuels} from '../fueltrack-v3-lightfuels.js';
 
 const board='7af78b3f-67bf-4600-9aa1-9006d19d486e';
 const workspace='11111111-1111-4111-8111-111111111111';
@@ -41,6 +42,13 @@ test('employee shared LightFuels projection includes active and completed summar
  assert.equal(light.recent[0].reference,'NBD 4744');
  assert.equal(light.recent[0].completedAt,stamp);
  assert.equal(light.queue[1].purpose,undefined);
+ const model=fuelTrackLightFuelsModel({snapshot:light,boardId:board,workspaceId:workspace});
+ assert.ok(model);
+ const html=renderFuelTrackLightFuels({snapshot:light,boardId:board,workspaceId:workspace,actionEnabled:false});
+ assert.match(html,/YKE 394/);
+ assert.match(html,/GAN 8289/);
+ assert.match(html,/NBD 4744/);
+ assert.doesNotMatch(html,/data-action=\"ft3-mark-refueled\"|data-action=\"ft3-open-receipt\"|data-action=\"ft3-view-receipt\"/);
 });
 
 test('employee LightFuels projection does not invent Admin-only daily and overdue metrics',()=>{
@@ -54,4 +62,12 @@ test('LightFuels loader invokes both signed reads for dashboard, requests and Li
  assert.match(app,/if\(\['dashboard','requests','lightfuels'\]\.includes\(state\.fuelTrackSection\)\)/);
  assert.match(app,/readFuelTrackBackendSnapshot\(client,\{limit:200\}\)/);
  assert.match(app,/client\.sharedSummary\(\{limit\}\)/);
+});
+
+test('shared summary migration exposes only reference and completion timestamp without changing request rows',()=>{
+ const sql=readFileSync(new URL('../../supabase/migrations/20261219100000_cp_fueltrack_visibility_04_2_5_1_shared_reference.sql',import.meta.url),'utf8');
+ assert.match(sql,/r\.details->>'plate'/);
+ assert.match(sql,/r\.details->>'containerCount'/);
+ assert.match(sql,/r\.completed_at/);
+ assert.doesNotMatch(sql,/\\b(insert into|update public\\.fueltrack_v3_requests|delete from public\\.fueltrack_v3_requests)\\b/i);
 });
