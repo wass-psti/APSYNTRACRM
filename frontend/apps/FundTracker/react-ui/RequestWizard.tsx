@@ -7,7 +7,7 @@ import {
 } from "../../../../frt-dropdown-config.js";
 
 type Expense = { category: string; amount: string };
-type Row = Expense & { number: number };
+type Row = Expense & { number: number; identity: number };
 type Option = string | { value: string; label?: string };
 type Group = { label: string; options: readonly Option[] };
 type Props = {
@@ -119,8 +119,9 @@ const introNames = ["Set up basic request information", "Configure payment recip
 export function FundTrackerRequestWizard(props: Props) {
   const [step, setStep] = useState(1);
   const [completed, setCompleted] = useState<boolean[]>([]);
-  const [rows, setRows] = useState<Row[]>([{ number: 1, category: "", amount: "" }]);
+  const [rows, setRows] = useState<Row[]>([{ number: 1, identity: 1, category: "", amount: "" }]);
   const entry = useRef(1);
+  const identity = useRef(1);
   const currentStep = useRef(1);
   const onController = useRef(props.onController);
   useLayoutEffect(() => {
@@ -128,9 +129,16 @@ export function FundTrackerRequestWizard(props: Props) {
       getStep: () => currentStep.current,
       setStep: next => { if (Number.isInteger(next) && next >= 1 && next <= 3) { currentStep.current = next; flushSync(() => setStep(next)); } },
       setCompleted: next => flushSync(() => setCompleted(next)),
-      appendExpense: () => flushSync(() => setRows(previous => previous.length < 100 ? [...previous, { number: ++entry.current, category: "", amount: "" }] : previous)),
+      appendExpense: () => {
+        const row = { number: ++entry.current, identity: ++identity.current, category: "", amount: "" };
+        flushSync(() => setRows(previous => previous.length < 100 ? [...previous, row] : previous));
+      },
       removeExpense: number => { if (number > 1) flushSync(() => setRows(previous => previous.filter(row => row.number !== number))); },
-      restoreExpenses: items => flushSync(() => setRows(items.map(item => ({ ...item, number: ++entry.current })))),
+      restoreExpenses: items => {
+        entry.current = items.length;
+        const restored = items.map((item, index) => ({ ...item, number: index + 1, identity: ++identity.current }));
+        flushSync(() => setRows(restored));
+      },
     });
   }, []);
   return <>
@@ -157,7 +165,7 @@ export function FundTrackerRequestWizard(props: Props) {
         <p className="frt-wizard-source-note" data-frt-fund-source-preview="" data-classification="unselected" role="status" aria-live="polite">Select a fund source to preview its classification.</p>
         <fieldset className="frt-wizard-expenses" data-frt-expense-card=""><legend className="sr-only">Expense Categories</legend>
           <div className="frt-wizard-card-head" aria-hidden="true"><i><FundTrackerIcon name="tag" size={16} /></i><strong>Expense Categories</strong><span>{rows.length}</span></div>
-          <div data-frt-expenses="">{rows.map(row => <ExpenseRow key={row.number} row={row} />)}</div>
+          <div data-frt-expenses="">{rows.map(row => <ExpenseRow key={row.identity} row={row} />)}</div>
           <button type="button" className="frt-wizard-add" data-frt-add-expense=""><FundTrackerIcon name="plus" size={16} /> Add Category</button>
           <p className="frt-wizard-incomplete"><FundTrackerIcon name="info" size={17} />Complete all entries before adding more.</p>
           <div className="frt-wizard-total"><span>Total Amount</span><strong data-frt-wizard-total="">—</strong></div>
