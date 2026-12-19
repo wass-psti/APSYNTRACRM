@@ -153,6 +153,13 @@ test('shared summary validates the exact field allowlist and signed board scope'
   assert.equal(verifyFuelTrackSharedSummary(value, BOARD_ID, '99999999-9999-4999-8999-999999999999'), null);
   assert.equal(verifyFuelTrackSharedSummary(value, '99999999-9999-4999-8999-999999999999', WORKSPACE_ID), null);
 
+  const legacyShape = structuredClone(value);
+  for (const row of [...legacyShape.rows, ...legacyShape.myRows]) {
+    delete row.reference;
+    delete row.completed_at;
+  }
+  assert.equal(verifyFuelTrackSharedSummary(legacyShape, BOARD_ID, WORKSPACE_ID), legacyShape);
+
   const withEmail = structuredClone(value);
   withEmail.rows[0].requestor_name = 'peer@example.test';
   assert.equal(verifyFuelTrackSharedSummary(withEmail, BOARD_ID, WORKSPACE_ID), null);
