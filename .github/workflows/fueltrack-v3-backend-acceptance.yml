@@ -78,6 +78,8 @@ jobs:
       - name: Check changed JavaScript modules
         run: |
           node --check frontend/app.js
+          node --check frontend/data.js
+          node --check frontend/fueltrack-v3-signed-preflight.js
           node --check frontend/fueltrack-v3-domain-client.js
           node --check frontend/fueltrack-v3-lightfuels.js
           node --check frontend/fueltrack-v3-backend-projections.js
@@ -94,6 +96,7 @@ jobs:
           node --test \
             frontend/tests/cp-crm-unified-visibility-vis01.test.mjs \
             frontend/tests/fueltrack-v3-domain-client.test.mjs \
+            frontend/tests/fueltrack-v3-signed-preflight.test.mjs \
             frontend/tests/fueltrack-v3-receipt-storage.test.mjs \
             frontend/tests/fueltrack-v3-backend-projections.test.mjs \
             frontend/tests/fueltrack-v3-shared-lightfuels.test.mjs \
