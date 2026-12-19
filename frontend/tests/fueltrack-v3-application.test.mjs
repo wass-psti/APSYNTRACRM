@@ -321,3 +321,12 @@ test('signed LightFuels mounts two-step refueling dialog only for Admin and vali
   backend:{snapshot:{...snapshot,role:'User'},refuelingDialog:dialog}});
  assert.doesNotMatch(user,/role="dialog" aria-modal="true"/);
 });
+
+test('LightFuels loads the verified shared summary instead of only the signed-in user read',()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ assert.match(app,/if\(\['dashboard','requests','lightfuels'\]\.includes\(state\.fuelTrackSection\)\)\{/);
+ assert.match(app,/const visibility=await readFuelTrackBackendSnapshot\(client,\{limit:200\}\)/);
+ assert.match(app,/snapshot=visibility\.snapshot/);
+ assert.match(app,/projectFuelTrackLightFuels\(signed\)/);
+ assert.match(app,/state\.fuelTrackSection==='lightfuels'&&snapshot\.role==='Admin'/);
+});
