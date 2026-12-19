@@ -300,13 +300,23 @@ try {
           const footer = dialog.querySelector(".modal-actions").getBoundingClientRect();
           const grid = dialog.querySelector("[data-frt-step]:not([hidden]) .frt-wizard-grid");
           const inBox = (box, outer) => box.left >= outer.left - 1 && box.right <= outer.right + 1;
-          const buttonsFit = [...dialog.querySelectorAll(".modal-actions button:not([hidden])")]
-            .every((button) => {
+          const buttonChecks = [...dialog.querySelectorAll(".modal-actions button:not([hidden])")]
+            .map((button) => {
               const box = button.getBoundingClientRect();
               const range = document.createRange();
               range.selectNodeContents(button);
-              return inBox(box, footer) && inBox(range.getBoundingClientRect(), box);
+              const content = range.getBoundingClientRect();
+              return {
+                label: button.textContent.trim(),
+                buttonLeft: Math.round(box.left),
+                buttonRight: Math.round(box.right),
+                textLeft: Math.round(content.left),
+                textRight: Math.round(content.right),
+                withinFooter: inBox(box, footer),
+                withinButton: inBox(content, box),
+              };
             });
+          const buttonsFit = buttonChecks.every((check) => check.withinFooter && check.withinButton);
           // Different button heights can share a centered flex row.
           const boxes = [...dialog.querySelectorAll(".modal-actions button:not([hidden])")]
             .map((button) => button.getBoundingClientRect());
@@ -325,6 +335,7 @@ try {
             sameRow,
             poFits: stage!==1||[...dialog.querySelectorAll('[data-frt-po-expense] input:not([type=hidden]),[data-frt-po-options]')].every(control=>inBox(control.getBoundingClientRect(),body)),
             debug: [header.bottom, body.top, body.bottom, body.height, footer.top, footer.bottom, rect.bottom, scroller.scrollWidth, scroller.clientWidth, document.documentElement.scrollWidth],
+            buttonChecks,
           };
         }, stage);
         const label = theme + " " + width + "x" + height + " step " + stage;

@@ -55,6 +55,15 @@
     const view = document.querySelector(".frt-wizard-backdrop");
     const renderer = new URLSearchParams(location.search).get("renderer");
     if (renderer === "react") {
+      const fonts = document.createElement("link");
+      fonts.rel = "stylesheet";
+      fonts.href = "/frontend/fund-tracker-fonts.css";
+      document.head.append(fonts);
+      await new Promise((resolve, reject) => {
+        fonts.onload = resolve;
+        fonts.onerror = () => reject(new Error("Fund Tracker fonts unavailable"));
+      });
+      await document.fonts.ready;
       const stylesheet = document.createElement("link");
       stylesheet.rel = "stylesheet";
       stylesheet.href = "/frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-wizard.css";
