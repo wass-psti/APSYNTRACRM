@@ -145,7 +145,9 @@ test('navigation discovers entitled ordinary users, does not infer grants from b
 });
 test('application integration uses the independent entry contract for initial, explicit and background refresh',()=>{
  const app=readFileSync('frontend/app.js','utf8');
- assert.match(app,/if\(materialRoute\)\{[\s\S]*?await readMaterialSourcingState\(materialCurrent\)/);
+ const route=app.slice(app.indexOf('async function loadMaterialSourcingRoute()'),app.indexOf('async function loadBoard('));
+ assert.match(route,/await readMaterialSourcingState\(materialCurrent\)/);
+ assert.doesNotMatch(route,/\bloadBoard\(/);
  assert.match(app,/return refreshMaterialSourcingView\(\{background:true\}\)/);
  assert.match(app,/if\(boardId===MATERIAL_SOURCING_BOARD_ID&&tab==='sourcing'\)return refreshMaterialSourcingView\(\)/);
  assert.match(app,/ordinaryMaterialEntry\(state.board\)\|\|\(!force/);
