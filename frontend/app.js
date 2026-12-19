@@ -327,7 +327,7 @@ import {renderRoleConfiguration,ROLE_MODULE_OPTIONS} from './role-configuration-
 import {mountRoleConfigurationMotion,stopRoleConfigurationMotion} from './role-configuration-visuals.js';
 import {mountUserRoleMotion,stopUserRoleMotion} from './user-role-visuals.js';
 import {settingsIcon,mountSettingsMotion,stopSettingsMotion} from './settings-visuals.js';
-import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,renderUserRoleManagement,selectDefaultUserRoleTarget,defaultModuleRoleForAssignment,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES,moduleRoleDisplayLabel,nativeBatchRole,moduleRoleChoices,moduleRoleSelectedChoice,moduleRoleForSelection} from './user-role-management.js?v=cp-native-access-split-02d-cp-frt-role-01a1';
+import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,renderUserRoleManagement,selectDefaultUserRoleTarget,defaultModuleRoleForAssignment,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES,moduleRoleDisplayLabel,nativeBatchRole,moduleRoleChoices,moduleRoleSelectedChoice,moduleRoleForSelection} from './user-role-management.js?v=cp-native-access-split-02d-cp-frt-role-01a1-local-config-01';
 import {nativeAccessModuleOptions,nativeAccessRoleOptions,nativeAccessSelectableModuleIds,hasSeparatedNativeAccess,nativeAccessRole,nativeAccessEnabled,nativeRoleModuleForApplication,isIneffectiveCharterLegacy,fueltransClientAccessAllowed} from './native-access-policy.js?v=cp-native-access-split-02d';
 import {parseSignedCrmRole,signedCrmRoleLabel,signedCrmIdentityLabel,currentSignedCrmRole} from './crm-role-context.js';
 import {workspaceRelationFromCatalog,workspaceRelationLabel,workspaceDisplayName} from './workspace-relation-context.js?v=cp-inv-crm-01b4';
@@ -578,7 +578,7 @@ async function ensureTeamsController(){
  if(teamsController)return teamsController;
  // The Teams role-management editor is deliberately loaded only after the route
  // is opened, preserving the existing signed anonymous startup module budget.
- const {TeamsController}=await import('./teams/teams-controller.js?v=cp-crm-dropdown-02a2-20261205-admin02-cp-form-dismissal-01a');
+ const {TeamsController}=await import('./teams/teams-controller.js?v=cp-crm-dropdown-02a2-20261205-admin02-cp-form-dismissal-01a-local-config-01');
  if(!teamsController)teamsController=new TeamsController({api:db,auth,
    getContext:()=>state.workspaceTransitionPending?null:state.context,getBoards:()=>state.boards,
    loadDepartmentReferences:async()=>{
@@ -1777,8 +1777,8 @@ function sidebar(){
   applicationSection+
   (engineeringUi?sidebarNav('#/foundation','12-board foundation','foundation',active('foundation')):'')+
   (engineeringUi?sidebarNav('#/security','Access acceptance','security',active('security')):'')+
-  (state.adminVerified===true?'<div class="side-section sidebar-nav-section">Administration</div>'+sidebarNav('#/native-application-access','Native Application Access','roles',active('native-application-access')):'')+
-   sidebarNav('#/user-role-management','Teams','users',active('user-role-management'))+
+  '<div class="side-section sidebar-nav-section">People</div>'+
+  sidebarNav('#/user-role-management','Teams','users',active('user-role-management'))+
   '<div class="side-section sidebar-nav-section">Account</div>'+
   sidebarNav('#/settings','Settings','settings',active('settings'))+
   (engineeringUi?sidebarNav('#/acceptance','Pages acceptance','acceptance',active('acceptance')):'');
@@ -3942,6 +3942,7 @@ function settingsPage(){
  <button type="button" data-settings-go="account-profile">${settingsIcon('user')}Profile</button>
  <button type="button" data-settings-go="account-appearance">${settingsIcon('palette')}Appearance</button>
  <button type="button" data-settings-go="account-security">${settingsIcon('shield')}Security</button>
+ ${state.adminVerified===true?'<button type="button" data-settings-go="account-access-recovery">'+settingsIcon('shield')+'Application access recovery</button>':''}
  ${state.roleVerified===true?'<button type="button" data-settings-go="account-checks">'+settingsIcon('activity')+'Diagnostics</button>':''}
  </nav>
  <div class="account-cards">
@@ -3981,6 +3982,11 @@ function settingsPage(){
  </form></details>
  <div class="account-row"><div class="account-row-copy"><span>This device</span><strong>Signed in as ${e(String(name()).trim().split(/\s+/)[0]||'Member')}</strong></div><button type="button" class="secondary account-button account-signout" data-action="logout">Sign out</button></div>
  </section>
+ ${state.adminVerified===true?`<section class="account-card" id="account-access-recovery" aria-labelledby="account-access-recovery-heading">
+ <h2 id="account-access-recovery-heading">Application access recovery</h2>
+ <p>Use Role Configuration inside each application for routine changes. Use this tool for bulk access changes or when you cannot open an application to configure it.</p>
+ <a class="secondary account-button" href="#/native-application-access">Open Native Application Access</a>
+ </section>`:''}
  ${state.roleVerified===true?`<details class="account-diagnostics" id="account-checks" ${state.performanceBusy||state.boardTtSignedBusy||state.acceptanceBusy||report||state.boardTtSignedResult||state.acceptance?'open':''}><summary>Advanced account diagnostics</summary><div class="account-diagnostics-content"><div class="account-row"><div class="account-row-copy"><span>Inherited identity role</span><strong>${e(p.platform_role||'unverified')}</strong></div></div><div class="account-row"><div class="account-row-copy"><span>Workspace relationship</span><strong>${e(workspaceRelationLabel(state.workspaceRelationSnapshot,state.context))}</strong></div></div><div class="account-row"><div class="account-row-copy"><span>User identifier</span><strong>${e(state.context.user_id)}</strong></div></div>${performancePanel}<section class="panel settings-session-panel settings-entrance" aria-labelledby="settings-session-heading"><div class="panel-header settings-panel-header"><div class="settings-panel-title"><span aria-hidden="true">${settingsIcon('lock')}</span><h3 id="settings-session-heading">Session security</h3></div><span class="settings-session-indicator"><span class="online-dot"></span>Authenticated</span></div>
  <div class="panel-body settings-panel-body"><div class="settings-session-intro"><span class="settings-session-intro-badge" aria-hidden="true">${settingsIcon('shield')}</span><p class="muted csp-u032" >Your login uses the existing Supabase Auth project. Your session refreshes automatically and is kept in this browser tab.</p></div>
  <div class="note settings-session-callout">${settingsIcon('shield')}<span>The application never requires a database password or privileged backend key. Permissions are enforced by the existing workspace RPCs and row-level security.</span></div>
@@ -16270,6 +16276,11 @@ async function action(name,button){
    const moduleId=currentNativeRoleTabModule();
    if(!state.adminVerified||!moduleId||moduleId!==button.dataset.moduleId||
       state.applicationRoleTab!=='roles'||state.userRoleBusy)break;
+   const roleDialog=button.closest('.aps-native-local-role-editor');
+   const canSwitchDialog=()=>!roleDialog||(
+    modal?.contains(roleDialog)&&modal.querySelector('button[type="submit"]:not([disabled])')
+   );
+   if(!canSwitchDialog())break;
    const workspaceId=state.context.workspace_id,actorId=state.context.user_id;
    const assertScope=async()=>{
     const actor=await auth.getVerifiedUser(),ctx=await db.context();
@@ -16282,6 +16293,7 @@ async function action(name,button){
    const editor=await import('./native-application-access-editor.js?v=cp-crm-app-access-03c');
    const snapshot=await readSnapshot();
    await assertScope();
+   if(!canSwitchDialog())break;
    openModal(nativeRoleApplicationLabel(moduleId)+' — Access Configuration',editor.renderLocalApplicationAccess(snapshot,moduleId,actorId),async fd=>{
     await assertScope();
     if(state.userRoleBusy)throw new ApiError('Another application assignment is in progress.',409);
@@ -16317,7 +16329,8 @@ async function action(name,button){
      }
      toast('Application access saved and verified.');
     }finally{state.userRoleBusy=false;}
-   },{submitLabel:'Apply access change',successMessage:'',disableOnConflict:true,recoveryLabel:'Close and reopen Access Configuration'});
+   },{submitLabel:'Apply access change',successMessage:'',disableOnConflict:true,recoveryLabel:'Close and reopen Access Configuration',
+    returnFocus:()=>root.querySelector('[data-application-access-section] [data-action="native-local-access"]')});
    break;
  }
 
@@ -16333,7 +16346,7 @@ async function action(name,button){
    };
    const readSnapshot=()=>userRoleManager.snapshot(workspaceId,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true,includeAuxiliaryAccess:true});
    await assertScope();
-   const editor=await import('./native-application-role-editor.js?v=cp-native-access-split-02d-cp-frt-role-01a1');
+   const editor=await import('./native-application-role-editor.js?v=cp-native-access-split-02d-cp-frt-role-01a1-local-config-01');
    const snapshot=await readSnapshot();
    await assertScope();
    const label=ROLE_MODULE_OPTIONS.find(([id])=>id===moduleId)?.[1];
@@ -16367,6 +16380,12 @@ async function action(name,button){
      throw error;
     }finally{state.userRoleBusy=false;}
    },{submitLabel:'Save application role',successMessage:'Application role verified; access unchanged.',disableOnConflict:true,recoveryLabel:'Close and reopen role configuration'});
+   // openModal mounts under document.body; the shell's click delegation cannot see this button.
+   modal.querySelector('.aps-native-local-role-editor [data-action="native-local-access"]')?.addEventListener('click',event=>{
+    event.preventDefault();
+    event.stopPropagation();
+    Promise.resolve(action('native-local-access',event.currentTarget)).catch(notice);
+   });
    break;
  }
  case 'role-tab':{

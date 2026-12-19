@@ -19,12 +19,13 @@ test('signed sidebar preserves the required route vocabulary and active semantic
  assert.match(sidebar,/sidebarNav\('#\/foundation','12-board foundation','foundation'/);
  assert.match(sidebar,/sidebarNav\('#\/security','Access acceptance','security'/);
  assert.match(sidebar,/sidebarNav\('#\/settings','Settings','settings'/);
- assert.match(sidebar,/sidebarNav\('#\/native-application-access','Native Application Access','roles'/);
+ assert.doesNotMatch(sidebar,/sidebarNav\('#\/native-application-access'/);
+ assert.match(app,/state\.adminVerified===true\?\x60<section[^>]+id="account-access-recovery"/);
  assert.match(sidebar,/sidebarNav\('#\/acceptance','Pages acceptance','acceptance'/);
  assert.doesNotMatch(sidebar,/sidebarNav\('#\/role-configuration','Role Configuration','roles'/);
  assert.match(sidebar,/sidebarNav\('#\/user-role-management','Teams','users'/);
  assert.match(sidebar,/state\.roleVerified===true/);
- assert.match(sidebar,/\(state\.adminVerified===true\?'/);
+ assert.match(sidebar,/People<\/div>/);
  assert.match(sidebar,/aria-label="Primary"/);
  assert.match(sidebar,/aria-label="Recent boards"/);
 });
