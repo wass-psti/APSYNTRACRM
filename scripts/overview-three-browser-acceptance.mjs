@@ -15,7 +15,7 @@ const styles = "/frontend/apsyntra-styles.bundle.css";
 const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
-<link rel="stylesheet" href="${styles}"><link rel="stylesheet" href="${css}"></head>
+<link rel="stylesheet" href="${styles}"></head>
 <body><main id="app"><div class="aps-overview"><section class="overview-hero dash-hero">
 <div class="overview-hero-copy"><h1>Welcome to APSYNTRA CRM!</h1></div>
 <div class="head-actions"><button type="button">Refresh</button></div>
@@ -51,7 +51,7 @@ try {
     page.on("pageerror", error => errors.push(error.message));
     const requests = [];
     page.on("request", request => {
-      if (new URL(request.url()).pathname === bundle) requests.push(request.url());
+      if ([bundle, css].includes(new URL(request.url()).pathname)) requests.push(request.url());
     });
     await page.goto(url);
     await page.getByRole("heading",{name:"Welcome to APSYNTRA CRM!"}).waitFor();
@@ -63,7 +63,7 @@ try {
   await desktop.page.evaluate(() => window.startScene());
   const canvas = desktop.page.locator("canvas[data-scene-ready=true]");
   await canvas.waitFor({ timeout: 10000 });
-  assert.equal(desktop.requests.length, 1);
+  assert.equal(desktop.requests.length, 2);
   assert.ok(await canvas.evaluate(element => element.width > 0 && element.height > 0));
   await desktop.page.getByRole("button",{name:"Refresh",exact:true}).click();
   assert.equal(await desktop.page.locator("body").getAttribute("data-refreshed"), "true");

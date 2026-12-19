@@ -2085,7 +2085,22 @@ function syncApplicationRoleTabs(shellElement){
  main.dataset.applicationRoleTab=active;
 }
 // The React scene is optional: never delay or replace the signed dashboard.
-let overviewSceneHost=null,disposeOverviewScene=null;
+let overviewSceneHost=null,disposeOverviewScene=null,overviewSceneStyles=null;
+function loadOverviewSceneStyles(){
+ if(!overviewSceneStyles)overviewSceneStyles=new Promise((resolve,reject)=>{
+  const link=document.createElement('link');
+  link.rel='stylesheet';
+  link.href='./frontend/apps/CrmShell/ui/overview-scene/overview-scene.css?v=cp-crm-three-01';
+  link.onload=resolve;
+  link.onerror=()=>{
+   link.remove();
+   overviewSceneStyles=null;
+   reject(new Error('Overview scene stylesheet unavailable.'));
+  };
+  document.head.append(link);
+ });
+ return overviewSceneStyles;
+}
 function syncOverviewScene(host){
  if(overviewSceneHost===host)return;
  disposeOverviewScene?.();
@@ -2095,8 +2110,10 @@ function syncOverviewScene(host){
     navigator.connection?.saveData)return;
  const mount=()=>{
   if(!host.isConnected||overviewSceneHost!==host)return;
-  void import('./apps/CrmShell/ui/overview-scene/generated/overview-three-host.js?v=cp-crm-three-01')
-   .then(({mountOverviewScene})=>{
+  void Promise.all([
+   import('./apps/CrmShell/ui/overview-scene/generated/overview-three-host.js?v=cp-crm-three-01'),
+   loadOverviewSceneStyles()
+  ]).then(([{mountOverviewScene}])=>{
     if(host.isConnected&&overviewSceneHost===host)disposeOverviewScene=mountOverviewScene(host);
    }).catch(()=>{/* Keep the existing dashboard artwork if Three.js is unavailable. */});
  };
