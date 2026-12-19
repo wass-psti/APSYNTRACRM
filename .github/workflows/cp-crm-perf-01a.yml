@@ -36,13 +36,12 @@ permissions:
 jobs:
   signed-performance:
     name: Disposable signed OT baseline (${{ matrix.mode }})
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode == 'all' || inputs.mode == matrix.mode }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        mode: [smoke, single, dual]
+        mode: ${{ github.event_name == 'workflow_dispatch' && inputs.mode != 'all' && fromJSON(format('["{0}"]', inputs.mode)) || fromJSON('["smoke","single","dual"]') }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
