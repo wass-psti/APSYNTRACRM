@@ -33,6 +33,8 @@ BEGIN
  );
  rid_two:=(r->>'id')::uuid;
  PERFORM set_config('ft3.user_refuel_two',rid_two::text,false);
+ RAISE NOTICE 'USER_ROLE_AFTER_SUBMITS user=% role=% access=%',auth.uid(),
+  public.module_role_for('fueltrack-plus',auth.uid()),public.has_module_access('fueltrack-plus',auth.uid());
 
  denied:=false;
  BEGIN

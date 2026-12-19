@@ -52,7 +52,14 @@ if ! grep -qx 'FT3_SHARED_SUMMARY_ACCEPTANCE_PASS' <<< "$shared_result"; then
  exit 1
 fi
 echo 'FT3_SHARED_SUMMARY_ACCEPTANCE_PASS'
-user_refueling_result="$(docker exec -i "$primary" psql -X -At -v ON_ERROR_STOP=1 -U postgres -d ft3check < sql/tests/fueltrack-v3-user-refueling-acceptance.sql)"
+set +e
+user_refueling_result="$(docker exec -i "$primary" psql -X -At -v ON_ERROR_STOP=1 -U postgres -d ft3check < sql/tests/fueltrack-v3-user-refueling-acceptance.sql 2>&1)"
+user_refueling_status=$?
+set -e
+if [ "$user_refueling_status" -ne 0 ]; then
+ printf '%s\n' "$user_refueling_result" >&2
+ exit "$user_refueling_status"
+fi
 if ! grep -qx 'FT3_USER_OWN_REFUELING_ACCEPTANCE_PASS' <<< "$user_refueling_result"; then
  echo 'FAILED: user-owned refueling and receipt acceptance marker missing' >&2
  exit 1
