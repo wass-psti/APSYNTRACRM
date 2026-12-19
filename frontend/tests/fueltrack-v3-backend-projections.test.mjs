@@ -135,3 +135,64 @@ test('Employee All Requests and LightFuels use the same shared records after sig
  assert.equal(queue.queue[0].revision,undefined);
  assert.equal(queue.queue[0].purpose,undefined);
 });
+
+
+test('employee completed transaction history projects all shared completed rows without private receipt or financial fields',()=>{
+ const completedIds=[
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2',
+  'cccccccc-cccc-4ccc-8ccc-ccccccccccc3',
+  'dddddddd-dddd-4ddd-8ddd-ddddddddddd4'
+ ];
+ const sharedRows=completedIds.map((completedId,index)=>({
+  id:completedId,kind:'vehicle',state:'completed',revision:4,
+  requestor_name:['Dionny P. Señagan','Prospero C. Pajulas','Archie P. Abucay','Lex Mariun Señagan'][index],
+  created_at:'2026-12-10T10:00:00Z',
+  updated_at:`2026-12-${11+index}T10:30:00Z`,
+  is_mine:index===0,details:{},summary_only:true
+ }));
+ const counts={total:4,submitted:0,approved:0,rejected:0,refuelingDone:0,completed:4};
+ const userSnapshot={status:'VERIFIED_READ',boardId:board,workspaceId:workspace,
+  role:'User',rows:sharedRows,summary:counts};
+ const userProjection=projectFuelTrackLightFuels(userSnapshot);
+ assert.equal(userProjection.processedCount,4);
+ assert.deepEqual(userProjection.recent.map(r=>r.id),completedIds);
+ assert.deepEqual(userProjection.recent.map(r=>r.requestor),[
+  'Dionny P. Señagan','Prospero C. Pajulas','Archie P. Abucay','Lex Mariun Señagan'
+ ]);
+ assert.deepEqual(userProjection.recent.map(r=>r.reference),completedIds.map(value=>
+  'FT-'+value.replace(/-/g,'').slice(0,12).toUpperCase()));
+ assert.deepEqual(userProjection.recent.map(r=>r.completedAt),sharedRows.map(r=>r.updated_at));
+ for(const row of userProjection.recent){
+  assert.deepEqual(Object.keys(row).sort(),['completedAt','id','reference','requestor']);
+  assert.equal(row.reference.startsWith('FT-'),true);
+  assert.equal('receipt' in row,false);
+  assert.equal('amount' in row,false);
+  assert.equal('details' in row,false);
+ }
+ assert.equal(new Set(userProjection.recent.map(r=>r.id)).size,4);
+});
+
+test('administrator completed transaction projection retains four full records and matches employee IDs',()=>{
+ const ids=[
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2',
+  'cccccccc-cccc-4ccc-8ccc-ccccccccccc3',
+  'dddddddd-dddd-4ddd-8ddd-ddddddddddd4'
+ ];
+ const adminRows=ids.map((completedId,index)=>({
+  id:completedId,kind:'vehicle',state:'completed',revision:4,
+  requestor_name:['Dionny P. Señagan','Prospero C. Pajulas','Archie P. Abucay','Lex Mariun Señagan'][index],
+  created_at:'2026-12-10T10:00:00Z',updated_at:`2026-12-${11+index}T10:30:00Z`,
+  completed_at:`2026-12-${11+index}T10:30:00Z`,is_mine:index===0,summary_only:false,
+  details:{plate:['GAN 8289','NBD 4744','G98 6UV','G42 80H'][index],receiptNumber:'PRIVATE-RECEIPT',amount:1234}
+ }));
+ const adminProjection=projectFuelTrackLightFuels({status:'VERIFIED_READ',boardId:board,
+  workspaceId:workspace,role:'Admin',rows:adminRows,
+  summary:{total:4,submitted:0,approved:0,rejected:0,refuelingDone:0,completed:4,
+   activeQueue:0,completedToday:4,overdueCount:0}});
+ assert.equal(adminProjection.processedCount,4);
+ assert.deepEqual(adminProjection.recent.map(r=>r.id),ids);
+ assert.equal(new Set(adminProjection.recent.map(r=>r.id)).size,4);
+ assert.deepEqual(adminProjection.recent.map(r=>r.reference),['GAN 8289','NBD 4744','G98 6UV','G42 80H']);
+});
